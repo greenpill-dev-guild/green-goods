@@ -127,9 +127,9 @@ const value = useMemo(() => ({ data, isLoading, actions }), [data, isLoading, ac
 
 The entry files are the source of truth; current shape:
 
-**Admin** (`packages/admin/src/main.tsx`):
+**Admin** (`packages/admin/src/components/Boot/AdminRoot.tsx`):
 ```
-QueryPersistenceProvider > ErrorBoundary > AppKitProvider
+QueryPersistenceProvider > ErrorBoundary > OpenfortWalletProvider
   > AuthGate (DevAuthProvider when dev `?mockAuth=`, else AuthProvider)
   > AppProvider > RouterProvider
 ```
@@ -141,12 +141,11 @@ PublicRecoveryViews | AppRecoveryViews > HelmetProvider > AppErrorBoundary > App
 ```
 The recovery views stay outermost: every boundary, the outermost included, reads its error screens
 from them, and each entry hands over only its own so neither bundle carries the other's.
-Client wallet/auth providers do NOT live at the app root — they mount at route level via
-`routes/WalletRuntimeProviders.tsx` (`AppKitProvider > AuthGate`) so public/editorial routes
-never pay the wallet bundle.
+Client routes load `OpenfortWalletProvider` through `routes/WalletRuntimeProviders.tsx` or
+`components/Public/PublicWalletRuntimeProviders.tsx` only where a wallet is needed.
 
 Key constraints:
-- `AppKitProvider` wraps `WagmiProvider` internally — never add a separate `WagmiProvider`
+- `OpenfortWalletProvider` owns `WagmiProvider` and `AuthGate`. Keep both inside it.
 - `JobQueueProvider` and `WorkProvider` go at route/view level, not app root
 
 ## Utility Hooks Reference

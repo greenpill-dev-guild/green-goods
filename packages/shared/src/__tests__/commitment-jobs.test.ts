@@ -16,9 +16,8 @@ vi.mock("../config/app", async (importOriginal) => ({
     return releaseScope.settlementEnabled;
   },
 }));
-vi.mock("../config/appkit", () => ({
+vi.mock("../config/wallet-config", () => ({
   getWagmiConfig: () => ({}),
-  getAppKit: () => null,
 }));
 vi.mock("@wagmi/core", () => ({
   getPublicClient: vi.fn(() => ({ readContract: vi.fn() })),
@@ -417,11 +416,14 @@ describe("a promise the chain can no longer keep", () => {
       unreadable,
     ],
     ["the chain's time can't be read", { readChainHead: undefined }, unreadable],
-  ] as const)("holds back a promise when %s, and sends nothing", async (_label, overrides, expected) => {
-    const deps = dependencies(overrides);
-    await expect(executeCommitmentJob(creationJob(), deps)).resolves.toEqual(expected);
-    expect(deps.send).not.toHaveBeenCalled();
-  });
+  ] as const)(
+    "holds back a promise when %s, and sends nothing",
+    async (_label, overrides, expected) => {
+      const deps = dependencies(overrides);
+      await expect(executeCommitmentJob(creationJob(), deps)).resolves.toEqual(expected);
+      expect(deps.send).not.toHaveBeenCalled();
+    }
+  );
 
   it.each([
     [
@@ -878,21 +880,25 @@ describe("membership preflight covers every membership-gated act", () => {
       userAddress: HOLDER,
     }) as CommitmentJob;
 
-  it.each(
-    gated
-  )("holds a $kind job as waiting while the account has no hat in its garden", async (entry) => {
-    const send = vi.fn();
-    const hasMembership = vi.fn().mockResolvedValue(false);
-    const result = await executeCommitmentJob(jobFor(entry), dependencies({ hasMembership, send }));
+  it.each(gated)(
+    "holds a $kind job as waiting while the account has no hat in its garden",
+    async (entry) => {
+      const send = vi.fn();
+      const hasMembership = vi.fn().mockResolvedValue(false);
+      const result = await executeCommitmentJob(
+        jobFor(entry),
+        dependencies({ hasMembership, send })
+      );
 
-    expect(result).toEqual(
-      entry.kind === "workLink"
-        ? { status: "identity-conflict", reason: "membership-lost" }
-        : { status: "waiting", reason: "membership-unavailable" }
-    );
-    expect(hasMembership).toHaveBeenCalledWith(GARDEN, HOLDER);
-    expect(send).not.toHaveBeenCalled();
-  });
+      expect(result).toEqual(
+        entry.kind === "workLink"
+          ? { status: "identity-conflict", reason: "membership-lost" }
+          : { status: "waiting", reason: "membership-unavailable" }
+      );
+      expect(hasMembership).toHaveBeenCalledWith(GARDEN, HOLDER);
+      expect(send).not.toHaveBeenCalled();
+    }
+  );
 
   it.each(gated)("sends a $kind job once membership is confirmed", async (entry) => {
     const send = vi.fn().mockResolvedValue(SENT);
@@ -1100,17 +1106,20 @@ describe("queue identity for acts that name a commitment", () => {
       ["the words changed", { metadata: { version: 1, title: "Twelve hours of weeding" } }],
       ["the deadline moved by a day", { dueDate: 2_000_086_400n }],
       ["the deadline moved earlier", { dueDate: 1_999_999_999n }],
-    ] as const)("is refused when %s, and the queued job is left as it was", async (_case, change) => {
-      const first = await queueFailedFirstPress();
+    ] as const)(
+      "is refused when %s, and the queued job is left as it was",
+      async (_case, change) => {
+        const first = await queueFailedFirstPress();
 
-      await expect(jobQueue.addJob("commitment", composed(change), HOLDER, meta)).rejects.toThrow(
-        /offline_job_identity_conflict/
-      );
+        await expect(jobQueue.addJob("commitment", composed(change), HOLDER, meta)).rejects.toThrow(
+          /offline_job_identity_conflict/
+        );
 
-      const queued = await jobQueueDB.getJobs({ userAddress: HOLDER, kind: "commitment" });
-      expect(queued.map((job) => job.id)).toEqual([first]);
-      expect(queued[0]?.payload).toMatchObject({ dueDate: 2_000_000_000n, targetUnits: 10n });
-    });
+        const queued = await jobQueueDB.getJobs({ userAddress: HOLDER, kind: "commitment" });
+        expect(queued.map((job) => job.id)).toEqual([first]);
+        expect(queued[0]?.payload).toMatchObject({ dueDate: 2_000_000_000n, targetUnits: 10n });
+      }
+    );
   });
 
   it("refuses the same claim under a different garden rather than quietly taking the second", async () => {

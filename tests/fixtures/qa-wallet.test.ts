@@ -1,3 +1,4 @@
+import type { BrowserContext, Page } from "@playwright/test";
 import { getAddress, type Hex, toHex, verifyMessage } from "viem";
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
 import { createSiweMessage } from "viem/siwe";
@@ -5,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { SEND_METHODS } from "./qa-cdp";
 import {
   answerSiwe,
+  installQaWallet,
   isOpenfortSignIn,
   publicRpcUrl,
   QA_WALLET_RDNS,
@@ -250,6 +252,56 @@ describe("the QA wallet's sign-in signature", () => {
     return { answer, refused };
   }
 
+  it("only signs for the currently selected account in an installed App window", async () => {
+    const second = privateKeyToAccount(generatePrivateKey());
+    let selected = account.address;
+    let key: typeof account | undefined = account;
+    const exposeBinding = vi.fn();
+    const context = { exposeBinding, addInitScript: vi.fn() } as unknown as BrowserContext;
+    const app = { domain: "app.example.test", origin: "https://app.example.test" };
+    const frame = { url: () => app.origin };
+    const page = { mainFrame: () => frame } as unknown as Page;
+    const config = await installQaWallet(
+      context,
+      selected,
+      42161,
+      vi.fn(),
+      undefined,
+      {
+        account: () => key,
+        sites: (mainPage) => (mainPage === page ? [app] : []),
+      },
+      undefined,
+      () => selected
+    );
+    const signIn = exposeBinding.mock.calls.find(([name]) => name === config.siwe?.binding)?.[1];
+    const ask = (address: typeof selected, caller = frame) =>
+      signIn({ page, frame: caller }, "personal_sign", [
+        message({
+          address,
+          domain: app.domain,
+          uri: app.origin,
+          issuedAt: new Date(Date.now() - 1000),
+        }),
+        address,
+      ]);
+    await expect(ask(selected)).resolves.toMatchObject({ ok: true });
+    selected = second.address;
+    await expect(ask(account.address)).resolves.toMatchObject({ ok: false, code: 4001 });
+    key = undefined;
+    await expect(ask(selected)).resolves.toMatchObject({ ok: false, code: 4001 });
+    key = second;
+    await expect(ask(selected, { url: frame.url })).resolves.toMatchObject({
+      ok: false,
+      code: 4001,
+    });
+    await expect(ask(selected)).resolves.toMatchObject({ ok: true });
+    await expect(ask(account.address)).resolves.toMatchObject({ ok: false, code: 4001 });
+    selected = account.address;
+    key = account;
+    await expect(ask(selected)).resolves.toMatchObject({ ok: true });
+  });
+
   it("signs the Hub's sign-in message for its identity, given as hex or text", async () => {
     const text = message();
     for (const raw of [toHex(text), text]) {
@@ -292,15 +344,14 @@ describe("the QA wallet's sign-in signature", () => {
     expect(refused[0]).toMatch(/^personal_sign \(/);
   });
 
-  it.each([
-    "https://evil.example/frame",
-    "https://hub.example.test.evil.example/",
-    "about:blank",
-  ])("refuses the Hub's own message when a frame at %s asks", async (caller) => {
-    const { answer, refused } = await sign([toHex(message()), account.address], caller);
-    expect(answer).toMatchObject({ ok: false, code: 4001 });
-    expect(refused).toEqual([`personal_sign (a frame off ${site.origin} asked for a signature)`]);
-  });
+  it.each(["https://evil.example/frame", "https://hub.example.test.evil.example/", "about:blank"])(
+    "refuses the Hub's own message when a frame at %s asks",
+    async (caller) => {
+      const { answer, refused } = await sign([toHex(message()), account.address], caller);
+      expect(answer).toMatchObject({ ok: false, code: 4001 });
+      expect(refused).toEqual([`personal_sign (a frame off ${site.origin} asked for a signature)`]);
+    }
+  );
 
   it("signs another host's sign-in only when that host is among the sites", async () => {
     const other = { domain: "app.example.test", origin: "https://app.example.test" };

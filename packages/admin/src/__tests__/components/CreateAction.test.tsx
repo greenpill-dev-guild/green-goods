@@ -109,10 +109,6 @@ vi.mock("@green-goods/shared/modules/app/logger", async (importOriginal) => {
   };
 });
 
-vi.mock("@green-goods/shared/utils/styles/cn", () => ({
-  cn: (...args: unknown[]) => args.filter(Boolean).join(" "),
-}));
-
 // Mock step components to keep tests lightweight
 vi.mock("@/components/Action/CreateActionSteps", () => ({
   BasicsStep: () => React.createElement("div", { "data-testid": "basics-step" }, "Basics Step"),

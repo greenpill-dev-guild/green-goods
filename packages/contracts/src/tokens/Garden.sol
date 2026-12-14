@@ -160,6 +160,8 @@ contract GardenToken is ERC721Upgradeable, OwnableUpgradeable, UUPSUpgradeable, 
     error NoENSRefundAvailable();
     /// @notice Error thrown when ENS refund transfer fails
     error ENSRefundTransferFailed();
+    /// @notice Error thrown when a mint carries ETH and no garden in it registers an ENS name
+    error ENSValueNotForwarded();
 
     /// @custom:oz-upgrades-unsafe-allow constructor
     /// @param gardenAccountImplementation The address of the Garden account implementation.
@@ -306,17 +308,15 @@ contract GardenToken is ERC721Upgradeable, OwnableUpgradeable, UUPSUpgradeable, 
         );
 
         _initializeGardenModules(gardenAccount, config);
+        if (!_registerGardenName(gardenAccount, config.slug, msg.value) && msg.value != 0) revert ENSValueNotForwarded();
 
         return gardenAccount;
     }
 
     /// @notice Batch mint multiple gardens (40% gas savings)
-    /// @dev **ENS msg.value limitation**: In batch mode, the entire `msg.value` is forwarded to
-    ///      the first garden with a non-empty slug for ENS registration. Subsequent gardens with
-    ///      slugs will attempt ENS registration with zero value, which may fail. The refund mechanism
-    ///      at `_initializeIntegrationsAndAccount` (lines 411-415) ensures funds are recoverable
-    ///      via `claimENSRefund()` if ENS registration fails. For batch mints with multiple ENS names,
-    ///      callers should mint individually or only set a slug on the first config.
+    /// @dev `msg.value` is forwarded at most once, with the first garden that has a slug; later slugs
+    ///      register without value and still mint. A failed registration's value is queued for
+    ///      `claimENSRefund()`. ETH with no ENS module or no slug reverts `ENSValueNotForwarded`.
     /// @param configs Array of garden configurations (max 10 for gas limit protection)
     /// @return gardenAccounts Array of created garden account addresses
     function batchMintGardens(GardenConfig[] calldata configs)
@@ -338,6 +338,7 @@ contract GardenToken is ERC721Upgradeable, OwnableUpgradeable, UUPSUpgradeable, 
 
         // Gas optimization: Batch increment token IDs
         _nextTokenId += configsLength;
+        uint256 ensValue = msg.value; // forwarded at most once
 
         for (uint256 i = 0; i < configsLength;) {
             uint256 tokenId = startTokenId + i;
@@ -359,6 +360,7 @@ contract GardenToken is ERC721Upgradeable, OwnableUpgradeable, UUPSUpgradeable, 
             );
 
             _initializeGardenModules(gardenAccount, config);
+            if (_registerGardenName(gardenAccount, config.slug, ensValue)) ensValue = 0;
 
             gardenAccounts[i] = gardenAccount;
 
@@ -367,6 +369,7 @@ contract GardenToken is ERC721Upgradeable, OwnableUpgradeable, UUPSUpgradeable, 
             }
         }
 
+        if (ensValue != 0) revert ENSValueNotForwarded();
         emit BatchGardensMinted(startTokenId, _nextTokenId - 1, _msgSender(), configsLength);
     }
 
@@ -400,23 +403,22 @@ contract GardenToken is ERC721Upgradeable, OwnableUpgradeable, UUPSUpgradeable, 
         GardenHooksLib.notifyCookieJar(cookieJarModule, gardenAccount);
         GardenHooksLib.notifyPooling(commitmentPoolingModule, gardenAccount);
         GardenHooksLib.notifyActionDomains(actionRegistry, gardenAccount, config.domainMask);
+    }
 
-        // ENS: register garden subdomain via CCIP (graceful degradation)
-        if (address(ensModule) != address(0) && bytes(config.slug).length > 0) {
-            // solhint-disable-next-line no-empty-blocks
-            try ensModule.registerGarden{ value: msg.value }(config.slug, gardenAccount) {
-            // Success handled by ENS module events
-            }
-            catch {
-                // Non-blocking — garden mint MUST NOT revert
-                // Keep user funds recoverable if ENS registration failed.
-                if (msg.value > 0) {
-                    failedENSRefunds[_msgSender()] += msg.value;
-                    totalPendingENSRefunds += msg.value;
-                    emit ENSRegistrationRefundQueued(_msgSender(), msg.value);
-                }
+    /// @dev Registers the ENS subdomain via CCIP with `value`; returns false, with no call, if no module
+    ///      or slug. Non-blocking: a failed call returns `value`, which is queued for the minter.
+    function _registerGardenName(address gardenAccount, string calldata slug, uint256 value) private returns (bool) {
+        if (address(ensModule) == address(0) || bytes(slug).length == 0) return false;
+        // solhint-disable-next-line no-empty-blocks
+        try ensModule.registerGarden{ value: value }(slug, gardenAccount) { }
+        catch {
+            if (value > 0) {
+                failedENSRefunds[_msgSender()] += value;
+                totalPendingENSRefunds += value;
+                emit ENSRegistrationRefundQueued(_msgSender(), value);
             }
         }
+        return true;
     }
 
     function _initializeGardenAccount(address gardenAccount, GardenConfig calldata config) private {

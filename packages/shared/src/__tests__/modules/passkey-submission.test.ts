@@ -146,7 +146,7 @@ describe("passkey work submission", () => {
         assertSmartAccountsAllowed: vi.fn(),
         easConfig: EAS_CONFIG,
       })
-    ).rejects.toThrow("getWagmiConfig() called before AppKit initialization");
+    ).rejects.toThrow("getWagmiConfig() called before wallet provider initialization");
   });
 });
 

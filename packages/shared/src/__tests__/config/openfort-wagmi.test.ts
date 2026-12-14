@@ -26,6 +26,8 @@ const relays = vi.hoisted(
         uri: (value: string) => void;
         approve: (value: Connection) => void;
         storage: RelayStorage;
+        showQrModal: boolean;
+        metadata: { url: string };
       }
     >()
 );
@@ -43,17 +45,27 @@ vi.mock("idb-keyval", () => ({
   },
 }));
 
-vi.mock("../../config/appkit", async () => {
+vi.mock("../../config/wallet-config", async () => {
   const { http } = await import("viem");
   return {
-    createAppKitTransports: (chains: { id: number }[]) =>
+    createWalletTransports: (chains: { id: number }[]) =>
       Object.fromEntries(chains.map(({ id }) => [id, http()])),
   };
 });
 
 vi.mock("wagmi/connectors", () => ({
   walletConnect: Object.assign(
-    ({ customStoragePrefix, storage }: { customStoragePrefix: string; storage: RelayStorage }) =>
+    ({
+      customStoragePrefix,
+      storage,
+      showQrModal,
+      metadata,
+    }: {
+      customStoragePrefix: string;
+      storage: RelayStorage;
+      showQrModal: boolean;
+      metadata: { url: string };
+    }) =>
       ({
         emitter,
         chains,
@@ -98,6 +110,8 @@ vi.mock("wagmi/connectors", () => ({
           uri: (value: string) => emitter.emit("message", { type: "display_uri", data: value }),
           approve,
           storage,
+          showQrModal,
+          metadata,
         };
         relays.set(customStoragePrefix, mock);
         return mock;
@@ -114,6 +128,7 @@ const createRuntime = () =>
     name: "Green Goods",
     description: "Wallet fixture",
     url: "https://example.test",
+    redirect: { native: "https://example.test/home/", universal: "https://example.test/home/" },
     icons: [],
   });
 
@@ -272,40 +287,42 @@ describe("Openfort WalletConnect pairing", () => {
     expect(report).toHaveBeenLastCalledWith({ type: "failed", reason: "cancelled" });
   });
 
-  it.each([
-    "cancel",
-    "disconnect",
-  ] as const)("isolates late approval after %s and only disconnects the abandoned relay", async (stop) => {
-    const runtime = createRuntime();
-    const connector = runtime.config.connectors[0];
-    const failure = expect(connector.connect({})).rejects.toThrow("Wallet pairing cancelled");
-    await vi.waitFor(() => expect(relays.get("io.rabby")?.connect).toHaveBeenCalled());
-    const oldRelay = relays.get("io.rabby")!;
-    if (stop === "cancel") runtime.cancelPairing();
-    else await connector.disconnect();
-    await failure;
+  it.each(["cancel", "disconnect"] as const)(
+    "isolates late approval after %s and only disconnects the abandoned relay",
+    async (stop) => {
+      const runtime = createRuntime();
+      const connector = runtime.config.connectors[0];
+      const failure = expect(connector.connect({})).rejects.toThrow("Wallet pairing cancelled");
+      await vi.waitFor(() => expect(relays.get("io.rabby")?.connect).toHaveBeenCalled());
+      const oldRelay = relays.get("io.rabby")!;
+      if (stop === "cancel") runtime.cancelPairing();
+      else await connector.disconnect();
+      await failure;
 
-    const retry = connector.connect({});
-    const [prefix, nextRelay] = [...relays.entries()][1];
-    await vi.waitFor(() => expect(nextRelay.connect).toHaveBeenCalledOnce());
-    await oldRelay.storage.setItem(rawSdkKey, "old session");
-    await nextRelay.storage.setItem(rawSdkKey, "new session");
-    nextRelay.uri("wc:retry");
-    oldRelay.uri("wc:stale");
-    expect(runtime.getPairing()?.uri).toBe("wc:retry");
-    nextRelay.approve(connection);
-    await expect(retry).resolves.toEqual(connection);
-    expect(connector.type).toBe("walletConnect");
+      const retry = connector.connect({});
+      const [prefix, nextRelay] = [...relays.entries()][1];
+      await vi.waitFor(() => expect(nextRelay.connect).toHaveBeenCalledOnce());
+      await oldRelay.storage.setItem(rawSdkKey, "old session");
+      await nextRelay.storage.setItem(rawSdkKey, "new session");
+      nextRelay.uri("wc:retry");
+      oldRelay.uri("wc:stale");
+      expect(runtime.getPairing()?.uri).toBe("wc:retry");
+      nextRelay.approve(connection);
+      await expect(retry).resolves.toEqual(connection);
+      expect(connector.type).toBe("walletConnect");
 
-    oldRelay.approve(connection);
-    await vi.waitFor(() => expect(oldRelay.disconnect).toHaveBeenCalledOnce());
-    await vi.waitFor(async () => expect(await oldRelay.storage.getItem(rawSdkKey)).toBeUndefined());
-    expect(nextRelay.disconnect).not.toHaveBeenCalled();
-    await expect(nextRelay.storage.getItem(rawSdkKey)).resolves.toBe("new session");
-    const restored = createRuntime().config.connectors[0];
-    await expect(restored.isAuthorized()).resolves.toBe(true);
-    await expect(restored.getProvider()).resolves.toEqual({ prefix });
-  });
+      oldRelay.approve(connection);
+      await vi.waitFor(() => expect(oldRelay.disconnect).toHaveBeenCalledOnce());
+      await vi.waitFor(async () =>
+        expect(await oldRelay.storage.getItem(rawSdkKey)).toBeUndefined()
+      );
+      expect(nextRelay.disconnect).not.toHaveBeenCalled();
+      await expect(nextRelay.storage.getItem(rawSdkKey)).resolves.toBe("new session");
+      const restored = createRuntime().config.connectors[0];
+      await expect(restored.isAuthorized()).resolves.toBe(true);
+      await expect(restored.getProvider()).resolves.toEqual({ prefix });
+    }
+  );
 
   it("keeps the supported wallets in their preferred order", () => {
     expect(createRuntime().config.connectors.map(({ id }) => id)).toEqual([
@@ -411,43 +428,42 @@ describe("Openfort WalletConnect pairing", () => {
     ]);
   });
 
-  it.each([
-    "announced",
-    "extension global",
-    "legacy injection",
-  ] as const)("uses the %s Coinbase provider for sign-in and restore", async (discovery) => {
-    const coinbase = {
-      isCoinbaseWallet: true,
-      isMetaMask: true,
-      on: vi.fn(),
-      removeListener: vi.fn(),
-      request: vi.fn(async ({ method }: { method: string }) =>
-        method === "eth_chainId"
-          ? "0xaa36a7"
-          : method === "wallet_requestPermissions"
-            ? []
-            : [account]
-      ),
-    };
-    vi.stubGlobal("ethereum", discovery === "legacy injection" ? coinbase : undefined);
-    if (discovery === "extension global") vi.stubGlobal("coinbaseWalletExtension", coinbase);
-    const runtime = createRuntime();
-    if (discovery === "announced") {
-      runtime.announceProvider(
-        new CustomEvent("eip6963:announceProvider", {
-          detail: { info: { rdns: "com.coinbase.wallet" }, provider: coinbase },
-        })
-      );
-    }
-    const [, , metaMaskConnector, coinbaseConnector] = runtime.config.connectors;
+  it.each(["announced", "extension global", "legacy injection"] as const)(
+    "uses the %s Coinbase provider for sign-in and restore",
+    async (discovery) => {
+      const coinbase = {
+        isCoinbaseWallet: true,
+        isMetaMask: true,
+        on: vi.fn(),
+        removeListener: vi.fn(),
+        request: vi.fn(async ({ method }: { method: string }) =>
+          method === "eth_chainId"
+            ? "0xaa36a7"
+            : method === "wallet_requestPermissions"
+              ? []
+              : [account]
+        ),
+      };
+      vi.stubGlobal("ethereum", discovery === "legacy injection" ? coinbase : undefined);
+      if (discovery === "extension global") vi.stubGlobal("coinbaseWalletExtension", coinbase);
+      const runtime = createRuntime();
+      if (discovery === "announced") {
+        runtime.announceProvider(
+          new CustomEvent("eip6963:announceProvider", {
+            detail: { info: { rdns: "com.coinbase.wallet" }, provider: coinbase },
+          })
+        );
+      }
+      const [, , metaMaskConnector, coinbaseConnector] = runtime.config.connectors;
 
-    await expect(coinbaseConnector.getProvider()).resolves.toBe(coinbase);
-    await expect(coinbaseConnector.isAuthorized()).resolves.toBe(true);
-    await expect(coinbaseConnector.connect({})).resolves.toEqual(connection);
-    expect(coinbase.request).toHaveBeenCalledWith({ method: "eth_requestAccounts" });
-    await expect(metaMaskConnector.getProvider()).resolves.toEqual({ prefix: "io.metamask" });
-    expect(relays.has("com.coinbase.wallet")).toBe(false);
-  });
+      await expect(coinbaseConnector.getProvider()).resolves.toBe(coinbase);
+      await expect(coinbaseConnector.isAuthorized()).resolves.toBe(true);
+      await expect(coinbaseConnector.connect({})).resolves.toEqual(connection);
+      expect(coinbase.request).toHaveBeenCalledWith({ method: "eth_requestAccounts" });
+      await expect(metaMaskConnector.getProvider()).resolves.toEqual({ prefix: "io.metamask" });
+      expect(relays.has("com.coinbase.wallet")).toBe(false);
+    }
+  );
 
   it("pairs with Coinbase Wallet on mobile and keeps the relay restorable", async () => {
     vi.stubGlobal("navigator", { userAgent: "iPhone", maxTouchPoints: 1 });
@@ -459,6 +475,11 @@ describe("Openfort WalletConnect pairing", () => {
     const id = "com.coinbase.wallet";
     await vi.waitFor(() => expect(relays.get(id)?.connect).toHaveBeenCalledOnce());
     const relay = relays.get(id)!;
+    expect(relay.showQrModal).toBe(false);
+    expect(relay.metadata).toMatchObject({
+      url: "https://example.test",
+      redirect: { native: "https://example.test/home/", universal: "https://example.test/home/" },
+    });
     await relay.storage.setItem(rawSdkKey, "Coinbase Wallet session");
     relay.uri("wc:coinbase");
     expect(runtime.getPairing()).toMatchObject({

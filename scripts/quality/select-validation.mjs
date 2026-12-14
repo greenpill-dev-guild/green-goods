@@ -884,6 +884,11 @@ export function selectValidation(input = {}, options = {}) {
       select(id, "critical-content");
       mandatory.add(id);
     }
+    // Reading the code made these files critical, but CI Gate also requires each one in the
+    // override's exact list. validation-system-test holds that completeness test, so the same
+    // failure and its remedy arrive before the push instead of a CI round later.
+    select("validation-system-test", "critical-content-unlisted");
+    mandatory.add("validation-system-test");
   }
   // A critical contracts path brings the complete contracts gate in push and qa, whether an
   // override matched it or an explicit --risk critical did; the strict intents select it already.

@@ -9,6 +9,7 @@ import {
   roundWorkLocation,
   validateWorkVideo,
   workDocumentType,
+  fitWorkAttachments,
 } from "../../modules/work/work-attachments";
 
 const DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
@@ -81,17 +82,14 @@ describe("work attachment boundaries", () => {
     };
     expect(await captured.text()).toBe("photo");
   });
-  it.each([
-    "image/jpeg",
-    "image/png",
-    "image/webp",
-    "video/mp4",
-    "video/webm",
-  ])("counts supported %s toward the required media minimum", (type) => {
-    const media = new File(["evidence"], "evidence", { type });
-    expect(validateWorkAttachments([media], [], 1)).toEqual([]);
-    expect(validateWorkAttachments([media], [], 2)).toContain("photos-required");
-  });
+  it.each(["image/jpeg", "image/png", "image/webp", "video/mp4", "video/webm"])(
+    "counts supported %s toward the required media minimum",
+    (type) => {
+      const media = new File(["evidence"], "evidence", { type });
+      expect(validateWorkAttachments([media], [], 1)).toEqual([]);
+      expect(validateWorkAttachments([media], [], 2)).toContain("photos-required");
+    }
+  );
   it("counts a photo and a video together, but excludes documents, audio and unsupported files", () => {
     const photo = new File(["photo"], "before.jpg", { type: "image/jpeg" });
     const video = new File(["clip"], "after.mp4", { type: "video/mp4" });
@@ -172,6 +170,40 @@ describe("work attachment boundaries", () => {
         [sized("audio/webm", 10 * mib + 1)]
       )
     ).toContain("total-size");
+    // A pick past the total keeps what fits, in the order picked, instead of losing all of it.
+    const held = [sized("video/mp4", 20 * mib), sized("video/mp4", 20 * mib)];
+    const picked = [
+      sized("image/jpeg", 6 * mib),
+      sized("image/jpeg", 6 * mib),
+      sized("image/jpeg", 3 * mib),
+    ];
+    const { kept, dropped } = fitWorkAttachments(held, picked);
+    expect(kept).toHaveLength(2);
+    expect(kept[0]).toBe(picked[0]);
+    expect(kept[1]).toBe(picked[2]);
+    expect(dropped).toHaveLength(1);
+    expect(dropped[0]).toBe(picked[1]);
+    // Count and size are one pass: a document refused for size takes no slot, so a smaller one
+    // after it still fits, and an action's own photo limit counts only photos it kept.
+    const docs = ["a", "b", "c", "d"].map(() => sized("application/pdf", 10 * mib));
+    const pdfs = [sized("application/pdf", 2 * mib), sized("application/pdf", mib / 2)];
+    const fit = fitWorkAttachments(docs, pdfs, [sized("audio/webm", 9 * mib)]);
+    expect(fit.kept).toHaveLength(1);
+    expect(fit.kept[0]).toBe(pdfs[1]);
+    expect(fit.reasons).toEqual(["total-size"]);
+    const photos = [sized("image/jpeg", 1), sized("image/jpeg", 1)];
+    expect(fitWorkAttachments([sized("image/jpeg", 1)], photos, [], { maxVisual: 2 })).toEqual(
+      expect.objectContaining({ dropped: [photos[1]], reasons: ["visual-limit"] })
+    );
+    // Held files already past the total (a photo that grew when it converted) let nothing in.
+    const over = [
+      sized("video/mp4", 20 * mib),
+      sized("video/mp4", 20 * mib),
+      sized("video/mp4", 11 * mib),
+    ];
+    expect(fitWorkAttachments(over, [sized("image/jpeg", 1)])).toEqual(
+      expect.objectContaining({ kept: [], reasons: ["total-size"] })
+    );
   });
   it("names a document by its type, or by its extension when the picker reports none", () => {
     const file = (name: string, type: string) => new File(["x"], name, { type });
@@ -266,32 +298,30 @@ describe("work attachment boundaries", () => {
     ]);
     expect(readPublishedWorkDocuments(undefined)).toEqual([]);
   });
-  it.each([
-    0,
-    30,
-    30.001,
-    Infinity,
-  ])("checks video duration %s and releases its URL", async (duration) => {
-    const revoke = vi.spyOn(URL, "revokeObjectURL");
-    const video = {
-      duration,
-      onloadedmetadata: null as null | (() => void),
-      onerror: null,
-      preload: "",
-      removeAttribute: vi.fn(),
-      set src(_value: string) {
-        queueMicrotask(() => this.onloadedmetadata?.());
-      },
-    };
-    vi.stubGlobal("document", { createElement: () => video });
-    try {
-      expect(await validateWorkVideo(new File(["v"], "v.mp4", { type: "video/mp4" }))).toBe(
-        duration > 0 && duration <= 30
-      );
-      expect(revoke).toHaveBeenCalled();
-    } finally {
-      vi.unstubAllGlobals();
-      revoke.mockRestore();
+  it.each([0, 30, 30.001, Infinity])(
+    "checks video duration %s and releases its URL",
+    async (duration) => {
+      const revoke = vi.spyOn(URL, "revokeObjectURL");
+      const video = {
+        duration,
+        onloadedmetadata: null as null | (() => void),
+        onerror: null,
+        preload: "",
+        removeAttribute: vi.fn(),
+        set src(_value: string) {
+          queueMicrotask(() => this.onloadedmetadata?.());
+        },
+      };
+      vi.stubGlobal("document", { createElement: () => video });
+      try {
+        expect(await validateWorkVideo(new File(["v"], "v.mp4", { type: "video/mp4" }))).toBe(
+          duration > 0 && duration <= 30
+        );
+        expect(revoke).toHaveBeenCalled();
+      } finally {
+        vi.unstubAllGlobals();
+        revoke.mockRestore();
+      }
     }
-  });
+  );
 });

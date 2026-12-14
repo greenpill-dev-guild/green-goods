@@ -125,8 +125,8 @@ vi.mock("../../../modules/app/logger", () => ({
   },
 }));
 
-// Mock appkit config
-vi.mock("../../../config/appkit", () => ({
+// Mock wallet config
+vi.mock("../../../config/wallet-config", () => ({
   getWagmiConfig: () => ({}),
 }));
 
@@ -371,27 +371,27 @@ describe("useDeploymentRegistry", () => {
   // ------------------------------------------
 
   describe("primary account permissions", () => {
-    it.each([
-      undefined,
-      MOCK_ADDRESSES.deployer,
-    ])("checks the passkey account with companion wallet %s", async (address) => {
-      mockWagmiAccount = { address, isConnected: Boolean(address) };
-      mockAuthContext = {
-        ...mockAuthContext,
-        authMode: "passkey",
-        smartAccountAddress: MOCK_ADDRESSES.steward,
-      };
-      mockReadContract.mockResolvedValueOnce(MOCK_ADDRESSES.steward).mockResolvedValueOnce(false);
-      const { result } = renderHookWithQueryClient(() => useDeploymentRegistry());
-      await waitFor(() => expect(result.current.loading).toBe(false));
-      expect(result.current.isOwner).toBe(true);
-      expect(mockReadContract).toHaveBeenCalledWith(
-        expect.objectContaining({
-          functionName: "isInAllowlist",
-          args: [MOCK_ADDRESSES.steward.toLowerCase()],
-        })
-      );
-    });
+    it.each([undefined, MOCK_ADDRESSES.deployer])(
+      "checks the passkey account with companion wallet %s",
+      async (address) => {
+        mockWagmiAccount = { address, isConnected: Boolean(address) };
+        mockAuthContext = {
+          ...mockAuthContext,
+          authMode: "passkey",
+          smartAccountAddress: MOCK_ADDRESSES.steward,
+        };
+        mockReadContract.mockResolvedValueOnce(MOCK_ADDRESSES.steward).mockResolvedValueOnce(false);
+        const { result } = renderHookWithQueryClient(() => useDeploymentRegistry());
+        await waitFor(() => expect(result.current.loading).toBe(false));
+        expect(result.current.isOwner).toBe(true);
+        expect(mockReadContract).toHaveBeenCalledWith(
+          expect.objectContaining({
+            functionName: "isInAllowlist",
+            args: [MOCK_ADDRESSES.steward.toLowerCase()],
+          })
+        );
+      }
+    );
     it("does not borrow a companion wallet's deployer role", async () => {
       mockAuthContext = {
         ...mockAuthContext,
@@ -580,21 +580,22 @@ describe("useDeploymentRegistry", () => {
           throw new Error("HTTP request failed. Status: 503");
         }),
       },
-    ])("counts a change that may still land as sent, never offering it again, when $when", async ({
-      send,
-    }) => {
-      registryAnswers({ canManage: true, allowlist: [] });
-      mockSimulateTransaction.mockResolvedValue({ success: true });
-      mockSendContractCall.mockImplementation(send);
+    ])(
+      "counts a change that may still land as sent, never offering it again, when $when",
+      async ({ send }) => {
+        registryAnswers({ canManage: true, allowlist: [] });
+        mockSimulateTransaction.mockResolvedValue({ success: true });
+        mockSendContractCall.mockImplementation(send);
 
-      const { result } = renderHookWithQueryClient(() => useGardenCreators());
-      await waitFor(() => expect(result.current.canManage).toBe(true));
+        const { result } = renderHookWithQueryClient(() => useGardenCreators());
+        await waitFor(() => expect(result.current.canManage).toBe(true));
 
-      const { acts } = await captureSendActs(() =>
-        expect(result.current.addCreator(creator)).resolves.toBe(true)
-      );
-      expect(acts.at(-1)).toEqual(["send_act_ended", "garden_creator_allowlist", "confirming"]);
-    });
+        const { acts } = await captureSendActs(() =>
+          expect(result.current.addCreator(creator)).resolves.toBe(true)
+        );
+        expect(acts.at(-1)).toEqual(["send_act_ended", "garden_creator_allowlist", "confirming"]);
+      }
+    );
 
     it.each([
       {

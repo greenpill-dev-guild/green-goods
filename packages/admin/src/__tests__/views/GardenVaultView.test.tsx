@@ -58,10 +58,6 @@ vi.mock("@green-goods/shared/utils/navigation/admin-routes", () => ({
   },
 }));
 
-vi.mock("@green-goods/shared/utils/styles/cn", () => ({
-  cn: (...classes: Array<string | false | null | undefined>) => classes.filter(Boolean).join(" "),
-}));
-
 vi.mock("wagmi", () => ({
   useReadContract: () => ({ data: "0x1234567890123456789012345678901234567890" }),
   useReadContracts: () => ({ data: [] }),

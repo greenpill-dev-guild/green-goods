@@ -78,47 +78,48 @@ describe("normalizeWorkMediaFiles", () => {
     ["image/png", 6],
     ["image/webp", 6],
     ["image/jpeg", 1],
-  ] as const)("strips the location and camera details from %s, keeping its picture and orientation %i", async (type, orientation) => {
-    const picked = photoFile(cameraPhoto(type, { orientation }), PHOTO_NAMES[type], type);
-    expect(leakedCameraDetails(await bytesOf(picked))).toEqual(
-      expect.arrayContaining([
-        CAMERA_DETAILS.make,
-        CAMERA_DETAILS.model,
-        CAMERA_DETAILS.serial,
-        CAMERA_DETAILS.software,
-        CAMERA_DETAILS.gpsDatum,
-        CAMERA_DETAILS.xmpLocation,
-      ])
-    );
+  ] as const)(
+    "strips the location and camera details from %s, keeping its picture and orientation %i",
+    async (type, orientation) => {
+      const picked = photoFile(cameraPhoto(type, { orientation }), PHOTO_NAMES[type], type);
+      expect(leakedCameraDetails(await bytesOf(picked))).toEqual(
+        expect.arrayContaining([
+          CAMERA_DETAILS.make,
+          CAMERA_DETAILS.model,
+          CAMERA_DETAILS.serial,
+          CAMERA_DETAILS.software,
+          CAMERA_DETAILS.gpsDatum,
+          CAMERA_DETAILS.xmpLocation,
+        ])
+      );
 
-    const result = await normalizeWorkMediaFiles([picked]);
+      const result = await normalizeWorkMediaFiles([picked]);
 
-    expect(result.rejected).toEqual([]);
-    const { file, originalFile } = result.accepted[0];
-    expect(leakedCameraDetails(await bytesOf(file))).toEqual([]);
-    // The picture's own bytes, its color profile and its orientation are all that remain.
-    expect(await bytesOf(file)).toEqual(cleanPhoto(type, { orientation }));
-    expect([file.name, file.type, file.lastModified]).toEqual([
-      picked.name,
-      type,
-      picked.lastModified,
-    ]);
-    expect(await bytesOf(originalFile)).toEqual(await bytesOf(picked));
-  });
+      expect(result.rejected).toEqual([]);
+      const { file, originalFile } = result.accepted[0];
+      expect(leakedCameraDetails(await bytesOf(file))).toEqual([]);
+      // The picture's own bytes, its color profile and its orientation are all that remain.
+      expect(await bytesOf(file)).toEqual(cleanPhoto(type, { orientation }));
+      expect([file.name, file.type, file.lastModified]).toEqual([
+        picked.name,
+        type,
+        picked.lastModified,
+      ]);
+      expect(await bytesOf(originalFile)).toEqual(await bytesOf(picked));
+    }
+  );
 
-  it.each(
-    photoVariants()
-  )("strips $name, keeping what draws it, and gives the same file back a second time", async ({
-    type,
-    picked,
-    published,
-  }) => {
-    const [first] = (await normalizeWorkMediaFiles([photoFile(picked, "variant", type)])).accepted;
-    expect(await bytesOf(first.file)).toEqual(published);
-    expect(leakedCameraDetails(await bytesOf(first.file))).toEqual([]);
-    const [second] = (await normalizeWorkMediaFiles([first.file])).accepted;
-    expect(second.file).toBe(second.originalFile);
-  });
+  it.each(photoVariants())(
+    "strips $name, keeping what draws it, and gives the same file back a second time",
+    async ({ type, picked, published }) => {
+      const [first] = (await normalizeWorkMediaFiles([photoFile(picked, "variant", type)]))
+        .accepted;
+      expect(await bytesOf(first.file)).toEqual(published);
+      expect(leakedCameraDetails(await bytesOf(first.file))).toEqual([]);
+      const [second] = (await normalizeWorkMediaFiles([first.file])).accepted;
+      expect(second.file).toBe(second.originalFile);
+    }
+  );
 
   it("queues a video without its location, device or capture time, moving nothing", async () => {
     const { recorded, published } = videoVariants()[0];
@@ -248,10 +249,18 @@ describe("normalizeWorkMediaFiles", () => {
       ["invoice.pdf", "unsupported"],
       ["scan.pdf", "too_large"],
     ]);
-    const compressor = { shouldCompress: vi.fn(() => true), compressImages: vi.fn() };
-    const prepared = await prepareMediaForUpload([pdf], compressor);
-    expect(compressor.compressImages).not.toHaveBeenCalled();
+    // Only the photo compresses, and the files stay in the order picked, since what fits under
+    // a limit is decided in that order.
+    const small = new File(["small"], "beds.jpg", { type: "image/jpeg" });
+    const compressor = {
+      shouldCompress: vi.fn(() => true),
+      compressImages: vi.fn(async () => [{ file: small }]),
+    };
+    const photo = photoFile(cleanPhoto("image/jpeg"), "beds.jpg", "image/jpeg");
+    const prepared = await prepareMediaForUpload([pdf, photo], compressor);
+    expect(compressor.compressImages).toHaveBeenCalledTimes(1);
     expect(await prepared.files[0].text()).toBe("%PDF-1.7\n");
+    expect(prepared.files[1]).toBe(small);
   });
 
   it("returns stable media IDs and safe batch metadata", () => {

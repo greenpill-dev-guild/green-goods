@@ -137,10 +137,6 @@ vi.mock("@green-goods/shared/utils/blockchain/address", async (importOriginal) =
     Boolean(address && activeAddress && address.toLowerCase() === activeAddress.toLowerCase()),
 }));
 
-vi.mock("@green-goods/shared/utils/styles/cn", () => ({
-  cn: (...args: unknown[]) => args.filter(Boolean).join(" "),
-}));
-
 vi.mock("@green-goods/shared/config/query-keys/constants", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@green-goods/shared/config/query-keys/constants")>()),
   DEFAULT_RETRY_COUNT: 0,
@@ -883,32 +879,35 @@ describe("WorkDashboard", () => {
   it.each([
     ["editing", "Nothing pending"],
     ["upload", "Unable to load work"],
-  ] as const)("answers an empty %s filter alone for a left garden's failed review read", (filter, expected) => {
-    const here = "0x00000000000000000000000000000000000000a1";
-    const left = "0x00000000000000000000000000000000000000c3";
-    mockActiveGarden = { id: here, name: "TAS HUB" };
-    mockReviewerGardenIds = [here];
-    // The review waiting to upload names a garden the member left, and that garden won't read.
-    mockFailedReviewGardens = [left];
-    mockUploads = {
-      ...idleUploads(),
-      attentionCount: 1,
-      queuedCount: 1,
-      waitingDecisionWorkIds: new Set(["0xleft-review"]),
-      waitingDecisionGardenIds: [left],
-    };
-    mockUseMyWorks.mockReturnValue({
-      data: [],
-      isLoading: false,
-      isError: false,
-      refetch: vi.fn(ok),
-    });
-    mockInitialPendingFilter = filter;
+  ] as const)(
+    "answers an empty %s filter alone for a left garden's failed review read",
+    (filter, expected) => {
+      const here = "0x00000000000000000000000000000000000000a1";
+      const left = "0x00000000000000000000000000000000000000c3";
+      mockActiveGarden = { id: here, name: "TAS HUB" };
+      mockReviewerGardenIds = [here];
+      // The review waiting to upload names a garden the member left, and that garden won't read.
+      mockFailedReviewGardens = [left];
+      mockUploads = {
+        ...idleUploads(),
+        attentionCount: 1,
+        queuedCount: 1,
+        waitingDecisionWorkIds: new Set(["0xleft-review"]),
+        waitingDecisionGardenIds: [left],
+      };
+      mockUseMyWorks.mockReturnValue({
+        data: [],
+        isLoading: false,
+        isError: false,
+        refetch: vi.fn(ok),
+      });
+      mockInitialPendingFilter = filter;
 
-    renderDashboard();
+      renderDashboard();
 
-    expect(screen.getByText(expected)).toBeInTheDocument();
-  });
+      expect(screen.getByText(expected)).toBeInTheDocument();
+    }
+  );
 
   it("keeps an on-chain submission out of Pending until its review read lands", () => {
     mockUseMyWorks.mockReturnValue({
@@ -1127,15 +1126,18 @@ describe("WorkDashboard", () => {
     ["review", { isError: true, data: undefined }, "Unable to load work"],
     // Drafts are on this phone, so their filter never waits on the record.
     ["editing", { isLoading: true }, "Nothing pending"],
-  ] as const)("answers an empty %s filter by its own reads, whatever else is listed", (filter, read, expected) => {
-    // Your own queued work is listed meanwhile, under another filter.
-    mockInitialPendingFilter = filter;
-    mockMyApprovalsQueryState = { ...mockMyApprovalsQueryState, ...read };
+  ] as const)(
+    "answers an empty %s filter by its own reads, whatever else is listed",
+    (filter, read, expected) => {
+      // Your own queued work is listed meanwhile, under another filter.
+      mockInitialPendingFilter = filter;
+      mockMyApprovalsQueryState = { ...mockMyApprovalsQueryState, ...read };
 
-    renderDashboard();
+      renderDashboard();
 
-    expect(screen.getByText(expected)).toBeInTheDocument();
-  });
+      expect(screen.getByText(expected)).toBeInTheDocument();
+    }
+  );
 
   it("says the list could not load when this phone's queue can't be read, and reads it again offline", () => {
     // The record answered with nothing, but queued proof may still be on this phone.

@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react";
+import { Button } from "../Button";
 import { expect, fn, userEvent, within } from "storybook/test";
 import { useIntl } from "react-intl";
 import { useWalletReconnectPrompt } from "../../hooks/auth/useWalletReconnectPrompt";
@@ -49,27 +50,27 @@ function ToastTrigger({ viewport }: { viewport?: React.ReactNode }) {
     <div className="relative h-[300px] w-full bg-bg-white-0 p-8">
       {viewport ?? <ToastViewport />}
       <div className="flex gap-2">
-        <button
+        <Button
+          emphasis="secondary"
           type="button"
           onClick={() => toastService.success({ title: "Operation completed" })}
-          className="rounded-lg bg-success-base px-3 py-2 text-sm font-medium text-white"
         >
           Success
-        </button>
-        <button
+        </Button>
+        <Button
+          emphasis="secondary"
           type="button"
           onClick={() => toastService.error({ title: "Something went wrong" })}
-          className="rounded-lg bg-error-base px-3 py-2 text-sm font-medium text-white"
         >
           Error
-        </button>
-        <button
+        </Button>
+        <Button
+          emphasis="secondary"
           type="button"
           onClick={() => toastService.info({ title: "Here is an update" })}
-          className="rounded-lg bg-information-base px-3 py-2 text-sm font-medium text-white"
         >
           Info
-        </button>
+        </Button>
       </div>
     </div>
   );
@@ -146,14 +147,9 @@ export const QueuedUploadRecovery: Story = {
   },
 };
 
+// The toast portals out of the story, so the theme is set on the document root, as the app does.
 export const DarkMode: Story = {
-  decorators: [
-    (Story) => (
-      <div data-theme="dark" className="bg-bg-white-0 p-4">
-        <Story />
-      </div>
-    ),
-  ],
+  globals: { theme: "dark" },
   render: () => <ToastTrigger />,
 };
 
@@ -178,7 +174,6 @@ const reconnectSession: AuthContextType = {
   createAccount: async () => {},
   loginWithPasskey: async () => {},
   loginWithWallet: fn(),
-  loginWithEmbedded: () => {},
   signOut: async () => {},
   switchToWallet: () => {},
   switchToPasskey: () => {},
@@ -194,10 +189,10 @@ function WalletReconnectToast() {
   return (
     <div className="p-8">
       <ToastViewport position="bottom-center" />
-      <button
+      <Button
+        emphasis="secondary"
         type="button"
         data-testid="wallet-act"
-        className="rounded-lg bg-information-base px-3 py-2 text-sm font-medium text-white"
         onClick={() => {
           try {
             refuseWithoutWallet();
@@ -207,7 +202,7 @@ function WalletReconnectToast() {
         }}
       >
         {formatMessage({ id: "app.common.submit" })}
-      </button>
+      </Button>
     </div>
   );
 }

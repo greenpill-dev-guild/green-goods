@@ -56,7 +56,7 @@ const CELO_DEPLOYMENTS = path.join(CONTRACTS_ROOT, "deployments/42220-latest.jso
 const CELO_CHAIN_ID = 42_220;
 const EXPECTED_GARDEN_COUNT = 18;
 
-/** Pinned in .plans/active/commitment-pooling/evidence/celo-zodiac-roles-mastercopies-2026-08-18.json. */
+/** Pinned in https://github.com/greenpill-dev-guild/green-goods/blob/2ab7d3cab1c4dd1c8939c1f5c403b3bf9eaab812/.plans/active/commitment-pooling/evidence/celo-zodiac-roles-mastercopies-2026-08-18.json. */
 const ROLES_MASTERCOPY = "0x9646fDAD06d3e24444381f44362a3B0eB343D337";
 const MODULE_PROXY_FACTORY = "0x000000000000aDdB49795b0f9bA5BC298cDda236";
 const MULTI_SEND_CALL_ONLY = "0x9641d764fc13c8B624c04430C7356C1C7C8102e2";

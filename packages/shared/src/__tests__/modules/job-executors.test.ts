@@ -360,7 +360,7 @@ describe("work and approval job executors", () => {
         encodeWork: vi.fn().mockResolvedValue(HASH),
         easConfig: EAS_CONFIG,
       })
-    ).rejects.toThrow("getWagmiConfig() called before AppKit initialization");
+    ).rejects.toThrow("getWagmiConfig() called before wallet provider initialization");
   });
 
   it("keeps the production work encoder as the default upload adapter", async () => {
@@ -747,35 +747,38 @@ describe("commitment queue executor", () => {
     ["reverted", { reverted: true, superseded: false }, true],
     ["lost its nonce to another", { reverted: false, superseded: true }, true],
     ["still pending", { reverted: false, superseded: false }, false],
-  ] as const)("sends a kept creation again only once its transaction %s", async (_case, chain, again) => {
-    // Kept as submitted after the limit, it made nothing if its transaction then reverted or
-    // can never land; one pending or unknown waits for the chain instead (PRD-1551).
-    const sender = createMockTransactionSender();
-    const kept = job("commitment", commitmentPayload(), {
-      meta: { submittedTxHash: HASH, submittedTxNonce: 7 },
-    });
+  ] as const)(
+    "sends a kept creation again only once its transaction %s",
+    async (_case, chain, again) => {
+      // Kept as submitted after the limit, it made nothing if its transaction then reverted or
+      // can never land; one pending or unknown waits for the chain instead (PRD-1551).
+      const sender = createMockTransactionSender();
+      const kept = job("commitment", commitmentPayload(), {
+        meta: { submittedTxHash: HASH, submittedTxNonce: 7 },
+      });
 
-    await expect(
-      executeCommitmentQueueJob("job-commitment", kept, 42161, sender, {
-        demoActive: () => false,
-        reads: {
-          ...reads(chainClock()),
-          transactionReverted: vi.fn(async () => chain.reverted),
-          transactionSuperseded: vi.fn(
-            async (hash: string, _account: string, nonce: number) =>
-              chain.superseded && hash === HASH && nonce === 7
-          ),
-        },
-        store: store(),
-      })
-    ).resolves.toEqual(
-      again
-        ? { status: "submitted", txHash: MOCK_TX_HASH }
-        : { status: "waiting", reason: "pending-first-send" }
-    );
-    expect(sender.sendContractCall).toHaveBeenCalledTimes(again ? 1 : 0);
-    expect(kept.meta).toEqual(again ? {} : { submittedTxHash: HASH, submittedTxNonce: 7 });
-  });
+      await expect(
+        executeCommitmentQueueJob("job-commitment", kept, 42161, sender, {
+          demoActive: () => false,
+          reads: {
+            ...reads(chainClock()),
+            transactionReverted: vi.fn(async () => chain.reverted),
+            transactionSuperseded: vi.fn(
+              async (hash: string, _account: string, nonce: number) =>
+                chain.superseded && hash === HASH && nonce === 7
+            ),
+          },
+          store: store(),
+        })
+      ).resolves.toEqual(
+        again
+          ? { status: "submitted", txHash: MOCK_TX_HASH }
+          : { status: "waiting", reason: "pending-first-send" }
+      );
+      expect(sender.sendContractCall).toHaveBeenCalledTimes(again ? 1 : 0);
+      expect(kept.meta).toEqual(again ? {} : { submittedTxHash: HASH, submittedTxNonce: 7 });
+    }
+  );
 
   it("never publishes the words of a promise composed offline that the chain can no longer keep", async () => {
     // Its words are published only when it sends, and it never will.
@@ -1311,81 +1314,87 @@ describe("commitment acts record their sends", () => {
       },
     ],
     ["confirmation", { action: "confirm", commitmentId: 7n, gardenAddress: GARDEN }],
-  ])("settles a recorded %s by receipt, by UserOperation or from the chain, never sending again", async (kind, payload) => {
-    // A first Safe proposal is not a completed act; a fresh copy after reload
-    // must still reconcile it rather than create a second proposal.
-    const safeSender = createMockTransactionSender({ authMode: "wallet" });
-    vi.mocked(safeSender.sendContractCall).mockResolvedValue({
-      hash: HASH,
-      sponsored: false,
-      confirmation: "pending",
-    });
-    const firstPayload =
-      kind === "evidence" ? { ...payload, uploadConsent: uploadConsent(USER) } : payload;
-    const pendingSafe = job(kind, firstPayload, { id: `${kind}-safe-first-send` });
-    const safeDeps = {
-      demoActive: () => false,
-      reads: reads(),
-      store: store(),
-      reconcile: vi.fn().mockResolvedValue("unresolved"),
-      settleStrandedIntent: vi.fn().mockRejectedValue(new AwaitingWorkConfirmation(HASH)),
-    };
-    await expect(
-      executeCommitmentQueueJob(pendingSafe.id, pendingSafe, 42161, safeSender, safeDeps)
-    ).resolves.toEqual({ status: "waiting", reason: "awaiting-confirmation" });
-    expect(isDiscardableJob(pendingSafe)).toBe(false);
-    const reloadedSafe = structuredClone(pendingSafe);
-    await expect(
-      executeCommitmentQueueJob(reloadedSafe.id, reloadedSafe, 42161, safeSender, safeDeps)
-    ).resolves.toEqual({ status: "waiting", reason: "awaiting-confirmation" });
-    expect(safeSender.sendContractCall).toHaveBeenCalledOnce();
-    safeDeps.reconcile.mockResolvedValue("confirmed");
-    await expect(
-      executeCommitmentQueueJob(reloadedSafe.id, reloadedSafe, 42161, safeSender, safeDeps)
-    ).resolves.toEqual({ status: "complete", txHash: HASH });
-    expect(safeSender.sendContractCall).toHaveBeenCalledOnce();
-
-    const operation = `0x${"cd".repeat(32)}` as const;
-    // A Safe's own transaction id: no receipt ever answers it.
-    const safeId = `0x${"5a".repeat(20)}` as const;
-    const sender = createMockTransactionSender({ authMode: "passkey" });
-    sender.reconcileBroadcast = vi
-      .fn()
-      .mockResolvedValue({ status: "confirmed", transactionHash: HASH });
-    const recorded = (id: string, sendCheckpoint: object) =>
-      job(kind, { ...payload, sendCheckpoint }, { id: `${kind}-${id}` });
-    const byReceipt = recorded("by-receipt", { broadcastPending: false, transactionHash: HASH });
-    const byOperation = recorded("by-operation", {
-      broadcastPending: false,
-      broadcast: { kind: "user-operation", chainId: 42161, hash: operation },
-    });
-    const stranded = recorded("stranded", {
-      broadcastPending: true,
-      broadcastPendingAt: new Date(0).toISOString(),
-    });
-    const unanswered = recorded("unanswered", { broadcastPending: false, transactionHash: safeId });
-    const settleStrandedIntent = vi.fn().mockResolvedValue(HASH);
-    const deps = {
-      demoActive: () => false,
-      reads: reads(),
-      store: store(),
-      reconcile: vi.fn(async (hash: string) => (hash === HASH ? "confirmed" : "unresolved")),
-      settleStrandedIntent,
-    };
-
-    for (const act of [byReceipt, byOperation, stranded, unanswered]) {
-      await expect(executeCommitmentQueueJob(act.id, act, 42161, sender, deps)).resolves.toEqual({
-        status: "complete",
-        txHash: HASH,
+  ])(
+    "settles a recorded %s by receipt, by UserOperation or from the chain, never sending again",
+    async (kind, payload) => {
+      // A first Safe proposal is not a completed act; a fresh copy after reload
+      // must still reconcile it rather than create a second proposal.
+      const safeSender = createMockTransactionSender({ authMode: "wallet" });
+      vi.mocked(safeSender.sendContractCall).mockResolvedValue({
+        hash: HASH,
+        sponsored: false,
+        confirmation: "pending",
       });
+      const firstPayload =
+        kind === "evidence" ? { ...payload, uploadConsent: uploadConsent(USER) } : payload;
+      const pendingSafe = job(kind, firstPayload, { id: `${kind}-safe-first-send` });
+      const safeDeps = {
+        demoActive: () => false,
+        reads: reads(),
+        store: store(),
+        reconcile: vi.fn().mockResolvedValue("unresolved"),
+        settleStrandedIntent: vi.fn().mockRejectedValue(new AwaitingWorkConfirmation(HASH)),
+      };
+      await expect(
+        executeCommitmentQueueJob(pendingSafe.id, pendingSafe, 42161, safeSender, safeDeps)
+      ).resolves.toEqual({ status: "waiting", reason: "awaiting-confirmation" });
+      expect(isDiscardableJob(pendingSafe)).toBe(false);
+      const reloadedSafe = structuredClone(pendingSafe);
+      await expect(
+        executeCommitmentQueueJob(reloadedSafe.id, reloadedSafe, 42161, safeSender, safeDeps)
+      ).resolves.toEqual({ status: "waiting", reason: "awaiting-confirmation" });
+      expect(safeSender.sendContractCall).toHaveBeenCalledOnce();
+      safeDeps.reconcile.mockResolvedValue("confirmed");
+      await expect(
+        executeCommitmentQueueJob(reloadedSafe.id, reloadedSafe, 42161, safeSender, safeDeps)
+      ).resolves.toEqual({ status: "complete", txHash: HASH });
+      expect(safeSender.sendContractCall).toHaveBeenCalledOnce();
+
+      const operation = `0x${"cd".repeat(32)}` as const;
+      // A Safe's own transaction id: no receipt ever answers it.
+      const safeId = `0x${"5a".repeat(20)}` as const;
+      const sender = createMockTransactionSender({ authMode: "passkey" });
+      sender.reconcileBroadcast = vi
+        .fn()
+        .mockResolvedValue({ status: "confirmed", transactionHash: HASH });
+      const recorded = (id: string, sendCheckpoint: object) =>
+        job(kind, { ...payload, sendCheckpoint }, { id: `${kind}-${id}` });
+      const byReceipt = recorded("by-receipt", { broadcastPending: false, transactionHash: HASH });
+      const byOperation = recorded("by-operation", {
+        broadcastPending: false,
+        broadcast: { kind: "user-operation", chainId: 42161, hash: operation },
+      });
+      const stranded = recorded("stranded", {
+        broadcastPending: true,
+        broadcastPendingAt: new Date(0).toISOString(),
+      });
+      const unanswered = recorded("unanswered", {
+        broadcastPending: false,
+        transactionHash: safeId,
+      });
+      const settleStrandedIntent = vi.fn().mockResolvedValue(HASH);
+      const deps = {
+        demoActive: () => false,
+        reads: reads(),
+        store: store(),
+        reconcile: vi.fn(async (hash: string) => (hash === HASH ? "confirmed" : "unresolved")),
+        settleStrandedIntent,
+      };
+
+      for (const act of [byReceipt, byOperation, stranded, unanswered]) {
+        await expect(executeCommitmentQueueJob(act.id, act, 42161, sender, deps)).resolves.toEqual({
+          status: "complete",
+          txHash: HASH,
+        });
+      }
+      expect(deps.reconcile).toHaveBeenCalledWith(HASH, 42161);
+      expect(sender.reconcileBroadcast).toHaveBeenCalledOnce();
+      expect(settleStrandedIntent).toHaveBeenCalledWith(stranded, 42161, "0x");
+      // Settled by the act's landing on chain, under the id the wallet gave.
+      expect(settleStrandedIntent).toHaveBeenCalledWith(unanswered, 42161, safeId);
+      expect(sender.sendContractCall).not.toHaveBeenCalled();
     }
-    expect(deps.reconcile).toHaveBeenCalledWith(HASH, 42161);
-    expect(sender.reconcileBroadcast).toHaveBeenCalledOnce();
-    expect(settleStrandedIntent).toHaveBeenCalledWith(stranded, 42161, "0x");
-    // Settled by the act's landing on chain, under the id the wallet gave.
-    expect(settleStrandedIntent).toHaveBeenCalledWith(unanswered, 42161, safeId);
-    expect(sender.sendContractCall).not.toHaveBeenCalled();
-  });
+  );
 
   it("holds its send while the prompt is open, and leaves an act to a tab still holding one", async () => {
     const held = new Set<string>();
@@ -1821,60 +1830,60 @@ describe("queued claim reward consent", () => {
     return { claim, state, readContract, deps, sender, broadcast, run };
   }
 
-  it.each([
-    0, 1,
-  ])("refuses an unconsented queued claim of kind %s before any send intent", async (kind) => {
-    const f = rewarded(`queued-unconsented-${kind}`, kind);
-    await expect(f.run()).resolves.toMatchObject({
-      status: "waiting",
-      reason: "reward-agreement-required",
-    });
-    expect(f.readContract).toHaveBeenCalledWith(
-      expect.anything(),
-      expect.objectContaining({
-        functionName: "consentRevision",
-        address: rewardModule,
-        chainId: 42161,
-        args: [7n, kind === 1 ? USER : GARDEN],
-      })
-    );
-    expect(f.sender.sendContractCall).not.toHaveBeenCalled();
-    expect(hasRecordedSend(f.claim)).toBe(false);
-    expect(f.deps.store.updateJob).not.toHaveBeenCalled();
-    // The same retained job succeeds only after its own claimant agrees to the current revision.
-    f.state.consent = 2n;
-    await expect(f.run()).resolves.toMatchObject({ status: "complete", txHash: HASH });
-    expect(f.broadcast).toHaveBeenCalledOnce();
-  });
+  it.each([0, 1])(
+    "refuses an unconsented queued claim of kind %s before any send intent",
+    async (kind) => {
+      const f = rewarded(`queued-unconsented-${kind}`, kind);
+      await expect(f.run()).resolves.toMatchObject({
+        status: "waiting",
+        reason: "reward-agreement-required",
+      });
+      expect(f.readContract).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({
+          functionName: "consentRevision",
+          address: rewardModule,
+          chainId: 42161,
+          args: [7n, kind === 1 ? USER : GARDEN],
+        })
+      );
+      expect(f.sender.sendContractCall).not.toHaveBeenCalled();
+      expect(hasRecordedSend(f.claim)).toBe(false);
+      expect(f.deps.store.updateJob).not.toHaveBeenCalled();
+      // The same retained job succeeds only after its own claimant agrees to the current revision.
+      f.state.consent = 2n;
+      await expect(f.run()).resolves.toMatchObject({ status: "complete", txHash: HASH });
+      expect(f.broadcast).toHaveBeenCalledOnce();
+    }
+  );
 
-  it.each([
-    "revision",
-    "pause",
-    "rpc",
-  ] as const)("rechecks %s after the signing prompt, before recording an intent", async (change) => {
-    const f = rewarded(`queued-prompt-${change}`);
-    f.state.consent = 2n;
-    f.sender.sendContractCall.mockImplementation(async (_call, options) => {
-      if (change === "revision") f.state.revision = 3n;
-      else if (change === "pause") f.state.paused = true;
-      else f.state.unavailable = true;
-      await options?.onBeforeBroadcast?.();
-      f.broadcast();
-      return { hash: HASH, sponsored: false };
-    });
-    await expect(f.run()).resolves.toMatchObject({
-      status: "waiting",
-      reason:
-        change === "pause"
-          ? "reward-paused"
-          : change === "rpc"
-            ? "reward-unreadable"
-            : "reward-agreement-required",
-    });
-    expect(f.broadcast).not.toHaveBeenCalled();
-    expect(hasRecordedSend(f.claim)).toBe(false);
-    expect(f.deps.store.updateJob).not.toHaveBeenCalled();
-  });
+  it.each(["revision", "pause", "rpc"] as const)(
+    "rechecks %s after the signing prompt, before recording an intent",
+    async (change) => {
+      const f = rewarded(`queued-prompt-${change}`);
+      f.state.consent = 2n;
+      f.sender.sendContractCall.mockImplementation(async (_call, options) => {
+        if (change === "revision") f.state.revision = 3n;
+        else if (change === "pause") f.state.paused = true;
+        else f.state.unavailable = true;
+        await options?.onBeforeBroadcast?.();
+        f.broadcast();
+        return { hash: HASH, sponsored: false };
+      });
+      await expect(f.run()).resolves.toMatchObject({
+        status: "waiting",
+        reason:
+          change === "pause"
+            ? "reward-paused"
+            : change === "rpc"
+              ? "reward-unreadable"
+              : "reward-agreement-required",
+      });
+      expect(f.broadcast).not.toHaveBeenCalled();
+      expect(hasRecordedSend(f.claim)).toBe(false);
+      expect(f.deps.store.updateJob).not.toHaveBeenCalled();
+    }
+  );
 
   it("fails closed on an unread reward, and still permits unbound claims", async () => {
     const f = rewarded("queued-unread");
@@ -1891,53 +1900,52 @@ describe("queued claim reward consent", () => {
     expect(f.broadcast).toHaveBeenCalledOnce();
   });
 
-  it.each([
-    "consent",
-    "pause",
-    "rpc",
-  ] as const)("preserves retries while %s blocks the claim, then completes the same job", async (blocked) => {
-    const f = rewarded(`queue-budget-${blocked}`);
-    f.state.consent = blocked === "consent" ? 0n : 2n;
-    f.state.paused = blocked === "pause";
-    f.state.unavailable = blocked === "rpc";
-    f.claim.chainId = 42161;
-    const persisted = createInMemoryJobQueueStore([f.claim]);
-    const clock = createFakeJobQueueClock();
-    const dependencies = createJobQueueDependencies({
-      store: persisted,
-      clock,
-      executors: {
-        execute: (id, queued, chain, sender) =>
-          executeCommitmentQueueJob(id, queued, chain, sender!, {
-            ...f.deps,
-            store: { ...f.deps.store, getJob: persisted.getJob, updateJob: persisted.updateJob },
-          }),
-      },
-    });
-    const queue = createJobQueue(dependencies);
-    for (let index = 0; index <= dependencies.config.maxRetries; index++) {
+  it.each(["consent", "pause", "rpc"] as const)(
+    "preserves retries while %s blocks the claim, then completes the same job",
+    async (blocked) => {
+      const f = rewarded(`queue-budget-${blocked}`);
+      f.state.consent = blocked === "consent" ? 0n : 2n;
+      f.state.paused = blocked === "pause";
+      f.state.unavailable = blocked === "rpc";
+      f.claim.chainId = 42161;
+      const persisted = createInMemoryJobQueueStore([f.claim]);
+      const clock = createFakeJobQueueClock();
+      const dependencies = createJobQueueDependencies({
+        store: persisted,
+        clock,
+        executors: {
+          execute: (id, queued, chain, sender) =>
+            executeCommitmentQueueJob(id, queued, chain, sender!, {
+              ...f.deps,
+              store: { ...f.deps.store, getJob: persisted.getJob, updateJob: persisted.updateJob },
+            }),
+        },
+      });
+      const queue = createJobQueue(dependencies);
+      for (let index = 0; index <= dependencies.config.maxRetries; index++) {
+        clock.advance(65_000);
+        await expect(
+          queue.processJob(f.claim.id, { transactionSender: f.sender })
+        ).resolves.toMatchObject({ success: false, skipped: true });
+      }
+      expect(await persisted.getJob(f.claim.id)).toMatchObject({
+        attempts: 0,
+        synced: false,
+        meta: { waitingForDependency: true },
+      });
+      expect(f.broadcast).not.toHaveBeenCalled();
+      f.state.consent = 2n;
+      f.state.paused = false;
+      f.state.unavailable = false;
       clock.advance(65_000);
-      await expect(
-        queue.processJob(f.claim.id, { transactionSender: f.sender })
-      ).resolves.toMatchObject({ success: false, skipped: true });
+      await expect(queue.processJob(f.claim.id, { transactionSender: f.sender })).resolves.toEqual({
+        success: true,
+        txHash: HASH,
+      });
+      expect(await persisted.getJob(f.claim.id)).toBeUndefined();
+      expect(f.broadcast).toHaveBeenCalledOnce();
     }
-    expect(await persisted.getJob(f.claim.id)).toMatchObject({
-      attempts: 0,
-      synced: false,
-      meta: { waitingForDependency: true },
-    });
-    expect(f.broadcast).not.toHaveBeenCalled();
-    f.state.consent = 2n;
-    f.state.paused = false;
-    f.state.unavailable = false;
-    clock.advance(65_000);
-    await expect(queue.processJob(f.claim.id, { transactionSender: f.sender })).resolves.toEqual({
-      success: true,
-      txHash: HASH,
-    });
-    expect(await persisted.getJob(f.claim.id)).toBeUndefined();
-    expect(f.broadcast).toHaveBeenCalledOnce();
-  });
+  );
 
   it("does not turn malformed reward data or unrelated send failures into dependencies", async () => {
     const malformed = rewarded("queue-malformed");
@@ -1949,40 +1957,39 @@ describe("queued claim reward consent", () => {
     await expect(refused.run()).rejects.toThrow("Unexpected sender failure");
   });
 
-  it.each([
-    "consent",
-    "pause",
-    "rpc",
-  ] as const)("waits when %s changes during simulation, without recording a send", async (change) => {
-    const f = rewarded(`queued-simulation-${change}`);
-    f.state.consent = 2n;
-    const refused = new Error("Simulation refused");
-    const simulateSend = vi.fn<() => Promise<void>>(async () => {
-      if (change === "consent") f.state.consent = 0n;
-      else if (change === "pause") f.state.paused = true;
-      else f.state.unavailable = true;
-      throw refused;
-    });
-    f.deps.reads = { ...f.deps.reads, simulateSend };
-    await expect(f.run()).resolves.toMatchObject({
-      status: "waiting",
-      reason:
-        change === "consent"
-          ? "reward-agreement-required"
-          : change === "pause"
-            ? "reward-paused"
-            : "reward-unreadable",
-    });
-    expect(f.sender.sendContractCall).not.toHaveBeenCalled();
-    expect(hasRecordedSend(f.claim)).toBe(false);
-    expect(f.deps.store.updateJob).not.toHaveBeenCalled();
-    f.state.consent = 2n;
-    f.state.paused = false;
-    f.state.unavailable = false;
-    simulateSend.mockResolvedValueOnce(undefined);
-    await expect(f.run()).resolves.toMatchObject({ status: "complete", txHash: HASH });
-    expect(f.broadcast).toHaveBeenCalledOnce();
-  });
+  it.each(["consent", "pause", "rpc"] as const)(
+    "waits when %s changes during simulation, without recording a send",
+    async (change) => {
+      const f = rewarded(`queued-simulation-${change}`);
+      f.state.consent = 2n;
+      const refused = new Error("Simulation refused");
+      const simulateSend = vi.fn<() => Promise<void>>(async () => {
+        if (change === "consent") f.state.consent = 0n;
+        else if (change === "pause") f.state.paused = true;
+        else f.state.unavailable = true;
+        throw refused;
+      });
+      f.deps.reads = { ...f.deps.reads, simulateSend };
+      await expect(f.run()).resolves.toMatchObject({
+        status: "waiting",
+        reason:
+          change === "consent"
+            ? "reward-agreement-required"
+            : change === "pause"
+              ? "reward-paused"
+              : "reward-unreadable",
+      });
+      expect(f.sender.sendContractCall).not.toHaveBeenCalled();
+      expect(hasRecordedSend(f.claim)).toBe(false);
+      expect(f.deps.store.updateJob).not.toHaveBeenCalled();
+      f.state.consent = 2n;
+      f.state.paused = false;
+      f.state.unavailable = false;
+      simulateSend.mockResolvedValueOnce(undefined);
+      await expect(f.run()).resolves.toMatchObject({ status: "complete", txHash: HASH });
+      expect(f.broadcast).toHaveBeenCalledOnce();
+    }
+  );
 
   it("propagates an unrelated simulation refusal when the reward still permits the claim", async () => {
     const f = rewarded("queued-unrelated-simulation");
@@ -2963,274 +2970,256 @@ describe("work and decisions keep the send rules commitment acts follow", () => 
     },
   ] as const;
 
-  it.each(
-    kinds
-  )("holds a $kind's send while the prompt is open, and leaves one another tab holds", async ({
-    kind,
-    make,
-    run,
-  }) => {
-    const held = new Set<string>();
-    stubWebLocks(held);
-    const heldDuringSend: string[] = [];
-    const sender = createMockTransactionSender({ authMode: "wallet" });
-    vi.mocked(sender.sendContractCall).mockImplementation(async (_call, options) => {
-      await options?.onBeforeBroadcast?.();
-      heldDuringSend.push(...held);
-      await options?.onBroadcast?.(HASH);
-      return { hash: HASH, sponsored: false };
-    });
-
-    try {
-      const sent = make(`${kind}-holds-lock`);
-      await expect(run(sent, sender)).resolves.toBe(HASH);
-      expect(heldDuringSend).toEqual([sendLockName(sent.id)]);
-      expect(held.size).toBe(0);
-
-      // Another tab is mid-send, perhaps frozen with its prompt open.
-      const elsewhere = make(`${kind}-held-elsewhere`);
-      held.add(sendLockName(elsewhere.id));
-      await expect(run(elsewhere, sender)).rejects.toThrow("submission-ownership-changed");
-      expect(sender.sendContractCall).toHaveBeenCalledOnce();
-      expect(hasRecordedSend(elsewhere)).toBe(false);
-    } finally {
-      vi.unstubAllGlobals();
-    }
-  });
-
-  it.each(
-    kinds
-  )("keeps the nonce a $kind's transaction used once its receipt does not come", async ({
-    kind,
-    make,
-    run,
-  }) => {
-    const sender = createMockTransactionSender({ authMode: "wallet" });
-    vi.mocked(sender.sendContractCall).mockImplementation(async (_call, options) => {
-      await options?.onBeforeBroadcast?.();
-      await options?.onBroadcast?.(HASH);
-      throw new Error("receipt timeout");
-    });
-    // Read off the transaction itself while the network holds it: the wallet
-    // may know sends this network does not, so a count read before is a floor.
-    const readTransactionNonce = vi.fn().mockResolvedValue(7);
-    const queued = make(`${kind}-receipt-lost`);
-
-    await expect(run(queued, sender, { reads: { readTransactionNonce } })).rejects.toBeInstanceOf(
-      AwaitingWorkConfirmation
-    );
-    expect(sendCheckpointOf(queued)).toMatchObject({
-      transactionHash: HASH,
-      transactionNonce: { hash: HASH, nonce: 7 },
-    });
-    expect(readTransactionNonce).toHaveBeenCalledWith(HASH);
-    expect(isDiscardableJob(queued)).toBe(false);
-  });
-
-  it.each(
-    kinds
-  )("keeps the chain's head with a $kind's intent, and sends without it when the chain cannot say", async ({
-    kind,
-    make,
-    run,
-  }) => {
-    const steps: string[] = [];
-    const sender = createMockTransactionSender({ authMode: "wallet" });
-    vi.mocked(sender.sendContractCall).mockImplementation(async (_call, options) => {
-      // A passkey signs before its intent: a prompt left open must not age the head.
-      steps.push("signed");
-      await options?.onBeforeBroadcast?.();
-      await options?.onBroadcast?.(HASH);
-      return { hash: HASH, sponsored: false };
-    });
-    // A lost send is then timed on the chain's clock, whatever the device's clock does.
-    const kept = make(`${kind}-keeps-head`);
-    const readChainHead = vi.fn(async () => {
-      steps.push("head read");
-      return { number: 100n, timestamp: 1_234 };
-    });
-    await expect(run(kept, sender, { reads: { readChainHead } })).resolves.toBe(HASH);
-    expect(sendCheckpointOf(kept)).toMatchObject({ intentBlock: 100n, intentChainTime: 1_234 });
-    expect(steps).toEqual(["signed", "head read"]);
-
-    // The lookup falls back to the device's clock, so a failed read never stops the send.
-    const unread = make(`${kind}-head-unread`);
-    const failing = vi.fn().mockRejectedValue(new Error("rpc unavailable"));
-    await expect(run(unread, sender, { reads: { readChainHead: failing } })).resolves.toBe(HASH);
-    expect(sendCheckpointOf(unread)).toMatchObject({ transactionHash: HASH });
-    expect(sendCheckpointOf(unread)?.intentChainTime).toBeUndefined();
-  });
-
-  it.each(
-    kinds
-  )("offers a lost $kind again only when no tab holds it, its account has nothing waiting and its bundler cannot land it", async ({
-    kind,
-    make,
-    run,
-  }) => {
-    // Long past the grace window, and EAS, caught up, holds no sign of it.
-    const lost = (id: string) =>
-      make(`${kind}-${id}`, { broadcastPending: true, broadcastPendingAt: LONG_AGO });
-    const sender = createMockTransactionSender({ authMode: "wallet" });
-    sender.reconcileBroadcast = vi.fn().mockResolvedValue({ status: "unresolved" });
-    const hasPendingTransaction = vi.fn().mockResolvedValue(false);
-    const userOperationMayLand = vi.fn().mockResolvedValue(false);
-    const deps = {
-      reads: { hasPendingTransaction, userOperationMayLand },
-      lookUpLanded: vi.fn().mockResolvedValue({ status: "absent" }),
-    };
-    const held = new Set<string>();
-
-    try {
-      // Without Web Locks nothing can say whether another tab's prompt is open.
-      vi.stubGlobal("navigator", {});
-      await expect(run(lost("no-locks"), sender, deps)).rejects.toBeInstanceOf(
-        AwaitingWorkConfirmation
-      );
-
+  it.each(kinds)(
+    "holds a $kind's send while the prompt is open, and leaves one another tab holds",
+    async ({ kind, make, run }) => {
+      const held = new Set<string>();
       stubWebLocks(held);
-      const holding = lost("still-held");
-      held.add(sendLockName(holding.id));
-      await expect(run(holding, sender, deps)).rejects.toBeInstanceOf(AwaitingWorkConfirmation);
-      // A transaction the network holds but has not mined may be the lost send.
-      hasPendingTransaction.mockResolvedValueOnce(true);
-      await expect(run(lost("account-busy"), sender, deps)).rejects.toBeInstanceOf(
+      const heldDuringSend: string[] = [];
+      const sender = createMockTransactionSender({ authMode: "wallet" });
+      vi.mocked(sender.sendContractCall).mockImplementation(async (_call, options) => {
+        await options?.onBeforeBroadcast?.();
+        heldDuringSend.push(...held);
+        await options?.onBroadcast?.(HASH);
+        return { hash: HASH, sponsored: false };
+      });
+
+      try {
+        const sent = make(`${kind}-holds-lock`);
+        await expect(run(sent, sender)).resolves.toBe(HASH);
+        expect(heldDuringSend).toEqual([sendLockName(sent.id)]);
+        expect(held.size).toBe(0);
+
+        // Another tab is mid-send, perhaps frozen with its prompt open.
+        const elsewhere = make(`${kind}-held-elsewhere`);
+        held.add(sendLockName(elsewhere.id));
+        await expect(run(elsewhere, sender)).rejects.toThrow("submission-ownership-changed");
+        expect(sender.sendContractCall).toHaveBeenCalledOnce();
+        expect(hasRecordedSend(elsewhere)).toBe(false);
+      } finally {
+        vi.unstubAllGlobals();
+      }
+    }
+  );
+
+  it.each(kinds)(
+    "keeps the nonce a $kind's transaction used once its receipt does not come",
+    async ({ kind, make, run }) => {
+      const sender = createMockTransactionSender({ authMode: "wallet" });
+      vi.mocked(sender.sendContractCall).mockImplementation(async (_call, options) => {
+        await options?.onBeforeBroadcast?.();
+        await options?.onBroadcast?.(HASH);
+        throw new Error("receipt timeout");
+      });
+      // Read off the transaction itself while the network holds it: the wallet
+      // may know sends this network does not, so a count read before is a floor.
+      const readTransactionNonce = vi.fn().mockResolvedValue(7);
+      const queued = make(`${kind}-receipt-lost`);
+
+      await expect(run(queued, sender, { reads: { readTransactionNonce } })).rejects.toBeInstanceOf(
         AwaitingWorkConfirmation
       );
-      expect(hasPendingTransaction).toHaveBeenCalledWith(USER);
-      // A passkey send's pending state lives at its bundler, not in the account's nonce.
-      const queued = make(`${kind}-operation-queued`, {
-        broadcastPending: true,
-        broadcastPendingAt: LONG_AGO,
-        broadcast: { kind: "user-operation", hash: OPERATION },
-      });
-      userOperationMayLand.mockResolvedValueOnce(true);
-      await expect(run(queued, sender, deps)).rejects.toBeInstanceOf(AwaitingWorkConfirmation);
-      expect(userOperationMayLand).toHaveBeenCalledWith(OPERATION);
-
-      const released = lost("released");
-      await expect(run(released, sender, deps)).rejects.toBeInstanceOf(StrandedSendReopened);
-      expect(hasRecordedSend(released)).toBe(false);
-      expect(sender.sendContractCall).not.toHaveBeenCalled();
-    } finally {
-      vi.unstubAllGlobals();
-    }
-  });
-
-  it.each(
-    kinds
-  )("waits out a lost $kind that kept the chain's time on the chain's clock, whichever way the device's clock moved", async ({
-    kind,
-    make,
-    run,
-  }) => {
-    // The device's clock ran two hours fast when the send was recorded and has
-    // since been set right, so by the device the send has not happened yet.
-    const intentAt = Math.floor(Date.now() / 1000) - 45 * 60;
-    const lost = (id: string) =>
-      make(`${kind}-${id}`, {
-        broadcastPending: true,
-        broadcastPendingAt: new Date(Date.now() + 2 * 60 * 60_000).toISOString(),
-        intentChainTime: intentAt,
-      });
-    const readChainHead = vi.fn();
-    const sender = createMockTransactionSender({ authMode: "wallet" });
-    const deps = {
-      reads: {
-        readChainHead,
-        hasPendingTransaction: vi.fn().mockResolvedValue(false),
-        userOperationMayLand: vi.fn().mockResolvedValue(false),
-      },
-      lookUpLanded: vi.fn().mockResolvedValue({ status: "absent" }),
-    };
-    stubWebLocks(new Set());
-
-    try {
-      // Ten minutes after the send on the chain's clock, its window holds it.
-      readChainHead.mockResolvedValueOnce({ number: 100n, timestamp: intentAt + 10 * 60 });
-      await expect(run(lost("window-open"), sender, deps)).rejects.toBeInstanceOf(
-        AwaitingWorkConfirmation
-      );
-      // Past the window on the chain's clock, with nothing holding it, the head is
-      // kept: the send is offered again once the indexer has passed that block.
-      readChainHead.mockResolvedValue({ number: 200n, timestamp: intentAt + 31 * 60 });
-      const passed = lost("window-passed");
-      await expect(run(passed, sender, deps)).rejects.toBeInstanceOf(AwaitingWorkConfirmation);
-      expect(sendCheckpointOf(passed)?.idleBlock).toBe(200n);
-      expect(sender.sendContractCall).not.toHaveBeenCalled();
-    } finally {
-      vi.unstubAllGlobals();
-    }
-  });
-
-  it.each(
-    kinds
-  )("offers a $kind's transaction on record again only once it can never be included", async ({
-    kind,
-    make,
-    run,
-  }) => {
-    // Long past the grace window, no receipt, and EAS, caught up, holds no sign of it.
-    const unanswered = (id: string, extra: Partial<Send> = {}) =>
-      make(`${kind}-${id}`, {
-        broadcastPending: false,
-        broadcastPendingAt: LONG_AGO,
-        broadcast: { kind: "transaction", hash: HASH },
+      expect(sendCheckpointOf(queued)).toMatchObject({
         transactionHash: HASH,
-        ...extra,
+        transactionNonce: { hash: HASH, nonce: 7 },
       });
-    const sender = createMockTransactionSender({ authMode: "wallet" });
-    const transactionSuperseded = vi.fn().mockResolvedValue(false);
-    // The network no longer holds the transaction, so its nonce cannot be read now.
-    const readTransactionNonce = vi.fn().mockResolvedValue(null);
-    const deps = {
-      reads: {
-        hasPendingTransaction: vi.fn().mockResolvedValue(false),
-        transactionSuperseded,
-        readTransactionNonce,
-      },
-      reconcile: vi.fn().mockResolvedValue("unresolved"),
-      lookUpLanded: vi.fn().mockResolvedValue({ status: "absent" }),
-    };
-    stubWebLocks(new Set());
-
-    try {
-      // Its nonce unspent, or unreadable, the signed transaction may still land.
-      const unspent = unanswered("nonce-unspent", { transactionNonce: { hash: HASH, nonce: 5 } });
-      await expect(run(unspent, sender, deps)).rejects.toBeInstanceOf(AwaitingWorkConfirmation);
-      expect(transactionSuperseded).toHaveBeenCalledWith(HASH, USER, 5);
-      // A record without the nonce cannot show it: it completes only by landing.
-      transactionSuperseded.mockClear();
-      await expect(run(unanswered("no-nonce"), sender, deps)).rejects.toBeInstanceOf(
-        AwaitingWorkConfirmation
-      );
-      expect(transactionSuperseded).not.toHaveBeenCalled();
-      // While the network holds it, the settle pass keeps the nonce it used.
-      readTransactionNonce.mockResolvedValueOnce(9);
-      const heldByNetwork = unanswered("held");
-      await expect(run(heldByNetwork, sender, deps)).rejects.toBeInstanceOf(
-        AwaitingWorkConfirmation
-      );
-      expect(sendCheckpointOf(heldByNetwork)).toMatchObject({
-        transactionNonce: { hash: HASH, nonce: 9 },
-      });
-
-      // The wallet saw it replaced, and nothing landed in its place.
-      const replaced = unanswered("replaced", { transactionReplaced: true });
-      await expect(run(replaced, sender, deps)).rejects.toBeInstanceOf(StrandedSendReopened);
-      expect(hasRecordedSend(replaced)).toBe(false);
-
-      // Another transaction took its nonce.
-      transactionSuperseded.mockResolvedValue(true);
-      const spent = unanswered("nonce-spent", { transactionNonce: { hash: HASH, nonce: 5 } });
-      await expect(run(spent, sender, deps)).rejects.toBeInstanceOf(StrandedSendReopened);
-      expect(hasRecordedSend(spent)).toBe(false);
-      expect(isDiscardableJob(spent)).toBe(true);
-      expect(sender.sendContractCall).not.toHaveBeenCalled();
-    } finally {
-      vi.unstubAllGlobals();
+      expect(readTransactionNonce).toHaveBeenCalledWith(HASH);
+      expect(isDiscardableJob(queued)).toBe(false);
     }
-  });
+  );
+
+  it.each(kinds)(
+    "keeps the chain's head with a $kind's intent, and sends without it when the chain cannot say",
+    async ({ kind, make, run }) => {
+      const steps: string[] = [];
+      const sender = createMockTransactionSender({ authMode: "wallet" });
+      vi.mocked(sender.sendContractCall).mockImplementation(async (_call, options) => {
+        // A passkey signs before its intent: a prompt left open must not age the head.
+        steps.push("signed");
+        await options?.onBeforeBroadcast?.();
+        await options?.onBroadcast?.(HASH);
+        return { hash: HASH, sponsored: false };
+      });
+      // A lost send is then timed on the chain's clock, whatever the device's clock does.
+      const kept = make(`${kind}-keeps-head`);
+      const readChainHead = vi.fn(async () => {
+        steps.push("head read");
+        return { number: 100n, timestamp: 1_234 };
+      });
+      await expect(run(kept, sender, { reads: { readChainHead } })).resolves.toBe(HASH);
+      expect(sendCheckpointOf(kept)).toMatchObject({ intentBlock: 100n, intentChainTime: 1_234 });
+      expect(steps).toEqual(["signed", "head read"]);
+
+      // The lookup falls back to the device's clock, so a failed read never stops the send.
+      const unread = make(`${kind}-head-unread`);
+      const failing = vi.fn().mockRejectedValue(new Error("rpc unavailable"));
+      await expect(run(unread, sender, { reads: { readChainHead: failing } })).resolves.toBe(HASH);
+      expect(sendCheckpointOf(unread)).toMatchObject({ transactionHash: HASH });
+      expect(sendCheckpointOf(unread)?.intentChainTime).toBeUndefined();
+    }
+  );
+
+  it.each(kinds)(
+    "offers a lost $kind again only when no tab holds it, its account has nothing waiting and its bundler cannot land it",
+    async ({ kind, make, run }) => {
+      // Long past the grace window, and EAS, caught up, holds no sign of it.
+      const lost = (id: string) =>
+        make(`${kind}-${id}`, { broadcastPending: true, broadcastPendingAt: LONG_AGO });
+      const sender = createMockTransactionSender({ authMode: "wallet" });
+      sender.reconcileBroadcast = vi.fn().mockResolvedValue({ status: "unresolved" });
+      const hasPendingTransaction = vi.fn().mockResolvedValue(false);
+      const userOperationMayLand = vi.fn().mockResolvedValue(false);
+      const deps = {
+        reads: { hasPendingTransaction, userOperationMayLand },
+        lookUpLanded: vi.fn().mockResolvedValue({ status: "absent" }),
+      };
+      const held = new Set<string>();
+
+      try {
+        // Without Web Locks nothing can say whether another tab's prompt is open.
+        vi.stubGlobal("navigator", {});
+        await expect(run(lost("no-locks"), sender, deps)).rejects.toBeInstanceOf(
+          AwaitingWorkConfirmation
+        );
+
+        stubWebLocks(held);
+        const holding = lost("still-held");
+        held.add(sendLockName(holding.id));
+        await expect(run(holding, sender, deps)).rejects.toBeInstanceOf(AwaitingWorkConfirmation);
+        // A transaction the network holds but has not mined may be the lost send.
+        hasPendingTransaction.mockResolvedValueOnce(true);
+        await expect(run(lost("account-busy"), sender, deps)).rejects.toBeInstanceOf(
+          AwaitingWorkConfirmation
+        );
+        expect(hasPendingTransaction).toHaveBeenCalledWith(USER);
+        // A passkey send's pending state lives at its bundler, not in the account's nonce.
+        const queued = make(`${kind}-operation-queued`, {
+          broadcastPending: true,
+          broadcastPendingAt: LONG_AGO,
+          broadcast: { kind: "user-operation", hash: OPERATION },
+        });
+        userOperationMayLand.mockResolvedValueOnce(true);
+        await expect(run(queued, sender, deps)).rejects.toBeInstanceOf(AwaitingWorkConfirmation);
+        expect(userOperationMayLand).toHaveBeenCalledWith(OPERATION);
+
+        const released = lost("released");
+        await expect(run(released, sender, deps)).rejects.toBeInstanceOf(StrandedSendReopened);
+        expect(hasRecordedSend(released)).toBe(false);
+        expect(sender.sendContractCall).not.toHaveBeenCalled();
+      } finally {
+        vi.unstubAllGlobals();
+      }
+    }
+  );
+
+  it.each(kinds)(
+    "waits out a lost $kind that kept the chain's time on the chain's clock, whichever way the device's clock moved",
+    async ({ kind, make, run }) => {
+      // The device's clock ran two hours fast when the send was recorded and has
+      // since been set right, so by the device the send has not happened yet.
+      const intentAt = Math.floor(Date.now() / 1000) - 45 * 60;
+      const lost = (id: string) =>
+        make(`${kind}-${id}`, {
+          broadcastPending: true,
+          broadcastPendingAt: new Date(Date.now() + 2 * 60 * 60_000).toISOString(),
+          intentChainTime: intentAt,
+        });
+      const readChainHead = vi.fn();
+      const sender = createMockTransactionSender({ authMode: "wallet" });
+      const deps = {
+        reads: {
+          readChainHead,
+          hasPendingTransaction: vi.fn().mockResolvedValue(false),
+          userOperationMayLand: vi.fn().mockResolvedValue(false),
+        },
+        lookUpLanded: vi.fn().mockResolvedValue({ status: "absent" }),
+      };
+      stubWebLocks(new Set());
+
+      try {
+        // Ten minutes after the send on the chain's clock, its window holds it.
+        readChainHead.mockResolvedValueOnce({ number: 100n, timestamp: intentAt + 10 * 60 });
+        await expect(run(lost("window-open"), sender, deps)).rejects.toBeInstanceOf(
+          AwaitingWorkConfirmation
+        );
+        // Past the window on the chain's clock, with nothing holding it, the head is
+        // kept: the send is offered again once the indexer has passed that block.
+        readChainHead.mockResolvedValue({ number: 200n, timestamp: intentAt + 31 * 60 });
+        const passed = lost("window-passed");
+        await expect(run(passed, sender, deps)).rejects.toBeInstanceOf(AwaitingWorkConfirmation);
+        expect(sendCheckpointOf(passed)?.idleBlock).toBe(200n);
+        expect(sender.sendContractCall).not.toHaveBeenCalled();
+      } finally {
+        vi.unstubAllGlobals();
+      }
+    }
+  );
+
+  it.each(kinds)(
+    "offers a $kind's transaction on record again only once it can never be included",
+    async ({ kind, make, run }) => {
+      // Long past the grace window, no receipt, and EAS, caught up, holds no sign of it.
+      const unanswered = (id: string, extra: Partial<Send> = {}) =>
+        make(`${kind}-${id}`, {
+          broadcastPending: false,
+          broadcastPendingAt: LONG_AGO,
+          broadcast: { kind: "transaction", hash: HASH },
+          transactionHash: HASH,
+          ...extra,
+        });
+      const sender = createMockTransactionSender({ authMode: "wallet" });
+      const transactionSuperseded = vi.fn().mockResolvedValue(false);
+      // The network no longer holds the transaction, so its nonce cannot be read now.
+      const readTransactionNonce = vi.fn().mockResolvedValue(null);
+      const deps = {
+        reads: {
+          hasPendingTransaction: vi.fn().mockResolvedValue(false),
+          transactionSuperseded,
+          readTransactionNonce,
+        },
+        reconcile: vi.fn().mockResolvedValue("unresolved"),
+        lookUpLanded: vi.fn().mockResolvedValue({ status: "absent" }),
+      };
+      stubWebLocks(new Set());
+
+      try {
+        // Its nonce unspent, or unreadable, the signed transaction may still land.
+        const unspent = unanswered("nonce-unspent", { transactionNonce: { hash: HASH, nonce: 5 } });
+        await expect(run(unspent, sender, deps)).rejects.toBeInstanceOf(AwaitingWorkConfirmation);
+        expect(transactionSuperseded).toHaveBeenCalledWith(HASH, USER, 5);
+        // A record without the nonce cannot show it: it completes only by landing.
+        transactionSuperseded.mockClear();
+        await expect(run(unanswered("no-nonce"), sender, deps)).rejects.toBeInstanceOf(
+          AwaitingWorkConfirmation
+        );
+        expect(transactionSuperseded).not.toHaveBeenCalled();
+        // While the network holds it, the settle pass keeps the nonce it used.
+        readTransactionNonce.mockResolvedValueOnce(9);
+        const heldByNetwork = unanswered("held");
+        await expect(run(heldByNetwork, sender, deps)).rejects.toBeInstanceOf(
+          AwaitingWorkConfirmation
+        );
+        expect(sendCheckpointOf(heldByNetwork)).toMatchObject({
+          transactionNonce: { hash: HASH, nonce: 9 },
+        });
+
+        // The wallet saw it replaced, and nothing landed in its place.
+        const replaced = unanswered("replaced", { transactionReplaced: true });
+        await expect(run(replaced, sender, deps)).rejects.toBeInstanceOf(StrandedSendReopened);
+        expect(hasRecordedSend(replaced)).toBe(false);
+
+        // Another transaction took its nonce.
+        transactionSuperseded.mockResolvedValue(true);
+        const spent = unanswered("nonce-spent", { transactionNonce: { hash: HASH, nonce: 5 } });
+        await expect(run(spent, sender, deps)).rejects.toBeInstanceOf(StrandedSendReopened);
+        expect(hasRecordedSend(spent)).toBe(false);
+        expect(isDiscardableJob(spent)).toBe(true);
+        expect(sender.sendContractCall).not.toHaveBeenCalled();
+      } finally {
+        vi.unstubAllGlobals();
+      }
+    }
+  );
 });
 
 describe("confirmed queued work recovery", () => {

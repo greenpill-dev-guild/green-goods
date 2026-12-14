@@ -13,7 +13,7 @@ export type SmartAccountClientResolver = (chainId: number) => Promise<SmartAccou
  * Authentication mode type
  * - 'wallet': Traditional EOA wallet authentication (admin package)
  * - 'passkey': WebAuthn passkey with smart account (client package)
- * - 'embedded': AppKit embedded wallet via email/social login (client package)
+ * - 'embedded': legacy embedded wallet via email/social login (client package)
  * - 'openfort': email code sign-in; the Openfort embedded wallet owns a Kernel smart
  *   account sponsored like a passkey account, but has no WebAuthn credential
  * - null: Not authenticated

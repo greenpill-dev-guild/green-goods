@@ -31,7 +31,7 @@ vi.mock("@wagmi/core", async (importOriginal) => ({
   readContract: mocks.readContract,
   waitForTransactionReceipt: vi.fn(),
 }));
-vi.mock("../../../config/appkit", () => ({ getWagmiConfig: () => ({}) }));
+vi.mock("../../../config/wallet-config", () => ({ getWagmiConfig: () => ({}) }));
 vi.mock("../../../hooks/auth/useUser", () => ({
   useUser: () => ({ primaryAddress: mocks.userAddress }),
 }));
@@ -116,37 +116,40 @@ describe("useCookieJarDeposit", () => {
   it.each([
     ["garden", () => useCookieJarDeposit(GARDEN)],
     ["campaign", () => useCampaignCookieJarDeposit()],
-  ] as const)("guards one pending %s deposit against repeat sends and page unload", async (_scope, useDeposit) => {
-    mocks.readContract.mockImplementation(async () => 20n);
-    let finishDeposit!: (result: typeof SENT) => void;
-    mocks.sendContractTx.mockImplementationOnce(
-      () =>
-        new Promise<typeof SENT>((resolve) => {
-          finishDeposit = resolve;
-        })
-    );
-    const { result } = renderMutation(useDeposit);
-    let first!: Promise<unknown>;
-    let second!: Promise<unknown>;
-    act(() => {
-      first = result.current.mutateAsync(params);
-      second = result.current.mutateAsync(params);
-    });
-    await waitFor(() => expect(mocks.sendContractTx).toHaveBeenCalledOnce());
-    const pendingUnload = new Event("beforeunload", { cancelable: true });
-    window.dispatchEvent(pendingUnload);
-    expect(pendingUnload.defaultPrevented).toBe(true);
+  ] as const)(
+    "guards one pending %s deposit against repeat sends and page unload",
+    async (_scope, useDeposit) => {
+      mocks.readContract.mockImplementation(async () => 20n);
+      let finishDeposit!: (result: typeof SENT) => void;
+      mocks.sendContractTx.mockImplementationOnce(
+        () =>
+          new Promise<typeof SENT>((resolve) => {
+            finishDeposit = resolve;
+          })
+      );
+      const { result } = renderMutation(useDeposit);
+      let first!: Promise<unknown>;
+      let second!: Promise<unknown>;
+      act(() => {
+        first = result.current.mutateAsync(params);
+        second = result.current.mutateAsync(params);
+      });
+      await waitFor(() => expect(mocks.sendContractTx).toHaveBeenCalledOnce());
+      const pendingUnload = new Event("beforeunload", { cancelable: true });
+      window.dispatchEvent(pendingUnload);
+      expect(pendingUnload.defaultPrevented).toBe(true);
 
-    await act(async () => {
-      finishDeposit(SENT);
-      await Promise.all([first, second]);
-    });
-    expect(mocks.sendContractTx).toHaveBeenCalledOnce();
-    expect(mocks.toastSuccess).toHaveBeenCalledOnce();
-    const completedUnload = new Event("beforeunload", { cancelable: true });
-    window.dispatchEvent(completedUnload);
-    expect(completedUnload.defaultPrevented).toBe(false);
-  });
+      await act(async () => {
+        finishDeposit(SENT);
+        await Promise.all([first, second]);
+      });
+      expect(mocks.sendContractTx).toHaveBeenCalledOnce();
+      expect(mocks.toastSuccess).toHaveBeenCalledOnce();
+      const completedUnload = new Event("beforeunload", { cancelable: true });
+      window.dispatchEvent(completedUnload);
+      expect(completedUnload.defaultPrevented).toBe(false);
+    }
+  );
 
   it("approves the token before depositing and refreshes the jar after success", async () => {
     const { result, invalidateQueries } = renderDeposit();

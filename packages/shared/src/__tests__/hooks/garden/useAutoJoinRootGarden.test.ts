@@ -23,7 +23,7 @@ vi.mock("@wagmi/core", async (importOriginal) => ({
   readContract: (...args: unknown[]) => mockReadContract(...args),
 }));
 
-vi.mock("../../../config/appkit", () => ({
+vi.mock("../../../config/wallet-config", () => ({
   getWagmiConfig: () => ({}),
 }));
 

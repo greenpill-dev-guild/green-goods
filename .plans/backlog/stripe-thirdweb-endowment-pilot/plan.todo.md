@@ -14,7 +14,7 @@
 
 **Created:** 2026-10-14
 
-**Last Updated:** 2026-11-29
+**Last Updated:** 2026-12-11
 
 **Priority:** US and EU donor acquisition first. The user expects these to be the initial sources of capital; [regions.md](regions.md) distinguishes that strategy from verified payment availability. Keep Brazil, South Africa and Nigeria as later, separately gated local-donor routes. Retain the hub slug and existing pending lane state.
 

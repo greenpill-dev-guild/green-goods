@@ -311,28 +311,34 @@ describe("useGardenNotifications", () => {
     ["a gardener", { gardeners: [ALICE, BOB] }, false],
     ["an evaluator", { evaluators: [ALICE] }, false],
     ["an owner who is not a steward", { owners: [ALICE] }, true],
-  ])("gives steward events to %s only through the acts' own predicates", async (_who, roles, steward) => {
-    seedGarden(roles);
-    reads.joinRequestsWaiting = 2;
+  ])(
+    "gives steward events to %s only through the acts' own predicates",
+    async (_who, roles, steward) => {
+      seedGarden(roles);
+      reads.joinRequestsWaiting = 2;
 
-    const { result } = renderNotifications();
+      const { result } = renderNotifications();
 
-    // Until the garden list answers, the account's roles are unknown and the list incomplete.
-    expect(result.current.isLoading).toBe(true);
-    await waitFor(() => expect(result.current.isLoading).toBe(false));
-    expect(latest(reads.takeUpReads)?.options.enabled).toBe(steward);
-    // Gardeners answers requests to join, its only kind, for the work page's stewards and owners.
-    expect(reads.joinRequestReads.at(-1)).toEqual({ enabled: steward, kind: "garden_membership" });
-    await waitFor(() =>
-      expect(
-        result.current.notifications
-          .map(({ kind }) => kind)
-          .filter((kind) => STEWARD_KINDS.includes(kind))
-      ).toEqual(steward ? STEWARD_KINDS : [])
-    );
-    const kinds = result.current.notifications.map(({ kind }) => kind);
-    expect(kinds).toEqual(expect.arrayContaining(["workApproved", "promiseTakenUp"]));
-  });
+      // Until the garden list answers, the account's roles are unknown and the list incomplete.
+      expect(result.current.isLoading).toBe(true);
+      await waitFor(() => expect(result.current.isLoading).toBe(false));
+      expect(latest(reads.takeUpReads)?.options.enabled).toBe(steward);
+      // Gardeners answers requests to join, its only kind, for the work page's stewards and owners.
+      expect(reads.joinRequestReads.at(-1)).toEqual({
+        enabled: steward,
+        kind: "garden_membership",
+      });
+      await waitFor(() =>
+        expect(
+          result.current.notifications
+            .map(({ kind }) => kind)
+            .filter((kind) => STEWARD_KINDS.includes(kind))
+        ).toEqual(steward ? STEWARD_KINDS : [])
+      );
+      const kinds = result.current.notifications.map(({ kind }) => kind);
+      expect(kinds).toEqual(expect.arrayContaining(["workApproved", "promiseTakenUp"]));
+    }
+  );
 
   it("reads again only the sources that are on: with no pool known, no promise or take-up read (DL-168)", async () => {
     seedGarden({ stewards: [ALICE] });
@@ -611,18 +617,21 @@ describe("useGardenNotifications", () => {
   it.each([
     ["granted on chain before the roster shows it", { gardeners: [ALICE, BOB] }, [ALICE], true],
     ["revoked on chain while the roster still shows it", { stewards: [ALICE] }, [], false],
-  ])("follows the claim panel's chain read for take-up requests: %s", async (_case, roles, chainStewards, decides) => {
-    seedGarden(roles);
-    reads.chainStewards = chainStewards.map((who) => who.toLowerCase());
+  ])(
+    "follows the claim panel's chain read for take-up requests: %s",
+    async (_case, roles, chainStewards, decides) => {
+      seedGarden(roles);
+      reads.chainStewards = chainStewards.map((who) => who.toLowerCase());
 
-    const { result } = renderNotifications();
+      const { result } = renderNotifications();
 
-    await waitFor(() => expect(result.current.isLoading).toBe(false));
-    expect(latest(reads.takeUpReads)?.options.enabled).toBe(decides);
-    expect(result.current.notifications.some(({ kind }) => kind === "takeUpRequested")).toBe(
-      decides
-    );
-  });
+      await waitFor(() => expect(result.current.isLoading).toBe(false));
+      expect(latest(reads.takeUpReads)?.options.enabled).toBe(decides);
+      expect(result.current.notifications.some(({ kind }) => kind === "takeUpRequested")).toBe(
+        decides
+      );
+    }
+  );
 
   it("says when the work it read may be incomplete", async () => {
     seedGarden({ stewards: [ALICE] });
@@ -713,8 +722,10 @@ describe("useGardenNotifications", () => {
     });
 
     it("retires a badge by itself at the week's end", async () => {
-      // Leaves the week one second from now.
-      seedOneApproval(now - WEEK + 1);
+      // Leaves the week three seconds after `now`, which is floored to the second: two to three
+      // seconds of real time. One second left too little: the hook could mount in the next
+      // second, or read its data late, and find the event already out of the week.
+      seedOneApproval(now - WEEK + 3);
       const { result } = renderNotifications();
       await waitFor(() => expect(result.current.newCount).toBe(1));
 

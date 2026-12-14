@@ -35,7 +35,7 @@ generated_from:
   - .claude/skills/ship/SKILL.md
   - .claude/skills/verify-green-goods/README.md
   - .claude/skills/verify-green-goods/SKILL.md
-source_digest: "sha256:a01a0d279c611f9c0ca0c3f3f5829f330815e5a55779bf9ad3c107edaa00e299"
+source_digest: "sha256:004b6630427c8990cf730ec36185568b2bd431b0f23b5d36dc1cae566cfd073b"
 source_of_truth:
   - .claude/skills/audit/README.md
   - .claude/skills/audit/SKILL.md
@@ -88,7 +88,7 @@ Skills are packaged workflows. A coding agent, or you driving one, runs a skill 
 | [research](#research) | When a product, architecture, or implementation question needs evidence before anyone decides. | Describe the bounded question; research intent activates it. |
 | [resolve-pr-comments](#resolve-pr-comments) | When a pull request has review threads or requested changes to work through. | Ask to address or resolve a PR's review comments. |
 | [review](#review) | Before merging, or any time you want to know whether a PR, branch, or set of changes is ready. | Type `/review [package\|PR\|path]`. |
-| [ship](#ship) | When your change is ready to commit, push, or open as a pull request. | Commit, push, or PR intent activates it. |
+| [ship](#ship) | Ask for a readiness check, a local commit, a push or a pull request. | Name the stage you want. A dry run only describes the checks. |
 | [verify-green-goods](#verify-green-goods) | To show a UI change or a feature working before review, or to check a flow without live services or a wallet. | Type `/verify-green-goods <feature>` or ask to verify a flow in the app. |
 
 ## audit {#audit}
@@ -153,10 +153,10 @@ A deep, read-only review of module boundaries: public exports, dependency direct
 
 ## plan {#plan}
 
-Planning and execution for Green Goods. Plan creates structured implementation plans in `.plans` feature hubs, tracks lane state and proof, mirrors visibility to Linear, and coordinates agent teams when they are explicitly requested.
+Plan maps Green Goods work to requirements, lanes and proof. A planning question stays in chat. Save a Plan Hub or update Linear only with permission for that step.
 
 - **When to use it:** When work needs a plan before code: a new feature, an architecture improvement, or a change that spans several packages.
-- **What you get:** A plan hub in `.plans/` with the spec, lanes, and validation proof, mirrored to Linear so everyone can follow along.
+- **What you get:** A plan, progress check or closeout summary. Authorized hub updates follow the repository’s proof and archive rules.
 - **How to invoke:** No slash command; planning intent ("plan this", "break down X") activates it.
 
 [Skill folder](https://github.com/greenpill-dev-guild/green-goods/tree/develop/.claude/skills/plan)
@@ -213,11 +213,11 @@ The full change review. Review hunts regressions, remaining gaps, and production
 
 ## ship {#ship}
 
-Publication without ceremony. Ship proves the changed behavior locally, runs the budgeted push gate, and lets GitHub CI own broad regression coverage; the complete local gate is reserved for releases and explicit full-local requests, while critical surfaces run the selector's mandatory override.
+Ship stops at the stage you request. A readiness check leaves your files and Git unchanged. A commit stays local. Ship publishes only when you ask it to push, open a pull request or update one.
 
-- **When to use it:** When your change is ready to commit, push, or open as a pull request.
-- **What you get:** Your change published with targeted local proof and a green push gate, with GitHub CI as the final check.
-- **How to invoke:** Commit, push, or PR intent activates it.
+- **When to use it:** Ask for a readiness check, a local commit, a push or a pull request.
+- **What you get:** The result and evidence for your requested stage. A push requires the push gate. Pull request readiness also requires green GitHub CI on the current head.
+- **How to invoke:** Name the stage you want. A dry run only describes the checks.
 
 [Skill folder](https://github.com/greenpill-dev-guild/green-goods/tree/develop/.claude/skills/ship)
 

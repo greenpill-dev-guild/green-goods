@@ -21,7 +21,7 @@ import { readContract } from "@wagmi/core";
 import { useIntl } from "react-intl";
 import { recordedSendAct, type SendActContext } from "../../modules/app/sendActAnalytics";
 import { toastService } from "../../components/toast";
-import { getWagmiConfig } from "../../config/appkit";
+import { getWagmiConfig } from "../../config/wallet-config";
 import { vaultsKeys } from "../../config/query-keys/vault";
 import type { Address } from "../../types/domain";
 import { OCTANT_VAULT_ABI } from "../../utils/blockchain/abis/octant";

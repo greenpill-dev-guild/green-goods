@@ -16,7 +16,7 @@ vi.mock("@wagmi/core", () => ({
 }));
 vi.mock("../../modules/transactions/receipt-wait", () => ({ waitForReceipt: vi.fn() }));
 
-vi.mock("../../config/appkit", () => ({
+vi.mock("../../config/wallet-config", () => ({
   getWagmiConfig: () => ({}),
 }));
 
@@ -327,41 +327,44 @@ describe("wallet-submission", () => {
     it.each([
       ["during the upload", "upload"],
       ["while its networks were being read after the upload", "read"],
-    ])("refuses a wallet swapped in %s before asking it to change network", async (_when, moment) => {
-      // Another account takes over the connection.
-      const swapIn = () =>
-        mock(wagmiCore.getAccount).mockReturnValue({ address: "0xAnotherWallet" } as any);
-      mock(wagmiCore.getWalletClient).mockResolvedValue(mockWalletClient as WalletClient);
-      mock(encoders.encodeWorkData).mockImplementation(async () => {
-        if (moment === "upload") swapIn();
-        return "0xEncodedWorkData" as `0x${string}`;
-      });
-      // As the guard does for a wallet on another network: it reads the wallet,
-      // asks who the switch is for, then switches.
-      const switched = vi.fn();
-      mockEnsureWagmiWalletChain.mockImplementation(
-        async (_config, _chainId, _reason, beforeSwitch?: () => Promise<void>) => {
-          if (!beforeSwitch) return;
-          if (moment === "read") swapIn();
-          await beforeSwitch();
-          switched();
-        }
-      );
+    ])(
+      "refuses a wallet swapped in %s before asking it to change network",
+      async (_when, moment) => {
+        // Another account takes over the connection.
+        const swapIn = () =>
+          mock(wagmiCore.getAccount).mockReturnValue({ address: "0xAnotherWallet" } as any);
+        mock(wagmiCore.getWalletClient).mockResolvedValue(mockWalletClient as WalletClient);
+        mock(encoders.encodeWorkData).mockImplementation(async () => {
+          if (moment === "upload") swapIn();
+          return "0xEncodedWorkData" as `0x${string}`;
+        });
+        // As the guard does for a wallet on another network: it reads the wallet,
+        // asks who the switch is for, then switches.
+        const switched = vi.fn();
+        mockEnsureWagmiWalletChain.mockImplementation(
+          async (_config, _chainId, _reason, beforeSwitch?: () => Promise<void>) => {
+            if (!beforeSwitch) return;
+            if (moment === "read") swapIn();
+            await beforeSwitch();
+            switched();
+          }
+        );
 
-      await expect(
-        submitWorkDirectly(
-          mockWorkDraft,
-          "0xGardenAddress",
-          123,
-          "Test Action",
-          mockChainId,
-          mockImages
-        )
-      ).rejects.toThrow("submission-ownership-changed");
+        await expect(
+          submitWorkDirectly(
+            mockWorkDraft,
+            "0xGardenAddress",
+            123,
+            "Test Action",
+            mockChainId,
+            mockImages
+          )
+        ).rejects.toThrow("submission-ownership-changed");
 
-      expect(switched).not.toHaveBeenCalled();
-      expect(mockWalletClient.sendTransaction).not.toHaveBeenCalled();
-    });
+        expect(switched).not.toHaveBeenCalled();
+        expect(mockWalletClient.sendTransaction).not.toHaveBeenCalled();
+      }
+    );
 
     it("keeps the chain's head with the intent it records before the wallet prompt, and never a stale one", async () => {
       mock(wagmiCore.getWalletClient).mockResolvedValue(mockWalletClient as WalletClient);

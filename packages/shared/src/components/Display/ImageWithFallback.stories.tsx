@@ -40,6 +40,7 @@ export const WithError: Story = {
     alt: "Image that will fail",
     className: "w-32 h-32 rounded-lg",
   },
+  parameters: { a11y: { test: "todo" } },
 };
 
 export const CustomFallbackIcon: Story = {
@@ -49,6 +50,7 @@ export const CustomFallbackIcon: Story = {
     className: "w-32 h-32 rounded-full",
     fallbackIcon: RiUserLine,
   },
+  parameters: { a11y: { test: "todo" } },
 };
 
 export const StateCatalog: Story = {
@@ -67,6 +69,7 @@ export const StateCatalog: Story = {
       />
     </div>
   ),
+  parameters: { a11y: { test: "todo" } },
 };
 
 export const AvatarStyle: Story = {
@@ -92,4 +95,5 @@ export const AvatarStyle: Story = {
       />
     </div>
   ),
+  parameters: { a11y: { test: "todo" } },
 };

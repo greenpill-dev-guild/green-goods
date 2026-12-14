@@ -2,7 +2,7 @@ import EscrowABI from "@green-goods/contracts/abis/GnosisVoucherEscrow.json";
 import SourceABI from "@green-goods/contracts/abis/VoucherRedemptionModule.json";
 import { getPublicClient } from "@wagmi/core";
 import { type Abi, erc20Abi, parseAbiItem } from "viem";
-import { getWagmiConfig } from "../../config/appkit";
+import { getWagmiConfig } from "../../config/wallet-config";
 import type { Address } from "../../types/domain";
 import { scanLogsBack } from "./chain-log-scan";
 import {

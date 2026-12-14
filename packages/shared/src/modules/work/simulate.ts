@@ -6,7 +6,7 @@ import {
   type Abi,
   type Address,
 } from "viem";
-import { getWagmiConfig } from "../../config/appkit";
+import { getWagmiConfig } from "../../config/wallet-config";
 import { getEASConfig, type EASConfig } from "../../config/blockchain";
 import type { WorkApprovalDraft, WorkDraft } from "../../types/domain";
 import { EASABI } from "../../utils/blockchain/contracts";

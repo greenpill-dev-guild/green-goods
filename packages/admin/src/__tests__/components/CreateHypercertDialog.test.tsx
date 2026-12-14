@@ -98,7 +98,6 @@ const authContextValue: AuthContextValue = {
   createAccount: vi.fn(),
   loginWithPasskey: vi.fn(),
   loginWithWallet: vi.fn(),
-  loginWithEmbedded: vi.fn(),
   signOut: vi.fn(),
   switchToWallet: vi.fn(),
   switchToPasskey: vi.fn(),
@@ -553,45 +552,45 @@ describe("CreateHypercert dialog", () => {
       expect(router?.state.location.search).toBe(FLOW_SEARCH);
     });
 
-    it.each([
-      "idle",
-      "failed",
-    ] as const)("offers Reconnect without another generic failure from %s", async (status) => {
-      authContextValue.walletRestore = "restoring";
-      const info = vi.spyOn(toastService, "info").mockReturnValue("wallet-reconnect");
-      try {
-        await onReview();
-        if (status === "failed") {
-          act(() =>
-            useHypercertWizardStore
-              .getState()
-              .setMintingState({ status, error: "Upload unavailable" })
+    it.each(["idle", "failed"] as const)(
+      "offers Reconnect without another generic failure from %s",
+      async (status) => {
+        authContextValue.walletRestore = "restoring";
+        const info = vi.spyOn(toastService, "info").mockReturnValue("wallet-reconnect");
+        try {
+          await onReview();
+          if (status === "failed") {
+            act(() =>
+              useHypercertWizardStore
+                .getState()
+                .setMintingState({ status, error: "Upload unavailable" })
+            );
+          }
+          await act(async () => {
+            fireEvent.click(
+              screen.getByRole("button", {
+                name: status === "failed" ? "Try Again" : "app.hypercerts.mint.submit",
+              })
+            );
+            await Promise.resolve();
+          });
+          await waitFor(() =>
+            expect(info).toHaveBeenCalledWith(
+              expect.objectContaining({
+                id: "wallet-reconnect",
+                title: "app.wallet.reconnect.needed.title",
+              })
+            )
           );
+          expect(
+            screen.queryByText("app.hypercerts.mint.error.generic.title")
+          ).not.toBeInTheDocument();
+        } finally {
+          authContextValue.walletRestore = null;
+          info.mockRestore();
         }
-        await act(async () => {
-          fireEvent.click(
-            screen.getByRole("button", {
-              name: status === "failed" ? "Try Again" : "app.hypercerts.mint.submit",
-            })
-          );
-          await Promise.resolve();
-        });
-        await waitFor(() =>
-          expect(info).toHaveBeenCalledWith(
-            expect.objectContaining({
-              id: "wallet-reconnect",
-              title: "app.wallet.reconnect.needed.title",
-            })
-          )
-        );
-        expect(
-          screen.queryByText("app.hypercerts.mint.error.generic.title")
-        ).not.toBeInTheDocument();
-      } finally {
-        authContextValue.walletRestore = null;
-        info.mockRestore();
       }
-    });
+    );
 
     it("keeps a mint refused before the wallet on the Review with its error and Try Again", async () => {
       await onReview();

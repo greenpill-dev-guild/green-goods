@@ -338,14 +338,10 @@ export function AdminSignInContainer() {
     passkey: isPasskeyRequestedAtBoot(),
     alternatives: isOtherWaysRequestedAtBoot(),
   }));
-  const initialMode: AdminLoginMode = initialRequest.passkey
-    ? "username"
-    : initialRequest.alternatives && !openProviders
-      ? "otherWays"
-      : "entry";
+  const initialMode: AdminLoginMode = initialRequest.passkey ? "username" : "entry";
   useEffect(() => {
     clearPasskeyRequestAtBoot();
-    if (initialRequest.alternatives && !initialRequest.passkey) openProviders?.(setResult);
+    if (initialRequest.alternatives && !initialRequest.passkey) openProviders(setResult);
   }, [initialRequest, openProviders]);
   const controller = useAdminLoginController({ initialMode });
   const sheetError =
@@ -368,8 +364,7 @@ export function AdminSignInContainer() {
       onOtherWays={() => {
         setResult(null);
         controller.beginWalletSignIn();
-        if (openProviders) openProviders(setResult);
-        else controller.changeMode("otherWays");
+        openProviders(setResult);
       }}
     />
   );

@@ -12,7 +12,11 @@ import {
 } from "react";
 import { IntlContext } from "react-intl";
 import { WagmiProvider } from "wagmi";
-import { activeWagmiConfig, type AppKitMetadata, setMountedWagmiConfig } from "../config/appkit";
+import {
+  activeWagmiConfig,
+  type WalletMetadata,
+  setMountedWagmiConfig,
+} from "../config/wallet-config";
 import { getOpenfortKeys, getOpenfortWalletKey, isOpenfortSignInEnabled } from "../config/openfort";
 import { createOpenfortWalletRuntime, isMobileWalletBrowser } from "../config/openfort-wagmi";
 import { WalletModalContext, type WalletModalResult } from "../hooks/auth/useWalletModalOpen";
@@ -64,7 +68,7 @@ export function OpenfortWalletProvider({
 }: {
   children: ReactNode;
   projectId: string;
-  metadata: AppKitMetadata;
+  metadata: WalletMetadata;
 }) {
   const inherited = useContext(WalletModalContext);
   if (inherited) return children;

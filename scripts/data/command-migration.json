@@ -56,7 +56,7 @@
       "test:e2e:ui": "bun run browser e2e --preset ui",
       "test:e2e:fork": "bun run browser e2e --preset fork",
       "test:e2e:passkey": "bun run browser e2e --preset passkey",
-      "test:e2e:testnet": "bun run browser e2e --preset testnet",
+      "test:e2e:testnet": "none: the testnet preset was removed because no testnet spec exists",
       "env:template:init": "bun run env:sync",
       "version:bump": "node scripts/ops/bump-version.mjs",
       "version:check": "node scripts/ops/bump-version.mjs --check",

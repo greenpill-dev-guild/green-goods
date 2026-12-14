@@ -40,7 +40,12 @@ const TONES = ["review", "garden", "community", "actions", "home"] as const;
 function CornerSwatch({ radiusVar, label }: { radiusVar: string; label: string }) {
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 6, alignItems: "flex-start" }}>
-      <div className="sb-corner-swatch" style={{ borderRadius: `var(${radiusVar})` }} aria-label={label} />
+      <div
+        className="sb-corner-swatch"
+        style={{ borderRadius: `var(${radiusVar})` }}
+        role="img"
+        aria-label={label}
+      />
       <code style={{ font: "500 11px/1.3 ui-monospace, monospace" }}>{radiusVar}</code>
     </div>
   );

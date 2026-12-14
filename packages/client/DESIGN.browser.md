@@ -201,7 +201,7 @@ A garden's passport for funders: what it promised, what support reached it, what
 Wallet Donate and Wallet Endow share `PublicFundingCard`, which each garden row opens with the matching intent:
 
 1. **Amount**: USD-first input with token selection resolved from the garden's Cookie Jars (Donate) or garden Vaults (Endow).
-2. **Wallet**: Reown/wagmi wallet connect folds into the submit button and deposits directly to the selected jar or vault; an Endow names the connected wallet as receiver.
+2. **Wallet**: Openfort/wagmi wallet connect folds into the submit button and deposits directly to the selected jar or vault; an Endow names the connected wallet as receiver.
 
 Card Endow remains part of the project scope but hidden until recovered-wallet ownership, exact vault-share verification, public visibility, and successful withdrawal proof pass. Card Donate proof never reveals Card Endow, and Card Donate does not appear on `/fund`; wallet Donate does (DL-027).
 

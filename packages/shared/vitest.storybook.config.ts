@@ -51,8 +51,6 @@ const storybookBrowserOptimizerIncludes = [
   "@radix-ui/react-dialog",
   "@radix-ui/react-popover",
   "@radix-ui/react-select",
-  "@reown/appkit-adapter-wagmi",
-  "@reown/appkit/react",
   "@remixicon/react",
   "@tanstack/react-query",
   "@use-gesture/react",

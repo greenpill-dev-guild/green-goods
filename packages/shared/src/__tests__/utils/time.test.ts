@@ -198,6 +198,7 @@ describe("Time Utilities", () => {
 
   describe("toSafeInstant", () => {
     // This test depends on Temporal API availability
+    // TEST-QUALITY: allow-ci-skip - CI's Node 22 has no Temporal, so this case waits for a runtime that ships it
     const hasTemporal = isTemporalSupported();
 
     it.skipIf(!hasTemporal)("returns Instant for valid timestamp", () => {
@@ -418,12 +419,12 @@ describe("formatReportingPeriod", () => {
     { locale: "en", picked: /^Jul 1\s–\sSep 30, 2026$/u },
     { locale: "es", picked: /^1 jul\.?\s–\s30 sept?\.? 2026$/u },
     { locale: "pt", picked: /^1 de jul\.?\s–\s30 de set\.? de 2026$/u },
-  ])("reads the period as the days the author picked, for a $locale reader west of UTC", ({
-    locale,
-    picked,
-  }) => {
-    expect(formatReportingPeriod(reader(locale), JUL_1_2026, SEP_30_2026)).toMatch(picked);
-  });
+  ])(
+    "reads the period as the days the author picked, for a $locale reader west of UTC",
+    ({ locale, picked }) => {
+      expect(formatReportingPeriod(reader(locale), JUL_1_2026, SEP_30_2026)).toMatch(picked);
+    }
+  );
 
   it("accepts the period in milliseconds as well as seconds", () => {
     expect(formatReportingPeriod(reader("en"), JUL_1_2026 * 1000, SEP_30_2026 * 1000)).toMatch(

@@ -2,7 +2,7 @@ import EscrowABI from "@green-goods/contracts/abis/GnosisVoucherEscrow.json";
 import EntitlementABI from "@green-goods/contracts/abis/VoucherEntitlementModule.json";
 import { getPublicClient } from "@wagmi/core";
 import { type Abi, encodeFunctionData, keccak256, parseAbi } from "viem";
-import { getWagmiConfig } from "../../config/appkit";
+import { getWagmiConfig } from "../../config/wallet-config";
 import type { Address } from "../../types/domain";
 import { serviceAddress, serviceFlag, serviceUint } from "./service-access-chain-values";
 import { serviceLiveChain } from "./service-access-live-chain";

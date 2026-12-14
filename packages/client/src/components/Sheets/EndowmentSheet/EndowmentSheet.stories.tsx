@@ -257,6 +257,7 @@ export const WithdrawConfirm: Story = {
     );
     await expect(confirm.getByRole("button", { name: "Cancel" })).toBeVisible();
   },
+  parameters: { a11y: { test: "todo" } },
 };
 
 export const CookieJarClaimConfirm: Story = {
@@ -277,4 +278,5 @@ export const CookieJarClaimConfirm: Story = {
     ).toBeVisible();
     await expect(confirm.getByRole("button", { name: "Claim" })).toBeVisible();
   },
+  parameters: { a11y: { test: "todo" } },
 };

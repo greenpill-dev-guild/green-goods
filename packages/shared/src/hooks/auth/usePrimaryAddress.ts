@@ -9,7 +9,7 @@
  * - authMode === "passkey": Returns smartAccountAddress (the passkey smart account)
  * - authMode === "openfort": Returns smartAccountAddress (the Kernel account an email wallet
  *   owns; never the owner key's own address)
- * - authMode === "embedded": Returns embeddedAddress (AppKit embedded wallet)
+ * - authMode === "embedded": Returns embeddedAddress (legacy embedded wallet)
  * - authMode === null: Returns null (not authenticated)
  *
  * @example
@@ -35,7 +35,7 @@ import { useOptionalAuthContext } from "../../providers/Auth";
  * Get the primary address for the current auth mode.
  *
  * - Passkey mode → smartAccountAddress
- * - Embedded mode → embeddedAddress (AppKit email/social wallet)
+ * - Embedded mode → embeddedAddress (legacy email/social wallet)
  * - Wallet mode → walletAddress
  * - Unauthenticated → null
  */

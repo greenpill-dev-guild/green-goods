@@ -2,7 +2,7 @@ import type { SmartAccountClient } from "permissionless";
 import { encodeFunctionData, type Hex } from "viem";
 import { GardenAccountABI } from "../../utils/blockchain/contracts";
 import { simulateJoinGarden } from "../../utils/blockchain/simulation";
-import { ensureAppKitWalletChain } from "../transactions/chain-guard";
+import { ensureMountedWalletChain } from "../transactions/chain-guard";
 import {
   assertLocalArbitrumForkSmartAccountsDisabled,
   assertLocalArbitrumForkWallet,
@@ -77,7 +77,7 @@ export function createDefaultJoinGardenPorts(input: {
         });
       },
       wallet: async (command) => {
-        await ensureAppKitWalletChain(command.chainId);
+        await ensureMountedWalletChain(command.chainId);
         await assertLocalArbitrumForkWallet();
         return input.walletSend(command);
       },

@@ -71,10 +71,6 @@ vi.mock("@green-goods/shared/utils/errors/tx-error-classifier", () => ({
   isMeaningfulTxErrorMessage: (message?: string) => Boolean(message),
 }));
 
-vi.mock("@green-goods/shared/utils/styles/cn", () => ({
-  cn: (...classes: Array<string | false | null | undefined>) => classes.filter(Boolean).join(" "),
-}));
-
 vi.mock("@green-goods/shared/utils/blockchain/vaults", () => ({
   formatTokenAmount: (value: bigint) => String(Number(value) / 1e18),
   getVaultAssetSymbol: (address: string) =>
@@ -273,7 +269,7 @@ describe("PublicFundingCard", () => {
     expect(screen.queryByRole("button", { name: "Try Again" })).not.toBeInTheDocument();
   });
 
-  it("connects via wallet auth (loginWithWallet), not the bare AppKit modal, when no wallet is connected (PRD-497)", async () => {
+  it("connects via wallet auth (loginWithWallet), not the bare Openfort modal, when no wallet is connected (PRD-497)", async () => {
     authState.primaryAddress = null;
     const user = userEvent.setup();
     renderCard("endow");
@@ -306,25 +302,28 @@ describe("PublicFundingCard", () => {
   it.each([
     ["donate", "Donate $5.00 in DAI", "Wallet rejected the donation", mockCookieJarReset],
     ["endow", "Endow $5.00 in DAI", "Wallet rejected the endowment", mockVaultReset],
-  ] as const)("keeps %s inline transaction errors visible until the amount or token changes", async (intent, buttonName, errorMessage, resetMutation) => {
-    const user = userEvent.setup();
-    renderCard(intent);
+  ] as const)(
+    "keeps %s inline transaction errors visible until the amount or token changes",
+    async (intent, buttonName, errorMessage, resetMutation) => {
+      const user = userEvent.setup();
+      renderCard(intent);
 
-    await user.type(await screen.findByLabelText("Amount"), "5");
-    await user.click(screen.getByRole("button", { name: buttonName }));
+      await user.type(await screen.findByLabelText("Amount"), "5");
+      await user.click(screen.getByRole("button", { name: buttonName }));
 
-    const alert = await screen.findByRole("alert");
-    expect(alert).toHaveTextContent("Transaction failed");
-    expect(alert).toHaveTextContent(errorMessage);
-    expect(resetMutation).not.toHaveBeenCalled();
+      const alert = await screen.findByRole("alert");
+      expect(alert).toHaveTextContent("Transaction failed");
+      expect(alert).toHaveTextContent(errorMessage);
+      expect(resetMutation).not.toHaveBeenCalled();
 
-    await user.type(screen.getByLabelText("Amount"), "1");
+      await user.type(screen.getByLabelText("Amount"), "1");
 
-    await waitFor(() => {
-      expect(resetMutation).toHaveBeenCalledTimes(1);
-      expect(screen.queryByRole("alert")).toBeNull();
-    });
-  });
+      await waitFor(() => {
+        expect(resetMutation).toHaveBeenCalledTimes(1);
+        expect(screen.queryByRole("alert")).toBeNull();
+      });
+    }
+  );
 
   it("plans an endowment for the chosen vault and says how many signatures it takes", async () => {
     mockDepositPlan.mockReturnValue({ ...QUIET_PLAN, signatureLine: "2 signatures" });

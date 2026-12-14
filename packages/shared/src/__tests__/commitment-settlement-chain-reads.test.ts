@@ -23,7 +23,7 @@ vi.mock("@wagmi/core", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@wagmi/core")>()),
   readContract: mocks.readContract,
 }));
-vi.mock("../config/appkit", () => ({ getWagmiConfig: () => ({ mocked: true }) }));
+vi.mock("../config/wallet-config", () => ({ getWagmiConfig: () => ({ mocked: true }) }));
 vi.mock("../utils/blockchain/contract-abis/settlement-module", () => ({
   SettlementModuleABI: [{ marker: "settlement" }],
 }));

@@ -38,11 +38,12 @@ export interface AuthContext {
   passkeyAccountProfile?: PasskeyAccountProfileId | null;
   originalAccount?: boolean;
   createIfMissing?: boolean;
+  legacyPasskeyRpIds?: readonly string[];
 
   // Wallet session state (when authenticated via wallet)
   walletAddress: Hex | null;
 
-  // Embedded wallet state (AppKit email/social auth)
+  // Embedded wallet state (legacy email/social auth)
   embeddedAddress: Hex | null;
 
   // Email session (Openfort). It shares smartAccountClient, resolveSmartAccountClient,
@@ -82,7 +83,7 @@ export type AuthEvent =
       createIfMissing?: boolean;
     }
   | { type: "LOGIN_WALLET" }
-  | { type: "LOGIN_EMBEDDED"; address: Hex } // Login via AppKit embedded wallet (email/social)
+  | { type: "LOGIN_EMBEDDED"; address: Hex } // Login via legacy embedded wallet (email/social)
   | ({ type: "LOGIN_OPENFORT" } & OpenfortSignIn)
   | { type: "SWITCH_TO_WALLET" } // Switch from passkey to wallet (requires external wallet)
   | { type: "SWITCH_TO_PASSKEY"; userName: string } // Switch from wallet to passkey
@@ -136,6 +137,7 @@ export interface PasskeyOperationInput {
   chainId: number;
   originalAccount?: boolean;
   createIfMissing?: boolean;
+  legacyPasskeyRpIds?: readonly string[];
 }
 
 // ============================================================================

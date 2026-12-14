@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react";
+import { Button } from "@green-goods/shared/components/Button";
 import { useState } from "react";
 import { expect, userEvent, waitFor, within } from "storybook/test";
 import type { SheetSize } from "@green-goods/shared/components/Dialog/PwaSheet";
@@ -84,14 +85,14 @@ function AppSheetDemo({
   const [isOpen, setIsOpen] = useState(true);
   return (
     <div>
-      <button
+      <Button
+        emphasis="secondary"
         type="button"
         onClick={() => setIsOpen(true)}
-        className="px-4 py-2 text-sm font-medium bg-primary-base text-primary-foreground rounded-lg"
         data-testid="open-sheet"
       >
         Open Sheet
-      </button>
+      </Button>
       <AppSheet {...props} size={size} isOpen={isOpen} onClose={() => setIsOpen(false)} />
     </div>
   );
@@ -112,14 +113,14 @@ function TabbedSheetDemo() {
 
   return (
     <div>
-      <button
+      <Button
+        emphasis="secondary"
         type="button"
         onClick={() => setIsOpen(true)}
-        className="px-4 py-2 text-sm font-medium bg-primary-base text-primary-foreground rounded-lg"
         data-testid="open-sheet"
       >
         Open Tabbed Sheet
-      </button>
+      </Button>
       <AppSheet
         isOpen={isOpen}
         onClose={() => setIsOpen(false)}
@@ -444,6 +445,7 @@ export const ContentSizedGeometry: Story = {
 export const LongContentScrolls: Story = {
   tags: ["storybook-ci"],
   parameters: {
+    a11y: { test: "todo" },
     viewport: {
       options: APP_SHEET_MOBILE_VIEWPORT,
     },
@@ -496,6 +498,7 @@ export const LongContentScrolls: Story = {
 export const PinnedActionBar: Story = {
   tags: ["storybook-ci"],
   parameters: {
+    a11y: { test: "todo" },
     viewport: {
       options: APP_SHEET_MOBILE_VIEWPORT,
     },

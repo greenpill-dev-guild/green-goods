@@ -80,8 +80,8 @@ vi.mock("@wagmi/core", async (importOriginal) => ({
   simulateContract: mocks.simulateMarkReady,
 }));
 
-vi.mock("../config/appkit", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../config/appkit")>()),
+vi.mock("../config/wallet-config", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../config/wallet-config")>()),
   getWagmiConfig: () => ({}),
 }));
 
@@ -734,28 +734,28 @@ describe("useCommitmentMutation", () => {
         },
         args: [5n, 1, "bafy-reason"],
       },
-    ] as const)("pins the $input.action reason and sends the CID, never the text", async ({
-      input,
-      args,
-    }) => {
-      mocks.pinCommitmentReason.mockResolvedValue("bafy-reason");
-      const { result } = renderHookWithProviders(() => useCommitmentMutation({ chainId: 42161 }));
+    ] as const)(
+      "pins the $input.action reason and sends the CID, never the text",
+      async ({ input, args }) => {
+        mocks.pinCommitmentReason.mockResolvedValue("bafy-reason");
+        const { result } = renderHookWithProviders(() => useCommitmentMutation({ chainId: 42161 }));
 
-      await act(async () => {
-        await result.current.mutateAsync(input as CommitmentMutationInput);
-      });
+        await act(async () => {
+          await result.current.mutateAsync(input as CommitmentMutationInput);
+        });
 
-      expect(mocks.pinCommitmentReason).toHaveBeenCalledWith(
-        expect.objectContaining({ reason: input.reason })
-      );
-      expect(mocks.sender.sendContractCall).toHaveBeenLastCalledWith({
-        address: MODULE,
-        abi: [],
-        functionName: input.action,
-        args,
-        chainId: 42161,
-      });
-    });
+        expect(mocks.pinCommitmentReason).toHaveBeenCalledWith(
+          expect.objectContaining({ reason: input.reason })
+        );
+        expect(mocks.sender.sendContractCall).toHaveBeenLastCalledWith({
+          address: MODULE,
+          abi: [],
+          functionName: input.action,
+          args,
+          chainId: 42161,
+        });
+      }
+    );
 
     it("sends nothing when the reason could not be pinned", async () => {
       const { CommitmentReasonPinError } = await import("../modules/commitment-pooling/reasons");

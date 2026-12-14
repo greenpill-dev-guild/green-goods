@@ -100,10 +100,6 @@ vi.mock("@green-goods/shared/utils/blockchain/vaults", () => ({
   },
 }));
 
-vi.mock("@green-goods/shared/utils/styles/cn", () => ({
-  cn: (...args: unknown[]) => args.filter(Boolean).join(" "),
-}));
-
 vi.mock("@/components/AdminDialog", async () => {
   // The stand-in draws the footer from the action bar's props, as the dialog does.
   const { SheetActions } = await import("@green-goods/shared/components/Dialog/SheetActions");

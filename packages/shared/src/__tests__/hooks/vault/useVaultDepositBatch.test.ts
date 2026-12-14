@@ -44,7 +44,7 @@ vi.mock("../../../hooks/auth/useUser", () => ({ useUser: () => auth }));
 vi.mock("../../../hooks/blockchain/useChainConfig", () => ({ useCurrentChain: () => 42161 }));
 vi.mock("wagmi", () => ({ useAccount: () => ({ connector: { uid: "test-wallet" } }) }));
 vi.mock("../../../components/toast", () => ({ toastService: toasts }));
-vi.mock("../../../config/appkit", () => ({ getWagmiConfig: () => ({}) }));
+vi.mock("../../../config/wallet-config", () => ({ getWagmiConfig: () => ({}) }));
 vi.mock("../../../utils/errors/mutation-error-handler", () => ({
   createMutationErrorHandler: () => vi.fn(),
 }));
@@ -358,22 +358,22 @@ describe("useDepositPlan", () => {
     await waitFor(() => expect(result.current.signatures).toBe(2));
   });
 
-  it.each([
-    "passkey",
-    "wallet",
-  ] as const)("on a %s rail, says nothing and asks nothing before there is a target", async (rail) => {
-    listing.enabled = true;
-    listing.walletProfile = "sequential";
-    const { renderPlan, sender } = setup({}, rail);
-    const { result } = renderPlan(100n, null);
+  it.each(["passkey", "wallet"] as const)(
+    "on a %s rail, says nothing and asks nothing before there is a target",
+    async (rail) => {
+      listing.enabled = true;
+      listing.walletProfile = "sequential";
+      const { renderPlan, sender } = setup({}, rail);
+      const { result } = renderPlan(100n, null);
 
-    await act(async () => {});
+      await act(async () => {});
 
-    expect(result.current.signatures).toBeNull();
-    expect(result.current.signatureLine).toBeNull();
-    expect(result.current.unconfirmedIsHeld).toBe(false);
-    expect(sender.getBatchCapability).not.toHaveBeenCalled();
-  });
+      expect(result.current.signatures).toBeNull();
+      expect(result.current.signatureLine).toBeNull();
+      expect(result.current.unconfirmedIsHeld).toBe(false);
+      expect(sender.getBatchCapability).not.toHaveBeenCalled();
+    }
+  );
 
   it("counts one signature wherever a listed rail sends one request", async () => {
     listing.enabled = true;

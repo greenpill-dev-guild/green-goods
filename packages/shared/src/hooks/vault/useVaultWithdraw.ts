@@ -4,7 +4,7 @@ import { useCallback, useRef } from "react";
 import { useIntl } from "react-intl";
 import { recordedSendAct, type SendActContext } from "../../modules/app/sendActAnalytics";
 import { toastService } from "../../components/toast";
-import { getWagmiConfig } from "../../config/appkit";
+import { getWagmiConfig } from "../../config/wallet-config";
 import type { Address } from "../../types/domain";
 import type { WithdrawParams } from "../../types/vaults";
 import { OCTANT_VAULT_ABI } from "../../utils/blockchain/abis/octant";

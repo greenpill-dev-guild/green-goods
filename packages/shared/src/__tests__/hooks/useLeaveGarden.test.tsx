@@ -40,14 +40,14 @@ vi.mock("../../modules/transactions/receipt-wait", () => ({ waitForReceipt: fake
 vi.mock("../../hooks/blockchain/useTransactionSender", () => ({
   useTransactionSender: fakes.sender,
 }));
-vi.mock("../../config/appkit", () => ({ getWagmiConfig: () => ({}) }));
+vi.mock("../../config/wallet-config", () => ({ getWagmiConfig: () => ({}) }));
 vi.mock("../../config/default-chain", () => ({ DEFAULT_CHAIN_ID: 42161 }));
 vi.mock("../../utils/blockchain/garden-hats", () => ({ fetchHatsModuleAddress: fakes.module }));
 vi.mock("../../modules/data/indexer-garden", () => ({
   getGarden: fakes.gardenRecord,
   getProfileMemberGardens: fakes.profileMemberGardens,
 }));
-vi.mock("../../modules/transactions/chain-guard", () => ({ ensureAppKitWalletChain: vi.fn() }));
+vi.mock("../../modules/transactions/chain-guard", () => ({ ensureMountedWalletChain: vi.fn() }));
 vi.mock("../../modules/transactions/local-fork-safety", () => ({
   assertLocalArbitrumForkSmartAccountsDisabled: vi.fn(),
   assertLocalArbitrumForkWallet: vi.fn(),
@@ -217,26 +217,26 @@ describe("useLeaveGarden", () => {
     ]);
     expect(fakes.wallet).not.toHaveBeenCalled();
   });
-  it.each([
-    false,
-    true,
-  ])("keeps a pending join when a leave simulation refuses membership (join during read: %s)", async (duringRead) => {
-    fakes.simulate.mockRejectedValue(new Error("NotGardenMember"));
-    if (!duringRead) addPendingJoin(address.toUpperCase(), account);
-    fakes.rejoined.mockImplementation(async () => {
-      if (duringRead) addPendingJoin(address, account);
-      return { block: 50n, roles: [], complete: true };
-    });
-    const { result, client } = setup();
-    await act(async () => {
-      await expect(result.current.leaveGarden()).rejects.toThrow("NotGardenMember");
-    });
-    expect(hasFreshPendingJoin(duringRead ? address : address.toUpperCase(), account)).toBe(true);
-    expect(client.getQueryData(gardensKeys.byChain(42161))).toMatchObject([
-      { gardeners: [account] },
-    ]);
-    expect(fakes.wallet).not.toHaveBeenCalled();
-  });
+  it.each([false, true])(
+    "keeps a pending join when a leave simulation refuses membership (join during read: %s)",
+    async (duringRead) => {
+      fakes.simulate.mockRejectedValue(new Error("NotGardenMember"));
+      if (!duringRead) addPendingJoin(address.toUpperCase(), account);
+      fakes.rejoined.mockImplementation(async () => {
+        if (duringRead) addPendingJoin(address, account);
+        return { block: 50n, roles: [], complete: true };
+      });
+      const { result, client } = setup();
+      await act(async () => {
+        await expect(result.current.leaveGarden()).rejects.toThrow("NotGardenMember");
+      });
+      expect(hasFreshPendingJoin(duringRead ? address : address.toUpperCase(), account)).toBe(true);
+      expect(client.getQueryData(gardensKeys.byChain(42161))).toMatchObject([
+        { gardeners: [account] },
+      ]);
+      expect(fakes.wallet).not.toHaveBeenCalled();
+    }
+  );
   it("does not infer departure from an unknown membership read", async () => {
     fakes.simulate.mockRejectedValue(new Error("NotGardenMember"));
     fakes.rejoined.mockResolvedValue({ block: 50n, roles: [], complete: false });
@@ -286,34 +286,34 @@ describe("useLeaveGarden", () => {
 });
 
 describe("departure ownership and retained references", () => {
-  it.each([
-    "module",
-    "simulation",
-  ])("sends nothing if the active account changes during %s lookup", async (stage) => {
-    let release!: (value: unknown) => void;
-    const waiting = new Promise((done) => {
-      release = done;
-    });
-    const lookup = stage === "module" ? fakes.module : fakes.simulate;
-    lookup.mockReturnValue(waiting);
-    const { result, rerender } = setup();
-    let submission!: Promise<unknown>;
-    await act(async () => {
-      submission = result.current.leaveGarden().catch((error) => error);
-    });
-    await waitFor(() => expect(lookup).toHaveBeenCalled());
-    fakes.user.mockReturnValue({ primaryAddress: module, ready: true, authMode: "wallet" });
-    act(() => {
-      rerender();
-    });
-    await act(async () => {
-      release(module);
-      await submission;
-    });
-    expect(await submission).toBeInstanceOf(Error);
-    expect(fakes.wallet).not.toHaveBeenCalled();
-    expect(fakes.passkey).not.toHaveBeenCalled();
-  });
+  it.each(["module", "simulation"])(
+    "sends nothing if the active account changes during %s lookup",
+    async (stage) => {
+      let release!: (value: unknown) => void;
+      const waiting = new Promise((done) => {
+        release = done;
+      });
+      const lookup = stage === "module" ? fakes.module : fakes.simulate;
+      lookup.mockReturnValue(waiting);
+      const { result, rerender } = setup();
+      let submission!: Promise<unknown>;
+      await act(async () => {
+        submission = result.current.leaveGarden().catch((error) => error);
+      });
+      await waitFor(() => expect(lookup).toHaveBeenCalled());
+      fakes.user.mockReturnValue({ primaryAddress: module, ready: true, authMode: "wallet" });
+      act(() => {
+        rerender();
+      });
+      await act(async () => {
+        release(module);
+        await submission;
+      });
+      expect(await submission).toBeInstanceOf(Error);
+      expect(fakes.wallet).not.toHaveBeenCalled();
+      expect(fakes.passkey).not.toHaveBeenCalled();
+    }
+  );
   it("sends nothing after the session unmounts during simulation", async () => {
     let release!: () => void;
     fakes.simulate.mockImplementation(

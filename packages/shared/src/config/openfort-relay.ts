@@ -3,14 +3,14 @@ import { UserRejectedRequestError } from "viem";
 import { walletConnect } from "wagmi/connectors";
 import type { WalletConnectEvent } from "../modules/app/authWalletConnectAnalytics";
 import { logger } from "../modules/app/logger";
-import type { AppKitMetadata } from "./appkit";
+import type { WalletMetadata } from "./wallet-config";
 import { createRelayStorage } from "./openfort-relay-storage";
 
 type RelayOptions = {
   walletId: string;
   analyticsName: Extract<WalletConnectEvent, { type: "selected" }>["wallet"];
   projectId: string;
-  metadata: AppKitMetadata;
+  metadata: WalletMetadata;
   getPlatform: () => "mobile" | "qrcode";
   showPairing: (uri: string) => () => void;
   trackPairing: (cancel: () => void) => () => void;

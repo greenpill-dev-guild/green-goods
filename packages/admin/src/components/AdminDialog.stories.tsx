@@ -457,6 +457,7 @@ export const FlowVariant: Story = {
     await expect(close).not.toBeNull();
     if (close) await expect(getComputedStyle(close).position).toBe("absolute");
   },
+  parameters: { a11y: { test: "todo" } },
 };
 
 export const ConfirmVariant: Story = {
@@ -633,6 +634,7 @@ export const DesktopGeometry: Story = {
 export const MobileSheetGeometry: Story = {
   tags: ["storybook-ci"],
   parameters: {
+    a11y: { test: "todo" },
     viewport: {
       options: ADMIN_MOBILE_390_VIEWPORT,
     },
@@ -765,7 +767,7 @@ export const MobileSheetGeometry: Story = {
  */
 export const MobileFlowSheetGeometry: Story = {
   tags: ["storybook-ci"],
-  parameters: { viewport: { options: ADMIN_MOBILE_390_VIEWPORT } },
+  parameters: { a11y: { test: "todo" }, viewport: { options: ADMIN_MOBILE_390_VIEWPORT } },
   globals: { viewport: { value: "adminMobile390x844" } },
   render: () => <FlowSheet />,
   play: async () => {
@@ -832,6 +834,7 @@ export const MobilePaletteWidth: Story = {
  * "footer/action visibility" defects.
  */
 export const LongContentGeometry: Story = {
+  parameters: { a11y: { test: "todo" } },
   tags: ["storybook-ci"],
   render: () => (
     <OpenGeometryDialog

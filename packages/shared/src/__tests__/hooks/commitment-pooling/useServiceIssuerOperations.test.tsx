@@ -38,7 +38,6 @@ function fixture() {
     createAccount: async () => {},
     loginWithPasskey: async () => {},
     loginWithWallet: () => {},
-    loginWithEmbedded: () => {},
     signOut: async () => {},
     switchToWallet: () => {},
     switchToPasskey: () => {},
@@ -89,30 +88,30 @@ describe("issuer operation hook composition", () => {
     });
     await waitFor(() => expect(result.current.quote.failureCount).toBe(1));
   });
-  it.each([
-    "assetId",
-    "poolId",
-  ] as const)("rejects a review after the selected %s changes before invoking the sender", async (field) => {
-    const { result, rerender } = renderHook(
-      (selected: ServiceIssuerActor) => useServiceIssuerOperations(selected),
-      { ...fixture(), initialProps: actor }
-    );
-    const old: ServiceIssuerReview = {
-      version: 1,
-      evidence: "live-review",
-      actor,
-      action: { kind: "issue", amount: 1n },
-      session: "synthetic",
-      configuration: H,
-      state: H,
-      expected: {},
-      expiresAt: 1n,
-      call: createMockContractCall({ account: address, chainId: 100 }),
-      fingerprint: H,
-    };
-    rerender({ ...actor, [field]: "changed" });
-    await act(async () => {
-      await expect(result.current.execute.mutateAsync(old)).rejects.toThrow("context changed");
-    });
-  });
+  it.each(["assetId", "poolId"] as const)(
+    "rejects a review after the selected %s changes before invoking the sender",
+    async (field) => {
+      const { result, rerender } = renderHook(
+        (selected: ServiceIssuerActor) => useServiceIssuerOperations(selected),
+        { ...fixture(), initialProps: actor }
+      );
+      const old: ServiceIssuerReview = {
+        version: 1,
+        evidence: "live-review",
+        actor,
+        action: { kind: "issue", amount: 1n },
+        session: "synthetic",
+        configuration: H,
+        state: H,
+        expected: {},
+        expiresAt: 1n,
+        call: createMockContractCall({ account: address, chainId: 100 }),
+        fingerprint: H,
+      };
+      rerender({ ...actor, [field]: "changed" });
+      await act(async () => {
+        await expect(result.current.execute.mutateAsync(old)).rejects.toThrow("context changed");
+      });
+    }
+  );
 });

@@ -155,19 +155,30 @@ contract ReentrancyGuardTest is Test {
         assertFalse(maliciousStrategy.depositsPaused());
     }
 
-    function testOctant_resumeRejectsDonationCallbackAndActivatesStrategy() public {
-        _configureAttack(ReentrantStrategy.AttackVector.ReenterSetDonationAddress);
-        vm.expectEmit(true, true, true, true, address(module));
-        emit VaultResumed(address(garden), WETH, address(maliciousStrategy));
-        vm.prank(GARDEN_OWNER);
-        module.resumeVault(address(garden), WETH, address(maliciousStrategy));
-        _assertGuardRejected();
+    function testOctant_resumeAttachesModuleStrategyWithoutProbeCallback() public {
         address vault = module.getVaultForAsset(address(garden), WETH);
-        assertEq(module.vaultStrategies(vault), address(maliciousStrategy));
-        assertEq(maliciousStrategy.vault(), vault);
-        assertTrue(MockOctantVault(vault).activeStrategies(address(maliciousStrategy)));
-        assertEq(module.gardenDonationAddresses(address(garden)), DONATION);
-        assertEq(maliciousStrategy.donationAddress(), DONATION);
+        // Make the probe the vault's only active strategy, as a recorded strategy normally is.
+        address mintedStrategy = MockOctantVault(vault).get_default_queue()[0];
+        vm.startPrank(address(module));
+        MockOctantVault(vault).revoke_strategy(mintedStrategy);
+        MockOctantVault(vault).add_strategy(address(maliciousStrategy), true);
+        vm.stopPrank();
+        vm.prank(GARDEN_OWNER);
+        module.emergencyPause(address(garden), WETH);
+        _configureAttack(ReentrantStrategy.AttackVector.ReenterSetDonationAddress);
+
+        vm.expectEmit(true, true, false, false, address(module));
+        emit VaultResumed(address(garden), WETH, address(0));
+        vm.prank(GARDEN_OWNER);
+        module.resumeVault(address(garden), WETH);
+
+        AaveV3ERC4626 resumed = AaveV3ERC4626(module.vaultStrategies(vault));
+        assertTrue(address(resumed) != address(maliciousStrategy), "resume should replace the old strategy");
+        assertEq(resumed.owner(), address(module), "module should own the replacement");
+        assertEq(resumed.vault(), vault, "replacement should be bound to the vault");
+        assertEq(resumed.donationAddress(), DONATION, "replacement should receive the donation address");
+        assertFalse(maliciousStrategy.attempted(), "resume should not trigger a probe callback");
+        assertFalse(MockOctantVault(vault).activeStrategies(address(maliciousStrategy)), "old strategy is revoked");
     }
 
     function testOctant_donationRejectsResumeCallbackAndCompletes() public {

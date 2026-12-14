@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { readContract } from "@wagmi/core";
-import { getWagmiConfig } from "../../config/appkit";
+import { getWagmiConfig } from "../../config/wallet-config";
 import { STALE_TIME_SLOW } from "../../config/query-keys/constants";
 import { communityKeys } from "../../config/query-keys/identity";
 import { getGardenPoolsFromSubgraph } from "../../modules/data/gardens";

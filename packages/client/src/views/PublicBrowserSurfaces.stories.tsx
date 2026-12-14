@@ -82,11 +82,12 @@ if (landingPaths.length !== 1) {
 requirePublicIndexRoute(CLIENT_ROUTE_IDS.publicHome);
 requireRedirectOnlyPublicRoute(CLIENT_ROUTE_IDS.publicLanding, "landing");
 
+// The shell already renders the page's one `main`; the sentinel is only its content.
 function PublicRouteSentinel({ title }: { title: string }) {
   return (
-    <main className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
+    <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
       <h1 className="text-2xl font-bold text-text-strong-950">{title}</h1>
-    </main>
+    </div>
   );
 }
 

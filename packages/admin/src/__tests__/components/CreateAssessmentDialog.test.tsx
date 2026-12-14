@@ -110,7 +110,6 @@ const authContextValue: AuthContextValue = {
   createAccount: vi.fn(),
   loginWithPasskey: vi.fn(),
   loginWithWallet: vi.fn(),
-  loginWithEmbedded: vi.fn(),
   signOut: vi.fn(),
   switchToWallet: vi.fn(),
   switchToPasskey: vi.fn(),

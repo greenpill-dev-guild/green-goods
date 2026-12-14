@@ -1,7 +1,7 @@
 /**
  * The development mock-auth seam (`?mockAuth=<role>`, or the role a tab already carries): which
  * role a session borrows, and whether the seam is active. It holds no React, so both the auth gate
- * and the wallet config (`config/appkit`) read the same answer.
+ * and the wallet config (`config/wallet-config`) read the same answer.
  */
 export type DevMockAuthRole = "deployer" | "steward" | "user" | "disconnected";
 

@@ -34,10 +34,7 @@ import { queryClient } from "../../config/react-query";
 import { AuthProvider, useAuthContext } from "../../providers/Auth";
 import OpenfortSignIn from "../../providers/OpenfortSignIn";
 import { defaultPasskeyAdapters } from "../../workflows/auth-passkey-adapters";
-import {
-  type OpenfortSessionServices,
-  openfortSessionServices,
-} from "../../workflows/auth-openfort-session";
+import { type OpenfortSessionServices } from "../../workflows/auth-openfort-session";
 import {
   authMachine,
   type PasskeyOperationInput,
@@ -52,12 +49,11 @@ const mocks = vi.hoisted(() => ({
   mockCreateAuthActor: vi.fn(),
   mockCreateAuthServices: vi.fn(),
   mockDisconnect: vi.fn(async () => undefined),
-  mockGetAppKit: vi.fn(),
   mockGetAuthActor: vi.fn(),
   mockLoggerDebug: vi.fn(),
   mockLoggerWarn: vi.fn(),
-  mockOpenAppKit: vi.fn(),
-  mockCloseAppKit: vi.fn(),
+  mockOpenSheet: vi.fn(),
+  mockCloseSheet: vi.fn(),
   mockReconnect: vi.fn(async () => []),
   mockTrackWalletRestore: vi.fn(),
   mockUseAccount: vi.fn(),
@@ -99,10 +95,6 @@ vi.mock("@wagmi/core", () => ({
 vi.mock("../../modules/app/authWalletRestoreAnalytics", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../../modules/app/authWalletRestoreAnalytics")>()),
   trackAuthWalletRestore: (...args: unknown[]) => mocks.mockTrackWalletRestore(...args),
-}));
-
-vi.mock("../../config/appkit", () => ({
-  getAppKit: () => mocks.mockGetAppKit(),
 }));
 
 vi.mock("../../config/react-query", async () => {
@@ -193,25 +185,13 @@ function setAccount(next: Partial<AccountState>) {
   accountState = { ...disconnectedAccount, ...next };
 }
 
-function renderAuth(adapters?: typeof defaultPasskeyAdapters, openfort?: OpenfortSessionServices) {
-  function wrapper({ children }: { children: ReactNode }) {
-    return (
-      <AuthProvider adapters={adapters} openfort={openfort}>
-        {children}
-      </AuthProvider>
-    );
-  }
-
-  return renderHook(() => useAuthContext(), { wrapper });
-}
-
 async function waitForReady() {
   await waitFor(() => {
     expect(actor.getSnapshot().matches("unauthenticated")).toBe(true);
   });
 }
 
-function renderOpenfortAuth() {
+function createModal() {
   let open = false;
   const subscribers = new Set<() => void>();
   const connections = new Set<(event: WalletConnectEvent) => void>();
@@ -221,9 +201,15 @@ function renderOpenfortAuth() {
   };
   const modal = {
     openProviders: () => setOpen(true),
-    openWallets: () => setOpen(true),
+    openWallets: () => {
+      mocks.mockOpenSheet();
+      setOpen(true);
+    },
     openProfile: () => setOpen(true),
-    close: () => setOpen(false),
+    close: () => {
+      mocks.mockCloseSheet();
+      setOpen(false);
+    },
     isOpen: () => open,
     subscribe: (subscriber: () => void) => {
       subscribers.add(subscriber);
@@ -238,10 +224,17 @@ function renderOpenfortAuth() {
         for (const subscriber of connections) subscriber(event);
       }),
   };
+  return modal;
+}
+
+function renderAuth(adapters?: typeof defaultPasskeyAdapters, openfort?: OpenfortSessionServices) {
+  const modal = createModal();
   function wrapper({ children }: { children: ReactNode }) {
     return (
       <WalletModalContext value={modal}>
-        <AuthProvider>{children}</AuthProvider>
+        <AuthProvider adapters={adapters} openfort={openfort}>
+          {children}
+        </AuthProvider>
       </WalletModalContext>
     );
   }
@@ -271,13 +264,6 @@ describe("AuthProvider wallet login bridge", () => {
         return { status: isConnected ? "connected" : "disconnected" };
       },
     }));
-    mocks.mockGetAppKit.mockReturnValue({
-      open: mocks.mockOpenAppKit,
-      close: mocks.mockCloseAppKit,
-      // useWalletModalOpen() reads getState().open and subscribes for changes.
-      getState: () => ({ open: false }),
-      subscribeState: () => () => {},
-    });
 
     actor = createAuthTestActor();
     actor.start();
@@ -296,11 +282,11 @@ describe("AuthProvider wallet login bridge", () => {
     });
     await waitFor(() => expect(view.result.current.eoaAddress).toBe(TEST_WALLET));
     expect(view.result.current.authMode).toBe("wallet");
-    expect(mocks.mockOpenAppKit).not.toHaveBeenCalled();
+    expect(mocks.mockOpenSheet).not.toHaveBeenCalled();
   });
 
   it("waits for Openfort verification after the website wallet connects", async () => {
-    const view = renderOpenfortAuth();
+    const view = renderAuth();
     const { modal } = view;
     await waitForReady();
 
@@ -318,7 +304,6 @@ describe("AuthProvider wallet login bridge", () => {
     });
     expect(view.result.current.eoaAddress).toBe(TEST_WALLET);
     expect(view.result.current.authMode).toBe("wallet");
-    expect(mocks.mockGetAppKit).not.toHaveBeenCalled();
   });
 
   it("releases a different wallet and keeps the remembered identity during Openfort restore", async () => {
@@ -331,7 +316,7 @@ describe("AuthProvider wallet login bridge", () => {
     setStoredWalletAddress(TEST_WALLET);
     setAccount({ address: OTHER_WALLET, isConnected: true, connector: rabbyConnector });
 
-    const view = renderOpenfortAuth();
+    const view = renderAuth();
     await waitFor(() => expect(actor.getSnapshot().matches({ restoring: "wallet" })).toBe(true));
     expect(mocks.mockDisconnect).toHaveBeenCalled();
     expect(getStoredWalletAddress()).toBe(TEST_WALLET);
@@ -342,7 +327,7 @@ describe("AuthProvider wallet login bridge", () => {
   });
 
   it("drops an unverified account change after the Openfort chooser closes", async () => {
-    const view = renderOpenfortAuth();
+    const view = renderAuth();
     await waitForReady();
     act(() => view.modal.openWallets());
     setAccount({ address: TEST_WALLET, isConnected: true, connector: rabbyConnector });
@@ -373,7 +358,7 @@ describe("AuthProvider wallet login bridge", () => {
     });
     expect(view.result.current.isAuthenticated).toBe(false);
     expect(localStorage.getItem(AUTH_MODE_STORAGE_KEY)).toBeNull();
-    expect(mocks.mockOpenAppKit).not.toHaveBeenCalled();
+    expect(mocks.mockOpenSheet).not.toHaveBeenCalled();
   });
 
   it("checks the verified SIWE address when the connected account changes during verification", async () => {
@@ -383,17 +368,20 @@ describe("AuthProvider wallet login bridge", () => {
       () => new Promise<void>((resolve) => (completeVerification = resolve))
     );
     const onFinish = vi.fn();
+    const modal = createModal();
     function wrapper({ children }: { children: ReactNode }) {
       return (
-        <AuthProvider>
-          {children}
-          <OpenfortSignIn
-            keys={{ publishableKey: "pk_test_fixture" }}
-            appName="Green Goods"
-            screen="wallets"
-            onFinish={onFinish}
-          />
-        </AuthProvider>
+        <WalletModalContext value={modal}>
+          <AuthProvider>
+            {children}
+            <OpenfortSignIn
+              keys={{ publishableKey: "pk_test_fixture" }}
+              appName="Green Goods"
+              screen="wallets"
+              onFinish={onFinish}
+            />
+          </AuthProvider>
+        </WalletModalContext>
       );
     }
     const view = renderHook(useAuthContext, { wrapper });
@@ -421,6 +409,10 @@ describe("AuthProvider wallet login bridge", () => {
       isConnected: true,
       isConnecting: false,
       connector: rabbyConnector,
+    });
+    act(() => {
+      expect(view.result.current.loginWithConnectedWallet?.(TEST_WALLET)).toBe(true);
+      view.modal.close();
     });
     view.rerender();
     await waitFor(() => expect(view.result.current.isAuthenticated).toBe(true));
@@ -483,9 +475,13 @@ describe("AuthProvider wallet login bridge", () => {
     await waitForReady();
     act(() => view.result.current.loginWithWallet());
     setAccount({ address: TEST_WALLET, isConnected: true, connector: rabbyConnector });
+    act(() => {
+      expect(view.result.current.loginWithConnectedWallet?.(TEST_WALLET)).toBe(true);
+      view.modal.close();
+    });
     view.rerender();
     await waitFor(() => expect(view.result.current.walletAddress).toBe(TEST_WALLET));
-    expect(mocks.mockOpenAppKit).toHaveBeenCalledTimes(1);
+    expect(mocks.mockOpenSheet).toHaveBeenCalledTimes(1);
 
     let finishDisconnect = () => {};
     mocks.mockDisconnect.mockReturnValueOnce(
@@ -500,16 +496,20 @@ describe("AuthProvider wallet login bridge", () => {
     // Still letting go: the login waits rather than reusing the signed-out wallet.
     act(() => view.result.current.loginWithWallet());
     expect(view.result.current.isAuthenticated).toBe(false);
-    expect(mocks.mockOpenAppKit).toHaveBeenCalledTimes(1);
+    expect(mocks.mockOpenSheet).toHaveBeenCalledTimes(1);
 
     await act(async () => finishDisconnect());
     setAccount(disconnectedAccount);
     view.rerender();
-    await waitFor(() => expect(mocks.mockOpenAppKit).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(mocks.mockOpenSheet).toHaveBeenCalledTimes(2));
     expect(view.result.current.isAuthenticated).toBe(false);
 
     // The member can pick a different wallet, or the same one again.
     setAccount({ address: OTHER_WALLET, isConnected: true, connector: rabbyConnector });
+    act(() => {
+      expect(view.result.current.loginWithConnectedWallet?.(OTHER_WALLET)).toBe(true);
+      view.modal.close();
+    });
     view.rerender();
     await waitFor(() => expect(view.result.current.walletAddress).toBe(OTHER_WALLET));
     expect(view.result.current.authMode).toBe("wallet");
@@ -520,50 +520,57 @@ describe("AuthProvider wallet login bridge", () => {
     ["other-tab", "isConnecting"],
     ["local", "isReconnecting"],
     ["other-tab", "isReconnecting"],
-  ] as const)("quarantines an unfinished connection after %s sign-out (%s) before accepting a fresh wallet", async (source, pendingFlag) => {
-    const view = renderAuth();
-    await waitForReady();
-    act(() => view.result.current.loginWithWallet());
-    setAccount({ [pendingFlag]: true, connector: rabbyConnector });
-    view.rerender();
-    await act(async () => {
-      if (source === "local") await view.result.current.signOut();
-      else {
-        localStorage.removeItem(AUTH_MODE_STORAGE_KEY);
-        localStorage.setItem("greengoods_signed_out", "true");
-        publishSignOut();
-        window.dispatchEvent(
-          new StorageEvent("storage", { key: SIGN_OUT_REVISION_KEY, storageArea: localStorage })
-        );
-      }
-    });
-    expect(mocks.mockCloseAppKit).toHaveBeenCalledTimes(1);
-    // No connection exists yet; disconnecting now cannot cancel the request.
-    expect(mocks.mockDisconnect).not.toHaveBeenCalled();
-    vi.useFakeTimers();
-    try {
+  ] as const)(
+    "quarantines an unfinished connection after %s sign-out (%s) before accepting a fresh wallet",
+    async (source, pendingFlag) => {
+      const view = renderAuth();
+      await waitForReady();
       act(() => view.result.current.loginWithWallet());
-      await act(async () => vi.advanceTimersByTimeAsync(5_000));
-      expect(mocks.mockOpenAppKit).toHaveBeenCalledTimes(1);
-    } finally {
-      vi.useRealTimers();
+      setAccount({ [pendingFlag]: true, connector: rabbyConnector });
+      view.rerender();
+      await act(async () => {
+        if (source === "local") await view.result.current.signOut();
+        else {
+          localStorage.removeItem(AUTH_MODE_STORAGE_KEY);
+          localStorage.setItem("greengoods_signed_out", "true");
+          publishSignOut();
+          window.dispatchEvent(
+            new StorageEvent("storage", { key: SIGN_OUT_REVISION_KEY, storageArea: localStorage })
+          );
+        }
+      });
+      expect(mocks.mockCloseSheet).toHaveBeenCalledTimes(1);
+      // No connection exists yet; disconnecting now cannot cancel the request.
+      expect(mocks.mockDisconnect).not.toHaveBeenCalled();
+      vi.useFakeTimers();
+      try {
+        act(() => view.result.current.loginWithWallet());
+        await act(async () => vi.advanceTimersByTimeAsync(5_000));
+        expect(mocks.mockOpenSheet).toHaveBeenCalledTimes(1);
+      } finally {
+        vi.useRealTimers();
+      }
+      setAccount({ address: TEST_WALLET, isConnected: true, connector: rabbyConnector });
+      view.rerender();
+      await waitFor(() => expect(mocks.mockDisconnect).toHaveBeenCalledTimes(1));
+      expect(view.result.current.isAuthenticated).toBe(false);
+      expect(view.result.current.externalWalletAddress).toBeNull();
+      expect(localStorage.getItem(AUTH_MODE_STORAGE_KEY)).toBeNull();
+      // The old result is discarded even if its account would match the next choice.
+      setAccount(disconnectedAccount);
+      view.rerender();
+      await waitFor(() => expect(mocks.mockOpenSheet).toHaveBeenCalledTimes(2));
+      expect(view.result.current.isAuthenticated).toBe(false);
+      setAccount({ address: TEST_WALLET, isConnected: true, connector: rabbyConnector });
+      act(() => {
+        expect(view.result.current.loginWithConnectedWallet?.(TEST_WALLET)).toBe(true);
+        view.modal.close();
+      });
+      view.rerender();
+      await waitFor(() => expect(view.result.current.walletAddress).toBe(TEST_WALLET));
+      view.unmount();
     }
-    setAccount({ address: TEST_WALLET, isConnected: true, connector: rabbyConnector });
-    view.rerender();
-    await waitFor(() => expect(mocks.mockDisconnect).toHaveBeenCalledTimes(1));
-    expect(view.result.current.isAuthenticated).toBe(false);
-    expect(view.result.current.externalWalletAddress).toBeNull();
-    expect(localStorage.getItem(AUTH_MODE_STORAGE_KEY)).toBeNull();
-    // The old result is discarded even if its account would match the next choice.
-    setAccount(disconnectedAccount);
-    view.rerender();
-    await waitFor(() => expect(mocks.mockOpenAppKit).toHaveBeenCalledTimes(2));
-    expect(view.result.current.isAuthenticated).toBe(false);
-    setAccount({ address: TEST_WALLET, isConnected: true, connector: rabbyConnector });
-    view.rerender();
-    await waitFor(() => expect(view.result.current.walletAddress).toBe(TEST_WALLET));
-    view.unmount();
-  });
+  );
 
   it("allows a fresh wallet choice after the ended request is rejected", async () => {
     const view = renderAuth();
@@ -575,18 +582,19 @@ describe("AuthProvider wallet login bridge", () => {
     act(() => view.result.current.loginWithWallet());
     setAccount(disconnectedAccount);
     view.rerender();
-    await waitFor(() => expect(mocks.mockOpenAppKit).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(mocks.mockOpenSheet).toHaveBeenCalledTimes(2));
     expect(mocks.mockDisconnect).not.toHaveBeenCalled();
     setAccount({ address: OTHER_WALLET, isConnected: true, connector: rabbyConnector });
+    act(() => {
+      expect(view.result.current.loginWithConnectedWallet?.(OTHER_WALLET)).toBe(true);
+      view.modal.close();
+    });
     view.rerender();
     await waitFor(() => expect(view.result.current.walletAddress).toBe(OTHER_WALLET));
     view.unmount();
   });
 
-  it.each([
-    "wallet",
-    "embedded",
-  ] as const)("offers a bounded fresh-page retry for a stalled %s request without accepting a late result", async (mode) => {
+  it("offers a bounded fresh-page retry for a stalled wallet request without accepting a late result", async () => {
     const view = renderAuth();
     await waitForReady();
     act(() => view.result.current.loginWithWallet());
@@ -596,11 +604,7 @@ describe("AuthProvider wallet login bridge", () => {
     vi.useFakeTimers();
     const reload = vi.spyOn(window.location, "reload").mockImplementation(() => {});
     try {
-      act(() =>
-        mode === "wallet"
-          ? view.result.current.loginWithWallet()
-          : view.result.current.loginWithEmbedded()
-      );
+      act(() => view.result.current.loginWithWallet());
       await act(async () => vi.advanceTimersByTimeAsync(10_000));
       expect(view.result.current.walletReleaseStalled).toBe(true);
       expect(view.result.current.isAuthenticated).toBe(false);
@@ -616,9 +620,9 @@ describe("AuthProvider wallet login bridge", () => {
       view.rerender();
       await act(async () => {});
       expect(view.result.current.walletReleaseStalled).toBe(false);
-      expect(mocks.mockOpenAppKit).toHaveBeenCalledTimes(1);
+      expect(mocks.mockOpenSheet).toHaveBeenCalledTimes(1);
       act(() => view.result.current.loginWithWallet());
-      expect(mocks.mockOpenAppKit).toHaveBeenCalledTimes(2);
+      expect(mocks.mockOpenSheet).toHaveBeenCalledTimes(2);
     } finally {
       reload.mockRestore();
       vi.useRealTimers();
@@ -646,36 +650,36 @@ describe("AuthProvider wallet login bridge", () => {
     actor.stop();
   });
 
-  it.each([
-    "passkey",
-    "unmount",
-  ] as const)("cancels stalled-wallet recovery on %s without admitting the old request", async (cancel) => {
-    const view = renderAuth();
-    await waitForReady();
-    act(() => view.result.current.loginWithWallet());
-    setAccount({ isConnecting: true, connector: rabbyConnector });
-    view.rerender();
-    await act(async () => view.result.current.signOut());
-    vi.useFakeTimers();
-    try {
+  it.each(["passkey", "unmount"] as const)(
+    "cancels stalled-wallet recovery on %s without admitting the old request",
+    async (cancel) => {
+      const view = renderAuth();
+      await waitForReady();
       act(() => view.result.current.loginWithWallet());
-      if (cancel === "passkey") await act(async () => view.result.current.loginWithPasskey());
-      else view.unmount();
-      await act(async () => vi.advanceTimersByTimeAsync(11_000));
-      expect(view.result.current.walletReleaseStalled).toBe(false);
-      expect(mocks.mockOpenAppKit).toHaveBeenCalledTimes(1);
-      if (cancel === "passkey") {
-        setAccount({ address: TEST_WALLET, isConnected: true, connector: rabbyConnector });
-        view.rerender();
-        await act(async () => {});
-        expect(view.result.current.isAuthenticated).toBe(false);
-        expect(view.result.current.externalWalletAddress).toBeNull();
+      setAccount({ isConnecting: true, connector: rabbyConnector });
+      view.rerender();
+      await act(async () => view.result.current.signOut());
+      vi.useFakeTimers();
+      try {
+        act(() => view.result.current.loginWithWallet());
+        if (cancel === "passkey") await act(async () => view.result.current.loginWithPasskey());
+        else view.unmount();
+        await act(async () => vi.advanceTimersByTimeAsync(11_000));
+        expect(view.result.current.walletReleaseStalled).toBe(false);
+        expect(mocks.mockOpenSheet).toHaveBeenCalledTimes(1);
+        if (cancel === "passkey") {
+          setAccount({ address: TEST_WALLET, isConnected: true, connector: rabbyConnector });
+          view.rerender();
+          await act(async () => {});
+          expect(view.result.current.isAuthenticated).toBe(false);
+          expect(view.result.current.externalWalletAddress).toBeNull();
+        }
+      } finally {
+        view.unmount();
+        vi.useRealTimers();
       }
-    } finally {
-      view.unmount();
-      vi.useRealTimers();
     }
-  });
+  );
 
   it("keeps a late wallet quarantined when release fails and lets an explicit retry release it", async () => {
     const view = renderAuth();
@@ -692,20 +696,18 @@ describe("AuthProvider wallet login bridge", () => {
     expect(view.result.current.isAuthenticated).toBe(false);
     act(() => view.result.current.loginWithWallet());
     await waitFor(() => expect(mocks.mockDisconnect).toHaveBeenCalledTimes(2));
-    expect(mocks.mockOpenAppKit).toHaveBeenCalledTimes(1);
+    expect(mocks.mockOpenSheet).toHaveBeenCalledTimes(1);
     setAccount(disconnectedAccount);
     view.rerender();
-    await waitFor(() => expect(mocks.mockOpenAppKit).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(mocks.mockOpenSheet).toHaveBeenCalledTimes(2));
     expect(view.result.current.isAuthenticated).toBe(false);
     view.unmount();
   });
 
-  it.each([
-    ["wallet", rabbyConnector, TEST_WALLET],
-    ["embedded", embeddedConnector, EMBEDDED_WALLET],
-  ] as const)("clears a %s session when another tab signs out without echoing it", async (mode, connector, address) => {
-    localStorage.setItem(AUTH_MODE_STORAGE_KEY, mode);
-    setAccount({ address, isConnected: true, connector });
+  it("clears a wallet session when another tab signs out without echoing it", async () => {
+    localStorage.setItem(AUTH_MODE_STORAGE_KEY, "wallet");
+    setStoredWalletAddress(TEST_WALLET);
+    setAccount({ address: TEST_WALLET, isConnected: true, connector: rabbyConnector });
     const view = renderAuth();
     await waitFor(() => expect(view.result.current.isAuthenticated).toBe(true));
     localStorage.setItem("greengoods_credential", "recovery-credential");
@@ -781,6 +783,10 @@ describe("AuthProvider wallet login bridge", () => {
     await waitForReady();
     act(() => view.result.current.loginWithWallet());
     setAccount({ address: TEST_WALLET, isConnected: true, connector: rabbyConnector });
+    act(() => {
+      expect(view.result.current.loginWithConnectedWallet?.(TEST_WALLET)).toBe(true);
+      view.modal.close();
+    });
     view.rerender();
     await waitFor(() => expect(view.result.current.isAuthenticated).toBe(true));
     let finishDisconnect = () => {};
@@ -791,51 +797,55 @@ describe("AuthProvider wallet login bridge", () => {
     );
     await act(async () => view.result.current.signOut());
     act(() => view.result.current.loginWithWallet());
-    const opens = mocks.mockOpenAppKit.mock.calls.length;
+    const opens = mocks.mockOpenSheet.mock.calls.length;
     publishSignOut();
     // The release may settle before the background tab receives its storage event.
     await act(async () => finishDisconnect());
-    expect(mocks.mockOpenAppKit).toHaveBeenCalledTimes(opens);
+    expect(mocks.mockOpenSheet).toHaveBeenCalledTimes(opens);
     expect(view.result.current.isAuthenticated).toBe(false);
     view.unmount();
   });
 
-  it.each([
-    "loginWithPasskey",
-    "createAccount",
-  ] as const)("cancels %s before its disconnect finishes after another-tab logout", async (method) => {
-    setAccount({ address: TEST_WALLET, isConnected: true, connector: rabbyConnector });
-    const view = renderAuth();
-    await waitForReady();
-    let finishDisconnect = () => {};
-    mocks.mockDisconnect.mockReturnValueOnce(
-      new Promise<undefined>((resolve) => {
-        finishDisconnect = () => resolve(undefined);
-      })
-    );
-    let login: Promise<void>;
-    act(() => {
-      login = view.result.current[method]("gardener");
-    });
-    localStorage.removeItem(AUTH_MODE_STORAGE_KEY);
-    localStorage.setItem("greengoods_signed_out", "true");
-    // Delivery can be delayed; the pending action must check storage itself.
-    publishSignOut();
-    await act(async () => {
-      finishDisconnect();
-      await login;
-    });
-    expect(actor.getSnapshot().matches("unauthenticated")).toBe(true);
-    expect(localStorage.getItem(AUTH_MODE_STORAGE_KEY)).toBeNull();
-    expect(view.result.current.isAuthenticated).toBe(false);
-    view.unmount();
-  });
+  it.each(["loginWithPasskey", "createAccount"] as const)(
+    "cancels %s before its disconnect finishes after another-tab logout",
+    async (method) => {
+      setAccount({ address: TEST_WALLET, isConnected: true, connector: rabbyConnector });
+      const view = renderAuth();
+      await waitForReady();
+      let finishDisconnect = () => {};
+      mocks.mockDisconnect.mockReturnValueOnce(
+        new Promise<undefined>((resolve) => {
+          finishDisconnect = () => resolve(undefined);
+        })
+      );
+      let login: Promise<void>;
+      act(() => {
+        login = view.result.current[method]("gardener");
+      });
+      localStorage.removeItem(AUTH_MODE_STORAGE_KEY);
+      localStorage.setItem("greengoods_signed_out", "true");
+      // Delivery can be delayed; the pending action must check storage itself.
+      publishSignOut();
+      await act(async () => {
+        finishDisconnect();
+        await login;
+      });
+      expect(actor.getSnapshot().matches("unauthenticated")).toBe(true);
+      expect(localStorage.getItem(AUTH_MODE_STORAGE_KEY)).toBeNull();
+      expect(view.result.current.isAuthenticated).toBe(false);
+      view.unmount();
+    }
+  );
 
   it("goes ahead with only the latest login chosen while the wallet lets go", async () => {
     const view = renderAuth();
     await waitForReady();
     act(() => view.result.current.loginWithWallet());
     setAccount({ address: TEST_WALLET, isConnected: true, connector: rabbyConnector });
+    act(() => {
+      expect(view.result.current.loginWithConnectedWallet?.(TEST_WALLET)).toBe(true);
+      view.modal.close();
+    });
     view.rerender();
     await waitFor(() => expect(view.result.current.walletAddress).toBe(TEST_WALLET));
 
@@ -847,20 +857,16 @@ describe("AuthProvider wallet login bridge", () => {
     );
     await act(async () => view.result.current.signOut());
     act(() => view.result.current.loginWithWallet());
-    act(() => view.result.current.loginWithEmbedded());
-    const opensBefore = mocks.mockOpenAppKit.mock.calls.length;
+    act(() => view.result.current.loginWithWallet());
+    const opensBefore = mocks.mockOpenSheet.mock.calls.length;
 
     await act(async () => finishDisconnect());
     setAccount(disconnectedAccount);
     view.rerender();
-    await waitFor(() => expect(mocks.mockOpenAppKit).toHaveBeenCalledTimes(opensBefore + 1));
+    await waitFor(() => expect(mocks.mockOpenSheet).toHaveBeenCalledTimes(opensBefore + 1));
 
-    // The member's last choice, an embedded login, is the one that proceeds.
-    setAccount({ address: EMBEDDED_WALLET, isConnected: true, connector: embeddedConnector });
-    view.rerender();
-    await waitFor(() => expect(view.result.current.authMode).toBe("embedded"));
-    expect(localStorage.getItem(AUTH_MODE_STORAGE_KEY)).toBe("embedded");
-    expect(mocks.mockOpenAppKit).toHaveBeenCalledTimes(opensBefore + 1);
+    expect(view.result.current.isAuthenticated).toBe(false);
+    expect(mocks.mockOpenSheet).toHaveBeenCalledTimes(opensBefore + 1);
   });
 
   it("drops a deferred wallet login when the member chooses a passkey instead", async () => {
@@ -868,6 +874,10 @@ describe("AuthProvider wallet login bridge", () => {
     await waitForReady();
     act(() => view.result.current.loginWithWallet());
     setAccount({ address: TEST_WALLET, isConnected: true, connector: rabbyConnector });
+    act(() => {
+      expect(view.result.current.loginWithConnectedWallet?.(TEST_WALLET)).toBe(true);
+      view.modal.close();
+    });
     view.rerender();
     await waitFor(() => expect(view.result.current.walletAddress).toBe(TEST_WALLET));
 
@@ -880,108 +890,28 @@ describe("AuthProvider wallet login bridge", () => {
     await act(async () => view.result.current.signOut());
     act(() => view.result.current.loginWithWallet());
     await act(async () => view.result.current.loginWithPasskey("gardener"));
-    const opensBefore = mocks.mockOpenAppKit.mock.calls.length;
+    const opensBefore = mocks.mockOpenSheet.mock.calls.length;
 
     await act(async () => finishDisconnect());
     setAccount(disconnectedAccount);
     view.rerender();
     await act(async () => new Promise((resolve) => setTimeout(resolve, 0)));
 
-    expect(mocks.mockOpenAppKit).toHaveBeenCalledTimes(opensBefore);
+    expect(mocks.mockOpenSheet).toHaveBeenCalledTimes(opensBefore);
     expect(localStorage.getItem(AUTH_MODE_STORAGE_KEY)).toBe("passkey");
   });
 
-  it("keeps embedded logout local and requires explicit intent to use the connection again", async () => {
+  it("does not restore a connected account from wallet intent alone", async () => {
+    localStorage.setItem(AUTH_MODE_STORAGE_KEY, "wallet");
+    setAccount({ address: TEST_WALLET, isConnected: true, connector: rabbyConnector });
     const view = renderAuth();
     await waitForReady();
-    setAccount({ address: EMBEDDED_WALLET, isConnected: true, connector: embeddedConnector });
-    view.rerender();
-    act(() => view.result.current.loginWithEmbedded());
-    await waitFor(() => expect(view.result.current.authMode).toBe("embedded"));
-    await act(async () => view.result.current.signOut());
     expect(view.result.current.isAuthenticated).toBe(false);
-    view.rerender();
+    act(() => view.result.current.loginWithWallet());
+    expect(view.modal.isOpen()).toBe(true);
     expect(view.result.current.isAuthenticated).toBe(false);
-    expect(mocks.mockDisconnect).not.toHaveBeenCalled();
-    act(() => view.result.current.loginWithEmbedded());
-    await waitFor(() => expect(view.result.current.authMode).toBe("embedded"));
-    expect(view.result.current.embeddedAddress).toBe(EMBEDDED_WALLET);
   });
-
-  it("authenticates a manual wallet login after the passive restore guard has already been spent", async () => {
-    localStorage.setItem(AUTH_MODE_STORAGE_KEY, "embedded");
-    const view = renderAuth();
-    await waitForReady();
-
-    setAccount({
-      address: EMBEDDED_WALLET,
-      isConnected: true,
-      isConnecting: false,
-      connector: embeddedConnector,
-    });
-    view.rerender();
-
-    await waitFor(() => {
-      expect(view.result.current.authMode).toBe("embedded");
-    });
-
-    act(() => {
-      actor.send({ type: "SIGN_OUT" });
-    });
-    localStorage.removeItem(AUTH_MODE_STORAGE_KEY);
-    setAccount(disconnectedAccount);
-    view.rerender();
-
-    await waitFor(() => {
-      expect(view.result.current.isAuthenticated).toBe(false);
-    });
-
-    act(() => {
-      view.result.current.loginWithWallet();
-    });
-
-    expect(mocks.mockOpenAppKit).toHaveBeenCalledTimes(1);
-
-    setAccount({
-      address: TEST_WALLET,
-      isConnected: true,
-      isConnecting: false,
-      connector: rabbyConnector,
-    });
-    view.rerender();
-
-    await waitFor(() => {
-      expect(view.result.current.authMode).toBe("wallet");
-    });
-    expect(view.result.current.walletAddress).toBe(TEST_WALLET);
-  });
-
-  it("authenticates immediately when a non-embedded wallet is already connected", async () => {
-    setAccount({
-      address: TEST_WALLET,
-      isConnected: true,
-      isConnecting: false,
-      connector: rabbyConnector,
-    });
-    const openfort = { ...openfortSessionServices, endUnfinishedSignIn: vi.fn() };
-    const view = renderAuth(undefined, openfort);
-    await waitForReady();
-    expect(openfort.endUnfinishedSignIn).not.toHaveBeenCalled();
-
-    act(() => {
-      view.result.current.loginWithWallet();
-    });
-
-    await waitFor(() => {
-      expect(view.result.current.authMode).toBe("wallet");
-    });
-    expect(view.result.current.walletAddress).toBe(TEST_WALLET);
-    expect(mocks.mockOpenAppKit).not.toHaveBeenCalled();
-    // A wallet session ends an email sign-in that a closed page left on this phone.
-    expect(openfort.endUnfinishedSignIn).toHaveBeenCalledTimes(1);
-  });
-
-  it("does not authenticate an AppKit embedded connector through wallet intent", async () => {
+  it("does not authenticate a legacy embedded connector through wallet intent", async () => {
     const view = renderAuth();
     await waitForReady();
 
@@ -997,15 +927,14 @@ describe("AuthProvider wallet login bridge", () => {
     });
     view.rerender();
 
-    await waitFor(() => {
-      expect(view.result.current.externalWalletConnected).toBe(true);
-    });
+    expect(view.result.current.externalWalletConnected).toBe(false);
     expect(view.result.current.isAuthenticated).toBe(false);
     expect(view.result.current.authMode).toBeNull();
   });
 
   it("keeps passive wallet restore working for page-load reconnects", async () => {
     localStorage.setItem(AUTH_MODE_STORAGE_KEY, "wallet");
+    setStoredWalletAddress(TEST_WALLET);
     setAccount({
       address: TEST_WALLET,
       isConnected: true,
@@ -1054,6 +983,7 @@ describe("AuthProvider wallet login bridge", () => {
         expect.objectContaining({ authMode: "wallet", outcome: "delayed" })
       );
 
+      setStoredWalletAddress(TEST_WALLET);
       setAccount({
         address: TEST_WALLET,
         isConnected: true,
@@ -1153,12 +1083,13 @@ describe("AuthProvider wallet login bridge", () => {
       // Reconnect asks for a wallet. A connect that fails leaves wagmi reporting the stand-in
       // as connected, which is still no answer.
       act(() => view.result.current.loginWithWallet());
-      expect(mocks.mockOpenAppKit).toHaveBeenCalledTimes(1);
+      expect(mocks.mockOpenSheet).toHaveBeenCalledTimes(1);
       setAccount({ address: TEST_WALLET, isConnected: true, connector: restored });
       view.rerender();
       await act(async () => void (await vi.advanceTimersByTimeAsync(0)));
       expect(view.result.current.walletRestore).toBe("failed");
 
+      act(() => view.modal.close());
       // The wallet answers through this page's connector while wagmi still asks the others.
       setAccount({
         address: TEST_WALLET,
@@ -1175,7 +1106,7 @@ describe("AuthProvider wallet login bridge", () => {
     }
   });
 
-  // PRD-1575: wagmi skips a restore asked for while another runs, such as AppKit's restore of a
+  // PRD-1575: wagmi skips a restore asked for while another runs, such as the restore of a
   // WalletConnect session that registers just after launch. When the launch restore settles
   // with no wallet, the App asks once more instead of waiting for the next return.
   it("asks again when a restore settles with no wallet while the App still waits", async () => {
@@ -1387,6 +1318,10 @@ describe("AuthProvider wallet login bridge", () => {
       await settle();
       act(() => view.result.current.loginWithWallet());
       setAccount({ address: TEST_WALLET, isConnected: true, connector: rabbyConnector });
+      act(() => {
+        expect(view.result.current.loginWithConnectedWallet?.(TEST_WALLET)).toBe(true);
+        view.modal.close();
+      });
       view.rerender();
       await settle();
       expect(view.result.current.authMode).toBe("wallet");
@@ -1437,15 +1372,7 @@ describe("AuthProvider wallet login bridge", () => {
   // wallet gone mid-connect and could delete the new session, so the notice kept returning.
   it("leaves a Reconnect in progress alone, and stays quiet once the wallet answers", async () => {
     vi.useFakeTimers();
-    let modalOpen = false;
-    mocks.mockGetAppKit.mockReturnValue({
-      open: () => {
-        modalOpen = true;
-      },
-      close: mocks.mockCloseAppKit,
-      getState: () => ({ open: modalOpen }),
-      subscribeState: () => () => {},
-    });
+
     const setVisibility = (value: "hidden" | "visible") => {
       Object.defineProperty(document, "visibilityState", { configurable: true, value });
       act(() => document.dispatchEvent(new Event("visibilitychange")));
@@ -1481,7 +1408,7 @@ describe("AuthProvider wallet login bridge", () => {
 
       // The person closes the modal before approving. The wallet can still approve the request
       // while wagmi is connecting, so a return then leaves it alone too.
-      modalOpen = false;
+      act(() => view.modal.close());
       view.rerender();
       setVisibility("hidden");
       setVisibility("visible");
@@ -1499,7 +1426,7 @@ describe("AuthProvider wallet login bridge", () => {
       act(() => view.result.current.loginWithWallet());
       view.rerender();
       setAccount({ address: TEST_WALLET, isConnected: true, connector: walletConnectConnector });
-      modalOpen = false;
+      act(() => view.modal.close());
       view.rerender();
       await settle();
       expect(view.result.current.walletRestore).toBeNull();
@@ -1537,7 +1464,7 @@ describe("AuthProvider wallet login bridge", () => {
       const view = renderAuth();
       await act(async () => void (await vi.advanceTimersByTimeAsync(15_000)));
       expect(view.result.current.walletAddress).toBe(TEST_WALLET);
-      expect(view.result.current.externalWalletConnected).toBe(true);
+      expect(view.result.current.externalWalletConnected).toBe(false);
 
       const reconnects = mocks.mockReconnect.mock.calls.length;
       Object.defineProperty(document, "visibilityState", { configurable: true, value: "hidden" });
@@ -1546,10 +1473,9 @@ describe("AuthProvider wallet login bridge", () => {
       act(() => document.dispatchEvent(new Event("visibilitychange")));
       expect(mocks.mockReconnect).toHaveBeenCalledTimes(reconnects + 1);
 
-      // Signing out leaves the unrelated embedded connection alone.
+      expect(mocks.mockDisconnect).toHaveBeenCalled();
       await act(async () => view.result.current.signOut());
       expect(view.result.current.isAuthenticated).toBe(false);
-      expect(mocks.mockDisconnect).not.toHaveBeenCalled();
     } finally {
       vi.useRealTimers();
     }
@@ -1576,45 +1502,8 @@ describe("AuthProvider wallet login bridge", () => {
   // PRD-1049: on some older Android phones, choosing MetaMask never opens the
   // wallet app, and the sign-in screen waited with no end and no record of it.
   describe("wallet sign-in attempts", () => {
-    type AppKitEventsState = { timestamp: number; data: Record<string, unknown> };
     let captured: Array<{ event: string; properties: Record<string, unknown> }>;
     let unregisterSink: () => void;
-    let appKit: ReturnType<typeof createFakeAppKit>;
-
-    /** The wallet modal as AuthProvider sees it: its open state and its event stream. */
-    function createFakeAppKit() {
-      let open = false;
-      const stateListeners = new Set<() => void>();
-      let eventsListener: ((state: AppKitEventsState) => void) | null = null;
-      let lastState: AppKitEventsState | null = null;
-      const setOpen = (next: boolean) => {
-        open = next;
-        for (const listener of stateListeners) listener();
-      };
-      return {
-        open: vi.fn(async () => setOpen(true)),
-        close: vi.fn(async () => setOpen(false)),
-        getState: () => ({ open }),
-        subscribeState: (listener: () => void) => {
-          stateListeners.add(listener);
-          return () => void stateListeners.delete(listener);
-        },
-        subscribeEvents: (listener: (state: AppKitEventsState) => void) => {
-          eventsListener = listener;
-          return () => {
-            if (eventsListener === listener) eventsListener = null;
-          };
-        },
-        emit: (event: string, properties: Record<string, unknown> = {}) => {
-          lastState = { timestamp: Date.now(), data: { type: "track", event, properties } };
-          const state = lastState;
-          act(() => eventsListener?.(state));
-        },
-        /** The events store notifies for its own bookkeeping too, still holding its last event. */
-        renotify: () => act(() => lastState && eventsListener?.(lastState)),
-        dismiss: () => act(() => setOpen(false)),
-      };
-    }
 
     const recorded = (event: string) =>
       captured.filter((entry) => entry.event === event).map((entry) => entry.properties);
@@ -1626,8 +1515,6 @@ describe("AuthProvider wallet login bridge", () => {
     const tap = () => act(() => document.dispatchEvent(new Event("pointerdown")));
 
     beforeEach(() => {
-      appKit = createFakeAppKit();
-      mocks.mockGetAppKit.mockReturnValue(appKit);
       captured = [];
       // Each test is a fresh page for the sign-in family: no press from an earlier test waits.
       forgetSignInAttempts();
@@ -1642,7 +1529,7 @@ describe("AuthProvider wallet login bridge", () => {
     it("reports an Openfort mobile timeout once and allows a new wallet selection", async () => {
       vi.useFakeTimers();
       try {
-        const view = renderOpenfortAuth();
+        const view = renderAuth();
         await settle();
         act(() => view.result.current.loginWithWallet());
         view.modal.emit({ type: "selected", wallet: "rainbow", platform: "mobile" });
@@ -1662,7 +1549,6 @@ describe("AuthProvider wallet login bridge", () => {
           expect.objectContaining({ reason: "timeout", wallet: "rainbow", platform: "mobile" }),
           expect.objectContaining({ reason: "connect_error", wallet: "rabby", platform: "qrcode" }),
         ]);
-        expect(mocks.mockGetAppKit).not.toHaveBeenCalled();
         // One sign-in press, still open: failures inside the chooser are not its ending (PRD-1601).
         expect(recorded("sign_in_started")).toEqual([
           expect.objectContaining({ method: "wallet", attempt_id: expect.any(String) }),
@@ -1688,7 +1574,7 @@ describe("AuthProvider wallet login bridge", () => {
     it("starts a wallet press in the providers chooser only when a wallet is picked", async () => {
       vi.useFakeTimers();
       try {
-        const view = renderOpenfortAuth();
+        const view = renderAuth();
         await settle();
         // Opened for other ways in, such as an email code, and closed: no wallet sign-in.
         act(() => view.modal.openProviders());
@@ -1716,19 +1602,18 @@ describe("AuthProvider wallet login bridge", () => {
         const view = renderAuth();
         await settle();
         act(() => view.result.current.loginWithWallet());
-        expect(appKit.open).toHaveBeenCalledTimes(1);
+        expect(mocks.mockOpenSheet).toHaveBeenCalledTimes(1);
 
         // The modal hands MetaMask a WalletConnect request, but MetaMask never comes up.
         setAccount({ isConnecting: true });
         view.rerender();
-        appKit.emit("SELECT_WALLET", { name: "MetaMask", platform: "mobile" });
+        view.modal.emit({ type: "selected", wallet: "metamask", platform: "mobile" });
         await settle(15_000);
         // The screen turns off and on again: that is not the wallet app opening.
         setVisibility("hidden");
         await settle(60_000);
         setVisibility("visible");
         await settle(15_000);
-        appKit.renotify();
         await settle(4_999);
         expect(recorded("auth_wallet_connect_failed")).toEqual([]);
 
@@ -1743,15 +1628,19 @@ describe("AuthProvider wallet login bridge", () => {
         ]);
         expect(view.result.current.walletConnectFailure).toBe("timeout");
         // The modal stays open: its own Open button can still reach the wallet.
-        expect(appKit.close).not.toHaveBeenCalled();
+        expect(mocks.mockCloseSheet).not.toHaveBeenCalled();
 
         // Open brings MetaMask up; the member declines once, then approves.
         tap();
         setVisibility("hidden");
-        appKit.emit("USER_REJECTED", { message: "User rejected the request." });
+        view.modal.emit({ type: "failed", reason: "rejected" });
         await settle(10_000);
         setVisibility("visible");
         setAccount({ address: TEST_WALLET, isConnected: true, connector: walletConnectConnector });
+        act(() => {
+          expect(view.result.current.loginWithConnectedWallet?.(TEST_WALLET)).toBe(true);
+          view.modal.close();
+        });
         view.rerender();
         await settle();
 
@@ -1775,7 +1664,7 @@ describe("AuthProvider wallet login bridge", () => {
         act(() => view.result.current.loginWithWallet());
 
         // MetaMask comes up as soon as it is chosen, and the member returns unanswered.
-        appKit.emit("SELECT_WALLET", { name: "MetaMask", platform: "mobile" });
+        view.modal.emit({ type: "selected", wallet: "metamask", platform: "mobile" });
         await settle(1_000);
         setVisibility("hidden");
         await settle(60_000);
@@ -1783,7 +1672,7 @@ describe("AuthProvider wallet login bridge", () => {
         await settle(30_000);
 
         // Rainbow comes up only from the modal's Open button.
-        appKit.emit("SELECT_WALLET", { name: "Rainbow", platform: "mobile" });
+        view.modal.emit({ type: "selected", wallet: "rainbow", platform: "mobile" });
         await settle(12_000);
         tap();
         await settle(500);
@@ -1793,7 +1682,7 @@ describe("AuthProvider wallet login bridge", () => {
         await settle(30_000);
         expect(recorded("auth_wallet_connect_failed")).toEqual([]);
 
-        appKit.dismiss();
+        act(() => view.modal.close());
         expect(recorded("auth_wallet_connect_failed")).toEqual([
           expect.objectContaining({
             reason: "cancelled",
@@ -1814,8 +1703,8 @@ describe("AuthProvider wallet login bridge", () => {
         const view = renderAuth();
         await settle();
         act(() => view.result.current.loginWithWallet());
-        appKit.emit("SELECT_WALLET", { name: "MetaMask", platform: "mobile" });
-        appKit.emit("CONNECT_ERROR", { message: `Pairing failed for ${TEST_WALLET}` });
+        view.modal.emit({ type: "selected", wallet: "metamask", platform: "mobile" });
+        view.modal.emit({ type: "failed", reason: "connect_error" });
         expect(recorded("auth_wallet_connect_failed")).toEqual([
           expect.objectContaining({
             reason: "connect_error",
@@ -1827,23 +1716,22 @@ describe("AuthProvider wallet login bridge", () => {
         expect(view.result.current.walletConnectFailure).toBe("connect_error");
 
         // Closing the modal after its error adds no second record.
-        appKit.dismiss();
+        act(() => view.modal.close());
         await settle(1_000);
         expect(recorded("auth_wallet_connect_failed")).toHaveLength(1);
 
         // A new attempt clears the error and ignores the event the store still holds.
         act(() => view.result.current.loginWithWallet());
         expect(view.result.current.walletConnectFailure).toBeNull();
-        appKit.renotify();
-        appKit.emit("SELECT_WALLET", { name: "MetaMask", platform: "mobile" });
-        appKit.emit("CONNECT_ERROR", { message: "Connection failed" });
+        view.modal.emit({ type: "selected", wallet: "metamask", platform: "mobile" });
+        view.modal.emit({ type: "failed", reason: "connect_error" });
         expect(view.result.current.walletConnectFailure).toBe("connect_error");
 
         // Choosing another wallet sets the error aside; a browser wallet is never timed.
-        appKit.emit("SELECT_WALLET", { name: "Rabby Wallet", platform: "browser" });
+        view.modal.emit({ type: "selected", wallet: "rabby", platform: "browser" });
         expect(view.result.current.walletConnectFailure).toBeNull();
         await settle(30_000);
-        appKit.dismiss();
+        act(() => view.modal.close());
 
         expect(recorded("auth_wallet_connect_failed")).toEqual([
           expect.objectContaining({ reason: "connect_error", wallet: "metamask" }),

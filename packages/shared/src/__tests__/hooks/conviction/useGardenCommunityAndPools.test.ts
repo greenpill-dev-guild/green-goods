@@ -63,8 +63,8 @@ vi.mock("../../../hooks/blockchain/useChainConfig", () => ({
   useCurrentChain: () => TEST_CHAIN_ID,
 }));
 
-// Mock appkit config
-vi.mock("../../../config/appkit", () => ({
+// Mock wallet config
+vi.mock("../../../config/wallet-config", () => ({
   getWagmiConfig: () => ({}),
 }));
 

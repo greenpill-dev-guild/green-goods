@@ -4,8 +4,11 @@ import { createConfig, createStorage } from "wagmi";
 import { hardhat } from "viem/chains";
 import { walletConnect } from "wagmi/connectors";
 import type { WalletConnectEvent } from "../modules/app/authWalletConnectAnalytics";
-import { withinConnectorRestoreDeadline } from "../modules/auth/connector-restore-deadline";
-import { type AppKitMetadata, createAppKitTransports } from "./appkit";
+import {
+  boundConnectorRestores,
+  withinConnectorRestoreDeadline,
+} from "../modules/auth/connector-restore-deadline";
+import { type WalletMetadata, createWalletTransports } from "./wallet-config";
 import { getChain, SUPPORTED_CHAINS } from "./chains";
 import { DEFAULT_CHAIN_ID } from "./default-chain";
 import { createOpenfortRelay } from "./openfort-relay";
@@ -67,7 +70,7 @@ function createNamedConnector(
   wallet: NamedWallet,
   providers: ReadonlyMap<string, EIP1193Provider>,
   projectId: string,
-  metadata: AppKitMetadata,
+  metadata: WalletMetadata,
   showPairing: (pairing: Pairing) => () => void,
   trackPairing: (cancel: () => void) => () => void,
   report: (event: WalletConnectEvent) => void
@@ -263,7 +266,7 @@ function createNamedConnector(
   });
 }
 
-export function createOpenfortWalletRuntime(projectId: string, metadata: AppKitMetadata) {
+export function createOpenfortWalletRuntime(projectId: string, metadata: WalletMetadata) {
   const listeners = new Set<() => void>();
   const connectionListeners = new Set<(event: WalletConnectEvent) => void>();
   let pairing: Pairing | null = null;
@@ -286,7 +289,7 @@ export function createOpenfortWalletRuntime(projectId: string, metadata: AppKitM
   }
   const config = createConfig({
     chains,
-    transports: createAppKitTransports([...chains]),
+    transports: createWalletTransports([...chains]),
     storage: createStorage({ storage, key: "gg.openfort.wagmi" }),
     multiInjectedProviderDiscovery: false,
     connectors: wallets.map((wallet) =>
@@ -351,6 +354,7 @@ export function createOpenfortWalletRuntime(projectId: string, metadata: AppKitM
           provider: detail.provider,
         } as Parameters<typeof connectors.providerDetailToConnector>[0])
       );
+      boundConnectorRestores(connector);
       connectors.setState((current) => [...current, connector]);
     },
     getPairing: () => pairing,

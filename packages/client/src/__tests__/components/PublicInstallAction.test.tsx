@@ -31,10 +31,6 @@ const {
   mockGetOpenInBrowserUrl: vi.fn(),
 }));
 
-vi.mock("@green-goods/shared/utils/styles/cn", () => ({
-  cn: (...args: unknown[]) => args.filter(Boolean).join(" "),
-}));
-
 vi.mock("@green-goods/shared/providers/App", () => ({
   useApp: mockUseApp,
 }));
@@ -181,29 +177,28 @@ describe("PublicInstallAction", () => {
     vi.unstubAllEnvs();
   });
 
-  it.each([
-    "desktopQr",
-    "mobileSteps",
-    "braveInstall",
-  ] as const)("keeps the %s install sheet full width on mobile with a desktop width cap", (mode) => {
-    render(
-      createElement(
-        IntlProvider,
-        { locale: "en", messages: {}, onError: () => {} },
-        createElement(PublicInstallDialog, {
-          open: true,
-          mode,
-          launchUrl: "https://www.greengoods.app/",
-          guidance: mockUseInstallGuidance(),
-          onOpenChange: vi.fn(),
-        })
-      )
-    );
-    expect(screen.getByRole("dialog")).toHaveClass("w-full", "max-w-none", "bottom-0");
-    expect(screen.getByRole("dialog")).toHaveClass(
-      mode === "desktopQr" ? "sm:max-w-[44rem]" : "sm:max-w-lg"
-    );
-  });
+  it.each(["desktopQr", "mobileSteps", "braveInstall"] as const)(
+    "keeps the %s install sheet full width on mobile with a desktop width cap",
+    (mode) => {
+      render(
+        createElement(
+          IntlProvider,
+          { locale: "en", messages: {}, onError: () => {} },
+          createElement(PublicInstallDialog, {
+            open: true,
+            mode,
+            launchUrl: "https://www.greengoods.app/",
+            guidance: mockUseInstallGuidance(),
+            onOpenChange: vi.fn(),
+          })
+        )
+      );
+      expect(screen.getByRole("dialog")).toHaveClass("w-full", "max-w-none", "bottom-0");
+      expect(screen.getByRole("dialog")).toHaveClass(
+        mode === "desktopQr" ? "sm:max-w-[44rem]" : "sm:max-w-lg"
+      );
+    }
+  );
 
   // PUB-049: a desktop visitor can also take the link to their phone by copying it.
   it("copies the app link from the desktop QR sheet and says it did", async () => {

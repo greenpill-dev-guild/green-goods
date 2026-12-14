@@ -8,7 +8,7 @@ const { rpc } = vi.hoisted(() => ({
 }));
 
 // The real wagmi and viem path, with only the RPC's answer stubbed.
-vi.mock("../../../config/appkit", async () => {
+vi.mock("../../../config/wallet-config", async () => {
   const { createConfig, http } = await import("@wagmi/core");
   const { arbitrum } = await import("viem/chains");
   const config = createConfig({

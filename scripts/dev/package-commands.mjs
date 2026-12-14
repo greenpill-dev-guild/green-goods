@@ -64,6 +64,7 @@ const TEST_OPTIONS = {
   testNamePattern: { type: "string", short: "t" },
   project: { type: "string", multiple: true },
   shard: { type: "string" },
+  mergeReports: { type: "boolean" },
   maxWorkers: { type: "string" },
   testTimeout: { type: "string" },
   exclude: { type: "string", multiple: true },
@@ -105,10 +106,10 @@ export function packageCommandHelp(pkg, action) {
   if (action === "typecheck") return `${prefix} [--scope source|tests|full]\nDefault: source. Full preserves every package TypeScript project.\n`;
   if (action === "format") return `${prefix} [--check] [paths...]\nDefault: write formatting; --check never writes.\n`;
   const scopes = { admin: "all", client: "all", shared: "default|all-configured|live", agent: "all|unit|sqlite", indexer: "full|handlers|contract-events" };
-  return `${prefix} [paths...] [--scope ${scopes[pkg]}]${pkg === "admin" ? " [--suite hub]" : ""}${pkg === "shared" ? " [--shard 1/2|2/2]" : ""}\n` +
+  return `${prefix} [paths...] [--scope ${scopes[pkg]}]${pkg === "admin" ? " [--suite hub]" : ""}${pkg === "shared" ? " [--shard 1/2|2/2] [--mergeReports]" : ""}\n` +
     (pkg === "indexer" ? "--coverage --scope handlers [--reporter text --reporter json]; --grep <pattern>\n" :
       `--watch${["admin", "agent"].includes(pkg) ? " | --ui" : ""}; --coverage; --testNamePattern <pattern>; --project <name>; --reporter <name>\n`) +
-    (pkg === "shared" ? "Coverage requires --scope all-configured. Live selects the two maintained RPC tests.\n" : "") +
+    (pkg === "shared" ? "Coverage requires --scope all-configured. A coverage --shard writes a blob report and leaves the floors to --mergeReports, which checks them over every shard. Live selects the two maintained RPC tests.\n" : "") +
     (pkg === "agent" ? "Coverage requires --scope unit and uses the existing Node 22+ coverage runner. Default all runs Node units and Bun SQLite.\n" : "") +
     "--explain [--json] resolves commands without starting tools or loading environment files.\n";
 }
@@ -164,9 +165,11 @@ export function resolvePackageCommand(pkg, action, args = []) {
     for (const name of ["maxWorkers", "testTimeout"]) {
       if (values[name] !== undefined && !/^[1-9]\d*$/.test(values[name])) throw new Error(`--${name} requires a positive integer`);
     }
+    // Only Shared merges shard reports; anywhere else the flag would be ignored and run a whole suite.
+    if (values.mergeReports && pkg !== "shared") throw new Error("--mergeReports is only for Shared's coverage shards");
     // A package-wide run competes for the whole machine, so it takes the machine test lease.
     // Focused paths, named selections, the live RPC pair and interactive modes stay free.
-    const focused = paths.length > 0 || Boolean(values.suite) || values.scope === "live" || Boolean(values.watch || values.ui);
+    const focused = paths.length > 0 || Boolean(values.suite) || values.scope === "live" || Boolean(values.watch || values.ui || values.mergeReports);
     lease = { required: !focused, pinnedWorkers: values.maxWorkers !== undefined };
     if (pkg === "indexer") {
       const scope = oneOf(values.scope ?? "full", ["full", "handlers", "contract-events"], "test scope");
@@ -189,9 +192,16 @@ export function resolvePackageCommand(pkg, action, args = []) {
       if (values.grep) throw new Error("Use --testNamePattern for Vitest packages");
       const scopes = pkg === "shared" ? ["default", "all-configured", "live"] : pkg === "agent" ? ["all", "unit", "sqlite"] : ["all"];
       const scope = oneOf(values.scope ?? scopes[0], scopes, "test scope");
+      // A coverage shard runs the configured suite the floors were measured on. Each shard sees only
+      // part of it, so it writes a blob report and --mergeReports checks the floors over both.
+      const coverageShard = values.shard !== undefined && Boolean(values.coverage);
       if (values.shard !== undefined &&
-        (pkg !== "shared" || scope !== "default" || !["1/2", "2/2"].includes(values.shard) || paths.length > 0 || values.coverage || values.watch || values.ui || values.testNamePattern || values.project || values.exclude)) {
-        throw new Error("--shard requires Shared's complete default run and 1/2 or 2/2");
+        (pkg !== "shared" || scope !== (coverageShard ? "all-configured" : "default") || !["1/2", "2/2"].includes(values.shard) || paths.length > 0 || (coverageShard && values.reporter) || values.mergeReports || values.watch || values.ui || values.testNamePattern || values.project || values.exclude)) {
+        throw new Error("--shard requires Shared's complete default run, or its all-configured coverage run, and 1/2 or 2/2");
+      }
+      if (values.mergeReports &&
+        (pkg !== "shared" || scope !== "all-configured" || !values.coverage || paths.length > 0 || values.reporter || values.watch || values.ui || values.testNamePattern || values.project || values.exclude)) {
+        throw new Error("--mergeReports requires Shared's all-configured coverage run with no other selection");
       }
       if (values.coverage && pkg === "shared" && scope !== "all-configured") throw new Error("Shared coverage requires --scope all-configured");
       if (values.coverage && pkg === "agent" && scope !== "unit") throw new Error("Agent coverage requires --scope unit");
@@ -199,12 +209,13 @@ export function resolvePackageCommand(pkg, action, args = []) {
       if (scope === "live" && (paths.length || values.watch || values.ui || values.coverage)) throw new Error("Live scope selects its two RPC tests and supports run mode only");
       // Vitest lets VITEST_MAX_WORKERS override a config's maxWorkers, but a --maxWorkers flag loses
       // to the value these package configs compute, so an explicit worker count travels in the env.
-      const flags = Object.keys(TEST_OPTIONS).filter((name) => ![...Object.keys(COMMON), "scope", "suite", "coverage", "watch", "ui", "grep", "maxWorkers"].includes(name))
+      const flags = Object.keys(TEST_OPTIONS).filter((name) => ![...Object.keys(COMMON), "scope", "suite", "coverage", "mergeReports", "watch", "ui", "grep", "maxWorkers"].includes(name))
         .flatMap((name) => values[name] === undefined ? [] : (Array.isArray(values[name]) ? values[name] : [values[name]]).flatMap((value) => [`--${name}`, value]));
       const selected = values.suite ? ADMIN_HUB_TESTS : scope === "live" ? SHARED_LIVE_TESTS : paths;
       const env = {
         ...(pkg === "shared" ? (scope === "live" ? { RUN_LIVE_RPC_TESTS: "true" } : {}) : { APP_ENV: "test" }),
         ...(values.maxWorkers === undefined ? {} : { VITEST_MAX_WORKERS: values.maxWorkers }),
+        ...(coverageShard ? { GG_COVERAGE_SHARD: "1" } : {}),
       };
       if (pkg === "agent") {
         const sqlitePaths = paths.filter((path) => path.includes(".sqlite.test"));
@@ -224,7 +235,8 @@ export function resolvePackageCommand(pkg, action, args = []) {
       } else {
         const argv = ["vitest", ...(values.watch ? ["--standalone"] : values.ui ? ["--ui"] : ["run"]),
           ...(pkg === "shared" && scope === "default" ? SHARED_DEFAULT_EXCLUSIONS.flatMap((path) => ["--exclude", path]) : []),
-          ...selected, ...(values.coverage ? ["--coverage"] : []), ...flags];
+          ...(values.mergeReports ? ["--merge-reports"] : selected), ...(values.coverage ? ["--coverage"] : []), ...flags,
+          ...(coverageShard ? ["--reporter", "default", "--reporter", "blob"] : [])];
         // Preserve the pre-existing standalone/UI executable; run uses real Node.
         if (values.watch || values.ui) add("vitest", argv.slice(1), env);
         else node(argv, env);

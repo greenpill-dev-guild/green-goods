@@ -10,7 +10,7 @@ import {
   simulateContract as wagmiSimulateContract,
 } from "@wagmi/core";
 import { type Abi, decodeEventLog, type Hex, keccak256, toBytes } from "viem";
-import { getWagmiConfig } from "../../config/appkit";
+import { getWagmiConfig } from "../../config/wallet-config";
 import type { Address } from "../../types/domain";
 import {
   ActionRegistryABI,

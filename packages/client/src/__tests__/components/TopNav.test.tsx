@@ -20,10 +20,6 @@ vi.mock("@green-goods/shared/hooks/app/useOffline", () => ({
   })),
 }));
 
-vi.mock("@green-goods/shared/utils/styles/cn", () => ({
-  cn: (...args: any[]) => args.filter(Boolean).join(" "),
-}));
-
 vi.mock("@green-goods/shared/hooks/utils/useFocusTrap", () => ({
   useFocusTrap: vi.fn(),
 }));

@@ -13,7 +13,6 @@ graph TD
   subgraph Tests["GREEN GOODS E2E TESTS"]
     subgraph Browsers["Browser Projects"]
       CH[Chromium<br/>Desktop]
-      AC[Android Chrome<br/>Pixel 5]
       IS[iOS Safari<br/>iPhone 13 Pro]
     end
 
@@ -24,7 +23,7 @@ graph TD
     end
 
     CH --> AD
-    AC --> CP1
+    CH --> CP1
     IS --> CP2
   end
 ```
@@ -94,7 +93,7 @@ await page.addInitScript(({ address, authModeKey }) => {
   // Set auth mode
   localStorage.setItem(authModeKey, "wallet");
 
-  // Mock wagmi state (Reown AppKit)
+  // Mock wagmi state (Openfort)
   const wagmiState = {
     state: {
       connections: {
@@ -107,11 +106,8 @@ await page.addInitScript(({ address, authModeKey }) => {
       current: "mock"
     }
   };
-  localStorage.setItem("wagmi.store", JSON.stringify(wagmiState));
+  localStorage.setItem("gg.openfort.wagmi.store", JSON.stringify(wagmiState));
 
-  // Set AppKit state
-  localStorage.setItem("@w3m/connected_connector", '"mock"');
-  localStorage.setItem("@w3m/active_caip_network_id", '"eip155:11155111"');
 }, { address: "0xAddress", authModeKey: "greengoods_auth_mode" });
 
 // 2. Navigate to authenticated route
@@ -182,13 +178,12 @@ flowchart TD
     IDX & CLI & ADM --> CS[client.smoke.spec.ts]
     IDX & CLI & ADM --> AS[admin.smoke.spec.ts]
     CS --> CH1[Chromium: mockAuth]
-    CS --> MC[mobile-chrome: mockAuth]
     CS --> MS[mobile-safari: wallet]
     AS --> CH2[Chromium: mockAuth]
   end
 
   subgraph Teardown["4. Teardown"]
-    CH1 & MC & MS & CH2 --> GT[global-teardown.ts]
+    CH1 & MS & CH2 --> GT[global-teardown.ts]
     GT --> DONE([Complete])
   end
 ```
@@ -415,10 +410,8 @@ const AUTH_STORAGE_KEYS = {
   rpId: "greengoods_rp_id",              // RP ID for Android compat
 };
 
-// wagmi storage (Reown AppKit)
-"wagmi.store"                             // Connection state
-"@w3m/connected_connector"                // Active connector
-"@w3m/active_caip_network_id"            // Active chain
+// wagmi storage (Openfort)
+"gg.openfort.wagmi.store"                             // Connection state
 ```
 
 **Injection strategy:**
@@ -426,7 +419,7 @@ const AUTH_STORAGE_KEYS = {
 await page.addInitScript(({ address, authModeKey }) => {
   // This runs BEFORE page JavaScript executes
   localStorage.setItem(authModeKey, "wallet");
-  localStorage.setItem("wagmi.store", JSON.stringify(mockState));
+  localStorage.setItem("gg.openfort.wagmi.store", JSON.stringify(mockState));
 }, { address, authModeKey });
 ```
 

@@ -14,7 +14,10 @@ import { toastService } from "../../../components/Toast/toast.service";
 import { useLoginScreenController } from "../../../hooks/client-ui/auth/useLoginScreenController";
 import enMessages from "../../../i18n/en.json";
 import { setStoredUsername } from "../../../modules/auth/session";
-import { PasskeyNotFoundError } from "../../../workflows/auth-passkey-errors";
+import {
+  LegacyPasskeyRetryError,
+  PasskeyNotFoundError,
+} from "../../../workflows/auth-passkey-errors";
 
 const auth = vi.hoisted(() => ({
   current: {} as Record<string, unknown>,
@@ -65,6 +68,7 @@ beforeEach(() => {
     loginWithPasskey: vi.fn(async () => undefined),
     createAccount: vi.fn(async () => undefined),
     loginWithWallet: vi.fn(),
+    retry: vi.fn(),
   };
 });
 
@@ -100,20 +104,20 @@ afterEach(() => {
 });
 
 describe("useLoginScreenController", () => {
-  it.each([
-    "kernel-0.3.3",
-    "kernel-0.3.3-pilot",
-  ])("keeps %s accounts out of the legacy pilot enrollment flow", (profile) => {
-    auth.current = {
-      ...auth.current,
-      isAuthenticated: true,
-      authMode: "passkey",
-      passkeyAccountProfile: profile,
-      preparePilotAccount: vi.fn(),
-    };
-    const { result } = renderController("/login?pilot=1");
-    expect(result.current.showPilotEnrollment).toBe(false);
-  });
+  it.each(["kernel-0.3.3", "kernel-0.3.3-pilot"])(
+    "keeps %s accounts out of the legacy pilot enrollment flow",
+    (profile) => {
+      auth.current = {
+        ...auth.current,
+        isAuthenticated: true,
+        authMode: "passkey",
+        passkeyAccountProfile: profile,
+        preparePilotAccount: vi.fn(),
+      };
+      const { result } = renderController("/login?pilot=1");
+      expect(result.current.showPilotEnrollment).toBe(false);
+    }
+  );
 
   it("rejects a two-letter username before sign-in or registration", async () => {
     const { result } = renderController();
@@ -150,7 +154,7 @@ describe("useLoginScreenController", () => {
 
     act(() => result.current.setUsername("alice"));
     await act(async () => result.current.continueWithUsername());
-    expect(auth.current.loginWithPasskey).toHaveBeenCalledWith("alice", { createIfMissing: true });
+    expect(auth.current.loginWithPasskey).toHaveBeenCalledWith("alice");
     auth.current = { ...auth.current, isAuthenticated: true, userName: "bob" };
     rerender();
 
@@ -171,6 +175,56 @@ describe("useLoginScreenController", () => {
     rerender();
 
     expect(show).not.toHaveBeenCalled();
+  });
+
+  it("waits for the person to try an older passkey and clears that choice when the name changes", async () => {
+    const { result, rerender } = renderController();
+    act(() => result.current.goTo("username"));
+    act(() => result.current.setUsername("older-gardener"));
+    await act(async () => result.current.continueWithUsername());
+    auth.current = {
+      ...auth.current,
+      error: new LegacyPasskeyRetryError(
+        ["beta.greengoods.app"],
+        new DOMException("The operation either timed out or was not allowed.", "NotAllowedError")
+      ),
+    };
+    rerender();
+
+    expect(result.current.olderPasskeyAction?.label).toBe("Try Older Passkey");
+    expect(auth.current.retry).not.toHaveBeenCalled();
+    act(() => result.current.olderPasskeyAction?.onClick());
+    expect(auth.current.retry).toHaveBeenCalledOnce();
+
+    auth.current = {
+      ...auth.current,
+      error: new LegacyPasskeyRetryError(["www.greengoods.app"], new Error()),
+    };
+    rerender();
+    expect(result.current.olderPasskeyAction).toBeDefined();
+    act(() => result.current.setUsername("different-gardener"));
+    expect(result.current.olderPasskeyAction).toBeUndefined();
+  });
+
+  it("offers creation for an unused name on a fresh device and waits for confirmation", async () => {
+    const { result, rerender } = renderController();
+    act(() => result.current.goTo("username"));
+    act(() => result.current.setUsername("new-gardener"));
+
+    await act(async () => result.current.continueWithUsername());
+
+    expect(auth.current.loginWithPasskey).toHaveBeenCalledExactlyOnceWith("new-gardener");
+    expect(result.current.screen).toBe("username");
+    auth.current = { ...auth.current, error: new PasskeyNotFoundError("name") };
+    rerender();
+    expect(result.current.screen).toBe("confirmNewAccount");
+    expect(auth.current.createAccount).not.toHaveBeenCalled();
+    expect(auth.current.loginWithPasskey).toHaveBeenCalledOnce();
+
+    await act(async () => result.current.createNamedAccount());
+    expect(auth.current.loginWithPasskey).toHaveBeenLastCalledWith("new-gardener", {
+      createIfMissing: true,
+    });
   });
 
   describe("on a phone that already has an account saved", () => {
@@ -236,9 +290,7 @@ describe("useLoginScreenController", () => {
       act(() => result.current.setUsername("@Maria "));
       await act(async () => result.current.continueWithUsername());
 
-      expect(auth.current.loginWithPasskey).toHaveBeenCalledExactlyOnceWith("@Maria", {
-        createIfMissing: true,
-      });
+      expect(auth.current.loginWithPasskey).toHaveBeenCalledExactlyOnceWith("@Maria");
       expect(result.current.screen).not.toBe("confirmNewAccount");
     });
 
@@ -249,6 +301,7 @@ describe("useLoginScreenController", () => {
         error: Object.assign(new Error("not allowed"), { name: "NotAllowedError" }),
       },
       { failure: "no passkey on the device", error: new PasskeyNotFoundError("device") },
+      { failure: "a passkey the device cannot open", error: new Error("No passkey available") },
     ])("shows $failure as an error instead of offering a new account", async ({ error }) => {
       const { result, rerender } = renderController();
 

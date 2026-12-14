@@ -10,7 +10,7 @@
 
 import { readContract } from "@wagmi/core";
 import { type Abi, type Hex, parseAbi, zeroAddress } from "viem";
-import { getWagmiConfig } from "../../config/appkit";
+import { getWagmiConfig } from "../../config/wallet-config";
 import type { Address } from "../../types/domain";
 import { ERC20_BALANCE_ABI } from "../../utils/blockchain/abis/erc20";
 import { REWARD_PAYER_ABI } from "./reward-payer";

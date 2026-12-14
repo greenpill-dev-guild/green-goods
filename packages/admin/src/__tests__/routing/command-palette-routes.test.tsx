@@ -99,10 +99,6 @@ vi.mock("@green-goods/shared/stores/useAdminStore", () => ({
   ) => selector({ selectedGarden: null, setSelectedGarden: mockSetSelectedGarden }),
 }));
 
-vi.mock("@green-goods/shared/utils/styles/cn", () => ({
-  cn: (...args: unknown[]) => args.filter(Boolean).join(" "),
-}));
-
 import { CommandPalette } from "@/components/Layout/CommandPalette";
 
 // ── Tests ──────────────────────────────────────────────────────────────────

@@ -316,65 +316,65 @@ describe("createAuthServices", () => {
     expect(harness.adapters.hasPilotAccountProof).not.toHaveBeenCalled();
   });
 
-  it.each([
-    "cancel",
-    "invalid_assertion",
-    "address_mismatch",
-  ])("keeps the pilot and original recovery metadata when original sign-in has %s", async (failure) => {
-    harness.state.profile = PILOT_PASSKEY_PROFILE;
-    harness.state.credential = CREDENTIAL;
-    harness.state.expectedAddress = OTHER_ADDRESS;
-    vi.spyOn(harness.adapters.session, "getStoredProfileAddress").mockImplementation((profile) =>
-      profile === LEGACY_PASSKEY_PROFILE ? ADDRESS : null
-    );
-    if (failure === "cancel") harness.calls.getWebAuthnCredential.mockResolvedValueOnce(null);
-    if (failure === "invalid_assertion") harness.calls.verifyAssertion.mockResolvedValueOnce(false);
-    if (failure === "address_mismatch")
-      harness.calls.buildSmartAccount.mockResolvedValue({
-        client: { account: { address: OTHER_ADDRESS } } as SmartAccountClient,
-        address: OTHER_ADDRESS,
-      });
-    await expect(
-      invoke(harness.services.authenticatePasskey, {
-        userName: "",
-        chainId: 42161,
-        originalAccount: true,
-      })
-    ).rejects.toBeInstanceOf(Error);
-    expect(harness.state.profile).toBe(PILOT_PASSKEY_PROFILE);
-    expect(harness.state.expectedAddress).toBe(OTHER_ADDRESS);
-    expect(harness.adapters.session.setStoredProfileAddress).not.toHaveBeenCalled();
-    expect(harness.adapters.session.setStoredAccountProfile).not.toHaveBeenCalled();
-  });
+  it.each(["cancel", "invalid_assertion", "address_mismatch"])(
+    "keeps the pilot and original recovery metadata when original sign-in has %s",
+    async (failure) => {
+      harness.state.profile = PILOT_PASSKEY_PROFILE;
+      harness.state.credential = CREDENTIAL;
+      harness.state.expectedAddress = OTHER_ADDRESS;
+      vi.spyOn(harness.adapters.session, "getStoredProfileAddress").mockImplementation((profile) =>
+        profile === LEGACY_PASSKEY_PROFILE ? ADDRESS : null
+      );
+      if (failure === "cancel") harness.calls.getWebAuthnCredential.mockResolvedValueOnce(null);
+      if (failure === "invalid_assertion")
+        harness.calls.verifyAssertion.mockResolvedValueOnce(false);
+      if (failure === "address_mismatch")
+        harness.calls.buildSmartAccount.mockResolvedValue({
+          client: { account: { address: OTHER_ADDRESS } } as SmartAccountClient,
+          address: OTHER_ADDRESS,
+        });
+      await expect(
+        invoke(harness.services.authenticatePasskey, {
+          userName: "",
+          chainId: 42161,
+          originalAccount: true,
+        })
+      ).rejects.toBeInstanceOf(Error);
+      expect(harness.state.profile).toBe(PILOT_PASSKEY_PROFILE);
+      expect(harness.state.expectedAddress).toBe(OTHER_ADDRESS);
+      expect(harness.adapters.session.setStoredProfileAddress).not.toHaveBeenCalled();
+      expect(harness.adapters.session.setStoredAccountProfile).not.toHaveBeenCalled();
+    }
+  );
 
-  it.each([
-    "registerPasskey",
-    "authenticatePasskey",
-  ] as const)("does not cache a late %s result after another-tab logout", async (service) => {
-    harness.state.credential = CREDENTIAL;
-    harness.state.userName = USER;
-    let finishBuild = () => {};
-    harness.calls.buildSmartAccount.mockReturnValueOnce(
-      new Promise((resolve) => {
-        finishBuild = () =>
-          resolve({
-            client: { account: { address: ADDRESS } } as SmartAccountClient,
-            address: ADDRESS,
-          });
-      })
-    );
-    const result = invoke(harness.services[service], { userName: USER, chainId: CHAIN_ID });
-    const rejected = expect(result).rejects.toMatchObject({ name: "AbortError" });
-    await vi.waitFor(() => expect(harness.calls.buildSmartAccount).toHaveBeenCalled());
-    harness.state.signedOut = true;
-    publishSignOut();
-    finishBuild();
-    await rejected;
-    expect(harness.sessionSpies.clearSignedOut).not.toHaveBeenCalled();
-    expect(harness.sessionSpies.setCredential).not.toHaveBeenCalled();
-    expect(harness.state.credential).toEqual(CREDENTIAL);
-    expect(harness.state.signedOut).toBe(true);
-  });
+  it.each(["registerPasskey", "authenticatePasskey"] as const)(
+    "does not cache a late %s result after another-tab logout",
+    async (service) => {
+      harness.state.credential = CREDENTIAL;
+      harness.state.userName = USER;
+      let finishBuild = () => {};
+      harness.calls.buildSmartAccount.mockReturnValueOnce(
+        new Promise((resolve) => {
+          finishBuild = () =>
+            resolve({
+              client: { account: { address: ADDRESS } } as SmartAccountClient,
+              address: ADDRESS,
+            });
+        })
+      );
+      const result = invoke(harness.services[service], { userName: USER, chainId: CHAIN_ID });
+      const rejected = expect(result).rejects.toMatchObject({ name: "AbortError" });
+      await vi.waitFor(() => expect(harness.calls.buildSmartAccount).toHaveBeenCalled());
+      harness.state.signedOut = true;
+      publishSignOut();
+      finishBuild();
+      await rejected;
+      expect(harness.sessionSpies.clearSignedOut).not.toHaveBeenCalled();
+      expect(harness.sessionSpies.setCredential).not.toHaveBeenCalled();
+      expect(harness.state.credential).toEqual(CREDENTIAL);
+      expect(harness.state.signedOut).toBe(true);
+    }
+  );
 
   it("does not update restoration metadata when another tab logs out during account construction", async () => {
     harness.state.credential = CREDENTIAL;
@@ -432,20 +432,19 @@ describe("createAuthServices", () => {
       expect(harness.calls.buildSmartAccount).not.toHaveBeenCalled();
     });
 
-    it.each([
-      "wallet",
-      "embedded",
-      "openfort",
-    ] as const)("does not let a cached passkey override %s session intent", async (authMode) => {
-      harness.state.credential = CREDENTIAL;
-      harness.state.authMode = authMode;
+    it.each(["wallet", "embedded", "openfort"] as const)(
+      "does not let a cached passkey override %s session intent",
+      async (authMode) => {
+        harness.state.credential = CREDENTIAL;
+        harness.state.authMode = authMode;
 
-      await expect(
-        invoke(harness.services.restoreSession, { chainId: CHAIN_ID })
-      ).resolves.toBeNull();
+        await expect(
+          invoke(harness.services.restoreSession, { chainId: CHAIN_ID })
+        ).resolves.toBeNull();
 
-      expect(harness.calls.buildSmartAccount).not.toHaveBeenCalled();
-    });
+        expect(harness.calls.buildSmartAccount).not.toHaveBeenCalled();
+      }
+    );
 
     it("restores a cached passkey session and refreshes the expected address", async () => {
       harness.state.credential = CREDENTIAL;
@@ -523,35 +522,35 @@ describe("createAuthServices", () => {
       expect(harness.sessionSpies.setCredential).not.toHaveBeenCalled();
     });
 
-    it.each([
-      false,
-      true,
-    ])("does not register a late ceremony on the server (directory=%s)", async (directoryEnabled) => {
-      harness.state.siteHost = "www.greengoods.app";
-      harness.state.serverEnabled = true;
-      harness.state.directoryEnabled = directoryEnabled;
-      let finishCeremony!: (credential: typeof CREDENTIAL) => void;
-      harness.calls.createWebAuthnCredential.mockReturnValueOnce(
-        new Promise((resolve) => {
-          finishCeremony = resolve;
-        })
-      );
-      const pending = invoke(harness.services.registerPasskey, {
-        userName: USER,
-        chainId: CHAIN_ID,
-      });
-      const rejected = expect(pending).rejects.toMatchObject({ name: "AbortError" });
-      await vi.waitFor(() =>
-        expect(harness.calls.createWebAuthnCredential).toHaveBeenCalledTimes(1)
-      );
-      publishSignOut();
-      finishCeremony(CREDENTIAL);
-      await rejected;
-      expect(harness.server.verifyRegistration).not.toHaveBeenCalled();
-      expect(harness.directory.verifyRegistration).not.toHaveBeenCalled();
-      expect(harness.calls.buildSmartAccount).not.toHaveBeenCalled();
-      expect(harness.sessionSpies.setCredential).not.toHaveBeenCalled();
-    });
+    it.each([false, true])(
+      "does not register a late ceremony on the server (directory=%s)",
+      async (directoryEnabled) => {
+        harness.state.siteHost = "www.greengoods.app";
+        harness.state.serverEnabled = true;
+        harness.state.directoryEnabled = directoryEnabled;
+        let finishCeremony!: (credential: typeof CREDENTIAL) => void;
+        harness.calls.createWebAuthnCredential.mockReturnValueOnce(
+          new Promise((resolve) => {
+            finishCeremony = resolve;
+          })
+        );
+        const pending = invoke(harness.services.registerPasskey, {
+          userName: USER,
+          chainId: CHAIN_ID,
+        });
+        const rejected = expect(pending).rejects.toMatchObject({ name: "AbortError" });
+        await vi.waitFor(() =>
+          expect(harness.calls.createWebAuthnCredential).toHaveBeenCalledTimes(1)
+        );
+        publishSignOut();
+        finishCeremony(CREDENTIAL);
+        await rejected;
+        expect(harness.server.verifyRegistration).not.toHaveBeenCalled();
+        expect(harness.directory.verifyRegistration).not.toHaveBeenCalled();
+        expect(harness.calls.buildSmartAccount).not.toHaveBeenCalled();
+        expect(harness.sessionSpies.setCredential).not.toHaveBeenCalled();
+      }
+    );
 
     it("requires a username before invoking any passkey adapter", async () => {
       await expect(
@@ -729,56 +728,55 @@ describe("createAuthServices", () => {
       ).toEqual([0xde, 0xad, 0xbe, 0xef]);
     });
 
-    it.each([
-      USER,
-      " @TESTUSER ",
-    ])("recovers the matching cached name %s when the server has no match", async (userName) => {
-      harness.state.serverEnabled = true;
-      harness.state.credential = CREDENTIAL;
-      harness.state.userName = USER;
+    it.each([USER, " @TESTUSER "])(
+      "recovers the matching cached name %s when the server has no match",
+      async (userName) => {
+        harness.state.serverEnabled = true;
+        harness.state.credential = CREDENTIAL;
+        harness.state.userName = USER;
 
-      await expect(
-        invoke(harness.services.authenticatePasskey, { userName, chainId: CHAIN_ID })
-      ).resolves.toMatchObject({ credential: CREDENTIAL, userName: USER });
-      expect(harness.calls.getWebAuthnCredential).toHaveBeenCalledTimes(1);
-      expect(harness.telemetry.loginSucceeded).toHaveBeenCalledWith(
-        expect.objectContaining({ source: "local_cache", reason: "legacy_fallback" })
-      );
-    });
-
-    it.each([
-      "missing",
-      "unreachable",
-      "local-only",
-    ] as const)("never substitutes a cached account when another name is %s", async (lookup) => {
-      harness.state.serverEnabled = lookup !== "local-only";
-      harness.state.directoryEnabled = lookup !== "local-only";
-      harness.state.credential = CREDENTIAL;
-      harness.state.userName = USER;
-      harness.state.expectedAddress = ADDRESS;
-      harness.state.signedOut = true;
-      if (lookup === "unreachable") {
-        const failure = new Error("HTTP request failed");
-        failure.name = "HttpRequestError";
-        harness.directory.getCredentials.mockRejectedValue(failure);
-        harness.server.getCredentials.mockRejectedValue(failure);
+        await expect(
+          invoke(harness.services.authenticatePasskey, { userName, chainId: CHAIN_ID })
+        ).resolves.toMatchObject({ credential: CREDENTIAL, userName: USER });
+        expect(harness.calls.getWebAuthnCredential).toHaveBeenCalledTimes(1);
+        expect(harness.telemetry.loginSucceeded).toHaveBeenCalledWith(
+          expect.objectContaining({ source: "local_cache", reason: "legacy_fallback" })
+        );
       }
+    );
 
-      await expect(
-        invoke(harness.services.authenticatePasskey, {
-          userName: "another-name",
-          chainId: CHAIN_ID,
-        })
-      ).rejects.toMatchObject(
-        lookup === "unreachable"
-          ? { name: "PasskeyServerLookupError" }
-          : { name: "PasskeyNotFoundError", scope: "name" }
-      );
-      expect(harness.calls.getWebAuthnCredential).not.toHaveBeenCalled();
-      expect(harness.calls.buildSmartAccount).not.toHaveBeenCalled();
-      expect(harness.sessionSpies.setCredential).not.toHaveBeenCalled();
-      expect(harness.state.signedOut).toBe(true);
-    });
+    it.each(["missing", "unreachable", "local-only"] as const)(
+      "never substitutes a cached account when another name is %s",
+      async (lookup) => {
+        harness.state.serverEnabled = lookup !== "local-only";
+        harness.state.directoryEnabled = lookup !== "local-only";
+        harness.state.credential = CREDENTIAL;
+        harness.state.userName = USER;
+        harness.state.expectedAddress = ADDRESS;
+        harness.state.signedOut = true;
+        if (lookup === "unreachable") {
+          const failure = new Error("HTTP request failed");
+          failure.name = "HttpRequestError";
+          harness.directory.getCredentials.mockRejectedValue(failure);
+          harness.server.getCredentials.mockRejectedValue(failure);
+        }
+
+        await expect(
+          invoke(harness.services.authenticatePasskey, {
+            userName: "another-name",
+            chainId: CHAIN_ID,
+          })
+        ).rejects.toMatchObject(
+          lookup === "unreachable"
+            ? { name: "PasskeyServerLookupError" }
+            : { name: "PasskeyNotFoundError", scope: "name" }
+        );
+        expect(harness.calls.getWebAuthnCredential).not.toHaveBeenCalled();
+        expect(harness.calls.buildSmartAccount).not.toHaveBeenCalled();
+        expect(harness.sessionSpies.setCredential).not.toHaveBeenCalled();
+        expect(harness.state.signedOut).toBe(true);
+      }
+    );
 
     it("falls back to local cache after a server lookup transport failure", async () => {
       harness.state.serverEnabled = true;
@@ -804,7 +802,7 @@ describe("createAuthServices", () => {
 
       await expect(
         invoke(harness.services.authenticatePasskey, { userName: USER, chainId: CHAIN_ID })
-      ).rejects.toThrow("not allowed");
+      ).rejects.toMatchObject({ name: "LegacyPasskeyRetryError", cause: cancellation });
       expect(harness.calls.getWebAuthnCredential).toHaveBeenCalledTimes(1);
       expect(harness.telemetry.loginFailed).toHaveBeenCalledWith(
         expect.objectContaining({ source: "server", reason: "cancelled" })
@@ -828,28 +826,28 @@ describe("createAuthServices", () => {
       );
     });
 
-    it.each([
-      SERVER_CREDENTIAL.id,
-      CREDENTIAL.id,
-    ])("preserves the saved account derived from %s during server recovery", async (identity) => {
-      harness.state.serverEnabled = true;
-      harness.state.expectedAddress = ADDRESS;
-      harness.server.getCredentials.mockResolvedValue([SERVER_CREDENTIAL]);
-      harness.calls.buildSmartAccount.mockImplementation(async (credential: P256Credential) => ({
-        client: {} as SmartAccountClient,
-        address: credential.id === identity ? ADDRESS : OTHER_ADDRESS,
-      }));
-      await expect(
-        invoke(harness.services.authenticatePasskey, { userName: USER, chainId: CHAIN_ID })
-      ).resolves.toMatchObject({
-        credential: { id: identity, signingId: CREDENTIAL.id },
-        smartAccountAddress: ADDRESS,
-      });
-      expect(harness.sessionSpies.setAddress).toHaveBeenCalledExactlyOnceWith(ADDRESS);
-      expect(harness.sessionSpies.setCredential).toHaveBeenCalledExactlyOnceWith(
-        expect.objectContaining({ id: identity })
-      );
-    });
+    it.each([SERVER_CREDENTIAL.id, CREDENTIAL.id])(
+      "preserves the saved account derived from %s during server recovery",
+      async (identity) => {
+        harness.state.serverEnabled = true;
+        harness.state.expectedAddress = ADDRESS;
+        harness.server.getCredentials.mockResolvedValue([SERVER_CREDENTIAL]);
+        harness.calls.buildSmartAccount.mockImplementation(async (credential: P256Credential) => ({
+          client: {} as SmartAccountClient,
+          address: credential.id === identity ? ADDRESS : OTHER_ADDRESS,
+        }));
+        await expect(
+          invoke(harness.services.authenticatePasskey, { userName: USER, chainId: CHAIN_ID })
+        ).resolves.toMatchObject({
+          credential: { id: identity, signingId: CREDENTIAL.id },
+          smartAccountAddress: ADDRESS,
+        });
+        expect(harness.sessionSpies.setAddress).toHaveBeenCalledExactlyOnceWith(ADDRESS);
+        expect(harness.sessionSpies.setCredential).toHaveBeenCalledExactlyOnceWith(
+          expect.objectContaining({ id: identity })
+        );
+      }
+    );
 
     it("preserves an authenticated legacy ID spelling when it matches the expected address", async () => {
       harness.state.serverEnabled = true;
@@ -879,24 +877,23 @@ describe("createAuthServices", () => {
       expect(harness.sessionSpies.setCredential).not.toHaveBeenCalled();
     });
 
-    it.each([
-      undefined,
-      "",
-      "cafe",
-    ])("rejects an absent or unrelated verified server ID (%s)", async (id) => {
-      harness.state.serverEnabled = true;
-      harness.server.getCredentials.mockResolvedValue([SERVER_CREDENTIAL]);
-      harness.server.verifyAuthentication.mockResolvedValue({
-        success: true,
-        id,
-        publicKey: SERVER_CREDENTIAL.publicKey,
-      });
-      await expect(
-        invoke(harness.services.authenticatePasskey, { userName: USER, chainId: CHAIN_ID })
-      ).rejects.toThrow("authentication failed");
-      expect(harness.calls.buildSmartAccount).not.toHaveBeenCalled();
-      expect(harness.sessionSpies.setCredential).not.toHaveBeenCalled();
-    });
+    it.each([undefined, "", "cafe"])(
+      "rejects an absent or unrelated verified server ID (%s)",
+      async (id) => {
+        harness.state.serverEnabled = true;
+        harness.server.getCredentials.mockResolvedValue([SERVER_CREDENTIAL]);
+        harness.server.verifyAuthentication.mockResolvedValue({
+          success: true,
+          id,
+          publicKey: SERVER_CREDENTIAL.publicKey,
+        });
+        await expect(
+          invoke(harness.services.authenticatePasskey, { userName: USER, chainId: CHAIN_ID })
+        ).rejects.toThrow("authentication failed");
+        expect(harness.calls.buildSmartAccount).not.toHaveBeenCalled();
+        expect(harness.sessionSpies.setCredential).not.toHaveBeenCalled();
+      }
+    );
 
     it("pins the browser ID after a legacy cached hex ceremony without changing identity", async () => {
       harness.state.credential = { ...CREDENTIAL, id: SERVER_CREDENTIAL.id };
@@ -974,48 +971,48 @@ describe("createAuthServices", () => {
       expect(harness.calls.createWebAuthnCredential).not.toHaveBeenCalled();
     });
 
-    it.each([
-      LEGACY_PASSKEY_PROFILE,
-      KERNEL_033_PASSKEY_PROFILE,
-    ])("preserves a remembered %s account when its name is absent from both servers", async (profile) => {
-      harness.state.credential = CREDENTIAL;
-      harness.state.userName = USER;
-      harness.state.profile = profile;
-      harness.state.expectedAddress = ADDRESS;
+    it.each([LEGACY_PASSKEY_PROFILE, KERNEL_033_PASSKEY_PROFILE])(
+      "preserves a remembered %s account when its name is absent from both servers",
+      async (profile) => {
+        harness.state.credential = CREDENTIAL;
+        harness.state.userName = USER;
+        harness.state.profile = profile;
+        harness.state.expectedAddress = ADDRESS;
 
-      await expect(
-        invoke(harness.services.authenticatePasskey, {
+        await expect(
+          invoke(harness.services.authenticatePasskey, {
+            userName: USER,
+            chainId: 42161,
+            createIfMissing: true,
+          })
+        ).resolves.toMatchObject({
           userName: USER,
-          chainId: 42161,
-          createIfMissing: true,
-        })
-      ).resolves.toMatchObject({
-        userName: USER,
-        smartAccountAddress: ADDRESS,
-        accountProfile: profile,
-      });
-      expect(harness.calls.getWebAuthnCredential).toHaveBeenCalledOnce();
-      expect(harness.directory.startRegistration).not.toHaveBeenCalled();
-      expect(harness.calls.createWebAuthnCredential).not.toHaveBeenCalled();
-    });
+          smartAccountAddress: ADDRESS,
+          accountProfile: profile,
+        });
+        expect(harness.calls.getWebAuthnCredential).toHaveBeenCalledOnce();
+        expect(harness.directory.startRegistration).not.toHaveBeenCalled();
+        expect(harness.calls.createWebAuthnCredential).not.toHaveBeenCalled();
+      }
+    );
 
-    it.each([
-      "directory",
-      "server",
-    ] as const)("never creates an account when the %s name lookup fails", async (source) => {
-      harness[source].getCredentials.mockRejectedValue(new Error("service unavailable"));
+    it.each(["directory", "server"] as const)(
+      "never creates an account when the %s name lookup fails",
+      async (source) => {
+        harness[source].getCredentials.mockRejectedValue(new Error("service unavailable"));
 
-      await expect(
-        invoke(harness.services.authenticatePasskey, {
-          userName: USER,
-          chainId: CHAIN_ID,
-          createIfMissing: true,
-        })
-      ).rejects.toThrow();
-      expect(harness.directory.startRegistration).not.toHaveBeenCalled();
-      expect(harness.calls.createWebAuthnCredential).not.toHaveBeenCalled();
-      expect(harness.sessionSpies.setCredential).not.toHaveBeenCalled();
-    });
+        await expect(
+          invoke(harness.services.authenticatePasskey, {
+            userName: USER,
+            chainId: CHAIN_ID,
+            createIfMissing: true,
+          })
+        ).rejects.toThrow();
+        expect(harness.directory.startRegistration).not.toHaveBeenCalled();
+        expect(harness.calls.createWebAuthnCredential).not.toHaveBeenCalled();
+        expect(harness.sessionSpies.setCredential).not.toHaveBeenCalled();
+      }
+    );
 
     it("keeps the remembered identity if a new-account prompt is canceled", async () => {
       harness.state.credential = CREDENTIAL;
@@ -1262,6 +1259,207 @@ describe("createAuthServices", () => {
       });
       expect(harness.server.verifyAuthentication).toHaveBeenCalledTimes(1);
       expect(harness.calls.verifyAssertion).not.toHaveBeenCalled();
+    });
+
+    it("opens a legacy beta passkey on production after the current domain has no credential", async () => {
+      harness.state.siteHost = "greengoods.app";
+      harness.server.getCredentials.mockResolvedValue([SERVER_CREDENTIAL]);
+      harness.calls.getWebAuthnCredential.mockRejectedValueOnce(
+        new DOMException("No passkey available", "NotAllowedError")
+      );
+
+      await expect(
+        invoke(harness.services.authenticatePasskey, { userName: USER, chainId: CHAIN_ID })
+      ).resolves.toMatchObject({
+        credential: { id: SERVER_CREDENTIAL.id, signingId: AUTH_RESPONSE.id },
+        smartAccountAddress: ADDRESS,
+      });
+
+      expect(harness.calls.getWebAuthnCredential).toHaveBeenNthCalledWith(
+        2,
+        expect.objectContaining({ publicKey: expect.objectContaining({ rpId: SITE_HOST }) })
+      );
+      expect(harness.calls.verifyAssertion).toHaveBeenCalledWith(
+        expect.objectContaining({ publicKey: SERVER_CREDENTIAL.publicKey, rpId: SITE_HOST })
+      );
+      expect(harness.calls.buildSmartAccount).toHaveBeenCalledWith(
+        expect.objectContaining({ id: SERVER_CREDENTIAL.id }),
+        CHAIN_ID,
+        SITE_HOST
+      );
+      expect(harness.server.verifyAuthentication).not.toHaveBeenCalled();
+    });
+
+    it("offers a separate beta retry after Chrome's generic passkey refusal", async () => {
+      harness.state.siteHost = "greengoods.app";
+      harness.server.getCredentials.mockResolvedValue([SERVER_CREDENTIAL]);
+      const refused = new DOMException(
+        "The operation either timed out or was not allowed.",
+        "NotAllowedError"
+      );
+      harness.calls.getWebAuthnCredential.mockRejectedValueOnce(refused);
+
+      const input = { userName: USER, chainId: CHAIN_ID };
+      const rpIds = ["beta.greengoods.app", "www.greengoods.app"];
+      await expect(invoke(harness.services.authenticatePasskey, input)).rejects.toMatchObject({
+        name: "LegacyPasskeyRetryError",
+        rpIds,
+        cause: refused,
+      });
+      expect(harness.calls.getWebAuthnCredential).toHaveBeenCalledOnce();
+      expect(harness.calls.buildSmartAccount).not.toHaveBeenCalled();
+
+      await expect(
+        invoke(harness.services.authenticatePasskey, { ...input, legacyPasskeyRpIds: rpIds })
+      ).resolves.toMatchObject({
+        credential: { id: SERVER_CREDENTIAL.id, signingId: AUTH_RESPONSE.id },
+        smartAccountAddress: ADDRESS,
+      });
+      expect(harness.calls.getWebAuthnCredential).toHaveBeenNthCalledWith(
+        2,
+        expect.objectContaining({ publicKey: expect.objectContaining({ rpId: SITE_HOST }) })
+      );
+      expect(harness.calls.verifyAssertion).toHaveBeenCalledWith(
+        expect.objectContaining({ publicKey: SERVER_CREDENTIAL.publicKey, rpId: SITE_HOST })
+      );
+    });
+
+    it("offers the remaining older domain without opening another prompt after a retry closes", async () => {
+      harness.state.siteHost = "greengoods.app";
+      harness.server.getCredentials.mockResolvedValue([SERVER_CREDENTIAL]);
+      const refused = new DOMException(
+        "The operation either timed out or was not allowed.",
+        "NotAllowedError"
+      );
+      harness.calls.getWebAuthnCredential.mockRejectedValueOnce(refused);
+
+      await expect(
+        invoke(harness.services.authenticatePasskey, {
+          userName: USER,
+          chainId: CHAIN_ID,
+          legacyPasskeyRpIds: ["beta.greengoods.app", "www.greengoods.app"],
+        })
+      ).rejects.toMatchObject({
+        name: "LegacyPasskeyRetryError",
+        rpIds: ["www.greengoods.app"],
+      });
+      expect(harness.calls.getWebAuthnCredential).toHaveBeenCalledOnce();
+      expect(harness.calls.buildSmartAccount).not.toHaveBeenCalled();
+    });
+
+    it("skips a rejected related origin on beta and tries www on the same legacy retry", async () => {
+      harness.state.siteHost = "greengoods.app";
+      harness.server.getCredentials.mockResolvedValue([SERVER_CREDENTIAL]);
+      harness.calls.getWebAuthnCredential.mockRejectedValueOnce(
+        new DOMException(
+          "The relying party ID is not a registrable domain suffix.",
+          "SecurityError"
+        )
+      );
+
+      await expect(
+        invoke(harness.services.authenticatePasskey, {
+          userName: USER,
+          chainId: CHAIN_ID,
+          legacyPasskeyRpIds: ["beta.greengoods.app", "www.greengoods.app"],
+        })
+      ).resolves.toMatchObject({
+        credential: { id: SERVER_CREDENTIAL.id, signingId: AUTH_RESPONSE.id },
+        smartAccountAddress: ADDRESS,
+      });
+
+      expect(harness.calls.getWebAuthnCredential).toHaveBeenNthCalledWith(
+        1,
+        expect.objectContaining({
+          publicKey: expect.objectContaining({ rpId: "beta.greengoods.app" }),
+        })
+      );
+      expect(harness.calls.getWebAuthnCredential).toHaveBeenNthCalledWith(
+        2,
+        expect.objectContaining({
+          publicKey: expect.objectContaining({ rpId: "www.greengoods.app" }),
+        })
+      );
+      expect(harness.calls.verifyAssertion).toHaveBeenCalledWith(
+        expect.objectContaining({
+          publicKey: SERVER_CREDENTIAL.publicKey,
+          rpId: "www.greengoods.app",
+        })
+      );
+      expect(harness.calls.buildSmartAccount).toHaveBeenCalledWith(
+        expect.objectContaining({ id: SERVER_CREDENTIAL.id }),
+        CHAIN_ID,
+        "www.greengoods.app"
+      );
+    });
+
+    it("skips a rejected related origin on beta during explicit missing-credential fallback", async () => {
+      harness.state.siteHost = "greengoods.app";
+      harness.server.getCredentials.mockResolvedValue([SERVER_CREDENTIAL]);
+      harness.calls.getWebAuthnCredential
+        .mockRejectedValueOnce(new DOMException("No passkey available", "NotAllowedError"))
+        .mockRejectedValueOnce(
+          new DOMException(
+            "The relying party ID is not a registrable domain suffix.",
+            "SecurityError"
+          )
+        );
+
+      await expect(
+        invoke(harness.services.authenticatePasskey, { userName: USER, chainId: CHAIN_ID })
+      ).resolves.toMatchObject({
+        credential: { id: SERVER_CREDENTIAL.id, signingId: AUTH_RESPONSE.id },
+        smartAccountAddress: ADDRESS,
+      });
+
+      expect(harness.calls.getWebAuthnCredential).toHaveBeenNthCalledWith(
+        3,
+        expect.objectContaining({
+          publicKey: expect.objectContaining({ rpId: "www.greengoods.app" }),
+        })
+      );
+      expect(harness.calls.buildSmartAccount).toHaveBeenCalledWith(
+        expect.objectContaining({ id: SERVER_CREDENTIAL.id }),
+        CHAIN_ID,
+        "www.greengoods.app"
+      );
+    });
+
+    it("rethrows SecurityError when every legacy related origin is rejected", async () => {
+      harness.state.siteHost = "greengoods.app";
+      harness.server.getCredentials.mockResolvedValue([SERVER_CREDENTIAL]);
+      const rejected = new DOMException(
+        "The relying party ID is not a registrable domain suffix.",
+        "SecurityError"
+      );
+      harness.calls.getWebAuthnCredential
+        .mockRejectedValueOnce(rejected)
+        .mockRejectedValueOnce(rejected);
+
+      await expect(
+        invoke(harness.services.authenticatePasskey, {
+          userName: USER,
+          chainId: CHAIN_ID,
+          legacyPasskeyRpIds: ["beta.greengoods.app", "www.greengoods.app"],
+        })
+      ).rejects.toBe(rejected);
+      expect(harness.calls.getWebAuthnCredential).toHaveBeenCalledTimes(2);
+      expect(harness.calls.buildSmartAccount).not.toHaveBeenCalled();
+    });
+
+    it("fails closed when a legacy assertion on another site does not match the hosted key", async () => {
+      harness.state.siteHost = "greengoods.app";
+      harness.server.getCredentials.mockResolvedValue([SERVER_CREDENTIAL]);
+      harness.calls.getWebAuthnCredential.mockRejectedValueOnce(
+        new DOMException("No passkey available", "NotAllowedError")
+      );
+      harness.calls.verifyAssertion.mockResolvedValue(false);
+
+      await expect(
+        invoke(harness.services.authenticatePasskey, { userName: USER, chainId: CHAIN_ID })
+      ).rejects.toThrow("Passkey server authentication failed");
+      expect(harness.calls.buildSmartAccount).not.toHaveBeenCalled();
+      expect(harness.sessionSpies.setCredential).not.toHaveBeenCalled();
     });
 
     it("reports a directory outage only when the hosted server does not hold the name either", async () => {

@@ -4,7 +4,7 @@ import { readContract } from "@wagmi/core";
 import { useCallback, useRef } from "react";
 import { useIntl } from "react-intl";
 import { toastService } from "../../components/toast";
-import { getWagmiConfig } from "../../config/appkit";
+import { getWagmiConfig } from "../../config/wallet-config";
 import { recordedSendAct, type SendActContext } from "../../modules/app/sendActAnalytics";
 import { depositDomain } from "../../modules/garden/deposit-batch";
 import { requireConfirmed } from "../../modules/transactions/confirmation";

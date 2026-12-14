@@ -35,10 +35,6 @@ const sharedMocks = vi.hoisted(() => ({
   ),
 }));
 
-vi.mock("@green-goods/shared/utils/styles/cn", () => ({
-  cn: (...args: unknown[]) => args.filter(Boolean).join(" "),
-}));
-
 vi.mock("@green-goods/shared/components/Dialog/DialogShell", () => ({
   DialogShell: ({ open, onOpenChange, title, description, children, actions }: any) =>
     open
@@ -455,48 +451,48 @@ describe("ProfileBadges", () => {
     ["en", messages, "View Genesis badge", "Genesis", "Issued on March 9, 2024"],
     ["es", esMessages, "Ver insignia Génesis", "Génesis", "Emitida el 9 de marzo de 2024"],
     ["pt", ptMessages, "Ver insígnia Gênese", "Gênese", "Emitida em 9 de março de 2024"],
-  ])("labels the ownership issue date on the card and sheet in %s", async (locale, localeMessages, buttonName, title, issuedOn) => {
-    const user = userEvent.setup();
-    render(wrap(createElement(ProfileBadges), locale, localeMessages));
+  ])(
+    "labels the ownership issue date on the card and sheet in %s",
+    async (locale, localeMessages, buttonName, title, issuedOn) => {
+      const user = userEvent.setup();
+      render(wrap(createElement(ProfileBadges), locale, localeMessages));
 
-    // The date comes from the ownership issue block, in seconds, rather than a qualifying action.
-    const card = screen.getByRole("button", { name: buttonName });
-    const cardDate = within(card).getByText(issuedOn);
-    expect(cardDate.tagName).toBe("TIME");
-    expect(card).toHaveAccessibleDescription(
-      `${localeMessages["app.profile.badges.earnedStatus"]} ${issuedOn}`
-    );
-    expect(cardDate).toHaveAttribute("datetime", "2024-03-09T16:00:00.000Z");
-    expect(card.querySelector('[data-testid="badge-artwork"]')).toBeInTheDocument();
+      // The date comes from the ownership issue block, in seconds, rather than a qualifying action.
+      const card = screen.getByRole("button", { name: buttonName });
+      const cardDate = within(card).getByText(issuedOn);
+      expect(cardDate.tagName).toBe("TIME");
+      expect(card).toHaveAccessibleDescription(
+        `${localeMessages["app.profile.badges.earnedStatus"]} ${issuedOn}`
+      );
+      expect(cardDate).toHaveAttribute("datetime", "2024-03-09T16:00:00.000Z");
+      expect(card.querySelector('[data-testid="badge-artwork"]')).toBeInTheDocument();
 
-    await user.click(card);
-    const sheet = screen.getByRole("dialog", { name: title });
-    expect(within(sheet).getByText(issuedOn)).toHaveAttribute(
-      "datetime",
-      "2024-03-09T16:00:00.000Z"
-    );
-  });
+      await user.click(card);
+      const sheet = screen.getByRole("dialog", { name: title });
+      expect(within(sheet).getByText(issuedOn)).toHaveAttribute(
+        "datetime",
+        "2024-03-09T16:00:00.000Z"
+      );
+    }
+  );
 
-  it.each([
-    null,
-    0,
-    -1,
-    Number.NaN,
-    Number.POSITIVE_INFINITY,
-  ])("leaves earned cards and sheets undated when ownership time is %s", async (issuedAt) => {
-    const listing = sharedMocks.useGreenWillBadges();
-    const earned = listing.earnedBadges.map((badge: any) => ({
-      ...badge,
-      ownership: issuedAt === null ? null : { ...badge.ownership, issuedAt },
-    }));
-    sharedMocks.useGreenWillBadges.mockReturnValue({ ...listing, earnedBadges: earned });
-    const user = userEvent.setup();
-    render(wrap(createElement(ProfileBadges)));
-    const card = screen.getByRole("button", { name: "View Genesis badge" });
-    expect(card.querySelector("time")).toBeNull();
-    await user.click(card);
-    expect(screen.getByRole("dialog", { name: "Genesis" }).querySelector("time")).toBeNull();
-  });
+  it.each([null, 0, -1, Number.NaN, Number.POSITIVE_INFINITY])(
+    "leaves earned cards and sheets undated when ownership time is %s",
+    async (issuedAt) => {
+      const listing = sharedMocks.useGreenWillBadges();
+      const earned = listing.earnedBadges.map((badge: any) => ({
+        ...badge,
+        ownership: issuedAt === null ? null : { ...badge.ownership, issuedAt },
+      }));
+      sharedMocks.useGreenWillBadges.mockReturnValue({ ...listing, earnedBadges: earned });
+      const user = userEvent.setup();
+      render(wrap(createElement(ProfileBadges)));
+      const card = screen.getByRole("button", { name: "View Genesis badge" });
+      expect(card.querySelector("time")).toBeNull();
+      await user.click(card);
+      expect(screen.getByRole("dialog", { name: "Genesis" }).querySelector("time")).toBeNull();
+    }
+  );
 
   it("leaves a ready-to-claim badge undated on its card and sheet", async () => {
     const user = userEvent.setup();

@@ -15,7 +15,7 @@ const GARDEN = "0x1111111111111111111111111111111111111111" as Address;
 const mocks = vi.hoisted(() => ({ readContract: vi.fn() }));
 
 vi.mock("@wagmi/core", () => ({ readContract: mocks.readContract }));
-vi.mock("../../../config/appkit", () => ({ getWagmiConfig: () => ({}) }));
+vi.mock("../../../config/wallet-config", () => ({ getWagmiConfig: () => ({}) }));
 
 const { useGardenMaxGardeners } = await import("../../../hooks/garden/useGardenMaxGardeners");
 

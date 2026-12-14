@@ -7,7 +7,7 @@ vi.mock("@wagmi/core", () => ({
   getPublicClient: () => ({ getCode: fake.code }),
   simulateContract: fake.simulate,
 }));
-vi.mock("../../config/appkit", () => ({ getWagmiConfig: () => ({}) }));
+vi.mock("../../config/wallet-config", () => ({ getWagmiConfig: () => ({}) }));
 vi.mock("../../utils/blockchain/garden-hats", () => ({ fetchHatsModuleAddress: fake.module }));
 const garden = "0x1111111111111111111111111111111111111111";
 const account = "0x2222222222222222222222222222222222222222";
@@ -54,27 +54,30 @@ describe("read-only leave availability", () => {
     );
     await expect(readGardenLeaveAvailability(garden, account, 42161)).resolves.toBe("unavailable");
   });
-  it.each([
-    "module",
-    "code",
-    "simulate",
-  ] as const)("fails closed when the %s read is unavailable", async (stage) => {
-    fake[stage].mockRejectedValue(new Error("RPC unavailable"));
-    await expect(readGardenLeaveAvailability(garden, account, 42161)).resolves.toBe("unknown");
-  });
-  it.each([
-    "OwnerCannotLeave",
-    "NotGardenMember",
-  ] as const)("accepts only an ABI-decoded %s as capability evidence", async (errorName) => {
-    const data =
-      errorName === "OwnerCannotLeave"
-        ? encodeErrorResult({ abi: HATS_MODULE_ABI, errorName, args: [garden] })
-        : encodeErrorResult({ abi: HATS_MODULE_ABI, errorName });
-    fake.simulate.mockRejectedValue(
-      new ContractFunctionRevertedError({ abi: HATS_MODULE_ABI, functionName: "leaveGarden", data })
-    );
-    await expect(readGardenLeaveAvailability(garden, account, 42161)).resolves.toBe("available");
-  });
+  it.each(["module", "code", "simulate"] as const)(
+    "fails closed when the %s read is unavailable",
+    async (stage) => {
+      fake[stage].mockRejectedValue(new Error("RPC unavailable"));
+      await expect(readGardenLeaveAvailability(garden, account, 42161)).resolves.toBe("unknown");
+    }
+  );
+  it.each(["OwnerCannotLeave", "NotGardenMember"] as const)(
+    "accepts only an ABI-decoded %s as capability evidence",
+    async (errorName) => {
+      const data =
+        errorName === "OwnerCannotLeave"
+          ? encodeErrorResult({ abi: HATS_MODULE_ABI, errorName, args: [garden] })
+          : encodeErrorResult({ abi: HATS_MODULE_ABI, errorName });
+      fake.simulate.mockRejectedValue(
+        new ContractFunctionRevertedError({
+          abi: HATS_MODULE_ABI,
+          functionName: "leaveGarden",
+          data,
+        })
+      );
+      await expect(readGardenLeaveAvailability(garden, account, 42161)).resolves.toBe("available");
+    }
+  );
   it("does not accept an error message naming a supported error as capability evidence", async () => {
     fake.simulate.mockRejectedValue(new Error("OwnerCannotLeave"));
     await expect(readGardenLeaveAvailability(garden, account, 42161)).resolves.toBe("unknown");

@@ -5,7 +5,7 @@ import {
   switchChain,
   type Config,
 } from "@wagmi/core";
-import { getWagmiConfig, peekAppKit } from "../../config/appkit";
+import { getWagmiConfig } from "../../config/wallet-config";
 import type { Address } from "../../types/domain";
 import { DEFAULT_CHAIN_ID } from "../../config/default-chain";
 import { getChainName } from "../../config/chains";
@@ -97,7 +97,7 @@ function switchRefusal(error: unknown): SwitchRefusal {
 }
 
 function toChainId(value: unknown): number | undefined {
-  // AppKit reports a network outside the app's list by a decimal string, and a
+  // A connector can report a network outside the app's list by a decimal string, and a
   // provider answers `eth_chainId` in hex.
   const id = typeof value === "number" || typeof value === "string" ? Number(value) : Number.NaN;
   return Number.isSafeInteger(id) && id > 0 ? id : undefined;
@@ -109,8 +109,7 @@ type WalletNetworks = { connector?: number; provider?: number };
  * The networks the wallet reports now. Two readers must agree with a write's
  * network before it goes through: wagmi hands out a wallet client only for the
  * connector's network, and viem sends only on the provider's (`eth_chainId`).
- * They are separate values for WalletConnect, where AppKit's connector reports
- * AppKit's selected network. wagmi's stored network is never used: on
+ * Check both live values. The stored network can be stale. For example, on
  * 2026-10-01 it said Arbitrum while a phone wallet's connector said Celo.
  */
 async function readWalletNetworks(config: Config): Promise<WalletNetworks> {
@@ -170,54 +169,15 @@ async function writableNetworkOtherThan(
   return networkOtherThan(networks, chainId);
 }
 
-type WalletNetworkSwitch = { via: "appkit" | "wagmi"; run: () => Promise<unknown> };
-
-function switchThroughWagmi(config: Config, chainId: number): WalletNetworkSwitch {
-  return {
-    via: "wagmi",
-    run: () => switchChain(config, { chainId: chainId as Config["chains"][number]["id"] }),
-  };
-}
-
-/**
- * How to move the wallet to `chainId`, decided before asking, so a refused
- * switch still reports which way it went.
- *
- * When AppKit owns the connection, its own switch moves the wallet and then its
- * selected network. Switching through wagmi alone leaves that selection behind
- * whenever wagmi already believes it is on the target, because AppKit follows
- * wagmi only when wagmi's network changes: the split the 2026-10-01 failures
- * showed. Without AppKit (tests, hosts that never mounted it) wagmi switches.
- */
-function walletNetworkSwitch(config: Config, chainId: number): WalletNetworkSwitch {
-  const appKit = peekAppKit();
-  const network = appKit
-    ?.getCaipNetworks("eip155")
-    .find((candidate) => Number(candidate.id) === chainId);
-  if (!appKit || !network) return switchThroughWagmi(config, chainId);
-  return {
-    via: "appkit",
-    run: () =>
-      appKit.switchNetwork(network, { throwOnFailure: true }).catch((error: unknown) => {
-        // AppKit wraps every failure in its own error and keeps the wallet's
-        // under `originalError`, where no rejection check looks.
-        throw (error as { originalError?: unknown } | null)?.originalError ?? error;
-      }),
-  };
-}
-
 async function switchWallet(
   config: Config,
   walletChainId: number,
   targetChainId: number,
-  reason: WalletNetworkSwitchReason,
-  beforeSwitch?: () => void | Promise<void>
+  reason: WalletNetworkSwitchReason
 ): Promise<void> {
-  let via: WalletNetworkSwitch["via"] | undefined;
-  const ask = async (step: WalletNetworkSwitch) => {
-    via = step.via;
+  const ask = async () => {
     try {
-      await step.run();
+      await switchChain(config, { chainId: targetChainId as Config["chains"][number]["id"] });
     } catch (error) {
       throw new WalletChainMismatchError({
         targetChainId,
@@ -235,24 +195,14 @@ async function switchWallet(
       fromChainId: walletChainId,
       toChainId: targetChainId,
       connectorType,
-      via,
+      via: "wagmi",
     });
 
   try {
-    const first = walletNetworkSwitch(config, targetChainId);
-    await ask(first);
+    await ask();
     // A wallet that dropped while the switch was open reports nothing, which
     // must not pass for a wallet that moved.
-    let stillOn = await writableNetworkOtherThan(config, targetChainId);
-    if (stillOn !== undefined && first.via === "appkit") {
-      // AppKit moves only its own selection when it holds no account for the
-      // wallet. The wallet itself is still elsewhere, so ask it through wagmi.
-      // AppKit's switch and the read after it took time, so the caller says
-      // again who this is for before the wallet is asked.
-      await beforeSwitch?.();
-      await ask(switchThroughWagmi(config, targetChainId));
-      stillOn = await writableNetworkOtherThan(config, targetChainId);
-    }
+    const stillOn = await writableNetworkOtherThan(config, targetChainId);
     // A switch can resolve without moving the wallet. Writing anyway would only
     // trade this clear error for the write's network-mismatch refusal.
     if (stillOn !== undefined) {
@@ -357,7 +307,7 @@ export async function ensureWagmiWalletChain(
     if (!request) {
       request = (async () => {
         try {
-          await switchWallet(config, walletChainId, targetChainId, reason, beforeSwitch);
+          await switchWallet(config, walletChainId, targetChainId, reason);
           known.refused.delete(asked);
         } catch (refusal) {
           known.refused.set(asked, { ended: known.ended + 1, refusal });
@@ -373,7 +323,7 @@ export async function ensureWagmiWalletChain(
   }
 }
 
-export async function ensureAppKitWalletChain(
+export async function ensureMountedWalletChain(
   targetChainId: number = DEFAULT_CHAIN_ID
 ): Promise<void> {
   await ensureWagmiWalletChain(getWagmiConfig(), targetChainId);

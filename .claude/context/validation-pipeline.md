@@ -31,7 +31,9 @@ The selector combines intent, changed paths, dependency impact, and criticality.
 returned plan instead of inventing a broader command set. Shared criticality follows
 `AGENTS.md § Change Criticality`: the policy lists the critical Shared paths, the selector also
 escalates any changed Shared file whose code reaches a signing, sending, queue or session primitive,
-and CI Gate fails when that list and the code disagree. If the selector command is unavailable or
+and CI Gate fails when that list and the code disagree. A plan that escalates such a file also
+runs `validation-system-test`, which holds that completeness test, so a file missing from the list
+fails before the push. If the selector command is unavailable or
 fails, fall back to the intent ladder and commands below and report the selector problem. A missing
 or failed selector never authorizes omitting a required check or critical override.
 
@@ -86,7 +88,9 @@ Receipt reuse is opt-in and off by default. Pass `--reuse-passing-receipts` to
 `node scripts/dev/ci-local.js` to skip checks whose exact fingerprint already passed. The store
 lives in `.cache/validation`, holds passes only, and any change to the command, policy, toolchain,
 validated paths, environment profile, root `.env` files, or a variable the check inherits
-invalidates the fingerprint. The store keeps only a digest of the environment. `PATH`, `NODE`,
+invalidates the fingerprint. The store keeps only a digest of the environment. Each pass also
+records its duration, its budget and the host's load and CPU count, outside the fingerprint, so
+budget drift can be read from the store. `PATH`, `NODE`,
 git's exec path, nvm's variables and `MANPATH`, the re-exec markers and shell bookkeeping are left
 out, because the hook and Husky's `~/.config/husky/init.sh` change them without changing a check,
 and the toolchain versions already cover what `PATH` resolves. A host tool shim's per-process loop
@@ -250,18 +254,18 @@ blocks every check. Only the release gate requires the manual proof, through
 
 ## Ship Gate (explicit full local pipeline)
 
-The uncached full local gate for an explicit offline/full-readiness request or
-release:
+For an explicit offline or full-local check, run the uncached gate without changing files.
 
 ```bash
-bun format && bun lint && bun run test && bun run build
+bun run format --check && bun run lint && bun run test && bun run build
 ```
 
-Ship uses the same conditional additions listed in the Production Review Readiness Gate. Unlike
-review, ship may run mutating format and branch/commit safety steps because the user explicitly
-requested the full local gate. Ordinary commit, push, and PR creation use targeted proof plus the
-Ready-for-CI Push Gate, then rely on current-head GitHub CI for merge approval. Critical surfaces
-still require their selector-mandated override before push and CI afterward: owner typecheck and
+Ship uses the same conditional additions listed in the Production Review Readiness Gate.
+Readiness and check-only requests leave working files, Git and external records unchanged.
+Report any required check that lacks a non-mutating form. A dry run only describes the checks.
+A commit request ends after targeted proof and verification of the local commit. Before an
+authorized push, run the Ready-for-CI Push Gate. PR readiness also requires current-head GitHub CI.
+Critical surfaces still require their selector-mandated override before push and CI afterward: owner typecheck and
 focused suite plus consumer typechecks for Shared, the full local gate for contracts.
 
 Release runs `node scripts/dev/ci-local.js --intent release`. When the change touches the

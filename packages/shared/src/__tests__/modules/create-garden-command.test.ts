@@ -20,7 +20,7 @@ const mocks = vi.hoisted(() => ({
 }));
 vi.mock("../../utils/blockchain/simulation", () => ({ simulateTransaction: mocks.simulate }));
 vi.mock("../../modules/transactions/receipt-wait", () => ({ waitForReceipt: mocks.waitReceipt }));
-vi.mock("../../config/appkit", () => ({ getWagmiConfig: () => ({}) }));
+vi.mock("../../config/wallet-config", () => ({ getWagmiConfig: () => ({}) }));
 vi.mock("../../utils/blockchain/contracts", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../../utils/blockchain/contracts")>()),
   getNetworkContracts: () => ({ gardenToken, greenGoodsENS }),
@@ -201,34 +201,34 @@ describe("garden writes through the shared account sender", () => {
       ports: createDefaultCreateGardenPorts({ transactionSender: sender, addPending }),
     };
   }
-  it.each([
-    "wallet",
-    "passkey",
-  ] as const)("simulates and sends the %s account with the same chain and CCIP value", async (authMode) => {
-    const { sender, ports } = adapter(authMode);
-    await expect(createGarden(command, ports)).resolves.toMatchObject({ hash: txHash });
-    expect(mocks.simulate).toHaveBeenCalledWith(
-      gardenToken,
-      expect.any(Array),
-      "mintGarden",
-      [command.params],
-      accountAddress,
-      command.chainId,
-      5n
-    );
-    expect(sender.sendContractCall).toHaveBeenCalledWith(
-      expect.objectContaining({
-        account: accountAddress,
-        chainId: command.chainId,
-        address: gardenToken,
-        functionName: "mintGarden",
-        args: [command.params],
-        value: 5n,
-      }),
-      expect.objectContaining({ assertOwnership: expect.any(Function) })
-    );
-    expect(mocks.waitReceipt).not.toHaveBeenCalled(); // The shared sender has already confirmed it.
-  });
+  it.each(["wallet", "passkey"] as const)(
+    "simulates and sends the %s account with the same chain and CCIP value",
+    async (authMode) => {
+      const { sender, ports } = adapter(authMode);
+      await expect(createGarden(command, ports)).resolves.toMatchObject({ hash: txHash });
+      expect(mocks.simulate).toHaveBeenCalledWith(
+        gardenToken,
+        expect.any(Array),
+        "mintGarden",
+        [command.params],
+        accountAddress,
+        command.chainId,
+        5n
+      );
+      expect(sender.sendContractCall).toHaveBeenCalledWith(
+        expect.objectContaining({
+          account: accountAddress,
+          chainId: command.chainId,
+          address: gardenToken,
+          functionName: "mintGarden",
+          args: [command.params],
+          value: 5n,
+        }),
+        expect.objectContaining({ assertOwnership: expect.any(Function) })
+      );
+      expect(mocks.waitReceipt).not.toHaveBeenCalled(); // The shared sender has already confirmed it.
+    }
+  );
   it("sends the mint with enough gas over the estimate for its last cross-chain step", async () => {
     const { sender, ports } = adapter("wallet");
     await createGarden(command, ports);

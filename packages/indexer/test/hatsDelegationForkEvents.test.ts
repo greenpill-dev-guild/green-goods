@@ -9,6 +9,7 @@ import { createTestIndexer, HatsModule, indexedAddress } from "./v3";
 
 const path = process.env.HATS_DELEGATION_LOGS;
 // This integration proof consumes raw EVM logs from the exact-packet fork test, never invented events.
+// TEST-QUALITY: allow-ci-skip - runs only when HATS_DELEGATION_LOGS names the logs that fork test wrote
 (path ? describe : describe.skip)("Hats delegation fork-log projection", () => {
   it("projects the actual eighteen-garden grant/revoke sequence and actor audit", async () => {
     const logs = AbiCoder.defaultAbiCoder().decode(

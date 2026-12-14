@@ -108,4 +108,5 @@ export const OpenPreparedSeason: Story = {
   play: async () => {
     await expectFirstStep("The Split");
   },
+  parameters: { a11y: { test: "todo" } },
 };

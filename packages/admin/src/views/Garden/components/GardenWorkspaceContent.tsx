@@ -237,6 +237,7 @@ export function GardenWorkspaceContent({ workspace }: GardenWorkspaceContentProp
           chainId={workspace.garden.chainId}
           gardenId={workspace.garden.id}
           canManage={workspace.canManage}
+          isOwner={workspace.isOwner}
           mode={workspace.view}
           section={workspace.section}
           selectedItem={workspace.selectedItem}
