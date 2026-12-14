@@ -100,8 +100,8 @@ lane passed.
 - `OntologySemanticStatus` already has a `proposed` value. Step 1a.1 decides how a declared term
   relates to it.
 - The Grove hub already defines roles for local builds, the evidence mapping and pinned ontology
-  packs. Follow it where they meet: [role map](../../grove/identity-role-mapping.md),
-  [evidence mapping](../../grove/mesh-alignment.md), [spec](../../grove/spec.md).
+  packs. Follow it where they meet: [role map](../../../ideas/green-goods-local/identity-role-mapping.md),
+  [evidence mapping](../../../ideas/green-goods-local/mesh-alignment.md), [spec](../../../ideas/green-goods-local/spec.md).
 - On 12 December 2026 Node could write files into existing folders of this checkout but could not
   create a folder (`EACCES`). `plan-hub.mjs scaffold` and `record-linear` both failed for that
   reason (the second needs a lock folder), so this hub's files and its Linear ids were written by

@@ -80,7 +80,7 @@ audience (public copy). Each role stays one concept that appears in several plac
   member, pilot steward, partner and methodology collaborator. The evidence roles other sources
   name (originator, reviewer, source steward, auditor and others) wait for the evidence work
   (D31).
-- The [Grove hub's role map](../grove/identity-role-mapping.md) already keeps a role, an account
+- The [local-first hub's role map](../../ideas/green-goods-local/identity-role-mapping.md) already keeps a role, an account
   link, a key grant and a public permission as four separate records. This plan follows it.
 
 ### Two axes for a record
@@ -89,7 +89,7 @@ audience (public copy). Each role stays one concept that appears in several plac
   owns the five states (private observation, candidate evidence, community-reviewed evidence,
   protocol record, methodology-bound claim).
 - **Audience**: who may read it. For garden records the
-  [Grove sharing contract](../grove/community-sharing.md) owns the levels; the public brief shows
+  [Grove sharing contract](../../ideas/green-goods-local/community-sharing.md) owns the levels; the public brief shows
   them as three rings (local, selected sharing, public). For facts in the private knowledge
   folder the values are `private`, `team` and `public`, extending the field its decision records
   already use.
@@ -320,10 +320,10 @@ inlined into the private page.
 | # | Constraint | Owner |
 |---|---|---|
 | C1 | On-chain wins for chain-backed vocabularies. | [Ontology context](../../../.claude/context/ontology.md) |
-| C2 | Evidence has five states. AI proposes evidence and never originates it. Raw media stays local by default. | Community Evidence Mesh, accepted 23 October 2026 ([Grove mapping](../grove/mesh-alignment.md)) |
+| C2 | Evidence has five states. AI proposes evidence and never originates it. Raw media stays local by default. | Community Evidence Mesh, accepted 23 October 2026 ([Grove mapping](../../ideas/green-goods-local/mesh-alignment.md)) |
 | C3 | Metric and evaluation definitions belong to the impact framework research. | RESR-6 and its parent research |
 | C4 | Need, NeedSignal and NeedStatus are the on-chain need records. Funding never ranks needs. Offer and Request live on the commitment. | Sidecar constraint `needs-resolver-trust-boundaries` |
-| C5 | Recorded time and the time the work happened are separate. Local builds load pinned ontology packs. The Commons ontology, the Grove profile and the Mesh lifecycle keep separate authorities. | [Grove spec](../grove/spec.md) |
+| C5 | Recorded time and the time the work happened are separate. Local builds load pinned ontology packs. The Commons ontology, the Grove profile and the Mesh lifecycle keep separate authorities. | [Grove spec](../../ideas/green-goods-local/spec.md) |
 | C6 | No personal names, private data or mutable workspace state in tracked files. | Repository guide |
 | C7 | The Knowledge Commons ontology is not ratified. Do not claim conformance with it. | Its own project map |
 
@@ -340,7 +340,7 @@ Read on 11 December 2026, at `develop` commit `2ab7d3cab`.
   files names an outside vocabulary.
 - **Personas and hats**: `personas`, the `garden-role` vocabulary and the constraints
   `work-attester-role`, `approval-steward-only` and `assessment-author-role`.
-- **Existing alignment work**: the [Grove ontology alignment](../grove/ontology-alignment.md).
+- **Existing alignment work**: the [Grove ontology alignment](../../ideas/green-goods-local/ontology-alignment.md).
 - **Linear**: the
   [RESR-6 taxonomy](https://linear.app/green-goods/document/impact-claim-domain-taxonomy-glossary-v1-green-goods-2026-06-28-a869594888b7)
   and the
