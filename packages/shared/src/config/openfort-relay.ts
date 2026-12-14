@@ -6,6 +6,9 @@ import { logger } from "../modules/app/logger";
 import type { WalletMetadata } from "./wallet-config";
 import { createRelayStorage } from "./openfort-relay-storage";
 
+// Bound relay setup only. Once a link exists, the wallet owns the approval time.
+const PAIRING_LINK_TIMEOUT_MS = 15_000;
+
 type RelayOptions = {
   walletId: string;
   analyticsName: Extract<WalletConnectEvent, { type: "selected" }>["wallet"];
@@ -77,27 +80,38 @@ export function createOpenfortRelay(
     const cancellation = new Promise<never>((_, reject) => {
       rejectCancelled = reject;
     });
-    const cancel = () => {
+    const abandon = (error: Error) => {
       if (cancelled) return;
       cancelled = true;
       relay.abandon();
       // The SDK can still approve the old proposal. Isolate its provider and persistence
       // so a late approval or its cleanup cannot change the session from another attempt.
       relayPromise = Promise.resolve(makeRelay(`${walletId}.${crypto.randomUUID()}`));
-      report({ type: "failed", reason: "cancelled" });
-      rejectCancelled(rejected());
+      if (error instanceof UserRejectedRequestError)
+        report({ type: "failed", reason: "cancelled" });
+      else reportFailure(error);
+      rejectCancelled(error);
     };
+    const cancel = () => abandon(rejected());
     cancelRelayPairing = cancel;
     const stopTracking = trackPairing(cancel);
     report({ type: "selected", wallet: analyticsName, platform });
+    const deadline = setTimeout(
+      () => abandon(new Error("Wallet pairing timed out")),
+      PAIRING_LINK_TIMEOUT_MS
+    );
+    let displayedUri: string | undefined;
     const showUri = ({ type, data }: { type: string; data?: unknown }) => {
       if (
         cancelled ||
         type !== "display_uri" ||
+        data === displayedUri ||
         typeof data !== "string" ||
         !data.startsWith("wc:")
       )
         return;
+      clearTimeout(deadline);
+      displayedUri = data;
       hidePairing?.();
       hidePairing = showPairing(data);
     };
@@ -125,6 +139,7 @@ export function createOpenfortRelay(
       if (!cancelled) reportFailure(error);
       throw error;
     } finally {
+      clearTimeout(deadline);
       if (cancelRelayPairing === cancel) cancelRelayPairing = undefined;
       stopTracking();
       config.emitter.off("message", showUri);

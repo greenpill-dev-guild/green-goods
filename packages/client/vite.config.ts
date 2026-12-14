@@ -643,6 +643,7 @@ export default defineConfig(async ({ command, mode }): Promise<UserConfig> => {
         "react-router-dom",
         "viem",
         "viem/actions",
+        "viem/siwe",
         "wagmi",
         "wagmi/actions",
         "wagmi/connectors",

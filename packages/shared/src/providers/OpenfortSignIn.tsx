@@ -1,3 +1,4 @@
+import type { Address } from "../types/domain";
 import {
   AuthProvider as OpenfortAuthMethod,
   OpenfortEvents,
@@ -19,6 +20,7 @@ interface OpenfortSignInProps {
   appName: string;
   screen: "providers" | "wallets" | "profile";
   isCurrent?: () => boolean;
+  watchSignature?: (address: Address, nonce: string, signal: AbortSignal) => Promise<void>;
   onFinish: (result: WalletModalResult) => void;
 }
 
@@ -28,6 +30,7 @@ export default function OpenfortSignIn({
   screen,
   onFinish,
   isCurrent,
+  watchSignature,
 }: OpenfortSignInProps) {
   const locale = useContext(IntlContext)?.locale.split("-")[0];
   const language = locale === "es" ? "es-ES" : locale === "pt" ? "pt-BR" : "en-US";
@@ -69,7 +72,12 @@ export default function OpenfortSignIn({
         }
         uiConfig={uiConfig}
       >
-        <OpenfortSignInDialog screen={screen} onFinish={onFinish} isCurrent={isCurrent} />
+        <OpenfortSignInDialog
+          screen={screen}
+          onFinish={onFinish}
+          isCurrent={isCurrent}
+          watchSignature={watchSignature}
+        />
       </OpenfortProvider>
     </OpenfortWagmiBridge>
   );
@@ -79,7 +87,8 @@ function OpenfortSignInDialog({
   onFinish,
   screen,
   isCurrent,
-}: Pick<OpenfortSignInProps, "onFinish" | "screen" | "isCurrent">) {
+  watchSignature,
+}: Pick<OpenfortSignInProps, "onFinish" | "screen" | "isCurrent" | "watchSignature">) {
   const client = useOpenfort((state) => state.client);
   const { openProviders, openWallets, openProfile, isOpen } = useUI();
   const { loginWithOpenfortSession, loginWithConnectedWallet } = useAuthActions();
@@ -96,7 +105,9 @@ function OpenfortSignInDialog({
 
   useEffect(() => {
     const auth = client.auth;
+    const initSiwe = auth.initSiwe;
     const loginWithSiwe = auth.loginWithSiwe;
+    let signing: AbortController | undefined;
     const canFinish = () => {
       if (!current()) return false;
       try {
@@ -107,9 +118,23 @@ function OpenfortSignInDialog({
         return false;
       }
     };
+    // Scope the mobile handoff to this challenge. The wallet must sign the
+    // request Openfort generated, even if another wallet connected earlier.
+    const beginWallet: typeof initSiwe = async (request) => {
+      signing?.abort();
+      const attempt = new AbortController();
+      signing = attempt;
+      const challenge = await initSiwe.call(auth, request);
+      const address = asHexAddress(request.address);
+      if (address && !attempt.signal.aborted && canFinish()) {
+        await watchSignature?.(address, challenge.nonce, attempt.signal);
+      }
+      return challenge;
+    };
     // The SDK event does not identify the signer. Adopt the address in the verified SIWE
     // request, even if the connector reported a different address while the request was in flight.
     const verifyWallet: typeof loginWithSiwe = async (request) => {
+      signing?.abort();
       const response = await loginWithSiwe.call(auth, request);
       if (canFinish()) {
         const address = asHexAddress(request.address);
@@ -137,15 +162,24 @@ function OpenfortSignInDialog({
         () => finish("email-error")
       );
     };
+    if (watchSignature) auth.initSiwe = beginWallet;
     auth.loginWithSiwe = verifyWallet;
     client.eventEmitter.on(OpenfortEvents.ON_AUTH_INIT, begin);
     client.eventEmitter.on(OpenfortEvents.ON_AUTH_SUCCESS, complete);
     return () => {
+      signing?.abort();
+      if (watchSignature) auth.initSiwe = initSiwe;
       auth.loginWithSiwe = loginWithSiwe;
       client.eventEmitter.off(OpenfortEvents.ON_AUTH_INIT, begin);
       client.eventEmitter.off(OpenfortEvents.ON_AUTH_SUCCESS, complete);
     };
-  }, [client, loginWithConnectedWallet, loginWithOpenfortSession, sessionIsCurrent]);
+  }, [
+    client,
+    loginWithConnectedWallet,
+    loginWithOpenfortSession,
+    sessionIsCurrent,
+    watchSignature,
+  ]);
 
   useEffect(() => open(), []);
   useEffect(() => {
