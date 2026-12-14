@@ -45,7 +45,13 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const MobileChoices: Story = {
-  parameters: { a11y: { test: "todo" } },
+  parameters: {
+    a11y: {
+      // Openfort's own modal is third-party markup the Hub cannot change; the
+      // scan covers everything the Hub draws around it.
+      context: { exclude: ["#__OPENFORT__"] },
+    },
+  },
   tags: ["storybook-ci"],
   globals: { viewport: { value: "mobile" } },
   play: async ({ canvasElement, args }) => {
@@ -75,5 +81,11 @@ export const MobileWallets: Story = {
     ).toEqual(["Rabby", "Rainbow", "MetaMask", "Coinbase"]);
     await expect(page.queryByRole("button", { name: /Other Wallets/i })).toBeNull();
   },
-  parameters: { a11y: { test: "todo" } },
+  parameters: {
+    a11y: {
+      // Openfort's own modal is third-party markup the Hub cannot change; the
+      // scan covers everything the Hub draws around it.
+      context: { exclude: ["#__OPENFORT__"] },
+    },
+  },
 };
