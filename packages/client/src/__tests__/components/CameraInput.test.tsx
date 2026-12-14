@@ -78,6 +78,7 @@ function pressCamera(id: string): boolean {
 describe("CameraInput", () => {
   beforeEach(() => {
     localStorage.clear();
+    sessionStorage.clear();
     vi.mocked(track).mockClear();
     camera.supported = true;
     camera.permission = "granted";
@@ -266,6 +267,9 @@ describe("CameraInput", () => {
   });
 
   it("shows the blocked steps when Try Again is refused again instead of looping", async () => {
+    vi.spyOn(navigator, "userAgent", "get").mockReturnValue(
+      "Mozilla/5.0 (iPhone; CPU iPhone OS 26_1 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148"
+    );
     camera.permission = "prompt";
     const refused = new DOMException("Refused", "NotAllowedError");
     let refuseAgain: (error: unknown) => void = () => undefined;
@@ -297,10 +301,31 @@ describe("CameraInput", () => {
       expect.objectContaining({ reason: "dismissed_again" }),
       expect.anything()
     );
+    // An iPhone tab keeps the refusal until the page loads again, so it says to reload, with the
+    // setting only as a fallback, and promises nothing on return.
+    expect(screen.getByText("Reload this page.")).toBeInTheDocument();
+    expect(screen.getByText(/^Still off\?/)).toBeInTheDocument();
+    expect(screen.queryByText(/^Open Settings, then Apps/)).not.toBeInTheDocument();
+    expect(
+      screen.queryByText("Come back here and the camera opens by itself.")
+    ).not.toBeInTheDocument();
+
+    // Coming back to the app does not ask again unasked, but turning Allow on in settings opens it.
+    await waitFor(() => expect(camera.permissionChanged).not.toBeNull());
+    await act(async () => {
+      document.dispatchEvent(new Event("visibilitychange"));
+      for (let tick = 0; tick < 5; tick += 1) await Promise.resolve();
+    });
+    expect(camera.open).toHaveBeenCalledTimes(2);
+    camera.permission = "granted";
+    act(() => camera.permissionChanged?.("granted"));
+    fireEvent.loadedData(await screen.findByLabelText("Camera preview"));
+    expect(camera.open).toHaveBeenCalledTimes(3);
 
     // Closing forgets the decline: the next opening's first refusal asks again.
     fireEvent.click(screen.getByRole("button", { name: "Close" }));
     await waitFor(() => expect(onFiles).toHaveBeenCalledWith([]));
+    camera.permission = "prompt";
     camera.open.mockRejectedValueOnce(refused);
     act(() => void pressCamera("cam"));
     expect(await screen.findByText("Camera not allowed yet")).toBeInTheDocument();
@@ -315,6 +340,97 @@ describe("CameraInput", () => {
     expect(camera.stop).toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "Close" }));
     await waitFor(() => expect(onFiles).toHaveBeenCalledTimes(2));
+  });
+
+  it("gives an installed iPhone app the steps to reopen it when Safari refuses unasked after a Cancel", async () => {
+    vi.spyOn(navigator, "userAgent", "get").mockReturnValue(
+      "Mozilla/5.0 (iPhone; CPU iPhone OS 26_1 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148"
+    );
+    Object.defineProperty(navigator, "standalone", { configurable: true, value: true });
+    try {
+      camera.permission = "prompt";
+      camera.open.mockRejectedValue(new DOMException("Refused", "NotAllowedError"));
+      const onFiles = vi.fn();
+      renderIntl(<CameraInput id="cam" accept="image/jpeg" surface="work" onFiles={onFiles} />);
+      act(() => void pressCamera("cam"));
+      expect(await screen.findByText("Camera not allowed yet")).toBeInTheDocument();
+
+      // Safari now reads the permission as denied, though the person never changed the setting.
+      camera.permission = "denied";
+      fireEvent.click(screen.getByRole("button", { name: "Try Again" }));
+      expect(await screen.findByText(/^Open the app switcher/)).toBeInTheDocument();
+      expect(screen.queryByText(/^Open Settings, then Apps/)).not.toBeInTheDocument();
+      fireEvent.click(screen.getByRole("button", { name: "Close" }));
+      await waitFor(() => expect(onFiles).toHaveBeenCalledWith([]));
+
+      // Safari keeps the refusal for the whole page, so opening the camera again still says reopen.
+      act(() => void pressCamera("cam"));
+      expect(await screen.findByText(/^Open the app switcher/)).toBeInTheDocument();
+      fireEvent.click(screen.getByRole("button", { name: "Close" }));
+      await waitFor(() => expect(onFiles).toHaveBeenCalledTimes(2));
+
+      // Once the camera opens, the dismissal is forgotten: a Deny set later in Settings gets the
+      // setting's steps, which are what can bring it back.
+      camera.permission = "granted";
+      camera.open.mockReset().mockResolvedValue({ getTracks: () => [], getVideoTracks: () => [] });
+      act(() => void pressCamera("cam"));
+      fireEvent.loadedData(await screen.findByLabelText("Camera preview"));
+      fireEvent.click(screen.getByRole("button", { name: "Close" }));
+      await waitFor(() => expect(onFiles).toHaveBeenCalledTimes(3));
+      camera.permission = "denied";
+      act(() => void pressCamera("cam"));
+      expect(await screen.findByText(/^Open Settings, then Apps/)).toBeInTheDocument();
+      expect(screen.queryByText(/^Open the app switcher/)).not.toBeInTheDocument();
+      fireEvent.click(screen.getByRole("button", { name: "Close" }));
+      await waitFor(() => expect(onFiles).toHaveBeenCalledTimes(4));
+    } finally {
+      Reflect.deleteProperty(navigator, "standalone");
+    }
+  });
+
+  it("tells an iPhone to close the camera before reloading while it still holds photos", async () => {
+    vi.spyOn(navigator, "userAgent", "get").mockReturnValue(
+      "Mozilla/5.0 (iPhone; CPU iPhone OS 26_1 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148"
+    );
+    const onFiles = vi.fn();
+    renderIntl(<CameraInput id="cam" accept="image/jpeg" surface="work" onFiles={onFiles} />);
+    act(() => void pressCamera("cam"));
+    fireEvent.loadedData(await screen.findByLabelText("Camera preview"));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Take Photo" })).toBeEnabled());
+    fireEvent.click(screen.getByRole("button", { name: "Take Photo" }));
+    await waitFor(() => expect(camera.capture).toHaveBeenCalledTimes(1));
+
+    // The camera stops, and the prompt is dismissed twice when it tries again.
+    act(() => camera.ended?.());
+    camera.permission = "prompt";
+    camera.open.mockRejectedValue(new DOMException("Refused", "NotAllowedError"));
+    fireEvent.click(await screen.findByRole("button", { name: "Try Again" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Try Again" }));
+
+    // Reloading would drop the photo the camera holds, so closing the camera (which keeps it) comes first.
+    const steps = await screen.findAllByRole("listitem");
+    expect(steps[0]).toHaveTextContent("Close the camera first, so your photos are kept.");
+    expect(steps[1]).toHaveTextContent("Reload this page.");
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    await waitFor(() => expect(onFiles).toHaveBeenCalledWith([camera.photo]));
+  });
+
+  it("keeps the settings steps elsewhere after a dismissal, with no promise that it reopens", async () => {
+    camera.permission = "prompt";
+    camera.open.mockRejectedValue(new DOMException("Refused", "NotAllowedError"));
+    const onFiles = vi.fn();
+    renderIntl(<CameraInput id="cam" accept="image/jpeg" surface="work" onFiles={onFiles} />);
+    act(() => void pressCamera("cam"));
+    expect(await screen.findByText("Camera not allowed yet")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Try Again" }));
+
+    // On a computer the site setting does bring it back, but coming back does not retry now.
+    expect(await screen.findByText("Set Camera to Allow.")).toBeInTheDocument();
+    expect(
+      screen.queryByText("Come back here and the camera opens by itself.")
+    ).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    await waitFor(() => expect(onFiles).toHaveBeenCalledWith([]));
   });
 
   it("offers Chrome's Turn On where the browser has it, and opens the camera once allowed", async () => {
