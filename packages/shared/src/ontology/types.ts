@@ -422,6 +422,7 @@ export interface AgentOntologyTerm {
   audience?: OntologyDeclaredTerm["audience"];
   members?: OntologyDeclaredValue[];
   role?: OntologyDeclaredRole;
+  /** Declared terms and entities: pointers to other vocabularies, never claims of conformance. */
   outside_matches?: OntologyOutsideMatch[];
 }
 
@@ -456,7 +457,7 @@ export interface GreenGoodsOntology {
   loop: OntologyLoop;
   relation_kinds_note: string;
   relation_kinds: OntologyRelationKind[];
-  relationship_families_note: string;
+  relationship_families_note?: string;
   relationship_families: OntologyRelationshipFamily[];
   vocabularies: OntologyVocabulary[];
   schemas: Record<string, OntologySchema>;

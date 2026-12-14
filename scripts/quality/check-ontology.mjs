@@ -65,6 +65,7 @@ const DECLARED_TERM_FIELDS = new Set([
 const CODE_ANCHOR_FIELDS = ["layers", "enforced_at", "planned_anchor", "representations", "anchors", "file", "symbol"];
 // SKOS mapping strengths: an outside match is a pointer, never a claim of conformance.
 const OUTSIDE_MATCH_KINDS = ["exact", "close", "broad", "narrow", "related"];
+const OUTSIDE_MATCH_FIELDS = ["vocabulary", "term", "match"];
 // A relation kind's end may name an entity, a declared term or one of these.
 const RELATION_END_TYPES = ["role", "integration", "*"];
 // Two declared role groups restate code: they keep no anchor, but their hats must match it.
@@ -756,6 +757,11 @@ export function collectProjectionFiles(projections) {
       if (typeof evidence?.file === "string" && evidence.file.trim()) files.add(evidence.file);
     }
   }
+  // A record status names the files that prove it, and the check confirms each exists.
+  for (const term of projections.community_terms ?? []) {
+    if (term.status === undefined) continue;
+    for (const file of term.source_of_truth ?? []) if (typeof file === "string" && file.trim()) files.add(file);
+  }
   // A journey step names the code that hosts it, a file or a folder, and the check confirms it exists.
   for (const journey of projections.persona_journeys ?? []) {
     for (const engagement of journey.engagements ?? []) {
@@ -767,17 +773,33 @@ export function collectProjectionFiles(projections) {
 
 // Docs publish by their frontmatter slug, which can differ from the source filename.
 // This gate also runs on a clean Node checkout before any docs packages are installed.
-function publishedGuideRoutes(root) {
+function publishedGuidePages(root) {
   const docs = path.join(root, "docs/docs");
-  const routes = new Set();
+  const pages = new Map();
   for (const file of globSync("**/*.{md,mdx}", { cwd: docs, exclude: ["**/_*", "**/_*/**"] })) {
     const source = readFileSync(path.join(docs, file), "utf8");
     const header = /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/.exec(source);
     if (!header || /^(?:unlisted|draft):[ \t]+true[ \t]*(?:#.*)?\r?$/im.test(header[1])) continue;
     const slug = /^slug:[ \t]+(["']?)(\/(?!\/)[^\s"'?#]*)\1[ \t]*(?:#.*)?\r?$/m.exec(header[1]);
-    if (slug) routes.add(slug[2].replace(/\/$/, "") || "/");
+    if (slug) pages.set(slug[2].replace(/\/$/, "") || "/", `docs/docs/${file}`);
   }
-  return routes;
+  return pages;
+}
+
+function publishedGuideRoutes(root) {
+  return new Set(publishedGuidePages(root).keys());
+}
+
+// The docs pages a record status's guide link opens; the check confirms each is published.
+export function collectStatusGuideFiles(root, projections) {
+  const pages = publishedGuidePages(root);
+  const files = new Set();
+  for (const term of projections.community_terms ?? []) {
+    if (term.status === undefined) continue;
+    const page = pages.get(statusLinkTarget(term.guide)?.route);
+    if (page) files.add(page);
+  }
+  return files;
 }
 
 function isStatusEvidenceFile(root, file) {
@@ -1262,8 +1284,15 @@ function checkOutsideMatches(label, matches, outsideIds, errors) {
     errors.push(`${label}: outside_matches must be a list`);
     return;
   }
+  const seen = new Set();
   for (const match of matches) {
     const { vocabulary, term, match: strength } = match ?? {};
+    for (const key of Object.keys(match ?? {})) {
+      if (!OUTSIDE_MATCH_FIELDS.includes(key)) errors.push(`${label}: outside match has unknown field "${key}"`);
+    }
+    const key = `${vocabulary} ${term}`;
+    if (seen.has(key)) errors.push(`${label}: duplicate outside match "${key}"`);
+    seen.add(key);
     if (!outsideIds.has(vocabulary)) {
       errors.push(`${label}: outside match vocabulary "${vocabulary}" is not a declared outside vocabulary`);
     }

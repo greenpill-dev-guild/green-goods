@@ -1760,7 +1760,7 @@
       "family": "loop",
       "source_status": "declared",
       "semantic_status": "canonical",
-      "definition": "A field-level record of something seen, measured or reported, such as a voice note or a reading. It is the first of evidence's five states.",
+      "definition": "A field-level record of something seen, measured or reported, such as a voice note or a reading. Kept privately, it is evidence in its first state.",
       "owner": "research",
       "lenses": ["research", "community"],
       "audience": "public"
@@ -1812,7 +1812,7 @@
       "family": "loop",
       "source_status": "declared",
       "semantic_status": "canonical",
-      "definition": "A structured statement about a change in a place, backed by evidence and bound to a methodology. A certificate packages a season's impact claim; an approved work submission is not, by itself, an impact claim.",
+      "definition": "A structured statement about a change in a place, backed by evidence and meant to be bound to a methodology. A certificate can package a season's impact claim once a methodology is recorded; an approved work submission is not, by itself, an impact claim.",
       "owner": "research",
       "lenses": ["research", "growth", "marketing"],
       "audience": "public"
@@ -1841,7 +1841,7 @@
       "family": "outputs",
       "source_status": "declared",
       "semantic_status": "canonical",
-      "definition": "An account of a season's or a program's results for the people who fund or follow it, built from the garden's records.",
+      "definition": "An account of a season's or a program's results for the people who fund or follow it, built from the garden's records. A gardener's work report through the chat bot is a different thing; it becomes a Work submission.",
       "owner": "growth",
       "lenses": ["growth", "marketing", "community"],
       "audience": "public",
@@ -1870,7 +1870,7 @@
       "family": "support",
       "source_status": "declared",
       "semantic_status": "canonical",
-      "definition": "Money a funder gives for agreed work, usually through an application and with reporting after. A grant can fund a garden, a season or Green Goods itself.",
+      "definition": "Money a funder gives for agreed work, usually through an application and with reporting after. A grant can fund a garden, a season or Green Goods itself. Not the permission grants an account gives the reporting agent.",
       "owner": "growth",
       "lenses": ["growth"],
       "audience": "public",
@@ -1878,7 +1878,7 @@
         {
           "vocabulary": "schema-org",
           "term": "Grant",
-          "match": "exact"
+          "match": "close"
         }
       ]
     },
@@ -1899,7 +1899,7 @@
       "family": "tools",
       "source_status": "declared",
       "semantic_status": "canonical",
-      "definition": "An open standard or shared system Green Goods builds on, such as EAS for signed records, Hats Protocol for roles or AT Protocol for shared records. An integration is how Green Goods uses one.",
+      "definition": "An open standard or shared system Green Goods builds on, such as EAS for signed records, Hats Protocol for roles or AT Protocol for shared records (planned). An integration is how Green Goods uses one.",
       "owner": "research",
       "lenses": ["research", "product"],
       "audience": "public"

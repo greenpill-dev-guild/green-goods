@@ -18,6 +18,7 @@ import {
   collectAnchorFiles,
   collectPlannedAnchors,
   collectProjectionFiles,
+  collectStatusGuideFiles,
   compareMembers,
   evalNumericToken,
   extractQuotedConstant,
@@ -822,6 +823,15 @@ test("every projection evidence file is covered by the Ontology ci-gate matcher"
   }
 });
 
+test("every record status's guide page is covered by the Ontology ci-gate matcher", () => {
+  const projections = JSON.parse(readFileSync("packages/shared/src/ontology/green-goods-projections.json", "utf8"));
+  const pages = collectStatusGuideFiles(process.cwd(), projections);
+  assert.ok(pages.size > 0, "no status guide page resolved");
+  for (const file of pages) {
+    assert.ok(expectedWorkflowNames([file]).includes("Ontology"), `status guide page is outside the Ontology workflow path filter: ${file}`);
+  }
+});
+
 test("every file the checker reads directly is covered by the Ontology ci-gate matcher", () => {
   for (const file of CHECKER_INPUT_PATHS) {
     assert.ok(expectedWorkflowNames([file]).includes("Ontology"), `checker input is outside the Ontology workflow path filter: ${file}`);
@@ -1436,6 +1446,20 @@ test("an entity's outside matches are pointers checked like a declared term's, a
     checkSidecarIntegrity(withMatches({ term: "Organization" }), () => true).filter((error) => error.startsWith("entity garden:")),
     ["entity garden: outside_matches must be a list"]
   );
+  const organization = { vocabulary: "schema-org", term: "Organization", match: "close" };
+  assert.deepEqual(
+    checkSidecarIntegrity(withMatches([organization, { ...organization }, { ...organization, term: "Place", conforms: true }]), () => true).filter(
+      (error) => error.startsWith("entity garden:")
+    ),
+    [
+      'entity garden: duplicate outside match "schema-org Organization"',
+      'entity garden: outside match has unknown field "conforms"',
+    ]
+  );
+  // A match changes no chain-backed check: a missing anchor file fails the same way with or without one.
+  const missingFiles = (ontology) => checkSidecarIntegrity(ontology, () => false);
+  assert.deepEqual(missingFiles(valid), missingFiles(withDeclaredTerms()));
+  assert.ok(missingFiles(valid).some((error) => error.includes("a.sol")), "the broken anchor is still reported");
 
   const reference = renderOntologyMdx(valid, miniProjections);
   assert.match(reference, /^## Outside matches for entities$/m);
