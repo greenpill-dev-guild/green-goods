@@ -262,8 +262,9 @@ describe("CameraInput", () => {
   it("shows the blocked steps when Try Again is refused again instead of looping", async () => {
     camera.permission = "prompt";
     const refused = new DOMException("Refused", "NotAllowedError");
-    camera.open.mockRejectedValueOnce(refused).mockRejectedValueOnce(refused);
-    renderIntl(<CameraInput id="cam" accept="image/jpeg" surface="work" onFiles={vi.fn()} />);
+    camera.open.mockRejectedValue(refused);
+    const onFiles = vi.fn();
+    renderIntl(<CameraInput id="cam" accept="image/jpeg" surface="work" onFiles={onFiles} />);
     act(() => void pressCamera("cam"));
 
     expect(await screen.findByText("Camera not allowed yet")).toBeInTheDocument();
@@ -273,6 +274,20 @@ describe("CameraInput", () => {
     expect(await screen.findByText("Camera access is off")).toBeInTheDocument();
     expect(camera.open).toHaveBeenCalledTimes(2);
     expect(screen.getByRole("button", { name: "Use Phone Camera" })).toBeInTheDocument();
+    expect(track).toHaveBeenCalledWith(
+      "media_camera_failed",
+      expect.objectContaining({ reason: "dismissed_again" }),
+      expect.anything()
+    );
+
+    // Closing forgets the decline: the next opening's first refusal asks again. Each opening is
+    // closed here, so no camera's history step is left to land in the next test.
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    await waitFor(() => expect(onFiles).toHaveBeenCalledWith([]));
+    act(() => void pressCamera("cam"));
+    expect(await screen.findByText("Camera not allowed yet")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    await waitFor(() => expect(onFiles).toHaveBeenCalledTimes(2));
   });
 
   it("offers Chrome's Turn On where the browser has it, and opens the camera once allowed", async () => {

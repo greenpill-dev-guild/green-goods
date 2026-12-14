@@ -127,7 +127,9 @@ export function CameraCapture({
       if (signal.aborted) return;
       // The browser will not ask again, so opening the camera would only be refused.
       if (permission === "denied") return fail("blocked", "denied");
-      setPhase(permission === "prompt" ? "asking" : "opening");
+      // After a decline the screen in view stays while the browser answers: Safari refuses at once,
+      // and that screen already says to choose Allow, so the prompt hint would only flash.
+      if (!declinedRef.current) setPhase(permission === "prompt" ? "asking" : "opening");
 
       let stream: MediaStream;
       try {
@@ -150,6 +152,8 @@ export function CameraCapture({
       }
       if (signal.aborted) return stopCameraStream(stream);
       streamRef.current = stream;
+      // Allowed after all: a later refusal in this opening is a first one again.
+      declinedRef.current = false;
       // A camera that stops by itself (unplugged, or taken by another app) says so instead of
       // leaving the last picture frozen. Stopping it here does not count: that fires no `ended`.
       for (const track of stream.getVideoTracks()) {
