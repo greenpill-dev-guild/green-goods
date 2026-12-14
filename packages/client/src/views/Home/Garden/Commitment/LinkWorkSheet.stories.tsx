@@ -143,7 +143,6 @@ export const Linking: Story = {
     );
     await expect(screen.getByRole("button", { name: "Not Now" })).toBeDisabled();
   },
-  parameters: { a11y: { test: "todo" } },
 };
 
 /** Documentation: matching records, with approval distinct from linking. */

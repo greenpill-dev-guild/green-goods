@@ -1195,7 +1195,6 @@ export const AgreedRewardKeepsBooking: Story = {
     await expect(await page.findByRole("dialog", { name: "Review and Redeem" })).toBeVisible();
     await expect(page.getByRole("button", { name: "Agree to These Terms" })).toBeVisible();
   },
-  parameters: { a11y: { test: "todo" } },
 };
 
 /** No paid reward agreement is offered without a buyer garden eligible for the booking. */
@@ -1261,7 +1260,6 @@ export const QueuedClaimCanReviewRewards: Story = {
       })
     ).toBeVisible();
   },
-  parameters: { a11y: { test: "todo" } },
 };
 
 /** The hub day from the offer through the deposit, driven by the page's own acts. */

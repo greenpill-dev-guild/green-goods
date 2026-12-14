@@ -4,6 +4,7 @@ import * as Dialog from "@radix-ui/react-dialog";
 import type { ReactNode } from "react";
 import { useIntl } from "react-intl";
 import { useSheetPresence } from "../../hooks/ui/useSheetPresence";
+import { useScrollRegionFocus } from "../../hooks/utils/useElementHeight";
 import { useOpenerFocus } from "../../hooks/utils/useOpenerFocus";
 import { cn } from "../../utils/styles/cn";
 import {
@@ -85,6 +86,8 @@ export function DialogShell({
   // Keep the original opener while an open dialog changes responsive surfaces.
   useOpenerFocus(open);
   const closeLabel = formatMessage({ id: "app.common.close" });
+  // The centered body takes the dialog's title as its name while it scrolls.
+  const [measureBody, bodyRegion] = useScrollRegionFocus("dialog");
 
   if (rendersAsSheet) {
     return (
@@ -153,6 +156,8 @@ export function DialogShell({
             standalone
           />
           <div
+            {...bodyRegion}
+            ref={measureBody}
             data-component="DialogShell"
             data-slot="body"
             data-scroll-edge={actions ? "both" : "top"}

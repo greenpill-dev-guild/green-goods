@@ -43,7 +43,6 @@ export const OpenRequest: Story = {
     await userEvent.click(screen.getByRole("button", { name: "Agree and Take It Up" }));
     await expect(args.onAgree).toHaveBeenCalledTimes(1);
   },
-  parameters: { a11y: { test: "todo" } },
 };
 
 export const RewardChanged: Story = {
@@ -51,7 +50,6 @@ export const RewardChanged: Story = {
   play: async () => {
     await expect(await screen.findByText("The terms changed. Review them again.")).toBeVisible();
   },
-  parameters: { a11y: { test: "todo" } },
 };
 
 export const BeforeServiceBooking: Story = {
@@ -69,7 +67,6 @@ export const BeforeServiceBooking: Story = {
     await expect(screen.getByTitle(args.work)).toBeVisible();
     await expect(screen.getByText(args.sheet.consent)).toBeVisible();
   },
-  parameters: { a11y: { test: "todo" } },
 };
 
 export const NothingSent: Story = {
@@ -77,7 +74,6 @@ export const NothingSent: Story = {
   play: async () => {
     await expect(await screen.findByText("Nothing was sent.")).toBeVisible();
   },
-  parameters: { a11y: { test: "todo" } },
 };
 
 export const Agreeing: Story = {
@@ -87,5 +83,4 @@ export const Agreeing: Story = {
       await screen.findByRole("button", { name: "Agree and Take It Up" })
     ).toHaveAttribute("aria-busy", "true");
   },
-  parameters: { a11y: { test: "todo" } },
 };
