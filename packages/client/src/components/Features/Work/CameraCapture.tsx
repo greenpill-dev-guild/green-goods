@@ -104,6 +104,8 @@ export function CameraCapture({
 
   // Each reason is reported once per opening, however often a return to the app retries it.
   const reportedRef = useRef<string | null>(null);
+  // True once the camera prompt has been closed without an answer in this opening.
+  const declinedRef = useRef(false);
   const fail = useCallback(
     (next: "blocked" | "declined" | "unavailable" | "stopped", reason: string, error?: unknown) => {
       if (reportedRef.current !== reason) {
@@ -138,9 +140,13 @@ export function CameraCapture({
         // needs the setting.
         const asked = await readCameraPermission();
         if (signal.aborted) return;
-        return asked === "prompt"
-          ? fail("declined", "dismissed", error)
-          : fail("blocked", "denied", error);
+        if (asked !== "prompt") return fail("blocked", "denied", error);
+        // Refused again in the same opening, often with no prompt at all: Safari keeps a Cancel
+        // for the rest of the page's life, and Chrome stops asking after a few dismissals. Another
+        // Try Again would only be refused, so this gets the steps and the phone's camera.
+        if (declinedRef.current) return fail("blocked", "dismissed_again", error);
+        declinedRef.current = true;
+        return fail("declined", "dismissed", error);
       }
       if (signal.aborted) return stopCameraStream(stream);
       streamRef.current = stream;
@@ -228,6 +234,7 @@ export function CameraCapture({
     if (pendingCaptureRef.current) await pendingCaptureRef.current;
     const files = photosRef.current.map((photo) => photo.file);
     reportedRef.current = null;
+    declinedRef.current = false;
     mediaResourceManager.cleanupUrls(thumbnailTrackingId);
     replacePhotos([]);
     setPhase("opening");
