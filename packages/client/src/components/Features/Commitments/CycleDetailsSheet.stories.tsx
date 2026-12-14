@@ -134,7 +134,7 @@ export const CampaignBrief: Story = {
 };
 
 export const CampaignBriefSpanish: Story = {
-  parameters: { a11y: { test: "todo" }, locale: "es" },
+  parameters: { locale: "es" },
   play: async () => {
     const sheet = within(await screen.findByRole("dialog", { name: "Impact website" }));
     await expect(sheet.getByRole("heading", { name: "Cómo funciona el brief" })).toBeVisible();
@@ -142,7 +142,7 @@ export const CampaignBriefSpanish: Story = {
 };
 
 export const CampaignBriefPortuguese: Story = {
-  parameters: { a11y: { test: "todo" }, locale: "pt" },
+  parameters: { locale: "pt" },
   play: async () => {
     const sheet = within(await screen.findByRole("dialog", { name: "Impact website" }));
     await expect(sheet.getByRole("heading", { name: "Como o brief funciona" })).toBeVisible();
@@ -181,7 +181,6 @@ export const SeasonStanding: Story = {
       ["sessions", "1 of 2"],
     ]);
   },
-  parameters: { a11y: { test: "todo" } },
 };
 
 /** A season, or a campaign with no brief, keeps the details as they were. */
@@ -192,7 +191,6 @@ export const SeasonWithoutBrief: Story = {
     await expect(sheet.queryByRole("heading", { name: "How the brief works" })).toBeNull();
     await expect(sheet.getByText("Open")).toBeVisible();
   },
-  parameters: { a11y: { test: "todo" } },
 };
 
 /**
@@ -215,12 +213,11 @@ export const SeasonEnded: Story = {
     ).toBeVisible();
     await expect(sheet.getByText("3 of 7 kept")).toBeVisible();
   },
-  parameters: { a11y: { test: "todo" } },
 };
 
 export const SeasonEndedSpanish: Story = {
   args: { cycle: ENDED_SEASON },
-  parameters: { a11y: { test: "todo" }, locale: "es" },
+  parameters: { locale: "es" },
   play: async () => {
     const sheet = within(await screen.findByRole("dialog", { name: "Autumn Planting 2026" }));
     await expect(sheet.getByText("Terminada")).toBeVisible();
@@ -232,7 +229,7 @@ export const SeasonEndedSpanish: Story = {
 
 export const SeasonEndedPortuguese: Story = {
   args: { cycle: ENDED_SEASON },
-  parameters: { a11y: { test: "todo" }, locale: "pt" },
+  parameters: { locale: "pt" },
   play: async () => {
     const sheet = within(await screen.findByRole("dialog", { name: "Autumn Planting 2026" }));
     await expect(sheet.getByText("Terminada")).toBeVisible();

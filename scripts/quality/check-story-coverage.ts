@@ -103,6 +103,9 @@ const NON_VISUAL_ADMIN_COMPONENTS = new Set<string>([
   // describes it); AdminDialog's and AdminSideSheet's stories carry its
   // centered and phone states, icon and target line included.
   "components/AdminDialogHeader.tsx",
+  // Likewise the dialogs' scrolling body: AdminDialog's stories carry it, long
+  // content and the phone sheet included.
+  "components/AdminDialogBody.tsx",
 ]);
 
 /**

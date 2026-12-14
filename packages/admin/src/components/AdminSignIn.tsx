@@ -98,6 +98,10 @@ function AdminConfirmNewAccount({ controller }: { controller: AdminLoginControll
           })}
         </Button>
       }
+      feedbackLabel={formatMessage({
+        id: "app.login.messages",
+        defaultMessage: "Sign-in messages",
+      })}
       feedback={
         <>
           <p role="alert" className="type-body text-error-dark">
@@ -273,6 +277,10 @@ function AdminPasskeySignIn({
           </ConnectButton>
         )
       }
+      feedbackLabel={formatMessage({
+        id: "app.login.messages",
+        defaultMessage: "Sign-in messages",
+      })}
       feedback={
         <>
           <p id={feedbackId} role="alert" className="type-body text-error-dark">
