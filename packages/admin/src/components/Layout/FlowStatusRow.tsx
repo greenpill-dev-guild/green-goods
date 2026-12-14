@@ -7,7 +7,7 @@ import {
   RiLoader4Line,
   RiStackLine,
 } from "@remixicon/react";
-import type { ReactNode } from "react";
+import { type ReactNode, useId } from "react";
 
 export type FlowStatusTone = "neutral" | "info" | "success" | "warning" | "error";
 
@@ -90,6 +90,8 @@ export function FlowStatusRow({
   className,
 }: FlowStatusRowProps) {
   const styles = TONE[tone];
+  // The bar is named by the row's title, so a screen reader says what is progressing.
+  const titleId = useId();
   return (
     <div
       data-component="FlowStatusRow"
@@ -109,12 +111,15 @@ export function FlowStatusRow({
         aria-live="polite"
         className={cn("min-w-0", summary && "min-h-[58px] sm:min-h-10")}
       >
-        <p className={cn("type-body font-semibold", styles.title)}>{title}</p>
+        <p id={titleId} className={cn("type-body font-semibold", styles.title)}>
+          {title}
+        </p>
         <p className="type-meta text-text-sub">{description}</p>
         {progress !== null ? (
           <div
             className="mt-2 h-1 overflow-hidden rounded-full bg-stroke-soft"
             role="progressbar"
+            aria-labelledby={titleId}
             aria-valuemin={0}
             aria-valuemax={100}
             aria-valuenow={Math.round(progress)}

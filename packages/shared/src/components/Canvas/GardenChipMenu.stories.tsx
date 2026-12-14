@@ -108,7 +108,6 @@ export const WithoutCreateGarden: Story = {
     await expect(options).toHaveLength(gardens.length);
     await expect(createAction).toBeNull();
   },
-  parameters: { a11y: { test: "todo" } },
 };
 
 /** A long name sizes the menu up to the viewport less its margins, and keeps its full title. */

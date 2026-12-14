@@ -174,7 +174,7 @@ describe("GardenGardeners", () => {
 
   it("virtualizes large member lists while preserving selection and list semantics", async () => {
     const user = userEvent.setup();
-    const ref = createRef<HTMLUListElement>();
+    const ref = createRef<HTMLDivElement>();
     vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue({
       bottom: 600,
       height: 600,
@@ -193,7 +193,7 @@ describe("GardenGardeners", () => {
       </TestIntl>
     );
 
-    expect(ref.current?.tagName).toBe("UL");
+    expect(ref.current?.tagName).toBe("DIV");
     await waitFor(() => {
       const renderedRows = screen.getAllByRole("listitem");
       expect(renderedRows.length).toBeGreaterThan(0);
