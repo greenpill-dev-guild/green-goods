@@ -59,7 +59,7 @@ const mocks = vi.hoisted(() => ({
   mockUseAccount: vi.fn(),
   mockUseConfig: vi.fn(() => ({ id: "wagmi-config" })),
   openfortClient: {
-    auth: { loginWithSiwe: vi.fn() },
+    auth: { initSiwe: vi.fn(), loginWithSiwe: vi.fn() },
     eventEmitter: { on: vi.fn(), off: vi.fn() },
   },
 }));
@@ -359,6 +359,52 @@ describe("AuthProvider wallet login bridge", () => {
     expect(view.result.current.isAuthenticated).toBe(false);
     expect(localStorage.getItem(AUTH_MODE_STORAGE_KEY)).toBeNull();
     expect(mocks.mockOpenSheet).not.toHaveBeenCalled();
+  });
+
+  it("waits for verified Openfort login on wallet return, then signs in the same account", async () => {
+    const modal = createModal();
+    const watchSignature = vi.fn(
+      async (_address: string, _nonce: string, _signal: AbortSignal) => {}
+    );
+    const verified = Promise.withResolvers<void>();
+    const auth = mocks.openfortClient.auth;
+    auth.initSiwe.mockResolvedValueOnce({ nonce: "testNonce123" });
+    auth.loginWithSiwe.mockReturnValueOnce(verified.promise);
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <WalletModalContext value={modal}>
+        <AuthProvider>
+          {children}
+          <OpenfortSignIn
+            keys={{ publishableKey: "pk_test_fixture" }}
+            appName="Green Goods"
+            screen="wallets"
+            onFinish={modal.close}
+            watchSignature={watchSignature}
+          />
+        </AuthProvider>
+      </WalletModalContext>
+    );
+    const view = renderHook(useAuthContext, { wrapper });
+    await waitForReady();
+    act(() => view.result.current.loginWithWallet());
+    setAccount({ address: TEST_WALLET, isConnected: true, connector: rabbyConnector });
+    view.rerender();
+    await auth.initSiwe({ address: TEST_WALLET });
+    expect(watchSignature).toHaveBeenCalledWith(
+      TEST_WALLET,
+      "testNonce123",
+      expect.any(AbortSignal)
+    );
+    const login = auth.loginWithSiwe({ address: TEST_WALLET });
+    expect(watchSignature.mock.calls[0][2].aborted).toBe(true);
+    expect(view.result.current.isAuthenticated).toBe(false);
+    await act(async () => {
+      verified.resolve();
+      await login;
+    });
+    expect(view.result.current.isAuthenticated).toBe(true);
+    expect(view.result.current.eoaAddress).toBe(TEST_WALLET);
+    expect(modal.isOpen()).toBe(false);
   });
 
   it("checks the verified SIWE address when the connected account changes during verification", async () => {

@@ -11,6 +11,7 @@ import {
 import { type WalletMetadata, createWalletTransports } from "./wallet-config";
 import { getChain, SUPPORTED_CHAINS } from "./chains";
 import { DEFAULT_CHAIN_ID } from "./default-chain";
+import { androidWalletUrl, openAndroidWallet, watchAndroidSignature } from "./openfort-mobile";
 import { createOpenfortRelay } from "./openfort-relay";
 
 const wallets = [
@@ -56,7 +57,10 @@ const OPENFORT_EMBEDDED_RDNS = "xyz.openfort";
 /** A reverse-DNS wallet id (`com.brave.wallet`), never one of Openfort's own connector ids. */
 const ANNOUNCED_RDNS = /^[a-z0-9-]+(\.[a-z0-9-]+)+$/i;
 const LONGEST_WALLET_NAME = 64;
-type Pairing = { wallet: NamedWallet; uri: string };
+type Pairing = { wallet: NamedWallet; mobileLink: string } & (
+  | { stage: "connect"; uri: string }
+  | { stage: "sign"; uri?: never }
+);
 
 export function isMobileWalletBrowser() {
   const { userAgent, maxTouchPoints } = window.navigator;
@@ -126,7 +130,13 @@ function createNamedConnector(
       projectId,
       metadata,
       getPlatform: () => (isMobileWalletBrowser() ? "mobile" : "qrcode"),
-      showPairing: (uri) => showPairing({ wallet, uri }),
+      showPairing: (uri) => {
+        const native = androidWalletUrl(wallet.id);
+        const url = new URL(native ?? wallet.mobileUrl);
+        url.searchParams.set("uri", uri);
+        const show = () => showPairing({ stage: "connect", wallet, uri, mobileLink: url.href });
+        return native ? openAndroidWallet(url.href, show) : show();
+      },
       trackPairing,
       report,
       reportFailure,
@@ -275,6 +285,12 @@ export function createOpenfortWalletRuntime(projectId: string, metadata: WalletM
     pairing = next;
     for (const listener of listeners) listener();
   };
+  const showPairing = (next: Pairing) => {
+    setPairing(next);
+    return () => {
+      if (pairing === next) setPairing(null);
+    };
+  };
   const providers = new Map<string, EIP1193Provider>();
   const defaultChain = DEFAULT_CHAIN_ID === hardhat.id ? hardhat : getChain(DEFAULT_CHAIN_ID);
   const chains = [
@@ -298,12 +314,7 @@ export function createOpenfortWalletRuntime(projectId: string, metadata: WalletM
         providers,
         projectId,
         metadata,
-        (next) => {
-          setPairing(next);
-          return () => {
-            if (pairing === next) setPairing(null);
-          };
-        },
+        showPairing,
         (cancel) => {
           cancelPending?.();
           cancelPending = cancel;
@@ -357,6 +368,12 @@ export function createOpenfortWalletRuntime(projectId: string, metadata: WalletM
       boundConnectorRestores(connector);
       connectors.setState((current) => [...current, connector]);
     },
+    watchSignature: (address: string, nonce: string, signal: AbortSignal) =>
+      watchAndroidSignature(config, address, nonce, signal, (id, mobileLink) => {
+        const wallet = wallets.find((candidate) => candidate.id === id);
+        if (!wallet) return () => {};
+        return showPairing({ stage: "sign", wallet, mobileLink });
+      }),
     getPairing: () => pairing,
     subscribeConnection: (listener: (event: WalletConnectEvent) => void) => {
       connectionListeners.add(listener);

@@ -22,6 +22,7 @@ import { createOpenfortWalletRuntime, isMobileWalletBrowser } from "../config/op
 import { WalletModalContext, type WalletModalResult } from "../hooks/auth/useWalletModalOpen";
 import { useEventListener } from "../hooks/utils/useEventListener";
 import { getAuthMode } from "../modules/auth/session";
+import { Button } from "../components/Button";
 import { AuthGate } from "./AuthGate";
 
 const OpenfortSignIn = lazy(() => import("./OpenfortSignIn"));
@@ -138,11 +139,12 @@ function OpenfortWalletSession({
               screen={request.screen}
               isCurrent={() => chooser.getRequest() === request}
               onFinish={finish}
+              watchSignature={runtime.watchSignature}
             />
           </Suspense>
         )}
         {request && !publishableKey && <WalletUnavailable onClose={() => finish("wallet-error")} />}
-        <WalletPairing runtime={runtime} />
+        <WalletPairing runtime={runtime} dismiss={() => finish("dismissed")} />
       </AuthGate>
     </WalletModalContext>
   );
@@ -167,35 +169,40 @@ function WalletUnavailable({ onClose }: { onClose: () => void }) {
   );
 }
 
-function WalletPairing({ runtime }: { runtime: WalletRuntime }) {
+function WalletPairing({ runtime, dismiss }: { runtime: WalletRuntime; dismiss: () => void }) {
   const pairing = useSyncExternalStore(runtime.subscribePairing, runtime.getPairing);
   const intl = useContext(IntlContext);
   if (!pairing) return null;
 
-  const { wallet, uri } = pairing;
+  const { wallet, mobileLink } = pairing;
   const values = { wallet: wallet.name };
-  const title = { id: "app.wallet.openfort.pairing.title", defaultMessage: "Connect to {wallet}" };
+  const close = pairing.stage === "sign" ? dismiss : runtime.cancelPairing;
+  const title =
+    pairing.stage === "sign"
+      ? { id: "app.wallet.openfort.sign.title", defaultMessage: "Sign in with {wallet}" }
+      : { id: "app.wallet.openfort.pairing.title", defaultMessage: "Connect to {wallet}" };
   const scan = {
     id: "app.wallet.openfort.pairing.scan",
     defaultMessage: "Scan the code with {wallet} on your phone.",
   };
   const open = { id: "app.wallet.openfort.pairing.open", defaultMessage: "Open {wallet}" };
   const cancel = { id: "app.common.cancel", defaultMessage: "Cancel" };
-  const url = new URL(wallet.mobileUrl);
-  url.searchParams.set("uri", uri);
   const mobile = isMobileWalletBrowser();
   return (
     <WalletHandoffDialog
       title={
         intl?.formatMessage(title, values) ?? title.defaultMessage.replace("{wallet}", wallet.name)
       }
-      onClose={runtime.cancelPairing}
+      onClose={close}
+      recovery={mobile}
     >
-      {mobile ? (
-        <a className="underline" href={url.href} rel="noreferrer">
-          {intl?.formatMessage(open, values) ??
-            open.defaultMessage.replace("{wallet}", wallet.name)}
-        </a>
+      {mobile || pairing.stage === "sign" ? (
+        <Button asChild size="lg" className="w-full">
+          <a href={mobileLink} rel="noreferrer">
+            {intl?.formatMessage(open, values) ??
+              open.defaultMessage.replace("{wallet}", wallet.name)}
+          </a>
+        </Button>
       ) : (
         <>
           <p>
@@ -203,13 +210,13 @@ function WalletPairing({ runtime }: { runtime: WalletRuntime }) {
               scan.defaultMessage.replace("{wallet}", wallet.name)}
           </p>
           <div className="mx-auto w-fit rounded-lg bg-static-white p-3">
-            <QRCodeSVG aria-hidden="true" level="M" size={216} value={uri} />
+            <QRCodeSVG aria-hidden="true" level="M" size={216} value={pairing.uri} />
           </div>
         </>
       )}
-      <button className="underline" type="button" onClick={runtime.cancelPairing}>
+      <Button emphasis="tertiary" type="button" className="w-full" onClick={close}>
         {intl?.formatMessage(cancel) ?? cancel.defaultMessage}
-      </button>
+      </Button>
     </WalletHandoffDialog>
   );
 }
@@ -218,10 +225,12 @@ function WalletHandoffDialog({
   children,
   title,
   onClose,
+  recovery = false,
 }: {
   children: ReactNode;
   title: string;
   onClose: () => void;
+  recovery?: boolean;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const titleId = useId();
@@ -235,7 +244,8 @@ function WalletHandoffDialog({
     <dialog
       ref={dialog}
       aria-labelledby={titleId}
-      className="m-auto max-w-[calc(100vw-2rem)] rounded-xl bg-bg-white-0 p-6 text-text-main shadow-[var(--m3-elevation-2,var(--shadow-float))] backdrop:bg-[var(--admin-modal-scrim,var(--color-scrim))]"
+      data-recovery={recovery || undefined}
+      className="m-auto data-[recovery]:w-80 data-[recovery]:backdrop:bg-bg-weak-50 max-w-[calc(100vw-2rem)] rounded-xl bg-bg-white-0 p-6 text-text-main shadow-[var(--m3-elevation-2,var(--shadow-float))] backdrop:bg-[var(--admin-modal-scrim,var(--color-scrim))]"
       onCancel={(event) => {
         event.preventDefault();
         onClose();
