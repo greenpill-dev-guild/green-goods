@@ -65,6 +65,12 @@ jobs:
 
       # Slither matches the filter against absolute paths. The lookbehind keeps the
       # first-party src/lib in the scan while dependency lib/ folders stay out.
+      # --exclude drops eight Low detectors that a December 2026 triage found to be noise in
+      # this codebase: bounded loops over trusted contracts (calls-loop), events and harmless
+      # writes after trusted calls (reentrancy-events, reentrancy-benign), deliberate deadlines
+      # and timelocks (timestamp), owner-only setter style (missing-zero-check, events-access,
+      # events-maths) and interface parameter names (shadowing-local). reentrancy-events also
+      # varied between runs on unchanged code. Every High and Medium detector stays.
       - name: Run Slither
         working-directory: packages/contracts
         run: >-
@@ -74,6 +80,7 @@ jobs:
           --filter-paths '(^|/)(?<!src/)(lib|node_modules|test|script)/|src/(mocks|vendor)/'
           --exclude-informational
           --exclude-optimization
+          --exclude calls-loop,events-access,events-maths,missing-zero-check,reentrancy-benign,reentrancy-events,shadowing-local,timestamp
           --json "$RUNNER_TEMP/slither.json"
           --fail-none
 
