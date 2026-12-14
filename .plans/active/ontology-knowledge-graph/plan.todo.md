@@ -4,10 +4,10 @@
 **Stage**: `active`
 **Status**: `ACTIVE`
 **Created**: `2026-12-12T02:40:41.000Z`
-**Last Updated**: `2026-12-13T00:00:00.000Z`
+**Last Updated**: `2026-12-14T00:00:00.000Z`
 
-Phases 1a, 2 and 3 are built; phase 1a lands through its pull request, and phase 1b follows once it
-merges. The full decision log, with what the maintainer decided and the details still proposed, is
+Phases 1a, 2 and 3 are built; phase 1a merged in #2076 on 14 December 2026. Phase 1b is in
+progress on `feature/ontology-rest-of-vocabulary`. The full decision log, with what the maintainer decided and the details still proposed, is
 in [spec.md](spec.md#decision-log).
 
 ## Decision Log
@@ -29,6 +29,7 @@ in [spec.md](spec.md#decision-log).
 | 13 | Decided by the maintainer on 13 December 2026, in a definitions pass family by family (spec D40 to D42): all 31 declared terms are canonical, nine with changed wording; the app's four-role list is named "My garden roles" (O1); the Take up step keeps the brief's "gardeners and garden members". No term id or relation-kind id changed, so the private graph's records still resolve. | Spec D17 makes every declared term's wording the maintainer's call. Each change answered a conflict found in the pass: a glossary collision ("team member", "actions"), a gap with the 2026 brief (associations), a later decision (relationship values may be proposed), or an on-chain fact (no record carries a methodology). |
 | 14 | Decided by the maintainer on 13 December 2026 (spec D45, D46): the hub moves to `active`; PRD-1743 and PRD-1745 are Done. The start gate's manifest also proposed a parent tracker issue and a generic rewrite of PRD-1742's title and body; neither was written, because D22 chose a project with one issue per phase, and the Linear project stands where a parent would. | Each phase issue's own done line is met. A parent issue would duplicate the project. |
 | 15 | Decided by the maintainer on 14 December 2026, after a fresh agent review of the pull request (spec D47 to D49): the loop's Confirm and Open steps say what the chain checks, the two role groups that restate code are tied to it by the gate, and Audience is reworded for terms and records. The same review led to checker fixes the maintainer did not need to decide: text fields given as lists fail, a declared term cannot reuse a constraint, state machine or schema id or a relation-kind end type, and every chain-backed record kind has a fixture refusing the declared status. | The review found the loop assigning confirmation to a role the chain does not check, two declared terms with code behind them, and an audience list that would slip `private` past the gate. |
+| 16 | Step 1b.1, settled by the implementing session on 14 December 2026; confirmed by the maintainer the same day (spec D51): relationship families live in a new top-level sidecar list, `relationship_families`, each with an id, a display, a definition and the entity relationship kinds it groups. Entity relationships keep their kind names and gain no field. Entities may carry `outside_matches` in the shape declared terms use, checked by the same rules; an outside match is metadata and never changes which checks an entity passes. The agent manifest gains `relationship_families`, and the generated reference gains a families table and an outside-match column for entities. Files: `packages/shared/src/ontology/green-goods-ontology.json`, `declared-types.ts` (family and entity outside-match types), `types.ts` (one optional field on `OntologyEntity`), `scripts/quality/check-ontology.mjs`, `check-ontology.test.mjs`, `ontology-render.mjs`, `.claude/context/ontology.md`, and the generated reference, glossary digests and agent manifest. | A separate list adds nothing to the chain-backed entity records the gate keeps strict, and one list makes "each kind in exactly one family" a single check. A `family` field on 44 relationships would spread one decision across 24 entities. |
 
 ## Research / Plan Gate
 
@@ -45,7 +46,8 @@ in [spec.md](spec.md#decision-log).
 
 One Linear project (`P-PRD-40`) with an issue per phase. All four were created in Backlog, with no
 cycle and no assignee. The pull request for a phase names that phase's issue. On 13 December 2026
-PRD-1742 moved to In Progress, and PRD-1743 and PRD-1745 to Done on the maintainer's call.
+PRD-1742 moved to In Progress, and PRD-1743 and PRD-1745 to Done on the maintainer's call. PRD-1742 merged in #2076 and is In Review; PRD-1744
+(phase 1b) moved to In Progress on 14 December 2026.
 
 | Phase | Issue | Blocked by |
 |---|---|---|
@@ -245,10 +247,105 @@ labelled as a local static page. The captures stay in the private folder.
 
 ## Phase 1b: the rest of the vocabulary
 
-A second pull request, planned when 1a has merged: relationship families for the 44 existing
-kinds (map them, do not rename them); outside matches for existing entities; the remaining
-declared terms; a re-check of the RESR-6 taxonomy against the 2026 brief and today's code, then
-its adoption as the impact canon (D33, P9); pointers to the five evidence states.
+One pull request in this repository, lane `state_api`, from `feature/ontology-rest-of-vocabulary`, cut from `develop`
+after phase 1a (PRD-1742) merged in #2076. Tracking: PRD-1744. Checker behavior changes are proof-gated: write
+the failing fixture in `scripts/quality/check-ontology.test.mjs` first. Every new declared term,
+family name and changed definition goes through the maintainer's approval round (D17), with the
+recommended wording first.
+
+### Step 1b.1: design check, no code
+
+**Files**: read `packages/shared/src/ontology/types.ts`, `declared-types.ts`,
+`scripts/quality/check-ontology.mjs`, `scripts/quality/ontology-render.mjs`,
+`packages/shared/src/ontology/query.ts`.
+**Details**: decide how a relationship family is stored (a `relationship_families` list in the
+sidecar, each naming its member kinds, against a `family` field on each entity relationship), and
+how an existing entity carries outside matches without touching the checks that keep chain-backed
+entities strict. Name every file that changes. Add the choice as a decision-log row.
+**Done when**: the row names every file that will change.
+
+### Step 1b.2: relationship families
+
+**Files**: `check-ontology.test.mjs`, `check-ontology.mjs`, the sidecar, `declared-types.ts`.
+**Details**: fixtures first: every entity relationship kind belongs to exactly one family; a family
+naming an unknown kind fails; a kind in two families fails. Then map the 44 existing kinds (41 of
+them used once) to a handful of families, keeping every kind's name. Proposed starting families,
+for the maintainer to approve or change: structure (instance-of, grouped-in, scoped-to, has-many,
+has-tree, run-of, registered-in, anchored-to and their optional forms), record and provenance
+(records, recorded-as, recorded-in, summarizes, aggregated-in, represented-by, minted-for,
+bundles), action (performed-by, performed-in, reviews, frames, addressed-by, fulfilled-by,
+raised-in, offered-in, serves, contributes-to), value (pays, paid-by, pays-for, transfers,
+treasury-of, discretionary-fund-of, optionally-paid-through, can-reward-or-access,
+lists-and-exchanges, groups-offer-instances), recognition (credited-by, recognized-in,
+recognizes-contribution-to) and authority (authority-in, enabled-by-domain-mask). Decide whether
+the 14 graph relation kinds join the same families.
+**Done when**: the new fixtures were seen to fail, then pass, and every kind has one family.
+**Result**: four families approved (spec D50), built in `3e5c5928d`; the fixtures failed 2 of 117 first.
+
+### Step 1b.3: outside matches for existing entities
+
+**Files**: the sidecar, the checker and its fixtures, `ontology-render.mjs`.
+**Details**: add outside matches (PROV-O, schema.org, W3C ORG, SKOS, BKC, Weave) to the 24
+entities where one fits, as pointers, never claims of conformance. A fixture proves an entity with
+outside matches still fails every chain-backed check it failed before.
+**Done when**: the checker passes and the generated reference shows the matches.
+**Result**: nine entities matched (spec D52), built in `cdd938288`. Also in this phase: every file the check reads now starts it (spec D53, `6ce6995b7`; the review of #2080 found 12 more, the record statuses' evidence files and guide pages, closed in the review fixes).
+
+### Step 1b.4: the remaining declared terms
+
+**Files**: the sidecar.
+**Details**: the spec's families still call for terms with no entry yet. Candidates, each checked
+against existing entities, supporting terms, community terms and projections before it is added:
+Role, Metric definition, KPI, Term, Observation, Evidence, Impact claim, Report, Funding mechanism,
+Grant, Contribution, Protocol, Knowledge claim, Feedback, Test and Finding. A term already defined
+elsewhere gets an alias or a pointer, not a second entry (FR1). Each goes through the approval
+round.
+**Done when**: each candidate is added and approved, pointed at an existing entry, or dropped by
+the maintainer.
+**Result**: 14 terms approved and canonical (spec D55), built in `f9cfa5da3`. Role, Account, Capital,
+Domain, Journey, Capability, Approval and Outcome already have entries; Term was dropped.
+
+### Step 1b.5: the impact canon
+
+**Files**: the sidecar, `.claude/context/ontology.md`, this hub.
+**Details**: re-check the RESR-6 impact taxonomy (four action domains, the eight forms of capital as
+the outcome axis, and its glossary of domain, outcome and indicator) against the 2026 brief and
+today's code: the `domain` vocabulary, the `Domain` enum, `actions.json` and the community term
+`assessment-measures`. Record each difference (for example "Waste" against "Waste Management",
+"Solar" against "Solar (Hub Development)") and put it to the maintainer. Metric definitions stay
+with the impact framework research (C3, P9). Then record the taxonomy as the impact canon (D33).
+**Done when**: the re-check is recorded here and the maintainer has adopted, changed or held each
+difference.
+**Result**, 14 December 2026, adopted as the impact canon (spec D54):
+
+| RESR-6 says | Code and brief today | Outcome |
+|---|---|---|
+| Four action domains | `Domain` enum `SOLAR`, `AGRO`, `EDU`, `WASTE` in the contracts, indexer and Shared | Agrees |
+| Domain names Agroforestry, Waste Management, Solar (Hub Development), Education | Public glossary "Solar, Agroforestry, Education or Waste"; app FAQ "Solar, Agro, Edu, and Waste"; admin template group "Waste Management" | Formal names adopted; short forms fine in copy; the FAQ's abbreviations are a separate copy change (D57) |
+| Eight forms of capital, enum order is the numbering authority | `Capital` enum in the same order in every representation | Agrees |
+| Domain is where the work happens, neither an outcome nor a capital | The `domain` vocabulary's definition says the same | Agrees |
+| Outcome is the change a claim asserts, held as SMART targets; indicator is the unit a metric is counted in | The `outcome` and `indicator` supporting terms say the same | Agrees |
+| Mutual Credit and Farmer Verification never implemented | No such domain in code | Agrees; its defer-or-drop question stays with the impact framework research |
+| Observation, evidence and impact claim adopted by reference | Now declared terms in RESR-6's wording (D55) | Adopted |
+| Metric definitions belong to the impact framework research | `metric-definition` only points at them | Agrees (C3, P9) |
+
+
+### Step 1b.6: the five evidence states
+
+**Files**: the sidecar.
+**Details**: a declared value list that points at the Community Evidence Mesh's five states
+(private observation, candidate evidence, community-reviewed evidence, protocol record,
+methodology-bound claim) without redefining them (C2); its owner stays the Mesh model.
+**Done when**: the checker passes and the reference links each state to its owner.
+**Result**: folded into the `evidence` declared term on the maintainer's call (spec D56), `f9cfa5da3`.
+
+### Step 1b.7: regenerate and gate
+
+**Files**: generated outputs only.
+**Details**: as step 1a.8. Also run the private graph's checker against the new manifest, so no
+private record stops resolving.
+**Done when**: the second generator run leaves no diff, and the checks the selector returns for the
+push intent pass.
 
 ## Later, each with its own plan
 
