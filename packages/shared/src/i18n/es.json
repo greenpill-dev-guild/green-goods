@@ -2944,6 +2944,8 @@
   "app.garden.camera.steps.android.phone": "¿Sigue desactivado? En los Ajustes del teléfono: Aplicaciones › Chrome › Permisos › Cámara › Permitir.",
   "app.garden.camera.steps.ios.open": "Abre Ajustes y luego Apps › Safari › Cámara. En iPhones más antiguos es Ajustes › Safari › Cámara.",
   "app.garden.camera.steps.ios.allow": "Elige Preguntar o Permitir.",
+  "app.garden.camera.steps.ios.reopen": "Cierra Green Goods: desliza hacia arriba desde abajo y espera, luego desliza la app fuera. Ábrela de nuevo.",
+  "app.garden.camera.steps.ios.reopenAllow": "Toma una foto y elige Permitir.",
   "app.garden.camera.steps.desktop.open": "Selecciona el icono a la izquierda de la dirección y luego Configuración del sitio.",
   "app.garden.camera.steps.desktop.allow": "Pon Cámara en Permitir.",
   "app.garden.camera.steps.resume": "Vuelve aquí y la cámara se abrirá sola.",

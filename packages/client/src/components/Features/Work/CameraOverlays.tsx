@@ -120,16 +120,28 @@ const SETTINGS_STEP_IDS: Record<SettingsDevice, readonly string[]> = {
 };
 
 /**
- * Where this device keeps the camera setting, as numbered rows whose number sits in the same
- * round chip as the notice's icon, then that the camera opens on return.
+ * An iPhone keeps a dismissed prompt's refusal until the app is opened again, while its Safari
+ * setting still says Ask, so reopening is the way back there, not the setting.
  */
-function SettingsSteps() {
+const IOS_REOPEN_STEP_IDS = [
+  "app.garden.camera.steps.ios.reopen",
+  "app.garden.camera.steps.ios.reopenAllow",
+] as const;
+
+/**
+ * Where this device keeps the camera setting, as numbered rows whose number sits in the same
+ * round chip as the notice's icon, then that the camera opens on return. After a dismissed prompt
+ * an iPhone gets the steps to reopen the app instead, with no promise that it opens by itself.
+ */
+function SettingsSteps({ afterDismissal }: { afterDismissal: boolean }) {
   const { formatMessage } = useIntl();
   const site = typeof window === "undefined" ? "" : window.location.hostname;
+  const device = settingsDevice();
+  const reopen = afterDismissal && device === "ios";
   return (
     <div className="mt-2 flex w-full flex-col gap-3">
       <ol className="flex flex-col gap-3 text-left">
-        {SETTINGS_STEP_IDS[settingsDevice()].map((id, index) => (
+        {(reopen ? IOS_REOPEN_STEP_IDS : SETTINGS_STEP_IDS[device]).map((id, index) => (
           <li key={id} className="flex gap-3">
             <span
               aria-hidden="true"
@@ -143,9 +155,11 @@ function SettingsSteps() {
           </li>
         ))}
       </ol>
-      <p className="type-meta text-static-white/72">
-        {formatMessage({ id: "app.garden.camera.steps.resume" })}
-      </p>
+      {reopen ? null : (
+        <p className="type-meta text-static-white/72">
+          {formatMessage({ id: "app.garden.camera.steps.resume" })}
+        </p>
+      )}
     </div>
   );
 }
@@ -194,9 +208,12 @@ export function CameraPhaseNotice({
   surface,
   onUsePhoneCamera,
   onTryAgain,
+  blockedAfterDismissal = false,
 }: {
   phase: CameraPhase;
   surface: PickerHandoffSurface;
+  /** Blocked after a prompt was dismissed in this tab: the setting itself was never changed. */
+  blockedAfterDismissal?: boolean;
   onUsePhoneCamera: () => void;
   /** Opens the camera again; also what Chrome's Turn On button does once allowed. */
   onTryAgain: () => void;
@@ -254,7 +271,7 @@ export function CameraPhaseNotice({
       icon={<Icon className="h-6 w-6" aria-hidden="true" />}
       title={formatMessage({ id: title })}
       body={formatMessage({ id: body })}
-      steps={blocked && !turnOn ? <SettingsSteps /> : null}
+      steps={blocked && !turnOn ? <SettingsSteps afterDismissal={blockedAfterDismissal} /> : null}
     >
       {turnOn ? <TurnOnCamera surface={surface} onAllowed={onTryAgain} /> : null}
       {tryAgainFirst ? [tryAgainButton, phoneCameraButton] : [phoneCameraButton, tryAgainButton]}

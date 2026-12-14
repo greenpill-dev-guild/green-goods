@@ -78,6 +78,7 @@ function pressCamera(id: string): boolean {
 describe("CameraInput", () => {
   beforeEach(() => {
     localStorage.clear();
+    sessionStorage.clear();
     vi.mocked(track).mockClear();
     camera.supported = true;
     camera.permission = "granted";
@@ -266,6 +267,9 @@ describe("CameraInput", () => {
   });
 
   it("shows the blocked steps when Try Again is refused again instead of looping", async () => {
+    vi.spyOn(navigator, "userAgent", "get").mockReturnValue(
+      "Mozilla/5.0 (iPhone; CPU iPhone OS 26_1 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148"
+    );
     camera.permission = "prompt";
     const refused = new DOMException("Refused", "NotAllowedError");
     let refuseAgain: (error: unknown) => void = () => undefined;
@@ -297,10 +301,29 @@ describe("CameraInput", () => {
       expect.objectContaining({ reason: "dismissed_again" }),
       expect.anything()
     );
+    // An iPhone keeps the refusal until the app is reopened, so it gets those steps instead.
+    expect(screen.getByText(/swipe the app away/)).toBeInTheDocument();
+    expect(screen.queryByText(/Apps › Safari › Camera/)).not.toBeInTheDocument();
+    expect(
+      screen.queryByText("Come back here and the camera opens by itself.")
+    ).not.toBeInTheDocument();
+
+    // Coming back to the app does not ask again unasked, but turning Allow on in settings opens it.
+    await waitFor(() => expect(camera.permissionChanged).not.toBeNull());
+    await act(async () => {
+      document.dispatchEvent(new Event("visibilitychange"));
+      for (let tick = 0; tick < 5; tick += 1) await Promise.resolve();
+    });
+    expect(camera.open).toHaveBeenCalledTimes(2);
+    camera.permission = "granted";
+    act(() => camera.permissionChanged?.("granted"));
+    fireEvent.loadedData(await screen.findByLabelText("Camera preview"));
+    expect(camera.open).toHaveBeenCalledTimes(3);
 
     // Closing forgets the decline: the next opening's first refusal asks again.
     fireEvent.click(screen.getByRole("button", { name: "Close" }));
     await waitFor(() => expect(onFiles).toHaveBeenCalledWith([]));
+    camera.permission = "prompt";
     camera.open.mockRejectedValueOnce(refused);
     act(() => void pressCamera("cam"));
     expect(await screen.findByText("Camera not allowed yet")).toBeInTheDocument();
@@ -313,6 +336,32 @@ describe("CameraInput", () => {
     fireEvent.click(screen.getByRole("button", { name: "Try Again" }));
     expect(await screen.findByText("The camera didn't start")).toBeInTheDocument();
     expect(camera.stop).toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    await waitFor(() => expect(onFiles).toHaveBeenCalledTimes(2));
+  });
+
+  it("gives an iPhone the steps to reopen the app when Safari refuses unasked after a Cancel", async () => {
+    vi.spyOn(navigator, "userAgent", "get").mockReturnValue(
+      "Mozilla/5.0 (iPhone; CPU iPhone OS 26_1 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148"
+    );
+    camera.permission = "prompt";
+    camera.open.mockRejectedValue(new DOMException("Refused", "NotAllowedError"));
+    const onFiles = vi.fn();
+    renderIntl(<CameraInput id="cam" accept="image/jpeg" surface="work" onFiles={onFiles} />);
+    act(() => void pressCamera("cam"));
+    expect(await screen.findByText("Camera not allowed yet")).toBeInTheDocument();
+
+    // Safari now reads the permission as denied, though the person never changed the setting.
+    camera.permission = "denied";
+    fireEvent.click(screen.getByRole("button", { name: "Try Again" }));
+    expect(await screen.findByText(/swipe the app away/)).toBeInTheDocument();
+    expect(screen.queryByText(/Apps › Safari › Camera/)).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    await waitFor(() => expect(onFiles).toHaveBeenCalledWith([]));
+
+    // Safari keeps the refusal for the whole page, so opening the camera again still says reopen.
+    act(() => void pressCamera("cam"));
+    expect(await screen.findByText(/swipe the app away/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Close" }));
     await waitFor(() => expect(onFiles).toHaveBeenCalledTimes(2));
   });

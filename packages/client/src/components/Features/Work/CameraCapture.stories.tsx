@@ -55,6 +55,8 @@ function withCamera(
   { device, turnOn = true }: { device?: keyof typeof DEVICES; turnOn?: boolean } = {}
 ) {
   return () => {
+    // Each story starts in a tab where no camera prompt has been dismissed yet.
+    sessionStorage.removeItem("gg:camera-prompt-dismissed");
     const turnOnElement = Object.getOwnPropertyDescriptor(window, "HTMLUserMediaElement");
     if (!turnOn && turnOnElement) Reflect.deleteProperty(window, "HTMLUserMediaElement");
     if (device) {
@@ -211,6 +213,20 @@ export const PromptDismissed: Story = {
     await expect(await screen.findByText("Camera not allowed yet")).toBeVisible();
     await expect(screen.queryByText(/Site settings/)).not.toBeInTheDocument();
     await expect(screen.getByRole("button", { name: "Try Again" })).toBeVisible();
+  },
+};
+
+/**
+ * Refused again on an iPhone after a dismissed prompt, while the setting still says Ask: Safari
+ * keeps the refusal until the app is opened again, so the steps say to reopen it.
+ */
+export const RefusedAgainIphone: Story = {
+  beforeEach: withCamera("prompt", refused, { device: "iphone", turnOn: false }),
+  play: async () => {
+    await userEvent.click(await screen.findByRole("button", { name: "Try Again" }));
+    await expect(await screen.findByText(/swipe the app away/)).toBeVisible();
+    await expect(screen.queryByText(/Apps › Safari › Camera/)).not.toBeInTheDocument();
+    await expect(screen.queryByText(/opens by itself/)).not.toBeInTheDocument();
   },
 };
 
