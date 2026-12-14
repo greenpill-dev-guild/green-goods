@@ -315,7 +315,15 @@ export const Ceremony: Story = {
     }
     await expect(bands.length).toBe(CEREMONY.length * LOCALES.length);
   },
-  parameters: { a11y: { test: "todo" } },
+  parameters: {
+    a11y: {
+      config: {
+        // A catalog: each screen of the ceremony sits side by side, so the same landmark repeats in a way
+        // one page never does.
+        rules: [{ id: "landmark-unique", enabled: false }],
+      },
+    },
+  },
 };
 
 const RECOVERY = [
@@ -345,7 +353,15 @@ export const Recovery: Story = {
   play: async ({ canvasElement }) => {
     await expectOneSize(canvasElement);
   },
-  parameters: { a11y: { test: "todo" } },
+  parameters: {
+    a11y: {
+      config: {
+        // A catalog: each screen of the ceremony sits side by side, so the same landmark repeats in a way
+        // one page never does.
+        rules: [{ id: "landmark-unique", enabled: false }],
+      },
+    },
+  },
 };
 
 const PERMISSIONS = [
@@ -382,5 +398,14 @@ export const Permissions: Story = {
   play: async ({ canvasElement }) => {
     await expectOneSize(canvasElement);
   },
-  parameters: { a11y: { test: "todo" } },
+  parameters: {
+    a11y: {
+      test: "todo",
+      config: {
+        // A catalog: each screen of the ceremony sits side by side, so the same landmark repeats in a way
+        // one page never does.
+        rules: [{ id: "landmark-unique", enabled: false }],
+      },
+    },
+  },
 };

@@ -2,7 +2,6 @@ import {lazy, Suspense, useEffect, useMemo, useRef, useState} from "react";
 import styles from "./ProtocolRevenueExplorer.module.css";
 import {
   calculateRevenueSummary,
-  computeTotalExpenses,
   getPresetInputs,
   getScenarioFromSearch,
   INPUT_SECTIONS,
@@ -202,7 +201,6 @@ export function ProtocolRevenueExplorer() {
   const openDialog = () => dialogRef.current?.showModal();
   const closeDialog = () => dialogRef.current?.close();
   const fmt = (v: number) => formatMoney(v / divisor);
-  const fmtCap = (v: number) => formatCapital(v / divisor);
 
   const renderPresetPills = () => (
     <div className={styles.presetPills} role="radiogroup" aria-label="Scenario presets">

@@ -203,7 +203,14 @@ const preview: Preview = {
     // An axe violation fails the story's Vitest run. A story that failed when this
     // was set says `a11y: { test: "todo" }` and is listed in
     // scripts/data/storybook-a11y-todo-baseline.json, which only shrinks.
-    a11y: { test: "error" },
+    a11y: {
+      test: "error",
+      config: {
+        // A story is a fragment with no page landmarks, so region would flag every
+        // one of them. No story turns it back on (check-story-quality.ts).
+        rules: [{ id: "region", enabled: false }],
+      },
+    },
     // The Design System review pages lead the sidebar; every other family keeps
     // its alphabetical order.
     options: {

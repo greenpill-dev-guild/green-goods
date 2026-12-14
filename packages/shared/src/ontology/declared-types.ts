@@ -88,6 +88,15 @@ export interface OntologyRelationKind {
   to: string[];
 }
 
+/** A group of entity relationship kinds; each kind keeps its name and sits in one family. */
+export interface OntologyRelationshipFamily {
+  id: string;
+  display: string;
+  semantic_status: OntologySemanticStatus;
+  definition: string;
+  kinds: string[];
+}
+
 /** An integration as the agent manifest lists it, for graph records that point at one. */
 export interface AgentOntologyIntegration {
   id: string;

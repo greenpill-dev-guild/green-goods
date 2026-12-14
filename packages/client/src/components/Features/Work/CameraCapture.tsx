@@ -93,17 +93,10 @@ export function CameraCapture({
   const [captureFailed, setCaptureFailed] = useState(false);
   const atLimit = photos.length >= maxPhotos;
 
-  // The stream and the preview can be ready in either order; whichever comes second joins them.
-  const attachPreview = useCallback((video: HTMLVideoElement | null) => {
-    videoRef.current = video;
-    const stream = streamRef.current;
-    if (!video || !stream || video.srcObject === stream) return;
-    video.srcObject = stream;
-    void video.play().catch(() => undefined);
-  }, []);
-
   // Each reason is reported once per opening, however often a return to the app retries it.
   const reportedRef = useRef<string | null>(null);
+  // True once the camera prompt has been closed without an answer in this opening.
+  const declinedRef = useRef(false);
   const fail = useCallback(
     (next: "blocked" | "declined" | "unavailable" | "stopped", reason: string, error?: unknown) => {
       if (reportedRef.current !== reason) {
@@ -116,6 +109,27 @@ export function CameraCapture({
     [surface]
   );
 
+  // The stream and the preview can be ready in either order; whichever comes second joins them.
+  // After a decline the preview mounts only once the camera is on, so the join can come from the
+  // preview's own ref and has to handle a failure itself.
+  const attachPreview = useCallback(
+    (video: HTMLVideoElement | null) => {
+      videoRef.current = video;
+      const stream = streamRef.current;
+      if (!video || !stream || video.srcObject === stream) return;
+      try {
+        video.srcObject = stream;
+      } catch (error) {
+        // A preview that cannot show the stream must not leave the camera on behind it.
+        streamRef.current = null;
+        stopCameraStream(stream);
+        return fail("unavailable", "preview", error);
+      }
+      void video.play().catch(() => undefined);
+    },
+    [fail]
+  );
+
   // The camera runs only while open, and goes off the moment it closes. Try Again runs it again.
   useAsyncSetup(
     async (signal) => {
@@ -125,7 +139,9 @@ export function CameraCapture({
       if (signal.aborted) return;
       // The browser will not ask again, so opening the camera would only be refused.
       if (permission === "denied") return fail("blocked", "denied");
-      setPhase(permission === "prompt" ? "asking" : "opening");
+      // After a decline the screen in view stays while the browser answers: Safari refuses at once,
+      // and that screen already says to choose Allow, so the prompt hint would only flash.
+      if (!declinedRef.current) setPhase(permission === "prompt" ? "asking" : "opening");
 
       let stream: MediaStream;
       try {
@@ -138,25 +154,26 @@ export function CameraCapture({
         // needs the setting.
         const asked = await readCameraPermission();
         if (signal.aborted) return;
-        return asked === "prompt"
-          ? fail("declined", "dismissed", error)
-          : fail("blocked", "denied", error);
+        if (asked !== "prompt") return fail("blocked", "denied", error);
+        // Refused again in the same opening, often with no prompt at all: Safari keeps a Cancel
+        // for the rest of the page's life, and Chrome stops asking after a few dismissals. Another
+        // Try Again would only be refused, so this gets the steps and the phone's camera.
+        if (declinedRef.current) return fail("blocked", "dismissed_again", error);
+        declinedRef.current = true;
+        return fail("declined", "dismissed", error);
       }
       if (signal.aborted) return stopCameraStream(stream);
       streamRef.current = stream;
+      // Allowed after all: a later refusal in this opening is a first one again.
+      declinedRef.current = false;
       // A camera that stops by itself (unplugged, or taken by another app) says so instead of
       // leaving the last picture frozen. Stopping it here does not count: that fires no `ended`.
       for (const track of stream.getVideoTracks()) {
         track.addEventListener("ended", () => fail("stopped", "ended"), { once: true });
       }
-      try {
-        attachPreview(videoRef.current);
-      } catch (error) {
-        // A preview that cannot show the stream must not leave the camera on behind it.
-        streamRef.current = null;
-        stopCameraStream(stream);
-        return fail("unavailable", "preview", error);
-      }
+      attachPreview(videoRef.current);
+      // The preview could not take the stream, which is already off.
+      if (streamRef.current !== stream) return;
       // The viewfinder goes live with the preview's first picture (onLoadedData), not before:
       // a photo taken earlier would have nothing in it.
       setPhase("opening");
@@ -228,6 +245,7 @@ export function CameraCapture({
     if (pendingCaptureRef.current) await pendingCaptureRef.current;
     const files = photosRef.current.map((photo) => photo.file);
     reportedRef.current = null;
+    declinedRef.current = false;
     mediaResourceManager.cleanupUrls(thumbnailTrackingId);
     replacePhotos([]);
     setPhase("opening");

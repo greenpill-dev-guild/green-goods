@@ -940,7 +940,6 @@ const PUBLISHED_GLOSSARY_TERMS = [
 export function renderGlossary({ root, sources, digest }) {
   const ontology = readJson(root, declaredSource(sources, "packages/shared/src/ontology/green-goods-ontology.json"));
   const projections = readJson(root, declaredSource(sources, "packages/shared/src/ontology/green-goods-projections.json"));
-  const vocabulary = readJson(root, declaredSource(sources, "scripts/data/banned-vocabulary.json"));
   const everyday = glossaryEverydayEntries(ontology, projections);
   const everydayRefs = new Set(everyday.map((entry) => entry.ref));
   const sentence = (text) => (/[.!?]$/.test(text) ? text : `${text}.`);
@@ -1321,7 +1320,7 @@ const operationOptions = (operation) => [
   ...operation.values.map((flag) => `--${flag} <value>${operation.required?.includes(flag) ? " (required)" : ""}`),
 ];
 
-export function renderContractOperations({ root, sources, digest }) {
+export function renderContractOperations({ sources, digest }) {
   declaredSource(sources, "packages/contracts/script/cli/operations.mjs");
   const grouped = assignOperationGroups(OPERATIONS);
   const code = (value) => `\`${esc(value)}\``;

@@ -1,7 +1,6 @@
 #!/usr/bin/env bun
 
 import { mkdir, readFile, writeFile } from "node:fs/promises";
-import { fileURLToPath } from "node:url";
 import path from "node:path";
 import { parseArgs } from "node:util";
 import {
@@ -17,7 +16,6 @@ function indexerUrl(): string {
   return url;
 }
 const TEXT_DECODER = new TextDecoder();
-const SCRIPT_DIR = path.dirname(fileURLToPath(import.meta.url));
 const pinataConfig = loadPinataConfigFromEnv();
 
 const CHAIN_CONFIGS = {

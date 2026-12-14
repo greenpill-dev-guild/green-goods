@@ -745,14 +745,6 @@
     writeOutbox(owner, who, mergedDictionary(stored, outbox));
   }
 
-  /** Drop this tab's queue. Never touches another tab's or another tester's. */
-  function clearOutbox(person) {
-    const owned = Object.keys(outbox);
-    outbox = Object.create(null);
-    outboxVersions = Object.create(null);
-    recovered = Object.create(null);
-    forgetStoredCases(person || identity, owned);
-  }
   /** Clearing a case is explicit, so clearing one field never means deletion. */
   function tombstone() {
     return { delete: true };
