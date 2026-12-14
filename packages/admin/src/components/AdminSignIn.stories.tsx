@@ -144,8 +144,15 @@ const screens = ["entry", "username"] as const;
 
 export const FeedbackLayout: Story = {
   tags: ["storybook-ci"],
-  // axe: the catalog repeats the named "Sign-in messages" region once per panel (landmark-unique).
-  parameters: { a11y: { test: "todo" } },
+  parameters: {
+    a11y: {
+      config: {
+        // A catalog: sixteen sign-in panels sit side by side, so each one's "Sign-in messages"
+        // region repeats in a way one sign-in screen never does.
+        rules: [{ id: "landmark-unique", enabled: false }],
+      },
+    },
+  },
   render: () => (
     <div className="flex flex-wrap justify-center gap-8">
       {[320, 384].map((width) => (

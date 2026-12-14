@@ -2294,6 +2294,7 @@
         "scripts/quality/check-story-quality.ts",
         "scripts/quality/check-story-quality.test.mjs",
         "scripts/data/storybook-a11y-todo-baseline.json",
+        "scripts/data/storybook-a11y-scoped-rules.json",
         "vercel.json",
         ".github/actions/setup-js/action.yml",
         ".github/workflows/design.yml",
