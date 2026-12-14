@@ -217,15 +217,17 @@ export const PromptDismissed: Story = {
 };
 
 /**
- * Refused again on an iPhone after a dismissed prompt, while the setting still says Ask: Safari
- * keeps the refusal until the app is opened again, so the steps say to reopen it.
+ * Refused again on an iPhone after a dismissed prompt, in a Safari tab, while the setting still
+ * says Ask: Safari keeps the refusal until the page loads again, so the steps say to reload it,
+ * with the setting only as a fallback.
  */
 export const RefusedAgainIphone: Story = {
   beforeEach: withCamera("prompt", refused, { device: "iphone", turnOn: false }),
   play: async () => {
     await userEvent.click(await screen.findByRole("button", { name: "Try Again" }));
-    await expect(await screen.findByText(/swipe the app away/)).toBeVisible();
-    await expect(screen.queryByText(/Apps › Safari › Camera/)).not.toBeInTheDocument();
+    await expect(await screen.findByText("Reload this page.")).toBeVisible();
+    await expect(screen.getByText(/^Still off\?/)).toBeVisible();
+    await expect(screen.queryByText(/^Open Settings, then Apps/)).not.toBeInTheDocument();
     await expect(screen.queryByText(/opens by itself/)).not.toBeInTheDocument();
   },
 };

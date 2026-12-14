@@ -38,7 +38,7 @@ const isCameraEntry = () =>
 /**
  * Remembers, for this tab, that a camera prompt was dismissed. Safari then refuses the camera
  * unasked for as long as the page lives, in later openings too, while its setting still says Ask;
- * an app opened again starts a new session and is asked again.
+ * an app opened again starts a new session and is asked again. A camera that opens forgets it.
  */
 const PROMPT_DISMISSED_KEY = "gg:camera-prompt-dismissed";
 function markPromptDismissed(): void {
@@ -46,6 +46,13 @@ function markPromptDismissed(): void {
     sessionStorage.setItem(PROMPT_DISMISSED_KEY, "1");
   } catch {
     // Without storage, a later block shows the setting's steps.
+  }
+}
+function forgetPromptDismissed(): void {
+  try {
+    sessionStorage.removeItem(PROMPT_DISMISSED_KEY);
+  } catch {
+    // Nothing was kept, so there is nothing to forget.
   }
 }
 function wasPromptDismissed(): boolean {
@@ -191,8 +198,10 @@ export function CameraCapture({
       }
       if (signal.aborted) return stopCameraStream(stream);
       streamRef.current = stream;
-      // Allowed after all: a later refusal in this opening is a first one again.
+      // Allowed after all: a later refusal is a first one again, and a later block (a Deny set in
+      // Settings, say) is about the setting, not an old dismissal.
       declinedRef.current = false;
+      forgetPromptDismissed();
       // A camera that stops by itself (unplugged, or taken by another app) says so instead of
       // leaving the last picture frozen. Stopping it here does not count: that fires no `ended`.
       for (const track of stream.getVideoTracks()) {

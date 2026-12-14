@@ -301,9 +301,11 @@ describe("CameraInput", () => {
       expect.objectContaining({ reason: "dismissed_again" }),
       expect.anything()
     );
-    // An iPhone keeps the refusal until the app is reopened, so it gets those steps instead.
-    expect(screen.getByText(/swipe the app away/)).toBeInTheDocument();
-    expect(screen.queryByText(/Apps › Safari › Camera/)).not.toBeInTheDocument();
+    // An iPhone tab keeps the refusal until the page loads again, so it says to reload, with the
+    // setting only as a fallback, and promises nothing on return.
+    expect(screen.getByText("Reload this page.")).toBeInTheDocument();
+    expect(screen.getByText(/^Still off\?/)).toBeInTheDocument();
+    expect(screen.queryByText(/^Open Settings, then Apps/)).not.toBeInTheDocument();
     expect(
       screen.queryByText("Come back here and the camera opens by itself.")
     ).not.toBeInTheDocument();
@@ -340,30 +342,68 @@ describe("CameraInput", () => {
     await waitFor(() => expect(onFiles).toHaveBeenCalledTimes(2));
   });
 
-  it("gives an iPhone the steps to reopen the app when Safari refuses unasked after a Cancel", async () => {
+  it("gives an installed iPhone app the steps to reopen it when Safari refuses unasked after a Cancel", async () => {
     vi.spyOn(navigator, "userAgent", "get").mockReturnValue(
       "Mozilla/5.0 (iPhone; CPU iPhone OS 26_1 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148"
     );
+    Object.defineProperty(navigator, "standalone", { configurable: true, value: true });
+    try {
+      camera.permission = "prompt";
+      camera.open.mockRejectedValue(new DOMException("Refused", "NotAllowedError"));
+      const onFiles = vi.fn();
+      renderIntl(<CameraInput id="cam" accept="image/jpeg" surface="work" onFiles={onFiles} />);
+      act(() => void pressCamera("cam"));
+      expect(await screen.findByText("Camera not allowed yet")).toBeInTheDocument();
+
+      // Safari now reads the permission as denied, though the person never changed the setting.
+      camera.permission = "denied";
+      fireEvent.click(screen.getByRole("button", { name: "Try Again" }));
+      expect(await screen.findByText(/^Open the app switcher/)).toBeInTheDocument();
+      expect(screen.queryByText(/^Open Settings, then Apps/)).not.toBeInTheDocument();
+      fireEvent.click(screen.getByRole("button", { name: "Close" }));
+      await waitFor(() => expect(onFiles).toHaveBeenCalledWith([]));
+
+      // Safari keeps the refusal for the whole page, so opening the camera again still says reopen.
+      act(() => void pressCamera("cam"));
+      expect(await screen.findByText(/^Open the app switcher/)).toBeInTheDocument();
+      fireEvent.click(screen.getByRole("button", { name: "Close" }));
+      await waitFor(() => expect(onFiles).toHaveBeenCalledTimes(2));
+
+      // Once the camera opens, the dismissal is forgotten: a Deny set later in Settings gets the
+      // setting's steps, which are what can bring it back.
+      camera.permission = "granted";
+      camera.open.mockReset().mockResolvedValue({ getTracks: () => [], getVideoTracks: () => [] });
+      act(() => void pressCamera("cam"));
+      fireEvent.loadedData(await screen.findByLabelText("Camera preview"));
+      fireEvent.click(screen.getByRole("button", { name: "Close" }));
+      await waitFor(() => expect(onFiles).toHaveBeenCalledTimes(3));
+      camera.permission = "denied";
+      act(() => void pressCamera("cam"));
+      expect(await screen.findByText(/^Open Settings, then Apps/)).toBeInTheDocument();
+      expect(screen.queryByText(/^Open the app switcher/)).not.toBeInTheDocument();
+      fireEvent.click(screen.getByRole("button", { name: "Close" }));
+      await waitFor(() => expect(onFiles).toHaveBeenCalledTimes(4));
+    } finally {
+      Reflect.deleteProperty(navigator, "standalone");
+    }
+  });
+
+  it("keeps the settings steps elsewhere after a dismissal, with no promise that it reopens", async () => {
     camera.permission = "prompt";
     camera.open.mockRejectedValue(new DOMException("Refused", "NotAllowedError"));
     const onFiles = vi.fn();
     renderIntl(<CameraInput id="cam" accept="image/jpeg" surface="work" onFiles={onFiles} />);
     act(() => void pressCamera("cam"));
     expect(await screen.findByText("Camera not allowed yet")).toBeInTheDocument();
-
-    // Safari now reads the permission as denied, though the person never changed the setting.
-    camera.permission = "denied";
     fireEvent.click(screen.getByRole("button", { name: "Try Again" }));
-    expect(await screen.findByText(/swipe the app away/)).toBeInTheDocument();
-    expect(screen.queryByText(/Apps › Safari › Camera/)).not.toBeInTheDocument();
+
+    // On a computer the site setting does bring it back, but coming back does not retry now.
+    expect(await screen.findByText("Set Camera to Allow.")).toBeInTheDocument();
+    expect(
+      screen.queryByText("Come back here and the camera opens by itself.")
+    ).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Close" }));
     await waitFor(() => expect(onFiles).toHaveBeenCalledWith([]));
-
-    // Safari keeps the refusal for the whole page, so opening the camera again still says reopen.
-    act(() => void pressCamera("cam"));
-    expect(await screen.findByText(/swipe the app away/)).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Close" }));
-    await waitFor(() => expect(onFiles).toHaveBeenCalledTimes(2));
   });
 
   it("offers Chrome's Turn On where the browser has it, and opens the camera once allowed", async () => {

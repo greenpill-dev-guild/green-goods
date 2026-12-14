@@ -119,29 +119,47 @@ const SETTINGS_STEP_IDS: Record<SettingsDevice, readonly string[]> = {
   desktop: ["app.garden.camera.steps.desktop.open", "app.garden.camera.steps.desktop.allow"],
 };
 
+/** Opened from the Home Screen, not in a browser tab. iOS reports it on `navigator.standalone`. */
+function isInstalledApp(): boolean {
+  if (typeof window === "undefined") return false;
+  return (
+    (navigator as Navigator & { standalone?: boolean }).standalone === true ||
+    window.matchMedia?.("(display-mode: standalone)").matches === true
+  );
+}
+
 /**
- * An iPhone keeps a dismissed prompt's refusal until the app is opened again, while its Safari
- * setting still says Ask, so reopening is the way back there, not the setting.
+ * An iPhone keeps a dismissed prompt's refusal until the page loads again, while its Safari setting
+ * still says Ask, so the way back is to reopen the installed app, or to reload the page in a tab.
  */
-const IOS_REOPEN_STEP_IDS = [
-  "app.garden.camera.steps.ios.reopen",
-  "app.garden.camera.steps.ios.reopenAllow",
-] as const;
+const IOS_AFTER_DISMISSAL_STEP_IDS = {
+  installed: ["app.garden.camera.steps.ios.reopen", "app.garden.camera.steps.ios.reopenAllow"],
+  tab: ["app.garden.camera.steps.ios.reload", "app.garden.camera.steps.ios.reopenAllow"],
+} as const;
 
 /**
  * Where this device keeps the camera setting, as numbered rows whose number sits in the same
  * round chip as the notice's icon, then that the camera opens on return. After a dismissed prompt
- * an iPhone gets the steps to reopen the app instead, with no promise that it opens by itself.
+ * an iPhone gets the steps to reload instead, with the setting as a fallback; and since coming
+ * back does not retry then, no device promises that the camera opens by itself.
  */
 function SettingsSteps({ afterDismissal }: { afterDismissal: boolean }) {
   const { formatMessage } = useIntl();
   const site = typeof window === "undefined" ? "" : window.location.hostname;
   const device = settingsDevice();
-  const reopen = afterDismissal && device === "ios";
+  const reload = afterDismissal && device === "ios";
+  const stepIds = reload
+    ? IOS_AFTER_DISMISSAL_STEP_IDS[isInstalledApp() ? "installed" : "tab"]
+    : SETTINGS_STEP_IDS[device];
+  const footnoteId = reload
+    ? "app.garden.camera.steps.ios.stillOff"
+    : afterDismissal
+      ? null
+      : "app.garden.camera.steps.resume";
   return (
     <div className="mt-2 flex w-full flex-col gap-3">
       <ol className="flex flex-col gap-3 text-left">
-        {(reopen ? IOS_REOPEN_STEP_IDS : SETTINGS_STEP_IDS[device]).map((id, index) => (
+        {stepIds.map((id, index) => (
           <li key={id} className="flex gap-3">
             <span
               aria-hidden="true"
@@ -155,11 +173,9 @@ function SettingsSteps({ afterDismissal }: { afterDismissal: boolean }) {
           </li>
         ))}
       </ol>
-      {reopen ? null : (
-        <p className="type-meta text-static-white/72">
-          {formatMessage({ id: "app.garden.camera.steps.resume" })}
-        </p>
-      )}
+      {footnoteId ? (
+        <p className="type-meta text-static-white/72">{formatMessage({ id: footnoteId })}</p>
+      ) : null}
     </div>
   );
 }
