@@ -41,24 +41,28 @@ const isCameraEntry = () =>
  * an app opened again starts a new session and is asked again. A camera that opens forgets it.
  */
 const PROMPT_DISMISSED_KEY = "gg:camera-prompt-dismissed";
+// Without session storage nothing is remembered, and a block shows the setting's steps.
+const storageUnavailable = (error: unknown) =>
+  logger.warn("[Camera] Session storage is unavailable for the dismissed prompt", { error });
 function markPromptDismissed(): void {
   try {
     sessionStorage.setItem(PROMPT_DISMISSED_KEY, "1");
-  } catch {
-    // Without storage, a later block shows the setting's steps.
+  } catch (error) {
+    storageUnavailable(error);
   }
 }
 function forgetPromptDismissed(): void {
   try {
     sessionStorage.removeItem(PROMPT_DISMISSED_KEY);
-  } catch {
-    // Nothing was kept, so there is nothing to forget.
+  } catch (error) {
+    storageUnavailable(error);
   }
 }
 function wasPromptDismissed(): boolean {
   try {
     return sessionStorage.getItem(PROMPT_DISMISSED_KEY) === "1";
-  } catch {
+  } catch (error) {
+    storageUnavailable(error);
     return false;
   }
 }
@@ -381,6 +385,7 @@ export function CameraCapture({
               surface={surface}
               onTryAgain={retry}
               blockedAfterDismissal={phase === "blocked" && blockedAfterDismissal}
+              holdsPhotos={photos.length > 0}
             />
 
             {/* Top bar: how many photos so far, and the way out (which keeps them). */}

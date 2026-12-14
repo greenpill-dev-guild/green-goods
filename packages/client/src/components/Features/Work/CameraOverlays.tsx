@@ -141,15 +141,26 @@ const IOS_AFTER_DISMISSAL_STEP_IDS = {
  * Where this device keeps the camera setting, as numbered rows whose number sits in the same
  * round chip as the notice's icon, then that the camera opens on return. After a dismissed prompt
  * an iPhone gets the steps to reload instead, with the setting as a fallback; and since coming
- * back does not retry then, no device promises that the camera opens by itself.
+ * back does not retry then, no device promises that the camera opens by itself. Reloading drops
+ * the photos the camera still holds, so with any taken, closing the camera (which keeps them)
+ * comes first.
  */
-function SettingsSteps({ afterDismissal }: { afterDismissal: boolean }) {
+function SettingsSteps({
+  afterDismissal,
+  holdsPhotos,
+}: {
+  afterDismissal: boolean;
+  holdsPhotos: boolean;
+}) {
   const { formatMessage } = useIntl();
   const site = typeof window === "undefined" ? "" : window.location.hostname;
   const device = settingsDevice();
   const reload = afterDismissal && device === "ios";
-  const stepIds = reload
-    ? IOS_AFTER_DISMISSAL_STEP_IDS[isInstalledApp() ? "installed" : "tab"]
+  const stepIds: readonly string[] = reload
+    ? [
+        ...(holdsPhotos ? ["app.garden.camera.steps.ios.keepPhotos"] : []),
+        ...IOS_AFTER_DISMISSAL_STEP_IDS[isInstalledApp() ? "installed" : "tab"],
+      ]
     : SETTINGS_STEP_IDS[device];
   const footnoteId = reload
     ? "app.garden.camera.steps.ios.stillOff"
@@ -225,11 +236,14 @@ export function CameraPhaseNotice({
   onUsePhoneCamera,
   onTryAgain,
   blockedAfterDismissal = false,
+  holdsPhotos = false,
 }: {
   phase: CameraPhase;
   surface: PickerHandoffSurface;
   /** Blocked after a prompt was dismissed in this tab: the setting itself was never changed. */
   blockedAfterDismissal?: boolean;
+  /** Photos taken in this opening that the camera has not handed over yet. */
+  holdsPhotos?: boolean;
   onUsePhoneCamera: () => void;
   /** Opens the camera again; also what Chrome's Turn On button does once allowed. */
   onTryAgain: () => void;
@@ -287,7 +301,11 @@ export function CameraPhaseNotice({
       icon={<Icon className="h-6 w-6" aria-hidden="true" />}
       title={formatMessage({ id: title })}
       body={formatMessage({ id: body })}
-      steps={blocked && !turnOn ? <SettingsSteps afterDismissal={blockedAfterDismissal} /> : null}
+      steps={
+        blocked && !turnOn ? (
+          <SettingsSteps afterDismissal={blockedAfterDismissal} holdsPhotos={holdsPhotos} />
+        ) : null
+      }
     >
       {turnOn ? <TurnOnCamera surface={surface} onAllowed={onTryAgain} /> : null}
       {tryAgainFirst ? [tryAgainButton, phoneCameraButton] : [phoneCameraButton, tryAgainButton]}

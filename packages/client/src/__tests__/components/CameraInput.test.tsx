@@ -388,6 +388,33 @@ describe("CameraInput", () => {
     }
   });
 
+  it("tells an iPhone to close the camera before reloading while it still holds photos", async () => {
+    vi.spyOn(navigator, "userAgent", "get").mockReturnValue(
+      "Mozilla/5.0 (iPhone; CPU iPhone OS 26_1 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148"
+    );
+    const onFiles = vi.fn();
+    renderIntl(<CameraInput id="cam" accept="image/jpeg" surface="work" onFiles={onFiles} />);
+    act(() => void pressCamera("cam"));
+    fireEvent.loadedData(await screen.findByLabelText("Camera preview"));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Take Photo" })).toBeEnabled());
+    fireEvent.click(screen.getByRole("button", { name: "Take Photo" }));
+    await waitFor(() => expect(camera.capture).toHaveBeenCalledTimes(1));
+
+    // The camera stops, and the prompt is dismissed twice when it tries again.
+    act(() => camera.ended?.());
+    camera.permission = "prompt";
+    camera.open.mockRejectedValue(new DOMException("Refused", "NotAllowedError"));
+    fireEvent.click(await screen.findByRole("button", { name: "Try Again" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Try Again" }));
+
+    // Reloading would drop the photo the camera holds, so closing the camera (which keeps it) comes first.
+    const steps = await screen.findAllByRole("listitem");
+    expect(steps[0]).toHaveTextContent("Close the camera first, so your photos are kept.");
+    expect(steps[1]).toHaveTextContent("Reload this page.");
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    await waitFor(() => expect(onFiles).toHaveBeenCalledWith([camera.photo]));
+  });
+
   it("keeps the settings steps elsewhere after a dismissal, with no promise that it reopens", async () => {
     camera.permission = "prompt";
     camera.open.mockRejectedValue(new DOMException("Refused", "NotAllowedError"));

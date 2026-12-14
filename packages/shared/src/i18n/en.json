@@ -2944,6 +2944,7 @@
   "app.garden.camera.steps.android.phone": "Still off? In your phone's Settings: Apps › Chrome › Permissions › Camera › Allow.",
   "app.garden.camera.steps.ios.open": "Open Settings, then Apps › Safari › Camera. On older iPhones it's Settings › Safari › Camera.",
   "app.garden.camera.steps.ios.allow": "Choose Ask or Allow.",
+  "app.garden.camera.steps.ios.keepPhotos": "Close the camera first, so your photos are kept.",
   "app.garden.camera.steps.ios.reopen": "Open the app switcher, swipe Green Goods away, then open it again.",
   "app.garden.camera.steps.ios.reload": "Reload this page.",
   "app.garden.camera.steps.ios.reopenAllow": "Take a photo and choose Allow.",
