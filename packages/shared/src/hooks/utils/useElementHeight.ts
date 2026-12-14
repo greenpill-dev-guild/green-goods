@@ -31,7 +31,8 @@ export function useElementHeight<T extends HTMLElement = HTMLDivElement>(): [
  * What names a scroll region while it scrolls: the id of a visible title, a label
  * of its own, the first heading of the container a selector finds (a card), `"dialog"`
  * to take the name of the dialog it sits in, or `"own"` when the element already
- * carries a role and a name.
+ * carries a role and a name. `null` means the caller has no name to give, so the
+ * body never becomes a region.
  */
 export type ScrollRegionName =
   | { labelledBy: string }
@@ -48,6 +49,11 @@ export interface ScrollRegionProps {
   "aria-label"?: string;
   "data-scroll-region"?: "";
 }
+
+// Something the keyboard can already reach inside the body scrolls it into view,
+// so a body holding one needs no stop of its own (axe passes it too).
+const FOCUSABLE =
+  'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [contenteditable="true"], [tabindex]:not([tabindex="-1"])';
 
 function regionName(element: HTMLElement, name: ScrollRegionName): ScrollRegionProps | null {
   if (name === "own") return {};
@@ -75,7 +81,9 @@ function regionName(element: HTMLElement, name: ScrollRegionName): ScrollRegionP
  * body that fits stays out of the tab order, since a tab stop that does nothing
  * is noise (the accessibility guidance: no tabindex on static content). A body
  * with no name to take stays as it is: a focusable region without a name would
- * be announced as nothing.
+ * be announced as nothing. A body that already holds a focusable control needs
+ * no stop either: tabbing to the control scrolls it into view, and a stop before
+ * every field would only lengthen the tab order.
  *
  * Returns a callback ref and the attributes to spread on the same element. The
  * body, its direct children and any change in its subtree are watched, so content
@@ -83,7 +91,7 @@ function regionName(element: HTMLElement, name: ScrollRegionName): ScrollRegionP
  * `[data-scroll-region]:focus-visible` in the shared theme.
  */
 export function useScrollRegionFocus<T extends HTMLElement = HTMLDivElement>(
-  name: ScrollRegionName
+  name: ScrollRegionName | null
 ): [(element: T | null) => (() => void) | undefined, ScrollRegionProps] {
   const [region, setRegion] = useState<ScrollRegionProps | null>(null);
   // The name as a string, so a caller's inline object does not remeasure every render.
@@ -91,7 +99,7 @@ export function useScrollRegionFocus<T extends HTMLElement = HTMLDivElement>(
   const measure = useCallback(
     (element: T | null) => {
       if (!element) return;
-      const resolved: ScrollRegionName =
+      const resolved: ScrollRegionName | null =
         nameKey === "dialog" || nameKey === "own" ? nameKey : JSON.parse(nameKey);
       const check = () => {
         // Only a scroll container counts: content spilling out of a visible-overflow
@@ -100,7 +108,10 @@ export function useScrollRegionFocus<T extends HTMLElement = HTMLDivElement>(
         const overflows =
           (/auto|scroll/.test(overflowY) && element.scrollHeight > element.clientHeight + 1) ||
           (/auto|scroll/.test(overflowX) && element.scrollWidth > element.clientWidth + 1);
-        const named = overflows ? regionName(element, resolved) : null;
+        const named =
+          overflows && resolved && !element.querySelector(FOCUSABLE)
+            ? regionName(element, resolved)
+            : null;
         setRegion((current) =>
           JSON.stringify(current) === JSON.stringify(named) ? current : named
         );

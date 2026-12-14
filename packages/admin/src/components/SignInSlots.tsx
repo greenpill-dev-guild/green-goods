@@ -29,7 +29,7 @@ export function SignInSlots({
 }) {
   // A message too long for the zone scrolls; the keyboard reaches it only then.
   const [measureFeedback, feedbackRegion] = useScrollRegionFocus(
-    feedbackLabel ? { label: feedbackLabel } : "own"
+    feedbackLabel ? { label: feedbackLabel } : null
   );
   return (
     <form

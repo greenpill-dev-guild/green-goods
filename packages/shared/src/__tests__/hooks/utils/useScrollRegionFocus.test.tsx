@@ -1,6 +1,7 @@
 /** @vitest-environment happy-dom */
 
 import { act, render, screen } from "@testing-library/react";
+import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { type ScrollRegionName, useScrollRegionFocus } from "../../../hooks/utils/useElementHeight";
 
@@ -9,11 +10,21 @@ import { type ScrollRegionName, useScrollRegionFocus } from "../../../hooks/util
 let contentHeight = 0;
 const resizeCallbacks: Array<() => void> = [];
 
-function Body({ name, overflow = "auto" }: { name: ScrollRegionName; overflow?: string }) {
+function Body({
+  name,
+  overflow = "auto",
+  testId = "body",
+  children = <p>Line one</p>,
+}: {
+  name: ScrollRegionName | null;
+  overflow?: "auto" | "visible";
+  testId?: string;
+  children?: ReactNode;
+}) {
   const [measure, region] = useScrollRegionFocus(name);
   return (
-    <div {...region} ref={measure} data-testid="body" style={{ overflowY: overflow }}>
-      <p>Line one</p>
+    <div {...region} ref={measure} data-testid={testId} style={{ overflowY: overflow }}>
+      {children}
     </div>
   );
 }
@@ -95,9 +106,9 @@ describe("useScrollRegionFocus", () => {
     contentHeight = 400;
     render(
       <>
-        <section data-component="AdminCard">
+        <section data-admin-card="" data-component="PoolClaimsCard">
           <h3>Supporters</h3>
-          <Body name={{ headingOf: '[data-component="AdminCard"]' }} />
+          <Body name={{ headingOf: "[data-admin-card]" }} />
         </section>
         <OwnNamedList />
       </>
@@ -106,10 +117,20 @@ describe("useScrollRegionFocus", () => {
     expect(screen.getByRole("group", { name: "Members to add" })).toHaveAttribute("tabindex", "0");
   });
 
-  it("ignores content spilling out of a box that does not scroll", () => {
+  it("adds no stop to a box that does not scroll, holds a control, or has no name", () => {
     contentHeight = 400;
-    render(<Body name={{ label: "Draft notes" }} overflow="visible" />);
-    expect(screen.getByTestId("body")).not.toHaveAttribute("tabindex");
+    render(
+      <>
+        <Body name={{ label: "Draft notes" }} overflow="visible" testId="visible" />
+        <Body name={{ label: "Members" }} testId="with-control">
+          <button type="button">Remove Rosa</button>
+        </Body>
+        <Body name={null} testId="unnamed" />
+      </>
+    );
+    for (const id of ["visible", "with-control", "unnamed"]) {
+      expect(screen.getByTestId(id)).not.toHaveAttribute("tabindex");
+    }
   });
 });
 

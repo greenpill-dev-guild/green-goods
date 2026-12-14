@@ -103,6 +103,7 @@ export function AdminCard({
   return (
     <div
       data-component="AdminCard"
+      data-admin-card=""
       data-scrollable={scrollable ? "true" : undefined}
       className={cn(
         "relative",
@@ -166,7 +167,9 @@ export function AdminCardBody({ scrollable = false, className, ...props }: Admin
   // the keyboard can reach it; a caller's own label wins.
   const label = props["aria-label"];
   const [measureBody, bodyRegion] = useScrollRegionFocus(
-    label ? { label } : { headingOf: '[data-component="AdminCard"]' }
+    // Callers may replace the card's data-component, so the heading lookup keys on
+    // a marker they never pass.
+    label ? { label } : { headingOf: "[data-admin-card]" }
   );
   return (
     <div

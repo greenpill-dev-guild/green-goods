@@ -94,7 +94,7 @@ export const SplashScaffold: FC<SplashScaffoldProps> = ({
   const logoRef = useRef<HTMLImageElement>(null);
   // A message too long for the zone scrolls; the keyboard reaches it only then.
   const [measureMessage, messageRegion] = useScrollRegionFocus(
-    messageLabel ? { label: messageLabel } : "own"
+    messageLabel ? { label: messageLabel } : null
   );
 
   // A breath starts on the page's clock, as the loading screen's does, so a

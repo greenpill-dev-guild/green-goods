@@ -716,7 +716,7 @@ describe("PwaSheet", () => {
     ).toHaveAttribute("data-component", "SheetActions");
   });
 
-  it("names its scrolling body after the title and gives it a tab stop", () => {
+  it("names its scrolling body after the title, unless the caller names the body", () => {
     // happy-dom does no layout and loads no stylesheet: a body 100px tall
     // holding 400px of content, scrolling as the shared sheet CSS makes it.
     const client = vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(100);
@@ -728,18 +728,37 @@ describe("PwaSheet", () => {
         ? ({ ...computed, overflowX: "hidden", overflowY: "auto" } as CSSStyleDeclaration)
         : computed;
     });
-    render(
-      <PwaSheet open onClose={vi.fn()} title="Review a long work draft" closeLabel="Close">
-        <p>Fourteen sections of review</p>
-      </PwaSheet>
-    );
-    const body = screen.getByTestId("pwa-sheet").querySelector<HTMLElement>('[data-slot="body"]');
-    expect(body).toHaveAttribute("role", "region");
-    expect(body).toHaveAttribute("tabindex", "0");
-    const labelId = body?.getAttribute("aria-labelledby") ?? "";
-    expect(document.getElementById(labelId)).toHaveTextContent("Review a long work draft");
-    client.mockRestore();
-    scroll.mockRestore();
-    style.mockRestore();
+    const sheetBody = () =>
+      screen.getByTestId("pwa-sheet").querySelector<HTMLElement>('[data-slot="body"]');
+    try {
+      const { unmount } = render(
+        <PwaSheet open onClose={vi.fn()} title="Review a long work draft" closeLabel="Close">
+          <p>Fourteen sections of review</p>
+        </PwaSheet>
+      );
+      expect(sheetBody()).toHaveAttribute("role", "region");
+      expect(sheetBody()).toHaveAttribute("tabindex", "0");
+      const labelId = sheetBody()?.getAttribute("aria-labelledby") ?? "";
+      expect(document.getElementById(labelId)).toHaveTextContent("Review a long work draft");
+      unmount();
+
+      render(
+        <PwaSheet
+          open
+          onClose={vi.fn()}
+          title="Add proof"
+          closeLabel="Close"
+          bodyProps={{ tabIndex: 0, role: "region", "aria-label": "Proof for this work" }}
+        >
+          <p>Fourteen photos</p>
+        </PwaSheet>
+      );
+      expect(sheetBody()).not.toHaveAttribute("aria-labelledby");
+      expect(sheetBody()).toHaveAttribute("aria-label", "Proof for this work");
+    } finally {
+      client.mockRestore();
+      scroll.mockRestore();
+      style.mockRestore();
+    }
   });
 });

@@ -225,8 +225,14 @@ export function PwaSheet({
   const overlayRef = useRef<HTMLDivElement>(null);
   const dragDimRef = useRef<HTMLDivElement>(null);
   const titleId = useId();
-  // The shared body takes the title as its name while it scrolls.
-  const [measureBody, bodyRegion] = useScrollRegionFocus({ labelledBy: titleId });
+  // The shared body takes the title as its name while it scrolls, unless the caller
+  // gives the body a role or a name of its own (a tab panel, a labelled region).
+  const callerNamesBody = Boolean(
+    bodyProps?.role || bodyProps?.["aria-label"] || bodyProps?.["aria-labelledby"]
+  );
+  const [measureBody, bodyRegion] = useScrollRegionFocus(
+    callerNamesBody ? null : { labelledBy: titleId }
+  );
   const descriptionId = useId();
   const hasHeader = title !== undefined && title !== null;
   const hasBody = Children.toArray(children).length > 0;
