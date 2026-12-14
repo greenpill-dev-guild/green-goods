@@ -10,7 +10,7 @@ generator: scripts/quality/check-ontology.mjs
 generated_from:
   - packages/shared/src/ontology/green-goods-ontology.json
   - packages/shared/src/ontology/green-goods-projections.json
-source_digest: "sha256:c3948c013687a3b4da9bd15de0f359559d1f1d0be1cb8fe7cd8c6d3204fb3199"
+source_digest: "sha256:d55183c1d6ba48a53b3a4ee494620db9ebbaa21ecb1e72bccb45221981fbccca"
 source_of_truth:
   - packages/shared/src/ontology/green-goods-ontology.json
   - packages/shared/src/ontology/green-goods-projections.json
@@ -173,6 +173,22 @@ The loop and the season, in the words of the public 2026 brief. Each step names 
 - **Gardener**: Take up, Work
 - **Community Member**: Confirm
 - **Funder**: Report and fund
+
+## Outside matches for entities
+
+Pointers from protocol entities to terms in other vocabularies. A match is never a claim of conformance.
+
+| Entity | Outside matches |
+|---|---|
+| **Garden** | W3C Organization Ontology Organization (close) · Weave Initiative (close) |
+| **Action** | Bioregional Knowledge Commons ontology Practice (related) |
+| **Work** | PROV-O Activity (close) · schema.org Action (close) |
+| **Work Approval** | schema.org Review (close) |
+| **Attestation** | PROV-O Entity (broad) |
+| **Hat** | W3C Organization Ontology Role (close) |
+| **Season** | schema.org Event (broad) |
+| **Need** | Weave Need (close) |
+| **Commitment** | Weave Offer (related) |
 
 ## Relationship families
 

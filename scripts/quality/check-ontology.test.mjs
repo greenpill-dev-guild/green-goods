@@ -1399,6 +1399,36 @@ test("the reference and agent manifest carry the relationship families", () => {
   assert.deepEqual(manifest.relationship_families, ontology.relationship_families);
 });
 
+test("an entity's outside matches are pointers checked like a declared term's, and change no other check", () => {
+  const withMatches = (matches) =>
+    withDeclaredTerms((ontology) => {
+      ontology.entities[0].outside_matches = matches;
+    });
+  const valid = withMatches([{ vocabulary: "schema-org", term: "Organization", match: "close" }]);
+  assert.deepEqual(checkSidecarIntegrity(valid, () => true), checkSidecarIntegrity(withDeclaredTerms(), () => true));
+  assert.deepEqual(
+    checkSidecarIntegrity(withMatches([{ vocabulary: "foaf", term: "", match: "same" }]), () => true).filter((error) =>
+      error.startsWith("entity garden:")
+    ),
+    [
+      'entity garden: outside match vocabulary "foaf" is not a declared outside vocabulary',
+      "entity garden: outside match needs a term",
+      'entity garden: outside match "same" must be one of exact, close, broad, narrow, related',
+    ]
+  );
+  assert.deepEqual(
+    checkSidecarIntegrity(withMatches({ term: "Organization" }), () => true).filter((error) => error.startsWith("entity garden:")),
+    ["entity garden: outside_matches must be a list"]
+  );
+
+  const reference = renderOntologyMdx(valid, miniProjections);
+  assert.match(reference, /^## Outside matches for entities$/m);
+  assert.match(reference, /\| \*\*Garden\*\* \| schema\.org Organization \(close\) \|/);
+  assert.equal(renderOntologyMdx(withDeclaredTerms(), miniProjections).includes("## Outside matches for entities"), false);
+  const garden = JSON.parse(renderAgentManifest(valid, miniProjections)).terms.find((term) => term.ref === "entity:garden");
+  assert.deepEqual(garden.outside_matches, [{ vocabulary: "schema-org", term: "Organization", match: "close" }]);
+});
+
 test("relation kinds name the record types they link, and the manifest carries them with the integrations", () => {
   const kind = (id, from, to) => ({ id, display: id, semantic_status: "proposed", definition: `${id} link.`, from, to });
   const valid = withDeclaredTerms((ontology) => {

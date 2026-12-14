@@ -1226,18 +1226,26 @@ function checkDeclaredTerms(ontology, errors) {
       }
     }
 
-    if (term.outside_matches !== undefined && !Array.isArray(term.outside_matches)) {
-      errors.push(`${label}: outside_matches must be a list`);
+    checkOutsideMatches(label, term.outside_matches, outsideIds, errors);
+  }
+}
+
+// An outside match points at a term in a declared outside vocabulary. It is a pointer, never a
+// claim of conformance, and it changes no other check on the record that carries it.
+function checkOutsideMatches(label, matches, outsideIds, errors) {
+  if (matches === undefined) return;
+  if (!Array.isArray(matches)) {
+    errors.push(`${label}: outside_matches must be a list`);
+    return;
+  }
+  for (const match of matches) {
+    const { vocabulary, term, match: strength } = match ?? {};
+    if (!outsideIds.has(vocabulary)) {
+      errors.push(`${label}: outside match vocabulary "${vocabulary}" is not a declared outside vocabulary`);
     }
-    for (const match of Array.isArray(term.outside_matches) ? term.outside_matches : []) {
-      const { vocabulary, term: matchTerm, match: strength } = match ?? {};
-      if (!outsideIds.has(vocabulary)) {
-        errors.push(`${label}: outside match vocabulary "${vocabulary}" is not a declared outside vocabulary`);
-      }
-      if (typeof matchTerm !== "string" || !matchTerm.trim()) errors.push(`${label}: outside match needs a term`);
-      if (!OUTSIDE_MATCH_KINDS.includes(strength)) {
-        errors.push(`${label}: outside match "${strength}" must be one of ${OUTSIDE_MATCH_KINDS.join(", ")}`);
-      }
+    if (typeof term !== "string" || !term.trim()) errors.push(`${label}: outside match needs a term`);
+    if (!OUTSIDE_MATCH_KINDS.includes(strength)) {
+      errors.push(`${label}: outside match "${strength}" must be one of ${OUTSIDE_MATCH_KINDS.join(", ")}`);
     }
   }
 }
@@ -1460,6 +1468,8 @@ export function checkSidecarIntegrity(ontology, fileExists) {
     }
   }
   checkDeclaredTerms(ontology, errors);
+  const outsideIds = new Set((ontology.outside_vocabularies ?? []).map((vocabulary) => vocabulary.id));
+  for (const entity of ontology.entities) checkOutsideMatches(`entity ${entity.id}`, entity.outside_matches, outsideIds, errors);
   checkRelationshipFamilies(ontology, errors);
   checkLoop(ontology, errors);
   checkRelationKinds(ontology, errors);

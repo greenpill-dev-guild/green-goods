@@ -108,6 +108,9 @@ structure, record, work and promises, and value and recognition. Every entity re
 in exactly one family and keeps its own name; the gate fails on a kind with no family, a kind in two,
 or a family naming a kind no entity uses. The knowledge graph's relation kinds keep their own list.
 
+An entity may carry `outside_matches` in the shape declared terms use, checked by the same rules.
+A match is a pointer to another vocabulary and changes no other check on the entity.
+
 The `loop` section holds the four steps and seven season steps in the words of the public brief.
 Each step names the entities it touches and each season step names the personas or declared roles
 that act in it; the gate checks every id. Every label the query seam resolves (ref, id, display

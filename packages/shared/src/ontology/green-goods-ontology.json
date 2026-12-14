@@ -206,6 +206,10 @@
         }
       ],
       "semantic_status": "canonical",
+      "outside_matches": [
+        { "vocabulary": "w3c-org", "term": "Organization", "match": "close" },
+        { "vocabulary": "weave", "term": "Initiative", "match": "close" }
+      ],
       "surfaces": ["admin", "client", "agent", "public", "docs"]
     },
     {
@@ -239,6 +243,7 @@
         }
       ],
       "semantic_status": "canonical",
+      "outside_matches": [{ "vocabulary": "bkc", "term": "Practice", "match": "related" }],
       "surfaces": ["admin", "client", "agent", "public", "docs"]
     },
     {
@@ -273,6 +278,10 @@
         }
       ],
       "semantic_status": "canonical",
+      "outside_matches": [
+        { "vocabulary": "prov-o", "term": "Activity", "match": "close" },
+        { "vocabulary": "schema-org", "term": "Action", "match": "close" }
+      ],
       "surfaces": ["admin", "client", "agent", "public", "docs"]
     },
     {
@@ -312,6 +321,7 @@
         }
       ],
       "semantic_status": "canonical",
+      "outside_matches": [{ "vocabulary": "schema-org", "term": "Review", "match": "close" }],
       "surfaces": ["admin", "client", "public", "docs"]
     },
     {
@@ -477,6 +487,7 @@
         }
       ],
       "semantic_status": "canonical",
+      "outside_matches": [{ "vocabulary": "prov-o", "term": "Entity", "match": "broad" }],
       "surfaces": ["admin", "client", "public", "docs"]
     },
     {
@@ -514,6 +525,7 @@
         }
       ],
       "semantic_status": "canonical",
+      "outside_matches": [{ "vocabulary": "w3c-org", "term": "Role", "match": "close" }],
       "surfaces": ["admin", "client", "public", "docs"]
     },
     {
@@ -548,6 +560,7 @@
         }
       ],
       "semantic_status": "canonical",
+      "outside_matches": [{ "vocabulary": "schema-org", "term": "Event", "match": "broad" }],
       "surfaces": ["admin", "client", "agent", "public", "docs"]
     },
     {
@@ -573,6 +586,7 @@
         }
       ],
       "semantic_status": "canonical",
+      "outside_matches": [{ "vocabulary": "weave", "term": "Need", "match": "close" }],
       "surfaces": ["admin", "client", "public", "docs"]
     },
     {
@@ -768,6 +782,7 @@
         }
       ],
       "semantic_status": "canonical",
+      "outside_matches": [{ "vocabulary": "weave", "term": "Offer", "match": "related" }],
       "surfaces": ["admin", "client", "docs"]
     },
     {
@@ -1061,6 +1076,11 @@
     }
   ],
   "outside_vocabularies": [
+    {
+      "id": "prov-o",
+      "display": "PROV-O",
+      "url": "https://www.w3.org/TR/prov-o/"
+    },
     {
       "id": "schema-org",
       "display": "schema.org",

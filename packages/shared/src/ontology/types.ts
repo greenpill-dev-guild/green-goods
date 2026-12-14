@@ -113,6 +113,8 @@ export interface OntologyEntity {
   indexer_note?: string;
   note?: string;
   relationships?: EntityRelationship[];
+  /** Pointers to terms in other vocabularies; never a claim of conformance. */
+  outside_matches?: OntologyOutsideMatch[];
   surfaces: OntologySurface[];
 }
 

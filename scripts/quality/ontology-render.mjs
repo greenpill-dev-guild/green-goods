@@ -267,6 +267,26 @@ function renderLoop(ontology) {
   return lines;
 }
 
+function renderEntityOutsideMatches(ontology) {
+  const matched = ontology.entities.filter((entity) => entity.outside_matches?.length);
+  if (matched.length === 0) return [];
+  const vocabularyNames = new Map((ontology.outside_vocabularies ?? []).map((vocabulary) => [vocabulary.id, vocabulary.display]));
+  const lines = ["## Outside matches for entities", ""];
+  lines.push(
+    prose("Pointers from protocol entities to terms in other vocabularies. A match is never a claim of conformance."),
+    ""
+  );
+  lines.push("| Entity | Outside matches |", "|---|---|");
+  for (const entity of matched) {
+    const matches = entity.outside_matches
+      .map((match) => `${vocabularyNames.get(match.vocabulary) ?? match.vocabulary} ${match.term} (${match.match})`)
+      .join(" · ");
+    lines.push(`| **${esc(entity.display)}** | ${esc(matches)} |`);
+  }
+  lines.push("");
+  return lines;
+}
+
 function renderRelationshipFamilies(ontology) {
   const families = ontology.relationship_families ?? [];
   if (families.length === 0) return [];
@@ -407,6 +427,7 @@ export function renderOntologyMdx(ontology, projections) {
   }
   lines.push(...renderDeclaredTerms(ontology));
   lines.push(...renderLoop(ontology));
+  lines.push(...renderEntityOutsideMatches(ontology));
   lines.push(...renderRelationshipFamilies(ontology));
   lines.push(...renderRelationKinds(ontology));
   lines.push("## Language policy");
@@ -791,6 +812,7 @@ export function renderAgentManifest(ontology, projections) {
       surfaces: entity.surfaces,
       ...humanFields(ref),
       relationships: entity.relationships ?? [],
+      ...(entity.outside_matches ? { outside_matches: entity.outside_matches } : {}),
       maturity: capabilityByRef.get(ref),
       safe_claims: claimsByRef.get(ref) ?? [],
     });
