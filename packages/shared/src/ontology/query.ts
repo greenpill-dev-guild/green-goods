@@ -48,7 +48,7 @@ export function getOntologyRelationships(query: string): readonly EntityRelation
   return getOntologyTerm(query)?.relationships ?? [];
 }
 
-/** Product surfaces this term may appear on. Empty when the term is unknown. */
+/** Product surfaces this term may appear on. Empty when the term is unknown or declared (no code behind it). */
 export function getOntologySurfaces(query: string): readonly OntologySurface[] {
   return getOntologyTerm(query)?.surfaces ?? [];
 }

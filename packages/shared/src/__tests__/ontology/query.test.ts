@@ -18,6 +18,7 @@ describe("ontology query seam", () => {
     expect(getOntologyTerm("entity:work")?.canonical).toBe("Work");
     expect(getOntologyTerm("Impact Certificate")?.id).toBe("hypercert");
     expect(getOntologyTerm("not-a-term")).toBeUndefined();
+    expect(getOntologyTerm("My garden roles")?.ref).toBe("declared:app-member-roles");
   });
 
   it("tells an agent which surfaces a term belongs on", () => {
@@ -28,6 +29,7 @@ describe("ontology query seam", () => {
     expect(getOntologySurfaces("Commitment")).toEqual(["admin", "client", "docs"]);
     expect(getOntologySurfaces("Commitment Contributor")).toEqual(["admin", "client", "docs"]);
     expect(getOntologySurfaces("not-a-term")).toEqual([]);
+    expect(getOntologySurfaces("Story")).toEqual([]);
   });
 
   it("keeps protocol deployment separate from product availability", () => {
