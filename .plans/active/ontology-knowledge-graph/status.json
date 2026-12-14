@@ -4,13 +4,13 @@
     "slug": "ontology-knowledge-graph",
     "title": "One Ontology and Knowledge Graph for Green Goods",
     "kind": "feature",
-    "stage": "ideas"
+    "stage": "active"
   },
   "workflow": {
-    "overall_status": "idea",
+    "overall_status": "active",
     "priority": "p2",
     "created_at": "2026-12-12T02:40:41.000Z",
-    "updated_at": "2026-12-12T03:20:00.000Z"
+    "updated_at": "2026-12-14T03:30:00.000Z"
   },
   "links": {
     "brief": "brief.md",
@@ -43,7 +43,7 @@
     "status.json is authoritative; set a concrete <type>/<work-description> branch only when work begins.",
     "Use targeted bun run test or bun run test as the iterative gate for the touched surface; coverage is scheduled or pre-merge evidence.",
     ".plans/ is the durable repo truth; any tool-local or .claude/agent-memory surface stays environment-local until freshness and ownership rules exist.",
-    "Planning only as of 2026-12-12. Phases 2 and 3 (the private seed and the explorer) land outside this repository and have no lane here; plan.todo.md tracks them.",
+    "Phases 1a, 2 and 3 were built on 12 December 2026; phases 2 and 3 (the private seed and the explorer) land outside this repository and have no lane here; plan.todo.md tracks them.",
     "Tracking (spec.md D22): Linear project P-PRD-40 with one issue per phase: PRD-1742 (phase 1a), PRD-1743 (phase 2), PRD-1745 (phase 3), PRD-1744 (phase 1b). Only phase 1a maps to a lane here."
   ],
   "lanes": {
@@ -56,8 +56,14 @@
       "tdd": {
         "mode": "not_applicable",
         "status": "pending",
-        "red": { "command": "", "evidence": "" },
-        "green": { "command": "", "evidence": "" },
+        "red": {
+          "command": "",
+          "evidence": ""
+        },
+        "green": {
+          "command": "",
+          "evidence": ""
+        },
         "note": "No product UI changes. The explorer is a private static page outside this repository."
       },
       "skill_tags": ["ui", "frontend-design", "react"]
@@ -92,8 +98,14 @@
       "tdd": {
         "mode": "not_applicable",
         "status": "pending",
-        "red": { "command": "", "evidence": "" },
-        "green": { "command": "", "evidence": "" },
+        "red": {
+          "command": "",
+          "evidence": ""
+        },
+        "green": {
+          "command": "",
+          "evidence": ""
+        },
         "note": "No contract changes are in scope."
       },
       "skill_tags": ["contracts"]
@@ -127,6 +139,22 @@
       "status": "linear_recorded",
       "branch": null,
       "note": "Recorded the Linear project and the phase 1a issue by hand, in the shape record-linear writes. The tool could not take its lock in this checkout (EACCES on mkdir)."
+    },
+    {
+      "timestamp": "2026-12-14T03:22:10.445Z",
+      "actor": "human",
+      "lane": "system",
+      "status": "moved_to_active",
+      "branch": null,
+      "note": "Moved feature hub from ideas to active"
+    },
+    {
+      "timestamp": "2026-12-14T03:30:00.000Z",
+      "actor": "claude",
+      "lane": "system",
+      "status": "linear_recorded",
+      "branch": "claude/ontology-vocabulary-8589c4",
+      "note": "Definitions pass with the maintainer: all 31 declared terms and 14 relation kinds canonical (spec D40 to D44). Linear: PRD-1742 In Progress; PRD-1743 and PRD-1745 Done on the maintainer's call, each with a comment naming the check. The manifest's parent tracker was not created: D22 chose a project with one issue per phase."
     }
   ]
 }

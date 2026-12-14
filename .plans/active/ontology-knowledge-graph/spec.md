@@ -1,9 +1,10 @@
 # One Ontology and Knowledge Graph for Green Goods Spec
 
-**State as of 11 December 2026:** agreed in a planning conversation with the maintainer, who then
-settled every open item in a round of questions the same day. Nothing here is implemented. The
-[decision log](#decision-log) separates what the maintainer decided from the details proposed
-under those decisions.
+**State as of 13 December 2026:** agreed in a planning conversation with the maintainer on 11
+December, who settled every open item in a round of questions the same day. Phase 1a, the private
+seed and the explorer were built on 12 December. On 13 December the maintainer approved the wording
+of every declared term and settled O1. The [decision log](#decision-log) separates what the
+maintainer decided from the details still proposed under those decisions.
 
 ## Summary
 
@@ -54,7 +55,7 @@ lens shares, with the brief's words first (D28).
 | Step | Season steps | Who acts | Existing sidecar entities |
 |---|---|---|---|
 | Needs | Assess | Stewards and evaluators assess; community members name needs | `assessment`, `need` |
-| Promise | Open, Take up | Stewards open the season; gardeners and members take up | `commitment-pool`, `commitment-cycle`, `commitment` |
+| Promise | Open, Take up | Stewards open the season; gardeners and garden members take up, as themselves or for their garden (D42) | `commitment-pool`, `commitment-cycle`, `commitment` |
 | Work | Work, Review | Gardeners record; stewards review | `action`, `work`, `work-approval` |
 | Support | Confirm, Report and fund | The person served confirms; funders fund | `cookie-jar`, `vault`, `hypercert` |
 
@@ -125,15 +126,16 @@ Corrections the sources forced on earlier drafts of this table:
 
 ### Definitions set on 11 December 2026
 
-These terms had no definition in any source read for this plan. The maintainer chose each one; the
-exact wording is still a proposal (P2).
+These terms had no definition in any source read for this plan. The maintainer chose each one on
+11 December and approved the wording below on 13 December 2026 (D40). The sidecar holds the
+approved text of all 31 declared terms.
 
 | Term | Definition |
 |---|---|
 | Garden member | Anyone holding any of the six roles in a garden. |
 | Story | Any account a garden or Green Goods publishes about its work. It is flagged record-backed when every number and claim traces to approved work or an assessment. |
-| Relationship | A tie between Green Goods, or someone on the team, and an outside person or organization, with a status the maintainer confirms and the date it was last checked. |
-| Brand asset | Anything that fixes how Green Goods, a garden or a partner presents itself: name and wordmark, voice rules, colours and type, imagery, sound and music themes, and templates. |
+| Relationship | A tie between Green Goods, or someone on the team, and an outside person or organization, with a stage and a closeness the maintainer sets and the date it was last checked. |
+| Brand asset | Anything that fixes how Green Goods, a garden or a partner presents itself: name and wordmark, voice rules, colors and type, imagery, sound and music themes, and templates. |
 | Onboarding stage | Two lists: where a garden is in getting started, and where a person is in getting set up. |
 | Layer | Where a record lives and travels: on the community's devices, over a shared protocol, or on a public chain. It says nothing about who may read the record. |
 
@@ -221,7 +223,9 @@ Borrow before inventing. An outside match is a pointer, never a claim of conform
 ### Decided by the maintainer
 
 D1 to D10 came from the planning conversation. D11 to D39 are the option the maintainer chose for
-each question on 11 December 2026.
+each question on 11 December 2026. The 12 December decisions are rows 10 to 12 of the
+[plan's decision log](plan.todo.md#decision-log). D40 to D46 came from the definitions pass on 13
+December 2026.
 
 | # | Decision | When |
 |---|---|---|
@@ -264,11 +268,20 @@ each question on 11 December 2026.
 | D37 | The explorer is built with one small graph library. | 11 Dec 2026 |
 | D38 | "Lens" means the five team views. | 11 Dec 2026 |
 | D39 | The first implementation session covers the vocabulary, the seed and the explorer. | 11 Dec 2026 |
+| D40 | The wording of all 31 declared terms is approved, so each is canonical. Nine changed in the pass: "Team member" is labelled "Green Goods team member" so it is not read as a promise's contributing team; Partner adds "or with a garden" to agree with Partnership; Organization adds "an association"; Relationship stage and Closeness say an agent may propose them, marked with their evidence, and only the maintainer's value confirms them; Methodology says an action can be measured under one and an assessment can name one, and that no on-chain record carries one yet; Meeting says "next steps", not the protocol's "actions"; Source names the Green Goods code repository; and the app's four-role list is renamed (D41). No id changed. | 13 Dec 2026 |
+| D41 | The app's four-role list (owner, steward, evaluator, gardener) is named "My garden roles": the roles that make a garden one of a person's own in the app. Its id stays `app-member-roles`. | 13 Dec 2026 |
+| D42 | The Take up season step keeps the brief's words: gardeners and garden members take up promises, as themselves or for their garden. | 13 Dec 2026 |
+| D43 | Declared terms are stored as row 8 of the plan's decision log describes (P12). | 13 Dec 2026 |
+| D44 | The 14 relation kinds and the integrations list in the agent manifest are confirmed (plan row 9), and the kinds are canonical as worded. | 13 Dec 2026 |
+| D45 | The hub moves from `ideas` to `active`. | 13 Dec 2026 |
+| D46 | The private seed (PRD-1743) and the explorer (PRD-1745) are Done in Linear; each issue's done line is met. | 13 Dec 2026 |
 
 ### Proposed details under those decisions
 
 Each was written in the text of the option the maintainer chose, or follows from it. None was put
-to the maintainer as its own question, so each stays a proposal until confirmed.
+to the maintainer as its own question, so each stays a proposal until confirmed. Settled since: P1
+by D41; P2 by D40; P3 replaced by plan decision 10 (O2); P4's garden list and P5 by D40, with the
+person list still private; P10 by the library approval (O3); P12 by D43.
 
 | # | Under | Proposal |
 |---|---|---|
@@ -295,10 +308,12 @@ to the maintainer as its own question, so each stays a proposal until confirmed.
 
 | # | Question | Whose |
 |---|---|---|
-| O1 | The name for the app's narrower four-role list (P1). | Maintainer |
-| O2 | The relationship status values (P3). | Maintainer |
-| O3 | Which graph library the explorer uses (D37, P10). | Maintainer |
 | O4 | When the knowledge agent moves from reading to drafting (D18). | Maintainer |
+
+Settled: O1, the name for the app's four-role list, on 13 December 2026 (D41). O2, the relationship
+status values, on 12 December (plan decision 10: a stage and a closeness). O3, the graph library,
+on 12 December: d3-force 3.0.0 with d3-quadtree, d3-dispatch and d3-timer (ISC, 17.4 KB),
+inlined into the private page.
 
 ### Decided elsewhere, and binding here
 
@@ -388,7 +403,7 @@ state of any Linear issue.
 - **The vocabulary grows faster than anyone uses it.** Mitigation: phase 1a adds only what the
   seed and explorer need; a term enters when a lens question needs it.
 - **Two words keep two meanings.** Mitigation: label pairs (D29), and the app's narrower member
-  list recorded as its own entry until O1 is settled.
+  list kept as its own entry, named "My garden roles" (D41).
 - **A relationship is recorded as warmer than it is.** Mitigation: D20; a status stays `draft`
   until the maintainer confirms it.
 - **A proposal is read as a decision.** Mitigation: the proposals table above; a gate states only

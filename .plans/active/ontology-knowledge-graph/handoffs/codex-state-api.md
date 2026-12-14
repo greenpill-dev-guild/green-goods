@@ -2,9 +2,9 @@
 
 ## Lane
 
-- Owner: Claude (implementing session, 11 December 2026)
-- Branch: `claude/elastic-darwin-6d486c`
-- Status: phase 1a implemented, committed, and the push checks pass locally
+- Owner: Claude (implementing session, 11 December 2026; finishing session, 13 December 2026)
+- Branch: `claude/ontology-vocabulary-8589c4` (carries `claude/elastic-darwin-6d486c`)
+- Status: phase 1a implemented and every declared term approved; the pull request into `develop` is next
 
 ## What changed
 
@@ -14,11 +14,13 @@
 - Steps 1a.3 to 1a.7: 29 declared terms, six outside vocabularies, the loop (four steps, seven
   season steps), roles, two aliases and the ontology context section (`6d328fe7f`).
 - Step 1a.8: regenerated reference, agent manifest and docs projections in the same commit.
+- Definitions pass, 13 December 2026: the maintainer approved all 31 declared terms and the 14
+  relation kinds (`b7d8fd1b1`, `d3a0a9e0f`, `bdac530c5`, `d9e138a3b`); spec D40 to D44.
 
 ## What remains
 
-- The maintainer approves or changes each declared term's wording (all are `proposed`).
-- The QA passes, then a pull request when the maintainer asks.
+- Bring in `develop`, run the push gate at the new head, and open the pull request (PRD-1742).
+- Phase 1b (PRD-1744) after phase 1a merges.
 
 ## TDD Proof
 
@@ -63,7 +65,5 @@ under its 500-line limit (`1bc5da428`).
 
 ## Risks / Blockers
 
-- Every definition is a proposal until the maintainer approves it (D17).
-- "App member roles" is a placeholder name until O1 is settled.
-- The "Take up" season step names garden members, following the brief ("Members take them up"),
-  not community members as the spec's loop table summarized it.
+- Resolved 13 December 2026: every definition is approved (D40); the four-role list is named
+  "My garden roles" (D41); the Take up step keeps the brief's garden members (D42).

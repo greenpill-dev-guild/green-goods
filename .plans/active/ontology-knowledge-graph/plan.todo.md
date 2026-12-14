@@ -1,13 +1,14 @@
 # One Ontology and Knowledge Graph for Green Goods Plan
 
 **Feature Slug**: `ontology-knowledge-graph`
-**Stage**: `ideas`
+**Stage**: `active`
 **Status**: `ACTIVE`
 **Created**: `2026-12-12T02:40:41.000Z`
-**Last Updated**: `2026-12-12T03:20:00.000Z`
+**Last Updated**: `2026-12-13T00:00:00.000Z`
 
-Planning only so far. No step below has started. The full decision log, with what the maintainer
-decided and the details still proposed, is in [spec.md](spec.md#decision-log).
+Phases 1a, 2 and 3 are built; phase 1a lands through its pull request, and phase 1b follows once it
+merges. The full decision log, with what the maintainer decided and the details still proposed, is
+in [spec.md](spec.md#decision-log).
 
 ## Decision Log
 
@@ -18,13 +19,15 @@ decided and the details still proposed, is in [spec.md](spec.md#decision-log).
 | 3 | The first session covers phases 1a, 2 and 3 (D39). Phase 1a adds only what the seed and explorer need; phase 1b carries the rest (P11). | A small first pull request on a sensitive surface, and a walkable graph soon. |
 | 4 | New vocabulary extends the existing sidecar (D27). | One ontology in one place; the query API already reads one manifest. |
 | 5 | The private checker and the explorer generator live beside the decision-record tool, outside this repository (D26). | That tool already checks the private folder's records. |
-| 6 | The explorer uses one small graph library, inlined (D37). The library itself is still to be approved (O3). | Better layout sooner. Nothing is added to this repository's dependencies. |
+| 6 | The explorer uses one small graph library, inlined (D37). The maintainer approved d3-force on 12 December 2026 (O3). | Better layout sooner. Nothing is added to this repository's dependencies. |
 | 7 | Tracking is a new cross-team Linear project with an issue per phase (D22). | The maintainer chose it over a single issue. |
-| 8 | Step 1a.1 (P12, settled by the implementing session on 11 December 2026; a proposal until the maintainer confirms it): declared terms live in a new sidecar collection, `declared_terms`, each marked `source_status: "declared"`. That value is not added to `OntologySourceStatus`, so no vocabulary, schema, constraint or state machine can carry it, and the checker now rejects any source status other than `implemented` or `specified` on those records. `semantic_status` keeps its meaning: a declared term is `proposed` until the maintainer approves its wording (D17), then `canonical`. A declared term carries a family, an owner (a lens), lenses, an audience (`team` or `public`; never `private` in this repository) and optional value lists, role scope and outside matches. It skips the anchor, symbol, spec-arrival, capability and human-concept checks, and keeps a unique id, a formal anchor and a row in the generated reference. It fails when it names a code anchor or reuses an entity, persona, vocabulary, supporting term or integration id. The loop is its own sidecar section. Files: `packages/shared/src/ontology/types.ts`, `green-goods-ontology.json`, `green-goods-projections.json` (two aliases), `scripts/quality/check-ontology.mjs`, `check-ontology.test.mjs`, `ontology-render.mjs`, `.claude/context/ontology.md`, and the generated `docs/docs/reference/ontology.generated.mdx` and `agent-manifest.generated.json`. | `proposed` already means "wording not accepted", so reusing it for "no code behind it" would leave an approved declared term nowhere to go. Declared terms as entities would need a capability record each, count toward the canonical entity count and sit in the locked Entities table; making those checks conditional is the gate-weakening risk the spec names. |
-| 9 | Added to phase 1a by the implementing session on 12 December 2026, a proposal until the maintainer confirms it: 14 `relation_kinds` (member of, holds role, based in, uses, tie with, matches, answers and others), each naming the record types at either end, and the integrations listed in the agent manifest. | Step 2.2's checker must resolve every relation kind and target against the manifest, which had neither. Kinds are vocabulary, so they belong in the one ontology (D1). |
+| 8 | Step 1a.1 (P12, settled by the implementing session on 11 December 2026; confirmed by the maintainer on 13 December 2026, spec D43): declared terms live in a new sidecar collection, `declared_terms`, each marked `source_status: "declared"`. That value is not added to `OntologySourceStatus`, so no vocabulary, schema, constraint or state machine can carry it, and the checker now rejects any source status other than `implemented` or `specified` on those records. `semantic_status` keeps its meaning: a declared term is `proposed` until the maintainer approves its wording (D17), then `canonical`. A declared term carries a family, an owner (a lens), lenses, an audience (`team` or `public`; never `private` in this repository) and optional value lists, role scope and outside matches. It skips the anchor, symbol, spec-arrival, capability and human-concept checks, and keeps a unique id, a formal anchor and a row in the generated reference. It fails when it names a code anchor or reuses an entity, persona, vocabulary, supporting term or integration id. The loop is its own sidecar section. Files: `packages/shared/src/ontology/types.ts`, `green-goods-ontology.json`, `green-goods-projections.json` (two aliases), `scripts/quality/check-ontology.mjs`, `check-ontology.test.mjs`, `ontology-render.mjs`, `.claude/context/ontology.md`, and the generated `docs/docs/reference/ontology.generated.mdx` and `agent-manifest.generated.json`. | `proposed` already means "wording not accepted", so reusing it for "no code behind it" would leave an approved declared term nowhere to go. Declared terms as entities would need a capability record each, count toward the canonical entity count and sit in the locked Entities table; making those checks conditional is the gate-weakening risk the spec names. |
+| 9 | Added to phase 1a by the implementing session on 12 December 2026; confirmed by the maintainer on 13 December 2026, with each kind canonical as worded (spec D44): 14 `relation_kinds` (member of, holds role, based in, uses, tie with, matches, answers and others), each naming the record types at either end, and the integrations listed in the agent manifest. | Step 2.2's checker must resolve every relation kind and target against the manifest, which had neither. Kinds are vocabulary, so they belong in the one ontology (D1). |
 | 10 | Decided by the maintainer on 12 December 2026 (O2, replacing P3): a relationship has a stage (not in touch yet, reached out, in conversation, exploring together, working together, paused, ended) and a closeness (knows of us, acquaintance, trusted, close), not one status word. Both are declared value lists in the sidecar. | Warm, dormant and cold mixed how close a tie is with what is happening in it; the two move separately. |
 | 11 | Decided by the maintainer on 12 December 2026, changing D20 and the rule that a status is never inferred: the implementing session researches and proposes each relationship's stage and closeness, and the maintainer corrects them. A proposal names who set it, when and on what evidence, and the record stays a draft; only values the maintainer sets validate a relationship. The private checker enforces this. | The maintainer asked for a researched first pass to correct, rather than setting every value from a blank list. Keeping proposals marked and draft means no inferred value reads as confirmed. |
 | 12 | Decided by the maintainer on 12 December 2026, after walking the explorer: the next step is a conversational explorer. The knowledge agent answers questions about the graph read-only, cites records and links into the explorer; voice works from the start; views separate the graph by project, by source, and by topic clusters. It gets its own plan. | The static explorer reads well, but asking questions in a natural voice, and pulling in context, is how the team would actually use it. |
+| 13 | Decided by the maintainer on 13 December 2026, in a definitions pass family by family (spec D40 to D42): all 31 declared terms are canonical, nine with changed wording; the app's four-role list is named "My garden roles" (O1); the Take up step keeps the brief's "gardeners and garden members". No term id or relation-kind id changed, so the private graph's records still resolve. | Spec D17 makes every declared term's wording the maintainer's call. Each change answered a conflict found in the pass: a glossary collision ("team member", "actions"), a gap with the 2026 brief (associations), a later decision (relationship values may be proposed), or an on-chain fact (no record carries a methodology). |
+| 14 | Decided by the maintainer on 13 December 2026 (spec D45, D46): the hub moves to `active`; PRD-1743 and PRD-1745 are Done. The start gate's manifest also proposed a parent tracker issue and a generic rewrite of PRD-1742's title and body; neither was written, because D22 chose a project with one issue per phase, and the Linear project stands where a parent would. | Each phase issue's own done line is met. A parent issue would duplicate the project. |
 
 ## Research / Plan Gate
 
@@ -34,13 +37,14 @@ decided and the details still proposed, is in [spec.md](spec.md#decision-log).
 - [x] Define what is out of scope
 - [x] Maintainer settles the open items (D11 to D39, 11 December 2026)
 - [x] Create the Linear project and its phase issues (D22): created 12 December 2026, see [Tracking](#tracking)
-- [ ] Promote this hub to `active`
+- [x] Promote this hub to `active` (13 December 2026)
 - [ ] Choose the lightest honest validation commands with `bun run check --plan -- --intent push`
 
 ## Tracking
 
 One Linear project (`P-PRD-40`) with an issue per phase. All four were created in Backlog, with no
-cycle and no assignee. The pull request for a phase names that phase's issue.
+cycle and no assignee. The pull request for a phase names that phase's issue. On 13 December 2026
+PRD-1742 moved to In Progress, and PRD-1743 and PRD-1745 to Done on the maintainer's call.
 
 | Phase | Issue | Blocked by |
 |---|---|---|
@@ -130,7 +134,7 @@ shows the loop.
 **Files**: the sidecar, and the projections file only if a journey links to a season step.
 **Details**: add team member, pilot steward, partner and methodology collaborator as declared
 roles (D31). Record "garden member" as all six roles (D11) and the app's narrower list as its own
-entry (P1; its name is open, O1). Link each persona to its season steps. Do not change the six
+entry (P1; named "My garden roles" on 13 December 2026, D41). Link each persona to its season steps. Do not change the six
 hats or the five personas, and do not add the evidence roles.
 **Done when**: the checker passes and the generated personas page changes only by addition.
 
@@ -148,7 +152,7 @@ spec's label table that are missing, each as one concept with two labels (D29).
 Partnership, Practice, Playbook, Pattern, Methodology, Standard, Story, Brand asset, Onboarding
 stage, Question, Decision, Meeting and Source. Each gets a definition, an owner, lenses, an
 audience, and an outside match where the spec tables one. Use the definitions the maintainer set
-(D12 to D16); the exact wording is a proposal (P2), so flag it in the pull request.
+(D12 to D16). The maintainer approved every term's wording on 13 December 2026 (spec D40).
 **Done when**: the checker passes and `listOntologyTerms()` returns the new terms from the
 regenerated manifest.
 
