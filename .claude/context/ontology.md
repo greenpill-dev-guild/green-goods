@@ -91,8 +91,12 @@ borrows the looser rules.
   `outside-garden` with none) and `outside_matches` that point at a declared outside vocabulary
   with a SKOS strength. An outside match is a pointer, never a claim of conformance.
 - **Rejected.** A code anchor (`layers`, `enforced_at`, `planned_anchor` and the like), an id
-  another entity, persona, vocabulary, supporting term or integration already uses, and any
-  field the collection does not define.
+  another entity, persona, vocabulary, supporting term, integration, constraint, state machine or
+  schema already uses, the relation-kind end types `role`, `integration` and `*`, text fields given
+  as lists, and any field the collection does not define.
+- **Role groups that restate code.** Garden member mirrors the contracts' `isGardenMember` and My
+  garden roles mirrors Shared's `MemberRole`. They stay declared terms, and the gate fails when
+  their hats stop matching that code.
 - **Skipped checks.** Anchors, symbols, spec arrival, capabilities and human concepts. A declared
   term keeps its unique id, its formal anchor and its row in the generated reference.
 

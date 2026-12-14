@@ -10,6 +10,7 @@ import {
   checkEntityAnchorSymbols,
   checkStandaloneSchemaRegistration,
   checkProjectionIntegrity,
+  checkDeclaredRoleMirrors,
   checkDomainDocumentation,
   checkQaCatalogRoles,
   checkSidecarIntegrity,
@@ -1140,6 +1141,112 @@ test("a chain-backed term cannot be relabelled as declared", () => {
     'vocabulary domain: source_status "declared" belongs to declared terms; this record stays implemented or specified',
     'entity garden: source_status "declared" belongs to declared terms; this record stays implemented or specified',
     "declared term garden: reuses the id of entity garden",
+  ]);
+});
+
+test("every chain-backed record kind refuses the declared status and an unknown or missing one", () => {
+  const relabelMessage = 'source_status "declared" belongs to declared terms; this record stays implemented or specified';
+  const cases = [
+    ["vocabulary", "domain", (ontology) => ontology.vocabularies.find((vocabulary) => vocabulary.id === "domain"), true],
+    ["constraint", "x", (ontology) => ontology.constraints[0], true],
+    ["state machine", "work-display-status", (ontology) => ontology.state_machines[0], true],
+    ["schema", "work", (ontology) => ontology.schemas.work, true],
+    ["entity", "garden", (ontology) => ontology.entities[0], false],
+    ["persona", "gardener", (ontology) => ontology.personas[0], false],
+  ];
+  for (const [kind, id, pick, codeBacked] of cases) {
+    const withStatus = (status) =>
+      checkSidecarIntegrity(
+        withDeclaredTerms((ontology) => {
+          if (status === undefined) delete pick(ontology).source_status;
+          else pick(ontology).source_status = status;
+        }),
+        () => true
+      );
+    assert.ok(withStatus("declared").includes(`${kind} ${id}: ${relabelMessage}`), `${kind} relabelled`);
+    if (codeBacked) {
+      assert.ok(withStatus("deprecated").includes(`${kind} ${id}: unknown source_status "deprecated"`), `${kind} unknown`);
+      assert.ok(withStatus(undefined).includes(`${kind} ${id}: unknown source_status "undefined"`), `${kind} missing`);
+    } else {
+      assert.ok(withStatus("implemented").includes(`${kind} ${id}: carries no source_status`), `${kind} carries one`);
+    }
+  }
+});
+
+test("a declared term's fields have the types the reference and manifest render", () => {
+  const errorsWith = (fields) =>
+    checkSidecarIntegrity(withDeclaredTerms((_, term) => Object.assign(term("story"), fields)), () => true).filter(
+      (error) => error.startsWith("declared term story:")
+    );
+  assert.deepEqual(errorsWith({ audience: ["private"] }), ["declared term story: audience must be text, not a list or object"]);
+  assert.deepEqual(errorsWith({ owner: ["finance"], display: [""] }), [
+    "declared term story: display must be text, not a list or object",
+    "declared term story: owner must be text, not a list or object",
+  ]);
+  assert.deepEqual(errorsWith({ definition: [" "] }), ["declared term story: definition must be text, not a list or object"]);
+  assert.deepEqual(errorsWith({ lenses: "research" }), ["declared term story: lenses must be a list of lenses"]);
+  assert.deepEqual(errorsWith({ outside_matches: { vocabulary: "schema-org" } }), [
+    "declared term story: outside_matches must be a list",
+  ]);
+  assert.deepEqual(errorsWith({ outside_matches: [null] }), [
+    'declared term story: outside match vocabulary "undefined" is not a declared outside vocabulary',
+    "declared term story: outside match needs a term",
+    'declared term story: outside match "undefined" must be one of exact, close, broad, narrow, related',
+  ]);
+});
+
+test("a declared term cannot take a constraint, state machine or schema id, or a relation-kind end type", () => {
+  const reused = withDeclaredTerms((ontology) => {
+    for (const id of ["x", "work-display-status", "work", "role", "integration"]) {
+      ontology.declared_terms.push({ ...structuredClone(declaredTerms[2]), id, display: `Term ${id}` });
+    }
+  });
+  assert.deepEqual(
+    checkSidecarIntegrity(reused, () => true).filter((error) => error.includes("reuses the id") || error.includes("reserved")),
+    [
+      "declared term x: reuses the id of constraint x",
+      "declared term work-display-status: reuses the id of state machine work-display-status",
+      "declared term work: reuses the id of schema work",
+      'declared term role: id "role" is reserved for relation-kind ends',
+      'declared term integration: id "integration" is reserved for relation-kind ends',
+    ]
+  );
+});
+
+test("the declared role groups that mirror code match it", () => {
+  const ontology = {
+    declared_terms: [
+      { id: "garden-member", role: { scope: "garden", hats: ["gardener", "evaluator", "steward", "owner", "funder", "community"] } },
+      { id: "app-member-roles", role: { scope: "garden", hats: ["owner", "steward", "evaluator", "gardener"] } },
+    ],
+  };
+  const guard = `function isGardenMember(IHatsModule hats, address garden, address account) internal view returns (bool) {
+        return hats.isGardenerOf(garden, account) || hats.isEvaluatorOf(garden, account)
+            || hats.isStewardOf(garden, account) || hats.isOwnerOf(garden, account) || hats.isFunderOf(garden, account)
+            || hats.isCommunityOf(garden, account);
+    }`;
+  const membership = 'export type MemberRole = Extract<GardenRole, "owner" | "steward" | "evaluator" | "gardener">;';
+  const sources = (overrides = {}) => (file) =>
+    overrides[file] ?? (file.endsWith("GuardLib.sol") ? guard : file.endsWith("membership.ts") ? membership : null);
+  assert.deepEqual(checkDeclaredRoleMirrors(ontology, sources()), []);
+
+  const drifted = checkDeclaredRoleMirrors(
+    ontology,
+    sources({
+      "packages/contracts/src/lib/CommitmentPooling/GuardLib.sol": guard.replace(" || hats.isFunderOf(garden, account)", ""),
+      "packages/shared/src/modules/garden/membership.ts": membership.replace('"gardener"', '"gardener" | "funder"'),
+    })
+  );
+  assert.deepEqual(drifted, [
+    "declared term garden-member: its hats differ from isGardenMember in packages/contracts/src/lib/CommitmentPooling/GuardLib.sol (only in the term: [funder])",
+    "declared term app-member-roles: its hats differ from MemberRole in packages/shared/src/modules/garden/membership.ts (only in the code: [funder])",
+  ]);
+  assert.deepEqual(checkDeclaredRoleMirrors({ declared_terms: [] }, sources()), [
+    'declared role mirror: no declared term "garden-member"',
+    'declared role mirror: no declared term "app-member-roles"',
+  ]);
+  assert.deepEqual(checkDeclaredRoleMirrors(ontology, sources({ "packages/shared/src/modules/garden/membership.ts": "" })), [
+    "declared term app-member-roles: could not find MemberRole in packages/shared/src/modules/garden/membership.ts",
   ]);
 });
 
