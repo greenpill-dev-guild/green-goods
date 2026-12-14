@@ -225,7 +225,7 @@ Borrow before inventing. An outside match is a pointer, never a claim of conform
 D1 to D10 came from the planning conversation. D11 to D39 are the option the maintainer chose for
 each question on 11 December 2026. The 12 December decisions are rows 10 to 12 of the
 [plan's decision log](plan.todo.md#decision-log). D40 to D46 came from the definitions pass on 13
-December 2026, D47 to D49 from the pull request's review on 14 December, and D50 to D53 from phase 1b's first round the same day.
+December 2026, D47 to D49 from the pull request's review on 14 December, D50 to D53 from phase 1b's first round the same day, and D54 to D57 from its term rounds.
 
 | # | Decision | When |
 |---|---|---|
@@ -282,6 +282,10 @@ December 2026, D47 to D49 from the pull request's review on 14 December, and D50
 | D51 | Families are their own sidecar list, `relationship_families` (plan row 16), so no chain-backed entity record changes. | 14 Dec 2026 |
 | D52 | Nine entities point at outside vocabularies: Garden (W3C ORG Organization, Weave Initiative), Work (PROV-O Activity, schema.org Action), Work Approval (schema.org Review), Attestation (PROV-O Entity, broad), Hat (W3C ORG Role), Season (schema.org Event, broad), Need (Weave Need), Commitment (Weave Offer, related) and Action (BKC Practice, related). PROV-O joins the outside vocabularies; the other 15 entities get none. | 14 Dec 2026 |
 | D53 | Every file the ontology check reads starts it: the older gaps (the client glossary, the QA catalog, two planned anchors and the persona journeys' code) are fixed in phase 1b's pull request. | 14 Dec 2026 |
+| D54 | The RESR-6 impact-claim domain taxonomy is the impact canon (D33), after a re-check against the 2026 brief and the code; its formal domain names stand: Agroforestry, Waste Management, Solar (Hub Development) and Education. Short forms stay fine as labels in copy. | 14 Dec 2026 |
+| D55 | Fourteen more declared terms are canonical: KPI, metric definition, observation, evidence, impact claim, knowledge claim, report, funding mechanism, grant, contribution, protocol, feedback, test and finding. Account, role, capital, domain, journey, capability, approval and outcome keep their existing entries; "term" is dropped. | 14 Dec 2026 |
+| D56 | Evidence lists the Community Evidence Mesh's five states as its values and names the Mesh as their owner, without redefining them (step 1b.6). | 14 Dec 2026 |
+| D57 | The app's FAQ names the domains "Solar, Agro, Edu, and Waste"; aligning product copy with the canon is a separate copy change, outside this plan. | 14 Dec 2026 |
 
 ### Proposed details under those decisions
 

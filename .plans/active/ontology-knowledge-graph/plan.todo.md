@@ -46,7 +46,8 @@ in [spec.md](spec.md#decision-log).
 
 One Linear project (`P-PRD-40`) with an issue per phase. All four were created in Backlog, with no
 cycle and no assignee. The pull request for a phase names that phase's issue. On 13 December 2026
-PRD-1742 moved to In Progress, and PRD-1743 and PRD-1745 to Done on the maintainer's call.
+PRD-1742 moved to In Progress, and PRD-1743 and PRD-1745 to Done on the maintainer's call. PRD-1742 merged in #2076 and is In Review; PRD-1744
+(phase 1b) moved to In Progress on 14 December 2026.
 
 | Phase | Issue | Blocked by |
 |---|---|---|
@@ -301,6 +302,8 @@ elsewhere gets an alias or a pointer, not a second entry (FR1). Each goes throug
 round.
 **Done when**: each candidate is added and approved, pointed at an existing entry, or dropped by
 the maintainer.
+**Result**: 14 terms approved and canonical (spec D55), built in `f9cfa5da3`. Role, Account, Capital,
+Domain, Journey, Capability, Approval and Outcome already have entries; Term was dropped.
 
 ### Step 1b.5: the impact canon
 
@@ -313,6 +316,19 @@ today's code: the `domain` vocabulary, the `Domain` enum, `actions.json` and the
 with the impact framework research (C3, P9). Then record the taxonomy as the impact canon (D33).
 **Done when**: the re-check is recorded here and the maintainer has adopted, changed or held each
 difference.
+**Result**, 14 December 2026, adopted as the impact canon (spec D54):
+
+| RESR-6 says | Code and brief today | Outcome |
+|---|---|---|
+| Four action domains | `Domain` enum `SOLAR`, `AGRO`, `EDU`, `WASTE` in the contracts, indexer and Shared | Agrees |
+| Domain names Agroforestry, Waste Management, Solar (Hub Development), Education | Public glossary "Solar, Agroforestry, Education or Waste"; app FAQ "Solar, Agro, Edu, and Waste"; admin template group "Waste Management" | Formal names adopted; short forms fine in copy; the FAQ's abbreviations are a separate copy change (D57) |
+| Eight forms of capital, enum order is the numbering authority | `Capital` enum in the same order in every representation | Agrees |
+| Domain is where the work happens, neither an outcome nor a capital | The `domain` vocabulary's definition says the same | Agrees |
+| Outcome is the change a claim asserts, held as SMART targets; indicator is the unit a metric is counted in | The `outcome` and `indicator` supporting terms say the same | Agrees |
+| Mutual Credit and Farmer Verification never implemented | No such domain in code | Agrees; its defer-or-drop question stays with the impact framework research |
+| Observation, evidence and impact claim adopted by reference | Now declared terms in RESR-6's wording (D55) | Adopted |
+| Metric definitions belong to the impact framework research | `metric-definition` only points at them | Agrees (C3, P9) |
+
 
 ### Step 1b.6: the five evidence states
 
@@ -321,6 +337,7 @@ difference.
 (private observation, candidate evidence, community-reviewed evidence, protocol record,
 methodology-bound claim) without redefining them (C2); its owner stays the Mesh model.
 **Done when**: the checker passes and the reference links each state to its owner.
+**Result**: folded into the `evidence` declared term on the maintainer's call (spec D56), `f9cfa5da3`.
 
 ### Step 1b.7: regenerate and gate
 
