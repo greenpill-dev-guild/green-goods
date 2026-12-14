@@ -40,27 +40,26 @@ import {
 import { VOUCHER_ENTITLEMENT_ERRORS } from "../../utils/errors/voucher-entitlement-errors";
 
 describe("contract error recovery fields", () => {
-  it.each(Object.entries(VOUCHER_ENTITLEMENT_ERRORS))(
-    "localizes entitlement error %s and its recovery",
-    (selector, info) => {
-      const parsed = parseContractError(
-        new Error(`reverted with the following signature: ${selector}`)
-      );
-      expect(parsed.name).toBe(info.name);
-      expect(parsed.messageKey).toBe(info.messageKey);
-      expect(parsed.messageKey).toBeTruthy();
-      for (const catalog of [en, es, pt]) {
-        const messages = catalog as Record<string, string>;
-        expect(messages[parsed.messageKey!]).toBeTruthy();
-        if (info.action) {
-          expect(parsed.actionKey).toBeTruthy();
-          expect(messages[parsed.actionKey!]).toBeTruthy();
-        }
+  it.each(
+    Object.entries(VOUCHER_ENTITLEMENT_ERRORS)
+  )("localizes entitlement error %s and its recovery", (selector, info) => {
+    const parsed = parseContractError(
+      new Error(`reverted with the following signature: ${selector}`)
+    );
+    expect(parsed.name).toBe(info.name);
+    expect(parsed.messageKey).toBe(info.messageKey);
+    expect(parsed.messageKey).toBeTruthy();
+    for (const catalog of [en, es, pt]) {
+      const messages = catalog as Record<string, string>;
+      expect(messages[parsed.messageKey!]).toBeTruthy();
+      if (info.action) {
+        expect(parsed.actionKey).toBeTruthy();
+        expect(messages[parsed.actionKey!]).toBeTruthy();
       }
-      expect((es as Record<string, string>)[parsed.messageKey!]).not.toBe(info.message);
-      expect((pt as Record<string, string>)[parsed.messageKey!]).not.toBe(info.message);
     }
-  );
+    expect((es as Record<string, string>)[parsed.messageKey!]).not.toBe(info.message);
+    expect((pt as Record<string, string>)[parsed.messageKey!]).not.toBe(info.message);
+  });
 
   /** A title, a message and a next step in every language, and English that matches en.json. */
   function expectJarCopyInEveryLanguage(parsed: ParsedContractError) {
@@ -98,19 +97,20 @@ describe("contract error recovery fields", () => {
     expectJarCopyInEveryLanguage(parsed);
   });
 
-  it.each(["recipient", "pendingPolicy", "jarOrHat"] as const)(
-    "asks for a fresh review when the jar's %s changed",
-    (change) => {
-      const parsed = parseContractError(new JarReviewChangedError(change));
-      expect(parsed).toMatchObject({
-        titleKey: "app.errors.hatsJar.outOfDate.title",
-        actionKey: "app.errors.hatsJar.outOfDate.action",
-        isKnown: true,
-        recoverable: false,
-      });
-      expectJarCopyInEveryLanguage(parsed);
-    }
-  );
+  it.each([
+    "recipient",
+    "pendingPolicy",
+    "jarOrHat",
+  ] as const)("asks for a fresh review when the jar's %s changed", (change) => {
+    const parsed = parseContractError(new JarReviewChangedError(change));
+    expect(parsed).toMatchObject({
+      titleKey: "app.errors.hatsJar.outOfDate.title",
+      actionKey: "app.errors.hatsJar.outOfDate.action",
+      isKnown: true,
+      recoverable: false,
+    });
+    expectJarCopyInEveryLanguage(parsed);
+  });
 
   describe("recoverable field", () => {
     it("should mark NotGardenMember as not recoverable", () => {
