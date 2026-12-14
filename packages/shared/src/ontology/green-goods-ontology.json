@@ -1133,7 +1133,7 @@
       "family": "concepts",
       "source_status": "declared",
       "semantic_status": "canonical",
-      "definition": "Who may read a term or a record: only the person who keeps it, the Green Goods team, or anyone. Audience is separate from how far a record has been reviewed.",
+      "definition": "Who a record may be shared with, and who a term is written for: only the person who keeps it, the Green Goods team, or anyone. Audience is separate from how far a record has been reviewed.",
       "owner": "product",
       "lenses": ["product", "research", "growth", "community", "marketing"],
       "audience": "team",
@@ -1749,7 +1749,11 @@
             "roles": [
               {
                 "ref": "persona:steward",
-                "does": "opens the season and posts requests and offers"
+                "does": "opens the season and posts requests and offers with rewards"
+              },
+              {
+                "ref": "declared:garden-member",
+                "does": "posts offers and requests of their own"
               }
             ]
           },
@@ -1807,7 +1811,7 @@
             "roles": [
               {
                 "ref": "persona:community-member",
-                "does": "confirms a promise was kept, as the person served"
+                "does": "confirms a promise was kept, as the person it served; the chain checks the promise's confirmers, not a role"
               }
             ]
           },

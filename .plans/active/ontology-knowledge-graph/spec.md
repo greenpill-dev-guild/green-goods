@@ -54,7 +54,7 @@ lens shares, with the brief's words first (D28).
 
 | Step | Season steps | Who acts | Existing sidecar entities |
 |---|---|---|---|
-| Needs | Assess | Stewards and evaluators assess; community members name needs | `assessment`, `need` |
+| Needs | Assess | Stewards and evaluators assess and name what the place needs | `assessment`, `need` |
 | Promise | Open, Take up | Stewards open the season; gardeners and garden members take up, as themselves or for their garden (D42) | `commitment-pool`, `commitment-cycle`, `commitment` |
 | Work | Work, Review | Gardeners record; stewards review | `action`, `work`, `work-approval` |
 | Support | Confirm, Report and fund | The person served confirms; funders fund | `cookie-jar`, `vault`, `hypercert` |
@@ -225,7 +225,7 @@ Borrow before inventing. An outside match is a pointer, never a claim of conform
 D1 to D10 came from the planning conversation. D11 to D39 are the option the maintainer chose for
 each question on 11 December 2026. The 12 December decisions are rows 10 to 12 of the
 [plan's decision log](plan.todo.md#decision-log). D40 to D46 came from the definitions pass on 13
-December 2026.
+December 2026, and D47 to D49 from the pull request's review on 14 December.
 
 | # | Decision | When |
 |---|---|---|
@@ -275,6 +275,9 @@ December 2026.
 | D44 | The 14 relation kinds and the integrations list in the agent manifest are confirmed (plan row 9), and the kinds are canonical as worded. | 13 Dec 2026 |
 | D45 | The hub moves from `ideas` to `active`. | 13 Dec 2026 |
 | D46 | The private seed (PRD-1743) and the explorer (PRD-1745) are Done in Linear; each issue's done line is met. | 13 Dec 2026 |
+| D47 | The loop says what the chain checks: in Confirm, the person a promise served confirms it, and the chain checks the promise's confirmers, not a role; in Open, stewards post requests and offers with rewards, and garden members post offers and requests of their own. | 14 Dec 2026 |
+| D48 | Garden member and My garden roles stay declared terms, and the gate fails when their hats stop matching the contracts' `isGardenMember` and Shared's `MemberRole`. | 14 Dec 2026 |
+| D49 | Audience reads "Who a record may be shared with, and who a term is written for", because every term in this repository is public. | 14 Dec 2026 |
 
 ### Proposed details under those decisions
 
@@ -353,8 +356,8 @@ Read on 11 December 2026, at `develop` commit `2ab7d3cab`.
   contribution schema, and the Regen Coordination Knowledge Commons v0 ontology, read directly.
   Five further Knowledge Commons documents were read by the delegated agent.
 - **Public**: the 2026 brief; the BKC ontology file (19 classes, 26 relationships); Weave's
-  product vocabulary and its public support listing record; a talk by Frank Coyle on ontologies
-  for agents and his [vocabulary explorer](https://onto-explorer.codesupreme.ai/).
+  product vocabulary and its public support listing record; a public talk on ontologies
+  for agents and the speaker's [vocabulary explorer](https://onto-explorer.codesupreme.ai/).
 - **Private, not quoted here**: the 10 December call notes and a private relationship registry.
   Their locations are in the private sources note named in the handoff.
 
