@@ -443,6 +443,18 @@ test("lane lint gives scripts the root lint's unused-binding pass, not the full 
   );
 });
 
+test("push lint gives a changed .mts script the unused-binding pass", () => {
+  const plan = selectValidation({
+    intent: "push",
+    changedPaths: ["scripts/lib/env-parity.d.mts"],
+  });
+
+  assert.equal(
+    plan.checks.find((check) => check.id === "lint").command,
+    "bun --bun run oxlint -A all -W no-unused-vars 'scripts/lib/env-parity.d.mts' --deny-warnings",
+  );
+});
+
 test("push lint runs both root lint passes on a mixed change and keeps the root lint's ignore", () => {
   const plan = selectValidation({
     intent: "push",

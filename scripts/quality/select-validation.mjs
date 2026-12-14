@@ -1131,7 +1131,9 @@ function materializeCheck(check, environment, mandatory, testPaths, context) {
     const unusedBindingPrefixes = ["scripts/", "docs/src/", "packages/client/scripts/"];
     const unusedBindingIgnored = new Set(["scripts/lib/browser-minimum-gate.js"]);
     const isLintableExtension = (path) =>
-      [".js", ".jsx", ".mjs", ".cjs", ".ts", ".tsx"].some((extension) => path.endsWith(extension));
+      [".js", ".jsx", ".mjs", ".cjs", ".ts", ".tsx", ".mts", ".cts"].some((extension) =>
+        path.endsWith(extension),
+      );
     const sourcePaths = existingChangedPaths.filter((path) =>
       isLintableExtension(path) &&
       lintablePrefixes.some((prefix) => path.startsWith(prefix)) &&
