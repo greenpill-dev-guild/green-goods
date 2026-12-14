@@ -303,7 +303,7 @@
       "definition": "An on-chain claim of impact bundling approved Work into a fractional impact certificate. Funders hold fractions; gardeners hold contribution credit.",
       "semantic_status": "canonical",
       "surfaces": ["admin", "client", "public", "docs"],
-      "aliases": ["Impact Certificate"],
+      "aliases": ["Impact Certificate", "certificate"],
       "example": "A certificate bundling a season of approved work.",
       "not_confused_with": ["Attestation", "Work Approval"],
       "relationships": [
@@ -406,7 +406,7 @@
       "definition": "A garden-scoped emergency or discretionary fund with rate-limited withdrawals. A garden's gardeners can claim from its jar within the configured cap, gated by the gardener Hat; a shared campaign jar admits the addresses on its allowlist instead.",
       "semantic_status": "canonical",
       "surfaces": ["admin", "client", "public", "docs"],
-      "aliases": ["jar"],
+      "aliases": ["jar", "shared fund"],
       "example": "A gardener claims a small, capped amount for supplies and says what it is for.",
       "not_confused_with": ["Vault"],
       "relationships": [
@@ -1339,6 +1339,840 @@
       "relationships": [],
       "maturity": null,
       "safe_claims": []
+    },
+    {
+      "ref": "declared:lens",
+      "id": "lens",
+      "kind": "declared",
+      "canonical": "Lens",
+      "definition": "One of the five team views the ontology is read through: Product, Research, Growth, Community and Marketing. A lens says who is asking; it never splits a term in two.",
+      "semantic_status": "canonical",
+      "surfaces": [],
+      "aliases": [],
+      "not_confused_with": [],
+      "relationships": [],
+      "maturity": null,
+      "safe_claims": [],
+      "family": "concepts",
+      "owner": "product",
+      "lenses": ["product", "research", "growth", "community", "marketing"],
+      "audience": "team",
+      "members": [
+        {
+          "id": "product",
+          "display": "Product"
+        },
+        {
+          "id": "research",
+          "display": "Research"
+        },
+        {
+          "id": "growth",
+          "display": "Growth"
+        },
+        {
+          "id": "community",
+          "display": "Community"
+        },
+        {
+          "id": "marketing",
+          "display": "Marketing"
+        }
+      ]
+    },
+    {
+      "ref": "declared:audience",
+      "id": "audience",
+      "kind": "declared",
+      "canonical": "Audience",
+      "definition": "Who a record may be shared with, and who a term is written for: only the person who keeps it, the Green Goods team, or anyone. Audience is separate from how far a record has been reviewed.",
+      "semantic_status": "canonical",
+      "surfaces": [],
+      "aliases": [],
+      "not_confused_with": [],
+      "relationships": [],
+      "maturity": null,
+      "safe_claims": [],
+      "family": "concepts",
+      "owner": "product",
+      "lenses": ["product", "research", "growth", "community", "marketing"],
+      "audience": "team",
+      "members": [
+        {
+          "id": "private",
+          "display": "Private"
+        },
+        {
+          "id": "team",
+          "display": "Team"
+        },
+        {
+          "id": "public",
+          "display": "Public"
+        }
+      ]
+    },
+    {
+      "ref": "declared:layer",
+      "id": "layer",
+      "kind": "declared",
+      "canonical": "Layer",
+      "definition": "Where a record lives and travels: on the community's devices, over a shared protocol, or on a public chain. It says nothing about who may read the record.",
+      "semantic_status": "canonical",
+      "surfaces": [],
+      "aliases": [],
+      "not_confused_with": [],
+      "relationships": [],
+      "maturity": null,
+      "safe_claims": [],
+      "family": "concepts",
+      "owner": "research",
+      "lenses": ["research", "product"],
+      "audience": "public",
+      "members": [
+        {
+          "id": "community-devices",
+          "display": "Community devices"
+        },
+        {
+          "id": "shared-protocol",
+          "display": "Shared protocol"
+        },
+        {
+          "id": "public-chain",
+          "display": "Public chain"
+        }
+      ]
+    },
+    {
+      "ref": "declared:garden-member",
+      "id": "garden-member",
+      "kind": "declared",
+      "canonical": "Garden member",
+      "definition": "Anyone holding any of the six roles in a garden.",
+      "semantic_status": "canonical",
+      "surfaces": [],
+      "aliases": [],
+      "not_confused_with": [],
+      "relationships": [],
+      "maturity": null,
+      "safe_claims": [],
+      "family": "actors",
+      "owner": "community",
+      "lenses": ["community", "product"],
+      "audience": "public",
+      "role": {
+        "scope": "garden",
+        "hats": ["gardener", "evaluator", "steward", "owner", "funder", "community"]
+      }
+    },
+    {
+      "ref": "declared:app-member-roles",
+      "id": "app-member-roles",
+      "kind": "declared",
+      "canonical": "My garden roles",
+      "definition": "The four roles that make a garden one of a person's own gardens in the app: owner, steward, evaluator and gardener. Narrower than garden member: funders and community members hold roles but do not get the garden in their own list.",
+      "semantic_status": "canonical",
+      "surfaces": [],
+      "aliases": [],
+      "not_confused_with": [],
+      "relationships": [],
+      "maturity": null,
+      "safe_claims": [],
+      "family": "actors",
+      "owner": "product",
+      "lenses": ["product"],
+      "audience": "team",
+      "role": {
+        "scope": "garden",
+        "hats": ["owner", "steward", "evaluator", "gardener"]
+      }
+    },
+    {
+      "ref": "declared:team-member",
+      "id": "team-member",
+      "kind": "declared",
+      "canonical": "Green Goods team member",
+      "definition": "Someone who works on Green Goods as part of its team. Not the same as a member of a promise's contributing team.",
+      "semantic_status": "canonical",
+      "surfaces": [],
+      "aliases": [],
+      "not_confused_with": [],
+      "relationships": [],
+      "maturity": null,
+      "safe_claims": [],
+      "family": "actors",
+      "owner": "community",
+      "lenses": ["community", "product"],
+      "audience": "public",
+      "role": {
+        "scope": "outside-garden"
+      },
+      "outside_matches": [
+        {
+          "vocabulary": "w3c-org",
+          "term": "Role",
+          "match": "broad"
+        }
+      ]
+    },
+    {
+      "ref": "declared:pilot-steward",
+      "id": "pilot-steward",
+      "kind": "declared",
+      "canonical": "Pilot steward",
+      "definition": "A person who stewards a pilot garden and works with the Green Goods team while the pilot runs.",
+      "semantic_status": "canonical",
+      "surfaces": [],
+      "aliases": [],
+      "not_confused_with": [],
+      "relationships": [],
+      "maturity": null,
+      "safe_claims": [],
+      "family": "actors",
+      "owner": "community",
+      "lenses": ["community", "growth"],
+      "audience": "public",
+      "role": {
+        "scope": "outside-garden"
+      },
+      "outside_matches": [
+        {
+          "vocabulary": "w3c-org",
+          "term": "Role",
+          "match": "broad"
+        }
+      ]
+    },
+    {
+      "ref": "declared:partner",
+      "id": "partner",
+      "kind": "declared",
+      "canonical": "Partner",
+      "definition": "A person or organization that works with Green Goods, or with a garden, through a partnership.",
+      "semantic_status": "canonical",
+      "surfaces": [],
+      "aliases": [],
+      "not_confused_with": [],
+      "relationships": [],
+      "maturity": null,
+      "safe_claims": [],
+      "family": "actors",
+      "owner": "growth",
+      "lenses": ["growth", "community"],
+      "audience": "public",
+      "role": {
+        "scope": "outside-garden"
+      },
+      "outside_matches": [
+        {
+          "vocabulary": "w3c-org",
+          "term": "Role",
+          "match": "broad"
+        }
+      ]
+    },
+    {
+      "ref": "declared:methodology-collaborator",
+      "id": "methodology-collaborator",
+      "kind": "declared",
+      "canonical": "Methodology collaborator",
+      "definition": "A person or organization that helps shape, test or verify a methodology a garden uses.",
+      "semantic_status": "canonical",
+      "surfaces": [],
+      "aliases": [],
+      "not_confused_with": [],
+      "relationships": [],
+      "maturity": null,
+      "safe_claims": [],
+      "family": "actors",
+      "owner": "research",
+      "lenses": ["research"],
+      "audience": "public",
+      "role": {
+        "scope": "outside-garden"
+      },
+      "outside_matches": [
+        {
+          "vocabulary": "w3c-org",
+          "term": "Role",
+          "match": "broad"
+        }
+      ]
+    },
+    {
+      "ref": "declared:person",
+      "id": "person",
+      "kind": "declared",
+      "canonical": "Person",
+      "definition": "A human being who takes part in Green Goods or works with it. A person can hold roles inside gardens and outside them, and can act for an organization.",
+      "semantic_status": "canonical",
+      "surfaces": [],
+      "aliases": [],
+      "not_confused_with": [],
+      "relationships": [],
+      "maturity": null,
+      "safe_claims": [],
+      "family": "actors",
+      "owner": "community",
+      "lenses": ["community", "growth", "marketing"],
+      "audience": "public",
+      "outside_matches": [
+        {
+          "vocabulary": "schema-org",
+          "term": "Person",
+          "match": "exact"
+        }
+      ]
+    },
+    {
+      "ref": "declared:organization",
+      "id": "organization",
+      "kind": "declared",
+      "canonical": "Organization",
+      "definition": "A group that acts as one, such as a community group, an association, a nonprofit, a company, a foundation or a program. An organization can stand behind a garden, fund one, or partner with Green Goods.",
+      "semantic_status": "canonical",
+      "surfaces": [],
+      "aliases": [],
+      "not_confused_with": [],
+      "relationships": [],
+      "maturity": null,
+      "safe_claims": [],
+      "family": "actors",
+      "owner": "growth",
+      "lenses": ["growth", "community"],
+      "audience": "public",
+      "outside_matches": [
+        {
+          "vocabulary": "schema-org",
+          "term": "Organization",
+          "match": "exact"
+        },
+        {
+          "vocabulary": "w3c-org",
+          "term": "Organization",
+          "match": "exact"
+        },
+        {
+          "vocabulary": "weave",
+          "term": "Initiative",
+          "match": "close"
+        }
+      ]
+    },
+    {
+      "ref": "declared:place",
+      "id": "place",
+      "kind": "declared",
+      "canonical": "Place",
+      "definition": "A location where a garden works, or where a person or organization is based. A garden's site sits inside a town, and a town inside a region.",
+      "semantic_status": "canonical",
+      "surfaces": [],
+      "aliases": [],
+      "not_confused_with": [],
+      "relationships": [],
+      "maturity": null,
+      "safe_claims": [],
+      "family": "places",
+      "owner": "community",
+      "lenses": ["community", "growth", "research"],
+      "audience": "public",
+      "outside_matches": [
+        {
+          "vocabulary": "schema-org",
+          "term": "Place",
+          "match": "exact"
+        }
+      ]
+    },
+    {
+      "ref": "declared:region",
+      "id": "region",
+      "kind": "declared",
+      "canonical": "Region",
+      "definition": "A larger area where Green Goods, its pilots or its partners have roots, such as a state or a country. A region groups places.",
+      "semantic_status": "canonical",
+      "surfaces": [],
+      "aliases": [],
+      "not_confused_with": [],
+      "relationships": [],
+      "maturity": null,
+      "safe_claims": [],
+      "family": "places",
+      "owner": "growth",
+      "lenses": ["growth", "community"],
+      "audience": "public",
+      "outside_matches": [
+        {
+          "vocabulary": "schema-org",
+          "term": "AdministrativeArea",
+          "match": "close"
+        }
+      ]
+    },
+    {
+      "ref": "declared:relationship",
+      "id": "relationship",
+      "kind": "declared",
+      "canonical": "Relationship",
+      "definition": "A tie between Green Goods, or someone on the team, and an outside person or organization, with a stage and a closeness the maintainer sets and the date it was last checked.",
+      "semantic_status": "canonical",
+      "surfaces": [],
+      "aliases": [],
+      "not_confused_with": [],
+      "relationships": [],
+      "maturity": null,
+      "safe_claims": [],
+      "family": "support",
+      "owner": "growth",
+      "lenses": ["growth", "community"],
+      "audience": "team"
+    },
+    {
+      "ref": "declared:relationship-stage",
+      "id": "relationship-stage",
+      "kind": "declared",
+      "canonical": "Relationship stage",
+      "definition": "Where a relationship stands, from not in touch yet through reaching out and talking to exploring or working together, or paused or ended. An agent may propose it, marked as a proposal with its evidence; only the maintainer's value confirms it.",
+      "semantic_status": "canonical",
+      "surfaces": [],
+      "aliases": [],
+      "not_confused_with": [],
+      "relationships": [],
+      "maturity": null,
+      "safe_claims": [],
+      "family": "support",
+      "owner": "growth",
+      "lenses": ["growth", "community"],
+      "audience": "team",
+      "members": [
+        {
+          "id": "not-in-touch-yet",
+          "display": "Not in touch yet"
+        },
+        {
+          "id": "reached-out",
+          "display": "Reached out"
+        },
+        {
+          "id": "in-conversation",
+          "display": "In conversation"
+        },
+        {
+          "id": "exploring-together",
+          "display": "Exploring together"
+        },
+        {
+          "id": "working-together",
+          "display": "Working together"
+        },
+        {
+          "id": "paused",
+          "display": "Paused"
+        },
+        {
+          "id": "ended",
+          "display": "Ended"
+        }
+      ]
+    },
+    {
+      "ref": "declared:closeness",
+      "id": "closeness",
+      "kind": "declared",
+      "canonical": "Closeness",
+      "definition": "How well the two sides of a relationship know each other, from knowing of us to close. It moves separately from the relationship's stage. An agent may propose it, marked as a proposal with its evidence; only the maintainer's value confirms it.",
+      "semantic_status": "canonical",
+      "surfaces": [],
+      "aliases": [],
+      "not_confused_with": [],
+      "relationships": [],
+      "maturity": null,
+      "safe_claims": [],
+      "family": "support",
+      "owner": "growth",
+      "lenses": ["growth", "community"],
+      "audience": "team",
+      "members": [
+        {
+          "id": "knows-of-us",
+          "display": "Knows of us"
+        },
+        {
+          "id": "acquaintance",
+          "display": "Acquaintance"
+        },
+        {
+          "id": "trusted",
+          "display": "Trusted"
+        },
+        {
+          "id": "close",
+          "display": "Close"
+        }
+      ]
+    },
+    {
+      "ref": "declared:funding-opportunity",
+      "id": "funding-opportunity",
+      "kind": "declared",
+      "canonical": "Funding opportunity",
+      "definition": "A way Green Goods or a garden could be funded, such as a grant round, a program or a fund. An opportunity says nothing about eligibility.",
+      "semantic_status": "canonical",
+      "surfaces": [],
+      "aliases": [],
+      "not_confused_with": [],
+      "relationships": [],
+      "maturity": null,
+      "safe_claims": [],
+      "family": "support",
+      "owner": "growth",
+      "lenses": ["growth"],
+      "audience": "public",
+      "outside_matches": [
+        {
+          "vocabulary": "weave",
+          "term": "Opportunity",
+          "match": "close"
+        }
+      ]
+    },
+    {
+      "ref": "declared:match",
+      "id": "match",
+      "kind": "declared",
+      "canonical": "Match",
+      "definition": "A recorded fit between Green Goods or a garden and a funding opportunity or a partner, with its reason, its evidence, the date and what is still unknown. A match is never eligibility.",
+      "semantic_status": "canonical",
+      "surfaces": [],
+      "aliases": [],
+      "not_confused_with": [],
+      "relationships": [],
+      "maturity": null,
+      "safe_claims": [],
+      "family": "support",
+      "owner": "growth",
+      "lenses": ["growth"],
+      "audience": "team",
+      "outside_matches": [
+        {
+          "vocabulary": "weave",
+          "term": "Match",
+          "match": "exact"
+        }
+      ]
+    },
+    {
+      "ref": "declared:partnership",
+      "id": "partnership",
+      "kind": "declared",
+      "canonical": "Partnership",
+      "definition": "An agreed way of working together between Green Goods, or a garden, and a partner. It is its own record, separate from the roles the people in it hold.",
+      "semantic_status": "canonical",
+      "surfaces": [],
+      "aliases": [],
+      "not_confused_with": [],
+      "relationships": [],
+      "maturity": null,
+      "safe_claims": [],
+      "family": "support",
+      "owner": "growth",
+      "lenses": ["growth", "community"],
+      "audience": "public",
+      "outside_matches": [
+        {
+          "vocabulary": "weave",
+          "term": "Recipe",
+          "match": "close"
+        }
+      ]
+    },
+    {
+      "ref": "declared:practice",
+      "id": "practice",
+      "kind": "declared",
+      "canonical": "Practice",
+      "definition": "What a community does on the ground, such as composting or seed saving.",
+      "semantic_status": "canonical",
+      "surfaces": [],
+      "aliases": [],
+      "not_confused_with": [],
+      "relationships": [],
+      "maturity": null,
+      "safe_claims": [],
+      "family": "methods",
+      "owner": "research",
+      "lenses": ["research", "community"],
+      "audience": "public",
+      "outside_matches": [
+        {
+          "vocabulary": "bkc",
+          "term": "Practice",
+          "match": "close"
+        }
+      ]
+    },
+    {
+      "ref": "declared:playbook",
+      "id": "playbook",
+      "kind": "declared",
+      "canonical": "Playbook",
+      "definition": "How to run a practice locally, step by step.",
+      "semantic_status": "canonical",
+      "surfaces": [],
+      "aliases": [],
+      "not_confused_with": [],
+      "relationships": [],
+      "maturity": null,
+      "safe_claims": [],
+      "family": "methods",
+      "owner": "research",
+      "lenses": ["research", "community"],
+      "audience": "public",
+      "outside_matches": [
+        {
+          "vocabulary": "bkc",
+          "term": "Playbook",
+          "match": "close"
+        }
+      ]
+    },
+    {
+      "ref": "declared:pattern",
+      "id": "pattern",
+      "kind": "declared",
+      "canonical": "Pattern",
+      "definition": "What several practices have in common.",
+      "semantic_status": "canonical",
+      "surfaces": [],
+      "aliases": [],
+      "not_confused_with": [],
+      "relationships": [],
+      "maturity": null,
+      "safe_claims": [],
+      "family": "methods",
+      "owner": "research",
+      "lenses": ["research"],
+      "audience": "public",
+      "outside_matches": [
+        {
+          "vocabulary": "bkc",
+          "term": "Pattern",
+          "match": "close"
+        }
+      ]
+    },
+    {
+      "ref": "declared:methodology",
+      "id": "methodology",
+      "kind": "declared",
+      "canonical": "Methodology",
+      "definition": "How results are measured and verified. An action can be measured under a methodology, and an assessment can name one; no on-chain record carries a methodology yet.",
+      "semantic_status": "canonical",
+      "surfaces": [],
+      "aliases": [],
+      "not_confused_with": [],
+      "relationships": [],
+      "maturity": null,
+      "safe_claims": [],
+      "family": "methods",
+      "owner": "research",
+      "lenses": ["research", "product"],
+      "audience": "public"
+    },
+    {
+      "ref": "declared:standard",
+      "id": "standard",
+      "kind": "declared",
+      "canonical": "Standard",
+      "definition": "An outside rule set that a methodology can hand off to.",
+      "semantic_status": "canonical",
+      "surfaces": [],
+      "aliases": [],
+      "not_confused_with": [],
+      "relationships": [],
+      "maturity": null,
+      "safe_claims": [],
+      "family": "methods",
+      "owner": "research",
+      "lenses": ["research"],
+      "audience": "public"
+    },
+    {
+      "ref": "declared:story",
+      "id": "story",
+      "kind": "declared",
+      "canonical": "Story",
+      "definition": "Any account a garden or Green Goods publishes about its work. It is flagged record-backed when every number and claim traces to approved work or an assessment.",
+      "semantic_status": "canonical",
+      "surfaces": [],
+      "aliases": [],
+      "not_confused_with": [],
+      "relationships": [],
+      "maturity": null,
+      "safe_claims": [],
+      "family": "outputs",
+      "owner": "marketing",
+      "lenses": ["marketing", "community"],
+      "audience": "public",
+      "outside_matches": [
+        {
+          "vocabulary": "schema-org",
+          "term": "CreativeWork",
+          "match": "close"
+        }
+      ]
+    },
+    {
+      "ref": "declared:brand-asset",
+      "id": "brand-asset",
+      "kind": "declared",
+      "canonical": "Brand asset",
+      "definition": "Anything that fixes how Green Goods, a garden or a partner presents itself: name and wordmark, voice rules, colors and type, imagery, sound and music themes, and templates.",
+      "semantic_status": "canonical",
+      "surfaces": [],
+      "aliases": [],
+      "not_confused_with": [],
+      "relationships": [],
+      "maturity": null,
+      "safe_claims": [],
+      "family": "outputs",
+      "owner": "marketing",
+      "lenses": ["marketing"],
+      "audience": "public"
+    },
+    {
+      "ref": "declared:onboarding-stage",
+      "id": "onboarding-stage",
+      "kind": "declared",
+      "canonical": "Onboarding stage",
+      "definition": "Two lists: where a garden is in getting started, and where a person is in getting set up.",
+      "semantic_status": "canonical",
+      "surfaces": [],
+      "aliases": [],
+      "not_confused_with": [],
+      "relationships": [],
+      "maturity": null,
+      "safe_claims": [],
+      "family": "concepts",
+      "owner": "community",
+      "lenses": ["community", "product"],
+      "audience": "public",
+      "members": [
+        {
+          "id": "talk",
+          "display": "Talk"
+        },
+        {
+          "id": "steward",
+          "display": "A steward"
+        },
+        {
+          "id": "assess",
+          "display": "Assess"
+        },
+        {
+          "id": "first-season",
+          "display": "First season"
+        },
+        {
+          "id": "first-support",
+          "display": "First support"
+        }
+      ]
+    },
+    {
+      "ref": "declared:question",
+      "id": "question",
+      "kind": "declared",
+      "canonical": "Question",
+      "definition": "A question a team is working to answer, dated so a later question can replace it.",
+      "semantic_status": "canonical",
+      "surfaces": [],
+      "aliases": [],
+      "not_confused_with": [],
+      "relationships": [],
+      "maturity": null,
+      "safe_claims": [],
+      "family": "knowledge",
+      "owner": "research",
+      "lenses": ["product", "research", "growth", "community", "marketing"],
+      "audience": "team",
+      "outside_matches": [
+        {
+          "vocabulary": "bkc",
+          "term": "Question",
+          "match": "close"
+        }
+      ]
+    },
+    {
+      "ref": "declared:decision",
+      "id": "decision",
+      "kind": "declared",
+      "canonical": "Decision",
+      "definition": "A choice made by someone with the authority to make it, with when it was made, why, and what it replaced.",
+      "semantic_status": "canonical",
+      "surfaces": [],
+      "aliases": [],
+      "not_confused_with": [],
+      "relationships": [],
+      "maturity": null,
+      "safe_claims": [],
+      "family": "knowledge",
+      "owner": "product",
+      "lenses": ["product", "research", "growth", "community", "marketing"],
+      "audience": "team"
+    },
+    {
+      "ref": "declared:meeting",
+      "id": "meeting",
+      "kind": "declared",
+      "canonical": "Meeting",
+      "definition": "A dated conversation among the team or with others, with its notes and the decisions and next steps that came from it.",
+      "semantic_status": "canonical",
+      "surfaces": [],
+      "aliases": [],
+      "not_confused_with": [],
+      "relationships": [],
+      "maturity": null,
+      "safe_claims": [],
+      "family": "knowledge",
+      "owner": "community",
+      "lenses": ["product", "research", "growth", "community", "marketing"],
+      "audience": "team",
+      "outside_matches": [
+        {
+          "vocabulary": "schema-org",
+          "term": "Event",
+          "match": "close"
+        }
+      ]
+    },
+    {
+      "ref": "declared:source",
+      "id": "source",
+      "kind": "declared",
+      "canonical": "Source",
+      "definition": "Where a fact comes from: the chain and indexer, the Green Goods code repository, Linear, the private knowledge folder, Weave, or an outside publisher. Every fact names its source.",
+      "semantic_status": "canonical",
+      "surfaces": [],
+      "aliases": [],
+      "not_confused_with": [],
+      "relationships": [],
+      "maturity": null,
+      "safe_claims": [],
+      "family": "knowledge",
+      "owner": "research",
+      "lenses": ["product", "research", "growth", "community", "marketing"],
+      "audience": "public",
+      "outside_matches": [
+        {
+          "vocabulary": "dublin-core",
+          "term": "source",
+          "match": "related"
+        }
+      ]
     }
   ],
   "statuses": [
@@ -1395,5 +2229,319 @@
         "docs/docs/community/gardener-guide/keep-a-promise.mdx"
       ]
     }
-  ]
+  ],
+  "outside_vocabularies": [
+    {
+      "id": "schema-org",
+      "display": "schema.org",
+      "url": "https://schema.org/"
+    },
+    {
+      "id": "w3c-org",
+      "display": "W3C Organization Ontology",
+      "url": "https://www.w3.org/TR/vocab-org/"
+    },
+    {
+      "id": "dublin-core",
+      "display": "Dublin Core",
+      "url": "https://www.dublincore.org/specifications/dublin-core/dcmi-terms/"
+    },
+    {
+      "id": "skos",
+      "display": "SKOS",
+      "url": "https://www.w3.org/TR/skos-reference/"
+    },
+    {
+      "id": "bkc",
+      "display": "Bioregional Knowledge Commons ontology",
+      "url": "https://github.com/BioregionalKnowledgeCommons/Octo"
+    },
+    {
+      "id": "weave",
+      "display": "Weave",
+      "url": "https://github.com/regen-commons/weave"
+    }
+  ],
+  "integrations": [
+    {
+      "id": "cookie-jar",
+      "display": "Cookie Jar",
+      "definition": "Cookie Jars are garden-linked distribution primitives. Deployment artifacts and indexer configuration own recorded availability."
+    },
+    {
+      "id": "eas",
+      "display": "EAS",
+      "definition": "The Ethereum Attestation Service holds Green Goods' Work, Work Approval, Assessment, and Community Testimony records; each schema's resolver validates authorization when a record is written."
+    },
+    {
+      "id": "ens",
+      "display": "ENS",
+      "definition": "ENS connects garden identity to names across the configured registry, receiver, and application resolution paths."
+    },
+    {
+      "id": "gardens",
+      "display": "Gardens",
+      "definition": "The Gardens module connects a Green Goods garden to governance communities and signal pools."
+    },
+    {
+      "id": "hats",
+      "display": "Hats Protocol",
+      "definition": "Hats provides the on-chain role hierarchy used to authorize garden responsibilities."
+    },
+    {
+      "id": "hypercerts",
+      "display": "Hypercerts",
+      "definition": "Hypercerts represent certified impact claims and their fraction ownership."
+    },
+    {
+      "id": "karma",
+      "display": "Karma GAP",
+      "definition": "Karma GAP connects garden activity with project reporting and milestone records."
+    },
+    {
+      "id": "octant",
+      "display": "Octant",
+      "definition": "Octant provides garden vault creation, deposits, withdrawals, and yield-donation mechanics."
+    },
+    {
+      "id": "tokenbound",
+      "display": "Tokenbound Accounts",
+      "definition": "ERC-6551 token-bound accounts make each Garden token an on-chain account that holds the garden's treasury, role Hats, and attested records."
+    },
+    {
+      "id": "unlock",
+      "display": "Unlock Protocol",
+      "definition": "Unlock Protocol locks back the GreenWill badges: the GreenWill registry proves a claim from on-chain state and grants the matching non-transferable Unlock key. Deployment artifacts and indexer configuration own recorded availability."
+    }
+  ],
+  "relation_kinds": [
+    {
+      "id": "member-of",
+      "display": "Member of",
+      "semantic_status": "canonical",
+      "definition": "A person belongs to an organization or a garden.",
+      "from": ["person"],
+      "to": ["organization", "garden"]
+    },
+    {
+      "id": "holds-role",
+      "display": "Holds role",
+      "semantic_status": "canonical",
+      "definition": "A person or organization holds a role. The assertion names the garden or organization where the role is held, when there is one.",
+      "from": ["person", "organization"],
+      "to": ["role"]
+    },
+    {
+      "id": "stands-behind",
+      "display": "Stands behind",
+      "semantic_status": "canonical",
+      "definition": "An organization runs or backs a garden.",
+      "from": ["organization"],
+      "to": ["garden"]
+    },
+    {
+      "id": "based-in",
+      "display": "Based in",
+      "semantic_status": "canonical",
+      "definition": "Where a person, organization or garden is based.",
+      "from": ["person", "organization", "garden"],
+      "to": ["place", "region"]
+    },
+    {
+      "id": "works-in",
+      "display": "Works in",
+      "semantic_status": "canonical",
+      "definition": "Where a person or organization works, beyond where it is based.",
+      "from": ["person", "organization"],
+      "to": ["place", "region"]
+    },
+    {
+      "id": "part-of",
+      "display": "Part of",
+      "semantic_status": "canonical",
+      "definition": "A place sits inside a larger place or a region.",
+      "from": ["place", "region"],
+      "to": ["place", "region"]
+    },
+    {
+      "id": "uses",
+      "display": "Uses",
+      "semantic_status": "canonical",
+      "definition": "A garden or organization works with an integration.",
+      "from": ["garden", "organization"],
+      "to": ["integration"]
+    },
+    {
+      "id": "funds",
+      "display": "Funds",
+      "semantic_status": "canonical",
+      "definition": "A person or organization has funded a garden or Green Goods.",
+      "from": ["person", "organization"],
+      "to": ["garden", "organization"]
+    },
+    {
+      "id": "tie-with",
+      "display": "Tie with",
+      "semantic_status": "canonical",
+      "definition": "The outside person or organization a relationship is with.",
+      "from": ["relationship"],
+      "to": ["person", "organization"]
+    },
+    {
+      "id": "held-by",
+      "display": "Held by",
+      "semantic_status": "canonical",
+      "definition": "Green Goods, or the team member, who holds a relationship.",
+      "from": ["relationship"],
+      "to": ["person", "organization"]
+    },
+    {
+      "id": "matches",
+      "display": "Matches",
+      "semantic_status": "canonical",
+      "definition": "The funding opportunity or partner a match found.",
+      "from": ["match"],
+      "to": ["funding-opportunity", "organization", "person"]
+    },
+    {
+      "id": "match-for",
+      "display": "Match for",
+      "semantic_status": "canonical",
+      "definition": "The garden or organization a match was found for.",
+      "from": ["match"],
+      "to": ["garden", "organization"]
+    },
+    {
+      "id": "partner-in",
+      "display": "Partner in",
+      "semantic_status": "canonical",
+      "definition": "A person or organization takes part in a partnership.",
+      "from": ["person", "organization"],
+      "to": ["partnership"]
+    },
+    {
+      "id": "answers",
+      "display": "Answers",
+      "semantic_status": "canonical",
+      "definition": "A record gives part of the answer to a question.",
+      "from": ["*"],
+      "to": ["question"]
+    }
+  ],
+  "loop": {
+    "source": "Green Goods 2026 brief",
+    "note": "The loop and the season, in the words of the public 2026 brief. Each step names the entities it touches; each season step names who acts in it.",
+    "steps": [
+      {
+        "id": "needs",
+        "display": "Needs",
+        "entities": ["assessment", "need"],
+        "season_steps": [
+          {
+            "id": "assess",
+            "display": "Assess",
+            "roles": [
+              {
+                "ref": "persona:steward",
+                "does": "assesses the garden"
+              },
+              {
+                "ref": "persona:evaluator",
+                "does": "assesses the garden"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "promise",
+        "display": "Promise",
+        "entities": ["commitment-pool", "commitment-cycle", "commitment"],
+        "season_steps": [
+          {
+            "id": "open",
+            "display": "Open",
+            "roles": [
+              {
+                "ref": "persona:steward",
+                "does": "opens the season and posts requests and offers with rewards"
+              },
+              {
+                "ref": "declared:garden-member",
+                "does": "posts offers and requests of their own"
+              }
+            ]
+          },
+          {
+            "id": "take-up",
+            "display": "Take up",
+            "roles": [
+              {
+                "ref": "persona:gardener",
+                "does": "takes up promises"
+              },
+              {
+                "ref": "declared:garden-member",
+                "does": "takes up promises"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "work",
+        "display": "Work",
+        "entities": ["action", "work", "work-approval"],
+        "season_steps": [
+          {
+            "id": "work",
+            "display": "Work",
+            "roles": [
+              {
+                "ref": "persona:gardener",
+                "does": "does the work and records it"
+              }
+            ]
+          },
+          {
+            "id": "review",
+            "display": "Review",
+            "roles": [
+              {
+                "ref": "persona:steward",
+                "does": "approves the work or sends it back"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "support",
+        "display": "Support",
+        "entities": ["cookie-jar", "vault", "hypercert"],
+        "season_steps": [
+          {
+            "id": "confirm",
+            "display": "Confirm",
+            "roles": [
+              {
+                "ref": "persona:community-member",
+                "does": "confirms a promise was kept, as the person it served; the chain checks the promise's confirmers, not a role"
+              }
+            ]
+          },
+          {
+            "id": "report-and-fund",
+            "display": "Report and fund",
+            "roles": [
+              {
+                "ref": "persona:funder",
+                "does": "funds what the record shows"
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
 }

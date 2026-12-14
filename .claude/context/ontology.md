@@ -73,6 +73,46 @@ symbol and fails when implementation arrives, forcing the entry to become `imple
 declared representations or implementation evidence. Specified EAS schemas are similarly watched
 through `packages/contracts/config/schemas.json`.
 
+## Declared terms
+
+A declared term is vocabulary the team defines with no code behind it: a person, a place, a
+methodology, a story. Declared terms live in the sidecar's `declared_terms` collection with
+`source_status: "declared"`. Only that collection may use the value; the gate rejects it on a
+vocabulary, schema, constraint, state machine, entity or persona, so a chain-backed record never
+borrows the looser rules.
+
+- **Approval.** The maintainer approves every new declared term and every changed definition. A
+  term stays `semantic_status: "proposed"` until then and becomes `canonical` after.
+- **Required.** A definition, one of the ten families, an `owner` (the lens whose team owns the
+  definition), its `lenses` and an `audience`. Lenses and audiences are the value lists of the
+  `lens` and `audience` declared terms. A term in this public repository is `team` or `public`,
+  never `private`; private facts live outside it.
+- **Optional.** A closed value list (`members`), a `role` (`garden` with the hats it groups, or
+  `outside-garden` with none) and `outside_matches` that point at a declared outside vocabulary
+  with a SKOS strength. An outside match is a pointer, never a claim of conformance.
+- **Rejected.** A code anchor (`layers`, `enforced_at`, `planned_anchor` and the like), an id
+  another entity, persona, vocabulary, supporting term, integration, constraint, state machine or
+  schema already uses, the relation-kind end types `role`, `integration` and `*`, text fields given
+  as lists, and any field the collection does not define.
+- **Role groups that restate code.** Garden member mirrors the contracts' `isGardenMember` and My
+  garden roles mirrors Shared's `MemberRole`. They stay declared terms, and the gate fails when
+  their hats stop matching that code.
+- **Skipped checks.** Anchors, symbols, spec arrival, capabilities and human concepts. A declared
+  term keeps its unique id, its formal anchor and its row in the generated reference.
+
+When code arrives for a declared term, it becomes an entity with anchors and a capability record,
+and the declared entry is removed in the same change.
+
+The `loop` section holds the four steps and seven season steps in the words of the public brief.
+Each step names the entities it touches and each season step names the personas or declared roles
+that act in it; the gate checks every id. Every label the query seam resolves (ref, id, display
+name or alias) must name one term.
+
+The `relation_kinds` section names the links between private knowledge-graph records, with the
+record types at each end. The agent manifest carries them with the integrations, so a checker
+outside this repository can validate private records against the manifest alone; this repository
+never reads private records.
+
 ## PoolType name collision
 
 Solidity has two unrelated `PoolType` enums:

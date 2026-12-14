@@ -15,6 +15,20 @@ export type OntologySemanticStatus = "canonical" | "proposed";
 /** Whether a vocabulary, schema, constraint, or machine has an executable source. */
 export type OntologySourceStatus = "implemented" | "specified";
 
+import type {
+  AgentOntologyIntegration,
+  OntologyDeclaredRole,
+  OntologyDeclaredTerm,
+  OntologyDeclaredValue,
+  OntologyFamily,
+  OntologyLoop,
+  OntologyOutsideMatch,
+  OntologyOutsideVocabulary,
+  OntologyRelationKind,
+} from "./declared-types";
+
+export type * from "./declared-types";
+
 export type OntologyImplementationStatus =
   | "implemented"
   | "partial"
@@ -385,9 +399,9 @@ export type OntologyStatusResult =
   | { kind: "unknown" };
 
 export interface AgentOntologyTerm {
-  ref: `entity:${string}` | `persona:${string}`;
+  ref: `entity:${string}` | `persona:${string}` | `declared:${string}`;
   id: string;
-  kind: "entity" | "persona";
+  kind: "entity" | "persona" | "declared";
   canonical: string;
   definition: string;
   semantic_status: OntologySemanticStatus;
@@ -398,6 +412,14 @@ export interface AgentOntologyTerm {
   relationships: EntityRelationship[];
   maturity: OntologyCapability | null;
   safe_claims: AgentOntologyClaim[];
+  /** Declared terms only: they name lenses and an audience instead of product surfaces. */
+  family?: OntologyFamily;
+  owner?: string;
+  lenses?: string[];
+  audience?: OntologyDeclaredTerm["audience"];
+  members?: OntologyDeclaredValue[];
+  role?: OntologyDeclaredRole;
+  outside_matches?: OntologyOutsideMatch[];
 }
 
 export interface AgentOntologyManifest {
@@ -405,6 +427,10 @@ export interface AgentOntologyManifest {
   verified_at: string;
   terms: AgentOntologyTerm[];
   statuses: AgentOntologyStatus[];
+  outside_vocabularies?: OntologyOutsideVocabulary[];
+  integrations?: AgentOntologyIntegration[];
+  relation_kinds?: OntologyRelationKind[];
+  loop?: OntologyLoop;
 }
 
 export interface GreenGoodsOntology {
@@ -420,6 +446,12 @@ export interface GreenGoodsOntology {
   personas_note: string;
   supporting_terms_note: string;
   supporting_terms: OntologySupportingTerm[];
+  outside_vocabularies: OntologyOutsideVocabulary[];
+  declared_terms_note: string;
+  declared_terms: OntologyDeclaredTerm[];
+  loop: OntologyLoop;
+  relation_kinds_note: string;
+  relation_kinds: OntologyRelationKind[];
   vocabularies: OntologyVocabulary[];
   schemas: Record<string, OntologySchema>;
   constraints: OntologyConstraint[];
