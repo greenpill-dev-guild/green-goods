@@ -491,9 +491,15 @@ function a11yScopes(file: string, source: string, isPreview = false): { keys: st
       message: `Write ${what} as literals so this check can count them: config.rules as { id: "<rule>", enabled: false } entries, context as { exclude: ["<selector>"] }, and no options.`,
     });
 
-  for (const match of live.matchAll(/(?:\ba11y|(["'])a11y\1)\s*:\s*\{/g)) {
-    const objectStart = (match.index ?? 0) + match[0].length - 1;
+  for (const match of live.matchAll(/(?:\ba11y|(["'])a11y\1)\s*:\s*/g)) {
+    const objectStart = (match.index ?? 0) + match[0].length;
+    // A variable, call or spread could carry any setting, so only a literal object is read.
+    if (live[objectStart] !== "{") {
+      unreadable(objectStart, "the a11y settings");
+      continue;
+    }
     const block = extractObjectBlock(live, objectStart)?.block ?? "";
+    if (block.includes("...")) unreadable(objectStart, "the a11y settings");
     const owner = isPreview
       ? "preview"
       : meta && objectStart >= meta.start && objectStart < meta.end
@@ -515,9 +521,11 @@ function a11yScopes(file: string, source: string, isPreview = false): { keys: st
     const options = /(?:\b(?:options|runOnly)|(["'])(?:options|runOnly)\1)\s*:/.exec(block);
     if (options) unreadable(objectStart + options.index, "the a11y settings");
 
-    const config = /(?:\bconfig|(["'])config\1)\s*:\s*\{/.exec(block);
-    if (config) {
-      const configStart = objectStart + config.index + config[0].length - 1;
+    const config = /(?:\bconfig|(["'])config\1)\s*:\s*/.exec(block);
+    if (config && block[config.index + config[0].length] !== "{") {
+      unreadable(objectStart + config.index + config[0].length, "config");
+    } else if (config) {
+      const configStart = objectStart + config.index + config[0].length;
       const configBlock = extractObjectBlock(live, configStart)?.block ?? "";
       const rules = /(?:\brules|(["'])rules\1)\s*:\s*\[/.exec(configBlock);
       const rulesStart = rules ? configStart + rules.index + rules[0].length - 1 : -1;

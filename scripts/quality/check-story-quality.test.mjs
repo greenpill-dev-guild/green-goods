@@ -172,8 +172,12 @@ test("a story may turn off only the misfiring rules, and never turns region back
   assert.match(noRegion.output, /\[a11y-region-default\]/);
 });
 
-test("settings the check cannot count fail: options, runOnly, computed rules and an include", () => {
+test("settings the check cannot count fail: options, runOnly, computed rules, an include and non-literal values", () => {
   const unreadable = [
+    '{ a11y: { config: AXE_CONFIG } }',
+    '{ a11y: { config: { ...AXE_CONFIG } } }',
+    '{ a11y: A11Y_PARAMETERS }',
+    '{ a11y: { ...A11Y_PARAMETERS, test: "todo" } }',
     '{ a11y: { options: { rules: { "heading-order": { enabled: false } } } } }',
     '{ a11y: { options: { runOnly: ["wcag2a"] } } }',
     '{ a11y: { config: { rules: OFF_RULES } } }',
