@@ -289,7 +289,7 @@ the 14 graph relation kinds join the same families.
 entities where one fits, as pointers, never claims of conformance. A fixture proves an entity with
 outside matches still fails every chain-backed check it failed before.
 **Done when**: the checker passes and the generated reference shows the matches.
-**Result**: nine entities matched (spec D52), built in `cdd938288`. Also in this phase: every file the check reads now starts it (spec D53, `6ce6995b7`).
+**Result**: nine entities matched (spec D52), built in `cdd938288`. Also in this phase: every file the check reads now starts it (spec D53, `6ce6995b7`; the review of #2080 found 12 more, the record statuses' evidence files and guide pages, closed in the review fixes).
 
 ### Step 1b.4: the remaining declared terms
 

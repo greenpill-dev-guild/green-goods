@@ -225,7 +225,7 @@ Borrow before inventing. An outside match is a pointer, never a claim of conform
 D1 to D10 came from the planning conversation. D11 to D39 are the option the maintainer chose for
 each question on 11 December 2026. The 12 December decisions are rows 10 to 12 of the
 [plan's decision log](plan.todo.md#decision-log). D40 to D46 came from the definitions pass on 13
-December 2026, D47 to D49 from the pull request's review on 14 December, D50 to D53 from phase 1b's first round the same day, and D54 to D57 from its term rounds.
+December 2026, D47 to D49 from the pull request's review on 14 December, D50 to D53 from phase 1b's first round the same day, D54 to D57 from its term rounds, and D58 from its review.
 
 | # | Decision | When |
 |---|---|---|
@@ -286,6 +286,7 @@ December 2026, D47 to D49 from the pull request's review on 14 December, D50 to 
 | D55 | Fourteen more declared terms are canonical: KPI, metric definition, observation, evidence, impact claim, knowledge claim, report, funding mechanism, grant, contribution, protocol, feedback, test and finding. Account, role, capital, domain, journey, capability, approval and outcome keep their existing entries; "term" is dropped. | 14 Dec 2026 |
 | D56 | Evidence lists the Community Evidence Mesh's five states as its values and names the Mesh as their owner, without redefining them (step 1b.6). | 14 Dec 2026 |
 | D57 | The app's FAQ names the domains "Solar, Agro, Edu, and Waste"; aligning product copy with the canon is a separate copy change, outside this plan. | 14 Dec 2026 |
+| D58 | After phase 1b's review: Report names the chat bot's work report as a different thing; Impact claim says a certificate can package one once a methodology is recorded; Protocol marks AT Protocol as planned; Grant matches schema.org Grant as close and is not an agent permission grant; Observation is evidence in its first state, kept privately. | 14 Dec 2026 |
 
 ### Proposed details under those decisions
 
