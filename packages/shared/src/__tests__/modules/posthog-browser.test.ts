@@ -7,6 +7,7 @@ import {
   dropSkippedTransitionExceptions,
   initializePostHog,
   protectReportingCeremonies,
+  redactExceptionText,
   segmentEvent,
   tagExternalExceptions,
 } from "../../modules/app/posthog-browser";
@@ -255,6 +256,99 @@ describe("segmentEvent", () => {
   });
 });
 
+describe("segmentEvent on a kept crash report", () => {
+  const crashed = { environment: "preview", app_surface: "admin", release: "release-that-crashed" };
+
+  it.each([
+    "error_tracked",
+    "$exception",
+  ])("keeps the release, environment and surface that crashed on %s", (event) => {
+    // A later build delivers the report; `crash-reports` stored where the crash happened.
+    const out = segmentEvent(
+      makeEvent({ ...crashed, crash_report_id: "5b0c1b0e-0000-4000-8000-000000000001" }, event)
+    );
+
+    expect(out?.properties).toMatchObject(crashed);
+  });
+
+  it("stamps this build on an ordinary event that names another release", () => {
+    const out = segmentEvent(makeEvent(crashed, "error_tracked"));
+
+    expect(out?.properties).toMatchObject(getTelemetrySegmentation());
+    expect(out?.properties.release).not.toBe(crashed.release);
+  });
+
+  it("stamps this build where a kept report stored no segmentation", () => {
+    const out = segmentEvent(
+      makeEvent({ crash_report_id: "5b0c1b0e-0000-4000-8000-000000000002" }, "error_tracked")
+    );
+
+    expect(out?.properties).toMatchObject(getTelemetrySegmentation());
+  });
+});
+
+describe("redactExceptionText", () => {
+  const email = "gardener@example.org";
+  const wallet = "0x1111111111111111111111111111111111111111";
+
+  it("redacts an email and an account address from an uncaught error the SDK captured", () => {
+    // The shape posthog-js sends for an unhandled rejection it captured itself.
+    const out = redactExceptionText(
+      makeEvent({
+        $current_url: "https://greengoods.app/home",
+        $exception_message: `Sign-in failed for ${email} from ${wallet}`,
+        $exception_type: "UnhandledRejection",
+        $exception_list: [
+          {
+            type: "UnhandledRejection",
+            value: `Sign-in failed for ${email} from ${wallet}`,
+            mechanism: { handled: false, synthetic: false },
+            stacktrace: {
+              type: "raw",
+              frames: [
+                {
+                  filename: "https://greengoods.app/assets/main-abc123.js",
+                  function: "signIn",
+                  lineno: 12,
+                  context_line: `throw new Error("no account for ${email} at ${wallet}")`,
+                },
+              ],
+            },
+          },
+        ],
+      })
+    );
+
+    const serialized = JSON.stringify(out);
+    expect(serialized).not.toContain(email);
+    expect(serialized).not.toContain(wallet);
+    expect(out?.properties.$exception_message).toBe(
+      "Sign-in failed for [REDACTED_EMAIL] from [REDACTED_WALLET]"
+    );
+    // What groups and symbolicates the error is kept.
+    expect(out?.properties.$exception_list[0]).toMatchObject({
+      type: "UnhandledRejection",
+      mechanism: { handled: false, synthetic: false },
+      stacktrace: {
+        frames: [
+          {
+            filename: "https://greengoods.app/assets/main-abc123.js",
+            function: "signIn",
+            lineno: 12,
+          },
+        ],
+      },
+    });
+    expect(out?.properties.$current_url).toBe("https://greengoods.app/home");
+  });
+
+  it("passes other events through untouched", () => {
+    const event = makeEvent({ note: `${email} ${wallet}` }, "$pageview");
+    expect(redactExceptionText(event)).toBe(event);
+    expect(redactExceptionText(null)).toBeNull();
+  });
+});
+
 describe("initializePostHog", () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -273,6 +367,7 @@ describe("initializePostHog", () => {
           dropExtensionExceptions,
           dropSkippedTransitionExceptions,
           tagExternalExceptions,
+          redactExceptionText,
           segmentEvent,
         ],
       })

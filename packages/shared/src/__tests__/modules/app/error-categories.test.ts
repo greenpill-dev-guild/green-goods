@@ -24,6 +24,34 @@ async function load() {
   };
 }
 
+/** A page where analytics has not connected yet, as before the deferred PostHog start. */
+async function loadBeforeTransport() {
+  vi.resetModules();
+  vi.stubEnv("DEV", false);
+  const { registerTelemetrySink } = await import("../../../modules/app/telemetry-sink");
+  const tracked: Record<string, unknown>[] = [];
+  const captureException = vi.fn<(error: Error, properties: Record<string, unknown>) => void>();
+  let unregister = () => {};
+  return {
+    ...(await import("../../../modules/app/error-categories")),
+    tracked,
+    captureException,
+    connect() {
+      unregister = registerTelemetrySink({
+        capture: (event, properties) => {
+          if (event === "error_tracked") tracked.push(properties);
+        },
+        captureException,
+        isReady: () => true,
+      });
+    },
+    stop() {
+      unregister();
+      vi.unstubAllEnvs();
+    },
+  };
+}
+
 describe("auth error tracking", () => {
   it("redacts sensitive auth error details before forwarding generic error telemetry", async () => {
     const t = await load();
@@ -140,6 +168,42 @@ describe("PostHog Error Tracking", () => {
 
       expect(t.tracked).toHaveLength(1);
       expect(t.captureException).not.toHaveBeenCalled();
+    } finally {
+      t.stop();
+    }
+  });
+
+  it("files an error from before the transport connected once it connects", async () => {
+    const t = await loadBeforeTransport();
+    try {
+      t.trackError(new Error("Indexer timed out"), { source: "useGardens", category: "graphql" });
+      // Nothing is listening for global errors yet either, so the rejection is filed here.
+      t.trackError(new Error("Wallet request rejected"), { source: "unhandledrejection" });
+      expect(t.captureException).not.toHaveBeenCalled();
+
+      t.connect();
+
+      expect(t.tracked).toHaveLength(2);
+      expect(t.captureException).toHaveBeenCalledTimes(2);
+      expect(t.captureException).toHaveBeenNthCalledWith(
+        1,
+        expect.objectContaining({ message: "Indexer timed out" }),
+        expect.objectContaining({
+          source: "useGardens",
+          error_fingerprint: t.tracked[0]?.error_fingerprint,
+          exception_occurred_at: expect.any(String),
+        })
+      );
+      expect(t.captureException).toHaveBeenNthCalledWith(
+        2,
+        expect.objectContaining({ message: "Wallet request rejected" }),
+        expect.objectContaining({ source: "unhandledrejection" })
+      );
+
+      // Connected, the browser SDK captures a global error itself: no second copy.
+      t.trackError(new Error("Later rejection"), { source: "unhandledrejection" });
+      expect(t.tracked).toHaveLength(3);
+      expect(t.captureException).toHaveBeenCalledTimes(2);
     } finally {
       t.stop();
     }

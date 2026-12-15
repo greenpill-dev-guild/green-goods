@@ -167,9 +167,14 @@ export function pickAppWindow<T>(
  * Analytics and error reports are answered inside the browser, as Scout's lanes do. That includes
  * the wallet SDKs' usage reports, which the App and the Hub send while their wallet connectors
  * load: Coinbase's (cca-lite.coinbase.com) and WalletConnect's (pulse.walletconnect.org).
+ *
+ * Green Goods no longer reports to Sentry (PRD-1738), but a page under test still can: a deployed
+ * build from before that change, or a wallet SDK with its own error reporting, as Openfort's has.
+ * Such a report is an envelope the request guard cannot read as one JSON document, so it would
+ * count as a write and fail the case. It is answered here instead.
  */
 export const KEPT_LOCAL =
-  /^https:\/\/([a-z0-9-]+\.)*(posthog\.com|cca-lite\.coinbase\.com|pulse\.walletconnect\.org)\//i;
+  /^https:\/\/([a-z0-9-]+\.)*(posthog\.com|sentry\.io|cca-lite\.coinbase\.com|pulse\.walletconnect\.org)\//i;
 
 /**
  * JSON-RPC methods that sign or send, lower case. The QA wallet refuses each of them; the request
