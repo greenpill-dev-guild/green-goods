@@ -479,8 +479,6 @@ export default defineConfig(async ({ command, mode }): Promise<UserConfig> => {
     resolve: {
       dedupe: ["react", "react-dom", "posthog-js"],
       alias: {
-        // WalletConnect imports its optional QR picker dynamically even with showQrModal off.
-        "@reown/appkit/core": resolve(__dirname, "../../scripts/lib/walletconnect-no-modal.ts"),
         "@": resolve(__dirname, "./src"),
         "@green-goods/shared/service-worker": resolve(
           __dirname,
@@ -548,8 +546,8 @@ export default defineConfig(async ({ command, mode }): Promise<UserConfig> => {
         "@green-goods/shared > @hypercerts-org/marketplace-sdk",
         "@green-goods/shared > @hypercerts-org/sdk",
         "@green-goods/shared > @openfort/openfort-js",
-        "@green-goods/shared > @openfort/react",
-        "@green-goods/shared > @openfort/react/wagmi",
+        "@green-goods/shared > @reown/appkit/core",
+        "@green-goods/shared > @reown/appkit-adapter-wagmi",
         "@green-goods/shared > @radix-ui/react-popover",
         "@radix-ui/react-select",
         "@green-goods/shared > @tanstack/query-persist-client-core",

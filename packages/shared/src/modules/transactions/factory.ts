@@ -15,6 +15,7 @@ import type { PasskeyAccountProfileId } from "../auth/account-profile";
 import type { TransactionSender } from "./types";
 import { PasskeySender } from "./passkey-sender";
 import { EmbeddedSender } from "./embedded-sender";
+import { smartAccountProfileOf } from "./batch-account";
 import { WalletSender } from "./wallet-sender";
 import { withBatchRecovery } from "./batch-service";
 
@@ -69,7 +70,7 @@ function createTransportSender(options: TransactionSenderOptions): TransactionSe
       if (options.smartAccountClient?.account) {
         return new PasskeySender(options.smartAccountClient, {
           resolveSmartAccountClient: options.resolveSmartAccountClient,
-          accountProfile: options.passkeyAccountProfile,
+          accountProfile: smartAccountProfileOf(options.authMode, options.passkeyAccountProfile),
         });
       }
       throw new Error(`smartAccountClient is required for ${options.authMode} auth mode`);

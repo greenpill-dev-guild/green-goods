@@ -263,11 +263,11 @@ describe("PWA shell asset manifest", () => {
       "/repo/packages/client/src/components/Public/PublicCommitmentsBand.tsx",
       "/repo/packages/client/src/views/Public/Impact.tsx",
     ]);
-    chunk("assets/wallet-ui.js", ["/repo/node_modules/@openfort/react/dist/modal.js"]);
-    chunk("assets/openfort-signin.js", ["/repo/packages/shared/src/providers/OpenfortSignIn.tsx"], {
+    chunk("assets/wallet-ui.js", ["/repo/node_modules/@reown/appkit/dist/modal.js"]);
+    chunk("assets/openfort-signin.js", ["/repo/packages/shared/src/providers/WalletChooser.tsx"], {
       imports: ["assets/openfort-vendor.js"],
     });
-    chunk("assets/openfort-vendor.js", ["/repo/node_modules/@openfort/react/index.js"]);
+    chunk("assets/openfort-vendor.js", ["/repo/node_modules/@reown/appkit/index.js"]);
     // HEIC decoding is vendor-only code the media step needs offline.
     chunk("assets/heic-to.js", ["/repo/node_modules/heic-to/dist/csp/heic-to.js"]);
     // Send-time code is first-party too, so the shell carries it and the EAS

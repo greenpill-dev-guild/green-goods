@@ -9,6 +9,7 @@
 
 import type { Abi, Hex, TypedDataDefinition } from "viem";
 import type { Address } from "../../types/domain";
+import type { SmartAccountProfileId } from "../auth/account-profile";
 import type {
   BatchBudget,
   BatchQuote,
@@ -210,6 +211,13 @@ export interface TransactionSender {
 
   /** The auth mode this sender handles */
   readonly authMode: "passkey" | "embedded" | "wallet";
+
+  /**
+   * The Kernel account a smart-account sender signs with, which batch listings are keyed by. An
+   * email sign-in reports `authMode` "passkey" like a passkey does, so this, not the session's
+   * passkey profile, is what tells the two apart. Null for a wallet or an unknown account.
+   */
+  readonly accountProfile?: SmartAccountProfileId | null;
 }
 
 export class TransactionReplacementError extends Error {

@@ -241,8 +241,6 @@ export default defineConfig(async ({ command, mode }): Promise<UserConfig> => {
       dedupe: ["react", "react-dom", "posthog-js", "viem"],
       conditions: ["import", "module", "browser", "default"],
       alias: {
-        // WalletConnect imports its optional QR picker dynamically even with showQrModal off.
-        "@reown/appkit/core": resolve(__dirname, "../../scripts/lib/walletconnect-no-modal.ts"),
         "@": resolve(__dirname, "./src"),
         "@green-goods/shared/commitment-pooling": resolve(
           __dirname,
@@ -279,8 +277,8 @@ export default defineConfig(async ({ command, mode }): Promise<UserConfig> => {
       // "new dependencies optimized" — that line means this list has drifted).
       include: [
         "@hookform/resolvers/zod",
-        "@green-goods/shared > @openfort/react",
-        "@green-goods/shared > @openfort/react/wagmi",
+        "@green-goods/shared > @reown/appkit/core",
+        "@green-goods/shared > @reown/appkit-adapter-wagmi",
         "react",
         "react-dom",
         "react-hook-form",
