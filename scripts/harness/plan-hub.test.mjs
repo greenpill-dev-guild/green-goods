@@ -511,6 +511,40 @@ test("an active hub that claims a lane passed needs evidence for that lane's acc
     const recorded = runPlanHub(root, ["validate"]);
     assert.equal(recorded.status, 0, recorded.stderr);
 
+    writeFileSync(path, withRow("` `"));
+    const backticksOnly = runPlanHub(root, ["validate"]);
+    assert.notEqual(backticksOnly.status, 0);
+    assert.match(backticksOnly.stderr, /records no evidence for acceptance check AC-4$/m);
+
+    const checks = (...lines) => ["# Eval", "", "## Acceptance Checks", "", ...lines, ""].join("\n");
+    writeFileSync(path, checks("ID | Owner | Evidence", "--- | --- | ---", "AC-4 | `qa_pass_1` | `node --test` passed"));
+    const pipeless = runPlanHub(root, ["validate"]);
+    assert.equal(pipeless.status, 0, pipeless.stderr);
+
+    const fencedTable = ["```bash", "# command output", "| ID | Owner | Evidence |", "|---|---|---|", "| AC-8 | `qa_pass_1` | fenced |", "```"];
+    writeFileSync(
+      path,
+      checks(
+        "| ID | Owner | Evidence |",
+        "|---|---|---|",
+        "| AC-4 | `qa_pass_1` | `node --test` passed |",
+        "",
+        ...fencedTable,
+        "",
+        "| ID | Owner | Evidence |",
+        "|---|---|---|",
+        "| AC-7 | `qa_pass_1` | |",
+      ),
+    );
+    const afterFence = runPlanHub(root, ["validate"]);
+    assert.notEqual(afterFence.status, 0);
+    assert.match(afterFence.stderr, /records no evidence for acceptance check AC-7$/m);
+
+    writeFileSync(path, checks(...fencedTable));
+    const fencedOnly = runPlanHub(root, ["validate"]);
+    assert.notEqual(fencedOnly.status, 0);
+    assert.match(fencedOnly.stderr, /has no acceptance check owned by `qa_pass_1`/);
+
     writeFileSync(path, "# Eval\n\n## Acceptance Checks\n\n| ID | Scenario | Required observation |\n|---|---|---|\n| X-1 | a | b |\n");
     const uncheckable = runPlanHub(root, ["validate"]);
     assert.notEqual(uncheckable.status, 0);

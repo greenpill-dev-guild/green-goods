@@ -1897,12 +1897,33 @@ function validationReceiptSection(markdown) {
 // The body of the first level-2 section whose heading matches, up to the next level-1 or
 // level-2 heading.
 function markdownSection(markdown, headingPattern) {
-  const lines = markdown.split(/\r?\n/);
-  const start = lines.findIndex((line) => headingPattern.test(line));
+  const lines = markdownLines(markdown);
+  const start = lines.findIndex(({ text, fenced }) => !fenced && headingPattern.test(text));
   if (start < 0) return "";
-  const endOffset = lines.slice(start + 1).findIndex((line) => /^#{1,2}\s+/.test(line));
+  const endOffset = lines.slice(start + 1).findIndex(({ text, fenced }) => !fenced && /^#{1,2}\s+/.test(text));
   const end = endOffset < 0 ? lines.length : start + 1 + endOffset;
-  return lines.slice(start + 1, end).join("\n");
+  return lines
+    .slice(start + 1, end)
+    .map(({ text }) => text)
+    .join("\n");
+}
+
+// Splits Markdown into lines and marks those inside a fenced code block (the fence lines
+// included), so a "# comment" in a shell block is not read as a heading or a table row.
+function markdownLines(markdown) {
+  let fence = null;
+  return markdown.split(/\r?\n/).map((text) => {
+    const marker = text.match(/^\s{0,3}(`{3,}|~{3,})/)?.[1];
+    if (fence) {
+      if (marker && marker[0] === fence[0] && marker.length >= fence.length) fence = null;
+      return { text, fenced: true };
+    }
+    if (marker) {
+      fence = marker;
+      return { text, fenced: true };
+    }
+    return { text, fenced: false };
+  });
 }
 
 const VALIDATION_RECEIPT_FIELDS = new Map([
@@ -1942,7 +1963,7 @@ function parseValidationReceipt(section) {
 function isReceiptPlaceholder(value) {
   if (!hasText(value)) return true;
   const normalized = value.replaceAll("`", "").trim();
-  return /^(?:pending|todo|tbd|unknown|<[^>]+>)$/i.test(normalized);
+  return normalized.length === 0 || /^(?:pending|todo|tbd|unknown|<[^>]+>)$/i.test(normalized);
 }
 
 function isNotApplicable(value) {
@@ -2074,9 +2095,10 @@ function validateValidationReceipt(status, featureDirPath, laneName, lane, error
   finish();
 }
 
+// A table row has at least one unescaped pipe; the outer pipes are optional in Markdown.
 function markdownTableCells(line) {
   const trimmed = line.trim();
-  if (!trimmed.startsWith("|")) return null;
+  if (!/(?<!\\)\|/.test(trimmed)) return null;
   return trimmed
     .replace(/^\|/, "")
     .replace(/(?<!\\)\|$/, "")
@@ -2085,12 +2107,13 @@ function markdownTableCells(line) {
 }
 
 // Rows of every table under "## Acceptance Checks" whose header names ID, Owner and Evidence
-// columns. Owner cells name the lanes that prove the check, by canonical name or alias.
+// columns, outside fenced code blocks. Owner cells name the lanes that prove the check, by
+// canonical name or alias.
 function parseAcceptanceChecks(markdown) {
   const checks = [];
   let columns = null;
-  for (const line of markdownSection(markdown, /^##\s+Acceptance Checks\s*$/i).split(/\r?\n/)) {
-    const cells = markdownTableCells(line);
+  for (const { text, fenced } of markdownLines(markdownSection(markdown, /^##\s+Acceptance Checks\s*$/i))) {
+    const cells = fenced ? null : markdownTableCells(text);
     if (!cells) {
       columns = null;
       continue;
