@@ -33,8 +33,9 @@ the zero-address sentinel:
 `42161-reward-safes.json` names each garden's Safe on Arbitrum One that holds the USDC for its
 promise rewards and pays them through `RewardPayer` (PRD-1556). Each Safe is guarded by a Hats Signer
 Gate v2 whose signers are the garden's stewards: whoever wears the garden's steward hat can claim a
-signer seat, and anyone can remove a signer who no longer wears it. A garden's own account never
-holds USDC. The app offers a USDC part at Create, and pays one, only for a garden listed here, and a
+signer seat, and anyone can remove a signer who no longer wears it. Every payment needs exactly one
+steward's signature, however many hold seats, and a former steward's signature never counts. A
+garden's own account never holds USDC. The app offers a USDC part at Create, and pays one, only for a garden listed here, and a
 Request a garden takes up pays its USDC to that garden's Safe. Each entry is
 `{ "tokenId": <garden token id>, "garden": "<garden account>", "safe": "<Safe>", "gate": "<Hats
 Signer Gate>", "signerHat": "<steward hat id, decimal>" }`, every address EIP-55 checksummed. An
@@ -51,10 +52,18 @@ from the release operation, by pull request:
 - `bun run contracts -- release reward-safes --mode verify --plan <plan>` checks each gate and its
   Safe and adds them here.
 
-An entry never changes once its Safe has paid or received a share, and `rewardPayer` is never
-replaced without carrying its paid shares over. The payer records a share as paid under an id that
-names its recipient, and only the payer that paid it knows. A changed Safe, or a new payer, would
-read every paid share as owed again, and the Hub would offer to pay it a second time.
+A gate is locked, so its signing rule can't change in place: a garden whose rule changes gets a new
+gate and Safe through the same operation. Verify then moves the garden's old entry to a `retired`
+list beside `safes`, in the same shape, so each garden keeps exactly one current Safe. The app pays
+and tops up only the current Safe, and offers the garden's stewards a way to move a retired Safe's
+USDC to it. A retired Safe or gate never returns, for its garden or another.
+
+An entry is retired only while its Safe has neither paid nor received a share, and `rewardPayer` is
+never replaced without carrying its paid shares over. The payer records a share as paid under an id
+that names its recipient, and only the payer that paid it knows. A changed Safe that had received a
+share, or a new payer, would read every paid share as owed again, and the Hub would offer to pay it
+a second time. Verify reads the payer's `RewardSharePaid` events and refuses to retire a Safe they
+name.
 
 ## Consumer guard pattern
 

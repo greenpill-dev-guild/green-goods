@@ -12,13 +12,14 @@ vi.mock("./release-inputs", async (original) => ({
   ...(await original<typeof import("./release-inputs")>()),
   releaseRevision: () => fixture.revision,
 }));
-vi.mock("./source-upgrade-execution-store", () => ({
-  SOURCE_EXECUTION_FILES: {
+vi.mock("./source-upgrade-execution-store", () => {
+  const files = {
     journal: `${fixture.prefix}.json`,
     lock: `${fixture.prefix}.lock.json`,
     recoveryLock: `${fixture.prefix}.recovery.json`,
-  },
-}));
+  };
+  return { SOURCE_EXECUTION_FILES: files, sourceExecutionFiles: () => files };
+});
 vi.mock("./cast-env", async (original) => ({
   ...(await original<typeof import("./cast-env")>()),
   execCastCaptured: () => OPERATOR,
