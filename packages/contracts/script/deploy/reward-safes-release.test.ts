@@ -8,6 +8,7 @@ import {
   assertPlanInManifest,
   HSG,
   inspectRewardSafeManifest,
+  isUnknownCommitment,
   mergeRewardSafeRecord,
   openRequestsFrom,
   type RewardSafeEntry,
@@ -188,6 +189,16 @@ describe("retiring a reward Safe", () => {
       { ...request, source: "0x0000000000000000000000000000000000007001" },
     ])
       expect(openRequestsFrom([settled], [OLD_SAFE])).toEqual([]);
+  });
+
+  it("ends the commitment list only on the module's UnknownCommitment for that id", () => {
+    const unknown = (id: bigint) => `0x0706b0e3${id.toString(16).padStart(64, "0")}`;
+    expect(isUnknownCommitment({ code: "CALL_EXCEPTION", data: unknown(151n) }, 151n)).toBe(true);
+    // Another id's revert, a revert with no data, and other errors are failed reads.
+    expect(isUnknownCommitment({ code: "CALL_EXCEPTION", data: unknown(150n) }, 151n)).toBe(false);
+    expect(isUnknownCommitment({ code: "CALL_EXCEPTION", data: null }, 151n)).toBe(false);
+    expect(isUnknownCommitment({ code: "CALL_EXCEPTION", data: "0x" }, 151n)).toBe(false);
+    expect(isUnknownCommitment(new Error("timeout"), 151n)).toBe(false);
   });
 
   it("reads every block from the payer's deployment, halving a span the RPC refuses", async () => {

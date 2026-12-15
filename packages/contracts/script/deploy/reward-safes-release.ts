@@ -323,6 +323,21 @@ export function openRequestsFrom(commitments: readonly RecordedCommitment[], saf
   );
 }
 
+const UNKNOWN_COMMITMENT = new Interface(["error UnknownCommitment(uint256 commitmentId)"]);
+
+/**
+ * Whether a failed `getCommitment(id)` is the module saying it never assigned that id: its revert
+ * data must be exactly `UnknownCommitment(id)`. A revert without data, or with any other data, is
+ * a failed read, not the end of the list.
+ */
+export function isUnknownCommitment(error: unknown, id: bigint): boolean {
+  const data = (error as { data?: unknown } | null)?.data;
+  return (
+    typeof data === "string" &&
+    data.toLowerCase() === UNKNOWN_COMMITMENT.encodeErrorResult("UnknownCommitment", [id]).toLowerCase()
+  );
+}
+
 /** Reads every commitment the pooling module holds, from id 1 until the first id it doesn't know. */
 async function readCommitments(provider: JsonRpcProvider): Promise<RecordedCommitment[]> {
   const latest = JSON.parse(readFileSync(LATEST, "utf8")) as { commitmentPoolingModule?: string };
@@ -338,8 +353,8 @@ async function readCommitments(provider: JsonRpcProvider): Promise<RecordedCommi
     try {
       raw = await pooling.getCommitment(id);
     } catch (error) {
-      // The module reverts for an id it never assigned; anything else is a failed read.
-      if ((error as { code?: string }).code === "CALL_EXCEPTION") return commitments;
+      // Only the module's own UnknownCommitment(id) ends the list; anything else is a failed read.
+      if (isUnknownCommitment(error, id)) return commitments;
       throw error;
     }
     commitments.push({
