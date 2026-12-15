@@ -98,18 +98,21 @@ describe("foldIdenticalCopies", () => {
     expect(foldIdenticalCopies([offer(1n)], metadata, new Set())[0]?.kind).toBe("row");
   });
 
-  it("folds the copies the reader holds whatever they wait on, soonest due first (DL-221)", () => {
+  it("folds the requests the reader took up whatever they wait on, soonest due first (DL-221)", () => {
     const held = (
       commitmentId: bigint,
       dueDate: bigint,
-      overrides: Partial<InboxCommitment> = {}
+      overrides: Partial<InboxCommitment> = {},
+      terms: Partial<InboxCommitment["commitment"]> = {}
     ) =>
       offer(commitmentId, {
         commitment: commitmentFixture({
           commitmentId,
           dueDate,
+          direction: "REQUEST",
           metadataCID: CID,
           requirements: [{ actionUID: 7n, requiredCount: 5 }],
+          ...terms,
         }),
         needsYou: true,
         ...overrides,
@@ -120,14 +123,19 @@ describe("foldIdenticalCopies", () => {
         held(2n, 200n),
         offer(5n),
         held(3n, 400n, { needsYou: false }),
-        // Someone else's copy the reader only confirms is not theirs to hold.
-        held(4n, 100n, { seat: "confirmer" }),
+        // The reader's own list seats a named confirmer, like a team member, as a contributor:
+        // neither leads the copy, so it keeps its row.
+        held(4n, 100n, { seat: "contributor" }),
+        held(6n, 150n, { seat: "contributor" }),
+        // Offers the reader made and others took up are told apart by who took each one.
+        held(7n, 100n, {}, { direction: "OFFER" }),
+        held(8n, 100n, {}, { direction: "OFFER" }),
       ],
       metadata,
       new Set(["1"])
     );
 
-    expect(entries.map((entry) => entry.kind)).toEqual(["held", "row", "row"]);
+    expect(entries.map((entry) => entry.kind)).toEqual(["held", "row", "row", "row", "row", "row"]);
     const fold = entries[0];
     expect(fold?.kind === "held" && ids(fold.rows)).toEqual([2n, 1n, 3n]);
   });

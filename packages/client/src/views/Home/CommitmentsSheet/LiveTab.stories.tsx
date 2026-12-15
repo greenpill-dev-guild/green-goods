@@ -90,7 +90,7 @@ const heldBuckets: InboxCommitment[] = (
   ] as const
 ).map(([commitmentId, dueDate, approvedUnits, acceptanceAt, needsYou]) => ({
   commitment: {
-    ...storyGroup({ available: 0, inProgress: 1 }).group.children[0],
+    ...storyGroup({ available: 0, inProgress: 2 }).group.children[0],
     id: `42161-${commitmentId}`,
     commitmentId,
     dueDate,
@@ -211,8 +211,8 @@ export const TakenCopyKeepsItsRow: Story = {
 };
 
 /**
- * The copies of one request the reader holds are one row, whatever they wait on (DL-221): the
- * tile and the line say how many they hold, after the soonest due date, and the pill says how
+ * The copies of one request the reader took up are one row, whatever they wait on (DL-221): the
+ * tile and the line say how many are theirs, after the soonest due date, and the pill says how
  * many need them. Its half sheet lists the copies soonest due first, each told apart by its due
  * date and its progress in buckets.
  */
@@ -224,14 +224,14 @@ export const CopiesYouHold: Story = {
     });
     await expect(fold).toHaveAttribute("data-needs-you", "true");
     await expect(fold).toHaveTextContent("2 need you");
-    await expect(fold).toHaveTextContent("You hold 3");
+    await expect(fold).toHaveTextContent("3 are yours");
     await expect(fold).toHaveTextContent("due Dec 18");
     await expectItemRowsFit(canvasElement);
     await userEvent.click(fold);
 
     const copies = await screen.findByRole("dialog", { name: BUCKETS_TITLE });
     await expect(copies).toHaveTextContent(
-      "You hold 3 of these. Each one is a separate promise, confirmed on its own."
+      "3 of these are yours. Each one is a separate promise, confirmed on its own."
     );
     const rows = within(copies).getAllByRole("button", { name: new RegExp(BUCKETS_TITLE) });
     await expect(rows.map((row) => row.textContent)).toEqual([

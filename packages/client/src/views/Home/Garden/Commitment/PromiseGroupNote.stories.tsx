@@ -69,7 +69,7 @@ export const OneOfYours: Story = {
   args: { held: { count: 3, label: "due Dec 19 · 2 of 5 buckets" } },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByText("One of 3 you hold · due Dec 19 · 2 of 5 buckets")).toBeVisible();
+    await expect(canvas.getByText("One of your 3 · due Dec 19 · 2 of 5 buckets")).toBeVisible();
     await expect(canvas.getByRole("link", { name: "See the Group" })).toBeVisible();
   },
 };

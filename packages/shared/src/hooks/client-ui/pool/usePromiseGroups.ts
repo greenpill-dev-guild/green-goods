@@ -16,7 +16,7 @@ import { useMemo } from "react";
 import {
   groupCommitmentsForDisplay,
   heldCopyKey,
-  isHolderSeat,
+  holdsCopy,
   orderHeldCopies,
 } from "../../../modules/commitment-pooling/display-groups";
 import { fallsDueWithItsCycle, isPastDue } from "../../../modules/commitment-pooling/due-dates";
@@ -196,11 +196,10 @@ export interface HeldCopiesOf {
 }
 
 /**
- * The reader's copies of the request a promise copies, from their own list (DL-221): a promise
- * they hold, as its lead or on its team, with at least one more of the same request still in
- * progress. It answers from the list, which keeps the terms copies are compared by, and the list
- * reads the reader's seat as their Promises sheet does: a row there that names them in no party
- * field is one whose team they joined. Null for anyone else, and until the list has the copy.
+ * The reader's copies of the request a promise copies, from their own list (DL-221): a request
+ * they took up and lead, with at least one more of the same request still in progress. It answers
+ * from the list, which keeps the terms copies are compared by, and seats the reader as their
+ * Promises sheet does. Null for anyone else, and until the list has the copy.
  */
 export function useHeldCopiesOf(input: {
   chainId: number;
@@ -216,7 +215,10 @@ export function useHeldCopiesOf(input: {
     () =>
       viewer
         ? list.commitments.filter((row) =>
-            isHolderSeat(selectCommitmentSeat({ commitment: row, contributors: [viewer], viewer }))
+            holdsCopy({
+              seat: selectCommitmentSeat({ commitment: row, contributors: [viewer], viewer }),
+              direction: row.direction,
+            })
           )
         : [],
     [list.commitments, viewer]

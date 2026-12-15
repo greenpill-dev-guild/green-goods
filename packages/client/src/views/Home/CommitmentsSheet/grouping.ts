@@ -10,8 +10,8 @@ import type {
 import {
   gatherCopies,
   heldCopyKey,
+  holdsCopy,
   identicalOpenCopyKey,
-  isHolderSeat,
   orderHeldCopies,
 } from "@green-goods/shared/modules/commitment-pooling/display-groups";
 import { compareAddresses } from "@green-goods/shared/utils/blockchain/address";
@@ -155,9 +155,9 @@ export type LiveEntry =
 /**
  * Fold copies into one entry that takes the place of the first of them. The display groups judge
  * which records are copies. Open copies fold while identical, and one that waits on the reader,
- * or says it didn't send, keeps its own row. The copies the reader holds fold whatever they wait
- * on, soonest due first, so their row and their list carry those cues. Every copy stays its own
- * promise.
+ * or says it didn't send, keeps its own row. The copies of a request the reader took up fold
+ * whatever they wait on, soonest due first, so their row and their list carry those cues. Every
+ * copy stays its own promise.
  */
 export function foldIdenticalCopies(
   rows: readonly InboxCommitment[],
@@ -166,7 +166,9 @@ export function foldIdenticalCopies(
 ): LiveEntry[] {
   const heldKeys = new Set<string>();
   const keyOf = (row: InboxCommitment) => {
-    const held = isHolderSeat(row.seat) ? heldCopyKey(row.commitment, metadataByCID) : null;
+    const held = holdsCopy({ seat: row.seat, direction: row.commitment.direction })
+      ? heldCopyKey(row.commitment, metadataByCID)
+      : null;
     if (held) {
       heldKeys.add(held);
       return held;

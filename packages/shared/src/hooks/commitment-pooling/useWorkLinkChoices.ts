@@ -7,7 +7,7 @@ import type {
   WorkLinkChoice,
 } from "../../modules/commitment-pooling/work-link-intent";
 import { getJsonByHash } from "../../modules/data/ipfs/resolve";
-import { heldCopyKey } from "../../modules/commitment-pooling/display-groups";
+import { heldCopyKey, holdsCopy } from "../../modules/commitment-pooling/display-groups";
 import {
   type CommitmentMetadataV1,
   parseCommitmentMetadata,
@@ -71,6 +71,7 @@ export function workablePromiseOf(
     progress: required > 0 ? { approved, required } : null,
     approvedUnits: commitment.approvedUnits,
     acceptanceAt: commitment.acceptanceAt ?? null,
+    linkedWorks: detail.workAttributions.filter((row) => row.linked).length,
     takesEvidence,
     choices: linkable
       ? detail.requirements.map(
@@ -111,10 +112,21 @@ async function wordsFor(
 }
 
 /**
- * What a promise shares with the account's other copies of its request (DL-221): the detail
- * keeps its requirements apart from the record, so the record gets them back as the list has them.
+ * What a promise shares with the account's other copies of its request (DL-221), when it is a
+ * request the account took up and leads: the detail keeps its requirements apart from the record,
+ * so the record gets them back as the list has them.
  */
-function copyKeyOf(detail: CommitmentDetail, metadata: CommitmentMetadataV1 | null): string | null {
+function copyKeyOf(
+  detail: CommitmentDetail,
+  account: Address,
+  metadata: CommitmentMetadataV1 | null
+): string | null {
+  const seat = selectCommitmentSeat({
+    commitment: detail.commitment,
+    contributors: detail.contributors.filter((row) => row.active).map((row) => row.contributor),
+    viewer: account,
+  });
+  if (!holdsCopy({ seat, direction: detail.commitment.direction })) return null;
   const cid = detail.commitment.metadataCID?.trim();
   return heldCopyKey(
     {
@@ -176,7 +188,7 @@ function workablePromisesQuery(input: WorkablePromisesInput) {
           return {
             ...preview,
             title,
-            copyKey: copyKeyOf(detail, metadata),
+            copyKey: copyKeyOf(detail, account, metadata),
             choices: preview.choices.map((choice) => ({ ...choice, commitmentTitle: title })),
           };
         })

@@ -16,11 +16,11 @@ export interface HeldCopiesRowProps {
 }
 
 /**
- * The copies of one request the reader holds, as one row (DL-221): how many they hold is on the
- * tile and in words after the soonest due date ("due 19 Dec · You hold 3"). Nothing waiting on the
+ * The copies of one request the reader took up, as one row (DL-221): how many are theirs is on the
+ * tile and in words after the soonest due date ("due Dec 19 · 3 are yours"). Nothing waiting on the
  * reader hides inside it. A copy whose work didn't send says so on the row, as its own row would;
- * otherwise the pill says how many need the reader ("Needs you" when all of them do), and with
- * none it is the state they share, or In progress when they stand differently.
+ * otherwise the pill says how many need the reader ("Needs you" when all of them do). With none,
+ * it is the state they share, a state that warns (Under review) when one does, or In progress.
  */
 export function HeldCopiesRow({ rows, title, sendFailed, onOpen }: HeldCopiesRowProps) {
   const intl = useIntl();
@@ -31,7 +31,12 @@ export function HeldCopiesRow({ rows, title, sendFailed, onOpen }: HeldCopiesRow
     : null;
   const needing = rows.filter((row) => row.needsYou).length;
   const states = rows.map((row) => presentState(row.commitment.derivedState));
-  const shared = states.every((state) => state.labelId === states[0]?.labelId) ? states[0] : null;
+  // The state they share, or else the first that warns (Under review), so none hides behind
+  // In progress.
+  const shared =
+    (states.every((state) => state.labelId === states[0]?.labelId) ? states[0] : null) ??
+    states.find((state) => state.tone === "warning") ??
+    null;
   const status =
     needing > 0
       ? {

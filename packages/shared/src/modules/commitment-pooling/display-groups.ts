@@ -310,9 +310,9 @@ export function identicalOpenCopyKey(
 
 /**
  * What a promise the reader holds shares with their other copies of the same request, or null
- * when it lists on its own (DL-221, amending DL-150 for held copies). Whether the reader holds it,
- * as its lead or on its team, is the caller's to say: this says whether it is still in progress
- * and which request it copies.
+ * when it lists on its own (DL-221, amending DL-150 for held copies). Whether the reader holds it
+ * is the caller's to say (`holdsCopy`): this says whether it is still in progress and which
+ * request it copies.
  *
  * Copies the reader took up are judged as copies made apart are, by their words and material
  * terms, so copies made together and the same request seeded again fold alike. Three terms are
@@ -335,9 +335,17 @@ export function heldCopyKey(
   })}`;
 }
 
-/** Whether a reader in this seat holds the promise: they lead it or are on its team. */
-export function isHolderSeat(seat: CommitmentSeat | null | undefined): boolean {
-  return seat === "provider" || seat === "contributor";
+/**
+ * Whether the reader holds a promise as one of their copies of a request: they took the request
+ * up and lead it (DL-221). A copy the reader is only on the team of is led by someone else, whose
+ * name tells it apart, and their own list reads a named confirmer the same way, so neither folds;
+ * nor do the copies of an offer the reader made, told apart by who took each one up.
+ */
+export function holdsCopy(input: {
+  seat: CommitmentSeat | null | undefined;
+  direction: GroupableCommitment["direction"] | null | undefined;
+}): boolean {
+  return input.seat === "provider" && input.direction === "REQUEST";
 }
 
 /** What orders the copies a reader holds: when each is due, and when they took it up. */

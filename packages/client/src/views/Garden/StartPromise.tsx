@@ -29,9 +29,13 @@ type StartChoice = StartPromiseModel["choices"][number];
 /** A promise's actions show as rows up to this many, and as two-up tiles past it (decision 16). */
 const PROMISE_ACTION_ROWS = 3;
 
-/** Whether a listed copy still has work to count: none counted yet, or some still to approve. */
+/**
+ * Whether a listed copy still needs work: fewer works linked to it, or approved, than it asks
+ * for. Linked work waiting for review counts, so the next bucket goes to the next copy.
+ */
 const stillNeedsWork = (promise: StartPromiseModel) =>
-  !promise.progress || promise.progress.approved < promise.progress.required;
+  !promise.progress ||
+  Math.max(promise.progress.approved, promise.linkedWorks ?? 0) < promise.progress.required;
 
 /**
  * The member's promises in the order Start lists them, with each copy of a request they hold

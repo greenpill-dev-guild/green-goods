@@ -26,7 +26,7 @@ export interface PromiseGroupLineProps {
   } | null;
   /**
    * The reader holds this copy and more of its request (DL-221): how many, and what tells this
-   * one apart, its due date and its progress ("due 19 Dec · 2 of 5 buckets").
+   * one apart, its due date and its progress ("due Dec 19 · 2 of 5 buckets").
    */
   held?: { count: number; label: string } | null;
 }
@@ -34,8 +34,8 @@ export interface PromiseGroupLineProps {
 /**
  * One line on a copy's page (PRD-1029 c5): it is one of several separate promises, and the
  * reader's is confirmed on its own, with the way back to the group. A copy the reader holds with
- * others of its request says which of theirs it is instead (DL-221): "One of 3 you hold · due 19
- * Dec · 2 of 5 buckets", the label their Promises sheet gives it.
+ * others of its request says which of theirs it is instead (DL-221): "One of your 3 · due Dec 19 · 2
+ * of 5 buckets", the label their Promises sheet gives it.
  */
 export function PromiseGroupLine({ group = null, held = null }: PromiseGroupLineProps) {
   const { formatMessage } = useIntl();
@@ -81,7 +81,9 @@ export function PromiseGroupNote(props: {
   const group = usePromiseGroupOf(props);
   const held = useHeldCopiesOf(props);
   if (!group && !held) return null;
-  const copy = held?.copy;
+  // The page's own record says how far this copy is; the list only says how many there are and
+  // whether this one counts work, since the page's record keeps its requirements apart.
+  const copy = held ? props.commitment : null;
   const due = copy ? promiseDueDetail(intl, copy.dueDate) : null;
   return (
     <PromiseGroupLine
@@ -102,7 +104,7 @@ export function PromiseGroupNote(props: {
                 typeof due === "string" ? due : due?.text,
                 copyProgressText(intl, {
                   ...copy,
-                  countsWork: (copy.requirements?.length ?? 0) > 0,
+                  countsWork: (held.copy.requirements?.length ?? 0) > 0,
                 }),
               ]
                 .filter(Boolean)

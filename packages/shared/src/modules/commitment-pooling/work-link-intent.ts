@@ -66,6 +66,11 @@ export interface WorkablePromise {
   approvedUnits?: bigint;
   /** When it was taken up, in seconds; null before, absent when not read. */
   acceptanceAt?: number | null;
+  /**
+   * Works linked to it, approved or still waiting for review: what the member has already put
+   * toward it, so a list can tell which copy still needs work before reviews catch up.
+   */
+  linkedWorks?: number;
 }
 
 /** One operation identity shared by admission, the wizard and queue recovery. */

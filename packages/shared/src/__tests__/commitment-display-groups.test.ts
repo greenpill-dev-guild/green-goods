@@ -451,7 +451,6 @@ describe("copies a reader holds (DL-221)", () => {
     expect(held({ metadataCID: "cid-compost" })).toBe(held());
     expect(held({ confirmers: [STEWARD], confirmationThreshold: 2 })).toBe(held());
     expect(held({ onchainState: "READY_FOR_CONFIRMATION" })).toBe(held());
-    expect(held({ considerationAmount: 40_000n } as Partial<GroupableCommitment>)).toBe(held());
   });
 
   it.each<[string, Partial<GroupableCommitment>]>([
