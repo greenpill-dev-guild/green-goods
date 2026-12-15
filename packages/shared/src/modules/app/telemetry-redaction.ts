@@ -6,14 +6,22 @@ const REDACTED_EMAIL = "[REDACTED_EMAIL]";
 const REDACTED_TOKEN = "[REDACTED_TOKEN]";
 const REDACTED_WALLET = "[REDACTED_WALLET]";
 
-const EMAIL_PATTERN = /\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/gi;
+/**
+ * An email in the permissive sense: a local part of any characters but space, `@` and the
+ * RFC 5322 specials (so every atext character, `!#$%&'*+/=?^_{|}~-`, and any Unicode letter),
+ * then `@` and a dotted domain whose last label starts with a letter. A match starts only where
+ * a local part can start, which keeps the scan linear.
+ */
+const EMAIL_PATTERN =
+  /(?<![^\s@"(),:;<>[\]\\])[^\s@"(),:;<>[\]\\]+@(?:[\p{L}\p{M}\p{N}-]+\.)+\p{L}[\p{L}\p{M}\p{N}-]+/gu;
 const JWT_PATTERN = /\beyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\b/g;
 const WALLET_PATTERN = /0x[a-fA-F0-9]{40}/g;
 const URL_PATTERN = /\bhttps?:\/\/[^\s"'<>]+/g;
 // A word holding a percent escape, such as `alice%40example.com` from a query string.
 const ENCODED_WORD_PATTERN = /(?<![^\s"'<>])[^\s"'<>]*%[0-9A-Fa-f]{2}[^\s"'<>]*/g;
-const ESCAPE_RUN_PATTERN = /(?:%[0-9A-Fa-f]{2})+/g;
-const ASCII_ESCAPE_PATTERN = /%([0-7][0-9A-Fa-f])/g;
+const HEX_PAIR_PATTERN = /^[0-9A-Fa-f]{2}$/;
+/** In a word that holds escapes, these characters written as they are separate query fields. */
+const QUERY_DELIMITERS = new Set(["&", "=", "?"]);
 /** Text encoded twice (`%2540`) is decoded twice; beyond this it is left as it is. */
 const MAX_DECODE_PASSES = 3;
 const SENSITIVE_ASSIGNMENT_PATTERN =
@@ -51,37 +59,123 @@ export function sanitizeTelemetryContext(value: Record<string, unknown>): Record
   return sanitizeTelemetryValue(value) as Record<string, unknown>;
 }
 
-function decodeEscapeRun(run: string): string {
-  try {
-    return decodeURIComponent(run);
-  } catch {
-    // A run that is not whole UTF-8 still gives up its ASCII characters, `@` among them.
-    return run.replace(ASCII_ESCAPE_PATTERN, (_escape, hex: string) =>
-      String.fromCharCode(Number.parseInt(hex, 16))
-    );
-  }
+/** Decoded text with, for each UTF-16 unit, the span of the original word it was decoded from. */
+interface MappedText {
+  text: string;
+  starts: number[];
+  ends: number[];
 }
 
-function redactPersonalData(value: string): string {
-  return value.replace(EMAIL_PATTERN, REDACTED_EMAIL).replace(WALLET_PATTERN, REDACTED_WALLET);
+function escapeByteAt(text: string, index: number): number | null {
+  if (text[index] !== "%") return null;
+  const hex = text.slice(index + 1, index + 3);
+  return HEX_PAIR_PATTERN.test(hex) ? Number.parseInt(hex, 16) : null;
+}
+
+function utf8SequenceLength(leadByte: number): number {
+  if (leadByte < 0x80) return 1;
+  if (leadByte >= 0xf0 && leadByte < 0xf8) return 4;
+  if (leadByte >= 0xe0) return 3;
+  if (leadByte >= 0xc0) return 2;
+  return 0;
+}
+
+/** Decode one layer of percent escapes, one UTF-8 character at a time, keeping each span. */
+function decodeOnce(input: MappedText): MappedText {
+  const output: MappedText = { text: "", starts: [], ends: [] };
+  const emit = (chars: string, from: number, to: number) => {
+    output.text += chars;
+    for (let unit = 0; unit < chars.length; unit += 1) {
+      output.starts.push(input.starts[from]);
+      output.ends.push(input.ends[to]);
+    }
+  };
+
+  let index = 0;
+  while (index < input.text.length) {
+    const lead = escapeByteAt(input.text, index);
+    const length = lead === null ? 0 : utf8SequenceLength(lead);
+    let sequence = "";
+    for (let byte = 0; byte < length; byte += 1) {
+      if (escapeByteAt(input.text, index + byte * 3) === null) break;
+      sequence += input.text.slice(index + byte * 3, index + byte * 3 + 3);
+    }
+    let decoded: string | null = null;
+    if (length > 0 && sequence.length === length * 3) {
+      try {
+        decoded = decodeURIComponent(sequence);
+      } catch {
+        decoded = null;
+      }
+    }
+    if (decoded === null) {
+      // Not an escape, or not whole UTF-8: the character stays as it was.
+      emit(input.text[index], index, index);
+      index += 1;
+      continue;
+    }
+    emit(decoded, index, index + sequence.length - 1);
+    index += sequence.length;
+  }
+  return output;
+}
+
+interface Redaction {
+  start: number;
+  end: number;
+  marker: string;
 }
 
 /**
  * An email or account address can arrive percent-encoded, as in a query string an error quotes.
- * A word that decodes to one is replaced by its decoded, redacted text; any other word keeps its
- * encoding.
+ * A word holding escapes is decoded (twice-encoded text included) and every email or address
+ * found in the decoded text has its original, encoded span replaced. The rest of the word keeps
+ * its exact bytes, so an unrelated `%26` stays `%26`. In such a word an `&`, `=` or `?` written
+ * as it is separates query fields and so bounds an email; one that was encoded does not.
  */
 function redactEncodedPersonalData(value: string): string {
   if (!value.includes("%")) return value;
   return value.replace(ENCODED_WORD_PATTERN, (word) => {
-    let decoded = word;
+    let mapped: MappedText = {
+      text: word,
+      starts: Array.from({ length: word.length }, (_unit, index) => index),
+      ends: Array.from({ length: word.length }, (_unit, index) => index + 1),
+    };
     for (let pass = 0; pass < MAX_DECODE_PASSES; pass += 1) {
-      const next = decoded.replace(ESCAPE_RUN_PATTERN, decodeEscapeRun);
-      if (next === decoded) break;
-      decoded = next;
+      const next = decodeOnce(mapped);
+      if (next.text === mapped.text) break;
+      mapped = next;
     }
-    const redacted = redactPersonalData(decoded);
-    return redacted === decoded ? word : redacted;
+
+    // Split by UTF-16 unit so indexes line up with the spans.
+    const searchable = mapped.text
+      .split("")
+      .map((char, index) =>
+        mapped.ends[index] - mapped.starts[index] === 1 && QUERY_DELIMITERS.has(char) ? " " : char
+      )
+      .join("");
+    const redactions: Redaction[] = [];
+    for (const [pattern, marker] of [
+      [EMAIL_PATTERN, REDACTED_EMAIL],
+      [WALLET_PATTERN, REDACTED_WALLET],
+    ] as const) {
+      for (const match of searchable.matchAll(pattern)) {
+        const first = match.index;
+        const last = first + match[0].length - 1;
+        redactions.push({ start: mapped.starts[first], end: mapped.ends[last], marker });
+      }
+    }
+    if (redactions.length === 0) return word;
+
+    redactions.sort((left, right) => left.start - right.start);
+    let result = "";
+    let cursor = 0;
+    for (const { start, end, marker } of redactions) {
+      if (start < cursor) continue;
+      result += word.slice(cursor, start) + marker;
+      cursor = end;
+    }
+    return result + word.slice(cursor);
   });
 }
 

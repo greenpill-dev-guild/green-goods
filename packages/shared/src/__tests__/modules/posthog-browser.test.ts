@@ -383,6 +383,60 @@ describe("redactExceptionText", () => {
     }
   });
 
+  const runChain = (message: string, key: string) => {
+    initializePostHog(key);
+    const chain = posthogMock.init.mock.calls.at(-1)?.[1].before_send as Array<
+      (event: CaptureResult | null) => CaptureResult | null
+    >;
+    return chain.reduce<CaptureResult | null>(
+      (event, step) => step(event),
+      makeEvent({
+        $exception_message: message,
+        $exception_list: [{ type: "Error", value: message, mechanism: { handled: false } }],
+      })
+    );
+  };
+
+  const unusualEmail = "name!@example.invalid";
+  const unicodeEmail = "josé@éxample.invalid";
+
+  it.each([
+    ["an unusual local part plainly", unusualEmail, unusualEmail],
+    ["an unusual local part percent-encoded", unusualEmail, "name%21%40example.invalid"],
+    ["an unusual local part fully encoded", unusualEmail, percentEncodeEvery(unusualEmail)],
+    [
+      "an unusual local part encoded twice",
+      unusualEmail,
+      encodeURIComponent(percentEncodeEvery(unusualEmail)),
+    ],
+    ["a Unicode email percent-encoded", unicodeEmail, encodeURIComponent(unicodeEmail)],
+    [
+      "a Unicode email encoded twice",
+      unicodeEmail,
+      encodeURIComponent(encodeURIComponent(unicodeEmail)),
+    ],
+  ])("redacts %s through the whole before_send chain", (form, email, emailText) => {
+    const out = runChain(`Sign-in failed for ${emailText} today`, `redaction-email-${form}`);
+
+    expect(out?.properties.$exception_message).toBe("Sign-in failed for [REDACTED_EMAIL] today");
+    expect(out?.properties.$exception_list[0].value).toBe(
+      "Sign-in failed for [REDACTED_EMAIL] today"
+    );
+    const serialized = JSON.stringify(out);
+    for (const leaked of [email, emailText, "example.invalid", "xample.invalid"]) {
+      expect(serialized).not.toContain(leaked);
+    }
+  });
+
+  it("redacts an encoded email in a query string and keeps its other escapes as they were", () => {
+    const message = `GET /login?q=a%26b&email=gardener%40example.org&next=x%26y%3Dz failed`;
+    const out = runChain(message, "redaction-query-ampersand");
+
+    const expected = "GET /login?q=a%26b&email=[REDACTED_EMAIL]&next=x%26y%3Dz failed";
+    expect(out?.properties.$exception_message).toBe(expected);
+    expect(out?.properties.$exception_list[0].value).toBe(expected);
+  });
+
   it("keeps percent escapes that hide no email or account address", () => {
     const message = "GET /search?q=green%20goods%2C%20gardens failed";
     const out = redactExceptionText(makeEvent({ $exception_message: message }));
