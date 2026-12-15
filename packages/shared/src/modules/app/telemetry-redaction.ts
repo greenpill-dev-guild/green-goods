@@ -10,6 +10,12 @@ const EMAIL_PATTERN = /\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/gi;
 const JWT_PATTERN = /\beyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\b/g;
 const WALLET_PATTERN = /0x[a-fA-F0-9]{40}/g;
 const URL_PATTERN = /\bhttps?:\/\/[^\s"'<>]+/g;
+// A word holding a percent escape, such as `alice%40example.com` from a query string.
+const ENCODED_WORD_PATTERN = /(?<![^\s"'<>])[^\s"'<>]*%[0-9A-Fa-f]{2}[^\s"'<>]*/g;
+const ESCAPE_RUN_PATTERN = /(?:%[0-9A-Fa-f]{2})+/g;
+const ASCII_ESCAPE_PATTERN = /%([0-7][0-9A-Fa-f])/g;
+/** Text encoded twice (`%2540`) is decoded twice; beyond this it is left as it is. */
+const MAX_DECODE_PASSES = 3;
 const SENSITIVE_ASSIGNMENT_PATTERN =
   /\b(api[_-]?key|apikey|token|credential[_-]?id|credentialId|wallet[_-]?address|smart[_-]?account[_-]?address)=([^&\s"'<>]+)/gi;
 const MAX_STRING_LENGTH = 4_000;
@@ -28,7 +34,7 @@ export type RedactedTelemetryValue =
   | { [key: string]: RedactedTelemetryValue };
 
 export function redactTelemetryString(value: string): string {
-  return redactPrivatePaths(withoutQuotedRequest(value))
+  return redactEncodedPersonalData(redactPrivatePaths(withoutQuotedRequest(value)))
     .replace(JWT_PATTERN, REDACTED_TOKEN)
     .replace(EMAIL_PATTERN, REDACTED_EMAIL)
     .replace(WALLET_PATTERN, REDACTED_WALLET)
@@ -43,6 +49,40 @@ export function sanitizeTelemetryValue(value: unknown): RedactedTelemetryValue {
 
 export function sanitizeTelemetryContext(value: Record<string, unknown>): Record<string, unknown> {
   return sanitizeTelemetryValue(value) as Record<string, unknown>;
+}
+
+function decodeEscapeRun(run: string): string {
+  try {
+    return decodeURIComponent(run);
+  } catch {
+    // A run that is not whole UTF-8 still gives up its ASCII characters, `@` among them.
+    return run.replace(ASCII_ESCAPE_PATTERN, (_escape, hex: string) =>
+      String.fromCharCode(Number.parseInt(hex, 16))
+    );
+  }
+}
+
+function redactPersonalData(value: string): string {
+  return value.replace(EMAIL_PATTERN, REDACTED_EMAIL).replace(WALLET_PATTERN, REDACTED_WALLET);
+}
+
+/**
+ * An email or account address can arrive percent-encoded, as in a query string an error quotes.
+ * A word that decodes to one is replaced by its decoded, redacted text; any other word keeps its
+ * encoding.
+ */
+function redactEncodedPersonalData(value: string): string {
+  if (!value.includes("%")) return value;
+  return value.replace(ENCODED_WORD_PATTERN, (word) => {
+    let decoded = word;
+    for (let pass = 0; pass < MAX_DECODE_PASSES; pass += 1) {
+      const next = decoded.replace(ESCAPE_RUN_PATTERN, decodeEscapeRun);
+      if (next === decoded) break;
+      decoded = next;
+    }
+    const redacted = redactPersonalData(decoded);
+    return redacted === decoded ? word : redacted;
+  });
 }
 
 function redactUrl(value: string): string {

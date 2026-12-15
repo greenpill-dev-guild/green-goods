@@ -342,6 +342,53 @@ describe("redactExceptionText", () => {
     expect(out?.properties.$current_url).toBe("https://greengoods.app/home");
   });
 
+  const percentEncodeEvery = (text: string) =>
+    Array.from(text, (char) => `%${char.charCodeAt(0).toString(16).padStart(2, "0")}`).join("");
+
+  it.each([
+    ["plainly", email, wallet],
+    ["percent-encoded", encodeURIComponent(email), percentEncodeEvery(wallet)],
+    [
+      "encoded twice",
+      encodeURIComponent(encodeURIComponent(email)),
+      `%2530%2578${wallet.slice(2)}`,
+    ],
+    [
+      "inside a query string",
+      `/login?email=${encodeURIComponent(email)}`,
+      `?from=%30x${wallet.slice(2)}`,
+    ],
+  ])("redacts an email and account address written %s through the whole before_send chain", (_form, emailText, walletText) => {
+    initializePostHog(`redaction-chain-${_form}`);
+    const chain = posthogMock.init.mock.calls.at(-1)?.[1].before_send as Array<
+      (event: CaptureResult | null) => CaptureResult | null
+    >;
+    const message = `Sign-in failed for ${emailText} from ${walletText}`;
+
+    const out = chain.reduce<CaptureResult | null>(
+      (event, step) => step(event),
+      makeEvent({
+        $current_url: "https://greengoods.app/home",
+        $exception_message: message,
+        $exception_list: [{ type: "Error", value: message, mechanism: { handled: false } }],
+      })
+    );
+
+    const serialized = JSON.stringify(out);
+    expect(out?.properties.$exception_message).toContain("[REDACTED_EMAIL]");
+    expect(out?.properties.$exception_message).toContain("[REDACTED_WALLET]");
+    expect(out?.properties.$exception_list[0].value).toBe(out?.properties.$exception_message);
+    for (const leaked of [email, emailText, wallet, walletText, "example.org", "1111111111"]) {
+      expect(serialized).not.toContain(leaked);
+    }
+  });
+
+  it("keeps percent escapes that hide no email or account address", () => {
+    const message = "GET /search?q=green%20goods%2C%20gardens failed";
+    const out = redactExceptionText(makeEvent({ $exception_message: message }));
+    expect(out?.properties.$exception_message).toBe(message);
+  });
+
   it("passes other events through untouched", () => {
     const event = makeEvent({ note: `${email} ${wallet}` }, "$pageview");
     expect(redactExceptionText(event)).toBe(event);
