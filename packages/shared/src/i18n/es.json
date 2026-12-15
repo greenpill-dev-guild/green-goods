@@ -5462,7 +5462,7 @@
   "hub.garden.pool.usdcPayouts.reading": "Leyendo lo que aún debe cada promesa cumplida…",
   "hub.garden.pool.usdcPayouts.description": "{count, plural, =0 {Ninguna promesa cumplida debe} one {# promesa cumplida debe} other {# promesas cumplidas deben}} {symbol} desde el Safe de este jardín.",
   "hub.garden.pool.usdcPayouts.share": "{name} recibe {amount}",
-  "hub.garden.pool.usdcPayouts.total": "Total",
+  "hub.garden.pool.usdcPayouts.total": "Total a pagar",
   "hub.garden.pool.usdcPayouts.balance": "En el Safe del jardín",
   "hub.garden.pool.usdcPayouts.checking": "Comprobando",
   "hub.garden.pool.usdcPayouts.waiting": "{count, plural, one {# promesa más espera} other {# promesas más esperan}} al siguiente pago. Un pago lleva hasta {cap} partes.",
