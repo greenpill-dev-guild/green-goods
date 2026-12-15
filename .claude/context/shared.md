@@ -110,8 +110,8 @@ app, and admin have different boot paths:
 | Client entry selection | [`config/bootstrap.ts`](../../packages/client/src/config/bootstrap.ts) selects the public or PWA bootstrap |
 | Client public shell | [`bootstrapPublic.tsx`](../../packages/client/src/bootstrapPublic.tsx) owns recovery, Helmet, App and service-worker update providers; the public shell does not eagerly load wallet/auth providers |
 | Client installed app | [`bootstrapPwa.tsx`](../../packages/client/src/bootstrapPwa.tsx) owns the outer providers; [`PwaApp.tsx`](../../packages/client/src/PwaApp.tsx) adds query persistence; [`PwaRuntime.tsx`](../../packages/client/src/routes/PwaRuntime.tsx) loads the wallet runtime |
-| Client wallet/auth runtime | [`WalletRuntimeProviders.tsx`](../../packages/client/src/routes/WalletRuntimeProviders.tsx) mounts `OpenfortWalletProvider` with its auth gate; authenticated [`AppShell.tsx`](../../packages/client/src/routes/AppShell.tsx) owns `JobQueueProvider` and `WorkProvider` |
-| Admin | [`AdminRoot.tsx`](../../packages/admin/src/components/Boot/AdminRoot.tsx) owns query persistence, the error boundary, Openfort and `AuthGate`; its lazy [`AdminWorkspace.tsx`](../../packages/admin/src/components/Boot/AdminWorkspace.tsx) owns `AppProvider` and the app |
+| Client wallet/auth runtime | [`WalletRuntimeProviders.tsx`](../../packages/client/src/routes/WalletRuntimeProviders.tsx) mounts `WalletProvider` with its auth gate; authenticated [`AppShell.tsx`](../../packages/client/src/routes/AppShell.tsx) owns `JobQueueProvider` and `WorkProvider` |
+| Admin | [`AdminRoot.tsx`](../../packages/admin/src/components/Boot/AdminRoot.tsx) owns query persistence, the error boundary, WalletProvider and `AuthGate`; its lazy [`AdminWorkspace.tsx`](../../packages/admin/src/components/Boot/AdminWorkspace.tsx) owns `AppProvider` and the app |
 
 Auth consumers require the wallet/auth runtime, and work-flow consumers require their queue and
 work contexts. Preserve each surface's loading and recovery boundaries when moving providers;

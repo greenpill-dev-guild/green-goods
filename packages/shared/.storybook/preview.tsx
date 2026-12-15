@@ -131,7 +131,6 @@ const preview: Preview = {
     releaseLeakedAnimationPause();
     // Preview wallet entry points without starting a live session.
     mocked(useWalletModal).mockReturnValue({
-      openProviders: fn(),
       openWallets: fn(),
       openProfile: fn(),
       close: fn(),

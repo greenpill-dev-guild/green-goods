@@ -1,3 +1,5 @@
+import { useGardens } from "@green-goods/shared/hooks/blockchain/useBaseLists";
+import { isGardenListedFor } from "@green-goods/shared/hooks/garden/useFilteredGardens";
 import { Button } from "@green-goods/shared/components/Button";
 import { ItemRow } from "@green-goods/shared/components/Cards/ItemRow/ItemRow";
 import { EmptyState } from "@green-goods/shared/components/ListPrimitives";
@@ -57,8 +59,7 @@ interface HomeNoActiveGardenProps {
 }
 
 /**
- * No active garden, as at first login (DL-155). A member of no garden finds one: the state block
- * with Explore Gardens, then any gardens they asked to join, whose rows visit and switch nothing.
+ * New members can visit a listed garden directly. Pending requests stay separate.
  * A member of several picks one: their gardens, whose rows make that garden active and open Home,
  * then their requests, with Explore Gardens last.
  */
@@ -90,18 +91,9 @@ export function HomeNoActiveGarden({ rows, onExplore, onPick, onVisit }: HomeNoA
     ) : null;
   if (member.length === 0) {
     return (
-      <div className="flex flex-col gap-6">
-        <EmptyState
-          icon={<RiCompass3Line />}
-          title={formatMessage({ id: "app.home.none.title" })}
-          description={formatMessage({ id: "app.home.none.description" })}
-          action={
-            <Button type="button" onClick={onExplore}>
-              {formatMessage({ id: "app.home.explore.title" })}
-            </Button>
-          }
-        />
+      <div className="flex flex-col gap-6 pt-6 sm:pt-0">
         {yourRequests}
+        <DiscoverGardens rows={requests} onVisit={onVisit} onExplore={onExplore} />
       </div>
     );
   }
@@ -121,5 +113,41 @@ export function HomeNoActiveGarden({ rows, onExplore, onPick, onVisit }: HomeNoA
         onOpen={onExplore}
       />
     </div>
+  );
+}
+
+function DiscoverGardens({
+  rows,
+  onVisit,
+  onExplore,
+}: Pick<HomeNoActiveGardenProps, "rows" | "onVisit" | "onExplore">) {
+  const { formatMessage } = useIntl();
+  const { data = [], isPending, isError, refetch } = useGardens();
+  if (isPending) return <HomeLoading remembered={false} />;
+  if (isError) return <HomeError onRetry={refetch} />;
+  const waiting = new Set(rows.map(({ garden }) => garden.id.toLowerCase()));
+  const listed = data.filter(
+    ({ id }) => isGardenListedFor({ id }, false) && !waiting.has(id.toLowerCase())
+  );
+  return (
+    <HomeSection title={formatMessage({ id: "app.home.discover.title" })}>
+      {listed.map((garden) => (
+        <ItemRow
+          key={garden.id}
+          lead={{ kind: "photo", src: garden.bannerImage, fallbackIcon: RiSeedlingLine }}
+          title={garden.name}
+          titleLines={2}
+          status={
+            garden.openJoining
+              ? { label: formatMessage({ id: "app.home.explore.tag.open" }), tone: "neutral" }
+              : undefined
+          }
+          onOpen={() => onVisit(garden.id)}
+        />
+      ))}
+      <Button type="button" emphasis="secondary" onClick={onExplore}>
+        {formatMessage({ id: "app.home.explore.title" })}
+      </Button>
+    </HomeSection>
   );
 }
