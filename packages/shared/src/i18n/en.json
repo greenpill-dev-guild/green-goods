@@ -10111,5 +10111,17 @@
   "hub.garden.health.status.joiningOpenDetail": "Anyone can join this garden.",
   "hub.garden.health.status.joiningInviteDetail": "Stewards invite or approve new members.",
   "hub.garden.health.status.joiningWaiting": "{count, plural, one {# is waiting.} other {# are waiting.}}",
-  "hub.garden.health.status.karmaGap": "Karma GAP"
+  "hub.garden.health.status.karmaGap": "Karma GAP",
+  "hub.review.confirm.several.act": "Confirm {count} Kept…",
+  "hub.review.confirm.several.closes": "Closes as kept",
+  "hub.review.confirm.several.confirm": "Confirm {count} Kept",
+  "hub.review.confirm.several.counts": "Confirmation {next} of {threshold}",
+  "hub.review.confirm.several.description": "Each confirmation is final and cannot be taken back. A promise closes as kept, for everyone, when its last confirmation lands.",
+  "hub.review.confirm.several.label": "Promises to confirm together",
+  "hub.review.confirm.several.notSent": "{count, plural, one {# promise isn’t confirmed yet. It’s still ticked, so you can try again.} other {# promises aren’t confirmed yet. They’re still ticked, so you can try again.}}",
+  "hub.review.confirm.several.oneByOne": "They couldn’t go in one signature, so the next try asks once for each.",
+  "hub.review.confirm.several.stopped.message": "Any promise still waiting stays ticked, so you can try again.",
+  "hub.review.confirm.several.stopped.title": "Confirmations stopped",
+  "hub.review.confirm.several.tally": "{count, plural, one {# promise to confirm} other {# promises to confirm}}",
+  "hub.review.confirm.several.title": "{count, plural, one {Confirm # Promise Kept} other {Confirm # Promises Kept}}"
 }

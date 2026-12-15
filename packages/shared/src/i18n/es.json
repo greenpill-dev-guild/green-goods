@@ -10111,5 +10111,17 @@
   "hub.garden.health.status.joiningOpenDetail": "Cualquiera puede unirse a este jardín.",
   "hub.garden.health.status.joiningInviteDetail": "Los responsables invitan o aprueban nuevos miembros.",
   "hub.garden.health.status.joiningWaiting": "{count, plural, one {# está esperando.} other {# están esperando.}}",
-  "hub.garden.health.status.karmaGap": "Karma GAP"
+  "hub.garden.health.status.karmaGap": "Karma GAP",
+  "hub.review.confirm.several.act": "{count, plural, one {Confirmar # cumplida…} other {Confirmar # cumplidas…}}",
+  "hub.review.confirm.several.closes": "Se cierra como cumplida",
+  "hub.review.confirm.several.confirm": "{count, plural, one {Confirmar # cumplida} other {Confirmar # cumplidas}}",
+  "hub.review.confirm.several.counts": "Confirmación {next} de {threshold}",
+  "hub.review.confirm.several.description": "Cada confirmación es definitiva y no se puede retirar. Una promesa se cierra como cumplida, para todos, cuando llega su última confirmación.",
+  "hub.review.confirm.several.label": "Promesas para confirmar juntas",
+  "hub.review.confirm.several.notSent": "{count, plural, one {# promesa aún no está confirmada. Sigue marcada para que puedas intentarlo de nuevo.} other {# promesas aún no están confirmadas. Siguen marcadas para que puedas intentarlo de nuevo.}}",
+  "hub.review.confirm.several.oneByOne": "No pudieron ir en una sola firma, así que el siguiente intento pide una firma para cada una.",
+  "hub.review.confirm.several.stopped.message": "Las promesas que siguen esperando quedan marcadas para que puedas intentarlo de nuevo.",
+  "hub.review.confirm.several.stopped.title": "Confirmaciones detenidas",
+  "hub.review.confirm.several.tally": "{count, plural, one {# promesa por confirmar} other {# promesas por confirmar}}",
+  "hub.review.confirm.several.title": "{count, plural, one {Confirmar # promesa como cumplida} other {Confirmar # promesas como cumplidas}}"
 }
