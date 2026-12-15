@@ -32,10 +32,12 @@ function createFixture() {
   cpSync(SCRIPT_PATH, join(root, "scripts", "harness", "plan-hub.mjs"));
   cpSync(BRANCH_POLICY_PATH, join(root, "scripts", "quality", "branch-name-policy.mjs"));
   cpSync(TEMPLATE_PATH, join(root, ".plans", "_templates", "feature"), { recursive: true });
-  writeFileSync(
-    join(root, "scripts", "data", "plan-hub-validation-receipt-debt.json"),
-    `${JSON.stringify({ version: 1, entries: [] }, null, 2)}\n`,
-  );
+  for (const baseline of ["plan-hub-validation-receipt-debt.json", "plan-hub-eval-evidence-debt.json"]) {
+    writeFileSync(
+      join(root, "scripts", "data", baseline),
+      `${JSON.stringify({ version: 1, entries: [] }, null, 2)}\n`,
+    );
+  }
   symlinkSync(join(REPO_ROOT, "node_modules"), join(root, "node_modules"), "dir");
   return root;
 }
@@ -59,6 +61,45 @@ function writeValidationReceiptDebt(root, entries) {
   writeFileSync(
     join(root, "scripts", "data", "plan-hub-validation-receipt-debt.json"),
     `${JSON.stringify({ version: 1, entries }, null, 2)}\n`,
+  );
+}
+
+function writeEvalEvidenceDebt(root, entries) {
+  writeFileSync(
+    join(root, "scripts", "data", "plan-hub-eval-evidence-debt.json"),
+    `${JSON.stringify({ version: 1, entries }, null, 2)}\n`,
+  );
+}
+
+// Marks qa_pass_1 passed after the receipt policy date, with a valid receipt, so the only proof
+// gap left is the eval plan's.
+function claimQaPassOne(root, stage, slug) {
+  const status = readStatus(root, stage, slug);
+  status.lanes.qa_pass_1.status = "passed";
+  status.history.push({
+    timestamp: "2026-08-12T11:59:00.000Z",
+    actor: "human",
+    lane: "qa_pass_1",
+    status: "passed",
+    branch: null,
+    note: "Eval evidence fixture",
+  });
+  writeStatus(root, stage, slug, status);
+  mkdirSync(join(root, ".plans", stage, slug, "handoffs"), { recursive: true });
+  writeValidationReceipt(root, stage, slug, "qa_pass_1");
+}
+
+function evalPath(root, stage, slug) {
+  return join(root, ".plans", stage, slug, "eval.md");
+}
+
+// Fills the Evidence cell of every scaffolded acceptance check, so a fixture that marks lanes
+// passed or completed in an active hub satisfies the eval evidence gate.
+function recordEvalEvidence(root, stage, slug) {
+  const path = evalPath(root, stage, slug);
+  writeFileSync(
+    path,
+    readFileSync(path, "utf8").replace(/^(\| AC-\d+ \|.*\| `[a-z0-9_]+` \|) \|$/gm, "$1 fixture proof recorded |"),
   );
 }
 
@@ -181,6 +222,7 @@ test("backlog scaffolds defer handoff files until activation", () =>
 test("terminal implementation lanes require recorded RED and GREEN evidence", () =>
   withFixture((root) => {
     assert.equal(runPlanHub(root, ["scaffold", "terminal-proof", "--stage", "active"]).status, 0);
+    recordEvalEvidence(root, "active", "terminal-proof");
 
     const blocked = runPlanHub(root, [
       "set-lane",
@@ -241,6 +283,7 @@ test("terminal implementation lanes require recorded RED and GREEN evidence", ()
 test("not_applicable and proof_limit TDD modes require notes", () =>
   withFixture((root) => {
     assert.equal(runPlanHub(root, ["scaffold", "notes-required", "--stage", "active"]).status, 0);
+    recordEvalEvidence(root, "active", "notes-required");
     const status = readStatus(root, "active", "notes-required");
     status.lanes.ui.status = "n/a";
     status.lanes.ui.tdd = {
@@ -276,6 +319,7 @@ test("not_applicable and proof_limit TDD modes require notes", () =>
 test("terminal lanes accept an explicit non-commit dirty-tree receipt", () =>
   withFixture((root) => {
     assert.equal(runPlanHub(root, ["scaffold", "dirty-receipt", "--stage", "active"]).status, 0);
+    recordEvalEvidence(root, "active", "dirty-receipt");
     const status = readStatus(root, "active", "dirty-receipt");
     status.lanes.qa_pass_1.status = "passed";
     status.history.push({
@@ -296,6 +340,7 @@ test("terminal lanes accept an explicit non-commit dirty-tree receipt", () =>
 test("evidence-only receipt reuse requires diff and clean path evidence", () =>
   withFixture((root) => {
     assert.equal(runPlanHub(root, ["scaffold", "evidence-reuse", "--stage", "active"]).status, 0);
+    recordEvalEvidence(root, "active", "evidence-reuse");
     const status = readStatus(root, "active", "evidence-reuse");
     status.lanes.qa_pass_1.status = "passed";
     status.history.push({
@@ -328,6 +373,7 @@ test("evidence-only receipt reuse requires diff and clean path evidence", () =>
 test("legacy_unrecorded is limited to pre-policy completed active work", () =>
   withFixture((root) => {
     assert.equal(runPlanHub(root, ["scaffold", "legacy-proof", "--stage", "active"]).status, 0);
+    recordEvalEvidence(root, "active", "legacy-proof");
     const status = readStatus(root, "active", "legacy-proof");
     status.workflow.created_at = "2026-05-02T00:00:00.000Z";
     status.lanes.state_api.status = "completed";
@@ -380,6 +426,7 @@ test("legacy_unrecorded is limited to pre-policy completed active work", () =>
 test("Validation Receipt debt baseline is exact, owner-bound, expiry-bound, and bidirectional", () =>
   withFixture((root) => {
     assert.equal(runPlanHub(root, ["scaffold", "receipt-debt", "--stage", "active"]).status, 0);
+    recordEvalEvidence(root, "active", "receipt-debt");
     const status = readStatus(root, "active", "receipt-debt");
     status.workflow.created_at = "2026-08-12T10:00:00.000Z";
     status.lanes.qa_pass_1.status = "passed";
@@ -427,6 +474,87 @@ test("Validation Receipt debt baseline is exact, owner-bound, expiry-bound, and 
     assert.match(stale.stderr, /stale Validation Receipt debt baseline entry receipt-debt\/qa_pass_1/);
 
     writeValidationReceiptDebt(root, []);
+    assert.equal(runPlanHub(root, ["validate"]).status, 0);
+  }));
+
+test("an active hub that claims a lane passed needs evidence for that lane's acceptance checks", () =>
+  withFixture((root) => {
+    assert.equal(runPlanHub(root, ["scaffold", "eval-gate", "--stage", "active"]).status, 0);
+    claimQaPassOne(root, "active", "eval-gate");
+    const path = evalPath(root, "active", "eval-gate");
+    const scaffolded = readFileSync(path, "utf8");
+    const withRow = (evidence, extraRow = "") =>
+      scaffolded.replace(
+        "| AC-4 | QA review | | `qa_pass_1` | |",
+        `| AC-4 | QA review | | \`qa_pass_1\` | ${evidence} |${extraRow}`,
+      );
+
+    const empty = runPlanHub(root, ["validate"]);
+    assert.notEqual(empty.status, 0);
+    assert.match(
+      empty.stderr,
+      /active\/eval-gate: lane "qa_pass_1" is passed but eval\.md records no evidence for acceptance check AC-4$/m,
+    );
+
+    const sharedRow = "\n| AC-6 | Shared review | | `qa-pass-1`, `ui` | |";
+    writeFileSync(path, withRow("`pending`", sharedRow));
+    const pending = runPlanHub(root, ["validate"]);
+    assert.notEqual(pending.status, 0);
+    assert.match(pending.stderr, /records no evidence for acceptance checks AC-4, AC-6$/m);
+
+    writeFileSync(path, withRow("`node --test` passed; report in handoffs/claude-qa-pass-1.md", sharedRow));
+    const stillShared = runPlanHub(root, ["validate"]);
+    assert.notEqual(stillShared.status, 0);
+    assert.match(stillShared.stderr, /records no evidence for acceptance check AC-6$/m);
+
+    writeFileSync(path, withRow("`node --test` passed; report in handoffs/claude-qa-pass-1.md"));
+    const recorded = runPlanHub(root, ["validate"]);
+    assert.equal(recorded.status, 0, recorded.stderr);
+
+    writeFileSync(path, "# Eval\n\n## Acceptance Checks\n\n| ID | Scenario | Required observation |\n|---|---|---|\n| X-1 | a | b |\n");
+    const uncheckable = runPlanHub(root, ["validate"]);
+    assert.notEqual(uncheckable.status, 0);
+    assert.match(uncheckable.stderr, /lane "qa_pass_1" is passed but eval\.md has no acceptance check owned by `qa_pass_1`/);
+  }));
+
+test("the eval evidence gate checks only active hubs and accepts exact shrink-only debt", () =>
+  withFixture((root) => {
+    assert.equal(runPlanHub(root, ["scaffold", "backlog-claim", "--stage", "backlog"]).status, 0);
+    claimQaPassOne(root, "backlog", "backlog-claim");
+    const backlog = runPlanHub(root, ["validate"]);
+    assert.equal(backlog.status, 0, backlog.stderr);
+
+    assert.equal(runPlanHub(root, ["move", "--feature", "backlog-claim", "--to", "active"]).status, 0);
+    const promoted = runPlanHub(root, ["validate"]);
+    assert.notEqual(promoted.status, 0);
+    assert.match(
+      promoted.stderr,
+      /active\/backlog-claim: lane "qa_pass_1" is passed but eval\.md records no evidence for acceptance check AC-4/,
+    );
+    recordEvalEvidence(root, "active", "backlog-claim");
+
+    assert.equal(runPlanHub(root, ["scaffold", "eval-debt", "--stage", "active"]).status, 0);
+    claimQaPassOne(root, "active", "eval-debt");
+    writeEvalEvidenceDebt(root, [
+      {
+        feature: "eval-debt",
+        lane: "qa_pass_1",
+        owner: "claude",
+        expires_at: "2099-01-01T00:00:00.000Z",
+        burn_down: "Record the QA pass 1 command and result in eval.md AC-4.",
+      },
+    ]);
+    const baselined = runPlanHub(root, ["validate"]);
+    assert.equal(baselined.status, 0, baselined.stderr);
+    assert.match(baselined.stdout, /eval evidence debt \(1 temporarily baselined lane gap\)/);
+    assert.match(baselined.stdout, /eval-debt\/qa_pass_1.*owner=claude/);
+
+    recordEvalEvidence(root, "active", "eval-debt");
+    const stale = runPlanHub(root, ["validate"]);
+    assert.notEqual(stale.status, 0);
+    assert.match(stale.stderr, /stale eval evidence debt baseline entry eval-debt\/qa_pass_1/);
+
+    writeEvalEvidenceDebt(root, []);
     assert.equal(runPlanHub(root, ["validate"]).status, 0);
   }));
 
@@ -744,6 +872,7 @@ test("linear-sync manifest creates actionable lane issues for active hubs", () =
 test("terminal implementation lanes and their active parent move to In Review", () =>
   withFixture((root) => {
     assert.equal(runPlanHub(root, ["scaffold", "review-linear-fixture", "--stage", "active"]).status, 0);
+    recordEvalEvidence(root, "active", "review-linear-fixture");
     const status = readStatus(root, "active", "review-linear-fixture");
     status.linear = {
       parentIssue: "PRD-800",
@@ -877,6 +1006,7 @@ for (const stage of ["ideas", "backlog", "active"]) {
     test(`linear-sync includes all recorded mirrors for ${stage} ${laneSyncMode} preservation`, () =>
       withFixture((root) => {
         assert.equal(runPlanHub(root, ["scaffold", "all-mirrors", "--stage", stage]).status, 0);
+        recordEvalEvidence(root, stage, "all-mirrors");
         const status = readStatus(root, stage, "all-mirrors");
         const canonical = ["ui", "state_api", "contracts", "qa_pass_1", "qa_pass_2"];
         status.linear = {
