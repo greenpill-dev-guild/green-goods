@@ -38,7 +38,7 @@ const SECTIONS = [
   {
     key: "analytics",
     title: "Website and app analytics",
-    body: "When configured, Green Goods uses PostHog for page views, usage events, browser and device information, error reports, and session recordings. A signed-in account may be identified by its account address. When someone connects a wallet, WalletConnect (Reown) receives connection events that include the wallet address. App error reports go to PostHog only. Reporting, review and account-recovery link pages block session recordings and element-level capture, and hide private link identifiers from analytics. Messaging analytics use message metadata and hashed user identifiers rather than raw message text. The app also uses local browser storage for sessions, settings and drafts; clearing app data can remove unpublished work stored on that device.",
+    body: "When configured, Green Goods uses PostHog for page views, usage events, browser and device information, error reports, and session recordings. A signed-in account may be identified by its account address. When the wallet sign-in loads, WalletConnect (Reown) receives the page address, app details and network; when someone connects a wallet, it also receives the wallet address. App error reports go to PostHog only. Reporting, review and account-recovery link pages block session recordings and element-level capture, and hide private link identifiers from analytics. Messaging analytics use message metadata and hashed user identifiers rather than raw message text. The app also uses local browser storage for sessions, settings and drafts; clearing app data can remove unpublished work stored on that device.",
   },
   {
     key: "subscriptions",
