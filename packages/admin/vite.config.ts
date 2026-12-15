@@ -345,6 +345,7 @@ export default defineConfig(async ({ command, mode }): Promise<UserConfig> => {
         "viem",
         "viem/accounts",
         "viem/actions",
+        "viem/siwe",
         "wagmi",
         "wagmi/actions",
         "wagmi/connectors",

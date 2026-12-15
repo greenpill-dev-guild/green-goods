@@ -118,6 +118,10 @@ test.describe("Work approval CI", () => {
     await expect(bar.getByRole("button", { name: "Approve", exact: true })).toBeEnabled({
       timeout: 30000,
     });
+    // Once the connection is confirmed, background preparation loads its modules. Production
+    // precaches them; the Vite dev server serves them on demand, so going offline mid-load
+    // fails the import and the page asks for a restart, leaving the decision unprepared.
+    await page.waitForLoadState("networkidle", { timeout: 30000 });
     await context.setOffline(true);
     await expect(bar).toContainText("Your decision stays on this device");
     await bar.getByRole("button", { name: "Approve", exact: true }).click();

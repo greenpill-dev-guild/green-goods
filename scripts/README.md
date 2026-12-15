@@ -486,6 +486,7 @@ workflow does not merge PRs or change required checks.
 ### `data/`
 - `validation-policy.json` — versioned check catalog, hard overrides, timing budgets, surface impact, and workflow routing consumed by the shared validation selector.
 - `plan-hub-validation-receipt-debt.json` — exact owner- and expiry-bound burn-down baseline for pre-policy terminal lanes missing structured Validation Receipts; consumed by `harness/plan-hub.mjs`.
+- `plan-hub-eval-evidence-debt.json`: exact owner- and expiry-bound burn-down baseline for active-hub lanes marked `passed` or `completed` whose `eval.md` acceptance checks lack evidence; consumed by `harness/plan-hub.mjs`.
 - `design-token-usage-baseline.tsv` — audited baseline of legacy token references; consumed by `design/check-tokens.sh`.
 - `css-custom-property-baseline.tsv` — audited baseline of unresolved legacy CSS custom properties; consumed by `design/check-css-custom-properties.mjs`.
 - `bundle-budget.json`: measured total JavaScript and CSS bytes of the Client and Admin builds, with the growth margin; consumed by `quality/check-bundle-budget.mjs`.

@@ -14,6 +14,7 @@ import {
 } from "../src/hooks/commitment-pooling/useServiceAccess";
 import { useServiceOfferLines } from "../src/hooks/commitment-pooling/useServiceOfferLines";
 import { unavailableServiceAccess } from "../src/modules/commitment-pooling/data-service-access";
+import { releaseLeakedAnimationPause } from "./animationPauseLeak";
 import {
   withAdminStoryIsolation,
   withI18n,
@@ -126,6 +127,8 @@ sb.mock(import("../src/modules/app/posthog-browser.ts"), { spy: true });
 
 const preview: Preview = {
   beforeEach: () => {
+    // A story that failed in afterEach can leave Storybook's animation pause in the shared page.
+    releaseLeakedAnimationPause();
     // Preview wallet entry points without starting a live session.
     mocked(useWalletModal).mockReturnValue({
       openProviders: fn(),

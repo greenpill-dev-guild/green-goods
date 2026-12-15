@@ -312,6 +312,7 @@ describe("ProofComposer", () => {
     expect(toast.title).toBe("3 files not added");
     expect(toast.message).toMatch(/^Check attachment formats and sizes\./);
     expect(toast.message).toMatch(/That file is not a supported photo, video or document\.$/);
+    info.mockRestore();
   });
 
   it("shows visible credit choices and tells the truth about the note", async () => {
