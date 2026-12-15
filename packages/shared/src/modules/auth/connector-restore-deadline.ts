@@ -36,7 +36,7 @@ class ConnectorRestoreTimeoutError extends Error {
   }
 }
 
-export function withinConnectorRestoreDeadline<T>(
+function withinConnectorRestoreDeadline<T>(
   pending: Promise<T>,
   connectorId: string,
   step: "isAuthorized" | "reconnect",
