@@ -223,7 +223,7 @@ function rewardSafesOf(chainId: number): RewardSafeRecordRead {
   const currentRows = rowsOf(record?.safes);
   const retiredRows = rowsOf(record?.retired);
   const count = new Map<string, number>();
-  const tally = (address: string | null) => {
+  const tally = (address: Address | null) => {
     if (address) count.set(address, (count.get(address) ?? 0) + 1);
   };
   for (const { garden, safe, gate } of currentRows) [garden, safe, gate].forEach(tally);

@@ -293,9 +293,8 @@ contract ArbitrumRewardSafeForkTest is Test {
         bytes memory transfer = abi.encodeCall(IUsdc.transfer, (newSafe, held));
         vm.prank(steward);
         assertTrue(
-            IRewardSafe(DIGNITY_OLD_SAFE).execTransaction(
-                USDC, 0, transfer, 0, 0, 0, 0, address(0), payable(address(0)), _approved(steward)
-            )
+            IRewardSafe(DIGNITY_OLD_SAFE)
+                .execTransaction(USDC, 0, transfer, 0, 0, 0, 0, address(0), payable(address(0)), _approved(steward))
         );
         assertEq(IUsdc(USDC).balanceOf(DIGNITY_OLD_SAFE), 0);
         assertEq(IUsdc(USDC).balanceOf(newSafe), before + held);
