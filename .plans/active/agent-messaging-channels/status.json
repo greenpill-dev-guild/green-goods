@@ -31,7 +31,8 @@
     "telegram_first_whatsapp_outlook": "reports/2026-09-29-telegram-first-whatsapp-outlook.md",
     "whatsapp_operator_decision": "reports/2026-10-04-whatsapp-operator-decision.md",
     "telegram_readiness": "handoffs/codex-telegram-readiness.md",
-    "dialogue_evaluation": "reports/2026-11-21-dialogue-evaluation.md"
+    "dialogue_evaluation": "reports/2026-11-21-dialogue-evaluation.md",
+    "dialogue_evaluation_rerun": "reports/2026-12-15-dialogue-evaluation.md"
   },
   "notes": [
     "CURRENT EXECUTION CONTRACT: the 2026-10-02 amendment in technical-brief.md, the current implementation checklist in plan.todo.md, and handoffs/codex-telegram-readiness.md. Earlier dated notes are historical; later user decisions supersede them.",
