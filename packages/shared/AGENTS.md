@@ -60,6 +60,10 @@ Read `.claude/skills/design/implementation.md` before frontend work.
 - QA Speed Mode: targeted `bun run test -- src/...`; add `bun run typecheck` when shared types or contracts move.
 - Package loop: `bun run test && bun run typecheck`.
 - Conditional proof: run `bun run check:stories` for shared UI or story changes.
+- Story play tests: `bun run test:stories:ci` runs every `storybook-ci` story in headless Chromium, on the dev
+  machine as in CI. For some files, run `node ../../scripts/dev/node-cli.js vitest run --config
+  vitest.storybook.config.ts --project=storybook <story files>` (admin and client stories as `../admin/src/...`).
+  A first run on the dev machine takes a few minutes while Vite builds its cache.
 - Broader impact: run the root Repo Quick Gate when public exports, hooks, providers, data shapes, or mutation flows affect consumers.
 
 ## Browser Evidence
