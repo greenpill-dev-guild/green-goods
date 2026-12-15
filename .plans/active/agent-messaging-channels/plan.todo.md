@@ -130,7 +130,10 @@ thresholds approved on 22 November:
   value returned in the wrong type (`["12"]` for a number, `["baobab"]` for a choice) and
   dropped by the report rules; one more was not read at all. On this corpus either fix alone
   would clear 0.80 in every language: a per-field output type gives 61 of 70, and applying
-  the corrections a gardener types gives 62 to 64 of 70. The first is an engineering fix; the second is the
+  the corrections a gardener types gives 62 to 64 of 70. Both figures are recall only. The wrong
+  type is also what keeps 9 unwanted values out today (6 in the wrong-unit scenario, 3 in the
+  range one), so a typed output has to keep refusing those or it trades recall for forbidden
+  values. The first route is engineering with that design constraint; the second is the
   owner's decision (PRD-1593).
 - The model adapters, the corpus and the scoring are unchanged since the November evaluation
   landed, and each run is a single pass. The differences between the two runs (Spanish 51 to 55
@@ -140,11 +143,11 @@ thresholds approved on 22 November:
 - Left out of the figures, as in November: for "half a day" the production path wrote a time in
   6 of 6 messages (240 minutes five times, 180 once). Whether a real turn asks instead, as the
   8 December clarification rule intends, was not checked.
-- The planner stays off: recall 0.64 with the floor, and of 18 asides it recognizes the 6 login
-  messages and none of the status or hello ones.
+- The planner is still worse: recall 0.64 with the floor, and of 18 asides it recognizes the 6
+  login messages and none of the status or hello ones.
 - p95 latency rose from 1.5 s to 2.2 s. Both runs were on a loaded machine, so the cause is not
   known; 6 of 204 pipeline messages took longer than 2.5 s.
-- The full figures for all five readers are in the pull request that added this section.
+- The full figures for all five readers are in pull request #2096, which added this section.
 
 ## Current build sequence
 
