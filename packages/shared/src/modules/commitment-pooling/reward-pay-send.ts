@@ -6,7 +6,9 @@
  * own account never holds it, and no steward pays from their own wallet. The
  * payment is one Safe transaction: through MultiSendCallOnly it approves the
  * payer for exactly the shares' total and pays every share in the same call, so
- * nothing is left approved and the shares land together or not at all.
+ * nothing is left approved and the shares land together or not at all. One transaction can pay
+ * several kept promises' parts (`reward-pay-bulk`): each promise is checked as if it were paid
+ * alone, and they land together or not at all.
  *
  * The Safe's owners approve that transaction on chain, each from their own
  * account (`approveHash`), and the owner whose approval completes the threshold
@@ -51,7 +53,9 @@ import { missOfSend } from "./creation-send";
 import {
   REWARD_PAYER_ABI,
   type RewardPayerShare,
+  type RewardPaymentPart,
   rewardPayerShareId,
+  rewardPaymentShares,
   rewardSharesOwed,
 } from "./reward-payer";
 import { REWARD_SAFE_ABI, type RewardPayChain } from "./reward-safe-chain";
@@ -123,6 +127,23 @@ export type RewardSafePaymentRead =
 
 const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 
+/**
+ * The shares a payment covers: one promise's part, or several promises' parts paid in one Safe
+ * transaction. Every owner has to build the same transaction, so several parts are paid in promise
+ * order whatever order they come in.
+ */
+type RewardPaymentShares =
+  | {
+      /** Every share of the part being paid, so a fresh read can tell which are still owed. */
+      partShares: readonly RewardPayerShare[];
+      /** The shares the steward was shown as owed. */
+      shown: readonly RewardPayerShare[];
+    }
+  | { parts: readonly RewardPaymentPart[] };
+
+const paymentSharesOf = (input: RewardPaymentShares) =>
+  "parts" in input ? rewardPaymentShares(input.parts) : input;
+
 /** Approve the payer for exactly `total` and pay every share, as MultiSendCallOnly's packed calls. */
 function paymentCalldata(
   payer: Address,
@@ -163,24 +184,23 @@ function paymentCalldata(
 
 /**
  * Where the Safe's payment of the shown shares stands, read before asking and for the Hub's
- * view. The shares must be in the part's one token and owed to someone other than the Safe. Read
- * afresh, the part must still owe exactly them, and the Safe must hold their total.
+ * view. The shares must be in one token and owed to someone other than the Safe. Read afresh,
+ * every part must still owe exactly them, and the Safe must hold their total.
  */
-export async function readRewardSafePayment(input: {
-  chain: RewardPayChain;
-  payer: Address;
-  safe: Address;
-  /** The Safe's Hats Signer Gate, and the steward hat it counts. */
-  gate: Address;
-  signerHat: bigint;
-  /** The account reading, whose steward hat is read too. */
-  viewer?: Address | null;
-  /** Every share of the part being paid, so a fresh read can tell which are still owed. */
-  partShares: readonly RewardPayerShare[];
-  /** The shares the steward was shown as owed. */
-  shown: readonly RewardPayerShare[];
-}): Promise<RewardSafePaymentRead> {
-  const { chain, payer, safe, gate, signerHat, partShares, shown } = input;
+export async function readRewardSafePayment(
+  input: {
+    chain: RewardPayChain;
+    payer: Address;
+    safe: Address;
+    /** The Safe's Hats Signer Gate, and the steward hat it counts. */
+    gate: Address;
+    signerHat: bigint;
+    /** The account reading, whose steward hat is read too. */
+    viewer?: Address | null;
+  } & RewardPaymentShares
+): Promise<RewardSafePaymentRead> {
+  const { chain, payer, safe, gate, signerHat } = input;
+  const { partShares, shown } = paymentSharesOf(input);
   const viewer = input.viewer ?? null;
   const [first] = shown;
   if (!first) return { status: "refused", refusal: "no-shares" };
@@ -306,31 +326,33 @@ export function unsponsored(sender: TransactionSender, error: unknown, crossed: 
 
 /**
  * One owner's step towards paying the shown shares from the garden's Safe: their approval of the
- * payment, or, when theirs completes the threshold, the payment itself.
+ * payment, or, when theirs completes the threshold, the payment itself. The shares are one
+ * promise's part, or several promises' parts paid together in one Safe transaction.
  */
-export async function sendRewardSharePayment(input: {
-  sender: TransactionSender;
-  chain: RewardPayChain;
-  chainId: number;
-  payer: Address;
-  safe: Address;
-  gate: Address;
-  signerHat: bigint;
-  /** The owner asking, from their own account. */
-  account: Address;
-  /** The step the owner pressed: their approval, or running the payment their call completes. */
-  intent: "approve" | "pay";
-  /** Every share of the part being paid, so a fresh read can tell which are still owed. */
-  partShares: readonly RewardPayerShare[];
-  /** The shares the steward was shown as owed and asked to pay. */
-  shown: readonly RewardPayerShare[];
-  /** For an independently selected payout, verify the full Request against its current receipts. */
-  verifySelection?: () => Promise<boolean>;
-  /** The proposal the owner reviewed. A changed Safe nonce invalidates that review. */
-  expectedTransactionHash?: Hex;
-  /** Told as the payment moves. Report-only. */
-  onStep?: (step: RewardPayStep) => void;
-}): Promise<RewardPayOutcome> {
+export async function sendRewardSharePayment(
+  input: {
+    sender: TransactionSender;
+    chain: RewardPayChain;
+    chainId: number;
+    payer: Address;
+    safe: Address;
+    gate: Address;
+    signerHat: bigint;
+    /** The owner asking, from their own account. */
+    account: Address;
+    /** The step the owner pressed: their approval, or running the payment their call completes. */
+    intent: "approve" | "pay";
+    /**
+     * Checked after the fresh read and before any signature: an independently selected payout's
+     * full Request against its current receipts, or every listed promise's split read again.
+     */
+    verifySelection?: () => Promise<boolean>;
+    /** The proposal the owner reviewed. A changed Safe nonce invalidates that review. */
+    expectedTransactionHash?: Hex;
+    /** Told as the payment moves. Report-only. */
+    onStep?: (step: RewardPayStep) => void;
+  } & RewardPaymentShares
+): Promise<RewardPayOutcome> {
   const { sender, chainId, safe, account } = input;
   let read: RewardSafePaymentRead;
   try {

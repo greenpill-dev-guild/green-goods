@@ -48,6 +48,7 @@ import { usePoolClaimRequests } from "../../commitment-pooling/usePoolClaimReque
 import { usePoolFunding } from "../../commitment-pooling/usePoolFunding";
 import { selectConsoleRead } from "./console-read";
 import { usePoolPayouts } from "./usePoolPayouts";
+import { usePoolUsdcPayouts } from "./usePoolUsdcPayouts";
 import { usePoolQueuedCreations } from "./usePoolQueuedCreations";
 import { useChainClockReader, useExpiryClock } from "../../commitment-pooling/useExpiryClock";
 import { useTxActPhase } from "../../blockchain/useTxActPhase";
@@ -410,6 +411,13 @@ export function usePoolConsoleController(input: {
     commitments: commitmentsQuery.commitments,
     funding: fundingView,
   });
+  // Kept promises that still owe USDC from the garden's Safe, paid together in one Safe transaction.
+  const usdcPayouts = usePoolUsdcPayouts({
+    chainId,
+    garden,
+    commitments: commitmentsQuery.commitments,
+    metadataByCID: metadata.byCID,
+  });
 
   const refetch = useCallback(
     () =>
@@ -451,6 +459,7 @@ export function usePoolConsoleController(input: {
     queueUnavailable: queue.isUnavailable,
     funding: fundingView,
     payouts,
+    usdcPayouts,
     acts,
     claimPhase: (commitmentId: bigint, claimant: Address) =>
       claimDecisions.phaseOf(claimActKey(commitmentId, claimant)),
