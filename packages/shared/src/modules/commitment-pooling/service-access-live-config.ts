@@ -69,7 +69,7 @@ export const SERVICE_LIVE_ROUTES: readonly ServiceLiveRoute[] = [
   {
     // releaseId of deployments/42161-pilot-downstream.json and 100-pilot-downstream.json.
     id: "green-goods-tech-and-sun-voucher-pilot",
-    revision: 4,
+    revision: 5,
     sourceChainId: 42161,
     // Public Gnosis pilot downstream record: reserve adapter, token index, limiter and pool.
     // Current proxy implementations and owners verified against the public Gnosis deployment.
@@ -113,8 +113,9 @@ export const SERVICE_LIVE_ROUTES: readonly ServiceLiveRoute[] = [
       },
     },
     // 42161-latest.json's Pooling proxy, created through the CREATE2 deployer. Its implementation
-    // is the one the Safe installed on 24 November in the PRD-1377 release (tx 0x3f2659…8039,
-    // block 527223710): the 24 October voucher source relinked to two new pooling libraries.
+    // is the 500-work build the Safe installed through the AccessManager's schedule and execute
+    // (release pooling-linked-work-cap-500): new Confirm, Creation, Proof, Sync and Terminal
+    // libraries, the other nine linked as they were.
     core: {
       address: "0x6BB5b0fd70b6771B0E955Fef37f8Bd2ce911470a",
       owner: GREEN_GOODS_SAFE,
@@ -127,8 +128,8 @@ export const SERVICE_LIVE_ROUTES: readonly ServiceLiveRoute[] = [
       },
       runtimeCodeHash: ERC1967_PROXY_RUNTIME,
       implementation: {
-        address: "0xdf6544641bd57128a17e831f38ad678c3b56fbd3",
-        runtimeCodeHash: "0xa9735a7de6ca2f6883f6834be6019c4c982aa0dcc5dc3a0ff921490a8e6fb61a",
+        address: "0x6e3b041560c7348318d549c779f35cd7c936d8bb",
+        runtimeCodeHash: "0xcc1ead9b0369eb4626313267238d0a55eb07668d26b4d37411604d8bc36c3a47",
       },
     },
     source: {
