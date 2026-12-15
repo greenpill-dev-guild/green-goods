@@ -59,7 +59,7 @@ describe("durable offline reads", () => {
     source.clear();
   });
 
-  it("omits never-loaded queries, other namespaces, queue projections, ceremony state, held saves, the due clock's calibration and list windows", () => {
+  it("omits never-loaded queries, other namespaces, queue projections, ceremony state, held saves, the due clock's calibration, Safe payments and list windows", () => {
     const source = new QueryClient();
     source.getQueryCache().build(source, { queryKey: gardensKeys.byChain(11155111) });
     source.setQueryData(["wallet", "secret"], "session");
@@ -72,6 +72,9 @@ describe("durable offline reads", () => {
     source.setQueryData(batchKeys.hold("domain", "account", 42161), { hold: null });
     // Restored after the device clock moved, an offset would move the chain's clock with it.
     source.setQueryData(commitmentPoolingKeys.chainClock(42161), -3_600_000);
+    // A restored Safe payment could offer one the Safe has moved past, or one already sent.
+    source.setQueryData(commitmentPoolingKeys.rewardSafePayment(42161, 7n, "0xsafe", "a"), {});
+    source.setQueryData(commitmentPoolingKeys.rewardSafeBulkPayment(42161, "0xsafe", "a,b"), {});
     expect(dehydrate(source, { shouldDehydrateQuery }).queries).toEqual([]);
     source.clear();
   });
