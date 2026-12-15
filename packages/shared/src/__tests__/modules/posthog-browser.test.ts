@@ -428,6 +428,52 @@ describe("redactExceptionText", () => {
     }
   });
 
+  const quotedEmail = '"jane doe"@example.invalid';
+  const apostropheEmail = "o'brien@example.invalid";
+
+  it.each([
+    ["a quoted local part plainly", quotedEmail, quotedEmail],
+    ["a quoted local part fully encoded", quotedEmail, percentEncodeEvery(quotedEmail)],
+    [
+      "a quoted local part encoded twice",
+      quotedEmail,
+      encodeURIComponent(percentEncodeEvery(quotedEmail)),
+    ],
+    ["an apostrophe local part plainly", apostropheEmail, apostropheEmail],
+    ["an apostrophe local part with only @ encoded", apostropheEmail, "o'brien%40example.invalid"],
+    [
+      "an apostrophe local part encoded twice",
+      apostropheEmail,
+      encodeURIComponent(encodeURIComponent(apostropheEmail)),
+    ],
+  ])("redacts all of %s through the whole before_send chain", (form, email, emailText) => {
+    const out = runChain(`Sign-in failed for ${emailText} today`, `redaction-local-${form}`);
+
+    expect(out?.properties.$exception_message).toBe("Sign-in failed for [REDACTED_EMAIL] today");
+    const serialized = JSON.stringify(out);
+    for (const leaked of [email, emailText, "jane", "brien", "example.invalid"]) {
+      expect(serialized).not.toContain(leaked);
+    }
+  });
+
+  it("replaces only the email in a plain query string", () => {
+    const message = "GET /login?q=a&email=gardener@example.invalid&next=x failed";
+    const out = runChain(message, "redaction-query-plain");
+
+    const expected = "GET /login?q=a&email=[REDACTED_EMAIL]&next=x failed";
+    expect(out?.properties.$exception_message).toBe(expected);
+    expect(out?.properties.$exception_list[0].value).toBe(expected);
+  });
+
+  it("replaces only the email behind an encoded query delimiter", () => {
+    const message = "GET /login%3Fq%3Da%26email%3Dgardener%2540example.invalid failed";
+    const out = runChain(message, "redaction-query-encoded-delimiters");
+
+    expect(out?.properties.$exception_message).toBe(
+      "GET /login%3Fq%3Da%26email%3D[REDACTED_EMAIL] failed"
+    );
+  });
+
   it("redacts an encoded email in a query string and keeps its other escapes as they were", () => {
     const message = `GET /login?q=a%26b&email=gardener%40example.org&next=x%26y%3Dz failed`;
     const out = runChain(message, "redaction-query-ampersand");

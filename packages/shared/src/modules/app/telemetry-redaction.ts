@@ -7,21 +7,20 @@ const REDACTED_TOKEN = "[REDACTED_TOKEN]";
 const REDACTED_WALLET = "[REDACTED_WALLET]";
 
 /**
- * An email in the permissive sense: a local part of any characters but space, `@` and the
- * RFC 5322 specials (so every atext character, `!#$%&'*+/=?^_{|}~-`, and any Unicode letter),
- * then `@` and a dotted domain whose last label starts with a letter. A match starts only where
- * a local part can start, which keeps the scan linear.
+ * An email's local part starts at the start of the text, after whitespace or a quote, or after
+ * a URL delimiter, so in `?q=a&email=jane@example.org` only `jane@example.org` is an email. An
+ * unquoted local part holds any other character, apostrophes and Unicode letters included; a
+ * quoted one (`"jane doe"@example.org`) holds anything on one line but a quote.
  */
-const EMAIL_PATTERN =
-  /(?<![^\s@"(),:;<>[\]\\])[^\s@"(),:;<>[\]\\]+@(?:[\p{L}\p{M}\p{N}-]+\.)+\p{L}[\p{L}\p{M}\p{N}-]+/gu;
+const LOCAL_PART_BOUNDARIES = new Set(Array.from("\"'`/?&=:;,<>()[]"));
+const NOT_IN_LOCAL_PART = new Set(Array.from('@"`\\/?&=:;,<>()[]'));
+const WHITESPACE = /\s/;
+/** A dotted domain whose last label starts with a letter, read from just after the `@`. */
+const DOMAIN_PATTERN = /(?:[\p{L}\p{M}\p{N}-]+\.)+\p{L}[\p{L}\p{M}\p{N}-]+/uy;
 const JWT_PATTERN = /\beyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\b/g;
 const WALLET_PATTERN = /0x[a-fA-F0-9]{40}/g;
 const URL_PATTERN = /\bhttps?:\/\/[^\s"'<>]+/g;
-// A word holding a percent escape, such as `alice%40example.com` from a query string.
-const ENCODED_WORD_PATTERN = /(?<![^\s"'<>])[^\s"'<>]*%[0-9A-Fa-f]{2}[^\s"'<>]*/g;
 const HEX_PAIR_PATTERN = /^[0-9A-Fa-f]{2}$/;
-/** In a word that holds escapes, these characters written as they are separate query fields. */
-const QUERY_DELIMITERS = new Set(["&", "=", "?"]);
 /** Text encoded twice (`%2540`) is decoded twice; beyond this it is left as it is. */
 const MAX_DECODE_PASSES = 3;
 const SENSITIVE_ASSIGNMENT_PATTERN =
@@ -42,10 +41,9 @@ export type RedactedTelemetryValue =
   | { [key: string]: RedactedTelemetryValue };
 
 export function redactTelemetryString(value: string): string {
-  return redactEncodedPersonalData(redactPrivatePaths(withoutQuotedRequest(value)))
-    .replace(JWT_PATTERN, REDACTED_TOKEN)
-    .replace(EMAIL_PATTERN, REDACTED_EMAIL)
-    .replace(WALLET_PATTERN, REDACTED_WALLET)
+  return redactPersonalData(
+    redactPrivatePaths(withoutQuotedRequest(value)).replace(JWT_PATTERN, REDACTED_TOKEN)
+  )
     .replace(SENSITIVE_ASSIGNMENT_PATTERN, (_match, key: string) => `${key}=${REDACTED}`)
     .replace(URL_PATTERN, redactUrl)
     .slice(0, MAX_STRING_LENGTH);
@@ -126,57 +124,104 @@ interface Redaction {
   marker: string;
 }
 
+function isLocalPartBoundary(char: string | undefined): boolean {
+  return char === undefined || WHITESPACE.test(char) || LOCAL_PART_BOUNDARIES.has(char);
+}
+
+function isLocalPartChar(char: string): boolean {
+  return !WHITESPACE.test(char) && !NOT_IN_LOCAL_PART.has(char);
+}
+
+/** The end of the domain after an `@` at `index`, or null when no email continues there. */
+function emailEndAt(text: string, index: number): number | null {
+  if (text[index] !== "@") return null;
+  DOMAIN_PATTERN.lastIndex = index + 1;
+  return DOMAIN_PATTERN.test(text) ? DOMAIN_PATTERN.lastIndex : null;
+}
+
 /**
- * An email or account address can arrive percent-encoded, as in a query string an error quotes.
- * A word holding escapes is decoded (twice-encoded text included) and every email or address
- * found in the decoded text has its original, encoded span replaced. The rest of the word keeps
- * its exact bytes, so an unrelated `%26` stays `%26`. In such a word an `&`, `=` or `?` written
- * as it is separates query fields and so bounds an email; one that was encoded does not.
+ * The `[start, end)` span of each email in the text, read left to right in one pass: every
+ * quoted or unquoted run is read once, so the scan stays linear.
  */
-function redactEncodedPersonalData(value: string): string {
-  if (!value.includes("%")) return value;
-  return value.replace(ENCODED_WORD_PATTERN, (word) => {
-    let mapped: MappedText = {
-      text: word,
-      starts: Array.from({ length: word.length }, (_unit, index) => index),
-      ends: Array.from({ length: word.length }, (_unit, index) => index + 1),
-    };
-    for (let pass = 0; pass < MAX_DECODE_PASSES; pass += 1) {
-      const next = decodeOnce(mapped);
-      if (next.text === mapped.text) break;
-      mapped = next;
+function findEmails(text: string): Array<[number, number]> {
+  const spans: Array<[number, number]> = [];
+  let index = 0;
+  while (index < text.length) {
+    if (!isLocalPartBoundary(text[index - 1])) {
+      index += 1;
+      continue;
     }
+    if (text[index] === '"') {
+      let close = index + 1;
+      while (close < text.length && text[close] !== '"' && text[close] !== "\n") close += 1;
+      const end = close > index + 1 && text[close] === '"' ? emailEndAt(text, close + 1) : null;
+      if (end !== null) spans.push([index, end]);
+      index = end ?? index + 1;
+      continue;
+    }
+    let runEnd = index;
+    while (runEnd < text.length && isLocalPartChar(text[runEnd])) runEnd += 1;
+    if (runEnd === index) {
+      index += 1;
+      continue;
+    }
+    // A leading apostrophe quotes the email rather than starting it.
+    let start = index;
+    while (start < runEnd && text[start] === "'") start += 1;
+    const end = start < runEnd ? emailEndAt(text, runEnd) : null;
+    if (end !== null) spans.push([start, end]);
+    index = end ?? runEnd;
+  }
+  return spans;
+}
 
-    // Split by UTF-16 unit so indexes line up with the spans.
-    const searchable = mapped.text
-      .split("")
-      .map((char, index) =>
-        mapped.ends[index] - mapped.starts[index] === 1 && QUERY_DELIMITERS.has(char) ? " " : char
-      )
-      .join("");
-    const redactions: Redaction[] = [];
-    for (const [pattern, marker] of [
-      [EMAIL_PATTERN, REDACTED_EMAIL],
-      [WALLET_PATTERN, REDACTED_WALLET],
-    ] as const) {
-      for (const match of searchable.matchAll(pattern)) {
-        const first = match.index;
-        const last = first + match[0].length - 1;
-        redactions.push({ start: mapped.starts[first], end: mapped.ends[last], marker });
-      }
-    }
-    if (redactions.length === 0) return word;
+/** Decode up to `MAX_DECODE_PASSES` layers of percent escapes, keeping each character's span. */
+function decodeWithSpans(value: string): MappedText {
+  let mapped: MappedText = {
+    text: value,
+    starts: Array.from({ length: value.length }, (_unit, index) => index),
+    ends: Array.from({ length: value.length }, (_unit, index) => index + 1),
+  };
+  for (let pass = 0; pass < MAX_DECODE_PASSES; pass += 1) {
+    const next = decodeOnce(mapped);
+    if (next.text === mapped.text) break;
+    mapped = next;
+  }
+  return mapped;
+}
 
-    redactions.sort((left, right) => left.start - right.start);
-    let result = "";
-    let cursor = 0;
-    for (const { start, end, marker } of redactions) {
-      if (start < cursor) continue;
-      result += word.slice(cursor, start) + marker;
-      cursor = end;
-    }
-    return result + word.slice(cursor);
-  });
+/**
+ * Replace every email and account address, written plainly or percent-encoded (twice-encoded
+ * text included), as in a query string an error quotes. Matches are found in the decoded text
+ * and their original, encoded spans replaced; every other byte stays as it was, so an unrelated
+ * `%26` stays `%26`.
+ */
+function redactPersonalData(value: string): string {
+  const mapped: MappedText | null = value.includes("%") ? decodeWithSpans(value) : null;
+  const text = mapped?.text ?? value;
+  const redactions: Redaction[] = [];
+  const add = (first: number, end: number, marker: string) =>
+    redactions.push({
+      start: mapped ? mapped.starts[first] : first,
+      end: mapped ? mapped.ends[end - 1] : end,
+      marker,
+    });
+
+  for (const [start, end] of findEmails(text)) add(start, end, REDACTED_EMAIL);
+  for (const match of text.matchAll(WALLET_PATTERN)) {
+    add(match.index, match.index + match[0].length, REDACTED_WALLET);
+  }
+  if (redactions.length === 0) return value;
+
+  redactions.sort((left, right) => left.start - right.start);
+  let result = "";
+  let cursor = 0;
+  for (const { start, end, marker } of redactions) {
+    if (start < cursor) continue;
+    result += value.slice(cursor, start) + marker;
+    cursor = end;
+  }
+  return result + value.slice(cursor);
 }
 
 function redactUrl(value: string): string {
