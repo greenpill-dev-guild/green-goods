@@ -2591,6 +2591,13 @@ function moveFeature(flags, archiveLockHeld = false) {
 
   if (toStage === "archive") {
     const errors = validateFeatureStatus(compactArchiveStatus(structuredClone(status)), found.dir, toStage);
+    // Archiving deletes the hub, so validate never sees it again: hold an active hub's terminal
+    // lanes to the eval evidence rule before it closes.
+    if (found.stage === "active") {
+      for (const [laneName, lane] of Object.entries(status.lanes)) {
+        validateEvalEvidence(status, found.dir, found.stage, laneName, lane, errors);
+      }
+    }
     if (errors.length > 0) {
       fail(errors.join("\n"));
     }

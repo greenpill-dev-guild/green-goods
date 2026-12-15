@@ -592,6 +592,23 @@ test("the eval evidence gate checks only active hubs and accepts exact shrink-on
     assert.equal(runPlanHub(root, ["validate"]).status, 0);
   }));
 
+test("an active hub cannot be archived past the eval evidence gate", () =>
+  withFixture((root) => {
+    assert.equal(runPlanHub(root, ["scaffold", "eval-closeout", "--stage", "active"]).status, 0);
+    claimQaPassOne(root, "active", "eval-closeout");
+    const archive = ["move", "--feature", "eval-closeout", "--to", "archive", "--reason", "Closeout fixture."];
+
+    const refused = runPlanHub(root, archive);
+    assert.notEqual(refused.status, 0);
+    assert.match(refused.stderr, /lane "qa_pass_1" is passed but eval\.md records no evidence for acceptance check AC-4/);
+    assert.equal(existsSync(join(root, ".plans", "active", "eval-closeout")), true);
+
+    recordEvalEvidence(root, "active", "eval-closeout");
+    const archived = runPlanHub(root, archive);
+    assert.equal(archived.status, 0, archived.stderr);
+    assert.equal(existsSync(join(root, ".plans", "active", "eval-closeout")), false);
+  }));
+
 test("active backlog and idea hubs require valid taxonomy", () =>
   withFixture((root) => {
     assert.equal(runPlanHub(root, ["scaffold", "taxonomy-required", "--stage", "backlog"]).status, 0);
