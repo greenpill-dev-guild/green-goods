@@ -1,5 +1,7 @@
 /** @vitest-environment happy-dom */
 
+// TEST-QUALITY: allow-small-test-file - the one file that reads the installed Openfort package;
+// every other Openfort test mocks it, so these two cases cannot join one.
 import { readdirSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
