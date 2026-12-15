@@ -259,25 +259,45 @@ export function mergeRewardSafeRecord(
   };
 }
 
-const REWARD_SHARE_PAID = new Interface([
+export const REWARD_SHARE_PAID = new Interface([
   "event RewardSharePaid(bytes32 indexed shareId, uint256 indexed commitmentId, address indexed recipient, address payer, address token, uint256 amount, uint256 promiseChainId, address promiseModule)",
 ]);
 
+/** The reward payer `42161-latest.json` records, and the block its receipts start from. */
+function recordedPayer(): { address: string; deployBlock: number } {
+  const latest = JSON.parse(readFileSync(LATEST, "utf8")) as { rewardPayer?: string; rewardPayerDeployBlock?: number };
+  const address = checksummed(latest.rewardPayer, "reward payer");
+  if (!Number.isSafeInteger(latest.rewardPayerDeployBlock)) throw new Error("Missing reward payer deploy block");
+  return { address, deployBlock: latest.rewardPayerDeployBlock as number };
+}
+
+/** The recorded Safes the planned gates would retire: each garden whose current gate differs. */
+function plannedRetirements(calls: ReadonlyArray<{ garden: string; gate: string }>): string[] {
+  if (!existsSync(RECORD)) throw new Error("Missing reward Safe record");
+  const { safes } = recordRows(JSON.parse(readFileSync(RECORD, "utf8")));
+  return calls.flatMap((call) => {
+    const existing = rowOf(safes, call.garden);
+    return existing && existing.gate.toLowerCase() !== call.gate.toLowerCase() ? [existing.safe] : [];
+  });
+}
+
 /**
  * Refuses to retire a Safe the reward payer has recorded paying or receiving a share. Reads every
- * `RewardSharePaid` from the payer's deploy block, halving a span the RPC refuses.
+ * `RewardSharePaid` from the payer's deploy block, halving a span the RPC refuses. Plan and
+ * broadcast run it too, so a release that verify would refuse never deploys its gates.
  */
-async function assertNoRecordedShares(provider: JsonRpcProvider, safes: readonly string[]) {
+export async function assertNoRecordedShares(
+  provider: Pick<JsonRpcProvider, "getLogs" | "getBlockNumber">,
+  safes: readonly string[],
+  payer: { address: string; deployBlock: number } = recordedPayer(),
+) {
   if (safes.length === 0) return;
-  const latest = JSON.parse(readFileSync(LATEST, "utf8")) as { rewardPayer?: string; rewardPayerDeployBlock?: number };
-  const payer = checksummed(latest.rewardPayer, "reward payer");
-  if (!Number.isSafeInteger(latest.rewardPayerDeployBlock)) throw new Error("Missing reward payer deploy block");
   const topic = REWARD_SHARE_PAID.getEvent("RewardSharePaid")!.topicHash;
   const named = new Set(safes.map((safe) => safe.toLowerCase()));
   const scan = async (fromBlock: number, toBlock: number): Promise<void> => {
     let logs;
     try {
-      logs = await provider.getLogs({ address: payer, topics: [topic], fromBlock, toBlock });
+      logs = await provider.getLogs({ address: payer.address, topics: [topic], fromBlock, toBlock });
     } catch (error) {
       if (toBlock - fromBlock < 10_000) throw error;
       const middle = Math.floor((fromBlock + toBlock) / 2);
@@ -290,7 +310,7 @@ async function assertNoRecordedShares(provider: JsonRpcProvider, safes: readonly
         throw new Error(`Reward Safe ${recipient} or ${paidBy} has recorded shares and can't be retired`);
     }
   };
-  await scan(latest.rewardPayerDeployBlock as number, await provider.getBlockNumber());
+  await scan(payer.deployBlock, await provider.getBlockNumber());
 }
 
 async function readGarden(provider: JsonRpcProvider, tokenId: number, garden: string, gardenToken: string) {
@@ -578,6 +598,7 @@ async function main() {
         OUTPUT_DIRECTORY,
         values.output ?? `.generated/reward-safes/${plan.releaseId}.plan.json`,
       );
+      await assertNoRecordedShares(provider, plannedRetirements(plan.calls));
       writeReleaseJsonAtomic(output, plan);
       const pending: RewardSafeCall[] = [];
       for (const call of plan.calls) if ((await provider.getCode(call.gate)) === "0x") pending.push(call);
@@ -602,6 +623,7 @@ async function main() {
     if (JSON.stringify(input) !== JSON.stringify(plan))
       throw new Error("The plan no longer matches the committed manifest and live garden hats; plan again");
     if (values.broadcast) {
+      await assertNoRecordedShares(provider, plannedRetirements(plan.calls));
       const sent = await broadcast(plan, provider, upstream);
       console.log(JSON.stringify({ state: "broadcast", sent, next: "verify with the same --plan" }, null, 2));
       return;

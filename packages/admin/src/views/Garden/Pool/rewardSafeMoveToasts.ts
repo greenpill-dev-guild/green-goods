@@ -80,6 +80,16 @@ export function toastRewardSafeMoveOutcome(
         defaultMessage: "The earlier Safe's balance changed. Check it before moving.",
       }),
     });
+  } else if (
+    outcome.status === "refused-before-asking" &&
+    outcome.refusal === "another-steward-seated"
+  ) {
+    toastService.info({
+      title: formatMessage({
+        id: "hub.garden.pool.rewardSafeMove.toast.otherSteward",
+        defaultMessage: "Another steward has a seat on the earlier Safe, so they move it",
+      }),
+    });
   } else if (outcome.status === "refused-before-asking" && outcome.refusal === "not-a-steward") {
     toastService.error({
       title: formatMessage({

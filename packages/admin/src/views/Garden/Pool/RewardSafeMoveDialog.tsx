@@ -2,6 +2,7 @@ import {
   type RewardSafeSweepRead,
   type RewardSafeSweepStep,
   rewardSafeSweepNeedsSync,
+  rewardSafeSweepSeatedElsewhere,
   useRewardSafeSweep,
 } from "@green-goods/shared/commitment-pooling";
 import { Alert } from "@green-goods/shared/components/Alert";
@@ -93,7 +94,14 @@ export function RewardSafeMoveDialog({
   // The steward's call runs the move when, with theirs, enough of the old Safe's signers approved.
   const completes = Boolean(ready) && othersApproved + 1 >= (ready?.threshold ?? 1);
   const waitingOnOthers = isSteward && !needsSync && viewerApproved && !completes;
-  const canAct = isSteward && !waitingOnOthers;
+  // Another current steward holds a seat and this one has none: the seated steward moves it.
+  const seatedElsewhere = Boolean(
+    ready && account && rewardSafeSweepSeatedElsewhere(ready, account)
+  );
+  const otherSeats = ready
+    ? ready.seatedStewards.filter((owner) => !same(owner, account)).length
+    : 0;
+  const canAct = isSteward && !waitingOnOthers && !seatedElsewhere;
   const signatures = needsSync ? (ready?.staleSigners.length ?? 0) + (seated ? 0 : 1) + 1 : 1;
 
   const close = () => {
@@ -268,6 +276,18 @@ export function RewardSafeMoveDialog({
             id: "hub.garden.pool.rewardSafeMove.nothingToMove",
             defaultMessage: "The earlier Safe holds no USDC, so there's nothing to move.",
           })}
+        </Alert>
+      ) : null}
+      {moved === null && isSteward && seatedElsewhere ? (
+        <Alert variant="info">
+          {formatMessage(
+            {
+              id: "hub.garden.pool.rewardSafeMove.otherSteward",
+              defaultMessage:
+                "{count, plural, one {Another steward already has a seat on the earlier Safe, so they move it.} other {# other stewards already have seats on the earlier Safe, so they move it.}}",
+            },
+            { count: otherSeats }
+          )}
         </Alert>
       ) : null}
       {ready && !isSteward ? (

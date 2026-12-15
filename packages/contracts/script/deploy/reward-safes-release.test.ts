@@ -4,12 +4,14 @@ import path from "node:path";
 import { AbiCoder, Interface, ZeroAddress } from "ethers";
 import { describe, expect, it } from "vitest";
 import {
+  assertNoRecordedShares,
   assertPlanInManifest,
   HSG,
   inspectRewardSafeManifest,
   mergeRewardSafeRecord,
   type RewardSafeEntry,
   rewardSafeCall,
+  REWARD_SHARE_PAID,
   rewardSafeReplacements,
 } from "./reward-safes-release";
 
@@ -106,6 +108,64 @@ describe("garden reward Safe release", () => {
     ).toThrow(/share/);
     // A replacement keeps its garden's token id.
     expect(() => mergeRewardSafeRecord(record, [{ ...next, tokenId: 6 }], { replace: true })).toThrow(/token id/);
+  });
+});
+
+describe("retiring a reward Safe", () => {
+  const PAYER = { address: "0xEd1244F2c65f5Ddd052912Dd3F6E52A7f22F2829", deployBlock: 100 };
+  const OLD_SAFE = "0xc7F6896E9459AE0131CD2b32bEbbBaBd2aA65F17";
+  const paid = (recipient: string, payer: string) => {
+    const event = REWARD_SHARE_PAID.getEvent("RewardSharePaid")!;
+    const { data, topics } = REWARD_SHARE_PAID.encodeEventLog(event, [
+      `0x${"ab".repeat(32)}`,
+      19,
+      recipient,
+      payer,
+      "0xaf88d065e77c8cC2239327C5EDb3A432268e5831",
+      5_000_000,
+      42161,
+      "0x6BB5b0fd70b6771B0E955Fef37f8Bd2ce911470a",
+    ]);
+    return { data, topics };
+  };
+  /** An RPC that refuses spans wider than `limit` blocks and returns `logs` from the one holding `at`. */
+  const provider = (logs: ReturnType<typeof paid>[], limit = Number.POSITIVE_INFINITY, at = 150) => {
+    const spans: Array<[number, number]> = [];
+    return {
+      spans,
+      getBlockNumber: async () => 200_000,
+      getLogs: async ({ fromBlock, toBlock }: { fromBlock: number; toBlock: number }) => {
+        if (toBlock - fromBlock > limit) throw new Error("block range too large");
+        spans.push([fromBlock, toBlock]);
+        return at >= fromBlock && at <= toBlock ? logs : [];
+      },
+    } as never as Parameters<typeof assertNoRecordedShares>[0] & { spans: Array<[number, number]> };
+  };
+
+  it("refuses a Safe the payer recorded receiving or paying a share, and passes one it never named", async () => {
+    const someone = "0x0000000000000000000000000000000000007001";
+    await expect(assertNoRecordedShares(provider([paid(OLD_SAFE, someone)]), [OLD_SAFE], PAYER)).rejects.toThrow(
+      /can't be retired/,
+    );
+    await expect(assertNoRecordedShares(provider([paid(someone, OLD_SAFE)]), [OLD_SAFE], PAYER)).rejects.toThrow(
+      /can't be retired/,
+    );
+    await expect(
+      assertNoRecordedShares(
+        provider([paid(someone, "0x0000000000000000000000000000000000007002")]),
+        [OLD_SAFE],
+        PAYER,
+      ),
+    ).resolves.toBeUndefined();
+  });
+
+  it("reads every block from the payer's deployment, halving a span the RPC refuses", async () => {
+    const narrow = provider([], 60_000);
+    await assertNoRecordedShares(narrow, [OLD_SAFE], PAYER);
+    expect(narrow.spans[0]![0]).toBe(100);
+    expect(narrow.spans.at(-1)![1]).toBe(200_000);
+    for (let i = 1; i < narrow.spans.length; i++) expect(narrow.spans[i]![0]).toBe(narrow.spans[i - 1]![1] + 1);
+    await expect(assertNoRecordedShares(provider([], 5_000), [OLD_SAFE], PAYER)).rejects.toThrow(/range/);
   });
 });
 

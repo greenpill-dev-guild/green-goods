@@ -261,8 +261,11 @@ contract ArbitrumRewardSafeForkTest is Test {
     function testArbitrumRewardSafe_aDignityStewardMovesTheOldSafesUsdcToThePlannedOneSignerSafe() public {
         address[] memory owners = IRewardSafe(DIGNITY_OLD_SAFE).getOwners();
         // Rehearses the state before any steward claimed a seat on the old Safe; once one has, the
-        // move has happened or is theirs to finish, and there is nothing left to rehearse.
-        if (owners.length != 1 || owners[0] != DIGNITY_OLD_GATE) return;
+        // move has happened or is theirs to finish. The earlier-rule test below still proves the move.
+        if (owners.length != 1 || owners[0] != DIGNITY_OLD_GATE) {
+            emit log("Dignity's old Safe already has a steward seat: nothing left to rehearse live");
+            return;
+        }
         (uint256 dignityOwnerHat, uint256 dignityStewardHat,,,,,,) = IGardenHats(HATS_MODULE).getGardenHatIds(DIGNITY);
         IRewardSafeGate oldGate = IRewardSafeGate(DIGNITY_OLD_GATE);
         assertEq(oldGate.safe(), DIGNITY_OLD_SAFE);
@@ -300,15 +303,63 @@ contract ArbitrumRewardSafeForkTest is Test {
         assertEq(IUsdc(USDC).balanceOf(newSafe), before + held);
     }
 
+    /// @dev A Safe on the earlier rule (0/1/2) moves its USDC the way the Hub does: one seat signs
+    ///      alone; with two seats one steward approves the move's hash and the other runs it.
+    function testArbitrumRewardSafe_anEarlierRuleSafeMovesItsUsdcOnOneSeatOrTwoApprovals() public {
+        bytes memory earlierRule = _setup(ownerHat, stewardHat, 2);
+        uint256 salt = uint256(keccak256("GG_GARDEN_REWARD_SAFE_EARLIER_RULE_REHEARSAL"));
+        vm.prank(DEPLOYER);
+        IRewardSafeGate oldGate =
+            IRewardSafeGate(IModuleProxyFactory(MODULE_FACTORY).deployModule(HSG_IMPLEMENTATION, earlierRule, salt));
+        IRewardSafe oldSafe = IRewardSafe(oldGate.safe());
+
+        // One seat: the steward moves the whole balance alone.
+        _mintUsdc(address(oldSafe), 7e6);
+        _wearStewardHat(stewardA);
+        vm.prank(stewardA);
+        oldGate.claimSigner(stewardHat);
+        assertEq(oldSafe.getThreshold(), 1);
+        bytes memory first = abi.encodeCall(IUsdc.transfer, (address(safe), 7e6));
+        vm.prank(stewardA);
+        assertTrue(
+            oldSafe.execTransaction(USDC, 0, first, 0, 0, 0, 0, address(0), payable(address(0)), _approved(stewardA))
+        );
+        assertEq(IUsdc(USDC).balanceOf(address(safe)), 7e6);
+
+        // Two seats on the earlier rule: one steward approves the hash, the other runs it with both.
+        _mintUsdc(address(oldSafe), 5e6);
+        _wearStewardHat(stewardB);
+        vm.prank(stewardB);
+        oldGate.claimSigner(stewardHat);
+        assertEq(oldSafe.getThreshold(), 2);
+        bytes memory second = abi.encodeCall(IUsdc.transfer, (address(safe), 5e6));
+        bytes32 hash = oldSafe.getTransactionHash(USDC, 0, second, 0, 0, 0, 0, address(0), address(0), oldSafe.nonce());
+        vm.prank(stewardA);
+        oldSafe.approveHash(hash);
+        vm.prank(stewardB);
+        assertTrue(
+            oldSafe.execTransaction(
+                USDC, 0, second, 0, 0, 0, 0, address(0), payable(address(0)), _signatures(stewardA, stewardB)
+            )
+        );
+        assertEq(IUsdc(USDC).balanceOf(address(oldSafe)), 0);
+        assertEq(IUsdc(USDC).balanceOf(address(safe)), 12e6);
+    }
+
     /// @dev The release's gate setup: locked, claimable for others, ABSOLUTE threshold of one.
     function _initializer(uint256 owner, uint256 steward) private pure returns (bytes memory) {
+        return _setup(owner, steward, 1);
+    }
+
+    /// @dev A gate setup reaching `target` signatures once that many stewards hold seats.
+    function _setup(uint256 owner, uint256 steward, uint120 target) private pure returns (bytes memory) {
         uint256[] memory signerHats = new uint256[](1);
         signerHats[0] = steward;
         IHatsSignerGateV2.SetupParams memory params = IHatsSignerGateV2.SetupParams({
             ownerHat: owner,
             signerHats: signerHats,
             safe: address(0),
-            thresholdConfig: IHatsSignerGateV2.ThresholdConfig(0, 1, 1),
+            thresholdConfig: IHatsSignerGateV2.ThresholdConfig(0, 1, target),
             locked: true,
             claimableFor: true,
             implementation: HSG_IMPLEMENTATION,

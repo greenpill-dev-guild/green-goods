@@ -17,7 +17,7 @@ const HELD = 200_000_000n;
 
 /** A pre-approved Safe signature: the owner as r, no s, v of 1. */
 const approvedBy = (owner: Address) =>
-  concat([pad(owner, { size: 32 }), pad("0x", { size: 32 }), "0x01"]);
+  concat([pad(owner as Hex, { size: 32 }), pad("0x", { size: 32 }), "0x01"]);
 
 function setup(
   state: {
@@ -139,12 +139,14 @@ describe("moving a retired reward Safe's USDC to the garden's current Safe", () 
     expect(args[9]).toBe(concat([approvedBy(CO_STEWARD), approvedBy(STEWARD)]));
   });
 
-  it("asks for nothing when there is nothing to move, the balance changed, or the account isn't a steward", async () => {
+  it("asks for nothing when there is nothing to move, the balance changed, the account isn't a steward or another steward is seated", async () => {
     for (const [run, refusal] of [
       [setup({ balance: 0n }).move(), "nothing-to-move"],
       [setup().move(STEWARD, HELD - 1n), "balance-changed"],
       [setup({ notWearing: [STEWARD] }).move(), "not-a-steward"],
       [setup({ gateSafe: CURRENT_SAFE }).move(), "unreadable"],
+      // A seat for this steward could make the earlier two-seat rule need both of them.
+      [setup({ owners: [CO_STEWARD] }).move(), "another-steward-seated"],
     ] as const) {
       await expect(run).resolves.toEqual({ status: "refused-before-asking", refusal });
     }

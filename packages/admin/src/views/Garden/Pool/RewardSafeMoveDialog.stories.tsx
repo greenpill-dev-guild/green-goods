@@ -27,6 +27,7 @@ const ready = (
   threshold: 1,
   approvedBy: [],
   staleSigners: [],
+  seatedStewards: (overrides.owners ?? [STEWARD]).filter((owner) => owner !== OLD_GATE),
   viewerWearsHat: true,
   ...overrides,
 });
@@ -107,6 +108,18 @@ export const NeedsAnotherSteward: Story = {
     await expect(
       dialog.getByText("0 of 2 signers of the earlier Safe have approved this move.")
     ).toBeVisible();
+  },
+};
+
+/** Another steward holds a seat: they move it, so this steward takes no seat that could slow it. */
+export const AnotherStewardSeated: Story = {
+  args: { read: ready({ owners: [CO_STEWARD] }) },
+  play: async () => {
+    const dialog = await openDialog();
+    await expect(
+      dialog.getByText("Another steward already has a seat on the earlier Safe, so they move it.")
+    ).toBeVisible();
+    await expect(dialog.queryByRole("button", { name: /Move/ })).toBeNull();
   },
 };
 

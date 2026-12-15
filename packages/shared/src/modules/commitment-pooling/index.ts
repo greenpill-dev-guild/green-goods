@@ -41,6 +41,7 @@ export type { RewardPayOutcome, RewardSafePaymentRead } from "./reward-pay-send"
 export type { RewardSafeSyncOutcome } from "./reward-safe-sync";
 export {
   rewardSafeSweepNeedsSync,
+  rewardSafeSweepSeatedElsewhere,
   type RewardSafeSweepOutcome,
   type RewardSafeSweepRead,
   type RewardSafeSweepStep,

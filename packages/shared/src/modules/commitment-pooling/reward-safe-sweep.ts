@@ -11,8 +11,10 @@
  * then runs the transfer with their own call standing in for their approval. A retired Safe keeps
  * the rule it was made with: one seated steward signs alone, and on the earlier rule two seats
  * need both, so a steward whose call doesn't complete the threshold approves it on chain instead
- * and another runs it. Every steward builds the same transaction from the Safe's balance and next
- * nonce, so the approvals so far are read back from the Safe.
+ * and another runs it. A steward never takes a seat while another current steward holds one: on
+ * the earlier rule that seat would make the move need both of them, so the seated steward moves
+ * it. Every steward builds the same transaction from the Safe's balance and next nonce, so the
+ * approvals so far are read back from the Safe.
  *
  * @module modules/commitment-pooling/reward-safe-sweep
  */
@@ -47,6 +49,11 @@ export type RewardSafeSweepRefusal =
   | "balance-changed"
   /** The signers still aren't current after the update, so the move would be refused. */
   | "needs-sync"
+  /**
+   * Another current steward already holds a seat, and this steward has none: a seat for them
+   * could raise the earlier Safe's threshold, so the seated steward moves it.
+   */
+  | "another-steward-seated"
   /** A read before asking failed, so nothing was asked for. */
   | "unreadable";
 
@@ -63,6 +70,8 @@ export type RewardSafeSweepRead =
       approvedBy: Address[];
       /** Owners who no longer wear the steward hat; the gate removes them on anyone's call. */
       staleSigners: Address[];
+      /** Owners the gate still counts: the current stewards who hold a seat. */
+      seatedStewards: Address[];
       /** Whether the account reading wears the garden's steward hat; null with no account. */
       viewerWearsHat: boolean | null;
     }
@@ -122,8 +131,20 @@ export async function readRewardSafeSweep(input: {
     staleSigners: state.owners.filter(
       (owner, index) => !valid(index) && !same(owner, retired.gate)
     ),
+    seatedStewards: state.owners.filter((_, index) => valid(index)),
     viewerWearsHat,
   };
+}
+
+/** Whether another current steward holds a seat while this steward has none, so they move it. */
+export function rewardSafeSweepSeatedElsewhere(
+  read: Extract<RewardSafeSweepRead, { status: "ready" }>,
+  account: Address
+): boolean {
+  return (
+    !read.owners.some((owner) => same(owner, account)) &&
+    read.seatedStewards.some((owner) => !same(owner, account))
+  );
 }
 
 /** Whether a steward's move first needs the retired Safe's signers brought up to date. */
@@ -198,6 +219,9 @@ export async function sendRewardSafeSweep(input: {
   if (!current.viewerWearsHat) return { status: "refused-before-asking", refusal: "not-a-steward" };
   if (current.amount !== input.expectedAmount) {
     return { status: "refused-before-asking", refusal: "balance-changed" };
+  }
+  if (rewardSafeSweepSeatedElsewhere(current, account)) {
+    return { status: "refused-before-asking", refusal: "another-steward-seated" };
   }
   if (rewardSafeSweepNeedsSync(current, account)) {
     step("updating-signers");

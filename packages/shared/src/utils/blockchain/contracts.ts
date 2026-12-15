@@ -180,7 +180,8 @@ const rewardSafesByChain = new Map<number, RewardSafeRecordRead>();
  * malformed, zero or not EIP-55 checksummed, when its signer hat isn't a positive whole number,
  * when two of its addresses are the same, or when any of its addresses appears in another entry
  * too: a record the app can't read exactly pays from nowhere. A retired entry names the same
- * garden as its current one, so only its Safe and gate count towards a repeat.
+ * garden as its current one, so only its Safe and gate count towards a repeat, and it counts only
+ * beside that current entry, under the same steward hat.
  */
 function rewardSafesOf(chainId: number): RewardSafeRecordRead {
   const cached = rewardSafesByChain.get(chainId);
@@ -255,6 +256,8 @@ function rewardSafesOf(chainId: number): RewardSafeRecordRead {
     ) {
       continue;
     }
+    // The same garden's stewards: a row filed under another garden would carry another hat.
+    if (current.get(garden)?.signerHat !== signerHat) continue;
     retired.set(garden, [...(retired.get(garden) ?? []), readOf(row)]);
   }
   const read = { current, retired };
