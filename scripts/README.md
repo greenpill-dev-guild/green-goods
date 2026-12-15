@@ -217,6 +217,19 @@ pending intent; uncertain submission blocks automatic retry. Only explicit recei
 operator resolution. Do not delete or reset the shared journal to replan. These modes leave the
 source proxies paused with their original owner and do not configure issuers or activate routes.
 
+A manifest that pins `authority.accessManager`, such as
+`config/source-upgrade-pooling-work-cap.json`, plans a Pooling-only upgrade through the AccessManager
+that owns the proxy; pass it with `--manifest` on every mode. Its `pooling.libraries` pins the live
+libraries, and the plan deploys only those whose exact runtime changed, then the implementation.
+Nothing pauses. The deployer's CREATEs use `prepare-execution` and `broadcast-creates` as above. The
+Safe then signs two direct calls to the AccessManager: `schedule(proxy, upgradeTo(new), 0)`, and once
+the role's delay has passed and before the schedule expires, `execute(proxy, upgradeTo(new))`.
+`--mode simulate` and `--mode simulate-safe-batch` rehearse both on an owned fork, the second through
+`execTransaction` with on-fork owner approvals. `--mode export-safe-batch` reads the chain and
+exports whichever boundary is due at the live Safe nonce, with a Transaction Builder file;
+`--mode adopt-safe-batch --batch <export> --receipt <hash>` verifies the mined boundary, whoever
+relayed it, and the state it must leave.
+
 `bun run contracts -- release pilot --mode preflight` reports the combined public input inventory
 offline. `--mode plan` requires `--source-upgrades-plan`, `--steward-safe-plan`, `--vouchers-plan`
 and `--clc-plan`, each pointing into its component's generated directory. The handler

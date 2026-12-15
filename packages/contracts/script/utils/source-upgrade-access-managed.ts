@@ -259,58 +259,66 @@ function managerEvent(receipt: TransactionReceipt, manager: string, name: string
   return found[0]!;
 }
 
-/** Sends one boundary as the Safe: impersonated, or as `execTransaction` with two owners' on-fork hash approvals. */
-function safeSender(provider: JsonRpcProvider, safe: string, owners: string[], path: AccessManagedRehearsalPath) {
-  return async (call: SourceSafeCall) => {
-    if (path === "owner-impersonation") return send(provider, safe, call.to, call.data, 2_000_000n);
-    const onChainHash = (
-      await read(provider, safe, SAFE, "getTransactionHash", [
-        call.to,
-        0,
-        call.data,
-        0,
-        0,
-        0,
-        0,
-        ZeroAddress,
-        ZeroAddress,
-        call.safeNonce,
-      ])
-    )[0];
-    same(onChainHash, call.safeTransactionHash, "SafeTx hash a signer sees");
-    const signers = owners.slice(0, 2).sort((a, b) => (BigInt(a) < BigInt(b) ? -1 : 1));
-    for (const owner of signers) {
-      await impersonate(provider, owner);
-      const approval = await send(
-        provider,
-        owner,
-        safe,
-        SAFE.encodeFunctionData("approveHash", [call.safeTransactionHash]),
-        100_000n,
+/**
+ * The Safe's side of a boundary: impersonated, or `execTransaction` with two owners' prevalidated
+ * signatures. Approvals mine their own blocks, so they happen before a boundary's timestamp is set.
+ */
+function safeBoundaries(provider: JsonRpcProvider, safe: string, owners: string[], path: AccessManagedRehearsalPath) {
+  const signers = owners.slice(0, 2).sort((a, b) => (BigInt(a) < BigInt(b) ? -1 : 1));
+  return {
+    async approve(call: SourceSafeCall) {
+      if (path === "owner-impersonation") return;
+      const onChainHash = (
+        await read(provider, safe, SAFE, "getTransactionHash", [
+          call.to,
+          0,
+          call.data,
+          0,
+          0,
+          0,
+          0,
+          ZeroAddress,
+          ZeroAddress,
+          call.safeNonce,
+        ])
+      )[0];
+      same(onChainHash, call.safeTransactionHash, "SafeTx hash a signer sees");
+      for (const owner of signers) {
+        await impersonate(provider, owner);
+        const approval = await send(
+          provider,
+          owner,
+          safe,
+          SAFE.encodeFunctionData("approveHash", [call.safeTransactionHash]),
+          100_000n,
+        );
+        check(approval.status === 1, "fork hash approval failed");
+      }
+    },
+    async send(call: SourceSafeCall) {
+      if (path === "owner-impersonation") return send(provider, safe, call.to, call.data, 2_000_000n);
+      const signatures = concat(
+        signers.map((owner) => concat([zeroPadValue(owner, 32), zeroPadValue("0x00", 32), "0x01"])),
       );
-      check(approval.status === 1, "fork hash approval failed");
-    }
-    const signatures = concat(
-      signers.map((owner) => concat([zeroPadValue(owner, 32), zeroPadValue("0x00", 32), "0x01"])),
-    );
-    return send(
-      provider,
-      signers[0],
-      safe,
-      SOURCE_SAFE_EXECUTION.encodeFunctionData("execTransaction", [
-        call.to,
-        0,
-        call.data,
-        0,
-        0,
-        0,
-        0,
-        ZeroAddress,
-        ZeroAddress,
-        signatures,
-      ]),
-      2_000_000n,
-    );
+      return send(
+        provider,
+        signers[0],
+        safe,
+        SOURCE_SAFE_EXECUTION.encodeFunctionData("execTransaction", [
+          call.to,
+          0,
+          call.data,
+          0,
+          0,
+          0,
+          0,
+          ZeroAddress,
+          ZeroAddress,
+          signatures,
+        ]),
+        2_000_000n,
+      );
+    },
   };
 }
 
@@ -387,10 +395,11 @@ export async function simulateAccessManagedSourceUpgrade(
     same(await candidate.proxiableUUID(), SOURCE_IMPLEMENTATION_SLOT, "UUPS slot");
     same(await candidate.MAX_LINKED_WORKS_PER_COMMITMENT(), SOURCE_LINKED_WORK_CAP, "new build linked-work cap");
 
-    const sendAsSafe = safeSender(provider, m.authority.address, safe.owners, path);
+    const asSafe = safeBoundaries(provider, m.authority.address, safe.owners, path);
     if (path === "owner-impersonation") await impersonate(provider, m.authority.address);
     const schedule = rebindSourceSafeCall(m.authority.address, section.schedule, safe.nonce);
-    const scheduled = await sendAsSafe(schedule);
+    await asSafe.approve(schedule);
+    const scheduled = await asSafe.send(schedule);
     check(scheduled.status === 1, "schedule reverted");
     if (path === "safe-signatures")
       assertSourceSafeSuccess(logs(scheduled), m.authority.address, schedule.safeTransactionHash);
@@ -414,12 +423,13 @@ export async function simulateAccessManagedSourceUpgrade(
       section.execute,
       path === "safe-signatures" ? safe.nonce + 1 : section.execute.safeNonce,
     );
+    await asSafe.approve(execute);
     const directExecute = SOURCE_ACCESS_MANAGER.encodeFunctionData("execute", [section.proxy, section.upgradeData]);
     check(await reverts(provider, m.authority.address, manager, directExecute), "execute did not wait for the delay");
     let earlySafeAttempt: string | undefined;
     if (path === "safe-signatures") {
       // A Safe call with no gas refund and safeTxGas 0 reverts whole, so the nonce stays for the real execute.
-      const early = await sendAsSafe(execute);
+      const early = await asSafe.send(execute);
       check(early.status === 0, "early Safe execute did not revert");
       same(
         (await read(provider, m.authority.address, SAFE, "nonce", []))[0],
@@ -445,7 +455,7 @@ export async function simulateAccessManagedSourceUpgrade(
 
     const preserved = await snapshotSourceUpgradeState(provider, section.proxy, abi, "pooling");
     await provider.send("evm_setNextBlockTimestamp", [toQuantity(window.earliestExecuteAt)]);
-    const executed = await sendAsSafe(execute);
+    const executed = await asSafe.send(execute);
     check(executed.status === 1, "execute reverted");
     if (path === "safe-signatures")
       assertSourceSafeSuccess(logs(executed), m.authority.address, execute.safeTransactionHash);
