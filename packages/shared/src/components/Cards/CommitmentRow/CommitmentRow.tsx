@@ -87,6 +87,11 @@ export interface CommitmentRowProps
   /** Copies made together: how many, marked on the tile, and their counts in the person's place. */
   group?: { size: number; counts: ItemRowDetail } | null;
   /**
+   * How far one of the reader's copies of a request is, in its own unit ("2 of 5 buckets"), in
+   * the person's place after the due date: what tells their copies apart (DL-221).
+   */
+  progress?: ItemRowDetail | null;
+  /**
    * A service offer (PRD-1299, surface 5): what a booking takes, naming the issuer's vouchers
    * ("Takes 10 Green Goods vouchers"), leads the line in the due date's place, as what kind of
    * ask a row is does, and what booking takes first ("You hold 9", "Exchange first") follows.
@@ -120,8 +125,9 @@ function lineNamesPerson({
   units,
   group,
   service,
-}: Pick<CommitmentRowProps, "note" | "units" | "group" | "service">): boolean {
-  return !note && !units && !group && !service;
+  progress,
+}: Pick<CommitmentRowProps, "note" | "units" | "group" | "service" | "progress">): boolean {
+  return !note && !units && !group && !service && !progress;
 }
 
 type RowViewProps = Omit<CommitmentRowProps, "party"> & {
@@ -141,6 +147,7 @@ const RowView = React.forwardRef<HTMLElement, RowViewProps>(function RowView(
     blocked,
     group,
     service,
+    progress,
     detailLayout = "default",
     ...rest
   },
@@ -181,7 +188,7 @@ const RowView = React.forwardRef<HTMLElement, RowViewProps>(function RowView(
           ? detailLine(units, note ?? due)
           : serviceLine
             ? detailLine(serviceLine[0], serviceLine[1])
-            : detailLine(due, group ? group.counts : personName);
+            : detailLine(due, group ? group.counts : (progress ?? personName));
 
   return (
     <ItemRow

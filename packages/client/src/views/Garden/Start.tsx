@@ -13,7 +13,7 @@ import { FormInfo } from "@/components/Cards/Form/FormInfo";
 import { PromiseCard } from "@/components/Features/Commitments";
 import { StartActions } from "./StartActions";
 import { StartGardenQuestion, type StartGardenQuestionProps } from "./StartGardenQuestion";
-import { StartPromise, startPromiseCard } from "./StartPromise";
+import { listStartCopies, StartPromise, startPromiseCard } from "./StartPromise";
 
 type Controller = ReturnType<typeof useWorkSubmissionFlowController>;
 /** The Start step's model, from the work kind's controller. */
@@ -39,7 +39,8 @@ export interface WorkStartProps {
 /**
  * Logging work's Start step (DL-131). It has no Start button: choosing a promise or an action
  * moves on, and the domain chips only filter. With promises the member could work on, it lists
- * them as compact cards, then the garden's Open asks they could take up in the same tap, saying
+ * them as compact cards, the copies of a request they hold several of together and soonest due
+ * first (DL-221), then the garden's Open asks they could take up in the same tap, saying
  * how many prompts that brings (decision 18), with Log Work on Its Own last; a promise or an ask
  * with actions opens its own screen, Add Evidence first when it takes evidence, then its
  * actions; otherwise it is the garden's actions as two-up tiles under the chips. The garden
@@ -149,10 +150,10 @@ export function WorkStart({
           {gardenLine}
           {linkNotice ?? readNotice}
           <div className="flex flex-col gap-(--gg-list-gap)">
-            {start.promises.map((promise) => (
+            {listStartCopies(start.promises).map(({ promise, copy }) => (
               <PromiseCard
                 key={promise.commitmentId.toString()}
-                {...startPromiseCard(intl, promise, titleOf)}
+                {...startPromiseCard(intl, promise, titleOf, copy)}
                 onOpen={() => start.pickPromise(promise)}
               />
             ))}

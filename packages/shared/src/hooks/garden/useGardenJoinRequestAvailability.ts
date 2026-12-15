@@ -23,6 +23,7 @@ export function useGardenJoinRequestAvailabilityState(
     available:
       query.data?.enabled === true &&
       (query.data.supportedKinds ?? ["garden_membership"]).includes(kind),
+    memberEmails: query.data?.memberEmails === true,
     isLoading: query.isPending,
     error: query.error,
   };

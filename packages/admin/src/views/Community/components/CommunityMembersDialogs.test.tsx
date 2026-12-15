@@ -64,6 +64,7 @@ vi.mock("@green-goods/shared/hooks/garden/useGardenMemberContributions", () => (
 vi.mock("@green-goods/shared/hooks/garden/useGardenJoinRequests", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   useGardenMemberEmails: () => ({ emails: {}, isLoading: false, isError: false }),
+  useMemberEmailEntryAvailable: () => false,
   useMemberEmailAccount: () => ({ resolveEmail: vi.fn(), isResolving: false, reset: vi.fn() }),
   useMemberEmailNotices: () => vi.fn(async () => undefined),
 }));

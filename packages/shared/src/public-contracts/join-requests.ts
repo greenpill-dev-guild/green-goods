@@ -180,6 +180,8 @@ export type GardenJoinRequestAvailabilityResponse = {
   enabled: boolean;
   /** Older services omit this field and support garden_membership only. */
   supportedKinds?: GardenJoinRequestKind[];
+  /** Whether stewards can add members by email; older services omit it, meaning no. */
+  memberEmails?: boolean;
 };
 
 export type GardenJoinValidationResult<T> =

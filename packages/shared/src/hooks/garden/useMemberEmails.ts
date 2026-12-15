@@ -34,16 +34,16 @@ import { resolveEnsAddress } from "../../utils/blockchain/ens";
 import { usePrimaryAddress } from "../auth/usePrimaryAddress";
 import { useCurrentChain } from "../blockchain/useChainConfig";
 import { useEnsAddress } from "../blockchain/useEnsAddress";
+import { useGardenJoinRequestAvailabilityState } from "./useGardenJoinRequestAvailability";
 
 // One line, so the policy scan reads it as the literal import it is.
 const loadMemberEmails = () => import("../../modules/garden-join-requests/member-emails");
 
-/**
- * Whether Add Members offers email: only while email sign-in is on, since the person added has
- * to be able to sign in with that email.
- */
-export function isMemberEmailEntryEnabled(): boolean {
-  return isOpenfortSignInEnabled();
+// Add Members offers email only while email sign-in is on, since the person signs in with it,
+// and while the agent says it can add by email.
+export function useMemberEmailEntryAvailable(): boolean {
+  const { memberEmails } = useGardenJoinRequestAvailabilityState();
+  return isOpenfortSignInEnabled() && memberEmails;
 }
 
 function useGrantSubject() {
