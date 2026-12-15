@@ -2,6 +2,7 @@ import { APP_DESCRIPTION } from "@green-goods/shared/config/app";
 import { WalletProvider } from "@green-goods/shared/providers/WalletProvider";
 import type { ReactNode } from "react";
 import { WalletRuntimeEffects } from "@/routes/WalletRuntimeEffects";
+import { WalletModalFocusRelease } from "./WalletModalFocusRelease";
 
 export default function PublicWalletRuntimeProviders({
   children,
@@ -24,6 +25,8 @@ export default function PublicWalletRuntimeProviders({
     >
       <WalletRuntimeEffects analyticsIdentity={analyticsIdentity} />
       {children}
+      {/* After the panels: it mounts when Reown opens over one and pauses that panel's focus trap. */}
+      <WalletModalFocusRelease />
     </WalletProvider>
   );
 }

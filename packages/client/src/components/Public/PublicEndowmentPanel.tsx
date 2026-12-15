@@ -29,8 +29,6 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react"
 import { useIntl } from "react-intl";
 import { formatUnits, parseUnits } from "viem";
 import { EditorialGhostButton } from "./atoms";
-import { WalletModalFocusRelease } from "./WalletModalFocusRelease";
-
 export interface PublicEndowmentPanelProps {
   open: boolean;
   onExitComplete?: () => void;
@@ -138,7 +136,6 @@ export function PublicEndowmentPanel({
 
   return (
     <Dialog.Root open={dialogOpen} onOpenChange={onOpenChange}>
-      {dialogOpen ? <WalletModalFocusRelease /> : null}
       <Dialog.Portal>
         <Dialog.Overlay
           data-component="PublicEndowmentPanel"
