@@ -5,7 +5,7 @@ import {
   createShouldDehydrateQuery,
 } from "@green-goods/shared/config/query-persistence";
 import { queryClient } from "@green-goods/shared/config/react-query";
-import { OpenfortWalletProvider } from "@green-goods/shared/providers/OpenfortWalletProvider";
+import { WalletProvider } from "@green-goods/shared/providers/WalletProvider";
 import {
   attachQueryPersistence,
   QueryPersistenceProvider,
@@ -52,7 +52,7 @@ export default function AdminRoot({
   return (
     <QueryPersistenceProvider client={queryClient} persistence={persistence}>
       <ErrorBoundary context="AdminApp">
-        <OpenfortWalletProvider
+        <WalletProvider
           projectId={import.meta.env.VITE_WALLETCONNECT_PROJECT_ID}
           metadata={{
             name: "Green Goods Hub",
@@ -66,7 +66,7 @@ export default function AdminRoot({
               <AdminWorkspace onReady={onWorkspaceReady} />
             </Suspense>
           </AdminStartupConnect>
-        </OpenfortWalletProvider>
+        </WalletProvider>
       </ErrorBoundary>
     </QueryPersistenceProvider>
   );

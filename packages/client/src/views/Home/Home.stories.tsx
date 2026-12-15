@@ -319,24 +319,20 @@ export const ReadFailed: Story = {
   },
 };
 
-/**
- * No garden yet (DL-155): the Find Your Garden block, then the member's requests waiting for
- * approval, whose rows visit, with only Profile in the header. The Community Garden is one of the
- * gardens Explore lists.
- */
+/** A new account sees gardens to visit, with pending requests grouped separately. */
 export const NoGardenYet: Story = {
   tags: ["storybook-ci"],
   beforeEach: homeState(activeGarden("none"), { awaiting: [VIDA_VERDE] }),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(await canvas.findByText("Find Your Garden")).toBeVisible();
+    await expect(await canvas.findByRole("region", { name: "Gardens to Join" })).toBeVisible();
     await expect(canvas.getByRole("button", { name: "Profile" })).toBeVisible();
     await expect(canvas.queryByRole("button", { name: "Notifications" })).toBeNull();
     await expect(canvas.getByRole("button", { name: /Explore Gardens/ })).toBeVisible();
     await expect(canvas.getByRole("region", { name: "Waiting to Join" })).toHaveTextContent(
       "Waiting for approval"
     );
-    await expect(canvas.queryByText("Green Goods Community Garden")).toBeNull();
+    await expect(canvas.getAllByText(VIDA_VERDE.name)).toHaveLength(1);
   },
   parameters: { a11y: { test: "todo" } },
 };
