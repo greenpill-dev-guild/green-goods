@@ -1,5 +1,5 @@
 import { keccak256, stringToHex } from "viem";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   createMockContractCall,
   createMockBatchBudget,
@@ -18,6 +18,7 @@ import { gardenSettingsBudget } from "../../garden/settings-batch";
 import { marketplaceApprovalBudget } from "../../marketplace/approvals";
 import { reviewBudget } from "../../work/review-chain";
 import { type BatchEnablement, ENABLED_BATCHES, isBatchEnabled } from "../batch-enablement";
+import { batchRailOf, senderAccountProfile } from "../batch-account";
 import type { Address } from "../../../types/domain";
 import { prepareBatch, assertPreparedBatch } from "../prepared-batch";
 import type { TransactionSender } from "../types";
@@ -221,19 +222,77 @@ describe("isBatchEnabled", () => {
     expect(isBatchEnabled({ ...listed, chainId: 42220 }, list)).toBe(false);
   });
 
-  it("allows Add and Send for beta's Kernel 0.3.3 passkey on Arbitrum only", () => {
-    const proofAndSend = {
-      action: "proof-and-send",
-      rail: "passkey",
-      profile: "kernel-0.3.3",
-      chainId: 42161,
-    } as const;
-    expect(isBatchEnabled(proofAndSend)).toBe(true);
-    expect(isBatchEnabled({ ...proofAndSend, profile: "kernel-0.3.1-legacy" })).toBe(false);
-    expect(isBatchEnabled({ ...proofAndSend, rail: "wallet", profile: "eip-5792" })).toBe(false);
-    expect(isBatchEnabled({ ...proofAndSend, chainId: 42220 })).toBe(false);
-    expect(isBatchEnabled({ ...proofAndSend, profile: "kernel-0.3.3-pilot" })).toBe(false);
-    expect(isBatchEnabled({ ...proofAndSend, action: "bulk-reviews" })).toBe(false);
+  const smartAccountActions = [
+    "garden-settings",
+    "pool-setup",
+    "add-members",
+    "bulk-reviews",
+    "reward-edits",
+    "commitment-creations",
+    "proof-and-send",
+    "settlement-payouts",
+  ] as const;
+  const newerAccounts = ["kernel-0.3.3", "kernel-0.3.3-pilot", "kernel-0.3.3-email"] as const;
+  const listedOn = (
+    hostname: string,
+    action: (typeof smartAccountActions)[number],
+    profile: BatchEnablement["profile"]
+  ) => {
+    vi.stubGlobal("location", { hostname });
+    try {
+      return isBatchEnabled({ action, rail: "passkey", profile, chainId: 42161 });
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  };
+
+  it.each([
+    "beta.greengoods.app",
+    "beta.hub.greengoods.app",
+    "beta.admin.greengoods.app",
+  ])("batches every smart-account action on the newer accounts on %s", (hostname) => {
+    for (const action of smartAccountActions) {
+      for (const profile of newerAccounts) {
+        expect(listedOn(hostname, action, profile), `${action} on ${profile}`).toBe(true);
+      }
+    }
+  });
+
+  it("keeps the newer accounts to what they proved live off beta, and Add and Send off legacy", () => {
+    for (const hostname of ["greengoods.app", "hub.greengoods.app"]) {
+      expect(listedOn(hostname, "proof-and-send", "kernel-0.3.3")).toBe(true);
+      expect(listedOn(hostname, "settlement-payouts", "kernel-0.3.3")).toBe(true);
+      expect(listedOn(hostname, "bulk-reviews", "kernel-0.3.3")).toBe(false);
+      expect(listedOn(hostname, "bulk-reviews", "kernel-0.3.3-email")).toBe(false);
+      expect(listedOn(hostname, "proof-and-send", "kernel-0.3.3-pilot")).toBe(false);
+      expect(listedOn(hostname, "bulk-reviews", "kernel-0.3.1-legacy")).toBe(true);
+    }
+    for (const hostname of ["beta.hub.greengoods.app", "hub.greengoods.app"]) {
+      expect(listedOn(hostname, "proof-and-send", "kernel-0.3.1-legacy")).toBe(false);
+    }
+    expect(
+      isBatchEnabled({
+        action: "bulk-reviews",
+        rail: "passkey",
+        profile: "kernel-0.3.3-email",
+        chainId: 42220,
+      })
+    ).toBe(false);
+  });
+
+  it("batches an email sign-in as its own Kernel account, read from its sender", () => {
+    // An email sign-in's sender reports "passkey" and its session has no passkey profile.
+    const email = { authMode: "passkey", accountProfile: "kernel-0.3.3-email" } as const;
+    expect(batchRailOf(email.authMode)).toBe("passkey");
+    expect(senderAccountProfile(email, null)).toBe("kernel-0.3.3-email");
+    // A sender that names no account falls back to the session's passkey profile.
+    expect(senderAccountProfile({ authMode: "passkey" }, "kernel-0.3.3-pilot")).toBe(
+      "kernel-0.3.3-pilot"
+    );
+    expect(senderAccountProfile({ authMode: "wallet" }, "kernel-0.3.3")).toBeNull();
+    expect(senderAccountProfile(null, "kernel-0.3.3")).toBeNull();
+    expect(batchRailOf("wallet")).toBe("wallet");
+    expect(batchRailOf("embedded")).toBeNull();
   });
 
   it("lists a deposit for one asset only, and a listing that names none allows none", () => {
