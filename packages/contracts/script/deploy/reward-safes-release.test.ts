@@ -10,6 +10,7 @@ import {
   mergeRewardSafeRecord,
   type RewardSafeEntry,
   rewardSafeCall,
+  rewardSafeReplacements,
 } from "./reward-safes-release";
 
 const TECH_AND_SUN = "0xA2DF8Eb73444A3f3cf9b8E3749313C7471d7D5E3";
@@ -45,7 +46,7 @@ describe("garden reward Safe release", () => {
     ).toThrow(/not in the committed manifest/);
   });
 
-  it("asks the factory for a locked gate over the steward hat, one signer alone and two once there are two", () => {
+  it("asks the factory for a locked gate over the steward hat that always pays on one steward's signature", () => {
     const call = rewardSafeCall(2, TECH_AND_SUN, OWNER_HAT, STEWARD_HAT);
     const [masterCopy, initializer, saltNonce] = new Interface([
       "function deployModule(address,bytes,uint256)",
@@ -61,7 +62,8 @@ describe("garden reward Safe release", () => {
       OWNER_HAT,
       [STEWARD_HAT],
       ZeroAddress,
-      [0n, 1n, 2n],
+      // ABSOLUTE, at least one and target one: however many stewards hold seats, one signs alone.
+      [0n, 1n, 1n],
       true,
       true,
       HSG.implementation,
@@ -69,27 +71,50 @@ describe("garden reward Safe release", () => {
       [],
     ]);
     // test/fork/ArbitrumRewardSafe.t.sol computes the same address and deploys by the same formula through the live factory.
-    expect(call.gate).toBe("0x0BF6DB5F18962B54b6EAF13bAc1aaFCCF7FDD431");
+    expect(call.gate).toBe("0xcf302D11027445826c04bde5f98D15294e81a63B");
     expect(
       rewardSafeCall(5, "0xbcCE994513615988690aBCA373B1368218E4957C", OWNER_HAT + 1n, STEWARD_HAT + 1n).gate,
     ).not.toBe(call.gate);
   });
 
-  it("adds a garden's Safe once and never changes or shares it", () => {
-    const entry = (tokenId: number, digit: string): RewardSafeEntry => ({
-      tokenId,
-      garden: `0x${digit.repeat(40)}`,
-      safe: `0x${`${digit}1`.repeat(20)}`,
-      gate: `0x${`${digit}3`.repeat(20)}`,
-      signerHat: "7",
-    });
+  it("adds a garden's Safe once and never changes or shares it unless asked to replace it", () => {
     const record = { schemaVersion: 2, chainId: 42161, description: "kept", safes: [entry(5, "5")] };
     const merged = mergeRewardSafeRecord(record, [entry(2, "2"), entry(5, "5")]);
     expect(merged.description).toBe("kept");
     expect((merged.safes as RewardSafeEntry[]).map((row) => row.tokenId)).toEqual([2, 5]);
+    expect(merged).not.toHaveProperty("retired");
     expect(() => mergeRewardSafeRecord(record, [{ ...entry(5, "5"), signerHat: "8" }])).toThrow(/different/);
     expect(() => mergeRewardSafeRecord(record, [{ ...entry(2, "2"), safe: entry(5, "5").safe }])).toThrow(/share/);
     expect(() => mergeRewardSafeRecord(record, [{ ...entry(2, "2"), garden: entry(5, "5").gate }])).toThrow(/share/);
     expect(() => mergeRewardSafeRecord({ ...record, schemaVersion: 1 }, [])).toThrow(/Unexpected/);
+    expect(() => mergeRewardSafeRecord({ ...record, retired: {} }, [])).toThrow(/Unexpected/);
+  });
+
+  it("replaces a garden's Safe by retiring its old row, keeping one current row per garden", () => {
+    const record = { schemaVersion: 2, chainId: 42161, safes: [entry(2, "2"), entry(5, "5")] };
+    const next = { ...entry(5, "5"), safe: `0x${"57".repeat(20)}`, gate: `0x${"58".repeat(20)}` };
+    expect(rewardSafeReplacements(record, [entry(2, "2"), next])).toEqual([entry(5, "5")]);
+    const merged = mergeRewardSafeRecord(record, [entry(2, "2"), next], { replace: true });
+    expect(merged.safes).toEqual([entry(2, "2"), next]);
+    expect(merged.retired).toEqual([entry(5, "5")]);
+    // Verifying the same release again changes nothing.
+    expect(mergeRewardSafeRecord(merged, [next], { replace: true })).toEqual(merged);
+    // A retired Safe or gate never comes back, for its garden or another.
+    expect(() => mergeRewardSafeRecord(merged, [entry(5, "5")], { replace: true })).toThrow(/share/);
+    expect(() =>
+      mergeRewardSafeRecord(merged, [{ ...entry(7, "7"), gate: entry(5, "5").gate }], { replace: true }),
+    ).toThrow(/share/);
+    // A replacement keeps its garden's token id.
+    expect(() => mergeRewardSafeRecord(record, [{ ...next, tokenId: 6 }], { replace: true })).toThrow(/token id/);
   });
 });
+
+function entry(tokenId: number, digit: string): RewardSafeEntry {
+  return {
+    tokenId,
+    garden: `0x${digit.repeat(40)}`,
+    safe: `0x${`${digit}1`.repeat(20)}`,
+    gate: `0x${`${digit}3`.repeat(20)}`,
+    signerHat: "7",
+  };
+}
