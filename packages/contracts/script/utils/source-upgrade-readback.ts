@@ -14,6 +14,7 @@ import type {
 } from "./source-upgrade-execution-types";
 import { verifySourceBoundaryEvidence } from "./source-upgrade-execution";
 import {
+  isAccessManagedSourceUpgrade,
   SOURCE_IMPLEMENTATION_SLOT,
   SOURCE_SAFE_GUARD_SLOT,
   SOURCE_SAFE_MODULE_GUARD_SLOT,
@@ -21,8 +22,9 @@ import {
   type SourceTarget,
   type SourceUpgradeManifest,
   type SourceUpgradePlan,
+  sourceProxyOwner,
 } from "./source-upgrade-release";
-import { snapshotSourceUpgradeState } from "./source-upgrade-simulation";
+import { assertLiveSourceStatePreserved, snapshotSourceUpgradeState } from "./source-upgrade-simulation";
 import { voucherDigest } from "./voucher-release";
 
 type ReadProvider = Pick<
@@ -60,12 +62,20 @@ function same(actual: unknown, expected: unknown, label: string) {
 function addressWord(word: string) {
   return getAddress(toBeHex(BigInt(word), 20));
 }
-function assertSafe(state: SourceSafeState, pins: SourceSafePins, manifest: SourceUpgradeManifest, nonce: number) {
+function assertSafe(
+  state: SourceSafeState,
+  pins: SourceSafePins,
+  manifest: SourceUpgradeManifest,
+  nonce: number,
+  { atLeast = false } = {},
+) {
   for (const key of ["runtimeHash", "singleton", "singletonRuntimeHash"] as const)
     equal(state[key], pins[key], `Safe ${key}`);
   same(state.owners, manifest.authority.owners.map(getAddress), "Safe owners");
   equal(state.threshold, manifest.authority.threshold, "Safe threshold");
-  equal(state.nonce, nonce, "Safe nonce");
+  if (atLeast) {
+    if (state.nonce < nonce) throw new Error("Source readback Safe nonce mismatch");
+  } else equal(state.nonce, nonce, "Safe nonce");
   equal(state.guard, ZeroAddress, "Safe guard");
   equal(state.moduleGuard, ZeroAddress, "Safe module guard");
   if (state.modules.length) throw new Error("Source readback Safe modules mismatch");
@@ -169,7 +179,7 @@ export async function prepareSourceUpgradeBaseline(
     const pin = m[target];
     if (!pin) continue;
     const state = await r.getProxyState(target, observation.number);
-    equal(state.owner, m.authority.address, `${target} owner`);
+    equal(state.owner, sourceProxyOwner(m), `${target} owner`);
     equal(state.implementation, pin.implementation, `${target} implementation`);
     equal(
       await r.codeHash(pin.implementation, observation.number),
@@ -200,11 +210,15 @@ export function createSourceUpgradeReadback(
     const head = await r.block("latest"),
       calls = c.plan.ownerCalls.slice(0, Math.max(0, prefix - c.plan.deployments.length));
     equal(await provider.getCode(m.deployer!, head.number), "0x", "deployer EOA code");
+    // A live, access-managed Pooling keeps serving while CREATEs land: the Safe may sign other
+    // business and counters may grow, so those two only move forward; configuration stays exact.
+    const live = isAccessManagedSourceUpgrade(m);
     assertSafe(
       await r.getSafeState(head.number),
       c.envelope.safePins,
       m,
       c.envelope.baseline.safe.nonce + calls.length,
+      { atLeast: live },
     );
     for (const deployment of c.plan.deployments.slice(0, prefix)) {
       const expected = c.runtime.deployments.find(
@@ -229,7 +243,8 @@ export function createSourceUpgradeReadback(
         calls.some((call) => call.target === target && call.action === "pause") || baseline.paused,
         `${target} prefix pause`,
       );
-      same(state.preserved, baseline.preserved, `${target} selected preserved getters`);
+      if (live) assertLiveSourceStatePreserved(state.preserved, baseline.preserved, target);
+      else same(state.preserved, baseline.preserved, `${target} selected preserved getters`);
       const expectedHash = upgraded
         ? c.runtime.deployments.find((row) => row.address.toLowerCase() === expectedImplementation.toLowerCase())!
             .runtimeHash

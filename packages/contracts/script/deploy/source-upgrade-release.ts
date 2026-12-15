@@ -12,10 +12,14 @@ import {
   buildSourceUpgradePlan,
   inspectSourceUpgradeArtifacts,
   inspectSourceUpgradeManifest,
+  isAccessManagedSourceUpgrade,
   loadSourceUpgradeArtifacts,
   SOURCE_UPGRADE_TARGETS,
+  type SourceUpgradePlan,
   validateSourceUpgradePlan,
 } from "../utils/source-upgrade-release";
+import { simulateAccessManagedSourceUpgrade } from "../utils/source-upgrade-access-managed";
+import { accessManagedBuilderFiles } from "../utils/source-upgrade-access-managed-operator";
 import { simulateSourceUpgradePlan } from "../utils/source-upgrade-simulation";
 import { loadSourceUpgradeCompilerJobs } from "../utils/source-upgrade-compiler";
 import { validateSourceUpgradeMode } from "../cli/operations.mjs";
@@ -24,6 +28,14 @@ import { sourceUpgradePlanRevision } from "../utils/source-upgrade-resume";
 import { sourceBatchBuilderFile } from "../utils/source-upgrade-batch";
 import { simulateSourceSafeBatch } from "../utils/source-upgrade-batch-simulation";
 import { runSourceUpgradeCreateSession } from "../utils/source-upgrade-create-session";
+
+/** The Safe pins file must belong to the same committed revision as the rest of the reviewed inputs. */
+function committedSourceSafePins(revision: string) {
+  const pinsPath = path.join(CONTRACTS_ROOT, "config/source-upgrade-safe-pins.json");
+  if (releaseRevision(CONTRACTS_ROOT, pinsPath) !== revision)
+    throw new Error("Safe pins must share the reviewed revision");
+  return JSON.parse(readFileSync(pinsPath, "utf8"));
+}
 
 async function main() {
   const { values } = parseArgs({
@@ -115,14 +127,24 @@ async function main() {
   );
   const artifacts = loadSourceUpgradeArtifacts(getFoundryOutDir("production"), manifest);
   const inspected = inspectSourceUpgradeArtifacts(artifacts, manifest);
+  const accessManaged = isAccessManagedSourceUpgrade(manifest);
   if (values.preflight) {
+    // Which pinned live libraries this build reuses depends on bytes only, never on the commit.
+    const libraries =
+      accessManaged && !missing.length
+        ? (({ deployments, reusedLibraries }: SourceUpgradePlan) => ({
+            creates: deployments.map(({ key, nonce, address }) => ({ key, nonce, address })),
+            reused: reusedLibraries ?? [],
+          }))(buildSourceUpgradePlan(manifest, artifacts, "0".repeat(40)))
+        : undefined;
     console.log(
       JSON.stringify(
         {
           state: "preflight",
           missing,
           ...inspected,
-          endState: "paused-original-owner",
+          ...(libraries ? { libraries } : {}),
+          endState: accessManaged ? "unpaused-access-managed" : "paused-original-owner",
           liveBroadcast: false,
           activationIncluded: false,
         },
@@ -177,16 +199,29 @@ async function main() {
     return;
   }
   if (values["draft-safe-batch"] || values["simulate-safe-batch"]) {
+    const jobs = () => loadSourceUpgradeCompilerJobs(getFoundryOutDir("production"), artifacts);
     const result = values["draft-safe-batch"]
-      ? sourceBatchBuilderFile(plan, false)
-      : await simulateSourceSafeBatch(
-          plan,
-          manifest,
-          artifacts,
-          new NetworkManager().getRpcUrl("arbitrum"),
-          loadSourceUpgradeCompilerJobs(getFoundryOutDir("production"), artifacts),
-          revision,
-        );
+      ? accessManaged
+        ? accessManagedBuilderFiles(plan, false)
+        : sourceBatchBuilderFile(plan, false)
+      : accessManaged
+        ? await simulateAccessManagedSourceUpgrade(
+            plan,
+            manifest,
+            artifacts,
+            new NetworkManager().getRpcUrl("arbitrum"),
+            jobs(),
+            "safe-signatures",
+            committedSourceSafePins(revision),
+          )
+        : await simulateSourceSafeBatch(
+            plan,
+            manifest,
+            artifacts,
+            new NetworkManager().getRpcUrl("arbitrum"),
+            jobs(),
+            revision,
+          );
     const output = sourceUpgradeOutputPath(
       directory,
       options,
@@ -205,7 +240,11 @@ async function main() {
     writeReleaseJsonAtomic(output, result);
     console.log(
       JSON.stringify({
-        state: values["draft-safe-batch"] ? "predicted-batch-draft" : "atomic-batch-rehearsed",
+        state: values["draft-safe-batch"]
+          ? "predicted-batch-draft"
+          : accessManaged
+            ? "safe-boundaries-rehearsed"
+            : "atomic-batch-rehearsed",
         output: path.relative(CONTRACTS_ROOT, output),
         liveBroadcast: false,
       }),
@@ -231,13 +270,16 @@ async function main() {
     return;
   }
   const jobs = loadSourceUpgradeCompilerJobs(getFoundryOutDir("production"), artifacts);
-  const result = await simulateSourceUpgradePlan(
-    plan,
-    manifest,
-    artifacts,
-    new NetworkManager().getRpcUrl("arbitrum"),
-    jobs,
-  );
+  const result = accessManaged
+    ? await simulateAccessManagedSourceUpgrade(
+        plan,
+        manifest,
+        artifacts,
+        new NetworkManager().getRpcUrl("arbitrum"),
+        jobs,
+        "owner-impersonation",
+      )
+    : await simulateSourceUpgradePlan(plan, manifest, artifacts, new NetworkManager().getRpcUrl("arbitrum"), jobs);
   if (releaseRevision(CONTRACTS_ROOT, manifestPath) !== revision)
     throw new Error("Release revision changed during source upgrade simulation");
   const output = sourceUpgradeOutputPath(

@@ -69,21 +69,19 @@ function builderSerialize(value: unknown): string {
   }
   return JSON.stringify(value === undefined ? null : value);
 }
-export function sourceBatchBuilderFile(plan: SourceUpgradePlan, ready: boolean, createdAt = Date.now()) {
-  buildSourceSafeBatch(plan, plan.ownerCalls[0].safeNonce);
+/** A Safe Transaction Builder file for zero-value CALLs, checksummed the way the Builder app checks it. */
+export function safeTransactionBuilderFile(
+  safe: string,
+  meta: { name: string; description: string },
+  transactions: Array<{ to: string; data: string }>,
+  createdAt = Date.now(),
+) {
   const file = {
     version: "1.0",
     chainId: "42161",
     createdAt,
-    meta: {
-      name: ready ? "Green Goods paused source upgrades" : "DRAFT - Green Goods paused source upgrades",
-      description: ready
-        ? "Four ordered zero-value CALLs. Compare the companion SafeTx hash and nonce before signing. Ends paused; no activation."
-        : "DRAFT: addresses are predictions. Do not sign before all CREATE receipts and the exact atomic rehearsal are verified.",
-      createdFromSafeAddress: plan.ownerCalls[0].from,
-      createdFromOwnerAddress: "",
-    },
-    transactions: plan.ownerCalls.map((c) => ({ to: c.to, value: "0", data: c.data })),
+    meta: { ...meta, createdFromSafeAddress: safe, createdFromOwnerAddress: "" },
+    transactions: transactions.map((c) => ({ to: c.to, value: "0", data: c.data })),
   };
   return {
     ...file,
@@ -92,6 +90,20 @@ export function sourceBatchBuilderFile(plan: SourceUpgradePlan, ready: boolean, 
       checksum: keccak256(toUtf8Bytes(builderSerialize({ ...file, meta: { ...file.meta, name: null } }))),
     },
   };
+}
+export function sourceBatchBuilderFile(plan: SourceUpgradePlan, ready: boolean, createdAt = Date.now()) {
+  buildSourceSafeBatch(plan, plan.ownerCalls[0].safeNonce);
+  return safeTransactionBuilderFile(
+    plan.ownerCalls[0].from,
+    {
+      name: ready ? "Green Goods paused source upgrades" : "DRAFT - Green Goods paused source upgrades",
+      description: ready
+        ? "Four ordered zero-value CALLs. Compare the companion SafeTx hash and nonce before signing. Ends paused; no activation."
+        : "DRAFT: addresses are predictions. Do not sign before all CREATE receipts and the exact atomic rehearsal are verified.",
+    },
+    plan.ownerCalls,
+    createdAt,
+  );
 }
 export function assertSourceBatchOuter(data: string, batch: SourceSafeBatch) {
   const decoded = SOURCE_SAFE_EXECUTION.decodeFunctionData("execTransaction", data),

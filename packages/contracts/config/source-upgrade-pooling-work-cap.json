@@ -1,0 +1,93 @@
+{
+  "schemaVersion": 1,
+  "releaseId": "pooling-linked-work-cap-500",
+  "chainId": 42161,
+  "observation": {
+    "blockNumber": 533448545,
+    "blockHash": "0x4e7091e106b44c954255229fd6b266067f3c6457917a7b8aa4f1684c04ac0ede"
+  },
+  "deployer": "0xFBAf2A9734eAe75497e1695706CC45ddfA346ad6",
+  "nonce": 1147,
+  "authority": {
+    "address": "0x1B9Ac97Ea62f69521A14cbe6F45eb24aD6612C19",
+    "threshold": 2,
+    "owners": [
+      "0x22682c3d3848294ff9bcbf3f0ddf48a605446b56",
+      "0x6166e1964447e0959bc7c8d543db3ab82db65044",
+      "0x5c79d252f458b3720f7f230f8490fd1ee81d32fb",
+      "0x2aa64e6d80390f5c017f0313cb908051be2fd35e",
+      "0xa9d20b435a85faaa002f32d66f7d21564130e9cf"
+    ],
+    "nonce": 65,
+    "accessManager": {
+      "address": "0xfBf07b2d0e5eA8249756F205e5214B9d7cDF4e66",
+      "roleId": 0,
+      "executionDelaySeconds": 86400,
+      "scheduleExpirySeconds": 604800
+    }
+  },
+  "pooling": {
+    "proxy": "0x6BB5b0fd70b6771B0E955Fef37f8Bd2ce911470a",
+    "implementation": "0xdf6544641bd57128a17e831f38ad678c3b56fbd3",
+    "implementationCodeHash": "0xa9735a7de6ca2f6883f6834be6019c4c982aa0dcc5dc3a0ff921490a8e6fb61a",
+    "libraries": {
+      "src/lib/CommitmentPooling/ClaimsLib.sol:CommitmentPoolingClaimsLib": {
+        "address": "0x60c3f607c06a17e8ad8444fd6a489d38ab479bb0",
+        "runtimeCodeHash": "0x234d4cd4830d9cea66db8294a96a489bdbb32d1a99949f412ff1c41c4e56effc"
+      },
+      "src/lib/CommitmentPooling/ConfirmLib.sol:CommitmentPoolingConfirmLib": {
+        "address": "0x3546fbf50382ae717202ba07ca59a5ba7bc0034f",
+        "runtimeCodeHash": "0x66f1fc610b99eb5630b0a4381488a6a778d949af84e66d07857d9ebdef39f25d"
+      },
+      "src/lib/CommitmentPooling/CreationLib.sol:CommitmentPoolingCreationLib": {
+        "address": "0x2ba7f0856fd4975f60250ad947396bae54d8dee5",
+        "runtimeCodeHash": "0x908f58dcfa2268bf69759ce6f3c2b4ef5487c8f5ce02cea3a8badc986b28b7ca"
+      },
+      "src/lib/CommitmentPooling/CyclesLib.sol:CommitmentPoolingCyclesLib": {
+        "address": "0xcf4ede1a91b4e5981092294646e6c894ac683480",
+        "runtimeCodeHash": "0xa576f01524e8634334b356ceaacfcd99b5618d809723a1c89575135590faeb3a"
+      },
+      "src/lib/CommitmentPooling/ExchangeLib.sol:CommitmentPoolingExchangeLib": {
+        "address": "0x6da0919b2859ba98a02b720d9bf3af16b6f18107",
+        "runtimeCodeHash": "0xc110750b537417434d719d3085de7ad4f0be041bd2d1306d6de0a6e315507602"
+      },
+      "src/lib/CommitmentPooling/PoolsLib.sol:CommitmentPoolingPoolsLib": {
+        "address": "0xeb2e17370d0c0cc8e7d542e9f214c037e39ac726",
+        "runtimeCodeHash": "0xdb29d349266d157c827004cb7204c7235838ad6d22230c4c0ccc196f344acc6e"
+      },
+      "src/lib/CommitmentPooling/ProofLib.sol:CommitmentPoolingProofLib": {
+        "address": "0x3aedca21f92aaed7efa6ca97fa3c3d61e5fcdb7f",
+        "runtimeCodeHash": "0x0124a196141d9bdde76e7c54d9d7de263425c78a057f15e8fad1fdc422c3d663"
+      },
+      "src/lib/CommitmentPooling/RecognitionLib.sol:CommitmentPoolingRecognitionLib": {
+        "address": "0x96f810a37f2c7f069755a1750f823d74fb776a53",
+        "runtimeCodeHash": "0xb8c98f865fa6704fbc4f8c7e93cd1edc40baf19051e779ce144c0b6e8e00df21"
+      },
+      "src/lib/CommitmentPooling/RosterLib.sol:CommitmentPoolingRosterLib": {
+        "address": "0xdecc8d6982a598e95b44e101af8fda840601d41e",
+        "runtimeCodeHash": "0x60f468b469df8e562f10fa5cf3af7a0a7fb615f2aef8391d3ecf7340053ad33b"
+      },
+      "src/lib/CommitmentPooling/SeriesLib.sol:CommitmentPoolingSeriesLib": {
+        "address": "0x1958330c7d47e11af11b8529ed186e14ee7f8aa7",
+        "runtimeCodeHash": "0x2aebf727f6f2548cc807530e781202ff9c08b1068a419ec55c69c96af5634adf"
+      },
+      "src/lib/CommitmentPooling/SyncLib.sol:CommitmentPoolingSyncLib": {
+        "address": "0xf9abd058df38c5939aa1c8cf5ca1413ed047cce1",
+        "runtimeCodeHash": "0xf9333d5e596915fde5d1eff2a001c349f1ad67fedd985ff488e5b70a51bd88c8"
+      },
+      "src/lib/CommitmentPooling/TerminalLib.sol:CommitmentPoolingTerminalLib": {
+        "address": "0x6d774b227148dd4bd760322dde4fbe5e975907b0",
+        "runtimeCodeHash": "0xc77d1a42cbe67e5c099d45fed2752d21d23926e7d08dfb69e57b64513637ed56"
+      },
+      "src/lib/CommitmentPooling/TermsLib.sol:CommitmentPoolingTermsLib": {
+        "address": "0x8b47a12a0c63a518cff5fac52569a1280796b808",
+        "runtimeCodeHash": "0xd37dd23c5fdec254c475fbd1ba25b50775a7234efce9dfac7685ff71430b7fe3"
+      },
+      "src/lib/CommitmentPooling/ViewsLib.sol:CommitmentPoolingViewsLib": {
+        "address": "0x2f521181f1b24a452f6be78747a1fca663a6a718",
+        "runtimeCodeHash": "0x5f4bcc4fc47a3701fbb1882178c18c65740a058233e1c5be8d1f42c6771ef247"
+      }
+    }
+  },
+  "settlement": null
+}

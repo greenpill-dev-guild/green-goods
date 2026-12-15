@@ -22,6 +22,7 @@ import { createSourceUpgradeReadback } from "./source-upgrade-readback";
 import {
   buildSourceUpgradePlan,
   inspectSourceUpgradeManifest,
+  isAccessManagedSourceUpgrade,
   loadSourceUpgradeArtifacts,
   SOURCE_UPGRADE_TARGETS,
   type SourceUpgradeArtifacts,
@@ -34,6 +35,7 @@ import { voucherDigest } from "./voucher-release";
 import { collectSourceSafeSignature, sourceSafeSubmission } from "./source-upgrade-safe-operator";
 import { sourceSafeTypedData } from "./source-upgrade-safe-execution";
 import { runSourceBatchOperator } from "./source-upgrade-batch-operator";
+import { runAccessManagedSafeOperator } from "./source-upgrade-access-managed-operator";
 
 type Options = Record<string, string | boolean | undefined>;
 type Loaded = {
@@ -183,6 +185,16 @@ export async function runSourceUpgradeOperator(input: Loaded) {
     const context: SourceExecutionContext = { plan, manifest, runtime, rehearsal, envelope };
     validateSourceExecutionEnvelope(context);
     if (["export-safe-batch", "adopt-safe-batch"].includes(String(o.mode))) {
+      if (isAccessManagedSourceUpgrade(manifest))
+        return await runAccessManagedSafeOperator({
+          options: o,
+          context,
+          directory,
+          provider,
+          abi: abis.pooling,
+          revision,
+          regenerateBindings,
+        });
       return await runSourceBatchOperator({
         options: o,
         context,
@@ -212,8 +224,11 @@ export async function runSourceUpgradeOperator(input: Loaded) {
     if (o.mode !== "adopt") {
       const journal = store.readJournal();
       const budget = sourceExecutionRemainingBudget(journal, envelope, journal.completed.length);
+      // The CCIP reservation funds Settlement dispatch; an access-managed Pooling-only release has none.
       const reserved =
-        BigInt(budget.remainingMaximumWei) + BigInt(envelope.otherArbitrumReservedWei) + BigInt(envelope.ccipBudgetWei);
+        BigInt(budget.remainingMaximumWei) +
+        BigInt(envelope.otherArbitrumReservedWei) +
+        (isAccessManagedSourceUpgrade(manifest) ? 0n : BigInt(envelope.ccipBudgetWei));
       if ((await provider.getBalance(manifest.deployer!, "pending")) < reserved)
         throw new Error("Deployer balance cannot cover remaining gas and shared CCIP reservations");
     }

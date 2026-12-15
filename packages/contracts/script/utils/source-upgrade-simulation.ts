@@ -64,6 +64,33 @@ const PRESERVED: Record<SourceTarget, string[]> = {
     "nativeFeeBalance",
   ],
 };
+/** Counters a live Pooling advances with ordinary use; every other selected getter is configuration. */
+const LIVE_COUNTERS: Record<SourceTarget, string[]> = {
+  pooling: ["nextPoolId", "nextCycleId", "nextCommitmentId", "nextCommitmentSeriesId"],
+  // No live Settlement upgrade is modelled, so every Settlement getter stays exact.
+  settlement: [],
+};
+/**
+ * For a proxy that stays live while a release is prepared: configuration getters must be unchanged
+ * and counters may only have grown. A paused release compares the snapshots exactly instead.
+ */
+export function assertLiveSourceStatePreserved(
+  current: Record<string, string>,
+  baseline: Record<string, string>,
+  target: SourceTarget,
+) {
+  const keys = PRESERVED[target];
+  if (
+    JSON.stringify(Object.keys(current)) !== JSON.stringify(keys) ||
+    JSON.stringify(Object.keys(baseline)) !== JSON.stringify(keys)
+  )
+    throw new Error(`Source upgrade ${target} preserved getter inventory mismatch`);
+  for (const key of keys) {
+    if (!LIVE_COUNTERS[target].includes(key)) equal(current[key], baseline[key], `${target} ${key}`);
+    else if (BigInt(current[key]) < BigInt(baseline[key]))
+      throw new Error(`Source upgrade ${target} ${key} went backwards`);
+  }
+}
 function equal(actual: unknown, expected: unknown, label: string) {
   if (String(actual).toLowerCase() !== String(expected).toLowerCase())
     throw new Error(`Source upgrade simulation ${label} mismatch`);
