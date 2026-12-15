@@ -1,3 +1,4 @@
+// TEST-QUALITY: allow-small-test-file - reown.test.ts mocks AppKit and the Wagmi adapter for every case; this one needs the real AppKit controllers in a DOM window to observe the Pulse request.
 // @vitest-environment happy-dom
 import { ConnectorController } from "@reown/appkit-controllers";
 import { describe, expect, it, vi } from "vitest";
