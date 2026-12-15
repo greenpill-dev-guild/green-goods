@@ -49,6 +49,50 @@ export const Registered: Story = {
   },
 };
 
+/** The garden's earlier Safe still holds USDC: a steward moves it to the current Safe. */
+export const EarlierSafeHoldsUsdc: Story = {
+  args: {
+    earlierSafes: {
+      current: RESOLVED.target.safe,
+      safes: [
+        { safe: "0xc7F6896E9459AE0131CD2b32bEbbBaBd2aA65F17" as Address, balance: 200_000_000n },
+      ],
+      decimals: 6,
+      isLoading: false,
+      isError: false,
+      refetch: fn(async () => undefined),
+    },
+    onMoveEarlier: fn(),
+  },
+  play: async ({ canvasElement, args }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByText("USDC in the garden's earlier Safe")).toBeVisible();
+    await userEvent.click(canvas.getByRole("button", { name: "Move to Current Safe" }));
+    await expect(args.onMoveEarlier).toHaveBeenCalledWith(
+      "0xc7F6896E9459AE0131CD2b32bEbbBaBd2aA65F17"
+    );
+  },
+};
+
+/** The earlier Safe's balance couldn't be read: the steward sees it and can read it again. */
+export const EarlierSafeUnreadable: Story = {
+  args: {
+    earlierSafes: {
+      current: RESOLVED.target.safe,
+      safes: [{ safe: "0xc7F6896E9459AE0131CD2b32bEbbBaBd2aA65F17" as Address, balance: null }],
+      decimals: 6,
+      isLoading: false,
+      isError: true,
+      refetch: fn(async () => undefined),
+    },
+  },
+  play: async ({ canvasElement, args }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(canvas.getByRole("button", { name: "Check Again" }));
+    await expect(args.earlierSafes?.refetch).toHaveBeenCalledTimes(1);
+  },
+};
+
 export const NoRegisteredSafe: Story = {
   args: {
     rewardSafe: {

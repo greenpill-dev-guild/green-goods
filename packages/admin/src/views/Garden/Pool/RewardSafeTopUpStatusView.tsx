@@ -16,7 +16,7 @@ const EXPLORER_LINK_CLASS =
   "inline-flex min-h-11 items-center gap-1 underline decoration-stroke-soft underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[rgb(var(--tone-focus-ring,var(--primary-base)))]";
 
 /** Clickable non-editable link to the garden's registered Arbitrum One reward Safe on Arbiscan. */
-export function RewardSafeAddressLink({ target }: { target: RewardSafeTopUpTarget }) {
+export function RewardSafeAddressLink({ target }: { target: { safe: Address; chainId: number } }) {
   const { formatMessage } = useIntl();
   const href = rewardSafeAddressExplorerUrl(target.safe, target.chainId);
   return (

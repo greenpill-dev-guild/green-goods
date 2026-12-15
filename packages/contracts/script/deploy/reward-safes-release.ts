@@ -27,10 +27,16 @@ import { releaseJsonPath, releaseRevision } from "../utils/release-inputs";
 /**
  * Each garden's USDC reward Safe on Arbitrum One: one Zodiac factory call per garden creates a
  * locked Hats Signer Gate v2 and, through it, a Safe 1.4.1 whose signers are the garden's
- * stewards. One steward signs alone; once two hold seats, payments need two. Anyone may remove
- * a signer who no longer wears the steward hat. The operation plans the calls, rehearses them on
- * an owned fork, and after the deployer broadcasts them, verifies each gate and records it in
+ * stewards. Every payment needs exactly one steward, however many hold seats: the gate's
+ * threshold is fixed at one. Anyone may remove a signer who no longer wears the steward hat, and
+ * a former steward's signature never counts. The operation plans the calls, rehearses them on an
+ * owned fork, and after the deployer broadcasts them, verifies each gate and records it in
  * `deployments/42161-reward-safes.json`, which is what switches a garden's USDC part on.
+ *
+ * A gate is locked, so its threshold can't change in place: a garden whose rule changes gets a
+ * new gate and Safe. Verify then retires the garden's old row into the record's `retired` list,
+ * which keeps one current Safe per garden, and only while the reward payer has recorded no share
+ * the old Safe paid or received. The garden's stewards move what the old Safe holds to the new one.
  */
 const REWARD_SAFE_CHAIN_ID = 42_161;
 export const HSG = {
@@ -53,6 +59,8 @@ const SENTINEL = "0x0000000000000000000000000000000000000001";
 const GUARD_SLOT = "0x4a204f620c8c5ccdca3fd54d003badd85ba500436a431f0cbda4f558c93c34c8";
 const FALLBACK_SLOT = "0x6c9a6c4a39284e37ed1cf53d337577d14212a4870fb976a4366c693b939918d5";
 const SALT_DOMAIN = "GG_GARDEN_REWARD_SAFE_V1";
+/** One signature pays, however many stewards hold seats: ABSOLUTE, at least one, target one. */
+const REWARD_SAFE_THRESHOLD = [0, 1, 1] as const;
 const RECORD = path.join(CONTRACTS_ROOT, "deployments/42161-reward-safes.json");
 const LATEST = path.join(CONTRACTS_ROOT, "deployments/42161-latest.json");
 const OUTPUT_DIRECTORY = path.join(CONTRACTS_ROOT, ".generated/reward-safes");
@@ -148,7 +156,7 @@ export function rewardSafeCall(tokenId: number, garden: string, ownerHat: bigint
   if (ownerHat <= 0n || signerHat <= 0n || ownerHat === signerHat) throw new Error("Invalid garden hats");
   const params = AbiCoder.defaultAbiCoder().encode(
     [SETUP_PARAMS],
-    [[ownerHat, [signerHat], ZeroAddress, [0, 1, 2], true, true, HSG.implementation, ZeroAddress, []]],
+    [[ownerHat, [signerHat], ZeroAddress, [...REWARD_SAFE_THRESHOLD], true, true, HSG.implementation, ZeroAddress, []]],
   );
   const initializer = GATE.encodeFunctionData("setUp", [params]);
   const saltNonce = rewardSafeSaltNonce(garden);
@@ -176,38 +184,234 @@ function gateProxyRuntime(): string {
   return `0x363d3d373d3d3d363d73${HSG.implementation.slice(2)}5af43d82803e903d91602b57fd5bf3`.toLowerCase();
 }
 
+/** The record's rows: each garden's current Safe, and the Safes gardens no longer use. */
+interface RewardSafeRecordRows {
+  safes: RewardSafeEntry[];
+  retired: RewardSafeEntry[];
+}
+
+function recordRows(record: Record<string, unknown>): RewardSafeRecordRows {
+  if (record.schemaVersion !== 2 || record.chainId !== REWARD_SAFE_CHAIN_ID || !Array.isArray(record.safes))
+    throw new Error("Unexpected reward Safe record");
+  if (record.retired !== undefined && !Array.isArray(record.retired)) throw new Error("Unexpected reward Safe record");
+  return {
+    safes: [...(record.safes as RewardSafeEntry[])],
+    retired: [...((record.retired as RewardSafeEntry[] | undefined) ?? [])],
+  };
+}
+
+const sameEntry = (a: RewardSafeEntry, b: RewardSafeEntry) =>
+  a.tokenId === b.tokenId &&
+  a.garden === b.garden &&
+  a.safe === b.safe &&
+  a.gate === b.gate &&
+  a.signerHat === b.signerHat;
+const rowOf = (rows: readonly RewardSafeEntry[], garden: string) =>
+  rows.find((row) => row.garden.toLowerCase() === garden.toLowerCase());
+
+/** The recorded rows that verified entries would retire: each garden whose Safe the entries change. */
+export function rewardSafeReplacements(record: Record<string, unknown>, entries: RewardSafeEntry[]): RewardSafeEntry[] {
+  const { safes } = recordRows(record);
+  return entries.flatMap((entry) => {
+    const existing = rowOf(safes, entry.garden);
+    return existing && !sameEntry(existing, entry) ? [existing] : [];
+  });
+}
+
 /**
- * Adds verified entries to the record. An entry never changes once written: its Safe may have
- * paid or received shares, so a garden already recorded must match exactly, and no Safe or gate
- * may serve two gardens.
+ * Adds verified entries to the record. A recorded garden keeps its row unless `replace` is set:
+ * then a garden whose verified Safe differs moves its old row to `retired`, so the garden keeps
+ * exactly one current Safe and the app can still find the old one to empty it. No Safe or gate
+ * ever serves two gardens, or comes back once retired. Verify sets `replace` only after the payer
+ * shows the old Safe never paid or received a share: a share's id names its recipient, so a
+ * garden whose Safe received one would read it as owed again.
  */
 export function mergeRewardSafeRecord(
   record: Record<string, unknown>,
   entries: RewardSafeEntry[],
+  options: { replace?: boolean } = {},
 ): Record<string, unknown> & { safes: RewardSafeEntry[] } {
-  if (record.schemaVersion !== 2 || record.chainId !== REWARD_SAFE_CHAIN_ID || !Array.isArray(record.safes))
-    throw new Error("Unexpected reward Safe record");
-  const safes = [...(record.safes as RewardSafeEntry[])];
+  const { safes, retired } = recordRows(record);
   const lower = (entry: RewardSafeEntry) => [entry.garden, entry.safe, entry.gate].map((a) => a.toLowerCase());
-  const sameEntry = (a: RewardSafeEntry, b: RewardSafeEntry) =>
-    a.tokenId === b.tokenId &&
-    a.garden === b.garden &&
-    a.safe === b.safe &&
-    a.gate === b.gate &&
-    a.signerHat === b.signerHat;
   for (const entry of entries) {
-    const existing = safes.find((row) => row.garden.toLowerCase() === entry.garden.toLowerCase());
+    const existing = rowOf(safes, entry.garden);
     if (existing) {
-      if (!sameEntry(existing, entry))
-        throw new Error(`Garden ${entry.garden} already has a different reward Safe recorded`);
-      continue;
+      if (sameEntry(existing, entry)) continue;
+      if (!options.replace) throw new Error(`Garden ${entry.garden} already has a different reward Safe recorded`);
+      if (existing.tokenId !== entry.tokenId) throw new Error(`Garden ${entry.garden} changed its token id`);
+      safes.splice(safes.indexOf(existing), 1);
+      retired.push(existing);
     }
-    const used = safes.flatMap(lower);
+    // A retired row's garden is the same garden's, so only its Safe and gate are spent.
+    const used = [
+      ...safes.flatMap(lower),
+      ...retired.flatMap((row) => [row.safe, row.gate].map((a) => a.toLowerCase())),
+    ];
     if (new Set(lower(entry)).size !== 3 || lower(entry).some((address) => used.includes(address)))
       throw new Error(`Garden ${entry.garden} would share a Safe or gate`);
     safes.push(entry);
   }
-  return { ...record, safes: safes.sort((a, b) => a.tokenId - b.tokenId) };
+  const byToken = (a: RewardSafeEntry, b: RewardSafeEntry) => a.tokenId - b.tokenId;
+  return {
+    ...record,
+    safes: safes.sort(byToken),
+    ...(retired.length > 0 ? { retired: retired.sort(byToken) } : {}),
+  };
+}
+
+export const REWARD_SHARE_PAID = new Interface([
+  "event RewardSharePaid(bytes32 indexed shareId, uint256 indexed commitmentId, address indexed recipient, address payer, address token, uint256 amount, uint256 promiseChainId, address promiseModule)",
+]);
+
+/** The reward payer `42161-latest.json` records, and the block its receipts start from. */
+function recordedPayer(): { address: string; deployBlock: number } {
+  const latest = JSON.parse(readFileSync(LATEST, "utf8")) as { rewardPayer?: string; rewardPayerDeployBlock?: number };
+  const address = checksummed(latest.rewardPayer, "reward payer");
+  if (!Number.isSafeInteger(latest.rewardPayerDeployBlock)) throw new Error("Missing reward payer deploy block");
+  return { address, deployBlock: latest.rewardPayerDeployBlock as number };
+}
+
+/**
+ * Every recorded Safe a release retires or has retired for its gardens: each garden's current Safe
+ * when the release gives it another gate, and the Safes it already retired. Verify runs again
+ * just before its record merges, so the Safes that run retired are checked once more.
+ */
+export function retiringSafes(
+  record: Record<string, unknown>,
+  calls: ReadonlyArray<{ garden: string; gate: string }>,
+): string[] {
+  const { safes, retired } = recordRows(record);
+  return calls.flatMap((call) => {
+    const current = rowOf(safes, call.garden);
+    const replaced = current && current.gate.toLowerCase() !== call.gate.toLowerCase() ? [current.safe] : [];
+    const earlier = retired.filter((row) => row.garden.toLowerCase() === call.garden.toLowerCase());
+    return [...replaced, ...earlier.map((row) => row.safe)];
+  });
+}
+
+function readRecord(): Record<string, unknown> {
+  if (!existsSync(RECORD)) throw new Error("Missing reward Safe record");
+  return JSON.parse(readFileSync(RECORD, "utf8"));
+}
+
+/** A commitment as the pooling module returns it, as far as a retired Safe's payment needs. */
+export interface RecordedCommitment {
+  id: bigint;
+  state: number;
+  rail: number;
+  source: string;
+  paid: boolean;
+}
+
+/** USDC on Arbitrum is the `ARBITRUM_EXTERNAL` consideration rail; Cancelled and Expired end a commitment. */
+const ARBITRUM_EXTERNAL_RAIL = 1;
+const ENDED_STATES = new Set([6, 7]);
+
+/**
+ * The commitments that still expect a USDC payment from one of the Safes: a Request whose
+ * consideration names the Safe as its source stays payable only while the record names that Safe
+ * as its garden's current one, so retiring it would strand the payment.
+ */
+export function openRequestsFrom(commitments: readonly RecordedCommitment[], safes: readonly string[]) {
+  const named = new Set(safes.map((safe) => safe.toLowerCase()));
+  return commitments.filter(
+    (commitment) =>
+      commitment.rail === ARBITRUM_EXTERNAL_RAIL &&
+      named.has(commitment.source.toLowerCase()) &&
+      !commitment.paid &&
+      !ENDED_STATES.has(commitment.state),
+  );
+}
+
+const UNKNOWN_COMMITMENT = new Interface(["error UnknownCommitment(uint256 commitmentId)"]);
+
+/**
+ * Whether a failed `getCommitment(id)` is the module saying it never assigned that id: its revert
+ * data must be exactly `UnknownCommitment(id)`. A revert without data, or with any other data, is
+ * a failed read, not the end of the list.
+ */
+export function isUnknownCommitment(error: unknown, id: bigint): boolean {
+  const data = (error as { data?: unknown } | null)?.data;
+  return (
+    typeof data === "string" &&
+    data.toLowerCase() === UNKNOWN_COMMITMENT.encodeErrorResult("UnknownCommitment", [id]).toLowerCase()
+  );
+}
+
+/** Reads every commitment the pooling module holds, from id 1 until the first id it doesn't know. */
+async function readCommitments(provider: JsonRpcProvider): Promise<RecordedCommitment[]> {
+  const latest = JSON.parse(readFileSync(LATEST, "utf8")) as { commitmentPoolingModule?: string };
+  const abiFile = JSON.parse(readFileSync(path.join(CONTRACTS_ROOT, "abis/ICommitmentPoolingModule.json"), "utf8"));
+  const pooling = new Contract(
+    checksummed(latest.commitmentPoolingModule, "pooling module"),
+    Array.isArray(abiFile) ? abiFile : abiFile.abi,
+    provider,
+  );
+  const commitments: RecordedCommitment[] = [];
+  for (let id = 1n; ; id++) {
+    let raw;
+    try {
+      raw = await pooling.getCommitment(id);
+    } catch (error) {
+      // Only the module's own UnknownCommitment(id) ends the list; anything else is a failed read.
+      if (isUnknownCommitment(error, id)) return commitments;
+      throw error;
+    }
+    commitments.push({
+      id,
+      state: Number(raw.state),
+      rail: Number(raw.consideration.rail),
+      source: String(raw.consideration.source),
+      paid: Boolean(raw.considerationPaid),
+    });
+  }
+}
+
+/**
+ * Refuses to retire a Safe that has paid or received a share, or that an open USDC Request still
+ * expects to pay from. Plan, broadcast and verify all run it, so a release verify would refuse
+ * never deploys its gates.
+ */
+async function assertRetirable(provider: JsonRpcProvider, safes: readonly string[]) {
+  if (safes.length === 0) return;
+  await assertNoRecordedShares(provider, safes);
+  const open = openRequestsFrom(await readCommitments(provider), safes);
+  if (open.length > 0)
+    throw new Error(
+      `Open USDC Requests ${open.map((c) => c.id).join(", ")} still pay from a Safe this release would retire`,
+    );
+}
+
+/**
+ * Refuses to retire a Safe the reward payer has recorded paying or receiving a share. Reads every
+ * `RewardSharePaid` from the payer's deploy block, halving a span the RPC refuses. Plan and
+ * broadcast run it too, so a release that verify would refuse never deploys its gates.
+ */
+export async function assertNoRecordedShares(
+  provider: Pick<JsonRpcProvider, "getLogs" | "getBlockNumber">,
+  safes: readonly string[],
+  payer: { address: string; deployBlock: number } = recordedPayer(),
+) {
+  if (safes.length === 0) return;
+  const topic = REWARD_SHARE_PAID.getEvent("RewardSharePaid")!.topicHash;
+  const named = new Set(safes.map((safe) => safe.toLowerCase()));
+  const scan = async (fromBlock: number, toBlock: number): Promise<void> => {
+    let logs;
+    try {
+      logs = await provider.getLogs({ address: payer.address, topics: [topic], fromBlock, toBlock });
+    } catch (error) {
+      if (toBlock - fromBlock < 10_000) throw error;
+      const middle = Math.floor((fromBlock + toBlock) / 2);
+      await scan(fromBlock, middle);
+      return scan(middle + 1, toBlock);
+    }
+    for (const log of logs) {
+      const { recipient, payer: paidBy } = REWARD_SHARE_PAID.parseLog(log)!.args;
+      if (named.has(String(recipient).toLowerCase()) || named.has(String(paidBy).toLowerCase()))
+        throw new Error(`Reward Safe ${recipient} or ${paidBy} has recorded shares and can't be retired`);
+    }
+  };
+  await scan(payer.deployBlock, await provider.getBlockNumber());
 }
 
 async function readGarden(provider: JsonRpcProvider, tokenId: number, garden: string, gardenToken: string) {
@@ -284,7 +488,7 @@ async function inspectRewardSafe(provider: JsonRpcProvider, call: RewardSafeCall
   equal(await gate.ownerHat(), call.ownerHat, "owner hat");
   equal(await gate.isValidSignerHat(call.signerHat), true, "steward hat");
   const [thresholdType, min, target] = await gate.thresholdConfig();
-  equal(`${thresholdType}/${min}/${target}`, "0/1/2", "threshold");
+  equal(`${thresholdType}/${min}/${target}`, REWARD_SAFE_THRESHOLD.join("/"), "threshold");
   for (const target of HSG.callOnlyTargets)
     equal(await gate.enabledDelegatecallTargets(target), true, "call-only batch");
   equal(await gate.enabledDelegatecallTargets(HSG.delegatingMultiSend), false, "delegating MultiSend closed");
@@ -475,9 +679,12 @@ async function main() {
         });
       }
       if (!existsSync(RECORD)) throw new Error("Missing reward Safe record");
-      writeReleaseJsonAtomic(RECORD, mergeRewardSafeRecord(JSON.parse(readFileSync(RECORD, "utf8")), entries));
+      const record = JSON.parse(readFileSync(RECORD, "utf8"));
+      const retired = rewardSafeReplacements(record, entries);
+      await assertRetirable(provider, retiringSafes(record, entries));
+      writeReleaseJsonAtomic(RECORD, mergeRewardSafeRecord(record, entries, { replace: true }));
       console.log(
-        JSON.stringify({ state: "verified", record: path.relative(CONTRACTS_ROOT, RECORD), entries }, null, 2),
+        JSON.stringify({ state: "verified", record: path.relative(CONTRACTS_ROOT, RECORD), entries, retired }, null, 2),
       );
       return;
     }
@@ -489,6 +696,7 @@ async function main() {
         OUTPUT_DIRECTORY,
         values.output ?? `.generated/reward-safes/${plan.releaseId}.plan.json`,
       );
+      await assertRetirable(provider, retiringSafes(readRecord(), plan.calls));
       writeReleaseJsonAtomic(output, plan);
       const pending: RewardSafeCall[] = [];
       for (const call of plan.calls) if ((await provider.getCode(call.gate)) === "0x") pending.push(call);
@@ -513,6 +721,7 @@ async function main() {
     if (JSON.stringify(input) !== JSON.stringify(plan))
       throw new Error("The plan no longer matches the committed manifest and live garden hats; plan again");
     if (values.broadcast) {
+      await assertRetirable(provider, retiringSafes(readRecord(), plan.calls));
       const sent = await broadcast(plan, provider, upstream);
       console.log(JSON.stringify({ state: "broadcast", sent, next: "verify with the same --plan" }, null, 2));
       return;
