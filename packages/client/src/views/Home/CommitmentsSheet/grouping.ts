@@ -7,7 +7,13 @@ import type {
   ServiceAccessKey,
   ServiceAccessSnapshot,
 } from "@green-goods/shared/commitment-pooling";
-import { identicalOpenCopyKey } from "@green-goods/shared/modules/commitment-pooling/display-groups";
+import {
+  gatherCopies,
+  heldCopyKey,
+  identicalOpenCopyKey,
+  isHolderSeat,
+  orderHeldCopies,
+} from "@green-goods/shared/modules/commitment-pooling/display-groups";
 import { compareAddresses } from "@green-goods/shared/utils/blockchain/address";
 import { getNetworkContracts } from "@green-goods/shared/utils/blockchain/contracts";
 import { bookingNeedsYouOf, mayBeBooking } from "../Garden/Commitment/serviceBooking";
@@ -137,35 +143,46 @@ export function withBookingReads(
   };
 }
 
-/** One line of the Live list: a promise, or its identical open copies as one (DL-150). */
+/**
+ * One line of the Live list: a promise, its identical open copies as one (DL-150), or the
+ * reader's own copies of one request as one (DL-221).
+ */
 export type LiveEntry =
   | { kind: "row"; row: InboxCommitment }
-  | { kind: "copies"; rows: InboxCommitment[] };
+  | { kind: "copies"; rows: InboxCommitment[] }
+  | { kind: "held"; rows: InboxCommitment[] };
 
 /**
- * Fold identical open copies into one entry that takes the place of its first copy. The display
- * groups judge what is identical; what waits on the reader, or says it didn't send, keeps its
- * own row here. Every copy stays its own promise.
+ * Fold copies into one entry that takes the place of the first of them. The display groups judge
+ * which records are copies. Open copies fold while identical, and one that waits on the reader,
+ * or says it didn't send, keeps its own row. The copies the reader holds fold whatever they wait
+ * on, soonest due first, so their row and their list carry those cues. Every copy stays its own
+ * promise.
  */
 export function foldIdenticalCopies(
   rows: readonly InboxCommitment[],
   metadataByCID: ReadonlyMap<string, CommitmentMetadataV1>,
   sendFailed: ReadonlySet<string>
 ): LiveEntry[] {
-  const copies = new Map<string, InboxCommitment[]>();
-  const keys = rows.map((row) => {
-    const key =
-      row.needsYou || sendFailed.has(row.commitment.commitmentId.toString())
-        ? null
-        : identicalOpenCopyKey(row.commitment, metadataByCID);
-    if (key) copies.set(key, [...(copies.get(key) ?? []), row]);
-    return key;
-  });
-  return rows.flatMap((row, index): LiveEntry[] => {
-    const key = keys[index];
-    const fold = key ? copies.get(key) : undefined;
-    if (!key || !fold || fold.length < 2) return [{ kind: "row", row }];
-    return fold[0] === row ? [{ kind: "copies", rows: fold }] : [];
+  const heldKeys = new Set<string>();
+  const keyOf = (row: InboxCommitment) => {
+    const held = isHolderSeat(row.seat) ? heldCopyKey(row.commitment, metadataByCID) : null;
+    if (held) {
+      heldKeys.add(held);
+      return held;
+    }
+    return row.needsYou || sendFailed.has(row.commitment.commitmentId.toString())
+      ? null
+      : identicalOpenCopyKey(row.commitment, metadataByCID);
+  };
+  return gatherCopies(rows, keyOf).map(({ key, items }): LiveEntry => {
+    if (!key) return { kind: "row", row: items[0]! };
+    if (!heldKeys.has(key)) return { kind: "copies", rows: items };
+    const order = orderHeldCopies(items.map((row) => row.commitment));
+    return {
+      kind: "held",
+      rows: order.map((copy) => items.find((row) => row.commitment === copy)!),
+    };
   });
 }
 

@@ -7,6 +7,11 @@ import type {
   WorkLinkChoice,
 } from "../../modules/commitment-pooling/work-link-intent";
 import { getJsonByHash } from "../../modules/data/ipfs/resolve";
+import { heldCopyKey } from "../../modules/commitment-pooling/display-groups";
+import {
+  type CommitmentMetadataV1,
+  parseCommitmentMetadata,
+} from "../../modules/commitment-pooling/metadata";
 import type { Address } from "../../types/domain";
 import { canLinkWork, selectCommitmentActKind } from "../../modules/commitment-pooling/acts";
 import { selectCommitmentSeat } from "../../modules/commitment-pooling/selectors";
@@ -64,6 +69,8 @@ export function workablePromiseOf(
     targetUnits: commitment.targetUnits,
     unitLabel: commitment.unitLabel ?? null,
     progress: required > 0 ? { approved, required } : null,
+    approvedUnits: commitment.approvedUnits,
+    acceptanceAt: commitment.acceptanceAt ?? null,
     takesEvidence,
     choices: linkable
       ? detail.requirements.map(
@@ -87,16 +94,38 @@ export function workablePromiseOf(
   };
 }
 
-async function titleFor(metadataCID: string | null | undefined, commitmentId: bigint) {
-  if (!metadataCID) return `Commitment ${commitmentId}`;
+/** A promise's title as the list has always read it, and its words as the app parses them. */
+async function wordsFor(
+  metadataCID: string | null | undefined,
+  commitmentId: bigint
+): Promise<{ title: string; metadata: CommitmentMetadataV1 | null }> {
+  const untitled = `Commitment ${commitmentId}`;
+  if (!metadataCID) return { title: untitled, metadata: null };
   try {
-    const metadata = await getJsonByHash<Record<string, unknown>>(metadataCID);
-    return typeof metadata.title === "string" && metadata.title.trim()
-      ? metadata.title.trim()
-      : `Commitment ${commitmentId}`;
+    const raw = await getJsonByHash<Record<string, unknown>>(metadataCID);
+    const title = typeof raw.title === "string" && raw.title.trim() ? raw.title.trim() : untitled;
+    return { title, metadata: parseCommitmentMetadata(raw) };
   } catch {
-    return `Commitment ${commitmentId}`;
+    return { title: untitled, metadata: null };
   }
+}
+
+/**
+ * What a promise shares with the account's other copies of its request (DL-221): the detail
+ * keeps its requirements apart from the record, so the record gets them back as the list has them.
+ */
+function copyKeyOf(detail: CommitmentDetail, metadata: CommitmentMetadataV1 | null): string | null {
+  const cid = detail.commitment.metadataCID?.trim();
+  return heldCopyKey(
+    {
+      ...detail.commitment,
+      requirements: detail.requirements.map(({ actionUID, requiredCount }) => ({
+        actionUID,
+        requiredCount,
+      })),
+    },
+    cid && metadata ? new Map([[cid, metadata]]) : new Map()
+  );
 }
 
 interface WorkablePromisesInput {
@@ -140,13 +169,14 @@ function workablePromisesQuery(input: WorkablePromisesInput) {
             title: "",
           });
           if (!preview) return null;
-          const title = await titleFor(
+          const { title, metadata } = await wordsFor(
             detail.commitment.metadataCID,
             detail.commitment.commitmentId
           );
           return {
             ...preview,
             title,
+            copyKey: copyKeyOf(detail, metadata),
             choices: preview.choices.map((choice) => ({ ...choice, commitmentTitle: title })),
           };
         })
