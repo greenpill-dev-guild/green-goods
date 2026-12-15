@@ -1,0 +1,75 @@
+import { createAppKit } from "@reown/appkit/core";
+import { WagmiAdapter } from "@reown/appkit-adapter-wagmi";
+import { connect, getConnection, type Config, type Connector } from "@wagmi/core";
+import { boundConnectorRestores } from "../modules/auth/connector-restore-deadline";
+import { createWalletTransports, type WalletMetadata, activeWagmiConfig } from "./wallet-config";
+import { getChain, SUPPORTED_CHAINS } from "./chains";
+import { DEFAULT_CHAIN_ID } from "./default-chain";
+
+export const wallets = [
+  { id: "io.rabby", name: "Rabby", analytics: "rabby", link: "rabby://" },
+  { id: "me.rainbow", name: "Rainbow", analytics: "rainbow", link: "rainbow://" },
+  { id: "io.metamask", name: "MetaMask", analytics: "metamask", link: "metamask://" },
+  {
+    id: "com.coinbase.wallet",
+    name: "Coinbase Wallet",
+    analytics: "coinbase",
+    link: "cbwallet://",
+  },
+] as const;
+
+export function createWalletRuntime(projectId: string, metadata: WalletMetadata) {
+  const chains = Object.values(SUPPORTED_CHAINS);
+  const networks = chains as unknown as Parameters<typeof createAppKit>[0]["networks"];
+  const adapter = new WagmiAdapter({
+    networks,
+    projectId,
+    transports: createWalletTransports(chains),
+  });
+  const config = adapter.wagmiConfig as unknown as Config;
+  const bounded = new WeakSet<Connector>();
+  const bind = (items: readonly Connector[]) => {
+    for (const item of items)
+      if (!bounded.has(item)) {
+        bounded.add(item);
+        boundConnectorRestores(item);
+      }
+  };
+  bind(config.connectors);
+  config._internal.connectors.subscribe(bind);
+  const kit = createAppKit({
+    adapters: [adapter],
+    networks,
+    projectId,
+    metadata,
+    defaultNetwork: getChain(DEFAULT_CHAIN_ID) as (typeof networks)[number],
+    disableAppend: true,
+    allowUnsupportedChain: true,
+    enableReconnect: false,
+    features: { analytics: false, email: false, socials: [], connectMethodsOrder: ["wallet"] },
+  });
+  const ready = async () => {
+    if (activeWagmiConfig(config) !== config) throw new Error("Wallet disabled");
+    await kit.ready();
+    if (metadata.redirect) {
+      const provider = await kit.getUniversalProvider();
+      if (provider) provider.client.metadata.redirect = metadata.redirect;
+    }
+  };
+  return {
+    config,
+    kit,
+    ready,
+    async connectBrowser(connector: Connector) {
+      const result = await connect(config, { connector });
+      return result.accounts[0];
+    },
+    connectedWallet() {
+      const current = getConnection(config);
+      return current.isConnected && current.connector?.id === "walletConnect"
+        ? current.address
+        : undefined;
+    },
+  };
+}
+export type WalletRuntime = ReturnType<typeof createWalletRuntime>;

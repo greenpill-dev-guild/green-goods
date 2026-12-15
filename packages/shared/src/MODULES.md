@@ -106,7 +106,7 @@ Current provider inventory is seven runtime files plus the barrel export.
 | File | Role |
 | --- | --- |
 | `App.tsx` | App-wide platform, locale, install, and garden metadata context |
-| `OpenfortWalletProvider.tsx` | Openfort wallet sheet and Wagmi connection |
+| `WalletProvider.tsx` | Green Goods wallet picker and Reown Wagmi connection |
 | `Auth.tsx` | XState auth actor provider plus selector hooks |
 | `AuthGate.tsx` | Admin-only auth gate that can switch to dev auth |
 | `DevAuthProvider.tsx` | Dev-only mock auth path for admin testing |

@@ -32,7 +32,6 @@ import { connectivityStore } from "../../stores/connectivity";
 import { useJoinRequestCountGrantStore } from "../../stores/useJoinRequestCountGrantStore";
 import { queryClient } from "../../config/react-query";
 import { AuthProvider, useAuthContext } from "../../providers/Auth";
-import OpenfortSignIn from "../../providers/OpenfortSignIn";
 import { defaultPasskeyAdapters } from "../../workflows/auth-passkey-adapters";
 import { type OpenfortSessionServices } from "../../workflows/auth-openfort-session";
 import {
@@ -58,27 +57,6 @@ const mocks = vi.hoisted(() => ({
   mockTrackWalletRestore: vi.fn(),
   mockUseAccount: vi.fn(),
   mockUseConfig: vi.fn(() => ({ id: "wagmi-config" })),
-  openfortClient: {
-    auth: { initSiwe: vi.fn(), loginWithSiwe: vi.fn() },
-    eventEmitter: { on: vi.fn(), off: vi.fn() },
-  },
-}));
-
-vi.mock("@openfort/react", () => ({
-  AuthProvider: { EMAIL_OTP: "email", WALLET: "wallet" },
-  OpenfortEvents: { ON_AUTH_INIT: "init", ON_AUTH_SUCCESS: "success" },
-  OpenfortProvider: ({ children }: { children: ReactNode }) => children,
-  useOpenfort: () => mocks.openfortClient,
-  useUI: () => ({
-    openProviders: vi.fn(),
-    openWallets: vi.fn(),
-    openProfile: vi.fn(),
-    isOpen: true,
-  }),
-}));
-
-vi.mock("@openfort/react/wagmi", () => ({
-  OpenfortWagmiBridge: ({ children }: { children: ReactNode }) => children,
 }));
 
 vi.mock("wagmi", () => ({
@@ -272,7 +250,7 @@ describe("AuthProvider wallet login bridge", () => {
     mocks.mockCreateAuthServices.mockReturnValue({ source: "test-auth-services" });
   });
 
-  it("uses the existing wallet address when Openfort completes its connection", async () => {
+  it("uses the existing wallet address when the chosen wallet connects", async () => {
     const view = renderAuth();
     await waitForReady();
     setAccount({ address: TEST_WALLET, isConnected: true, connector: rabbyConnector });
@@ -285,7 +263,7 @@ describe("AuthProvider wallet login bridge", () => {
     expect(mocks.mockOpenSheet).not.toHaveBeenCalled();
   });
 
-  it("waits for Openfort verification after the website wallet connects", async () => {
+  it("waits for explicit confirmation from the wallet picker", async () => {
     const view = renderAuth();
     const { modal } = view;
     await waitForReady();
@@ -306,7 +284,7 @@ describe("AuthProvider wallet login bridge", () => {
     expect(view.result.current.authMode).toBe("wallet");
   });
 
-  it("releases a different wallet and keeps the remembered identity during Openfort restore", async () => {
+  it("releases a different wallet and keeps the remembered identity during wallet restore", async () => {
     actor.stop();
     actor = createAuthTestActor("wallet", TEST_WALLET);
     actor.start();
@@ -326,7 +304,7 @@ describe("AuthProvider wallet login bridge", () => {
     await waitFor(() => expect(view.result.current.eoaAddress).toBe(TEST_WALLET));
   });
 
-  it("drops an unverified account change after the Openfort chooser closes", async () => {
+  it("drops an unverified account change after the wallet chooser closes", async () => {
     const view = renderAuth();
     await waitForReady();
     act(() => view.modal.openWallets());
@@ -348,7 +326,7 @@ describe("AuthProvider wallet login bridge", () => {
     expect(getStoredWalletAddress()).toBe(TEST_WALLET);
   });
 
-  it("rejects a wallet that changed before the Openfort sign-in arrived", async () => {
+  it("rejects a wallet that changed before the wallet approval arrived", async () => {
     const view = renderAuth();
     await waitForReady();
     setAccount({ address: OTHER_WALLET, isConnected: true, connector: rabbyConnector });
@@ -359,89 +337,6 @@ describe("AuthProvider wallet login bridge", () => {
     expect(view.result.current.isAuthenticated).toBe(false);
     expect(localStorage.getItem(AUTH_MODE_STORAGE_KEY)).toBeNull();
     expect(mocks.mockOpenSheet).not.toHaveBeenCalled();
-  });
-
-  it("waits for verified Openfort login on wallet return, then signs in the same account", async () => {
-    const modal = createModal();
-    const watchSignature = vi.fn(
-      async (_address: string, _nonce: string, _signal: AbortSignal) => {}
-    );
-    const verified = Promise.withResolvers<void>();
-    const auth = mocks.openfortClient.auth;
-    auth.initSiwe.mockResolvedValueOnce({ nonce: "testNonce123" });
-    auth.loginWithSiwe.mockReturnValueOnce(verified.promise);
-    const wrapper = ({ children }: { children: ReactNode }) => (
-      <WalletModalContext value={modal}>
-        <AuthProvider>
-          {children}
-          <OpenfortSignIn
-            keys={{ publishableKey: "pk_test_fixture" }}
-            appName="Green Goods"
-            screen="wallets"
-            onFinish={modal.close}
-            watchSignature={watchSignature}
-          />
-        </AuthProvider>
-      </WalletModalContext>
-    );
-    const view = renderHook(useAuthContext, { wrapper });
-    await waitForReady();
-    act(() => view.result.current.loginWithWallet());
-    setAccount({ address: TEST_WALLET, isConnected: true, connector: rabbyConnector });
-    view.rerender();
-    await auth.initSiwe({ address: TEST_WALLET });
-    expect(watchSignature).toHaveBeenCalledWith(
-      TEST_WALLET,
-      "testNonce123",
-      expect.any(AbortSignal)
-    );
-    const login = auth.loginWithSiwe({ address: TEST_WALLET });
-    expect(watchSignature.mock.calls[0][2].aborted).toBe(true);
-    expect(view.result.current.isAuthenticated).toBe(false);
-    await act(async () => {
-      verified.resolve();
-      await login;
-    });
-    expect(view.result.current.isAuthenticated).toBe(true);
-    expect(view.result.current.eoaAddress).toBe(TEST_WALLET);
-    expect(modal.isOpen()).toBe(false);
-  });
-
-  it("checks the verified SIWE address when the connected account changes during verification", async () => {
-    let completeVerification = () => {};
-    const sdkLogin = mocks.openfortClient.auth.loginWithSiwe;
-    sdkLogin.mockImplementationOnce(
-      () => new Promise<void>((resolve) => (completeVerification = resolve))
-    );
-    const onFinish = vi.fn();
-    const modal = createModal();
-    function wrapper({ children }: { children: ReactNode }) {
-      return (
-        <WalletModalContext value={modal}>
-          <AuthProvider>
-            {children}
-            <OpenfortSignIn
-              keys={{ publishableKey: "pk_test_fixture" }}
-              appName="Green Goods"
-              screen="wallets"
-              onFinish={onFinish}
-            />
-          </AuthProvider>
-        </WalletModalContext>
-      );
-    }
-    const view = renderHook(useAuthContext, { wrapper });
-    await waitForReady();
-    setAccount({ address: TEST_WALLET, isConnected: true, connector: rabbyConnector });
-    const verification = mocks.openfortClient.auth.loginWithSiwe({ address: TEST_WALLET });
-    setAccount({ address: OTHER_WALLET, isConnected: true, connector: rabbyConnector });
-    await act(async () => {
-      completeVerification();
-      await verification;
-    });
-    expect(sdkLogin).toHaveBeenCalledWith({ address: TEST_WALLET });
-    expect(onFinish).toHaveBeenCalledWith("wallet-error");
-    expect(view.result.current.isAuthenticated).toBe(false);
   });
 
   it("signs out offline without waiting on wallet transport or erasing durable reads", async () => {

@@ -21,8 +21,8 @@ vi.mock("@green-goods/shared/providers/App", () => ({
   useApp: () => mockUseApp(),
 }));
 
-vi.mock("@green-goods/shared/providers/OpenfortWalletProvider", () => ({
-  OpenfortWalletProvider: (props: { children: ReactNode }) => {
+vi.mock("@green-goods/shared/providers/WalletProvider", () => ({
+  WalletProvider: (props: { children: ReactNode }) => {
     mockOpenfortProvider(props);
     return props.children;
   },

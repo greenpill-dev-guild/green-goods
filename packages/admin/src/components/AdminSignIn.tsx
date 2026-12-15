@@ -4,11 +4,6 @@ import {
   type AdminLoginMode,
   useAdminLoginController,
 } from "@green-goods/shared/hooks/admin-ui/auth/useAdminLoginController";
-import {
-  useWalletModal,
-  type WalletModalResult,
-} from "@green-goods/shared/hooks/auth/useWalletModalOpen";
-import { useAuthState } from "@green-goods/shared/providers/Auth";
 import { RiKey2Line } from "@remixicon/react";
 import { useEffect, useId, useRef, useState } from "react";
 import { useIntl } from "react-intl";
@@ -338,42 +333,12 @@ function AdminPasskeySignIn({
 }
 
 export function AdminSignInContainer() {
-  const intl = useIntl();
-  const auth = useAuthState();
-  const { openProviders } = useWalletModal();
-  const [result, setResult] = useState<WalletModalResult | null>(null);
-  const [initialRequest] = useState(() => ({
-    passkey: isPasskeyRequestedAtBoot(),
-    alternatives: isOtherWaysRequestedAtBoot(),
-  }));
-  const initialMode: AdminLoginMode = initialRequest.passkey ? "username" : "entry";
+  const [initialMode] = useState<AdminLoginMode>(() =>
+    isPasskeyRequestedAtBoot() ? "username" : isOtherWaysRequestedAtBoot() ? "otherWays" : "entry"
+  );
   useEffect(() => {
     clearPasskeyRequestAtBoot();
-    if (initialRequest.alternatives && !initialRequest.passkey) openProviders(setResult);
-  }, [initialRequest, openProviders]);
+  }, []);
   const controller = useAdminLoginController({ initialMode });
-  const sheetError =
-    result === "wallet-error"
-      ? intl.formatMessage({
-          id: "app.login.error.walletConnectFailed",
-          defaultMessage: "We couldn't connect your wallet. Try again, or sign in with a passkey.",
-        })
-      : result === "email-error" || (result === "email" && auth.openfortMethod && auth.error)
-        ? intl.formatMessage({
-            id: "app.login.code.error.setup",
-            defaultMessage: "We couldn't open your account just now. Try again in a minute.",
-          })
-        : null;
-
-  return (
-    <AdminSignIn
-      controller={{ ...controller, error: controller.error ?? sheetError }}
-      signingInWithEmail={result === "email" && auth.isAuthenticating}
-      onOtherWays={() => {
-        setResult(null);
-        controller.beginWalletSignIn();
-        openProviders(setResult);
-      }}
-    />
-  );
+  return <AdminSignIn controller={controller} />;
 }

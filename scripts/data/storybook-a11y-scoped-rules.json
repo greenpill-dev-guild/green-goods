@@ -1,8 +1,6 @@
 {
   "purpose": "Axe rules a story turns off, and markup it leaves out of the scan, keyed <file>::<story export, meta or preview> rule:<id> or exclude:<selector>. Each sits beside a written reason. check-story-quality.ts fails a scope missing from this list, an entry with no scope, and an entry the base branch's copy lacks, so the list only shrinks. Only heading-order and landmark-unique may be turned off on a story, and region only in the preview, for every story.",
   "scopes": [
-    "packages/admin/src/components/AdminOpenfortSignIn.stories.tsx::MobileChoices exclude:#__OPENFORT__",
-    "packages/admin/src/components/AdminOpenfortSignIn.stories.tsx::MobileWallets exclude:#__OPENFORT__",
     "packages/admin/src/components/AdminSignIn.stories.tsx::FeedbackLayout rule:landmark-unique",
     "packages/client/src/components/Layout/AppBar.stories.tsx::StateCatalog rule:landmark-unique",
     "packages/client/src/views/Public/AgentReporting/CeremonyLayout.stories.tsx::Ceremony rule:landmark-unique",

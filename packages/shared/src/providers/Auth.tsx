@@ -162,8 +162,8 @@ export function AuthProvider({ children, adapters, openfort }: AuthProviderProps
     const currentAddress = wagmiWalletAddress as Hex | undefined;
     const connectionType = "wallet";
     const rememberedWallet = actor.getSnapshot().context.walletAddress ?? getStoredWalletAddress();
-    // An Openfort connection may only answer for the wallet this session already trusts.
-    // Newly connected wallets are adopted by the verified signature handler.
+    // A restored connection may only answer for the wallet this session already trusts.
+    // Newly connected wallets are adopted by the explicit wallet selection handler.
     if (walletAnswered) {
       const isRememberedWallet =
         getAuthMode() === "wallet" &&

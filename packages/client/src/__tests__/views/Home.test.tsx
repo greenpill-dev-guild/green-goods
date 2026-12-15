@@ -392,13 +392,13 @@ describe("the first-login page", () => {
   ];
   const yourGardens = () => screen.getByRole("region", { name: "Your Gardens" });
 
-  it("gives a member of none the Find Your Garden block: the Community Garden's door stays gone", () => {
+  it("lists gardens on Home for a member of none", () => {
     setActive("none");
     renderHome();
 
-    expect(screen.getByText("Find Your Garden")).toBeVisible();
-    expect(screen.queryByRole("region")).not.toBeInTheDocument();
-    expect(screen.queryByText(COMMUNITY.name)).not.toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Gardens to Join" })).toBeVisible();
+    expect(screen.getByText(COMMUNITY.name)).toBeVisible();
+    expect(screen.getByText(TAS.name)).toBeVisible();
     expect(screen.queryByRole("button", { name: "Join Garden" })).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: /Explore Gardens/ }));
@@ -1052,6 +1052,26 @@ describe("arrival toast", () => {
     passArrivalDelay();
 
     expect(toastService.info).not.toHaveBeenCalled();
+  });
+
+  it("welcomes an account once after its empty membership list resolves", () => {
+    state.arrival = { kind: "none" };
+    setActive("loading");
+    const view = renderHome();
+    passArrivalDelay();
+    expect(toastService.info).not.toHaveBeenCalled();
+    setActive("none");
+    view.rerender();
+    passArrivalDelay();
+    expect(shownToast()).toMatchObject({
+      title: "Welcome to Green Goods!",
+      message: "Explore the gardens and choose one to join.",
+    });
+    view.rerender();
+    passArrivalDelay();
+    expect(toastService.info).toHaveBeenCalledOnce();
+    fireEvent.click(screen.getByRole("button", { name: /Vida Verde/ }));
+    expect(location).toBe(`/home/${VIDA.id}`);
   });
 
   it("drops a pending arrival toast when Home opens a child screen before it shows", () => {
