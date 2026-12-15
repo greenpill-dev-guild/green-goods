@@ -18,10 +18,11 @@ export interface GardenJoinRequestChainReader {
   isOpenJoining(gardenAddress: Address): Promise<boolean>;
 }
 
-export function createGardenJoinRequestChainReader(options: {
-  chain: Chain;
-  rpcUrl: string;
-}): GardenJoinRequestChainReader {
+/**
+ * A client for public, read-only garden contract checks: the configured RPC first, the chain's
+ * public endpoint behind it when the configured one is rate limited or down.
+ */
+export function createGardenReadClient(options: { chain: Chain; rpcUrl: string }) {
   const primary = new URL(options.rpcUrl);
   const isLocal =
     primary.hostname === "localhost" ||
@@ -34,7 +35,7 @@ export function createGardenJoinRequestChainReader(options: {
     !isLocal && publicRpc && new URL(publicRpc).href !== primary.href
       ? [options.rpcUrl, publicRpc]
       : [options.rpcUrl];
-  const client = createPublicClient({
+  return createPublicClient({
     chain: options.chain,
     transport: fallback(
       urls.map((url) => http(url, { timeout: 2_000, retryCount: 0 })),
@@ -46,6 +47,13 @@ export function createGardenJoinRequestChainReader(options: {
       }
     ),
   });
+}
+
+export function createGardenJoinRequestChainReader(options: {
+  chain: Chain;
+  rpcUrl: string;
+}): GardenJoinRequestChainReader {
+  const client = createGardenReadClient(options);
   const read = (
     gardenAddress: Address,
     accountAddress: Address,

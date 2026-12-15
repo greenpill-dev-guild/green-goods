@@ -1,4 +1,5 @@
 import type { GardenRole } from "@green-goods/shared/utils/blockchain/garden-roles";
+import type { ReactNode } from "react";
 import { useIntl } from "react-intl";
 import { AdminSelect } from "../AdminTextField";
 
@@ -9,18 +10,22 @@ export function MemberRoleSelect({
   onChange,
   disabled,
   className,
+  action,
 }: {
   roles: readonly GardenRole[];
   value: GardenRole;
   onChange: (role: GardenRole) => void;
   disabled: boolean;
   className?: string;
+  /** A button that acts on the chosen role, in the select's own row (DL-188). */
+  action?: ReactNode;
 }) {
   const { formatMessage } = useIntl();
   return (
     <AdminSelect
       id="member-role"
       className={className}
+      action={action}
       label={formatMessage({ id: "app.admin.roles.roleLabel", defaultMessage: "Role" })}
       value={value}
       onChange={(event) => {

@@ -29,6 +29,7 @@ import * as profileAvatars from "./profile-avatars";
 import * as savedOffers from "./saved-offers";
 import { createVoucherAwardStore } from "./voucher-awards";
 import { createServiceIssuerDeskStore } from "./service-issuer-desk";
+import { createMemberEmailStore } from "./member-emails";
 import { initSchema } from "./schema";
 import * as sessions from "./sessions";
 import * as users from "./users";
@@ -39,6 +40,7 @@ import type { GardenJoinRequestKind } from "@green-goods/shared/public-contracts
 import type { Address } from "@green-goods/shared/types";
 import type { SavedOfferCipher } from "../saved-offers";
 import type { GardenJoinRequestCipher } from "../garden-join-requests";
+import type { EncryptedRecordCipher } from "../record-encryption";
 
 // Database connection and query delegation.
 
@@ -330,6 +332,7 @@ class DB {
 
   voucherAwardStore = () => createVoucherAwardStore(this.db);
   serviceIssuerDeskStore = () => createServiceIssuerDeskStore(this.db);
+  memberEmailStore = (cipher: EncryptedRecordCipher) => createMemberEmailStore(this.db, cipher);
 }
 
 // Singleton access and public query delegates.

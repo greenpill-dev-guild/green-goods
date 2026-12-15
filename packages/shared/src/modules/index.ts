@@ -179,6 +179,7 @@ export {
   withTimeout,
 } from "./data/graphql-client";
 export * from "./data/public-garden-impact-readers";
+export { isGreenGoodsGardenAccount } from "./data/garden-account-proof";
 // ============================================================================
 // DATA / GREENGOODS
 // ============================================================================
