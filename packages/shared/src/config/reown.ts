@@ -59,7 +59,8 @@ export function createWalletRuntime(
     includeWalletIds: SUPPORTED_WALLET_IDS,
     allWallets: "HIDE",
     themeMode: getResolvedTheme(),
-    themeVariables: { "--w3m-accent": "#367D42", "--w3m-border-radius-master": "12px" },
+    // Reown uses the accent as a plain color value, so the Warm Earth token resolves in its modal.
+    themeVariables: { "--w3m-accent": "var(--color-primary)" },
   });
   const syncRedirect = async () => {
     if (!metadata.redirect) return;
