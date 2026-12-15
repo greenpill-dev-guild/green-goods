@@ -3,6 +3,9 @@
  * to see them: a read turned off, or refused because the steward role is gone, shows no emails,
  * even ones an earlier read left in the cache.
  *
+ * TEST-QUALITY: allow-small-test-file - no other file covers this hook; the member-email module
+ * test runs in the node environment without React, and these cases need a rendered query.
+ *
  * @vitest-environment happy-dom
  */
 
