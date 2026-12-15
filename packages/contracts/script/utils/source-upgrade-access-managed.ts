@@ -35,8 +35,13 @@ import {
   assertSourceSafeAuthority,
   assertSourceSafeSuccess,
   SOURCE_SAFE_EXECUTION,
+  sourceSafeExecutionEvents,
 } from "./source-upgrade-safe-execution";
-import { readSourcePeerPins, snapshotSourceUpgradeState } from "./source-upgrade-simulation";
+import {
+  assertLiveSourceStatePreserved,
+  readSourcePeerPins,
+  snapshotSourceUpgradeState,
+} from "./source-upgrade-simulation";
 import { voucherDigest } from "./voucher-release";
 
 /** The pilot's season goal: one promise of 120 buckets, three times the live build's 40-work cap. */
@@ -330,6 +335,131 @@ function safeBoundaries(provider: JsonRpcProvider, safe: string, owners: string[
   };
 }
 
+/** Counter growth one Arbitrum block of ordinary Pooling traffic can explain; a shifted slot would not fit. */
+const SOURCE_BLOCK_COUNTER_GROWTH = 32n;
+
+/**
+ * The boundary call a receipt executed: the one nonce in the range the Safe consumed in that block
+ * whose SafeTx hash the Safe reports as a successful, unpaid execution. Other Safe executions that a
+ * relayer or a bulk execute put in the same transaction are allowed; a failure of this hash is not.
+ */
+export function sourceExecutedSafeCall(
+  safe: string,
+  call: SourceSafeCall,
+  fromNonce: number,
+  toNonce: number,
+  logs: Array<{ address: string; topics: string[]; data: string }>,
+) {
+  check(Number.isSafeInteger(fromNonce) && toNonce > fromNonce, "receipt block consumed no Safe nonce");
+  const events = sourceSafeExecutionEvents(logs, safe);
+  const named = (name: string, hash: string) =>
+    events.filter((event) => event.name === name && String(event.args.txHash).toLowerCase() === hash);
+  const matches: SourceSafeCall[] = [];
+  for (let nonce = fromNonce; nonce < toNonce; nonce++) {
+    const candidate = rebindSourceSafeCall(safe, call, nonce);
+    const hash = candidate.safeTransactionHash.toLowerCase();
+    check(named("ExecutionFailure", hash).length === 0, "receipt reports this boundary's Safe execution failed");
+    const successes = named("ExecutionSuccess", hash);
+    if (!successes.length) continue;
+    check(successes.length === 1 && successes[0]!.args.payment === 0n, "boundary Safe success event");
+    matches.push(candidate);
+  }
+  check(matches.length === 1, "receipt executes this boundary at no nonce the Safe consumed");
+  return matches[0]!;
+}
+
+/**
+ * Verifies a mined Safe boundary from its receipt alone, whoever relayed it: the exact SafeTx at the
+ * nonce the Safe consumed, the AccessManager's event and stored schedule, and the state the boundary
+ * must leave. An execute is compared with the block before it, the closest state the old build ran:
+ * configuration and voucher peers exact, counters within one block's traffic. The live adopt mode and
+ * the Safe-signature rehearsal both run this.
+ */
+export async function verifyAccessManagedBoundaryReceipt(input: {
+  provider: JsonRpcProvider;
+  manifest: SourceUpgradeManifest;
+  section: SourceAccessManagedUpgrade;
+  abi: Interface;
+  boundary: "schedule" | "execute";
+  transactionHash: string;
+  installedRuntime: string;
+  safePins?: SourceSafePins;
+}) {
+  const { provider, manifest: m, section, abi, boundary } = input;
+  const readers = sourceUpgradeStateReaders({ provider, manifest: m, abis: { pooling: abi } });
+  const receipt = await provider.getTransactionReceipt(input.transactionHash);
+  check(receipt && receipt.status === 1, "boundary receipt is missing or reverted");
+  same((await provider.getBlock(receipt.blockNumber))?.hash, receipt.blockHash, "canonical receipt block");
+  const block = receipt.blockNumber;
+  const before = await readers.getSafeState(block - 1);
+  const after = await readers.getSafeState(block);
+  const executed = sourceExecutedSafeCall(section.safe, section[boundary], before.nonce, after.nonce, logs(receipt));
+  if (input.safePins) assertSourceSafeAuthority(after, m.authority, input.safePins);
+  else {
+    same(voucherDigest(after.owners), voucherDigest(m.authority.owners.map(getAddress)), "Safe owners");
+    same(after.threshold, m.authority.threshold, "Safe threshold");
+  }
+  await assertSourceAccessManager(provider, m, block);
+  const events = receipt.logs
+    .filter((log) => log.address.toLowerCase() === section.accessManager.toLowerCase())
+    .map((log) => SOURCE_ACCESS_MANAGER.parseLog(log))
+    .filter((event) => String(event?.args.operationId).toLowerCase() === section.operationId.toLowerCase());
+  check(events.length === 1, "expects one AccessManager event for the operation");
+  const event = events[0]!;
+  const stored = Number(
+    (
+      await read(provider, section.accessManager, SOURCE_ACCESS_MANAGER, "getSchedule", [section.operationId], block)
+    )[0],
+  );
+  if (boundary === "schedule") {
+    check(event.name === "OperationScheduled", "schedule receipt has no OperationScheduled");
+    same(event.args.caller, section.safe, "scheduling caller");
+    same(event.args.target, section.proxy, "scheduled target");
+    same(event.args.data, section.upgradeData, "scheduled data");
+    const scheduledAt = Number(event.args.schedule);
+    same(scheduledAt, (await provider.getBlock(block))!.timestamp + section.executionDelaySeconds, "schedule delay");
+    same(stored, scheduledAt, "stored schedule");
+    return {
+      receipt,
+      executed,
+      result: { scheduledAt, ...sourceAccessManagedWindow(scheduledAt, section.scheduleExpirySeconds) },
+    };
+  }
+  check(event.name === "OperationExecuted", "execute receipt has no OperationExecuted");
+  same(stored, 0, "consumed schedule");
+  const upgraded = receipt.logs
+    .filter((log) => log.address.toLowerCase() === section.proxy.toLowerCase())
+    .map((log) => SOURCE_PROXY_UPGRADE.parseLog(log))
+    .filter((parsed) => parsed?.name === "Upgraded");
+  check(upgraded.length === 1, "expects one Upgraded event");
+  same(upgraded[0]!.args.implementation, section.implementation, "Upgraded implementation");
+  same(keccak256(await provider.getCode(section.implementation, block)), input.installedRuntime, "installed runtime");
+  const prior = await readers.getProxyState("pooling", block - 1);
+  const state = await readers.getProxyState("pooling", block);
+  same(prior.implementation, section.previousImplementation, "implementation before execute");
+  same(state.implementation, section.implementation, "implementation after execute");
+  check(prior.paused === false && state.paused === false, "Pooling paused around the execute");
+  same(state.owner, section.accessManager, "Pooling owner");
+  assertLiveSourceStatePreserved(state.preserved, prior.preserved, "pooling", SOURCE_BLOCK_COUNTER_GROWTH);
+  same(
+    voucherDigest(await readSourcePeerPins(provider, section.proxy, abi, block)),
+    voucherDigest(await readSourcePeerPins(provider, section.proxy, abi, block - 1)),
+    "voucher peer pins",
+  );
+  const cap = (await read(provider, section.proxy, abi, "MAX_LINKED_WORKS_PER_COMMITMENT", [], block))[0];
+  same(cap, SOURCE_LINKED_WORK_CAP, "linked-work cap");
+  return {
+    receipt,
+    executed,
+    result: {
+      implementation: section.implementation,
+      runtimeHash: input.installedRuntime,
+      linkedWorkCap: String(cap),
+      preserved: state.preserved,
+    },
+  };
+}
+
 /**
  * Rehearses the whole Pooling-only upgrade on a process-owned Arbitrum fork: every planned CREATE as
  * the deployer, the Safe's schedule, the refused early and expired executes, the Safe's execute at
@@ -434,6 +564,25 @@ export async function simulateAccessManagedSourceUpgrade(
       "stored schedule",
     );
     const window = sourceAccessManagedWindow(scheduledAt, section.scheduleExpirySeconds);
+    // The live adopt mode's verification, run on this fork's own Safe receipts.
+    const installedRuntime = runtimes.deployments.find(
+      (row) => row.key === SOURCE_UPGRADE_TARGETS.pooling,
+    )!.runtimeHash;
+    const adopt = async (boundary: "schedule" | "execute", transactionHash: string) =>
+      (
+        await verifyAccessManagedBoundaryReceipt({
+          provider,
+          manifest: m,
+          section,
+          abi,
+          boundary,
+          transactionHash,
+          installedRuntime,
+          safePins,
+        })
+      ).result;
+    const adoption: Record<string, unknown> = {};
+    if (path === "safe-signatures") adoption.schedule = await adopt("schedule", scheduled.hash);
 
     const execute = rebindSourceSafeCall(
       m.authority.address,
@@ -520,6 +669,7 @@ export async function simulateAccessManagedSourceUpgrade(
         safe.nonce + 2,
         "Safe nonce after both boundaries",
       );
+    if (path === "safe-signatures") adoption.execute = await adopt("execute", executed.hash);
 
     // Last, so the preserved-state comparison above sees no rehearsal write.
     await impersonate(provider, source.creator);
@@ -566,6 +716,7 @@ export async function simulateAccessManagedSourceUpgrade(
         linkedWorkCapAfter: String(SOURCE_LINKED_WORK_CAP),
         preserved: after,
       },
+      ...(path === "safe-signatures" ? { adoption } : {}),
       linkedWorkRehearsal: {
         creator: source.creator,
         poolId: String(source.poolId),

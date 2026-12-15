@@ -2,8 +2,7 @@ import { AbiCoder, getAddress, getCreateAddress, Interface, keccak256, toBeHex, 
 import { describe, expect, it } from "vitest";
 import accessManaged from "../../config/source-upgrade-pooling-work-cap.json";
 import draft from "../../config/source-upgrade-release.json";
-import { accessManagedSection } from "./source-upgrade-access-managed";
-import { sourceExecutedSafeCall } from "./source-upgrade-access-managed-operator";
+import { accessManagedSection, sourceExecutedSafeCall } from "./source-upgrade-access-managed";
 import {
   SOURCE_ACCESS_MANAGER,
   SOURCE_PROXY_UPGRADE,
@@ -240,10 +239,13 @@ describe("access-managed Pooling source upgrade plan", () => {
 
   it("adopts the boundary at whichever nonce the Safe consumed, and only that boundary", () => {
     const section = buildSourceUpgradePlan(manifest(), artifacts(), commit).accessManaged!;
-    const success = new Interface(["event ExecutionSuccess(bytes32 indexed txHash,uint256 payment)"]);
-    const log = (hash: string) => ({
+    const events = new Interface([
+      "event ExecutionSuccess(bytes32 indexed txHash,uint256 payment)",
+      "event ExecutionFailure(bytes32 indexed txHash,uint256 payment)",
+    ]);
+    const log = (hash: string, name = "ExecutionSuccess") => ({
       address: section.safe,
-      ...success.encodeEventLog("ExecutionSuccess", [hash, 0]),
+      ...events.encodeEventLog(name, [hash, 0]),
     });
     // Signed at 9 though exported at 7: the Safe app picked the nonce after two queued transactions.
     const at9 = sourceSafeCall(section.safe, section.schedule.to, section.schedule.data, 9);
@@ -255,6 +257,14 @@ describe("access-managed Pooling source upgrade plan", () => {
       "no nonce",
     );
     expect(() => sourceExecutedSafeCall(section.safe, section.schedule, 9, 9, [])).toThrow("consumed no Safe nonce");
+    // A bulk execute or bundling relayer runs another queued Safe transaction in the same receipt.
+    const other = sourceSafeCall(section.safe, address(5), "0x", 8).safeTransactionHash;
+    expect(
+      sourceExecutedSafeCall(section.safe, section.schedule, 8, 10, [log(other), log(at9.safeTransactionHash)]),
+    ).toEqual(at9);
+    expect(() =>
+      sourceExecutedSafeCall(section.safe, section.schedule, 9, 10, [log(at9.safeTransactionHash, "ExecutionFailure")]),
+    ).toThrow("failed");
   });
 
   it("keeps an access-managed release's CREATE journal apart from the shared paused one", () => {
