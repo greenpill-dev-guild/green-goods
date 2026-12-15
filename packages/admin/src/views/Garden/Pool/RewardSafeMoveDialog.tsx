@@ -3,16 +3,18 @@ import {
   type RewardSafeSweepStep,
   rewardSafeSweepNeedsSync,
   rewardSafeSweepSeatedElsewhere,
+  useRewardSafeSweep,
 } from "@green-goods/shared/commitment-pooling";
 import { Alert } from "@green-goods/shared/components/Alert";
 import { Button } from "@green-goods/shared/components/Button";
 import { FactList, FactRow } from "@green-goods/shared/components/Cards/FactRow";
-import type { SheetActionsProps } from "@green-goods/shared/components/Dialog/SheetActions";
 import type { Address } from "@green-goods/shared/types/domain";
-import type { RefObject } from "react";
+import { type RefObject, useState } from "react";
 import { useIntl } from "react-intl";
 import { AdminDialog } from "@/components/AdminDialog";
 import { PoolTarget, type PoolWriteTarget } from "./PoolTarget";
+import { buildMoveDialogActions } from "./rewardSafeMovePresentation";
+import { toastRewardSafeMoveOutcome } from "./rewardSafeMoveToasts";
 import { formatUsdcAmount } from "./rewardSafeTopUpPresentation";
 import { RewardSafeAddressLink } from "./RewardSafeTopUpStatusView";
 
@@ -105,84 +107,27 @@ export function RewardSafeMoveDialog({
   const close = () => {
     if (!isMoving) onOpenChange(false);
   };
-  const cancel = formatMessage({ id: "app.common.cancel", defaultMessage: "Cancel" });
-  const done = formatMessage({ id: "hub.garden.pool.topUp.done", defaultMessage: "Done" });
+  const actions = buildMoveDialogActions({
+    formatMessage,
+    step,
+    moved: moved !== null,
+    acting: canAct || (read === null && isReading),
+    waitingOnOthers,
+    amountText,
+    completes,
+    signatures: ready ? signatures : null,
+    isMoving,
+    isReading,
+    canMove: isOnline && ready !== null && !readFailed,
+    isOnline,
+    onMove,
+    onClose: close,
+    onRecheck,
+  });
   const checkAgain = formatMessage({
     id: "hub.garden.pool.safeShares.checkAgain",
     defaultMessage: "Check Again",
   });
-
-  const progress =
-    step === "updating-signers"
-      ? formatMessage({
-          id: "hub.garden.pool.rewardSafeMove.stepSigners",
-          defaultMessage: "Updating the earlier Safe's signers...",
-        })
-      : step === "approving"
-        ? formatMessage({
-            id: "hub.garden.pool.rewardSafeMove.stepApproving",
-            defaultMessage: "Approving the move...",
-          })
-        : step === "moving"
-          ? formatMessage({
-              id: "hub.garden.pool.rewardSafeMove.stepMoving",
-              defaultMessage: "Moving the USDC...",
-            })
-          : step === "confirming"
-            ? formatMessage({
-                id: "hub.garden.pool.topUp.pendingTxTitle",
-                defaultMessage: "Confirming...",
-              })
-            : null;
-
-  let actions: SheetActionsProps;
-  if (moved !== null) {
-    actions = { primary: { label: done, onClick: close } };
-  } else if (canAct || (read === null && isReading)) {
-    actions = {
-      primary: {
-        label: amountText
-          ? formatMessage(
-              completes
-                ? { id: "hub.garden.pool.rewardSafeMove.move", defaultMessage: "Move {amount}" }
-                : {
-                    id: "hub.garden.pool.rewardSafeMove.approve",
-                    defaultMessage: "Approve the Move",
-                  },
-              { amount: amountText }
-            )
-          : formatMessage({ id: "hub.garden.pool.topUp.checking", defaultMessage: "Checking..." }),
-        loading: isMoving || isReading,
-        disabled: !isOnline || !ready || readFailed,
-        onClick: onMove,
-      },
-      secondary: { label: cancel, onClick: close, disabled: isMoving },
-      note:
-        progress ??
-        (ready
-          ? formatMessage(
-              {
-                id: "hub.garden.pool.rewardSafeMove.signatures",
-                defaultMessage:
-                  "{count, plural, one {One signature from your account.} other {# signatures from your account.}}",
-              },
-              { count: signatures }
-            )
-          : null),
-    };
-  } else if (waitingOnOthers) {
-    actions = {
-      primary: { label: done, onClick: close },
-      secondary: { label: checkAgain, onClick: onRecheck, disabled: !isOnline },
-      note: formatMessage({
-        id: "hub.garden.pool.rewardSafeMove.viewerApproved",
-        defaultMessage:
-          "You've approved this move. Another steward of the earlier Safe presses Move to send it.",
-      }),
-    };
-  } else {
-    actions = { primary: { label: done, onClick: close } };
-  }
 
   return (
     <AdminDialog
@@ -326,5 +271,64 @@ export function RewardSafeMoveDialog({
         </p>
       ) : null}
     </AdminDialog>
+  );
+}
+
+export interface RewardSafeMoveModalProps {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  chainId: number;
+  garden: Address;
+  /** The retired Safe to empty. */
+  safe: Address;
+  target?: PoolWriteTarget;
+  tone?: "garden" | "community";
+  returnFocusRef?: RefObject<HTMLElement | null>;
+}
+
+/** Reads the move and sends the steward's step, mounted only while the dialog is open. */
+export function RewardSafeMoveModal({
+  open,
+  onOpenChange,
+  chainId,
+  garden,
+  safe,
+  target,
+  tone = "garden",
+  returnFocusRef,
+}: RewardSafeMoveModalProps) {
+  const { formatMessage, locale } = useIntl();
+  const sweep = useRewardSafeSweep({ chainId, garden, safe, enabled: open });
+  const [moved, setMoved] = useState<bigint | null>(null);
+
+  const move = async () => {
+    const outcome = await sweep.move();
+    toastRewardSafeMoveOutcome(outcome, { formatMessage, locale, decimals: sweep.decimals });
+    if (outcome.status === "moved") setMoved(outcome.amount);
+    if (outcome.status === "unconfirmed") onOpenChange(false);
+  };
+
+  return (
+    <RewardSafeMoveDialog
+      open={open}
+      onOpenChange={onOpenChange}
+      target={target}
+      tone={tone}
+      returnFocusRef={returnFocusRef}
+      chainId={chainId}
+      from={safe}
+      to={sweep.destination}
+      decimals={sweep.decimals}
+      account={sweep.account}
+      isOnline={sweep.isOnline}
+      read={sweep.read}
+      isReading={sweep.isReading}
+      readFailed={sweep.readFailed}
+      isMoving={sweep.isMoving}
+      step={sweep.step}
+      moved={moved}
+      onMove={() => void move()}
+      onRecheck={sweep.recheck}
+    />
   );
 }

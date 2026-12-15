@@ -22,7 +22,7 @@ import type { PoolWriteTarget } from "./PoolTarget";
 import { formatGdollar, fundingStateMessage, fundingStateVariant } from "./poolFundingPresentation";
 import { formatUsdSummary, poolStatusChip } from "./poolPresentation";
 import { formatUsdcAmount } from "./rewardSafeTopUpPresentation";
-import { RewardSafeMoveModal } from "./RewardSafeMoveModal";
+import { RewardSafeMoveModal } from "./RewardSafeMoveDialog";
 import { RewardSafeTopUpDialog, RewardSafeTopUpModal } from "./RewardSafeTopUpDialog";
 
 export interface PoolStatusCardProps {
