@@ -120,6 +120,19 @@ describe("workable promises", () => {
     );
     expect(promise).toMatchObject({ choices: [], progress: { approved: 5, required: 8 } });
     expect(read(commitmentDetailFixture())?.progress).toBeNull();
+
+    // Work linked and waiting for review counts toward its own requirement only (DL-221): five
+    // works on the first action cover its 4, and leave the second action's 4 at its 1 approved.
+    const linked = (requirementIndex: number) =>
+      ({ requirementIndex, linked: true }) as CommitmentDetail["workAttributions"][number];
+    const covered = read(
+      commitmentDetailFixture({
+        commitment: commitmentFixture({ commitmentType: "DOMAIN_IMPACT" }),
+        requirements: [requirement(0, 5n), requirement(1, 6n)],
+        workAttributions: [0, 0, 0, 0, 0].map(linked),
+      })
+    );
+    expect(covered).toMatchObject({ coveredWorks: 5, progress: { approved: 2, required: 8 } });
   });
 
   it("reads nothing workable on a promise the account has no seat on", () => {
