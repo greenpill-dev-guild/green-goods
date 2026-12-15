@@ -9,10 +9,7 @@ import {
 import type { WalletConnectEvent } from "../../modules/app/authWalletConnectAnalytics";
 import { useTimeout } from "../utils/useTimeout";
 
-export type WalletModalResult = "dismissed" | "wallet-error" | "email" | "email-error";
-
 interface WalletModal {
-  openProviders: (onFinish?: (result: WalletModalResult) => void) => void;
   openWallets: () => void;
   openProfile: () => void;
   close: () => void;
@@ -25,7 +22,7 @@ export const WalletModalContext = createContext<WalletModal | null>(null);
 
 export function useWalletModal() {
   const modal = useContext(WalletModalContext);
-  if (!modal) throw new Error("Wallet actions require OpenfortWalletProvider");
+  if (!modal) throw new Error("Wallet actions require WalletProvider");
   return modal;
 }
 

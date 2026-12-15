@@ -684,7 +684,7 @@ export async function signInApp(app: Page): Promise<void> {
   await skipTermsNotice(app);
 }
 
-/** Both the App and the Hub offer the announced QA wallet in the Openfort sheet. */
+/** Both the App and the Hub offer the announced QA wallet in the Green Goods picker. */
 async function chooseAnnouncedWallet(hub: Page): Promise<void> {
   const chooser = hub.getByRole("dialog").filter({ hasText: /connect wallet/i });
   // By its visible label: the tile's icon repeats the wallet's name as alt text, so the button's
@@ -693,7 +693,7 @@ async function chooseAnnouncedWallet(hub: Page): Promise<void> {
     .getByRole("button")
     .filter({ hasText: new RegExp(`^\\s*${QA_WALLET_NAME}\\s*$`) });
   const named = chooser.getByRole("button", { name: /rabby|rainbow|metamask|coinbase/i });
-  await expect(qaWallet.or(named).first(), "the Openfort wallet chooser").toBeVisible({
+  await expect(qaWallet.or(named).first(), "the Green Goods wallet chooser").toBeVisible({
     timeout: 30_000,
   });
   // The named tiles can draw a moment before an announced wallet's, so give the QA tile its own wait.
@@ -706,7 +706,7 @@ async function chooseAnnouncedWallet(hub: Page): Promise<void> {
       .map((text) => text.trim())
       .filter(Boolean);
     throw new Error(
-      `The Openfort wallet chooser does not offer the browser's wallet (${QA_WALLET_NAME}, announced over EIP-6963); it offers ${offered.join(", ")}`
+      `The Green Goods wallet chooser does not offer the browser's wallet (${QA_WALLET_NAME}, announced over EIP-6963); it offers ${offered.join(", ")}`
     );
   }
   await qaWallet.click();
@@ -721,16 +721,7 @@ export async function connectHubWallet(hub: Page): Promise<void> {
     .first();
   await expect(connect, "the Hub asks to connect before sign-in").toBeVisible({ timeout: 45_000 });
   const walletButton = hub.getByRole("button", { name: /connect wallet|sign in with a wallet/i });
-  const openfort = hub.getByTestId("other-ways-button");
-  await expect(walletButton.or(openfort).first(), "the sign-in button").toBeVisible({
-    timeout: 45_000,
-  });
-  if (await walletButton.first().isVisible()) await signInWithWallet(hub, walletButton);
-  else {
-    await openfort.click();
-    await hub.getByRole("button", { name: /^connect your wallet$/i }).click({ timeout: 30_000 });
-    await chooseAnnouncedWallet(hub);
-  }
+  await signInWithWallet(hub, walletButton);
   await expect(connect, "the Hub signed in").toBeHidden({ timeout: 30_000 });
 }
 

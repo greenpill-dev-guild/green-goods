@@ -129,7 +129,7 @@ The entry files are the source of truth; current shape:
 
 **Admin** (`packages/admin/src/components/Boot/AdminRoot.tsx`):
 ```
-QueryPersistenceProvider > ErrorBoundary > OpenfortWalletProvider
+QueryPersistenceProvider > ErrorBoundary > WalletProvider
   > AuthGate (DevAuthProvider when dev `?mockAuth=`, else AuthProvider)
   > AppProvider > RouterProvider
 ```
@@ -141,11 +141,11 @@ PublicRecoveryViews | AppRecoveryViews > HelmetProvider > AppErrorBoundary > App
 ```
 The recovery views stay outermost: every boundary, the outermost included, reads its error screens
 from them, and each entry hands over only its own so neither bundle carries the other's.
-Client routes load `OpenfortWalletProvider` through `routes/WalletRuntimeProviders.tsx` or
+Client routes load `WalletProvider` through `routes/WalletRuntimeProviders.tsx` or
 `components/Public/PublicWalletRuntimeProviders.tsx` only where a wallet is needed.
 
 Key constraints:
-- `OpenfortWalletProvider` owns `WagmiProvider` and `AuthGate`. Keep both inside it.
+- `WalletProvider` owns `WagmiProvider` and `AuthGate`. Keep both inside it.
 - `JobQueueProvider` and `WorkProvider` go at route/view level, not app root
 
 ## Utility Hooks Reference

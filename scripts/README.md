@@ -471,7 +471,6 @@ workflow does not merge PRs or change required checks.
 | `fix-multiformats.js` | `npm`/`bun` postinstall | Patches `multiformats/basics`, `uint8arrays`, and walletconnect bundles to keep the Node CJS resolver happy in vitest workers; also synchronizes `.bun/react@*` cache slots with the override-pinned root React version |
 
 ### `lib/`
-- `walletconnect-no-modal.ts` keeps WalletConnect’s optional picker out of the Client and Hub builds so Openfort owns the wallet sheet.
 - `command-runner.mjs` — shared option parsing, repository paths, and cancellable subprocess execution for the browser, QA, and package command dispatchers.
 - `ipfs-hybrid.ts` — Pinata client helpers used by `ops/ipfs-repin.ts` and `ops/upload-action-images.ts`.
 - `dev-shared.js` — shared dev-script helpers, including tool/version probes, Bun-to-Node re-exec with the repo's Node 22 toolchain, loopback URL probes for local smoke checks, and the git isolation helpers: `fixtureGitEnvironment()` for any test that builds a throwaway repository (`cwd` alone does not isolate git under a hook), plus the shared-config leak checks `ci-local.js` runs.
@@ -486,6 +485,7 @@ workflow does not merge PRs or change required checks.
 ### `data/`
 - `validation-policy.json` — versioned check catalog, hard overrides, timing budgets, surface impact, and workflow routing consumed by the shared validation selector.
 - `plan-hub-validation-receipt-debt.json` — exact owner- and expiry-bound burn-down baseline for pre-policy terminal lanes missing structured Validation Receipts; consumed by `harness/plan-hub.mjs`.
+- `plan-hub-eval-evidence-debt.json`: exact owner- and expiry-bound burn-down baseline for active-hub lanes marked `passed` or `completed` whose `eval.md` acceptance checks lack evidence; consumed by `harness/plan-hub.mjs`.
 - `design-token-usage-baseline.tsv` — audited baseline of legacy token references; consumed by `design/check-tokens.sh`.
 - `css-custom-property-baseline.tsv` — audited baseline of unresolved legacy CSS custom properties; consumed by `design/check-css-custom-properties.mjs`.
 - `bundle-budget.json`: measured total JavaScript and CSS bytes of the Client and Admin builds, with the growth margin; consumed by `quality/check-bundle-budget.mjs`.

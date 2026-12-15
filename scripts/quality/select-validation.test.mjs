@@ -430,7 +430,7 @@ test("workspace checkpoint keeps repository-wide format and lint commands", () =
   assert.equal(plan.checks.find((check) => check.id === "lint").command, "bun run lint");
 });
 
-test("lane lint preserves workspace ownership instead of widening Oxlint to scripts", () => {
+test("lane lint gives scripts the root lint's unused-binding pass, not the full rule set", () => {
   const plan = selectValidation({
     intent: "checkpoint",
     checkpointScope: "lane",
@@ -439,19 +439,38 @@ test("lane lint preserves workspace ownership instead of widening Oxlint to scri
 
   assert.equal(
     plan.checks.find((check) => check.id === "lint").command,
-    "bunx @biomejs/biome lint --no-errors-on-unmatched 'scripts/quality/select-validation.mjs'",
+    "bun --bun run oxlint -A all -W no-unused-vars 'scripts/quality/select-validation.mjs' --deny-warnings",
   );
 });
 
-test("QA lint preserves workspace ownership instead of widening Oxlint to scripts", () => {
+test("push lint gives a changed .mts script the unused-binding pass", () => {
   const plan = selectValidation({
-    intent: "qa",
-    changedPaths: ["scripts/quality/select-validation.mjs"],
+    intent: "push",
+    changedPaths: ["scripts/lib/env-parity.d.mts"],
   });
 
   assert.equal(
     plan.checks.find((check) => check.id === "lint").command,
-    "bunx @biomejs/biome lint --no-errors-on-unmatched 'scripts/quality/select-validation.mjs'",
+    "bun --bun run oxlint -A all -W no-unused-vars 'scripts/lib/env-parity.d.mts' --deny-warnings",
+  );
+});
+
+test("push lint runs both root lint passes on a mixed change and keeps the root lint's ignore", () => {
+  const plan = selectValidation({
+    intent: "push",
+    changedPaths: [
+      "packages/client/src/components/Panel.tsx",
+      "docs/src/components/Hero.tsx",
+      "packages/client/scripts/check-bundle.mjs",
+      "scripts/lib/browser-minimum-gate.js",
+      "scripts/README.md",
+    ],
+  });
+
+  assert.equal(
+    plan.checks.find((check) => check.id === "lint").command,
+    "bun --bun run oxlint 'packages/client/src/components/Panel.tsx' --deny-warnings && " +
+      "bun --bun run oxlint -A all -W no-unused-vars 'docs/src/components/Hero.tsx' 'packages/client/scripts/check-bundle.mjs' --deny-warnings",
   );
 });
 
