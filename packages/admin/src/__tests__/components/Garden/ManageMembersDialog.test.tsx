@@ -81,6 +81,14 @@ vi.mock("@green-goods/shared/hooks/garden/useGardenMemberContributions", () => (
   useGardenMemberContributions: vi.fn(() => ({ canView: false, byAccount: {} })),
 }));
 
+// Members' emails come from the agent through the steward read grant; this view keeps none here.
+vi.mock("@green-goods/shared/hooks/garden/useGardenJoinRequests", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  useGardenMemberEmails: () => ({ emails: {}, isLoading: false, isError: false }),
+  useMemberEmailAccount: () => ({ resolveEmail: vi.fn(), isResolving: false, reset: vi.fn() }),
+  useMemberEmailNotices: () => vi.fn(async () => undefined),
+}));
+
 vi.mock("@green-goods/shared/hooks/garden/useGardenMemberHistory", () => ({
   useGardenMemberHistory: () => ({ members: [], isLoading: false, isError: false }),
 }));

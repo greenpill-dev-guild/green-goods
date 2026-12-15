@@ -262,7 +262,7 @@ waiting period on fresh construction or initial configuration.
 | `doctor.js` | `bun run dev:health -- <mode>` | Non-mutating readiness check (ports, tools, env, profiles), including warning-only personal skill availability and effective worktree pre-push chain diagnostics |
 | `env-sync.js` | `bun run env:sync` | Run `op inject` against `env.schema` to materialize `.env`; refuses a schema the inject step would trip on |
 | `env-check.js` | `bun run env:check`, called from `doctor.js` | Validate `.env` has every key `env.schema` marks `@required-in` the profile (`dev` by default), non-empty |
-| `openfort-keys.mjs` | `bun run openfort:keys` (a person runs it in their own terminal) | Store the Openfort keys for email sign-in: hidden prompts, then the "Green Goods" 1Password vault, `env:sync` for the root `.env`, the two public keys on the App and Hub Vercel projects (production and staging), and all four staged on the Fly agent. Never prints a value; values travel only through stdin and request bodies |
+| `openfort-keys.mjs` | `bun run openfort:keys` (a person runs it in their own terminal) | Store the Openfort keys for email sign-in: hidden prompts, then the "Green Goods" 1Password vault, `env:sync` for the root `.env`, the two public keys on the App and Hub Vercel projects (production and staging), and all five staged on the Fly agent, the project secret key among them. Never prints a value; values travel only through stdin and request bodies |
 | `node-cli.js` | `packages/client dev`, `packages/admin dev`, `packages/shared storybook`, `docs dev` | Run local JS dev CLIs under real system Node instead of Bun's injected `node` shim |
 | `remove-public-sourcemaps.js` | `packages/client build`, `packages/admin build` | Remove emitted `.map` files after Sentry upload so Vercel does not publish browser source maps |
 | `stack.js` | `bun run dev -- <mode>`, `bun run dev -- stop` | Start/stop PM2 groups; default local services against live Arbitrum, explicit fork mode, optional full browser tools, Docker preflight, early exit detection, automatic QA smoke, and polling-backed client HMR (`VITE_USE_POLLING=false` opts out) |
@@ -485,7 +485,6 @@ workflow does not merge PRs or change required checks.
 | `fix-multiformats.js` | `npm`/`bun` postinstall | Patches `multiformats/basics`, `uint8arrays`, and walletconnect bundles to keep the Node CJS resolver happy in vitest workers; also synchronizes `.bun/react@*` cache slots with the override-pinned root React version |
 
 ### `lib/`
-- `walletconnect-no-modal.ts` keeps WalletConnect’s optional picker out of the Client and Hub builds so Openfort owns the wallet sheet.
 - `command-runner.mjs` — shared option parsing, repository paths, and cancellable subprocess execution for the browser, QA, and package command dispatchers.
 - `ipfs-hybrid.ts` — Pinata client helpers used by `ops/ipfs-repin.ts` and `ops/upload-action-images.ts`.
 - `dev-shared.js` — shared dev-script helpers, including tool/version probes, Bun-to-Node re-exec with the repo's Node 22 toolchain, loopback URL probes for local smoke checks, and the git isolation helpers: `fixtureGitEnvironment()` for any test that builds a throwaway repository (`cwd` alone does not isolate git under a hook), plus the shared-config leak checks `ci-local.js` runs.

@@ -1,7 +1,7 @@
 import { useAuthState } from "@green-goods/shared/hooks/auth/useAuth";
 import { APP_DESCRIPTION } from "@green-goods/shared/config/app";
 import { useApp } from "@green-goods/shared/providers/App";
-import { OpenfortWalletProvider } from "@green-goods/shared/providers/OpenfortWalletProvider";
+import { WalletProvider } from "@green-goods/shared/providers/WalletProvider";
 import { type ReactNode, useEffect } from "react";
 import { createPwaRoutingConfig } from "@/config/pwaRouting";
 import { WalletRuntimeEffects } from "./WalletRuntimeEffects";
@@ -51,10 +51,10 @@ export default function WalletRuntimeProviders({
   };
   const projectId = import.meta.env.VITE_WALLETCONNECT_PROJECT_ID;
   return (
-    <OpenfortWalletProvider projectId={projectId} metadata={metadata}>
+    <WalletProvider projectId={projectId} metadata={metadata}>
       <PwaStartupReadySignal />
       <WalletRuntimeEffects analyticsIdentity={analyticsIdentity} />
       {children}
-    </OpenfortWalletProvider>
+    </WalletProvider>
   );
 }

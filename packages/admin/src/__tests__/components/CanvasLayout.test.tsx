@@ -15,7 +15,6 @@ import type { Address, Garden } from "@green-goods/shared/types/domain";
 
 vi.mock("@green-goods/shared/hooks/auth/useWalletModalOpen", () => ({
   useWalletModalOpen: () => false,
-  useWalletModal: () => ({ openProviders: vi.fn() }),
 }));
 
 vi.mock("@/components/Layout/StewardAccessRequest", () => ({

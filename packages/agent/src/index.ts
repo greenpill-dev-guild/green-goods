@@ -76,6 +76,14 @@ import {
   createSqlitePasskeyDirectoryStore,
 } from "./services/passkey-directory-adapters";
 import { PASSKEY_RP_ID, PASSKEY_RP_NAME } from "@green-goods/shared/public-contracts";
+import {
+  createMemberEmailAccounts,
+  createOpenfortKernelAddressDeriver,
+  readMemberEmailAccountsConfig,
+} from "./services/member-email-accounts";
+import { createMemberEmailCipher } from "./services/member-emails";
+import { createResendMemberNoticeSender } from "./services/member-email-notice";
+import { createGardenRoleChainReader } from "./services/garden-roles-chain";
 
 async function main(): Promise<void> {
   const config = getConfig();
@@ -161,6 +169,27 @@ async function main(): Promise<void> {
     ? createSqliteGardenJoinRequestStore(joinRequestCipher)
     : undefined;
   const agentRpcUrl = agentRpc.url;
+
+  // Adding members by email needs the record key, the four Openfort values and join requests'
+  // steward grants; the notice also needs Resend. Missing pieces are logged by name, never value.
+  // A malformed key stops startup, as the other record keys do.
+  const memberEmailCipher = config.memberEmailsEncryptionKey
+    ? createMemberEmailCipher(config.memberEmailsEncryptionKey)
+    : undefined;
+  const memberEmailAccountsConfig = readMemberEmailAccountsConfig();
+  const memberEmailNotices = createResendMemberNoticeSender({
+    apiKey: config.resendApiKey,
+    from: config.memberNoticeFrom,
+  });
+  const memberEmailMissing = [
+    ...(config.joinRequestsEnabled ? [] : ["JOIN_REQUESTS_ENABLED"]),
+    ...(memberEmailCipher ? [] : ["MEMBER_EMAILS_ENCRYPTION_KEY"]),
+    ...memberEmailAccountsConfig.missing,
+    ...(memberEmailNotices ? [] : ["RESEND_API_KEY or MEMBER_NOTICE_FROM"]),
+  ];
+  if (memberEmailMissing.length > 0) {
+    logger.info({ missing: memberEmailMissing }, "Adding members by email is not fully configured");
+  }
 
   const trustedProxy = {
     hops: config.trustedProxyHops,
@@ -264,6 +293,18 @@ async function main(): Promise<void> {
       allowLocalDevelopment: config.isDevelopment,
     }),
     openfortRecovery,
+    memberEmailStore: memberEmailCipher ? getDB().memberEmailStore(memberEmailCipher) : undefined,
+    memberEmailAccounts: memberEmailAccountsConfig.config
+      ? createMemberEmailAccounts({
+          config: memberEmailAccountsConfig.config,
+          deriveKernelAddress: createOpenfortKernelAddressDeriver(config.chain, agentRpcUrl),
+        })
+      : undefined,
+    memberEmailChainReader: createGardenRoleChainReader({
+      chain: config.chain,
+      rpcUrl: agentRpcUrl,
+    }),
+    memberEmailNotices,
     gardenJoinRequestsEnabled: config.joinRequestsEnabled,
     gardenJoinRequestStore,
     ...(config.joinRequestsEnabled

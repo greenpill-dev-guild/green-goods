@@ -4,12 +4,12 @@
  * Store the Openfort keys for email sign-in everywhere they are read.
  *
  * Run it yourself, in your own terminal: it asks for each value with hidden input and never
- * prints one. The prompts name the Openfort dashboard's sections; the Project secret key is not
- * used. In order it
+ * prints one. The prompts name the Openfort dashboard's sections. The Project secret key is the
+ * agent's alone: it sets up the wallet of someone a steward adds by email. In order it
  *   1. saves each value to the "Green Goods" 1Password vault (the item env.schema references),
  *   2. runs `bun run env:sync`, which writes the root .env from env.schema,
  *   3. sets the two public keys on the App and Hub Vercel projects (production and staging),
- *   4. stages all four on the Fly agent app; they take effect at its next deploy.
+ *   4. stages all five on the Fly agent app; they take effect at its next deploy.
  *
  * Values travel only through stdin and request bodies, never as command-line arguments.
  *
@@ -49,6 +49,13 @@ export const OPENFORT_KEYS = [
     prompt: "Embedded wallet keys > Publishable key",
     public: true,
     vercel: true,
+    fly: true,
+  },
+  {
+    name: "OPENFORT_SECRET_KEY",
+    prompt: "Project keys > Secret key (sk_...)",
+    public: false,
+    vercel: false,
     fly: true,
   },
   {

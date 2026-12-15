@@ -1,6 +1,7 @@
 import { Database } from "bun:sqlite";
 import { initVoucherAwardSchema } from "./voucher-awards";
 import { initServiceIssuerDeskSchema } from "./service-issuer-desk";
+import { initMemberEmailSchema } from "./member-emails";
 
 /**
  * A directory entry. One account, its exact ID string with its key, holds one name: Kernel hashes
@@ -21,6 +22,7 @@ const PASSKEY_CREDENTIAL_COLUMNS = `
 export function initSchema(db: Database): void {
   initVoucherAwardSchema(db);
   initServiceIssuerDeskSchema(db);
+  initMemberEmailSchema(db);
   db.run(`
     CREATE TABLE IF NOT EXISTS commitment_metadata_backups (
       cid TEXT PRIMARY KEY NOT NULL,

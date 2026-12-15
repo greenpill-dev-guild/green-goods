@@ -20,6 +20,8 @@ interface AddMembersRunInput {
   /** Present when a list can go under fewer signatures now. */
   addBatch?: (rows: readonly StagedMember[], onLanded: OnLanded) => Promise<AddMembersOutcome>;
   onLanded: OnLanded;
+  /** The landed rows a steward added by email, so each person can hear they were added. */
+  onLandedByEmail?: (rows: readonly Pick<StagedMember, "address" | "role">[]) => void;
   /** Read before each one-at-a-time signature: once false, the rows not yet tried stay listed. */
   live?: () => boolean;
 }
@@ -67,11 +69,21 @@ export async function runAddMembers({
   rows: staged,
   addOne,
   addBatch,
-  onLanded,
+  onLanded: reportLanded,
+  onLandedByEmail,
   live = () => true,
 }: AddMembersRunInput): Promise<AddMembersRun> {
-  // Each attempt starts clean: a reason from the last one says nothing about this one.
-  const rows = staged.map(({ address, role }): StagedMember => ({ address, role }));
+  // Each attempt starts clean: a reason from the last one says nothing about this one. The email a
+  // person was added by stays, so a row that has to be sent again still reads and notifies by it.
+  const rows = staged.map(
+    ({ address, role, email }): StagedMember => ({ address, role, ...(email ? { email } : {}) })
+  );
+  const byEmail = new Set(rows.filter((row) => row.email).map(memberRowKey));
+  const onLanded: OnLanded = (landed) => {
+    reportLanded(landed);
+    const added = landed.filter((row) => byEmail.has(memberRowKey(row)));
+    if (added.length > 0) onLandedByEmail?.(added.map(({ address, role }) => ({ address, role })));
+  };
   if (!addBatch) {
     const { failed, thrown } = await addOneAtATime(rows, addOne, onLanded, live);
     return { remaining: failed, failedCount: failed.length, thrown, needsMoreSignatures: false };

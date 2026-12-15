@@ -83,6 +83,8 @@ interface ManageRolesPersonRowProps {
   person: MemberPerson;
   chainId: number;
   isViewer: boolean;
+  /** The email this garden's stewards may see, under the name. */
+  email?: string;
   /** The person's roles this viewer cannot remove, and why. */
   blocked: ReadonlyMap<GardenRole, GardenRoleRemovalBlock>;
   /** The person's roles picked for removal. */
@@ -110,6 +112,7 @@ export function ManageRolesPersonRow({
   person,
   chainId,
   isViewer,
+  email,
   blocked,
   selected,
   onToggle,
@@ -172,6 +175,11 @@ export function ManageRolesPersonRow({
               </span>
               {isViewer ? <YouTag /> : null}
             </p>
+            {email ? (
+              <p className="truncate type-body text-text-sub" title={email}>
+                {email}
+              </p>
+            ) : null}
             <MemberIdentity address={person.address} showName={false} />
             <GardenMembershipDates
               history={history}

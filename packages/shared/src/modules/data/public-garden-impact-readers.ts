@@ -1,15 +1,11 @@
 import { Domain } from "../../types/domain";
 import { DOMAIN_ACTION_DOMAIN } from "../../utils/domain";
-import {
-  getPublicGardenImpactChainConfig,
-  isPublicGardenImpactChainSupported,
-} from "../../config/blockchain";
+import { isPublicGardenImpactChainSupported } from "../../config/blockchain";
 import { getChain } from "../../config/chains";
-import type { Address } from "../../public-contracts/core";
 import type { PublicGardenImpactDomain } from "../../public-contracts/garden-impact";
 import { getRpcUrl } from "../../utils/blockchain/chain-registry";
-import { isUnansweredContractRead } from "../../utils/blockchain/contract-reads";
-import { createPublicClient, getAddress, http } from "viem";
+import { createPublicClient, http } from "viem";
+import { type GardenAccountChainReader, isGreenGoodsGardenAccount } from "./garden-account-proof";
 import { createEasClient, greenGoodsIndexer, type GraphQLReader } from "./graphql-client";
 import { createPublicGardenImpactEasReaders } from "./public-garden-impact-eas-readers";
 import {
@@ -45,27 +41,9 @@ interface ReaderDependencies {
   createChainReader?: (chainId: number, signal?: AbortSignal) => PublicGardenImpactChainReader;
 }
 
-interface PublicGardenImpactChainReader {
-  readContract(input: {
-    address: Address;
-    abi: readonly unknown[];
-    functionName: string;
-    args?: readonly unknown[];
-  }): Promise<unknown>;
-}
+type PublicGardenImpactChainReader = GardenAccountChainReader;
 
 const GARDEN_ACCOUNT_IDENTITY_ABI = [
-  {
-    type: "function",
-    name: "token",
-    stateMutability: "view",
-    inputs: [],
-    outputs: [
-      { name: "chainId", type: "uint256" },
-      { name: "tokenContract", type: "address" },
-      { name: "tokenId", type: "uint256" },
-    ],
-  },
   {
     type: "function",
     name: "name",
@@ -81,35 +59,6 @@ const GARDEN_ACCOUNT_IDENTITY_ABI = [
     outputs: [{ name: "", type: "string" }],
   },
 ] as const;
-
-const GARDEN_TOKEN_MEMBERSHIP_ABI = [
-  {
-    type: "function",
-    name: "isGardenAccount",
-    stateMutability: "view",
-    inputs: [{ name: "gardenAccount", type: "address" }],
-    outputs: [{ name: "", type: "bool" }],
-  },
-] as const;
-
-const TOKENBOUND_REGISTRY_ABI = [
-  {
-    type: "function",
-    name: "account",
-    stateMutability: "view",
-    inputs: [
-      { name: "implementation", type: "address" },
-      { name: "salt", type: "bytes32" },
-      { name: "chainId", type: "uint256" },
-      { name: "tokenContract", type: "address" },
-      { name: "tokenId", type: "uint256" },
-    ],
-    outputs: [{ name: "account", type: "address" }],
-  },
-] as const;
-
-const GARDEN_ACCOUNT_SALT =
-  "0x6551655165516551655165516551655165516551655165516551655165516551" as const;
 
 function defaultChainReader(chainId: number, signal?: AbortSignal): PublicGardenImpactChainReader {
   return createPublicClient({
@@ -138,64 +87,15 @@ export function createPublicGardenImpactReaders(
       signal
     ): Promise<PublicGardenImpactGardenRecord | null> {
       assertPublicGardenImpactChain(chainId, "works");
-      const config = getPublicGardenImpactChainConfig(chainId);
-      if (!config || !isPublicGardenImpactChainSupported(chainId)) {
+      // A supported chain has a deployment, so the proof below has its GardenToken to compare.
+      if (!isPublicGardenImpactChainSupported(chainId)) {
         throw new PublicGardenImpactSourceError("works", "unsupported_chain");
       }
       try {
         signal?.throwIfAborted();
         const chainReader =
           deps.createChainReader?.(chainId, signal) ?? defaultChainReader(chainId, signal);
-        let token: unknown;
-        try {
-          token = await chainReader.readContract({
-            address: gardenAddress,
-            abi: GARDEN_ACCOUNT_IDENTITY_ABI,
-            functionName: "token",
-          });
-        } catch (error) {
-          if (isUnansweredContractRead(error)) return null;
-          throw error;
-        }
-        if (!Array.isArray(token) || token.length !== 3)
-          throw new Error("Invalid Garden token tuple");
-        const tokenChainId = BigInt(token[0] as bigint | number | string);
-        const tokenContract = getAddress(String(token[1]));
-        const tokenId = BigInt(token[2] as bigint | number | string);
-        if (
-          tokenChainId !== BigInt(chainId) ||
-          tokenContract.toLowerCase() !== config.gardenToken.toLowerCase()
-        ) {
-          return null;
-        }
-        let isGarden: boolean;
-        try {
-          isGarden = (await chainReader.readContract({
-            address: tokenContract as Address,
-            abi: GARDEN_TOKEN_MEMBERSHIP_ABI,
-            functionName: "isGardenAccount",
-            args: [gardenAddress],
-          })) as boolean;
-        } catch (error) {
-          if (!isUnansweredContractRead(error)) throw error;
-          // A token from before upgradeable accounts has no such read, and all its gardens derive
-          // from the one implementation.
-          const expectedAccount = await chainReader.readContract({
-            address: getAddress(config.tokenboundRegistry) as Address,
-            abi: TOKENBOUND_REGISTRY_ABI,
-            functionName: "account",
-            args: [
-              getAddress(config.gardenAccountImpl),
-              GARDEN_ACCOUNT_SALT,
-              tokenChainId,
-              tokenContract,
-              tokenId,
-            ],
-          });
-          isGarden =
-            getAddress(String(expectedAccount)).toLowerCase() === gardenAddress.toLowerCase();
-        }
-        if (!isGarden) return null;
+        if (!(await isGreenGoodsGardenAccount(chainReader, chainId, gardenAddress))) return null;
         const [name, location] = await Promise.all([
           chainReader.readContract({
             address: gardenAddress,

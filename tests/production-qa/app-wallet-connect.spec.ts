@@ -40,7 +40,7 @@ test("QA-APP-WALLET-CONNECT Observe the wallet requests that reach Home", async 
 });
 
 test.describe("Wallet chooser cancellation", () => {
-  // The Openfort picker lists four supported wallets. Simulate the EIP-6963
+  // The Green Goods picker lists four supported wallets. Simulate the EIP-6963
   // identity of an installed one while retaining the read-only QA provider.
   const rabby = { name: "Rabby Wallet", rdns: "io.rabby" };
   test.use({ identity: "gardener", walletListing: rabby });

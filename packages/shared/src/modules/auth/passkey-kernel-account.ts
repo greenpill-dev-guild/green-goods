@@ -9,6 +9,10 @@ import {
   type PasskeyAccountProfileId,
 } from "./account-profile";
 export { supportsPasskeyAccountProfile } from "./account-profile";
+// The agent works out an email account's address with the same recipe sign-in uses, so the
+// account it sets up for someone a steward adds by email is the one they later sign in to. It
+// reaches the browser-free recipe through this declared leaf rather than a new export.
+export { createOpenfortKernelAccount } from "./openfort-kernel-account";
 import { getPasskeyRequestIds, type PasskeyCredential } from "./passkey-credential-storage";
 
 type PublicCredential = Pick<PasskeyCredential, "id" | "signingId" | "publicKey">;
