@@ -160,6 +160,7 @@
         "packages/shared/src/modules/agent-reporting/permission-management.ts",
         "packages/shared/src/modules/assessment/create-assessment-command.ts",
         "packages/shared/src/modules/auth/**",
+        "packages/shared/src/modules/commitment-pooling/confirm-send.ts",
         "packages/shared/src/modules/commitment-pooling/confirmer-edit.ts",
         "packages/shared/src/modules/commitment-pooling/copy-edit-send.ts",
         "packages/shared/src/modules/commitment-pooling/creation-send.ts",

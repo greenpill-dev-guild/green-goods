@@ -11,6 +11,7 @@ import {
   toConfirmFixture,
 } from "@green-goods/shared/__tests__/test-utils/commitment-pooling-fixtures";
 import { reviewConfirmQueueControllerFixture } from "@green-goods/shared/__tests__/test-utils/controller-fixtures";
+import { toastService } from "@green-goods/shared/components/Toast/toast.service";
 import type { CommitmentReadModel } from "@green-goods/shared/modules/commitment-pooling/types-core";
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -27,6 +28,10 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("@green-goods/shared/hooks/admin-ui/pool/useReviewConfirmQueueController", () => ({
   useReviewConfirmQueueController: () => mocks.queue!,
+}));
+
+vi.mock("@green-goods/shared/components/Toast/toast.service", () => ({
+  toastService: { error: vi.fn() },
 }));
 
 // The review dialog names the pool through the gardens list and the protocol
@@ -133,6 +138,7 @@ function queue(
     rows: [],
     acts: {
       confirm: vi.fn().mockResolvedValue("job"),
+      confirmMany: vi.fn().mockResolvedValue([]),
       notYet: vi.fn().mockResolvedValue("0x1"),
     },
     ...overrides,
@@ -278,7 +284,7 @@ describe("ReviewConfirmQueue (W13)", () => {
     expect(
       within(screen.getByTestId("review-confirm-11")).getByText("No longer waiting")
     ).toBeInTheDocument();
-    // Copies are confirmed one by one: nothing confirms them all at once.
+    // Each copy is its own confirmation: nothing confirms a whole group at once.
     expect(screen.queryByRole("button", { name: /confirm all/i })).not.toBeInTheDocument();
   });
 
@@ -471,6 +477,163 @@ describe("ReviewConfirmQueue (W13)", () => {
     expect(
       within(screen.getByTestId("review-confirm-11")).queryByRole("button", { name: /not yet/i })
     ).not.toBeInTheDocument();
+  });
+
+  it("ticks only ordinary and own rows still waiting, and says the signatures before anything is sent", async () => {
+    mocks.queue = queue({
+      rows: [
+        row(),
+        row({
+          commitment: commitment({ id: "42161-10", commitmentId: 10n, confirmationCount: 0 }),
+          eligibility: "OWN",
+          title: "Survey the wetland",
+        }),
+        row({
+          commitment: commitment({ id: "42161-11", commitmentId: 11n }),
+          eligibility: "POOL_FALLBACK",
+          title: "Mulch the orchard",
+        }),
+        row({
+          commitment: commitment({ id: "42161-12", commitmentId: 12n }),
+          state: { status: "confirmed", at: Date.parse("2026-09-30T15:42:00Z") },
+          title: "Water the seedlings",
+        }),
+      ],
+    });
+    renderQueue();
+    // A fallback keeps its reasoned flow, and a decided row has nothing left to tick.
+    expect(screen.getAllByRole("checkbox")).toHaveLength(2);
+    expect(screen.queryByRole("button", { name: /^confirm \d+ kept…$/i })).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("checkbox", { name: "Prune the north beds" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Survey the wetland" }));
+    const bar = screen.getByRole("region", { name: /promises to confirm together/i });
+    expect(bar).toHaveTextContent("2 promises to confirm");
+    expect(bar).toHaveTextContent("1 signature");
+
+    fireEvent.click(within(bar).getByRole("button", { name: /^confirm 2 kept…$/i }));
+    const acts = mocks.queue!.acts;
+    expect(acts.confirmMany).not.toHaveBeenCalled();
+    const review = screen.getByRole("dialog", { name: /confirm 2 promises kept/i });
+    expect(review).toHaveTextContent("Prune the north beds");
+    expect(review).toHaveTextContent("Survey the wetland");
+    expect(review).not.toHaveTextContent("Mulch the orchard");
+    expect(review).toHaveTextContent(/cannot be taken back/i);
+    // One of two already landed for the first, so it closes; the second is the first of two.
+    expect(review).toHaveTextContent("Closes as kept");
+    expect(review).toHaveTextContent("Confirmation 1 of 2");
+    expect(review).toHaveTextContent("Your wallet will ask you once, for all 2.");
+
+    fireEvent.click(within(review).getByRole("button", { name: /^confirm 2 kept$/i }));
+    await waitFor(() => expect(acts.confirmMany).toHaveBeenCalledTimes(1));
+    expect(
+      vi.mocked(acts.confirmMany).mock.calls[0]![0].map((entry) => entry.commitment.commitmentId)
+    ).toEqual([9n, 10n]);
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog", { name: /promises kept/i })).not.toBeInTheDocument()
+    );
+  });
+
+  it("ticks a promise listed under two gardens once, and confirms it once", async () => {
+    mocks.queue = queue({ rows: [row(), row({ garden: GARDEN_B, gardenName: "Aiyeloja" })] });
+    renderQueue();
+    const [first, second] = screen.getAllByRole("checkbox");
+    fireEvent.click(first!);
+    expect(second).toBeChecked();
+    const bar = screen.getByRole("region", { name: /promises to confirm together/i });
+    expect(bar).toHaveTextContent("1 promise to confirm");
+
+    fireEvent.click(within(bar).getByRole("button", { name: /^confirm 1 kept…$/i }));
+    const review = screen.getByRole("dialog", { name: /confirm 1 promise kept/i });
+    expect(within(review).getAllByText("Prune the north beds")).toHaveLength(1);
+  });
+
+  it("keeps a promise that wasn't confirmed ticked, and says the next try asks once for each", async () => {
+    mocks.queue = queue({
+      rows: [row(), row({ commitment: commitment({ id: "42161-10", commitmentId: 10n }) })],
+      acts: {
+        confirm: vi.fn().mockResolvedValue("job"),
+        notYet: vi.fn().mockResolvedValue("0x1"),
+        confirmMany: vi.fn().mockResolvedValue([
+          // The bundle itself was refused, so the next try asks once for each.
+          {
+            commitmentId: 9n,
+            status: "not-sent",
+            miss: "refused",
+            txHash: null,
+            jobId: null,
+            bundled: true,
+          },
+          {
+            commitmentId: 10n,
+            status: "not-sent",
+            miss: "refused",
+            txHash: null,
+            jobId: null,
+            bundled: true,
+          },
+        ]),
+      },
+    });
+    renderQueue();
+    for (const box of screen.getAllByRole("checkbox")) fireEvent.click(box);
+    const bar = screen.getByRole("region", { name: /promises to confirm together/i });
+    fireEvent.click(within(bar).getByRole("button", { name: /^confirm 2 kept…$/i }));
+    fireEvent.click(
+      within(screen.getByRole("dialog", { name: /confirm 2 promises kept/i })).getByRole("button", {
+        name: /^confirm 2 kept$/i,
+      })
+    );
+
+    expect(
+      await within(bar).findByText(
+        "2 promises aren’t confirmed yet. They’re still ticked, so you can try again. They couldn’t go in one signature, so the next try asks once for each."
+      )
+    ).toBeInTheDocument();
+    expect(screen.getAllByRole("checkbox").every((box) => (box as HTMLInputElement).checked)).toBe(
+      true
+    );
+  });
+
+  it("tells the steward when a press of several can't start, and keeps the ticks", async () => {
+    mocks.queue = queue({
+      rows: [row(), row({ commitment: commitment({ id: "42161-10", commitmentId: 10n }) })],
+      acts: {
+        confirm: vi.fn().mockResolvedValue("job"),
+        notYet: vi.fn().mockResolvedValue("0x1"),
+        confirmMany: vi.fn().mockRejectedValue(new Error("queue unavailable")),
+      },
+    });
+    renderQueue();
+    for (const box of screen.getAllByRole("checkbox")) fireEvent.click(box);
+    const bar = screen.getByRole("region", { name: /promises to confirm together/i });
+    fireEvent.click(within(bar).getByRole("button", { name: /^confirm 2 kept…$/i }));
+    fireEvent.click(
+      within(screen.getByRole("dialog", { name: /confirm 2 promises kept/i })).getByRole("button", {
+        name: /^confirm 2 kept$/i,
+      })
+    );
+
+    await waitFor(() =>
+      expect(toastService.error).toHaveBeenCalledWith(
+        expect.objectContaining({ title: "Confirmations stopped" })
+      )
+    );
+    expect(screen.getAllByRole("checkbox").every((box) => (box as HTMLInputElement).checked)).toBe(
+      true
+    );
+  });
+
+  it("says which signature the wallet is on while several are confirming, and holds every act", () => {
+    mocks.queue = queue({
+      rows: [row()],
+      isConfirmingSeveral: true,
+      severalProgress: { step: 2, total: 3 },
+    });
+    renderQueue();
+    expect(screen.getByRole("checkbox", { name: "Prune the north beds" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: /^confirm kept…$/i })).toBeDisabled();
+    expect(screen.getByRole("button", { name: /not yet/i })).toBeDisabled();
   });
 
   it("retries the confirmation reads from the read-error cast", () => {

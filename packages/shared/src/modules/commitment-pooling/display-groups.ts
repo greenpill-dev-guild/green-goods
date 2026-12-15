@@ -24,6 +24,7 @@
  */
 
 import { type CommitmentMetadataV1, isResolvableMetadataCID } from "./metadata";
+import type { CommitmentSeat } from "./selectors";
 import type { CommitmentReadModel } from "./types-core";
 import {
   CommitmentClaimMode,
@@ -233,12 +234,13 @@ export function hasKnownDisplayTerms(
  * The reward amount is not among them (Edit Reward), and neither is anything
  * that changes as a copy is taken up or kept. The confirmer rule is, unless the
  * copies were made together: Edit Confirmers changes it on the copies nobody
- * has taken, and their group stays one row.
+ * has taken, and their group stays one row. The due date is too, except among
+ * the copies a reader holds, which it tells apart (DL-221).
  */
 function materialTermsKey(
   record: GroupableCommitment,
   metadata: Pick<CommitmentMetadataV1, "title" | "note" | "links">,
-  options: { confirmerRule: boolean }
+  options: { confirmerRule: boolean; dueDate: boolean }
 ): string {
   const confirmers = options.confirmerRule
     ? [...(record.confirmers ?? [])].map((a) => a.toLowerCase()).sort()
@@ -266,7 +268,7 @@ function materialTermsKey(
       record.contributorPolicy,
       record.unitLabel,
       record.targetUnits,
-      record.dueDate,
+      options.dueDate ? record.dueDate : null,
       record.requiresAssessment,
       confirmers.join(","),
       options.confirmerRule ? record.confirmationThreshold : null,
@@ -302,7 +304,97 @@ export function identicalOpenCopyKey(
   if (metadata && !hasReadableWords(metadata)) return null;
   return `${record.onchainState}|${materialTermsKey(record, metadata ?? { title: cid }, {
     confirmerRule: true,
+    dueDate: true,
   })}`;
+}
+
+/**
+ * What a promise the reader holds (`holdsCopy`) shares with their other copies of its request
+ * while in progress, or null (DL-221, amending DL-150). Copies are judged as copies made apart
+ * are, by words and material terms, less the due date that tells the reader's copies apart and
+ * the reward amount and confirmer rule an edit may change between take-ups. Words not read yet
+ * fold under their one CID; words this build can't read keep their own row.
+ */
+export function heldCopyKey(
+  record: GroupableCommitment,
+  metadataByCID: ReadonlyMap<string, CommitmentMetadataV1>
+): string | null {
+  if (displayBucketOf(record.onchainState) !== "inProgress") return null;
+  if (!hasKnownDisplayTerms(record) || !isResolvableMetadataCID(record.metadataCID)) return null;
+  const cid = record.metadataCID.trim();
+  const metadata = metadataByCID.get(cid);
+  if (metadata && !hasReadableWords(metadata)) return null;
+  return `held|${materialTermsKey(record, metadata ?? { title: cid }, {
+    confirmerRule: false,
+    dueDate: false,
+  })}`;
+}
+
+/**
+ * Whether the reader holds a promise as one of their copies of a request: they took the request
+ * up and lead it (DL-221). A copy the reader is only on the team of is led by someone else, whose
+ * name tells it apart, and their own list reads a named confirmer the same way, so neither folds;
+ * nor do the copies of an offer the reader made, told apart by who took each one up.
+ */
+export function holdsCopy(input: {
+  seat: CommitmentSeat | null | undefined;
+  direction: GroupableCommitment["direction"] | null | undefined;
+}): boolean {
+  return input.seat === "provider" && input.direction === "REQUEST";
+}
+
+/** What orders the copies a reader holds: when each is due, and when they took it up. */
+export interface HeldCopyOrder {
+  commitmentId: bigint;
+  dueDate?: bigint | null;
+  acceptanceAt?: number | null;
+}
+
+/**
+ * A reader's copies of one request in the order they would get to them: the soonest due first
+ * and those with no due date last, then the one taken up first, then the oldest record.
+ */
+export function orderHeldCopies<T extends HeldCopyOrder>(copies: readonly T[]): T[] {
+  const due = (copy: T) => (copy.dueDate ? copy.dueDate : null);
+  return [...copies].sort((left, right) => {
+    const [a, b] = [due(left), due(right)];
+    if (a !== b) {
+      if (a === null) return 1;
+      if (b === null) return -1;
+      return a < b ? -1 : 1;
+    }
+    const [takenA, takenB] = [left.acceptanceAt ?? Infinity, right.acceptanceAt ?? Infinity];
+    if (takenA !== takenB) return takenA < takenB ? -1 : 1;
+    return left.commitmentId < right.commitmentId
+      ? -1
+      : left.commitmentId > right.commitmentId
+        ? 1
+        : 0;
+  });
+}
+
+/**
+ * Gather a list's copies where the first of them stood: every key at least `minimum` items share
+ * becomes one entry, in the list's order, and an item with no key, or with too few sharing it,
+ * stays an entry of its own. Presentation only, like every fold here.
+ */
+export function gatherCopies<T>(
+  items: readonly T[],
+  keyOf: (item: T) => string | null,
+  minimum = 2
+): Array<{ key: string | null; items: T[] }> {
+  const byKey = new Map<string, T[]>();
+  const keys = items.map((item) => {
+    const key = keyOf(item);
+    if (key) byKey.set(key, [...(byKey.get(key) ?? []), item]);
+    return key;
+  });
+  return items.flatMap((item, index): Array<{ key: string | null; items: T[] }> => {
+    const key = keys[index] ?? null;
+    const gathered = key ? byKey.get(key) : undefined;
+    if (!key || !gathered || gathered.length < minimum) return [{ key: null, items: [item] }];
+    return gathered[0] === item ? [{ key, items: gathered }] : [];
+  });
 }
 
 /**
@@ -315,38 +407,26 @@ export function groupCommitmentsForDisplay<T extends GroupableCommitment>(input:
   metadataByCID: ReadonlyMap<string, CommitmentMetadataV1>;
   minimum?: number;
 }): DisplayEntry<T>[] {
-  const minimum = Math.max(1, input.minimum ?? 2);
-  const groups = new Map<string, DisplayGroupEntry<T>>();
-  const order: Array<{ single: T } | { group: string }> = [];
-  for (const record of input.commitments) {
+  const groupIds = new Map<string, string>();
+  const keyOf = (record: T) => {
     const displayGroupId = displayGroupIdOf(record, input.metadataByCID);
-    if (!displayGroupId || !hasKnownDisplayTerms(record)) {
-      order.push({ single: record });
-      continue;
-    }
-    const key = `${displayGroupId}|${materialTermsKey(record, input.metadataByCID.get(record.metadataCID!.trim())!, { confirmerRule: false })}`;
-    const existing = groups.get(key);
-    if (existing) {
-      existing.children.push(record);
-      continue;
-    }
-    groups.set(key, {
-      kind: "group",
-      key,
-      displayGroupId,
-      children: [record],
-      counts: countDisplayGroup([]),
-    });
-    order.push({ group: key });
-  }
-  return order.flatMap((slot): DisplayEntry<T>[] => {
-    if ("single" in slot) return [{ kind: "single", record: slot.single }];
-    const group = groups.get(slot.group) as DisplayGroupEntry<T>;
-    if (group.children.length < minimum) {
-      return group.children.map((record) => ({ kind: "single", record }));
-    }
-    return [{ ...group, counts: countDisplayGroup(group.children) }];
-  });
+    if (!displayGroupId || !hasKnownDisplayTerms(record)) return null;
+    const key = `${displayGroupId}|${materialTermsKey(record, input.metadataByCID.get(record.metadataCID!.trim())!, { confirmerRule: false, dueDate: true })}`;
+    groupIds.set(key, displayGroupId);
+    return key;
+  };
+  return gatherCopies(input.commitments, keyOf, Math.max(1, input.minimum ?? 2)).map(
+    ({ key, items }): DisplayEntry<T> =>
+      key
+        ? {
+            kind: "group",
+            key,
+            displayGroupId: groupIds.get(key)!,
+            children: items,
+            counts: countDisplayGroup(items),
+          }
+        : { kind: "single", record: items[0]! }
+  );
 }
 
 /**

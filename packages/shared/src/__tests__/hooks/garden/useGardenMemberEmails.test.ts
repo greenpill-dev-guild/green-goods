@@ -3,7 +3,7 @@
  * to see them: a read turned off, or refused because the steward role is gone, shows no emails,
  * even ones an earlier read left in the cache.
  *
- * TEST-QUALITY: allow-small-test-file - no other file covers this hook; the member-email module
+ * TEST-QUALITY: allow-small-test-file - no other file covers these hooks; the member-email module
  * test runs in the node environment without React, and these cases need a rendered query.
  *
  * @vitest-environment happy-dom
@@ -11,7 +11,11 @@
 
 import { act, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { useGardenMemberEmails } from "../../../hooks/garden/useMemberEmails";
+import {
+  useGardenMemberEmails,
+  useMemberEmailEntryAvailable,
+} from "../../../hooks/garden/useMemberEmails";
+import { useGardenJoinRequestAvailabilityState } from "../../../hooks/garden/useGardenJoinRequestAvailability";
 import {
   joinRequestCountGrantScope,
   useJoinRequestCountGrantStore,
@@ -29,6 +33,11 @@ vi.mock("../../../hooks/auth/usePrimaryAddress", () => ({
 }));
 vi.mock("../../../hooks/blockchain/useChainConfig", () => ({
   useCurrentChain: () => 42161,
+}));
+let mockSignInOn = true;
+vi.mock("../../../config/openfort", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  isOpenfortSignInEnabled: () => mockSignInOn,
 }));
 
 const fetchMock = vi.fn<typeof fetch>();
@@ -87,5 +96,36 @@ describe("useGardenMemberEmails", () => {
     await act(() => queryClient.invalidateQueries());
     await waitFor(() => expect(read.result.current.emails).toEqual({}));
     expect(read.result.current.isError).toBe(false);
+  });
+
+  it("offers email entry only while email sign-in is on and the agent can add by email", async () => {
+    const entry = async (signInOn: boolean, memberEmails: boolean | undefined) => {
+      mockSignInOn = signInOn;
+      answers(200, {
+        ok: true,
+        enabled: true,
+        supportedKinds: ["garden_membership"],
+        memberEmails,
+      });
+      const read = renderHookWithQueryClient(() => ({
+        offered: useMemberEmailEntryAvailable(),
+        loading: useGardenJoinRequestAvailabilityState().isLoading,
+      }));
+      // Read the answer only once the agent's availability is in, so a "no" is the rule's.
+      await waitFor(() => expect(read.result.current.loading).toBe(false));
+      const { offered } = read.result.current;
+      read.unmount();
+      return offered;
+    };
+    try {
+      expect(await entry(true, true)).toBe(true);
+      // A person added by email must be able to sign in with it.
+      expect(await entry(false, true)).toBe(false);
+      expect(await entry(true, false)).toBe(false);
+      // An older agent says nothing, which is no.
+      expect(await entry(true, undefined)).toBe(false);
+    } finally {
+      mockSignInOn = true;
+    }
   });
 });

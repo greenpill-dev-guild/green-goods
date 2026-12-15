@@ -56,6 +56,22 @@ export interface WorkablePromise {
   choices: readonly WorkLinkChoice[];
   /** The account can add evidence to it: the promise offers them Add Proof. */
   takesEvidence: boolean;
+  /**
+   * What it shares with the account's other copies of the same request (`heldCopyKey`, DL-221),
+   * so a list can order those copies and label each; null when it lists on its own, absent when
+   * not read.
+   */
+  copyKey?: string | null;
+  /** Its approved units toward `targetUnits`, as the chain counts them. */
+  approvedUnits?: bigint;
+  /** When it was taken up, in seconds; null before, absent when not read. */
+  acceptanceAt?: number | null;
+  /**
+   * Works already put toward its requirements, approved or linked and waiting for review, each
+   * requirement counted up to what it asks: a list can tell which copy still needs work before
+   * reviews catch up. A rejected work stays linked until a steward unlinks it, so it counts too.
+   */
+  coveredWorks?: number;
 }
 
 /** One operation identity shared by admission, the wizard and queue recovery. */

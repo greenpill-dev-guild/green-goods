@@ -74,6 +74,45 @@ const serviceLines = new Map<string, ServiceOfferLine>(
   ])
 );
 
+const BUCKETS_CID = "bafy-story-food-scraps";
+const BUCKETS_TITLE = "Bring 5 buckets of food scraps";
+
+/**
+ * Three copies of one bucket request the reader took up over two weeks: two due Fri, Dec 18, one
+ * due Fri, Dec 25, 2026. One is counted in full and waits on its confirmer; the other two need the
+ * reader's work.
+ */
+const heldBuckets: InboxCommitment[] = (
+  [
+    [603n, 1_798_218_000n, 0n, 300, true],
+    [601n, 1_797_613_200n, 2n, 100, true],
+    [602n, 1_797_613_200n, 5n, 200, false],
+  ] as const
+).map(([commitmentId, dueDate, approvedUnits, acceptanceAt, needsYou]) => ({
+  commitment: {
+    ...storyGroup({ available: 0, inProgress: 2 }).group.children[0],
+    id: `42161-${commitmentId}`,
+    commitmentId,
+    dueDate,
+    approvedUnits,
+    acceptanceAt,
+    metadataCID: BUCKETS_CID,
+    commitmentType: "DOMAIN_IMPACT",
+    targetUnits: 5n,
+    unitLabel: "buckets",
+    requirements: [{ actionUID: 12n, requiredCount: 5 }],
+    ...(needsYou
+      ? {}
+      : {
+          onchainState: "READY_FOR_CONFIRMATION",
+          derivedState: "READY_FOR_CONFIRMATION",
+          state: "READY_FOR_CONFIRMATION",
+        }),
+  } as InboxCommitment["commitment"],
+  seat: "provider" as const,
+  needsYou,
+}));
+
 /**
  * The Live tab of the Promises sheet, in the active garden. Fictional data from the
  * group fixtures.
@@ -92,7 +131,10 @@ const meta: Meta<typeof LiveTab> = {
     withSheetBody,
     withSeededQueryClient(
       Array.from(
-        STORY_GROUP_METADATA,
+        [
+          ...STORY_GROUP_METADATA,
+          [BUCKETS_CID, { version: 1 as const, title: BUCKETS_TITLE }] as const,
+        ],
         ([cid, metadata]) => [queryKeys.commitmentPooling.metadata(cid), metadata] as const
       )
     ),
@@ -165,6 +207,41 @@ export const TakenCopyKeepsItsRow: Story = {
     ).toBeVisible();
     await expect(canvas.getByText("Needs you")).toBeVisible();
     await expectItemRowsFit(canvasElement);
+  },
+};
+
+/**
+ * The copies of one request the reader took up are one row, whatever they wait on (DL-221): the
+ * tile and the line say how many are theirs, after the soonest due date, and the pill says how
+ * many need them. Its half sheet lists the copies soonest due first, each told apart by its due
+ * date and its progress in buckets.
+ */
+export const CopiesYouHold: Story = {
+  args: { inbox: inbox(heldBuckets) },
+  play: async ({ canvasElement, args }) => {
+    const fold = within(canvasElement).getByRole("button", {
+      name: /A group of 3 separate promises/,
+    });
+    await expect(fold).toHaveAttribute("data-needs-you", "true");
+    await expect(fold).toHaveTextContent("2 need you");
+    await expect(fold).toHaveTextContent("3 are yours");
+    await expect(fold).toHaveTextContent("due Dec 18");
+    await expectItemRowsFit(canvasElement);
+    await userEvent.click(fold);
+
+    const copies = await screen.findByRole("dialog", { name: BUCKETS_TITLE });
+    await expect(copies).toHaveTextContent(
+      "3 of these are yours. Each one is a separate promise, confirmed on its own."
+    );
+    const rows = within(copies).getAllByRole("button", { name: new RegExp(BUCKETS_TITLE) });
+    await expect(rows.map((row) => row.textContent)).toEqual([
+      expect.stringMatching(/Needs you.*due Dec 18.*2 of 5 buckets/),
+      expect.stringMatching(/Waiting to be confirmed.*due Dec 18.*5 of 5 buckets/),
+      expect.stringMatching(/Needs you.*due Dec 25.*0 of 5 buckets/),
+    ]);
+    await expectItemRowsFit(copies);
+    await userEvent.click(rows[0] as HTMLElement);
+    await expect(args.onOpenCommitment).toHaveBeenCalledWith(GARDEN, 601n);
   },
 };
 

@@ -2,7 +2,7 @@ import { DEFAULT_CHAIN_ID } from "@green-goods/shared/config/default-chain";
 import { queryKeys } from "@green-goods/shared/config/query-keys/registry";
 import { useCommitmentJobs } from "@green-goods/shared/hooks/commitment-pooling/useCommitmentJobs";
 import type { Meta, StoryObj } from "@storybook/react";
-import { expect, mocked, screen, userEvent, within } from "storybook/test";
+import { expect, mocked, screen, userEvent, waitFor, within } from "storybook/test";
 import {
   STORYBOOK_ADMIN_GARDENS,
   STORYBOOK_ADMIN_SHELL_SEEDS,
@@ -55,6 +55,19 @@ const meta: Meta<typeof ReviewConfirmQueue> = {
 
 export default meta;
 type Story = StoryObj<typeof ReviewConfirmQueue>;
+
+/**
+ * Storybook pauses animations once a play function ends, so a dialog still fading in would be
+ * checked for contrast mid-flight. Wait for it to finish opening first.
+ */
+async function settled(dialog: HTMLElement) {
+  await Promise.all(
+    dialog
+      .getAnimations({ subtree: true })
+      .map((animation) => animation.finished.catch(() => undefined))
+  );
+  return dialog;
+}
 
 // The queue's rows wait on the commitment titles, which take a moment here.
 const ROWS = { timeout: 5000 };
@@ -178,7 +191,8 @@ export const YoursToConfirm: Story = {
 
 /**
  * Two copies of one group waiting on this garden: each is its own row, named
- * by its group, and each is confirmed on its own. Nothing confirms them all.
+ * by its group, and each is its own confirmation. Nothing confirms a whole
+ * group; the steward can tick both and confirm them from one review.
  */
 // The indexer gives every copy its pool; the shared story copies leave it out.
 const groupPoolId = 7n;
@@ -227,6 +241,43 @@ export const CopiesFromAGroup: Story = {
     await expect(await canvas.findAllByText(/from a group of 10/, {}, ROWS)).toHaveLength(2);
     await expect(canvas.getAllByRole("button", { name: "Confirm Kept…" })).toHaveLength(2);
     await expect(canvas.queryByRole("button", { name: /Confirm All/i })).toBeNull();
+  },
+};
+
+/**
+ * Ticking rows that wait on the steward's own confirmation gathers them in the
+ * batch bar, which says how many signatures they take, and Confirm 2 Kept…
+ * opens one review of both. The fallback row keeps its own reasoned flow, so it
+ * has no tick, and its title stays on the ticked rows' edge.
+ */
+export const ConfirmSeveral: Story = {
+  tags: ["storybook-ci"],
+  args: {
+    toConfirm: {
+      ...CopiesFromAGroup.args!.toConfirm!,
+      fallback: STORY_TO_CONFIRM.fallback,
+      count: 3,
+    },
+  },
+  decorators: CopiesFromAGroup.decorators,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await canvas.findAllByText(/from a group of 10/, {}, ROWS);
+    const ticks = canvas.getAllByRole("checkbox");
+    await expect(ticks).toHaveLength(2);
+    for (const tick of ticks) await userEvent.click(tick);
+    const bar = canvas.getByRole("region", { name: "Promises to confirm together" });
+    await expect(bar).toHaveTextContent("2 promises to confirm");
+    await userEvent.click(within(bar).getByRole("button", { name: "Confirm 2 Kept…" }));
+    const review = await settled(
+      await screen.findByRole("dialog", { name: "Confirm 2 Promises Kept" })
+    );
+    await expect(review).toHaveTextContent("Each confirmation is final and cannot be taken back.");
+    // Not Now sends nothing: both stay ticked, ready for the next look.
+    await userEvent.click(within(review).getByRole("button", { name: "Not Now" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await expect(bar).toHaveTextContent("2 promises to confirm");
+    for (const tick of canvas.getAllByRole("checkbox")) await expect(tick).toBeChecked();
   },
 };
 
