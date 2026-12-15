@@ -42,6 +42,10 @@ export interface Config {
   joinRequestsEnabled: boolean;
   joinRequestsEncryptionKey?: string;
   joinRequestsProductionReady: boolean;
+  /** Encrypts emails stewards give when they add members by email; the feature is off without it. */
+  memberEmailsEncryptionKey?: string;
+  /** The sender of the notice someone added by email receives, e.g. `Green Goods <hello@...>`. */
+  memberNoticeFrom?: string;
 
   /** The hosted passkey server that predates the directory; its names stay taken. */
   passkeyHostedDirectoryUrl?: string;
@@ -161,6 +165,8 @@ export function loadConfig(): Config {
     joinRequestsEnabled: process.env.JOIN_REQUESTS_ENABLED === "true",
     joinRequestsEncryptionKey: process.env.JOIN_REQUESTS_ENCRYPTION_KEY,
     joinRequestsProductionReady: process.env.JOIN_REQUESTS_PRODUCTION_READY === "true",
+    memberEmailsEncryptionKey: process.env.MEMBER_EMAILS_ENCRYPTION_KEY?.trim() || undefined,
+    memberNoticeFrom: process.env.MEMBER_NOTICE_FROM?.trim() || undefined,
 
     passkeyHostedDirectoryUrl: pimlicoApiKey
       ? `https://api.pimlico.io/v2/${networkConfig.chainId}/rpc?apikey=${encodeURIComponent(pimlicoApiKey)}`

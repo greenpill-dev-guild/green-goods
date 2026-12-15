@@ -3,28 +3,19 @@
  *
  * The account is Kernel 0.3.3 with the ECDSA validator, the account logic the pilot passkey
  * profile uses, so its address is the same on every chain the factory serves. It is a different
- * address from the person's passkey account: linking the two is second-signer work.
+ * address from the person's passkey account: linking the two is second-signer work. The recipe
+ * itself lives in `openfort-kernel-account.ts`, which needs no browser, so the agent can build
+ * the same account around an owner address.
  */
 
-import { toKernelSmartAccount } from "permissionless/accounts";
 import { type Hex, type LocalAccount, toHex } from "viem";
 import { toAccount } from "viem/accounts";
-import { entryPoint07Address } from "viem/account-abstraction";
 import type { OpenfortSignInMethod } from "../../types/auth";
 import type { OpenfortWallet } from "./openfort-wallet";
 import { asHexAddress } from "./passkey-profile-storage";
 import { OPENFORT_ACCOUNT_STORAGE_KEY, type SessionStorage } from "./session";
 
-/** Pinned addresses, so a library default can never move anyone's account. */
-const OPENFORT_KERNEL_RECIPE = {
-  version: "0.3.3",
-  index: 0n,
-  useMetaFactory: true,
-  validatorAddress: "0x845ADb2C711129d4f3966735eD98a9F09fC4cE57",
-  factoryAddress: "0x2577507b78c2008Ff367261CB6285d44ba5eF2E9",
-  accountLogicAddress: "0xd6CEDDe84be40893d153Be9d467CD6aD37875b28",
-  metaFactoryAddress: "0xd703aaE79538628d27099B8c4f621bE4CCd142d5",
-} as const;
+export { createOpenfortKernelAccount } from "./openfort-kernel-account";
 
 /** The wallet signed as someone other than the account this session opened. */
 export class OpenfortOwnerMismatchError extends Error {
@@ -62,24 +53,6 @@ export function createOpenfortOwner(wallet: OpenfortWallet, ownerAddress: Hex): 
     async signTransaction() {
       throw new Error("An email wallet signs for its smart account and never sends itself");
     },
-  });
-}
-
-export function createOpenfortKernelAccount({
-  client,
-  owner,
-  knownAddress,
-}: {
-  client: Parameters<typeof toKernelSmartAccount>[0]["client"];
-  owner: LocalAccount;
-  knownAddress?: Hex;
-}) {
-  return toKernelSmartAccount({
-    client,
-    ...OPENFORT_KERNEL_RECIPE,
-    owners: [owner],
-    entryPoint: { address: entryPoint07Address, version: "0.7" },
-    address: knownAddress,
   });
 }
 

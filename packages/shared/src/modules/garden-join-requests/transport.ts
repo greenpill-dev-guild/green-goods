@@ -15,6 +15,7 @@ import {
   type GardenJoinStewardGrantProof,
   type ResolveGardenJoinRequestInput,
 } from "../../public-contracts/join-requests";
+import type { MemberEmailApiErrorCode } from "../../public-contracts/member-emails";
 import type { Address } from "../../types/domain";
 
 const REQUEST_TIMEOUT_MS = 10_000;
@@ -25,7 +26,7 @@ export class GardenJoinRequestTransportError extends Error {
   constructor(
     message: string,
     readonly status?: number,
-    readonly errorCode?: GardenJoinRequestApiErrorCode,
+    readonly errorCode?: GardenJoinRequestApiErrorCode | MemberEmailApiErrorCode,
     readonly outcomeUnknown = false
   ) {
     super(message);
@@ -214,7 +215,11 @@ async function request<T>(
       payload = null;
     }
     if (!response.ok) {
-      const failure = payload as Partial<GardenJoinRequestApiError> | null;
+      const failure = payload as Partial<
+        Omit<GardenJoinRequestApiError, "errorCode"> & {
+          errorCode: GardenJoinRequestApiErrorCode | MemberEmailApiErrorCode;
+        }
+      > | null;
       throw new GardenJoinRequestTransportError(
         failure?.message ?? "The garden request could not be completed.",
         response.status,
@@ -430,3 +435,6 @@ export const gardenJoinRequestTransport = {
     );
   },
 };
+
+/** The service's request, for the steward-grant calls kept beside this module (member emails). */
+export { request as requestGardenJoinService };
