@@ -60,6 +60,21 @@ export function workablePromiseOf(
     (sum, row) => sum + Math.min(row.approvedCount, row.requiredCount),
     0
   );
+  // Work already put toward each requirement, linked or approved, up to what that one asks:
+  // two works on one action never cover another action's count.
+  const linked = new Map<number, number>();
+  for (const row of detail.workAttributions) {
+    if (row.linked) linked.set(row.requirementIndex, (linked.get(row.requirementIndex) ?? 0) + 1);
+  }
+  const covered = detail.requirements.reduce(
+    (sum, row) =>
+      sum +
+      Math.min(
+        row.requiredCount,
+        Math.max(row.approvedCount, linked.get(row.requirementIndex) ?? 0)
+      ),
+    0
+  );
   return {
     commitmentId: commitment.commitmentId,
     title: input.title,
@@ -71,7 +86,7 @@ export function workablePromiseOf(
     progress: required > 0 ? { approved, required } : null,
     approvedUnits: commitment.approvedUnits,
     acceptanceAt: commitment.acceptanceAt ?? null,
-    linkedWorks: detail.workAttributions.filter((row) => row.linked).length,
+    coveredWorks: covered,
     takesEvidence,
     choices: linkable
       ? detail.requirements.map(

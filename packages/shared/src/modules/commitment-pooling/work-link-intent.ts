@@ -67,10 +67,11 @@ export interface WorkablePromise {
   /** When it was taken up, in seconds; null before, absent when not read. */
   acceptanceAt?: number | null;
   /**
-   * Works linked to it, approved or still waiting for review: what the member has already put
-   * toward it, so a list can tell which copy still needs work before reviews catch up.
+   * Works already put toward its requirements, approved or linked and waiting for review, each
+   * requirement counted up to what it asks: a list can tell which copy still needs work before
+   * reviews catch up. A rejected work stays linked until a steward unlinks it, so it counts too.
    */
-  linkedWorks?: number;
+  coveredWorks?: number;
 }
 
 /** One operation identity shared by admission, the wizard and queue recovery. */

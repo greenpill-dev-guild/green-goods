@@ -192,7 +192,8 @@ const bucketCopy = (
   commitmentId: bigint,
   dueDate: bigint,
   approved: number,
-  acceptanceAt: number
+  acceptanceAt: number,
+  coveredWorks = approved
 ): typeof START_PROMISE_ONE_ACTION => ({
   ...START_PROMISE_ONE_ACTION,
   commitmentId,
@@ -203,13 +204,15 @@ const bucketCopy = (
   progress: { approved, required: 5 },
   approvedUnits: BigInt(approved),
   acceptanceAt,
+  coveredWorks,
   copyKey: "held|food-scraps",
 });
 
 /**
  * The copies of one request the member holds stand together, soonest due first, each with its
- * progress in buckets, and the soonest due still needing work says Up Next (DL-221). Tapping a
- * card still opens the copy tapped.
+ * progress in buckets, and the soonest due still needing work says Up Next (DL-221). The soonest
+ * has all five buckets logged and waiting for review, so Up Next is the next one. Tapping a card
+ * still opens the copy tapped.
  */
 export const CopiesYouHold: Story = {
   args: {
@@ -218,7 +221,7 @@ export const CopiesYouHold: Story = {
       promises: [
         bucketCopy(61n, 1_798_218_000n, 0, 300),
         START_PROMISE_THREE_ACTIONS,
-        bucketCopy(62n, 1_797_613_200n, 2, 100),
+        bucketCopy(62n, 1_797_613_200n, 2, 100, 5),
         bucketCopy(63n, 1_797_613_200n, 4, 200),
       ],
       pickPromise: fn(),
@@ -235,8 +238,8 @@ export const CopiesYouHold: Story = {
     await expect(within(cards[1]!).getByText("4 of 5 buckets")).toBeVisible();
     await expect(within(cards[2]!).getByText("0 of 5 buckets")).toBeVisible();
     await expect(cards[3]).toHaveTextContent("Node uptime log");
-    // Only the soonest due still needing work says Up Next.
-    await expect(within(cards[0]!).getByText("Up next")).toBeVisible();
+    // Only the soonest due still needing work says Up Next: the first has its work logged.
+    await expect(within(cards[1]!).getByText("Up next")).toBeVisible();
     await expect(canvasElement.querySelectorAll('[data-component="PromiseCardNext"]')).toHaveLength(
       1
     );
