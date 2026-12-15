@@ -1,3 +1,5 @@
+// TEST-QUALITY: allow-small-test-file - no other file covers the focus release; its one subject is
+// the parent trap with the wallet modal closed and then opened over it, which these two cases cover.
 /**
  * Reown's wallet modal lives on document.body, outside the funding panels' modal Radix dialog.
  * While it is open, the panel's focus trap must let focus stay on it, and take focus back after.
