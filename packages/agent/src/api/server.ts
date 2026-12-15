@@ -255,6 +255,7 @@ export function createServer(deps: ServerDeps, _config?: Partial<ServerConfig>):
       // Every piece the member-email routes need, so the Hub offers email entry only when it works.
       memberEmails: Boolean(
         joinRequestsAvailable &&
+          deps.gardenJoinRequestCountGrants &&
           deps.memberEmailStore &&
           deps.memberEmailAccounts &&
           deps.memberEmailChainReader &&

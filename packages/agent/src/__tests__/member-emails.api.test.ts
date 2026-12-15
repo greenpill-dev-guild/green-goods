@@ -362,6 +362,9 @@ describe("member email routes", () => {
     expect(await availability({ memberEmailAccounts: undefined })).toMatchObject({
       memberEmails: false,
     });
+    expect(await availability({ gardenJoinRequestCountGrants: undefined })).toMatchObject({
+      memberEmails: false,
+    });
   });
 
   it("answers provider_unavailable while the feature is not configured", async () => {
