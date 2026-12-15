@@ -363,13 +363,23 @@ describe("useGardenJoinRequests", () => {
       })
     );
     const { result } = renderHook(() => useGardenJoinRequestAvailabilityState("steward_access"));
-    expect(result.current).toEqual({ available: false, isLoading: true, error: null });
+    expect(result.current).toEqual({
+      available: false,
+      memberEmails: false,
+      isLoading: true,
+      error: null,
+    });
     const failure = new GardenJoinRequestTransportError("The service could not be reached.");
     await act(async () => {
       reject(failure);
     });
     await waitFor(() =>
-      expect(result.current).toEqual({ available: false, isLoading: false, error: failure })
+      expect(result.current).toEqual({
+        available: false,
+        memberEmails: false,
+        isLoading: false,
+        error: failure,
+      })
     );
   });
 

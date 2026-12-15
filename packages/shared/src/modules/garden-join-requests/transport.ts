@@ -264,7 +264,8 @@ async function request<T>(
           (!Array.isArray(payload.supportedKinds) ||
             !payload.supportedKinds.every(
               (kind) => kind === "garden_membership" || kind === "steward_access"
-            )))
+            ))) ||
+        ("memberEmails" in payload && typeof payload.memberEmails !== "boolean")
       ) {
         throw new Error("Invalid garden request availability.");
       }

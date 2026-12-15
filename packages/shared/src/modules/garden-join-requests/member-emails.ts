@@ -81,6 +81,7 @@ export function memberEmailFailureId(failure: unknown): string {
     case "chain_unsupported":
       return "admin.addMember.email.unavailable";
   }
+  if (failure.status === 429) return "admin.addMember.email.rateLimited";
   return failure.status === 503
     ? "admin.addMember.email.unavailable"
     : "admin.addMember.email.failed";

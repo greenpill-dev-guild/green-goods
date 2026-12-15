@@ -49,6 +49,7 @@ vi.mock("@green-goods/shared/hooks/garden/useGardenJoinRequests", async (importO
     isLoading: false,
     isError: false,
   }),
+  useMemberEmailEntryAvailable: () => false,
   useMemberEmailAccount: () => ({ resolveEmail: vi.fn(), isResolving: false, reset: vi.fn() }),
   useMemberEmailNotices: () => vi.fn(async () => undefined),
 }));

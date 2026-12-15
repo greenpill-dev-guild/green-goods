@@ -571,6 +571,7 @@
   "admin.addMember.email.notReady": "This email has an account but no wallet yet. Ask them to sign in once, then add them.",
   "admin.addMember.email.unavailable": "Adding by email isn’t available right now. Use their address instead.",
   "admin.addMember.email.failed": "Couldn’t set up their account. Try again.",
+  "admin.addMember.email.rateLimited": "You’ve added a lot of people by email at once. Wait a few minutes, then try again.",
   "admin.addMember.openAction": "Add Members",
   "admin.addMember.paste": "Paste from Clipboard",
   "admin.addMember.pendingList": "Members to add",

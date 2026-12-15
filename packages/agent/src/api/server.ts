@@ -252,6 +252,15 @@ export function createServer(deps: ServerDeps, _config?: Partial<ServerConfig>):
       ok: true,
       enabled: joinRequestsAvailable,
       supportedKinds: joinRequestsAvailable ? ["garden_membership", "steward_access"] : [],
+      // Every piece the member-email routes need, so the Hub offers email entry only when it works.
+      memberEmails: Boolean(
+        joinRequestsAvailable &&
+          deps.gardenJoinRequestCountGrants &&
+          deps.memberEmailStore &&
+          deps.memberEmailAccounts &&
+          deps.memberEmailChainReader &&
+          deps.memberEmailNotices
+      ),
     })
   );
   if (joinRequestsAvailable) {
