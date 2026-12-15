@@ -5461,6 +5461,7 @@
   "hub.garden.pool.usdcPayouts.checking": "Checking",
   "hub.garden.pool.usdcPayouts.waiting": "{count, plural, one {# more promise waits} other {# more promises wait}} for the next payment. One payment carries up to {cap} shares.",
   "hub.garden.pool.usdcPayouts.skip.tooMany": "Owes more shares than one payment carries. Pay it from its own page.",
+  "hub.garden.pool.usdcPayouts.skip.paidElsewhere": "Marked paid, but not every share has a receipt yet. Check it from its own page.",
   "hub.garden.pool.usdcPayouts.paidSinceRead": "A share was paid since this list was read. The list is updating.",
   "hub.garden.pool.usdcPayouts.syncNote": "{count, plural, one {One signature from your account updates the Safe's signers.} other {# signatures from your account update the Safe's signers.}}",
   "hub.garden.pool.usdcPayouts.approve": "Approve Payment…",

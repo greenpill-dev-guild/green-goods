@@ -5461,6 +5461,7 @@
   "hub.garden.pool.usdcPayouts.checking": "Verificando",
   "hub.garden.pool.usdcPayouts.waiting": "{count, plural, one {Mais # promessa aguarda} other {Mais # promessas aguardam}} o próximo pagamento. Um pagamento leva até {cap} partes.",
   "hub.garden.pool.usdcPayouts.skip.tooMany": "Deve mais partes do que um pagamento leva. Pague-a pela página dela.",
+  "hub.garden.pool.usdcPayouts.skip.paidElsewhere": "Marcada como paga, mas nem todas as partes têm recibo ainda. Verifique-a pela página dela.",
   "hub.garden.pool.usdcPayouts.paidSinceRead": "Uma parte foi paga desde que esta lista foi lida. A lista está sendo atualizada.",
   "hub.garden.pool.usdcPayouts.syncNote": "{count, plural, one {Uma assinatura da sua conta atualiza os signatários do Safe.} other {# assinaturas da sua conta atualizam os signatários do Safe.}}",
   "hub.garden.pool.usdcPayouts.approve": "Aprovar o pagamento…",

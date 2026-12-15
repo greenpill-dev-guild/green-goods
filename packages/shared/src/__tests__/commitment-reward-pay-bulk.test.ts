@@ -335,10 +335,12 @@ describe("which kept promises one payment covers", () => {
     // A's share was paid from the Request's own page; B's is still owed.
     const entry = await read(payout([shares[1]!]));
     expect(entry).toMatchObject({ status: "owed", partShares: shares, owed: [shares[1]] });
-    // Not validated, or a receipt it can't account for: left to its own page.
-    expect((await read(null)).status).toBe("unread");
+    // Not validated yet it waits; recorded as paid without every receipt, its own page settles it.
+    expect((await read(null)).status).toBe("waits-for-plan");
     expect((await read(payout([], { remaining: null }))).status).toBe("unread");
-    expect((await read(payout([shares[1]!], { needsReconciliation: true }))).status).toBe("unread");
+    expect((await read(payout([shares[1]!], { needsReconciliation: true }))).status).toBe(
+      "paid-elsewhere"
+    );
     expect((await read(payout([]))).status).toBe("nothing-owed");
 
     const plan = planUsdcPayout([entry]);

@@ -57,7 +57,10 @@ export function PoolUsdcPayoutsCard({
   const parts = plan?.parts ?? [];
   const waiting = plan?.waiting ?? [];
   const skipped = (plan?.skipped ?? []).filter(
-    (skip) => skip.reason === "unread" || skip.reason === "too-many-shares"
+    (skip) =>
+      skip.reason === "unread" ||
+      skip.reason === "too-many-shares" ||
+      skip.reason === "paid-elsewhere"
   );
   const partTotal = (part: (typeof parts)[number]) =>
     part.shown.reduce((sum, share) => sum + share.amount, 0n);
@@ -178,11 +181,17 @@ export function PoolUsdcPayoutsCard({
                     defaultMessage:
                       "Couldn't be read just now. Try again, or pay it from its own page.",
                   })
-                : formatMessage({
-                    id: "hub.garden.pool.usdcPayouts.skip.tooMany",
-                    defaultMessage:
-                      "Owes more shares than one payment carries. Pay it from its own page.",
-                  })}
+                : skip.reason === "paid-elsewhere"
+                  ? formatMessage({
+                      id: "hub.garden.pool.usdcPayouts.skip.paidElsewhere",
+                      defaultMessage:
+                        "Marked paid, but not every share has a receipt yet. Check it from its own page.",
+                    })
+                  : formatMessage({
+                      id: "hub.garden.pool.usdcPayouts.skip.tooMany",
+                      defaultMessage:
+                        "Owes more shares than one payment carries. Pay it from its own page.",
+                    })}
             </li>
           ))}
         </ul>

@@ -74,6 +74,7 @@ export const SomeWait: Story = {
         skipped: [
           { candidate: storyUsdcCandidate(66n, 90_000_000n), reason: "too-many-shares" },
           { candidate: storyUsdcCandidate(67n, 5_000_000n), reason: "unread" },
+          { candidate: storyUsdcCandidate(68n, 5_000_000n), reason: "paid-elsewhere" },
         ],
       }),
     }),
@@ -105,7 +106,6 @@ export const Paid: Story = {
         promises: 3,
         total: 15_000_000n,
         transactionHash: `0x${"1".repeat(64)}`,
-        shareKey: "",
       },
     }),
   },

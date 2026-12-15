@@ -158,6 +158,8 @@ export type UsdcPayoutEntry =
   | { candidate: UsdcPayoutCandidate; status: "waits-for-plan" }
   /** The plan gives nobody a share, or a garden that took it up has no Safe here to receive it. */
   | { candidate: UsdcPayoutCandidate; status: "no-recipients" }
+  /** A USDC-only Request recorded as paid while some share has no receipt: its own page settles it. */
+  | { candidate: UsdcPayoutCandidate; status: "paid-elsewhere" }
   | { candidate: UsdcPayoutCandidate; status: "unread" };
 
 /** A promise's shares, as `useRewardShares` computes them for its own page. */
@@ -178,7 +180,11 @@ function sharesOf(
   );
 }
 
-/** What one candidate owes now: its split from the G$ payout plan, then the payer's paid record. */
+/**
+ * What one candidate owes now: a reward part's split from its G$ payout plan, or a USDC-only
+ * Request's from its validated recognition roster, then the payer's paid record. A Request whose
+ * roster isn't validated yet waits, as a part whose G$ plan isn't finalized does.
+ */
 export async function readUsdcPayoutEntry(input: {
   chainId: number;
   /** The pooling module that holds the promise, as every share names it. */
@@ -194,10 +200,9 @@ export async function readUsdcPayoutEntry(input: {
   const { candidate } = input;
   if (candidate.request) {
     const payout = await input.readRequest(candidate.request);
-    // Not validated, a receipt unread, or paid outside the payer: its own page says which.
-    if (!payout || payout.remaining === null || payout.needsReconciliation) {
-      return { candidate, status: "unread" };
-    }
+    if (!payout) return { candidate, status: "waits-for-plan" };
+    if (payout.needsReconciliation) return { candidate, status: "paid-elsewhere" };
+    if (payout.remaining === null) return { candidate, status: "unread" };
     return payout.owed.length > 0
       ? {
           candidate,
@@ -227,7 +232,12 @@ export async function readUsdcPayoutEntry(input: {
 }
 
 /** Why an owed or unread promise is left out of the payment. */
-type UsdcPayoutSkipReason = "too-many-shares" | "waits-for-plan" | "no-recipients" | "unread";
+type UsdcPayoutSkipReason =
+  | "too-many-shares"
+  | "waits-for-plan"
+  | "no-recipients"
+  | "paid-elsewhere"
+  | "unread";
 
 /** One promise the payment pays: the part `reward-pay-send` takes, with the candidate it came from. */
 export interface UsdcPayoutPart extends RewardPaymentPart {

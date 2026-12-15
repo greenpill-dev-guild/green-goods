@@ -198,7 +198,6 @@ export function storyPoolConsole(
       sponsored: false,
       sent: null,
       isPaying: false,
-      step: null,
       pay: async () => ({ status: "refused-before-asking", refusal: "no-shares" }),
       syncSigners: async () => ({ status: "refused-before-asking", refusal: "unreadable" }),
       recheck: () => undefined,

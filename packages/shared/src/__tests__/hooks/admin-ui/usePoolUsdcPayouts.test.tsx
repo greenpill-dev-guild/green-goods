@@ -109,6 +109,7 @@ it("pays the planned promises in one reviewed payment, then reads each one again
   });
   // The payment just sent isn't read again: it would read as already paid and offer Pay twice.
   expect(vi.mocked(readRewardSafePayment)).toHaveBeenCalledTimes(reads);
+  expect(result.current.payment).toBeNull();
   expect(vi.mocked(sendRewardSharePayment)).toHaveBeenCalledWith(
     expect.objectContaining({
       intent: "pay",

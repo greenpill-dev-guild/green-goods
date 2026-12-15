@@ -4,8 +4,9 @@
  * The garden's kept promises that still owe USDC from its Safe, and one Safe transaction that pays
  * them together from the Pool tab. Which promises it covers is fixed by the chain, never ticked
  * (`reward-pay-bulk`): every owner has to build the same transaction for their approvals to count.
- * Each promise's split is read from its G$ payout plan and its shares' paid state from the reward
- * payer; the payment reads both again, and the Safe, before any signature (`reward-pay-send`).
+ * A reward part's split is read from its G$ payout plan, a USDC-only Request's from its validated
+ * recognition roster, and every share's paid state from the reward payer; the payment reads them
+ * again, and the Safe, before any signature (`reward-pay-send`).
  *
  * @module hooks/admin-ui/pool/usePoolUsdcPayouts
  */
@@ -30,7 +31,6 @@ import {
 } from "../../../modules/commitment-pooling/reward-pay-bulk";
 import {
   type RewardPayOutcome,
-  type RewardPayStep,
   type RewardSafePaymentRead,
   readRewardSafePayment,
   sendRewardSharePayment,
@@ -54,8 +54,6 @@ export interface UsdcPayoutSent {
   promises: number;
   total: bigint;
   transactionHash: Hex | null;
-  /** The sorted share ids it paid, so the same payment is never offered again. */
-  shareKey: string;
 }
 
 export interface PoolUsdcPayouts {
@@ -83,7 +81,6 @@ export interface PoolUsdcPayouts {
   /** The last payment this visit sent, so the card ends on it. */
   sent: UsdcPayoutSent | null;
   isPaying: boolean;
-  step: RewardPayStep | null;
   /**
    * The connected owner's approval of the payment, or the payment when theirs completes it. Bound
    * to the Safe transaction the steward reviewed: a payment that changed since is refused.
@@ -111,9 +108,10 @@ export function usePoolUsdcPayouts(input: {
   const queryClient = useQueryClient();
   const sender = useTransactionSender();
   const account = usePrimaryAddress();
-  const [step, setStep] = useState<RewardPayStep | null>(null);
   const [isPaying, setIsPaying] = useState(false);
   const [sent, setSent] = useState<UsdcPayoutSent | null>(null);
+  // The share set just sent: not read or offered again until the list moves on or Check Again.
+  const [held, setHeld] = useState<string | null>(null);
   const reward = gardenRewardPayment(chainId, garden);
   const token = rewardUsdcToken(chainId);
   const promiseModule = getNetworkContracts(chainId).commitmentPoolingModule;
@@ -186,8 +184,7 @@ export function usePoolUsdcPayouts(input: {
     safe ?? "",
     `${shareKey}|${account ?? ""}`
   );
-  // The payment just sent isn't read again: it would read as already paid until the list catches up.
-  const paymentEnabled = reward !== null && parts.length > 0 && shareKey !== sent?.shareKey;
+  const paymentEnabled = reward !== null && parts.length > 0 && shareKey !== held;
   const payment = useQuery({
     queryKey: paymentKey,
     queryFn: () => {
@@ -226,17 +223,11 @@ export function usePoolUsdcPayouts(input: {
     Promise.all([
       landed ? undefined : queryClient.invalidateQueries({ queryKey: paymentKey }),
       balance.refetch(),
-      ...paid.flatMap((commitmentId) => [
-        queryClient.invalidateQueries({ queryKey: entryKey(commitmentId) }),
-        queryClient.invalidateQueries({
-          queryKey: commitmentPoolingKeys.rewardShares(chainId, commitmentId, "").slice(0, -1),
-        }),
-        queryClient.invalidateQueries({
-          queryKey: commitmentPoolingKeys
-            .rewardSafePayment(chainId, commitmentId, "", "")
-            .slice(0, -2),
-        }),
-      ]),
+      ...paid.flatMap((commitmentId) =>
+        commitmentPoolingKeys
+          .usdcPaidPromise(chainId, commitmentId, safe ?? "")
+          .map((queryKey) => queryClient.invalidateQueries({ queryKey }))
+      ),
     ]);
 
   const pay = async (intent: "approve" | "pay", reviewed: Hex): Promise<RewardPayOutcome> => {
@@ -244,7 +235,7 @@ export function usePoolUsdcPayouts(input: {
       return { status: "refused-before-asking", refusal: "no-shares" };
     }
     if (!sender || !account) return { status: "refused-before-asking", refusal: "not-a-steward" };
-    if (payment.isError || payment.data?.status !== "ready") {
+    if (!paymentEnabled || payment.isError || payment.data?.status !== "ready") {
       return { status: "refused-before-asking", refusal: "unreadable" };
     }
     const paying = parts;
@@ -272,22 +263,20 @@ export function usePoolUsdcPayouts(input: {
             readRequest: readUsdcRequestPayout,
           }),
         expectedTransactionHash: reviewed,
-        onStep: setStep,
       });
       if (outcome.status === "paid" || outcome.status === "unconfirmed") {
         landed = true;
+        setHeld(shareKey);
         setSent({
           status: outcome.status,
           promises: paying.length,
           total,
           transactionHash: outcome.transactionHash,
-          shareKey,
         });
       }
       return outcome;
     } finally {
       setIsPaying(false);
-      setStep(null);
       await refreshAfterPayment(
         paying.map((part) => part.commitmentId),
         landed
@@ -334,17 +323,23 @@ export function usePoolUsdcPayouts(input: {
     sharesPerPayment: REWARD_SHARES_PER_SAFE_TRANSACTION,
     isReading: reward !== null && candidates.length > 0 && !answered,
     balance: balance.balance,
-    payment: payment.data ?? null,
+    // A held payment's cached read would offer Pay again; only the one being read is shown.
+    payment: paymentEnabled ? (payment.data ?? null) : null,
     paymentReading: paymentEnabled && payment.data === undefined && !payment.isError,
-    paymentReadFailed: payment.isError,
+    paymentReadFailed: paymentEnabled && payment.isError,
     account: account ?? null,
     sponsored: sender?.authMode === "passkey",
     sent,
     isPaying,
-    step,
     pay,
     syncSigners,
     recheck: () => {
+      setHeld(null);
+      // The listed promises and any that couldn't be read: read again, not only failed reads.
+      const unread = (plan?.skipped ?? []).filter((skip) => skip.reason === "unread");
+      for (const id of [...parts, ...unread.map((skip) => skip.candidate)]) {
+        void queryClient.invalidateQueries({ queryKey: entryKey(id.commitmentId) });
+      }
       entries.refetchFailed();
       void balance.refetch();
       if (paymentEnabled) void payment.refetch();

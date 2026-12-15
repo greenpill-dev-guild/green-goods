@@ -30,6 +30,7 @@ export const STORY_USDC_TITLES: Record<string, string> = {
   "65": "Week 49 garden work, Ben",
   "66": "Seedling nursery, every gardener",
   "67": "Week 49 compost run",
+  "68": "Week 47 garden work, Chioma",
 };
 
 export const storyUsdcCandidate = (commitmentId: bigint, amount: bigint) => ({
