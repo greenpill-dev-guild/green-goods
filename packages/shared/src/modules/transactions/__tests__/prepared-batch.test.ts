@@ -5,6 +5,7 @@ import {
   createMockBatchBudget,
 } from "../../../__tests__/test-utils/transaction-fakes";
 import { actionEditBudget } from "../../action/action-edit-batch";
+import { confirmationBudget } from "../../commitment-pooling/confirm-send";
 import { creationBudget } from "../../commitment-pooling/creation-send";
 import { poolSetupBudget } from "../../commitment-pooling/pool-setup";
 import { proofAndSendBudget } from "../../commitment-pooling/proof-and-send";
@@ -184,6 +185,8 @@ describe("isBatchEnabled", () => {
           return entry.rail === "passkey" ? poolSetupBudget(entry.chainId) : null;
         case "commitment-creations":
           return entry.rail === "passkey" ? creationBudget(entry.chainId) : null;
+        case "commitment-confirmations":
+          return entry.rail === "passkey" ? confirmationBudget(entry.chainId) : null;
         case "reward-edits":
           return entry.rail === "passkey" ? rewardEditBudget(entry.chainId) : null;
         case "proof-and-send":
@@ -229,6 +232,7 @@ describe("isBatchEnabled", () => {
     "bulk-reviews",
     "reward-edits",
     "commitment-creations",
+    "commitment-confirmations",
     "proof-and-send",
     "settlement-payouts",
   ] as const;
@@ -280,15 +284,56 @@ describe("isBatchEnabled", () => {
     ).toBe(false);
   });
 
+  it("batches several confirmations on beta for every account, legacy included, and nowhere else", () => {
+    for (const profile of ["kernel-0.3.1-legacy", ...newerAccounts] as const) {
+      expect(listedOn("beta.hub.greengoods.app", "commitment-confirmations", profile)).toBe(true);
+      expect(listedOn("hub.greengoods.app", "commitment-confirmations", profile)).toBe(false);
+    }
+  });
+
+  it("lists on every host only what has sent live", () => {
+    // A change here reaches production: each line needs a live batch on its rail and account.
+    expect(
+      ENABLED_BATCHES.filter((entry) => !entry.hosts)
+        .map((entry) => `${entry.action} ${entry.rail} ${entry.profile}`)
+        .sort()
+    ).toEqual(
+      [
+        "garden-settings passkey kernel-0.3.1-legacy",
+        "pool-setup passkey kernel-0.3.1-legacy",
+        "add-members passkey kernel-0.3.1-legacy",
+        "bulk-reviews passkey kernel-0.3.1-legacy",
+        "reward-edits passkey kernel-0.3.1-legacy",
+        "commitment-creations passkey kernel-0.3.1-legacy",
+        "settlement-payouts passkey kernel-0.3.1-legacy",
+        "proof-and-send passkey kernel-0.3.3",
+        "settlement-payouts passkey kernel-0.3.3",
+        "add-members wallet contract-call",
+        "bulk-reviews wallet contract-call",
+        "vault-deposit passkey kernel-0.3.1-legacy",
+        "jar-deposit passkey kernel-0.3.1-legacy",
+        "vault-deposit wallet sequential",
+        "jar-deposit wallet sequential",
+      ].sort()
+    );
+  });
+
   it("batches an email sign-in as its own Kernel account, read from its sender", () => {
     // An email sign-in's sender reports "passkey" and its session has no passkey profile.
     const email = { authMode: "passkey", accountProfile: "kernel-0.3.3-email" } as const;
     expect(batchRailOf(email.authMode)).toBe("passkey");
     expect(senderAccountProfile(email, null)).toBe("kernel-0.3.3-email");
-    // A sender that names no account falls back to the session's passkey profile.
+    // Only a sender with no account field falls back to the session's passkey profile.
     expect(senderAccountProfile({ authMode: "passkey" }, "kernel-0.3.3-pilot")).toBe(
       "kernel-0.3.3-pilot"
     );
+    // One that says it doesn't know refuses to batch, so the session never promises one for it.
+    expect(
+      senderAccountProfile({ authMode: "passkey", accountProfile: null }, "kernel-0.3.3")
+    ).toBe(null);
+    expect(
+      senderAccountProfile({ authMode: "passkey", accountProfile: undefined }, "kernel-0.3.3")
+    ).toBeNull();
     expect(senderAccountProfile({ authMode: "wallet" }, "kernel-0.3.3")).toBeNull();
     expect(senderAccountProfile(null, "kernel-0.3.3")).toBeNull();
     expect(batchRailOf("wallet")).toBe("wallet");

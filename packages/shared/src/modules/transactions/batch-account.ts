@@ -35,13 +35,16 @@ export function smartAccountProfileOf(
 /**
  * The Kernel account a sender batches as. A smart-account sender carries its own: an email
  * sign-in's sender reports `authMode` "passkey" while the session has no passkey profile, so the
- * session alone cannot name it. A sender that names none falls back to the session's passkey
- * profile; a wallet or no sender has none.
+ * session alone cannot name it. Only a sender with no `accountProfile` field at all falls back to
+ * the session's passkey profile. One that says null does not know its account, and it refuses to
+ * batch, so a hook reading the session instead would promise a batch the sender then refuses. A
+ * wallet or no sender has none.
  */
 export function senderAccountProfile(
   sender: Pick<TransactionSender, "authMode" | "accountProfile"> | null | undefined,
   passkeyProfile: PasskeyAccountProfileId | null | undefined
 ): SmartAccountProfileId | null {
   if (sender?.authMode !== "passkey") return null;
-  return sender.accountProfile ?? passkeyProfile ?? null;
+  if ("accountProfile" in sender) return sender.accountProfile ?? null;
+  return passkeyProfile ?? null;
 }

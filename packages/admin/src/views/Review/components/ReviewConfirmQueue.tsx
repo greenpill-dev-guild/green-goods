@@ -9,11 +9,11 @@ import type {
 } from "@green-goods/shared/hooks/admin-ui/pool/controller.types";
 import { useReviewConfirmQueueController } from "@green-goods/shared/hooks/admin-ui/pool/useReviewConfirmQueueController";
 import type { CommitmentsToConfirm } from "@green-goods/shared/hooks/commitment-pooling/useCommitmentsToConfirm";
-import { SEND_STAGE_WORDS } from "@green-goods/shared/modules/transactions/send-stage";
 import type { Address } from "@green-goods/shared/types/domain";
-import { RiCheckLine, RiErrorWarningLine, RiShakeHandsLine } from "@remixicon/react";
+import { RiErrorWarningLine, RiShakeHandsLine } from "@remixicon/react";
 import { type ReactNode, useState } from "react";
 import { useIntl } from "react-intl";
+import { AdminCheckbox } from "@/components/AdminCheckbox";
 import { AdminDialog } from "@/components/AdminDialog";
 import { AdminLinearProgress } from "@/components/AdminLinearProgress";
 import { AdminReasonDialog } from "@/components/AdminReasonDialog";
@@ -21,7 +21,8 @@ import { CommitmentDialogPanel } from "@/views/Garden/Pool/CommitmentDialog";
 import { ConfirmKeptDialog } from "@/views/Garden/Pool/CommitmentDialog/ConfirmKeptDialog";
 import { GardenPoolTarget } from "@/views/Garden/Pool/PoolTarget";
 import { confirmEligibilityChip, otherPoolGardenLabel } from "@/views/Garden/Pool/poolPresentation";
-import { clockTime, exactTime, isoTime } from "@/views/Garden/Pool/poolTime";
+import { ConfirmOutcome } from "./ReviewConfirmOutcome";
+import { type ConfirmSeveralNotSent, ReviewConfirmSeveral } from "./ReviewConfirmSeveral";
 import { ReviewWorkbenchSkeletonRows } from "./ReviewWorkbenchSkeletonRows";
 
 export interface ReviewConfirmQueueProps {
@@ -40,7 +41,9 @@ export interface ReviewConfirmQueueProps {
  * who committed, the title, the pool it lives in when that is not the acting
  * garden's own, N-of-group progress, a visible eligibility badge and the
  * decision row. Confirm on an ordinary or own row opens the
- * Confirm Kept review, which enqueues the confirmation; on a fallback row it
+ * Confirm Kept review, which enqueues the confirmation; ticked together, such
+ * rows open one review that confirms them all in as few signatures as the
+ * wallet allows, said before the press; on a fallback row it
  * opens the commitment dialog, where the reasoned fallback lives; Not yet opens the
  * reasoned dispute dialog, and appears only where the pool's own steward
  * authority makes it legal; a disputed row carries Resolve instead. Loading
@@ -60,11 +63,26 @@ export function ReviewConfirmQueue({
   const queue = useReviewConfirmQueueController({ chainId, toConfirm, search: normalizedSearch });
   const [notYet, setNotYet] = useState<ConfirmQueueRow | null>(null);
   const [confirming, setConfirming] = useState<ConfirmQueueRow | null>(null);
+  // Ticked promises, by id: a promise listed under two gardens is one tick and one confirmation.
+  const [ticked, setTicked] = useState<ReadonlySet<string>>(() => new Set());
+  const [notSent, setNotSent] = useState<ConfirmSeveralNotSent | null>(null);
   const selected = selectedCommitmentId
     ? queue.rows.find((row) => row.commitment.commitmentId.toString() === selectedCommitmentId)
     : undefined;
-  const actDisabled = !queue.isOnline || queue.isDisputing;
+  const actDisabled = !queue.isOnline || queue.isDisputing || queue.isConfirmingSeveral;
 
+  // Only a row still waiting can stay ticked: one that took its outcome leaves the selection.
+  const together = queue.rows.filter(queue.canConfirmTogether);
+  const tickedRows = together.filter((row) => ticked.has(row.commitment.commitmentId.toString()));
+  const tick = (id: string) => {
+    setNotSent(null);
+    setTicked((current) => {
+      const next = new Set(current);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
   const titleOf = (row: ConfirmQueueRow) =>
     row.title ??
     formatMessage(
@@ -147,6 +165,7 @@ export function ReviewConfirmQueue({
           const committedBy = commitment.leadProvider ?? commitment.creator;
           const id = commitment.commitmentId.toString();
           const selectedRow = selectedCommitmentId === id;
+          const titleId = `review-confirm-title-${row.garden}-${commitment.id}`;
           const progressLabel = formatMessage(
             {
               id: "hub.review.confirm.progress",
@@ -161,12 +180,28 @@ export function ReviewConfirmQueue({
               data-testid={`review-confirm-${id}`}
             >
               <div className="flex flex-wrap items-start justify-between gap-2">
+                {/* Rows that can go together lead with their tick; the others keep the
+                    slot empty, so every title starts on one edge. */}
+                {together.length > 0 ? (
+                  queue.canConfirmTogether(row) ? (
+                    <AdminCheckbox
+                      className="-my-1.5 -ms-2"
+                      aria-labelledby={titleId}
+                      checked={ticked.has(id)}
+                      disabled={queue.isConfirmingSeveral}
+                      onChange={() => tick(id)}
+                    />
+                  ) : (
+                    <span aria-hidden="true" className="-ms-2 w-10 shrink-0" />
+                  )
+                ) : null}
                 <button
                   type="button"
                   className="m3-state-layer min-w-0 flex-1 rounded-[var(--m3-shape-sm)] text-left [--state-layer-color:var(--m3-on-surface)]"
                   onClick={() => onOpenCommitment(id)}
                 >
                   <span
+                    id={titleId}
                     className="block truncate type-body font-medium text-text-strong"
                     title={title}
                   >
@@ -272,7 +307,7 @@ export function ReviewConfirmQueue({
                         emphasis="primary"
                         size="compact"
                         onClick={() => setConfirming(row)}
-                        disabled={queue.isConfirming}
+                        disabled={queue.isConfirming || queue.isConfirmingSeveral}
                       >
                         {formatMessage({
                           id: "hub.review.confirm.act.confirm",
@@ -314,6 +349,14 @@ export function ReviewConfirmQueue({
         </p>
       ) : null}
       {body}
+      <ReviewConfirmSeveral
+        queue={queue}
+        chainId={chainId}
+        tickedRows={tickedRows}
+        titleOf={titleOf}
+        notSent={notSent}
+        onNotSent={setNotSent}
+      />
 
       <AdminReasonDialog
         isOpen={notYet !== null}
@@ -420,60 +463,5 @@ export function ReviewConfirmQueue({
         ) : null}
       </AdminDialog>
     </div>
-  );
-}
-
-/**
- * A row's outcome this visit, in place of its buttons, the way Waiting for
- * approval keeps its decisions: confirmed here with its time, queued on this
- * device, still confirming, waiting for a Safe's signers, or settled elsewhere.
- */
-function ConfirmOutcome({
-  state,
-}: {
-  state: Exclude<ConfirmQueueRow["state"], { status: "waiting" }>;
-}) {
-  const intl = useIntl();
-  const { formatMessage } = intl;
-  if (state.status === "confirmed") {
-    return (
-      <span className="flex items-center gap-2" role="status">
-        <time
-          dateTime={isoTime(state.at)}
-          title={exactTime(intl, state.at)}
-          className="type-meta text-text-soft"
-        >
-          {clockTime(intl, state.at)}
-        </time>
-        <StatusBadge variant="success" size="sm" icon={<RiCheckLine className="h-3 w-3" />}>
-          {formatMessage({
-            id: "hub.review.confirm.outcome.confirmed",
-            defaultMessage: "Confirmed",
-          })}
-        </StatusBadge>
-      </span>
-    );
-  }
-  // A send on its way, or a Safe's proposal, is kept and settled from the chain, so it is neither
-  // confirmed nor queued here (PRD-957), in the shared send stage words.
-  if (state.status === "safe-signers" || state.status === "still-confirming") {
-    return (
-      <StatusBadge variant="info" size="sm" showIcon={false}>
-        {formatMessage(SEND_STAGE_WORDS[state.status].label)}
-      </StatusBadge>
-    );
-  }
-  return (
-    <StatusBadge variant="neutral" size="sm" showIcon={false}>
-      {state.status === "queued"
-        ? formatMessage({
-            id: "hub.review.confirm.outcome.queued",
-            defaultMessage: "Queued on this device",
-          })
-        : formatMessage({
-            id: "hub.garden.pool.approvals.gone",
-            defaultMessage: "No longer waiting",
-          })}
-    </StatusBadge>
   );
 }
