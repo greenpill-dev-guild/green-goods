@@ -138,11 +138,16 @@ export default defineConfig({
         },
         test: {
           name: "storybook",
+          // CI keeps Vitest's limits (60 s to connect, 15 s a story), so a hang fails fast there. The dev
+          // machine serves the module graph over the shared mount: on a cold cache its page took about
+          // 130 s to connect, and a file's first story compiles its graph close to 15 s.
+          ...(process.env.CI ? {} : { testTimeout: 60_000 }),
           browser: {
             enabled: true,
             provider: playwright({}),
             headless: true,
             instances: [{ browser: "chromium" }],
+            ...(process.env.CI ? {} : { connectTimeout: 300_000 }),
           },
           isolate: false,
         },
