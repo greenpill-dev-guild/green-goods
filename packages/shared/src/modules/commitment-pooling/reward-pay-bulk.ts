@@ -301,6 +301,14 @@ export function planUsdcPayout(
   return plan;
 }
 
+/** A plan the steward should see: promises it pays, or ones left out they can act on. */
+export function usdcPayoutNeedsAttention(plan: UsdcPayoutPlan | null): boolean {
+  const actionable: UsdcPayoutSkipReason[] = ["unread", "too-many-shares", "paid-elsewhere"];
+  return Boolean(
+    plan?.parts.length || plan?.skipped.some((skip) => actionable.includes(skip.reason))
+  );
+}
+
 /**
  * Whether every promise in a payment still splits the way it did when the payment was built: each
  * reward part's plan still finalized with its shares unchanged, and each USDC-only Request still

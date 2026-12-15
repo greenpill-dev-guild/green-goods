@@ -27,6 +27,7 @@ import {
   type UsdcPayoutCandidate,
   type UsdcPayoutEntry,
   type UsdcPayoutPlan,
+  usdcPayoutNeedsAttention,
   usdcPayoutStillMatches,
 } from "../../../modules/commitment-pooling/reward-pay-bulk";
 import {
@@ -54,6 +55,8 @@ export interface UsdcPayoutSent {
   promises: number;
   total: bigint;
   transactionHash: Hex | null;
+  /** The garden whose Safe paid: another garden's Pool tab never shows it. */
+  garden: Address;
 }
 
 export interface PoolUsdcPayouts {
@@ -205,8 +208,7 @@ export function usePoolUsdcPayouts(input: {
     refetchOnMount: "always",
   });
 
-  // A share paid since the promises were read (from a promise's own page, say): read them again,
-  // so the plan, and the payment built from it, catch up. Once per stale plan, never per render.
+  // A share paid since the read (from a promise's own page, say): read the list again, once.
   const stale =
     paymentEnabled && payment.data?.status === "refused" && payment.data.refusal === "already-paid";
   useEffect(() => {
@@ -273,6 +275,7 @@ export function usePoolUsdcPayouts(input: {
           promises: paying.length,
           total,
           transactionHash: outcome.transactionHash,
+          garden,
         });
       }
       return outcome;
@@ -305,17 +308,14 @@ export function usePoolUsdcPayouts(input: {
     }
   };
 
-  const unpayable = plan?.skipped.some(
-    (skip) => skip.reason === "unread" || skip.reason === "too-many-shares"
-  );
+  const shownSent = sent?.garden === garden ? sent : null;
   return {
     // While a newly kept promise is read, the card keeps its place rather than blink out.
     available:
       reward !== null &&
-      (parts.length > 0 ||
-        Boolean(unpayable) ||
+      (usdcPayoutNeedsAttention(plan) ||
         isPaying ||
-        sent !== null ||
+        shownSent !== null ||
         (!answered && entries.anyOwed)),
     safe,
     symbol: token?.symbol ?? "USDC",
@@ -330,7 +330,7 @@ export function usePoolUsdcPayouts(input: {
     paymentReadFailed: paymentEnabled && payment.isError,
     account: account ?? null,
     sponsored: sender?.authMode === "passkey",
-    sent,
+    sent: shownSent,
     isPaying,
     pay,
     syncSigners,

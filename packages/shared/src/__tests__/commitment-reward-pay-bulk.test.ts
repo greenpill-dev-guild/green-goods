@@ -5,6 +5,7 @@ import {
   readUsdcPayoutEntry,
   selectUsdcPayoutCandidates,
   type UsdcPayoutCandidate,
+  usdcPayoutNeedsAttention,
   usdcPayoutStillMatches,
 } from "../modules/commitment-pooling/reward-pay-bulk";
 import {
@@ -295,6 +296,11 @@ describe("which kept promises one payment covers", () => {
       [1n, "waits-for-plan"],
       [3n, "too-many-shares"],
     ]);
+    // The card stays for what a steward can act on, not for promises still waiting for a split.
+    expect(usdcPayoutNeedsAttention(plan)).toBe(true);
+    expect(usdcPayoutNeedsAttention(planUsdcPayout([entries[5]!]))).toBe(false);
+    const settle = { candidate: candidate(9n, 1n), status: "paid-elsewhere" as const };
+    expect(usdcPayoutNeedsAttention(planUsdcPayout([settle]))).toBe(true);
 
     // Before signing, every listed promise's split is read again.
     const recheck = (recipients: typeof plans) =>

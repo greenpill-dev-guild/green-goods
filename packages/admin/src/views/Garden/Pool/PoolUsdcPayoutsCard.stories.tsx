@@ -106,6 +106,7 @@ export const Paid: Story = {
         promises: 3,
         total: 15_000_000n,
         transactionHash: `0x${"1".repeat(64)}`,
+        garden: storyPoolConsole().garden,
       },
     }),
   },

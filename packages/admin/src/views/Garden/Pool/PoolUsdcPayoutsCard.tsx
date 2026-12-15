@@ -56,15 +56,22 @@ export function PoolUsdcPayoutsCard({
   const plan = usdc.plan;
   const parts = plan?.parts ?? [];
   const waiting = plan?.waiting ?? [];
+  // Promises still waiting for their split, or with nobody to pay, aren't the steward's to act on.
   const skipped = (plan?.skipped ?? []).filter(
-    (skip) =>
-      skip.reason === "unread" ||
-      skip.reason === "too-many-shares" ||
-      skip.reason === "paid-elsewhere"
+    (skip) => skip.reason !== "waits-for-plan" && skip.reason !== "no-recipients"
   );
   const partTotal = (part: (typeof parts)[number]) =>
     part.shown.reduce((sum, share) => sum + share.amount, 0n);
   const sent = usdc.sent;
+  // A promise's title is the steward's own words: clamped, with the whole title on hover.
+  const titled = (commitmentId: bigint, metadataCID: string | null) => {
+    const title = titleOf(commitmentId, metadataCID);
+    return (
+      <span className="line-clamp-2" title={title}>
+        {title}
+      </span>
+    );
+  };
 
   return (
     <AdminCard
@@ -103,7 +110,7 @@ export function PoolUsdcPayoutsCard({
           {parts.map((part) => (
             <FactRow
               key={part.commitmentId.toString()}
-              label={titleOf(part.commitmentId, part.candidate.metadataCID)}
+              label={titled(part.commitmentId, part.candidate.metadataCID)}
               value={amountText(partTotal(part))}
               description={
                 <span className="flex flex-col">
@@ -172,9 +179,8 @@ export function PoolUsdcPayoutsCard({
           {skipped.map((skip) => (
             <li key={skip.candidate.commitmentId.toString()}>
               <span className="text-text-strong">
-                {titleOf(skip.candidate.commitmentId, skip.candidate.metadataCID)}
+                {titled(skip.candidate.commitmentId, skip.candidate.metadataCID)}
               </span>
-              {": "}
               {skip.reason === "unread"
                 ? formatMessage({
                     id: "hub.garden.pool.payouts.skip.unread",
@@ -307,7 +313,7 @@ export function PoolUsdcPayoutsCard({
           {(review?.parts ?? []).map((part) => (
             <FactRow
               key={part.commitmentId.toString()}
-              label={titleOf(part.commitmentId, part.candidate.metadataCID)}
+              label={titled(part.commitmentId, part.candidate.metadataCID)}
               value={amountText(partTotal(part))}
             />
           ))}
@@ -336,6 +342,7 @@ export function PoolUsdcPayoutsCard({
           onOpenChange={setTopUpOpen}
           chainId={pool.chainId}
           garden={pool.garden}
+          target={target}
         />
       ) : null}
     </AdminCard>
