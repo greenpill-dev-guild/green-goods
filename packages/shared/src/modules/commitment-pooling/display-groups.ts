@@ -309,16 +309,11 @@ export function identicalOpenCopyKey(
 }
 
 /**
- * What a promise the reader holds shares with their other copies of the same request, or null
- * when it lists on its own (DL-221, amending DL-150 for held copies). Whether the reader holds it
- * is the caller's to say (`holdsCopy`): this says whether it is still in progress and which
- * request it copies.
- *
- * Copies the reader took up are judged as copies made apart are, by their words and material
- * terms, so copies made together and the same request seeded again fold alike. Three terms are
- * left out: the due date, which is what tells the reader's copies apart, and the reward amount
- * and confirmer rule, which an edit may change between one take-up and the next. Words not read
- * yet fold under their one CID; words this build can't read keep their own row.
+ * What a promise the reader holds (`holdsCopy`) shares with their other copies of its request
+ * while in progress, or null (DL-221, amending DL-150). Copies are judged as copies made apart
+ * are, by words and material terms, less the due date that tells the reader's copies apart and
+ * the reward amount and confirmer rule an edit may change between take-ups. Words not read yet
+ * fold under their one CID; words this build can't read keep their own row.
  */
 export function heldCopyKey(
   record: GroupableCommitment,
@@ -379,13 +374,14 @@ export function orderHeldCopies<T extends HeldCopyOrder>(copies: readonly T[]): 
 }
 
 /**
- * Gather a list's copies where the first of them stood: every key two or more items share
- * becomes one entry, in the list's order, and an item with no key, or alone with its key, stays
- * an entry of its own. Presentation only, like every fold here.
+ * Gather a list's copies where the first of them stood: every key at least `minimum` items share
+ * becomes one entry, in the list's order, and an item with no key, or with too few sharing it,
+ * stays an entry of its own. Presentation only, like every fold here.
  */
 export function gatherCopies<T>(
   items: readonly T[],
-  keyOf: (item: T) => string | null
+  keyOf: (item: T) => string | null,
+  minimum = 2
 ): Array<{ key: string | null; items: T[] }> {
   const byKey = new Map<string, T[]>();
   const keys = items.map((item) => {
@@ -396,7 +392,7 @@ export function gatherCopies<T>(
   return items.flatMap((item, index): Array<{ key: string | null; items: T[] }> => {
     const key = keys[index] ?? null;
     const gathered = key ? byKey.get(key) : undefined;
-    if (!key || !gathered || gathered.length < 2) return [{ key: null, items: [item] }];
+    if (!key || !gathered || gathered.length < minimum) return [{ key: null, items: [item] }];
     return gathered[0] === item ? [{ key, items: gathered }] : [];
   });
 }
@@ -411,38 +407,26 @@ export function groupCommitmentsForDisplay<T extends GroupableCommitment>(input:
   metadataByCID: ReadonlyMap<string, CommitmentMetadataV1>;
   minimum?: number;
 }): DisplayEntry<T>[] {
-  const minimum = Math.max(1, input.minimum ?? 2);
-  const groups = new Map<string, DisplayGroupEntry<T>>();
-  const order: Array<{ single: T } | { group: string }> = [];
-  for (const record of input.commitments) {
+  const groupIds = new Map<string, string>();
+  const keyOf = (record: T) => {
     const displayGroupId = displayGroupIdOf(record, input.metadataByCID);
-    if (!displayGroupId || !hasKnownDisplayTerms(record)) {
-      order.push({ single: record });
-      continue;
-    }
+    if (!displayGroupId || !hasKnownDisplayTerms(record)) return null;
     const key = `${displayGroupId}|${materialTermsKey(record, input.metadataByCID.get(record.metadataCID!.trim())!, { confirmerRule: false, dueDate: true })}`;
-    const existing = groups.get(key);
-    if (existing) {
-      existing.children.push(record);
-      continue;
-    }
-    groups.set(key, {
-      kind: "group",
-      key,
-      displayGroupId,
-      children: [record],
-      counts: countDisplayGroup([]),
-    });
-    order.push({ group: key });
-  }
-  return order.flatMap((slot): DisplayEntry<T>[] => {
-    if ("single" in slot) return [{ kind: "single", record: slot.single }];
-    const group = groups.get(slot.group) as DisplayGroupEntry<T>;
-    if (group.children.length < minimum) {
-      return group.children.map((record) => ({ kind: "single", record }));
-    }
-    return [{ ...group, counts: countDisplayGroup(group.children) }];
-  });
+    groupIds.set(key, displayGroupId);
+    return key;
+  };
+  return gatherCopies(input.commitments, keyOf, Math.max(1, input.minimum ?? 2)).map(
+    ({ key, items }): DisplayEntry<T> =>
+      key
+        ? {
+            kind: "group",
+            key,
+            displayGroupId: groupIds.get(key)!,
+            children: items,
+            counts: countDisplayGroup(items),
+          }
+        : { kind: "single", record: items[0]! }
+  );
 }
 
 /**
