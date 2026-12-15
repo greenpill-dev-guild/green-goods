@@ -208,6 +208,8 @@ export function PoolUsdcPaymentSteps({
           </p>
         </div>
       ) : null}
+      {/* Held after sending, or only skipped promises listed: reading again is the one step. */}
+      {payment === null && !usdc.paymentReading && !usdc.paymentReadFailed ? recheck : null}
     </div>
   );
 }

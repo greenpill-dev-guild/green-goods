@@ -116,6 +116,7 @@ export function storyUsdcPayouts(over: Partial<UsdcPayouts> = {}): UsdcPayouts {
     payment: storyUsdcReady(),
     account: STORY_USDC_STEWARD,
     sponsored: true,
+    recheck: fn(),
     pay: fn(async () => ({
       status: "paid" as const,
       transactionHash: `0x${"1".repeat(64)}` as const,

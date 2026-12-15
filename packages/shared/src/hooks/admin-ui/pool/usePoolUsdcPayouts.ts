@@ -267,6 +267,7 @@ export function usePoolUsdcPayouts(input: {
       if (outcome.status === "paid" || outcome.status === "unconfirmed") {
         landed = true;
         setHeld(shareKey);
+        queryClient.removeQueries({ queryKey: paymentKey, exact: true });
         setSent({
           status: outcome.status,
           promises: paying.length,
@@ -342,7 +343,8 @@ export function usePoolUsdcPayouts(input: {
       }
       entries.refetchFailed();
       void balance.refetch();
-      if (paymentEnabled) void payment.refetch();
+      // Cleared, not refetched: the cached read from before the payment would offer Pay again.
+      void queryClient.resetQueries({ queryKey: paymentKey });
     },
   };
 }

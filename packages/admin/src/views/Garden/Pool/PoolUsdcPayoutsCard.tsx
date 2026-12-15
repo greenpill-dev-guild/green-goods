@@ -197,7 +197,7 @@ export function PoolUsdcPayoutsCard({
         </ul>
       ) : null}
 
-      {parts.length > 0 ? (
+      {parts.length > 0 || skipped.length > 0 ? (
         <PoolUsdcPaymentSteps
           usdc={usdc}
           isOnline={pool.isOnline}

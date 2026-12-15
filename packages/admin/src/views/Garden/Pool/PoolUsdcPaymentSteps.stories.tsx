@@ -124,6 +124,21 @@ export const PaidSinceRead: Story = {
   args: { usdc: storyUsdcPayouts({ payment: { status: "refused", refusal: "already-paid" } }) },
 };
 
+/**
+ * Just sent and not confirmed yet: the payment is held, so Pay isn't offered again, and Check Again
+ * reads it afresh if it never lands.
+ */
+export const HeldAfterSending: Story = {
+  tags: ["storybook-ci"],
+  args: { usdc: storyUsdcPayouts({ payment: null }) },
+  play: async ({ canvasElement, args }) => {
+    const steps = within(canvasElement);
+    await expect(steps.queryByRole("button", { name: "Pay 3 Promises…" })).toBeNull();
+    await userEvent.click(steps.getByRole("button", { name: "Check Again" }));
+    await expect(args.usdc.recheck).toHaveBeenCalled();
+  },
+};
+
 /** The Safe's approvals couldn't be read: nothing can be signed until they are. */
 export const ApprovalsUnreadable: Story = {
   args: { usdc: storyUsdcPayouts({ payment: null, paymentReadFailed: true }) },
