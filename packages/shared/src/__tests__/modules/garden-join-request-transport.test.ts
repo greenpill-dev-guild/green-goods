@@ -97,6 +97,13 @@ describe("garden join request transport", () => {
     await expect(
       gardenJoinRequestTransport.availability("https://agent.example")
     ).rejects.toBeInstanceOf(GardenJoinRequestTransportError);
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => Response.json({ ok: true, enabled: true, memberEmails: "yes" }))
+    );
+    await expect(
+      gardenJoinRequestTransport.availability("https://agent.example")
+    ).rejects.toBeInstanceOf(GardenJoinRequestTransportError);
     expect(
       gardenJoinRequestErrorMessage(
         new GardenJoinRequestTransportError("Already steward", 409, "already_steward")

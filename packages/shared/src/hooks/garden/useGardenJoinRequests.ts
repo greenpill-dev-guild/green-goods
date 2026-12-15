@@ -495,6 +495,6 @@ export {
 export { useAwaitingJoinRequests } from "./useGardenJoinRequestSession";
 export { useJoinRequestCountUpdates } from "./useJoinRequestCount";
 export { useStewardReadGrant } from "./useStewardReadGrant";
-export { isMemberEmailEntryEnabled, useTypedMemberEntry } from "./useMemberEmails";
+export { useMemberEmailEntryAvailable, useTypedMemberEntry } from "./useMemberEmails";
 export { useGardenMemberEmails, useMemberEmailAccount } from "./useMemberEmails";
 export { useMemberEmailNotices } from "./useMemberEmails";

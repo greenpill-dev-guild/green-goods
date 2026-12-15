@@ -6,7 +6,7 @@
 
 import { getPublicGardenImpactChainConfig } from "../../config/blockchain";
 import type { Address } from "../../public-contracts/core";
-import { isUnansweredContractRead } from "../../utils/blockchain/contract-reads";
+import { isUnansweredContractRead } from "./contract-reads";
 import { getAddress } from "viem";
 
 /** The one read the proof needs; a viem public client is one. */

@@ -571,6 +571,7 @@
   "admin.addMember.email.notReady": "Este correo tiene una cuenta, pero todavía sin billetera. Pídele que inicie sesión una vez y luego añádelo.",
   "admin.addMember.email.unavailable": "Añadir por correo no está disponible ahora. Usa su dirección.",
   "admin.addMember.email.failed": "No se pudo crear su cuenta. Inténtalo de nuevo.",
+  "admin.addMember.email.rateLimited": "Añadiste a muchas personas por correo a la vez. Espera unos minutos y vuelve a intentarlo.",
   "admin.addMember.openAction": "Agregar miembros",
   "admin.addMember.paste": "Pegar desde el portapapeles",
   "admin.addMember.pendingList": "Miembros por agregar",
