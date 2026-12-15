@@ -5,9 +5,13 @@ import { useIntl } from "react-intl";
 import { useConnectors } from "wagmi";
 import { Button } from "../components/Button";
 import { wallets, type WalletRuntime } from "../config/reown";
+import { useDocumentEvent } from "../hooks/utils/useEventListener";
 import { useTimeout } from "../hooks/utils/useTimeout";
 import type { WalletConnectEvent } from "../modules/app/authWalletConnectAnalytics";
 import { useAuthActions } from "./Auth";
+
+/** Matches Reown's CoreHelperUtil.isPairingExpired 10-second safety margin. */
+const PAIRING_EXPIRY_BUFFER_MS = 10_000;
 
 type Wallet = (typeof wallets)[number];
 type Props = {
@@ -27,11 +31,15 @@ export function WalletChooser({ runtime, profile, current, close, report }: Prop
   const [error, setError] = useState(false);
   const [pending, setPending] = useState<{ name: string; wallet?: Wallet }>();
   const [uri, setUri] = useState("");
+  const [attempt, setAttempt] = useState(0);
   const lastUri = useRef<string | undefined>(undefined);
+  const uriExpiry = useRef<number | undefined>(undefined);
   const unavailable = useRef(false);
   const chosen = useRef<Wallet | null>(null);
+  const autoLaunch = useRef(false);
   const active = useRef(false);
   const { set, clear } = useTimeout();
+  const { set: setExpiry, clear: clearExpiry } = useTimeout();
   const mobile =
     /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) ||
     (navigator.maxTouchPoints > 1 && /Macintosh/i.test(navigator.userAgent));
@@ -40,10 +48,14 @@ export function WalletChooser({ runtime, profile, current, close, report }: Prop
     (c) => c.type === "injected" && c.id !== "injected" && c.id !== "xyz.openfort"
   );
   const live = () => active.current && current();
+  const isPairingExpired = () =>
+    uriExpiry.current !== undefined && uriExpiry.current - Date.now() <= PAIRING_EXPIRY_BUFFER_MS;
   const fail = () => {
     if (!live()) return;
     active.current = false;
+    autoLaunch.current = false;
     clear();
+    clearExpiry();
     setError(true);
     report({ type: "failed", reason: "connect_error" });
   };
@@ -52,6 +64,9 @@ export function WalletChooser({ runtime, profile, current, close, report }: Prop
     if (!live()) return;
     if (!address || !loginWithConnectedWallet?.(address)) return fail();
     active.current = false;
+    autoLaunch.current = false;
+    clear();
+    clearExpiry();
     close();
   };
   const launch = (wallet: Wallet) =>
@@ -69,6 +84,17 @@ export function WalletChooser({ runtime, profile, current, close, report }: Prop
         "eip155"
       )
       .catch(fail);
+  const refreshPairing = useEffectEvent((shouldAutoLaunch: boolean) => {
+    if (profile || !current() || error) return;
+    clearExpiry();
+    lastUri.current = undefined;
+    uriExpiry.current = undefined;
+    unavailable.current = false;
+    autoLaunch.current = shouldAutoLaunch;
+    setUri("");
+    if (chosen.current && live()) set(fail, 15000);
+    setAttempt((count) => count + 1);
+  });
   const prepare = useEffectEvent(async (signal: AbortSignal) => {
     try {
       await runtime.ready();
@@ -86,17 +112,45 @@ export function WalletChooser({ runtime, profile, current, close, report }: Prop
   useEffect(() => {
     const element = dialog.current;
     element?.showModal();
-    return () => element?.close();
+    return () => {
+      active.current = false;
+      element?.close();
+    };
   }, []);
   const update = useEffectEvent(() => {
-    const { wcUri, wcError } = kit.getWalletConnectUri();
+    const { wcUri, wcError, wcPairingExpiry } = kit.getWalletConnectUri();
     if (wcError && chosen.current) return fail();
-    if (!wcUri || !wcUri.startsWith("wc:") || wcUri === lastUri.current) return;
+    if (!wcUri || !wcUri.startsWith("wc:")) return;
+    if (wcPairingExpiry !== undefined && wcPairingExpiry - Date.now() <= PAIRING_EXPIRY_BUFFER_MS) {
+      return;
+    }
+    uriExpiry.current = wcPairingExpiry;
+    if (wcUri === lastUri.current) return;
     lastUri.current = wcUri;
     setUri(wcUri);
+    clearExpiry();
+    if (wcPairingExpiry !== undefined) {
+      setExpiry(
+        () => refreshPairing(false),
+        Math.max(0, wcPairingExpiry - Date.now() - PAIRING_EXPIRY_BUFFER_MS)
+      );
+    }
     if (chosen.current && live()) {
       clear();
-      if (mobile) void launch(chosen.current);
+      if (mobile && autoLaunch.current) {
+        autoLaunch.current = false;
+        void launch(chosen.current);
+      }
+    }
+  });
+  useDocumentEvent("visibilitychange", () => {
+    if (
+      !profile &&
+      document.visibilityState === "visible" &&
+      lastUri.current &&
+      isPairingExpired()
+    ) {
+      refreshPairing(false);
     }
   });
   useEffect(() => {
@@ -106,12 +160,11 @@ export function WalletChooser({ runtime, profile, current, close, report }: Prop
     void prepare(controller.signal);
     return () => {
       controller.abort();
-      active.current = false;
       unsubscribe();
       kit.resetWalletConnectUri();
       kit.resetConnectingWallet();
     };
-  }, [kit, profile]);
+  }, [kit, profile, attempt]);
   const select = (name: string, wallet?: Wallet, connector?: (typeof connectors)[number]) => {
     if (active.current || !current()) return;
     active.current = true;
@@ -128,14 +181,47 @@ export function WalletChooser({ runtime, profile, current, close, report }: Prop
     if (!wallet || unavailable.current) return fail();
     chosen.current = wallet;
     if (!lastUri.current) {
+      autoLaunch.current = mobile;
       set(fail, 15000);
       return;
     }
-    if (mobile) void launch(wallet);
+    if (isPairingExpired()) {
+      refreshPairing(mobile);
+      return;
+    }
+    if (mobile) {
+      autoLaunch.current = false;
+      void launch(wallet);
+    }
+  };
+  const openSelectedWallet = (wallet: Wallet) => {
+    if (!live()) return;
+    if (!lastUri.current || isPairingExpired()) {
+      refreshPairing(true);
+      return;
+    }
+    void launch(wallet);
+  };
+  const retry = () => {
+    clear();
+    clearExpiry();
+    active.current = false;
+    chosen.current = null;
+    autoLaunch.current = false;
+    unavailable.current = false;
+    lastUri.current = undefined;
+    uriExpiry.current = undefined;
+    setError(false);
+    setPending(undefined);
+    setUri("");
+    setAttempt((count) => count + 1);
   };
   const cancel = () => {
     if (active.current) report({ type: "failed", reason: "cancelled" });
     active.current = false;
+    autoLaunch.current = false;
+    clear();
+    clearExpiry();
     close();
   };
   return (
@@ -162,13 +248,16 @@ export function WalletChooser({ runtime, profile, current, close, report }: Prop
             {t({ id: "app.account.signOut" })}
           </Button>
         ) : error ? (
-          <p role="alert">{t({ id: "app.login.error.walletConnectFailed" })}</p>
+          <>
+            <p role="alert">{t({ id: "app.login.error.walletConnectFailed" })}</p>
+            <Button onClick={retry}>{t({ id: "app.common.tryAgain" })}</Button>
+          </>
         ) : pending ? (
           pending.wallet && uri ? (
             mobile ? (
               <Button
                 onClick={() => {
-                  if (pending.wallet) void launch(pending.wallet);
+                  if (pending.wallet) openSelectedWallet(pending.wallet);
                 }}
               >
                 {t({ id: "app.wallet.pairing.open" }, { wallet: pending.name })}

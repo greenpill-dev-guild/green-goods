@@ -392,13 +392,19 @@ describe("the first-login page", () => {
   ];
   const yourGardens = () => screen.getByRole("region", { name: "Your Gardens" });
 
-  it("lists gardens on Home for a member of none", () => {
+  it("lists eligible gardens on Home for a member of none while hiding private members-only gardens", () => {
+    const PRIVATE_FAMILY = {
+      ...garden("99", "Private Family Garden"),
+      id: "0xF7b892886998DAe960D64a9db488336684F137A0",
+    };
+    state.listed = [TAS, VIDA, COMMUNITY, PRIVATE_FAMILY];
     setActive("none");
     renderHome();
 
     expect(screen.getByRole("region", { name: "Gardens to Join" })).toBeVisible();
     expect(screen.getByText(COMMUNITY.name)).toBeVisible();
     expect(screen.getByText(TAS.name)).toBeVisible();
+    expect(screen.queryByText(PRIVATE_FAMILY.name)).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Join Garden" })).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: /Explore Gardens/ }));
@@ -1054,7 +1060,7 @@ describe("arrival toast", () => {
     expect(toastService.info).not.toHaveBeenCalled();
   });
 
-  it("welcomes an account once after its empty membership list resolves", () => {
+  it("welcomes an account once after its empty membership list resolves, and welcomes another account on the same tab", () => {
     state.arrival = { kind: "none" };
     setActive("loading");
     const view = renderHome();
@@ -1072,6 +1078,31 @@ describe("arrival toast", () => {
     expect(toastService.info).toHaveBeenCalledOnce();
     fireEvent.click(screen.getByRole("button", { name: /Vida Verde/ }));
     expect(location).toBe(`/home/${VIDA.id}`);
+
+    // A second account signing in on the same browser tab arrives fresh.
+    view.unmount();
+    vi.mocked(toastService.info).mockClear();
+    state.account = OTHER_ACCOUNT;
+    setActive("none");
+    renderHome();
+    passArrivalDelay();
+    expect(shownToast()).toMatchObject({
+      title: "Welcome to Green Goods!",
+      message: "Explore the gardens and choose one to join.",
+    });
+  });
+
+  it("prioritizes queued upload notifications over the welcome toast when an account has no gardens", () => {
+    state.arrival = { kind: "queue", orientation: { target: "yourWork" } };
+    setActive("none");
+    renderHome();
+    passArrivalDelay();
+
+    expect(toastService.info).toHaveBeenCalledOnce();
+    expect(shownToast()).toMatchObject({
+      title: "Work is waiting to sync",
+      message: "Some of your work hasn't uploaded yet.",
+    });
   });
 
   it("drops a pending arrival toast when Home opens a child screen before it shows", () => {

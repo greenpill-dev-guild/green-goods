@@ -13,7 +13,6 @@ const mocks = vi.hoisted(() => ({
   wallet: vi.fn(),
   passkey: vi.fn(),
   create: vi.fn(),
-  openProviders: vi.fn(),
 }));
 vi.mock("wagmi", async (importOriginal) => ({
   ...(await importOriginal<typeof import("wagmi")>()),
@@ -21,7 +20,6 @@ vi.mock("wagmi", async (importOriginal) => ({
 }));
 vi.mock("@green-goods/shared/hooks/auth/useWalletModalOpen", () => ({
   useWalletModalOpen: () => false,
-  useWalletModal: () => ({ openProviders: mocks.openProviders }),
 }));
 vi.mock("@green-goods/shared/hooks/blockchain/useChainConfig", () => ({
   useCurrentChain: () => 11155111,
@@ -109,7 +107,6 @@ describe("AdminSignIn", () => {
     if (!atBoot)
       await userEvent.click(screen.getByRole("button", { name: "Other Ways to Sign In" }));
 
-    expect(mocks.openProviders).not.toHaveBeenCalled();
     expect(mocks.wallet).not.toHaveBeenCalled();
     expect(screen.getByRole("button", { name: "Sign in with Email" })).toBeVisible();
     expect(screen.getByRole("button", { name: "Sign in with a Wallet" })).toBeVisible();

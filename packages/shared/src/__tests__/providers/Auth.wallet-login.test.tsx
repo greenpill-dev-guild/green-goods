@@ -178,7 +178,6 @@ function createModal() {
     for (const subscriber of subscribers) subscriber();
   };
   const modal = {
-    openProviders: () => setOpen(true),
     openWallets: () => {
       mocks.mockOpenSheet();
       setOpen(true);
@@ -1509,18 +1508,18 @@ describe("AuthProvider wallet login bridge", () => {
       }
     });
 
-    it("starts a wallet press in the providers chooser only when a wallet is picked", async () => {
+    it("starts a wallet press in a chooser opened without loginWithWallet only when a wallet is picked", async () => {
       vi.useFakeTimers();
       try {
         const view = renderAuth();
         await settle();
-        // Opened for other ways in, such as an email code, and closed: no wallet sign-in.
-        act(() => view.modal.openProviders());
+        // Opened without a wallet press (e.g. profile) and closed: no wallet sign-in.
+        act(() => view.modal.openProfile());
         act(() => view.modal.close());
         expect(recorded("sign_in_started")).toEqual([]);
         expect(recorded("sign_in_cancelled")).toEqual([]);
 
-        act(() => view.modal.openProviders());
+        act(() => view.modal.openProfile());
         view.modal.emit({ type: "selected", wallet: "rabby", platform: "desktop" });
         act(() => view.modal.close());
         expect(recorded("sign_in_started")).toEqual([

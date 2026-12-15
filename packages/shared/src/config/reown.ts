@@ -46,14 +46,32 @@ export function createWalletRuntime(projectId: string, metadata: WalletMetadata)
     disableAppend: true,
     allowUnsupportedChain: true,
     enableReconnect: false,
+    enableCoinbase: false,
+    enableWalletGuide: false,
     features: { analytics: false, email: false, socials: [], connectMethodsOrder: ["wallet"] },
   });
+  const syncRedirect = async () => {
+    if (!metadata.redirect) return;
+    const provider = await kit.getUniversalProvider();
+    if (provider) provider.client.metadata.redirect = metadata.redirect;
+  };
+  if (metadata.redirect && activeWagmiConfig(config) === config) {
+    void kit
+      .ready()
+      .then(syncRedirect)
+      .catch(() => {});
+  }
   const ready = async () => {
     if (activeWagmiConfig(config) !== config) throw new Error("Wallet disabled");
     await kit.ready();
-    if (metadata.redirect) {
-      const provider = await kit.getUniversalProvider();
-      if (provider) provider.client.metadata.redirect = metadata.redirect;
+    const provider = await kit.getUniversalProvider();
+    if (provider) {
+      if (metadata.redirect) provider.client.metadata.redirect = metadata.redirect;
+      // An orphaned WalletConnect session (e.g. after offline sign-out or a cancelled late
+      // approval) makes Wagmi's WalletConnect connector skip display_uri. Clear it first.
+      if (!getConnection(config).isConnected && provider.session) {
+        await provider.disconnect().catch(() => {});
+      }
     }
   };
   return {
