@@ -46,6 +46,7 @@ export const storyUsdcCandidate = (commitmentId: bigint, amount: bigint) => ({
       usdCentsAsSet: null,
     },
   ],
+  request: null,
 });
 
 const part = (commitmentId: bigint, payees: [Address, bigint][]) => {

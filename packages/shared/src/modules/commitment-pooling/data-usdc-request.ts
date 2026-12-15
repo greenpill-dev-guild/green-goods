@@ -1,12 +1,17 @@
 import { getAddress, isAddress, type Address, type Hex } from "viem";
 import { compareAddresses } from "../../utils/blockchain/address";
 import { CommitmentPoolingModuleABI, getNetworkContracts } from "../../utils/blockchain/contracts";
+import { getCommitmentDetail } from "./data-commitments";
 import { readSettlementFunction } from "./data-settlement-chain";
 import { asRecord, mapCommitment } from "./data-settlement-chain-mappers";
 import { REWARD_PAYER_ABI } from "./reward-payer";
 import { hashRecognitionSnapshot, type RecognitionEntryInput } from "./settlement";
 import type { CommitmentReadModel } from "./types-core";
-import { previewUsdcRequest, previewUsdcRequestTerms } from "./usdc-request-preview";
+import {
+  previewUsdcRequest,
+  previewUsdcRequestTerms,
+  usdcRequestRecognitionEntries,
+} from "./usdc-request-preview";
 
 type RequestRecord = Parameters<typeof previewUsdcRequestTerms>[0]["request"] &
   Pick<CommitmentReadModel, "commitmentId" | "metadataCID">;
@@ -95,4 +100,18 @@ export async function readUsdcRequestReward(
     }
   }
   return previewUsdcRequest({ ...snapshot, paidBy: (id) => paid.get(id) });
+}
+
+/**
+ * A USDC-only Request's shares and what it still owes, read as its own page reads them: the index's
+ * recognition roster, validated by the deployed module, then the payer's receipts. Null when the
+ * Request can't be validated or offered.
+ */
+export async function readUsdcRequestPayout(commitment: CommitmentReadModel) {
+  const detail = await getCommitmentDetail(commitment.chainId, commitment.commitmentId);
+  return readUsdcRequestReward({
+    commitment,
+    rewardVersion: 2,
+    entries: usdcRequestRecognitionEntries(detail?.contributors ?? []),
+  });
 }

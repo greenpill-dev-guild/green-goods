@@ -12,6 +12,7 @@ import {
   sendRewardSharePayment,
 } from "../modules/commitment-pooling/reward-pay-send";
 import {
+  gardenRewardPayment,
   REWARD_PAYER_ABI,
   type RewardPayerShare,
   rewardPayerShareId,
@@ -183,10 +184,25 @@ describe("which kept promises one payment covers", () => {
       ...over,
     });
 
-  it("offers this garden's kept promises with a USDC part, oldest first", () => {
+  /** A USDC-only Request: its USDC is its own consideration, held by the garden's Safe. */
+  const usdcOnly = (commitmentId: bigint, amount: bigint) => {
+    const reward = gardenRewardPayment(42161, GARDEN);
+    if (!reward) throw new Error("Tech and Sun has a reward Safe on Arbitrum One");
+    return kept(commitmentId, "cid-request", {
+      direction: "REQUEST",
+      counterpartyKind: "INDIVIDUAL",
+      considerationRail: "ARBITRUM_EXTERNAL",
+      considerationSource: reward.safe,
+      considerationToken: reward.token,
+      considerationAmount: amount,
+    });
+  };
+
+  it("offers this garden's kept promises with a USDC part or USDC-only Request, oldest first", () => {
     const metadata = new Map([
       ["cid-a", words("5000000")],
       ["cid-b", words("4000000")],
+      ["cid-request", { version: 1, title: "Week 48", rewardVersion: 2 } as CommitmentMetadataV1],
     ]);
     const candidates = selectUsdcPayoutCandidates({
       chainId: 42161,
@@ -199,11 +215,15 @@ describe("which kept promises one payment covers", () => {
         kept(5n, "cid-a", { onchainState: "ACCEPTED" }),
         kept(6n, "cid-a", { payerGarden: A }),
         kept(7n, "cid-unread"),
+        usdcOnly(11n, 7_000_000n),
       ],
     });
-    expect(candidates.map((entry) => [entry.commitmentId, entry.legs[0]?.amount])).toEqual([
-      [4n, 5_000_000n],
-      [9n, 4_000_000n],
+    expect(
+      candidates.map((entry) => [entry.commitmentId, entry.legs[0]?.amount, Boolean(entry.request)])
+    ).toEqual([
+      [4n, 5_000_000n, false],
+      [9n, 4_000_000n, false],
+      [11n, 7_000_000n, true],
     ]);
   });
 
@@ -221,6 +241,7 @@ describe("which kept promises one payment covers", () => {
         usdCentsAsSet: null,
       },
     ],
+    request: null,
   });
   const people = (count: number) =>
     Array.from({ length: count }, (_, index) => ({
@@ -246,6 +267,7 @@ describe("which kept promises one payment covers", () => {
         candidate: candidate(id, 6_000_000n),
         readRecipients: async (commitmentId) => plans[commitmentId.toString()] ?? null,
         paidBy: async (shareId) => (paid.has(shareId) ? SAFE : ZERO),
+        readRequest: async () => null,
       });
     // Promise 6's one share was paid from its own page.
     const sixth = await read(6n);
@@ -281,10 +303,56 @@ describe("which kept promises one payment covers", () => {
         promiseModule: MODULE,
         parts: plan.parts,
         readRecipients: async (commitmentId) => recipients[commitmentId.toString()] ?? null,
+        readRequest: async () => null,
       });
     expect(await recheck(plans)).toBe(true);
     expect(await recheck({ ...plans, "4": { finalized: true, recipients: people(2) } })).toBe(
       false
     );
+  });
+
+  it("reads a USDC-only Request as its own page does, and reads it again before signing", async () => {
+    const request = usdcOnly(11n, 7_000_000n);
+    const candidate11: UsdcPayoutCandidate = { ...candidate(11n, 7_000_000n), request };
+    const shares = [share(11n, A, 4_200_000n), share(11n, B, 2_800_000n)];
+    const payout = (owed: RewardPayerShare[], over = {}) => ({
+      shares,
+      owed,
+      remaining: owed.reduce((sum, entry) => sum + entry.amount, 0n),
+      needsReconciliation: false,
+      ...over,
+    });
+    const read = (result: ReturnType<typeof payout> | null) =>
+      readUsdcPayoutEntry({
+        chainId: 42161,
+        promiseModule: MODULE,
+        safe: SAFE,
+        candidate: candidate11,
+        readRecipients: async () => null,
+        paidBy: async () => ZERO,
+        readRequest: async (asked) => (asked === request ? result : null),
+      });
+    // A's share was paid from the Request's own page; B's is still owed.
+    const entry = await read(payout([shares[1]!]));
+    expect(entry).toMatchObject({ status: "owed", partShares: shares, owed: [shares[1]] });
+    // Not validated, or a receipt it can't account for: left to its own page.
+    expect((await read(null)).status).toBe("unread");
+    expect((await read(payout([], { remaining: null }))).status).toBe("unread");
+    expect((await read(payout([shares[1]!], { needsReconciliation: true }))).status).toBe("unread");
+    expect((await read(payout([]))).status).toBe("nothing-owed");
+
+    const plan = planUsdcPayout([entry]);
+    const recheck = (fresh: ReturnType<typeof payout> | null) =>
+      usdcPayoutStillMatches({
+        chainId: 42161,
+        promiseModule: MODULE,
+        parts: plan.parts,
+        readRecipients: async () => null,
+        readRequest: async () => fresh,
+      });
+    expect(await recheck(payout([shares[1]!]))).toBe(true);
+    // Paid elsewhere since the read, or no longer validated: nothing is signed.
+    expect(await recheck(payout([]))).toBe(false);
+    expect(await recheck(null)).toBe(false);
   });
 });

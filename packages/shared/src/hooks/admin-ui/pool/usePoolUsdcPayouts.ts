@@ -15,6 +15,7 @@ import { useEffect, useMemo, useState } from "react";
 import type { Hex } from "viem";
 import { commitmentPoolingKeys } from "../../../config/query-keys/commitment-pooling";
 import { readPayoutShareRecipients } from "../../../modules/commitment-pooling/data-settlement-chain";
+import { readUsdcRequestPayout } from "../../../modules/commitment-pooling/data-usdc-request";
 import type { CommitmentMetadataV1 } from "../../../modules/commitment-pooling/metadata";
 import { rewardUsdcToken } from "../../../modules/commitment-pooling/reward-legs";
 import {
@@ -148,6 +149,7 @@ export function usePoolUsdcPayouts(input: {
           candidate,
           readRecipients,
           paidBy: (shareId) => chain.paidBy(reward.payer, shareId),
+          readRequest: readUsdcRequestPayout,
         });
       },
       enabled: reward !== null,
@@ -262,7 +264,13 @@ export function usePoolUsdcPayouts(input: {
         intent,
         parts: paying,
         verifySelection: () =>
-          usdcPayoutStillMatches({ chainId, promiseModule, parts: paying, readRecipients }),
+          usdcPayoutStillMatches({
+            chainId,
+            promiseModule,
+            parts: paying,
+            readRecipients,
+            readRequest: readUsdcRequestPayout,
+          }),
         expectedTransactionHash: reviewed,
         onStep: setStep,
       });

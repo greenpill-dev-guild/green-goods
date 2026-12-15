@@ -13,6 +13,10 @@
  * sponsored call inside the bundler's limits. The promises after it wait for the next payment, and
  * a promise that owes more shares than the cap is paid from its own page.
  *
+ * Two kinds of promise pay USDC from the Safe: a reward part beside the G$ reward, split as its
+ * G$ payout plan pays, and a USDC-only Request, whose USDC is the Request's own consideration split
+ * by its validated recognition roster. Both are listed and paid together.
+ *
  * Pure except `readUsdcPayoutEntry` and `usdcPayoutStillMatches`, which take their reads as
  * arguments.
  *
@@ -24,6 +28,7 @@ import type { Address } from "../../types/domain";
 import { isZeroAddress } from "../../utils/blockchain/address";
 import { type CommitmentMetadataV1, isResolvableMetadataCID } from "./metadata";
 import { type RewardLeg, promiseRewardLegsOf } from "./reward-legs";
+import { previewUsdcRequestTerms } from "./usdc-request-preview";
 import {
   type RewardPayerShare,
   type RewardPaymentPart,
@@ -51,7 +56,27 @@ export interface UsdcPayoutCandidate {
   metadataCID: string | null;
   /** The promise's USDC parts on the chain, in the garden's reward token. The pilot declares one. */
   legs: RewardLeg[];
+  /** The Request itself when its USDC is its own consideration (USDC-only); null for a reward part. */
+  request: CommitmentReadModel | null;
 }
+
+/** What a USDC-only Request still owes, read as its own page reads it; null when it can't be offered. */
+type UsdcRequestPayout = {
+  shares: readonly RewardPayerShare[];
+  owed: readonly RewardPayerShare[];
+  remaining: bigint | null;
+  needsReconciliation: boolean;
+} | null;
+
+/** The share as the payer names it, without the read's own fields. */
+const payerShare = (share: RewardPayerShare): RewardPayerShare => ({
+  promiseChainId: share.promiseChainId,
+  promiseModule: share.promiseModule,
+  commitmentId: share.commitmentId,
+  token: share.token,
+  recipient: share.recipient,
+  amount: share.amount,
+});
 
 /**
  * The garden's kept promises with a USDC part its Safe pays, oldest first. Whether any share is
@@ -69,7 +94,7 @@ export function selectUsdcPayoutCandidates(input: {
   const garden = input.garden.toLowerCase();
   const token = input.token.toLowerCase();
   return input.commitments
-    .flatMap((commitment) => {
+    .flatMap((commitment): UsdcPayoutCandidate[] => {
       if (
         commitment.onchainState !== "FULFILLED" ||
         commitment.chainId !== input.chainId ||
@@ -80,6 +105,22 @@ export function selectUsdcPayoutCandidates(input: {
       }
       const metadata = input.metadataByCID.get(commitment.metadataCID.trim());
       if (!metadata) return [];
+      if (metadata.rewardVersion === 2) {
+        const terms =
+          commitment.counterpartyKind === "INDIVIDUAL"
+            ? previewUsdcRequestTerms({ rewardVersion: 2, request: commitment })
+            : null;
+        return terms && terms.leg.token.toLowerCase() === token
+          ? [
+              {
+                commitmentId: commitment.commitmentId,
+                metadataCID: commitment.metadataCID,
+                legs: [terms.leg],
+                request: commitment,
+              },
+            ]
+          : [];
+      }
       const legs = (promiseRewardLegsOf(commitment, metadata)?.legs ?? []).filter(
         (leg) =>
           leg.rail === "garden-safe" &&
@@ -88,7 +129,14 @@ export function selectUsdcPayoutCandidates(input: {
           leg.amount > 0n
       );
       return legs.length > 0
-        ? [{ commitmentId: commitment.commitmentId, metadataCID: commitment.metadataCID, legs }]
+        ? [
+            {
+              commitmentId: commitment.commitmentId,
+              metadataCID: commitment.metadataCID,
+              legs,
+              request: null,
+            },
+          ]
         : [];
     })
     .sort((a, b) => (a.commitmentId < b.commitmentId ? -1 : 1));
@@ -141,8 +189,24 @@ export async function readUsdcPayoutEntry(input: {
     commitmentId: bigint
   ) => Promise<{ finalized: boolean; recipients: RewardShareRecipient[] } | null>;
   paidBy: (shareId: Hex) => Promise<Address>;
+  readRequest: (request: CommitmentReadModel) => Promise<UsdcRequestPayout>;
 }): Promise<UsdcPayoutEntry> {
   const { candidate } = input;
+  if (candidate.request) {
+    const payout = await input.readRequest(candidate.request);
+    // Not validated, a receipt unread, or paid outside the payer: its own page says which.
+    if (!payout || payout.remaining === null || payout.needsReconciliation) {
+      return { candidate, status: "unread" };
+    }
+    return payout.owed.length > 0
+      ? {
+          candidate,
+          status: "owed",
+          partShares: payout.shares.map(payerShare),
+          owed: payout.owed.map(payerShare),
+        }
+      : { candidate, status: "nothing-owed" };
+  }
   const plan = await input.readRecipients(candidate.commitmentId);
   if (!plan?.finalized) return { candidate, status: "waits-for-plan" };
   const partShares = sharesOf(input.chainId, input.promiseModule, candidate, plan.recipients);
@@ -229,8 +293,9 @@ export function planUsdcPayout(
 
 /**
  * Whether every promise in a payment still splits the way it did when the payment was built: each
- * plan still finalized and its shares unchanged. Read just before a signature, as a single
- * promise's independently set payout is checked from its own page.
+ * reward part's plan still finalized with its shares unchanged, and each USDC-only Request still
+ * validated and owing exactly those shares. Read just before a signature, as each is checked from
+ * its own page.
  */
 export async function usdcPayoutStillMatches(input: {
   chainId: number;
@@ -239,13 +304,23 @@ export async function usdcPayoutStillMatches(input: {
   readRecipients: (
     commitmentId: bigint
   ) => Promise<{ finalized: boolean; recipients: RewardShareRecipient[] } | null>;
+  readRequest: (request: CommitmentReadModel) => Promise<UsdcRequestPayout>;
 }): Promise<boolean> {
+  const ids = (shares: readonly RewardPayerShare[]) =>
+    shares.map(rewardPayerShareId).sort().join(",");
   const checks = await Promise.all(
     input.parts.map(async (part) => {
+      if (part.candidate.request) {
+        const payout = await input.readRequest(part.candidate.request);
+        return Boolean(
+          payout &&
+            payout.remaining !== null &&
+            !payout.needsReconciliation &&
+            ids(payout.owed) === ids(part.shown)
+        );
+      }
       const plan = await input.readRecipients(part.commitmentId);
       if (!plan?.finalized) return false;
-      const ids = (shares: readonly RewardPayerShare[]) =>
-        shares.map(rewardPayerShareId).sort().join(",");
       return (
         ids(sharesOf(input.chainId, input.promiseModule, part.candidate, plan.recipients)) ===
         ids(part.partShares)
