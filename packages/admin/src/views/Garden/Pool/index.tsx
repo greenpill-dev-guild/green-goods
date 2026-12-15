@@ -26,6 +26,7 @@ import { PoolFundingDialog } from "./PoolFundingDialog";
 import { PoolFundingSection } from "./PoolFundingSection";
 import { PoolNotReadyCard } from "./PoolNotReadyCard";
 import { PoolPayoutsCard } from "./PoolPayoutsCard";
+import { PoolUsdcPayoutsCard } from "./PoolUsdcPayoutsCard";
 import { PoolRefreshAlert } from "./PoolRefreshAlert";
 import { PoolStatsCard } from "./PoolStatsCard";
 import { PoolStatusCard } from "./PoolStatusCard";
@@ -345,9 +346,11 @@ export function GardenPoolTab({ garden, chainId, canManage }: GardenPoolTabProps
 
         {(!preOpen && (!finished || queueBookingsDue(vouchers, [], ["retry", "propose"]) > 0)) ||
         pool.payouts.available ||
-        pool.payouts.run ? (
+        pool.payouts.run ||
+        pool.usdcPayouts.available ? (
           <div className="garden-tab-lead space-y-4">
             <PoolPayoutsCard console={pool} titleOf={payoutTitle} tone={tone} target={target} />
+            <PoolUsdcPayoutsCard console={pool} titleOf={payoutTitle} tone={tone} target={target} />
             {!preOpen && (!finished || queueBookingsDue(vouchers, [], ["retry", "propose"]) > 0) ? (
               <PoolClaimsCard
                 bookingsOnly={finished}

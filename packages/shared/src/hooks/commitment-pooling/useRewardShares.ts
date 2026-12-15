@@ -274,6 +274,15 @@ export function useRewardSharePayment(input: {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey }),
         queryClient.invalidateQueries({ queryKey: paymentKey }),
+        // The Pool tab's payment of several promises reads this one's shares too.
+        queryClient.invalidateQueries({
+          queryKey: commitmentPoolingKeys.usdcPayoutEntry(chainId, commitmentId, safe ?? ""),
+        }),
+        queryClient.invalidateQueries({
+          queryKey: commitmentPoolingKeys
+            .rewardSafeBulkPayment(chainId, safe ?? "", "")
+            .slice(0, -1),
+        }),
       ]);
     }
   };

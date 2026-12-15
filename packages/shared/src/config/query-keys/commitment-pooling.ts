@@ -358,6 +358,33 @@ export const commitmentPoolingKeys = {
       safe.toLowerCase(),
       shareIds,
     ] as const,
+  /** What one kept promise still owes in USDC from the paying garden's Safe, for the Pool tab. */
+  usdcPayoutEntry: (chainId: number, commitmentId: bigint | string | number, safe: string) =>
+    [
+      ...commitmentPoolingKeys.all(chainId),
+      "usdc-payout-entry",
+      String(commitmentId),
+      safe.toLowerCase(),
+    ] as const,
+  /**
+   * Every read a payment of one promise's USDC shares changes: its shares and payment on its own
+   * page, a USDC-only Request's reward read, and the Pool tab's read of what it owes.
+   */
+  usdcPaidPromise: (chainId: number, commitmentId: bigint, safe: string) =>
+    [
+      commitmentPoolingKeys.rewardShares(chainId, commitmentId, "").slice(0, -1),
+      commitmentPoolingKeys.rewardSafePayment(chainId, commitmentId, "", "").slice(0, -2),
+      commitmentPoolingKeys.usdcRequestReward(chainId, commitmentId),
+      commitmentPoolingKeys.usdcPayoutEntry(chainId, commitmentId, safe),
+    ] as const,
+  /** A garden Safe's one payment of several promises' owed shares, keyed by the sorted share ids. */
+  rewardSafeBulkPayment: (chainId: number, safe: string, shareIds: string) =>
+    [
+      ...commitmentPoolingKeys.all(chainId),
+      "reward-safe-bulk-payment",
+      safe.toLowerCase(),
+      shareIds,
+    ] as const,
   /** A garden reward Safe's ERC-20 balance on the payout chain (PRD-1696). */
   rewardSafeBalance: (chainId: number, safe: string, token: string) =>
     [

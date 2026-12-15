@@ -5,7 +5,10 @@ import type {
   CommitmentReadModel,
   CommitmentContributorRecord,
 } from "../../modules/commitment-pooling/types-core";
-import { previewUsdcRequestTerms } from "../../modules/commitment-pooling/usdc-request-preview";
+import {
+  previewUsdcRequestTerms,
+  usdcRequestRecognitionEntries,
+} from "../../modules/commitment-pooling/usdc-request-preview";
 import { getRewardPayerDeployment } from "../../utils/blockchain/contracts";
 import { useRewardSharePayment } from "./useRewardShares";
 
@@ -18,15 +21,7 @@ interface RequestRewardInput {
 export function useUsdcRequestReward(input: RequestRewardInput) {
   const { commitment, rewardVersion, contributors } = input;
   const terms = previewUsdcRequestTerms({ rewardVersion: rewardVersion ?? 0, request: commitment });
-  const entries = (contributors ?? [])
-    .flatMap((row) =>
-      row.active &&
-      row.approvedWorkCredits + row.evidenceCredits > 0 &&
-      row.recognitionWeightBps !== null
-        ? [{ contributor: row.contributor, recognitionWeightBps: row.recognitionWeightBps }]
-        : []
-    )
-    .sort((a, b) => a.contributor.toLowerCase().localeCompare(b.contributor.toLowerCase()));
+  const entries = usdcRequestRecognitionEntries(contributors ?? []);
   const enabled =
     !!terms &&
     commitment.onchainState === "FULFILLED" &&
