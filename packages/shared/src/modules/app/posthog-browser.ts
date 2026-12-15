@@ -155,7 +155,7 @@ export function segmentEvent(event: CaptureResult | null): CaptureResult | null 
     is_test_garden: _garden,
     ...properties
   } = event.properties ?? {};
-  const segmentation: Record<string, unknown> = getTelemetrySegmentation();
+  const segmentation: Record<string, unknown> = { ...getTelemetrySegmentation() };
   if (typeof properties.crash_report_id === "string") {
     for (const key of SEGMENTATION_KEYS) {
       const stored = properties[key];
