@@ -193,17 +193,39 @@ describe("depositRoute", () => {
     }
   });
 
-  it.each([
-    "kernel-0.3.1-legacy",
-    "kernel-0.3.3",
-    "kernel-0.3.3-pilot",
-    "kernel-0.3.3-email",
-  ] as const)("sends one request from a %s account, on each listed DAI deposit only", (profile) => {
+  it("sends one request from a legacy passkey on every host, on each listed DAI deposit only", () => {
     const dai: Address = "0xDA10009cBd5D07dd0CeCc66161FC93D7c9000da1";
     for (const action of ["vault-deposit", "jar-deposit"] as const) {
-      expect(route({ action, asset: dai, passkeyProfile: profile })).toEqual({ atomic: true });
-      expect(route({ action, passkeyProfile: profile, asset })).toBeNull();
-      expect(route({ action, asset: dai, passkeyProfile: profile, chainId: 100 })).toBeNull();
+      expect(route({ action, asset: dai })).toEqual({ atomic: true });
+      expect(route({ action, asset })).toBeNull();
+    }
+  });
+
+  it.each([
+    ["beta.greengoods.app", true],
+    ["beta.hub.greengoods.app", true],
+    ["beta.admin.greengoods.app", true],
+    ["hub.greengoods.app", false],
+    ["greengoods.app", false],
+  ])("scopes the newer accounts' DAI deposits to beta, on %s", (hostname, enabled) => {
+    vi.stubGlobal("location", { hostname });
+    try {
+      const dai: Address = "0xDA10009cBd5D07dd0CeCc66161FC93D7c9000da1";
+      for (const passkeyProfile of [
+        "kernel-0.3.3",
+        "kernel-0.3.3-pilot",
+        "kernel-0.3.3-email",
+      ] as const) {
+        for (const action of ["vault-deposit", "jar-deposit"] as const) {
+          expect(route({ action, asset: dai, passkeyProfile })).toEqual(
+            enabled ? { atomic: true } : null
+          );
+          expect(route({ action, asset, passkeyProfile })).toBeNull();
+          expect(route({ action, asset: dai, passkeyProfile, chainId: 100 })).toBeNull();
+        }
+      }
+    } finally {
+      vi.unstubAllGlobals();
     }
   });
 });

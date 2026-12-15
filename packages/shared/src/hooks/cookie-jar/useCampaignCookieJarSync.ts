@@ -21,7 +21,7 @@ import {
 } from "../../modules/garden/campaign-jar-sync-batch";
 import { campaignJarSyncRoute } from "../../modules/garden/campaign-jar-sync-route";
 import { isBatchEnabled } from "../../modules/transactions/batch-enablement";
-import { batchRailOf, smartAccountProfileOf } from "../../modules/transactions/batch-account";
+import { batchRailOf, senderAccountProfile } from "../../modules/transactions/batch-account";
 import { assertBatchCapabilityKnown } from "../../modules/transactions/batch-types";
 import {
   TransactionConfirmationPendingError,
@@ -107,7 +107,7 @@ export function useCampaignCookieJarSync(jarAddress: Address | undefined) {
     batches
       ? campaignJarSyncRoute({
           rail,
-          passkeyProfile: smartAccountProfileOf(sender?.authMode, passkeyAccountProfile),
+          passkeyProfile: senderAccountProfile(sender, passkeyAccountProfile),
           walletAtomic,
           chainId,
         })

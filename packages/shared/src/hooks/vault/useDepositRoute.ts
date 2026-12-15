@@ -8,7 +8,7 @@ import {
   sendDepositBatch,
 } from "../../modules/garden/deposit-batch";
 import { depositRoute, walletRouteListed } from "../../modules/garden/deposit-route";
-import { batchRailOf, smartAccountProfileOf } from "../../modules/transactions/batch-account";
+import { batchRailOf, senderAccountProfile } from "../../modules/transactions/batch-account";
 import { assertBatchCapabilityKnown } from "../../modules/transactions/batch-types";
 import { TransactionConfirmationPendingError } from "../../modules/transactions/types";
 import type { Address } from "../../types/domain";
@@ -41,7 +41,7 @@ export function useDepositRoute(action: "vault-deposit" | "jar-deposit") {
       const route = depositRoute({
         action,
         rail,
-        passkeyProfile: smartAccountProfileOf(sender?.authMode, passkeyAccountProfile),
+        passkeyProfile: senderAccountProfile(sender, passkeyAccountProfile),
         walletAtomic,
         chainId,
         asset,

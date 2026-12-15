@@ -17,7 +17,7 @@ import {
   readDepositHold,
 } from "../../modules/garden/deposit-batch";
 import { depositRoute, walletRouteListed } from "../../modules/garden/deposit-route";
-import { batchRailOf, smartAccountProfileOf } from "../../modules/transactions/batch-account";
+import { batchRailOf, senderAccountProfile } from "../../modules/transactions/batch-account";
 import type { Address } from "../../types/domain";
 import { createMutationErrorHandler } from "../../utils/errors/mutation-error-handler";
 import { useUser } from "../auth/useUser";
@@ -76,7 +76,7 @@ export function useDepositPlan(input: {
     ? depositRoute({
         action,
         rail,
-        passkeyProfile: smartAccountProfileOf(sender?.authMode, passkeyAccountProfile),
+        passkeyProfile: senderAccountProfile(sender, passkeyAccountProfile),
         walletAtomic,
         chainId,
         asset: target.asset,

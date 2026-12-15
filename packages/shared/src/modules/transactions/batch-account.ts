@@ -5,6 +5,7 @@ import {
   type SmartAccountProfileId,
 } from "../auth/account-profile";
 import type { BatchRail } from "./batch-enablement";
+import type { TransactionSender } from "./types";
 
 /**
  * Which rail and Kernel account a session batches with. Kept apart from the enablement list,
@@ -29,4 +30,18 @@ export function smartAccountProfileOf(
 ): SmartAccountProfileId | null {
   if (authMode === "openfort") return EMAIL_ACCOUNT_PROFILE;
   return authMode === "passkey" ? (passkeyProfile ?? null) : null;
+}
+
+/**
+ * The Kernel account a sender batches as. A smart-account sender carries its own: an email
+ * sign-in's sender reports `authMode` "passkey" while the session has no passkey profile, so the
+ * session alone cannot name it. A sender that names none falls back to the session's passkey
+ * profile; a wallet or no sender has none.
+ */
+export function senderAccountProfile(
+  sender: Pick<TransactionSender, "authMode" | "accountProfile"> | null | undefined,
+  passkeyProfile: PasskeyAccountProfileId | null | undefined
+): SmartAccountProfileId | null {
+  if (sender?.authMode !== "passkey") return null;
+  return sender.accountProfile ?? passkeyProfile ?? null;
 }

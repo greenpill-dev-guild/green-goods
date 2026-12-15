@@ -6,7 +6,7 @@ import {
   type DepositAction,
   isBatchEnabled,
 } from "../../modules/transactions/batch-enablement";
-import { batchRailOf, smartAccountProfileOf } from "../../modules/transactions/batch-account";
+import { batchRailOf, senderAccountProfile } from "../../modules/transactions/batch-account";
 import type { TransactionSender } from "../../modules/transactions/types";
 import type { Address } from "../../types/domain";
 
@@ -43,7 +43,7 @@ export function useAtomicBatchRoute(input: {
   });
   const profile =
     rail === "passkey"
-      ? smartAccountProfileOf(sender?.authMode, passkeyProfile)
+      ? senderAccountProfile(sender, passkeyProfile)
       : walletAtomic === "supported"
         ? "eip-5792"
         : null;

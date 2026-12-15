@@ -55,7 +55,6 @@ import {
   type SeedCopyProgress,
   seedSetLeftNothing,
 } from "./seed-sets";
-import { isSmartAccountAuthMode } from "../../types/auth";
 
 /** How the wallet is asked: once per bundle, once per copy, or not from here at all. */
 export type CreationSendMode = "bundle" | "one-by-one" | "background";
@@ -97,7 +96,7 @@ export async function copiesSendMode(
 ): Promise<CreationSendMode> {
   if (!sender || sender.authMode === "embedded") return "background";
   if (!sender.sendAtomicBatch || !sender.canSendAtomicBatch) return "one-by-one";
-  if (isSmartAccountAuthMode(sender.authMode) && !budget) return "one-by-one";
+  if (sender.authMode === "passkey" && !budget) return "one-by-one";
   const able = await sender.canSendAtomicBatch(chainId, action).catch(() => false);
   return able ? "bundle" : "one-by-one";
 }
@@ -324,7 +323,7 @@ export async function sendCreationCopies(input: CreationSendInput): Promise<Seed
   if (mode === "background" || !sender) {
     for (const { id } of admitted) tell(id, { status: "later" });
   } else if (mode === "bundle") {
-    const batchBudget = isSmartAccountAuthMode(sender.authMode) ? creationBudget(chainId) : null;
+    const batchBudget = sender.authMode === "passkey" ? creationBudget(chainId) : null;
     for (const chunk of chunkCopies(admitted)) {
       const bundle = createBundlingSender(
         sender,

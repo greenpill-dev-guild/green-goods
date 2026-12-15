@@ -23,7 +23,7 @@ import {
   signaturesForMembers,
 } from "../../modules/garden/members-batch";
 import { isBatchEnabled } from "../../modules/transactions/batch-enablement";
-import { batchRailOf, smartAccountProfileOf } from "../../modules/transactions/batch-account";
+import { batchRailOf, senderAccountProfile } from "../../modules/transactions/batch-account";
 import type { Address, Garden } from "../../types/domain";
 import { parseContractError } from "../../utils/errors/contract-errors";
 import { createMutationErrorHandler } from "../../utils/errors/mutation-error-handler";
@@ -60,9 +60,7 @@ export function useAddMembersBatch(gardenId: string) {
   const batches = sender?.batches;
   const rail = batchRailOf(sender?.authMode);
   const profile =
-    rail === "wallet"
-      ? "contract-call"
-      : smartAccountProfileOf(sender?.authMode, passkeyAccountProfile);
+    rail === "wallet" ? "contract-call" : senderAccountProfile(sender, passkeyAccountProfile);
   const available = Boolean(
     batches &&
       account &&

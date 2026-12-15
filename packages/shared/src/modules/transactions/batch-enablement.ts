@@ -52,61 +52,91 @@ type BatchListing = BatchEnablement & { hosts?: readonly string[] };
 const ARBITRUM_ONE = 42161;
 const ARBITRUM_DAI: Address = "0xDA10009cBd5D07dd0CeCc66161FC93D7c9000da1";
 
-/**
- * Every sponsored Kernel account batches the same way, so each smart-account action is listed for
- * all of them at once: both passkey generations, the pilot's passkey, and email sign-in. A new
- * profile joins here, never one action at a time.
- */
-const SMART_ACCOUNT_PROFILES = [
-  LEGACY_PASSKEY_PROFILE,
+/** The App and Hub on beta, which `develop` deploys to. */
+const BETA_HOSTS = ["beta.greengoods.app", "beta.hub.greengoods.app", "beta.admin.greengoods.app"];
+
+type SmartAccountAction = Exclude<BatchEnablement["action"], DepositAction>;
+
+/** Every action a sponsored Kernel account can send as one batch on Arbitrum. */
+const SMART_ACCOUNT_ACTIONS = [
+  "garden-settings",
+  "pool-setup",
+  "add-members",
+  "bulk-reviews",
+  "reward-edits",
+  "commitment-creations",
+  "proof-and-send",
+  "settlement-payouts",
+] as const satisfies readonly SmartAccountAction[];
+
+/** The accounts newer than the legacy passkey: Kernel 0.3.3, the pilot's passkey and email's. */
+const NEWER_ACCOUNTS = [
   KERNEL_033_PASSKEY_PROFILE,
   PILOT_PASSKEY_PROFILE,
   EMAIL_ACCOUNT_PROFILE,
 ] as const satisfies readonly SmartAccountProfileId[];
 
-type SmartAccountAction = Exclude<BatchEnablement["action"], DepositAction>;
-
-function onEverySmartAccount(action: SmartAccountAction): BatchListing[] {
-  return SMART_ACCOUNT_PROFILES.map((profile) => ({
-    action,
-    rail: "passkey",
-    profile,
-    chainId: ARBITRUM_ONE,
-  }));
+function smartAccount(
+  action: SmartAccountAction,
+  profile: SmartAccountProfileId,
+  hosts?: readonly string[]
+): BatchListing {
+  return { action, rail: "passkey", profile, chainId: ARBITRUM_ONE, ...(hosts ? { hosts } : {}) };
 }
 
-function depositOnEverySmartAccount(action: DepositAction): BatchListing[] {
-  return SMART_ACCOUNT_PROFILES.map((profile) => ({
+function deposit(
+  action: DepositAction,
+  profile: SmartAccountProfileId,
+  hosts?: readonly string[]
+): BatchListing {
+  return {
     action,
     rail: "passkey",
     profile,
     chainId: ARBITRUM_ONE,
     asset: ARBITRUM_DAI,
-  }));
+    ...(hosts ? { hosts } : {}),
+  };
 }
 
 /**
+ * What has sent live on each newer account, so it batches on every host. A kept commitment's G$
+ * payout is one `payCommitments` call that batches inside the contract (PRD-1647).
+ */
+const PROVEN_ON: Record<(typeof NEWER_ACCOUNTS)[number], readonly SmartAccountAction[]> = {
+  [KERNEL_033_PASSKEY_PROFILE]: ["proof-and-send", "settlement-payouts"],
+  [PILOT_PASSKEY_PROFILE]: [],
+  [EMAIL_ACCOUNT_PROFILE]: [],
+};
+
+/**
  * What may send as one batch. `getBatchCapability` only checks an encoding; this list says which
- * actions may use it. A passkey or email account signs only on a deployed host, so a new listing
- * reaches beta through `develop` and is exercised there before a release carries it. Removing one
- * stops new batches; a save already sent still recovers, because recovery never reads this list.
+ * actions may use it. A listing waits for a live batch on its rail, account profile and chain
+ * before it reaches every host. Until then it names the beta hosts, where `develop` deploys, so
+ * the newer accounts batch every smart-account action there first. Add and Send stays off the
+ * legacy passkey: it was taken off on purpose and its live proof is still outstanding. Removing a
+ * listing stops new batches; a save already sent still recovers, because recovery never reads
+ * this list.
  */
 export const ENABLED_BATCHES: readonly BatchListing[] = [
-  ...onEverySmartAccount("garden-settings"),
-  ...onEverySmartAccount("pool-setup"),
-  ...onEverySmartAccount("add-members"),
+  ...SMART_ACCOUNT_ACTIONS.filter((action) => action !== "proof-and-send").map((action) =>
+    smartAccount(action, LEGACY_PASSKEY_PROFILE)
+  ),
+  ...NEWER_ACCOUNTS.flatMap((profile) =>
+    SMART_ACCOUNT_ACTIONS.map((action) =>
+      PROVEN_ON[profile].includes(action)
+        ? smartAccount(action, profile)
+        : smartAccount(action, profile, BETA_HOSTS)
+    )
+  ),
   { action: "add-members", rail: "wallet", profile: "contract-call", chainId: ARBITRUM_ONE },
-  ...onEverySmartAccount("bulk-reviews"),
   { action: "bulk-reviews", rail: "wallet", profile: "contract-call", chainId: ARBITRUM_ONE },
-  ...onEverySmartAccount("reward-edits"),
-  ...onEverySmartAccount("commitment-creations"),
-  ...onEverySmartAccount("proof-and-send"),
-  // A kept commitment's G$ payout is one `payCommitments` call that batches inside the contract
-  // (PRD-1647): a smart account sends it sponsored under its ceilings; a wallet sends the call
-  // directly.
-  ...onEverySmartAccount("settlement-payouts"),
-  ...depositOnEverySmartAccount("vault-deposit"),
-  ...depositOnEverySmartAccount("jar-deposit"),
+  deposit("vault-deposit", LEGACY_PASSKEY_PROFILE),
+  deposit("jar-deposit", LEGACY_PASSKEY_PROFILE),
+  ...NEWER_ACCOUNTS.flatMap((profile) => [
+    deposit("vault-deposit", profile, BETA_HOSTS),
+    deposit("jar-deposit", profile, BETA_HOSTS),
+  ]),
   {
     action: "vault-deposit",
     rail: "wallet",

@@ -34,7 +34,6 @@ import {
 import { hashRecognitionSnapshot, type RecognitionEntryInput } from "./settlement";
 import type { CommitmentSettlementChainState } from "./data-settlement-chain";
 import type { SettlementPayoutKind } from "./settlement-eligibility";
-import { isSmartAccountAuthMode } from "../../types/auth";
 
 const ZERO_HASH = `0x${"0".repeat(64)}` as Hex;
 
@@ -272,11 +271,7 @@ export async function settlementPaymentsSendBudget(
   sender: TransactionSender | null,
   chainId: number
 ): Promise<BatchBudget | null> {
-  if (
-    !isSmartAccountAuthMode(sender?.authMode) ||
-    !sender?.sendAtomicBatch ||
-    !sender.canSendAtomicBatch
-  ) {
+  if (sender?.authMode !== "passkey" || !sender.sendAtomicBatch || !sender.canSendAtomicBatch) {
     return null;
   }
   const budget = settlementPaymentsBudget("passkey", chainId);

@@ -25,7 +25,6 @@ import { useCurrentChain } from "../blockchain/useChainConfig";
 import { useTransactionSender } from "../blockchain/useTransactionSender";
 import { useGardenRoles } from "../roles/useGardenRoles";
 import { useProgressiveInvalidation } from "../utils/useTimeout";
-import { isSmartAccountAuthMode } from "../../types/auth";
 
 const OWNER_ABI = [
   {
@@ -210,7 +209,7 @@ export function useSettlementPaymentFee(input: {
   /** Null while there is nothing to pay. */
   payment: CommitmentPaymentInput | null;
 }): { sponsored: boolean; wei: bigint | null; unavailable: boolean } {
-  const sponsored = isSmartAccountAuthMode(useTransactionSender()?.authMode);
+  const sponsored = useTransactionSender()?.authMode === "passkey";
   const { chainId, account, payment } = input;
   const query = useQuery({
     queryKey: commitmentPoolingKeys.settlementPaymentFee(

@@ -29,7 +29,6 @@ import type {
   CommitmentCycleTypeInput,
   CommitmentRecognitionPolicyBps,
 } from "./pool-lifecycle";
-import { isSmartAccountAuthMode } from "../../types/auth";
 
 export interface PoolChainPoolRead {
   state: number;
@@ -294,7 +293,7 @@ export function poolSetupBudget(chainId: number): BatchBudget | null {
 /** Asking never prompts; a sender that cannot answer counts as one that cannot batch. */
 export async function canBatchPoolWrites(sender: TransactionSender | null, chainId: number) {
   if (!sender?.canSendAtomicBatch) return false;
-  if (isSmartAccountAuthMode(sender.authMode) && !poolSetupBudget(chainId)) return false;
+  if (sender.authMode === "passkey" && !poolSetupBudget(chainId)) return false;
   return sender.canSendAtomicBatch(chainId, "pool-setup").catch(() => false);
 }
 

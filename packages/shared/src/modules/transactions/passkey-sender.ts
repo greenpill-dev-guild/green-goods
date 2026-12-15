@@ -76,6 +76,7 @@ export class PasskeySender implements TransactionSender {
   readonly supportsSponsorship = true;
   readonly supportsBatching = false;
   readonly authMode = "passkey" as const;
+  readonly accountProfile: SmartAccountProfileId | null;
 
   assertOwnership?: TransactionSender["assertOwnership"];
 
@@ -88,6 +89,7 @@ export class PasskeySender implements TransactionSender {
       assertWriteSafety: async () => assertLocalArbitrumForkSmartAccountsDisabled(),
     };
     this.deps.assertWriteSafety ??= async () => assertLocalArbitrumForkSmartAccountsDisabled();
+    this.accountProfile = this.deps.accountProfile ?? null;
   }
 
   async signTypedData(
@@ -460,7 +462,7 @@ export class PasskeySender implements TransactionSender {
   /** Callers probe for this, so an action nobody has listed still sends one call at a time. */
   async canSendAtomicBatch(chainId: number, action?: AtomicBatchAction): Promise<boolean> {
     const account = this.client.account?.address;
-    const profile = this.deps.accountProfile;
+    const profile = this.accountProfile;
     if (!account || !profile || !action) return false;
     if (!isBatchEnabled({ action, rail: "passkey", profile, chainId })) return false;
     return (await this.getBatchCapability({ account, chainId })).atomic === "supported";

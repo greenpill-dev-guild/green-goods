@@ -73,6 +73,15 @@ describe("createTransactionSender", () => {
       expect(sender).toBeInstanceOf(PasskeySender);
       expect(sender.authMode).toBe("passkey");
       expect(sender.supportsSponsorship).toBe(true);
+      // Its session has no passkey profile, so the sender names the email account itself.
+      expect(sender.accountProfile).toBe("kernel-0.3.3-email");
+      expect(
+        createTransactionSender({
+          authMode: "passkey",
+          smartAccountClient: mockSmartAccountClient,
+          passkeyAccountProfile: "kernel-0.3.3-pilot",
+        }).accountProfile
+      ).toBe("kernel-0.3.3-pilot");
       expect(() =>
         createTransactionSender({ authMode: "openfort", wagmiConfig: mockWagmiConfig })
       ).toThrow("smartAccountClient is required");
