@@ -18,7 +18,12 @@ import { type ReactNode, useLayoutEffect, useMemo, useState } from "react";
 import type { CommitmentsDirectionFilter } from "@green-goods/shared/stores/useUIStore";
 import { useIntl } from "react-intl";
 
-import { CommitmentStateLadder, PromiseRow } from "@/components/Features/Commitments";
+import {
+  CommitmentStateLadder,
+  copyProgressText,
+  HeldCopiesRow,
+  PromiseRow,
+} from "@/components/Features/Commitments";
 import { serviceOfferDetail } from "@/components/Features/Commitments/serviceOfferDetail";
 import { PWA_SHEET_SCROLL_CLASSNAME } from "@/components/Pwa/sheetScrollStyles";
 import { AppSheet } from "@/components/Sheets/AppSheet";
@@ -75,6 +80,9 @@ interface OpenCopies {
  * Identical open copies are one row with their number on the tile (DL-150), and
  * tapping it lists them in a half sheet, as a cycle's details open over this
  * sheet. Each copy is its own row into its own page; Back returns to the list.
+ * The copies of one request the reader holds fold the same way, saying how many
+ * they hold, and their list labels each copy with its due date and its progress
+ * in the promise's unit, soonest due first (DL-221).
  *
  * A service offer's row says what a booking takes and what booking takes first,
  * read as the garden's own Promises tab reads them (PRD-1299 surface 5); a fold
@@ -174,7 +182,7 @@ export function LiveTab({
   const promiseRow = (
     row: InboxCommitment,
     beforeOpen?: () => void,
-    options: { takeUpRequested?: boolean } = {}
+    options: { takeUpRequested?: boolean; copyProgress?: string | null } = {}
   ) => {
     const gardenAddress = gardenAddressFor(row, pools);
     return (
@@ -184,6 +192,7 @@ export function LiveTab({
         title={titleOf(row)}
         service={serviceOf(row)}
         takeUpRequested={options.takeUpRequested}
+        copyProgress={options.copyProgress}
         pastDue={pastDueIds?.has(row.commitment.id) ?? false}
         sendFailed={inbox.failedCommitmentIds.has(row.commitment.commitmentId.toString())}
         onOpen={
@@ -200,8 +209,8 @@ export function LiveTab({
   const copiesOnScreen = groups
     .flatMap((group) => group.entries)
     .find(
-      (entry): entry is Extract<LiveEntry, { kind: "copies" }> =>
-        entry.kind === "copies" &&
+      (entry): entry is Extract<LiveEntry, { kind: "copies" | "held" }> =>
+        entry.kind !== "row" &&
         entry.rows.some((row) => openCopies.ids.has(row.commitment.commitmentId))
     );
 
@@ -310,7 +319,24 @@ export function LiveTab({
             <div className="flex flex-col gap-(--gg-list-gap)">
               {group.entries.map((entry) => {
                 if (entry.kind === "row") return promiseRow(entry.row);
+                const openList = () =>
+                  setOpenCopies({
+                    ids: new Set(entry.rows.map((row) => row.commitment.commitmentId)),
+                    open: true,
+                    entryMotion: "slide",
+                  });
                 const [first] = entry.rows;
+                if (entry.kind === "held") {
+                  return (
+                    <HeldCopiesRow
+                      key={first.commitment.id}
+                      rows={entry.rows}
+                      title={titleOf(first)}
+                      sendFailed={inbox.failedCommitmentIds}
+                      onOpen={openList}
+                    />
+                  );
+                }
                 return (
                   <PromiseRow
                     key={first.commitment.id}
@@ -319,13 +345,7 @@ export function LiveTab({
                     service={serviceOfFold(entry.rows)}
                     copies={entry.rows.length}
                     pastDue={pastDueIds?.has(first.commitment.id) ?? false}
-                    onOpen={() =>
-                      setOpenCopies({
-                        ids: new Set(entry.rows.map((row) => row.commitment.commitmentId)),
-                        open: true,
-                        entryMotion: "slide",
-                      })
-                    }
+                    onOpen={openList}
                   />
                 );
               })}
@@ -370,15 +390,29 @@ export function LiveTab({
               titleOf(copiesOnScreen.rows[0]) ??
               formatMessage({ id: "app.commitments.row.untitled" }),
             description: formatMessage(
-              { id: "app.pool.group.row.name" },
+              {
+                id:
+                  copiesOnScreen.kind === "held"
+                    ? "app.commitments.held.sheet"
+                    : "app.pool.group.row.name",
+              },
               { count: copiesOnScreen.rows.length }
             ),
           }}
         >
           <div className="flex flex-col gap-(--gg-list-gap)">
             {copiesOnScreen.rows.map((row) =>
-              promiseRow(row, () =>
-                setOpenCopies((current) => ({ ...current, entryMotion: "instant" }))
+              promiseRow(
+                row,
+                () => setOpenCopies((current) => ({ ...current, entryMotion: "instant" })),
+                copiesOnScreen.kind === "held"
+                  ? {
+                      copyProgress: copyProgressText(intl, {
+                        ...row.commitment,
+                        countsWork: (row.commitment.requirements?.length ?? 0) > 0,
+                      }),
+                    }
+                  : {}
               )
             )}
           </div>

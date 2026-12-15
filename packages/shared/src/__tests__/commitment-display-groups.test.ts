@@ -2,9 +2,12 @@ import { describe, expect, it } from "vitest";
 
 import {
   editsTermsFromGroup,
+  gatherCopies,
   type GroupableCommitment,
   groupCommitmentsForDisplay,
+  heldCopyKey,
   identicalOpenCopyKey,
+  orderHeldCopies,
   selectConfirmerEdit,
   selectRewardEdit,
 } from "../modules/commitment-pooling/display-groups";
@@ -433,5 +436,66 @@ describe("where a copy's reward and confirmers are edited", () => {
         wordsSettled: false,
       })
     ).toBeNull();
+  });
+});
+
+describe("copies a reader holds (DL-221)", () => {
+  const held = (overrides: Partial<GroupableCommitment> = {}) =>
+    heldCopyKey(record({ onchainState: "ACCEPTED", ...overrides }), metadata);
+
+  it("gives the copies of one request one key, whenever each is due and whoever confirms it", () => {
+    expect(held()).not.toBeNull();
+    expect(held({ dueDate: 1_790_604_800n })).toBe(held());
+    expect(held({ dueDate: null })).toBe(held());
+    // Another set of the same request, seeded again for another week, is the same request.
+    expect(held({ metadataCID: "cid-compost" })).toBe(held());
+    expect(held({ confirmers: [STEWARD], confirmationThreshold: 2 })).toBe(held());
+    expect(held({ onchainState: "READY_FOR_CONFIRMATION" })).toBe(held());
+  });
+
+  it.each<[string, Partial<GroupableCommitment>]>([
+    ["words", { metadataCID: "cid-plain" }],
+    ["units", { targetUnits: 5n }],
+    ["cycle", { cycleId: 4n }],
+    ["creator", { creator: LINA }],
+    ["requirements", { requirements: [{ actionUID: 44n, requiredCount: 5 }] }],
+  ])("keeps apart another %s", (_term, change) => {
+    expect(held(change)).not.toBeNull();
+    expect(held(change)).not.toBe(held());
+  });
+
+  it.each<[string, Partial<GroupableCommitment>]>([
+    ["open", { onchainState: "REQUESTED" }],
+    ["kept", { onchainState: "FULFILLED" }],
+    ["missing a term", { requirements: null }],
+  ])("gives none to a copy %s", (_state, change) => {
+    expect(held(change)).toBeNull();
+  });
+
+  it("orders copies soonest due first, then by take-up, with no due date last", () => {
+    const copy = (commitmentId: bigint, dueDate: bigint | null, acceptanceAt: number | null) => ({
+      commitmentId,
+      dueDate,
+      acceptanceAt,
+    });
+    const ordered = orderHeldCopies([
+      copy(1n, null, 10),
+      copy(2n, 300n, 20),
+      copy(3n, 200n, 30),
+      copy(4n, 300n, 5),
+      copy(5n, 300n, 5),
+    ]);
+    expect(ordered.map((each) => each.commitmentId)).toEqual([3n, 4n, 5n, 2n, 1n]);
+  });
+
+  it("gathers copies where the first of them stood and leaves the rest as they were", () => {
+    const gathered = gatherCopies(["a1", "b", "a2", "c1", "a3"], (item) =>
+      item.length > 1 ? item[0]! : null
+    );
+    expect(gathered).toEqual([
+      { key: "a", items: ["a1", "a2", "a3"] },
+      { key: null, items: ["b"] },
+      { key: null, items: ["c1"] },
+    ]);
   });
 });

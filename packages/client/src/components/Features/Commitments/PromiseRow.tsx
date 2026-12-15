@@ -25,6 +25,11 @@ export interface PromiseRowProps {
   pastDue?: boolean;
   /** The reader asked to take it up and a steward's yes is still to come. */
   takeUpRequested?: boolean;
+  /**
+   * How far this copy is, among the reader's copies of one request ("2 of 5 buckets"): it takes
+   * the other person's place after the due date, so the copies tell apart (DL-221).
+   */
+  copyProgress?: string | null;
   /** Given a destination, the row becomes the way into the promise. */
   onOpen?: (commitmentId: bigint) => void;
 }
@@ -45,6 +50,7 @@ export function PromiseRow({
   copies,
   pastDue = false,
   takeUpRequested = false,
+  copyProgress = null,
   onOpen,
 }: PromiseRowProps) {
   const intl = useIntl();
@@ -75,6 +81,7 @@ export function PromiseRow({
       note={kind}
       service={service}
       due={promiseDueDetail(intl, commitment.dueDate)}
+      progress={copyProgress}
       party={{ commitment, seat }}
       // The tile's number says what it counts in the line's second place (DL-166).
       group={
