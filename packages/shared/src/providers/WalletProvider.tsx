@@ -42,7 +42,9 @@ function createReownModal(runtime: WalletRuntime) {
   const { kit, config } = runtime;
   let session: SessionActions | null = null;
   let signingIn = false;
+  let wasOpen = false;
   let lastEvent: unknown;
+  const openFailures = new Set<() => void>();
 
   const adoptConnection = () => {
     if (!signingIn) return;
@@ -56,7 +58,10 @@ function createReownModal(runtime: WalletRuntime) {
   // Runs as wagmi records the connection, before the modal's own close reaches React.
   watchConnection(config, { onChange: adoptConnection });
   kit.subscribeState(({ open }) => {
-    if (open) return;
+    // Only a real close ends the press: Reown also publishes closed state while it initializes.
+    const closed = wasOpen && !open;
+    wasOpen = open;
+    if (!closed) return;
     adoptConnection();
     signingIn = false;
   });
@@ -72,6 +77,8 @@ function createReownModal(runtime: WalletRuntime) {
       signingIn = false;
       logger.warn("[WalletProvider] Wallet modal could not open", { error });
       if (view === "Connect") endSignInWithout("wallet", "failed", { reason: "connect_error" });
+      // The sign-in screens show this as their wallet connection failure.
+      for (const listener of openFailures) listener();
     });
 
   return {
@@ -95,6 +102,12 @@ function createReownModal(runtime: WalletRuntime) {
     close: () => void kit.close(),
     isOpen: () => kit.getState().open,
     subscribe: (listener: () => void) => kit.subscribeState(() => listener()),
+    subscribeOpenFailure: (listener: () => void) => {
+      openFailures.add(listener);
+      return () => {
+        openFailures.delete(listener);
+      };
+    },
     subscribeConnection: (listener: (event: WalletConnectEvent) => void) =>
       kit.subscribeEvents(({ data }) => {
         if (data.event === "SELECT_WALLET") {

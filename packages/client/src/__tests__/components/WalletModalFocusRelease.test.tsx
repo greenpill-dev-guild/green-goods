@@ -1,5 +1,5 @@
 // TEST-QUALITY: allow-small-test-file - no other file covers the focus release; its one subject is
-// the parent trap with the wallet modal closed and then opened over it, which these two cases cover.
+// the panel with the wallet modal closed and then opened over it, which these two cases cover.
 /**
  * Reown's wallet modal lives on document.body, outside the funding panels' modal Radix dialog.
  * While it is open, the panel's focus trap must let focus stay on it, and take focus back after.
@@ -43,23 +43,28 @@ describe("WalletModalFocusRelease", () => {
     expect(document.activeElement).not.toBe(outside);
   });
 
-  it("lets focus stay on the wallet modal opened over the panel, then traps it again", async () => {
+  it("lets focus and assistive tech reach the wallet modal, then returns focus to its opener", async () => {
+    // Reown's host exists before the panel opens, so the panel hides it with the rest of the page.
+    const host = document.createElement("w3m-modal");
+    document.body.append(host);
     const { rerender } = render(<Panel />);
-    const outside = screen.getByText("Reown wallet");
+    expect(host.getAttribute("aria-hidden")).toBe("true");
+    const opener = screen.getByText("Connect Wallet");
+    await act(async () => opener.focus());
 
     walletModal.open = true;
     rerender(<Panel />);
+    expect(host.hasAttribute("aria-hidden")).toBe(false);
+    const outside = screen.getByText("Reown wallet");
     await act(async () => outside.focus());
     expect(document.activeElement).toBe(outside);
 
+    // Closing Reown drops focus to the body.
+    await act(async () => outside.blur());
     walletModal.open = false;
     rerender(<Panel />);
-    // Radix resumes the panel's trap a tick after the release unmounts.
-    await act(async () => new Promise((resolve) => setTimeout(resolve, 0)));
-    await act(async () => {
-      outside.blur();
-      outside.focus();
-    });
-    expect(document.activeElement).not.toBe(outside);
+    expect(host.getAttribute("aria-hidden")).toBe("true");
+    expect(document.activeElement).toBe(opener);
+    host.remove();
   });
 });

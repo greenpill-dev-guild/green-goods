@@ -114,9 +114,27 @@ describe("WalletProvider with Reown's modal", () => {
   it("stops adopting once the modal closes without a connection", async () => {
     const modal = await mountProvider();
     act(() => modal.openWallets());
+    for (const listener of mocks.stateListeners) listener({ open: true });
     for (const listener of mocks.stateListeners) listener({ open: false });
     connect();
     expect(mocks.login).not.toHaveBeenCalled();
+  });
+
+  it("keeps a press made while Reown starts up, which publishes closed state first", async () => {
+    const modal = await mountProvider();
+    act(() => modal.openWallets());
+    for (const listener of mocks.stateListeners) listener({ open: false });
+    connect();
+    expect(mocks.login).toHaveBeenCalledWith(ADDRESS);
+  });
+
+  it("reports a wallet modal that cannot open to the sign-in screens", async () => {
+    mocks.runtimeOpen.mockRejectedValueOnce(new Error("Wallet disabled"));
+    const modal = await mountProvider();
+    const failed = vi.fn();
+    modal.subscribeOpenFailure?.(failed);
+    await act(async () => modal.openWallets());
+    expect(failed).toHaveBeenCalledOnce();
   });
 
   it("signs a wallet session out when Reown's account view disconnects", async () => {
