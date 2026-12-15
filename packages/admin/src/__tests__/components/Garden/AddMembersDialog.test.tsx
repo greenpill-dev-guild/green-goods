@@ -18,6 +18,7 @@ import type {
 import type { Address } from "@green-goods/shared/types/domain";
 import type { GardenRole } from "@green-goods/shared/utils/blockchain/garden-roles";
 import { parseAndFormatError } from "@green-goods/shared/utils/errors/contract-errors";
+import { GardenJoinRequestTransportError } from "@green-goods/shared/modules/garden-join-requests";
 import { renderWithProviders as render } from "../../test-utils";
 
 vi.mock("@green-goods/shared/hooks/admin-ui/useDirtyClose", async () => {
@@ -58,6 +59,19 @@ vi.mock("@green-goods/shared/utils/blockchain/ens", () => ({
 const mockUseGardenRoleHat = vi.fn();
 vi.mock("@green-goods/shared/hooks/roles/useGardenRoleHat", () => ({
   useGardenRoleHat: (...args: unknown[]) => mockUseGardenRoleHat(...args),
+}));
+
+// Adding by email: the account lookup and the notices are the agent's, faked here.
+const mockResolveEmail = vi.fn();
+const mockSendEmailNotices = vi.fn(async () => undefined);
+vi.mock("@green-goods/shared/hooks/garden/useGardenJoinRequests", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  useMemberEmailAccount: () => ({
+    resolveEmail: mockResolveEmail,
+    isResolving: false,
+    reset: vi.fn(),
+  }),
+  useMemberEmailNotices: () => mockSendEmailNotices,
 }));
 
 vi.mock("@/components/EnsAddressText", () => ({
@@ -155,11 +169,11 @@ function batchWith(overrides: Partial<AddMembersBatch> = {}): AddMembersBatch {
 }
 
 async function stage(user: ReturnType<typeof userEvent.setup>, ...addresses: Address[]) {
-  const input = screen.getByLabelText(/Ethereum Address or ENS Name/);
+  const input = screen.getByLabelText(/Ethereum address or ENS name/);
   for (const address of addresses) {
     await user.click(input);
     await user.paste(address);
-    await user.click(screen.getByRole("button", { name: "Add to list" }));
+    await user.click(screen.getByRole("button", { name: "Add to List" }));
   }
 }
 
@@ -278,10 +292,10 @@ describe("components/Garden/AddMembersDialog", () => {
     const user = userEvent.setup({ delay: null });
     render(createElement(AddMembersDialog, defaultProps));
 
-    const input = screen.getByLabelText(/Ethereum Address or ENS Name/);
+    const input = screen.getByLabelText(/Ethereum address or ENS name/);
     await user.click(input);
     await user.paste(ADDRESS_A);
-    await user.click(screen.getByRole("button", { name: "Add to list" }));
+    await user.click(screen.getByRole("button", { name: "Add to List" }));
 
     await waitFor(() => {
       expect(stagedName(ADDRESS_A)).toBeInTheDocument();
@@ -295,10 +309,10 @@ describe("components/Garden/AddMembersDialog", () => {
     const user = userEvent.setup({ delay: null });
     render(createElement(AddMembersDialog, defaultProps));
 
-    const input = screen.getByLabelText(/Ethereum Address or ENS Name/);
+    const input = screen.getByLabelText(/Ethereum address or ENS name/);
     await user.click(input);
     await user.paste(ADDRESS_A);
-    await user.click(screen.getByRole("button", { name: "Add to list" }));
+    await user.click(screen.getByRole("button", { name: "Add to List" }));
     await user.click(input);
     await user.paste(ADDRESS_B);
 
@@ -324,10 +338,10 @@ describe("components/Garden/AddMembersDialog", () => {
       .mockResolvedValue({ success: true });
     render(createElement(AddMembersDialog, { ...defaultProps, onAdd }));
 
-    const input = screen.getByLabelText(/Ethereum Address or ENS Name/);
+    const input = screen.getByLabelText(/Ethereum address or ENS name/);
     await user.click(input);
     await user.paste(ADDRESS_A);
-    await user.click(screen.getByRole("button", { name: "Add to list" }));
+    await user.click(screen.getByRole("button", { name: "Add to List" }));
     await user.click(input);
     await user.paste(ADDRESS_B);
     await user.click(screen.getByRole("button", { name: "Add 2 Gardeners" }));
@@ -345,7 +359,7 @@ describe("components/Garden/AddMembersDialog", () => {
     const user = userEvent.setup({ delay: null });
     render(createElement(AddMembersDialog, defaultProps));
 
-    const input = screen.getByLabelText(/Ethereum Address or ENS Name/);
+    const input = screen.getByLabelText(/Ethereum address or ENS name/);
     await user.click(input);
     await user.paste(ADDRESS_A);
     await user.click(screen.getByRole("button", { name: "Add 1 Gardener" }));
@@ -355,16 +369,78 @@ describe("components/Garden/AddMembersDialog", () => {
     });
   });
 
-  it("keeps invalid typed entries from becoming commit-ready", async () => {
+  it("keeps invalid typed entries from becoming commit-ready, and names them once the field is left", async () => {
     const user = userEvent.setup({ delay: null });
     render(createElement(AddMembersDialog, defaultProps));
 
-    const input = screen.getByLabelText(/Ethereum Address or ENS Name/);
+    const input = screen.getByLabelText(/Ethereum address or ENS name/);
+    const invalidEntry = "Enter a valid ENS name or 0x address.";
     await user.click(input);
     await user.paste("not-a-wallet");
 
-    expect(screen.getByRole("button", { name: "Add to list" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Add to List" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "Add Members" })).toBeDisabled();
+    // Still being typed: nothing is wrong yet.
+    expect(input).toHaveAttribute("aria-invalid", "false");
+    expect(screen.queryByText(invalidEntry)).not.toBeInTheDocument();
+
+    await user.tab();
+    expect(input).toHaveAttribute("aria-invalid", "true");
+    expect(screen.getByRole("alert")).toHaveTextContent(invalidEntry);
+
+    // Editing again is calm until the field is left again.
+    await user.type(input, "x");
+    expect(input).toHaveAttribute("aria-invalid", "false");
+    expect(screen.queryByText(invalidEntry)).not.toBeInTheDocument();
+    expect(defaultProps.onAdd).not.toHaveBeenCalled();
+  });
+
+  it("adds someone by email: sets up their account at Add to List, then tells them once it lands", async () => {
+    const user = userEvent.setup({ delay: null });
+    mockResolveEmail.mockResolvedValue({ address: ADDRESS_B, created: true });
+    render(createElement(AddMembersDialog, { ...defaultProps, emailEntry: true }));
+
+    const input = screen.getByLabelText(/Email, ENS name or address/);
+    await user.click(input);
+    await user.paste("Amara@Example.org");
+    // An email is a valid entry before its account exists: the field says what Add to List does.
+    expect(input).toHaveAttribute("aria-invalid", "false");
+    expect(screen.getByText(/Add to List sets up their account/)).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Add to List" }));
+    expect(mockResolveEmail).toHaveBeenCalledWith("amara@example.org");
+    expect(
+      stagedList().getByTitle(new RegExp(`^amara@example\\.org · .* · ${ADDRESS_B}$`))
+    ).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Add 1 Gardener" }));
+    await waitFor(() => {
+      expect(defaultProps.onAdd).toHaveBeenCalledWith("gardener", ADDRESS_B);
+    });
+    await waitFor(() => {
+      expect(mockSendEmailNotices).toHaveBeenCalledWith(
+        [{ address: ADDRESS_B, role: "gardener" }],
+        "en"
+      );
+    });
+  });
+
+  it("says why an email could not be added, and keeps it typed", async () => {
+    const user = userEvent.setup({ delay: null });
+    mockResolveEmail.mockRejectedValue(
+      new GardenJoinRequestTransportError("No wallet yet.", 409, "account_not_ready")
+    );
+    render(createElement(AddMembersDialog, { ...defaultProps, emailEntry: true }));
+
+    const input = screen.getByLabelText(/Email, ENS name or address/);
+    await user.click(input);
+    await user.paste("amara@example.org");
+    await user.click(screen.getByRole("button", { name: "Add to List" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "This email has an account but no wallet yet. Ask them to sign in once, then add them."
+    );
+    expect(input).toHaveValue("amara@example.org");
     expect(defaultProps.onAdd).not.toHaveBeenCalled();
   });
 
@@ -372,12 +448,12 @@ describe("components/Garden/AddMembersDialog", () => {
     const user = userEvent.setup({ delay: null });
     render(createElement(AddMembersDialog, { ...defaultProps, roleMembers: WITH_GARDENER_A }));
 
-    const input = screen.getByLabelText(/Ethereum Address or ENS Name/);
+    const input = screen.getByLabelText(/Ethereum address or ENS name/);
     await user.click(input);
     await user.paste(ADDRESS_A);
 
     // Calm guidance, not an error: the address is fine, only this role is taken.
-    expect(screen.getByRole("button", { name: "Add to list" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Add to List" })).toBeDisabled();
     expect(
       screen.getByText(/is already a Gardener\. Choose another role to add them\./)
     ).toBeInTheDocument();
@@ -385,7 +461,7 @@ describe("components/Garden/AddMembersDialog", () => {
 
     await user.selectOptions(screen.getByLabelText("Role"), "steward");
     expect(screen.getByText(/is currently a Gardener\./)).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Add to list" }));
+    await user.click(screen.getByRole("button", { name: "Add to List" }));
 
     // The row names the role being added and the roles held today.
     const list = screen.getByRole("group", { name: "Members to add" });
@@ -403,7 +479,7 @@ describe("components/Garden/AddMembersDialog", () => {
     mockUseGardenRoleHat.mockReturnValue({ wearsHat: false, isLoading: false, isError: false });
     render(createElement(AddMembersDialog, { ...defaultProps, roleMembers: WITH_GARDENER_A }));
 
-    const input = screen.getByLabelText(/Ethereum Address or ENS Name/);
+    const input = screen.getByLabelText(/Ethereum address or ENS name/);
     await user.click(input);
     await user.paste(ADDRESS_A);
 
@@ -411,7 +487,7 @@ describe("components/Garden/AddMembersDialog", () => {
       enabled: true,
     });
     expect(screen.queryByText(/is already a Gardener/)).not.toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Add to list" }));
+    await user.click(screen.getByRole("button", { name: "Add to List" }));
     // The staged row trusts the chain too: no "Currently a Gardener" beside Gardener.
     const list = screen.getByRole("group", { name: "Members to add" });
     expect(within(list).getByText("Gardener")).toBeInTheDocument();
@@ -428,14 +504,14 @@ describe("components/Garden/AddMembersDialog", () => {
     mockUseGardenRoleHat.mockReturnValue({ wearsHat: true, isLoading: false, isError: false });
     render(createElement(AddMembersDialog, defaultProps));
 
-    const input = screen.getByLabelText(/Ethereum Address or ENS Name/);
+    const input = screen.getByLabelText(/Ethereum address or ENS name/);
     await user.click(input);
     await user.paste(ADDRESS_A);
 
     expect(mockUseGardenRoleHat).toHaveBeenLastCalledWith(GARDEN, ADDRESS_A, "gardener", {
       enabled: true,
     });
-    expect(screen.getByRole("button", { name: "Add to list" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Add to List" })).toBeDisabled();
     expect(screen.getByText(/is already a Gardener/)).toBeInTheDocument();
   });
 
@@ -443,14 +519,14 @@ describe("components/Garden/AddMembersDialog", () => {
     const user = userEvent.setup({ delay: null });
     render(createElement(AddMembersDialog, defaultProps));
 
-    const input = screen.getByLabelText(/Ethereum Address or ENS Name/);
+    const input = screen.getByLabelText(/Ethereum address or ENS name/);
     await user.click(input);
     await user.paste(ADDRESS_A);
-    await user.click(screen.getByRole("button", { name: "Add to list" }));
+    await user.click(screen.getByRole("button", { name: "Add to List" }));
     await user.selectOptions(screen.getByLabelText("Role"), "steward");
     await user.click(input);
     await user.paste(ADDRESS_B);
-    await user.click(screen.getByRole("button", { name: "Add to list" }));
+    await user.click(screen.getByRole("button", { name: "Add to List" }));
 
     const list = screen.getByRole("group", { name: "Members to add" });
     expect(within(list).getByText("Gardener")).toBeInTheDocument();
@@ -467,14 +543,14 @@ describe("components/Garden/AddMembersDialog", () => {
     const user = userEvent.setup({ delay: null });
     render(createElement(AddMembersDialog, defaultProps));
 
-    const input = screen.getByLabelText(/Ethereum Address or ENS Name/);
+    const input = screen.getByLabelText(/Ethereum address or ENS name/);
     await user.click(input);
     await user.paste(ADDRESS_A);
-    await user.click(screen.getByRole("button", { name: "Add to list" }));
+    await user.click(screen.getByRole("button", { name: "Add to List" }));
     await user.click(input);
     await user.paste(ADDRESS_A);
 
-    expect(screen.getByRole("button", { name: "Add to list" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Add to List" })).toBeDisabled();
     expect(screen.getByText(/is already in the list as a Gardener\./)).toBeInTheDocument();
   });
 
@@ -488,7 +564,7 @@ describe("components/Garden/AddMembersDialog", () => {
       })
     );
 
-    expect(screen.getByLabelText(/Ethereum Address or ENS Name/)).toHaveValue(ADDRESS_A);
+    expect(screen.getByLabelText(/Ethereum address or ENS name/)).toHaveValue(ADDRESS_A);
     expect(screen.getByText(/is already a Gardener\./)).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "Close" }));
@@ -500,10 +576,10 @@ describe("components/Garden/AddMembersDialog", () => {
     const user = userEvent.setup({ delay: null });
     render(createElement(AddMembersDialog, defaultProps));
 
-    const input = screen.getByLabelText(/Ethereum Address or ENS Name/);
+    const input = screen.getByLabelText(/Ethereum address or ENS name/);
     await user.click(input);
     await user.paste(ADDRESS_A);
-    await user.click(screen.getByRole("button", { name: "Add to list" }));
+    await user.click(screen.getByRole("button", { name: "Add to List" }));
     await waitFor(() => {
       expect(stagedName(ADDRESS_A)).toBeInTheDocument();
     });
@@ -597,7 +673,7 @@ describe("components/Garden/AddMembersDialog", () => {
     expect(await screen.findByText("Up to 2 signatures")).toBeInTheDocument();
 
     // A typed person changes the list too, without being staged first.
-    const input = screen.getByLabelText(/Ethereum Address or ENS Name/);
+    const input = screen.getByLabelText(/Ethereum address or ENS name/);
     await user.click(input);
     await user.paste("0x5555555555555555555555555555555555555555");
     expect(screen.getByText("1 signature")).toBeInTheDocument();
@@ -851,7 +927,7 @@ describe("components/Garden/AddMembersDialog", () => {
     const user = userEvent.setup({ delay: null });
     render(createElement(AddMembersDialog, defaultProps));
 
-    const input = screen.getByLabelText(/Ethereum Address or ENS Name/);
+    const input = screen.getByLabelText(/Ethereum address or ENS name/);
     await user.click(input);
     await user.paste(ADDRESS_A);
     await user.click(screen.getByRole("button", { name: "Cancel" }));

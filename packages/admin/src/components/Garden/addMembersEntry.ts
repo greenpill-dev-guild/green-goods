@@ -12,6 +12,8 @@ export interface StagedMember {
   role: GardenRole;
   /** Why the chain would refuse this row, from the last attempt to add it. */
   refusal?: string;
+  /** The email this person was added by, when a steward typed one; they hear once the add lands. */
+  email?: string;
 }
 
 /** Which add a row belongs to: a person can have an unsettled add under another role. */

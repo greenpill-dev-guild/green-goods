@@ -44,6 +44,14 @@ export const CHAT_COPY = [
     closing: "  },",
     least: 3,
   })),
+  // The notice someone gets once a steward's add by email has landed in their garden.
+  ...["en", "es", "pt"].map((locale) => ({
+    file: "packages/agent/src/services/member-email-notice.ts",
+    locale,
+    opening: `  ${locale}: {`,
+    closing: "  },",
+    least: 9,
+  })),
   // The labels the browser signing and review pages show, which views.ts builds.
   {
     file: "packages/agent/src/services/reporting/views.ts",

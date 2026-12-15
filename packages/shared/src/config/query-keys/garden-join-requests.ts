@@ -15,6 +15,29 @@ export const gardenJoinRequestKeys = {
   /** The garden's total, or one queue's (`kind`). */
   count: (chainId: number, garden: string, account: string, kind?: GardenJoinRequestKind) =>
     [...countsKey(chainId, garden, account), kind ?? "every"] as const,
+  /**
+   * Members' emails a garden's stewards may see: personal data, so it lives in this private
+   * namespace, never persisted and dropped at sign-out. `members` is the sorted, lower-cased
+   * address list joined, so the key is stable across renders.
+   */
+  memberEmails: (chainId: number, garden: string, account: string, members: string) =>
+    [
+      "garden-join-requests",
+      "member-emails",
+      chainId,
+      garden.toLowerCase(),
+      account.toLowerCase(),
+      members,
+    ] as const,
+  /** Every members' email read for one garden and account, whichever members it asked about. */
+  memberEmailsForGarden: (chainId: number, garden: string, account: string) =>
+    [
+      "garden-join-requests",
+      "member-emails",
+      chainId,
+      garden.toLowerCase(),
+      account.toLowerCase(),
+    ] as const,
   self: (
     chainId: number,
     garden: string,

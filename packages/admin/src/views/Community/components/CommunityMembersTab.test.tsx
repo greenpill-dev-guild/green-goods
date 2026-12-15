@@ -20,6 +20,7 @@ import {
   storyRoleSummary,
 } from "./communityStoryFixtures";
 
+const mockMemberEmails = vi.hoisted(() => ({ current: {} as Record<string, string> }));
 const { mockRemoveRoles, mockRemovalAccount, mockToastError } = vi.hoisted(() => ({
   mockRemoveRoles: vi.fn<RoleRemovalApi["remove"]>(),
   mockRemovalAccount: { current: null as Address | null },
@@ -40,6 +41,18 @@ vi.mock("@green-goods/shared/hooks/garden/useGardenMemberContributions", () => (
   useGardenMemberContributions: vi.fn(() => ({ canView: false, byAccount: {} })),
   useGardenMemberReadiness: vi.fn(() => ({ canView: false, byAccount: {} })),
 }));
+// Members' emails come from the agent through the steward read grant; this view keeps none here.
+vi.mock("@green-goods/shared/hooks/garden/useGardenJoinRequests", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  useGardenMemberEmails: () => ({
+    emails: mockMemberEmails.current,
+    isLoading: false,
+    isError: false,
+  }),
+  useMemberEmailAccount: () => ({ resolveEmail: vi.fn(), isResolving: false, reset: vi.fn() }),
+  useMemberEmailNotices: () => vi.fn(async () => undefined),
+}));
+
 vi.mock("@green-goods/shared/hooks/garden/useGardenMemberHistory", () => ({
   useGardenMemberHistory: () => ({
     members: [
@@ -174,6 +187,7 @@ describe("CommunityMembersTab", () => {
     mockRemoveRoles.mockReset();
     mockRemovalAccount.current = null;
     mockToastError.mockReset();
+    mockMemberEmails.current = {};
   });
 
   it("shows each member's readiness stage, its evidence and a hint, and filters by stage", async () => {
@@ -297,6 +311,19 @@ describe("CommunityMembersTab", () => {
     expect(dialog.querySelectorAll("[data-component='ManageRolesPersonRow']")).toHaveLength(1);
     expect(within(dialog).getByRole("textbox")).toHaveValue("");
     expect(firstRow).toBeInTheDocument();
+  });
+
+  it("names a member by the email stewards may see only while they have no other name", () => {
+    mockMemberEmails.current = {
+      [storyDirectory[0]!.address.toLowerCase()]: "amara@example.org",
+      [storyDirectory[1]!.address.toLowerCase()]: "ana@example.org",
+    };
+    renderMembers();
+
+    expect(screen.getByText("amara@example.org")).toBeInTheDocument();
+    // A Green Goods or ENS name wins: the email is only the name the list holds for them.
+    expect(screen.getByText("ana-souza.eth")).toBeInTheDocument();
+    expect(screen.queryByText("ana@example.org")).not.toBeInTheDocument();
   });
 
   it("finds a member by the name their row shows", () => {
