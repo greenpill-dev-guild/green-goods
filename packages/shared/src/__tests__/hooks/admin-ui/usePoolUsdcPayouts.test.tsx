@@ -113,6 +113,7 @@ it("pays the planned promises in one reviewed payment, then reads each one again
   // Check Again releases the hold and reads the payment afresh, for one that never lands.
   act(() => result.current.recheck());
   await waitFor(() => expect(vi.mocked(readRewardSafePayment)).toHaveBeenCalledTimes(reads + 1));
+  await waitFor(() => expect(result.current.payment?.status).toBe("ready"));
   expect(vi.mocked(sendRewardSharePayment)).toHaveBeenCalledWith(
     expect.objectContaining({
       intent: "pay",
