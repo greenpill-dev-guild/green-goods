@@ -8,6 +8,8 @@ import { logger } from "./logger";
 
 /** Longest garden name a notice quotes; a name longer than this is cut. */
 const GARDEN_NAME_MAX_LENGTH = 120;
+/** Gardens proven this run; a GardenToken account stays one, so only "yes" is kept. */
+const PROVEN_GARDENS_MAX = 1_000;
 
 /**
  * The views that together answer "holds any role here". `isGardener` follows the inclusive
@@ -21,6 +23,12 @@ const ANY_ROLE_FUNCTIONS = [
 ] as const;
 
 export interface GardenRoleChainReader {
+  /**
+   * Whether the address is a Green Goods garden, an account of the deployment's GardenToken.
+   * Every other read here trusts the garden's own views, so the routes ask this first. Throws
+   * when the chain cannot answer.
+   */
+  isGreenGoodsGarden(garden: Address): Promise<boolean>;
   /** Whether the account may act as `role` in the garden, read from its permission view. */
   holdsRole(garden: Address, account: Address, role: MemberEmailRole): Promise<boolean>;
   /**
@@ -37,7 +45,20 @@ export function createGardenRoleChainReader(options: {
   rpcUrl: string;
 }): GardenRoleChainReader {
   const client = createGardenReadClient(options);
+  const provenGardens = new Set<Address>();
   return {
+    async isGreenGoodsGarden(garden) {
+      if (provenGardens.has(garden)) return true;
+      // One line, so the policy scan reads it as the literal import it is.
+      const { isGreenGoodsGardenAccount } = await import("@green-goods/shared/modules");
+      const reader = client as unknown as Parameters<typeof isGreenGoodsGardenAccount>[0];
+      const proven = await isGreenGoodsGardenAccount(reader, options.chain.id, garden);
+      if (proven) {
+        if (provenGardens.size >= PROVEN_GARDENS_MAX) provenGardens.clear();
+        provenGardens.add(garden);
+      }
+      return proven;
+    },
     async holdsRole(garden, account, role) {
       return client.readContract({
         address: garden,

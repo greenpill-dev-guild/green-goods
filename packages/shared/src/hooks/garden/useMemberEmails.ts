@@ -82,7 +82,7 @@ const NO_EMAILS: Record<string, string> = {};
 
 /**
  * The emails the stewards of `gardenId` may see for `members`. Reads nothing without a steward
- * read grant, a garden, or members; `enabled: false` reads nothing either.
+ * read grant, a garden, or members; `enabled: false` reads nothing and shows none either.
  */
 export function useGardenMemberEmails(
   gardenId: string | undefined,
@@ -95,9 +95,10 @@ export function useGardenMemberEmails(
     () => [...new Set(members.map((member) => member.toLowerCase()))].sort().join(","),
     [members]
   );
+  const enabled = options.enabled !== false && hasGrant && Boolean(garden) && membersKey.length > 0;
   const read = useQuery({
     queryKey: gardenJoinRequestKeys.memberEmails(chainId, garden ?? "none", accountKey, membersKey),
-    enabled: options.enabled !== false && hasGrant && Boolean(garden) && membersKey.length > 0,
+    enabled,
     queryFn: async ({ signal }) => {
       const { MemberEmailGrantError, readMemberEmails } = await loadMemberEmails();
       const addresses = membersKey.split(",") as ContractAddress[];
@@ -115,8 +116,11 @@ export function useGardenMemberEmails(
           );
         }
       } catch (error) {
-        // No grant, or one that lapsed: the rows show no emails rather than an error.
-        if (error instanceof MemberEmailGrantError) return {};
+        // No grant, one that lapsed, or no steward role now: no emails, and that answer replaces
+        // any the cache holds.
+        const roleRefused =
+          (error as { errorCode?: unknown })?.errorCode === "garden_role_required";
+        if (error instanceof MemberEmailGrantError || roleRefused) return {};
         logger.warn("Could not read members' emails", failureFields(error));
         throw error;
       }
@@ -126,10 +130,11 @@ export function useGardenMemberEmails(
     retry: false,
     networkMode: "online",
   });
+  // Shown only while the read may run: a steward who lost the role sees none from the cache.
   return {
-    emails: read.data ?? NO_EMAILS,
+    emails: enabled ? (read.data ?? NO_EMAILS) : NO_EMAILS,
     isLoading: read.isLoading,
-    isError: read.isError,
+    isError: enabled && read.isError,
   };
 }
 

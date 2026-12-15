@@ -32,6 +32,8 @@ const LOCALES: readonly MemberEmailLocale[] = ["en", "es", "pt"];
 const SMALL_BODY_LIMIT_BYTES = 2 * 1024;
 /** A full page of addresses is about 9 KB. */
 const READ_BODY_LIMIT_BYTES = 16 * 1024;
+/** A node a block behind the Hub's can miss the role an add just gave, so it is read again. */
+const ROLE_READ_RETRY_DELAYS_MS = [1_000, 2_000] as const;
 
 type Route = {
   name: "account" | "notice" | "read";
@@ -64,7 +66,9 @@ const errorName = (error: unknown) => (error instanceof Error ? error.name : typ
  * per-address budget (429), the feature's pieces (503 `provider_unavailable`), the body (413, or
  * 400 `invalid_request` or the parser's own refusal), the chain (400 `chain_unsupported`), the
  * steward read grant (401 `grant_required`), the steward's own budget (429), and the chain's word
- * that the grant's account stewards or owns the garden (403 `garden_role_required`).
+ * that the garden is a Green Goods garden and that the grant's account stewards or owns it (403
+ * `garden_role_required`). The garden is proven first: a contract anyone deploys can answer its
+ * role views however it likes.
  */
 async function authorize<T>(
   c: Context,
@@ -84,7 +88,8 @@ async function authorize<T>(
   const chainId = deps.gardenJoinRequestChainId;
   const grants = deps.gardenJoinRequestCountGrants;
   const stewardship = deps.gardenJoinRequestChainReader;
-  if (!ready || !chainId || !grants || !stewardship || !deps.memberEmailStore) {
+  const gardens = deps.memberEmailChainReader;
+  if (!ready || !chainId || !grants || !stewardship || !gardens || !deps.memberEmailStore) {
     return fail(refusal("provider_unavailable", "Adding members by email is unavailable."), 503);
   }
 
@@ -115,7 +120,10 @@ async function authorize<T>(
   const stewardRateError = checkMaterialRateLimit(deps, route.stewardClass, steward);
   if (stewardRateError) return fail(stewardRateError, 429);
   try {
-    if (!(await stewardship.canManage(garden, steward))) {
+    if (
+      !(await gardens.isGreenGoodsGarden(garden)) ||
+      !(await stewardship.canManage(garden, steward))
+    ) {
       return fail(refusal("garden_role_required", "A steward or owner role is required."), 403);
     }
   } catch (error) {
@@ -168,7 +176,9 @@ export function registerMemberEmailRoutes(app: Hono, ctx: ApiRouteContext): void
   // 200 { address, created }; 400 `invalid_email`; 409 `account_not_ready`.
   app.post(PUBLIC_AGENT_ROUTES.memberEmailAccount, async (c) => {
     const accounts = deps.memberEmailAccounts;
-    const auth = await authorize(c, deps, ROUTES.account, Boolean(accounts), (raw) => {
+    // No one is added by email unless they can be told: the notice sender is part of the feature.
+    const ready = Boolean(accounts && deps.memberEmailNotices);
+    const auth = await authorize(c, deps, ROUTES.account, ready, (raw) => {
       if (typeof raw.email !== "string") return refusal("invalid_request", "Invalid request.");
       return normalizeMemberEmail(raw.email) ?? refusal("invalid_email", "Enter a valid email.");
     });
@@ -214,7 +224,7 @@ export function registerMemberEmailRoutes(app: Hono, ctx: ApiRouteContext): void
   app.post(PUBLIC_AGENT_ROUTES.memberEmailNotice, async (c) => {
     const roles = deps.memberEmailChainReader;
     const notices = deps.memberEmailNotices;
-    const auth = await authorize(c, deps, ROUTES.notice, Boolean(roles && notices), (raw) => {
+    const auth = await authorize(c, deps, ROUTES.notice, Boolean(notices), (raw) => {
       const address = normalizeAddress(raw.address);
       const role = MEMBER_EMAIL_ROLES.find((candidate) => candidate === raw.role);
       const locale = LOCALES.find((candidate) => candidate === raw.locale);
@@ -229,7 +239,14 @@ export function registerMemberEmailRoutes(app: Hono, ctx: ApiRouteContext): void
     const store = deps.memberEmailStore!;
     let stage = "role_read";
     try {
-      if (!(await roles!.holdsRole(garden, body.address, body.role))) {
+      const retryDelays = deps.memberEmailRoleRetryDelaysMs ?? ROLE_READ_RETRY_DELAYS_MS;
+      let held = await roles!.holdsRole(garden, body.address, body.role);
+      for (const delay of retryDelays) {
+        if (held) break;
+        await new Promise((resolve) => setTimeout(resolve, delay));
+        held = await roles!.holdsRole(garden, body.address, body.role);
+      }
+      if (!held) {
         return respond(refusal("role_not_held", "This person does not hold that role yet."), 409);
       }
       stage = "email_read";
@@ -270,7 +287,7 @@ export function registerMemberEmailRoutes(app: Hono, ctx: ApiRouteContext): void
   // 200 { emails }: only accounts that hold a role here and were added here by email.
   app.post(PUBLIC_AGENT_ROUTES.memberEmailRead, async (c) => {
     const roles = deps.memberEmailChainReader;
-    const auth = await authorize(c, deps, ROUTES.read, Boolean(roles), (raw) => {
+    const auth = await authorize(c, deps, ROUTES.read, true, (raw) => {
       const list = raw.addresses;
       if (!Array.isArray(list) || list.length > MEMBER_EMAIL_READ_LIMIT) {
         return refusal("invalid_request", "Invalid request.");

@@ -176,9 +176,10 @@ export function createServer(deps: ServerDeps, _config?: Partial<ServerConfig>):
     memberEmailChainId &&
     memberEmailSweepIntervalMs > 0
   ) {
-    // Links whose person never joined or has left go once their grace period ends.
-    memberEmailSweepTimer = setInterval(() => {
-      void sweepMemberEmailLinks({
+    // Links whose person never joined or has left go once their grace period ends. The sweep
+    // runs at start as well: a deploy restarts the interval, so it alone could never come round.
+    const sweepMemberEmails = () =>
+      sweepMemberEmailLinks({
         store: memberEmailStore,
         chain: memberEmailChainReader,
         chainId: memberEmailChainId,
@@ -190,7 +191,8 @@ export function createServer(deps: ServerDeps, _config?: Partial<ServerConfig>):
           }
         })
         .catch((err) => log.warn({ err }, "Member email link sweep failed"));
-    }, memberEmailSweepIntervalMs);
+    void sweepMemberEmails();
+    memberEmailSweepTimer = setInterval(() => void sweepMemberEmails(), memberEmailSweepIntervalMs);
     if (
       typeof memberEmailSweepTimer === "object" &&
       memberEmailSweepTimer &&

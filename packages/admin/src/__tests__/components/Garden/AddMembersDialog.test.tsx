@@ -64,11 +64,12 @@ vi.mock("@green-goods/shared/hooks/roles/useGardenRoleHat", () => ({
 // Adding by email: the account lookup and the notices are the agent's, faked here.
 const mockResolveEmail = vi.fn();
 const mockSendEmailNotices = vi.fn(async () => undefined);
+let mockEmailResolving = false;
 vi.mock("@green-goods/shared/hooks/garden/useGardenJoinRequests", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   useMemberEmailAccount: () => ({
     resolveEmail: mockResolveEmail,
-    isResolving: false,
+    isResolving: mockEmailResolving,
     reset: vi.fn(),
   }),
   useMemberEmailNotices: () => mockSendEmailNotices,
@@ -423,6 +424,18 @@ describe("components/Garden/AddMembersDialog", () => {
         "en"
       );
     });
+  });
+
+  it("holds the draft still while an email's account is being set up", () => {
+    mockEmailResolving = true;
+    try {
+      render(createElement(AddMembersDialog, { ...defaultProps, emailEntry: true }));
+      // Typing over the entry or cancelling mid-lookup would lose what the lookup stages.
+      expect(screen.getByLabelText(/Email, ENS name or address/)).toBeDisabled();
+      expect(screen.getByRole("button", { name: "Cancel" })).toBeDisabled();
+    } finally {
+      mockEmailResolving = false;
+    }
   });
 
   it("says why an email could not be added, and keeps it typed", async () => {

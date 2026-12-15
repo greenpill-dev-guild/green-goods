@@ -108,6 +108,7 @@ describe("member email store", () => {
     link(store, OWNER, GARDEN, "recent@example.org", NOW - DAY);
     link(store, NEWCOMER, OTHER_GARDEN, "newcomer@example.org", NOW - 10 * DAY);
     const chain = {
+      isGreenGoodsGarden: vi.fn(),
       holdsRole: vi.fn(),
       gardenName: vi.fn(),
       holdingAnyRole: vi.fn(async (garden: Address, accounts: readonly Address[]) => {

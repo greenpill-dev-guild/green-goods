@@ -135,6 +135,8 @@ export interface ServerDeps {
   memberEmailNotices?: MemberEmailNoticeSender;
   /** Defaults to 24 hours; zero disables the link sweep. */
   memberEmailSweepIntervalMs?: number;
+  /** Waits before a notice reads the role again; defaults to 1 and 2 seconds. */
+  memberEmailRoleRetryDelaysMs?: readonly number[];
   now?: () => number;
   /** Browser ceremony API for agent reporting; absent unless reporting is configured. */
   messaging?: MessagingRouteDeps;

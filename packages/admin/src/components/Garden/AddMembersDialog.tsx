@@ -158,7 +158,8 @@ export function AddMembersDialog({
   }
 
   const sendEmailNotices = useMemberEmailNotices(gardenAddress);
-  const busy = submitResolving || submitting || isLoading;
+  // Setting up an email's account holds the draft still, as sending does.
+  const busy = submitResolving || submitting || isLoading || entry.settingUpAccount;
   const rolesByAddress = useMemo(() => buildRolesByAddress(roleMembers), [roleMembers]);
   // Live membership overrides the roster; pending or failed reads retain its display value.
   const typedRosterCheck = typedResolvedAddress
@@ -179,7 +180,10 @@ export function AddMembersDialog({
     typedCheck !== null &&
     canStage(typedCheck);
 
+  // A lookup that finishes after its draft was reset stages nothing.
+  const draftGeneration = useRef(0);
   const resetDraft = () => {
+    draftGeneration.current += 1;
     entry.setInput(memberAddress ?? "");
     setRoleChosen(false);
     // A held row is not the person's to drop: it stays until it settles.
@@ -218,9 +222,10 @@ export function AddMembersDialog({
 
   const handleAddToList = async () => {
     setError("");
+    const generation = draftGeneration.current;
     const row = await resolveTypedRow();
     // A person already listed or already holding the role stays typed: the field says which.
-    if (!row || !stageable(row.address)) return;
+    if (!row || generation !== draftGeneration.current || !stageable(row.address)) return;
     setPending((prev) => [...prev, row]);
     entry.setInput("");
   };

@@ -20,6 +20,8 @@ const ORIGIN = "https://admin.greengoods.app";
 const CHAIN_ID = 42161;
 const GARDEN = "0x1111111111111111111111111111111111111111" as const;
 const OTHER_GARDEN = "0x7777777777777777777777777777777777777777" as const;
+/** A contract posing as a garden: its role views would say yes to anyone. */
+const POSING_GARDEN = "0x2222222222222222222222222222222222222222" as const;
 const STEWARD = "0x3333333333333333333333333333333333333333" as const;
 const STRANGER = "0x9999999999999999999999999999999999999999" as const;
 const MEMBER = "0x5555555555555555555555555555555555555555" as const;
@@ -51,6 +53,9 @@ function createApp(overrides: Partial<ServerDeps> = {}) {
   };
   const holders = new Set<string>([MEMBER, NEWCOMER]);
   const roles = {
+    isGreenGoodsGarden: vi.fn<GardenRoleChainReader["isGreenGoodsGarden"]>(
+      async (garden) => garden !== POSING_GARDEN
+    ),
     holdsRole: vi.fn<GardenRoleChainReader["holdsRole"]>(async (_garden, account) =>
       holders.has(account)
     ),
@@ -85,6 +90,7 @@ function createApp(overrides: Partial<ServerDeps> = {}) {
       fetch: resend as unknown as typeof fetch,
     }),
     memberEmailSweepIntervalMs: 0,
+    memberEmailRoleRetryDelaysMs: [0],
     now: () => now,
     ...overrides,
   });
@@ -122,6 +128,7 @@ function createApp(overrides: Partial<ServerDeps> = {}) {
     accounts,
     roles,
     resend,
+    stewardship,
     holders,
     grantFor,
     post,
@@ -166,6 +173,13 @@ describe("member email routes", () => {
     ["a grant for another chain", {}, "otherChain", 401, "grant_required"],
     ["another chain in the body", { chainId: 1 }, undefined, 400, "chain_unsupported"],
     ["a caller who stewards nothing here", {}, "stranger", 403, "garden_role_required"],
+    [
+      "a contract posing as a garden",
+      { garden: POSING_GARDEN },
+      undefined,
+      403,
+      "garden_role_required",
+    ],
   ] as const)("refuses %s before asking Openfort", async (_case, body, grant, status, errorCode) => {
     const app = createApp();
     const authorization =
@@ -184,6 +198,23 @@ describe("member email routes", () => {
     expect(response.status).toBe(status);
     expect(await response.json()).toMatchObject({ ok: false, errorCode });
     expect(app.accounts.resolve).not.toHaveBeenCalled();
+  });
+
+  it("refuses a contract posing as a garden on every route, before its own views are read", async () => {
+    const { add, notice, read, accounts, roles, resend, stewardship } = createApp();
+    for (const response of [
+      await add("member@example.org", POSING_GARDEN),
+      await notice({ garden: POSING_GARDEN }),
+      await read([MEMBER], POSING_GARDEN),
+    ]) {
+      expect(response.status).toBe(403);
+      expect(await response.json()).toMatchObject({ errorCode: "garden_role_required" });
+    }
+    expect(stewardship.canManage).not.toHaveBeenCalled();
+    expect(accounts.resolve).not.toHaveBeenCalled();
+    expect(roles.holdsRole).not.toHaveBeenCalled();
+    expect(roles.holdingAnyRole).not.toHaveBeenCalled();
+    expect(resend).not.toHaveBeenCalled();
   });
 
   it("says an account is not ready when its user has no wallet yet", async () => {
@@ -240,12 +271,21 @@ describe("member email routes", () => {
     expect(resend).not.toHaveBeenCalled();
   });
 
-  it("says the notice is unavailable without Resend, and retries a send Resend refused", async () => {
+  it("reads the role again when the chain has not caught up with the add yet", async () => {
+    const { add, notice, roles } = createApp();
+    await add("member@example.org");
+    roles.holdsRole.mockResolvedValueOnce(false);
+    expect(await (await notice()).json()).toEqual({ ok: true, sent: true });
+    expect(roles.holdsRole).toHaveBeenCalledTimes(2);
+  });
+
+  it("adds no one by email without Resend, and retries a send Resend refused", async () => {
     const off = createApp({ memberEmailNotices: undefined });
-    await off.add("member@example.org");
-    const unavailable = await off.notice();
-    expect(unavailable.status).toBe(503);
-    expect(await unavailable.json()).toMatchObject({ errorCode: "provider_unavailable" });
+    for (const response of [await off.add("member@example.org"), await off.notice()]) {
+      expect(response.status).toBe(503);
+      expect(await response.json()).toMatchObject({ errorCode: "provider_unavailable" });
+    }
+    expect(off.accounts.resolve).not.toHaveBeenCalled();
 
     const flaky = createApp();
     await flaky.add("member@example.org");
@@ -278,6 +318,27 @@ describe("member email routes", () => {
     holders.add(LEFT);
     expect(await (await read([LEFT])).json()).toEqual({ ok: true, emails: {} });
     expect(store.linkedEmails(CHAIN_ID, GARDEN, [LEFT])).toEqual([]);
+  });
+
+  it("sweeps links past their grace period when the server starts, not only on its interval", async () => {
+    const store = createMemberEmailStore(
+      new Database(":memory:"),
+      createMemberEmailCipher("22".repeat(32))
+    );
+    store.saveEmailLink({
+      address: LEFT,
+      email: "left@example.org",
+      chainId: CHAIN_ID,
+      garden: GARDEN,
+      addedBy: STEWARD,
+      now: new Date(NOW - 8 * DAY).toISOString(),
+    });
+    const { app } = createApp({ memberEmailStore: store, memberEmailSweepIntervalMs: DAY });
+    try {
+      await vi.waitFor(() => expect(store.linkedEmails(CHAIN_ID, GARDEN, [LEFT])).toEqual([]));
+    } finally {
+      await app.close?.();
+    }
   });
 
   it("answers provider_unavailable while the feature is not configured", async () => {
