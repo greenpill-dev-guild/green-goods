@@ -8,6 +8,7 @@ import { approvalsKeys, workApprovalsKeys, worksKeys } from "../../config/query-
 import { refreshApprovalReads } from "../../modules/work/approval-read-refresh";
 import { track } from "../../modules/app/posthog";
 import { isBatchEnabled } from "../../modules/transactions/batch-enablement";
+import { batchRailOf, senderAccountProfile } from "../../modules/transactions/batch-account";
 import type { OverlayWork } from "../../modules/work/local-status-overlay";
 import {
   type ReviewBatchOutcome,
@@ -62,9 +63,9 @@ export function useBatchWorkApproval(
   });
 
   const batches = sender?.batches;
-  const rail =
-    sender?.authMode === "passkey" || sender?.authMode === "wallet" ? sender.authMode : null;
-  const profile = rail === "wallet" ? "contract-call" : passkeyAccountProfile;
+  const rail = batchRailOf(sender?.authMode);
+  const profile =
+    rail === "wallet" ? "contract-call" : senderAccountProfile(sender, passkeyAccountProfile);
   const available = Boolean(
     batches &&
       account &&

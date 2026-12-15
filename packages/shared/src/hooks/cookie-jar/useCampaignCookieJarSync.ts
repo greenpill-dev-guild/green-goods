@@ -21,6 +21,7 @@ import {
 } from "../../modules/garden/campaign-jar-sync-batch";
 import { campaignJarSyncRoute } from "../../modules/garden/campaign-jar-sync-route";
 import { isBatchEnabled } from "../../modules/transactions/batch-enablement";
+import { batchRailOf, senderAccountProfile } from "../../modules/transactions/batch-account";
 import { assertBatchCapabilityKnown } from "../../modules/transactions/batch-types";
 import {
   TransactionConfirmationPendingError,
@@ -91,8 +92,7 @@ export function useCampaignCookieJarSync(jarAddress: Address | undefined) {
   });
 
   const batches = sender?.batches;
-  const rail =
-    sender?.authMode === "passkey" || sender?.authMode === "wallet" ? sender.authMode : null;
+  const rail = batchRailOf(sender?.authMode);
   const walletListed =
     rail === "wallet" &&
     isBatchEnabled({ action: "campaign-jar-sync", rail, profile: "eip-5792", chainId });
@@ -105,7 +105,12 @@ export function useCampaignCookieJarSync(jarAddress: Address | undefined) {
   });
   const routeFor = (walletAtomic: boolean) =>
     batches
-      ? campaignJarSyncRoute({ rail, passkeyProfile: passkeyAccountProfile, walletAtomic, chainId })
+      ? campaignJarSyncRoute({
+          rail,
+          passkeyProfile: senderAccountProfile(sender, passkeyAccountProfile),
+          walletAtomic,
+          chainId,
+        })
       : null;
   // Past its ceilings a sync sends nothing. It was promised one signature, so going step by step
   // takes another press.

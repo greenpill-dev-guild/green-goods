@@ -8,6 +8,7 @@ import {
   sendDepositBatch,
 } from "../../modules/garden/deposit-batch";
 import { depositRoute, walletRouteListed } from "../../modules/garden/deposit-route";
+import { batchRailOf, senderAccountProfile } from "../../modules/transactions/batch-account";
 import { assertBatchCapabilityKnown } from "../../modules/transactions/batch-types";
 import { TransactionConfirmationPendingError } from "../../modules/transactions/types";
 import type { Address } from "../../types/domain";
@@ -29,8 +30,7 @@ export function useDepositRoute(action: "vault-deposit" | "jar-deposit") {
   return {
     /** Null for today's flow. Asked at the send, so it is never stale. */
     routeFor: async (asset: Address) => {
-      const rail =
-        sender?.authMode === "passkey" || sender?.authMode === "wallet" ? sender.authMode : null;
+      const rail = batchRailOf(sender?.authMode);
       if (!sender?.batches || !primaryAddress) return null;
       let walletAtomic: boolean | undefined;
       if (rail === "wallet" && walletRouteListed({ action, chainId, asset })) {
@@ -41,7 +41,7 @@ export function useDepositRoute(action: "vault-deposit" | "jar-deposit") {
       const route = depositRoute({
         action,
         rail,
-        passkeyProfile: passkeyAccountProfile,
+        passkeyProfile: senderAccountProfile(sender, passkeyAccountProfile),
         walletAtomic,
         chainId,
         asset,

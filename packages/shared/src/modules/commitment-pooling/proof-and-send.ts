@@ -22,6 +22,7 @@ import { DEFAULT_CHAIN_ID } from "../../config/default-chain";
 import type { Job } from "../../types/job-queue";
 import type { FlushContext } from "../job-queue/ports";
 import { type BatchRail, isBatchEnabled } from "../transactions/batch-enablement";
+import { batchRailOf } from "../transactions/batch-account";
 import type { BatchBudget } from "../transactions/batch-types";
 import type { TransactionSender } from "../transactions/types";
 import { commitmentJobPrerequisite } from "./job-identity";
@@ -61,8 +62,7 @@ export async function proofAndSendBudget(
   chainId: number
 ): Promise<BatchBudget | null> {
   if (!sender?.sendAtomicBatch || !sender.canSendAtomicBatch) return null;
-  const rail: BatchRail | null =
-    sender.authMode === "passkey" ? "passkey" : sender.authMode === "wallet" ? "wallet" : null;
+  const rail: BatchRail | null = batchRailOf(sender.authMode);
   const budget = rail ? (PROOF_AND_SEND_BUDGETS[chainId]?.[rail] ?? null) : null;
   if (!rail || !budget) return null;
   if (
