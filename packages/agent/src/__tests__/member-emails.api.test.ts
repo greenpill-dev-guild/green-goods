@@ -341,6 +341,29 @@ describe("member email routes", () => {
     }
   });
 
+  it("tells the Hub it can add by email only while every piece is configured", async () => {
+    const joinRequests: Partial<ServerDeps> = {
+      gardenJoinRequestsEnabled: true,
+      gardenJoinRequestStore: {} as NonNullable<ServerDeps["gardenJoinRequestStore"]>,
+      gardenJoinRequestSignatureVerifier: vi.fn(async () => true),
+    };
+    const availability = async (overrides: Partial<ServerDeps>) => {
+      const { app } = createApp({ ...joinRequests, ...overrides });
+      const response = await app.request("/public/features/garden-join-requests", {
+        headers: { origin: ORIGIN },
+      });
+      return response.json();
+    };
+    expect(await availability({})).toMatchObject({ enabled: true, memberEmails: true });
+    expect(await availability({ memberEmailNotices: undefined })).toMatchObject({
+      enabled: true,
+      memberEmails: false,
+    });
+    expect(await availability({ memberEmailAccounts: undefined })).toMatchObject({
+      memberEmails: false,
+    });
+  });
+
   it("answers provider_unavailable while the feature is not configured", async () => {
     const { add } = createApp({ memberEmailAccounts: undefined });
     const response = await add("member@example.org");

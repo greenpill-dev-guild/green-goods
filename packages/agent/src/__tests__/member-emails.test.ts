@@ -1,4 +1,5 @@
 import { Database } from "bun:sqlite";
+import { getPublicGardenImpactChainConfig } from "@green-goods/shared/config/blockchain";
 import type { Address } from "@green-goods/shared/public-contracts";
 import { ShieldAuthProvider } from "@openfort/openfort-node";
 import {
@@ -336,5 +337,58 @@ describe("garden role chain reader", () => {
         .map((signature) => toFunctionSelector(signature))
         .sort()
     );
+  });
+
+  it("proves a garden against the deployment's GardenToken, and keeps only a yes", async () => {
+    const gardenToken = getPublicGardenImpactChainConfig(CHAIN_ID)!.gardenToken.toLowerCase();
+    const posing = "0x2222222222222222222222222222222222222222" as const;
+    const calls: string[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (_url: unknown, init?: RequestInit) => {
+        const request = JSON.parse(String(init?.body)) as {
+          id: number;
+          params: [{ to: string; data: `0x${string}` }];
+        };
+        const { to, data } = request.params[0];
+        calls.push(`${to.toLowerCase()}:${data.slice(0, 10)}`);
+        let result: `0x${string}`;
+        if (data.startsWith(toFunctionSelector("token()"))) {
+          // A posing contract can name any token; only GardenToken's own accounts pass.
+          const token = to.toLowerCase() === GARDEN ? gardenToken : OTHER_GARDEN;
+          result = encodeAbiParameters(
+            [{ type: "uint256" }, { type: "address" }, { type: "uint256" }],
+            [BigInt(CHAIN_ID), token as Address, 7n]
+          );
+        } else if (data.startsWith(toFunctionSelector("isGardenAccount(address)"))) {
+          const account = `0x${data.slice(-40)}`;
+          result = encodeAbiParameters([{ type: "bool" }], [account === GARDEN]);
+        } else {
+          throw new Error(`Unexpected read ${data.slice(0, 10)}`);
+        }
+        return Response.json({ jsonrpc: "2.0", id: request.id, result });
+      })
+    );
+    const reader = createGardenRoleChainReader({
+      chain: arbitrum,
+      rpcUrl: "http://127.0.0.1:3009",
+    });
+
+    expect(await reader.isGreenGoodsGarden(GARDEN)).toBe(true);
+    expect(calls).toEqual([
+      `${GARDEN}:${toFunctionSelector("token()")}`,
+      `${gardenToken}:${toFunctionSelector("isGardenAccount(address)")}`,
+    ]);
+    // A proven garden stays proven: the second ask reads nothing.
+    expect(await reader.isGreenGoodsGarden(GARDEN)).toBe(true);
+    expect(calls).toHaveLength(2);
+
+    // A "no" is never kept, so each ask reads the chain again.
+    expect(await reader.isGreenGoodsGarden(posing)).toBe(false);
+    expect(await reader.isGreenGoodsGarden(posing)).toBe(false);
+    expect(calls.slice(2)).toEqual([
+      `${posing}:${toFunctionSelector("token()")}`,
+      `${posing}:${toFunctionSelector("token()")}`,
+    ]);
   });
 });

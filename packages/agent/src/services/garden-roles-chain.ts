@@ -1,6 +1,9 @@
 import type { Address, MemberEmailRole } from "@green-goods/shared/public-contracts";
 import { GARDEN_ACCOUNT_ROLE_ABI } from "@green-goods/shared/utils/blockchain/abis/garden";
-import { GardenAccountABI } from "@green-goods/shared/utils/blockchain/contracts";
+import {
+  GardenAccountABI,
+  isGreenGoodsGardenAccount,
+} from "@green-goods/shared/utils/blockchain/contracts";
 import { GARDEN_ROLE_FUNCTIONS } from "@green-goods/shared/utils/blockchain/garden-roles";
 import type { Chain } from "viem";
 import { createGardenReadClient } from "./garden-join-requests-chain";
@@ -49,8 +52,6 @@ export function createGardenRoleChainReader(options: {
   return {
     async isGreenGoodsGarden(garden) {
       if (provenGardens.has(garden)) return true;
-      // One line, so the policy scan reads it as the literal import it is.
-      const { isGreenGoodsGardenAccount } = await import("@green-goods/shared/modules");
       const reader = client as unknown as Parameters<typeof isGreenGoodsGardenAccount>[0];
       const proven = await isGreenGoodsGardenAccount(reader, options.chain.id, garden);
       if (proven) {
