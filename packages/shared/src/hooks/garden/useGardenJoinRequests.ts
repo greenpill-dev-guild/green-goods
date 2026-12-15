@@ -485,9 +485,8 @@ function failureToShow(
   return error;
 }
 
-// The declared join-request entrypoint also exposes the service's availability, the dialog's
-// presentation lifecycle, the gardens awaiting review, the waiting count, the steward read grant
-// from Hub sign-in and the members' emails it reaches, each kept in its own module.
+// The declared join-request entrypoint also exposes availability, the dialog lifecycle, gardens
+// awaiting review, the waiting count, the Hub steward read grant and members' emails, by name.
 export { useGardenJoinRequestActivity } from "./useGardenJoinRequestActivity";
 export {
   useGardenJoinRequestAvailability,
@@ -496,4 +495,6 @@ export {
 export { useAwaitingJoinRequests } from "./useGardenJoinRequestSession";
 export { useJoinRequestCountUpdates } from "./useJoinRequestCount";
 export { useStewardReadGrant } from "./useStewardReadGrant";
-export * from "./useMemberEmails";
+export { isMemberEmailEntryEnabled, useTypedMemberEntry } from "./useMemberEmails";
+export { useGardenMemberEmails, useMemberEmailAccount } from "./useMemberEmails";
+export { useMemberEmailNotices } from "./useMemberEmails";

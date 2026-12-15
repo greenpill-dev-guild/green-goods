@@ -71,7 +71,7 @@ function failureFields(error: unknown) {
   };
 }
 
-export interface GardenMemberEmails {
+interface GardenMemberEmails {
   /** Lower-cased address to email, for the members whose email this garden's stewards may see. */
   emails: Record<string, string>;
   isLoading: boolean;
@@ -211,7 +211,7 @@ export function useMemberEmailNotices(gardenId: string | undefined) {
   );
 }
 
-export interface TypedMemberEntry {
+interface TypedMemberEntry {
   /** The field's text, as typed. */
   input: string;
   /** Replace the text; `checked` when it arrives whole (pasted), so a bad entry is named at once. */
