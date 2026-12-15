@@ -6,6 +6,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { useReviewConfirmQueueController } from "../../../hooks/admin-ui/pool/useReviewConfirmQueueController";
 import type { CommitmentJobInput } from "../../../hooks/commitment-pooling/useCommitmentJobs";
 import type { CommitmentMutationInput } from "../../../hooks/commitment-pooling/useCommitmentMutations";
+import type { ConfirmationProgress } from "../../../modules/commitment-pooling/confirm-progress";
+import type { ConfirmationSendInput } from "../../../modules/commitment-pooling/confirm-send";
 import {
   DEMO_CHAIN_ID,
   DEMO_GARDEN,
@@ -18,6 +20,7 @@ import { renderHookWithProviders as renderHook } from "../../test-utils/render-h
 
 type Enqueue = (input: CommitmentJobInput) => Promise<string>;
 type Mutate = (input: CommitmentMutationInput) => Promise<HexString>;
+type SendConfirmations = (input: ConfirmationSendInput) => Promise<ConfirmationProgress[]>;
 
 const mocks = vi.hoisted(() => ({
   isOnline: true,
@@ -27,6 +30,23 @@ const mocks = vi.hoisted(() => ({
   mutate: vi.fn<Mutate>(),
   metadata: vi.fn(),
   poolCommitments: vi.fn(),
+  // Null leaves the probe unanswered, so a test that doesn't read it renders nothing late.
+  sendMode: null as "bundle" | "one-by-one" | null,
+  sendConfirmations: vi.fn<SendConfirmations>(),
+}));
+
+// How confirmations go is `confirm-send`'s, proven over the real queue in its own test.
+vi.mock("../../../modules/commitment-pooling/confirm-send", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../../modules/commitment-pooling/confirm-send")>()),
+  confirmationSendMode: () =>
+    mocks.sendMode ? Promise.resolve(mocks.sendMode) : new Promise<never>(() => undefined),
+  sendConfirmations: (input: ConfirmationSendInput) => mocks.sendConfirmations(input),
+}));
+
+vi.mock("../../../modules/job-queue/default-instance", () => ({ jobQueue: {} }));
+
+vi.mock("../../../hooks/blockchain/useTransactionSender", () => ({
+  useTransactionSender: () => ({ authMode: "wallet" }),
 }));
 
 vi.mock("../../../modules/commitment-pooling/data", async (importOriginal) => ({
@@ -117,7 +137,16 @@ beforeEach(() => {
   mocks.isOnline = true;
   mocks.jobsPending = false;
   mocks.mutationPending = false;
+  mocks.sendMode = null;
   mocks.enqueue.mockResolvedValue("job-123");
+  mocks.sendConfirmations.mockImplementation(async (input) =>
+    input.commitments.map(({ commitmentId }) => ({
+      commitmentId,
+      status: "confirmed",
+      txHash: "0xabc",
+      jobId: `job-${commitmentId}`,
+    }))
+  );
   mocks.mutate.mockResolvedValue("0x123");
   mocks.metadata.mockReturnValue({
     byCID: new Map([
@@ -275,6 +304,146 @@ describe("useReviewConfirmQueueController", () => {
     rerender({ toConfirm: toConfirmFixture({ ...full, groups: [], fallback: [] }) });
     const settled = status === "safe-signers" || status === "still-confirming" ? "gone" : status;
     expect(result.current.rows[0]?.state.status).toBe(settled);
+  });
+
+  it("confirms the waiting ordinary and own rows together, and holds each outcome in place", async () => {
+    const own = commitmentFixture({ commitmentId: 1004n, onchainState: "READY_FOR_CONFIRMATION" });
+    const toConfirm = {
+      ...confirmationInput(),
+      // The same promise waits on a second garden the reader stewards.
+      groups: [
+        ...confirmationInput().groups,
+        {
+          garden: MARIA,
+          gardenName: "Hill Garden",
+          rows: [{ commitment: ordinary, seat: "confirmer" as const, needsYou: true }],
+        },
+      ],
+      own: [{ commitment: own, garden: TUNDE, gardenName: "River Garden" }],
+    };
+    mocks.sendConfirmations.mockImplementation(async (input) =>
+      input.commitments.map(({ commitmentId }) =>
+        commitmentId === own.commitmentId
+          ? { commitmentId, status: "later", txHash: "0xabc", jobId: "job-own" }
+          : { commitmentId, status: "confirmed", txHash: "0xabc", jobId: "job-ordinary" }
+      )
+    );
+    const { result } = renderHook(() =>
+      useReviewConfirmQueueController({ chainId: DEMO_CHAIN_ID, toConfirm, search: "" })
+    );
+    const all = result.current.rows;
+    expect(all.filter(result.current.canConfirmTogether).map((row) => row.eligibility)).toEqual([
+      "ORDINARY",
+      "ORDINARY",
+      "OWN",
+    ]);
+
+    await act(async () => {
+      // Fallback and disputed rows keep their own flows, so they are left out.
+      await result.current.acts.confirmMany(all);
+    });
+
+    expect(mocks.sendConfirmations).toHaveBeenCalledTimes(1);
+    expect(mocks.sendConfirmations.mock.calls[0]![0]).toMatchObject({
+      owner: TUNDE,
+      chainId: DEMO_CHAIN_ID,
+      oneByOne: false,
+      commitments: [
+        { commitmentId: ordinary.commitmentId, gardenAddress: TUNDE },
+        { commitmentId: ordinary.commitmentId, gardenAddress: MARIA },
+        { commitmentId: own.commitmentId, gardenAddress: TUNDE, membershipNotRequired: true },
+      ],
+    });
+    expect(
+      result.current.rows.map((row) => [row.commitment.commitmentId, row.garden, row.state.status])
+    ).toEqual([
+      [1001n, TUNDE, "confirmed"],
+      [1001n, MARIA, "confirmed"],
+      [1004n, TUNDE, "still-confirming"],
+      [1002n, MARIA, "waiting"],
+      [1003n, DEMO_GARDEN, "waiting"],
+    ]);
+    expect(result.current.rows.some(result.current.canConfirmTogether)).toBe(false);
+  });
+
+  it("says how many signatures several take, and asks once per promise after a refused bundle", async () => {
+    const toConfirm = confirmationInput();
+    mocks.sendMode = "bundle";
+    mocks.sendConfirmations.mockImplementation(async (input) =>
+      input.commitments.map(({ commitmentId }) => ({
+        commitmentId,
+        status: "not-sent",
+        miss: "refused",
+        txHash: null,
+        jobId: null,
+        // The bundle itself was refused, not a promise the queue turned down first.
+        bundled: true,
+      }))
+    );
+    const { result } = renderHook(() =>
+      useReviewConfirmQueueController({ chainId: DEMO_CHAIN_ID, toConfirm, search: "" })
+    );
+    await waitFor(() => expect(result.current.signaturesFor(12)).toBe(2));
+
+    await act(async () => {
+      await result.current.acts.confirmMany([result.current.rows[0]!]);
+    });
+
+    // Nothing went, so the row still waits, and the next try asks once for each.
+    expect(result.current.rows[0]?.state.status).toBe("waiting");
+    expect(result.current.signaturesFor(12)).toBe(12);
+    await act(async () => {
+      await result.current.acts.confirmMany([result.current.rows[0]!]);
+    });
+    expect(mocks.sendConfirmations.mock.calls[1]![0].oneByOne).toBe(true);
+  });
+
+  it("says which signature the wallet is on, and lands each promise as it confirms", async () => {
+    mocks.sendMode = "one-by-one";
+    const own = commitmentFixture({ commitmentId: 1004n, onchainState: "READY_FOR_CONFIRMATION" });
+    const toConfirm = {
+      ...confirmationInput(),
+      own: [{ commitment: own, garden: TUNDE, gardenName: "River Garden" }],
+    };
+    let release: () => void = () => undefined;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    mocks.sendConfirmations.mockImplementation(async (input) => {
+      const [first, second] = input.commitments.map(({ commitmentId }) => commitmentId);
+      const row = (commitmentId: bigint, status: ConfirmationProgress["status"]) => ({
+        commitmentId,
+        status,
+        txHash: status === "confirmed" ? "0xabc" : null,
+        jobId: `job-${commitmentId}`,
+      });
+      input.onRow?.(row(first!, "preparing"));
+      input.onRow?.(row(first!, "confirmed"));
+      input.onRow?.(row(second!, "preparing"));
+      await held;
+      return [row(first!, "confirmed"), row(second!, "confirmed")];
+    });
+    const { result } = renderHook(() =>
+      useReviewConfirmQueueController({ chainId: DEMO_CHAIN_ID, toConfirm, search: "" })
+    );
+    await waitFor(() => expect(result.current.signaturesFor(2)).toBe(2));
+    const statusOf = (id: bigint) =>
+      result.current.rows.find((row) => row.commitment.commitmentId === id)?.state.status;
+
+    let run: Promise<unknown> = Promise.resolve();
+    act(() => {
+      run = result.current.acts.confirmMany(result.current.rows);
+    });
+
+    await waitFor(() => expect(result.current.severalProgress).toEqual({ step: 2, total: 2 }));
+    expect(statusOf(1001n)).toBe("confirmed");
+    expect(statusOf(1004n)).toBe("waiting");
+    await act(async () => {
+      release();
+      await run;
+    });
+    expect(result.current.isConfirmingSeveral).toBe(false);
+    expect(statusOf(1004n)).toBe("confirmed");
   });
 
   it("names each copy from a group by its group's size, one row per copy", async () => {
