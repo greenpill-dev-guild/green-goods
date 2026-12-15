@@ -1126,16 +1126,33 @@ function materializeCheck(check, environment, mandatory, testPaths, context) {
       "packages/agent/src/",
       "packages/contracts/script/",
     ];
+    // The root `lint` script runs a second Oxlint pass over these folders with every rule off
+    // except unused bindings; changed files there take that same pass, not the full rule set.
+    const unusedBindingPrefixes = ["scripts/", "docs/src/", "packages/client/scripts/"];
+    const unusedBindingIgnored = new Set(["scripts/lib/browser-minimum-gate.js"]);
+    const isLintableExtension = (path) =>
+      [".js", ".jsx", ".mjs", ".cjs", ".ts", ".tsx", ".mts", ".cts"].some((extension) =>
+        path.endsWith(extension),
+      );
     const sourcePaths = existingChangedPaths.filter((path) =>
-      [".js", ".jsx", ".mjs", ".cjs", ".ts", ".tsx"].some(
-        (extension) => path.endsWith(extension),
-      ) &&
+      isLintableExtension(path) &&
       lintablePrefixes.some((prefix) => path.startsWith(prefix)) &&
       !isValidationOnlyPath(path),
     );
+    const unusedBindingPaths = existingChangedPaths.filter((path) =>
+      isLintableExtension(path) &&
+      unusedBindingPrefixes.some((prefix) => path.startsWith(prefix)) &&
+      !unusedBindingIgnored.has(path),
+    );
+    const oxlintCommands = [
+      sourcePaths.length > 0 &&
+        `bun --bun run oxlint ${sourcePaths.map(shellQuote).join(" ")} --deny-warnings`,
+      unusedBindingPaths.length > 0 &&
+        `bun --bun run oxlint -A all -W no-unused-vars ${unusedBindingPaths.map(shellQuote).join(" ")} --deny-warnings`,
+    ].filter(Boolean);
     command =
-      sourcePaths.length > 0
-        ? `bun --bun run oxlint ${sourcePaths.map(shellQuote).join(" ")} --deny-warnings`
+      oxlintCommands.length > 0
+        ? oxlintCommands.join(" && ")
         : existingChangedPaths.length > 0
           ? `bunx @biomejs/biome lint --no-errors-on-unmatched ${existingChangedPaths.map(shellQuote).join(" ")}`
           : `node -e "console.log('lint: no existing changed paths')"`;
