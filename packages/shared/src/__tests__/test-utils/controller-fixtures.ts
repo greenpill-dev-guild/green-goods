@@ -21,6 +21,7 @@ import {
   NOW,
   TUNDE,
 } from "../../modules/commitment-pooling/demo/demo-builders";
+import { confirmsTogether } from "../../modules/commitment-pooling/confirm-queue";
 import { selectPromiseKeptRate } from "../../modules/commitment-pooling/disclosure";
 import { selectCommitmentActPermissions } from "../../modules/commitment-pooling/commitment-act-permissions";
 import { selectPoolConsoleModel } from "../../modules/commitment-pooling/pool-console";
@@ -379,6 +380,7 @@ export function voucherConsoleViewFixture(
 
 const confirmQueueActs: ReviewConfirmQueueActs = {
   confirm: successfulJob,
+  confirmMany: async () => [],
   notYet: successfulTransaction,
 };
 
@@ -440,7 +442,11 @@ export function reviewConfirmQueueControllerFixture(
     isLoading: false,
     isError: false,
     isConfirming: false,
+    isConfirmingSeveral: false,
+    severalProgress: null,
     isDisputing: false,
+    canConfirmTogether: confirmsTogether,
+    signaturesFor: (count) => Math.ceil(count / 10),
     acts: confirmQueueActs,
     ...controllerOverrides,
   };

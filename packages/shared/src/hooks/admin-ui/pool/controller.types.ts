@@ -50,6 +50,7 @@ import type {
 import type { UploadPolicyPrompt } from "../../work/useUploadPolicy";
 import type { VoucherStartOutcome } from "../../../modules/commitment-pooling/voucher-start";
 import type { CommitmentWorkDecision } from "../../../modules/commitment-pooling/work-decisions";
+import type { ConfirmationProgress } from "../../../modules/commitment-pooling/confirm-send";
 import type { VoucherStartProgress } from "./useVoucherStart";
 import type { StandingApprovalLookup } from "./useVoucherStandingApprovals";
 import type { StandingApprovalTerms } from "../../../modules/commitment-pooling/voucher-standing-approval";
@@ -244,6 +245,13 @@ export interface ConfirmQueueRow {
 
 export interface ReviewConfirmQueueActs {
   confirm: (row: ConfirmQueueRow) => Promise<string>;
+  /**
+   * Confirms several rows as few signatures as the sender allows: only the rows that
+   * `canConfirmTogether`, one confirmation per promise. Every row of a promise that went out, or
+   * stays queued here, takes that outcome in place; one that didn't go stays waiting. Resolves
+   * with each promise's progress, and never rejects for a send that didn't go.
+   */
+  confirmMany: (rows: readonly ConfirmQueueRow[]) => Promise<ConfirmationProgress[]>;
   notYet: (row: ConfirmQueueRow, reason: string) => Promise<HexString>;
 }
 
@@ -253,7 +261,15 @@ export interface ReviewConfirmQueueController {
   isLoading: boolean;
   isError: boolean;
   isConfirming: boolean;
+  /** Several confirmations are on their way from one press. */
+  isConfirmingSeveral: boolean;
+  /** While they are: which of the signatures they take the wallet is on. */
+  severalProgress: { step: number; total: number } | null;
   isDisputing: boolean;
+  /** Whether a row can go with others: an ordinary or own row still waiting. */
+  canConfirmTogether: (row: ConfirmQueueRow) => boolean;
+  /** How many signatures confirming `count` promises together takes, as this sender sends now. */
+  signaturesFor: (count: number) => number;
   acts: ReviewConfirmQueueActs;
 }
 
