@@ -10,7 +10,11 @@ interface AdminTextFieldCommonProps {
   value?: string;
   defaultValue?: string;
   error?: string;
-  helperText?: string;
+  /**
+   * The hint on the message line. Usually text; a node when the hint holds
+   * more than a string, such as a live status that names an address.
+   */
+  helperText?: React.ReactNode;
   required?: boolean;
   disabled?: boolean;
   leadingIcon?: ComponentType<{ className?: string }>;

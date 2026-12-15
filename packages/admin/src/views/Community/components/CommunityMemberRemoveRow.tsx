@@ -199,6 +199,11 @@ export interface CommunityMemberDirectoryItemProps {
   ownerCount: number;
   removalState: MemberRemovalState | null;
   removalInFlight: boolean;
+  /**
+   * The email this garden's stewards may see. It is the name the list holds for the person
+   * (DL-112), so it shows only while they have no Green Goods or ENS name.
+   */
+  email?: string;
   onAskRemove: (entry: RoleDirectoryEntry) => void;
   onCancelRemove: () => void;
   onConfirmRemove: () => void;
@@ -220,6 +225,7 @@ export function CommunityMemberDirectoryItem({
   ownerCount,
   removalState,
   removalInFlight,
+  email,
   onAskRemove,
   onCancelRemove,
   onConfirmRemove,
@@ -275,6 +281,7 @@ export function CommunityMemberDirectoryItem({
           roles={entry.roles}
           chainId={chainId}
           status={ready?.status}
+          fallbackName={email}
           details={ready ? ready.details : buildMemberRowDetails(contribution, count, joined)}
           // Readiness rows give the line its width; the header still opens Manage Roles.
           action={

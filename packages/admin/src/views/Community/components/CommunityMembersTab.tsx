@@ -8,6 +8,7 @@ import { Button } from "@green-goods/shared/components/Button";
 import { FactList, FactRow } from "@green-goods/shared/components/Cards/FactRow";
 import { EmptyState } from "@green-goods/shared/components/ListPrimitives";
 import type { CommunityWorkspace } from "@green-goods/shared/hooks/admin-ui/community/useCommunityWorkspaceController";
+import { useGardenMemberEmails } from "@green-goods/shared/hooks/garden/useGardenJoinRequests";
 import { useRemoveMemberRoles } from "@green-goods/shared/hooks/garden/useGardenOperations";
 import { useMediaQuery } from "@green-goods/shared/hooks/ui/useMediaQuery";
 import type { Address } from "@green-goods/shared/types/domain";
@@ -103,6 +104,12 @@ export function CommunityMembersTab({
     garden,
     accounts: visibleDirectory.map((entry) => entry.address),
   });
+  // The email a garden's stewards may see, as the name of a member who has none; others read none.
+  const memberEmails = useGardenMemberEmails(
+    garden.id,
+    visibleDirectory.map((entry) => entry.address),
+    { enabled: canManageMembers }
+  );
   const history = useGardenMemberHistory({
     garden: isAddress(garden.id) ? garden.id : undefined,
     chainId: garden.chainId,
@@ -401,6 +408,7 @@ export function CommunityMembersTab({
                           readiness={readiness}
                           joinedAt={historyByAccount.get(entry.address.toLowerCase())?.joinedAt}
                           resolvedName={names.get(entry.address.toLowerCase())}
+                          email={memberEmails.emails[entry.address.toLowerCase()]}
                           removalViewer={removalViewer}
                           ownerCount={ownerCount}
                           removalState={removalState}
