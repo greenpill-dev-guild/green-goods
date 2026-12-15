@@ -40,7 +40,7 @@ import {
   isMeaningfulTxErrorMessage,
 } from "../../utils/errors/tx-error-classifier";
 import { logger } from "../app/logger";
-import { redactSentryString } from "../app/sentry-redaction";
+import { redactTelemetryString } from "../app/telemetry-redaction";
 import type { JobQueueHandle, JobSendPhase, ProcessJobResult } from "../job-queue/ports";
 import type { AtomicBatchAction } from "../transactions/batch-enablement";
 import type { BatchBudget } from "../transactions/batch-types";
@@ -195,7 +195,7 @@ function walletErrorMessage(error: unknown): string | undefined {
         : typeof wrapped?.shortMessage === "string"
           ? wrapped.shortMessage
           : extractErrorMessage(error));
-    const line = redactSentryString(
+    const line = redactTelemetryString(
       text
         .replace(/0x[\da-f]{41,}/gi, "[REDACTED]")
         .replace(/https?:\/\/[^\s"'<>]+/gi, "[REDACTED]")

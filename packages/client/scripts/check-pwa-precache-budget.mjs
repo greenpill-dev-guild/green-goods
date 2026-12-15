@@ -386,7 +386,7 @@ try {
     failures.push(`forbidden public dependencies:\n  ${forbidden.join("\n  ")}`);
   }
   // Attestation encoding uses SchemaEncoder, not the SDK's contract clients or factories.
-  // Guard the import graph as well as its size: local builds without Sentry instrumentation
+  // Guard the import graph as well as its size: local builds without source-map instrumentation
   // can fit the byte ceiling while retaining the entire unused contract SDK.
   const unusedEasModules = new Set();
   const offlineChunks = collectChunkClosure(

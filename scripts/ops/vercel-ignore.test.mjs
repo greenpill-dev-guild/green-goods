@@ -65,6 +65,8 @@ test("each site rebuilds for what it ships and nothing else", () => {
     "packages/shared/.storybook/main.ts": ["design"],
     "packages/shared/AGENTS.md": ["design"],
     "packages/contracts/deployments/42161-latest.json": ["client", "admin", "design"],
+    "scripts/ops/staging-posthog-sourcemaps.ts": ["client", "admin"],
+    "scripts/ops/upload-sourcemaps.js": ["client", "admin"],
     "docs/docs/intro.mdx": ["docs"],
     "scripts/data/qa-test-catalog.json": ["qa"],
     "bun.lock": ["client", "admin", "design", "docs", "qa"],

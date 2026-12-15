@@ -18,7 +18,10 @@ import {
   dropVercelFrameworkVariables,
 } from "../../scripts/lib/env-parity.mjs";
 import { stagingPostHogSourceMaps } from "../../scripts/ops/staging-posthog-sourcemaps";
-import { telemetryBuildDefines } from "../../scripts/lib/telemetry-build";
+import {
+  resolveTelemetryEnvironment,
+  telemetryBuildDefines,
+} from "../../scripts/lib/telemetry-build";
 import { resolveTunnelHmrConfig } from "../../scripts/lib/vite-tunnel-hmr.js";
 import {
   createPwaManifestBranding,
@@ -35,7 +38,6 @@ import { createPublicLocalesPlugin } from "./vite/public-locales";
 import { createLocaleCataloguesPlugin } from "./vite/locale-catalogues";
 import { resolveViteWatchOptions } from "./vite/watch";
 
-const CLIENT_VERCEL_PROJECT_ID = "prj_AFl9rmdB5VJFKcpK4Art9had9DmG";
 const CLIENT_REACT_MODULES = /[\\/]node_modules[\\/](?:react|react-dom|react-is|scheduler)[\\/]/;
 const CLIENT_QUERY_MODULES =
   /[\\/]node_modules[\\/]@tanstack[\\/](?:query-core|react-query|react-query-persist-client|query-sync-storage-persister)[\\/]/;
@@ -44,7 +46,6 @@ const CLIENT_WALLET_MODULES =
   /[\\/]node_modules[\\/](?:wagmi|permissionless|@wagmi|@walletconnect|@safe-global|@coinbase)[\\/]/;
 const CLIENT_VITE_RUNTIME_MODULES = /\0vite\/(?:preload-helper|modulepreload-polyfill)\.js/;
 const CLIENT_POSTHOG_MODULES = /[\\/]node_modules[\\/]posthog-js[\\/]/;
-const CLIENT_SENTRY_MODULES = /[\\/]node_modules[\\/]@sentry[\\/]/;
 // The installed app's startup, as scripts/check-pwa-precache-budget.mjs measures it, plus the
 // session gate it passes on the way in. The icons their modules draw share one chunk.
 const CLIENT_STARTUP_ROOTS = [
@@ -63,33 +64,6 @@ function envValue(key: string): string | undefined {
   return value ? value : undefined;
 }
 
-function projectScopedSentryDsn(vercelProjectId: string): string | undefined {
-  const sentryDsn = envValue("SENTRY_DSN");
-  if (!sentryDsn) return undefined;
-
-  return envValue("VERCEL_PROJECT_ID") === vercelProjectId ? sentryDsn : undefined;
-}
-
-function resolveClientSentryDsn(): string | undefined {
-  return (
-    envValue("VITE_SENTRY_CLIENT_DSN") ||
-    envValue("VITE_SENTRY_DSN") ||
-    envValue("SENTRY_CLIENT_DSN") ||
-    envValue("NEXT_PUBLIC_SENTRY_CLIENT_DSN") ||
-    envValue("NEXT_PUBLIC_SENTRY_DSN") ||
-    envValue("PUBLIC_SENTRY_CLIENT_DSN") ||
-    envValue("PUBLIC_SENTRY_DSN") ||
-    projectScopedSentryDsn(CLIENT_VERCEL_PROJECT_ID)
-  );
-}
-
-function normalizeSentryEnvironment(value: string | undefined): string | undefined {
-  const environment = value?.trim().toLowerCase();
-  if (!environment) return undefined;
-  if (environment === "prod") return "production";
-  return environment;
-}
-
 function resolveAppVersion(): string {
   const vercelCommitSha = envValue("VERCEL_GIT_COMMIT_SHA");
 
@@ -98,20 +72,6 @@ function resolveAppVersion(): string {
   }
 
   return envValue("VITE_APP_VERSION") || vercelCommitSha || envValue("GITHUB_SHA") || "dev";
-}
-
-function resolveSentryEnvironment(mode: string): string {
-  return (
-    normalizeSentryEnvironment(envValue("SENTRY_ENVIRONMENT")) ||
-    normalizeSentryEnvironment(envValue("VITE_SENTRY_ENVIRONMENT")) ||
-    normalizeSentryEnvironment(envValue("VERCEL_TARGET_ENV")) ||
-    normalizeSentryEnvironment(envValue("VITE_VERCEL_TARGET_ENV")) ||
-    normalizeSentryEnvironment(envValue("VERCEL_ENV")) ||
-    normalizeSentryEnvironment(envValue("VITE_VERCEL_ENV")) ||
-    normalizeSentryEnvironment(envValue("APP_ENV")) ||
-    normalizeSentryEnvironment(mode) ||
-    "development"
-  );
 }
 
 function pwaHtmlMetadataPlugin(branding: PwaManifestBranding): Plugin {
@@ -196,10 +156,7 @@ export default defineConfig(async ({ command, mode }): Promise<UserConfig> => {
   const requestedSourceMaps = process.env.GG_ENABLE_SOURCEMAPS === "true";
   const enableSourceMaps =
     command === "build" && (requestedSourceMaps || Boolean(posthogSourceMaps));
-  const sentryDsn = resolveClientSentryDsn();
-  const sentryEnvironment = resolveSentryEnvironment(mode);
-  // The PWA flavor and the Sentry environment above are the last readers of Vercel's
-  // VITE_-prefixed copies. Vite collects what it exposes after this function returns.
+  const telemetryEnvironment = resolveTelemetryEnvironment(mode);
   dropVercelFrameworkVariables(process.env);
   if (command === "build") {
     assertEnvParity({
@@ -211,7 +168,7 @@ export default defineConfig(async ({ command, mode }): Promise<UserConfig> => {
   // After the parity check, which would warn about the keys it empties: alpha sends no
   // product analytics.
   clearAlphaAnalyticsKeys(process.env);
-  const sentryRelease = `green-goods-client@${shortAppVersion}`;
+  const telemetryRelease = `green-goods-client@${shortAppVersion}`;
   const indexerProxyTarget =
     process.env.VITE_ENVIO_INDEXER_URL?.trim() || "http://localhost:3006/v1/graphql";
   if (command === "build") {
@@ -403,7 +360,7 @@ export default defineConfig(async ({ command, mode }): Promise<UserConfig> => {
     build: {
       // The supported minimum, named so a Vite upgrade cannot move it; the CSS target follows it.
       target: [...SUPPORTED_BROWSER_TARGETS],
-      // 'hidden' emits .map files for server-side upload (PostHog / Sentry) but
+      // 'hidden' emits .map files for server-side upload (PostHog) but
       // omits the sourceMappingURL comment, so the maps are never referenced from
       // — or served to — browsers. The upload lane deletes them after upload.
       sourcemap: enableSourceMaps ? "hidden" : false,
@@ -469,7 +426,7 @@ export default defineConfig(async ({ command, mode }): Promise<UserConfig> => {
               // one more file the page preloads. Keep its recovery state and worker protocol
               // together too: the preload-error handler reaches both before any route loads.
               // The external-error rules and the telemetry context (PRD-1560) are reached from
-              // here and from the lazy Sentry and PostHog loaders, so they stay in this file.
+              // here and from the lazy PostHog loader, so they stay in this file.
               {
                 name: "error-reporting",
                 test: /\/packages\/shared\/src\/(?:modules\/app\/(?:error-(?:breadcrumbs|categories|events)|cache-recovery|service-worker-protocol|external-errors|telemetry-context)|public-contracts\/telemetry-segmentation)\.ts$/,
@@ -495,7 +452,6 @@ export default defineConfig(async ({ command, mode }): Promise<UserConfig> => {
               // One module per icon (vite/icon-leaves.ts); the startup screens' icons share a chunk.
               iconLeaves.startupChunkGroup,
               { name: "vendor-posthog", test: CLIENT_POSTHOG_MODULES, priority: 10 },
-              { name: "vendor-sentry", test: CLIENT_SENTRY_MODULES, priority: 10 },
             ],
           },
           strictExecutionOrder: true,
@@ -506,9 +462,11 @@ export default defineConfig(async ({ command, mode }): Promise<UserConfig> => {
       "import.meta.env.DEV": JSON.stringify(nodeEnv !== "production"),
       "import.meta.env.PROD": JSON.stringify(nodeEnv === "production"),
       "import.meta.env.VITE_APP_VERSION": JSON.stringify(shortAppVersion),
-      "import.meta.env.VITE_SENTRY_CLIENT_DSN": JSON.stringify(sentryDsn ?? ""),
-      "import.meta.env.VITE_SENTRY_ENVIRONMENT": JSON.stringify(sentryEnvironment),
-      ...telemetryBuildDefines({ surface: "app", release: sentryRelease }),
+      ...telemetryBuildDefines({
+        surface: "app",
+        release: telemetryRelease,
+        environment: telemetryEnvironment,
+      }),
       "process.env.NODE_ENV": JSON.stringify(nodeEnv),
     },
     oxc: {
@@ -517,12 +475,11 @@ export default defineConfig(async ({ command, mode }): Promise<UserConfig> => {
       },
     },
     plugins,
-    // Deduplicate React, PostHog, and Sentry to prevent multiple instances
+    // Deduplicate React and PostHog to prevent multiple instances
     resolve: {
-      dedupe: ["react", "react-dom", "posthog-js", "@sentry/react"],
+      dedupe: ["react", "react-dom", "posthog-js"],
       alias: {
         "@": resolve(__dirname, "./src"),
-        "@green-goods/shared/sentry": resolve(__dirname, "../shared/src/modules/app/sentry.ts"),
         "@green-goods/shared/service-worker": resolve(
           __dirname,
           "../shared/src/modules/app/service-worker-registration.ts"
@@ -581,7 +538,6 @@ export default defineConfig(async ({ command, mode }): Promise<UserConfig> => {
         "react-hook-form",
         "zod",
         "posthog-js",
-        "@sentry/react",
         // ── @green-goods/shared runtime surface ──
         "@ethereum-attestation-service/eas-sdk",
         // Vite 8 resolves dependencies installed only under the linked shared

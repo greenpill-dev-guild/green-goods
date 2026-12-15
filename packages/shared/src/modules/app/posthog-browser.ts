@@ -8,7 +8,8 @@ import {
   redactPrivatePaths,
 } from "./private-paths";
 import { getTelemetrySegmentation } from "./telemetry-context";
-import { registerTelemetrySink } from "./telemetry-sink";
+import { redactTelemetryString } from "./telemetry-redaction";
+import { registerTelemetrySink, type UncaughtErrorSource } from "./telemetry-sink";
 import { setEnsRegistrationEnabled } from "../ens/registration-rollout";
 import { ENS_REGISTRATION_FLAG } from "../../public-contracts/ens-registration";
 
@@ -111,11 +112,41 @@ export function tagExternalExceptions(event: CaptureResult | null): CaptureResul
   };
 }
 
+function redactExceptionStrings(value: unknown, depth: number): unknown {
+  if (typeof value === "string") return redactTelemetryString(value);
+  if (depth > 8 || value === null || typeof value !== "object") return value;
+  if (Array.isArray(value)) return value.map((entry) => redactExceptionStrings(entry, depth + 1));
+  return Object.fromEntries(
+    Object.entries(value).map(([key, entry]) => [key, redactExceptionStrings(entry, depth + 1)])
+  );
+}
+
+/**
+ * Redact the text of every exception, as `trackError` does for a handled one. The SDK captures
+ * an uncaught error or rejection as it was thrown, and a wallet or sign-in error can name an
+ * account address or an email in its message or stack. It runs after the filters that read that
+ * text.
+ */
+export function redactExceptionText(event: CaptureResult | null): CaptureResult | null {
+  if (!event || event.event !== "$exception" || !event.properties) return event;
+
+  const properties: Record<string, unknown> = { ...event.properties };
+  for (const key of Object.keys(properties)) {
+    if (key.startsWith("$exception")) properties[key] = redactExceptionStrings(properties[key], 0);
+  }
+  return { ...event, properties: properties as CaptureResult["properties"] };
+}
+
+const SEGMENTATION_KEYS = ["environment", "app_surface", "release"] as const;
+
 /**
  * Stamp every event with this build's segmentation (PRD-1560), autocaptured ones included.
  * PostHog captures the first `$pageview` inside `init`, before the app registers its super
  * properties, and a returning browser still holds the last visit's release. It may also hold the
  * test flags earlier builds registered, which nothing sets now: they are dropped.
+ *
+ * A kept crash report (`crash-reports`) is the exception: a later build may be the one that
+ * delivers it, and it keeps the release, environment and surface that crashed.
  */
 export function segmentEvent(event: CaptureResult | null): CaptureResult | null {
   if (!event) return event;
@@ -124,7 +155,14 @@ export function segmentEvent(event: CaptureResult | null): CaptureResult | null 
     is_test_garden: _garden,
     ...properties
   } = event.properties ?? {};
-  return { ...event, properties: { ...properties, ...getTelemetrySegmentation() } };
+  const segmentation: Record<string, unknown> = { ...getTelemetrySegmentation() };
+  if (typeof properties.crash_report_id === "string") {
+    for (const key of SEGMENTATION_KEYS) {
+      const stored = properties[key];
+      if (typeof stored === "string" && stored) segmentation[key] = stored;
+    }
+  }
+  return { ...event, properties: { ...properties, ...segmentation } };
 }
 
 /** Development hosts whose exceptions must never reach the shared production project. */
@@ -228,6 +266,25 @@ export function protectReportingCeremonies(event: CaptureResult | null): Capture
   };
 }
 
+/**
+ * Whether PostHog's own global listener for this kind of uncaught error is installed. posthog-js
+ * reports ready before it is: it fetches its exception-autocapture script after `init` and only
+ * then wraps `window.onerror` and `window.onunhandledrejection`, marking each wrapper with
+ * `__POSTHOG_INSTRUMENTED__`. A handler from a removed frame can throw when read, which counts as
+ * not installed.
+ */
+function hasPostHogGlobalListener(source: UncaughtErrorSource): boolean {
+  if (typeof window === "undefined") return false;
+  try {
+    const handler = source === "window.onerror" ? window.onerror : window.onunhandledrejection;
+    return (
+      (handler as { __POSTHOG_INSTRUMENTED__?: unknown } | null)?.__POSTHOG_INSTRUMENTED__ === true
+    );
+  } catch {
+    return false;
+  }
+}
+
 /** Load and connect the browser analytics transport after the application is interactive. */
 export function initializePostHog(apiKey: string): void {
   if (!apiKey || initializedKey === apiKey) return;
@@ -245,6 +302,7 @@ export function initializePostHog(apiKey: string): void {
       dropExtensionExceptions,
       dropSkippedTransitionExceptions,
       tagExternalExceptions,
+      redactExceptionText,
       segmentEvent,
     ],
     debug: import.meta.env.VITE_POSTHOG_DEBUG === "true",
@@ -281,6 +339,7 @@ export function initializePostHog(apiKey: string): void {
     getDistinctId: () => posthog.get_distinct_id(),
     register: (properties) => posthog.register(properties),
     isReady: () => typeof posthog.config?.api_host === "string",
+    capturesUncaught: hasPostHogGlobalListener,
     setReplayPath: (pathname) => {
       const blocked = isReportingReplayPath(pathname);
       if (blocked === replayBlocked) return;

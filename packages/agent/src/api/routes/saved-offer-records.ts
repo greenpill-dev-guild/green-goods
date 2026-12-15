@@ -9,7 +9,7 @@ import type { Address } from "@green-goods/shared/types";
 import type { Context, Hono } from "hono";
 import type { SavedOfferStore } from "../../services/saved-offers";
 import { logger } from "../../services/logger";
-import { captureAgentException } from "../../services/sentry";
+import { captureAgentException } from "../../services/analytics";
 import { readLimitedJsonBody } from "../http/body";
 import {
   checkOrigin,

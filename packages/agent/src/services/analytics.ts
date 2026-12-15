@@ -8,6 +8,10 @@ import type {
   GardenJoinRequestedVia,
   GardenJoinRequestKind,
 } from "@green-goods/shared/public-contracts/join-requests";
+import {
+  redactTelemetryString,
+  sanitizeTelemetryContext,
+} from "@green-goods/shared/telemetry-redaction";
 import { PostHog } from "posthog-node";
 import type { InboundMessage, OutboundResponse, Platform } from "../types";
 import { createLogger } from "./logger";
@@ -69,13 +73,14 @@ interface AgentAnalyticsClient {
     event: string;
     properties?: AgentAnalyticsProperties;
   }) => void | Promise<void>;
+  captureException: (error: Error, distinctId: string, properties: Record<string, unknown>) => void;
   shutdown: () => void | Promise<void>;
 }
 
 export interface InitAgentAnalyticsOptions {
   apiKey?: string;
   enabled: boolean;
-  /** The deployment environment and release the Agent's Sentry reports carry (PRD-1560). */
+  /** The deployment environment and release the Agent reports (PRD-1560). */
   environment?: string;
   release?: string;
 }
@@ -138,6 +143,47 @@ export function initAgentAnalytics({
   client = new PostHog(trimmedKey, {
     host: DEFAULT_POSTHOG_HOST,
   }) as AgentAnalyticsClient;
+}
+
+type AgentExceptionContext = {
+  source: string;
+  surface: string;
+  fatal?: boolean;
+  route?: string;
+  method?: string;
+  platform?: string;
+  contentType?: string;
+  commandName?: string;
+  durationMs?: number;
+  status?: number;
+  metadata?: Record<string, unknown>;
+};
+
+export function captureAgentException(error: unknown, report: AgentExceptionContext): void {
+  if (!client) return;
+  const { fatal = false, ...details } = report;
+  // A handler error can include private message text. Keep its type and redacted
+  // stack frames, while using the call site's source as the searchable message.
+  const captured = new Error(redactTelemetryString(details.source));
+  if (error instanceof Error) {
+    captured.name = redactTelemetryString(error.name || "Error");
+    const frames = error.stack
+      ?.split("\n")
+      .filter((line) => /^\s+at /.test(line))
+      .join("\n");
+    if (frames)
+      captured.stack = `${captured.name}: ${captured.message}\n${redactTelemetryString(frames)}`;
+  }
+
+  try {
+    client.captureException(captured, RUNTIME_DISTINCT_ID, {
+      ...sanitizeTelemetryContext(details),
+      ...agentSegmentation(),
+      agent_error_fatal: fatal,
+    });
+  } catch (captureError) {
+    log.warn({ err: captureError }, "PostHog exception capture failed");
+  }
 }
 
 export function resetAgentAnalyticsForTests(): void {

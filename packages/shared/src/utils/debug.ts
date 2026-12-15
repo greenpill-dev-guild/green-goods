@@ -1,4 +1,7 @@
-import { redactSentryString, sanitizeSentryContext } from "../modules/app/sentry-redaction";
+import {
+  redactTelemetryString,
+  sanitizeTelemetryContext,
+} from "../modules/app/telemetry-redaction";
 
 type DebugContext = Record<string, unknown> | undefined;
 
@@ -40,5 +43,5 @@ export function debugError(message: string, error?: unknown, context?: DebugCont
         }
       : { ...context, error };
 
-  print("error", redactSentryString(message), sanitizeSentryContext(errorContext));
+  print("error", redactTelemetryString(message), sanitizeTelemetryContext(errorContext));
 }

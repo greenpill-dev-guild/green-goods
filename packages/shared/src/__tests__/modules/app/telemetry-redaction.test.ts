@@ -1,15 +1,18 @@
 import { describe, expect, it } from "vitest";
-import { redactSentryString, sanitizeSentryValue } from "../../../modules/app/sentry-redaction";
+import {
+  redactTelemetryString,
+  sanitizeTelemetryValue,
+} from "../../../modules/app/telemetry-redaction";
 import { passkeyServerRefusal } from "../../test-utils/passkey-server-refusal";
 
-describe("Sentry redaction", () => {
+describe("telemetry redaction", () => {
   it("removes quoted passkey requests from error messages and stacks", async () => {
     const userName = "private-name-marker";
     const error = await passkeyServerRefusal({
       userName,
       message: "That name is already registered.",
     });
-    const redacted = JSON.stringify(sanitizeSentryValue(error));
+    const redacted = JSON.stringify(sanitizeTelemetryValue(error));
 
     expect(error.message).toContain(userName);
     expect(redacted).not.toContain(userName);
@@ -18,7 +21,7 @@ describe("Sentry redaction", () => {
   });
 
   it("redacts wallet addresses, emails, tokens, and URL query strings", () => {
-    const redacted = redactSentryString(
+    const redacted = redactTelemetryString(
       "alice@example.com hit https://greengoods.app/home?wallet=0x1111111111111111111111111111111111111111#private with eyJabc.def.ghi"
     );
 
@@ -32,7 +35,7 @@ describe("Sentry redaction", () => {
   });
 
   it("keeps reporting routes but drops their chat link locators", () => {
-    const redacted = redactSentryString(
+    const redacted = redactTelemetryString(
       "navigation to /agent/reporting/Zm9vYmFyYmF6cXV4MTIzNDU2Nzg5MGFi from https://www.greengoods.app/agent/reporting/recover/Zm9vYmFyYmF6cXV4MTIzNDU2Nzg5MGFi"
     );
 
@@ -42,7 +45,7 @@ describe("Sentry redaction", () => {
   });
 
   it("redacts sensitive object keys recursively", () => {
-    const redacted = sanitizeSentryValue({
+    const redacted = sanitizeTelemetryValue({
       route: "/api/messages",
       senderPlatformId: "123456789",
       metadata: {

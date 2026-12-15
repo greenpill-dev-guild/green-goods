@@ -204,7 +204,13 @@ describe("telling reads from writes", () => {
 describe("analytics kept local", () => {
   it("answers analytics and error reports, and nothing else on those companies' sites", () => {
     expect(KEPT_LOCAL.test("https://us.i.posthog.com/e/")).toBe(true);
-    expect(KEPT_LOCAL.test("https://o1.ingest.sentry.io/api/1/envelope/")).toBe(true);
+    // A wallet SDK's own error report (Openfort's ingest host), or an older deployed build's.
+    expect(
+      KEPT_LOCAL.test(
+        "https://o4504593015242752.ingest.us.sentry.io/api/4509292415287296/envelope/"
+      )
+    ).toBe(true);
+    expect(KEPT_LOCAL.test("https://sentry.io.example.com/api/1/envelope/")).toBe(false);
     expect(KEPT_LOCAL.test("https://cca-lite.coinbase.com/metrics")).toBe(true);
     expect(KEPT_LOCAL.test("https://pulse.walletconnect.org/e")).toBe(true);
     expect(KEPT_LOCAL.test("https://relay.walletconnect.org/")).toBe(false);
