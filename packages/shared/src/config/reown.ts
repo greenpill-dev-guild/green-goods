@@ -1,4 +1,6 @@
-import { createAppKit } from "@reown/appkit/core";
+// The full client: "@reown/appkit/core" loads only the basic scaffold (no Connect view) and opens nothing
+// while a wallet is connected, so neither sign-in nor the account view would show.
+import { createAppKit } from "@reown/appkit";
 import { WagmiAdapter } from "@reown/appkit-adapter-wagmi";
 import { getConnection, type Config, type Connector } from "@wagmi/core";
 import { hardhat } from "viem/chains";
@@ -54,7 +56,18 @@ export function createWalletRuntime(
     enableCoinbase: false,
     enableWalletGuide: false,
     // Email sign-in is Green Goods' own (Openfort, headless); Reown's modal is for wallets only.
-    features: { analytics: false, email: false, socials: [], connectMethodsOrder: ["wallet"] },
+    features: {
+      analytics: false,
+      email: false,
+      socials: [],
+      connectMethodsOrder: ["wallet"],
+      // The account view only shows the wallet and Disconnect; Green Goods owns sends and funding.
+      swaps: false,
+      onramp: false,
+      send: false,
+      receive: false,
+      history: false,
+    },
     featuredWalletIds: SUPPORTED_WALLET_IDS,
     includeWalletIds: SUPPORTED_WALLET_IDS,
     allWallets: "HIDE",

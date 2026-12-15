@@ -15,7 +15,7 @@ const mocks = vi.hoisted(() => ({
   connectorListener: null as ((items: unknown[]) => void) | null,
 }));
 
-vi.mock("@reown/appkit/core", () => ({
+vi.mock("@reown/appkit", () => ({
   createAppKit: (...args: unknown[]) => {
     mocks.createAppKit(...args);
     return {

@@ -2143,7 +2143,7 @@
         "toSimpleSmartAccount"
       ],
       "permissionless/clients/passkeyServer": ["createPasskeyServerClient"],
-      "@reown/appkit/core": ["createAppKit"],
+      "@reown/appkit": ["createAppKit"],
       "@ethereum-attestation-service/eas-sdk": ["EAS"],
       "@hypercerts-org/marketplace-sdk": ["HypercertExchangeClient"],
       "@hypercerts-org/sdk": ["HypercertClient"]

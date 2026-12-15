@@ -32,6 +32,8 @@ import {
   getAddressExplorerUrl,
   getEthereumNetworkLabel,
 } from "./VaultCheckoutShell";
+import { WalletModalFocusRelease } from "../WalletModalFocusRelease";
+
 export interface VaultManagePositionsPanelProps {
   open: boolean;
   onExitComplete?: () => void;
@@ -158,6 +160,7 @@ function VaultManagePositionsContent({
 
   return (
     <Dialog.Root open={dialogOpen} onOpenChange={onOpenChange}>
+      {dialogOpen ? <WalletModalFocusRelease /> : null}
       <Dialog.Portal>
         <Dialog.Overlay
           data-component="VaultManagePositionsPanel"

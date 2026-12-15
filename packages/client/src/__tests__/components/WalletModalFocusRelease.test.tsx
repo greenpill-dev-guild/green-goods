@@ -1,0 +1,63 @@
+/**
+ * Reown's wallet modal lives on document.body, outside the funding panels' modal Radix dialog.
+ * While it is open, the panel's focus trap must let focus stay on it, and take focus back after.
+ */
+import { act, render, screen } from "@testing-library/react";
+import * as Dialog from "@radix-ui/react-dialog";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { WalletModalFocusRelease } from "@/components/Public/WalletModalFocusRelease";
+
+const walletModal = vi.hoisted(() => ({ open: false }));
+vi.mock("@green-goods/shared/hooks/auth/useWalletModalOpen", () => ({
+  useWalletModalOpen: () => walletModal.open,
+}));
+
+function Panel() {
+  return (
+    <>
+      <button type="button">Reown wallet</button>
+      <Dialog.Root open>
+        <WalletModalFocusRelease />
+        <Dialog.Portal>
+          <Dialog.Content aria-describedby={undefined}>
+            <Dialog.Title>Fund</Dialog.Title>
+            <button type="button">Connect Wallet</button>
+          </Dialog.Content>
+        </Dialog.Portal>
+      </Dialog.Root>
+    </>
+  );
+}
+
+describe("WalletModalFocusRelease", () => {
+  beforeEach(() => {
+    walletModal.open = false;
+  });
+
+  it("keeps focus inside the panel while the wallet modal is closed", async () => {
+    render(<Panel />);
+    const outside = screen.getByText("Reown wallet");
+    await act(async () => outside.focus());
+    expect(document.activeElement).not.toBe(outside);
+  });
+
+  it("lets focus stay on the wallet modal opened over the panel, then traps it again", async () => {
+    const { rerender } = render(<Panel />);
+    const outside = screen.getByText("Reown wallet");
+
+    walletModal.open = true;
+    rerender(<Panel />);
+    await act(async () => outside.focus());
+    expect(document.activeElement).toBe(outside);
+
+    walletModal.open = false;
+    rerender(<Panel />);
+    // Radix resumes the panel's trap a tick after the release unmounts.
+    await act(async () => new Promise((resolve) => setTimeout(resolve, 0)));
+    await act(async () => {
+      outside.blur();
+      outside.focus();
+    });
+    expect(document.activeElement).not.toBe(outside);
+  });
+});

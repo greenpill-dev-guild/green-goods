@@ -324,7 +324,7 @@ export default defineConfig(async ({ command, mode }): Promise<UserConfig> => {
       // "new dependencies optimized" — that line means this list has drifted).
       include: [
         "@hookform/resolvers/zod",
-        "@green-goods/shared > @reown/appkit/core",
+        "@green-goods/shared > @reown/appkit",
         "@green-goods/shared > @reown/appkit-adapter-wagmi",
         "react",
         "react-dom",
