@@ -43,10 +43,13 @@ import {
   selectConfirmQueueRows,
 } from "../../../modules/commitment-pooling/confirm-queue";
 import {
+  bundleWentWrong,
   CONFIRMATION_BUNDLE_SIZE,
   type ConfirmationProgress,
-  confirmationSendMode,
   confirmationSignatures,
+} from "../../../modules/commitment-pooling/confirm-progress";
+import {
+  confirmationSendMode,
   sendConfirmations,
 } from "../../../modules/commitment-pooling/confirm-send";
 import type { CreationSendMode } from "../../../modules/commitment-pooling/creation-send";
@@ -74,7 +77,7 @@ function decisionOf(progress: ConfirmationProgress | undefined): ConfirmDecision
   if (progress?.status === "confirmed") return "confirmed";
   if (progress?.status !== "later") return null;
   if (progress.awaiting === "safe-signers") return "safe-signers";
-  return progress.txHash ? "still-confirming" : "queued";
+  return progress.txHash || progress.wentOut ? "still-confirming" : "queued";
 }
 
 /**
@@ -266,9 +269,7 @@ export function useReviewConfirmQueueController(input: {
           });
           const at = Date.now();
           for (const entry of progress) settle(entry, at);
-          if (progress.some(({ miss }) => miss === "refused" || miss === "over-ceilings")) {
-            setOneByOne(true);
-          }
+          if (bundleWentWrong(progress)) setOneByOne(true);
           return progress;
         } finally {
           setSeveralProgress(null);
@@ -297,6 +298,7 @@ export function useReviewConfirmQueueController(input: {
     isDisputing: mutation.isPending,
     canConfirmTogether: confirmsTogether,
     signaturesFor: (count: number) => confirmationSignatures(count, mode, oneByOne),
+    bundleWentWrong,
     acts,
   };
 }

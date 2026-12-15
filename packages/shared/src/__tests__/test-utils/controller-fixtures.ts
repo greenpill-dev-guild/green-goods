@@ -22,6 +22,7 @@ import {
   TUNDE,
 } from "../../modules/commitment-pooling/demo/demo-builders";
 import { confirmsTogether } from "../../modules/commitment-pooling/confirm-queue";
+import { bundleWentWrong } from "../../modules/commitment-pooling/confirm-progress";
 import { selectPromiseKeptRate } from "../../modules/commitment-pooling/disclosure";
 import { selectCommitmentActPermissions } from "../../modules/commitment-pooling/commitment-act-permissions";
 import { selectPoolConsoleModel } from "../../modules/commitment-pooling/pool-console";
@@ -447,6 +448,7 @@ export function reviewConfirmQueueControllerFixture(
     isDisputing: false,
     canConfirmTogether: confirmsTogether,
     signaturesFor: (count) => Math.ceil(count / 10),
+    bundleWentWrong,
     acts: confirmQueueActs,
     ...controllerOverrides,
   };

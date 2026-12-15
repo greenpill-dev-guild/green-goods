@@ -11,6 +11,7 @@ import {
   toConfirmFixture,
 } from "@green-goods/shared/__tests__/test-utils/commitment-pooling-fixtures";
 import { reviewConfirmQueueControllerFixture } from "@green-goods/shared/__tests__/test-utils/controller-fixtures";
+import { toastService } from "@green-goods/shared/components/Toast/toast.service";
 import type { CommitmentReadModel } from "@green-goods/shared/modules/commitment-pooling/types-core";
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -31,6 +32,10 @@ vi.mock("@green-goods/shared/hooks/admin-ui/pool/useReviewConfirmQueueController
 
 // The review dialog names the pool through the gardens list and the protocol
 // registration; neither is read from the network here.
+vi.mock("@green-goods/shared/components/Toast/toast.service", () => ({
+  toastService: { error: vi.fn() },
+}));
+
 vi.mock("@green-goods/shared/hooks/blockchain/useBaseLists", () => ({
   useGardens: () => ({
     data: [
@@ -550,8 +555,23 @@ describe("ReviewConfirmQueue (W13)", () => {
         confirm: vi.fn().mockResolvedValue("job"),
         notYet: vi.fn().mockResolvedValue("0x1"),
         confirmMany: vi.fn().mockResolvedValue([
-          { commitmentId: 9n, status: "not-sent", miss: "refused", txHash: null, jobId: null },
-          { commitmentId: 10n, status: "not-sent", miss: "refused", txHash: null, jobId: null },
+          // The bundle itself was refused, so the next try asks once for each.
+          {
+            commitmentId: 9n,
+            status: "not-sent",
+            miss: "refused",
+            txHash: null,
+            jobId: null,
+            bundled: true,
+          },
+          {
+            commitmentId: 10n,
+            status: "not-sent",
+            miss: "refused",
+            txHash: null,
+            jobId: null,
+            bundled: true,
+          },
         ]),
       },
     });
@@ -570,6 +590,35 @@ describe("ReviewConfirmQueue (W13)", () => {
         "2 promises aren’t confirmed yet. They’re still ticked, so you can try again. They couldn’t go in one signature, so the next try asks once for each."
       )
     ).toBeInTheDocument();
+    expect(screen.getAllByRole("checkbox").every((box) => (box as HTMLInputElement).checked)).toBe(
+      true
+    );
+  });
+
+  it("tells the steward when a press of several can't start, and keeps the ticks", async () => {
+    mocks.queue = queue({
+      rows: [row(), row({ commitment: commitment({ id: "42161-10", commitmentId: 10n }) })],
+      acts: {
+        confirm: vi.fn().mockResolvedValue("job"),
+        notYet: vi.fn().mockResolvedValue("0x1"),
+        confirmMany: vi.fn().mockRejectedValue(new Error("queue unavailable")),
+      },
+    });
+    renderQueue();
+    for (const box of screen.getAllByRole("checkbox")) fireEvent.click(box);
+    const bar = screen.getByRole("region", { name: /promises to confirm together/i });
+    fireEvent.click(within(bar).getByRole("button", { name: /^confirm 2 kept…$/i }));
+    fireEvent.click(
+      within(screen.getByRole("dialog", { name: /confirm 2 promises kept/i })).getByRole("button", {
+        name: /^confirm 2 kept$/i,
+      })
+    );
+
+    await waitFor(() =>
+      expect(toastService.error).toHaveBeenCalledWith(
+        expect.objectContaining({ title: "Confirmations stopped" })
+      )
+    );
     expect(screen.getAllByRole("checkbox").every((box) => (box as HTMLInputElement).checked)).toBe(
       true
     );

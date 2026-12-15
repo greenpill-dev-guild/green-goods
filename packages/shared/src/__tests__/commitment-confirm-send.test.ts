@@ -12,11 +12,11 @@
 import { describe, expect, it, vi } from "vitest";
 
 import {
+  bundleWentWrong,
   type ConfirmationRequest,
-  confirmationBudget,
   confirmationSignatures,
-  sendConfirmations,
-} from "../modules/commitment-pooling/confirm-send";
+} from "../modules/commitment-pooling/confirm-progress";
+import { confirmationBudget, sendConfirmations } from "../modules/commitment-pooling/confirm-send";
 import type { JobExecution, JobQueueHandle } from "../modules/job-queue/ports";
 import { createJobQueue } from "../modules/job-queue/queue";
 import type { AtomicBatchAction } from "../modules/transactions/batch-enablement";
@@ -111,6 +111,8 @@ function passkey(
         throw unsent === "past-ceilings" ? new Error("batch-budget-exceeded") : promptClosed();
       }
       chain.land(calls);
+      // The bundler took it; its receipt is still to come.
+      await batch?.onAccepted?.();
       if (options.lost) {
         throw new BatchConfirmationPendingError({
           status: "unresolved",
@@ -273,6 +275,7 @@ describe("confirming several kept promises", () => {
     );
     expect(setup.chain.confirmed.size).toBe(0);
     expect(await setup.store.getJobs({ userAddress: STEWARD })).toEqual([]);
+    expect(bundleWentWrong(refused)).toBe(true);
 
     const oneByOne = await send(setup, sender, promises(3), { oneByOne: true });
     expect(sender.sendAtomicBatch).toHaveBeenCalledTimes(1);
@@ -297,6 +300,39 @@ describe("confirming several kept promises", () => {
       ["not-sent", "refused"],
       ["confirmed", undefined],
     ]);
+    // The queue turned that one down before anything was asked: bundles still work.
+    expect(bundleWentWrong(result)).toBe(false);
+  });
+
+  it.each([
+    ["in a bundle", true],
+    ["one by one", false],
+  ])("hears every other promise when one job throws, %s", async (_mode, bundles) => {
+    const setup = setUp();
+    let started = 0;
+    const queue: JobQueueHandle = {
+      ...setup.queue,
+      processJob: (jobId, options) =>
+        ++started === 2
+          ? Promise.reject(new Error("store unavailable"))
+          : setup.queue.processJob(jobId, options),
+    };
+
+    const result = await sendConfirmations({
+      commitments: promises(3),
+      queue,
+      sender: wallet(setup.chain, { bundles }),
+      owner: STEWARD,
+      chainId: 42161,
+    });
+
+    expect(result.map((row) => [row.status, row.miss])).toEqual([
+      ["confirmed", undefined],
+      ["not-sent", "failed"],
+      ["confirmed", undefined],
+    ]);
+    // Nothing proves the thrown one unsent, so its job stays for the next press.
+    expect(await setup.store.getJobs({ userAddress: STEWARD })).toHaveLength(1);
   });
 
   it("confirms nothing past a passkey's ceilings, and the next pass asks once per promise", async () => {
@@ -324,6 +360,8 @@ describe("confirming several kept promises", () => {
       promises(3)
     );
     expect(lost.map((row) => row.status)).toEqual(Array(3).fill("later"));
+    // It went out with no hash yet: still on its way, not waiting here to be sent.
+    expect(lost.map((row) => row.wentOut)).toEqual(Array(3).fill(true));
     expect(await setup.store.getJobs({ userAddress: STEWARD })).toHaveLength(3);
 
     // The next press finds the same jobs and reads each from the chain before sending.

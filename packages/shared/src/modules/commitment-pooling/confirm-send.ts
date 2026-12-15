@@ -35,7 +35,7 @@
 import type { Address } from "../../types/domain";
 import { logger } from "../app/logger";
 import type { JobQueueHandle, JobSendPhase, ProcessJobResult } from "../job-queue/ports";
-import { recordedSendAwaiting } from "../job-queue/queue-policy";
+import { isTerminallyFailedJob, recordedSendAwaiting } from "../job-queue/queue-policy";
 import type { BatchBudget } from "../transactions/batch-types";
 import { createBundlingSender } from "../transactions/bundling-sender";
 import type { TransactionSender } from "../transactions/types";
@@ -47,9 +47,11 @@ import {
   watchedSender,
 } from "./creation-send";
 import { chunkCopies, type SeedCopyMiss } from "./seed-sets";
-
-/** Confirmations per wallet approval. */
-export const CONFIRMATION_BUNDLE_SIZE = 10;
+import {
+  CONFIRMATION_BUNDLE_SIZE,
+  type ConfirmationProgress,
+  type ConfirmationRequest,
+} from "./confirm-progress";
 
 /**
  * A passkey's ceilings for one bundle of confirmations, sized from the gas benchmark's ceiling
@@ -83,56 +85,7 @@ export function confirmationSendMode(
   return copiesSendMode(sender, chainId, "commitment-confirmations", confirmationBudget(chainId));
 }
 
-/**
- * How many times the wallet asks to confirm `count` promises: once per bundle of ten where the
- * sender bundles and nothing says to go one by one, otherwise once per promise.
- */
-export function confirmationSignatures(
-  count: number,
-  mode: CreationSendMode | null,
-  oneByOne = false
-): number {
-  if (count <= 0) return 0;
-  return mode === "bundle" && !oneByOne ? Math.ceil(count / CONFIRMATION_BUNDLE_SIZE) : count;
-}
-
-/** One promise to confirm, from the reader's own account. */
-export interface ConfirmationRequest {
-  commitmentId: bigint;
-  /** The garden whose membership the queue checks before it sends. */
-  gardenAddress: Address;
-  /** The chain takes the reader by account, so no garden role is waited for. */
-  membershipNotRequired?: boolean;
-}
-
-/**
- * Where one promise's confirmation stands. `later` stays queued on this device:
- * not sent yet, or sent with its receipt still to come (`txHash`), or proposed
- * to a Safe whose signers have still to approve it (`awaiting`). `not-sent` says
- * why in `miss`, as a set's copies do.
- */
-export type ConfirmationStatus =
-  | "waiting"
-  | "preparing"
-  | "wallet"
-  | "confirming"
-  | "confirmed"
-  | "later"
-  | "not-sent";
-
-export interface ConfirmationProgress {
-  commitmentId: bigint;
-  status: ConfirmationStatus;
-  miss?: SeedCopyMiss;
-  /** What a send that went out still waits for besides its receipt. */
-  awaiting?: "safe-signers";
-  /** The transaction that carried it, once known. */
-  txHash: string | null;
-  /** Its job in the queue, while it has one. */
-  jobId: string | null;
-}
-
-export type ConfirmationQueue = Pick<
+type ConfirmationQueue = Pick<
   JobQueueHandle,
   "addJob" | "processJob" | "discardJob" | "retryJob" | "getJobs"
 >;
@@ -209,21 +162,47 @@ export async function sendConfirmations(
   };
   const ended = (
     key: string,
-    result: ProcessJobResult,
+    result: ProcessJobResult | null,
     miss: () => SeedCopyMiss,
-    txHash: string | null
+    txHash: string | null,
+    sent: { wentOut?: boolean; bundled?: boolean } = {}
   ) => {
-    if (result.success) tell(key, { status: "confirmed", txHash: result.txHash ?? txHash });
-    else if (result.skipped) tell(key, { status: "later", txHash: result.txHash ?? txHash });
-    else tell(key, { status: "not-sent", miss: miss() });
+    const marks = {
+      ...(sent.wentOut ? { wentOut: true } : {}),
+      ...(sent.bundled ? { bundled: true } : {}),
+    };
+    if (!result) {
+      // The queue threw, so this pass can't say how it ended. Its job stays for the next press,
+      // which reads the chain first; one that went out is on its way.
+      tell(
+        key,
+        sent.wentOut
+          ? { status: "later", txHash, ...marks }
+          : { status: "not-sent", miss: "failed", ...marks }
+      );
+    } else if (result.success) {
+      tell(key, { status: "confirmed", txHash: result.txHash ?? txHash, ...marks });
+    } else if (result.skipped) {
+      tell(key, { status: "later", txHash: result.txHash ?? txHash, ...marks });
+    } else tell(key, { status: "not-sent", miss: miss(), ...marks });
   };
+  // One job that throws must not end the pass before the others hear how theirs went.
+  const run = (jobId: string, options: Parameters<ConfirmationQueue["processJob"]>[1]) =>
+    queue.processJob(jobId, options).catch((error: unknown) => {
+      logger.error("[confirm-send] a confirmation's job threw", {
+        jobId,
+        error: error instanceof Error ? error.message : String(error),
+      });
+      return null;
+    });
 
   // A confirmation queued before keeps its job, and this is that same job: the
   // queue admits one per promise, and `retryJob` gives a spent one a fresh run.
   const live = new Map<string, string>();
   for (const job of await queue.getJobs(owner, { kind: "confirmation", synced: false })) {
     const key = confirmedBy(job.payload);
-    if (key) live.set(key, job.id);
+    // A spent job and a live one can both be kept for a promise: the live one is the one to run.
+    if (key && (!live.has(key) || !isTerminallyFailedJob(job))) live.set(key, job.id);
   }
   const admitted: Array<{ key: string; jobId: string }> = [];
   for (const request of requests) {
@@ -261,33 +240,38 @@ export async function sendConfirmations(
   } else if (probed === "bundle" && !input.oneByOne) {
     const batchBudget = sender.authMode === "passkey" ? confirmationBudget(chainId) : null;
     for (const chunk of chunkCopies(admitted, CONFIRMATION_BUNDLE_SIZE)) {
+      let accepted = false;
       const bundle = createBundlingSender(
         sender,
         chunk.map(({ jobId }) => jobId),
         {
           onAsking: () => chunk.forEach(({ key }) => tell(key, { status: "wallet" })),
-          onAccepted: () => chunk.forEach(({ key }) => tell(key, { status: "confirming" })),
+          onAccepted: () => {
+            accepted = true;
+            chunk.forEach(({ key }) => tell(key, { status: "confirming" }));
+          },
           ...(batchBudget ? { batchBudget } : {}),
         }
       );
       for (const { key } of chunk) tell(key, { status: "preparing" });
       const results = await Promise.all(
         chunk.map(({ jobId }) =>
-          queue
-            .processJob(jobId, { transactionSender: bundle.senderFor(jobId), explicit: true })
-            .finally(() => bundle.finished(jobId))
+          run(jobId, { transactionSender: bundle.senderFor(jobId), explicit: true }).finally(() =>
+            bundle.finished(jobId)
+          )
         )
       );
       const outcome = await bundle.outcome;
       for (const [index, { key, jobId }] of chunk.entries()) {
-        const result = results[index] as ProcessJobResult;
+        const result = results[index] ?? null;
         const bundled = bundle.sentBy(jobId);
         ended(
           key,
           result,
           // One that finished without handing its call over sent nothing in this pass.
-          () => (bundled ? missOfBundle(outcome, result.error) : missOfSend(result.error, true)),
-          bundled && outcome.status === "sent" ? outcome.hash : null
+          () => (bundled ? missOfBundle(outcome, result?.error) : missOfSend(result?.error, true)),
+          bundled && outcome.status === "sent" ? outcome.hash : null,
+          { bundled, wentOut: bundled && (accepted || outcome.status === "sent") }
         );
       }
     }
@@ -296,7 +280,7 @@ export async function sendConfirmations(
       tell(key, { status: "preparing" });
       const { sender: watched, watch } = watchedSender(sender);
       let txHash: string | null = null;
-      const result = await queue.processJob(jobId, {
+      const result = await run(jobId, {
         transactionSender: watched,
         explicit: true,
         onPhase: (phase: JobSendPhase) => {
@@ -307,7 +291,9 @@ export async function sendConfirmations(
           }
         },
       });
-      ended(key, result, () => missOfSend(watch.error ?? result.error, !watch.crossed), txHash);
+      ended(key, result, () => missOfSend(watch.error ?? result?.error, !watch.crossed), txHash, {
+        wentOut: txHash !== null,
+      });
     }
   }
 

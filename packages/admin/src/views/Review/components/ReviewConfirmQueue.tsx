@@ -1,5 +1,4 @@
 import { AddressDisplay } from "@green-goods/shared/components/AddressDisplay";
-import { Alert } from "@green-goods/shared/components/Alert";
 import { Button } from "@green-goods/shared/components/Button";
 import { EmptyStateShell } from "@green-goods/shared/components/Canvas/EmptyStateShell";
 import { EmptyState } from "@green-goods/shared/components/ListPrimitives";
@@ -10,10 +9,8 @@ import type {
 } from "@green-goods/shared/hooks/admin-ui/pool/controller.types";
 import { useReviewConfirmQueueController } from "@green-goods/shared/hooks/admin-ui/pool/useReviewConfirmQueueController";
 import type { CommitmentsToConfirm } from "@green-goods/shared/hooks/commitment-pooling/useCommitmentsToConfirm";
-import { logger } from "@green-goods/shared/modules/app/logger";
-import { SEND_STAGE_WORDS } from "@green-goods/shared/modules/transactions/send-stage";
 import type { Address } from "@green-goods/shared/types/domain";
-import { RiCheckLine, RiErrorWarningLine, RiShakeHandsLine } from "@remixicon/react";
+import { RiErrorWarningLine, RiShakeHandsLine } from "@remixicon/react";
 import { type ReactNode, useState } from "react";
 import { useIntl } from "react-intl";
 import { AdminCheckbox } from "@/components/AdminCheckbox";
@@ -24,8 +21,8 @@ import { CommitmentDialogPanel } from "@/views/Garden/Pool/CommitmentDialog";
 import { ConfirmKeptDialog } from "@/views/Garden/Pool/CommitmentDialog/ConfirmKeptDialog";
 import { GardenPoolTarget } from "@/views/Garden/Pool/PoolTarget";
 import { confirmEligibilityChip, otherPoolGardenLabel } from "@/views/Garden/Pool/poolPresentation";
-import { clockTime, exactTime, isoTime } from "@/views/Garden/Pool/poolTime";
-import { ConfirmKeptManyDialog } from "./ConfirmKeptManyDialog";
+import { ConfirmOutcome } from "./ReviewConfirmOutcome";
+import { type ConfirmSeveralNotSent, ReviewConfirmSeveral } from "./ReviewConfirmSeveral";
 import { ReviewWorkbenchSkeletonRows } from "./ReviewWorkbenchSkeletonRows";
 
 export interface ReviewConfirmQueueProps {
@@ -68,9 +65,7 @@ export function ReviewConfirmQueue({
   const [confirming, setConfirming] = useState<ConfirmQueueRow | null>(null);
   // Ticked promises, by id: a promise listed under two gardens is one tick and one confirmation.
   const [ticked, setTicked] = useState<ReadonlySet<string>>(() => new Set());
-  const [reviewingSeveral, setReviewingSeveral] = useState(false);
-  const [severalCount, setSeveralCount] = useState(0);
-  const [notSent, setNotSent] = useState<{ count: number; oneByOne: boolean } | null>(null);
+  const [notSent, setNotSent] = useState<ConfirmSeveralNotSent | null>(null);
   const selected = selectedCommitmentId
     ? queue.rows.find((row) => row.commitment.commitmentId.toString() === selectedCommitmentId)
     : undefined;
@@ -79,10 +74,6 @@ export function ReviewConfirmQueue({
   // Only a row still waiting can stay ticked: one that took its outcome leaves the selection.
   const together = queue.rows.filter(queue.canConfirmTogether);
   const tickedRows = together.filter((row) => ticked.has(row.commitment.commitmentId.toString()));
-  const tickedPromises = [
-    ...new Map(tickedRows.map((row) => [row.commitment.commitmentId, row])).values(),
-  ];
-  const shownCount = queue.isConfirmingSeveral ? severalCount : tickedPromises.length;
   const tick = (id: string) => {
     setNotSent(null);
     setTicked((current) => {
@@ -92,32 +83,6 @@ export function ReviewConfirmQueue({
       return next;
     });
   };
-  const confirmTicked = async () => {
-    const count = tickedPromises.length;
-    // Asked before the run, as the review said: fewer signatures than promises means a bundle.
-    const bundled = queue.signaturesFor(count) < count;
-    setNotSent(null);
-    setSeveralCount(count);
-    try {
-      const progress = await queue.acts.confirmMany(tickedRows);
-      const missed = progress.filter((entry) => entry.status === "not-sent");
-      setNotSent(
-        missed.length > 0
-          ? {
-              count: missed.length,
-              oneByOne:
-                bundled &&
-                missed.some((entry) => entry.miss === "refused" || entry.miss === "over-ceilings"),
-            }
-          : null
-      );
-    } catch (error) {
-      logger.error("[ReviewConfirmQueue] the confirmations could not start", {
-        error: error instanceof Error ? error.message : String(error),
-      });
-    }
-  };
-
   const titleOf = (row: ConfirmQueueRow) =>
     row.title ??
     formatMessage(
@@ -384,82 +349,14 @@ export function ReviewConfirmQueue({
         </p>
       ) : null}
       {body}
-      {shownCount > 0 ? (
-        <section
-          aria-label={formatMessage({
-            id: "hub.review.confirm.several.label",
-            defaultMessage: "Promises to confirm together",
-          })}
-          className="review-batch-bar mt-3 flex flex-col gap-3 rounded-xl border border-stroke-soft bg-bg-white p-3 shadow-[var(--admin-chrome-shadow)]"
-          data-component="ReviewConfirmSeveralBar"
-        >
-          {notSent && !queue.isConfirmingSeveral ? (
-            <Alert variant="warning">
-              {[
-                formatMessage(
-                  {
-                    id: "hub.review.confirm.several.notSent",
-                    defaultMessage:
-                      "{count, plural, one {# promise isn’t confirmed yet. It’s still ticked, so you can try again.} other {# promises aren’t confirmed yet. They’re still ticked, so you can try again.}}",
-                  },
-                  { count: notSent.count }
-                ),
-                notSent.oneByOne
-                  ? formatMessage({
-                      id: "hub.review.confirm.several.oneByOne",
-                      defaultMessage:
-                        "They couldn’t go in one signature, so the next try asks once for each.",
-                    })
-                  : null,
-              ]
-                .filter(Boolean)
-                .join(" ")}
-            </Alert>
-          ) : null}
-          <div className="flex items-center gap-3">
-            <div className="min-w-0 flex-1">
-              <p className="type-title-sm text-text-strong">
-                {formatMessage(
-                  {
-                    id: "hub.review.confirm.several.tally",
-                    defaultMessage:
-                      "{count, plural, one {# promise to confirm} other {# promises to confirm}}",
-                  },
-                  { count: shownCount }
-                )}
-              </p>
-              <p className="type-meta text-text-soft" role="status">
-                {queue.severalProgress
-                  ? formatMessage(
-                      { id: "app.work.batch.signatureStep" },
-                      { step: queue.severalProgress.step, total: queue.severalProgress.total }
-                    )
-                  : formatMessage(
-                      { id: "app.treasury.signatures" },
-                      { count: queue.signaturesFor(shownCount) }
-                    )}
-              </p>
-            </div>
-            <Button
-              type="button"
-              emphasis="primary"
-              size="sm"
-              onClick={() => setReviewingSeveral(true)}
-              disabled={queue.isConfirming || queue.isDisputing}
-              loading={queue.isConfirmingSeveral}
-              data-action="confirm-several"
-            >
-              {formatMessage(
-                {
-                  id: "hub.review.confirm.several.act",
-                  defaultMessage: "Confirm {count} Kept…",
-                },
-                { count: shownCount }
-              )}
-            </Button>
-          </div>
-        </section>
-      ) : null}
+      <ReviewConfirmSeveral
+        queue={queue}
+        chainId={chainId}
+        tickedRows={tickedRows}
+        titleOf={titleOf}
+        notSent={notSent}
+        onNotSent={setNotSent}
+      />
 
       <AdminReasonDialog
         isOpen={notYet !== null}
@@ -532,24 +429,6 @@ export function ReviewConfirmQueue({
         />
       ) : null}
 
-      {reviewingSeveral ? (
-        <ConfirmKeptManyDialog
-          open
-          onClose={() => setReviewingSeveral(false)}
-          onConfirm={() => void confirmTicked()}
-          chainId={chainId}
-          signatures={queue.signaturesFor(tickedPromises.length)}
-          promises={tickedPromises.map((row) => ({
-            id: row.commitment.commitmentId.toString(),
-            title: titleOf(row),
-            poolGarden: row.poolGarden ?? row.garden,
-            keptBy: row.commitment.leadProvider ?? row.commitment.creator ?? null,
-            confirmationCount: row.commitment.confirmationCount ?? 0,
-            confirmationThreshold: row.commitment.confirmationThreshold ?? 1,
-          }))}
-        />
-      ) : null}
-
       <AdminDialog
         open={Boolean(selectedCommitmentId)}
         onOpenChange={(next) => {
@@ -584,60 +463,5 @@ export function ReviewConfirmQueue({
         ) : null}
       </AdminDialog>
     </div>
-  );
-}
-
-/**
- * A row's outcome this visit, in place of its buttons, the way Waiting for
- * approval keeps its decisions: confirmed here with its time, queued on this
- * device, still confirming, waiting for a Safe's signers, or settled elsewhere.
- */
-function ConfirmOutcome({
-  state,
-}: {
-  state: Exclude<ConfirmQueueRow["state"], { status: "waiting" }>;
-}) {
-  const intl = useIntl();
-  const { formatMessage } = intl;
-  if (state.status === "confirmed") {
-    return (
-      <span className="flex items-center gap-2" role="status">
-        <time
-          dateTime={isoTime(state.at)}
-          title={exactTime(intl, state.at)}
-          className="type-meta text-text-soft"
-        >
-          {clockTime(intl, state.at)}
-        </time>
-        <StatusBadge variant="success" size="sm" icon={<RiCheckLine className="h-3 w-3" />}>
-          {formatMessage({
-            id: "hub.review.confirm.outcome.confirmed",
-            defaultMessage: "Confirmed",
-          })}
-        </StatusBadge>
-      </span>
-    );
-  }
-  // A send on its way, or a Safe's proposal, is kept and settled from the chain, so it is neither
-  // confirmed nor queued here (PRD-957), in the shared send stage words.
-  if (state.status === "safe-signers" || state.status === "still-confirming") {
-    return (
-      <StatusBadge variant="info" size="sm" showIcon={false}>
-        {formatMessage(SEND_STAGE_WORDS[state.status].label)}
-      </StatusBadge>
-    );
-  }
-  return (
-    <StatusBadge variant="neutral" size="sm" showIcon={false}>
-      {state.status === "queued"
-        ? formatMessage({
-            id: "hub.review.confirm.outcome.queued",
-            defaultMessage: "Queued on this device",
-          })
-        : formatMessage({
-            id: "hub.garden.pool.approvals.gone",
-            defaultMessage: "No longer waiting",
-          })}
-    </StatusBadge>
   );
 }

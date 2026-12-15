@@ -50,7 +50,7 @@ import type {
 import type { UploadPolicyPrompt } from "../../work/useUploadPolicy";
 import type { VoucherStartOutcome } from "../../../modules/commitment-pooling/voucher-start";
 import type { CommitmentWorkDecision } from "../../../modules/commitment-pooling/work-decisions";
-import type { ConfirmationProgress } from "../../../modules/commitment-pooling/confirm-send";
+import type { ConfirmationProgress } from "../../../modules/commitment-pooling/confirm-progress";
 import type { VoucherStartProgress } from "./useVoucherStart";
 import type { StandingApprovalLookup } from "./useVoucherStandingApprovals";
 import type { StandingApprovalTerms } from "../../../modules/commitment-pooling/voucher-standing-approval";
@@ -270,6 +270,11 @@ export interface ReviewConfirmQueueController {
   canConfirmTogether: (row: ConfirmQueueRow) => boolean;
   /** How many signatures confirming `count` promises together takes, as this sender sends now. */
   signaturesFor: (count: number) => number;
+  /**
+   * Whether a pass's bundle itself was refused or past its ceilings, so the next pass asks once
+   * per promise. A promise turned down before anything was asked doesn't count.
+   */
+  bundleWentWrong: (progress: readonly ConfirmationProgress[]) => boolean;
   acts: ReviewConfirmQueueActs;
 }
 

@@ -6,10 +6,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { useReviewConfirmQueueController } from "../../../hooks/admin-ui/pool/useReviewConfirmQueueController";
 import type { CommitmentJobInput } from "../../../hooks/commitment-pooling/useCommitmentJobs";
 import type { CommitmentMutationInput } from "../../../hooks/commitment-pooling/useCommitmentMutations";
-import type {
-  ConfirmationProgress,
-  ConfirmationSendInput,
-} from "../../../modules/commitment-pooling/confirm-send";
+import type { ConfirmationProgress } from "../../../modules/commitment-pooling/confirm-progress";
+import type { ConfirmationSendInput } from "../../../modules/commitment-pooling/confirm-send";
 import {
   DEMO_CHAIN_ID,
   DEMO_GARDEN,
@@ -378,6 +376,8 @@ describe("useReviewConfirmQueueController", () => {
         miss: "refused",
         txHash: null,
         jobId: null,
+        // The bundle itself was refused, not a promise the queue turned down first.
+        bundled: true,
       }))
     );
     const { result } = renderHook(() =>

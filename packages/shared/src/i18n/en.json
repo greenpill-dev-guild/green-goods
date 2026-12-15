@@ -10119,6 +10119,8 @@
   "hub.review.confirm.several.label": "Promises to confirm together",
   "hub.review.confirm.several.notSent": "{count, plural, one {# promise isn’t confirmed yet. It’s still ticked, so you can try again.} other {# promises aren’t confirmed yet. They’re still ticked, so you can try again.}}",
   "hub.review.confirm.several.oneByOne": "They couldn’t go in one signature, so the next try asks once for each.",
+  "hub.review.confirm.several.stopped.message": "They stopped before they all went out. Any promise still waiting stays ticked, so you can try again.",
+  "hub.review.confirm.several.stopped.title": "Confirmations stopped",
   "hub.review.confirm.several.tally": "{count, plural, one {# promise to confirm} other {# promises to confirm}}",
   "hub.review.confirm.several.title": "{count, plural, one {Confirm # Promise Kept} other {Confirm # Promises Kept}}"
 }
