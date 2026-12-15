@@ -159,6 +159,7 @@
   "author": "",
   "license": "MIT",
   "patchedDependencies": {
-    "react-docgen-typescript@2.4.0": "patches/react-docgen-typescript@2.4.0.patch"
+    "react-docgen-typescript@2.4.0": "patches/react-docgen-typescript@2.4.0.patch",
+    "@openfort/react@2.1.5": "patches/@openfort%2Freact@2.1.5.patch"
   }
 }

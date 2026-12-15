@@ -57,6 +57,9 @@ export default function OpenfortSignIn({
       flush: () => values.clear(),
     };
   });
+  // The provider creates its own Openfort client and takes no option to turn off the SDK's Sentry
+  // reporting. The installed package is patched to create it with `disableTelemetry`
+  // (`patches/@openfort%2Freact@*.patch`), as `openfort-wallet` does for the client it creates.
   return (
     <OpenfortWagmiBridge>
       <OpenfortProvider
