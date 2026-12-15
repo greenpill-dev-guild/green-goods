@@ -375,7 +375,7 @@ describe("PWA build budgets", () => {
       createFixture({
         reportingImports: [
           "packages/shared/src/hooks/auth/useAuth.ts",
-          "packages/shared/src/providers/OpenfortWalletProvider.tsx",
+          "packages/shared/src/providers/WalletProvider.tsx",
           "packages/shared/src/providers/JobQueue.tsx",
           "packages/client/src/components/Cards/Work/DraftCard.tsx",
         ],
@@ -388,7 +388,7 @@ describe("PWA build budgets", () => {
     expect(output).toContain("packages/shared/src/providers/JobQueue.tsx");
     expect(output).toContain("packages/client/src/components/Cards/Work/DraftCard.tsx");
     expect(output).not.toContain("useAuth.ts");
-    expect(output).not.toContain("OpenfortWalletProvider.tsx");
+    expect(output).not.toContain("WalletProvider.tsx");
   });
 
   const voucherAndPoolingModules = [

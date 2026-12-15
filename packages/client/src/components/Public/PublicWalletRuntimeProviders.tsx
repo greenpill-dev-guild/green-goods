@@ -1,5 +1,5 @@
 import { APP_DESCRIPTION } from "@green-goods/shared/config/app";
-import { OpenfortWalletProvider } from "@green-goods/shared/providers/OpenfortWalletProvider";
+import { WalletProvider } from "@green-goods/shared/providers/WalletProvider";
 import type { ReactNode } from "react";
 import { WalletRuntimeEffects } from "@/routes/WalletRuntimeEffects";
 
@@ -12,7 +12,7 @@ export default function PublicWalletRuntimeProviders({
   analyticsIdentity?: boolean;
 }) {
   return (
-    <OpenfortWalletProvider
+    <WalletProvider
       projectId={import.meta.env.VITE_WALLETCONNECT_PROJECT_ID}
       metadata={{
         name: "Green Goods",
@@ -24,6 +24,6 @@ export default function PublicWalletRuntimeProviders({
     >
       <WalletRuntimeEffects analyticsIdentity={analyticsIdentity} />
       {children}
-    </OpenfortWalletProvider>
+    </WalletProvider>
   );
 }

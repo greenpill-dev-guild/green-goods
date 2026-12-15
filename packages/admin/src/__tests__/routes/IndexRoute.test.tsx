@@ -17,7 +17,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { renderWithProviders, screen, userEvent } from "../test-utils";
 vi.mock("@green-goods/shared/hooks/auth/useWalletModalOpen", () => ({
   useWalletModalOpen: () => false,
-  useWalletModal: () => ({ openProviders: vi.fn() }),
 }));
 
 vi.mock("@/components/Layout/StewardAccessRequest", () => ({

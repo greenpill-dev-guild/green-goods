@@ -1,8 +1,5 @@
 import type { ArrivalState } from "@green-goods/shared/hooks/app/useArrivalState";
 
-/** Where the arrival toast points: Your Work, or the switcher for another garden's uploads. */
-type UploadOrientation = Extract<ArrivalState, { kind: "queue" }>["orientation"];
-
 /**
  * What the arrival toast's single action does. Resolved to a concrete side effect in Home
  * (the handlers depend on client routes + the UI store, so they can't live in shared).
@@ -24,7 +21,21 @@ export interface ArrivalToastSpec {
  * gardens name it and open the switcher, where the member picks. The `*Id` values are literal
  * strings so the shared locale-coverage gate's source-usage scan can see them.
  */
-export function arrivalToastSpec(orientation: UploadOrientation): ArrivalToastSpec {
+export function arrivalToastSpec(
+  arrival: ArrivalState,
+  noGardens: boolean
+): ArrivalToastSpec | null {
+  if (arrival.kind === "pending") return null;
+  if (arrival.kind === "none") {
+    if (!noGardens) return null;
+    return {
+      titleId: "app.home.welcome.title",
+      messageId: "app.home.welcome.message",
+      actionLabelId: null,
+      action: null,
+    };
+  }
+  const { orientation } = arrival;
   if (!orientation) {
     return {
       titleId: "app.home.arrival.queue.title",

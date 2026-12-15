@@ -1,5 +1,4 @@
 import type { Address } from "../../types/domain";
-import type { PasskeyCredential } from "./session";
 import {
   LEGACY_PASSKEY_PROFILE,
   KERNEL_033_PASSKEY_PROFILE,
@@ -70,7 +69,7 @@ export function supportsPasskeyAccountProfile(profile: PasskeyAccountProfileId, 
 }
 
 /** Only a completed ceremony establishes the canonical browser ID for a new pilot identity. */
-export function getPilotCredentialId(credential: Pick<PasskeyCredential, "signingId">): string {
+export function getPilotCredentialId(credential: { signingId?: string }): string {
   const id = credential.signingId;
   if (!id || !/^[A-Za-z0-9_-]+$/.test(id)) {
     throw new Error("Sign in with the passkey before selecting the pilot account");

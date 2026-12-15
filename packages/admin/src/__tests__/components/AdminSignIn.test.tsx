@@ -13,7 +13,6 @@ const mocks = vi.hoisted(() => ({
   wallet: vi.fn(),
   passkey: vi.fn(),
   create: vi.fn(),
-  openProviders: vi.fn(),
 }));
 vi.mock("wagmi", async (importOriginal) => ({
   ...(await importOriginal<typeof import("wagmi")>()),
@@ -21,7 +20,6 @@ vi.mock("wagmi", async (importOriginal) => ({
 }));
 vi.mock("@green-goods/shared/hooks/auth/useWalletModalOpen", () => ({
   useWalletModalOpen: () => false,
-  useWalletModal: () => ({ openProviders: mocks.openProviders }),
 }));
 vi.mock("@green-goods/shared/hooks/blockchain/useChainConfig", () => ({
   useCurrentChain: () => 11155111,
@@ -96,7 +94,7 @@ describe("AdminSignIn", () => {
   it.each([
     false,
     true,
-  ])("opens the Openfort chooser from the Hub entry, boot request %s", async (atBoot) => {
+  ])("opens Green Goods email and wallet choices from the Hub entry, boot request %s", async (atBoot) => {
     vi.stubEnv("VITE_OPENFORT_SIGN_IN_ENABLED", "true");
     vi.stubEnv("VITE_PASSKEY_SERVER_ENABLED", "true");
     vi.stubEnv("VITE_OPENFORT_PUBLISHABLE_KEY", "pk_test");
@@ -106,13 +104,12 @@ describe("AdminSignIn", () => {
     await act(async () => {
       render(<AdminSignInContainer />);
     });
-    expect(screen.getAllByRole("button")[0]).toHaveTextContent("Continue with Passkey");
     if (!atBoot)
       await userEvent.click(screen.getByRole("button", { name: "Other Ways to Sign In" }));
 
-    expect(mocks.openProviders).toHaveBeenCalledOnce();
     expect(mocks.wallet).not.toHaveBeenCalled();
-    expect(screen.getByRole("button", { name: "Other Ways to Sign In" })).toBeVisible();
+    expect(screen.getByRole("button", { name: "Sign in with Email" })).toBeVisible();
+    expect(screen.getByRole("button", { name: "Sign in with a Wallet" })).toBeVisible();
   });
 
   it("offers a passkey first and a wallet second, as the App does", async () => {

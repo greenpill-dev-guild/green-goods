@@ -14,18 +14,15 @@ const realConfig: { current: Config | null } = { current: null };
 vi.mock("../../providers/AuthGate", () => ({
   AuthGate: ({ children }: { children: React.ReactNode }) => children,
 }));
-vi.mock("../../config/openfort-wagmi", () => ({
-  createOpenfortWalletRuntime: () => ({
+vi.mock("../../config/reown", () => ({
+  createWalletRuntime: () => ({
     config: realConfig.current,
-    announceProvider: vi.fn(),
-    cancelPairing: vi.fn(),
-    subscribePairing: () => () => {},
-    getPairing: () => null,
   }),
 }));
 realConfig.current = createConfig({ chains: [arbitrum], transports: { [arbitrum.id]: http() } });
 
-const { OpenfortWalletProvider } = await import("../../providers/OpenfortWalletProvider");
+vi.mock("../../providers/WalletChooser", () => ({ WalletChooser: () => null }));
+const { WalletProvider } = await import("../../providers/WalletProvider");
 const { getWagmiConfig } = await import("../../config/wallet-config");
 const { DEV_MOCK_AUTH_STORAGE_KEY } = await import("../../modules/auth/mock-auth-seam");
 
@@ -43,12 +40,12 @@ function renderedConfig(): Config {
     return null;
   }
   render(
-    <OpenfortWalletProvider
+    <WalletProvider
       projectId="test"
       metadata={{ name: "t", description: "t", url: "http://localhost", icons: [] }}
     >
       <Capture />
-    </OpenfortWalletProvider>
+    </WalletProvider>
   );
   if (!seen) throw new Error("no wagmi config rendered");
   return seen;
