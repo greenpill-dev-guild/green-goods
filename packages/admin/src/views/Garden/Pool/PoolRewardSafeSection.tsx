@@ -46,7 +46,7 @@ export function PoolRewardSafeSection({
   const handleRefresh = async () => {
     setRefreshing(true);
     try {
-      await rewardSafe.refetch();
+      await Promise.all([rewardSafe.refetch(), earlierSafes?.refetch()]);
     } finally {
       setRefreshing(false);
     }
@@ -107,6 +107,30 @@ export function PoolRewardSafeSection({
             <Button type="button" emphasis="secondary" size="compact" onClick={onTopUp}>
               {formatMessage({ id: "hub.garden.pool.topUp.action", defaultMessage: "Top Up" })}
             </Button>
+          ) : null}
+          {earlierSafes?.isError ? (
+            <Alert
+              variant="error"
+              action={
+                <Button
+                  type="button"
+                  emphasis="secondary"
+                  size="compact"
+                  onClick={() => void earlierSafes.refetch()}
+                >
+                  {formatMessage({
+                    id: "hub.garden.pool.safeShares.checkAgain",
+                    defaultMessage: "Check Again",
+                  })}
+                </Button>
+              }
+            >
+              {formatMessage({
+                id: "hub.garden.pool.rewardSafeMove.earlierReadError",
+                defaultMessage:
+                  "Couldn't read the garden's earlier Safe, so USDC left in it may not show here.",
+              })}
+            </Alert>
           ) : null}
           {(earlierSafes?.safes ?? []).map(({ safe, balance }) =>
             balance !== null && balance > 0n ? (

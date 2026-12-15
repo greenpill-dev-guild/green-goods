@@ -9,10 +9,12 @@ import {
   HSG,
   inspectRewardSafeManifest,
   mergeRewardSafeRecord,
+  openRequestsFrom,
   type RewardSafeEntry,
   rewardSafeCall,
   REWARD_SHARE_PAID,
   rewardSafeReplacements,
+  retiringSafes,
 } from "./reward-safes-release";
 
 const TECH_AND_SUN = "0xA2DF8Eb73444A3f3cf9b8E3749313C7471d7D5E3";
@@ -157,6 +159,35 @@ describe("retiring a reward Safe", () => {
         PAYER,
       ),
     ).resolves.toBeUndefined();
+  });
+
+  it("rechecks a garden's already-retired Safes on every run, with the one a new gate replaces", () => {
+    const merged = mergeRewardSafeRecord(
+      { schemaVersion: 2, chainId: 42161, safes: [entry(2, "2"), entry(5, "5")] },
+      [{ ...entry(5, "5"), safe: `0x${"57".repeat(20)}`, gate: `0x${"58".repeat(20)}` }],
+      { replace: true },
+    );
+    // Verifying the same release again replaces nothing, but its retired Safe is still checked.
+    expect(retiringSafes(merged, [{ garden: entry(5, "5").garden, gate: `0x${"58".repeat(20)}` }])).toEqual([
+      entry(5, "5").safe,
+    ]);
+    expect(retiringSafes(merged, [{ garden: entry(2, "2").garden, gate: `0x${"29".repeat(20)}` }])).toEqual([
+      entry(2, "2").safe,
+    ]);
+    expect(retiringSafes(merged, [entry(2, "2")])).toEqual([]);
+  });
+
+  it("refuses while an unpaid, live USDC Request still pays from the Safe", () => {
+    const request = { id: 7n, state: 5, rail: 1, source: OLD_SAFE, paid: false };
+    expect(openRequestsFrom([request], [OLD_SAFE.toLowerCase()]).map((c) => c.id)).toEqual([7n]);
+    for (const settled of [
+      { ...request, paid: true },
+      { ...request, state: 6 },
+      { ...request, state: 7 },
+      { ...request, rail: 2 },
+      { ...request, source: "0x0000000000000000000000000000000000007001" },
+    ])
+      expect(openRequestsFrom([settled], [OLD_SAFE])).toEqual([]);
   });
 
   it("reads every block from the payer's deployment, halving a span the RPC refuses", async () => {

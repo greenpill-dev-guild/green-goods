@@ -38,7 +38,7 @@ const CALL = 0;
 const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 
 /** Why a move wasn't asked for, read before any signature. */
-export type RewardSafeSweepRefusal =
+type RewardSafeSweepRefusal =
   /** The retired Safe holds none of the token. */
   | "nothing-to-move"
   /** The record names the retired Safe as the garden's current Safe too. */

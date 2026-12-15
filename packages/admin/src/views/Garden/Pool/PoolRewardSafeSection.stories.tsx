@@ -74,6 +74,25 @@ export const EarlierSafeHoldsUsdc: Story = {
   },
 };
 
+/** The earlier Safe's balance couldn't be read: the steward sees it and can read it again. */
+export const EarlierSafeUnreadable: Story = {
+  args: {
+    earlierSafes: {
+      current: RESOLVED.target.safe,
+      safes: [{ safe: "0xc7F6896E9459AE0131CD2b32bEbbBaBd2aA65F17" as Address, balance: null }],
+      decimals: 6,
+      isLoading: false,
+      isError: true,
+      refetch: fn(async () => undefined),
+    },
+  },
+  play: async ({ canvasElement, args }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(canvas.getByRole("button", { name: "Check Again" }));
+    await expect(args.earlierSafes?.refetch).toHaveBeenCalledTimes(1);
+  },
+};
+
 export const NoRegisteredSafe: Story = {
   args: {
     rewardSafe: {

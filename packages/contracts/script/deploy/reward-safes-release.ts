@@ -60,7 +60,7 @@ const GUARD_SLOT = "0x4a204f620c8c5ccdca3fd54d003badd85ba500436a431f0cbda4f558c9
 const FALLBACK_SLOT = "0x6c9a6c4a39284e37ed1cf53d337577d14212a4870fb976a4366c693b939918d5";
 const SALT_DOMAIN = "GG_GARDEN_REWARD_SAFE_V1";
 /** One signature pays, however many stewards hold seats: ABSOLUTE, at least one, target one. */
-export const REWARD_SAFE_THRESHOLD = [0, 1, 1] as const;
+const REWARD_SAFE_THRESHOLD = [0, 1, 1] as const;
 const RECORD = path.join(CONTRACTS_ROOT, "deployments/42161-reward-safes.json");
 const LATEST = path.join(CONTRACTS_ROOT, "deployments/42161-latest.json");
 const OUTPUT_DIRECTORY = path.join(CONTRACTS_ROOT, ".generated/reward-safes");
@@ -271,14 +271,100 @@ function recordedPayer(): { address: string; deployBlock: number } {
   return { address, deployBlock: latest.rewardPayerDeployBlock as number };
 }
 
-/** The recorded Safes the planned gates would retire: each garden whose current gate differs. */
-function plannedRetirements(calls: ReadonlyArray<{ garden: string; gate: string }>): string[] {
-  if (!existsSync(RECORD)) throw new Error("Missing reward Safe record");
-  const { safes } = recordRows(JSON.parse(readFileSync(RECORD, "utf8")));
+/**
+ * Every recorded Safe a release retires or has retired for its gardens: each garden's current Safe
+ * when the release gives it another gate, and the Safes it already retired. Verify runs again
+ * just before its record merges, so the Safes that run retired are checked once more.
+ */
+export function retiringSafes(
+  record: Record<string, unknown>,
+  calls: ReadonlyArray<{ garden: string; gate: string }>,
+): string[] {
+  const { safes, retired } = recordRows(record);
   return calls.flatMap((call) => {
-    const existing = rowOf(safes, call.garden);
-    return existing && existing.gate.toLowerCase() !== call.gate.toLowerCase() ? [existing.safe] : [];
+    const current = rowOf(safes, call.garden);
+    const replaced = current && current.gate.toLowerCase() !== call.gate.toLowerCase() ? [current.safe] : [];
+    const earlier = retired.filter((row) => row.garden.toLowerCase() === call.garden.toLowerCase());
+    return [...replaced, ...earlier.map((row) => row.safe)];
   });
+}
+
+function readRecord(): Record<string, unknown> {
+  if (!existsSync(RECORD)) throw new Error("Missing reward Safe record");
+  return JSON.parse(readFileSync(RECORD, "utf8"));
+}
+
+/** A commitment as the pooling module returns it, as far as a retired Safe's payment needs. */
+export interface RecordedCommitment {
+  id: bigint;
+  state: number;
+  rail: number;
+  source: string;
+  paid: boolean;
+}
+
+/** USDC on Arbitrum is the `ARBITRUM_EXTERNAL` consideration rail; Cancelled and Expired end a commitment. */
+const ARBITRUM_EXTERNAL_RAIL = 1;
+const ENDED_STATES = new Set([6, 7]);
+
+/**
+ * The commitments that still expect a USDC payment from one of the Safes: a Request whose
+ * consideration names the Safe as its source stays payable only while the record names that Safe
+ * as its garden's current one, so retiring it would strand the payment.
+ */
+export function openRequestsFrom(commitments: readonly RecordedCommitment[], safes: readonly string[]) {
+  const named = new Set(safes.map((safe) => safe.toLowerCase()));
+  return commitments.filter(
+    (commitment) =>
+      commitment.rail === ARBITRUM_EXTERNAL_RAIL &&
+      named.has(commitment.source.toLowerCase()) &&
+      !commitment.paid &&
+      !ENDED_STATES.has(commitment.state),
+  );
+}
+
+/** Reads every commitment the pooling module holds, from id 1 until the first id it doesn't know. */
+async function readCommitments(provider: JsonRpcProvider): Promise<RecordedCommitment[]> {
+  const latest = JSON.parse(readFileSync(LATEST, "utf8")) as { commitmentPoolingModule?: string };
+  const abiFile = JSON.parse(readFileSync(path.join(CONTRACTS_ROOT, "abis/ICommitmentPoolingModule.json"), "utf8"));
+  const pooling = new Contract(
+    checksummed(latest.commitmentPoolingModule, "pooling module"),
+    Array.isArray(abiFile) ? abiFile : abiFile.abi,
+    provider,
+  );
+  const commitments: RecordedCommitment[] = [];
+  for (let id = 1n; ; id++) {
+    let raw;
+    try {
+      raw = await pooling.getCommitment(id);
+    } catch (error) {
+      // The module reverts for an id it never assigned; anything else is a failed read.
+      if ((error as { code?: string }).code === "CALL_EXCEPTION") return commitments;
+      throw error;
+    }
+    commitments.push({
+      id,
+      state: Number(raw.state),
+      rail: Number(raw.consideration.rail),
+      source: String(raw.consideration.source),
+      paid: Boolean(raw.considerationPaid),
+    });
+  }
+}
+
+/**
+ * Refuses to retire a Safe that has paid or received a share, or that an open USDC Request still
+ * expects to pay from. Plan, broadcast and verify all run it, so a release verify would refuse
+ * never deploys its gates.
+ */
+async function assertRetirable(provider: JsonRpcProvider, safes: readonly string[]) {
+  if (safes.length === 0) return;
+  await assertNoRecordedShares(provider, safes);
+  const open = openRequestsFrom(await readCommitments(provider), safes);
+  if (open.length > 0)
+    throw new Error(
+      `Open USDC Requests ${open.map((c) => c.id).join(", ")} still pay from a Safe this release would retire`,
+    );
 }
 
 /**
@@ -580,10 +666,7 @@ async function main() {
       if (!existsSync(RECORD)) throw new Error("Missing reward Safe record");
       const record = JSON.parse(readFileSync(RECORD, "utf8"));
       const retired = rewardSafeReplacements(record, entries);
-      await assertNoRecordedShares(
-        provider,
-        retired.map((row) => row.safe),
-      );
+      await assertRetirable(provider, retiringSafes(record, entries));
       writeReleaseJsonAtomic(RECORD, mergeRewardSafeRecord(record, entries, { replace: true }));
       console.log(
         JSON.stringify({ state: "verified", record: path.relative(CONTRACTS_ROOT, RECORD), entries, retired }, null, 2),
@@ -598,7 +681,7 @@ async function main() {
         OUTPUT_DIRECTORY,
         values.output ?? `.generated/reward-safes/${plan.releaseId}.plan.json`,
       );
-      await assertNoRecordedShares(provider, plannedRetirements(plan.calls));
+      await assertRetirable(provider, retiringSafes(readRecord(), plan.calls));
       writeReleaseJsonAtomic(output, plan);
       const pending: RewardSafeCall[] = [];
       for (const call of plan.calls) if ((await provider.getCode(call.gate)) === "0x") pending.push(call);
@@ -623,7 +706,7 @@ async function main() {
     if (JSON.stringify(input) !== JSON.stringify(plan))
       throw new Error("The plan no longer matches the committed manifest and live garden hats; plan again");
     if (values.broadcast) {
-      await assertNoRecordedShares(provider, plannedRetirements(plan.calls));
+      await assertRetirable(provider, retiringSafes(readRecord(), plan.calls));
       const sent = await broadcast(plan, provider, upstream);
       console.log(JSON.stringify({ state: "broadcast", sent, next: "verify with the same --plan" }, null, 2));
       return;

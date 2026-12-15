@@ -5252,6 +5252,7 @@
   "hub.garden.pool.rewardSafeMove.dialogDescription": "Moves everything in this garden's earlier Safe to its current Safe, which pays promise rewards.",
   "hub.garden.pool.rewardSafeMove.dialogTitle": "Move USDC to the Current Safe",
   "hub.garden.pool.rewardSafeMove.earlierBody": "{amount} is still in the Safe this garden used before. Rewards are paid only from the current Safe, so a steward moves it there.",
+  "hub.garden.pool.rewardSafeMove.earlierReadError": "Couldn't read the garden's earlier Safe, so USDC left in it may not show here.",
   "hub.garden.pool.rewardSafeMove.earlierTitle": "USDC in the garden's earlier Safe",
   "hub.garden.pool.rewardSafeMove.from": "From earlier Safe",
   "hub.garden.pool.rewardSafeMove.move": "Move {amount}",

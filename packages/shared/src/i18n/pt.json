@@ -5252,6 +5252,7 @@
   "hub.garden.pool.rewardSafeMove.dialogDescription": "Transfere tudo o que está no Safe anterior deste jardim para o Safe atual, que paga as recompensas das promessas.",
   "hub.garden.pool.rewardSafeMove.dialogTitle": "Transferir USDC para o Safe atual",
   "hub.garden.pool.rewardSafeMove.earlierBody": "{amount} ainda está no Safe que este jardim usava antes. As recompensas são pagas só do Safe atual, então uma pessoa responsável transfere para lá.",
+  "hub.garden.pool.rewardSafeMove.earlierReadError": "Não foi possível ler o Safe anterior do jardim, então o USDC que restar nele pode não aparecer aqui.",
   "hub.garden.pool.rewardSafeMove.earlierTitle": "USDC no Safe anterior do jardim",
   "hub.garden.pool.rewardSafeMove.from": "Do Safe anterior",
   "hub.garden.pool.rewardSafeMove.move": "Transferir {amount}",
