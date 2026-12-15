@@ -1,5 +1,4 @@
 import type { Address } from "../../types/domain";
-import type { PasskeyCredential } from "./session";
 import {
   LEGACY_PASSKEY_PROFILE,
   KERNEL_033_PASSKEY_PROFILE,
@@ -69,8 +68,12 @@ export function supportsPasskeyAccountProfile(profile: PasskeyAccountProfileId, 
     : ![100, 421614, 11142220].includes(chainId);
 }
 
-/** Only a completed ceremony establishes the canonical browser ID for a new pilot identity. */
-export function getPilotCredentialId(credential: Pick<PasskeyCredential, "signingId">): string {
+/**
+ * Only a completed ceremony establishes the canonical browser ID for a new pilot identity. It takes
+ * the credential's `signingId` alone, so this module needs no browser session module and tooling
+ * without browser types can read the account profiles.
+ */
+export function getPilotCredentialId(credential: { signingId?: string | null }): string {
   const id = credential.signingId;
   if (!id || !/^[A-Za-z0-9_-]+$/.test(id)) {
     throw new Error("Sign in with the passkey before selecting the pilot account");

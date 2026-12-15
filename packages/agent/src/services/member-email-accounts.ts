@@ -88,7 +88,7 @@ export class MemberEmailAccountError extends Error {
   }
 }
 
-export interface MemberEmailAccount {
+interface MemberEmailAccount {
   /** The Kernel account the email's wallet owns: the address a garden adds. */
   address: Address;
   /** The embedded wallet's own address, which owns the Kernel account. */
