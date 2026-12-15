@@ -1,6 +1,7 @@
 import type { CommitmentCycleNameMap } from "../../commitment-pooling/useCommitmentCycleNames";
 import type { SettlementActStatus } from "./settlement-controller.types";
 import type { PoolPayouts } from "./usePoolPayouts";
+import type { PoolUsdcPayouts } from "./usePoolUsdcPayouts";
 import type { CommitmentMetadataMap } from "../../commitment-pooling/useCommitmentMetadata";
 import type { CommitmentQueueState } from "../../commitment-pooling/useCommitmentQueueState";
 import type { CommitmentReasonResolution } from "../../commitment-pooling/useCommitmentReason";
@@ -160,6 +161,8 @@ export interface PoolConsoleController {
   funding: PoolFundingControllerView;
   /** Kept promises this garden still owes a G$ payout, and the act that pays them together. */
   payouts: PoolPayouts;
+  /** Kept promises that still owe USDC from the garden's Safe, and the one payment that pays them. */
+  usdcPayouts: PoolUsdcPayouts;
   acts: PoolConsoleActs;
   /** Where an Approve started from this claimant's row stands, here or in the inspector. */
   claimPhase: (commitmentId: bigint, claimant: Address) => TxActPhase;

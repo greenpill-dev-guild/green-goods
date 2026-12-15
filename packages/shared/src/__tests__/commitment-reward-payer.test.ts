@@ -34,6 +34,7 @@ import {
   readRewardShareTransaction,
   rewardBeneficiarySafeMissing,
   rewardLegShares,
+  type RewardPayerShare,
   rewardPayerShareId,
   rewardShareRecipientsOf,
   rewardSharesOwed,
@@ -279,9 +280,9 @@ describe("paying reward shares from the garden's Safe", () => {
     const pay = (
       intent: "approve" | "pay",
       account: Address = OWNER,
-      selection?: Pick<
+      selection?: { partShares?: RewardPayerShare[]; shown?: RewardPayerShare[] } & Pick<
         Parameters<typeof sendRewardSharePayment>[0],
-        "partShares" | "shown" | "verifySelection" | "expectedTransactionHash"
+        "verifySelection" | "expectedTransactionHash"
       >
     ) =>
       sendRewardSharePayment({

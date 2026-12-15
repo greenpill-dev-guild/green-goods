@@ -333,9 +333,14 @@ export function createShouldDehydrateQuery({
     // clock moved, it would move the chain's clock with it.
     if (key[1] === "commitment-pooling" && key[3] === "chain-clock") return false;
 
-    // A garden Safe's payment is read afresh: a restored copy could show approvals the Safe has
-    // since moved past, so its owners would approve a transaction that can no longer run.
-    if (key[1] === "commitment-pooling" && key[3] === "reward-safe-payment") return false;
+    // A garden Safe's payment, of one promise or several, is read afresh: a restored copy could
+    // show approvals the Safe has since moved past, or offer a payment that has already gone out.
+    if (
+      key[1] === "commitment-pooling" &&
+      (key[3] === "reward-safe-payment" || key[3] === "reward-safe-bulk-payment")
+    ) {
+      return false;
+    }
 
     // Reward Safe top-up balances are live on-chain reads and must not restore stale amounts.
     if (

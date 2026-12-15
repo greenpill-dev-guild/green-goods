@@ -200,6 +200,43 @@ export function rewardSharesOwed<
   return shares.filter((share) => share.paidBy === null && share.recipient.toLowerCase() !== safe);
 }
 
+/** One promise's part of a payment that pays several promises' shares together. */
+export interface RewardPaymentPart {
+  commitmentId: bigint;
+  /** Every share of the promise's part, so a fresh read can tell which are still owed. */
+  partShares: readonly RewardPayerShare[];
+  /** The promise's shares the steward was shown as owed. */
+  shown: readonly RewardPayerShare[];
+}
+
+/**
+ * Several promises' parts as one payment's lists, in ascending promise order. Each part's shares
+ * must name its own promise and each promise appear once, so the fresh read's check that what is
+ * owed equals what was shown holds for every promise, not only for all of them together. A part
+ * that breaks this was built wrong by its caller: it throws, and nothing is asked for.
+ */
+export function rewardPaymentShares(input: readonly RewardPaymentPart[]): {
+  partShares: RewardPayerShare[];
+  shown: RewardPayerShare[];
+} {
+  const parts = [...input].sort((a, b) =>
+    a.commitmentId < b.commitmentId ? -1 : a.commitmentId > b.commitmentId ? 1 : 0
+  );
+  parts.forEach((part, index) => {
+    const own = (share: RewardPayerShare) => share.commitmentId === part.commitmentId;
+    if (index > 0 && parts[index - 1]?.commitmentId === part.commitmentId) {
+      throw new Error(`Promise ${part.commitmentId} is listed twice in one reward payment`);
+    }
+    if (!part.partShares.every(own) || !part.shown.every(own)) {
+      throw new Error(`A share in promise ${part.commitmentId}'s part names another promise`);
+    }
+  });
+  return {
+    partShares: parts.flatMap((part) => part.partShares),
+    shown: parts.flatMap((part) => part.shown),
+  };
+}
+
 /**
  * How a garden pays the Safe-paid USDC part of its promises' rewards on a chain: from its
  * recorded Safe, whose gate keeps its signers to the garden's stewards, through the reward payer.
