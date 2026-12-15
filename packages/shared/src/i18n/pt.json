@@ -571,6 +571,7 @@
   "admin.addMember.email.notReady": "Este e-mail tem uma conta, mas ainda sem carteira. Peça para a pessoa entrar uma vez e depois adicione.",
   "admin.addMember.email.unavailable": "Adicionar por e-mail não está disponível agora. Use o endereço da pessoa.",
   "admin.addMember.email.failed": "Não foi possível criar a conta. Tente de novo.",
+  "admin.addMember.email.rateLimited": "Você adicionou muitas pessoas por e-mail de uma vez. Aguarde alguns minutos e tente de novo.",
   "admin.addMember.openAction": "Adicionar membros",
   "admin.addMember.paste": "Colar da área de transferência",
   "admin.addMember.pendingList": "Membros a adicionar",

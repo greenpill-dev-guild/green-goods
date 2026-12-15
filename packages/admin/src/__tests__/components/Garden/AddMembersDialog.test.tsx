@@ -65,6 +65,7 @@ vi.mock("@green-goods/shared/hooks/roles/useGardenRoleHat", () => ({
 const mockResolveEmail = vi.fn();
 const mockSendEmailNotices = vi.fn(async () => undefined);
 let mockEmailResolving = false;
+let mockEmailEntryAvailable = false;
 vi.mock("@green-goods/shared/hooks/garden/useGardenJoinRequests", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   useMemberEmailAccount: () => ({
@@ -73,6 +74,7 @@ vi.mock("@green-goods/shared/hooks/garden/useGardenJoinRequests", async (importO
     reset: vi.fn(),
   }),
   useMemberEmailNotices: () => mockSendEmailNotices,
+  useMemberEmailEntryAvailable: () => mockEmailEntryAvailable,
 }));
 
 vi.mock("@/components/EnsAddressText", () => ({
@@ -424,6 +426,19 @@ describe("components/Garden/AddMembersDialog", () => {
         "en"
       );
     });
+  });
+
+  it("offers email entry only while the agent says it can add by email", () => {
+    const { unmount } = render(createElement(AddMembersDialog, defaultProps));
+    expect(screen.getByLabelText(/Ethereum address or ENS name/)).toBeInTheDocument();
+    unmount();
+    mockEmailEntryAvailable = true;
+    try {
+      render(createElement(AddMembersDialog, defaultProps));
+      expect(screen.getByLabelText(/Email, ENS name or address/)).toBeInTheDocument();
+    } finally {
+      mockEmailEntryAvailable = false;
+    }
   });
 
   it("holds the draft still while an email's account is being set up", () => {

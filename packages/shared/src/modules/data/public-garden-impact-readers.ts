@@ -5,7 +5,10 @@ import { getChain } from "../../config/chains";
 import type { PublicGardenImpactDomain } from "../../public-contracts/garden-impact";
 import { getRpcUrl } from "../../utils/blockchain/chain-registry";
 import { createPublicClient, http } from "viem";
-import { type GardenAccountChainReader, isGreenGoodsGardenAccount } from "./garden-account-proof";
+import {
+  type GardenAccountChainReader,
+  isGreenGoodsGardenAccount,
+} from "../../utils/blockchain/garden-account-proof";
 import { createEasClient, greenGoodsIndexer, type GraphQLReader } from "./graphql-client";
 import { createPublicGardenImpactEasReaders } from "./public-garden-impact-eas-readers";
 import {
