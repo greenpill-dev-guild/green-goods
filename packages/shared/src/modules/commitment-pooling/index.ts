@@ -40,6 +40,12 @@ export {
 export type { RewardPayOutcome, RewardSafePaymentRead } from "./reward-pay-send";
 export type { RewardSafeSyncOutcome } from "./reward-safe-sync";
 export {
+  rewardSafeSweepNeedsSync,
+  type RewardSafeSweepOutcome,
+  type RewardSafeSweepRead,
+  type RewardSafeSweepStep,
+} from "./reward-safe-sweep";
+export {
   REWARD_SAFE_TOP_UP_CHAIN_ID,
   resolveRewardSafeTopUpTarget,
   rewardSafeAddressExplorerUrl,

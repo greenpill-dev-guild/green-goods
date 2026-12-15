@@ -253,7 +253,7 @@ export async function readRewardSafePayment(input: {
  * approved the hash on chain, or the owner running it, each named with Safe's pre-approved form
  * (the owner as `r`, no `s`, and `v` of 1).
  */
-function preApprovedSignatures(signers: readonly Address[]): Hex {
+export function preApprovedSignatures(signers: readonly Address[]): Hex {
   const ordered = [...signers].sort((a, b) => (a.toLowerCase() < b.toLowerCase() ? -1 : 1));
   const none: Hex = pad("0x", { size: 32 });
   return concat(

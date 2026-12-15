@@ -1,8 +1,12 @@
-import type { RewardSafeBalanceState } from "@green-goods/shared/commitment-pooling";
+import type {
+  RetiredRewardSafeBalances,
+  RewardSafeBalanceState,
+} from "@green-goods/shared/commitment-pooling";
 import { Alert } from "@green-goods/shared/components/Alert";
 import { Button } from "@green-goods/shared/components/Button";
 import { FactList, FactRow } from "@green-goods/shared/components/Cards/FactRow";
 import { IconButton } from "@green-goods/shared/components/IconButton";
+import type { Address } from "@green-goods/shared/types/domain";
 import { RiRefreshLine } from "@remixicon/react";
 import { useState } from "react";
 import { useIntl } from "react-intl";
@@ -12,14 +16,24 @@ import { RewardSafeAddressLink } from "./RewardSafeTopUpStatusView";
 export interface PoolRewardSafeSectionProps {
   rewardSafe: RewardSafeBalanceState;
   onTopUp?: () => void;
+  /** The garden's earlier Safes and the USDC each still holds. */
+  earlierSafes?: RetiredRewardSafeBalances;
+  /** Opens the move of one earlier Safe's USDC to the current Safe. */
+  onMoveEarlier?: (safe: Address) => void;
 }
 
 /**
  * Reward Safe (USDC) section inside PoolDetailsDialog: displays the garden's registered Arbitrum
  * One reward Safe address, live USDC balance with refresh button, and "Top Up" trigger (or explains
- * why top-up is unavailable when no Safe is registered).
+ * why top-up is unavailable when no Safe is registered). A garden whose signing rule changed has
+ * an earlier Safe too; while one still holds USDC, a notice offers to move it to the current Safe.
  */
-export function PoolRewardSafeSection({ rewardSafe, onTopUp }: PoolRewardSafeSectionProps) {
+export function PoolRewardSafeSection({
+  rewardSafe,
+  onTopUp,
+  earlierSafes,
+  onMoveEarlier,
+}: PoolRewardSafeSectionProps) {
   const intl = useIntl();
   const { formatMessage, locale } = intl;
   const [refreshing, setRefreshing] = useState(false);
@@ -94,6 +108,44 @@ export function PoolRewardSafeSection({ rewardSafe, onTopUp }: PoolRewardSafeSec
               {formatMessage({ id: "hub.garden.pool.topUp.action", defaultMessage: "Top Up" })}
             </Button>
           ) : null}
+          {(earlierSafes?.safes ?? []).map(({ safe, balance }) =>
+            balance !== null && balance > 0n ? (
+              <Alert
+                key={safe}
+                variant="warning"
+                title={formatMessage({
+                  id: "hub.garden.pool.rewardSafeMove.earlierTitle",
+                  defaultMessage: "USDC in the garden's earlier Safe",
+                })}
+                action={
+                  onMoveEarlier ? (
+                    <Button
+                      type="button"
+                      emphasis="secondary"
+                      size="compact"
+                      onClick={() => onMoveEarlier(safe)}
+                    >
+                      {formatMessage({
+                        id: "hub.garden.pool.rewardSafeMove.open",
+                        defaultMessage: "Move to Current Safe",
+                      })}
+                    </Button>
+                  ) : undefined
+                }
+              >
+                {formatMessage(
+                  {
+                    id: "hub.garden.pool.rewardSafeMove.earlierBody",
+                    defaultMessage:
+                      "{amount} is still in the Safe this garden used before. Rewards are paid only from the current Safe, so a steward moves it there.",
+                  },
+                  {
+                    amount: `${formatUsdcAmount(balance, earlierSafes?.decimals ?? 6, locale)} USDC`,
+                  }
+                )}
+              </Alert>
+            ) : null
+          )}
         </>
       ) : (
         <Alert
