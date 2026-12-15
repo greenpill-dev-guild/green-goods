@@ -77,6 +77,7 @@ import {
   useSettlementPaymentsSupport,
 } from "../../commitment-pooling/useSettlement";
 import { useGardenRoles } from "../../roles/useGardenRoles";
+import { isSmartAccountAuthMode } from "../../../types/auth";
 
 const ZERO_HASH = `0x${"0".repeat(64)}` as HexString;
 const ZERO_ADDRESS = "0x0000000000000000000000000000000000000000" as Address;
@@ -124,7 +125,7 @@ export function useCommitmentSettlementController(input: {
   const support = useSettlementPaymentsSupport(chainId);
   const sender = useTransactionSender();
   const payoutsPerCall =
-    SETTLEMENT_PAYOUTS_PER_CALL[sender?.authMode === "passkey" ? "passkey" : "wallet"];
+    SETTLEMENT_PAYOUTS_PER_CALL[isSmartAccountAuthMode(sender?.authMode) ? "passkey" : "wallet"];
   const messageIds = useMemo(
     () =>
       (chain?.disbursements ?? []).flatMap((row) =>

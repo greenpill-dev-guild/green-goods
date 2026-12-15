@@ -17,6 +17,7 @@ import {
   readDepositHold,
 } from "../../modules/garden/deposit-batch";
 import { depositRoute, walletRouteListed } from "../../modules/garden/deposit-route";
+import { batchRailOf, smartAccountProfileOf } from "../../modules/transactions/batch-account";
 import type { Address } from "../../types/domain";
 import { createMutationErrorHandler } from "../../utils/errors/mutation-error-handler";
 import { useUser } from "../auth/useUser";
@@ -54,8 +55,7 @@ export function useDepositPlan(input: {
     formatMessage,
   });
 
-  const rail =
-    sender?.authMode === "passkey" || sender?.authMode === "wallet" ? sender.authMode : null;
+  const rail = batchRailOf(sender?.authMode);
   const action = target?.kind === "jar" ? ("jar-deposit" as const) : ("vault-deposit" as const);
   const asset = target?.asset ?? "";
   const canAskWallet =
@@ -76,7 +76,7 @@ export function useDepositPlan(input: {
     ? depositRoute({
         action,
         rail,
-        passkeyProfile: passkeyAccountProfile,
+        passkeyProfile: smartAccountProfileOf(sender?.authMode, passkeyAccountProfile),
         walletAtomic,
         chainId,
         asset: target.asset,

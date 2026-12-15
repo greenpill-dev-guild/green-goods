@@ -1,0 +1,32 @@
+import type { AuthMode } from "../../types/auth";
+import {
+  EMAIL_ACCOUNT_PROFILE,
+  type PasskeyAccountProfileId,
+  type SmartAccountProfileId,
+} from "../auth/account-profile";
+import type { BatchRail } from "./batch-enablement";
+
+/**
+ * Which rail and Kernel account a session batches with. Kept apart from the enablement list,
+ * which says what may batch, so a caller can read the session the same way whatever list it uses.
+ *
+ * @module modules/transactions/batch-account
+ */
+
+/** The rail a session batches on, or null when nobody is signed in to send. */
+export function batchRailOf(authMode: AuthMode | undefined): BatchRail | null {
+  if (authMode === "passkey" || authMode === "openfort") return "passkey";
+  return authMode === "wallet" ? "wallet" : null;
+}
+
+/**
+ * The Kernel account a passkey-rail session signs with. An email session has no passkey profile
+ * of its own, so it reads as the email account; a wallet or no session has none.
+ */
+export function smartAccountProfileOf(
+  authMode: AuthMode | undefined,
+  passkeyProfile: PasskeyAccountProfileId | null | undefined
+): SmartAccountProfileId | null {
+  if (authMode === "openfort") return EMAIL_ACCOUNT_PROFILE;
+  return authMode === "passkey" ? (passkeyProfile ?? null) : null;
+}

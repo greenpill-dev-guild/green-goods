@@ -1,4 +1,4 @@
-import type { PasskeyAccountProfileId } from "../auth/account-profile";
+import type { SmartAccountProfileId } from "../auth/account-profile";
 import { type BatchRail, isBatchEnabled } from "../transactions/batch-enablement";
 import type { BatchBudget } from "../transactions/batch-types";
 
@@ -33,7 +33,7 @@ export function campaignJarSyncBudget(rail: BatchRail, chainId: number): BatchBu
  */
 export function campaignJarSyncRoute(input: {
   rail: BatchRail | null;
-  passkeyProfile: PasskeyAccountProfileId | null | undefined;
+  passkeyProfile: SmartAccountProfileId | null | undefined;
   walletAtomic: boolean;
   chainId: number;
 }): BatchRail | null {

@@ -6,6 +6,7 @@ import {
   type DepositAction,
   isBatchEnabled,
 } from "../../modules/transactions/batch-enablement";
+import { batchRailOf, smartAccountProfileOf } from "../../modules/transactions/batch-account";
 import type { TransactionSender } from "../../modules/transactions/types";
 import type { Address } from "../../types/domain";
 
@@ -31,8 +32,7 @@ export function useAtomicBatchRoute(input: {
   unread: boolean;
 } {
   const { action, sender, account, passkeyProfile, chainId, budgeted, enabled = true } = input;
-  const rail =
-    sender?.authMode === "passkey" || sender?.authMode === "wallet" ? sender.authMode : null;
+  const rail = batchRailOf(sender?.authMode);
   const walletListed =
     rail === "wallet" && isBatchEnabled({ action, rail, profile: "eip-5792", chainId });
   const { data: walletAtomic } = useBatchCapability({
@@ -42,7 +42,11 @@ export function useAtomicBatchRoute(input: {
     enabled: enabled && walletListed && Boolean(account && sender?.getBatchCapability),
   });
   const profile =
-    rail === "passkey" ? passkeyProfile : walletAtomic === "supported" ? "eip-5792" : null;
+    rail === "passkey"
+      ? smartAccountProfileOf(sender?.authMode, passkeyProfile)
+      : walletAtomic === "supported"
+        ? "eip-5792"
+        : null;
   return {
     rail,
     atomic: Boolean(

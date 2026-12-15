@@ -18,6 +18,7 @@ import { gardenSettingsBudget } from "../../garden/settings-batch";
 import { marketplaceApprovalBudget } from "../../marketplace/approvals";
 import { reviewBudget } from "../../work/review-chain";
 import { type BatchEnablement, ENABLED_BATCHES, isBatchEnabled } from "../batch-enablement";
+import { batchRailOf, smartAccountProfileOf } from "../batch-account";
 import type { Address } from "../../../types/domain";
 import { prepareBatch, assertPreparedBatch } from "../prepared-batch";
 import type { TransactionSender } from "../types";
@@ -221,19 +222,50 @@ describe("isBatchEnabled", () => {
     expect(isBatchEnabled({ ...listed, chainId: 42220 }, list)).toBe(false);
   });
 
-  it("allows Add and Send for beta's Kernel 0.3.3 passkey on Arbitrum only", () => {
-    const proofAndSend = {
-      action: "proof-and-send",
-      rail: "passkey",
-      profile: "kernel-0.3.3",
-      chainId: 42161,
-    } as const;
-    expect(isBatchEnabled(proofAndSend)).toBe(true);
-    expect(isBatchEnabled({ ...proofAndSend, profile: "kernel-0.3.1-legacy" })).toBe(false);
-    expect(isBatchEnabled({ ...proofAndSend, rail: "wallet", profile: "eip-5792" })).toBe(false);
-    expect(isBatchEnabled({ ...proofAndSend, chainId: 42220 })).toBe(false);
-    expect(isBatchEnabled({ ...proofAndSend, profile: "kernel-0.3.3-pilot" })).toBe(false);
-    expect(isBatchEnabled({ ...proofAndSend, action: "bulk-reviews" })).toBe(false);
+  it("lists every smart-account batch for every Kernel account, email sign-in included", () => {
+    const actions = [
+      "garden-settings",
+      "pool-setup",
+      "add-members",
+      "bulk-reviews",
+      "reward-edits",
+      "commitment-creations",
+      "proof-and-send",
+      "settlement-payouts",
+    ] as const;
+    const profiles = [
+      "kernel-0.3.1-legacy",
+      "kernel-0.3.3",
+      "kernel-0.3.3-pilot",
+      "kernel-0.3.3-email",
+    ] as const;
+    for (const action of actions) {
+      for (const profile of profiles) {
+        const query = { action, rail: "passkey", profile, chainId: 42161 } as const;
+        expect(isBatchEnabled(query), `${action} on ${profile}`).toBe(true);
+        expect(isBatchEnabled({ ...query, chainId: 42220 }), `${action} on Celo`).toBe(false);
+      }
+    }
+    // A wallet still batches only what it was listed for.
+    expect(
+      isBatchEnabled({
+        action: "proof-and-send",
+        rail: "wallet",
+        profile: "eip-5792",
+        chainId: 42161,
+      })
+    ).toBe(false);
+  });
+
+  it("sends an email sign-in on the smart-account rail as its own Kernel account", () => {
+    expect(batchRailOf("openfort")).toBe("passkey");
+    expect(smartAccountProfileOf("openfort", null)).toBe("kernel-0.3.3-email");
+    expect(batchRailOf("passkey")).toBe("passkey");
+    expect(smartAccountProfileOf("passkey", "kernel-0.3.3-pilot")).toBe("kernel-0.3.3-pilot");
+    expect(batchRailOf("wallet")).toBe("wallet");
+    expect(smartAccountProfileOf("wallet", "kernel-0.3.3")).toBeNull();
+    expect(batchRailOf("embedded")).toBeNull();
+    expect(batchRailOf(null)).toBeNull();
   });
 
   it("lists a deposit for one asset only, and a listing that names none allows none", () => {

@@ -49,6 +49,7 @@ import {
   useSettlementMutation,
   useSettlementPaymentsSupport,
 } from "../../commitment-pooling/useSettlement";
+import { isSmartAccountAuthMode } from "../../../types/auth";
 
 /** `proposed`: a Safe took the call as a proposal, which runs once its signers approve it. */
 type PoolPayoutCallStatus =
@@ -102,7 +103,7 @@ export function usePoolPayouts(input: {
   const { chainId, garden, commitments, funding } = input;
   const support = useSettlementPaymentsSupport(chainId);
   const sender = useTransactionSender();
-  const sponsored = sender?.authMode === "passkey";
+  const sponsored = isSmartAccountAuthMode(sender?.authMode);
   const perCall = SETTLEMENT_PAYOUTS_PER_CALL[sponsored ? "passkey" : "wallet"];
   const mutation = useSettlementMutation({ chainId });
   // Promises this visit sent or proposed: Celo's index can't show them yet, and a proposal that is

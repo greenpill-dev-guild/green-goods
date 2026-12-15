@@ -63,6 +63,7 @@ import { useCurrentChain } from "../blockchain/useChainConfig";
 import { useTransactionSender } from "../blockchain/useTransactionSender";
 import { useAsyncEffect } from "../utils/useAsyncEffect";
 import { resolveCommitmentPoolingModule } from "./useCommitmentPoolMutations";
+import { isSmartAccountAuthMode } from "../../types/auth";
 
 /**
  * - `pending`: not reached yet.
@@ -270,8 +271,8 @@ export function useCommitmentPoolSetupSequence(
         Boolean(sender.sendAtomicBatch) &&
         !pastCeilings &&
         (await canBatchPoolWrites(sender, chainId));
-      const batchBudget =
-        sender.authMode === "passkey" ? (poolSetupBudget(chainId) ?? undefined) : undefined;
+      const smartAccount = isSmartAccountAuthMode(sender.authMode);
+      const batchBudget = smartAccount ? (poolSetupBudget(chainId) ?? undefined) : undefined;
 
       const toCall = (step: PoolSetupStep): ContractCall | null => {
         const call = stepToCall(step, context);

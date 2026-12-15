@@ -1,9 +1,19 @@
 import type { Address } from "../../types/domain";
-import type { PasskeyAccountProfileId } from "../auth/account-profile";
+import {
+  EMAIL_ACCOUNT_PROFILE,
+  KERNEL_033_PASSKEY_PROFILE,
+  LEGACY_PASSKEY_PROFILE,
+  PILOT_PASSKEY_PROFILE,
+  type SmartAccountProfileId,
+} from "../auth/account-profile";
 import type { AtomicBatchAction } from "./types";
 
 export type { AtomicBatchAction };
 
+/**
+ * `passkey` is the sponsored smart-account rail: passkey and email sign-ins both send through a
+ * Kernel account under its ceilings. `wallet` is a connected wallet paying its own gas.
+ */
 export type BatchRail = "passkey" | "wallet";
 
 export type DepositAction = "vault-deposit" | "jar-deposit";
@@ -16,7 +26,7 @@ interface RailListing {
    * every wallet can send it. It lists as `sequential` when it keeps one signature per step, which
    * still runs through the journal.
    */
-  profile: PasskeyAccountProfileId | "eip-5792" | "contract-call" | "sequential";
+  profile: SmartAccountProfileId | "eip-5792" | "contract-call" | "sequential";
   chainId: number;
 }
 
@@ -39,72 +49,77 @@ export type BatchEnablement = RailListing &
 
 type BatchListing = BatchEnablement & { hosts?: readonly string[] };
 
+const ARBITRUM_ONE = 42161;
+const ARBITRUM_DAI: Address = "0xDA10009cBd5D07dd0CeCc66161FC93D7c9000da1";
+
 /**
- * What may send as one batch. `getBatchCapability` only checks an encoding, so a listing waits for
- * a live batch on that rail, account profile, and chain. A passkey signs only on a deployed host,
- * so its entry reaches beta through `develop` and is proven there before a release carries it.
- * Removing one stops new batches; a save already sent still recovers, because recovery never reads
- * this list.
+ * Every sponsored Kernel account batches the same way, so each smart-account action is listed for
+ * all of them at once: both passkey generations, the pilot's passkey, and email sign-in. A new
+ * profile joins here, never one action at a time.
+ */
+const SMART_ACCOUNT_PROFILES = [
+  LEGACY_PASSKEY_PROFILE,
+  KERNEL_033_PASSKEY_PROFILE,
+  PILOT_PASSKEY_PROFILE,
+  EMAIL_ACCOUNT_PROFILE,
+] as const satisfies readonly SmartAccountProfileId[];
+
+type SmartAccountAction = Exclude<BatchEnablement["action"], DepositAction>;
+
+function onEverySmartAccount(action: SmartAccountAction): BatchListing[] {
+  return SMART_ACCOUNT_PROFILES.map((profile) => ({
+    action,
+    rail: "passkey",
+    profile,
+    chainId: ARBITRUM_ONE,
+  }));
+}
+
+function depositOnEverySmartAccount(action: DepositAction): BatchListing[] {
+  return SMART_ACCOUNT_PROFILES.map((profile) => ({
+    action,
+    rail: "passkey",
+    profile,
+    chainId: ARBITRUM_ONE,
+    asset: ARBITRUM_DAI,
+  }));
+}
+
+/**
+ * What may send as one batch. `getBatchCapability` only checks an encoding; this list says which
+ * actions may use it. A passkey or email account signs only on a deployed host, so a new listing
+ * reaches beta through `develop` and is exercised there before a release carries it. Removing one
+ * stops new batches; a save already sent still recovers, because recovery never reads this list.
  */
 export const ENABLED_BATCHES: readonly BatchListing[] = [
-  { action: "garden-settings", rail: "passkey", profile: "kernel-0.3.1-legacy", chainId: 42161 },
-  { action: "pool-setup", rail: "passkey", profile: "kernel-0.3.1-legacy", chainId: 42161 },
-  { action: "add-members", rail: "passkey", profile: "kernel-0.3.1-legacy", chainId: 42161 },
-  { action: "add-members", rail: "wallet", profile: "contract-call", chainId: 42161 },
-  { action: "bulk-reviews", rail: "passkey", profile: "kernel-0.3.1-legacy", chainId: 42161 },
-  { action: "bulk-reviews", rail: "wallet", profile: "contract-call", chainId: 42161 },
-  { action: "reward-edits", rail: "passkey", profile: "kernel-0.3.1-legacy", chainId: 42161 },
-  {
-    action: "commitment-creations",
-    rail: "passkey",
-    profile: "kernel-0.3.1-legacy",
-    chainId: 42161,
-  },
-  { action: "proof-and-send", rail: "passkey", profile: "kernel-0.3.3", chainId: 42161 },
+  ...onEverySmartAccount("garden-settings"),
+  ...onEverySmartAccount("pool-setup"),
+  ...onEverySmartAccount("add-members"),
+  { action: "add-members", rail: "wallet", profile: "contract-call", chainId: ARBITRUM_ONE },
+  ...onEverySmartAccount("bulk-reviews"),
+  { action: "bulk-reviews", rail: "wallet", profile: "contract-call", chainId: ARBITRUM_ONE },
+  ...onEverySmartAccount("reward-edits"),
+  ...onEverySmartAccount("commitment-creations"),
+  ...onEverySmartAccount("proof-and-send"),
   // A kept commitment's G$ payout is one `payCommitments` call that batches inside the contract
-  // (PRD-1647): a passkey sends it sponsored under its ceilings; a wallet sends the call directly.
-  {
-    action: "settlement-payouts",
-    rail: "passkey",
-    profile: "kernel-0.3.1-legacy",
-    chainId: 42161,
-  },
-  { action: "settlement-payouts", rail: "passkey", profile: "kernel-0.3.3", chainId: 42161 },
-  {
-    action: "vault-deposit",
-    rail: "passkey",
-    profile: "kernel-0.3.1-legacy",
-    chainId: 42161,
-    asset: "0xDA10009cBd5D07dd0CeCc66161FC93D7c9000da1",
-  },
-  {
-    action: "jar-deposit",
-    rail: "passkey",
-    profile: "kernel-0.3.1-legacy",
-    chainId: 42161,
-    asset: "0xDA10009cBd5D07dd0CeCc66161FC93D7c9000da1",
-  },
-  {
-    action: "jar-deposit",
-    rail: "passkey",
-    profile: "kernel-0.3.3",
-    chainId: 42161,
-    asset: "0xDA10009cBd5D07dd0CeCc66161FC93D7c9000da1",
-    hosts: ["beta.hub.greengoods.app", "beta.admin.greengoods.app"],
-  },
+  // (PRD-1647): a smart account sends it sponsored under its ceilings; a wallet sends the call
+  // directly.
+  ...onEverySmartAccount("settlement-payouts"),
+  ...depositOnEverySmartAccount("vault-deposit"),
+  ...depositOnEverySmartAccount("jar-deposit"),
   {
     action: "vault-deposit",
     rail: "wallet",
     profile: "sequential",
-    chainId: 42161,
-    asset: "0xDA10009cBd5D07dd0CeCc66161FC93D7c9000da1",
+    chainId: ARBITRUM_ONE,
+    asset: ARBITRUM_DAI,
   },
   {
     action: "jar-deposit",
     rail: "wallet",
     profile: "sequential",
-    chainId: 42161,
-    asset: "0xDA10009cBd5D07dd0CeCc66161FC93D7c9000da1",
+    chainId: ARBITRUM_ONE,
+    asset: ARBITRUM_DAI,
   },
 ];
 

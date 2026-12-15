@@ -48,7 +48,7 @@ import {
 import { prepareBatch } from "./prepared-batch";
 import { assertBatchCalls, quoteUserOperation } from "./batch-budget";
 import { type AtomicBatchAction, isBatchEnabled } from "./batch-enablement";
-import type { PasskeyAccountProfileId } from "../auth/account-profile";
+import type { SmartAccountProfileId } from "../auth/account-profile";
 
 const KERNEL_TRY_FAILURE = toEventSelector("TryExecuteUnsuccessful(uint256,bytes)");
 
@@ -69,7 +69,7 @@ interface PasskeySenderDeps {
   resolveSmartAccountClient?: SmartAccountClientResolver | null;
   assertWriteSafety?: () => Promise<void>;
   /** What the enablement list is keyed by. Without it, this sender groups nothing for a caller. */
-  accountProfile?: PasskeyAccountProfileId | null;
+  accountProfile?: SmartAccountProfileId | null;
 }
 
 export class PasskeySender implements TransactionSender {

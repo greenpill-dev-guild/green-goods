@@ -20,6 +20,7 @@ import type { ContractCall, TransactionSender } from "../transactions/types";
 import { logger } from "../app/logger";
 import { type CreationSendMode, missOfSend } from "./creation-send";
 import { chunkCopies, type SeedCopyMiss } from "./seed-sets";
+import { isSmartAccountAuthMode } from "../../types/auth";
 
 export type CopyEditStatus = "waiting" | "wallet" | "confirming" | "changed" | "not-changed";
 
@@ -74,7 +75,7 @@ export async function sendCopyEdits(input: {
       tell(commitmentId, { status: "not-changed", miss: "refused" });
     }
   } else if (mode === "bundle" && sender.sendAtomicBatch) {
-    const batchBudget = sender.authMode === "passkey" ? input.batchBudget : null;
+    const batchBudget = isSmartAccountAuthMode(sender.authMode) ? input.batchBudget : null;
     for (const ids of chunkCopies(input.commitmentIds, input.bundleSize)) {
       for (const commitmentId of ids) tell(commitmentId, { status: "wallet" });
       let neverSent = false;
