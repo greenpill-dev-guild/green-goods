@@ -220,3 +220,18 @@ export function confirmRowState(
     return { status: decision.kind, at: decision.at };
   return input.live.has(key) ? { status: "waiting" } : { status: "gone" };
 }
+
+/**
+ * Whether a row can be confirmed together with others: an ordinary or own row still waiting, which
+ * the reader confirms from their own account with no reason to give. A fallback step-in keeps its
+ * own reasoned flow, and a promise under review is resolved rather than confirmed.
+ */
+export function confirmsTogether(
+  row: Pick<ConfirmQueueProjectionRow, "eligibility" | "commitment"> & { state: ConfirmRowState }
+): boolean {
+  return (
+    (row.eligibility === "ORDINARY" || row.eligibility === "OWN") &&
+    row.state.status === "waiting" &&
+    row.commitment.onchainState !== "DISPUTED"
+  );
+}
