@@ -393,6 +393,21 @@ export const commitmentPoolingKeys = {
       safe.toLowerCase(),
       token.toLowerCase(),
     ] as const,
+  /** The USDC each of a garden's retired reward Safes still holds. */
+  retiredRewardSafeBalances: (chainId: number, garden: string) =>
+    [
+      ...commitmentPoolingKeys.all(chainId),
+      "retired-reward-safe-balances",
+      garden.toLowerCase(),
+    ] as const,
+  /** A retired reward Safe's move to the garden's current Safe, as one steward reads it. */
+  rewardSafeSweep: (chainId: number, safe: string, viewer: string) =>
+    [
+      ...commitmentPoolingKeys.all(chainId),
+      "reward-safe-sweep",
+      safe.toLowerCase(),
+      viewer.toLowerCase(),
+    ] as const,
   /** A steward wallet's ERC-20 balance used for funding a garden reward Safe (PRD-1696). */
   rewardSafeWalletBalance: (chainId: number, account: string, token: string) =>
     [

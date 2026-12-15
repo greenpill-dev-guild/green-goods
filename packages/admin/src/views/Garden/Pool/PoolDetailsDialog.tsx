@@ -1,10 +1,14 @@
-import type { RewardSafeBalanceState } from "@green-goods/shared/commitment-pooling";
+import type {
+  RetiredRewardSafeBalances,
+  RewardSafeBalanceState,
+} from "@green-goods/shared/commitment-pooling";
 import { Alert } from "@green-goods/shared/components/Alert";
 import { Button } from "@green-goods/shared/components/Button";
 import { FactList, FactRow } from "@green-goods/shared/components/Cards/FactRow";
 import { IconButton } from "@green-goods/shared/components/IconButton";
 import { StatusBadge } from "@green-goods/shared/components/StatusBadge";
 import type { PoolConsoleController } from "@green-goods/shared/hooks/admin-ui/pool/controller.types";
+import type { Address } from "@green-goods/shared/types/domain";
 import { useGoodDollarPrice } from "@green-goods/shared/hooks/blockchain/useGoodDollarPrice";
 import { RiAlertLine, RiCheckLine, RiInformationLine, RiRefreshLine } from "@remixicon/react";
 import { type RefObject, useState } from "react";
@@ -38,6 +42,10 @@ export interface PoolDetailsDialogProps {
   onOpenFundingDetails: () => void;
   rewardSafe?: RewardSafeBalanceState;
   onTopUp?: () => void;
+  /** The garden's earlier reward Safes and the USDC each still holds. */
+  earlierRewardSafes?: RetiredRewardSafeBalances;
+  /** Opens the move of one earlier Safe's USDC to the current Safe. */
+  onMoveEarlierRewardSafe?: (safe: Address) => void;
 }
 
 /**
@@ -61,6 +69,8 @@ export function PoolDetailsDialog({
   onOpenFundingDetails,
   rewardSafe,
   onTopUp,
+  earlierRewardSafes,
+  onMoveEarlierRewardSafe,
 }: PoolDetailsDialogProps) {
   const intl = useIntl();
   const { formatMessage, formatTime } = intl;
@@ -302,6 +312,12 @@ export function PoolDetailsDialog({
         <PoolRewardSafeSection
           rewardSafe={rewardSafe}
           onTopUp={onTopUp ? closeAnd(onTopUp) : undefined}
+          earlierSafes={earlierRewardSafes}
+          onMoveEarlier={
+            onMoveEarlierRewardSafe
+              ? (safe) => closeAnd(() => onMoveEarlierRewardSafe(safe))()
+              : undefined
+          }
         />
       ) : null}
 
