@@ -6,7 +6,7 @@ import { buildReadOnlyCastEnv, execCastCaptured } from "./cast-env";
 import { withKeystorePassword } from "./keystore-session";
 import { CONTRACTS_ROOT } from "./paths";
 import { releaseJsonPath, releaseRevision } from "./release-inputs";
-import { SOURCE_EXECUTION_FILES } from "./source-upgrade-execution-store";
+import { sourceExecutionFiles } from "./source-upgrade-execution-store";
 import type { SourceExecutionJournal } from "./source-upgrade-execution-types";
 import type { SourceUpgradePlan } from "./source-upgrade-release";
 import { voucherDigest } from "./voucher-release";
@@ -43,12 +43,12 @@ export async function runSourceUpgradeCreateSession(input: Input, ports: Session
       voucherDigest(JSON.parse(fs.readFileSync(releaseJsonPath(directory, planPath), "utf8"))) !== voucherDigest(plan)
     )
       throw new Error("Source CREATE session plan changed");
-    for (const file of [SOURCE_EXECUTION_FILES.lock, SOURCE_EXECUTION_FILES.recoveryLock])
+    for (const file of [sourceExecutionFiles(plan).lock, sourceExecutionFiles(plan).recoveryLock])
       if (fs.existsSync(path.join(directory, file)))
         throw new Error("Reconcile the existing source execution lock first");
   };
   const progress = () => {
-    const file = path.join(directory, SOURCE_EXECUTION_FILES.journal);
+    const file = path.join(directory, sourceExecutionFiles(plan).journal);
     if (!fs.existsSync(file)) return { count: 0, receipt: undefined };
     const journal = JSON.parse(fs.readFileSync(file, "utf8")) as SourceExecutionJournal;
     if (

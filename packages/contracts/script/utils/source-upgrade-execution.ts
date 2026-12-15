@@ -8,7 +8,7 @@ import {
 } from "./source-upgrade-safe-execution";
 export { SOURCE_SAFE_EXECUTION, sourceSafeTransactionHash, exportSourceSafeBoundary };
 import { getCreateAddress, keccak256 } from "ethers";
-import { SOURCE_UPGRADE_TARGETS } from "./source-upgrade-release";
+import { isAccessManagedSourceUpgrade, SOURCE_UPGRADE_TARGETS, sourceProxyOwner } from "./source-upgrade-release";
 import { voucherDigest } from "./voucher-release";
 import { assertSourceSignedSafeCalldata } from "./source-upgrade-safe-signing";
 import type {
@@ -62,8 +62,12 @@ export function validateSourceExecutionEnvelope(c: SourceExecutionContext): void
   for (const key of ["maxFeeWei", "hatsSpentWei", "gasBudgetWei", "ccipBudgetWei"] as const)
     same(e[key], String(SOURCE_EXECUTION_POLICY[key]), `fixed ${key}`);
   check(m.nonce !== null && m.deployer !== null && m.authority.nonce !== null, "missing concrete authority/nonce");
+  // Access-managed plans give the deployer CREATEs only; the Safe signs and relays its own two boundaries.
   check(
-    p.deployments.length > 0 && p.deployments.length <= 23 && p.ownerCalls.length === (m.settlement ? 4 : 2),
+    p.deployments.length > 0 &&
+      p.deployments.length <= 23 &&
+      p.ownerCalls.length === (isAccessManagedSourceUpgrade(m) ? 0 : m.settlement ? 4 : 2) &&
+      (p.kind === "ACCESS_MANAGED_SOURCE_UPGRADE") === isAccessManagedSourceUpgrade(m),
     "selected target shape",
   );
   if (m.settlement) check(p.deployments.length === 23, "reviewed 23 CREATE shape");
@@ -80,7 +84,7 @@ export function validateSourceExecutionEnvelope(c: SourceExecutionContext): void
     if (!m[target]) continue;
     const state = e.baseline.sources[target];
     check(state, "missing baseline source state");
-    same(state.owner, m.authority.address, "baseline source owner");
+    same(state.owner, sourceProxyOwner(m), "baseline source owner");
     same(state.implementation, m[target].implementation, "baseline implementation");
     check(
       typeof state.paused === "boolean" && state.preserved && Object.keys(state.preserved).length > 0,
