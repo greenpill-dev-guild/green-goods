@@ -75,8 +75,10 @@ interface IBulkPayCheats {
 /// @dev One Safe transaction that pays several kept promises' USDC shares, as the Hub builds it
 ///      from the Pool tab: MultiSendCallOnly 1.4.1 approves the payer for the exact total, then
 ///      `payAll` pays every share of every listed promise. It runs on Arbitrum One's published
-///      Hats, Hats Signer Gate v2, Safe, USDC and RewardPayer binaries, with a one-steward gate
-///      (every reward Safe payout needs exactly one steward). The measurements size how many
+///      Hats, Hats Signer Gate v2, Safe, USDC and RewardPayer binaries, with the one-steward gate
+///      (threshold config 0/1/1) the reward Safes are moving to, so every payout needs exactly one
+///      steward. A Safe still on 0/1/2 with two seated stewards adds one more pre-approved signature
+///      and the gate's check of it, which this file does not measure. The measurements size how many
 ///      shares the Hub puts in one transaction (`REWARD_SHARES_PER_SAFE_TRANSACTION` in Shared's
 ///      `reward-pay-bulk`). Stewards and gardeners are fictional; nothing live is sent.
 contract ArbitrumRewardSafeBulkPayForkTest is Test {

@@ -34,8 +34,14 @@ export function PoolUsdcPayoutsCard({
   const intl = useIntl();
   const { formatMessage, locale } = intl;
   const usdc = pool.usdcPayouts;
-  // The step under review, bound to the exact Safe transaction the steward was shown.
-  const [review, setReview] = useState<{ intent: "approve" | "pay"; hash: Hex } | null>(null);
+  // The step under review, bound to the exact Safe transaction the steward was shown, with the
+  // promises and total that transaction covers: a list that moves on meanwhile doesn't change it.
+  const [review, setReview] = useState<{
+    intent: "approve" | "pay";
+    hash: Hex;
+    parts: NonNullable<typeof usdc.plan>["parts"];
+    total: bigint;
+  } | null>(null);
   const [topUpOpen, setTopUpOpen] = useState(false);
   if (!usdc.available) return null;
 
@@ -189,7 +195,12 @@ export function PoolUsdcPayoutsCard({
           amountText={amountText}
           onReview={(intent) =>
             usdc.payment?.status === "ready"
-              ? setReview({ intent, hash: usdc.payment.transaction.hash })
+              ? setReview({
+                  intent,
+                  hash: usdc.payment.transaction.hash,
+                  parts,
+                  total: plan?.total ?? 0n,
+                })
               : undefined
           }
           onSync={() =>
@@ -260,7 +271,7 @@ export function PoolUsdcPayoutsCard({
                 defaultMessage:
                   "Pay {total} for {count, plural, one {# promise} other {# promises}} from this garden's Safe. One signature from your account; every share lands together or none does.",
               },
-          { total: amountText(plan?.total ?? 0n), count: parts.length }
+          { total: amountText(review?.total ?? 0n), count: review?.parts.length ?? 0 }
         )}
         confirmLabel={formatMessage(
           review?.intent === "approve"
@@ -269,11 +280,11 @@ export function PoolUsdcPayoutsCard({
                 defaultMessage: "Approve Payment of {amount}",
               }
             : { id: "hub.garden.pool.safeShares.pay", defaultMessage: "Pay {amount}" },
-          { amount: amountText(plan?.total ?? 0n) }
+          { amount: amountText(review?.total ?? 0n) }
         )}
         cancelLabel={formatMessage({ id: "app.common.cancel", defaultMessage: "Cancel" })}
         isLoading={usdc.isPaying}
-        confirmDisabled={parts.length === 0 || !pool.isOnline}
+        confirmDisabled={!review?.parts.length || !pool.isOnline}
         onConfirm={async () => {
           const reviewed = review;
           setReview(null);
@@ -284,7 +295,7 @@ export function PoolUsdcPayoutsCard({
         onError={() => setReview(null)}
       >
         <FactList frame="inset" data-testid="pool-usdc-payouts-review">
-          {parts.map((part) => (
+          {(review?.parts ?? []).map((part) => (
             <FactRow
               key={part.commitmentId.toString()}
               label={titleOf(part.commitmentId, part.candidate.metadataCID)}

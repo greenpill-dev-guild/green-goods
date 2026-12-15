@@ -86,10 +86,14 @@ it("pays the planned promises in one reviewed payment, then reads each one again
   ]);
   const queryClient = createTestQueryClient();
   const invalidate = vi.spyOn(queryClient, "invalidateQueries");
-  const { result } = renderHookWithQueryClient(
-    () => usePoolUsdcPayouts({ chainId, garden, commitments, metadataByCID }),
-    { queryClient }
+  const { result, rerender } = renderHookWithQueryClient(
+    ({ metadataLoading }: { metadataLoading: boolean }) =>
+      usePoolUsdcPayouts({ chainId, garden, commitments, metadataByCID, metadataLoading }),
+    { queryClient, initialProps: { metadataLoading: true } }
   );
+  // While any promise's words are loading, no owner plans a payment from a partial list.
+  expect(result.current.plan).toBeNull();
+  rerender({ metadataLoading: false });
 
   await waitFor(() => expect(result.current.payment?.status).toBe("ready"));
   expect(result.current.available).toBe(true);
@@ -99,9 +103,12 @@ it("pays the planned promises in one reviewed payment, then reads each one again
     expect.objectContaining({ viewer: STEWARD, parts: result.current.plan?.parts })
   );
 
+  const reads = vi.mocked(readRewardSafePayment).mock.calls.length;
   await act(async () => {
     expect(await result.current.pay("pay", HASH)).toMatchObject({ status: "paid" });
   });
+  // The payment just sent isn't read again: it would read as already paid and offer Pay twice.
+  expect(vi.mocked(readRewardSafePayment)).toHaveBeenCalledTimes(reads);
   expect(vi.mocked(sendRewardSharePayment)).toHaveBeenCalledWith(
     expect.objectContaining({
       intent: "pay",

@@ -70,7 +70,7 @@ export function PoolUsdcPaymentSteps({
         </Alert>
       ) : null}
       {refused === "already-paid" ? (
-        <Alert variant="info">
+        <Alert variant="info" action={recheck}>
           {formatMessage({
             id: "hub.garden.pool.usdcPayouts.paidSinceRead",
             defaultMessage: "A share was paid since this list was read. The list is updating.",

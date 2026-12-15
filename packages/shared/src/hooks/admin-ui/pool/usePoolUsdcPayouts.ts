@@ -53,6 +53,8 @@ export interface UsdcPayoutSent {
   promises: number;
   total: bigint;
   transactionHash: Hex | null;
+  /** The sorted share ids it paid, so the same payment is never offered again. */
+  shareKey: string;
 }
 
 export interface PoolUsdcPayouts {
@@ -98,8 +100,13 @@ export function usePoolUsdcPayouts(input: {
   commitments: readonly CommitmentReadModel[];
   /** The promises' words by CID, which declare their USDC parts. */
   metadataByCID: ReadonlyMap<string, CommitmentMetadataV1>;
+  /**
+   * The words are still arriving. A promise whose words haven't loaded has no known USDC part, so
+   * no payment is planned until they have: every owner plans from the same promises.
+   */
+  metadataLoading: boolean;
 }): PoolUsdcPayouts {
-  const { chainId, garden, commitments, metadataByCID } = input;
+  const { chainId, garden, commitments, metadataByCID, metadataLoading } = input;
   const queryClient = useQueryClient();
   const sender = useTransactionSender();
   const account = usePrimaryAddress();
@@ -161,7 +168,8 @@ export function usePoolUsdcPayouts(input: {
       },
     }),
   });
-  const plan = reward && entries.answered ? planUsdcPayout(entries.entries) : null;
+  const answered = entries.answered && !metadataLoading;
+  const plan = reward && answered ? planUsdcPayout(entries.entries) : null;
   const parts = plan?.parts ?? [];
   const shareKey = plan?.shareIds.join(",") ?? "";
   const entryKey = (commitmentId: bigint | string) =>
@@ -176,7 +184,8 @@ export function usePoolUsdcPayouts(input: {
     safe ?? "",
     `${shareKey}|${account ?? ""}`
   );
-  const paymentEnabled = reward !== null && parts.length > 0;
+  // The payment just sent isn't read again: it would read as already paid until the list catches up.
+  const paymentEnabled = reward !== null && parts.length > 0 && shareKey !== sent?.shareKey;
   const payment = useQuery({
     queryKey: paymentKey,
     queryFn: () => {
@@ -199,7 +208,8 @@ export function usePoolUsdcPayouts(input: {
 
   // A share paid since the promises were read (from a promise's own page, say): read them again,
   // so the plan, and the payment built from it, catch up. Once per stale plan, never per render.
-  const stale = payment.data?.status === "refused" && payment.data.refusal === "already-paid";
+  const stale =
+    paymentEnabled && payment.data?.status === "refused" && payment.data.refusal === "already-paid";
   useEffect(() => {
     if (!stale) return;
     for (const commitmentId of partIds.split(",")) {
@@ -210,9 +220,9 @@ export function usePoolUsdcPayouts(input: {
   }, [stale, partIds, chainId, safe, queryClient]);
 
   /** Everything a payment changes: the plan, each promise's own page, and the Safe's balance. */
-  const refreshAfterPayment = (paid: readonly bigint[]) =>
+  const refreshAfterPayment = (paid: readonly bigint[], landed: boolean) =>
     Promise.all([
-      queryClient.invalidateQueries({ queryKey: paymentKey }),
+      landed ? undefined : queryClient.invalidateQueries({ queryKey: paymentKey }),
       balance.refetch(),
       ...paid.flatMap((commitmentId) => [
         queryClient.invalidateQueries({ queryKey: entryKey(commitmentId) }),
@@ -237,6 +247,7 @@ export function usePoolUsdcPayouts(input: {
     }
     const paying = parts;
     const total = plan?.total ?? 0n;
+    let landed = false;
     setIsPaying(true);
     try {
       const outcome = await sendRewardSharePayment({
@@ -256,18 +267,23 @@ export function usePoolUsdcPayouts(input: {
         onStep: setStep,
       });
       if (outcome.status === "paid" || outcome.status === "unconfirmed") {
+        landed = true;
         setSent({
           status: outcome.status,
           promises: paying.length,
           total,
           transactionHash: outcome.transactionHash,
+          shareKey,
         });
       }
       return outcome;
     } finally {
       setIsPaying(false);
       setStep(null);
-      await refreshAfterPayment(paying.map((part) => part.commitmentId));
+      await refreshAfterPayment(
+        paying.map((part) => part.commitmentId),
+        landed
+      );
     }
   };
 
@@ -302,13 +318,13 @@ export function usePoolUsdcPayouts(input: {
         Boolean(unpayable) ||
         isPaying ||
         sent !== null ||
-        (!entries.answered && entries.anyOwed)),
+        (!answered && entries.anyOwed)),
     safe,
     symbol: token?.symbol ?? "USDC",
     decimals: token?.decimals ?? 6,
     plan,
     sharesPerPayment: REWARD_SHARES_PER_SAFE_TRANSACTION,
-    isReading: reward !== null && candidates.length > 0 && !entries.answered,
+    isReading: reward !== null && candidates.length > 0 && !answered,
     balance: balance.balance,
     payment: payment.data ?? null,
     paymentReading: paymentEnabled && payment.data === undefined && !payment.isError,

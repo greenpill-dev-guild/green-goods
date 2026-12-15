@@ -417,6 +417,7 @@ export function usePoolConsoleController(input: {
     garden,
     commitments: commitmentsQuery.commitments,
     metadataByCID: metadata.byCID,
+    metadataLoading: metadata.isLoading,
   });
 
   const refetch = useCallback(
