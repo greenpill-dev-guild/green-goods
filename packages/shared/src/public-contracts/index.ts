@@ -82,6 +82,22 @@ export {
   type OpenfortRecoverySessionResponse,
 } from "./openfort-recovery";
 export {
+  MEMBER_EMAIL_MAX_LENGTH,
+  MEMBER_EMAIL_READ_LIMIT,
+  MEMBER_EMAIL_ROLES,
+  type MemberEmailAccountRequest,
+  type MemberEmailAccountResponse,
+  type MemberEmailApiError,
+  type MemberEmailApiErrorCode,
+  type MemberEmailLocale,
+  type MemberEmailNoticeRequest,
+  type MemberEmailNoticeResponse,
+  type MemberEmailReadRequest,
+  type MemberEmailReadResponse,
+  type MemberEmailRole,
+  normalizeMemberEmail,
+} from "./member-emails";
+export {
   normalizeTelemetryAddress,
   TELEMETRY_UNKNOWN,
   type TelemetrySegmentation,

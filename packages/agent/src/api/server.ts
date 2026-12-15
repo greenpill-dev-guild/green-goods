@@ -44,6 +44,8 @@ import { registerOpenfortRecoveryRoutes } from "./routes/openfort-recovery";
 import { registerVoucherAwardRoutes } from "./routes/voucher-awards";
 import { registerServiceIssuerDeskRoutes } from "./routes/service-issuer-desk";
 import { registerBetaSponsorshipRoute } from "./routes/beta-sponsorship";
+import { registerMemberEmailRoutes } from "./routes/member-emails";
+import { sweepMemberEmailLinks } from "../services/member-emails";
 
 const log = loggers.api;
 
@@ -160,6 +162,46 @@ export function createServer(deps: ServerDeps, _config?: Partial<ServerConfig>):
     }
   }
 
+  const memberEmailSweepIntervalMs =
+    deps.memberEmailSweepIntervalMs === undefined
+      ? 24 * 60 * 60 * 1000
+      : deps.memberEmailSweepIntervalMs;
+  let memberEmailSweepTimer: ReturnType<typeof setInterval> | null = null;
+  const memberEmailStore = deps.memberEmailStore;
+  const memberEmailChainReader = deps.memberEmailChainReader;
+  const memberEmailChainId = deps.gardenJoinRequestChainId;
+  if (
+    memberEmailStore &&
+    memberEmailChainReader &&
+    memberEmailChainId &&
+    memberEmailSweepIntervalMs > 0
+  ) {
+    // Links whose person never joined or has left go once their grace period ends. The sweep
+    // runs at start as well: a deploy restarts the interval, so it alone could never come round.
+    const sweepMemberEmails = () =>
+      sweepMemberEmailLinks({
+        store: memberEmailStore,
+        chain: memberEmailChainReader,
+        chainId: memberEmailChainId,
+        now: deps.now?.() ?? Date.now(),
+      })
+        .then((result) => {
+          if (result.droppedLinks > 0 || result.failed > 0) {
+            log.info(result, "Member email link sweep complete");
+          }
+        })
+        .catch((err) => log.warn({ err }, "Member email link sweep failed"));
+    void sweepMemberEmails();
+    memberEmailSweepTimer = setInterval(() => void sweepMemberEmails(), memberEmailSweepIntervalMs);
+    if (
+      typeof memberEmailSweepTimer === "object" &&
+      memberEmailSweepTimer &&
+      "unref" in memberEmailSweepTimer
+    ) {
+      (memberEmailSweepTimer as { unref?: () => void }).unref?.();
+    }
+  }
+
   app.close = async () => {
     if (sweepTimer) {
       clearInterval(sweepTimer);
@@ -172,6 +214,10 @@ export function createServer(deps: ServerDeps, _config?: Partial<ServerConfig>):
     if (joinRequestSweepTimer) {
       clearInterval(joinRequestSweepTimer);
       joinRequestSweepTimer = null;
+    }
+    if (memberEmailSweepTimer) {
+      clearInterval(memberEmailSweepTimer);
+      memberEmailSweepTimer = null;
     }
     const server = runningServers.get(app);
     if (server) {
@@ -217,6 +263,7 @@ export function createServer(deps: ServerDeps, _config?: Partial<ServerConfig>):
   }
 
   registerOpenfortRecoveryRoutes(app, routeContext);
+  registerMemberEmailRoutes(app, routeContext);
 
   if (deps.passkeyDirectory) {
     registerPasskeyDirectoryRoutes(app, {

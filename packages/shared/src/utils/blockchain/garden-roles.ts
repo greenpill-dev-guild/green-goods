@@ -105,7 +105,7 @@ export function restorableSubRoles(
 
 /**
  * Color scheme names for role-based styling.
- * Maps to design system color tokens (e.g., bg-warning-lighter, text-warning-base)
+ * Maps to design system color tokens (e.g., bg-warning-lighter, text-warning-dark)
  */
 export type RoleColorScheme = "warning" | "info" | "feature" | "success" | "primary" | "neutral";
 
@@ -124,16 +124,21 @@ export const GARDEN_ROLE_COLORS: Record<GardenRole, RoleColorScheme> = {
 
 /**
  * CSS classes for role color schemes.
- * Provides consistent styling across admin and client packages.
+ * Provides consistent styling across admin and client packages. The text is
+ * each tone's dark step so a 12px role name reads at 4.5:1 or better on its
+ * pale fill in both themes; the base steps measured 2.1 to 3.4:1. Primary has
+ * no `lighter` step, so its fill is the 10% tint of its base, and no text step
+ * that reads on that tint in both themes (its dark step stays deep in the dark
+ * theme, 2.0:1), so it borrows the success family's dark green, the same hue.
  */
 export const ROLE_COLOR_CLASSES: Record<RoleColorScheme, { iconBg: string; iconText: string }> = {
   warning: {
     iconBg: "bg-warning-lighter",
-    iconText: "text-warning-base",
+    iconText: "text-warning-dark",
   },
   info: {
     iconBg: "bg-information-lighter",
-    iconText: "text-information-base",
+    iconText: "text-information-dark",
   },
   feature: {
     iconBg: "bg-feature-lighter",
@@ -141,11 +146,11 @@ export const ROLE_COLOR_CLASSES: Record<RoleColorScheme, { iconBg: string; iconT
   },
   success: {
     iconBg: "bg-success-lighter",
-    iconText: "text-success-base",
+    iconText: "text-success-dark",
   },
   primary: {
-    iconBg: "bg-primary-lighter",
-    iconText: "text-primary-base",
+    iconBg: "bg-primary-alpha-10",
+    iconText: "text-success-dark",
   },
   neutral: {
     iconBg: "bg-bg-weak",

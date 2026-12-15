@@ -2,6 +2,7 @@ import type {
   SheetAction,
   SheetActionsProps,
 } from "@green-goods/shared/components/Dialog/SheetActions";
+import { useGardenMemberEmails } from "@green-goods/shared/hooks/garden/useGardenJoinRequests";
 import { useGardenMemberContributions } from "@green-goods/shared/hooks/garden/useGardenMemberContributions";
 import { useGardenMemberHistory } from "@green-goods/shared/hooks/garden/useGardenMemberHistory";
 import { EmptyState } from "@green-goods/shared/components/ListPrimitives";
@@ -115,6 +116,10 @@ export function ManageMembersDialog({
       : undefined,
     accounts: Object.values(roleMembers).flat(),
     enabled: open,
+  });
+  // The email this garden's stewards may see under each person's name; others read none.
+  const memberEmails = useGardenMemberEmails(gardenAddress, Object.values(roleMembers).flat(), {
+    enabled: open && canManage,
   });
   const historyByAccount = useMemo(
     () => new Map(history.members.map((member) => [member.account.toLowerCase(), member])),
@@ -440,6 +445,7 @@ export function ManageMembersDialog({
                       person={person}
                       chainId={chainId}
                       isViewer={viewerKey === key}
+                      email={memberEmails.emails[key]}
                       blocked={blocked.get(key) ?? new Map()}
                       selected={view.pickedRoles.get(key) ?? NOTHING_PICKED}
                       onToggle={(role, checked) => toggle(person, role, checked)}
