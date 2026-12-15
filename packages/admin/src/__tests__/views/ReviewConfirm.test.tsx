@@ -30,12 +30,12 @@ vi.mock("@green-goods/shared/hooks/admin-ui/pool/useReviewConfirmQueueController
   useReviewConfirmQueueController: () => mocks.queue!,
 }));
 
-// The review dialog names the pool through the gardens list and the protocol
-// registration; neither is read from the network here.
 vi.mock("@green-goods/shared/components/Toast/toast.service", () => ({
   toastService: { error: vi.fn() },
 }));
 
+// The review dialog names the pool through the gardens list and the protocol
+// registration; neither is read from the network here.
 vi.mock("@green-goods/shared/hooks/blockchain/useBaseLists", () => ({
   useGardens: () => ({
     data: [

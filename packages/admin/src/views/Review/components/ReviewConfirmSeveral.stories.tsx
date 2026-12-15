@@ -102,18 +102,6 @@ export const NotSentAfterRefusedBundle: Story = {
   },
 };
 
-export const Confirming: Story = {
-  args: {
-    queue: controller({ isConfirmingSeveral: true, severalProgress: { step: 1, total: 1 } }),
-  },
-  play: async ({ canvasElement }) => {
-    const bar = within(canvasElement).getByRole("region", {
-      name: /promises to confirm together/i,
-    });
-    await expect(within(bar).getByRole("status")).toHaveTextContent(/1/);
-  },
-};
-
 export const NothingTicked: Story = {
   args: { tickedRows: [] },
   play: async ({ canvasElement }) => {

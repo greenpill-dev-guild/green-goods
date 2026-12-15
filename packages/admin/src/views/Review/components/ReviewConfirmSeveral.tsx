@@ -75,8 +75,7 @@ export function ReviewConfirmSeveral({
         }),
         message: formatMessage({
           id: "hub.review.confirm.several.stopped.message",
-          defaultMessage:
-            "They stopped before they all went out. Any promise still waiting stays ticked, so you can try again.",
+          defaultMessage: "Any promise still waiting stays ticked, so you can try again.",
         }),
       });
     }

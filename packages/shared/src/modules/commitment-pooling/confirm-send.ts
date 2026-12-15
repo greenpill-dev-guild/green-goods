@@ -33,6 +33,7 @@
  */
 
 import type { Address } from "../../types/domain";
+import type { Job } from "../../types/job-queue";
 import { logger } from "../app/logger";
 import type { JobQueueHandle, JobSendPhase, ProcessJobResult } from "../job-queue/ports";
 import { isTerminallyFailedJob, recordedSendAwaiting } from "../job-queue/queue-policy";
@@ -107,8 +108,13 @@ export interface ConfirmationSendInput {
 
 /** Nothing of these reached the chain, so their jobs can go. */
 const PROVABLY_UNSENT = new Set<SeedCopyMiss | undefined>(["declined", "refused", "over-ceilings"]);
+const STAYED = new Set(["declined", "refused", "empty"]);
 
 const keyOf = (commitmentId: bigint) => commitmentId.toString();
+
+/** Whether a queued confirmation is authorized by the reader's account, not a garden role. */
+const byAccount = (payload: unknown) =>
+  (payload as { membershipNotRequired?: unknown } | null)?.membershipNotRequired === true;
 
 /** The promise a queued `confirm` job confirms; null for any other job. */
 function confirmedBy(payload: unknown): string | null {
@@ -184,7 +190,8 @@ export async function sendConfirmations(
       tell(key, { status: "confirmed", txHash: result.txHash ?? txHash, ...marks });
     } else if (result.skipped) {
       tell(key, { status: "later", txHash: result.txHash ?? txHash, ...marks });
-    } else tell(key, { status: "not-sent", miss: miss(), ...marks });
+    } else
+      tell(key, { status: "not-sent", miss: miss(), ...(sent.bundled ? { bundled: true } : {}) });
   };
   // One job that throws must not end the pass before the others hear how theirs went.
   const run = (jobId: string, options: Parameters<ConfirmationQueue["processJob"]>[1]) =>
@@ -198,20 +205,25 @@ export async function sendConfirmations(
 
   // A confirmation queued before keeps its job, and this is that same job: the
   // queue admits one per promise, and `retryJob` gives a spent one a fresh run.
-  const live = new Map<string, string>();
+  const live = new Map<string, Job>();
   for (const job of await queue.getJobs(owner, { kind: "confirmation", synced: false })) {
     const key = confirmedBy(job.payload);
     // A spent job and a live one can both be kept for a promise: the live one is the one to run.
-    if (key && (!live.has(key) || !isTerminallyFailedJob(job))) live.set(key, job.id);
+    if (key && (!live.has(key) || !isTerminallyFailedJob(job))) live.set(key, job);
   }
   const admitted: Array<{ key: string; jobId: string }> = [];
   for (const request of requests) {
     const key = keyOf(request.commitmentId);
     try {
-      const existing = live.get(key);
-      if (existing) await queue.retryJob(existing);
+      let existing = live.get(key);
+      // One queued from a garden row waits on that garden's role, but the reader's own account
+      // now authorizes it: with nothing sent it is queued afresh, and one that may have gone stays.
+      if (existing && request.membershipNotRequired && !byAccount(existing.payload)) {
+        if (await queue.discardJob(existing.id).catch(() => false)) existing = undefined;
+      }
+      if (existing) await queue.retryJob(existing.id);
       const jobId =
-        existing ??
+        existing?.id ??
         (await queue.addJob(
           "confirmation",
           {
@@ -271,7 +283,8 @@ export async function sendConfirmations(
           // One that finished without handing its call over sent nothing in this pass.
           () => (bundled ? missOfBundle(outcome, result?.error) : missOfSend(result?.error, true)),
           bundled && outcome.status === "sent" ? outcome.hash : null,
-          { bundled, wentOut: bundled && (accepted || outcome.status === "sent") }
+          // Only a bundle the wallet declined or refused, or that never asked, provably stayed.
+          { bundled, wentOut: bundled && (accepted || !STAYED.has(outcome.status)) }
         );
       }
     }
@@ -292,7 +305,7 @@ export async function sendConfirmations(
         },
       });
       ended(key, result, () => missOfSend(watch.error ?? result?.error, !watch.crossed), txHash, {
-        wentOut: txHash !== null,
+        wentOut: txHash !== null || watch.crossed,
       });
     }
   }

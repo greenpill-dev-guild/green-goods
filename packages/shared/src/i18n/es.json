@@ -10120,7 +10120,7 @@
   "hub.review.confirm.several.label": "Promesas para confirmar juntas",
   "hub.review.confirm.several.notSent": "{count, plural, one {# promesa aún no está confirmada. Sigue marcada para que puedas intentarlo de nuevo.} other {# promesas aún no están confirmadas. Siguen marcadas para que puedas intentarlo de nuevo.}}",
   "hub.review.confirm.several.oneByOne": "No pudieron ir en una sola firma, así que el siguiente intento pide una firma para cada una.",
-  "hub.review.confirm.several.stopped.message": "Se detuvieron antes de enviarse todas. Las promesas que siguen esperando quedan marcadas para que puedas intentarlo de nuevo.",
+  "hub.review.confirm.several.stopped.message": "Las promesas que siguen esperando quedan marcadas para que puedas intentarlo de nuevo.",
   "hub.review.confirm.several.stopped.title": "Confirmaciones detenidas",
   "hub.review.confirm.several.tally": "{count, plural, one {# promesa por confirmar} other {# promesas por confirmar}}",
   "hub.review.confirm.several.title": "{count, plural, one {Confirmar # promesa como cumplida} other {Confirmar # promesas como cumplidas}}"

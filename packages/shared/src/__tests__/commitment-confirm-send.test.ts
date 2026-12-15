@@ -395,6 +395,46 @@ describe("confirming several kept promises", () => {
     expect(job.payload).toMatchObject({ action: "confirm", membershipNotRequired: true });
   });
 
+  it("reads a job that throws after its bundle was accepted as on its way, not unsent", async () => {
+    const setup = setUp();
+    let finished = 0;
+    const queue: JobQueueHandle = {
+      ...setup.queue,
+      processJob: (jobId, options) =>
+        setup.queue.processJob(jobId, options).then((result) => {
+          if (++finished === 2) throw new Error("store unavailable");
+          return result;
+        }),
+    };
+
+    const result = await sendConfirmations({
+      commitments: promises(3),
+      queue,
+      sender: passkey(setup.chain, { listed: ["commitment-confirmations"], lost: true }),
+      owner: STEWARD,
+      chainId: 42161,
+    });
+
+    expect(result.map((row) => [row.status, row.wentOut])).toEqual(Array(3).fill(["later", true]));
+    expect(await setup.store.getJobs({ userAddress: STEWARD })).toHaveLength(3);
+  });
+
+  it("queues afresh, authorized by account, a waiting confirmation the reader now confirms as their own", async () => {
+    const setup = setUp();
+    // Queued from a garden row, so it would wait on that garden's role; nothing was sent.
+    const [waiting] = await send(setup, null, promises(1));
+    expect(waiting?.status).toBe("later");
+
+    const [own] = await send(setup, wallet(setup.chain, { bundles: false }), [
+      { commitmentId: 100n, gardenAddress: OTHER_GARDEN, membershipNotRequired: true },
+    ]);
+
+    expect(own?.status).toBe("confirmed");
+    expect(own?.jobId).not.toBe(waiting?.jobId);
+    const ran = setup.executors.execute.mock.calls.map(([, job]) => job.payload);
+    expect(ran).toEqual([expect.objectContaining({ membershipNotRequired: true })]);
+  });
+
   it("leaves every confirmation queued on this device without a sender", async () => {
     const setup = setUp();
 
