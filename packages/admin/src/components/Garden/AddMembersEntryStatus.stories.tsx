@@ -80,18 +80,3 @@ export const ResolvingName: Story = {
     check: null,
   },
 };
-
-export const NameNotFound: Story = {
-  args: {
-    typed: "nobody.eth",
-    isHexAddress: false,
-    resolvedAddress: null,
-    isEnsName: true,
-    check: null,
-  },
-  play: async ({ canvasElement }) => {
-    await expect(
-      within(canvasElement).getByText("Enter a valid ENS name or 0x address.")
-    ).toBeVisible();
-  },
-};

@@ -31,6 +31,12 @@ export type PublicRouteClass =
   | "passkey_ens_registration"
   | "openfort_recovery"
   | "openfort_recovery_account"
+  | "member_email_account"
+  | "member_email_account_steward"
+  | "member_email_notice"
+  | "member_email_notice_steward"
+  | "member_email_read"
+  | "member_email_read_steward"
   | "webhook_pre"
   | "webhook_post"
   | "messaging_bootstrap"
@@ -95,6 +101,14 @@ export const PUBLIC_RATE_LIMIT_POLICIES = {
   // Email sign-in: a group onboarding on one connection signs in one after another.
   openfort_recovery: { limit: 120, windowMs: 10 * 60 * 1000 },
   openfort_recovery_account: { limit: 20, windowMs: 10 * 60 * 1000 },
+  // Adding by email: each account call may create an Openfort user, so it has the tightest budget.
+  // The `_steward` classes follow the steward's grant across networks after it is verified.
+  member_email_account: { limit: 30, windowMs: 10 * 60 * 1000 },
+  member_email_account_steward: { limit: 30, windowMs: 10 * 60 * 1000 },
+  member_email_notice: { limit: 60, windowMs: 10 * 60 * 1000 },
+  member_email_notice_steward: { limit: 60, windowMs: 10 * 60 * 1000 },
+  member_email_read: { limit: 120, windowMs: 10 * 60 * 1000 },
+  member_email_read_steward: { limit: 120, windowMs: 10 * 60 * 1000 },
   webhook_pre: { limit: 300, windowMs: 60 * 1000 },
   webhook_post: { limit: 300, windowMs: 60 * 1000 },
   // Agent reporting ceremonies: link openers and proofs are per IP; reads and commands per session.

@@ -37,7 +37,7 @@ function creatorsWith(overrides: Partial<GardenCreators> = {}): GardenCreators {
 async function openAddDialogAndType(address: string) {
   const user = userEvent.setup();
   await user.click(screen.getByRole("button", { name: "Add Creator" }));
-  await user.type(screen.getByLabelText(/Ethereum Address or ENS Name/), address);
+  await user.type(screen.getByLabelText(/Ethereum address or ENS name/), address);
   return user;
 }
 
@@ -64,7 +64,7 @@ describe("GardenCreatorsCard", () => {
     await user.click(submitButton());
 
     await waitFor(() => expect(creators.addCreator).toHaveBeenCalledWith(NEW_CREATOR));
-    await waitFor(() => expect(screen.queryByLabelText(/Ethereum Address or ENS Name/)).toBeNull());
+    await waitFor(() => expect(screen.queryByLabelText(/Ethereum address or ENS name/)).toBeNull());
   });
 
   it("never asks the wallet to add someone who can already create gardens", async () => {

@@ -4,7 +4,11 @@ import type { Address } from "@green-goods/shared/types/domain";
 import type { GardenRole } from "@green-goods/shared/utils/blockchain/garden-roles";
 import type { Meta, StoryObj } from "@storybook/react";
 import { expect, fn, userEvent, waitFor, within } from "storybook/test";
-import { withDataRouter, withSeededQueryClient } from "../../../../shared/.storybook/decorators";
+import {
+  withDataRouter,
+  withSeededQueryClient,
+  withWagmi,
+} from "../../../../shared/.storybook/decorators";
 import { AddMembersDialog, type AddMembersDialogProps } from "./AddMembersDialog";
 import type { StagedMember } from "./addMembersEntry";
 
@@ -52,7 +56,7 @@ const listedBatch = {
 const body = () => within(document.body);
 
 async function enter(address: Address) {
-  const input = await body().findByLabelText(/Ethereum Address or ENS Name/);
+  const input = await body().findByLabelText(/Ethereum address or ENS name/);
   await userEvent.clear(input);
   await userEvent.click(input);
   await userEvent.paste(address);
@@ -63,7 +67,7 @@ async function pickRole(role: GardenRole) {
 }
 
 async function stage() {
-  await userEvent.click(await body().findByRole("button", { name: "Add to list" }));
+  await userEvent.click(await body().findByRole("button", { name: "Add to List" }));
 }
 
 /** The dialog fades in from opacity 0, so a field hint is checked once it can be seen. */
@@ -76,6 +80,9 @@ const meta: Meta<typeof AddMembersDialog> = {
   component: AddMembersDialog,
   tags: ["autodocs", "storybook-ci"],
   decorators: [
+    // Adding by email reads the steward's account for their read grant, as the Hub does, and
+    // the Hub always runs inside the wallet provider.
+    withWagmi,
     // The dirty-close guard blocks navigation through `useBlocker`, which only
     // a data router provides.
     withDataRouter("/community/members"),
@@ -199,7 +206,7 @@ export const DuplicateBlocked: Story = {
   play: async () => {
     await enter(ROSA);
     await expectHintShown(/is already a Gardener/);
-    await expect(body().getByRole("button", { name: "Add to list" })).toBeDisabled();
+    await expect(body().getByRole("button", { name: "Add to List" })).toBeDisabled();
   },
 };
 
@@ -209,7 +216,7 @@ export const PromotionHint: Story = {
     await pickRole("steward");
     await enter(ROSA);
     await expectHintShown(/is currently a Gardener/);
-    await expect(body().getByRole("button", { name: "Add to list" })).toBeEnabled();
+    await expect(body().getByRole("button", { name: "Add to List" })).toBeEnabled();
   },
 };
 
@@ -237,6 +244,22 @@ export const AlreadyInList: Story = {
     await expectHintShown(/is already in the list as a Gardener/);
   },
   parameters: { a11y: { test: "todo" } },
+};
+
+/**
+ * With email sign-in on, the field also takes an email: until Add to List sets up the person's
+ * account, the field says what pressing it does, and the email is never an error.
+ */
+export const EmailEntry: Story = {
+  args: { emailEntry: true },
+  play: async () => {
+    const input = await body().findByLabelText(/Email, ENS name or address/);
+    await userEvent.click(input);
+    await userEvent.paste("amara@example.org");
+    await expectHintShown(/Add to List sets up their account/);
+    await expect(input).toHaveAttribute("aria-invalid", "false");
+    await expect(body().getByRole("button", { name: "Add to List" })).toBeEnabled();
+  },
 };
 
 /** The Manage Roles path: opened for Rosa, the field starts with her. */

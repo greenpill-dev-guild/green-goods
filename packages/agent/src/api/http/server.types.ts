@@ -32,6 +32,10 @@ import type { GardenJoinRequestCountGrants } from "../../services/garden-join-re
 import type { GardenJoinRequestChainReader } from "../../services/garden-join-requests-chain";
 import type { PasskeyDirectory } from "../../services/passkey-directory";
 import type { OpenfortRecovery } from "../../services/openfort-recovery";
+import type { MemberEmailStore } from "../../services/db/member-emails";
+import type { MemberEmailAccounts } from "../../services/member-email-accounts";
+import type { MemberEmailNoticeSender } from "../../services/member-email-notice";
+import type { GardenRoleChainReader } from "../../services/garden-roles-chain";
 import type { MessagingRouteDeps } from "../routes/messaging";
 import type { VoucherAwardService } from "../../services/voucher-awards";
 import type { ServiceIssuerDeskService } from "../../services/service-issuer-desk";
@@ -119,6 +123,20 @@ export interface ServerDeps {
   passkeyDirectory?: PasskeyDirectory;
   /** Mints Shield sessions for email accounts; absent unless all four keys are set. */
   openfortRecovery?: OpenfortRecovery;
+  /**
+   * Adding a member by email. The routes also need the join-request chain id, steward grants and
+   * chain reader, and answer `provider_unavailable` while any of their pieces is missing.
+   */
+  memberEmailStore?: MemberEmailStore;
+  /** Openfort accounts for emails; absent unless its four keys are set. */
+  memberEmailAccounts?: MemberEmailAccounts;
+  memberEmailChainReader?: GardenRoleChainReader;
+  /** Absent without RESEND_API_KEY and MEMBER_NOTICE_FROM. */
+  memberEmailNotices?: MemberEmailNoticeSender;
+  /** Defaults to 24 hours; zero disables the link sweep. */
+  memberEmailSweepIntervalMs?: number;
+  /** Waits before a notice reads the role again; defaults to 1 and 2 seconds. */
+  memberEmailRoleRetryDelaysMs?: readonly number[];
   now?: () => number;
   /** Browser ceremony API for agent reporting; absent unless reporting is configured. */
   messaging?: MessagingRouteDeps;
