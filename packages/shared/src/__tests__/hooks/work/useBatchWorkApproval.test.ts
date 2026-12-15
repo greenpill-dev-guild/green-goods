@@ -30,7 +30,10 @@ import { onWalletReconnectAsk, refuseWithoutWallet } from "../../../modules/auth
 import { track } from "../../../modules/app/posthog";
 
 const { auth, chainState, sending, toasts, listing } = vi.hoisted(() => ({
-  auth: { primaryAddress: null as string | null, passkeyAccountProfile: "kernel-0.3.1-legacy" },
+  auth: {
+    primaryAddress: null as string | null,
+    passkeyAccountProfile: "kernel-0.3.1-legacy" as string | null,
+  },
   chainState: {
     decided: new Set<string>(),
     logs: [] as Partial<Log>[],
@@ -188,6 +191,7 @@ describe("useBatchWorkApproval", () => {
     vi.clearAllMocks();
     listing.enabled = true;
     listing.walletProfile = "contract-call";
+    auth.passkeyAccountProfile = "kernel-0.3.1-legacy";
     chainState.decided = new Set();
     chainState.logs = [];
     chainState.attestations = new Map();
@@ -222,6 +226,17 @@ describe("useBatchWorkApproval", () => {
 
     expect(result.current.available).toBe(true);
     expect(result.current.signaturesFor(6)).toBe(2);
+  });
+
+  it("is available for an email sign-in, whose sender names the account its session can't", () => {
+    // An email session has no passkey profile; its sender reports "passkey" and the email account.
+    auth.passkeyAccountProfile = null;
+    const unnamed = setup();
+    expect(unnamed.render().result.current.available).toBe(false);
+
+    const { render } = setup();
+    Object.assign(sending.sender as object, { accountProfile: "kernel-0.3.3-email" });
+    expect(render().result.current.available).toBe(true);
   });
 
   it("isn't available while nothing is listed", () => {

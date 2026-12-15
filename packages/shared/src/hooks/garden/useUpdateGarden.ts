@@ -22,6 +22,7 @@ import {
 } from "../../modules/garden/settings-batch";
 import { updateGarden } from "../../modules/garden/update-garden-command";
 import { isBatchEnabled } from "../../modules/transactions/batch-enablement";
+import { batchRailOf, senderAccountProfile } from "../../modules/transactions/batch-account";
 import { createMutationErrorHandler } from "../../utils/errors/mutation-error-handler";
 import { useUser } from "../auth/useUser";
 import { useCurrentChain } from "../blockchain/useChainConfig";
@@ -314,9 +315,9 @@ export function useGardenSettingsBatch(gardenAddress: Address) {
   });
 
   const batches = sender?.batches;
-  const rail =
-    sender?.authMode === "passkey" || sender?.authMode === "wallet" ? sender.authMode : null;
-  const profile = rail === "wallet" ? "eip-5792" : passkeyAccountProfile;
+  const rail = batchRailOf(sender?.authMode);
+  const profile =
+    rail === "wallet" ? "eip-5792" : senderAccountProfile(sender, passkeyAccountProfile);
   const listed = Boolean(
     batches &&
       account &&
