@@ -2,7 +2,7 @@ import { AbiCoder, getAddress, getCreateAddress, Interface, keccak256, toBeHex, 
 import { describe, expect, it } from "vitest";
 import accessManaged from "../../config/source-upgrade-pooling-work-cap.json";
 import draft from "../../config/source-upgrade-release.json";
-import { accessManagedSection, sourceExecutedSafeCall } from "./source-upgrade-access-managed";
+import { accessManagedSection, assertLiveSafeAuthority, sourceExecutedSafeCall } from "./source-upgrade-access-managed";
 import {
   SOURCE_ACCESS_MANAGER,
   SOURCE_PROXY_UPGRADE,
@@ -265,6 +265,23 @@ describe("access-managed Pooling source upgrade plan", () => {
     expect(() =>
       sourceExecutedSafeCall(section.safe, section.schedule, 9, 10, [log(at9.safeTransactionHash, "ExecutionFailure")]),
     ).toThrow("failed");
+  });
+
+  it("lets the Safe's members rotate while keeping its code, guards and two-signature floor", () => {
+    const pins = { runtimeHash: toBeHex(1, 32), singleton: address(2), singletonRuntimeHash: toBeHex(3, 32) };
+    const safe = {
+      ...pins,
+      owners: [address(31), address(32), address(33)],
+      threshold: 2,
+      nonce: 70,
+      guard: ZeroAddress,
+      moduleGuard: ZeroAddress,
+      modules: [],
+    };
+    assertLiveSafeAuthority(safe, pins);
+    expect(() => assertLiveSafeAuthority({ ...safe, threshold: 1 }, pins)).toThrow("two signatures");
+    expect(() => assertLiveSafeAuthority({ ...safe, guard: address(9) }, pins)).toThrow("guard");
+    expect(() => assertLiveSafeAuthority({ ...safe, singleton: address(8) }, pins)).toThrow("singleton");
   });
 
   it("keeps an access-managed release's CREATE journal apart from the shared paused one", () => {

@@ -6,7 +6,9 @@ import { releaseJsonPath } from "./release-inputs";
 import {
   accessManagedSection,
   assertAccessManagedPooling,
+  assertLiveSafeAuthority,
   assertSourceAccessManager,
+  SOURCE_LINKED_WORK_CAP,
   verifyAccessManagedBoundaryReceipt,
 } from "./source-upgrade-access-managed";
 import {
@@ -20,7 +22,6 @@ import { createSourceExecutionStore, sourceExecutionFiles } from "./source-upgra
 import type { SourceExecutionContext } from "./source-upgrade-execution-types";
 import { createSourceUpgradeReadback } from "./source-upgrade-readback";
 import { SOURCE_IMPLEMENTATION_SLOT, SOURCE_UPGRADE_TARGETS, type SourceUpgradePlan } from "./source-upgrade-release";
-import { assertSourceSafeAuthority } from "./source-upgrade-safe-execution";
 import { voucherDigest } from "./voucher-release";
 
 type Boundary = "schedule" | "execute";
@@ -140,7 +141,7 @@ export async function runAccessManagedSafeOperator(input: Input) {
     );
   }
   const safe = await port.getSafeState(at);
-  assertSourceSafeAuthority(safe, m.authority, c.envelope.safePins);
+  assertLiveSafeAuthority(safe, c.envelope.safePins);
   await assertSourceAccessManager(provider, m, at);
   const scheduledAt = Number(
     SOURCE_ACCESS_MANAGER.decodeFunctionResult(
@@ -264,6 +265,30 @@ export async function runAccessManagedSafeOperator(input: Input) {
     installedRuntime,
     safePins: c.envelope.safePins,
   });
+  if (boundary === "execute") {
+    // The receipt proves what the execute did; the re-pin needs the upgrade to still be in place now.
+    const current = await provider.getBlock("latest");
+    check(current?.hash, "needs a canonical head");
+    const state = await port.getProxyState("pooling", current.number);
+    same(state.implementation, section.implementation, "current implementation");
+    check(state.paused === false, "Pooling is paused now");
+    same(state.owner, section.accessManager, "current Pooling owner");
+    same(
+      keccak256(await provider.getCode(section.implementation, current.number)),
+      installedRuntime,
+      "current runtime",
+    );
+    const cap = abi.decodeFunctionResult(
+      "MAX_LINKED_WORKS_PER_COMMITMENT",
+      await provider.call({
+        to: section.proxy,
+        data: abi.encodeFunctionData("MAX_LINKED_WORKS_PER_COMMITMENT"),
+        blockTag: current.number,
+      }),
+    )[0];
+    same(cap, SOURCE_LINKED_WORK_CAP, "current linked-work cap");
+    same((await provider.getBlock(current.number))?.hash, current.hash, "current head changed during adoption");
+  }
   const adoption = {
     schemaVersion: 1,
     kind: "ACCESS_MANAGED_SOURCE_SAFE_ADOPTION",

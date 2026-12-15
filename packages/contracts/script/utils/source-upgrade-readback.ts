@@ -71,8 +71,14 @@ function assertSafe(
 ) {
   for (const key of ["runtimeHash", "singleton", "singletonRuntimeHash"] as const)
     equal(state[key], pins[key], `Safe ${key}`);
-  same(state.owners, manifest.authority.owners.map(getAddress), "Safe owners");
-  equal(state.threshold, manifest.authority.threshold, "Safe threshold");
+  // A live release lets Safe membership rotate; a paused one pins the original owners.
+  if (atLeast) {
+    if (state.threshold < 2 || state.owners.length < state.threshold)
+      throw new Error("Source readback Safe threshold mismatch");
+  } else {
+    same(state.owners, manifest.authority.owners.map(getAddress), "Safe owners");
+    equal(state.threshold, manifest.authority.threshold, "Safe threshold");
+  }
   if (atLeast) {
     if (state.nonce < nonce) throw new Error("Source readback Safe nonce mismatch");
   } else equal(state.nonce, nonce, "Safe nonce");

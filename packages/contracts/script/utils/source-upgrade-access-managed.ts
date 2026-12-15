@@ -20,7 +20,7 @@ import {
   type SourceSafeCall,
   sourceAccessManagedWindow,
 } from "./source-upgrade-access-manager";
-import type { SourceSafePins } from "./source-upgrade-execution-types";
+import type { SourceSafePins, SourceSafeState } from "./source-upgrade-execution-types";
 import { sourceUpgradeStateReaders } from "./source-upgrade-readback";
 import {
   SOURCE_IMPLEMENTATION_SLOT,
@@ -32,7 +32,6 @@ import {
 } from "./source-upgrade-release";
 import { materializeSourceUpgradeRuntimes, type SourceUpgradeCompilerJobs } from "./source-upgrade-runtime";
 import {
-  assertSourceSafeAuthority,
   assertSourceSafeSuccess,
   SOURCE_SAFE_EXECUTION,
   sourceSafeExecutionEvents,
@@ -335,6 +334,21 @@ function safeBoundaries(provider: JsonRpcProvider, safe: string, owners: string[
   };
 }
 
+/**
+ * The Safe that holds the upgrade role, as a live release checks it: the pinned Safe code, no guard
+ * or module, and a threshold of at least two. Owner membership is operational and may rotate while
+ * the schedule waits; the AccessManager role, checked separately, is what authorizes the upgrade.
+ */
+export function assertLiveSafeAuthority(state: SourceSafeState, pins?: SourceSafePins) {
+  if (pins)
+    for (const key of ["runtimeHash", "singleton", "singletonRuntimeHash"] as const)
+      same(state[key], pins[key], `Safe ${key}`);
+  check(state.threshold >= 2 && state.owners.length >= state.threshold, "Safe needs at least two signatures");
+  same(state.guard, ZeroAddress, "Safe guard");
+  same(state.moduleGuard, ZeroAddress, "Safe module guard");
+  check(state.modules.length === 0, "Safe has modules");
+}
+
 /** Counter growth one Arbitrum block of ordinary Pooling traffic can explain; a shifted slot would not fit. */
 const SOURCE_BLOCK_COUNTER_GROWTH = 32n;
 
@@ -394,11 +408,7 @@ export async function verifyAccessManagedBoundaryReceipt(input: {
   const before = await readers.getSafeState(block - 1);
   const after = await readers.getSafeState(block);
   const executed = sourceExecutedSafeCall(section.safe, section[boundary], before.nonce, after.nonce, logs(receipt));
-  if (input.safePins) assertSourceSafeAuthority(after, m.authority, input.safePins);
-  else {
-    same(voucherDigest(after.owners), voucherDigest(m.authority.owners.map(getAddress)), "Safe owners");
-    same(after.threshold, m.authority.threshold, "Safe threshold");
-  }
+  assertLiveSafeAuthority(after, input.safePins);
   await assertSourceAccessManager(provider, m, block);
   const events = receipt.logs
     .filter((log) => log.address.toLowerCase() === section.accessManager.toLowerCase())
@@ -494,11 +504,7 @@ export async function simulateAccessManagedSourceUpgrade(
     const readers = sourceUpgradeStateReaders({ provider, manifest: m, abis: { pooling: abi } });
     const forkHead = (await provider.getBlock("latest"))!;
     const safe = await readers.getSafeState(forkHead.number);
-    if (safePins) assertSourceSafeAuthority(safe, m.authority, safePins);
-    else {
-      same(voucherDigest(safe.owners), voucherDigest(m.authority.owners.map(getAddress)), "Safe owners");
-      same(safe.threshold, m.authority.threshold, "Safe threshold");
-    }
+    assertLiveSafeAuthority(safe, safePins);
     // The Safe may move between the manifest's observation and signing; the SafeTx rebinds to it.
     check(safe.nonce >= m.authority.nonce!, "Safe nonce went backwards");
     await assertSourceAccessManager(provider, m);
