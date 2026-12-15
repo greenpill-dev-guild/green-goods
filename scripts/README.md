@@ -221,7 +221,8 @@ A manifest that pins `authority.accessManager`, such as
 `config/source-upgrade-pooling-work-cap.json`, plans a Pooling-only upgrade through the AccessManager
 that owns the proxy; pass it with `--manifest` on every mode. Its `pooling.libraries` pins the live
 libraries, and the plan deploys only those whose exact runtime changed, then the implementation.
-Nothing pauses. The deployer's CREATEs use `prepare-execution` and `broadcast-creates` as above. The
+Nothing pauses. The deployer's CREATEs use `prepare-execution` and `broadcast-creates` as above, with
+a journal named by release, so the shared paused journal neither blocks nor absorbs them. The
 Safe then signs two direct calls to the AccessManager: `schedule(proxy, upgradeTo(new), 0)`, and once
 the role's delay has passed and before the schedule expires, `execute(proxy, upgradeTo(new))`.
 `--mode simulate` and `--mode simulate-safe-batch` rehearse both on an owned fork, the second through

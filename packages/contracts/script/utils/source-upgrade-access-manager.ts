@@ -20,6 +20,9 @@ export const SOURCE_ACCESS_MANAGER = new Interface([
   "function canCall(address caller,address target,bytes4 selector) view returns(bool immediate,uint32 delay)",
   "event OperationScheduled(bytes32 indexed operationId,uint32 indexed nonce,uint48 schedule,address caller,address target,bytes data)",
   "event OperationExecuted(bytes32 indexed operationId,uint32 indexed nonce)",
+  "error AccessManagerNotScheduled(bytes32 operationId)",
+  "error AccessManagerNotReady(bytes32 operationId)",
+  "error AccessManagerExpired(bytes32 operationId)",
 ]);
 export const SOURCE_PROXY_UPGRADE = new Interface([
   "function upgradeTo(address newImplementation)",
@@ -160,6 +163,18 @@ export function buildSourceAccessManagedUpgrade(input: {
 /** The same call at another Safe nonce: the only field a signer's SafeTx may move between plan and export. */
 export function rebindSourceSafeCall(safe: string, call: SourceSafeCall, safeNonce: number) {
   return sourceSafeCall(safe, call.to, call.data, safeNonce);
+}
+
+/**
+ * Which Safe boundary is due. `getSchedule` reads 0 once a schedule expires, so an expired schedule
+ * reads as none and the schedule boundary is due again, which the AccessManager allows.
+ */
+export function sourceAccessManagedBoundaryDue(scheduledAt: number, now: number, expirySeconds: number) {
+  if (scheduledAt === 0) return { boundary: "schedule" as const };
+  const window = sourceAccessManagedWindow(scheduledAt, expirySeconds);
+  if (now < window.earliestExecuteAt) return { boundary: "wait" as const, window };
+  if (now > window.latestExecuteAt) throw new Error("AccessManager reported an expired schedule as live");
+  return { boundary: "execute" as const, window };
 }
 
 /** The execute window the AccessManager enforces: ready at the scheduled time, expired `expiration` seconds later. */

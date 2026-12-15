@@ -163,6 +163,7 @@ async function main() {
       directory,
       options,
       `.generated/source-upgrades/${plan.releaseId}.plan.json`,
+      plan,
     );
     writeReleaseJsonAtomic(output, plan);
     console.log(
@@ -226,6 +227,7 @@ async function main() {
       directory,
       options,
       `.generated/source-upgrades/${plan.releaseId}.${values["draft-safe-batch"] ? "safe-batch.draft" : "safe-batch.simulation"}.json`,
+      plan,
     );
     if (
       output !==
@@ -286,6 +288,7 @@ async function main() {
     directory,
     options,
     `.generated/source-upgrades/${plan.releaseId}.simulation.json`,
+    plan,
   );
   writeReleaseJsonAtomic(output, { releaseId: manifest.releaseId, ...result });
   console.log(

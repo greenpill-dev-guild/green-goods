@@ -1,13 +1,22 @@
-import { AbiCoder, getAddress, getCreateAddress, keccak256, toBeHex, TypedDataEncoder, ZeroAddress } from "ethers";
+import { AbiCoder, getAddress, getCreateAddress, Interface, keccak256, toBeHex, ZeroAddress } from "ethers";
 import { describe, expect, it } from "vitest";
 import accessManaged from "../../config/source-upgrade-pooling-work-cap.json";
 import draft from "../../config/source-upgrade-release.json";
+import { accessManagedSection } from "./source-upgrade-access-managed";
+import { sourceExecutedSafeCall } from "./source-upgrade-access-managed-operator";
 import {
   SOURCE_ACCESS_MANAGER,
   SOURCE_PROXY_UPGRADE,
+  sourceAccessManagedBoundaryDue,
   sourceAccessManagedWindow,
   sourceSafeCall,
 } from "./source-upgrade-access-manager";
+import {
+  SOURCE_EXECUTION_FILE_NAME,
+  SOURCE_EXECUTION_FILES,
+  sourceExecutionFiles,
+} from "./source-upgrade-execution-store";
+import { linkBytecode, materializeLibraryRuntime } from "./release-manifest";
 import {
   buildSourceUpgradePlan,
   inspectSourceUpgradeManifest,
@@ -118,8 +127,22 @@ describe("access-managed Pooling source upgrade plan", () => {
     };
     a[ROOT].bytecode.object = `0x${"00".repeat(70)}`;
     const m = manifest(a);
-    // DependentLib's live runtime links the old ChangedLib, so it cannot be reused after that redeploy.
-    m.pooling.libraries[DEPENDENT] = { address: address(203), runtimeCodeHash: toBeHex(8, 32) };
+    // DependentLib's live code is exactly this build linked to the live ChangedLib (202). It is reused
+    // while ChangedLib is, and must redeploy once ChangedLib does, because its link then moves.
+    const dependent = a[DEPENDENT].deployedBytecode;
+    m.pooling.libraries[DEPENDENT] = {
+      address: address(203),
+      runtimeCodeHash: keccak256(
+        materializeLibraryRuntime(
+          linkBytecode(dependent.object, dependent.linkReferences, { [CHANGED]: address(202) }),
+          dependent.immutableReferences,
+          address(203),
+        ),
+      ),
+    };
+    const unchanged = structuredClone(m);
+    unchanged.pooling.libraries[CHANGED].runtimeCodeHash = liveRuntimeHash(a[CHANGED], address(202));
+    expect(buildSourceUpgradePlan(unchanged, a, commit).deployments.map((d) => d.key)).toEqual([ROOT]);
     const plan = buildSourceUpgradePlan(m, a, commit);
     expect(plan.kind).toBe("ACCESS_MANAGED_SOURCE_UPGRADE");
     expect(plan.reusedLibraries).toEqual([
@@ -178,45 +201,70 @@ describe("access-managed Pooling source upgrade plan", () => {
     for (const [call, nonce] of [
       [section.schedule, 7],
       [section.execute, 8],
-    ] as const) {
-      expect(call).toMatchObject({
-        to: section.accessManager,
-        value: "0",
-        operation: 0,
-        safeNonce: nonce,
-      });
-      expect(call.safeTransactionHash).toBe(
-        TypedDataEncoder.hash(
-          { chainId: 42161, verifyingContract: section.safe },
-          {
-            SafeTx: [
-              { name: "to", type: "address" },
-              { name: "value", type: "uint256" },
-              { name: "data", type: "bytes" },
-              { name: "operation", type: "uint8" },
-              { name: "safeTxGas", type: "uint256" },
-              { name: "baseGas", type: "uint256" },
-              { name: "gasPrice", type: "uint256" },
-              { name: "gasToken", type: "address" },
-              { name: "refundReceiver", type: "address" },
-              { name: "nonce", type: "uint256" },
-            ],
-          },
-          { ...call, value: 0, safeTxGas: 0, baseGas: 0, gasPrice: 0, nonce },
-        ),
-      );
-    }
-    expect(sourceSafeCall(section.safe, section.execute.to, section.execute.data, 9).safeTransactionHash).not.toBe(
-      section.execute.safeTransactionHash,
+    ] as const)
+      expect(call).toMatchObject({ to: section.accessManager, value: "0", operation: 0, safeNonce: nonce });
+  });
+
+  it("derives the SafeTx hashes the live Safe computed for the planned 500-work boundaries", () => {
+    // Read from the Green Goods Safe's own getTransactionHash on an Arbitrum fork (block 533459976)
+    // for the committed manifest's plan: implementation 0x6e3B…d8bb, Safe nonces 65 and 66.
+    const safe = accessManaged.authority.address;
+    const upgrade = SOURCE_PROXY_UPGRADE.encodeFunctionData("upgradeTo", [
+      "0x6e3B041560C7348318d549c779f35Cd7c936d8bb",
+    ]);
+    const to = accessManaged.authority.accessManager.address;
+    const proxy = accessManaged.pooling.proxy;
+    expect(
+      sourceSafeCall(safe, to, SOURCE_ACCESS_MANAGER.encodeFunctionData("schedule", [proxy, upgrade, 0]), 65)
+        .safeTransactionHash,
+    ).toBe("0x558ad2d11642fb72aa9e0f21ad05cf3b733b0cb32db81849a7fd12eb5c1eb41e");
+    const execute = SOURCE_ACCESS_MANAGER.encodeFunctionData("execute", [proxy, upgrade]);
+    expect(sourceSafeCall(safe, to, execute, 66).safeTransactionHash).toBe(
+      "0x706cf061c4ca6e89c82fd84e825dafa1262f6e90bb51958ed8ac73201da5846b",
     );
   });
 
-  it("names the AccessManager's exact execute window", () => {
+  it("names the AccessManager's exact execute window and the boundary due at each time", () => {
     expect(sourceAccessManagedWindow(1_000, 604_800)).toMatchObject({
       earliestExecuteAt: 1_000,
       latestExecuteAt: 605_799,
     });
     expect(() => sourceAccessManagedWindow(0, 604_800)).toThrow("schedule");
+    expect(sourceAccessManagedBoundaryDue(0, 5_000, 604_800).boundary).toBe("schedule");
+    expect(sourceAccessManagedBoundaryDue(1_000, 999, 604_800).boundary).toBe("wait");
+    expect(sourceAccessManagedBoundaryDue(1_000, 1_000, 604_800).boundary).toBe("execute");
+    expect(sourceAccessManagedBoundaryDue(1_000, 605_799, 604_800).boundary).toBe("execute");
+    // getSchedule reads 0 once a schedule expires, so a live one past its window is a broken read.
+    expect(() => sourceAccessManagedBoundaryDue(1_000, 605_800, 604_800)).toThrow("expired");
+  });
+
+  it("adopts the boundary at whichever nonce the Safe consumed, and only that boundary", () => {
+    const section = buildSourceUpgradePlan(manifest(), artifacts(), commit).accessManaged!;
+    const success = new Interface(["event ExecutionSuccess(bytes32 indexed txHash,uint256 payment)"]);
+    const log = (hash: string) => ({
+      address: section.safe,
+      ...success.encodeEventLog("ExecutionSuccess", [hash, 0]),
+    });
+    // Signed at 9 though exported at 7: the Safe app picked the nonce after two queued transactions.
+    const at9 = sourceSafeCall(section.safe, section.schedule.to, section.schedule.data, 9);
+    expect(sourceExecutedSafeCall(section.safe, section.schedule, 9, 10, [log(at9.safeTransactionHash)])).toEqual(at9);
+    expect(() => sourceExecutedSafeCall(section.safe, section.schedule, 8, 9, [log(at9.safeTransactionHash)])).toThrow(
+      "no nonce",
+    );
+    expect(() => sourceExecutedSafeCall(section.safe, section.execute, 9, 10, [log(at9.safeTransactionHash)])).toThrow(
+      "no nonce",
+    );
+    expect(() => sourceExecutedSafeCall(section.safe, section.schedule, 9, 9, [])).toThrow("consumed no Safe nonce");
+  });
+
+  it("keeps an access-managed release's CREATE journal apart from the shared paused one", () => {
+    const paused = { kind: "PAUSED_EXISTING_SOURCE_UPGRADES" as const, releaseId: "voucher-source-upgrades" };
+    expect(sourceExecutionFiles(paused)).toBe(SOURCE_EXECUTION_FILES);
+    const files = sourceExecutionFiles({ kind: "ACCESS_MANAGED_SOURCE_UPGRADE", releaseId: accessManaged.releaseId });
+    expect(files.journal).toBe("42161-pooling-linked-work-cap-500-source-upgrade-execution.json");
+    for (const name of [...Object.values(files), ...Object.values(SOURCE_EXECUTION_FILES)])
+      expect(SOURCE_EXECUTION_FILE_NAME.test(name)).toBe(true);
+    expect(SOURCE_EXECUTION_FILE_NAME.test("pooling-linked-work-cap-500.safe-schedule.json")).toBe(false);
   });
 
   it.each([
@@ -267,6 +315,10 @@ describe("access-managed Pooling source upgrade plan", () => {
     expect(Object.keys(plan)).not.toContain("reusedLibraries");
     expect(Object.keys(plan)).not.toContain("accessManaged");
     expect(plan.kind).toBe("PAUSED_EXISTING_SOURCE_UPGRADES");
+    // No access-managed rehearsal or Safe export may run a paused plan.
+    expect(() => accessManagedSection(plan)).toThrow("requires an access-managed plan");
+    const managed = buildSourceUpgradePlan(manifest(), artifacts(), commit);
+    expect(accessManagedSection(managed)).toBe(managed.accessManaged);
   });
 });
 
@@ -292,8 +344,12 @@ describe("live Pooling state preservation", () => {
   ];
   const snapshot = (overrides: Record<string, string> = {}) =>
     Object.fromEntries(keys.map((key) => [key, overrides[key] ?? toBeHex(4, 32)]));
-  it("lets counters grow while configuration stays exact", () => {
+  it("lets counters grow while configuration stays exact, within a bound when one is given", () => {
     assertLiveSourceStatePreserved(snapshot({ nextCommitmentId: toBeHex(9, 32) }), snapshot(), "pooling");
+    assertLiveSourceStatePreserved(snapshot({ nextCommitmentId: toBeHex(36, 32) }), snapshot(), "pooling", 32n);
+    expect(() =>
+      assertLiveSourceStatePreserved(snapshot({ nextCommitmentId: toBeHex(37, 32) }), snapshot(), "pooling", 32n),
+    ).toThrow("one block");
   });
   it.each([
     ["a counter went backwards", { nextCommitmentId: toBeHex(3, 32) }],

@@ -16,7 +16,12 @@ import type {
   SourceSafePins,
   SourceExecutionBoundary,
 } from "./source-upgrade-execution-types";
-import { createSourceExecutionStore, SOURCE_EXECUTION_FILES } from "./source-upgrade-execution-store";
+import {
+  createSourceExecutionStore,
+  SOURCE_EXECUTION_FILE_NAME,
+  SOURCE_EXECUTION_FILES,
+  sourceExecutionFiles,
+} from "./source-upgrade-execution-store";
 import { prepareSourceUpgradeExecution } from "./source-upgrade-prepare";
 import { createSourceUpgradeReadback } from "./source-upgrade-readback";
 import {
@@ -59,16 +64,24 @@ function required(options: Options, key: string) {
 function loadJson(root: string, file: string): unknown {
   return JSON.parse(readFileSync(releaseJsonPath(root, file), "utf8"));
 }
-export function sourceUpgradeOutputPath(root: string, options: Options, fallback: string) {
+/** `plan` selects whose journal blocks replanning; without one, the shared paused journal does. */
+export function sourceUpgradeOutputPath(
+  root: string,
+  options: Options,
+  fallback: string,
+  plan?: Pick<SourceUpgradePlan, "kind" | "releaseId">,
+) {
   const output = releaseJsonPath(root, typeof options.output === "string" ? options.output : fallback);
-  if (Object.values(SOURCE_EXECUTION_FILES).some((file) => path.basename(output).toLowerCase() === file))
+  if (SOURCE_EXECUTION_FILE_NAME.test(path.basename(output).toLowerCase()))
     throw new Error("Source output cannot overwrite the shared journal or execution locks");
   for (const key of ["plan", "rehearsal", "envelope", "signature-one", "signature-two", "typed-data"])
     if (typeof options[key] === "string" && output.toLowerCase() === releaseJsonPath(root, options[key]).toLowerCase())
       throw new Error("Source output cannot overwrite its reviewed input");
   if (
     ["plan", "simulate", "prepare-execution"].includes(String(options.mode)) &&
-    Object.values(SOURCE_EXECUTION_FILES).some((file) => existsSync(releaseJsonPath(root, path.join(root, file))))
+    Object.values(plan ? sourceExecutionFiles(plan) : SOURCE_EXECUTION_FILES).some((file) =>
+      existsSync(releaseJsonPath(root, path.join(root, file))),
+    )
   )
     throw new Error("Source preparation cannot replace reviewed inputs after the shared journal or lock exists");
   return output;
@@ -171,6 +184,7 @@ export async function runSourceUpgradeOperator(input: Loaded) {
         directory,
         o,
         `.generated/source-upgrades/${plan.releaseId}.execution.json`,
+        plan,
       );
       writeReleaseJsonAtomic(output, result.envelope);
       return {

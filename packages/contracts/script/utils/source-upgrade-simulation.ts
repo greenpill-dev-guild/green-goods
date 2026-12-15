@@ -78,6 +78,7 @@ export function assertLiveSourceStatePreserved(
   current: Record<string, string>,
   baseline: Record<string, string>,
   target: SourceTarget,
+  maximumGrowth?: bigint,
 ) {
   const keys = PRESERVED[target];
   if (
@@ -89,6 +90,8 @@ export function assertLiveSourceStatePreserved(
     if (!LIVE_COUNTERS[target].includes(key)) equal(current[key], baseline[key], `${target} ${key}`);
     else if (BigInt(current[key]) < BigInt(baseline[key]))
       throw new Error(`Source upgrade ${target} ${key} went backwards`);
+    else if (maximumGrowth !== undefined && BigInt(current[key]) - BigInt(baseline[key]) > maximumGrowth)
+      throw new Error(`Source upgrade ${target} ${key} grew past one block's traffic`);
   }
 }
 function equal(actual: unknown, expected: unknown, label: string) {
@@ -106,6 +109,18 @@ export async function snapshotSourceUpgradeState(
   const rows: Record<string, string> = {};
   for (const name of PRESERVED[target])
     rows[name] = await provider.call({ to: proxy, data: abi.encodeFunctionData(name, []), blockTag });
+  return rows;
+}
+/** The voucher peers a live Pooling is bound to; an upgrade must carry them over unchanged. */
+export async function readSourcePeerPins(
+  provider: Pick<JsonRpcProvider, "call">,
+  proxy: string,
+  abi: Interface,
+  blockTag?: BlockTag,
+) {
+  const rows: Record<string, string> = {};
+  for (const name of ["voucherServiceSetupModule", "serviceOfferProtocolVersion", "voucherAcceptanceProtocolVersion"])
+    rows[name] = (await provider.call({ to: proxy, data: abi.encodeFunctionData(name, []), blockTag })).toLowerCase();
   return rows;
 }
 /** Every mutation targets this process's owned loopback; upstream receives read-only fork requests. */

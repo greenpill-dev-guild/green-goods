@@ -36,7 +36,7 @@ import {
   assertSourceSafeSuccess,
   SOURCE_SAFE_EXECUTION,
 } from "./source-upgrade-safe-execution";
-import { snapshotSourceUpgradeState } from "./source-upgrade-simulation";
+import { readSourcePeerPins, snapshotSourceUpgradeState } from "./source-upgrade-simulation";
 import { voucherDigest } from "./voucher-release";
 
 /** The pilot's season goal: one promise of 120 buckets, three times the live build's 40-work cap. */
@@ -235,14 +235,22 @@ async function mineAt(provider: JsonRpcProvider, timestamp: number) {
   await provider.send("evm_setNextBlockTimestamp", [toQuantity(timestamp)]);
   await provider.send("evm_mine", []);
 }
-async function reverts(provider: JsonRpcProvider, from: string, to: string, data: string) {
+/** The custom error a call reverts with, decoded by `abi`, or undefined when the call succeeds. */
+async function refusal(provider: JsonRpcProvider, from: string, to: string, data: string, abi: Interface) {
   try {
     await provider.call({ from, to, data });
-    return false;
-  } catch {
-    return true;
+    return undefined;
+  } catch (error) {
+    const reason = error as { data?: unknown; info?: { error?: { data?: unknown } } };
+    const revert = [reason.data, reason.info?.error?.data].find((value) => typeof value === "string" && value !== "0x");
+    // Anything else, a transport error included, is not the refusal the rehearsal must prove.
+    if (typeof revert !== "string") throw error;
+    const parsed = abi.parseError(revert);
+    if (!parsed) throw error;
+    return parsed;
   }
 }
+const LINKED_WORK_LIMIT = new Interface(["error TooManyLinkedWorks(uint256 requested,uint256 max)"]);
 function logs(receipt: TransactionReceipt) {
   return receipt.logs.map((log) => ({
     address: log.address,
@@ -365,6 +373,15 @@ export async function simulateAccessManagedSourceUpgrade(
     check(safe.nonce >= m.authority.nonce!, "Safe nonce went backwards");
     await assertSourceAccessManager(provider, m);
     const baseline = await assertAccessManagedPooling(provider, m, abi);
+    // Negative control: the live build must refuse the same 120-work promise the upgrade must admit.
+    const source = await findLiveCreator(provider, m.pooling.proxy, abi);
+    const creation = abi.encodeFunctionData("createCommitment", [
+      linkedWorkPromise(source, `${plan.releaseId}:linked-work-cap`),
+    ]);
+    const refusedBefore = await refusal(provider, source.creator, m.pooling.proxy, creation, LINKED_WORK_LIMIT);
+    check(refusedBefore?.name === "TooManyLinkedWorks", "live build did not refuse a 120-work promise for its size");
+    same(refusedBefore.args[0], SOURCE_LINKED_WORK_REHEARSAL, "refused requirement");
+    same(refusedBefore.args[1], baseline.linkedWorkCap, "live linked-work cap");
     same(
       (await read(provider, manager, SOURCE_ACCESS_MANAGER, "getSchedule", [section.operationId]))[0],
       0,
@@ -425,7 +442,12 @@ export async function simulateAccessManagedSourceUpgrade(
     );
     await asSafe.approve(execute);
     const directExecute = SOURCE_ACCESS_MANAGER.encodeFunctionData("execute", [section.proxy, section.upgradeData]);
-    check(await reverts(provider, m.authority.address, manager, directExecute), "execute did not wait for the delay");
+    const refused = async (name: string, label: string) =>
+      check(
+        (await refusal(provider, m.authority.address, manager, directExecute, SOURCE_ACCESS_MANAGER))?.name === name,
+        label,
+      );
+    await refused("AccessManagerNotReady", "execute did not wait for the delay");
     let earlySafeAttempt: string | undefined;
     if (path === "safe-signatures") {
       // A Safe call with no gas refund and safeTxGas 0 reverts whole, so the nonce stays for the real execute.
@@ -439,21 +461,19 @@ export async function simulateAccessManagedSourceUpgrade(
       earlySafeAttempt = early.hash;
     }
     await mineAt(provider, window.earliestExecuteAt - 1);
-    check(await reverts(provider, m.authority.address, manager, directExecute), "execute ran one second early");
+    await refused("AccessManagerNotReady", "execute ran one second early");
     const beforeExpiry = await provider.send("evm_snapshot", []);
     await mineAt(provider, window.latestExecuteAt);
     check(
-      !(await reverts(provider, m.authority.address, manager, directExecute)),
+      (await refusal(provider, m.authority.address, manager, directExecute, SOURCE_ACCESS_MANAGER)) === undefined,
       "execute refused on its last valid second",
     );
     await mineAt(provider, window.latestExecuteAt + 1);
-    check(
-      await reverts(provider, m.authority.address, manager, directExecute),
-      "execute ran after the schedule expired",
-    );
+    await refused("AccessManagerExpired", "execute ran after the schedule expired");
     check(await provider.send("evm_revert", [beforeExpiry]), "fork snapshot revert failed");
 
     const preserved = await snapshotSourceUpgradeState(provider, section.proxy, abi, "pooling");
+    const peers = await readSourcePeerPins(provider, section.proxy, abi);
     await provider.send("evm_setNextBlockTimestamp", [toQuantity(window.earliestExecuteAt)]);
     const executed = await asSafe.send(execute);
     check(executed.status === 1, "execute reverted");
@@ -482,6 +502,11 @@ export async function simulateAccessManagedSourceUpgrade(
     same(await core.owner(), manager, "final owner");
     const after = await snapshotSourceUpgradeState(provider, section.proxy, abi, "pooling");
     same(voucherDigest(after), voucherDigest(preserved), "preserved Pooling state");
+    same(
+      voucherDigest(await readSourcePeerPins(provider, section.proxy, abi)),
+      voucherDigest(peers),
+      "voucher peer pins",
+    );
     same(await core.MAX_LINKED_WORKS_PER_COMMITMENT(), SOURCE_LINKED_WORK_CAP, "upgraded linked-work cap");
     same(
       (await read(provider, manager, SOURCE_ACCESS_MANAGER, "getSchedule", [section.operationId]))[0],
@@ -497,9 +522,6 @@ export async function simulateAccessManagedSourceUpgrade(
       );
 
     // Last, so the preserved-state comparison above sees no rehearsal write.
-    const source = await findLiveCreator(provider, section.proxy, abi);
-    const promise = linkedWorkPromise(source, `${plan.releaseId}:linked-work-cap`);
-    const creation = abi.encodeFunctionData("createCommitment", [promise]);
     await impersonate(provider, source.creator);
     const created = await send(provider, source.creator, section.proxy, creation);
     check(created.status === 1, "120-work promise creation reverted after the upgrade");
@@ -550,6 +572,7 @@ export async function simulateAccessManagedSourceUpgrade(
         actionUID: String(source.actionUID),
         commitmentId,
         requiredCount: SOURCE_LINKED_WORK_REHEARSAL,
+        refusedBeforeUpgrade: `TooManyLinkedWorks(${refusedBefore.args[0]}, ${refusedBefore.args[1]})`,
         transactionHash: created.hash,
       },
       liveBroadcast: false,

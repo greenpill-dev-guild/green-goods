@@ -14,15 +14,20 @@ import {
   SOURCE_ACCESS_MANAGER,
   SOURCE_PROXY_UPGRADE,
   type SourceSafeCall,
+  sourceAccessManagedBoundaryDue,
   sourceAccessManagedWindow,
 } from "./source-upgrade-access-manager";
 import { safeTransactionBuilderFile } from "./source-upgrade-batch";
-import { createSourceExecutionStore, SOURCE_EXECUTION_FILES } from "./source-upgrade-execution-store";
+import { createSourceExecutionStore, sourceExecutionFiles } from "./source-upgrade-execution-store";
 import type { SourceExecutionContext } from "./source-upgrade-execution-types";
 import { createSourceUpgradeReadback } from "./source-upgrade-readback";
 import { SOURCE_IMPLEMENTATION_SLOT, SOURCE_UPGRADE_TARGETS, type SourceUpgradePlan } from "./source-upgrade-release";
 import { assertSourceSafeAuthority, assertSourceSafeSuccess } from "./source-upgrade-safe-execution";
-import { assertLiveSourceStatePreserved, snapshotSourceUpgradeState } from "./source-upgrade-simulation";
+import {
+  assertLiveSourceStatePreserved,
+  readSourcePeerPins,
+  snapshotSourceUpgradeState,
+} from "./source-upgrade-simulation";
 import { voucherDigest } from "./voucher-release";
 
 type Boundary = "schedule" | "execute";
@@ -86,6 +91,37 @@ export function accessManagedBuilderFiles(plan: SourceUpgradePlan, ready: boolea
   };
 }
 
+/** Counter growth one Arbitrum block of ordinary Pooling traffic can explain; a shifted slot would not fit. */
+const SOURCE_BLOCK_COUNTER_GROWTH = 32n;
+
+/**
+ * The boundary call a receipt executed: the one nonce in the range the Safe consumed in that block
+ * whose SafeTx hash is in the Safe's own success event.
+ */
+export function sourceExecutedSafeCall(
+  safe: string,
+  call: SourceSafeCall,
+  fromNonce: number,
+  toNonce: number,
+  logs: Array<{ address: string; topics: string[]; data: string }>,
+) {
+  check(Number.isSafeInteger(fromNonce) && toNonce > fromNonce, "receipt block consumed no Safe nonce");
+  const own = logs.filter((log) => log.address.toLowerCase() === safe.toLowerCase());
+  const named = (hash: string) =>
+    own.some(
+      (log) =>
+        log.topics.some((topic) => topic.toLowerCase() === hash) || log.data.toLowerCase().includes(hash.slice(2)),
+    );
+  const matches: SourceSafeCall[] = [];
+  for (let nonce = fromNonce; nonce < toNonce; nonce++) {
+    const candidate = rebindSourceSafeCall(safe, call, nonce);
+    if (named(candidate.safeTransactionHash.toLowerCase())) matches.push(candidate);
+  }
+  check(matches.length === 1, "receipt executes this boundary at no nonce the Safe consumed");
+  assertSourceSafeSuccess(logs, safe, matches[0]!.safeTransactionHash);
+  return matches[0]!;
+}
+
 type Input = {
   options: Record<string, string | boolean | undefined>;
   context: SourceExecutionContext;
@@ -113,7 +149,7 @@ export async function runAccessManagedSafeOperator(input: Input) {
     return o[key] as string;
   };
   const read = (file: string) => JSON.parse(fs.readFileSync(releaseJsonPath(directory, file), "utf8"));
-  for (const file of [SOURCE_EXECUTION_FILES.lock, SOURCE_EXECUTION_FILES.recoveryLock])
+  for (const file of [sourceExecutionFiles(c.plan).lock, sourceExecutionFiles(c.plan).recoveryLock])
     check(!fs.existsSync(path.join(directory, file)), "resolve the existing CREATE execution lock first");
   const creates = createSourceExecutionStore({ directory, context: c }).readJournal();
   check(
@@ -126,10 +162,21 @@ export async function runAccessManagedSafeOperator(input: Input) {
     journal: () => creates,
   });
   await port.revalidateBindings();
-  for (const evidence of creates.completed) await port.reverifyCompleted(evidence, creates.completed.length);
   const head = await provider.getBlock("latest");
   check(head?.hash, "needs a canonical head");
   const at = head.number;
+  // Each CREATE was verified when it landed. Its code must still be exactly that runtime; the CREATE
+  // prefix check is not reused here because it expects the old implementation, which execute replaces.
+  for (const [index, evidence] of creates.completed.entries()) {
+    const deployment = c.plan.deployments[index];
+    check(evidence.step === index + 1, "CREATE checkpoint order");
+    same(evidence.runtimeHash, c.runtime.deployments[index].runtimeHash, `${deployment.key} checkpoint runtime`);
+    same(
+      keccak256(await provider.getCode(deployment.address, at)),
+      evidence.runtimeHash,
+      `${deployment.key} live runtime`,
+    );
+  }
   const safe = await port.getSafeState(at);
   assertSourceSafeAuthority(safe, m.authority, c.envelope.safePins);
   await assertSourceAccessManager(provider, m, at);
@@ -161,16 +208,11 @@ export async function runAccessManagedSafeOperator(input: Input) {
       return { state: "already-executed", implementation, liveBroadcast: false };
     same(implementation, section.previousImplementation, "live implementation");
     await assertAccessManagedPooling(provider, m, abi, at);
-    let boundary: Boundary;
-    let window: ReturnType<typeof sourceAccessManagedWindow> | undefined;
-    if (scheduledAt === 0) boundary = "schedule";
-    else {
-      window = sourceAccessManagedWindow(scheduledAt, section.scheduleExpirySeconds);
-      if (head.timestamp > window.latestExecuteAt) boundary = "schedule";
-      else if (head.timestamp < window.earliestExecuteAt)
-        return { state: "scheduled-waiting", ...window, now: head.timestamp, liveBroadcast: false };
-      else boundary = "execute";
-    }
+    const due = sourceAccessManagedBoundaryDue(scheduledAt, head.timestamp, section.scheduleExpirySeconds);
+    if (due.boundary === "wait")
+      return { state: "scheduled-waiting", ...due.window, now: head.timestamp, liveBroadcast: false };
+    const boundary: Boundary = due.boundary;
+    const window = due.boundary === "execute" ? due.window : undefined;
     const call = rebindSourceSafeCall(section.safe, section[boundary], safe.nonce);
     const onChain = SAFE_HASH.decodeFunctionResult(
       "getTransactionHash",
@@ -214,6 +256,13 @@ export async function runAccessManagedSafeOperator(input: Input) {
     const base = path.join(directory, `${c.plan.releaseId}.safe-${boundary}`);
     if (typeof o.output === "string")
       same(releaseJsonPath(directory, o.output), `${base}.json`, "owned Safe boundary output path");
+    const inputs = ["plan", "rehearsal", "envelope", "batch-rehearsal"]
+      .filter((key) => typeof o[key] === "string")
+      .map((key) => releaseJsonPath(directory, o[key] as string));
+    check(
+      ![`${base}.json`, `${base}.builder.json`].some((output) => inputs.includes(output)),
+      "output would replace a reviewed input",
+    );
     writeReleaseJsonAtomic(`${base}.json`, record);
     writeReleaseJsonAtomic(`${base}.builder.json`, record.builder);
     return {
@@ -235,27 +284,43 @@ export async function runAccessManagedSafeOperator(input: Input) {
   same(record.createPrefixHash, voucherDigest(creates.completed), "record CREATE prefix");
   const boundary = record.boundary as Boundary;
   check(boundary === "schedule" || boundary === "execute", "unknown boundary");
-  const expected = rebindSourceSafeCall(section.safe, section[boundary], record.call.safeNonce);
-  same(voucherDigest(record.call), voucherDigest(expected), "exported call");
+  // The record fixes the boundary's call; the Safe app may still have executed it at another nonce.
+  same(
+    voucherDigest(record.call),
+    voucherDigest(rebindSourceSafeCall(section.safe, section[boundary], record.call.safeNonce)),
+    "exported call",
+  );
   const hash = required("receipt");
   const receipt = await provider.getTransactionReceipt(hash);
   check(receipt && receipt.status === 1, "receipt is missing or reverted");
   same((await provider.getBlock(receipt.blockNumber))?.hash, receipt.blockHash, "noncanonical receipt");
+  const block = receipt.blockNumber;
   // A relayer may wrap execTransaction; the Safe's own success event names the exact SafeTx.
   const logs = receipt.logs.map((log) => ({
     address: log.address,
     topics: [...log.topics],
     data: log.data,
   }));
-  assertSourceSafeSuccess(logs, section.safe, expected.safeTransactionHash);
+  const before = await port.getSafeState(block - 1);
+  const after = await port.getSafeState(block);
+  const expected = sourceExecutedSafeCall(section.safe, section[boundary], before.nonce, after.nonce, logs);
+  assertSourceSafeAuthority(after, m.authority, c.envelope.safePins);
+  await assertSourceAccessManager(provider, m, block);
   const events = receipt.logs
     .filter((log) => log.address.toLowerCase() === section.accessManager.toLowerCase())
     .map((log) => SOURCE_ACCESS_MANAGER.parseLog(log))
     .filter((event) => event?.args.operationId?.toLowerCase() === section.operationId.toLowerCase());
   check(events.length === 1, "expects one AccessManager event for the operation");
-  const block = receipt.blockNumber;
-  const after = await port.getSafeState(block);
-  check(after.nonce >= expected.safeNonce + 1, "Safe nonce did not advance");
+  const stored = Number(
+    SOURCE_ACCESS_MANAGER.decodeFunctionResult(
+      "getSchedule",
+      await provider.call({
+        to: section.accessManager,
+        data: SOURCE_ACCESS_MANAGER.encodeFunctionData("getSchedule", [section.operationId]),
+        blockTag: block,
+      }),
+    )[0],
+  );
   let result: Record<string, unknown>;
   if (boundary === "schedule") {
     check(events[0]!.name === "OperationScheduled", "schedule receipt has no OperationScheduled");
@@ -265,28 +330,36 @@ export async function runAccessManagedSafeOperator(input: Input) {
     const scheduled = Number(events[0]!.args.schedule);
     const mined = await provider.getBlock(block);
     same(scheduled, mined!.timestamp + section.executionDelaySeconds, "schedule delay");
+    same(stored, scheduled, "stored schedule");
     result = {
       scheduledAt: scheduled,
       ...sourceAccessManagedWindow(scheduled, section.scheduleExpirySeconds),
     };
   } else {
     check(events[0]!.name === "OperationExecuted", "execute receipt has no OperationExecuted");
+    same(stored, 0, "consumed schedule");
     const upgraded = receipt.logs
       .filter((log) => log.address.toLowerCase() === section.proxy.toLowerCase())
       .map((log) => SOURCE_PROXY_UPGRADE.parseLog(log))
       .filter((event) => event?.name === "Upgraded");
     check(upgraded.length === 1, "expects one Upgraded event");
     same(upgraded[0]!.args.implementation, section.implementation, "Upgraded implementation");
-    same(
-      getAddress(`0x${(await provider.getStorage(section.proxy, SOURCE_IMPLEMENTATION_SLOT, block)).slice(-40)}`),
-      section.implementation,
-      "implementation after execute",
-    );
     same(keccak256(await provider.getCode(section.implementation, block)), installedRuntime, "installed runtime");
+    // The block before the execute is the closest state that ran the old build: configuration and the
+    // voucher peers must match it exactly, and counters may only reflect that block's own traffic.
+    const prior = await port.getProxyState("pooling", block - 1);
+    same(prior.implementation, section.previousImplementation, "implementation before execute");
     const state = await port.getProxyState("pooling", block);
-    check(state.paused === false, "Pooling ended paused");
+    same(state.implementation, section.implementation, "implementation after execute");
+    check(state.paused === false && prior.paused === false, "Pooling paused around the execute");
     same(state.owner, section.accessManager, "Pooling owner");
+    assertLiveSourceStatePreserved(state.preserved, prior.preserved, "pooling", SOURCE_BLOCK_COUNTER_GROWTH);
     assertLiveSourceStatePreserved(state.preserved, c.envelope.baseline.sources.pooling!.preserved, "pooling");
+    same(
+      voucherDigest(await readSourcePeerPins(provider, section.proxy, abi, block)),
+      voucherDigest(await readSourcePeerPins(provider, section.proxy, abi, block - 1)),
+      "voucher peer pins",
+    );
     const cap = abi.decodeFunctionResult(
       "MAX_LINKED_WORKS_PER_COMMITMENT",
       await provider.call({
@@ -311,6 +384,7 @@ export async function runAccessManagedSafeOperator(input: Input) {
     transactionHash: receipt.hash,
     blockNumber: block,
     blockHash: receipt.blockHash,
+    safeNonce: expected.safeNonce,
     safeTransactionHash: expected.safeTransactionHash,
     ...result,
     liveBroadcast: false,
