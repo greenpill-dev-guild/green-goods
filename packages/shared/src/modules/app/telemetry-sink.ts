@@ -35,8 +35,16 @@ export interface TelemetrySink {
   getDistinctId?(): string;
   register?(properties: Record<string, unknown>): void;
   isReady?(): boolean;
+  /**
+   * True once the transport's own listener files uncaught errors of this kind. A transport can be
+   * ready before it is: PostHog loads its global listeners after it connects.
+   */
+  capturesUncaught?(source: UncaughtErrorSource): boolean;
   setReplayPath?(pathname: string): void;
 }
+
+/** Where an uncaught error reaches the page: the global error event or an unhandled rejection. */
+export type UncaughtErrorSource = "window.onerror" | "unhandledrejection";
 
 type HeldCall =
   | {
@@ -184,4 +192,9 @@ export function getTelemetrySink(): TelemetrySink {
 /** True once a real transport is connected, so an event handed over now is not dropped. */
 export function isTelemetryReady(): boolean {
   return telemetrySink.isReady?.() ?? false;
+}
+
+/** True when the connected transport files this kind of uncaught error itself. */
+export function isUncaughtErrorCaptured(source: UncaughtErrorSource): boolean {
+  return telemetrySink.capturesUncaught?.(source) ?? false;
 }

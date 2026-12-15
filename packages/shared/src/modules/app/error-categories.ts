@@ -15,7 +15,7 @@ import { logger } from "./logger";
 import { getAppContext, track } from "./posthog";
 import { getBreadcrumbs } from "./error-breadcrumbs";
 import { getTelemetrySegmentation } from "./telemetry-context";
-import { getTelemetrySink, isTelemetryReady } from "./telemetry-sink";
+import { getTelemetrySink, isUncaughtErrorCaptured } from "./telemetry-sink";
 import { classifyExternalError, externalErrorTags } from "./external-errors";
 import { redactTelemetryString, sanitizeTelemetryContext } from "./telemetry-redaction";
 
@@ -328,11 +328,12 @@ export function trackError(error: unknown, context: ErrorContext = {}): void {
     return;
   }
   track("error_tracked", properties);
-  // Once it is connected the browser SDK captures global errors itself, so a second copy is not
-  // filed. Before that nothing is listening for them: the exception is filed here and the
-  // stand-in holds it until the transport connects. The kept-crash path files its own exception
+  // Once its global listeners are installed the browser SDK captures global errors itself, so a
+  // second copy is not filed. Until then nothing of PostHog's is listening for them, even after
+  // the transport connects (the listeners load lazily): the exception is filed here, and before
+  // the transport connects the stand-in holds it. The kept-crash path files its own exception
   // when it delivers the saved report.
-  if (!unhandled || !isTelemetryReady()) {
+  if (!unhandled || !isUncaughtErrorCaptured(source)) {
     try {
       getTelemetrySink().captureException?.(capturedError, {
         ...getTelemetrySegmentation(),

@@ -9,7 +9,7 @@ import {
 } from "./private-paths";
 import { getTelemetrySegmentation } from "./telemetry-context";
 import { redactTelemetryString } from "./telemetry-redaction";
-import { registerTelemetrySink } from "./telemetry-sink";
+import { registerTelemetrySink, type UncaughtErrorSource } from "./telemetry-sink";
 import { setEnsRegistrationEnabled } from "../ens/registration-rollout";
 import { ENS_REGISTRATION_FLAG } from "../../public-contracts/ens-registration";
 
@@ -266,6 +266,25 @@ export function protectReportingCeremonies(event: CaptureResult | null): Capture
   };
 }
 
+/**
+ * Whether PostHog's own global listener for this kind of uncaught error is installed. posthog-js
+ * reports ready before it is: it fetches its exception-autocapture script after `init` and only
+ * then wraps `window.onerror` and `window.onunhandledrejection`, marking each wrapper with
+ * `__POSTHOG_INSTRUMENTED__`. A handler from a removed frame can throw when read, which counts as
+ * not installed.
+ */
+function hasPostHogGlobalListener(source: UncaughtErrorSource): boolean {
+  if (typeof window === "undefined") return false;
+  try {
+    const handler = source === "window.onerror" ? window.onerror : window.onunhandledrejection;
+    return (
+      (handler as { __POSTHOG_INSTRUMENTED__?: unknown } | null)?.__POSTHOG_INSTRUMENTED__ === true
+    );
+  } catch {
+    return false;
+  }
+}
+
 /** Load and connect the browser analytics transport after the application is interactive. */
 export function initializePostHog(apiKey: string): void {
   if (!apiKey || initializedKey === apiKey) return;
@@ -320,6 +339,7 @@ export function initializePostHog(apiKey: string): void {
     getDistinctId: () => posthog.get_distinct_id(),
     register: (properties) => posthog.register(properties),
     isReady: () => typeof posthog.config?.api_host === "string",
+    capturesUncaught: hasPostHogGlobalListener,
     setReplayPath: (pathname) => {
       const blocked = isReportingReplayPath(pathname);
       if (blocked === replayBlocked) return;

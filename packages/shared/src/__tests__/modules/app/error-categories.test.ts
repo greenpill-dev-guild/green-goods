@@ -12,6 +12,8 @@ async function load() {
     },
     captureException,
     isReady: () => true,
+    // PostHog's global error listeners are installed.
+    capturesUncaught: () => true,
   });
   return {
     ...(await import("../../../modules/app/error-categories")),
@@ -43,6 +45,7 @@ async function loadBeforeTransport() {
         },
         captureException,
         isReady: () => true,
+        capturesUncaught: () => true,
       });
     },
     stop() {
