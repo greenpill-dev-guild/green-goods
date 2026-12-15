@@ -50,7 +50,7 @@ import { useTransactionSender } from "../../blockchain/useTransactionSender";
 import { useRewardSafeBalance } from "../../commitment-pooling/useRewardSafeBalance";
 
 /** The payment this visit sent: paid, or out and not confirmed yet. */
-export interface UsdcPayoutSent {
+interface UsdcPayoutSent {
   status: "paid" | "unconfirmed";
   promises: number;
   total: bigint;
