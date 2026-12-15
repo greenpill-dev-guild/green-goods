@@ -1,13 +1,17 @@
 import { asHexAddress } from "../modules/auth/passkey-profile-storage";
 import { QRCodeSVG } from "qrcode.react";
-import { useEffect, useRef, useState, useEffectEvent, useId } from "react";
-import { useIntl } from "react-intl";
+import { useContext, useEffect, useMemo, useRef, useState, useEffectEvent, useId } from "react";
+import { IntlContext } from "react-intl";
 import { useConnectors } from "wagmi";
 import { Button } from "../components/Button";
 import { wallets, type WalletRuntime } from "../config/reown";
 import { useDocumentEvent } from "../hooks/utils/useEventListener";
 import { useTimeout } from "../hooks/utils/useTimeout";
 import type { WalletConnectEvent } from "../modules/app/authWalletConnectAnalytics";
+import {
+  createWalletChooserFallbackFormatter,
+  type WalletChooserMessageId,
+} from "../modules/app/locale-messages";
 import { useAuthActions } from "./Auth";
 
 /** Matches Reown's CoreHelperUtil.isPairingExpired 10-second safety margin. */
@@ -23,7 +27,12 @@ type Props = {
 };
 
 export function WalletChooser({ runtime, profile, current, close, report }: Props) {
-  const { formatMessage: t } = useIntl();
+  const intl = useContext(IntlContext);
+  const fallback = useMemo(() => (intl ? null : createWalletChooserFallbackFormatter()), [intl]);
+  const t = ({ id }: { id: WalletChooserMessageId }, values?: Record<string, string>) =>
+    intl
+      ? intl.formatMessage({ id }, values)
+      : (fallback ?? createWalletChooserFallbackFormatter())(id, values);
   const { loginWithConnectedWallet, signOut } = useAuthActions();
   const connectors = useConnectors();
   const dialog = useRef<HTMLDialogElement>(null);

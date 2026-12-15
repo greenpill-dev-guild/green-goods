@@ -226,6 +226,52 @@ describe("Green Goods wallet selection", () => {
     expect(kit.connectWallet).not.toHaveBeenCalled();
   });
 
+  it("renders and signs in without an ancestor IntlProvider (Hub boot path)", async () => {
+    vi.stubGlobal("navigator", {
+      userAgent: "Android",
+      maxTouchPoints: 5,
+      languages: ["en-US"],
+    });
+    const approval = Promise.withResolvers<void>();
+    let notify = () => {};
+    const kit = {
+      subscribeWalletConnectUri: vi.fn((fn: () => void) => {
+        notify = fn;
+        return vi.fn();
+      }),
+      getWalletConnectUri: () => ({ wcUri: "wc:hub-boot", wcError: false }),
+      prefetchWalletConnectUri: vi.fn(() => approval.promise),
+      resetWalletConnectUri: vi.fn(),
+      resetConnectingWallet: vi.fn(),
+      connectWallet: vi.fn(async () => {}),
+    };
+    const runtime = {
+      kit,
+      ready: vi.fn(async () => {}),
+      connectedWallet: () => address,
+      connectBrowser: vi.fn(async () => address),
+    };
+    const close = vi.fn();
+    render(
+      <WalletChooser
+        runtime={runtime as unknown as WalletRuntime}
+        current={() => !close.mock.calls.length}
+        close={close}
+        report={vi.fn()}
+        profile={false}
+      />
+    );
+    expect(screen.getByRole("heading", { name: "Connect Wallet" })).toBeInTheDocument();
+    await waitFor(() => expect(kit.prefetchWalletConnectUri).toHaveBeenCalledOnce());
+    act(() => notify());
+    fireEvent.click(screen.getByRole("button", { name: "Rabby" }));
+    expect(screen.getByRole("button", { name: "Open Rabby" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Cancel" })).toBeInTheDocument();
+    await act(async () => approval.resolve());
+    expect(mocks.login).toHaveBeenCalledExactlyOnceWith(address);
+    expect(close).toHaveBeenCalledOnce();
+  });
+
   it("signs out and closes in profile mode without prefetching WalletConnect", () => {
     const { kit, close } = picker({ profile: true });
     expect(kit.prefetchWalletConnectUri).not.toHaveBeenCalled();

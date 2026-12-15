@@ -1,6 +1,7 @@
 import { createAppKit } from "@reown/appkit/core";
 import { WagmiAdapter } from "@reown/appkit-adapter-wagmi";
 import { connect, getConnection, type Config, type Connector } from "@wagmi/core";
+import { hardhat } from "viem/chains";
 import { boundConnectorRestores } from "../modules/auth/connector-restore-deadline";
 import { createWalletTransports, type WalletMetadata, activeWagmiConfig } from "./wallet-config";
 import { getChain, SUPPORTED_CHAINS } from "./chains";
@@ -18,8 +19,16 @@ export const wallets = [
   },
 ] as const;
 
-export function createWalletRuntime(projectId: string, metadata: WalletMetadata) {
-  const chains = Object.values(SUPPORTED_CHAINS);
+export function createWalletRuntime(
+  projectId: string,
+  metadata: WalletMetadata,
+  defaultChainId: number = DEFAULT_CHAIN_ID
+) {
+  const defaultChain = defaultChainId === hardhat.id ? hardhat : getChain(defaultChainId);
+  const chains = [
+    defaultChain,
+    ...Object.values(SUPPORTED_CHAINS).filter((chain) => chain.id !== defaultChain.id),
+  ];
   const networks = chains as unknown as Parameters<typeof createAppKit>[0]["networks"];
   const adapter = new WagmiAdapter({
     networks,
@@ -42,7 +51,7 @@ export function createWalletRuntime(projectId: string, metadata: WalletMetadata)
     networks,
     projectId,
     metadata,
-    defaultNetwork: getChain(DEFAULT_CHAIN_ID) as (typeof networks)[number],
+    defaultNetwork: defaultChain as (typeof networks)[number],
     disableAppend: true,
     allowUnsupportedChain: true,
     enableReconnect: false,

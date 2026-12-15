@@ -132,6 +132,26 @@ describe("createWalletRuntime", () => {
     expect(runtime.connectedWallet()).toBe(WALLET_ADDRESS);
   });
 
+  it("preserves the local Hardhat chain when VITE_CHAIN_ID=31337 is selected", () => {
+    createWalletRuntime(
+      "proj",
+      {
+        name: "Green Goods",
+        description: "Test",
+        url: "http://localhost:3001",
+        icons: [],
+      },
+      31337
+    );
+
+    expect(mocks.createAppKit).toHaveBeenCalledWith(
+      expect.objectContaining({
+        defaultNetwork: expect.objectContaining({ id: 31337 }),
+        networks: expect.arrayContaining([expect.objectContaining({ id: 31337 })]),
+      })
+    );
+  });
+
   it("returns undefined from connectedWallet() when a non-WalletConnect connector is active", () => {
     mocks.getConnection.mockReturnValue({
       isConnected: true,
