@@ -17,11 +17,15 @@ vi.mock("../../providers/AuthGate", () => ({
 vi.mock("../../config/reown", () => ({
   createWalletRuntime: () => ({
     config: realConfig.current,
+    kit: {
+      getState: () => ({ open: false }),
+      subscribeState: () => () => {},
+      subscribeEvents: () => () => {},
+    },
   }),
 }));
 realConfig.current = createConfig({ chains: [arbitrum], transports: { [arbitrum.id]: http() } });
 
-vi.mock("../../providers/WalletChooser", () => ({ WalletChooser: () => null }));
 const { WalletProvider } = await import("../../providers/WalletProvider");
 const { getWagmiConfig } = await import("../../config/wallet-config");
 const { DEV_MOCK_AUTH_STORAGE_KEY } = await import("../../modules/auth/mock-auth-seam");

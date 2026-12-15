@@ -1,0 +1,128 @@
+/**
+ * Wallet sign-in uses Reown's own modal. A wallet it connects signs the person in only when a
+ * sign-in press opened the modal; Reown's Disconnect in a wallet session signs out.
+ */
+import { act, render } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const ADDRESS = "0x0000000000000000000000000000000000000042";
+
+const mocks = vi.hoisted(() => ({
+  connection: { isConnected: false, address: undefined as string | undefined },
+  onConnection: null as (() => void) | null,
+  stateListeners: [] as Array<(state: { open: boolean }) => void>,
+  eventListeners: [] as Array<(event: { data: { event: string } }) => void>,
+  open: false,
+  runtimeOpen: vi.fn(async () => {}),
+  close: vi.fn(async () => {}),
+  login: vi.fn(() => true),
+  signOut: vi.fn(async () => {}),
+  authMode: "wallet" as string | null,
+}));
+
+vi.mock("@wagmi/core", () => ({
+  getConnection: () => mocks.connection,
+  watchConnection: (_config: unknown, { onChange }: { onChange: () => void }) => {
+    mocks.onConnection = onChange;
+    return () => {};
+  },
+}));
+vi.mock("wagmi", () => ({
+  WagmiProvider: ({ children }: { children: React.ReactNode }) => children,
+}));
+vi.mock("../../config/wallet-config", () => ({
+  activeWagmiConfig: (config: unknown) => config,
+  setMountedWagmiConfig: () => {},
+}));
+vi.mock("../../config/reown", () => ({
+  createWalletRuntime: () => ({
+    config: {},
+    open: mocks.runtimeOpen,
+    kit: {
+      getState: () => ({ open: mocks.open }),
+      close: mocks.close,
+      subscribeState: (fn: (state: { open: boolean }) => void) => {
+        mocks.stateListeners.push(fn);
+        return () => {};
+      },
+      subscribeEvents: (fn: (event: { data: { event: string } }) => void) => {
+        mocks.eventListeners.push(fn);
+        return () => {};
+      },
+    },
+  }),
+}));
+vi.mock("../../providers/AuthGate", () => ({
+  AuthGate: ({ children }: { children: React.ReactNode }) => children,
+}));
+vi.mock("../../hooks/auth/useAuthContext", () => ({
+  useOptionalAuthContext: () => ({ loginWithConnectedWallet: mocks.login, signOut: mocks.signOut }),
+}));
+vi.mock("../../modules/auth/session", () => ({ getAuthMode: () => mocks.authMode }));
+
+async function mountProvider() {
+  vi.resetModules();
+  const { WalletProvider } = await import("../../providers/WalletProvider");
+  const { useWalletModal } = await import("../../hooks/auth/useWalletModalOpen");
+  let modal: ReturnType<typeof useWalletModal> | undefined;
+  function Capture() {
+    modal = useWalletModal();
+    return null;
+  }
+  render(
+    <WalletProvider projectId="test" metadata={{ name: "t", description: "t", url: "", icons: [] }}>
+      <Capture />
+    </WalletProvider>
+  );
+  if (!modal) throw new Error("no wallet modal");
+  return modal;
+}
+
+function connect() {
+  mocks.connection = { isConnected: true, address: ADDRESS };
+  mocks.onConnection?.();
+}
+
+describe("WalletProvider with Reown's modal", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.connection = { isConnected: false, address: undefined };
+    mocks.stateListeners = [];
+    mocks.eventListeners = [];
+    mocks.open = false;
+    mocks.authMode = "wallet";
+  });
+
+  it("opens Reown's wallet list and signs in with the wallet it connects", async () => {
+    const modal = await mountProvider();
+    act(() => modal.openWallets());
+    expect(mocks.runtimeOpen).toHaveBeenCalledWith("Connect");
+
+    connect();
+    expect(mocks.login).toHaveBeenCalledWith(ADDRESS);
+    expect(mocks.close).toHaveBeenCalledOnce();
+  });
+
+  it("never adopts a wallet that connects without a sign-in press", async () => {
+    const modal = await mountProvider();
+    connect();
+    act(() => modal.openProfile());
+    expect(mocks.login).not.toHaveBeenCalled();
+    expect(mocks.runtimeOpen).toHaveBeenCalledWith("Account");
+  });
+
+  it("stops adopting once the modal closes without a connection", async () => {
+    const modal = await mountProvider();
+    act(() => modal.openWallets());
+    for (const listener of mocks.stateListeners) listener({ open: false });
+    connect();
+    expect(mocks.login).not.toHaveBeenCalled();
+  });
+
+  it("signs a wallet session out when Reown's account view disconnects", async () => {
+    await mountProvider();
+    for (const listener of mocks.eventListeners)
+      listener({ data: { event: "DISCONNECT_SUCCESS" } });
+    expect(mocks.signOut).toHaveBeenCalledOnce();
+  });
+});
