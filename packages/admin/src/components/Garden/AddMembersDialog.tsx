@@ -1,7 +1,7 @@
 import { useDirtyClose } from "@green-goods/shared/hooks/admin-ui/useDirtyClose";
 import {
-  isMemberEmailEntryEnabled,
   useMemberEmailAccount,
+  useMemberEmailEntryAvailable,
   useMemberEmailNotices,
   useTypedMemberEntry,
 } from "@green-goods/shared/hooks/garden/useGardenJoinRequests";
@@ -55,7 +55,7 @@ export interface AddMembersDialogProps {
   isLoading?: boolean;
   /** A route item opened it, so the router guards its draft: browser Back asks before dropping it. */
   closesByRoute?: boolean;
-  /** Offer adding by email; defaults to email sign-in being on, as the person signs in with it. */
+  /** Offer email entry; by default only when email sign-in is on and the agent can add by email. */
   emailEntry?: boolean;
   tone?: AdminDialogProps["tone"];
 }
@@ -73,7 +73,7 @@ export function AddMembersDialog({
   memberAddress,
   isLoading = false,
   closesByRoute = false,
-  emailEntry: emailEntryOffered = isMemberEmailEntryEnabled(),
+  emailEntry: emailEntryProp,
   tone,
 }: AddMembersDialogProps) {
   const intl = useIntl();
@@ -89,7 +89,8 @@ export function AddMembersDialog({
     permissionRef.current = permissionKey;
   }, [permissionKey]);
   // Adding by email sets up the person's account first, so it is for bulk entry only.
-  const emailEntry = emailEntryOffered && !memberAddress;
+  const emailEntryAvailable = useMemberEmailEntryAvailable();
+  const emailEntry = (emailEntryProp ?? emailEntryAvailable) && !memberAddress;
   const emailAccount = useMemberEmailAccount(gardenAddress);
   const entry = useTypedMemberEntry(entryAddress ?? "", { emailEntry, emailAccount });
   const typedResolvedAddress = entry.address;

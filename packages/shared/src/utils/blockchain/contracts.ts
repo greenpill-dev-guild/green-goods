@@ -18,6 +18,8 @@ import { getNetworkName, getRpcUrl } from "./chain-registry";
 
 // Re-export chain utilities from config
 export { getChain } from "../../config/chains";
+// Whether an address is a Green Goods garden; its role and name views are trusted only after.
+export { isGreenGoodsGardenAccount } from "./garden-account-proof";
 
 import ActionRegistryABIJson from "@green-goods/contracts/abis/ActionRegistry.json";
 import GardenAccountABIJson from "@green-goods/contracts/abis/GardenAccount.json";

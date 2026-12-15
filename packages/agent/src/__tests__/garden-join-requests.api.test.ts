@@ -1678,7 +1678,12 @@ describe("garden join request public API", () => {
       headers: { origin: ORIGIN },
     });
     expect(availability.status).toBe(200);
-    expect(await availability.json()).toEqual({ ok: true, enabled: false, supportedKinds: [] });
+    expect(await availability.json()).toEqual({
+      ok: true,
+      enabled: false,
+      supportedKinds: [],
+      memberEmails: false,
+    });
   });
 
   it("advertises both request kinds only when the service is available", async () => {
@@ -1690,11 +1695,17 @@ describe("garden join request public API", () => {
       ok: true,
       enabled: true,
       supportedKinds: ["garden_membership", "steward_access"],
+      memberEmails: false,
     });
     const unavailable = createServer({ isAIReady: () => true, gardenJoinRequestsEnabled: true });
     const disabled = await unavailable.request("/public/features/garden-join-requests", {
       headers: { origin: ORIGIN },
     });
-    expect(await disabled.json()).toEqual({ ok: true, enabled: false, supportedKinds: [] });
+    expect(await disabled.json()).toEqual({
+      ok: true,
+      enabled: false,
+      supportedKinds: [],
+      memberEmails: false,
+    });
   });
 });
