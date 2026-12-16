@@ -5,6 +5,7 @@ import { WagmiAdapter } from "@reown/appkit-adapter-wagmi";
 import { getConnection, type Config, type Connector } from "@wagmi/core";
 import { hardhat } from "viem/chains";
 import { boundConnectorRestores } from "../modules/auth/connector-restore-deadline";
+import { getAuthMode } from "../modules/auth/session";
 import { createWalletTransports, type WalletMetadata, activeWagmiConfig } from "./wallet-config";
 import { getChain, SUPPORTED_CHAINS } from "./chains";
 import { DEFAULT_CHAIN_ID } from "./default-chain";
@@ -52,7 +53,9 @@ export function createWalletRuntime(
     metadata,
     defaultNetwork: defaultChain as (typeof networks)[number],
     allowUnsupportedChain: true,
-    enableReconnect: false,
+    // Reconnect only when restoring a live wallet session (and never under mock auth):
+    // Reown's `enableReconnect: false` actively disconnects both WalletConnect and Wagmi on boot.
+    enableReconnect: activeWagmiConfig(config) === config && getAuthMode() === "wallet",
     enableCoinbase: false,
     enableWalletGuide: false,
     // Email sign-in is Green Goods' own (Openfort, headless); Reown's modal is for wallets only.

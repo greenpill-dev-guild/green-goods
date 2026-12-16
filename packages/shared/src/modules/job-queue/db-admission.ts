@@ -121,7 +121,12 @@ export async function admitStoredJob<T = unknown>(
             .equals(jobData.userAddress)
             .toArray();
           if (["claim", "evidence", "confirmation"].includes(jobData.kind)) {
-            const matching = matchingCommitmentJob(scopedJobs, jobData.kind, jobData.payload);
+            const matching = matchingCommitmentJob(
+              scopedJobs,
+              jobData.kind,
+              jobData.payload,
+              jobData.chainId
+            );
             if (matching) {
               if (!matching.same)
                 throw new Error(`offline_job_identity_conflict:${matching.identity}`);
@@ -236,14 +241,14 @@ export async function admitStoredProofAndSend(
   return retryOnceAfterQuotaCleanup(() =>
     db.transaction("rw", [db.jobs, db.job_images, db.execution_claims], async () => {
       const jobs = await db.jobs.where("userAddress").equals(userAddress).toArray();
-      const existingProof = matchingCommitmentJob(jobs, "evidence", proof);
+      const existingProof = matchingCommitmentJob(jobs, "evidence", proof, chainId);
       if (existingProof && !existingProof.same)
         throw new Error(`offline_job_identity_conflict:${existingProof.identity}`);
 
       const lead = existingProof?.job ?? newProof;
       const proofJobId = lead.id;
       const followerPayload = { ...send, afterEvidenceJobId: proofJobId };
-      const existingSend = matchingCommitmentJob(jobs, "confirmation", followerPayload);
+      const existingSend = matchingCommitmentJob(jobs, "confirmation", followerPayload, chainId);
       const added = existingProof ? [] : [lead];
       if (existingSend?.same) return { proofJobId, followUpJobId: existingSend.job.id, added };
 

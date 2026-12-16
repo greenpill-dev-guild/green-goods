@@ -98,6 +98,7 @@ export function workablePromiseOf(
             commitmentTitle: input.title,
             requirementLabel: String(requirement.requirementIndex + 1),
             approvedCount: requirement.approvedCount,
+            linkedCount: linked.get(requirement.requirementIndex) ?? 0,
             requiredCount: requirement.requiredCount,
             dueDate: commitment.dueDate,
             direction: commitment.direction,

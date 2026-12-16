@@ -29,7 +29,7 @@ describe("adding members by email through the steward read grant", () => {
   it("asks for an email's account with the grant in the header and returns its address", async () => {
     keepGrant();
     const fetchMock = vi.fn(async (_url: string, _init: RequestInit) =>
-      Response.json({ ok: true, address: MEMBER, created: true })
+      Response.json({ ok: true, address: MEMBER })
     );
     vi.stubGlobal("fetch", fetchMock);
 
@@ -39,7 +39,7 @@ describe("adding members by email through the steward read grant", () => {
       email: "amara@example.org",
     });
 
-    expect(result).toMatchObject({ address: MEMBER, created: true });
+    expect(result).toEqual({ ok: true, address: MEMBER });
     const [url, init] = fetchMock.mock.calls[0];
     expect(new URL(url).pathname).toBe("/public/member-emails/account");
     expect(new Headers(init.headers).get("authorization")).toBe("GG-JoinSteward steward-token");

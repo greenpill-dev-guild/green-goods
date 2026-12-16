@@ -6,6 +6,7 @@ const mocks = vi.hoisted(() => ({
   getConnection: vi.fn(),
   boundConnectorRestores: vi.fn(),
   activeWagmiConfig: vi.fn((c: unknown) => c),
+  authMode: null as string | null,
   provider: {
     session: null as Record<string, unknown> | null,
     client: { metadata: {} as Record<string, unknown> },
@@ -51,6 +52,10 @@ vi.mock("../../modules/auth/connector-restore-deadline", () => ({
   boundConnectorRestores: (...args: unknown[]) => mocks.boundConnectorRestores(...args),
 }));
 
+vi.mock("../../modules/auth/session", () => ({
+  getAuthMode: () => mocks.authMode,
+}));
+
 vi.mock("../../config/wallet-config", () => ({
   createWalletTransports: () => ({}),
   activeWagmiConfig: (c: unknown) => mocks.activeWagmiConfig(c),
@@ -67,6 +72,7 @@ describe("createWalletRuntime", () => {
     mocks.provider.client.metadata = {};
     mocks.connectorListener = null;
     mocks.activeWagmiConfig.mockImplementation((c: unknown) => c);
+    mocks.authMode = null;
     mocks.getConnection.mockReturnValue({ isConnected: false });
   });
 
@@ -94,6 +100,30 @@ describe("createWalletRuntime", () => {
     mocks.connectorListener?.([mocks.connectors[0], lateConnector]);
     expect(mocks.boundConnectorRestores).toHaveBeenCalledTimes(2);
     expect(mocks.boundConnectorRestores).toHaveBeenLastCalledWith(lateConnector);
+  });
+
+  it("enables Reown reconnect only for a live wallet session, never under mock auth", () => {
+    mocks.authMode = "wallet";
+    createWalletRuntime("proj", {
+      name: "Green Goods",
+      description: "Test",
+      url: "https://greengoods.app",
+      icons: [],
+    });
+    expect(mocks.createAppKit).toHaveBeenLastCalledWith(
+      expect.objectContaining({ enableReconnect: true })
+    );
+
+    mocks.activeWagmiConfig.mockReturnValue({ connectors: [] });
+    createWalletRuntime("proj", {
+      name: "Green Goods",
+      description: "Test",
+      url: "https://greengoods.app",
+      icons: [],
+    });
+    expect(mocks.createAppKit).toHaveBeenLastCalledWith(
+      expect.objectContaining({ enableReconnect: false })
+    );
   });
 
   it("clears an orphaned WalletConnect session on ready() when wagmi is disconnected", async () => {

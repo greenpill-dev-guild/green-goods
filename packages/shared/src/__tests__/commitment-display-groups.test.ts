@@ -458,6 +458,7 @@ describe("copies a reader holds (DL-221)", () => {
     ["units", { targetUnits: 5n }],
     ["cycle", { cycleId: 4n }],
     ["creator", { creator: LINA }],
+    ["provider garden", { providerGarden: "0x00000000000000000000000000000000000000aa" }],
     ["requirements", { requirements: [{ actionUID: 44n, requiredCount: 5 }] }],
   ])("keeps apart another %s", (_term, change) => {
     expect(held(change)).not.toBeNull();

@@ -239,7 +239,14 @@ export function CameraCapture({
     });
   }, [canResume, retry]);
   useDocumentEvent("visibilitychange", () => {
-    if (canResume && !declinedRef.current && document.visibilityState === "visible") retry();
+    if (
+      canResume &&
+      !declinedRef.current &&
+      !blockedAfterDismissal &&
+      document.visibilityState === "visible"
+    ) {
+      retry();
+    }
   });
 
   // Android's back gesture closes the camera, as the phone's own camera app does, and keeps every

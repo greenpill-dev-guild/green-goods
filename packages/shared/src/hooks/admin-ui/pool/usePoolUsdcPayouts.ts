@@ -336,7 +336,7 @@ export function usePoolUsdcPayouts(input: {
     syncSigners,
     recheck: () => {
       setHeld(null);
-      // The listed promises and any that couldn't be read: read again, not only failed reads.
+      setSent((current) => (current?.status === "unconfirmed" ? null : current));
       const unread = (plan?.skipped ?? []).filter((skip) => skip.reason === "unread");
       for (const id of [...parts, ...unread.map((skip) => skip.candidate)]) {
         void queryClient.invalidateQueries({ queryKey: entryKey(id.commitmentId) });

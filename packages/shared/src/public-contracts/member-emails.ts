@@ -80,8 +80,6 @@ export type MemberEmailAccountResponse =
       ok: true;
       /** The Kernel account the email's wallet owns: the address the garden adds. */
       address: Address;
-      /** True when this call set the account up; false when the email already had one. */
-      created: boolean;
     }
   | MemberEmailApiError;
 

@@ -26,18 +26,21 @@ function setup(
     threshold?: bigint;
     approvedBy?: Address[];
     notWearing?: Address[];
+    stale?: Address[];
     gateSafe?: Address;
     /** The claim's receipt hasn't come back. */
     claimPending?: boolean;
   } = {}
 ) {
   let owners = state.owners ?? [STEWARD];
+  let threshold = state.threshold ?? 1n;
+  const stale = new Set(state.stale ?? []);
   const chain = {
     balance: vi.fn(async () => state.balance ?? HELD),
     paidBy: vi.fn(),
     safeState: vi.fn(async () => ({
       owners,
-      threshold: state.threshold ?? 1n,
+      threshold,
       nonce: 0n,
     })),
     safeTransactionHash: vi.fn(async () => HASH),
@@ -46,7 +49,7 @@ function setup(
     ),
     gateState: vi.fn(async (_gate: Address, accounts: readonly Address[]) => ({
       safe: state.gateSafe ?? OLD_SAFE,
-      valid: accounts.map((account) => account !== OLD_GATE),
+      valid: accounts.map((account) => account !== OLD_GATE && !stale.has(account)),
     })),
     wearsHat: vi.fn(
       async (_gate: Address, account: Address) => !(state.notWearing ?? []).includes(account)
@@ -59,11 +62,17 @@ function setup(
         owners = [...owners.filter((owner) => owner !== OLD_GATE), STEWARD];
         if (state.claimPending) return { hash: "0xc1a1" as Hex, confirmation: "pending" };
       }
+      if (call.functionName === "removeSigner") {
+        const removed = call.args[0] as Address;
+        owners = owners.filter((owner) => owner !== removed);
+        stale.delete(removed);
+        if (threshold > BigInt(owners.length)) threshold = BigInt(owners.length);
+      }
       return { hash: "0xabc" as Hex };
     }
   );
   const sender = { sendContractCall, supportsSponsorship: false } as unknown as TransactionSender;
-  const move = (account: Address = STEWARD, expectedAmount = HELD) =>
+  const move = (account: Address = STEWARD, expectedAmount = HELD, intent?: "approve" | "move") =>
     sendRewardSafeSweep({
       sender,
       chain,
@@ -73,6 +82,7 @@ function setup(
       token: USDC,
       account,
       expectedAmount,
+      ...(intent ? { intent } : {}),
     });
   return { sendContractCall, move };
 }
@@ -158,5 +168,20 @@ describe("moving a retired reward Safe's USDC to the garden's current Safe", () 
       Object.assign(new Error("User rejected the request."), { code: 4001 })
     );
     await expect(declined.move()).resolves.toEqual({ status: "not-moved", miss: "declined" });
+  });
+
+  it("refuses with approvals-changed instead of executing when removing a stale signer drops the threshold to 1", async () => {
+    const staleDrop = setup({
+      owners: [STEWARD, CO_STEWARD],
+      threshold: 2n,
+      stale: [CO_STEWARD],
+    });
+    await expect(staleDrop.move(STEWARD, HELD, "approve")).resolves.toEqual({
+      status: "refused-before-asking",
+      refusal: "approvals-changed",
+    });
+    expect(staleDrop.sendContractCall.mock.calls.map(([call]) => call.functionName)).toEqual([
+      "removeSigner",
+    ]);
   });
 });

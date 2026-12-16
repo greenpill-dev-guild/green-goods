@@ -451,4 +451,34 @@ describe("useCommitmentQueueState", () => {
     });
     await waitFor(() => expect(result.current.pendingActs.get("9")?.jobId).toBe("send-1"));
   });
+
+  it("counts non-failed unsynced workLink jobs per commitment and requirement", async () => {
+    mocks.getJobs.mockResolvedValue([
+      creation({
+        id: "link-1",
+        kind: "workLink",
+        payload: { commitmentId: 9n, requirementIndex: 0, clientWorkId: "w-1" },
+      }),
+      creation({
+        id: "link-2",
+        kind: "workLink",
+        payload: { commitmentId: 9n, requirementIndex: 0, clientWorkId: "w-2" },
+      }),
+      creation({
+        id: "link-failed",
+        kind: "workLink",
+        payload: { commitmentId: 9n, requirementIndex: 0, clientWorkId: "w-3" },
+        attempts: 5,
+        lastError: "terminal",
+      }),
+      creation({
+        id: "link-other-req",
+        kind: "workLink",
+        payload: { commitmentId: 9n, requirementIndex: 1, clientWorkId: "w-4" },
+      }),
+    ]);
+    const { result } = renderHookWithProviders(() => useCommitmentQueueState(VIEWER));
+    await waitFor(() => expect(result.current.pendingWorkLinkCounts?.get("9:0")).toBe(2));
+    expect(result.current.pendingWorkLinkCounts?.get("9:1")).toBe(1);
+  });
 });

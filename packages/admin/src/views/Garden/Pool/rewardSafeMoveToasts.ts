@@ -82,6 +82,16 @@ export function toastRewardSafeMoveOutcome(
     });
   } else if (
     outcome.status === "refused-before-asking" &&
+    outcome.refusal === "approvals-changed"
+  ) {
+    toastService.info({
+      title: formatMessage({
+        id: "hub.garden.pool.safeShares.toast.approvalsChanged",
+        defaultMessage: "The Safe's approvals changed. Check the payment again.",
+      }),
+    });
+  } else if (
+    outcome.status === "refused-before-asking" &&
     outcome.refusal === "another-steward-seated"
   ) {
     toastService.info({

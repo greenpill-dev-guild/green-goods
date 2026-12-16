@@ -443,4 +443,21 @@ describe("confirming several kept promises", () => {
     expect(result.map((row) => row.status)).toEqual(["later", "later"]);
     expect(await setup.store.getJobs({ userAddress: STEWARD })).toHaveLength(2);
   });
+
+  it("ignores an unsynced confirmation job queued on another chain for the same commitment id", async () => {
+    const setup = setUp();
+    await setup.queue.addJob(
+      "confirmation",
+      { action: "confirm", commitmentId: 100n, gardenAddress: GARDEN },
+      STEWARD,
+      { chainId: 11155111 }
+    );
+    const sender = wallet(setup.chain, { bundles: false });
+
+    const [outcome] = await send(setup, sender, promises(1));
+
+    expect(outcome?.status).toBe("confirmed");
+    const [[, ranJob]] = setup.executors.execute.mock.calls;
+    expect(ranJob.chainId).toBe(42161);
+  });
 });

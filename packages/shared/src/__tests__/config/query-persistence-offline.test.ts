@@ -317,4 +317,26 @@ describe("reading cache entries", () => {
     source.clear();
     client.clear();
   });
+
+  it("excludes live retired-Safe sweep, retired balances, and bulk USDC payout reads from persistence", () => {
+    const safe = "0x5afe5afe5afe5afe5afe5afe5afe5afe5afe5afe";
+    const garden = "0x9a4d000000000000000000000000000000000001";
+    const viewer = "0x5555555555555555555555555555555555555555";
+    const makeQuery = (queryKey: readonly unknown[]) =>
+      ({ queryKey, state: { status: "success", data: {} } }) as Parameters<
+        typeof shouldDehydrateQuery
+      >[0];
+
+    expect(
+      shouldDehydrateQuery(makeQuery(commitmentPoolingKeys.rewardSafeSweep(42161, safe, viewer)))
+    ).toBe(false);
+    expect(
+      shouldDehydrateQuery(
+        makeQuery(commitmentPoolingKeys.retiredRewardSafeBalances(42161, garden))
+      )
+    ).toBe(false);
+    expect(
+      shouldDehydrateQuery(makeQuery(commitmentPoolingKeys.usdcPayoutEntry(42161, 1n, safe)))
+    ).toBe(false);
+  });
 });

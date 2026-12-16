@@ -166,8 +166,15 @@ export function PoolUsdcPaymentSteps({
           {recheck}
         </div>
       ) : null}
-      {(payment === null && usdc.paymentReading) ||
-      (ready && viewerIsSteward && !needsSync && (!viewerApproved || viewerCompletes)) ? (
+      {payment === null && usdc.paymentReading ? (
+        <Button type="button" emphasis="primary" size="sm" loading disabled>
+          {formatMessage({
+            id: "hub.garden.pool.topUp.checking",
+            defaultMessage: "Checking...",
+          })}
+        </Button>
+      ) : null}
+      {ready && viewerIsSteward && !needsSync && (!viewerApproved || viewerCompletes) ? (
         <div className="space-y-1">
           <Button
             type="button"

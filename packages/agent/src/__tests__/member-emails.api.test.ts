@@ -152,9 +152,9 @@ describe("member email routes", () => {
 
     const existing = await add("  Member@Example.org ");
     expect(existing.status).toBe(200);
-    expect(await existing.json()).toEqual({ ok: true, address: MEMBER, created: false });
+    expect(await existing.json()).toEqual({ ok: true, address: MEMBER });
     const created = await add("newcomer@example.org");
-    expect(await created.json()).toEqual({ ok: true, address: NEWCOMER, created: true });
+    expect(await created.json()).toEqual({ ok: true, address: NEWCOMER });
     expect(accounts.resolve.mock.calls.map(([email]) => email)).toEqual([
       "member@example.org",
       "newcomer@example.org",

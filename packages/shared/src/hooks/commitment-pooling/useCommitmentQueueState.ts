@@ -166,6 +166,8 @@ export interface CommitmentQueueState {
    * client work id, so Your Work can mark it "For a promise".
    */
   linkedWorkIds: ReadonlySet<string>;
+  /** Non-failed queued `workLink` counts keyed by `${commitmentId}:${requirementIndex}`. */
+  pendingWorkLinkCounts?: ReadonlyMap<string, number>;
   /**
    * Promises this member is taking up from this phone, by decimal id: a claim
    * queued, sending, or failed and not yet discarded. A promise listed here is
@@ -335,6 +337,7 @@ export function useCommitmentQueueState(viewer?: Address | null): CommitmentQueu
     const pendingCreates: PendingCommitmentCreation[] = [];
     const proofJobs: Job[] = [];
     const linkedWorkIds = new Set<string>();
+    const pendingWorkLinkCounts = new Map<string, number>();
     const takeUpIds = new Set<string>();
     let failedCount = 0;
     let hasPendingCreate = false;
@@ -415,6 +418,13 @@ export function useCommitmentQueueState(viewer?: Address | null): CommitmentQueu
       }
       if (commitmentId) {
         pendingCommitmentIds.add(commitmentId);
+        if (job.kind === "workLink") {
+          const { requirementIndex } = job.payload as { requirementIndex?: number };
+          if (typeof requirementIndex === "number") {
+            const key = `${commitmentId}:${requirementIndex}`;
+            pendingWorkLinkCounts.set(key, (pendingWorkLinkCounts.get(key) ?? 0) + 1);
+          }
+        }
         if (waitsForQueuedProof(job)) continue;
         const awaiting = recordedSendAwaiting(job);
         pendingActs.set(commitmentId, {
@@ -444,6 +454,7 @@ export function useCommitmentQueueState(viewer?: Address | null): CommitmentQueu
       pendingCreates,
       proofJobs,
       linkedWorkIds,
+      pendingWorkLinkCounts,
       takeUpIds,
       failedLinkWorkIds,
       isUnavailable: Boolean(viewer) && query.isError,

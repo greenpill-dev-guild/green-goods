@@ -173,7 +173,7 @@ export function registerMemberEmailRoutes(app: Hono, ctx: ApiRouteContext): void
   app.options(PUBLIC_AGENT_ROUTES.memberEmailNotice, (c) => publicBrowserCorsPreflight(c, deps));
   app.options(PUBLIC_AGENT_ROUTES.memberEmailRead, (c) => publicBrowserCorsPreflight(c, deps));
 
-  // 200 { address, created }; 400 `invalid_email`; 409 `account_not_ready`.
+  // 200 { address }; 400 `invalid_email`; 409 `account_not_ready`.
   app.post(PUBLIC_AGENT_ROUTES.memberEmailAccount, async (c) => {
     const accounts = deps.memberEmailAccounts;
     // No one is added by email unless they can be told: the notice sender is part of the feature.
@@ -196,7 +196,7 @@ export function registerMemberEmailRoutes(app: Hono, ctx: ApiRouteContext): void
         addedBy: steward,
         now: new Date(now).toISOString(),
       });
-      return respond({ ok: true, address: account.address, created: account.created });
+      return respond({ ok: true, address: account.address });
     } catch (error) {
       if (error instanceof MemberEmailAccountError && error.code === "account_not_ready") {
         return respond(

@@ -445,6 +445,32 @@ describe("CameraInput", () => {
     act(() => camera.turnOnAllowed?.());
     await waitFor(() => expect(camera.open).toHaveBeenCalledTimes(1));
   });
+
+  it("does not retry on visibilitychange on a second opening after a tab-scoped dismissal", async () => {
+    camera.permission = "prompt";
+    camera.open.mockRejectedValue(new DOMException("Refused", "NotAllowedError"));
+    renderIntl(<CameraInput id="cam" accept="image/jpeg" surface="work" onFiles={vi.fn()} />);
+
+    // First opening: dismissed prompt records sessionStorage, then closing resets declinedRef.
+    act(() => void pressCamera("cam"));
+    expect(await screen.findByText("Camera not allowed yet")).toBeInTheDocument();
+    expect(camera.open).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+
+    // Second opening: browser reports denied -> blockedAfterDismissal is true.
+    camera.permission = "denied";
+    act(() => void pressCamera("cam"));
+    expect(await screen.findByText("Set Camera to Allow.")).toBeInTheDocument();
+
+    // Returning to the tab when permission later flips back to prompt must not prompt unasked.
+    camera.permission = "prompt";
+    Object.defineProperty(document, "visibilityState", { value: "visible", configurable: true });
+    act(() => {
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(camera.open).toHaveBeenCalledTimes(1);
+  });
 });
 
 describe("MediaPickerNotice", () => {
