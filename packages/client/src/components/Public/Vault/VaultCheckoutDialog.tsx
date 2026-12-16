@@ -1045,7 +1045,7 @@ function VaultCheckoutDialogContent({
                       className={cn(
                         "mt-3 max-h-32 overflow-y-auto break-words rounded-none p-3 text-sm leading-[1.55]",
                         balanceFeedback.tone === "primary"
-                          ? "bg-primary-action/10 text-primary-base"
+                          ? "bg-primary-action/10 text-text-strong-950"
                           : balanceFeedback.tone === "warning"
                             ? "bg-warning-lighter/40 text-text-sub-600"
                             : "bg-error-lighter/30 text-error-base"

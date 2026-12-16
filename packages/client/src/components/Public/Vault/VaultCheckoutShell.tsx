@@ -462,12 +462,12 @@ export function CheckoutStageHeader({
   description: string;
 }) {
   return (
-    <header className="flex flex-col gap-1.5">
+    <div className="flex flex-col gap-1.5">
       <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-text-soft-400">
         {eyebrow}
       </p>
       <h3 className="font-serif text-xl font-normal leading-tight text-text-strong-950">{title}</h3>
       <p className="text-sm leading-[1.55] text-text-sub-600">{description}</p>
-    </header>
+    </div>
   );
 }
