@@ -108,21 +108,33 @@ function createReownModal(runtime: WalletRuntime) {
         openFailures.delete(listener);
       };
     },
-    subscribeConnection: (listener: (event: WalletConnectEvent) => void) =>
-      kit.subscribeEvents(({ data }) => {
+    subscribeConnection: (listener: (event: WalletConnectEvent, timestamp: number) => void) => {
+      // Reown notifies on every change to its event store (its analytics flush included) with the
+      // last event, so each event is passed on once, with the time Reown recorded it.
+      let last: unknown;
+      return kit.subscribeEvents(({ data, timestamp }) => {
+        if (data === last) return;
+        last = data;
         if (data.event === "SELECT_WALLET") {
-          listener({
-            type: "selected",
-            wallet: toWallet(data.properties.name),
-            platform: data.properties.platform,
-          });
+          listener(
+            {
+              type: "selected",
+              wallet: toWallet(data.properties.name),
+              platform: data.properties.platform,
+            },
+            timestamp
+          );
         } else if (data.event === "CONNECT_ERROR" || data.event === "USER_REJECTED") {
-          listener({
-            type: "failed",
-            reason: data.event === "CONNECT_ERROR" ? "connect_error" : "rejected",
-          });
+          listener(
+            {
+              type: "failed",
+              reason: data.event === "CONNECT_ERROR" ? "connect_error" : "rejected",
+            },
+            timestamp
+          );
         }
-      }),
+      });
+    },
   };
 }
 type ReownModal = ReturnType<typeof createReownModal>;

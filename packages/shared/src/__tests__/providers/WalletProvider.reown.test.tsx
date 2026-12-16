@@ -137,6 +137,25 @@ describe("WalletProvider with Reown's modal", () => {
     expect(failed).toHaveBeenCalledOnce();
   });
 
+  it("passes each wallet choice on once, though Reown re-notifies its last event", async () => {
+    const modal = await mountProvider();
+    const seen = vi.fn();
+    modal.subscribeConnection?.(seen);
+    const choice = {
+      data: { event: "SELECT_WALLET", properties: { name: "MetaMask", platform: "mobile" } },
+      timestamp: 42,
+    };
+    // Reown's analytics flush notifies subscribers again with the same last event.
+    for (const notify of [choice, choice]) {
+      for (const listener of mocks.eventListeners) listener(notify as never);
+    }
+    expect(seen).toHaveBeenCalledOnce();
+    expect(seen).toHaveBeenCalledWith(
+      { type: "selected", wallet: "metamask", platform: "mobile" },
+      42
+    );
+  });
+
   it("signs a wallet session out when Reown's account view disconnects", async () => {
     await mountProvider();
     for (const listener of mocks.eventListeners)
