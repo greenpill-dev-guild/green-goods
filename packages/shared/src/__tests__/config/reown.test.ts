@@ -2,7 +2,7 @@ import { describe, expect, it, vi, beforeEach } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   createAppKit: vi.fn(),
-  connect: vi.fn(),
+  open: vi.fn(async () => {}),
   getConnection: vi.fn(),
   boundConnectorRestores: vi.fn(),
   activeWagmiConfig: vi.fn((c: unknown) => c),
@@ -15,12 +15,14 @@ const mocks = vi.hoisted(() => ({
   connectorListener: null as ((items: unknown[]) => void) | null,
 }));
 
-vi.mock("@reown/appkit/core", () => ({
+vi.mock("@reown/appkit", () => ({
   createAppKit: (...args: unknown[]) => {
     mocks.createAppKit(...args);
     return {
       ready: vi.fn(async () => {}),
       getUniversalProvider: vi.fn(async () => mocks.provider),
+      setThemeMode: vi.fn(),
+      open: mocks.open,
     };
   },
 }));
@@ -42,7 +44,6 @@ vi.mock("@reown/appkit-adapter-wagmi", () => ({
 }));
 
 vi.mock("@wagmi/core", () => ({
-  connect: (...args: unknown[]) => mocks.connect(...args),
   getConnection: (...args: unknown[]) => mocks.getConnection(...args),
 }));
 
@@ -69,7 +70,7 @@ describe("createWalletRuntime", () => {
     mocks.getConnection.mockReturnValue({ isConnected: false });
   });
 
-  it("configures headless Reown with Coinbase and WalletGuide disabled and bounds connectors", () => {
+  it("configures Reown's wallet-only modal with Coinbase and WalletGuide disabled and bounds connectors", () => {
     createWalletRuntime("proj", {
       name: "Green Goods",
       description: "Test",
@@ -79,14 +80,15 @@ describe("createWalletRuntime", () => {
 
     expect(mocks.createAppKit).toHaveBeenCalledWith(
       expect.objectContaining({
-        disableAppend: true,
         allowUnsupportedChain: true,
         enableReconnect: false,
         enableCoinbase: false,
         enableWalletGuide: false,
         features: expect.objectContaining({ analytics: false, email: false, socials: [] }),
+        allWallets: "HIDE",
       })
     );
+    expect(mocks.createAppKit.mock.calls[0][0]).not.toHaveProperty("disableAppend");
     expect(mocks.boundConnectorRestores).toHaveBeenCalledTimes(1);
     const lateConnector = { id: "walletConnect", uid: "wc" };
     mocks.connectorListener?.([mocks.connectors[0], lateConnector]);
@@ -129,7 +131,6 @@ describe("createWalletRuntime", () => {
 
     await runtime.ready();
     expect(mocks.provider.disconnect).not.toHaveBeenCalled();
-    expect(runtime.connectedWallet()).toBe(WALLET_ADDRESS);
   });
 
   it("preserves the local Hardhat chain when VITE_CHAIN_ID=31337 is selected", () => {
@@ -152,12 +153,7 @@ describe("createWalletRuntime", () => {
     );
   });
 
-  it("returns undefined from connectedWallet() when a non-WalletConnect connector is active", () => {
-    mocks.getConnection.mockReturnValue({
-      isConnected: true,
-      connector: { id: "io.rabby" },
-      address: WALLET_ADDRESS,
-    });
+  it("opens Reown's modal on the requested view once the runtime is ready", async () => {
     const runtime = createWalletRuntime("proj", {
       name: "Green Goods",
       description: "Test",
@@ -165,6 +161,7 @@ describe("createWalletRuntime", () => {
       icons: [],
     });
 
-    expect(runtime.connectedWallet()).toBeUndefined();
+    await runtime.open("Connect");
+    expect(mocks.open).toHaveBeenCalledWith({ view: "Connect" });
   });
 });

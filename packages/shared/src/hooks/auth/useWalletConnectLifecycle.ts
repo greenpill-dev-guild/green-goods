@@ -198,6 +198,12 @@ export function useWalletConnectLifecycle(
     };
   }, [attemptStartedAt, walletModal]);
 
+  // A modal that never opened starts no attempt, so its failure is reported here.
+  useEffect(
+    () => walletModal?.subscribeOpenFailure?.(() => setFailure("connect_error")),
+    [walletModal]
+  );
+
   // A wallet that connects ends the attempt, whether or not the modal closes after it.
   const wasConnectedRef = useRef(isConnected);
   useEffect(() => {

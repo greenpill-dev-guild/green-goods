@@ -208,7 +208,6 @@
         "packages/shared/src/providers/Auth.tsx",
         "packages/shared/src/providers/AuthGate.tsx",
         "packages/shared/src/config/reown.ts",
-        "packages/shared/src/providers/WalletChooser.tsx",
         "packages/shared/src/providers/WalletProvider.tsx",
         "packages/shared/src/providers/JobQueue.tsx",
         "packages/shared/src/providers/Work.tsx",
