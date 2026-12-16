@@ -207,6 +207,7 @@ export async function sendConfirmations(
   // queue admits one per promise, and `retryJob` gives a spent one a fresh run.
   const live = new Map<string, Job>();
   for (const job of await queue.getJobs(owner, { kind: "confirmation", synced: false })) {
+    if (job.chainId !== chainId) continue;
     const key = confirmedBy(job.payload);
     // A spent job and a live one can both be kept for a promise: the live one is the one to run.
     if (key && (!live.has(key) || !isTerminallyFailedJob(job))) live.set(key, job);

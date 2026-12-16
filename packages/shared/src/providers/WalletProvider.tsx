@@ -43,8 +43,18 @@ function createReownModal(runtime: WalletRuntime) {
   let session: SessionActions | null = null;
   let signingIn = false;
   let wasOpen = false;
+  let kitReady = false;
   let lastEvent: unknown;
   const openFailures = new Set<() => void>();
+
+  // Ignore startup DISCONNECT_SUCCESS emitted by Reown's own unSyncExistingConnection() during
+  // initialize(); only disconnects after kit.ready() settles can end an active wallet session.
+  void Promise.resolve(kit.ready?.()).then(
+    () => {
+      kitReady = true;
+    },
+    () => {}
+  );
 
   const adoptConnection = () => {
     if (!signingIn) return;
@@ -69,7 +79,9 @@ function createReownModal(runtime: WalletRuntime) {
     if (data === lastEvent) return;
     lastEvent = data;
     // The account view's Disconnect ends the session, as the Hub's and App's sign-out does.
-    if (data.event === "DISCONNECT_SUCCESS" && getAuthMode() === "wallet") session?.signOut();
+    if (kitReady && data.event === "DISCONNECT_SUCCESS" && getAuthMode() === "wallet") {
+      session?.signOut();
+    }
   });
 
   const open = (view: "Connect" | "Account") =>

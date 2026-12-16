@@ -47,6 +47,8 @@ type RewardSafeSweepRefusal =
   | "not-a-steward"
   /** The balance changed since the steward was shown it: read again before moving. */
   | "balance-changed"
+  /** Approvals or threshold changed (e.g. after removing stale signers): check again before moving. */
+  | "approvals-changed"
   /** The signers still aren't current after the update, so the move would be refused. */
   | "needs-sync"
   /**
@@ -191,6 +193,8 @@ export async function sendRewardSafeSweep(input: {
   account: Address;
   /** The amount the steward was shown; a different balance now asks them to read again. */
   expectedAmount: bigint;
+  /** Whether the steward pressed Approve or Move; if signers/threshold changed, refuse instead of silently switching. */
+  intent?: "approve" | "move";
   /** Told as the move goes. Report-only. */
   onStep?: (step: RewardSafeSweepStep) => void;
 }): Promise<RewardSafeSweepOutcome> {
@@ -251,7 +255,11 @@ export async function sendRewardSafeSweep(input: {
 
   const { transaction, threshold, amount } = current;
   const others = current.approvedBy.filter((owner) => !same(owner, account));
-  if (others.length + 1 < threshold) {
+  const completes = others.length + 1 >= threshold;
+  if (input.intent && completes !== (input.intent === "move")) {
+    return { status: "refused-before-asking", refusal: "approvals-changed" };
+  }
+  if (!completes) {
     if (current.approvedBy.some((owner) => same(owner, account))) {
       return { status: "awaiting-owners", approvals: current.approvedBy.length, threshold };
     }

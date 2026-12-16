@@ -23,6 +23,7 @@ export interface WorkLinkIntent {
 /** Read-only choice details; they do not participate in link identity or URL persistence. */
 export interface WorkLinkChoice extends WorkLinkIntent {
   approvedCount?: number;
+  linkedCount?: number;
   requiredCount?: number;
   dueDate?: bigint | null;
   direction?: CommitmentReadModel["direction"];

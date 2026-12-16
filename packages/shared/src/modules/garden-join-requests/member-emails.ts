@@ -95,10 +95,10 @@ export function resolveMemberEmailAccount(scope: string | null, input: MemberEma
       input,
       token
     );
-    if (!isAddressLike(response.address) || typeof response.created !== "boolean") {
+    if (!isAddressLike(response.address)) {
       invalid("email account");
     }
-    return response;
+    return { ok: true as const, address: response.address };
   });
 }
 

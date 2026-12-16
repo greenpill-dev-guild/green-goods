@@ -302,7 +302,15 @@ export function RewardSafeMoveModal({
   const [moved, setMoved] = useState<bigint | null>(null);
 
   const move = async () => {
-    const outcome = await sweep.move();
+    const current = sweep.read;
+    const intent =
+      current && current.status === "ready"
+        ? current.approvedBy.filter((owner) => !same(owner, sweep.account)).length + 1 >=
+          current.threshold
+          ? "move"
+          : "approve"
+        : "approve";
+    const outcome = await sweep.move(intent);
     toastRewardSafeMoveOutcome(outcome, { formatMessage, locale, decimals: sweep.decimals });
     if (outcome.status === "moved") setMoved(outcome.amount);
     if (outcome.status === "unconfirmed") onOpenChange(false);

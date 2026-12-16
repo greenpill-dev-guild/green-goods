@@ -66,6 +66,7 @@ export type GroupableCommitment = Pick<
   | "contributorPolicy"
   | "confirmationThreshold"
   | "protocolFallbackEnabled"
+  | "providerGarden"
   | "metadataCID"
 >;
 
@@ -240,7 +241,7 @@ export function hasKnownDisplayTerms(
 function materialTermsKey(
   record: GroupableCommitment,
   metadata: Pick<CommitmentMetadataV1, "title" | "note" | "links">,
-  options: { confirmerRule: boolean; dueDate: boolean }
+  options: { confirmerRule: boolean; dueDate: boolean; providerGarden?: boolean }
 ): string {
   const confirmers = options.confirmerRule
     ? [...(record.confirmers ?? [])].map((a) => a.toLowerCase()).sort()
@@ -280,6 +281,7 @@ function materialTermsKey(
       record.counterCommitmentId,
       record.declaredUnitValue,
       record.declaredValueBasis,
+      options.providerGarden ? record.providerGarden?.toLowerCase() : null,
     ].map(text)
   );
 }
@@ -327,6 +329,7 @@ export function heldCopyKey(
   return `held|${materialTermsKey(record, metadata ?? { title: cid }, {
     confirmerRule: false,
     dueDate: false,
+    providerGarden: true,
   })}`;
 }
 

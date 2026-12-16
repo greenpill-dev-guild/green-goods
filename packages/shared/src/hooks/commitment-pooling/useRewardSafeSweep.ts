@@ -136,9 +136,9 @@ export function useRewardSafeSweep(input: {
     refetchOnMount: "always",
   });
 
-  const move = async (): Promise<RewardSafeSweepOutcome> => {
-    const ready = read.data?.status === "ready" ? read.data : null;
-    if (!retired || !current || !token || !ready || read.isError) {
+  const move = async (intent?: "approve" | "move"): Promise<RewardSafeSweepOutcome> => {
+    const data = read.data;
+    if (!retired || !current || !token || !data || data.status !== "ready" || read.isError) {
       return { status: "refused-before-asking", refusal: "unreadable" };
     }
     if (!sender || !account) return { status: "refused-before-asking", refusal: "not-a-steward" };
@@ -152,7 +152,8 @@ export function useRewardSafeSweep(input: {
         destination: current.safe,
         token: token.address as Address,
         account,
-        expectedAmount: ready.amount,
+        expectedAmount: data.amount,
+        ...(intent ? { intent } : {}),
         onStep: setStep,
       });
     } finally {

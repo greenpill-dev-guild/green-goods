@@ -31,10 +31,11 @@ export function HeldCopiesRow({ rows, title, sendFailed, onOpen }: HeldCopiesRow
     : null;
   const needing = rows.filter((row) => row.needsYou).length;
   const states = rows.map((row) => presentState(row.commitment.derivedState));
-  // The state they share, or else the first that warns (Under review), so none hides behind
-  // In progress.
+  // The state they share, or else Under review (disputed) ahead of any other warning state,
+  // so a dispute never hides behind Waiting to be confirmed or In progress.
   const shared =
     (states.every((state) => state.labelId === states[0]?.labelId) ? states[0] : null) ??
+    states.find((state) => state.labelId === "app.commitments.state.underReview") ??
     states.find((state) => state.tone === "warning") ??
     null;
   const status =

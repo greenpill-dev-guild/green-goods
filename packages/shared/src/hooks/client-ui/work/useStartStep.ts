@@ -138,7 +138,9 @@ export function useStartStep({
         promises.data ?? [],
         uids,
         (commitmentId) =>
-          queue.isUnavailable || queue.pendingCommitmentIds.has(commitmentId.toString())
+          queue.isUnavailable || queue.pendingCommitmentIds.has(commitmentId.toString()),
+        (commitmentId, requirementIndex) =>
+          queue.pendingWorkLinkCounts?.get(`${commitmentId}:${requirementIndex}`) ?? 0
       ),
       listedAsks: listStartPromises(openAsks.asks, uids, () => false),
     };
@@ -149,6 +151,7 @@ export function useStartStep({
     openAsks.asks,
     queue.isUnavailable,
     queue.pendingCommitmentIds,
+    queue.pendingWorkLinkCounts,
   ]);
 
   // A read paused by the connection or one that failed says nothing about what is owed.

@@ -130,4 +130,17 @@ it("pays the planned promises in one reviewed payment, then reads each one again
       queryKey: commitmentPoolingKeys.rewardShares(chainId, commitmentId, "").slice(0, -1),
     });
   }
+
+  // Rechecking after an unconfirmed payment clears the stale unconfirmed banner.
+  vi.mocked(sendRewardSharePayment).mockResolvedValueOnce({
+    status: "unconfirmed",
+    transactionHash: HASH,
+    shareIds: [],
+  });
+  await act(async () => {
+    expect(await result.current.pay("pay", HASH)).toMatchObject({ status: "unconfirmed" });
+  });
+  expect(result.current.sent?.status).toBe("unconfirmed");
+  act(() => result.current.recheck());
+  expect(result.current.sent).toBeNull();
 });

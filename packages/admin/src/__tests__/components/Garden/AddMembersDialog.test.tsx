@@ -400,7 +400,7 @@ describe("components/Garden/AddMembersDialog", () => {
 
   it("adds someone by email: sets up their account at Add to List, then tells them once it lands", async () => {
     const user = userEvent.setup({ delay: null });
-    mockResolveEmail.mockResolvedValue({ address: ADDRESS_B, created: true });
+    mockResolveEmail.mockResolvedValue({ address: ADDRESS_B });
     render(createElement(AddMembersDialog, { ...defaultProps, emailEntry: true }));
 
     const input = screen.getByLabelText(/Email, ENS name or address/);
@@ -426,6 +426,23 @@ describe("components/Garden/AddMembersDialog", () => {
         "en"
       );
     });
+  });
+
+  it("disables submit when an un-staged email is typed alongside an already-staged member", async () => {
+    const user = userEvent.setup({ delay: null });
+    render(createElement(AddMembersDialog, { ...defaultProps, emailEntry: true }));
+
+    const input = screen.getByLabelText(/Email, ENS name or address/);
+    await user.click(input);
+    await user.paste(ADDRESS_A);
+    await user.click(screen.getByRole("button", { name: "Add to List" }));
+    expect(screen.getByRole("button", { name: "Add 1 Gardener" })).toBeEnabled();
+
+    await user.click(input);
+    await user.paste("amara@example.org");
+    expect(screen.getByRole("button", { name: "Add 1 Gardener" })).toBeDisabled();
+    expect(mockResolveEmail).not.toHaveBeenCalled();
+    expect(defaultProps.onAdd).not.toHaveBeenCalled();
   });
 
   it("offers email entry only while the agent says it can add by email", () => {

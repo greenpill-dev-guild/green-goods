@@ -337,15 +337,20 @@ export function createShouldDehydrateQuery({
     // show approvals the Safe has since moved past, or offer a payment that has already gone out.
     if (
       key[1] === "commitment-pooling" &&
-      (key[3] === "reward-safe-payment" || key[3] === "reward-safe-bulk-payment")
+      (key[3] === "reward-safe-payment" ||
+        key[3] === "reward-safe-bulk-payment" ||
+        key[3] === "usdc-payout-entry" ||
+        key[3] === "reward-safe-sweep")
     ) {
       return false;
     }
 
-    // Reward Safe top-up balances are live on-chain reads and must not restore stale amounts.
+    // Reward Safe top-up and retired-Safe balances are live on-chain reads and must not restore stale amounts.
     if (
       key[1] === "commitment-pooling" &&
-      (key[3] === "reward-safe-balance" || key[3] === "reward-safe-wallet-balance")
+      (key[3] === "reward-safe-balance" ||
+        key[3] === "reward-safe-wallet-balance" ||
+        key[3] === "retired-reward-safe-balances")
     ) {
       return false;
     }

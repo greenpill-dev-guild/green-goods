@@ -254,13 +254,9 @@ export function AddMembersDialog({
 
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (
-      busy ||
-      isSettlingHold ||
-      (memberAddress && !roleChosen) ||
-      !allowedRoles.includes(selectedRole)
-    )
+    if (busy || isSettlingHold || entry.awaitingAccount || !allowedRoles.includes(selectedRole))
       return;
+    if (memberAddress && !roleChosen) return;
     setError("");
 
     const addFailed = formatMessage({ id: "app.admin.roles.error.addFailed" });
@@ -407,6 +403,7 @@ export function AddMembersDialog({
               busy ||
               isSettlingHold ||
               batchCount === 0 ||
+              entry.awaitingAccount ||
               entry.unresolved ||
               entry.resolvingEns ||
               entry.settingUpAccount,

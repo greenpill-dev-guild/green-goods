@@ -13,6 +13,8 @@ const mocks = vi.hoisted(() => ({
   stateListeners: [] as Array<(state: { open: boolean }) => void>,
   eventListeners: [] as Array<(event: { data: { event: string } }) => void>,
   open: false,
+  readyPromise: Promise.resolve() as Promise<void>,
+  resolveReady: null as (() => void) | null,
   runtimeOpen: vi.fn(async () => {}),
   close: vi.fn(async () => {}),
   login: vi.fn(() => true),
@@ -39,6 +41,7 @@ vi.mock("../../config/reown", () => ({
     config: {},
     open: mocks.runtimeOpen,
     kit: {
+      ready: () => mocks.readyPromise,
       getState: () => ({ open: mocks.open }),
       close: mocks.close,
       subscribeState: (fn: (state: { open: boolean }) => void) => {
@@ -90,6 +93,8 @@ describe("WalletProvider with Reown's modal", () => {
     mocks.stateListeners = [];
     mocks.eventListeners = [];
     mocks.open = false;
+    mocks.readyPromise = Promise.resolve();
+    mocks.resolveReady = null;
     mocks.authMode = "wallet";
   });
 
@@ -156,8 +161,23 @@ describe("WalletProvider with Reown's modal", () => {
     );
   });
 
-  it("signs a wallet session out when Reown's account view disconnects", async () => {
+  it("ignores startup DISCONNECT_SUCCESS before Reown finishes initializing, then signs out after", async () => {
+    mocks.readyPromise = new Promise<void>((resolve) => {
+      mocks.resolveReady = resolve;
+    });
     await mountProvider();
+    const startupDisconnect = { data: { event: "DISCONNECT_SUCCESS" } };
+    for (const listener of mocks.eventListeners) listener(startupDisconnect);
+    expect(mocks.signOut).not.toHaveBeenCalled();
+
+    await act(async () => {
+      mocks.resolveReady?.();
+      await mocks.readyPromise;
+    });
+    // A replayed startup event after ready stays deduplicated.
+    for (const listener of mocks.eventListeners) listener(startupDisconnect);
+    expect(mocks.signOut).not.toHaveBeenCalled();
+
     for (const listener of mocks.eventListeners)
       listener({ data: { event: "DISCONNECT_SUCCESS" } });
     expect(mocks.signOut).toHaveBeenCalledOnce();

@@ -37,12 +37,19 @@ export function isTerminallyFailedJob(job: Job): boolean {
   return !job.synced && job.attempts >= MAX_RETRIES;
 }
 
-export function matchingCommitmentJob(jobs: readonly Job[], kind: string, payload: unknown) {
+export function matchingCommitmentJob(
+  jobs: readonly Job[],
+  kind: string,
+  payload: unknown,
+  chainId?: number
+) {
   const identity = commitmentJobIdentity(kind, payload);
   if (!identity) return null;
   const job = jobs.find(
     (row) =>
-      !isTerminallyFailedJob(row) && commitmentJobIdentity(row.kind, row.payload) === identity
+      !isTerminallyFailedJob(row) &&
+      (chainId === undefined || row.chainId === chainId) &&
+      commitmentJobIdentity(row.kind, row.payload) === identity
   );
   if (!job) return null;
   const queued = payloadWithoutSendRecord(job);
