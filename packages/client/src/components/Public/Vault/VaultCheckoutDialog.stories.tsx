@@ -9,7 +9,7 @@ import { getOctantVaultCampaigns } from "@green-goods/shared/modules/vault-crowd
 import type { Meta, StoryObj } from "@storybook/react";
 import type { ReactNode } from "react";
 import { expect, fn, mocked, screen, userEvent } from "storybook/test";
-import WalletRuntimeProviders from "@/routes/WalletRuntimeProviders";
+import PublicWalletRuntimeProviders from "@/components/Public/PublicWalletRuntimeProviders";
 import { withAdminIdentity } from "../../../../../shared/.storybook/decorators";
 import { resetHookMocks } from "../../../../../shared/.storybook/moduleMocks";
 import { VaultCheckoutDialog } from "./VaultCheckoutDialog";
@@ -22,9 +22,9 @@ function wallet({ atomic = true, held = false } = {}) {
     send.mockClear();
     wrap.mockClear();
     read.mockClear();
-    mocked(WalletRuntimeProviders).mockImplementation(({ children }: { children: ReactNode }) => (
-      <>{children}</>
-    ));
+    mocked(PublicWalletRuntimeProviders).mockImplementation(
+      ({ children }: { children: ReactNode }) => <>{children}</>
+    );
     mocked(useUser).mockReturnValue({
       authMode: "wallet",
       primaryAddress: "0x1111111111111111111111111111111111111111",
@@ -72,7 +72,7 @@ function wallet({ atomic = true, held = false } = {}) {
       error: null,
     } as unknown as ReturnType<typeof useWrapEthToWeth>);
     return resetHookMocks(
-      WalletRuntimeProviders,
+      PublicWalletRuntimeProviders,
       useUser,
       useEnsName,
       useEthUsdPrice,
