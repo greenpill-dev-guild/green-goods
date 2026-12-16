@@ -38,6 +38,10 @@ export interface OctantVaultWalletEndowPreparedTransaction {
   assetSymbol: string;
   assetDecimals: number;
   amount: bigint;
+  /** Caller reviewed one atomic request; a changed capability must stop, never split it. */
+  atomic?: true;
+  /** Exact ETH shortfall reviewed with the endowment, not a maximum to spend. */
+  wrapAmount?: bigint;
   receiver: OctantVaultWalletEndowReceiver;
 }
 

@@ -4,15 +4,14 @@
  * @vitest-environment happy-dom
  */
 
+import type { OctantVaultPosition } from "@green-goods/shared/hooks/vault/useOctantVaultPositions";
+import type { OctantVaultCampaignManifest } from "@green-goods/shared/modules/vault-crowdfunding/manifest";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createElement, Fragment, useEffect } from "react";
 import { IntlProvider } from "react-intl";
 import { MemoryRouter, useLocation } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-
-import type { OctantVaultCampaignManifest } from "@green-goods/shared/modules/vault-crowdfunding/manifest";
-import type { OctantVaultPosition } from "@green-goods/shared/hooks/vault/useOctantVaultPositions";
 import VaultsWalletSurface, { VaultsPageContent } from "../../views/Public/VaultsWalletSurface";
 
 // Hoisted so vi.mock factories and the hoisted mock state can reference them.
@@ -117,6 +116,10 @@ vi.mock("@green-goods/shared/hooks/vault/useOctantVaultWithdraw", () => ({
     isPending: false,
     error: null,
   }),
+}));
+
+vi.mock("@green-goods/shared/hooks/vault/useVaultDeposit", () => ({
+  useDepositPlan: () => ({ atomic: false, isPaused: false, holdFeedback: null }),
 }));
 
 vi.mock("@green-goods/shared/hooks/vault/useOctantVaultWalletEndow", () => ({

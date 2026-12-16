@@ -10,9 +10,12 @@
 
 import { act } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { ENABLED_BATCHES } from "../../../modules/transactions/batch-enablement";
+import type { BatchOperations } from "../../../modules/transactions/batch-types";
+import type { TransactionSender } from "../../../modules/transactions/types";
 import type { OctantVaultWalletEndowPreparedTransaction } from "../../../modules/vault-crowdfunding";
-import { renderHookWithProviders } from "../../test-utils/render-helpers";
 import type { Address } from "../../../types/domain";
+import { renderHookWithProviders } from "../../test-utils/render-helpers";
 
 Object.defineProperty(window, "matchMedia", {
   writable: true,
@@ -54,6 +57,8 @@ const mockUser: { authMode: string; primaryAddress: string | null } = {
 let mockTransactionSender: {
   sendContractCall: typeof mockSendContractCall;
   authMode: string;
+  batches?: BatchOperations;
+  getBatchCapability?: TransactionSender["getBatchCapability"];
 } | null = null;
 
 vi.mock("../../../hooks/auth/useUser", () => ({ useUser: () => mockUser }));
@@ -259,5 +264,112 @@ describe("hooks/vault/useOctantVaultWalletEndow", () => {
 
     expect(mockReadContract).not.toHaveBeenCalled();
     expect(mockSendContractCall).not.toHaveBeenCalled();
+  });
+});
+
+describe("Octant atomic checkout guard", () => {
+  const weth = "0xC02aaA39b223FE8D0A0e5C4F27eAD9083C756Cc2" as Address;
+  const list = vi.fn<BatchOperations["list"]>(async () => []);
+  const execute = vi.fn<BatchOperations["execute"]>();
+  const capability = vi.fn<NonNullable<TransactionSender["getBatchCapability"]>>(async (scope) => ({
+    ...scope,
+    atomic: "supported",
+  }));
+  const transaction = () =>
+    makeTransaction({ assetAddress: weth, atomic: true, wrapAmount: AMOUNT / 2n });
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockUser.authMode = "wallet";
+    mockUser.primaryAddress = OWNER;
+    list.mockResolvedValue([]);
+    capability.mockImplementation(async (scope) => ({ ...scope, atomic: "supported" }));
+    mockTransactionSender = {
+      authMode: "wallet",
+      sendContractCall: mockSendContractCall,
+      getBatchCapability: capability,
+      batches: { list, execute } as unknown as BatchOperations,
+    };
+    setupReads({ balance: AMOUNT / 2n, allowances: [0n], previews: [AMOUNT, AMOUNT] });
+  });
+
+  it("refuses the unlisted rail without probing or falling back to individual sends", async () => {
+    const { result } = renderHookWithProviders(() => useOctantVaultWalletEndow());
+    await act(async () => {
+      await expect(result.current.mutateAsync(transaction())).rejects.toThrow(
+        "batch-capability-unsupported"
+      );
+    });
+    expect(capability).not.toHaveBeenCalled();
+    expect(execute).not.toHaveBeenCalled();
+    expect(mockSendContractCall).not.toHaveBeenCalled();
+  });
+
+  it("rejects a changed shortfall before a signature", async () => {
+    const { result } = renderHookWithProviders(() => useOctantVaultWalletEndow());
+    await act(async () => {
+      await expect(
+        result.current.mutateAsync({ ...transaction(), wrapAmount: 1n })
+      ).rejects.toThrow("batch-intent-changed");
+    });
+    expect(execute).not.toHaveBeenCalled();
+    expect(mockSendContractCall).not.toHaveBeenCalled();
+  });
+
+  it("stops a plain-wallet retry while a previous batch still holds the vault", async () => {
+    list.mockResolvedValue([
+      { prepared: { domain: `vault-deposit:${VAULT.toLowerCase()}` }, status: "unresolved" },
+    ] as never);
+    const { result } = renderHookWithProviders(() => useOctantVaultWalletEndow());
+    await act(async () => {
+      await expect(result.current.mutateAsync(makeTransaction())).rejects.toMatchObject({
+        name: "TransactionConfirmationPendingError",
+      });
+    });
+    expect(mockSendContractCall).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    "supported",
+    "unsupported",
+    "unknown",
+  ] as const)("rechecks the listed wallet capability (%s) and never splits the reviewed request", async (atomic) => {
+    // Only this test installs the provisional listing; product rollout stays unchanged.
+    const listing = {
+      action: "vault-deposit",
+      rail: "wallet",
+      profile: "eip-5792",
+      chainId: 1,
+      asset: weth,
+    } as const;
+    const entries = ENABLED_BATCHES as (typeof listing)[];
+    entries.push(listing);
+    capability.mockImplementation(async (scope) => ({ ...scope, atomic }));
+    execute.mockImplementation(async (prepared, options) => {
+      await options.preflight(
+        prepared,
+        prepared.items.map((item) => item.id)
+      );
+      return { status: "unresolved" } as Awaited<ReturnType<BatchOperations["execute"]>>;
+    });
+    try {
+      const { result } = renderHookWithProviders(() => useOctantVaultWalletEndow());
+      await act(async () => {
+        await expect(result.current.mutateAsync(transaction())).rejects.toMatchObject(
+          atomic === "supported"
+            ? { name: "TransactionConfirmationPendingError" }
+            : { message: "batch-capability-unsupported" }
+        );
+      });
+      expect(execute).toHaveBeenCalledTimes(atomic === "supported" ? 1 : 0);
+      if (atomic === "supported")
+        expect(execute.mock.calls[0][0].items.map((item) => item.id)).toEqual([
+          "wrap",
+          "approve",
+          "deposit",
+        ]);
+      expect(mockSendContractCall).not.toHaveBeenCalled();
+    } finally {
+      entries.splice(entries.indexOf(listing), 1);
+    }
   });
 });

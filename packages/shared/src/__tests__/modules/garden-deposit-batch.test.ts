@@ -10,10 +10,12 @@ import {
   sendDepositBatch,
 } from "../../modules/garden/deposit-batch";
 import { depositBudget, depositRoute, walletRouteListed } from "../../modules/garden/deposit-route";
+import { withBatchRecovery } from "../../modules/transactions/batch-service";
 import {
   type BatchExecution,
   BatchNotSubmittedError,
 } from "../../modules/transactions/batch-types";
+import type { TransactionSender } from "../../modules/transactions/types";
 import type { Address } from "../../types/domain";
 import { createFakeBatchingSender } from "../test-utils/transaction-fakes";
 
@@ -554,4 +556,139 @@ describe("holding a deposit whose outcome is unknown", () => {
     expect(release).not.toHaveBeenCalled();
     expect(hold?.held).toBe(250n);
   });
+});
+
+describe("Octant atomic wrap and deposit", () => {
+  const weth = "0xC02aaA39b223FE8D0A0e5C4F27eAD9083C756Cc2" as Address;
+  const account = address();
+  const target: DepositTarget = {
+    kind: "vault",
+    address: address(),
+    asset: weth,
+    receiver: account,
+  };
+  const input = {
+    id: "octant",
+    account,
+    chainId: 1,
+    rail: "wallet" as const,
+    atomic: true,
+    target,
+    amount: 100n,
+    allowance: 40n,
+    wrapAmount: 60n,
+  };
+
+  it("prepares the reviewed ETH shortfall before reset, approval and deposit in one group", () => {
+    const prepared = prepareDepositBatch(input);
+    expect(prepared.mode).toBe("atomic");
+    expect(prepared.items.map(({ id }) => id)).toEqual(["wrap", "reset", "approve", "deposit"]);
+    expect(prepared.items[0].call).toMatchObject({
+      address: weth,
+      functionName: "deposit",
+      args: [],
+      value: "60",
+    });
+    expect(prepared.items[2].call.args).toEqual([target.address, 100n]);
+    expect(prepared.items[3].call.args).toEqual([100n, account]);
+  });
+
+  it.each([
+    { wrapAmount: -1n },
+    { wrapAmount: 101n },
+    { atomic: false },
+    { target: { ...target, asset: address() } },
+    { chainId: 42161 },
+    { target: { kind: "jar" as const, address: target.address, asset: weth } },
+  ])("rejects a wrap outside its authorized canonical atomic checkout (%#)", (change) => {
+    expect(() => prepareDepositBatch({ ...input, ...change })).toThrow("batch-invalid-wrap");
+  });
+
+  it("keeps the mainnet wallet rail unlisted despite having provisional ceilings", () => {
+    expect(depositBudget("wallet", 1)?.maxCalls).toBe(4);
+    expect(depositBudget("passkey", 1)).toBeNull();
+    expect(
+      depositRoute({
+        action: "vault-deposit",
+        rail: "wallet",
+        passkeyProfile: null,
+        walletAtomic: true,
+        chainId: 1,
+        asset: weth,
+      })
+    ).toBeNull();
+  });
+});
+
+it.each([
+  0n,
+  60n,
+  61n,
+])("proves the exact WETH wrap event before releasing the deposit hold (%s)", async (wrapped) => {
+  const account = address();
+  const weth = "0xC02aaA39b223FE8D0A0e5C4F27eAD9083C756Cc2" as Address;
+  const vault = address();
+  const reference = { kind: "wallet-calls", id: "wallet-call", account, chainId: 1 } as const;
+  const execute = vi.fn<NonNullable<TransactionSender["submitAtomicBatch"]>>(
+    async (_calls, options) => {
+      await options?.onBatchReference?.(reference);
+      return {
+        status: "confirmed",
+        reference,
+        receipts: [{ transactionHash: hash, status: "success" }],
+        sponsored: false,
+      };
+    }
+  );
+  const sender = withBatchRecovery({
+    authMode: "wallet",
+    supportsBatching: true,
+    supportsSponsorship: false,
+    sendContractCall: vi.fn(),
+    getBatchCapability: async (scope) => ({ ...scope, atomic: "supported" }),
+    preflightBatch: async () => ({
+      gas: "500000",
+      maxFeePerGas: "1000000000",
+      maxFee: "500000000000000",
+      sponsored: false,
+      authority: "wallet",
+    }),
+    submitAtomicBatch: execute,
+  } as TransactionSender);
+  const wrapAbi = parseAbi(["event Deposit(address indexed dst, uint256 wad)"]);
+  const logs = [
+    approvalLog(weth, account, vault, 100n),
+    vaultDepositLog(vault, account, account, 100n),
+    ...(wrapped
+      ? [
+          {
+            address: weth,
+            topics: encodeEventTopics({
+              abi: wrapAbi,
+              eventName: "Deposit",
+              args: { dst: account },
+            }),
+            data: encodeAbiParameters([{ type: "uint256" }], [wrapped]),
+          },
+        ]
+      : []),
+  ] as Log[];
+  const input = {
+    batches: sender.batches!,
+    scope: { account, chainId: 1 },
+    target: { kind: "vault" as const, address: vault, asset: weth, receiver: account },
+    chain: { allowance: async () => 0n, logsOf: async () => logs, held: async () => 100n },
+    retryMs: 0,
+    rail: "wallet" as const,
+    atomic: true,
+    amount: 100n,
+    wrapAmount: 60n,
+  };
+  const result = await sendDepositBatch(input);
+  expect(result.status).toBe(wrapped === 60n ? "deposited" : "unknown");
+  expect(execute).toHaveBeenCalledTimes(1);
+  if (wrapped !== 60n) {
+    await expect(sendDepositBatch(input)).rejects.toThrow("batch-items-held");
+    expect(execute).toHaveBeenCalledTimes(1);
+  }
 });

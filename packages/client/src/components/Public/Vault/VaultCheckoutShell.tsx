@@ -2,8 +2,8 @@ import { Button } from "@green-goods/shared/components/Button";
 import { DialogShell } from "@green-goods/shared/components/Dialog/DialogShell";
 import { PwaSheet } from "@green-goods/shared/components/Dialog/PwaSheet";
 import { IconButton } from "@green-goods/shared/components/IconButton";
-import { cn } from "@green-goods/shared/utils/styles/cn";
 import { useMediaQuery } from "@green-goods/shared/hooks/ui/useMediaQuery";
+import { cn } from "@green-goods/shared/utils/styles/cn";
 import { RiCloseLine, RiInformationLine } from "@remixicon/react";
 import {
   type CSSProperties,
@@ -15,7 +15,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { useIntl, type IntlShape } from "react-intl";
+import { type IntlShape, useIntl } from "react-intl";
 
 /**
  * Shared layout + control primitives for the /vaults checkout surface.
@@ -38,45 +38,38 @@ export function getVaultCheckoutTransactionLabel(
   current: number,
   total: number
 ): string {
-  const values = { current, total };
-
-  if (step === "wrap") {
-    return formatMessage(
-      {
-        id: "public.vaults.checkout.tx.wrap",
-        defaultMessage: "Wrap ETH ({current}/{total})",
-      },
-      values
-    );
-  }
-
-  if (step === "approval") {
-    return formatMessage(
-      {
-        id: "public.vaults.checkout.tx.approval",
-        defaultMessage: "Approve vault access ({current}/{total})",
-      },
-      values
-    );
-  }
-
-  if (step === "approvalReset") {
-    return formatMessage(
-      {
-        id: "public.vaults.checkout.tx.approvalReset",
-        defaultMessage: "Reset vault access ({current}/{total})",
-      },
-      values
-    );
-  }
-
-  return formatMessage(
-    {
+  const messages = {
+    wrap: { id: "public.vaults.checkout.tx.wrap", defaultMessage: "Wrap ETH ({current}/{total})" },
+    approval: {
+      id: "public.vaults.checkout.tx.approval",
+      defaultMessage: "Approve vault access ({current}/{total})",
+    },
+    approvalReset: {
+      id: "public.vaults.checkout.tx.approvalReset",
+      defaultMessage: "Reset vault access ({current}/{total})",
+    },
+    deposit: {
       id: "public.vaults.checkout.tx.deposit",
       defaultMessage: "Confirm endowment ({current}/{total})",
     },
-    values
-  );
+  };
+  return formatMessage(messages[step], { current, total });
+}
+
+/** Counts the wallet confirmations the checkout has actually selected. */
+export function getVaultCheckoutSignatureLabels(
+  formatMessage: IntlShape["formatMessage"],
+  options: { atomic: boolean; wrap: boolean; reset: boolean }
+) {
+  const total = options.atomic ? 1 : 2 + Number(options.wrap) + Number(options.reset);
+  const label = (step: VaultCheckoutTransactionStep, current: number) =>
+    getVaultCheckoutTransactionLabel(formatMessage, step, options.atomic ? 1 : current, total);
+  return {
+    wrap: label("wrap", 1),
+    approvalReset: label("approvalReset", options.wrap ? 2 : 1),
+    approval: label("approval", 1 + Number(options.wrap) + Number(options.reset)),
+    deposit: label("deposit", total),
+  };
 }
 
 /**

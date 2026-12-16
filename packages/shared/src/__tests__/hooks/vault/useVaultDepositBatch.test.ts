@@ -8,8 +8,8 @@ import { act, waitFor } from "@testing-library/react";
 import { readContract } from "@wagmi/core";
 import { encodeAbiParameters, encodeEventTopics, type Log, parseAbi, toHex } from "viem";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { batchKeys } from "../../../config/query-keys/garden";
 import { queryKeys } from "../../../config/query-keys";
+import { batchKeys } from "../../../config/query-keys/garden";
 import { useDepositPlan, useVaultDeposit } from "../../../hooks/vault/useVaultDeposit";
 import { type DepositTarget, depositDomain } from "../../../modules/garden/deposit-batch";
 import {
@@ -420,6 +420,7 @@ describe("useDepositPlan", () => {
     await waitFor(() => expect(queryClient.isFetching()).toBe(0));
 
     expect(result.current.isPaused).toBe(true);
+    expect(result.current.atomic).toBe(false);
     expect(result.current.signatures).toBeNull();
     expect(result.current.signatureLine).toBeNull();
   });

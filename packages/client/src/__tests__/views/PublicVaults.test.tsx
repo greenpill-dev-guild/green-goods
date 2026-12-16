@@ -16,6 +16,10 @@ import { CampaignCard } from "../../views/Public/VaultsCampaignCard";
 import VaultsWalletSurface, { VaultsPageContent } from "../../views/Public/VaultsWalletSurface";
 
 const sharedHookMocks = vi.hoisted(() => ({
+  depositPlanAtomic: false,
+  depositPlanPaused: false,
+  depositPlanSignatures: undefined as number | null | undefined,
+  depositPlanOnLanded: undefined as (() => void) | undefined,
   loginWithWallet: vi.fn(),
   octantVaultWalletEndowMutate: vi.fn(),
   octantVaultWalletEndowReset: vi.fn(),
@@ -110,6 +114,18 @@ vi.mock("@green-goods/shared/config/local-fork", async (importOriginal) => {
     LOCAL_ARBITRUM_FORK_CHAIN_ID: 42161,
   };
 });
+
+vi.mock("@green-goods/shared/hooks/vault/useVaultDeposit", () => ({
+  useDepositPlan: (input: { onLanded?: () => void }) => {
+    sharedHookMocks.depositPlanOnLanded = input.onLanded;
+    return {
+      atomic: sharedHookMocks.depositPlanAtomic,
+      isPaused: sharedHookMocks.depositPlanPaused,
+      signatures: sharedHookMocks.depositPlanSignatures,
+      holdFeedback: null,
+    };
+  },
+}));
 
 vi.mock("@green-goods/shared/hooks/vault/useOctantVaultWalletEndow", () => ({
   useOctantVaultWalletEndow: (options?: { onLifecycleStep?: (step: string) => void }) => {
@@ -357,6 +373,9 @@ describe("VaultsPage", () => {
   beforeEach(() => {
     sharedHookMocks.loginWithWallet.mockReset();
     sharedHookMocks.loginWithWallet.mockResolvedValue(undefined);
+    sharedHookMocks.depositPlanAtomic = false;
+    sharedHookMocks.depositPlanPaused = false;
+    sharedHookMocks.depositPlanSignatures = undefined;
     sharedHookMocks.octantVaultWalletEndowMutate.mockClear();
     sharedHookMocks.octantVaultWalletEndowReset.mockClear();
     sharedHookMocks.octantVaultWalletEndowError = null;
@@ -1259,6 +1278,7 @@ describe("VaultsPage", () => {
     sharedHookMocks.authMode = "wallet";
     sharedHookMocks.primaryAddress = VALID_RECEIVER_ADDRESS;
     sharedHookMocks.localArbitrumForkMode = true;
+    sharedHookMocks.depositPlanSignatures = null;
 
     renderContent([makeCompleteCampaign()]);
 
@@ -1313,6 +1333,57 @@ describe("VaultsPage", () => {
       )
     ).toBeInTheDocument();
     expect(sharedHookMocks.octantVaultWalletEndowMutate).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    { paused: false, unread: false },
+    { paused: true, unread: false },
+    { paused: true, unread: true },
+  ])("uses one reviewed atomic checkout and blocks a held or unread attempt (%j)", async ({
+    paused,
+    unread,
+  }) => {
+    const user = userEvent.setup();
+    sharedHookMocks.authMode = "wallet";
+    sharedHookMocks.primaryAddress = VALID_RECEIVER_ADDRESS;
+    sharedHookMocks.depositPlanAtomic = !unread;
+    sharedHookMocks.depositPlanPaused = paused;
+    sharedHookMocks.depositPlanSignatures = unread ? null : 1;
+    sharedHookMocks.walletBalances = {
+      nativeBalance: 20_000_000_000_000_000n,
+      assetBalance: 4_000_000_000_000_000n,
+      gasPrice: null,
+      isLoading: false,
+      isError: false,
+      isFetching: false,
+      refetch: sharedHookMocks.walletBalancesRefetch,
+    };
+    renderView();
+    await user.click(screen.getByRole("button", { name: "Endow to Greenpill NYC" }));
+    await user.type(screen.getByLabelText("Amount to endow"), "30");
+    const send = screen.getByRole("button", {
+      name: unread ? "Loading..." : "Confirm endowment (1/1)",
+    });
+    if (unread)
+      expect(screen.queryByRole("button", { name: /\([123]\/[123]\)/ })).not.toBeInTheDocument();
+    if (paused) expect(send).toBeDisabled();
+    else {
+      await user.click(send);
+      expect(sharedHookMocks.octantVaultWalletEndowMutate).toHaveBeenCalledWith(
+        expect.objectContaining({
+          atomic: true,
+          amount: 10_000_000_000_000_000n,
+          wrapAmount: 6_000_000_000_000_000n,
+        }),
+        expect.anything()
+      );
+    }
+    expect(sharedHookMocks.wrapEthToWethMutate).not.toHaveBeenCalled();
+    await act(async () => {
+      sharedHookMocks.depositPlanOnLanded?.();
+    });
+    expect(screen.getByLabelText("Amount to endow")).toHaveValue("");
+    expect(sharedHookMocks.octantVaultWalletEndowMutate).toHaveBeenCalledTimes(paused ? 0 : 1);
   });
 
   it("PUB-037 walks wrap, approval and deposit to the campaign transaction receipt", async () => {

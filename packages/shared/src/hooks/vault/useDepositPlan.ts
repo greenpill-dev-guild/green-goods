@@ -1,4 +1,3 @@
-import { useBatchCapability } from "../blockchain/useBatchCapability";
 import { type QueryKey, useIsMutating, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback } from "react";
 import { useIntl } from "react-intl";
@@ -21,6 +20,7 @@ import { batchRailOf, senderAccountProfile } from "../../modules/transactions/ba
 import type { Address } from "../../types/domain";
 import { createMutationErrorHandler } from "../../utils/errors/mutation-error-handler";
 import { useUser } from "../auth/useUser";
+import { useBatchCapability } from "../blockchain/useBatchCapability";
 import { useCurrentChain } from "../blockchain/useChainConfig";
 import { useTransactionSender } from "../blockchain/useTransactionSender";
 import { useHeldBatches } from "../garden/useHeldBatches";
@@ -33,6 +33,8 @@ import { useProgressiveInvalidation } from "../utils/useTimeout";
  */
 export function useDepositPlan(input: {
   target: DepositTarget | null;
+  /** A checkout may target a specific chain instead of the app default. */
+  chainId?: number;
   amount: bigint;
   /** For the amounts a hold shows. */
   decimals: number;
@@ -46,7 +48,8 @@ export function useDepositPlan(input: {
   const { target, amount, decimals, symbol, gardenAddress, enabled = true, onLanded } = input;
   const { formatMessage } = useIntl();
   const queryClient = useQueryClient();
-  const chainId = useCurrentChain();
+  const currentChainId = useCurrentChain();
+  const chainId = input.chainId ?? currentChainId;
   const sender = useTransactionSender();
   const { primaryAddress: account, passkeyAccountProfile } = useUser();
   const handleError = createMutationErrorHandler({
@@ -168,6 +171,7 @@ export function useDepositPlan(input: {
   const amountText = (value: bigint) => `${formatUnits(value, decimals)} ${symbol}`.trim();
   const { hold } = held;
   return {
+    atomic: enabled && !capabilityUnread && route?.atomic === true && !overCeilings,
     /** How many signatures this deposit takes, once the allowance has been read. */
     signatures,
     signatureLine:

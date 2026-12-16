@@ -1,27 +1,27 @@
-import { withAdminIdentity } from "../../../../shared/.storybook/decorators";
-import type { Meta, StoryObj } from "@storybook/react";
-import { expect, fn, mocked, screen, userEvent, waitFor } from "storybook/test";
 import { useUser } from "@green-goods/shared/hooks/auth/useUser";
 import { useEthUsdPrice } from "@green-goods/shared/hooks/blockchain/useEthUsdPrice";
 import { useCookieJarDeposit } from "@green-goods/shared/hooks/cookie-jar/useCookieJarDeposit";
 import { useGardenCookieJars } from "@green-goods/shared/hooks/cookie-jar/useGardenCookieJars";
+import {
+  type PublicEndowmentPosition,
+  usePublicEndowmentPositions,
+} from "@green-goods/shared/hooks/public/usePublicEndowmentPositions";
+import type { PublicGardenSummary } from "@green-goods/shared/hooks/public/usePublicGardens";
 import { useGardenVaults } from "@green-goods/shared/hooks/vault/useGardenVaults";
 import { useDepositPlan, useVaultDeposit } from "@green-goods/shared/hooks/vault/useVaultDeposit";
 import { useVaultPreview } from "@green-goods/shared/hooks/vault/useVaultPreview";
 import { useVaultWithdraw } from "@green-goods/shared/hooks/vault/useVaultWithdraw";
-import {
-  usePublicEndowmentPositions,
-  type PublicEndowmentPosition,
-} from "@green-goods/shared/hooks/public/usePublicEndowmentPositions";
-import type { PublicGardenSummary } from "@green-goods/shared/hooks/public/usePublicGardens";
 import type { Address } from "@green-goods/shared/types/domain";
+import type { Meta, StoryObj } from "@storybook/react";
+import { expect, fn, mocked, screen, userEvent, waitFor } from "storybook/test";
 import {
   JOURNEY_GARDEN,
   JOURNEY_VIEWER,
 } from "../../../../shared/.storybook/clientJourneyFixtures";
+import { withAdminIdentity } from "../../../../shared/.storybook/decorators";
 import { resetHookMocks } from "../../../../shared/.storybook/moduleMocks";
-import { PublicFundingCard } from "./PublicFundingCard";
 import { PublicEndowmentPanel } from "./PublicEndowmentPanel";
+import { PublicFundingCard } from "./PublicFundingCard";
 
 const DAI = "0xda10009cbd5d07dd0cecc66161fc93d7c9000da1" as Address;
 const WETH = "0x82af49447d8a07e3bd95bd0d56f35241523fbab1" as Address;
@@ -88,6 +88,7 @@ function documentationFunding() {
     mutate: fn(succeed),
   } as unknown as ReturnType<typeof useVaultDeposit>);
   mocked(useDepositPlan).mockReturnValue({
+    atomic: false,
     signatures: null,
     signatureLine: null,
     isHeld: false,
@@ -186,6 +187,7 @@ export const MinimumDonation: Story = {
 export const DonateHeld: Story = {
   beforeEach: () => {
     mocked(useDepositPlan).mockReturnValue({
+      atomic: false,
       signatures: 2,
       signatureLine: "2 signatures",
       isHeld: true,
@@ -211,6 +213,7 @@ export const EndowHeld: Story = {
   args: { intent: "endow" },
   beforeEach: () => {
     mocked(useDepositPlan).mockReturnValue({
+      atomic: false,
       signatures: 2,
       signatureLine: "2 signatures",
       isHeld: true,
