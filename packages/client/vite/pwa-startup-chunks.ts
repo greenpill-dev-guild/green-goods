@@ -17,11 +17,11 @@ export interface PwaStartupChunkOptions {
 
 const FIRST_PARTY_SOURCE = /\/packages\/(?:client|shared)\/src\/.*\.[cm]?[jt]sx?$/;
 const WIDE_BARREL_FILE =
-  /\/packages\/(?:shared\/src\/(?:(?:hooks|modules|components|utils|stores|config)\/)?|(?:shared\/src\/(?:hooks\/|modules\/)?commitment-pooling|client\/src\/components\/(?:Cards|Features\/Commitments))\/)index\.[cm]?[jt]sx?$/;
+  /\/packages\/(?:shared\/src\/(?:(?:hooks|modules|components|utils|stores|config)\/)?index|(?:shared\/src\/(?:hooks\/|modules\/)?commitment-pooling|client\/src\/components\/(?:Cards|Features\/Commitments))\/index|shared\/src\/modules\/commitment-pooling\/data)\.[cm]?[jt]sx?$/;
 const LAZY_ONLY_STARTUP_EXCLUSIONS =
   /\/(?:modules\/commitment-pooling\/(?:service-access|service-issuer|data-voucher-service|data-earned-voucher)|views\/(?:Garden|Profile|Public)\/|views\/Home\/Garden\/|views\/Home\/WalletSheet\/(?:VouchersTab|voucherWallet))/;
-const PUBLIC_OR_REPORTING_MODULE =
-  /\/packages\/client\/src\/(?:views\/Public|components\/Public|routes\/PublicShell)\b|\/packages\/client\/src\/(?:PublicApp|bootstrapPublic)\.tsx$/;
+const PUBLIC_OR_DEFERRED_ENTRY_MODULE =
+  /\/packages\/(?:client\/src\/(?:views\/Public|components\/Public|routes\/(?:PublicShell|Root)|components\/Navigation\/FocusedSiteHeader|config\/publicStartup|PublicApp|bootstrapPublic)|shared\/src\/modules\/app\/(?:service-worker-registration|sentry|posthog-browser))\b/;
 
 /**
  * Walks static imports from `roots`.
@@ -69,7 +69,7 @@ function collectExcludedModules(
     if (!info) continue;
     for (const imported of info.importedIds) queue.push(imported);
     for (const dynamicImport of info.dynamicallyImportedIds ?? []) {
-      if (PUBLIC_OR_REPORTING_MODULE.test(dynamicImport)) {
+      if (PUBLIC_OR_DEFERRED_ENTRY_MODULE.test(dynamicImport)) {
         queue.push(dynamicImport);
       }
     }

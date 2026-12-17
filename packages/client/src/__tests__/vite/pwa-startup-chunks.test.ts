@@ -23,8 +23,13 @@ describe("createPwaStartupChunkGroup", () => {
     runtimeOnly: "/repo/packages/shared/src/providers/JobQueue.tsx",
     homeOnly: "/repo/packages/shared/src/hooks/garden/useGardenJournal.ts",
     poolingBarrel: "/repo/packages/shared/src/modules/commitment-pooling/index.ts",
+    poolingDataBarrel: "/repo/packages/shared/src/modules/commitment-pooling/data.ts",
     voucherModule: "/repo/packages/shared/src/modules/commitment-pooling/service-access.ts",
     lazyBarrelSibling: "/repo/packages/shared/src/modules/commitment-pooling/settlement.ts",
+    lazySettlementReader:
+      "/repo/packages/shared/src/modules/commitment-pooling/data-gardener-settlement.ts",
+    serviceWorkerReg: "/repo/packages/shared/src/modules/app/service-worker-registration.ts",
+    sentryModule: "/repo/packages/shared/src/modules/app/sentry.ts",
     sharedHomeAndLogin: "/repo/packages/shared/src/components/Branding/Logo.tsx",
     profileOnly: "/repo/packages/shared/src/views/profile-helper.ts",
     vendor: "/repo/node_modules/viem/index.js",
@@ -49,7 +54,10 @@ describe("createPwaStartupChunkGroup", () => {
   function makeGraph() {
     const graphData: Record<string, { importedIds: string[]; dynamicallyImportedIds?: string[] }> =
       {
-        [paths.main]: { importedIds: [paths.sharedByAll] },
+        [paths.main]: {
+          importedIds: [paths.sharedByAll],
+          dynamicallyImportedIds: [paths.serviceWorkerReg, paths.sentryModule],
+        },
         [paths.bootstrapPublic]: { importedIds: [paths.routes] },
         [paths.bootstrapPwa]: { importedIds: [paths.routes] },
         [paths.publicShell]: { importedIds: [paths.sharedByAll] },
@@ -81,9 +89,16 @@ describe("createPwaStartupChunkGroup", () => {
         [paths.sessionGate]: { importedIds: [] },
         [paths.appShell]: { importedIds: [paths.homeOnly] },
         [paths.home]: {
-          importedIds: [paths.homeOnly, paths.poolingBarrel, paths.sharedHomeAndLogin],
+          importedIds: [
+            paths.homeOnly,
+            paths.poolingBarrel,
+            paths.poolingDataBarrel,
+            paths.serviceWorkerReg,
+            paths.sharedHomeAndLogin,
+          ],
         },
         [paths.poolingBarrel]: { importedIds: [paths.voucherModule, paths.lazyBarrelSibling] },
+        [paths.poolingDataBarrel]: { importedIds: [paths.lazySettlementReader] },
         [paths.login]: { importedIds: [paths.sharedHomeAndLogin] },
         [paths.profile]: { importedIds: [paths.profileOnly] },
       };
@@ -103,13 +118,23 @@ describe("createPwaStartupChunkGroup", () => {
     expect(group.name(paths.homeOnly, graph)).toBe("pwa-startup-home");
   });
 
-  it("does not traverse non-root barrels into lazy or voucher modules", () => {
+  it("does not traverse wide barrels (including commitment-pooling/data.ts) into lazy or voucher modules", () => {
     const group = makeGroup();
     const graph = makeGraph();
 
     expect(group.name(paths.poolingBarrel, graph)).toBeNull();
+    expect(group.name(paths.poolingDataBarrel, graph)).toBeNull();
     expect(group.name(paths.voucherModule, graph)).toBeNull();
     expect(group.name(paths.lazyBarrelSibling, graph)).toBeNull();
+    expect(group.name(paths.lazySettlementReader, graph)).toBeNull();
+  });
+
+  it("keeps deferred entry modules like service-worker-registration out of startup chunks", () => {
+    const group = makeGroup();
+    const graph = makeGraph();
+
+    expect(group.name(paths.serviceWorkerReg, graph)).toBeNull();
+    expect(group.name(paths.sentryModule, graph)).toBeNull();
   });
 
   it("traverses focused feature entrypoints while refusing lazy-only exclusion paths", () => {

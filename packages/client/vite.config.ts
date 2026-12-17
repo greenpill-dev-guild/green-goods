@@ -263,9 +263,15 @@ export default defineConfig(async ({ command, mode }): Promise<UserConfig> => {
       "src/main.tsx",
       "src/bootstrapPublic.tsx",
       "src/bootstrapPwa.tsx",
+      "src/routes/Root.tsx",
       "src/routes/PublicShell.tsx",
       "src/config/routes.tsx",
+      "src/config/publicStartup.ts",
+      "src/components/Navigation/FocusedSiteHeader.tsx",
       "src/components/Public/PublicWalletRuntimeProviders.tsx",
+      "../shared/src/modules/app/service-worker-registration.ts",
+      "../shared/src/modules/app/sentry.ts",
+      "../shared/src/modules/app/posthog-browser.ts",
     ].map((path) => resolve(__dirname, path)),
   });
 
