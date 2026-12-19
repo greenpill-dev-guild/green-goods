@@ -10,7 +10,7 @@ generator: scripts/quality/check-ontology.mjs
 generated_from:
   - packages/shared/src/ontology/green-goods-ontology.json
   - packages/shared/src/ontology/green-goods-projections.json
-source_digest: "sha256:e9eeccad66ab5fdbc3352214754dae7d17f62fcb33a7d75d7ba459dcdcd13dc4"
+source_digest: "sha256:1e804ae34253b80a378f4c0cde6c9502871d53b4e95a46b31f2136fa786923c5"
 source_of_truth:
   - packages/shared/src/ontology/green-goods-ontology.json
   - packages/shared/src/ontology/green-goods-projections.json
@@ -235,6 +235,12 @@ Kinds that link the records of the private knowledge graph. Each names the recor
 | **Matches** | Match | Funding opportunity · Organization · Person | The funding opportunity or partner a match found. |
 | **Match for** | Match | Garden · Organization | The garden or organization a match was found for. |
 | **Partner in** | Person · Organization | Partnership | A person or organization takes part in a partnership. |
+| **Attended by** | Meeting | Person · Organization | A person or organization took part in a meeting. |
+| **Concerns** | Decision · Meeting · Story · Feedback · Finding | Garden · Organization · Person · Funding opportunity · Partnership · Practice · Methodology | What a decision, meeting, story, feedback or finding is about. |
+| **Raised by** | Feedback · Finding | Person · Organization · Garden | Who gave feedback or reported a finding. |
+| **Found by** | Finding | Test | The test that turned up a finding. |
+| **Practiced by** | Practice | Garden · Organization | A garden or organization carries out a practice. |
+| **Measured under** | Practice · Garden | Methodology | The methodology a practice or a garden's results are measured under. |
 | **Answers** | * | Question | A record gives part of the answer to a question. |
 
 ## Language policy
