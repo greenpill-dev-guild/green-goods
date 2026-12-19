@@ -2,13 +2,14 @@
 
 **Feature Slug**: `atproto-ontology-pack-mapping`
 **Stage**: `ideas`
-**Status**: `IDEA`
+**Status**: `IDEA` (decisions accepted, not promoted)
 **Created**: `2026-12-19`
 **Last Updated**: `2026-12-19`
 
 The [spec](spec.md#5-decision-log) owns the decision log (OP1 to OP18), the mapping and the rules
-(V1 to V12). Nothing below is authorized. Each step is sized for one session and can be checked on
-its own.
+(V1 to V12). The maintainer accepted the decisions on 19 December 2026. That does not authorize a
+step: each one starts on its own go-ahead. Each is sized for one session and can be checked on its
+own.
 
 ## Research gate
 
@@ -16,7 +17,7 @@ its own.
 - [x] Read the local-first hub and the Certified hub as merged on `develop`
 - [x] Check AT Protocol and Hypercerts primary sources as of 19 December 2026
 - [x] Name conflicts and judgment points in the spec
-- [ ] The maintainer answers OP1 to OP18, or accepts the recommendations
+- [x] The maintainer accepted every recommendation, OP1 to OP18 (19 December 2026)
 
 ## Steps, in dependency order
 
@@ -36,7 +37,8 @@ T3, T4 and T5 can follow T2 in any order, but they edit the same sidecar, so run
 
 **Handed to other plans.** Sending a public copy, signing in, grants, retries and corrections belong
 to [certified-approval-publishing](../../backlog/certified-approval-publishing/plan.todo.md) and the
-local hub's C6. OP12 is settled there. How a local record and its onchain form are matched stays with
+local hub's C6. OP12 sets the direction, and the amendment to D44 it needs is made in
+the local hub's own decision log. How a local record and its onchain form are matched stays with
 O16.
 
 ## Requirements coverage
@@ -47,7 +49,7 @@ O16.
 | Pack contents, versions, pinning, offline delivery, relation to the manifest | [Spec, section 2](spec.md#2-the-ontology-pack) |
 | What is public and what never leaves | [Spec, section 3](spec.md#3-what-is-public-and-what-never-leaves) |
 | Fit and conflicts with earlier decisions | [Spec, section 4](spec.md#4-fit-with-earlier-decisions) |
-| Numbered open decisions with recommendations | [Spec, section 5](spec.md#5-decision-log) |
+| Numbered decisions, with options and the accepted choice | [Spec, section 5](spec.md#5-decision-log) |
 | Test strategy | [eval.md](eval.md) |
 | Steps sized for one session, in order | The table above |
 

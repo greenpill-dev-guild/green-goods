@@ -1,12 +1,14 @@
 # AT Protocol and ontology-pack mapping: spec
 
-**Status:** research and proposals. Nothing here is built or accepted. **Checked:** 19 December 2026
+**Status:** direction accepted, nothing built. The maintainer accepted all 18 recommendations on
+19 December 2026. **Checked:** 19 December 2026
 against `develop` at `efad1ac79`, except where a row names another version.
 
 Every mapping row carries one of three marks:
 
 - **Fact**: code or a cited primary source settles it today.
-- **Proposed**: a recommendation that waits for a decision.
+- **Proposed**: the direction we recommend, unbuilt and unconfirmed by any outside service. Accepting
+  the decisions below settled the direction, not the provider gates a row names.
 - **Open**: evidence or an owner is missing.
 
 Decisions here are numbered OP1 to OP18, so they cannot be confused with D1 to D57 in the
@@ -257,7 +259,7 @@ of account linking from publishing permission, and its first slice.
 
 **Conflicts and gaps found:**
 
-| # | Conflict | Proposed handling |
+| # | Conflict | Handling |
 |---|---|---|
 | K1 | The Certified spec publishes only what a confirmed onchain approval proves. A local garden may have no chain (D31, D38), so its approved work could never qualify | OP11: a second, separately labelled source kind, after the first path is proved |
 | K2 | The Certified topology publishes through the hosted Agent. Local builds make no calls to Green Goods' hosted services (D44) | OP12: the steward's own sign-in sends a local garden's release, with D44's list amended to name it |
@@ -274,8 +276,10 @@ of account linking from publishing permission, and its first slice.
 
 ## 5. Decision log
 
-Nothing is decided. The recommendation is listed first for each. OP1, OP5, OP7, OP11 and OP12 shape
-the most work, so they come first in a review.
+**Accepted 19 December 2026:** the maintainer accepted the recommendation, option (a), on every row.
+The other options stay as a record of what was weighed. Acceptance sets the direction. It authorizes
+no ontology edit, account, key, publication or change to another hub's decisions. OP1, OP5, OP7, OP11
+and OP12 shape the most work.
 
 | # | Decision | Options | Recommendation and reason |
 |---|---|---|---|

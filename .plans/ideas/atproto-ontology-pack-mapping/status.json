@@ -10,7 +10,7 @@
     "overall_status": "idea",
     "priority": "p2",
     "created_at": "2026-12-19T00:00:00.000Z",
-    "updated_at": "2026-12-19T00:00:00.000Z"
+    "updated_at": "2026-12-19T10:15:49.000Z"
   },
   "links": {
     "brief": "brief.md",
@@ -36,7 +36,7 @@
   "notes": [
     "Research and planning only. It changes no ontology file, code, lexicon, account or publication.",
     "The pack is the existing agent manifest with a content version; no second artifact is proposed.",
-    "Decisions OP1 to OP18 in spec.md are recommendations that wait for the maintainer.",
+    "The maintainer accepted OP1 to OP18 on 2026-12-19. Acceptance sets the direction and authorizes no step.",
     "Lanes stay n/a while this is an idea. Expected on promotion: state_api for the gate, pack and public copy, then both QA passes; ui only for the unknown-word message; no contracts."
   ],
   "lanes": {
@@ -57,7 +57,7 @@
           "command": "",
           "evidence": ""
         },
-        "note": "Research and planning only; no behavior changes until the maintainer accepts the decisions and the hub is promoted."
+        "note": "Research and planning only; no behavior changes until the hub is promoted."
       },
       "skill_tags": ["ui"]
     },
@@ -78,7 +78,7 @@
           "command": "",
           "evidence": ""
         },
-        "note": "Research and planning only; no behavior changes until the maintainer accepts the decisions and the hub is promoted."
+        "note": "Research and planning only; no behavior changes until the hub is promoted."
       },
       "skill_tags": ["data-layer", "ontology"]
     },
@@ -132,6 +132,14 @@
       "status": "created",
       "branch": null,
       "note": "Created from primary-source research and the merged local-first and Certified plans. No decision is accepted."
+    },
+    {
+      "timestamp": "2026-12-19T10:15:49.000Z",
+      "actor": "claude",
+      "lane": "system",
+      "status": "decisions_accepted",
+      "branch": null,
+      "note": "The maintainer accepted all 18 recommendations, OP1 to OP18. The hub stays an idea; no step is authorized."
     }
   ]
 }
