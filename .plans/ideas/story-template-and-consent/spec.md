@@ -1,0 +1,399 @@
+# Story Template and Consent Vocabulary Spec
+
+## Summary
+
+Green Goods gets a small vocabulary for consent to appear in a story, and a template for the story
+itself. Four declared terms and two relation kinds go into the public ontology. The consents and the
+stories stay in the private knowledge graph, where its checker compares them. Nothing here is built
+yet. Every decision in the [decision log](#5-decision-log) is open and carries a recommendation; the
+rest of this spec is written as if the recommendations were accepted.
+
+## Users
+
+- Primary: the person in the story, who needs to know what they agreed to and how to take it back.
+- Primary: whoever writes the story, who needs to know what they may use before they publish.
+- Secondary: a steward who asks for consent in a garden; a partner who wants to reuse a story.
+
+## Three consents, kept apart
+
+The product already has two agreements called consent. This plan adds a third and does not touch them.
+
+| Consent | What the person agrees to | Owner |
+|---|---|---|
+| Processing | The reporting assistant may process their messages | The Agent's reporting service |
+| Publication | One exact report may be published as a public work record | The Agent's [publication consent](../../../packages/agent/src/services/reporting/consent.ts); the sharing plans own the same question for partner records and public snapshots |
+| Story (new) | Green Goods may use their words, voice, picture or name in a named story | This plan |
+
+None of them stands in for another. A photo that is already public in a work record was shared as
+proof of work. Using the person in it to tell Green Goods' story is a new question.
+
+## 1. Consent vocabulary
+
+### Terms
+
+"Both" means the ontology owns the definition and any value list, and a private record holds the value.
+
+| Term | Definition | Allowed values | Where it lives |
+|---|---|---|---|
+| Story consent (`story-consent`) | A person's recorded yes for Green Goods to use their words, voice, picture or name in a named story, which they can take back at any time. | None: it is a record type | Both: a declared term, and one private record per consent |
+| Consent scope (`consent-scope`) | What a story consent lets Green Goods share; anything not listed is a no. | `words`, `voice`, `photo`, `name` | Both: a declared value list, and the consent's `scope` |
+| Audience (`audience`, exists) | Who a record may be shared with. | `private`, `team`, `public` | Both: the term is unchanged; the consent's `shared_with` uses its values |
+| Reuse status (`reuse-status`) | Whether anyone other than Green Goods may use a story or its material again. | `unknown`, `permission-required`, `permitted` | Both: a declared value list, and the `reuse` field on consents and stories |
+| Attribution (`attribution`) | How a person asks to be credited in a story. | `by-name`, `by-role`, `anonymous` | Both: a declared value list, and the consent's `attribution` |
+| Given by (`given-by`) | The person or organization who gave a story consent. | A link from `story-consent` to `person` or `organization` | Both: a relation kind, and the link |
+| Covers (`covers`) | The story a consent was given for. | A link from `story-consent` to `story` | Both: a relation kind, and the link |
+| Given on | The day the person said yes. | A date | Private field, `given_on` |
+| How it was given | The form the yes took. | `written`, `message`, `recorded`, `witnessed` | Private field, `how_given` |
+| Withdrawal | The day the person took the yes back, after which the consent supports nothing. | A date, or empty | Private field, `withdrawn_on` |
+
+Notes on the values:
+
+- `photo` is any picture or video in which a person can be recognized. A video that keeps their sound
+  also needs `voice`.
+- `words` is a quote or a close retelling of what they said, in any language. A translation needs no
+  second consent, but the ask says the words may be translated.
+- `by-role` reads like "a gardener at Test Garden". `anonymous` names neither the person nor anything
+  that points to them, so it allows `words` only: a face or a voice identifies someone.
+- `permitted` needs a named license, which covers what the consent covers and nothing more.
+- A consent's own `audience` is always `private`. `shared_with` is the separate answer to "who may
+  see what you gave us". A consent stays private while the quote it covers is public.
+
+### Why there is no status field
+
+A consent's state follows from its dates, so it is worked out and never stored. A consent is **in
+force** when the record is confirmed (`validation_status: validated`), `given_on` is not in the
+future, `withdrawn_on` is empty, and `expires_on`, if the person set one, has not passed. A stored
+status could disagree with the dates.
+
+A consent is never edited to mean something else. If a person changes their answer, for example keeps
+the quote but takes back the photo, the old record gets `withdrawn_on` and `replaced_by`, and a new
+record holds the new answer.
+
+### Line-up with the Regen Knowledge Commons draft
+
+Read on 19 December 2026 in `packages/ontology/src/index.ts` of
+[`regen-coordination/knowledge-commons`](https://github.com/regen-coordination/knowledge-commons/blob/affd1901f2ae8d5db34a45b9a049d452d912b69c/packages/ontology/src/index.ts),
+version `0.1.0-draft.2`. Its registry marks itself `unratified`.
+
+| Commons field | Commons values | Ours | Fit |
+|---|---|---|---|
+| `publicUseBoundary.access` | `private`, `restricted`, `public` | The story's `audience`: `private`, `team`, `public` | One to one. `restricted` does not say to whom; `team` does |
+| `publicUseBoundary.intendedUse` | Text | The story's `intended_use` | Same meaning |
+| `publicUseBoundary.reuseStatus` | `unknown`, `permission-required`, `permitted` | The story's `reuse` | Same ids on purpose |
+| `publicUseBoundary.attributionRequirements` | A list of texts | The story's `credit`, then each consent's credit line; for `anonymous`, "Do not identify the person quoted" | Written out from our fields |
+| `reuseStatus` on a Source | The same three values | The `reuse` of the consent behind that source | Same ids |
+| No field | | Who consented, when, for what, and withdrawal | Stays with us and is never exported |
+
+The last row matters. The Commons publishes through Geo, and its guide describes
+[uploading to IPFS and posting onchain](https://github.com/regen-coordination/knowledge-commons/blob/affd1901f2ae8d5db34a45b9a049d452d912b69c/docs/geo/publishing.md).
+A withdrawal could not be honored there, so a story with a person in it is never exported (rule P7).
+
+## 2. Story template
+
+### A consent record
+
+```markdown
+---
+id: consent-001
+type: story-consent
+title: Story consent 001
+lenses:
+  - community
+  - marketing
+source: "Signed form, kept with the consent papers"
+audience: private
+validation_status: validated
+checked_on: 2027-01-12
+given_on: 2027-01-10
+how_given: written
+asked_by: sample-steward
+asked_in: pt
+adult_confirmed: yes
+scope:
+  - words
+  - name
+shared_with: public
+reuse: permission-required
+attribution: by-name
+credit_line: "Sample Gardener, Test Garden"
+relations:
+  - kind: given-by
+    target: sample-gardener
+    source: "Signed form"
+    observed_on: 2027-01-10
+    review: validated
+    asserted_by: sample-steward
+  - kind: covers
+    target: first-harvest-at-test-garden
+    source: "Signed form"
+    observed_on: 2027-01-10
+    review: validated
+    asserted_by: sample-steward
+---
+```
+
+| Field | Required | Meaning |
+|---|---|---|
+| `id`, `title` | Yes | A number and nothing else. They never hold a name or a garden, because a shared story names the id |
+| `source` | Yes | Where the proof is kept: the form, the message or the recording. The proof itself never goes in the graph |
+| `audience` | Yes | Always `private` |
+| `given_on`, `how_given` | Yes | When, and in what form |
+| `asked_by`, `asked_in` | Yes | Who asked, and the language they asked in |
+| `adult_confirmed` | Yes | `yes`. A consent without it does not count (D5) |
+| `scope`, `shared_with`, `reuse`, `attribution` | Yes | The person's answers, in the values above |
+| `credit_line` | With `by-name` | The credit exactly as the person wants it |
+| `license` | With `reuse: permitted` | The license they agreed to |
+| `limits` | No | Anything else they asked for, in their words. The checker cannot read it, so the writer must |
+| `expires_on` | No | Only when the person set an end date |
+| `withdrawn_on`, `replaced_by` | No | Set when the answer changes |
+| `given-by` link | Exactly one | A person, or an organization for its own words and name |
+| `covers` link | One or more | Each story the person said yes to |
+
+### A story record
+
+The common record fields stay as they are. A story adds these:
+
+| Field | Required | Meaning |
+|---|---|---|
+| `record_backed` | Yes | `yes` or `no`: the flag in the ontology's definition of a story. `yes` means every number and claim traces to approved work or an assessment |
+| `intended_use` | Yes | One line: where this story is meant to appear and why |
+| `reuse` | Yes | A reuse status, never more open than the consents behind it |
+| `credit` | Yes | How to credit the story as a whole |
+| `license` | With `reuse: permitted` | The license |
+| `language` | Yes | The language it is written in |
+| `sources` | Yes, at least one | The list below |
+| `published_on`, `published_at` | Once published | The day, and each place it appears. Withdrawal works from this list |
+| `retired_on` | Once taken down | The day it came down |
+
+The existing `source` field keeps its meaning for a story: the file or page that holds the story's text.
+
+Each entry in `sources` names one source:
+
+| Key | Required | Meaning |
+|---|---|---|
+| `ref` | Yes | A short label (`s1`, `s2`) the text uses to point at this source |
+| `kind` | Yes | `record` (approved work, an assessment or another public record), `publication` (a page or document), `person` (someone's words, voice, picture or name), or `note` (a private note) |
+| `source` | Yes | What it is and where to find it |
+| `observed_on` | Yes | When it was read, said or taken |
+| `uses` | For `person` only | The scope values this story uses from that person |
+| `consent` | For `person` only | The id of the story consent behind it |
+
+```yaml
+sources:
+  - ref: s1
+    kind: record
+    source: "Approved work in Test Garden's public record"
+    observed_on: 2027-01-11
+  - ref: s2
+    kind: person
+    source: "Conversation after the harvest"
+    observed_on: 2027-01-10
+    uses: words, name
+    consent: consent-001
+```
+
+A quote found in a published article is still a `person` source: being printed once is not a yes to us.
+A photo with nobody recognizable in it is a `record` or `publication` source and needs no consent here,
+though the photographer's permission still belongs in its `source` line.
+
+The body follows the same four headings every time, so a reader can find the limits:
+
+1. **What happened**: the place, the people as they asked to be credited, and the work.
+2. **In their words**: quotes, each followed by its source label.
+3. **What it rests on**: each number or claim with its source label.
+4. **What we do not know**: what the record does not show. Never blank.
+
+### How a public story points at a private consent
+
+The checker refuses a team or public record that links to a private one, and it looks for private
+names and paths in the text. A consent is always private, so a normal link from a public story would
+fail, and rightly. Two things make the join possible without opening that rule:
+
+- The consent links to the story (`covers`). A private record may already link to a shared one.
+- The story's source entry carries the consent's id, which is a number and tells a reader nothing. The
+  team's copy of a record keeps only an allowlist of fields, and `sources` stays off that list.
+
+The two directions must agree, so a consent given for one story cannot be pointed at by another.
+
+The name rule needs a narrow change. Today a team or public story that names a privately recorded
+person always fails. It should pass only when that person gave a consent in force that covers this
+story and includes `name`. The exception applies to story text and to nothing else.
+
+A private draft may list a `person` source before the consent arrives. The consent rules apply from
+the moment the story is marked `team` or `public`.
+
+## 3. Where each rule is enforced
+
+| # | Rule | Ontology gate | Private checker | Docs | Review only |
+|---|---|---|---|---|---|
+| E1 | The terms, value lists and relation kinds exist, are well formed, and no term is `private` | Yes | | Generated reference | |
+| E2 | The wording of each term is approved | | | | Maintainer |
+| E3 | A consent has its required fields, with values from the public lists | | Yes | Template | |
+| E4 | A consent is `private`, and its id and title are a number | | Yes | | |
+| E5 | `by-name` needs `name` in scope and a credit line; `anonymous` allows `words` only; an organization can give only `words` and `name` | | Yes | Rule stated | |
+| E6 | In a team or public story, each `person` source names a consent that is in force, covers this story, includes every use, and is shared at least as widely as the story | | Yes | Rule stated | |
+| E7 | A story's `reuse` is no more open than any consent behind it, and a published story is not `unknown` | | Yes | | |
+| E8 | A story names a person only with `name` consent, unless that person's record is already shared as widely as the story (D12) | | Yes, for people who have a record | Rule stated | People with no record |
+| E9 | `record_backed: yes` has at least one `record` source | | Yes | | Whether every claim traces |
+| E10 | A published story is validated, `public`, and rests on more than private notes | | Yes | | |
+| E11 | A retired story has no `person` source left | | Yes | | |
+| E12 | The team's copies and the team page hold no consent record, consent id or `sources` | | Yes, as a test | | |
+| E13 | No image is embedded in any record (D7) | | Yes, the existing check with a new message | | |
+| E14 | The person understood the ask, was free to say no, and is an adult | | Only that the field is filled in | Ask wording | The person asking |
+| E15 | Nobody else recognizable is in the photo | | | Rule stated | The writer |
+| E16 | No person's story material enters this repository (P1) | | | Rule stated | Pull request review |
+
+The gate in this repository can check only the vocabulary. It never sees a consent or a story, so a
+green gate says nothing about whether a story may be published.
+
+A `person` source the writer forgot to list, or marked as another kind, passes the checker unless the
+text names someone with a record. The read before publication is the only guard there.
+
+## 4. What stays private and what can be public
+
+| # | Rule |
+|---|---|
+| P1 | No real person's story material (words, voice, picture or name) and no consent enters this repository, even with a yes. Its history is public and permanent, so a withdrawal could not reach it. |
+| P2 | Public here: the terms, their definitions and values, the blank template, the wording of the ask, these rules, and examples with invented names. |
+| P3 | Private always: each consent, its proof, who gave it, who asked, and the fact that someone said no or withdrew. Totals by garden are private too, since a small garden's total can point at a person. |
+| P4 | A story is public only when its `audience` is `public`, it is validated, and every `person` source passes E6. Until then it is a draft. |
+| P5 | The narrowest yes wins. A story goes no further than its least open source, and leaving someone out is always allowed. |
+| P6 | Already public is not consent. A photo in a work record, a post or a partner's page still needs a story consent before Green Goods uses the person in it. |
+| P7 | A person's material goes only where Green Goods can take it down: never to IPFS, a blockchain or an export that uses them. |
+| P8 | A consent is never a condition of joining a garden, having work approved or receiving support, and nobody is paid for a yes. |
+| P9 | Contact details, wallet addresses, exact home locations, and health or immigration details stay out of a story even with consent. |
+
+### When someone withdraws
+
+1. Set `withdrawn_on` to the day the message arrives. From then on the checker refuses every team or
+   public story that still uses the consent.
+2. Take down or edit each place in `published_at`, within 7 days (D10).
+3. Remove the person's source and words from the story. If nothing is left, set `retired_on`.
+4. Tell the person what came down and what cannot: printed copies, other people's copies and screenshots.
+5. Tell anyone who was given permission to reuse it.
+
+If the private folder keeps a history, step 3 removes the words from the current record only. Whether
+to clear the history as well is part of D10.
+
+## 5. Decision log
+
+All of these are open. "Blocks" names the first step in the [plan](plan.todo.md) that needs the answer.
+
+| # | Decision | Options | Recommendation | Blocks |
+|---|---|---|---|---|
+| D1 | What the consent term is called | (a) `story-consent`. (b) `consent`. (c) No record type, only fields on a story | **(a)**. The product already has processing and publication consent in code, so a bare `consent` would mean three things. Fields on a story would put private facts in a public record | Step 1 |
+| D2 | Who a person can agree to share with | (a) Reuse `audience` as it is. (b) Add a value such as `partners` for "funders, but not the internet". (c) A separate list | **(a)**. A new value would touch the meaning of every record that uses `audience`. Someone who says "funders only" is recorded as `team`, which is stricter, and their story waits. Reopen this the first time it happens | Step 1 |
+| D3 | Which value lists are public terms | (a) Scope, reuse and attribution in the ontology; `how_given` and a source's `kind` only in the private checker. (b) All five in the ontology. (c) None | **(a)**. A partner will ask about the first three. The other two are bookkeeping | Step 1 |
+| D4 | How far one consent reaches | (a) The stories it names, including shorter versions and translations. (b) Any Green Goods story for a set time. (c) Any use | **(a)**. A person can picture one story, and the checker can compare a named story | Step 1 |
+| D5 | Anyone under 18 | (a) Not identifiable in any story: no photo, voice, name or quote. (b) Allowed with a parent's or guardian's consent. (c) Quotes only, anonymous, with a guardian's consent | **(a)** for the first year. It limits stories in the education domain most; show the work, the place or adults instead. (b) needs a second person on each record and qualified advice for each country | Step 2 |
+| D6 | Group photos, and who can say yes | (a) Each recognizable person says yes for themselves, or is cropped or blurred. (b) A steward says yes for the garden | **(a)**. A steward may ask and write down the answer, but cannot give it. An organization can consent only to its own words and name | Step 2 |
+| D7 | Photos inside the private graph | (a) Keep refusing every embedded image and let a story name a photo in words. (b) Allow an image with a consent id beside it | **(a)**. An image copied into generated pages is hard to take back. The refusal's message changes, since its reason will be gone. Choose (b) if seeing photos in the explorer was the point of lifting the ban | Step 3 |
+| D8 | Where a published story with people in it lives | (a) Channels where Green Goods can delete a post or replace a file. (b) This repository's website or docs. (c) A new deletable store that the website reads | **(a)** for the first story. (b) breaks P1. (c) is the better long-term home and needs its own plan | Step 6 |
+| D9 | The reuse answer when nobody has asked | (a) `permission-required`. (b) `unknown`. (c) `permitted` under a Creative Commons license | **(a)** for anything with a person in it. `unknown` is fine in a draft and is treated as `permission-required`. `permitted` needs a direct yes and a named license; which license is not settled here | Step 2 |
+| D10 | How fast a withdrawal takes effect, and how far back it reaches | (a) No new use the same day, taken down within 7 days, current private record cleaned. (b) The 30 days the privacy page gives for deletion requests. (c) Option (a), and also clear the private history | **(a)**, with (c) when the person asks for it. Seven days sits inside the public promise of 30. Clearing history rewrites the folder's past, so each case stays the maintainer's call | Step 4 |
+| D11 | How long a yes lasts | (a) Until withdrawn, unless the person sets a date. (b) A fixed term for everyone, such as two years | **(a)**. A fixed term would break live stories on a date nobody chose. Check in with the person before using an old story in a new campaign | Step 2 |
+| D12 | Whose names need consent | (a) Anyone whose record is shared less widely than the story. (b) Only people whose record is `private`. (c) Everyone, with no exception | **(a)**. A name the team can see is not a name the public may see. A team member named in a public story records one consent that covers it | Step 3 |
+| D13 | Attribution values | (a) `by-name`, `by-role`, `anonymous`. (b) Also first name only. (c) Free text | **(a)**. The credit line already holds a first name or a nickname when that is what the person wants | Step 1 |
+| D14 | Where the wording of the ask lives, and in which languages | (a) A public steward guide page, with the ask in English, Spanish and Portuguese, each read by a speaker. (b) The private graph's guide only. (c) The brand voice page | **(a)** for the ask, plus a short rule section in brand voice for writers. Stewards cannot read the private guide. Other languages are asked aloud, and `asked_in` records which | Step 5a |
+| D15 | Legal review of the ask, and the privacy page | (a) Before the first public story with a person in it: a qualified read of the ask, and a short story section on the public privacy page. (b) After the first story. (c) Not needed | **(a)**. This plan is not legal advice, and no country's law was checked for it. The pilot's country decides what the reader must know | Step 5b |
+| D16 | Pointing at the Commons draft from the ontology | (a) Keep the same reuse ids and wait until the draft is ratified. (b) Declare the draft as an outside vocabulary now | **(a)**. The draft calls its vocabularies provisional. The same ids cost nothing now and make the later match exact. The existing `bkc` entry is a different project and must not be used for this | None |
+| D17 | Material already published | (a) One private pass over the current brief, decks and posts: list each recognizable person, then ask, credit or replace. (b) Apply the rules to new stories only | **(a)**, once the first story works. Otherwise the oldest material is the least protected | Step 7 |
+| D18 | What the ask says about AI tools | (a) One plain sentence: Green Goods may use AI tools to write down, translate and draft from what you tell us. (b) Say nothing | **(a)**. A person who sends a voice note would want to know. The sentence must be true of how the story was made | Step 5a |
+
+## 6. Test strategy
+
+The [evaluation plan](eval.md) lists each case. In short:
+
+- **Ontology:** the existing gate and its fixtures, plus one assertion that the new lists and kinds
+  reach the agent manifest with their ids. No new test for wording.
+- **Private checker:** test first, one failing fixture per rule in E3 to E13, all with invented people.
+  Each has a passing twin, so a rule that refuses everything cannot look correct.
+- **Dates:** tests pass the day in, so expiry and withdrawal do not depend on when they run.
+- **Privacy:** a test builds the team copy and the team page from records that include a consent, then
+  searches the output for the consent's id, title and giver, and for `sources`.
+- **Live records:** after each change the real records pass, and the generated pages are current.
+- **People:** a withdrawal rehearsal on a copy of the first story, timed against D10.
+
+## 7. Steps
+
+The [plan](plan.todo.md#steps) holds each step's before, after and proof, one session each:
+
+1. Add the terms and relation kinds to the ontology (this repository).
+2. Teach the private checker the consent record.
+3. Teach it the story template, the name rule and the new image message.
+4. Update the private guide and bring the existing stories onto the template.
+5. Publish the wording: 5a the steward guide and brand voice, 5b the privacy page.
+6. Tell one real story, then rehearse a withdrawal.
+7. Review what is already published.
+
+## Research Evidence
+
+- Ontology: `story` is a record type with no fields beyond its definition, and `concerns` is the only
+  relation kind that names it as a starting point. A declared term with `members` is a value list, and
+  the private checker does not accept one as a record type. That is why `story-consent` has no members
+  and its scope is a term of its own.
+- Gate: `checkDeclaredTerms` and `checkRelationKinds` in
+  [`check-ontology.mjs`](../../../scripts/quality/check-ontology.mjs) already validate everything step 1
+  adds. No gate change is expected.
+- Manifest: today's manifest already carries members and relation kinds, so the private checker can
+  read the new lists without a generator change.
+- Private checker (`graph.py`, in the separate dev-surfaces repository): `IMAGE_RE` refuses every
+  Markdown or HTML image, not only people. `_audience_leaks` refuses links from shared records to
+  private ones, and private names and cited paths in the text. `TEAM_FIELDS` is an allowlist. Its front
+  matter reader accepts lists only for fields it names, so `scope` and `sources` must be added.
+- Product: the [privacy page strings](../../../packages/shared/src/i18n/en.json) (`public.privacy.*`)
+  say agreement to processing is not permission to publish, and that deletion requests are handled
+  within 30 days. They say nothing about stories. The app's help already warns that uploaded photos
+  go to IPFS and cannot be deleted.
+- Brand: the [brand page](../../../docs/docs/reference/brand.mdx) lists photography guidance as still to
+  come. A search of [brand voice](../../../docs/docs/reference/brand-voice.mdx) found no rule about
+  consent or about showing people.
+- Nearby plans: [community interface](../../backlog/community-interface/research-plan.md) already asks for
+  separate consent to record, to keep transcripts and to quote.
+  [Impact sharing](../../backlog/impact-sharing-report-exports/spec.md) owns field and media rights for
+  public snapshots (its H1 gate). This plan gives them shared words and decides neither gate.
+
+### Assumptions
+
+| # | Assumption |
+|---|---|
+| A1 | Stories stay few enough for a person to read each one before it goes out. |
+| A2 | Consents are written into the graph by hand or by an agent from a form, never by the app. |
+| A3 | Not checked: what consent, image or children's law requires in any pilot's country (D15). |
+
+## Human Judgment Points
+
+- The maintainer approves every term's wording, as for every declared term.
+- D5, D10 and D15 affect real people directly and should be answered by a person, not by default.
+- Protected surfaces: the public ontology (a proposed term reaches the agent manifest), the rule that
+  keeps private names out of shared records (step 3 narrows it), and the public privacy page.
+
+## Non-Functional Constraints
+
+- Package boundaries: no hook, schema or contract changes. This repository never reads a private
+  record, and no test here uses a real one.
+- Security: the narrowed name rule fails closed. If the consent cannot be found or read, the story fails.
+- Compatibility: the private checker may be run against an older manifest, so the new story and
+  consent rules apply only when the manifest has `story-consent`.
+- Localization: the ask and the privacy section ship in English, Spanish and Portuguese.
+- Offline and sync: not affected.
+
+## Package / Lane Mapping
+
+| Area | Lane | Notes |
+|---|---|---|
+| Ontology terms and relation kinds | `state_api` | Step 1 |
+| Steward guide, brand voice, privacy page | `ui` | Steps 5a and 5b |
+| Contracts | `contracts` | `n/a` |
+| Private checker, records, first story, review of old material | None | Steps 2, 3, 4, 6 and 7 land outside this repository |
+| QA | `qa_pass_1`, `qa_pass_2` | Sequential, over steps 1, 5a and 5b |
+
+## Risks
+
+| Risk | Mitigation |
+|---|---|
+| The record becomes paperwork and people stop telling stories | Only a `person` source needs a consent; a story told from the public record needs none |
+| A yes given to please a steward | P8, the ask wording, and a no that is never reported (P3) |
+| A green check is read as permission | E14 to E16 say what no check sees; a person reads every story before it goes out |
+| The narrowed name rule leaks a private name | It fails closed, applies only to story text, and has its own tests |
+| A consent id shows that a consent exists | The id is only a number, and the field never leaves in a team copy |
