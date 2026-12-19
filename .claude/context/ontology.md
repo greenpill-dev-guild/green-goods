@@ -99,7 +99,8 @@ run or a docs deployment says it did not measure, and GitHub Actions fails.
 answers do not cover the child's changes. A local run only knows `develop`, so it can pass a child
 that Actions refuses. Every push to `develop` is also sized against the state before it, because a
 pull request is not re-tested when another lands first. If that run fails, open a follow-up pull
-request with at least the version it names.
+request with the version or the answer it asks for. Unlike a clash, this failure does not repeat on
+the next push, so act on it when it appears.
 
 **Two pull requests at one version.** Both can pass and then clash, because `develop` does not re-test
 the second after the first merges. The gate then fails on `develop` until a follow-up pull request
