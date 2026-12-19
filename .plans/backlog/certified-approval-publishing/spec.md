@@ -33,8 +33,8 @@ Conflicting later reviews and public corrections need explicit semantics before 
 
 Repository evidence was reviewed at `b9176994beddb74c1f32240a1829a7e2c3805896`. The architecture
 lists exact source paths and upstream references checked on 2026-10-15. Candidate lexicons are
-v1.5.1; reference-page version drift, deployed OAuth scopes, CGS conditional writes, group custody,
-evaluation attribution and Ma Earth indexing remain gates. No live provider conformance test was
+v2.1.0, read on 2026-12-19 in place of v1.5.1; reference-page version drift, deployed OAuth
+scopes, CGS conditional writes, group custody, evaluation attribution and Ma Earth indexing remain gates. No live provider conformance test was
 performed for this planning update. GainForest research is pinned to lexicons commit
 `6c27c30211d5815458120ae7e2dac69aca2469ad` and documentation commit
 `2cb3c43adb447b6e776a01484c9d86a10bcf674f`. Earlier browser-only publishing advice is reconciled

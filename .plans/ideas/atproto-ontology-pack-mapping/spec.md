@@ -270,8 +270,8 @@ of account linking from publishing permission, and its first slice.
 | K7 | The alignment note still proposes `memory:Question` and draft mappings for Source and Claim. `question`, `source`, `knowledge-claim` and `evidence` have since become canonical declared terms | The local hub's S2 uses the declared ids. Keep `memory:` only for words with no declared term |
 | K8 | The profile is called the Grove application profile. Grove is now only the extension (D32), while the app and the Hub need the same pack | Rename it when that note is next edited |
 | K9 | The ontology's `bkc` vocabulary is the Bioregional Knowledge Commons ontology. The profile's Commons draft is a different document by another group | Never use a `bkc` match as a Commons mapping. Each gets its own entry and version |
-| K10 | The local hub's dependency list calls Spaces an August alpha. It went live on 1 December 2026 (E6) | Refresh the row. The conclusion holds: it still gives no confidentiality from hosts |
-| K11 | The Certified spec's candidate is lexicon v1.5.1. The current release is v2.1.0 (E11) | OP7 and step T1. Gate D1 still needs a test against the deployed service |
+| K10 | The local hub's dependency list called Spaces an August alpha. It went live on 1 December 2026 (E6) | Corrected by step T1. The conclusion holds: it still gives no confidentiality from hosts |
+| K11 | The Certified spec's candidate was lexicon v1.5.1. The current release is v2.1.0 (E11) | Corrected by step T1, under OP7. No mapping changed. Gate D1 still needs a test against the deployed service |
 | K12 | Publishing approved work creates what Hypercerts calls a hypercert. In Green Goods that word means an onchain certificate (E10) | OP16 |
 
 ## 5. Decision log

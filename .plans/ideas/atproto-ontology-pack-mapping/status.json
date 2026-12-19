@@ -140,6 +140,14 @@
       "status": "decisions_accepted",
       "branch": null,
       "note": "The maintainer accepted all 18 recommendations, OP1 to OP18. The hub stays an idea; no step is authorized."
+    },
+    {
+      "timestamp": "2026-12-19T10:24:11.000Z",
+      "actor": "claude",
+      "lane": "system",
+      "status": "step_completed",
+      "branch": null,
+      "note": "T1: corrected the Spaces status in the local-first hub and moved the Certified candidate lexicon from v1.5.1 to v2.1.0. Documents only."
     }
   ]
 }

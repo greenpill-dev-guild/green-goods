@@ -23,7 +23,7 @@ own.
 
 | Step | Work | Needs | Proof |
 |---|---|---|---|
-| T1 | **Refresh two outdated facts.** Correct the Spaces row in the local hub's dependency list, and record lexicon v2.1.0 as the candidate in the Certified spec, with the receipt change noted. Documents only | Nothing | `plan-hub.mjs validate`; `bun run check --only docs-generated` if a docs page changed |
+| T1 (done 19 December 2026) | **Refresh two outdated facts.** Correct the Spaces row in the local hub's dependency list, and record lexicon v2.1.0 as the candidate in the Certified spec, with the receipt change noted. Documents only | Nothing | `plan-hub.mjs validate`; `bun run check --only docs-generated` if a docs page changed |
 | T2 | **Give the pack a version.** Add the pack fields to the sidecar and the generator, add a query for them, and make the gate fail when content moved and the version did not. Leave `version` and `verified_at` alone | OP1, OP2 | AC-1, AC-2 |
 | T3 | **Retire terms instead of deleting them.** Add `retired_terms`, check that each replacement exists, and change the "when code arrives" rule in the ontology workflow | T2, OP3, OP4 | AC-3 |
 | T4 | **Record the mapping.** Add the Hypercerts lexicon as an outside vocabulary with its version, add accepted matches, and add `publication` to every term. The gate fails a `team` term that is anything but `never` | T2, OP7, OP8, OP14, OP15 | AC-4, AC-5 |
