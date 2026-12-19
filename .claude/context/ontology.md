@@ -135,8 +135,8 @@ borrows the looser rules.
   term stays `semantic_status: "proposed"` until then and becomes `canonical` after.
 - **Required.** A definition, one of the ten families, an `owner` (the lens whose team owns the
   definition), its `lenses` and an `audience`. Lenses and audiences are the value lists of the
-  `lens` and `audience` declared terms. A term in this public repository is `team` or `public`.
-  The other values, `private`, `garden` and `partner`, are for records, which live outside it.
+  `lens` and `audience` declared terms. A term in this public repository is only `team` or
+  `public`. A record, which lives outside it, may use any audience value.
 - **Optional.** A closed value list (`members`), a `role` (`garden` with the hats it groups, or
   `outside-garden` with none) and `outside_matches` that point at a declared outside vocabulary
   with a SKOS strength. An outside match is a pointer, never a claim of conformance.
