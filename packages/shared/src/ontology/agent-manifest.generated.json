@@ -3,7 +3,7 @@
   "verified_at": "2026-08-22",
   "pack": {
     "id": "green-goods",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "released_at": "2026-12-19"
   },
   "terms": [
@@ -2120,6 +2120,124 @@
       "audience": "public"
     },
     {
+      "ref": "declared:story-consent",
+      "id": "story-consent",
+      "kind": "declared",
+      "canonical": "Story consent",
+      "definition": "A recorded yes from a person, or from an organization for its own words and name, for Green Goods to use their words, voice, picture or name in a named story. They can take it back at any time.",
+      "semantic_status": "canonical",
+      "surfaces": [],
+      "aliases": [],
+      "not_confused_with": [],
+      "relationships": [],
+      "maturity": null,
+      "safe_claims": [],
+      "family": "outputs",
+      "owner": "community",
+      "lenses": ["community", "marketing"],
+      "audience": "public"
+    },
+    {
+      "ref": "declared:consent-scope",
+      "id": "consent-scope",
+      "kind": "declared",
+      "canonical": "Consent scope",
+      "definition": "What a story consent lets Green Goods share. Anything not listed is a no.",
+      "semantic_status": "canonical",
+      "surfaces": [],
+      "aliases": [],
+      "not_confused_with": [],
+      "relationships": [],
+      "maturity": null,
+      "safe_claims": [],
+      "family": "outputs",
+      "owner": "community",
+      "lenses": ["community", "marketing"],
+      "audience": "public",
+      "members": [
+        {
+          "id": "words",
+          "display": "Words"
+        },
+        {
+          "id": "voice",
+          "display": "Voice"
+        },
+        {
+          "id": "photo",
+          "display": "Photo"
+        },
+        {
+          "id": "name",
+          "display": "Name"
+        }
+      ]
+    },
+    {
+      "ref": "declared:reuse-status",
+      "id": "reuse-status",
+      "kind": "declared",
+      "canonical": "Reuse status",
+      "definition": "Whether anyone other than Green Goods may use a story or its material again.",
+      "semantic_status": "canonical",
+      "surfaces": [],
+      "aliases": [],
+      "not_confused_with": [],
+      "relationships": [],
+      "maturity": null,
+      "safe_claims": [],
+      "family": "outputs",
+      "owner": "marketing",
+      "lenses": ["marketing", "research"],
+      "audience": "public",
+      "members": [
+        {
+          "id": "unknown",
+          "display": "Unknown"
+        },
+        {
+          "id": "permission-required",
+          "display": "Permission required"
+        },
+        {
+          "id": "permitted",
+          "display": "Permitted"
+        }
+      ]
+    },
+    {
+      "ref": "declared:attribution",
+      "id": "attribution",
+      "kind": "declared",
+      "canonical": "Attribution",
+      "definition": "How a person asks to be credited in a story.",
+      "semantic_status": "canonical",
+      "surfaces": [],
+      "aliases": [],
+      "not_confused_with": [],
+      "relationships": [],
+      "maturity": null,
+      "safe_claims": [],
+      "family": "outputs",
+      "owner": "marketing",
+      "lenses": ["marketing", "community"],
+      "audience": "public",
+      "members": [
+        {
+          "id": "by-name",
+          "display": "By name"
+        },
+        {
+          "id": "by-role",
+          "display": "By role"
+        },
+        {
+          "id": "anonymous",
+          "display": "Anonymous"
+        }
+      ]
+    },
+    {
       "ref": "declared:onboarding-stage",
       "id": "onboarding-stage",
       "kind": "declared",
@@ -2859,6 +2977,22 @@
       "definition": "The methodology a practice or a garden's results are measured under.",
       "from": ["practice", "garden"],
       "to": ["methodology"]
+    },
+    {
+      "id": "given-by",
+      "display": "Given by",
+      "semantic_status": "canonical",
+      "definition": "The person or organization who gave a story consent.",
+      "from": ["story-consent"],
+      "to": ["person", "organization"]
+    },
+    {
+      "id": "covers",
+      "display": "Covers",
+      "semantic_status": "canonical",
+      "definition": "The story a consent was given for.",
+      "from": ["story-consent"],
+      "to": ["story"]
     },
     {
       "id": "answers",

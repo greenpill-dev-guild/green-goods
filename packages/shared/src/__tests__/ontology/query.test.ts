@@ -12,6 +12,7 @@ import {
   getOntologyTerm,
   listOntologyTerms,
 } from "@green-goods/shared/ontology/query";
+import manifest from "../../ontology/agent-manifest.generated.json";
 
 describe("ontology query seam", () => {
   it("resolves canonical ids, refs, display names, and aliases", () => {
@@ -85,6 +86,30 @@ describe("ontology query seam", () => {
     const { version } = pack;
     pack.version = "0.0.0";
     expect(getOntologyPackVersion().version).toBe(version);
+  });
+
+  it("carries story consent as a record type, with its answers as value lists", () => {
+    // An outside checker reads a term with values as a list, never as a kind of record.
+    expect(getOntologyTerm("story-consent")).toMatchObject({ ref: "declared:story-consent" });
+    expect(getOntologyTerm("story-consent")).not.toHaveProperty("members");
+    const values = (id: string) =>
+      (
+        manifest.terms.find((term) => term.id === id) as { members?: { id: string }[] } | undefined
+      )?.members?.map((member) => member.id);
+    expect(values("consent-scope")).toEqual(["words", "voice", "photo", "name"]);
+    expect(values("reuse-status")).toEqual(["unknown", "permission-required", "permitted"]);
+    expect(values("attribution")).toEqual(["by-name", "by-role", "anonymous"]);
+    // Consent stays private, so the link runs from the consent to the story and never back.
+    expect(manifest.relation_kinds).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          id: "given-by",
+          from: ["story-consent"],
+          to: ["person", "organization"],
+        }),
+        expect.objectContaining({ id: "covers", from: ["story-consent"], to: ["story"] }),
+      ])
+    );
   });
 
   it("asks which record says Approved and never guesses across records", () => {

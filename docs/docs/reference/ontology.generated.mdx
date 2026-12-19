@@ -10,7 +10,7 @@ generator: scripts/quality/check-ontology.mjs
 generated_from:
   - packages/shared/src/ontology/green-goods-ontology.json
   - packages/shared/src/ontology/green-goods-projections.json
-source_digest: "sha256:458bc83a0e055923f6014a559932afedf0abe8c0200cc871e92241a3a9ef3f5a"
+source_digest: "sha256:f0da2846484d19fe802dc8cd92c7f497dc475db740deab4c083c50d109b2fdf8"
 source_of_truth:
   - packages/shared/src/ontology/green-goods-ontology.json
   - packages/shared/src/ontology/green-goods-projections.json
@@ -130,6 +130,10 @@ Terms the team defines with no code behind them. Each names its family, the lens
 | <TermAnchor id="standard" />**Standard** | methods | canonical | Research | Research | Public | An outside rule set that a methodology can hand off to. |  |
 | <TermAnchor id="story" />**Story** | outputs | canonical | Marketing | Marketing · Community | Public | Any account a garden or Green Goods publishes about its work. It is flagged record-backed when every number and claim traces to approved work or an assessment. | schema.org CreativeWork (close) |
 | <TermAnchor id="brand-asset" />**Brand asset** | outputs | canonical | Marketing | Marketing | Public | Anything that fixes how Green Goods, a garden or a partner presents itself: name and wordmark, voice rules, colors and type, imagery, sound and music themes, and templates. |  |
+| <TermAnchor id="story-consent" />**Story consent** | outputs | canonical | Community | Community · Marketing | Public | A recorded yes from a person, or from an organization for its own words and name, for Green Goods to use their words, voice, picture or name in a named story. They can take it back at any time. |  |
+| <TermAnchor id="consent-scope" />**Consent scope** | outputs | canonical | Community | Community · Marketing | Public | What a story consent lets Green Goods share. Anything not listed is a no. |  |
+| <TermAnchor id="reuse-status" />**Reuse status** | outputs | canonical | Marketing | Marketing · Research | Public | Whether anyone other than Green Goods may use a story or its material again. |  |
+| <TermAnchor id="attribution" />**Attribution** | outputs | canonical | Marketing | Marketing · Community | Public | How a person asks to be credited in a story. |  |
 | <TermAnchor id="onboarding-stage" />**Onboarding stage** | concepts | canonical | Community | Community · Product | Public | Two lists: where a garden is in getting started, and where a person is in getting set up. |  |
 | <TermAnchor id="question" />**Question** | knowledge | canonical | Research | Product · Research · Growth · Community · Marketing | Team | A question a team is working to answer, dated so a later question can replace it. | Bioregional Knowledge Commons ontology Question (close) |
 | <TermAnchor id="decision" />**Decision** | knowledge | canonical | Product | Product · Research · Growth · Community · Marketing | Team | A choice made by someone with the authority to make it, with when it was made, why, and what it replaced. |  |
@@ -157,6 +161,9 @@ Terms the team defines with no code behind them. Each names its family, the lens
 - **Layer**: Community devices, Shared protocol, Public chain
 - **Relationship stage**: Not in touch yet, Reached out, In conversation, Exploring together, Working together, Paused, Ended
 - **Closeness**: Knows of us, Acquaintance, Trusted, Close
+- **Consent scope**: Words, Voice, Photo, Name
+- **Reuse status**: Unknown, Permission required, Permitted
+- **Attribution**: By name, By role, Anonymous
 - **Onboarding stage**: Talk, A steward, Assess, First season, First support
 - **Evidence**: Private observation, Candidate evidence, Community-reviewed evidence, Protocol record, Methodology-bound claim
 
@@ -241,6 +248,8 @@ Kinds that link the records of the private knowledge graph. Each names the recor
 | **Found by** | Finding | Test | The test that turned up a finding. |
 | **Practiced by** | Practice | Garden · Organization | A garden or organization carries out a practice. |
 | **Measured under** | Practice · Garden | Methodology | The methodology a practice or a garden's results are measured under. |
+| **Given by** | Story consent | Person · Organization | The person or organization who gave a story consent. |
+| **Covers** | Story consent | Story | The story a consent was given for. |
 | **Answers** | * | Question | A record gives part of the answer to a question. |
 
 ## Language policy
