@@ -10,7 +10,7 @@
     "overall_status": "idea",
     "priority": "p2",
     "created_at": "2026-12-19T00:00:00.000Z",
-    "updated_at": "2026-12-19T10:43:46.000Z"
+    "updated_at": "2026-12-19T20:28:39.000Z"
   },
   "links": {
     "brief": "brief.md",
@@ -158,6 +158,14 @@
       "status": "review_addressed",
       "branch": null,
       "note": "Tightened the pack's version, retirement and publication rules after the pull request's first review, and recorded PRD-1782 as the owning issue. No accepted decision changed."
+    },
+    {
+      "timestamp": "2026-12-19T20:28:39.000Z",
+      "actor": "claude",
+      "lane": "system",
+      "status": "follow_ups_addressed",
+      "branch": null,
+      "note": "Settled the six follow-ups from the second review: reading across versions, retired values, the history check on develop, routine fields, approval scope and the claims row. No accepted decision changed."
     }
   ]
 }
