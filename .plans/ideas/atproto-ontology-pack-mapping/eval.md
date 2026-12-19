@@ -10,19 +10,19 @@
 
 ## Acceptance checks
 
-Evidence stays empty until the step that owns a check is built. No check here has run.
+Evidence stays empty until the step that owns a check is built.
 
 | ID | Behavior boundary | Check | Owner | Evidence |
 |---|---|---|---|---|
-| AC-1 | Pack version | Content that moves without a raise fails and names the term. Removing a value with only a patch raise fails. Moving only `verified_at`, `released_at` or a term's `owner` passes as a patch. An unnamed field counts as major. An edited definition, status meaning or `not_confused_with` with no `meaning_changes` entry fails, and one recorded as widened needs a major raise. A pull request with several commits at its new version passes after a merge commit. Two pull requests that land at one version fail on `develop` until a raise; if either widened a meaning, a patch raise fails and a major one passes. Regenerating twice gives identical bytes | `state_api` | |
-| AC-2 | Existing readers | The current query tests pass unedited. A reader that ignores the new fields still loads the file | `state_api` | |
+| AC-1 | Pack version | Content that moves without a raise fails and names the term. Removing a value with only a patch raise fails. Moving only `verified_at`, `released_at` or a term's `owner` passes as a patch. An unnamed field counts as major. An edited definition, status meaning, value name or `not_confused_with` fails without a `meaning_changes` entry that the base lacks, and one recorded as widened needs a major raise. A pull request with several commits at its new version passes after a merge commit. Two pull requests that land at one version fail on `develop` until a raise; only what landed after the first of them counts, so a meaning widened by the later one fails a patch raise and passes a major one, while one the first already held forces nothing more. A pull request that leaves the manifest alone passes during a clash. Regenerating twice gives identical bytes | `state_api` | 19 December 2026: the pack fixtures failed against empty stubs, then `node --test scripts/quality/check-ontology.test.mjs` passed 135 of 135. They use throwaway Git repositories for the merge and clash cases. `--generate` run twice gave identical bytes |
+| AC-2 | Existing readers | The current query tests pass unedited. A reader that ignores the new fields still loads the file | `state_api` | 19 December 2026: `query.test.ts` passed 12 of 12 unedited against the new manifest, before a 13th case was added for the new query. A fixture shows the file is unchanged apart from `pack` |
 | AC-3 | Retirement | Deleting a term fails. Retiring it fails when the named replacement does not exist, and passes with an explicit `null`. A retired term without its name or definition fails. A removed value fails unless it moves to `retired_members` with its id and name. Reusing a retired id fails. A term retired with its values keeps their names. A declared term that becomes an entity keeps its `id`, `audience` and values, and an old record still resolves | `state_api` | |
 | AC-4 | Publication values | A `team` term marked `with-approval` fails. A term with no value fails the gate, and a device reads it as `never` | `state_api` | |
 | AC-5 | Mapping | Every match to the Hypercerts lexicon names a record type in the checked-in list for the version stated. An invented type fails, with no package installed | `state_api` | |
 | AC-6 | Audience | `garden` and `partner` are accepted on records. A term whose own audience is `garden` fails | `state_api` | |
 | AC-7 | Pinning | The stored digest matches the shipped bytes. One altered byte is refused, and the device keeps the pack it had | `state_api` | |
 | AC-8 | Network | A local build fetches its pack only with its own files. Installed and offline, it makes no request | `qa_pass_1` | |
-| AC-9 | Version mix | Two devices on different packs exchange a signed record both ways. The signature still verifies, nothing is dropped, and the unknown word is named. A record from an unheld pack with the same major version carries no warning; one from an older major version, or from the same version with another digest, does. A record from a newer major version is kept and shown, and cannot be published or restructured. An unknown value is named and treated as do not share. A retired term never shows its replacement's meaning | `state_api` | |
+| AC-9 | Version mix | Two devices on different packs exchange a signed record both ways. The signature still verifies, nothing is dropped, and the unknown word is named. A record from an unheld pack with the same major version carries no warning; one from an older major version, or from the same version with another digest, does. A record from a newer major version is kept and shown, and cannot be published or restructured. An unknown value is named, and only an unknown `audience` or `publication` value means do not share. A retired term never shows its replacement's meaning | `state_api` | |
 | AC-10 | Message | In a short check, a gardener can say what "this device does not know this word yet" means and that nothing was lost | `qa_pass_1` | |
 | AC-11 | Public copy | From one synthetic approved work record, all three payloads validate against the pinned lexicon files with the network blocked | `state_api` | |
 | AC-12 | Refusals | Each refusal case below produces no payload | `qa_pass_2` | |
@@ -36,8 +36,7 @@ Evidence stays empty until the step that owns a check is built. No check here ha
 - A record whose own type is `never`, `undecided` or unknown to the device.
 - A pack that marks a private term `with-approval` while the code's own list does not.
 - Any field outside the approved payload.
-- A name, an image, an exact location, or anything marked as culturally sensitive knowledge, with no
-  approval of its own.
+- Anything [V7](spec.md#3-what-is-public-and-what-never-leaves) lists, with no approval of its own.
 - A location field more precise than the approved level.
 - A fixed label from our own code that calls the record verified, certified or an impact claim, in any
   shipped language.

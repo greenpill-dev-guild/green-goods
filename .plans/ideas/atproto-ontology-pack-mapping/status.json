@@ -10,7 +10,7 @@
     "overall_status": "idea",
     "priority": "p2",
     "created_at": "2026-12-19T00:00:00.000Z",
-    "updated_at": "2026-12-19T20:33:52.000Z"
+    "updated_at": "2026-12-19T21:05:31.000Z"
   },
   "links": {
     "brief": "brief.md",
@@ -36,7 +36,7 @@
     "depends_on_features": ["green-goods-local", "certified-approval-publishing"]
   },
   "notes": [
-    "Research and planning only. It changes no ontology file, code, lexicon, account or publication.",
+    "Research and planning, except step T2, which gave the manifest its pack version. Nothing here changes a definition, lexicon, account or publication.",
     "The pack is the existing agent manifest with a content version; no second artifact is proposed.",
     "The maintainer accepted OP1 to OP18 on 2026-12-19. Acceptance sets the direction and authorizes no step.",
     "Lanes stay n/a while this is an idea. Expected on promotion: state_api for the gate, pack and public copy, then both QA passes; ui only for the unknown-word message; no contracts."
@@ -166,6 +166,14 @@
       "status": "follow_ups_addressed",
       "branch": null,
       "note": "Settled the six follow-ups from the second review: reading across versions, retired values, the history check on develop, routine fields, approval scope and the claims row, then tightened the history and meaning checks after review. No accepted decision changed."
+    },
+    {
+      "timestamp": "2026-12-19T21:05:31.000Z",
+      "actor": "claude",
+      "lane": "system",
+      "status": "step_completed",
+      "branch": "feature/ontology-pack-version",
+      "note": "T2: gave the manifest a pack version the ontology gate sizes against develop's history, added its query, and settled seven wording points from the second review first. AC-1 and AC-2 pass. No accepted decision changed."
     }
   ]
 }

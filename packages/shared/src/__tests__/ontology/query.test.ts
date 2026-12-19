@@ -4,6 +4,7 @@ import {
   getOntologyManifestVersion,
   getOntologyChainMaturity,
   getOntologyMaturity,
+  getOntologyPackVersion,
   getOntologyRelationships,
   getOntologySafeClaims,
   getOntologyStatus,
@@ -71,6 +72,19 @@ describe("ontology query seam", () => {
       version: 1,
       verified_at: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
     });
+  });
+
+  it("names the vocabulary content a build carries, apart from the file format", () => {
+    const pack = getOntologyPackVersion();
+    expect(pack).toEqual({
+      id: "green-goods",
+      version: expect.stringMatching(/^\d+\.\d+\.\d+$/),
+      released_at: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
+    });
+    // A caller's copy cannot change what the next caller reads.
+    const { version } = pack;
+    pack.version = "0.0.0";
+    expect(getOntologyPackVersion().version).toBe(version);
   });
 
   it("asks which record says Approved and never guesses across records", () => {

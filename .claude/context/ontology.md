@@ -27,8 +27,8 @@ loads `agent-manifest.generated.json`.
 
 `bun run check --only ontology` performs exact checks for declared Solidity, GraphQL, and TypeScript
 vocabularies; EAS schema shapes; mappings; formal definitions and public glossary links; stable source symbols; generated
-artifacts; and the bidirectional drift baseline. It validates state-machine structure, planned
-implementation arrival, and evidence-file presence.
+artifacts; the pack version; and the bidirectional drift baseline. It validates state-machine
+structure, planned implementation arrival, and evidence-file presence.
 
 Constraint prose, transition behavior, capability evidence, and marketing claims still require
 their named implementation tests or human verification. An existing evidence file is not proof
@@ -54,9 +54,59 @@ that its contents still support a claim.
 2. Run `bun ./scripts/docs/generate.mjs`, then `bun ./scripts/quality/check-ontology.mjs --generate`.
    When the manifest includes statuses, the second command checks that the generated docs are
    current and rebuilds the Docs site to verify every guide and glossary link before writing it.
-3. Run `bun run check --only ontology` and fix every unlisted or stale finding.
+3. Run `bun run check --only ontology` and fix every unlisted or stale finding. When the manifest
+   changed, raise `pack.version` as the next section says, then regenerate.
 4. If temporary drift is intentional, add one bounded baseline entry with an owner, expiry, and
    concrete burn-down direction.
+
+## The pack version
+
+The agent manifest is also the ontology pack: the vocabulary a local build on a garden's own devices
+pins. Its `version` is the file format and `verified_at` is the last full check, so neither names the
+content. `pack.version` does, and a build pins it together with the SHA-256 digest of the manifest's
+raw bytes. `getOntologyPackVersion()` returns the `pack` fields.
+
+Every merged change to the manifest raises `pack.version` and updates `pack.released_at`, both in the
+sidecar. The gate compares the manifest with `develop`, names what moved and the smallest raise it
+allows, and fails a smaller one. It checks that `released_at` is a date, not that you moved it:
+
+| Raise | For |
+|---|---|
+| Patch | Examples, evidence, links, notes, maturity, safe claims, surfaces, owner, lenses, family, what a loop step says a role does, most labels, the order of most lists, and an edited meaning answered `same` |
+| Minor | Something new, a changed `semantic_status`, a first `publication` value, and a declared term that becomes an entity with its audience and values intact |
+| Major | Something removed, a field the manifest no longer carries, a renamed term, a changed audience, publication, role or match strength, a reordered value list or loop, an edited meaning answered `widened` or `narrowed`, and any field `PACK_RULES` in `check-ontology.mjs` does not size |
+
+Give a new manifest field its size in `PACK_RULES` in the same change.
+
+**Edited meanings.** The gate cannot judge an edit to a term's `definition` or `not_confused_with`, a
+value's name, a status's `meaning`, or the definition of an integration, relation kind or family. Add
+one entry to `meaning_changes` in the sidecar, at the new pack version:
+
+```json
+{ "item": "term:garden", "version": "2.0.0", "change": "widened" }
+```
+
+`change` is `same`, `widened` or `narrowed`. A different meaning needs a new id, so the gate refuses
+it. Items read `term:<id>`, `value:<term id>/<value id>`, `status:<label>/<record>`,
+`integration:<id>`, `relation-kind:<id>` or `family:<id>`; the failure message prints the one it
+wants. The list only grows, never enters the manifest, and each entry is approved with its edit.
+
+**Where it is measured.** Only states `develop` itself has had count, so a branch may hold several
+commits at its new version. The check needs the full history of `origin/develop`. Without it, a local
+run or a docs deployment says it did not measure, and GitHub Actions fails.
+
+**Stacked pull requests.** GitHub Actions measures one against the branch below it, whose raise and
+answers do not cover the child's changes. A local run only knows `develop`, so it can pass a child
+that Actions refuses. Every push to `develop` is also sized against the state before it, because a
+pull request is not re-tested when another lands first. If that run fails, open a follow-up pull
+request with the version or the answer it asks for. Unlike a clash, this failure does not repeat on
+the next push, so act on it when it appears.
+
+**Two pull requests at one version.** Both can pass and then clash, because `develop` does not re-test
+the second after the first merges. The gate then fails on `develop` until a follow-up pull request
+raises the version. That raise covers everything that landed after the first of the two, and anything
+the follow-up undoes. Pull requests that leave the manifest alone are not held up. Nothing checks a
+promotion to `main` for a clash, so repair one on `develop` before releasing.
 
 ## Baseline discipline
 

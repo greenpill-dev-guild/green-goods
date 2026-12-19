@@ -8,6 +8,12 @@
       "ModuleDependency and ModuleSchemaKind from the commitment-pooling spec — module wiring plumbing, not domain vocabulary."
     ]
   },
+  "pack": {
+    "id": "green-goods",
+    "version": "1.0.0",
+    "released_at": "2026-12-19"
+  },
+  "meaning_changes": [],
   "consumers": [
     {
       "path": "scripts/quality/check-ontology.mjs",
