@@ -63,6 +63,9 @@ const DECLARED_TERM_FIELDS = new Set([
   "id", "display", "family", "source_status", "semantic_status", "definition", "owner",
   "lenses", "audience", "members", "role", "outside_matches", "note",
 ]);
+// The audience term also carries values for records. Every term here is readable by anyone, so it
+// is written for the team or for everyone, never for one garden or one partner.
+const TERM_AUDIENCES = new Set(["team", "public"]);
 const CODE_ANCHOR_FIELDS = ["layers", "enforced_at", "planned_anchor", "representations", "anchors", "file", "symbol"];
 // SKOS mapping strengths: an outside match is a pointer, never a claim of conformance.
 const OUTSIDE_MATCH_KINDS = ["exact", "close", "broad", "narrow", "related"];
@@ -1235,8 +1238,11 @@ function checkDeclaredTerms(ontology, errors) {
     }
     if (term.audience === "private") {
       errors.push(`${label}: audience "private" cannot be declared in this public repository`);
-    } else if (typeof term.audience === "string" && term.audience.trim() && !audiences.has(term.audience)) {
-      errors.push(`${label}: audience "${term.audience}" is not an audience`);
+    } else if (typeof term.audience === "string" && term.audience.trim()) {
+      if (!audiences.has(term.audience)) errors.push(`${label}: audience "${term.audience}" is not an audience`);
+      else if (!TERM_AUDIENCES.has(term.audience)) {
+        errors.push(`${label}: audience "${term.audience}" is for records; a term in this public repository is team or public`);
+      }
     }
 
     if (term.members !== undefined) {

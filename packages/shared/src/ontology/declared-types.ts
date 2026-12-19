@@ -67,7 +67,7 @@ export interface OntologyDeclaredTerm {
   owner: string;
   /** Members of the `lens` declared term. */
   lenses: string[];
-  /** A member of the `audience` declared term; never `private` in this repository. */
+  /** Who the term is written for. The other `audience` values are for records, never for a term. */
   audience: "team" | "public";
   members?: OntologyDeclaredValue[];
   role?: OntologyDeclaredRole;

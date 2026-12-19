@@ -40,7 +40,7 @@ proof of work. Using the person in it to tell Green Goods' story is a new questi
 |---|---|---|---|
 | Story consent (`story-consent`) | A recorded yes from a person, or from an organization for its own words and name, for Green Goods to use their words, voice, picture or name in a named story. They can take it back at any time. | None: it is a record type | Both: a declared term, and one private record per consent |
 | Consent scope (`consent-scope`) | What a story consent lets Green Goods share. Anything not listed is a no. | `words`, `voice`, `photo`, `name` | Both: a declared value list, and the consent's `scope` |
-| Audience (`audience`, exists) | Who a record may be shared with. | `private`, `team`, `public` | Both: the term is unchanged; the consent's `shared_with` uses its values |
+| Audience (`audience`, exists) | Who a record may be shared with. | `private`, `team`, `public`, and since the ontology pack plan's step T5 `garden` and `partner` | Both: this plan leaves the term alone; the consent's `shared_with` uses its values |
 | Reuse status (`reuse-status`) | Whether anyone other than Green Goods may use a story or its material again. | `unknown`, `permission-required`, `permitted` | Both: a declared value list, and the `reuse` field on consents and stories |
 | Attribution (`attribution`) | How a person asks to be credited in a story. | `by-name`, `by-role`, `anonymous` | Both: a declared value list, and the consent's `attribution` |
 | Given by (`given-by`) | The person or organization who gave a story consent. | A link from `story-consent` to `person` or `organization` | Both: a relation kind, and the link |
@@ -82,7 +82,7 @@ version `0.1.0-draft.2`. Its registry marks itself `unratified`.
 
 | Commons field | Commons values | Ours | Fit |
 |---|---|---|---|
-| `publicUseBoundary.access` | `private`, `restricted`, `public` | The story's `audience`: `private`, `team`, `public` | One to one. `restricted` does not say to whom; `team` does |
+| `publicUseBoundary.access` | `private`, `restricted`, `public` | The story's `audience`: `private`, `team`, `public` | One to one. `restricted` does not say to whom; `team` does. `garden` and `partner` came later, and what they map to is not settled |
 | `publicUseBoundary.intendedUse` | Text | The story's `intended_use` | Same meaning |
 | `publicUseBoundary.reuseStatus` | `unknown`, `permission-required`, `permitted` | The story's `reuse` | Same ids on purpose |
 | `publicUseBoundary.attributionRequirements` | A list of texts | The story's `credit`, then each consent's credit line; for `anonymous`, "Do not identify the person quoted" | Written out from our fields |
