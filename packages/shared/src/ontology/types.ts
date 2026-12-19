@@ -426,9 +426,29 @@ export interface AgentOntologyTerm {
   outside_matches?: OntologyOutsideMatch[];
 }
 
+/** Names the manifest's content, so a local build can pin it together with the file's digest. */
+export interface OntologyPack {
+  id: string;
+  /** Major, minor and patch, raised by every merged change to the manifest's content. */
+  version: string;
+  released_at: string;
+}
+
+/** The author's answer about an edited meaning field, such as a definition. Sidecar only. */
+export interface OntologyMeaningChange {
+  /** What was edited, such as `term:work` or `value:audience/team`. */
+  item: string;
+  /** The pack version that carries the edit. */
+  version: string;
+  /** A meaning that became different needs a new id instead. */
+  change: "same" | "widened" | "narrowed";
+}
+
 export interface AgentOntologyManifest {
+  /** The file format. `pack.version` names the content. */
   version: number;
   verified_at: string;
+  pack: OntologyPack;
   terms: AgentOntologyTerm[];
   statuses: AgentOntologyStatus[];
   outside_vocabularies?: OntologyOutsideVocabulary[];
@@ -445,6 +465,8 @@ export interface GreenGoodsOntology {
     last_verified: string;
     excluded_from_v1: string[];
   };
+  pack: OntologyPack;
+  meaning_changes: OntologyMeaningChange[];
   consumers: Array<{ path: string; reads: string }>;
   entities: OntologyEntity[];
   personas: OntologyPersona[];

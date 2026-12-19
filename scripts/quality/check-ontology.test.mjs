@@ -9,6 +9,7 @@ import {
   BASELINE_MAX_DAYS,
   CHECKER_INPUT_PATHS,
   checkEntityAnchorSymbols,
+  checkPackVersion,
   checkStandaloneSchemaRegistration,
   checkProjectionIntegrity,
   checkDeclaredRoleMirrors,
@@ -24,6 +25,7 @@ import {
   extractQuotedConstant,
   generateOntologyArtifacts,
   normalizeDocText,
+  packRaise,
   parseCapitalsNote,
   parseCanonicalEntityCounts,
   parseClientGlossaryTerms,
@@ -612,6 +614,8 @@ test("escapeMdxTableCode escapes every MDX-breaking character", () => {
 const miniOntology = {
   version: 1,
   meta: { last_verified: "2026-07-25", excluded_from_v1: [] },
+  pack: { id: "green-goods", version: "1.0.0", released_at: "2026-07-25" },
+  meaning_changes: [],
   entities: [
     {
       id: "garden",
@@ -2069,4 +2073,311 @@ test("the ontology gate and its extractors load without installing packages", (t
     import { parseTsObjectValues } from "./scripts/quality/check-ontology.mjs";
     assert.deepEqual(parseTsObjectValues('const TOKENS: { [key: number]: string } = { 0: "solar" };', "TOKENS"), ["solar"]);
   `], { cwd: root, timeout: 10_000 });
+});
+
+// ---------------------------------------------------------------------------
+// Pack version: the manifest's content version, measured against develop's own history.
+// ---------------------------------------------------------------------------
+
+const SIDECAR = "packages/shared/src/ontology/green-goods-ontology.json";
+const PROJECTIONS = "packages/shared/src/ontology/green-goods-projections.json";
+const MANIFEST = "packages/shared/src/ontology/agent-manifest.generated.json";
+
+const packOntology = withDeclaredTerms((ontology) => {
+  familyFixture(ontology);
+  ontology.loop = structuredClone(loopFixture);
+  ontology.relation_kinds = [
+    { id: "cites", display: "Cites", semantic_status: "canonical", definition: "One record names another.", from: ["story"], to: ["garden", "story"] },
+  ];
+  ontology.integrations = [{ id: "eas", display: "EAS", definition: "Signed records." }];
+  ontology.declared_terms.find((term) => term.id === "audience").members.push({ id: "spare", display: "Spare" });
+  ontology.pack = { id: "green-goods", version: "1.0.0", released_at: "2027-01-01" };
+  ontology.meaning_changes = [];
+});
+const packProjections = {
+  ...miniProjections,
+  community_terms: [{
+    id: "approved", status: { label: "Approved", record: "work" }, guide: "/guide#approved",
+    meaning: "A steward accepted this work.", example: "This submission reads Approved.", source_of_truth: ["a.sol"],
+  }],
+};
+
+// A throwaway repository whose `develop` is also its origin/develop, as a CI checkout has it.
+function packRepository(t) {
+  const root = mkdtempSync(path.join(tmpdir(), "ontology-pack-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const git = (...args) =>
+    execFileSync("git", args, {
+      cwd: root,
+      encoding: "utf8",
+      env: {
+        PATH: process.env.PATH, HOME: root, GIT_CONFIG_NOSYSTEM: "1",
+        GIT_AUTHOR_NAME: "Fixture", GIT_AUTHOR_EMAIL: "fixture@example.invalid",
+        GIT_COMMITTER_NAME: "Fixture", GIT_COMMITTER_EMAIL: "fixture@example.invalid",
+      },
+    }).trim();
+  mkdirSync(path.join(root, path.dirname(SIDECAR)), { recursive: true });
+  git("init", "-q", "-b", "develop");
+  let state = { ontology: packOntology, projections: packProjections };
+  const publish = () => git("update-ref", "refs/remotes/origin/develop", "refs/heads/develop");
+  const repository = {
+    root,
+    git,
+    // Writes the next content without committing it.
+    write(version, mutate = () => {}) {
+      state = structuredClone(state);
+      if (version) state.ontology.pack.version = version;
+      mutate(state.ontology, state.projections);
+      writeFileSync(path.join(root, SIDECAR), JSON.stringify(state.ontology));
+      writeFileSync(path.join(root, PROJECTIONS), JSON.stringify(state.projections));
+      writeFileSync(path.join(root, MANIFEST), renderAgentManifest(state.ontology, state.projections));
+    },
+    commit(version, mutate) {
+      repository.write(version, mutate);
+      git("add", "packages");
+      git("commit", "-q", "--allow-empty", "-m", `pack ${version}`);
+    },
+    // A new branch off develop, with the content develop holds.
+    branch(name) {
+      git("checkout", "-q", "-b", name, "develop");
+      repository.reload();
+    },
+    // Drops uncommitted edits and returns to develop.
+    reset() {
+      git("checkout", "-q", "-f", "develop");
+      repository.reload();
+    },
+    reload() {
+      const read = (file) => JSON.parse(readFileSync(path.join(root, file), "utf8"));
+      state = { ontology: read(SIDECAR), projections: read(PROJECTIONS) };
+    },
+    // A merge commit on develop. `resolve` settles the files when both sides moved the same lines.
+    merge(name, resolve) {
+      git("checkout", "-q", "develop");
+      if (resolve) {
+        git("merge", "-q", "--no-ff", "--no-commit", "-s", "ours", name);
+        repository.reload();
+        repository.commit(...resolve);
+      } else {
+        git("merge", "-q", "--no-ff", "-m", `merge ${name}`, name);
+        repository.reload();
+      }
+      publish();
+    },
+    check(env = {}) {
+      return checkPackVersion({ root, ontology: state.ontology, env });
+    },
+  };
+  repository.commit("1.0.0");
+  publish();
+  return repository;
+}
+const term = (ontology, id) => [...ontology.entities, ...ontology.declared_terms].find((entry) => entry.id === id);
+const answer = (item, version, change) => (ontology) => ontology.meaning_changes.push({ item, version, change });
+
+test("the pack check fails each kind of change below its smallest raise and passes it at that raise", (t) => {
+  const repository = packRepository(t);
+  const cases = [
+    ["1.0.1", "pack.released_at, list order or formatting", (o) => { o.pack.released_at = "2027-02-01"; }],
+    ["1.0.1", "verified_at", (o) => { o.meta.last_verified = "2027-01-02"; }],
+    ["1.0.1", "term:story owner", (o) => { term(o, "story").owner = "product"; }],
+    ["1.0.1", "loop step needs season step assess roles persona:gardener does", (o) => { o.loop.steps[0].season_steps[0].roles[0].does = "lists needs"; }],
+    ["1.0.1", "status:Approved/work guide", (_o, p) => { p.community_terms[0].guide = "/other"; }],
+    ["1.1.0", "term:record added", (o) => { o.declared_terms.push({ ...term(o, "story"), id: "record", display: "Record" }); }],
+    ["1.1.0", "value:audience/garden added", (o) => { term(o, "audience").members.push({ id: "garden", display: "Garden" }); }],
+    ["1.1.0", "term:story semantic_status", (o) => { term(o, "story").semantic_status = "canonical"; }],
+    ["1.1.0", "relation-kind:cites from garden added", (o) => { o.relation_kinds[0].from.push("garden"); }],
+    ["2.0.0", "value:audience/spare removed", (o) => { term(o, "audience").members.pop(); }],
+    ["2.0.0", "term:story removed", (o) => { o.declared_terms = o.declared_terms.filter((entry) => entry.id !== "story"); }],
+    ["2.0.0", "term:story canonical", (o) => { term(o, "story").display = "Account"; }],
+    ["2.0.0", "term:story audience", (o) => { term(o, "story").audience = "team"; }],
+    ["2.0.0", "term:story outside_matches schema-org CreativeWork match", (o) => { term(o, "story").outside_matches[0].match = "exact"; }],
+    ["2.0.0", "relation-kind:cites to garden removed", (o) => { o.relation_kinds[0].to.shift(); }],
+    ["2.0.0", "status:Approved/work removed", (_o, p) => { p.community_terms[0].status.record = "promise"; }],
+    ["2.0.0", "pack id", (o) => { o.pack.id = "other"; }],
+    ["2.0.0", "loop motto", (o) => { o.loop.motto = "A field nobody sized."; }],
+  ];
+  const below = { "1.0.1": "1.0.0", "1.1.0": "1.0.1", "2.0.0": "1.1.0" };
+  for (const [needed, named, mutate] of cases) {
+    repository.reset();
+    repository.write(below[needed], mutate);
+    const { errors } = repository.check();
+    assert.equal(errors.length, 1, named);
+    assert.ok(errors[0].includes(`needs at least ${needed}`) && errors[0].includes(named), `${named}: ${errors[0]}`);
+    repository.write(needed);
+    assert.deepEqual(repository.check().errors, [], named);
+  }
+});
+
+test("a first publication value is minor and a later change to it is major", () => {
+  const manifest = JSON.parse(renderAgentManifest(packOntology, packProjections));
+  const published = structuredClone(manifest);
+  published.terms[0].publication = "with-approval";
+  assert.equal(packRaise(manifest, published).level, "minor");
+  const withdrawn = structuredClone(published);
+  withdrawn.terms[0].publication = "never";
+  assert.equal(packRaise(published, withdrawn).level, "major");
+});
+
+test("a declared term that becomes an entity is a minor change only while it keeps its audience and values", () => {
+  const before = JSON.parse(renderAgentManifest(packOntology, packProjections));
+  const promote = (mutate = () => {}) => {
+    const after = structuredClone(before);
+    const promoted = after.terms.find((entry) => entry.id === "audience");
+    Object.assign(promoted, { ref: "entity:audience", kind: "entity", surfaces: ["docs"] });
+    for (const field of ["family", "owner", "lenses"]) delete promoted[field];
+    mutate(promoted);
+    return packRaise(before, after).level;
+  };
+  assert.equal(promote(), "minor");
+  assert.equal(promote((promoted) => { delete promoted.members; }), "major");
+  assert.equal(promote((promoted) => { delete promoted.audience; }), "major");
+});
+
+test("an edited meaning needs its own new answer, and a widened one needs a major raise", (t) => {
+  const repository = packRepository(t);
+  const edits = [
+    ["term:garden", (o) => { o.entities[0].definition = "A community that tends a place."; }],
+    ["term:garden", (_o, p) => { p.human_concepts[0].not_confused_with.push("a park"); }],
+    ["value:audience/spare", (o) => { term(o, "audience").members.at(-1).display = "Extra"; }],
+    ["status:Approved/work", (_o, p) => { p.community_terms[0].meaning = "A steward said yes."; }],
+    ["relation-kind:cites", (o) => { o.relation_kinds[0].definition = "One record points at another."; }],
+    ["family:structure", (o) => { o.relationship_families[0].definition = "How records nest."; }],
+    ["integration:eas", (o) => { o.integrations[0].definition = "Attestations."; }],
+  ];
+  for (const [item, edit] of edits) {
+    repository.reset();
+    repository.write("1.0.1", edit);
+    assert.match(repository.check().errors.join("\n"), new RegExp(`${item}.*has no new meaning_changes entry`), item);
+    repository.write("1.0.1", answer(item, "1.0.1", "same"));
+    assert.deepEqual(repository.check().errors, [], item);
+    repository.write("1.0.1", (o) => { o.meaning_changes[0].change = "widened"; });
+    assert.match(repository.check().errors.join("\n"), new RegExp(`needs at least 2\\.0\\.0.*${item}`), item);
+    repository.write("2.0.0", (o) => { o.meaning_changes[0].version = "2.0.0"; });
+    assert.deepEqual(repository.check().errors, [], item);
+  }
+  repository.reset();
+
+  // An answer the base already has never covers a later edit to the same item.
+  repository.branch("first-answer");
+  repository.commit("1.0.1", (o) => { o.entities[0].definition = "First wording."; answer("term:garden", "1.0.1", "same")(o); });
+  repository.merge("first-answer");
+  repository.branch("second-edit");
+  repository.write("1.0.2", (o) => { o.entities[0].definition = "Second wording."; });
+  assert.match(repository.check().errors.join("\n"), /term:garden.*has no new meaning_changes entry/);
+  repository.write("1.0.2", answer("term:garden", "1.0.1", "narrowed"));
+  assert.match(repository.check().errors.join("\n"), /entry for term:garden names 1\.0\.1.*1\.0\.2/);
+  repository.write("1.0.2", (o) => { o.meaning_changes = [{ item: "term:garden", version: "1.0.2", change: "same" }]; });
+  assert.match(repository.check().errors.join("\n"), /entry for term:garden at 1\.0\.1 is gone/);
+});
+
+test("several commits at one new version pass before and after their merge commit", (t) => {
+  const repository = packRepository(t);
+  repository.branch("work");
+  repository.commit("1.1.0", (o) => { term(o, "audience").members.push({ id: "garden", display: "Garden" }); });
+  repository.commit("1.1.0", (o) => { term(o, "audience").members.push({ id: "partner", display: "Partner" }); });
+  assert.deepEqual(repository.check().errors, []);
+  repository.merge("work");
+  const result = repository.check({ GITHUB_ACTIONS: "true", GITHUB_REF: "refs/heads/develop" });
+  assert.deepEqual([result.fatal, result.errors], [[], []]);
+});
+
+test("two pull requests at one version fail on develop until a raise measured from the first of them", (t) => {
+  const clash = (firstEdit, secondEdit, version) => {
+    const repository = packRepository(t);
+    repository.branch("first");
+    repository.commit(version, firstEdit);
+    repository.branch("second");
+    repository.commit(version, secondEdit);
+    assert.deepEqual(repository.check().errors, [], "each passes alone");
+    repository.merge("first");
+    assert.deepEqual(repository.check().errors, []);
+    repository.merge("second", [version, secondEdit]);
+    assert.match(repository.check().errors.join("\n"), new RegExp(`${version.replaceAll(".", "\\.")} already named different content`));
+    // Unrelated work branched during the clash is not held up by it.
+    repository.branch("unrelated");
+    repository.git("commit", "-q", "--allow-empty", "-m", "unrelated");
+    assert.deepEqual(repository.check().errors, []);
+    return repository;
+  };
+  const widen = (id) => (o) => {
+    term(o, id).definition += " And more.";
+    answer(`term:${id}`, "2.0.0", "widened")(o);
+  };
+
+  const small = clash((o) => { term(o, "story").owner = "product"; }, (o) => { term(o, "audience").owner = "research"; }, "1.0.1");
+  small.write("1.0.2");
+  assert.deepEqual(small.check().errors, []);
+
+  // The later widening shared 2.0.0 with the first, so it still needs a major raise.
+  const laterWidened = clash(widen("garden"), widen("story"), "2.0.0");
+  laterWidened.write("2.0.1");
+  const [error] = laterWidened.check().errors;
+  assert.match(error, /needs at least 3\.0\.0.*term:story/s);
+  assert.doesNotMatch(error, /term:garden/);
+  laterWidened.write("3.0.0");
+  assert.deepEqual(laterWidened.check().errors, []);
+
+  // The first state already held this widening, so 2.0.0 announced it.
+  const firstWidened = clash(widen("garden"), (o) => { term(o, "story").owner = "product"; }, "2.0.0");
+  firstWidened.write("2.0.1");
+  assert.deepEqual(firstWidened.check().errors, []);
+});
+
+test("the pack check says what it could not measure, and only CI treats missing history as a fault", (t) => {
+  const repository = packRepository(t);
+  const clone = mkdtempSync(path.join(tmpdir(), "ontology-pack-shallow-"));
+  t.after(() => rmSync(clone, { recursive: true, force: true }));
+  repository.commit("1.0.1", (o) => { o.meta.last_verified = "2027-01-02"; });
+  repository.git("clone", "-q", "--depth", "1", `file://${repository.root}`, clone);
+  const ontology = JSON.parse(readFileSync(path.join(clone, SIDECAR), "utf8"));
+  const local = checkPackVersion({ root: clone, ontology, env: {} });
+  assert.deepEqual([local.fatal, local.errors], [[], []]);
+  assert.match(local.summary, /not measured/);
+  const hosted = checkPackVersion({ root: clone, ontology, env: { GITHUB_ACTIONS: "true" } });
+  assert.match(hosted.fatal.join("\n"), /fetch-depth: 0/);
+});
+
+test("the first versioned pack has no earlier version to measure against", (t) => {
+  const repository = packRepository(t);
+  const manifest = JSON.parse(readFileSync(path.join(repository.root, MANIFEST), "utf8"));
+  delete manifest.pack;
+  writeFileSync(path.join(repository.root, MANIFEST), JSON.stringify(manifest));
+  repository.git("commit", "-q", "-a", "--amend", "-m", "before the pack");
+  repository.git("update-ref", "refs/remotes/origin/develop", "refs/heads/develop");
+  repository.branch("introduce");
+  repository.write("1.0.0");
+  const result = repository.check();
+  assert.deepEqual(result.errors, []);
+  assert.match(result.summary, /first versioned pack/);
+});
+
+test("integrity requires a well-formed pack and refuses a meaning that became different", () => {
+  const errorsFor = (mutate) => {
+    const ontology = structuredClone(packOntology);
+    mutate(ontology);
+    return checkSidecarIntegrity(ontology, () => true).filter((error) => /^(pack|meaning_changes)/.test(error)).join("\n");
+  };
+  assert.equal(errorsFor((o) => answer("term:story", "1.0.0", "same")(o)), "");
+  assert.match(errorsFor((o) => { delete o.pack; }), /pack: required/);
+  assert.match(errorsFor((o) => { o.pack.version = "1.0"; }), /pack: version/);
+  assert.match(errorsFor((o) => { o.pack.released_at = "January"; }), /pack: released_at/);
+  assert.match(errorsFor((o) => { o.pack.digest = "sha256:0"; }), /pack: unknown field "digest"/);
+  assert.match(errorsFor((o) => { delete o.meaning_changes; }), /meaning_changes: must be a list/);
+  assert.match(errorsFor(answer("term:story", "1.0.0", "different")), /meaning_changes term:story: .*new id/);
+  assert.match(errorsFor(answer("term:story", "1.0.0", "bigger")), /meaning_changes term:story: change/);
+  assert.match(errorsFor(answer("term:story", "next", "same")), /meaning_changes term:story: version/);
+});
+
+test("today's manifest readers see the same file apart from the pack, and the meaning entries stay out", () => {
+  const ontology = structuredClone(packOntology);
+  answer("term:story", "1.0.0", "same")(ontology);
+  const rendered = renderAgentManifest(ontology, packProjections);
+  assert.equal(renderAgentManifest(ontology, packProjections), rendered);
+  const { pack, ...rest } = JSON.parse(rendered);
+  assert.deepEqual(pack, ontology.pack);
+  assert.equal(rendered.includes("meaning_changes"), false);
+  const { pack: _pack, ...before } = ontology;
+  assert.deepEqual(rest, JSON.parse(renderAgentManifest(before, packProjections)));
+  assert.deepEqual([rest.version, rest.verified_at], [1, ontology.meta.last_verified]);
 });

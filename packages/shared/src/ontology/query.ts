@@ -8,6 +8,7 @@ import type {
   EntityRelationship,
   OntologyCapability,
   OntologyChainCapability,
+  OntologyPack,
   OntologyStatusResult,
   OntologySurface,
 } from "./types";
@@ -77,4 +78,12 @@ export function getOntologyManifestVersion(): Pick<
   "version" | "verified_at"
 > {
   return { version: manifest.version, verified_at: manifest.verified_at };
+}
+
+/**
+ * Which vocabulary content this build carries. Two packs can share a version during a clash, so a
+ * build that pins one also records the digest of the raw manifest file.
+ */
+export function getOntologyPackVersion(): OntologyPack {
+  return { ...manifest.pack };
 }

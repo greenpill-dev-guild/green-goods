@@ -1,6 +1,11 @@
 {
   "version": 1,
   "verified_at": "2026-08-22",
+  "pack": {
+    "id": "green-goods",
+    "version": "1.0.0",
+    "released_at": "2026-12-19"
+  },
   "terms": [
     {
       "ref": "entity:garden",

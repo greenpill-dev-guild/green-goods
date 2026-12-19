@@ -1,7 +1,7 @@
 # AT Protocol and ontology-pack mapping: spec
 
-**Status:** direction accepted, nothing built. The maintainer accepted all 18 recommendations on
-19 December 2026. **Checked:** 19 December 2026
+**Status:** direction accepted. The pack version is built (step T2) and nothing after it. The
+maintainer accepted all 18 recommendations on 19 December 2026. **Checked:** 19 December 2026
 against `develop` at `efad1ac79`, except where a row names another version.
 
 Every mapping row carries one of three marks:
@@ -177,8 +177,8 @@ values, and a missing or unknown value means `never`.
 
 Being named inside a published record is a separate matter. An activity may name its action, cite its
 attestation or credit a contributor although none of those is ever a record of its own. Each such
-field must be part of the approved payload (V5) and on the publishing code's list of allowed fields. A
-name, a face, an exact location or culturally sensitive knowledge also needs its own approval (V7).
+field must be part of the approved payload (V5) and on the publishing code's list of allowed fields.
+Anything V7 lists also needs its own approval.
 
 The mapping reuses `outside_matches`, which the gate already checks and which already means "a
 pointer, never a claim of conformance".
@@ -191,17 +191,22 @@ identifies the content.
 
 | Change | Version part |
 |---|---|
-| Wording that keeps the meaning; labels, examples, links, notes and evidence; maturity; safe claims; `verified_at`; a term's `surfaces`, `owner`, `lenses` or `family` | Patch |
-| Something new: a term, value, alias, relation kind, relation end, entity relationship, family, integration, status, loop step, match or optional field; a term or value retired; a term's `semantic_status`; a declared term becoming an entity (rule 5); an outside vocabulary's version | Minor |
-| A meaning widened or narrowed; the hats a role groups; a match removed or given another strength; a relation end removed; a term's name, `audience` or `publication` changed; the file format gaining a required field or losing any field; anything this table does not name | Major |
+| Wording that keeps the meaning; a label other than a term's, a value's or a status's; examples, links, notes and evidence; what a loop step says a role does; maturity; safe claims; `verified_at`; a term's `surfaces`, `owner`, `lenses` or `family`; the order of any list except a value list or the loop's steps | Patch |
+| Something new: a term, value, alias, relation kind, relation end, entity relationship, family, integration, status, loop step, match or optional field; a term's first `publication` value; a term or value retired; the `semantic_status` of a term, relation kind or family; a declared term becoming an entity (rule 5); an outside vocabulary's version | Minor |
+| A meaning widened or narrowed; the hats a role groups; a match removed or given another strength; a relation end removed; a term's name, `audience` or `publication` changed; a status's label or the record it describes; the file format gaining a required field or losing any field; anything this table does not name | Major |
 
-`pack.version` and `pack.released_at` move with every raise, so the comparison leaves them out.
+`pack.version` and `pack.released_at` move with every raise, so the comparison leaves them out. Adding
+`publication` to a term that had none is minor, because a missing value already means `never` and the
+publishing code keeps its own list. Changing a value that is already there is major.
 
 **Meaning fields.** These say what a word means: a term's `definition` and `not_confused_with`, a
-status's `meaning`, and the `definition` of an integration, relation kind or family. The gate cannot
-judge an edit to one, so its author records the answer in a `meaning_changes` list in the sidecar: the
-item, the version, and whether the meaning stayed the same, widened, narrowed or became different. The
-gate fails an edited meaning field with no new entry, and counts widened or narrowed as major.
+value's name (it has no definition of its own), a status's `meaning`, and the `definition` of an
+integration, relation kind or family. The gate cannot judge an edit to one, so its author records the
+answer in a `meaning_changes` list: the item, the version, and whether the meaning stayed the same,
+widened, narrowed or became different. The list lives in the sidecar only and never enters the
+manifest. An edited meaning field needs an entry that the pull request's base does not have, so an
+older answer about the same item never counts. The gate fails an edit without one, and counts widened
+or narrowed as major.
 "Different" is refused, because a different meaning needs a new id (rule 1). The maintainer approves the entry with the edit.
 
 1. An id never moves to a different concept. A different concept gets a new id, and the old term is
@@ -215,10 +220,11 @@ gate fails an edited meaning field with no new entry, and counts widened or narr
    (`git log --first-parent`), so a pull request's own intermediate commits never count.
    - On `develop`, the gate fails when an earlier state held the same version with different bytes. It
      keeps failing until the version is raised.
-   - On a pull request, the raise is measured from the first state of `develop` that held the base's
-     version, not from the base itself. A follow-up to a clash is therefore measured against
-     everything that shared the number, so two widened definitions that both landed as 2.0.0 need
-     3.0.0.
+   - On a pull request, the check runs only when the pull request changes the manifest, so a clash on
+     `develop` never blocks unrelated work. The raise is measured from the first state of `develop`
+     that held the base's version, not from the base itself. A follow-up to a clash is therefore
+     measured against everything that landed later under the same number, so two widened definitions
+     that both landed as 2.0.0 need 3.0.0.
 4. A retired term keeps its name, last definition, `members` and `retired_members` in `retired_terms`.
    A retired value keeps its id and name in `retired_members` on its term, because values have no
    definition of their own. `replaced_by` names the successor, or is `null` when there is none. A
@@ -291,7 +297,7 @@ pack.
 | V4 | Private graph records never leave their private store: people, relationships, decisions, meetings, feedback, findings and matches |
 | V5 | A record that began on a device needs the author's approval and a steward's release approval. Both cover the exact payload and destination, and both are checked again at every send |
 | V6 | Everything on a public AT Protocol repository is treated as permanent. The person approving is told that before they approve, in those words |
-| V7 | Names, faces, exact locations and culturally sensitive knowledge are left out unless the person or garden concerned approved that field. Code cannot recognize the last one, so the author or steward marks it in the preview |
+| V7 | Names, images (including faces), exact locations and culturally sensitive knowledge are left out unless the person or garden concerned approved that field. Code cannot recognize the last one, so the author or steward marks it in the preview |
 | V8 | Except for the exact payload approved for publication, plain text never goes to a host that can read it and is not a named recipient. This covers Spaces, whose hosts can read what they store (E6) |
 | V9 | File names, content identifiers and counts are private too. A request that reveals one is a disclosure |
 | V10 | A public copy says what it is: Green Goods reviewed work, with its source and review named. It never says verified impact, certified or independent |

@@ -350,9 +350,9 @@ Client startup prints one `[vite-watch]` line with the checkout, client root, wa
 | `check-commit-identity.mjs` | `.husky/pre-commit` (`--pending`), CI Gate (`--pull-request`), `--base <ref>` locally | Refuse commits authored or committed under an address reserved for tests, which is what a leaked fixture identity looks like |
 | `check-commit-identity.test.mjs` | `bun run check --only validation-system-test`, CI Gate | Fixture coverage for the reserved-address rule, git-range and pending-identity modes, the pull-request payload, and the repair message |
 | `workflow-performance-parity.test.mjs` | `bun run check --only validation-system-test`, Supply Chain Guardrails | Static guard for exact JS pins, cache scope, workflow routing, Shared's public-contracts export targets, CI-only coverage reporters, and Contracts Realism setup equivalence |
-| `check-ontology.mjs` | `bun run check --only ontology` / `ontology:generate`, `ontology.yml`, `drift-check.mjs` (ontology scope), `agentic:check` | Ontology drift gate: cross-checks the sidecar against code vocabularies, schemas, QA roles, generated glossary anchors, and projection evidence; `--generate` renders the formal reference, Honest Claims, and agent manifest |
+| `check-ontology.mjs` | `bun run check --only ontology` / `ontology:generate`, `ontology.yml`, `drift-check.mjs` (ontology scope), `agentic:check` | Ontology drift gate: cross-checks the sidecar against code vocabularies, schemas, QA roles, generated glossary anchors, and projection evidence, and fails a manifest change whose `pack.version` raise is too small for it, measured against `develop`'s history; `--generate` renders the formal reference, Honest Claims, and agent manifest |
 | `ontology-render.mjs` | `check-ontology.mjs`, `scripts/docs/generate.mjs` | Pure renderers for the formal ontology, Honest Claims, entity matrix, and agent manifest |
-| `check-ontology.test.mjs` | `node --test scripts/quality/check-ontology.test.mjs`, `ontology.yml` | Fixture tests for ontology extractors, baseline reconciliation, and renderers |
+| `check-ontology.test.mjs` | `node --test scripts/quality/check-ontology.test.mjs`, `ontology.yml` | Fixture tests for ontology extractors, baseline reconciliation, the pack version, and renderers |
 
 ### `docs/` — deterministic documentation projections
 | Script | Caller | Purpose |

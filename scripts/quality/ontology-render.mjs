@@ -858,7 +858,16 @@ export function renderAgentManifest(ontology, projections) {
     });
   }
   const statuses = projectStatuses(projections);
-  const manifest = { version: 1, verified_at: ontology.meta.last_verified, terms, statuses };
+  // version is the file format; pack names the content, so a local build can pin it. The sidecar's
+  // meaning_changes stay out: they explain a raise and are not vocabulary.
+  const { pack } = ontology;
+  const manifest = {
+    version: 1,
+    verified_at: ontology.meta.last_verified,
+    ...(pack ? { pack: { id: pack.id, version: pack.version, released_at: pack.released_at } } : {}),
+    terms,
+    statuses,
+  };
   if (ontology.outside_vocabularies?.length) manifest.outside_vocabularies = ontology.outside_vocabularies;
   // Private graph records point at integrations and link through these kinds.
   if (ontology.relation_kinds?.length) {
