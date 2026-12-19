@@ -1128,6 +1128,19 @@ function withDeclaredTerms(mutate = () => {}) {
 const declaredErrors = (ontology) =>
   checkSidecarIntegrity(ontology, () => true).filter((error) => error.includes("declared") || error.startsWith("outside vocabular"));
 
+test("garden and partner are audiences for records, never for a term", () => {
+  const audienceErrors = (audience) => declaredErrors(withDeclaredTerms((_, term) => {
+    term("audience").members.push({ id: "garden", display: "Garden" }, { id: "partner", display: "Partner" });
+    term("story").audience = audience;
+  }));
+  for (const audience of ["garden", "partner"]) {
+    assert.deepEqual(audienceErrors(audience), [
+      `declared term story: audience "${audience}" is for records; a term in this public repository is team or public`,
+    ]);
+  }
+  for (const audience of ["team", "public"]) assert.deepEqual(audienceErrors(audience), []);
+});
+
 test("a complete declared term passes, and each required field is enforced", () => {
   assert.deepEqual(declaredErrors(withDeclaredTerms()), []);
 

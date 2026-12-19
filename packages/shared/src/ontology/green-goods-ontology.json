@@ -10,10 +10,16 @@
   },
   "pack": {
     "id": "green-goods",
-    "version": "1.1.0",
+    "version": "2.0.0",
     "released_at": "2026-12-19"
   },
-  "meaning_changes": [],
+  "meaning_changes": [
+    {
+      "item": "term:audience",
+      "version": "2.0.0",
+      "change": "widened"
+    }
+  ],
   "consumers": [
     {
       "path": "scripts/quality/check-ontology.mjs",
@@ -1159,7 +1165,7 @@
       "family": "concepts",
       "source_status": "declared",
       "semantic_status": "canonical",
-      "definition": "Who a record may be shared with, and who a term is written for: only the person who keeps it, the Green Goods team, or anyone. Audience is separate from how far a record has been reviewed.",
+      "definition": "Who a record may be shared with, and who a term is written for: only the person who keeps it, the Green Goods team, the members of one garden, the partners named for that record, or anyone. The team, the garden and the partners are separate groups: sharing with one does not share with the others. Audience is separate from how far a record has been reviewed.",
       "owner": "product",
       "lenses": ["product", "research", "growth", "community", "marketing"],
       "audience": "team",
@@ -1175,6 +1181,14 @@
         {
           "id": "public",
           "display": "Public"
+        },
+        {
+          "id": "garden",
+          "display": "Garden"
+        },
+        {
+          "id": "partner",
+          "display": "Partner"
         }
       ]
     },

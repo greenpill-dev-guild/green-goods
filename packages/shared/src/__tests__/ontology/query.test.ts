@@ -110,6 +110,13 @@ describe("ontology query seam", () => {
     );
   });
 
+  it("offers garden and partner as audiences for records, and gives neither to a term", () => {
+    const audiences = getOntologyTerm("audience")?.members?.map((member) => member.id);
+    expect(audiences).toEqual(["private", "team", "public", "garden", "partner"]);
+    const used = manifest.terms.flatMap((term) => ("audience" in term ? [term.audience] : []));
+    expect(new Set(used)).toEqual(new Set(["team", "public"]));
+  });
+
   it("asks which record says Approved and never guesses across records", () => {
     expect(getOntologyStatus("Approved")).toEqual({
       kind: "needs-record",
