@@ -1,0 +1,62 @@
+# AT Protocol and ontology-pack mapping: evaluation plan
+
+## Gates
+
+1. Correctness: one pack version always means one content, on every device that holds it.
+2. Privacy: no path from a pack, a sync or a review leads to publication.
+3. Offline: every reading case works with the network blocked.
+4. Compatibility: today's manifest readers work without a change.
+5. Judgment: the maintainer approves definitions, audiences and retirements before they merge.
+
+## Acceptance checks
+
+Evidence stays empty until the step that owns a check is built. No check here has run.
+
+| ID | Behavior boundary | Check | Owner | Evidence |
+|---|---|---|---|---|
+| AC-1 | Pack version | Changing one definition without raising the version fails the gate and names the term. Raising it passes. Regenerating twice gives identical bytes | `state_api` | |
+| AC-2 | Existing readers | The current query tests pass unedited. A reader that ignores the new fields still loads the file | `state_api` | |
+| AC-3 | Retirement | Deleting a term fails. Retiring it with a missing replacement fails. A declared term that becomes an entity keeps its `id`, and an old record still resolves | `state_api` | |
+| AC-4 | Publication values | A `team` term marked `with-approval` fails. A term with no value reads as `never` | `state_api` | |
+| AC-5 | Mapping | Every match to the Hypercerts lexicon names a record type that exists at the version stated. An invented type fails | `state_api` | |
+| AC-6 | Audience | `garden` and `partner` are accepted on records. A term whose own audience is `garden` fails | `state_api` | |
+| AC-7 | Pinning | The stored digest matches the shipped bytes. One altered byte is refused, and the device keeps the pack it had | `state_api` | |
+| AC-8 | Network | A local build fetches its pack only with its own files. Installed and offline, it makes no request | `qa_pass_1` | |
+| AC-9 | Version mix | Two devices on different packs exchange a signed record both ways. The signature still verifies, nothing is dropped, and the unknown word is named | `state_api` | |
+| AC-10 | Message | In a short check, a gardener can say what "this device does not know this word yet" means and that nothing was lost | `qa_pass_1` | |
+| AC-11 | Public copy | From one synthetic approved work record, all three payloads validate against the pinned lexicon files with the network blocked | `state_api` | |
+| AC-12 | Refusals | Each refusal case below produces no payload | `qa_pass_2` | |
+| AC-13 | Carried pack | A pack with no signature, the wrong signer or an altered byte is refused, and its text never reaches the on-device agent | `qa_pass_2` | |
+
+## Refusal cases for AC-12
+
+- Evidence still in the `private-observation` or `candidate-evidence` state.
+- An approval from the steward and none from the author, and the reverse.
+- An approval for an earlier revision, another destination or a withdrawn record.
+- A term marked `never` or `undecided`, or one the device does not know.
+- A pack that marks a private term `with-approval` while the code's own list does not.
+- A field holding an exact location, a name or a face that nobody approved.
+- A payload that calls the record verified, certified or an impact claim.
+- A target from an assessment presented as a measured value.
+
+## Test strategy
+
+- **Gate tests (T2 to T5):** fixtures in `scripts/quality/check-ontology.test.mjs`, run with
+  `node --test`, then `bun run check --only ontology`. Write each failing fixture first.
+- **Unit tests (T6 to T8):** pure functions for the digest, version comparison, term lookup and the
+  public copy. Use synthetic records only.
+- **Two-device tests (T7, T9):** two separate browser profiles with the network blocked, exchanging a
+  real shared file. Simulated storage does not count as proof.
+- **Network inspection (T6):** extend the local hub's E30 check, so one list covers every request.
+- **Lexicon fixtures (T8):** pin the outside schema files by version and digest. Passing proves the
+  shape is valid. It does not prove that a service accepts or displays the record.
+- **Not covered here:** writing to a real AT Protocol server. That needs the Certified gates and its
+  own authorization.
+
+## Checks on this plan itself
+
+Run when the plan was written, and again after any edit to the ontology:
+
+- `node scripts/harness/plan-hub.mjs validate` passes.
+- Every entity id and declared-term id in the ontology appears in the spec's mapping table.
+- No file in this hub contains an em dash, a personal name, a private path or private record content.
