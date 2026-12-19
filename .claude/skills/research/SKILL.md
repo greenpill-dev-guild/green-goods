@@ -1,6 +1,6 @@
 ---
 name: research
-description: Evidence-first research on a bounded product, architecture, implementation, or external-fact question before planning or a decision. Use when the answer needs repository or primary-source evidence reconciled, such as what is already planned, specified, implemented, documented, or currently true. Read-only. Not for debugging, change review, repository-health audits, simple lookups, or historical rationale.
+description: Evidence-first research on a bounded product, architecture, implementation, or external-fact question before planning or a decision. Use when the answer needs repository or primary-source evidence reconciled, such as what is already planned, specified, implemented, documented, or currently true, and for why code or a decision is shaped the way it is (history, rejected alternatives, tradeoffs). Read-only. Not for debugging, change review, repository-health audits, or simple lookups.
 user-invocable: false
 ---
 
@@ -19,7 +19,7 @@ Use this skill when a product, architecture, implementation, or external-technol
 Route elsewhere:
 - bug diagnosis or unexpected runtime behavior → `debug`;
 - reviewing a change or certifying readiness → `review`;
-- why a past decision was made → the historical-rationale workflow (`trace-rationale`);
+- how code works now, as a walkthrough → read the code and answer directly;
 - repository-health or drift classification → **Neighbor skills** (default: say that no skill covers it);
 - a simple lookup with one obvious authoritative source → answer it directly;
 - implementation → out of scope; research is read-only unless the user separately asks for a durable artifact.
@@ -64,6 +64,18 @@ Keep the result in chat, compact enough to drive the next decision:
 5. **Gaps and limits**: unresolved claims and proof limits.
 6. **Decision implications**: what the evidence changes, enables, or rules out.
 7. **Remaining human frontier**: only the independent choices evidence cannot settle.
+
+## Rationale mode
+
+When the question is why code, architecture or a decision is shaped the way it is, the method is the same and the sources change.
+
+1. Anchor the present first: the file, line, symbol or behavior in question, and what exists now.
+2. Trace only as far as the answer needs: focused `git blame` and file history, then the commits and pull requests they name, then linked issues, plans, decision records and docs, then product or operational evidence when the choice rested on observed behavior.
+3. Code proves what exists, not why it was chosen. Never read intent off the shape of the code.
+4. Use the same labels. **ESTABLISHED** needs a commit, review, issue, plan or recorded observation that states the reason. An explanation the evidence only supports is **INFERRED**. Where the record and the implementation disagree, say **CONTRADICTED**. Where no reliable reason survives, say **UNRESOLVED** plainly.
+5. Cite exact SHAs, pull requests, issues and file locations, and keep the historical reason separate from whether the decision still holds today.
+
+Lead the brief with the best-supported answer, then a short evidence timeline, then contradictions, gaps and the present-day assessment.
 
 ## Persistence
 

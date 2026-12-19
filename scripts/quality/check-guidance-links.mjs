@@ -149,6 +149,7 @@ export const UNTRACKED_CODE_NAMES = new Map([
   ["useEntityVerb", "naming placeholder"],
   ["useAdjective", "naming placeholder"],
   ["testRevert_", "test-name category the naming rule forbids"],
+  ["integrationBranch", "merge policy field the shared guards and dev merge-settings read"],
 ]);
 // Records of past decisions and sample inputs, where a name may be one that has since gone.
 const CODE_NAME_SCAN_EXEMPT = [/^\.claude\/skills\/design\/decision-log\.md$/, /^\.claude\/skills\/qa-triage\/fixtures\//];
