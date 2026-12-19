@@ -134,7 +134,7 @@ relations:
 
 | Field | Required | Meaning |
 |---|---|---|
-| `id`, `title` | Yes | A number and nothing else. They never hold a name or a garden, because a shared story names the id |
+| `id`, `title` | Yes | `consent-NNN` and `Story consent NNN`, with the same number of three or more digits and nothing else. They never hold a name or a garden, because a shared story names the id |
 | `source` | Yes | Where the proof is kept: the form, the message or the recording. The proof itself never goes in the graph |
 | `audience` | Yes | Always `private` |
 | `given_on`, `how_given` | Yes | When, and in what form |
@@ -210,7 +210,7 @@ names and paths in the text. A consent is always private, so a normal link from 
 fail, and rightly. Two things make the join possible without opening that rule:
 
 - The consent links to the story (`covers`). A private record may already link to a shared one.
-- The story's source entry carries the consent's id, which is a number and tells a reader nothing. The
+- The story's source entry carries the consent's id, a fixed word and a number that tell a reader nothing. The
   team's copy of a record keeps only an allowlist of fields, and `sources` stays off that list.
 
 The two directions must agree, so a consent given for one story cannot be pointed at by another.
@@ -229,7 +229,7 @@ the moment the story is marked `team` or `public`.
 | E1 | The terms, value lists and relation kinds exist, are well formed, and no term is `private` | Yes | | Generated reference | |
 | E2 | The wording of each term is approved | | | | Maintainer |
 | E3 | A consent has its required fields, with values from the public lists | | Yes | Template | |
-| E4 | A consent is `private`, and its id and title are a number | | Yes | | |
+| E4 | A consent is `private`, its id is `consent-NNN`, and its title is `Story consent NNN` with the same number | | Yes | | |
 | E5 | `by-name` needs `name` in scope and a credit line; `anonymous` allows `words` only; an organization can give only `words` and `name` | | Yes | Rule stated | |
 | E6 | In a team or public story, each `person` source names a consent that is in force, covers this story, includes every use, and is shared at least as widely as the story | | Yes | Rule stated | |
 | E7 | A story's `reuse` is no more open than any consent behind it, and a published story is not `unknown` | | Yes | | |
@@ -312,7 +312,8 @@ The [evaluation plan](eval.md) lists each case. In short:
   Each has a passing twin, so a rule that refuses everything cannot look correct.
 - **Dates:** tests pass the day in, so expiry and withdrawal do not depend on when they run.
 - **Privacy:** a test builds the team copy and the team page from records that include a consent, then
-  searches the output for the consent's id, title and giver, and for `sources`.
+  searches the output for the consent's id and title, the record id its `given-by` link targets, and
+  `sources`. A name or credit line the person agreed to may still appear in the story's text.
 - **Live records:** after each change the real records pass, and the generated pages are current.
 - **People:** a withdrawal rehearsal on a copy of the first story, timed against D10.
 
@@ -401,4 +402,4 @@ The [plan](plan.todo.md#steps) holds each step's before, after and proof, one se
 | A yes given to please a steward | P8, the ask wording, and a no that is never reported (P3) |
 | A green check is read as permission | E14 to E16 say what no check sees; a person reads every story before it goes out |
 | The narrowed name rule leaks a private name | It fails closed, applies only to story text, and has its own tests |
-| A consent id shows that a consent exists | The id is only a number, and the field never leaves in a team copy |
+| A consent id shows that a consent exists | The id holds only a number, and the field never leaves in a team copy |

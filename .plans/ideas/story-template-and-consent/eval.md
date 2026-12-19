@@ -22,7 +22,7 @@ repository; the hub records only that they passed, never a private detail.
 | AC-5 | Story and consent | The E6 cases below | outside | |
 | AC-6 | Names | A private name in a team or public story fails without `name` consent, and passes with it in that story only | outside | |
 | AC-7 | Reuse, flags and images | E7, E9, E10, E11 and E13 each refuse their bad fixture and pass their twin | outside | |
-| AC-8 | Team copy | No consent record, id, title or giver, and no `sources`, appears in the team copy or the team page | outside | |
+| AC-8 | Team copy | No consent record, consent id or title, `given-by` target id, or `sources` appears in the team copy or the team page. A `by-name` story passes with the person's agreed name and credit line in its text | outside | |
 | AC-9 | Public wording | The ask says what, where, who sees it, how to be credited, the AI sentence, that no is fine, and how to take it back; three languages | `ui` | |
 | AC-10 | First story | Published with a consent in force for every `person` source, after a person read it against E14 and E15 | outside | |
 | AC-11 | Withdrawal | On a copy: the checker fails the story the same day, passes once the material is gone, and the take-down fits D10 | outside | |
