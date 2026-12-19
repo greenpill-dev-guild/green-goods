@@ -4,13 +4,13 @@
     "slug": "story-template-and-consent",
     "title": "Story Template and Consent Vocabulary",
     "kind": "feature",
-    "stage": "ideas"
+    "stage": "active"
   },
   "workflow": {
-    "overall_status": "idea",
+    "overall_status": "active",
     "priority": "p2",
     "created_at": "2026-12-19T00:00:00.000Z",
-    "updated_at": "2026-12-19T00:00:00.000Z"
+    "updated_at": "2026-12-19T21:56:53.000Z"
   },
   "links": {
     "brief": "brief.md",
@@ -19,12 +19,14 @@
     "eval": "eval.md"
   },
   "linear": {
-    "parentIssue": null,
-    "project": null,
+    "parentIssue": "PRD-1783",
+    "project": "P-PRD-40",
     "initiative": null,
     "syncDirection": "plans_to_linear_visibility",
     "lastSyncedAt": null,
-    "lanes": {}
+    "lanes": {},
+    "laneSyncMode": "parent_only",
+    "stateSyncMode": "preserve_existing"
   },
   "taxonomy": {
     "initiative": "engineering-quality",
@@ -38,7 +40,7 @@
     "depends_on_features": []
   },
   "notes": [
-    "Planning only: the maintainer accepted decisions D1 to D18 in spec.md on 2026-12-19, and nothing has been built.",
+    "The maintainer accepted decisions D1 to D18 and the wording of the six ontology entries on 2026-12-19.",
     "Follows decision D21 of the closed ontology-knowledge-graph hub.",
     "Steps 2, 3, 4, 6 and 7 land outside this repository and have no lane here; plan.todo.md tracks them.",
     "No private record, name or path belongs in this hub."
@@ -46,31 +48,46 @@
   "lanes": {
     "ui": {
       "owner": "claude",
-      "status": "todo",
+      "status": "blocked",
       "branch": null,
       "depends_on": ["state_api"],
       "handoff": "handoffs/claude-ui.md",
       "tdd": {
         "mode": "not_applicable",
         "status": "pending",
-        "red": { "command": "", "evidence": "" },
-        "green": { "command": "", "evidence": "" },
+        "red": {
+          "command": "",
+          "evidence": ""
+        },
+        "green": {
+          "command": "",
+          "evidence": ""
+        },
         "note": "Steps 5a and 5b change wording only; the docs and catalog checks and a reader prove them."
       },
-      "skill_tags": ["ui", "docs"]
+      "skill_tags": ["ui", "docs"],
+      "manual_blocked": true,
+      "ready_when_dependencies_met": false,
+      "blocked_reason": "Steps 5a and 5b start on their own go-ahead, with their own Linear issue."
     },
     "state_api": {
-      "owner": "codex",
-      "status": "todo",
-      "branch": null,
+      "owner": "claude",
+      "status": "in_progress",
+      "branch": "feature/story-consent-terms",
       "depends_on": [],
       "handoff": "handoffs/codex-state-api.md",
       "tdd": {
         "mode": "required",
-        "status": "pending",
-        "red": { "command": "", "evidence": "" },
-        "green": { "command": "", "evidence": "" },
-        "note": "Step 1: the manifest assertion (AC-2) fails first."
+        "status": "green_recorded",
+        "red": {
+          "command": "bun run --cwd packages/shared test -- src/__tests__/ontology/query.test.ts",
+          "evidence": "Before the terms existed: 1 failed, 13 passed. The new case found no story-consent term."
+        },
+        "green": {
+          "command": "bun run --cwd packages/shared test -- src/__tests__/ontology/query.test.ts && bun run check --only ontology",
+          "evidence": "14 of 14 pass at 73b1cf353; the ontology gate passes, pack 1.0.0 to 1.1.0."
+        },
+        "note": "Step 1 only. See the lane handoff receipt."
       },
       "skill_tags": ["ontology", "data-layer"]
     },
@@ -83,8 +100,14 @@
       "tdd": {
         "mode": "not_applicable",
         "status": "pending",
-        "red": { "command": "", "evidence": "" },
-        "green": { "command": "", "evidence": "" },
+        "red": {
+          "command": "",
+          "evidence": ""
+        },
+        "green": {
+          "command": "",
+          "evidence": ""
+        },
         "note": "No contract work."
       },
       "skill_tags": ["contracts"]
@@ -110,5 +133,22 @@
       "skill_tags": ["testing", "review"]
     }
   },
-  "history": []
+  "history": [
+    {
+      "timestamp": "2026-12-19T21:56:18.000Z",
+      "actor": "claude",
+      "lane": "system",
+      "status": "moved_to_active",
+      "branch": "feature/story-consent-terms",
+      "note": "Moved from ideas to active when step 1 started. The maintainer asked for it once the manifest version work (PRD-1782) had merged."
+    },
+    {
+      "timestamp": "2026-12-19T21:56:53.000Z",
+      "actor": "claude",
+      "lane": "state_api",
+      "status": "tdd_recorded",
+      "branch": "feature/story-consent-terms",
+      "note": "Step 1 failing and passing runs recorded; see the lane handoff receipt."
+    }
+  ]
 }

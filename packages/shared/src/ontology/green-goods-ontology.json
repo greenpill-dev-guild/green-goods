@@ -10,7 +10,7 @@
   },
   "pack": {
     "id": "green-goods",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "released_at": "2026-12-19"
   },
   "meaning_changes": [],
@@ -1640,6 +1640,96 @@
       "audience": "public"
     },
     {
+      "id": "story-consent",
+      "display": "Story consent",
+      "family": "outputs",
+      "source_status": "declared",
+      "semantic_status": "canonical",
+      "definition": "A recorded yes from a person, or from an organization for its own words and name, for Green Goods to use their words, voice, picture or name in a named story. They can take it back at any time.",
+      "owner": "community",
+      "lenses": ["community", "marketing"],
+      "audience": "public"
+    },
+    {
+      "id": "consent-scope",
+      "display": "Consent scope",
+      "family": "outputs",
+      "source_status": "declared",
+      "semantic_status": "canonical",
+      "definition": "What a story consent lets Green Goods share. Anything not listed is a no.",
+      "owner": "community",
+      "lenses": ["community", "marketing"],
+      "audience": "public",
+      "members": [
+        {
+          "id": "words",
+          "display": "Words"
+        },
+        {
+          "id": "voice",
+          "display": "Voice"
+        },
+        {
+          "id": "photo",
+          "display": "Photo"
+        },
+        {
+          "id": "name",
+          "display": "Name"
+        }
+      ]
+    },
+    {
+      "id": "reuse-status",
+      "display": "Reuse status",
+      "family": "outputs",
+      "source_status": "declared",
+      "semantic_status": "canonical",
+      "definition": "Whether anyone other than Green Goods may use a story or its material again.",
+      "owner": "marketing",
+      "lenses": ["marketing", "research"],
+      "audience": "public",
+      "members": [
+        {
+          "id": "unknown",
+          "display": "Unknown"
+        },
+        {
+          "id": "permission-required",
+          "display": "Permission required"
+        },
+        {
+          "id": "permitted",
+          "display": "Permitted"
+        }
+      ]
+    },
+    {
+      "id": "attribution",
+      "display": "Attribution",
+      "family": "outputs",
+      "source_status": "declared",
+      "semantic_status": "canonical",
+      "definition": "How a person asks to be credited in a story.",
+      "owner": "marketing",
+      "lenses": ["marketing", "community"],
+      "audience": "public",
+      "members": [
+        {
+          "id": "by-name",
+          "display": "By name"
+        },
+        {
+          "id": "by-role",
+          "display": "By role"
+        },
+        {
+          "id": "anonymous",
+          "display": "Anonymous"
+        }
+      ]
+    },
+    {
       "id": "onboarding-stage",
       "display": "Onboarding stage",
       "family": "concepts",
@@ -2294,6 +2384,22 @@
       "definition": "The methodology a practice or a garden's results are measured under.",
       "from": ["practice", "garden"],
       "to": ["methodology"]
+    },
+    {
+      "id": "given-by",
+      "display": "Given by",
+      "semantic_status": "canonical",
+      "definition": "The person or organization who gave a story consent.",
+      "from": ["story-consent"],
+      "to": ["person", "organization"]
+    },
+    {
+      "id": "covers",
+      "display": "Covers",
+      "semantic_status": "canonical",
+      "definition": "The story a consent was given for.",
+      "from": ["story-consent"],
+      "to": ["story"]
     },
     {
       "id": "answers",

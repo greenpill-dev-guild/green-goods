@@ -110,11 +110,12 @@ The five personas are roles people play, not records. None of them maps.
 | `methodology`, `standard`, `metric-definition` | None of their own. A measurement names its method, metric and unit | A published `vocab.tag` may follow when a record needs to point at one (OP17) | Proposed |
 | `practice`, `playbook`, `pattern` | None for now | Knowledge for a commons, with KOI as the planned route | Open (OP15) |
 | `story` | Perhaps `context.attachment`, content type `update` | The story plan owns the template and its consent words | Open |
+| `story-consent`, `consent-scope`, `reuse-status`, `attribution` (added after this plan) | None, ever for `story-consent`; none for its value lists | A consent names a person and can be withdrawn, so it stays private | From the [story consent plan](../../active/story-template-and-consent/spec.md#4-what-stays-private-and-what-can-be-public) |
 | `grant`, `funding-mechanism`, `contribution` | None for now | `funding.receipt` covers a payment someone confirmed, not a promise of one | Open |
 | `funding-opportunity` | None | Another organization's offer is theirs to publish | Proposed |
 | `brand-asset`, `onboarding-stage`, `kpi`, `protocol`, `test`, `lens`, `audience`, `layer` | None | They organize our own work or describe other terms | Proposed |
 
-**The 20 relation kinds** link private graph records and have no AT Protocol form. Published records
+**The relation kinds** link private graph records and have no AT Protocol form. Published records
 link through strong references, which name a record and its exact version.
 
 **Words the pack does not have yet.** The local-first hub uses member list, device, capture, share

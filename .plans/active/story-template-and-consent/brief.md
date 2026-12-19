@@ -1,7 +1,7 @@
 # Story Template and Consent Vocabulary
 
 **Slug**: `story-template-and-consent`
-**Stage**: `ideas`
+**Stage**: `active`
 **Priority**: `p2`
 **Created**: `2026-12-19`
 
