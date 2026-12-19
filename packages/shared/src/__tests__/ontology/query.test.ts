@@ -92,14 +92,12 @@ describe("ontology query seam", () => {
     // An outside checker reads a term with values as a list, never as a kind of record.
     expect(getOntologyTerm("story-consent")).toMatchObject({ ref: "declared:story-consent" });
     expect(getOntologyTerm("story-consent")).not.toHaveProperty("members");
-    const values = (id: string) =>
-      (
-        manifest.terms.find((term) => term.id === id) as { members?: { id: string }[] } | undefined
-      )?.members?.map((member) => member.id);
+    const values = (id: string) => getOntologyTerm(id)?.members?.map((member) => member.id);
     expect(values("consent-scope")).toEqual(["words", "voice", "photo", "name"]);
     expect(values("reuse-status")).toEqual(["unknown", "permission-required", "permitted"]);
     expect(values("attribution")).toEqual(["by-name", "by-role", "anonymous"]);
-    // Consent stays private, so the link runs from the consent to the story and never back.
+    // A consent is private and a story may be public, so no link may point at a consent.
+    expect(manifest.relation_kinds.filter((kind) => kind.to.includes("story-consent"))).toEqual([]);
     expect(manifest.relation_kinds).toEqual(
       expect.arrayContaining([
         expect.objectContaining({

@@ -10,7 +10,7 @@
     "overall_status": "active",
     "priority": "p2",
     "created_at": "2026-12-19T00:00:00.000Z",
-    "updated_at": "2026-12-19T21:56:18.000Z"
+    "updated_at": "2026-12-19T21:56:53.000Z"
   },
   "links": {
     "brief": "brief.md",
@@ -19,17 +19,14 @@
     "eval": "eval.md"
   },
   "linear": {
-    "parentIssue": null,
+    "parentIssue": "PRD-1783",
     "project": "P-PRD-40",
     "initiative": null,
     "syncDirection": "plans_to_linear_visibility",
     "lastSyncedAt": null,
-    "lanes": {
-      "state_api": {
-        "issue": "PRD-1783"
-      }
-    },
-    "laneSyncMode": "lane_issues"
+    "lanes": {},
+    "laneSyncMode": "parent_only",
+    "stateSyncMode": "preserve_existing"
   },
   "taxonomy": {
     "initiative": "engineering-quality",
@@ -144,6 +141,14 @@
       "status": "moved_to_active",
       "branch": "feature/story-consent-terms",
       "note": "Moved from ideas to active when step 1 started. The maintainer asked for it once the manifest version work (PRD-1782) had merged."
+    },
+    {
+      "timestamp": "2026-12-19T21:56:53.000Z",
+      "actor": "claude",
+      "lane": "state_api",
+      "status": "tdd_recorded",
+      "branch": "feature/story-consent-terms",
+      "note": "Step 1 failing and passing runs recorded; see the lane handoff receipt."
     }
   ]
 }

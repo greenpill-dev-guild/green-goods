@@ -64,7 +64,7 @@ repository; the hub records only that they passed, never a private detail.
 | That consent exists, but the source is missing or marked `note` | Fails |
 | A private organization with a consent of its own that includes `name` | Passes in that story only |
 | A person with a public record and no consent for this story | Passes |
-| A person with a public record who answered `anonymous` or `by-role` for this story, or withdrew | Fails |
+| A person or organization with a public record who answered without `name` for this story, or withdrew | Fails |
 | The same person is linked from the story but not named in its text | Fails |
 | A person who withdrew, then gave a new consent that includes `name` | Passes under the new consent |
 
