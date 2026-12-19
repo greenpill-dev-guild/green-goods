@@ -2252,9 +2252,15 @@ test("a field every reader could rely on is major to lose, even one whose edits 
     assert.equal(level, "major", field);
     assert.ok(changes.some((change) => change.label === `terms lost the field ${field}`), field);
   }
-  const partly = structuredClone(before);
-  delete partly.terms[0].aliases;
-  assert.equal(packRaise(before, partly).level, "major");
+  for (const drop of [
+    (manifest) => { delete manifest.terms[0].surfaces; },
+    (manifest) => { delete manifest.verified_at; },
+    (manifest) => { delete manifest.loop.source; },
+  ]) {
+    const partly = structuredClone(before);
+    drop(partly);
+    assert.equal(packRaise(before, partly).level, "major", String(drop));
+  }
 });
 
 test("two answers about one item count as the larger", () => {
@@ -2299,6 +2305,8 @@ test("an edited meaning needs its own new answer, and a widened one needs a majo
   assert.match(repository.check().errors.join("\n"), /term:garden.*has no new meaning_changes entry/);
   repository.write("1.0.2", answer("term:garden", "1.0.1", "narrowed"));
   assert.match(repository.check().errors.join("\n"), /entry for term:garden names 1\.0\.1.*after 1\.0\.1.*1\.0\.2/);
+  repository.write("1.0.2", (o) => { o.meaning_changes.at(-1).version = "1.0.3"; });
+  assert.match(repository.check().errors.join("\n"), /entry for term:garden names 1\.0\.3/);
   repository.write("1.0.2", (o) => { o.meaning_changes = [{ item: "term:garden", version: "1.0.2", change: "same" }]; });
   assert.match(repository.check().errors.join("\n"), /entry for term:garden at 1\.0\.1 is gone/);
 
@@ -2309,13 +2317,43 @@ test("an edited meaning needs its own new answer, and a widened one needs a majo
   assert.match(repository.check().errors.join("\n"), /entry for term:garden at 1\.0\.1 is gone/);
 });
 
-test("a branch stacked on unmerged work keeps that work's answers", (t) => {
-  const repository = packRepository(t);
-  repository.branch("parent");
-  repository.commit("2.0.0", (o) => { o.entities[0].definition = "Any group that tends a place."; answer("term:garden", "2.0.0", "widened")(o); });
-  repository.git("checkout", "-q", "-b", "child");
-  repository.commit("2.0.1", (o) => { term(o, "story").owner = "product"; });
-  assert.deepEqual(repository.check().errors, []);
+test("a stacked pull request is sized against its own base, and develop sizes each push", (t) => {
+  const widen = (o) => { o.entities[0].definition = "Any group that tends a place."; answer("term:garden", "2.0.0", "widened")(o); };
+  const stack = (childEdit) => {
+    const repository = packRepository(t);
+    repository.branch("parent");
+    repository.commit("2.0.0", widen);
+    repository.git("update-ref", "refs/remotes/origin/parent", "HEAD");
+    repository.git("checkout", "-q", "-b", "child");
+    repository.commit("2.0.1", childEdit);
+    return repository;
+  };
+  const onParent = { GITHUB_ACTIONS: "true", GITHUB_BASE_REF: "parent" };
+  const land = (repository) => {
+    repository.merge("parent");
+    assert.deepEqual(repository.check().errors, []);
+    repository.merge("child");
+    return repository.check({ GITHUB_ACTIONS: "true", GITHUB_REF: "refs/heads/develop" }).errors.join("\n");
+  };
+
+  // The parent's answers are not the child's to repeat, on GitHub or on the author's machine.
+  const honest = stack((o) => { term(o, "story").owner = "product"; });
+  assert.deepEqual(honest.check().errors, []);
+  assert.deepEqual(honest.check(onParent).errors, []);
+  assert.equal(land(honest), "");
+
+  // The parent's raise does not pay for the child's change.
+  const small = stack((o) => { term(o, "audience").members.pop(); });
+  assert.match(small.check(onParent).errors.join("\n"), /needs at least 3\.0\.0.*value:audience\/spare removed/);
+  assert.match(land(small), /needs at least 3\.0\.0.*value:audience\/spare removed/);
+
+  // The parent's answer does not cover the child's edit.
+  const unanswered = stack((o) => { o.entities[0].definition = "Anyone at all."; });
+  assert.match(unanswered.check(onParent).errors.join("\n"), /term:garden has no new meaning_changes entry/);
+  assert.match(land(unanswered), /term:garden has no new meaning_changes entry/);
+
+  const missing = honest.check({ GITHUB_ACTIONS: "true", GITHUB_BASE_REF: "nowhere" });
+  assert.match(missing.fatal.join("\n"), /origin\/nowhere/);
 });
 
 test("several commits at one new version pass before and after their merge commit", (t) => {
@@ -2375,6 +2413,9 @@ test("two pull requests at one version fail on develop until a raise measured fr
   assert.doesNotMatch(error, /term:garden/);
   laterWidened.write("3.0.0");
   assert.deepEqual(laterWidened.check().errors, []);
+  // An answer that landed in the clash does not cover the repair's own edit to the same item.
+  laterWidened.write("3.0.0", (o) => { term(o, "story").definition = "Reworded in the repair."; });
+  assert.match(laterWidened.check().errors.join("\n"), /term:story has no new meaning_changes entry/);
 
   // The first state already held this widening, so 2.0.0 announced it.
   const firstWidened = clash(widen("garden"), (o) => { term(o, "story").owner = "product"; }, "2.0.0");

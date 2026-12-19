@@ -2560,6 +2560,11 @@ function compareList(before, after, rule, parent, label, changes) {
 // A reader relies on the fields a collection carries, so losing one is major even where an edit to it
 // is a patch. A field some entries never had may come and go with them.
 function compareFormat(before, after, changes) {
+  for (const [record, old, current] of [["the manifest", before, after], ["loop", before.loop, after.loop]]) {
+    for (const field of Object.keys(old && current ? old : {})) {
+      if (!Object.hasOwn(current, field)) changes.push({ label: `${record} lost the field ${field}`, level: "major" });
+    }
+  }
   for (const collection of Object.keys(PACK_RULES).filter((field) => PACK_RULES[field].key)) {
     const old = before[collection] ?? [];
     const current = after[collection] ?? [];
@@ -2630,7 +2635,10 @@ function checkPackIntegrity(ontology, errors) {
 
 // Compares the working tree with the states develop itself has had (its first-parent history), so
 // a pull request's own intermediate commits never count. A change to the manifest is sized from the
-// first state that held the base's version. On develop, one version must name one content.
+// first state that held the base's version. A stacked pull request's base is the branch below it,
+// because that branch's raise and answers are not its own. On develop, one version must name one
+// content, and each push is sized against the state before it: a pull request is not re-tested when
+// the branch below it, or another one, lands first.
 export function checkPackVersion({ root, ontology, env = process.env }) {
   // A hook exports GIT_DIR and friends, which would point these commands at another repository.
   const gitEnv = Object.fromEntries(Object.entries(process.env).filter(([name]) => !name.startsWith("GIT_")));
@@ -2649,10 +2657,12 @@ export function checkPackVersion({ root, ontology, env = process.env }) {
   const head = commitOf("rev-parse", "--verify", "HEAD");
   const develop = commitOf("rev-parse", "--verify", "origin/develop^{commit}");
   const shallow = commitOf("rev-parse", "--is-shallow-repository") !== "false";
-  const base = head && develop && !shallow ? commitOf("merge-base", head, develop) : null;
+  const stackedOn = ["develop", "main"].includes(env.GITHUB_BASE_REF) ? "" : env.GITHUB_BASE_REF;
+  const target = `origin/${stackedOn || "develop"}`;
+  let base = head && develop && !shallow ? commitOf("merge-base", head, target) : null;
   if (!base) {
     result.measured = false;
-    const reason = "the full history of origin/develop is not here";
+    const reason = `the full history of ${target} is not here`;
     if (env.GITHUB_ACTIONS === "true") result.fatal.push(`[pack-version] ${reason}; check out with fetch-depth: 0`);
     else result.summary = `not measured, because ${reason}; the Ontology workflow measures it`;
     return result;
@@ -2674,9 +2684,21 @@ export function checkPackVersion({ root, ontology, env = process.env }) {
   const text = readFileSync(path.join(root, AGENT_MANIFEST_PATH), "utf8");
   const manifest = JSON.parse(text);
   const { version } = manifest.pack;
-  const baseText = git("show", `${base}:${AGENT_MANIFEST_PATH}`);
+  const textAt = (commit) => git("show", `${commit}:${AGENT_MANIFEST_PATH}`);
+
+  const onDevelop = env.GITHUB_REF === "refs/heads/develop" || head === develop;
+  if (onDevelop && text === textAt(base)) {
+    for (const state of versionedStates(head)) {
+      if (state.manifest.pack.version !== version || state.text === text) continue;
+      result.errors.push(
+        `[pack-version] ${version} already named different content on develop at ${state.commit.slice(0, 9)}; raise pack.version in a follow-up pull request`
+      );
+      return result;
+    }
+    base = commitOf("rev-parse", "--verify", `${head}^1`) ?? base;
+  }
+  const baseText = textAt(base);
   const baseManifest = baseText === null ? null : JSON.parse(baseText);
-  const pushedToDevelop = env.GITHUB_REF === "refs/heads/develop";
 
   // The answers are not in the manifest, so they are checked even when the manifest did not move.
   const answers = ontology.meaning_changes;
@@ -2697,18 +2719,7 @@ export function checkPackVersion({ root, ontology, env = process.env }) {
   if (result.errors.length > 0) return result;
 
   if (text === baseText) {
-    if (!pushedToDevelop && head !== develop) {
-      result.summary = `${version} is unchanged from develop`;
-      return result;
-    }
-    for (const state of versionedStates(head)) {
-      if (state.manifest.pack.version !== version || state.text === text) continue;
-      result.errors.push(
-        `[pack-version] ${version} already named different content on develop at ${state.commit.slice(0, 9)}; raise pack.version in a follow-up pull request`
-      );
-      break;
-    }
-    result.summary = `${version} names one content on develop`;
+    result.summary = onDevelop ? `${version} names one content on develop` : `${version} is unchanged from ${target}`;
     return result;
   }
 

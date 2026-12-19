@@ -89,12 +89,17 @@ one entry to `meaning_changes` in the sidecar, at the new pack version:
 `change` is `same`, `widened` or `narrowed`. A different meaning needs a new id, so the gate refuses
 it. Items read `term:<id>`, `value:<term id>/<value id>`, `status:<label>/<record>`,
 `integration:<id>`, `relation-kind:<id>` or `family:<id>`; the failure message prints the one it
-wants. The list only grows, never enters the manifest, and each entry is approved with its edit. A
-branch stacked on unmerged work keeps that work's entries at the version they name.
+wants. The list only grows, never enters the manifest, and each entry is approved with its edit.
 
 **Where it is measured.** Only states `develop` itself has had count, so a branch may hold several
 commits at its new version. The check needs the full history of `origin/develop`. Without it, a local
 run or a docs deployment says it did not measure, and GitHub Actions fails.
+
+**Stacked pull requests.** GitHub Actions measures one against the branch below it, whose raise and
+answers do not cover the child's changes. A local run only knows `develop`, so it can pass a child
+that Actions refuses. Every push to `develop` is also sized against the state before it, because a
+pull request is not re-tested when another lands first. If that run fails, open a follow-up pull
+request with at least the version it names.
 
 **Two pull requests at one version.** Both can pass and then clash, because `develop` does not re-test
 the second after the first merges. The gate then fails on `develop` until a follow-up pull request

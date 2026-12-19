@@ -219,12 +219,14 @@ or narrowed as major. Entries are never removed or rewritten.
    rules catch that. Both read only the states `develop` itself has had
    (`git log --first-parent`), so a pull request's own intermediate commits never count.
    - On `develop`, the gate fails when an earlier state held the same version with different bytes. It
-     keeps failing until the version is raised.
+     keeps failing until the version is raised. It also sizes each push against the state before it,
+     because a pull request is not re-tested when another lands first.
    - On a pull request, the check runs only when the pull request changes the manifest, so a clash on
      `develop` never blocks unrelated work. The raise is measured from the first state of `develop`
      that held the base's version, not from the base itself. A follow-up to a clash is therefore
      measured against everything that landed later under the same number, so two widened definitions
-     that both landed as 2.0.0 need 3.0.0.
+     that both landed as 2.0.0 need 3.0.0. A stacked pull request is measured against the branch
+     below it.
 4. A retired term keeps its name, last definition, `members` and `retired_members` in `retired_terms`.
    A retired value keeps its id and name in `retired_members` on its term, because values have no
    definition of their own. `replaced_by` names the successor, or is `null` when there is none. A
