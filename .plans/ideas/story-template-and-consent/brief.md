@@ -23,8 +23,8 @@ asks two things our ontology has no words for: whether material may be reused, a
 - A story lists its sources, and each source that is a person points at the consent behind it. A
   missing, narrower, expired or withdrawn consent fails a check before anyone publishes.
 - A person can take their yes back, and Green Goods can remove what it published.
-- What stays the same: `audience` keeps its three values, the two other kinds of consent in the
-  product keep their own rules, and this repository never reads a private record.
+- What stays the same: `audience` keeps its three values, the kinds of consent the product already
+  records keep their own rules, and this repository never reads a private record.
 
 ## Scope Notes
 

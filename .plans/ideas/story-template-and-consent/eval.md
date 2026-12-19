@@ -17,17 +17,18 @@ repository; the hub records only that they passed, never a private detail.
 |---|---|---|---|---|
 | AC-1 | Ontology | The four terms and two relation kinds pass the gate, and no existing id or member changed | `state_api` | |
 | AC-2 | Agent manifest | It carries the three value lists and both kinds with their ids; `story-consent` has no members | `state_api` | |
-| AC-3 | Consent record | Each of E3, E4 and E5 refuses its bad fixture and passes its twin | outside | |
+| AC-3 | Consent record | Each clause of E3, E4 and E5 refuses its bad fixture and passes its twin, including `adult_confirmed: no`, `name` with `by-role`, and `replaced_by` with no `withdrawn_on` | outside | |
 | AC-4 | Consent in force | A draft, future, withdrawn or expired consent supports nothing; the same record with good dates does | outside | |
-| AC-5 | Story and consent | The E6 cases below | outside | |
-| AC-6 | Names | A private name in a team or public story fails without `name` consent, and passes with it in that story only | outside | |
-| AC-7 | Reuse, flags and images | E7, E9, E10, E11 and E13 each refuse their bad fixture and pass their twin | outside | |
-| AC-8 | Team copy | No consent record, consent id or title, `given-by` target id, or `sources` appears in the team copy or the team page. A `by-name` story passes with the person's agreed name and credit line in its text | outside | |
+| AC-5 | Story and consent | The cases below, for E6, E17 and E18 | outside | |
+| AC-6 | Names | The name cases below, for E8 | outside | |
+| AC-7 | Reuse, flags and media | E7, E9, E10, E11 and E13 each refuse their bad fixture and pass their twin, including a retired story with no sources, a `public` draft, and each embed form | outside | |
+| AC-8 | Team copy | No consent record, consent id or title, `given-by` target id, or `sources` appears in the team copy or the team page, and a consent id typed into a shared record fails (E12). A `by-name` story passes with the person's agreed name and credit line in its text | outside | |
 | AC-9 | Public wording | The ask says what, where, who sees it, how to be credited, the AI sentence, that no is fine, and how to take it back; three languages | `ui` | |
-| AC-10 | First story | Published with a consent in force for every `person` source, after a person read it against E14 and E15 | outside | |
-| AC-11 | Withdrawal | On a copy: the checker fails the story the same day, passes once the material is gone, and the take-down fits D10 | outside | |
+| AC-10 | First story | Published after a qualified person read the ask (D15), with a consent in force for every `person` source, and after a person read it against the "Review only" column | outside | |
+| AC-11 | Withdrawal | On a copy: the checker fails the story at once; it passes only when the source, its labels and the name are gone; the team's reader and rebuilt pages drop the words the same day; the take-down fits D10 | outside | |
 | AC-12 | QA review | The pages follow P1 to P9 and hold no real person | `qa_pass_1` | |
 | AC-13 | Regression review | The ontology check and the live records pass on the merged manifest | `qa_pass_2` | |
+| AC-14 | Private views | A withdrawn consent shows as not in force, with its scope and reach, in the private reader and the private page (E19) | outside | |
 
 ### Story and consent cases (AC-5)
 
@@ -42,8 +43,25 @@ repository; the hub records only that they passed, never a private detail.
 | `shared_with: team` behind a `team` story | Passes |
 | Two people, one consent withdrawn | Fails, naming that source only |
 | `uses` or `consent` on a source that is not a `person` | Fails |
-| A story told only from `record` sources | Passes with no consent |
+| A team or public story with a quote and no `sources` | Fails |
+| A source whose `kind` is misspelled, or a repeated `ref` | Fails |
+| A `person` source with no `uses` | Fails |
+| The source is removed but its label is still in the text | Fails |
+| The source and labels are removed but "In their words" still holds text | Fails |
+| A story told only from `record` sources, with "In their words" set to "None" | Passes with no consent |
 | An older manifest without `story-consent`, and today's records | Passes as it does now |
+
+### Name cases (AC-6)
+
+| Case | Expected |
+|---|---|
+| A private person named in the text, title, `source` or `credit`, with no consent | Fails |
+| The same person, with a consent in force that covers the story, includes `name`, reaches as far, and is used by a source that lists `name` | Passes in that story only |
+| That consent is `shared_with: team` and the story is `public` | Fails |
+| That consent exists, but the source is missing or marked `note` | Fails |
+| A private organization with a consent of its own that includes `name` | Passes in that story only |
+| A person with a public record and no consent for this story | Passes |
+| A person with a public record who answered `anonymous` or `by-role` for this story, or withdrew | Fails |
 
 ## Test Strategy
 
