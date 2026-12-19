@@ -2238,26 +2238,15 @@
       "display": "Attended by",
       "semantic_status": "canonical",
       "definition": "A person or organization took part in a meeting.",
-      "from": [
-        "meeting"
-      ],
-      "to": [
-        "person",
-        "organization"
-      ]
+      "from": ["meeting"],
+      "to": ["person", "organization"]
     },
     {
       "id": "concerns",
       "display": "Concerns",
       "semantic_status": "canonical",
       "definition": "What a decision, meeting, story, feedback or finding is about.",
-      "from": [
-        "decision",
-        "meeting",
-        "story",
-        "feedback",
-        "finding"
-      ],
+      "from": ["decision", "meeting", "story", "feedback", "finding"],
       "to": [
         "garden",
         "organization",
@@ -2273,53 +2262,32 @@
       "display": "Raised by",
       "semantic_status": "canonical",
       "definition": "Who gave feedback or reported a finding.",
-      "from": [
-        "feedback",
-        "finding"
-      ],
-      "to": [
-        "person",
-        "organization",
-        "garden"
-      ]
+      "from": ["feedback", "finding"],
+      "to": ["person", "organization", "garden"]
     },
     {
       "id": "found-by",
       "display": "Found by",
       "semantic_status": "canonical",
       "definition": "The test that turned up a finding.",
-      "from": [
-        "finding"
-      ],
-      "to": [
-        "test"
-      ]
+      "from": ["finding"],
+      "to": ["test"]
     },
     {
       "id": "practiced-by",
       "display": "Practiced by",
       "semantic_status": "canonical",
       "definition": "A garden or organization carries out a practice.",
-      "from": [
-        "practice"
-      ],
-      "to": [
-        "garden",
-        "organization"
-      ]
+      "from": ["practice"],
+      "to": ["garden", "organization"]
     },
     {
       "id": "measured-under",
       "display": "Measured under",
       "semantic_status": "canonical",
       "definition": "The methodology a practice or a garden's results are measured under.",
-      "from": [
-        "practice",
-        "garden"
-      ],
-      "to": [
-        "methodology"
-      ]
+      "from": ["practice", "garden"],
+      "to": ["methodology"]
     },
     {
       "id": "answers",
