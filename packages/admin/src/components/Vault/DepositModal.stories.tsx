@@ -106,6 +106,7 @@ export const HeldDeposit: Story = {
   },
   beforeEach: () => {
     mocked(useDepositPlan).mockReturnValue({
+      atomic: false,
       signatures: 2,
       signatureLine: "2 signatures",
       isHeld: true,

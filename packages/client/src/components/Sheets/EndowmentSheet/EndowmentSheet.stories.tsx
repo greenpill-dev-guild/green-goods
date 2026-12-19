@@ -15,8 +15,8 @@ import type { GardenVault, VaultDeposit } from "@green-goods/shared/types/vaults
 import type { Meta, StoryObj } from "@storybook/react";
 import { expect, fn, mocked, screen, userEvent, waitFor, within } from "storybook/test";
 import { withWagmi } from "../../../../../shared/.storybook/decorators";
-import { EndowmentSheet } from "./index";
 import { resetHookMocks } from "../../../../../shared/.storybook/moduleMocks";
+import { EndowmentSheet } from "./index";
 
 const CHAIN_ID = DEFAULT_CHAIN_ID;
 const GARDEN = "0xf401f34378384713222d1d21f63359cc4e8a858a" as Address;
@@ -72,6 +72,7 @@ function mutation<T>(isPending = false) {
 }
 
 const QUIET_PLAN: ReturnType<typeof useDepositPlan> = {
+  atomic: false,
   signatures: null,
   signatureLine: null,
   isHeld: false,
@@ -80,6 +81,7 @@ const QUIET_PLAN: ReturnType<typeof useDepositPlan> = {
   holdFeedback: null,
 };
 const HELD_PLAN: ReturnType<typeof useDepositPlan> = {
+  atomic: false,
   signatures: 2,
   signatureLine: "2 signatures",
   isHeld: true,

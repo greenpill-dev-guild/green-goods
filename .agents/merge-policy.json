@@ -205,6 +205,7 @@
         "packages/shared/src/modules/transactions/passkey-sender.ts",
         "packages/shared/src/modules/transactions/wallet-atomic-batch.ts",
         "packages/shared/src/modules/transactions/wallet-sender.ts",
+        "packages/shared/src/modules/vault-crowdfunding/wallet-endow-batch.ts",
         "packages/shared/src/modules/work/**",
         "packages/shared/src/providers/Auth.tsx",
         "packages/shared/src/providers/AuthGate.tsx",

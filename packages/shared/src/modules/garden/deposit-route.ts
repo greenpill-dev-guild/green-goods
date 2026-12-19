@@ -1,3 +1,4 @@
+import type { Address } from "../../types/domain";
 import {
   type BatchEnablement,
   type BatchRail,
@@ -5,7 +6,6 @@ import {
   isBatchEnabled,
 } from "../transactions/batch-enablement";
 import type { BatchBudget } from "../transactions/batch-types";
-import type { Address } from "../../types/domain";
 
 const ARBITRUM_CEILINGS = {
   maxCalls: 3,
@@ -20,7 +20,19 @@ const ARBITRUM_CEILINGS = {
  * allocation can add several times that, and a passkey UserOperation adds about 730k. The first
  * live batch on each rail confirms them before that rail is listed.
  */
-const DEPOSIT_BUDGETS: Partial<Record<number, Record<BatchRail, BatchBudget>>> = {
+const DEPOSIT_BUDGETS: Partial<Record<number, Partial<Record<BatchRail, BatchBudget>>>> = {
+  // Provisional checkout ceilings, NOT measured live limits. Chain 1 remains unlisted until
+  // ordered simulation and an EIP-5792 wallet proof establish fees and recovery on this rail.
+  1: {
+    wallet: {
+      maxCalls: 4,
+      maxCalldataBytes: 1024,
+      maxGas: "1500000",
+      maxFeePerGas: "30000000000",
+      maxFee: "10000000000000000",
+      sponsorship: "wallet",
+    },
+  },
   42161: {
     passkey: { ...ARBITRUM_CEILINGS, maxGas: "3000000", sponsorship: "required" },
     wallet: { ...ARBITRUM_CEILINGS, maxGas: "1500000", sponsorship: "wallet" },

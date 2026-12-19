@@ -1,5 +1,6 @@
 import { Button } from "@green-goods/shared/components/Button";
 import { TextInput } from "@green-goods/shared/components/Form/ControlPrimitives";
+import { TxHoldFeedback } from "@green-goods/shared/components/feedback/TxInlineFeedback";
 import {
   isLocalArbitrumForkMode,
   LOCAL_ARBITRUM_FORK_CHAIN_ID,
@@ -11,6 +12,7 @@ import { useEthUsdPrice } from "@green-goods/shared/hooks/blockchain/useEthUsdPr
 import { useTimeout } from "@green-goods/shared/hooks/utils/useTimeout";
 import { useOctantVaultWalletBalances } from "@green-goods/shared/hooks/vault/useOctantVaultWalletBalances";
 import { useOctantVaultWalletEndow } from "@green-goods/shared/hooks/vault/useOctantVaultWalletEndow";
+import { useDepositPlan } from "@green-goods/shared/hooks/vault/useVaultDeposit";
 import { useWrapEthToWeth } from "@green-goods/shared/hooks/vault/useWrapEthToWeth";
 import type { VaultEndowLifecycleStep } from "@green-goods/shared/hooks/vault/vault-helpers";
 import { getOctantVaultAssetDisplayPolicy } from "@green-goods/shared/modules/vault-crowdfunding/copy";
@@ -43,7 +45,7 @@ import {
   getAddressExplorerUrl,
   getEthereumNetworkLabel,
   getTxExplorerUrl,
-  getVaultCheckoutTransactionLabel,
+  getVaultCheckoutSignatureLabels,
 } from "./VaultCheckoutShell";
 import { VaultEndowNotice } from "./VaultEndowNotice";
 
@@ -286,6 +288,27 @@ function VaultCheckoutDialogContent({
     assetAddress: assetAddress ?? null,
     enabled: Boolean(primaryWalletAddress && assetAddress),
   });
+  const depositPlan = useDepositPlan({
+    target:
+      assetAddress && campaign.vault?.vaultAddress && primaryWalletAddress
+        ? {
+            kind: "vault",
+            address: campaign.vault.vaultAddress,
+            asset: assetAddress,
+            receiver: primaryWalletAddress,
+          }
+        : null,
+    amount: effectiveAmount ?? 0n,
+    chainId,
+    decimals: assetDecimals,
+    symbol,
+    enabled: !localForkBlocksWalletEndow && Boolean(primaryWalletAddress),
+    onLanded: () => {
+      setCommittedAmount(null);
+      setAmountInput("");
+      void walletBalances.refetch();
+    },
+  });
   const walletFlowKey = `${campaign.slug}:${amountKey}:${primaryWalletAddress ?? ""}`;
   const wrapFlowKey = `${walletFlowKey}:${assetAddress ?? ""}`;
   const walletFlowKeyRef = useRef(walletFlowKey);
@@ -467,9 +490,10 @@ function VaultCheckoutDialogContent({
       return;
     }
 
-    if (walletBalanceDecisionPending || insufficientWethBlocksSubmit) return;
+    if (walletBalanceDecisionPending || insufficientWethBlocksSubmit || depositPlan.isPaused)
+      return;
 
-    if (shouldWrapBeforeDeposit && assetAddress) {
+    if (shouldWrapBeforeDeposit && assetAddress && !depositPlan.atomic) {
       const submissionKey = wrapFlowKey;
       wrapEthToWeth.mutate(
         { chainId, wethAddress: assetAddress, amount: wrapShortfall },
@@ -504,31 +528,40 @@ function VaultCheckoutDialogContent({
     setPendingSubmissionKey(submissionKey);
     walletLifecycleFlowKeyRef.current = submissionKey;
     setTrackedWalletLifecycleStep(hasWalletDepositReadyForFlow ? "deposit" : "approval");
-    walletEndow.mutate(prepared.transaction, {
-      onError: () => {
-        setPendingSubmissionKey((current) => (current === submissionKey ? null : current));
-        if (walletFlowKeyRef.current === submissionKey) {
-          setTrackedWalletLifecycleStep("idle");
-          setStatus("idle");
-        }
+    walletEndow.mutate(
+      {
+        ...prepared.transaction,
+        ...(depositPlan.atomic
+          ? { atomic: true as const, wrapAmount: shouldWrapBeforeDeposit ? wrapShortfall : 0n }
+          : {}),
       },
-      onSuccess: (txHash) => {
-        setPendingSubmissionKey((current) => (current === submissionKey ? null : current));
-        if (walletFlowKeyRef.current === submissionKey) {
-          setTrackedWalletLifecycleStep("idle");
-          setWalletReadyForDepositKey(null);
-          setWalletApprovalResetKey(null);
-          walletLifecycleFlowKeyRef.current = null;
-          setSuccessTxHash(typeof txHash === "string" ? txHash : null);
-          setStatus("success");
-        }
-      },
-    });
+      {
+        onError: () => {
+          setPendingSubmissionKey((current) => (current === submissionKey ? null : current));
+          if (walletFlowKeyRef.current === submissionKey) {
+            setTrackedWalletLifecycleStep("idle");
+            setStatus("idle");
+          }
+        },
+        onSuccess: (txHash) => {
+          setPendingSubmissionKey((current) => (current === submissionKey ? null : current));
+          if (walletFlowKeyRef.current === submissionKey) {
+            setTrackedWalletLifecycleStep("idle");
+            setWalletReadyForDepositKey(null);
+            setWalletApprovalResetKey(null);
+            walletLifecycleFlowKeyRef.current = null;
+            setSuccessTxHash(typeof txHash === "string" ? txHash : null);
+            setStatus("success");
+          }
+        },
+      }
+    );
   }, [
     assetAddress,
     campaign,
     chainId,
     conversionUnavailable,
+    depositPlan,
     effectiveAmount,
     hasReadyAmount,
     hasWalletDepositReadyForFlow,
@@ -679,70 +712,42 @@ function VaultCheckoutDialogContent({
     campaign.vault?.vaultAddress
   );
   const tokenExplorerUrl = getAddressExplorerUrl(campaign.vault?.explorerLink, assetAddress);
-  const walletHasWrapStep =
-    wrapEthToWeth.isPending || shouldWrapBeforeDeposit || hasCompletedWrapForAmount;
-  const walletHasApprovalResetStep = walletApprovalResetKey === walletFlowKey;
-  const walletTransactionTotal = (walletHasWrapStep ? 3 : 2) + (walletHasApprovalResetStep ? 1 : 0);
-  const walletApprovalResetStep = walletHasWrapStep ? 2 : 1;
-  const walletApprovalStep = walletHasWrapStep
-    ? walletHasApprovalResetStep
-      ? 3
-      : 2
-    : walletHasApprovalResetStep
-      ? 2
-      : 1;
-  const walletDepositStep = walletTransactionTotal;
-  const wrapActionLabel = getVaultCheckoutTransactionLabel(
-    formatMessage,
-    "wrap",
-    1,
-    walletTransactionTotal
-  );
-  const approvalResetActionLabel = getVaultCheckoutTransactionLabel(
-    formatMessage,
-    "approvalReset",
-    walletApprovalResetStep,
-    walletTransactionTotal
-  );
-  const approvalActionLabel = getVaultCheckoutTransactionLabel(
-    formatMessage,
-    "approval",
-    walletApprovalStep,
-    walletTransactionTotal
-  );
-  const depositActionLabel = getVaultCheckoutTransactionLabel(
-    formatMessage,
-    "deposit",
-    walletDepositStep,
-    walletTransactionTotal
-  );
+  const labels = getVaultCheckoutSignatureLabels(formatMessage, {
+    atomic: depositPlan.atomic,
+    wrap: wrapEthToWeth.isPending || shouldWrapBeforeDeposit || hasCompletedWrapForAmount,
+    reset: walletApprovalResetKey === walletFlowKey,
+  });
 
   let actionLabel = formatMessage({
     id: "public.vaults.walletEndow.enterAmount",
     defaultMessage: "Enter an amount",
   });
-  if (wrapEthToWeth.isPending) {
-    actionLabel = wrapActionLabel;
+  if (hasReadyAmount && localForkBlocksWalletEndow) {
+    actionLabel = formatMessage({
+      id: "public.vaults.walletEndow.localForkUnavailable",
+      defaultMessage: "Unavailable in local fork",
+    });
+  } else if (depositPlan.signatures === null && hasReadyAmount && primaryWalletAddress) {
+    actionLabel = formatMessage({ id: "app.common.loading", defaultMessage: "Loading..." });
+  } else if (depositPlan.atomic && hasReadyAmount && primaryWalletAddress) {
+    actionLabel = labels.deposit;
+  } else if (wrapEthToWeth.isPending) {
+    actionLabel = labels.wrap;
   } else if (walletBusy) {
     actionLabel =
       walletLifecycleStep === "deposit"
-        ? depositActionLabel
+        ? labels.deposit
         : walletLifecycleStep === "approvalReset"
-          ? approvalResetActionLabel
+          ? labels.approvalReset
           : walletLifecycleStep === "approval"
-            ? approvalActionLabel
+            ? labels.approval
             : hasWalletDepositReadyForFlow
-              ? depositActionLabel
-              : approvalActionLabel;
+              ? labels.deposit
+              : labels.approval;
   } else if (walletBalanceDecisionPending) {
     actionLabel = formatMessage({
       id: "public.vaults.walletEndow.balances.loading",
       defaultMessage: "Loading balances...",
-    });
-  } else if (hasReadyAmount && localForkBlocksWalletEndow) {
-    actionLabel = formatMessage({
-      id: "public.vaults.walletEndow.localForkUnavailable",
-      defaultMessage: "Unavailable in local fork",
     });
   } else if (insufficientWethBlocksSubmit) {
     actionLabel = formatMessage({
@@ -750,9 +755,9 @@ function VaultCheckoutDialogContent({
       defaultMessage: "Insufficient funds",
     });
   } else if (hasReadyAmount && primaryWalletAddress && shouldWrapBeforeDeposit) {
-    actionLabel = wrapActionLabel;
+    actionLabel = labels.wrap;
   } else if (hasReadyAmount && primaryWalletAddress) {
-    actionLabel = hasWalletDepositReadyForFlow ? depositActionLabel : approvalActionLabel;
+    actionLabel = hasWalletDepositReadyForFlow ? labels.deposit : labels.approval;
   } else if (hasReadyAmount) {
     actionLabel = formatMessage({
       id: "public.vaults.walletEndow.connect",
@@ -764,27 +769,30 @@ function VaultCheckoutDialogContent({
     walletBusy ||
     endowMayStillLand ||
     walletBalanceDecisionPending ||
+    depositPlan.isPaused ||
     localForkBlocksWalletEndow ||
     insufficientWethBlocksSubmit ||
     !hasReadyAmount ||
     !transactionState.walletEndowEnabled;
 
+  const surfaceProps = {
+    open: true,
+    onOpenChange: handleOpenChange,
+    ariaLabel: titleText,
+    title: titleNode,
+    description: formatMessage({
+      id: "public.vaults.checkout.description",
+      defaultMessage:
+        "Choose an endowment amount, connect your wallet, and confirm when you're ready.",
+    }),
+    preventClose: checkoutGuard.closeLocked,
+    hideCloseButton: checkoutGuard.closeLocked,
+  };
+
   if (status === "success") {
     const explorerUrl = getTxExplorerUrl(campaign.vault?.explorerLink, successTxHash);
     return (
-      <CheckoutSurface
-        open
-        onOpenChange={handleOpenChange}
-        ariaLabel={titleText}
-        title={titleNode}
-        description={formatMessage({
-          id: "public.vaults.checkout.description",
-          defaultMessage:
-            "Choose an endowment amount, connect your wallet, and confirm when you're ready.",
-        })}
-        preventClose={checkoutGuard.closeLocked}
-        hideCloseButton={checkoutGuard.closeLocked}
-      >
+      <CheckoutSurface {...surfaceProps}>
         <CheckoutScreen
           footer={
             <div className="flex flex-col gap-2">
@@ -849,19 +857,7 @@ function VaultCheckoutDialogContent({
   }
 
   return (
-    <CheckoutSurface
-      open
-      onOpenChange={handleOpenChange}
-      ariaLabel={titleText}
-      title={titleNode}
-      description={formatMessage({
-        id: "public.vaults.checkout.description",
-        defaultMessage:
-          "Choose an endowment amount, connect your wallet, and confirm when you're ready.",
-      })}
-      preventClose={checkoutGuard.closeLocked}
-      hideCloseButton={checkoutGuard.closeLocked}
-    >
+    <CheckoutSurface {...surfaceProps}>
       <CheckoutScreen
         footer={
           <Button
@@ -1049,7 +1045,7 @@ function VaultCheckoutDialogContent({
                       className={cn(
                         "mt-3 max-h-32 overflow-y-auto break-words rounded-none p-3 text-sm leading-[1.55]",
                         balanceFeedback.tone === "primary"
-                          ? "bg-primary-action/10 text-primary-base"
+                          ? "bg-primary-action/10 text-text-strong-950"
                           : balanceFeedback.tone === "warning"
                             ? "bg-warning-lighter/40 text-text-sub-600"
                             : "bg-error-lighter/30 text-error-base"
@@ -1151,7 +1147,12 @@ function VaultCheckoutDialogContent({
               </p>
             </div>
           ) : null}
-          {walletEndow.error ? <VaultEndowNotice error={walletEndow.error} /> : null}
+          {depositPlan.holdFeedback ? (
+            <TxHoldFeedback {...depositPlan.holdFeedback} isBusy={walletBusy} />
+          ) : null}
+          {walletEndow.error && !depositPlan.holdFeedback ? (
+            <VaultEndowNotice error={walletEndow.error} />
+          ) : null}
         </div>
       </CheckoutScreen>
     </CheckoutSurface>

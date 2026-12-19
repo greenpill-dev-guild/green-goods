@@ -1,15 +1,21 @@
-import { recordedSendAct, type SendActContext } from "../../modules/app/sendActAnalytics";
-import { ENDOWMENT_DEPOSITS_ENABLED } from "../../config/app";
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { readContract } from "@wagmi/core";
 import { useRef } from "react";
 import { useIntl } from "react-intl";
 import type { Hex } from "viem";
 import { toastService } from "../../components/toast";
+import { ENDOWMENT_DEPOSITS_ENABLED } from "../../config/app";
+import { batchKeys } from "../../config/query-keys/garden";
 import { getWagmiConfig } from "../../config/wallet-config";
+import { recordedSendAct, type SendActContext } from "../../modules/app/sendActAnalytics";
+import { depositDomain } from "../../modules/garden/deposit-batch";
 import { requireConfirmed } from "../../modules/transactions/confirmation";
 import { SEND_STAGE_WORDS } from "../../modules/transactions/send-stage";
 import type { OctantVaultWalletEndowPreparedTransaction as PreparedEndow } from "../../modules/vault-crowdfunding";
+import {
+  assertOctantDepositUnheld,
+  sendOctantWalletBatch,
+} from "../../modules/vault-crowdfunding/wallet-endow-batch";
 import type { Address } from "../../types/domain";
 import { ERC20_ALLOWANCE_ABI, ERC20_BALANCE_ABI } from "../../utils/blockchain/abis/erc20";
 import { OCTANT_VAULT_ABI } from "../../utils/blockchain/abis/octant";
@@ -39,6 +45,7 @@ export function useOctantVaultWalletEndow(options: VaultMutationOptions = {}) {
   const { formatMessage } = useIntl();
   const { authMode, primaryAddress } = useUser();
   const sender = useTransactionSender();
+  const queryClient = useQueryClient();
   const act = (transaction: PreparedEndow): SendActContext => ({
     act: "vault_endow",
     authMode: sender?.authMode,
@@ -58,7 +65,14 @@ export function useOctantVaultWalletEndow(options: VaultMutationOptions = {}) {
   const recordedEndow = (run: (transaction: PreparedEndow) => Promise<Hex | null>) =>
     recordedSendAct(act, run, () => (unconfirmed.current ? "confirming" : "confirmed"));
 
+  const holdKeyFor = (transaction: PreparedEndow) =>
+    batchKeys.hold(
+      depositDomain({ kind: "vault", address: transaction.vaultAddress }),
+      primaryAddress ?? "",
+      transaction.chainId
+    );
   const mutation = useMutation({
+    mutationKey: batchKeys.depositSend(primaryAddress ?? "", OCTANT_V2_ETHEREUM_CHAIN_ID),
     mutationFn: recordedEndow(async (transaction: PreparedEndow) => {
       unconfirmed.current = null;
       if (!ENDOWMENT_DEPOSITS_ENABLED) {
@@ -81,6 +95,15 @@ export function useOctantVaultWalletEndow(options: VaultMutationOptions = {}) {
         throw new Error("Octant Wallet Endow receiver must be the connected wallet");
       }
 
+      if (transaction.amount <= 0n) throw new Error("Endow amount must be greater than zero");
+      if (
+        transaction.wrapAmount !== undefined &&
+        (!transaction.atomic ||
+          transaction.wrapAmount < 0n ||
+          transaction.wrapAmount > transaction.amount)
+      )
+        throw new Error("batch-invalid-wrap");
+      await assertOctantDepositUnheld(sender, transaction);
       const chainId = transaction.chainId;
       const maxDepositResult = await readContract(getWagmiConfig(), {
         address: transaction.vaultAddress,
@@ -164,7 +187,13 @@ export function useOctantVaultWalletEndow(options: VaultMutationOptions = {}) {
           chainId,
         });
         const balance = typeof balanceResult === "bigint" ? balanceResult : 0n;
-        if (balance < transaction.amount) {
+        if (
+          transaction.atomic &&
+          (transaction.wrapAmount ?? 0n) !==
+            (balance < transaction.amount ? transaction.amount - balance : 0n)
+        )
+          throw new Error("batch-intent-changed");
+        if (balance + (transaction.wrapAmount ?? 0n) < transaction.amount) {
           const error = new VaultDepositStageError(
             "deposit",
             formatMessage({
@@ -184,7 +213,7 @@ export function useOctantVaultWalletEndow(options: VaultMutationOptions = {}) {
           throw error;
         }
       } catch (error) {
-        if (error instanceof VaultDepositStageError) throw error;
+        if (transaction.atomic || error instanceof VaultDepositStageError) throw error;
         // Non-stage error => balance read failed; fall through and let the flow proceed.
       }
 
@@ -196,6 +225,65 @@ export function useOctantVaultWalletEndow(options: VaultMutationOptions = {}) {
         chainId,
       });
       const expectedShares = typeof preApprovalPreview === "bigint" ? preApprovalPreview : 0n;
+
+      const checkSlippage = async () => {
+        const freshPreview = await readContract(getWagmiConfig(), {
+          address: transaction.vaultAddress,
+          abi: OCTANT_VAULT_ABI,
+          functionName: "previewDeposit",
+          args: [transaction.amount],
+          chainId,
+        });
+        const freshShares = typeof freshPreview === "bigint" ? freshPreview : 0n;
+        const minShares = (expectedShares * 99n) / 100n;
+        // Guard on the baseline (expectedShares), not freshShares: a fresh preview of
+        // 0n — an unfavorable move all the way to zero, or a flaky post-approval read —
+        // must abort the deposit rather than fall through and deposit blind. Only skip
+        // the check when there was no usable baseline to compare against (expectedShares 0n).
+        if (expectedShares > 0n && freshShares < minShares) {
+          throw new VaultDepositStageError(
+            "deposit",
+            "Exchange rate moved unfavorably during approval. Please try again.",
+            "slippage"
+          );
+        }
+      };
+
+      if (transaction.atomic) {
+        return sendOctantWalletBatch({
+          sender,
+          transaction,
+          checkBeforeDeposit: async () => {
+            const max = await readContract(getWagmiConfig(), {
+              address: transaction.vaultAddress,
+              abi: OCTANT_VAULT_ABI,
+              functionName: "maxDeposit",
+              args: [receiver],
+              chainId,
+            });
+            if (typeof max !== "bigint" || max < transaction.amount)
+              throw new VaultDepositStageError(
+                "deposit",
+                "Endow amount exceeds the current vault limit"
+              );
+            const balance = await readContract(getWagmiConfig(), {
+              address: transaction.assetAddress,
+              abi: ERC20_BALANCE_ABI,
+              functionName: "balanceOf",
+              args: [receiver],
+              chainId,
+            });
+            if (
+              typeof balance !== "bigint" ||
+              (balance < transaction.amount ? transaction.amount - balance : 0n) !==
+                (transaction.wrapAmount ?? 0n)
+            )
+              throw new Error("batch-intent-changed");
+            await checkSlippage();
+            options.onLifecycleStep?.("deposit");
+          },
+        });
+      }
 
       let allowance: bigint;
       try {
@@ -269,26 +357,7 @@ export function useOctantVaultWalletEndow(options: VaultMutationOptions = {}) {
 
       options.onLifecycleStep?.("approvalComplete");
 
-      const freshPreview = await readContract(getWagmiConfig(), {
-        address: transaction.vaultAddress,
-        abi: OCTANT_VAULT_ABI,
-        functionName: "previewDeposit",
-        args: [transaction.amount],
-        chainId,
-      });
-      const freshShares = typeof freshPreview === "bigint" ? freshPreview : 0n;
-      const minShares = (expectedShares * 99n) / 100n;
-      // Guard on the baseline (expectedShares), not freshShares: a fresh preview of
-      // 0n — an unfavorable move all the way to zero, or a flaky post-approval read —
-      // must abort the deposit rather than fall through and deposit blind. Only skip
-      // the check when there was no usable baseline to compare against (expectedShares 0n).
-      if (expectedShares > 0n && freshShares < minShares) {
-        throw new VaultDepositStageError(
-          "deposit",
-          "Exchange rate moved unfavorably during approval. Please try again.",
-          "slippage"
-        );
-      }
+      await checkSlippage();
 
       options.onLifecycleStep?.("deposit");
       if (showLifecycleToast && activeToastId.current) {
@@ -330,8 +399,9 @@ export function useOctantVaultWalletEndow(options: VaultMutationOptions = {}) {
         );
       }
     }),
-    onMutate: () => {
+    onMutate: async (transaction) => {
       if (!ENDOWMENT_DEPOSITS_ENABLED) return;
+      await queryClient.cancelQueries({ queryKey: holdKeyFor(transaction) });
       if (!showLifecycleToast) {
         activeToastId.current = undefined;
         return { toastId: undefined };
@@ -342,6 +412,9 @@ export function useOctantVaultWalletEndow(options: VaultMutationOptions = {}) {
       });
       activeToastId.current = toastId;
       return { toastId };
+    },
+    onSettled: (_hash, _error, transaction) => {
+      void queryClient.invalidateQueries({ queryKey: holdKeyFor(transaction) });
     },
     onSuccess: (_txHash, _transaction, context) => {
       options.onLifecycleStep?.("success");

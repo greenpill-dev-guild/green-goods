@@ -1,11 +1,11 @@
-import { readContract, getTransactionReceipt } from "@wagmi/core";
+import { getTransactionReceipt, readContract } from "@wagmi/core";
 import { type Abi, type Hex, type Log, parseAbi, parseEventLogs } from "viem";
 import { getWagmiConfig } from "../../config/wallet-config";
 import type { Address } from "../../types/domain";
-import { isRecoverableAllowanceReadError } from "../../utils/errors/tx-error-classifier";
 import { COOKIE_JAR_ABI } from "../../utils/blockchain/abis/cookie-jar";
-import { ERC20_ALLOWANCE_ABI } from "../../utils/blockchain/abis/erc20";
+import { ERC20_ALLOWANCE_ABI, WETH_DEPOSIT_ABI } from "../../utils/blockchain/abis/erc20";
 import { OCTANT_VAULT_ABI } from "../../utils/blockchain/abis/octant";
+import { isRecoverableAllowanceReadError } from "../../utils/errors/tx-error-classifier";
 import type { BatchRail } from "../transactions/batch-enablement";
 import { provenItems, settleOpenBatches, verifyByReading } from "../transactions/batch-hold";
 import {
@@ -105,8 +105,21 @@ export function prepareDepositBatch(input: {
   target: DepositTarget;
   amount: bigint;
   allowance: bigint;
+  /** Explicitly reviewed ETH shortfall; allowed only in an atomic mainnet WETH vault deposit. */
+  wrapAmount?: bigint;
 }): PreparedBatch {
-  const { target, amount, allowance } = input;
+  const { target, amount, allowance, wrapAmount = 0n } = input;
+  if (
+    wrapAmount < 0n ||
+    wrapAmount > amount ||
+    (wrapAmount > 0n &&
+      (!input.atomic ||
+        input.rail !== "wallet" ||
+        input.chainId !== 1 ||
+        target.kind !== "vault" ||
+        target.asset.toLowerCase() !== "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2"))
+  )
+    throw new Error("batch-invalid-wrap");
   const budget = depositBudget(input.rail, input.chainId);
   if (!budget) throw new Error("batch-budget-required");
   const needsApproval = allowance < amount;
@@ -119,6 +132,20 @@ export function prepareDepositBatch(input: {
     mode: input.atomic ? "atomic" : "sequential",
     budget,
     items: [
+      ...(wrapAmount > 0n
+        ? [
+            {
+              id: "wrap",
+              call: {
+                address: target.asset,
+                abi: WETH_DEPOSIT_ABI,
+                functionName: "deposit",
+                args: [],
+                value: wrapAmount,
+              },
+            },
+          ]
+        : []),
       ...(needsReset ? [{ id: "reset", call: approveCall(target, 0n) }] : []),
       ...(needsApproval ? [{ id: "approve", call: approveCall(target, amount) }] : []),
       { id: DEPOSIT_ITEM, call: depositCall(target, amount) },
@@ -131,6 +158,7 @@ const DEPOSIT_EVENTS = parseAbi([
   "event Deposit(address indexed depositor, uint256 amount, address indexed token)",
   "event Deposited(address indexed funder, address indexed asset, uint256 amount)",
   "event Approval(address indexed owner, address indexed spender, uint256 value)",
+  "event Deposit(address indexed dst, uint256 wad)",
 ]);
 
 const same = (left: unknown, right: unknown) =>
@@ -154,6 +182,12 @@ function proves(
   const [first, second] = item.call.args as readonly unknown[];
   return events.some((log) => {
     const args = log.args as Record<string, unknown>;
+    if (item.id === "wrap")
+      return (
+        log.eventName === "Deposit" &&
+        same(args.dst, account) &&
+        args.wad === BigInt(item.call.value)
+      );
     if (item.id !== DEPOSIT_ITEM)
       return (
         log.eventName === "Approval" &&
@@ -224,6 +258,7 @@ export async function sendDepositBatch(
     rail: BatchRail;
     atomic: boolean;
     amount: bigint;
+    wrapAmount?: bigint;
     /** Runs right before the deposit is signed, since the vault takes no minimum shares. */
     checkBeforeDeposit?: () => Promise<void>;
   }
@@ -237,6 +272,7 @@ export async function sendDepositBatch(
     target,
     amount,
     allowance: await chain.allowance(scope.account, target),
+    wrapAmount: input.wrapAmount,
   });
   const record = await batches.execute(prepared, {
     preflight: async (_reviewed, itemIds) => {
