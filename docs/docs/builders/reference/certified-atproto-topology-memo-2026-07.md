@@ -25,8 +25,8 @@ including direct-wallet and batch paths and periods when the browser is closed. 
 reconciler covers those paths without weakening the existing onchain retry safeguards.
 
 The July v1.1.0 schema/npm availability finding is historical. The current candidate schema is
-the v1.5.1 tag, while some upstream reference pages still describe v1.4.1. Implementation must pin
-and test the exact approved version against deployed services; neither an old package blocker nor
+the v2.1.0 tag, read on 2026-12-19; it replaced v1.5.1 with no change to the mapping. Implementation
+must pin and test the exact approved version against deployed services; neither an old package blocker nor
 unversioned documentation proves current compatibility.
 
 ## Compare the viable shapes

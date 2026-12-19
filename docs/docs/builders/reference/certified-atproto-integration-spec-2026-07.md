@@ -461,9 +461,15 @@ compensation work, never as successful retries of stale data.
 
 ## 8. Certified schema crosswalk
 
-These shapes were checked against the `hypercerts-lexicon` **v1.5.1** tag on 2026-10-15.
-They are a candidate baseline, not an approved dependency installation. Some reference pages
-still identify v1.4.1; deployed service compatibility must pass D1.
+These shapes were checked against the `hypercerts-lexicon` **v2.1.0** tag on 2026-12-19, replacing
+the v1.5.1 candidate of 2026-10-15. They are a candidate baseline, not an approved dependency
+installation. Deployed service compatibility must still pass D1.
+
+The move changes no mapping below. The evaluation schema is identical in both tags. Activity,
+collection and attachment gained an optional `langs` field, and attachment also gained the content
+types `update` and `comment`. The breaking change in v2.0.0 is in the npm package's API, not in the
+record schemas. A funding receipt, which this slice does not publish, may now omit `amount` and
+`currency`, so a current receipt can fail a v1.5.1 check.
 
 | Green Goods meaning | Proposed external shape | Rules |
 |---|---|---|
@@ -485,14 +491,14 @@ rights, funding receipts, or carbon credits. Group publication of a reviewer-att
 requires D5; if Ma Earth requires a personal-repository evaluation or additional signature, that
 is a separately approved topology change, not an invisible fallback.
 
-Record keys differ: v1.5.1 activity permits `any`; collection, evaluation and attachment use `tid`.
+Record keys differ: v2.1.0 activity permits `any`; collection, evaluation and attachment use `tid`.
 Allocate a schema-valid key once and persist it before sending. Do not put a hex source hash into
 a TID-only key. Keep `createdAt` and payload bytes stable across retries. `REMOTE_RECORD` maps the
 logical source key to the allocated external key; it is the idempotency authority.
 
 An activity update changes its CID. Preserve each evaluation's reference to the version reviewed;
 do not silently retarget old evaluations. The project collection can reference the current activity
-version after a conditional merge. Its v1.5.1 item limit is 1,000: capacity must block with an
+version after a conditional merge. Its v2.1.0 item limit is 1,000: capacity must block with an
 actionable reason; automatic nested-project sharding is out of scope.
 
 ## 9. Sequence: uncertain delivery, concurrent edits, and disconnect
@@ -796,10 +802,10 @@ receipts prevent duplicate records after a worker/database restart.
   and [CGS service reference](https://docs.hypercerts.org/reference/services/certified-group-service).
 - [CGS integration guide](https://github.com/hypercerts-org/certified-group-service/blob/main/docs/integration-guide.md),
   read 2026-10-15; inspected content blob `c3497060` prefix. This moving source requires recheck in phase 0.
-- Pinned candidate lexicons: [activity](https://github.com/hypercerts-org/hypercerts-lexicon/blob/v1.5.1/lexicons/org/hypercerts/claim/activity.json),
-  [collection](https://github.com/hypercerts-org/hypercerts-lexicon/blob/v1.5.1/lexicons/org/hypercerts/collection.json),
-  [evaluation](https://github.com/hypercerts-org/hypercerts-lexicon/blob/v1.5.1/lexicons/org/hypercerts/context/evaluation.json),
-  and [attachment](https://github.com/hypercerts-org/hypercerts-lexicon/blob/v1.5.1/lexicons/org/hypercerts/context/attachment.json).
+- Pinned candidate lexicons: [activity](https://github.com/hypercerts-org/hypercerts-lexicon/blob/v2.1.0/lexicons/org/hypercerts/claim/activity.json),
+  [collection](https://github.com/hypercerts-org/hypercerts-lexicon/blob/v2.1.0/lexicons/org/hypercerts/collection.json),
+  [evaluation](https://github.com/hypercerts-org/hypercerts-lexicon/blob/v2.1.0/lexicons/org/hypercerts/context/evaluation.json),
+  and [attachment](https://github.com/hypercerts-org/hypercerts-lexicon/blob/v2.1.0/lexicons/org/hypercerts/context/attachment.json).
 - [Evaluation semantics](https://docs.hypercerts.org/lexicons/hypercerts-lexicons/evaluation)
   and [EVM-link reference](https://docs.hypercerts.org/lexicons/certified-lexicons/evm-link).
 - [GainForest schema research pin](https://github.com/GainForest/lexicons/tree/6c27c30211d5815458120ae7e2dac69aca2469ad)
