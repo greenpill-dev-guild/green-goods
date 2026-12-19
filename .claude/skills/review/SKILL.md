@@ -60,7 +60,7 @@ The author of a change is its weakest reviewer. A deep pass is a second reader t
 Engine, in this order: **Deep pass** (default: the host's own reviewer, `/code-review` in Claude Code or `codex review` in Codex; where the host has none, a subagent). On a critical surface, add a reviewer from another model family when one is at hand: two readers that fail differently catch more than two passes by one.
 
 Give the reviewer this brief and nothing about your own conclusions:
-- **Where**: the worktree path, the base, and the pinned head SHA (`git diff <base>...<sha>`).
+- **Where**: the worktree path, the base, and the pinned head SHA (`git diff <base>...<sha>`). For a working-copy review no SHA holds the change: say so, and give `git diff <base>` in that worktree plus the untracked files by name, so the reader sees the uncommitted edits too.
 - **Limits**: read-only. It may run the non-mutating checks you name. It does not edit, commit or post.
 - **Task**: try to break the change. Report findings in this skill's finding format, most severe first, within the word limit you set.
 - **Hand-back**: a verdict, the findings, what it checked and found fine, and what it could not verify.

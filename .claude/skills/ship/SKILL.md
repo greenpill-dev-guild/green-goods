@@ -73,7 +73,7 @@ After publication, fetch the live PR metadata again and record its current head 
 
 ## 6. Carry the PR to green
 
-Wait for every required workflow selected for the changed paths at the PR's current head SHA (`## checks` **CI**):
+Wait for every required workflow selected for the changed paths at the PR's current head SHA (`## checks` **CI**), except the checks in **Review-gated checks** (default: none). Such a check stays pending until review proof names the current head, so waiting on it here would never end: supply its proof in step 7 and wait for it in step 8.
 
 1. Wait in the shell, not in the conversation: `gh pr checks <number> --watch --fail-fast` under a time limit you state. No checks reported is unknown, never green.
 2. On a failure, read the failing job's log (`gh run view <run> --log-failed`) before changing anything. Rerun without a change only for an infrastructure failure you can name, such as a deploy rate limit or a runner error, and at most once. Otherwise fix the cause with focused proof (step 2), run the push gate (step 4) and push.
@@ -99,7 +99,7 @@ The review of an earlier head stands for what it covered. Ask for a second look,
 
 ## 8. Merge, then close out
 
-Into the integration branch, merge only when all three hold at the current head: the required checks are green, the expected reviews are in, and every thread is resolved. Then turn on auto-merge when the change's tier allows it (`gh pr merge <number> --auto` with the **Merge** method; default: the one the merge policy names), or merge directly where GitHub has no auto-merge, as on a private repository on a free plan. Then confirm it: the PR reads `MERGED` and its merge commit is on the base (`gh pr view <number> --json state,mergeCommit`, then fetch and check the base contains that commit). A reported merge is not proof.
+Into the integration branch, merge only when all three hold at the current head: the required checks are green, **Review-gated checks** included now that step 7 has supplied their proof, the expected reviews are in, and every thread is resolved. Then turn on auto-merge when the change's tier allows it (`gh pr merge <number> --auto` with the **Merge** method; default: the one the merge policy names), or merge directly where GitHub has no auto-merge, as on a private repository on a free plan. Then confirm it: the PR reads `MERGED` and its merge commit is on the base (`gh pr view <number> --json state,mergeCommit`, then fetch and check the base contains that commit). A reported merge is not proof.
 
 Into a release branch, which includes `main` where it is the default branch, report `READY`, `BLOCKED` or `FAILED` once steps 6 and 7 hold, and stop. Merge only when the person asks for that release; the guards hold `gh pr merge` there until they do.
 
