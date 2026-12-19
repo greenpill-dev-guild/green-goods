@@ -10,7 +10,7 @@
     "overall_status": "idea",
     "priority": "p2",
     "created_at": "2026-12-19T00:00:00.000Z",
-    "updated_at": "2026-12-19T10:15:49.000Z"
+    "updated_at": "2026-12-19T10:43:46.000Z"
   },
   "links": {
     "brief": "brief.md",
@@ -19,12 +19,14 @@
     "eval": "eval.md"
   },
   "linear": {
-    "parentIssue": null,
+    "parentIssue": "PRD-1782",
     "project": null,
     "initiative": null,
     "syncDirection": "plans_to_linear_visibility",
     "lastSyncedAt": null,
-    "lanes": {}
+    "lanes": {},
+    "laneSyncMode": "parent_only",
+    "stateSyncMode": "preserve_existing"
   },
   "taxonomy": {
     "initiative": "agent-platform",
@@ -148,6 +150,14 @@
       "status": "step_completed",
       "branch": null,
       "note": "T1: corrected the Spaces status in the local-first hub and moved the Certified candidate lexicon from v1.5.1 to v2.1.0. Documents only."
+    },
+    {
+      "timestamp": "2026-12-19T10:43:46.000Z",
+      "actor": "claude",
+      "lane": "system",
+      "status": "review_addressed",
+      "branch": null,
+      "note": "Tightened the pack's version, retirement and publication rules after the pull request's first review, and recorded PRD-1782 as the owning issue. No accepted decision changed."
     }
   ]
 }

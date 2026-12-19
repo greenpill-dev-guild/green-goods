@@ -50,7 +50,7 @@ the `methodology` definition, and this plan adds no exception.
 | E5 | An AT Protocol repository is entirely public. A deleted record leaves no tombstone, and Hypercerts tells publishers to treat a record as potentially permanent because copies may remain | [Repository spec](https://atproto.com/specs/repository), [Hypercerts FAQ](https://docs.hypercerts.org/reference/faq) |
 | E6 | Spaces entered public beta on 1 December 2026. They provide "access control, not confidentiality": hosts and authorized apps can read the data | [Spaces spec](https://atproto.com/specs/space), [proposal 0016](https://github.com/bluesky-social/proposals/tree/main/0016-permissioned-data) |
 | E7 | Data in a space is authenticated with a shared secret, not a signature, so it carries no proof of authorship outside the space. A garden decision stored there would still need its own signature inside the payload | Proposal 0016, "Commit authenticity" |
-| E8 | A published lexicon may add optional fields. It may not rename, retype or remove one; a breaking change needs a new name | [Lexicon spec](https://atproto.com/specs/lexicon) |
+| E8 | A published lexicon may add optional fields. It may not rename or retype a field or remove a required one, and new data must stay valid under the old version. A breaking change needs a new name. Publishers do not always hold to this (E11), so the pinned version matters | [Lexicon spec](https://atproto.com/specs/lexicon) |
 | E9 | A lexicon name is controlled through DNS. `app.greengoods.*` would need a `_lexicon.greengoods.app` record pointing at an account. None existed on 19 December 2026 | Lexicon spec; DNS lookup |
 | E10 | Hypercerts now stores its records on AT Protocol and does not represent each hypercert as an onchain token | [Hypercerts FAQ](https://docs.hypercerts.org/reference/faq), [Why AT Protocol](https://docs.hypercerts.org/core-concepts/why-at-protocol) |
 | E11 | The current lexicon release is v2.1.0, of 17 November 2026. The break in v2.0.0 is in the npm package's API, not the record schemas. One record change matters to readers: a funding receipt may now omit `amount` and `currency`, so a receipt valid today can fail a v1.5.1 check | [Releases](https://github.com/hypercerts-org/hypercerts-lexicon/releases) |
@@ -151,13 +151,31 @@ The additions, shown with example values:
     "outside_matches": [{ "vocabulary": "hypercerts-lexicon", "term": "org.hypercerts.claim.activity", "match": "close" }],
     "publication": "with-approval"
   }],
-  "retired_terms": [{ "id": "example-old-term", "retired_in": "1.2.0", "replaced_by": "example-new-term" }]
+  "retired_terms": [{
+    "id": "example-old-term",
+    "canonical": "Example old term",
+    "definition": "The last definition it had.",
+    "retired_in": "1.2.0",
+    "replaced_by": "example-new-term"
+  }]
 }
 ```
 
-`publication` has three values: `never`, `with-approval` and `undecided`. A missing or unknown value
-means `never`. The mapping reuses `outside_matches`, which the gate already checks and which already
-means "a pointer, never a claim of conformance".
+`publication` answers one question: may a record of this type be published on its own? It has three
+values, and a missing or unknown value means `never`.
+
+| Value | Terms |
+|---|---|
+| `with-approval` | `work`, `work-approval`, `assessment`, `evidence`, `report`, `place`, `region` |
+| `undecided`, treated as `never` until settled | `impact-claim`, `knowledge-claim`, `season`, `commitment-cycle`, `commitment-pool`, `commitment`, `need`, `practice`, `playbook`, `pattern`, `story`, `grant`, `funding-mechanism`, `contribution` |
+| `never` | Every other term, the five personas included |
+
+Being named inside a published record is a separate matter. An activity may name its action, cite its
+attestation or credit a contributor although none of those is ever a record of its own. Each such
+field needs its own approval (V5, V7) and a place on the publishing code's list of allowed fields.
+
+The mapping reuses `outside_matches`, which the gate already checks and which already means "a
+pointer, never a claim of conformance".
 
 ### How it is versioned
 
@@ -167,17 +185,24 @@ identifies the content.
 
 | Change | Version part |
 |---|---|
-| Wording that keeps the meaning; examples, evidence, maturity or safe claims | Patch |
-| A new term, value, relation kind or match; a term retired with its replacement named | Minor |
-| A value or relation end removed or narrowed, or a term's `publication` changed | Major |
+| Wording that keeps the meaning; examples, evidence, maturity, safe claims, or the text of statuses, integrations and the loop | Patch |
+| Something new: a term, value, alias, relation kind, family, integration, status, loop step or match; a term or value retired; an outside vocabulary's version | Minor |
+| A definition widened or narrowed; a match removed or given another strength; a relation end removed; a term's name, `audience` or `publication` changed; a file-format change; anything this table does not name | Major |
 
-1. A term's id never changes meaning. A changed meaning gets a new id, and the old term is retired
-   with a pointer to it. Hypercerts follows the same rule (E12).
-2. Every merged content change raises the version. The gate compares the manifest with the base
-   branch and fails when the content moved and the version did not. It cannot tell whether an edited
-   definition still means the same thing, so the author says which, and the maintainer approves it
-   as the ontology workflow already requires.
-3. Git history keeps every earlier pack. No folder of old copies is added.
+1. An id never moves to a different concept. A different concept gets a new id, and the old term is
+   retired with a pointer to it, as Hypercerts advises (E12). Widening one concept keeps its id and is
+   a major change. OP9 and OP10 are that case: a garden kept on devices is still that garden.
+2. Every merged content change raises the version. The gate compares the manifest with its base,
+   works out the smallest allowed change from the fields that moved, and fails a smaller one. It
+   cannot judge an edited definition, so the author declares it the same, widened, narrowed or
+   different, and the maintainer approves it as the ontology workflow already requires.
+3. **A pack's identity is its version and digest together.** Two pull requests can each raise 1.0.0 to
+   1.0.1 and both pass, because `develop` does not re-test the second after the first merges. The gate
+   therefore also runs on each push to `develop` against the commit before it, and a repeat version
+   there fails until a follow-up raises it. Until then the digest keeps the two apart.
+4. A retired term or value keeps its name and last definition in the pack. `replaced_by` names its
+   successor, or is `null` when there is none. A retired id is never used again.
+5. Git history keeps every earlier pack. No folder of old copies is added.
 
 ### How a local build pins one
 
@@ -187,7 +212,8 @@ identifies the content.
 2. On first start the device checks the digest and stores the pack in `ontologyPacks`.
 3. Each record revision keeps the term `id` and the pack's version and digest. It never stores `ref`,
    because that changes when a declared term becomes an entity (E3).
-4. The device keeps every pack its records name, so an old record can always be read as written.
+4. The device keeps every pack it has held that its records name, so those records can always be read
+   as written. A record naming a pack the device never held is marked until that pack is available.
 
 The app, the Hub and Grove update on different schedules. One person may hold three pack versions
 for weeks, so different versions are a normal state and not an error.
@@ -206,10 +232,11 @@ Until a newer pack arrives, the older device still works:
 
 | What arrives | What the device does |
 |---|---|
-| A record from an older pack | Reads it with the pack it names, if held; otherwise with its own, following retired terms forward for display |
+| A record from an older pack the device holds | Reads it as written, with that pack |
+| A record from an older pack it never held | Shows the term's name and marks the meaning as unconfirmed until that pack is available. It never swaps in a replacement's meaning. A retired term's last definition and its replacement may be shown, each labelled as such |
 | A record using a term it does not know | Keeps the record and its signature intact, shows what it can, names the unknown word and says an update will explain it |
-| A record from a newer major version | The same, and it will not publish or restructure that record until it is updated |
-| A pack with the same version and a different digest | Refuses that pack and keeps its own |
+| A record from a newer major version | The same. It also says that familiar words may now cover more than this device knows, and it will not publish or restructure that record until it is updated |
+| A pack with the same version and a different digest | From the app update: accepts it and keeps both, because the build comes from the publisher. Carried by a member: refuses it |
 | A carried pack with no valid publisher signature | Refuses it. The on-device agent never reads it, because a definition is text the model would follow |
 
 A pack change never rewrites a stored record. Records are signed, so a new reading is a new view or a
@@ -238,7 +265,7 @@ pack.
 | V5 | A record that began on a device needs the author's approval and a steward's release approval. Both cover the exact payload and destination, and both are checked again at every send |
 | V6 | Everything on a public AT Protocol repository is treated as permanent. The person approving is told that before they approve, in those words |
 | V7 | Names, faces, exact locations and culturally sensitive knowledge are left out unless the person or garden concerned approved that field |
-| V8 | Plain text never goes to a host that can read it and is not a named recipient. This covers Spaces, whose hosts can read what they store (E6) |
+| V8 | Except for the exact payload approved for publication, plain text never goes to a host that can read it and is not a named recipient. This covers Spaces, whose hosts can read what they store (E6) |
 | V9 | File names, content identifiers and counts are private too. A request that reveals one is a disclosure |
 | V10 | A public copy says what it is: Green Goods reviewed work, with its source and review named. It never says verified impact, certified or independent |
 | V11 | A record read from AT Protocol grants no role and no approval, and changes no local record |
@@ -262,17 +289,18 @@ of account linking from publishing permission, and its first slice.
 | # | Conflict | Handling |
 |---|---|---|
 | K1 | The Certified spec publishes only what a confirmed onchain approval proves. A local garden may have no chain (D31, D38), so its approved work could never qualify | OP11: a second, separately labelled source kind, after the first path is proved |
-| K2 | The Certified topology publishes through the hosted Agent. Local builds make no calls to Green Goods' hosted services (D44) | OP12: the steward's own sign-in sends a local garden's release, with D44's list amended to name it |
+| K2 | The Certified topology publishes through the hosted Agent. Local builds make no calls to Green Goods' hosted services (D44) | OP12: the steward's own sign-in sends a local garden's release. D44, step C7 and gate E30 carry the same closed list of network uses, so all three are amended together |
 | K3 | The Certified flow asks the steward to preview each report. The local hub also needs the author's approval for a public release (D17, C6) | OP13: the stricter rule covers records that began on a device. Gate D8 decides the hosted flow |
 | K4 | The ontology's `audience` has private, team and public. The local hub has four audiences: local, community, partner community and public. A record shared with one garden has no valid value, and "team" means the Green Goods team, which must never be a default reader | OP9 |
 | K5 | The definitions of `garden` and `work` describe onchain things. Local gardens and work reports use the same words (D33), and how they map is still open (O16) | OP10 |
 | K6 | The ontology workflow removes a declared term when its code arrives. Records pinned to the old `ref` would lose their meaning | OP3 and OP4 |
-| K7 | The alignment note still proposes `memory:Question` and draft mappings for Source and Claim. `question`, `source`, `knowledge-claim` and `evidence` have since become canonical declared terms | The local hub's S2 uses the declared ids. Keep `memory:` only for words with no declared term |
+| K7 | The alignment note still proposes `memory:Question` and draft mappings for Source and Claim. `question`, `source`, `knowledge-claim` and `evidence` have since become canonical declared terms | The local hub's S2 compares definitions first, then uses the declared ids for `knowledge-claim` and `evidence` where they match. Two words only look the same. The ontology's `source` says where a fact comes from, while the local hub's Source is a knowledge item such as an article, so it stays mapped to the Commons draft. The ontology's `question` is a team's own, while a garden's questions stay `memory:Question` |
 | K8 | The profile is called the Grove application profile. Grove is now only the extension (D32), while the app and the Hub need the same pack | Rename it when that note is next edited |
 | K9 | The ontology's `bkc` vocabulary is the Bioregional Knowledge Commons ontology. The profile's Commons draft is a different document by another group | Never use a `bkc` match as a Commons mapping. Each gets its own entry and version |
 | K10 | The local hub's dependency list called Spaces an August alpha. It went live on 1 December 2026 (E6) | Corrected by step T1. The conclusion holds: it still gives no confidentiality from hosts |
 | K11 | The Certified spec's candidate was lexicon v1.5.1. The current release is v2.1.0 (E11) | Corrected by step T1, under OP7. No mapping changed. Gate D1 still needs a test against the deployed service |
 | K12 | Publishing approved work creates what Hypercerts calls a hypercert. In Green Goods that word means an onchain certificate (E10) | OP16 |
+| K13 | The local hub also recommends writing approved work as a claim in the shape Regen Network's engine uses (R20, R21), and leaves its form open (O21). That is a second outward form of the same record | Both are separate projections of one approved record, each with its own approval. Neither is an `impact-claim`. O21 stays with the local hub's owner |
 
 ## 5. Decision log
 
@@ -284,7 +312,7 @@ and OP12 shape the most work.
 | # | Decision | Options | Recommendation and reason |
 |---|---|---|---|
 | OP1 | What a pack is | (a) The manifest, extended. (b) A new folder of files | (a). One file already carries what a device needs, and one generator and gate already protect it |
-| OP2 | When the version moves | (a) On every merged content change. (b) At a separate release cut | (a). One version then always means one content, and nobody has to remember a cut. The cost is a version line in each ontology pull request |
+| OP2 | When the version moves | (a) On every merged content change. (b) At a separate release cut | (a). The version then follows the content, with the digest settling any clash, and nobody has to remember a cut. The cost is a version line in each ontology pull request |
 | OP3 | How a record names a term | (a) `id` plus pack version and digest. (b) `ref` | (a). `ref` changes when code arrives |
 | OP4 | What happens to a removed term | (a) Retire it in the pack and name its replacement. (b) Delete it, as today | (a). Offline devices and old records outlive the deletion |
 | OP5 | How a newer pack arrives | (a) With the app update; add carried packs only on evidence. (b) Both from the start. (c) A separate download | (a). It adds no network call and no new key. (c) conflicts with D44 |
@@ -320,6 +348,6 @@ The [evaluation plan](eval.md) holds the test strategy and acceptance checks. Th
 | Risk | Mitigation |
 |---|---|
 | A pack value is mistaken for permission to publish | Code keeps its own list, the stricter rule wins, and a test tries to widen it through a pack |
-| The version becomes a chore and gets bumped without thought | The gate computes the smallest allowed change and names what moved |
-| Outside schemas move again before publication starts | Each match names the version it was read at; step T7 checks fixtures against that version |
+| The version becomes a chore and gets bumped without thought | The gate computes the smallest allowed change and names what moved (AC-1) |
+| Outside schemas move again before publication starts | Each match names the version it was read at; step T8 checks fixtures against that version |
 | Readers take a public work record for verified impact | V10 and OP16, with the wording tested on people before a pilot |
