@@ -2,14 +2,14 @@
 
 **Feature Slug**: `story-template-and-consent`
 **Stage**: `ideas`
-**Status**: `IDEA: waiting for the maintainer's decisions`
+**Status**: `IDEA: decisions made, not started`
 **Created**: `2026-12-19`
 **Last Updated**: `2026-12-19`
 
 ## Decision Log
 
-The open decisions, D1 to D18, live in the [spec](spec.md#5-decision-log) with options and
-recommendations. Record each answer there, with its date. Nothing has been decided yet.
+D1 to D18 live in the [spec](spec.md#5-decision-log). The maintainer decided all of them on 19 December
+2026, taking each recommendation. Record any later change there, with its date.
 
 ## Research / Plan Gate
 
@@ -17,12 +17,13 @@ recommendations. Record each answer there, with its date. Nothing has been decid
 - [x] Pattern to mirror: the relationship record, whose value lists are public terms and whose values
       are private fields
 - [x] Human judgment points and out-of-scope items are listed
-- [ ] The maintainer answers D1 to D4 and D13, which step 1 needs
+- [x] The maintainer answered D1 to D18 (19 December 2026)
 - [ ] The hub moves to `active`, with a Linear issue for each public step
 
 ## Steps
 
-Each step is one session. "Public" lands in this repository; "private" does not.
+Each step is one session. "Public" lands in this repository; "private" does not. "Needs" lists the
+earlier steps and the decisions each step follows.
 
 | Step | Where | Needs | Before | After | Proof |
 |---|---|---|---|---|---|

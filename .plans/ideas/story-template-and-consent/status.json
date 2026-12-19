@@ -38,7 +38,7 @@
     "depends_on_features": []
   },
   "notes": [
-    "Planning only: decisions D1 to D18 in spec.md are open, and nothing has been built.",
+    "Planning only: the maintainer accepted decisions D1 to D18 in spec.md on 2026-12-19, and nothing has been built.",
     "Follows decision D21 of the closed ontology-knowledge-graph hub.",
     "Steps 2, 3, 4, 6 and 7 land outside this repository and have no lane here; plan.todo.md tracks them.",
     "No private record, name or path belongs in this hub."

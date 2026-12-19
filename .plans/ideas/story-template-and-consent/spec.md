@@ -5,8 +5,8 @@
 Green Goods gets a small vocabulary for consent to appear in a story, and a template for the story
 itself. Four declared terms and two relation kinds go into the public ontology. The consents and the
 stories stay in the private knowledge graph, where its checker compares them. Nothing here is built
-yet. Every decision in the [decision log](#5-decision-log) is open and carries a recommendation; the
-rest of this spec is written as if the recommendations were accepted.
+yet. The maintainer accepted all 18 recommendations in the [decision log](#5-decision-log) on 19
+December 2026, and the rest of this spec follows them.
 
 ## Users
 
@@ -277,9 +277,11 @@ to clear the history as well is part of D10.
 
 ## 5. Decision log
 
-All of these are open. "Blocks" names the first step in the [plan](plan.todo.md) that needs the answer.
+The maintainer decided D1 to D18 on 19 December 2026, taking the recommended option each time. The
+options stay here so a later change can see what was turned down. "First used in" names the step in the
+[plan](plan.todo.md) that first relies on the decision.
 
-| # | Decision | Options | Recommendation | Blocks |
+| # | Decision | Options | Decided | First used in |
 |---|---|---|---|---|
 | D1 | What the consent term is called | (a) `story-consent`. (b) `consent`. (c) No record type, only fields on a story | **(a)**. The product already has processing and publication consent in code, so a bare `consent` would mean three things. Fields on a story would put private facts in a public record | Step 1 |
 | D2 | Who a person can agree to share with | (a) Reuse `audience` as it is. (b) Add a value such as `partners` for "funders, but not the internet". (c) A separate list | **(a)**. A new value would touch the meaning of every record that uses `audience`. Someone who says "funders only" is recorded as `team`, which is stricter, and their story waits. Reopen this the first time it happens | Step 1 |
@@ -287,7 +289,7 @@ All of these are open. "Blocks" names the first step in the [plan](plan.todo.md)
 | D4 | How far one consent reaches | (a) The stories it names, including shorter versions and translations. (b) Any Green Goods story for a set time. (c) Any use | **(a)**. A person can picture one story, and the checker can compare a named story | Step 1 |
 | D5 | Anyone under 18 | (a) Not identifiable in any story: no photo, voice, name or quote. (b) Allowed with a parent's or guardian's consent. (c) Quotes only, anonymous, with a guardian's consent | **(a)** for the first year. It limits stories in the education domain most; show the work, the place or adults instead. (b) needs a second person on each record and qualified advice for each country | Step 2 |
 | D6 | Group photos, and who can say yes | (a) Each recognizable person says yes for themselves, or is cropped or blurred. (b) A steward says yes for the garden | **(a)**. A steward may ask and write down the answer, but cannot give it. An organization can consent only to its own words and name | Step 2 |
-| D7 | Photos inside the private graph | (a) Keep refusing every embedded image and let a story name a photo in words. (b) Allow an image with a consent id beside it | **(a)**. An image copied into generated pages is hard to take back. The refusal's message changes, since its reason will be gone. Choose (b) if seeing photos in the explorer was the point of lifting the ban | Step 3 |
+| D7 | Photos inside the private graph | (a) Keep refusing every embedded image and let a story name a photo in words. (b) Allow an image with a consent id beside it | **(a)**. An image copied into generated pages is hard to take back. The refusal's message changes, since its reason will be gone. Reopen this if the team needs to see photos in the explorer | Step 3 |
 | D8 | Where a published story with people in it lives | (a) Channels where Green Goods can delete a post or replace a file. (b) This repository's website or docs. (c) A new deletable store that the website reads | **(a)** for the first story. (b) breaks P1. (c) is the better long-term home and needs its own plan | Step 6 |
 | D9 | The reuse answer when nobody has asked | (a) `permission-required`. (b) `unknown`. (c) `permitted` under a Creative Commons license | **(a)** for anything with a person in it. `unknown` is fine in a draft and is treated as `permission-required`. `permitted` needs a direct yes and a named license; which license is not settled here | Step 2 |
 | D10 | How fast a withdrawal takes effect, and how far back it reaches | (a) No new use the same day, taken down within 7 days, current private record cleaned. (b) The 30 days the privacy page gives for deletion requests. (c) Option (a), and also clear the private history | **(a)**, with (c) when the person asks for it. Seven days sits inside the public promise of 30. Clearing history rewrites the folder's past, so each case stays the maintainer's call | Step 4 |
@@ -296,7 +298,7 @@ All of these are open. "Blocks" names the first step in the [plan](plan.todo.md)
 | D13 | Attribution values | (a) `by-name`, `by-role`, `anonymous`. (b) Also first name only. (c) Free text | **(a)**. The credit line already holds a first name or a nickname when that is what the person wants | Step 1 |
 | D14 | Where the wording of the ask lives, and in which languages | (a) A public steward guide page, with the ask in English, Spanish and Portuguese, each read by a speaker. (b) The private graph's guide only. (c) The brand voice page | **(a)** for the ask, plus a short rule section in brand voice for writers. Stewards cannot read the private guide. Other languages are asked aloud, and `asked_in` records which | Step 5a |
 | D15 | Legal review of the ask, and the privacy page | (a) Before the first public story with a person in it: a qualified read of the ask, and a short story section on the public privacy page. (b) After the first story. (c) Not needed | **(a)**. This plan is not legal advice, and no country's law was checked for it. The pilot's country decides what the reader must know | Step 5b |
-| D16 | Pointing at the Commons draft from the ontology | (a) Keep the same reuse ids and wait until the draft is ratified. (b) Declare the draft as an outside vocabulary now | **(a)**. The draft calls its vocabularies provisional. The same ids cost nothing now and make the later match exact. The existing `bkc` entry is a different project and must not be used for this | None |
+| D16 | Pointing at the Commons draft from the ontology | (a) Keep the same reuse ids and wait until the draft is ratified. (b) Declare the draft as an outside vocabulary now | **(a)**. The draft calls its vocabularies provisional. The same ids cost nothing now and make the later match exact. The existing `bkc` entry is a different project and must not be used for this | No step |
 | D17 | Material already published | (a) One private pass over the current brief, decks and posts: list each recognizable person, then ask, credit or replace. (b) Apply the rules to new stories only | **(a)**, once the first story works. Otherwise the oldest material is the least protected | Step 7 |
 | D18 | What the ask says about AI tools | (a) One plain sentence: Green Goods may use AI tools to write down, translate and draft from what you tell us. (b) Say nothing | **(a)**. A person who sends a voice note would want to know. The sentence must be true of how the story was made | Step 5a |
 
@@ -363,8 +365,11 @@ The [plan](plan.todo.md#steps) holds each step's before, after and proof, one se
 
 ## Human Judgment Points
 
-- The maintainer approves every term's wording, as for every declared term.
-- D5, D10 and D15 affect real people directly and should be answered by a person, not by default.
+- The maintainer approves every term's wording in step 1, as for every declared term. Accepting D1 to
+  D18 settled the names and values, not the final definitions.
+- Still to settle: who gives the ask its qualified read, for which country (D15), and which license
+  `permitted` may name (D9). `permitted` is not used until that license is chosen.
+- Clearing the private history after a withdrawal stays a case-by-case call (D10).
 - Protected surfaces: the public ontology (a proposed term reaches the agent manifest), the rule that
   keeps private names out of shared records (step 3 narrows it), and the public privacy page.
 
