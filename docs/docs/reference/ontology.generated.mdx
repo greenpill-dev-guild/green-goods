@@ -10,7 +10,7 @@ generator: scripts/quality/check-ontology.mjs
 generated_from:
   - packages/shared/src/ontology/green-goods-ontology.json
   - packages/shared/src/ontology/green-goods-projections.json
-source_digest: "sha256:f0da2846484d19fe802dc8cd92c7f497dc475db740deab4c083c50d109b2fdf8"
+source_digest: "sha256:4f1d80d8d7d8732c8161dfd3c354ee28f72916da8872237bce210fcc7585ae0b"
 source_of_truth:
   - packages/shared/src/ontology/green-goods-ontology.json
   - packages/shared/src/ontology/green-goods-projections.json
@@ -105,7 +105,7 @@ Terms the team defines with no code behind them. Each names its family, the lens
 | Term | Family | Status | Owner | Lenses | Audience | Definition | Outside matches |
 |---|---|---|---|---|---|---|---|
 | <TermAnchor id="lens" />**Lens** | concepts | canonical | Product | Product · Research · Growth · Community · Marketing | Team | One of the five team views the ontology is read through: Product, Research, Growth, Community and Marketing. A lens says who is asking; it never splits a term in two. |  |
-| <TermAnchor id="audience" />**Audience** | concepts | canonical | Product | Product · Research · Growth · Community · Marketing | Team | Who a record may be shared with, and who a term is written for: only the person who keeps it, the Green Goods team, or anyone. Audience is separate from how far a record has been reviewed. |  |
+| <TermAnchor id="audience" />**Audience** | concepts | canonical | Product | Product · Research · Growth · Community · Marketing | Team | Who a record may be shared with, and who a term is written for: only the person who keeps it, the Green Goods team, the members of one garden, the partners named for that record, or anyone. The team, the garden and the partners are separate groups: sharing with one does not share with the others. Audience is separate from how far a record has been reviewed. |  |
 | <TermAnchor id="layer" />**Layer** | concepts | canonical | Research | Research · Product | Public | Where a record lives and travels: on the community's devices, over a shared protocol, or on a public chain. It says nothing about who may read the record. |  |
 | <TermAnchor id="garden-member" />**Garden member** | actors | canonical | Community | Community · Product | Public | Anyone holding any of the six roles in a garden. |  |
 | <TermAnchor id="app-member-roles" />**My garden roles** | actors | canonical | Product | Product | Team | The four roles that make a garden one of a person's own gardens in the app: owner, steward, evaluator and gardener. Narrower than garden member: funders and community members hold roles but do not get the garden in their own list. |  |
@@ -157,7 +157,7 @@ Terms the team defines with no code behind them. Each names its family, the lens
 ### Value lists
 
 - **Lens**: Product, Research, Growth, Community, Marketing
-- **Audience**: Private, Team, Public
+- **Audience**: Private, Team, Public, Garden, Partner
 - **Layer**: Community devices, Shared protocol, Public chain
 - **Relationship stage**: Not in touch yet, Reached out, In conversation, Exploring together, Working together, Paused, Ended
 - **Closeness**: Knows of us, Acquaintance, Trusted, Close
