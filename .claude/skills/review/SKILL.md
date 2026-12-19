@@ -1,8 +1,8 @@
 ---
 name: review
 description: Review a change for regressions, unfinished requirements, and readiness in one pass, ending in a verdict. Use when asked to review a PR, branch, working copy, package, or files, or asked "any regressions?", "remaining gaps?", or "is this ready / production quality?".
-argument-hint: "[package|PR#|file ...] [--fix] [--scope cross-package|design-system]"
 user-invocable: true
+argument-hint: "[package|PR#|file ...] [--fix] [--scope cross-package|design-system]"
 ---
 
 # Review
@@ -51,7 +51,29 @@ Structural lenses fire on a signal in the diff, never as ritual:
 - **Critical surface** (`## checks` **Criticality**): read every touched line and apply the lens **Critical lenses** names for it (default: security for auth, money, and deploy code; failure handling for mutations and queues).
 - **Excess proof**: when tests change, name the distinct failure each test catches and check that its assertion sits at the owning layer, within **Test budget** (default: none). Reject tests that assert only what their own mocks supply, and repeats across layers with no distinct failure. Keep independent composition, recovery, interaction, and critical cleanup proof. Accept a test deletion only with surviving proof of the same failure or verified absence of callers; counts and line ratios alone never justify one.
 
-For a large or critical diff that warrants an adversarial deep pass, use **Deep pass** (default: do it by hand) and say so.
+For a large or critical diff, and for heuristic or parsing code of any size, run the deep pass below before the first push, and say that you did.
+
+## Deep pass
+
+The author of a change is its weakest reviewer. A deep pass is a second reader that has not seen the reasoning behind the diff, and it runs when the diff is over 800 changed lines, touches a critical surface (`## checks` **Criticality**), or changes code that guesses: matchers, classifiers, extractors, parsers and validators.
+
+Engine, in this order: **Deep pass** (default: the host's own reviewer, `/code-review` in Claude Code or `codex review` in Codex; where the host has none, a subagent). On a critical surface, add a reviewer from another model family when one is at hand: two readers that fail differently catch more than two passes by one.
+
+Give the reviewer this brief and nothing about your own conclusions:
+- **Where**: the worktree path, the base, and the pinned head SHA (`git diff <base>...<sha>`). For a working-copy review no SHA holds the change: say so, and give `git diff <base>` in that worktree plus the untracked files by name, so the reader sees the uncommitted edits too.
+- **Limits**: read-only. It may run the non-mutating checks you name. It does not edit, commit or post.
+- **Task**: try to break the change. Report findings in this skill's finding format, most severe first, within the word limit you set.
+- **Hand-back**: a verdict, the findings, what it checked and found fine, and what it could not verify.
+
+For code that guesses, the reviewer attacks the guess, and each finding arrives as a failing test where a test can express it:
+- negation ("not looking for investors") and hedged statements;
+- common words read as entities: a country, a funder, a person's name;
+- the same text in another language, or two languages mixed;
+- look-alike characters, narrow no-break spaces, trailing whitespace, filenames with spaces;
+- empty, one-character and oversized input;
+- a slow or failing dependency: timeouts, retries, partial results.
+
+Its findings are claims, not orders. A reviewer asked to find problems always finds something, so confirm each against the code before acting and drop what does not hold. One deep pass per head; run another only after a fix that changed behavior.
 
 **Safety facts** (cross-package and critical reviews): pick the one or two invariants whose failure would invalidate the change. Report each as Fact, Consumers, Proof level, and Evidence and limit. Proof levels, by what was actually obtained: `REFERENCED` (claimed by source or docs), `PATH_TRACED` (call or data path followed), `DEPENDENCY_WALKED` (direct consumers checked), `EXECUTED` (targeted check passed), `LIVE_OBSERVED` (runtime or rendered surface seen). Levels describe, they are not a ladder to climb: use the level the intent requires, never promote a fact on indirect evidence, and turn a missing required proof into a finding, gap, or blocker.
 

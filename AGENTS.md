@@ -122,7 +122,13 @@ An answer, audit, or review request does not authorize edits. For ambiguous or m
 investigate read-only, present numbered findings, obtain explicit scope lock, then implement
 only the accepted work. Continue authorized work until its completion criteria and checks are met;
 return unresolved product decisions or scope expansion to the user. Implementation permission
-does not imply permission to deploy, broadcast, merge, publish, or change branches.
+does not imply permission to deploy, broadcast, publish, or change branches. Merging is the one
+exception: a pull request into `develop`, for work a person asked for, merges without further
+authorization once its tier's proof holds on the current head, the reviews are in and every review
+thread is answered ([adapter](.agents/adapter.md), `## ship`, Merge). That merge deploys the
+production Agent, so say so before merging. Three things still wait for the owner: a merge into
+`main` or a release branch, a pull request that changes `.agents/merge-policy.json` or
+`.agents/policy.json`, and a pull request an unattended run opened.
 
 Use merge commits by default for authorized PR merges into `develop` and `main`, including
 promotions from `develop` to `main`. Squash only when documented repository policy calls for it or
