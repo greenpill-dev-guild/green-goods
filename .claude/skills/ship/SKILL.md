@@ -97,6 +97,8 @@ A pull request is not ready while a review thread is unanswered. Wait for the re
 
 The review of an earlier head stands for what it covered. Ask for a second look, the way **Reviewers** names, only when a fix changed behavior beyond the finding, and at most twice.
 
+When the threads are settled, record the proof each of the **Review-gated checks** waits for, on the final head and in the way the adapter names. Do it last: a fix pushed afterwards moves the head and the proof with it.
+
 ## 8. Merge, then close out
 
 Into the integration branch, merge only when all three hold at the current head: the required checks are green, **Review-gated checks** included now that step 7 has supplied their proof, the expected reviews are in, and every thread is resolved. Then turn on auto-merge when the change's tier allows it (`gh pr merge <number> --auto` with the **Merge** method; default: the one the merge policy names), or merge directly where GitHub has no auto-merge, as on a private repository on a free plan. Then confirm it: the PR reads `MERGED` and its merge commit is on the base (`gh pr view <number> --json state,mergeCommit`, then fetch and check the base contains that commit). A reported merge is not proof.
