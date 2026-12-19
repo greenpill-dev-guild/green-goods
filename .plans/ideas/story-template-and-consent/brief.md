@@ -11,8 +11,8 @@ Storytelling is one of the year's three priorities, beside pilots and funding. T
 from people in gardens: what they said, how they sounded, what they look like at work. Green Goods
 has no agreed way to ask for that, record the answer, or act when someone changes their mind.
 
-Today a refusal stands in for a rule. The private knowledge graph's checker rejects every embedded
-image with the message "no photos of people until the consent vocabulary exists". The closed ontology
+Today a refusal stands in for a rule. The private knowledge graph's checker rejects embedded
+images with the message "no photos of people until the consent vocabulary exists". The closed ontology
 hub left the vocabulary to this plan (its D21 and P8). The Regen Knowledge Commons draft schema also
 asks two things our ontology has no words for: whether material may be reused, and how to credit it.
 

@@ -22,13 +22,13 @@ repository; the hub records only that they passed, never a private detail.
 | AC-5 | Story and consent | The cases below, for E6, E17 and E18 | outside | |
 | AC-6 | Names | The name cases below, for E8 | outside | |
 | AC-7 | Reuse, flags and media | E7, E9, E10, E11 and E13 each refuse their bad fixture and pass their twin, including a retired story with no sources, a `public` draft, and each embed form | outside | |
-| AC-8 | Team copy | No consent record, consent id or title, `given-by` target id, or `sources` appears in the team copy or the team page, and a consent id typed into a shared record fails (E12). A `by-name` story passes with the person's agreed name and credit line in its text | outside | |
+| AC-8 | Team copy | No consent record, consent id or title, `given-by` target id, or `sources` appears in the team copy or the team page, and a consent id typed into a shared record's text, title or `source` fails (E12). A `by-name` story passes with the person's agreed name and credit line in its text | outside | |
 | AC-9 | Public wording | The ask says what, where, who sees it, how to be credited, the AI sentence, that no is fine, and how to take it back; three languages | `ui` | |
 | AC-10 | First story | Published after a qualified person read the ask (D15), with a consent in force for every `person` source, and after a person read it against the "Review only" column | outside | |
 | AC-11 | Withdrawal | On a copy: the checker fails the story at once; it passes only when the source, its labels and the name are gone; the team's reader and rebuilt pages drop the words the same day; the take-down fits D10 | outside | |
 | AC-12 | QA review | The pages follow P1 to P9 and hold no real person | `qa_pass_1` | |
 | AC-13 | Regression review | The ontology check and the live records pass on the merged manifest | `qa_pass_2` | |
-| AC-14 | Private views | A withdrawn consent shows as not in force, with its scope and reach, in the private reader and the private page (E19) | outside | |
+| AC-14 | Private views | A withdrawn consent shows as not in force, with its scope and reach, in the private reader, page and index (E19) | outside | |
 
 ### Story and consent cases (AC-5)
 
@@ -42,12 +42,15 @@ repository; the hub records only that they passed, never a private detail.
 | `shared_with: team` behind a `public` story | Fails |
 | `shared_with: team` behind a `team` story | Passes |
 | Two people, one consent withdrawn | Fails, naming that source only |
-| `uses` or `consent` on a source that is not a `person` | Fails |
-| A team or public story with a quote and no `sources` | Fails |
+| A story with no `sources` that is not retired, private drafts included | Fails |
 | A source whose `kind` is misspelled, or a repeated `ref` | Fails |
 | A `person` source with no `uses` | Fails |
 | The source is removed but its label is still in the text | Fails |
 | The source and labels are removed but "In their words" still holds text | Fails |
+| Two people are quoted; one withdraws, and only their source and labels are removed | Fails on the paragraph with no label |
+| A quote carries the label of a source whose `uses` is `photo` only | Fails |
+| An editor's note in square brackets, such as `[the harvest]` | Passes |
+| `uses` or `consent` on a source that is not a `person`, or a source with no `observed_on` | Fails |
 | A story told only from `record` sources, with "In their words" set to "None" | Passes with no consent |
 | An older manifest without `story-consent`, and today's records | Passes as it does now |
 
@@ -62,6 +65,8 @@ repository; the hub records only that they passed, never a private detail.
 | A private organization with a consent of its own that includes `name` | Passes in that story only |
 | A person with a public record and no consent for this story | Passes |
 | A person with a public record who answered `anonymous` or `by-role` for this story, or withdrew | Fails |
+| The same person is linked from the story but not named in its text | Fails |
+| A person who withdrew, then gave a new consent that includes `name` | Passes under the new consent |
 
 ## Test Strategy
 
