@@ -85,4 +85,11 @@ Two independent reviews re-read this note against code on develop at `3ee6594ef`
 - **Existing passkeys.** What code and platform rules settle, and what remains to test, is in the [passkey pass](collaboration-passkey-spike.md#what-is-already-settled).
 - **Phone storage.** Safari removes a site's script-written storage [after seven days of use without a visit](https://webkit.org/blog/10218/full-third-party-cookie-blocking-and-more/); Home Screen web apps are counted separately. WebKit grants [persistent storage](https://webkit.org/blog/14403/updates-to-storage-policy/) by heuristics such as being opened as a Home Screen app. The hub had not named this risk; C0b tests it.
 - **Yjs providers.** `y-indexeddb` stores plaintext and `y-webrtc`'s password protects signalling only. Yjs cannot attribute an update to a writer.
-- **Not re-checked.** Three claims above were not verified again: the 9 November Linked Web Storage draft, the 6 November ATProto Spaces update, and the EOA-only Certified link schema.
+- **Not re-checked.** Three claims above were not verified again on 14 November: the 9 November Linked Web Storage draft, the 6 November ATProto Spaces update, and the EOA-only Certified link schema. The last two were checked on 19 December, below.
+
+## 19 December check: ATProto Spaces and the Certified link schema
+
+- **Spaces is live.** It left alpha and [entered public beta on 1 December 2026](https://atproto.com/blog/the-spaces-public-beta-is-now-live). The conclusion above holds: [the proposal](https://github.com/bluesky-social/proposals/blob/main/0016-permissioned-data/README.md) says hosts and authorized apps can read the data, and leaves end-to-end encryption out of scope. atproto.com does not carry the full specification yet, so the proposal is the source.
+- **Authorship does not travel.** Data in a space is authenticated with a shared secret and not a signature. A decision stored there would need its own signature inside the payload to prove who made it.
+- **The Certified link schema is still EOA-only.** At [lexicon v2.1.0](https://github.com/hypercerts-org/hypercerts-lexicon/blob/v2.1.0/lexicons/app/certified/link/evm.json) its one proof type is an EIP-712 signature from an ordinary wallet. The schema leaves room for other proof types and defines none.
+- **Still not re-checked:** the Linked Web Storage draft date.

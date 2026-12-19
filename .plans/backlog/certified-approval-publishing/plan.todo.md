@@ -20,7 +20,7 @@ external account, provider record, or live publishing policy is changed by the p
 | Preview each report before enabling standing automation | Proposed rollout default; bounds initial attribution/privacy/correction risk |
 | Use an existing CGS repository/project | Proposed; provisioning and custody migration add an independent operational problem |
 | Read canonical EAS sources; keep existing approval mutation paths intact | Proposed; client completion events cannot cover all confirmed decisions |
-| Keep the candidate schema at v1.5.1 until conformance evidence selects a pin | Research baseline, not dependency-install authorization |
+| Use v2.1.0 as the candidate schema until conformance evidence selects a pin | Accepted 19 December 2026, replacing v1.5.1. Research baseline, not dependency-install authorization |
 
 ## Requirements coverage
 

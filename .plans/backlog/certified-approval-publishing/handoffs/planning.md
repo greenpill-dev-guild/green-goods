@@ -17,7 +17,8 @@ certificates; they do not expand the first Certified linking/approval slice.
 The current-code baseline is `b9176994beddb74c1f32240a1829a7e2c3805896`; the prior July documents
 were reconciled with the current documentation layout in merge commit `db802d655`.
 The full architecture distinguishes repository observations, proposed designs and unverified
-provider capabilities. Candidate lexicons are v1.5.1. No partner has approved the topology, and no
+provider capabilities. Candidate lexicons are v1.5.1 at this
+checkpoint; the plan moved to v2.1.0 on 2026-12-19. No partner has approved the topology, and no
 live account, grant or external report was created during planning.
 
 ## Next step

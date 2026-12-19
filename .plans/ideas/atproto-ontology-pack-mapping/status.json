@@ -1,0 +1,163 @@
+{
+  "version": 2,
+  "feature": {
+    "slug": "atproto-ontology-pack-mapping",
+    "title": "AT Protocol and ontology-pack mapping",
+    "kind": "feature",
+    "stage": "ideas"
+  },
+  "workflow": {
+    "overall_status": "idea",
+    "priority": "p2",
+    "created_at": "2026-12-19T00:00:00.000Z",
+    "updated_at": "2026-12-19T10:43:46.000Z"
+  },
+  "links": {
+    "brief": "brief.md",
+    "spec": "spec.md",
+    "plan": "plan.todo.md",
+    "eval": "eval.md"
+  },
+  "linear": {
+    "parentIssue": "PRD-1782",
+    "project": null,
+    "initiative": null,
+    "syncDirection": "plans_to_linear_visibility",
+    "lastSyncedAt": null,
+    "lanes": {},
+    "laneSyncMode": "parent_only",
+    "stateSyncMode": "preserve_existing"
+  },
+  "taxonomy": {
+    "initiative": "agent-platform",
+    "tracks": ["shared"],
+    "work_types": ["research"],
+    "surfaces": ["packages/shared"],
+    "depends_on_features": ["green-goods-local", "certified-approval-publishing"]
+  },
+  "notes": [
+    "Research and planning only. It changes no ontology file, code, lexicon, account or publication.",
+    "The pack is the existing agent manifest with a content version; no second artifact is proposed.",
+    "The maintainer accepted OP1 to OP18 on 2026-12-19. Acceptance sets the direction and authorizes no step.",
+    "Lanes stay n/a while this is an idea. Expected on promotion: state_api for the gate, pack and public copy, then both QA passes; ui only for the unknown-word message; no contracts."
+  ],
+  "lanes": {
+    "ui": {
+      "owner": "claude",
+      "status": "n/a",
+      "branch": null,
+      "depends_on": ["state_api"],
+      "handoff": "handoffs/claude-ui.md",
+      "tdd": {
+        "mode": "not_applicable",
+        "status": "pending",
+        "red": {
+          "command": "",
+          "evidence": ""
+        },
+        "green": {
+          "command": "",
+          "evidence": ""
+        },
+        "note": "Research and planning only; no behavior changes until the hub is promoted."
+      },
+      "skill_tags": ["ui"]
+    },
+    "state_api": {
+      "owner": "codex",
+      "status": "n/a",
+      "branch": null,
+      "depends_on": [],
+      "handoff": "handoffs/codex-state-api.md",
+      "tdd": {
+        "mode": "not_applicable",
+        "status": "pending",
+        "red": {
+          "command": "",
+          "evidence": ""
+        },
+        "green": {
+          "command": "",
+          "evidence": ""
+        },
+        "note": "Research and planning only; no behavior changes until the hub is promoted."
+      },
+      "skill_tags": ["data-layer", "ontology"]
+    },
+    "contracts": {
+      "owner": "codex",
+      "status": "n/a",
+      "branch": null,
+      "depends_on": [],
+      "handoff": "handoffs/codex-contracts.md",
+      "tdd": {
+        "mode": "not_applicable",
+        "status": "pending",
+        "red": {
+          "command": "",
+          "evidence": ""
+        },
+        "green": {
+          "command": "",
+          "evidence": ""
+        },
+        "note": "No contract change is planned."
+      },
+      "skill_tags": ["contracts"]
+    },
+    "qa_pass_1": {
+      "owner": "claude",
+      "status": "n/a",
+      "branch": null,
+      "depends_on": ["ui", "state_api", "contracts"],
+      "handoff": "handoffs/claude-qa-pass-1.md",
+      "ready_when_dependencies_met": true,
+      "manual_blocked": false,
+      "skill_tags": ["testing", "review"]
+    },
+    "qa_pass_2": {
+      "owner": "codex",
+      "status": "n/a",
+      "branch": null,
+      "depends_on": ["qa_pass_1"],
+      "handoff": "handoffs/codex-qa-pass-2.md",
+      "ready_when_dependencies_met": true,
+      "manual_blocked": false,
+      "skill_tags": ["testing", "review"]
+    }
+  },
+  "history": [
+    {
+      "timestamp": "2026-12-19T00:00:00.000Z",
+      "actor": "claude",
+      "lane": "system",
+      "status": "created",
+      "branch": null,
+      "note": "Created from primary-source research and the merged local-first and Certified plans. No decision is accepted."
+    },
+    {
+      "timestamp": "2026-12-19T10:15:49.000Z",
+      "actor": "claude",
+      "lane": "system",
+      "status": "decisions_accepted",
+      "branch": null,
+      "note": "The maintainer accepted all 18 recommendations, OP1 to OP18. The hub stays an idea; no step is authorized."
+    },
+    {
+      "timestamp": "2026-12-19T10:24:11.000Z",
+      "actor": "claude",
+      "lane": "system",
+      "status": "step_completed",
+      "branch": null,
+      "note": "T1: corrected the Spaces status in the local-first hub and moved the Certified candidate lexicon from v1.5.1 to v2.1.0. Documents only."
+    },
+    {
+      "timestamp": "2026-12-19T10:43:46.000Z",
+      "actor": "claude",
+      "lane": "system",
+      "status": "review_addressed",
+      "branch": null,
+      "note": "Tightened the pack's version, retirement and publication rules after the pull request's first review, and recorded PRD-1782 as the owning issue. No accepted decision changed."
+    }
+  ]
+}
