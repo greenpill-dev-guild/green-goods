@@ -2179,15 +2179,17 @@ test("the pack check fails each kind of change below its smallest raise and pass
   const repository = packRepository(t);
   const cases = [
     ["1.0.1", "pack.released_at, list order or formatting", (o) => { o.pack.released_at = "2027-02-01"; }],
+    ["1.0.1", "pack.released_at, list order or formatting", (o) => { o.declared_terms.reverse(); }],
     ["1.0.1", "verified_at", (o) => { o.meta.last_verified = "2027-01-02"; }],
     ["1.0.1", "term:story owner", (o) => { term(o, "story").owner = "product"; }],
-    ["1.0.1", "loop step needs season step assess roles persona:gardener does", (o) => { o.loop.steps[0].season_steps[0].roles[0].does = "lists needs"; }],
+    ["1.0.1", "loop step needs season step assess roles gardener does", (o) => { o.loop.steps[0].season_steps[0].roles[0].does = "lists needs"; }],
     ["1.0.1", "status:Approved/work guide", (_o, p) => { p.community_terms[0].guide = "/other"; }],
     ["1.1.0", "term:record added", (o) => { o.declared_terms.push({ ...term(o, "story"), id: "record", display: "Record" }); }],
     ["1.1.0", "value:audience/garden added", (o) => { term(o, "audience").members.push({ id: "garden", display: "Garden" }); }],
     ["1.1.0", "term:story semantic_status", (o) => { term(o, "story").semantic_status = "canonical"; }],
     ["1.1.0", "relation-kind:cites from garden added", (o) => { o.relation_kinds[0].from.push("garden"); }],
     ["2.0.0", "value:audience/spare removed", (o) => { term(o, "audience").members.pop(); }],
+    ["2.0.0", "term:audience members order", (o) => { term(o, "audience").members.reverse(); }],
     ["2.0.0", "term:story removed", (o) => { o.declared_terms = o.declared_terms.filter((entry) => entry.id !== "story"); }],
     ["2.0.0", "term:story canonical", (o) => { term(o, "story").display = "Account"; }],
     ["2.0.0", "term:story audience", (o) => { term(o, "story").audience = "team"; }],
@@ -2232,6 +2234,36 @@ test("a declared term that becomes an entity is a minor change only while it kee
   assert.equal(promote(), "minor");
   assert.equal(promote((promoted) => { delete promoted.members; }), "major");
   assert.equal(promote((promoted) => { delete promoted.audience; }), "major");
+
+  // The loop names a role by its ref, which changes when code arrives. The role does not.
+  const acting = structuredClone(before);
+  acting.loop.steps[0].season_steps[0].roles[0].ref = "declared:audience";
+  const acted = structuredClone(acting);
+  acted.loop.steps[0].season_steps[0].roles[0].ref = "entity:audience";
+  assert.equal(packRaise(acting, acted).level, "patch");
+});
+
+test("a field every reader could rely on is major to lose, even one whose edits are patches", () => {
+  const before = JSON.parse(renderAgentManifest(packOntology, packProjections));
+  for (const field of ["surfaces", "safe_claims", "aliases", "example"]) {
+    const after = structuredClone(before);
+    for (const entry of after.terms) delete entry[field];
+    const { level, changes } = packRaise(before, after);
+    assert.equal(level, "major", field);
+    assert.ok(changes.some((change) => change.label === `terms lost the field ${field}`), field);
+  }
+  const partly = structuredClone(before);
+  delete partly.terms[0].aliases;
+  assert.equal(packRaise(before, partly).level, "major");
+});
+
+test("two answers about one item count as the larger", () => {
+  const before = JSON.parse(renderAgentManifest(packOntology, packProjections));
+  const after = structuredClone(before);
+  after.terms[0].definition = "Another wording.";
+  const answers = ["same", "widened"].map((change) => ({ item: "term:garden", version: "1.0.1", change }));
+  assert.equal(packRaise(before, after, answers.slice(0, 1)).level, "patch");
+  assert.equal(packRaise(before, after, answers).level, "major");
 });
 
 test("an edited meaning needs its own new answer, and a widened one needs a major raise", (t) => {
@@ -2266,9 +2298,24 @@ test("an edited meaning needs its own new answer, and a widened one needs a majo
   repository.write("1.0.2", (o) => { o.entities[0].definition = "Second wording."; });
   assert.match(repository.check().errors.join("\n"), /term:garden.*has no new meaning_changes entry/);
   repository.write("1.0.2", answer("term:garden", "1.0.1", "narrowed"));
-  assert.match(repository.check().errors.join("\n"), /entry for term:garden names 1\.0\.1.*1\.0\.2/);
+  assert.match(repository.check().errors.join("\n"), /entry for term:garden names 1\.0\.1.*after 1\.0\.1.*1\.0\.2/);
   repository.write("1.0.2", (o) => { o.meaning_changes = [{ item: "term:garden", version: "1.0.2", change: "same" }]; });
   assert.match(repository.check().errors.join("\n"), /entry for term:garden at 1\.0\.1 is gone/);
+
+  // The list is not in the manifest, so an edit to it alone leaves the manifest as it was.
+  repository.reset();
+  repository.branch("rewritten-answer");
+  repository.commit("1.0.1", (o) => { o.meaning_changes = []; });
+  assert.match(repository.check().errors.join("\n"), /entry for term:garden at 1\.0\.1 is gone/);
+});
+
+test("a branch stacked on unmerged work keeps that work's answers", (t) => {
+  const repository = packRepository(t);
+  repository.branch("parent");
+  repository.commit("2.0.0", (o) => { o.entities[0].definition = "Any group that tends a place."; answer("term:garden", "2.0.0", "widened")(o); });
+  repository.git("checkout", "-q", "-b", "child");
+  repository.commit("2.0.1", (o) => { term(o, "story").owner = "product"; });
+  assert.deepEqual(repository.check().errors, []);
 });
 
 test("several commits at one new version pass before and after their merge commit", (t) => {
@@ -2294,6 +2341,17 @@ test("two pull requests at one version fail on develop until a raise measured fr
     assert.deepEqual(repository.check().errors, []);
     repository.merge("second", [version, secondEdit]);
     assert.match(repository.check().errors.join("\n"), new RegExp(`${version.replaceAll(".", "\\.")} already named different content`));
+    // CI runs on the pushed commit, which develop may already have moved past.
+    repository.commit("9.0.0");
+    repository.git("update-ref", "refs/remotes/origin/develop", "HEAD");
+    repository.git("checkout", "-q", "HEAD~1");
+    repository.reload();
+    const pushed = repository.check({ GITHUB_ACTIONS: "true", GITHUB_REF: "refs/heads/develop" });
+    assert.match(pushed.errors.join("\n"), /already named different content/);
+    repository.git("checkout", "-q", "develop");
+    repository.git("update-ref", "refs/heads/develop", "HEAD~1");
+    repository.git("update-ref", "refs/remotes/origin/develop", "HEAD");
+    repository.reset();
     // Unrelated work branched during the clash is not held up by it.
     repository.branch("unrelated");
     repository.git("commit", "-q", "--allow-empty", "-m", "unrelated");
@@ -2322,6 +2380,17 @@ test("two pull requests at one version fail on develop until a raise measured fr
   const firstWidened = clash(widen("garden"), (o) => { term(o, "story").owner = "product"; }, "2.0.0");
   firstWidened.write("2.0.1");
   assert.deepEqual(firstWidened.check().errors, []);
+
+  // Both gave the same answer about one item, so the list holds it once and the later edit has none.
+  const sameAnswer = clash(
+    (o) => { o.entities[0].definition = "Another wording."; answer("term:garden", "1.0.1", "same")(o); },
+    (o, p) => { p.human_concepts[0].not_confused_with = ["wallet", "park"]; o.meaning_changes = [{ item: "term:garden", version: "1.0.1", change: "same" }]; },
+    "1.0.1"
+  );
+  sameAnswer.write("1.0.2");
+  assert.match(sameAnswer.check().errors.join("\n"), /^\[pack-version\] term:garden not_confused_with.*has no new meaning_changes entry/);
+  sameAnswer.write("1.0.2", answer("term:garden", "1.0.2", "same"));
+  assert.deepEqual(sameAnswer.check().errors, []);
 });
 
 test("the pack check says what it could not measure, and only CI treats missing history as a fault", (t) => {

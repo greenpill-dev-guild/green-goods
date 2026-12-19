@@ -206,7 +206,7 @@ answer in a `meaning_changes` list: the item, the version, and whether the meani
 widened, narrowed or became different. The list lives in the sidecar only and never enters the
 manifest. An edited meaning field needs an entry that the pull request's base does not have, so an
 older answer about the same item never counts. The gate fails an edit without one, and counts widened
-or narrowed as major.
+or narrowed as major. Entries are never removed or rewritten.
 "Different" is refused, because a different meaning needs a new id (rule 1). The maintainer approves the entry with the edit.
 
 1. An id never moves to a different concept. A different concept gets a new id, and the old term is

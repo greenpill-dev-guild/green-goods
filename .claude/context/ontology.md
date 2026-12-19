@@ -68,13 +68,13 @@ raw bytes. `getOntologyPackVersion()` returns the `pack` fields.
 
 Every merged change to the manifest raises `pack.version` and updates `pack.released_at`, both in the
 sidecar. The gate compares the manifest with `develop`, names what moved and the smallest raise it
-allows, and fails a smaller one:
+allows, and fails a smaller one. It checks that `released_at` is a date, not that you moved it:
 
 | Raise | For |
 |---|---|
 | Patch | Examples, evidence, links, notes, maturity, safe claims, surfaces, owner, lenses, family, what a loop step says a role does, most labels, the order of most lists, and an edited meaning answered `same` |
 | Minor | Something new, a changed `semantic_status`, a first `publication` value, and a declared term that becomes an entity with its audience and values intact |
-| Major | Something removed, a renamed term, a changed audience, publication, role or match strength, a reordered value list or loop, an edited meaning answered `widened` or `narrowed`, and any field `PACK_RULES` in `check-ontology.mjs` does not size |
+| Major | Something removed, a field the manifest no longer carries, a renamed term, a changed audience, publication, role or match strength, a reordered value list or loop, an edited meaning answered `widened` or `narrowed`, and any field `PACK_RULES` in `check-ontology.mjs` does not size |
 
 Give a new manifest field its size in `PACK_RULES` in the same change.
 
@@ -89,7 +89,8 @@ one entry to `meaning_changes` in the sidecar, at the new pack version:
 `change` is `same`, `widened` or `narrowed`. A different meaning needs a new id, so the gate refuses
 it. Items read `term:<id>`, `value:<term id>/<value id>`, `status:<label>/<record>`,
 `integration:<id>`, `relation-kind:<id>` or `family:<id>`; the failure message prints the one it
-wants. The list only grows, never enters the manifest, and each entry is approved with its edit.
+wants. The list only grows, never enters the manifest, and each entry is approved with its edit. A
+branch stacked on unmerged work keeps that work's entries at the version they name.
 
 **Where it is measured.** Only states `develop` itself has had count, so a branch may hold several
 commits at its new version. The check needs the full history of `origin/develop`. Without it, a local
@@ -98,7 +99,8 @@ run or a docs deployment says it did not measure, and GitHub Actions fails.
 **Two pull requests at one version.** Both can pass and then clash, because `develop` does not re-test
 the second after the first merges. The gate then fails on `develop` until a follow-up pull request
 raises the version, and that raise covers everything that landed after the first of the two. Pull
-requests that leave the manifest alone are not held up.
+requests that leave the manifest alone are not held up. Nothing checks a promotion to `main` for a
+clash, so repair one on `develop` before releasing.
 
 ## Baseline discipline
 

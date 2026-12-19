@@ -2504,7 +2504,8 @@ const PACK_RULES = {
             ordered: true,
             fields: {
               display: "patch",
-              roles: { key: (role) => role.ref, fields: { does: "patch" }, added: "major" },
+              // The ref's kind changes when code arrives for a declared role; the id does not.
+              roles: { key: (role) => role.ref.replace(/^[^:]*:/, ""), fields: { ref: "patch", does: "patch" }, added: "major" },
             },
           },
         },
@@ -2556,11 +2557,27 @@ function compareList(before, after, rule, parent, label, changes) {
   }
 }
 
+// A reader relies on the fields a collection carries, so losing one is major even where an edit to it
+// is a patch. A field some entries never had may come and go with them.
+function compareFormat(before, after, changes) {
+  for (const collection of Object.keys(PACK_RULES).filter((field) => PACK_RULES[field].key)) {
+    const old = before[collection] ?? [];
+    const current = after[collection] ?? [];
+    if (old.length === 0 || current.length === 0) continue;
+    for (const field of new Set(old.flatMap((entry) => Object.keys(entry)))) {
+      const has = (entry) => Object.hasOwn(entry, field);
+      if (current.some(has) && (!old.every(has) || current.every(has))) continue;
+      changes.push({ label: `${collection} lost the field ${field}`, level: "major" });
+    }
+  }
+}
+
 // Every change between two manifests with its level, and the highest level among them.
 // `answers` are the meaning_changes entries recorded since the older one.
 export function packRaise(before, after, answers = []) {
   const changes = [];
   compareFields(before, after, PACK_RULES, "", changes);
+  compareFormat(before, after, changes);
   for (const change of changes.filter((entry) => entry.item)) {
     const given = answers.filter((answer) => answer.item === change.item);
     change.level = given.length > 0 && given.every((answer) => answer.change === "same") ? "patch" : "major";
@@ -2658,7 +2675,26 @@ export function checkPackVersion({ root, ontology, env = process.env }) {
   const manifest = JSON.parse(text);
   const { version } = manifest.pack;
   const baseText = git("show", `${base}:${AGENT_MANIFEST_PATH}`);
+  const baseManifest = baseText === null ? null : JSON.parse(baseText);
   const pushedToDevelop = env.GITHUB_REF === "refs/heads/develop";
+
+  // The answers are not in the manifest, so they are checked even when the manifest did not move.
+  const answers = ontology.meaning_changes;
+  const baseAnswers = answersAt(base);
+  const fresh = without(answers, baseAnswers);
+  for (const { item, version: recorded } of without(baseAnswers, answers)) {
+    result.errors.push(`[pack-version] the meaning_changes entry for ${item} at ${recorded} is gone; the list only grows`);
+  }
+  if (baseManifest?.pack) {
+    const since = baseManifest.pack.version;
+    for (const { item, version: recorded } of fresh) {
+      if (compareVersions(recorded, since) > 0 && compareVersions(recorded, version) <= 0) continue;
+      result.errors.push(
+        `[pack-version] the new meaning_changes entry for ${item} names ${recorded}; it must name a version after ${since}, up to this pack's ${version}`
+      );
+    }
+  }
+  if (result.errors.length > 0) return result;
 
   if (text === baseText) {
     if (!pushedToDevelop && head !== develop) {
@@ -2676,37 +2712,32 @@ export function checkPackVersion({ root, ontology, env = process.env }) {
     return result;
   }
 
-  const baseManifest = baseText === null ? null : JSON.parse(baseText);
   if (!baseManifest?.pack) {
     result.summary = `${version} is the first versioned pack`;
     return result;
   }
 
-  const answers = ontology.meaning_changes;
-  const baseAnswers = answersAt(base);
-  const fresh = without(answers, baseAnswers);
-  for (const { item, version: recorded } of without(baseAnswers, answers)) {
-    result.errors.push(`[pack-version] the meaning_changes entry for ${item} at ${recorded} is gone; the list only grows`);
-  }
-  for (const { item, version: recorded } of fresh) {
-    if (recorded !== version) {
-      result.errors.push(`[pack-version] the new meaning_changes entry for ${item} names ${recorded}, but this pack is ${version}`);
-    }
-  }
-  const edited = packRaise(baseManifest, manifest).changes.filter((change) => change.item);
-  for (const { item, label } of edited) {
-    if (fresh.some((answer) => answer.item === item)) continue;
+  const baseVersion = baseManifest.pack.version;
+  const first = [...versionedStates(develop)].findLast((state) => state.manifest.pack.version === baseVersion)
+    ?? { commit: base, manifest: baseManifest };
+  const answersSince = without(answers, answersAt(first.commit));
+  // This pull request's edits need their own answers; whatever landed earlier under the same
+  // version needs one given since the first state that held it.
+  const unanswered = (before, given) =>
+    packRaise(before, manifest).changes
+      .filter(({ item }) => item && !given.some((answer) => answer.item === item));
+  const missing = new Map(
+    [...unanswered(baseManifest, fresh), ...unanswered(first.manifest, answersSince)].map((change) => [change.label, change.item])
+  );
+  for (const [label, item] of missing) {
     result.errors.push(
       `[pack-version] ${label} changed, but ${item} has no new meaning_changes entry; record whether its meaning stayed the same, widened or narrowed`
     );
   }
-  // The size of an edited meaning is unknown until its answer is right.
+  // The size of an edited meaning is unknown until it has an answer.
   if (result.errors.length > 0) return result;
 
-  const baseVersion = baseManifest.pack.version;
-  const first = [...versionedStates(develop)].findLast((state) => state.manifest.pack.version === baseVersion)
-    ?? { commit: base, manifest: baseManifest };
-  const { level, changes } = packRaise(first.manifest, manifest, without(answers, answersAt(first.commit)));
+  const { level, changes } = packRaise(first.manifest, manifest, answersSince);
   const needed = level ?? "patch";
   const smallest = raiseVersion(baseVersion, needed);
   const moved = changes.filter((change) => change.level === needed).map((change) => change.label);
