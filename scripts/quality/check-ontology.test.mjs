@@ -2263,6 +2263,28 @@ test("a field every reader could rely on is major to lose, even one whose edits 
   }
 });
 
+test("a new entry is minor only while the gate sizes every field it brings", () => {
+  const before = JSON.parse(renderAgentManifest(packOntology, packProjections));
+  const adding = (collection, entry) => {
+    const after = structuredClone(before);
+    after[collection].push(entry);
+    return packRaise(before, after);
+  };
+  // Every kind of entry the manifest holds, nested lists included, arrives as a minor change.
+  for (const collection of ["terms", "statuses", "outside_vocabularies", "integrations", "relation_kinds", "relationship_families"]) {
+    for (const entry of before[collection]) {
+      const renamed = { ...structuredClone(entry), ...(entry.id ? { id: `new-${entry.id}` } : { label: "New" }) };
+      assert.equal(adding(collection, renamed).level, "minor", `${collection} ${entry.id ?? entry.label}`);
+    }
+  }
+  const kind = { ...before.relation_kinds[0], id: "doubts" };
+  assert.equal(adding("relation_kinds", { ...kind, confidence: "high" }).level, "major");
+  const nested = structuredClone(before.terms.find((entry) => entry.members));
+  nested.id = "new-list";
+  nested.members[0].color = "green";
+  assert.match(JSON.stringify(adding("terms", nested).changes), /color \(a field the gate does not size\)/);
+});
+
 test("two answers about one item count as the larger", () => {
   const before = JSON.parse(renderAgentManifest(packOntology, packProjections));
   const after = structuredClone(before);
@@ -2314,6 +2336,8 @@ test("an edited meaning needs its own new answer, and a widened one needs a majo
   repository.reset();
   repository.branch("rewritten-answer");
   repository.commit("1.0.1", (o) => { o.meaning_changes = []; });
+  assert.match(repository.check().errors.join("\n"), /entry for term:garden at 1\.0\.1 is gone/);
+  repository.merge("rewritten-answer");
   assert.match(repository.check().errors.join("\n"), /entry for term:garden at 1\.0\.1 is gone/);
 });
 
@@ -2417,6 +2441,14 @@ test("two pull requests at one version fail on develop until a raise measured fr
   laterWidened.write("3.0.0", (o) => { term(o, "story").definition = "Reworded in the repair."; });
   assert.match(laterWidened.check().errors.join("\n"), /term:story has no new meaning_changes entry/);
 
+  // Undoing the later widening changes nothing since the first state, but narrows what landed last.
+  laterWidened.write("2.0.1", (o) => {
+    term(o, "story").definition = "An account a garden publishes.";
+    o.meaning_changes = o.meaning_changes.filter((entry) => entry.version === "2.0.0");
+    answer("term:story", "2.0.1", "narrowed")(o);
+  });
+  assert.match(laterWidened.check().errors.join("\n"), /needs at least 3\.0\.0.*term:story/);
+
   // The first state already held this widening, so 2.0.0 announced it.
   const firstWidened = clash(widen("garden"), (o) => { term(o, "story").owner = "product"; }, "2.0.0");
   firstWidened.write("2.0.1");
@@ -2432,6 +2464,14 @@ test("two pull requests at one version fail on develop until a raise measured fr
   assert.match(sameAnswer.check().errors.join("\n"), /^\[pack-version\] term:garden not_confused_with.*has no new meaning_changes entry/);
   sameAnswer.write("1.0.2", answer("term:garden", "1.0.2", "same"));
   assert.deepEqual(sameAnswer.check().errors, []);
+});
+
+test("a checkout that converts line endings holds the same content", (t) => {
+  const repository = packRepository(t);
+  repository.git("commit", "-q", "--allow-empty", "-m", "unrelated");
+  const manifest = path.join(repository.root, MANIFEST);
+  writeFileSync(manifest, readFileSync(manifest, "utf8").replaceAll("\n", "\r\n"));
+  assert.deepEqual(repository.check().errors, []);
 });
 
 test("the pack check says what it could not measure, and only CI treats missing history as a fault", (t) => {
@@ -2473,6 +2513,12 @@ test("integrity requires a well-formed pack and refuses a meaning that became di
   assert.match(errorsFor((o) => { o.pack.version = "1.0"; }), /pack: version/);
   assert.match(errorsFor((o) => { o.pack.released_at = "January"; }), /pack: released_at/);
   assert.match(errorsFor((o) => { o.pack.digest = "sha256:0"; }), /pack: unknown field "digest"/);
+  assert.match(errorsFor((o) => { o.pack = ["green-goods"]; }), /pack: required/);
+  assert.match(errorsFor((o) => { o.pack.id = 123; }), /pack: id/);
+  assert.match(errorsFor((o) => { o.pack.version = ["1.0.0"]; }), /pack: version/);
+  assert.match(errorsFor((o) => { o.pack.version = "1.0.9007199254740992"; }), /pack: version/);
+  assert.match(errorsFor((o) => { o.meaning_changes = [null]; }), /meaning_changes entry 1: must be a record/);
+  assert.match(errorsFor(answer("term:story", ["1.0.0"], "same")), /meaning_changes term:story: version/);
   assert.match(errorsFor((o) => { delete o.meaning_changes; }), /meaning_changes: must be a list/);
   assert.match(errorsFor(answer("term:story", "1.0.0", "different")), /meaning_changes term:story: .*new id/);
   assert.match(errorsFor(answer("term:story", "1.0.0", "bigger")), /meaning_changes term:story: change/);

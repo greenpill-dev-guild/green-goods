@@ -103,9 +103,9 @@ request with at least the version it names.
 
 **Two pull requests at one version.** Both can pass and then clash, because `develop` does not re-test
 the second after the first merges. The gate then fails on `develop` until a follow-up pull request
-raises the version, and that raise covers everything that landed after the first of the two. Pull
-requests that leave the manifest alone are not held up. Nothing checks a promotion to `main` for a
-clash, so repair one on `develop` before releasing.
+raises the version. That raise covers everything that landed after the first of the two, and anything
+the follow-up undoes. Pull requests that leave the manifest alone are not held up. Nothing checks a
+promotion to `main` for a clash, so repair one on `develop` before releasing.
 
 ## Baseline discipline
 
