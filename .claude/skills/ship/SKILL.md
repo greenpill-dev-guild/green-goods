@@ -1,6 +1,6 @@
 ---
 name: ship
-description: Check readiness, verify a local commit, push changes, or open a pull request and carry it to merged on the integration branch. Use for explicit commit, publication, readiness, dry-run, merge or release requests, and for failing checks or review comments on a pull request you are shipping. Stop at the requested stage.
+description: Check readiness, verify a local commit, push changes, or open a pull request and carry it to merged on the integration branch. Use for explicit commit, publication, readiness, dry-run, merge or release requests, and to address failing checks or review comments on an open pull request. Stop at the requested stage.
 user-invocable: false
 argument-hint: "[--dry-run] [--no-commit] [--pr] [--full-local]"
 ---
@@ -26,6 +26,7 @@ Finish only the stage the user authorized. Use existing authorization without as
 | Commit | Prove the change, verify the local commit and stop. |
 | Push | Run the push gate, push the approved commits, verify the remote head and stop. |
 | Open or update a PR, or explicit `--pr` | Publish the requested changes as needed, then open or update only the requested PR. Into the integration branch, carry it through to merged (steps 6 to 8). Into a release branch, check its head and CI and stop at ready. |
+| Address the review comments on a PR | Confirm the PR is open and your checkout is at its head, then fix, push and answer the threads (step 7). When you or the person who asked you opened it into the integration branch, carry on to merged (steps 6 and 8). Into a release branch, carry it to green (step 6) and stop at ready. On a PR someone else opened, stop once the threads are answered. Asked for the fixes only, stop after the push and leave the threads to the person. |
 
 Use existing commits when possible. Only include a new commit when the requested stage covers those changes. Check-only flags take precedence over publication flags. `--full-local`, critical paths and release checks change the proof required, never the authorized stage.
 
@@ -67,7 +68,7 @@ Run the `push` tier against the committed tree (`## checks` **Tiers**) under **P
 
 ## 5. Push and open or update the PR
 
-Push normally to the verified branch and remote. Never force-push or publish directly to a protected branch. Verify the remote head matches the intended SHA. Stop here for a push-only request. Create or edit a PR only when asked, following **PR** (default: the repository PR template, opened ready for review into the default or integration branch so the reviewers run, and as a draft anywhere else), with validation evidence and any required issue line.
+Push normally to the verified branch and remote. Never force-push or publish directly to a protected branch. Verify the remote head matches the intended SHA. Run `gh pr create` and `gh pr merge` inside the repository and without `--repo`: with it the guard cannot read that repository's default branch or policy, so it blocks opening a PR into a default `main` and misses release branches the policy adds. Stop here for a push-only request. Create or edit a PR only when asked, following **PR** (default: the repository PR template, opened ready for review into the default or integration branch so the reviewers run, and as a draft anywhere else), with validation evidence and any required issue line.
 
 After publication, fetch the live PR metadata again and record its current head SHA. A local commit or a successful push message alone is not proof that the PR contains the change.
 
@@ -88,8 +89,8 @@ A local full suite never stands in for pending CI. Critical surfaces need both t
 
 A pull request is not ready while a review thread is unanswered. Wait for the reviews before you read them: green checks do not mean the review is in. For each reviewer in **Reviewers** that looks at every pull request, wait for its review of the head it was asked to look at (the one the pull request opened with, or the one you last asked it about), under a time limit you state. If it has not arrived, say so and stop at `BLOCKED`; never merge past a review that is still coming. Then treat each comment as evidence of a possible failure class, not a line to edit.
 
-1. Read the live state: submitted reviews, inline threads (resolved, outdated, every reply) and top-level comments, from the reviewers named in **Reviewers** (default: people with write access and the review bots the repository has installed). Read them against the PR's current head, not your checkout.
-2. Classify each item: actionable, stale (the concern is absent at the head), duplicate, informational, or ambiguous. Keep every item in the report so the outcome stays traceable.
+1. Read the live state: submitted reviews, inline threads (resolved, outdated, every reply) and top-level comments, every page of them, from the reviewers named in **Reviewers** (default: people with write access and the review bots the repository has installed). Read them against the PR's current head, not your checkout.
+2. Check each claim against the code, and reproduce a reported defect where you can, before you act on it. Then classify each item: actionable, stale (the concern is absent at the head), unsupported (the claim does not hold), duplicate, informational, or ambiguous. Keep every item in the report so the outcome stays traceable.
 3. Fix actionable items by root cause, following the `review` skill's Finding closure: sweep the changed scope for siblings, add the failing test first, rerun the proof at the new head.
 4. Keep the fix inside the PR's intent. An ambiguous or conflicting request, or one that would widen the change, goes to the person.
 5. Before pushing, fetch the feedback again: a new or edited comment changes the scope.
@@ -103,7 +104,7 @@ When the threads are settled, record the proof each of the **Review-gated checks
 
 Into the integration branch, merge only when all three hold at the current head: the required checks are green, **Review-gated checks** included now that step 7 has supplied their proof, the expected reviews are in, and every thread is resolved. Then turn on auto-merge when the change's tier allows it (`gh pr merge <number> --auto` with the **Merge** method; default: the one the merge policy names), or merge directly where GitHub has no auto-merge, as on a private repository on a free plan. Then confirm it: the PR reads `MERGED` and its merge commit is on the base (`gh pr view <number> --json state,mergeCommit`, then fetch and check the base contains that commit). A reported merge is not proof.
 
-Into a release branch, which includes `main` where it is the default branch, report `READY`, `BLOCKED` or `FAILED` once steps 6 and 7 hold, and stop. Merge only when the person asks for that release; the guards hold `gh pr merge` there until they do.
+Into a release branch, which includes `main` where it is the default branch, report `READY`, `BLOCKED` or `FAILED` once steps 6 and 7 hold, and stop. Merge only when the person asks for that release; the guards hold `gh pr merge` there until they do. For `main` or production, name it in your question and in the answer you suggest, such as "Merge into main": a short yes does not count, and the request holds for one turn. Ask for it as a message the person sends, because a choice made inside a question tool may not count. For any other release branch, tell the person what the guard's own message says they can type.
 
 After a confirmed merge, consult **After merge** (default: none) and remove the worktree you created, as the shared guidance says. A merge grants no further write access: carry out only the follow-up **After merge** names or the person authorized.
 
