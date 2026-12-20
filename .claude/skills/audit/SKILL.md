@@ -1,7 +1,7 @@
 ---
 name: audit
 user-invocable: true
-description: Repo-health audit and drift classifier for Green Goods — dead code, dependency health, invariant drift, stale guidance/plans/docs drift, and concrete broken or brittle spots. Use when the user asks for an audit, a drift check, "is the repo healthy", stale guidance, cleanup readiness, or whether to run clean. Read-only; routes accepted findings to a fix pass, /clean, or Linear.
+description: Repo-health audit and drift classifier for Green Goods — dead code, dependency health, invariant drift, stale guidance/plans/docs drift, and concrete broken or brittle spots. Use when the user asks for an audit, a drift check, "is the repo healthy", stale guidance, or what a cleanup should cover. Read-only; routes accepted findings to a fix pass or Linear.
 argument-hint: "[package|drift] [--full] [--loop]"
 context: fork
 effort: high
@@ -74,7 +74,7 @@ hubs whose implementation PR has merged, whose Linear parent is `Done`, or whose
 (`node scripts/harness/plan-hub.mjs stale --days 14`). After scope lock, close each through the plan
 skill's [Close a plan](../plan/SKILL.md#close-a-plan) procedure.
 
-Routing: guidance/plans/docs drift → a scoped fix pass after the user approves findings by number (plan mode for anything large); design-system drift → `/review --scope design-system`; cleanup-shaped findings → recommend `clean --scope <scope> --dry-run` first, never full `/clean` without approval; anything that looks like a production bug, broken flow, or data/API/indexer failure → `debug`, not cleanup.
+Routing: guidance/plans/docs drift → a scoped fix pass after the user approves findings by number (plan mode for anything large); design-system drift → `/review --scope design-system`; cleanup-shaped findings → a scoped fix pass on the finding numbers the user approves; anything that looks like a production bug, broken flow, or data/API/indexer failure → `debug`, not cleanup.
 
 ## Part 0: Previous Findings Verification
 
@@ -379,6 +379,5 @@ interface design route to `plan`; whether one resolved change is sound routes to
 ## Related Skills
 
 - `review` — diff-scoped correctness, coherence, and boundary judgment
-- `clean` — broad cleanup after audit findings prove cleanup-shaped
 - `debug` — when a finding is really a runtime/product failure
 - `plan` — stale or inconsistent `.plans` truth
