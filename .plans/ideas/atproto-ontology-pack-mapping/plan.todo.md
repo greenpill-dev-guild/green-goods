@@ -4,7 +4,7 @@
 **Stage**: `ideas`
 **Status**: `IDEA` (decisions accepted, not promoted)
 **Created**: `2026-12-19`
-**Last Updated**: `2026-12-19`
+**Last Updated**: `2026-12-20`
 
 The [spec](spec.md#5-decision-log) owns the decision log (OP1 to OP18), the mapping and the rules
 (V1 to V12). The maintainer accepted the decisions on 19 December 2026. That does not authorize a
@@ -39,7 +39,8 @@ T5 went first, because the story consent plan needs its two values.
 **Handed to other plans.** Sending a public copy, signing in, grants, retries and corrections belong
 to [certified-approval-publishing](../../backlog/certified-approval-publishing/plan.todo.md) and the
 local hub's C6. What a `garden` or `partner` record may name (AC-14) is enforced in the private checker,
-under step 3 of the [story consent plan](../../active/story-template-and-consent/plan.todo.md).
+under step 3 of the [story consent plan](../../active/story-template-and-consent/plan.todo.md). It merged there on
+19 December 2026, and [AC-14](eval.md#acceptance-checks) holds the proof.
 OP12 sets the direction, and the amendments it needs to D44, C7 and
 E30 are made in the local hub. How a local record and its onchain form are matched stays with
 O16.

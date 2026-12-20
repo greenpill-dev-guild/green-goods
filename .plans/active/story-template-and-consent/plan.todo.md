@@ -2,17 +2,25 @@
 
 **Feature Slug**: `story-template-and-consent`
 **Stage**: `active`
-**Status**: `ACTIVE: steps 1 to 4 done, one machine still to update; step 5a waits for its go-ahead`
-**Linear Issue**: PRD-1783 (step 1)
+**Status**: `ACTIVE: steps 1 to 4 done, one machine still to update; step 5a has its go-ahead`
+**Linear Issue**: PRD-1783 (steps 1 and 5a)
 **Linear Project**: Ontology and Knowledge Graph
 **Linear Source**: source:plans
 **Created**: `2026-12-19`
-**Last Updated**: `2026-12-19`
+**Last Updated**: `2026-12-20`
 
 ## Decision Log
 
 D1 to D19 live in the [spec](spec.md#5-decision-log). The maintainer decided all of them on 19 December
 2026, taking each recommendation. Record any later change there, with its date.
+
+On 20 December 2026 the maintainer answered four questions:
+
+- The consent exception stays. A `garden` or `partner` story may name an organization it otherwise could
+  not, when that organization has consented.
+- "Funders only", with no funder named, stays under D2 until a person first says it.
+- Step 5a may start.
+- The 2026 brief is published. **Still needed from the maintainer:** the date and the place.
 
 ## Research / Plan Gate
 
@@ -21,7 +29,7 @@ D1 to D19 live in the [spec](spec.md#5-decision-log). The maintainer decided all
       are private fields
 - [x] Human judgment points and out-of-scope items are listed
 - [x] The maintainer answered D1 to D19 (19 December 2026)
-- [x] The hub is `active`, and step 1 has its Linear issue. Steps 5a and 5b get theirs when they start
+- [x] The hub is `active`, and step 1 has its Linear issue. Step 5a uses the same one, and step 5b gets its own when it starts
 
 ## Steps
 
@@ -32,12 +40,12 @@ earlier steps and the decisions each step follows.
 |---|---|---|---|---|---|
 | 1. Terms | Public | D1 to D4, D13 | No words for consent, reuse or credit | `story-consent`, `consent-scope`, `reuse-status` and `attribution` are declared terms; `given-by` and `covers` are relation kinds; the reference and the manifest are regenerated. The maintainer approved the wording, so they are `canonical`, and the manifest's content version is raised | `bun run check --only ontology`; the manifest assertion in AC-2; the private checker passes today's records against the new manifest |
 | 2. Consent record | Private checker | Step 1, D5, D6, D9, D11 | `story-consent` has no field rules, and the checker cannot read the template's lists | The checker reads `scope`, `sources` and `published_at` as lists, and enforces E3, E4 and E5. The private views show a consent's state (E19). Merged, and updated on every machine that runs it. The day is passed in | Failing fixtures first, then the checker's whole test suite |
-| 3. Story rules | Private checker | Step 2, D7, D12, D19 | A story has only the common fields, and any private name in its text fails | A branch enforces E6 to E13, E17 and E18, with the new name rule and the wider media check. It also lets a `garden` or `partner` record point only at public records and its own group's (AC-14 of the [AT Protocol plan](../../ideas/atproto-ontology-pack-mapping/eval.md)). Merged after step 4 | Failing fixtures first; the team-copy search in AC-8 |
+| 3. Story rules | Private checker | Step 2, D7, D12, D19 | A story has only the common fields, and any private name in its text fails | A branch enforces E6 to E13, E17 and E18, with the new name rule and the wider media check. It also lets a `garden` or `partner` record point only at public records and its own group's (AC-14 of the [AT Protocol plan](../../ideas/atproto-ontology-pack-mapping/eval.md)), except a person or organization a story names with their consent. Merged after step 4 | Failing fixtures first; the team-copy search in AC-8 |
 | 4. Records and guide | Private records | Step 3, D10 | The existing stories lack the new fields | The private guide holds both templates and the withdrawal steps; each existing story is on the template. Step 2's checker can already read the new lists, so nothing breaks before step 3 merges, which it does last and then updates every machine that runs it | The checker passes every live record on step 3's branch and again after its merge; the generated pages are current |
 | 5a. The ask | Public | Step 1, D14, D18 | No public wording for asking | A steward guide page with the ask in three languages, and a short "People in stories" section and checklist line in brand voice | `bun run check --plan -- --intent push` picks the docs checks; a speaker reads each translation |
 | 5b. Privacy page | Public | Step 5a, D15 | The page covers messaging and records, not stories | A short section on stories and on taking a yes back, in three languages | Catalog checks; labeled captures at 375 and 1280 wide |
 | 6. First story | Private, then published | Steps 4, 5a and 5b, D8, and the qualified read of the ask (D15) | No story holds a person's material under these rules | One pilot story is published with its consent, and a withdrawal is rehearsed on a copy | AC-10 and AC-11 |
-| 7. Look back | Private | Step 6, D17 | Nobody has listed the people in material already published | Each recognizable person is listed, then asked, credited or replaced | The list is empty or each row has an outcome |
+| 7. Look back | Private | Step 6, D17 | Nobody has listed the people in material already published | Each recognizable person is listed, then asked, credited or replaced. The 2026 brief is published, so it is in scope | The list is empty or each row has an outcome |
 
 Steps 2 and 3 change who sees a private name, so each gets a fresh reviewer before it merges.
 
