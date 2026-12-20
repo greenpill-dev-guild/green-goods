@@ -244,7 +244,12 @@ garden or partners, which it names in `readers` (decided by the maintainer on 19
 names none may point only at public records. So a garden's own record is `public`, or for that garden,
 before the garden's stories can name it.
 
-One limit stays: a story's link to a private record, or a mention of its file, is refused even with consent. The consent's own
+The name rule above is the exception, and it stays. A `garden` or `partner` story may name an organization it
+otherwise could not, one from the team's records or another group's, when that organization has a consent
+that passes the name rule for that story (decided by the maintainer on 20 December 2026). The same rule
+already covers a person. Records that are not stories get no exception.
+
+One limit stays: a story's link to a record its readers cannot see, or a mention of its file, is refused even with consent. The consent's own
 `given-by` and `covers` links already join the two.
 
 A private draft may list a `person` source before the consent arrives. The consent rules apply from
@@ -325,7 +330,7 @@ options stay here so a later change can see what was turned down. "First used in
 | # | Decision | Options | Decided | First used in |
 |---|---|---|---|---|
 | D1 | What the consent term is called | (a) `story-consent`. (b) `consent`. (c) No record type, only fields on a story | **(a)**. The product already records several other kinds of consent, so a bare `consent` would be unclear. Fields on a story would put private facts in a public record | Step 1 |
-| D2 | Who a person can agree to share with | (a) Reuse `audience` as it is. (b) Add a value such as `partners` for "funders, but not the internet". (c) A separate list | **(a)**. A new value would touch the meaning of every record that uses `audience`. Someone who says "funders only" is recorded as `team`, which is stricter, and their story waits. Reopen this the first time it happens. The accepted [ontology pack plan](../../ideas/atproto-ontology-pack-mapping/spec.md#5-decision-log) adds `garden` and `partner` to `audience` (its OP9); D19 below asks how they fit. Under that definition `team` is a different group from the partners, not a stricter one, so recording "funders only" as `team` no longer holds: do not record such a consent until it has an answer of its own (see Open below) | Step 1 |
+| D2 | Who a person can agree to share with | (a) Reuse `audience` as it is. (b) Add a value such as `partners` for "funders, but not the internet". (c) A separate list | **(a)**. A new value would touch the meaning of every record that uses `audience`. Someone who says "funders only" is recorded as `team`, and their story waits. Reopen this the first time it happens. The accepted [ontology pack plan](../../ideas/atproto-ontology-pack-mapping/spec.md#5-decision-log) adds `garden` and `partner` to `audience` (its OP9); D19 below asks how they fit. Under that definition `team` is a different group from the partners, not a stricter one, so `team` is not a stricter form of "funders only". Kept by the maintainer on 20 December 2026 for "funders only" with no funder named: record it as `team`, and reopen this the first time a person says it (see Open below) | Step 1 |
 | D3 | Which value lists are public terms | (a) Scope, reuse and attribution in the ontology; `how_given` and a source's `kind` only in the private checker. (b) All five in the ontology. (c) None | **(a)**. A partner will ask about the first three. The other two are bookkeeping | Step 1 |
 | D4 | How far one consent reaches | (a) The stories it names, including shorter versions and translations. (b) Any Green Goods story for a set time. (c) Any use | **(a)**. A person can picture one story, and the checker can compare a named story | Step 1 |
 | D5 | Anyone under 18 | (a) Not identifiable in any story: no photo, voice, name or quote. (b) Allowed with a parent's or guardian's consent. (c) Quotes only, anonymous, with a guardian's consent | **(a)** for the first year. It limits stories in the education domain most; show the work, the place or adults instead. (b) needs a second person on each record and qualified advice for each country | Step 2 |
@@ -346,8 +351,13 @@ options stay here so a later change can see what was turned down. "First used in
 
 ### Open
 
-"Funders only", with no funder named, still has no way to be recorded. Nobody has decided how it should
-work, so do not record such a consent. The checker refuses a `partner` consent that names no one.
+- **"Funders only", with no funder named.** The maintainer decided on 20 December 2026 to leave it under D2
+  until it first happens. Such a yes is recorded as `team`, the story waits, and D2 reopens that first
+  time. No check holds the story back, so the writer keeps it `private` until D2 has an answer. The checker refuses a `partner` consent that names no one, so a
+  person who can name the funder gives a `partner` consent instead.
+- **Where and when the 2026 brief was published.** The maintainer confirmed on 20 December 2026 that it is
+  published. The date and place are still to come from them. A published story's record needs both, in
+  `published_on` and `published_at`, because a withdrawal works from that list.
 
 ## 6. Test strategy
 
