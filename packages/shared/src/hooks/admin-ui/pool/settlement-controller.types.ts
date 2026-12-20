@@ -130,6 +130,10 @@ export interface SettlementOperationsController {
   /** Null until the chain has answered. */
   gardenerDeliveryEnabled: boolean | null;
   sourcePaused: boolean | null;
+  /** Payouts the module's cross-chain fee reserve can still send; null while that can't be told. */
+  feeReservePayoutsLeft: number | null;
+  /** The settlement module, where its fee reserve is topped up. */
+  settlementModule: Address;
   owner: Address | null;
   isSettlementOwner: boolean;
   isProtocolTeam: boolean;

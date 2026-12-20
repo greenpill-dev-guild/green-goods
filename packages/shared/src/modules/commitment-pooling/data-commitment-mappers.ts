@@ -12,7 +12,7 @@ import {
   string,
 } from "./data-core";
 import { hasKnownDisplayTerms } from "./display-groups";
-import { getCommitmentCycleId } from "./ids";
+import { getCommitmentCycleId, getCommitmentPayoutPlanId } from "./ids";
 import { deriveCommitmentState } from "./selectors";
 import type {
   CommitmentClaimRequestRecord,
@@ -34,6 +34,13 @@ export async function rowsByIds(
   return queryRows(query, { ids }, entity, `${entity}ByIds`, reader);
 }
 
+/** The payout plan behind each commitment, by entity id: one per commitment, and none before a steward starts its payout. */
+const payoutPlanIdOf = (commitment: CommitmentReadModel) =>
+  commitment.payoutPlanId
+    ? getCommitmentPayoutPlanId(commitment.chainId, commitment.payoutPlanId)
+    : null;
+
+/** Commitments with what other records decide: their cycle's state and their payout plan's status. */
 export async function mapCommitmentsWithCycleState(
   rows: RawRow[],
   reader: GraphQLReader = greenGoodsIndexer
@@ -51,10 +58,21 @@ export async function mapCommitmentsWithCycleState(
         .map((commitment) => getCommitmentCycleId(commitment.chainId, commitment.cycleId!))
     ),
   ];
-  const cycles = await rowsByIds("CommitmentCycle", "id state", cycleEntityIds, reader);
+  const payoutPlanIds = commitments.flatMap((commitment) => payoutPlanIdOf(commitment) ?? []);
+  const [cycles, plans] = await Promise.all([
+    rowsByIds("CommitmentCycle", "id state", cycleEntityIds, reader),
+    rowsByIds("CommitmentPayoutPlan", "id status", payoutPlanIds, reader),
+  ]);
   const cycleStates = new Map(cycles.map((cycle) => [String(cycle.id), String(cycle.state)]));
+  const planStatuses = new Map(
+    plans.map((plan) => [
+      String(plan.id),
+      plan.status as NonNullable<CommitmentReadModel["payoutPlanStatus"]>,
+    ])
+  );
   return commitments.map((commitment) => ({
     ...commitment,
+    payoutPlanStatus: planStatuses.get(payoutPlanIdOf(commitment) ?? "") ?? null,
     derivedState: deriveCommitmentState(
       commitment,
       commitment.cycleId === null || commitment.cycleId === 0n

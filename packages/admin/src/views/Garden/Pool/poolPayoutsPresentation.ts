@@ -39,7 +39,10 @@ export function skipMessage(
 /** Why a call didn't go out: what the paying Safe can't send, or what the wallet or chain said. */
 function failureReason(call: PayoutCall, intl: IntlShape): string {
   if (call.blocker) return blockerMessage(call.blocker, intl);
-  return parseAndFormatError(call.error).message;
+  const { message, parsed } = parseAndFormatError(call.error);
+  return parsed.messageKey
+    ? intl.formatMessage({ id: parsed.messageKey, defaultMessage: message }, parsed.messageValues)
+    : message;
 }
 
 const promisesIn = (calls: readonly PayoutCall[], status: PayoutCall["status"]) =>

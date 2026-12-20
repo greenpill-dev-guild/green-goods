@@ -92,11 +92,11 @@ describe("GroupInspector", () => {
     const rows = people();
     // Six taken, most in need of attention first, then the four nobody has taken.
     expect(rows).toHaveLength(7);
-    expect(rows[0]).toHaveTextContent(/Proof .* · Not confirmed yet · Reward not paid yet/);
+    expect(rows[0]).toHaveTextContent(/Proof .* · Not confirmed yet · G\$ reward not paid yet/);
     expect(rows[6]).toHaveTextContent("4 not taken up yet");
     // Each of the three took two: the later of each says so.
     expect(screen.getAllByText(/2nd from this group/)).toHaveLength(3);
-    expect(screen.getAllByText(/Reward paid/)).toHaveLength(1);
+    expect(screen.getAllByText(/G\$ reward paid/)).toHaveLength(1);
   });
 
   it("filters by count, offering only the counts that have copies", () => {

@@ -17,6 +17,7 @@ import type { SettlementActStatus, SettlementOperationsController } from "./cont
 
 import { STALE_TIME_MEDIUM } from "../../../config/query-keys/constants";
 import { commitmentPoolingKeys } from "../../../config/query-keys/commitment-pooling";
+import { payoutsCovered } from "../../../modules/commitment-pooling/command-fee-reserve";
 import { readSettlementOperationsState } from "../../../modules/commitment-pooling/data-settlement-operations";
 import type { HexString } from "../../../modules/commitment-pooling/types-core";
 import { isZeroAddress } from "../../../utils/blockchain/address";
@@ -45,6 +46,7 @@ export function useSettlementOperationsController(input: {
   const requestedDelivery = useRef<boolean | null>(null);
 
   const owner = query.data?.owner ?? null;
+  const feeReserve = query.data?.commandFeeReserve;
   const isSettlementOwner = Boolean(
     viewer && owner && owner.toLowerCase() === viewer.toLowerCase()
   );
@@ -101,6 +103,8 @@ export function useSettlementOperationsController(input: {
     availability,
     gardenerDeliveryEnabled: query.data ? query.data.gardenerDeliveryEnabled : null,
     sourcePaused: query.data ? query.data.sourcePaused : null,
+    feeReservePayoutsLeft: feeReserve ? payoutsCovered(feeReserve) : null,
+    settlementModule,
     owner,
     isSettlementOwner,
     isProtocolTeam,

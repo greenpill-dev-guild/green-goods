@@ -1,4 +1,5 @@
 import type { Address } from "../../types/domain";
+import type { CommandFeeReserve } from "./command-fee-reserve";
 
 export type PoolFundingState = "unavailable" | "insufficient" | "low" | "healthy" | "no-demand";
 
@@ -19,6 +20,7 @@ export type PoolFundingUnavailableReason =
 export type SettlementUnavailableReason =
   | PoolFundingUnavailableReason
   | "source_paused"
+  | "command_reserve_low"
   | "executor_paused"
   | "token_paused"
   | "fee_quote_unavailable"
@@ -178,13 +180,15 @@ export type PoolFundingTransferLimit =
   | "balance";
 
 /**
- * What Celo would refuse a queued transfer for apart from the Safe's limits: an
- * inactive route, a paused executor or token, or a G$ fee over the executor's fee
- * policy. The unreadable ones say the read can't show one of those. Each keeps the
- * name the Safe's settlement readiness gives it.
+ * What a queued transfer would be refused for apart from the Safe's limits. Arbitrum
+ * refuses a send its fee reserve can't pay for; Celo refuses an inactive route, a
+ * paused executor or token, or a G$ fee over the executor's fee policy. The unreadable
+ * ones say the read can't show one of those. Each keeps the name the Safe's settlement
+ * readiness gives it.
  */
 export type PoolFundingTransferRefusal = Extract<
   SettlementUnavailableReason,
+  | "command_reserve_low"
   | "inactive_route"
   | "executor_paused"
   | "token_paused"
@@ -195,7 +199,7 @@ export type PoolFundingTransferRefusal = Extract<
 >;
 
 /**
- * Why a transfer can't go yet: something Celo would refuse it for, a limit it is
+ * Why a transfer can't go yet: something it would be refused for, a limit it is
  * over, or limits nobody could read.
  */
 export type PoolFundingTransferBlock =
@@ -248,6 +252,8 @@ export interface PoolFundingCalculationInput {
   readiness: PoolFundingReadinessInput;
   commandExecutors: PoolFundingCommandExecutor[];
   limits: PoolFundingLimits;
+  /** What the Arbitrum module can spend sending payouts to Celo; null when it couldn't be read. */
+  commandFeeReserve: CommandFeeReserve | null;
   nativeFeeBalance: bigint | null;
   acknowledgmentFeeReserveLow: boolean | null;
 }

@@ -134,6 +134,11 @@ export function readinessReasonDescriptor(reason: SettlementUnavailableReason): 
       id: "hub.garden.pool.funding.reason.sourcePaused",
       defaultMessage: "Settlement is paused on Arbitrum.",
     },
+    command_reserve_low: {
+      id: "hub.garden.pool.funding.reason.commandReserveLow",
+      defaultMessage:
+        "Green Goods' reserve for cross-chain fees is too low to send a payout. Ask the Green Goods team to top it up.",
+    },
     executor_paused: {
       id: "hub.garden.pool.funding.reason.executorPaused",
       defaultMessage: "The Celo settlement executor is paused.",
