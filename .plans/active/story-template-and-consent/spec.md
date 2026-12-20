@@ -187,6 +187,7 @@ Each entry in `sources` names one source:
 | `kind` | Yes | `record` (approved work, an assessment or another public record), `publication` (a page or document), `person` (someone's words, voice, picture or name), or `note` (a private note) |
 | `source` | Yes | What it is and where to find it |
 | `observed_on` | Yes | When it was read, said or taken |
+| `given_by` | For `person` only | The record of the person or organization who spoke. It must be the one who gave the consent |
 | `uses` | For `person` only | The scope values this story uses from that person |
 | `consent` | For `person` only | The id of the story consent behind it |
 
@@ -200,6 +201,7 @@ sources:
     kind: person
     source: "Conversation after the harvest"
     observed_on: 2027-01-10
+    given_by: sample-gardener
     uses: words, name
     consent: consent-001
 ```
@@ -254,7 +256,7 @@ the moment the story is marked anything but `private`.
 | E3 | A consent has its required fields, with values from the allowed lists. `adult_confirmed` is exactly `yes`, `permitted` comes with a license, and `replaced_by` comes with `withdrawn_on` | | Yes | Template | |
 | E4 | A consent is `private`, its id is `consent-NNN`, and its title is `Story consent NNN` with the same number | | Yes | | |
 | E5 | `name` is in scope exactly when attribution is `by-name`, which also needs a credit line; `anonymous` allows `words` only; an organization can give only `words` and `name` | | Yes | Rule stated | |
-| E6 | In every story that is not private, each `person` source names a consent that is in force, covers this story, includes every use, and reaches the story's audience (D19) | | Yes | Rule stated | |
+| E6 | In every story that is not private, each `person` source names who spoke and a consent from them that is in force, covers this story, includes every use, and reaches the story's audience (D19) | | Yes | Rule stated | |
 | E7 | A story's `reuse` is no more open than any consent behind it, a `permitted` story carries the same license as each of those consents, and a published story is not `unknown` | | Yes | | |
 | E8 | The text, title, id, `source`, `credit` and `intended_use` of a story that is not private name a person, or a private organization, only under the name rule above. A link to a person or organization, or a mention of their file, counts as naming them. A record already shared as widely as the story needs no consent, unless that person or organization has ever given a consent covering this story: then the name rule applies to them too (D12) | | Yes, for the full name of anyone with a record | Rule stated | People with no record, and partial names |
 | E9 | `record_backed: yes` has at least one `record` source | | Yes | | Whether every claim traces |
@@ -265,7 +267,7 @@ the moment the story is marked anything but `private`.
 | E14 | The person understood the ask, was free to say no, and is an adult | | Only that `adult_confirmed` is `yes` | Ask wording | The person asking |
 | E15 | Nobody else recognizable is in the photo | | | Rule stated | The writer |
 | E16 | No person's story material enters this repository (P1) | | | Rule stated | Pull request review |
-| E17 | Every story, private drafts included, has its required fields. Each source has a `ref` of its own in the form `s1`, a listed `kind`, a `source` and an `observed_on`. A `person` source has at least one use from `consent-scope`; no other kind has `uses` or `consent` | | Yes | Template | |
+| E17 | Every story, private drafts included, has its required fields. Each source has a `ref` of its own in the form `s1`, a listed `kind`, a `source` and an `observed_on`. A `person` source has `given_by` and at least one use from `consent-scope`; no other kind has `given_by`, `uses` or `consent` | | Yes | Template | |
 | E18 | Every story, private drafts included, has the four headings, and every source label in its text matches a `sources` entry. Under "In their words", each paragraph ends with the label of a `person` source whose `uses` include `words`, or the section says only "None" | | Yes | Template | Quotes placed elsewhere, or under the wrong label |
 | E19 | The maintainer's own reader, page and index show a consent's scope, reach, dates and whether it is in force | | Yes, as a test | | |
 | E20 | A person's material goes only where it can be taken down (P7) | | | Rule stated | The publisher |

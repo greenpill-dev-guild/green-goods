@@ -38,6 +38,7 @@ repository; the hub records only that they passed, never a private detail.
 | The same source in a private draft | Passes |
 | A consent id that does not exist, or names a record of another type | Fails |
 | A consent that covers a different story | Fails |
+| A consent from someone other than the source's `given_by` | Fails |
 | Scope is `words`; the source uses `words, photo` | Fails, naming `photo` |
 | `shared_with: team` behind a `public` story | Fails |
 | `shared_with: team` behind a `team` story | Passes |
@@ -50,7 +51,7 @@ repository; the hub records only that they passed, never a private detail.
 | Two people are quoted; one withdraws, and only their source and labels are removed | Fails on the paragraph with no label |
 | A quote carries the label of a source whose `uses` is `photo` only | Fails |
 | An editor's note in square brackets, such as `[the harvest]` | Passes |
-| `uses` or `consent` on a source that is not a `person`, or a source with no `observed_on` | Fails |
+| `given_by`, `uses` or `consent` on a source that is not a `person`, or a source with no `observed_on` | Fails |
 | `shared_with: garden` or `partner` with no `readers`, or with a record of the wrong type | Fails |
 | A consent for one garden or partner behind a story for another, or for the team | Fails |
 | A `public` consent behind a story for any audience | Passes |
