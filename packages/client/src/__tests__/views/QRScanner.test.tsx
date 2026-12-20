@@ -34,14 +34,14 @@ describe("QRScanner", () => {
 
     render(
       <QRScanner
-        depositChainId={42161}
+        deposit={{ chainId: 42161, invalidMessage: "Use a deposit address on Arbitrum." }}
         scannerPort={scannerPort}
         onResult={onResult}
         onClose={vi.fn()}
       />
     );
     expect(await screen.findByRole("alert")).toHaveTextContent(
-      "USDC deposit address from VALR on Arbitrum"
+      "Use a deposit address on Arbitrum."
     );
     expect(onResult).not.toHaveBeenCalled();
   });

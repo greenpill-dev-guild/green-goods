@@ -151,8 +151,9 @@ export function useSendFlowController({
       (!celo || (feeQuote && !(feeQuote.senderPays && feeQuote.fee > 0n)))
   );
 
-  const primary = async () => {
-    if (!canAdvance || actionPending.current) return;
+  /** Resolves true once the step moved on: false when a fresh check held it, or another is running. */
+  const primary = async (): Promise<boolean> => {
+    if (!canAdvance || actionPending.current) return false;
     const actionGeneration = generation.current;
     if (celo && step !== "recipient") {
       actionPending.current = true;
@@ -167,13 +168,13 @@ export function useSendFlowController({
           !fresh.data ||
           fresh.data.totalDebit > (selectedToken?.balance ?? 0n)
         )
-          return;
+          return false;
         if (
           step === "review" &&
           (fresh.data.fee !== feeQuote?.fee || fresh.data.senderPays !== feeQuote?.senderPays)
         ) {
           setFeeChanged(true);
-          return;
+          return false;
         }
         setFeeChanged(false);
         if (step === "review") confirmFee.current = fresh.data;
@@ -182,6 +183,7 @@ export function useSendFlowController({
       }
     }
     dispatch(step === "review" ? { type: "open-confirm" } : { type: "advance" });
+    return true;
   };
   const primaryLabel =
     step === "recipient"

@@ -29,6 +29,8 @@ import { AmountStep } from "./Send/AmountStep";
 import { BalanceView } from "./Send/BalanceView";
 import { CeloWalletStatus } from "./Send/CeloWalletStatus";
 import { GoodDollarFeeSummary } from "./Send/GoodDollarFeeSummary";
+import { OwnWalletSendAction } from "./Send/OwnWalletSendAction";
+import { isTechAndSunGardener } from "./Send/ownWallet";
 import { ReceiveView } from "./Send/ReceiveView";
 import { RecipientPicker } from "./Send/RecipientPicker";
 import { ReviewStep } from "./Send/ReviewStep";
@@ -65,6 +67,10 @@ export const SendTab: React.FC<SendTabProps> = ({ resetNonce }) => {
     chainId === VALR_CASH_OUT_NETWORK.id &&
     (authMode === "wallet" || cashOutSponsored) &&
     isDignityGardener(gardens, primaryAddress)
+      ? primaryAddress
+      : null;
+  const ownWalletAccount =
+    primaryAddress && cashOutSponsored && isTechAndSunGardener(gardens, primaryAddress)
       ? primaryAddress
       : null;
   const eligibleCeloRecipients = React.useMemo(
@@ -224,7 +230,21 @@ export const SendTab: React.FC<SendTabProps> = ({ resetNonce }) => {
                 ? {
                     sendDisabled: !celoWallet.canSend || !token.balance,
                     balanceLoading: celoWallet.balanceLoading,
-                    details: <CeloWalletStatus wallet={celoWallet} />,
+                    details: (
+                      <div className="space-y-3">
+                        <CeloWalletStatus wallet={celoWallet} />
+                        {ownWalletAccount && isCeloGoodDollar(token) ? (
+                          <OwnWalletSendAction
+                            key={`${authMode}:${ownWalletAccount}`}
+                            account={ownWalletAccount}
+                            token={token}
+                            canSend={celoWallet.canSend}
+                            isOnline={isOnline}
+                            sendMutation={sendMutation}
+                          />
+                        ) : null}
+                      </div>
+                    ),
                   }
                 : cashOutAccount &&
                     token.chainId === VALR_CASH_OUT_NETWORK.id &&

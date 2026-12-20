@@ -121,10 +121,16 @@ describe("useSendFlowController Celo review", () => {
     });
     mocks.quote.mockResolvedValue({ ...quote, fee: 2n, totalDebit: amount + 2n });
     await act(async () => {
-      await result.current.acts.primary();
+      expect(await result.current.acts.primary()).toBe(false);
     });
     expect(result.current.showConfirm).toBe(false);
     expect(result.current.feeChanged).toBe(true);
+    await act(async () => {
+      // A press while a check runs never counts as a confirmed one.
+      const presses = [result.current.acts.primary(), result.current.acts.primary()];
+      expect(await Promise.all(presses)).toEqual([true, false]);
+    });
+    expect(result.current.showConfirm).toBe(true);
   });
   it("recovers from a quote failure only after a fresh successful quote", async () => {
     mocks.quote.mockRejectedValue(new Error("unavailable"));
