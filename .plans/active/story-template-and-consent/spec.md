@@ -353,7 +353,7 @@ options stay here so a later change can see what was turned down. "First used in
 
 - **"Funders only", with no funder named.** The maintainer decided on 20 December 2026 to leave it under D2
   until it first happens. Such a yes is recorded as `team`, the story waits, and D2 reopens that first
-  time. No check holds the story back, so the writer keeps it `private` until D2 has an answer. The checker refuses a `partner` consent that names no one, so a
+  time. The checker would still let it go to the team, so the writer keeps it `private` until D2 has an answer. The checker refuses a `partner` consent that names no one, so a
   person who can name the funder gives a `partner` consent instead.
 - **Where and when the 2026 brief was published.** The maintainer confirmed on 20 December 2026 that it is
   published. The date and place are still to come from them. A published story's record needs both, in

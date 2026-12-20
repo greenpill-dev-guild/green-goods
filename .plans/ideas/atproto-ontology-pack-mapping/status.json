@@ -181,7 +181,7 @@
       "lane": "system",
       "status": "evidence_recorded",
       "branch": "chore/story-consent-decisions",
-      "note": "AC-14 has its evidence: the naming rule merged in the private checker's repository at 0afa507, and the maintainer kept its one exception, an organization a story names with consent."
+      "note": "AC-14 has its evidence: the naming rule merged in the private checker's repository at 0afa507, and the maintainer kept its exception for organizations: a story may name one that has consented, as it may a person."
     }
   ]
 }
