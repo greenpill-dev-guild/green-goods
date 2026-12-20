@@ -29,7 +29,7 @@ generated_from:
   - .claude/skills/ship/SKILL.md
   - .claude/skills/verify-green-goods/README.md
   - .claude/skills/verify-green-goods/SKILL.md
-source_digest: "sha256:4da46867115d5ab7f06a9e7887b55ba2695ddd9f3387c92e336b7f2eaea469f2"
+source_digest: "sha256:e7f30bdbb8a1c3f49318a8d4187c43f0222befc51fdfde5514327a2f9f85186b"
 source_of_truth:
   - .claude/skills/audit/README.md
   - .claude/skills/audit/SKILL.md
@@ -73,15 +73,15 @@ Skills are packaged workflows. A coding agent, or you driving one, runs a skill 
 | [qa-triage](#qa-triage) | After a QA call, a Build Sync, or an Engineering Sync, or when a qa-session hands over findings it deferred. An agent closing an automated QA pass, with nobody there to confirm, runs it in unattended mode, which writes only the Linear session report and its fix slices. | Type `/qa-triage` after a QA call or handoff. |
 | [research](#research) | When a product, architecture, or implementation question needs evidence before anyone decides. | Describe the bounded question; research intent activates it. |
 | [review](#review) | Before merging, or any time you want to know whether a PR, branch, or set of changes is ready. | Type `/review [package\|PR\|path]`. |
-| [ship](#ship) | Ask for a readiness check, a local commit, a push or a pull request. | Name the stage you want. A dry run only describes the checks. |
+| [ship](#ship) | Ask for a readiness check, a local commit, a push or a pull request, or to address the review comments on one. | Name the stage you want. A dry run only describes the checks. |
 | [verify-green-goods](#verify-green-goods) | To show a UI change or a feature working before review, or to check a flow without live services or a wallet. | Type `/verify-green-goods <feature>` or ask to verify a flow in the app. |
 
 ## audit {#audit}
 
-The repo-health check. Audit sweeps Green Goods for drift and decay: dead code, dependency health, stale guidance and plans, invariant drift, and concrete broken or brittle spots. It reads everything and changes nothing; accepted findings route to a fix pass, a cleanup run, or Linear.
+The repo-health check. Audit sweeps Green Goods for drift and decay: dead code, dependency health, stale guidance and plans, invariant drift, and concrete broken or brittle spots. It reads everything and changes nothing; accepted findings route to a fix pass or Linear.
 
 - **When to use it:** When you want to know whether the repo is healthy, what has drifted, or whether a cleanup pass is worth running.
-- **What you get:** Findings sorted by where they should go next: a quick fix, a cleanup run, or a Linear issue.
+- **What you get:** Findings sorted by where they should go next: a fix pass or a Linear issue.
 - **How to invoke:** Type `/audit` (or `/audit drift` for the quick drift classifier).
 
 [Skill folder](https://github.com/greenpill-dev-guild/green-goods/tree/develop/.claude/skills/audit)
@@ -170,7 +170,7 @@ The full change review. Review hunts regressions, remaining gaps, and production
 
 Ship stops at the stage you request. A readiness check leaves your files and Git unchanged. A commit stays local. Ship publishes only when you ask it to push, open a pull request or update one.
 
-- **When to use it:** Ask for a readiness check, a local commit, a push or a pull request.
+- **When to use it:** Ask for a readiness check, a local commit, a push or a pull request, or to address the review comments on one.
 - **What you get:** The result and evidence for your requested stage. A push requires the push gate. Pull request readiness also requires green GitHub CI on the current head.
 - **How to invoke:** Name the stage you want. A dry run only describes the checks.
 

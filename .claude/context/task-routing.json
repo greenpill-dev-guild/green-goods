@@ -244,7 +244,11 @@
       "label": "Approved cleanup",
       "skill": null,
       "mutationBoundary": "approved-finding-ids-only",
-      "requiredAuthorities": ["human scope lock", "accepted audit findings", "current checkpoint"],
+      "requiredAuthorities": [
+        "human scope lock",
+        "accepted audit findings",
+        "current branch and commit"
+      ],
       "output": "The smallest implementation for the approved findings with residue checks.",
       "handoff": "Return new or uncertain findings to the user instead of expanding scope.",
       "mustNotSwallow": ["repository-audit", "architecture-discovery", "unapproved-cleanup"]
@@ -287,8 +291,8 @@
         "unresolved review feedback",
         "affected implementation"
       ],
-      "output": "Validated comment resolution, bounded sibling sweep, and fresh proof.",
-      "handoff": "Return product or architecture decisions to the user or owning Plan Hub.",
+      "output": "Every page of feedback read and each claim checked against the code before acting, a bounded sibling sweep, fresh proof, and a reply on each thread.",
+      "handoff": "Return product or architecture decisions to the user or owning Plan Hub. After the threads are answered, the repository's standing merge policy applies; stop at the pushed fixes when the user asks for fixes only.",
       "mustNotSwallow": ["change-review", "repository-audit", "architecture-discovery"]
     },
     {

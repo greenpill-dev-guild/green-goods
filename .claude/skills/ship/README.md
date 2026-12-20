@@ -2,7 +2,7 @@
 
 Ship stops at the stage you request. A readiness check leaves your files and Git unchanged. A commit stays local. Ship publishes only when you ask it to push, open a pull request or update one.
 
-**When to use it:** Ask for a readiness check, a local commit, a push or a pull request.
+**When to use it:** Ask for a readiness check, a local commit, a push or a pull request, or to address the review comments on one.
 
 **What you get:** The result and evidence for your requested stage. A push requires the push gate. Pull request readiness also requires green GitHub CI on the current head.
 

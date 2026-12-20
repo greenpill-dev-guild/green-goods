@@ -183,7 +183,7 @@
     },
     {
       "id": "pr-feedback-02",
-      "query": "The reviewer found swallowed errors in one mutation hook. Validate the comment, sweep the other mutation hooks for the same issue, and fix the approved cases",
+      "query": "The reviewer on PR #482 found swallowed errors in one mutation hook. Validate the comment, sweep the other mutation hooks for the same issue, and fix the approved cases",
       "expect": "ship"
     },
     {
