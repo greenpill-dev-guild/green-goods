@@ -9,6 +9,7 @@ import type {
   OntologyCapability,
   OntologyChainCapability,
   OntologyPack,
+  OntologyPublication,
   OntologyRecordTermResult,
   OntologyStatusResult,
   OntologySurface,
@@ -41,6 +42,17 @@ export function getOntologyRecordTerm(id: string): OntologyRecordTermResult {
   if (current) return { kind: "current", term: current };
   const retired = manifest.retired_terms?.find((term) => term.id === id);
   return retired ? { kind: "retired", term: retired } : { kind: "unknown" };
+}
+
+/**
+ * Whether a record with this term id may be published on its own. Whatever the pack does not settle
+ * reads as `never`: a term it does not hold or has retired, and a missing or unknown value. This is
+ * not permission. Publishing code keeps its own list, the stricter of the two applies, and
+ * `with-approval` still needs every approval.
+ */
+export function getOntologyPublication(id: string): OntologyPublication {
+  const publication = manifest.terms.find((term) => term.id === id)?.publication;
+  return publication === "with-approval" || publication === "undecided" ? publication : "never";
 }
 
 /** A UI label describes the record displaying it. Ask for that record if it is missing. */

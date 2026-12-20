@@ -14,6 +14,7 @@ import {
   checkProjectionIntegrity,
   checkDeclaredRoleMirrors,
   checkDomainDocumentation,
+  checkLexiconMatches,
   checkQaCatalogRoles,
   checkSidecarIntegrity,
   collectAnchorFiles,
@@ -624,6 +625,7 @@ const miniOntology = {
       semantic_status: "canonical",
       definition: "A community of gardeners.",
       layers: { solidity: [{ file: "a.sol", symbol: "Garden" }], docs: "g.md" },
+      publication: "never",
       surfaces: ["admin", "client"],
     },
   ],
@@ -633,6 +635,7 @@ const miniOntology = {
       display: "Gardener",
       hat: "gardener",
       definition: "Does work.",
+      publication: "never",
       surfaces: ["client"],
     },
   ],
@@ -1086,6 +1089,7 @@ const declaredTerms = [
     owner: "product",
     lenses: ["product", "research"],
     audience: "team",
+    publication: "never",
     members: [{ id: "product", display: "Product" }, { id: "research", display: "Research" }],
   },
   {
@@ -1098,6 +1102,7 @@ const declaredTerms = [
     owner: "product",
     lenses: ["product"],
     audience: "team",
+    publication: "never",
     members: [
       { id: "private", display: "Private" },
       { id: "team", display: "Team" },
@@ -1114,6 +1119,7 @@ const declaredTerms = [
     owner: "research",
     lenses: ["product", "research"],
     audience: "public",
+    publication: "undecided",
     outside_matches: [{ vocabulary: "schema-org", term: "CreativeWork", match: "close" }],
   },
 ];
@@ -1132,7 +1138,7 @@ const declaredErrors = (ontology) =>
 test("garden and partner are audiences for records, never for a term", () => {
   const audienceErrors = (audience) => declaredErrors(withDeclaredTerms((_, term) => {
     term("audience").members.push({ id: "garden", display: "Garden" }, { id: "partner", display: "Partner" });
-    term("story").audience = audience;
+    Object.assign(term("story"), { audience, publication: "never" });
   }));
   for (const audience of ["garden", "partner"]) {
     assert.deepEqual(audienceErrors(audience), [
@@ -1140,6 +1146,78 @@ test("garden and partner are audiences for records, never for a term", () => {
     ]);
   }
   for (const audience of ["team", "public"]) assert.deepEqual(audienceErrors(audience), []);
+});
+
+test("every term says whether it may be published, and a team term never is", () => {
+  const publicationErrors = (mutate) =>
+    checkSidecarIntegrity(withDeclaredTerms(mutate), () => true).filter((error) => error.includes("publication"));
+  assert.deepEqual(publicationErrors(), []);
+  for (const value of ["with-approval", "undecided", "never"]) {
+    assert.deepEqual(publicationErrors((_, term) => { term("story").publication = value; }), []);
+  }
+  const oneOf = "publication must be one of with-approval, undecided, never";
+  for (const value of [undefined, "public", ["with-approval"]]) {
+    assert.deepEqual(
+      publicationErrors((ontology, term) => {
+        for (const entry of [ontology.entities[0], ontology.personas[0], term("story")]) entry.publication = value;
+      }),
+      [`declared term story: ${oneOf}`, `entity garden: ${oneOf}`, `persona gardener: ${oneOf}`],
+      String(value)
+    );
+  }
+  // Undecided could still turn into a yes, so a team term may not be that either.
+  for (const value of ["with-approval", "undecided"]) {
+    assert.deepEqual(
+      publicationErrors((ontology, term) => {
+        term("audience").publication = value;
+        Object.assign(ontology.entities[0], { audience: "team", publication: value });
+      }),
+      ["declared term audience", "entity garden"].map((label) => `${label}: audience "team" is never published, so publication must be never`)
+    );
+  }
+});
+
+const lexicon = { vocabulary: "example-lexicon", version: "2.1.0", record_types: ["org.example.claim.activity"] };
+const withLexicon = (mutate = () => {}) =>
+  withDeclaredTerms((ontology, term) => {
+    ontology.outside_vocabularies.push({ id: "example-lexicon", display: "Example lexicon", url: "https://example.org/", version: "2.1.0" });
+    for (const entry of [ontology.entities[0], term("story")]) {
+      entry.outside_matches = [{ vocabulary: "example-lexicon", term: "org.example.claim.activity", match: "close" }];
+    }
+    mutate(ontology, term);
+  });
+
+test("a match to the lexicon names a record type that the pinned version defines", () => {
+  const errorsFor = (mutate) => checkLexiconMatches(withLexicon(mutate), lexicon);
+  assert.deepEqual(errorsFor(), []);
+  assert.deepEqual(
+    errorsFor((ontology, term) => {
+      for (const entry of [ontology.entities[0], term("story")]) entry.outside_matches[0].term = "org.example.claim.promise";
+    }),
+    ["entity garden", "declared term story"].map(
+      (label) => `${label}: outside match "org.example.claim.promise" is not a record type in example-lexicon 2.1.0`
+    )
+  );
+  // The list answers for one version only, and a renamed vocabulary would leave its matches unchecked.
+  for (const version of ["2.2.0", undefined]) {
+    assert.match(errorsFor((ontology) => { ontology.outside_vocabularies[1].version = version; }).join("\n"), /example-lexicon: version .* is not the 2\.1\.0 that/);
+  }
+  assert.match(errorsFor((ontology) => { ontology.outside_vocabularies.pop(); }).join("\n"), /"example-lexicon" is not declared/);
+  // Another vocabulary's terms are not record types, and a malformed list is the integrity check's to report.
+  assert.deepEqual(errorsFor((_, term) => { term("story").outside_matches = [{ vocabulary: "schema-org", term: "CreativeWork", match: "close" }]; }), []);
+  assert.deepEqual(errorsFor((_, term) => { term("story").outside_matches = { term: "x" }; }), []);
+});
+
+test("the manifest carries each term's publication value and the version a vocabulary was read at", () => {
+  const ontology = withLexicon();
+  const manifest = JSON.parse(renderAgentManifest(ontology, miniProjections));
+  assert.deepEqual(
+    Object.fromEntries(manifest.terms.map((term) => [term.id, term.publication])),
+    { garden: "never", gardener: "never", lens: "never", audience: "never", story: "undecided" }
+  );
+  assert.equal(manifest.outside_vocabularies.find((vocabulary) => vocabulary.id === "example-lexicon").version, "2.1.0");
+  const reference = renderOntologyMdx(ontology, miniProjections);
+  assert.equal(reference.split("Example lexicon 2.1.0 org.example.claim.activity (close)").length - 1, 2);
 });
 
 test("a complete declared term passes, and each required field is enforced", () => {
@@ -1541,7 +1619,8 @@ test("generation requires a note on every marketing claim evidence entry", (t) =
     copyFileSync(new URL(name, import.meta.url), path.join(root, "scripts/quality", name));
   }
   copyFileSync(new URL("../docs/generator-core.mjs", import.meta.url), path.join(root, "scripts/docs/generator-core.mjs"));
-  const ontology = { ...miniOntology, personas: [] };
+  const { vocabulary: id, version } = lexicon;
+  const ontology = { ...miniOntology, personas: [], outside_vocabularies: [{ id, display: "Example lexicon", url: "https://example.org/", version }] };
   const projections = structuredClone(miniProjections);
   projections.persona_journeys = [];
   projections.human_concepts.pop();
@@ -1549,6 +1628,7 @@ test("generation requires a note on every marketing claim evidence entry", (t) =
     writeFileSync(path.join(root, file), "");
   }
   writeFileSync(path.join(root, "scripts/data/qa-test-catalog.json"), JSON.stringify({ cases: [] }));
+  writeFileSync(path.join(root, "scripts/data/hypercerts-lexicon-records.json"), JSON.stringify(lexicon));
   writeFileSync(path.join(root, source, "green-goods-ontology.json"), JSON.stringify(ontology));
   const manifest = path.join(root, source, "agent-manifest.generated.json");
   writeFileSync(manifest, "previous manifest");
@@ -2259,6 +2339,7 @@ test("the pack check fails each kind of change below its smallest raise and pass
 
 test("a first publication value is minor and a later change to it is major", () => {
   const manifest = JSON.parse(renderAgentManifest(packOntology, packProjections));
+  for (const entry of manifest.terms) delete entry.publication;
   const published = structuredClone(manifest);
   published.terms[0].publication = "with-approval";
   assert.equal(packRaise(manifest, published).level, "minor");
@@ -2484,16 +2565,16 @@ test("retiring is a minor change that keeps what an old record needs, and deleti
   assert.equal(packRaise(without, rendered(packOntology)).level, "minor");
 });
 
-test("a declared term that becomes an entity is a minor change only while it keeps its audience and values", () => {
+test("a declared term that becomes an entity is a minor change only while it keeps its audience, publication and values", () => {
   const source = structuredClone(packOntology);
   retireValue(source, "audience", "spare", "1.0.0", "public");
   const before = JSON.parse(renderAgentManifest(source, packProjections));
   const promote = (mutate = () => {}) => {
     const ontology = structuredClone(source);
-    const { id, display, definition, audience, members, retired_members } = term(ontology, "audience");
+    const { id, display, definition, audience, publication, members, retired_members } = term(ontology, "audience");
     ontology.declared_terms = ontology.declared_terms.filter((entry) => entry.id !== id);
     const entity = {
-      id, display, definition, audience, members, retired_members,
+      id, display, definition, audience, publication, members, retired_members,
       semantic_status: "proposed", relationships: [], surfaces: ["docs"],
     };
     mutate(entity);
@@ -2507,7 +2588,7 @@ test("a declared term that becomes an entity is a minor change only while it kee
   assert.deepEqual(kept(promoted), kept(before.terms.find((entry) => entry.id === "audience")));
   assert.equal(promoted.retired_members.length, 1);
   assert.equal(packRaise(before, promote()).level, "minor");
-  for (const field of ["members", "retired_members", "audience"]) {
+  for (const field of ["members", "retired_members", "audience", "publication"]) {
     assert.equal(packRaise(before, promote((entity) => { delete entity[field]; })).level, "major", field);
   }
 

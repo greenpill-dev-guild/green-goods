@@ -27,7 +27,8 @@ loads `agent-manifest.generated.json`.
 
 `bun run check --only ontology` performs exact checks for declared Solidity, GraphQL, and TypeScript
 vocabularies; EAS schema shapes; mappings; formal definitions and public glossary links; stable source symbols; generated
-artifacts; the pack version and the words it retired; and the bidirectional drift baseline. It validates state-machine
+artifacts; the pack version and the words it retired; every term's publication value; record types named in the
+Hypercerts lexicon; and the bidirectional drift baseline. It validates state-machine
 structure, planned implementation arrival, and evidence-file presence.
 
 Constraint prose, transition behavior, capability evidence, and marketing claims still require
@@ -73,7 +74,7 @@ allows, and fails a smaller one. It checks that `released_at` is a date, not tha
 | Raise | For |
 |---|---|
 | Patch | Examples, evidence, links, notes, maturity, safe claims, surfaces, owner, lenses, family, what a loop step says a role does, most labels, the order of most lists, and an edited meaning answered `same` |
-| Minor | Something new, a term or value retired, a changed `semantic_status`, a first `publication` value, and a declared term that becomes an entity with its audience and values intact |
+| Minor | Something new, a term or value retired, a changed `semantic_status`, a first `publication` value, and a declared term that becomes an entity with its audience, publication and values intact |
 | Major | Something removed (a term or value must be [retired](#retiring-a-term-or-value) instead), a field the manifest no longer carries, a renamed term, a changed audience, publication, role or match strength, a reordered value list or loop, an edited meaning answered `widened` or `narrowed`, and any field `PACK_RULES` in `check-ontology.mjs` does not size |
 
 Give a new manifest field its size in `PACK_RULES` in the same change.
@@ -134,7 +135,7 @@ borrows the looser rules.
 - **Approval.** The maintainer approves every new declared term and every changed definition. A
   term stays `semantic_status: "proposed"` until then and becomes `canonical` after.
 - **Required.** A definition, one of the ten families, an `owner` (the lens whose team owns the
-  definition), its `lenses` and an `audience`. Lenses and audiences are the value lists of the
+  definition), its `lenses`, an `audience` and a [`publication`](#publication-and-at-protocol-matches) value. Lenses and audiences are the value lists of the
   `lens` and `audience` declared terms. A term in this public repository is only `team` or
   `public`. A record, which lives outside it, may use any audience value.
 - **Optional.** A closed value list (`members`), a `role` (`garden` with the hats it groups, or
@@ -151,8 +152,8 @@ borrows the looser rules.
   term keeps its unique id, its formal anchor and its row in the generated reference.
 
 **When code arrives for a declared term**, it becomes an entity with anchors and a capability record.
-The entity keeps the term's `id`, `audience`, `members` and `retired_members`, and the declared entry
-goes in the same change. Records name a term by its `id`, so they still resolve. A value dropped on
+The entity keeps the term's `id`, `audience`, `publication`, `members` and `retired_members`, and the
+declared entry goes in the same change. Records name a term by its `id`, so they still resolve. A value dropped on
 the way fails the gate. Losing the audience needs a major raise, and so does losing a `role`, which
 an entity does not carry.
 
@@ -180,6 +181,32 @@ The `relation_kinds` section names the links between private knowledge-graph rec
 record types at each end. The agent manifest carries them with the integrations, so a checker
 outside this repository can validate private records against the manifest alone; this repository
 never reads private records.
+
+## Publication and AT Protocol matches
+
+Every entity, persona and declared term carries `publication`. It says whether a record of that type
+may be published on its own:
+
+| Value | Meaning |
+|---|---|
+| `with-approval` | It may be, once every approval it needs is given |
+| `undecided` | Nobody has settled it. Treat it as `never` until the maintainer does |
+| `never` | It may not be. Every term whose audience is `team` is `never`, and the gate refuses anything else |
+
+The value is not permission. Publishing code keeps its own list, and the stricter of the two applies.
+Read it with `getOntologyPublication(id)`, which answers `never` for a missing or unknown value and for
+a term the pack does not hold or has retired. The maintainer decides each change of value, which is a
+major raise.
+
+A match to the `hypercerts-lexicon` outside vocabulary names an AT Protocol record type from the
+Hypercerts and Certified lexicons. The vocabulary's `version` says which release the names were read
+at, and `scripts/data/hypercerts-lexicon-records.json` lists that release's record types with its tag
+and commit. The gate refuses a name outside the list and a version the list does not cover, with no
+package or network. To move to a newer release, read its lexicon files, replace the list, and raise
+the vocabulary's `version` in the same change. Never add a record type from memory.
+
+A match and a publication value are separate. `garden` and `organization` have matches and are
+`never`: Green Goods links to those records and does not create them.
 
 ## Retiring a term or value
 
