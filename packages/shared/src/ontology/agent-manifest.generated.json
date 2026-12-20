@@ -3,7 +3,7 @@
   "verified_at": "2026-08-22",
   "pack": {
     "id": "green-goods",
-    "version": "2.0.0",
+    "version": "2.1.0",
     "released_at": "2026-12-19"
   },
   "terms": [
@@ -2681,6 +2681,7 @@
       "audience": "team"
     }
   ],
+  "retired_terms": [],
   "statuses": [
     {
       "label": "Approved",

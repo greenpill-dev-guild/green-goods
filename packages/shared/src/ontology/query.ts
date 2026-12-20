@@ -9,6 +9,7 @@ import type {
   OntologyCapability,
   OntologyChainCapability,
   OntologyPack,
+  OntologyRecordTermResult,
   OntologyStatusResult,
   OntologySurface,
 } from "./types";
@@ -22,9 +23,24 @@ for (const term of manifest.terms) {
   }
 }
 
-/** Resolve a canonical id, typed ref, display name, or declared alias. */
+/**
+ * Resolve a canonical id, typed ref, display name, or declared alias to a term in use. Read a stored
+ * record with `getOntologyRecordTerm` instead: a retired id can match its replacement's name here.
+ */
 export function getOntologyTerm(query: string): AgentOntologyTerm | undefined {
   return termByLookup.get(query.trim().toLowerCase());
+}
+
+/**
+ * What the term id stored in a record means. Only the exact id counts, so a retired term answers with
+ * its own last definition and never with the term that replaced it. `replaced_by` is a pointer to
+ * offer beside that definition, labelled as retired.
+ */
+export function getOntologyRecordTerm(id: string): OntologyRecordTermResult {
+  const current = manifest.terms.find((term) => term.id === id);
+  if (current) return { kind: "current", term: current };
+  const retired = manifest.retired_terms?.find((term) => term.id === id);
+  return retired ? { kind: "retired", term: retired } : { kind: "unknown" };
 }
 
 /** A UI label describes the record displaying it. Ask for that record if it is missing. */
