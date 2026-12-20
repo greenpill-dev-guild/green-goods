@@ -240,6 +240,8 @@ function clientFactory(
     commandExecutor?: string;
     /** The CCIP fee the module quotes for a transfer, by id. */
     commandFee?: (disbursementId: bigint) => bigint;
+    /** The gas limit today's route asks for; a recorded command keeps the 3M it was sent with. */
+    routeGasLimit?: number;
     pausedContracts?: Set<string>;
   } = {}
 ) {
@@ -268,7 +270,17 @@ function clientFactory(
           }
           if (functionName === "paused") return options.pausedContracts?.has(address) ?? false;
           if (functionName === "commandRecord") {
-            return { destinationExecutor: options.commandExecutor ?? EXECUTOR };
+            return {
+              destinationChainSelector: 1n,
+              destinationExecutor: options.commandExecutor ?? EXECUTOR,
+              destinationGasLimit: 3_000_000,
+            };
+          }
+          if (functionName === "ccipRoute") {
+            return {
+              destinationChainSelector: 1n,
+              destinationGasLimit: options.routeGasLimit ?? 3_000_000,
+            };
           }
           if (functionName === "gardenRouteOf") return [SAFE, ROLES, KEY, KEY, KEY, true] as const;
           if (functionName === "maxFeeBps") return 100;
@@ -355,7 +367,13 @@ describe("pool funding hybrid reader", () => {
     expect((await read(110n)).settlementUnavailableReasons).toContain("command_reserve_low");
   });
 
-  it("prices a single payout by one sent alone, never by a batch member the module quotes as its whole batch", async () => {
+  // 109 wei to spend. Payout 8 went alone; payout 9 went in batch 3, which the module quotes at 150.
+  it.each([
+    ["by one sent alone, not by a batch member", 100n, 3_000_000, false],
+    ["by one sent alone, when the reserve can't cover it", 110n, 3_000_000, true],
+    // The recorded command keeps its old gas limit, so its price says nothing about the next send.
+    ["by nothing, once the route asks for other gas", 110n, 2_000_000, false],
+  ])("prices the next payout %s", async (_name, fee, routeGasLimit, held) => {
     const sent = (id: string, batchId: string | null) => ({
       id: `42161-${id}`,
       disbursementId: id,
@@ -371,13 +389,15 @@ describe("pool funding hybrid reader", () => {
       attempt: 1,
       executionKey: KEY,
     });
-    // 109 wei to spend: enough for one payout at 100, not for batch 3 at 150.
     const snapshot = await getPoolFundingSnapshot(42161, GARDEN, {
       reader: reader(2_050, { disbursements: [sent("8", null), sent("9", "3")] }),
-      createClient: clientFactory({ commandFee: (id) => (id === 9n ? 150n : 100n) }).createClient,
+      createClient: clientFactory({
+        commandFee: (id) => (id === 9n ? 150n : fee),
+        routeGasLimit,
+      }).createClient,
       now: 2_050,
     });
-    expect(snapshot.settlementUnavailableReasons).not.toContain("command_reserve_low");
+    expect(snapshot.settlementUnavailableReasons.includes("command_reserve_low")).toBe(held);
   });
 
   it("reads the ledger stale once its processed blocks are more than two minutes old", async () => {

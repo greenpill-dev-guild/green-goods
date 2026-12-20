@@ -53,21 +53,21 @@ type ReserveFunction = (typeof COMMAND_FEE_RESERVE_ABI)[number]["name"];
 /**
  * The reserve as the module holds it now; null when its balance or floor couldn't be read. The
  * module quotes only a transfer it knows, so `quoteFor` names one: every single payout's command is
- * the same size, so any of them prices the next. The module's first transfer stands in for a caller
- * with none of its own.
+ * the same size, so one sent on today's route prices the next. The module's first transfer stands in
+ * for a caller that only wants an estimate; null reads the reserve with no quote.
  */
 export async function readCommandFeeReserve(
   read: (
     functionName: ReserveFunction,
     args: readonly [] | readonly [boolean, bigint]
   ) => Promise<unknown>,
-  quoteFor = 1n
+  quoteFor: bigint | null = 1n
 ): Promise<CommandFeeReserve | null> {
   const settled = (...[functionName, args]: Parameters<typeof read>) =>
     read(functionName, args).catch((error: unknown) => {
       logger.warn("Couldn't read the settlement module's fee reserve", {
         functionName,
-        quoteFor: quoteFor.toString(),
+        quoteFor: quoteFor?.toString(),
         error,
       });
       return null;
@@ -75,7 +75,7 @@ export async function readCommandFeeReserve(
   const [balance, floor, fee] = await Promise.all([
     settled("nativeFeeBalance", []),
     settled("feeReserveMinimum", []),
-    settled("quoteCommandFee", [false, quoteFor]),
+    quoteFor === null ? null : settled("quoteCommandFee", [false, quoteFor]),
   ]);
   if (typeof balance !== "bigint" || typeof floor !== "bigint") return null;
   return {
