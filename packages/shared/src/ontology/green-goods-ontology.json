@@ -10,7 +10,7 @@
   },
   "pack": {
     "id": "green-goods",
-    "version": "2.0.0",
+    "version": "2.1.0",
     "released_at": "2026-12-19"
   },
   "meaning_changes": [
@@ -2048,6 +2048,7 @@
       "audience": "team"
     }
   ],
+  "retired_terms": [],
   "loop": {
     "source": "Green Goods 2026 brief",
     "note": "The loop and the season, in the words of the public 2026 brief. Each step names the entities it touches; each season step names who acts in it.",

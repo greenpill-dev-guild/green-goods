@@ -27,8 +27,15 @@ import type {
   OntologyRelationKind,
   OntologyRelationshipFamily,
 } from "./declared-types";
+import type {
+  OntologyMeaningChange,
+  OntologyPack,
+  OntologyRetiredTerm,
+  OntologyRetiredValue,
+} from "./pack-types";
 
 export type * from "./declared-types";
+export type * from "./pack-types";
 
 export type OntologyImplementationStatus =
   | "implemented"
@@ -115,6 +122,10 @@ export interface OntologyEntity {
   relationships?: EntityRelationship[];
   /** Pointers to terms in other vocabularies; never a claim of conformance. */
   outside_matches?: OntologyOutsideMatch[];
+  /** Kept when a declared term becomes an entity, for the records that already use them. */
+  audience?: OntologyDeclaredTerm["audience"];
+  members?: OntologyDeclaredValue[];
+  retired_members?: OntologyRetiredValue[];
   surfaces: OntologySurface[];
 }
 
@@ -419,29 +430,13 @@ export interface AgentOntologyTerm {
   family?: OntologyFamily;
   owner?: string;
   lenses?: string[];
+  role?: OntologyDeclaredRole;
+  /** Declared terms, and entities that were one. */
   audience?: OntologyDeclaredTerm["audience"];
   members?: OntologyDeclaredValue[];
-  role?: OntologyDeclaredRole;
+  retired_members?: OntologyRetiredValue[];
   /** Declared terms and entities: pointers to other vocabularies, never claims of conformance. */
   outside_matches?: OntologyOutsideMatch[];
-}
-
-/** Names the manifest's content, so a local build can pin it together with the file's digest. */
-export interface OntologyPack {
-  id: string;
-  /** Major, minor and patch, raised by every merged change to the manifest's content. */
-  version: string;
-  released_at: string;
-}
-
-/** The author's answer about an edited meaning field, such as a definition. Sidecar only. */
-export interface OntologyMeaningChange {
-  /** What was edited, such as `term:work` or `value:audience/team`. */
-  item: string;
-  /** The pack version that carries the edit. */
-  version: string;
-  /** A meaning that became different needs a new id instead. */
-  change: "same" | "widened" | "narrowed";
 }
 
 export interface AgentOntologyManifest {
@@ -450,6 +445,8 @@ export interface AgentOntologyManifest {
   verified_at: string;
   pack: OntologyPack;
   terms: AgentOntologyTerm[];
+  /** Kept apart from `terms`, where every entry is in use. Absent before pack 2.1.0. */
+  retired_terms?: OntologyRetiredTerm[];
   statuses: AgentOntologyStatus[];
   outside_vocabularies?: OntologyOutsideVocabulary[];
   integrations?: AgentOntologyIntegration[];
@@ -476,6 +473,7 @@ export interface GreenGoodsOntology {
   outside_vocabularies: OntologyOutsideVocabulary[];
   declared_terms_note: string;
   declared_terms: OntologyDeclaredTerm[];
+  retired_terms: OntologyRetiredTerm[];
   loop: OntologyLoop;
   relation_kinds_note: string;
   relation_kinds: OntologyRelationKind[];

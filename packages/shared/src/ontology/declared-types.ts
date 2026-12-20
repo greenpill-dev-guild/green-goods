@@ -4,6 +4,7 @@
  * and relation kinds. Split from types.ts, which keeps the code-backed ontology shapes.
  */
 
+import type { OntologyRetiredValue } from "./pack-types";
 import type { OntologySemanticStatus } from "./types";
 
 /**
@@ -70,6 +71,7 @@ export interface OntologyDeclaredTerm {
   /** Who the term is written for. The other `audience` values are for records, never for a term. */
   audience: "team" | "public";
   members?: OntologyDeclaredValue[];
+  retired_members?: OntologyRetiredValue[];
   role?: OntologyDeclaredRole;
   outside_matches?: OntologyOutsideMatch[];
   note?: string;

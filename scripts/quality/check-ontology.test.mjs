@@ -615,6 +615,7 @@ const miniOntology = {
   version: 1,
   meta: { last_verified: "2026-07-25", excluded_from_v1: [] },
   pack: { id: "green-goods", version: "1.0.0", released_at: "2026-07-25" },
+  retired_terms: [],
   meaning_changes: [],
   entities: [
     {
@@ -2187,6 +2188,37 @@ function packRepository(t) {
 }
 const term = (ontology, id) => [...ontology.entities, ...ontology.declared_terms].find((entry) => entry.id === id);
 const answer = (item, version, change) => (ontology) => ontology.meaning_changes.push({ item, version, change });
+// Moves a declared term or one of its values to the retired list that keeps it readable.
+const retire = (ontology, id, version, replacedBy = null) => {
+  const { display, definition, members, retired_members } = term(ontology, id);
+  ontology.declared_terms = ontology.declared_terms.filter((entry) => entry.id !== id);
+  const entry = {
+    id, canonical: display, definition, ...(members ? { members } : {}), ...(retired_members ? { retired_members } : {}),
+    retired_in: version, replaced_by: replacedBy,
+  };
+  ontology.retired_terms.push(entry);
+  return entry;
+};
+const retireValue = (ontology, id, value, version, replacedBy = null) => {
+  const owner = term(ontology, id);
+  const { display } = owner.members.find((entry) => entry.id === value);
+  owner.members = owner.members.filter((entry) => entry.id !== value);
+  const entry = { id: value, display, retired_in: version, replaced_by: replacedBy };
+  (owner.retired_members ??= []).push(entry);
+  return entry;
+};
+// A pack with a term that has every kind of value, retired by the second ontology.
+const retirement = () => {
+  const before = structuredClone(packOntology);
+  before.declared_terms.push({
+    ...term(before, "story"), id: "tone", display: "Tone",
+    members: [{ id: "calm", display: "Calm" }, { id: "warm", display: "Warm" }, { id: "dry", display: "Dry" }],
+  });
+  retireValue(before, "tone", "dry", "1.0.0", "calm");
+  const after = structuredClone(before);
+  after.pack.version = "1.1.0";
+  return { before, after, retired: retire(after, "tone", "1.1.0", "story") };
+};
 
 test("the pack check fails each kind of change below its smallest raise and passes it at that raise", (t) => {
   const repository = packRepository(t);
@@ -2201,9 +2233,10 @@ test("the pack check fails each kind of change below its smallest raise and pass
     ["1.1.0", "value:audience/garden added", (o) => { term(o, "audience").members.push({ id: "garden", display: "Garden" }); }],
     ["1.1.0", "term:story semantic_status", (o) => { term(o, "story").semantic_status = "canonical"; }],
     ["1.1.0", "relation-kind:cites from garden added", (o) => { o.relation_kinds[0].from.push("garden"); }],
-    ["2.0.0", "value:audience/spare removed", (o) => { term(o, "audience").members.pop(); }],
     ["2.0.0", "term:audience members order", (o) => { term(o, "audience").members.reverse(); }],
-    ["2.0.0", "term:story removed", (o) => { o.declared_terms = o.declared_terms.filter((entry) => entry.id !== "story"); }],
+    ["1.1.0", "term:story retired", (o) => { retire(o, "story", "1.1.0"); }],
+    ["1.1.0", "value:audience/spare retired", (o) => { retireValue(o, "audience", "spare", "1.1.0"); }],
+    ["2.0.0", "term:story canonical", (o) => { retire(o, "story", "1.1.0").canonical = "Account"; }],
     ["2.0.0", "term:story canonical", (o) => { term(o, "story").display = "Account"; }],
     ["2.0.0", "term:story audience", (o) => { term(o, "story").audience = "team"; }],
     ["2.0.0", "term:story outside_matches schema-org CreativeWork match", (o) => { term(o, "story").outside_matches[0].match = "exact"; }],
@@ -2234,19 +2267,249 @@ test("a first publication value is minor and a later change to it is major", () 
   assert.equal(packRaise(published, withdrawn).level, "major");
 });
 
-test("a declared term that becomes an entity is a minor change only while it keeps its audience and values", () => {
-  const before = JSON.parse(renderAgentManifest(packOntology, packProjections));
-  const promote = (mutate = () => {}) => {
-    const after = structuredClone(before);
-    const promoted = after.terms.find((entry) => entry.id === "audience");
-    Object.assign(promoted, { ref: "entity:audience", kind: "entity", surfaces: ["docs"] });
-    for (const field of ["family", "owner", "lenses"]) delete promoted[field];
-    mutate(promoted);
-    return packRaise(before, after).level;
+test("a retired term or value needs its name, and its successor must exist or be an explicit null", () => {
+  const errorsFor = (mutate = () => {}) => {
+    const { after } = retirement();
+    mutate(after, after.retired_terms[0]);
+    return checkSidecarIntegrity(after, () => true).filter((error) => /retired/.test(error));
   };
-  assert.equal(promote(), "minor");
-  assert.equal(promote((promoted) => { delete promoted.members; }), "major");
-  assert.equal(promote((promoted) => { delete promoted.audience; }), "major");
+  assert.deepEqual(errorsFor(), []);
+  assert.deepEqual(errorsFor((_, entry) => { entry.replaced_by = null; }), []);
+  assert.deepEqual(errorsFor((o) => { o.retired_terms = []; }), []);
+  const other = { id: "voice", canonical: "Voice", definition: "How it sounds.", retired_in: "1.1.0", replaced_by: null };
+  // A successor may itself be retired later; the pointer still leads to it.
+  assert.deepEqual(errorsFor((o, entry) => { o.retired_terms.push(other); entry.replaced_by = "voice"; }), []);
+
+  for (const [expected, mutate] of [
+    [/retired_terms: must be a list/, (o) => { delete o.retired_terms; }],
+    [/retired_terms entry 1: must be a record/, (o) => { o.retired_terms = [null]; }],
+    [/retired term tone: canonical is required/, (_, entry) => { delete entry.canonical; }],
+    [/retired term tone: definition is required/, (_, entry) => { entry.definition = " "; }],
+    [/retired term tone: definition is required/, (_, entry) => { entry.definition = ["A list."]; }],
+    [/retired term tone: replaced_by "nobody" names no term/, (_, entry) => { entry.replaced_by = "nobody"; }],
+    [/retired term tone: replaced_by is required/, (_, entry) => { delete entry.replaced_by; }],
+    [/retired term tone: replaced_by leads back to itself/, (_, entry) => { entry.replaced_by = "tone"; }],
+    [/retired term tone: replaced_by leads back to itself/, (o, entry) => { o.retired_terms.push({ ...other, replaced_by: "tone" }); entry.replaced_by = "voice"; }],
+    [/retired term tone: retired_in must read major\.minor\.patch/, (_, entry) => { entry.retired_in = "soon"; }],
+    [/retired term tone: retired_in 1\.2\.0 is after this pack's 1\.1\.0/, (_, entry) => { entry.retired_in = "1.2.0"; }],
+    [/retired term tone: unknown field "owner"/, (_, entry) => { entry.owner = "product"; }],
+    [/retired term Tone: id must be kebab-case/, (_, entry) => { entry.id = "Tone"; }],
+    [/retired term tone: id must be kebab-case/, (_, entry) => { entry.id = ["tone"]; }],
+    [/retired value dry: id must be kebab-case/, (_, entry) => { entry.retired_members[0].id = ["dry"]; }],
+    [/retired value \?: id must be kebab-case/, (_, entry) => { entry.retired_members = [null, null]; }],
+    [/retired_terms: duplicate id "tone"/, (o, entry) => { o.retired_terms.push(structuredClone(entry)); }],
+    [/retired term garden: the id is in use by an entity/, (_, entry) => { entry.id = "garden"; }],
+    [/retired term gardener: the id is in use by a persona/, (_, entry) => { entry.id = "gardener"; }],
+    [/retired term story: the id is in use by a declared term/, (_, entry) => { entry.id = "story"; }],
+    [/retired term tone: member calm needs a display/, (_, entry) => { entry.members[0].display = ""; }],
+    // Without a live value the list would read as a kind of record.
+    [/retired term tone: retired_members needs members beside it/, (_, entry) => { delete entry.members; }],
+    [/retired term tone: retired_members must list at least one value/, (_, entry) => { entry.retired_members = []; }],
+    [/retired term tone: retired value dry needs a display/, (_, entry) => { delete entry.retired_members[0].display; }],
+    [/retired term tone: retired value dry: replaced_by "cold" names no value/, (_, entry) => { entry.retired_members[0].replaced_by = "cold"; }],
+    [/retired term tone: retired value dry: replaced_by is required/, (_, entry) => { delete entry.retired_members[0].replaced_by; }],
+    [/retired term tone: retired value dry: retired_in must read/, (_, entry) => { delete entry.retired_members[0].retired_in; }],
+    [/retired term tone: retired value dry: unknown field "note"/, (_, entry) => { entry.retired_members[0].note = "x"; }],
+    [/retired term tone: retired value calm is still in members/, (_, entry) => { entry.retired_members[0].id = "calm"; }],
+    [/retired term tone: duplicate retired value "dry"/, (_, entry) => { entry.retired_members.push(structuredClone(entry.retired_members[0])); }],
+  ]) {
+    assert.match(errorsFor(mutate).join("\n"), expected);
+  }
+
+  // A malformed pack version is reported by its own check, not by a crash here.
+  const { after: listed } = retirement();
+  listed.pack.version = ["1.1.0"];
+  assert.match(checkSidecarIntegrity(listed, () => true).join("\n"), /pack: version/);
+
+  // A live term's retired values, and those of an entity that was a declared term, follow the same rules.
+  const onDeclared = structuredClone(packOntology);
+  retireValue(onDeclared, "audience", "spare", "1.0.0");
+  const valueErrors = (ontology) => checkSidecarIntegrity(ontology, () => true).filter((error) => /retired|audience/.test(error));
+  assert.deepEqual(valueErrors(onDeclared), []);
+  term(onDeclared, "audience").retired_members[0].replaced_by = "nobody";
+  assert.match(valueErrors(onDeclared).join("\n"), /declared term audience: retired value spare: replaced_by "nobody" names no value/);
+  const onEntity = structuredClone(packOntology);
+  Object.assign(onEntity.entities[0], {
+    audience: "garden", members: [{ id: "one", display: "" }], retired_members: [{ id: "two", display: "Two", retired_in: "1.0.0", replaced_by: "three" }],
+  });
+  assert.deepEqual(valueErrors(onEntity), [
+    'entity garden: audience "garden" must be team or public',
+    'entity garden: retired value two: replaced_by "three" names no value',
+  ]);
+  assert.ok(checkSidecarIntegrity(onEntity, () => true).includes("entity garden: member one needs a display"));
+});
+
+test("a deleted term or value is refused at any raise until it is retired, and a retired id never returns", (t) => {
+  const repository = packRepository(t);
+  const refused = (expected, version, mutate) => {
+    repository.reset();
+    repository.write(version, mutate);
+    assert.match(repository.check().errors.join("\n"), expected);
+  };
+  const drop = (id) => (o) => { o.declared_terms = o.declared_terms.filter((entry) => entry.id !== id); };
+  refused(/term:story is gone.*retired_terms/, "9.0.0", drop("story"));
+  refused(/term:garden is gone.*retired_terms/, "9.0.0", (o) => { o.entities = o.entities.filter((entry) => entry.id !== "garden"); });
+  refused(/value:audience\/spare is gone.*retired_members/, "9.0.0", (o) => { term(o, "audience").members.pop(); });
+  // A term retired with its values keeps them.
+  refused(/value:audience\/spare is gone.*retired_members/, "9.0.0", (o) => { retire(o, "audience", "9.0.0").members.pop(); });
+  // So does one that became an entity.
+  refused(/value:audience\/spare is gone.*retired_members/, "9.0.0", (o) => {
+    const { id, display, definition, audience, members } = term(o, "audience");
+    drop("audience")(o);
+    o.entities.push({ ...o.entities[0], id, display, definition, audience, members: members.slice(0, -1) });
+  });
+  // The version that retires something is the one this change ships.
+  refused(/term:story names 1\.0\.0 as its retired_in.*name this pack's 1\.1\.0/, "1.1.0", (o) => { retire(o, "story", "1.0.0"); });
+  refused(/value:audience\/spare names 1\.0\.0 as its retired_in.*name this pack's 1\.1\.0/, "1.1.0", (o) => { retireValue(o, "audience", "spare", "1.0.0"); });
+
+  repository.reset();
+  repository.branch("retire");
+  repository.commit("1.1.0", (o) => { retire(o, "story", "1.1.0", "garden"); retireValue(o, "audience", "spare", "1.1.0"); });
+  assert.deepEqual(repository.check().errors, []);
+  repository.merge("retire");
+  const onDevelop = { GITHUB_ACTIONS: "true", GITHUB_REF: "refs/heads/develop" };
+  assert.deepEqual(repository.check(onDevelop).errors, []);
+  const story = packOntology.declared_terms.find((entry) => entry.id === "story");
+  const bringBack = (o) => { o.retired_terms = []; o.declared_terms.push(structuredClone(story)); };
+  refused(/term:story is retired.*new id/, "9.0.0", bringBack);
+  refused(/value:audience\/spare is retired.*new id/, "9.0.0", (o) => {
+    const audience = term(o, "audience");
+    delete audience.retired_members;
+    audience.members.push({ id: "spare", display: "Spare" });
+  });
+  refused(/term:story is gone/, "9.0.0", (o) => { o.retired_terms = []; });
+  refused(/value:audience\/spare is gone/, "9.0.0", (o) => { delete term(o, "audience").retired_members; });
+  // Later changes leave earlier retirements as they were.
+  repository.reset();
+  repository.write("1.2.0", (o) => { retire(o, "audience", "1.2.0"); });
+  assert.deepEqual(repository.check().errors, []);
+
+  // A deletion that slipped onto develop is still refused there later, and so is reusing its id.
+  repository.reset();
+  repository.branch("slipped");
+  repository.commit("9.0.0", (o) => { o.retired_terms = []; });
+  repository.merge("slipped");
+  assert.match(repository.check(onDevelop).errors.join("\n"), /term:story is gone/);
+  repository.branch("later");
+  repository.write("9.1.0", (o) => { term(o, "lens").owner = "research"; });
+  assert.match(repository.check().errors.join("\n"), /term:story is gone/);
+  repository.write("9.1.0", bringBack);
+  assert.match(repository.check().errors.join("\n"), /term:story is retired/);
+  // Putting the entry back keeps the version that really retired it.
+  repository.reset();
+  repository.write("9.1.0", (o) => { retire({ ...packOntology, retired_terms: o.retired_terms }, "story", "1.1.0", "garden"); });
+  assert.deepEqual(repository.check().errors, []);
+  repository.write("9.1.0", (o) => { o.retired_terms[0].retired_in = "1.0.0"; });
+  assert.match(repository.check().errors.join("\n"), /term:story names 1\.0\.0 as its retired_in/);
+});
+
+test("only words the base or an earlier pack held can be missed", (t) => {
+  const add = (id) => (o) => { o.declared_terms.push({ ...term(o, "lens"), id, display: id }); };
+  // A stacked pull request cannot drop a word the branch below it added.
+  const stacked = packRepository(t);
+  stacked.branch("parent");
+  stacked.commit("1.1.0", add("tone"));
+  stacked.git("update-ref", "refs/remotes/origin/parent", "HEAD");
+  stacked.git("checkout", "-q", "-b", "child");
+  stacked.commit("9.0.0", (o) => { o.declared_terms = o.declared_terms.filter((entry) => entry.id !== "tone"); });
+  assert.match(stacked.check({ GITHUB_ACTIONS: "true", GITHUB_BASE_REF: "parent" }).errors.join("\n"), /term:tone is gone/);
+
+  // A branch behind develop has not lost what landed after it was cut.
+  const behind = packRepository(t);
+  behind.branch("behind");
+  behind.commit("1.1.0", (o) => { retire(o, "story", "1.1.0"); });
+  behind.branch("ahead");
+  behind.commit("1.1.0", add("tone"));
+  behind.merge("ahead");
+  behind.git("checkout", "-q", "behind");
+  behind.reload();
+  assert.deepEqual(behind.check().errors, []);
+
+  // Once it catches up, both hold 1.1.0: the raise comes first, then the version that retired the word.
+  const retireStory = (o) => { retire(o, "story", "1.1.0"); };
+  behind.reset();
+  behind.write(null, retireStory);
+  assert.match(behind.check().errors.join("\n"), /^\[pack-version\] pack\.version is 1\.1\.0, but.*needs at least 1\.2\.0/);
+  behind.write("1.2.0");
+  assert.match(behind.check().errors.join("\n"), /term:story names 1\.1\.0 as its retired_in.*name this pack's 1\.2\.0/);
+  behind.write("1.2.0", (o) => { o.retired_terms[0].retired_in = "1.2.0"; });
+  assert.deepEqual(behind.check().errors, []);
+});
+
+test("retiring is a minor change that keeps what an old record needs, and deleting stays major", () => {
+  const { before, after, retired } = retirement();
+  const rendered = (ontology) => JSON.parse(renderAgentManifest(ontology, packProjections));
+  const [old, current] = [rendered(before), rendered(after)];
+  assert.equal(packRaise(old, current).level, "minor");
+  // An outside checker treats every entry in `terms` as usable, so a retired one is never there.
+  assert.equal(current.terms.some((entry) => entry.id === "tone"), false);
+  assert.deepEqual(current.retired_terms, [{
+    id: "tone", canonical: "Tone", definition: "An account a garden publishes.",
+    members: [{ id: "calm", display: "Calm" }, { id: "warm", display: "Warm" }],
+    retired_members: [{ id: "dry", display: "Dry", retired_in: "1.0.0", replaced_by: "calm" }],
+    retired_in: "1.1.0", replaced_by: "story",
+  }]);
+  assert.deepEqual(current.retired_terms[0], retired);
+
+  const change = (mutate) => {
+    const next = structuredClone(current);
+    mutate(next.retired_terms[0], next);
+    return packRaise(current, next);
+  };
+  assert.equal(change((_, next) => { next.retired_terms = []; }).level, "major");
+  assert.equal(change((entry) => { entry.canonical = "Mood"; }).level, "major");
+  assert.equal(change((entry) => { entry.replaced_by = null; }).level, "major");
+  assert.equal(change((entry) => { entry.retired_in = "1.0.0"; }).level, "major");
+  assert.equal(change((entry) => { entry.retired_members[0].retired_in = "1.1.0"; }).level, "major");
+  assert.equal(change((entry) => { entry.retired_members[0].replaced_by = null; }).level, "major");
+  assert.equal(change((entry) => { entry.members.pop(); }).level, "major");
+  assert.deepEqual(change((entry) => { entry.definition = "Edited."; }).changes.map(({ item }) => item), ["term:tone"]);
+  assert.deepEqual(change((entry) => { entry.retired_members[0].display = "Arid"; }).changes.map(({ item }) => item), ["value:tone/dry"]);
+  // A second retired term without values takes no field away from the first.
+  assert.equal(change((entry, next) => {
+    const { members: _members, retired_members: _retired, ...plain } = entry;
+    next.retired_terms.push({ ...plain, id: "voice" });
+  }).level, "minor");
+
+  // The definition a retired term keeps is the one it had, so rewording it on the way out needs an answer.
+  const reworded = structuredClone(current);
+  reworded.retired_terms[0].definition = "Something else.";
+  assert.ok(packRaise(old, reworded).changes.some(({ item }) => item === "term:tone"));
+  const dropped = structuredClone(old);
+  dropped.terms = dropped.terms.filter((entry) => entry.id !== "tone");
+  assert.equal(packRaise(old, dropped).level, "major");
+
+  // The first pack with the list announces it, even while nothing is retired.
+  const { retired_terms: _list, ...without } = rendered(packOntology);
+  assert.equal(packRaise(without, rendered(packOntology)).level, "minor");
+});
+
+test("a declared term that becomes an entity is a minor change only while it keeps its audience and values", () => {
+  const source = structuredClone(packOntology);
+  retireValue(source, "audience", "spare", "1.0.0", "public");
+  const before = JSON.parse(renderAgentManifest(source, packProjections));
+  const promote = (mutate = () => {}) => {
+    const ontology = structuredClone(source);
+    const { id, display, definition, audience, members, retired_members } = term(ontology, "audience");
+    ontology.declared_terms = ontology.declared_terms.filter((entry) => entry.id !== id);
+    const entity = {
+      id, display, definition, audience, members, retired_members,
+      semantic_status: "proposed", relationships: [], surfaces: ["docs"],
+    };
+    mutate(entity);
+    ontology.entities.push(entity);
+    const projections = structuredClone(packProjections);
+    projections.capabilities.push({ ...projections.capabilities[0], ref: "entity:audience" });
+    return JSON.parse(renderAgentManifest(ontology, projections));
+  };
+  const kept = ({ id, audience, members, retired_members }) => ({ id, audience, members, retired_members });
+  const promoted = promote().terms.find((entry) => entry.ref === "entity:audience");
+  assert.deepEqual(kept(promoted), kept(before.terms.find((entry) => entry.id === "audience")));
+  assert.equal(promoted.retired_members.length, 1);
+  assert.equal(packRaise(before, promote()).level, "minor");
+  for (const field of ["members", "retired_members", "audience"]) {
+    assert.equal(packRaise(before, promote((entity) => { delete entity[field]; })).level, "major", field);
+  }
 
   // The loop names a role by its ref, which changes when code arrives. The role does not.
   const acting = structuredClone(before);
@@ -2284,7 +2547,9 @@ test("a new entry is minor only while the gate sizes every field it brings", () 
     return packRaise(before, after);
   };
   // Every kind of entry the manifest holds, nested lists included, arrives as a minor change.
-  for (const collection of ["terms", "statuses", "outside_vocabularies", "integrations", "relation_kinds", "relationship_families"]) {
+  const { retired } = retirement();
+  before.retired_terms = [retired];
+  for (const collection of ["terms", "retired_terms", "statuses", "outside_vocabularies", "integrations", "relation_kinds", "relationship_families"]) {
     for (const entry of before[collection]) {
       const renamed = { ...structuredClone(entry), ...(entry.id ? { id: `new-${entry.id}` } : { label: "New" }) };
       assert.equal(adding(collection, renamed).level, "minor", `${collection} ${entry.id ?? entry.label}`);
@@ -2380,9 +2645,9 @@ test("a stacked pull request is sized against its own base, and develop sizes ea
   assert.equal(land(honest), "");
 
   // The parent's raise does not pay for the child's change.
-  const small = stack((o) => { term(o, "audience").members.pop(); });
-  assert.match(small.check(onParent).errors.join("\n"), /needs at least 3\.0\.0.*value:audience\/spare removed/);
-  assert.match(land(small), /needs at least 3\.0\.0.*value:audience\/spare removed/);
+  const small = stack((o) => { term(o, "audience").members.reverse(); });
+  assert.match(small.check(onParent).errors.join("\n"), /needs at least 3\.0\.0.*term:audience members order/);
+  assert.match(land(small), /needs at least 3\.0\.0.*term:audience members order/);
 
   // The parent's answer does not cover the child's edit.
   const unanswered = stack((o) => { o.entities[0].definition = "Anyone at all."; });

@@ -27,7 +27,7 @@ loads `agent-manifest.generated.json`.
 
 `bun run check --only ontology` performs exact checks for declared Solidity, GraphQL, and TypeScript
 vocabularies; EAS schema shapes; mappings; formal definitions and public glossary links; stable source symbols; generated
-artifacts; the pack version; and the bidirectional drift baseline. It validates state-machine
+artifacts; the pack version and the words it retired; and the bidirectional drift baseline. It validates state-machine
 structure, planned implementation arrival, and evidence-file presence.
 
 Constraint prose, transition behavior, capability evidence, and marketing claims still require
@@ -73,8 +73,8 @@ allows, and fails a smaller one. It checks that `released_at` is a date, not tha
 | Raise | For |
 |---|---|
 | Patch | Examples, evidence, links, notes, maturity, safe claims, surfaces, owner, lenses, family, what a loop step says a role does, most labels, the order of most lists, and an edited meaning answered `same` |
-| Minor | Something new, a changed `semantic_status`, a first `publication` value, and a declared term that becomes an entity with its audience and values intact |
-| Major | Something removed, a field the manifest no longer carries, a renamed term, a changed audience, publication, role or match strength, a reordered value list or loop, an edited meaning answered `widened` or `narrowed`, and any field `PACK_RULES` in `check-ontology.mjs` does not size |
+| Minor | Something new, a term or value retired, a changed `semantic_status`, a first `publication` value, and a declared term that becomes an entity with its audience and values intact |
+| Major | Something removed (a term or value must be [retired](#retiring-a-term-or-value) instead), a field the manifest no longer carries, a renamed term, a changed audience, publication, role or match strength, a reordered value list or loop, an edited meaning answered `widened` or `narrowed`, and any field `PACK_RULES` in `check-ontology.mjs` does not size |
 
 Give a new manifest field its size in `PACK_RULES` in the same change.
 
@@ -150,8 +150,11 @@ borrows the looser rules.
 - **Skipped checks.** Anchors, symbols, spec arrival, capabilities and human concepts. A declared
   term keeps its unique id, its formal anchor and its row in the generated reference.
 
-When code arrives for a declared term, it becomes an entity with anchors and a capability record,
-and the declared entry is removed in the same change.
+**When code arrives for a declared term**, it becomes an entity with anchors and a capability record.
+The entity keeps the term's `id`, `audience`, `members` and `retired_members`, and the declared entry
+goes in the same change. Records name a term by its `id`, so they still resolve. A value dropped on
+the way fails the gate. Losing the audience needs a major raise, and so does losing a `role`, which
+an entity does not carry.
 
 Relationship families (`relationship_families`) group the kinds entities use to link one another:
 structure, record, work and promises, and value and recognition. Every entity relationship kind sits
@@ -177,6 +180,43 @@ The `relation_kinds` section names the links between private knowledge-graph rec
 record types at each end. The agent manifest carries them with the integrations, so a checker
 outside this repository can validate private records against the manifest alone; this repository
 never reads private records.
+
+## Retiring a term or value
+
+Records outlive words. A device that never connects, or a record signed years ago, still names the
+old one, so a term or value is retired and never deleted. The gate refuses a deletion at any raise,
+and compares with every pack `develop` has held, so a word that slips out is still missed later.
+
+To retire a term of any kind, remove its entry and add one to `retired_terms`:
+
+```json
+{
+  "id": "example-old-term",
+  "canonical": "Example old term",
+  "definition": "The last definition it had.",
+  "members": [{ "id": "its-value", "display": "Its value" }],
+  "retired_in": "2.1.0",
+  "replaced_by": "example-new-term"
+}
+```
+
+To retire one value, move it from its term's `members` to `retired_members` and keep its `id` and
+`display`. A term needs at least one value left in `members`, because an outside checker reads a term
+without values as a kind of record. When none is left, retire the term.
+
+- `retired_in` is the pack version that ships the retirement, which is at least a minor raise. The
+  gate checks only that it comes after `develop`'s version and not after this pack's, so a stacked
+  pull request may name the version below it. Set it right: correcting it later is a major change.
+- `replaced_by` names another term, or another value of the same term, and may name one that was
+  retired. Write `null` when nothing follows. It is a pointer and never supplies the old meaning.
+- A retired id never returns, even for the same concept. The new term may reuse the old name.
+- Rewording the definition, or a value's name, on the way out needs a `meaning_changes` answer.
+- Anything else that named the word must change too. A relation kind that loses an end, for example,
+  still needs a major raise.
+
+The maintainer approves every retirement. Retired terms stay out of the manifest's `terms`, where
+every entry is in use. Read a stored record with `getOntologyRecordTerm(id)`, which returns a retired
+term's own last definition. `getOntologyTerm()` also matches names, so it can return the replacement.
 
 ## PoolType name collision
 

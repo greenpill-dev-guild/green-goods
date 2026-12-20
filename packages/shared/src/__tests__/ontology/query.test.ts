@@ -1,10 +1,11 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
   getOntologyManifestVersion,
   getOntologyChainMaturity,
   getOntologyMaturity,
   getOntologyPackVersion,
+  getOntologyRecordTerm,
   getOntologyRelationships,
   getOntologySafeClaims,
   getOntologyStatus,
@@ -14,7 +15,64 @@ import {
 } from "@green-goods/shared/ontology/query";
 import manifest from "../../ontology/agent-manifest.generated.json";
 
+const MANIFEST = "../../ontology/agent-manifest.generated.json";
+
 describe("ontology query seam", () => {
+  afterEach(() => {
+    vi.doUnmock(MANIFEST);
+    vi.resetModules();
+  });
+
+  it("reads a record's term by its exact id, whatever kind the term is now", () => {
+    expect(getOntologyRecordTerm("work")).toMatchObject({
+      kind: "current",
+      term: { ref: "entity:work" },
+    });
+    expect(getOntologyRecordTerm("audience")).toMatchObject({
+      kind: "current",
+      term: { ref: "declared:audience" },
+    });
+    // A name, an alias or a ref is not what a record stores.
+    for (const id of ["Work", "Impact Certificate", "entity:work", "never-a-term"]) {
+      expect(getOntologyRecordTerm(id)).toEqual({ kind: "unknown" });
+    }
+  });
+
+  it("reads an old record with its retired term's own meaning, never its replacement's", async () => {
+    const replacement = {
+      ...manifest.terms.find((term) => term.id === "story"),
+      ref: "declared:field-account",
+      id: "field-account",
+      canonical: "Testimony",
+      definition: "What the new word means.",
+    };
+    const retired = {
+      id: "testimony",
+      canonical: "Testimony",
+      definition: "What the old word meant.",
+      members: [{ id: "spoken", display: "Spoken" }],
+      retired_members: [
+        { id: "sung", display: "Sung", retired_in: "2.0.0", replaced_by: "spoken" },
+      ],
+      retired_in: "2.1.0",
+      replaced_by: "field-account",
+    };
+    vi.resetModules();
+    vi.doMock(MANIFEST, () => ({
+      default: {
+        ...manifest,
+        terms: [...manifest.terms, replacement],
+        retired_terms: [retired],
+      },
+    }));
+    const pack = await import("@green-goods/shared/ontology/query");
+    expect(pack.getOntologyRecordTerm("testimony")).toEqual({ kind: "retired", term: retired });
+    expect(pack.getOntologyRecordTerm("field-account")).toMatchObject({ kind: "current" });
+    expect(pack.listOntologyTerms().map((term) => term.id)).not.toContain("testimony");
+    // Someone asking about the word today gets the term in use.
+    expect(pack.getOntologyTerm("Testimony")?.id).toBe("field-account");
+  });
+
   it("resolves canonical ids, refs, display names, and aliases", () => {
     expect(getOntologyTerm("work")?.ref).toBe("entity:work");
     expect(getOntologyTerm("entity:work")?.canonical).toBe("Work");

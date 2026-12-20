@@ -799,6 +799,10 @@ export function renderAgentManifest(ontology, projections) {
       not_confused_with: concept?.not_confused_with ?? [],
     };
   }
+  const valueLists = ({ members, retired_members }) => ({
+    ...(members ? { members } : {}),
+    ...(retired_members ? { retired_members } : {}),
+  });
   const terms = [];
   for (const entity of ontology.entities) {
     const ref = `entity:${entity.id}`;
@@ -813,6 +817,9 @@ export function renderAgentManifest(ontology, projections) {
       ...humanFields(ref),
       relationships: entity.relationships ?? [],
       ...(entity.outside_matches ? { outside_matches: entity.outside_matches } : {}),
+      // Kept from the declared term this entity was, for records that used its values.
+      ...(entity.audience ? { audience: entity.audience } : {}),
+      ...valueLists(entity),
       maturity: capabilityByRef.get(ref),
       safe_claims: claimsByRef.get(ref) ?? [],
     });
@@ -852,7 +859,7 @@ export function renderAgentManifest(ontology, projections) {
       owner: term.owner,
       lenses: term.lenses,
       audience: term.audience,
-      ...(term.members ? { members: term.members } : {}),
+      ...valueLists(term),
       ...(term.role ? { role: term.role } : {}),
       ...(term.outside_matches ? { outside_matches: term.outside_matches } : {}),
     });
@@ -866,6 +873,19 @@ export function renderAgentManifest(ontology, projections) {
     verified_at: ontology.meta.last_verified,
     ...(pack ? { pack: { id: pack.id, version: pack.version, released_at: pack.released_at } } : {}),
     terms,
+    // Apart from `terms`, where an outside checker takes every entry for a usable record type or role.
+    ...(ontology.retired_terms
+      ? {
+          retired_terms: ontology.retired_terms.map((term) => ({
+            id: term.id,
+            canonical: term.canonical,
+            definition: term.definition,
+            ...valueLists(term),
+            retired_in: term.retired_in,
+            replaced_by: term.replaced_by,
+          })),
+        }
+      : {}),
     statuses,
   };
   if (ontology.outside_vocabularies?.length) manifest.outside_vocabularies = ontology.outside_vocabularies;
