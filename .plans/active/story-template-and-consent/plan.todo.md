@@ -2,7 +2,7 @@
 
 **Feature Slug**: `story-template-and-consent`
 **Stage**: `active`
-**Status**: `ACTIVE: steps 1 to 4 done, one machine still to update; step 5a has its go-ahead`
+**Status**: `ACTIVE: steps 1 to 4 done, one machine still to update; step 5a written, waiting for its reads`
 **Linear Issue**: PRD-1783 (steps 1 and 5a)
 **Linear Project**: Ontology and Knowledge Graph
 **Linear Source**: source:plans
@@ -11,8 +11,8 @@
 
 ## Decision Log
 
-D1 to D19 live in the [spec](spec.md#5-decision-log). The maintainer decided all of them on 19 December
-2026, taking each recommendation. Record any later change there, with its date.
+D1 to D22 live in the [spec](spec.md#5-decision-log). The maintainer decided D1 to D19 on 19 December
+2026 and D20 to D22 on 20 December 2026, taking each recommendation. Record any later change there, with its date.
 
 On 20 December 2026 the maintainer answered four questions:
 
@@ -40,7 +40,7 @@ earlier steps and the decisions each step follows.
 |---|---|---|---|---|---|
 | 1. Terms | Public | D1 to D4, D13 | No words for consent, reuse or credit | `story-consent`, `consent-scope`, `reuse-status` and `attribution` are declared terms; `given-by` and `covers` are relation kinds; the reference and the manifest are regenerated. The maintainer approved the wording, so they are `canonical`, and the manifest's content version is raised | `bun run check --only ontology`; the manifest assertion in AC-2; the private checker passes today's records against the new manifest |
 | 2. Consent record | Private checker | Step 1, D5, D6, D9, D11 | `story-consent` has no field rules, and the checker cannot read the template's lists | The checker reads `scope`, `sources` and `published_at` as lists, and enforces E3, E4 and E5. The private views show a consent's state (E19). Merged, and updated on every machine that runs it. The day is passed in | Failing fixtures first, then the checker's whole test suite |
-| 3. Story rules | Private checker | Step 2, D7, D12, D19 | A story has only the common fields, and any private name in its text fails | A branch enforces E6 to E13, E17 and E18, with the new name rule and the wider media check. It also lets a `garden` or `partner` record point only at public records and its own group's (AC-14 of the [AT Protocol plan](../../ideas/atproto-ontology-pack-mapping/eval.md)), except an organization a story names with its consent. Merged after step 4 | Failing fixtures first; the team-copy search in AC-8 |
+| 3. Story rules | Private checker | Step 2, D7, D12, D19 | A story has only the common fields, and any private name in its text fails | A branch enforces E6 to E13, E17 and E18, with the new name rule and the wider media check. It also lets a `garden` or `partner` record point only at public records and its own group's (AC-14 of the [AT Protocol plan](../../ideas/atproto-ontology-pack-mapping/eval.md)), except a person or organization a story names with their consent. Merged after step 4 | Failing fixtures first; the team-copy search in AC-8 |
 | 4. Records and guide | Private records | Step 3, D10 | The existing stories lack the new fields | The private guide holds both templates and the withdrawal steps; each existing story is on the template. Step 2's checker can already read the new lists, so nothing breaks before step 3 merges, which it does last and then updates every machine that runs it | The checker passes every live record on step 3's branch and again after its merge; the generated pages are current |
 | 5a. The ask | Public | Step 1, D14, D18 | No public wording for asking | A steward guide page with the ask in three languages, and a short "People in stories" section and checklist line in brand voice | `bun run check --plan -- --intent push` picks the docs checks; a speaker reads each translation |
 | 5b. Privacy page | Public | Step 5a, D15 | The page covers messaging and records, not stories | A short section on stories and on taking a yes back, in three languages | Catalog checks; labeled captures at 375 and 1280 wide |
@@ -58,7 +58,7 @@ Step 5a can run beside steps 2 to 4. It needs only the terms.
 | A consent vocabulary in the ontology | `state_api` | 1 | Merged |
 | Who, when, what, with whom, reuse, credit and withdrawal on a private record | None (private) | 2 | Merged; one machine still to update |
 | A story template that names its sources and consents | None (private) | 3, 4 | Done; one machine still to update |
-| Public wording for the ask, the rules and the privacy page | `ui` | 5a, 5b | ⏳ |
+| Public wording for the ask, the rules and the privacy page | `ui` | 5a, 5b | 5a written; a speaker has not yet read the Spanish or the Portuguese. 5b ⏳ |
 | Proof with a real story and a withdrawal | None (private) | 6 | ⏳ |
 | Material already published | None (private) | 7 | ⏳ |
 
@@ -82,9 +82,20 @@ Step 5a can run beside steps 2 to 4. It needs only the terms.
 
 ### UI (steps 5a and 5b)
 
-- [ ] Read brand voice before writing; keep the ask at about a 6th-grade reading level
-- [ ] Add English, Spanish and Portuguese strings together
-- [ ] Put no real person, quote or photo on either page
+Step 5a:
+
+- [x] Read brand voice before writing; keep the ask at about a 6th-grade reading level
+- [x] Add the English, Spanish and Portuguese wording together, on one [steward guide page](../../../docs/docs/community/steward-guide/asking-for-story-consent.mdx)
+- [x] Add "People in stories" and a checklist line to [brand voice](../../../docs/docs/reference/brand-voice.mdx)
+- [x] Put no real person, quote or photo on the page
+- [ ] A Spanish speaker reads the Spanish wording
+- [ ] A Portuguese speaker reads the Portuguese wording
+- [ ] Once those reads and the qualified read of the ask (D15) are in, remove the page's "Check with us before you use it" note
+
+Step 5b:
+
+- [ ] Read brand voice before writing, and add English, Spanish and Portuguese strings together
+- [ ] Put no real person, quote or photo on the page
 
 ### QA
 

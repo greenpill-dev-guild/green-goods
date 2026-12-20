@@ -10,7 +10,7 @@
     "overall_status": "active",
     "priority": "p2",
     "created_at": "2026-12-19T00:00:00.000Z",
-    "updated_at": "2026-12-20T09:40:00.000Z"
+    "updated_at": "2026-12-20T10:30:00.000Z"
   },
   "links": {
     "brief": "brief.md",
@@ -49,8 +49,8 @@
   "lanes": {
     "ui": {
       "owner": "claude",
-      "status": "ready",
-      "branch": null,
+      "status": "in_progress",
+      "branch": "docs/story-consent-ask",
       "depends_on": ["state_api"],
       "handoff": "handoffs/claude-ui.md",
       "tdd": {
@@ -64,7 +64,7 @@
           "command": "",
           "evidence": ""
         },
-        "note": "Steps 5a and 5b change wording only; the docs and catalog checks and a reader prove them. Step 5a is ready, on the maintainer's go-ahead of 2026-12-20. Step 5b waits for its own go-ahead and for the qualified read of the ask (D15)."
+        "note": "Steps 5a and 5b change wording only; the docs and catalog checks and a reader prove them. Step 5a is written; its Spanish and Portuguese wait for a speaker's read. Step 5b waits for its own go-ahead and for the qualified read of the ask (D15)."
       },
       "skill_tags": ["ui", "docs"],
       "manual_blocked": false,
@@ -174,6 +174,14 @@
       "status": "decisions_recorded",
       "branch": "chore/story-consent-decisions",
       "note": "Recorded four answers the maintainer gave on 2026-12-20: the consent exception stays, \"funders only\" stays under D2, step 5a may start, and the 2026 brief is published."
+    },
+    {
+      "timestamp": "2026-12-20T10:30:00.000Z",
+      "actor": "claude",
+      "lane": "ui",
+      "status": "in_progress",
+      "branch": "docs/story-consent-ask",
+      "note": "Step 5a written: the steward guide page with the ask in three languages, and the People in stories section and checklist line in brand voice. The maintainer settled D20 to D22 first. The Spanish and the Portuguese await a speaker's read."
     }
   ]
 }

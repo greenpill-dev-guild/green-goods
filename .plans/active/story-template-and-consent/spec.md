@@ -280,6 +280,7 @@ the moment the story is marked anything but `private`.
 | E19 | The maintainer's own reader, page and index show a consent's scope, reach, dates and whether it is in force | | Yes, as a test | | |
 | E20 | A person's material goes only where it can be taken down (P7) | | | Rule stated | The publisher |
 | E21 | Nobody is pressed or paid for a yes, and private details stay out (P8, P9) | | Email addresses only, as today | Ask wording | The person asking, and the writer |
+| E22 | The person saw their part of the story before it went out (D21) | | | Rule stated | The publisher |
 
 E7 reads the reuse values from least to most open as `permission-required`, then `permitted`, with
 `unknown` counted as `permission-required`.
@@ -349,11 +350,19 @@ options stay here so a later change can see what was turned down. "First used in
 | D18 | What the ask says about AI tools | (a) One plain sentence: Green Goods may use AI tools to write down, translate and draft from what you tell us. (b) Say nothing | **(a)**. A person who sends a voice note would want to know. The sentence must be true of how the story was made | Step 5a |
 | D19 | Which audiences a consent allows, for the stories it names (D4), now that `audience` has `garden` and `partner` | (a) The same audience only, except that a `public` consent allows every audience. (b) One scale, where a wider yes covers everything narrower. (c) Leave `garden` and `partner` out of consents | **(a)**. The definition the maintainer approved on 19 December 2026 says the team, the garden and the partners are separate groups, and sharing with one does not share with the others. That rules out (b) between those three. The maintainer confirmed on 19 December 2026 that a `public` yes allows every audience, and that a `garden` or `partner` consent names which one, in `readers` | Step 3 |
 
+Three more decisions came with step 5a. The maintainer took the recommended option each time, on 20 December 2026.
+
+| # | Decision | Options | Decided | First used in |
+|---|---|---|---|---|
+| D20 | Where a steward sends an answer, and where a person writes to take it back | (a) contact@greengoods.app, which already handles privacy requests. (b) Through the steward only | **(a)**. A person can also tell any steward, who passes it on the same day | Step 5a |
+| D21 | Whether the ask promises that the person sees their part before it goes out | (a) Yes. (b) No, keep it as good practice | **(a)**. It adds a step to every story with a person in it, and no check can see whether it happened | Step 5a |
+| D22 | Whether the public wording states D10's 7 days | (a) "Within 7 days". (b) No number | **(a)**. The privacy page's 30 days for other deletion requests stays | Step 5a |
+
 ### Open
 
 - **"Funders only", with no funder named.** The maintainer decided on 20 December 2026 to leave it under D2
   until it first happens. Such a yes is recorded as `team`, the story waits, and D2 reopens that first
-  time. No check holds the story back, so the writer keeps it `private` until D2 has an answer. The checker refuses a `partner` consent that names no one, so a
+  time. The checker would still let it go to the team, so the writer keeps it `private` until D2 has an answer. The checker refuses a `partner` consent that names no one, so a
   person who can name the funder gives a `partner` consent instead.
 - **Where and when the 2026 brief was published.** The maintainer confirmed on 20 December 2026 that it is
   published. The date and place are still to come from them. A published story's record needs both, in
