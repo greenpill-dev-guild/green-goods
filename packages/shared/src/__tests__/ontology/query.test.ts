@@ -74,7 +74,7 @@ describe("ontology query seam", () => {
     expect(pack.getOntologyTerm("Testimony")?.id).toBe("field-account");
   });
 
-  it("says which records may be published, and reads anything unsettled as never", async () => {
+  it("says which records may be published, and reads a missing or unknown answer as never", async () => {
     // Adding a term here opens its records to publication, so the maintainer decides it.
     expect(
       listOntologyTerms()

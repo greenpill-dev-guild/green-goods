@@ -45,10 +45,10 @@ export function getOntologyRecordTerm(id: string): OntologyRecordTermResult {
 }
 
 /**
- * Whether a record with this term id may be published on its own. Whatever the pack does not settle
- * reads as `never`: a term it does not hold or has retired, and a missing or unknown value. This is
- * not permission. Publishing code keeps its own list, the stricter of the two applies, and
- * `with-approval` still needs every approval.
+ * Whether a record with this term id may be published on its own. Only `with-approval` may go ahead,
+ * and it still needs every approval; `undecided` comes back as it is and means do not publish. A term
+ * the pack does not hold or has retired, and a missing or unknown value, read as `never`. This is not
+ * permission: publishing code keeps its own list, and the stricter of the two applies.
  */
 export function getOntologyPublication(id: string): OntologyPublication {
   const publication = manifest.terms.find((term) => term.id === id)?.publication;

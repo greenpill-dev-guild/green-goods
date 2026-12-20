@@ -194,8 +194,9 @@ may be published on its own:
 | `never` | It may not be. Every term whose audience is `team` is `never`, and the gate refuses anything else |
 
 The value is not permission. Publishing code keeps its own list, and the stricter of the two applies.
-Read it with `getOntologyPublication(id)`, which answers `never` for a missing or unknown value and for
-a term the pack does not hold or has retired. The maintainer decides each change of value, which is a
+Read it with `getOntologyPublication(id)` and go ahead only on `with-approval`. It returns `undecided`
+as it is, and answers `never` for a missing or unknown value and for a term the pack does not hold or
+has retired. The maintainer decides each change of value, which is a
 major raise.
 
 A match to the `hypercerts-lexicon` outside vocabulary names an AT Protocol record type from the
