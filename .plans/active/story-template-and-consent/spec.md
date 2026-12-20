@@ -331,7 +331,7 @@ options stay here so a later change can see what was turned down. "First used in
 
 | # | Decision | Options | Recommendation | First used in |
 |---|---|---|---|---|
-| D19 | Which stories a consent covers, now that `audience` has `garden` and `partner` | (a) The same audience only, except that a `public` consent covers every story. (b) One scale, where a wider yes covers everything narrower. (c) Leave `garden` and `partner` out of consents | **(a)**. The definition the maintainer approved on 19 December 2026 says the team, the garden and the partners are separate groups, and sharing with one does not share with the others. That rules out (b) between those three. Two things are still to confirm: that a `public` yes covers them all, and that the consent names which garden or partner, without which the rule cannot be checked | Step 3 |
+| D19 | Which audiences a consent allows, for the stories it names (D4), now that `audience` has `garden` and `partner` | (a) The same audience only, except that a `public` consent allows every audience. (b) One scale, where a wider yes covers everything narrower. (c) Leave `garden` and `partner` out of consents | **(a)**. The definition the maintainer approved on 19 December 2026 says the team, the garden and the partners are separate groups, and sharing with one does not share with the others. That rules out (b) between those three. Two things are still to confirm: that a `public` yes allows every audience, and that the consent names which garden or partner, without which the rule cannot be checked | Step 3 |
 
 The maintainer has not answered D19, and step 3 waits for the answer. Step 2 merged without it: it checks
 `shared_with` only against the values the manifest carries. Two things follow from D19:

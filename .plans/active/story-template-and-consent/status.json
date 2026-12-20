@@ -125,8 +125,9 @@
     "qa_pass_2": {
       "owner": "codex",
       "status": "blocked",
-      "ready_when_dependencies_met": true,
-      "manual_blocked": false,
+      "ready_when_dependencies_met": false,
+      "manual_blocked": true,
+      "blocked_reason": "Also waits for steps 3, 4, 6 and 7, which have no lane here, so the hub cannot read as done before them.",
       "branch": null,
       "depends_on": ["qa_pass_1"],
       "handoff": "handoffs/codex-qa-pass-2.md",
