@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useIntl } from "react-intl";
 import type { Hex } from "viem";
 import { useReadContract } from "wagmi";
 import { recordedSendAct, type SendActContext } from "../../modules/app/sendActAnalytics";
@@ -128,9 +129,11 @@ export function useSettlementMutation(options: { chainId?: number } = {}) {
     chainId,
   });
   const queryClient = useQueryClient();
+  const { formatMessage } = useIntl();
   const handleError = createMutationErrorHandler({
     source: "useSettlementMutation",
     toastContext: "settlement update",
+    formatMessage,
   });
   const { start: scheduleReadback } = useProgressiveInvalidation(() => {
     void queryClient.invalidateQueries({ queryKey: commitmentPoolingKeys.all(chainId) });

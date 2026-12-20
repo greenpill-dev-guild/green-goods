@@ -238,7 +238,8 @@ function clientFactory(
     feeProbe?: { active: number; max: number };
     /** The executor each dispatched command was recorded for. */
     commandExecutor?: string;
-    commandFee?: bigint;
+    /** The CCIP fee the module quotes for a transfer, by id. */
+    commandFee?: (disbursementId: bigint) => bigint;
     pausedContracts?: Set<string>;
   } = {}
 ) {
@@ -251,7 +252,15 @@ function clientFactory(
         ? vi.fn().mockRejectedValue(new Error("block unreadable"))
         : vi.fn().mockResolvedValue({ timestamp: options.blockTimestamp ?? 2_100n }),
       readContract: vi.fn(
-        async ({ address, functionName }: { address: string; functionName: string }) => {
+        async ({
+          address,
+          functionName,
+          args,
+        }: {
+          address: string;
+          functionName: string;
+          args?: readonly unknown[];
+        }) => {
           if (options.failFunctions?.has(functionName)) throw new Error(`${functionName} failed`);
           if (functionName === "balanceOf") {
             if (options.failBalance) throw new Error("RPC failed");
@@ -275,7 +284,9 @@ function clientFactory(
           // The module on Arbitrum and the executor on Celo each answer this for their own reserve.
           if (functionName === "nativeFeeBalance") return chainId === 42161 ? 5_109n : 123n;
           if (functionName === "feeReserveMinimum") return 5_000n;
-          if (functionName === "quoteCommandFee") return options.commandFee ?? 100n;
+          if (functionName === "quoteCommandFee") {
+            return options.commandFee?.(args?.[1] as bigint) ?? 100n;
+          }
           if (functionName === "isAcknowledgmentFeeReserveLow") return false;
           if (functionName === "allowances") {
             return options.allowance ?? ([100n, 1_000n, 100n, 500n, 2_000n] as const);
@@ -337,11 +348,36 @@ describe("pool funding hybrid reader", () => {
     const read = (commandFee: bigint) =>
       getPoolFundingSnapshot(42161, GARDEN, {
         reader: reader(2_050),
-        createClient: clientFactory({ commandFee }).createClient,
+        createClient: clientFactory({ commandFee: () => commandFee }).createClient,
         now: 2_050,
       });
     expect((await read(109n)).settlementUnavailableReasons).not.toContain("command_reserve_low");
     expect((await read(110n)).settlementUnavailableReasons).toContain("command_reserve_low");
+  });
+
+  it("prices a single payout by one sent alone, never by a batch member the module quotes as its whole batch", async () => {
+    const sent = (id: string, batchId: string | null) => ({
+      id: `42161-${id}`,
+      disbursementId: id,
+      commitmentId: null,
+      payoutPlanId: null,
+      fundingId: null,
+      batchId,
+      kind: "FUNDING",
+      source: SAFE,
+      recipient: RECIPIENT,
+      amount: "50",
+      state: "DISPATCHED",
+      attempt: 1,
+      executionKey: KEY,
+    });
+    // 109 wei to spend: enough for one payout at 100, not for batch 3 at 150.
+    const snapshot = await getPoolFundingSnapshot(42161, GARDEN, {
+      reader: reader(2_050, { disbursements: [sent("8", null), sent("9", "3")] }),
+      createClient: clientFactory({ commandFee: (id) => (id === 9n ? 150n : 100n) }).createClient,
+      now: 2_050,
+    });
+    expect(snapshot.settlementUnavailableReasons).not.toContain("command_reserve_low");
   });
 
   it("reads the ledger stale once its processed blocks are more than two minutes old", async () => {

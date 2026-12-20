@@ -11,7 +11,9 @@ import type { ErrorInfo } from "./contract-errors";
 
 const COMMAND_RESERVE_LOW = {
   message:
-    "Green Goods' reserve for cross-chain fees is too low to send this payout. Nothing was sent. Ask the Green Goods team to top it up.",
+    "Green Goods' reserve for cross-chain fees is too low to send a payout. Ask the Green Goods team to top it up.",
+  // The words the Hub holds the send with, so a refusal and a hold read the same.
+  messageKey: "hub.garden.pool.funding.reason.commandReserveLow",
   recoverable: false,
   suggestedAction: "contact-support",
 } as const;

@@ -360,10 +360,13 @@ export async function readPoolFundingChain(
 
 /**
  * The transfer out of this Safe whose command prices the next send: one still queued, which the
- * module quotes on today's route, else the newest; undefined when the Safe has sent nothing.
+ * module quotes on today's route, else the newest; undefined when the Safe has sent nothing. A batch
+ * member never prices it: the module quotes a member by its whole batch's command, which costs more.
  */
 function transferToQuote(ledger: PoolFundingLedger, safe: Address): bigint | undefined {
-  const own = ledger.disbursements.filter((row) => row.source.toLowerCase() === safe.toLowerCase());
+  const own = ledger.disbursements.filter(
+    (row) => row.source.toLowerCase() === safe.toLowerCase() && !row.batchId
+  );
   const queued = own.filter((row) => row.state === "QUEUED");
   return (queued.length > 0 ? queued : own)
     .map((row) => row.disbursementId)
