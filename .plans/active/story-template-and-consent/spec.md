@@ -235,6 +235,10 @@ is in force, covers this story, includes `name`, reaches the story's audience, a
 grows to read a story's title, shared fields and links to people and organizations, which today's check
 does not do for names. When an answer was withdrawn and replaced, the new consent is the one that counts.
 
+A garden and a partner are separate groups, so a `garden` record and a `partner` record may not link to,
+name or cite each other (decided by the maintainer on 19 December 2026). Whether either may point at a
+`team` record is not decided.
+
 One limit stays: a story's link to a private record is refused even with consent. The consent's own
 `given-by` and `covers` links already join the two.
 
