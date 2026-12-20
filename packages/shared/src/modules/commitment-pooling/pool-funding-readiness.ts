@@ -253,8 +253,7 @@ const SAFE_WIDE_UNREAD = [
  * A resend of a command Celo has already recorded is the exception. Celo takes it
  * down its duplicate-message branch, which skips the transfer preflight and debits
  * nothing, and sends again only an acknowledgment it still owes. A paused executor
- * is all Celo refuses that message for, and the message still spends the Arbitrum fee
- * reserve, so only those two hold it. Only a dispatched
+ * is all that refuses that message, so nothing else holds it. Only a dispatched
  * transfer resends its recorded command: a queued or failed one's command was an
  * earlier attempt's, and its next send carries a new one Celo hasn't seen.
  *
@@ -317,16 +316,19 @@ export function selectQueuedTransferBlock(
   if (resend && row && celoRecorded(snapshot, row)) {
     const paused = commandPaused === undefined ? snapshot.executorPaused : commandPaused;
     if (paused === null) return "executor_unreadable";
-    if (paused) return "executor_paused";
-    const reserveLow = snapshot.settlementUnavailableReasons.includes("command_reserve_low");
-    return reserveLow ? "command_reserve_low" : null;
+    return paused ? "executor_paused" : null;
   }
   const reasons: readonly SettlementUnavailableReason[] =
     commandPaused === undefined
       ? snapshot.settlementUnavailableReasons
       : [
           ...snapshot.settlementUnavailableReasons.filter(
-            (reason) => reason !== "executor_paused" && reason !== "executor_unreadable"
+            (reason) =>
+              reason !== "executor_paused" &&
+              reason !== "executor_unreadable" &&
+              // The reserve is priced for a new payout. A resend costs what its own command was
+              // recorded at, and Arbitrum refuses one it can't pay for before spending anything.
+              reason !== "command_reserve_low"
           ),
           ...(commandPaused === null
             ? (["executor_unreadable"] as const)

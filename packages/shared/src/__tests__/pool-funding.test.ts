@@ -910,7 +910,6 @@ describe("selectExceededTransferLimit", () => {
     ["a limit the amount is over", { limits: { cap: 500n } }, null],
     ["a limit nobody could read", { limits: { period: null } }, null],
     ["a paused executor", { executorPaused: true }, "executor_paused"],
-    ["an empty fee reserve", { reasons: ["command_reserve_low"] }, "command_reserve_low"],
     ["an executor nobody could read", { executorPaused: null }, "executor_unreadable"],
     ["a snapshot kept from a failed refresh", { limits: { isError: true } }, "limits_unread"],
   ] as const)("selectQueuedTransferBlock, for a command Celo already recorded: %s", (_name, read, expected) => {
@@ -953,6 +952,18 @@ describe("selectExceededTransferLimit", () => {
           amount: 900n,
         })
       ).toBe(expected);
+    }
+  });
+
+  // The reserve is priced for a new payout, on today's route; a resend pays for its own command.
+  it("selectQueuedTransferBlock: never holds a resend on the price of a new payout", () => {
+    for (const recordedOnCelo of [false, true]) {
+      expect(
+        selectQueuedTransferBlock(
+          queuedRead({ reasons: ["command_reserve_low"], dispatched: true, recordedOnCelo }),
+          { disbursementId: 8n, amount: 900n }
+        )
+      ).toBeNull();
     }
   });
 
