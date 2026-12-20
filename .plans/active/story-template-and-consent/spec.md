@@ -303,8 +303,8 @@ the only guard there.
 
 1. The same day, set `withdrawn_on`, and remove the person's source, labels, words, name and links from
    every story that uses the consent. If nothing is left, set `retired_on`.
-2. The same day, rebuild the graph's pages. This cannot wait: the team's reader serves records without
-   checking them, and a failing story blocks every page from being rebuilt, so old pages keep the words.
+2. The same day, rebuild the graph's pages. This cannot wait: the team's reader leaves the story out at
+   once, but a failing story blocks every page from being rebuilt, so old pages keep the words.
 3. Take down or edit each place in `published_at`, within 7 days (D10).
 4. Tell the person what came down and what cannot: printed copies, other people's copies and screenshots.
 5. Tell anyone who was given permission to reuse it.
