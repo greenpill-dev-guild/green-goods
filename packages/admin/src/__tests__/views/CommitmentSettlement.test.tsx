@@ -38,19 +38,25 @@ vi.mock("@/components/AdminReasonDialog", () => ({
   AdminReasonDialog: ({
     isOpen,
     title,
+    description,
     confirmLabel,
+    cancelLabel,
     onConfirm,
   }: {
     isOpen: boolean;
     title: string;
+    description: string;
     confirmLabel: string;
+    cancelLabel?: string;
     onConfirm: (reason: string) => void | Promise<void>;
   }) =>
     isOpen ? (
       <div role="dialog" aria-label={title}>
+        <p>{description}</p>
         <button type="button" onClick={() => void onConfirm("wrong recipient")}>
           {confirmLabel}
         </button>
+        <button type="button">{cancelLabel}</button>
       </div>
     ) : null,
 }));
@@ -562,6 +568,9 @@ describe("CommitmentSettlement", () => {
     expect(screen.getByText("Failed")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Requeue…" })).toBeEnabled();
     fireEvent.click(screen.getByRole("button", { name: "Cancel…" }));
+    // The contract never reopens a canceled payout, so the dialog says so before the steward acts.
+    expect(await screen.findByText(/can't be undone.*can't be requeued/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Keep Payout" })).toBeInTheDocument();
     fireEvent.click(await screen.findByRole("button", { name: "Cancel Disbursement" }));
     await waitFor(() => expect(cancel).toHaveBeenCalledWith(40n, "wrong recipient"));
     first.unmount();
@@ -578,5 +587,26 @@ describe("CommitmentSettlement", () => {
     renderWithProviders(<CommitmentSettlement settlement={stewardOnly} tone="garden" />);
     expect(screen.queryByRole("button", { name: "Requeue…" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Cancel…" })).not.toBeInTheDocument();
+  });
+
+  it("says a canceled payout is closed for good instead of leaving its missing Requeue unexplained", () => {
+    renderWithProviders(
+      <CommitmentSettlement
+        settlement={commitmentSettlementControllerFixture({
+          chain: settlementChainStateFixture({
+            payoutPlanId: 7n,
+            plan: settlementPlanFixture({ ...preparedPlan(), status: "FAILED" }),
+            disbursements: [
+              settlementDisbursementFixture({ state: "CANCELLED", cancelledFromState: "QUEUED" }),
+            ],
+          }),
+        })}
+        tone="garden"
+      />
+    );
+    expect(screen.getByTestId("settlement-delivery-detail")).toHaveTextContent(
+      "Canceled for good. It can't be requeued or sent, and nothing was paid."
+    );
+    expect(screen.queryByRole("button", { name: "Requeue…" })).not.toBeInTheDocument();
   });
 });

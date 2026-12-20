@@ -4,6 +4,11 @@ import type { PublicClient } from "viem";
 import { createPublicClientForChain } from "../../config/pimlico";
 import type { Address } from "../../types/domain";
 import {
+  COMMAND_FEE_RESERVE_ABI,
+  type CommandFeeReserve,
+  readCommandFeeReserve,
+} from "./command-fee-reserve";
+import {
   allowanceTuple,
   commandRecordExecutor,
   EXECUTOR_ABI,
@@ -38,6 +43,7 @@ interface DirectReadResult {
   maxTransferAmount: bigint | null;
   maxBatchAmount: bigint | null;
   batchSizeLimit: number | null;
+  commandFeeReserve: CommandFeeReserve | null;
   nativeFeeBalance: bigint | null;
   acknowledgmentFeeReserveLow: boolean | null;
 }
@@ -68,6 +74,7 @@ export async function readPoolFundingChain(
       maxTransferAmount: null,
       maxBatchAmount: null,
       batchSizeLimit: null,
+      commandFeeReserve: null,
       nativeFeeBalance: null,
       acknowledgmentFeeReserveLow: null,
     };
@@ -93,6 +100,7 @@ export async function readPoolFundingChain(
     periodSpendValue,
     nativeFeeBalance,
     acknowledgmentFeeReserveLow,
+    commandFeeReserve,
   ] = await Promise.all([
     blockNumber === null
       ? Promise.resolve(null)
@@ -204,6 +212,16 @@ export async function readPoolFundingChain(
         abi: EXECUTOR_ABI,
         functionName: "isAcknowledgmentFeeReserveLow",
       })
+    ),
+    readCommandFeeReserve(
+      (functionName, args) =>
+        sourceClient.readContract({
+          address: source.localContract,
+          abi: COMMAND_FEE_RESERVE_ABI,
+          functionName,
+          args,
+        }),
+      transferToQuote(ledger, safe)
     ),
   ]);
   const liveRoute = routeTuple(routeValue);
@@ -333,10 +351,26 @@ export async function readPoolFundingChain(
       typeof maxBatchSize === "number" || typeof maxBatchSize === "bigint"
         ? Number(maxBatchSize)
         : null,
+    commandFeeReserve,
     nativeFeeBalance: typeof nativeFeeBalance === "bigint" ? nativeFeeBalance : null,
     acknowledgmentFeeReserveLow:
       typeof acknowledgmentFeeReserveLow === "boolean" ? acknowledgmentFeeReserveLow : null,
   };
+}
+
+/**
+ * The transfer out of this Safe whose command prices the next send: one still queued, which the
+ * module quotes on today's route, else the newest; undefined when the Safe has sent nothing.
+ */
+function transferToQuote(ledger: PoolFundingLedger, safe: Address): bigint | undefined {
+  const own = ledger.disbursements.filter((row) => row.source.toLowerCase() === safe.toLowerCase());
+  const queued = own.filter((row) => row.state === "QUEUED");
+  return (queued.length > 0 ? queued : own)
+    .map((row) => row.disbursementId)
+    .reduce<bigint | undefined>(
+      (newest, id) => (newest === undefined || id > newest ? id : newest),
+      undefined
+    );
 }
 
 /**

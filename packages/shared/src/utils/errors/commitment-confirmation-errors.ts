@@ -9,6 +9,7 @@
  */
 
 import type { ErrorInfo } from "./contract-errors";
+import { SETTLEMENT_ERRORS } from "./settlement-errors";
 import { VOUCHER_ENTITLEMENT_ERRORS } from "./voucher-entitlement-errors";
 
 const COMMITMENT_CONFIRMATION_ERRORS: Record<string, ErrorInfo> = {
@@ -46,8 +47,9 @@ const COMMITMENT_CONFIRMATION_ERRORS: Record<string, ErrorInfo> = {
   },
 };
 
-/** The commitment-pooling modules' refusals: the reward module's and Send for Confirmation's. */
+/** The commitment-pooling modules' refusals: the reward and settlement modules' and Send for Confirmation's. */
 export const COMMITMENT_POOLING_ERRORS: Record<string, ErrorInfo> = {
   ...VOUCHER_ENTITLEMENT_ERRORS,
   ...COMMITMENT_CONFIRMATION_ERRORS,
+  ...SETTLEMENT_ERRORS,
 };

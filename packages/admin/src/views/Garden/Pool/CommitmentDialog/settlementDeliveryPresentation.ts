@@ -111,6 +111,11 @@ export function deliveryDetail(view: SettlementDisbursementView, intl: IntlShape
         },
         { reason: failureReason(view.disbursement.failureCode, intl) }
       );
+    case "cancelled":
+      return formatMessage({
+        id: "hub.garden.pool.settlement.detail.cancelled",
+        defaultMessage: "Canceled for good. It can't be requeued or sent, and nothing was paid.",
+      });
     default:
       return null;
   }

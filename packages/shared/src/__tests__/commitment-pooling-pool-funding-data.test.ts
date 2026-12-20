@@ -238,6 +238,7 @@ function clientFactory(
     feeProbe?: { active: number; max: number };
     /** The executor each dispatched command was recorded for. */
     commandExecutor?: string;
+    commandFee?: bigint;
     pausedContracts?: Set<string>;
   } = {}
 ) {
@@ -271,7 +272,10 @@ function clientFactory(
           if (functionName === "gardenPeriodSpend") {
             return options.periodSpend ?? ([1_900n, 1_000n] as const);
           }
-          if (functionName === "nativeFeeBalance") return 123n;
+          // The module on Arbitrum and the executor on Celo each answer this for their own reserve.
+          if (functionName === "nativeFeeBalance") return chainId === 42161 ? 5_109n : 123n;
+          if (functionName === "feeReserveMinimum") return 5_000n;
+          if (functionName === "quoteCommandFee") return options.commandFee ?? 100n;
           if (functionName === "isAcknowledgmentFeeReserveLow") return false;
           if (functionName === "allowances") {
             return options.allowance ?? ([100n, 1_000n, 100n, 500n, 2_000n] as const);
@@ -327,6 +331,17 @@ describe("pool funding hybrid reader", () => {
       "getPoolFundingFreshness"
     );
     expect(snapshot.fundingUnavailableReasons).toEqual([]);
+  });
+
+  it("holds payouts when the Arbitrum module can't pay to send one, whatever Celo's reserve says", async () => {
+    const read = (commandFee: bigint) =>
+      getPoolFundingSnapshot(42161, GARDEN, {
+        reader: reader(2_050),
+        createClient: clientFactory({ commandFee }).createClient,
+        now: 2_050,
+      });
+    expect((await read(109n)).settlementUnavailableReasons).not.toContain("command_reserve_low");
+    expect((await read(110n)).settlementUnavailableReasons).toContain("command_reserve_low");
   });
 
   it("reads the ledger stale once its processed blocks are more than two minutes old", async () => {

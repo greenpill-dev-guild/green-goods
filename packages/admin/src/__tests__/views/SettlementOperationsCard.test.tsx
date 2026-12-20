@@ -180,4 +180,25 @@ describe("SettlementOperationsCard", () => {
     expect(screen.getByTestId("gardener-delivery-state")).toHaveTextContent("Not read");
     expect(screen.queryByRole("button", { name: /Gardener Delivery/ })).not.toBeInTheDocument();
   });
+
+  it.each([
+    [10, "About 10 payouts left"],
+    [1, "About 1 payout left"],
+    [0, "Too low to send"],
+    [null, "Not read"],
+  ])("says a fee reserve good for %s payouts reads %s", (feeReservePayoutsLeft, expected) => {
+    renderWithProviders(
+      <SettlementOperationsCard
+        operations={settlementOperationsControllerFixture({
+          showControl: true,
+          feeReservePayoutsLeft,
+        })}
+      />
+    );
+    expect(screen.getByTestId("fee-reserve-state")).toHaveTextContent(expected);
+    // Where to send the ETH, since the Hub has no button for it.
+    expect(screen.getByTestId("fee-reserve-top-up")).toHaveTextContent(
+      "0x5e77000000000000000000000000000000000001"
+    );
+  });
 });

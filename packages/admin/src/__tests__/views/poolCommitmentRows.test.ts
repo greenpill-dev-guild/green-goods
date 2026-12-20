@@ -6,6 +6,7 @@ import { buildCommitmentMetadata } from "@green-goods/shared/modules/commitment-
 import { createIntl, createIntlCache } from "react-intl";
 import { describe, expect, it } from "vitest";
 import {
+  commitmentRewardDisplay,
   type PoolCommitmentEntry,
   formatKeptThisSeasonNote,
   selectPoolCommitmentRows,
@@ -377,5 +378,41 @@ describe("pool commitment row projection", () => {
       expect(openedRows).toEqual([]);
       expect(formatKeptThisSeasonNote(summary, intl.formatMessage)).toBe("No season yet");
     });
+  });
+});
+
+// Settlement never marks the promise itself paid, so a finished G$ payout read as still owed, and a
+// kept promise read as paid before anything was sent (19 December 2026).
+describe("a promise row's reward", () => {
+  const { formatMessage } = createIntl(
+    { locale: "en", onError: () => undefined },
+    createIntlCache()
+  );
+  const note = (overrides: Parameters<typeof commitmentFixture>[0]) =>
+    commitmentRewardDisplay(
+      commitmentFixture({
+        considerationRail: "CELO_SETTLEMENT",
+        considerationAmount: 10n ** 18n,
+        considerationPaid: false,
+        onchainState: "FULFILLED",
+        ...overrides,
+      }),
+      "en",
+      formatMessage
+    )?.note;
+
+  it.each([
+    ["kept, its payout complete", { payoutPlanStatus: "COMPLETE" }, "paid"],
+    ["kept, its payout still on the way", { payoutPlanStatus: "PENDING" }, "not paid yet"],
+    ["kept, its payout canceled or refused", { payoutPlanStatus: "FAILED" }, "not paid yet"],
+    ["kept, with no payout yet", { payoutPlanStatus: null }, "not paid yet"],
+    ["still to be kept", { onchainState: "ACCEPTED", payoutPlanStatus: null }, "reward"],
+    [
+      "paid outside settlement",
+      { considerationRail: "ARBITRUM_EXTERNAL", considerationPaid: true },
+      "paid",
+    ],
+  ] as const)("reads a reward %s", (_name, overrides, expected) => {
+    expect(note(overrides)).toBe(expected);
   });
 });

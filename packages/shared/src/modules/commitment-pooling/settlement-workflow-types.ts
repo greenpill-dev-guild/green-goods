@@ -43,7 +43,7 @@ export type SettlementActionBlocker =
   | "chain-read-failed"
   | "funding-unread"
   | "funding-over-limit"
-  // What Celo would refuse apart from the Safe's limits, named as the funding read names it.
+  // What Arbitrum or Celo would refuse apart from the Safe's limits, named as the funding read names it.
   | PoolFundingTransferRefusal;
 
 export type SettlementPlanStatus = "DRAFT" | "PENDING" | "PARTIAL" | "COMPLETE" | "FAILED";

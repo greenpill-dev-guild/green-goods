@@ -314,12 +314,15 @@ describe("readCommitmentSettlementChainState", () => {
 });
 
 describe("readSettlementOperationsState", () => {
-  it("reads owner, dispatcher, the delivery gate and the pause flag from the module", async () => {
+  it("reads owner, dispatcher, the delivery gate, the pause flag and the fee reserve from the module", async () => {
     answer({
       owner: OWNER,
       dispatcher: ZERO,
       gardenerDeliveryEnabled: false,
       paused: false,
+      nativeFeeBalance: 5_109n,
+      feeReserveMinimum: 5_000n,
+      quoteCommandFee: 100n,
     });
     const state = await readSettlementOperationsState(42161);
     expect(state).toMatchObject({
@@ -327,6 +330,8 @@ describe("readSettlementOperationsState", () => {
       dispatcher: null,
       gardenerDeliveryEnabled: false,
       sourcePaused: false,
+      // Only what is over the module's floor can pay for a send.
+      commandFeeReserve: { spendable: 109n, fee: 100n },
     });
     expect(
       mocks.readContract.mock.calls.every(([, call]) => (call as Call).address === SETTLEMENT)

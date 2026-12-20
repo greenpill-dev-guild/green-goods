@@ -59,6 +59,22 @@ export const SourcePaused: Story = {
   args: { operations: storySettlementOperations({ sourcePaused: true }) },
 };
 
+/** A few payouts from empty: the card warns while there is still time to top up. */
+export const FeeReserveRunningLow: Story = {
+  args: { operations: storySettlementOperations({ feeReservePayoutsLeft: 3 }) },
+};
+
+/** Every garden's payouts stop here until someone sends the module ETH. */
+export const FeeReserveEmpty: Story = {
+  args: { operations: storySettlementOperations({ feeReservePayoutsLeft: 0 }) },
+};
+
 export const ReadFailed: Story = {
-  args: { operations: storySettlementOperations({ isError: true, gardenerDeliveryEnabled: null }) },
+  args: {
+    operations: storySettlementOperations({
+      isError: true,
+      gardenerDeliveryEnabled: null,
+      feeReservePayoutsLeft: null,
+    }),
+  },
 };

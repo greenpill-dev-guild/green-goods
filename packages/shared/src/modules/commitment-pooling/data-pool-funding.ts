@@ -101,6 +101,7 @@ export async function getPoolFundingSnapshot(
       maxBatchAmount: direct.maxBatchAmount,
       batchSizeLimit: direct.batchSizeLimit,
     },
+    commandFeeReserve: direct.commandFeeReserve,
     nativeFeeBalance: direct.nativeFeeBalance,
     acknowledgmentFeeReserveLow: direct.acknowledgmentFeeReserveLow,
   });
