@@ -193,7 +193,7 @@
       "mutationBoundary": "read-only-pinned-diff",
       "requiredAuthorities": ["pinned diff", "requirements", "validation evidence"],
       "output": "Actionable regressions, remaining gaps, and readiness verdict.",
-      "handoff": "Return fixes to the implementing task; use resolve-pr-comments for active PR feedback.",
+      "handoff": "Return fixes to the implementing task; use ship for active PR feedback.",
       "mustNotSwallow": ["implementation", "repository-audit", "architecture-discovery"]
     },
     {
@@ -236,13 +236,13 @@
         "guidance and Plan Hubs"
       ],
       "output": "Evidence-backed dead code, drift, dependency, guidance, and invariant findings.",
-      "handoff": "Send approved cleanup-shaped findings to clean and architecture choices to plan.",
+      "handoff": "Implement cleanup-shaped findings only after approval; send architecture choices to plan.",
       "mustNotSwallow": ["approved-cleanup", "architecture-discovery", "change-review"]
     },
     {
       "id": "approved-cleanup",
       "label": "Approved cleanup",
-      "skill": "clean",
+      "skill": null,
       "mutationBoundary": "approved-finding-ids-only",
       "requiredAuthorities": ["human scope lock", "accepted audit findings", "current checkpoint"],
       "output": "The smallest implementation for the approved findings with residue checks.",
@@ -280,7 +280,7 @@
     {
       "id": "pr-feedback",
       "label": "PR feedback",
-      "skill": "resolve-pr-comments",
+      "skill": "ship",
       "mutationBoundary": "current-actionable-feedback-and-bounded-siblings",
       "requiredAuthorities": [
         "current PR head",
@@ -323,7 +323,7 @@
     {
       "id": "doc-review-feedback",
       "label": "Doc review feedback",
-      "skill": "doc-feedback",
+      "skill": null,
       "mutationBoundary": "triage-then-scope-locked-edits",
       "requiredAuthorities": [
         "the reviewed .docx export",
