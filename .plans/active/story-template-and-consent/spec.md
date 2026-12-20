@@ -5,7 +5,8 @@
 Green Goods gets a small vocabulary for consent to appear in a story, and a template for the story
 itself. Four declared terms and two relation kinds go into the public ontology. The consents and the
 stories stay in the private knowledge graph, where its checker compares them. Step 1, the ontology
-terms, and step 2, the consent record, are merged. Step 3, the story rules, is built and not merged. The maintainer
+terms, step 2, the consent record, and step 3, the story rules, are merged, and step 4 put the records
+and the private guide on the template. The maintainer
 accepted D1 to D19 in the [decision log](#5-decision-log) on 19 December 2026, and the rest of this spec follows them.
 
 ## Users
