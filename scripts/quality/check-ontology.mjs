@@ -31,6 +31,7 @@ const SIDECAR_PATH = "packages/shared/src/ontology/green-goods-ontology.json";
 const PROJECTIONS_PATH = "packages/shared/src/ontology/green-goods-projections.json";
 const AGENT_MANIFEST_PATH = "packages/shared/src/ontology/agent-manifest.generated.json";
 const BASELINE_PATH = "scripts/data/ontology-drift-baseline.json";
+const LEXICON_PATH = "scripts/data/hypercerts-lexicon-records.json";
 const SCHEMAS_JSON_PATH = "packages/contracts/config/schemas.json";
 const QA_CATALOG_PATH = "scripts/data/qa-test-catalog.json";
 const GLOSSARY_PATH = "docs/docs/reference/glossary.generated.mdx";
@@ -44,6 +45,7 @@ export const CHECKER_INPUT_PATHS = [
   PROJECTIONS_PATH,
   AGENT_MANIFEST_PATH,
   BASELINE_PATH,
+  LEXICON_PATH,
   SCHEMAS_JSON_PATH,
   QA_CATALOG_PATH,
   GLOSSARY_PATH,
@@ -61,11 +63,14 @@ const CODE_BACKED_SOURCE_STATUSES = ["implemented", "specified"];
 const DECLARED_FAMILIES = ["actors", "places", "concepts", "loop", "methods", "outputs", "support", "tools", "knowledge", "quality"];
 const DECLARED_TERM_FIELDS = new Set([
   "id", "display", "family", "source_status", "semantic_status", "definition", "owner",
-  "lenses", "audience", "members", "retired_members", "role", "outside_matches", "note",
+  "lenses", "audience", "publication", "members", "retired_members", "role", "outside_matches", "note",
 ]);
 // The audience term also carries values for records. Every term here is readable by anyone, so it
 // is written for the team or for everyone, never for one garden or one partner.
 const TERM_AUDIENCES = new Set(["team", "public"]);
+// Whether a record of this type may be published on its own. The pack describes; publishing code keeps
+// its own list, and the stricter of the two applies.
+const PUBLICATIONS = ["with-approval", "undecided", "never"];
 // What a withdrawn word keeps, so a record written with it stays readable.
 const RETIRED_TERM_FIELDS = ["id", "canonical", "definition", "members", "retired_members", "retired_in", "replaced_by"];
 const RETIRED_VALUE_FIELDS = ["id", "display", "retired_in", "replaced_by"];
@@ -1250,6 +1255,7 @@ function checkDeclaredTerms(ontology, errors) {
       }
     }
 
+    checkPublication(label, term, errors);
     checkValueLists(label, term, ontology.pack?.version, errors);
 
     // A role is held by a person or an organization. Inside a garden, a declared role
@@ -1273,6 +1279,15 @@ function checkDeclaredTerms(ontology, errors) {
     }
 
     checkOutsideMatches(label, term.outside_matches, outsideIds, errors);
+  }
+}
+
+// Every term answers, because a missing value reads as never on a device and would hide an oversight.
+function checkPublication(label, { audience, publication }, errors) {
+  if (!PUBLICATIONS.includes(publication)) {
+    errors.push(`${label}: publication must be one of ${PUBLICATIONS.join(", ")}`);
+  } else if (audience === "team" && publication !== "never") {
+    errors.push(`${label}: audience "team" is never published, so publication must be never`);
   }
 }
 
@@ -1397,6 +1412,28 @@ function checkOutsideMatches(label, matches, outsideIds, errors) {
       errors.push(`${label}: outside match "${strength}" must be one of ${OUTSIDE_MATCH_KINDS.join(", ")}`);
     }
   }
+}
+
+// A match to the AT Protocol lexicon names a record type that the stated release defines. The names are
+// checked in, so this needs no package and no network. It reads `outside_matches` loosely: their shape
+// is checkOutsideMatches' to report.
+export function checkLexiconMatches(ontology, lexicon) {
+  const { vocabulary: id, version, record_types: recordTypes } = lexicon;
+  const declared = (ontology.outside_vocabularies ?? []).find((vocabulary) => vocabulary.id === id);
+  if (!declared) return [`outside vocabularies: "${id}" is not declared, but ${LEXICON_PATH} lists its record types`];
+  const errors = [];
+  if (declared.version !== version) {
+    errors.push(`outside vocabulary ${id}: version ${declared.version} is not the ${version} that ${LEXICON_PATH} lists; change both together`);
+  }
+  for (const [kind, terms] of [["entity", ontology.entities], ["declared term", ontology.declared_terms ?? []]]) {
+    for (const term of terms) {
+      for (const match of Array.isArray(term.outside_matches) ? term.outside_matches : []) {
+        if (match?.vocabulary !== id || recordTypes.includes(match.term)) continue;
+        errors.push(`${kind} ${term.id}: outside match "${match.term}" is not a record type in ${id} ${version}`);
+      }
+    }
+  }
+  return errors;
 }
 
 // Garden member is the contracts' isGardenMember and My garden roles is Shared's MemberRole.
@@ -1624,8 +1661,10 @@ export function checkSidecarIntegrity(ontology, fileExists) {
     if (entity.audience !== undefined && !TERM_AUDIENCES.has(entity.audience)) {
       errors.push(`entity ${entity.id}: audience "${entity.audience}" must be team or public`);
     }
+    checkPublication(`entity ${entity.id}`, entity, errors);
     checkValueLists(`entity ${entity.id}`, entity, ontology.pack?.version, errors);
   }
+  for (const persona of ontology.personas) checkPublication(`persona ${persona.id}`, persona, errors);
   const outsideIds = new Set((ontology.outside_vocabularies ?? []).map((vocabulary) => vocabulary.id));
   for (const entity of ontology.entities) checkOutsideMatches(`entity ${entity.id}`, entity.outside_matches, outsideIds, errors);
   checkRelationshipFamilies(ontology, errors);
@@ -3038,9 +3077,23 @@ async function main() {
     process.exit(2);
   }
 
+  const lexiconAbs = path.join(REPO_ROOT, LEXICON_PATH);
+  if (!existsSync(lexiconAbs)) {
+    console.error(`check-ontology: missing lexicon record types ${LEXICON_PATH}`);
+    process.exit(2);
+  }
+  let lexicon;
+  try {
+    lexicon = JSON.parse(readFileSync(lexiconAbs, "utf8"));
+  } catch (error) {
+    console.error(`check-ontology: could not parse ${LEXICON_PATH}: ${error.message}`);
+    process.exit(2);
+  }
+
   const fileExists = (file) => existsSync(path.join(REPO_ROOT, file));
   const integrityErrors = [
     ...checkSidecarIntegrity(ontology, fileExists),
+    ...checkLexiconMatches(ontology, lexicon),
     ...checkProjectionIntegrity(ontology, projections, fileExists),
     ...checkQaCatalogRoles(ontology, qaCatalog),
   ];

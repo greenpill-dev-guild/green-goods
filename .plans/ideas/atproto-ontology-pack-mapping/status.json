@@ -36,7 +36,7 @@
     "depends_on_features": ["green-goods-local", "certified-approval-publishing"]
   },
   "notes": [
-    "Research and planning, except step T2, which gave the manifest its pack version, step T3, which made the gate retire words instead of deleting them, and step T5, which widened the audience term. No real term has been retired. Nothing here changes a lexicon, account or publication.",
+    "Research and planning, except step T2, which gave the manifest its pack version, step T3, which made the gate retire words instead of deleting them, step T4, which recorded the mapping and a publication value on every term, and step T5, which widened the audience term. No real term has been retired. Nothing here changes a lexicon, account or publication.",
     "The pack is the existing agent manifest with a content version; no second artifact is proposed.",
     "The maintainer accepted OP1 to OP18 on 2026-12-19. Acceptance sets the direction and authorizes no step.",
     "Lanes stay n/a while this is an idea. Expected on promotion: state_api for the gate, pack and public copy, then both QA passes; ui only for the unknown-word message; no contracts."

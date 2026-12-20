@@ -5,6 +5,7 @@ import {
   getOntologyChainMaturity,
   getOntologyMaturity,
   getOntologyPackVersion,
+  getOntologyPublication,
   getOntologyRecordTerm,
   getOntologyRelationships,
   getOntologySafeClaims,
@@ -71,6 +72,53 @@ describe("ontology query seam", () => {
     expect(pack.listOntologyTerms().map((term) => term.id)).not.toContain("testimony");
     // Someone asking about the word today gets the term in use.
     expect(pack.getOntologyTerm("Testimony")?.id).toBe("field-account");
+  });
+
+  it("says which records may be published, and reads a missing or unknown answer as never", async () => {
+    // Adding a term here opens its records to publication, so the maintainer decides it.
+    expect(
+      listOntologyTerms()
+        .map((term) => term.id)
+        .filter((id) => getOntologyPublication(id) === "with-approval")
+        .sort()
+    ).toEqual(["assessment", "evidence", "place", "region", "report", "work", "work-approval"]);
+    expect(getOntologyPublication("impact-claim")).toBe("undecided");
+    for (const id of ["story-consent", "consent-scope", "reuse-status", "attribution"]) {
+      expect(getOntologyTerm(id)?.publication).toBe("never");
+    }
+    // A record stores an exact id, so a name is as unknown as a made-up word.
+    for (const id of ["Work", "entity:work", "never-a-term"]) {
+      expect(getOntologyPublication(id)).toBe("never");
+    }
+
+    const { publication: _publication, ...unmarked } = manifest.terms[0];
+    vi.resetModules();
+    vi.doMock(MANIFEST, () => ({
+      default: {
+        ...manifest,
+        terms: [
+          { ...unmarked, id: "unmarked" },
+          { ...unmarked, id: "newer", publication: "with-a-vote" },
+        ],
+        retired_terms: [{ id: "old", canonical: "Old", definition: "An old word." }],
+      },
+    }));
+    const pack = await import("@green-goods/shared/ontology/query");
+    for (const id of ["unmarked", "newer", "old"]) {
+      expect(pack.getOntologyPublication(id)).toBe("never");
+    }
+  });
+
+  it("points each publishable term at a record type in the pinned Hypercerts lexicon", () => {
+    expect(manifest.outside_vocabularies).toContainEqual(
+      expect.objectContaining({ id: "hypercerts-lexicon", version: "2.1.0" })
+    );
+    const unmapped = listOntologyTerms().filter(
+      (term) =>
+        getOntologyPublication(term.id) === "with-approval" &&
+        !term.outside_matches?.some((match) => match.vocabulary === "hypercerts-lexicon")
+    );
+    expect(unmapped).toEqual([]);
   });
 
   it("resolves canonical ids, refs, display names, and aliases", () => {

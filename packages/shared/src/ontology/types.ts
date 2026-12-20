@@ -24,6 +24,7 @@ import type {
   OntologyLoop,
   OntologyOutsideMatch,
   OntologyOutsideVocabulary,
+  OntologyPublication,
   OntologyRelationKind,
   OntologyRelationshipFamily,
 } from "./declared-types";
@@ -126,6 +127,7 @@ export interface OntologyEntity {
   audience?: OntologyDeclaredTerm["audience"];
   members?: OntologyDeclaredValue[];
   retired_members?: OntologyRetiredValue[];
+  publication: OntologyPublication;
   surfaces: OntologySurface[];
 }
 
@@ -135,6 +137,7 @@ export interface OntologyPersona {
   /** GardenRole hat this persona wears, lowercase id from GARDEN_ROLE_IDS. */
   hat: string;
   definition: string;
+  publication: OntologyPublication;
   surfaces: OntologySurface[];
 }
 
@@ -435,6 +438,8 @@ export interface AgentOntologyTerm {
   audience?: OntologyDeclaredTerm["audience"];
   members?: OntologyDeclaredValue[];
   retired_members?: OntologyRetiredValue[];
+  /** Absent before pack 2.2.0. Read it with `getOntologyPublication`, which treats that as `never`. */
+  publication?: OntologyPublication;
   /** Declared terms and entities: pointers to other vocabularies, never claims of conformance. */
   outside_matches?: OntologyOutsideMatch[];
 }
