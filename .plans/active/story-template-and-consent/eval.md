@@ -17,8 +17,8 @@ repository; the hub records only that they passed, never a private detail.
 |---|---|---|---|---|
 | AC-1 | Ontology | The four terms and two relation kinds pass the gate, and no existing id or member changed | `state_api` | `bun run check --only ontology` at `73b1cf353`: passed, 49 declared terms, pack 1.0.0 to 1.1.0. Compared with `develop`'s manifest: four terms and two kinds added, nothing removed or changed |
 | AC-2 | Agent manifest | It carries the three value lists and both kinds with their ids; `story-consent` has no members | `state_api` | `src/__tests__/ontology/query.test.ts` at `73b1cf353`: 14 of 14 pass; the new case failed before the terms existed |
-| AC-3 | Consent record | Each clause of E3, E4 and E5 refuses its bad fixture and passes its twin, including `adult_confirmed: no`, `name` with `by-role`, and `replaced_by` with no `withdrawn_on` | outside | |
-| AC-4 | Consent in force | A draft, future, withdrawn or expired consent supports nothing; the same record with good dates does | outside | |
+| AC-3 | Consent record | Each clause of E3, E4 and E5 refuses its bad fixture and passes its twin, including `adult_confirmed: no`, `name` with `by-role`, and `replaced_by` with no `withdrawn_on` | outside | Step 2's merged test suite, 19 December 2026: passed. No fixture yet for a title number that differs from the id (E4); the checker refuses it when run by hand |
+| AC-4 | Consent in force | A draft, future, withdrawn or expired consent supports nothing; the same record with good dates does | outside | Step 2's merged test suite, 19 December 2026: passed |
 | AC-5 | Story and consent | The cases below, for E6, E17 and E18 | outside | |
 | AC-6 | Names | The name cases below, for E8 | outside | |
 | AC-7 | Reuse, flags and media | E7, E9, E10, E11 and E13 each refuse their bad fixture and pass their twin, including a retired story with no sources, a `public` draft, and each embed form | outside | |
@@ -28,7 +28,7 @@ repository; the hub records only that they passed, never a private detail.
 | AC-11 | Withdrawal | On a copy: the checker fails the story at once; it passes only when the source, its labels, the quoted words, the name and any links are gone; the team's reader and rebuilt pages drop the words the same day; the take-down fits D10 | outside | |
 | AC-12 | QA review | The pages follow P1 to P9 and hold no real person | `qa_pass_1` | |
 | AC-13 | Regression review | The ontology check and the live records pass on the merged manifest | `qa_pass_2` | |
-| AC-14 | Private views | A withdrawn consent shows as not in force, with its scope and reach, in the private reader, page and index (E19) | outside | |
+| AC-14 | Private views | A withdrawn consent shows as not in force, with its scope and reach, in the private reader, page and index (E19) | outside | Step 2's merged test suite, 19 December 2026: passed, on invented records |
 
 ### Story and consent cases (AC-5)
 
@@ -74,8 +74,9 @@ repository; the hub records only that they passed, never a private detail.
 - Integration: the private checker against the manifest this repository generates.
 - E2E / Playwright: none. Step 5b needs labeled captures, not a new test.
 - Manual checks: the read before publication, the ask read aloud, and the withdrawal rehearsal.
-- TDD proof: step 1 records its failing and passing runs in the lane handoff. Steps 2 and 3 record
-  theirs in their own repository's pull request.
+- TDD proof: step 1 records its failing and passing runs in the lane handoff. Step 2 has
+  deliberate breakages instead of a failing first run. Step 3 records its runs in its own repository's
+  pull request.
 
 ## QA Sequence
 
@@ -86,5 +87,5 @@ repository; the hub records only that they passed, never a private detail.
 
 ### Codex QA Pass 2
 
-- Start only after `qa_pass_1` is passed.
+- Start only after `qa_pass_1` is passed and steps 3, 4, 6 and 7, which have no lane here, are finished.
 - Rerun the ontology check and confirm the generated files match their source.

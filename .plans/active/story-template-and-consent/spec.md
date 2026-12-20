@@ -5,8 +5,8 @@
 Green Goods gets a small vocabulary for consent to appear in a story, and a template for the story
 itself. Four declared terms and two relation kinds go into the public ontology. The consents and the
 stories stay in the private knowledge graph, where its checker compares them. Step 1, the ontology
-terms, is built; nothing after it is. The maintainer accepted all 18 recommendations in the [decision log](#5-decision-log) on 19
-December 2026, and the rest of this spec follows them.
+terms, and step 2, the consent record, are merged. The maintainer accepted D1 to D18 in
+the [decision log](#5-decision-log) on 19 December 2026, and the rest of this spec follows them. D19 is open.
 
 ## Users
 
@@ -309,7 +309,7 @@ options stay here so a later change can see what was turned down. "First used in
 | # | Decision | Options | Decided | First used in |
 |---|---|---|---|---|
 | D1 | What the consent term is called | (a) `story-consent`. (b) `consent`. (c) No record type, only fields on a story | **(a)**. The product already records several other kinds of consent, so a bare `consent` would be unclear. Fields on a story would put private facts in a public record | Step 1 |
-| D2 | Who a person can agree to share with | (a) Reuse `audience` as it is. (b) Add a value such as `partners` for "funders, but not the internet". (c) A separate list | **(a)**. A new value would touch the meaning of every record that uses `audience`. Someone who says "funders only" is recorded as `team`, which is stricter, and their story waits. Reopen this the first time it happens. The accepted [ontology pack plan](../../ideas/atproto-ontology-pack-mapping/spec.md#5-decision-log) adds `garden` and `partner` to `audience` (its OP9), so step 2 says where each sits between `private` and `public` | Step 1 |
+| D2 | Who a person can agree to share with | (a) Reuse `audience` as it is. (b) Add a value such as `partners` for "funders, but not the internet". (c) A separate list | **(a)**. A new value would touch the meaning of every record that uses `audience`. Someone who says "funders only" is recorded as `team`, which is stricter, and their story waits. Reopen this the first time it happens. The accepted [ontology pack plan](../../ideas/atproto-ontology-pack-mapping/spec.md#5-decision-log) adds `garden` and `partner` to `audience` (its OP9); D19 below asks how they fit. Under that definition `team` is a different group from the partners, not a stricter one, so recording "funders only" as `team` no longer holds: until D19 is answered, do not record such a consent | Step 1 |
 | D3 | Which value lists are public terms | (a) Scope, reuse and attribution in the ontology; `how_given` and a source's `kind` only in the private checker. (b) All five in the ontology. (c) None | **(a)**. A partner will ask about the first three. The other two are bookkeeping | Step 1 |
 | D4 | How far one consent reaches | (a) The stories it names, including shorter versions and translations. (b) Any Green Goods story for a set time. (c) Any use | **(a)**. A person can picture one story, and the checker can compare a named story | Step 1 |
 | D5 | Anyone under 18 | (a) Not identifiable in any story: no photo, voice, name or quote. (b) Allowed with a parent's or guardian's consent. (c) Quotes only, anonymous, with a guardian's consent | **(a)** for the first year. It limits stories in the education domain most; show the work, the place or adults instead. (b) needs a second person on each record and qualified advice for each country | Step 2 |
@@ -326,6 +326,20 @@ options stay here so a later change can see what was turned down. "First used in
 | D16 | Pointing at the Commons draft from the ontology | (a) Keep the same reuse ids and wait until the draft is ratified. (b) Declare the draft as an outside vocabulary now | **(a)**. The draft calls its vocabularies provisional. The same ids cost nothing now and make the later match exact. The existing `bkc` entry is a different project and must not be used for this | No step |
 | D17 | Material already published | (a) One private pass over the current brief, decks and posts: list each recognizable person, then ask, credit or replace. (b) Apply the rules to new stories only | **(a)**, once the first story works. Otherwise the oldest material is the least protected | Step 7 |
 | D18 | What the ask says about AI tools | (a) One plain sentence: Green Goods may use AI tools to write down, translate and draft from what you tell us. (b) Say nothing | **(a)**. A person who sends a voice note would want to know. The sentence must be true of how the story was made | Step 5a |
+
+### Open
+
+| # | Decision | Options | Recommendation | First used in |
+|---|---|---|---|---|
+| D19 | Which audiences a consent allows, for the stories it names (D4), now that `audience` has `garden` and `partner` | (a) The same audience only, except that a `public` consent allows every audience. (b) One scale, where a wider yes covers everything narrower. (c) Leave `garden` and `partner` out of consents | **(a)**. The definition the maintainer approved on 19 December 2026 says the team, the garden and the partners are separate groups, and sharing with one does not share with the others. That rules out (b) between those three. Two things are still to confirm: that a `public` yes allows every audience, and that the consent names which garden or partner, without which the rule cannot be checked | Step 3 |
+
+The maintainer has not answered D19, and step 3 waits for the answer. Step 2 merged without it: it checks
+`shared_with` only against the values the manifest carries. Two things follow from D19:
+
+- E6, E8, P4 and the name rule speak only of team and public stories. Step 3 has to apply them to every story
+  that is not private, and say what "as widely as" means between separate groups.
+- Naming the garden or partner adds a field to the consent record and its template, which step 2's checker
+  refuses today. Step 3 would add it.
 
 ## 6. Test strategy
 
@@ -365,12 +379,12 @@ The [plan](plan.todo.md#steps) holds each step's before, after and proof, one se
   adds. No gate change is expected.
 - Manifest: today's manifest already carries members and relation kinds, so the private checker can
   read the new lists without a generator change.
-- Private checker (`graph.py`, in the separate dev-surfaces repository): `IMAGE_RE` refuses
+- Private checker before step 2 (`graph.py`, in the separate dev-surfaces repository): `IMAGE_RE` refuses
   inline Markdown images and `<img>` tags of anything, not only people, but misses reference-style and
   wiki embeds, `<video>` and `<picture>`. `_audience_leaks` refuses links from shared records to private
   ones, and full private titles and cited paths in the body, but does not read titles or other fields.
   `TEAM_FIELDS` is an allowlist. Its front matter reader accepts lists only for fields it names, so
-  `scope`, `sources` and `published_at` must be added. Its team server skips the lint and leaves out
+  `scope`, `sources` and `published_at` had to be added. Its team server skips the lint and leaves out
   records it cannot read without saying so, and the private reader, page and index show none of a consent's new fields.
 - Product: the [privacy page strings](../../../packages/shared/src/i18n/en.json) (`public.privacy.*`)
   say agreement to processing is not permission to publish, and that deletion requests are handled
