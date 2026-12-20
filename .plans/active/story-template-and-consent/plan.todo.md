@@ -57,8 +57,10 @@ Step 5a can run beside steps 2 to 4. It needs only the terms.
 ## TDD / Proof Order
 
 - [x] Step 1: write the manifest assertion first and see it fail
-- [x] Step 2: write each failing fixture and its passing twin before the rule
-- [ ] Step 3: the same
+- [x] Step 2: rules and tests landed together, with no failing-first run recorded. Breaking the rules on
+      purpose 62 times was caught every time
+- [ ] Step 3: write each failing fixture and its passing twin before the rule, and add the one step 2 lacks
+      (a consent whose title number differs from its id, E4)
 - [ ] Steps 5a and 5b: no test-first proof; wording is checked by the docs and catalog checks and a reader
 
 ## Lane Checklists
