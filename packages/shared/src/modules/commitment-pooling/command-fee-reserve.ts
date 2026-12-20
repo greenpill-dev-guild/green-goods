@@ -12,6 +12,8 @@
  * @module modules/commitment-pooling/command-fee-reserve
  */
 
+import { logger } from "../app/logger";
+
 export interface CommandFeeReserve {
   /** ETH above the module's floor, in wei: all a send may use. */
   spendable: bigint;
@@ -61,11 +63,19 @@ export async function readCommandFeeReserve(
   ) => Promise<unknown>,
   quoteFor = 1n
 ): Promise<CommandFeeReserve | null> {
-  const settled = (value: Promise<unknown>) => value.catch(() => null);
+  const settled = (...[functionName, args]: Parameters<typeof read>) =>
+    read(functionName, args).catch((error: unknown) => {
+      logger.warn("Couldn't read the settlement module's fee reserve", {
+        functionName,
+        quoteFor: quoteFor.toString(),
+        error,
+      });
+      return null;
+    });
   const [balance, floor, fee] = await Promise.all([
-    settled(read("nativeFeeBalance", [])),
-    settled(read("feeReserveMinimum", [])),
-    settled(read("quoteCommandFee", [false, quoteFor])),
+    settled("nativeFeeBalance", []),
+    settled("feeReserveMinimum", []),
+    settled("quoteCommandFee", [false, quoteFor]),
   ]);
   if (typeof balance !== "bigint" || typeof floor !== "bigint") return null;
   return {

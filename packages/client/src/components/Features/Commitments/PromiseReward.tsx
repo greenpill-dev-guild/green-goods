@@ -391,8 +391,8 @@ function RewardPartRow({
  * the network it is paid on, and where it stands (PRD-1556). Safe-paid shares
  * are computed from the promise's G$ payout plan, the same way the steward's Hub
  * computes them, and read from the reward payer. The G$ part's row says it is due
- * once kept; after that its delivery is shown by the wallet's settlement receipts,
- * so the row names the amount and network.
+ * once kept, and paid once its whole payout has arrived. In between, the wallet's
+ * settlement receipts show its delivery, so the row names the amount and network.
  */
 export function PromiseRewardParts({
   reward,
@@ -427,9 +427,11 @@ export function PromiseRewardParts({
           icon={<RiCoinsLine />}
           label={formatMessage({ id: "app.commitment.reward.part.label" }, { symbol: "G$" })}
           value={formatMessage(
-            // Due once kept; after that, settlement's own receipts say where the G$ stands, since
-            // the promise records a payment only on the Arbitrum rail, never for Celo settlement.
-            { id: PART_MESSAGE_ID[payout === "afterKept" ? "afterKept" : "unknown"] },
+            // Until the whole payout arrives, a reader's own share may already have, so the row
+            // leaves that to settlement's receipts rather than call it unpaid.
+            {
+              id: PART_MESSAGE_ID[payout === "afterKept" || payout === "paid" ? payout : "unknown"],
+            },
             {
               amount: tokensAmountText(intl, { wei: reward.wei, centsAsSet: null }),
               network: network(42220),

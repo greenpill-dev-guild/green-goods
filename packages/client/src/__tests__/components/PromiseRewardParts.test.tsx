@@ -116,11 +116,12 @@ describe("PromiseRewardParts", () => {
     expect(mocks.enabled).toBe(false);
   });
 
-  // The promise never records a Celo settlement as paid, so once kept the G$ row claims no state:
-  // it would otherwise read "not paid yet" after settlement delivered it.
+  // Once kept, the G$ row claims nothing until the whole payout arrives: a reader's own share may
+  // already have been delivered, and "not paid yet" would be wrong for them.
   it.each([
     { payout: "afterKept" as const, text: "160,000 G$ on Celo, after it's kept" },
     { payout: "notPaidYet" as const, text: "160,000 G$ on Celo" },
+    { payout: "paid" as const, text: "160,000 G$ on Celo, paid" },
   ])("reads the G$ part when the payout is $payout", ({ payout, text }) => {
     mocks.shares = [];
     mocks.isReading = false;
