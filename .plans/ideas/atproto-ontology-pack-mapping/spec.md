@@ -1,7 +1,7 @@
 # AT Protocol and ontology-pack mapping: spec
 
-**Status:** direction accepted. The pack version (step T2), retirement (T3) and the two
-audience values (T5) are built, and nothing else. The maintainer accepted all 18 recommendations on
+**Status:** direction accepted. The pack version (step T2), retirement (T3), the mapping with its
+publication values (T4) and the two audience values (T5) are built, and nothing else. The maintainer accepted all 18 recommendations on
 19 December 2026. **Checked:** 19 December 2026 against `develop` at `efad1ac79`, except where a row
 names another version.
 
@@ -119,6 +119,24 @@ The five personas are roles people play, not records. None of them maps.
 **The relation kinds** link private graph records and have no AT Protocol form. Published records
 link through strong references, which name a record and its exact version.
 
+**How strong each match is.** The ontology records these rows as `outside_matches`, with a strength.
+A row marked open has no match yet, and neither has a term that is only named inside another record.
+
+| Term | Record type | Strength | Why |
+|---|---|---|---|
+| `work` | `org.hypercerts.claim.activity` | close | Both describe work that was done |
+| `work-approval` | `org.hypercerts.context.evaluation` | broad | An evaluation may come from anyone. Ours is the garden's own review |
+| `assessment` | `context.evaluation`, `context.measurement`, `context.attachment` | related | It splits across all three, so no single one stands for it |
+| `evidence`, `report` | `org.hypercerts.context.attachment` | broad | One type holds evidence, reports, updates and comments, told apart by its content type |
+| `garden` | `org.hypercerts.collection` | related | The garden selects a project; it is not one |
+| `organization` | `app.certified.actor.organization` | close | It describes an organization |
+| `organization` | `app.certified.actor.profile` | broad | A person may hold a profile too |
+| `place` | `app.certified.location` | close | Both name where something is |
+| `region` | `app.certified.location` | broad | A location may be a point, an area or a country |
+
+A match names the record type only. The content type and the collection type stay in the tables above,
+for the code that builds a public copy (step T8).
+
 **Words the pack does not have yet.** The local-first hub uses member list, device, capture, share
 approval, release approval, receipt and intention. None is in the ontology yet, and none of the
 seven is ever published. Each enters through the ontology's change protocol when the code that uses it
@@ -233,8 +251,8 @@ or narrowed as major. Entries are never removed or rewritten.
    A retired value keeps its id and name in `retired_members` on its term, because values have no
    definition of their own. `replaced_by` names the successor, or is `null` when there is none. A
    retired id is never used again.
-5. A declared term that becomes an entity keeps its `id`, `audience`, `members` and `retired_members`
-   in the manifest. The move is minor only when those and the meaning are unchanged.
+5. A declared term that becomes an entity keeps its `id`, `audience`, `publication`, `members` and
+   `retired_members` in the manifest. The move is minor only when those and the meaning are unchanged.
 6. Git history keeps every earlier pack. No folder of old copies is added.
 
 ### How a local build pins one
@@ -327,7 +345,7 @@ of account linking from publishing permission, and its first slice.
 | K1 | The Certified spec publishes only what a confirmed onchain approval proves. A local garden may have no chain (D31, D38), so its approved work could never qualify | OP11: a second, separately labelled source kind, after the first path is proved |
 | K2 | The Certified topology publishes through the hosted Agent. Local builds make no calls to Green Goods' hosted services (D44) | OP12: the steward's own sign-in sends a local garden's release. D44, step C7 and gate E30 carry the same closed list of network uses, so all three are amended together |
 | K3 | The Certified flow asks the steward to preview each report. The local hub also needs the author's approval for a public release (D17, C6) | OP13: the stricter rule covers records that began on a device. Gate D8 decides the hosted flow |
-| K4 | The ontology's `audience` had only private, team and public. The local hub has four audiences: local, community, partner community and public. A record shared with one garden had no valid value, and "team" means the Green Goods team, which must never be a default reader | OP9, closed by step T5. The garden, the partners and the team are separate groups, and sharing with one does not cover the others. The story consent plan's step 2 decides how its checker compares them with `private` and `public` |
+| K4 | The ontology's `audience` had only private, team and public. The local hub has four audiences: local, community, partner community and public. A record shared with one garden had no valid value, and "team" means the Green Goods team, which must never be a default reader | OP9, closed by step T5. The garden, the partners and the team are separate groups, and sharing with one does not cover the others. The private checker now treats both as shared: such a record may not name a private one, and a team or public record may not name one of them. The maintainer decided on 19 December 2026 that a `garden` or `partner` record may name only public records and records for its own garden or partner. It may not name a `team` record or one for another group. To refuse those, the checker needs an update, and each such record must say which garden or partner it is for (AC-14). Avoid such links until then. D19 in the story consent plan is a different question: which audiences a person's consent allows |
 | K5 | The definitions of `garden` and `work` describe onchain things. Local gardens and work reports use the same words (D33), and how they map is still open (O16) | OP10 |
 | K6 | The ontology workflow removed a declared term when its code arrived. Records pinned to the old `ref` would lose their meaning | OP3 and OP4, closed by step T3. The entity keeps the term's id, audience and values |
 | K7 | The alignment note still proposes `memory:Question` and draft mappings for Source and Claim. `question`, `source`, `knowledge-claim` and `evidence` have since become canonical declared terms | The local hub's S2 compares definitions first, then uses the declared ids for `knowledge-claim` and `evidence` where they match. Two words only look the same. The ontology's `source` says where a fact comes from, while the local hub's Source is a knowledge item such as an article, so it stays mapped to the Commons draft. The ontology's `question` is a team's own, while a garden's questions stay `memory:Question` |

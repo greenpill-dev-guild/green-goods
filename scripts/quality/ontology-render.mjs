@@ -182,12 +182,19 @@ function roleDisplayNames(ontology) {
   ]);
 }
 
+// A versioned vocabulary changes under its name, so a match says which version it was read at.
+function outsideVocabularyNames(ontology) {
+  return new Map(
+    (ontology.outside_vocabularies ?? []).map(({ id, display, version }) => [id, version ? `${display} ${version}` : display])
+  );
+}
+
 function renderDeclaredTerms(ontology) {
   const declared = ontology.declared_terms ?? [];
   if (declared.length === 0) return [];
   const lensNames = declaredValueNames(ontology, "lens");
   const audienceNames = declaredValueNames(ontology, "audience");
-  const vocabularyNames = new Map((ontology.outside_vocabularies ?? []).map((vocabulary) => [vocabulary.id, vocabulary.display]));
+  const vocabularyNames = outsideVocabularyNames(ontology);
   const lines = ["## Declared terms", ""];
   if (ontology.declared_terms_note) lines.push(prose(ontology.declared_terms_note), "");
   lines.push("| Term | Family | Status | Owner | Lenses | Audience | Definition | Outside matches |");
@@ -270,7 +277,7 @@ function renderLoop(ontology) {
 function renderEntityOutsideMatches(ontology) {
   const matched = ontology.entities.filter((entity) => entity.outside_matches?.length);
   if (matched.length === 0) return [];
-  const vocabularyNames = new Map((ontology.outside_vocabularies ?? []).map((vocabulary) => [vocabulary.id, vocabulary.display]));
+  const vocabularyNames = outsideVocabularyNames(ontology);
   const lines = ["## Outside matches for entities", ""];
   lines.push(
     prose("Pointers from protocol entities to terms in other vocabularies. A match is never a claim of conformance."),
@@ -819,6 +826,7 @@ export function renderAgentManifest(ontology, projections) {
       ...(entity.outside_matches ? { outside_matches: entity.outside_matches } : {}),
       // Kept from the declared term this entity was, for records that used its values.
       ...(entity.audience ? { audience: entity.audience } : {}),
+      publication: entity.publication,
       ...valueLists(entity),
       maturity: capabilityByRef.get(ref),
       safe_claims: claimsByRef.get(ref) ?? [],
@@ -836,6 +844,7 @@ export function renderAgentManifest(ontology, projections) {
       surfaces: persona.surfaces,
       ...humanFields(ref),
       relationships: [],
+      publication: persona.publication,
       maturity: null,
       safe_claims: claimsByRef.get(ref) ?? [],
     });
@@ -859,6 +868,7 @@ export function renderAgentManifest(ontology, projections) {
       owner: term.owner,
       lenses: term.lenses,
       audience: term.audience,
+      publication: term.publication,
       ...valueLists(term),
       ...(term.role ? { role: term.role } : {}),
       ...(term.outside_matches ? { outside_matches: term.outside_matches } : {}),

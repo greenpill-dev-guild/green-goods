@@ -24,7 +24,8 @@ interface QRScannerProps {
   onResult: (address: Address) => void;
   onClose: () => void;
   scannerPort?: BarcodeScannerPort;
-  depositChainId?: number;
+  /** Reads a deposit address on one network, and says so when the code is anything else. */
+  deposit?: { chainId: number; invalidMessage: string };
 }
 
 /** Reads `0x…` or `ethereum:0x…` QR payloads and resolves them to an address. */
@@ -44,8 +45,10 @@ export function QRScanner({
   onResult,
   onClose,
   scannerPort = browserBarcodeScanner,
-  depositChainId,
+  deposit,
 }: QRScannerProps) {
+  const depositChainId = deposit?.chainId;
+  const invalidMessage = deposit?.invalidMessage;
   const { formatMessage } = useIntl();
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -65,9 +68,7 @@ export function QRScanner({
         if (controller.signal.aborted) return;
         const address = extractAddress(rawValue, depositChainId);
         if (address) onResult(address);
-        else if (depositChainId !== undefined) {
-          setError(formatMessage({ id: "app.cashOut.invalidAddress" }));
-        }
+        else if (invalidMessage) setError(invalidMessage);
       } catch {
         if (controller.signal.aborted) return;
         setError(formatMessage({ id: "app.send.qr.permissionDenied" }));
@@ -75,7 +76,7 @@ export function QRScanner({
     })();
 
     return () => controller.abort();
-  }, [depositChainId, formatMessage, onResult, scannerPort]);
+  }, [depositChainId, formatMessage, invalidMessage, onResult, scannerPort]);
 
   return (
     <div className="space-y-3 rounded-lg border border-stroke-soft-200 bg-bg-white-0 p-3">

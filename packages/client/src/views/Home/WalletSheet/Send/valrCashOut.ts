@@ -1,9 +1,11 @@
 import { getStablecoinSendableTokens } from "@green-goods/shared/config/tokens";
 import type { Address, Garden } from "@green-goods/shared/types/domain";
-import { formatUnits, getAddress, isAddress, isAddressEqual, zeroAddress } from "viem";
+import { formatUnits, isAddressEqual } from "viem";
 import { arbitrum } from "viem/chains";
+import { outsideAddress, readSavedAddress, saveAddress } from "./guidedSend";
 
 const DIGNITY_GARDEN_TOKEN_ID = 18n;
+const SAVED_PURPOSE = "valr:arbitrum-usdc";
 const RATE_MAX_AGE_MS = 5 * 24 * 60 * 60 * 1000;
 
 export const VALR_URL = "https://www.valr.com/";
@@ -55,30 +57,10 @@ export function estimateRand(
   return Number(formatUnits(amount, decimals)) * reference.rate;
 }
 
-export function valrDepositAddress(input: string, account: Address) {
-  const address = input.trim();
-  if (!isAddress(address) || address === zeroAddress || isAddressEqual(address, account)) {
-    return null;
-  }
-  return getAddress(address);
-}
-
-function valrAddressKey(account: Address) {
-  return `green-goods:valr:arbitrum-usdc:v1:${account.toLowerCase()}`;
-}
-
 export function readValrDepositAddress(account: Address) {
-  try {
-    return valrDepositAddress(localStorage.getItem(valrAddressKey(account)) ?? "", account);
-  } catch {
-    return null;
-  }
+  return outsideAddress(readSavedAddress(SAVED_PURPOSE, account), account);
 }
 
 export function saveValrDepositAddress(account: Address, address: Address) {
-  try {
-    localStorage.setItem(valrAddressKey(account), address);
-  } catch {
-    // The send can succeed on devices where site storage is blocked.
-  }
+  saveAddress(SAVED_PURPOSE, account, address);
 }
