@@ -51,6 +51,10 @@ repository; the hub records only that they passed, never a private detail.
 | A quote carries the label of a source whose `uses` is `photo` only | Fails |
 | An editor's note in square brackets, such as `[the harvest]` | Passes |
 | `uses` or `consent` on a source that is not a `person`, or a source with no `observed_on` | Fails |
+| `shared_with: garden` or `partner` with no `readers`, or with a record of the wrong type | Fails |
+| A consent for one garden or partner behind a story for another, or for the team | Fails |
+| A `public` consent behind a story for any audience | Passes |
+| A newer answer for the same people, with the older consent still open | Fails on the older one |
 | A story told only from `record` sources, with "In their words" set to "None" | Passes with no consent |
 | An older manifest without `story-consent`, and today's records | Passes as it does now |
 
@@ -67,6 +71,8 @@ repository; the hub records only that they passed, never a private detail.
 | A person or organization with a public record who answered without `name` for this story, or withdrew | Fails |
 | The same person is linked from the story but not named in its text | Fails |
 | A person who withdrew, then gave a new consent that includes `name` | Passes under the new consent |
+| A person with two consents in force for the story, one without `name` | Fails |
+| A person who may not be named, but whose file the text mentions | Fails |
 
 ## Test Strategy
 

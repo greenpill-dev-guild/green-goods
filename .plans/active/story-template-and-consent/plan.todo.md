@@ -2,7 +2,7 @@
 
 **Feature Slug**: `story-template-and-consent`
 **Stage**: `active`
-**Status**: `ACTIVE: steps 1 and 2 merged, step 3 waits for its go-ahead`
+**Status**: `ACTIVE: steps 1 and 2 merged, step 3 built, not merged`
 **Linear Issue**: PRD-1783 (step 1)
 **Linear Project**: Ontology and Knowledge Graph
 **Linear Source**: source:plans
@@ -11,8 +11,8 @@
 
 ## Decision Log
 
-D1 to D18 live in the [spec](spec.md#5-decision-log). The maintainer decided all of them on 19 December
-2026, taking each recommendation. Record any later change there, with its date. D19 is open.
+D1 to D19 live in the [spec](spec.md#5-decision-log). The maintainer decided all of them on 19 December
+2026, taking each recommendation. Record any later change there, with its date.
 
 ## Research / Plan Gate
 
@@ -59,7 +59,7 @@ Step 5a can run beside steps 2 to 4. It needs only the terms.
 - [x] Step 1: write the manifest assertion first and see it fail
 - [x] Step 2: rules and tests landed together, with no failing-first run recorded. Breaking the rules on
       purpose 62 times was caught every time
-- [ ] Step 3: write each failing fixture and its passing twin before the rule, and add the one step 2 lacks
+- [x] Step 3: write each failing fixture and its passing twin before the rule, and add the one step 2 lacks
       (a consent whose title number differs from its id, E4)
 - [ ] Steps 5a and 5b: no test-first proof; wording is checked by the docs and catalog checks and a reader
 
