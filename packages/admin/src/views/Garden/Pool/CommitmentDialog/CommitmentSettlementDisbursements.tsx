@@ -237,7 +237,7 @@ export function CommitmentSettlementDisbursements({
         description={formatMessage({
           id: "hub.garden.pool.settlement.cancel.body",
           defaultMessage:
-            "This can't be undone. A canceled payout can't be requeued or sent, and this promise can't get a new one, so the Hub can't pay its G$ reward after this. If you only want to wait, keep the payout as it is.",
+            "This can't be undone. A canceled payout can't be requeued, replaced or sent, so the Hub can't pay it after this. If you only want to wait, keep the payout as it is.",
         })}
         confirmLabel={formatMessage({
           id: "hub.garden.pool.settlement.cancel.confirm",

@@ -605,7 +605,7 @@ describe("CommitmentSettlement", () => {
       />
     );
     expect(screen.getByTestId("settlement-delivery-detail")).toHaveTextContent(
-      "Canceled for good. It can't be requeued or sent, and nothing was paid."
+      "Canceled for good. It can't be requeued or sent."
     );
     expect(screen.queryByRole("button", { name: "Requeue…" })).not.toBeInTheDocument();
   });
