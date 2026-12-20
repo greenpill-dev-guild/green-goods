@@ -153,7 +153,8 @@ borrows the looser rules.
 **When code arrives for a declared term**, it becomes an entity with anchors and a capability record.
 The entity keeps the term's `id`, `audience`, `members` and `retired_members`, and the declared entry
 goes in the same change. Records name a term by its `id`, so they still resolve. A value dropped on
-the way fails the gate. Losing the audience needs a major raise.
+the way fails the gate. Losing the audience needs a major raise, and so does losing a `role`, which
+an entity does not carry.
 
 Relationship families (`relationship_families`) group the kinds entities use to link one another:
 structure, record, work and promises, and value and recognition. Every entity relationship kind sits
@@ -203,7 +204,9 @@ To retire one value, move it from its term's `members` to `retired_members` and 
 `display`. A term needs at least one value left in `members`, because an outside checker reads a term
 without values as a kind of record. When none is left, retire the term.
 
-- `retired_in` is the pack version that ships the retirement, which is at least a minor raise.
+- `retired_in` is the pack version that ships the retirement, which is at least a minor raise. The
+  gate checks only that it comes after `develop`'s version and not after this pack's, so a stacked
+  pull request may name the version below it. Set it right: correcting it later is a major change.
 - `replaced_by` names another term, or another value of the same term, and may name one that was
   retired. Write `null` when nothing follows. It is a pointer and never supplies the old meaning.
 - A retired id never returns, even for the same concept. The new term may reuse the old name.

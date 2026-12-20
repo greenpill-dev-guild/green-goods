@@ -69,7 +69,7 @@ const TERM_AUDIENCES = new Set(["team", "public"]);
 // What a withdrawn word keeps, so a record written with it stays readable.
 const RETIRED_TERM_FIELDS = ["id", "canonical", "definition", "members", "retired_members", "retired_in", "replaced_by"];
 const RETIRED_VALUE_FIELDS = ["id", "display", "retired_in", "replaced_by"];
-const KEBAB_ID = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+const isKebabId = (value) => typeof value === "string" && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(value);
 const isRecord = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
 const CODE_ANCHOR_FIELDS = ["layers", "enforced_at", "planned_anchor", "representations", "anchors", "file", "symbol"];
 // SKOS mapping strengths: an outside match is a pointer, never a claim of conformance.
@@ -1285,7 +1285,7 @@ function checkValueLists(label, { members, retired_members: retired }, packVersi
       errors.push(`${label}: members must list at least one value when declared`);
     } else {
       for (const member of members) {
-        if (!KEBAB_ID.test(member?.id ?? "")) errors.push(`${label}: member id "${member?.id}" must be kebab-case`);
+        if (!isKebabId(member?.id)) errors.push(`${label}: member id "${member?.id}" must be kebab-case`);
         if (typeof member?.display !== "string" || !member.display.trim()) errors.push(`${label}: member ${member?.id} needs a display`);
         if (live.has(member?.id)) errors.push(`${label}: duplicate member "${member?.id}"`);
         live.add(member?.id);
@@ -1302,10 +1302,10 @@ function checkValueLists(label, { members, retired_members: retired }, packVersi
   const seen = new Set();
   for (const value of retired) {
     const valueLabel = `${label}: retired value ${value?.id ?? "?"}`;
-    if (!KEBAB_ID.test(value?.id ?? "")) errors.push(`${valueLabel}: id must be kebab-case`);
+    if (!isKebabId(value?.id)) errors.push(`${valueLabel}: id must be kebab-case`);
     if (typeof value?.display !== "string" || !value.display.trim()) errors.push(`${valueLabel} needs a display`);
     if (live.has(value?.id)) errors.push(`${valueLabel} is still in members`);
-    if (seen.has(value?.id)) errors.push(`${label}: duplicate retired value "${value.id}"`);
+    if (seen.has(value?.id)) errors.push(`${label}: duplicate retired value "${value?.id}"`);
     seen.add(value?.id);
     checkRetirement(valueLabel, value ?? {}, { live, retired, kind: "value", fields: RETIRED_VALUE_FIELDS, packVersion }, errors);
   }
@@ -1319,7 +1319,7 @@ function checkRetirement(label, entry, { live, retired, kind, fields, packVersio
   }
   if (typeof entry.retired_in !== "string" || !PACK_VERSION.test(entry.retired_in)) {
     errors.push(`${label}: retired_in must read major.minor.patch`);
-  } else if (PACK_VERSION.test(packVersion ?? "") && compareVersions(entry.retired_in, packVersion) > 0) {
+  } else if (typeof packVersion === "string" && PACK_VERSION.test(packVersion) && compareVersions(entry.retired_in, packVersion) > 0) {
     errors.push(`${label}: retired_in ${entry.retired_in} is after this pack's ${packVersion}`);
   }
   if (entry.replaced_by === undefined) {
@@ -1360,7 +1360,7 @@ function checkRetiredTerms(ontology, errors) {
       continue;
     }
     const label = `retired term ${entry.id ?? "?"}`;
-    if (!KEBAB_ID.test(entry.id ?? "")) errors.push(`${label}: id must be kebab-case`);
+    if (!isKebabId(entry.id)) errors.push(`${label}: id must be kebab-case`);
     if (seen.has(entry.id)) errors.push(`retired_terms: duplicate id "${entry.id}"`);
     seen.add(entry.id);
     if (live.has(entry.id)) errors.push(`${label}: the id is in use by ${live.get(entry.id)}; a retired id never returns`);
@@ -2912,9 +2912,13 @@ export function checkPackVersion({ root, ontology, env = process.env }) {
   const reached = new Set((git("rev-list", base) ?? "").split("\n"));
   const earlier = states.filter(({ commit }) => reached.has(commit)).map((state) => state.manifest);
   result.errors.push(...new Set([baseManifest, ...earlier].flatMap((pack) => lostWords(pack, manifest))));
-  const baseWords = packWords(baseManifest);
-  for (const [item, retiredIn] of packWords(manifest)) {
-    if (retiredIn === null || (baseWords.get(item) ?? null) !== null || compareVersions(retiredIn, baseVersion) > 0) continue;
+  // A word this change retires names a version after the base. One an earlier pack had retired keeps
+  // the version that did it, and without a raise the sizing below says what to do first.
+  const retiredBefore = new Set(
+    [baseManifest, ...earlier].flatMap((pack) => [...packWords(pack)]).filter(([, retiredIn]) => retiredIn !== null).map(([item]) => item)
+  );
+  for (const [item, retiredIn] of compareVersions(version, baseVersion) > 0 ? packWords(manifest) : []) {
+    if (retiredIn === null || retiredBefore.has(item) || compareVersions(retiredIn, baseVersion) > 0) continue;
     result.errors.push(`[pack-version] ${item} was not retired yet in ${baseVersion}, so its retired_in cannot be ${retiredIn}; name this pack's ${version}`);
   }
   if (result.errors.length > 0) return result;

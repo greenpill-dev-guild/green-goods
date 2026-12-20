@@ -2294,6 +2294,9 @@ test("a retired term or value needs its name, and its successor must exist or be
     [/retired term tone: retired_in 1\.2\.0 is after this pack's 1\.1\.0/, (_, entry) => { entry.retired_in = "1.2.0"; }],
     [/retired term tone: unknown field "owner"/, (_, entry) => { entry.owner = "product"; }],
     [/retired term Tone: id must be kebab-case/, (_, entry) => { entry.id = "Tone"; }],
+    [/retired term tone: id must be kebab-case/, (_, entry) => { entry.id = ["tone"]; }],
+    [/retired value dry: id must be kebab-case/, (_, entry) => { entry.retired_members[0].id = ["dry"]; }],
+    [/retired value \?: id must be kebab-case/, (_, entry) => { entry.retired_members = [null, null]; }],
     [/retired_terms: duplicate id "tone"/, (o, entry) => { o.retired_terms.push(structuredClone(entry)); }],
     [/retired term garden: the id is in use by an entity/, (_, entry) => { entry.id = "garden"; }],
     [/retired term gardener: the id is in use by a persona/, (_, entry) => { entry.id = "gardener"; }],
@@ -2312,6 +2315,11 @@ test("a retired term or value needs its name, and its successor must exist or be
   ]) {
     assert.match(errorsFor(mutate).join("\n"), expected);
   }
+
+  // A malformed pack version is reported by its own check, not by a crash here.
+  const { after: listed } = retirement();
+  listed.pack.version = ["1.1.0"];
+  assert.match(checkSidecarIntegrity(listed, () => true).join("\n"), /pack: version/);
 
   // A live term's retired values, and those of an entity that was a declared term, follow the same rules.
   const onDeclared = structuredClone(packOntology);
@@ -2387,6 +2395,43 @@ test("a deleted term or value is refused at any raise until it is retired, and a
   assert.match(repository.check().errors.join("\n"), /term:story is gone/);
   repository.write("9.1.0", bringBack);
   assert.match(repository.check().errors.join("\n"), /term:story is retired/);
+  // Putting the entry back keeps the version that really retired it.
+  repository.reset();
+  repository.write("9.1.0", (o) => { retire({ ...packOntology, retired_terms: o.retired_terms }, "story", "1.1.0", "garden"); });
+  assert.deepEqual(repository.check().errors, []);
+});
+
+test("only words the base or an earlier pack held can be missed", (t) => {
+  const add = (id) => (o) => { o.declared_terms.push({ ...term(o, "lens"), id, display: id }); };
+  // A stacked pull request cannot drop a word the branch below it added.
+  const stacked = packRepository(t);
+  stacked.branch("parent");
+  stacked.commit("1.1.0", add("tone"));
+  stacked.git("update-ref", "refs/remotes/origin/parent", "HEAD");
+  stacked.git("checkout", "-q", "-b", "child");
+  stacked.commit("9.0.0", (o) => { o.declared_terms = o.declared_terms.filter((entry) => entry.id !== "tone"); });
+  assert.match(stacked.check({ GITHUB_ACTIONS: "true", GITHUB_BASE_REF: "parent" }).errors.join("\n"), /term:tone is gone/);
+
+  // A branch behind develop has not lost what landed after it was cut.
+  const behind = packRepository(t);
+  behind.branch("behind");
+  behind.commit("1.1.0", (o) => { retire(o, "story", "1.1.0"); });
+  behind.branch("ahead");
+  behind.commit("1.1.0", add("tone"));
+  behind.merge("ahead");
+  behind.git("checkout", "-q", "behind");
+  behind.reload();
+  assert.deepEqual(behind.check().errors, []);
+
+  // Once it catches up, both hold 1.1.0: the raise comes first, then the version that retired the word.
+  const retireStory = (o) => { retire(o, "story", "1.1.0"); };
+  behind.reset();
+  behind.write(null, retireStory);
+  assert.match(behind.check().errors.join("\n"), /^\[pack-version\] pack\.version is 1\.1\.0, but.*needs at least 1\.2\.0/);
+  behind.write("1.2.0");
+  assert.match(behind.check().errors.join("\n"), /term:story was not retired yet in 1\.1\.0.*name this pack's 1\.2\.0/);
+  behind.write("1.2.0", (o) => { o.retired_terms[0].retired_in = "1.2.0"; });
+  assert.deepEqual(behind.check().errors, []);
 });
 
 test("retiring is a minor change that keeps what an old record needs, and deleting stays major", () => {
@@ -2412,6 +2457,9 @@ test("retiring is a minor change that keeps what an old record needs, and deleti
   assert.equal(change((_, next) => { next.retired_terms = []; }).level, "major");
   assert.equal(change((entry) => { entry.canonical = "Mood"; }).level, "major");
   assert.equal(change((entry) => { entry.replaced_by = null; }).level, "major");
+  assert.equal(change((entry) => { entry.retired_in = "1.0.0"; }).level, "major");
+  assert.equal(change((entry) => { entry.retired_members[0].retired_in = "1.1.0"; }).level, "major");
+  assert.equal(change((entry) => { entry.retired_members[0].replaced_by = null; }).level, "major");
   assert.equal(change((entry) => { entry.members.pop(); }).level, "major");
   assert.deepEqual(change((entry) => { entry.definition = "Edited."; }).changes.map(({ item }) => item), ["term:tone"]);
   assert.deepEqual(change((entry) => { entry.retired_members[0].display = "Arid"; }).changes.map(({ item }) => item), ["value:tone/dry"]);
