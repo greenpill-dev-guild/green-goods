@@ -14,7 +14,7 @@
 
 - Nothing for step 1 itself: it is merged (PRD-1783).
 - The ontology pack plan has since added `garden` and `partner` to `audience`. They sit in no order, so
-  D19 in the [spec](../spec.md#5-decision-log) decides which audiences a consent allows. Step 3 needs it.
+  D19 in the [spec](../spec.md#5-decision-log) decides which audiences a consent allows.
 - When the pack plan adds `publication` to every term, these four need a value. A consent is never
   published.
 
