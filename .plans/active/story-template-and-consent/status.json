@@ -10,7 +10,7 @@
     "overall_status": "active",
     "priority": "p2",
     "created_at": "2026-12-19T00:00:00.000Z",
-    "updated_at": "2026-12-19T21:56:53.000Z"
+    "updated_at": "2026-12-20T02:23:23.000Z"
   },
   "links": {
     "brief": "brief.md",
@@ -72,7 +72,7 @@
     },
     "state_api": {
       "owner": "claude",
-      "status": "in_progress",
+      "status": "completed",
       "branch": "feature/story-consent-terms",
       "depends_on": [],
       "handoff": "handoffs/codex-state-api.md",
@@ -149,6 +149,14 @@
       "status": "tdd_recorded",
       "branch": "feature/story-consent-terms",
       "note": "Step 1 failing and passing runs recorded; see the lane handoff receipt."
+    },
+    {
+      "timestamp": "2026-12-20T02:23:23.000Z",
+      "actor": "claude",
+      "lane": "state_api",
+      "status": "completed",
+      "branch": "feature/story-consent-terms",
+      "note": "Step 1 is merged. Step 2, which has no lane here, passed and merged in the private checker's repository."
     }
   ]
 }

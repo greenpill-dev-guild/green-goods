@@ -12,9 +12,9 @@
 
 ## What remains
 
-- Review and merge (PRD-1783). Then step 2, in the private checker's own repository.
-- Step 2 must say where `garden` and `partner` sit in the audience order if the ontology pack plan has
-  added them by then.
+- Nothing for step 1 itself: it is merged (PRD-1783).
+- The ontology pack plan has since added `garden` and `partner` to `audience`. They sit in no order, so
+  D19 in the [spec](../spec.md#5-decision-log) decides which stories a consent covers. Step 3 needs it.
 - When the pack plan adds `publication` to every term, these four need a value. A consent is never
   published.
 

@@ -2,7 +2,7 @@
 
 **Feature Slug**: `story-template-and-consent`
 **Stage**: `active`
-**Status**: `ACTIVE: step 1 merged, step 2 in review`
+**Status**: `ACTIVE: steps 1 and 2 merged, step 3 waits for its go-ahead`
 **Linear Issue**: PRD-1783 (step 1)
 **Linear Project**: Ontology and Knowledge Graph
 **Linear Source**: source:plans
@@ -48,7 +48,7 @@ Step 5a can run beside steps 2 to 4. It needs only the terms.
 | Requirement | Lane | Planned step | Status |
 |---|---|---|---|
 | A consent vocabulary in the ontology | `state_api` | 1 | Merged |
-| Who, when, what, with whom, reuse, credit and withdrawal on a private record | None (private) | 2 | In review |
+| Who, when, what, with whom, reuse, credit and withdrawal on a private record | None (private) | 2 | Merged; one machine still to update |
 | A story template that names its sources and consents | None (private) | 3, 4 | ⏳ |
 | Public wording for the ask, the rules and the privacy page | `ui` | 5a, 5b | ⏳ |
 | Proof with a real story and a withdrawal | None (private) | 6 | ⏳ |
@@ -57,7 +57,8 @@ Step 5a can run beside steps 2 to 4. It needs only the terms.
 ## TDD / Proof Order
 
 - [x] Step 1: write the manifest assertion first and see it fail
-- [ ] Steps 2 and 3: write each failing fixture and its passing twin before the rule
+- [x] Step 2: write each failing fixture and its passing twin before the rule
+- [ ] Step 3: the same
 - [ ] Steps 5a and 5b: no test-first proof; wording is checked by the docs and catalog checks and a reader
 
 ## Lane Checklists
