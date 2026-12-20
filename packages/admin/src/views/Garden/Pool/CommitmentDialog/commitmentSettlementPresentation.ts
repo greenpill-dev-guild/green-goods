@@ -240,7 +240,8 @@ const BLOCKER_MESSAGES: Record<SettlementActionBlocker, Message> = {
     defaultMessage:
       "This is more than the paying garden's Celo Safe can send right now. Add funds or wait for its allowance to reset.",
   },
-  // What Celo would refuse a transfer for, in the words the funding facts use.
+  // What Arbitrum or Celo would refuse a transfer for, in the words the funding facts use.
+  command_reserve_low: readinessReasonDescriptor("command_reserve_low"),
   inactive_route: readinessReasonDescriptor("inactive_route"),
   executor_paused: readinessReasonDescriptor("executor_paused"),
   token_paused: readinessReasonDescriptor("token_paused"),

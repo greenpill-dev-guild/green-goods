@@ -7,7 +7,7 @@ import { SETTLEMENT_ENABLED } from "@green-goods/shared/config/app";
 import type { SettlementOperationsController } from "@green-goods/shared/hooks/admin-ui/pool/controller.types";
 import { useSettlementOperationsController } from "@green-goods/shared/hooks/admin-ui/pool/useSettlementOperationsController";
 import { useState } from "react";
-import { useIntl } from "react-intl";
+import { type IntlShape, useIntl } from "react-intl";
 import { AdminCard, AdminCardTitle } from "@/components/AdminCard";
 import { AdminConfirmDialog } from "@/components/AdminDialog";
 
@@ -25,6 +25,44 @@ function shortAddress(address: string): string {
   return `${address.slice(0, 6)}…${address.slice(-4)}`;
 }
 
+/** One bulk payment can send ten payouts, so a reserve that covers fewer is due a top-up. */
+const PAYOUTS_LEFT_WARNING = 10;
+
+/** How far the module's fee reserve goes, warning before it runs out rather than after. */
+function feeReserveChip(
+  left: number | null,
+  { formatMessage }: Pick<IntlShape, "formatMessage">
+): { label: string; variant: "success" | "warning" | "error" | "neutral" } {
+  if (left === null) {
+    return {
+      label: formatMessage({
+        id: "hub.community.settlementOps.feeReserve.unread",
+        defaultMessage: "Not read",
+      }),
+      variant: "neutral",
+    };
+  }
+  if (left === 0) {
+    return {
+      label: formatMessage({
+        id: "hub.community.settlementOps.feeReserve.empty",
+        defaultMessage: "Too low to send",
+      }),
+      variant: "error",
+    };
+  }
+  return {
+    label: formatMessage(
+      {
+        id: "hub.community.settlementOps.feeReserve.left",
+        defaultMessage: "{count, plural, one {About # payout left} other {About # payouts left}}",
+      },
+      { count: left }
+    ),
+    variant: left < PAYOUTS_LEFT_WARNING ? "warning" : "success",
+  };
+}
+
 /**
  * Operations-only switches of the settlement module, shown on the protocol
  * pool. The card shows what the chain says right now; the one write it offers,
@@ -40,6 +78,7 @@ export function SettlementOperationsCard({
   const [confirming, setConfirming] = useState<boolean | null>(null);
   if (!operations.showControl) return null;
   const enabled = operations.gardenerDeliveryEnabled;
+  const feeReserve = feeReserveChip(operations.feeReservePayoutsLeft, { formatMessage });
   const deliveryLabel =
     enabled === null
       ? formatMessage({
@@ -136,7 +175,30 @@ export function SettlementOperationsCard({
             </StatusBadge>
           }
         />
+        <FactRow
+          label={formatMessage({
+            id: "hub.community.settlementOps.feeReserve.label",
+            defaultMessage: "Cross-chain fee reserve",
+          })}
+          value={
+            <StatusBadge variant={feeReserve.variant} size="sm" data-testid="fee-reserve-state">
+              {feeReserve.label}
+            </StatusBadge>
+          }
+        />
       </FactList>
+      {operations.feeReservePayoutsLeft !== null ? (
+        <p className="break-words type-meta text-text-soft" data-testid="fee-reserve-top-up">
+          {formatMessage(
+            {
+              id: "hub.community.settlementOps.feeReserve.topUp",
+              defaultMessage:
+                "The reserve pays to send every garden's payouts to Celo. To top it up, send ETH on Arbitrum to {address}.",
+            },
+            { address: operations.settlementModule }
+          )}
+        </p>
+      ) : null}
 
       <details className="border-t border-stroke-soft pt-3">
         <summary className="admin-hit-target relative rounded-[var(--m3-shape-sm)] py-1 type-body font-medium text-text-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[rgb(var(--tone-focus-ring,var(--m3-primary)))]">

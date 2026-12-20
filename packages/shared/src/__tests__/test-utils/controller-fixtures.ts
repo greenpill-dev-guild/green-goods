@@ -854,6 +854,8 @@ export function settlementOperationsControllerFixture(
     availability: { status: "available", capability: availableCapability },
     gardenerDeliveryEnabled: false,
     sourcePaused: false,
+    feeReservePayoutsLeft: 70,
+    settlementModule: "0x5e77000000000000000000000000000000000001",
     owner,
     isSettlementOwner,
     isProtocolTeam,
