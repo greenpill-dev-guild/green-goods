@@ -142,6 +142,30 @@ export const SETTLEMENT_COMMAND_RECORD_ABI = [
   },
 ] as const;
 
+/** The route the Arbitrum settlement module sends its next command on. */
+export const SETTLEMENT_ROUTE_ABI = [
+  {
+    type: "function",
+    name: "ccipRoute",
+    stateMutability: "view",
+    inputs: [],
+    outputs: [
+      {
+        name: "",
+        type: "tuple",
+        components: [
+          { name: "destinationChainSelector", type: "uint64" },
+          { name: "destinationExecutor", type: "address" },
+          { name: "previousDestinationExecutor", type: "address" },
+          { name: "previousPeerExpiresAt", type: "uint64" },
+          { name: "destinationGasLimit", type: "uint32" },
+          { name: "protocolVersion", type: "uint8" },
+        ],
+      },
+    ],
+  },
+] as const;
+
 export const ROLES_ALLOWANCE_ABI = [
   {
     type: "function",
@@ -222,6 +246,16 @@ export function commandRecordExecutor(value: unknown): Address | null {
   const record = value as { destinationExecutor?: unknown; 4?: unknown };
   const executor = address(record.destinationExecutor ?? record[4]);
   return executor && executor !== ZERO_ADDRESS ? executor : null;
+}
+
+/** What a route or a command record adds to its CCIP fee: where it goes and the gas it asks for. */
+export function routePricing(value: unknown): string | null {
+  if (!value || typeof value !== "object") return null;
+  const { destinationChainSelector: chain, destinationGasLimit: gas } = value as {
+    destinationChainSelector?: unknown;
+    destinationGasLimit?: unknown;
+  };
+  return chain && gas ? `${chain}:${gas}` : null;
 }
 
 export async function settledRead<T>(read: Promise<T>): Promise<T | null> {

@@ -430,6 +430,8 @@ describe("submitForConfirmation's refusals", () => {
   it.each([
     ["PoolNotInState(uint256,uint8)", "PoolNotInState", /pool isn't open/],
     ["EvidenceRequired(uint256)", "EvidenceRequired", /needs its evidence/],
+    ["FeeReserveFloorViolated(uint256,uint256)", "FeeReserveFloorViolated", /fees is too low/],
+    ["InsufficientNativeFee()", "InsufficientNativeFee", /fees is too low/],
     ["AssessmentRequired(uint256)", "AssessmentRequired", /needs an assessment/],
     ["RecognitionPolicyUnavailable(uint256)", "RecognitionPolicyUnavailable", /recognition policy/],
     ["NoEligibleContributors(uint256)", "NoEligibleContributors", /can be credited/],

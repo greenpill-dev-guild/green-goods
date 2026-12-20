@@ -10,6 +10,7 @@ import {
   type DisplayGroupEntry,
   groupCommitmentsForDisplay,
 } from "@green-goods/shared/modules/commitment-pooling/display-groups";
+import { isRewardPaid } from "@green-goods/shared/modules/commitment-pooling/settlement-workflow";
 import type {
   CommitmentCycleRecord,
   CommitmentReadModel,
@@ -225,23 +226,28 @@ export function summarizePoolCycles(
   };
 }
 
-/** Formatted G$ reward for a promise row; null when the promise carries no reward. */
+/** A promise row's G$ reward and whether it was paid; null without one, USDC-only rewards included. */
 export function commitmentRewardDisplay(
   commitment: Pick<
     CommitmentReadModel,
-    "considerationAmount" | "considerationPaid" | "onchainState"
+    | "considerationAmount"
+    | "considerationPaid"
+    | "considerationRail"
+    | "onchainState"
+    | "payoutPlanStatus"
   >,
   locale: string,
   formatMessage: (descriptor: { id: string; defaultMessage: string }) => string
 ): { amount: string; note: string } | null {
   const wei = commitment.considerationAmount;
-  if (wei === null || wei === undefined || wei <= 0n) return null;
-  const paid = commitment.considerationPaid || commitment.onchainState === "FULFILLED";
+  if (commitment.considerationRail !== "CELO_SETTLEMENT" || !wei || wei <= 0n) return null;
   return {
     amount: `${formatGoodDollars(wei, locale)} G$`,
-    note: paid
+    note: isRewardPaid(commitment)
       ? formatMessage({ id: "hub.garden.pool.row.rewardPaid", defaultMessage: "paid" })
-      : formatMessage({ id: "hub.garden.pool.row.rewardNote", defaultMessage: "reward" }),
+      : commitment.onchainState === "FULFILLED"
+        ? formatMessage({ id: "hub.garden.pool.row.rewardOwed", defaultMessage: "not paid yet" })
+        : formatMessage({ id: "hub.garden.pool.row.rewardNote", defaultMessage: "reward" }),
   };
 }
 

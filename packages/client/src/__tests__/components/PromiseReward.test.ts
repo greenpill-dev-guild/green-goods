@@ -102,19 +102,25 @@ describe("promise rewards", () => {
     );
     const line = (
       derivedState: "ACCEPTED" | "FULFILLED" | "RECONCILED",
-      considerationPaid = false
+      payoutPlanStatus: "PENDING" | "COMPLETE" | null = null
     ) =>
       promiseRewardText({
         intl,
         rewards,
         price: NO_PRICE,
-        payout: promisePayoutOf({ derivedState, considerationPaid }),
+        payout: promisePayoutOf({
+          derivedState,
+          considerationRail: "CELO_SETTLEMENT",
+          payoutPlanStatus,
+        }),
       });
 
     expect(line("ACCEPTED")).toBe("$20.00, paid in G$ after it's kept");
     // Kept, with the payout still to come: never "after it's kept" on a kept promise.
     expect(line("FULFILLED")).toBe("$20.00, not yet paid in G$");
-    expect(line("RECONCILED", true)).toBe("$20.00, paid in G$");
+    expect(line("FULFILLED", "PENDING")).toBe("$20.00, not yet paid in G$");
+    expect(line("FULFILLED", "COMPLETE")).toBe("$20.00, paid in G$");
+    expect(line("RECONCILED", "COMPLETE")).toBe("$20.00, paid in G$");
     expect(promiseRewardText({ intl, rewards: [], price: PRICE })).toBeNull();
   });
 

@@ -26,6 +26,24 @@ export function selectSettlementPayoutKind(
     : "CONTRIBUTOR_CONSIDERATION";
 }
 
+/**
+ * Whether the reward a promise's record carries has arrived, the one rule every surface shows it by.
+ * A USDC part matched beside a G$ reward is not on that record: the reward payer answers for it. A Celo
+ * reward is paid when its payout plan is complete: the settlement module confirms every payout, and
+ * the commitment's own `considerationPaid` never turns true on that rail. Any other reward is paid
+ * once its payment is recorded on the commitment.
+ */
+export function isRewardPaid(
+  commitment: Pick<
+    CommitmentReadModel,
+    "considerationRail" | "considerationPaid" | "payoutPlanStatus"
+  >
+): boolean {
+  return commitment.considerationRail === "CELO_SETTLEMENT"
+    ? commitment.payoutPlanStatus === "COMPLETE"
+    : commitment.considerationPaid === true;
+}
+
 export type SettlementEligibilityBlocker =
   | "pooling-unavailable"
   | "not-fulfilled"

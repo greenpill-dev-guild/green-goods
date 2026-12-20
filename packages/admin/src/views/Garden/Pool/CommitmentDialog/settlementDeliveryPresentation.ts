@@ -111,6 +111,12 @@ export function deliveryDetail(view: SettlementDisbursementView, intl: IntlShape
         },
         { reason: failureReason(view.disbursement.failureCode, intl) }
       );
+    // Says nothing about payment: a payout closed without Celo's answer may have been paid there.
+    case "cancelled":
+      return formatMessage({
+        id: "hub.garden.pool.settlement.detail.cancelled",
+        defaultMessage: "Canceled for good. It can't be requeued or sent.",
+      });
     default:
       return null;
   }

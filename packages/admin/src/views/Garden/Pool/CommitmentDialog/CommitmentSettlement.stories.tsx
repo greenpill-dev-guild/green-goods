@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react";
 import { STORY_NOW } from "../poolStoryActors";
+import { storyPoolFunding } from "../poolStoryControllers";
 import {
   STORY_BENEFICIARY_SAFE,
   storyCommitmentSettlement,
@@ -91,6 +92,23 @@ const sentPayout = (secondsAgo: number) =>
     executionKey: SENT_KEY,
     commandMessageId: SENT_MESSAGE,
   });
+
+/** The module's fee reserve can't pay to send this, so the step says why instead of failing in the wallet. */
+export const HeldByFeeReserve: Story = {
+  args: {
+    settlement: storyCommitmentSettlement({
+      chain: { payoutPlanId: 7n, plan: sentPlan(), disbursements: [storySettlementDisbursement()] },
+      transferBlock: () => "command_reserve_low",
+      funding: storyPoolFunding({
+        snapshot: {
+          ...storyPoolFunding().snapshot!,
+          settlementReadiness: "unavailable",
+          settlementUnavailableReasons: ["command_reserve_low"],
+        },
+      }),
+    }),
+  },
+};
 
 /** PRD-1648: sent five minutes ago and on its way. Processing, never "Blocked", and no Resend. */
 export const InTransitToCelo: Story = {

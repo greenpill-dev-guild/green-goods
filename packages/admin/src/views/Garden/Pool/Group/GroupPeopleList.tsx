@@ -1,4 +1,5 @@
 import { StatusBadge } from "@green-goods/shared/components/StatusBadge";
+import { isRewardPaid } from "@green-goods/shared/modules/commitment-pooling/settlement-workflow";
 import type { CommitmentReadModel } from "@green-goods/shared/modules/commitment-pooling/types-core";
 import { RiArrowRightSLine } from "@remixicon/react";
 import { Fragment, type ReactNode } from "react";
@@ -113,16 +114,17 @@ export function GroupPeopleList({
             })
       );
     }
+    // Names G$: a USDC part matched beside it is paid apart, and the promise's own page shows that.
     if (rewarded && row.bucket !== "ended") {
       line.push(
-        commitment.considerationPaid
+        isRewardPaid(commitment)
           ? formatMessage({
               id: "hub.garden.pool.group.rewardPaid",
-              defaultMessage: "Reward paid",
+              defaultMessage: "G$ reward paid",
             })
           : formatMessage({
               id: "hub.garden.pool.group.rewardUnpaid",
-              defaultMessage: "Reward not paid yet",
+              defaultMessage: "G$ reward not paid yet",
             })
       );
     }
