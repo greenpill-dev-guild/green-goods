@@ -94,5 +94,5 @@ repository; the hub records only that they passed, never a private detail.
 
 ### Codex QA Pass 2
 
-- Start only after `qa_pass_1` is passed and steps 3, 4, 6 and 7, which have no lane here, are finished.
+- Start only after `qa_pass_1` is passed and steps 6 and 7, which have no lane here, are finished.
 - Rerun the ontology check and confirm the generated files match their source.

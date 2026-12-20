@@ -20,7 +20,7 @@ D1 to D19 live in the [spec](spec.md#5-decision-log). The maintainer decided all
 - [x] Pattern to mirror: the relationship record, whose value lists are public terms and whose values
       are private fields
 - [x] Human judgment points and out-of-scope items are listed
-- [x] The maintainer answered D1 to D18 (19 December 2026)
+- [x] The maintainer answered D1 to D19 (19 December 2026)
 - [x] The hub is `active`, and step 1 has its Linear issue. Steps 5a and 5b get theirs when they start
 
 ## Steps
@@ -48,7 +48,7 @@ Step 5a can run beside steps 2 to 4. It needs only the terms.
 | Requirement | Lane | Planned step | Status |
 |---|---|---|---|
 | A consent vocabulary in the ontology | `state_api` | 1 | Merged |
-| Who, when, what, with whom, reuse, credit and withdrawal on a private record | None (private) | 2 | Merged |
+| Who, when, what, with whom, reuse, credit and withdrawal on a private record | None (private) | 2 | Merged; one machine still to update |
 | A story template that names its sources and consents | None (private) | 3, 4 | Done; one machine still to update |
 | Public wording for the ask, the rules and the privacy page | `ui` | 5a, 5b | ⏳ |
 | Proof with a real story and a withdrawal | None (private) | 6 | ⏳ |

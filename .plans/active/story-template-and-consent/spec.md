@@ -78,7 +78,8 @@ record holds the new answer.
 Only someone's latest answer for a story counts, even when the old record was never closed. An answer taken
 back undoes every yes before it. Any other answer outdates an older one when both speak about some of the
 same people, and `private` speaks about everyone. A yes to a separate group adds to the first. Two answers
-on one day are unclear unless `replaced_by` says which came last.
+on one day are unclear unless `replaced_by` says which came last. An answer
+counts here even before it is confirmed or in force.
 
 ### Line-up with the Regen Knowledge Commons draft
 
@@ -235,15 +236,15 @@ The name rule needs a narrow change. Before step 3, a shared story whose text na
 recorded person or organization always failed. It passes only when that giver has a consent that
 is in force, covers this story, includes `name`, reaches the story's audience, and is used by a
 `person` source that lists `name`. Every other consent of theirs in force for the story must include `name` too. The exception applies to stories and to nothing else. The rule also
-grows to read a story's title, shared fields and links to people and organizations, which today's check
-does not do for names. When an answer was withdrawn and replaced, the new consent is the one that counts.
+grows to read a story's title, shared fields and links to people and organizations, which the check before step 3
+did not do for names. When an answer was withdrawn and replaced, the new consent is the one that counts.
 
 A `garden` or `partner` record may link to, name or cite only `public` records and records for the same
 garden or partners, which it names in `readers` (decided by the maintainer on 19 December 2026). One that
 names none may point only at public records. So a garden's own record is `public`, or for that garden,
 before the garden's stories can name it.
 
-One limit stays: a story's link to a private record is refused even with consent. The consent's own
+One limit stays: a story's link to a private record, or a mention of its file, is refused even with consent. The consent's own
 `given-by` and `covers` links already join the two.
 
 A private draft may list a `person` source before the consent arrives. The consent rules apply from

@@ -10,7 +10,7 @@
     "overall_status": "active",
     "priority": "p2",
     "created_at": "2026-12-19T00:00:00.000Z",
-    "updated_at": "2026-12-20T02:23:23.000Z"
+    "updated_at": "2026-12-20T07:45:18.000Z"
   },
   "links": {
     "brief": "brief.md",
@@ -40,7 +40,7 @@
     "depends_on_features": []
   },
   "notes": [
-    "The maintainer accepted decisions D1 to D18 and the wording of the six ontology entries on 2026-12-19.",
+    "The maintainer accepted decisions D1 to D19 and the wording of the six ontology entries on 2026-12-19.",
     "Follows decision D21 of the closed ontology-knowledge-graph hub.",
     "Steps 2, 3, 4, 6 and 7 land outside this repository and have no lane here; plan.todo.md tracks them.",
     "No private record, name or path belongs in this hub."
@@ -127,7 +127,7 @@
       "status": "blocked",
       "ready_when_dependencies_met": false,
       "manual_blocked": true,
-      "blocked_reason": "Also waits for steps 3, 4, 6 and 7, which have no lane here, so the hub cannot read as done before them.",
+      "blocked_reason": "Also waits for steps 6 and 7, which have no lane here, so the hub cannot read as done before them.",
       "branch": null,
       "depends_on": ["qa_pass_1"],
       "handoff": "handoffs/codex-qa-pass-2.md",
@@ -158,6 +158,14 @@
       "status": "completed",
       "branch": "feature/story-consent-terms",
       "note": "Step 1 is merged. Step 2, which has no lane here, passed and merged in the private checker's repository."
+    },
+    {
+      "timestamp": "2026-12-20T07:45:18.000Z",
+      "actor": "claude",
+      "lane": "system",
+      "status": "status_reconciled",
+      "branch": "chore/story-consent-step-3-record",
+      "note": "Steps 3 and 4, which have no lane here, are done. Step 3 merged in the private checker's repository after step 4 moved the existing stories."
     }
   ]
 }
