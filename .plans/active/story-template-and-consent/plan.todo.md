@@ -2,7 +2,7 @@
 
 **Feature Slug**: `story-template-and-consent`
 **Stage**: `active`
-**Status**: `ACTIVE: steps 1 to 4 done, one machine still to update; step 5a written, waiting for its reads`
+**Status**: `ACTIVE: steps 1 to 4 done, one machine still to update. Step 5a written, translation reads deferred`
 **Linear Issue**: PRD-1783 (steps 1 and 5a)
 **Linear Project**: Ontology and Knowledge Graph
 **Linear Source**: source:plans
@@ -18,9 +18,11 @@ On 20 December 2026 the maintainer answered four questions:
 
 - The consent exception stays. A `garden` or `partner` story may name an organization it otherwise could
   not, when that organization has consented.
-- "Funders only", with no funder named, stays under D2 until a person first says it.
+- "Funders only", with no funder named, stays under D2 until a person first says it. Then reopen D2
+  and keep the story `private` until the maintainer decides.
 - Step 5a may start.
-- The 2026 brief is published. **Still needed from the maintainer:** the date and the place.
+- The 2026 brief was published in the Green Goods shared drive on Google Drive.
+  **Still needed from the maintainer:** the publication date.
 
 ## Research / Plan Gate
 
@@ -84,6 +86,9 @@ Step 5a can run beside steps 2 to 4. It needs only the terms.
 
 Step 5a:
 
+On 20 December 2026 the maintainer deferred both translation reads. English is enough for now.
+A teammate may check a translation. The maintainer did not specify which language.
+
 - [x] Read brand voice before writing; keep the ask at about a 6th-grade reading level
 - [x] Add the English, Spanish and Portuguese wording together, on one [steward guide page](../../../docs/docs/community/steward-guide/asking-for-story-consent.mdx)
 - [x] Add "People in stories" and a checklist line to [brand voice](../../../docs/docs/reference/brand-voice.mdx)
@@ -92,7 +97,7 @@ Step 5a:
 - [ ] Mark the Spanish and Portuguese sections with their language for screen readers. The docs editor's save test refuses a plain `lang` wrapper, so this needs a small editor component
 - [ ] A Spanish speaker reads the Spanish wording
 - [ ] A Portuguese speaker reads the Portuguese wording
-- [ ] Once those reads and the qualified read of the ask (D15) are in, remove the page's "Check with us before you use it" note
+- [ ] Remove the page's "Check with us before you use it" note only after both translation reads and the maintainer's qualified read of the ask (D15)
 
 Step 5b:
 
