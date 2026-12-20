@@ -259,25 +259,29 @@ describe("member email accounts", () => {
 
 describe("member email notice", () => {
   it.each([
-    ["en", "owner", "You've been added to Rio Verde on Green Goods", "as an owner."],
-    ["en", "community", "You've been added to Rio Verde on Green Goods", "as a community member."],
-    ["es", "steward", "Te agregaron a Rio Verde en Green Goods", "como responsable."],
-    ["pt", "evaluator", "Você foi adicionado a Rio Verde no Green Goods", "como avaliador."],
+    ["en", "owner", "Welcome to Rio Verde 🌱", "as an owner."],
+    ["en", "community", "Welcome to Rio Verde 🌱", "as a community member."],
+    ["es", "steward", "Te damos la bienvenida a Rio Verde 🌱", "como responsable."],
+    ["pt", "evaluator", "Boas-vindas a Rio Verde 🌱", "como avaliador."],
   ] as const)("writes the %s notice for a %s", (locale, role, subject, rolePhrase) => {
     const notice = buildMemberNotice({ gardenName: "Rio Verde", role, locale });
     expect(notice.subject).toBe(subject);
     expect(notice.text).toContain(rolePhrase);
-    expect(notice.text).toContain("https://greengoods.app");
+    const action = { en: "Open my garden", es: "Abrir mi jardín", pt: "Abrir meu jardim" }[locale];
+    expect(notice.text).toContain(`${action}: https://greengoods.app`);
+    expect(notice.html).toContain(`lang="${locale}"`);
+    expect(notice.html).toContain(`>${action}</a>`);
+    expect(notice.html).toContain(rolePhrase);
     expect(notice.text).not.toContain("{");
   });
 
   it("names an unnamed garden plainly, escapes names in HTML, and needs a key and a sender", () => {
     expect(buildMemberNotice({ gardenName: null, role: "gardener", locale: "pt" }).subject).toBe(
-      "Você foi adicionado a um jardim no Green Goods"
+      "Boas-vindas a seu jardim 🌱"
     );
     const html = buildMemberNotice({ gardenName: "<b>x</b>", role: "funder", locale: "en" }).html;
     expect(html).toContain("&lt;b&gt;x&lt;/b&gt;");
-    expect(html).toContain('<a href="https://greengoods.app">');
+    expect(html).toContain('<a href="https://greengoods.app"');
     expect(createResendMemberNoticeSender({ apiKey: "re_test" })).toBeUndefined();
     expect(createResendMemberNoticeSender({ from: "hello@greengoods.app" })).toBeUndefined();
   });

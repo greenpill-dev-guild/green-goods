@@ -245,7 +245,7 @@ describe("member email routes", () => {
     expect(sent).toMatchObject({
       from: "Green Goods <hello@greengoods.app>",
       to: ["member@example.org"],
-      subject: "Te agregaron a Rio <Verde> en Green Goods",
+      subject: "Te damos la bienvenida a Rio <Verde> 🌱",
     });
     expect(sent.text).toContain("como jardinero");
     expect(sent.html).toContain("Rio &lt;Verde&gt;");

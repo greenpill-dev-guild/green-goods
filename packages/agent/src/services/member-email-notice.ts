@@ -10,16 +10,19 @@ import type { MemberEmailLocale, MemberEmailRole } from "@green-goods/shared/pub
 const DEFAULT_RESEND_API_BASE_URL = "https://api.resend.com";
 const DEFAULT_TIMEOUT_MS = 10_000;
 
-/**
- * The notice in each locale. `{garden}` is the garden's name, or `unnamedGarden` when it has none;
- * `{role}` is the role word below, written as it reads mid-sentence; `{appUrl}` is the app.
- * English role words carry their article, so "an owner" and "an evaluator" read right.
- */
+// Role names complete the membership sentence, including the article in English.
 const MEMBER_NOTICE_COPY = {
   en: {
-    subject: "You've been added to {garden} on Green Goods",
-    body: "A steward added you to {garden} as {role}. Sign in with this email at {appUrl} to see your garden. If you weren't expecting this, you can ignore this email.",
-    unnamedGarden: "a garden",
+    subject: "Welcome to {garden} 🌱",
+    unnamedGarden: "your garden",
+    membership: "You’re now part of {garden} as {role}.",
+    about:
+      "Green Goods is where your community shares the work it does, celebrates progress, and supports the land it cares for.",
+    signIn: "Sign in with this email address to explore your garden and meet the people behind it.",
+    action: "Open my garden",
+    closing: "Glad to have you here,",
+    team: "The Green Goods team",
+    footer: "If you weren’t expecting this email, you can safely ignore it.",
     owner: "an owner",
     steward: "a steward",
     evaluator: "an evaluator",
@@ -28,9 +31,17 @@ const MEMBER_NOTICE_COPY = {
     community: "a community member",
   },
   es: {
-    subject: "Te agregaron a {garden} en Green Goods",
-    body: "Un responsable te agregó a {garden} como {role}. Inicia sesión con este correo en {appUrl} para ver tu jardín. Si no esperabas este mensaje, puedes ignorarlo.",
-    unnamedGarden: "un jardín",
+    subject: "Te damos la bienvenida a {garden} 🌱",
+    unnamedGarden: "tu jardín",
+    membership: "Ya formas parte de {garden} como {role}.",
+    about:
+      "En Green Goods, tu comunidad comparte su trabajo, celebra sus avances y cuida la tierra.",
+    signIn:
+      "Inicia sesión con esta dirección de correo para explorar tu jardín y conocer a quienes lo cuidan.",
+    action: "Abrir mi jardín",
+    closing: "Nos alegra que estés aquí.",
+    team: "El equipo de Green Goods",
+    footer: "Si no esperabas este correo, puedes ignorarlo.",
     owner: "propietario",
     steward: "responsable",
     evaluator: "evaluador",
@@ -39,9 +50,17 @@ const MEMBER_NOTICE_COPY = {
     community: "miembro de la comunidad",
   },
   pt: {
-    subject: "Você foi adicionado a {garden} no Green Goods",
-    body: "Um responsável adicionou você a {garden} como {role}. Entre com este e-mail em {appUrl} para ver seu jardim. Se você não esperava esta mensagem, pode ignorá-la.",
-    unnamedGarden: "um jardim",
+    subject: "Boas-vindas a {garden} 🌱",
+    unnamedGarden: "seu jardim",
+    membership: "Agora você faz parte de {garden} como {role}.",
+    about:
+      "No Green Goods, sua comunidade compartilha o trabalho que faz, celebra cada conquista e cuida da terra.",
+    signIn:
+      "Entre com este endereço de e-mail para explorar seu jardim e conhecer quem cuida dele.",
+    action: "Abrir meu jardim",
+    closing: "Que bom ter você aqui!",
+    team: "Equipe Green Goods",
+    footer: "Se você não esperava este e-mail, pode ignorá-lo.",
     owner: "proprietário",
     steward: "responsável",
     evaluator: "avaliador",
@@ -51,7 +70,19 @@ const MEMBER_NOTICE_COPY = {
   },
 } satisfies Record<
   MemberEmailLocale,
-  Record<"subject" | "body" | "unnamedGarden" | MemberEmailRole, string>
+  Record<
+    | "subject"
+    | "unnamedGarden"
+    | "membership"
+    | "about"
+    | "signIn"
+    | "action"
+    | "closing"
+    | "team"
+    | "footer"
+    | MemberEmailRole,
+    string
+  >
 >;
 
 export type MemberEmailNotice = {
@@ -94,19 +125,40 @@ export function buildMemberNotice(
   appUrl: string = APP_URL
 ): { subject: string; text: string; html: string } {
   const copy = MEMBER_NOTICE_COPY[notice.locale];
-  const garden = notice.gardenName ?? copy.unnamedGarden;
-  const values = { garden, role: copy[notice.role], appUrl };
-  const text = fill(copy.body, values);
-  const html = fill(escapeHtml(copy.body), {
-    garden: escapeHtml(garden),
-    role: escapeHtml(values.role),
-    appUrl: `<a href="${escapeHtml(appUrl)}">${escapeHtml(appUrl)}</a>`,
-  });
-  return {
-    subject: fill(copy.subject, values),
-    text,
-    html: `<!doctype html><html><body><p>${html}</p></body></html>`,
-  };
+  const garden = notice.gardenName?.trim() || copy.unnamedGarden;
+  const subject = fill(copy.subject, { garden });
+  const membership = fill(copy.membership, { garden, role: copy[notice.role] });
+  const text = [
+    subject,
+    membership,
+    copy.about,
+    copy.signIn,
+    `${copy.action}: ${appUrl}`,
+    `${copy.closing}\n${copy.team}`,
+    copy.footer,
+  ].join("\n\n");
+
+  // Inline styles keep the message readable when a mail client strips the head.
+  const html = `<!doctype html>
+<html lang="${notice.locale}">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"></head>
+<body style="margin:0;background:#FAF8F5;color:#292524;font:16px/1.5 Arial,sans-serif">
+  <div style="max-width:520px;margin:0 auto;padding:32px 24px;overflow-wrap:anywhere">
+    <div style="font-size:18px;font-weight:bold;color:#0B4627">
+      <img src="${APP_URL}/icon-192.png" width="44" height="44" alt="" style="vertical-align:middle;border-radius:12px">
+      Green Goods
+    </div>
+    <h1 style="font-size:28px;line-height:1.2;margin:24px 0 16px">${escapeHtml(subject)}</h1>
+    <p>${escapeHtml(membership)}</p>
+    <p>${escapeHtml(copy.about)}</p>
+    <p>${escapeHtml(copy.signIn)}</p>
+    <a href="${escapeHtml(appUrl)}" style="display:inline-block;background:#1A7544;color:#FFFFFF;padding:12px 24px;border-radius:24px;font-weight:bold;text-decoration:none">${escapeHtml(copy.action)}</a>
+    <p style="margin:24px 0">${escapeHtml(copy.closing)}<br>${escapeHtml(copy.team)}</p>
+    <p style="border-top:1px solid #D6D3D1;padding-top:16px;font-size:14px;color:#57534E">${escapeHtml(copy.footer)}</p>
+  </div>
+</body>
+</html>`;
+  return { subject, text, html };
 }
 
 /** Undefined without a Resend key and a sender address: the notice route then says unavailable. */
