@@ -5,11 +5,14 @@ import { RiArrowRightUpLine, RiCheckboxCircleLine } from "@remixicon/react";
 export function GuidedSendReceipt({
   title,
   nextStep,
+  saved,
   receiptLabel,
   receiptUrl,
 }: {
   title: string;
   nextStep: string;
+  /** Said only when the address was kept for next time. */
+  saved?: string;
   receiptLabel: string;
   receiptUrl: string;
 }) {
@@ -23,6 +26,7 @@ export function GuidedSendReceipt({
         <div className="space-y-1">
           <h3 className="text-sm font-semibold text-text-strong-950">{title}</h3>
           <p className="text-sm text-text-sub-600">{nextStep}</p>
+          {saved ? <p className="text-sm text-text-sub-600">{saved}</p> : null}
         </div>
       </div>
       <Button asChild emphasis="secondary" trailingIcon={<RiArrowRightUpLine aria-hidden />}>

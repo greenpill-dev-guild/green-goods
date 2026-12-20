@@ -1,5 +1,6 @@
 import type { useSendToken } from "@green-goods/shared/hooks/blockchain/useSendToken";
 import type { useSendFlowController } from "@green-goods/shared/hooks/client-ui/wallet/useSendFlowController";
+import { logger } from "@green-goods/shared/modules/app/logger";
 import type { Address } from "@green-goods/shared/types/domain";
 import { mayStillLand } from "@green-goods/shared/utils/errors/tx-error-classifier";
 import { getAddress, isAddress, isAddressEqual, zeroAddress } from "viem";
@@ -29,16 +30,20 @@ function savedAddressKey(purpose: string, account: Address) {
 export function readSavedAddress(purpose: string, account: Address): string {
   try {
     return localStorage.getItem(savedAddressKey(purpose, account)) ?? "";
-  } catch {
+  } catch (error) {
+    logger.warn("Saved send address could not be read", { error, purpose });
     return "";
   }
 }
 
-export function saveAddress(purpose: string, account: Address, address: Address) {
+/** Says whether it was saved: a send can succeed on a device where site storage is blocked. */
+export function saveAddress(purpose: string, account: Address, address: Address): boolean {
   try {
     localStorage.setItem(savedAddressKey(purpose, account), address);
-  } catch {
-    // The send can succeed on devices where site storage is blocked.
+    return true;
+  } catch (error) {
+    logger.warn("Send address could not be saved", { error, purpose });
+    return false;
   }
 }
 

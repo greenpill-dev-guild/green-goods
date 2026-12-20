@@ -1,5 +1,6 @@
 import { Button } from "@green-goods/shared/components/Button";
 import { TextInput } from "@green-goods/shared/components/Form/ControlPrimitives";
+import { FormField } from "@green-goods/shared/components/Form/FormFieldWrapper";
 import type { Address } from "@green-goods/shared/types/domain";
 import { type ReactNode, useId } from "react";
 import { useIntl } from "react-intl";
@@ -42,7 +43,6 @@ export function GuidedAddressStep({
 }: GuidedAddressStepProps) {
   const { formatMessage } = useIntl();
   const fieldId = useId();
-  const messageId = `${fieldId}-message`;
   return (
     <div className="space-y-4 p-4">
       {saved ? null : (
@@ -52,28 +52,19 @@ export function GuidedAddressStep({
         </div>
       )}
       <div className="space-y-2">
-        <label className="block text-sm font-medium text-text-strong-950" htmlFor={fieldId}>
-          {label}
-        </label>
-        <TextInput
-          id={fieldId}
-          value={input}
-          placeholder="0x…"
-          autoComplete="off"
-          autoCapitalize="none"
-          spellCheck={false}
-          aria-invalid={Boolean(error)}
-          aria-describedby={error || hint ? messageId : undefined}
-          onChange={(event) => onInput(event.target.value)}
-        />
-        {error || hint ? (
-          <p
-            id={messageId}
-            className={error ? "text-sm text-error-dark" : "text-sm text-text-sub-600"}
-          >
-            {error ?? hint}
-          </p>
-        ) : null}
+        <FormField label={label} htmlFor={fieldId} error={error} hint={hint}>
+          <TextInput
+            id={fieldId}
+            value={input}
+            placeholder="0x…"
+            autoComplete="off"
+            autoCapitalize="none"
+            spellCheck={false}
+            aria-invalid={Boolean(error)}
+            aria-describedby={`${fieldId}-helper-text`}
+            onChange={(event) => onInput(event.target.value)}
+          />
+        </FormField>
         {isQrScanSupported() && !scanning ? (
           <Button type="button" emphasis="secondary" onClick={() => onScanningChange(true)}>
             {formatMessage({ id: "app.send.qr.scan" })}

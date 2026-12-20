@@ -44,5 +44,5 @@ export function readOwnWallet(account: Address): Address | null {
 }
 
 export function saveOwnWallet(account: Address, address: Address) {
-  saveAddress(SAVED_PURPOSE, account, address);
+  return saveAddress(SAVED_PURPOSE, account, address);
 }

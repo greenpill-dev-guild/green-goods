@@ -3,8 +3,8 @@
  * @vitest-environment happy-dom
  */
 
-import { getStablecoinSendableTokens } from "@green-goods/shared/config/tokens";
 import { getTestQueryClient } from "@green-goods/shared/__tests__/test-utils/query-client";
+import { getStablecoinSendableTokens } from "@green-goods/shared/config/tokens";
 import type { SendableTokenBalance } from "@green-goods/shared/hooks/blockchain/useSendableTokens";
 import type { useCeloWallet } from "@green-goods/shared/hooks/client-ui/wallet/useCeloWallet";
 import { waitFor } from "@testing-library/react";
@@ -226,8 +226,8 @@ vi.mock("@green-goods/shared/config/pimlico", async (importOriginal) => ({
   createPublicClientForChain: () => ({ readContract: mockFeeRead }),
 }));
 
-import { SendTab } from "../../views/Home/WalletSheet/SendTab";
 import { ZAR_RATE_QUERY_KEY } from "../../views/Home/WalletSheet/Send/valrCashOut";
+import { SendTab } from "../../views/Home/WalletSheet/SendTab";
 
 async function pickMemberAndToken(user: ReturnType<typeof userEvent.setup>, tokenName: RegExp) {
   // The Tokens tab opens on Balance — switch to the Send flow first.
@@ -1036,6 +1036,7 @@ describe("Send to my own wallet (PRD-1785)", () => {
     await user.click(send);
 
     expect(await screen.findByText("25 G$ sent")).toBeVisible();
+    expect(screen.getByText(/This address is saved on this device/)).toBeVisible();
     expect(mockSend).toHaveBeenCalledOnce();
     expect(mockSend.mock.calls[0][0]).toMatchObject({
       to: OUTSIDE,
@@ -1053,7 +1054,14 @@ describe("Send to my own wallet (PRD-1785)", () => {
     expect(screen.getByRole("textbox", { name: "How much" })).toHaveValue("");
     expect(screen.queryByText(/First time\?/)).not.toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Change wallet" }));
-    expect(screen.getByRole("textbox", { name: "Your wallet address" })).toHaveValue(OUTSIDE);
+    const saved = screen.getByRole("textbox", { name: "Your wallet address" });
+    expect(saved).toHaveValue(OUTSIDE);
+
+    // A different wallet is a first send again, whatever was saved before.
+    await user.clear(saved);
+    await user.type(saved, NON_GARDENER);
+    await user.click(screen.getByRole("button", { name: "Continue" }));
+    expect(screen.getByText(/First time\?/)).toBeVisible();
   });
 
   it("never calls a send that may still land failed, or offers it again", async () => {
@@ -1113,9 +1121,9 @@ describe("Send to my own wallet (PRD-1785)", () => {
     await waitFor(() => expect(mockSend).toHaveBeenCalledTimes(2));
   });
 
-  it("sends nothing when the wallet closes before the fee check answers", async () => {
+  it("lets a person close during a slow fee check, and then sends nothing", async () => {
     const user = userEvent.setup();
-    const { unmount } = render(<SendTab />);
+    render(<SendTab />);
     const send = await reviewSend(user);
     let answer: (fee: [bigint, boolean]) => void = () => {};
     mockFeeRead.mockReturnValueOnce(
@@ -1124,10 +1132,54 @@ describe("Send to my own wallet (PRD-1785)", () => {
       })
     );
     await user.click(send);
-    unmount();
+    await user.click(screen.getByRole("button", { name: "Close" }));
+    expect(screen.queryByRole("button", { name: "Send G$" })).not.toBeInTheDocument();
     answer([0n, false]);
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(mockSend).not.toHaveBeenCalled();
+  });
+
+  it("claims a saved wallet only when the device kept it", async () => {
+    const user = userEvent.setup();
+    const device = localStorage;
+    vi.stubGlobal("localStorage", {
+      getItem: () => null,
+      setItem: () => {
+        throw new Error("Storage is blocked");
+      },
+    });
+    mockSend.mockImplementation((_params, callbacks) =>
+      callbacks.onSuccess({ sponsored: true, hash: `0x${"1".repeat(64)}`, account: SELF })
+    );
+    render(<SendTab />);
+    await user.click(await reviewSend(user));
+    expect(await screen.findByText("10 G$ sent")).toBeVisible();
+    expect(screen.queryByText(/saved on this device/)).not.toBeInTheDocument();
+    vi.stubGlobal("localStorage", device);
+  });
+
+  it("withdraws Max when G$ charges its fee on top of the whole balance", async () => {
+    const user = userEvent.setup();
+    mockFeeRead.mockResolvedValue([10n ** 18n, true]);
+    render(<SendTab />);
+    await user.click(screen.getByRole("button", { name: OWN }));
+    await user.type(screen.getByRole("textbox", { name: "Your wallet address" }), OUTSIDE);
+    await user.click(screen.getByRole("button", { name: "Continue" }));
+    await user.click(screen.getByRole("button", { name: "Max" }));
+    expect(await screen.findByText(/Enter an amount that leaves room/)).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Max" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Review" })).toBeDisabled();
+  });
+
+  it("says the balance could not refresh instead of showing a zero send", async () => {
+    const user = userEvent.setup();
+    const { rerender } = render(<SendTab />);
+    await reviewSend(user);
+    mockCeloState = { ...mockCeloState, token: { ...celoToken, errored: true }, canSend: false };
+    rerender(<SendTab />);
+    expect(screen.getByText(/Your Celo balance couldn't refresh/)).toBeVisible();
+    expect(screen.queryByText("You send")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Send G$" })).toBeDisabled();
   });
 
   it("keeps one account's saved wallet from another on the same device", async () => {

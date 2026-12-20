@@ -69,15 +69,19 @@ function OwnWalletSend({
   const [savedAddress] = useState(() => readOwnWallet(account));
   const [input, setInput] = useState<string>(savedAddress ?? "");
   const [scanning, setScanning] = useState(false);
-  const [outcome, setOutcome] = useState<(GuidedSendOutcome & { sent: string }) | null>(null);
+  const [outcome, setOutcome] = useState<
+    (GuidedSendOutcome & { sent: string; saved: boolean }) | null
+  >(null);
   const [failed, setFailed] = useState(false);
   const [checking, setChecking] = useState(false);
-  const target = useMemo(() => ownWalletAddress(input, account), [input, account]);
-  // G$ may leave only for the one address that passed the checks above.
-  const eligibleCeloRecipients = useMemo(
-    () => new Set(target ? [target.toLowerCase()] : []),
-    [target]
-  );
+  // G$ may leave only for the one address that passes these checks.
+  const { target, eligibleCeloRecipients } = useMemo(() => {
+    const address = ownWalletAddress(input, account);
+    return {
+      target: address,
+      eligibleCeloRecipients: new Set(address ? [address.toLowerCase()] : []),
+    };
+  }, [input, account]);
   const mounted = useRef(true);
   useEffect(() => {
     mounted.current = true;
@@ -115,8 +119,8 @@ function OwnWalletSend({
     sendMutation: trackGuidedSend(sendMutation, {
       start: () => setFailed(false),
       settle: (settled, to) => {
-        if (settled.status === "confirmed") saveOwnWallet(account, to);
-        setOutcome({ ...settled, sent: amountLabel(validation.parsedAmount) });
+        const saved = settled.status === "confirmed" && saveOwnWallet(account, to);
+        setOutcome({ ...settled, sent: amountLabel(validation.parsedAmount), saved });
       },
       fail: () => setFailed(true),
     }),
@@ -133,9 +137,8 @@ function OwnWalletSend({
     if (savedAddress) startWithSaved.current();
   }, [savedAddress]);
 
-  const busy = isSending || checking;
-  // The token fee is read again before each step. Only a send whose last check passed goes out,
-  // and never after this dialog closed.
+  // The token fee is read again before each step. Nothing has been signed yet, so a slow read never
+  // holds the person here: going back or closing stops it, and only a passed check sends.
   const primary = async () => {
     setChecking(true);
     const moved = await acts.primary();
@@ -156,13 +159,13 @@ function OwnWalletSend({
     <DialogShell
       open
       onOpenChange={(nextOpen) => {
-        if (!nextOpen && !busy) onClose();
+        if (!nextOpen && !isSending) onClose();
       }}
       title={formatMessage({ id: "app.ownWallet.title" })}
       description={formatMessage({ id: "app.ownWallet.asset" })}
       sheetSize={!outcome && step !== "amount" ? "full" : "tall"}
       bodyClassName={GUIDED_SEND_BODY_CLASSNAME}
-      preventClose={busy}
+      preventClose={isSending}
       actions={{
         layout: "steps",
         primary: outcome
@@ -179,14 +182,14 @@ function OwnWalletSend({
                 }),
                 onClick: primary,
                 disabled: !canAdvance,
-                loading: busy,
+                loading: isSending || checking,
               },
         secondary:
           !outcome && (step === "review" || (step === "amount" && !savedAddress))
             ? {
                 label: formatMessage({ id: "app.send.back" }),
                 onClick: acts.back,
-                disabled: busy,
+                disabled: isSending,
               }
             : undefined,
       }}
@@ -197,6 +200,7 @@ function OwnWalletSend({
             <GuidedSendReceipt
               title={formatMessage({ id: "app.ownWallet.sent" }, { amount: outcome.sent })}
               nextStep={formatMessage({ id: "app.ownWallet.nextSteps" })}
+              saved={outcome.saved ? formatMessage({ id: "app.ownWallet.saved" }) : undefined}
               receiptLabel={formatMessage({ id: "app.ownWallet.receipt" })}
               receiptUrl={`${OWN_WALLET_NETWORK.blockExplorers.default.url}/tx/${outcome.hash}`}
             />
@@ -230,7 +234,13 @@ function OwnWalletSend({
         />
       ) : null}
 
-      {!outcome && step === "amount" && recipient ? (
+      {!outcome && step !== "recipient" && token.errored ? (
+        <div className="p-4">
+          <Alert variant="warning">{formatMessage({ id: "app.celoWallet.balanceError" })}</Alert>
+        </div>
+      ) : null}
+
+      {!outcome && step === "amount" && recipient && !token.errored ? (
         <>
           <div className="px-4 pt-4">
             <FactList>
@@ -245,13 +255,13 @@ function OwnWalletSend({
                     aria-label={formatMessage({ id: "app.ownWallet.change" })}
                     icon={<RiPencilLine />}
                     onClick={acts.editRecipient}
-                    disabled={busy}
+                    disabled={isSending}
                   />
                 }
               />
               <FactRow
                 label={formatMessage({ id: "app.ownWallet.balance" })}
-                value={`${formatTokenAmount(token.balance ?? 0n, token.decimals)} ${token.symbol}`}
+                value={`${formatTokenAmount(token.balance ?? 0n, token.decimals, undefined, locale)} ${token.symbol}`}
               />
             </FactList>
           </div>
@@ -264,11 +274,12 @@ function OwnWalletSend({
             amountInput={amountInput}
             onAmountChange={acts.changeAmount}
             validation={validation}
-            // The fee check under the field holds an amount the balance can't cover with its fee.
+            // The whole balance can go unless G$ charges its fee on top of it.
+            canMax={!(feeQuote?.senderPays && feeQuote.fee > 0n)}
             onMax={() => acts.changeAmount(formatUnits(token.balance ?? 0n, token.decimals))}
           />
           <div className="space-y-4 px-4 pb-4">
-            {savedAddress ? null : (
+            {recipient.address === savedAddress ? null : (
               <Alert variant="info">{formatMessage({ id: "app.ownWallet.trySmall" })}</Alert>
             )}
             <GoodDollarFeeStatus
@@ -282,7 +293,7 @@ function OwnWalletSend({
         </>
       ) : null}
 
-      {!outcome && step === "review" && recipient ? (
+      {!outcome && step === "review" && recipient && !token.errored ? (
         <OwnWalletReviewStep
           to={recipient.address}
           parsedAmount={validation.parsedAmount}
