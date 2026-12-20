@@ -34,7 +34,7 @@ export async function rowsByIds(
   return queryRows(query, { ids }, entity, `${entity}ByIds`, reader);
 }
 
-/** The payout plan behind each commitment, by entity id: one per commitment, and none before it is paid. */
+/** The payout plan behind each commitment, by entity id: one per commitment, and none before a steward starts its payout. */
 const payoutPlanIdOf = (commitment: CommitmentReadModel) =>
   commitment.payoutPlanId
     ? getCommitmentPayoutPlanId(commitment.chainId, commitment.payoutPlanId)

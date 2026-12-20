@@ -27,7 +27,8 @@ export function selectSettlementPayoutKind(
 }
 
 /**
- * Whether a promise's whole reward has arrived, the one rule every surface shows it by. A Celo
+ * Whether the reward a promise's record carries has arrived, the one rule every surface shows it by.
+ * A USDC part matched beside a G$ reward is not on that record: the reward payer answers for it. A Celo
  * reward is paid when its payout plan is complete: the settlement module confirms every payout, and
  * the commitment's own `considerationPaid` never turns true on that rail. Any other reward is paid
  * once its payment is recorded on the commitment.

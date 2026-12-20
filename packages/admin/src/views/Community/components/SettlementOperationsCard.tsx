@@ -187,16 +187,18 @@ export function SettlementOperationsCard({
           }
         />
       </FactList>
-      <p className="break-words type-meta text-text-soft" data-testid="fee-reserve-top-up">
-        {formatMessage(
-          {
-            id: "hub.community.settlementOps.feeReserve.topUp",
-            defaultMessage:
-              "The reserve pays to send every garden's payouts to Celo. To top it up, send ETH on Arbitrum to {address}.",
-          },
-          { address: operations.settlementModule }
-        )}
-      </p>
+      {operations.feeReservePayoutsLeft !== null ? (
+        <p className="break-words type-meta text-text-soft" data-testid="fee-reserve-top-up">
+          {formatMessage(
+            {
+              id: "hub.community.settlementOps.feeReserve.topUp",
+              defaultMessage:
+                "The reserve pays to send every garden's payouts to Celo. To top it up, send ETH on Arbitrum to {address}.",
+            },
+            { address: operations.settlementModule }
+          )}
+        </p>
+      ) : null}
 
       <details className="border-t border-stroke-soft pt-3">
         <summary className="admin-hit-target relative rounded-[var(--m3-shape-sm)] py-1 type-body font-medium text-text-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[rgb(var(--tone-focus-ring,var(--m3-primary)))]">

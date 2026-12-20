@@ -407,11 +407,8 @@ describe("a promise row's reward", () => {
     ["kept, its payout canceled or refused", { payoutPlanStatus: "FAILED" }, "not paid yet"],
     ["kept, with no payout yet", { payoutPlanStatus: null }, "not paid yet"],
     ["still to be kept", { onchainState: "ACCEPTED", payoutPlanStatus: null }, "reward"],
-    [
-      "paid outside settlement",
-      { considerationRail: "ARBITRUM_EXTERNAL", considerationPaid: true },
-      "paid",
-    ],
+    // Its amount is USDC, and its receipts live with the reward payer, not on the promise.
+    ["paid in USDC alone as no G$ reward", { considerationRail: "ARBITRUM_EXTERNAL" }, undefined],
   ] as const)("reads a reward %s", (_name, overrides, expected) => {
     expect(note(overrides)).toBe(expected);
   });

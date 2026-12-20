@@ -196,9 +196,9 @@ describe("SettlementOperationsCard", () => {
       />
     );
     expect(screen.getByTestId("fee-reserve-state")).toHaveTextContent(expected);
-    // Where to send the ETH, since the Hub has no button for it.
-    expect(screen.getByTestId("fee-reserve-top-up")).toHaveTextContent(
-      "0x5e77000000000000000000000000000000000001"
+    // Where to send the ETH, since the Hub has no button for it; an unread module names no address.
+    expect(screen.queryByText(/0x5e77000000000000000000000000000000000001/) !== null).toBe(
+      feeReservePayoutsLeft !== null
     );
   });
 });

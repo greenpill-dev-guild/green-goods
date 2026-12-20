@@ -226,7 +226,7 @@ export function summarizePoolCycles(
   };
 }
 
-/** A promise row's G$ reward and whether it was paid; null when the promise carries no reward. */
+/** A promise row's G$ reward and whether it was paid; null without one, USDC-only rewards included. */
 export function commitmentRewardDisplay(
   commitment: Pick<
     CommitmentReadModel,
@@ -240,7 +240,7 @@ export function commitmentRewardDisplay(
   formatMessage: (descriptor: { id: string; defaultMessage: string }) => string
 ): { amount: string; note: string } | null {
   const wei = commitment.considerationAmount;
-  if (wei === null || wei === undefined || wei <= 0n) return null;
+  if (commitment.considerationRail !== "CELO_SETTLEMENT" || !wei || wei <= 0n) return null;
   return {
     amount: `${formatGoodDollars(wei, locale)} G$`,
     note: isRewardPaid(commitment)
