@@ -26,11 +26,16 @@ import type {
   OntologyOutsideVocabulary,
   OntologyRelationKind,
   OntologyRelationshipFamily,
+} from "./declared-types";
+import type {
+  OntologyMeaningChange,
+  OntologyPack,
   OntologyRetiredTerm,
   OntologyRetiredValue,
-} from "./declared-types";
+} from "./pack-types";
 
 export type * from "./declared-types";
+export type * from "./pack-types";
 
 export type OntologyImplementationStatus =
   | "implemented"
@@ -432,30 +437,6 @@ export interface AgentOntologyTerm {
   retired_members?: OntologyRetiredValue[];
   /** Declared terms and entities: pointers to other vocabularies, never claims of conformance. */
   outside_matches?: OntologyOutsideMatch[];
-}
-
-/** What a record's term id means in this pack. */
-export type OntologyRecordTermResult =
-  | { kind: "current"; term: AgentOntologyTerm }
-  | { kind: "retired"; term: OntologyRetiredTerm }
-  | { kind: "unknown" };
-
-/** Names the manifest's content, so a local build can pin it together with the file's digest. */
-export interface OntologyPack {
-  id: string;
-  /** Major, minor and patch, raised by every merged change to the manifest's content. */
-  version: string;
-  released_at: string;
-}
-
-/** The author's answer about an edited meaning field, such as a definition. Sidecar only. */
-export interface OntologyMeaningChange {
-  /** What was edited, such as `term:work` or `value:audience/team`. */
-  item: string;
-  /** The pack version that carries the edit. */
-  version: string;
-  /** A meaning that became different needs a new id instead. */
-  change: "same" | "widened" | "narrowed";
 }
 
 export interface AgentOntologyManifest {

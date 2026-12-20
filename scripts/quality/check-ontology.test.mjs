@@ -2359,8 +2359,8 @@ test("a deleted term or value is refused at any raise until it is retired, and a
     o.entities.push({ ...o.entities[0], id, display, definition, audience, members: members.slice(0, -1) });
   });
   // The version that retires something is the one this change ships.
-  refused(/term:story was not retired yet.*cannot be 1\.0\.0.*1\.1\.0/, "1.1.0", (o) => { retire(o, "story", "1.0.0"); });
-  refused(/value:audience\/spare was not retired yet.*cannot be 1\.0\.0.*1\.1\.0/, "1.1.0", (o) => { retireValue(o, "audience", "spare", "1.0.0"); });
+  refused(/term:story names 1\.0\.0 as its retired_in.*name this pack's 1\.1\.0/, "1.1.0", (o) => { retire(o, "story", "1.0.0"); });
+  refused(/value:audience\/spare names 1\.0\.0 as its retired_in.*name this pack's 1\.1\.0/, "1.1.0", (o) => { retireValue(o, "audience", "spare", "1.0.0"); });
 
   repository.reset();
   repository.branch("retire");
@@ -2399,6 +2399,8 @@ test("a deleted term or value is refused at any raise until it is retired, and a
   repository.reset();
   repository.write("9.1.0", (o) => { retire({ ...packOntology, retired_terms: o.retired_terms }, "story", "1.1.0", "garden"); });
   assert.deepEqual(repository.check().errors, []);
+  repository.write("9.1.0", (o) => { o.retired_terms[0].retired_in = "1.0.0"; });
+  assert.match(repository.check().errors.join("\n"), /term:story names 1\.0\.0 as its retired_in/);
 });
 
 test("only words the base or an earlier pack held can be missed", (t) => {
@@ -2429,7 +2431,7 @@ test("only words the base or an earlier pack held can be missed", (t) => {
   behind.write(null, retireStory);
   assert.match(behind.check().errors.join("\n"), /^\[pack-version\] pack\.version is 1\.1\.0, but.*needs at least 1\.2\.0/);
   behind.write("1.2.0");
-  assert.match(behind.check().errors.join("\n"), /term:story was not retired yet in 1\.1\.0.*name this pack's 1\.2\.0/);
+  assert.match(behind.check().errors.join("\n"), /term:story names 1\.1\.0 as its retired_in.*name this pack's 1\.2\.0/);
   behind.write("1.2.0", (o) => { o.retired_terms[0].retired_in = "1.2.0"; });
   assert.deepEqual(behind.check().errors, []);
 });

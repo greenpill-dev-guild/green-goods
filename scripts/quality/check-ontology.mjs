@@ -2912,14 +2912,14 @@ export function checkPackVersion({ root, ontology, env = process.env }) {
   const reached = new Set((git("rev-list", base) ?? "").split("\n"));
   const earlier = states.filter(({ commit }) => reached.has(commit)).map((state) => state.manifest);
   result.errors.push(...new Set([baseManifest, ...earlier].flatMap((pack) => lostWords(pack, manifest))));
-  // A word this change retires names a version after the base. One an earlier pack had retired keeps
-  // the version that did it, and without a raise the sizing below says what to do first.
-  const retiredBefore = new Set(
-    [baseManifest, ...earlier].flatMap((pack) => [...packWords(pack)]).filter(([, retiredIn]) => retiredIn !== null).map(([item]) => item)
-  );
+  // A word this change retires names a version after the base. One put back after it was lost keeps
+  // the version that retired it, and without a raise the sizing below says what to do first.
+  const baseWords = packWords(baseManifest);
+  const retiredBefore = new Set(earlier.flatMap((pack) => [...packWords(pack)]).map(([item, retiredIn]) => `${item} ${retiredIn}`));
   for (const [item, retiredIn] of compareVersions(version, baseVersion) > 0 ? packWords(manifest) : []) {
-    if (retiredIn === null || retiredBefore.has(item) || compareVersions(retiredIn, baseVersion) > 0) continue;
-    result.errors.push(`[pack-version] ${item} was not retired yet in ${baseVersion}, so its retired_in cannot be ${retiredIn}; name this pack's ${version}`);
+    if (retiredIn === null || (baseWords.get(item) ?? null) !== null) continue;
+    if (compareVersions(retiredIn, baseVersion) > 0 || retiredBefore.has(`${item} ${retiredIn}`)) continue;
+    result.errors.push(`[pack-version] ${item} names ${retiredIn} as its retired_in, but that is not after ${baseVersion} and no earlier pack retired it then; name this pack's ${version}`);
   }
   if (result.errors.length > 0) return result;
 
