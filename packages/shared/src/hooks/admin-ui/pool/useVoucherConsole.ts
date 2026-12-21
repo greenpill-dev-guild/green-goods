@@ -23,6 +23,7 @@ import {
 import {
   UNAVAILABLE_VOUCHER_CONSOLE,
   type VoucherBooking,
+  type VoucherConsoleSnapshot,
   type VoucherVisitReportEntry,
 } from "../../../modules/commitment-pooling/voucher-console";
 import {
@@ -69,9 +70,24 @@ function downloadSafeFile(file: VoucherSafeFile) {
   }
 }
 
+/** Thrown on transient voucher read errors so TanStack Query retries and keeps prior good data. */
+class VoucherConsoleTransientError extends Error {
+  readonly snapshot: VoucherConsoleSnapshot;
+  constructor(snapshot: VoucherConsoleSnapshot) {
+    super(`Voucher console temporarily unavailable (${snapshot.reason ?? "unknown"})`);
+    this.name = "VoucherConsoleTransientError";
+    this.snapshot = snapshot;
+  }
+}
+
 /** Canonical voucher reads and reviewed Safe files; execution remains with the Safe signers. */
-export function useVoucherConsole(input: { chainId: number; garden: Address }): VoucherConsoleView {
-  const { chainId, garden } = input;
+export function useVoucherConsole(input: {
+  chainId: number;
+  garden: Address;
+  /** Pause background refreshes while a modal overlays the Promises tab. */
+  paused?: boolean;
+}): VoucherConsoleView {
+  const { chainId, garden, paused = false } = input;
   const { formatMessage, locale } = useIntl();
   // Report Visit is the promise's Add and Send, from the steward's own account on the pool's chain.
   const jobs = useCommitmentJobs({ chainId, execution: "foreground" });
@@ -166,20 +182,44 @@ export function useVoucherConsole(input: { chainId: number; garden: Address }): 
   );
   const query = useQuery({
     queryKey: commitmentPoolingKeys.voucherConsole(chainId, garden),
-    queryFn: () => readLiveVoucherConsole(input),
+    queryFn: async () => {
+      const next = await readLiveVoucherConsole({ chainId, garden });
+      // Transient index/chain failures throw so TanStack Query retries automatically and keeps
+      // any previously observed snapshot intact instead of flashing "unavailable" until the next tick.
+      // Unsupported chains (`reason === undefined`) and `route-changed` settle immediately.
+      if (next.status === "unavailable" && next.reason && next.reason !== "route-changed") {
+        throw new VoucherConsoleTransientError(next);
+      }
+      return next;
+    },
+    enabled: !paused,
     staleTime: (query) =>
       query.state.data?.evidence === "local-rehearsal" ? Number.POSITIVE_INFINITY : 15_000,
-    refetchInterval: (query) => (query.state.data?.evidence === "local-rehearsal" ? false : 30_000),
-    retry: false,
+    refetchInterval: (query) =>
+      paused || query.state.data?.evidence === "local-rehearsal" ? false : 30_000,
+    refetchOnWindowFocus: paused ? false : undefined,
+    refetchOnReconnect: paused ? false : undefined,
+    retry: (failureCount, error) =>
+      error instanceof VoucherConsoleTransientError && failureCount < 2,
+    retryDelay: (attempt) => Math.min(1_000 * 2 ** attempt, 4_000),
   });
-  const snapshot = query.data ?? UNAVAILABLE_VOUCHER_CONSOLE;
+  const snapshot =
+    query.data ??
+    (query.error instanceof VoucherConsoleTransientError
+      ? query.error.snapshot
+      : UNAVAILABLE_VOUCHER_CONSOLE);
   // Acceptance deadlines are in source time, the pool's chain, whose clock ticks past each one.
   // Hub days are undated passes: a visit's report is due once its booking starts, with no clock.
   const deadlines = useMemo(
     () => snapshot.asks.flatMap((ask) => (ask.setup ? [BigInt(ask.setup.acceptBy)] : [])),
     [snapshot.asks]
   );
-  const standingApprovalFor = useVoucherStandingApprovals({ chainId, garden, asks: snapshot.asks });
+  const standingApprovalFor = useVoucherStandingApprovals({
+    chainId,
+    garden,
+    asks: snapshot.asks,
+    paused,
+  });
   const clock = useExpiryClock({
     chainId,
     commitments: NO_PROMISES,
@@ -247,6 +287,8 @@ export function useVoucherConsole(input: { chainId: number; garden: Address }): 
   }, [chainId, formatMessage, garden, reportVisit]);
   return {
     snapshot,
+    isLoading: query.isLoading,
+    refreshFailed: Boolean(query.data) && query.isError,
     // The chain's time, never before the read's own: a deadline passes between reads too.
     now: Math.max(snapshot.observedAt, Number(clock)),
     ...lookups,

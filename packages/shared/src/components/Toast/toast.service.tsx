@@ -141,7 +141,7 @@ const STATUS_ARIA_ROLE: Record<ToastStatus, "status" | "alert"> = {
 // takes the text role (DL-053): the action fill green read 3.45:1 on the dark
 // toast.
 const ACTION_BUTTON_STYLE: React.CSSProperties = {
-  color: "var(--color-primary-on-surface)",
+  color: "rgb(var(--primary-on-surface))",
   maxWidth: "100%",
   minWidth: "44px",
   overflowWrap: "anywhere",
@@ -497,7 +497,7 @@ function ToastMessage({
       onClick={handleClose}
       aria-label="Dismiss notification"
       data-testid="toast-close-button"
-      className="absolute right-0 top-0 inline-flex h-6 w-6 items-center justify-center rounded-full text-[color:var(--color-text-sub-600)] transition-colors hover:bg-[color:var(--color-bg-weak-50)] hover:text-[color:var(--color-text-strong-950)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary-base)]"
+      className="absolute right-0 top-0 inline-flex h-6 w-6 items-center justify-center rounded-full text-text-sub-600 transition-colors hover:bg-bg-weak-50 hover:text-text-strong-950 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-base"
     >
       <svg
         width="12"
@@ -521,10 +521,10 @@ function ToastMessage({
 
   // Its words stay at full strength while loading: the icon says it is working.
   const containerClassName = cn(
-    "relative flex w-full flex-col gap-1 text-[color:var(--color-text-strong-950)] text-left rounded",
+    "relative flex w-full flex-col gap-1 text-text-strong-950 text-left rounded",
     dismissible && "cursor-pointer",
     closable && "pr-6",
-    "focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary-base)] focus-visible:ring-offset-2"
+    "focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-base focus-visible:ring-offset-2"
   );
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
@@ -570,13 +570,11 @@ function ToastMessage({
         )}
       </div>
       {title ? <p className="text-sm leading-snug">{message}</p> : null}
-      {description ? (
-        <p className="text-xs leading-snug text-[color:var(--color-text-sub-600)]">{description}</p>
-      ) : null}
+      {description ? <p className="text-xs leading-snug text-text-sub-600">{description}</p> : null}
       {/* Debug mode: show verbose error info */}
       {debugDescription ? (
-        <div className="mt-1 rounded bg-[var(--color-bg-weak-50)] p-2">
-          <p className="break-all font-mono text-[10px] leading-tight text-[color:var(--color-text-sub-600)]">
+        <div className="mt-1 rounded bg-bg-weak-50 p-2">
+          <p className="break-all font-mono text-[10px] leading-tight text-text-sub-600">
             {debugDescription}
           </p>
         </div>

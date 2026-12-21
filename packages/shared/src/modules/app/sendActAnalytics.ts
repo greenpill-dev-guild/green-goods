@@ -69,6 +69,7 @@ type SendActName =
   | "pool_group_add"
   | "pool_reward_edit"
   | "pool_confirmer_edit"
+  | "pool_cancel_many"
   | "pool_protocol_funding"
   | "pool_settlement"
   | "pool_credit"

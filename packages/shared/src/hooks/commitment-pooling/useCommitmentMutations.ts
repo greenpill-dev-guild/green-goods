@@ -1,13 +1,25 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useCallback, useState } from "react";
 import type { Hex } from "viem";
+import { logger } from "../../modules/app/logger";
 import { recordedSendAct, type SendActContext } from "../../modules/app/sendActAnalytics";
 import { SETTLEMENT_ENABLED } from "../../config/app";
+import {
+  type CancelProgress,
+  cancelSendMode,
+  sendCancelCommitments,
+} from "../../modules/commitment-pooling/copy-edit-send";
+import type { CreationSendMode } from "../../modules/commitment-pooling/creation-send";
 import { CONSIDERATION_RAIL_ORDINAL } from "../../modules/commitment-pooling/job-types";
+import { copiesActEnding } from "../../modules/commitment-pooling/send-act-outcome";
 
 import { commitmentPoolingKeys } from "../../config/query-keys/commitment-pooling";
 import { getOntologyChainMaturity } from "../../ontology/query";
 import type { DeclaredConsiderationInput } from "../../modules/commitment-pooling/jobs";
-import { pinCommitmentReason } from "../../modules/commitment-pooling/reasons";
+import {
+  isCommitmentReasonPinError,
+  pinCommitmentReason,
+} from "../../modules/commitment-pooling/reasons";
 import { isDemoPoolingActive } from "../../modules/commitment-pooling/demo/demo-mode";
 import { selectCommitmentPoolingAvailability } from "../../modules/commitment-pooling/selectors";
 import { toastService } from "../../components/toast";
@@ -21,6 +33,8 @@ import { parseContractError } from "../../utils/errors/contract-errors";
 import { createMutationErrorHandler } from "../../utils/errors/mutation-error-handler";
 import { useCurrentChain } from "../blockchain/useChainConfig";
 import { useTransactionSender } from "../blockchain/useTransactionSender";
+import { useAsyncEffect } from "../utils/useAsyncEffect";
+import { resolveCommitmentPoolingModule } from "./useCommitmentPoolMutations";
 
 export type CommitmentOnlineAction =
   | "acceptClaim"
@@ -324,4 +338,136 @@ export function useCommitmentMutation(options: { chainId?: number } = {}) {
       });
     },
   });
+}
+
+export interface CancelCommitmentsController {
+  /** How the wallet is asked: once for the selection, or once per promise. */
+  mode: CreationSendMode | null;
+  isSending: boolean;
+  /** Where each promise of the latest run stands; null before one. */
+  copies: readonly CancelProgress[] | null;
+  /**
+   * Cancel the selected promises with one shared reason.
+   * `cancelled`: all selected promises landed; `left`: some missed and can be retried safely;
+   * `blocked`: nothing could be sent from here.
+   */
+  cancelMany: (
+    commitmentIds: readonly bigint[],
+    reason: string,
+    options?: { oneByOne?: boolean; reasonCID?: string }
+  ) => Promise<{ outcome: "cancelled" | "left" | "blocked" | "pin-failed"; reasonCID?: string }>;
+  /** Forget the latest run, for a dialog opened again. */
+  reset: () => void;
+}
+
+/**
+ * Cancel several promises together from a group or from the Promises list.
+ * Pins one shared reason CID via `pinCommitmentReason`, then sends one
+ * `cancelCommitment` per selected promise through `sendCancelCommitments`.
+ */
+export function useCancelCommitments(input: {
+  chainId: number;
+  garden: Address;
+}): CancelCommitmentsController {
+  const { chainId, garden } = input;
+  const sender = useTransactionSender();
+  const queryClient = useQueryClient();
+  const [mode, setMode] = useState<CreationSendMode | null>(null);
+  const [isSending, setIsSending] = useState(false);
+  const [copies, setCopies] = useState<readonly CancelProgress[] | null>(null);
+
+  useAsyncEffect(
+    async ({ isMounted }) => {
+      const next = await cancelSendMode(sender, chainId);
+      if (isMounted()) setMode(next);
+    },
+    [sender, chainId]
+  );
+
+  const cancelMany: CancelCommitmentsController["cancelMany"] = async (
+    commitmentIds,
+    reason,
+    options
+  ) => {
+    const trimmed = reason.trim();
+    if (!sender || commitmentIds.length === 0 || (!trimmed && !options?.reasonCID)) {
+      return { outcome: "blocked" };
+    }
+    let moduleAddress: Address;
+    try {
+      moduleAddress = resolveCommitmentPoolingModule(chainId);
+    } catch (error) {
+      logger.warn("[useCancelCommitments] no module to cancel promises on", {
+        chainId,
+        error: error instanceof Error ? error.message : String(error),
+      });
+      return { outcome: "blocked" };
+    }
+    const latest = new Map<bigint, CancelProgress>();
+    if (options?.reasonCID && copies) {
+      for (const entry of copies) {
+        if (
+          entry.status === "changed" ||
+          (entry.status === "not-changed" && entry.miss === "failed")
+        ) {
+          latest.set(entry.commitmentId, entry);
+        }
+      }
+    }
+    for (const commitmentId of commitmentIds) {
+      latest.set(commitmentId, { commitmentId, status: "waiting", txHash: null });
+    }
+    setCopies([...latest.values()]);
+    setIsSending(true);
+    let reasonCID = options?.reasonCID;
+    try {
+      if (!reasonCID) {
+        reasonCID = await pinCommitmentReason({
+          reason: trimmed,
+          gardenAddress: garden,
+          source: "cancelCommitment",
+        });
+      }
+      const act: SendActContext = {
+        act: "pool_cancel_many",
+        authMode: sender.authMode,
+        chainId,
+      };
+      await recordedSendAct(
+        act,
+        sendCancelCommitments,
+        copiesActEnding
+      )({
+        sender,
+        chainId,
+        moduleAddress,
+        commitmentIds,
+        reasonCID,
+        oneByOne: options?.oneByOne,
+        onCopy: (progress) => {
+          latest.set(progress.commitmentId, progress);
+          setCopies([...latest.values()]);
+        },
+      });
+      return {
+        outcome: [...latest.values()].some((copy) => copy.status !== "changed")
+          ? "left"
+          : "cancelled",
+        reasonCID,
+      };
+    } catch (error) {
+      logger.warn("[useCancelCommitments] failed before sending cancellations", {
+        chainId,
+        error: error instanceof Error ? error.message : String(error),
+      });
+      if (!options?.reasonCID) setCopies(null);
+      return { outcome: isCommitmentReasonPinError(error) ? "pin-failed" : "blocked" };
+    } finally {
+      setIsSending(false);
+      void queryClient.invalidateQueries({ queryKey: commitmentPoolingKeys.all(chainId) });
+    }
+  };
+
+  const reset = useCallback(() => setCopies(null), []);
+  return { mode, isSending, copies, cancelMany, reset };
 }
