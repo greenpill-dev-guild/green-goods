@@ -1,7 +1,11 @@
 import type { Hex, PublicClient } from "viem";
+import { createPublicClientForChain } from "../../config/pimlico";
 import type { Address } from "../../types/domain";
+import { logger } from "../app/logger";
 import type { getGardenRoleChanges } from "../data/garden-member-history";
 import { greenGoodsIndexer, type GraphQLReader } from "../data/graphql-client";
+import { LEDGER_MAX_AGE_SECONDS, ledgerAgeSeconds } from "./data-pool-funding-freshness";
+import { queryProcessedBlocks } from "./data-pool-funding-indexed-queries";
 import { SERVICE_LIVE_ROUTES, type ServiceLiveRoute } from "./service-access-live-config";
 import {
   hydrateLiveVoucherSnapshot,
@@ -99,4 +103,54 @@ export async function context(input: { chainId: number; garden: Address }, deps:
     return { snapshot, setup };
   };
   return { route, chain, reader, booking };
+}
+
+/** Run async reads over items in bounded parallel batches while preserving input order. */
+export async function readInBatches<T, R>(
+  items: readonly T[],
+  batchSize: number,
+  read: (item: T) => Promise<R>
+): Promise<R[]> {
+  const results: R[] = [];
+  for (let i = 0; i < items.length; i += batchSize) {
+    results.push(...(await Promise.all(items.slice(i, i + batchSize).map(read))));
+  }
+  return results;
+}
+
+/**
+ * Whether the index has every booking prepared on the source chain up to two minutes ago, read
+ * from the time of the last block it processed there.
+ */
+export async function discoveryCurrent(
+  chainId: number,
+  reader: GraphQLReader,
+  deps: Dependencies
+): Promise<boolean> {
+  const processed = await queryProcessedBlocks(reader, [chainId]);
+  if (!processed) {
+    logger.warn("Voucher discovery cannot read the indexer's progress", { chainId });
+    return false;
+  }
+  const createClient =
+    deps.createClient ?? (createPublicClientForChain as (chainId: number) => PublicClient);
+  const timestamps = await Promise.all(
+    processed.map(({ chainId: chain, block }) =>
+      createClient(chain)
+        .getBlock({ blockNumber: block })
+        .then(
+          (read) => Number(read.timestamp),
+          (error: unknown) => {
+            logger.warn("Voucher discovery cannot read the indexer's last block", {
+              error,
+              chainId: chain,
+              block: block.toString(),
+            });
+            return null;
+          }
+        )
+    )
+  );
+  const age = ledgerAgeSeconds(timestamps, deps.now ?? Math.floor(Date.now() / 1_000));
+  return age !== null && age <= LEDGER_MAX_AGE_SECONDS;
 }

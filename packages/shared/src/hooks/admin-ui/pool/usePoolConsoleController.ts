@@ -64,6 +64,11 @@ export { useVoucherConsole } from "./useVoucherConsole";
 // Edit Confirmers, from a group's inspector or a single promise's, sits here too; its rules
 // are the pool console module's (`confirmerRuleError`).
 export { type ConfirmerEditProgress, useEditConfirmers } from "./useEditConfirmers";
+// Cancel several promises together, from a group or from the Promises list (PRD-1781).
+export {
+  type CancelProgress,
+  useCancelCommitments,
+} from "../../commitment-pooling/useCommitmentMutations";
 // Accept and Start's two start sends, for the accept dialog's list (DL-193).
 export {
   useVoucherStart,
@@ -95,12 +100,15 @@ export function usePoolConsoleController(input: {
    * the tab's visit, so its own mount leaves the tab's outcomes in place.
    */
   visit?: "begin" | "join";
+  /** Pause background polling and focus refetches while a modal overlays the tab. */
+  paused?: boolean;
 }): PoolConsoleController {
-  const { chainId, garden, visit = "begin" } = input;
+  const { chainId, garden, visit = "begin", paused = false } = input;
   const viewer = usePrimaryAddress() ?? undefined;
   const isOnline = useOnlineStatus();
+  const refreshMode = paused ? ("paused" as const) : true;
 
-  const poolsQuery = useCommitmentPools({ chainId, garden }, { refreshWhileOpen: true });
+  const poolsQuery = useCommitmentPools({ chainId, garden }, { refreshWhileOpen: refreshMode });
   // .at(0) keeps the null honest in the type; [0] would claim a pool always exists.
   const pool = poolsQuery.pools.at(0) ?? null;
   const poolId = pool?.poolId;
@@ -108,22 +116,22 @@ export function usePoolConsoleController(input: {
 
   const cyclesQuery = useCommitmentCycles(
     { chainId, poolId: poolId ?? 0n },
-    { enabled: hasPool, refreshWhileOpen: true }
+    { enabled: hasPool, refreshWhileOpen: refreshMode }
   );
   const commitmentsQuery = useCommitments(
     { chainId, poolId },
-    { enabled: hasPool, refreshWhileOpen: true }
+    { enabled: hasPool, refreshWhileOpen: refreshMode }
   );
   const claimsQuery = usePoolClaimRequests(
     { chainId, poolId: poolId ?? 0n, state: "PENDING" },
-    { enabled: hasPool, refreshWhileOpen: true }
+    { enabled: hasPool, refreshWhileOpen: refreshMode }
   );
   const charter = usePoolCharter(pool?.charterCID);
   const pauseReason = useCommitmentReason(pool?.pauseReasonCID);
   const cycleNames = useCommitmentCycleNames(cyclesQuery.cycles);
   const metadata = useCommitmentMetadata(commitmentsQuery.commitments);
   const queue = useCommitmentQueueState(viewer);
-  const funding = usePoolFunding({ chainId, garden });
+  const funding = usePoolFunding({ chainId, garden }, { paused });
   const fundingView = useMemo(
     () => ({
       snapshot: funding.snapshot,
@@ -418,6 +426,7 @@ export function usePoolConsoleController(input: {
     commitments: commitmentsQuery.commitments,
     metadataByCID: metadata.byCID,
     metadataLoading: metadata.isLoading,
+    paused,
   });
 
   const refetch = useCallback(

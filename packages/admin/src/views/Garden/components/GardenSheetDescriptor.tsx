@@ -44,6 +44,8 @@ export function GardenSheetDescriptor({
   const seedFrom = parseCommitmentRouteId(searchParams.get("from") ?? "");
   // `/garden/pool/<id>?focus=waiting`: open the commitment at its waiting list.
   const poolFocus = searchParams.get("focus") === "waiting" ? "waiting" : undefined;
+  // `/garden/pool/<id>?group=<key>`: opened from a promise group dialog; Back reopens that list.
+  const poolGroup = searchParams.get("group") ?? undefined;
 
   const config = useMemo<LeftSheetConfig | null>(() => {
     if (hypercertId) {
@@ -69,6 +71,14 @@ export function GardenSheetDescriptor({
             commitmentId={poolCommitmentId}
             focus={poolFocus}
             tone="garden"
+            onBackToList={
+              poolGroup
+                ? () =>
+                    navigate(
+                      adminRoutes.gardenPool({ gardenId: gardenAddress }, { group: poolGroup })
+                    )
+                : undefined
+            }
             onSeedAnother={(from) =>
               navigate(adminRoutes.gardenPoolSeed({ gardenId: gardenAddress }, { from }))
             }
@@ -91,6 +101,7 @@ export function GardenSheetDescriptor({
     poolCloseTo,
     poolCommitmentId,
     poolFocus,
+    poolGroup,
   ]);
 
   useLeftSheetConfig(config);

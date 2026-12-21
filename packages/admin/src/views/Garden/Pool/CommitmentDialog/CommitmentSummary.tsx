@@ -1,5 +1,7 @@
+import { Button } from "@green-goods/shared/components/Button";
 import { StatusBadge } from "@green-goods/shared/components/StatusBadge";
 import type { CommitmentReadModel } from "@green-goods/shared/modules/commitment-pooling/types-core";
+import { RiArrowLeftLine } from "@remixicon/react";
 import { useIntl } from "react-intl";
 import { CommitmentPeople } from "../CommitmentPeople";
 import { commitmentStateChip, directionLabel } from "../poolPresentation";
@@ -17,6 +19,7 @@ export function CommitmentSummary({
   isDue,
   fallbackPath,
   stage,
+  onBackToList,
 }: {
   commitment: CommitmentReadModel;
   title: string;
@@ -26,6 +29,8 @@ export function CommitmentSummary({
   fallbackPath: FallbackPath;
   /** Where the record stands on STAGES, or -1 once it has left the lifecycle. */
   stage: number;
+  /** Return to the originating group promise list dialog when opened from one. */
+  onBackToList?: () => void;
 }) {
   const intl = useIntl();
   const { formatMessage } = intl;
@@ -34,6 +39,22 @@ export function CommitmentSummary({
 
   return (
     <>
+      {onBackToList ? (
+        <div>
+          <Button
+            type="button"
+            emphasis="tertiary"
+            size="compact"
+            leadingIcon={<RiArrowLeftLine className="h-4 w-4" aria-hidden="true" />}
+            onClick={onBackToList}
+          >
+            {formatMessage({
+              id: "hub.garden.pool.commitment.backToList",
+              defaultMessage: "Back to promise list",
+            })}
+          </Button>
+        </div>
+      ) : null}
       <header className="space-y-2">
         <div className="flex flex-wrap items-center gap-2">
           <span className="whitespace-nowrap type-meta text-text-soft">

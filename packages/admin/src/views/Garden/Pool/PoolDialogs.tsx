@@ -1,7 +1,10 @@
+import { toastService } from "@green-goods/shared/components/Toast/toast.service";
 import type { PoolConsoleController } from "@green-goods/shared/hooks/admin-ui/pool/controller.types";
+import { isCancelableCommitment } from "@green-goods/shared/modules/commitment-pooling/pool-console";
 import type { Dispatch, SetStateAction } from "react";
 import { useIntl } from "react-intl";
 import { AdminConfirmDialog } from "@/components/AdminDialog";
+import { CancelPromisesDialog } from "./CancelPromisesDialog";
 import { PoolCycleDialogs } from "./PoolCycleDialogs";
 import { PoolReasonDialogs } from "./PoolReasonDialogs";
 import { PoolSettingsDialog } from "./PoolSettingsDialog";
@@ -24,6 +27,8 @@ export interface PoolDialogsProps {
   setConfirmDialog: Dispatch<SetStateAction<ConfirmDialog>>;
   cycleDialog: CycleDialog;
   setCycleDialog: Dispatch<SetStateAction<CycleDialog>>;
+  cancelManyOpen?: boolean;
+  setCancelManyOpen?: Dispatch<SetStateAction<boolean>>;
 }
 
 /**
@@ -48,8 +53,11 @@ export function PoolDialogs({
   setConfirmDialog,
   cycleDialog,
   setCycleDialog,
+  cancelManyOpen = false,
+  setCancelManyOpen,
 }: PoolDialogsProps) {
   const { formatMessage } = useIntl();
+  const cancelable = cancelManyOpen ? pool.commitments.filter(isCancelableCommitment) : [];
   return (
     <>
       <PoolSetupFlow
@@ -172,6 +180,39 @@ export function PoolDialogs({
         }}
         target={<PoolTarget target={target} />}
       />
+
+      {cancelManyOpen && setCancelManyOpen && cancelable.length > 0 ? (
+        <CancelPromisesDialog
+          open
+          onClose={() => setCancelManyOpen(false)}
+          onCancelled={(count) => {
+            toastService.success({
+              title: formatMessage(
+                {
+                  id: "hub.garden.pool.cancelMany.toast",
+                  defaultMessage:
+                    "{count, plural, one {# promise canceled} other {# promises canceled}}",
+                },
+                { count }
+              ),
+            });
+            setCancelManyOpen(false);
+          }}
+          chainId={pool.chainId}
+          garden={pool.garden}
+          isProtocol={pool.pool?.poolType === "PROTOCOL"}
+          tone={tone === "community" ? "community" : "garden"}
+          options={cancelable.map((commitment) => ({
+            commitment,
+            title:
+              (commitment.metadataCID && pool.titles.get(commitment.metadataCID.trim())?.title) ||
+              formatMessage(
+                { id: "hub.garden.pool.row.untitled", defaultMessage: "Promise {id}" },
+                { id: commitment.commitmentId.toString() }
+              ),
+          }))}
+        />
+      ) : null}
     </>
   );
 }

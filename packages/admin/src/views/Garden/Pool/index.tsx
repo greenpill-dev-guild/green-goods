@@ -1,4 +1,3 @@
-import { Alert } from "@green-goods/shared/components/Alert";
 import { useIssuerSafeThreshold } from "@green-goods/shared/commitment-pooling";
 import {
   usePoolConsoleController,
@@ -7,10 +6,11 @@ import {
 import { useMediaQuery } from "@green-goods/shared/hooks/ui/useMediaQuery";
 import type { Address } from "@green-goods/shared/types/domain";
 import { adminRoutes } from "@green-goods/shared/utils/navigation/admin-routes";
+import { isCancelableCommitment } from "@green-goods/shared/modules/commitment-pooling/pool-console";
 import type { CommitmentReadModel } from "@green-goods/shared/modules/commitment-pooling/types-core";
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useIntl } from "react-intl";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { AdminCard } from "@/components/AdminCard";
 import { AdminUploadConsentDialog } from "@/components/AdminUploadConsentDialog";
 import { GroupDialogs } from "./Group/GroupDialogs";
@@ -30,7 +30,7 @@ import { PoolUsdcPayoutsCard } from "./PoolUsdcPayoutsCard";
 import { PoolRefreshAlert } from "./PoolRefreshAlert";
 import { PoolStatsCard } from "./PoolStatsCard";
 import { PoolStatusCard } from "./PoolStatusCard";
-import { PoolStatusCasts } from "./PoolStatusCasts";
+import { PoolStatusCasts, PoolVoucherNotice } from "./PoolStatusCasts";
 import { VoucherReserveCard } from "./VoucherReserveCard";
 import {
   currentGroup,
@@ -45,6 +45,8 @@ export interface GardenPoolTabProps {
   garden: { id: Address; name: string };
   chainId: number;
   canManage: boolean;
+  /** True while a route-backed modal (promise inspector or seed flow) covers this tab. */
+  overlayOpen?: boolean;
 }
 
 /**
@@ -54,11 +56,18 @@ export interface GardenPoolTabProps {
  * list; right rail holds scroll-inside Review Promises, Pool summary, and Your
  * Reserve summary, each opening its Medium (672px) detail dialog.
  */
-export function GardenPoolTab({ garden, chainId, canManage }: GardenPoolTabProps) {
+export function GardenPoolTab({
+  garden,
+  chainId,
+  canManage,
+  overlayOpen = false,
+}: GardenPoolTabProps) {
   const { formatMessage } = useIntl();
   const navigate = useNavigate();
-  const pool = usePoolConsoleController({ chainId, garden: garden.id });
-  const vouchers = useVoucherConsole({ chainId, garden: garden.id });
+  const [searchParams, setSearchParams] = useSearchParams();
+  const groupParam = searchParams.get("group");
+  const pool = usePoolConsoleController({ chainId, garden: garden.id, paused: overlayOpen });
+  const vouchers = useVoucherConsole({ chainId, garden: garden.id, paused: overlayOpen });
   const issuer = vouchers.snapshot.issuer;
   const issuerSafe = useIssuerSafeThreshold({
     chainId: issuer?.chainId ?? chainId,
@@ -74,20 +83,39 @@ export function GardenPoolTab({ garden, chainId, canManage }: GardenPoolTabProps
   const [confirmDialog, setConfirmDialog] = useState<ConfirmDialog>(null);
   const [cycleDialog, setCycleDialog] = useState<CycleDialog>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [cancelManyOpen, setCancelManyOpen] = useState(false);
   const [fundingOpen, setFundingOpen] = useState(false);
   const [reviewSheetOpen, setReviewSheetOpen] = useState(false);
-  const [openGroupKey, setOpenGroupKey] = useState<string | null>(null);
+  const [openGroupKey, setOpenGroupKey] = useState<string | null>(() =>
+    overlayOpen ? null : groupParam
+  );
   const fundingDetailsButtonRef = useRef<HTMLButtonElement>(null);
   const isPhone = useMediaQuery("(max-width: 639px)");
   const { model } = pool;
 
+  // Reopen the group's promise list when returning from one of its promises via `?group=<key>`.
+  useEffect(() => {
+    if (!overlayOpen && groupParam && openGroupKey !== groupParam) {
+      setOpenGroupKey(groupParam);
+    }
+  }, [overlayOpen, groupParam, openGroupKey]);
+
+  const closeGroup = useCallback(() => {
+    setOpenGroupKey(null);
+    if (searchParams.has("group")) {
+      const next = new URLSearchParams(searchParams);
+      next.delete("group");
+      setSearchParams(next, { replace: true });
+    }
+  }, [searchParams, setSearchParams]);
+
   const openCommitment = useCallback(
-    (commitment: CommitmentReadModel, focus?: "waiting") => {
+    (commitment: CommitmentReadModel, focus?: "waiting", group?: string) => {
       navigate(
         adminRoutes.gardenPoolCommitment(
           commitment.commitmentId.toString(),
           { gardenId: garden.id },
-          { focus }
+          { focus, group }
         )
       );
     },
@@ -130,9 +158,10 @@ export function GardenPoolTab({ garden, chainId, canManage }: GardenPoolTabProps
       returnFocusRef={fundingDetailsButtonRef}
     />
   );
-  const refreshNote = pool.refreshFailed ? (
-    <PoolRefreshAlert subject="pool" readAt={pool.readAt} onRetry={() => void pool.refetch()} />
-  ) : null;
+  const refreshNote =
+    !overlayOpen && pool.refreshFailed ? (
+      <PoolRefreshAlert subject="pool" readAt={pool.readAt} onRetry={() => void pool.refetch()} />
+    ) : null;
   const uploadConsent = <AdminUploadConsentDialog prompt={vouchers.uploadPolicy ?? null} />;
 
   if (!canManage) {
@@ -302,45 +331,20 @@ export function GardenPoolTab({ garden, chainId, canManage }: GardenPoolTabProps
     />
   ) : null;
 
-  const voucherNotice =
-    pool.chainId !== 42161 ? null : vouchers.snapshot.status === "unavailable" ? (
-      <Alert variant="warning">
-        {vouchers.snapshot.reason === "route-changed"
-          ? formatMessage({
-              id: "hub.garden.pool.voucher.live.routeChanged",
-              defaultMessage:
-                "Voucher bookings can’t be shown because the voucher contracts changed and need a team review. Don’t approve or accept a booking until the review is done.",
-            })
-          : vouchers.snapshot.reason === "chain-unreadable"
-            ? formatMessage({
-                id: "hub.garden.pool.voucher.live.chainUnavailable",
-                defaultMessage:
-                  "Voucher bookings couldn’t be read from the network. Try again in a few minutes before approving or accepting a booking.",
-              })
-            : formatMessage({
-                id: "hub.garden.pool.voucher.live.indexerUnavailable",
-                defaultMessage:
-                  "Voucher bookings could not be loaded. The indexer may still be catching up. Refresh before approving or accepting a booking.",
-              })}
-      </Alert>
-    ) : vouchers.snapshot.incomplete ? (
-      <Alert variant="warning">
-        {formatMessage({
-          id: "hub.garden.pool.voucher.live.partial",
-          defaultMessage:
-            "Voucher discovery is incomplete. Some bookings may be missing while cross-chain messages or the indexer catch up.",
-        })}
-      </Alert>
-    ) : null;
+  const showVoucherNotice =
+    !overlayOpen &&
+    pool.chainId === 42161 &&
+    !vouchers.isLoading &&
+    (vouchers.snapshot.status === "unavailable" || Boolean(vouchers.snapshot.incomplete));
 
   return (
     <div className="garden-tab-shell" data-component="GardenPoolTab" data-region="garden-pool">
       {statStrip}
       <div className="garden-tab-layout garden-tab-layout--wide-rail garden-tab-layout--lead-scroll">
-        {voucherNotice || refreshNote ? (
+        {showVoucherNotice || refreshNote ? (
           <div className="garden-tab-notice space-y-3">
             {refreshNote}
-            {voucherNotice}
+            <PoolVoucherNotice chainId={pool.chainId} vouchers={vouchers} hidden={overlayOpen} />
           </div>
         ) : null}
 
@@ -401,6 +405,11 @@ export function GardenPoolTab({ garden, chainId, canManage }: GardenPoolTabProps
               onOpenGroup={(group) => setOpenGroupKey(group.key)}
               onSeed={openSeed}
               canSeed={canSeed}
+              onCancelMany={
+                !finished && pool.commitments.filter(isCancelableCommitment).length >= 2
+                  ? () => setCancelManyOpen(true)
+                  : undefined
+              }
               tone={tone}
             />
           ) : null}
@@ -450,6 +459,8 @@ export function GardenPoolTab({ garden, chainId, canManage }: GardenPoolTabProps
           setConfirmDialog={setConfirmDialog}
           cycleDialog={cycleDialog}
           setCycleDialog={setCycleDialog}
+          cancelManyOpen={cancelManyOpen}
+          setCancelManyOpen={setCancelManyOpen}
         />
         {fundingDialog}
         {uploadConsent}
@@ -465,10 +476,10 @@ export function GardenPoolTab({ garden, chainId, canManage }: GardenPoolTabProps
               ""
             }
             isProtocol={isProtocolPool}
-            onClose={() => setOpenGroupKey(null)}
+            onClose={closeGroup}
             onOpenCommitment={(commitment) => {
               setOpenGroupKey(null);
-              openCommitment(commitment);
+              openCommitment(commitment, undefined, openGroup.key);
             }}
             onSeedNew={(from) => {
               setOpenGroupKey(null);

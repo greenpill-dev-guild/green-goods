@@ -28,10 +28,11 @@ const BASE_TOAST_OPTIONS: ToastOptions = {
     width: "100%",
     // The library caps a toast at 350px; it spans the container instead.
     maxWidth: "100%",
-    background: "var(--color-bg-white-0)",
-    color: "var(--color-text-strong-950)",
-    border: "1px solid var(--color-stroke-soft-200)",
-    boxShadow: "var(--shadow-regular-md)",
+    background: "rgb(var(--bg-white-0))",
+    color: "rgb(var(--text-strong-950))",
+    border: "1px solid rgb(var(--stroke-soft-200))",
+    // The @theme shadow ships only where a utility uses it; the card shadow is a plain :root token.
+    boxShadow: "var(--shadow-regular-md, var(--gg-card-shadow))",
     borderRadius: "10px",
     padding: "12px 16px",
     fontSize: "14px",
@@ -48,7 +49,7 @@ const EDITORIAL_CONTAINER_STYLE: CSSProperties = {
 const EDITORIAL_TOAST_OPTIONS: ToastOptions = {
   style: {
     background: "rgb(var(--editorial-warm-rgb, 241 236 226))",
-    color: "var(--color-text-strong-950)",
+    color: "rgb(var(--text-strong-950))",
     border: "1px solid rgb(var(--editorial-deep-rgb, 45 33 24) / 0.18)",
     boxShadow: "var(--shadow-editorial-panel, 0 30px 80px -30px rgb(45 33 24 / 0.35))",
     borderRadius: "var(--radius-md)",

@@ -10,8 +10,9 @@ const FUNDING_REFRESH_INTERVAL_MS = 30_000;
 
 export function usePoolFunding(
   input: { chainId: number; garden: Address },
-  options: { enabled?: boolean } = {}
+  options: { enabled?: boolean; paused?: boolean } = {}
 ) {
+  const paused = options.paused === true;
   const lastBalance = useRef<{
     chainId: number;
     garden: Address;
@@ -23,8 +24,10 @@ export function usePoolFunding(
     queryFn: () => getPoolFundingSnapshot(input.chainId, input.garden),
     enabled: options.enabled ?? true,
     staleTime: STALE_TIME_MEDIUM,
-    refetchInterval: FUNDING_REFRESH_INTERVAL_MS,
+    refetchInterval: paused ? false : FUNDING_REFRESH_INTERVAL_MS,
     refetchIntervalInBackground: false,
+    refetchOnWindowFocus: paused ? false : undefined,
+    refetchOnReconnect: paused ? false : undefined,
   });
   const rawSnapshot = query.data ?? null;
   if (rawSnapshot?.safe && rawSnapshot.balance) {

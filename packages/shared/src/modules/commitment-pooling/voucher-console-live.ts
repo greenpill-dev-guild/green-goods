@@ -1,12 +1,8 @@
 import EscrowABI from "@green-goods/contracts/abis/GnosisVoucherEscrow.json";
-import { type Abi, encodeFunctionData, type Hex, type PublicClient } from "viem";
-import { createPublicClientForChain } from "../../config/pimlico";
+import { type Abi, encodeFunctionData, type Hex } from "viem";
 import type { Address } from "../../types/domain";
 import { logger } from "../app/logger";
-import type { GraphQLReader } from "../data/graphql-client";
 import type { ContractCall } from "../transactions/types";
-import { LEDGER_MAX_AGE_SECONDS, ledgerAgeSeconds } from "./data-pool-funding-freshness";
-import { queryProcessedBlocks } from "./data-pool-funding-indexed-queries";
 import {
   serviceAddress,
   serviceHash,
@@ -23,7 +19,14 @@ import {
   type VoucherIssuerReserve,
 } from "./voucher-console";
 import { readBookingHubDays } from "./voucher-console-hub-days";
-import { context, type Dependencies, issuerFor, same } from "./voucher-console-live-context";
+import {
+  context,
+  type Dependencies,
+  discoveryCurrent,
+  issuerFor,
+  readInBatches,
+  same,
+} from "./voucher-console-live-context";
 import {
   prepareVoucherAllowanceTransaction,
   readLiveVoucherReserve,
@@ -35,43 +38,6 @@ import { voucherVisitHours } from "./voucher-visit-report";
 
 const needsExecution = (leg: VoucherLegProgress | undefined) =>
   leg?.state === "pending" || leg?.state === "failed";
-
-/**
- * Whether the index has every booking prepared on the source chain up to two minutes ago, read
- * from the time of the last block it processed there.
- */
-async function discoveryCurrent(
-  chainId: number,
-  reader: GraphQLReader,
-  deps: Dependencies
-): Promise<boolean> {
-  const processed = await queryProcessedBlocks(reader, [chainId]);
-  if (!processed) {
-    logger.warn("Voucher discovery cannot read the indexer's progress", { chainId });
-    return false;
-  }
-  const createClient =
-    deps.createClient ?? (createPublicClientForChain as (chainId: number) => PublicClient);
-  const timestamps = await Promise.all(
-    processed.map(({ chainId: chain, block }) =>
-      createClient(chain)
-        .getBlock({ blockNumber: block })
-        .then(
-          (read) => Number(read.timestamp),
-          (error: unknown) => {
-            logger.warn("Voucher discovery cannot read the indexer's last block", {
-              error,
-              chainId: chain,
-              block: block.toString(),
-            });
-            return null;
-          }
-        )
-    )
-  );
-  const age = ledgerAgeSeconds(timestamps, deps.now ?? Math.floor(Date.now() / 1_000));
-  return age !== null && age <= LEDGER_MAX_AGE_SECONDS;
-}
 
 /** The index discovers candidates; exact source consent and destination custody own the console. */
 export async function readLiveVoucherConsole(
@@ -170,8 +136,10 @@ export async function readLiveVoucherConsole(
     const bookings: VoucherBooking[] = [];
     // Accepted on the source but not yet activated on Gnosis: neither an ask nor a booking yet.
     let awaitingActivation = false;
-    for (const { setupId, commitmentId, buyer } of candidates) {
-      const { snapshot: source, setup } = await ctx.booking(commitmentId, buyer, setupId);
+    const reads = await readInBatches(candidates, 4, (c) =>
+      ctx.booking(c.commitmentId, c.buyer, c.setupId).then((read) => ({ ...c, ...read }))
+    );
+    for (const { setupId, commitmentId, snapshot: source, setup } of reads) {
       snapshot.observedAt = Math.max(snapshot.observedAt, Number(source.sourceTimestamp ?? 0n));
       // Only the offers paid in this garden's own issuer's vouchers say its reserve's terms.
       const voucher = source.offer?.voucher;

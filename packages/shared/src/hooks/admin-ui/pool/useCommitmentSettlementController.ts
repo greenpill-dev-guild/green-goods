@@ -200,7 +200,9 @@ export function useCommitmentSettlementController(input: {
         } else {
           setLastAct({ kind, phase: "confirmed", hash });
         }
-        await refetch();
+        // Refresh chain and funding reads in the background so the confirm dialog closes
+        // immediately once the transaction lands instead of lingering on RPC round-trips.
+        void refetch().catch(() => undefined);
         return hash;
       } catch (error) {
         // A send past its receipt limit went out and may still land: the step stays closed, as
@@ -211,7 +213,7 @@ export function useCommitmentSettlementController(input: {
         } else setLastAct({ kind, phase: "failed", error });
         // A rejected or reverted call changes nothing on chain; the read that
         // follows is what the panel renders from, never the attempt itself.
-        await refetch().catch(() => undefined);
+        void refetch().catch(() => undefined);
         throw error;
       }
     },

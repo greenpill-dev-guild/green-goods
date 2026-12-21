@@ -106,8 +106,10 @@ export function usePoolUsdcPayouts(input: {
    * no payment is planned until they have: every owner plans from the same promises.
    */
   metadataLoading: boolean;
+  /** Pause background reads while a modal overlays the Promises tab. */
+  paused?: boolean;
 }): PoolUsdcPayouts {
-  const { chainId, garden, commitments, metadataByCID, metadataLoading } = input;
+  const { chainId, garden, commitments, metadataByCID, metadataLoading, paused = false } = input;
   const queryClient = useQueryClient();
   const sender = useTransactionSender();
   const account = usePrimaryAddress();
@@ -153,10 +155,12 @@ export function usePoolUsdcPayouts(input: {
           readRequest: readUsdcRequestPayout,
         });
       },
-      enabled: reward !== null,
+      enabled: reward !== null && !paused,
       // A promise with nothing left to pay stays that way: the payer never unpays a share.
       staleTime: (query: { state: { data?: UsdcPayoutEntry } }) =>
         query.state.data?.status === "nothing-owed" ? Number.POSITIVE_INFINITY : 30_000,
+      refetchOnWindowFocus: paused ? false : undefined,
+      refetchOnReconnect: paused ? false : undefined,
       retry: 1,
     })),
     combine: (results) => ({
@@ -187,7 +191,7 @@ export function usePoolUsdcPayouts(input: {
     safe ?? "",
     `${shareKey}|${account ?? ""}`
   );
-  const paymentEnabled = reward !== null && parts.length > 0 && shareKey !== held;
+  const paymentEnabled = reward !== null && parts.length > 0 && shareKey !== held && !paused;
   const payment = useQuery({
     queryKey: paymentKey,
     queryFn: () => {
@@ -206,6 +210,8 @@ export function usePoolUsdcPayouts(input: {
     // Approvals, the nonce and the balance change on chain without this app.
     staleTime: 0,
     refetchOnMount: "always",
+    refetchOnWindowFocus: paused ? false : undefined,
+    refetchOnReconnect: paused ? false : undefined,
   });
 
   // A share paid since the read (from a promise's own page, say): read the list again, once.

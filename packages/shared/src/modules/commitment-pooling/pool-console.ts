@@ -45,6 +45,12 @@ export {
   confirmerRuleError,
   sameConfirmerRule,
 } from "./confirmer-edit";
+// Bulk promise cancellation shares the pool console leaf with Edit Confirmers.
+export {
+  CANCEL_BUNDLE_SIZE,
+  type CancelProgress,
+  isCancelableCommitment,
+} from "./copy-edit-send";
 export type {
   IssuerSafeThreshold,
   VoucherAcceptanceChecks,

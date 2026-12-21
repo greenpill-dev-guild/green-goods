@@ -210,7 +210,8 @@ describe("CommitmentSettlement", () => {
     );
     expect(stepStatus("dispatch")).toBe("current");
     expect(screen.getByText("Queued")).toBeInTheDocument();
-    expect(screen.getAllByRole("button", { name: "Dispatch…" }).length).toBeGreaterThan(0);
+    // Exactly one Dispatch control for the queued disbursement (no duplicate standalone button).
+    expect(screen.getAllByRole("button", { name: "Dispatch…" })).toHaveLength(1);
     unmount();
 
     const inTransit = commitmentSettlementControllerFixture({

@@ -63,17 +63,16 @@ export interface PoolCommitmentsCardProps {
   onOpenGroup: (group: PoolCommitmentGroup) => void;
   onSeed: () => void;
   canSeed: boolean;
+  /** Open bulk promise cancellation when 2+ cancelable promises exist. */
+  onCancelMany?: () => void;
   /** Workspace tone for the expire confirmation this card can open. */
   tone?: "garden" | "community";
 }
 
 /**
  * Offers and Requests (Garden-Promises.dc.html, DL-196, DL-217, DL-220):
- * a scroll-inside list card that fills down to the dock on desktop, with pinned
- * title, scope chips, and search. Each 88px row shows title, status pill, and
- * "kind · who holds it · time left", with the G$ reward on the right on desktop
- * and folded into the detail line on phones. On phones, lists show 10 rows then
- * Show More.
+ * scroll-inside list card with pinned title, scope chips, and search.
+ * On phones, lists show 10 rows then Show More.
  */
 export function PoolCommitmentsCard({
   console: pool,
@@ -87,6 +86,7 @@ export function PoolCommitmentsCard({
   onOpenGroup,
   onSeed,
   canSeed,
+  onCancelMany,
   tone,
 }: PoolCommitmentsCardProps) {
   const intl = useIntl();
@@ -138,16 +138,12 @@ export function PoolCommitmentsCard({
   });
 
   const shownGroups = new Set(
-    rows.flatMap((entry) =>
-      entry.kind === "group" && !isPastDeadline(entry.children[0]?.dueDate, now)
-        ? [entry.displayGroupId]
-        : []
+    rows.flatMap((e) =>
+      e.kind === "group" && !isPastDeadline(e.children[0]?.dueDate, now) ? [e.displayGroupId] : []
     )
   );
   const foldedJobs = new Set(
-    [...pool.queuedGroupCopies]
-      .filter(([groupId]) => shownGroups.has(groupId))
-      .flatMap(([, jobIds]) => jobIds)
+    [...pool.queuedGroupCopies].filter(([id]) => shownGroups.has(id)).flatMap(([, ids]) => ids)
   );
   const pendingCreates = pool.queuedCreationRows.filter((row) => !foldedJobs.has(row.jobId));
 
@@ -204,6 +200,20 @@ export function PoolCommitmentsCard({
                   { count: visibleCount }
                 )}
               </span>
+              {onCancelMany ? (
+                <Button
+                  type="button"
+                  emphasis="tertiary"
+                  size="sm"
+                  onClick={onCancelMany}
+                  disabled={!isOnline || isActing}
+                >
+                  {formatMessage({
+                    id: "hub.garden.pool.cancelMany.action",
+                    defaultMessage: "Cancel Promises…",
+                  })}
+                </Button>
+              ) : null}
               <Button
                 type="button"
                 emphasis="secondary"

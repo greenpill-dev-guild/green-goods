@@ -26,6 +26,7 @@ export type AtomicBatchAction =
   | "pool-setup"
   | "commitment-creations"
   | "commitment-confirmations"
+  | "commitment-cancellations"
   | "reward-edits"
   | "confirmer-edits"
   | "marketplace-approvals"

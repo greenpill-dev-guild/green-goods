@@ -5,6 +5,7 @@ import {
   createMockBatchBudget,
 } from "../../../__tests__/test-utils/transaction-fakes";
 import { actionEditBudget } from "../../action/action-edit-batch";
+import { cancelBudget } from "../../commitment-pooling/copy-edit-send";
 import { confirmationBudget } from "../../commitment-pooling/confirm-send";
 import { creationBudget } from "../../commitment-pooling/creation-send";
 import { poolSetupBudget } from "../../commitment-pooling/pool-setup";
@@ -187,6 +188,8 @@ describe("isBatchEnabled", () => {
           return entry.rail === "passkey" ? creationBudget(entry.chainId) : null;
         case "commitment-confirmations":
           return entry.rail === "passkey" ? confirmationBudget(entry.chainId) : null;
+        case "commitment-cancellations":
+          return entry.rail === "passkey" ? cancelBudget(entry.chainId) : null;
         case "reward-edits":
           return entry.rail === "passkey" ? rewardEditBudget(entry.chainId) : null;
         case "proof-and-send":
@@ -233,6 +236,7 @@ describe("isBatchEnabled", () => {
     "reward-edits",
     "commitment-creations",
     "commitment-confirmations",
+    "commitment-cancellations",
     "proof-and-send",
     "settlement-payouts",
   ] as const;

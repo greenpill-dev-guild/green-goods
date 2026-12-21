@@ -82,6 +82,34 @@ describe("live voucher console query lifecycle", () => {
     hook.unmount();
     queryClient.clear();
   });
+  it("reports isLoading while the first read is in flight and keeps observed data across transient errors", async () => {
+    const queryClient = createTestQueryClient();
+    let resolveFirst!: (value: VoucherConsoleSnapshot) => void;
+    edge.read.mockImplementationOnce(
+      () =>
+        new Promise<VoucherConsoleSnapshot>((resolve) => {
+          resolveFirst = resolve;
+        })
+    );
+    const hook = renderHookWithProviders(() => useVoucherConsole(input), { queryClient });
+    expect(hook.result.current.isLoading).toBe(true);
+
+    resolveFirst(observed);
+    await waitFor(() => expect(hook.result.current.isLoading).toBe(false));
+    expect(hook.result.current.snapshot.status).toBe("observed");
+
+    // A transient background failure keeps the previously observed snapshot intact.
+    edge.read.mockResolvedValue({
+      ...UNAVAILABLE_VOUCHER_CONSOLE,
+      reason: "index-unavailable",
+    });
+    await act(async () => {
+      await queryClient.refetchQueries({ queryKey: key });
+    });
+    expect(hook.result.current.snapshot.status).toBe("observed");
+    hook.unmount();
+    queryClient.clear();
+  });
   it("keeps explicitly labeled rehearsal seeds isolated from background live reads", async () => {
     vi.useFakeTimers();
     const queryClient = createTestQueryClient();

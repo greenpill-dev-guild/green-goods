@@ -71,6 +71,7 @@ const SMART_ACCOUNT_ACTIONS = [
   "reward-edits",
   "commitment-creations",
   "commitment-confirmations",
+  "commitment-cancellations",
   "proof-and-send",
   "settlement-payouts",
 ] as const satisfies readonly SmartAccountAction[];
