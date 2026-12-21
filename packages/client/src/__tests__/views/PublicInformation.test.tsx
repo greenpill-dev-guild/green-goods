@@ -141,10 +141,22 @@ describe("public information pages", () => {
     expect(document.body.textContent).toMatch(/DELETE/);
     const stories = screen.getByRole("region", { name: messages["public.privacy.stories.title"] });
     expect(stories).toHaveTextContent("contact@greengoods.app");
-    expect(stories).toHaveTextContent(/\b7 (days|días|dias)\b/);
+    expect(stories).toHaveTextContent(
+      {
+        en: "Within 7 days, we’ll remove it",
+        es: "En 7 días como máximo, la quitaremos",
+        pt: "Em até 7 dias, vamos retirar sua parte",
+      }[locale]
+    );
     expect(
       screen.getByRole("region", { name: messages["public.privacy.retention.title"] })
-    ).toHaveTextContent(/\b30 (days|días|dias)\b/);
+    ).toHaveTextContent(
+      {
+        en: "We handle deletion requests within 30 days",
+        es: "Atendemos las solicitudes de eliminación en un plazo de 30 días",
+        pt: "Atendemos pedidos de exclusão em até 30 dias",
+      }[locale]
+    );
     expect(document.body.textContent).toMatch(/IPFS/);
     expect(document.body.textContent).toMatch(/Sentry/);
     // The policy ends on one act: an email to the support mailbox with its subject filled in.
