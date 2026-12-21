@@ -388,6 +388,35 @@
                 "namespace": ["community", "body", "Callout"]
               },
               {
+                "name": "div",
+                "label": "Translated passage",
+                "fields": [
+                  {
+                    "type": "string",
+                    "name": "lang",
+                    "label": "Language",
+                    "required": true,
+                    "options": [
+                      { "label": "Spanish", "value": "es" },
+                      { "label": "Portuguese", "value": "pt" }
+                    ],
+                    "namespace": ["community", "body", "div", "lang"],
+                    "searchable": true,
+                    "uid": false
+                  },
+                  {
+                    "type": "rich-text",
+                    "name": "children",
+                    "label": "Content",
+                    "parser": { "type": "mdx" },
+                    "overrides": { "toolbar": ["link", "bold", "italic", "ul", "ol", "quote"] },
+                    "namespace": ["community", "body", "div", "children"],
+                    "searchable": true
+                  }
+                ],
+                "namespace": ["community", "body", "div"]
+              },
+              {
                 "name": "AnchoredHeading",
                 "label": "Heading",
                 "fields": [
@@ -1337,6 +1366,35 @@
                   }
                 ],
                 "namespace": ["communityReference", "body", "Callout"]
+              },
+              {
+                "name": "div",
+                "label": "Translated passage",
+                "fields": [
+                  {
+                    "type": "string",
+                    "name": "lang",
+                    "label": "Language",
+                    "required": true,
+                    "options": [
+                      { "label": "Spanish", "value": "es" },
+                      { "label": "Portuguese", "value": "pt" }
+                    ],
+                    "namespace": ["communityReference", "body", "div", "lang"],
+                    "searchable": true,
+                    "uid": false
+                  },
+                  {
+                    "type": "rich-text",
+                    "name": "children",
+                    "label": "Content",
+                    "parser": { "type": "mdx" },
+                    "overrides": { "toolbar": ["link", "bold", "italic", "ul", "ol", "quote"] },
+                    "namespace": ["communityReference", "body", "div", "children"],
+                    "searchable": true
+                  }
+                ],
+                "namespace": ["communityReference", "body", "div"]
               },
               {
                 "name": "AnchoredHeading",
@@ -3137,6 +3195,22 @@
       },
       {
         "kind": "InputObjectTypeDefinition",
+        "name": { "kind": "Name", "value": "CommunityBodyDivFilter" },
+        "fields": [
+          {
+            "kind": "InputValueDefinition",
+            "name": { "kind": "Name", "value": "lang" },
+            "type": { "kind": "NamedType", "name": { "kind": "Name", "value": "StringFilter" } }
+          },
+          {
+            "kind": "InputValueDefinition",
+            "name": { "kind": "Name", "value": "children" },
+            "type": { "kind": "NamedType", "name": { "kind": "Name", "value": "RichTextFilter" } }
+          }
+        ]
+      },
+      {
+        "kind": "InputObjectTypeDefinition",
         "name": { "kind": "Name", "value": "CommunityBodyAnchoredHeadingFilter" },
         "fields": [
           {
@@ -3420,6 +3494,14 @@
             "type": {
               "kind": "NamedType",
               "name": { "kind": "Name", "value": "CommunityBodyCalloutFilter" }
+            }
+          },
+          {
+            "kind": "InputValueDefinition",
+            "name": { "kind": "Name", "value": "div" },
+            "type": {
+              "kind": "NamedType",
+              "name": { "kind": "Name", "value": "CommunityBodyDivFilter" }
             }
           },
           {
@@ -4133,6 +4215,22 @@
       },
       {
         "kind": "InputObjectTypeDefinition",
+        "name": { "kind": "Name", "value": "CommunityReferenceBodyDivFilter" },
+        "fields": [
+          {
+            "kind": "InputValueDefinition",
+            "name": { "kind": "Name", "value": "lang" },
+            "type": { "kind": "NamedType", "name": { "kind": "Name", "value": "StringFilter" } }
+          },
+          {
+            "kind": "InputValueDefinition",
+            "name": { "kind": "Name", "value": "children" },
+            "type": { "kind": "NamedType", "name": { "kind": "Name", "value": "RichTextFilter" } }
+          }
+        ]
+      },
+      {
+        "kind": "InputObjectTypeDefinition",
         "name": { "kind": "Name", "value": "CommunityReferenceBodyAnchoredHeadingFilter" },
         "fields": [
           {
@@ -4428,6 +4526,14 @@
             "type": {
               "kind": "NamedType",
               "name": { "kind": "Name", "value": "CommunityReferenceBodyCalloutFilter" }
+            }
+          },
+          {
+            "kind": "InputValueDefinition",
+            "name": { "kind": "Name", "value": "div" },
+            "type": {
+              "kind": "NamedType",
+              "name": { "kind": "Name", "value": "CommunityReferenceBodyDivFilter" }
             }
           },
           {
