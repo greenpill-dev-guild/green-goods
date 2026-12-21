@@ -93,8 +93,8 @@ A teammate may check a translation. The maintainer did not specify which languag
 - [x] Add the English, Spanish and Portuguese wording together, on one [steward guide page](../../../docs/docs/community/steward-guide/asking-for-story-consent.mdx)
 - [x] Add "People in stories" and a checklist line to [brand voice](../../../docs/docs/reference/brand-voice.mdx)
 - [x] Put no real person, quote or photo on the page
-- [ ] Give the page its own opening picture, as the [docs README](../../../docs/README.md) asks of every guide: tools or a place, no people
-- [ ] Mark the Spanish and Portuguese sections with their language for screen readers. The docs editor's save test refuses a plain `lang` wrapper, so this needs a small editor component
+- [x] Give the page its own opening picture, as the [docs README](../../../docs/README.md) asks of every guide: tools or a place, no people
+- [x] Mark the Spanish and Portuguese sections with their language for screen readers. The docs editor's save test refuses a plain `lang` wrapper, so this needs a small editor component
 - [ ] A Spanish speaker reads the Spanish wording
 - [ ] A Portuguese speaker reads the Portuguese wording
 - [ ] Remove the page's "Check with us before you use it" note only after both translation reads and the maintainer's qualified read of the ask (D15)
