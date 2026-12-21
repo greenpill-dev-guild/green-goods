@@ -26,6 +26,11 @@ const SECTIONS = [
     body: "A messaging draft stays private within the reporting service until you separately confirm the exact report for publication. Account linking and agreement to processing are not permission to publish. A confirmed report can publish selected text, photos, account information and work records to a public blockchain and IPFS. Public records may be permanent and copied by others. Green Goods cannot erase blockchain records or guarantee removal of IPFS or third-party copies. Check the summary and avoid including personal information you do not want public.",
   },
   {
+    key: "stories",
+    title: "If you change your mind about a story",
+    body: "For each story, we’ll ask before we use your words, voice, picture, or name. You choose what we share and who sees it. We’ll show you your part first. You can say no or change your mind at any time. Tell the person who asked you, talk to any steward, or email contact@greengoods.app. We’ll stop using your part that day. Within 7 days, we’ll remove it from everything we published. We can’t take back printed copies or copies and screenshots other people made.",
+  },
+  {
     key: "providers",
     title: "Services that help process information",
     body: "Your messaging platform handles delivery under its own privacy terms. Depending on the enabled configuration, Green Goods may send relevant message or file content to OpenAI for extraction or transcription and to Typesafe/Jev for interpretation. Voice processing requires a separate choice when offered. Public uploads may use Pinata and IPFS after publication confirmation. Provider availability varies by deployment; contact us to ask which processors apply to your report.",
@@ -93,8 +98,8 @@ export default function Privacy() {
               { id: "public.privacy.updated", defaultMessage: "Privacy policy updated: {date}" },
               {
                 date: (
-                  <time dateTime="2026-11-04">
-                    {formatDate("2026-11-04T12:00:00Z", {
+                  <time dateTime="2026-12-20">
+                    {formatDate("2026-12-20T12:00:00Z", {
                       year: "numeric",
                       month: "long",
                       day: "numeric",

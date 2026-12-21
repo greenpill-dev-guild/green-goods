@@ -438,8 +438,16 @@ The [plan](plan.todo.md#steps) holds each step's before, after and proof, one se
 ## Human Judgment Points
 
 - The maintainer approved the wording of the four terms and two relation kinds on 19 December 2026.
-- As of 20 December 2026, the maintainer is the reader for now (D15). The qualified read of the ask
-  is still due. The maintainer did not name a country. No country's law has been checked (A3).
+- On 20 December 2026 Pacific time (21 December UTC), the maintainer, the designated reader for now,
+  reviewed the full English ask as written and agreed to proceed with step 5b. They want the
+  privacy page to sound more like everyday conversation. The step 5a script stays as reviewed.
+  The Spanish and Portuguese reads remain deferred. No country was named and no country's law
+  was checked (A3). The review gave no legal clearance or release approval. Before the first
+  public story featuring a person, D15 still requires a qualified review for the pilot's country
+  and the story section on the public privacy page.
+- Later that day, the maintainer approved the English privacy section (step 5b) and asked for
+  Spanish and Portuguese versions and a pull request into `develop`. This review covered only
+  the English wording. A3 and the safeguards in D15 still apply.
 - The license for `permitted` (D9) is still open. Do not use `permitted` until that license is chosen.
 - Clearing the private history after a withdrawal stays a case-by-case call (D10).
 - Protected surfaces: the public ontology (a proposed term reaches the agent manifest), the rule that

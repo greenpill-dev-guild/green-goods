@@ -125,6 +125,7 @@ describe("public information pages", () => {
     for (const topic of [
       "consent",
       "publication",
+      "stories",
       "providers",
       "retention",
       "analytics",
@@ -138,7 +139,12 @@ describe("public information pages", () => {
     expect(document.body.textContent).toMatch(/STOP/);
     expect(document.body.textContent).toMatch(/START/);
     expect(document.body.textContent).toMatch(/DELETE/);
-    expect(document.body.textContent).toMatch(/30/);
+    const stories = screen.getByRole("region", { name: messages["public.privacy.stories.title"] });
+    expect(stories).toHaveTextContent("contact@greengoods.app");
+    expect(stories).toHaveTextContent(/\b7 (days|días|dias)\b/);
+    expect(
+      screen.getByRole("region", { name: messages["public.privacy.retention.title"] })
+    ).toHaveTextContent(/\b30 (days|días|dias)\b/);
     expect(document.body.textContent).toMatch(/IPFS/);
     expect(document.body.textContent).toMatch(/Sentry/);
     // The policy ends on one act: an email to the support mailbox with its subject filled in.
