@@ -6,6 +6,7 @@
 
 import { APP_URL, HUB_URL } from "@green-goods/shared/config/app";
 import type { MemberEmailLocale, MemberEmailRole } from "@green-goods/shared/public-contracts";
+import designTokens from "@green-goods/shared/styles/design-md.generated.json";
 
 const DEFAULT_RESEND_API_BASE_URL = "https://api.resend.com";
 const DEFAULT_TIMEOUT_MS = 10_000;
@@ -207,12 +208,13 @@ export function buildMemberNotice(
   ].join("\n\n");
 
   // Inline styles keep the message readable when a mail client strips the head.
+  const { colors } = designTokens;
   const html = `<!doctype html>
 <html lang="${notice.locale}">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"></head>
-<body style="margin:0;background:#FAF8F5;color:#292524;font:16px/1.5 Arial,sans-serif">
+<body style="margin:0;background:${colors.neutral};color:${colors.primary};font:16px/1.5 Arial,sans-serif">
   <div style="max-width:520px;margin:0 auto;padding:32px 24px;overflow-wrap:anywhere">
-    <div style="font-size:18px;font-weight:bold;color:#0B4627">
+    <div style="font-size:18px;font-weight:bold;color:${colors["on-tertiary"]}">
       <img src="${APP_URL}/icon-192.png" width="44" height="44" alt="" style="vertical-align:middle;border-radius:12px">
       Green Goods
     </div>
@@ -222,11 +224,11 @@ export function buildMemberNotice(
     ${links
       .map(
         ({ guide, action, url }) => `<p>${escapeHtml(guide)}</p>
-    <a href="${escapeHtml(url)}" style="display:inline-block;background:#1A7544;color:#FFFFFF;padding:12px 24px;border-radius:24px;font-weight:bold;text-decoration:none">${escapeHtml(action)}</a>`
+    <a href="${escapeHtml(url)}" style="display:inline-block;background:${colors["tertiary-action"]};color:${colors["on-tertiary-action"]};padding:12px 24px;border-radius:24px;font-weight:bold;text-decoration:none">${escapeHtml(action)}</a>`
       )
       .join("\n")}
     <p style="margin:24px 0">${escapeHtml(copy.closing)}<br>${escapeHtml(copy.team)}</p>
-    <p style="border-top:1px solid #D6D3D1;padding-top:16px;font-size:14px;color:#57534E">${escapeHtml(copy.footer)}</p>
+    <p style="border-top:1px solid ${colors["secondary-inverse"]};padding-top:16px;font-size:14px;color:${colors.primary}">${escapeHtml(copy.footer)}</p>
   </div>
 </body>
 </html>`;
