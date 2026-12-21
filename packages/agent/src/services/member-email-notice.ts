@@ -4,7 +4,7 @@
  * Nothing here logs the address it writes to or the Resend key; failures carry a status only.
  */
 
-import { APP_URL } from "@green-goods/shared/config/app";
+import { APP_URL, HUB_URL } from "@green-goods/shared/config/app";
 import type { MemberEmailLocale, MemberEmailRole } from "@green-goods/shared/public-contracts";
 
 const DEFAULT_RESEND_API_BASE_URL = "https://api.resend.com";
@@ -20,6 +20,17 @@ const MEMBER_NOTICE_COPY = {
       "Green Goods is where your community shares the work it does, celebrates progress, and supports the land it cares for.",
     signIn: "Sign in with this email address to explore your garden and meet the people behind it.",
     action: "Open my garden",
+    gardenerAbout:
+      "Use the Green Goods App to share your work, add photos and follow your garden’s progress.",
+    gardenerSignIn:
+      "On your phone, install the app from the website, then sign in with this email address.",
+    stewardSignIn: "Use this email address to sign in to both the Hub and the App.",
+    hubGuide:
+      "On a computer, open the Green Goods Hub to welcome new members and review the work gardeners submit.",
+    hubAction: "Open the Hub",
+    appGuide:
+      "At the garden, use the Green Goods App on your phone to review work. Install it from the website.",
+    appAction: "Open the App",
     closing: "Glad to have you here,",
     team: "The Green Goods team",
     footer: "If you weren’t expecting this email, you can safely ignore it.",
@@ -39,6 +50,18 @@ const MEMBER_NOTICE_COPY = {
     signIn:
       "Inicia sesión con esta dirección de correo para explorar tu jardín y conocer a quienes lo cuidan.",
     action: "Abrir mi jardín",
+    gardenerAbout:
+      "Usa la aplicación de Green Goods para compartir tu trabajo, añadir fotos y seguir los avances de tu jardín.",
+    gardenerSignIn:
+      "En tu teléfono, instala la aplicación desde el sitio web e inicia sesión con esta dirección de correo.",
+    stewardSignIn:
+      "Usa esta dirección de correo para iniciar sesión tanto en el Hub como en la aplicación.",
+    hubGuide:
+      "En tu computadora, abre el Hub de Green Goods para dar la bienvenida a nuevos miembros y revisar el trabajo que envían los jardineros.",
+    hubAction: "Abrir el Hub",
+    appGuide:
+      "Cuando estés en el jardín, puedes revisar el trabajo desde tu teléfono con la aplicación de Green Goods. Instálala desde el sitio web.",
+    appAction: "Abrir la aplicación",
     closing: "Nos alegra que estés aquí.",
     team: "El equipo de Green Goods",
     footer: "Si no esperabas este correo, puedes ignorarlo.",
@@ -58,6 +81,17 @@ const MEMBER_NOTICE_COPY = {
     signIn:
       "Entre com este endereço de e-mail para explorar seu jardim e conhecer quem cuida dele.",
     action: "Abrir meu jardim",
+    gardenerAbout:
+      "Use o aplicativo do Green Goods para compartilhar seu trabalho, adicionar fotos e acompanhar o progresso do seu jardim.",
+    gardenerSignIn:
+      "No celular, instale o aplicativo pelo site e entre com este endereço de e-mail.",
+    stewardSignIn: "Use este endereço de e-mail para entrar no Hub e no aplicativo.",
+    hubGuide:
+      "No computador, abra o Hub do Green Goods para receber novos membros e revisar os trabalhos enviados pelos jardineiros.",
+    hubAction: "Abrir o Hub",
+    appGuide:
+      "Quando estiver no jardim, use o aplicativo do Green Goods no celular para revisar os trabalhos. Instale o aplicativo pelo site.",
+    appAction: "Abrir o aplicativo",
     closing: "Que bom ter você aqui!",
     team: "Equipe Green Goods",
     footer: "Se você não esperava este e-mail, pode ignorá-lo.",
@@ -77,6 +111,13 @@ const MEMBER_NOTICE_COPY = {
     | "about"
     | "signIn"
     | "action"
+    | "gardenerAbout"
+    | "gardenerSignIn"
+    | "stewardSignIn"
+    | "hubGuide"
+    | "hubAction"
+    | "appGuide"
+    | "appAction"
     | "closing"
     | "team"
     | "footer"
@@ -119,6 +160,33 @@ const escapeHtml = (value: string) =>
 const fill = (template: string, values: Record<string, string>) =>
   template.replace(/\{(\w+)\}/g, (match, name: string) => values[name] ?? match);
 
+function memberGuidance(
+  copy: (typeof MEMBER_NOTICE_COPY)[MemberEmailLocale],
+  role: MemberEmailRole,
+  appUrl: string
+) {
+  switch (role) {
+    case "steward":
+      return {
+        intro: copy.stewardSignIn,
+        links: [
+          { guide: copy.hubGuide, action: copy.hubAction, url: HUB_URL },
+          { guide: copy.appGuide, action: copy.appAction, url: appUrl },
+        ],
+      };
+    case "gardener":
+      return {
+        intro: copy.gardenerAbout,
+        links: [{ guide: copy.gardenerSignIn, action: copy.appAction, url: appUrl }],
+      };
+    default:
+      return {
+        intro: copy.about,
+        links: [{ guide: copy.signIn, action: copy.action, url: appUrl }],
+      };
+  }
+}
+
 /** The notice's subject, plain text and HTML for one person, role and locale. */
 export function buildMemberNotice(
   notice: Pick<MemberEmailNotice, "gardenName" | "role" | "locale">,
@@ -128,12 +196,12 @@ export function buildMemberNotice(
   const garden = notice.gardenName?.trim() || copy.unnamedGarden;
   const subject = fill(copy.subject, { garden });
   const membership = fill(copy.membership, { garden, role: copy[notice.role] });
+  const { intro, links } = memberGuidance(copy, notice.role, appUrl);
   const text = [
     subject,
     membership,
-    copy.about,
-    copy.signIn,
-    `${copy.action}: ${appUrl}`,
+    intro,
+    ...links.flatMap(({ guide, action, url }) => [guide, `${action}: ${url}`]),
     `${copy.closing}\n${copy.team}`,
     copy.footer,
   ].join("\n\n");
@@ -150,9 +218,13 @@ export function buildMemberNotice(
     </div>
     <h1 style="font-size:28px;line-height:1.2;margin:24px 0 16px">${escapeHtml(subject)}</h1>
     <p>${escapeHtml(membership)}</p>
-    <p>${escapeHtml(copy.about)}</p>
-    <p>${escapeHtml(copy.signIn)}</p>
-    <a href="${escapeHtml(appUrl)}" style="display:inline-block;background:#1A7544;color:#FFFFFF;padding:12px 24px;border-radius:24px;font-weight:bold;text-decoration:none">${escapeHtml(copy.action)}</a>
+    <p>${escapeHtml(intro)}</p>
+    ${links
+      .map(
+        ({ guide, action, url }) => `<p>${escapeHtml(guide)}</p>
+    <a href="${escapeHtml(url)}" style="display:inline-block;background:#1A7544;color:#FFFFFF;padding:12px 24px;border-radius:24px;font-weight:bold;text-decoration:none">${escapeHtml(action)}</a>`
+      )
+      .join("\n")}
     <p style="margin:24px 0">${escapeHtml(copy.closing)}<br>${escapeHtml(copy.team)}</p>
     <p style="border-top:1px solid #D6D3D1;padding-top:16px;font-size:14px;color:#57534E">${escapeHtml(copy.footer)}</p>
   </div>
