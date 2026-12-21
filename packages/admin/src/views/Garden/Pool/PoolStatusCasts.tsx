@@ -176,6 +176,17 @@ export function PoolVoucherNotice({
       </Alert>
     );
   }
+  if (vouchers.refreshFailed) {
+    return (
+      <Alert variant="warning">
+        {formatMessage({
+          id: "hub.garden.pool.voucher.live.indexerUnavailable",
+          defaultMessage:
+            "Voucher bookings could not be loaded. The indexer may still be catching up. Refresh before approving or accepting a booking.",
+        })}
+      </Alert>
+    );
+  }
   if (vouchers.snapshot.incomplete) {
     return (
       <Alert variant="warning">

@@ -214,7 +214,12 @@ export function useVoucherConsole(input: {
     () => snapshot.asks.flatMap((ask) => (ask.setup ? [BigInt(ask.setup.acceptBy)] : [])),
     [snapshot.asks]
   );
-  const standingApprovalFor = useVoucherStandingApprovals({ chainId, garden, asks: snapshot.asks });
+  const standingApprovalFor = useVoucherStandingApprovals({
+    chainId,
+    garden,
+    asks: snapshot.asks,
+    paused,
+  });
   const clock = useExpiryClock({
     chainId,
     commitments: NO_PROMISES,
@@ -282,7 +287,8 @@ export function useVoucherConsole(input: {
   }, [chainId, formatMessage, garden, reportVisit]);
   return {
     snapshot,
-    isLoading: query.isPending,
+    isLoading: query.isLoading,
+    refreshFailed: Boolean(query.data) && query.isError,
     // The chain's time, never before the read's own: a deadline passes between reads too.
     now: Math.max(snapshot.observedAt, Number(clock)),
     ...lookups,

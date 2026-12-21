@@ -1,10 +1,12 @@
 import type { SheetActionsProps } from "@green-goods/shared/components/Dialog/SheetActions";
-import type { CancelProgress } from "@green-goods/shared/hooks/admin-ui/pool/usePoolConsoleController";
-import { CANCEL_BUNDLE_SIZE } from "@green-goods/shared/modules/commitment-pooling/pool-console";
+import {
+  CANCEL_BUNDLE_SIZE,
+  type CancelProgress,
+} from "@green-goods/shared/modules/commitment-pooling/pool-console";
 import type { IntlShape } from "react-intl";
 
 export interface CancelPromisesStatus {
-  phase: "ready" | "asking" | "confirming" | "cancelled" | "partial" | "failed";
+  phase: "ready" | "asking" | "confirming" | "cancelled" | "unconfirmed" | "partial" | "failed";
   busy: boolean;
   tone: "neutral" | "info" | "success" | "warning";
   title: string;
@@ -46,8 +48,14 @@ export function summarizeCancelPromises(
   const done = copies.filter((entry) => entry.status === "changed").length;
   const wallet = copies.some((entry) => entry.status === "wallet");
   const confirming = copies.some((entry) => entry.status === "confirming");
+  const unconfirmed = copies.filter(
+    (entry) => entry.status === "not-changed" && entry.miss === "failed"
+  );
   const retry = copies
-    .filter((entry) => entry.status === "not-changed" || entry.status === "waiting")
+    .filter(
+      (entry) =>
+        entry.status === "waiting" || (entry.status === "not-changed" && entry.miss !== "failed")
+    )
     .map((entry) => entry.commitmentId);
   const overCeilings = copies.some((entry) => entry.miss === "over-ceilings");
   if (isSending) {
@@ -81,7 +89,7 @@ export function summarizeCancelPromises(
       overCeilings,
     };
   }
-  if (retry.length === 0) {
+  if (done === copies.length) {
     return {
       phase: "cancelled",
       busy: false,
@@ -99,6 +107,25 @@ export function summarizeCancelPromises(
           "Canceled promises stop immediately and keep the reason you write below on record.",
       }),
       progress: 100,
+      retry: [],
+      overCeilings: false,
+    };
+  }
+  if (unconfirmed.length > 0 && retry.length === 0) {
+    return {
+      phase: "unconfirmed",
+      busy: false,
+      tone: "warning",
+      title: formatMessage({
+        id: "hub.garden.pool.cancelMany.unconfirmedTitle",
+        defaultMessage: "Cancellations may still be confirming",
+      }),
+      description: formatMessage({
+        id: "hub.garden.pool.cancelMany.unconfirmedBody",
+        defaultMessage:
+          "One or more cancellations were submitted or proposed and have not confirmed yet. Check the pool or your Safe before trying again.",
+      }),
+      progress: copies.length > 0 ? Math.round((done / copies.length) * 100) : null,
       retry: [],
       overCeilings: false,
     };
@@ -215,11 +242,11 @@ export function buildCancelPromisesFooter(input: {
 }): SheetActionsProps {
   const { status, note, retrying, count, canSubmit, onCancelRun, onDone, onClose, formatMessage } =
     input;
-  if (status.phase === "cancelled") {
+  if (status.phase === "cancelled" || status.phase === "unconfirmed") {
     return {
       primary: {
         label: formatMessage({ id: "app.common.done", defaultMessage: "Done" }),
-        onClick: onDone,
+        onClick: status.phase === "cancelled" ? onDone : onClose,
       },
     };
   }
@@ -250,4 +277,74 @@ export function buildCancelPromisesFooter(input: {
       disabled: status.busy,
     },
   };
+}
+
+export function resolveCancelRowBadge(
+  copyState: CancelProgress | undefined,
+  fallback: { variant: "neutral" | "info" | "success" | "warning" | "error"; label: string },
+  formatMessage: IntlShape["formatMessage"]
+): { variant: "neutral" | "info" | "success" | "warning" | "error"; label: string } {
+  if (copyState?.status === "changed") {
+    return {
+      variant: "success",
+      label: formatMessage({
+        id: "hub.garden.pool.cancelMany.rowCancelled",
+        defaultMessage: "Canceled",
+      }),
+    };
+  }
+  if (copyState?.status === "not-changed" && copyState.miss === "failed") {
+    return {
+      variant: "info",
+      label: formatMessage({
+        id: "hub.garden.pool.cancelMany.rowUnconfirmed",
+        defaultMessage: "Confirming",
+      }),
+    };
+  }
+  if (copyState?.status === "not-changed") {
+    return {
+      variant: "warning",
+      label: formatMessage({
+        id: "hub.garden.pool.cancelMany.rowNotCancelled",
+        defaultMessage: "Still open",
+      }),
+    };
+  }
+  return fallback;
+}
+
+export function resolveCancelRunError(
+  outcome: "cancelled" | "left" | "blocked" | "pin-failed",
+  formatMessage: IntlShape["formatMessage"]
+): string | null {
+  if (outcome === "pin-failed") {
+    return formatMessage({
+      id: "hub.garden.pool.cancelMany.pinFailed",
+      defaultMessage: "Your reason could not be saved. Nothing was sent to your wallet. Try again.",
+    });
+  }
+  if (outcome === "blocked") {
+    return formatMessage({
+      id: "hub.garden.pool.reward.blocked",
+      defaultMessage: "Nothing could be sent from here. Check your wallet, then try again.",
+    });
+  }
+  return null;
+}
+
+export function mergeCancelOptions<T extends { commitment: { commitmentId: bigint } }>(
+  options: readonly T[],
+  known: ReadonlyMap<string, T>,
+  copies: readonly CancelProgress[] | null
+): T[] {
+  const byId = new Map(options.map((entry) => [entry.commitment.commitmentId.toString(), entry]));
+  if (copies) {
+    for (const copy of copies) {
+      const id = copy.commitmentId.toString();
+      const prior = !byId.has(id) ? known.get(id) : undefined;
+      if (prior) byId.set(id, prior);
+    }
+  }
+  return [...byId.values()];
 }

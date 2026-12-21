@@ -111,9 +111,10 @@ export async function readInBatches<T, R>(
   batchSize: number,
   read: (item: T) => Promise<R>
 ): Promise<R[]> {
+  const step = Math.max(1, Math.floor(batchSize));
   const results: R[] = [];
-  for (let i = 0; i < items.length; i += batchSize) {
-    results.push(...(await Promise.all(items.slice(i, i + batchSize).map(read))));
+  for (let i = 0; i < items.length; i += step) {
+    results.push(...(await Promise.all(items.slice(i, i + step).map(read))));
   }
   return results;
 }

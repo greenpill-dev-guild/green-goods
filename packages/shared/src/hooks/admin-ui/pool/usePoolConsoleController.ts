@@ -65,10 +65,7 @@ export { useVoucherConsole } from "./useVoucherConsole";
 // are the pool console module's (`confirmerRuleError`).
 export { type ConfirmerEditProgress, useEditConfirmers } from "./useEditConfirmers";
 // Cancel several promises together, from a group or from the Promises list (PRD-1781).
-export {
-  type CancelProgress,
-  useCancelCommitments,
-} from "../../commitment-pooling/useCommitmentMutations";
+export { useCancelCommitments } from "../../commitment-pooling/useCommitmentMutations";
 // Accept and Start's two start sends, for the accept dialog's list (DL-193).
 export {
   useVoucherStart,

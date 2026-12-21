@@ -181,7 +181,7 @@ export function PoolDialogs({
         target={<PoolTarget target={target} />}
       />
 
-      {cancelManyOpen && setCancelManyOpen && cancelable.length > 0 ? (
+      {cancelManyOpen && setCancelManyOpen ? (
         <CancelPromisesDialog
           open
           onClose={() => setCancelManyOpen(false)}

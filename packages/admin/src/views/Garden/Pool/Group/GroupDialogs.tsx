@@ -189,7 +189,6 @@ export function GroupDialogs({
   const shown =
     (step === "edit-reward" && !canEditReward) ||
     (step === "edit-confirmers" && !confirmerEdit.open) ||
-    (step === "cancel-promises" && !canCancelPromises) ||
     (step === "propose-return" && !proposingNow)
       ? "inspect"
       : step;
@@ -344,7 +343,7 @@ export function GroupDialogs({
           taken={group.counts.inProgress + group.counts.kept}
         />
       ) : null}
-      {shown === "cancel-promises" && canCancelPromises ? (
+      {shown === "cancel-promises" ? (
         <CancelPromisesDialog
           open
           onClose={() => setStep("inspect")}

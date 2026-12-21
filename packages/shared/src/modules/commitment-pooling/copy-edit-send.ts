@@ -145,7 +145,6 @@ const CANCEL_BUDGETS: Partial<Record<number, BatchBudget>> = {
   },
 };
 
-export type CancelStatus = CopyEditStatus;
 export type CancelProgress = CopyEditProgress;
 
 /** Whether a pool steward can still cancel this commitment on chain (`TerminalLib`). */

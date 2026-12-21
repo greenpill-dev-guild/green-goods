@@ -66,16 +66,6 @@ export function GardenPoolTab({
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const groupParam = searchParams.get("group");
-  const pool = usePoolConsoleController({ chainId, garden: garden.id, paused: overlayOpen });
-  const vouchers = useVoucherConsole({ chainId, garden: garden.id, paused: overlayOpen });
-  const issuer = vouchers.snapshot.issuer;
-  const issuerSafe = useIssuerSafeThreshold({
-    chainId: issuer?.chainId ?? chainId,
-    safe: issuer?.safe,
-  }).data;
-  const tone = "garden" as const;
-  const isProtocolPool = pool.pool?.poolType === "PROTOCOL";
-  const target = { gardenName: garden.name, isProtocol: isProtocolPool };
   const [scope, setScope] = useState<PoolCommitmentScope>("open");
   const [focus, setFocus] = useState<PoolCommitmentFocus>(null);
   const [flow, setFlow] = useState<FlowState>(null);
@@ -89,15 +79,27 @@ export function GardenPoolTab({
   const [openGroupKey, setOpenGroupKey] = useState<string | null>(() =>
     overlayOpen ? null : groupParam
   );
+  const poolPaused =
+    Boolean(overlayOpen || openGroupKey || cancelManyOpen || settingsOpen || fundingOpen) ||
+    Boolean(flow || reasonDialog || confirmDialog || cycleDialog);
+  const pool = usePoolConsoleController({ chainId, garden: garden.id, paused: poolPaused });
+  const vouchers = useVoucherConsole({ chainId, garden: garden.id, paused: overlayOpen });
+  const issuer = vouchers.snapshot.issuer;
+  const issuerSafe = useIssuerSafeThreshold({
+    chainId: issuer?.chainId ?? chainId,
+    safe: issuer?.safe,
+  }).data;
+  const tone = "garden" as const;
+  const isProtocolPool = pool.pool?.poolType === "PROTOCOL";
+  const target = { gardenName: garden.name, isProtocol: isProtocolPool };
   const fundingDetailsButtonRef = useRef<HTMLButtonElement>(null);
   const isPhone = useMediaQuery("(max-width: 639px)");
   const { model } = pool;
 
-  // Reopen the group's promise list when returning from one of its promises via `?group=<key>`.
+  // Clear any open group while an overlay covers the tab, and reopen via `?group=<key>` on return.
   useEffect(() => {
-    if (!overlayOpen && groupParam && openGroupKey !== groupParam) {
-      setOpenGroupKey(groupParam);
-    }
+    if (overlayOpen) setOpenGroupKey((prev) => (prev === null ? prev : null));
+    else if (groupParam && openGroupKey !== groupParam) setOpenGroupKey(groupParam);
   }, [overlayOpen, groupParam, openGroupKey]);
 
   const closeGroup = useCallback(() => {
@@ -110,32 +112,30 @@ export function GardenPoolTab({
   }, [searchParams, setSearchParams]);
 
   const openCommitment = useCallback(
-    (commitment: CommitmentReadModel, focus?: "waiting", group?: string) => {
+    (commitment: CommitmentReadModel, focus?: "waiting", group?: string) =>
       navigate(
         adminRoutes.gardenPoolCommitment(
           commitment.commitmentId.toString(),
           { gardenId: garden.id },
           { focus, group }
         )
-      );
-    },
+      ),
     [navigate, garden.id]
   );
-  const openSeed = useCallback(() => {
-    navigate(adminRoutes.gardenPoolSeed({ gardenId: garden.id }));
-  }, [navigate, garden.id]);
+  const openSeed = useCallback(
+    () => navigate(adminRoutes.gardenPoolSeed({ gardenId: garden.id })),
+    [navigate, garden.id]
+  );
   const openSeedFrom = useCallback(
-    (from: CommitmentReadModel) => {
+    (from: CommitmentReadModel) =>
       navigate(
         adminRoutes.gardenPoolSeed({ gardenId: garden.id }, { from: from.commitmentId.toString() })
-      );
-    },
+      ),
     [navigate, garden.id]
   );
-  const jumpTo = (id: string) => {
-    if (typeof document === "undefined") return;
+  const jumpTo = (id: string) =>
+    typeof document !== "undefined" &&
     document.getElementById(id)?.scrollIntoView({ block: "start" });
-  };
 
   const casts = <PoolStatusCasts pool={pool} canManage={canManage} />;
   const fundingCard = (
@@ -464,7 +464,7 @@ export function GardenPoolTab({
         />
         {fundingDialog}
         {uploadConsent}
-        {openGroup ? (
+        {!overlayOpen && openGroup ? (
           <GroupDialogs
             pool={pool}
             vouchers={vouchers}
@@ -477,9 +477,9 @@ export function GardenPoolTab({
             }
             isProtocol={isProtocolPool}
             onClose={closeGroup}
-            onOpenCommitment={(commitment) => {
+            onOpenCommitment={(c) => {
               setOpenGroupKey(null);
-              openCommitment(commitment, undefined, openGroup.key);
+              openCommitment(c, undefined, openGroup.key);
             }}
             onSeedNew={(from) => {
               setOpenGroupKey(null);

@@ -145,8 +145,9 @@ export function useCommitmentSettlementController(input: {
   const [proposedAt, setProposedAt] = useState<string | null>(null);
   const proposalPending =
     proposedAt !== null && chain !== null && settlementProgressKey(chain) === proposedAt;
+  const [isReadingBack, setIsReadingBack] = useState(false);
   // From the first tap: a dispatch reads the Safe again before the wallet is asked.
-  const isActing = mutation.isPending || lastAct?.phase === "signing";
+  const isActing = mutation.isPending || lastAct?.phase === "signing" || isReadingBack;
 
   const refetch = useCallback(
     () => Promise.all([chainQuery.refetch(), fundingQuery.refetch()]),
@@ -200,9 +201,10 @@ export function useCommitmentSettlementController(input: {
         } else {
           setLastAct({ kind, phase: "confirmed", hash });
         }
-        // Refresh chain and funding reads in the background so the confirm dialog closes
-        // immediately once the transaction lands instead of lingering on RPC round-trips.
-        void refetch().catch(() => undefined);
+        setIsReadingBack(true);
+        void refetch()
+          .catch(() => undefined)
+          .finally(() => setIsReadingBack(false));
         return hash;
       } catch (error) {
         // A send past its receipt limit went out and may still land: the step stays closed, as

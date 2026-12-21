@@ -16,7 +16,10 @@ import { copiesActEnding } from "../../modules/commitment-pooling/send-act-outco
 import { commitmentPoolingKeys } from "../../config/query-keys/commitment-pooling";
 import { getOntologyChainMaturity } from "../../ontology/query";
 import type { DeclaredConsiderationInput } from "../../modules/commitment-pooling/jobs";
-import { pinCommitmentReason } from "../../modules/commitment-pooling/reasons";
+import {
+  isCommitmentReasonPinError,
+  pinCommitmentReason,
+} from "../../modules/commitment-pooling/reasons";
 import { isDemoPoolingActive } from "../../modules/commitment-pooling/demo/demo-mode";
 import { selectCommitmentPoolingAvailability } from "../../modules/commitment-pooling/selectors";
 import { toastService } from "../../components/toast";
@@ -32,8 +35,6 @@ import { useCurrentChain } from "../blockchain/useChainConfig";
 import { useTransactionSender } from "../blockchain/useTransactionSender";
 import { useAsyncEffect } from "../utils/useAsyncEffect";
 import { resolveCommitmentPoolingModule } from "./useCommitmentPoolMutations";
-
-export type { CancelProgress } from "../../modules/commitment-pooling/copy-edit-send";
 
 export type CommitmentOnlineAction =
   | "acceptClaim"
@@ -354,7 +355,7 @@ export interface CancelCommitmentsController {
     commitmentIds: readonly bigint[],
     reason: string,
     options?: { oneByOne?: boolean; reasonCID?: string }
-  ) => Promise<{ outcome: "cancelled" | "left" | "blocked"; reasonCID?: string }>;
+  ) => Promise<{ outcome: "cancelled" | "left" | "blocked" | "pin-failed"; reasonCID?: string }>;
   /** Forget the latest run, for a dialog opened again. */
   reset: () => void;
 }
@@ -402,12 +403,15 @@ export function useCancelCommitments(input: {
       });
       return { outcome: "blocked" };
     }
-    const latest = new Map<bigint, CancelProgress>(
-      commitmentIds.map((commitmentId) => [
-        commitmentId,
-        { commitmentId, status: "waiting", txHash: null },
-      ])
-    );
+    const latest = new Map<bigint, CancelProgress>();
+    if (options?.reasonCID && copies) {
+      for (const entry of copies) {
+        if (entry.status === "changed") latest.set(entry.commitmentId, entry);
+      }
+    }
+    for (const commitmentId of commitmentIds) {
+      latest.set(commitmentId, { commitmentId, status: "waiting", txHash: null });
+    }
     setCopies([...latest.values()]);
     setIsSending(true);
     let reasonCID = options?.reasonCID;
@@ -449,8 +453,8 @@ export function useCancelCommitments(input: {
         chainId,
         error: error instanceof Error ? error.message : String(error),
       });
-      setCopies(null);
-      return { outcome: "blocked" };
+      if (!options?.reasonCID) setCopies(null);
+      return { outcome: isCommitmentReasonPinError(error) ? "pin-failed" : "blocked" };
     } finally {
       setIsSending(false);
       void queryClient.invalidateQueries({ queryKey: commitmentPoolingKeys.all(chainId) });

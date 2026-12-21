@@ -11,13 +11,16 @@ import { AdminTextArea } from "@/components/AdminTextField";
 import { FlowStatusRow } from "@/components/Layout/FlowStatusRow";
 import {
   buildCancelPromisesFooter,
+  mergeCancelOptions,
   resolveCancelNote,
+  resolveCancelRowBadge,
+  resolveCancelRunError,
   summarizeCancelPromises,
 } from "./cancelPromisesStatus";
 import { GardenPoolTarget } from "./PoolTarget";
 import { commitmentStateChip } from "./poolPresentation";
 
-export interface CancelPromiseOption {
+interface CancelPromiseOption {
   commitment: CommitmentReadModel;
   title: string;
 }
@@ -64,28 +67,34 @@ export function CancelPromisesDialog({
   const cancel = useCancelCommitments({ chainId, garden });
   const [selectedIds, setSelectedIds] = useState<string[]>(() => {
     if (!defaultSelectAvailable) return [];
-    const available = options.filter((entry) => isUntaken(entry.commitment));
-    const initial = available.length > 0 ? available : options;
-    return initial.map((entry) => entry.commitment.commitmentId.toString());
+    return options
+      .filter((entry) => isUntaken(entry.commitment))
+      .map((entry) => entry.commitment.commitmentId.toString());
   });
   const [reason, setReason] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [stickyOverCeilings, setStickyOverCeilings] = useState(false);
   const pinnedReasonCID = useRef<string | undefined>(undefined);
   const sentTotal = useRef(0);
+  const knownOptionsRef = useRef(new Map<string, CancelPromiseOption>());
+  for (const entry of options) {
+    knownOptionsRef.current.set(entry.commitment.commitmentId.toString(), entry);
+  }
+
+  const displayOptions = useMemo(
+    () => mergeCancelOptions(options, knownOptionsRef.current, cancel.copies),
+    [options, cancel.copies]
+  );
 
   const selectedSet = useMemo(() => new Set(selectedIds), [selectedIds]);
   const selectedOptions = useMemo(
-    () => options.filter((entry) => selectedSet.has(entry.commitment.commitmentId.toString())),
-    [options, selectedSet]
+    () => displayOptions.filter((e) => selectedSet.has(e.commitment.commitmentId.toString())),
+    [displayOptions, selectedSet]
   );
-  const availableOptions = useMemo(
-    () => options.filter((entry) => isUntaken(entry.commitment)),
-    [options]
-  );
-  const takenSelectedCount = useMemo(
-    () => selectedOptions.filter((entry) => entry.commitment.onchainState === "ACCEPTED").length,
-    [selectedOptions]
-  );
+  const availableOptions = displayOptions.filter((e) => isUntaken(e.commitment));
+  const takenSelectedCount = selectedOptions.filter(
+    (e) => e.commitment.onchainState === "ACCEPTED"
+  ).length;
 
   const status = summarizeCancelPromises(
     cancel.copies,
@@ -95,40 +104,58 @@ export function CancelPromisesDialog({
   );
   const retryIds = status.retry;
   const retrying = retryIds.length > 0 && !status.busy;
-  const locked = status.busy || status.phase === "partial" || status.phase === "cancelled";
+  const locked =
+    status.busy ||
+    status.phase === "partial" ||
+    status.phase === "cancelled" ||
+    status.phase === "unconfirmed";
   const trimmedReason = reason.replace(/\s+/g, " ").trim();
   const reasonTooLong = trimmedReason.length > MAX_REASON;
   const count = retrying ? retryIds.length : selectedOptions.length;
-  const sendOneByOne = status.overCeilings || cancel.mode === "one-by-one";
+  const forceOneByOne = stickyOverCeilings || status.overCeilings;
+  const sendOneByOne = forceOneByOne || cancel.mode === "one-by-one";
+
+  const clearFailedRetry = () => {
+    if (status.phase !== "failed") return;
+    cancel.reset();
+    pinnedReasonCID.current = undefined;
+    sentTotal.current = 0;
+    setStickyOverCeilings(false);
+    setError(null);
+  };
+
+  const selectEntries = (entries: readonly CancelPromiseOption[]) => {
+    clearFailedRetry();
+    setSelectedIds(entries.map((e) => e.commitment.commitmentId.toString()));
+  };
 
   const toggle = (id: string) => {
     if (locked) return;
+    clearFailedRetry();
     setSelectedIds((prev) =>
       prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
     );
   };
 
+  const finishCancelled = () => {
+    const completed = cancel.copies?.filter((e) => e.status === "changed").length ?? 0;
+    onCancelled(completed || sentTotal.current || selectedOptions.length);
+  };
+
+  const handleClose = () => (status.phase === "cancelled" ? finishCancelled() : onClose());
+
   const runCancel = async () => {
     setError(null);
-    const ids = retrying ? retryIds : selectedOptions.map((entry) => entry.commitment.commitmentId);
+    const ids = retrying ? retryIds : selectedOptions.map((e) => e.commitment.commitmentId);
     if (!retrying) sentTotal.current = ids.length;
     const result = await cancel.cancelMany(ids, trimmedReason, {
-      oneByOne: status.overCeilings,
+      oneByOne: forceOneByOne,
       reasonCID: pinnedReasonCID.current,
     });
     if (result.reasonCID) pinnedReasonCID.current = result.reasonCID;
-    if (result.outcome === "cancelled") {
-      onCancelled(sentTotal.current || ids.length);
-      return;
-    }
-    if (result.outcome === "blocked") {
-      setError(
-        formatMessage({
-          id: "hub.garden.pool.reward.blocked",
-          defaultMessage: "Nothing could be sent from here. Check your wallet, then try again.",
-        })
-      );
-    }
+    if (status.overCeilings) setStickyOverCeilings(true);
+    const runError = resolveCancelRunError(result.outcome, formatMessage);
+    if (runError) setError(runError);
   };
 
   const note = resolveCancelNote({
@@ -140,10 +167,8 @@ export function CancelPromisesDialog({
     sendOneByOne,
     formatMessage,
   });
-
   const canSubmit =
     !status.busy && count > 0 && (retrying || (trimmedReason.length > 0 && !reasonTooLong));
-
   const footer = buildCancelPromisesFooter({
     status,
     note,
@@ -151,8 +176,8 @@ export function CancelPromisesDialog({
     count,
     canSubmit,
     onCancelRun: () => void runCancel(),
-    onDone: () => onCancelled(sentTotal.current || selectedOptions.length),
-    onClose,
+    onDone: finishCancelled,
+    onClose: handleClose,
     formatMessage,
   });
 
@@ -160,7 +185,7 @@ export function CancelPromisesDialog({
     <AdminDialog
       open={open}
       onOpenChange={(next) => {
-        if (!next) onClose();
+        if (!next) handleClose();
       }}
       size="medium"
       tone={tone}
@@ -196,21 +221,17 @@ export function CancelPromisesDialog({
                   id: "hub.garden.pool.cancelMany.selectedCount",
                   defaultMessage: "{selected} of {total} selected",
                 },
-                { selected: selectedOptions.length, total: options.length }
+                { selected: selectedOptions.length, total: displayOptions.length }
               )}
             </span>
             <div className="flex flex-wrap items-center gap-1.5">
-              {availableOptions.length > 0 && availableOptions.length < options.length ? (
+              {availableOptions.length > 0 && availableOptions.length < displayOptions.length ? (
                 <Button
                   type="button"
                   emphasis="tertiary"
                   size="compact"
                   disabled={locked}
-                  onClick={() =>
-                    setSelectedIds(
-                      availableOptions.map((entry) => entry.commitment.commitmentId.toString())
-                    )
-                  }
+                  onClick={() => selectEntries(availableOptions)}
                 >
                   {formatMessage({
                     id: "hub.garden.pool.cancelMany.selectAvailable",
@@ -222,10 +243,8 @@ export function CancelPromisesDialog({
                 type="button"
                 emphasis="tertiary"
                 size="compact"
-                disabled={locked || selectedOptions.length === options.length}
-                onClick={() =>
-                  setSelectedIds(options.map((entry) => entry.commitment.commitmentId.toString()))
-                }
+                disabled={locked || selectedOptions.length === displayOptions.length}
+                onClick={() => selectEntries(displayOptions)}
               >
                 {formatMessage({
                   id: "hub.garden.pool.cancelMany.selectAll",
@@ -237,7 +256,7 @@ export function CancelPromisesDialog({
                 emphasis="tertiary"
                 size="compact"
                 disabled={locked || selectedOptions.length === 0}
-                onClick={() => setSelectedIds([])}
+                onClick={() => selectEntries([])}
               >
                 {formatMessage({
                   id: "hub.garden.pool.cancelMany.clearSelection",
@@ -254,16 +273,20 @@ export function CancelPromisesDialog({
               defaultMessage: "Promises to cancel",
             })}
           >
-            {options.map(({ commitment, title }) => {
+            {displayOptions.map(({ commitment, title }) => {
               const id = commitment.commitmentId.toString();
               const checked = selectedSet.has(id);
               const chip = commitmentStateChip(commitment, formatMessage);
               const copyState = cancel.copies?.find(
                 (entry) => entry.commitmentId === commitment.commitmentId
               );
+              const badge = resolveCancelRowBadge(copyState, chip, formatMessage);
               return (
                 <li key={id}>
-                  <label className="flex min-h-[44px] cursor-pointer items-center justify-between gap-3 px-3 py-2 hover:bg-bg-weak-50">
+                  <label
+                    aria-label={`${title} #${id}`}
+                    className="flex min-h-[44px] cursor-pointer items-center justify-between gap-3 px-3 py-2 hover:bg-bg-weak-50"
+                  >
                     <span className="flex min-w-0 items-center gap-3">
                       <input
                         type="checkbox"
@@ -278,25 +301,9 @@ export function CancelPromisesDialog({
                       </span>
                     </span>
                     <span className="flex shrink-0 items-center gap-2">
-                      {copyState?.status === "changed" ? (
-                        <StatusBadge variant="success" size="sm">
-                          {formatMessage({
-                            id: "hub.garden.pool.cancelMany.rowCancelled",
-                            defaultMessage: "Canceled",
-                          })}
-                        </StatusBadge>
-                      ) : copyState?.status === "not-changed" ? (
-                        <StatusBadge variant="warning" size="sm">
-                          {formatMessage({
-                            id: "hub.garden.pool.cancelMany.rowNotCancelled",
-                            defaultMessage: "Still open",
-                          })}
-                        </StatusBadge>
-                      ) : (
-                        <StatusBadge variant={chip.variant} size="sm">
-                          {chip.label}
-                        </StatusBadge>
-                      )}
+                      <StatusBadge variant={badge.variant} size="sm">
+                        {badge.label}
+                      </StatusBadge>
                     </span>
                   </label>
                 </li>
@@ -328,7 +335,10 @@ export function CancelPromisesDialog({
             defaultMessage: "Explain why these promises are no longer needed",
           })}
           value={reason}
-          onChange={(event) => setReason(event.target.value)}
+          onChange={(event) => {
+            clearFailedRetry();
+            setReason(event.target.value);
+          }}
           rows={3}
           disabled={locked}
           required

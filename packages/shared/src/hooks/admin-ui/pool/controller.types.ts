@@ -212,8 +212,10 @@ export interface VoucherConsoleActs {
 /** What the voucher console reads for a garden's pool, and the issuer's acts on it. */
 export interface VoucherConsoleView {
   snapshot: VoucherConsoleSnapshot;
-  /** True while the first voucher console read has not answered yet, so views do not flash an error. */
+  /** True while the first voucher console read is actively fetching, so views do not flash an error. */
   isLoading?: boolean;
+  /** True when a refresh failed after retries while showing the last observed voucher snapshot. */
+  refreshFailed?: boolean;
   /**
    * The clock acceptance checks read against, in seconds: the chain's time, never before the
    * read's own, ticking past each ask's acceptance deadline while the console stays open.

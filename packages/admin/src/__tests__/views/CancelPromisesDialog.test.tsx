@@ -9,12 +9,14 @@ const GARDEN = "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" as const;
 
 const mocks = vi.hoisted(() => ({
   cancelMany: vi.fn(),
+  reset: vi.fn(),
   mode: "bundle" as "bundle" | "one-by-one" | null,
   isSending: false,
   copies: null as
     | {
         commitmentId: bigint;
         status: "waiting" | "wallet" | "confirming" | "changed" | "not-changed";
+        miss?: "declined" | "refused" | "over-ceilings" | "failed";
         txHash: string | null;
       }[]
     | null,
@@ -26,7 +28,7 @@ vi.mock("@green-goods/shared/hooks/admin-ui/pool/usePoolConsoleController", () =
     isSending: mocks.isSending,
     copies: mocks.copies,
     cancelMany: mocks.cancelMany,
-    reset: vi.fn(),
+    reset: mocks.reset,
   }),
 }));
 
@@ -56,9 +58,16 @@ describe("CancelPromisesDialog", () => {
     mocks.cancelMany.mockResolvedValue({ outcome: "cancelled", reasonCID: "bafy-reason" });
   });
 
-  it("pre-selects available promises in a group and cancels them with one shared reason", async () => {
+  it("pre-selects available promises in a group and keeps the done summary visible until Done", async () => {
     const onCancelled = vi.fn();
-    renderWithProviders(
+    mocks.cancelMany.mockImplementationOnce(async () => {
+      mocks.copies = [
+        { commitmentId: 101n, status: "changed", txHash: "0x1" },
+        { commitmentId: 102n, status: "changed", txHash: "0x2" },
+      ];
+      return { outcome: "cancelled", reasonCID: "bafy-reason" };
+    });
+    const { rerender } = renderWithProviders(
       <CancelPromisesDialog
         open
         onClose={vi.fn()}
@@ -88,6 +97,21 @@ describe("CancelPromisesDialog", () => {
         expect.objectContaining({ oneByOne: false })
       )
     );
+    expect(onCancelled).not.toHaveBeenCalled();
+
+    rerender(
+      <CancelPromisesDialog
+        open
+        onClose={vi.fn()}
+        onCancelled={onCancelled}
+        chainId={42161}
+        garden={GARDEN}
+        record="Weekly drop-off"
+        options={options}
+        defaultSelectAvailable
+      />
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Done" }));
     expect(onCancelled).toHaveBeenCalledWith(2);
   });
 
@@ -156,5 +180,64 @@ describe("CancelPromisesDialog", () => {
     expect(screen.getByText("Still open")).toBeInTheDocument();
     const retry = screen.getByRole("button", { name: "Try Again (1)" });
     expect(retry).toBeEnabled();
+  });
+
+  it("resets failed retry state when selection or reason changes and leaves ACCEPTED-only groups unselected", () => {
+    mocks.copies = [
+      { commitmentId: 101n, status: "not-changed", miss: "declined", txHash: null },
+      { commitmentId: 102n, status: "not-changed", miss: "declined", txHash: null },
+    ];
+    renderWithProviders(
+      <CancelPromisesDialog
+        open
+        onClose={vi.fn()}
+        onCancelled={vi.fn()}
+        chainId={42161}
+        garden={GARDEN}
+        options={options}
+        defaultSelectAvailable
+      />
+    );
+
+    fireEvent.change(screen.getByLabelText(/Reason for canceling/i), {
+      target: { value: "Updated reason" },
+    });
+    expect(mocks.reset).toHaveBeenCalledTimes(1);
+
+    mocks.copies = null;
+    renderWithProviders(
+      <CancelPromisesDialog
+        open
+        onClose={vi.fn()}
+        onCancelled={vi.fn()}
+        chainId={42161}
+        garden={GARDEN}
+        options={[options[2]]}
+        defaultSelectAvailable
+      />
+    );
+    expect(screen.getByText("0 of 1 selected")).toBeInTheDocument();
+  });
+
+  it("treats unconfirmed Safe or timed-out cancellations as confirming without offering duplicate retry", () => {
+    mocks.copies = [
+      { commitmentId: 101n, status: "not-changed", miss: "failed", txHash: "0xsafe" },
+    ];
+    renderWithProviders(
+      <CancelPromisesDialog
+        open
+        onClose={vi.fn()}
+        onCancelled={vi.fn()}
+        chainId={42161}
+        garden={GARDEN}
+        options={options}
+        defaultSelectAvailable
+      />
+    );
+
+    expect(screen.getByText("Cancellations may still be confirming")).toBeInTheDocument();
+    expect(screen.getByText("Confirming")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Try Again/i })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Done" })).toBeEnabled();
   });
 });
