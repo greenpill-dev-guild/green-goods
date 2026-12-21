@@ -111,15 +111,16 @@ export function summarizeCancelPromises(
       overCeilings: false,
     };
   }
+  const unconfirmedTitle = formatMessage({
+    id: "hub.garden.pool.cancelMany.unconfirmedTitle",
+    defaultMessage: "Cancellations may still be confirming",
+  });
   if (unconfirmed.length > 0 && retry.length === 0) {
     return {
       phase: "unconfirmed",
       busy: false,
       tone: "warning",
-      title: formatMessage({
-        id: "hub.garden.pool.cancelMany.unconfirmedTitle",
-        defaultMessage: "Cancellations may still be confirming",
-      }),
+      title: unconfirmedTitle,
       description: formatMessage({
         id: "hub.garden.pool.cancelMany.unconfirmedBody",
         defaultMessage:
@@ -131,7 +132,7 @@ export function summarizeCancelPromises(
     };
   }
   return {
-    phase: done > 0 ? "partial" : "failed",
+    phase: done > 0 || unconfirmed.length > 0 ? "partial" : "failed",
     busy: false,
     tone: "warning",
     title:
@@ -143,10 +144,12 @@ export function summarizeCancelPromises(
             },
             { done, total: copies.length }
           )
-        : formatMessage({
-            id: "hub.garden.pool.cancelMany.noneTitle",
-            defaultMessage: "No promises were canceled",
-          }),
+        : unconfirmed.length > 0
+          ? unconfirmedTitle
+          : formatMessage({
+              id: "hub.garden.pool.cancelMany.noneTitle",
+              defaultMessage: "No promises were canceled",
+            }),
     description: overCeilings
       ? formatMessage({
           id: "hub.garden.pool.cancelMany.overCeilings",
@@ -279,12 +282,14 @@ export function buildCancelPromisesFooter(input: {
   };
 }
 
+type Badge = { variant: "neutral" | "info" | "success" | "warning" | "error"; label: string };
+
 export function resolveCancelRowBadge(
   copyState: CancelProgress | undefined,
-  fallback: { variant: "neutral" | "info" | "success" | "warning" | "error"; label: string },
+  fallback: Badge,
   formatMessage: IntlShape["formatMessage"]
-): { variant: "neutral" | "info" | "success" | "warning" | "error"; label: string } {
-  if (copyState?.status === "changed") {
+): Badge {
+  if (copyState?.status === "changed")
     return {
       variant: "success",
       label: formatMessage({
@@ -292,8 +297,7 @@ export function resolveCancelRowBadge(
         defaultMessage: "Canceled",
       }),
     };
-  }
-  if (copyState?.status === "not-changed" && copyState.miss === "failed") {
+  if (copyState?.status === "not-changed" && copyState.miss === "failed")
     return {
       variant: "info",
       label: formatMessage({
@@ -301,8 +305,7 @@ export function resolveCancelRowBadge(
         defaultMessage: "Confirming",
       }),
     };
-  }
-  if (copyState?.status === "not-changed") {
+  if (copyState?.status === "not-changed")
     return {
       variant: "warning",
       label: formatMessage({
@@ -310,7 +313,6 @@ export function resolveCancelRowBadge(
         defaultMessage: "Still open",
       }),
     };
-  }
   return fallback;
 }
 
@@ -339,12 +341,10 @@ export function mergeCancelOptions<T extends { commitment: { commitmentId: bigin
   copies: readonly CancelProgress[] | null
 ): T[] {
   const byId = new Map(options.map((entry) => [entry.commitment.commitmentId.toString(), entry]));
-  if (copies) {
-    for (const copy of copies) {
-      const id = copy.commitmentId.toString();
-      const prior = !byId.has(id) ? known.get(id) : undefined;
-      if (prior) byId.set(id, prior);
-    }
+  for (const copy of copies ?? []) {
+    const id = copy.commitmentId.toString();
+    const prior = !byId.has(id) ? known.get(id) : undefined;
+    if (prior) byId.set(id, prior);
   }
   return [...byId.values()];
 }

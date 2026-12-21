@@ -81,7 +81,7 @@ export function GardenPoolTab({
   );
   const poolPaused =
     Boolean(overlayOpen || openGroupKey || cancelManyOpen || settingsOpen || fundingOpen) ||
-    Boolean(flow || reasonDialog || confirmDialog || cycleDialog);
+    Boolean(reviewSheetOpen || flow || reasonDialog || confirmDialog || cycleDialog);
   const pool = usePoolConsoleController({ chainId, garden: garden.id, paused: poolPaused });
   const vouchers = useVoucherConsole({ chainId, garden: garden.id, paused: overlayOpen });
   const issuer = vouchers.snapshot.issuer;
@@ -335,7 +335,9 @@ export function GardenPoolTab({
     !overlayOpen &&
     pool.chainId === 42161 &&
     !vouchers.isLoading &&
-    (vouchers.snapshot.status === "unavailable" || Boolean(vouchers.snapshot.incomplete));
+    (vouchers.snapshot.status === "unavailable" ||
+      Boolean(vouchers.snapshot.incomplete) ||
+      Boolean(vouchers.refreshFailed));
 
   return (
     <div className="garden-tab-shell" data-component="GardenPoolTab" data-region="garden-pool">

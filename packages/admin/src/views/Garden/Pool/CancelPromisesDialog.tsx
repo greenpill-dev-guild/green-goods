@@ -148,12 +148,12 @@ export function CancelPromisesDialog({
     setError(null);
     const ids = retrying ? retryIds : selectedOptions.map((e) => e.commitment.commitmentId);
     if (!retrying) sentTotal.current = ids.length;
+    if (status.overCeilings) setStickyOverCeilings(true);
     const result = await cancel.cancelMany(ids, trimmedReason, {
       oneByOne: forceOneByOne,
       reasonCID: pinnedReasonCID.current,
     });
     if (result.reasonCID) pinnedReasonCID.current = result.reasonCID;
-    if (status.overCeilings) setStickyOverCeilings(true);
     const runError = resolveCancelRunError(result.outcome, formatMessage);
     if (runError) setError(runError);
   };

@@ -406,7 +406,12 @@ export function useCancelCommitments(input: {
     const latest = new Map<bigint, CancelProgress>();
     if (options?.reasonCID && copies) {
       for (const entry of copies) {
-        if (entry.status === "changed") latest.set(entry.commitmentId, entry);
+        if (
+          entry.status === "changed" ||
+          (entry.status === "not-changed" && entry.miss === "failed")
+        ) {
+          latest.set(entry.commitmentId, entry);
+        }
       }
     }
     for (const commitmentId of commitmentIds) {
@@ -428,7 +433,7 @@ export function useCancelCommitments(input: {
         authMode: sender.authMode,
         chainId,
       };
-      const ended = await recordedSendAct(
+      await recordedSendAct(
         act,
         sendCancelCommitments,
         copiesActEnding
@@ -445,7 +450,9 @@ export function useCancelCommitments(input: {
         },
       });
       return {
-        outcome: ended.some((copy) => copy.status !== "changed") ? "left" : "cancelled",
+        outcome: [...latest.values()].some((copy) => copy.status !== "changed")
+          ? "left"
+          : "cancelled",
         reasonCID,
       };
     } catch (error) {

@@ -240,4 +240,26 @@ describe("CancelPromisesDialog", () => {
     expect(screen.queryByRole("button", { name: /Try Again/i })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Done" })).toBeEnabled();
   });
+
+  it("locks inputs in mixed unconfirmed and declined runs and retries only the declined promise", () => {
+    mocks.copies = [
+      { commitmentId: 101n, status: "not-changed", miss: "failed", txHash: "0xsafe" },
+      { commitmentId: 102n, status: "not-changed", miss: "declined", txHash: null },
+    ];
+    renderWithProviders(
+      <CancelPromisesDialog
+        open
+        onClose={vi.fn()}
+        onCancelled={vi.fn()}
+        chainId={42161}
+        garden={GARDEN}
+        options={options}
+        defaultSelectAvailable
+      />
+    );
+
+    expect(screen.getByText("Cancellations may still be confirming")).toBeInTheDocument();
+    expect(screen.getByLabelText(/Reason for canceling/i)).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Try Again (1)" })).toBeEnabled();
+  });
 });
