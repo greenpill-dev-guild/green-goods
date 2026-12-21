@@ -89,7 +89,6 @@ export const instructionTemplates: Record<string, ActionInstructionConfig> = {
   "edu.followup_action": eduFollowupAction,
   "edu.learning_assessment": eduLearningAssessment,
 
-  // Waste (8)
   "waste.site_assessment": wasteSiteAssessment,
   "waste.cleanup_event": wasteCleanupEvent,
   "waste.sorting_breakdown": wasteSortingBreakdown,

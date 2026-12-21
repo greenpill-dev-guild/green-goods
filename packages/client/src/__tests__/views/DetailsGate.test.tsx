@@ -50,7 +50,7 @@ describe("WorkDetails Review gate", () => {
   );
 
   it("covers all action templates", () => {
-    expect(actionTemplates).toHaveLength(23);
+    expect(actionTemplates).toHaveLength(24);
   });
 
   it.each(actionTemplates)("exposes every required field for %s", async (slug, template) => {
