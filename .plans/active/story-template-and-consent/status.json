@@ -10,7 +10,7 @@
     "overall_status": "active",
     "priority": "p2",
     "created_at": "2026-12-19T00:00:00.000Z",
-    "updated_at": "2026-12-20T10:30:00.000Z"
+    "updated_at": "2026-12-21T06:51:48.000Z"
   },
   "links": {
     "brief": "brief.md",
@@ -24,16 +24,22 @@
     "initiative": null,
     "syncDirection": "plans_to_linear_visibility",
     "lastSyncedAt": null,
-    "lanes": {},
+    "lanes": {
+      "ui": {
+        "issue": "PRD-1786"
+      }
+    },
     "laneSyncMode": "parent_only",
     "stateSyncMode": "preserve_existing"
   },
   "taxonomy": {
     "initiative": "engineering-quality",
-    "tracks": ["shared", "docs"],
+    "tracks": ["shared", "docs", "client"],
     "work_types": ["research", "implementation"],
     "surfaces": [
       "packages/shared/src/ontology",
+      "packages/shared/src/i18n",
+      "packages/client/src/views/Public/Privacy.tsx",
       "docs/docs/reference",
       "docs/docs/community/steward-guide"
     ],
@@ -50,7 +56,7 @@
     "ui": {
       "owner": "claude",
       "status": "in_progress",
-      "branch": "docs/story-consent-ask",
+      "branch": "docs/story-consent-privacy",
       "depends_on": ["state_api"],
       "handoff": "handoffs/claude-ui.md",
       "tdd": {
@@ -64,7 +70,7 @@
           "command": "",
           "evidence": ""
         },
-        "note": "Steps 5a and 5b change wording only; the docs and catalog checks and a reader prove them. Step 5a is written; its Spanish and Portuguese wait for a speaker's read. Step 5b waits for its own go-ahead and for the qualified read of the ask (D15)."
+        "note": "Steps 5a and 5b change wording only. Use docs and catalog checks, readers and rendered captures. The maintainer read the English ask and agreed to step 5b. Both translation reads are deferred. Keep the guide's caution and the D15 safeguards before publication."
       },
       "skill_tags": ["ui", "docs"],
       "manual_blocked": false,
@@ -182,6 +188,38 @@
       "status": "in_progress",
       "branch": "docs/story-consent-ask",
       "note": "Step 5a written: the steward guide page with the ask in three languages, and the People in stories section and checklist line in brand voice. The maintainer settled D20 to D22 first. The Spanish and the Portuguese await a speaker's read."
+    },
+    {
+      "timestamp": "2026-12-21T04:25:02.000Z",
+      "actor": "codex",
+      "lane": "ui",
+      "status": "in_progress",
+      "branch": null,
+      "note": "On 20 December 2026 Pacific time, the maintainer reviewed the English ask as written and agreed to step 5b in a more conversational voice. No country was named or law checked (A3). No legal clearance or release approval was given."
+    },
+    {
+      "timestamp": "2026-12-21T04:42:44.000Z",
+      "actor": "codex",
+      "lane": "system",
+      "status": "linear_recorded",
+      "branch": null,
+      "note": "Recorded PRD-1786 for step 5b only. PRD-1783 stays In Review for steps 1 and 5a."
+    },
+    {
+      "timestamp": "2026-12-21T05:06:58.000Z",
+      "actor": "codex",
+      "lane": "ui",
+      "status": "in_progress",
+      "branch": null,
+      "note": "Step 5b written locally in English, Spanish and Portuguese. See the UI handoff for checks and captures. Both speaker reads remain deferred. The caution and the pre-publication checks stay in place."
+    },
+    {
+      "timestamp": "2026-12-21T06:51:48.000Z",
+      "actor": "codex",
+      "lane": "ui",
+      "status": "in_progress",
+      "branch": "docs/story-consent-privacy",
+      "note": "The maintainer approved the English privacy section on 20 December 2026 Pacific time and requested the Spanish and Portuguese versions and a PR into develop. The speaker checks for the step 5a guide remain open."
     }
   ]
 }

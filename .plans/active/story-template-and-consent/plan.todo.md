@@ -2,12 +2,12 @@
 
 **Feature Slug**: `story-template-and-consent`
 **Stage**: `active`
-**Status**: `ACTIVE: steps 1 to 4 done, one machine still to update. Step 5a written, translation reads deferred`
-**Linear Issue**: PRD-1783 (steps 1 and 5a)
+**Status**: `ACTIVE: steps 1 to 4 done, one machine still to update. English ask and privacy section reviewed. Step 5a speaker reads deferred`
+**Linear Issue**: PRD-1783 (steps 1 and 5a), PRD-1786 (step 5b)
 **Linear Project**: Ontology and Knowledge Graph
 **Linear Source**: source:plans
 **Created**: `2026-12-19`
-**Last Updated**: `2026-12-20`
+**Last Updated**: `2026-12-21`
 
 ## Decision Log
 
@@ -31,7 +31,7 @@ On 20 December 2026 the maintainer answered four questions:
       are private fields
 - [x] Human judgment points and out-of-scope items are listed
 - [x] The maintainer answered D1 to D19 (19 December 2026)
-- [x] The hub is `active`, and step 1 has its Linear issue. Step 5a uses the same one, and step 5b gets its own when it starts
+- [x] The hub is `active`. Steps 1 and 5a share a Linear issue. Step 5b has its own.
 
 ## Steps
 
@@ -60,7 +60,7 @@ Step 5a can run beside steps 2 to 4. It needs only the terms.
 | A consent vocabulary in the ontology | `state_api` | 1 | Merged |
 | Who, when, what, with whom, reuse, credit and withdrawal on a private record | None (private) | 2 | Merged; one machine still to update |
 | A story template that names its sources and consents | None (private) | 3, 4 | Done; one machine still to update |
-| Public wording for the ask, the rules and the privacy page | `ui` | 5a, 5b | 5a written; a speaker has not yet read the Spanish or the Portuguese. 5b ⏳ |
+| Public wording for the ask, the rules and the privacy page | `ui` | 5a, 5b | The maintainer reviewed both English texts. Step 5b is in three languages. The step 5a speaker reads are deferred. See the [UI handoff](handoffs/claude-ui.md). |
 | Proof with a real story and a withdrawal | None (private) | 6 | ⏳ |
 | Material already published | None (private) | 7 | ⏳ |
 
@@ -86,8 +86,10 @@ Step 5a can run beside steps 2 to 4. It needs only the terms.
 
 Step 5a:
 
-On 20 December 2026 the maintainer deferred both translation reads. English is enough for now.
-A teammate may check a translation. The maintainer did not specify which language.
+On 20 December 2026 Pacific time (21 December UTC), the maintainer read the full English ask
+as written and gave the go-ahead for step 5b. Keep the step 5a script as reviewed. Use a more
+casual voice for the privacy page, closer to how the maintainer speaks. Both translation reads
+are deferred. The [pre-publication checks](spec.md#human-judgment-points) still apply.
 
 - [x] Read brand voice before writing; keep the ask at about a 6th-grade reading level
 - [x] Add the English, Spanish and Portuguese wording together, on one [steward guide page](../../../docs/docs/community/steward-guide/asking-for-story-consent.mdx)
@@ -97,12 +99,13 @@ A teammate may check a translation. The maintainer did not specify which languag
 - [x] Mark the Spanish and Portuguese sections with their language for screen readers. The docs editor's save test refuses a plain `lang` wrapper, so this needs a small editor component
 - [ ] A Spanish speaker reads the Spanish wording
 - [ ] A Portuguese speaker reads the Portuguese wording
-- [ ] Remove the page's "Check with us before you use it" note only after both translation reads and the maintainer's qualified read of the ask (D15)
+- [ ] Remove the page's "Check with us before you use it" note only after both translation reads and the qualified review for the pilot's country (D15)
 
 Step 5b:
 
-- [ ] Read brand voice before writing, and add English, Spanish and Portuguese strings together
-- [ ] Put no real person, quote or photo on the page
+- [x] The maintainer approved the English privacy wording on 20 December 2026 Pacific time (21 December UTC) and asked for Spanish and Portuguese and a PR into `develop`
+- [x] Read brand voice before writing, and add English, Spanish and Portuguese strings together
+- [x] Add no real person, quote or photo to the story section
 
 ### QA
 
@@ -117,5 +120,5 @@ Step 5b:
 
 ## Validation
 
-- [ ] `node scripts/harness/plan-hub.mjs validate`
+- [x] `node scripts/harness/plan-hub.mjs validate`
 - [ ] The checks that `bun run check --plan -- --intent push` selects for each public step
