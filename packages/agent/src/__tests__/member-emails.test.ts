@@ -261,18 +261,46 @@ describe("member email notice", () => {
   it.each([
     ["en", "owner", "Welcome to Rio Verde 🌱", "as an owner."],
     ["en", "community", "Welcome to Rio Verde 🌱", "as a community member."],
-    ["es", "steward", "Te damos la bienvenida a Rio Verde 🌱", "como responsable."],
+    ["es", "funder", "Te damos la bienvenida a Rio Verde 🌱", "como financiador."],
     ["pt", "evaluator", "Boas-vindas a Rio Verde 🌱", "como avaliador."],
   ] as const)("writes the %s notice for a %s", (locale, role, subject, rolePhrase) => {
     const notice = buildMemberNotice({ gardenName: "Rio Verde", role, locale });
     expect(notice.subject).toBe(subject);
     expect(notice.text).toContain(rolePhrase);
+    expect(notice.html).toContain(`lang="${locale}"`);
     const action = { en: "Open my garden", es: "Abrir mi jardín", pt: "Abrir meu jardim" }[locale];
     expect(notice.text).toContain(`${action}: https://greengoods.app`);
-    expect(notice.html).toContain(`lang="${locale}"`);
     expect(notice.html).toContain(`>${action}</a>`);
+    expect(notice.html).not.toContain("admin.greengoods.app");
     expect(notice.html).toContain(rolePhrase);
     expect(notice.text).not.toContain("{");
+  });
+
+  it.each([
+    ["en", "Open the App", "Open the Hub", "add photos", "welcome new members"],
+    ["es", "Abrir la aplicación", "Abrir el Hub", "añadir fotos", "dar la bienvenida"],
+    ["pt", "Abrir o aplicativo", "Abrir o Hub", "adicionar fotos", "receber novos membros"],
+  ] as const)("guides gardeners to the App and stewards to both tools in %s", (locale, app, hub, gardenerGuide, stewardGuide) => {
+    const gardenName = "Rio Verde";
+    const gardener = buildMemberNotice({ locale, gardenName, role: "gardener" });
+    const steward = buildMemberNotice({ locale, gardenName, role: "steward" });
+    for (const message of [gardener, steward]) {
+      expect(message.text).toContain(`${app}: https://greengoods.app`);
+      expect(message.html).toContain(`>${app}</a>`);
+      expect(message.html).toContain('href="https://greengoods.app"');
+    }
+    for (const body of [gardener.text, gardener.html]) {
+      expect(body).toContain(gardenerGuide);
+      expect(body).not.toContain("Hub");
+      expect(body).not.toContain("admin.greengoods.app");
+    }
+    for (const body of [steward.text, steward.html]) {
+      expect(body).toContain(stewardGuide);
+      expect(body.indexOf(hub)).toBeLessThan(body.indexOf(app));
+    }
+    expect(steward.text).toContain(`${hub}: https://admin.greengoods.app`);
+    expect(steward.html).toContain(`>${hub}</a>`);
+    expect(steward.html).toContain('href="https://admin.greengoods.app"');
   });
 
   it("names an unnamed garden plainly, escapes names in HTML, and needs a key and a sender", () => {
