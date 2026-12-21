@@ -259,6 +259,21 @@ describe("createActionSchema", () => {
 
       expect(result.success).toBe(true);
     });
+
+    it("preserves optional quickLog flag through schema parsing for custom slugs", () => {
+      const data = createValidFormData({
+        domain: Domain.WASTE,
+        slug: "waste.custom_compost_dropoff",
+      }) as CreateActionFormData;
+      data.instructionConfig.uiConfig.details.quickLog = true;
+
+      const result = createActionSchema.safeParse(data);
+
+      expect(result.success).toBe(true);
+      if (result.success) {
+        expect(result.data.instructionConfig.uiConfig.details.quickLog).toBe(true);
+      }
+    });
   });
 
   describe("type inference", () => {

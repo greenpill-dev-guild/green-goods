@@ -186,6 +186,29 @@ describe("CameraInput", () => {
     expect(back).toHaveBeenCalledTimes(1);
   });
 
+  it("auto-closes immediately after one photo on single-photo quick-log actions", async () => {
+    const onFiles = vi.fn();
+    renderIntl(
+      <CameraInput
+        id="cam-quick"
+        accept="image/jpeg"
+        surface="work"
+        maxPhotos={1}
+        autoCloseOnSingleCapture
+        onFiles={onFiles}
+      />
+    );
+    act(() => void pressCamera("cam-quick"));
+    const shutter = await screen.findByRole("button", { name: "Take Photo" });
+    await waitFor(() => expect(camera.open).toHaveBeenCalled());
+    fireEvent.loadedData(screen.getByLabelText("Camera preview"));
+    await waitFor(() => expect(shutter).toBeEnabled());
+    fireEvent.click(shutter);
+
+    await waitFor(() => expect(onFiles).toHaveBeenCalledWith([camera.photo]));
+    await waitFor(() => expect(camera.stop).toHaveBeenCalled());
+  });
+
   it("leaves a camera entry a reload restored alone when the page lets the camera go", () => {
     // The page was reloaded on the camera's entry (Android closed the app while it was open).
     window.history.replaceState({ greenGoodsCameraOpen: true }, "");

@@ -387,7 +387,7 @@ describe("hooks/work/useWorkForm", () => {
         ([slug]) => slug !== "default"
       );
 
-      expect(actionTemplates).toHaveLength(23);
+      expect(actionTemplates).toHaveLength(24);
       for (const [slug, template] of actionTemplates) {
         const inputs = template.uiConfig.details.inputs;
         const schema = buildWorkFormSchema(inputs);

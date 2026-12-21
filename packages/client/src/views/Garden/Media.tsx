@@ -558,6 +558,7 @@ export const WorkMedia: React.FC<WorkMediaProps> = ({
           surface="work"
           disabled={isProcessingMedia}
           maxPhotos={visualLimit - images.filter((file) => !isWorkDocument(file)).length}
+          autoCloseOnSingleCapture={visualLimit === 1}
           onFiles={(files) => void handleMediaUpload(files, "camera")}
         />
       </div>
