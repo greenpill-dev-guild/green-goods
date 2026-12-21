@@ -72,6 +72,8 @@ export interface CameraCaptureProps {
   surface: PickerHandoffSurface;
   /** How many more photos the step can hold; the shutter stops there. */
   maxPhotos?: number;
+  /** Auto-close immediately after taking the photo on single-photo quick-log actions. */
+  autoCloseOnSingleCapture?: boolean;
   /** Closes the camera; the photos taken are handed over first, through `onDone`. */
   onClose: () => void;
   /** The photos taken, once; empty when the camera closed without one. */
@@ -91,6 +93,7 @@ export function CameraCapture({
   open,
   surface,
   maxPhotos = Number.POSITIVE_INFINITY,
+  autoCloseOnSingleCapture = false,
   onClose,
   onDone,
   onUsePhoneCamera,
@@ -303,12 +306,14 @@ export function CameraCapture({
   };
 
   const capture = async (video: HTMLVideoElement) => {
+    let captured = false;
     try {
       const file = await captureCameraFrame(video);
       // A camera that left the page meanwhile has no strip to add to, nor thumbnails to revoke.
       if (!mountedRef.current) return;
       const url = mediaResourceManager.createUrl(file, thumbnailTrackingId);
       replacePhotos([...photosRef.current, { file, url }]);
+      captured = true;
       if (!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) {
         flashRef.current?.animate([{ opacity: 0.6 }, { opacity: 0 }], { duration: 180 });
       }
@@ -319,6 +324,10 @@ export function CameraCapture({
     } finally {
       pendingCaptureRef.current = null;
       setIsCapturing(false);
+    }
+    // Single-photo quick-log actions return to Media immediately without an extra Done tap.
+    if (captured && autoCloseOnSingleCapture && maxPhotos === 1 && mountedRef.current) {
+      void finish();
     }
   };
 

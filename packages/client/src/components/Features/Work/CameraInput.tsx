@@ -25,6 +25,8 @@ export interface CameraInputProps {
   disabled?: boolean;
   /** How many more photos the step can hold; the in-app camera stops there. */
   maxPhotos?: number;
+  /** Auto-close immediately after capturing 1 photo on single-photo actions. */
+  autoCloseOnSingleCapture?: boolean;
   /** The photos taken here, or the one the phone's camera app returned; empty on a cancel. */
   onFiles: (files: File[]) => void;
 }
@@ -42,6 +44,7 @@ export function CameraInput({
   surface,
   disabled = false,
   maxPhotos,
+  autoCloseOnSingleCapture = false,
   onFiles,
 }: CameraInputProps) {
   const ownRef = useRef<HTMLInputElement | null>(null);
@@ -90,6 +93,7 @@ export function CameraInput({
         open={cameraOpen}
         surface={surface}
         maxPhotos={maxPhotos}
+        autoCloseOnSingleCapture={autoCloseOnSingleCapture}
         onClose={() => setCameraOpen(false)}
         onDone={onFiles}
         onUsePhoneCamera={() => {

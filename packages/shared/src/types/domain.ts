@@ -330,6 +330,8 @@ export interface Action extends ActionCard {
     title: string;
     description: string;
     feedbackPlaceholder: string;
+    /** Streamlined short-log action: show action inputs first and collapse optional fields. */
+    quickLog?: boolean;
   };
   review?: {
     title: string;
@@ -496,6 +498,8 @@ export interface ActionInstructionConfig {
       title: string;
       description: string;
       feedbackPlaceholder: string;
+      /** Streamlined short-log action: show action inputs first and collapse optional fields. */
+      quickLog?: boolean;
       inputs: WorkInput[];
     };
     review: {

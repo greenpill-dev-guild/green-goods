@@ -195,6 +195,12 @@ export function InstructionsStep({ form }: InstructionsStepProps) {
               defaultMessage: "Recycler/Disposal Transfer",
             })}
           </option>
+          <option value="waste.bucket_dropoff">
+            {formatMessage({
+              id: "app.admin.actions.create.templateWasteBucketDropoff",
+              defaultMessage: "Food Scrap Drop-Off (Quick Log)",
+            })}
+          </option>
           <option value="waste.upcycle_batch">
             {formatMessage({
               id: "app.admin.actions.create.templateWasteUpcycle",

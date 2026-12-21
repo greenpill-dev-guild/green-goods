@@ -37,6 +37,7 @@ import {
   wasteTransferReceipt,
   wasteUpcycleBatch,
 } from "./templates/waste";
+import { wasteBucketDropoff } from "./templates/waste-quick-log";
 
 export const defaultTemplate: ActionInstructionConfig = {
   description: "Complete this action",
@@ -88,11 +89,12 @@ export const instructionTemplates: Record<string, ActionInstructionConfig> = {
   "edu.followup_action": eduFollowupAction,
   "edu.learning_assessment": eduLearningAssessment,
 
-  // Waste (7)
+  // Waste (8)
   "waste.site_assessment": wasteSiteAssessment,
   "waste.cleanup_event": wasteCleanupEvent,
   "waste.sorting_breakdown": wasteSortingBreakdown,
   "waste.transfer_receipt": wasteTransferReceipt,
+  "waste.bucket_dropoff": wasteBucketDropoff,
   "waste.upcycle_batch": wasteUpcycleBatch,
   "waste.maintenance_check": wasteMaintenanceCheck,
   "waste.repair_event": wasteRepairEvent,
