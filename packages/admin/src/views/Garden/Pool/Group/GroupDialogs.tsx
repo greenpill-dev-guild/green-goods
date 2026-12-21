@@ -14,9 +14,10 @@ import {
   selectConfirmerEdit,
   selectRewardEdit,
 } from "@green-goods/shared/modules/commitment-pooling/display-groups";
-import type {
-  IssuerSafeThreshold,
-  VoucherBooking,
+import {
+  isCancelableCommitment,
+  type IssuerSafeThreshold,
+  type VoucherBooking,
 } from "@green-goods/shared/modules/commitment-pooling/pool-console";
 import type { CommitmentReadModel } from "@green-goods/shared/modules/commitment-pooling/types-core";
 import { goodDollarWeiToUsdCents } from "@green-goods/shared/modules/wallet/good-dollar-price";
@@ -27,6 +28,7 @@ import { formatEnsAddressName } from "@/components/EnsAddressText";
 import type { PoolCommitmentGroup } from "../poolCommitmentRows";
 import { cycleName } from "../poolPresentation";
 import { exactTime } from "../poolTime";
+import { CancelPromisesDialog } from "../CancelPromisesDialog";
 import { VoucherProposeReturnDialog } from "../VoucherProposeReturnDialog";
 import { VoucherRowAct } from "../VoucherRowAct";
 import { voucherBookingOptionalAct } from "../voucherBookingActs";
@@ -63,6 +65,7 @@ type GroupStep =
   | "add"
   | "edit-reward"
   | "edit-confirmers"
+  | "cancel-promises"
   | "propose-return";
 
 /**
@@ -158,6 +161,8 @@ export function GroupDialogs({
       );
     });
   const confirmerEdit = selectConfirmerEdit(group.children, { unsent });
+  const cancelable = group.children.filter(isCancelableCommitment);
+  const canCancelPromises = cancelable.length > 0;
   const cycle = pool.cycles.find((row) => row.cycleId === first.cycleId);
   const dueMs = Number(first.dueDate ?? 0n) * 1000;
   const template =
@@ -214,8 +219,10 @@ export function GroupDialogs({
         onSeedMore={() => setStep("seed-more")}
         onEditReward={() => setStep("edit-reward")}
         canEditConfirmers={confirmerEdit.open}
+        canCancelPromises={canCancelPromises}
         isOnline={pool.isOnline}
         onEditConfirmers={() => setStep("edit-confirmers")}
+        onCancelPromises={() => setStep("cancel-promises")}
         actFor={vouchers ? optionalReturn : undefined}
       />
       {vouchers ? (
@@ -334,6 +341,39 @@ export function GroupDialogs({
           mixed={!confirmerRulesAgree(confirmerEdit.targets)}
           direction={first.direction}
           taken={group.counts.inProgress + group.counts.kept}
+        />
+      ) : null}
+      {shown === "cancel-promises" ? (
+        <CancelPromisesDialog
+          open
+          onClose={() => setStep("inspect")}
+          onCancelled={(count) =>
+            done(
+              formatMessage(
+                {
+                  id: "hub.garden.pool.cancelMany.toast",
+                  defaultMessage:
+                    "{count, plural, one {# promise canceled} other {# promises canceled}}",
+                },
+                { count }
+              )
+            )
+          }
+          chainId={chainId}
+          garden={garden}
+          isProtocol={isProtocol}
+          record={title}
+          options={cancelable.map((commitment) => ({
+            commitment,
+            title:
+              (commitment.metadataCID && pool.titles.get(commitment.metadataCID.trim())?.title) ||
+              title ||
+              formatMessage(
+                { id: "hub.garden.pool.row.untitled", defaultMessage: "Promise {id}" },
+                { id: commitment.commitmentId.toString() }
+              ),
+          }))}
+          defaultSelectAvailable
         />
       ) : null}
     </>

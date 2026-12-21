@@ -19,6 +19,7 @@ import { describe, expect, it } from "vitest";
  */
 
 const ADMIN_SRC = join(__dirname, "..", "..");
+const SHARED_TOAST_SRC = join(ADMIN_SRC, "..", "..", "shared", "src", "components", "Toast");
 const THEME_SHEETS = [
   join(ADMIN_SRC, "index.css"),
   join(ADMIN_SRC, "..", "..", "shared", "src", "styles", "theme.css"),
@@ -65,9 +66,12 @@ function collectSourceFiles(dir: string): string[] {
 }
 
 describe("inline color aliases", () => {
-  it("reads every inline color in admin code from a source the build declares", () => {
+  it("reads every inline color in admin and shared toast code from a source the build declares", () => {
     const aliasReads: string[] = [];
-    for (const file of collectSourceFiles(ADMIN_SRC)) {
+    for (const file of [
+      ...collectSourceFiles(ADMIN_SRC),
+      ...collectSourceFiles(SHARED_TOAST_SRC),
+    ]) {
       readFileSync(file, "utf-8")
         .split("\n")
         .forEach((line, index) => {

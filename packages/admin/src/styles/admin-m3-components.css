@@ -9,14 +9,6 @@
  * admin-m3-overrides.css (Step 5).
  * ============================================================================ */
 
-/* Toast / Snackbar (react-hot-toast) — M3 inverse surface */
-.admin-m3 [data-hot-toast] > div {
-  background: rgb(var(--m3-inverse-surface)) !important;
-  color: rgb(var(--m3-inverse-on-surface)) !important;
-  border-radius: var(--m3-shape-xs) !important;
-  box-shadow: var(--m3-elevation-2) !important;
-}
-
 /* Date Picker (react-day-picker) — M3 surface + shape */
 .admin-m3 .rdp {
   border-radius: var(--m3-shape-lg);

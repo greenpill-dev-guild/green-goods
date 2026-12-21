@@ -285,6 +285,7 @@ export function GardenWorkspaceContent({ workspace }: GardenWorkspaceContentProp
           garden={{ id: workspace.garden.id as Address, name: workspace.garden.name }}
           chainId={workspace.garden.chainId}
           canManage={workspace.canManage}
+          overlayOpen={Boolean(workspace.poolCommitmentId || workspace.poolSeedOpen)}
         />
       ) : null}
 

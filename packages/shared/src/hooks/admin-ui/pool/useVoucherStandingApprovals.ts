@@ -27,8 +27,9 @@ export function useVoucherStandingApprovals(input: {
   chainId: number;
   garden: Address;
   asks: readonly VoucherAsk[];
+  paused?: boolean;
 }): StandingApprovalLookup {
-  const { chainId, garden, asks } = input;
+  const { chainId, garden, asks, paused = false } = input;
   const readable = useMemo(
     () =>
       asks.filter((ask) => ask.setup?.setupId !== undefined && ask.issuer.kind === "collective"),
@@ -42,8 +43,11 @@ export function useVoucherStandingApprovals(input: {
         ask.setup?.setupId ?? "",
       ] as const,
       queryFn: () => readVoucherStandingApproval({ chainId, garden }, ask),
+      enabled: !paused,
       staleTime: 15_000,
-      refetchInterval: 30_000,
+      refetchInterval: paused ? false : 30_000,
+      refetchOnWindowFocus: paused ? false : undefined,
+      refetchOnReconnect: paused ? false : undefined,
       retry: false,
     })),
     combine: (results) =>

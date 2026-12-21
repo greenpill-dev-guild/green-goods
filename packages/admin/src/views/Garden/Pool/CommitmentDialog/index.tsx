@@ -52,13 +52,10 @@ export interface CommitmentDialogPanelProps {
   garden: Address;
   commitmentId: string;
   tone: "garden" | "review" | "community";
-  /**
-   * Open the seeding wizard on this commitment's answers. Only a surface that
-   * has a seeding wizard passes it, and only the pool's stewards are offered it.
-   */
+  /** Open the seeding wizard on this commitment's answers (pool stewards only). */
   onSeedAnother?: (commitmentId: string) => void;
-  /** Open at the waiting list, as a Review Promises row does (PRD-1025 D4). */
   focus?: "waiting";
+  onBackToList?: () => void;
 }
 
 /**
@@ -86,6 +83,7 @@ function CommitmentRecord({
   tone,
   onSeedAnother,
   focus,
+  onBackToList,
 }: Omit<CommitmentDialogPanelProps, "commitmentId"> & { commitmentId: bigint }) {
   const { formatMessage } = useIntl();
   const dialog = useCommitmentDialogController({ chainId, garden, commitmentId });
@@ -188,6 +186,7 @@ function CommitmentRecord({
         isDue={dialog.isDue}
         fallbackPath={fallbackPath}
         stage={stage}
+        onBackToList={onBackToList}
       />
 
       <CommitmentAlerts

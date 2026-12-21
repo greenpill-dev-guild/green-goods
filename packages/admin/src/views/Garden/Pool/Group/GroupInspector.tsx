@@ -30,6 +30,8 @@ export interface GroupInspectorProps {
   canEditReward: boolean;
   /** Some copy is still untaken, so its confirmers can change. */
   canEditConfirmers?: boolean;
+  /** Some copy can still be canceled by a steward. */
+  canCancelPromises?: boolean;
   /** Edits are sent right away, never queued, so they wait for a connection. */
   isOnline?: boolean;
   /** Rewarded templates cannot be copied while settlement is deferred. */
@@ -42,6 +44,7 @@ export interface GroupInspectorProps {
   onSeedMore: () => void;
   onEditReward: () => void;
   onEditConfirmers?: () => void;
+  onCancelPromises?: () => void;
   /** An act a taken copy offers beside its row (`GroupPeopleList`). */
   actFor?: (commitment: CommitmentReadModel) => ReactNode;
 }
@@ -68,6 +71,7 @@ export function GroupInspector({
   rewarded,
   canEditReward,
   canEditConfirmers = false,
+  canCancelPromises = false,
   isOnline = true,
   canSeedMore = true,
   events,
@@ -76,6 +80,7 @@ export function GroupInspector({
   onSeedMore,
   onEditReward,
   onEditConfirmers,
+  onCancelPromises,
   actFor,
 }: GroupInspectorProps) {
   const intl = useIntl();
@@ -188,6 +193,18 @@ export function GroupInspector({
               }),
               icon: <RiSeedlingLine className="h-[18px] w-[18px]" aria-hidden="true" />,
               onClick: onSeedMore,
+            },
+          ]
+        : []),
+      ...(canCancelPromises && onCancelPromises
+        ? [
+            {
+              label: formatMessage({
+                id: "hub.garden.pool.cancelMany.action",
+                defaultMessage: "Cancel Promises…",
+              }),
+              onClick: onCancelPromises,
+              disabled: !isOnline,
             },
           ]
         : []),

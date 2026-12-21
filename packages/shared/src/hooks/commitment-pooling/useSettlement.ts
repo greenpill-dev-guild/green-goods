@@ -173,8 +173,10 @@ export function useSettlementMutation(options: { chainId?: number } = {}) {
       // nothing has run yet, and the caller must not read it as a confirmed step.
       return result;
     }),
-    onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: commitmentPoolingKeys.all(chainId) });
+    onSuccess: () => {
+      // Trigger cache invalidation without blocking mutateAsync() so confirmation dialogs
+      // dismiss immediately once the transaction confirms rather than waiting for broad refetches.
+      void queryClient.invalidateQueries({ queryKey: commitmentPoolingKeys.all(chainId) });
       scheduleReadback();
     },
     onError: (error, input) => {

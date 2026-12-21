@@ -244,9 +244,12 @@ export const adminRoutes = {
   gardenSettings(context?: AdminGardenRouteContext) {
     return this.gardenHealth({ ...context, item: EDIT_GARDEN_ROUTE_ITEM });
   },
-  /** The steward's pool console (uiux-spec §6.2). */
-  gardenPool(context?: AdminGardenRouteContext) {
-    return this.gardenMode("pool", context);
+  /** The steward's pool console (uiux-spec §6.2); `group` reopens one group's promise list. */
+  gardenPool(context?: AdminGardenRouteContext, options?: { group?: string }) {
+    return buildAdminHref("/garden/pool", {
+      ...buildGardenContextSearch(context),
+      group: options?.group,
+    });
   },
   /** The seeding console, a route-backed dialog over the pool tab (§6.3). */
   /** The seeding wizard; `from` names a commitment in the pool to start it from. */
@@ -263,11 +266,12 @@ export const adminRoutes = {
   gardenPoolCommitment(
     commitmentId: string,
     context?: AdminGardenRouteContext,
-    options?: { focus?: "waiting" }
+    options?: { focus?: "waiting"; group?: string }
   ) {
     return buildAdminHref(`/garden/pool/${encodeSegment(commitmentId)}`, {
       ...buildGardenContextSearch(context),
       focus: options?.focus,
+      group: options?.group,
     });
   },
   gardenCreate() {

@@ -29,12 +29,12 @@ import { isPoolSteward } from "../../modules/commitment-pooling/steward-selector
 import type { Address } from "../../types/domain";
 import { useGardenRoles } from "../roles/useGardenRoles";
 import { useCommitmentPoolingAvailability } from "./useCommitmentPoolingAvailability";
-import { reviewRefreshOptions } from "./review-refresh";
+import { type ReviewRefreshMode, reviewRefreshOptions } from "./review-refresh";
 
 export function useCommitmentPools(
   input: { chainId: number; garden?: Address },
   /** A caller that needs the pools only some of the time gates here; the key stays the same. */
-  options: { enabled?: boolean; refreshWhileOpen?: boolean } = {}
+  options: { enabled?: boolean; refreshWhileOpen?: ReviewRefreshMode } = {}
 ) {
   const availability = useCommitmentPoolingAvailability(input);
   const query = useQuery({
@@ -42,7 +42,7 @@ export function useCommitmentPools(
     queryFn: () => getCommitmentPools(input.chainId, input.garden),
     enabled: availability.status === "available" && options.enabled !== false,
     staleTime: STALE_TIME_MEDIUM,
-    ...reviewRefreshOptions(options.refreshWhileOpen === true),
+    ...reviewRefreshOptions(options.refreshWhileOpen ?? false),
   });
   return {
     ...query,
@@ -78,7 +78,7 @@ export function useCommitmentCycles(
     state?: string;
   },
   /** A caller that may not know the pool yet gates here; the key stays the same. */
-  options: { enabled?: boolean; refreshWhileOpen?: boolean } = {}
+  options: { enabled?: boolean; refreshWhileOpen?: ReviewRefreshMode } = {}
 ) {
   const availability = useCommitmentPoolingAvailability(input);
   const filters = { cycleType: input.cycleType, state: input.state };
@@ -87,7 +87,7 @@ export function useCommitmentCycles(
     queryFn: () => getCommitmentCycles(input),
     enabled: availability.status === "available" && options.enabled !== false,
     staleTime: STALE_TIME_MEDIUM,
-    ...reviewRefreshOptions(options.refreshWhileOpen === true),
+    ...reviewRefreshOptions(options.refreshWhileOpen ?? false),
   });
   return { ...query, cycles: query.data ?? [], availability };
 }
@@ -123,7 +123,7 @@ export function useCommitments(
    * filter is simply dropped and every commitment on the chain comes back.
    * `options` stays out of the query key so gating never fragments the cache.
    */
-  options: { enabled?: boolean; refreshWhileOpen?: boolean } = {}
+  options: { enabled?: boolean; refreshWhileOpen?: ReviewRefreshMode } = {}
 ) {
   const availability = useCommitmentPoolingAvailability(input);
   const query = useQuery({
@@ -131,7 +131,7 @@ export function useCommitments(
     queryFn: () => getCommitments(input),
     enabled: availability.status === "available" && options.enabled !== false,
     staleTime: STALE_TIME_MEDIUM,
-    ...reviewRefreshOptions(options.refreshWhileOpen === true),
+    ...reviewRefreshOptions(options.refreshWhileOpen ?? false),
   });
   return { ...query, commitments: query.data ?? [], availability };
 }
