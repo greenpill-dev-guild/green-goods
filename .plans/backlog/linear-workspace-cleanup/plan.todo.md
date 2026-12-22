@@ -114,15 +114,21 @@ The hub moved into a Claude worktree on December 21 so the checks can run. The C
 
 ## Open items for the maintainer
 
-- MAR-19: the install video is attached and the issue is In Review. Its on-screen text never says to keep the passkey saved, which the issue requires; the narration was not checked. Confirm it from the audio, or record a short addition, before closing.
-- Give MAR-20 and MAR-30, the High demo-video preparation in v2.2.0, an owner or a lower priority.
-- Name a lead for Guardian, or leave it parked.
-- Name owners for PRD-1768 and PRD-1759 at release kickoff.
-- Remove the retired `ai › claude` label from older Growth and Marketing issues.
+- Name owners for PRD-1768 and PRD-1759 now that v2.2.0 has started.
 - The Due & Overdue description says "next month", but its filter shows overdue issues only.
 - Many older bodies link to the former `greenpill-dev-guild` workspace address. Whether those links redirect is unverified, so they were only fixed where a record was already being edited.
+- Rerun the PostHog rows in the three registers on December 31 and confirm the drafts.
 
-Resolved after the report: GROW-48 is Done with the November 25 call recorded. RESR-104 records that catalog listing is not needed for now, and its date is cleared. MAR-49 is Done with the install video attached. No issue is overdue.
+Resolved after the report, all on 21 December:
+
+- GROW-48 is Done with the November 25 call recorded. RESR-104 records that catalog listing is not needed for now, and its date is cleared.
+- MAR-49 and MAR-19 are Done with the install video attached. MAR-20 and MAR-30 are assigned to the maintainer. No issue is overdue.
+- The retired `ai › claude` label is gone from every open issue.
+- Guardian has the maintainer as lead.
+- v2.2.0 QA & Release is In Progress from 21 December, so it is again the default project for unowned Product issues.
+- Certified and Ma Earth starts after v2.2.0 stabilization and Green Goods v3, and RESR-69 stays the first step.
+- The Product Health, Funding and Season Two registers in Linear carry draft readings for the December 31 checkpoint. The figures stay in Linear.
+- A separate session now owns the streamlining of initiatives and projects, with its own decision batches.
 
 ## Maintenance cadence
 
