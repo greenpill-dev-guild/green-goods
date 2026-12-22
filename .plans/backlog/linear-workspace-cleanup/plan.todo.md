@@ -104,7 +104,7 @@ The hub moved into a Claude worktree on December 21 so the checks can run. The C
 | Open issues | 375 | 372 |
 | In Progress or In Review | 66 | 48 |
 | Started with no assignee | 4 | 0 |
-| Overdue | 38 | 2, both awaiting an answer (GROW-48, RESR-104) |
+| Overdue | 38 | 0 |
 | Open Urgent or High | 89 | 75 |
 | Urgent or High with no assignee | 34 | 22. Thirteen Certified issues wait on its start gate, five sit in the v2.2.0 reserve and two in phase 05. MAR-20 and MAR-30 have no gate. |
 | Open projects | 23 | 21, after v2.1.0 and Ontology Alignment closed |
@@ -114,15 +114,15 @@ The hub moved into a Claude worktree on December 21 so the checks can run. The C
 
 ## Open items for the maintainer
 
-- GROW-48: confirm whether the Hypercerts call happened.
-- MAR-49: review the install video.
-- RESR-104: decide whether to clear its November 6 date.
+- MAR-19: the install video is attached and the issue is In Review. Its on-screen text never says to keep the passkey saved, which the issue requires; the narration was not checked. Confirm it from the audio, or record a short addition, before closing.
 - Give MAR-20 and MAR-30, the High demo-video preparation in v2.2.0, an owner or a lower priority.
 - Name a lead for Guardian, or leave it parked.
 - Name owners for PRD-1768 and PRD-1759 at release kickoff.
 - Remove the retired `ai › claude` label from older Growth and Marketing issues.
 - The Due & Overdue description says "next month", but its filter shows overdue issues only.
 - Many older bodies link to the former `greenpill-dev-guild` workspace address. Whether those links redirect is unverified, so they were only fixed where a record was already being edited.
+
+Resolved after the report: GROW-48 is Done with the November 25 call recorded. RESR-104 records that catalog listing is not needed for now, and its date is cleared. MAR-49 is Done with the install video attached. No issue is overdue.
 
 ## Maintenance cadence
 
