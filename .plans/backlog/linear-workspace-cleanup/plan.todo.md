@@ -77,7 +77,7 @@ The hub moved into a Claude worktree on December 21 so the checks can run. The C
   - Initiatives: Sustainability targets January 31, 2027. Impact Methodologies targets February 28, 2027, and Community Evidence Mesh follows that checkpoint. Season Two commits Muizenberg alongside Tech and Sun, with Brazil conditional.
   - The Product Health, Funding and Season Two registers each carry a draft December 31 reading from Linear records, marked as draft until the maintainer confirms it.
 - [x] PRD-978 closed as Done after the maintainer confirmed June was accepted. v2.1.0 is Completed with no open issues, and Product Health and its register say so. With v2.2.0 still Planned, no release project is started, so new unowned Product issues stay unprojected until it starts.
-- [ ] Held for an answer: re-date or park the Safe proposal chain (RESR-78, GROW-56, GROW-44).
+- [x] The Safe proposal chain (RESR-78, GROW-56, GROW-44) waited for an answer; the maintainer chose to park it the same day (see below).
 - [x] Batch 2 presented December 21: a proposed disposition for all 36 overdue issues, the stalled demo-video records, one customer attribution candidate and five view changes. Most overdue dates were internal checkpoints set on November 2 that lapsed without an update, not external deadlines.
 - [x] Apply the accepted Batch 2 decisions and verify them. The maintainer accepted all of Batch 2 on December 21. Overdue issues fell from 36 to 5, and v2.2.0 still has its 27 phase issues and 115 open records.
   - Closed or settled: COM-55 is Done. MAR-57 is assigned with a January 15 date for the PDF. GROW-93 is parked until ProPGF reopens. RESR-104 left Triage for Backlog.
@@ -87,7 +87,7 @@ The hub moved into a Claude worktree on December 21 so the checks can run. The C
   - The need on PRD-1477 is attached to Tech and Sun after the maintainer confirmed it. Its body still reads "Customer: unresolved", because rewriting the body would replace the screenshot's signed link.
   - Views: Due & Overdue now drops duplicates, and Funding Pipeline drops finished work. New shared views: [Release blockers](https://linear.app/green-goods/view/2d3a424a-846c-4471-ab7e-79bb2bab68f5), [Awaiting verification](https://linear.app/green-goods/view/1ed17472-0083-4c65-83b1-0cef59b97775) and [Stalled](https://linear.app/green-goods/view/ab01b912-2d01-48d5-8dea-140238175f5f). Editorial updates reset the last-updated time, so Stalled under-counts until early January.
 - [x] Safe proposal chain parked on the maintainer's decision. RESR-78, GROW-56 and GROW-44 are in Backlog with no date, each with a note on how to restart, and their blocking links are kept.
-- [ ] Still open: GROW-48 (whether the Hypercerts call happened), MAR-49 (review the install video), RESR-104's November 6 date, and the retired `ai › claude` label on older Growth and Marketing issues.
+- [x] The four follow-ups left after Batch 2 were settled the same day: GROW-48 (the Hypercerts call happened), MAR-49 (the install video is attached), RESR-104's November 6 date (cleared) and the retired `ai › claude` label (removed from open issues). Details are under "Resolved after the report".
 - [x] Urgent and High reviewed: 87 open, 57 of them outside v2.2.0. The In Review ones sit in the Awaiting verification view. The gaps cluster in four places: unstarted Certified work marked ready, WhatsApp work that follows the Telegram pilot, Telegram pilot gates with no owner, and parked Growth items still marked High. PRD-1240's plan link pointed at a deleted research branch and now points at the hub on `develop`.
 - [x] Batch 3 accepted and applied on December 21, and every record read back.
   - Certified: PRD-1240 and its twelve checkpoint issues are back in Backlog at High. The project records its start gate: RESR-69 plus partner confirmation.
@@ -151,8 +151,8 @@ Batch 1 on December 21 carries the rows below forward with fresh evidence.
 | Customers | A missing need or shared domain does not establish duplication. Review historical links to canceled work separately. | Retain distinct records and protect uncertain attribution. No merge proposed. |
 | Outcome dates | [Sustainability](https://linear.app/green-goods/initiative/sustainability-and-monetization-f1f24d02f585) has a November 25 checkpoint. [Impact Methodologies](https://linear.app/green-goods/initiative/impact-methodologies-and-evaluator-flywheel-5aad3b711408) has a December 18 definition review. | Verify the decisions and dated evidence with the owner. Leave targets and strategy unchanged. |
 
-## Stage two · Awaiting review
+## Stage two · Joint review
 
-- [ ] Present one decision per candidate with a link, evidence, consequence and recommended disposition. Keep the original if a decision is deferred.
-- [ ] Recheck approved records for intervening changes. Apply only the accepted decisions. Verify outstanding descendants, dependencies, attribution and release scope again.
-- [ ] Review new intake daily, stalled work weekly, outcome registers monthly and strategy quarterly within existing team rituals. New automations require separate authorization.
+- [x] Present one decision per candidate with a link, evidence, consequence and recommended disposition. Keep the original if a decision is deferred. Done in three batches on December 21.
+- [x] Recheck approved records for intervening changes. Apply only the accepted decisions. Verify outstanding descendants, dependencies, attribution and release scope again. Done on December 21; the v2.2.0 phase scope was checked after each batch.
+- Ongoing, not a one-time step: review new intake daily, stalled work weekly, outcome registers monthly and strategy quarterly within existing team rituals. New automations require separate authorization. See the maintenance cadence above.
