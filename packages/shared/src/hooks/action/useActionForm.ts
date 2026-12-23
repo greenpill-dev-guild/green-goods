@@ -95,6 +95,7 @@ export const createActionSchema = z
           description: z.string(),
           feedbackPlaceholder: z.string(),
           inputs: z.array(instructionInputSchema),
+          quickLog: z.boolean().optional(),
         }),
         review: z.object({
           title: z.string(),

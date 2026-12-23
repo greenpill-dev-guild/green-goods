@@ -45,12 +45,27 @@ vi.mock("@green-goods/contracts/deployments/42161-reward-safes.json", () => {
         // A signer hat that isn't a positive whole number.
         entry(10, twin("0", "1"), twin("0", "2"), twin("0", "3"), "0"),
         entry(11, twin("0", "4"), twin("0", "5"), twin("0", "6"), "-1"),
+        // A garden whose retired Safe is still named as its current one.
+        entry(13, twin("2", "4"), twin("2", "5"), twin("2", "6")),
+      ],
+      retired: [
+        // Two Safes garden 1 used before, oldest first.
+        entry(1, digits("1"), twin("1", "6"), twin("1", "7")),
+        entry(1, digits("1"), twin("1", "8"), twin("1", "9")),
+        // Filed under garden 1 with another garden's steward hat.
+        entry(1, digits("1"), twin("3", "6"), twin("3", "7"), "7"),
+        entry(13, twin("2", "4"), twin("2", "5"), twin("2", "7")),
+        // A retired garden that is another entry's Safe.
+        entry(14, twin("1", "2"), twin("2", "8"), twin("2", "9")),
+        null,
       ],
     },
   };
 });
 
-const { getGardenRewardSafe } = await import("../../utils/blockchain/contracts");
+const { getGardenRetiredRewardSafes, getGardenRewardSafe } = await import(
+  "../../utils/blockchain/contracts"
+);
 
 describe("a garden's reward Safe, read from the chain's record", () => {
   it("names the recorded Safe, gate and steward hat, and nothing on another chain", () => {
@@ -86,5 +101,22 @@ describe("a garden's reward Safe, read from the chain's record", () => {
     ] as const) {
       expect(getGardenRewardSafe(42161, garden as `0x${string}`)).toBeNull();
     }
+  });
+
+  it("lists the Safes a garden used before, beside its one current Safe", () => {
+    expect(getGardenRewardSafe(42161, at("1"))?.safe).toBe(pair("1", "2"));
+    expect(getGardenRetiredRewardSafes(42161, at("1"))).toEqual([
+      { safe: pair("1", "6"), gate: pair("1", "7"), signerHat: BigInt(HAT) },
+      { safe: pair("1", "8"), gate: pair("1", "9"), signerHat: BigInt(HAT) },
+    ]);
+    expect(getGardenRetiredRewardSafes(42161, at("2"))).toEqual([]);
+    expect(getGardenRetiredRewardSafes(42161, null)).toEqual([]);
+    expect(getGardenRetiredRewardSafes(42220, at("1"))).toEqual([]);
+  });
+
+  it("reads neither row when a retired Safe is also named current, nor a retired garden that is a Safe or another hat", () => {
+    expect(getGardenRewardSafe(42161, pair("2", "4"))).toBeNull();
+    expect(getGardenRetiredRewardSafes(42161, pair("2", "4"))).toEqual([]);
+    expect(getGardenRetiredRewardSafes(42161, pair("1", "2"))).toEqual([]);
   });
 });

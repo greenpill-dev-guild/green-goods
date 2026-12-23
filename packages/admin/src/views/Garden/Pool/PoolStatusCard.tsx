@@ -1,6 +1,8 @@
 import {
   REWARD_SAFE_TOP_UP_CHAIN_ID,
+  type RetiredRewardSafeBalances,
   type RewardSafeBalanceState,
+  useRetiredRewardSafeBalances,
   useRewardSafeBalance,
 } from "@green-goods/shared/commitment-pooling";
 import { Alert } from "@green-goods/shared/components/Alert";
@@ -10,6 +12,7 @@ import { StatusBadge } from "@green-goods/shared/components/StatusBadge";
 import type { PoolConsoleController } from "@green-goods/shared/hooks/admin-ui/pool/controller.types";
 import { useGoodDollarPrice } from "@green-goods/shared/hooks/blockchain/useGoodDollarPrice";
 import { goodDollarWeiToUsdCents } from "@green-goods/shared/modules/wallet/good-dollar-price";
+import type { Address } from "@green-goods/shared/types/domain";
 import { RiAlertLine, RiCheckLine, RiInformationLine } from "@remixicon/react";
 import { type RefObject, useRef, useState } from "react";
 import { useIntl } from "react-intl";
@@ -19,6 +22,7 @@ import type { PoolWriteTarget } from "./PoolTarget";
 import { formatGdollar, fundingStateMessage, fundingStateVariant } from "./poolFundingPresentation";
 import { formatUsdSummary, poolStatusChip } from "./poolPresentation";
 import { formatUsdcAmount } from "./rewardSafeTopUpPresentation";
+import { RewardSafeMoveModal } from "./RewardSafeMoveDialog";
 import { RewardSafeTopUpDialog, RewardSafeTopUpModal } from "./RewardSafeTopUpDialog";
 
 export interface PoolStatusCardProps {
@@ -36,6 +40,8 @@ export interface PoolStatusCardProps {
   target?: PoolWriteTarget;
   /** Optional override for tests and stories that supply a reward Safe balance without RPC reads. */
   rewardSafe?: RewardSafeBalanceState;
+  /** Optional override, as `rewardSafe`, for the garden's earlier reward Safes. */
+  earlierRewardSafes?: RetiredRewardSafeBalances;
 }
 
 /**
@@ -59,12 +65,14 @@ export function PoolStatusCard({
   protocolContext = false,
   target,
   rewardSafe: externalRewardSafe,
+  earlierRewardSafes: externalEarlierRewardSafes,
 }: PoolStatusCardProps) {
   const intl = useIntl();
   const { formatMessage, locale } = intl;
   const price = useGoodDollarPrice();
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [topUpOpen, setTopUpOpen] = useState(false);
+  const [moveSafe, setMoveSafe] = useState<Address | null>(null);
   const internalDetailsButtonRef = useRef<HTMLButtonElement>(null);
   const detailsButtonRef = externalDetailsButtonRef ?? internalDetailsButtonRef;
   const topUpButtonRef = useRef<HTMLButtonElement>(null);
@@ -79,6 +87,12 @@ export function PoolStatusCard({
     enabled: showRewardSafe && !externalRewardSafe,
   });
   const rewardSafe = externalRewardSafe ?? liveRewardSafe;
+  const liveEarlierRewardSafes = useRetiredRewardSafeBalances({
+    chainId: pool.chainId,
+    garden: pool.garden,
+    enabled: showRewardSafe && !externalRewardSafe && !externalEarlierRewardSafes,
+  });
+  const earlierRewardSafes = externalEarlierRewardSafes ?? liveEarlierRewardSafes;
   const rewardSafeText = !rewardSafe.target
     ? formatMessage({
         id: "hub.garden.pool.topUp.notRegistered",
@@ -364,6 +378,23 @@ export function PoolStatusCard({
           onOpenFundingDetails={onOpenFundingDetails ?? (() => undefined)}
           rewardSafe={showRewardSafe ? rewardSafe : undefined}
           onTopUp={showRewardSafe ? () => setTopUpOpen(true) : undefined}
+          earlierRewardSafes={showRewardSafe ? earlierRewardSafes : undefined}
+          onMoveEarlierRewardSafe={showRewardSafe ? setMoveSafe : undefined}
+        />
+      ) : null}
+
+      {moveSafe && showRewardSafe ? (
+        <RewardSafeMoveModal
+          open
+          onOpenChange={(open) => {
+            if (!open) setMoveSafe(null);
+          }}
+          chainId={pool.chainId}
+          garden={pool.garden}
+          safe={moveSafe}
+          target={target}
+          tone={protocolContext ? "community" : "garden"}
+          returnFocusRef={detailsButtonRef}
         />
       ) : null}
 

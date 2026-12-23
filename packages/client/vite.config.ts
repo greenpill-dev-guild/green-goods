@@ -32,6 +32,7 @@ import { APP_ROUTES, createPwaRoutingConfig } from "./src/config/pwaRouting";
 import { createChainImportsPlugin } from "./vite/chain-imports";
 import { createIconLeaves } from "./vite/icon-leaves";
 import { createPwaShellAssetsPlugin } from "./vite/pwa-shell";
+import { createPwaStartupChunkGroup } from "./vite/pwa-startup-chunks";
 import { createPublicSocialPreviewPlugin } from "./vite/social-preview";
 import { createBootHeroCopyPlugin } from "./vite/boot-hero-copy";
 import { createPublicLocalesPlugin } from "./vite/public-locales";
@@ -205,6 +206,30 @@ export default defineConfig(async ({ command, mode }): Promise<UserConfig> => {
 
   const tunnelHmr = resolveTunnelHmrConfig(rootDir);
   const iconLeaves = createIconLeaves(CLIENT_STARTUP_ROOTS.map((path) => resolve(__dirname, path)));
+  const pwaStartupChunkGroup = createPwaStartupChunkGroup({
+    runtimeRoots: [
+      "src/routes/PwaRuntime.tsx",
+      "src/routes/WalletRuntimeProviders.tsx",
+      "src/routes/SessionGate.tsx",
+    ].map((path) => resolve(__dirname, path)),
+    signedInRoots: ["src/routes/AppShell.tsx", "src/views/Home/index.tsx"].map((path) =>
+      resolve(__dirname, path)
+    ),
+    signedOutRoots: ["src/views/Login/index.tsx"].map((path) => resolve(__dirname, path)),
+    excludedEntryRoots: [
+      "src/main.tsx",
+      "src/bootstrapPublic.tsx",
+      "src/bootstrapPwa.tsx",
+      "src/routes/Root.tsx",
+      "src/routes/PublicShell.tsx",
+      "src/config/routes.tsx",
+      "src/config/publicStartup.ts",
+      "src/components/Navigation/FocusedSiteHeader.tsx",
+      "src/components/Public/PublicWalletRuntimeProviders.tsx",
+      "../shared/src/modules/app/service-worker-registration.ts",
+      "../shared/src/modules/app/posthog-browser.ts",
+    ].map((path) => resolve(__dirname, path)),
+  });
 
   const plugins = [
     posthogSourceMaps,
@@ -452,6 +477,9 @@ export default defineConfig(async ({ command, mode }): Promise<UserConfig> => {
               // One module per icon (vite/icon-leaves.ts); the startup screens' icons share a chunk.
               iconLeaves.startupChunkGroup,
               { name: "vendor-posthog", test: CLIENT_POSTHOG_MODULES, priority: 10 },
+              // First-party modules loaded unconditionally on installed startup share two chunks
+              // instead of scattering into hundreds of tiny files (vite/pwa-startup-chunks.ts).
+              pwaStartupChunkGroup,
             ],
           },
           strictExecutionOrder: true,
@@ -546,7 +574,7 @@ export default defineConfig(async ({ command, mode }): Promise<UserConfig> => {
         "@green-goods/shared > @hypercerts-org/marketplace-sdk",
         "@green-goods/shared > @hypercerts-org/sdk",
         "@green-goods/shared > @openfort/openfort-js",
-        "@green-goods/shared > @reown/appkit/core",
+        "@green-goods/shared > @reown/appkit",
         "@green-goods/shared > @reown/appkit-adapter-wagmi",
         "@green-goods/shared > @reown/appkit-controllers",
         "@green-goods/shared > @radix-ui/react-popover",
@@ -571,7 +599,7 @@ export default defineConfig(async ({ command, mode }): Promise<UserConfig> => {
         "idb-keyval",
         "multiformats/cid",
         "@green-goods/shared > permissionless",
-        "@green-goods/shared > qrcode.react",
+        "qrcode.react",
         "@green-goods/shared > permissionless/accounts",
         "@green-goods/shared > permissionless/clients/passkeyServer",
         "@green-goods/shared > permissionless/clients/pimlico",

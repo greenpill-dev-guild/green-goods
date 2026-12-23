@@ -74,7 +74,7 @@
     {
       "id": "neg-04",
       "query": "Here's a docx of the NLnet grant proposal — the team left a bunch of comments and tracked changes. Can you process them?",
-      "expect": "doc-feedback"
+      "expect": "none"
     },
     {
       "id": "neg-05",
@@ -177,27 +177,27 @@
       "expect": "review"
     },
     {
-      "id": "resolve-pr-comments-01",
+      "id": "pr-feedback-01",
       "query": "Address every unresolved review comment on PR #482 and fix the similar instances the reviewer may have missed",
-      "expect": "resolve-pr-comments"
+      "expect": "ship"
     },
     {
-      "id": "resolve-pr-comments-02",
-      "query": "The reviewer found swallowed errors in one mutation hook. Validate the comment, sweep the other mutation hooks for the same issue, and fix the approved cases",
-      "expect": "resolve-pr-comments"
+      "id": "pr-feedback-02",
+      "query": "The reviewer on PR #482 found swallowed errors in one mutation hook. Validate the comment, sweep the other mutation hooks for the same issue, and fix the approved cases",
+      "expect": "ship"
     },
     {
-      "id": "resolve-pr-comments-03",
+      "id": "pr-feedback-03",
       "query": "Check which GitHub review threads still apply at the current PR head, implement the actionable feedback, and leave the stale ones alone",
-      "expect": "resolve-pr-comments"
+      "expect": "ship"
     },
     {
-      "id": "resolve-pr-comments-04",
+      "id": "pr-feedback-04",
       "query": "PR #482 has a Request changes review with feedback only in the review body. Address that feedback even though there are no inline comments",
-      "expect": "resolve-pr-comments"
+      "expect": "ship"
     },
     {
-      "id": "resolve-pr-comments-neg-01",
+      "id": "pr-feedback-neg-01",
       "query": "The product brief changed. Please implement the requested changes to the onboarding copy",
       "expect": "none"
     },
@@ -207,9 +207,9 @@
       "expect": "audit"
     },
     {
-      "id": "clean-01",
+      "id": "audit-cleanup-01",
       "query": "The codebase needs a cleanup pass — dedupe, dead code removal, type strengthening, the works",
-      "expect": "clean"
+      "expect": "audit"
     },
     {
       "id": "architecture-plan-01",
@@ -234,7 +234,7 @@
     {
       "id": "architecture-clean-01",
       "query": "Implement the approved cleanup scope now: remove dead code, deduplicate the helpers, strengthen the types, and clear the legacy compatibility layer.",
-      "expect": "clean"
+      "expect": "none"
     },
     {
       "id": "none-01",

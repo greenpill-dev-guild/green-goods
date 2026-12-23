@@ -1,6 +1,7 @@
 import type { CommitmentCycleNameMap } from "../../commitment-pooling/useCommitmentCycleNames";
 import type { SettlementActStatus } from "./settlement-controller.types";
 import type { PoolPayouts } from "./usePoolPayouts";
+import type { PoolUsdcPayouts } from "./usePoolUsdcPayouts";
 import type { CommitmentMetadataMap } from "../../commitment-pooling/useCommitmentMetadata";
 import type { CommitmentQueueState } from "../../commitment-pooling/useCommitmentQueueState";
 import type { CommitmentReasonResolution } from "../../commitment-pooling/useCommitmentReason";
@@ -50,6 +51,7 @@ import type {
 import type { UploadPolicyPrompt } from "../../work/useUploadPolicy";
 import type { VoucherStartOutcome } from "../../../modules/commitment-pooling/voucher-start";
 import type { CommitmentWorkDecision } from "../../../modules/commitment-pooling/work-decisions";
+import type { ConfirmationProgress } from "../../../modules/commitment-pooling/confirm-progress";
 import type { VoucherStartProgress } from "./useVoucherStart";
 import type { StandingApprovalLookup } from "./useVoucherStandingApprovals";
 import type { StandingApprovalTerms } from "../../../modules/commitment-pooling/voucher-standing-approval";
@@ -159,6 +161,8 @@ export interface PoolConsoleController {
   funding: PoolFundingControllerView;
   /** Kept promises this garden still owes a G$ payout, and the act that pays them together. */
   payouts: PoolPayouts;
+  /** Kept promises that still owe USDC from the garden's Safe, and the one payment that pays them. */
+  usdcPayouts: PoolUsdcPayouts;
   acts: PoolConsoleActs;
   /** Where an Approve started from this claimant's row stands, here or in the inspector. */
   claimPhase: (commitmentId: bigint, claimant: Address) => TxActPhase;
@@ -208,6 +212,10 @@ export interface VoucherConsoleActs {
 /** What the voucher console reads for a garden's pool, and the issuer's acts on it. */
 export interface VoucherConsoleView {
   snapshot: VoucherConsoleSnapshot;
+  /** True while the first voucher console read is actively fetching, so views do not flash an error. */
+  isLoading?: boolean;
+  /** True when a refresh failed after retries while showing the last observed voucher snapshot. */
+  refreshFailed?: boolean;
   /**
    * The clock acceptance checks read against, in seconds: the chain's time, never before the
    * read's own, ticking past each ask's acceptance deadline while the console stays open.
@@ -244,6 +252,13 @@ export interface ConfirmQueueRow {
 
 export interface ReviewConfirmQueueActs {
   confirm: (row: ConfirmQueueRow) => Promise<string>;
+  /**
+   * Confirms several rows as few signatures as the sender allows: only the rows that
+   * `canConfirmTogether`, one confirmation per promise. Every row of a promise that went out, or
+   * stays queued here, takes that outcome in place; one that didn't go stays waiting. Resolves
+   * with each promise's progress, and never rejects for a send that didn't go.
+   */
+  confirmMany: (rows: readonly ConfirmQueueRow[]) => Promise<ConfirmationProgress[]>;
   notYet: (row: ConfirmQueueRow, reason: string) => Promise<HexString>;
 }
 
@@ -253,7 +268,20 @@ export interface ReviewConfirmQueueController {
   isLoading: boolean;
   isError: boolean;
   isConfirming: boolean;
+  /** Several confirmations are on their way from one press. */
+  isConfirmingSeveral: boolean;
+  /** While they are: which of the signatures they take the wallet is on. */
+  severalProgress: { step: number; total: number } | null;
   isDisputing: boolean;
+  /** Whether a row can go with others: an ordinary or own row still waiting. */
+  canConfirmTogether: (row: ConfirmQueueRow) => boolean;
+  /** How many signatures confirming `count` promises together takes, as this sender sends now. */
+  signaturesFor: (count: number) => number;
+  /**
+   * Whether a pass's bundle itself was refused or past its ceilings, so the next pass asks once
+   * per promise. A promise turned down before anything was asked doesn't count.
+   */
+  bundleWentWrong: (progress: readonly ConfirmationProgress[]) => boolean;
   acts: ReviewConfirmQueueActs;
 }
 

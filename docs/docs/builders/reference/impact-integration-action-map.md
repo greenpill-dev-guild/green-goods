@@ -59,9 +59,9 @@ whose public projection can contain several record types. Work Approval is our f
 trigger, not the only thing the Hypercerts evaluation lexicon can represent. Keep baseline
 assessment, outcome assessment and Work review distinct in GG even when each has an evaluative part.
 
-The [Hypercerts evaluation contract](https://github.com/hypercerts-org/hypercerts-lexicon/blob/v1.5.1/lexicons/org/hypercerts/context/evaluation.json)
+The [Hypercerts evaluation contract](https://github.com/hypercerts-org/hypercerts-lexicon/blob/v2.1.0/lexicons/org/hypercerts/context/evaluation.json)
 allows a versioned subject, named evaluators, summary, supporting measurements and a report.
-The [measurement contract](https://github.com/hypercerts-org/hypercerts-lexicon/blob/v1.5.1/lexicons/org/hypercerts/context/measurement.json)
+The [measurement contract](https://github.com/hypercerts-org/hypercerts-lexicon/blob/v2.1.0/lexicons/org/hypercerts/context/measurement.json)
 represents quantitative observations. This supports a decomposition; it does not require turning
 every assessment into a judgment about performed Work.
 
@@ -101,7 +101,7 @@ reads diagnosis, targets, selected Actions and evidence from the config/metrics 
 for an absent target must not become a reported observed zero. The exporter needs a validated raw
 assessment projection that distinguishes missing, intended, observed and interpreted values.
 
-The [acknowledgment schema](https://github.com/hypercerts-org/hypercerts-lexicon/blob/v1.5.1/lexicons/org/hypercerts/context/acknowledgement.json)
+The [acknowledgment schema](https://github.com/hypercerts-org/hypercerts-lexicon/blob/v2.1.0/lexicons/org/hypercerts/context/acknowledgement.json)
 expresses acceptance/rejection of a record or relationship. It may support an author's response to
 an evaluation or consent to inclusion; it does not replace the evidence-bearing GG Work Approval.
 Likewise GainForest's native evaluator record has its own results/correction contract. Its records
@@ -112,7 +112,7 @@ Before activating assessments, resolve A1 with concrete examples: which initial 
 an evaluation, which evaluator/subject is appropriate, how kind 2 is interpreted, and how baseline
 and delta semantics enter the canonical ontology. D5/D6 also apply to authorship and correction.
 Identify a steward-authored assessment as a review by the garden.
-Hypercerts v1.5.1 has no evaluation `supersedes`/`neg` fields, so another evaluation alone does not
+Hypercerts v2.1.0 has no evaluation `supersedes`/`neg` fields, so another evaluation alone does not
 supersede an old conclusion. Prove the destination's correction display before automation.
 Acceptance covers the observation/interpretation/recommended-work split. Only the interpretation
 becomes an evaluation; Work Approval remains its own review type. It does not resolve the remaining
@@ -158,7 +158,7 @@ states nor invents a payment when the pool/cycle is reconciled.
 ### Certified, Ma Earth and GainForest
 
 The [Hypercerts inventory](https://docs.hypercerts.org/reference/lexicon-inventory) defines
-projects as `org.hypercerts.collection` records with type `project`. Use the candidate v1.5.1
+projects as `org.hypercerts.collection` records with type `project`. Use the candidate v2.1.0
 schemas from the main architecture, with deployed compatibility still gated by D1. "Report"
 below means appropriately typed attachment/content, not a new invented provider collection.
 

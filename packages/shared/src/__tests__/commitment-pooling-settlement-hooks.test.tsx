@@ -37,6 +37,7 @@ const mocks = await vi.hoisted(async () => ({
   senderAvailable: true,
   sender: (await import("./test-utils/transaction-fakes")).createMockTransactionSender(),
   mutationErrorHandler: vi.fn(),
+  createErrorHandler: vi.fn(),
   roles: vi.fn(),
   useReadContract: vi.fn(),
   ownerRead: { data: undefined, isLoading: false, error: null } as Record<string, unknown>,
@@ -94,7 +95,10 @@ vi.mock("../utils/errors/contract-errors", () => ({
 }));
 
 vi.mock("../utils/errors/mutation-error-handler", () => ({
-  createMutationErrorHandler: () => mocks.mutationErrorHandler,
+  createMutationErrorHandler: (config: unknown) => {
+    mocks.createErrorHandler(config);
+    return mocks.mutationErrorHandler;
+  },
 }));
 
 function setAvailable() {
@@ -442,6 +446,16 @@ describe("useSettlementMutation", () => {
         parsedErrorName: "MockContractError",
       },
     });
+  });
+});
+
+describe("useSettlementMutation errors", () => {
+  it("hands its error toast the reader's language", () => {
+    setAvailable();
+    renderHookWithProviders(() => useSettlementMutation({ chainId: 42161 }));
+    expect(mocks.createErrorHandler).toHaveBeenLastCalledWith(
+      expect.objectContaining({ formatMessage: expect.any(Function) })
+    );
   });
 });
 

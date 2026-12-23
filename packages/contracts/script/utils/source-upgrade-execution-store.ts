@@ -15,6 +15,7 @@ import type {
   SourceExecutionJournal,
   SourcePaidAttempt,
 } from "./source-upgrade-execution-types";
+import type { SourceUpgradePlan } from "./source-upgrade-release";
 
 import {
   assertSourceExecutionPath,
@@ -31,6 +32,23 @@ export const SOURCE_EXECUTION_FILES = Object.freeze({
   lock: "42161-source-upgrade-execution.lock.json",
   recoveryLock: "42161-source-upgrade-execution.recovery.lock.json",
 });
+/** Any journal or lock name, shared or per release; no other output may take one. */
+export const SOURCE_EXECUTION_FILE_NAME =
+  /^42161-(?:[a-z0-9][a-z0-9-]*-)?source-upgrade-execution(?:\.lock|\.recovery\.lock)?\.json$/;
+/**
+ * Paused releases share the chain's journal, as they always have. An access-managed release keeps
+ * its own, named by release, so an earlier release's completed journal never blocks or absorbs it.
+ */
+export function sourceExecutionFiles(plan: Pick<SourceUpgradePlan, "kind" | "releaseId">) {
+  if (plan.kind !== "ACCESS_MANAGED_SOURCE_UPGRADE") return SOURCE_EXECUTION_FILES;
+  if (!/^[a-z0-9][a-z0-9-]{0,79}$/.test(plan.releaseId)) throw new Error("Invalid source release id");
+  const base = `42161-${plan.releaseId}-source-upgrade-execution`;
+  return Object.freeze({
+    journal: `${base}.json`,
+    lock: `${base}.lock.json`,
+    recoveryLock: `${base}.recovery.lock.json`,
+  });
+}
 
 type ClaimedBoundary = SourceExecutionClaim & { uncertain?: true };
 type Boundary = Omit<SourceBoundaryInput, keyof SourceExecutionContext | "journal" | "writeJournal">;
@@ -185,10 +203,11 @@ export function createSourceExecutionStore({
 }) {
   validateSourceExecutionEnvelope(context);
   const root = path.resolve(directory);
+  const files = sourceExecutionFiles(context.plan);
   const paths = Object.freeze({
-    journal: releaseJsonPath(root, path.join(root, SOURCE_EXECUTION_FILES.journal)),
-    lock: releaseJsonPath(root, path.join(root, SOURCE_EXECUTION_FILES.lock)),
-    recoveryLock: releaseJsonPath(root, path.join(root, SOURCE_EXECUTION_FILES.recoveryLock)),
+    journal: releaseJsonPath(root, path.join(root, files.journal)),
+    lock: releaseJsonPath(root, path.join(root, files.lock)),
+    recoveryLock: releaseJsonPath(root, path.join(root, files.recoveryLock)),
   });
   const identity = { planHash: voucherDigest(context.plan), envelopeHash: voucherDigest(context.envelope) };
   const assertPaths = () => {

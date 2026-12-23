@@ -4,6 +4,7 @@
  * and relation kinds. Split from types.ts, which keeps the code-backed ontology shapes.
  */
 
+import type { OntologyRetiredValue } from "./pack-types";
 import type { OntologySemanticStatus } from "./types";
 
 /**
@@ -32,6 +33,8 @@ export interface OntologyOutsideVocabulary {
   id: string;
   display: string;
   url: string;
+  /** The release its terms were read at, for a vocabulary that changes under one name. */
+  version?: string;
 }
 
 export interface OntologyOutsideMatch {
@@ -40,6 +43,13 @@ export interface OntologyOutsideMatch {
   term: string;
   match: OntologyOutsideMatchKind;
 }
+
+/**
+ * Whether a record of this type may be published on its own: after its approvals, not settled yet, or
+ * not at all. Until it is settled, `undecided` means do not publish. Being named inside another
+ * published record is a separate matter.
+ */
+export type OntologyPublication = "with-approval" | "undecided" | "never";
 
 /** One value in a declared term's closed list, such as one lens. */
 export interface OntologyDeclaredValue {
@@ -67,9 +77,12 @@ export interface OntologyDeclaredTerm {
   owner: string;
   /** Members of the `lens` declared term. */
   lenses: string[];
-  /** A member of the `audience` declared term; never `private` in this repository. */
+  /** Who the term is written for. The other `audience` values are for records, never for a term. */
   audience: "team" | "public";
+  /** Always `never` for a term whose audience is the team. */
+  publication: OntologyPublication;
   members?: OntologyDeclaredValue[];
+  retired_members?: OntologyRetiredValue[];
   role?: OntologyDeclaredRole;
   outside_matches?: OntologyOutsideMatch[];
   note?: string;

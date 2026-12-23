@@ -1,7 +1,10 @@
 import { commitmentFixture } from "@green-goods/shared/__tests__/test-utils/commitment-pooling-fixtures";
 import type { CommitmentMetadataV1, InboxCommitment } from "@green-goods/shared/commitment-pooling";
+import en from "@green-goods/shared/i18n/en";
+import { createIntl } from "react-intl";
 import { describe, expect, it } from "vitest";
 
+import { copyProgressText } from "../../components/Features/Commitments/presentation";
 import { foldIdenticalCopies, groupByGarden } from "../../views/Home/CommitmentsSheet/grouping";
 
 const row = (id: string, poolId: bigint) =>
@@ -93,5 +96,59 @@ describe("foldIdenticalCopies", () => {
 
   it("shows a lone copy as an ordinary row", () => {
     expect(foldIdenticalCopies([offer(1n)], metadata, new Set())[0]?.kind).toBe("row");
+  });
+
+  it("folds the requests the reader took up whatever they wait on, soonest due first (DL-221)", () => {
+    const held = (
+      commitmentId: bigint,
+      dueDate: bigint,
+      overrides: Partial<InboxCommitment> = {},
+      terms: Partial<InboxCommitment["commitment"]> = {}
+    ) =>
+      offer(commitmentId, {
+        commitment: commitmentFixture({
+          commitmentId,
+          dueDate,
+          direction: "REQUEST",
+          metadataCID: CID,
+          requirements: [{ actionUID: 7n, requiredCount: 5 }],
+          ...terms,
+        }),
+        needsYou: true,
+        ...overrides,
+      });
+    const entries = foldIdenticalCopies(
+      [
+        held(1n, 300n),
+        held(2n, 200n),
+        offer(5n),
+        held(3n, 400n, { needsYou: false }),
+        // The reader's own list seats a named confirmer, like a team member, as a contributor:
+        // neither leads the copy, so it keeps its row.
+        held(4n, 100n, { seat: "contributor" }),
+        held(6n, 150n, { seat: "contributor" }),
+        // Offers the reader made and others took up are told apart by who took each one.
+        held(7n, 100n, {}, { direction: "OFFER" }),
+        held(8n, 100n, {}, { direction: "OFFER" }),
+      ],
+      metadata,
+      new Set(["1"])
+    );
+
+    expect(entries.map((entry) => entry.kind)).toEqual(["held", "row", "row", "row", "row", "row"]);
+    const fold = entries[0];
+    expect(fold?.kind === "held" && ids(fold.rows)).toEqual([2n, 1n, 3n]);
+  });
+});
+
+describe("copyProgressText", () => {
+  const intl = createIntl({ locale: "en", messages: en });
+
+  it("says how far a copy is in the promise's own unit, capped at what it promises", () => {
+    const copy = { targetUnits: 5n, unitLabel: "buckets", countsWork: true };
+    expect(copyProgressText(intl, { ...copy, approvedUnits: 2n })).toBe("2 of 5 buckets");
+    expect(copyProgressText(intl, { ...copy, approvedUnits: 9n })).toBe("5 of 5 buckets");
+    expect(copyProgressText(intl, { ...copy, unitLabel: null, approvedUnits: 1n })).toBe("1 of 5");
+    expect(copyProgressText(intl, { ...copy, countsWork: false })).toBeNull();
   });
 });

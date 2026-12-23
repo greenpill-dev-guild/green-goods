@@ -12,6 +12,7 @@ generated_from:
   - packages/agent/src/api/funding/routes.ts
   - packages/agent/src/api/routes/commitment-metadata-backup.ts
   - packages/agent/src/api/routes/garden-join-requests.ts
+  - packages/agent/src/api/routes/member-emails.ts
   - packages/agent/src/api/routes/openfort-recovery.ts
   - packages/agent/src/api/routes/passkey-directory.ts
   - packages/agent/src/api/routes/profile-avatars.ts
@@ -33,13 +34,14 @@ generated_from:
   - packages/shared/src/public-contracts/routes.ts
   - packages/shared/src/public-contracts/saved-offers/types.ts
   - packages/shared/src/public-contracts/voucher-awards.ts
-source_digest: "sha256:a9376c1cd427838d02af45119a54c05d26651df0e0e5fd6cdf0162917a87399a"
+source_digest: "sha256:4a07ac9d1aeb8231db469d9b35677f1a9e97c64425057590b1c2b18f8ceb73cb"
 source_of_truth:
   - packages/admin/package.json
   - packages/agent/package.json
   - packages/agent/src/api/funding/routes.ts
   - packages/agent/src/api/routes/commitment-metadata-backup.ts
   - packages/agent/src/api/routes/garden-join-requests.ts
+  - packages/agent/src/api/routes/member-emails.ts
   - packages/agent/src/api/routes/openfort-recovery.ts
   - packages/agent/src/api/routes/passkey-directory.ts
   - packages/agent/src/api/routes/profile-avatars.ts
@@ -90,6 +92,9 @@ Every route the agent registers under `/public/`, and every route a shared route
 | `/public/gardens/:garden/join-requests/count` | `GET`, `OPTIONS` | none | `routes/garden-join-requests.ts` |
 | `/public/gardens/:garden/join-requests/me` | `DELETE`, `GET`, `OPTIONS` | none | `routes/garden-join-requests.ts` |
 | `/public/join-requests/steward-grant` | `OPTIONS`, `POST` | none | `routes/garden-join-requests.ts` |
+| `/public/member-emails/account` | `OPTIONS`, `POST` | `PUBLIC_AGENT_ROUTES.memberEmailAccount` | `routes/member-emails.ts` |
+| `/public/member-emails/notice` | `OPTIONS`, `POST` | `PUBLIC_AGENT_ROUTES.memberEmailNotice` | `routes/member-emails.ts` |
+| `/public/member-emails/read` | `OPTIONS`, `POST` | `PUBLIC_AGENT_ROUTES.memberEmailRead` | `routes/member-emails.ts` |
 | `/public/passkeys/rpc` | `OPTIONS`, `POST` | `PUBLIC_AGENT_ROUTES.passkeyDirectory` | `routes/passkey-directory.ts` |
 | `/public/profile-avatars/:chainId` | `GET`, `OPTIONS` | `PROFILE_AVATAR_BATCH_ROUTE` | `routes/profile-avatars.ts` |
 | `/public/profile-avatars/:chainId/:address` | `GET`, `OPTIONS`, `POST` | `PROFILE_AVATAR_ROUTE` | `routes/profile-avatars.ts` |

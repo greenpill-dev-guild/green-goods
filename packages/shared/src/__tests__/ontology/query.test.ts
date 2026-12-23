@@ -1,9 +1,12 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
   getOntologyManifestVersion,
   getOntologyChainMaturity,
   getOntologyMaturity,
+  getOntologyPackVersion,
+  getOntologyPublication,
+  getOntologyRecordTerm,
   getOntologyRelationships,
   getOntologySafeClaims,
   getOntologyStatus,
@@ -11,8 +14,113 @@ import {
   getOntologyTerm,
   listOntologyTerms,
 } from "@green-goods/shared/ontology/query";
+import manifest from "../../ontology/agent-manifest.generated.json";
+
+const MANIFEST = "../../ontology/agent-manifest.generated.json";
 
 describe("ontology query seam", () => {
+  afterEach(() => {
+    vi.doUnmock(MANIFEST);
+    vi.resetModules();
+  });
+
+  it("reads a record's term by its exact id, whatever kind the term is now", () => {
+    expect(getOntologyRecordTerm("work")).toMatchObject({
+      kind: "current",
+      term: { ref: "entity:work" },
+    });
+    expect(getOntologyRecordTerm("audience")).toMatchObject({
+      kind: "current",
+      term: { ref: "declared:audience" },
+    });
+    // A name, an alias or a ref is not what a record stores.
+    for (const id of ["Work", "Impact Certificate", "entity:work", "never-a-term"]) {
+      expect(getOntologyRecordTerm(id)).toEqual({ kind: "unknown" });
+    }
+  });
+
+  it("reads an old record with its retired term's own meaning, never its replacement's", async () => {
+    const replacement = {
+      ...manifest.terms.find((term) => term.id === "story"),
+      ref: "declared:field-account",
+      id: "field-account",
+      canonical: "Testimony",
+      definition: "What the new word means.",
+    };
+    const retired = {
+      id: "testimony",
+      canonical: "Testimony",
+      definition: "What the old word meant.",
+      members: [{ id: "spoken", display: "Spoken" }],
+      retired_members: [
+        { id: "sung", display: "Sung", retired_in: "2.0.0", replaced_by: "spoken" },
+      ],
+      retired_in: "2.1.0",
+      replaced_by: "field-account",
+    };
+    vi.resetModules();
+    vi.doMock(MANIFEST, () => ({
+      default: {
+        ...manifest,
+        terms: [...manifest.terms, replacement],
+        retired_terms: [retired],
+      },
+    }));
+    const pack = await import("@green-goods/shared/ontology/query");
+    expect(pack.getOntologyRecordTerm("testimony")).toEqual({ kind: "retired", term: retired });
+    expect(pack.getOntologyRecordTerm("field-account")).toMatchObject({ kind: "current" });
+    expect(pack.listOntologyTerms().map((term) => term.id)).not.toContain("testimony");
+    // Someone asking about the word today gets the term in use.
+    expect(pack.getOntologyTerm("Testimony")?.id).toBe("field-account");
+  });
+
+  it("says which records may be published, and reads a missing or unknown answer as never", async () => {
+    // Adding a term here opens its records to publication, so the maintainer decides it.
+    expect(
+      listOntologyTerms()
+        .map((term) => term.id)
+        .filter((id) => getOntologyPublication(id) === "with-approval")
+        .sort()
+    ).toEqual(["assessment", "evidence", "place", "region", "report", "work", "work-approval"]);
+    expect(getOntologyPublication("impact-claim")).toBe("undecided");
+    for (const id of ["story-consent", "consent-scope", "reuse-status", "attribution"]) {
+      expect(getOntologyTerm(id)?.publication).toBe("never");
+    }
+    // A record stores an exact id, so a name is as unknown as a made-up word.
+    for (const id of ["Work", "entity:work", "never-a-term"]) {
+      expect(getOntologyPublication(id)).toBe("never");
+    }
+
+    const { publication: _publication, ...unmarked } = manifest.terms[0];
+    vi.resetModules();
+    vi.doMock(MANIFEST, () => ({
+      default: {
+        ...manifest,
+        terms: [
+          { ...unmarked, id: "unmarked" },
+          { ...unmarked, id: "newer", publication: "with-a-vote" },
+        ],
+        retired_terms: [{ id: "old", canonical: "Old", definition: "An old word." }],
+      },
+    }));
+    const pack = await import("@green-goods/shared/ontology/query");
+    for (const id of ["unmarked", "newer", "old"]) {
+      expect(pack.getOntologyPublication(id)).toBe("never");
+    }
+  });
+
+  it("points each publishable term at a record type in the pinned Hypercerts lexicon", () => {
+    expect(manifest.outside_vocabularies).toContainEqual(
+      expect.objectContaining({ id: "hypercerts-lexicon", version: "2.1.0" })
+    );
+    const unmapped = listOntologyTerms().filter(
+      (term) =>
+        getOntologyPublication(term.id) === "with-approval" &&
+        !term.outside_matches?.some((match) => match.vocabulary === "hypercerts-lexicon")
+    );
+    expect(unmapped).toEqual([]);
+  });
+
   it("resolves canonical ids, refs, display names, and aliases", () => {
     expect(getOntologyTerm("work")?.ref).toBe("entity:work");
     expect(getOntologyTerm("entity:work")?.canonical).toBe("Work");
@@ -71,6 +179,48 @@ describe("ontology query seam", () => {
       version: 1,
       verified_at: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
     });
+  });
+
+  it("names the vocabulary content a build carries, apart from the file format", () => {
+    const pack = getOntologyPackVersion();
+    expect(pack).toEqual({
+      id: "green-goods",
+      version: expect.stringMatching(/^\d+\.\d+\.\d+$/),
+      released_at: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
+    });
+    // A caller's copy cannot change what the next caller reads.
+    const { version } = pack;
+    pack.version = "0.0.0";
+    expect(getOntologyPackVersion().version).toBe(version);
+  });
+
+  it("carries story consent as a record type, with its answers as value lists", () => {
+    // An outside checker reads a term with values as a list, never as a kind of record.
+    expect(getOntologyTerm("story-consent")).toMatchObject({ ref: "declared:story-consent" });
+    expect(getOntologyTerm("story-consent")).not.toHaveProperty("members");
+    const values = (id: string) => getOntologyTerm(id)?.members?.map((member) => member.id);
+    expect(values("consent-scope")).toEqual(["words", "voice", "photo", "name"]);
+    expect(values("reuse-status")).toEqual(["unknown", "permission-required", "permitted"]);
+    expect(values("attribution")).toEqual(["by-name", "by-role", "anonymous"]);
+    // A consent is private and a story may be public, so no link may point at a consent.
+    expect(manifest.relation_kinds.filter((kind) => kind.to.includes("story-consent"))).toEqual([]);
+    expect(manifest.relation_kinds).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          id: "given-by",
+          from: ["story-consent"],
+          to: ["person", "organization"],
+        }),
+        expect.objectContaining({ id: "covers", from: ["story-consent"], to: ["story"] }),
+      ])
+    );
+  });
+
+  it("offers garden and partner as audiences for records, and gives neither to a term", () => {
+    const audiences = getOntologyTerm("audience")?.members?.map((member) => member.id);
+    expect(audiences).toEqual(["private", "team", "public", "garden", "partner"]);
+    const used = manifest.terms.flatMap((term) => ("audience" in term ? [term.audience] : []));
+    expect(new Set(used)).toEqual(new Set(["team", "public"]));
   });
 
   it("asks which record says Approved and never guesses across records", () => {

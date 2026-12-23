@@ -155,6 +155,12 @@ export {
   type UseRewardSafeBalanceInput,
 } from "./useRewardSafeBalance";
 export {
+  type RetiredRewardSafeBalance,
+  type RetiredRewardSafeBalances,
+  useRetiredRewardSafeBalances,
+  useRewardSafeSweep,
+} from "./useRewardSafeSweep";
+export {
   useRewardSafeTopUp,
   type RewardSafeTopUpController,
   type UseRewardSafeTopUpInput,

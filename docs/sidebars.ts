@@ -39,6 +39,7 @@ const sidebars: SidebarsConfig = {
         {type: 'doc', id: 'community/steward-guide/end-a-season', label: 'End a Season'},
         {type: 'doc', id: 'community/steward-guide/creating-impact-certificates', label: 'Mint Impact Certificate'},
         {type: 'doc', id: 'community/steward-guide/funding-and-governance', label: 'Manage Garden Funding'},
+        {type: 'doc', id: 'community/steward-guide/asking-for-story-consent', label: 'Ask Before Sharing a Story'},
       ],
     },
     {

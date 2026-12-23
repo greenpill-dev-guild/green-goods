@@ -217,6 +217,20 @@ pending intent; uncertain submission blocks automatic retry. Only explicit recei
 operator resolution. Do not delete or reset the shared journal to replan. These modes leave the
 source proxies paused with their original owner and do not configure issuers or activate routes.
 
+A manifest that pins `authority.accessManager`, such as
+`config/source-upgrade-pooling-work-cap.json`, plans a Pooling-only upgrade through the AccessManager
+that owns the proxy; pass it with `--manifest` on every mode. Its `pooling.libraries` pins the live
+libraries, and the plan deploys only those whose exact runtime changed, then the implementation.
+Nothing pauses. The deployer's CREATEs use `prepare-execution` and `broadcast-creates` as above, with
+a journal named by release, so the shared paused journal neither blocks nor absorbs them. The
+Safe then signs two direct calls to the AccessManager: `schedule(proxy, upgradeTo(new), 0)`, and once
+the role's delay has passed and before the schedule expires, `execute(proxy, upgradeTo(new))`.
+`--mode simulate` and `--mode simulate-safe-batch` rehearse both on an owned fork, the second through
+`execTransaction` with on-fork owner approvals. `--mode export-safe-batch` reads the chain and
+exports whichever boundary is due at the live Safe nonce, with a Transaction Builder file;
+`--mode adopt-safe-batch --batch <export> --receipt <hash>` verifies the mined boundary, whoever
+relayed it, and the state it must leave.
+
 `bun run contracts -- release pilot --mode preflight` reports the combined public input inventory
 offline. `--mode plan` requires `--source-upgrades-plan`, `--steward-safe-plan`, `--vouchers-plan`
 and `--clc-plan`, each pointing into its component's generated directory. The handler
@@ -248,7 +262,7 @@ waiting period on fresh construction or initial configuration.
 | `doctor.js` | `bun run dev:health -- <mode>` | Non-mutating readiness check (ports, tools, env, profiles), including warning-only personal skill availability and effective worktree pre-push chain diagnostics |
 | `env-sync.js` | `bun run env:sync` | Run `op inject` against `env.schema` to materialize `.env`; refuses a schema the inject step would trip on |
 | `env-check.js` | `bun run env:check`, called from `doctor.js` | Validate `.env` has every key `env.schema` marks `@required-in` the profile (`dev` by default), non-empty |
-| `openfort-keys.mjs` | `bun run openfort:keys` (a person runs it in their own terminal) | Store the Openfort keys for email sign-in: hidden prompts, then the "Green Goods" 1Password vault, `env:sync` for the root `.env`, the two public keys on the App and Hub Vercel projects (production and staging), and all four staged on the Fly agent. Never prints a value; values travel only through stdin and request bodies |
+| `openfort-keys.mjs` | `bun run openfort:keys` (a person runs it in their own terminal) | Store the Openfort keys for email sign-in: hidden prompts, then the "Green Goods" 1Password vault, `env:sync` for the root `.env`, the two public keys on the App and Hub Vercel projects (production and staging), and all five staged on the Fly agent, the project secret key among them. Never prints a value; values travel only through stdin and request bodies |
 | `node-cli.js` | `packages/client dev`, `packages/admin dev`, `packages/shared storybook`, `docs dev` | Run local JS dev CLIs under real system Node instead of Bun's injected `node` shim |
 | `remove-public-sourcemaps.js` | `packages/client build`, `packages/admin build` | Remove emitted `.map` files after source-map processing so Vercel does not publish browser source maps |
 | `stack.js` | `bun run dev -- <mode>`, `bun run dev -- stop` | Start/stop PM2 groups; default local services against live Arbitrum, explicit fork mode, optional full browser tools, Docker preflight, early exit detection, automatic QA smoke, and polling-backed client HMR (`VITE_USE_POLLING=false` opts out) |
@@ -336,9 +350,9 @@ Client startup prints one `[vite-watch]` line with the checkout, client root, wa
 | `check-commit-identity.mjs` | `.husky/pre-commit` (`--pending`), CI Gate (`--pull-request`), `--base <ref>` locally | Refuse commits authored or committed under an address reserved for tests, which is what a leaked fixture identity looks like |
 | `check-commit-identity.test.mjs` | `bun run check --only validation-system-test`, CI Gate | Fixture coverage for the reserved-address rule, git-range and pending-identity modes, the pull-request payload, and the repair message |
 | `workflow-performance-parity.test.mjs` | `bun run check --only validation-system-test`, Supply Chain Guardrails | Static guard for exact JS pins, cache scope, workflow routing, Shared's public-contracts export targets, CI-only coverage reporters, and Contracts Realism setup equivalence |
-| `check-ontology.mjs` | `bun run check --only ontology` / `ontology:generate`, `ontology.yml`, `drift-check.mjs` (ontology scope), `agentic:check` | Ontology drift gate: cross-checks the sidecar against code vocabularies, schemas, QA roles, generated glossary anchors, and projection evidence; `--generate` renders the formal reference, Honest Claims, and agent manifest |
+| `check-ontology.mjs` | `bun run check --only ontology` / `ontology:generate`, `ontology.yml`, `drift-check.mjs` (ontology scope), `agentic:check` | Ontology drift gate: cross-checks the sidecar against code vocabularies, schemas, QA roles, generated glossary anchors, and projection evidence, and fails a manifest change whose `pack.version` raise is too small for it, measured against `develop`'s history, a term with no `publication` value, and a match to a Hypercerts record type that the pinned release does not define; `--generate` renders the formal reference, Honest Claims, and agent manifest |
 | `ontology-render.mjs` | `check-ontology.mjs`, `scripts/docs/generate.mjs` | Pure renderers for the formal ontology, Honest Claims, entity matrix, and agent manifest |
-| `check-ontology.test.mjs` | `node --test scripts/quality/check-ontology.test.mjs`, `ontology.yml` | Fixture tests for ontology extractors, baseline reconciliation, and renderers |
+| `check-ontology.test.mjs` | `node --test scripts/quality/check-ontology.test.mjs`, `ontology.yml` | Fixture tests for ontology extractors, baseline reconciliation, the pack version, and renderers |
 
 ### `docs/` — deterministic documentation projections
 | Script | Caller | Purpose |
@@ -463,7 +477,6 @@ workflow does not merge PRs or change required checks.
 | `plan-hub.mjs` | `plan` skill | Manage `.plans/{ideas,backlog,active,archive}/` queue, lane status, TDD gates, taxonomy summaries, and root-layout validation. `linear.stateSyncMode: preserve_existing` emits read-only preserve actions for existing mirrors; new issues keep stage-derived create fields. |
 | `plan-hub.test.mjs` | `node --test scripts/harness/plan-hub.test.mjs` | Black-box fixture checks for plan-hub schema, taxonomy, summaries, and TDD proof gates |
 | `skill-trigger-eval.mjs` | `bun run check --only skill-evaluation` (on-demand, not CI) | Routes the fixture queries in `scripts/data/skill-trigger-eval.json` against the live SKILL.md descriptions via a cheap `claude -p` call — catches description-routing regressions after trigger edits |
-| `parse-docx-feedback.ts` | `doc-feedback` skill | Parse a Google Doc downloaded as `.docx` into markdown with body + comments + tracked changes |
 
 ### `postinstall/`
 | Script | Caller | Purpose |
@@ -492,6 +505,7 @@ workflow does not merge PRs or change required checks.
 - `slither-baseline.json`: shrink-only Slither finding counts per detector and contract source file; consumed by `quality/check-slither-baseline.mjs`.
 - `storybook-a11y-todo-baseline.json`: shrink-only list of stories that skip Storybook's axe failures; consumed by `quality/check-story-quality.ts`.
 - `storybook-a11y-scoped-rules.json`: shrink-only list of the axe rules stories turn off and the markup they leave out of the scan, each beside its reason; consumed by `quality/check-story-quality.ts`.
+- `hypercerts-lexicon-records.json`: the record types of one Hypercerts lexicon release, with the tag and commit they were read at; consumed by `quality/check-ontology.mjs`.
 - `ontology-drift-baseline.json` — audited burn-down baseline of known ontology drift (owner/expires/note per entry); consumed by `quality/check-ontology.mjs`.
 - `direct-tested-seam-baseline.json` — exact burn-down baseline for legacy tests that do not yet prove their named module seam; consumed by `quality/check-direct-tested-seams.mjs`.
 - `module-seam-registry.json` — selected hotspots and certified critical TypeScript/JavaScript seams with export, production composition, consumer, proof, review-date, and deterministic fingerprint evidence; consumed by `quality/check-direct-tested-seams.mjs`.

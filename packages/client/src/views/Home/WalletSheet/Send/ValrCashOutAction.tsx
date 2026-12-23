@@ -8,12 +8,18 @@ import { useSendFlowController } from "@green-goods/shared/hooks/client-ui/walle
 import { SEND_STAGE_WORDS } from "@green-goods/shared/modules/transactions/send-stage";
 import type { Address } from "@green-goods/shared/types/domain";
 import { formatTokenAmount } from "@green-goods/shared/utils/blockchain/vaults";
-import { mayStillLand } from "@green-goods/shared/utils/errors/tx-error-classifier";
-import { RiArrowRightUpLine, RiBankLine, RiCheckboxCircleLine } from "@remixicon/react";
+import { RiBankLine } from "@remixicon/react";
 import { useQuery } from "@tanstack/react-query";
 import { useCallback, useState } from "react";
 import { useIntl } from "react-intl";
 import { AmountStep } from "./AmountStep";
+import { GuidedSendReceipt } from "./GuidedSendReceipt";
+import {
+  GUIDED_SEND_BODY_CLASSNAME,
+  type GuidedSendOutcome,
+  outsideAddress,
+  trackGuidedSend,
+} from "./guidedSend";
 import { OpenValrLink, ValrDepositStep } from "./ValrDepositStep";
 import {
   estimateRand,
@@ -21,7 +27,6 @@ import {
   readValrDepositAddress,
   saveValrDepositAddress,
   VALR_CASH_OUT_NETWORK,
-  valrDepositAddress,
   ZAR_RATE_QUERY_KEY,
 } from "./valrCashOut";
 
@@ -87,8 +92,6 @@ export function ValrCashOutAction({
   );
 }
 
-type CashOutOutcome = { status: "pending" } | { status: "confirmed"; hash: string };
-
 function ValrCashOut({
   account,
   sponsored,
@@ -105,9 +108,9 @@ function ValrCashOut({
   const [savedAddress] = useState(() => readValrDepositAddress(account));
   const [input, setInput] = useState(savedAddress ?? "");
   const [scanning, setScanning] = useState(false);
-  const [outcome, setOutcome] = useState<CashOutOutcome | null>(null);
+  const [outcome, setOutcome] = useState<GuidedSendOutcome | null>(null);
   const [failed, setFailed] = useState(false);
-  const target = valrDepositAddress(input, account);
+  const target = outsideAddress(input, account);
   const onScan = useCallback((address: Address) => {
     setInput(address);
     setScanning(false);
@@ -126,28 +129,14 @@ function ValrCashOut({
   } = useSendFlowController({
     isOnline,
     tokens: token.errored ? [] : [token],
-    sendMutation: {
-      isPending: sendMutation.isPending,
-      mutate: (params, callbacks) => {
-        setFailed(false);
-        sendMutation.mutate(params, {
-          onSuccess: (result) => {
-            callbacks.onSuccess();
-            if (result.confirmation === "pending" || result.awaiting) {
-              setOutcome({ status: "pending" });
-            } else {
-              saveValrDepositAddress(account, params.to);
-              setOutcome({ status: "confirmed", hash: result.hash });
-            }
-          },
-          onError: (error) => {
-            callbacks.onError?.(error);
-            if (mayStillLand(error)) setOutcome({ status: "pending" });
-            else setFailed(true);
-          },
-        });
+    sendMutation: trackGuidedSend(sendMutation, {
+      start: () => setFailed(false),
+      settle: (settled, to) => {
+        if (settled.status === "confirmed") saveValrDepositAddress(account, to);
+        setOutcome(settled);
       },
-    },
+      fail: () => setFailed(true),
+    }),
   });
 
   const chooseAddress = () => {
@@ -189,7 +178,7 @@ function ValrCashOut({
       title={formatMessage({ id: "app.cashOut.title" })}
       description={asset}
       sheetSize={!outcome && step === "review" ? "full" : "tall"}
-      bodyClassName="p-0 sm:p-0"
+      bodyClassName={GUIDED_SEND_BODY_CLASSNAME}
       preventClose={isSending}
       actions={{
         layout: "steps",
@@ -207,34 +196,12 @@ function ValrCashOut({
       {outcome ? (
         <div className="space-y-4 p-4">
           {outcome.status === "confirmed" ? (
-            <>
-              <div
-                className="flex items-start gap-3 rounded-lg border border-stroke-soft-200 bg-bg-weak-50 p-4"
-                role="status"
-              >
-                <RiCheckboxCircleLine
-                  className="size-5 shrink-0 text-primary-on-surface"
-                  aria-hidden
-                />
-                <div className="space-y-1">
-                  <h3 className="text-sm font-semibold text-text-strong-950">
-                    {formatMessage({ id: "app.cashOut.sent" })}
-                  </h3>
-                  <p className="text-sm text-text-sub-600">
-                    {formatMessage({ id: "app.cashOut.nextSteps" })}
-                  </p>
-                </div>
-              </div>
-              <Button asChild emphasis="tertiary" trailingIcon={<RiArrowRightUpLine aria-hidden />}>
-                <a
-                  href={`${VALR_CASH_OUT_NETWORK.blockExplorers.default.url}/tx/${outcome.hash}`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
-                  {formatMessage({ id: "app.cashOut.receipt" })}
-                </a>
-              </Button>
-            </>
+            <GuidedSendReceipt
+              title={formatMessage({ id: "app.cashOut.sent" })}
+              nextStep={formatMessage({ id: "app.cashOut.nextSteps" })}
+              receiptLabel={formatMessage({ id: "app.cashOut.receipt" })}
+              receiptUrl={`${VALR_CASH_OUT_NETWORK.blockExplorers.default.url}/tx/${outcome.hash}`}
+            />
           ) : (
             <Alert variant="info">
               {formatMessage(

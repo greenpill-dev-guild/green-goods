@@ -157,7 +157,11 @@ export function missOfSend(error: unknown, neverSent = false): SeedCopyMiss {
   return "failed";
 }
 
-function missOfBundle(outcome: BundleOutcome, error: unknown): SeedCopyMiss {
+/**
+ * Why a bundled copy's send failed, from how its one request ended and the copy's own error.
+ * Exported for every act that bundles queued jobs, so each reads a bundle's ending the same way.
+ */
+export function missOfBundle(outcome: BundleOutcome, error: unknown): SeedCopyMiss {
   if (outcome.status === "declined") return "declined";
   // The bundle reads as refused only once nothing of it can be on chain.
   if (outcome.status === "refused") return missOfSend(outcome.error, true);
@@ -219,7 +223,7 @@ function walletErrorMessage(error: unknown): string | undefined {
  * is known by its name, and whether a call reached the point where it can go
  * out (`onBeforeBroadcast`). One that never did sent nothing.
  */
-function watchedSender(base: TransactionSender) {
+export function watchedSender(base: TransactionSender) {
   const watch: { error?: unknown; crossed: boolean } = { crossed: false };
   const sender = Object.create(base) as TransactionSender;
   sender.sendContractCall = async (call, options = {}) => {

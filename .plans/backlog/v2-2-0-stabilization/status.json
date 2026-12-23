@@ -1,0 +1,158 @@
+{
+  "version": 2,
+  "feature": {
+    "slug": "v2-2-0-stabilization",
+    "title": "Green Goods v2.2.0 stabilization",
+    "kind": "feature",
+    "stage": "backlog"
+  },
+  "workflow": {
+    "overall_status": "backlog",
+    "priority": "p0",
+    "created_at": "2026-12-18T09:10:19Z",
+    "updated_at": "2026-12-18T09:10:19Z"
+  },
+  "links": {
+    "brief": "brief.md",
+    "spec": "spec.md",
+    "plan": "plan.todo.md",
+    "eval": "eval.md"
+  },
+  "linear": {
+    "parentIssue": null,
+    "project": null,
+    "initiative": null,
+    "syncDirection": "plans_to_linear_visibility",
+    "lastSyncedAt": null,
+    "lanes": {},
+    "laneSyncMode": "parent_only",
+    "stateSyncMode": "preserve_existing"
+  },
+  "taxonomy": {
+    "initiative": "engineering-quality",
+    "tracks": [
+      "shared",
+      "client-pwa",
+      "client-browser",
+      "admin",
+      "agent",
+      "contracts",
+      "indexer",
+      "docs",
+      "ops"
+    ],
+    "work_types": ["hardening", "observability", "qa", "review", "ops"],
+    "surfaces": [
+      "packages/shared",
+      "packages/client",
+      "packages/admin",
+      "packages/agent",
+      "packages/contracts",
+      "packages/indexer",
+      "packages/qa",
+      "docs",
+      "tests/production-qa"
+    ],
+    "depends_on_features": []
+  },
+  "notes": [
+    "Coordinate existing issues through the v2.2.0 release milestones. This hub has no separate issue mirror. Do not apply a create action without a new decision.",
+    "PRD-1776 and PRD-1040 retain their own hubs and evidence. Verify their implementation on the candidate before counting it.",
+    "Begin Sentry retirement and upgrade assessment on day 1. Contract execution needs separate approval. Treat a decision to hold as a documented outcome, never as deployment proof.",
+    "The two QA passes are sequential. Keep every branch null until authorized implementation starts."
+  ],
+  "lanes": {
+    "ui": {
+      "owner": "claude",
+      "status": "todo",
+      "branch": null,
+      "depends_on": [],
+      "handoff": "handoffs/claude-ui.md",
+      "tdd": {
+        "mode": "required",
+        "status": "pending",
+        "red": {
+          "command": "",
+          "evidence": ""
+        },
+        "green": {
+          "command": "",
+          "evidence": ""
+        },
+        "note": ""
+      },
+      "skill_tags": ["ui", "frontend-design", "react"]
+    },
+    "state_api": {
+      "owner": "codex",
+      "status": "todo",
+      "branch": null,
+      "depends_on": [],
+      "handoff": "handoffs/codex-state-api.md",
+      "tdd": {
+        "mode": "required",
+        "status": "pending",
+        "red": {
+          "command": "",
+          "evidence": ""
+        },
+        "green": {
+          "command": "",
+          "evidence": ""
+        },
+        "note": ""
+      },
+      "skill_tags": ["react", "tanstack-query", "data-layer"]
+    },
+    "contracts": {
+      "owner": "codex",
+      "status": "todo",
+      "branch": null,
+      "depends_on": [],
+      "handoff": "handoffs/codex-contracts.md",
+      "tdd": {
+        "mode": "required",
+        "status": "pending",
+        "red": {
+          "command": "",
+          "evidence": ""
+        },
+        "green": {
+          "command": "",
+          "evidence": ""
+        },
+        "note": ""
+      },
+      "skill_tags": ["contracts"]
+    },
+    "qa_pass_1": {
+      "owner": "claude",
+      "status": "blocked",
+      "ready_when_dependencies_met": true,
+      "manual_blocked": false,
+      "branch": null,
+      "depends_on": ["ui", "state_api", "contracts"],
+      "handoff": "handoffs/claude-qa-pass-1.md",
+      "skill_tags": ["testing", "review"]
+    },
+    "qa_pass_2": {
+      "owner": "codex",
+      "status": "blocked",
+      "ready_when_dependencies_met": true,
+      "manual_blocked": false,
+      "branch": null,
+      "depends_on": ["qa_pass_1"],
+      "handoff": "handoffs/codex-qa-pass-2.md",
+      "skill_tags": ["testing", "review"]
+    }
+  },
+  "history": [
+    {
+      "at": "2026-12-18T09:10:19Z",
+      "actor": "codex",
+      "lane": "system",
+      "status": "scaffolded",
+      "note": "Planned ten working days and two QA passes. No implementation or release started."
+    }
+  ]
+}

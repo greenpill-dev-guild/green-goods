@@ -18,6 +18,8 @@ import { getNetworkName, getRpcUrl } from "./chain-registry";
 
 // Re-export chain utilities from config
 export { getChain } from "../../config/chains";
+// Whether an address is a Green Goods garden; its role and name views are trusted only after.
+export { isGreenGoodsGardenAccount } from "./garden-account-proof";
 
 import ActionRegistryABIJson from "@green-goods/contracts/abis/ActionRegistry.json";
 import GardenAccountABIJson from "@green-goods/contracts/abis/GardenAccount.json";
@@ -166,30 +168,31 @@ export interface GardenRewardSafe {
 
 /** Each chain's garden reward Safes, as `deployments/<chainId>-reward-safes.json` records them. */
 const REWARD_SAFE_RECORDS: Readonly<Record<number, unknown>> = { 42161: rewardSafes42161 };
-const rewardSafesByChain = new Map<number, ReadonlyMap<string, GardenRewardSafe>>();
+
+/** A chain's record read once: each garden's current Safe, and the Safes gardens no longer use. */
+interface RewardSafeRecordRead {
+  current: ReadonlyMap<string, GardenRewardSafe>;
+  retired: ReadonlyMap<string, readonly GardenRewardSafe[]>;
+}
+const rewardSafesByChain = new Map<number, RewardSafeRecordRead>();
 
 /**
- * The gardens a chain's record names, each with its Safe and gate. An entry is left out when any
- * address is malformed, zero or not EIP-55 checksummed, when its signer hat isn't a positive whole
- * number, when two of its addresses are the same, or when any of its addresses appears in another
- * entry too: a record the app can't read exactly pays from nowhere.
+ * The gardens a chain's record names, each with its current Safe and gate (`safes`), and the Safes
+ * gardens used before (`retired`, in the same shape). An entry is left out when any address is
+ * malformed, zero or not EIP-55 checksummed, when its signer hat isn't a positive whole number,
+ * when two of its addresses are the same, or when any of its addresses appears in another entry
+ * too: a record the app can't read exactly pays from nowhere. A retired entry names the same
+ * garden as its current one, so only its Safe and gate count towards a repeat, and it counts only
+ * beside that current entry, under the same steward hat.
  */
-function rewardSafesOf(chainId: number): ReadonlyMap<string, GardenRewardSafe> {
+function rewardSafesOf(chainId: number): RewardSafeRecordRead {
   const cached = rewardSafesByChain.get(chainId);
   if (cached) return cached;
   const record = REWARD_SAFE_RECORDS[chainId] as
-    | { schemaVersion?: unknown; chainId?: unknown; safes?: unknown }
+    | { schemaVersion?: unknown; chainId?: unknown; safes?: unknown; retired?: unknown }
     | undefined;
-  const records =
-    record?.schemaVersion === 2 && record.chainId === chainId && Array.isArray(record.safes)
-      ? (record.safes as unknown[])
-      : [];
-  // A row that isn't an object names nothing: it is skipped, and the other gardens still read.
-  const entries = records.map((row) =>
-    row !== null && typeof row === "object"
-      ? (row as { garden?: unknown; safe?: unknown; gate?: unknown; signerHat?: unknown })
-      : {}
-  );
+  const readable = record?.schemaVersion === 2 && record.chainId === chainId;
+  const listOf = (value: unknown) => (readable && Array.isArray(value) ? (value as unknown[]) : []);
   // Every well-formed address counts towards a repeat, checksummed or not, so a mistyped copy of
   // a garden, Safe or gate still takes both entries out rather than leaving one to be picked.
   const wellFormed = (value: unknown) =>
@@ -205,27 +208,63 @@ function rewardSafesOf(chainId: number): ReadonlyMap<string, GardenRewardSafe> {
   };
   const hatOf = (value: unknown) =>
     typeof value === "string" && /^[1-9][0-9]*$/.test(value) ? BigInt(value) : null;
-  const rows = entries.map((entry) => ({
-    garden: wellFormed(entry.garden),
-    safe: wellFormed(entry.safe),
-    gate: wellFormed(entry.gate),
-    signerHat: hatOf(entry.signerHat),
-    exact: checksummed(entry.garden) && checksummed(entry.safe) && checksummed(entry.gate),
-  }));
+  // A row that isn't an object names nothing: it is skipped, and the other gardens still read.
+  const rowsOf = (value: unknown) =>
+    listOf(value).map((row) => {
+      const entry =
+        row !== null && typeof row === "object"
+          ? (row as { garden?: unknown; safe?: unknown; gate?: unknown; signerHat?: unknown })
+          : {};
+      return {
+        garden: wellFormed(entry.garden),
+        safe: wellFormed(entry.safe),
+        gate: wellFormed(entry.gate),
+        signerHat: hatOf(entry.signerHat),
+        exact: checksummed(entry.garden) && checksummed(entry.safe) && checksummed(entry.gate),
+      };
+    });
+  const currentRows = rowsOf(record?.safes);
+  const retiredRows = rowsOf(record?.retired);
   const count = new Map<string, number>();
-  for (const { garden, safe, gate } of rows) {
-    for (const address of [garden, safe, gate]) {
-      if (address) count.set(address, (count.get(address) ?? 0) + 1);
-    }
-  }
-  const safes = new Map<string, GardenRewardSafe>();
-  for (const { garden, safe, gate, signerHat, exact } of rows) {
+  const tally = (address: Address | null) => {
+    if (address) count.set(address, (count.get(address) ?? 0) + 1);
+  };
+  for (const { garden, safe, gate } of currentRows) [garden, safe, gate].forEach(tally);
+  for (const { safe, gate } of retiredRows) [safe, gate].forEach(tally);
+  const readOf = ({ safe, gate, signerHat }: (typeof currentRows)[number]): GardenRewardSafe => ({
+    safe: getAddress(safe as Address),
+    gate: getAddress(gate as Address),
+    signerHat: signerHat as bigint,
+  });
+  const current = new Map<string, GardenRewardSafe>();
+  for (const row of currentRows) {
+    const { garden, safe, gate, signerHat, exact } = row;
     if (!garden || !safe || !gate || signerHat === null || !exact) continue;
     if ([garden, safe, gate].some((address) => count.get(address) !== 1)) continue;
-    safes.set(garden, { safe: getAddress(safe), gate: getAddress(gate), signerHat });
+    current.set(garden, readOf(row));
   }
-  rewardSafesByChain.set(chainId, safes);
-  return safes;
+  const retired = new Map<string, GardenRewardSafe[]>();
+  for (const row of retiredRows) {
+    const { garden, safe, gate, signerHat, exact } = row;
+    if (!garden || !safe || !gate || signerHat === null || !exact) continue;
+    // Its garden is the same garden's, never another entry's Safe or gate.
+    if (count.get(safe) !== 1 || count.get(gate) !== 1 || garden === safe || garden === gate) {
+      continue;
+    }
+    if (
+      [...currentRows, ...retiredRows].some(
+        (other) => other.safe === garden || other.gate === garden
+      )
+    ) {
+      continue;
+    }
+    // The same garden's stewards: a row filed under another garden would carry another hat.
+    if (current.get(garden)?.signerHat !== signerHat) continue;
+    retired.set(garden, [...(retired.get(garden) ?? []), readOf(row)]);
+  }
+  const read = { current, retired };
+  rewardSafesByChain.set(chainId, read);
+  return read;
 }
 
 /**
@@ -239,7 +278,21 @@ export function getGardenRewardSafe(
   garden: Address | null | undefined
 ): GardenRewardSafe | null {
   if (!garden) return null;
-  return rewardSafesOf(chainId).get(garden.toLowerCase()) ?? null;
+  return rewardSafesOf(chainId).current.get(garden.toLowerCase()) ?? null;
+}
+
+/**
+ * The Safes a garden used for its reward USDC on a chain before its current one, oldest first:
+ * a locked gate can't change its signing rule, so a garden whose rule changed got a new Safe.
+ * Nothing pays from or tops up a retired Safe; its stewards only move what it still holds to the
+ * current Safe. Empty when the record retires none for the garden.
+ */
+export function getGardenRetiredRewardSafes(
+  chainId: number,
+  garden: Address | null | undefined
+): readonly GardenRewardSafe[] {
+  if (!garden) return [];
+  return rewardSafesOf(chainId).retired.get(garden.toLowerCase()) ?? [];
 }
 
 function getMarketplaceContractAddresses(

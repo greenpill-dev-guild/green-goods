@@ -1,6 +1,11 @@
 {
   "version": 1,
   "verified_at": "2026-08-22",
+  "pack": {
+    "id": "green-goods",
+    "version": "2.2.0",
+    "released_at": "2026-12-19"
+  },
   "terms": [
     {
       "ref": "entity:garden",
@@ -39,8 +44,14 @@
           "vocabulary": "weave",
           "term": "Initiative",
           "match": "close"
+        },
+        {
+          "vocabulary": "hypercerts-lexicon",
+          "term": "org.hypercerts.collection",
+          "match": "related"
         }
       ],
+      "publication": "never",
       "maturity": {
         "ref": "entity:garden",
         "implementation": "implemented",
@@ -100,6 +111,7 @@
           "match": "related"
         }
       ],
+      "publication": "never",
       "maturity": {
         "ref": "entity:action",
         "implementation": "implemented",
@@ -153,8 +165,14 @@
           "vocabulary": "schema-org",
           "term": "Action",
           "match": "close"
+        },
+        {
+          "vocabulary": "hypercerts-lexicon",
+          "term": "org.hypercerts.claim.activity",
+          "match": "close"
         }
       ],
+      "publication": "with-approval",
       "maturity": {
         "ref": "entity:work",
         "implementation": "implemented",
@@ -245,8 +263,14 @@
           "vocabulary": "schema-org",
           "term": "Review",
           "match": "close"
+        },
+        {
+          "vocabulary": "hypercerts-lexicon",
+          "term": "org.hypercerts.context.evaluation",
+          "match": "broad"
         }
       ],
+      "publication": "with-approval",
       "maturity": {
         "ref": "entity:work-approval",
         "implementation": "implemented",
@@ -299,6 +323,24 @@
           "note": "sets the targets later Work is measured against"
         }
       ],
+      "outside_matches": [
+        {
+          "vocabulary": "hypercerts-lexicon",
+          "term": "org.hypercerts.context.evaluation",
+          "match": "related"
+        },
+        {
+          "vocabulary": "hypercerts-lexicon",
+          "term": "org.hypercerts.context.measurement",
+          "match": "related"
+        },
+        {
+          "vocabulary": "hypercerts-lexicon",
+          "term": "org.hypercerts.context.attachment",
+          "match": "related"
+        }
+      ],
+      "publication": "with-approval",
       "maturity": {
         "ref": "entity:assessment",
         "implementation": "implemented",
@@ -355,6 +397,7 @@
           "kind": "minted-for"
         }
       ],
+      "publication": "never",
       "maturity": {
         "ref": "entity:hypercert",
         "implementation": "implemented",
@@ -402,6 +445,7 @@
           "kind": "treasury-of"
         }
       ],
+      "publication": "never",
       "maturity": {
         "ref": "entity:vault",
         "implementation": "implemented",
@@ -453,6 +497,7 @@
           "kind": "discretionary-fund-of"
         }
       ],
+      "publication": "never",
       "maturity": {
         "ref": "entity:cookie-jar",
         "implementation": "implemented",
@@ -515,6 +560,7 @@
           "match": "broad"
         }
       ],
+      "publication": "never",
       "maturity": {
         "ref": "entity:attestation",
         "implementation": "implemented",
@@ -556,6 +602,7 @@
           "match": "close"
         }
       ],
+      "publication": "never",
       "maturity": {
         "ref": "entity:hat",
         "implementation": "implemented",
@@ -618,6 +665,7 @@
           "match": "broad"
         }
       ],
+      "publication": "undecided",
       "maturity": {
         "ref": "entity:season",
         "implementation": "implemented",
@@ -674,6 +722,7 @@
           "match": "close"
         }
       ],
+      "publication": "undecided",
       "maturity": {
         "ref": "entity:need",
         "implementation": "not-implemented",
@@ -721,6 +770,7 @@
           "kind": "anchored-to"
         }
       ],
+      "publication": "undecided",
       "maturity": {
         "ref": "entity:commitment-pool",
         "implementation": "implemented",
@@ -807,6 +857,7 @@
           "kind": "run-of"
         }
       ],
+      "publication": "undecided",
       "maturity": {
         "ref": "entity:commitment-cycle",
         "implementation": "implemented",
@@ -850,6 +901,7 @@
           "note": "only explicit non-zero commitmentSeriesId links; Offer once uses zero"
         }
       ],
+      "publication": "never",
       "maturity": {
         "ref": "entity:commitment-series",
         "implementation": "implemented",
@@ -888,6 +940,7 @@
           "kind": "aggregated-in"
         }
       ],
+      "publication": "never",
       "maturity": {
         "ref": "entity:commitment-provider-exposure",
         "implementation": "implemented",
@@ -926,6 +979,7 @@
           "kind": "optionally-grouped-in"
         }
       ],
+      "publication": "never",
       "maturity": {
         "ref": "entity:commitment-unit-summary",
         "implementation": "implemented",
@@ -968,6 +1022,7 @@
           "kind": "scoped-to"
         }
       ],
+      "publication": "never",
       "maturity": {
         "ref": "entity:commitment-series-cycle-summary",
         "implementation": "implemented",
@@ -1031,6 +1086,7 @@
           "match": "related"
         }
       ],
+      "publication": "undecided",
       "maturity": {
         "ref": "entity:commitment",
         "implementation": "implemented",
@@ -1106,6 +1162,7 @@
           "kind": "recognized-in"
         }
       ],
+      "publication": "never",
       "maturity": {
         "ref": "entity:commitment-contributor",
         "implementation": "implemented",
@@ -1152,6 +1209,7 @@
           "kind": "pays"
         }
       ],
+      "publication": "never",
       "maturity": {
         "ref": "entity:commitment-payout-plan",
         "implementation": "implemented",
@@ -1194,6 +1252,7 @@
           "kind": "can-reward-or-access"
         }
       ],
+      "publication": "never",
       "maturity": {
         "ref": "entity:service-voucher",
         "implementation": "implemented",
@@ -1236,6 +1295,7 @@
           "kind": "lists-and-exchanges"
         }
       ],
+      "publication": "never",
       "maturity": {
         "ref": "entity:voucher-exchange-pool",
         "implementation": "implemented",
@@ -1278,6 +1338,7 @@
           "kind": "recognizes-contribution-to"
         }
       ],
+      "publication": "never",
       "maturity": {
         "ref": "entity:voucher-award",
         "implementation": "implemented",
@@ -1311,6 +1372,7 @@
       "example": "A gardener records a planting with no signal and uploads it once back in range.",
       "not_confused_with": ["Commitment Contributor"],
       "relationships": [],
+      "publication": "never",
       "maturity": null,
       "safe_claims": [
         {
@@ -1339,6 +1401,7 @@
       "example": "A steward adds members and approves or rejects submitted work.",
       "not_confused_with": ["Evaluator"],
       "relationships": [],
+      "publication": "never",
       "maturity": null,
       "safe_claims": [
         {
@@ -1367,6 +1430,7 @@
       "example": "An evaluator authors a soil-health assessment.",
       "not_confused_with": ["Steward", "Work approver"],
       "relationships": [],
+      "publication": "never",
       "maturity": null,
       "safe_claims": [
         {
@@ -1395,6 +1459,7 @@
       "example": "One funder donates to a garden's cookie jar, another endows its vault, and a grantmaker backs the same garden through a grant.",
       "not_confused_with": ["Community Member"],
       "relationships": [],
+      "publication": "never",
       "maturity": null,
       "safe_claims": []
     },
@@ -1410,6 +1475,7 @@
       "example": "A resident reads the public record of approved work in a nearby garden.",
       "not_confused_with": ["Gardener"],
       "relationships": [],
+      "publication": "never",
       "maturity": null,
       "safe_claims": []
     },
@@ -1430,6 +1496,7 @@
       "owner": "product",
       "lenses": ["product", "research", "growth", "community", "marketing"],
       "audience": "team",
+      "publication": "never",
       "members": [
         {
           "id": "product",
@@ -1458,7 +1525,7 @@
       "id": "audience",
       "kind": "declared",
       "canonical": "Audience",
-      "definition": "Who a record may be shared with, and who a term is written for: only the person who keeps it, the Green Goods team, or anyone. Audience is separate from how far a record has been reviewed.",
+      "definition": "Who a record may be shared with, and who a term is written for: only the person who keeps it, the Green Goods team, the members of one garden, the partners named for that record, or anyone. The team, the garden and the partners are separate groups: sharing with one does not share with the others. Audience is separate from how far a record has been reviewed.",
       "semantic_status": "canonical",
       "surfaces": [],
       "aliases": [],
@@ -1470,6 +1537,7 @@
       "owner": "product",
       "lenses": ["product", "research", "growth", "community", "marketing"],
       "audience": "team",
+      "publication": "never",
       "members": [
         {
           "id": "private",
@@ -1482,6 +1550,14 @@
         {
           "id": "public",
           "display": "Public"
+        },
+        {
+          "id": "garden",
+          "display": "Garden"
+        },
+        {
+          "id": "partner",
+          "display": "Partner"
         }
       ]
     },
@@ -1502,6 +1578,7 @@
       "owner": "research",
       "lenses": ["research", "product"],
       "audience": "public",
+      "publication": "never",
       "members": [
         {
           "id": "community-devices",
@@ -1534,6 +1611,7 @@
       "owner": "community",
       "lenses": ["community", "product"],
       "audience": "public",
+      "publication": "never",
       "role": {
         "scope": "garden",
         "hats": ["gardener", "evaluator", "steward", "owner", "funder", "community"]
@@ -1556,6 +1634,7 @@
       "owner": "product",
       "lenses": ["product"],
       "audience": "team",
+      "publication": "never",
       "role": {
         "scope": "garden",
         "hats": ["owner", "steward", "evaluator", "gardener"]
@@ -1578,6 +1657,7 @@
       "owner": "community",
       "lenses": ["community", "product"],
       "audience": "public",
+      "publication": "never",
       "role": {
         "scope": "outside-garden"
       },
@@ -1606,6 +1686,7 @@
       "owner": "community",
       "lenses": ["community", "growth"],
       "audience": "public",
+      "publication": "never",
       "role": {
         "scope": "outside-garden"
       },
@@ -1634,6 +1715,7 @@
       "owner": "growth",
       "lenses": ["growth", "community"],
       "audience": "public",
+      "publication": "never",
       "role": {
         "scope": "outside-garden"
       },
@@ -1662,6 +1744,7 @@
       "owner": "research",
       "lenses": ["research"],
       "audience": "public",
+      "publication": "never",
       "role": {
         "scope": "outside-garden"
       },
@@ -1690,6 +1773,7 @@
       "owner": "community",
       "lenses": ["community", "growth", "marketing"],
       "audience": "public",
+      "publication": "never",
       "outside_matches": [
         {
           "vocabulary": "schema-org",
@@ -1715,6 +1799,7 @@
       "owner": "growth",
       "lenses": ["growth", "community"],
       "audience": "public",
+      "publication": "never",
       "outside_matches": [
         {
           "vocabulary": "schema-org",
@@ -1730,6 +1815,16 @@
           "vocabulary": "weave",
           "term": "Initiative",
           "match": "close"
+        },
+        {
+          "vocabulary": "hypercerts-lexicon",
+          "term": "app.certified.actor.organization",
+          "match": "close"
+        },
+        {
+          "vocabulary": "hypercerts-lexicon",
+          "term": "app.certified.actor.profile",
+          "match": "broad"
         }
       ]
     },
@@ -1750,11 +1845,17 @@
       "owner": "community",
       "lenses": ["community", "growth", "research"],
       "audience": "public",
+      "publication": "with-approval",
       "outside_matches": [
         {
           "vocabulary": "schema-org",
           "term": "Place",
           "match": "exact"
+        },
+        {
+          "vocabulary": "hypercerts-lexicon",
+          "term": "app.certified.location",
+          "match": "close"
         }
       ]
     },
@@ -1775,11 +1876,17 @@
       "owner": "growth",
       "lenses": ["growth", "community"],
       "audience": "public",
+      "publication": "with-approval",
       "outside_matches": [
         {
           "vocabulary": "schema-org",
           "term": "AdministrativeArea",
           "match": "close"
+        },
+        {
+          "vocabulary": "hypercerts-lexicon",
+          "term": "app.certified.location",
+          "match": "broad"
         }
       ]
     },
@@ -1799,7 +1906,8 @@
       "family": "support",
       "owner": "growth",
       "lenses": ["growth", "community"],
-      "audience": "team"
+      "audience": "team",
+      "publication": "never"
     },
     {
       "ref": "declared:relationship-stage",
@@ -1818,6 +1926,7 @@
       "owner": "growth",
       "lenses": ["growth", "community"],
       "audience": "team",
+      "publication": "never",
       "members": [
         {
           "id": "not-in-touch-yet",
@@ -1866,6 +1975,7 @@
       "owner": "growth",
       "lenses": ["growth", "community"],
       "audience": "team",
+      "publication": "never",
       "members": [
         {
           "id": "knows-of-us",
@@ -1902,6 +2012,7 @@
       "owner": "growth",
       "lenses": ["growth"],
       "audience": "public",
+      "publication": "never",
       "outside_matches": [
         {
           "vocabulary": "weave",
@@ -1927,6 +2038,7 @@
       "owner": "growth",
       "lenses": ["growth"],
       "audience": "team",
+      "publication": "never",
       "outside_matches": [
         {
           "vocabulary": "weave",
@@ -1952,6 +2064,7 @@
       "owner": "growth",
       "lenses": ["growth", "community"],
       "audience": "public",
+      "publication": "never",
       "outside_matches": [
         {
           "vocabulary": "weave",
@@ -1977,6 +2090,7 @@
       "owner": "research",
       "lenses": ["research", "community"],
       "audience": "public",
+      "publication": "undecided",
       "outside_matches": [
         {
           "vocabulary": "bkc",
@@ -2002,6 +2116,7 @@
       "owner": "research",
       "lenses": ["research", "community"],
       "audience": "public",
+      "publication": "undecided",
       "outside_matches": [
         {
           "vocabulary": "bkc",
@@ -2027,6 +2142,7 @@
       "owner": "research",
       "lenses": ["research"],
       "audience": "public",
+      "publication": "undecided",
       "outside_matches": [
         {
           "vocabulary": "bkc",
@@ -2051,7 +2167,8 @@
       "family": "methods",
       "owner": "research",
       "lenses": ["research", "product"],
-      "audience": "public"
+      "audience": "public",
+      "publication": "never"
     },
     {
       "ref": "declared:standard",
@@ -2069,7 +2186,8 @@
       "family": "methods",
       "owner": "research",
       "lenses": ["research"],
-      "audience": "public"
+      "audience": "public",
+      "publication": "never"
     },
     {
       "ref": "declared:story",
@@ -2088,6 +2206,7 @@
       "owner": "marketing",
       "lenses": ["marketing", "community"],
       "audience": "public",
+      "publication": "undecided",
       "outside_matches": [
         {
           "vocabulary": "schema-org",
@@ -2112,7 +2231,130 @@
       "family": "outputs",
       "owner": "marketing",
       "lenses": ["marketing"],
-      "audience": "public"
+      "audience": "public",
+      "publication": "never"
+    },
+    {
+      "ref": "declared:story-consent",
+      "id": "story-consent",
+      "kind": "declared",
+      "canonical": "Story consent",
+      "definition": "A recorded yes from a person, or from an organization for its own words and name, for Green Goods to use their words, voice, picture or name in a named story. They can take it back at any time.",
+      "semantic_status": "canonical",
+      "surfaces": [],
+      "aliases": [],
+      "not_confused_with": [],
+      "relationships": [],
+      "maturity": null,
+      "safe_claims": [],
+      "family": "outputs",
+      "owner": "community",
+      "lenses": ["community", "marketing"],
+      "audience": "public",
+      "publication": "never"
+    },
+    {
+      "ref": "declared:consent-scope",
+      "id": "consent-scope",
+      "kind": "declared",
+      "canonical": "Consent scope",
+      "definition": "What a story consent lets Green Goods share. Anything not listed is a no.",
+      "semantic_status": "canonical",
+      "surfaces": [],
+      "aliases": [],
+      "not_confused_with": [],
+      "relationships": [],
+      "maturity": null,
+      "safe_claims": [],
+      "family": "outputs",
+      "owner": "community",
+      "lenses": ["community", "marketing"],
+      "audience": "public",
+      "publication": "never",
+      "members": [
+        {
+          "id": "words",
+          "display": "Words"
+        },
+        {
+          "id": "voice",
+          "display": "Voice"
+        },
+        {
+          "id": "photo",
+          "display": "Photo"
+        },
+        {
+          "id": "name",
+          "display": "Name"
+        }
+      ]
+    },
+    {
+      "ref": "declared:reuse-status",
+      "id": "reuse-status",
+      "kind": "declared",
+      "canonical": "Reuse status",
+      "definition": "Whether anyone other than Green Goods may use a story or its material again.",
+      "semantic_status": "canonical",
+      "surfaces": [],
+      "aliases": [],
+      "not_confused_with": [],
+      "relationships": [],
+      "maturity": null,
+      "safe_claims": [],
+      "family": "outputs",
+      "owner": "marketing",
+      "lenses": ["marketing", "research"],
+      "audience": "public",
+      "publication": "never",
+      "members": [
+        {
+          "id": "unknown",
+          "display": "Unknown"
+        },
+        {
+          "id": "permission-required",
+          "display": "Permission required"
+        },
+        {
+          "id": "permitted",
+          "display": "Permitted"
+        }
+      ]
+    },
+    {
+      "ref": "declared:attribution",
+      "id": "attribution",
+      "kind": "declared",
+      "canonical": "Attribution",
+      "definition": "How a person asks to be credited in a story.",
+      "semantic_status": "canonical",
+      "surfaces": [],
+      "aliases": [],
+      "not_confused_with": [],
+      "relationships": [],
+      "maturity": null,
+      "safe_claims": [],
+      "family": "outputs",
+      "owner": "marketing",
+      "lenses": ["marketing", "community"],
+      "audience": "public",
+      "publication": "never",
+      "members": [
+        {
+          "id": "by-name",
+          "display": "By name"
+        },
+        {
+          "id": "by-role",
+          "display": "By role"
+        },
+        {
+          "id": "anonymous",
+          "display": "Anonymous"
+        }
+      ]
     },
     {
       "ref": "declared:onboarding-stage",
@@ -2131,6 +2373,7 @@
       "owner": "community",
       "lenses": ["community", "product"],
       "audience": "public",
+      "publication": "never",
       "members": [
         {
           "id": "talk",
@@ -2171,6 +2414,7 @@
       "owner": "research",
       "lenses": ["product", "research", "growth", "community", "marketing"],
       "audience": "team",
+      "publication": "never",
       "outside_matches": [
         {
           "vocabulary": "bkc",
@@ -2195,7 +2439,8 @@
       "family": "knowledge",
       "owner": "product",
       "lenses": ["product", "research", "growth", "community", "marketing"],
-      "audience": "team"
+      "audience": "team",
+      "publication": "never"
     },
     {
       "ref": "declared:meeting",
@@ -2214,6 +2459,7 @@
       "owner": "community",
       "lenses": ["product", "research", "growth", "community", "marketing"],
       "audience": "team",
+      "publication": "never",
       "outside_matches": [
         {
           "vocabulary": "schema-org",
@@ -2239,6 +2485,7 @@
       "owner": "research",
       "lenses": ["product", "research", "growth", "community", "marketing"],
       "audience": "public",
+      "publication": "never",
       "outside_matches": [
         {
           "vocabulary": "dublin-core",
@@ -2263,7 +2510,8 @@
       "family": "concepts",
       "owner": "growth",
       "lenses": ["growth", "product"],
-      "audience": "public"
+      "audience": "public",
+      "publication": "never"
     },
     {
       "ref": "declared:metric-definition",
@@ -2281,7 +2529,8 @@
       "family": "concepts",
       "owner": "research",
       "lenses": ["research", "product"],
-      "audience": "public"
+      "audience": "public",
+      "publication": "never"
     },
     {
       "ref": "declared:observation",
@@ -2299,7 +2548,8 @@
       "family": "loop",
       "owner": "research",
       "lenses": ["research", "community"],
-      "audience": "public"
+      "audience": "public",
+      "publication": "never"
     },
     {
       "ref": "declared:evidence",
@@ -2318,6 +2568,7 @@
       "owner": "research",
       "lenses": ["research", "community", "product"],
       "audience": "public",
+      "publication": "with-approval",
       "members": [
         {
           "id": "private-observation",
@@ -2345,6 +2596,11 @@
           "vocabulary": "bkc",
           "term": "Evidence",
           "match": "close"
+        },
+        {
+          "vocabulary": "hypercerts-lexicon",
+          "term": "org.hypercerts.context.attachment",
+          "match": "broad"
         }
       ]
     },
@@ -2364,7 +2620,8 @@
       "family": "loop",
       "owner": "research",
       "lenses": ["research", "growth", "marketing"],
-      "audience": "public"
+      "audience": "public",
+      "publication": "undecided"
     },
     {
       "ref": "declared:knowledge-claim",
@@ -2383,6 +2640,7 @@
       "owner": "research",
       "lenses": ["research", "community"],
       "audience": "public",
+      "publication": "undecided",
       "outside_matches": [
         {
           "vocabulary": "bkc",
@@ -2408,11 +2666,17 @@
       "owner": "growth",
       "lenses": ["growth", "marketing", "community"],
       "audience": "public",
+      "publication": "with-approval",
       "outside_matches": [
         {
           "vocabulary": "schema-org",
           "term": "Report",
           "match": "close"
+        },
+        {
+          "vocabulary": "hypercerts-lexicon",
+          "term": "org.hypercerts.context.attachment",
+          "match": "broad"
         }
       ]
     },
@@ -2432,7 +2696,8 @@
       "family": "support",
       "owner": "growth",
       "lenses": ["growth", "product"],
-      "audience": "public"
+      "audience": "public",
+      "publication": "undecided"
     },
     {
       "ref": "declared:grant",
@@ -2451,6 +2716,7 @@
       "owner": "growth",
       "lenses": ["growth"],
       "audience": "public",
+      "publication": "undecided",
       "outside_matches": [
         {
           "vocabulary": "schema-org",
@@ -2475,7 +2741,8 @@
       "family": "support",
       "owner": "community",
       "lenses": ["community", "growth"],
-      "audience": "public"
+      "audience": "public",
+      "publication": "undecided"
     },
     {
       "ref": "declared:protocol",
@@ -2493,7 +2760,8 @@
       "family": "tools",
       "owner": "research",
       "lenses": ["research", "product"],
-      "audience": "public"
+      "audience": "public",
+      "publication": "never"
     },
     {
       "ref": "declared:feedback",
@@ -2511,7 +2779,8 @@
       "family": "knowledge",
       "owner": "product",
       "lenses": ["product", "community"],
-      "audience": "team"
+      "audience": "team",
+      "publication": "never"
     },
     {
       "ref": "declared:test",
@@ -2529,7 +2798,8 @@
       "family": "quality",
       "owner": "product",
       "lenses": ["product"],
-      "audience": "public"
+      "audience": "public",
+      "publication": "never"
     },
     {
       "ref": "declared:finding",
@@ -2547,9 +2817,11 @@
       "family": "quality",
       "owner": "product",
       "lenses": ["product"],
-      "audience": "team"
+      "audience": "team",
+      "publication": "never"
     }
   ],
+  "retired_terms": [],
   "statuses": [
     {
       "label": "Approved",
@@ -2640,6 +2912,12 @@
       "id": "weave",
       "display": "Weave",
       "url": "https://github.com/regen-commons/weave"
+    },
+    {
+      "id": "hypercerts-lexicon",
+      "display": "Hypercerts lexicon",
+      "url": "https://github.com/hypercerts-org/hypercerts-lexicon",
+      "version": "2.1.0"
     }
   ],
   "integrations": [
@@ -2798,6 +3076,78 @@
       "definition": "A person or organization takes part in a partnership.",
       "from": ["person", "organization"],
       "to": ["partnership"]
+    },
+    {
+      "id": "attended-by",
+      "display": "Attended by",
+      "semantic_status": "canonical",
+      "definition": "A person or organization took part in a meeting.",
+      "from": ["meeting"],
+      "to": ["person", "organization"]
+    },
+    {
+      "id": "concerns",
+      "display": "Concerns",
+      "semantic_status": "canonical",
+      "definition": "What a decision, meeting, story, feedback or finding is about.",
+      "from": ["decision", "meeting", "story", "feedback", "finding"],
+      "to": [
+        "garden",
+        "organization",
+        "person",
+        "funding-opportunity",
+        "partnership",
+        "practice",
+        "methodology"
+      ]
+    },
+    {
+      "id": "raised-by",
+      "display": "Raised by",
+      "semantic_status": "canonical",
+      "definition": "Who gave feedback or reported a finding.",
+      "from": ["feedback", "finding"],
+      "to": ["person", "organization", "garden"]
+    },
+    {
+      "id": "found-by",
+      "display": "Found by",
+      "semantic_status": "canonical",
+      "definition": "The test that turned up a finding.",
+      "from": ["finding"],
+      "to": ["test"]
+    },
+    {
+      "id": "practiced-by",
+      "display": "Practiced by",
+      "semantic_status": "canonical",
+      "definition": "A garden or organization carries out a practice.",
+      "from": ["practice"],
+      "to": ["garden", "organization"]
+    },
+    {
+      "id": "measured-under",
+      "display": "Measured under",
+      "semantic_status": "canonical",
+      "definition": "The methodology a practice or a garden's results are measured under.",
+      "from": ["practice", "garden"],
+      "to": ["methodology"]
+    },
+    {
+      "id": "given-by",
+      "display": "Given by",
+      "semantic_status": "canonical",
+      "definition": "The person or organization who gave a story consent.",
+      "from": ["story-consent"],
+      "to": ["person", "organization"]
+    },
+    {
+      "id": "covers",
+      "display": "Covers",
+      "semantic_status": "canonical",
+      "definition": "The story a consent was given for.",
+      "from": ["story-consent"],
+      "to": ["story"]
     },
     {
       "id": "answers",

@@ -21,6 +21,8 @@ import {
   NOW,
   TUNDE,
 } from "../../modules/commitment-pooling/demo/demo-builders";
+import { confirmsTogether } from "../../modules/commitment-pooling/confirm-queue";
+import { bundleWentWrong } from "../../modules/commitment-pooling/confirm-progress";
 import { selectPromiseKeptRate } from "../../modules/commitment-pooling/disclosure";
 import { selectCommitmentActPermissions } from "../../modules/commitment-pooling/commitment-act-permissions";
 import { selectPoolConsoleModel } from "../../modules/commitment-pooling/pool-console";
@@ -337,6 +339,26 @@ export function poolConsoleControllerFixture(
       prepare: async () => ({ calls: [], skipped: [] }),
       pay: async () => ({ calls: [], done: true }),
     },
+    usdcPayouts: {
+      available: false,
+      safe: null,
+      symbol: "USDC",
+      decimals: 6,
+      plan: null,
+      sharesPerPayment: 40,
+      isReading: false,
+      balance: null,
+      payment: null,
+      paymentReading: false,
+      paymentReadFailed: false,
+      account: null,
+      sponsored: false,
+      sent: null,
+      isPaying: false,
+      pay: async () => ({ status: "refused-before-asking", refusal: "no-shares" }),
+      syncSigners: async () => ({ status: "refused-before-asking", refusal: "unreadable" }),
+      recheck: () => undefined,
+    },
     refreshFailed: false,
     readAt: 0,
     refetch: async () => [],
@@ -379,6 +401,7 @@ export function voucherConsoleViewFixture(
 
 const confirmQueueActs: ReviewConfirmQueueActs = {
   confirm: successfulJob,
+  confirmMany: async () => [],
   notYet: successfulTransaction,
 };
 
@@ -440,7 +463,12 @@ export function reviewConfirmQueueControllerFixture(
     isLoading: false,
     isError: false,
     isConfirming: false,
+    isConfirmingSeveral: false,
+    severalProgress: null,
     isDisputing: false,
+    canConfirmTogether: confirmsTogether,
+    signaturesFor: (count) => Math.ceil(count / 10),
+    bundleWentWrong,
     acts: confirmQueueActs,
     ...controllerOverrides,
   };
@@ -826,6 +854,8 @@ export function settlementOperationsControllerFixture(
     availability: { status: "available", capability: availableCapability },
     gardenerDeliveryEnabled: false,
     sourcePaused: false,
+    feeReservePayoutsLeft: 70,
+    settlementModule: "0x5e77000000000000000000000000000000000001",
     owner,
     isSettlementOwner,
     isProtocolTeam,

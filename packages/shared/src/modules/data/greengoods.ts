@@ -130,6 +130,11 @@ function normalizeInstructionConfig(
           typeof details?.feedbackPlaceholder === "string"
             ? details.feedbackPlaceholder
             : resolvedFallback.uiConfig.details.feedbackPlaceholder,
+        ...(typeof details?.quickLog === "boolean"
+          ? { quickLog: details.quickLog }
+          : resolvedFallback.uiConfig.details.quickLog !== undefined
+            ? { quickLog: resolvedFallback.uiConfig.details.quickLog }
+            : {}),
         inputs: normalizeWorkInputs(details?.inputs, resolvedFallback.uiConfig.details.inputs),
       },
       review: {

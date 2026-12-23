@@ -23,6 +23,12 @@ export interface PromiseCardProps {
   due: ItemRowDetail | null;
   /** What it needs: its actions, then Evidence. Two show and the rest fold into +N. */
   needs: readonly string[];
+  /**
+   * One of the member's copies of a request (DL-221): its progress in the promise's unit ("2 of
+   * 5 buckets"), said in place of the approvals and the units, and whether it is the copy to work
+   * on next, the soonest due that still needs work, which leads its needs as Up Next.
+   */
+  copy?: { progress: string | null; next: boolean } | null;
   onOpen: () => void;
 }
 
@@ -31,7 +37,8 @@ export interface PromiseCardProps {
  * 132px, led by the offer's seedling or the request's helping hand, with the title and its one
  * status pill, the progress bar with the approvals and the due date, and what it needs, two
  * needs and a +N mark for the rest. The whole card opens the promise; its own screen lists
- * every action and the evidence row.
+ * every action and the evidence row. A copy of a request the member holds several of says its
+ * progress in the promise's unit, and the one to work on next says Up Next first (DL-221).
  */
 export function PromiseCard({
   title,
@@ -41,12 +48,13 @@ export function PromiseCard({
   units,
   due,
   needs,
+  copy = null,
   onOpen,
 }: PromiseCardProps) {
   const { formatMessage } = useIntl();
   const isRequest = direction === "REQUEST";
   const known = direction === "OFFER" || direction === "REQUEST";
-  const shown = needs.slice(0, NEEDS_SHOWN);
+  const shown = needs.slice(0, copy?.next ? NEEDS_SHOWN - 1 : NEEDS_SHOWN);
   const more = needs.length - shown.length;
   const when = typeof due === "string" ? { text: due } : due;
   const percent =
@@ -99,7 +107,7 @@ export function PromiseCard({
       </span>
 
       <span className="flex h-4 min-w-0 items-center gap-2.5 type-meta text-text-sub-600">
-        {units ? (
+        {units && !copy?.progress ? (
           <span className="min-w-0 max-w-[45%] shrink-0 truncate" title={units}>
             {units}
           </span>
@@ -116,13 +124,14 @@ export function PromiseCard({
               />
             </span>
             <span className="shrink-0">
-              {formatMessage(
-                { id: "app.garden.commitment.progress" },
-                {
-                  done: Math.min(progress.approved, progress.required),
-                  total: progress.required,
-                }
-              )}
+              {copy?.progress ??
+                formatMessage(
+                  { id: "app.garden.commitment.progress" },
+                  {
+                    done: Math.min(progress.approved, progress.required),
+                    total: progress.required,
+                  }
+                )}
             </span>
           </>
         ) : null}
@@ -134,6 +143,14 @@ export function PromiseCard({
       </span>
 
       <span className="flex h-6 min-w-0 items-center gap-1.5 overflow-hidden">
+        {copy?.next ? (
+          <span
+            className="shrink-0 rounded-full bg-primary-alpha-10 px-2.5 py-0.5 type-meta font-medium text-primary-on-surface"
+            data-component="PromiseCardNext"
+          >
+            {formatMessage({ id: "app.garden.start.upNext" })}
+          </span>
+        ) : null}
         {shown.map((need) => (
           <span
             key={need}

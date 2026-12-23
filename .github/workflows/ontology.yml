@@ -162,6 +162,7 @@ on:
       - "packages/shared/src/modules/data/greenwill.ts"
       - "packages/shared/src/utils/blockchain/ens.ts"
       - "packages/shared/src/utils/blockchain/garden-roles.ts"
+      - "scripts/data/hypercerts-lexicon-records.json"
       - "scripts/data/ontology-drift-baseline.json"
       - "scripts/quality/check-ontology.mjs"
       - "scripts/quality/check-ontology.test.mjs"
@@ -326,6 +327,7 @@ on:
       - "packages/shared/src/modules/data/greenwill.ts"
       - "packages/shared/src/utils/blockchain/ens.ts"
       - "packages/shared/src/utils/blockchain/garden-roles.ts"
+      - "scripts/data/hypercerts-lexicon-records.json"
       - "scripts/data/ontology-drift-baseline.json"
       - "scripts/quality/check-ontology.mjs"
       - "scripts/quality/check-ontology.test.mjs"
@@ -348,6 +350,8 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
+          # The pack version check reads develop's earlier states, on pull requests and pushes.
+          fetch-depth: 0
 
       - name: Setup Node.js
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1

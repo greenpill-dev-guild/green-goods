@@ -31,6 +31,13 @@ export const communityBody: TinaField = {
       content,
       ...hiddenStrings("kind"),
     ] },
+    { name: "div", label: "Translated passage", fields: [
+      { type: "string", name: "lang", label: "Language", required: true, options: [
+        { label: "Spanish", value: "es" },
+        { label: "Portuguese", value: "pt" },
+      ] },
+      prose,
+    ] },
     { name: "AnchoredHeading", label: "Heading", fields: [
       { type: "string", name: "text", label: "Heading", isTitle: true, required: true },
       ...hiddenStrings("level", "id"),

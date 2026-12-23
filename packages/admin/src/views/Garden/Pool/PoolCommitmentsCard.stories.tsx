@@ -103,6 +103,34 @@ export const Open: Story = {
   },
 };
 
+/** Two kept promises: one whose G$ payout arrived, and one still waiting for its own. */
+export const KeptRewards: Story = {
+  args: {
+    scope: "confirmed",
+    console: storyPoolConsole({
+      commitments: (["COMPLETE", "PENDING"] as const).map((payoutPlanStatus, index) =>
+        storyCommitment({
+          id: `42161-${19 + index}`,
+          commitmentId: BigInt(19 + index),
+          onchainState: "FULFILLED",
+          derivedState: "FULFILLED",
+          state: "FULFILLED",
+          metadataCID: `bafy-${index + 1}`,
+          considerationRail: "CELO_SETTLEMENT",
+          considerationAmount: 160_830n * 10n ** 18n,
+          payoutPlanId: BigInt(4 + index),
+          payoutPlanStatus,
+        })
+      ),
+    }),
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(await canvas.findByText("paid")).toBeVisible();
+    await expect(canvas.getByText("not paid yet")).toBeVisible();
+  },
+};
+
 /**
  * A promise with one target leads its row with how much of that target is approved (PRD-1538):
  * the waste pickups promise, 34 of 40 approved.

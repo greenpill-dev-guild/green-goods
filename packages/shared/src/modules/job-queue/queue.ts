@@ -222,7 +222,7 @@ export function createJobQueue(deps: JobQueueDependencies): JobQueueHandle {
       const identity = commitmentJobIdentity(kind, persistedPayload);
       if (identity) {
         const existingJobs = await deps.store.getJobs({ userAddress, kind: String(kind) });
-        const existing = matchingCommitmentJob(existingJobs, kind, persistedPayload);
+        const existing = matchingCommitmentJob(existingJobs, kind, persistedPayload, chainId);
         if (existing) {
           if (!existing.same) throw new Error(`offline_job_identity_conflict:${existing.identity}`);
           return existing.job.id;

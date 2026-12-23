@@ -182,12 +182,19 @@ function roleDisplayNames(ontology) {
   ]);
 }
 
+// A versioned vocabulary changes under its name, so a match says which version it was read at.
+function outsideVocabularyNames(ontology) {
+  return new Map(
+    (ontology.outside_vocabularies ?? []).map(({ id, display, version }) => [id, version ? `${display} ${version}` : display])
+  );
+}
+
 function renderDeclaredTerms(ontology) {
   const declared = ontology.declared_terms ?? [];
   if (declared.length === 0) return [];
   const lensNames = declaredValueNames(ontology, "lens");
   const audienceNames = declaredValueNames(ontology, "audience");
-  const vocabularyNames = new Map((ontology.outside_vocabularies ?? []).map((vocabulary) => [vocabulary.id, vocabulary.display]));
+  const vocabularyNames = outsideVocabularyNames(ontology);
   const lines = ["## Declared terms", ""];
   if (ontology.declared_terms_note) lines.push(prose(ontology.declared_terms_note), "");
   lines.push("| Term | Family | Status | Owner | Lenses | Audience | Definition | Outside matches |");
@@ -270,7 +277,7 @@ function renderLoop(ontology) {
 function renderEntityOutsideMatches(ontology) {
   const matched = ontology.entities.filter((entity) => entity.outside_matches?.length);
   if (matched.length === 0) return [];
-  const vocabularyNames = new Map((ontology.outside_vocabularies ?? []).map((vocabulary) => [vocabulary.id, vocabulary.display]));
+  const vocabularyNames = outsideVocabularyNames(ontology);
   const lines = ["## Outside matches for entities", ""];
   lines.push(
     prose("Pointers from protocol entities to terms in other vocabularies. A match is never a claim of conformance."),
@@ -799,6 +806,10 @@ export function renderAgentManifest(ontology, projections) {
       not_confused_with: concept?.not_confused_with ?? [],
     };
   }
+  const valueLists = ({ members, retired_members }) => ({
+    ...(members ? { members } : {}),
+    ...(retired_members ? { retired_members } : {}),
+  });
   const terms = [];
   for (const entity of ontology.entities) {
     const ref = `entity:${entity.id}`;
@@ -813,6 +824,10 @@ export function renderAgentManifest(ontology, projections) {
       ...humanFields(ref),
       relationships: entity.relationships ?? [],
       ...(entity.outside_matches ? { outside_matches: entity.outside_matches } : {}),
+      // Kept from the declared term this entity was, for records that used its values.
+      ...(entity.audience ? { audience: entity.audience } : {}),
+      publication: entity.publication,
+      ...valueLists(entity),
       maturity: capabilityByRef.get(ref),
       safe_claims: claimsByRef.get(ref) ?? [],
     });
@@ -829,6 +844,7 @@ export function renderAgentManifest(ontology, projections) {
       surfaces: persona.surfaces,
       ...humanFields(ref),
       relationships: [],
+      publication: persona.publication,
       maturity: null,
       safe_claims: claimsByRef.get(ref) ?? [],
     });
@@ -852,13 +868,36 @@ export function renderAgentManifest(ontology, projections) {
       owner: term.owner,
       lenses: term.lenses,
       audience: term.audience,
-      ...(term.members ? { members: term.members } : {}),
+      publication: term.publication,
+      ...valueLists(term),
       ...(term.role ? { role: term.role } : {}),
       ...(term.outside_matches ? { outside_matches: term.outside_matches } : {}),
     });
   }
   const statuses = projectStatuses(projections);
-  const manifest = { version: 1, verified_at: ontology.meta.last_verified, terms, statuses };
+  // version is the file format; pack names the content, so a local build can pin it. The sidecar's
+  // meaning_changes stay out: they explain a raise and are not vocabulary.
+  const { pack } = ontology;
+  const manifest = {
+    version: 1,
+    verified_at: ontology.meta.last_verified,
+    ...(pack ? { pack: { id: pack.id, version: pack.version, released_at: pack.released_at } } : {}),
+    terms,
+    // Apart from `terms`, where an outside checker takes every entry for a usable record type or role.
+    ...(ontology.retired_terms
+      ? {
+          retired_terms: ontology.retired_terms.map((term) => ({
+            id: term.id,
+            canonical: term.canonical,
+            definition: term.definition,
+            ...valueLists(term),
+            retired_in: term.retired_in,
+            replaced_by: term.replaced_by,
+          })),
+        }
+      : {}),
+    statuses,
+  };
   if (ontology.outside_vocabularies?.length) manifest.outside_vocabularies = ontology.outside_vocabularies;
   // Private graph records point at integrations and link through these kinds.
   if (ontology.relation_kinds?.length) {

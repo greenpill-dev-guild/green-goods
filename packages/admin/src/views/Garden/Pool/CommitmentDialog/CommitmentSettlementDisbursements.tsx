@@ -237,11 +237,15 @@ export function CommitmentSettlementDisbursements({
         description={formatMessage({
           id: "hub.garden.pool.settlement.cancel.body",
           defaultMessage:
-            "The disbursement stays recorded as canceled with your reason. The payout plan keeps its pointer to this promise.",
+            "This can't be undone. A canceled payout can't be requeued, replaced or sent, so the Hub can't pay it after this. If you only want to wait, keep the payout as it is.",
         })}
         confirmLabel={formatMessage({
           id: "hub.garden.pool.settlement.cancel.confirm",
           defaultMessage: "Cancel Disbursement",
+        })}
+        cancelLabel={formatMessage({
+          id: "hub.garden.pool.settlement.cancel.keep",
+          defaultMessage: "Keep Payout",
         })}
         isLoading={settlement.isActing}
         onConfirm={async (reason) => {

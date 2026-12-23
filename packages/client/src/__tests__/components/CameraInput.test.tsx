@@ -186,6 +186,29 @@ describe("CameraInput", () => {
     expect(back).toHaveBeenCalledTimes(1);
   });
 
+  it("auto-closes immediately after one photo on single-photo quick-log actions", async () => {
+    const onFiles = vi.fn();
+    renderIntl(
+      <CameraInput
+        id="cam-quick"
+        accept="image/jpeg"
+        surface="work"
+        maxPhotos={1}
+        autoCloseOnSingleCapture
+        onFiles={onFiles}
+      />
+    );
+    act(() => void pressCamera("cam-quick"));
+    const shutter = await screen.findByRole("button", { name: "Take Photo" });
+    await waitFor(() => expect(camera.open).toHaveBeenCalled());
+    fireEvent.loadedData(screen.getByLabelText("Camera preview"));
+    await waitFor(() => expect(shutter).toBeEnabled());
+    fireEvent.click(shutter);
+
+    await waitFor(() => expect(onFiles).toHaveBeenCalledWith([camera.photo]));
+    await waitFor(() => expect(camera.stop).toHaveBeenCalled());
+  });
+
   it("leaves a camera entry a reload restored alone when the page lets the camera go", () => {
     // The page was reloaded on the camera's entry (Android closed the app while it was open).
     window.history.replaceState({ greenGoodsCameraOpen: true }, "");
@@ -444,6 +467,32 @@ describe("CameraInput", () => {
     camera.permission = "granted";
     act(() => camera.turnOnAllowed?.());
     await waitFor(() => expect(camera.open).toHaveBeenCalledTimes(1));
+  });
+
+  it("does not retry on visibilitychange on a second opening after a tab-scoped dismissal", async () => {
+    camera.permission = "prompt";
+    camera.open.mockRejectedValue(new DOMException("Refused", "NotAllowedError"));
+    renderIntl(<CameraInput id="cam" accept="image/jpeg" surface="work" onFiles={vi.fn()} />);
+
+    // First opening: dismissed prompt records sessionStorage, then closing resets declinedRef.
+    act(() => void pressCamera("cam"));
+    expect(await screen.findByText("Camera not allowed yet")).toBeInTheDocument();
+    expect(camera.open).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+
+    // Second opening: browser reports denied -> blockedAfterDismissal is true.
+    camera.permission = "denied";
+    act(() => void pressCamera("cam"));
+    expect(await screen.findByText("Set Camera to Allow.")).toBeInTheDocument();
+
+    // Returning to the tab when permission later flips back to prompt must not prompt unasked.
+    camera.permission = "prompt";
+    Object.defineProperty(document, "visibilityState", { value: "visible", configurable: true });
+    act(() => {
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(camera.open).toHaveBeenCalledTimes(1);
   });
 });
 

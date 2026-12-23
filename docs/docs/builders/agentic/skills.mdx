@@ -9,14 +9,10 @@ generator: scripts/docs/generate.mjs
 generated_from:
   - .claude/skills/audit/README.md
   - .claude/skills/audit/SKILL.md
-  - .claude/skills/clean/README.md
-  - .claude/skills/clean/SKILL.md
   - .claude/skills/debug/README.md
   - .claude/skills/debug/SKILL.md
   - .claude/skills/design/README.md
   - .claude/skills/design/SKILL.md
-  - .claude/skills/doc-feedback/README.md
-  - .claude/skills/doc-feedback/SKILL.md
   - .claude/skills/module-seams-review/README.md
   - .claude/skills/module-seams-review/SKILL.md
   - .claude/skills/plan/README.md
@@ -27,26 +23,20 @@ generated_from:
   - .claude/skills/qa-triage/SKILL.md
   - .claude/skills/research/README.md
   - .claude/skills/research/SKILL.md
-  - .claude/skills/resolve-pr-comments/README.md
-  - .claude/skills/resolve-pr-comments/SKILL.md
   - .claude/skills/review/README.md
   - .claude/skills/review/SKILL.md
   - .claude/skills/ship/README.md
   - .claude/skills/ship/SKILL.md
   - .claude/skills/verify-green-goods/README.md
   - .claude/skills/verify-green-goods/SKILL.md
-source_digest: "sha256:004b6630427c8990cf730ec36185568b2bd431b0f23b5d36dc1cae566cfd073b"
+source_digest: "sha256:6b475f376b51b6632c79cc94e069f5ea5f1a85517c1e2ce664cfe6d58587c14e"
 source_of_truth:
   - .claude/skills/audit/README.md
   - .claude/skills/audit/SKILL.md
-  - .claude/skills/clean/README.md
-  - .claude/skills/clean/SKILL.md
   - .claude/skills/debug/README.md
   - .claude/skills/debug/SKILL.md
   - .claude/skills/design/README.md
   - .claude/skills/design/SKILL.md
-  - .claude/skills/doc-feedback/README.md
-  - .claude/skills/doc-feedback/SKILL.md
   - .claude/skills/module-seams-review/README.md
   - .claude/skills/module-seams-review/SKILL.md
   - .claude/skills/plan/README.md
@@ -57,8 +47,6 @@ source_of_truth:
   - .claude/skills/qa-triage/SKILL.md
   - .claude/skills/research/README.md
   - .claude/skills/research/SKILL.md
-  - .claude/skills/resolve-pr-comments/README.md
-  - .claude/skills/resolve-pr-comments/SKILL.md
   - .claude/skills/review/README.md
   - .claude/skills/review/SKILL.md
   - .claude/skills/ship/README.md
@@ -70,46 +58,33 @@ source_of_truth:
 <!-- GENERATED FILE: do not edit. Run `node scripts/docs/generate.mjs` or `node scripts/docs/generate.mjs --scope <scope>`. -->
 # Skills Catalog
 
-Skills are packaged workflows. A coding agent, or you driving one, runs a skill by name for a specific kind of task. The catalog below is the quick index; each skill's own section follows, projected from its folder, where the README and SKILL.md stay the source of truth. 14 skills are cataloged; the [task routing](/builders/agentic/task-routing) page says which one a kind of task should reach for.
+Skills are packaged workflows. A coding agent, or you driving one, runs a skill by name for a specific kind of task. The catalog below is the quick index; each skill's own section follows, projected from its folder, where the README and SKILL.md stay the source of truth. 11 skills are cataloged; the [task routing](/builders/agentic/task-routing) page says which one a kind of task should reach for.
 
 ## Catalog
 
 | Skill | Use it when | How to invoke |
 |---|---|---|
 | [audit](#audit) | When you want to know whether the repo is healthy, what has drifted, or whether a cleanup pass is worth running. | Type `/audit` (or `/audit drift` for the quick drift classifier). |
-| [clean](#clean) | After an audit, once you've agreed which cleanup work is worth doing across the codebase. | Type `/clean` after audit findings are accepted; `--dry-run` and `--scope` bound it. |
 | [debug](#debug) | Whenever something is broken: a bug report, an error or stack trace, a failing test or build, or an incident. | No command needed; describing the problem activates it. |
 | [design](#design) | Before you build a new view or component, during a UI polish pass, or when you're preparing prompts for an AI design tool. | Loads by context for design-direction questions and UI work. |
-| [doc-feedback](#doc-feedback) | When the team has finished reviewing a Google Doc and you have its .docx export. | Type `/doc-feedback` once the team has finished reviewing a doc. |
 | [module-seams-review](#module-seams-review) | For import-boundary or barrel migrations, testability reviews, or checking how modules depend on each other. It isn't meant for ordinary small diffs. | Describe a modules-and-seams review intent to activate it. |
 | [plan](#plan) | When work needs a plan before code: a new feature, an architecture improvement, or a change that spans several packages. | No slash command; planning intent ("plan this", "break down X") activates it. |
 | [qa-session](#qa-session) | While you walk the product live, with a partner, or from a recorded transcript, and want issues fixed as you find them. | Type `/qa-session` or announce a QA walk. |
 | [qa-triage](#qa-triage) | After a QA call, a Build Sync, or an Engineering Sync, or when a qa-session hands over findings it deferred. An agent closing an automated QA pass, with nobody there to confirm, runs it in unattended mode, which writes only the Linear session report and its fix slices. | Type `/qa-triage` after a QA call or handoff. |
 | [research](#research) | When a product, architecture, or implementation question needs evidence before anyone decides. | Describe the bounded question; research intent activates it. |
-| [resolve-pr-comments](#resolve-pr-comments) | When a pull request has review threads or requested changes to work through. | Ask to address or resolve a PR's review comments. |
 | [review](#review) | Before merging, or any time you want to know whether a PR, branch, or set of changes is ready. | Type `/review [package\|PR\|path]`. |
-| [ship](#ship) | Ask for a readiness check, a local commit, a push or a pull request. | Name the stage you want. A dry run only describes the checks. |
+| [ship](#ship) | Ask for a readiness check, a local commit, a push or a pull request, or to address the review comments on one. | Name the stage you want. A dry run only describes the checks. |
 | [verify-green-goods](#verify-green-goods) | To show a UI change or a feature working before review, or to check a flow without live services or a wallet. | Type `/verify-green-goods <feature>` or ask to verify a flow in the app. |
 
 ## audit {#audit}
 
-The repo-health check. Audit sweeps Green Goods for drift and decay: dead code, dependency health, stale guidance and plans, invariant drift, and concrete broken or brittle spots. It reads everything and changes nothing; accepted findings route to a fix pass, a cleanup run, or Linear.
+The repo-health check. Audit sweeps Green Goods for drift and decay: dead code, dependency health, stale guidance and plans, invariant drift, and concrete broken or brittle spots. It reads everything and changes nothing; accepted findings route to a fix pass or Linear.
 
 - **When to use it:** When you want to know whether the repo is healthy, what has drifted, or whether a cleanup pass is worth running.
-- **What you get:** Findings sorted by where they should go next: a quick fix, a cleanup run, or a Linear issue.
+- **What you get:** Findings sorted by where they should go next: a fix pass or a Linear issue.
 - **How to invoke:** Type `/audit` (or `/audit drift` for the quick drift classifier).
 
 [Skill folder](https://github.com/greenpill-dev-guild/green-goods/tree/develop/.claude/skills/audit)
-
-## clean {#clean}
-
-Scope-locked cleanup at scale. Clean runs eight focused assessment lanes over the codebase (deduplication, type consolidation, dead code, circular dependencies, type strengthening, defensive-code removal, legacy cleanup, and AI-slop removal) and only changes what a human locked into scope first.
-
-- **When to use it:** After an audit, once you've agreed which cleanup work is worth doing across the codebase.
-- **What you get:** Cleanup changes limited to the scope you locked, worked one assessment lane at a time.
-- **How to invoke:** Type `/clean` after audit findings are accepted; `--dry-run` and `--scope` bound it.
-
-[Skill folder](https://github.com/greenpill-dev-guild/green-goods/tree/develop/.claude/skills/clean)
 
 ## debug {#debug}
 
@@ -130,16 +105,6 @@ The keeper of the Warm Earth design language. Design holds the direction for sha
 - **How to invoke:** Loads by context for design-direction questions and UI work.
 
 [Skill folder](https://github.com/greenpill-dev-guild/green-goods/tree/develop/.claude/skills/design)
-
-## doc-feedback {#doc-feedback}
-
-Turns a reviewed Google Doc into tracked work. Point it at a .docx export carrying comments and tracked changes and it parses the feedback into a triage-able record, then walks each item to resolution with a scope-lock gate between phases.
-
-- **When to use it:** When the team has finished reviewing a Google Doc and you have its .docx export.
-- **What you get:** A markdown record of every comment and tracked change, then a guided pass that addresses each one.
-- **How to invoke:** Type `/doc-feedback` once the team has finished reviewing a doc.
-
-[Skill folder](https://github.com/greenpill-dev-guild/green-goods/tree/develop/.claude/skills/doc-feedback)
 
 ## module-seams-review {#module-seams-review}
 
@@ -191,16 +156,6 @@ Evidence-first answers before decisions. Research reconciles repository and prim
 
 [Skill folder](https://github.com/greenpill-dev-guild/green-goods/tree/develop/.claude/skills/research)
 
-## resolve-pr-comments {#resolve-pr-comments}
-
-Works a pull request's review feedback to done. It validates each unresolved thread, sweeps for related instances, fixes with targeted proof, and pushes through the gate. GitHub replies and thread resolution happen only with explicit authorization.
-
-- **When to use it:** When a pull request has review threads or requested changes to work through.
-- **What you get:** Proven fixes for every valid comment, pushed through the gate. It replies on GitHub or resolves threads only when you say so.
-- **How to invoke:** Ask to address or resolve a PR's review comments.
-
-[Skill folder](https://github.com/greenpill-dev-guild/green-goods/tree/develop/.claude/skills/resolve-pr-comments)
-
 ## review {#review}
 
 The full change review. Review hunts regressions, remaining gaps, and production quality in one pass over a PR, branch, or working copy, and returns severity-ordered findings with validation evidence and a verdict.
@@ -215,7 +170,7 @@ The full change review. Review hunts regressions, remaining gaps, and production
 
 Ship stops at the stage you request. A readiness check leaves your files and Git unchanged. A commit stays local. Ship publishes only when you ask it to push, open a pull request or update one.
 
-- **When to use it:** Ask for a readiness check, a local commit, a push or a pull request.
+- **When to use it:** Ask for a readiness check, a local commit, a push or a pull request, or to address the review comments on one.
 - **What you get:** The result and evidence for your requested stage. A push requires the push gate. Pull request readiness also requires green GitHub CI on the current head.
 - **How to invoke:** Name the stage you want. A dry run only describes the checks.
 

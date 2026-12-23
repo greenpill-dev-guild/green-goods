@@ -1,24 +1,24 @@
-import { createAppKit } from "@reown/appkit/core";
+// The full client: "@reown/appkit/core" loads only the basic scaffold (no Connect view) and opens nothing
+// while a wallet is connected, so neither sign-in nor the account view would show.
+import { createAppKit } from "@reown/appkit";
 import { WagmiAdapter } from "@reown/appkit-adapter-wagmi";
 import { TelemetryController } from "@reown/appkit-controllers";
-import { connect, getConnection, type Config, type Connector } from "@wagmi/core";
+import { getConnection, type Config, type Connector } from "@wagmi/core";
 import { hardhat } from "viem/chains";
 import { boundConnectorRestores } from "../modules/auth/connector-restore-deadline";
+import { getAuthMode } from "../modules/auth/session";
 import { createWalletTransports, type WalletMetadata, activeWagmiConfig } from "./wallet-config";
 import { getChain, SUPPORTED_CHAINS } from "./chains";
 import { DEFAULT_CHAIN_ID } from "./default-chain";
+import { getResolvedTheme } from "../utils/styles/theme";
 
-export const wallets = [
-  { id: "io.rabby", name: "Rabby", analytics: "rabby", link: "rabby://" },
-  { id: "me.rainbow", name: "Rainbow", analytics: "rainbow", link: "rainbow://" },
-  { id: "io.metamask", name: "MetaMask", analytics: "metamask", link: "metamask://" },
-  {
-    id: "com.coinbase.wallet",
-    name: "Coinbase Wallet",
-    analytics: "coinbase",
-    link: "cbwallet://",
-  },
-] as const;
+/** WalletConnect Explorer ids of the wallets Reown's modal offers: Rabby, MetaMask, Rainbow, Coinbase. */
+const SUPPORTED_WALLET_IDS = [
+  "18388be9ac2d02726dbac9777c96efaac06d744b2f6d580fccdd4127a6d01fd1",
+  "c57ca95b47569778a828d19178114f4db188b89b763c899ba0be274e97267d96",
+  "1ae92b26df02f0abca6304df07debccd18262fdf5fe82daa81593582dac9a369",
+  "fd20dc426fb37566d803205b19bbc1d4096b248ac04548e3cfb6b3a38bd033aa",
+];
 
 export function createWalletRuntime(
   projectId: string,
@@ -57,12 +57,31 @@ export function createWalletRuntime(
     projectId,
     metadata,
     defaultNetwork: defaultChain as (typeof networks)[number],
-    disableAppend: true,
     allowUnsupportedChain: true,
-    enableReconnect: false,
+    // Reconnect only when restoring a live wallet session (and never under mock auth):
+    // Reown's `enableReconnect: false` actively disconnects both WalletConnect and Wagmi on boot.
+    enableReconnect: activeWagmiConfig(config) === config && getAuthMode() === "wallet",
     enableCoinbase: false,
     enableWalletGuide: false,
-    features: { analytics: false, email: false, socials: [], connectMethodsOrder: ["wallet"] },
+    // Email sign-in is Green Goods' own (Openfort, headless); Reown's modal is for wallets only.
+    features: {
+      analytics: false,
+      email: false,
+      socials: [],
+      connectMethodsOrder: ["wallet"],
+      // The account view only shows the wallet and Disconnect; Green Goods owns sends and funding.
+      swaps: false,
+      onramp: false,
+      send: false,
+      receive: false,
+      history: false,
+    },
+    featuredWalletIds: SUPPORTED_WALLET_IDS,
+    includeWalletIds: SUPPORTED_WALLET_IDS,
+    allWallets: "HIDE",
+    themeMode: getResolvedTheme(),
+    // Reown uses the accent as a plain color value, so the Warm Earth token resolves in its modal.
+    themeVariables: { "--w3m-accent": "var(--color-primary)" },
   });
   const syncRedirect = async () => {
     if (!metadata.redirect) return;
@@ -92,15 +111,11 @@ export function createWalletRuntime(
     config,
     kit,
     ready,
-    async connectBrowser(connector: Connector) {
-      const result = await connect(config, { connector });
-      return result.accounts[0];
-    },
-    connectedWallet() {
-      const current = getConnection(config);
-      return current.isConnected && current.connector?.id === "walletConnect"
-        ? current.address
-        : undefined;
+    /** Opens Reown's modal (a sheet on phones) on its wallet list or the connected account. */
+    async open(view: "Connect" | "Account") {
+      await ready();
+      kit.setThemeMode(getResolvedTheme());
+      await kit.open({ view });
     },
   };
 }

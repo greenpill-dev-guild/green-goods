@@ -70,6 +70,7 @@ function input(overrides: Partial<PoolFundingCalculationInput> = {}): PoolFundin
       maxBatchAmount: 1_000n,
       batchSizeLimit: 20,
     },
+    commandFeeReserve: { spendable: 10n, fee: 1n },
     nativeFeeBalance: 2n,
     acknowledgmentFeeReserveLow: false,
     ...overrides,
@@ -417,6 +418,23 @@ describe("selectPoolFundingSnapshot", () => {
     expect(snapshot.settlementUnavailableReasons).toEqual(
       expect.arrayContaining(["executor_paused", "token_paused", "roles_allowance_exhausted"])
     );
+  });
+
+  // The module keeps its floor whole, so a reserve above the floor but short of one fee sends
+  // nothing. TAS Hub's payouts stopped there on 18 December 2026: 0.000109 ETH over the floor
+  // against a 0.000141 ETH fee.
+  it.each([
+    ["short of one fee", { spendable: 109_423n, fee: 140_934n }, true],
+    ["at the module's floor", { spendable: 0n, fee: null }, true],
+    ["exactly one fee", { spendable: 140_934n, fee: 140_934n }, false],
+    ["with no quote to judge it by", { spendable: 1n, fee: null }, false],
+    // Arbitrum refuses a send it can't pay for before anything is spent, so unread holds nothing.
+    ["unread", null, false],
+  ])("a cross-chain fee reserve %s", (_name, commandFeeReserve, low) => {
+    const { settlementUnavailableReasons } = selectPoolFundingSnapshot(
+      input({ commandFeeReserve })
+    );
+    expect(settlementUnavailableReasons.includes("command_reserve_low")).toBe(low);
   });
 
   it("reports transfer and batch cap breaches without subtracting either cap from liquidity", () => {
@@ -828,6 +846,7 @@ describe("selectExceededTransferLimit", () => {
     ["an inactive route", { reasons: ["inactive_route"] }, "inactive_route"],
     ["a paused executor", { reasons: ["executor_paused"] }, "executor_paused"],
     ["a paused token", { reasons: ["token_paused"] }, "token_paused"],
+    ["an empty fee reserve", { reasons: ["command_reserve_low"] }, "command_reserve_low"],
     ["an executor nobody could read", { reasons: ["executor_unreadable"] }, "executor_unreadable"],
     ["a token nobody could read", { reasons: ["token_unreadable"] }, "token_unreadable"],
     [
@@ -933,6 +952,18 @@ describe("selectExceededTransferLimit", () => {
           amount: 900n,
         })
       ).toBe(expected);
+    }
+  });
+
+  // The reserve is priced for a new payout, on today's route; a resend pays for its own command.
+  it("selectQueuedTransferBlock: never holds a resend on the price of a new payout", () => {
+    for (const recordedOnCelo of [false, true]) {
+      expect(
+        selectQueuedTransferBlock(
+          queuedRead({ reasons: ["command_reserve_low"], dispatched: true, recordedOnCelo }),
+          { disbursementId: 8n, amount: 900n }
+        )
+      ).toBeNull();
     }
   });
 

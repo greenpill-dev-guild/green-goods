@@ -69,7 +69,9 @@ export function MemberRolePicker({
           {error}
         </p>
       ) : null}
-      {status ? <AddMembersEntryStatus {...status} /> : null}
+      {status ? (
+        <AddMembersEntryStatus {...status} className="block px-4 type-body text-text-soft" />
+      ) : null}
     </div>
   );
 }

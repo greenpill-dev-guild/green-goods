@@ -149,7 +149,17 @@ export function CommitmentSettlement({ settlement, tone, target }: CommitmentSet
     );
   };
 
-  const nextAction = workflow.nextAction;
+  // When the disbursement card below already owns its Dispatch control, omit the duplicate
+  // standalone nextAction button so the dispatch step shows one control for one act.
+  const candidateAction = workflow.nextAction;
+  const nextAction =
+    candidateAction?.kind === "dispatch" &&
+    workflow.disbursements.some(
+      (row) =>
+        row.disbursement.disbursementId === candidateAction.disbursementId && row.actions.dispatch
+    )
+      ? null
+      : candidateAction;
   const currentStep = workflow.steps.find((step) => step.status === "current");
 
   return (

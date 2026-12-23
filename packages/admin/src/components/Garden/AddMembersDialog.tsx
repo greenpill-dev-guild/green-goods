@@ -1,11 +1,15 @@
 import { useDirtyClose } from "@green-goods/shared/hooks/admin-ui/useDirtyClose";
-import { useEnsAddress } from "@green-goods/shared/hooks/blockchain/useEnsAddress";
+import {
+  useMemberEmailAccount,
+  useMemberEmailEntryAvailable,
+  useMemberEmailNotices,
+  useTypedMemberEntry,
+} from "@green-goods/shared/hooks/garden/useGardenJoinRequests";
 import type { useAddMembersBatch } from "@green-goods/shared/hooks/garden/useGardenOperations";
 import { useGardenRoleHat } from "@green-goods/shared/hooks/roles/useGardenRoleHat";
 import { logger } from "@green-goods/shared/modules/app/logger";
 import type { Address } from "@green-goods/shared/types/domain";
 import { compareAddresses } from "@green-goods/shared/utils/blockchain/address";
-import { resolveEnsAddress } from "@green-goods/shared/utils/blockchain/ens";
 import {
   GARDEN_ROLE_ORDER,
   type GardenRole,
@@ -14,7 +18,6 @@ import { parseAndFormatError } from "@green-goods/shared/utils/errors/contract-e
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { useIntl } from "react-intl";
-import { isAddress } from "viem";
 import { AdminDialog, type AdminDialogProps } from "../AdminDialog";
 import { DiscardChangesDialog } from "../DiscardChangesDialog";
 import { AddMembersEntryField } from "./AddMembersEntryField";
@@ -52,6 +55,8 @@ export interface AddMembersDialogProps {
   isLoading?: boolean;
   /** A route item opened it, so the router guards its draft: browser Back asks before dropping it. */
   closesByRoute?: boolean;
+  /** Offer email entry; by default only when email sign-in is on and the agent can add by email. */
+  emailEntry?: boolean;
   tone?: AdminDialogProps["tone"];
 }
 
@@ -68,6 +73,7 @@ export function AddMembersDialog({
   memberAddress,
   isLoading = false,
   closesByRoute = false,
+  emailEntry: emailEntryProp,
   tone,
 }: AddMembersDialogProps) {
   const intl = useIntl();
@@ -82,7 +88,12 @@ export function AddMembersDialog({
   useLayoutEffect(() => {
     permissionRef.current = permissionKey;
   }, [permissionKey]);
-  const [input, setInput] = useState(entryAddress ?? "");
+  // Adding by email sets up the person's account first, so it is for bulk entry only.
+  const emailEntryAvailable = useMemberEmailEntryAvailable();
+  const emailEntry = (emailEntryProp ?? emailEntryAvailable) && !memberAddress;
+  const emailAccount = useMemberEmailAccount(gardenAddress);
+  const entry = useTypedMemberEntry(entryAddress ?? "", { emailEntry, emailAccount });
+  const typedResolvedAddress = entry.address;
   const [pending, setPending] = useState<StagedMember[]>([]);
   const [error, setError] = useState("");
   const [submitResolving, setSubmitResolving] = useState(false);
@@ -96,7 +107,7 @@ export function AddMembersDialog({
     setDraftAccount(batch.account);
     if (draftAccount) {
       setPending([]);
-      setInput(entryAddress ?? "");
+      entry.setInput(entryAddress ?? "");
       setError("");
       setOverCeilings(null);
       setRoleChosen(false);
@@ -142,27 +153,15 @@ export function AddMembersDialog({
   if (open !== shownFor.open || entryAddress !== shownFor.entryAddress) {
     setShownFor({ open, entryAddress });
     if (open) {
-      setInput(entryAddress ?? "");
+      entry.setInput(entryAddress ?? "");
       setError("");
     }
   }
 
-  const trimmed = input.trim();
-  const isHexAddress = useMemo(() => (trimmed ? isAddress(trimmed) : false), [trimmed]);
-  const shouldResolveEns = trimmed.length > 2 && !isHexAddress;
-  const { data: resolvedEnsAddress, isFetching: resolvingEns } = useEnsAddress(
-    shouldResolveEns ? trimmed : null,
-    { enabled: shouldResolveEns }
-  );
-  const busy = submitResolving || submitting || isLoading;
+  const sendEmailNotices = useMemberEmailNotices(gardenAddress);
+  // Setting up an email's account holds the draft still, as sending does.
+  const busy = submitResolving || submitting || isLoading || entry.settingUpAccount;
   const rolesByAddress = useMemo(() => buildRolesByAddress(roleMembers), [roleMembers]);
-  const typedResolvedAddress = useMemo<Address | null>(() => {
-    if (!trimmed) return null;
-    if (isHexAddress) return trimmed as Address;
-    return resolvedEnsAddress && isAddress(resolvedEnsAddress)
-      ? (resolvedEnsAddress as Address)
-      : null;
-  }, [isHexAddress, resolvedEnsAddress, trimmed]);
   // Live membership overrides the roster; pending or failed reads retain its display value.
   const typedRosterCheck = typedResolvedAddress
     ? checkEntry(typedResolvedAddress, selectedRole, pending, rolesByAddress)
@@ -181,30 +180,17 @@ export function AddMembersDialog({
     (!memberAddress || roleChosen) &&
     typedCheck !== null &&
     canStage(typedCheck);
-  const typedInputInvalid = Boolean(trimmed) && !resolvingEns && !typedResolvedAddress;
 
+  // A lookup that finishes after its draft was reset stages nothing.
+  const draftGeneration = useRef(0);
   const resetDraft = () => {
-    setInput(memberAddress ?? "");
+    draftGeneration.current += 1;
+    entry.setInput(memberAddress ?? "");
     setRoleChosen(false);
     // A held row is not the person's to drop: it stays until it settles.
     setPending((current) => current.filter(isHeld));
     setError("");
     setOverCeilings(null);
-  };
-
-  const resolveInput = async (): Promise<Address | null> => {
-    if (!trimmed) return null;
-    if (isAddress(trimmed)) return trimmed;
-    try {
-      const lookup = resolvedEnsAddress ?? (await resolveEnsAddress(trimmed));
-      return lookup && isAddress(lookup) ? lookup : null;
-    } catch (err) {
-      logger.error("Failed to resolve ENS address for add-members dialog", {
-        error: err,
-        name: trimmed,
-      });
-      return null;
-    }
   };
 
   const stageable = (address: Address) => {
@@ -221,16 +207,28 @@ export function AddMembersDialog({
     );
   };
 
+  /** The typed person as a list row, with the email they were added by; null after saying why not. */
+  const resolveTypedRow = async (): Promise<StagedMember | null> => {
+    const resolved = await entry.resolve();
+    if (!("failureId" in resolved)) {
+      return {
+        address: resolved.address,
+        role: selectedRole,
+        ...(entry.email && { email: entry.email }),
+      };
+    }
+    setError(formatMessage({ id: resolved.failureId }));
+    return null;
+  };
+
   const handleAddToList = async () => {
     setError("");
-    const resolved = await resolveInput();
-    if (!resolved) {
-      setError(formatMessage({ id: "app.admin.roles.error.ensResolutionFailed" }));
-      return;
-    }
-    if (!stageable(resolved)) return;
-    setPending((prev) => [...prev, { address: resolved, role: selectedRole }]);
-    setInput("");
+    const generation = draftGeneration.current;
+    const row = await resolveTypedRow();
+    // A person already listed or already holding the role stays typed: the field says which.
+    if (!row || generation !== draftGeneration.current || !stageable(row.address)) return;
+    setPending((prev) => [...prev, row]);
+    entry.setInput("");
   };
 
   const removeEntry = (row: StagedMember) => {
@@ -245,7 +243,7 @@ export function AddMembersDialog({
     try {
       const text = await navigator.clipboard.readText();
       if (text) {
-        setInput(text.trim());
+        entry.setInput(text.trim(), { checked: true });
         setError("");
       }
     } catch (err) {
@@ -256,13 +254,9 @@ export function AddMembersDialog({
 
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (
-      busy ||
-      isSettlingHold ||
-      (memberAddress && !roleChosen) ||
-      !allowedRoles.includes(selectedRole)
-    )
+    if (busy || isSettlingHold || entry.awaitingAccount || !allowedRoles.includes(selectedRole))
       return;
+    if (memberAddress && !roleChosen) return;
     setError("");
 
     const addFailed = formatMessage({ id: "app.admin.roles.error.addFailed" });
@@ -271,15 +265,12 @@ export function AddMembersDialog({
     let rows = sendable;
     try {
       // Guard ENS resolution before awaiting so cancellation cannot resume into a wallet write.
-      if (trimmed) {
-        if (!isHexAddress) setSubmitResolving(true);
-        const resolved = await resolveInput();
-        if (!resolved) {
-          setError(formatMessage({ id: "app.admin.roles.error.ensResolutionFailed" }));
-          return;
-        }
+      if (entry.trimmed) {
+        if (!entry.isHexAddress) setSubmitResolving(true);
+        const row = await resolveTypedRow();
+        if (!row) return;
         if (draftAccountRef.current !== sentBy || permissionRef.current !== permissions) return;
-        if (stageable(resolved)) rows = [...sendable, { address: resolved, role: selectedRole }];
+        if (stageable(row.address)) rows = [...sendable, row];
       }
 
       if (rows.length === 0) {
@@ -294,10 +285,12 @@ export function AddMembersDialog({
         addOne: onAdd,
         addBatch: batch?.available && memberListKey(rows) !== overCeilings ? batch.add : undefined,
         onLanded: (landed) => setPending((current) => stagedAfterRead(current, [], landed)),
+        // Each person added by email hears once their add lands; a notice never holds up the list.
+        onLandedByEmail: (added) => void sendEmailNotices(added, intl.locale),
       });
       if (draftAccountRef.current !== sentBy) return;
       setPending((current) => [...current.filter(isHeld), ...run.remaining]);
-      if (!memberAddress) setInput("");
+      if (!memberAddress) entry.setInput("");
       const refusedCount = run.remaining.filter((row) => row.refusal).length;
       if (run.thrown) {
         // Refused rows show their own reasons, so this line names what else stopped the send.
@@ -332,11 +325,7 @@ export function AddMembersDialog({
 
   const entryStatus: AddMembersEntryStatusProps = {
     id: statusId,
-    typed: trimmed,
-    isHexAddress,
-    resolvedAddress: typedResolvedAddress,
-    isEnsName: shouldResolveEns,
-    isResolvingEns: resolvingEns,
+    ...entry.status,
     check: typedCheck,
     selectedRole,
   };
@@ -373,7 +362,7 @@ export function AddMembersDialog({
       (sendable.length > 0 ||
         (memberAddress
           ? roleChosen && !pending.length
-          : Boolean(trimmed) && trimmed !== (initialAddress ?? ""))),
+          : Boolean(entry.trimmed) && entry.trimmed !== (initialAddress ?? ""))),
     onClose: closesByRoute ? onClose : closeAndReset,
     blockRouteChange: open,
     closesInPlace: !closesByRoute,
@@ -411,7 +400,13 @@ export function AddMembersDialog({
             form: formId,
             loading: submitResolving || submitting,
             disabled:
-              busy || isSettlingHold || batchCount === 0 || typedInputInvalid || resolvingEns,
+              busy ||
+              isSettlingHold ||
+              batchCount === 0 ||
+              entry.awaitingAccount ||
+              entry.unresolved ||
+              entry.resolvingEns ||
+              entry.settingUpAccount,
           },
           secondary: {
             label: formatMessage({ id: "admin.common.cancel", defaultMessage: "Cancel" }),
@@ -450,18 +445,31 @@ export function AddMembersDialog({
           ) : (
             <AddMembersEntryField
               allowedRoles={allowedRoles}
-              value={input}
+              value={entry.input}
               onChange={(value) => {
-                setInput(value);
+                entry.setInput(value);
                 setError("");
               }}
+              onBlur={entry.markLeft}
               onRoleChange={setSelectedRole}
               onPaste={() => void handlePaste()}
               onStage={() => void handleAddToList()}
               disabled={busy}
-              stageDisabled={!typedEntryCommitReady || resolvingEns}
-              invalid={!!error || typedInputInvalid}
-              error={error || ceilingNote || undefined}
+              emailEntry={emailEntry}
+              stageDisabled={
+                !(
+                  typedEntryCommitReady ||
+                  (entry.awaitingAccount && allowedRoles.includes(selectedRole))
+                ) ||
+                entry.resolvingEns ||
+                entry.settingUpAccount
+              }
+              invalid={!!error || entry.errorShown}
+              error={
+                error ||
+                ceilingNote ||
+                (entry.errorShown ? formatMessage({ id: entry.invalidMessageId }) : undefined)
+              }
               status={entryStatus}
             />
           )}

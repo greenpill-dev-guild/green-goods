@@ -78,6 +78,17 @@
       "sha256": "f9e0796a45814aedf144b6c3d9555d0eed1509167c40ce1abf787f514cb09ede"
     },
     {
+      "file": "docs/static/img/community/guide-story-consent.webp",
+      "created_at": "2026-12-20",
+      "method": "built-in image_gen",
+      "page": "Ask Before Sharing a Story",
+      "scene_prompt": "A quiet place to talk in a community garden. Two empty, well-used wooden chairs angled toward one another at a small weathered round table under a leafy arbor. A closed moss-green pocket notebook with an unmarked cover and a single pencil rest on the tabletop between two simple hand-thrown clay mugs. A few orange nasturtiums and garden beds soften the background. A medium view, slightly above the table, with the chairs, mugs and notebook clearly visible across the middle of the frame. Dappled morning light. No writing or other objects on the table.",
+      "shared_prompt": "Use case: photorealistic-natural. Asset type: wide landscape opener for Green Goods community documentation. Natural editorial illustration with photographic material detail, warm earth and muted leaf green, soft daylight, calm practical mood. Landscape 16:9, central subject inside middle 60% for mobile cropping. Strict constraints: NO PEOPLE OR HUMAN BODY PARTS anywhere; no human faces, heads, hands, silhouettes, portraits, reflections of people, background figures, statues or human images. No text, logos, screens, badges, currency or collage. ",
+      "width": 1672,
+      "height": 941,
+      "sha256": "036d8b097eb2afa819cdf9435404a8ba4c293737c9b9db6139e4e1c519d3b5c6"
+    },
+    {
       "file": "docs/static/img/community/guide-gardener.webp",
       "created_at": "2026-10-15",
       "method": "built-in image_gen",

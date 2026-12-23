@@ -1,6 +1,10 @@
+import { Alert } from "@green-goods/shared/components/Alert";
 import { Button } from "@green-goods/shared/components/Button";
 import { EmptyState } from "@green-goods/shared/components/ListPrimitives";
-import type { PoolConsoleController } from "@green-goods/shared/hooks/admin-ui/pool/controller.types";
+import type {
+  PoolConsoleController,
+  VoucherConsoleView,
+} from "@green-goods/shared/hooks/admin-ui/pool/controller.types";
 import {
   RiLockLine,
   RiRefreshLine,
@@ -134,5 +138,65 @@ export function PoolStatusCasts({
     );
   }
 
+  return null;
+}
+
+/** Live voucher-console status alert for the Promises tab on Arbitrum. */
+export function PoolVoucherNotice({
+  chainId,
+  vouchers,
+  hidden = false,
+}: {
+  chainId: number;
+  vouchers: VoucherConsoleView;
+  hidden?: boolean;
+}) {
+  const { formatMessage } = useIntl();
+  if (hidden || chainId !== 42161 || vouchers.isLoading) return null;
+  if (vouchers.snapshot.status === "unavailable") {
+    return (
+      <Alert variant="warning">
+        {vouchers.snapshot.reason === "route-changed"
+          ? formatMessage({
+              id: "hub.garden.pool.voucher.live.routeChanged",
+              defaultMessage:
+                "Voucher bookings can’t be shown because the voucher contracts changed and need a team review. Don’t approve or accept a booking until the review is done.",
+            })
+          : vouchers.snapshot.reason === "chain-unreadable"
+            ? formatMessage({
+                id: "hub.garden.pool.voucher.live.chainUnavailable",
+                defaultMessage:
+                  "Voucher bookings couldn’t be read from the network. Try again in a few minutes before approving or accepting a booking.",
+              })
+            : formatMessage({
+                id: "hub.garden.pool.voucher.live.indexerUnavailable",
+                defaultMessage:
+                  "Voucher bookings could not be loaded. The indexer may still be catching up. Refresh before approving or accepting a booking.",
+              })}
+      </Alert>
+    );
+  }
+  if (vouchers.refreshFailed) {
+    return (
+      <Alert variant="warning">
+        {formatMessage({
+          id: "hub.garden.pool.voucher.live.indexerUnavailable",
+          defaultMessage:
+            "Voucher bookings could not be loaded. The indexer may still be catching up. Refresh before approving or accepting a booking.",
+        })}
+      </Alert>
+    );
+  }
+  if (vouchers.snapshot.incomplete) {
+    return (
+      <Alert variant="warning">
+        {formatMessage({
+          id: "hub.garden.pool.voucher.live.partial",
+          defaultMessage:
+            "Voucher discovery is incomplete. Some bookings may be missing while cross-chain messages or the indexer catch up.",
+        })}
+      </Alert>
+    );
+  }
   return null;
 }

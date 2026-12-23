@@ -9,6 +9,7 @@ import {
 } from "../modules/commitment-pooling/data";
 
 import { groupCommitmentsForDisplay } from "../modules/commitment-pooling/display-groups";
+import { isRewardPaid } from "../modules/commitment-pooling/settlement-eligibility";
 
 const mocks = vi.hoisted(() => ({ query: vi.fn() }));
 
@@ -81,6 +82,40 @@ describe("commitment pooling public read boundary", () => {
     });
     await expect(getCommitments({ chainId: 42161 })).resolves.toMatchObject([
       { considerationRail: "NONE", requirements: [] },
+    ]);
+  });
+
+  it("reads whether a Celo reward was paid from its payout plan, which the commitment never records", async () => {
+    const kept = (commitmentId: string, payoutPlanId: string | null) => ({
+      ...indexedTerms,
+      id: `42161-${commitmentId}`,
+      chainId: 42161,
+      commitmentId,
+      creationSeen: true,
+      state: "FULFILLED",
+      requirementCount: 0,
+      considerationRail: "CELO_SETTLEMENT",
+      considerationAmount: "5",
+      considerationPaid: false,
+      payoutPlanId,
+    });
+    mocks.query.mockImplementation(async (document: string) =>
+      document.includes("CommitmentPayoutPlanByIds")
+        ? {
+            data: {
+              CommitmentPayoutPlan: [
+                { id: "42161-4", status: "COMPLETE" },
+                { id: "42161-12", status: "PENDING" },
+              ],
+            },
+          }
+        : { data: { Commitment: [kept("19", "4"), kept("28", "12"), kept("29", null)] } }
+    );
+    const commitments = await getCommitments({ chainId: 42161 });
+    expect(commitments.map((row) => [row.payoutPlanStatus, isRewardPaid(row)])).toEqual([
+      ["COMPLETE", true],
+      ["PENDING", false],
+      [null, false],
     ]);
   });
 

@@ -24,11 +24,19 @@ import type {
   OntologyLoop,
   OntologyOutsideMatch,
   OntologyOutsideVocabulary,
+  OntologyPublication,
   OntologyRelationKind,
   OntologyRelationshipFamily,
 } from "./declared-types";
+import type {
+  OntologyMeaningChange,
+  OntologyPack,
+  OntologyRetiredTerm,
+  OntologyRetiredValue,
+} from "./pack-types";
 
 export type * from "./declared-types";
+export type * from "./pack-types";
 
 export type OntologyImplementationStatus =
   | "implemented"
@@ -115,6 +123,11 @@ export interface OntologyEntity {
   relationships?: EntityRelationship[];
   /** Pointers to terms in other vocabularies; never a claim of conformance. */
   outside_matches?: OntologyOutsideMatch[];
+  /** Kept when a declared term becomes an entity, for the records that already use them. */
+  audience?: OntologyDeclaredTerm["audience"];
+  members?: OntologyDeclaredValue[];
+  retired_members?: OntologyRetiredValue[];
+  publication: OntologyPublication;
   surfaces: OntologySurface[];
 }
 
@@ -124,6 +137,7 @@ export interface OntologyPersona {
   /** GardenRole hat this persona wears, lowercase id from GARDEN_ROLE_IDS. */
   hat: string;
   definition: string;
+  publication: OntologyPublication;
   surfaces: OntologySurface[];
 }
 
@@ -419,17 +433,25 @@ export interface AgentOntologyTerm {
   family?: OntologyFamily;
   owner?: string;
   lenses?: string[];
+  role?: OntologyDeclaredRole;
+  /** Declared terms, and entities that were one. */
   audience?: OntologyDeclaredTerm["audience"];
   members?: OntologyDeclaredValue[];
-  role?: OntologyDeclaredRole;
+  retired_members?: OntologyRetiredValue[];
+  /** Absent before pack 2.2.0. Read it with `getOntologyPublication`, which treats that as `never`. */
+  publication?: OntologyPublication;
   /** Declared terms and entities: pointers to other vocabularies, never claims of conformance. */
   outside_matches?: OntologyOutsideMatch[];
 }
 
 export interface AgentOntologyManifest {
+  /** The file format. `pack.version` names the content. */
   version: number;
   verified_at: string;
+  pack: OntologyPack;
   terms: AgentOntologyTerm[];
+  /** Kept apart from `terms`, where every entry is in use. Absent before pack 2.1.0. */
+  retired_terms?: OntologyRetiredTerm[];
   statuses: AgentOntologyStatus[];
   outside_vocabularies?: OntologyOutsideVocabulary[];
   integrations?: AgentOntologyIntegration[];
@@ -445,6 +467,8 @@ export interface GreenGoodsOntology {
     last_verified: string;
     excluded_from_v1: string[];
   };
+  pack: OntologyPack;
+  meaning_changes: OntologyMeaningChange[];
   consumers: Array<{ path: string; reads: string }>;
   entities: OntologyEntity[];
   personas: OntologyPersona[];
@@ -454,6 +478,7 @@ export interface GreenGoodsOntology {
   outside_vocabularies: OntologyOutsideVocabulary[];
   declared_terms_note: string;
   declared_terms: OntologyDeclaredTerm[];
+  retired_terms: OntologyRetiredTerm[];
   loop: OntologyLoop;
   relation_kinds_note: string;
   relation_kinds: OntologyRelationKind[];

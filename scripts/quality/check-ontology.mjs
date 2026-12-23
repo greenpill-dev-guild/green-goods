@@ -8,12 +8,13 @@
 //
 // Exit codes: 0 = clean; 1 = drift (unlisted finding, stale baseline entry, spec
 // arrival, stale generated artifact); 2 = infrastructure (missing/unparseable
-// sidecar, baseline, or anchor).
+// sidecar, baseline, or anchor; in CI, a checkout without develop's history).
 
 import { execFileSync } from "node:child_process";
 import { existsSync, globSync, readFileSync, realpathSync, statSync, unlinkSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { isDeepStrictEqual } from "node:util";
 
 import {
   escapeMdxTableCode,
@@ -30,6 +31,7 @@ const SIDECAR_PATH = "packages/shared/src/ontology/green-goods-ontology.json";
 const PROJECTIONS_PATH = "packages/shared/src/ontology/green-goods-projections.json";
 const AGENT_MANIFEST_PATH = "packages/shared/src/ontology/agent-manifest.generated.json";
 const BASELINE_PATH = "scripts/data/ontology-drift-baseline.json";
+const LEXICON_PATH = "scripts/data/hypercerts-lexicon-records.json";
 const SCHEMAS_JSON_PATH = "packages/contracts/config/schemas.json";
 const QA_CATALOG_PATH = "scripts/data/qa-test-catalog.json";
 const GLOSSARY_PATH = "docs/docs/reference/glossary.generated.mdx";
@@ -43,6 +45,7 @@ export const CHECKER_INPUT_PATHS = [
   PROJECTIONS_PATH,
   AGENT_MANIFEST_PATH,
   BASELINE_PATH,
+  LEXICON_PATH,
   SCHEMAS_JSON_PATH,
   QA_CATALOG_PATH,
   GLOSSARY_PATH,
@@ -60,8 +63,19 @@ const CODE_BACKED_SOURCE_STATUSES = ["implemented", "specified"];
 const DECLARED_FAMILIES = ["actors", "places", "concepts", "loop", "methods", "outputs", "support", "tools", "knowledge", "quality"];
 const DECLARED_TERM_FIELDS = new Set([
   "id", "display", "family", "source_status", "semantic_status", "definition", "owner",
-  "lenses", "audience", "members", "role", "outside_matches", "note",
+  "lenses", "audience", "publication", "members", "retired_members", "role", "outside_matches", "note",
 ]);
+// The audience term also carries values for records. Every term here is readable by anyone, so it
+// is written for the team or for everyone, never for one garden or one partner.
+const TERM_AUDIENCES = new Set(["team", "public"]);
+// Whether a record of this type may be published on its own. The pack describes; publishing code keeps
+// its own list, and the stricter of the two applies.
+const PUBLICATIONS = ["with-approval", "undecided", "never"];
+// What a withdrawn word keeps, so a record written with it stays readable.
+const RETIRED_TERM_FIELDS = ["id", "canonical", "definition", "members", "retired_members", "retired_in", "replaced_by"];
+const RETIRED_VALUE_FIELDS = ["id", "display", "retired_in", "replaced_by"];
+const isKebabId = (value) => typeof value === "string" && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(value);
+const isRecord = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
 const CODE_ANCHOR_FIELDS = ["layers", "enforced_at", "planned_anchor", "representations", "anchors", "file", "symbol"];
 // SKOS mapping strengths: an outside match is a pointer, never a claim of conformance.
 const OUTSIDE_MATCH_KINDS = ["exact", "close", "broad", "narrow", "related"];
@@ -1234,23 +1248,15 @@ function checkDeclaredTerms(ontology, errors) {
     }
     if (term.audience === "private") {
       errors.push(`${label}: audience "private" cannot be declared in this public repository`);
-    } else if (typeof term.audience === "string" && term.audience.trim() && !audiences.has(term.audience)) {
-      errors.push(`${label}: audience "${term.audience}" is not an audience`);
-    }
-
-    if (term.members !== undefined) {
-      if (!Array.isArray(term.members) || term.members.length === 0) {
-        errors.push(`${label}: members must list at least one value when declared`);
-      } else {
-        const memberSeen = new Set();
-        for (const member of term.members) {
-          if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(member?.id ?? "")) errors.push(`${label}: member id "${member?.id}" must be kebab-case`);
-          if (typeof member?.display !== "string" || !member.display.trim()) errors.push(`${label}: member ${member?.id} needs a display`);
-          if (memberSeen.has(member?.id)) errors.push(`${label}: duplicate member "${member?.id}"`);
-          memberSeen.add(member?.id);
-        }
+    } else if (typeof term.audience === "string" && term.audience.trim()) {
+      if (!audiences.has(term.audience)) errors.push(`${label}: audience "${term.audience}" is not an audience`);
+      else if (!TERM_AUDIENCES.has(term.audience)) {
+        errors.push(`${label}: audience "${term.audience}" is for records; a term in this public repository is team or public`);
       }
     }
+
+    checkPublication(label, term, errors);
+    checkValueLists(label, term, ontology.pack?.version, errors);
 
     // A role is held by a person or an organization. Inside a garden, a declared role
     // is a group of the six chain hats; outside a garden it holds none.
@@ -1273,6 +1279,111 @@ function checkDeclaredTerms(ontology, errors) {
     }
 
     checkOutsideMatches(label, term.outside_matches, outsideIds, errors);
+  }
+}
+
+// Every term answers, because a missing value reads as never on a device and would hide an oversight.
+function checkPublication(label, { audience, publication }, errors) {
+  if (!PUBLICATIONS.includes(publication)) {
+    errors.push(`${label}: publication must be one of ${PUBLICATIONS.join(", ")}`);
+  } else if (audience === "team" && publication !== "never") {
+    errors.push(`${label}: audience "team" is never published, so publication must be never`);
+  }
+}
+
+// A term's closed list, and the values withdrawn from it. A declared term, an entity that was one
+// and a retired term all carry both lists in this shape.
+function checkValueLists(label, { members, retired_members: retired }, packVersion, errors) {
+  const live = new Set();
+  if (members !== undefined) {
+    if (!Array.isArray(members) || members.length === 0) {
+      errors.push(`${label}: members must list at least one value when declared`);
+    } else {
+      for (const member of members) {
+        if (!isKebabId(member?.id)) errors.push(`${label}: member id "${member?.id}" must be kebab-case`);
+        if (typeof member?.display !== "string" || !member.display.trim()) errors.push(`${label}: member ${member?.id} needs a display`);
+        if (live.has(member?.id)) errors.push(`${label}: duplicate member "${member?.id}"`);
+        live.add(member?.id);
+      }
+    }
+  }
+  if (retired === undefined) return;
+  if (!Array.isArray(retired) || retired.length === 0) {
+    errors.push(`${label}: retired_members must list at least one value when declared`);
+    return;
+  }
+  // An outside checker reads a term with values as a list and one without as a kind of record.
+  if (live.size === 0) errors.push(`${label}: retired_members needs members beside it; retire the term when no value is left`);
+  const seen = new Set();
+  for (const value of retired) {
+    const valueLabel = `${label}: retired value ${value?.id ?? "?"}`;
+    if (!isKebabId(value?.id)) errors.push(`${valueLabel}: id must be kebab-case`);
+    if (typeof value?.display !== "string" || !value.display.trim()) errors.push(`${valueLabel} needs a display`);
+    if (live.has(value?.id)) errors.push(`${valueLabel} is still in members`);
+    if (seen.has(value?.id)) errors.push(`${label}: duplicate retired value "${value?.id}"`);
+    seen.add(value?.id);
+    checkRetirement(valueLabel, value ?? {}, { live, retired, kind: "value", fields: RETIRED_VALUE_FIELDS, packVersion }, errors);
+  }
+}
+
+// When a word was withdrawn and what followed it. `replaced_by` is a pointer, never the meaning, so
+// it may name a word that was itself retired later, but following it must come to an end.
+function checkRetirement(label, entry, { live, retired, kind, fields, packVersion }, errors) {
+  for (const field of Object.keys(entry)) {
+    if (!fields.includes(field)) errors.push(`${label}: unknown field "${field}"`);
+  }
+  if (typeof entry.retired_in !== "string" || !PACK_VERSION.test(entry.retired_in)) {
+    errors.push(`${label}: retired_in must read major.minor.patch`);
+  } else if (typeof packVersion === "string" && PACK_VERSION.test(packVersion) && compareVersions(entry.retired_in, packVersion) > 0) {
+    errors.push(`${label}: retired_in ${entry.retired_in} is after this pack's ${packVersion}`);
+  }
+  if (entry.replaced_by === undefined) {
+    errors.push(`${label}: replaced_by is required; name the ${kind} that follows it, or null when there is none`);
+    return;
+  }
+  const successors = new Map(retired.filter(isRecord).map(({ id, replaced_by: next }) => [id, next]));
+  const passed = new Set([entry.id]);
+  let next = entry.replaced_by;
+  if (next !== null && !live.has(next) && !successors.has(next)) {
+    errors.push(`${label}: replaced_by "${next}" names no ${kind}`);
+    return;
+  }
+  while (successors.has(next) && !passed.has(next)) {
+    passed.add(next);
+    next = successors.get(next);
+  }
+  if (passed.has(next)) errors.push(`${label}: replaced_by leads back to itself`);
+}
+
+// Offline devices and old records outlive a deletion, so a withdrawn term keeps its name, last
+// definition and values here. It stays out of the manifest's `terms`, where every entry is usable.
+function checkRetiredTerms(ontology, errors) {
+  const retired = ontology.retired_terms;
+  if (!Array.isArray(retired)) {
+    errors.push("retired_terms: must be a list, empty when nothing is retired");
+    return;
+  }
+  const live = new Map([
+    ...(ontology.declared_terms ?? []).map(({ id }) => [id, "a declared term"]),
+    ...ontology.personas.map(({ id }) => [id, "a persona"]),
+    ...ontology.entities.map(({ id }) => [id, "an entity"]),
+  ]);
+  const seen = new Set();
+  for (const [index, entry] of retired.entries()) {
+    if (!isRecord(entry)) {
+      errors.push(`retired_terms entry ${index + 1}: must be a record`);
+      continue;
+    }
+    const label = `retired term ${entry.id ?? "?"}`;
+    if (!isKebabId(entry.id)) errors.push(`${label}: id must be kebab-case`);
+    if (seen.has(entry.id)) errors.push(`retired_terms: duplicate id "${entry.id}"`);
+    seen.add(entry.id);
+    if (live.has(entry.id)) errors.push(`${label}: the id is in use by ${live.get(entry.id)}; a retired id never returns`);
+    for (const field of ["canonical", "definition"]) {
+      if (typeof entry[field] !== "string" || !entry[field].trim()) errors.push(`${label}: ${field} is required`);
+    }
+    checkValueLists(label, entry, ontology.pack?.version, errors);
+    checkRetirement(label, entry, { live, retired, kind: "term", fields: RETIRED_TERM_FIELDS, packVersion: ontology.pack?.version }, errors);
   }
 }
 
@@ -1301,6 +1412,28 @@ function checkOutsideMatches(label, matches, outsideIds, errors) {
       errors.push(`${label}: outside match "${strength}" must be one of ${OUTSIDE_MATCH_KINDS.join(", ")}`);
     }
   }
+}
+
+// A match to the AT Protocol lexicon names a record type that the stated release defines. The names are
+// checked in, so this needs no package and no network. It reads `outside_matches` loosely: their shape
+// is checkOutsideMatches' to report.
+export function checkLexiconMatches(ontology, lexicon) {
+  const { vocabulary: id, version, record_types: recordTypes } = lexicon;
+  const declared = (ontology.outside_vocabularies ?? []).find((vocabulary) => vocabulary.id === id);
+  if (!declared) return [`outside vocabularies: "${id}" is not declared, but ${LEXICON_PATH} lists its record types`];
+  const errors = [];
+  if (declared.version !== version) {
+    errors.push(`outside vocabulary ${id}: version ${declared.version} is not the ${version} that ${LEXICON_PATH} lists; change both together`);
+  }
+  for (const [kind, terms] of [["entity", ontology.entities], ["declared term", ontology.declared_terms ?? []]]) {
+    for (const term of terms) {
+      for (const match of Array.isArray(term.outside_matches) ? term.outside_matches : []) {
+        if (match?.vocabulary !== id || recordTypes.includes(match.term)) continue;
+        errors.push(`${kind} ${term.id}: outside match "${match.term}" is not a record type in ${id} ${version}`);
+      }
+    }
+  }
+  return errors;
 }
 
 // Garden member is the contracts' isGardenMember and My garden roles is Shared's MemberRole.
@@ -1520,7 +1653,18 @@ export function checkSidecarIntegrity(ontology, fileExists) {
       else if (Object.hasOwn(record, "source_status")) errors.push(`${kind} ${record.id}: carries no source_status`);
     }
   }
+  checkPackIntegrity(ontology, errors);
   checkDeclaredTerms(ontology, errors);
+  checkRetiredTerms(ontology, errors);
+  // An entity that was a declared term keeps the audience and values its old records rely on.
+  for (const entity of ontology.entities) {
+    if (entity.audience !== undefined && !TERM_AUDIENCES.has(entity.audience)) {
+      errors.push(`entity ${entity.id}: audience "${entity.audience}" must be team or public`);
+    }
+    checkPublication(`entity ${entity.id}`, entity, errors);
+    checkValueLists(`entity ${entity.id}`, entity, ontology.pack?.version, errors);
+  }
+  for (const persona of ontology.personas) checkPublication(`persona ${persona.id}`, persona, errors);
   const outsideIds = new Set((ontology.outside_vocabularies ?? []).map((vocabulary) => vocabulary.id));
   for (const entity of ontology.entities) checkOutsideMatches(`entity ${entity.id}`, entity.outside_matches, outsideIds, errors);
   checkRelationshipFamilies(ontology, errors);
@@ -2408,6 +2552,451 @@ function checkGeneratedArtifacts(ontology, projections) {
 }
 
 // ---------------------------------------------------------------------------
+// Pack version: the manifest is the ontology pack, and pack.version names its content.
+// The rules and their reasons are in .claude/context/ontology.md, "The pack version".
+// ---------------------------------------------------------------------------
+
+const PACK_FIELDS = ["id", "version", "released_at"];
+const PACK_VERSION = /^(0|[1-9]\d{0,5})\.(0|[1-9]\d{0,5})\.(0|[1-9]\d{0,5})$/;
+const PACK_LEVELS = ["patch", "minor", "major"];
+const MEANING_ANSWERS = ["same", "widened", "narrowed"];
+
+// How far a change to each manifest field moves the version. A field missing here counts as
+// major until someone sizes it. "meaning" asks the author for an answer in meaning_changes.
+// A known field that appears is something new (minor), and one that disappears is major, unless
+// the field is only ever a patch. Lists match entries by key, so their order is a patch unless
+// the order itself says something (ordered).
+const byId = (entry) => entry.id;
+const words = (removed = "major", added = "minor") => ({ key: (word) => word, fields: {}, added, removed });
+const valueName = (entry, parent) => `${parent.replace(/^term:/, "value:")}/${entry.id}`;
+// `retires` names the sibling list a withdrawn entry moves to and the fields it keeps there. That
+// move is minor; leaving both lists is a removal.
+const VALUES = {
+  key: byId, name: valueName, ordered: true, fields: { id: "major", display: "meaning" },
+  retires: { to: "retired_members", keeps: ["id", "display"] },
+};
+const RETIRED_VALUES = {
+  key: byId, name: valueName, retired: true,
+  fields: { id: "major", display: "meaning", retired_in: "major", replaced_by: "major" },
+};
+const PACK_RULES = {
+  version: "major",
+  verified_at: "patch",
+  pack: { record: { id: "major", version: "ignored", released_at: "ignored" } },
+  terms: {
+    key: byId,
+    name: (entry) => `term:${entry.id}`,
+    retires: { to: "retired_terms", keeps: ["id", "canonical", "definition", "members", "retired_members"] },
+    fields: {
+      id: "major",
+      ref: "major",
+      kind: "major",
+      canonical: "major",
+      definition: "meaning",
+      not_confused_with: "meaning",
+      semantic_status: "minor",
+      surfaces: "patch",
+      example: "patch",
+      maturity: "patch",
+      safe_claims: "patch",
+      family: "patch",
+      owner: "patch",
+      lenses: "patch",
+      aliases: words(),
+      relationships: { key: (link) => `${link.kind} ${link.to}`, fields: { to: "major", kind: "major", note: "patch" } },
+      outside_matches: {
+        key: (match) => `${match.vocabulary} ${match.term}`,
+        fields: { vocabulary: "major", term: "major", match: "major" },
+      },
+      members: VALUES,
+      retired_members: RETIRED_VALUES,
+      role: "major",
+      audience: "major",
+      publication: "major",
+    },
+  },
+  retired_terms: {
+    key: byId,
+    name: (entry) => `term:${entry.id}`,
+    retired: true,
+    fields: {
+      id: "major", canonical: "major", definition: "meaning", members: VALUES, retired_members: RETIRED_VALUES,
+      retired_in: "major", replaced_by: "major",
+    },
+  },
+  statuses: {
+    key: (entry) => `${entry.label}/${entry.record}`,
+    name: (entry) => `status:${entry.label}/${entry.record}`,
+    fields: { label: "major", record: "major", meaning: "meaning", example: "patch", glossary: "patch", guide: "patch", source_of_truth: "patch" },
+  },
+  outside_vocabularies: {
+    key: byId,
+    name: (entry) => `outside-vocabulary:${entry.id}`,
+    fields: { id: "major", display: "patch", url: "patch", version: "minor" },
+  },
+  integrations: {
+    key: byId,
+    name: (entry) => `integration:${entry.id}`,
+    fields: { id: "major", display: "patch", definition: "meaning" },
+  },
+  relation_kinds: {
+    key: byId,
+    name: (entry) => `relation-kind:${entry.id}`,
+    fields: { id: "major", display: "patch", semantic_status: "minor", definition: "meaning", from: words(), to: words() },
+  },
+  relationship_families: {
+    key: byId,
+    name: (entry) => `family:${entry.id}`,
+    fields: { id: "major", display: "patch", semantic_status: "minor", definition: "meaning", kinds: words() },
+  },
+  loop: {
+    record: {
+      source: "patch",
+      note: "patch",
+      steps: {
+        key: byId,
+        name: (entry) => `loop step ${entry.id}`,
+        ordered: true,
+        fields: {
+          id: "major",
+          display: "patch",
+          entities: words("major", "major"),
+          season_steps: {
+            key: byId,
+            name: (entry, parent) => `${parent} season step ${entry.id}`,
+            ordered: true,
+            fields: {
+              id: "major",
+              display: "patch",
+              // The ref's kind changes when code arrives for a declared role; the id does not.
+              roles: { key: (role) => role.ref.replace(/^[^:]*:/, ""), fields: { ref: "patch", does: "patch" }, added: "major" },
+            },
+          },
+        },
+      },
+    },
+  },
+};
+
+function compareFields(before, after, rules, where, changes) {
+  for (const field of new Set([...Object.keys(before), ...Object.keys(after)])) {
+    if (isDeepStrictEqual(before[field], after[field])) continue;
+    const label = where ? `${where} ${field}` : field;
+    const rule = Object.hasOwn(rules, field) ? rules[field] : undefined;
+    if (rule === "ignored") continue;
+    if (rule === undefined) changes.push({ label: `${label} (a field the gate does not size)`, level: "major", unsized: true });
+    else if (rule.record) compareFields(before[field] ?? {}, after[field] ?? {}, rule.record, label, changes);
+    else if (rule.key) {
+      if (before[field] === undefined && after[field].length === 0) changes.push({ label: `${label} added`, level: "minor" });
+      compareList(before[field] ?? [], after[field] ?? [], rule, where, label, changes, after[rule.retires?.to]);
+    }
+    else if (rule === "meaning") changes.push({ label, item: where });
+    else if (rule === "patch") changes.push({ label, level: "patch" });
+    else if (before[field] === undefined) changes.push({ label: `${label} added`, level: "minor" });
+    else if (after[field] === undefined) changes.push({ label: `${label} removed`, level: "major" });
+    else changes.push({ label, level: rule });
+  }
+}
+
+function compareList(before, after, rule, parent, label, changes, retiredNow = []) {
+  const { key, name, fields, ordered = false, added = "minor", removed = "major", retires, retired } = rule;
+  const old = new Map(before.map((entry) => [key(entry), entry]));
+  const current = new Map(after.map((entry) => [key(entry), entry]));
+  const nameOf = (entry) => name?.(entry, parent) ?? `${label} ${key(entry)}`;
+  for (const [id, entry] of old) {
+    if (current.has(id)) continue;
+    const kept = retiredNow.find((candidate) => key(candidate) === id);
+    if (kept === undefined) {
+      changes.push({ label: `${nameOf(entry)} removed`, level: removed });
+      continue;
+    }
+    changes.push({ label: `${nameOf(entry)} retired`, level: "minor" });
+    const keeps = (from) => Object.fromEntries(Object.entries(from).filter(([field]) => retires.keeps.includes(field)));
+    compareFields(keeps(entry), keeps(kept), fields, nameOf(entry), changes);
+  }
+  for (const [id, entry] of current) {
+    const previous = old.get(id);
+    if (previous === undefined) {
+      changes.push({ label: `${nameOf(entry)} ${retired ? "retired" : "added"}`, level: added });
+      // A field nobody sized is major wherever it arrives; the rest of a new entry is the addition.
+      const brought = [];
+      if (typeof entry === "object") compareFields({}, entry, fields, nameOf(entry), brought);
+      changes.push(...brought.filter((change) => change.unsized));
+    } else if (previous.kind === "declared" && entry.kind === "entity") {
+      // Code arrived for a declared term: its id stays, and whatever else moved is sized as usual.
+      changes.push({ label: `${nameOf(entry)} became an entity`, level: "minor" });
+      compareFields({ ...previous, ref: entry.ref, kind: entry.kind }, entry, fields, nameOf(entry), changes);
+    } else if (typeof entry === "object") {
+      compareFields(previous, entry, fields, nameOf(entry), changes);
+    }
+  }
+  const shared = (from, other) => [...from.keys()].filter((id) => other.has(id));
+  if (ordered && !isDeepStrictEqual(shared(old, current), shared(current, old))) {
+    changes.push({ label: `${label} order`, level: "major" });
+  }
+}
+
+// A reader relies on the fields a collection carries, so losing one is major even where an edit to it
+// is a patch. A field some entries never had may come and go with them, and a retired entry takes none
+// away. Retired lists only grow, so each entry in them is compared by itself.
+function compareFormat(before, after, changes) {
+  for (const [record, old, current] of [["the manifest", before, after], ["loop", before.loop, after.loop]]) {
+    for (const field of Object.keys(old && current ? old : {})) {
+      if (!Object.hasOwn(current, field)) changes.push({ label: `${record} lost the field ${field}`, level: "major" });
+    }
+  }
+  for (const collection of Object.keys(PACK_RULES).filter((field) => PACK_RULES[field].key && !PACK_RULES[field].retired)) {
+    const { key, retires } = PACK_RULES[collection];
+    const retiredNow = new Set((after[retires?.to] ?? []).map(key));
+    const old = (before[collection] ?? []).filter((entry) => !retiredNow.has(key(entry)));
+    const current = after[collection] ?? [];
+    if (old.length === 0 || current.length === 0) continue;
+    for (const field of new Set(old.flatMap((entry) => Object.keys(entry)))) {
+      const has = (entry) => Object.hasOwn(entry, field);
+      if (current.some(has) && (!old.every(has) || current.every(has))) continue;
+      changes.push({ label: `${collection} lost the field ${field}`, level: "major" });
+    }
+  }
+}
+
+// Every change between two manifests with its level, and the highest level among them.
+// `answers` are the meaning_changes entries recorded since the older one.
+export function packRaise(before, after, answers = []) {
+  const changes = [];
+  compareFields(before, after, PACK_RULES, "", changes);
+  compareFormat(before, after, changes);
+  for (const change of changes.filter((entry) => entry.item)) {
+    const given = answers.filter((answer) => answer.item === change.item);
+    change.level = given.length > 0 && given.every((answer) => answer.change === "same") ? "patch" : "major";
+  }
+  const level = PACK_LEVELS.findLast((candidate) => changes.some((change) => change.level === candidate)) ?? null;
+  return { level, changes };
+}
+
+function raiseVersion(version, level) {
+  const [major, minor, patch] = version.split(".").map(Number);
+  if (level === "major") return `${major + 1}.0.0`;
+  return level === "minor" ? `${major}.${minor + 1}.0` : `${major}.${minor}.${patch + 1}`;
+}
+
+function compareVersions(left, right) {
+  const [a, b] = [left, right].map((version) => version.split(".").map(Number));
+  const index = a.findIndex((part, position) => part !== b[position]);
+  return index === -1 ? 0 : a[index] - b[index];
+}
+
+function checkPackIntegrity(ontology, errors) {
+  const { pack, meaning_changes: answers } = ontology;
+  const reads = (pattern, value) => typeof value === "string" && pattern.test(value);
+  if (!isRecord(pack)) {
+    errors.push(`pack: required, with ${PACK_FIELDS.join(", ")}`);
+  } else {
+    if (!reads(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, pack.id)) errors.push("pack: id must be kebab-case");
+    if (!reads(PACK_VERSION, pack.version)) errors.push(`pack: version "${pack.version}" must read major.minor.patch`);
+    if (!reads(/^\d{4}-\d{2}-\d{2}$/, pack.released_at) || Number.isNaN(Date.parse(pack.released_at))) {
+      errors.push(`pack: released_at "${pack.released_at}" must be a date, YYYY-MM-DD`);
+    }
+    for (const field of Object.keys(pack)) {
+      if (!PACK_FIELDS.includes(field)) errors.push(`pack: unknown field "${field}"`);
+    }
+  }
+  if (!Array.isArray(answers)) {
+    errors.push("meaning_changes: must be a list, empty when no meaning was edited");
+    return;
+  }
+  for (const [index, answer] of answers.entries()) {
+    if (!isRecord(answer)) {
+      errors.push(`meaning_changes entry ${index + 1}: must be a record with item, version and change`);
+      continue;
+    }
+    const { item, version, change } = answer;
+    const label = `meaning_changes ${item ?? "?"}`;
+    if (typeof item !== "string" || !item.trim()) errors.push(`${label}: item is required`);
+    if (!reads(PACK_VERSION, version)) errors.push(`${label}: version must read major.minor.patch`);
+    if (change === "different") {
+      errors.push(`${label}: a different meaning needs a new id, not an edit to this one`);
+    } else if (!MEANING_ANSWERS.includes(change)) {
+      errors.push(`${label}: change must be one of ${MEANING_ANSWERS.join(", ")}`);
+    }
+  }
+}
+
+// Every term and value a pack holds, by the name messages give it, with the pack that retired it or
+// null while it is in use.
+function packWords(manifest) {
+  const held = new Map();
+  for (const term of [...manifest.terms, ...(manifest.retired_terms ?? [])]) {
+    held.set(`term:${term.id}`, term.retired_in ?? null);
+    for (const value of [...(term.members ?? []), ...(term.retired_members ?? [])]) {
+      held.set(`value:${term.id}/${value.id}`, value.retired_in ?? null);
+    }
+  }
+  return held;
+}
+
+// What an earlier pack held and this one dropped or brought back. No raise pays for either: a device
+// that never connects, or a record signed years ago, still names the old word.
+function lostWords(earlier, manifest) {
+  const held = packWords(manifest);
+  const errors = [];
+  for (const [item, retiredIn] of packWords(earlier)) {
+    const list = item.startsWith("term:") ? "retired_terms with its name, last definition and values" : "its term's retired_members with its name";
+    if (!held.has(item)) errors.push(`[pack-version] ${item} is gone; keep it in ${list}`);
+    else if (retiredIn !== null && held.get(item) === null) {
+      errors.push(`[pack-version] ${item} is retired and never returns; a word in use needs a new id`);
+    }
+  }
+  return errors;
+}
+
+// Compares the working tree with the states develop itself has had (its first-parent history), so
+// a pull request's own intermediate commits never count. A change to the manifest is sized from the
+// first state that held the base's version. A stacked pull request's base is the branch below it,
+// because that branch's raise and answers are not its own. On develop, one version must name one
+// content, and each push is sized against the state before it: a pull request is not re-tested when
+// the branch below it, or another one, lands first.
+export function checkPackVersion({ root, ontology, env = process.env }) {
+  // A hook exports GIT_DIR and friends, which would point these commands at another repository.
+  const gitEnv = Object.fromEntries(Object.entries(process.env).filter(([name]) => !name.startsWith("GIT_")));
+  const git = (...args) => {
+    try {
+      return execFileSync("git", args, {
+        cwd: root, env: gitEnv, encoding: "utf8", maxBuffer: 64 * 1024 * 1024, stdio: ["ignore", "pipe", "ignore"],
+      });
+    } catch {
+      return null;
+    }
+  };
+  const commitOf = (...args) => git(...args)?.trim() || null;
+  const result = { fatal: [], errors: [], measured: true, summary: "" };
+
+  const head = commitOf("rev-parse", "--verify", "HEAD");
+  const develop = commitOf("rev-parse", "--verify", "origin/develop^{commit}");
+  const shallow = commitOf("rev-parse", "--is-shallow-repository") !== "false";
+  const stackedOn = ["develop", "main"].includes(env.GITHUB_BASE_REF) ? "" : env.GITHUB_BASE_REF;
+  const target = `origin/${stackedOn || "develop"}`;
+  let base = head && develop && !shallow ? commitOf("merge-base", head, target) : null;
+  if (!base) {
+    result.measured = false;
+    const reason = `the full history of ${target} is not here`;
+    if (env.GITHUB_ACTIONS === "true") result.fatal.push(`[pack-version] ${reason}; check out with fetch-depth: 0`);
+    else result.summary = `not measured, because ${reason}; the Ontology workflow measures it`;
+    return result;
+  }
+
+  // Newest first, ending at the commit before the manifest carried a version.
+  function* versionedStates(tip) {
+    const commits = git("log", "--first-parent", "--format=%H", tip, "--", AGENT_MANIFEST_PATH) ?? "";
+    for (const commit of commits.split("\n").filter(Boolean)) {
+      const text = git("show", `${commit}:${AGENT_MANIFEST_PATH}`);
+      const manifest = text === null ? null : JSON.parse(text);
+      if (!manifest?.pack) return;
+      yield { commit, text, manifest };
+    }
+  }
+  const answersAt = (commit) => JSON.parse(git("show", `${commit}:${SIDECAR_PATH}`) ?? "{}").meaning_changes ?? [];
+  const without = (answers, known) => answers.filter((answer) => !known.some((entry) => isDeepStrictEqual(entry, answer)));
+
+  // A checkout may convert line endings; the committed content has not changed.
+  const text = readFileSync(path.join(root, AGENT_MANIFEST_PATH), "utf8").replace(/\r\n/g, "\n");
+  const manifest = JSON.parse(text);
+  const { version } = manifest.pack;
+  const textAt = (commit) => git("show", `${commit}:${AGENT_MANIFEST_PATH}`);
+
+  const onDevelop = env.GITHUB_REF === "refs/heads/develop" || head === develop;
+  if (onDevelop && text === textAt(base)) {
+    for (const state of versionedStates(head)) {
+      if (state.manifest.pack.version !== version || state.text === text) continue;
+      result.errors.push(
+        `[pack-version] ${version} already named different content on develop at ${state.commit.slice(0, 9)}; raise pack.version in a follow-up pull request`
+      );
+      return result;
+    }
+    base = commitOf("rev-parse", "--verify", `${head}^1`) ?? base;
+  }
+  const baseText = textAt(base);
+  const baseManifest = baseText === null ? null : JSON.parse(baseText);
+
+  // The answers are not in the manifest, so they are checked even when the manifest did not move.
+  const answers = ontology.meaning_changes;
+  const baseAnswers = answersAt(base);
+  const fresh = without(answers, baseAnswers);
+  for (const { item, version: recorded } of without(baseAnswers, answers)) {
+    result.errors.push(`[pack-version] the meaning_changes entry for ${item} at ${recorded} is gone; the list only grows`);
+  }
+  if (baseManifest?.pack) {
+    const since = baseManifest.pack.version;
+    for (const { item, version: recorded } of fresh) {
+      if (compareVersions(recorded, since) > 0 && compareVersions(recorded, version) <= 0) continue;
+      result.errors.push(
+        `[pack-version] the new meaning_changes entry for ${item} names ${recorded}; it must name a version after ${since}, up to this pack's ${version}`
+      );
+    }
+  }
+  if (result.errors.length > 0) return result;
+
+  if (text === baseText) {
+    result.summary = onDevelop ? `${version} names one content on develop` : `${version} is unchanged from ${target}`;
+    return result;
+  }
+
+  if (!baseManifest?.pack) {
+    result.summary = `${version} is the first versioned pack`;
+    return result;
+  }
+
+  const baseVersion = baseManifest.pack.version;
+  const states = [...versionedStates(develop)];
+  // Every state develop had before this change counts, so a word lost there is still missed later.
+  const reached = new Set((git("rev-list", base) ?? "").split("\n"));
+  const earlier = states.filter(({ commit }) => reached.has(commit)).map((state) => state.manifest);
+  result.errors.push(...new Set([baseManifest, ...earlier].flatMap((pack) => lostWords(pack, manifest))));
+  // A word this change retires names a version after the base. One put back after it was lost keeps
+  // the version that retired it, and without a raise the sizing below says what to do first.
+  const baseWords = packWords(baseManifest);
+  const retiredBefore = new Set(earlier.flatMap((pack) => [...packWords(pack)]).map(([item, retiredIn]) => `${item} ${retiredIn}`));
+  for (const [item, retiredIn] of compareVersions(version, baseVersion) > 0 ? packWords(manifest) : []) {
+    if (retiredIn === null || (baseWords.get(item) ?? null) !== null) continue;
+    if (compareVersions(retiredIn, baseVersion) > 0 || retiredBefore.has(`${item} ${retiredIn}`)) continue;
+    result.errors.push(`[pack-version] ${item} names ${retiredIn} as its retired_in, but that is not after ${baseVersion} and no earlier pack retired it then; name this pack's ${version}`);
+  }
+  if (result.errors.length > 0) return result;
+
+  const first = states.findLast((state) => state.manifest.pack.version === baseVersion)
+    ?? { commit: base, manifest: baseManifest };
+  const answersSince = without(answers, answersAt(first.commit));
+  // This pull request's edits need their own answers; whatever landed earlier under the same
+  // version needs one given since the first state that held it.
+  const unanswered = (before, given) =>
+    packRaise(before, manifest).changes
+      .filter(({ item }) => item && !given.some((answer) => answer.item === item));
+  const missing = new Map(
+    [...unanswered(baseManifest, fresh), ...unanswered(first.manifest, answersSince)].map((change) => [change.label, change.item])
+  );
+  for (const [label, item] of missing) {
+    result.errors.push(
+      `[pack-version] ${label} changed, but ${item} has no new meaning_changes entry; record whether its meaning stayed the same, widened or narrowed`
+    );
+  }
+  // The size of an edited meaning is unknown until it has an answer.
+  if (result.errors.length > 0) return result;
+
+  // Both contents carried this version, so the raise covers the larger step. Undoing part of a
+  // clash changes nothing since the first state, but it does change what landed last.
+  const raises = [packRaise(first.manifest, manifest, answersSince), packRaise(baseManifest, manifest, fresh)];
+  const needed = PACK_LEVELS.findLast((level) => raises.some((raise) => raise.level === level)) ?? "patch";
+  const smallest = raiseVersion(baseVersion, needed);
+  const moved = [...new Set(raises.flatMap(({ changes }) => changes).filter((change) => change.level === needed).map((change) => change.label))];
+  if (compareVersions(version, smallest) < 0) {
+    result.errors.push(
+      `[pack-version] pack.version is ${version}, but the content since ${baseVersion} needs at least ${smallest} (${needed}): ${moved.join("; ") || "pack.released_at, list order or formatting"}`
+    );
+  }
+  result.summary = `${baseVersion} to ${version}, a ${needed} change measured from ${first.commit.slice(0, 9)}`;
+  return result;
+}
+
+// ---------------------------------------------------------------------------
 // CLI
 // ---------------------------------------------------------------------------
 
@@ -2488,9 +3077,23 @@ async function main() {
     process.exit(2);
   }
 
+  const lexiconAbs = path.join(REPO_ROOT, LEXICON_PATH);
+  if (!existsSync(lexiconAbs)) {
+    console.error(`check-ontology: missing lexicon record types ${LEXICON_PATH}`);
+    process.exit(2);
+  }
+  let lexicon;
+  try {
+    lexicon = JSON.parse(readFileSync(lexiconAbs, "utf8"));
+  } catch (error) {
+    console.error(`check-ontology: could not parse ${LEXICON_PATH}: ${error.message}`);
+    process.exit(2);
+  }
+
   const fileExists = (file) => existsSync(path.join(REPO_ROOT, file));
   const integrityErrors = [
     ...checkSidecarIntegrity(ontology, fileExists),
+    ...checkLexiconMatches(ontology, lexicon),
     ...checkProjectionIntegrity(ontology, projections, fileExists),
     ...checkQaCatalogRoles(ontology, qaCatalog),
   ];
@@ -2524,7 +3127,17 @@ async function main() {
     process.exit(2);
   }
 
-  errors.push(...checkGeneratedArtifacts(ontology, projections).errors);
+  const artifacts = checkGeneratedArtifacts(ontology, projections);
+  errors.push(...artifacts.errors);
+
+  // A stale manifest would be measured as content nobody wrote, so regenerate first.
+  const pack = artifacts.errors.length > 0 ? null : checkPackVersion({ root: REPO_ROOT, ontology });
+  if (pack?.fatal.length > 0) {
+    console.error("check-ontology: could not measure the pack version:\n");
+    for (const error of pack.fatal) console.error(`- ${error}`);
+    process.exit(2);
+  }
+  errors.push(...(pack?.errors ?? []));
 
   const baselineAbs = path.join(REPO_ROOT, BASELINE_PATH);
   if (!existsSync(baselineAbs)) {
@@ -2567,6 +3180,7 @@ async function main() {
   console.log(`✅ docs-term-reference: ${counts["docs-term-reference"]} glossary term entries resolved`);
   console.log(`✅ client-glossary: ${counts["client-glossary"]} client terms and deep links resolved`);
   console.log("✅ generated-staleness: 3 artifacts current and deterministic");
+  console.log(`${pack.measured ? "✅" : "↷"} pack-version: ${pack.summary}`);
   console.log(`✅ baseline: ${matched} finding(s) baselined`);
   for (const warning of warnings) console.log(`⚠️ ${warning}`);
   console.log(`check-ontology: all guards passed, ${matched} baselined finding(s).`);

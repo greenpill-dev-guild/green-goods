@@ -862,7 +862,7 @@ export function linkBytecode(
   return `0x${bytecode}`;
 }
 
-function materializeLibraryRuntime(
+export function materializeLibraryRuntime(
   object: string,
   references: ImmutableReferences | undefined,
   libraryAddress: string,

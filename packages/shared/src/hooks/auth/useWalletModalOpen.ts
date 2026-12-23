@@ -15,7 +15,11 @@ interface WalletModal {
   close: () => void;
   isOpen: () => boolean;
   subscribe: (listener: () => void) => () => void;
-  subscribeConnection?: (listener: (event: WalletConnectEvent) => void) => () => void;
+  subscribeConnection?: (
+    listener: (event: WalletConnectEvent, timestamp?: number) => void
+  ) => () => void;
+  /** The wallet modal could not open (Reown not ready, or wallets disabled in this session). */
+  subscribeOpenFailure?: (listener: () => void) => () => void;
 }
 
 export const WalletModalContext = createContext<WalletModal | null>(null);

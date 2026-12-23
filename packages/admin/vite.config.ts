@@ -277,7 +277,7 @@ export default defineConfig(async ({ command, mode }): Promise<UserConfig> => {
       // "new dependencies optimized" — that line means this list has drifted).
       include: [
         "@hookform/resolvers/zod",
-        "@green-goods/shared > @reown/appkit/core",
+        "@green-goods/shared > @reown/appkit",
         "@green-goods/shared > @reown/appkit-adapter-wagmi",
         "@green-goods/shared > @reown/appkit-controllers",
         "react",
@@ -312,7 +312,6 @@ export default defineConfig(async ({ command, mode }): Promise<UserConfig> => {
         "idb-keyval",
         "multiformats/cid",
         "@green-goods/shared > permissionless",
-        "@green-goods/shared > qrcode.react",
         "@green-goods/shared > permissionless/accounts",
         "@green-goods/shared > permissionless/clients/passkeyServer",
         "@green-goods/shared > permissionless/clients/pimlico",

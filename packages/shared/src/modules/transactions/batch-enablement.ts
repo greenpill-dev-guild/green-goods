@@ -57,7 +57,12 @@ const BETA_HOSTS = ["beta.greengoods.app", "beta.hub.greengoods.app", "beta.admi
 
 type SmartAccountAction = Exclude<BatchEnablement["action"], DepositAction>;
 
-/** Every action a sponsored Kernel account can send as one batch on Arbitrum. */
+/**
+ * The actions this list may name for a sponsored Kernel account on Arbitrum. It is not every action
+ * such an account can send as one batch: `action-edit`, `campaign-jar-sync`, `karma-reconcile`,
+ * `marketplace-approvals` and `confirmer-edits` stay off the list, so each still sends one call at
+ * a time until it is added here.
+ */
 const SMART_ACCOUNT_ACTIONS = [
   "garden-settings",
   "pool-setup",
@@ -65,9 +70,13 @@ const SMART_ACCOUNT_ACTIONS = [
   "bulk-reviews",
   "reward-edits",
   "commitment-creations",
+  "commitment-confirmations",
+  "commitment-cancellations",
   "proof-and-send",
   "settlement-payouts",
 ] as const satisfies readonly SmartAccountAction[];
+
+type ListedSmartAccountAction = (typeof SMART_ACCOUNT_ACTIONS)[number];
 
 /** The accounts newer than the legacy passkey: Kernel 0.3.3, the pilot's passkey and email's. */
 const NEWER_ACCOUNTS = [
@@ -75,6 +84,14 @@ const NEWER_ACCOUNTS = [
   PILOT_PASSKEY_PROFILE,
   EMAIL_ACCOUNT_PROFILE,
 ] as const satisfies readonly SmartAccountProfileId[];
+
+/** How one Kernel account's actions are listed. Every action named in neither set goes on beta. */
+interface SmartAccountListing {
+  /** Sent live on this account, so it batches on every host. */
+  proven: readonly ListedSmartAccountAction[];
+  /** Never listed on this account, on any host. */
+  never: readonly ListedSmartAccountAction[];
+}
 
 function smartAccount(
   action: SmartAccountAction,
@@ -100,35 +117,53 @@ function deposit(
 }
 
 /**
- * What has sent live on each newer account, so it batches on every host. A kept commitment's G$
- * payout is one `payCommitments` call that batches inside the contract (PRD-1647).
+ * Each Kernel account's listings: what it has sent live, and what it must never batch. Add and Send
+ * stays off the legacy passkey: it was taken off on purpose and its live proof is still
+ * outstanding. A kept commitment's G$ payout is one `payCommitments` call that batches inside the
+ * contract (PRD-1647). Confirming several kept promises has no live batch on any account yet, so
+ * every account lists it on beta only.
  */
-const PROVEN_ON: Record<(typeof NEWER_ACCOUNTS)[number], readonly SmartAccountAction[]> = {
-  [KERNEL_033_PASSKEY_PROFILE]: ["proof-and-send", "settlement-payouts"],
-  [PILOT_PASSKEY_PROFILE]: [],
-  [EMAIL_ACCOUNT_PROFILE]: [],
+const SMART_ACCOUNTS: Record<
+  typeof LEGACY_PASSKEY_PROFILE | (typeof NEWER_ACCOUNTS)[number],
+  SmartAccountListing
+> = {
+  [LEGACY_PASSKEY_PROFILE]: {
+    proven: [
+      "garden-settings",
+      "pool-setup",
+      "add-members",
+      "bulk-reviews",
+      "reward-edits",
+      "commitment-creations",
+      "settlement-payouts",
+    ],
+    never: ["proof-and-send"],
+  },
+  [KERNEL_033_PASSKEY_PROFILE]: { proven: ["proof-and-send", "settlement-payouts"], never: [] },
+  [PILOT_PASSKEY_PROFILE]: { proven: [], never: [] },
+  [EMAIL_ACCOUNT_PROFILE]: { proven: [], never: [] },
 };
+
+/** One account's listings: its proven actions on every host, the rest but `never` on beta. */
+function smartAccountListings(profile: keyof typeof SMART_ACCOUNTS): BatchListing[] {
+  const { proven, never } = SMART_ACCOUNTS[profile];
+  return SMART_ACCOUNT_ACTIONS.filter((action) => !never.includes(action)).map((action) =>
+    proven.includes(action)
+      ? smartAccount(action, profile)
+      : smartAccount(action, profile, BETA_HOSTS)
+  );
+}
 
 /**
  * What may send as one batch. `getBatchCapability` only checks an encoding; this list says which
  * actions may use it. A listing waits for a live batch on its rail, account profile and chain
  * before it reaches every host. Until then it names the beta hosts, where `develop` deploys, so
- * the newer accounts batch every smart-account action there first. Add and Send stays off the
- * legacy passkey: it was taken off on purpose and its live proof is still outstanding. Removing a
- * listing stops new batches; a save already sent still recovers, because recovery never reads
- * this list.
+ * each account batches its unproven actions there first. Removing a listing stops new batches; a
+ * save already sent still recovers, because recovery never reads this list.
  */
 export const ENABLED_BATCHES: readonly BatchListing[] = [
-  ...SMART_ACCOUNT_ACTIONS.filter((action) => action !== "proof-and-send").map((action) =>
-    smartAccount(action, LEGACY_PASSKEY_PROFILE)
-  ),
-  ...NEWER_ACCOUNTS.flatMap((profile) =>
-    SMART_ACCOUNT_ACTIONS.map((action) =>
-      PROVEN_ON[profile].includes(action)
-        ? smartAccount(action, profile)
-        : smartAccount(action, profile, BETA_HOSTS)
-    )
-  ),
+  ...smartAccountListings(LEGACY_PASSKEY_PROFILE),
+  ...NEWER_ACCOUNTS.flatMap(smartAccountListings),
   { action: "add-members", rail: "wallet", profile: "contract-call", chainId: ARBITRUM_ONE },
   { action: "bulk-reviews", rail: "wallet", profile: "contract-call", chainId: ARBITRUM_ONE },
   deposit("vault-deposit", LEGACY_PASSKEY_PROFILE),

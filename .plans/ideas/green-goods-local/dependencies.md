@@ -44,7 +44,7 @@ Read by the security review on 13 November from package registries and project p
 | Linked Web Storage | W3C Working Draft, 2026 | Draft | W3C | The standards path that grew from Solid | Watch |
 | Encrypted Data Vaults | v0.2, which calls itself transitional | Draft | Specification | Encrypted documents and blinded indexes. Revocation unspecified | Research |
 | Automerge Repo + Keyhive | 2.6.0-alpha.3; Keyhive pre-alpha | Experimental; its README warns against production use | MIT; Apache-2.0 | Document capabilities and group keys. Unaudited, no recovery | Backlog research |
-| ATProto | Spaces alpha, August 2026 | Production for public data | n/a | Public attributable records and migration between hosts. No private end-to-end encryption | Later lane |
+| ATProto | Spaces public beta, 1 December 2026 (verified 19 December) | Production for public data; Spaces is in public beta | n/a | Public attributable records and migration between hosts. Spaces adds access control, not confidentiality: hosts and authorized apps can read the data. No private end-to-end encryption | Later lane |
 | Certified | Documentation read 13 November | An operated service | n/a | A PDS with email sign-in and delegated group writes. It holds the group's credentials | Later lane; never an identity root |
 | Pi Durable | 1.5.2 on npm (10 November); 1.5.0 pinned by the spike (verified 14 November) | Experimental; the API changes between releases | MIT | Checkpointed tasks. No atomicity across two stores and no encryption | MVP, workspace lane (D14) |
 | WebRTC | n/a | Mature | n/a | Live transport. On one Wi-Fi, setup codes replace signalling and no relay is needed (D56, [G0 validation](plan.todo.md#g0-direct-sync-validation)); across networks it needs both | Next lane |

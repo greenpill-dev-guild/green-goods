@@ -9,33 +9,27 @@ generator: scripts/docs/generate.mjs
 generated_from:
   - .claude/context/task-routing.json
   - .claude/skills/audit/SKILL.md
-  - .claude/skills/clean/SKILL.md
   - .claude/skills/debug/SKILL.md
   - .claude/skills/design/SKILL.md
-  - .claude/skills/doc-feedback/SKILL.md
   - .claude/skills/module-seams-review/SKILL.md
   - .claude/skills/plan/SKILL.md
   - .claude/skills/qa-session/SKILL.md
   - .claude/skills/qa-triage/SKILL.md
   - .claude/skills/research/SKILL.md
-  - .claude/skills/resolve-pr-comments/SKILL.md
   - .claude/skills/review/SKILL.md
   - .claude/skills/ship/SKILL.md
   - scripts/quality/task-routing-contract.mjs
-source_digest: "sha256:f9d73c74fdec60e64d84be8c4a0117412e25746a4b77ed53185afb8a84ed87b0"
+source_digest: "sha256:ba9d5ada39a4468cf6cabf23b7d980e47c3fa9c5e93557e7f86add8c5d23a8d3"
 source_of_truth:
   - .claude/context/task-routing.json
   - .claude/skills/audit/SKILL.md
-  - .claude/skills/clean/SKILL.md
   - .claude/skills/debug/SKILL.md
   - .claude/skills/design/SKILL.md
-  - .claude/skills/doc-feedback/SKILL.md
   - .claude/skills/module-seams-review/SKILL.md
   - .claude/skills/plan/SKILL.md
   - .claude/skills/qa-session/SKILL.md
   - .claude/skills/qa-triage/SKILL.md
   - .claude/skills/research/SKILL.md
-  - .claude/skills/resolve-pr-comments/SKILL.md
   - .claude/skills/review/SKILL.md
   - .claude/skills/ship/SKILL.md
   - scripts/quality/task-routing-contract.mjs
@@ -71,8 +65,8 @@ Getting a change reviewed, answering review feedback, and deciding whether it ca
 
 | Task | Skill | What the agent may change | Output | Handoff |
 |---|---|---|---|---|
-| Change review | [`review`](/builders/agentic/skills#review) | Read only, pinned to the diff under review (`read-only-pinned-diff`) | Actionable regressions, remaining gaps, and readiness verdict. | Return fixes to the implementing task; use resolve-pr-comments for active PR feedback. |
-| PR feedback | [`resolve-pr-comments`](/builders/agentic/skills#resolve-pr-comments) | Current, actionable review feedback plus bounded sibling fixes (`current-actionable-feedback-and-bounded-siblings`) | Validated comment resolution, bounded sibling sweep, and fresh proof. | Return product or architecture decisions to the user or owning Plan Hub. |
+| Change review | [`review`](/builders/agentic/skills#review) | Read only, pinned to the diff under review (`read-only-pinned-diff`) | Actionable regressions, remaining gaps, and readiness verdict. | Return fixes to the implementing task; use ship for active PR feedback. |
+| PR feedback | [`ship`](/builders/agentic/skills#ship) | Current, actionable review feedback plus bounded sibling fixes (`current-actionable-feedback-and-bounded-siblings`) | Every page of feedback read and each claim checked against the code before acting, a bounded sibling sweep, fresh proof, and a reply on each thread. | Return product or architecture decisions to the user or owning Plan Hub. After the threads are answered, the repository's standing merge policy applies; stop at the pushed fixes when the user asks for fixes only. |
 | Pre-merge readiness | [`ship`](/builders/agentic/skills#ship) | Readiness checks; publishes only what you authorize (`readiness-and-user-authorized-publish-actions`) | Fresh gate evidence, branch/commit readiness, and explicit blockers. | Return failures to the owning implementation task; never redesign during the gate. |
 
 ### Architecture and repository health
@@ -83,8 +77,8 @@ Larger questions about structure, and the audits and cleanups that keep the repo
 |---|---|---|---|---|
 | Architecture discovery | [`plan`](/builders/agentic/skills#plan) | Read only until a person picks an option (`read-only-until-human-selection`) | Ranked candidate cards and a selected interface only after human choice. | Send the selected candidate into the owning Plan Hub for implementation. |
 | Architecture certification | [`module-seams-review`](/builders/agentic/skills#module-seams-review) | Read only, pinned to the proof it certifies (`read-only-pinned-proof`) | Pinned proof of boundaries, exports, adapters, consumers, tests, and registry freshness. | Route uncertified design changes to plan and concrete regressions to the implementation owner. |
-| Repository audit | [`audit`](/builders/agentic/skills#audit) | Read only; returns numbered findings (`read-only-numbered-findings`) | Evidence-backed dead code, drift, dependency, guidance, and invariant findings. | Send approved cleanup-shaped findings to clean and architecture choices to plan. |
-| Approved cleanup | [`clean`](/builders/agentic/skills#clean) | Edits only the finding ids you approved (`approved-finding-ids-only`) | The smallest implementation for the approved findings with residue checks. | Return new or uncertain findings to the user instead of expanding scope. |
+| Repository audit | [`audit`](/builders/agentic/skills#audit) | Read only; returns numbered findings (`read-only-numbered-findings`) | Evidence-backed dead code, drift, dependency, guidance, and invariant findings. | Implement cleanup-shaped findings only after approval; send architecture choices to plan. |
+| Approved cleanup | No skill | Edits only the finding ids you approved (`approved-finding-ids-only`) | The smallest implementation for the approved findings with residue checks. | Return new or uncertain findings to the user instead of expanding scope. |
 
 ### Product QA
 
@@ -102,7 +96,7 @@ Design direction and documentation feedback, both advisory until a scope is agre
 | Task | Skill | What the agent may change | Output | Handoff |
 |---|---|---|---|---|
 | Design direction | [`design`](/builders/agentic/skills#design) | Advisory until you name a polish scope (`advisory-until-explicit-polish-scope`) | A grounded paradigm, material, or layout decision, design review findings, or an AI design-tool prompt contract. | Send cross-surface token or dialect changes to planning; send implementation defects to debugging. |
-| Doc review feedback | [`doc-feedback`](/builders/agentic/skills#doc-feedback) | Triage first, then edits locked to the agreed scope (`triage-then-scope-locked-edits`) | A triaged feedback record and each accepted item addressed in the agreed in-repo or out-of-repo mode. | Route discovered product defects to debugging and net-new scope to planning. |
+| Doc review feedback | No skill | Triage first, then edits locked to the agreed scope (`triage-then-scope-locked-edits`) | A triaged feedback record and each accepted item addressed in the agreed in-repo or out-of-repo mode. | Route discovered product defects to debugging and net-new scope to planning. |
 
 ## Authority order
 

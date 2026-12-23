@@ -60,6 +60,15 @@ vi.mock("@green-goods/shared/hooks/garden/useGardenMemberContributions", () => (
   useGardenMemberContributions: () => ({ canView: false, byAccount: {} }),
   useGardenMemberReadiness: () => ({ canView: false, byAccount: {} }),
 }));
+// Members' emails come from the agent through the steward read grant; this view keeps none here.
+vi.mock("@green-goods/shared/hooks/garden/useGardenJoinRequests", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  useGardenMemberEmails: () => ({ emails: {}, isLoading: false, isError: false }),
+  useMemberEmailEntryAvailable: () => false,
+  useMemberEmailAccount: () => ({ resolveEmail: vi.fn(), isResolving: false, reset: vi.fn() }),
+  useMemberEmailNotices: () => vi.fn(async () => undefined),
+}));
+
 vi.mock("@green-goods/shared/hooks/garden/useGardenMemberHistory", () => ({
   useGardenMemberHistory: () => ({
     members: memberHistory.members,
@@ -481,7 +490,7 @@ describe("CommunityMembersDialogs: Add Member (DL-140)", () => {
     await user.click(within(manage).getByRole("button", { name: "Add Members" }));
     for (const address of [NEW_MEMBER, secondMember]) {
       await user.type(addressField(), address);
-      await user.click(screen.getByRole("button", { name: "Add to list" }));
+      await user.click(screen.getByRole("button", { name: "Add to List" }));
     }
     await user.click(screen.getByRole("button", { name: "Add 2 Gardeners" }));
 

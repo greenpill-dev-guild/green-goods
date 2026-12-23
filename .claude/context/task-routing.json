@@ -193,7 +193,7 @@
       "mutationBoundary": "read-only-pinned-diff",
       "requiredAuthorities": ["pinned diff", "requirements", "validation evidence"],
       "output": "Actionable regressions, remaining gaps, and readiness verdict.",
-      "handoff": "Return fixes to the implementing task; use resolve-pr-comments for active PR feedback.",
+      "handoff": "Return fixes to the implementing task; use ship for active PR feedback.",
       "mustNotSwallow": ["implementation", "repository-audit", "architecture-discovery"]
     },
     {
@@ -236,15 +236,19 @@
         "guidance and Plan Hubs"
       ],
       "output": "Evidence-backed dead code, drift, dependency, guidance, and invariant findings.",
-      "handoff": "Send approved cleanup-shaped findings to clean and architecture choices to plan.",
+      "handoff": "Implement cleanup-shaped findings only after approval; send architecture choices to plan.",
       "mustNotSwallow": ["approved-cleanup", "architecture-discovery", "change-review"]
     },
     {
       "id": "approved-cleanup",
       "label": "Approved cleanup",
-      "skill": "clean",
+      "skill": null,
       "mutationBoundary": "approved-finding-ids-only",
-      "requiredAuthorities": ["human scope lock", "accepted audit findings", "current checkpoint"],
+      "requiredAuthorities": [
+        "human scope lock",
+        "accepted audit findings",
+        "current branch and commit"
+      ],
       "output": "The smallest implementation for the approved findings with residue checks.",
       "handoff": "Return new or uncertain findings to the user instead of expanding scope.",
       "mustNotSwallow": ["repository-audit", "architecture-discovery", "unapproved-cleanup"]
@@ -280,15 +284,15 @@
     {
       "id": "pr-feedback",
       "label": "PR feedback",
-      "skill": "resolve-pr-comments",
+      "skill": "ship",
       "mutationBoundary": "current-actionable-feedback-and-bounded-siblings",
       "requiredAuthorities": [
         "current PR head",
         "unresolved review feedback",
         "affected implementation"
       ],
-      "output": "Validated comment resolution, bounded sibling sweep, and fresh proof.",
-      "handoff": "Return product or architecture decisions to the user or owning Plan Hub.",
+      "output": "Every page of feedback read and each claim checked against the code before acting, a bounded sibling sweep, fresh proof, and a reply on each thread.",
+      "handoff": "Return product or architecture decisions to the user or owning Plan Hub. After the threads are answered, the repository's standing merge policy applies; stop at the pushed fixes when the user asks for fixes only.",
       "mustNotSwallow": ["change-review", "repository-audit", "architecture-discovery"]
     },
     {
@@ -323,7 +327,7 @@
     {
       "id": "doc-review-feedback",
       "label": "Doc review feedback",
-      "skill": "doc-feedback",
+      "skill": null,
       "mutationBoundary": "triage-then-scope-locked-edits",
       "requiredAuthorities": [
         "the reviewed .docx export",

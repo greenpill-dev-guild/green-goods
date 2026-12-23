@@ -138,7 +138,9 @@ export function useStartStep({
         promises.data ?? [],
         uids,
         (commitmentId) =>
-          queue.isUnavailable || queue.pendingCommitmentIds.has(commitmentId.toString())
+          queue.isUnavailable || queue.pendingCommitmentIds.has(commitmentId.toString()),
+        (commitmentId, requirementIndex) =>
+          queue.pendingWorkLinkCounts?.get(`${commitmentId}:${requirementIndex}`) ?? 0
       ),
       listedAsks: listStartPromises(openAsks.asks, uids, () => false),
     };
@@ -149,6 +151,7 @@ export function useStartStep({
     openAsks.asks,
     queue.isUnavailable,
     queue.pendingCommitmentIds,
+    queue.pendingWorkLinkCounts,
   ]);
 
   // A read paused by the connection or one that failed says nothing about what is owed.
@@ -289,10 +292,21 @@ export function useStartStep({
       openAsks.refetch();
     },
     screen: shown,
-    /** Opens a listed promise: its own screen, or the evidence flow when that is all it takes. */
+    /** Opens a listed promise: skips the action sub-screen for an already-accepted single-action promise. */
     pickPromise: (promise: WorkablePromise) => {
-      if (startPromiseKind(promise) === "evidence") openEvidence(promise);
-      else setScreen({ kind: "promise", commitmentId: promise.commitmentId });
+      if (startPromiseKind(promise) === "evidence") {
+        openEvidence(promise);
+        return;
+      }
+      if (!promise.takesEvidence && promise.choices.length === 1 && !promise.choices[0].takesUp) {
+        useWorkFlowStore.setState({ startSkipAction: null });
+        const chosen = selectLinkIntent(promise.choices[0]);
+        if (chosen) {
+          setMove({ actionUID: chosen.actionUID, link: chosen });
+          return;
+        }
+      }
+      setScreen({ kind: "promise", commitmentId: promise.commitmentId });
     },
     logWorkOnItsOwn: () => setScreen({ kind: "actions" }),
     /** An action with no promise: a link that no longer holds is taken off, and the flow moves on. */

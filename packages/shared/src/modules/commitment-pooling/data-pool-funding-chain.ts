@@ -4,14 +4,21 @@ import type { PublicClient } from "viem";
 import { createPublicClientForChain } from "../../config/pimlico";
 import type { Address } from "../../types/domain";
 import {
+  COMMAND_FEE_RESERVE_ABI,
+  type CommandFeeReserve,
+  readCommandFeeReserve,
+} from "./command-fee-reserve";
+import {
   allowanceTuple,
   commandRecordExecutor,
   EXECUTOR_ABI,
   type PoolFundingLiveRoute,
   periodSpendTuple,
   ROLES_ALLOWANCE_ABI,
+  routePricing,
   routeTuple,
   SETTLEMENT_COMMAND_RECORD_ABI,
+  SETTLEMENT_ROUTE_ABI,
   settledRead,
 } from "./data-pool-funding-chain-support";
 import type { PoolFundingLedger } from "./data-pool-funding-indexed";
@@ -38,6 +45,7 @@ interface DirectReadResult {
   maxTransferAmount: bigint | null;
   maxBatchAmount: bigint | null;
   batchSizeLimit: number | null;
+  commandFeeReserve: CommandFeeReserve | null;
   nativeFeeBalance: bigint | null;
   acknowledgmentFeeReserveLow: boolean | null;
 }
@@ -68,6 +76,7 @@ export async function readPoolFundingChain(
       maxTransferAmount: null,
       maxBatchAmount: null,
       batchSizeLimit: null,
+      commandFeeReserve: null,
       nativeFeeBalance: null,
       acknowledgmentFeeReserveLow: null,
     };
@@ -93,6 +102,7 @@ export async function readPoolFundingChain(
     periodSpendValue,
     nativeFeeBalance,
     acknowledgmentFeeReserveLow,
+    commandFeeReserve,
   ] = await Promise.all([
     blockNumber === null
       ? Promise.resolve(null)
@@ -204,6 +214,36 @@ export async function readPoolFundingChain(
         abi: EXECUTOR_ABI,
         functionName: "isAcknowledgmentFeeReserveLow",
       })
+    ),
+    transferToQuote(ledger, safe, (executionKey) =>
+      Promise.all([
+        settledRead(
+          sourceClient.readContract({
+            address: source.localContract,
+            abi: SETTLEMENT_COMMAND_RECORD_ABI,
+            functionName: "commandRecord",
+            args: [executionKey],
+          })
+        ),
+        settledRead(
+          sourceClient.readContract({
+            address: source.localContract,
+            abi: SETTLEMENT_ROUTE_ABI,
+            functionName: "ccipRoute",
+          })
+        ),
+      ])
+    ).then((quoteFor) =>
+      readCommandFeeReserve(
+        (functionName, args) =>
+          sourceClient.readContract({
+            address: source.localContract,
+            abi: COMMAND_FEE_RESERVE_ABI,
+            functionName,
+            args,
+          }),
+        quoteFor
+      )
     ),
   ]);
   const liveRoute = routeTuple(routeValue);
@@ -333,10 +373,33 @@ export async function readPoolFundingChain(
       typeof maxBatchSize === "number" || typeof maxBatchSize === "bigint"
         ? Number(maxBatchSize)
         : null,
+    commandFeeReserve,
     nativeFeeBalance: typeof nativeFeeBalance === "bigint" ? nativeFeeBalance : null,
     acknowledgmentFeeReserveLow:
       typeof acknowledgmentFeeReserveLow === "boolean" ? acknowledgmentFeeReserveLow : null,
   };
+}
+
+/**
+ * The transfer out of this Safe whose command prices the next send; null when none does. One still
+ * queued is quoted on today's route. A sent one is quoted on the route it was recorded with, so it
+ * stands in only while today's route costs the same. A batch member never prices it: the module
+ * quotes a member by its whole batch's command, which costs more.
+ */
+async function transferToQuote(
+  ledger: PoolFundingLedger,
+  safe: Address,
+  readRoute: (executionKey: `0x${string}`) => Promise<[recorded: unknown, current: unknown]>
+): Promise<bigint | null> {
+  const own = ledger.disbursements
+    .filter((row) => row.source.toLowerCase() === safe.toLowerCase() && !row.batchId)
+    .sort((left, right) => (left.disbursementId > right.disbursementId ? -1 : 1));
+  const queued = own.find((row) => row.state === "QUEUED");
+  if (queued) return queued.disbursementId;
+  const sent = own.find((row) => row.executionKey);
+  if (!sent?.executionKey) return null;
+  const [recorded, current] = (await readRoute(sent.executionKey)).map(routePricing);
+  return recorded !== null && recorded === current ? sent.disbursementId : null;
 }
 
 /**

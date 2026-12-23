@@ -1,3 +1,4 @@
+import { payoutsCovered } from "./command-fee-reserve";
 import type {
   PoolFundingCalculationInput,
   PoolFundingDisbursement,
@@ -80,6 +81,10 @@ export function deriveSettlementUnavailableReasons(
 
   if (routeReady && input.readiness.sourcePaused) reasons.push("source_paused");
   if (routeReady && input.readiness.sourcePaused === null) reasons.push("source_unreadable");
+  // An unread reserve holds nothing: Arbitrum refuses a send it can't pay for before anything is spent.
+  if (routeReady && input.commandFeeReserve && payoutsCovered(input.commandFeeReserve) === 0) {
+    reasons.push("command_reserve_low");
+  }
   if (routeReady && input.readiness.executorPaused) reasons.push("executor_paused");
   if (routeReady && input.readiness.executorPaused === null) reasons.push("executor_unreadable");
   if (routeReady && input.readiness.tokenPaused) reasons.push("token_paused");
@@ -220,10 +225,12 @@ export function selectTransferBlock(
 }
 
 /**
- * What Celo refuses every transfer out of this Safe for, whatever its amount. The
- * Safe's settlement readiness derives each one from the read.
+ * What every transfer out of this Safe is refused for, whatever its amount: Arbitrum
+ * can't pay to send it, or Celo won't take it. The Safe's settlement readiness derives
+ * each one from the read.
  */
 const SAFE_WIDE_REFUSALS = [
+  "command_reserve_low",
   "inactive_route",
   "executor_paused",
   "token_paused",
@@ -316,7 +323,12 @@ export function selectQueuedTransferBlock(
       ? snapshot.settlementUnavailableReasons
       : [
           ...snapshot.settlementUnavailableReasons.filter(
-            (reason) => reason !== "executor_paused" && reason !== "executor_unreadable"
+            (reason) =>
+              reason !== "executor_paused" &&
+              reason !== "executor_unreadable" &&
+              // The reserve is priced for a new payout. A resend costs what its own command was
+              // recorded at, and Arbitrum refuses one it can't pay for before spending anything.
+              reason !== "command_reserve_low"
           ),
           ...(commandPaused === null
             ? (["executor_unreadable"] as const)
