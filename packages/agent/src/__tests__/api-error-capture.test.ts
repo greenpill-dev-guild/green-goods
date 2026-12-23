@@ -1,3 +1,5 @@
+// TEST-QUALITY: allow-small-test-file - no other file covers the API error handler, and joining one
+// would mock analytics for that file's other cases.
 /**
  * An unhandled API error reaches PostHog with the route's pattern, never the requested path:
  * paths carry record and challenge ids.
