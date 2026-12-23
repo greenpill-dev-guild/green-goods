@@ -65,11 +65,13 @@ export function createServer(deps: ServerDeps, _config?: Partial<ServerConfig>):
   const app = new Hono() as AgentServer;
   if (deps.betaSponsorship) registerBetaSponsorshipRoute(app, deps.betaSponsorship);
   app.onError((err, c) => {
-    log.error({ err, route: c.req.path, method: c.req.method }, "Unhandled API error");
+    // The matched pattern, not the requested path: paths carry record and challenge ids.
+    const route = c.req.routePath;
+    log.error({ err, route, method: c.req.method }, "Unhandled API error");
     captureAgentException(err, {
       source: "hono.onError",
       surface: "api",
-      route: c.req.path,
+      route,
       method: c.req.method,
       status: 500,
     });
