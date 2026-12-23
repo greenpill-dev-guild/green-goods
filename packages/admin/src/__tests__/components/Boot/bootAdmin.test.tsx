@@ -31,7 +31,6 @@ function services(overrides: Partial<AdminBootServices> = {}): Partial<AdminBoot
   return {
     loadRoot: async () => ({ default: Ready }),
     initTheme: () => undefined,
-    initSentry: vi.fn(),
     initErrorHandlers: vi.fn(),
     initIpfs: vi.fn(async () => true),
     ...overrides,
@@ -251,15 +250,13 @@ describe("bootAdmin", () => {
   });
 
   it("mounts the application after every optional service succeeds", async () => {
-    const initSentry = vi.fn();
     const initErrorHandlers = vi.fn();
     const initIpfs = vi.fn(async () => true);
-    const result = await boot({ initSentry, initErrorHandlers, initIpfs });
+    const result = await boot({ initErrorHandlers, initIpfs });
 
     expect(result.status).toBe("mounted");
     expect(container.querySelector('[data-testid="admin-ready"]')).not.toBeNull();
     await waitFor(() => expect(initIpfs).toHaveBeenCalledTimes(1));
-    expect(initSentry).toHaveBeenCalledTimes(1);
     expect(initErrorHandlers).toHaveBeenCalledTimes(1);
     expect(result.diagnostics.failures).toEqual([]);
   });
@@ -270,18 +267,15 @@ describe("bootAdmin", () => {
       workspaceReady = onWorkspaceReady!;
       return <div>Wallet modal pending</div>;
     }
-    const initSentry = vi.fn();
     const initErrorHandlers = vi.fn();
     const initIpfs = vi.fn();
     await boot({
       loadRoot: async () => ({ default: WaitingRuntime }),
-      initSentry,
       initErrorHandlers,
       initIpfs,
     });
     // Let the old root-level after-paint callback run, if it still exists.
     await act(async () => new Promise((resolve) => window.setTimeout(resolve, 50)));
-    expect(initSentry).not.toHaveBeenCalled();
     expect(initErrorHandlers).not.toHaveBeenCalled();
     expect(initIpfs).not.toHaveBeenCalled();
     act(() => {
@@ -289,7 +283,6 @@ describe("bootAdmin", () => {
       workspaceReady();
     });
     await waitFor(() => expect(initIpfs).toHaveBeenCalledTimes(1));
-    expect(initSentry).toHaveBeenCalledTimes(1);
     expect(initErrorHandlers).toHaveBeenCalledTimes(1);
   });
 
@@ -299,8 +292,8 @@ describe("bootAdmin", () => {
       workspaceReady = onWorkspaceReady!;
       return <div>Workspace loading</div>;
     }
-    const initSentry = vi.fn();
-    await boot({ loadRoot: async () => ({ default: WaitingRuntime }), initSentry });
+    const initIpfs = vi.fn();
+    await boot({ loadRoot: async () => ({ default: WaitingRuntime }), initIpfs });
     window.dispatchEvent(new ErrorEvent("error", { message: "early boot failure" }));
     expect(outcome?.diagnostics.failures).toContainEqual(
       expect.objectContaining({ stage: "runtime", message: "early boot failure" })
@@ -309,22 +302,25 @@ describe("bootAdmin", () => {
     outcome = null;
     act(() => workspaceReady());
     await act(async () => new Promise((resolve) => window.setTimeout(resolve, 50)));
-    expect(initSentry).not.toHaveBeenCalled();
+    expect(initIpfs).not.toHaveBeenCalled();
   });
 
-  it("still mounts when Sentry initialization throws", async () => {
-    const initErrorHandlers = vi.fn();
+  it("still mounts when error-handler initialization throws", async () => {
+    const initIpfs = vi.fn(async () => true);
     const result = await boot({
-      initSentry: () => {
-        throw new TypeError("Sentry.init exploded");
+      initErrorHandlers: () => {
+        throw new TypeError("error-handler initialization failed");
       },
-      initErrorHandlers,
+      initIpfs,
     });
 
     expect(container.querySelector('[data-testid="admin-ready"]')).not.toBeNull();
-    await waitFor(() => expect(initErrorHandlers).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(initIpfs).toHaveBeenCalledTimes(1));
     expect(result.diagnostics.failures).toEqual([
-      expect.objectContaining({ stage: "sentry", message: "TypeError: Sentry.init exploded" }),
+      expect.objectContaining({
+        stage: "error-handlers",
+        message: "TypeError: error-handler initialization failed",
+      }),
     ]);
   });
 

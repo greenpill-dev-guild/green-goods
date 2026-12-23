@@ -64,7 +64,12 @@ const CONTRACT_ARTIFACTS = [
   "packages/contracts/abis/",
   "packages/contracts/deployments/",
 ];
-const APP_BUILD = ["env.schema", "scripts/dev/remove-public-sourcemaps.js"];
+const APP_BUILD = [
+  "env.schema",
+  "scripts/dev/remove-public-sourcemaps.js",
+  "scripts/ops/staging-posthog-sourcemaps.ts",
+  "scripts/ops/upload-sourcemaps.js",
+];
 
 function app(name) {
   return {

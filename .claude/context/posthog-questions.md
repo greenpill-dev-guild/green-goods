@@ -264,10 +264,8 @@ Rules every new lifecycle event follows:
   failed: the send may still land. A cancellation is never a technical failure.
 - **`schema_version`** is `1` on the send act and Agent attempt events. Raise it when a property
   changes meaning, and say here what changed, so a question can tell old records from new.
-- **`sentry_event_id`** rides on `error_tracked` when the browser's Sentry reporter filed a report
-  for the same handled error, including a crash report sent later from the device. Sentry keeps no
-  offline queue in the browser, so a crash captured offline can carry an id Sentry never received.
-  Errors Sentry's own handlers file (unhandled ones) do not carry it yet.
+- **`error_fingerprint`** links `error_tracked` to the matching PostHog exception for handled errors
+  and crash reports. Older `error_tracked` events can still carry a historical `sentry_event_id`.
 
 **Events from before PostHog connects.** The App and the Hub connect PostHog once the page has
 loaded and gone idle. Since PRD-1508, what is tracked before then (events, the sign-in identity and
@@ -283,7 +281,7 @@ when PostHog connects. A page closed before PostHog connects still loses what it
 crash report, which the device keeps.
 
 Still to come, tracked on the follow-up to PRD-1561: attempt ids on the queue's own job events;
-funding events by garden address; and `sentry_event_id` on unhandled errors.
+and funding events by garden address.
 
 ---
 
@@ -291,15 +289,14 @@ funding events by garden address; and `sentry_event_id` on unhandled errors.
 
 Private-default. These questions support QA triage, error investigation and release health.
 
-**Error events.** The error-matching questions and `quality.top-failures` read two events: `$exception`, which PostHog's exception autocapture sends for unhandled errors, and `error_tracked`, which `trackError` in `packages/shared/src/modules/app/error-categories.ts` sends for every error the apps report, handled or not. An unhandled error or a crash report sends both. Each question takes the message and type from the `$exception_*` fields and falls back to `error_message` and `error_type`. It then normalizes the message the same way for both events: it drops the `TypeError: `-style prefix and the `Non-Error promise rejection captured with value: ` wording that PostHog adds to unhandled rejections, and masks 0x addresses as `[REDACTED_WALLET]`, as `trackError` does. So an error sent both ways lands in one group, and its session and user counts stay distinct; on App that held for 94 of 95 unhandled errors sent both ways over the 90 days to 2026-10-19. Each question also leaves out user cancellations, because a declined wallet or passkey prompt is not a defect: an event drops out when its `contract_error_name` is `UserRejected` or its message holds one of the phrases in `CANCELLED_PATTERNS` (`packages/shared/src/utils/errors/tx-error-classifier.ts`; `failures.conversion-kill` mirrors the same list, so keep all three in sync). A passkey `NotAllowedError` stays in, as it does there, because it can mean a timeout as well as a dismissal. `current_url` is private in every question, because it can carry query strings, including text people typed: share the app surface (`client` or `admin`, read from its host) instead. Share a message only in redacted form, per the privacy boundary, since an `$exception` message can still carry an email, token or URL query that `trackError` would have removed. Before v1.1.0 (2026-10-19) these questions read only `$exception` and missed every handled error: on App that was 94 of 104 error groups over the previous 30 days, and on Admin all of them. Questions that count events rather than distinct sessions or users, such as `release.error-rate-delta` and the `errors_observed` count in `replay.user-sessions`, still read only `$exception`, because counting both events there would count one error twice.
+**Error events.** The error-matching questions and `quality.top-failures` read two events: `$exception`, which PostHog's exception autocapture sends for unhandled errors, and `error_tracked`, which `trackError` in `packages/shared/src/modules/app/error-categories.ts` sends for every error the apps report, handled or not. An error reported through `trackError` can send both. Each question takes the message and type from the `$exception_*` fields and falls back to `error_message` and `error_type`. It then normalizes the message the same way for both events: it drops the `TypeError: `-style prefix and the `Non-Error promise rejection captured with value: ` wording that PostHog adds to unhandled rejections, and masks 0x addresses as `[REDACTED_WALLET]`, as `trackError` does. So an error sent both ways lands in one group, and its session and user counts stay distinct; on App that held for 94 of 95 unhandled errors sent both ways over the 90 days to 2026-10-19. Each question also leaves out user cancellations, because a declined wallet or passkey prompt is not a defect: an event drops out when its `contract_error_name` is `UserRejected` or its message holds one of the phrases in `CANCELLED_PATTERNS` (`packages/shared/src/utils/errors/tx-error-classifier.ts`; `failures.conversion-kill` mirrors the same list, so keep all three in sync). A passkey `NotAllowedError` stays in, as it does there, because it can mean a timeout as well as a dismissal. `current_url` is private in every question, because it can carry query strings, including text people typed: share the app surface (`client` or `admin`, read from its host) instead. Share a message only in redacted form, per the privacy boundary, since an `$exception` message can still carry an email, token or URL query that `trackError` would have removed. Before v1.1.0 (2026-10-19) these questions read only `$exception` and missed every handled error: on App that was 94 of 104 error groups over the previous 30 days, and on Admin all of them. Questions that count events rather than distinct sessions or users, such as `release.error-rate-delta` and the `errors_observed` count in `replay.user-sessions`, still read only `$exception`, because counting both events there would count one error twice.
 
 **Failed outside reads.** Since PRD-594, a read that failed because an outside service did (the
 public EAS index, the hosted indexer, the Gardens subgraph or the Hypercerts API timed out, could
 not be reached, or answered with a 5xx, 408, 429 or an overload error) is no longer an
 `error_tracked` event. The App and the Hub send `dependency_failed` at warning level instead, at
 most once per tab and endpoint every half hour, and only for a failure on a steady connection.
-PostHog and Sentry keep that limit apart, since either can start first: a failure Sentry was not
-yet running to take still reaches it later. A request that failed before it was sent, such as one
+A request that failed before it was sent, such as one
 whose variables cannot be written as JSON, is not a dependency failure. A
 query the service rejected, such as a field its schema lacks, is our bug and stays an
 `error_tracked` event with category `graphql`. The properties are `dependency` (`eas`, `indexer`,

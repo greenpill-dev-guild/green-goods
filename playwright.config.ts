@@ -111,8 +111,6 @@ const webServers: NonNullable<PlaywrightTestConfig["webServer"]> = [
             VITE_CHAIN_ID: "11155111",
             VITE_ENVIO_INDEXER_URL: currentEnv.indexer,
             VITE_POSTHOG_KEY: "",
-            VITE_SENTRY_CLIENT_DSN: "",
-            SENTRY_AUTH_TOKEN: "",
             GG_ENABLE_SOURCEMAPS: "false",
             VITE_USE_HASH_ROUTER: "false",
             VITE_API_BASE_URL: "http://localhost:3005",

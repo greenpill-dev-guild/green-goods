@@ -9,7 +9,7 @@ afterEach(() => {
 describe("telemetry segmentation on App and Hub events", () => {
   it.each(["app", "admin"] as const)("%s events say where they came from", (surface) => {
     vi.stubEnv("VITE_APP_SURFACE", surface);
-    vi.stubEnv("VITE_SENTRY_ENVIRONMENT", "production");
+    vi.stubEnv("VITE_TELEMETRY_ENVIRONMENT", "production");
     vi.stubEnv("VITE_TELEMETRY_RELEASE", `green-goods-${surface}@3ee6594ef3e5`);
 
     const event = enrichEventProperties("work_submission_started", {

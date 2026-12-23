@@ -108,8 +108,6 @@ export function resolveHubFlavor(env: Record<string, string | undefined>): HubFl
   const deploymentFlavor =
     normalizeDeploymentFlavor(env.VERCEL_TARGET_ENV) ||
     normalizeDeploymentFlavor(env.VITE_VERCEL_TARGET_ENV) ||
-    normalizeDeploymentFlavor(env.SENTRY_ENVIRONMENT) ||
-    normalizeDeploymentFlavor(env.VITE_SENTRY_ENVIRONMENT) ||
     normalizeDeploymentFlavor(env.APP_ENV) ||
     normalizeDeploymentFlavor(env.VITE_APP_ENV);
 

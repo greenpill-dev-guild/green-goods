@@ -25,6 +25,7 @@ import { registerTelegramProfile } from "./platforms/telegram-profile";
 import { createTelegramReporting, telegramRealm } from "./platforms/telegram-reporting";
 import { initAI, isAIModelLoaded } from "./services/ai";
 import {
+  captureAgentException,
   initAgentAnalytics,
   shutdownAgentAnalytics,
   trackAgentRuntimeStarted,
@@ -56,7 +57,6 @@ import {
 } from "./services/saved-offers";
 import { logger } from "./services/logger";
 import { rateLimiter } from "./services/rate-limiter";
-import { captureAgentException, initAgentSentry, shutdownAgentSentry } from "./services/sentry";
 import { createResendSubscriptionClient } from "./services/subscriptions";
 import { startReporting } from "./runtime/reporting-startup";
 import { createShutdownHandler } from "./runtime/shutdown";
@@ -87,20 +87,11 @@ import { createGardenRoleChainReader } from "./services/garden-roles-chain";
 
 async function main(): Promise<void> {
   const config = getConfig();
-  initAgentSentry({
-    dsn: config.sentryDsn,
-    enabled: config.sentryEnabled,
-    environment: config.nodeEnv,
-    release: config.sentryRelease,
-    tracesSampleRate: config.sentryTracesSampleRate,
-    debug: config.sentryDebug,
-  });
   initAgentAnalytics({
     apiKey: config.posthogApiKey,
     enabled: config.analyticsEnabled,
-    // The same environment and release the Sentry reports carry (PRD-1560).
     environment: config.nodeEnv,
-    release: config.sentryRelease,
+    release: config.analyticsRelease,
   });
 
   logger.info(
@@ -399,7 +390,6 @@ async function main(): Promise<void> {
       () => clearBlockchainCache(),
       closeDB,
       shutdownAgentAnalytics,
-      shutdownAgentSentry,
     ],
     exit: (code) => process.exit(code),
     logger,
@@ -411,7 +401,11 @@ async function main(): Promise<void> {
 
   process.on("uncaughtException", (error) => {
     logger.fatal({ err: error }, "Uncaught exception");
-    captureAgentException(error, { source: "process.uncaughtException", surface: "runtime" });
+    captureAgentException(error, {
+      source: "process.uncaughtException",
+      surface: "runtime",
+      fatal: true,
+    });
     void shutdown("uncaughtException", 1);
   });
 
@@ -427,14 +421,19 @@ async function main(): Promise<void> {
       .launch(() => logger.info("✅ Agent Telegram bot running in polling mode"))
       .catch((error: unknown) => {
         logger.fatal({ err: error }, "Telegram polling stopped");
-        captureAgentException(error, { source: "telegram.polling", surface: "runtime" });
+        captureAgentException(error, {
+          source: "telegram.polling",
+          surface: "runtime",
+          fatal: true,
+        });
         void shutdown("telegramPolling", 1);
       });
   }
 }
 
-main().catch((error) => {
+main().catch(async (error) => {
   logger.fatal({ err: error }, "Failed to start agent");
-  captureAgentException(error, { source: "startup", surface: "runtime" });
+  captureAgentException(error, { source: "startup", surface: "runtime", fatal: true });
+  await shutdownAgentAnalytics();
   process.exit(1);
 });

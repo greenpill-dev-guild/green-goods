@@ -114,6 +114,60 @@ describe("events from before the transport connects", () => {
     ]);
   });
 
+  it("hold an error for Error Tracking and file it when the transport connects", async () => {
+    const { getTelemetrySink, registerTelemetrySink } = await freshPage();
+    const early = getTelemetrySink();
+    visit("/gardens");
+    const error = new Error("Indexer timed out");
+    early.identify?.("0xabc");
+    early.captureException?.(error, { source: "useGardens" });
+    visit("/home");
+
+    vi.setSystemTime(new Date("2026-12-05T10:00:09Z"));
+    const captureException = vi.fn();
+    const { calls, sink } = transport();
+    registerTelemetrySink({
+      ...sink,
+      captureException: (...args) => {
+        calls.push(["exception", ...args]);
+        captureException(...args);
+      },
+    });
+
+    // After the identity it happened under, with the page and time it happened on.
+    expect(calls).toEqual([
+      ["identify", "0xabc", undefined],
+      [
+        "exception",
+        error,
+        {
+          source: "useGardens",
+          exception_occurred_at: "2026-12-05T10:00:00.000Z",
+          $current_url: expect.stringMatching(/\/gardens$/),
+          $pathname: "/gardens",
+        },
+      ],
+    ]);
+
+    // Once: a transport that connects later is not handed it again.
+    const later = vi.fn();
+    registerTelemetrySink({ capture: vi.fn(), captureException: later });
+    expect(later).not.toHaveBeenCalled();
+    expect(captureException).toHaveBeenCalledOnce();
+  });
+
+  it("stop holding errors past the limit, so a failure loop cannot fill memory", async () => {
+    const { getTelemetrySink, registerTelemetrySink } = await freshPage();
+    const early = getTelemetrySink();
+    for (let i = 0; i < 60; i += 1) early.captureException?.(new Error(`loop ${i}`), {});
+
+    const captureException = vi.fn();
+    registerTelemetrySink({ capture: vi.fn(), captureException });
+
+    expect(captureException).toHaveBeenCalledTimes(50);
+    expect(captureException.mock.calls[0]?.[0]).toMatchObject({ message: "loop 0" });
+  });
+
   it("keeps handing over the rest when the transport refuses one", async () => {
     const { getTelemetrySink, registerTelemetrySink } = await freshPage();
     getTelemetrySink().capture("first", {});

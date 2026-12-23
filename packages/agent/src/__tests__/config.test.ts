@@ -110,11 +110,6 @@ describe("loadConfig analytics env", () => {
   const ORIGINAL_ANALYTICS_ENABLED = process.env.ANALYTICS_ENABLED;
   const ORIGINAL_POSTHOG_AGENT_KEY = process.env.POSTHOG_AGENT_KEY;
   const ORIGINAL_VITE_POSTHOG_AGENT_KEY = process.env.VITE_POSTHOG_AGENT_KEY;
-  const ORIGINAL_SENTRY_AGENT_DSN = process.env.SENTRY_AGENT_DSN;
-  const ORIGINAL_SENTRY_DSN = process.env.SENTRY_DSN;
-  const ORIGINAL_SENTRY_ENABLED = process.env.SENTRY_ENABLED;
-  const ORIGINAL_SENTRY_TRACES_SAMPLE_RATE = process.env.SENTRY_TRACES_SAMPLE_RATE;
-  const ORIGINAL_SENTRY_RELEASE = process.env.SENTRY_RELEASE;
   const ORIGINAL_FLY_MACHINE_VERSION = process.env.FLY_MACHINE_VERSION;
   const ORIGINAL_AGENT_ALLOWED_ORIGINS = process.env.AGENT_ALLOWED_ORIGINS;
   const ORIGINAL_AGENT_PUBLIC_ALLOWED_ORIGINS = process.env.AGENT_PUBLIC_ALLOWED_ORIGINS;
@@ -128,19 +123,6 @@ describe("loadConfig analytics env", () => {
     else process.env.POSTHOG_AGENT_KEY = ORIGINAL_POSTHOG_AGENT_KEY;
     if (ORIGINAL_VITE_POSTHOG_AGENT_KEY === undefined) delete process.env.VITE_POSTHOG_AGENT_KEY;
     else process.env.VITE_POSTHOG_AGENT_KEY = ORIGINAL_VITE_POSTHOG_AGENT_KEY;
-    if (ORIGINAL_SENTRY_AGENT_DSN === undefined) delete process.env.SENTRY_AGENT_DSN;
-    else process.env.SENTRY_AGENT_DSN = ORIGINAL_SENTRY_AGENT_DSN;
-    if (ORIGINAL_SENTRY_DSN === undefined) delete process.env.SENTRY_DSN;
-    else process.env.SENTRY_DSN = ORIGINAL_SENTRY_DSN;
-    if (ORIGINAL_SENTRY_ENABLED === undefined) delete process.env.SENTRY_ENABLED;
-    else process.env.SENTRY_ENABLED = ORIGINAL_SENTRY_ENABLED;
-    if (ORIGINAL_SENTRY_TRACES_SAMPLE_RATE === undefined) {
-      delete process.env.SENTRY_TRACES_SAMPLE_RATE;
-    } else {
-      process.env.SENTRY_TRACES_SAMPLE_RATE = ORIGINAL_SENTRY_TRACES_SAMPLE_RATE;
-    }
-    if (ORIGINAL_SENTRY_RELEASE === undefined) delete process.env.SENTRY_RELEASE;
-    else process.env.SENTRY_RELEASE = ORIGINAL_SENTRY_RELEASE;
     if (ORIGINAL_FLY_MACHINE_VERSION === undefined) delete process.env.FLY_MACHINE_VERSION;
     else process.env.FLY_MACHINE_VERSION = ORIGINAL_FLY_MACHINE_VERSION;
     if (ORIGINAL_AGENT_ALLOWED_ORIGINS === undefined) delete process.env.AGENT_ALLOWED_ORIGINS;
@@ -176,39 +158,13 @@ describe("loadConfig analytics env", () => {
     expect(config.posthogApiKey).toBeUndefined();
   });
 
-  it("loads agent Sentry config from server-only env vars", () => {
+  it("uses the Fly machine version as the Agent analytics release", () => {
     process.env.NODE_ENV = "production";
-    process.env.SENTRY_AGENT_DSN = "https://agent@sentry.io/1";
-    process.env.SENTRY_TRACES_SAMPLE_RATE = "0.25";
-    process.env.SENTRY_RELEASE = "green-goods-agent@test";
-
-    const config = loadConfig();
-
-    expect(config.sentryEnabled).toBe(true);
-    expect(config.sentryDsn).toBe("https://agent@sentry.io/1");
-    expect(config.sentryTracesSampleRate).toBe(0.25);
-    expect(config.sentryRelease).toBe("green-goods-agent@test");
-  });
-
-  it("uses the Fly machine version as the agent Sentry release fallback", () => {
-    process.env.NODE_ENV = "production";
-    process.env.SENTRY_AGENT_DSN = "https://agent@sentry.io/1";
-    delete process.env.SENTRY_RELEASE;
     process.env.FLY_MACHINE_VERSION = "fly-version-123";
 
     const config = loadConfig();
 
-    expect(config.sentryRelease).toBe("fly-version-123");
-  });
-
-  it("falls back to the standard SENTRY_DSN when SENTRY_AGENT_DSN is absent", () => {
-    process.env.NODE_ENV = "production";
-    delete process.env.SENTRY_AGENT_DSN;
-    process.env.SENTRY_DSN = "https://standard@sentry.io/1";
-
-    const config = loadConfig();
-
-    expect(config.sentryDsn).toBe("https://standard@sentry.io/1");
+    expect(config.analyticsRelease).toBe("fly-version-123");
   });
 
   it("uses the public origin alias when the canonical origin env is blank", () => {

@@ -29,7 +29,7 @@ describe("createPwaStartupChunkGroup", () => {
     lazySettlementReader:
       "/repo/packages/shared/src/modules/commitment-pooling/data-gardener-settlement.ts",
     serviceWorkerReg: "/repo/packages/shared/src/modules/app/service-worker-registration.ts",
-    sentryModule: "/repo/packages/shared/src/modules/app/sentry.ts",
+    posthogBrowser: "/repo/packages/shared/src/modules/app/posthog-browser.ts",
     sharedHomeAndLogin: "/repo/packages/shared/src/components/Branding/Logo.tsx",
     profileOnly: "/repo/packages/shared/src/views/profile-helper.ts",
     vendor: "/repo/node_modules/viem/index.js",
@@ -56,7 +56,7 @@ describe("createPwaStartupChunkGroup", () => {
       {
         [paths.main]: {
           importedIds: [paths.sharedByAll],
-          dynamicallyImportedIds: [paths.serviceWorkerReg, paths.sentryModule],
+          dynamicallyImportedIds: [paths.serviceWorkerReg, paths.posthogBrowser],
         },
         [paths.bootstrapPublic]: { importedIds: [paths.routes] },
         [paths.bootstrapPwa]: { importedIds: [paths.routes] },
@@ -134,7 +134,7 @@ describe("createPwaStartupChunkGroup", () => {
     const graph = makeGraph();
 
     expect(group.name(paths.serviceWorkerReg, graph)).toBeNull();
-    expect(group.name(paths.sentryModule, graph)).toBeNull();
+    expect(group.name(paths.posthogBrowser, graph)).toBeNull();
   });
 
   it("traverses focused feature entrypoints while refusing lazy-only exclusion paths", () => {

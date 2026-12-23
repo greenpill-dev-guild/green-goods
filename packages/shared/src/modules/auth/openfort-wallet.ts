@@ -105,7 +105,7 @@ function load() {
       baseConfiguration: { publishableKey: keys.publishableKey },
       shieldConfiguration: { shieldPublishableKey: keys.shieldPublishableKey },
       overrides: { storage },
-      // Openfort's own error reporting stays off: our logger and Sentry own that.
+      // Openfort's own error reporting stays off: our logger and PostHog own that.
       disableTelemetry: true,
     });
     return { sdk, module, storeEmailSession };

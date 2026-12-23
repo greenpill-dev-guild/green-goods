@@ -2,13 +2,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { enqueueJob } from "../../services/reporting/jobs";
 import { participantWriter } from "../../services/reporting/notify";
 import { tick } from "../../services/reporting/worker";
-import { initAgentSentry, resetAgentSentryForTests } from "../../services/sentry";
+import { initAgentAnalytics, resetAgentAnalyticsForTests } from "../../services/analytics";
 import { ADA, Harness } from "./support/harness";
 
 /**
  * A reporting job that fails, a chat message that is not delivered and a background reply with
  * nobody to address each leave a record, on real SQLite through the real worker and outbox. Pino
- * and the Sentry SDK are recorders, so the test reads exactly what would be logged and reported.
+ * and the PostHog SDK are recorders, so the test reads exactly what would be logged and reported.
  */
 const recorded = vi.hoisted(() => {
   const lines: Array<{ level: string; message: string; fields: Record<string, unknown> }> = [];
@@ -28,31 +28,27 @@ const recorded = vi.hoisted(() => {
       child: (more: Record<string, unknown>) => logger({ ...bindings, ...more }),
     };
   };
-  const scope = { setTag: vi.fn(), setContext: vi.fn() };
-  const sentry = {
-    init: vi.fn(),
-    setTag: vi.fn(),
-    captureException: vi.fn(),
-    flush: vi.fn(async () => true),
-    withScope: vi.fn((callback: (current: typeof scope) => void) => callback(scope)),
-  };
-  return { lines, logger, scope, sentry };
+  return { lines, logger, captureException: vi.fn(), shutdown: vi.fn() };
 });
 
 vi.mock("pino", () => ({ default: () => recorded.logger({}) }));
-vi.mock("@sentry/bun", () => recorded.sentry);
+vi.mock("posthog-node", () => ({
+  PostHog: vi.fn().mockImplementation(function PostHogMock() {
+    return recorded;
+  }),
+}));
 
 let harness: Harness;
 
 beforeEach(() => {
   recorded.lines.length = 0;
   vi.clearAllMocks();
-  initAgentSentry({ dsn: "https://key@sentry.invalid/1", enabled: true, tracesSampleRate: 0 });
+  initAgentAnalytics({ apiKey: "phc_agent_test", enabled: true, environment: "production" });
   harness = new Harness();
 });
 
 afterEach(() => {
-  resetAgentSentryForTests();
+  resetAgentAnalyticsForTests();
   harness.close();
 });
 
@@ -66,16 +62,12 @@ function logged(level: string, message: string): Array<Record<string, unknown>> 
     });
 }
 
-function expectErrorEvent(message: string, source: string, metadata: Record<string, unknown>) {
-  expect(recorded.sentry.captureException).toHaveBeenCalledOnce();
-  expect(recorded.sentry.captureException).toHaveBeenCalledWith(
-    expect.objectContaining({ message })
-  );
-  expect(recorded.scope.setTag).toHaveBeenCalledWith("green_goods.source", source);
-  expect(recorded.scope.setTag).toHaveBeenCalledWith("green_goods.surface", "reporting");
-  expect(recorded.scope.setContext).toHaveBeenCalledWith(
-    "green_goods_agent",
-    expect.objectContaining({ metadata })
+function expectErrorEvent(_message: string, source: string, metadata: Record<string, unknown>) {
+  expect(recorded.captureException).toHaveBeenCalledOnce();
+  expect(recorded.captureException).toHaveBeenCalledWith(
+    expect.objectContaining({ message: source }),
+    "green-goods-agent-runtime",
+    expect.objectContaining({ source, surface: "reporting", metadata })
   );
 }
 
@@ -107,7 +99,7 @@ describe("a reporting job that fails", () => {
       },
     ]);
     expect(JSON.stringify(recorded.lines)).not.toMatch(/rpc\.example|0x0{38}aa/);
-    expect(recorded.sentry.captureException).not.toHaveBeenCalled();
+    expect(recorded.captureException).not.toHaveBeenCalled();
   });
 
   it("records an error and an error event once a job spends its last attempt", async () => {
@@ -161,7 +153,7 @@ describe("a chat message that is not delivered", () => {
         retryInMs: 1_000,
       },
     ]);
-    expect(recorded.sentry.captureException).not.toHaveBeenCalled();
+    expect(recorded.captureException).not.toHaveBeenCalled();
 
     harness.clock.advance(1_000);
     await harness.drain();

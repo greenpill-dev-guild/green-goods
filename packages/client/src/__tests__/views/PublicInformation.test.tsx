@@ -158,7 +158,7 @@ describe("public information pages", () => {
       }[locale]
     );
     expect(document.body.textContent).toMatch(/IPFS/);
-    expect(document.body.textContent).toMatch(/Sentry/);
+    expect(document.body.textContent).toMatch(/PostHog/);
     // The policy ends on one act: an email to the support mailbox with its subject filled in.
     const policy = screen.getByRole("article");
     expect(within(policy).getAllByRole("link")).toHaveLength(1);

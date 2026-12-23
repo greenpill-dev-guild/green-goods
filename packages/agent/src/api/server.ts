@@ -10,7 +10,7 @@ import * as db from "../services/db";
 import { withFundingAttemptAnalytics } from "../services/funding-attempt-analytics";
 import { MemoryFundingIntentStore, sweepFundingIntents } from "../services/funding-intents";
 import { loggers } from "../services/logger";
-import { captureAgentException } from "../services/sentry";
+import { captureAgentException, trackGardenJoinRequestEvent } from "../services/analytics";
 import { requireApiAuth } from "./http/auth";
 import type { ApiRouteContext } from "./http/route-context";
 import type { AgentServer, ServerConfig, ServerDeps } from "./http/server.types";
@@ -33,7 +33,6 @@ import { registerSavedOfferRoutes } from "./routes/saved-offers";
 import { bindPublicRequestPeerIp } from "./public-protection";
 import { registerGardenJoinRequestRoutes } from "./routes/garden-join-requests";
 import { publicBrowserCorsPreflight, publicBrowserCorsResponse } from "./http/public";
-import { trackGardenJoinRequestEvent } from "../services/analytics";
 import { GardenJoinRequestRateLimitPressure } from "../services/garden-join-requests";
 import { registerPublicGardenImpactRoutes } from "./routes/public-garden-impact";
 import { registerMessagingRoutes } from "./routes/messaging";
@@ -66,11 +65,13 @@ export function createServer(deps: ServerDeps, _config?: Partial<ServerConfig>):
   const app = new Hono() as AgentServer;
   if (deps.betaSponsorship) registerBetaSponsorshipRoute(app, deps.betaSponsorship);
   app.onError((err, c) => {
-    log.error({ err, route: c.req.path, method: c.req.method }, "Unhandled API error");
+    // The matched pattern, not the requested path: paths carry record and challenge ids.
+    const route = c.req.routePath;
+    log.error({ err, route, method: c.req.method }, "Unhandled API error");
     captureAgentException(err, {
       source: "hono.onError",
       surface: "api",
-      route: c.req.path,
+      route,
       method: c.req.method,
       status: 500,
     });

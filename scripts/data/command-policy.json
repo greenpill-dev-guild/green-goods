@@ -134,8 +134,7 @@
       "lint",
       "test",
       "format",
-      "typecheck",
-      "sentry:sourcemaps"
+      "typecheck"
     ],
     "packages/shared/package.json": [
       "lint",

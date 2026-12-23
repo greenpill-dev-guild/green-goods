@@ -156,7 +156,6 @@
       "packages/shared/src/modules/app/analytics-events.ts": 20,
       "packages/shared/src/modules/app/error-categories.ts": 1,
       "packages/shared/src/modules/app/error-events.ts": 2,
-      "packages/shared/src/modules/app/external-error-reporters.ts": 1,
       "packages/shared/src/modules/assessment/create-assessment-command.ts": 5,
       "packages/shared/src/modules/commitment-pooling/queue-admission.ts": 1,
       "packages/shared/src/modules/data/campaign-cookie-jars.ts": 3,

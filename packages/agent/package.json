@@ -14,15 +14,12 @@
     "lint": "bun --bun run oxlint src --deny-warnings",
     "test": "node ../../scripts/dev/package-commands.mjs agent test",
     "format": "node ../../scripts/dev/package-commands.mjs agent format",
-    "typecheck": "node ../../scripts/dev/package-commands.mjs agent typecheck",
-    "sentry:sourcemaps": "sentry-cli sourcemaps inject --org ${SENTRY_ORG:-greenpill} --project ${SENTRY_AGENT_PROJECT:-green-goods-agent} ./dist && sentry-cli sourcemaps upload --org ${SENTRY_ORG:-greenpill} --project ${SENTRY_AGENT_PROJECT:-green-goods-agent} ./dist"
+    "typecheck": "node ../../scripts/dev/package-commands.mjs agent typecheck"
   },
   "dependencies": {
     "@green-goods/shared": "workspace:*",
     "@huggingface/transformers": "4.3.2",
     "@openfort/openfort-node": "0.15.1",
-    "@sentry/bun": "11.11.0",
-    "@sentry/cli": "3.8.2",
     "@simplewebauthn/server": "14.1.0",
     "exceljs": "4.4.0",
     "hono": "4.13.26",

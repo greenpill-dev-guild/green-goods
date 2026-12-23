@@ -21,7 +21,7 @@ interface ImportMetaEnv {
   readonly VITE_APP_VERSION?: string;
   // Telemetry segmentation, defined by the App and Hub builds (PRD-1560).
   readonly VITE_APP_SURFACE?: string;
-  readonly VITE_SENTRY_ENVIRONMENT?: string;
+  readonly VITE_TELEMETRY_ENVIRONMENT?: string;
   readonly VITE_TELEMETRY_RELEASE?: string;
   readonly VITE_PIMLICO_SPONSORSHIP_POLICY_ID?: string;
   readonly VITE_BETA_SPONSORSHIP_WALLET?: string;
