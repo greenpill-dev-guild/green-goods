@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 
-import { buildBaseline, compareRuns, main, median, renderMarkdown, runFromLhr } from "./lighthouse-report.mjs";
+import { buildBaseline, compareRuns, main, median, renderMarkdown, runFromLhr, warningCommand } from "./lighthouse-report.mjs";
 
 const MOBILE = { formFactor: "mobile", throttlingMethod: "simulate", throttling: { cpuSlowdownMultiplier: 4, rttMs: 150, throughputKbps: 1638.4 } };
 
@@ -134,7 +134,9 @@ test("the command writes the summary and the run record, and prints warnings for
     const empty = mkdtempSync(join(tmpdir(), "lighthouse-report-empty-"));
     const lines = [];
     main(["--app", "client", "--profile", "desktop", "--dir", empty], { log: (line) => lines.push(line) });
-    assert.equal(lines.at(-1), "::warning title=Lighthouse Client, desktop::Lighthouse wrote no reports.");
+    // A comma would end the title early, so the runner gets it escaped.
+    assert.equal(lines.at(-1), "::warning title=Lighthouse Client%2C desktop::Lighthouse wrote no reports.");
+    assert.equal(warningCommand("A: b", "50% slower\nnext"), "::warning title=A%3A b::50%25 slower%0Anext");
     rmSync(empty, { recursive: true, force: true });
 
     assert.throws(() => main(["--app", "docs", "--profile", "mobile"]), /--app must be/);

@@ -256,6 +256,11 @@ function parseArgs(argv) {
   return options;
 }
 
+// The runner splits a command's properties at commas and colons, and its message at line breaks.
+const escapeData = (text) => text.replaceAll("%", "%25").replaceAll("\r", "%0D").replaceAll("\n", "%0A");
+const escapeProperty = (text) => escapeData(text).replaceAll(":", "%3A").replaceAll(",", "%2C");
+export const warningCommand = (title, message) => `::warning title=${escapeProperty(title)}::${escapeData(message)}`;
+
 export function main(argv = process.argv.slice(2), { log = console.log } = {}) {
   if (argv[0] === "baseline") {
     const options = parseArgs(argv.slice(1));
@@ -285,7 +290,7 @@ export function main(argv = process.argv.slice(2), { log = console.log } = {}) {
   else log(markdown);
   // Workflow commands go to stdout, where the runner reads them; the summary file never parses them.
   const warnings = runs.length ? comparison.warnings : ["Lighthouse wrote no reports."];
-  for (const warning of warnings) log(`::warning title=${title}::${warning}`);
+  for (const warning of warnings) log(warningCommand(title, warning));
   return 0;
 }
 
