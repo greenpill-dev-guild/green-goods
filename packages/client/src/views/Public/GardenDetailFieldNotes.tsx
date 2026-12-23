@@ -159,7 +159,7 @@ function FieldNoteTile({ note, onOpen }: { note: PublicFieldNote; onOpen: () => 
         </div>
 
         <h3
-          className="font-serif text-xl font-normal leading-[1.1] tracking-[-0.012em] text-text-strong-950 transition-[color,transform] duration-[var(--spring-spatial-fast-duration)] ease-[var(--spring-spatial-fast-easing)] group-hover:text-primary-action motion-safe:group-hover:-translate-y-px"
+          className="font-serif text-xl font-normal leading-[1.1] tracking-[-0.012em] text-text-strong-950 transition-[color,transform] duration-[var(--spring-spatial-fast-duration)] ease-[var(--spring-spatial-fast-easing)] group-hover:text-primary-on-surface motion-safe:group-hover:-translate-y-px"
           title={title}
         >
           <span className="line-clamp-2">{title}</span>

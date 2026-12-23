@@ -1103,41 +1103,6 @@
   color: rgb(var(--green-200));
 }
 
-/* Contrast-safe rendering for the `-base`-as-text pattern (LIGHT + both-mode).
- *
- * ~53 admin call sites color text/icons with mid-scale `-base` steps that
- * measure 2.2–4.4:1 — below AA. Rather than chase every call site (and every
- * future one), re-point the classes at admin scope, mirroring the dark-mode
- * `.text-primary-*` overrides above:
- *   - text-primary-base → --primary-dark (5.7:1 light; the dark block above
- *     still wins in dark with green-300).
- *   - state `-base` text → the `-dark` aliases, which already flip per mode
- *     (red-950/orange-950/green-950/blue-950 in light; -400 steps in dark),
- *     so one mode-agnostic rule covers both themes.
- * `-base` steps remain correct for FILLS (bg-*) — only text is re-pointed.
- * New code should write `text-*-dark` directly; these rules are the backstop.
- * `:is(.admin-m3, [data-tone])` so portaled dialogs (data-tone, no .admin-m3)
- * are covered; [data-tone] is admin-only, so the client PWA is untouched. */
-:is(.admin-m3, [data-tone]) :where(.text-primary-base) {
-  color: rgb(var(--primary-dark));
-}
-
-:is(.admin-m3, [data-tone]) :where(.text-error-base) {
-  color: rgb(var(--error-dark));
-}
-
-:is(.admin-m3, [data-tone]) :where(.text-warning-base) {
-  color: rgb(var(--warning-dark));
-}
-
-:is(.admin-m3, [data-tone]) :where(.text-success-base) {
-  color: rgb(var(--success-dark));
-}
-
-:is(.admin-m3, [data-tone]) :where(.text-information-base) {
-  color: rgb(var(--information-dark));
-}
-
 /* ============================================================================
  * TONE — restrained to exactly three uses (Hub M3 1a):
  *   1. Active tab underline/label + active nav pill

@@ -90,7 +90,7 @@ describe("PublicRecordLoop", () => {
     for (const heading of screen.getAllByRole("heading", { level: 3 })) {
       const arrow = heading.querySelector("span[aria-hidden='true']");
       expect(arrow?.textContent).toBe("→");
-      expect(arrow).toHaveClass("text-text-soft-400", "group-hover:text-primary-action");
+      expect(arrow).toHaveClass("text-text-soft-400", "group-hover:text-primary-on-surface");
     }
   });
 });

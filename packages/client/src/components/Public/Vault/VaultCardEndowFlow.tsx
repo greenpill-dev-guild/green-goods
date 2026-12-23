@@ -965,7 +965,7 @@ function CardEndowProviderContent({
                   href={vaultExplorerUrl}
                   target="_blank"
                   rel="noreferrer"
-                  className="text-primary-base underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-action"
+                  className="text-primary-on-surface underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-action"
                 >
                   {plan.receiptExpectation.expectedVaultAddress}
                 </a>
@@ -988,7 +988,7 @@ function CardEndowProviderContent({
                   href={tokenExplorerUrl}
                   target="_blank"
                   rel="noreferrer"
-                  className="font-mono text-xs text-primary-base underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-action"
+                  className="font-mono text-xs text-primary-on-surface underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-action"
                 >
                   {plan.cardFunding.tokenAddress}
                 </a>
@@ -1242,7 +1242,7 @@ function CardEndowProviderContent({
               a code exists — no locked placeholder field beforehand. */}
           <div id={emailStatusId} aria-live="polite" aria-atomic="true">
             {otpSent && otpEmail ? (
-              <p className="rounded-none bg-primary-action/10 p-4 text-sm leading-[1.55] text-primary-base">
+              <p className="rounded-none bg-primary-action/10 p-4 text-sm leading-[1.55] text-primary-on-surface">
                 {formatMessage(
                   {
                     id: "public.vaults.cardEndow.emailCodeSent",
@@ -1425,14 +1425,14 @@ function CardEndowProviderContent({
         {statusBlock}
         {hasPositiveShares ? (
           <>
-            <p className="rounded-none bg-primary-action/10 p-4 text-sm leading-[1.55] text-primary-base">
+            <p className="rounded-none bg-primary-action/10 p-4 text-sm leading-[1.55] text-primary-on-surface">
               {formatMessage({
                 id: "public.vaults.cardEndow.doneLead",
                 defaultMessage:
                   "Endowment complete. You can manage or withdraw it from Manage Endowments.",
               })}
             </p>
-            <p className="rounded-none bg-primary-action/10 p-4 text-sm leading-[1.55] text-primary-base">
+            <p className="rounded-none bg-primary-action/10 p-4 text-sm leading-[1.55] text-primary-on-surface">
               {formatMessage(
                 {
                   id: "public.vaults.cardEndow.positiveShares",
@@ -1450,7 +1450,7 @@ function CardEndowProviderContent({
               </p>
             ) : null}
             {proofStatus === "recorded" ? (
-              <p className="rounded-none bg-primary-action/10 p-4 text-sm leading-[1.55] text-primary-base">
+              <p className="rounded-none bg-primary-action/10 p-4 text-sm leading-[1.55] text-primary-on-surface">
                 {formatMessage({
                   id: "public.vaults.cardEndow.proofRecorded",
                   defaultMessage: "Receipt recorded.",
@@ -1488,7 +1488,7 @@ function CardEndowProviderContent({
             href={depositTxUrl}
             target="_blank"
             rel="noreferrer"
-            className="text-sm font-semibold text-primary-base underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-action"
+            className="text-sm font-semibold text-primary-on-surface underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-action"
           >
             {formatMessage({
               id: "public.vaults.checkout.viewTransaction",

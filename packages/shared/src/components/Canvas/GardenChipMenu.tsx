@@ -105,11 +105,11 @@ export function GardenChipMenu({
                   // accent from the workspace, ink hover layer, the canonical
                   // focus-ring role. Previously client-green + raw primary ring.
                   "flex w-full items-center gap-2 rounded-lg px-3 py-2 type-label",
-                  "[color:rgb(var(--tone-on-surface-accent,var(--primary-base)))]",
+                  "[color:rgb(var(--tone-on-surface-accent,var(--primary-on-surface)))]",
                   "hover:bg-[rgb(var(--m3-on-surface,var(--text-strong-950))/0.08)]",
                   "transition-colors duration-[var(--spring-effects-fast-duration)] ease-[var(--spring-effects-fast-easing)]",
                   "motion-reduce:transition-none",
-                  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[rgb(var(--tone-focus-ring,var(--primary-base)))]"
+                  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[rgb(var(--tone-focus-ring,var(--primary-on-surface)))]"
                 )}
                 data-component="GardenChip"
                 data-slot="create-action"
@@ -144,9 +144,9 @@ function GardenDropdownItem({ label, isSelected, onClick }: GardenDropdownItemPr
         "flex w-full items-center rounded-lg px-3 py-2 type-body",
         "transition-colors duration-[var(--spring-effects-fast-duration)] ease-[var(--spring-effects-fast-easing)]",
         "motion-reduce:transition-none",
-        "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-base",
+        "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-on-surface",
         isSelected
-          ? "bg-primary-alpha-10 font-medium text-primary-dark"
+          ? "bg-primary-alpha-10 font-medium text-primary-on-surface"
           : "text-text-main hover:bg-bg-weak"
       )}
       data-component="GardenChip"

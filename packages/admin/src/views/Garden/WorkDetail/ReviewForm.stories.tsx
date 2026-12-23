@@ -108,7 +108,6 @@ export const WithBatch: Story = {
     await expect(canvas.getByRole("button", { name: "Add to Batch" })).toBeVisible();
     await expect(canvas.getByRole("button", { name: "Reject" })).toBeEnabled();
   },
-  parameters: { a11y: { test: "todo" } },
 };
 
 export const WaitingInBatch: Story = {

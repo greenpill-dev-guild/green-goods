@@ -104,7 +104,7 @@ export function PublicGardenRow({
 
           <div className="flex min-w-0 flex-1 flex-col gap-1.5">
             <h3
-              className="min-w-0 font-serif text-lg font-normal leading-[1.15] tracking-[-0.012em] text-text-strong-950 group-hover:text-primary-action"
+              className="min-w-0 font-serif text-lg font-normal leading-[1.15] tracking-[-0.012em] text-text-strong-950 group-hover:text-primary-on-surface"
               title={garden.name}
             >
               <span className="line-clamp-2 [overflow-wrap:anywhere]">

@@ -74,6 +74,32 @@ describe("status fills that carry white", () => {
     }
   });
 
+  it("keep white text at AA on the action orange, which fills the warning button", () => {
+    for (const [name, scopes] of Object.entries(THEMES)) {
+      const ratio = contrast(
+        resolveRgb("--static-white", scopes),
+        resolveRgb("--warning-action", scopes)
+      );
+      expect(ratio, name).toBeGreaterThanOrEqual(4.5);
+    }
+    const warning = '.gg-button[data-emphasis="primary"][data-tone="warning"]';
+    expect(block(warning)).toContain("var(--warning-action)");
+    expect(block(`${warning}:hover`)).toContain("var(--warning-action-hover)");
+  });
+
+  it("keep soft and red text at AA on the light card and field grounds (PRD-1768)", () => {
+    const grounds = ["--bg-white-0", "--bg-weak-50", "--bg-soft-200"];
+    for (const role of ["--text-soft-400", "--error-base"]) {
+      for (const ground of grounds) {
+        const ratio = contrast(resolveRgb(role, light), resolveRgb(ground, light));
+        expect(ratio, `${role} on ${ground}`).toBeGreaterThanOrEqual(4.5);
+      }
+    }
+    // Soft text also sits on the sub fill (Hub rows, pool targets).
+    const sub = contrast(resolveRgb("--text-soft-400", light), resolveRgb("--bg-sub-300", light));
+    expect(sub).toBeGreaterThanOrEqual(4.5);
+  });
+
   it("fill the danger icon button with the action red", () => {
     const danger = '.gg-icon-button[data-emphasis="primary"][data-tone="danger"]';
     expect(block(danger)).toContain("var(--error-action)");

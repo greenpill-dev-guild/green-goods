@@ -184,7 +184,6 @@ export const AddRole: Story = {
     await expect(body().getByRole("button", { name: "Add Steward Role" })).toBeEnabled();
     await expect(body().queryByRole("group", { name: "Members to add" })).not.toBeInTheDocument();
   },
-  parameters: { a11y: { test: "todo" } },
 };
 
 export const FailedRoleRetry: Story = {
@@ -196,7 +195,6 @@ export const FailedRoleRetry: Story = {
     await expect(body().getByRole("button", { name: "Add Steward Role" })).toBeEnabled();
     await expect(body().getByRole("radio", { name: "Steward" })).toBeDisabled();
   },
-  parameters: { a11y: { test: "todo" } },
 };
 
 export const Default: Story = {};
@@ -233,7 +231,6 @@ export const MixedRoles: Story = {
     await stage();
     await expect(await body().findByRole("button", { name: "Add 3 Members" })).toBeEnabled();
   },
-  parameters: { a11y: { test: "todo" } },
 };
 
 export const AlreadyInList: Story = {
@@ -243,7 +240,6 @@ export const AlreadyInList: Story = {
     await enter(NEW_A);
     await expectHintShown(/is already in the list as a Gardener/);
   },
-  parameters: { a11y: { test: "todo" } },
 };
 
 /**
@@ -283,7 +279,6 @@ export const OneSignature: Story = {
     await stage();
     await expect(await body().findByText("1 signature")).toBeVisible();
   },
-  parameters: { a11y: { test: "todo" } },
 };
 
 /**
@@ -309,7 +304,6 @@ export const StewardCallbackSignatures: Story = {
     await expect(await body().findByText("Up to 2 signatures")).toBeVisible();
     await expect(await body().findByRole("button", { name: /Add 4 Stewards/ })).toBeEnabled();
   },
-  parameters: { a11y: { test: "todo" } },
 };
 
 export const RefusedRow: Story = {
@@ -332,7 +326,6 @@ export const RefusedRow: Story = {
     await expect(await body().findByText("This person can’t hold this role.")).toBeVisible();
     await expect(body().getByText(/so nothing was sent/)).toBeVisible();
   },
-  parameters: { a11y: { test: "todo" } },
 };
 
 /**
@@ -361,7 +354,6 @@ export const NeedsMoreSignatures: Story = {
     ).toBeVisible();
     await expect(body().getByText("Up to 2 signatures")).toBeVisible();
   },
-  parameters: { a11y: { test: "todo" } },
 };
 
 /** An earlier add has an unknown outcome: its rows stay locked and say what the chain shows. */
@@ -392,7 +384,6 @@ export const UnconfirmedAdd: Story = {
     await expect(body().getByText("Not confirmed yet · Not on chain")).toBeVisible();
     await expect(body().getByRole("button", { name: "Move On" })).toBeEnabled();
   },
-  parameters: { a11y: { test: "todo" } },
 };
 
 /** The first write fails: that person stays staged for retry, the rest are done. */
@@ -407,5 +398,4 @@ export const FailedRetry: Story = {
     await userEvent.click(await body().findByRole("button", { name: "Add 2 Gardeners" }));
     await expect(await body().findByText("Failed to add member")).toBeVisible();
   },
-  parameters: { a11y: { test: "todo" } },
 };

@@ -370,7 +370,7 @@ function ListingProgress({ step }: { step: ListingStep }) {
                   <RiCheckLine className="h-3 w-3 text-white" />
                 </div>
               ) : isActive ? (
-                <RiLoader4Line className="h-5 w-5 animate-spin text-primary-base" />
+                <RiLoader4Line className="h-5 w-5 animate-spin text-primary-on-surface" />
               ) : (
                 <div className="h-2.5 w-2.5 rounded-full bg-stroke-soft" />
               )}

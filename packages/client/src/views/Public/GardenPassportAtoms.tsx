@@ -118,7 +118,7 @@ export function PassportSource({ children }: { children: ReactNode }) {
   const { formatMessage } = useIntl();
   return (
     <details className="group">
-      <summary className="inline-flex min-h-11 cursor-pointer items-center text-sm font-medium text-primary-action underline underline-offset-4 transition-colors hover:text-primary-action-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-action">
+      <summary className="inline-flex min-h-11 cursor-pointer items-center text-sm font-medium text-primary-on-surface underline underline-offset-4 transition-colors hover:text-primary-action-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-action">
         {formatMessage({
           id: "public.passport.source.summary",
           defaultMessage: "Where this comes from",

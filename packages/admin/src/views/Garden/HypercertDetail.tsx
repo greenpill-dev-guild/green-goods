@@ -386,7 +386,7 @@ function MarketplaceSection({
     <>
       <section className="surface-inset p-6">
         <h3 className="flex items-center gap-2 type-body font-semibold text-text-strong">
-          <RiExchangeDollarLine className="h-4 w-4 text-primary-base" />
+          <RiExchangeDollarLine className="h-4 w-4 text-primary-on-surface" />
           {formatMessage({ id: "app.hypercerts.marketplace.title" })}
         </h3>
 

@@ -205,7 +205,7 @@ function ReceiptBody({
       </dl>
       {receipt.fundingTxHash || (receipt.receiverAddress && receipt.fundingIntent === "endow") ? (
         <details className="mt-6 border-t border-stroke-soft-200 pt-4">
-          <summary className="min-h-11 cursor-pointer text-sm font-medium text-primary-action focus-visible:outline-2 focus-visible:outline-offset-2">
+          <summary className="min-h-11 cursor-pointer text-sm font-medium text-primary-on-surface focus-visible:outline-2 focus-visible:outline-offset-2">
             {formatMessage({ id: "public.identity.recordDetails" })}
           </summary>
           <dl className="grid gap-4 text-sm">

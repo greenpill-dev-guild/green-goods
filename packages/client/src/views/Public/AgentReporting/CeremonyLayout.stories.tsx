@@ -400,7 +400,6 @@ export const Permissions: Story = {
   },
   parameters: {
     a11y: {
-      test: "todo",
       config: {
         // A catalog: each screen of the ceremony sits side by side, so the same landmark repeats in a way
         // one page never does.

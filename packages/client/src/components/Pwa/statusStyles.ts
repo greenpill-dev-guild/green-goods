@@ -50,7 +50,7 @@ export const pwaStatusStyles = {
     surface: "bg-warning-lighter",
     border: "border-warning-light",
     dot: "bg-warning-base",
-    badge: "bg-warning-base text-static-white",
+    badge: "bg-warning-action text-static-white",
     progress: "bg-warning-base",
     spinnerBorder: "border-t-warning-base",
     focus:

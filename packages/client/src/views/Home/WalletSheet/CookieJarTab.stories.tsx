@@ -109,7 +109,6 @@ export const ClaimConfirm: Story = {
     ).toBeVisible();
     await expect(confirm.getByRole("button", { name: "Cancel" })).toBeVisible();
   },
-  parameters: { a11y: { test: "todo" } },
 };
 
 export const Claiming: Story = {

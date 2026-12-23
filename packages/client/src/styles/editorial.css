@@ -27,13 +27,38 @@
  * Warm dark surfaces with linen text so the editorial public surfaces
  * (Living Public Record, Get In Touch, hero plate) stay readable and
  * coherent in dark mode rather than rendering as cold neutral grey.
- * Domain palette stays the same — the soft pastels read fine on either
- * mode and we don't want to invent a parallel dark domain ladder. */
+ * The domain palette's dark inks are the Hub's ladder, set below. */
 :root[data-theme="dark"],
 [data-theme="dark"] {
   --editorial-warm-rgb: 30 22 16; /* deep warm — proof band on dark */
   --editorial-deep-rgb: 18 13 9; /* charred walnut — Get In Touch on dark */
   --editorial-deep-fg-rgb: 245 240 232; /* unchanged linen ink */
+}
+
+/* Domain ink on the website's dark ground (PRD-1768): the moss, harbour and
+ * terracotta inks read 2.1 to 2.7:1 on it, so the website takes the Hub's dark
+ * domain ladder (admin index.css): the 300 steps with 16% fills. The utilities
+ * resolve where they are declared, so they are declared again here. Scoped to
+ * the website, so the installed app's dark keeps its own chips. */
+:root[data-theme="dark"]:has([data-site="website"]),
+[data-theme="dark"] [data-site="website"],
+[data-site="website"] [data-theme="dark"] {
+  --domain-solar-rgb: var(--yellow-300);
+  --domain-solar-soft-rgb: var(--yellow-alpha-16);
+  --domain-agro-rgb: var(--green-300);
+  --domain-agro-soft-rgb: var(--green-alpha-16);
+  --domain-education-rgb: var(--blue-300);
+  --domain-education-soft-rgb: var(--blue-alpha-16);
+  --domain-waste-rgb: var(--orange-300);
+  --domain-waste-soft-rgb: var(--orange-alpha-16);
+  --color-domain-solar: rgb(var(--domain-solar-rgb));
+  --color-domain-solar-soft: rgb(var(--domain-solar-soft-rgb));
+  --color-domain-agro: rgb(var(--domain-agro-rgb));
+  --color-domain-agro-soft: rgb(var(--domain-agro-soft-rgb));
+  --color-domain-education: rgb(var(--domain-education-rgb));
+  --color-domain-education-soft: rgb(var(--domain-education-soft-rgb));
+  --color-domain-waste: rgb(var(--domain-waste-rgb));
+  --color-domain-waste-soft: rgb(var(--domain-waste-soft-rgb));
 }
 
 @theme {

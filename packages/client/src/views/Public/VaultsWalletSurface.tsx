@@ -50,7 +50,7 @@ function YieldSupportExplainer() {
                     href="https://docs.v2.octant.build/"
                     target="_blank"
                     rel="noreferrer"
-                    className="font-medium text-primary-base underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-action focus-visible:ring-offset-2"
+                    className="font-medium text-primary-on-surface underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-action focus-visible:ring-offset-2"
                   >
                     {chunks}
                   </a>
@@ -242,7 +242,7 @@ export function VaultsPageContent({
           </p>
           <Link
             to="/gardens"
-            className="mt-5 inline-flex text-sm font-medium text-primary-base underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-action focus-visible:ring-offset-2"
+            className="mt-5 inline-flex text-sm font-medium text-primary-on-surface underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-action focus-visible:ring-offset-2"
           >
             {formatMessage({
               id: "public.vaults.boundary.cta",

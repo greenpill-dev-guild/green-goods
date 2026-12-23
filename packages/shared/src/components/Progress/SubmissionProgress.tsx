@@ -189,7 +189,7 @@ function StageDot({
           mt-1 text-xs font-medium
           ${isCurrent ? "text-information-dark" : ""}
           ${isComplete ? "text-success-dark" : ""}
-          ${isPending ? "text-text-disabled" : ""}
+          ${isPending ? "text-text-soft" : ""}
           ${isError ? "text-error-dark" : ""}
         `}
       >

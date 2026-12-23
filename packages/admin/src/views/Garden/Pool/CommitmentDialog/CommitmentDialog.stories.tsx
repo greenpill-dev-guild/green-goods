@@ -119,7 +119,6 @@ export const Detail: Story = {
     await expect(await canvas.findByText("Proof added")).toBeVisible();
     await expect(canvas.getByRole("link", { name: /qa-report\.pdf/ })).toBeVisible();
   },
-  parameters: { a11y: { test: "todo" } },
 };
 
 export const NotFound: Story = {

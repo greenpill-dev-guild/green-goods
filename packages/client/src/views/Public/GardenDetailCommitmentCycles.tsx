@@ -21,7 +21,7 @@ const META_CLASS =
   "font-mono text-[11px] font-medium uppercase tracking-[0.16em] text-text-soft-400";
 
 const ARROW_LINK_CLASS =
-  "group inline-flex shrink-0 items-center gap-2 border-b border-primary-action/35 pb-0.5 text-sm font-medium text-primary-action transition-colors hover:border-primary-action-hover hover:text-primary-action-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-action focus-visible:ring-offset-2";
+  "group inline-flex shrink-0 items-center gap-2 border-b border-primary-on-surface/35 pb-0.5 text-sm font-medium text-primary-on-surface transition-colors hover:border-primary-action-hover hover:text-primary-action-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-action focus-visible:ring-offset-2";
 
 function cycleTypeLabel(formatMessage: IntlShape["formatMessage"], cycleType: string | null) {
   return cycleType === "CAMPAIGN"
