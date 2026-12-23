@@ -10,7 +10,7 @@
     "overall_status": "backlog",
     "priority": "p2",
     "created_at": "2026-10-14",
-    "updated_at": "2026-12-11T00:00:00.000Z"
+    "updated_at": "2026-12-23T06:22:18Z"
   },
   "links": {
     "brief": "brief.md",
@@ -49,7 +49,7 @@
     "US and EU donors are the initial acquisition priority by user direction and expected capital origin; this demand assumption is not measured market evidence. US L0 and EU required L2 are separate cohorts.",
     "Later conditional routes: Brazil Ramp Pix versus Fonbnk Pix; South Africa Fonbnk bank redirect; Nigeria Fonbnk remains no-go for the target checkout while manual confirmation and verification gaps persist. MoonPay is comparison-only.",
     "All regions require email recovery, donor-owned shares, bounded automatic execution after payment and no second endowment confirmation. A passing route does not certify another country or method.",
-    "The Garden Fiat Contributions mirror in PRD-1031 is stale. The 2026-10-15 sync predates the deposit pause and minimum vault shares safeguards. Both are pending sync to the existing issues under preserve_existing.",
+    "The Garden Endowments mirror in PRD-1031 is stale. The 2026-10-15 sync predates the deposit pause and minimum vault shares safeguards. Both are pending sync to the existing issues under preserve_existing.",
     "The linked Linear specification and verified issue/dependency mapping are recorded in handoffs/linear-sync.md. All implementation/QA proofs remain pending; a plan-only branch and draft PR were subsequently requested."
   ],
   "lanes": {
@@ -182,6 +182,14 @@
       "status": "status_reconciled",
       "branch": null,
       "note": "December plan cleanup: PRD-1031 moved from In Progress back to Backlog in Linear, since none of the ten steps has started. The hub stays in backlog."
+    },
+    {
+      "timestamp": "2026-12-23T06:22:18Z",
+      "actor": "claude",
+      "lane": "system",
+      "status": "status_reconciled",
+      "branch": null,
+      "note": "The Linear project was renamed Garden Endowments in the 21 December 2026 portfolio pass. The plan, brief and notes name it and link it. No scope, state or lane changed."
     }
   ]
 }

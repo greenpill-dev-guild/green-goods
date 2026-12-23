@@ -1,6 +1,7 @@
 # Certified publishing Linear map
 
-Observed 2026-10-16 UTC. Project: [Certified and Ma Earth Approval Publishing](https://linear.app/greenpill-dev-guild/project/certified-and-ma-earth-approval-publishing-8f362015ebda).
+Observed 2026-10-16 UTC. Project: [Impact Publishing and Sharing](https://linear.app/green-goods/project/impact-publishing-and-sharing-8f362015ebda),
+named Certified and Ma Earth Approval Publishing until the 21 December 2026 portfolio pass, which also moved the sharing and export issues here.
 Roadmap: [PRD-1240](https://linear.app/greenpill-dev-guild/issue/PRD-1240). Native milestones follow the phases in the execution plan;
 no dates or new assignees were invented. Product issues remain Backlog; research states retain
 independent ownership. This map does not claim runtime completion.
@@ -51,7 +52,7 @@ historical matching, correction and lost-response recovery; provider acceptance 
 - [RESR-49](https://linear.app/greenpill-dev-guild/issue/RESR-49) owns remaining baseline/standards research; it blocks assessment adoption [PRD-1254](https://linear.app/greenpill-dev-guild/issue/PRD-1254).
 - [RESR-77](https://linear.app/greenpill-dev-guild/issue/RESR-77) owns report/certificate claims; it blocks report exports [PRD-1258](https://linear.app/greenpill-dev-guild/issue/PRD-1258).
 - [PRD-744](https://linear.app/greenpill-dev-guild/issue/PRD-744) retains its documentation-residual scope and relates to canonical assessment adoption.
-- Independent social project: [Impact Sharing and Report Exports](https://linear.app/greenpill-dev-guild/project/impact-sharing-and-report-exports-f24d787cb2bd); [owning plan](../impact-sharing-report-exports/plan.todo.md).
+- Independent social track: its issues now sit in this project, [Impact Publishing and Sharing](https://linear.app/green-goods/project/impact-publishing-and-sharing-8f362015ebda), since Impact Sharing and Report Exports was canceled as merged on 21 December 2026; [owning plan](../impact-sharing-report-exports/plan.todo.md).
 
 ## Synchronization contract
 
