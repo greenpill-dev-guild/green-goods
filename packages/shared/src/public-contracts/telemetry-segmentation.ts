@@ -2,7 +2,7 @@
  * Telemetry segmentation (PRD-1560)
  *
  * Every App, Hub and Agent event in PostHog carries the same three properties, so one filter
- * reads all three projects and matches the Sentry reports beside them: the deployment
+ * reads all three projects: the deployment
  * `environment`, the `app_surface` that sent it, and its `release`. A value nobody can know is
  * the explicit `"unknown"`, never a guess.
  *
@@ -21,10 +21,10 @@ export const TELEMETRY_UNKNOWN = "unknown" as const;
 export type AppSurface = "app" | "admin" | "agent";
 
 export interface TelemetrySegmentation {
-  /** The deployment environment Sentry also reports: production, staging, development... */
+  /** The deployment environment: production, staging, development... */
   environment: string;
   app_surface: AppSurface | typeof TELEMETRY_UNKNOWN;
-  /** The release Sentry also reports, such as `green-goods-client@3ee6594ef3e5`. */
+  /** The release, such as `green-goods-client@3ee6594ef3e5`. */
   release: string;
 }
 

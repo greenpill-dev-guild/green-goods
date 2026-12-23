@@ -48,22 +48,8 @@ globalThis.localStorage = mockLocalStorage as unknown as Storage;
 export const mockPostHog = {
   identify: vi.fn(),
   capture: vi.fn(),
-  shutdown: vi.fn(),
-};
-
-export const mockSentryScope = {
-  setContext: vi.fn(),
-  setTag: vi.fn(),
-};
-
-export const mockSentry = {
   captureException: vi.fn(),
-  flush: vi.fn().mockResolvedValue(true),
-  init: vi.fn(),
-  setTag: vi.fn(),
-  withScope: vi.fn((callback: (scope: typeof mockSentryScope) => void) =>
-    callback(mockSentryScope)
-  ),
+  shutdown: vi.fn(),
 };
 
 /**
@@ -149,8 +135,6 @@ vi.mock("posthog-node", () => ({
     return mockPostHog;
   }),
 }));
-
-vi.mock("@sentry/bun", () => mockSentry);
 
 // Mock Telegram bot API
 vi.mock("telegraf", () => ({

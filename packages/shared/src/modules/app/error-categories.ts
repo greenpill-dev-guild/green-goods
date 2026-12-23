@@ -14,9 +14,10 @@ import { recordCrash } from "./crash-reports";
 import { logger } from "./logger";
 import { getAppContext, track } from "./posthog";
 import { getBreadcrumbs } from "./error-breadcrumbs";
-import { captureExternalError } from "./external-error-reporters";
+import { getTelemetrySegmentation } from "./telemetry-context";
+import { getTelemetrySink, isUncaughtErrorCaptured } from "./telemetry-sink";
 import { classifyExternalError, externalErrorTags } from "./external-errors";
-import { redactSentryString, sanitizeSentryContext } from "./sentry-redaction";
+import { redactTelemetryString, sanitizeTelemetryContext } from "./telemetry-redaction";
 
 const IS_DEV = import.meta.env.DEV;
 const IS_DEBUG = import.meta.env.VITE_POSTHOG_DEBUG === "true";
@@ -159,10 +160,10 @@ const REDACTED_TEXT_PROPERTIES = [
 ] as const;
 
 function redactErrorForTracking(error: Error): Error {
-  const redactedError = new Error(redactSentryString(error.message));
-  redactedError.name = redactSentryString(error.name || "Error");
+  const redactedError = new Error(redactTelemetryString(error.message));
+  redactedError.name = redactTelemetryString(error.name || "Error");
   if (error.stack) {
-    redactedError.stack = redactSentryString(error.stack);
+    redactedError.stack = redactTelemetryString(error.stack);
   }
   return redactedError;
 }
@@ -305,33 +306,13 @@ export function trackError(error: unknown, context: ErrorContext = {}): void {
     for (const key of REDACTED_TEXT_PROPERTIES) {
       const value = rawProperties[key];
       if (typeof value === "string") {
-        rawProperties[key] = redactSentryString(value);
+        rawProperties[key] = redactTelemetryString(value);
       }
     }
   }
 
-  const properties = authTelemetry ? sanitizeSentryContext(rawProperties) : rawProperties;
+  const properties = authTelemetry ? sanitizeTelemetryContext(rawProperties) : rawProperties;
   const capturedError = redactErrorForTracking(normalizedError);
-
-  const fingerprint = String(properties.error_fingerprint);
-
-  // Sentry files unhandled errors itself; a handled one gets the id of the report filed here.
-  let sentryEventId: string | undefined;
-  if (source !== "window.onerror" && source !== "unhandledrejection") {
-    sentryEventId = captureExternalError(capturedError, {
-      severity,
-      category,
-      source,
-      userAction,
-      gardenAddress: authTelemetry ? undefined : gardenAddress,
-      txHash: authTelemetry ? undefined : txHash,
-      authMode,
-      isOffline,
-      recoverable: recoverable ?? parsedContractError?.recoverable,
-      fingerprint,
-      metadata: properties,
-    });
-  }
 
   if (IS_DEBUG) {
     logger.info(`[ErrorTracking] ${severity.toUpperCase()}: ${capturedError.message}`, {
@@ -342,14 +323,29 @@ export function trackError(error: unknown, context: ErrorContext = {}): void {
 
   // Skip in dev mode
   if (IS_DEV) return;
-  // A crash report replays later as error_tracked, so it keeps the Sentry id too (PRD-1561).
-  const correlated = sentryEventId ? { ...properties, sentry_event_id: sentryEventId } : properties;
   if (context.durable) {
-    recordCrash(capturedError, correlated);
+    recordCrash(capturedError, properties);
     return;
   }
-  // The transport is registered lazily after startup; before then this safely no-ops.
-  track("error_tracked", correlated);
+  track("error_tracked", properties);
+  // Once its global listeners are installed the browser SDK captures global errors itself, so a
+  // second copy is not filed. Until then nothing of PostHog's is listening for them, even after
+  // the transport connects (the listeners load lazily): the exception is filed here, and before
+  // the transport connects the stand-in holds it. The kept-crash path files its own exception
+  // when it delivers the saved report.
+  if (!unhandled || !isUncaughtErrorCaptured(source)) {
+    try {
+      getTelemetrySink().captureException?.(capturedError, {
+        ...getTelemetrySegmentation(),
+        category,
+        source,
+        severity,
+        error_fingerprint: properties.error_fingerprint,
+      });
+    } catch (error) {
+      logger.warn("[ErrorTracking] PostHog exception capture failed", { error });
+    }
+  }
 }
 
 // ============================================================================

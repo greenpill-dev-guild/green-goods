@@ -21,7 +21,7 @@ const WIDE_BARREL_FILE =
 const LAZY_ONLY_STARTUP_EXCLUSIONS =
   /\/(?:modules\/commitment-pooling\/(?:service-access|service-issuer|data-voucher-service|data-earned-voucher)|views\/(?:Garden|Profile|Public)\/|views\/Home\/Garden\/|views\/Home\/WalletSheet\/(?:VouchersTab|voucherWallet))/;
 const PUBLIC_OR_DEFERRED_ENTRY_MODULE =
-  /\/packages\/(?:client\/src\/(?:views\/Public|components\/Public|routes\/(?:PublicShell|Root)|components\/Navigation\/FocusedSiteHeader|config\/publicStartup|PublicApp|bootstrapPublic)|shared\/src\/modules\/app\/(?:service-worker-registration|sentry|posthog-browser))\b/;
+  /\/packages\/(?:client\/src\/(?:views\/Public|components\/Public|routes\/(?:PublicShell|Root)|components\/Navigation\/FocusedSiteHeader|config\/publicStartup|PublicApp|bootstrapPublic)|shared\/src\/modules\/app\/(?:service-worker-registration|posthog-browser))\b/;
 
 /**
  * Walks static imports from `roots`.

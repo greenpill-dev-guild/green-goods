@@ -26,7 +26,6 @@ describe("admin build runtime", () => {
     ["serve", "production", false],
   ] as const)("%s in %s mode enforces production runtime only for builds", async (command, mode, building) => {
     vi.stubEnv("NODE_ENV", "development");
-    vi.stubEnv("SENTRY_AUTH_TOKEN", "");
     expect(typeof adminConfig).toBe("function");
     const config = await (adminConfig as (env: ConfigEnv) => Promise<UserConfig>)({
       command,
@@ -63,7 +62,6 @@ describe("admin telemetry segmentation", () => {
   });
 
   it("hands the bundle its surface and release, and no test-traffic lists", async () => {
-    vi.stubEnv("SENTRY_AUTH_TOKEN", "");
     vi.stubEnv("VITE_APP_VERSION", "3ee6594ef3e5");
 
     const config = await (adminConfig as (env: ConfigEnv) => Promise<UserConfig>)({

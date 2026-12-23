@@ -1,6 +1,6 @@
 # Green Goods v2.2.0 stabilization
 
-**Feature Slug** `v2-2-0-stabilization` | **Stage** backlog | **Created** 2026-12-18 | **Last Updated** 2026-12-18
+**Feature Slug** `v2-2-0-stabilization` | **Stage** backlog | **Created** 2026-12-18 | **Last Updated** 2026-12-23
 
 [Brief](brief.md) · [Scope and design](spec.md) · [Acceptance matrix](eval.md) · [Linear milestones](https://linear.app/green-goods/project/green-goods-v220-qa-and-release-d04d5f70ca09)
 
@@ -45,11 +45,59 @@ Start from the deployed App, Hub, Agent and QA versions. Reserve real phones, tw
 - **High** [PRD-1652](https://linear.app/green-goods/issue/PRD-1652)
 - **Medium** [PRD-1701](https://linear.app/green-goods/issue/PRD-1701)
 
-- [ ] Freeze new scope. Compare v2.1.3 with the full candidate range, including changes already merged. Record each deployment, chain, indexer and allowed test profile. Explain any skipped builds by comparing inputs.
-- [ ] Restore the aggregate QA read, or obtain the equivalent private case summary. Separate a failed sign-in from a runner or fixture failure. Recheck the last contract coverage failure against the latest scheduled run.
-- [ ] Begin Sentry removal immediately under PRD-1738. Check the existing telemetry PR and alert runbook before touching the production Agent. Start the contract preflight in parallel.
+- [x] Freeze new scope. Compare v2.1.3 with the full candidate range, including changes already merged. Record each deployment, chain, indexer and allowed test profile. Explain any skipped builds by comparing inputs. Recorded below; the features merged after planning wait for the lead to admit or hold each one.
+- [ ] Restore the aggregate QA read, or obtain the equivalent private case summary. Separate a failed sign-in from a runner or fixture failure. Recheck the last contract coverage failure against the latest scheduled run. The coverage recheck passed; the QA read is still blocked, see below.
+- [x] Begin Sentry removal immediately under PRD-1738. Check the existing telemetry PR and alert runbook before touching the production Agent. Start the contract preflight in parallel.
 
 **Exit.** Each required case has an environment, role, owner and repeatable setup. Baseline counts and gaps are explicit. The lead and backup have confirmed the release and recovery window. A failed check has a named next action.
+
+### Phase 01 record, 22 and 23 December 2026
+
+**Kickoff.** Day 1 is 22 December 2026. The maintainer is engineering lead and release lead, and PRD-1738 names the backup for the Sentry cutover. The lead has still to name the QA person and their backup, the release backup, the phones with their OS and browser versions, the independent steward, the two test accounts and gardens, and the staffed release and recovery window. These block phase 02.
+
+**Candidate range.** v2.1.3 and `main` are `dddcf3352`. At `develop` `a7fe8baf5` the range holds 349 commits, 70 merges into `develop` and 609 changed files, up from 429 at planning. Thirteen merges since the plan was written on 18 December add features outside stabilization: the quick-log template (#2135), Hub promise and payout polish (#2134), Agent welcome emails (#2128, #2130, #2133), sending G$ to one's own wallet (#2122), paid G$ rewards in the Hub (#2117), and ontology and AT Protocol records (#2109, #2114 to #2116, #2118, #2121). They are already in the range, so the lead decides for each whether the first QA pass covers it or the release holds it. From 22 December, `develop` takes only stabilization fixes for v2.2.0 until the lead records a scope trade.
+
+**Deployments, 23 December 07:00 UTC.** App, Hub and Agent production run on Arbitrum One (42161).
+
+| Surface | Serving | Built (UTC) | Why later pushes did not build |
+|---|---|---|---|
+| App, Hub and Docs production | `dddcf3352` (v2.1.3) | 14 December 11:04 | Production moves only at a release cut from `main`. The previous compatible App build is `b21c6a5e9` (v2.1.2). |
+| App and Hub beta, the latest `develop` preview | `02455a34a` | 21 December 23:45 | #2136 and #2138 changed only `.plans/`, which neither site builds from. |
+| QA app production | `aa55c719b` | 16 December 00:58 | No QA input has changed since: `packages/qa`, the catalog, the shared design stylesheet and the toolchain files are the same at `a7fe8baf5`. |
+| Agent production | Fly release 1119 from `a7fe8baf5` | 23 December 06:53 | It builds on every `develop` push. `/health` returned 200 and `/ready` 503 while the voice model loaded, as it does at every start. |
+| Indexer | hosted Envio deployment `0bf0e0f` | | Arbitrum One processed to the chain head, block 535907264. It also indexes Gnosis, Sepolia and Celo. The older `e6edffd` endpoint returns 404. |
+
+**Allowed test profiles.** Read-only checks run on production and beta (PRD-1652). Guarded writes run on beta with approved test accounts, each after its read-only preview (PRD-1653). Real signing and device acceptance need the approved phones (PRD-1654). Beta and alpha write to live infrastructure, so every write uses an approved test account.
+
+**Required cases.** The catalog has 414 active cases, 134 of them P0. The walks in [the acceptance matrix](eval.md#walks-and-failure-injection) name 48 cases, all active: 43 P0 and 5 P1, with 29 gardener, 10 steward, 6 any-role and 3 visitor cases. Each case takes its role and platform from the catalog and its setup from the catalog's preconditions and the specs that cover it. A case can have both a read-only and a guarded-write spec, so those columns overlap. The 19 production-only cases run on production with approved test accounts; the other 29 run on beta first. Every case still needs its owner, the QA person, and steward cases need the independent steward.
+
+| Walk | Cases | Production only | Read-only spec | Guarded-write spec | Neither |
+|---|---|---|---|---|---|
+| Start and sign | 11 | 8 | 3 | 0 | 8 |
+| Membership | 3 | 0 | 0 | 3 | 0 |
+| Work | 10 | 0 | 4 | 2 | 4 |
+| Review and promise | 7 | 0 | 0 | 7 | 0 |
+| Financial | 2 | 0 | 1 | 2 | 0 |
+| Agent, website and help | 15 | 11 | 9 | 3 | 6 |
+| Total | 48 | 19 | 17 | 17 | 18 |
+
+The 18 cases with neither are the 12 installed-phone cases and the six Agent cases, which have only the local controlled rehearsal. ADM-084 also has a device-lane spec. A spec counts here when a test in `tests/production-qa/` names the case, so a thin spec can still leave most of a case to a person: the DOCS-018 check reads only labels and images, and DOCS-016's steps need a signed-in device.
+
+**QA results baseline.** Not read yet. `bun run qa status` needs the QA store's read token from the primary checkout's root env file, which agent sessions cannot read. Next action: the lead runs `bun run qa status` there, which prints only case IDs and aggregate counts, and shares the output. Until then a failed sign-in cannot be told apart from a runner or fixture failure in the stored results.
+
+**Contract coverage.** #2063 fixed PRD-1701. The latest scheduled Coverage Nightly (22 December, run 51105183178 on `02455a34a`) passed its floors step, the tenth green scheduled run in a row since the last failure on 13 December. PRD-1701 is in review.
+
+**Sentry removal.** #2078 now includes `develop`. It also fixes three leaks into PostHog that review found: percent-encoded sensitive assignments (RED and GREEN on the `state_api` lane), emails right after a backslash or an at sign, and record ids in the Agent's API error route. The WalletConnect Pulse switch left the pull request because it adds a direct dependency, which needs the lead's approval. The critical push gate passed on `bcb606c63`. Production Agent errors already reach PostHog as `$exception` events tagged `production`, which the alert job reads, and the production Agent has no Sentry setting left. Next: the second review round and CI, the merge, then the new Agent release's health and its startup event in PostHog.
+
+**Contract preflight, read-only.** On Arbitrum One at block 535905096 the Pooling cap is still 40, so a 120-work promise is refused; the source sets 500. The live implementation and its code hash match the upgrade manifest. None of the six new contracts exists and nothing is scheduled. A 2-of-5 Safe holds the upgrade role through the AccessManager, with a 24-hour delay and a 7-day expiry, so the cap can change about one day after the Safe schedules the upgrade. The Safe's nonce has moved since the manifest was pinned, so the plan must run again before any live step. The PRD-1771 reward Safe replacement is merged as tooling and has not run. PRD-1766, PRD-1767, PRD-1734 and PRD-1735 still need a live implementation or policy readback.
+
+**Next action for each open check.**
+
+1. Kickoff names, phones and window: the lead. This blocks phase 02.
+2. QA results baseline: the lead runs `bun run qa status`.
+3. Features merged after planning: the lead admits each to the first QA pass or holds it.
+4. #2078: the second review round and CI, then the merge and the Agent readback. The Pulse switch's dependency waits on the lead (PRD-1738).
+5. PRD-1707: decided in phase 04, once the operator window and two Safe signers are known.
 
 ## 02 · Sign-in and account recovery
 

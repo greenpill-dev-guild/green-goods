@@ -31,9 +31,6 @@ interface ImportMetaEnv {
   readonly VITE_ADMIN_APP_URL?: string;
   readonly VITE_PINATA_GATEWAY_URL?: string;
   readonly VITE_CAMPAIGN_COOKIE_JARS?: string;
-  readonly VITE_SENTRY_CLIENT_DSN?: string;
-  readonly VITE_SENTRY_ENVIRONMENT?: string;
-  readonly VITE_SENTRY_DEBUG?: string;
 }
 
 interface ImportMeta {

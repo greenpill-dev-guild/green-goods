@@ -3,9 +3,10 @@
  *
  * `posthog` decides what is tracked and adds its context; `posthog-browser` connects the real
  * transport once the app is interactive. This module holds whichever is connected. Until one is, a
- * stand-in holds events, identities and registered properties in memory, in order, and hands them
- * to the transport when it connects, each event with the time it happened (PRD-1508). It holds
- * them for this page only, so a crash is still kept on the device (`crash-reports`): the page
+ * stand-in holds events, errors, identities and registered properties in memory, in order, and
+ * hands them to the transport when it connects, each event with the time it happened (PRD-1508).
+ * An error keeps its time as a property: the transport stamps when it was filed. It holds them
+ * for this page only, so a crash is still kept on the device (`crash-reports`): the page
  * showing a crash screen is about to be reloaded.
  *
  * @module modules/app/telemetry-sink
@@ -34,8 +35,16 @@ export interface TelemetrySink {
   getDistinctId?(): string;
   register?(properties: Record<string, unknown>): void;
   isReady?(): boolean;
+  /**
+   * True once the transport's own listener files uncaught errors of this kind. A transport can be
+   * ready before it is: PostHog loads its global listeners after it connects.
+   */
+  capturesUncaught?(source: UncaughtErrorSource): boolean;
   setReplayPath?(pathname: string): void;
 }
+
+/** Where an uncaught error reaches the page: the global error event or an unhandled rejection. */
+export type UncaughtErrorSource = "window.onerror" | "unhandledrejection";
 
 type HeldCall =
   | {
@@ -44,6 +53,7 @@ type HeldCall =
       properties: Record<string, unknown>;
       timing: RecordedEventTiming;
     }
+  | { kind: "exception"; error: Error; properties: Record<string, unknown> }
   | { kind: "identify"; distinctId: string; properties?: Record<string, unknown> }
   | { kind: "register"; properties: Record<string, unknown> }
   | { kind: "reset" };
@@ -53,10 +63,13 @@ type HeldCall =
  * holding events there; identities and registered properties are few and always held.
  */
 const MAX_HELD_EVENTS = 200;
+/** An error loop before the transport connects must not hold every copy of the same failure. */
+const MAX_HELD_EXCEPTIONS = 50;
 
 let held: HeldCall[] = [];
 let heldEvents = 0;
 let droppedEvents = 0;
+let heldExceptions = 0;
 
 function newEventId(): string | undefined {
   try {
@@ -73,6 +86,11 @@ function hold(call: HeldCall): void {
       return;
     }
     heldEvents += 1;
+  }
+  if (call.kind === "exception") {
+    // The `error_tracked` event held beside it still counts the error.
+    if (heldExceptions >= MAX_HELD_EXCEPTIONS) return;
+    heldExceptions += 1;
   }
   held.push(call);
 }
@@ -97,6 +115,13 @@ const holdingTelemetrySink: TelemetrySink = {
       timing: timing ?? { timestamp: new Date(), uuid: newEventId() },
     });
   },
+  captureException(error, properties) {
+    hold({
+      kind: "exception",
+      error,
+      properties: pageOf({ exception_occurred_at: new Date().toISOString(), ...properties }),
+    });
+  },
   identify(distinctId, properties) {
     hold({ kind: "identify", distinctId, properties });
   },
@@ -116,9 +141,11 @@ function deliverHeld(sink: TelemetrySink): void {
   held = [];
   heldEvents = 0;
   droppedEvents = 0;
+  heldExceptions = 0;
   for (const call of calls) {
     try {
       if (call.kind === "capture") sink.capture(call.event, call.properties, call.timing);
+      else if (call.kind === "exception") sink.captureException?.(call.error, call.properties);
       else if (call.kind === "identify") sink.identify?.(call.distinctId, call.properties);
       else if (call.kind === "register") sink.register?.(call.properties);
       else sink.reset?.();
@@ -165,4 +192,9 @@ export function getTelemetrySink(): TelemetrySink {
 /** True once a real transport is connected, so an event handed over now is not dropped. */
 export function isTelemetryReady(): boolean {
   return telemetrySink.isReady?.() ?? false;
+}
+
+/** True when the connected transport files this kind of uncaught error itself. */
+export function isUncaughtErrorCaptured(source: UncaughtErrorSource): boolean {
+  return telemetrySink.capturesUncaught?.(source) ?? false;
 }

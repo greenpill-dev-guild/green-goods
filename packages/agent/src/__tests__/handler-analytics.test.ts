@@ -7,6 +7,7 @@ const dbMock = vi.hoisted(() => ({
 }));
 
 const analyticsMock = vi.hoisted(() => ({
+  captureAgentException: vi.fn(),
   responseHasButtons: vi.fn((response: { buttons?: unknown[] }) =>
     Boolean(response.buttons?.length)
   ),
