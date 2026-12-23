@@ -10,7 +10,7 @@
     "overall_status": "backlog",
     "priority": "p0",
     "created_at": "2026-12-18T09:10:19Z",
-    "updated_at": "2026-12-23T07:11:00Z"
+    "updated_at": "2026-12-23T08:10:00Z"
   },
   "links": {
     "brief": "brief.md",
@@ -175,6 +175,13 @@
       "lane": "system",
       "status": "baseline_recorded",
       "note": "Phase 01 started on 22 December. Range, deployments, indexer, test profiles, required-case setup, coverage recheck and contract preflight recorded in plan.todo.md. Kickoff names, phones, the release window and the QA results counts wait on the lead."
+    },
+    {
+      "at": "2026-12-23T08:10:00Z",
+      "actor": "claude",
+      "lane": "state_api",
+      "status": "merged",
+      "note": "PRD-1738: Sentry removal merged into develop as 6d89f85d5 (#2078). Production Agent v1122 healthy and reporting to PostHog tagged production. App and Hub browser checks wait for the release cut."
     }
   ]
 }
