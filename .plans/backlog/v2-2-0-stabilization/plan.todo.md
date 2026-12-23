@@ -69,25 +69,25 @@ Start from the deployed App, Hub, Agent and QA versions. Reserve real phones, tw
 
 **Allowed test profiles.** Read-only checks run on production and beta (PRD-1652). Guarded writes run on beta with approved test accounts, each after its read-only preview (PRD-1653). Real signing and device acceptance need the approved phones (PRD-1654). Beta and alpha write to live infrastructure, so every write uses an approved test account.
 
-**Required cases.** The catalog has 414 active cases, 134 of them P0. The walks in [the acceptance matrix](eval.md#walks-and-failure-injection) name 48 cases, all active: 43 P0 and 5 P1, with 29 gardener, 10 steward, 6 any-role and 3 visitor cases. Each case takes its role and platform from the catalog and its setup from the catalog's preconditions and the spec that covers it. The 19 production-only cases run on production with approved test accounts; the other 29 run on beta first. Every case still needs its owner, the QA person, and steward cases need the independent steward.
+**Required cases.** The catalog has 414 active cases, 134 of them P0. The walks in [the acceptance matrix](eval.md#walks-and-failure-injection) name 48 cases, all active: 43 P0 and 5 P1, with 29 gardener, 10 steward, 6 any-role and 3 visitor cases. Each case takes its role and platform from the catalog and its setup from the catalog's preconditions and the specs that cover it. A case can have both a read-only and a guarded-write spec, so those columns overlap. The 19 production-only cases run on production with approved test accounts; the other 29 run on beta first. Every case still needs its owner, the QA person, and steward cases need the independent steward.
 
-| Walk | Cases | Production only | Read-only spec | Guarded-write spec | Manual only |
+| Walk | Cases | Production only | Read-only spec | Guarded-write spec | Neither |
 |---|---|---|---|---|---|
 | Start and sign | 11 | 8 | 3 | 0 | 8 |
 | Membership | 3 | 0 | 0 | 3 | 0 |
 | Work | 10 | 0 | 4 | 2 | 4 |
 | Review and promise | 7 | 0 | 0 | 7 | 0 |
-| Financial | 2 | 0 | 0 | 2 | 0 |
-| Agent, website and help | 15 | 11 | 7 | 0 | 8 |
-| Total | 48 | 19 | 14 | 14 | 20 |
+| Financial | 2 | 0 | 1 | 2 | 0 |
+| Agent, website and help | 15 | 11 | 9 | 3 | 6 |
+| Total | 48 | 19 | 17 | 17 | 18 |
 
-The 20 manual-only cases are the 12 installed-phone cases, the six Agent cases and two docs guides (DOCS-016 and DOCS-018).
+The 18 cases with neither are the 12 installed-phone cases and the six Agent cases, which have only the local controlled rehearsal. ADM-084 also has a device-lane spec. A spec counts here when a test in `tests/production-qa/` names the case, so a thin spec can still leave most of a case to a person: the DOCS-018 check reads only labels and images, and DOCS-016's steps need a signed-in device.
 
 **QA results baseline.** Not read yet. `bun run qa status` needs the QA store's read token from the primary checkout's root env file, which agent sessions cannot read. Next action: the lead runs `bun run qa status` there, which prints only case IDs and aggregate counts, and shares the output. Until then a failed sign-in cannot be told apart from a runner or fixture failure in the stored results.
 
-**Contract coverage.** #2063 fixed PRD-1701. The latest scheduled Coverage Nightly (22 December, run 51105183178 on `02455a34a`) passed its floors step, the eighth green scheduled run in a row. PRD-1701 is in review.
+**Contract coverage.** #2063 fixed PRD-1701. The latest scheduled Coverage Nightly (22 December, run 51105183178 on `02455a34a`) passed its floors step, the tenth green scheduled run in a row since the last failure on 13 December. PRD-1701 is in review.
 
-**Sentry removal.** #2078 now includes `develop` and a fix for percent-encoded assignments in error text, with RED and GREEN proof on the `state_api` lane. The critical push gate passed on `d7a967aaf`. Production Agent errors already reach PostHog as `$exception` events tagged `production`, which the alert job reads, and the production Agent has no Sentry setting left. Next: the fresh review rounds and CI, the merge, then the new Agent release's health and its startup event in PostHog.
+**Sentry removal.** #2078 now includes `develop`. It also fixes three leaks into PostHog that review found: percent-encoded sensitive assignments (RED and GREEN on the `state_api` lane), emails right after a backslash or an at sign, and record ids in the Agent's API error route. The WalletConnect Pulse switch left the pull request because it adds a direct dependency, which needs the lead's approval. The critical push gate passed on `bcb606c63`. Production Agent errors already reach PostHog as `$exception` events tagged `production`, which the alert job reads, and the production Agent has no Sentry setting left. Next: the second review round and CI, the merge, then the new Agent release's health and its startup event in PostHog.
 
 **Contract preflight, read-only.** On Arbitrum One at block 535905096 the Pooling cap is still 40, so a 120-work promise is refused; the source sets 500. The live implementation and its code hash match the upgrade manifest. None of the six new contracts exists and nothing is scheduled. A 2-of-5 Safe holds the upgrade role through the AccessManager, with a 24-hour delay and a 7-day expiry, so the cap can change about one day after the Safe schedules the upgrade. The Safe's nonce has moved since the manifest was pinned, so the plan must run again before any live step. The PRD-1771 reward Safe replacement is merged as tooling and has not run. PRD-1766, PRD-1767, PRD-1734 and PRD-1735 still need a live implementation or policy readback.
 
@@ -96,7 +96,7 @@ The 20 manual-only cases are the 12 installed-phone cases, the six Agent cases a
 1. Kickoff names, phones and window: the lead. This blocks phase 02.
 2. QA results baseline: the lead runs `bun run qa status`.
 3. Features merged after planning: the lead admits each to the first QA pass or holds it.
-4. #2078: review rounds and CI, then the merge and the Agent readback.
+4. #2078: the second review round and CI, then the merge and the Agent readback. The Pulse switch's dependency waits on the lead (PRD-1738).
 5. PRD-1707: decided in phase 04, once the operator window and two Safe signers are known.
 
 ## 02 · Sign-in and account recovery
