@@ -10,7 +10,7 @@
     "overall_status": "backlog",
     "priority": "p1",
     "created_at": "2026-12-18T17:50:38Z",
-    "updated_at": "2026-12-23T00:40:00Z"
+    "updated_at": "2026-12-23T05:55:00Z"
   },
   "links": {
     "brief": "brief.md",
@@ -147,21 +147,21 @@
       "note": "Moved the hub into a Claude worktree so validation can run. Re-read the live workspace, corrected six initiative cards and one project, and presented decision Batch 1. No consequential change applied."
     },
     {
-      "at": "2026-12-22T03:10:00Z",
+      "at": "2026-12-22T02:55:00Z",
       "actor": "claude",
       "lane": "system",
       "status": "review_pending",
       "note": "Applied the accepted Batch 1 decisions and read each write back. The v2.2.0 phase scope is unchanged. PRD-978, the v2.1.0 closure and the Safe proposal chain wait for an answer."
     },
     {
-      "at": "2026-12-22T04:30:00Z",
+      "at": "2026-12-22T03:05:00Z",
       "actor": "claude",
       "lane": "system",
       "status": "review_pending",
       "note": "Closed PRD-978 and v2.1.0 on the maintainer's answer. Applied the accepted Batch 2: overdue issues fell from 36 to 5, two views were corrected and three shared views added. The v2.2.0 phase scope is unchanged. The Safe proposal chain is still held."
     },
     {
-      "at": "2026-12-22T05:30:00Z",
+      "at": "2026-12-22T03:20:00Z",
       "actor": "claude",
       "lane": "system",
       "status": "review_pending",
@@ -173,6 +173,13 @@
       "lane": "system",
       "status": "review_pending",
       "note": "Recorded the finished portfolio streamlining: 16 open projects, 6 live initiatives, every open project led and placed. Corrected the v2.2.0 description now that 2.1.0 is closed. v2.2.0 phase scope unchanged at 27."
+    },
+    {
+      "at": "2026-12-23T05:55:00Z",
+      "actor": "claude",
+      "lane": "system",
+      "status": "review_pending",
+      "note": "Applied the merge review's corrections: the December 18 decisions table now records each outcome, two contradictory lines agree, and the batch history times match the Linear activity log."
     }
   ]
 }

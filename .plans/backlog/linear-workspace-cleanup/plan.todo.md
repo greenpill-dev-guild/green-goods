@@ -68,7 +68,7 @@ The hub moved into a Claude worktree on December 21 so the checks can run. The C
 - [x] Six initiative cards corrected against live records, each read back with status, owner, target, health and project links unchanged. Product Health now lists the current releases and separates completed foundations. Season Two cites the current state of its records and points to the open cohort decision without changing the October scope decision. Impact Methodologies links its three canon documents at this workspace's address. GreenWill, Sustainability and Funding each gained a dated check line instead of a rewrite of their history.
 - [x] Ontology Alignment records that the exception file on `develop` is empty and why its last milestone reads 0%.
 - [x] Batch 1 of consequential decisions presented: v2.1.0 and Ontology Alignment closure, owners for unassigned active work, outcome checkpoints for four initiatives, the stalled Safe proposal chain, the October Growth parent, a stale Urgent priority, and leads and initiative links for six projects.
-- [x] Apply the accepted Batch 1 decisions and verify them. The maintainer accepted all eleven on December 21. Every write was read back, and the 27 v2.2.0 phase issues were checked again afterwards.
+- [x] Apply the accepted Batch 1 decisions and verify them. The maintainer accepted all eleven recommendations on December 21. Three of them asked for a further answer before any change: PRD-978, the v2.1.0 closure and the Safe proposal chain, each settled below. Every write was read back, and the 27 v2.2.0 phase issues were checked again afterwards.
   - Owners and priority: PRD-1776, PRD-1591 and GROW-100 are assigned to the maintainer. MAR-9 is Low.
   - GROW-62 is Done with a closeout comment. GROW-63, GROW-66, GROW-67 and COM-40 stand alone. GROW-104 now records cash received and committed funding in the Funding register.
   - v2.1.0: RESR-83 moved to Promises and Rewards Flow, which now includes the Research team. PRD-1773 moved to User Account Management in Backlog. COM-58 moved to Season Two under Dignity Repeat Use.
@@ -76,7 +76,7 @@ The hub moved into a Claude worktree on December 21 so the checks can run. The C
   - Leads and links: the maintainer leads Q1 Funding, User Account Management and Garden Governance. Guardian links to Community Evidence Mesh. User Account Management and Promises and Rewards Flow link to Product Health.
   - Initiatives: Sustainability targets January 31, 2027. Impact Methodologies targets February 28, 2027, and Community Evidence Mesh follows that checkpoint. Season Two commits Muizenberg alongside Tech and Sun, with Brazil conditional.
   - The Product Health, Funding and Season Two registers each carry a draft December 31 reading from Linear records, marked as draft until the maintainer confirms it.
-- [x] PRD-978 closed as Done after the maintainer confirmed June was accepted. v2.1.0 is Completed with no open issues, and Product Health and its register say so. With v2.2.0 still Planned, no release project is started, so new unowned Product issues stay unprojected until it starts.
+- [x] PRD-978 closed as Done after the maintainer confirmed the June QA coverage in its log was accepted. v2.1.0 is Completed with no open issues, and Product Health and its register say so. v2.2.0 started later the same day, so it is again the default project for new unowned Product issues.
 - [x] The Safe proposal chain (RESR-78, GROW-56, GROW-44) waited for an answer; the maintainer chose to park it the same day (see below).
 - [x] Batch 2 presented December 21: a proposed disposition for all 36 overdue issues, the stalled demo-video records, one customer attribution candidate and five view changes. Most overdue dates were internal checkpoints set on November 2 that lapsed without an update, not external deadlines.
 - [x] Apply the accepted Batch 2 decisions and verify them. The maintainer accepted all of Batch 2 on December 21. Overdue issues fell from 36 to 5, and v2.2.0 still has its 27 phase issues and 115 open records.
@@ -117,7 +117,7 @@ Read again on December 22, after the portfolio pass below.
 
 ## Portfolio streamlining
 
-A separate session reviewed every initiative and project on December 21 and 22, presented two decision batches and applied the approved items with every write read back. It edited no repository files.
+A separate session reviewed every initiative and project on December 21, presented two decision batches and applied the approved items with every write read back. It edited no repository files.
 
 - Closed: House of Alignment is Completed. Operator Yield Split, Guardian, Impact Sharing and Capital Off-Ramp merged into other projects and are marked Canceled, with the merge recorded on both sides. Their 18 open issues kept their state, priority, assignee, cycle and relations.
 - Initiatives: Impact Methodologies merged into Community Evidence Mesh, because the workspace plan cannot nest initiatives. GreenWill is Canceled until RESR-4's mapping scope is accepted.
@@ -155,7 +155,7 @@ Resolved after the report, all on 21 December:
 - v2.2.0 QA & Release is In Progress from 21 December, so it is again the default project for unowned Product issues. Its description now says so.
 - Certified and Ma Earth, now Impact Publishing and Sharing, starts after v2.2.0 stabilization and Green Goods v3, and RESR-69 stays the first step.
 - The Product Health, Funding and Season Two registers in Linear carry draft readings for the December 31 checkpoint. The figures stay in Linear.
-- The portfolio streamlining finished on December 22; see the section above.
+- The portfolio streamlining finished the same evening; see the section above.
 
 ## Maintenance cadence
 
@@ -166,17 +166,17 @@ Resolved after the report, all on 21 December:
 
 Writing note: `#` followed by a number in Linear rich text becomes a pull request mention. Write "session 21", not the number after a hash.
 
-## Decisions to review
+## Decisions reviewed
 
-Batch 1 on December 21 carries the rows below forward with fresh evidence.
+These rows are the December 18 starting point, kept as history. The joint review on December 21 settled each one; the outcome column says how.
 
-| Decision | Evidence to bring | Recommendation until reviewed |
-|---|---|---|
-| Previous release | [v2.1.0](https://linear.app/green-goods/project/green-goods-v210-qa-and-release-9bcaf982d5e5) still has four open records across three teams. | Review the four dispositions individually before any rollover or closure. Keep v2.2.0 unchanged. |
-| Ontology | [Ontology Alignment](https://linear.app/green-goods/project/ontology-alignment-9f6912e9771d) has no open issues and its last milestone still reads 0%. | Verify the signal-pool exception against source and tests before deciding whether work remains. |
-| Time-bound work | Review grant deadlines, prior campaign checklists, delivered events and the monthly QA log with the accountable team. | Separate actual evidence of completion from elapsed time. Hold dates, owners and states. |
-| Customers | A missing need or shared domain does not establish duplication. Review historical links to canceled work separately. | Retain distinct records and protect uncertain attribution. No merge proposed. |
-| Outcome dates | [Sustainability](https://linear.app/green-goods/initiative/sustainability-and-monetization-f1f24d02f585) has a November 25 checkpoint. [Impact Methodologies](https://linear.app/green-goods/initiative/impact-methodologies-and-evaluator-flywheel-5aad3b711408) has a December 18 definition review. | Verify the decisions and dated evidence with the owner. Leave targets and strategy unchanged. |
+| Decision | Evidence on December 18 | Recommendation at the time | Outcome |
+|---|---|---|---|
+| Previous release | [v2.1.0](https://linear.app/green-goods/project/green-goods-v210-qa-and-release-9bcaf982d5e5) had four open records across three teams. | Review the four dispositions individually before any rollover or closure. Keep v2.2.0 unchanged. | Each record moved or closed in Batch 1, and v2.1.0 is Completed. v2.2.0 kept its phase scope. |
+| Ontology | [Ontology Alignment](https://linear.app/green-goods/project/ontology-alignment-9f6912e9771d) had no open issues and its last milestone read 0%. | Verify the signal-pool exception against source and tests before deciding whether work remains. | The exception file on `develop` is empty, and the project is Completed. |
+| Time-bound work | Review grant deadlines, prior campaign checklists, delivered events and the monthly QA log with the accountable team. | Separate actual evidence of completion from elapsed time. Hold dates, owners and states. | The batches and their follow-ups settled every overdue issue one by one. None is overdue. |
+| Customers | A missing need or shared domain does not establish duplication. Review historical links to canceled work separately. | Retain distinct records and protect uncertain attribution. No merge proposed. | No customer was merged. One need gained its customer after the maintainer confirmed it. |
+| Outcome dates | [Sustainability](https://linear.app/green-goods/initiative/sustainability-and-monetization-f1f24d02f585) had a November 25 checkpoint. [Impact Methodologies](https://linear.app/green-goods/initiative/impact-methodologies-and-evaluator-flywheel-5aad3b711408) had a December 18 definition review. | Verify the decisions and dated evidence with the owner. Leave targets and strategy unchanged. | Sustainability targets January 31, 2027. Impact Methodologies merged into Community Evidence Mesh, which keeps its February 28 review. |
 
 ## Stage two · Joint review
 
