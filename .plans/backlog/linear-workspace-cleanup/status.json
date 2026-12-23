@@ -10,7 +10,7 @@
     "overall_status": "backlog",
     "priority": "p1",
     "created_at": "2026-12-18T17:50:38Z",
-    "updated_at": "2026-12-23T06:22:18Z"
+    "updated_at": "2026-12-23T06:57:35Z"
   },
   "links": {
     "brief": "brief.md",
@@ -187,6 +187,13 @@
       "lane": "system",
       "status": "review_pending",
       "note": "Applied three merge review notes: the 23 December entry now carries its commit time, the previous release row dates the closures to December 21, and the outcome row separates the Mesh checkpoint from its July 31, 2027 target. Six other hubs now name the current Linear projects."
+    },
+    {
+      "at": "2026-12-23T06:57:35Z",
+      "actor": "claude",
+      "lane": "system",
+      "status": "review_pending",
+      "note": "Moved two open items to a list resolved on 22 December: the six hubs now name the current projects, and the Due & Overdue description matches its filter."
     }
   ]
 }

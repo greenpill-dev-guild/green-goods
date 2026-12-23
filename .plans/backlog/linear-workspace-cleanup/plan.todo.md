@@ -141,8 +141,6 @@ A separate session reviewed every initiative and project on December 21, present
 - Set the next targets for Product Health, Funding & Partnerships and Season Two after the December 31 readings; all three end on December 31.
 - Decide whether PRD-801 and PRD-806 in Community Needs & Signals are obsolete now that their hackathon has passed.
 - Give GROW-96, the Q4 report due on December 31, an owner.
-- Six other plan hubs still use project names from before the portfolio pass, such as `certified-approval-publishing`. Their Linear links still resolve.
-- The Due & Overdue description says "next month", but its filter shows overdue issues only.
 - Many older bodies link to the former `greenpill-dev-guild` workspace address. Whether those links redirect is unverified, so they were only fixed where a record was already being edited.
 - Rerun the PostHog rows in the three registers on December 31 and confirm the drafts.
 
@@ -156,6 +154,11 @@ Resolved after the report, all on 21 December:
 - Certified and Ma Earth, now Impact Publishing and Sharing, starts after v2.2.0 stabilization and Green Goods v3, and RESR-69 stays the first step.
 - The Product Health, Funding and Season Two registers in Linear carry draft readings for the December 31 checkpoint. The figures stay in Linear.
 - The portfolio streamlining finished the same evening; see the section above.
+
+Resolved on 22 December:
+
+- The six plan hubs that used project names from before the portfolio pass now name and link the current projects, in pull request 2139. Their folders and slugs are unchanged.
+- The Due & Overdue description now matches its filter: open issues whose due date has passed.
 
 ## Maintenance cadence
 
