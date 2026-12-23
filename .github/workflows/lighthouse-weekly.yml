@@ -1,14 +1,25 @@
 name: Lighthouse Weekly
 
-# Once a week, Lighthouse audits the Client and Admin production builds from
-# develop with the same configuration as the manual `lighthouse` operation in
-# client.yml and admin.yml. Scores go to the job summary and the reports to
-# artifacts. Like the manual jobs, a failing audit leaves the run green, and no
-# pull request waits for it.
+# Once a week, Lighthouse audits the Client and Admin production builds from develop on two
+# profiles. Desktop keeps the configuration of the manual `lighthouse` operation in client.yml
+# and admin.yml. Mobile loads the Website, the signed-out App and the signed-out Hub cold on the
+# pinned profile in scripts/data/lighthouse-mobile-profile.json, three runs per route.
+# scripts/quality/lighthouse-report.mjs writes every run with its commit, browser, CPU and network
+# settings to the job summary and the artifacts, with each route's median and range for LCP, total
+# blocking time and layout shift beside scripts/data/lighthouse-mobile-baseline.json. A median past
+# its warning line warns and leaves the run green, and no pull request waits for it. These are cold
+# loads only; warm in-app interactions are measured elsewhere. tests/README.md says how to rerun
+# the comparison.
 on:
   schedule:
     - cron: "23 7 * * 1"
-  workflow_dispatch: {}
+  workflow_dispatch:
+    inputs:
+      cpu_slowdown_multiplier:
+        description: "Controlled slowdown: a CPU multiplier for the mobile runs instead of the profile's 4. Leave empty for the pinned profile."
+        required: false
+        default: ""
+        type: string
 
 permissions:
   contents: read
@@ -29,8 +40,16 @@ jobs:
         include:
           - name: Client
             app: client
+            profile: desktop
           - name: Admin
             app: admin
+            profile: desktop
+          - name: Client mobile
+            app: client
+            profile: mobile
+          - name: Admin mobile
+            app: admin
+            profile: mobile
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -39,8 +58,9 @@ jobs:
         uses: ./.github/actions/setup-js
 
       - name: Run Lighthouse
-        run: bun run browser lighthouse --app ${{ matrix.app }}
+        run: bun run browser lighthouse --app ${{ matrix.app }} --profile ${{ matrix.profile }} ${CPU_SLOWDOWN:+--cpu-slowdown "$CPU_SLOWDOWN"}
         env:
+          CPU_SLOWDOWN: ${{ matrix.profile == 'mobile' && inputs.cpu_slowdown_multiplier || '' }}
           VITE_CHAIN_ID: "11155111"
           VITE_WALLETCONNECT_PROJECT_ID: ${{ secrets.VITE_WALLETCONNECT_PROJECT_ID || 'test' }}
           VITE_PIMLICO_API_KEY: ${{ secrets.VITE_PIMLICO_API_KEY || 'test' }}
@@ -49,47 +69,21 @@ jobs:
           VITE_PINATA_API_URL: ${{ vars.VITE_PINATA_API_URL || 'https://api.pinata.cloud' }}
           LHCI_GITHUB_APP_TOKEN: ${{ secrets.LHCI_GITHUB_APP_TOKEN }}
 
-      # Lighthouse CI keeps one report per run and URL; the table shows each URL's median score.
-      - name: Write scores to the job summary
+      # After the runs, so a broken report test cannot cost a week's Lighthouse results.
+      - name: Test the report's arithmetic
         if: always()
-        env:
-          APP: ${{ matrix.app }}
-          APP_NAME: ${{ matrix.name }}
-        run: |
-          node --input-type=module - <<'EOF' >> "$GITHUB_STEP_SUMMARY"
-          import { existsSync, readdirSync, readFileSync } from "node:fs";
-          const dir = `packages/${process.env.APP}/.lighthouseci`;
-          const reports = existsSync(dir) ? readdirSync(dir).filter((file) => /^lhr-.*\.json$/.test(file)) : [];
-          console.log(`## Lighthouse ${process.env.APP_NAME}\n`);
-          if (reports.length === 0) {
-            console.log("Lighthouse wrote no reports; see the Run Lighthouse step.");
-            process.exit(0);
-          }
-          const categories = ["performance", "accessibility", "best-practices", "seo"];
-          const byUrl = new Map();
-          for (const file of reports) {
-            const lhr = JSON.parse(readFileSync(`${dir}/${file}`, "utf8"));
-            const url = new URL(lhr.finalDisplayedUrl ?? lhr.requestedUrl).pathname;
-            if (!byUrl.has(url)) byUrl.set(url, []);
-            byUrl.get(url).push(lhr.categories);
-          }
-          const median = (values) => {
-            const sorted = values.filter((value) => typeof value === "number").sort((a, b) => a - b);
-            return sorted.length === 0 ? "n/a" : String(Math.round(sorted[Math.floor(sorted.length / 2)] * 100));
-          };
-          console.log(`| Path | Runs | ${categories.join(" | ")} |`);
-          console.log(`| --- | ---: | ${categories.map(() => "---:").join(" | ")} |`);
-          for (const [url, runs] of [...byUrl].sort()) {
-            const scores = categories.map((id) => median(runs.map((run) => run[id]?.score)));
-            console.log(`| ${url} | ${runs.length} | ${scores.join(" | ")} |`);
-          }
-          EOF
+        run: node --test scripts/quality/lighthouse-report.test.mjs
+
+      # Lighthouse CI keeps one report per run and URL. The report writes cold-runs.json beside them.
+      - name: Write the report to the job summary
+        if: always()
+        run: node scripts/quality/lighthouse-report.mjs --app ${{ matrix.app }} --profile ${{ matrix.profile }} --summary "$GITHUB_STEP_SUMMARY"
 
       - name: Upload Lighthouse results
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: lighthouse-${{ matrix.app }}-weekly
+          name: lighthouse-${{ matrix.app }}-${{ matrix.profile }}-weekly
           path: packages/${{ matrix.app }}/.lighthouseci/
           include-hidden-files: true
           retention-days: 30

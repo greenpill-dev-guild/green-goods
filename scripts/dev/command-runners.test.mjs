@@ -76,6 +76,21 @@ test('Lighthouse runs client then admin, builds each, and keeps collection clien
   for (const app of ['admin', 'all']) assert.throws(() => resolveBrowser(['lighthouse', '--app', app, '--action', 'collect']), /client only/);
 });
 
+test('Lighthouse mobile collects on the pinned profile, with a controlled slowdown only where asked', () => {
+  const mobile = resolveBrowser(['lighthouse', '--app', 'admin', '--profile', 'mobile']);
+  assert.deepEqual(mobile.map(({ command }) => command), ['bun', 'node']);
+  assert.deepEqual(mobile[1].args.slice(1), ['collect', '--config=.lighthouserc.mobile.json']);
+  assert.ok(mobile[1].cwd.endsWith('packages/admin'));
+  const slowed = resolveBrowser(['lighthouse', '--app', 'client', '--profile', 'mobile', '--cpu-slowdown', '8']);
+  assert.deepEqual(slowed[1].args.slice(1), ['collect', '--config=.lighthouserc.mobile.json', '--settings.throttling.cpuSlowdownMultiplier=8']);
+  // A leading zero would record "04", which reads as other settings than the profile's 4.
+  assert.equal(resolveBrowser(['lighthouse', '--profile', 'mobile', '--cpu-slowdown', '04'])[3].args.at(-1), '--settings.throttling.cpuSlowdownMultiplier=4');
+  assert.equal(resolveBrowser(['lighthouse', '--profile', 'mobile']).length, 4);
+  for (const args of [['--profile', 'mobile', '--action', 'autorun'], ['--profile', 'mobile', '--cpu-slowdown', '0'], ['--profile', 'mobile', '--cpu-slowdown', '8; rm'], ['--cpu-slowdown', '8'], ['--profile', 'tablet']]) {
+    assert.throws(() => resolveBrowser(['lighthouse', ...args]));
+  }
+});
+
 test('test runner preserves ordered stages and Turbo scope', () => {
   const plan = resolveTests([]);
   assert.deepEqual(plan.map((item) => item.args), [

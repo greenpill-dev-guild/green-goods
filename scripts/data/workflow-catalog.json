@@ -87,8 +87,8 @@
       "required": false
     },
     ".github/workflows/lighthouse-weekly.yml": {
-      "purpose": "Audits the Client and Admin production builds with Lighthouse, using the same configuration as the manual lighthouse operation in the Client and Admin workflows. Scores go to the job summary and the reports to artifacts; its assertions only warn.",
-      "useCase": "Weekly on develop, Mondays at 07:23 UTC, or on demand.",
+      "purpose": "Audits the Client and Admin production builds with Lighthouse on two profiles. Desktop uses the same configuration as the manual lighthouse operation in the Client and Admin workflows. Mobile loads the Website, the signed-out App and the signed-out Hub cold, three runs each, on a pinned phone profile. Every run with its commit, browser, CPU and network settings, and each route's median and range beside the measured baseline, go to the job summary and the artifacts. A slow median only warns.",
+      "useCase": "Weekly on develop, Mondays at 07:23 UTC, or on demand; a dispatch can add a controlled CPU slowdown to check that the mobile warnings fire.",
       "required": false
     },
     ".github/workflows/merge-gate.yml": {

@@ -623,7 +623,7 @@ test("test churn summary is informational in the existing Supply Chain workflow"
   const changesJob = source.slice(source.indexOf("  changes:"), source.indexOf("\n  # Formatting, dead code and regrowth"));
   assert.match(changesJob, /name: Summarize test and source changes\n\s+if: github\.event_name == 'pull_request'\n\s+continue-on-error: true/);
   assert.match(changesJob, /node scripts\/quality\/summarize-test-churn\.mjs/);
-  assert.match(source, /node --test scripts\/quality\/workflow-performance-parity\.test\.mjs scripts\/quality\/summarize-test-churn\.test\.mjs scripts\/quality\/test-infra-health\.test\.mjs\n/);
+  assert.match(source, /node --test scripts\/quality\/workflow-performance-parity\.test\.mjs scripts\/quality\/summarize-test-churn\.test\.mjs scripts\/quality\/test-infra-health\.test\.mjs scripts\/quality\/lighthouse-report\.test\.mjs\n/);
 });
 
 test("CI coverage drops HTML generation without weakening local reports or thresholds", () => {
@@ -1332,7 +1332,9 @@ test("scheduled quality lanes stay off pull requests and keep their approved sha
     assert.ok(schedule, `${file} runs on a schedule`);
     if (typeof cron === "string") assert.equal(schedule, cron, file);
     else assert.match(schedule, cron, file);
-    assert.match(source, /workflow_dispatch:\s*\{\}/, `${file} can be run by hand`);
+    // Lighthouse Weekly takes one optional input, the controlled slowdown; the others take none.
+    const dispatch = file === "lighthouse-weekly.yml" ? /workflow_dispatch:\n\s+inputs:\n\s+cpu_slowdown_multiplier:/ : /workflow_dispatch:\s*\{\}/;
+    assert.match(source, dispatch, `${file} can be run by hand`);
     // Not a merge blocker: no pull request or push trigger, and CI Gate never expects it.
     assert.doesNotMatch(source, /^\s{2}(?:pull_request|pull_request_target|push|workflow_run):/m, `${file} must stay off pull requests`);
     assert.doesNotMatch(source, /^on:[ \t]*\S/m, `${file} lists its triggers as a block the check above can read`);
@@ -1369,10 +1371,31 @@ test("scheduled quality lanes stay off pull requests and keep their approved sha
   // A code scanning upload would put the findings under the rulesets' code_scanning merge rule.
   assert.doesNotMatch(slither, /sarif|codeql-action|security-events/i);
 
+  // Desktop keeps its results; mobile adds the pinned profile for the same two apps.
   const lighthouse = read(".github/workflows/lighthouse-weekly.yml");
-  assert.deepEqual([...lighthouse.matchAll(/^\s+app: (\w+)$/gm)].map(([, app]) => app), ["client", "admin"]);
-  assert.match(lighthouse, /run: bun run browser lighthouse --app \$\{\{ matrix\.app \}\}/);
-  assert.match(lighthouse, />> "\$GITHUB_STEP_SUMMARY"/);
+  assert.deepEqual([...lighthouse.matchAll(/^\s+app: (\w+)\n\s+profile: (\w+)$/gm)].map(([, app, profile]) => `${app} ${profile}`), ["client desktop", "admin desktop", "client mobile", "admin mobile"]);
+  assert.match(lighthouse, /run: bun run browser lighthouse --app \$\{\{ matrix\.app \}\} --profile \$\{\{ matrix\.profile \}\} \$\{CPU_SLOWDOWN:\+--cpu-slowdown "\$CPU_SLOWDOWN"\}\n/);
+  // The slowdown reaches the shell through the environment, never as an expression in the script.
+  assert.match(lighthouse, /CPU_SLOWDOWN: \$\{\{ matrix\.profile == 'mobile' && inputs\.cpu_slowdown_multiplier \|\| '' \}\}/);
+  assert.doesNotMatch(lighthouse, /run:[^\n]*\$\{\{\s*inputs\./);
+  assert.match(lighthouse, /if: always\(\)\n\s+run: node --test scripts\/quality\/lighthouse-report\.test\.mjs\n/);
+  assert.match(lighthouse, /if: always\(\)\n\s+run: node scripts\/quality\/lighthouse-report\.mjs --app \$\{\{ matrix\.app \}\} --profile \$\{\{ matrix\.profile \}\} --summary "\$GITHUB_STEP_SUMMARY"\n/);
+  // Both mobile configs extend one pinned profile and name their routes' presentation outright:
+  // on localhost a phone's user agent would otherwise open the App where the Website was meant.
+  const mobile = (app) => JSON.parse(read(`packages/${app}/.lighthouserc.mobile.json`)).ci;
+  for (const app of ["client", "admin"]) assert.equal(mobile(app).extends, "../../scripts/data/lighthouse-mobile-profile.json");
+  assert.deepEqual(mobile("client").collect.url.map((url) => new URL(url).search), ["?presentation=website", "?presentation=pwa"]);
+  assert.deepEqual(mobile("admin").collect.url, ["http://localhost:4173/"]);
+  const profile = JSON.parse(read("scripts/data/lighthouse-mobile-profile.json")).ci.collect;
+  assert.equal(profile.numberOfRuns, 3);
+  assert.deepEqual([profile.settings.formFactor, profile.settings.throttlingMethod, profile.settings.throttling.cpuSlowdownMultiplier], ["mobile", "simulate", 4]);
+  // The report finds a route's line by app and requested path, so every mobile URL needs one,
+  // measured on the profile the configs run.
+  const baseline = JSON.parse(read("scripts/data/lighthouse-mobile-baseline.json"));
+  const routes = ["client", "admin"].flatMap((app) => mobile(app).collect.url.map((url) => `${app} ${new URL(url).pathname}${new URL(url).search}`));
+  assert.deepEqual(Object.keys(baseline.routes).sort(), routes.sort());
+  const { throttling } = profile.settings;
+  assert.deepEqual(baseline.settings, { formFactor: profile.settings.formFactor, throttlingMethod: profile.settings.throttlingMethod, cpuSlowdownMultiplier: throttling.cpuSlowdownMultiplier, rttMs: throttling.rttMs, throughputKbps: throttling.throughputKbps });
 
   // Advisory: the report goes to the summary, its own tests run first, and the only credential is the default token.
   const health = read(".github/workflows/test-infra-health-weekly.yml");
