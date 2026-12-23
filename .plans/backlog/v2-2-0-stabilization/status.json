@@ -10,7 +10,7 @@
     "overall_status": "backlog",
     "priority": "p0",
     "created_at": "2026-12-18T09:10:19Z",
-    "updated_at": "2026-12-23T06:28:00Z"
+    "updated_at": "2026-12-23T07:11:00Z"
   },
   "links": {
     "brief": "brief.md",
@@ -91,16 +91,16 @@
       "handoff": "handoffs/codex-state-api.md",
       "tdd": {
         "mode": "required",
-        "status": "pending",
+        "status": "green_recorded",
         "red": {
-          "command": "",
-          "evidence": ""
+          "command": "bun run --filter @green-goods/shared test src/__tests__/modules/app/telemetry-redaction.test.ts (PR 2078, d7a967aaf~1 with the new tests)",
+          "evidence": "2 failed, 8 passed: token%3Dabc%20alice%40example.com returned token%3Dabc%20[REDACTED_EMAIL], keeping abc; token%3Dalice%40example.com%2Fsecret kept /secret"
         },
         "green": {
-          "command": "",
-          "evidence": ""
+          "command": "bun run --filter @green-goods/shared test src/__tests__/modules/app/telemetry-redaction.test.ts (PR 2078, d7a967aaf)",
+          "evidence": "10 of 10 passed after the decoded pass masked encoded sensitive assignments and merged overlapping spans; the critical push gate then passed 28 fresh of 30 checks, 2 manual pending"
         },
-        "note": ""
+        "note": "PRD-1738 Sentry retirement: a percent-encoded sensitive assignment in error text kept its value on the way to PostHog"
       },
       "skill_tags": ["react", "tanstack-query", "data-layer"]
     },
@@ -160,6 +160,21 @@
       "lane": "system",
       "status": "corrected",
       "note": "Applied two merge review notes from PRD-1793: PRD-1776 has no hub on develop, and the sync success rate counts final job outcomes."
+    },
+    {
+      "timestamp": "2026-12-23T07:10:25.619Z",
+      "actor": "claude",
+      "lane": "state_api",
+      "status": "tdd_recorded",
+      "branch": null,
+      "note": "PRD-1738 Sentry retirement: a percent-encoded sensitive assignment in error text kept its value on the way to PostHog"
+    },
+    {
+      "at": "2026-12-23T07:11:00Z",
+      "actor": "claude",
+      "lane": "system",
+      "status": "baseline_recorded",
+      "note": "Phase 01 started on 22 December. Range, deployments, indexer, test profiles, required-case setup, coverage recheck and contract preflight recorded in plan.todo.md. Kickoff names, phones, the release window and the QA results counts wait on the lead."
     }
   ]
 }
