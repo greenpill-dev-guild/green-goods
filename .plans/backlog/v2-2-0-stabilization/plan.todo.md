@@ -6,7 +6,7 @@
 
 ## How to run the ten days
 
-One engineering lead owns one fix at a time. Reserve part-time QA for setup, both phone walks, the paired review, candidate acceptance and the production recheck. Under the [single-person release](#single-person-release) decision the lead is also the QA. Days are working days from kickoff. Bring forward the release only if both review passes and the staffed watch still fit. Otherwise hold the candidate. The December 31 checkpoint measures outcomes even when the release moves.
+One engineering lead owns one fix at a time, and under the [single-person release](#single-person-release) decision the lead is also the QA. Set aside the lead's time for setup, both phone walks, the two-account review, candidate acceptance and the production recheck. Days are working days from kickoff. Bring forward the release only if both review passes and the lead's watch still fit. Otherwise hold the candidate. The December 31 checkpoint measures outcomes even when the release moves.
 
 **Priority.** Urgent protects identity, funds and observability. High covers core proof and the next most disruptive failures. Medium covers targeted checks and corrections. Severity follows actual harm. A lower-priority finding that loses work immediately stops release. A phase can require part of a larger issue without closing its wider obligations.
 
@@ -31,7 +31,7 @@ Use the [acceptance IDs](eval.md#acceptance-checks) when handing off a phase. Th
 | 3 and 4 | First work reaches a steward once | Identity, test garden and a separate steward account | AC-03 to AC-07 |
 | 5 | Payments reconciled and upgrade scope decided | Offline retry proof and contract preflight | AC-08 and AC-09 |
 | 6 | Usability recheck and monitored build | Stable workflows and source maps | AC-11 and AC-12 |
-| 7 | First review, then a later retest by the lead | Frozen candidate and rehearsed upgrade or verified fallback | AC-13 and AC-14 |
+| 7 | The lead's retest, a working day after the first pass, which is proposed to end on day 6 | Frozen candidate and rehearsed upgrade or verified fallback | AC-13 and AC-14 |
 | 8 | Approved cut and readback | Both reviews, the lead's watch window and the recovery plan | AC-10 and production recheck of AC-12 |
 | 9 and 10 | Production watch and decision | Deployed version, timestamp and baseline | AC-15 |
 
@@ -60,7 +60,7 @@ Start from the deployed App, Hub, Agent and QA versions. Reserve real phones, tw
 
 - Account A is the profile's gardener identity. Account B, for the A to B to A walk on one phone, is the profile's evaluator identity. Steward decisions use the profile's steward identity.
 - Garden 1 is the profile's designated QA garden.
-- Garden 2 has no fixture: the multi-garden check in `tests/production-qa/hub-shell.spec.ts` is Blocked for that reason. Either the lead names an existing garden the steward identity already belongs to, or the steward identity creates one test garden on beta, a guarded write that needs its own approval.
+- Garden 2 has no fixture: the QA identities hold roles in one garden only (`tests/production-qa/app-home-notifications.spec.ts`), so the multi-garden check in `tests/production-qa/hub-shell.spec.ts` is Blocked. Proposed: the steward identity creates one closed test garden on beta, a guarded write that needs its own approval. Accounts A and B then each request to join it, which gives PWA-053 its two pending requests and PWA-161 its nonmember requester, with the steward identity reviewing. The steward then opens joining so the declined account can run PWA-051. Or the lead names another garden to add the identities to.
 
 **Candidate range.** v2.1.3 and `main` are `dddcf3352`. At `develop` `a7fe8baf5` the range holds 349 commits, 70 merges into `develop` and 609 changed files, up from 429 at planning. Thirteen merges since the plan was written on 18 December add features outside stabilization: the quick-log template (#2135), Hub promise and payout polish (#2134), Agent welcome emails (#2128, #2130, #2133), sending G$ to one's own wallet (#2122), paid G$ rewards in the Hub (#2117), and ontology and AT Protocol records (#2109, #2114 to #2116, #2118, #2121). They are already in the range, so the lead decides for each whether the first QA pass covers it or the release holds it. From 22 December, `develop` takes only stabilization fixes for v2.2.0 until the lead records a scope trade.
 
@@ -116,9 +116,9 @@ The lead decided on 23 December that the maintainer runs v2.2.0 alone: engineeri
 |---|---|---|---|
 | Steward decisions: AC-03, AC-06 and the Membership and Review and promise walks | An independent steward reviews | The lead acts as gardener and as steward on separate accounts, with separate devices or browsers where a step needs both at once. The steward account stays outside the gardener's roster. | The app's separation by account and role is still tested. Whether another person can follow the steward flow without help, how two people acting on the same work at once behave, and anything the tester takes for granted are not. |
 | First review, AC-13 | Paired role results | Role results from the lead's separate accounts | The same as for steward decisions. |
-| Second review, AC-14 and QA complete | An independent reviewer retests after the first pass | The lead retests the frozen candidate on a later working day, and a fresh agent reviews the release range and the first pass's records | No second person's judgment. Device, sign-in and signing results rest on one person, and an agent review checks code and records, not behavior on a phone. |
+| Second review, AC-14 and QA complete | An independent reviewer retests after the first pass, both on day 7 | The lead retests the frozen candidate on the working day after the first pass, and a fresh agent reviews the release range and the first pass's records. Proposed timing, for the lead: the first pass ends on day 6 (30 December) and the retest runs on day 7 (31 December), which takes day 6 from usability work (phase 05) unless the lead trades scope or moves the cut. | No second person's judgment. Device, sign-in and signing results rest on one person, and an agent review checks code and records, not behavior on a phone. |
 | Release cut and watch | A maintainer and a backup available to respond | The proposal below, waiting for the lead | An outage while the lead is away waits until the lead returns. |
-| Contract execution, PRD-1707 and phase 04 | Separate operators and two of the five Safe owners | Unchanged and still required | One person supplies a second signature only by holding two owner keys. The lead names the second signer before admitting the upgrade, or it is held. |
+| Contract execution, PRD-1707 and phase 04 | Separate operators and two of the five Safe owners | Still two of the five Safe owners; the lead is the operator | Separate operators. If the lead holds two owner keys, the two signatures are no longer two people's consent. The lead names the second signer before admitting the upgrade, or it is held. |
 
 **Proposed cut and watch, for the lead to confirm.**
 
@@ -188,7 +188,7 @@ Use the working end-to-end flow from phases 02 to 04. Capture timings before opt
 
 ## QA complete
 
-**Day 7** · The lead's first pass, then a later retest and a fresh agent review (no independent reviewer)
+**Day 7** · The lead's retest and a fresh agent review, a working day after the first pass (proposed: the first pass ends on day 6; no independent reviewer)
 
 Freeze one candidate after phases 01 to 05. The PostHog-only build must already be testable. Use the Q1 Pilot Device Acceptance milestone for one real pilot walk.
 
