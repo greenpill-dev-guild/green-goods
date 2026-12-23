@@ -1,0 +1,185 @@
+{
+  "version": 2,
+  "feature": {
+    "slug": "linear-workspace-cleanup",
+    "title": "Linear workspace cleanup",
+    "kind": "feature",
+    "stage": "backlog"
+  },
+  "workflow": {
+    "overall_status": "backlog",
+    "priority": "p1",
+    "created_at": "2026-12-18T17:50:38Z",
+    "updated_at": "2026-12-23T05:55:00Z"
+  },
+  "links": {
+    "brief": "brief.md",
+    "spec": "spec.md",
+    "plan": "plan.todo.md",
+    "eval": "eval.md"
+  },
+  "linear": {
+    "parentIssue": null,
+    "project": null,
+    "initiative": null,
+    "syncDirection": "plans_to_linear_visibility",
+    "lastSyncedAt": null,
+    "lanes": {},
+    "laneSyncMode": "parent_only",
+    "stateSyncMode": "preserve_existing"
+  },
+  "taxonomy": {
+    "initiative": "engineering-quality",
+    "tracks": ["ops"],
+    "work_types": ["maintenance", "review"],
+    "surfaces": ["Linear workspace"],
+    "depends_on_features": []
+  },
+  "notes": [
+    "Manual workspace maintenance only. No issue mirror or automated implementation dispatch. Keep this hub independent of the product release.",
+    "Stage one covers editorial changes, classification and verifiable links. Stage two requires a joint review by record. Preserve history, attribution and release decisions."
+  ],
+  "lanes": {
+    "ui": {
+      "owner": "claude",
+      "status": "n/a",
+      "branch": null,
+      "depends_on": [],
+      "handoff": "handoffs/claude-ui.md",
+      "tdd": {
+        "mode": "not_applicable",
+        "status": "pending",
+        "red": {
+          "command": "",
+          "evidence": ""
+        },
+        "green": {
+          "command": "",
+          "evidence": ""
+        },
+        "note": "This work edits Linear records and planning documents only. Check field-level readback instead of application behavior."
+      },
+      "skill_tags": ["ui", "frontend-design", "react"]
+    },
+    "state_api": {
+      "owner": "codex",
+      "status": "n/a",
+      "branch": null,
+      "depends_on": [],
+      "handoff": "handoffs/codex-state-api.md",
+      "tdd": {
+        "mode": "not_applicable",
+        "status": "pending",
+        "red": {
+          "command": "",
+          "evidence": ""
+        },
+        "green": {
+          "command": "",
+          "evidence": ""
+        },
+        "note": "This work edits Linear records and planning documents only. Check field-level readback instead of application behavior."
+      },
+      "skill_tags": ["react", "tanstack-query", "data-layer"]
+    },
+    "contracts": {
+      "owner": "codex",
+      "status": "n/a",
+      "branch": null,
+      "depends_on": [],
+      "handoff": "handoffs/codex-contracts.md",
+      "tdd": {
+        "mode": "not_applicable",
+        "status": "pending",
+        "red": {
+          "command": "",
+          "evidence": ""
+        },
+        "green": {
+          "command": "",
+          "evidence": ""
+        },
+        "note": "This work edits Linear records and planning documents only. Check field-level readback instead of application behavior."
+      },
+      "skill_tags": ["contracts"]
+    },
+    "qa_pass_1": {
+      "owner": "claude",
+      "status": "n/a",
+      "ready_when_dependencies_met": false,
+      "manual_blocked": false,
+      "branch": null,
+      "depends_on": ["ui", "state_api", "contracts"],
+      "handoff": "handoffs/claude-qa-pass-1.md",
+      "skill_tags": ["testing", "review"]
+    },
+    "qa_pass_2": {
+      "owner": "codex",
+      "status": "n/a",
+      "ready_when_dependencies_met": false,
+      "manual_blocked": false,
+      "branch": null,
+      "depends_on": ["qa_pass_1"],
+      "handoff": "handoffs/codex-qa-pass-2.md",
+      "skill_tags": ["testing", "review"]
+    }
+  },
+  "history": [
+    {
+      "at": "2026-12-18T17:50:38Z",
+      "actor": "codex",
+      "lane": "system",
+      "status": "scaffolded",
+      "note": "Created the separate cleanup plan and started a live inventory for stage one."
+    },
+    {
+      "at": "2026-12-18T18:03:17Z",
+      "actor": "codex",
+      "lane": "system",
+      "status": "review_pending",
+      "note": "Stage one complete. Re-read changed records and checked protected fields. Stage two awaits joint review. No automated dispatch."
+    },
+    {
+      "at": "2026-12-21T23:55:00Z",
+      "actor": "claude",
+      "lane": "system",
+      "status": "review_pending",
+      "note": "Moved the hub into a Claude worktree so validation can run. Re-read the live workspace, corrected six initiative cards and one project, and presented decision Batch 1. No consequential change applied."
+    },
+    {
+      "at": "2026-12-22T02:55:00Z",
+      "actor": "claude",
+      "lane": "system",
+      "status": "review_pending",
+      "note": "Applied the accepted Batch 1 decisions and read each write back. The v2.2.0 phase scope is unchanged. PRD-978, the v2.1.0 closure and the Safe proposal chain wait for an answer."
+    },
+    {
+      "at": "2026-12-22T03:05:00Z",
+      "actor": "claude",
+      "lane": "system",
+      "status": "review_pending",
+      "note": "Closed PRD-978 and v2.1.0 on the maintainer's answer. Applied the accepted Batch 2: overdue issues fell from 36 to 5, two views were corrected and three shared views added. The v2.2.0 phase scope is unchanged. The Safe proposal chain is still held."
+    },
+    {
+      "at": "2026-12-22T03:20:00Z",
+      "actor": "claude",
+      "lane": "system",
+      "status": "review_pending",
+      "note": "Parked the Safe proposal chain and applied Batch 3 on the maintainer's decisions, reading every record back. Open issues 372, overdue 2, started with no assignee 0, and v2.2.0 phase scope unchanged at 27. Three small questions remain open."
+    },
+    {
+      "at": "2026-12-23T00:40:00Z",
+      "actor": "claude",
+      "lane": "system",
+      "status": "review_pending",
+      "note": "Recorded the finished portfolio streamlining: 16 open projects, 6 live initiatives, every open project led and placed. Corrected the v2.2.0 description now that 2.1.0 is closed. v2.2.0 phase scope unchanged at 27."
+    },
+    {
+      "at": "2026-12-23T05:55:00Z",
+      "actor": "claude",
+      "lane": "system",
+      "status": "review_pending",
+      "note": "Applied the merge review's corrections: the December 18 decisions table now records each outcome, two contradictory lines agree, and the batch history times match the Linear activity log."
+    }
+  ]
+}
