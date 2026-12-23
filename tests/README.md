@@ -176,7 +176,9 @@ The `performance` project's Client load test reads paint and layout-shift entrie
 `tests/helpers/load-metrics.ts`. Its observers replay the entries recorded since navigation
 started, so a paint that lands before the test reads the page still counts, and a Chromium page
 with no Largest Contentful Paint (LCP) sample fails instead of passing with zero. Run it with
-`bun x playwright test tests/specs/performance.spec.ts --project=performance`.
+`bun x playwright test tests/specs/performance.spec.ts --project=performance -g "load metrics|client app loads"`.
+The project starts only the Client, so the spec's Hub and indexer cases need those services
+running too. No CI lane runs this project yet.
 
 Lighthouse Weekly audits the production builds every Monday on two profiles. Desktop keeps the
 configuration of the manual `lighthouse` operation. Mobile loads three routes cold, three runs
@@ -204,7 +206,7 @@ summaries. Runs on one ref cancel each other, so start the next one after the la
 
 ```bash
 gh workflow run lighthouse-weekly.yml --repo greenpill-dev-guild/green-goods --ref <branch>
-gh run download <run-id> --repo greenpill-dev-guild/green-goods --pattern 'lighthouse-*-mobile-weekly' --dir lighthouse-runs/<run-id>
+gh run download <run-id> --repo greenpill-dev-guild/green-goods --pattern 'lighthouse-*-mobile-weekly' --dir /tmp/lighthouse-runs/<run-id>
 ```
 
 Locally, `bun run browser lighthouse --app client --profile mobile` builds and collects, and
@@ -218,7 +220,7 @@ on one commit without a slowdown, download each run's mobile artifacts as above,
 baseline from every record:
 
 ```bash
-node scripts/quality/lighthouse-report.mjs baseline lighthouse-runs/*/*/cold-runs.json --out scripts/data/lighthouse-mobile-baseline.json
+node scripts/quality/lighthouse-report.mjs baseline /tmp/lighthouse-runs/*/*/cold-runs.json --out scripts/data/lighthouse-mobile-baseline.json
 ```
 
 The command refuses runs with mixed settings or a missing sample. Each week is judged on a
@@ -235,7 +237,11 @@ A controlled slowdown replaces the mobile profile's CPU multiplier for one dispa
 gh workflow run lighthouse-weekly.yml --repo greenpill-dev-guild/green-goods --ref <branch> -f cpu_slowdown_multiplier=8
 ```
 
-The mobile summaries then show warnings and say the runs used other settings than the baseline.
+A route warns when its median passes its line, and the summary says the runs used other
+settings than the baseline. A CPU slowdown moves total blocking time most. Lighthouse simulates
+LCP mostly from the network, so a route can stay under its LCP line, and a route whose blocking
+time is near zero, like the signed-out Hub, may not warn at all. The report's tests cover every
+line, including the ones a CPU slowdown does not reach.
 
 ## Controlled release rehearsals
 

@@ -45,7 +45,7 @@ export function resolveBrowser(argv) {
       if (slowdown !== undefined) throw new Error('--cpu-slowdown applies to the mobile profile only');
     }
     const lhciArgs = profile === 'mobile'
-      ? [action, '--config=.lighthouserc.mobile.json', ...(slowdown === undefined ? [] : [`--settings.throttling.cpuSlowdownMultiplier=${slowdown}`])]
+      ? [action, '--config=.lighthouserc.mobile.json', ...(slowdown === undefined ? [] : [`--settings.throttling.cpuSlowdownMultiplier=${Number(slowdown)}`])]
       : [action];
     return (app === 'all' ? ['client', 'admin'] : [app]).flatMap((surface) => [
       { command: 'bun', args: ['run', '--cwd', `packages/${surface}`, 'build'] },

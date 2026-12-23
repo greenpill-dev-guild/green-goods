@@ -57,9 +57,6 @@ jobs:
       - name: Setup JavaScript toolchain and dependencies
         uses: ./.github/actions/setup-js
 
-      - name: Test the report's arithmetic
-        run: node --test scripts/quality/lighthouse-report.test.mjs
-
       - name: Run Lighthouse
         run: bun run browser lighthouse --app ${{ matrix.app }} --profile ${{ matrix.profile }} ${CPU_SLOWDOWN:+--cpu-slowdown "$CPU_SLOWDOWN"}
         env:
@@ -71,6 +68,11 @@ jobs:
           VITE_PINATA_GATEWAY_URL: ${{ vars.VITE_PINATA_GATEWAY_URL || 'https://greengoods.mypinata.cloud' }}
           VITE_PINATA_API_URL: ${{ vars.VITE_PINATA_API_URL || 'https://api.pinata.cloud' }}
           LHCI_GITHUB_APP_TOKEN: ${{ secrets.LHCI_GITHUB_APP_TOKEN }}
+
+      # After the runs, so a broken report test cannot cost a week's Lighthouse results.
+      - name: Test the report's arithmetic
+        if: always()
+        run: node --test scripts/quality/lighthouse-report.test.mjs
 
       # Lighthouse CI keeps one report per run and URL. The report writes cold-runs.json beside them.
       - name: Write the report to the job summary

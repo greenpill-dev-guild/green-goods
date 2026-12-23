@@ -5,7 +5,7 @@ export interface LoadMetrics {
   lcpSupported: boolean;
   /** Largest Contentful Paint in milliseconds from navigation start; null when none was recorded. */
   lcp: number | null;
-  /** Cumulative Layout Shift, leaving out shifts that followed user input. */
+  /** Every layout shift summed, leaving out those after input: not the session-window CLS. */
   cls: number;
 }
 

@@ -99,6 +99,30 @@ test("a run with no Largest Contentful Paint warns instead of counting as zero",
   assert.throws(() => buildBaseline([{ runs: [missing] }], { profile: "mobile" }), /recorded no lcp/);
 });
 
+test("a route that went missing, ran short or has no line warns instead of dropping out", () => {
+  const app = (path, values) => runs(values, { url: `http://localhost:4173${path}` });
+  const baseline = buildBaseline([{ runs: [...app("/?presentation=website", [1000, 1000, 1000]), ...app("/home/login?presentation=pwa", [9000, 9000, 9000])] }], { profile: "mobile" });
+  // The App's URL failed this week, the Website ran twice and a new route has no line yet.
+  const week = [...app("/?presentation=website", [1000, 1000]), ...app("/new", [1000, 1000, 1000])];
+  const { warnings } = compareRuns(week, baseline, { app: "client" });
+  assert.deepEqual(warnings, [
+    "App, signed out: the baseline route `client /home/login?presentation=pwa` recorded no runs.",
+    "Website: 2 of 3 runs recorded.",
+    "client /new: `client /new` has no baseline line; build the baseline again.",
+  ]);
+  // Another app's baseline routes are not this job's to miss.
+  assert.deepEqual(compareRuns(app("/?presentation=website", [1000, 1000, 1000]).map((run) => ({ ...run, app: "admin" })), baseline, { app: "admin" }).warnings.filter((line) => line.includes("recorded no runs")), []);
+});
+
+test("a Lighthouse or Chrome upgrade is named beside the warnings it may cause", () => {
+  const baseline = buildBaseline([dispatch([3000, 3100, 2900])], { profile: "mobile" });
+  const upgraded = runs([3800, 3900, 3700]).map((run) => ({ ...run, lighthouse: "14.0.0" }));
+  const { warnings, toolsDiffer } = compareRuns(upgraded, baseline);
+  assert.deepEqual(toolsDiffer, ["lighthouse"]);
+  assert.match(warnings.at(-1), /another lighthouse than the baseline: lighthouse 14\.0\.0 \(baseline 13\.6\.0\)\. An upgrade can shift the numbers/);
+  assert.deepEqual(compareRuns(runs([3000, 3000, 3000]).map((run) => ({ ...run, lighthouse: "14.0.0" })), baseline).warnings, []);
+});
+
 test("a baseline refuses runs measured on different settings", () => {
   assert.throws(() => buildBaseline([dispatch([3000]), dispatch([3000], { cpu: 8 })], { profile: "mobile" }), /differ in cpuSlowdownMultiplier/);
 });

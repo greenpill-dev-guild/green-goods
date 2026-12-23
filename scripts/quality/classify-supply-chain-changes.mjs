@@ -75,6 +75,7 @@ const parityExact = new Set([
   // The Lighthouse Weekly shape the parity suite locks.
   "packages/admin/.lighthouserc.mobile.json",
   "packages/client/.lighthouserc.mobile.json",
+  "scripts/data/lighthouse-mobile-baseline.json",
   "scripts/data/lighthouse-mobile-profile.json",
   // The package configurations whose shapes the parity suite locks.
   "packages/admin/package.json",

@@ -1377,7 +1377,8 @@ test("scheduled quality lanes stay off pull requests and keep their approved sha
   assert.match(lighthouse, /run: bun run browser lighthouse --app \$\{\{ matrix\.app \}\} --profile \$\{\{ matrix\.profile \}\} \$\{CPU_SLOWDOWN:\+--cpu-slowdown "\$CPU_SLOWDOWN"\}\n/);
   // The slowdown reaches the shell through the environment, never as an expression in the script.
   assert.match(lighthouse, /CPU_SLOWDOWN: \$\{\{ matrix\.profile == 'mobile' && inputs\.cpu_slowdown_multiplier \|\| '' \}\}/);
-  assert.match(lighthouse, /run: node --test scripts\/quality\/lighthouse-report\.test\.mjs\n/);
+  assert.doesNotMatch(lighthouse, /run:[^\n]*\$\{\{\s*inputs\./);
+  assert.match(lighthouse, /if: always\(\)\n\s+run: node --test scripts\/quality\/lighthouse-report\.test\.mjs\n/);
   assert.match(lighthouse, /if: always\(\)\n\s+run: node scripts\/quality\/lighthouse-report\.mjs --app \$\{\{ matrix\.app \}\} --profile \$\{\{ matrix\.profile \}\} --summary "\$GITHUB_STEP_SUMMARY"\n/);
   // Both mobile configs extend one pinned profile and name their routes' presentation outright:
   // on localhost a phone's user agent would otherwise open the App where the Website was meant.
@@ -1388,6 +1389,13 @@ test("scheduled quality lanes stay off pull requests and keep their approved sha
   const profile = JSON.parse(read("scripts/data/lighthouse-mobile-profile.json")).ci.collect;
   assert.equal(profile.numberOfRuns, 3);
   assert.deepEqual([profile.settings.formFactor, profile.settings.throttlingMethod, profile.settings.throttling.cpuSlowdownMultiplier], ["mobile", "simulate", 4]);
+  // The report finds a route's line by app and requested path, so every mobile URL needs one,
+  // measured on the profile the configs run.
+  const baseline = JSON.parse(read("scripts/data/lighthouse-mobile-baseline.json"));
+  const routes = ["client", "admin"].flatMap((app) => mobile(app).collect.url.map((url) => `${app} ${new URL(url).pathname}${new URL(url).search}`));
+  assert.deepEqual(Object.keys(baseline.routes).sort(), routes.sort());
+  const { throttling } = profile.settings;
+  assert.deepEqual(baseline.settings, { formFactor: profile.settings.formFactor, throttlingMethod: profile.settings.throttlingMethod, cpuSlowdownMultiplier: throttling.cpuSlowdownMultiplier, rttMs: throttling.rttMs, throughputKbps: throttling.throughputKbps });
 
   // Advisory: the report goes to the summary, its own tests run first, and the only credential is the default token.
   const health = read(".github/workflows/test-infra-health-weekly.yml");

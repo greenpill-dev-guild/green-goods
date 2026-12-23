@@ -148,16 +148,35 @@ export function buildBaseline(records, { profile }) {
   };
 }
 
-/** Each route's median and range beside the baseline, and the warnings that comparison raises. */
-export function compareRuns(runs, baseline) {
+/**
+ * Each route's median and range beside the baseline, and the warnings that comparison raises.
+ * `app` names the job's app, so a baseline route of that app with no runs this week warns too.
+ */
+export function compareRuns(runs, baseline, { app = runs[0]?.app } = {}) {
   const settingsDiffer = baseline
     ? SETTINGS.filter((name) => runs.some((run) => run[name] !== baseline.settings[name]))
     : [];
+  // A Lighthouse or Chrome upgrade can shift every number, so it is named beside any warning.
+  const toolsDiffer = baseline
+    ? [["lighthouse", baseline.measured.lighthouse], ["browser", baseline.measured.browsers]].filter(([name, known]) =>
+        runs.some((run) => !known.includes(run[name])),
+      )
+    : [];
   const rows = [];
   const warnings = [];
-  for (const [key, group] of groupRuns(runs)) {
+  const groups = groupRuns(runs);
+  if (baseline) {
+    const present = new Set(groups.map(([key]) => key));
+    for (const key of Object.keys(baseline.routes).filter((route) => route.startsWith(`${app} `) && !present.has(route))) {
+      warnings.push(`${baseline.routes[key].label}: the baseline route \`${key}\` recorded no runs.`);
+    }
+  }
+  for (const [key, group] of groups) {
     const label = LABELS[key] ?? key;
     const expected = baseline?.routes[key];
+    if (baseline && !expected) warnings.push(`${label}: \`${key}\` has no baseline line; build the baseline again.`);
+    const expectedRuns = expected ? Math.round(expected.runs / expected.dispatches) : null;
+    if (expectedRuns && group.length < expectedRuns) warnings.push(`${label}: ${group.length} of ${expectedRuns} runs recorded.`);
     for (const { key: metric, name, unit } of METRICS) {
       const spread = stats(group.map((run) => run[metric]));
       const line = expected?.[metric];
@@ -165,7 +184,9 @@ export function compareRuns(runs, baseline) {
       if (spread.missing) {
         result = "missing";
         warnings.push(`${label}: ${spread.missing} of ${group.length} runs recorded no ${name}.`);
-      } else if (line && spread.median > line.warnAbove) {
+      }
+      // The samples that did arrive still meet the line.
+      if (line && spread.median !== null && spread.median > line.warnAbove) {
         result = "warn";
         warnings.push(`${label}: ${name} median ${format(spread.median, unit)} is above the ${format(line.warnAbove, unit)} warning line (baseline median ${format(line.median, unit)}).`);
       }
@@ -176,7 +197,11 @@ export function compareRuns(runs, baseline) {
     const changed = settingsDiffer.map((name) => `${name} ${[...new Set(runs.map((run) => run[name]))].join("/")} (baseline ${baseline.settings[name]})`);
     warnings.push(`These runs used other settings than the baseline: ${changed.join(", ")}. A controlled slowdown or a changed profile, not a like-for-like regression.`);
   }
-  return { rows, warnings, settingsDiffer };
+  if (toolsDiffer.length && warnings.length) {
+    const changed = toolsDiffer.map(([name, known]) => `${name} ${[...new Set(runs.map((run) => run[name]))].join("/")} (baseline ${known.join("/")})`);
+    warnings.push(`These runs used another ${toolsDiffer.map(([name]) => name).join(" and ")} than the baseline: ${changed.join(", ")}. An upgrade can shift the numbers; measure again before reading a warning as a regression.`);
+  }
+  return { rows, warnings, settingsDiffer, toolsDiffer: toolsDiffer.map(([name]) => name) };
 }
 
 export function format(value, unit) {
@@ -206,7 +231,8 @@ export function renderMarkdown({ title, profile, runs, baseline, comparison }) {
     const baselineCells = row.baseline ? [format(row.baseline.median, row.unit), format(row.baseline.warnAbove, row.unit)] : ["n/a", "n/a"];
     lines.push(`| ${cell(`${row.label} \`${row.key}\``)} | ${row.name} | ${row.runs} | ${format(row.median, row.unit)} | ${range(row)} | ${baselineCells.join(" | ")} | ${row.result} |`);
   }
-  if (comparison.settingsDiffer.length) lines.push("", `These runs differ from the baseline in ${comparison.settingsDiffer.join(", ")}.`);
+  const differ = [...comparison.settingsDiffer, ...comparison.toolsDiffer];
+  if (differ.length) lines.push("", `These runs differ from the baseline in ${differ.join(", ")}.`);
   lines.push("", "<details><summary>Every run</summary>", "", "| Route | Final route | Fetched | Commit | Chrome | Benchmark index | CPU | LCP | TBT | CLS | Performance | Run warnings |", "| --- | --- | --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |");
   for (const run of runs) {
     const score = run.scores.performance === null ? "n/a" : Math.round(run.scores.performance * 100);
@@ -282,7 +308,7 @@ export function main(argv = process.argv.slice(2), { log = console.log } = {}) {
   const baselineFile = BASELINE_FILES[options.profile];
   const baselinePath = baselineFile && join(ROOT, baselineFile);
   const baseline = baselinePath && existsSync(baselinePath) ? JSON.parse(readFileSync(baselinePath, "utf8")) : null;
-  const comparison = compareRuns(runs, baseline);
+  const comparison = compareRuns(runs, baseline, { app: options.app });
   const title = `Lighthouse ${options.app === "client" ? "Client" : "Admin"}, ${options.profile}`;
   const markdown = renderMarkdown({ title, profile: options.profile, runs, baseline, comparison });
   if (runs.length) writeFileSync(join(dir, "cold-runs.json"), `${JSON.stringify({ app: options.app, profile: options.profile, runs }, null, 2)}\n`);
