@@ -483,7 +483,7 @@
       "lane": "system",
       "status": "status_reconciled",
       "branch": null,
-      "note": "The plan names the current Linear milestones, all undated since the 21 December 2026 pass, and keeps the earlier dated names as history. linear.milestones is unchanged. No scope, state or lane changed."
+      "note": "The plan names the current Linear milestones, all undated, and keeps the earlier dated names as history. linear.milestones is unchanged. No scope, state or lane changed."
     }
   ]
 }
