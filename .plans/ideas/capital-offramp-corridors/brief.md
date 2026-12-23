@@ -6,7 +6,7 @@
 **Created**: 2026-08-03  
 **Last reviewed**: 2026-08-04 UTC  
 **Linear issue**: [RESR-71](https://linear.app/greenpill-dev-guild/issue/RESR-71/independent-review-pass-over-the-off-ramp-corridor-research)  
-**Linear project**: [Capital Off-Ramp Corridors](https://linear.app/greenpill-dev-guild/project/capital-off-ramp-corridors-3f9573efe397)  
+**Linear project**: [Promises and Rewards Flow](https://linear.app/green-goods/project/promises-and-rewards-flow-8ce64c11906c), milestone Cash-out to local money. The Capital Off-Ramp Corridors project was canceled as merged there on 21 December 2026; the finished RESR-71 stays in it as history.  
 **Evidence**: [Independent correction record](reports/codex-review-2026-08-04.md)
 
 ## Status

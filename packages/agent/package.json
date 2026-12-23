@@ -22,7 +22,7 @@
     "@openfort/openfort-node": "0.15.1",
     "@simplewebauthn/server": "14.1.0",
     "exceljs": "4.4.0",
-    "hono": "4.13.17",
+    "hono": "4.13.26",
     "pino": "10.4.0",
     "pino-pretty": "^13.2.0",
     "posthog-node": "5.63.1",

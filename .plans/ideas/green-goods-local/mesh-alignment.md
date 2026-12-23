@@ -12,12 +12,12 @@ The [Grove project](https://linear.app/green-goods/project/grove-garden-knowledg
 |---|---|---|
 | Grove | Local community identity, protected capture, knowledge history, personal/community review and explicitly encrypted sharing; optional graph/KOI integration | Community review does not approve protocol Work or certify impact; external publishing retains its owner |
 | Community Evidence Mesh | Shared evidence origin, privacy, consent, review authority and correction principles | Coordinates projects; does not absorb their execution plans |
-| Impact Framework v0.1 Refresh | Impact, metric, evaluator and methodology definitions | Grove consumes accepted definitions; it does not invent an equivalent registry |
+| Impact Framework | Impact, metric, evaluator and methodology definitions | Grove consumes accepted definitions; it does not invent an equivalent registry |
 | Agent Messaging Channels | Familiar-channel capture, identity, consent and delivery gates | Grove may consume an authorized projection; it does not replace the messaging pilot |
-| Certified/Ma Earth and Report Exports | Approved external publication and versioned reporting | A Hub digest or KOI share is not authorization for external publication |
+| Impact Publishing and Sharing | Approved external publication and versioned reporting | A Hub digest or KOI share is not authorization for external publication |
 | Regen Coordination Knowledge Commons | Its ontology draft and eventual editorial authority | Grove's application profile is a proposed mapping, not upstream ratification |
 
-The initiative remains Proposed, with a 31 July 2027 planning horizon. The 18 December 2026 Framework definition review and explicitly provisional 31 January 2027 TAS Telegram pilot retain their existing ownership and gates. Grove's milestones introduce no delivery dates and do not reorder those commitments.
+The initiative remains Proposed, with a 31 July 2027 planning horizon. The 28 February 2027 Framework definition review (moved from 18 December 2026 on 21 December 2026) and explicitly provisional 31 January 2027 TAS Telegram pilot retain their existing ownership and gates. Grove's milestones introduce no delivery dates and do not reorder those commitments.
 
 ## Evidence mapping to implement
 

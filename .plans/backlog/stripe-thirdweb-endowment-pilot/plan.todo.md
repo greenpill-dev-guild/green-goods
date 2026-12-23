@@ -4,7 +4,7 @@
 
 **Linear Issue:** [PRD-1031](https://linear.app/greenpill-dev-guild/issue/PRD-1031)
 
-**Linear Project:** [Garden Fiat Contributions](https://linear.app/greenpill-dev-guild/project/garden-fiat-contributions-3675da59ceb3)
+**Linear Project:** [Garden Endowments](https://linear.app/green-goods/project/garden-endowments-3675da59ceb3), named Garden Fiat Contributions until 21 December 2026
 
 **Linear Source:** `source:plans`
 
