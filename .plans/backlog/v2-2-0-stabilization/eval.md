@@ -6,20 +6,20 @@ All checks start pending. Enter a concise result with the tested revision and a 
 
 | ID | Behavior boundary | Check | Owner | Evidence |
 |---|---|---|---|---|
-| AC-01 | Baseline | Verify deployed versions, runner, accounts, gardens, phone access, current scope, responders and recovery build. Record any missing baseline counts. | state_api | Partial, 23 December at `a7fe8baf5`: versions, chain, indexer, range, recovery build and the setup of the 48 required cases are in [the phase 01 record](plan.todo.md#phase-01-record-22-and-23-december-2026). Missing: the QA results counts, case owners, accounts, gardens, phones, responders and the release window. |
+| AC-01 | Baseline | Verify deployed versions, runner, accounts, gardens, phone access, current scope, responders and recovery build. Record any missing baseline counts. | state_api | Partial, 23 December at `a7fe8baf5`: versions, chain, indexer, range, recovery build and the setup of the 48 required cases are in [the phase 01 record](plan.todo.md#phase-01-record-22-and-23-december-2026). The lead is the only responder and QA, and the calendar is set (cut on 4 January). Missing: the QA results counts, the phones, and the lead's approval of the proposed accounts and gardens. |
 | AC-02 | Sign-in | Fresh and updated installs on iOS and Android. Wallet handoff returns signed in, cancellation permits retry, an older passkey restores the same membership, directory failure preserves identity. | state_api | Pending |
 | AC-03 | Join and first work | Register, join and submit within the agreed two-minute usability walk. Time active interaction and network waits separately. A steward sees the same work once. | ui | Pending |
 | AC-04 | Capture and recovery | Test denied camera access, several photos, audio, storage refusal, draft resume, discard and Start Fresh. Survive restart and update without losing another draft. | ui | Pending |
 | AC-05 | Offline and shared device | Lose the response, race two tabs, switch A to B to A and repeat local IDs on different chains. One broadcast at most. B cannot see, sign or discard A's work. A can recover. | state_api | Pending |
-| AC-06 | Independent review | The selected work stays correct after list rollover and delayed reads. Unknown or decided work cannot be approved. Requester sees a decline reason and the promise remains open to others. | state_api | Pending |
+| AC-06 | Steward review | The selected work stays correct after list rollover and delayed reads. Unknown or decided work cannot be approved. Requester sees a decline reason and the promise remains open to others. Single-person release: the steward is a separate account held by the lead, so this proves the app's separation, not a second person's review. | state_api | Pending |
 | AC-07 | Reporting | No forbidden generated value in English, Spanish or Portuguese. Keep user answers and valid corrections. Test the retry path and capture provider timeouts. | state_api | Pending |
 | AC-08 | Payment and sponsorship | Changed action, selection, authority or proposal requires new review. A declined or pending request never double pays. Reconcile every eligible share, including a partial result. | state_api | Pending |
-| AC-09 | Upgrade admission | Compare the task before and after. Verify full local gate and fork rehearsal for each admitted change, boundary tests, independent review, compatibility, operator and recovery. Record a decision per candidate. Prove the existing path for a hold. | contracts | Pending |
+| AC-09 | Upgrade admission | Compare the task before and after. Verify full local gate and fork rehearsal for each admitted change, boundary tests, an independent review (a fresh agent review under the single-person release), compatibility, operator and recovery. Record a decision per candidate. Prove the existing path for a hold. | contracts | Pending |
 | AC-10 | Contract result | Require separate authorization for live execution. For Pooling verify the deployed cap, implementation hash, voucher pin and booking reads together. If held, confirm the prior route and scope on the deployed build. | release maintainer | Pending |
 | AC-11 | Interaction quality | Three comparable cold and warm runs each. Show medians and ranges. Check slow reads, fast typing, focus, text contrast and reachable controls in all three languages. | ui | Pending |
 | AC-12 | Observability preflight | Build and run the candidate without Sentry. Verify original source locations, redaction, release tags, one alert per controlled incident and external health recovery. | state_api | Pending |
-| AC-13 | First review | Record a pilot journey, installed-device walks, paired role results and all admitted cases. Reject partial assertions and track every blocker. | qa_pass_1 | Pending |
-| AC-14 | Second review | On the frozen candidate reproduce corrections, compare the complete release range and verify fresh critical checks, CI and authenticated proof. | qa_pass_2 | Pending |
+| AC-13 | First review | Record a pilot journey, installed-device walks, role results from separate accounts (single-person release) and all admitted cases. Reject partial assertions and track every blocker. | qa_pass_1 | Pending |
+| AC-14 | Second review | On the frozen candidate reproduce corrections, compare the complete release range and verify fresh critical checks, CI and authenticated proof. Single-person release: the lead retests on a later working day and a fresh agent reviews the range; no independent person retests. | qa_pass_2 | Pending |
 | AC-15 | Release and watch | Verify deployed revisions, production recheck of AC-12, signed-in behavior, 24-hour comparison and day 10 disposition. Record the recovery outcome if stopped. | release maintainer | Pending |
 
 ## Walks and failure injection
@@ -29,9 +29,9 @@ Follow the [catalog](../../../scripts/data/qa-test-catalog.json) and [test runne
 | Walk | Minimum checks and proof |
 |---|---|
 | Start and sign | PWA-IOS-001 to 003, PWA-AND-001, 002 and 006, PWA-144 to 147 and PWA-155. Verify new and returning paths, logout, cancel, restore and garden switching. |
-| Membership | PWA-051, PWA-161 and PWA-053. Use two gardens, the correct role, independent review and a reload. |
+| Membership | PWA-051, PWA-161 and PWA-053. Use two gardens, the correct role, review by a separate steward account and a reload. |
 | Work | PWA-075, 077, 078, 132, 136 and 138, PWA-IOS-004 and 006, PWA-AND-004 and 007. Include actual media. The [guarded test](../../../tests/production-qa/lane-b.writes.ts) uses a reflection without media. Check first appearance in both Pending and the garden. |
-| Review and promise | ADM-012, ADM-079, PWA-085, 103, 120, 121 and 160. Include an out-of-window selection, partial history, an independent decision and requester readback. A decline keeps the promise open for others. |
+| Review and promise | ADM-012, ADM-079, PWA-085, 103, 120, 121 and 160. Include an out-of-window selection, partial history, a decision by a separate steward account and requester readback. A decline keeps the promise open for others. |
 | Financial | ADM-084 and ADM-179 with eligible fixtures. Verify pending Safe over WalletConnect, reload, repeated action and final execution. Add PWA-140 and 141 if the voucher route changes. Use controlled negative cases before approved settlement. |
 | Agent, website and help | AGT-001 to 006 for affected reporting, PUB-001 to 003 and DOCS-014 to 018 plus 021. Verify setup, upload, recovery and review instructions with the shipped UI. |
 
