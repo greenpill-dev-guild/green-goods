@@ -192,9 +192,10 @@ function decodeWithSpans(value: string): MappedText {
 
 /**
  * Replace every email and account address, written plainly or percent-encoded (twice-encoded
- * text included), as in a query string an error quotes. Matches are found in the decoded text
- * and their original, encoded spans replaced; every other byte stays as it was, so an unrelated
- * `%26` stays `%26`.
+ * text included), as in a query string an error quotes, and the value of a percent-encoded
+ * sensitive assignment (`token%3D...`), which the plain assignment pass cannot read. Matches are
+ * found in the decoded text and their original, encoded spans replaced; every other byte stays
+ * as it was, so an unrelated `%26` stays `%26`.
  */
 function redactPersonalData(value: string): string {
   const mapped: MappedText | null = value.includes("%") ? decodeWithSpans(value) : null;
@@ -211,13 +212,24 @@ function redactPersonalData(value: string): string {
   for (const match of text.matchAll(WALLET_PATTERN)) {
     add(match.index, match.index + match[0].length, REDACTED_WALLET);
   }
+  if (mapped) {
+    for (const match of text.matchAll(SENSITIVE_ASSIGNMENT_PATTERN)) {
+      const end = match.index + match[0].length;
+      add(end - match[2].length, end, REDACTED);
+    }
+  }
   if (redactions.length === 0) return value;
 
-  redactions.sort((left, right) => left.start - right.start);
+  // At one start the longer span wins, and a span that overlaps a replaced one widens it, so no
+  // tail of a longer match (an assignment holding an email) survives.
+  redactions.sort((left, right) => left.start - right.start || right.end - left.end);
   let result = "";
   let cursor = 0;
   for (const { start, end, marker } of redactions) {
-    if (start < cursor) continue;
+    if (start < cursor) {
+      cursor = Math.max(cursor, end);
+      continue;
+    }
     result += value.slice(cursor, start) + marker;
     cursor = end;
   }

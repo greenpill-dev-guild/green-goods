@@ -34,6 +34,41 @@ describe("telemetry redaction", () => {
     expect(redacted).not.toContain("0x1111111111111111111111111111111111111111");
   });
 
+  it.each([
+    [
+      "an email inside a sensitive assignment",
+      "token=alice@example.org/secret",
+      "token=[REDACTED]",
+    ],
+    [
+      "an email inside a URL query",
+      "https://example.org/?email=alice@example.org#private-note",
+      "https://example.org/",
+    ],
+    [
+      "an encoded email and space inside a URL query",
+      "https://example.org/?note=alice%40example.com%20private-note",
+      "https://example.org/",
+    ],
+    [
+      "encoded spaces inside a sensitive assignment",
+      "token=prefix%20secret%20alice%40example.com",
+      "token=[REDACTED]",
+    ],
+  ])("masks the whole value of %s", (_case, input, expected) => {
+    expect(redactTelemetryString(input)).toBe(expected);
+  });
+
+  it.each([
+    "token%3Dabc%20alice%40example.com",
+    "token%3Dalice%40example.com%2Fsecret",
+  ])("masks the value of the percent-encoded assignment %s", (input) => {
+    const redacted = redactTelemetryString(input);
+
+    expect(redacted).not.toMatch(/abc|alice|secret/);
+    expect(redacted).toContain("[REDACTED");
+  });
+
   it("keeps reporting routes but drops their chat link locators", () => {
     const redacted = redactTelemetryString(
       "navigation to /agent/reporting/Zm9vYmFyYmF6cXV4MTIzNDU2Nzg5MGFi from https://www.greengoods.app/agent/reporting/recover/Zm9vYmFyYmF6cXV4MTIzNDU2Nzg5MGFi"
