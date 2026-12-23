@@ -109,7 +109,7 @@ export function MetadataEditor({
       {/* Assessment prefill indicator */}
       {selectedAssessment && (
         <div className="flex items-start gap-3 rounded-lg border border-primary-light bg-primary-lighter/30 p-3">
-          <RiFileTextLine className="mt-0.5 h-5 w-5 flex-shrink-0 text-primary-base" />
+          <RiFileTextLine className="mt-0.5 h-5 w-5 flex-shrink-0 text-primary-on-surface" />
           <div className="min-w-0 flex-1">
             <p className="type-body font-medium text-primary-dark">
               {formatMessage({ id: "app.hypercerts.metadata.prefilled.title" })}
@@ -264,7 +264,7 @@ export function MetadataEditor({
             it stays away while the step calls that time frame out of order. */}
         {workInOrder && (draft.workTimeframeStart > 0 || draft.workTimeframeEnd > 0) && (
           <div className="flex items-center gap-2 rounded-lg border border-primary-light bg-primary-lighter/30 px-3 py-2">
-            <RiCheckLine className="h-4 w-4 text-primary-base" />
+            <RiCheckLine className="h-4 w-4 text-primary-on-surface" />
             <span className="type-body text-primary-dark">
               {formatTimeframeDay(intl, draft.workTimeframeStart)} →{" "}
               {formatTimeframeDay(intl, draft.workTimeframeEnd)}

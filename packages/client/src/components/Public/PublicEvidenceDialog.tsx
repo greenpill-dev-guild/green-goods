@@ -225,7 +225,7 @@ export function PublicEvidenceDialog({ open, onClose, record, garden }: PublicEv
 
       {sourceRefs.length > 0 ? (
         <details className="mt-8">
-          <summary className="min-h-11 cursor-pointer text-sm font-medium text-primary-action focus-visible:outline-2 focus-visible:outline-offset-2">
+          <summary className="min-h-11 cursor-pointer text-sm font-medium text-primary-on-surface focus-visible:outline-2 focus-visible:outline-offset-2">
             {formatMessage({
               id: "public.impact.dialog.sourceRecords",
               defaultMessage: "Record Details",

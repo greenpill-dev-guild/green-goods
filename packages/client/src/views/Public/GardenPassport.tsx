@@ -111,7 +111,7 @@ export default function GardenPassport() {
           <Link
             to={gardenHref}
             viewTransition
-            className="inline-flex min-h-11 items-center gap-2 self-start break-words text-sm font-medium text-primary-action underline underline-offset-4 transition-colors hover:text-primary-action-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-action"
+            className="inline-flex min-h-11 items-center gap-2 self-start break-words text-sm font-medium text-primary-on-surface underline underline-offset-4 transition-colors hover:text-primary-action-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-action"
           >
             <span aria-hidden="true">←</span>
             {name ||

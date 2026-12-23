@@ -109,7 +109,7 @@ export function PublicSourceDialog({
               href={sourceHref}
               target="_blank"
               rel="noreferrer noopener"
-              className="text-primary-base hover:underline"
+              className="text-primary-on-surface hover:underline"
             >
               {sourceLabel ??
                 formatMessage({

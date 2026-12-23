@@ -83,7 +83,6 @@ export const Open: Story = {
     await userEvent.click(chip);
     await waitFor(() => expect(document.querySelector(MENU)).not.toBeNull());
   },
-  parameters: { a11y: { test: "todo" } },
 };
 
 /** Nothing chosen yet: the chip asks for a garden and no row is marked. */
@@ -97,7 +96,6 @@ export const NothingChosen: Story = {
       await expect(option).toHaveAttribute("data-state", "unselected");
     }
   },
-  parameters: { a11y: { test: "todo" } },
 };
 
 /** Where the steward cannot create a garden, the menu ends with the gardens. */
@@ -118,5 +116,4 @@ export const LongName: Story = {
     await expect(menu.getBoundingClientRect().width).toBeLessThanOrEqual(window.innerWidth - 32);
     await expect(options[0].querySelector("span")).toHaveAttribute("title", LONG_NAME);
   },
-  parameters: { a11y: { test: "todo" } },
 };

@@ -488,7 +488,7 @@ export function SuccessBody({
   const { formatMessage } = useIntl();
   return (
     <div className="flex flex-col items-center gap-5 py-4 text-center">
-      <div className="flex h-12 w-12 items-center justify-center rounded-full bg-primary-action/15 text-primary-action">
+      <div className="flex h-12 w-12 items-center justify-center rounded-full bg-primary-action/15 text-primary-on-surface">
         <RiCheckLine className="h-7 w-7" />
       </div>
       <p className="font-serif text-lg leading-[1.3] text-text-strong-950">

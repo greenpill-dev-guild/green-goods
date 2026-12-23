@@ -97,7 +97,7 @@ function ProofItem({ item }: { item: ResolvedEvidence }) {
                 target="_blank"
                 rel="noopener noreferrer"
                 title={link.url}
-                className="inline-flex max-w-full items-center gap-1 type-label-sm text-primary-dark underline-offset-4 hover:underline"
+                className="inline-flex max-w-full items-center gap-1 type-label-sm text-primary-on-surface underline-offset-4 hover:underline"
               >
                 <span className="truncate">{link.label ?? link.url}</span>
                 <RiExternalLinkLine className="h-4 w-4 shrink-0" aria-hidden="true" />

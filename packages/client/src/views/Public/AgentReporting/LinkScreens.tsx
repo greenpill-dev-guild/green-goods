@@ -236,7 +236,7 @@ function StepLink({
       size="sm"
       emphasis="tertiary"
       // A link longer than the page, as large text or a long translation makes it, wraps.
-      className="max-w-full whitespace-normal text-sm text-primary-action underline underline-offset-4"
+      className="max-w-full whitespace-normal text-sm text-primary-on-surface underline underline-offset-4"
       disabled={disabled}
       onClick={onClick}
     >

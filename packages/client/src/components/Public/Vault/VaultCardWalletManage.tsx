@@ -635,7 +635,7 @@ function RestoreEmailWallet({
 
       {otpSent ? (
         <form className="mt-3 grid gap-2" onSubmit={verify}>
-          <p className="rounded-none bg-primary-action/10 p-3 text-xs leading-[1.5] text-primary-base">
+          <p className="rounded-none bg-primary-action/10 p-3 text-xs leading-[1.5] text-primary-on-surface">
             {formatMessage(
               {
                 id: "public.vaults.manage.card.codeSent",

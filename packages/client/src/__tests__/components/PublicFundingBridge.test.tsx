@@ -86,7 +86,7 @@ describe("PublicFundingBridge", () => {
     const supportLink = screen.getByRole("link", { name: "Support Gardens" });
     expect(supportLink).toHaveAttribute("href", "/fund");
     expect(supportLink).toHaveClass("border-b");
-    expect(supportLink).toHaveClass("text-primary-action");
+    expect(supportLink).toHaveClass("text-primary-on-surface");
     expect(supportLink).not.toHaveClass("bg-primary-action");
   });
 });

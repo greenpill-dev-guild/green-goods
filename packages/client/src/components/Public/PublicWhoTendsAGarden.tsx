@@ -138,7 +138,7 @@ function PersonaRow({ persona, expanded, onToggle, isLast }: PersonaRowProps) {
             className={cn(
               "font-serif text-2xl font-normal leading-[1.1] tracking-[-0.012em] text-text-strong-950 md:text-3xl",
               "transition-colors duration-[var(--spring-effects-duration)] ease-[var(--spring-effects-easing)]",
-              "group-hover:text-primary-action group-focus-visible:text-primary-action"
+              "group-hover:text-primary-on-surface group-focus-visible:text-primary-on-surface"
             )}
           >
             {formatMessage({ id: persona.nameId, defaultMessage: persona.defaultName })}
@@ -151,7 +151,7 @@ function PersonaRow({ persona, expanded, onToggle, isLast }: PersonaRowProps) {
           aria-hidden="true"
           className={cn(
             "shrink-0 font-mono text-sm text-text-soft-400 transition-transform duration-[var(--spring-spatial-fast-duration)] ease-[var(--spring-spatial-fast-easing)]",
-            "motion-safe:group-hover:text-primary-action motion-safe:group-focus-visible:text-primary-action",
+            "motion-safe:group-hover:text-primary-on-surface motion-safe:group-focus-visible:text-primary-on-surface",
             expanded ? "rotate-90" : null
           )}
         >
@@ -180,7 +180,7 @@ function PersonaRow({ persona, expanded, onToggle, isLast }: PersonaRowProps) {
                       onClick={onClick}
                       aria-disabled={disabled || undefined}
                       data-install-action={dataInstallAction}
-                      className={`inline-flex cursor-pointer items-center gap-2 border-b border-primary-action/35 pb-0.5 text-sm font-medium text-primary-action transition-colors hover:border-primary-action-hover hover:text-primary-action-hover ${disabled ? "cursor-not-allowed opacity-70" : ""}`}
+                      className={`inline-flex cursor-pointer items-center gap-2 border-b border-primary-on-surface/35 pb-0.5 text-sm font-medium text-primary-on-surface transition-colors hover:border-primary-action-hover hover:text-primary-action-hover ${disabled ? "cursor-not-allowed opacity-70" : ""}`}
                     >
                       {formatMessage({
                         id: persona.ctaId,

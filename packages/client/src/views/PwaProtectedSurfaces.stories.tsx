@@ -151,7 +151,6 @@ export const GardenWorkCapture: Story = {
       hexToRgb(tokens.colors.tertiary)
     );
   },
-  parameters: { a11y: { test: "todo" } },
 };
 
 export const Profile: Story = {

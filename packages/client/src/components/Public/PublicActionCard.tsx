@@ -59,7 +59,7 @@ export function PublicActionCard({ action, onOpen }: PublicActionCardProps) {
         {domainLabel}
       </span>
       <h3
-        className="font-serif text-xl font-normal leading-[1.18] tracking-[-0.01em] text-text-strong-950 group-hover:text-primary-action"
+        className="font-serif text-xl font-normal leading-[1.18] tracking-[-0.01em] text-text-strong-950 group-hover:text-primary-on-surface"
         title={title}
       >
         <span className="line-clamp-2">{title}</span>

@@ -1,4 +1,4 @@
-import type { Meta, StoryObj } from "@storybook/react";
+import type { Decorator, Meta, StoryObj } from "@storybook/react";
 import type { QueryKey } from "@tanstack/react-query";
 import { ToastViewport } from "@green-goods/shared/components/Toast/ToastViewport";
 import { DEFAULT_CHAIN_ID } from "@green-goods/shared/config/default-chain";
@@ -268,6 +268,14 @@ const meta: Meta<typeof SubmitWorkPanel> = {
 export default meta;
 type Story = StoryObj<typeof SubmitWorkPanel>;
 
+// The Hub opens Submit Work in a garden-toned dialog (SubmitWork.tsx), so the
+// panel reads its accent from the garden tone, as it does in the app.
+const withGardenTone: Decorator = (Story) => (
+  <div data-tone="garden" className="contents">
+    <Story />
+  </div>
+);
+
 function submitWorkDecorators({
   garden = STORYBOOK_PRIMARY_ADMIN_GARDEN,
   seeds = submitWorkSeeds(),
@@ -276,13 +284,14 @@ function submitWorkDecorators({
   seeds?: ReadonlyArray<readonly [QueryKey, unknown]>;
 } = {}) {
   return [
+    withGardenTone,
     withAdminIdentity,
     withSeededQueryClient(seeds),
     withRouter([submitWorkPath(garden)]),
     withCanvasFrame({
       className: "p-0",
       heightClassName: "h-[760px]",
-      workspace: "review",
+      workspace: "garden",
     }),
   ];
 }
@@ -340,7 +349,6 @@ export const DomainFilter: Story = {
     await expect(await canvas.findByRole("tablist")).toBeVisible();
     expect((await canvas.findAllByRole("option")).length).toBeGreaterThan(1);
   },
-  parameters: { a11y: { test: "todo" } },
 };
 
 /**

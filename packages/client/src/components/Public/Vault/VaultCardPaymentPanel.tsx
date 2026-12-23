@@ -580,7 +580,7 @@ export default function VaultCardPaymentPanel({
 
           <div role="status" aria-live="polite" aria-atomic="true" className="flex flex-col gap-3">
             {phase === "opened" && !cardFundingComplete ? (
-              <p className="rounded-none bg-primary-action/10 p-4 text-sm leading-[1.55] text-primary-base">
+              <p className="rounded-none bg-primary-action/10 p-4 text-sm leading-[1.55] text-primary-on-surface">
                 {formatMessage({
                   id: "public.vaults.cardEndow.panel.opened",
                   defaultMessage:

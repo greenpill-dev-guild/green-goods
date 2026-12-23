@@ -334,7 +334,6 @@ export const NoGardenYet: Story = {
     );
     await expect(canvas.getAllByText(VIDA_VERDE.name)).toHaveLength(1);
   },
-  parameters: { a11y: { test: "todo" } },
 };
 
 const NONE_REMEMBERED = activeGarden("choose", SEVERAL);

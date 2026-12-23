@@ -80,7 +80,7 @@ export function EditorialSelect({
                 value={option.value}
                 className={cn(
                   "relative flex cursor-pointer select-none items-center px-3 py-2 pr-8 font-serif text-sm text-text-strong-950 outline-none",
-                  "data-[highlighted]:bg-bg-weak-50 data-[highlighted]:text-primary-action",
+                  "data-[highlighted]:bg-bg-weak-50 data-[highlighted]:text-primary-on-surface",
                   "data-[state=checked]:font-medium",
                   "data-[disabled]:pointer-events-none data-[disabled]:opacity-50"
                 )}
@@ -88,7 +88,7 @@ export function EditorialSelect({
                 <SelectPrimitive.ItemText>{option.label}</SelectPrimitive.ItemText>
                 <span
                   aria-hidden="true"
-                  className="absolute right-3 inline-flex h-4 w-4 items-center justify-center text-xs text-primary-action"
+                  className="absolute right-3 inline-flex h-4 w-4 items-center justify-center text-xs text-primary-on-surface"
                 >
                   <SelectPrimitive.ItemIndicator>✓</SelectPrimitive.ItemIndicator>
                 </span>

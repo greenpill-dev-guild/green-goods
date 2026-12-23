@@ -374,7 +374,7 @@ export function PublicCookieJarCard({
               href={externalUrl}
               target="_blank"
               rel="noreferrer"
-              className="text-text-sub-600 underline decoration-stroke-soft-200 underline-offset-4 transition hover:text-primary-action"
+              className="text-text-sub-600 underline decoration-stroke-soft-200 underline-offset-4 transition hover:text-primary-on-surface"
             >
               {intl.formatMessage({
                 id: "public.cookies.campaignPage",

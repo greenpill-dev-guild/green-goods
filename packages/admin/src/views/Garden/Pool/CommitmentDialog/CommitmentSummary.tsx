@@ -113,7 +113,7 @@ export function CommitmentSummary({
               aria-current={index === stage ? "step" : undefined}
               className={
                 index <= stage
-                  ? "rounded-full bg-primary-lighter px-2 py-0.5 text-primary-dark"
+                  ? "rounded-full bg-primary-lighter px-2 py-0.5 text-primary-on-surface"
                   : "rounded-full bg-bg-soft px-2 py-0.5 text-text-soft"
               }
             >

@@ -78,7 +78,7 @@ export const WithTabRail: Story = {
             type="button"
             role="tab"
             aria-selected={index === 0}
-            className="flex-1 px-3 py-3 text-xs font-medium text-text-sub-600 aria-selected:text-primary"
+            className="flex-1 px-3 py-3 text-xs font-medium text-text-sub-600 aria-selected:text-primary-on-surface"
           >
             {label}
           </button>
@@ -91,7 +91,6 @@ export const WithTabRail: Story = {
     await expect(rail?.previousElementSibling).toHaveAttribute("data-slot", "root");
     await expect(within(rail as HTMLElement).getByRole("tablist")).toBeVisible();
   },
-  parameters: { a11y: { test: "todo" } },
 };
 
 /** A consequential act names what it writes to between the title and the description. */

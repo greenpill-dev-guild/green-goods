@@ -162,6 +162,11 @@
   --neutral-775: 50 46 43;
   --neutral-700: 68 64 60;
   --neutral-600: 87 83 78;
+  /* Soft text on light grounds (PRD-1768): neutral-500 reads 4.07:1 on the
+   * website's linen band and 3.96:1 on the Hub's pool-target fill; this step
+   * clears 4.5:1 on every light ground soft text sits on (4.58:1 on
+   * neutral-200, 5.74:1 on white) and stays a level under sub text. */
+  --neutral-550: 107 101 96;
   --neutral-500: 120 113 108;
   --neutral-400: 168 162 158;
   --neutral-300: 214 211 209;
@@ -398,9 +403,10 @@
 
   --text-strong-950: var(--neutral-950);
   --text-sub-600: var(--neutral-600);
-  /* neutral-500 (stone, ~4.8:1 on white) not -400 (2.52:1) — tertiary text must
-     clear WCAG 1.4.3 AA. Dark mode keeps -400 (light-on-dark already passes). */
-  --text-soft-400: var(--neutral-500);
+  /* neutral-550, not -500: soft text sits on tinted and linen grounds as well as
+     white, and -500 falls to 3.96:1 there (PRD-1768). Dark mode keeps -400
+     (light-on-dark already passes). */
+  --text-soft-400: var(--neutral-550);
   --text-disabled-300: var(--neutral-300);
   --text-white-0: var(--neutral-0);
 
@@ -440,9 +446,16 @@
   --warning-base: var(--orange-500);
   --warning-light: var(--orange-200);
   --warning-lighter: var(--orange-50);
+  /* An orange fill that carries white text (PRD-1768): 4.93:1, hover 6.71:1, in
+   * every theme. The base orange stays for borders, icons and tints. */
+  --warning-action: var(--orange-800);
+  --warning-action-hover: var(--orange-900);
 
   --error-dark: var(--red-950);
-  --error-base: var(--red-500);
+  /* red-700, not -500 (3.65:1 on white): red text, outlined and text danger
+   * buttons and error borders read 5.26:1 on white and 4.96:1 on linen, in the
+   * red the filled danger button already uses (PRD-1768). */
+  --error-base: var(--red-700);
   --error-light: var(--red-200);
   --error-lighter: var(--red-50);
   /* A red fill that carries white text (DL-053): 5.26:1, hover 6.98:1. */
@@ -456,12 +469,15 @@
 
   /* Action domain palette (RGB triplets).
    * Per-domain ink + soft surface backgrounds for chips, plates, and accent
-   * rules across public editorial, client PWA, and admin work filters. Mode-
-   * agnostic on purpose — the soft pastels read fine on either light or dark
-   * mode and we don't want a parallel dark ladder. The @theme block below
-   * exposes these as Tailwind utilities (bg-domain-solar, text-domain-waste,
-   * border-domain-education, bg-domain-agro-soft, etc.). */
-  --domain-solar-rgb: 200 148 31; /* golden amber */
+   * rules across public editorial, client PWA, and admin work filters. These
+   * are the light values, which the installed app keeps in dark too; the Hub's
+   * and the website's dark scopes swap in brighter inks with translucent fills
+   * (admin index.css, client editorial.css). The @theme block below exposes
+   * these as Tailwind utilities (bg-domain-solar, text-domain-waste,
+   * border-domain-education, bg-domain-agro-soft, etc.).
+   * Solar is yellow-900: the old golden amber (200 148 31) read 2.6:1 as text
+   * on the page ground and 2.36:1 on its own chip fill (PRD-1768). */
+  --domain-solar-rgb: var(--yellow-900); /* deep amber: 5.34:1 on white, 4.62:1 on its fill */
   --domain-solar-soft-rgb: 248 237 224; /* pale amber */
   --domain-agro-rgb: 62 85 50; /* deep moss */
   --domain-agro-soft-rgb: 234 239 226; /* pale sage */
@@ -1635,12 +1651,12 @@
   }
 
   .gg-button[data-emphasis="primary"][data-tone="warning"] {
-    --gg-button-fill: rgb(var(--warning-base));
+    --gg-button-fill: rgb(var(--warning-action));
     --gg-button-ink: rgb(var(--static-white, var(--neutral-0)));
   }
 
   .gg-button[data-emphasis="primary"][data-tone="warning"]:hover {
-    --gg-button-fill: rgb(var(--warning-dark));
+    --gg-button-fill: rgb(var(--warning-action-hover));
   }
 
   .gg-button[data-emphasis="secondary"] {
@@ -1694,7 +1710,7 @@
   }
 
   .gg-button[data-emphasis="primary"][data-tone="warning"]:active {
-    --gg-button-fill: rgb(var(--warning-dark));
+    --gg-button-fill: rgb(var(--warning-action-hover));
   }
 
   .gg-button[data-emphasis="secondary"]:not([data-tone]):active,
@@ -3158,6 +3174,8 @@
   --color-error-lighter: rgb(var(--error-lighter));
   --color-error-action: rgb(var(--error-action));
   --color-error-action-hover: rgb(var(--error-action-hover));
+  --color-warning-action: rgb(var(--warning-action));
+  --color-warning-action-hover: rgb(var(--warning-action-hover));
 
   /* Success */
   --color-success-dark: rgb(var(--success-dark));

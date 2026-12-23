@@ -74,7 +74,6 @@ export const EnterAmount: Story = {
     await userEvent.click(within(dialog).getByRole("button", { name: "Send 25.5 USDC" }));
     await expect(args.onSend).toHaveBeenCalledWith(25_500_000n);
   },
-  parameters: { a11y: { test: "todo" } },
 };
 
 /** Pre-signature review showing source wallet, native USDC on Arbitrum One, and registered Safe. */
@@ -86,7 +85,6 @@ export const Review: Story = {
     await expect(within(dialog).getByText("170 USDC")).toBeVisible();
     await expect(within(dialog).getByRole("button", { name: "Send 50 USDC" })).toBeVisible();
   },
-  parameters: { a11y: { test: "todo" } },
 };
 
 /** Wallet is connected to another network and prompted to switch to Arbitrum One first. */
@@ -99,7 +97,6 @@ export const WrongNetwork: Story = {
     await userEvent.click(within(dialog).getByRole("button", { name: "Switch to Arbitrum One" }));
     await expect(args.onSwitchNetwork).toHaveBeenCalledTimes(1);
   },
-  parameters: { a11y: { test: "todo" } },
 };
 
 /** Waiting for the steward to approve the ERC-20 transfer in their wallet. */
@@ -113,7 +110,6 @@ export const WaitingForWallet: Story = {
     await waitFor(() => expect(dialog).toBeVisible());
     await expect(within(dialog).getByText("Confirm in your wallet")).toBeVisible();
   },
-  parameters: { a11y: { test: "todo" } },
 };
 
 /** Transaction submitted to Arbitrum One and awaiting on-chain confirmation. */
@@ -136,7 +132,6 @@ export const PendingTransaction: Story = {
       EXPLORER_URL
     );
   },
-  parameters: { a11y: { test: "todo" } },
 };
 
 /** Submitted transaction is still unconfirmed: keeps hash, checks status, disables duplicate send. */
@@ -156,7 +151,6 @@ export const UnconfirmedTransaction: Story = {
     await userEvent.click(within(dialog).getByRole("button", { name: "Check Status" }));
     await expect(args.onCheckStatus).toHaveBeenCalledTimes(1);
   },
-  parameters: { a11y: { test: "todo" } },
 };
 
 /** Restored after reload while wallet prompt was open: no hash, guides wallet check and explicit clear. */
@@ -177,7 +171,6 @@ export const UnconfirmedWithoutHash: Story = {
     await userEvent.click(within(dialog).getByRole("button", { name: "Clear Notice" }));
     await expect(args.onClearUnconfirmed).toHaveBeenCalledTimes(1);
   },
-  parameters: { a11y: { test: "todo" } },
 };
 
 /** Deposit confirmed on Arbitrum One with Arbiscan receipt link and refreshed Safe balance. */
@@ -201,7 +194,6 @@ export const ConfirmedDeposit: Story = {
       EXPLORER_URL
     );
   },
-  parameters: { a11y: { test: "todo" } },
 };
 
 /** Steward declined the signature request in their wallet; nothing was sent. */
@@ -221,7 +213,6 @@ export const DeclinedSignature: Story = {
     await waitFor(() => expect(dialog).toBeVisible());
     await expect(within(dialog).getByText("Signature declined")).toBeVisible();
   },
-  parameters: { a11y: { test: "todo" } },
 };
 
 /** Transaction reverted on Arbitrum One, keeping the Arbiscan receipt link visible. */
@@ -247,7 +238,6 @@ export const RevertedTransaction: Story = {
       EXPLORER_URL
     );
   },
-  parameters: { a11y: { test: "todo" } },
 };
 
 /** Garden has no registered reward Safe on Arbitrum One: explains unavailability with no form. */
@@ -262,7 +252,6 @@ export const NoRegisteredSafe: Story = {
     await expect(within(dialog).getByText("Reward Safe top-up unavailable")).toBeVisible();
     await expect(within(dialog).queryByRole("textbox")).toBeNull();
   },
-  parameters: { a11y: { test: "todo" } },
 };
 
 /** No wallet is connected yet: guides the steward to connect before entering an amount. */
@@ -278,5 +267,4 @@ export const WalletNotConnected: Story = {
       within(dialog).getByText("Connect a wallet to top up this garden's reward Safe.")
     ).toBeVisible();
   },
-  parameters: { a11y: { test: "todo" } },
 };
