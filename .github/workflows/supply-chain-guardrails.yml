@@ -311,4 +311,4 @@ jobs:
           bun-version: "1.4.4"
 
       - name: Run workflow performance parity tests
-        run: node --test scripts/quality/workflow-performance-parity.test.mjs scripts/quality/summarize-test-churn.test.mjs scripts/quality/test-infra-health.test.mjs
+        run: node --test scripts/quality/workflow-performance-parity.test.mjs scripts/quality/summarize-test-churn.test.mjs scripts/quality/test-infra-health.test.mjs scripts/quality/lighthouse-report.test.mjs

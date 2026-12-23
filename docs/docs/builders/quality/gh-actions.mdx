@@ -36,7 +36,7 @@ generated_from:
   - package.json
   - scripts/data/validation-policy.json
   - scripts/data/workflow-catalog.json
-source_digest: "sha256:f90419bd1f53538c9625e1b3cc5dee9fcc8261026733718408934616bfab9ce5"
+source_digest: "sha256:ddf902b5eb18ecdbd58f513072276fe287ebc75d350aab980986e706ee56c826"
 source_of_truth:
   - .github/workflows/admin.yml
   - .github/workflows/agent.yml
@@ -96,7 +96,7 @@ import {CopyCommand} from "@site/src/components/docs";
 | [Design](#design) | Checks the design system and its voice: Storybook, story coverage, DesignMD token parity, banned vocabulary, em dashes, and brand voice parity, with optional Chromatic publishing. | pull requests that touch its paths (60 path filters); pushes to `main` and `develop` that touch its paths; manual dispatch | No |
 | [Docs](#docs) | Tests the docs generators, audits documentation authority, checks that generated projections and ontology pages are current, and builds the docs site. | pull requests that touch its paths (111 path filters); pushes to `main` and `develop` that touch its paths; manual dispatch | No |
 | [Indexer](#indexer) | Builds and tests the Envio indexer handlers against the contract ABIs and deployment artifacts. After a merge that changes handlers, ABIs, deployment records or indexer config, it replays real contract events from an Arbitrum fork through a local indexer. | pull requests that touch its paths (10 path filters); pushes to `main` and `develop` that touch its paths; manual dispatch | No |
-| [Lighthouse Weekly](#lighthouse-weekly) | Audits the Client and Admin production builds with Lighthouse, using the same configuration as the manual lighthouse operation in the Client and Admin workflows. Scores go to the job summary and the reports to artifacts; its assertions only warn. | a schedule (`23 7 * * 1` UTC); manual dispatch | No |
+| [Lighthouse Weekly](#lighthouse-weekly) | Audits the Client and Admin production builds with Lighthouse on two profiles. Desktop uses the same configuration as the manual lighthouse operation in the Client and Admin workflows. Mobile loads the Website, the signed-out App and the signed-out Hub cold, three runs each, on a pinned phone profile. Every run with its commit, browser, CPU and network settings, and each route's median and range beside the measured baseline, go to the job summary and the artifacts. A slow median only warns. | a schedule (`23 7 * * 1` UTC); manual dispatch | No |
 | [Merge Gate](#merge-gate) | Posts the Merge Gate status, which holds a pull request into develop to its tier's proof from .agents/merge-policy.json: routine needs CI Gate alone, sensitive a marker that a fresh agent's adversarial review was addressed at the head, critical that marker and one for the selector's critical gate, each from an account with write access. The tier is the highest of the selector's risk, the policy's globs and the gate's own list, and anything the gate cannot classify is critical. | the start and completion of another workflow; comments on issues and pull requests; pushes to `develop` | No |
 | [Ontology](#ontology) | Validates the ontology sidecar against the code it anchors and keeps its generated reference pages current. | pull requests that touch its paths (163 path filters); pushes to `main` and `develop` that touch its paths | No |
 | [Pull Request Edited](#pull-request-edited) | Marks an edit to a pull request's title, body or base so the Merge Gate, running from develop on its completion, decides again. It holds no permissions and runs nothing from the pull request. | edits to a pull request's title, body or base | No |
@@ -269,9 +269,9 @@ Builds and tests the Envio indexer handlers against the contract ABIs and deploy
 
 ### Lighthouse Weekly {#lighthouse-weekly}
 
-Audits the Client and Admin production builds with Lighthouse, using the same configuration as the manual lighthouse operation in the Client and Admin workflows. Scores go to the job summary and the reports to artifacts; its assertions only warn.
+Audits the Client and Admin production builds with Lighthouse on two profiles. Desktop uses the same configuration as the manual lighthouse operation in the Client and Admin workflows. Mobile loads the Website, the signed-out App and the signed-out Hub cold, three runs each, on a pinned phone profile. Every run with its commit, browser, CPU and network settings, and each route's median and range beside the measured baseline, go to the job summary and the artifacts. A slow median only warns.
 
-- **Use it when:** Weekly on develop, Mondays at 07:23 UTC, or on demand.
+- **Use it when:** Weekly on develop, Mondays at 07:23 UTC, or on demand; a dispatch can add a controlled CPU slowdown to check that the mobile warnings fire.
 - **Runs on:** a schedule (`23 7 * * 1` UTC); manual dispatch.
 - **Jobs:** `lighthouse`.
 - **Required status:** no, and the CI Gate never waits for it: it has no pull request path rule.

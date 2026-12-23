@@ -27,16 +27,29 @@ export function resolveBrowser(argv) {
     ];
   }
   if (command === 'lighthouse') {
-    const options = parseOptions(args, { flags: ['--help', '-h'], values: ['--app', '--action'] });
-    if (options['--help'] || options['-h']) return { help: 'Usage: bun run browser lighthouse [--app client|admin|all] [--action autorun|collect]\nDefaults: all, autorun. collect supports client only.' };
+    const options = parseOptions(args, { flags: ['--help', '-h'], values: ['--app', '--action', '--profile', '--cpu-slowdown'] });
+    if (options['--help'] || options['-h']) return { help: 'Usage: bun run browser lighthouse [--app client|admin|all] [--profile desktop|mobile] [--action autorun|collect] [--cpu-slowdown <multiplier>]\nDefaults: all, desktop, autorun. collect supports client only on desktop.\nmobile collects three cold runs per route on the pinned profile; scripts/quality/lighthouse-report.mjs compares them with the baseline.\n--cpu-slowdown replaces the mobile profile\'s CPU multiplier, a controlled slowdown for checking that the report warns.' };
     const app = options['--app'] || 'all';
-    const action = options['--action'] || 'autorun';
+    const profile = options['--profile'] || 'desktop';
     if (!['client', 'admin', 'all'].includes(app)) throw new Error('Unknown Lighthouse app');
+    if (!['desktop', 'mobile'].includes(profile)) throw new Error('Unknown Lighthouse profile');
+    const action = options['--action'] || (profile === 'mobile' ? 'collect' : 'autorun');
     if (!['autorun', 'collect'].includes(action)) throw new Error('Unknown Lighthouse action');
-    if (action === 'collect' && app !== 'client') throw new Error('Lighthouse collect supports --app client only');
+    const slowdown = options['--cpu-slowdown'];
+    if (profile === 'mobile') {
+      // The mobile profile has no Lighthouse CI assertions: the report owns its warnings.
+      if (action !== 'collect') throw new Error('The mobile Lighthouse profile supports collect only');
+      if (slowdown !== undefined && !(/^\d+(\.\d+)?$/.test(slowdown) && Number(slowdown) >= 1 && Number(slowdown) <= 20)) throw new Error('--cpu-slowdown takes a multiplier from 1 to 20');
+    } else {
+      if (action === 'collect' && app !== 'client') throw new Error('Lighthouse collect supports --app client only');
+      if (slowdown !== undefined) throw new Error('--cpu-slowdown applies to the mobile profile only');
+    }
+    const lhciArgs = profile === 'mobile'
+      ? [action, '--config=.lighthouserc.mobile.json', ...(slowdown === undefined ? [] : [`--settings.throttling.cpuSlowdownMultiplier=${slowdown}`])]
+      : [action];
     return (app === 'all' ? ['client', 'admin'] : [app]).flatMap((surface) => [
       { command: 'bun', args: ['run', '--cwd', `packages/${surface}`, 'build'] },
-      { command: 'node', args: [path.join(REPO_ROOT, 'node_modules/@lhci/cli/src/cli.js'), action], cwd: path.join(REPO_ROOT, `packages/${surface}`) },
+      { command: 'node', args: [path.join(REPO_ROOT, 'node_modules/@lhci/cli/src/cli.js'), ...lhciArgs], cwd: path.join(REPO_ROOT, `packages/${surface}`) },
     ]);
   }
   throw new Error(`Unknown browser command: ${command}`);

@@ -168,6 +168,73 @@ Admin smoke mocks are separate and are not covered by this contract.
 Client startup warms the PWA login graph before the first test's interaction budget, matching
 the existing Admin boot warm-up. A failed warm-up does not waive a spec's readiness assertions.
 
+## Cold-load performance
+
+Two checks cover how fast a page first loads. Neither measures warm in-app interactions.
+
+The `performance` project's Client load test reads paint and layout-shift entries through
+`tests/helpers/load-metrics.ts`. Its observers replay the entries recorded since navigation
+started, so a paint that lands before the test reads the page still counts, and a Chromium page
+with no Largest Contentful Paint (LCP) sample fails instead of passing with zero. Run it with
+`bun x playwright test tests/specs/performance.spec.ts --project=performance`.
+
+Lighthouse Weekly audits the production builds every Monday on two profiles. Desktop keeps the
+configuration of the manual `lighthouse` operation. Mobile loads three routes cold, three runs
+each, on the profile pinned in `scripts/data/lighthouse-mobile-profile.json`: a 412 by 823 phone
+screen and simulated slow 4G (150 ms round trip, 1.6 Mbps, CPU slowed 4x).
+
+| Route | Path |
+| --- | --- |
+| Website | Client `/?presentation=website` |
+| App, signed out | Client `/home/login?presentation=pwa` |
+| Hub, signed out | Admin `/` |
+
+The Client routes name their presentation because on localhost a phone's user agent opens the App.
+
+`scripts/quality/lighthouse-report.mjs` writes each job's summary and a `cold-runs.json` artifact.
+They list every run with its commit, Chrome version, benchmark index, CPU and network settings,
+and each route's median and range for LCP, total blocking time and layout shift beside
+`scripts/data/lighthouse-mobile-baseline.json`. A median above its warning line, or a run with no
+LCP sample, raises a warning annotation; the run stays green.
+
+### Rerun the comparison
+
+Dispatch the workflow on the branch or commit you want to compare, then read the two mobile job
+summaries. Runs on one ref cancel each other, so start the next one after the last finishes.
+
+```bash
+gh workflow run lighthouse-weekly.yml --repo greenpill-dev-guild/green-goods --ref <branch>
+gh run download <run-id> --repo greenpill-dev-guild/green-goods --pattern 'lighthouse-*-mobile-weekly' --dir lighthouse-runs/<run-id>
+```
+
+Locally, `bun run browser lighthouse --app client --profile mobile` builds and collects, and
+`node scripts/quality/lighthouse-report.mjs --app client --profile mobile` prints the comparison.
+A local machine is not the runner the baseline came from, so compare local runs with each other.
+
+### Reset the baseline
+
+The warning lines come from repeated runs on GitHub's runners. Dispatch the workflow three times
+on one commit without a slowdown, download each run's mobile artifacts as above, and build the
+baseline from every record:
+
+```bash
+node scripts/quality/lighthouse-report.mjs baseline lighthouse-runs/*/*/cold-runs.json --out scripts/data/lighthouse-mobile-baseline.json
+```
+
+The command refuses runs with mixed settings or a missing sample. A route warns when its median
+passes the slowest baseline run by 20%, or by a floor of 250 ms for LCP, 100 ms for total
+blocking time or 0.02 for layout shift, whichever is larger.
+
+### Check that a slowdown warns
+
+A controlled slowdown replaces the mobile profile's CPU multiplier for one dispatch:
+
+```bash
+gh workflow run lighthouse-weekly.yml --repo greenpill-dev-guild/green-goods --ref <branch> -f cpu_slowdown_multiplier=8
+```
+
+The mobile summaries then show warnings and say the runs used other settings than the baseline.
+
 ## Controlled release rehearsals
 
 From the repository root, run the Agent API, issuer, voucher award and Hats jar cases by catalog ID.
