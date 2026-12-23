@@ -716,7 +716,7 @@ export function VaultPositionRowView({
                   href={tokenExplorerUrl}
                   target="_blank"
                   rel="noreferrer"
-                  className="font-mono text-primary-on-surface underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-action"
+                  className="font-mono text-primary-on-surface underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-action"
                 >
                   {position.assetAddress}
                 </a>

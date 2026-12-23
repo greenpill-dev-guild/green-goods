@@ -257,7 +257,7 @@ Pairing rule: keep Inter as the sans companion; **never** pair two serifs on the
 
 - **Semantic Warm Earth tokens only.** Never raw color, radius, motion, or duration values. Image overlays use `text-static-white` / `bg-static-black` semantic tokens (audited via `check:design-tokens`).
 - 4-role volume hierarchy: canvas 80–90% / ink 8–15% / stone 3–5% / accent green 1–3%.
-- Accent green (`primary-action`) is reserved for interactive support / install CTAs. The title's green words take `primary-dark`. Link green and every other green text take `--primary-on-surface`: deep green on the light grounds and the bright accent on the dark one, where the deep step reads 3.1:1 (DL-223). The domain inks on the dark ground are the Hub's dark ladder, the 300 steps with 16% fills (DL-223).
+- Accent green (`primary-action`) is reserved for interactive support / install CTAs. Editorial accents (the title's green words, link green) come from semantic primary-base.
 - **Dark mode** is supported on all public-browser surfaces. Editorial-specific tokens (`--editorial-warm-rgb`, `--editorial-deep-rgb`) get warm dark overrides under `[data-theme="dark"]` so the Living Public Record and Get In Touch sections render as warm walnut with linen ink instead of cold neutral gray. Domain palette stays the same in both modes.
 
 ## Motion & Dialogs

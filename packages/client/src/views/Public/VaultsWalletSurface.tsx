@@ -50,7 +50,7 @@ function YieldSupportExplainer() {
                     href="https://docs.v2.octant.build/"
                     target="_blank"
                     rel="noreferrer"
-                    className="font-medium text-primary-on-surface underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-action focus-visible:ring-offset-2"
+                    className="font-medium text-primary-on-surface underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-action focus-visible:ring-offset-2"
                   >
                     {chunks}
                   </a>

@@ -469,12 +469,12 @@
 
   /* Action domain palette (RGB triplets).
    * Per-domain ink + soft surface backgrounds for chips, plates, and accent
-   * rules across public editorial, client PWA, and admin work filters. Mode-
-   * agnostic on purpose — the soft pastels read fine on either light or dark
-   * mode and we don't want a parallel dark ladder. The @theme block below
-   * exposes these as Tailwind utilities (bg-domain-solar, text-domain-waste,
-   * border-domain-education, bg-domain-agro-soft, etc.). The Hub and the
-   * website's dark scopes swap in brighter inks with translucent fills.
+   * rules across public editorial, client PWA, and admin work filters. These
+   * are the light values, which the installed app keeps in dark too; the Hub's
+   * and the website's dark scopes swap in brighter inks with translucent fills
+   * (admin index.css, client editorial.css). The @theme block below exposes
+   * these as Tailwind utilities (bg-domain-solar, text-domain-waste,
+   * border-domain-education, bg-domain-agro-soft, etc.).
    * Solar is yellow-900: the old golden amber (200 148 31) read 2.6:1 as text
    * on the page ground and 2.36:1 on its own chip fill (PRD-1768). */
   --domain-solar-rgb: var(--yellow-900); /* deep amber: 5.34:1 on white, 4.62:1 on its fill */

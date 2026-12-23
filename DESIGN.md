@@ -215,7 +215,7 @@ Four roles, defined by **how much of the screen each occupies**, not a palette r
 |------|--------|-------|--------------------|-----|
 | **Neutral (canvas)** | 80-90% | Warm linen | #FAF8F5 / #110C08 | Background, breathing room |
 | **Primary (ink)** | 8-15% | Warm charcoal | #292524 / #F5F5F4 | Headings, body, core content |
-| **Secondary (stone)** | 3-5% | Earth stone | #78716C / #A8A29E; soft text #6B6560 in light (DL-223) | Metadata, borders, labels |
+| **Secondary (stone)** | 3-5% | Earth stone | #78716C / #A8A29E | Metadata, borders, labels |
 | **Tertiary (accent)** | 1-3% | Garden green | #1FC16B | CTAs, active states, value-flow |
 
 **Rule:** Tertiary (green) is third in volume but first in visual pull. The bright flower draws the eye *because* everything else is quiet. Flooding the screen with green is the #1 failure mode.
