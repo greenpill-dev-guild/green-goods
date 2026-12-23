@@ -93,7 +93,7 @@ No live value transfer is authorized.
 ## Documentation validation
 
 - [ ] `node scripts/harness/plan-hub.mjs validate`
-- [ ] Re-read RESR-71 and the Promises and Rewards Flow project after every sync.
+- [ ] Re-read RESR-124 and the Promises and Rewards Flow project after every sync.
 - [ ] Confirm no provider-selection language appears without the required evidence.
 - [ ] Confirm all source dates and regulator records are current at decision time.
 
