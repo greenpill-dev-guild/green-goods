@@ -1,0 +1,105 @@
+{
+  "profile": "mobile",
+  "rule": "A route warns when its median passes the slowest dispatch median in the baseline by 20% or by the metric's floor (lcp 250 ms, tbt 100 ms, cls 0.02), whichever is larger.",
+  "measured": {
+    "runs": 27,
+    "commits": ["a9f81c0e1c4866ce966f29ddf556e8de0d8b3ba5"],
+    "from": "2026-12-23T07:10:15.222Z",
+    "to": "2026-12-23T07:25:13.926Z",
+    "browsers": ["159.0.0.0"],
+    "lighthouse": ["13.6.0"],
+    "benchmarkIndex": {
+      "median": 3266,
+      "min": 1557.5,
+      "max": 4534.5,
+      "missing": 0
+    }
+  },
+  "settings": {
+    "formFactor": "mobile",
+    "throttlingMethod": "simulate",
+    "cpuSlowdownMultiplier": 4,
+    "rttMs": 150,
+    "throughputKbps": 1638.4
+  },
+  "routes": {
+    "admin /": {
+      "label": "Hub, signed out",
+      "runs": 9,
+      "dispatches": 3,
+      "lcp": {
+        "median": 2293,
+        "min": 2279,
+        "max": 2843,
+        "slowestMedian": 2367,
+        "warnAbove": 2850
+      },
+      "tbt": {
+        "median": 0,
+        "min": 0,
+        "max": 1610,
+        "slowestMedian": 0,
+        "warnAbove": 100
+      },
+      "cls": {
+        "median": 0,
+        "min": 0,
+        "max": 0,
+        "slowestMedian": 0,
+        "warnAbove": 0.02
+      }
+    },
+    "client /?presentation=website": {
+      "label": "Website",
+      "runs": 9,
+      "dispatches": 3,
+      "lcp": {
+        "median": 1056,
+        "min": 1054,
+        "max": 1059,
+        "slowestMedian": 1056,
+        "warnAbove": 1310
+      },
+      "tbt": {
+        "median": 95,
+        "min": 32,
+        "max": 1151,
+        "slowestMedian": 117,
+        "warnAbove": 220
+      },
+      "cls": {
+        "median": 0,
+        "min": 0,
+        "max": 0,
+        "slowestMedian": 0,
+        "warnAbove": 0.02
+      }
+    },
+    "client /home/login?presentation=pwa": {
+      "label": "App, signed out",
+      "runs": 9,
+      "dispatches": 3,
+      "lcp": {
+        "median": 14174,
+        "min": 12507,
+        "max": 14829,
+        "slowestMedian": 14189,
+        "warnAbove": 17030
+      },
+      "tbt": {
+        "median": 740,
+        "min": 284,
+        "max": 1168,
+        "slowestMedian": 908,
+        "warnAbove": 1090
+      },
+      "cls": {
+        "median": 0,
+        "min": 0,
+        "max": 0,
+        "slowestMedian": 0,
+        "warnAbove": 0.02
+      }
+    }
+  }
+}

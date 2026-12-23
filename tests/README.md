@@ -221,9 +221,11 @@ baseline from every record:
 node scripts/quality/lighthouse-report.mjs baseline lighthouse-runs/*/*/cold-runs.json --out scripts/data/lighthouse-mobile-baseline.json
 ```
 
-The command refuses runs with mixed settings or a missing sample. A route warns when its median
-passes the slowest baseline run by 20%, or by a floor of 250 ms for LCP, 100 ms for total
-blocking time or 0.02 for layout shift, whichever is larger.
+The command refuses runs with mixed settings or a missing sample. Each week is judged on a
+route's median of three runs, so the warning line comes from the medians of the baseline's
+dispatches: a route warns when its median passes the slowest of them by 20%, or by a floor of
+250 ms for LCP, 100 ms for total blocking time or 0.02 for layout shift, whichever is larger.
+One slow run in a dispatch moves neither that median nor the line.
 
 ### Check that a slowdown warns
 

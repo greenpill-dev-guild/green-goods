@@ -52,29 +52,39 @@ test("median and range come from every cold run of a route", () => {
   assert.deepEqual([lcpRow.runs, lcpRow.median, lcpRow.min, lcpRow.max, lcpRow.result], [3, 3100, 2900, 3200, "no baseline"]);
 });
 
-test("the warning line sits above the slowest baseline run by the margin or the floor", () => {
-  const baseline = buildBaseline(runs([3000, 3100, 2900], { tbt: 0, cls: 0 }), { profile: "mobile" });
+const dispatch = (values, options) => ({ app: "client", profile: "mobile", runs: runs(values, options) });
+
+test("the warning line sits above the slowest dispatch median by the margin or the floor", () => {
+  const baseline = buildBaseline([dispatch([3000, 3100, 2900], { tbt: 0, cls: 0 }), dispatch([3050, 3300, 3150], { tbt: 0, cls: 0 })], { profile: "mobile" });
   const route = baseline.routes["client /?presentation=website"];
-  assert.equal(route.label, "Website");
-  // 3,100 x 1.2 = 3,720 is above 3,100 + 250.
-  assert.deepEqual(route.lcp, { median: 3000, min: 2900, max: 3100, warnAbove: 3720 });
+  assert.deepEqual([route.label, route.runs, route.dispatches], ["Website", 6, 2]);
+  // The slowest median is 3,150; 3,150 x 1.2 = 3,780 is above 3,150 + 250.
+  assert.deepEqual(route.lcp, { median: 3075, min: 2900, max: 3300, slowestMedian: 3150, warnAbove: 3780 });
   // A zero TBT or CLS warns only past its floor, never on any change.
   assert.equal(route.tbt.warnAbove, 100);
   assert.equal(route.cls.warnAbove, 0.02);
   assert.equal(baseline.settings.cpuSlowdownMultiplier, 4);
-  assert.equal(baseline.measured.runs, 3);
+  assert.equal(baseline.measured.runs, 6);
+});
+
+test("one slow run in a dispatch does not move the warning line", () => {
+  const baseline = buildBaseline([dispatch([2300, 2290, 2840], { tbt: 0 }), dispatch([2310, 2300, 2280], { tbt: 0 })], { profile: "mobile" });
+  const lcp = baseline.routes["client /?presentation=website"].lcp;
+  // Both medians are 2,300, so the line is 2,300 x 1.2 = 2,760, below the 2,840 ms outlier.
+  assert.equal(lcp.max, 2840);
+  assert.equal(lcp.warnAbove, 2760);
 });
 
 test("a median past its warning line warns, and one under it does not", () => {
-  const baseline = buildBaseline(runs([3000, 3100, 2900]), { profile: "mobile" });
+  const baseline = buildBaseline([dispatch([3000, 3100, 2900])], { profile: "mobile" });
   assert.deepEqual(compareRuns(runs([3500, 3600, 3400]), baseline).warnings, []);
   const { warnings, rows } = compareRuns(runs([3800, 3900, 3300]), baseline);
   assert.equal(rows.find((row) => row.metric === "lcp").result, "warn");
-  assert.deepEqual(warnings, ["Website: Largest Contentful Paint median 3,800 ms is above the 3,720 ms warning line (baseline median 3,000 ms)."]);
+  assert.deepEqual(warnings, ["Website: Largest Contentful Paint median 3,800 ms is above the 3,600 ms warning line (baseline median 3,000 ms)."]);
 });
 
 test("a controlled slowdown warns and says its settings are not the baseline's", () => {
-  const baseline = buildBaseline(runs([3000, 3100, 2900]), { profile: "mobile" });
+  const baseline = buildBaseline([dispatch([3000, 3100, 2900])], { profile: "mobile" });
   const { warnings, settingsDiffer } = compareRuns(runs([4400, 4500, 4300], { cpu: 8 }), baseline);
   assert.deepEqual(settingsDiffer, ["cpuSlowdownMultiplier"]);
   assert.equal(warnings.length, 2);
@@ -86,19 +96,19 @@ test("a run with no Largest Contentful Paint warns instead of counting as zero",
   const { rows, warnings } = compareRuns([...runs([3000, 3100]), missing], null);
   assert.equal(rows.find((row) => row.metric === "lcp").result, "missing");
   assert.deepEqual(warnings, ["Website: 1 of 3 runs recorded no Largest Contentful Paint."]);
-  assert.throws(() => buildBaseline([missing], { profile: "mobile" }), /recorded no lcp/);
+  assert.throws(() => buildBaseline([{ runs: [missing] }], { profile: "mobile" }), /recorded no lcp/);
 });
 
 test("a baseline refuses runs measured on different settings", () => {
-  assert.throws(() => buildBaseline([...runs([3000]), ...runs([3000], { cpu: 8 })], { profile: "mobile" }), /differ in cpuSlowdownMultiplier/);
+  assert.throws(() => buildBaseline([dispatch([3000]), dispatch([3000], { cpu: 8 })], { profile: "mobile" }), /differ in cpuSlowdownMultiplier/);
 });
 
 test("the summary lists every run and the medians beside the baseline", () => {
   const measured = runs([3000, 3100, 2900]);
-  const baseline = buildBaseline(measured, { profile: "mobile" });
+  const baseline = buildBaseline([{ runs: measured }], { profile: "mobile" });
   const markdown = renderMarkdown({ title: "Lighthouse Client, mobile", profile: "mobile", runs: measured, baseline, comparison: compareRuns(measured, baseline) });
   assert.match(markdown, /Commit `aaaaaaaaaaaa`, Lighthouse 13\.6\.0, Chrome 143\.0\.7499\.40, mobile on simulate throttling: CPU slowdown 4x, RTT 150 ms, 1638\.4 Kbps/);
-  assert.match(markdown, /\| Website `client \/\?presentation=website` \| Largest Contentful Paint \| 3 \| 3,000 ms \| 2,900 ms to 3,100 ms \| 3,000 ms \| 3,720 ms \| ok \|/);
+  assert.match(markdown, /\| Website `client \/\?presentation=website` \| Largest Contentful Paint \| 3 \| 3,000 ms \| 2,900 ms to 3,100 ms \| 3,000 ms \| 3,600 ms \| ok \|/);
   assert.equal(markdown.match(/^\| `client \/\?presentation=website` \| `\/\?presentation=website` \|/gm).length, 3);
   assert.match(markdown, /\| Route \| Runs \| performance \|\n/);
   assert.match(renderMarkdown({ title: "T", profile: "mobile", runs: measured, baseline: null, comparison: compareRuns(measured, null) }), /No baseline recorded yet in scripts\/data\/lighthouse-mobile-baseline\.json/);

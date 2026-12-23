@@ -26,8 +26,9 @@ export const METRICS = [
   { key: "tbt", audit: "total-blocking-time", name: "Total blocking time", unit: "ms", floor: 100 },
   { key: "cls", audit: "cumulative-layout-shift", name: "Layout shift", unit: "", floor: 0.02 },
 ];
-// A route warns when its median passes the slowest baseline run by this share, or by the metric's
-// floor when that is larger (a near-zero TBT or CLS would otherwise warn on noise).
+// A week is judged on each route's median of three runs, so its warning line comes from the
+// medians of the baseline's dispatches: it sits above the slowest of them by this share, or by the
+// metric's floor when that is larger (a near-zero TBT or CLS would otherwise warn on noise).
 export const WARN_MARGIN = 0.2;
 const CATEGORIES = ["performance", "accessibility", "best-practices", "seo"];
 // Settings a run must share with the baseline before its numbers compare like for like.
@@ -104,17 +105,26 @@ function groupRuns(runs) {
 }
 
 const roundUp = (value, unit) => (unit === "ms" ? Math.ceil(value / 10) * 10 : Math.ceil(value * 1000) / 1000);
+const roundTo = (value, unit) => (unit === "ms" ? Math.round(value) : Math.round(value * 10000) / 10000);
 
-/** The baseline from repeated measurements: per route, each metric's spread and warning line. */
-export function buildBaseline(runs, { profile }) {
+/**
+ * The baseline from repeated measurements: one record per dispatch and app. Per route, each
+ * metric's median and range over every run, the slowest dispatch median, and the warning line.
+ */
+export function buildBaseline(records, { profile }) {
+  const runs = records.flatMap((record) => record.runs);
   if (runs.length === 0) throw new Error("No runs to build a baseline from");
   const routes = {};
   for (const [key, group] of groupRuns(runs)) {
-    routes[key] = { label: LABELS[key] ?? key, runs: group.length };
+    const dispatches = records.map((record) => record.runs.filter((run) => routeKey(run) === key)).filter((list) => list.length);
+    routes[key] = { label: LABELS[key] ?? key, runs: group.length, dispatches: dispatches.length };
     for (const { key: metric, unit, floor } of METRICS) {
       const { median: middle, min, max, missing } = stats(group.map((run) => run[metric]));
       if (missing) throw new Error(`${key}: ${missing} run(s) recorded no ${metric}; measure again before setting a baseline`);
-      routes[key][metric] = { median: middle, min, max, warnAbove: roundUp(Math.max(max * (1 + WARN_MARGIN), max + floor), unit) };
+      const slowestMedian = Math.max(...dispatches.map((list) => median(list.map((run) => run[metric]))));
+      const warnAbove = roundUp(Math.max(slowestMedian * (1 + WARN_MARGIN), slowestMedian + floor), unit);
+      const [roundedMedian, roundedMin, roundedMax, roundedSlowest] = [middle, min, max, slowestMedian].map((value) => roundTo(value, unit));
+      routes[key][metric] = { median: roundedMedian, min: roundedMin, max: roundedMax, slowestMedian: roundedSlowest, warnAbove };
     }
   }
   const settings = Object.fromEntries(SETTINGS.map((name) => [name, runs[0][name]]));
@@ -123,7 +133,7 @@ export function buildBaseline(runs, { profile }) {
   const unique = (values) => [...new Set(values)].sort();
   return {
     profile,
-    rule: `A route warns when its median passes the slowest baseline run by ${WARN_MARGIN * 100}% or by the metric's floor (${METRICS.map(({ key, floor, unit }) => `${key} ${floor}${unit ? ` ${unit}` : ""}`).join(", ")}), whichever is larger.`,
+    rule: `A route warns when its median passes the slowest dispatch median in the baseline by ${WARN_MARGIN * 100}% or by the metric's floor (${METRICS.map(({ key, floor, unit }) => `${key} ${floor}${unit ? ` ${unit}` : ""}`).join(", ")}), whichever is larger.`,
     measured: {
       runs: runs.length,
       commits: unique(runs.map((run) => run.commit)),
@@ -253,7 +263,7 @@ export function main(argv = process.argv.slice(2), { log = console.log } = {}) {
     const records = options.files.map((file) => JSON.parse(readFileSync(resolve(file), "utf8")));
     const profiles = [...new Set(records.map((record) => record.profile))];
     if (profiles.length !== 1) throw new Error(`The records mix profiles: ${profiles.join(", ")}`);
-    const baseline = `${JSON.stringify(buildBaseline(records.flatMap((record) => record.runs), { profile: profiles[0] }), null, 2)}\n`;
+    const baseline = `${JSON.stringify(buildBaseline(records, { profile: profiles[0] }), null, 2)}\n`;
     if (options.out) writeFileSync(resolve(options.out), baseline);
     else log(baseline.trimEnd());
     return 0;
