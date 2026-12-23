@@ -2,7 +2,6 @@
 // while a wallet is connected, so neither sign-in nor the account view would show.
 import { createAppKit } from "@reown/appkit";
 import { WagmiAdapter } from "@reown/appkit-adapter-wagmi";
-import { TelemetryController } from "@reown/appkit-controllers";
 import { getConnection, type Config, type Connector } from "@wagmi/core";
 import { hardhat } from "viem/chains";
 import { boundConnectorRestores } from "../modules/auth/connector-restore-deadline";
@@ -47,10 +46,6 @@ export function createWalletRuntime(
   };
   bind(config.connectors);
   config._internal.connectors.subscribe(bind);
-  // AppKit posts every controller error (message, stack, page URL, project id) to WalletConnect
-  // Pulse while telemetry is enabled, and no AppKit option turns that off. `disable()` is
-  // exported but undocumented; call it before createAppKit so no error is reported first.
-  TelemetryController.disable();
   const kit = createAppKit({
     adapters: [adapter],
     networks,
