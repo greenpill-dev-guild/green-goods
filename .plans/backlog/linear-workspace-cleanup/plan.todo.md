@@ -1,6 +1,6 @@
 # Linear workspace cleanup checklist
 
-**Feature Slug** `linear-workspace-cleanup` · **Stage** backlog · **Created** 2026-12-18 · **Last Updated** 2026-12-21
+**Feature Slug** `linear-workspace-cleanup` · **Stage** backlog · **Created** 2026-12-18 · **Last Updated** 2026-12-22
 
 The days below are a suggested ten-day review cadence. Work in batches as evidence permits. Do not reschedule the release or change issue dates to fit it. This hub tracks manual work outside the automated implementation queue.
 
@@ -99,22 +99,49 @@ The hub moved into a Claude worktree on December 21 so the checks can run. The C
 
 ## Health after the second pass
 
-| Measure | Start of December 21 | End of December 21 |
+Read again on December 22, after the portfolio pass below.
+
+| Measure | Start of December 21 | December 22 |
 |---|---|---|
-| Open issues | 375 | 372 |
-| In Progress or In Review | 66 | 48 |
+| Open issues | 375 | 370 |
+| In Progress or In Review | 66 | 57 |
 | Started with no assignee | 4 | 0 |
 | Overdue | 38 | 0 |
 | Open Urgent or High | 89 | 75 |
-| Urgent or High with no assignee | 34 | 22. Thirteen Certified issues wait on its start gate, five sit in the v2.2.0 reserve and two in phase 05. MAR-20 and MAR-30 have no gate. |
-| Open projects | 23 | 21, after v2.1.0 and Ontology Alignment closed |
-| Open projects with no lead | 4 | 1 (Guardian) |
+| Urgent or High with no assignee | 34 | 20. Thirteen Impact Publishing and Sharing issues wait on its start gate, five sit in the v2.2.0 reserve and two in phase 05. |
+| Open projects | 23 | 16 |
+| Open projects with no lead | 4 | 0 |
 | Open projects with no initiative | 5 | 2 (Garden Governance and Ontology and Knowledge Graph, by decision) |
+| Live initiatives (Active or Proposed) | 8 | 6 |
 | v2.2.0 phase issues | 27 | 27, unchanged |
+
+## Portfolio streamlining
+
+A separate session reviewed every initiative and project on December 21 and 22, presented two decision batches and applied the approved items with every write read back. It edited no repository files.
+
+- Closed: House of Alignment is Completed. Operator Yield Split, Guardian, Impact Sharing and Capital Off-Ramp merged into other projects and are marked Canceled, with the merge recorded on both sides. Their 18 open issues kept their state, priority, assignee, cycle and relations.
+- Initiatives: Impact Methodologies merged into Community Evidence Mesh, because the workspace plan cannot nest initiatives. GreenWill is Canceled until RESR-4's mapping scope is accepted.
+- Renamed: Certified and Ma Earth Approval Publishing is now Impact Publishing and Sharing, Garden Fiat Contributions is now Garden Endowments, and Impact Framework and Agent Messaging Channels have shorter names.
+- Every open project sits under one initiative or records why it has none, and has a target date or a note saying why not. Each live initiative card lists its current projects.
+- v2.2.0 kept its 11 milestones, 27 phase issues and 74 reserve issues.
+
+| Initiative | Open projects |
+|---|---|
+| Product Health | v2.2.0 QA & Release, Promises and Rewards Flow, User Account Management, Protocol Custody |
+| Accessible Participation | Agent Messaging Channels |
+| Season Two | Season Two Cohort Onboarding & Support |
+| Sustainability & Monetization | Cosmo-Local Integration, Garden Endowments |
+| Funding & Partnerships | Q1 Funding & Partner Delivery, California (parked) |
+| Community Evidence Mesh | Impact Framework, Impact Publishing and Sharing, Grove, Community Needs & Signals |
+| None, by decision | Garden Governance and Voting, Ontology and Knowledge Graph |
 
 ## Open items for the maintainer
 
 - Name owners for PRD-1768 and PRD-1759 now that v2.2.0 has started.
+- Set the next targets for Product Health, Funding & Partnerships and Season Two after the December 31 readings; all three end on December 31.
+- Decide whether PRD-801 and PRD-806 in Community Needs & Signals are obsolete now that their hackathon has passed.
+- Give GROW-96, the Q4 report due on December 31, an owner.
+- Six other plan hubs still use project names from before the portfolio pass, such as `certified-approval-publishing`. Their Linear links still resolve.
 - The Due & Overdue description says "next month", but its filter shows overdue issues only.
 - Many older bodies link to the former `greenpill-dev-guild` workspace address. Whether those links redirect is unverified, so they were only fixed where a record was already being edited.
 - Rerun the PostHog rows in the three registers on December 31 and confirm the drafts.
@@ -124,11 +151,11 @@ Resolved after the report, all on 21 December:
 - GROW-48 is Done with the November 25 call recorded. RESR-104 records that catalog listing is not needed for now, and its date is cleared.
 - MAR-49 and MAR-19 are Done with the install video attached. MAR-20 and MAR-30 are assigned to the maintainer. No issue is overdue.
 - The retired `ai › claude` label is gone from every open issue.
-- Guardian has the maintainer as lead.
-- v2.2.0 QA & Release is In Progress from 21 December, so it is again the default project for unowned Product issues.
-- Certified and Ma Earth starts after v2.2.0 stabilization and Green Goods v3, and RESR-69 stays the first step.
+- Guardian had the maintainer as lead before it merged into Impact Framework.
+- v2.2.0 QA & Release is In Progress from 21 December, so it is again the default project for unowned Product issues. Its description now says so.
+- Certified and Ma Earth, now Impact Publishing and Sharing, starts after v2.2.0 stabilization and Green Goods v3, and RESR-69 stays the first step.
 - The Product Health, Funding and Season Two registers in Linear carry draft readings for the December 31 checkpoint. The figures stay in Linear.
-- A separate session now owns the streamlining of initiatives and projects, with its own decision batches.
+- The portfolio streamlining finished on December 22; see the section above.
 
 ## Maintenance cadence
 
