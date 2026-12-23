@@ -7,12 +7,13 @@ const REDACTED_TOKEN = "[REDACTED_TOKEN]";
 const REDACTED_WALLET = "[REDACTED_WALLET]";
 
 /**
- * An email's local part starts at the start of the text, after whitespace or a quote, or after
- * a URL delimiter, so in `?q=a&email=jane@example.org` only `jane@example.org` is an email. An
- * unquoted local part holds any other character, apostrophes and Unicode letters included; a
- * quoted one (`"jane doe"@example.org`) holds anything on one line but a quote.
+ * An email's local part starts at the start of the text, after whitespace or a quote, after
+ * a URL delimiter, or after a backslash or an at sign, so in `?q=a&email=jane@example.org` only
+ * `jane@example.org` is an email, and so is the one in JSON's escaped `\njane@example.org` or in
+ * `@jane@example.org`. An unquoted local part holds any other character, apostrophes and Unicode
+ * letters included; a quoted one (`"jane doe"@example.org`) holds anything on one line but a quote.
  */
-const LOCAL_PART_BOUNDARIES = new Set(Array.from("\"'`/?&=:;,<>()[]"));
+const LOCAL_PART_BOUNDARIES = new Set(Array.from("\"'`/?&=:;,<>()[]\\@"));
 const NOT_IN_LOCAL_PART = new Set(Array.from('@"`\\/?&=:;,<>()[]'));
 const WHITESPACE = /\s/;
 /** A dotted domain whose last label starts with a letter, read from just after the `@`. */

@@ -69,6 +69,20 @@ describe("telemetry redaction", () => {
     expect(redacted).toContain("[REDACTED");
   });
 
+  it.each([
+    [
+      "after an escaped newline in quoted JSON",
+      'Request failed: {"detail":"Account\\njane@example.org exists"}',
+    ],
+    ["after an at sign", "follow @jane@example.org"],
+    ["after a backslash", "path\\jane@example.org"],
+  ])("redacts an email %s", (_case, input) => {
+    const redacted = redactTelemetryString(input);
+
+    expect(redacted).not.toContain("jane@example.org");
+    expect(redacted).toContain("[REDACTED_EMAIL]");
+  });
+
   it("keeps reporting routes but drops their chat link locators", () => {
     const redacted = redactTelemetryString(
       "navigation to /agent/reporting/Zm9vYmFyYmF6cXV4MTIzNDU2Nzg5MGFi from https://www.greengoods.app/agent/reporting/recover/Zm9vYmFyYmF6cXV4MTIzNDU2Nzg5MGFi"
