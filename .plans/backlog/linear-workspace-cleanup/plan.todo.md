@@ -141,8 +141,6 @@ A separate session reviewed every initiative and project on December 21, present
 - Set the next targets for Product Health, Funding & Partnerships and Season Two after the December 31 readings; all three end on December 31.
 - Decide whether PRD-801 and PRD-806 in Community Needs & Signals are obsolete now that their hackathon has passed.
 - Give GROW-96, the Q4 report due on December 31, an owner.
-- Six other plan hubs still use project names from before the portfolio pass, such as `certified-approval-publishing`. Their Linear links still resolve.
-- The Due & Overdue description says "next month", but its filter shows overdue issues only.
 - Many older bodies link to the former `greenpill-dev-guild` workspace address. Whether those links redirect is unverified, so they were only fixed where a record was already being edited.
 - Rerun the PostHog rows in the three registers on December 31 and confirm the drafts.
 
@@ -156,6 +154,11 @@ Resolved after the report, all on 21 December:
 - Certified and Ma Earth, now Impact Publishing and Sharing, starts after v2.2.0 stabilization and Green Goods v3, and RESR-69 stays the first step.
 - The Product Health, Funding and Season Two registers in Linear carry draft readings for the December 31 checkpoint. The figures stay in Linear.
 - The portfolio streamlining finished the same evening; see the section above.
+
+Resolved on 22 December:
+
+- The six plan hubs that used project names from before the portfolio pass now name and link the current projects, in pull request 2139. Their folders and slugs are unchanged.
+- The Due & Overdue description now matches its filter: open issues whose due date has passed.
 
 ## Maintenance cadence
 
@@ -172,11 +175,11 @@ These rows are the December 18 starting point, kept as history. The joint review
 
 | Decision | Evidence on December 18 | Recommendation at the time | Outcome |
 |---|---|---|---|
-| Previous release | [v2.1.0](https://linear.app/green-goods/project/green-goods-v210-qa-and-release-9bcaf982d5e5) had four open records across three teams. | Review the four dispositions individually before any rollover or closure. Keep v2.2.0 unchanged. | Each record moved or closed in Batch 1, and v2.1.0 is Completed. v2.2.0 kept its phase scope. |
+| Previous release | [v2.1.0](https://linear.app/green-goods/project/green-goods-v210-qa-and-release-9bcaf982d5e5) had four open records across three teams. | Review the four dispositions individually before any rollover or closure. Keep v2.2.0 unchanged. | Each record moved or closed on December 21, and v2.1.0 is Completed. v2.2.0 kept its phase scope. |
 | Ontology | [Ontology Alignment](https://linear.app/green-goods/project/ontology-alignment-9f6912e9771d) had no open issues and its last milestone read 0%. | Verify the signal-pool exception against source and tests before deciding whether work remains. | The exception file on `develop` is empty, and the project is Completed. |
 | Time-bound work | Review grant deadlines, prior campaign checklists, delivered events and the monthly QA log with the accountable team. | Separate actual evidence of completion from elapsed time. Hold dates, owners and states. | The batches and their follow-ups settled every overdue issue one by one. None is overdue. |
 | Customers | A missing need or shared domain does not establish duplication. Review historical links to canceled work separately. | Retain distinct records and protect uncertain attribution. No merge proposed. | No customer was merged. One need gained its customer after the maintainer confirmed it. |
-| Outcome dates | [Sustainability](https://linear.app/green-goods/initiative/sustainability-and-monetization-f1f24d02f585) had a November 25 checkpoint. [Impact Methodologies](https://linear.app/green-goods/initiative/impact-methodologies-and-evaluator-flywheel-5aad3b711408) had a December 18 definition review. | Verify the decisions and dated evidence with the owner. Leave targets and strategy unchanged. | Sustainability targets January 31, 2027. Impact Methodologies merged into Community Evidence Mesh, which keeps its February 28 review. |
+| Outcome dates | [Sustainability](https://linear.app/green-goods/initiative/sustainability-and-monetization-f1f24d02f585) had a November 25 checkpoint. [Impact Methodologies](https://linear.app/green-goods/initiative/impact-methodologies-and-evaluator-flywheel-5aad3b711408) had a December 18 definition review. | Verify the decisions and dated evidence with the owner. Leave targets and strategy unchanged. | Sustainability targets January 31, 2027. Impact Methodologies merged into Community Evidence Mesh, which carries its February 28 review as a checkpoint. The Mesh's own target is July 31, 2027. |
 
 ## Stage two · Joint review
 

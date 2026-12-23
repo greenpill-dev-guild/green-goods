@@ -10,7 +10,7 @@
     "overall_status": "idea",
     "priority": "p2",
     "created_at": "2026-08-03",
-    "updated_at": "2026-12-12T06:07:44.952Z"
+    "updated_at": "2026-12-23T06:51:51Z"
   },
   "links": {
     "brief": "brief.md",
@@ -25,7 +25,7 @@
     "laneSyncMode": "parent_only",
     "lastSyncedAt": "2026-08-04T04:07:25Z",
     "parentIssue": "RESR-124",
-    "project": "Capital Off-Ramp Corridors",
+    "project": "Promises and Rewards Flow",
     "lanes": {},
     "stateSyncMode": "preserve_existing"
   },
@@ -210,6 +210,22 @@
       "status": "linear_recorded",
       "branch": null,
       "note": "Recorded Linear parent/lane issue identifiers"
+    },
+    {
+      "timestamp": "2026-12-23T06:22:18Z",
+      "actor": "claude",
+      "lane": "system",
+      "status": "status_reconciled",
+      "branch": null,
+      "note": "Capital Off-Ramp Corridors was canceled as merged into Promises and Rewards Flow in the 21 December 2026 portfolio pass. RESR-124 and RESR-70 moved to its Cash-out to local money milestone, and linear.project and the brief now point there. No scope, state or lane changed."
+    },
+    {
+      "timestamp": "2026-12-23T06:51:51Z",
+      "actor": "claude",
+      "lane": "system",
+      "status": "status_reconciled",
+      "branch": null,
+      "note": "The validation checklist re-reads the mirror parent RESR-124, which sits in Promises and Rewards Flow, instead of RESR-71, which stays in the canceled project. No scope, state or lane changed."
     }
   ]
 }
