@@ -10,7 +10,7 @@
     "overall_status": "backlog",
     "priority": "p0",
     "created_at": "2026-12-18T09:10:19Z",
-    "updated_at": "2026-12-18T09:10:19Z"
+    "updated_at": "2026-12-23T06:28:00Z"
   },
   "links": {
     "brief": "brief.md",
@@ -57,7 +57,7 @@
   },
   "notes": [
     "Coordinate existing issues through the v2.2.0 release milestones. This hub has no separate issue mirror. Do not apply a create action without a new decision.",
-    "PRD-1776 and PRD-1040 retain their own hubs and evidence. Verify their implementation on the candidate before counting it.",
+    "PRD-1040 keeps its own hub, backlog/pwa-responsiveness, and its evidence. PRD-1776 has no hub on develop: its plan and its 17 December changes are uncommitted in a separate working tree. Review that work with its author and compare it with the candidate before adopting it. Verify each change on the candidate before counting it.",
     "Begin Sentry retirement and upgrade assessment on day 1. Contract execution needs separate approval. Treat a decision to hold as a documented outcome, never as deployment proof.",
     "The two QA passes are sequential. Keep every branch null until authorized implementation starts."
   ],
@@ -153,6 +153,13 @@
       "lane": "system",
       "status": "scaffolded",
       "note": "Planned ten working days and two QA passes. No implementation or release started."
+    },
+    {
+      "at": "2026-12-23T06:28:00Z",
+      "actor": "claude",
+      "lane": "system",
+      "status": "corrected",
+      "note": "Applied two merge review notes from PRD-1793: PRD-1776 has no hub on develop, and the sync success rate counts final job outcomes."
     }
   ]
 }
