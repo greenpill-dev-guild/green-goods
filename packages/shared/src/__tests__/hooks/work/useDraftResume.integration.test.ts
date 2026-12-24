@@ -674,6 +674,47 @@ describe("Start Fresh on a saved work draft", () => {
   });
 });
 
+describe("a draft discarded from Your Work", () => {
+  // The draft to reopen is remembered on the device, and in memory once a visit has loaded it.
+  it.each([
+    { when: "before this session opened it", resumedFirst: false },
+    { when: "after it was resumed and left", resumedFirst: true },
+  ])("is neither offered nor listed when discarded $when", async ({ resumedFirst }) => {
+    const photo = new File(["fence-bytes"], "fence.jpg", { type: "image/jpeg" });
+    const other = { gardenAddress: GARDEN, actionUID: 5, feedback: "reset the fence posts" };
+    const kept = await draftDB.saveSnapshot(ACCOUNT, CHAIN, "other", other, [photo], []);
+    await saveDraftWithPhoto();
+    if (resumedFirst) {
+      const visit = openWizard("draftId=old");
+      await waitFor(() => expect(visit.result.current.isResumingFromUrl).toBe(false));
+      expect(useWorkFlowStore.getState().feedback).toBe("mulched the east beds");
+      visit.unmount();
+    }
+
+    const yourWork = renderInApp(() => useDrafts());
+    const listed = () => yourWork.result.current.drafts.map((draft) => draft.id).sort();
+    await waitFor(() => expect(listed()).toEqual(["old", "other"]));
+    await act(() => yourWork.result.current.deleteDraft("old"));
+    await waitFor(() => expect(listed()).toEqual(["other"]));
+
+    const next = openWizard();
+    await waitFor(() => expect(next.result.current.isResumingFromUrl).toBe(false));
+    expect(next.result.current.showDraftSheet).toBe(false);
+    expect(useWorkFlowStore.getState()).toMatchObject({
+      activeDraftId: null,
+      feedback: "",
+      images: [],
+    });
+    // Leaving the empty flow must not write the discarded draft back.
+    next.unmount();
+    await queueDraftWrite(async () => undefined);
+    expect(await draftDB.getDraftsForUser(ACCOUNT, CHAIN)).toEqual([kept]);
+    expect(await draftDB.getImagesForDraft("old")).toEqual([]);
+    const [keptPhoto] = await draftDB.getImagesForDraft("other");
+    expect(await keptPhoto.file.text()).toBe("fence-bytes");
+  });
+});
+
 describe("entering work from a promise", () => {
   it.each([
     { name: "cold promise change", warm: false, change: { commitmentId: 9n } },
