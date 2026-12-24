@@ -653,11 +653,14 @@ async function signInWithWallet(page: Page, button: Locator): Promise<void> {
 export async function skipTermsNotice(page: Page): Promise<void> {
   const notice = page.getByRole("dialog").filter({ hasText: "Before You Share" });
   if (await notice.isVisible().catch(() => false)) {
+    // skipTermsWhenAsked may answer the notice first, so a button that has gone is not a failure;
+    // a notice that stays is.
     await notice
       .getByRole("button", { name: /skip|not now|later|close/i })
       .first()
-      .click();
-    await expect(notice).toBeHidden();
+      .click({ timeout: 5_000 })
+      .catch(() => undefined);
+    await expect(notice, "the Terms of Use notice was skipped").toBeHidden();
   }
 }
 
