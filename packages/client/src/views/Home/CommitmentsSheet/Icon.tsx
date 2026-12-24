@@ -8,6 +8,12 @@ import { useIntl } from "react-intl";
 import { pwaStatusStyles } from "@/components/Pwa/statusStyles";
 import { preloadCommitmentsSheet } from "../DeferredSurfaces";
 
+/**
+ * Home shows a placeholder launcher and later the counted one; both carry this id, so the sheet
+ * hands focus back to whichever is on the page when it closes (PRD-1800).
+ */
+const LAUNCHER_ID = "commitments-sheet-launcher";
+
 export interface CommitmentsSheetIconProps {
   onClick: () => void;
   /**
@@ -43,6 +49,7 @@ export const CommitmentsSheetIcon: React.FC<CommitmentsSheetIconProps> = ({
 
   return (
     <IconButton
+      id={LAUNCHER_ID}
       emphasis="secondary"
       size="compact"
       onClick={onClick}
