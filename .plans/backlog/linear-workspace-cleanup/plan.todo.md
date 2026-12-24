@@ -175,7 +175,7 @@ Later on December 23 the maintainer set the 2027 structure in three question rou
 
 - New projects, each targeting March 31, 2027: v3 Interface Revamp, built from the v3 wireframes; Protocol Refactor & Audit Readiness, with milestones for custody and permissions, governance and voting fixes, voucher contract hardening, and audit scope and readiness; and Impact Sharing & Storytelling.
 - Closed as Completed: Protocol Custody and Garden Governance and Voting. Their last open issues, with Cosmo-Local's three post-pilot hardening issues, moved to Protocol Refactor & Audit Readiness, which now holds 10 issues.
-- Impact Publishing and Sharing became Certified & AT Protocol Integration. Its sharing half and the framework definitions moved to Impact Sharing & Storytelling, together with Marketing's pilot story, year-end deck, demo videos and explainer diagrams: 39 issues in all. Nine of those Marketing issues came out of v2.2.0 QA & Release, none of them in a phase milestone, and one came from Cosmo-Local. Its four emptied milestones were deleted.
+- Impact Publishing and Sharing became Certified & AT Protocol Integration. Its sharing half and the framework definitions moved to Impact Sharing & Storytelling, together with Marketing's pilot story, year-end deck, demo videos and explainer diagrams: this move brought 39 issues. Two more were placed there later, so on December 24 the project held 41 open issues. Nine of the Marketing issues in the move came out of v2.2.0 QA & Release, none of them in a phase milestone, and one came from Cosmo-Local. Its four emptied milestones were deleted.
 - Q1 Funding & Partner Delivery became Funder & Partner Outreach, still targeting March 31, 2027. Every open issue sits in one of its milestones: Target list, Outreach sent, Applications in, Agreements signed and California (parked). The Signed Funding Review milestone folded into Agreements signed.
 - Community Needs & Signals was renamed Garden Needs & Signals the same day; the earlier tables above keep the old name as history.
 - 33 issues that had no project now have one: 17 Marketing story and video issues, the v3 showcase issue MAR-59, and 15 more placed at the end of the pass. Six research questions stay without a project by decision.
@@ -185,11 +185,9 @@ Later on December 23 the maintainer set the 2027 structure in three question rou
 ## Open items for the maintainer
 
 - Confirm the draft closing notes the scheduled December 31 run posts on the six 2026 initiatives, after it records the register readings. Then close those initiatives, remove their links from projects, set the four 2027 initiatives Active, and close Season Two Cohort Onboarding & Support with its pilot support becoming a milestone in Funder & Partner Outreach.
-- Close Cosmo-Local Integration once its three pilot issues in review are verified, and place its other open issues then.
-- Set a target for Certified & AT Protocol Integration, and confirm whether its recorded start gate (after v2.2.0 and v3, with RESR-69 first) still holds now that it is a 2027 focus.
 - Turn on two-week cycles for Growth and Marketing in each team's Linear settings, starting Thursday 31 December to line up with Product. The connector cannot change team settings.
-- Sixteen proposed cycle placements from the December 23 re-sort were not applied; COM-52 has since closed. Place the other fifteen at the next cycle review, each in its team's next cycle: Product Cycle 18 for the five v2.2.0 phase 05 issues (PRD-1040, PRD-1615, PRD-1616, PRD-1774 and PRD-1775) and PRD-998; Research Cycle 9 for RESR-101 and RESR-105; Community Cycle 13 for COM-54, COM-56, COM-57, COM-58 and COM-60; and Growth's first cycle, once Growth has cycles, for GROW-39 and GROW-103.
-- Decide whether the January 31, 2027 dates that remain should also clear: the Accessible Participation initiative's target, the Agent Messaging pilot milestone's target, and the provisional pilot checkpoint still named on the Community Evidence Mesh card. Only the project's own target was cleared.
+- Place GROW-39 and GROW-103 in Growth's first cycle once Growth has cycles. They are the last two of the deferred placements from the December 23 re-sort.
+- Two January 31, 2027 dates remain, both on 2026 initiatives that close after December 31: the Accessible Participation initiative's target, and a January 31 Telegram pilot line in the Community Evidence Mesh card's checkpoint list. Clear them, or let them close with their initiatives.
 - Many older bodies link to the former `greenpill-dev-guild` workspace address. Whether those links redirect is unverified, so they were only fixed where a record was already being edited.
 - Rerun the PostHog rows in the three registers on December 31 and confirm the drafts.
 
@@ -211,6 +209,15 @@ Resolved on 22 December:
 - PRD-1768 and PRD-1759 are assigned to the maintainer and were started ahead of phase 05.
 - PRD-801 and PRD-806 are canceled, because their hackathon deadline passed in September. The feature work stays in Community Needs & Signals.
 - GROW-96 is canceled on the maintainer's decision; no Q4 report was sent.
+
+Resolved on 23 December, after the 2027 structure, in one question round:
+
+- Cosmo-Local Integration is Completed. Its three pilot issues in review (COM-28, COM-46 and COM-47) are Done. Its other open issues moved on: PRD-1736 and COM-54 to Promises and Rewards Flow, RESR-104 and COM-11 to the Audit scope and readiness milestone, and RESR-123 to Voucher contract hardening, both milestones in Protocol Refactor & Audit Readiness. The project links to no initiative, and the Strong Roots card records the closure. Research and Community joined the teams of Protocol Refactor & Audit Readiness, which now holds their issues.
+- Certified & AT Protocol Integration targets March 31, 2027. It starts once v2.2.0 is verified in production, without waiting for Green Goods v3, and RESR-69 stays the first step. A later line on its card still said no target was set; that line was corrected on December 24.
+- Thirteen of the fifteen deferred placements are applied. Product Cycle 18 holds the five v2.2.0 phase 05 issues (PRD-1040, PRD-1615, PRD-1616, PRD-1774 and PRD-1775) as Todo, and PRD-998, still In Progress. Research Cycle 9 holds RESR-101 and RESR-105, and Community Cycle 13 holds COM-54, COM-56, COM-57, COM-58 and COM-60.
+- The Agent Messaging milestone Pilot with Tech and Sun has no target date.
+- PRD-1759, PRD-1768 and PRD-1794 are Done, each with a closing note. PRD-1793, this hub's tracking issue, is Done too; review notes found after it closed are added to its checklist.
+- GROW-90 is Done: Green Goods was not selected for the mentorship. GROW-94 stays In Review, with the EPIC team's response and the follow-up sent recorded on it.
 
 ## Maintenance cadence
 
