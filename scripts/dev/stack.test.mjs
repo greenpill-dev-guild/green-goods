@@ -364,6 +364,7 @@ test("reuse is refused when the network or service worker switch differs", async
   const open = await request({ GREEN_GOODS_DEV_LAN: "true" });
   const pwa = await request({ VITE_ENABLE_SW_DEV: "true" });
 
+  assert.deepEqual(await request({ GREEN_GOODS_DEV_LAN: "TRUE" }), closed);
   assert.deepEqual(reuseMismatches(open, running(open)), []);
   assert.deepEqual(reuseMismatches(open, running(closed)), [
     "admin (GREEN_GOODS_DEV_LAN)",

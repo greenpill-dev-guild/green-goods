@@ -39,8 +39,9 @@ function envFlag(key) {
 }
 
 const viteEnableSwDev = envValue("VITE_ENABLE_SW_DEV", "false");
-// Named here so the launcher can compare it before reusing a running server.
-const devLan = String(envFlag("GREEN_GOODS_DEV_LAN"));
+// Named here so the launcher can compare it before reusing a running server. Only the exact value
+// opens the servers, as in the Vite configs.
+const devLan = String(envValue("GREEN_GOODS_DEV_LAN") === "true");
 const localAgentApiBaseUrl = "http://127.0.0.1:3005";
 const localIndexerUrl = "http://localhost:3006/v1/graphql";
 const hostedAgentApiBaseUrl = "https://agent.greengoods.app";

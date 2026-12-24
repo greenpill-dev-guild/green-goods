@@ -99,22 +99,25 @@ reach them until you choose one of these:
   Ctrl-C.
 - **Local network**, for layout and touch checks: start the stack with
   `GREEN_GOODS_DEV_LAN=true bun run dev`, then open `https://<your computer's IP>:3001` and accept
-  the certificate warning. With `DEVCONTAINER=true` or `SKIP_MKCERT=true` the servers have no
-  certificate, so open the `http://` address instead. Use this only on a network you trust. In a VM
-  or container, the host must also publish the ports.
+  the certificate warning. Use this only on a network you trust. In a VM or container, the host must
+  also publish the ports.
 
-Stop a running stack before you change either setting. The launcher refuses to reuse a server that
-was started with a different one.
+Both need the servers to run on HTTPS. With `SKIP_MKCERT=true`, `DEVCONTAINER=true` or `CI=true` they
+run on plain HTTP: the tunnel cannot connect to them, and the apps do not start on another device.
+
+Stop a running stack before you change `VITE_ENABLE_SW_DEV` or `GREEN_GOODS_DEV_LAN`. The launcher
+refuses to reuse a server that was started with a different value.
 
 Expect missing data on the phone. The default stack gives the browser `http://localhost:3006` for
 indexed data and `http://127.0.0.1:3005` for the Agent API, and on a phone both addresses mean the
-phone itself. Gardens and other indexed records do not load, and uploads fail. `bun run dev -- prod`
-uses the hosted indexer, but the hosted Agent accepts only listed web addresses, so uploads still
-fail.
+phone itself. Gardens and other indexed records do not load, and uploads fail. For indexed data, set
+`VITE_ENVIO_INDEXER_URL` to the hosted indexer and run `bun run dev -- prod`. Uploads still fail there,
+because the hosted Agent accepts only listed web addresses.
 
 Test passkeys in a browser on the computer that runs the stack, because the dev servers accept them
-only at `localhost`. `VITE_PASSKEY_RP_ID` can name a tunnel's hostname instead, but a passkey made
-there stops working when that address is gone, so never keep funds in its account.
+only at `localhost`. To try one through a tunnel, keep the tunnel running, stop the stack, and start it
+again with `VITE_PASSKEY_RP_ID` set to the tunnel's hostname. That passkey stops working when the
+address is gone, so never keep funds in its account.
 
 ## Verify and hand off
 
