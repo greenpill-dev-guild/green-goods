@@ -47,26 +47,64 @@ test("PWA-075 Your Work's Pending holds your own work, and To Review the queue y
   const app = await qa.openApp();
   await signInApp(app);
   await chooseQaGardenWhenAsked(app);
-  const needsAttention = await countIn(app.getByText(/\d+ submissions? to review/i).first());
-  const homeBadge = await countIn(
-    app.getByTestId("work-dashboard-button").locator("text=/\\d+/").first()
-  );
-  test.info().annotations.push({
-    type: "home counts",
-    description: `Needs Your Attention ${needsAttention}, Your Work badge ${homeBadge}`,
-  });
+  const needsAttention = app
+    .locator('[data-component="HomeNeedsYourAttention"]')
+    .getByText(/\d+ submissions? to review/i)
+    .first();
+  const homeBadge = app.getByTestId("work-dashboard-button").locator("text=/\\d+/").first();
 
   const sheet = await openYourWork(app);
   const toReviewTab = sheet.getByTestId("tab-toReview");
-  await expect(toReviewTab, "a steward's Your Work has a To Review tab").toBeVisible();
+  await expect(toReviewTab, "a steward's Your Work has a To Review tab").toBeVisible({
+    timeout: 30_000,
+  });
+  await toReviewTab.click();
+  // The list's rows, not the tab bar (whose To Review tab also says "To review").
+  const rows = sheet
+    .locator('button:not([data-testid^="tab-"]):not([role="tab"])')
+    .filter({ hasText: /to review/i });
+  await expect(
+    rows.first().or(sheet.getByText(/^Nothing to review/).first()),
+    "To Review has read its queue"
+  ).toBeVisible({ timeout: 45_000 });
+  // The tab and Home name no number until the whole queue is read, so each is compared once it is.
+  const settle = { timeout: 45_000 };
+  let tabCount = 0;
+  await expect
+    .poll(
+      async () => {
+        tabCount = await countIn(toReviewTab);
+        return (await rows.count()) - tabCount;
+      },
+      { message: "To Review lists each waiting item, marked To review", ...settle }
+    )
+    .toBe(0);
+  await expect
+    .poll(() => countIn(needsAttention), {
+      message: "Needs Your Attention matches To Review's count",
+      ...settle,
+    })
+    .toBe(tabCount);
 
   await sheet.getByTestId("tab-pending").click();
-  const pending = await listCount(sheet);
-  expect(pending, "Pending's count matches the Home badge").toBe(homeBadge);
+  let pending = 0;
+  await expect
+    .poll(
+      async () => {
+        pending = await listCount(sheet);
+        return pending - (await countIn(homeBadge));
+      },
+      { message: "Pending's count matches the Home badge", ...settle }
+    )
+    .toBe(0);
   await expect(
     sheet.getByText(/waiting for your review/i),
     "Pending never lists the queue waiting for your review"
   ).toHaveCount(0);
+  test.info().annotations.push({
+    type: "home counts",
+    description: `Needs Your Attention ${tabCount}, Your Work badge ${pending}`,
+  });
   if (pending === 0) {
     test.info().annotations.push({
       type: "precondition",
@@ -75,14 +113,7 @@ test("PWA-075 Your Work's Pending holds your own work, and To Review the queue y
     });
   }
 
-  const tabCount = await countIn(toReviewTab);
-  expect(tabCount, "To Review's count matches Needs Your Attention").toBe(needsAttention);
   await toReviewTab.click();
-  // The list's rows, not the tab bar (whose To Review tab also says "To review").
-  const rows = sheet
-    .locator('button:not([data-testid^="tab-"]):not([role="tab"])')
-    .filter({ hasText: /to review/i });
-  expect(await rows.count(), "To Review lists each waiting item, marked To review").toBe(tabCount);
   if (tabCount > 0) {
     await rows.first().click();
     await expect(app.getByRole("heading").first(), "a row opens its work detail").toBeVisible({
