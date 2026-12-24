@@ -444,6 +444,33 @@ describe("sending a set's creations", () => {
     expect(await store.getJobs({ userAddress: STEWARD })).toHaveLength(4);
   });
 
+  it.each([
+    "one by one",
+    "in one bundle",
+  ])("says a copy may exist when its send is on record without an answer, sent %s", async (how) => {
+    const { chain, store } = setUp();
+    const queue = createJobQueue(
+      createJobQueueDependencies({
+        store,
+        executors: {
+          execute: async () => ({ status: "waiting", reason: "awaiting-confirmation" }),
+        },
+      })
+    );
+    const result = await sendCreationCopies({
+      copies: setOf(2),
+      queue,
+      sender: wallet(chain, { bundles: how === "in one bundle" }),
+      owner: STEWARD,
+      chainId: 42161,
+    });
+
+    expect(result.map((row) => [row.status, row.status === "not-sent" && row.miss])).toEqual(
+      Array(2).fill(["not-sent", "failed"])
+    );
+    expect(await store.getJobs({ userAddress: STEWARD })).toHaveLength(2);
+  });
+
   it("asks a passkey once per copy while creations aren't listed for it", async () => {
     const { chain, queue } = setUp();
     const copies = setOf(3);

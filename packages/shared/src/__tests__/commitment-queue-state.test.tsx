@@ -448,9 +448,15 @@ describe("useCommitmentQueueState", () => {
         lastError,
         meta: { waitingReason: "awaiting-confirmation" },
       }),
+      // The text that version stored for a send that went out and was never answered.
+      creation({
+        id: "earlier-unread",
+        attempts: 1,
+        lastError: "transaction-confirmation-pending",
+      }),
     ]);
     const { result } = renderHookWithProviders(() => useCommitmentQueueState(VIEWER));
-    await waitFor(() => expect(result.current.pendingCreates).toHaveLength(5));
+    await waitFor(() => expect(result.current.pendingCreates).toHaveLength(6));
     const row = (jobId: string) => {
       const found = result.current.pendingCreates.find((entry) => entry.jobId === jobId);
       return [
@@ -471,6 +477,7 @@ describe("useCommitmentQueueState", () => {
     ]);
     expect(row("earlier-failed-try")).toEqual([false, true, true, failure]);
     expect(row("earlier-unanswered")).toEqual([false, true, true, undefined]);
+    expect(row("earlier-unread")).toEqual([false, true, true, undefined]);
   });
 
   it("holds Discard back from an act whose send is on record, and says it is confirming", async () => {

@@ -46,6 +46,7 @@ import {
   isCreation,
   sendCheckpointOf,
   waitsForExplicitSend,
+  withoutSubmission,
   writeSendCheckpoint,
 } from "./queue-policy";
 import {
@@ -68,7 +69,7 @@ export function waitingForRecordedSend(error: unknown): CommitmentQueueExecution
 export async function clearActSendRecord(job: Job, store: CommitmentExecutorStore): Promise<void> {
   forgetWorkBroadcast(job.id);
   writeSendCheckpoint(job, undefined);
-  const { waitingReason: _waitingReason, ...meta } = job.meta ?? {};
+  const { waitingReason: _waitingReason, ...meta } = withoutSubmission(job.meta);
   job.meta = { ...meta, waitingForDependency: false };
   await store.updateJob(job);
 }

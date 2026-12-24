@@ -24,7 +24,6 @@ import type { TransactionSender } from "../transactions/types";
 import type { StrandedCommitmentLookup } from "../work/stranded-intent";
 import {
   AwaitingWorkConfirmation,
-  forgetWorkBroadcast,
   reconcileWorkTransaction,
   retainedWorkBroadcastReference,
 } from "../work/work-confirmation";
@@ -38,13 +37,7 @@ import {
 } from "./commitment-send-record";
 import { jobQueueDB } from "./db";
 import { publishPendingEvidence } from "./evidence-publisher";
-import {
-  ActRefusedByChain,
-  hasRecordedSend,
-  isCreation,
-  sendCheckpointOf,
-  writeSendCheckpoint,
-} from "./queue-policy";
+import { ActRefusedByChain, hasRecordedSend, isCreation, sendCheckpointOf } from "./queue-policy";
 import { observeTransactionNonce } from "./send-guards";
 
 // These refusals depend on the submitted identity, the promise's fixed settings,
@@ -203,14 +196,24 @@ async function publishPendingCommitmentMetadata(
 }
 
 /**
- * Whether the transaction a creation sent ended without landing: it reverted, or another took the
- * nonce it used. A read that cannot say leaves it waiting.
+ * Whether what a creation sent ended without landing: its transaction reverted, or another took
+ * the nonce it used, or the wallet gave up on the bundle it was in. A read that cannot say leaves
+ * it waiting.
  */
-async function sentCreationEnded(job: Job, reads: CommitmentChainReads): Promise<boolean> {
+async function sentCreationEnded(
+  job: Job,
+  reads: CommitmentChainReads,
+  sender: TransactionSender
+): Promise<boolean> {
   if (!isCreation(job.kind)) return false;
   const sent = sendCheckpointOf(job);
   const hash = job.meta?.submittedTxHash ?? sent?.transactionHash;
-  if (typeof hash !== "string" || !isCanonicalTransactionHash(hash)) return false;
+  if (typeof hash !== "string" || !isCanonicalTransactionHash(hash)) {
+    const bundle = sent?.batchReference;
+    if (bundle?.kind !== "wallet-calls" || !sender.reconcileBatch) return false;
+    const outcome = await sender.reconcileBatch(bundle).catch(() => undefined);
+    return outcome?.neverIncluded === true;
+  }
   if (await reads.transactionReverted?.(hash)) return true;
   // A creation queued before its sends were recorded kept the nonce beside its hash.
   const used = sent?.transactionNonce;
@@ -242,13 +245,7 @@ export async function executeCommitmentQueueJob(
   // again, as one that ended so inside the wait always could; the chain is still asked for it
   // first, so a replacement that landed is recovered, not sent twice. One pending or unknown keeps
   // waiting.
-  if (await sentCreationEnded(job, chainReads)) {
-    const { submittedTxHash: _ended, submittedTxNonce: _nonce, ...meta } = job.meta ?? {};
-    job.meta = meta;
-    writeSendCheckpoint(job, undefined);
-    forgetWorkBroadcast(jobId);
-    await store.updateJob({ ...job });
-  }
+  if (await sentCreationEnded(job, chainReads, sender)) await clearActSendRecord(job, store);
   const sendOnRecord = hasRecordedSend(job) || Boolean(retainedWorkBroadcastReference(jobId));
   if (sendOnRecord && !isCreation(job.kind)) {
     return settleActSend(jobId, job, chainId, sender, store, chainReads, deps);

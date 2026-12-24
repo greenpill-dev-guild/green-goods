@@ -116,6 +116,12 @@ export function admissionMeta(kind: string): Record<string, unknown> {
   return isCreation(kind) ? { recordsSends: true } : {};
 }
 
+/** A creation's meta without the transaction it was submitted with, once that can never land. */
+export function withoutSubmission(meta: Job["meta"]): Record<string, unknown> {
+  const { submittedTxHash: _hash, submittedTxNonce: _nonce, ...rest } = meta ?? {};
+  return rest;
+}
+
 /**
  * Whether a creation was queued before its sends were recorded. Having no record proves nothing
  * about one of these: an earlier version may have sent it and lost the answer.

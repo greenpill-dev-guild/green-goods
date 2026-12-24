@@ -250,11 +250,18 @@ function explainFailedSend(lastError?: string): FailedSendReason | undefined {
 }
 
 /**
+ * What an earlier version stored for a creation that went out and was never answered. A phone
+ * keeps that text across App updates, and it is all such a job has to say so.
+ */
+const EARLIER_UNANSWERED_SEND = "transaction-confirmation-pending";
+
+/**
  * Why a creation still on this phone did not go. One that waits for the chain has not failed,
  * whatever an earlier try left behind, and one whose lost send never landed reads as not sent.
  */
 function explainUnsentCreation(job: Job): FailedSendReason | undefined {
   if (job.meta?.waitingReason === "awaiting-confirmation") return undefined;
+  if (mayHaveUnrecordedSend(job) && job.lastError === EARLIER_UNANSWERED_SEND) return undefined;
   if (job.meta?.waitingReason === "send-intent-expired")
     return { messageId: "app.pool.queued.notSentNote" };
   return explainFailedSend(job.lastError);

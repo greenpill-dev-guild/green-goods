@@ -49,6 +49,7 @@ import { WorkSendCancelledError } from "../../modules/work/send-outcome";
 import { StrandedSendReopened } from "../../modules/work/stranded-intent";
 import { PendingHeicConversionError } from "../../modules/work/work-attachments";
 import { AwaitingWorkConfirmation } from "../../modules/work/work-confirmation";
+import type { BatchReference } from "../../modules/transactions/batch-types";
 import {
   type AtomicBatchOptions,
   type ContractCall,
@@ -803,16 +804,20 @@ describe("commitment queue executor", () => {
     expect(await settle(earlier)).toEqual(
       again ? resent : { status: "waiting", reason: "pending-first-send" }
     );
-    expect(earlier.meta).toEqual(again ? {} : { submittedTxHash: HASH, submittedTxNonce: 7 });
+    expect(earlier.meta).toEqual(
+      again ? { waitingForDependency: false } : { submittedTxHash: HASH, submittedTxNonce: 7 }
+    );
 
     const recorded = job("commitment", onRecord({ transactionNonce: { hash: HASH, nonce: 7 } }), {
       id: `recorded-${_case}`,
-      meta: { submittedTxHash: HASH },
+      meta: { submittedTxHash: HASH, waitingReason: "awaiting-confirmation" },
     });
     expect(await settle(recorded)).toEqual(
       again ? resent : { status: "waiting", reason: "awaiting-confirmation" }
     );
     expect(sendCheckpointOf(recorded)?.transactionHash).toBe(again ? MOCK_TX_HASH : HASH);
+    // The wait belonged to the send that ended: if the next one fails, the row says so.
+    if (again) expect(recorded.meta?.waitingReason).toBeUndefined();
   });
 
   it.each([
@@ -862,9 +867,22 @@ describe("commitment queue executor", () => {
     expect(isDiscardableJob(left)).toBe(false);
   });
 
-  it("never settles a creation in a wallet's bundle by its absence", async () => {
+  it.each([
     // The wallet's own id may stand for a Safe's proposal, which its owners can sign days later.
+    ["is only absent from the chain", undefined, false],
+    ["was given up on by the wallet", true, true],
+  ] as const)("sends a creation in a wallet's bundle again only when it %s", async (_case, neverIncluded, again) => {
     const settleStrandedIntent = vi.fn();
+    const sender = {
+      ...createMockTransactionSender({ authMode: "wallet" }),
+      reconcileBatch: vi.fn(async (reference: BatchReference) => ({
+        status: "unresolved" as const,
+        reference,
+        receipts: [],
+        sponsored: false,
+        ...(neverIncluded ? { neverIncluded } : {}),
+      })),
+    };
     const bundled = job(
       "commitment",
       onRecord({
@@ -872,24 +890,32 @@ describe("commitment queue executor", () => {
         transactionHash: undefined,
         batchReference: { kind: "wallet-calls", id: "0x1", account: USER, chainId: 42161 },
       }),
-      { id: "wallet-bundle" }
+      { id: `wallet-bundle-${again}` }
     );
 
     await expect(
-      executeCommitmentQueueJob(bundled.id, bundled, 42161, createMockTransactionSender(), {
+      executeCommitmentQueueJob(bundled.id, bundled, 42161, sender, {
         demoActive: () => false,
         reads: reads(chainClock()),
         store: store(),
         settleStrandedIntent,
       })
-    ).resolves.toEqual({ status: "waiting", reason: "awaiting-confirmation" });
+    ).resolves.toEqual(
+      again
+        ? { status: "submitted", txHash: MOCK_TX_HASH }
+        : { status: "waiting", reason: "awaiting-confirmation" }
+    );
+    expect(sender.sendContractCall).toHaveBeenCalledTimes(again ? 1 : 0);
     expect(settleStrandedIntent).not.toHaveBeenCalled();
   });
 
   it("lets a recorded creation go once the chain holds another promise under its key", async () => {
     // Nothing it sends can land now, and a record left standing would have it fail again on
     // every pass.
-    const taken = job("commitment", onRecord({}), { id: "key-taken" });
+    const taken = job("commitment", onRecord({}), {
+      id: "key-taken",
+      meta: { submittedTxHash: HASH, submittedTxNonce: 7 },
+    });
 
     await expect(
       executeCommitmentQueueJob(taken.id, taken, 42161, createMockTransactionSender(), {
@@ -905,6 +931,7 @@ describe("commitment queue executor", () => {
       })
     ).resolves.toMatchObject({ status: "identity-conflict" });
     expect(hasRecordedSend(taken)).toBe(false);
+    expect(isDiscardableJob(taken)).toBe(true);
   });
 
   it("never publishes the words of a promise composed offline that the chain can no longer keep", async () => {
