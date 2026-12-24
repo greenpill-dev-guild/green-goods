@@ -82,20 +82,25 @@ export function sayEvidenceWait(
 }
 
 /**
- * Whether the chat has already been told what this report waits for, by the reminder or STATUS. A
- * reminder dropped before it was sent told nobody.
+ * What became of telling the chat what this report waits for, by the reminder or STATUS: `told` once
+ * a message has gone out or been given up on, `sending` while one is still on its way. A reminder
+ * dropped before it was sent told nobody.
  */
-function alreadyTold(core: ReportingCore, draft: DraftRecord): boolean {
-  return (
-    core.db
-      .query(
-        `SELECT 1 FROM delivery_outbox o JOIN work_drafts d ON d.id = $draft
-         WHERE o.conversation_id = d.conversation_id AND o.reply_kind IN ($reminder, $status)
-           AND o.state <> 'suppressed'
-           AND o.created_at >= d.created_at LIMIT 1`
-      )
-      .get({ draft: draft.id, reminder: REMINDER, status: STATUS_ANSWER }) !== null
-  );
+function telling(core: ReportingCore, draft: DraftRecord): "told" | "sending" | null {
+  const { told, sending } = core.db
+    .query(
+      `SELECT MAX(o.state NOT IN ('pending','retry_wait','dispatching')) AS told,
+              MAX(o.state IN ('pending','retry_wait','dispatching')) AS sending
+       FROM delivery_outbox o JOIN work_drafts d ON d.id = $draft
+       WHERE o.conversation_id = d.conversation_id AND o.reply_kind IN ($reminder, $status)
+         AND o.state <> 'suppressed' AND o.created_at >= d.created_at`
+    )
+    .get({ draft: draft.id, reminder: REMINDER, status: STATUS_ANSWER }) as {
+    told: number | null;
+    sending: number | null;
+  };
+  if (told === 1) return "told";
+  return sending === 1 ? "sending" : null;
 }
 
 /** When the chat last sent anything, and whether something it sent is still to be read. */
@@ -122,18 +127,21 @@ function reportOf(core: ReportingCore, draftId: string): DraftRecord | null {
  * Runs when a wait for a photo is up, and reads everything again before it speaks. A message since
  * then moves the wait on. A photo that arrived but is not read yet, or replies being paused, look
  * again later: the chat is never told that what it sent has not come, nor reminded of a question
- * it has not been sent.
+ * it has not been sent. Having spoken, it looks again until the reminder has gone out: one the
+ * outbox dropped, because the chat wrote first, starts the wait over from that message.
  */
 export function remindEvidence(core: ReportingCore, job: ClaimedJob): JobOutcome {
   return inTransaction(core.db, (): JobOutcome => {
     const draft = reportOf(core, job.subjectId);
     const now = core.clock.now();
-    if (!draft || lifecycleState(draft) !== "collecting" || alreadyTold(core, draft))
-      return { status: "done" };
+    if (!draft || lifecycleState(draft) !== "collecting") return { status: "done" };
+    const told = telling(core, draft);
+    if (told === "told") return { status: "done" };
     const heard = lastHeard(core, draft.conversationId);
     if (heard.at + REMIND_AFTER_MS > now) {
       watchUntil(core, draft.id, heard.at + REMIND_AFTER_MS);
     } else if (
+      told === "sending" ||
       heard.unread ||
       filesInProgress(core, draft.id) ||
       !readControl(core, "outbound_messages").enabled
@@ -145,7 +153,7 @@ export function remindEvidence(core: ReportingCore, job: ClaimedJob): JobOutcome
         conversationId: draft.conversationId,
         dedupePrefix: `evidence-wait:${job.id}`,
       });
-      if (writer) sayEvidenceWait(writer, draft);
+      if (writer && sayEvidenceWait(writer, draft)) watchEvidenceWait(core, draft.id);
     }
     return { status: "done" };
   });

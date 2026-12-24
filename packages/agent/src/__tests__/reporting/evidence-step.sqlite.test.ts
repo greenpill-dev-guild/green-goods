@@ -253,6 +253,18 @@ describe("the wait for the photo", () => {
     expect(await after(60_000)).toEqual([REMINDER]);
   });
 
+  it("sends one reminder however long its delivery takes", async () => {
+    await untilPhotoQuestion();
+    harness.transport.script = [
+      { status: "retryable", errorCode: "network", retryAfterMs: 3 * WAIT },
+    ];
+    expect(await after(WAIT)).toEqual([]);
+    expect(await after(WAIT)).toEqual([]);
+    expect(await after(WAIT)).toEqual([]);
+    expect(await after(WAIT)).toEqual([REMINDER]);
+    expect(await after(WAIT)).toEqual([]);
+  });
+
   it("drops a reminder still waiting to be sent once the photo is in", async () => {
     await untilReminderWaits();
     const before = harness.transport.sent.length;
@@ -279,6 +291,15 @@ describe("the wait for the photo", () => {
     );
     expect(await after(WAIT)).toEqual([REMINDER]);
     expect(await after(WAIT)).toEqual([]);
+  });
+
+  it("starts the wait over when a message that asks nothing again drops the reminder", async () => {
+    await untilReminderWaits();
+    await harness.say(ADA, "HELP");
+    expect(await after(WAIT - 1)).toEqual([]);
+    expect(await after(1)).toEqual([REMINDER]);
+    expect(await after(WAIT)).toEqual([]);
+    expect(await after(24 * 60 * 60 * 1000)).toEqual([]);
   });
 
   it("still delivers a STATUS answer whose first send failed", async () => {
