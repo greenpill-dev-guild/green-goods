@@ -16,9 +16,9 @@ One engineering lead owns one fix at a time, and under the [single-person releas
 
 - [x] Identify the release boundary, existing issues, checked-in tests, outstanding evidence and approvers in [the spec](spec.md).
 - [x] Make Sentry retirement mandatory. Permit an upgrade when its user benefit and safe execution are demonstrated.
-- [ ] At kickoff, record the start date, named responders, approved test scope, devices, versions and any scope trade. Keep the hub in backlog until implementation is accepted. Recorded on 22 and 23 December except the devices and versions, which wait on the phones.
+- [ ] At kickoff, record the start date, named responders, approved test scope, devices, versions and any scope trade. Keep the hub in backlog until implementation is accepted. Recorded on 22 and 23 December except the devices and versions, which wait on the phones, and the test scope, which waits on the lead's admit-or-hold for the 13 features merged after planning.
 - [x] Single-person release, the lead's decision of 23 December 2026. The maintainer is engineering lead, release lead and the only QA, with no backup, no independent steward and no independent retest. [Single-person release](#single-person-release) adapts each check that named a second person and says what proof it gives up. Working days are every weekday except 25 December and 1 January.
-- [x] Calendar, cut and test setup, the lead's decisions of 23 December 2026. Day 6 keeps usability work, the first QA pass runs on day 7 and the retest on day 8, so the cut moves to day 9, Tuesday 5 January 2027, and the watch to days 10 and 11. The cut and watch arrangement in [single-person release](#single-person-release) is approved. Accounts A and B and the steward account are approved. The second garden is skipped, so the cases that need it wait until after the cut ([deferred two-garden cases](#deferred-two-garden-cases)).
+- [x] Calendar, cut and test setup, the lead's decisions of 23 December 2026. Day 6 keeps usability work, the first QA pass runs on day 7 and the retest on day 8, so the cut moves to day 9, Tuesday 5 January 2027, and the watch to days 10 and 11. The cut and watch arrangement in [single-person release](#single-person-release) is approved. Accounts A and B and the steward account are approved. The second garden is skipped, so the Membership walk and PWA-147 wait until after the cut ([deferred two-garden cases](#deferred-two-garden-cases)).
 - [ ] For each behavior change reproduce the failure first. Record the failing check, minimal correction and passing rerun in the owning lane handoff on activation. Use `node scripts/harness/plan-hub.mjs record-tdd` for implementation lanes. Explain any proof limit and alternative in the handoff and status. Update the acceptance table last.
 
 ## Release board
@@ -62,7 +62,7 @@ Start from the deployed App, Hub, Agent and QA versions. Reserve real phones, tw
 
 - Account A is the profile's gardener identity. Account B, for the A to B to A walk on one phone, is the profile's evaluator identity. Steward decisions use the profile's steward identity.
 - Garden 1 is the profile's designated QA garden.
-- No second garden. The QA identities hold roles in one garden only (`tests/production-qa/app-home-notifications.spec.ts`), so the multi-garden check in `tests/production-qa/hub-shell.spec.ts` stays Blocked. The lead chose not to create one on beta; the cases that need it wait until after the cut ([deferred two-garden cases](#deferred-two-garden-cases)).
+- No second garden. The QA identities hold roles in one garden only (`tests/production-qa/app-home-notifications.spec.ts`), so the multi-garden check in `tests/production-qa/hub-shell.spec.ts` stays Blocked. The lead chose not to create one on beta; the Membership walk and PWA-147 wait until after the cut ([deferred two-garden cases](#deferred-two-garden-cases)).
 
 **Candidate range.** v2.1.3 and `main` are `dddcf3352`. At `develop` `a7fe8baf5` the range holds 349 commits, 70 merges into `develop` and 609 changed files, up from 429 at planning. Thirteen merges since the plan was written on 18 December add features outside stabilization: the quick-log template (#2135), Hub promise and payout polish (#2134), Agent welcome emails (#2128, #2130, #2133), sending G$ to one's own wallet (#2122), paid G$ rewards in the Hub (#2117), and ontology and AT Protocol records (#2109, #2114 to #2116, #2118, #2121). They are already in the range, so the lead decides for each whether the first QA pass covers it or the release holds it. From 22 December, `develop` takes only stabilization fixes for v2.2.0 until the lead records a scope trade.
 
@@ -90,7 +90,7 @@ Start from the deployed App, Hub, Agent and QA versions. Reserve real phones, tw
 | Agent, website and help | 15 | 11 | 9 | 3 | 6 |
 | Total | 48 | 19 | 17 | 17 | 18 |
 
-The 18 cases with neither are the 12 installed-phone cases and the six Agent cases, which have only the local controlled rehearsal. With the four [deferred two-garden cases](#deferred-two-garden-cases) out, 44 cases are required for this release: 39 P0 and 5 P1, 19 production-only, 16 with a read-only spec, 14 with a guarded-write spec and 18 with neither. ADM-084 also has a lane C payout review spec, `payout-reviews.lane-c.ts`. A spec counts here when a test in `tests/production-qa/` names the case, so a thin spec can still leave most of a case to a person: the DOCS-018 check reads only labels and images, and DOCS-016's steps need a signed-in device.
+The 18 cases with neither are the 12 installed-phone cases and the six Agent cases, which have only the local controlled rehearsal. With the four [deferred two-garden cases](#deferred-two-garden-cases) out, 44 cases are required for this release: 39 P0 and 5 P1, 19 production-only and 25 run on beta first, 16 with a read-only spec, 14 with a guarded-write spec and 18 with neither. ADM-084 also has a lane C payout review spec, `payout-reviews.lane-c.ts`. A spec counts here when a test in `tests/production-qa/` names the case, so a thin spec can still leave most of a case to a person: the DOCS-018 check reads only labels and images, and DOCS-016's steps need a signed-in device.
 
 **QA results baseline.** Not read yet. `bun run qa status` needs the QA store's read token from the primary checkout's root env file, which agent sessions cannot read. Next action: the lead runs `bun run qa status` there, which prints only case IDs and aggregate counts, and shares the output. Until then a failed sign-in cannot be told apart from a runner or fixture failure in the stored results.
 
@@ -131,18 +131,18 @@ The lead decided on 23 December that the maintainer runs v2.2.0 alone: engineeri
 
 ### Deferred two-garden cases
 
-On 23 December the lead decided not to create a second test garden, so none is created on beta. The cases below need one. They wait until after the cut, do not hold v2.2.0, and the release claims nothing for them.
+On 23 December the lead decided not to create a second test garden, so none is created on beta. The four cases below wait until after the cut, do not hold v2.2.0, and the release claims nothing for them.
 
-| Case | Why it needs a second garden |
+| Case | Why it waits |
 |---|---|
-| PWA-051, PWA-161 and PWA-053, the Membership walk | [The walk](eval.md#walks-and-failure-injection) asks for two gardens. In garden 1 alone, the guarded specs (`garden-membership.writes.ts` and `garden-requests.writes.ts` in `tests/production-qa/`) first have the steward take the gardener's role and, for PWA-051, open joining, then put both back, which changes the garden every other walk uses. |
-| PWA-147 | Its chooser and explicit switch need an account in two gardens. The QA accounts hold roles in one garden, so `tests/production-qa/app.spec.ts` stops Blocked there. Its no-garden and one-garden steps still run, but the case cannot pass. |
+| PWA-051, PWA-161 and PWA-053, the Membership walk | [The walk](eval.md#walks-and-failure-injection) asks for two gardens. The catalog cases themselves need only a nonmember and an open or a closed garden, and the guarded specs (`garden-membership.writes.ts` and `garden-requests.writes.ts` in `tests/production-qa/`) run them in garden 1 alone. To do that the steward first takes the gardener's role and, for PWA-051, opens joining, then puts both back, and PWA-051's join raises garden 1's member count for good. The lead has not approved those writes for this release. |
+| PWA-147 | Its chooser and explicit switch need an account in two gardens. The QA accounts hold roles in one garden, so `tests/production-qa/app.spec.ts` stops Blocked there. Its no-garden and one-garden steps still run, but the case cannot pass without a second garden. |
 
 **What this leaves out of v2.2.0.** All four cases are P0. The release has no evidence that a nonmember joins an open garden and keeps membership after a reload (PWA-051), that a request with an introduction to a closed garden reaches the steward with the same name and note and can be withdrawn (PWA-161), that a steward welcomes one request and declines another with a reason (PWA-053), or that an account in several gardens chooses and switches its active garden while visits stay separate (PWA-147). Any change to joining or garden switching in the candidate range ships without these checks.
 
-**What still runs.** Phase 02's join, AC-03 and DOCS-014 need an account outside the garden it joins, not a second garden. The account registered in phase 02 is outside garden 1, so they stay in this release. That join is one path through the journey and does not pass the deferred cases.
+**What still runs.** Garden 1 is normally closed to joining. The account registered in phase 02 is outside it, so it asks to join and the steward account welcomes it: that is how phase 02 and AC-03 reach a garden, and AC-03 times the wait for the welcome apart from active interaction. Like PWA-051's join, the welcome raises garden 1's member count for good. One request and welcome is evidence for the journey, not a pass for PWA-161 or PWA-053, which also need the introduction read back, a withdrawal, a second request and a decline with a reason. Phase 02's open join needs garden 1 opened first, so it waits with PWA-051. DOCS-014 is unaffected: as the QA gardener it opens the join sheets of other existing gardens without sending.
 
-**Bringing them back.** After the cut they run with a second garden. They can also run before it in garden 1 alone, through the guarded specs above, if the lead approves those role and joining writes and runs them when no other walk needs garden 1.
+**Bringing them back.** After the day 11 production decision the lead runs all four with a second garden. [PRD-1653](https://linear.app/green-goods/issue/PRD-1653) holds the membership writes and [PRD-1652](https://linear.app/green-goods/issue/PRD-1652) holds PWA-147's read-only check. The three membership cases can also run before the cut in garden 1 alone, through the guarded specs above, if the lead approves their role and joining writes and runs them when no other walk needs garden 1. PWA-147 has no such route.
 
 ## 02 · Sign-in and account recovery
 
@@ -153,7 +153,7 @@ Use the accounts, installed builds and authentication diagnostic from phase 01.
 - **Urgent** [PRD-1740](https://linear.app/green-goods/issue/PRD-1740)
 
 - [ ] Compare clean install and update from the prior version on iOS and Android. Exercise email, existing and new passkeys, wallet handoff, cancel and retry. Compare the real experience with the automated wallet picker.
-- [ ] Register, join an open garden and handle a request to join. Check the active garden and membership after restart. Sign out and recover the original account.
+- [ ] Register, ask to join garden 1 and welcome the request from the steward account. The open join waits with PWA-051 ([deferred two-garden cases](#deferred-two-garden-cases)). Check the active garden and membership after restart. Sign out and recover the original account.
 - [ ] Test account A to B to A on one phone. Preserve a pending item for the offline checks. Record the result of a declined signature separately from a failed connection.
 
 **Exit.** A new member reaches their garden. Returning members retain the correct identity and memberships. Cancel and retry work. No mixed session or unresponsive sign-in remains. Reproduce the installed Android wallet return and legacy passkey recovery on real devices.

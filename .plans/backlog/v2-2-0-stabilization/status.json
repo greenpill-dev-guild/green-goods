@@ -10,7 +10,7 @@
     "overall_status": "backlog",
     "priority": "p0",
     "created_at": "2026-12-18T09:10:19Z",
-    "updated_at": "2026-12-24T02:20:00Z"
+    "updated_at": "2026-12-24T02:10:00Z"
   },
   "links": {
     "brief": "brief.md",
@@ -191,7 +191,7 @@
       "note": "Lead's kickoff answers: single-person release (lead, release lead and only QA; no backup, no independent steward, no independent retest), phones pending, working days are weekdays except 25 December and 1 January with the cut on 4 January 2027. Adapted checks, test accounts and gardens, and the cut and watch are proposals for the lead in plan.todo.md."
     },
     {
-      "at": "2026-12-24T02:20:00Z",
+      "at": "2026-12-24T02:10:00Z",
       "actor": "claude",
       "lane": "system",
       "status": "scope_decision",
