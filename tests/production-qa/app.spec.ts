@@ -12,6 +12,8 @@ import {
   chooseQaGardenWhenAsked,
   expect,
   identityAddress,
+  logWorkOnItsOwn,
+  openWorkActions,
   profile,
   signInApp,
   skipTermsWhenAsked,
@@ -206,7 +208,7 @@ async function storedActiveGarden(app: Page): Promise<string | null> {
 
 /** Which of its garden states Home settles in: no garden, the chooser, or a garden's journal. */
 async function homeState(app: Page): Promise<"none" | "choose" | "ready"> {
-  const none = app.getByText("Find Your Garden", { exact: true });
+  const none = app.getByRole("heading", { name: "Gardens to Join", exact: true });
   const choose = app.getByRole("heading", { level: 1, name: "Choose a Garden" });
   const chip = gardenChip(app);
   await expect(none.or(choose).or(chip).first(), "Home settles in a garden state").toBeVisible({
@@ -264,7 +266,8 @@ test.describe("no garden", () => {
     await signInApp(app);
     expect(await homeState(app), "an account in no garden sees the no-garden state").toBe("none");
     await expect(
-      app.getByText("Join a garden to submit work and follow what happens there.")
+      app.getByRole("region", { name: "Gardens to Join" }).locator("button.gg-item-row").first(),
+      "Home lists gardens to visit"
     ).toBeVisible();
     await app.getByRole("button", { name: "Explore Gardens" }).click();
     await visitAnotherGarden(app, null);
@@ -416,7 +419,8 @@ async function fillDraft(app: Page, note: string, withPhoto: boolean): Promise<s
     await app.getByRole("button", { name: "Start Gardening", exact: true }).click();
   } else {
     garden = (await currentGarden.innerText()).replace(/^Logging work in\s+/i, "").trim();
-    await app.getByRole("option", { name: ACTION }).first().click({ timeout: 45_000 });
+    await openWorkActions(app);
+    await app.getByRole("option", { name: ACTION }).first().click();
   }
   if (withPhoto) {
     await app.locator("#work-media-upload").setInputFiles(testPhoto());
@@ -521,6 +525,7 @@ test.describe("drafts", () => {
       app
         .getByRole("option", { name: ACTION })
         .first()
+        .or(logWorkOnItsOwn(app))
         .or(app.getByRole("button", { name: "Start Gardening", exact: true, disabled: true })),
       "Start Fresh opens an empty wizard at its first step"
     ).toBeVisible({ timeout: 30_000 });
@@ -841,11 +846,12 @@ for (const identity of ["gardener", "steward"] as const) {
         await scope.selectOption(kind);
         await period.selectOption("day");
         await expect(cards.first().or(empty)).toBeVisible({ timeout: 45000 });
-        const day = await cards.allInnerTexts();
+        // The App leaves cards out of view undrawn, so their text is read from the page, not the screen.
+        const day = await cards.allTextContents();
         sawEmpty ||= await empty.isVisible();
         await period.selectOption("year");
         await expect(cards.first().or(empty)).toBeVisible({ timeout: 45000 });
-        const year = await cards.allInnerTexts();
+        const year = await cards.allTextContents();
         expect(day.every((t) => year.includes(t))).toBe(true);
         if (await empty.isVisible()) {
           sawEmpty = true;
@@ -865,6 +871,7 @@ for (const identity of ["gardener", "steward"] as const) {
           kind === "myWorkReviewed" ? "Your work was reviewed" : "Reviewed by you";
         const decisionLabel = new RegExp("(Approved|Rejected)\\s*" + contextLabel);
         for (const card of await cards.all()) {
+          await card.scrollIntoViewIfNeeded();
           await expect(card).toContainText(decisionLabel, { useInnerText: true });
         }
         const isApproved = decisionLabel.exec(await cards.first().innerText())?.[1] === "Approved";
@@ -1037,8 +1044,7 @@ test.describe("desktop keyboard", () => {
     const chooser = app
       .getByRole("listbox")
       .filter({ has: app.getByRole("option", { name: ACTION }) });
-    const noActions = app.getByText("No active actions at this time.", { exact: true });
-    await expect(app.getByRole("option").first().or(noActions)).toBeVisible({ timeout: 45000 });
+    await openWorkActions(app);
     if (!(await chooser.count()))
       blocked(
         "Needs the Learning Reflection action open to the gardener for a keyboard-only submission draft."

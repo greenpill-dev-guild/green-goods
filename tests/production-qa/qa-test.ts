@@ -709,6 +709,26 @@ export async function chooseQaGardenWhenAsked(app: Page): Promise<void> {
   await expect(launcher, "choosing a garden opens Home").toBeVisible({ timeout: 45_000 });
 }
 
+/** The row that starts Work with no promise, which leads to the garden's actions. */
+export function logWorkOnItsOwn(app: Page): Locator {
+  return app.getByRole("button", { name: /^Log Work on Its Own\b/ });
+}
+
+/**
+ * Submit Work first asks a member with promises in progress which promise the Work is for. A case
+ * about Work on its own takes that row to reach the actions; a member with no promise is there already.
+ */
+export async function openWorkActions(app: Page): Promise<void> {
+  const onItsOwn = logWorkOnItsOwn(app);
+  const actions = app
+    .getByRole("option")
+    .first()
+    .or(app.getByText("No active actions at this time.", { exact: true }));
+  await expect(actions.or(onItsOwn).first(), "Start settles").toBeVisible({ timeout: 45_000 });
+  if (await onItsOwn.isVisible()) await onItsOwn.click();
+  await expect(actions, "the garden's actions").toBeVisible({ timeout: 45_000 });
+}
+
 /**
  * Reown's wallet modal, which the App and the Hub open for a wallet sign-in. Reown writes its title
  * with two spaces ("Connect  Wallet"), and a text pattern sees both.
