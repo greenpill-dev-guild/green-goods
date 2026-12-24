@@ -319,6 +319,9 @@ export function openSeedCycles(model: OpenSeedCycles, now: bigint): OpenSeedCycl
   };
 }
 
+/** An answer some of which exists keeps what it was sent with, so no default reaches it. */
+export const NO_LATE_DEFAULTS: Partial<CommitmentComposerValues> = {};
+
 /**
  * The seeding console's cycle selector: the one season, then the campaigns
  * beside it, then cycle-less last.

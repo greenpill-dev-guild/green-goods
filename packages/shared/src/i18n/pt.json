@@ -5638,7 +5638,7 @@
   "hub.garden.pool.seed.kind.serviceHint": "Provas do apoio ou serviço realizado",
   "hub.garden.pool.seed.noPoolOrViewer": "Entre e escolha um jardim com fundo comum antes de semear.",
   "hub.garden.pool.seed.note": "Nota",
-  "hub.garden.pool.seed.noOpenCycle": "Nenhuma temporada ou campanha está aberta, então as novas promessas funcionam por conta própria. Para vinculá-las a uma, inicie ou abra uma primeiro.",
+  "hub.garden.pool.seed.noOpenCycle": "Nenhuma temporada ou campanha está aberta, então as novas promessas funcionam por conta própria.",
   "hub.garden.pool.seed.poolNotOpen": "O fundo comum não está aberto, então ainda não dá para semear nada nele.",
   "hub.garden.pool.seed.protocolFallback": "Permitir que a equipe Green Goods confirme se ninguém local for elegível",
   "hub.garden.pool.seed.protocolFallbackHint": "Ativado para este piloto. Só pode ser usado enquanto ninguém local puder confirmar, sempre com um motivo registrado; todos os colaboradores continuam excluídos.",

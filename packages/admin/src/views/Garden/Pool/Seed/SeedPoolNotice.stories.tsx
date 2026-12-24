@@ -53,7 +53,7 @@ export const CampaignOpen: Story = {
   tags: ["storybook-ci"],
   args: { openCycles: { season: null, campaigns: [campaign] } },
   play: async ({ canvasElement }) => {
-    await expect(within(canvasElement).queryByRole("alert")).toBeNull();
+    await expect(within(canvasElement).queryByRole("status")).toBeNull();
     await expect(within(canvasElement).queryByText(/No season or campaign/)).toBeNull();
   },
 };

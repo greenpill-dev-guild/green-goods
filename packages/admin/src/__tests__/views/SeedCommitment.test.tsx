@@ -1049,18 +1049,43 @@ describe("SeedCommitmentDialog", () => {
       expect(noOpenCycle()).not.toBeInTheDocument();
     });
 
-    it("lets go of a campaign the steward picked when it ends while the wizard is open", async () => {
+    it("drops a picked campaign that ends to no cycle, never into a season nobody chose", async () => {
       const { settleQueries } = renderMounted();
       fireEvent.change(cycleSelect(), { target: { value: "13" } });
 
-      mocks.console = consoleFor("GARDEN", [cycle(), cycle({ ...CAMPAIGN, ...ENDED })]);
+      const ended = [cycle({ ...CAMPAIGN, ...ENDED })];
+      mocks.console = consoleFor("GARDEN", [cycle(), ...ended]);
       settleQueries();
+      await waitFor(() => expect(cycleSelect().value).toBe("0"));
 
-      await waitFor(() => expect(cycleSelect().value).toBe("12"));
+      // The season read again is a late default, and a late default never replaces an answer.
+      mocks.console = consoleFor("GARDEN", [cycle(), ...ended]);
+      settleQueries();
       await toReview();
       create();
       await waitFor(() => expect(mocks.built).toHaveLength(1));
-      expect(mocks.built[0]).toMatchObject({ cycleId: 12n });
+      expect(mocks.built[0]).toMatchObject({ cycleId: 0n });
+    });
+
+    it("moves an untouched choice to the season that takes over", async () => {
+      const { settleQueries } = renderMounted();
+      expect(cycleSelect().value).toBe("12");
+
+      mocks.console = consoleFor("GARDEN", [cycle({ cycleId: 14n })]);
+      settleQueries();
+      await waitFor(() => expect(cycleSelect().value).toBe("14"));
+    });
+
+    it("still names the season of a promise already created when that season ends", async () => {
+      const { settleQueries } = renderMounted();
+      await toReview();
+      create();
+      await waitFor(() => expect(mocks.built).toHaveLength(1));
+      expect(screen.getByTestId("seed-review")).toHaveTextContent(/season of first rains/i);
+
+      mocks.console = consoleFor("GARDEN", [cycle(ENDED)]);
+      settleQueries();
+      expect(screen.getByTestId("seed-review")).toHaveTextContent(/season of first rains/i);
     });
   });
 });

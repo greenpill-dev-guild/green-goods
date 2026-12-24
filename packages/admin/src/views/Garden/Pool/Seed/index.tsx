@@ -48,6 +48,7 @@ import {
   buildSeedStepConfigs,
   closedSeedActionMessage,
   closedSeedActions,
+  NO_LATE_DEFAULTS,
   openSeedCycles,
   type SeedFieldError,
   seedBlockedReason,
@@ -240,25 +241,26 @@ export function SeedCommitmentDialog({
     form,
     open,
     sessionKey: `${chainId}:${garden}:${fromCommitmentId ?? "new"}`,
-    initial,
+    initial: tray.currentLocked ? NO_LATE_DEFAULTS : initial,
     onRestart: restart,
   });
-
+  // Such an answer still names its season or campaign, ended since or not.
+  const { season, campaigns } = tray.currentLocked ? pool.model : openCycles;
   const cycleOptions = useMemo(
-    () => buildSeedCycleOptions({ ...openCycles, cycleNames: pool.cycleNames, formatMessage }),
-    [openCycles, pool.cycleNames, formatMessage]
+    () => buildSeedCycleOptions({ season, campaigns, cycleNames: pool.cycleNames, formatMessage }),
+    [season, campaigns, pool.cycleNames, formatMessage]
   );
   const cyclesRead = pool.poolId !== undefined && !pool.isLoading && !pool.isError;
-  // A picked campaign can end while the answers are written; the choice returns to the default.
-  // An answer some of which exists keeps what it was sent with.
-  const pickedCycleEnded =
+  // A choice that ends midway becomes no cycle, as in the app: never a season nobody chose.
+  const cycleEnded =
     cyclesRead &&
     !busy &&
     !tray.currentLocked &&
     !cycleOptions.some((option) => option.value === values.cycleId);
   useEffect(() => {
-    if (pickedCycleEnded) form.setValue("cycleId", initial.cycleId);
-  }, [pickedCycleEnded, form, initial.cycleId]);
+    // Read live: a new season's default may already have replaced it.
+    if (cycleEnded && form.getValues("cycleId") === values.cycleId) form.setValue("cycleId", "0");
+  }, [cycleEnded, form, values.cycleId]);
   const stepConfigs = useMemo(() => buildSeedStepConfigs(formatMessage), [formatMessage]);
   const currentStep = STEPS[stepIndex] ?? "review";
   const isLast = stepIndex === STEPS.length - 1;

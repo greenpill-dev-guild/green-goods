@@ -28,8 +28,7 @@ export function SeedPoolNotice({ poolOpen, openCycles }: SeedPoolNoticeProps) {
     <Alert variant="warning">
       {formatMessage({
         id: "hub.garden.pool.seed.noOpenCycle",
-        defaultMessage:
-          "No season or campaign is open, so new promises run on their own. Start or open one first to tie them to it.",
+        defaultMessage: "No season or campaign is open, so new promises run on their own.",
       })}
     </Alert>
   );
