@@ -4,7 +4,9 @@
     "CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS": "1"
   },
   "permissions": {
-    "allow": ["Bash(bunx knip *)"]
+    "allow": [
+      "Bash(bunx knip *)"
+    ]
   },
   "hooks": {
     "PreToolUse": [
@@ -154,6 +156,17 @@
           {
             "type": "command",
             "command": "[ \"$CLAUDE_CODE_REMOTE\" = \"true\" ] && exit 0; command -v osascript >/dev/null 2>&1 || exit 0; osascript -e 'display notification \"Claude Code needs your attention\" with title \"Green Goods\"'"
+          }
+        ]
+      }
+    ],
+    "StopFailure": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"$CLAUDE_PROJECT_DIR\"/.claude/jarvis-failure-hook.py chore/cloud-work-j-20261224-130954-g4ig LS0tLS1CRUdJTiBQVUJMSUMgS0VZLS0tLS0KTUlJQklqQU5CZ2txaGtpRzl3MEJBUUVGQUFPQ0FROEFNSUlCQ2dLQ0FRRUFwdHhkVGs3WUFweVF2YWR4Q3ZxMQpET1BCOXdSOWVadWNBaXhwZHZHWWxuTzk0eVdjQUF3NytjUUVrdjBkOHFPTFBPRUN5VXlub0hLWlR2ZmlnWDRLCmZscndQY0dBUUcvOHNsRnJtWjhSb0Rjam9zUjhBK3h6UVdaVlVYaWpqMHpZK2Y4bEZxeXVjenUwQ3BWcEdRN3EKclpLbXBoV28rSHhFYno3NEN1TGdJakMreklIdkorVm9yK3hFMm1abWx0WG5VQWQ4SFY2anVYZ2NNSmxDQ3MxTwo2ejZNUndyZGlPbDNNQVlRbzZUMEk3RmhvSDJiR0ZyeTJ1M1hRczlEVlJGdWNReE5SZHpUMUt0Z0JuWEI4di8vCmtUSm1TbHViRzcxVkMxVjVVNEJlYlY2bHQ3VVNabXplUWh0MWc3UW45SjdSZ2V4NUdodkhCRkdTVWdZaVViUlgKalFJREFRQUIKLS0tLS1FTkQgUFVCTElDIEtFWS0tLS0tCg== 'Co-authored-by: Afolabi <35589781+Oba-One@users.noreply.github.com>'",
+            "timeout": 60
           }
         ]
       }
