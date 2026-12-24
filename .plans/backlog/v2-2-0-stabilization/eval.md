@@ -6,7 +6,7 @@ All checks start pending. Enter a concise result with the tested revision and a 
 
 | ID | Behavior boundary | Check | Owner | Evidence |
 |---|---|---|---|---|
-| AC-01 | Baseline | Verify deployed versions, runner, accounts, gardens, phone access, current scope, responders and recovery build. Record any missing baseline counts. | state_api | Partial, 23 December at `a7fe8baf5`: versions, chain, indexer, range, recovery build and the setup of the 48 required cases are in [the phase 01 record](plan.todo.md#phase-01-record-22-and-23-december-2026). The lead is the only responder and QA, and the calendar is set (cut on 4 January). Missing: the QA results counts, the phones, and the lead's approval of the proposed accounts and gardens. |
+| AC-01 | Baseline | Verify deployed versions, runner, accounts, gardens, phone access, current scope, responders and recovery build. Record any missing baseline counts. | state_api | Partial, 23 December at `a7fe8baf5`: versions, chain, indexer, range, recovery build and the setup of the 48 walk cases (44 required after the [two-garden deferral](plan.todo.md#deferred-two-garden-cases)) are in [the phase 01 record](plan.todo.md#phase-01-record-22-and-23-december-2026). The lead is the only responder and QA. On 23 December the lead set the cut for Tuesday 5 January, approved the three test accounts and skipped the second garden. Missing: the QA results counts and the phones. |
 | AC-02 | Sign-in | Fresh and updated installs on iOS and Android. Wallet handoff returns signed in, cancellation permits retry, an older passkey restores the same membership, directory failure preserves identity. | state_api | Pending |
 | AC-03 | Join and first work | Register, join and submit within the agreed two-minute usability walk. Time active interaction and network waits separately. A steward sees the same work once. | ui | Pending |
 | AC-04 | Capture and recovery | Test denied camera access, several photos, audio, storage refusal, draft resume, discard and Start Fresh. Survive restart and update without losing another draft. | ui | Pending |
@@ -20,7 +20,7 @@ All checks start pending. Enter a concise result with the tested revision and a 
 | AC-12 | Observability preflight | Build and run the candidate without Sentry. Verify original source locations, redaction, release tags, one alert per controlled incident and external health recovery. | state_api | Pending |
 | AC-13 | First review | Record a pilot journey, installed-device walks, role results from separate accounts (single-person release) and all admitted cases. Reject partial assertions and track every blocker. | qa_pass_1 | Pending |
 | AC-14 | Second review | On the frozen candidate reproduce corrections, compare the complete release range and verify fresh critical checks, CI and authenticated proof. Single-person release: the lead retests on a later working day and a fresh agent reviews the range; no independent person retests. | qa_pass_2 | Pending |
-| AC-15 | Release and watch | Verify deployed revisions, production recheck of AC-12, signed-in behavior, 24-hour comparison and day 10 disposition. Record the recovery outcome if stopped. | release maintainer | Pending |
+| AC-15 | Release and watch | Verify deployed revisions, production recheck of AC-12, signed-in behavior, 24-hour comparison and day 11 disposition. Record the recovery outcome if stopped. | release maintainer | Pending |
 
 ## Walks and failure injection
 
@@ -28,14 +28,14 @@ Follow the [catalog](../../../scripts/data/qa-test-catalog.json) and [test runne
 
 | Walk | Minimum checks and proof |
 |---|---|
-| Start and sign | PWA-IOS-001 to 003, PWA-AND-001, 002 and 006, PWA-144 to 147 and PWA-155. Verify new and returning paths, logout, cancel, restore and garden switching. |
-| Membership | PWA-051, PWA-161 and PWA-053. Use two gardens, the correct role, review by a separate steward account and a reload. |
+| Start and sign | PWA-IOS-001 to 003, PWA-AND-001, 002 and 006, PWA-144 to 147 and PWA-155. Verify new and returning paths, logout, cancel and restore. Garden switching, PWA-147, waits until after the cut ([deferred two-garden cases](plan.todo.md#deferred-two-garden-cases)). |
+| Membership | Waits until after the cut: the lead skipped the second garden on 23 December ([deferred two-garden cases](plan.todo.md#deferred-two-garden-cases)). PWA-051, PWA-161 and PWA-053. Use two gardens, the correct role, review by a separate steward account and a reload. |
 | Work | PWA-075, 077, 078, 132, 136 and 138, PWA-IOS-004 and 006, PWA-AND-004 and 007. Include actual media. The [guarded test](../../../tests/production-qa/lane-b.writes.ts) uses a reflection without media. Check first appearance in both Pending and the garden. |
 | Review and promise | ADM-012, ADM-079, PWA-085, 103, 120, 121 and 160. Include an out-of-window selection, partial history, a decision by a separate steward account and requester readback. A decline keeps the promise open for others. |
 | Financial | ADM-084 and ADM-179 with eligible fixtures. Verify pending Safe over WalletConnect, reload, repeated action and final execution. Add PWA-140 and 141 if the voucher route changes. Use controlled negative cases before approved settlement. |
 | Agent, website and help | AGT-001 to 006 for affected reporting, PUB-001 to 003 and DOCS-014 to 018 plus 021. Verify setup, upload, recovery and review instructions with the shipped UI. |
 
-Assign the final set before testing. Every mandatory case must pass. Treat missing devices, signers, inaccessible evidence and inconclusive results as blockers for that scope. Record confirmed defect, test drift, fixture problem or unable to reproduce separately from the QA verdict. Require the original failing walk to be repeated. Reserve changes inherit their own issue criteria and affected regression walks.
+Assign the final set before testing. Every mandatory case must pass; the deferred two-garden cases are not mandatory for this release. Treat missing devices, signers, inaccessible evidence and inconclusive results as blockers for that scope. Record confirmed defect, test drift, fixture problem or unable to reproduce separately from the QA verdict. Require the original failing walk to be repeated. Reserve changes inherit their own issue criteria and affected regression walks.
 
 ## Quality and release gates
 
@@ -51,4 +51,4 @@ Stop on identity mismatch, lost work, duplicate send, incorrect payment, unreach
 
 Use [the curated questions](../../../.claude/context/posthog-questions.md) by project. Compare `release.error-rate-delta` and `release.sync-success-rate-delta` over the 24 hours before and after the actual cut. Count the sync rate on job outcomes, not on failed tries: `offline_job_processed` is a success and `offline_job_permanently_failed` is a failure. The curated query also counts each `offline_job_failed` event, which fires on failed tries, so a retry that later succeeds would count as a failure. Report those retries separately, never as failures. Events carry no job ID, so two overlaps remain: a person's Retry can turn a permanently failed job into a success, and discarding a failed job also sends `offline_job_discarded`. Report the discard count beside the rate. A Retry sends no event, so its overlap cannot be counted. Report other discarded jobs as cancellations, jobs still queued at the end of the window as unresolved, and any sampling gaps. Check the 95% garden join objective with counts and window. Report the 30-day passkey cohort from `funnel.onboarding` separately from email and wallet walks. A queued save counts in that funnel. Verify delivery independently through the receipt, indexed record and steward view.
 
-On day 10 record release, hold or recovery, remaining risk, responsible person and next review. Keep broader QA coverage, deferred upgrades and the [December 31 checkpoint](https://linear.app/green-goods/initiative/green-goods-product-health-413acd47fe42) visible without marking untested work complete.
+On day 11 record release, hold or recovery, remaining risk, responsible person and next review. Keep broader QA coverage, deferred upgrades and the [December 31 checkpoint](https://linear.app/green-goods/initiative/green-goods-product-health-413acd47fe42) visible without marking untested work complete.

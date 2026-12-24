@@ -4,9 +4,9 @@
 
 [Brief](brief.md) · [Scope and design](spec.md) · [Acceptance matrix](eval.md) · [Linear milestones](https://linear.app/green-goods/project/green-goods-v220-qa-and-release-d04d5f70ca09)
 
-## How to run the ten days
+## How to run the release
 
-One engineering lead owns one fix at a time, and under the [single-person release](#single-person-release) decision the lead is also the QA. Set aside the lead's time for setup, both phone walks, the two-account review, candidate acceptance and the production recheck. Days are working days from kickoff. Bring forward the release only if both review passes and the lead's watch still fit. Otherwise hold the candidate. The December 31 checkpoint measures outcomes even when the release moves.
+One engineering lead owns one fix at a time, and under the [single-person release](#single-person-release) decision the lead is also the QA. Set aside the lead's time for setup, both phone walks, the two-account review, candidate acceptance and the production recheck. Days are working days from kickoff. The release runs eleven of them, with the cut on day 9. Bring forward the release only if both review passes and the lead's watch still fit. Otherwise hold the candidate. The December 31 checkpoint measures outcomes even when the release moves.
 
 **Priority.** Urgent protects identity, funds and observability. High covers core proof and the next most disruptive failures. Medium covers targeted checks and corrections. Severity follows actual harm. A lower-priority finding that loses work immediately stops release. A phase can require part of a larger issue without closing its wider obligations.
 
@@ -16,24 +16,26 @@ One engineering lead owns one fix at a time, and under the [single-person releas
 
 - [x] Identify the release boundary, existing issues, checked-in tests, outstanding evidence and approvers in [the spec](spec.md).
 - [x] Make Sentry retirement mandatory. Permit an upgrade when its user benefit and safe execution are demonstrated.
-- [ ] At kickoff, record the start date, named responders, approved test scope, devices, versions and any scope trade. Keep the hub in backlog until implementation is accepted.
-- [x] Single-person release, the lead's decision of 23 December 2026. The maintainer is engineering lead, release lead and the only QA, with no backup, no independent steward and no independent retest. [Single-person release](#single-person-release) adapts each check that named a second person and says what proof it gives up. Working days are every weekday except 25 December and 1 January, so day 8 falls on Monday 4 January 2027.
+- [ ] At kickoff, record the start date, named responders, approved test scope, devices, versions and any scope trade. Keep the hub in backlog until implementation is accepted. Recorded on 22 and 23 December except the devices and versions, which wait on the phones, and the test scope, which waits on the lead's admit-or-hold for the 13 features merged after planning.
+- [x] Single-person release, the lead's decision of 23 December 2026. The maintainer is engineering lead, release lead and the only QA, with no backup, no independent steward and no independent retest. [Single-person release](#single-person-release) adapts each check that named a second person and says what proof it gives up. Working days are every weekday except 25 December and 1 January.
+- [x] Calendar, cut and test setup, the lead's decisions of 23 December 2026. Day 6 keeps usability work, the first QA pass runs on day 7 and the retest on day 8, so the cut moves to day 9, Tuesday 5 January 2027, and the watch to days 10 and 11. The cut and watch arrangement in [single-person release](#single-person-release) is approved. Accounts A and B and the steward account are approved. The second garden is skipped, so the Membership walk and PWA-147 wait until after the cut ([deferred two-garden cases](#deferred-two-garden-cases)).
 - [ ] For each behavior change reproduce the failure first. Record the failing check, minimal correction and passing rerun in the owning lane handoff on activation. Use `node scripts/harness/plan-hub.mjs record-tdd` for implementation lanes. Explain any proof limit and alternative in the handoff and status. Update the acceptance table last.
 
 ## Release board
 
 Use the [acceptance IDs](eval.md#acceptance-checks) when handing off a phase. The release uses 27 Product issues as sources for checks and fixes. The checklist selects the part needed for this cut. Older dates on the QA automation issues refer to their original coverage push.
 
-| Working day | Required result | Depends on | Evidence |
-|---|---|---|---|
-| 1 | Baseline and authorized test setup | Named lead and QA (no backup) | AC-01 |
-| 2 | Original identity recovered on both phone platforms | Baseline and test profiles | AC-02 |
-| 3 and 4 | First work reaches a steward once | Identity, test garden and a separate steward account | AC-03 to AC-07 |
-| 5 | Payments reconciled and upgrade scope decided | Offline retry proof and contract preflight | AC-08 and AC-09 |
-| 6 | Usability recheck and monitored build | Stable workflows and source maps | AC-11 and AC-12 |
-| 7 | The lead's retest, a working day after the first pass, which is proposed to end on day 6 | Frozen candidate and rehearsed upgrade or verified fallback | AC-13 and AC-14 |
-| 8 | Approved cut and readback | Both reviews, the lead's watch window and the recovery plan | AC-10 and production recheck of AC-12 |
-| 9 and 10 | Production watch and decision | Deployed version, timestamp and baseline | AC-15 |
+| Working day | Date | Required result | Depends on | Evidence |
+|---|---|---|---|---|
+| 1 | Tue 22 Dec | Baseline and authorized test setup | Named lead and QA (no backup) | AC-01 |
+| 2 | Wed 23 Dec | Original identity recovered on both phone platforms | Baseline and test profiles | AC-02 |
+| 3 and 4 | Thu 24 and Mon 28 Dec | First work reaches a steward once | Identity, test garden and a separate steward account | AC-03 to AC-07 |
+| 5 | Tue 29 Dec | Payments reconciled and upgrade scope decided | Offline retry proof and contract preflight | AC-08 and AC-09 |
+| 6 | Wed 30 Dec | Usability recheck and monitored build | Stable workflows and source maps | AC-11 and AC-12 |
+| 7 | Thu 31 Dec | First QA pass on the frozen candidate | Phases 01 to 05 | AC-13 |
+| 8 | Mon 4 Jan | The lead's retest and a fresh agent review | The first pass's records, and a rehearsed upgrade or verified fallback | AC-14 |
+| 9 | Tue 5 Jan | Approved cut and readback | Both reviews, the lead's watch window and the recovery plan | AC-10 and production recheck of AC-12 |
+| 10 and 11 | Wed 6 and Thu 7 Jan | Production watch and decision | Deployed version, timestamp and baseline | AC-15 |
 
 **Capacity rule.** At the end of day 4, trade optional improvements for unresolved blockers. At the end of day 6, hold the candidate if a required correction still lacks proof. If only a narrowly scoped production defect can safely ship, use the documented patch process from main and retest that smaller range. Do not promote the full development branch under a patch version.
 
@@ -41,7 +43,7 @@ Use the [acceptance IDs](eval.md#acceptance-checks) when handing off a phase. Th
 
 **Day 1** · Engineering lead and QA
 
-Start from the deployed App, Hub, Agent and QA versions. Reserve real phones, two accounts, two gardens, a separate steward account and the lead's release window. There is no independent reviewer ([single-person release](#single-person-release)).
+Start from the deployed App, Hub, Agent and QA versions. Reserve real phones, two accounts, a test garden, a separate steward account and the lead's release window. The lead skipped the second garden ([deferred two-garden cases](#deferred-two-garden-cases)). There is no independent reviewer ([single-person release](#single-person-release)).
 
 - **High** [PRD-1652](https://linear.app/green-goods/issue/PRD-1652)
 - **Medium** [PRD-1701](https://linear.app/green-goods/issue/PRD-1701)
@@ -54,13 +56,13 @@ Start from the deployed App, Hub, Agent and QA versions. Reserve real phones, tw
 
 ### Phase 01 record, 22 and 23 December 2026
 
-**Kickoff.** Day 1 is Tuesday 22 December 2026. Working days are every weekday except 25 December and 1 January: day 2 is 23 December, day 3 is 24 December, days 4 to 7 are 28 to 31 December, day 8, the production cut, is Monday 4 January 2027, and days 9 and 10, the watch, are 5 and 6 January. The maintainer is engineering lead, release lead and the only QA, with no backup ([single-person release](#single-person-release)). Still pending and blocking phase 02: the phones, with their OS, browser and installed App versions.
+**Kickoff.** Day 1 is Tuesday 22 December 2026. Working days are every weekday except 25 December and 1 January: day 2 is 23 December, day 3 is 24 December, days 4 to 7 are 28 to 31 December, day 8 is Monday 4 January 2027, day 9, the production cut, is Tuesday 5 January, and days 10 and 11, the watch, are 6 and 7 January. On 23 December the lead moved the cut from day 8 to day 9 so that day 6 keeps usability work, with the first QA pass on day 7 and the retest on day 8. The maintainer is engineering lead, release lead and the only QA, with no backup ([single-person release](#single-person-release)). Still pending and blocking phase 02: the phones, with their OS, browser and installed App versions.
 
-**Test accounts and gardens, proposed and waiting for the lead's approval.** The private beta and production QA profiles (`GREEN_GOODS_QA_CONFIG`, see `tests/README.md`) already designate one QA garden and a steward, a gardener and an evaluator identity, all held by the lead. Their addresses stay in those profiles, never here.
+**Test accounts and garden, approved by the lead on 23 December.** The private beta and production QA profiles (`GREEN_GOODS_QA_CONFIG`, see `tests/README.md`) already designate one QA garden and a steward, a gardener and an evaluator identity, all held by the lead, so the private QA setup needs no change. Their addresses stay in those profiles, never here.
 
 - Account A is the profile's gardener identity. Account B, for the A to B to A walk on one phone, is the profile's evaluator identity. Steward decisions use the profile's steward identity.
 - Garden 1 is the profile's designated QA garden.
-- Garden 2 has no fixture: the QA identities hold roles in one garden only (`tests/production-qa/app-home-notifications.spec.ts`), so the multi-garden check in `tests/production-qa/hub-shell.spec.ts` is Blocked. Proposed: the steward identity creates one closed test garden on beta, a guarded write that needs its own approval. Accounts A and B then each request to join it, which gives PWA-053 its two pending requests and PWA-161 its nonmember requester, with the steward identity reviewing. The steward then opens joining so the declined account can run PWA-051. Or the lead names another garden to add the identities to.
+- No second garden. The QA identities hold roles in one garden only (`tests/production-qa/app-home-notifications.spec.ts`), so the multi-garden check in `tests/production-qa/hub-shell.spec.ts` stays Blocked on live data. The lead chose not to create one on beta; the Membership walk and PWA-147 wait until after the cut ([deferred two-garden cases](#deferred-two-garden-cases)).
 
 **Candidate range.** v2.1.3 and `main` are `dddcf3352`. At `develop` `a7fe8baf5` the range holds 349 commits, 70 merges into `develop` and 609 changed files, up from 429 at planning. Thirteen merges since the plan was written on 18 December add features outside stabilization: the quick-log template (#2135), Hub promise and payout polish (#2134), Agent welcome emails (#2128, #2130, #2133), sending G$ to one's own wallet (#2122), paid G$ rewards in the Hub (#2117), and ontology and AT Protocol records (#2109, #2114 to #2116, #2118, #2121). They are already in the range, so the lead decides for each whether the first QA pass covers it or the release holds it. From 22 December, `develop` takes only stabilization fixes for v2.2.0 until the lead records a scope trade.
 
@@ -88,7 +90,7 @@ Start from the deployed App, Hub, Agent and QA versions. Reserve real phones, tw
 | Agent, website and help | 15 | 11 | 9 | 3 | 6 |
 | Total | 48 | 19 | 17 | 17 | 18 |
 
-The 18 cases with neither are the 12 installed-phone cases and the six Agent cases, which have only the local controlled rehearsal. ADM-084 also has a lane C payout review spec, `payout-reviews.lane-c.ts`. A spec counts here when a test in `tests/production-qa/` names the case, so a thin spec can still leave most of a case to a person: the DOCS-018 check reads only labels and images, and DOCS-016's steps need a signed-in device.
+The 18 cases with neither are the 12 installed-phone cases and the six Agent cases, which have only the local controlled rehearsal. With the four [deferred two-garden cases](#deferred-two-garden-cases) out, 44 cases are required for this release: 39 P0 and 5 P1, 19 production-only and 25 run on beta first, 16 with a read-only spec, 14 with a guarded-write spec and 18 with neither. ADM-084 also has a lane C payout review spec, `payout-reviews.lane-c.ts`. A spec counts here when a test in `tests/production-qa/` names the case, so a thin spec can still leave most of a case to a person: the DOCS-018 check reads only labels and images, and DOCS-016's steps need a signed-in device.
 
 **QA results baseline.** Not read yet. `bun run qa status` needs the QA store's read token from the primary checkout's root env file, which agent sessions cannot read. Next action: the lead runs `bun run qa status` there, which prints only case IDs and aggregate counts, and shares the output. Until then a failed sign-in cannot be told apart from a runner or fixture failure in the stored results.
 
@@ -101,8 +103,8 @@ The 18 cases with neither are the 12 installed-phone cases and the six Agent cas
 **Next action for each open check.**
 
 1. Phones, with OS, browser and installed App versions: the lead. This blocks phase 02.
-2. Test accounts and gardens: the lead approves the proposal above or names others, including the second garden.
-3. Cut and watch: the lead confirms or changes the proposal in [single-person release](#single-person-release).
+2. Test accounts and garden: decided on 23 December. The lead approved the three accounts and skipped the second garden.
+3. Cut and watch: decided on 23 December. The cut is on Tuesday 5 January, as [single-person release](#single-person-release) sets out.
 4. QA results baseline: the lead runs `bun run qa status`.
 5. Features merged after planning: the lead admits each to the first QA pass or holds it.
 6. Sentry removal: merged, and the Agent readback passed. The Pulse switch's dependency and the review checklist on PRD-1738 wait on the lead.
@@ -114,18 +116,33 @@ The lead decided on 23 December that the maintainer runs v2.2.0 alone: engineeri
 
 | Check | Planned | Adapted | What it no longer proves |
 |---|---|---|---|
-| Steward decisions: AC-03, AC-06 and the Membership and Review and promise walks | An independent steward reviews | The lead acts as gardener and as steward on separate accounts, with separate devices or browsers where a step needs both at once. The steward account stays outside the gardener's roster. | The app's separation by account and role is still tested. Whether another person can follow the steward flow without help, how two people acting on the same work at once behave, and anything the tester takes for granted are not. |
+| Steward decisions: AC-03, AC-06 and the Review and promise walk (the Membership walk is [deferred](#deferred-two-garden-cases)) | An independent steward reviews | The lead acts as gardener and as steward on separate accounts, with separate devices or browsers where a step needs both at once. The steward account stays outside the gardener's roster. | The app's separation by account and role is still tested. Whether another person can follow the steward flow without help, how two people acting on the same work at once behave, and anything the tester takes for granted are not. |
 | First review, AC-13 | Paired role results | Role results from the lead's separate accounts | The same as for steward decisions. |
-| Second review, AC-14 and QA complete | An independent reviewer retests after the first pass, both on day 7 | The lead retests the frozen candidate on the working day after the first pass, and a fresh agent reviews the release range and the first pass's records. Proposed timing, for the lead: the first pass ends on day 6 (30 December) and the retest runs on day 7 (31 December), which takes day 6 from usability work (phase 05) unless the lead trades scope or moves the cut. | No second person's judgment. Device, sign-in and signing results rest on one person, and an agent review checks code and records, not behavior on a phone. |
-| Release cut and watch | A maintainer and a backup available to respond | The proposal below, waiting for the lead | An outage while the lead is away waits until the lead returns. |
+| Second review, AC-14 and QA complete | An independent reviewer retests after the first pass, both on day 7 | The lead retests the frozen candidate on the working day after the first pass, and a fresh agent reviews the release range and the first pass's records. The lead chose the timing on 23 December: the first pass runs on day 7 (Thursday 31 December) and the retest on day 8 (Monday 4 January), so day 6 keeps usability work and the cut moves to day 9. | No second person's judgment. Device, sign-in and signing results rest on one person, and an agent review checks code and records, not behavior on a phone. |
+| Release cut and watch | A maintainer and a backup available to respond | The arrangement below, approved by the lead on 23 December | An outage while the lead is away waits until the lead returns. |
 | Contract execution, PRD-1707 and phase 04 | Separate operators and two of the five Safe owners | Still two of the five Safe owners; the lead is the operator | Separate operators. If the lead holds two owner keys, the two signatures are no longer two people's consent. The lead names the second signer before admitting the upgrade, or it is held. |
 
-**Proposed cut and watch, for the lead to confirm.**
+**Cut and watch, approved by the lead on 23 December.**
 
-1. Cut on Monday 4 January (day 8) early in the lead's working day, never late in a day or before a day off, so the first hours after it fall inside working time.
+1. Cut on Tuesday 5 January (day 9) early in the lead's working day, never late in a day or before a day off, so the first hours after it fall inside working time.
 2. Before promotion, name the previous compatible builds (App, Hub and Docs `dddcf3352`, v2.1.3, and the Agent's Fly release before the cut) and write down how to restore each, so recovery needs no second person.
-3. During the watch the automated checks stand in for a backup: the Hermes production alert job and the external Agent health check notify the lead. The lead checks at set times on days 8, 9 and 10 and records those times.
+3. During the watch the automated checks stand in for a backup: the Hermes production alert job and the external Agent health check notify the lead. The lead checks at set times on days 9, 10 and 11 and records those times.
 4. If the lead expects to be away for more than four hours in the first 24 hours after the cut, the cut moves. Any failed required check still holds the release.
+
+### Deferred two-garden cases
+
+On 23 December the lead decided not to create a second test garden, so none is created on beta. The four cases below wait until after the cut, do not hold v2.2.0, and the release claims nothing for them.
+
+| Case | Why it waits |
+|---|---|
+| PWA-051, PWA-161 and PWA-053, the Membership walk | [The walk](eval.md#walks-and-failure-injection) asks for two gardens. The catalog cases themselves need nonmember requesters (two for PWA-053) and an open or a closed garden, not a second garden, and the guarded specs (`garden-membership.writes.ts` and `garden-requests.writes.ts` in `tests/production-qa/`) run them in garden 1 alone. To do that the steward first takes the gardener's role and, for PWA-051, opens joining, then puts both back, and PWA-051's join raises garden 1's member count for good. The lead has not approved those writes for this release. |
+| PWA-147 | Its chooser and explicit switch need an account in two gardens. The QA accounts hold roles in one garden, so `tests/production-qa/app.spec.ts` stops Blocked there. Its no-garden and one-garden steps still run, but the case cannot pass on live data without a second garden. |
+
+**What this leaves out of v2.2.0.** All four cases are P0. The release has no evidence that a nonmember joins an open garden and keeps membership after a reload (PWA-051), that a request with an introduction to a closed garden reaches the steward with the same name and note and can be withdrawn (PWA-161), that a steward welcomes one request and declines another with a reason (PWA-053), or that an account in several gardens chooses and switches its active garden while visits stay separate (PWA-147). Any change to joining or garden switching in the candidate range ships without these checks.
+
+**What still runs.** Garden 1 is normally closed to joining. The account registered in phase 02 is outside it, so it asks to join and the steward account welcomes it: that is how phase 02 and AC-03 reach a garden, and AC-03 times the wait for the welcome apart from active interaction. The welcome is a guarded write that needs its own approval, like every phase 02 write. It leaves that account a gardener of garden 1 until the steward removes the role; unlike PWA-051's join, it does not raise the garden's member count. One request and welcome is evidence for the journey, not a pass for PWA-161 or PWA-053, which also need the introduction read back, a withdrawal, a second request and a decline with a reason. Phase 02's open join needs garden 1 opened first, so it waits with PWA-051. DOCS-014 is unaffected: as the QA gardener it opens the join sheets of other existing gardens without sending.
+
+**Bringing them back.** After the day 11 production decision the lead runs all four with a second garden. [PRD-1653](https://linear.app/green-goods/issue/PRD-1653) holds the membership writes and [PRD-1652](https://linear.app/green-goods/issue/PRD-1652) holds PWA-147's read-only check. The three membership cases can also run before the cut in garden 1 alone, through the guarded specs above, if the lead approves their role and joining writes and runs them when no other walk needs garden 1. PWA-147 can run before the cut on injected state (`GREEN_GOODS_QA_INJECT=1` with its scenario in `tests/production-qa/qa-scenarios-lane-a.ts`, see `tests/README.md`). That shows the build's chooser and switch on a simulated second membership and is recorded apart from the live-data verdict; it is not a pass on real memberships.
 
 ## 02 · Sign-in and account recovery
 
@@ -136,7 +153,7 @@ Use the accounts, installed builds and authentication diagnostic from phase 01.
 - **Urgent** [PRD-1740](https://linear.app/green-goods/issue/PRD-1740)
 
 - [ ] Compare clean install and update from the prior version on iOS and Android. Exercise email, existing and new passkeys, wallet handoff, cancel and retry. Compare the real experience with the automated wallet picker.
-- [ ] Register, join an open garden and handle a request to join. Check the active garden and membership after restart. Sign out and recover the original account.
+- [ ] Register, ask to join garden 1 and welcome the request from the steward account. The open join waits with PWA-051 ([deferred two-garden cases](#deferred-two-garden-cases)). Check the active garden and membership after restart. Sign out and recover the original account.
 - [ ] Test account A to B to A on one phone. Preserve a pending item for the offline checks. Record the result of a declined signature separately from a failed connection.
 
 **Exit.** A new member reaches their garden. Returning members retain the correct identity and memberships. Cancel and retry work. No mixed session or unresponsive sign-in remains. Reproduce the installed Android wallet return and legacy passkey recovery on real devices.
@@ -188,7 +205,7 @@ Use the working end-to-end flow from phases 02 to 04. Capture timings before opt
 
 ## QA complete
 
-**Day 7** · The lead's retest and a fresh agent review, a working day after the first pass (proposed: the first pass ends on day 6; no independent reviewer)
+**Days 7 and 8, Thursday 31 December and Monday 4 January** · The lead's first pass on day 7, then the lead's retest and a fresh agent review on day 8; no independent reviewer
 
 Freeze one candidate after phases 01 to 05. The PostHog-only build must already be testable. Use the Q1 Pilot Device Acceptance milestone for one real pilot walk.
 
@@ -196,13 +213,13 @@ Freeze one candidate after phases 01 to 05. The PostHog-only build must already 
 
 - [ ] First pass checks the complete user journeys on phones and desktop. Run read-only previews before separately authorized writes. Record the build, case, role, evidence class and verdict privately.
 - [ ] Second pass starts after the first passes. Reproduce fixes, recheck siblings and run the selected critical checks on the frozen revision. A changed build invalidates affected results.
-- [ ] Compare the candidate against the release matrix. List deferred scope separately. An untested, blocked or inconclusive mandatory case holds the release.
+- [ ] Compare the candidate against the release matrix. List deferred scope separately, including the [deferred two-garden cases](#deferred-two-garden-cases). An untested, blocked or inconclusive mandatory case holds the release.
 
 **Exit.** Both reviews pass on the eligible candidate. Every mandatory case passes with the required evidence class. No unresolved critical or high-impact runtime defect, identity leak, duplicate send or missing mandatory proof remains. Verify current-head CI and release attestation.
 
 ## Release cut
 
-**Day 8** · Release maintainer, with no backup
+**Day 9, Tuesday 5 January 2027** · Release maintainer, with no backup
 
 Require QA complete, the approved candidate, working PostHog capture and alerts, a rehearsed recovery path and the lead's watch as [single-person release](#single-person-release) sets it out. Sentry retirement starts on day 1.
 
@@ -216,9 +233,9 @@ Require QA complete, the approved candidate, working PostHog capture and alerts,
 
 ## Production verified
 
-**Days 9 and 10** · Release lead, who is also the QA
+**Days 10 and 11, Wednesday 6 and Thursday 7 January** · Release lead, who is also the QA
 
-Start at the actual deployment time from Release cut. Compare equal 24-hour windows and repeat checks on day 10.
+Start at the actual deployment time from Release cut. Compare equal 24-hour windows and repeat checks on day 11.
 
 - **High** [PRD-1711](https://linear.app/green-goods/issue/PRD-1711), [PRD-1567](https://linear.app/green-goods/issue/PRD-1567)
 
