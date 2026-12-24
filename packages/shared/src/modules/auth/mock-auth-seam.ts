@@ -38,10 +38,11 @@ function isLoopbackHost(hostname: string): boolean {
 }
 
 export function hasMockAuthOverride(): boolean {
-  // The dev servers bind on all interfaces (vite `host: true`), so without
-  // this guard any device on the LAN could request ?mockAuth= and receive
-  // production-backed views with no credentials. Mock auth is a loopback-only
-  // seam: on any other hostname the real AuthProvider stays in charge.
+  // A dev server can be opened to other devices (GREEN_GOODS_DEV_LAN, or the
+  // tunnel), so without this guard any of them could request ?mockAuth= and
+  // receive production-backed views with no credentials. Mock auth is a
+  // loopback-only seam: on any other hostname the real AuthProvider stays in
+  // charge.
   if (!isLoopbackHost(window.location.hostname)) return false;
   const params = new URLSearchParams(window.location.search);
   return normalizeMockRole(params.get("mockAuth")) !== null || readPersistedMockRole() !== null;
