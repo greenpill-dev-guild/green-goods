@@ -6,7 +6,7 @@ A gardener should be able to join a garden, record work on a phone with a poor c
 
 ## Release decision
 
-Use ten working days with one engineering lead, who is also the QA. Aim for production on day 8 and reserve the last two days for observation and recovery. The lead can hold the release at any point. Ship only with passing evidence and the maintainer available to respond. On 23 December the lead decided to run this release alone, so [the plan's single-person release section](plan.todo.md#single-person-release) says how each check that named a second person changes and what it no longer proves.
+Use eleven working days with one engineering lead, who is also the QA. Aim for production on day 9, Tuesday 5 January 2027, and reserve the last two days for observation and recovery. The lead can hold the release at any point. Ship only with passing evidence and the maintainer available to respond. On 23 December the lead decided to run this release alone, so [the plan's single-person release section](plan.todo.md#single-person-release) says how each check that named a second person changes and what it no longer proves.
 
 - Finish the relevant reliability work, verify sign-in and offline recovery, and make the App, Hub and Agent agree on identity, status and payment.
 - Retire Sentry. The account is gone. Verify PostHog, error alerts and independent Agent monitoring. Recovery cannot rely on Sentry.
