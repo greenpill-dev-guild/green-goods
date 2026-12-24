@@ -125,6 +125,7 @@ function usage(stream = process.stdout) {
       `Apps: ${[...validNames].join(", ")}`,
       "",
       "Set GREEN_GOODS_DEV_OWNER to a stable agent/session ID when detached stop authority is needed.",
+      "Set GREEN_GOODS_DEV_LAN=true to open the client and admin servers to the local network.",
       "",
     ].join("\n")
   );
