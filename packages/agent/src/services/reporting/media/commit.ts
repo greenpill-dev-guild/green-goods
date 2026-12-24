@@ -17,7 +17,7 @@ import { keepAcceptedPhotos, takeSoleGarden, type Working } from "../coordinator
 import { createLogger } from "../../logger";
 import { inTransaction } from "../database";
 import { DraftContentUnavailableError, type DraftRecord, loadDraft } from "../drafts";
-import { acknowledgeFiles } from "../media-intake";
+import { acknowledgeFiles, FILE_AWAITED } from "../media-intake";
 import { participantWriter } from "../notify";
 import { activeAccount } from "../participants";
 import { openPrompt } from "../prompts";
@@ -196,9 +196,10 @@ function batchOf(core: ReportingCore, asset: ProcessedAsset): { pending: number;
   return core.db
     .query(
       `SELECT
-         count(*) FILTER (WHERE state IN ('received','quarantined','inspecting','converting','extracting')) AS pending,
-         count(*) FILTER (WHERE state = 'ready') AS used
-       FROM media_assets WHERE draft_id = $draft AND id <> $id AND acknowledged_at IS NULL`
+         count(*) FILTER (WHERE ${FILE_AWAITED}) AS pending,
+         count(*) FILTER (WHERE a.state = 'ready') AS used
+       FROM media_assets a
+       WHERE a.draft_id = $draft AND a.id <> $id AND a.acknowledged_at IS NULL`
     )
     .get({ draft: asset.draftId, id: asset.id }) as { pending: number; used: number };
 }

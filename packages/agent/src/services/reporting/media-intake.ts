@@ -33,6 +33,17 @@ function declaredAssetKind(mime: string | undefined): AssetKind {
   return "unsupported";
 }
 
+/** An asset `a` still being processed: neither used nor refused, with its job still to run. */
+const IN_PROGRESS = `(a.state IN ('received','inspecting','converting','extracting') AND EXISTS (
+  SELECT 1 FROM processing_jobs j WHERE j.subject_id = a.id AND j.kind = 'process_media'
+    AND j.state IN ('pending','leased')))`;
+
+/**
+ * An asset `a` its batch waits for: one in progress, or a voice note held for its consent. A file
+ * left behind by a job that ended is not waited for, since nothing would ever settle it.
+ */
+export const FILE_AWAITED = `(a.state = 'quarantined' OR ${IN_PROGRESS})`;
+
 /**
  * Whether files sent for a draft are still being processed: received, with their processing job
  * still to run. A voice note held for its own consent is not, and nor is a file whose processing
@@ -41,12 +52,7 @@ function declaredAssetKind(mime: string | undefined): AssetKind {
 export function filesInProgress(core: ReportingCore, draftId: string): boolean {
   return (
     core.db
-      .query(
-        `SELECT 1 FROM processing_jobs j JOIN media_assets a ON a.id = j.subject_id
-         WHERE j.state IN ('pending','leased') AND j.kind = 'process_media' AND a.draft_id = $draft
-           AND a.state IN ('received','inspecting','converting','extracting')
-         LIMIT 1`
-      )
+      .query(`SELECT 1 FROM media_assets a WHERE a.draft_id = $draft AND ${IN_PROGRESS} LIMIT 1`)
       .get({ draft: draftId }) !== null
   );
 }
@@ -124,10 +130,7 @@ export function settleFileBatch(
   draft: DraftRecord
 ): void {
   const waiting = core.db
-    .query(
-      `SELECT 1 FROM media_assets WHERE draft_id = $draft
-       AND state IN ('received','quarantined','inspecting','converting','extracting') LIMIT 1`
-    )
+    .query(`SELECT 1 FROM media_assets a WHERE a.draft_id = $draft AND ${FILE_AWAITED} LIMIT 1`)
     .get({ draft: draft.id });
   if (!waiting) acknowledgeFiles(core, writer, draft);
 }

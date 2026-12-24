@@ -1,5 +1,5 @@
 import { outstandingRequirements } from "@green-goods/shared/modules/agent-reporting";
-import { channelOfRealm } from "./channels";
+import { channelControl, channelOfRealm } from "./channels";
 import { readControl } from "./controls";
 import { lifecycleState } from "./coordinator/draft-commit";
 import type { ConversationWriter } from "./coordinator/writer";
@@ -8,6 +8,7 @@ import { DraftContentUnavailableError, type DraftRecord, loadDraft } from "./dra
 import { type ClaimedJob, enqueueJob } from "./jobs";
 import { filesInProgress } from "./media-intake";
 import { conversationRealm, participantWriter } from "./notify";
+import { MAY_HAVE_ARRIVED } from "./outbox";
 import { openPrompt } from "./prompts";
 import type { ReportingCore } from "./runtime";
 import type { JobOutcome } from "./worker";
@@ -26,7 +27,10 @@ import type { JobOutcome } from "./worker";
  */
 const REMIND_AFTER_MS = 10 * 60 * 1000;
 const DAY_MS = 24 * 60 * 60 * 1000;
-/** The outbox drops the reminder if the chat writes before it is sent; a STATUS answer always goes. */
+/**
+ * The outbox drops the reminder if the chat writes before it is sent, or if a send of it may have
+ * arrived; a STATUS answer always goes.
+ */
 const REMINDER = "report.evidenceWaiting";
 const STATUS_ANSWER = "report.statusWaiting";
 
@@ -83,17 +87,18 @@ export function sayEvidenceWait(
 
 /**
  * What became of telling the chat what this report waits for, by the reminder or STATUS: `told` once
- * a message has gone out or been given up on, `sending` while one is still on its way. A reminder
- * dropped before it was sent told nobody.
+ * a message has gone out, may have, or been given up on, `sending` while one is still on its way.
+ * One dropped before any send could have reached the chat told nobody.
  */
 function telling(core: ReportingCore, draft: DraftRecord): "told" | "sending" | null {
   const { told, sending } = core.db
     .query(
-      `SELECT MAX(o.state NOT IN ('pending','retry_wait','dispatching')) AS told,
+      `SELECT MAX(o.state NOT IN ('pending','retry_wait','dispatching','suppressed')
+                  OR (o.state = 'suppressed' AND ${MAY_HAVE_ARRIVED})) AS told,
               MAX(o.state IN ('pending','retry_wait','dispatching')) AS sending
        FROM delivery_outbox o JOIN work_drafts d ON d.id = $draft
        WHERE o.conversation_id = d.conversation_id AND o.reply_kind IN ($reminder, $status)
-         AND o.state <> 'suppressed' AND o.created_at >= d.created_at`
+         AND o.created_at >= d.created_at`
     )
     .get({ draft: draft.id, reminder: REMINDER, status: STATUS_ANSWER }) as {
     told: number | null;
@@ -103,15 +108,44 @@ function telling(core: ReportingCore, draft: DraftRecord): "told" | "sending" | 
   return sending === 1 ? "sending" : null;
 }
 
-/** When the chat last sent anything, and whether something it sent is still to be read. */
-function lastHeard(core: ReportingCore, conversationId: string): { at: number; unread: boolean } {
-  const row = core.db
+/**
+ * Since when the chat has left its open question unanswered: from its own last message or from
+ * the question reaching it, whichever came later. `unsettled` while a message of its own is still
+ * to be read, or the question still to be sent.
+ */
+function quietSince(
+  core: ReportingCore,
+  conversationId: string
+): { at: number; unsettled: boolean } {
+  const heard = core.db
     .query(
       `SELECT MAX(received_at) AS at, MAX(state = 'pending') AS unread FROM inbox_events
        WHERE conversation_id = $conversation AND kind = 'message'`
     )
     .get({ conversation: conversationId }) as { at: number | null; unread: number | null };
-  return { at: row.at ?? 0, unread: row.unread === 1 };
+  const asked = core.db
+    .query(
+      `SELECT updated_at AS at, state IN ('pending','retry_wait','dispatching') AS unsent
+       FROM delivery_outbox WHERE conversation_id = $conversation AND prompt_id = $prompt
+       ORDER BY dispatch_seq DESC LIMIT 1`
+    )
+    .get({
+      conversation: conversationId,
+      prompt: openPrompt(core, conversationId)?.id ?? null,
+    }) as { at: number; unsent: number } | null;
+  return {
+    at: Math.max(heard.at ?? 0, asked?.at ?? 0),
+    unsettled: heard.unread === 1 || asked?.unsent === 1,
+  };
+}
+
+/** Whether a photo can be asked for now: replies are going out, and the chat's channel takes reports. */
+function canAsk(core: ReportingCore, conversationId: string): boolean {
+  const channel = channelOfRealm(conversationRealm(core, conversationId));
+  return (
+    readControl(core, "outbound_messages").enabled &&
+    (channel === null || readControl(core, channelControl(channel)).enabled)
+  );
 }
 
 function reportOf(core: ReportingCore, draftId: string): DraftRecord | null {
@@ -125,9 +159,10 @@ function reportOf(core: ReportingCore, draftId: string): DraftRecord | null {
 
 /**
  * Runs when a wait for a photo is up, and reads everything again before it speaks. A message since
- * then moves the wait on. A photo that arrived but is not read yet, or replies being paused, look
- * again later: the chat is never told that what it sent has not come, nor reminded of a question
- * it has not been sent. Having spoken, it looks again until the reminder has gone out: one the
+ * then, or the question only now reaching the chat, moves the wait on. A photo that arrived but is
+ * not read yet, a question still unsent, or replies or the channel being paused, look again later:
+ * the chat is never told that what it sent has not come, nor reminded of a question it has not
+ * been sent. Having spoken, it looks again until the reminder has gone out: one the
  * outbox dropped, because the chat wrote first, starts the wait over from that message.
  */
 export function remindEvidence(core: ReportingCore, job: ClaimedJob): JobOutcome {
@@ -137,14 +172,14 @@ export function remindEvidence(core: ReportingCore, job: ClaimedJob): JobOutcome
     if (!draft || lifecycleState(draft) !== "collecting") return { status: "done" };
     const told = telling(core, draft);
     if (told === "told") return { status: "done" };
-    const heard = lastHeard(core, draft.conversationId);
-    if (heard.at + REMIND_AFTER_MS > now) {
-      watchUntil(core, draft.id, heard.at + REMIND_AFTER_MS);
+    const quiet = quietSince(core, draft.conversationId);
+    if (quiet.at + REMIND_AFTER_MS > now) {
+      watchUntil(core, draft.id, quiet.at + REMIND_AFTER_MS);
     } else if (
       told === "sending" ||
-      heard.unread ||
+      quiet.unsettled ||
       filesInProgress(core, draft.id) ||
-      !readControl(core, "outbound_messages").enabled
+      !canAsk(core, draft.conversationId)
     ) {
       watchEvidenceWait(core, draft.id);
     } else {

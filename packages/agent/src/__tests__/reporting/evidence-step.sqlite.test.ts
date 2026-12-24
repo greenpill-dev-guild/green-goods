@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { setControl } from "../../services/reporting/controls";
 import { loadDraft } from "../../services/reporting/drafts";
+import { enqueueJob } from "../../services/reporting/jobs";
 import type { PrivateMediaStore } from "../../services/reporting/media-store";
 import { processMedia } from "../../services/reporting/media/process";
 import { drain, type ReportingWorkerDeps } from "../../services/reporting/worker";
@@ -154,6 +155,20 @@ describe("a file sent for the photo question", () => {
     expect(after[1]).toContain("• Photos: 1");
   });
 
+  it("takes the photo after a file whose processing had already ended in silence", async () => {
+    await untilPhotoQuestion();
+    harness.mediaFailures.remaining = 1;
+    await send("photo-1", await shadedPhoto(1), "image/jpeg");
+    // As a file was left before a job that ran out of attempts settled it.
+    harness.core.db
+      .query("UPDATE processing_jobs SET state = 'failed' WHERE kind = 'process_media'")
+      .run();
+
+    const taken = await send("photo-2", await shadedPhoto(2), "image/jpeg");
+    expect(taken[0]).toBe("Photo added to your report.");
+    expect(taken[1]).toContain("• Photos: 1");
+  });
+
   it("asks for the photo again after a document it could only keep", async () => {
     await untilPhotoQuestion();
     setControl(harness.core, "documents", true, { actor: "test", reason: "document" });
@@ -210,15 +225,16 @@ describe("the wait for the photo", () => {
     expect(await after(WAIT)).toEqual([]);
   });
 
-  it("stays silent while a photo that arrived is still being fetched", async () => {
+  it("stays silent while a photo that arrived is still being processed", async () => {
     await untilPhotoQuestion();
-    await after(WAIT - 30_000);
-    // The first download fails, so the photo is still on its way when the first wait would end.
     harness.mediaFailures.remaining = 1;
     await send("photo-1", await shadedPhoto(1), "image/jpeg");
-    const replies = await after(30_000);
-    expect(replies).not.toContain(REMINDER);
-    expect(replies.at(-1)).toContain("• Photos: 1");
+    // The first download failed, and the next is far enough off to outlast the wait.
+    harness.core.db
+      .query("UPDATE processing_jobs SET run_after = $at WHERE kind = 'process_media'")
+      .run({ at: harness.clock.now() + WAIT + 60_000 });
+    expect(await after(WAIT)).toEqual([]);
+    expect((await after(60_000)).at(-1)).toContain("• Photos: 1");
   });
 
   it("never tells someone whose photo is held by a pause that it has not arrived", async () => {
@@ -232,13 +248,30 @@ describe("the wait for the photo", () => {
     expect(resumed.at(-1)).toContain("• Photos: 1");
   });
 
-  it("holds the reminder while replies are paused, so it never follows a question nobody saw", async () => {
+  it("waits from when the question reached the chat, not from when it was written", async () => {
+    await untilPhotoQuestion(2);
+    setControl(harness.core, "outbound_messages", false, { actor: "operator", reason: "pause" });
+    await send("photo-1", await shadedPhoto(1), "image/jpeg");
+    expect(await after(WAIT)).toEqual([]);
+    expect(await after(WAIT - 1)).toEqual([]);
+    setControl(harness.core, "outbound_messages", true, { actor: "operator", reason: "resume" });
+    const resumed = await after(1);
+    expect(resumed).not.toContain(REMINDER);
+    expect(resumed.at(-1)).toContain("Please send 1 photo(s) of the work.");
+    expect(await after(WAIT - 1)).toEqual([]);
+    expect(await after(1)).toEqual([REMINDER]);
+  });
+
+  it("writes no reminder during a pause, so none is sent after the report has expired", async () => {
     await untilPhotoQuestion();
     setControl(harness.core, "outbound_messages", false, { actor: "operator", reason: "pause" });
     await after(WAIT);
-    await send("photo-1", await shadedPhoto(1), "image/jpeg");
+    enqueueJob(harness.core, { kind: "retention_sweep", subjectId: "sweep", dedupeKey: "sweep" });
+    await after(8 * 24 * 60 * 60 * 1000);
     setControl(harness.core, "outbound_messages", true, { actor: "operator", reason: "resume" });
-    expect(await after(WAIT)).not.toContain(REMINDER);
+    const resumed = await after(WAIT);
+    expect(resumed).toHaveLength(1);
+    expect(resumed[0]).toMatch(/expired/);
   });
 
   /** The reminder is written, but its first delivery fails, so it waits to be sent again. */
@@ -263,6 +296,25 @@ describe("the wait for the photo", () => {
     expect(await after(WAIT)).toEqual([]);
     expect(await after(WAIT)).toEqual([REMINDER]);
     expect(await after(WAIT)).toEqual([]);
+  });
+
+  it("never repeats a reminder that may have arrived", async () => {
+    await untilPhotoQuestion();
+    // A send that times out may still have reached the chat.
+    harness.transport.script = [{ status: "uncertain", errorCode: "timeout" }];
+    expect(await after(WAIT)).toEqual([]);
+    expect(await after(60_000)).toEqual([]);
+    expect(await after(WAIT)).toEqual([]);
+    expect(await after(24 * 60 * 60 * 1000)).toEqual([]);
+  });
+
+  it("writes no second reminder when the chat writes after one that may have arrived", async () => {
+    await untilPhotoQuestion();
+    harness.transport.script = [{ status: "uncertain", errorCode: "timeout" }];
+    expect(await after(WAIT)).toEqual([]);
+    await harness.say(ADA, "HELP");
+    expect(await after(WAIT)).toEqual([]);
+    expect(await after(24 * 60 * 60 * 1000)).toEqual([]);
   });
 
   it("drops a reminder still waiting to be sent once the photo is in", async () => {

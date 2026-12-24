@@ -120,8 +120,9 @@ const CONSENT_EXEMPT = new Set([
 ]);
 
 /**
- * Replies that speak only to a chat gone quiet. Anything the chat sends before one goes out makes
- * it untrue or needless, so it is dropped at the dispatch boundary rather than sent late.
+ * Replies that speak once, and only to a chat gone quiet. Anything the chat sends before one goes
+ * out makes it untrue or needless, and a send that may have reached the chat has already spoken,
+ * so either way it is dropped at the dispatch boundary rather than sent late or twice.
  */
 const QUIET_CHAT_ONLY = new Set(["report.evidenceWaiting"]);
 
@@ -133,6 +134,18 @@ function heardSince(core: ReportingCore, conversationId: string, since: number):
            AND received_at >= $since LIMIT 1`
       )
       .get({ conversation: conversationId, since }) !== null
+  );
+}
+
+/** A send of the message `o` that may have reached the chat: one timed out, or cut off by a crash. */
+export const MAY_HAVE_ARRIVED = `EXISTS (SELECT 1 FROM delivery_attempts t WHERE t.outbox_id = o.id
+  AND t.state IN ('uncertain','dispatching'))`;
+
+function mayHaveArrived(core: ReportingCore, outboxId: string): boolean {
+  return (
+    core.db
+      .query(`SELECT 1 FROM delivery_outbox o WHERE o.id = $id AND ${MAY_HAVE_ARRIVED}`)
+      .get({ id: outboxId }) !== null
   );
 }
 
@@ -169,7 +182,10 @@ function claimNext(
     if (!row || row.state === "dispatching") return null;
     const now = core.clock.now();
     // Before its retry is due, so a dropped reply holds back none of those behind it.
-    if (QUIET_CHAT_ONLY.has(row.reply_kind) && heardSince(core, conversationId, row.created_at)) {
+    if (
+      QUIET_CHAT_ONLY.has(row.reply_kind) &&
+      (heardSince(core, conversationId, row.created_at) || mayHaveArrived(core, row.id))
+    ) {
       core.db
         .query("UPDATE delivery_outbox SET state = 'suppressed', updated_at = $now WHERE id = $id")
         .run({ id: row.id, now });

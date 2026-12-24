@@ -325,6 +325,21 @@ describe("Telegram reporting on the existing bot", () => {
     expect(sentTexts().at(-1)).toContain("• Photos: 1");
   });
 
+  it("asks for no photo while Telegram takes no reports, then reminds once it does", async () => {
+    await untilPhotoQuestion();
+    const before = api.messages().length;
+    const telegram = channelControl("telegram");
+    setControl(harness.core, telegram, false, { actor: "operator", reason: "closed" });
+    harness.clock.advance(10 * 60 * 1000);
+    await drainThroughTelegram();
+    expect(sentTexts().slice(before)).toEqual([]);
+
+    setControl(harness.core, telegram, true, { actor: "operator", reason: "open" });
+    harness.clock.advance(10 * 60 * 1000);
+    await drainThroughTelegram();
+    expect(sentTexts().slice(before)).toEqual([expect.stringContaining("I'm still waiting for")]);
+  });
+
   it("answers a ten-photo album once, in the order sent, however its updates arrive", async () => {
     openTelegramChannel();
     // Ten photos fit this activity, so each of them reaches the report.
