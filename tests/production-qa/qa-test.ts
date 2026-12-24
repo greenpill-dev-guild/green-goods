@@ -44,7 +44,7 @@ import {
 import {
   installQaWallet,
   type QaWalletConfig,
-  isOpenfortSignIn,
+  isSignInRequest,
   publicRpcUrl,
   QA_WALLET_NAME,
   switchAccount,
@@ -206,7 +206,7 @@ export const test = base.extend<
     takeWriteSafety();
     const writes: string[] = [];
     const allowedWrites: string[] = [];
-    // Openfort sign-in requests, let through only when the run holds the identity's key.
+    // Sign-in requests, let through only when the run holds the identity's key.
     const signInRequests: string[] = [];
     let allowed: RegExp[] = [];
     let keptLocal = 0;
@@ -412,7 +412,7 @@ export const test = base.extend<
           allowedWrites.push(reason);
           return route.continue();
         }
-        if (reason && siweAccount && isOpenfortSignIn(request.method(), request.url())) {
+        if (reason && siweAccount && isSignInRequest(request.method(), request.url())) {
           signInRequests.push(new URL(request.url()).pathname);
           return route.continue();
         }
@@ -682,6 +682,24 @@ export async function signInApp(app: Page): Promise<void> {
   });
   await app.waitForLoadState("networkidle", { timeout: 30_000 }).catch(() => undefined);
   await skipTermsNotice(app);
+}
+
+/**
+ * An account in more than one garden is asked which one Home opens in before it shows any launcher.
+ * A fresh browser remembers none, so a case that starts from Home picks the QA garden here.
+ */
+export async function chooseQaGardenWhenAsked(app: Page): Promise<void> {
+  const launcher = app.getByTestId("work-dashboard-button");
+  const choose = app.getByRole("heading", { level: 1, name: "Choose a Garden" });
+  await expect(launcher.or(choose).first(), "Home settles").toBeVisible({ timeout: 45_000 });
+  if (!(await choose.isVisible())) return;
+  if (!profile.gardenName) blocked("Needs the named QA garden to choose it.");
+  const name = profile.gardenName.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  await app
+    .getByRole("region", { name: "Your Gardens" })
+    .getByRole("button", { name: new RegExp(`^${name}\\b`) })
+    .click();
+  await expect(launcher, "choosing a garden opens Home").toBeVisible({ timeout: 45_000 });
 }
 
 /**

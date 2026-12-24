@@ -7,6 +7,7 @@ import type { Locator, Page } from "@playwright/test";
 import { addQaPasskey } from "../fixtures/qa-passkey";
 import {
   blocked,
+  chooseQaGardenWhenAsked,
   expect,
   identityAddress,
   profile,
@@ -45,6 +46,7 @@ test("PWA-075 Your Work's Pending holds your own work, and To Review the queue y
 }) => {
   const app = await qa.openApp();
   await signInApp(app);
+  await chooseQaGardenWhenAsked(app);
   const needsAttention = await countIn(app.getByText(/\d+ submissions? to review/i).first());
   const homeBadge = await countIn(
     app.getByTestId("work-dashboard-button").locator("text=/\\d+/").first()
@@ -746,6 +748,7 @@ for (const identity of ["gardener", "steward"] as const) {
       await signInApp(app);
       const actor = identityAddress(identity);
       if (!actor) throw new Error("The QA role must identify its wallet.");
+      await chooseQaGardenWhenAsked(app);
       await app.getByTestId("work-dashboard-button").click();
       const sheet = app.getByRole("dialog");
       await sheet.getByTestId("tab-completed").click();
