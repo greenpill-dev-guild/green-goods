@@ -2048,4 +2048,42 @@ describe("useWorkSubmissionFlowController", () => {
     await waitFor(() => expect(view.result.current.linkIntentStatus).toBe("valid"));
     expect(view.result.current.promptCount).toBe(3);
   });
+
+  it("opens an accepted promise's only action from the list, and still asks when it has two", async () => {
+    solarGarden();
+    mocks.actions = [liveAction(7, Domain.SOLAR), liveAction(9, Domain.SOLAR)];
+    const only = {
+      ...commitmentLinkIntent,
+      garden: ACTIVE_GARDEN,
+      actionUID: 9,
+      approvedCount: 0,
+      requiredCount: 2,
+    } satisfies WorkLinkChoice;
+    const other = { ...only, requirementIndex: 1, requirementLabel: "2", actionUID: 7 };
+    const readPromise = (choices: Parameters<typeof promiseOwed>[0]) => {
+      mocks.choices = choices;
+      mocks.workable = {
+        data: [promiseOwed(choices, false)],
+        isPending: false,
+        isError: false,
+        fetchStatus: "idle",
+      };
+    };
+
+    readPromise([only, other]);
+    const two = renderFlow(ExitWrapper);
+    act(() => two.result.current.start.pickPromise(two.result.current.start.promises[0]));
+    expect(two.result.current.start.screen).toMatchObject({ kind: "promise" });
+    expect(mocks.setActiveTab).not.toHaveBeenCalledWith("Media");
+    two.unmount();
+
+    readPromise([only]);
+    const one = renderFlow(ExitWrapper);
+    act(() => one.result.current.start.pickPromise(one.result.current.start.promises[0]));
+    await waitFor(() => expect(mocks.setActiveTab).toHaveBeenLastCalledWith("Media"));
+    expect(mocks.setDraftAction).toHaveBeenLastCalledWith(9);
+    expect(one.result.current.linkIntentStatus).toBe("valid");
+    // The work and its link; no take-up.
+    expect(one.result.current.promptCount).toBe(2);
+  });
 });
