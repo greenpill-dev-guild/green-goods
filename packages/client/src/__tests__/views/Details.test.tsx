@@ -6,6 +6,7 @@
  */
 
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { createElement } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { IntlProvider } from "react-intl";
@@ -64,6 +65,7 @@ vi.mock("@/components/Inputs", () => ({
 // Import after mocks
 import type { WorkInput } from "@green-goods/shared/types/domain";
 import type { WorkFormData } from "@green-goods/shared/hooks/work/useWorkForm";
+import { instructionTemplates } from "@green-goods/shared/utils/action/templates";
 import { WorkDetails } from "../../views/Garden/Details";
 
 const messages: Record<string, string> = {
@@ -78,6 +80,7 @@ const messages: Record<string, string> = {
   "app.garden.details.locationDenied": "Location access denied",
   "app.garden.details.feedback": "Notes",
   "app.garden.details.selectRange": "Select a range",
+  "app.garden.details.moreOptional": "More details (optional)",
   "app.common.add": "Add",
   "app.common.remove": "Remove",
 };
@@ -339,6 +342,58 @@ describe("WorkDetails", () => {
       value: original,
       writable: true,
       configurable: true,
+    });
+  });
+
+  describe("quick log", () => {
+    const { details } = instructionTemplates["waste.bucket_dropoff"].uiConfig;
+
+    // Chrome in English drops the comma from a number input, so "2,5" was logged as 25 kg.
+    it.each([
+      ["2,5", 2.5],
+      ["2.5", 2.5],
+      ["12", 12],
+    ])("reads a weight typed as %s", async (typed, weight) => {
+      renderDetails({ config: details, inputs: details.inputs });
+
+      const input = screen.getByTestId("input-estimatedWeightKg");
+      await userEvent.type(input, typed);
+
+      expect(input).toHaveValue(typed);
+      expect(input).toHaveAttribute("inputmode", "decimal");
+      expect(JSON.parse(screen.getByTestId("form-values").textContent ?? "{}")).toMatchObject({
+        estimatedWeightKg: weight,
+      });
+    });
+
+    it("holds no weight for an entry that is not a number", async () => {
+      renderDetails({ config: details, inputs: details.inputs });
+
+      await userEvent.type(screen.getByTestId("input-estimatedWeightKg"), "2,5,1");
+
+      expect(screen.getByTestId("form-values")).not.toHaveTextContent("estimatedWeightKg");
+    });
+
+    it("folds the optional fields after the weight, under a full-height summary", () => {
+      renderDetails({ config: details, inputs: details.inputs });
+
+      const summary = screen.getByText("More details (optional)");
+      const disclosure = summary.closest("details");
+      expect(disclosure).not.toHaveAttribute("open");
+      expect(disclosure).toContainElement(screen.getByTestId("input-timeSpentMinutes"));
+      expect(disclosure).toContainElement(screen.getByRole("switch", { hidden: true }));
+      expect(disclosure).toContainElement(screen.getByTestId("textarea-feedback"));
+      expect(disclosure).not.toContainElement(screen.getByTestId("input-estimatedWeightKg"));
+      expect(summary).toHaveClass("min-h-11");
+    });
+
+    it("leaves an ordinary action's fields unfolded and its number input as it was", () => {
+      const ordinary = instructionTemplates["waste.transfer_receipt"].uiConfig.details;
+      const { container } = renderDetails({ config: ordinary, inputs: ordinary.inputs });
+
+      expect(container.querySelector("details")).toBeNull();
+      const number = ordinary.inputs.find((input) => input.type === "number");
+      expect(screen.getByTestId(`input-${number?.key}`)).toHaveAttribute("type", "number");
     });
   });
 });
