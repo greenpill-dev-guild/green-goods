@@ -168,7 +168,7 @@ Later on December 23 the maintainer set the 2027 structure in three question rou
 
 | Initiative | Target and checkpoints | Projects |
 |---|---|---|
-| Green Goods, Fully Local | September 30, 2027; March 31 and June 30 | v3 Interface Revamp (new), Grove, Agent Messaging Channels, Promises and Rewards Flow, Garden Needs & Signals (parked), and v2.2.0 QA & Release until it is verified in production |
+| Green Goods, Fully Local | September 30, 2027; March 31 and June 30 | v3 Interface Revamp (new), Grove (Garden Browser Extension), Agent Messaging Channels, Promises and Rewards Flow, Garden Needs & Signals (parked), and Green Goods v2.2.0 QA & Release until it is verified in production |
 | Strong Roots | December 31, 2027; quarterly | Protocol Refactor & Audit Readiness (new), Ontology and Knowledge Graph, Certified & AT Protocol Integration, and Cosmo-Local Integration until its pilot reviews close |
 | Share the Harvest | June 30, 2027; March 31 | Impact Sharing & Storytelling (new) |
 | Grow Support | December 31, 2027; quarterly | Funder & Partner Outreach, Garden Endowments (parked) |
