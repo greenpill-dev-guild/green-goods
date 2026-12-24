@@ -110,9 +110,10 @@ refuses to reuse a server that was started with a different value.
 
 Expect missing data on the phone. The default stack gives the browser `http://localhost:3006` for
 indexed data and `http://127.0.0.1:3005` for the Agent API, and on a phone both addresses mean the
-phone itself. Gardens and other indexed records do not load, and uploads fail. For indexed data, set
-`VITE_ENVIO_INDEXER_URL` to the hosted indexer and run `bun run dev -- prod`. Uploads still fail there,
-because the hosted Agent accepts only listed web addresses.
+phone itself. Gardens and other indexed records do not load, and uploads fail. For indexed data, run
+`VITE_ENVIO_INDEXER_URL=<hosted indexer URL> bun run dev -- prod`. Set it in the command as shown: the
+launcher does not read this value from the root `.env`. Uploads still fail in this mode, because the
+hosted Agent accepts only listed web addresses.
 
 Test passkeys in a browser on the computer that runs the stack, because the dev servers accept them
 only at `localhost`. To try one through a tunnel, keep the tunnel running, stop the stack, and start it
