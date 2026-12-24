@@ -242,7 +242,9 @@ test("ADM-178 Old pending work and garden health reflect the actual review histo
     .sort((a, b) => a - b);
   await go(hub, "/garden/health");
   const main = hub.getByRole("main");
-  await expect(main.getByText("Garden Health", { exact: true })).toBeVisible({ timeout: 30_000 });
+  await expect(main.getByRole("heading", { name: "What Needs You", exact: true })).toBeVisible({
+    timeout: 30_000,
+  });
   const recent = [...latest.values()].some((t) => now - t < 7 * day);
   await expect(
     main.getByText(recent ? "Needs attention" : "Critical", { exact: true })
@@ -261,7 +263,8 @@ test("ADM-178 Old pending work and garden health reflect the actual review histo
   const n = Math.round(median > 14 ? median / 7 : median);
   const unit = median > 14 ? "week" : "day";
   const duration = median < 1 ? "Under a day" : n + " " + unit + (n === 1 ? "" : "s");
-  await expect(main.getByText("Median review time", { exact: true }).locator("..")).toContainText(
+  await go(hub, "/garden/impact");
+  await expect(main.getByText("Median Review Time", { exact: true }).locator("..")).toContainText(
     duration
   );
 });

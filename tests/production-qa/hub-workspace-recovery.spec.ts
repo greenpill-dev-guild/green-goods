@@ -132,27 +132,41 @@ test("ADM-181 The missing payout jar has the same explanation in both workspace 
   await expect(noJar).toBeVisible();
 });
 
-test("ADM-184 Attention Needed leads on mobile and returns to the desktop rail", async ({ qa }) => {
+test("ADM-184 What Needs You leads the Health tab, with Garden Status in the desktop rail", async ({
+  qa,
+}) => {
   const hub = await workspace(qa);
   await hub.setViewportSize({ width: 375, height: 800 });
   await hub.goto(workspaceUrl("/garden/health"));
   const alerts = hub
     .locator('[data-component="GardenAlertsCard"]')
-    .filter({ has: hub.getByRole("heading", { name: "Attention Needed", exact: true }) });
-  const health = hub.getByRole("heading", { name: "Garden Health", exact: true }).last();
+    .filter({ has: hub.getByRole("heading", { name: "What Needs You", exact: true }) });
+  const reviewHealth = hub.locator('[data-component="ReviewHealthCard"]');
+  const status = hub.getByRole("heading", { name: "Garden Status", exact: true });
   await expect(alerts).toBeVisible({ timeout: 30000 });
-  await expect(health).toBeVisible();
-  if (await alerts.getByText("No active alerts.", { exact: true }).isVisible())
+  await expect(reviewHealth).toBeVisible();
+  await expect(status).toBeVisible();
+  if (
+    await alerts.getByText("Nothing needs your attention right now.", { exact: true }).isVisible()
+  )
     blocked("Needs a QA garden with at least one active health alert.");
   await expect(hub.locator(".garden-tab-main").locator(alerts)).toBeVisible();
   let a = await alerts.boundingBox();
-  let h = await health.boundingBox();
-  expect(a && h && a.y + a.height <= h.y).toBeTruthy();
+  let r = await reviewHealth.boundingBox();
+  let s = await status.boundingBox();
+  expect(a && r && a.y + a.height <= r.y, "on a phone the alerts come before Review Health").toBe(
+    true
+  );
+  expect(a && s && a.y + a.height <= s.y, "on a phone the alerts come before Garden Status").toBe(
+    true
+  );
   await hub.setViewportSize({ width: 1280, height: 900 });
-  await expect(hub.locator("aside.garden-tab-rail").locator(alerts)).toBeVisible();
+  await expect(hub.locator("aside.garden-tab-rail").locator(status)).toBeVisible();
   a = await alerts.boundingBox();
-  h = await health.boundingBox();
-  expect(a && h && a.x > h.x).toBeTruthy();
+  r = await reviewHealth.boundingBox();
+  s = await status.boundingBox();
+  expect(a && r && a.y + a.height <= r.y, "on desktop the alerts still lead").toBe(true);
+  expect(a && s && s.x >= a.x + a.width, "on desktop Garden Status sits beside them").toBe(true);
 });
 
 test("ADM-036 The Review queue, detail and assessment wizard stay legible in both themes", async ({
@@ -250,8 +264,9 @@ test("ADM-016 Review dates, garden metrics and action descriptions use the selec
       tag: "pt",
       language: "Português",
       review: "Enviado",
-      health: "Saúde do jardim",
-      activity: "Última atividade",
+      health: "O que precisa de você",
+      waiting: "Aguardando revisão",
+      oldest: /^Mais antiga aguardando (?:hoje|há \d+ dias?)$/,
       actions: "Ações",
       field: "campo",
     },
@@ -259,8 +274,9 @@ test("ADM-016 Review dates, garden metrics and action descriptions use the selec
       tag: "es",
       language: "Español",
       review: "Enviado",
-      health: "Salud del jardín",
-      activity: "Última actividad",
+      health: "Qué te necesita",
+      waiting: "Esperando revisión",
+      oldest: /^La más antigua espera (?:desde hoy|hace \d+ días?)$/,
       actions: "Acciones",
       field: "campo",
     },
@@ -303,12 +319,9 @@ test("ADM-016 Review dates, garden metrics and action descriptions use the selec
     await expect(
       hub.getByRole("heading", { name: sample.health, exact: true }).last()
     ).toBeVisible();
-    const activity = hub
-      .getByText(sample.activity, { exact: true })
-      .locator("xpath=following-sibling::*[1]");
-    await expect(activity).toBeVisible();
-    const value = await activity.innerText();
-    expect.soft(value).not.toMatch(/\b(ago|no activity|hours?|weeks?|days?)\b/i);
+    // The queue above is not empty, so its metric says how long the oldest work has waited.
+    await expect(hub.getByText(sample.waiting, { exact: true }).first()).toBeVisible();
+    await expect.soft(hub.getByText(sample.oldest).first()).toBeVisible();
     await hub.goto(workspaceUrl("/actions"));
     const actions = hub.getByRole("heading", { name: sample.actions, exact: true }).first();
     const gate = hub.getByTestId("unauthorized");
