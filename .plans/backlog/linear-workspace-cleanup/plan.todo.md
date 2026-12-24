@@ -1,6 +1,6 @@
 # Linear workspace cleanup checklist
 
-**Feature Slug** `linear-workspace-cleanup` · **Stage** backlog · **Created** 2026-12-18 · **Last Updated** 2026-12-22
+**Feature Slug** `linear-workspace-cleanup` · **Stage** backlog · **Created** 2026-12-18 · **Last Updated** 2026-12-23
 
 The days below are a suggested ten-day review cadence. Work in batches as evidence permits. Do not reschedule the release or change issue dates to fit it. This hub tracks manual work outside the automated implementation queue.
 
@@ -135,12 +135,39 @@ A separate session reviewed every initiative and project on December 21, present
 | Community Evidence Mesh | Impact Framework, Impact Publishing and Sharing, Grove, Community Needs & Signals |
 | None, by decision | Garden Governance and Voting, Ontology and Knowledge Graph |
 
+## December 23 consolidation pass
+
+A live re-sort of all 368 open issues proposed one outcome for each: Done, cancel, a cycle, Backlog, or stay where it is. The maintainer decided each consequential item in two question rounds, and every write was read back. A second read-only pass then read all 286 Backlog issues for cancel and Done candidates.
+
+- Done after the maintainer's review: PRD-1595, PRD-1599, RESR-124, COM-53, RESR-21, PRD-979 and COM-52, each with a closing note naming its evidence.
+- Duplicates: COM-59 of MAR-57, and PRD-1162 of PRD-1750. Canceled: MAR-41 (its editing moved into MAR-48), RESR-70 (superseded by the 1 December cash-out ruling) and PRD-818 (not going ahead).
+- Moved to Backlog and out of their cycles: 30 idle Todo or started issues, including ten Garden Endowments issues that sat in future cycles (nine in Product, one in Research). Owners and priorities are unchanged. Three In Review issues on the list (GROW-90, GROW-94 and RESR-96) stayed In Review, because In Review issues move backwards only when the maintainer asks.
+- Projects merged and closed as Canceled, with the merge recorded on both sides:
+  - California Partnerships and Grants became the California (parked) milestone in Q1 Funding & Partner Delivery.
+  - User Account Management's four issues moved to the v2.2.0 Reserve · Journey improvements milestone. No phase milestone changed.
+  - Impact Framework was split by where each item is used. Its evaluator-fit studies and framework definitions went to Impact Publishing and Sharing as two milestones, its attestation schema and data standards to Ontology and Knowledge Graph, and two Growth items to Q1 Funding & Partner Delivery. The February 28 definition review stays on the Community Evidence Mesh card.
+- The 24 Growth issues with no project joined Q1 Funding & Partner Delivery.
+- Agent Messaging Channels has no target date, because the January 2027 target could not hold. Its project card and the Accessible Participation card say so.
+- The Backlog pass found no further cancel or Done candidates beyond those the maintainer decided. It read the start of each description and filtered the comments, so it is not a line-by-line audit.
+
+Read on December 23 after the pass: 356 open issues and 13 open projects.
+
+| Initiative | Open projects |
+|---|---|
+| Product Health | v2.2.0 QA & Release, Promises and Rewards Flow, Protocol Custody |
+| Accessible Participation | Agent Messaging Channels |
+| Season Two | Season Two Cohort Onboarding & Support |
+| Sustainability & Monetization | Cosmo-Local Integration, Garden Endowments |
+| Funding & Partnerships | Q1 Funding & Partner Delivery |
+| Community Evidence Mesh | Impact Publishing and Sharing, Grove, Community Needs & Signals |
+| None, by decision | Garden Governance and Voting, Ontology and Knowledge Graph |
+
 ## Open items for the maintainer
 
-- Name owners for PRD-1768 and PRD-1759 now that v2.2.0 has started.
 - Set the next targets for Product Health, Funding & Partnerships and Season Two after the December 31 readings; all three end on December 31.
-- Decide whether PRD-801 and PRD-806 in Community Needs & Signals are obsolete now that their hackathon has passed.
-- Give GROW-96, the Q4 report due on December 31, an owner.
+- Turn on two-week cycles for Growth and Marketing in each team's Linear settings, starting Thursday 31 December to line up with Product. The connector cannot change team settings.
+- Sixteen proposed cycle placements from the December 23 re-sort were not applied; COM-52 has since closed. Place the other fifteen at the next cycle review, each in its team's next cycle: Product Cycle 18 for the five v2.2.0 phase 05 issues (PRD-1040, PRD-1615, PRD-1616, PRD-1774 and PRD-1775) and PRD-998; Research Cycle 9 for RESR-101 and RESR-105; Community Cycle 13 for COM-54, COM-56, COM-57, COM-58 and COM-60; and Growth's first cycle, once Growth has cycles, for GROW-39 and GROW-103.
+- Decide whether the January 31, 2027 dates that remain should also clear: the Accessible Participation initiative's target, the Agent Messaging pilot milestone's target, and the provisional pilot checkpoint still named on the Community Evidence Mesh card. Only the project's own target was cleared.
 - Many older bodies link to the former `greenpill-dev-guild` workspace address. Whether those links redirect is unverified, so they were only fixed where a record was already being edited.
 - Rerun the PostHog rows in the three registers on December 31 and confirm the drafts.
 
@@ -159,6 +186,9 @@ Resolved on 22 December:
 
 - The six plan hubs that used project names from before the portfolio pass now name and link the current projects, in pull request 2139. Their folders and slugs are unchanged.
 - The Due & Overdue description now matches its filter: open issues whose due date has passed.
+- PRD-1768 and PRD-1759 are assigned to the maintainer and were started ahead of phase 05.
+- PRD-801 and PRD-806 are canceled, because their hackathon deadline passed in September. The feature work stays in Community Needs & Signals.
+- GROW-96 is canceled on the maintainer's decision; no Q4 report was sent.
 
 ## Maintenance cadence
 
