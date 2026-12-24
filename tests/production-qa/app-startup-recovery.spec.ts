@@ -70,15 +70,23 @@ test("PWA-106 App startup distinguishes offline and stale chunks and retries onl
     await cdp.send("Page.reload", { ignoreCache: true });
     await loaded;
   };
-  let mode: "offline" | "keep-broken" | "stale" = "offline";
+  let mode: "offline" | "keep-broken" | "stale" | "broken-first-page" = "offline";
   let requests = 0;
+  let pages = 0;
+  app.on("request", (request) => {
+    if (request.isNavigationRequest() && request.frame() === app.mainFrame()) pages++;
+  });
   const replace = async (route: Route) => {
     requests++;
     if (mode === "offline") {
       await app.context().setOffline(true);
       return route.abort("internetdisconnected");
     }
-    if (mode === "keep-broken" || requests === 1)
+    if (
+      mode === "keep-broken" ||
+      (mode === "stale" && requests === 1) ||
+      (mode === "broken-first-page" && pages <= 1)
+    )
       return route.fulfill({
         status: 404,
         contentType: "text/plain",
@@ -130,10 +138,13 @@ test("PWA-106 App startup distinguishes offline and stale chunks and retries onl
     await app.getByRole("button", { name: "Reload", exact: true }).click();
     await recovered();
 
-    // A missing module while the browser is online exercises the stale-version path.
+    // A missing module while the browser is online exercises the stale-version path. It stays
+    // missing for the whole page, so only the App's own reload can recover it.
     await reset();
     const third = await count();
+    mode = "broken-first-page";
     requests = 0;
+    pages = 0;
     await reload();
     await recovered();
     expect(requests).toBeGreaterThanOrEqual(2);

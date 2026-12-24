@@ -3,8 +3,8 @@ import { expect, signInApp, skipTermsWhenAsked, test, walletModal } from "./qa-t
 
 test.use({ identity: "gardener" });
 
-// PWA-020 asks for a rejected login signature. Observe what the released
-// browser actually requests before deciding how to exercise that branch.
+// PWA-020 asks for a rejected login signature. The App signs in by connecting alone, so this case
+// watches what the browser requests and fails if sign-in starts asking for a signature again.
 test("QA-APP-WALLET-CONNECT Observe the wallet requests that reach Home", async ({ qa }) => {
   const app = await qa.openApp();
   await skipTermsWhenAsked(app);
@@ -36,7 +36,7 @@ test("QA-APP-WALLET-CONNECT Observe the wallet requests that reach Home", async 
   expect(methods.some((method) => ["eth_accounts", "eth_requestaccounts"].includes(method))).toBe(
     true
   );
-  expect(methods.filter((method) => /sign|send/.test(method))).toEqual(["personal_sign"]);
+  expect(methods.filter((method) => /sign|send/.test(method))).toEqual([]);
 });
 
 test.describe("Wallet chooser cancellation", () => {
