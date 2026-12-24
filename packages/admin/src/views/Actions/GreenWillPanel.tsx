@@ -287,7 +287,7 @@ export function GreenWillPanel() {
                         ?.slug ?? "unknown"
                     )}
                     {" · "}
-                    {formatDate(grant.timestamp)}
+                    {formatDate(grant.timestamp, { locale: intl.locale })}
                   </p>
                 </div>
               ))}
@@ -347,7 +347,9 @@ export function GreenWillPanel() {
                       defaultMessage: "Issued {date}",
                     },
                     {
-                      date: badge.ownership ? formatDate(badge.ownership.issuedAt) : "—",
+                      date: badge.ownership
+                        ? formatDate(badge.ownership.issuedAt, { locale: intl.locale })
+                        : "—",
                     }
                   )}
                 </p>

@@ -154,7 +154,7 @@ export function toSafeDate(value: unknown): Date | null {
  */
 export function formatDate(
   value: unknown,
-  options?: Intl.DateTimeFormatOptions,
+  { locale, ...options }: Intl.DateTimeFormatOptions & { locale?: string } = {},
   fallback = "Invalid date"
 ): string {
   // Try Temporal-based formatting if available
@@ -163,7 +163,7 @@ export function formatDate(
     if (instant) {
       try {
         const zonedDateTime = instant.toZonedDateTimeISO(Temporal.Now.timeZoneId());
-        return zonedDateTime.toLocaleString(undefined, options);
+        return zonedDateTime.toLocaleString(locale, options);
       } catch {
         // Fall through to Date-based formatting
       }
@@ -175,7 +175,7 @@ export function formatDate(
   if (!date) return fallback;
 
   try {
-    return date.toLocaleDateString(undefined, options);
+    return date.toLocaleDateString(locale, options);
   } catch {
     return fallback;
   }
@@ -186,7 +186,7 @@ export function formatDate(
  */
 export function formatDateTime(
   value: unknown,
-  options?: Intl.DateTimeFormatOptions,
+  { locale, ...options }: Intl.DateTimeFormatOptions & { locale?: string } = {},
   fallback = "Invalid date"
 ): string {
   // Try Temporal-based formatting if available
@@ -195,7 +195,7 @@ export function formatDateTime(
     if (instant) {
       try {
         const zonedDateTime = instant.toZonedDateTimeISO(Temporal.Now.timeZoneId());
-        return zonedDateTime.toLocaleString(undefined, {
+        return zonedDateTime.toLocaleString(locale, {
           dateStyle: "medium",
           timeStyle: "short",
           ...options,
@@ -211,7 +211,7 @@ export function formatDateTime(
   if (!date) return fallback;
 
   try {
-    return date.toLocaleString(undefined, options);
+    return date.toLocaleString(locale, options);
   } catch {
     return fallback;
   }

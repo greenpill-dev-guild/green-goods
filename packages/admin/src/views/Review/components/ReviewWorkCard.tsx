@@ -224,7 +224,7 @@ export function ReviewWorkCard({
   eagerImages,
   onClick,
 }: ReviewWorkCardProps) {
-  const { formatMessage, formatRelativeTime } = useIntl();
+  const { formatMessage, formatRelativeTime, locale } = useIntl();
   const mediaUrls = work.media ?? [];
   const totalMedia = mediaUrls.length;
 
@@ -244,6 +244,7 @@ export function ReviewWorkCard({
     ? undefined
     : new Date(submittedAtMs).toISOString();
   const submittedAtExact = formatDateTime(work.createdAt, {
+    locale,
     dateStyle: "medium",
     timeStyle: "short",
   });
