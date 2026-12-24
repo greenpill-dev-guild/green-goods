@@ -313,6 +313,11 @@ export function useCommitmentQueueState(viewer?: Address | null): CommitmentQueu
     // queue something. Without this it would keep offering an act already
     // taken, which is the double-enqueue this whole mechanism exists to stop.
     refetchOnWindowFocus: "always",
+    // Nor does a cached answer hear what was queued while no screen that reads it was open, so a
+    // screen that opens reads the queue again. The app's reading cache never answers for it: a
+    // copy from an earlier visit would leave out a promise made since.
+    refetchOnMount: "always",
+    persister: undefined,
   });
 
   const refresh = useCallback(() => {

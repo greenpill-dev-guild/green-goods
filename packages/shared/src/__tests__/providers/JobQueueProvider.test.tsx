@@ -612,6 +612,52 @@ describe("providers/JobQueueProvider", () => {
       expect(queueToasts.takeUpFailed).toHaveBeenCalledOnce();
     });
 
+    it.each([
+      ["passkey", 1],
+      // A wallet's creation goes only from its own tap, which already says how it ended.
+      ["wallet", 0],
+    ])("says a promise gave up, for a %s sign-in, once it will not be tried again", async (authMode, told) => {
+      mockUseAuth.mockReturnValue({ authMode, walletAddress: null });
+      const subscribedHandlers = new Set<(event: QueueEvent) => void>();
+      mockJobQueue.subscribe.mockImplementation((handler: (event: QueueEvent) => void) => {
+        subscribedHandlers.add(handler);
+        return () => subscribedHandlers.delete(handler);
+      });
+      const promise = {
+        id: "creation-1",
+        kind: "commitment",
+        payload: { poolId: 7n, direction: 1, metadata: { title: "Repair the pump" } },
+        chainId: 42161,
+        userAddress: "0xSmartAccount",
+        createdAt: 1,
+        attempts: 1,
+        synced: false,
+      } as unknown as Job;
+      renderHook(() => useJobQueue(), { wrapper: createWrapper() });
+      const fail = (job: Job, error: string) =>
+        act(async () => {
+          subscribedHandlers.forEach((handler) =>
+            handler({ type: "job_failed", jobId: job.id, job, error })
+          );
+        });
+
+      // One that will be tried again says so on its row, and a discard is the person's own act.
+      await fail(promise, "network");
+      await fail({ ...promise, attempts: 5 }, "discarded");
+      expect(toastService.error).not.toHaveBeenCalled();
+
+      await fail({ ...promise, attempts: 5 }, "network");
+      expect(toastService.error).toHaveBeenCalledTimes(told);
+      if (told) {
+        expect(toastService.error).toHaveBeenCalledWith(
+          expect.objectContaining({
+            title: "app.toast.queue.jobFailed.title",
+            message: "app.toast.queue.jobFailed.promiseMessage",
+          })
+        );
+      }
+    });
+
     it("names no take-up stage for a take-up that no work waits on", async () => {
       const subscribedHandlers = new Set<(event: QueueEvent) => void>();
       mockJobQueue.subscribe.mockImplementation((handler: (event: QueueEvent) => void) => {
