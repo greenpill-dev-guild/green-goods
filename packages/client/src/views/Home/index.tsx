@@ -35,11 +35,10 @@ import {
   hasArrivalPassed,
   markArrivalPassed,
 } from "./arrivalToast";
-import { CommitmentsSheetIcon } from "./CommitmentsSheet/Icon";
+import { CommitmentsSheetLauncherSlot } from "./CommitmentsSheet/LauncherSlot";
 import { DeferredLauncher } from "./DeferredLauncher";
 import {
   CommitmentsSheet,
-  CommitmentsSheetLauncher,
   GardenSwitcherSheet,
   NotificationsLauncher,
   WalletSheet,
@@ -433,11 +432,10 @@ const Home: React.FC = () => {
             ) : (
               <>
                 <WalletSheetIcon onClick={openWalletSheet} />
-                <DeferredLauncher
-                  placeholder={<CommitmentsSheetIcon onClick={openCommitmentsSheet} actCount={0} />}
-                >
-                  <CommitmentsSheetLauncher onClick={openCommitmentsSheet} />
-                </DeferredLauncher>
+                <CommitmentsSheetLauncherSlot
+                  open={isCommitmentsSheetOpen}
+                  onOpen={openCommitmentsSheet}
+                />
                 <WorkDashboardIcon />
                 {/* The bell reads the active garden's events: a remembered one while the list
                   loads, or the chosen one (DL-130). */}
