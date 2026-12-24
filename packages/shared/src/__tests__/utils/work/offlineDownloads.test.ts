@@ -1,11 +1,12 @@
 /** @vitest-environment happy-dom */
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 const media = vi.hoisted(() => ({
+  online: false,
   createUrl: vi.fn((_file: File, _owner: string) => "blob:verified-original"),
   cleanupUrls: vi.fn(),
 }));
 vi.mock("../../../stores/connectivity", () => ({
-  connectivityStore: { getSnapshot: () => false },
+  connectivityStore: { getSnapshot: () => media.online },
 }));
 vi.mock("../../../modules/job-queue/media-resource-manager", () => ({
   mediaResourceManager: media,
@@ -24,10 +25,13 @@ let clicked: string[];
 beforeEach(() => {
   vi.useFakeTimers();
   vi.clearAllMocks();
+  media.online = false;
   clicked = [];
   vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (
     this: HTMLAnchorElement
   ) {
+    expect(this.target).toBe("");
+    expect(this.download).toBeTruthy();
     clicked.push(this.href);
   });
 });
@@ -66,4 +70,38 @@ it("does not use a managed display preview as proof that the original is downloa
   await expect(downloadWorkMedia(work)).rejects.toThrow("Original media is not available offline");
   expect(clicked).toEqual([]);
   expect(open).not.toHaveBeenCalledWith("gg-offline-media");
+});
+
+it("saves cross-origin media from local bytes without opening another tab", async () => {
+  media.online = true;
+  const request = vi.fn(
+    async () => new Response("photo", { headers: { "Content-Type": "image/jpeg" } })
+  );
+  vi.stubGlobal("fetch", request);
+  await downloadWorkMedia(work);
+  expect(request).toHaveBeenCalledWith(work.media[0]);
+  expect(clicked).toEqual(["blob:verified-original"]);
+  const [file, owner] = media.createUrl.mock.calls[0];
+  expect(file.type).toBe("image/jpeg");
+  await expect(file.text()).resolves.toBe("photo");
+  await vi.advanceTimersByTimeAsync(1_000);
+  expect(media.cleanupUrls).toHaveBeenCalledWith(owner);
+});
+
+it("rejects a failed gateway response without navigating to it", async () => {
+  media.online = true;
+  vi.stubGlobal("fetch", async () => new Response("unavailable", { status: 503 }));
+  await expect(downloadWorkMedia(work)).rejects.toThrow();
+  expect(clicked).toEqual([]);
+});
+
+it("downloads local and remote attachments in order without fetching the local URL", async () => {
+  media.online = true;
+  const request = vi.fn(async () => new Response("photo"));
+  vi.stubGlobal("fetch", request);
+  const pending = downloadWorkMedia({ ...work, media: ["blob:local", ...work.media] });
+  await vi.advanceTimersByTimeAsync(500);
+  await pending;
+  expect(request).toHaveBeenCalledTimes(1);
+  expect(clicked).toEqual(["blob:local", "blob:verified-original"]);
 });
