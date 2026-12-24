@@ -162,6 +162,7 @@ vi.mock("@/components/AdminDialog", async (importOriginal) => ({
 vi.mock("@/components/DiscardChangesDialog", () => ({ DiscardChangesDialog: () => null }));
 
 import { MemoryRouter } from "react-router-dom";
+import { CapitalsStep } from "@/components/Action/CreateActionSteps/CapitalsStep";
 import { InstructionsStep } from "@/components/Action/CreateActionSteps/InstructionsStep";
 import CreateAction from "../../views/Actions/CreateAction";
 
@@ -293,17 +294,46 @@ it("holds pending action registration with a confirmation check and no Try Again
   expect(mockOnSubmit).not.toHaveBeenCalled();
 });
 
-// The Hub build runs React Compiler, which re-renders the step only when its own state changes:
+// The Hub build runs React Compiler, which re-renders a step only when its own state changes:
 // the form object it is handed never does. Vitest does not run the compiler, so memo stands in.
+const CompiledCapitalsStep = React.memo(CapitalsStep);
 const CompiledInstructionsStep = React.memo(InstructionsStep);
 
-function InstructionsHarness() {
+function StepHarness({ step: Step }: { step: typeof CompiledCapitalsStep }) {
   const form = useForm<CreateActionFormData>({ defaultValues: createActionDefaultValues() });
-  return <CompiledInstructionsStep form={form} />;
+  return <Step form={form} />;
 }
 
+it("shows each capital as ticked, and a second tick keeps the first", async () => {
+  renderWithIntl(<StepHarness step={CompiledCapitalsStep} />);
+  const social = screen.getByRole("checkbox", { name: "Social" });
+  const living = screen.getByRole("checkbox", { name: "Living" });
+
+  await userEvent.click(social);
+  expect(social).toBeChecked();
+
+  await userEvent.click(living);
+  expect(living).toBeChecked();
+  expect(social).toBeChecked();
+
+  await userEvent.click(social);
+  expect(social).not.toBeChecked();
+  expect(living).toBeChecked();
+});
+
+it("shows an action image once it is chosen", async () => {
+  renderWithIntl(<StepHarness step={CompiledCapitalsStep} />);
+
+  await userEvent.upload(
+    document.querySelector<HTMLInputElement>("#create-action-media")!,
+    new File(["png"], "bucket.png", { type: "image/png" })
+  );
+
+  expect(await screen.findByAltText("bucket.png")).toBeInTheDocument();
+});
+
 it("shows the bucket drop-off template in the builder as soon as it is picked", async () => {
-  renderWithIntl(<InstructionsHarness />);
+  renderWithIntl(<StepHarness step={CompiledInstructionsStep} />);
   expect(screen.queryByDisplayValue("Capture Bucket Photo")).not.toBeInTheDocument();
 
   await userEvent.selectOptions(
