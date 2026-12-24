@@ -86,7 +86,7 @@ filter, not the list.
 ## Working with it locally
 
 You rarely need a real passkey ceremony in development. The dev-only bypass from
-[Getting Started](../getting-started#path-a-run-against-hosted-services)
+[Getting Started](../getting-started#path-a-run-the-browser-apps)
 (`?mockAuth=steward&presentation=pwa`) signs you in as a test identity. The Playwright passkey
 project (`tests/specs/client.passkey.spec.ts`) drives a virtual authenticator and expects its
 strict server substitute to reject the credential, leaving the user signed out after reload.
