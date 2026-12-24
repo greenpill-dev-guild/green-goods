@@ -7,7 +7,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { commitmentPoolingKeys } from "../config/query-keys/commitment-pooling";
 import { useCommitmentQueueState } from "../hooks/commitment-pooling/useCommitmentQueueState";
 import { jobQueueEventBus } from "../modules/job-queue/event-bus";
-import { TransactionConfirmationPendingError } from "../modules/transactions/types";
 import type { Job } from "../types/job-queue";
 import type { Address } from "../types/domain";
 import { createTestQueryClient } from "./test-utils/query-client";
@@ -419,38 +418,59 @@ describe("useCommitmentQueueState", () => {
     expect(failureOf("create-3")).toBeUndefined();
   });
 
-  // The queue stores a thrown error as its message, and a phone keeps that text across App updates.
-  // Reword the error and a send that may have landed is shown as failed: keep reading this text too.
-  const STORED_UNANSWERED_SEND = "transaction-confirmation-pending";
-
-  it("reads the text the queue stores for a send that was never answered", () => {
-    expect(new TransactionConfirmationPendingError().message).toBe(STORED_UNANSWERED_SEND);
-  });
-
-  it("marks a creation that went out and was never answered, which the queue keeps no transaction for", async () => {
+  it("tells a creation that may still land from one that is free to go or be dropped", async () => {
+    const recorded = { recordsSends: true };
+    const onRecord = { broadcastPending: true, broadcast: { kind: "user-operation", hash: "0x1" } };
+    const failure = { messageId: "app.errors.blockchain.network.message" };
+    const lastError = "HTTP request failed: Failed to fetch";
     mocks.getJobs.mockResolvedValue([
-      // Its UserOperation went out and the read of its receipt failed: stored as a failed try.
-      creation({ id: "unread", attempts: 1, lastError: STORED_UNANSWERED_SEND }),
-      // Its receipt outlasted the limit, after an earlier try had failed before it was sent.
+      // Its UserOperation went out and was never answered, on a try after one that failed.
       creation({
-        id: "outlasted",
-        attempts: 1,
-        lastError: "HTTP request failed: Failed to fetch",
-        meta: { waitingForDependency: true, waitingReason: "awaiting-confirmation" },
+        id: "unanswered",
+        attempts: 5,
+        lastError,
+        payload: { ...(creation().payload as object), sendCheckpoint: onRecord } as never,
+        meta: { ...recorded, waitingReason: "awaiting-confirmation" },
       }),
-      creation({ id: "declined", attempts: 1, lastError: "User rejected the request" }),
-      creation({ id: "untried" }),
+      creation({ id: "failed-try", attempts: 1, lastError, meta: recorded }),
+      // It was lost, never landed, and may be sent again.
+      creation({
+        id: "reopened",
+        attempts: 1,
+        lastError,
+        meta: { ...recorded, waitingReason: "send-intent-expired" },
+      }),
+      // An earlier version queued these and kept no record of what it sent.
+      creation({ id: "earlier-failed-try", attempts: 1, lastError }),
+      creation({
+        id: "earlier-unanswered",
+        attempts: 1,
+        lastError,
+        meta: { waitingReason: "awaiting-confirmation" },
+      }),
     ]);
     const { result } = renderHookWithProviders(() => useCommitmentQueueState(VIEWER));
-    await waitFor(() => expect(result.current.pendingCreates).toHaveLength(4));
-    const mayHaveSent = (jobId: string) =>
-      result.current.pendingCreates.find((row) => row.jobId === jobId)?.mayHaveSent;
+    await waitFor(() => expect(result.current.pendingCreates).toHaveLength(5));
+    const row = (jobId: string) => {
+      const found = result.current.pendingCreates.find((entry) => entry.jobId === jobId);
+      return [
+        found?.hasRecordedSend,
+        found?.discardable,
+        found?.mayHaveUnrecordedSend,
+        found?.sendFailure,
+      ];
+    };
 
-    expect(mayHaveSent("unread")).toBe(true);
-    expect(mayHaveSent("outlasted")).toBe(true);
-    // Nothing left the phone, so these are free to be sent again.
-    expect(mayHaveSent("declined")).toBe(false);
-    expect(mayHaveSent("untried")).toBe(false);
+    expect(row("unanswered")).toEqual([true, false, false, undefined]);
+    expect(row("failed-try")).toEqual([false, true, false, failure]);
+    expect(row("reopened")).toEqual([
+      false,
+      true,
+      false,
+      { messageId: "app.pool.queued.notSentNote" },
+    ]);
+    expect(row("earlier-failed-try")).toEqual([false, true, true, failure]);
+    expect(row("earlier-unanswered")).toEqual([false, true, true, undefined]);
   });
 
   it("holds Discard back from an act whose send is on record, and says it is confirming", async () => {

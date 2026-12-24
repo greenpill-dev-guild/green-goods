@@ -87,7 +87,10 @@ export function isWaitingReprobeThrottled(job: Job, now: number = Date.now()): b
 const SEND_RECORDS: Record<string, { field: string; keepsOtherState?: boolean }> = {
   work: { field: "uploadCheckpoint", keepsOtherState: true },
   approval: { field: "sendCheckpoint" },
-  // Commitment acts. The two creations keep their `submittedTxHash` path.
+  // Commitment acts. A creation is asked for on the chain by its request key before this record
+  // is settled, and keeps `submittedTxHash` beside it once its transaction is known.
+  commitment: { field: "sendCheckpoint" },
+  commitmentSeries: { field: "sendCheckpoint" },
   claim: { field: "sendCheckpoint" },
   evidence: { field: "sendCheckpoint" },
   workLink: { field: "sendCheckpoint" },
@@ -103,9 +106,30 @@ export function sendsOnReopen(kind: string): boolean {
   return kind === "work" || kind === "approval";
 }
 
-/** Whether this kind records each send, so a send on record is settled rather than sent again. */
-export function recordsSends(kind: string): boolean {
-  return Object.prototype.hasOwnProperty.call(SEND_RECORDS, kind);
+/** A promise or a series being made. The chain keeps one per request key, so it is asked first. */
+export function isCreation(kind: string): boolean {
+  return kind === "commitment" || kind === "commitmentSeries";
+}
+
+/** What a creation is admitted with: every send of it, from its first, leaves a record. */
+export function admissionMeta(kind: string): Record<string, unknown> {
+  return isCreation(kind) ? { recordsSends: true } : {};
+}
+
+/**
+ * Whether a creation was queued before its sends were recorded. Having no record proves nothing
+ * about one of these: an earlier version may have sent it and lost the answer.
+ */
+export function mayHaveUnrecordedSend(job: Pick<Job, "kind" | "meta">): boolean {
+  return isCreation(job.kind) && job.meta?.recordsSends !== true;
+}
+
+/**
+ * Whether a commitment act that was declined, or lost and then reopened, waits for the person's own
+ * tap. A creation does not: it is tried again on the queue's usual timing.
+ */
+export function waitsForExplicitSend(kind: string): boolean {
+  return !isCreation(kind);
 }
 
 /**

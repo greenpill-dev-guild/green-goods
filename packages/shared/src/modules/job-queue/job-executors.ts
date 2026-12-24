@@ -20,19 +20,31 @@ import {
   resolveDeferredWorkIdentity,
 } from "../commitment-pooling/work-identity";
 import { isCanonicalTransactionHash } from "../transactions/confirmation";
-import { ReceiptWaitLimitError, type TransactionSender } from "../transactions/types";
+import type { TransactionSender } from "../transactions/types";
 import type { StrandedCommitmentLookup } from "../work/stranded-intent";
 import {
   AwaitingWorkConfirmation,
+  forgetWorkBroadcast,
   reconcileWorkTransaction,
   retainedWorkBroadcastReference,
 } from "../work/work-confirmation";
 import { buildCommitmentContractCall } from "./commitment-call-builder";
 import { type CommitmentChainReads, createCommitmentChainReads } from "./commitment-chain-reads";
-import { sendRecordedAct, settleActSend, waitingForRecordedSend } from "./commitment-send-record";
+import {
+  clearActSendRecord,
+  sendRecordedAct,
+  settleActSend,
+  waitingForRecordedSend,
+} from "./commitment-send-record";
 import { jobQueueDB } from "./db";
 import { publishPendingEvidence } from "./evidence-publisher";
-import { ActRefusedByChain, hasRecordedSend, recordsSends } from "./queue-policy";
+import {
+  ActRefusedByChain,
+  hasRecordedSend,
+  isCreation,
+  sendCheckpointOf,
+  writeSendCheckpoint,
+} from "./queue-policy";
 import { observeTransactionNonce } from "./send-guards";
 
 // These refusals depend on the submitted identity, the promise's fixed settings,
@@ -191,15 +203,18 @@ async function publishPendingCommitmentMetadata(
 }
 
 /**
- * Whether a creation kept as submitted ended without landing: its transaction reverted, or
- * another took the nonce it used. A read that cannot say leaves it waiting.
+ * Whether the transaction a creation sent ended without landing: it reverted, or another took the
+ * nonce it used. A read that cannot say leaves it waiting.
  */
-async function keptCreationEnded(job: Job, reads: CommitmentChainReads): Promise<boolean> {
-  const hash = job.meta?.submittedTxHash;
-  if (job.kind !== "commitment" && job.kind !== "commitmentSeries") return false;
+async function sentCreationEnded(job: Job, reads: CommitmentChainReads): Promise<boolean> {
+  if (!isCreation(job.kind)) return false;
+  const sent = sendCheckpointOf(job);
+  const hash = job.meta?.submittedTxHash ?? sent?.transactionHash;
   if (typeof hash !== "string" || !isCanonicalTransactionHash(hash)) return false;
   if (await reads.transactionReverted?.(hash)) return true;
-  const nonce = job.meta?.submittedTxNonce;
+  // A creation queued before its sends were recorded kept the nonce beside its hash.
+  const used = sent?.transactionNonce;
+  const nonce = used?.hash === hash ? used.nonce : job.meta?.submittedTxNonce;
   if (typeof nonce !== "number" || !reads.transactionSuperseded) return false;
   return reads.transactionSuperseded(hash, job.userAddress as Address, nonce).catch(() => false);
 }
@@ -223,15 +238,19 @@ export async function executeCommitmentQueueJob(
   const chainReads = deps.reads ?? createCommitmentChainReads({ chainId, moduleAddress });
   // A creation kept as submitted when its receipt outlasted the queue's limit (PRD-1551) made
   // nothing if that transaction then reverted, or can never land once another took its nonce
-  // (a cancel or a replacement). Its hash is cleared so the creation can go again, as one that
-  // ended so inside the wait always could; the chain is still asked for it first, so a
-  // replacement that landed is recovered, not sent twice. One pending or unknown keeps waiting.
-  if (await keptCreationEnded(job, chainReads)) {
+  // (a cancel or a replacement). Its hash and its send record are cleared so the creation can go
+  // again, as one that ended so inside the wait always could; the chain is still asked for it
+  // first, so a replacement that landed is recovered, not sent twice. One pending or unknown keeps
+  // waiting.
+  if (await sentCreationEnded(job, chainReads)) {
     const { submittedTxHash: _ended, submittedTxNonce: _nonce, ...meta } = job.meta ?? {};
     job.meta = meta;
+    writeSendCheckpoint(job, undefined);
+    forgetWorkBroadcast(jobId);
     await store.updateJob({ ...job });
   }
-  if (recordsSends(job.kind) && (hasRecordedSend(job) || retainedWorkBroadcastReference(jobId))) {
+  const sendOnRecord = hasRecordedSend(job) || Boolean(retainedWorkBroadcastReference(jobId));
+  if (sendOnRecord && !isCreation(job.kind)) {
     return settleActSend(jobId, job, chainId, sender, store, chainReads, deps);
   }
   // Add and Send's second act goes after its proof: sent first, it would settle
@@ -301,7 +320,10 @@ export async function executeCommitmentQueueJob(
       };
     }
   }
-  const commitmentJob = toCommitmentJob({ ...executionJob, id: jobId }, chainId, moduleAddress);
+  const commitmentJob = {
+    ...toCommitmentJob({ ...executionJob, id: jobId }, chainId, moduleAddress),
+    sendOnRecord,
+  };
 
   let result: Awaited<ReturnType<typeof executeCommitmentJob>>;
   try {
@@ -352,19 +374,22 @@ export async function executeCommitmentQueueJob(
           args: built.args,
           chainId: targetChain,
         };
-        // A creation keeps the transaction it sent rather than a send record. One whose receipt
-        // outlasted the queue's limit went out all the same: kept as submitted, the next pass
-        // waits for the chain to show it instead of sending it again.
-        if (!recordsSends(job.kind)) {
+        // A creation is recorded as the other acts are, so one whose answer is lost is neither
+        // dropped nor sent twice. One whose transaction is known went out all the same: kept as
+        // submitted, the next pass waits for the chain to show it.
+        if (isCreation(job.kind)) {
           try {
-            return (await sender.sendContractCall(call)).hash;
+            return await sendRecordedAct(jobId, job, call, sender, store, {
+              readChainHead: chainReads.readChainHead,
+            });
           } catch (error) {
-            if (!(error instanceof ReceiptWaitLimitError && error.hash)) throw error;
+            if (!(error instanceof AwaitingWorkConfirmation)) throw error;
             // Keep the nonce it used while the network holds it: only that can later show
             // another transaction took its place.
-            const nonce = await chainReads.readTransactionNonce?.(error.hash).catch(() => null);
-            if (typeof nonce === "number") job.meta = { ...job.meta, submittedTxNonce: nonce };
-            return error.hash;
+            await observeTransactionNonce(job, chainReads, store);
+            const sent = sendCheckpointOf(job)?.transactionHash;
+            if (!sent) throw error;
+            return sent;
           }
         }
         // A wallet estimates inside its own send, after the intent is recorded;
@@ -419,12 +444,25 @@ export async function executeCommitmentQueueJob(
     if (waiting) return waiting;
     if (error instanceof EarnedRewardWaiting && !hasRecordedSend(job))
       return { status: "waiting", reason: error.reason };
-    // A creation's UserOperation that outlasted the limit names no transaction to keep, but it
-    // went out and may still land: it waits, spending no attempt. The next pass asks the chain
-    // for the creation first, and the contract keeps one per request key (PRD-1551).
-    if (!recordsSends(job.kind) && error instanceof ReceiptWaitLimitError && !error.hash)
-      return { status: "waiting", reason: "awaiting-confirmation" };
     throw error;
+  }
+
+  if (sendOnRecord && isCreation(job.kind)) {
+    // The chain answered for its request key with a different promise, so nothing this job sends
+    // can land: its record would only have it checked again for good.
+    if (result.status === "identity-conflict") await clearActSendRecord(job, store);
+    // The chain was just asked for it by its request key and holds none, which is what a lost
+    // send needs to know; it is offered again only as any other act is.
+    if (result.status === "waiting" && result.reason === "pending-first-send") {
+      const settled = await settleActSend(jobId, job, chainId, sender, store, chainReads, {
+        ...deps,
+        lookUpLanded: deps.lookUpLanded ?? (async () => ({ status: "absent" })),
+      });
+      // It landed; the next pass reads its id back.
+      return settled.status === "complete" && settled.txHash
+        ? { status: "submitted", txHash: settled.txHash }
+        : settled;
+    }
   }
 
   // A promise the chain can no longer keep is given up on, as on anything outside the queue:
@@ -450,7 +488,7 @@ export async function executeCommitmentQueueJob(
     return { status: "complete", entityId: result.entityId };
   }
   return result.status === "sent"
-    ? job.kind === "commitmentSeries" || job.kind === "commitment"
+    ? isCreation(job.kind)
       ? { status: "submitted", txHash: result.txHash }
       : { status: "complete", txHash: result.txHash }
     : result;

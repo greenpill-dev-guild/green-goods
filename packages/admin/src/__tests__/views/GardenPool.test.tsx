@@ -839,13 +839,23 @@ describe("GardenPoolTab (W7)", () => {
     mocks.controller = controller({
       pendingCreates: [
         { ...queued, jobId: "job-unsent", title: "Compost workshop", discardable: true },
-        { ...queued, jobId: "job-sent", title: "Seed swap", discardable: false, failed: true },
+        {
+          ...queued,
+          jobId: "job-sent",
+          title: "Seed swap",
+          discardable: false,
+          hasRecordedSend: true,
+          failed: true,
+        },
+        { ...queued, jobId: "job-failed", title: "Tool library", discardable: true, failed: true },
       ],
     });
     renderTab();
 
     const rows = within(screen.getByTestId("pool-queued")).getAllByRole("listitem");
+    // One that may have landed is only looked for, and never reads as one that did not send.
     expect(within(rows[1]).queryByRole("button", { name: /discard/i })).not.toBeInTheDocument();
+    expect(rows[1]).not.toHaveTextContent("Didn't send");
 
     // A row that never tried is sent now; only one that failed is tried again.
     expect(within(rows[0]).queryByRole("button", { name: /try again/i })).not.toBeInTheDocument();
@@ -853,9 +863,13 @@ describe("GardenPoolTab (W7)", () => {
     await waitFor(() =>
       expect(mocks.controller!.acts.retryQueued).toHaveBeenCalledWith("job-unsent")
     );
-    fireEvent.click(within(rows[1]).getByRole("button", { name: /try again/i }));
+    fireEvent.click(within(rows[1]).getByRole("button", { name: "Check Again" }));
     await waitFor(() =>
       expect(mocks.controller!.acts.retryQueued).toHaveBeenCalledWith("job-sent")
+    );
+    fireEvent.click(within(rows[2]).getByRole("button", { name: /try again/i }));
+    await waitFor(() =>
+      expect(mocks.controller!.acts.retryQueued).toHaveBeenCalledWith("job-failed")
     );
     fireEvent.click(within(rows[0]).getByRole("button", { name: /discard/i }));
     await waitFor(() =>
@@ -1425,7 +1439,7 @@ describe("GardenPoolTab (W7)", () => {
     renderTab();
     const row = within(screen.getByTestId("pool-queued")).getByRole("listitem");
     expect(within(row).queryByRole("button", { name: "Discard" })).not.toBeInTheDocument();
-    fireEvent.click(within(row).getByRole("button", { name: "Try Again" }));
+    fireEvent.click(within(row).getByRole("button", { name: "Check Again" }));
     await waitFor(() =>
       expect(mocks.controller!.acts.retryQueued).toHaveBeenCalledWith("recorded-copy")
     );
