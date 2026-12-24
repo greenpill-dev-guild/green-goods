@@ -162,3 +162,124 @@ describe("a file sent for the photo question", () => {
     expect(replies.at(-1)).toContain("Please send 1 photo(s) of the work.");
   });
 });
+
+describe("the wait for the photo", () => {
+  const WAIT = 10 * 60 * 1000;
+  const REMINDER =
+    "I'm still waiting for 1 photo(s) of the work. You can send photos in this chat. I'll keep your report for 7 days after your last answer.";
+
+  /** Lets `ms` pass and returns what the chat heard in it. */
+  async function after(ms: number): Promise<string[]> {
+    const before = harness.transport.sent.length;
+    harness.clock.advance(ms);
+    await harness.drain();
+    return harness.transport.texts().slice(before);
+  }
+
+  it("says once what it is waiting for, and says it no more for that report", async () => {
+    await untilPhotoQuestion();
+    expect(await after(WAIT - 1)).toEqual([]);
+    // The wait is a job in the database, so a deploy in the middle of it loses nothing.
+    harness.restart();
+    expect(await after(1)).toEqual([REMINDER]);
+    expect(await after(WAIT)).toEqual([]);
+
+    // Asked again by the person's own words, the question is put again but never followed twice.
+    expect((await harness.say(ADA, "I will send it soon")).at(-1)).toContain(
+      "Please send 1 photo(s) of the work."
+    );
+    expect(await after(WAIT)).toEqual([]);
+    expect(await after(24 * 60 * 60 * 1000)).toEqual([]);
+
+    const taken = await send("photo-1", await shadedPhoto(1), "image/jpeg");
+    expect(taken.at(-1)).toContain("• Photos: 1");
+  });
+
+  it("starts the wait over at every message from the chat", async () => {
+    await untilPhotoQuestion();
+    await after(WAIT - 60_000);
+    await harness.say(ADA, "HELP");
+    expect(await after(60_000)).toEqual([]);
+    expect(await after(WAIT - 60_000 - 1)).toEqual([]);
+    expect(await after(1)).toEqual([REMINDER]);
+  });
+
+  it("stays silent once the photo is in", async () => {
+    await untilPhotoQuestion();
+    await send("photo-1", await shadedPhoto(1), "image/jpeg");
+    expect(await after(WAIT)).toEqual([]);
+  });
+
+  it("stays silent while a photo that arrived is still being fetched", async () => {
+    await untilPhotoQuestion();
+    await after(WAIT - 30_000);
+    // The first download fails, so the photo is still on its way when the first wait would end.
+    harness.mediaFailures.remaining = 1;
+    await send("photo-1", await shadedPhoto(1), "image/jpeg");
+    const replies = await after(30_000);
+    expect(replies).not.toContain(REMINDER);
+    expect(replies.at(-1)).toContain("• Photos: 1");
+  });
+
+  it("never tells someone whose photo is held by a pause that it has not arrived", async () => {
+    await untilPhotoQuestion();
+    setControl(harness.core, "intake", false, { actor: "operator", reason: "pause" });
+    await send("photo-1", await shadedPhoto(1), "image/jpeg");
+    expect(await after(WAIT)).not.toContain(REMINDER);
+    setControl(harness.core, "intake", true, { actor: "operator", reason: "resume" });
+    const resumed = await after(WAIT);
+    expect(resumed).not.toContain(REMINDER);
+    expect(resumed.at(-1)).toContain("• Photos: 1");
+  });
+
+  it("holds the reminder while replies are paused, so it never follows a question nobody saw", async () => {
+    await untilPhotoQuestion();
+    setControl(harness.core, "outbound_messages", false, { actor: "operator", reason: "pause" });
+    await after(WAIT);
+    await send("photo-1", await shadedPhoto(1), "image/jpeg");
+    setControl(harness.core, "outbound_messages", true, { actor: "operator", reason: "resume" });
+    expect(await after(WAIT)).not.toContain(REMINDER);
+  });
+
+  it.each(["STOP", "DELETE", "CANCEL"])("says nothing after %s", async (word) => {
+    await untilPhotoQuestion();
+    await harness.say(ADA, word);
+    expect(await after(WAIT)).toEqual([]);
+    expect(await after(24 * 60 * 60 * 1000)).toEqual([]);
+  });
+
+  it("answers STATUS with the same words, which then stand in for the reminder", async () => {
+    await untilPhotoQuestion();
+    const status = await harness.say(ADA, "STATUS");
+    expect(status).toEqual([`Your report for TAS is still being filled in. ${REMINDER}`]);
+    expect(await after(WAIT)).toEqual([]);
+    // Asked again, it still answers.
+    expect(await harness.say(ADA, "STATUS")).toEqual(status);
+  });
+
+  it("answers STATUS as before while a photo is on its way", async () => {
+    await untilPhotoQuestion();
+    harness.mediaFailures.remaining = 1;
+    await send("photo-1", await shadedPhoto(1), "image/jpeg");
+    expect(await harness.say(ADA, "STATUS")).toEqual([
+      "Your report for TAS is still being filled in.",
+    ]);
+  });
+
+  it("counts only the photos still missing", async () => {
+    await untilPhotoQuestion(2);
+    await send("photo-1", await shadedPhoto(1), "image/jpeg");
+    expect(await after(WAIT)).toEqual([REMINDER]);
+  });
+
+  it.each([
+    ["es", /^Todavía espero 1 foto\(s\) del trabajo\. .* durante 7 días/],
+    ["pt", /^Ainda estou esperando 1 foto\(s\) do trabalho\. .* por 7 dias/],
+  ])("reminds in the chat's language: %s", async (locale, words) => {
+    await untilPhotoQuestion();
+    await harness.say(ADA, `LANGUAGE ${locale}`);
+    const heard = await after(WAIT);
+    expect(heard).toHaveLength(1);
+    expect(heard[0]).toMatch(words);
+  });
+});

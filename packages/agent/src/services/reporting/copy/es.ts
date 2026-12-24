@@ -172,6 +172,11 @@ export const ES_REPORTING_COPY: Record<ReportingCopyKey, string> = {
   "report.askEvidence": "Envía {count} foto(s) del trabajo.",
   "report.evidenceLimit":
     "Esta actividad acepta hasta {maximum} fotos, así que no agregué la última.",
+  "report.evidenceWaiting":
+    "Todavía espero {count} foto(s) del trabajo. {how} Guardaré tu reporte durante {days} días después de tu última respuesta.",
+  "report.sendPhotos": "Puedes enviar fotos en este chat.",
+  "report.sendPhotosTelegram":
+    "Puedes enviar fotos en este chat desde tu teléfono o desde Telegram Desktop.",
   "report.photosKept":
     "Esta actividad acepta hasta {maximum} fotos, así que tu reporte conserva las primeras {maximum} que enviaste.",
   "report.photoAdded": "Foto recibida ({have} hasta ahora).",

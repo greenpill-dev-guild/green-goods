@@ -152,6 +152,28 @@ const chatMenusDrawn = () =>
 /** The description of the first command in a chat menu drawn so far, counted as `Array.at` does. */
 const firstDescription = (index: number) => menuCalls().at(index)?.commands[0]?.description;
 
+/** A Telegram report answered up to its last question, the photo; returns how the chat goes on. */
+async function untilPhotoQuestion() {
+  openTelegramChannel();
+  harness.catalog.actions.set(TAS.key, [
+    snapshot(planting({ media: { required: true, minImageCount: 1, maxImageCount: 3 } })),
+  ]);
+  const telegraf = bot();
+  const tell = async (update: () => Update) => {
+    await telegraf.handleUpdate(update());
+    await drainThroughTelegram();
+  };
+  await tell(() => direct({ text: "Today I planted twelve baobab seedlings by the fence" }));
+  await tell(() => press("I agree"));
+  await tell(() => direct({ text: "1" }));
+  await tell(() => press("Tree planting"));
+  await tell(() => direct({ text: "12" }));
+  await tell(() => direct({ text: "2" }));
+  await tell(() => direct({ text: "3 hours" }));
+  expect(sentTexts().at(-1)).toContain("Please send 1 photo(s) of the work.");
+  return tell;
+}
+
 describe("Telegram reporting on the existing bot", () => {
   it("applies a channel pause and resume to the same running bot without capturing legacy replies", async () => {
     openTelegramChannel();
@@ -276,24 +298,7 @@ describe("Telegram reporting on the existing bot", () => {
     ],
     ["a file with no type", { document: { file_id: "work", file_unique_id: "d" } }],
   ])("moves on to the summary when the photo it asked for arrives as %s", async (_form, sent) => {
-    openTelegramChannel();
-    harness.catalog.actions.set(TAS.key, [
-      snapshot(planting({ media: { required: true, minImageCount: 1, maxImageCount: 3 } })),
-    ]);
-    const telegraf = bot();
-    const tell = async (update: () => Update) => {
-      await telegraf.handleUpdate(update());
-      await drainThroughTelegram();
-    };
-    await tell(() => direct({ text: "Today I planted twelve baobab seedlings by the fence" }));
-    await tell(() => press("I agree"));
-    await tell(() => direct({ text: "1" }));
-    await tell(() => press("Tree planting"));
-    await tell(() => direct({ text: "12" }));
-    await tell(() => direct({ text: "2" }));
-    await tell(() => direct({ text: "3 hours" }));
-    expect(sentTexts().at(-1)).toContain("Please send 1 photo(s) of the work.");
-
+    const tell = await untilPhotoQuestion();
     api.files.set("files/work", { body: await shadedPhoto(1) });
     const before = api.messages().length;
     await tell(() => direct(sent));
@@ -302,6 +307,22 @@ describe("Telegram reporting on the existing bot", () => {
     expect(replies[0]).toBe("Photo added to your report.");
     expect(replies[1]).toContain("• Photos: 1");
     expect(legacy.direct).not.toHaveBeenCalled();
+  });
+
+  it("reminds a Telegram chat once that the photo can come from a phone or Telegram Desktop", async () => {
+    const tell = await untilPhotoQuestion();
+    const before = api.messages().length;
+    harness.clock.advance(10 * 60 * 1000);
+    await drainThroughTelegram();
+    harness.clock.advance(60 * 60 * 1000);
+    await drainThroughTelegram();
+    expect(sentTexts().slice(before)).toEqual([
+      "I'm still waiting for 1 photo(s) of the work. You can send photos in this chat from your phone or from Telegram Desktop. I'll keep your report for 7 days after your last answer.",
+    ]);
+
+    api.files.set("files/work", { body: await shadedPhoto(1) });
+    await tell(() => direct({ document: { file_id: "work", file_unique_id: "d" } }));
+    expect(sentTexts().at(-1)).toContain("• Photos: 1");
   });
 
   it("answers a ten-photo album once, in the order sent, however its updates arrive", async () => {

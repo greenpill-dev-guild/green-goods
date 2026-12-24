@@ -171,6 +171,11 @@ export const EN_REPORTING_COPY = {
   "report.askEvidence": "Please send {count} photo(s) of the work.",
   "report.evidenceLimit":
     "This activity accepts up to {maximum} photos, so I didn't add the last one.",
+  "report.evidenceWaiting":
+    "I'm still waiting for {count} photo(s) of the work. {how} I'll keep your report for {days} days after your last answer.",
+  "report.sendPhotos": "You can send photos in this chat.",
+  "report.sendPhotosTelegram":
+    "You can send photos in this chat from your phone or from Telegram Desktop.",
   "report.photosKept":
     "This activity accepts up to {maximum} photos, so your report keeps the first {maximum} you sent.",
   "report.photoAdded": "Photo received ({have} so far).",

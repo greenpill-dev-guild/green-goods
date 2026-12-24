@@ -39,6 +39,7 @@ const RERUN = {
   execute_delegated: "exact_bytes",
   watch_owner_attempt: "reads",
   watch_signing_link: "reads",
+  remind_evidence: "reads",
   review_list: "reads",
   review_open: "reads",
   review_authority: "reads",
