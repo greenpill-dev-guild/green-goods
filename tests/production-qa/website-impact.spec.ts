@@ -1,4 +1,4 @@
-import type { Locator, Page } from "@playwright/test";
+import type { Locator, Page, Request } from "@playwright/test";
 import { blocked, expect, test } from "./qa-test";
 
 test.use({ identity: "visitor" });
@@ -186,13 +186,36 @@ test("PUB-048 Evidence sources open and the confirmed citation copies the source
 test("PUB-054 Impact reports an unavailable source, unknown proof totals and a capped ledger", async ({
   qa,
 }) => {
+  const isAssessmentRead = (request: Request) =>
+    request.method() === "POST" && /\bquery\s+Assessments\s*\(/.test(request.postData() ?? "");
+  // What each assessment read came back with, so an unavailable figure names its cause.
+  const reads: string[] = [];
+  qa.browser.context.on("requestfailed", (request) => {
+    if (isAssessmentRead(request)) reads.push(request.failure()?.errorText ?? "failed");
+  });
+  qa.browser.context.on("response", async (response) => {
+    if (!isAssessmentRead(response.request())) return;
+    const errors = await response
+      .json()
+      .then((body) => body.errors?.[0]?.message as string | undefined)
+      .catch(() => "unreadable body");
+    reads.push([response.status(), errors].filter(Boolean).join(" "));
+  });
   const page = await qa.openSite("/impact");
   await waitForLedger(page);
   const { markers, ledger } = impact(page);
   const value = (label: RegExp) =>
     markers.getByRole("term").filter({ hasText: label }).locator("+ dd");
   const assessment = value(/^assessments$/i);
-  await expect(assessment).toHaveText(/\d|not public yet/i, loadTime);
+  await expect
+    .poll(
+      async () => {
+        const text = await assessment.innerText();
+        return /\d|not public yet/i.test(text) ? "counted" : `${text} (reads: ${reads.join(", ")})`;
+      },
+      { ...loadTime, message: "the assessments figure settles on a count" }
+    )
+    .toBe("counted");
   const figures = await markers.locator("dd").allTextContents();
   const total = (text: string) => Number(text.replaceAll(",", "").match(/\d+/)?.[0] ?? 0);
   // The garden count closes the strip as a sentence, and only when there is one to count.
@@ -214,10 +237,7 @@ test("PUB-054 Impact reports an unavailable source, unknown proof totals and a c
   // Reject only the named GraphQL read in this visitor's browser. All other requests use the guard.
   await page.route("**/*", (route) => {
     const request = route.request();
-    if (
-      request.method() === "POST" &&
-      /\bquery\s+Assessments\s*\(/.test(request.postData() ?? "")
-    ) {
+    if (isAssessmentRead(request)) {
       failedReads++;
       return route.abort("failed");
     }
