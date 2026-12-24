@@ -215,17 +215,30 @@ test("PUB-054 Impact reports an unavailable source, unknown proof totals and a c
   const value = (label: RegExp) =>
     markers.getByRole("term").filter({ hasText: label }).locator("+ dd");
   const assessment = value(/^assessments$/i);
-  await expect
-    .poll(
-      async () => {
-        const text = await assessment.innerText();
-        if (/\d|not public yet/i.test(text)) return "counted";
-        const all = (await markers.locator("dd").allInnerTexts()).join(" / ");
-        return `figures: ${all}; problems: ${problems.join("; ") || "none seen"}`;
-      },
-      { ...loadTime, message: "the assessments figure settles on a count" }
-    )
-    .toBe("counted");
+  const settled = () =>
+    expect
+      .poll(
+        async () => {
+          const text = await assessment.innerText();
+          if (/\d|not public yet/i.test(text)) return "counted";
+          const all = (await markers.locator("dd").allInnerTexts()).join(" / ");
+          return `figures: ${all}; problems: ${problems.join("; ") || "none seen"}`;
+        },
+        { ...loadTime, message: "the assessments figure settles on a count" }
+      )
+      .toBe("counted");
+  await expect(assessment).toHaveText(/\d|not public yet|not available right now/i, loadTime);
+  // Impact does not retry a read whose connection dropped. That is not the outage this case is about,
+  // so it starts again once and says so; any other cause, or a second drop, fails here.
+  const dropped = problems.find((problem) => /: net::ERR_/.test(problem));
+  if (dropped && /not available/i.test(await assessment.innerText())) {
+    test
+      .info()
+      .annotations.push({ type: "dropped connection, reloaded once", description: dropped });
+    await page.reload();
+    await waitForLedger(page);
+  }
+  await settled();
   const figures = await markers.locator("dd").allTextContents();
   const total = (text: string) => Number(text.replaceAll(",", "").match(/\d+/)?.[0] ?? 0);
   // The garden count closes the strip as a sentence, and only when there is one to count.

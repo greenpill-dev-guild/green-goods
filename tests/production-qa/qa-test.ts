@@ -664,6 +664,8 @@ export async function skipTermsNotice(page: Page): Promise<void> {
   }
 }
 
+const skippingTerms = new WeakSet<Page>();
+
 /**
  * The App can ask for the Terms of Use a few seconds after sign-in, as a sheet that hides the rest of
  * the page until it is answered. From now on, whenever that browsing notice ("Skip for Now") covers
@@ -671,6 +673,8 @@ export async function skipTermsNotice(page: Page): Promise<void> {
  * Skip for Now, so a write case's own terms step is untouched.
  */
 export async function skipTermsWhenAsked(page: Page): Promise<void> {
+  if (skippingTerms.has(page)) return;
+  skippingTerms.add(page);
   const skip = page.getByRole("button", { name: /^skip for now$/i });
   const notice = page
     .getByRole("dialog")
@@ -683,6 +687,8 @@ export async function skipTermsWhenAsked(page: Page): Promise<void> {
 
 /** Signs in to the App with the QA wallet and waits for its signed-in navigation. */
 export async function signInApp(app: Page): Promise<void> {
+  // The notice can come after everything below has settled, so it is skipped from here on.
+  await skipTermsWhenAsked(app);
   await signInWithWallet(app, app.getByRole("button", { name: /sign in with a wallet/i }));
   await expect(app.getByTestId("authenticated-nav"), "the App signed in").toBeVisible({
     timeout: 30_000,
