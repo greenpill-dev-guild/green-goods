@@ -735,7 +735,11 @@ describe("GardenPool", () => {
     expect(screen.getByText("Waiting to send")).toBeInTheDocument();
   });
 
-  it("says the list may be incomplete when this phone's queue could not be read", () => {
+  it.each([
+    "OPEN",
+    // Closed and set-up pools have no list, but still show what this phone holds to discard.
+    "CLOSED",
+  ] as const)("says the list may be incomplete when this phone's queue could not be read, in a pool that is %s", (state) => {
     mockUseQueueState.mockReturnValue({
       pendingCommitmentIds: new Set<string>(),
       failedCount: 0,
@@ -746,7 +750,7 @@ describe("GardenPool", () => {
       refresh: vi.fn(),
     });
 
-    render(<GardenPool pool={pool()} />);
+    render(<GardenPool pool={pool({ state })} />);
 
     expect(
       screen.getByText(/could not check what is waiting to send on this phone/i)

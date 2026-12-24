@@ -644,6 +644,8 @@ describe("providers/JobQueueProvider", () => {
       // One that will be tried again says so on its row, and a discard is the person's own act.
       await fail(promise, "network");
       await fail({ ...promise, attempts: 5 }, "discarded");
+      // Nor is a promise of the account that used this phone before told to this one.
+      await fail({ ...promise, attempts: 5, userAddress: "0xAccountBefore" }, "network");
       expect(toastService.error).not.toHaveBeenCalled();
 
       await fail({ ...promise, attempts: 5 }, "network");

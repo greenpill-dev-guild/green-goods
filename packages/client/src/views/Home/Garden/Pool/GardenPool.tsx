@@ -115,12 +115,19 @@ export function GardenPool({ pool }: GardenPoolProps) {
     isUnavailable: charterUnavailable,
   } = usePoolCharter(pool.charterCID);
 
+  const queueWarning = controller.queueUnreadable ? (
+    <Alert variant="warning" className="p-3">
+      {formatMessage({ id: "app.commitments.queueUnreadable" })}
+    </Alert>
+  ) : null;
+
   if (!controller.isParticipating) {
     // A creation queued before the pool closed can never land now, and these
     // rows are the only way to throw its record away. They stay reachable
     // above the notice; retry is pointless here, so only discard is offered.
     return (
       <div className="space-y-3">
+        {queueWarning}
         {controller.ownCreations.map((creation) => (
           <PendingCreationRow
             key={creation.jobId}
@@ -238,11 +245,7 @@ export function GardenPool({ pool }: GardenPoolProps) {
           onSelect={controller.setSelectedCycleId}
           onShowDetails={(cycle) => setDetails({ cycle, open: true })}
         />
-        {controller.queueUnreadable ? (
-          <Alert variant="warning" className="p-3">
-            {formatMessage({ id: "app.commitments.queueUnreadable" })}
-          </Alert>
-        ) : null}
+        {queueWarning}
         <CommitmentStateLadder
           surface="page"
           availability={controller.commitments.availability}
