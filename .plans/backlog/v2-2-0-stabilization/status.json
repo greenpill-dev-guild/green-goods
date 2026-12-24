@@ -209,7 +209,7 @@
       "actor": "claude",
       "lane": "system",
       "status": "scope_decision",
-      "note": "Lead's decisions on PWA-051: gardener cap step approved (23 December); read-only GOODS check found no GOODS would move, since no Gardens community on Arbitrum One accepts a stake registered on a member's behalf; PWA-051 released on 24 December, subject to the lead's read-only recheck of garden 1's community just before the run (command on PRD-1653), with a FAIL holding it for the lead."
+      "note": "Lead's decisions on PWA-051: gardener cap step approved (23 December); read-only GOODS check found no GOODS would move, since no community of the 19 initialized Green Goods gardens on Arbitrum One accepts a stake registered on a member's behalf; PWA-051 released on 24 December, subject to the lead's read-only recheck of garden 1's community just before the run (command on PRD-1653), with a FAIL holding it for the lead."
     }
   ]
 }
