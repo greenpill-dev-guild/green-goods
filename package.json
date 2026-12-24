@@ -72,7 +72,7 @@
     "svgo": "3.3.5",
     "systeminformation": "5.33.16",
     "tinypool": "2.2.0",
-    "vite": "8.3.6",
+    "vite": "8.3.7",
     "websocket-driver": "0.7.5",
     "ethers": "6.17.0",
     "viem": "2.55.19"
@@ -127,7 +127,7 @@
     "tsx": "^4.23.15",
     "turbo": "^2.11.10",
     "typescript": "~7.0.2",
-    "vite": "8.3.6",
+    "vite": "8.3.7",
     "vite-plugin-mkcert": "2.1.0",
     "vitest": "5.1.0",
     "wait-port": "1.1.0"
