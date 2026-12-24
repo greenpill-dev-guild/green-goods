@@ -301,7 +301,17 @@ function cycle(overrides: Partial<CommitmentCycleRecord> = {}): CommitmentCycleR
   });
 }
 
-function consoleFor(poolType: "GARDEN" | "PROTOCOL" = "GARDEN"): PoolConsoleController {
+const CAMPAIGN: Partial<CommitmentCycleRecord> = {
+  id: "42161-13",
+  cycleId: 13n,
+  cycleType: "CAMPAIGN",
+  metadataCID: "bafy-13",
+};
+
+function consoleFor(
+  poolType: "GARDEN" | "PROTOCOL" = "GARDEN",
+  cycles: CommitmentCycleRecord[] = [cycle(), cycle(CAMPAIGN)]
+): PoolConsoleController {
   const pool = poolFixture({
     id: "42161-7",
     chainId: 42161,
@@ -337,10 +347,6 @@ function consoleFor(poolType: "GARDEN" | "PROTOCOL" = "GARDEN"): PoolConsoleCont
     createdAt: 1,
     updatedAt: 2,
   });
-  const cycles = [
-    cycle(),
-    cycle({ id: "42161-13", cycleId: 13n, cycleType: "CAMPAIGN", metadataCID: "bafy-13" }),
-  ];
   return poolConsoleControllerFixture({
     chainId: 42161,
     garden: GARDEN,
@@ -348,6 +354,7 @@ function consoleFor(poolType: "GARDEN" | "PROTOCOL" = "GARDEN"): PoolConsoleCont
     isOnline: true,
     pool,
     cycles,
+    now: NOW,
     cycleNames: new Map([
       ["12", { status: "resolved", name: "Season of First Rains" }],
       ["13", { status: "resolved", name: "Market rides" }],
@@ -983,6 +990,78 @@ describe("SeedCommitmentDialog", () => {
     settleQueries();
 
     expect(cycleSelect().value).toBe("13");
+  });
+
+  // DL-162: an Open cycle past its end has ended until a steward ends it, on the chain's clock.
+  describe("a season or campaign that has ended", () => {
+    const ENDED = { endTime: NOW - 1n };
+    const cycleSelect = () =>
+      within(dialog()).getByLabelText(/what does this promise tie to/i) as HTMLSelectElement;
+    const offered = () => Array.from(cycleSelect().options).map((option) => option.value);
+    const noOpenCycle = () => within(dialog()).queryByText(/no season or campaign is open/i);
+
+    it("is neither the default nor a choice, and a campaign still open stays one", () => {
+      mocks.console = consoleFor("GARDEN", [cycle(ENDED), cycle(CAMPAIGN)]);
+      renderSeed();
+      expect(offered()).toEqual(["13", "0"]);
+      expect(cycleSelect().value).toBe("0");
+      expect(within(dialog()).queryByText(/season of first rains/i)).not.toBeInTheDocument();
+      expect(noOpenCycle()).not.toBeInTheDocument();
+    });
+
+    it("leaves the season still open as the default when the newer campaign has ended", () => {
+      mocks.console = consoleFor("GARDEN", [cycle(), cycle({ ...CAMPAIGN, ...ENDED })]);
+      renderSeed();
+      expect(offered()).toEqual(["12", "0"]);
+      expect(cycleSelect().value).toBe("12");
+      expect(noOpenCycle()).not.toBeInTheDocument();
+    });
+
+    it("still takes promises in its last second", () => {
+      mocks.console = consoleFor("GARDEN", [cycle({ endTime: NOW })]);
+      renderSeed();
+      expect(cycleSelect().value).toBe("12");
+    });
+
+    it.each([
+      ["every one has ended", [cycle(ENDED), cycle({ ...CAMPAIGN, ...ENDED })]],
+      ["the season has not opened yet", [cycle({ state: "SEEDED" })]],
+      ["there is none", []],
+    ])("says on the first step that none is open when %s", async (_, cycles) => {
+      mocks.console = consoleFor("GARDEN", cycles);
+      renderSeed();
+      expect(noOpenCycle()).toBeInTheDocument();
+      expect(offered()).toEqual(["0"]);
+      await toReview();
+      create();
+      await waitFor(() => expect(mocks.built).toHaveLength(1));
+      expect(mocks.built[0]).toMatchObject({ cycleId: 0n });
+    });
+
+    it("says nothing about cycles until they are read", () => {
+      mocks.console = { ...consoleFor("GARDEN", []), isLoading: true };
+      const { settleQueries } = renderMounted();
+      expect(noOpenCycle()).not.toBeInTheDocument();
+
+      // A read that failed says nothing about what is open either.
+      mocks.console = { ...consoleFor("GARDEN", []), isError: true };
+      settleQueries();
+      expect(noOpenCycle()).not.toBeInTheDocument();
+    });
+
+    it("lets go of a campaign the steward picked when it ends while the wizard is open", async () => {
+      const { settleQueries } = renderMounted();
+      fireEvent.change(cycleSelect(), { target: { value: "13" } });
+
+      mocks.console = consoleFor("GARDEN", [cycle(), cycle({ ...CAMPAIGN, ...ENDED })]);
+      settleQueries();
+
+      await waitFor(() => expect(cycleSelect().value).toBe("12"));
+      await toReview();
+      create();
+      await waitFor(() => expect(mocks.built).toHaveLength(1));
+      expect(mocks.built[0]).toMatchObject({ cycleId: 12n });
+    });
   });
 });
 

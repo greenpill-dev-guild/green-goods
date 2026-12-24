@@ -5635,6 +5635,7 @@
   "hub.garden.pool.seed.kind.serviceHint": "Proof of the support or service delivered",
   "hub.garden.pool.seed.noPoolOrViewer": "Sign in and choose a garden with a pool before seeding.",
   "hub.garden.pool.seed.note": "Note",
+  "hub.garden.pool.seed.noOpenCycle": "No season or campaign is open, so new promises run on their own. Start or open one first to tie them to it.",
   "hub.garden.pool.seed.poolNotOpen": "The pool is not open, so nothing can be seeded into it yet.",
   "hub.garden.pool.seed.protocolFallback": "Let the Green Goods team confirm if nobody local is eligible",
   "hub.garden.pool.seed.protocolFallbackHint": "On for this pilot. Usable only while nobody local can confirm, always with a recorded reason; every contributor stays excluded.",
