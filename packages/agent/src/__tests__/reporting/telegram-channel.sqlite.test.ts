@@ -251,6 +251,59 @@ describe("Telegram reporting on the existing bot", () => {
     expect(loadDraft(harness.core, id)?.content.evidence).toHaveLength(1);
   });
 
+  it.each([
+    [
+      "a photo",
+      {
+        photo: [
+          { file_id: "work-small", file_unique_id: "s", width: 32, height: 24 },
+          { file_id: "work", file_unique_id: "l", width: 64, height: 48 },
+        ],
+      },
+    ],
+    [
+      // Telegram Desktop with "Compress images" off, and any app's "send as file".
+      "a file",
+      {
+        document: {
+          file_id: "work",
+          file_unique_id: "d",
+          file_name: "IMG_0042.JPG",
+          mime_type: "image/jpeg",
+          file_size: 4096,
+        },
+      },
+    ],
+    ["a file with no type", { document: { file_id: "work", file_unique_id: "d" } }],
+  ])("moves on to the summary when the photo it asked for arrives as %s", async (_form, sent) => {
+    openTelegramChannel();
+    harness.catalog.actions.set(TAS.key, [
+      snapshot(planting({ media: { required: true, minImageCount: 1, maxImageCount: 3 } })),
+    ]);
+    const telegraf = bot();
+    const tell = async (update: () => Update) => {
+      await telegraf.handleUpdate(update());
+      await drainThroughTelegram();
+    };
+    await tell(() => direct({ text: "Today I planted twelve baobab seedlings by the fence" }));
+    await tell(() => press("I agree"));
+    await tell(() => direct({ text: "1" }));
+    await tell(() => press("Tree planting"));
+    await tell(() => direct({ text: "12" }));
+    await tell(() => direct({ text: "2" }));
+    await tell(() => direct({ text: "3 hours" }));
+    expect(sentTexts().at(-1)).toContain("Please send 1 photo(s) of the work.");
+
+    api.files.set("files/work", { body: await shadedPhoto(1) });
+    const before = api.messages().length;
+    await tell(() => direct(sent));
+    const replies = sentTexts().slice(before);
+    expect(replies).toHaveLength(2);
+    expect(replies[0]).toBe("Photo added to your report.");
+    expect(replies[1]).toContain("• Photos: 1");
+    expect(legacy.direct).not.toHaveBeenCalled();
+  });
+
   it("answers a ten-photo album once, in the order sent, however its updates arrive", async () => {
     openTelegramChannel();
     // Ten photos fit this activity, so each of them reaches the report.

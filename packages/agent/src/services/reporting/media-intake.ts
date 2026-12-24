@@ -54,7 +54,8 @@ export function filesInProgress(core: ReportingCore, draftId: string): boolean {
 /**
  * The one acknowledgement for a batch of files, said once none of the draft's files is still to
  * be processed: how many photos the report took, the activity's limit when it had no room for
- * some, and whether other files were read or only kept. Every file it covers is marked answered.
+ * some, a photo it already had, and whether other files were read or only kept. Every file it
+ * covers is marked answered.
  */
 export function acknowledgeFiles(
   core: ReportingCore,
@@ -80,11 +81,15 @@ export function acknowledgeFiles(
     .run({ draft: draft.id, now: core.clock.now() });
   const used = files.filter((file) => file.state === "ready");
   const photos = used.filter((file) => file.asset_kind === "image");
-  const added = photos.filter((photo) =>
-    draft.content.evidence.some((item) => item.assetId === photo.id)
-  ).length;
+  const notAdded = photos.filter(
+    (photo) => !draft.content.evidence.some((item) => item.assetId === photo.id)
+  );
+  const added = photos.length - notAdded.length;
   // A photo already in the report under another file is a repeat, not one left out.
-  const leftOut = photos.some(
+  const repeated = notAdded.some((photo) =>
+    draft.content.evidence.some((item) => item.sanitizedDigest === photo.sanitized_digest)
+  );
+  const leftOut = notAdded.some(
     (photo) =>
       photo.sanitized_digest !== null &&
       !draft.content.evidence.some((item) => item.sanitizedDigest === photo.sanitized_digest)
@@ -93,6 +98,8 @@ export function acknowledgeFiles(
   const said = [
     ...(added === 1 ? [writer.text("media.photoAdded")] : []),
     ...(added > 1 ? [writer.text("media.photosAdded", { count: added })] : []),
+    // Only when nothing was added: beside "2 photos added" a repeat needs no explaining.
+    ...(repeated && added === 0 ? [writer.text("media.photoRepeated")] : []),
     ...(leftOut && maximum !== null ? [writer.text("report.photosKept", { maximum })] : []),
   ];
   if (said.length > 0) writer.reply({ text: said.join(" ") }, "media.photosAdded");

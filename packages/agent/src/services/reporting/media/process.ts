@@ -9,7 +9,7 @@ import type { ReportingCore } from "../runtime";
 import type { InboundMediaFetcher, InboundMediaReference } from "../transport";
 import type { JobOutcome } from "../worker";
 import type { AudioTools } from "./audio";
-import { applyProcessedAsset, type Limitation, safeDraft } from "./commit";
+import { applyProcessedAsset, giveUpOnAsset, type Limitation, safeDraft } from "./commit";
 import { type DetectedType, detectType } from "./detect";
 import type { DocumentTools } from "./documents";
 import { extractFromMedia, type MediaExtraction, type MediaSource } from "./extract";
@@ -190,12 +190,61 @@ async function sourceFor(
   };
 }
 
-export async function processMedia(deps: MediaDeps, job: ClaimedJob): Promise<JobOutcome> {
-  const { core } = deps;
+/** The asset a media job is for while it can still be processed: not settled, and on a report. */
+function openAsset(
+  core: ReportingCore,
+  id: string
+): (AssetRow & { draft_id: string; participant_id: string }) | null {
   const asset = core.db
     .query("SELECT * FROM media_assets WHERE id = $id")
-    .get({ id: job.subjectId }) as AssetRow | null;
-  if (!asset || TERMINAL.has(asset.state) || !asset.draft_id || !asset.participant_id) return done;
+    .get({ id }) as AssetRow | null;
+  if (!asset || TERMINAL.has(asset.state)) return null;
+  const { draft_id, participant_id } = asset;
+  return draft_id && participant_id ? { ...asset, draft_id, participant_id } : null;
+}
+
+function processedAsset(core: ReportingCore, asset: NonNullable<ReturnType<typeof openAsset>>) {
+  const cause = core.db
+    .query("SELECT inbox_event_id FROM source_entries WHERE id = $id")
+    .get({ id: asset.source_entry_id }) as { inbox_event_id: string };
+  return {
+    id: asset.id,
+    conversationId: asset.conversation_id,
+    participantId: asset.participant_id,
+    draftId: asset.draft_id,
+    sourceEntryId: asset.source_entry_id,
+    sourceEventId: cause.inbox_event_id,
+  };
+}
+
+/**
+ * Processes one file. Whatever keeps failing, the sender hears of it: once the job's last attempt
+ * is spent the file is settled as one that could not be used, so it is answered and the files
+ * sent after it are not left waiting for it.
+ */
+export async function processMedia(deps: MediaDeps, job: ClaimedJob): Promise<JobOutcome> {
+  const { core } = deps;
+  let outcome: JobOutcome;
+  try {
+    outcome = await processOpenAsset(deps, job);
+  } catch (error) {
+    const errorCode = error instanceof Error ? error.name : "media_failed";
+    outcome = { status: "retry", errorCode, delayMs: 30_000 };
+  }
+  if (outcome.status === "done") return outcome;
+  return {
+    ...outcome,
+    onParked: () => {
+      const asset = openAsset(core, job.subjectId);
+      if (asset) giveUpOnAsset(core, processedAsset(core, asset));
+    },
+  };
+}
+
+async function processOpenAsset(deps: MediaDeps, job: ClaimedJob): Promise<JobOutcome> {
+  const { core } = deps;
+  const asset = openAsset(core, job.subjectId);
+  if (!asset) return done;
 
   let bytes: Uint8Array | Limitation;
   try {
@@ -317,20 +366,10 @@ export async function processMedia(deps: MediaDeps, job: ClaimedJob): Promise<Jo
       if (source.kind !== "transcript") warnings.push("extraction_unavailable");
     }
   }
-  const cause = core.db
-    .query("SELECT inbox_event_id FROM source_entries WHERE id = $id")
-    .get({ id: asset.source_entry_id }) as { inbox_event_id: string };
   return applyProcessedAsset(
     core,
     async (garden) => (garden ? deps.catalog.eligibleActions(garden, core.clock.now()) : null),
-    {
-      id: asset.id,
-      conversationId: asset.conversation_id,
-      participantId: asset.participant_id,
-      draftId: asset.draft_id,
-      sourceEntryId: asset.source_entry_id,
-      sourceEventId: cause.inbox_event_id,
-    },
+    processedAsset(core, asset),
     { limitation, evidence, extraction, transcript, warnings }
   );
 }

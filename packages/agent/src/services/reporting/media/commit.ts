@@ -45,7 +45,8 @@ export type Limitation =
   | "media.voiceEmpty"
   | "media.voiceFailed"
   | "media.documentsOff"
-  | "media.fetchFailed";
+  | "media.fetchFailed"
+  | "media.failed";
 
 export interface ProcessedAsset {
   id: string;
@@ -115,6 +116,27 @@ export async function applyProcessedAsset(
       return { status: "retry", errorCode: "stale_revision", delayMs: 1_000 };
     throw error;
   }
+}
+
+/**
+ * Settles a file whose processing ran out of attempts, inside the write that parks its job. It is
+ * said and the batch it came in is answered, as for any file that could not be used. Nothing can
+ * be fetched here, so a report whose next question is its activity offers to read them again.
+ */
+export function giveUpOnAsset(core: ReportingCore, asset: ProcessedAsset): void {
+  const garden = findGarden(core.gardens, safeDraft(core, asset.draftId)?.content.garden?.address);
+  commitInTransaction(
+    core,
+    asset,
+    {
+      limitation: "media.failed",
+      evidence: null,
+      extraction: null,
+      transcript: null,
+      warnings: [],
+    },
+    { garden, result: null }
+  );
 }
 
 function changesFrom(asset: ProcessedAsset, result: ProcessingResult): FieldChange[] {
