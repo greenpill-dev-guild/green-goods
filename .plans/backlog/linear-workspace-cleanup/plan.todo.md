@@ -141,13 +141,13 @@ A live re-sort of all 368 open issues proposed one outcome for each: Done, cance
 
 - Done after the maintainer's review: PRD-1595, PRD-1599, RESR-124, COM-53, RESR-21, PRD-979 and COM-52, each with a closing note naming its evidence.
 - Duplicates: COM-59 of MAR-57, and PRD-1162 of PRD-1750. Canceled: MAR-41 (its editing moved into MAR-48), RESR-70 (superseded by the 1 December cash-out ruling) and PRD-818 (not going ahead).
-- Moved to Backlog and out of their cycles: 30 idle Todo or started issues, including ten Garden Endowments issues that sat in a future Product cycle. Owners and priorities are unchanged. Three In Review issues on the list (GROW-90, GROW-94 and RESR-96) stayed In Review, because In Review issues move backwards only when the maintainer asks.
+- Moved to Backlog and out of their cycles: 30 idle Todo or started issues, including ten Garden Endowments issues that sat in future cycles (nine in Product, one in Research). Owners and priorities are unchanged. Three In Review issues on the list (GROW-90, GROW-94 and RESR-96) stayed In Review, because In Review issues move backwards only when the maintainer asks.
 - Projects merged and closed as Canceled, with the merge recorded on both sides:
   - California Partnerships and Grants became the California (parked) milestone in Q1 Funding & Partner Delivery.
   - User Account Management's four issues moved to the v2.2.0 Reserve · Journey improvements milestone. No phase milestone changed.
   - Impact Framework was split by where each item is used. Its evaluator-fit studies and framework definitions went to Impact Publishing and Sharing as two milestones, its attestation schema and data standards to Ontology and Knowledge Graph, and two Growth items to Q1 Funding & Partner Delivery. The February 28 definition review stays on the Community Evidence Mesh card.
 - The 24 Growth issues with no project joined Q1 Funding & Partner Delivery.
-- Agent Messaging Channels has no target date, because the January 2027 target could not hold. Its project and initiative cards say so.
+- Agent Messaging Channels has no target date, because the January 2027 target could not hold. Its project card and the Accessible Participation card say so.
 - The Backlog pass found no further cancel or Done candidates beyond those the maintainer decided. It read the start of each description and filtered the comments, so it is not a line-by-line audit.
 
 Read on December 23 after the pass: 356 open issues and 13 open projects.
@@ -166,7 +166,8 @@ Read on December 23 after the pass: 356 open issues and 13 open projects.
 
 - Set the next targets for Product Health, Funding & Partnerships and Season Two after the December 31 readings; all three end on December 31.
 - Turn on two-week cycles for Growth and Marketing in each team's Linear settings, starting Thursday 31 December to line up with Product. The connector cannot change team settings.
-- Sixteen proposed cycle placements from the December 23 re-sort were not applied, among them the five v2.2.0 phase 05 issues for Product Cycle 18. Place them at the next cycle review.
+- Sixteen proposed cycle placements from the December 23 re-sort were not applied; COM-52 has since closed. Place the other fifteen at the next cycle review: the five v2.2.0 phase 05 issues for Product Cycle 18 (PRD-1040, PRD-1615, PRD-1616, PRD-1774 and PRD-1775), PRD-998, RESR-101, RESR-105, GROW-39, GROW-103, COM-54, COM-56, COM-57, COM-58 and COM-60.
+- Decide whether the January 31, 2027 dates that remain should also clear: the Accessible Participation initiative's target, the Agent Messaging pilot milestone's target, and the provisional pilot checkpoint still named on the Community Evidence Mesh card. Only the project's own target was cleared.
 - Many older bodies link to the former `greenpill-dev-guild` workspace address. Whether those links redirect is unverified, so they were only fixed where a record was already being edited.
 - Rerun the PostHog rows in the three registers on December 31 and confirm the drafts.
 
