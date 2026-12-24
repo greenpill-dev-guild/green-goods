@@ -2060,7 +2060,7 @@ describe("useWorkSubmissionFlowController", () => {
       requiredCount: 2,
     } satisfies WorkLinkChoice;
     const other = { ...only, requirementIndex: 1, requirementLabel: "2", actionUID: 7 };
-    const readPromise = (choices: WorkLinkChoice[]) => {
+    const readPromise = (choices: Parameters<typeof promiseOwed>[0]) => {
       mocks.choices = choices;
       mocks.workable = {
         data: [promiseOwed(choices, false)],
