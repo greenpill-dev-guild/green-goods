@@ -608,22 +608,23 @@ export function productionModeNotice(group, connections = launchConnections([], 
 
   const { VITE_CHAIN_ID: chainId, VITE_ENVIO_INDEXER_URL: indexerUrl } = connections.env;
   const arbitrum = chainId === "42161";
+  const withoutIndexer = group === "web" && indexerUrl === LOCAL_INDEXER_URL;
   const indexerMode =
     group === "prod"
       ? "hosted production indexer"
-      : indexerUrl === LOCAL_INDEXER_URL
-        ? "local live-indexer mirror on localhost:3006"
-        : `configured indexer at ${urlOrigin(indexerUrl)}`;
+      : withoutIndexer
+        ? "not started by this mode"
+        : indexerUrl === LOCAL_INDEXER_URL
+          ? "local live-indexer mirror on localhost:3006"
+          : `configured indexer at ${urlOrigin(indexerUrl)}`;
 
   return [
     "",
     `[stack] ${arbitrum ? "Production-backed Green Goods" : "Green Goods"} dev mode is active.`,
     `[stack] Chain: ${arbitrum ? "Arbitrum One (42161)" : `chain ${chainId}`}; indexer: ${indexerMode}.`,
     `[stack] Agent API: ${urlOrigin(connections.env.VITE_API_BASE_URL)}.`,
-    ...(group === "web" && indexerUrl === LOCAL_INDEXER_URL
-      ? [
-          "[stack] This mode does not start an indexer. Gardens and other indexed data load only while one runs on localhost:3006.",
-        ]
+    ...(withoutIndexer
+      ? ["[stack] Gardens and other indexed data load only while an indexer runs on localhost:3006."]
       : []),
     `[stack] Connected wallet transactions are real ${arbitrum ? "Arbitrum" : "onchain"} writes and can spend funds.`,
     "[stack] The automatic smoke is read-only and never submits transactions.",

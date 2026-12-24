@@ -54,8 +54,8 @@ bun run dev:health -- prod-mirror
 bun run dev -- prod-mirror
 ```
 
-Data appears as the indexer replays history. There is no public hosted indexer address; the
-`prod` mode is for team members who have one.
+Data appears as the indexer replays history. Green Goods does not offer a public hosted
+indexer; the `prod` mode is for team members who have its URL.
 
 ## Team path
 

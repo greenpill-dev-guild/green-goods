@@ -63,7 +63,7 @@ bun run dev -- web
 
 Open the client URL printed by the launcher. Gardens and other indexed data do not load in
 this mode, because it starts no indexer. To see them, run your own with Docker and an Envio API
-token: follow [Add indexed data](https://docs.greengoods.app/builders/getting-started#add-indexed-data).
+token: follow [Indexed data without team access](ONBOARDING.md#indexed-data-without-team-access).
 Authentication, uploads, and steward workflows may require additional credentials or roles.
 **This mode uses live Arbitrum. Confirmed transactions are real.**
 
