@@ -1,6 +1,7 @@
 import type { Route } from "@playwright/test";
 import {
   blocked,
+  chooseQaGardenWhenAsked,
   expect,
   identityAddress,
   profile,
@@ -17,6 +18,7 @@ async function wallet(qa: QaCase, failBalance?: (route: Route) => Promise<void>)
   if (failBalance) await app.route("**/*", failBalance);
   await skipTermsWhenAsked(app);
   await signInApp(app);
+  await chooseQaGardenWhenAsked(app);
   await app.getByRole("button", { name: "Your Wallet", exact: true }).click();
   const sheet = app.getByRole("dialog");
   await sheet.getByText("Tokens", { exact: true }).click();

@@ -1,5 +1,13 @@
 import type { Locator, Page, Route } from "@playwright/test";
-import { blocked, expect, profile, signInApp, skipTermsWhenAsked, test } from "./qa-test";
+import {
+  blocked,
+  chooseQaGardenWhenAsked,
+  expect,
+  profile,
+  signInApp,
+  skipTermsWhenAsked,
+  test,
+} from "./qa-test";
 
 const section = (app: Page, name: string) => app.locator('[data-component="' + name + '"]:visible');
 const workRead = (route: Route, garden: string) => {
@@ -28,6 +36,7 @@ for (const role of ["gardener", "steward"] as const) {
         if (!garden || !profile.gardenName)
           blocked("Needs a named, active QA garden for this identity.");
         const home = new URL("/home", app.url());
+        await chooseQaGardenWhenAsked(app);
         const chip = app.locator('[data-component="GardenChip"]:visible').first();
         await expect(chip).toContainText(profile.gardenName);
         const cycle = section(app, "HighlightsCarousel");
