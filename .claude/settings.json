@@ -4,9 +4,7 @@
     "CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS": "1"
   },
   "permissions": {
-    "allow": [
-      "Bash(bunx knip *)"
-    ]
+    "allow": ["Bash(bunx knip *)"]
   },
   "hooks": {
     "PreToolUse": [
