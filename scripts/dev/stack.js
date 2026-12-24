@@ -57,6 +57,10 @@ const CONNECTION_KEYS = [
   "VITE_ENVIO_INDEXER_URL",
   "VITE_API_BASE_URL",
 ];
+// Settings that decide who can reach a browser app's server and whether it serves the PWA. They
+// limit reuse like the connection settings do, but stay out of CONNECTION_KEYS because they do not
+// change what the startup smoke checks.
+const SERVER_KEYS = ["GREEN_GOODS_DEV_LAN", "VITE_ENABLE_SW_DEV"];
 const BROWSER_APPS = ["client", "admin", "docs"];
 
 
@@ -448,20 +452,24 @@ async function claimApps(apps, group, ownerId) {
 }
 
 /**
- * Name reused services whose running process was started with different connection
- * settings. Compatibility keys cover only the profile, so without this check a
- * second session would silently test the first session's chain, indexer, or agent.
+ * Name reused services whose running process was started with different settings.
+ * Compatibility keys cover only the profile, so without this check a second session
+ * would silently test the first session's chain, indexer, or agent, or get a server
+ * that is open to the network, or closed to it, against its own request.
  */
-export function connectionMismatches(reusedApps, processes) {
+export function reuseMismatches(reusedApps, processes) {
   return reusedApps.flatMap((app) => {
     const running = processes
       .filter((entry) => entry.name === app.name)
       .map((entry) => entry.pm2_env || {});
-    const keys = CONNECTION_KEYS.filter(
-      (key) =>
-        app.env?.[key] !== undefined &&
-        running.some((env) => `${env[key] ?? ""}` !== `${app.env[key]}`)
-    );
+    const differs = (key, unset) =>
+      app.env?.[key] !== undefined &&
+      running.some((env) => `${env[key] || unset}` !== `${app.env[key]}`);
+    const keys = [
+      ...CONNECTION_KEYS.filter((key) => differs(key, "")),
+      // A server started without a switch has it off.
+      ...SERVER_KEYS.filter((key) => differs(key, "false")),
+    ];
     return keys.length > 0 ? [`${app.name} (${keys.join(", ")})`] : [];
   });
 }
@@ -766,10 +774,10 @@ async function main() {
     const claims = await claimApps(apps, group, ownerId);
     try {
       const running = claims.reusedApps.length > 0 ? await listPm2Apps() : [];
-      const mismatched = connectionMismatches(claims.reusedApps, running);
+      const mismatched = reuseMismatches(claims.reusedApps, running);
       if (mismatched.length > 0) {
         throw new Error(
-          `Refusing to reuse live services started with different connection settings: ${mismatched.join("; ")}. Launch with the owning session's settings, or stop those services from that session first.`
+          `Refusing to reuse live services started with different settings: ${mismatched.join("; ")}. Launch with the owning session's settings, or stop those services from that session first.`
         );
       }
     } catch (error) {

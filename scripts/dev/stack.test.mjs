@@ -5,7 +5,7 @@ import { EventEmitter } from "node:events";
 import { copyFile, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { applyGroupEnvironment, compatibilityKey, connectionMismatches, findOrphanedApps, launchConnections, parseArgs, productionModeNotice, reportReadiness, runStartupSmoke } from "./stack.js";
+import { applyGroupEnvironment, compatibilityKey, findOrphanedApps, launchConnections, parseArgs, productionModeNotice, reportReadiness, reuseMismatches, runStartupSmoke } from "./stack.js";
 import { fileURLToPath } from "node:url";
 
 const checkout = fileURLToPath(new URL("../..", import.meta.url));
@@ -71,6 +71,23 @@ test("default launch starts local app services and keeps extras opt-in", () => {
   assert.ok(!parse("web").names.includes("tunnel"));
   assert.equal(parse("unknown").mode, "error");
 });
+
+/** Evaluate a copy of the ecosystem config, away from any root .env, under the given environment. */
+async function ecosystemApps(environment) {
+  const fixture = await mkdtemp(path.join(tmpdir(), "green-goods-ecosystem-"));
+  const configPath = path.join(fixture, "ecosystem.config.cjs");
+  try {
+    await copyFile(fileURLToPath(new URL("../../ecosystem.config.cjs", import.meta.url)), configPath);
+    const output = execFileSync(
+      process.execPath,
+      ["-e", `process.stdout.write(JSON.stringify(require(${JSON.stringify(configPath)}).apps));`],
+      { encoding: "utf8", env: environment }
+    );
+    return JSON.parse(output);
+  } finally {
+    await rm(fixture, { recursive: true, force: true });
+  }
+}
 
 test("repository-managed client polling defaults on and honors an explicit override", async () => {
   const fixture = await mkdtemp(path.join(tmpdir(), "green-goods-ecosystem-"));
@@ -326,16 +343,45 @@ test("custom connections skip the startup smoke instead of certifying other serv
 test("reuse is refused when a live service was started with different connections", () => {
   const [requested] = launchClient({ VITE_ENVIO_INDEXER_URL: "https://hosted.example/v1/graphql" });
   const running = (env) => [{ name: "client", pm2_env: { ...requested.env, ...env } }];
-  assert.deepEqual(connectionMismatches([requested], running({})), []);
+  assert.deepEqual(reuseMismatches([requested], running({})), []);
   assert.deepEqual(
-    connectionMismatches([requested], running({
+    reuseMismatches([requested], running({
       VITE_ENVIO_INDEXER_URL: "http://localhost:3006/v1/graphql",
       VITE_API_BASE_URL: "https://agent.greengoods.app",
     })),
     ["client (VITE_ENVIO_INDEXER_URL, VITE_API_BASE_URL)"]
   );
   // Without a running process to compare, reuse is left to the lease contract.
-  assert.deepEqual(connectionMismatches([requested], []), []);
+  assert.deepEqual(reuseMismatches([requested], []), []);
+});
+
+test("reuse is refused when the network or service worker switch differs", async () => {
+  const request = async (environment) =>
+    (await ecosystemApps(environment)).map((app) => applyGroupEnvironment(app, "local"));
+  const running = (apps, env = {}) =>
+    apps.map(({ name, env: own }) => ({ name, pm2_env: { ...own, ...env } }));
+  const closed = await request({});
+  const open = await request({ GREEN_GOODS_DEV_LAN: "true" });
+  const pwa = await request({ VITE_ENABLE_SW_DEV: "true" });
+
+  assert.deepEqual(reuseMismatches(open, running(open)), []);
+  assert.deepEqual(reuseMismatches(open, running(closed)), [
+    "admin (GREEN_GOODS_DEV_LAN)",
+    "client (GREEN_GOODS_DEV_LAN)",
+  ]);
+  assert.deepEqual(reuseMismatches(closed, running(open)), [
+    "admin (GREEN_GOODS_DEV_LAN)",
+    "client (GREEN_GOODS_DEV_LAN)",
+  ]);
+  assert.deepEqual(reuseMismatches(pwa, running(closed)), ["client (VITE_ENABLE_SW_DEV)"]);
+  // A server started before the launcher recorded the switch was started with it off.
+  assert.deepEqual(reuseMismatches(closed, running(closed, { GREEN_GOODS_DEV_LAN: undefined })), []);
+});
+
+test("the network and service worker switches do not skip the startup smoke", async () => {
+  const apps = (await ecosystemApps({ GREEN_GOODS_DEV_LAN: "true", VITE_ENABLE_SW_DEV: "true" }))
+    .map((app) => applyGroupEnvironment(app, "local"));
+  assert.deepEqual(launchConnections(apps, "local").customKeys, []);
 });
 
 test("fork must be explicit and cannot reuse live or legacy local services", () => {
