@@ -1,4 +1,5 @@
 import type { Page } from "@playwright/test";
+import { openPoolDetails } from "./qa-hub-acts";
 import {
   blocked,
   expect,
@@ -194,12 +195,8 @@ test("ADM-014 The pool console reports readiness and reviews a local promise bef
 }) => {
   const { hub, url, promises } = await records(qa);
   const state = hub.locator('[data-component="PoolStatusCard"]');
-  await expect(state.getByRole("heading", { name: "Pool Status", exact: true })).toBeVisible({
+  await expect(state.getByRole("heading", { name: "Pool", exact: true })).toBeVisible({
     timeout: 30_000,
-  });
-  const funding = hub.getByRole("region", { name: "Pool Funding", exact: true });
-  await expect(funding.getByText(/^(?:Settlement ready|Settlement unavailable)$/)).toBeVisible({
-    timeout: 45_000,
   });
   const available = state.getByText(
     /^(?:Taking (?:promises|commitments)|Open, no season running)$/
@@ -207,6 +204,10 @@ test("ADM-014 The pool console reports readiness and reviews a local promise bef
   if (!(await available.isVisible()))
     blocked("Needs a managed pool open for new promises to inspect its review.");
   await hub.setViewportSize({ width: 1280, height: 900 });
+  const { details, ready, unavailable } = await openPoolDetails(hub);
+  await expect(ready.or(unavailable)).toBeVisible({ timeout: 45_000 });
+  await hub.keyboard.press("Escape");
+  await expect(details).toBeHidden();
   await hub
     .getByTestId("pool-commitments")
     .getByRole("button", { name: "Seed Promises", exact: true })
