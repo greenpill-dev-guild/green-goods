@@ -127,8 +127,16 @@ refuses to reuse a server that was started with a different value.
 
 Expect missing data on the phone. The default stack gives the browser `http://localhost:3006` for
 indexed data and `http://127.0.0.1:3005` for the Agent API, and on a phone both addresses mean the
-phone itself. Gardens and other indexed records do not load, and uploads fail. For indexed data, set
-`VITE_ENVIO_INDEXER_URL` to the hosted indexer and run `bun run dev -- prod`. Uploads still fail there,
+phone itself. Gardens and other indexed records do not load, and uploads fail.
+
+Without team access, check screens that need indexed data on the computer that runs the stack. A local
+indexer does not help on the phone, because the apps ask for it at `localhost`.
+
+Team members who have the hosted indexer URL can load indexed data on the phone. Stop the stack and
+start it in `prod` mode, keeping the setting you chose above. On the local network, run
+`GREEN_GOODS_DEV_LAN=true VITE_ENVIO_INDEXER_URL=<hosted indexer URL> bun run dev -- prod`. For the
+tunnel, replace `GREEN_GOODS_DEV_LAN=true` with `VITE_ENABLE_SW_DEV=true`. Put the indexer URL in the
+command, because `prod` mode does not read it from the root `.env`. Uploads still fail in this mode,
 because the hosted Agent accepts only listed web addresses.
 
 Test passkeys in a browser on the computer that runs the stack, because the dev servers accept them
