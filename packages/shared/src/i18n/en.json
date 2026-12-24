@@ -3691,7 +3691,7 @@
   "app.pool.queued.waitingMembership": "Waiting for your membership",
   "app.pool.queued.waitingMembershipNote": "This waits for your garden membership to land, and spends no tries while it does. It sends on its own once you are in.",
   "app.pool.queued.waitingNote": "Saved on this phone. It sends when you are connected and appears here once it lands.",
-  "app.pool.queued.retryingNote": "Last try failed. Saved only on this phone. It tries again when you open the app online.",
+  "app.pool.queued.retryingNote": "Failed. Only on this phone. It's saved here and also tries again when you open the app online.",
   "app.pool.queued.notSent": "Not sent",
   "app.pool.queued.notSentNote": "Saved on this phone. It waits here until you send it, and appears here once it lands.",
   "app.pool.queued.waitingMembershipNoteUnsent": "This waits for your garden membership to land, and spends no tries while it does. Send it once you are in.",

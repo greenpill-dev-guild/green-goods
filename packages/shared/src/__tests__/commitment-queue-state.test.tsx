@@ -7,6 +7,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { commitmentPoolingKeys } from "../config/query-keys/commitment-pooling";
 import { useCommitmentQueueState } from "../hooks/commitment-pooling/useCommitmentQueueState";
 import { jobQueueEventBus } from "../modules/job-queue/event-bus";
+import { TransactionConfirmationPendingError } from "../modules/transactions/types";
 import type { Job } from "../types/job-queue";
 import type { Address } from "../types/domain";
 import { createTestQueryClient } from "./test-utils/query-client";
@@ -416,6 +417,36 @@ describe("useCommitmentQueueState", () => {
     expect(failureOf("create-1")).toEqual({ messageId: "app.errors.blockchain.network.message" });
     expect(failureOf("create-2")).toBeUndefined();
     expect(failureOf("create-3")).toBeUndefined();
+  });
+
+  it("marks a creation that went out and was never answered, which the queue keeps no transaction for", async () => {
+    mocks.getJobs.mockResolvedValue([
+      // Its UserOperation went out and the read of its receipt failed: stored as a failed try.
+      creation({
+        id: "unread",
+        attempts: 1,
+        lastError: new TransactionConfirmationPendingError().message,
+      }),
+      // Its receipt outlasted the limit, after an earlier try had failed before it was sent.
+      creation({
+        id: "outlasted",
+        attempts: 1,
+        lastError: "HTTP request failed: Failed to fetch",
+        meta: { waitingForDependency: true, waitingReason: "awaiting-confirmation" },
+      }),
+      creation({ id: "declined", attempts: 1, lastError: "User rejected the request" }),
+      creation({ id: "untried" }),
+    ]);
+    const { result } = renderHookWithProviders(() => useCommitmentQueueState(VIEWER));
+    await waitFor(() => expect(result.current.pendingCreates).toHaveLength(4));
+    const mayHaveSent = (jobId: string) =>
+      result.current.pendingCreates.find((row) => row.jobId === jobId)?.mayHaveSent;
+
+    expect(mayHaveSent("unread")).toBe(true);
+    expect(mayHaveSent("outlasted")).toBe(true);
+    // Nothing left the phone, so these are free to be sent again.
+    expect(mayHaveSent("declined")).toBe(false);
+    expect(mayHaveSent("untried")).toBe(false);
   });
 
   it("holds Discard back from an act whose send is on record, and says it is confirming", async () => {

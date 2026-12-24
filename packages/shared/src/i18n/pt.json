@@ -3691,7 +3691,7 @@
   "app.pool.queued.waitingMembership": "Aguardando a sua participação",
   "app.pool.queued.waitingMembershipNote": "Isto espera a sua participação no jardim chegar e não gasta tentativas enquanto isso. É enviado sozinho quando você estiver dentro.",
   "app.pool.queued.waitingNote": "Salvo neste telefone. É enviado quando você tiver conexão e aparece aqui quando chegar.",
-  "app.pool.queued.retryingNote": "O envio falhou. Salvo só neste telefone. Tenta de novo quando você abre o app com conexão.",
+  "app.pool.queued.retryingNote": "Falhou. Só neste telefone. Está salvo aqui e também tenta de novo quando você abre o app com conexão.",
   "app.pool.queued.notSent": "Não enviado",
   "app.pool.queued.notSentNote": "Salvo neste telefone. Espera aqui até você enviar e aparece aqui quando chegar.",
   "app.pool.queued.waitingMembershipNoteUnsent": "Isto espera a sua participação no jardim chegar e não gasta tentativas enquanto isso. Envie quando você estiver dentro.",

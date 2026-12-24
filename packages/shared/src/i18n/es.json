@@ -3691,7 +3691,7 @@
   "app.pool.queued.waitingMembership": "Esperando tu membresía",
   "app.pool.queued.waitingMembershipNote": "Esto espera a que llegue tu membresía en el jardín y no gasta intentos mientras tanto. Se envía solo cuando ya estés dentro.",
   "app.pool.queued.waitingNote": "Guardado en este teléfono. Se envía cuando tengas conexión y aparece aquí cuando llegue.",
-  "app.pool.queued.retryingNote": "El envío falló. Guardado solo en este teléfono. Se intenta de nuevo cuando abres la app con conexión.",
+  "app.pool.queued.retryingNote": "Falló. Solo en tu teléfono. Está guardado aquí y también se intenta de nuevo cuando abres la app con conexión.",
   "app.pool.queued.notSent": "Sin enviar",
   "app.pool.queued.notSentNote": "Guardado en este teléfono. Espera aquí hasta que lo envíes y aparece aquí cuando llegue.",
   "app.pool.queued.waitingMembershipNoteUnsent": "Esto espera a que llegue tu membresía en el jardín y no gasta intentos mientras tanto. Envíalo cuando ya estés dentro.",

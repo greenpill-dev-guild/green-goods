@@ -176,23 +176,48 @@ export const QueuedCreation: Story = {
   beforeEach: withQueuedRequest(QUEUED_REQUEST, false),
 };
 
+const LAST_TRY_FAILED: PendingCommitmentCreation = {
+  ...QUEUED_REQUEST,
+  sendFailure: { messageId: "app.errors.blockchain.timeout.message" },
+};
+
 /**
- * The same request after a try failed. The flush sends it again, so it offers no act; the row
- * leads with the failed try, since until one lands the request is on this phone alone.
+ * The same request after a try failed before anything went out. The flush sends it again only when
+ * the app opens or reconnects, so the row leads with the failed try and offers Discard and Try Again.
  */
 export const QueuedCreationLastTryFailed: Story = {
   tags: ["storybook-ci"],
-  beforeEach: withQueuedRequest(
-    { ...QUEUED_REQUEST, sendFailure: { messageId: "app.errors.blockchain.timeout.message" } },
-    false
-  ),
+  beforeEach: withQueuedRequest(LAST_TRY_FAILED, false),
   play: async ({ canvasElement }) => {
     const row = within(
       canvasElement.querySelector("[data-component=PendingCreationRow]") as HTMLElement
     );
     await expect(row.getByText("Waiting to send")).toBeVisible();
-    await expect(row.getByText(/Last try failed/)).toBeVisible();
-    await expect(row.queryByRole("button")).toBeNull();
+    await expect(row.getByText(/^Failed\. Only on this phone\./)).toBeVisible();
+    await expect(row.getByRole("button", { name: "Discard" })).toBeEnabled();
+    await expect(row.getByRole("button", { name: "Try Again" })).toBeEnabled();
+  },
+};
+
+/** That request while the tapped try runs: the queue has let go of the failure, and both acts wait. */
+export const QueuedCreationTryingAgain: Story = {
+  tags: ["storybook-ci"],
+  beforeEach: withController(
+    gardenPoolControllerFixture(LIVE_PROMISES, {
+      ownCreations: [QUEUED_REQUEST],
+      shownCreations: [QUEUED_REQUEST],
+      busyJobId: QUEUED_REQUEST.jobId,
+    })
+  ),
+  play: async ({ canvasElement }) => {
+    const row = within(
+      canvasElement.querySelector("[data-component=PendingCreationRow]") as HTMLElement
+    );
+    await expect(row.getByRole("button", { name: "Try Again" })).toHaveAttribute(
+      "aria-busy",
+      "true"
+    );
+    await expect(row.getByRole("button", { name: "Discard" })).toBeDisabled();
   },
 };
 
