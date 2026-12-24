@@ -31,7 +31,7 @@ test("PUB-006 Impact settles with readable metrics and evidence before and after
     for (const label of [
       /^(approved submissions|approved works)$/i,
       /^assessments$/i,
-      /^gardens$/i,
+      /^garden members$/i,
     ]) {
       const term = markers.getByRole("term").filter({ hasText: label });
       await expect(term).toBeVisible();
@@ -195,8 +195,12 @@ test("PUB-054 Impact reports an unavailable source, unknown proof totals and a c
   await expect(assessment).toHaveText(/\d|not public yet/i, loadTime);
   const figures = await markers.locator("dd").allTextContents();
   const total = (text: string) => Number(text.replaceAll(",", "").match(/\d+/)?.[0] ?? 0);
-  const gardens = total(await value(/^gardens$/i).innerText());
-  const recordTotal = figures.reduce((sum, figure, i) => sum + (i === 2 ? 0 : total(figure)), 0);
+  // The garden count closes the strip as a sentence, and only when there is one to count.
+  const across = page.getByText(/^across [\d,]+ gardens? with approved work/i);
+  const gardens = (await across.count()) ? total(await across.innerText()) : 0;
+  // Every figure counts public records except the people.
+  const members = total(await value(/^garden members$/i).innerText());
+  const recordTotal = figures.reduce((sum, figure) => sum + total(figure), 0) - members;
   const capNotice = ledger.getByText(/source limit reached/i);
   // Proof totals can establish that the notice is due even when the ledger omits it.
   // A single garden can also reach its certificate cap before the overall totals do.

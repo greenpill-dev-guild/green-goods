@@ -52,6 +52,7 @@ const GUIDES: Guide[] = [
     id: "DOCS-014",
     name: "Join a Garden",
     path: "/community/gardener-guide/joining-a-garden",
+    elsewhere: { "Leave a garden": "the guide's own section heading" },
     walk: "gardener",
   },
   { id: "DOCS-015", name: "Submit Work", path: "/community/gardener-guide/uploading-your-work" },
@@ -143,13 +144,17 @@ function escapeRegExp(text: string): string {
   return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
-/** Whether a label ships: as written, only in other capitals, or not at all. A number may be a placeholder. */
+/** A number in a label may ship as a digit, a placeholder, or the "#" of any branch of a plural message. */
+const SHIPPED_NUMBER =
+  "(?:\\d+|#|\\{[^{}]*\\}|\\{\\w+, plural, (?:[^{}]*\\{[^{}]*\\})*?[^{}]*\\{#)";
+
+/** Whether a label ships: as written, only in other capitals, or not at all. */
 function shipsAs(
   product: { text: string; lower: string },
   label: string
 ): "same" | "case" | "missing" {
   if (/\d/.test(label)) {
-    const source = escapeRegExp(label).replace(/\d+/g, "(?:\\d+|#|\\{[^{}]*\\})");
+    const source = escapeRegExp(label).replace(/\d+/g, () => SHIPPED_NUMBER);
     if (new RegExp(source).test(product.text)) return "same";
     return new RegExp(source, "i").test(product.text) ? "case" : "missing";
   }
