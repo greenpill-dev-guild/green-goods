@@ -312,6 +312,18 @@ export function writeReason(request: RequestFacts): string | null {
   return `POST ${host}`;
 }
 
+/**
+ * The Hub's read of the emails a garden's stewards may see: a POST that returns real people's
+ * addresses, and lets the service drop lapsed links as it answers. A run needs neither, so the
+ * harness answers it with no emails and the request never leaves the browser.
+ */
+export function isMemberEmailRead(request: RequestFacts): boolean {
+  return (
+    request.method.toUpperCase() === "POST" &&
+    request.url === "https://agent.greengoods.app/public/member-emails/read"
+  );
+}
+
 /** "Aqua" for a logged-in desktop session, "Background" over SSH or launchd, else unknown. */
 export function observeSessionType(): string {
   if (process.platform !== "darwin") return process.platform;

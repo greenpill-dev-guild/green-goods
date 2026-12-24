@@ -25,6 +25,7 @@ import { takeWriteSafety } from "../fixtures/qa-write-safety";
 import { type Injection, installInjection } from "../fixtures/qa-injection";
 import { loadInjectedState } from "../fixtures/qa-registries";
 import {
+  isMemberEmailRead,
   KEPT_LOCAL,
   loadQaProfile,
   observeSessionType,
@@ -411,6 +412,9 @@ export const test = base.extend<
         ) {
           allowedWrites.push(reason);
           return route.continue();
+        }
+        if (isMemberEmailRead({ method: request.method(), url: request.url() })) {
+          return route.fulfill({ json: { ok: true, emails: {} } });
         }
         if (reason && siweAccount && isSignInRequest(request.method(), request.url())) {
           signInRequests.push(new URL(request.url()).pathname);
