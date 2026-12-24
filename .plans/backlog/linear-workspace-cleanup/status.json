@@ -10,7 +10,7 @@
     "overall_status": "backlog",
     "priority": "p1",
     "created_at": "2026-12-18T17:50:38Z",
-    "updated_at": "2026-12-23T06:57:35Z"
+    "updated_at": "2026-12-24T00:16:00Z"
   },
   "links": {
     "brief": "brief.md",
@@ -194,6 +194,13 @@
       "lane": "system",
       "status": "review_pending",
       "note": "Moved two open items to a list resolved on 22 December: the six hubs now name the current projects, and the Due & Overdue description matches its filter."
+    },
+    {
+      "at": "2026-12-24T00:16:00Z",
+      "actor": "claude",
+      "lane": "system",
+      "status": "review_pending",
+      "note": "Recorded the 23 December consolidation pass: 7 issues Done, 2 duplicates, 3 canceled, 30 moved to Backlog, and California, User Account Management and Impact Framework merged into other projects. 356 open issues and 13 open projects remain; no v2.2.0 phase milestone changed."
     }
   ]
 }
