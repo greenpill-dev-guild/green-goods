@@ -10,7 +10,7 @@
     "overall_status": "backlog",
     "priority": "p0",
     "created_at": "2026-12-18T09:10:19Z",
-    "updated_at": "2026-12-24T02:52:00Z"
+    "updated_at": "2026-12-24T05:31:00Z"
   },
   "links": {
     "brief": "brief.md",
@@ -203,6 +203,13 @@
       "lane": "system",
       "status": "scope_decision",
       "note": "Lead's further decisions: phase 02 uses the lead's own iPhone and Android phone (models and versions given when phase 02 starts); the Membership walk (PWA-051, PWA-161, PWA-053) runs in garden 1 alone on beta before the cut with its role and joining writes and their reversal approved, and only PWA-147 stays deferred; production alerts go to the lead only; another Safe owner signs PRD-1707's schedule and execute transactions with the lead; the name is pending and is given before the schedule transaction."
+    },
+    {
+      "at": "2026-12-24T05:31:00Z",
+      "actor": "claude",
+      "lane": "system",
+      "status": "scope_decision",
+      "note": "Lead's decisions on PWA-051: gardener cap step approved (23 December); read-only GOODS check found no GOODS would move, since no community of the 19 initialized Green Goods gardens on Arbitrum One accepts a stake registered on a member's behalf; PWA-051 released on 24 December, subject to the lead's read-only recheck of garden 1's community just before the run (command on PRD-1653), with a FAIL holding it for the lead."
     }
   ]
 }
