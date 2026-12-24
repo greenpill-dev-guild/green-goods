@@ -279,6 +279,7 @@ export default defineConfig(async ({ command, mode }): Promise<UserConfig> => {
         "@hookform/resolvers/zod",
         "@green-goods/shared > @reown/appkit",
         "@green-goods/shared > @reown/appkit-adapter-wagmi",
+        "@green-goods/shared > @reown/appkit-controllers",
         "react",
         "react-dom",
         "react-hook-form",
