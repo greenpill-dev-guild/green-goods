@@ -39,6 +39,7 @@ interface ReviewStageContentProps {
   normalizedSearch: string;
   debouncedSearch: string;
   actionsMap: Map<number, ReviewActionSummary>;
+  selectedGardenId: string | undefined;
   selectedGardenName?: string;
   selectedWorkId: string | undefined;
   selectedCertificationId: string | undefined;
@@ -78,6 +79,7 @@ export function ReviewStageContent({
   normalizedSearch,
   debouncedSearch,
   actionsMap,
+  selectedGardenId,
   selectedGardenName,
   selectedWorkId,
   selectedCertificationId,
@@ -139,7 +141,9 @@ export function ReviewStageContent({
 
   if (content === "confirm") {
     return (
+      // A visit keeps settled rows and selections only within the selected garden.
       <ReviewConfirmQueue
+        key={selectedGardenId?.toLowerCase()}
         toConfirm={toConfirm}
         chainId={chainId}
         viewer={viewer}
