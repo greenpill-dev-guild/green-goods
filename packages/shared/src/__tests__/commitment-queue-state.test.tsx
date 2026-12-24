@@ -419,14 +419,19 @@ describe("useCommitmentQueueState", () => {
     expect(failureOf("create-3")).toBeUndefined();
   });
 
+  // The queue stores a thrown error as its message, and a phone keeps that text across App updates.
+  // Reword the error and a send that may have landed is offered Try Again and Discard: keep reading
+  // this text too.
+  const STORED_UNANSWERED_SEND = "transaction-confirmation-pending";
+
+  it("reads the text the queue stores for a send that was never answered", () => {
+    expect(new TransactionConfirmationPendingError().message).toBe(STORED_UNANSWERED_SEND);
+  });
+
   it("marks a creation that went out and was never answered, which the queue keeps no transaction for", async () => {
     mocks.getJobs.mockResolvedValue([
       // Its UserOperation went out and the read of its receipt failed: stored as a failed try.
-      creation({
-        id: "unread",
-        attempts: 1,
-        lastError: new TransactionConfirmationPendingError().message,
-      }),
+      creation({ id: "unread", attempts: 1, lastError: STORED_UNANSWERED_SEND }),
       // Its receipt outlasted the limit, after an earlier try had failed before it was sent.
       creation({
         id: "outlasted",
