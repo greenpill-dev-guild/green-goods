@@ -229,6 +229,41 @@ describe("useCommitmentQueueState", () => {
     }
   });
 
+  // The view never goes stale on its own and hears only what is queued while a screen that
+  // reads it is open, so an answer kept from before can leave a new promise out (PRD-1478).
+  it.each([
+    [
+      "read before it was queued",
+      () => {
+        const client = createTestQueryClient();
+        client.setQueryData(commitmentPoolingKeys.queueState(VIEWER), {
+          jobs: [],
+          failedLinkRecordIds: [],
+        });
+        return client;
+      },
+    ],
+    [
+      "kept in the reading cache",
+      () => {
+        const client = createTestQueryClient();
+        const { queries } = client.getDefaultOptions();
+        client.setDefaultOptions({
+          queries: { ...queries, persister: async () => ({ jobs: [], failedLinkRecordIds: [] }) },
+        });
+        return client;
+      },
+    ],
+  ])("shows a promise on this phone over an answer %s", async (_answer, client) => {
+    mocks.getJobs.mockResolvedValue([creation()]);
+    const { result } = renderHookWithProviders(() => useCommitmentQueueState(VIEWER), {
+      queryClient: client(),
+    });
+    await waitFor(() =>
+      expect(result.current.pendingCreates.map((row) => row.jobId)).toEqual(["job-1"])
+    );
+  });
+
   it("re-reads the stored job when a flush ends without completing or failing it", async () => {
     // A flush that only parks a creation on its membership preflight rewrites
     // the record without a completed or failed event. The query never goes

@@ -177,6 +177,50 @@ export const QueuedCreation: Story = {
 };
 
 /**
+ * The same request after a try failed. The flush sends it again, so it offers no act; the row
+ * leads with the failed try, since until one lands the request is on this phone alone.
+ */
+export const QueuedCreationLastTryFailed: Story = {
+  tags: ["storybook-ci"],
+  beforeEach: withQueuedRequest(
+    { ...QUEUED_REQUEST, sendFailure: { messageId: "app.errors.blockchain.timeout.message" } },
+    false
+  ),
+  play: async ({ canvasElement }) => {
+    const row = within(
+      canvasElement.querySelector("[data-component=PendingCreationRow]") as HTMLElement
+    );
+    await expect(row.getByText("Waiting to send")).toBeVisible();
+    await expect(row.getByText(/Last try failed/)).toBeVisible();
+    await expect(row.queryByRole("button")).toBeNull();
+  },
+};
+
+/** The pool's promises are still loading, and the request on this phone already shows. */
+export const QueuedCreationListLoading: Story = {
+  tags: ["storybook-ci"],
+  beforeEach: withController(
+    gardenPoolControllerFixture([], {
+      ownCreations: [QUEUED_REQUEST],
+      shownCreations: [QUEUED_REQUEST],
+      commitments: { isLoading: true },
+    })
+  ),
+  play: async ({ canvasElement }) => {
+    await expect(within(canvasElement).getByText("Help turning the compost bays")).toBeVisible();
+  },
+};
+
+/** This phone's queue could not be read, so the list says a promise on it may be missing. */
+export const QueueUnreadable: Story = {
+  tags: ["storybook-ci"],
+  beforeEach: withController(gardenPoolControllerFixture(LIVE_PROMISES, { queueUnreadable: true })),
+  play: async ({ canvasElement }) => {
+    await expect(within(canvasElement).getByText(/this list may be incomplete/)).toBeVisible();
+  },
+};
+
+/**
  * The same request for a wallet reader after its send failed on the wallet's network. Nothing
  * sends it for them, so the row says it was not sent, leads its details with why (the network
  * to switch to) so a phone keeps it in view, gives its units after it, and offers both acts.

@@ -111,6 +111,14 @@ function rowCopy(creation: PendingCommitmentCreation, sendsFromTap: boolean): Ro
       actId: SEND_NOW,
     };
   }
+  if (creation.sendFailure && !creation.hasRecordedSend) {
+    return {
+      chipId: "app.pool.queued.waiting",
+      noteId: "app.pool.queued.retryingNote",
+      blocked: true,
+      actId: null,
+    };
+  }
   return { chipId: "app.pool.queued.waiting", noteId: "app.pool.queued.waitingNote", actId: null };
 }
 
@@ -127,8 +135,10 @@ function rowCopy(creation: PendingCommitmentCreation, sendsFromTap: boolean): Ro
  * in view. The two ways out sit in the row's right slot, the send rightmost. Three casts:
  * waiting to send, waiting for the member's garden hat (which spends no retries), and given
  * up, where retry and discard are the member's explicit choice and nothing is ever dropped
- * silently. One the queue refused, because an action it names closed or its season ended
- * before it was sent, says which and offers only Discard: trying again cannot help.
+ * silently. One whose last try failed still waits, and says so, since it is on this phone
+ * alone until a later try lands. One the queue refused, because an action it names closed or
+ * its season ended before it was sent, says which and offers only Discard: trying again
+ * cannot help.
  *
  * A reader who sends from their own tap has no background flush, so for them a creation
  * that has not gone reads as not sent, with Send Now and Discard, and one whose send is on

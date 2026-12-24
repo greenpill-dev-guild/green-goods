@@ -202,6 +202,8 @@ export function useGardenPoolController(pool: CommitmentPoolRecord) {
     ownCreations,
     /** The creations the list shows under the chosen Status and Kind. */
     shownCreations,
+    /** This phone's queue could not be read, so a creation on it may be missing from the list. */
+    queueUnreadable: queue.isUnavailable,
     /** A queued creation goes only when the reader sends it (a wallet sign-in). */
     sendsFromTap,
     rows,

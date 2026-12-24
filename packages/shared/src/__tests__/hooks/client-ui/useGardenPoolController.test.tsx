@@ -14,6 +14,7 @@ const mocks = vi.hoisted(() => ({
   cycles: [] as Array<{ cycleId: bigint; state: string }>,
   commitmentsInput: null as { cycleId?: bigint } | null,
   pendingCreates: [] as Array<{ jobId: string; poolId: string; direction: "OFFER" | "REQUEST" }>,
+  queueUnreadable: false,
   metadata: new Map<string, { title: string }>(),
   hasRole: false,
   roleRead: { isLoading: false, error: null as Error | null },
@@ -58,6 +59,7 @@ vi.mock("../../../commitment-pooling", async (importOriginal) => ({
   useCommitmentCycles: () => ({ cycles: mocks.cycles }),
   useCommitmentQueueState: () => ({
     pendingCreates: mocks.pendingCreates,
+    isUnavailable: mocks.queueUnreadable,
     refresh: mocks.refresh,
   }),
   useCommitments: (input: { cycleId?: bigint }) => {
@@ -85,6 +87,7 @@ describe("useGardenPoolController", () => {
       { jobId: "job-7", poolId: "7", direction: "OFFER" },
       { jobId: "job-9", poolId: "9", direction: "OFFER" },
     ];
+    mocks.queueUnreadable = false;
     mocks.metadata = new Map([["request-cid", { title: "Water the orchard" }]]);
     mocks.hasRole = false;
     mocks.roleRead = { isLoading: false, error: null };
@@ -94,6 +97,14 @@ describe("useGardenPoolController", () => {
     mocks.retryAndSend.mockResolvedValue(undefined);
     mocks.retryJob.mockResolvedValue(undefined);
     mocks.discardJob.mockResolvedValue(undefined);
+  });
+
+  it("says when this phone's queue could not be read, so a missing creation is not read as none", () => {
+    const targetPool = poolFixture({ poolId: 7n, state: "OPEN", poolType: "GARDEN" });
+    mocks.pendingCreates = [];
+    mocks.queueUnreadable = true;
+    const { result } = renderHookWithProviders(() => useGardenPoolController(targetPool));
+    expect(result.current.queueUnreadable).toBe(true);
   });
 
   it("projects rows, local creations, titles, and direction filters", () => {
