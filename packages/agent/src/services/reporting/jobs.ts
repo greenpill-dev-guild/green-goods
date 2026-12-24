@@ -20,6 +20,7 @@ export const JOB_KINDS = [
   "execute_delegated",
   "watch_owner_attempt",
   "watch_signing_link",
+  "remind_evidence",
   "review_list",
   "review_open",
   "review_authority",

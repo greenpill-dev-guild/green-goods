@@ -57,8 +57,9 @@ export const PT_REPORTING_COPY: Record<ReportingCopyKey, string> = {
     "Ainda estou adicionando seus arquivos. Vou mostrar o resumo assim que estiverem prontos.",
   "media.fileRead": "Li seu arquivo e adicionei ao seu relato o que consegui.",
   "media.fileKept": "Salvei seu arquivo com privacidade. Vou perguntar os detalhes.",
+  "media.photoRepeated": "Essa foto já está no seu relato.",
   "media.tooLarge":
-    "Esse arquivo tem mais de 10 MB, então não posso usá-lo. Seu relato está salvo.",
+    "Esse arquivo tem mais de 10 MB, então não posso usá-lo. Seu relato está salvo; envie um arquivo menor.",
   "media.unsupported":
     "Não posso usar esse tipo de arquivo. Seu relato está salvo; envie fotos (JPEG, PNG ou WebP), um PDF, um arquivo do Word ou Excel, um CSV, ou digite os detalhes.",
   "media.unreadable":
@@ -85,6 +86,8 @@ export const PT_REPORTING_COPY: Record<ReportingCopyKey, string> = {
   "media.documentsOff":
     "Salvei seu arquivo com privacidade, mas a leitura de documentos está desativada no momento. Digite os dados principais ou envie fotos.",
   "media.fetchFailed": "Não consegui baixar seu arquivo. Por favor, envie de novo.",
+  "media.failed":
+    "Algo deu errado enquanto eu adicionava seu arquivo. Seu relato está salvo; por favor, envie o arquivo de novo.",
   "media.late":
     "Esse arquivo chegou depois que você confirmou seu relato, então não foi adicionado.",
   "media.hiddenExcluded":
@@ -172,6 +175,11 @@ export const PT_REPORTING_COPY: Record<ReportingCopyKey, string> = {
   "report.askEvidence": "Envie {count} foto(s) do trabalho.",
   "report.evidenceLimit":
     "Esta atividade aceita até {maximum} fotos, então não adicionei a última.",
+  "report.evidenceWaiting":
+    "Ainda estou esperando {count} foto(s) do trabalho. {how} Vou guardar seu relato por {days} dias depois da sua última resposta.",
+  "report.sendPhotos": "Você pode enviar fotos neste chat.",
+  "report.sendPhotosTelegram":
+    "Você pode enviar fotos neste chat pelo celular ou pelo Telegram Desktop.",
   "report.photosKept":
     "Esta atividade aceita até {maximum} fotos, então seu relato mantém as primeiras {maximum} que você enviou.",
   "report.photoAdded": "Foto recebida ({have} até agora).",
