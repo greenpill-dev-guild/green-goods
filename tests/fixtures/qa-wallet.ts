@@ -24,7 +24,12 @@ import { SEND_METHODS } from "./qa-cdp";
 import { originOf, type QaSigner, SendRefused, type SendRequest } from "./qa-signer";
 
 export const QA_WALLET_NAME = "Green Goods QA";
-export const QA_WALLET_RDNS = "app.greengoods.qa-wallet";
+/**
+ * Rabby's EIP-6963 id. The App and the Hub offer only the wallets their Reown modal supports
+ * (packages/shared/src/config/reown.ts), and Reown hides an announced wallet with any other id. The
+ * wallet keeps its own name, so a run still tells it from the modal's Rabby entry.
+ */
+export const QA_WALLET_RDNS = "io.rabby";
 
 /** Wallet changes a read-only run never makes: they would change the browser's wallet state. */
 const WALLET_CHANGES = ["wallet_addethereumchain", "wallet_watchasset", "wallet_grantpermissions"];
@@ -51,19 +56,22 @@ export interface SiweSite {
 }
 
 /**
- * The Openfort requests a wallet sign-in sends: the SIWE nonce and the signed message. The read-only
- * guard lets these two through, and only for a run that signs in, so every other write stays refused.
+ * The requests a wallet sign-in sends with its signed message: Openfort's nonce and check, and the
+ * Hub's trade of a steward's sign-in signature for a read grant, which stores only the spent nonce.
+ * The read-only guard lets these through, and only for a run that signs in, so every other write
+ * stays refused.
  */
-const OPENFORT_SIGN_IN = new Set([
+const SIGN_IN_REQUESTS = new Set([
   "https://api.openfort.io/iam/v2/auth/siwe/nonce",
   "https://api.openfort.io/iam/v2/auth/siwe/verify",
+  "https://agent.greengoods.app/public/join-requests/steward-grant",
 ]);
 
-/** Whether a request is one of the Openfort sign-in requests above (POST, exact URL, no query). */
-export function isOpenfortSignIn(method: string, url: string): boolean {
+/** Whether a request is one of the sign-in requests above (POST, exact URL, no query). */
+export function isSignInRequest(method: string, url: string): boolean {
   if (method.toUpperCase() !== "POST") return false;
   const parsed = new URL(url);
-  return !parsed.search && OPENFORT_SIGN_IN.has(`${parsed.origin}${parsed.pathname}`);
+  return !parsed.search && SIGN_IN_REQUESTS.has(`${parsed.origin}${parsed.pathname}`);
 }
 
 /**

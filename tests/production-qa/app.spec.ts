@@ -4,11 +4,16 @@
 import { generateKeyPairSync } from "node:crypto";
 import { deflateSync } from "node:zlib";
 import type { Locator, Page } from "@playwright/test";
+import { getAddress } from "viem";
 import { addQaPasskey } from "../fixtures/qa-passkey";
+import { eas, schemas } from "./qa-scenarios-eas";
 import {
   blocked,
+  chooseQaGardenWhenAsked,
   expect,
   identityAddress,
+  logWorkOnItsOwn,
+  openWorkActions,
   profile,
   signInApp,
   skipTermsWhenAsked,
@@ -40,31 +45,114 @@ async function listCount(sheet: Locator): Promise<number> {
   return Number((await header.innerText()).match(/\d+/)?.[0] ?? 0);
 }
 
+/** Whether the QA garden has more works on record than the App reads at once (50). */
+async function moreWorkThanOnePage(app: Page): Promise<boolean> {
+  const { chainId, gardenAddress } = profile;
+  if (!chainId || !gardenAddress) blocked("Needs the QA garden's chain and address.");
+  const { attestations } = await eas<{ attestations: { id: string }[] }>(
+    { chainId, json: async (url) => (await app.request.get(url)).json() },
+    "query($where:AttestationWhereInput){attestations(where:$where,take:51){id}}",
+    {
+      where: {
+        schemaId: { equals: schemas(chainId).work },
+        revoked: { equals: false },
+        recipient: { equals: getAddress(gardenAddress) },
+      },
+    }
+  );
+  return attestations.length > 50;
+}
+
 test("PWA-075 Your Work's Pending holds your own work, and To Review the queue you may review (steward)", async ({
   qa,
 }) => {
   const app = await qa.openApp();
   await signInApp(app);
-  const needsAttention = await countIn(app.getByText(/\d+ submissions? to review/i).first());
-  const homeBadge = await countIn(
-    app.getByTestId("work-dashboard-button").locator("text=/\\d+/").first()
-  );
-  test.info().annotations.push({
-    type: "home counts",
-    description: `Needs Your Attention ${needsAttention}, Your Work badge ${homeBadge}`,
-  });
+  await chooseQaGardenWhenAsked(app);
+  const attention = app.locator('[data-component="HomeNeedsYourAttention"]');
+  const needsAttention = attention.getByText(/\d+ submissions? to review/i).first();
+  const homeBadge = app.getByTestId("work-dashboard-button").locator("text=/\\d+/").first();
 
   const sheet = await openYourWork(app);
   const toReviewTab = sheet.getByTestId("tab-toReview");
-  await expect(toReviewTab, "a steward's Your Work has a To Review tab").toBeVisible();
+  await expect(toReviewTab, "a steward's Your Work has a To Review tab").toBeVisible({
+    timeout: 30_000,
+  });
+  await toReviewTab.click();
+  // The list's rows, not the tab bar (whose To Review tab also says "To review").
+  const rows = sheet
+    .locator('button:not([data-testid^="tab-"]):not([role="tab"])')
+    .filter({ hasText: /to review/i });
+  await expect(
+    rows.first().or(sheet.getByText(/^Nothing to review/).first()),
+    "To Review has read its queue"
+  ).toBeVisible({ timeout: 45_000 });
+  // The tab and Home name no number until the whole queue is read, so each is compared once it is.
+  // A garden with more work than the App loads at once (50) never gets one: older work may wait
+  // beyond the page, so the App lists what it read and names the queue without a count.
+  const settle = { timeout: 45_000 };
+  const nothing = sheet.getByText(/^Nothing to review/).first();
+  const counted = await expect
+    .poll(async () => (await countIn(toReviewTab)) > 0 || (await nothing.isVisible()), {
+      timeout: 20_000,
+    })
+    .toBe(true)
+    .then(
+      () => true,
+      () => false
+    );
+  let tabCount = 0;
+  if (counted) {
+    await expect
+      .poll(
+        async () => {
+          tabCount = await countIn(toReviewTab);
+          return (await rows.count()) - tabCount;
+        },
+        { message: "To Review lists each waiting item, marked To review", ...settle }
+      )
+      .toBe(0);
+    await expect
+      .poll(() => countIn(needsAttention), {
+        message: "Needs Your Attention matches To Review's count",
+        ...settle,
+      })
+      .toBe(tabCount);
+  } else {
+    // The App also withholds the number when it cannot read a work's status, which is a failure.
+    expect(
+      await moreWorkThanOnePage(app),
+      "no count is given only because the garden has more than 50 works"
+    ).toBe(true);
+    await expect(
+      attention.getByText("Submissions to review", { exact: true }),
+      "Needs Your Attention names the queue without a count"
+    ).toBeVisible(settle);
+    await expect(needsAttention, "Needs Your Attention claims no count").toHaveCount(0);
+    expect(await countIn(toReviewTab), "the To Review tab claims no count").toBe(0);
+    expect(await rows.count(), "To Review lists the work it read").toBeGreaterThan(0);
+  }
+  const listed = await rows.count();
 
   await sheet.getByTestId("tab-pending").click();
-  const pending = await listCount(sheet);
-  expect(pending, "Pending's count matches the Home badge").toBe(homeBadge);
+  let pending = 0;
+  await expect
+    .poll(
+      async () => {
+        pending = await listCount(sheet);
+        return pending - (await countIn(homeBadge));
+      },
+      { message: "Pending's count matches the Home badge", ...settle }
+    )
+    .toBe(0);
   await expect(
     sheet.getByText(/waiting for your review/i),
     "Pending never lists the queue waiting for your review"
   ).toHaveCount(0);
+  test.info().annotations.push({
+    type: "home counts",
+    description: `To Review lists ${listed} (${counted ? "counted" : "more work than one page, so uncounted"}), Your Work badge ${pending}`,
+  });
   if (pending === 0) {
     test.info().annotations.push({
       type: "precondition",
@@ -73,15 +161,8 @@ test("PWA-075 Your Work's Pending holds your own work, and To Review the queue y
     });
   }
 
-  const tabCount = await countIn(toReviewTab);
-  expect(tabCount, "To Review's count matches Needs Your Attention").toBe(needsAttention);
   await toReviewTab.click();
-  // The list's rows, not the tab bar (whose To Review tab also says "To review").
-  const rows = sheet
-    .locator('button:not([data-testid^="tab-"]):not([role="tab"])')
-    .filter({ hasText: /to review/i });
-  expect(await rows.count(), "To Review lists each waiting item, marked To review").toBe(tabCount);
-  if (tabCount > 0) {
+  if (listed > 0) {
     await rows.first().click();
     await expect(app.getByRole("heading").first(), "a row opens its work detail").toBeVisible({
       timeout: 30_000,
@@ -127,7 +208,7 @@ async function storedActiveGarden(app: Page): Promise<string | null> {
 
 /** Which of its garden states Home settles in: no garden, the chooser, or a garden's journal. */
 async function homeState(app: Page): Promise<"none" | "choose" | "ready"> {
-  const none = app.getByText("Find Your Garden", { exact: true });
+  const none = app.getByRole("heading", { name: "Gardens to Join", exact: true });
   const choose = app.getByRole("heading", { level: 1, name: "Choose a Garden" });
   const chip = gardenChip(app);
   await expect(none.or(choose).or(chip).first(), "Home settles in a garden state").toBeVisible({
@@ -185,7 +266,8 @@ test.describe("no garden", () => {
     await signInApp(app);
     expect(await homeState(app), "an account in no garden sees the no-garden state").toBe("none");
     await expect(
-      app.getByText("Join a garden to submit work and follow what happens there.")
+      app.getByRole("region", { name: "Gardens to Join" }).locator("button.gg-item-row").first(),
+      "Home lists gardens to visit"
     ).toBeVisible();
     await app.getByRole("button", { name: "Explore Gardens" }).click();
     await visitAnotherGarden(app, null);
@@ -337,7 +419,8 @@ async function fillDraft(app: Page, note: string, withPhoto: boolean): Promise<s
     await app.getByRole("button", { name: "Start Gardening", exact: true }).click();
   } else {
     garden = (await currentGarden.innerText()).replace(/^Logging work in\s+/i, "").trim();
-    await app.getByRole("option", { name: ACTION }).first().click({ timeout: 45_000 });
+    await openWorkActions(app);
+    await app.getByRole("option", { name: ACTION }).first().click();
   }
   if (withPhoto) {
     await app.locator("#work-media-upload").setInputFiles(testPhoto());
@@ -442,6 +525,7 @@ test.describe("drafts", () => {
       app
         .getByRole("option", { name: ACTION })
         .first()
+        .or(logWorkOnItsOwn(app))
         .or(app.getByRole("button", { name: "Start Gardening", exact: true, disabled: true })),
       "Start Fresh opens an empty wizard at its first step"
     ).toBeVisible({ timeout: 30_000 });
@@ -746,6 +830,7 @@ for (const identity of ["gardener", "steward"] as const) {
       await signInApp(app);
       const actor = identityAddress(identity);
       if (!actor) throw new Error("The QA role must identify its wallet.");
+      await chooseQaGardenWhenAsked(app);
       await app.getByTestId("work-dashboard-button").click();
       const sheet = app.getByRole("dialog");
       await sheet.getByTestId("tab-completed").click();
@@ -761,11 +846,12 @@ for (const identity of ["gardener", "steward"] as const) {
         await scope.selectOption(kind);
         await period.selectOption("day");
         await expect(cards.first().or(empty)).toBeVisible({ timeout: 45000 });
-        const day = await cards.allInnerTexts();
+        // The App leaves cards out of view undrawn, so their text is read from the page, not the screen.
+        const day = await cards.allTextContents();
         sawEmpty ||= await empty.isVisible();
         await period.selectOption("year");
         await expect(cards.first().or(empty)).toBeVisible({ timeout: 45000 });
-        const year = await cards.allInnerTexts();
+        const year = await cards.allTextContents();
         expect(day.every((t) => year.includes(t))).toBe(true);
         if (await empty.isVisible()) {
           sawEmpty = true;
@@ -785,6 +871,7 @@ for (const identity of ["gardener", "steward"] as const) {
           kind === "myWorkReviewed" ? "Your work was reviewed" : "Reviewed by you";
         const decisionLabel = new RegExp("(Approved|Rejected)\\s*" + contextLabel);
         for (const card of await cards.all()) {
+          await card.scrollIntoViewIfNeeded();
           await expect(card).toContainText(decisionLabel, { useInnerText: true });
         }
         const isApproved = decisionLabel.exec(await cards.first().innerText())?.[1] === "Approved";
@@ -957,8 +1044,7 @@ test.describe("desktop keyboard", () => {
     const chooser = app
       .getByRole("listbox")
       .filter({ has: app.getByRole("option", { name: ACTION }) });
-    const noActions = app.getByText("No active actions at this time.", { exact: true });
-    await expect(app.getByRole("option").first().or(noActions)).toBeVisible({ timeout: 45000 });
+    await openWorkActions(app);
     if (!(await chooser.count()))
       blocked(
         "Needs the Learning Reflection action open to the gardener for a keyboard-only submission draft."

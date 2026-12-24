@@ -83,6 +83,35 @@ export async function poolConsole(qa: QaCase, garden: Address) {
   };
 }
 
+/**
+ * Opens Pool Details from the pool card. The card sums the pool up; the settings, the funding read
+ * and its refresh are in this dialog. A pool that is not set up yet has no details to open.
+ */
+export async function openPoolDetails(hub: Page, waitForFunding = false) {
+  const card = hub.locator('[data-component="PoolStatusCard"]');
+  if (waitForFunding) {
+    // The dialog says "Settlement unavailable" while the first read is under way. The card shows
+    // its Funding row only once that read has answered, failed or not.
+    await expect(
+      card
+        .locator('[data-component="FactRow"]')
+        .filter({ has: hub.getByText("Funding", { exact: true }) }),
+      "the pool's funding was read"
+    ).toBeVisible({ timeout: 45_000 });
+  }
+  await card.getByRole("button", { name: "Pool Details", exact: true }).click();
+  const details = hub.getByRole("dialog", { name: /^Pool Details/ });
+  await expect(details).toBeVisible();
+  const settlement = details
+    .locator('[data-component="FactRow"]')
+    .filter({ has: hub.getByText("Settlement", { exact: true }) });
+  return {
+    details,
+    ready: settlement.getByText("Ready", { exact: true }),
+    unavailable: settlement.getByText("Settlement unavailable", { exact: true }),
+  };
+}
+
 /** One send the page asked the wallet for, as the stand-in read it. */
 interface AskedSend {
   to: string;

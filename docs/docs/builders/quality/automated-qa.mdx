@@ -156,7 +156,8 @@ is needed. The run installs the App from its manifest and opens it in an app win
 production shows the App only in installed display mode.
 
 The run signs in with the QA wallet (`tests/fixtures/qa-wallet.ts`). It announces itself to the
-App and the Hub as `Green Goods QA` and answers with the settings' `signer` on their `chainId`. It
+App and the Hub as `Green Goods QA`, under Rabby's wallet id because both list only the wallets they
+support, and answers with the settings' `signer` on their `chainId`. It
 holds no key and refuses every signature, send and wallet change, so the checks can only read. The
 App and the Hub sign in with a wallet connection alone. A signature or send the wallet refuses
 fails the case, like any request that would write.

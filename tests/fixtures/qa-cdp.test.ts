@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   assertLoopbackEndpoint,
+  isMemberEmailRead,
   KEPT_LOCAL,
   loadQaProfile,
   pickAppWindow,
@@ -216,6 +217,27 @@ describe("analytics kept local", () => {
     expect(KEPT_LOCAL.test("https://relay.walletconnect.org/")).toBe(false);
     expect(KEPT_LOCAL.test("https://api.coinbase.com/rpc/v2/")).toBe(false);
     expect(KEPT_LOCAL.test("https://hub.greengoods.app/")).toBe(false);
+  });
+
+  it("answers Cloudflare's page-speed beacon on our hosts, and no other path or host", () => {
+    expect(KEPT_LOCAL.test("https://beta.greengoods.app/cdn-cgi/rum?")).toBe(true);
+    expect(KEPT_LOCAL.test("https://docs.greengoods.app/cdn-cgi/rum")).toBe(true);
+    expect(KEPT_LOCAL.test("https://beta.greengoods.app/cdn-cgi/rum/other")).toBe(false);
+    expect(KEPT_LOCAL.test("https://beta.greengoods.app/api/works")).toBe(false);
+    expect(KEPT_LOCAL.test("https://example.com/cdn-cgi/rum")).toBe(false);
+    expect(KEPT_LOCAL.test("https://greengoods.app.example.com/cdn-cgi/rum")).toBe(false);
+  });
+});
+
+describe("member emails", () => {
+  it("names only the Hub's read, so adding or telling a member still counts as a write", () => {
+    const url = "https://agent.greengoods.app/public/member-emails";
+    expect(isMemberEmailRead({ method: "POST", url: `${url}/read` })).toBe(true);
+    for (const path of ["account", "notice", "read/all"]) {
+      const request = { method: "POST", url: `${url}/${path}` };
+      expect(isMemberEmailRead(request)).toBe(false);
+      expect(writeReason(request)).toBe("POST agent.greengoods.app");
+    }
   });
 });
 

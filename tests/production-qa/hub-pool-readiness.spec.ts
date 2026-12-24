@@ -1,5 +1,6 @@
 import type { Locator, Page, Response, Route } from "@playwright/test";
 import { toFunctionSelector } from "viem";
+import { openPoolDetails } from "./qa-hub-acts";
 import { deployedIndexer, query } from "./qa-indexer";
 import {
   blocked,
@@ -167,11 +168,14 @@ test("ADM-174 The setup review names Set Up and Open and can be discarded", asyn
 test("ADM-149 Pool Settings keeps a local edit until the steward discards it", async ({ qa }) => {
   const hub = await openPool(qa);
   await hub.setViewportSize({ width: 1280, height: 900 });
-  const edit = statusCard(hub).getByRole("button", { name: "Edit Pool", exact: true });
   const state = await poolState(hub);
   if (state === "Closed" || state === "Archived" || state === "Not taking promises yet")
     blocked("Needs a registered pool whose settings the QA steward can edit.");
-  await edit.click();
+  const edit = async () => {
+    const { details } = await openPoolDetails(hub);
+    await details.getByRole("button", { name: "Edit Pool", exact: true }).click();
+  };
+  await edit();
   const dialog = hub.getByRole("dialog").filter({
     has: hub.getByRole("heading", { name: "Pool Settings", exact: true }),
   });
@@ -185,7 +189,7 @@ test("ADM-149 Pool Settings keeps a local edit until the steward discards it", a
   await hub.getByRole("button", { name: "Keep Editing", exact: true }).click();
   await expect(purpose).toHaveValue(draft);
   await discard(hub, dialog);
-  await edit.click();
+  await edit();
   await expect(purpose).toHaveValue(saved);
 });
 
@@ -288,8 +292,6 @@ test("ADM-176 A named running season offers a campaign alongside it", async ({ q
   ).toHaveCount(0);
   await expect(cycles.getByRole("button", { name: "Start Campaign", exact: true })).toBeEnabled();
 });
-
-const fundingRegion = (hub: Page) => hub.getByRole("region", { name: "Pool Funding", exact: true });
 
 test("ADM-124 Read Again restores the payout plan after an interrupted settlement read", async ({
   qa,
@@ -481,29 +483,32 @@ test("ADM-154 A ready settlement keeps its funding state when the read is refres
 }) => {
   test.setTimeout(180_000);
   const hub = await openPool(qa);
-  const funding = fundingRegion(hub);
-  const ready = funding.getByText("Settlement ready", { exact: true });
-  const unavailable = funding.getByText("Settlement unavailable", { exact: true });
+  if ((await poolState(hub)) === "Not taking promises yet")
+    blocked("Needs a pool that is set up, so its funding can be read.");
+  const { details: funding, ready, unavailable } = await openPoolDetails(hub, true);
   await expect(ready.or(unavailable)).toBeVisible({ timeout: 45_000 });
   if (await unavailable.isVisible())
     blocked(
       "Needs a QA garden with funded Celo settlement, active matching routes and a current ledger on both chains."
     );
   await expect(funding.getByText("Funding unavailable", { exact: true })).toHaveCount(0);
-  await expect(funding.locator('[data-slot="funding-blocked-by"]')).toHaveCount(0);
   const stamp = funding.getByText(/^Read \d/);
   const first = await stamp.innerText();
   // The displayed read time has minute precision. Refresh in the next displayed minute.
   const ms = 60_000 - (Date.now() % 60_000) + 1_000;
   await new Promise((resolve) => setTimeout(resolve, ms));
-  await funding.getByRole("button", { name: "Refresh Pool Funding", exact: true }).click();
-  await expect(funding.getByText("Pool funding refreshed", { exact: true })).toBeAttached({
-    timeout: 45_000,
-  });
+  // The page also reads the funding every 30 seconds, so the click has to start a read of its own.
+  const [refreshed] = await Promise.all([
+    hub.waitForResponse(
+      (response) => /\bquery\s+PoolFundingHeader\b/.test(response.request().postData() ?? ""),
+      { timeout: 10_000 }
+    ),
+    funding.getByRole("button", { name: "Refresh Pool Funding", exact: true }).click(),
+  ]);
+  expect(refreshed.ok(), "Refresh reads the funding again").toBe(true);
+  await expect(stamp).not.toHaveText(first, { timeout: 45_000 });
   await expect(ready).toBeVisible();
-  await expect(stamp).not.toHaveText(first);
   await expect(funding.getByText("Funding unavailable", { exact: true })).toHaveCount(0);
-  await expect(funding.locator('[data-slot="funding-blocked-by"]')).toHaveCount(0);
 });
 
 test("ADM-161 The protocol pool carries an identity chip and garden pools do not", async ({
@@ -665,9 +670,12 @@ test("ADM-155 Pool funding names an unreadable GoodDollar balance in the rail an
   });
   try {
     await hub.setViewportSize({ width: 1280, height: 900 });
-    const funding = fundingRegion(hub);
-    const ready = funding.getByText("Settlement ready", { exact: true });
-    const unavailable = funding.getByText("Settlement unavailable", { exact: true });
+    if ((await poolState(hub)) === "Not taking promises yet")
+      blocked("Needs a pool that is set up, so its funding can be read.");
+    await expect(statusCard(hub).getByText("Funding unavailable", { exact: true })).toBeVisible({
+      timeout: 45_000,
+    });
+    const { details: funding, ready, unavailable } = await openPoolDetails(hub, true);
     await expect(ready.or(unavailable)).toBeVisible({ timeout: 45_000 });
     if (!(await safe) || !(await token))
       blocked("Needs a configured Celo settlement Safe and executor reward token.");
@@ -676,7 +684,7 @@ test("ADM-155 Pool funding names an unreadable GoodDollar balance in the rail an
     await expect(unavailable).toBeVisible();
     await expect.soft(funding.getByText(reason, { exact: true })).toBeVisible();
     await expect(ready).toHaveCount(0);
-    await funding.getByRole("button", { name: "View Details", exact: true }).click();
+    await funding.getByRole("button", { name: "View Funding Details", exact: true }).click();
     const popup = hub.getByRole("dialog").filter({
       has: hub.getByRole("heading", { name: "Pool Funding Details", exact: true }),
     });

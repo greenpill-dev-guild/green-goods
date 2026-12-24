@@ -74,10 +74,10 @@ async function switchGarden(hub: Page) {
 test("ADM-011 Garden health, settings, members, and impact routes render", async ({ qa }) => {
   const hub = await openHub(qa);
   for (const [path, title] of [
-    ["/garden/health", "Garden Health"],
+    ["/garden/health", "What Needs You"],
     ["/garden/settings", "Edit Garden"],
     ["/community/members", "Member Directory"],
-    ["/garden/impact", "Impact Summary"],
+    ["/garden/impact", "Records"],
   ]) {
     await visit(hub, path);
     const gate = hub.getByTestId("unauthorized");
@@ -100,7 +100,7 @@ test("ADM-015 A non-default garden survives history, refresh, and a new deep lin
   const { selected } = await switchGarden(hub);
   const review = hub.url();
   await nav(hub).getByRole("button", { name: "Garden", exact: true }).click();
-  await expect(heading(hub, "Garden Health")).toBeVisible();
+  await expect(heading(hub, "What Needs You")).toBeVisible();
   await sameGarden(hub, selected);
   const health = hub.url();
   await hub.getByRole("button", { name: "Edit Garden", exact: true }).click();
@@ -472,7 +472,8 @@ test("ADM-210 The bell keeps waiting work and clears changes already shown on th
     items.map((item) => (item as HTMLElement).innerText.split("\n")[0].trim())
   );
   expect(titles.every(Boolean)).toBe(true);
-  const label = await waiting.innerText();
+  // The count reads "14+" until the whole queue has loaded, then "14": the same item either way.
+  const label = (await waiting.innerText()).trim().replace(/^(\d+)\+?/, "$1");
   const band = label.includes("1 to 2 weeks") ? "weeks1to2" : "over2w";
   await waiting.click();
   await expect(panel).toBeHidden();
@@ -484,7 +485,15 @@ test("ADM-210 The bell keeps waiting work and clears changes already shown on th
   await hub.goBack();
   await expect(hub).toHaveURL(start);
   await openBell();
-  await expect(needs.getByRole("button").filter({ hasText: label })).toBeVisible();
+  await expect
+    .poll(
+      async () =>
+        (await needs.getByRole("button").allInnerTexts()).map((text) =>
+          text.trim().replace(/^(\d+)\+?/, "$1")
+        ),
+      { message: "the bell still lists the waiting work", timeout: 30_000 }
+    )
+    .toContain(label);
   for (const title of new Set(titles)) {
     await expect(
       changes.getByText(title, { exact: true }),

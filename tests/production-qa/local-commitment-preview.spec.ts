@@ -1,5 +1,5 @@
 import { context, preview } from "./qa-local-commitment";
-import { blocked, expect, profile, signInApp, skipTermsNotice, test } from "./qa-test";
+import { blocked, expect, profile, signInApp, skipTermsWhenAsked, test } from "./qa-test";
 for (const id of ["ADM-125", "ADM-140"] as const) {
   test("QA-LOCAL-PREVIEW-" + id + " Review the local promise before creation", async ({ qa }) => {
     await preview(qa, id, await context());
@@ -20,9 +20,9 @@ test.describe("Member take-up prerequisites", () => {
     const ctx = await context();
     if (!ctx.canClaim) blocked("Needs membership for the configured QA gardener.");
     const app = await qa.openApp();
+    await skipTermsWhenAsked(app);
     await signInApp(app);
     await app.goto(new URL("/home/" + ctx.garden, profile.appOrigin).href);
-    await skipTermsNotice(app);
     const tab = app.getByTestId("garden-header").filter({ visible: true }).getByTestId("tab-pool");
     await tab.click({ timeout: 45000 });
     await expect(tab).toHaveAttribute("aria-current", "true");

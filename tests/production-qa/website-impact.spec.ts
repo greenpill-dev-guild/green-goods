@@ -1,4 +1,4 @@
-import type { Locator, Page } from "@playwright/test";
+import type { Locator, Page, Request } from "@playwright/test";
 import { blocked, expect, test } from "./qa-test";
 
 test.use({ identity: "visitor" });
@@ -31,7 +31,7 @@ test("PUB-006 Impact settles with readable metrics and evidence before and after
     for (const label of [
       /^(approved submissions|approved works)$/i,
       /^assessments$/i,
-      /^gardens$/i,
+      /^garden members$/i,
     ]) {
       const term = markers.getByRole("term").filter({ hasText: label });
       await expect(term).toBeVisible();
@@ -186,17 +186,67 @@ test("PUB-048 Evidence sources open and the confirmed citation copies the source
 test("PUB-054 Impact reports an unavailable source, unknown proof totals and a capped ledger", async ({
   qa,
 }) => {
+  const isAssessmentRead = (request: Request) =>
+    request.method() === "POST" && /\bquery\s+Assessments\s*\(/.test(request.postData() ?? "");
+  // The page's own reads that failed and the warnings it logged, so an unavailable figure names its cause.
+  const problems: string[] = [];
+  const readName = (request: Request) =>
+    /\bquery\s+(\w+)/.exec(request.method() === "POST" ? (request.postData() ?? "") : "")?.[1];
+  qa.browser.context.on("requestfailed", (request) => {
+    const name = readName(request);
+    if (name) problems.push(`${name}: ${request.failure()?.errorText ?? "failed"}`);
+  });
+  qa.browser.context.on("response", async (response) => {
+    const name = readName(response.request());
+    if (!name) return;
+    const error = await response
+      .json()
+      .then((body) => body.errors?.[0]?.message as string | undefined)
+      .catch(() => "unreadable body");
+    if (error || !response.ok()) problems.push(`${name}: ${response.status()} ${error ?? ""}`);
+  });
+  qa.browser.context.on("console", (message) => {
+    if (/usePublicStats|fetchListedApprovedWorks/.test(message.text()))
+      problems.push(message.text().slice(0, 300));
+  });
   const page = await qa.openSite("/impact");
   await waitForLedger(page);
   const { markers, ledger } = impact(page);
   const value = (label: RegExp) =>
     markers.getByRole("term").filter({ hasText: label }).locator("+ dd");
   const assessment = value(/^assessments$/i);
-  await expect(assessment).toHaveText(/\d|not public yet/i, loadTime);
+  const settled = () =>
+    expect
+      .poll(
+        async () => {
+          const text = await assessment.innerText();
+          if (/\d|not public yet/i.test(text)) return "counted";
+          const all = (await markers.locator("dd").allInnerTexts()).join(" / ");
+          return `figures: ${all}; problems: ${problems.join("; ") || "none seen"}`;
+        },
+        { ...loadTime, message: "the assessments figure settles on a count" }
+      )
+      .toBe("counted");
+  await expect(assessment).toHaveText(/\d|not public yet|not available right now/i, loadTime);
+  // Impact does not retry a read whose connection dropped. That is not the outage this case is about,
+  // so it starts again once and says so; any other cause, or a second drop, fails here.
+  const dropped = problems.find((problem) => /: net::ERR_/.test(problem));
+  if (dropped && /not available/i.test(await assessment.innerText())) {
+    test
+      .info()
+      .annotations.push({ type: "dropped connection, reloaded once", description: dropped });
+    await page.reload();
+    await waitForLedger(page);
+  }
+  await settled();
   const figures = await markers.locator("dd").allTextContents();
   const total = (text: string) => Number(text.replaceAll(",", "").match(/\d+/)?.[0] ?? 0);
-  const gardens = total(await value(/^gardens$/i).innerText());
-  const recordTotal = figures.reduce((sum, figure, i) => sum + (i === 2 ? 0 : total(figure)), 0);
+  // The garden count closes the strip as a sentence, and only when there is one to count.
+  const across = page.getByText(/^across [\d,]+ gardens? with approved work/i);
+  const gardens = (await across.count()) ? total(await across.innerText()) : 0;
+  // Every figure counts public records except the people.
+  const members = total(await value(/^garden members$/i).innerText());
+  const recordTotal = figures.reduce((sum, figure) => sum + total(figure), 0) - members;
   const capNotice = ledger.getByText(/source limit reached/i);
   // Proof totals can establish that the notice is due even when the ledger omits it.
   // A single garden can also reach its certificate cap before the overall totals do.
@@ -210,10 +260,7 @@ test("PUB-054 Impact reports an unavailable source, unknown proof totals and a c
   // Reject only the named GraphQL read in this visitor's browser. All other requests use the guard.
   await page.route("**/*", (route) => {
     const request = route.request();
-    if (
-      request.method() === "POST" &&
-      /\bquery\s+Assessments\s*\(/.test(request.postData() ?? "")
-    ) {
+    if (isAssessmentRead(request)) {
       failedReads++;
       return route.abort("failed");
     }

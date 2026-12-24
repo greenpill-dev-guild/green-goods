@@ -25,6 +25,7 @@ import { takeWriteSafety } from "../fixtures/qa-write-safety";
 import { type Injection, installInjection } from "../fixtures/qa-injection";
 import { loadInjectedState } from "../fixtures/qa-registries";
 import {
+  isMemberEmailRead,
   KEPT_LOCAL,
   loadQaProfile,
   observeSessionType,
@@ -44,7 +45,7 @@ import {
 import {
   installQaWallet,
   type QaWalletConfig,
-  isOpenfortSignIn,
+  isSignInRequest,
   publicRpcUrl,
   QA_WALLET_NAME,
   switchAccount,
@@ -206,7 +207,7 @@ export const test = base.extend<
     takeWriteSafety();
     const writes: string[] = [];
     const allowedWrites: string[] = [];
-    // Openfort sign-in requests, let through only when the run holds the identity's key.
+    // Sign-in requests, let through only when the run holds the identity's key.
     const signInRequests: string[] = [];
     let allowed: RegExp[] = [];
     let keptLocal = 0;
@@ -412,7 +413,10 @@ export const test = base.extend<
           allowedWrites.push(reason);
           return route.continue();
         }
-        if (reason && siweAccount && isOpenfortSignIn(request.method(), request.url())) {
+        if (isMemberEmailRead({ method: request.method(), url: request.url() })) {
+          return route.fulfill({ json: { ok: true, emails: {} } });
+        }
+        if (reason && siweAccount && isSignInRequest(request.method(), request.url())) {
           signInRequests.push(new URL(request.url()).pathname);
           return route.continue();
         }
@@ -649,13 +653,18 @@ async function signInWithWallet(page: Page, button: Locator): Promise<void> {
 export async function skipTermsNotice(page: Page): Promise<void> {
   const notice = page.getByRole("dialog").filter({ hasText: "Before You Share" });
   if (await notice.isVisible().catch(() => false)) {
+    // skipTermsWhenAsked may answer the notice first, so a button that has gone is not a failure;
+    // a notice that stays is.
     await notice
       .getByRole("button", { name: /skip|not now|later|close/i })
       .first()
-      .click();
-    await expect(notice).toBeHidden();
+      .click({ timeout: 5_000 })
+      .catch(() => undefined);
+    await expect(notice, "the Terms of Use notice was skipped").toBeHidden();
   }
 }
+
+const skippingTerms = new WeakSet<Page>();
 
 /**
  * The App can ask for the Terms of Use a few seconds after sign-in, as a sheet that hides the rest of
@@ -664,6 +673,8 @@ export async function skipTermsNotice(page: Page): Promise<void> {
  * Skip for Now, so a write case's own terms step is untouched.
  */
 export async function skipTermsWhenAsked(page: Page): Promise<void> {
+  if (skippingTerms.has(page)) return;
+  skippingTerms.add(page);
   const skip = page.getByRole("button", { name: /^skip for now$/i });
   const notice = page
     .getByRole("dialog")
@@ -676,6 +687,8 @@ export async function skipTermsWhenAsked(page: Page): Promise<void> {
 
 /** Signs in to the App with the QA wallet and waits for its signed-in navigation. */
 export async function signInApp(app: Page): Promise<void> {
+  // The notice can come after everything below has settled, so it is skipped from here on.
+  await skipTermsWhenAsked(app);
   await signInWithWallet(app, app.getByRole("button", { name: /sign in with a wallet/i }));
   await expect(app.getByTestId("authenticated-nav"), "the App signed in").toBeVisible({
     timeout: 30_000,
@@ -684,29 +697,68 @@ export async function signInApp(app: Page): Promise<void> {
   await skipTermsNotice(app);
 }
 
-/** Both the App and the Hub offer the announced QA wallet in the Green Goods picker. */
-async function chooseAnnouncedWallet(hub: Page): Promise<void> {
-  const chooser = hub.getByRole("dialog").filter({ hasText: /connect wallet/i });
-  // By its visible label: the tile's icon repeats the wallet's name as alt text, so the button's
-  // accessible name is the name twice.
-  const qaWallet = chooser
+/**
+ * An account in more than one garden is asked which one Home opens in before it shows any launcher.
+ * A fresh browser remembers none, so a case that starts from Home picks the QA garden here.
+ */
+export async function chooseQaGardenWhenAsked(app: Page): Promise<void> {
+  const launcher = app.getByTestId("work-dashboard-button");
+  const choose = app.getByRole("heading", { level: 1, name: "Choose a Garden" });
+  await expect(launcher.or(choose).first(), "Home settles").toBeVisible({ timeout: 45_000 });
+  if (!(await choose.isVisible())) return;
+  if (!profile.gardenName) blocked("Needs the named QA garden to choose it.");
+  await app
+    .getByRole("region", { name: "Your Gardens" })
     .getByRole("button")
-    .filter({ hasText: new RegExp(`^\\s*${QA_WALLET_NAME}\\s*$`) });
-  const named = chooser.getByRole("button", { name: /rabby|rainbow|metamask|coinbase/i });
-  await expect(qaWallet.or(named).first(), "the Green Goods wallet chooser").toBeVisible({
-    timeout: 30_000,
+    .filter({ has: app.getByText(profile.gardenName, { exact: true }) })
+    .click();
+  await expect(launcher, "choosing a garden opens Home").toBeVisible({ timeout: 45_000 });
+}
+
+/** The row that starts Work with no promise, which leads to the garden's actions. */
+export function logWorkOnItsOwn(app: Page): Locator {
+  return app.getByRole("button", { name: /^Log Work on Its Own\b/ });
+}
+
+/**
+ * Submit Work first asks a member with promises in progress which promise the Work is for. A case
+ * about Work on its own takes that row to reach the actions; a member with no promise is there already.
+ */
+export async function openWorkActions(app: Page): Promise<void> {
+  const onItsOwn = logWorkOnItsOwn(app);
+  const actions = app
+    .getByRole("option")
+    .first()
+    .or(app.getByText("No active actions at this time.", { exact: true }));
+  await expect(actions.or(onItsOwn).first(), "Start settles").toBeVisible({ timeout: 45_000 });
+  if (await onItsOwn.isVisible()) await onItsOwn.click();
+  await expect(actions, "the garden's actions").toBeVisible({ timeout: 45_000 });
+}
+
+/**
+ * Reown's wallet modal, which the App and the Hub open for a wallet sign-in. Reown writes its title
+ * with two spaces ("Connect  Wallet"), and a text pattern sees both.
+ */
+export function walletModal(page: Page): Locator {
+  return page.getByRole("alertdialog").filter({ hasText: /connect\s+wallet/i });
+}
+
+/** Picks the announced QA wallet in Reown's modal, on the App and the Hub alike. */
+async function chooseAnnouncedWallet(page: Page): Promise<void> {
+  const tiles = walletModal(page).getByRole("button", {
+    name: /walletconnect|rabby|metamask|rainbow|coinbase/i,
   });
-  // The named tiles can draw a moment before an announced wallet's, so give the QA tile its own wait.
+  const qaWallet = walletModal(page).getByRole("button", { name: QA_WALLET_NAME });
+  await expect(qaWallet.or(tiles).first(), "the wallet modal").toBeVisible({ timeout: 30_000 });
+  // The modal draws its own list before it matches an announced wallet, so give the QA wallet its own wait.
   const listed = await qaWallet
-    .waitFor({ state: "visible", timeout: 5_000 })
+    .waitFor({ state: "visible", timeout: 10_000 })
     .then(() => true)
     .catch(() => false);
   if (!listed) {
-    const offered = (await chooser.getByRole("button").allInnerTexts())
-      .map((text) => text.trim())
-      .filter(Boolean);
+    const offered = (await tiles.allInnerTexts()).map((text) => text.trim()).filter(Boolean);
     throw new Error(
-      `The Green Goods wallet chooser does not offer the browser's wallet (${QA_WALLET_NAME}, announced over EIP-6963); it offers ${offered.join(", ")}`
+      `The wallet modal does not offer the browser's wallet (${QA_WALLET_NAME}, announced over EIP-6963); it offers ${offered.join(", ")}`
     );
   }
   await qaWallet.click();
