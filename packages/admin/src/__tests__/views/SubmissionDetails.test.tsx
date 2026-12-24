@@ -1,6 +1,8 @@
 /** @vitest-environment happy-dom */
 
 import type { Address, Work } from "@green-goods/shared/types/domain";
+import enMessages from "@green-goods/shared/i18n/en.json";
+import { IntlProvider } from "react-intl";
 import { describe, expect, it } from "vitest";
 import { SubmissionDetails } from "@/views/Garden/WorkDetail/SubmissionDetails";
 import { renderWithProviders, screen } from "../test-utils";
@@ -22,6 +24,19 @@ const work: Work = {
 };
 
 describe("SubmissionDetails", () => {
+  it.each(["en", "pt", "es"])("formats the submission timestamp in %s", (locale) => {
+    renderWithProviders(
+      <IntlProvider locale={locale} messages={enMessages}>
+        <SubmissionDetails work={work} gardenName="North Beds Garden" metadata={null} />
+      </IntlProvider>
+    );
+    const expected = new Intl.DateTimeFormat(locale, {
+      dateStyle: "medium",
+      timeStyle: "short",
+    }).format(work.createdAt);
+    expect(screen.getByText(expected)).toBeInTheDocument();
+  });
+
   it("shows the promise unit when the upload counts toward one", () => {
     renderWithProviders(
       <SubmissionDetails

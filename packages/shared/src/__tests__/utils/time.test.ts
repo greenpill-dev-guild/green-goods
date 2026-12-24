@@ -220,6 +220,13 @@ describe("Time Utilities", () => {
   });
 
   describe("formatDate", () => {
+    it.each(["en", "pt", "es"])("uses the requested %s locale for calendar dates", (locale) => {
+      const options = { dateStyle: "long" } as const;
+      expect(formatDate(NOW, { locale, ...options })).toBe(
+        new Intl.DateTimeFormat(locale, options).format(NOW)
+      );
+    });
+
     it("formats valid date", () => {
       const result = formatDate(NOW);
       expect(typeof result).toBe("string");

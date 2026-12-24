@@ -74,7 +74,7 @@ export function formatVaultEventWhen(
   const ms = normalizeTimestamp(timestamp);
   const date = timestamp && !Number.isNaN(ms) ? new Date(ms) : null;
   const validDate = date && !Number.isNaN(date.getTime()) ? date : null;
-  const label = formatEventTime(timestamp) ?? formatDateTime(timestamp);
+  const label = formatEventTime(timestamp) ?? formatDateTime(timestamp, { locale });
   if (!validDate) return { label };
   return {
     label,
