@@ -10,7 +10,7 @@
     "overall_status": "backlog",
     "priority": "p0",
     "created_at": "2026-12-18T09:10:19Z",
-    "updated_at": "2026-12-24T02:10:00Z"
+    "updated_at": "2026-12-24T02:52:00Z"
   },
   "links": {
     "brief": "brief.md",
@@ -196,6 +196,13 @@
       "lane": "system",
       "status": "scope_decision",
       "note": "Lead's decisions on the phase 01 proposals: cut and watch approved as proposed; cut moved to day 9, Tuesday 5 January 2027 (first QA pass on day 7, 31 December; retest on day 8, 4 January; watch on 6 and 7 January); accounts A, B and the steward account approved; second garden skipped, so PWA-051, PWA-161, PWA-053 and PWA-147 wait until after the cut."
+    },
+    {
+      "at": "2026-12-24T02:52:00Z",
+      "actor": "claude",
+      "lane": "system",
+      "status": "scope_decision",
+      "note": "Lead's further decisions: phase 02 uses the lead's own iPhone and Android phone (models and versions given when phase 02 starts); the Membership walk (PWA-051, PWA-161, PWA-053) runs in garden 1 alone on beta before the cut with its role and joining writes and their reversal approved, and only PWA-147 stays deferred; production alerts go to the lead only; another Safe owner gives PRD-1707's second signature, name pending."
     }
   ]
 }
