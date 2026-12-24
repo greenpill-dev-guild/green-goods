@@ -237,6 +237,28 @@ describe("PwaSheet", () => {
     expect(opener).toHaveFocus();
     opener.remove();
   });
+  it("returns focus to the opener's replacement when the opener was swapped while open", () => {
+    const placeholder = document.createElement("button");
+    placeholder.id = "launcher";
+    document.body.append(placeholder);
+    placeholder.focus();
+    const view = render(
+      <PwaSheet open onClose={vi.fn()} title="Sheet" closeLabel="Close">
+        <button type="button">Inside</button>
+      </PwaSheet>
+    );
+    placeholder.remove();
+    const counted = document.createElement("button");
+    counted.id = "launcher";
+    document.body.append(counted);
+    view.rerender(
+      <PwaSheet open={false} onClose={vi.fn()} title="Sheet" closeLabel="Close">
+        <button type="button">Inside</button>
+      </PwaSheet>
+    );
+    expect(counted).toHaveFocus();
+    counted.remove();
+  });
   it("keeps the page hidden until the last of two overlapping sheets closes", () => {
     const background = document.createElement("main");
     document.body.append(background);

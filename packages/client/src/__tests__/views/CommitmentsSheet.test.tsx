@@ -12,8 +12,9 @@
 import { commitmentFixture } from "@green-goods/shared/__tests__/test-utils/commitment-pooling-fixtures";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, useNavigate } from "react-router-dom";
-import { beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, renderWithProviders, screen, waitFor, within } from "../test-utils";
+import { useState } from "react";
+import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
+import { act, fireEvent, renderWithProviders, screen, waitFor, within } from "../test-utils";
 import { useUIStore } from "@green-goods/shared/stores/useUIStore";
 
 /** Rows navigate into a commitment, so the sheet needs a router around it. */
@@ -221,6 +222,8 @@ vi.mock("@green-goods/shared/hooks/garden/useActiveGarden", () => ({
 
 const { CommitmentsSheet } = await import("../../views/Home/CommitmentsSheet");
 const { CommitmentsSheetLauncher } = await import("../../views/Home/CommitmentsSheet/Launcher");
+const { CommitmentsSheetIcon } = await import("../../views/Home/CommitmentsSheet/Icon");
+const { DeferredLauncher } = await import("../../views/Home/DeferredLauncher");
 
 describe("CommitmentsSheet", () => {
   beforeEach(() => {
@@ -1454,5 +1457,76 @@ describe("CommitmentsSheet", () => {
     expect(
       screen.getByText("Lapsed shows only to you and your stewards.", { exact: false })
     ).toBeInTheDocument();
+  });
+
+  // PRD-1800. Home mounts a placeholder launcher first and swaps in the counted one once the page
+  // is idle, which can happen while the sheet is open. Every way out hands focus back to the
+  // launcher that is on the page by then.
+  describe("focus on closing, as Home mounts the launcher", () => {
+    function HomeLaunch() {
+      const [open, setOpen] = useState(false);
+      return (
+        <>
+          <DeferredLauncher
+            placeholder={<CommitmentsSheetIcon onClick={() => setOpen(true)} actCount={0} />}
+          >
+            <CommitmentsSheetLauncher onClick={() => setOpen(true)} />
+          </DeferredLauncher>
+          <CommitmentsSheet isOpen={open} onClose={() => setOpen(false)} />
+        </>
+      );
+    }
+
+    it.each([
+      {
+        way: "Escape",
+        close: (user: ReturnType<typeof userEvent.setup>) => user.keyboard("{Escape}"),
+      },
+      {
+        way: "the close button",
+        close: (user: ReturnType<typeof userEvent.setup>) =>
+          user.click(screen.getByTestId("app-sheet-close")),
+      },
+      {
+        way: "the backdrop",
+        close: async () => {
+          const overlay = screen.getByTestId("app-sheet-overlay");
+          fireEvent.pointerDown(overlay);
+          fireEvent.click(overlay);
+        },
+      },
+    ])("returns focus to the launcher after $way", async ({ close }) => {
+      const user = userEvent.setup();
+      // Home goes idle only when this case says so.
+      let idle: IdleRequestCallback | undefined;
+      vi.stubGlobal("requestIdleCallback", (callback: IdleRequestCallback) => {
+        idle = callback;
+        return 1;
+      });
+      vi.stubGlobal("cancelIdleCallback", () => {});
+      onTestFinished(() => {
+        vi.unstubAllGlobals();
+      });
+      render(<HomeLaunch />);
+      const placeholder = screen.getByTestId("commitments-sheet-button");
+      await waitFor(() => expect(placeholder).toBeEnabled());
+      placeholder.focus();
+      await user.keyboard("{Enter}");
+      expect(await screen.findByRole("dialog", { name: /promises/i })).toBeInTheDocument();
+
+      // Home goes idle while the sheet is open: the counted launcher takes the placeholder's place.
+      act(() => idle?.({ didTimeout: false, timeRemaining: () => 50 }));
+      await waitFor(() =>
+        expect(screen.getByTestId("commitments-sheet-button")).not.toBe(placeholder)
+      );
+      await waitFor(() => expect(screen.getByTestId("commitments-sheet-button")).toBeEnabled());
+
+      await close(user);
+
+      await waitFor(() =>
+        expect(screen.queryByRole("dialog", { name: /promises/i })).not.toBeInTheDocument()
+      );
+      expect(screen.getByTestId("commitments-sheet-button")).toHaveFocus();
+    });
   });
 });
