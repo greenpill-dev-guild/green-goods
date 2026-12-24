@@ -5,10 +5,13 @@
  * Covers rendering and local form actions.
  */
 
+import type { CreateActionFormData } from "@green-goods/shared/hooks/action/useActionForm";
+import { createActionDefaultValues } from "@green-goods/shared/hooks/admin-ui/actions/createAction.utils";
 import { default as enMessages } from "@green-goods/shared/i18n/en.json";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import React from "react";
+import { useForm } from "react-hook-form";
 import { IntlProvider } from "react-intl";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -159,6 +162,7 @@ vi.mock("@/components/AdminDialog", async (importOriginal) => ({
 vi.mock("@/components/DiscardChangesDialog", () => ({ DiscardChangesDialog: () => null }));
 
 import { MemoryRouter } from "react-router-dom";
+import { InstructionsStep } from "@/components/Action/CreateActionSteps/InstructionsStep";
 import CreateAction from "../../views/Actions/CreateAction";
 
 function renderWithIntl(ui: React.ReactElement) {
@@ -287,4 +291,25 @@ it("holds pending action registration with a confirmation check and no Try Again
   await userEvent.click(screen.getByRole("button", { name: /check confirmation/i }));
   expect(mockCheckConfirmation).toHaveBeenCalled();
   expect(mockOnSubmit).not.toHaveBeenCalled();
+});
+
+// The Hub build runs React Compiler, which re-renders the step only when its own state changes:
+// the form object it is handed never does. Vitest does not run the compiler, so memo stands in.
+const CompiledInstructionsStep = React.memo(InstructionsStep);
+
+function InstructionsHarness() {
+  const form = useForm<CreateActionFormData>({ defaultValues: createActionDefaultValues() });
+  return <CompiledInstructionsStep form={form} />;
+}
+
+it("shows the bucket drop-off template in the builder as soon as it is picked", async () => {
+  renderWithIntl(<InstructionsHarness />);
+  expect(screen.queryByDisplayValue("Capture Bucket Photo")).not.toBeInTheDocument();
+
+  await userEvent.selectOptions(
+    screen.getByLabelText("Start from a template (optional)"),
+    "Food Scrap Drop-Off (Quick Log)"
+  );
+
+  expect(await screen.findByDisplayValue("Capture Bucket Photo")).toBeInTheDocument();
 });

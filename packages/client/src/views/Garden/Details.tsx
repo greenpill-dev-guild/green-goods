@@ -33,6 +33,10 @@ interface WorkDetailsProps {
   pinned?: React.ReactNode;
 }
 
+// Read from a text input: in an English browser a number input drops the comma, so "2,5" logs as 25.
+const readQuickLogNumber = (value: unknown) =>
+  normalizeNumberDetail(typeof value === "string" ? value.trim().replace(",", ".") : value);
+
 interface WorkRepeaterInputProps {
   input: WorkInput;
   register: UseFormRegister<WorkFormData>;
@@ -323,8 +327,8 @@ export const WorkDetails: React.FC<WorkDetailsProps> = ({
         } = input;
 
         const selectOptions = Array.isArray(options) ? options : [];
-        const registerOptions =
-          type === "number" ? { setValueAs: normalizeNumberDetail } : undefined;
+        const readNumber = quickLog ? readQuickLogNumber : normalizeNumberDetail;
+        const registerOptions = type === "number" ? { setValueAs: readNumber } : undefined;
 
         // Cast key to Path for dynamic form fields
         const fieldKey = key as Path<WorkFormData>;
@@ -336,11 +340,11 @@ export const WorkDetails: React.FC<WorkDetailsProps> = ({
               {...register(fieldKey, registerOptions)}
               id={key}
               label={workInputLabel({ title, unit })}
-              type="number"
+              type={quickLog ? "text" : "number"}
               placeholder={placeholder}
               required={required}
               inputMode="decimal"
-              step="any"
+              step={quickLog ? undefined : "any"}
             />
           );
         }
@@ -475,14 +479,14 @@ export const WorkDetails: React.FC<WorkDetailsProps> = ({
       })}
 
       {quickLog ? (
-        <details className="mt-1 rounded-xl border border-stroke-sub-300 bg-bg-weak-50 px-3 py-2">
-          <summary className="cursor-pointer py-1.5 text-sm font-medium text-text-sub-600 select-none">
+        <details className="mt-1 rounded-xl border border-stroke-sub-300 bg-bg-weak-50 px-3">
+          <summary className="min-h-11 cursor-pointer py-3 text-sm font-medium text-text-sub-600 select-none">
             {intl.formatMessage({
               id: "app.garden.details.moreOptional",
               defaultMessage: "More details (optional)",
             })}
           </summary>
-          <div className="mt-3 flex flex-col gap-2">
+          <div className="mt-1 flex flex-col gap-2 pb-2">
             {timeSpentField}
             {locationAndNotes}
           </div>
