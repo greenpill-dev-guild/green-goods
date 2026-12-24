@@ -303,6 +303,7 @@ export default function ReviewView() {
                   normalizedSearch={review.normalizedSearch}
                   debouncedSearch={review.debouncedSearch}
                   actionsMap={review.actionsMap}
+                  selectedGardenId={review.selectedGarden?.id}
                   selectedGardenName={review.selectedGarden?.name}
                   selectedWorkId={review.selectedWork?.id}
                   selectedCertificationId={review.selectedCertification?.id}
