@@ -241,6 +241,56 @@ describe("the wait for the photo", () => {
     expect(await after(WAIT)).not.toContain(REMINDER);
   });
 
+  /** The reminder is written, but its first delivery fails, so it waits to be sent again. */
+  async function untilReminderWaits(): Promise<void> {
+    await untilPhotoQuestion();
+    harness.transport.script = [{ status: "retryable", errorCode: "network" }];
+    expect(await after(WAIT)).toEqual([]);
+  }
+
+  it("delivers a reminder whose first send failed while the chat stays quiet", async () => {
+    await untilReminderWaits();
+    expect(await after(60_000)).toEqual([REMINDER]);
+  });
+
+  it("drops a reminder still waiting to be sent once the photo is in", async () => {
+    await untilReminderWaits();
+    const before = harness.transport.sent.length;
+    await send("photo-1", await shadedPhoto(1), "image/jpeg");
+    await after(WAIT);
+    const heard = harness.transport.texts().slice(before);
+    expect(heard).not.toContain(REMINDER);
+    expect(heard.at(-1)).toContain("• Photos: 1");
+  });
+
+  it("drops a reminder still waiting to be sent once the report is cancelled", async () => {
+    await untilReminderWaits();
+    const before = harness.transport.sent.length;
+    await harness.say(ADA, "CANCEL");
+    await after(WAIT);
+    expect(harness.transport.texts().slice(before)).not.toContain(REMINDER);
+  });
+
+  it("reminds after the question is asked again when the first reminder was dropped", async () => {
+    await untilReminderWaits();
+    // The dropped reminder holds back no answer while its retry would still have been waiting.
+    expect((await harness.say(ADA, "I will send it soon")).at(-1)).toContain(
+      "Please send 1 photo(s) of the work."
+    );
+    expect(await after(WAIT)).toEqual([REMINDER]);
+    expect(await after(WAIT)).toEqual([]);
+  });
+
+  it("still delivers a STATUS answer whose first send failed", async () => {
+    await untilPhotoQuestion();
+    harness.transport.script = [{ status: "retryable", errorCode: "network" }];
+    await harness.say(ADA, "STATUS");
+    await harness.say(ADA, "HELP");
+    expect(await after(60_000)).toContain(
+      `Your report for TAS is still being filled in. ${REMINDER}`
+    );
+  });
+
   it.each(["STOP", "DELETE", "CANCEL"])("says nothing after %s", async (word) => {
     await untilPhotoQuestion();
     await harness.say(ADA, word);

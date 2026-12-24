@@ -26,7 +26,9 @@ import type { JobOutcome } from "./worker";
  */
 const REMIND_AFTER_MS = 10 * 60 * 1000;
 const DAY_MS = 24 * 60 * 60 * 1000;
+/** The outbox drops the reminder if the chat writes before it is sent; a STATUS answer always goes. */
 const REMINDER = "report.evidenceWaiting";
+const STATUS_ANSWER = "report.statusWaiting";
 
 /** Starts the wait as the photo is asked for. Asking again starts another; only one ever speaks. */
 export function watchEvidenceWait(core: ReportingCore, draftId: string): void {
@@ -74,20 +76,25 @@ export function sayEvidenceWait(
     how: writer.text(telegram ? "report.sendPhotosTelegram" : "report.sendPhotos"),
     days: Math.floor(core.settings.inactiveDraftRetentionMs / DAY_MS),
   });
-  writer.reply({ text: lead ? `${lead} ${waiting}` : waiting }, REMINDER);
+  if (lead) writer.reply({ text: `${lead} ${waiting}` }, STATUS_ANSWER);
+  else writer.reply({ text: waiting }, REMINDER);
   return true;
 }
 
-/** Whether the chat has already been told what this report waits for, by the reminder or STATUS. */
+/**
+ * Whether the chat has already been told what this report waits for, by the reminder or STATUS. A
+ * reminder dropped before it was sent told nobody.
+ */
 function alreadyTold(core: ReportingCore, draft: DraftRecord): boolean {
   return (
     core.db
       .query(
         `SELECT 1 FROM delivery_outbox o JOIN work_drafts d ON d.id = $draft
-         WHERE o.conversation_id = d.conversation_id AND o.reply_kind = $reply
+         WHERE o.conversation_id = d.conversation_id AND o.reply_kind IN ($reminder, $status)
+           AND o.state <> 'suppressed'
            AND o.created_at >= d.created_at LIMIT 1`
       )
-      .get({ draft: draft.id, reply: REMINDER }) !== null
+      .get({ draft: draft.id, reminder: REMINDER, status: STATUS_ANSWER }) !== null
   );
 }
 
@@ -136,7 +143,7 @@ export function remindEvidence(core: ReportingCore, job: ClaimedJob): JobOutcome
       const writer = participantWriter(core, {
         participantId: draft.participantId,
         conversationId: draft.conversationId,
-        dedupePrefix: `evidence-wait:${draft.id}`,
+        dedupePrefix: `evidence-wait:${job.id}`,
       });
       if (writer) sayEvidenceWait(writer, draft);
     }

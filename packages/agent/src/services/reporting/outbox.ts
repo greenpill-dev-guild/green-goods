@@ -119,6 +119,23 @@ const CONSENT_EXEMPT = new Set([
   "review.attestationUnread",
 ]);
 
+/**
+ * Replies that speak only to a chat gone quiet. Anything the chat sends before one goes out makes
+ * it untrue or needless, so it is dropped at the dispatch boundary rather than sent late.
+ */
+const QUIET_CHAT_ONLY = new Set(["report.evidenceWaiting"]);
+
+function heardSince(core: ReportingCore, conversationId: string, since: number): boolean {
+  return (
+    core.db
+      .query(
+        `SELECT 1 FROM inbox_events WHERE conversation_id = $conversation AND kind = 'message'
+           AND received_at >= $since LIMIT 1`
+      )
+      .get({ conversation: conversationId, since }) !== null
+  );
+}
+
 interface OutboxRow {
   id: string;
   conversation_id: string;
@@ -141,15 +158,24 @@ function claimNext(
     const row = core.db
       .query(
         `SELECT id, conversation_id, channel_subject_id, prompt_id, dispatch_seq, reply_kind, channel_binding_id,
-                identity_epoch, audience, payload_ciphertext, attempts, state, next_attempt_at
+                identity_epoch, audience, payload_ciphertext, attempts, state, next_attempt_at,
+                created_at
          FROM delivery_outbox WHERE conversation_id = $conversation
            AND state IN ('pending','retry_wait','dispatching') ORDER BY dispatch_seq LIMIT 1`
       )
       .get({ conversation: conversationId }) as
-      | (OutboxRow & { state: string; next_attempt_at: number })
+      | (OutboxRow & { state: string; next_attempt_at: number; created_at: number })
       | null;
-    if (!row || row.state === "dispatching" || row.next_attempt_at > core.clock.now()) return null;
+    if (!row || row.state === "dispatching") return null;
     const now = core.clock.now();
+    // Before its retry is due, so a dropped reply holds back none of those behind it.
+    if (QUIET_CHAT_ONLY.has(row.reply_kind) && heardSince(core, conversationId, row.created_at)) {
+      core.db
+        .query("UPDATE delivery_outbox SET state = 'suppressed', updated_at = $now WHERE id = $id")
+        .run({ id: row.id, now });
+      return claimNext(core, conversationId);
+    }
+    if (row.next_attempt_at > now) return null;
     const consented = core.db
       .query(
         `SELECT 1 AS ok FROM consent_records WHERE channel_subject_id = $subject
