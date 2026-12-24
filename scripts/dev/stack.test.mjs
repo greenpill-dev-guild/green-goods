@@ -332,6 +332,15 @@ test("the startup notice reports the connections the apps received", () => {
   ]);
 });
 
+test("the web notice says that indexed data needs an indexer the mode does not start", () => {
+  const notice = (indexer, group) =>
+    productionModeNotice(group, launchConnections(launchClient({ VITE_ENVIO_INDEXER_URL: indexer }), group)).join("\n");
+  const local = "http://localhost:3006/v1/graphql";
+  assert.match(notice(local, "web"), /does not start an indexer\. Gardens/);
+  assert.doesNotMatch(notice(local, "local"), /does not start an indexer/);
+  assert.doesNotMatch(notice("https://hosted.example/v1/graphql", "web"), /does not start an indexer/);
+});
+
 test("custom connections skip the startup smoke instead of certifying other services", async () => {
   const connections = launchConnections(launchClient({ VITE_ENVIO_INDEXER_URL: "https://hosted.example/v1/graphql" }), "local");
   let spawned = false;

@@ -7,7 +7,12 @@
  * install dependencies, start services, write .env, or print secret values.
  */
 
-import { groups, parseHealthArgs } from "../lib/dev-modes.mjs";
+import {
+  groups,
+  hostedIndexerRequired,
+  hostedIndexerUrl,
+  parseHealthArgs,
+} from "../lib/dev-modes.mjs";
 import fs from "node:fs";
 import net from "node:net";
 import path from "node:path";
@@ -488,8 +493,8 @@ function checkEnv() {
       add(
         "fail",
         "Envio API token missing for live-indexer mirror",
-        "The local mirror can start without it, but live Arbitrum catch-up may stall or lag beyond the smoke threshold.",
-        "Set ENVIO_API_TOKEN in root .env, or give it a 1Password reference in env.schema and run `bun run env:sync`.",
+        "Envio rejects indexing requests that carry no token, so the local mirror stays empty without one.",
+        "Create your own token at https://envio.dev/app/api-tokens and set ENVIO_API_TOKEN in root .env.",
         { check: "env:envio-api-token" }
       );
     }
@@ -541,13 +546,19 @@ function checkEnv() {
   }
 
   if (options.profile === "prod") {
-    add(
-      "pass",
-      "Hosted production indexer selected by stack overlay",
-      "VITE_ENVIO_INDEXER_URL from the environment (the hosted indexer)",
-      "",
-      { check: "env:indexer-url" }
-    );
+    if (hostedIndexerUrl(process.env)) {
+      add(
+        "pass",
+        "Hosted indexer URL configured",
+        "VITE_ENVIO_INDEXER_URL was detected in the environment but not printed.",
+        "",
+        { check: "env:indexer-url" }
+      );
+    } else {
+      add("fail", hostedIndexerRequired.title, hostedIndexerRequired.detail, hostedIndexerRequired.fix, {
+        check: "env:indexer-url",
+      });
+    }
   } else if (options.profile === "prod-mirror") {
     add(
       "pass",
@@ -810,8 +821,8 @@ function printText() {
   console.log("- Full-stack/indexer: frontend QA plus Docker and Envio v3 generated types.");
   console.log("- Contracts: frontend QA plus Foundry.");
   console.log("- Upload-capable QA: frontend QA plus VITE_API_BASE_URL and PINATA_JWT.");
-  console.log("- Production-backed local dev: frontend QA against Arbitrum 42161 and production APIs.");
-  console.log("- Production local mirror: production-backed local dev plus Docker and Envio v3 generated types.");
+  console.log("- Production-backed local dev (team): frontend QA against Arbitrum 42161 and production APIs, plus the hosted indexer URL.");
+  console.log("- Production local mirror: frontend QA plus Docker, Envio v3 generated types and your own ENVIO_API_TOKEN.");
 
   console.log("\nSecret policy");
   console.log("- `.env` is materialized from `env.schema` via `bun run env:sync` (runs `op inject`).");
@@ -823,10 +834,10 @@ function printText() {
   console.log("- Isolated worktree/container setup: npm run setup -- --profile isolated");
   console.log("- Doctor profile: bun run dev:health -- --profile web");
   console.log("- Full local environment: bun run dev");
-  console.log("- Production-backed local environment: bun run dev -- prod");
+  console.log("- Production-backed local environment (team, needs the hosted indexer URL): bun run dev -- prod");
   console.log("- Production local indexer mirror: bun run dev -- prod-mirror");
   console.log("- Production smoke: bun run dev:smoke -- prod");
-  console.log("- PM2 fallback frontend stack: bun run dev -- web");
+  console.log("- Frontend stack without credentials: bun run dev -- web");
   console.log("- Web smoke: bun run dev:smoke -- web");
   console.log("- Clean current checkout artifacts: bun run dev:clean");
   console.log("- Stop repo-owned services: bun run dev -- stop");

@@ -80,7 +80,8 @@ Run before the user starts walking. Print the checklist results compactly; stop 
    cross-check that the listener really serves THIS repo root.
    **Never `EnterWorktree` during a session**; fixes land in this checkout.
 2. **Stack.** `bun run dev -- prod` (docs, admin, client, storybook against real Arbitrum, hosted
-   indexer, production agent) if not already up. `bun run dev -- prod-mirror` when the session needs a local
+   indexer, production agent) if not already up. It refuses to start unless the shell sets
+   `VITE_ENVIO_INDEXER_URL` to the hosted indexer URL; the root `.env` is not read for it. `bun run dev -- prod-mirror` when the session needs a local
    indexer. Health: `bun run dev:health -- --profile prod`.
 3. **Warm-up and profile state.** Load every in-scope surface once BEFORE dictation begins. Also
    record the QA profile's stored preferences that change rendering — most importantly

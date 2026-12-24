@@ -6,8 +6,9 @@ the signed-in application use separate shells; see [AGENTS.md](./AGENTS.md) befo
 
 ## Start here
 
-Follow [onboarding](../../ONBOARDING.md) once from the repository root. Public contributors use
-hosted APIs with `bun run dev -- prod`. Team members use `bun run dev` for connected local services.
+Follow [onboarding](../../ONBOARDING.md) once from the repository root. Public contributors
+run `bun run dev -- web`, which starts no indexer, so gardens do not load until they add one. Team
+members use `bun run dev` for connected local services.
 Both target live Arbitrum; confirmed transactions are real. Public browsing does not prove that
 authentication, uploads, or write actions are configured.
 

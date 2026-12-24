@@ -124,3 +124,37 @@ test("the doctor reports the Node on PATH against the pin, not Bun's emulated ve
   assert.equal(matched.level, "pass");
   assert.equal(matched.fix, "");
 });
+
+test("the doctor passes the prod indexer check only when the launcher would start", (t) => {
+  const run = (script, args, cwd, url) => {
+    const env = { ...process.env, VITE_DISABLE_LOCAL_INDEXER: "" };
+    delete env.VITE_ENVIO_INDEXER_URL;
+    if (url !== undefined) env.VITE_ENVIO_INDEXER_URL = url;
+    return spawnSync(process.execPath, [`scripts/dev/${script}`, ...args], { cwd, encoding: "utf8", env });
+  };
+  const workspace = doctorWorkspace(t);
+  const hosted = "https://indexer.example/v1/graphql?key=private";
+  // The launcher ignores the root .env for this value, so the doctor must not count it either.
+  writeFileSync(path.join(workspace, ".env"), `VITE_ENVIO_INDEXER_URL=${hosted}\n`);
+  const indexerCheck = (url) => {
+    const { stdout, stderr } = run("doctor.js", ["prod", "--json"], workspace, url);
+    assert.ok(stdout.trim(), stderr || "doctor produced no JSON");
+    assert.doesNotMatch(stdout, /key=private/);
+    return JSON.parse(stdout).results.find((entry) => entry.check === "env:indexer-url");
+  };
+
+  for (const url of [undefined, "", "http://localhost:3006/v1/graphql", "http://127.0.0.1:3006/v1/graphql"]) {
+    const launch = run("stack.js", ["prod"], projectRoot, url);
+    assert.equal(launch.status, 1, launch.stdout);
+    assert.doesNotMatch(launch.stdout, /Started Green Goods/);
+
+    const check = indexerCheck(url);
+    assert.equal(check.level, "fail");
+    for (const text of [check.title, check.fix]) assert.ok(launch.stderr.includes(text), launch.stderr);
+    // A newcomer gets a mode that needs no team access.
+    assert.match(check.fix, /bun run dev -- web/);
+    assert.match(check.fix, /bun run dev -- prod-mirror/);
+  }
+
+  assert.equal(indexerCheck(hosted).level, "pass");
+});

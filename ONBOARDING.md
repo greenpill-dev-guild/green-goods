@@ -26,19 +26,36 @@ It avoids host-tool installation and writes non-secret defaults only when `.env`
 
 ```bash
 npm run setup -- --profile isolated
-bun run dev:health -- prod
-bun run dev -- prod
+bun run dev:health -- web
+bun run dev -- web
 ```
 
 When Bun is already available, `bun run setup -- --profile isolated` uses the same setup.
-The hosted mode starts local client, admin, docs, and Storybook, using production APIs.
-It needs neither team secrets nor a local indexer for public browsing. Missing credentials
-for passkeys, wallets, or uploads remain capability limits, not proof of a broken public setup.
+The `web` mode starts local client, admin, docs, and Storybook. It needs neither team secrets
+nor Docker. It starts no indexer and no agent, so gardens and other indexed data do not load: the
+client and admin show messages such as "This public record is temporarily unavailable". That, and
+missing credentials for passkeys, wallets, or uploads, are capability limits, not proof of a
+broken public setup.
 
-Open the printed client URL and browse public gardens. The admin sign-in/access gate is
-expected without steward credentials. Do not claim privileged workflows are verified.
-**Hosted mode permits real wallet-confirmed Arbitrum transactions; browsing verification
-must not submit transactions.**
+Open the printed client URL. The admin sign-in/access gate is expected without steward
+credentials. Do not claim privileged workflows are verified. **This mode uses live Arbitrum and
+permits real wallet-confirmed transactions; browsing verification must not submit transactions.**
+
+### Indexed data without team access
+
+To load gardens, run your own indexer. Start OrbStack or Docker Desktop, create a token at
+[envio.dev](https://envio.dev/app/api-tokens), and set `ENVIO_API_TOKEN` to it in the root `.env`.
+Envio rejects indexing requests without a token, and its free tokens expire. Stop the `web`
+stack, then run:
+
+```bash
+bun run --cwd packages/indexer codegen
+bun run dev:health -- prod-mirror
+bun run dev -- prod-mirror
+```
+
+Data appears as the indexer replays history. There is no public hosted indexer address; the
+`prod` mode is for team members who have one.
 
 ## Team path
 
@@ -62,7 +79,7 @@ explains 1Password access and personal credentials. Never create package-level e
 
 The default stack starts local client, admin, agent, and Docker indexer against **live
 Arbitrum One**. Confirmed wallet and passkey transactions are production transactions.
-`ENVIO_API_TOKEN` supports reliable indexer replay; service health alone does not prove
+The indexer needs `ENVIO_API_TOKEN` to replay history; service health alone does not prove
 that replay has caught up. Uploads and messaging require their own service credentials.
 
 ## Development modes
@@ -74,8 +91,8 @@ Use `bun run dev -- <mode>`, with the same mode for health and smoke:
 | `local` | admin, client, agent, indexer | Default; live Arbitrum and local APIs |
 | `full` | docs, admin, client, agent, indexer, storybook, browser | Live Arbitrum and local APIs |
 | `fork` | anvil-arbitrum, admin, client, agent, indexer | Local Arbitrum fork; indexer still reads live networks |
-| `web` | docs, admin, client, storybook, browser | Live chain; local APIs must already be available |
-| `prod` | docs, admin, client, storybook, browser | Live chain and hosted APIs |
+| `web` | docs, admin, client, storybook, browser | Live chain; no indexer or agent, so indexed data loads only if they already run |
+| `prod` | docs, admin, client, storybook, browser | Team only: live chain, hosted agent, and the hosted indexer from `VITE_ENVIO_INDEXER_URL` |
 | `prod-mirror` | docs, admin, client, indexer, storybook, browser | Live chain, hosted agent, local live-data indexer |
 
 Service names select a narrower launch: `bun run dev -- client admin` does not start

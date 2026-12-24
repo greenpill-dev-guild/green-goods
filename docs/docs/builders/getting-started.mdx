@@ -5,14 +5,14 @@ sidebar_position: 1
 slug: /builders/getting-started
 audience: developer
 owner: docs
-last_verified: 2026-10-15
+last_verified: 2026-12-24
 feature_status: Live
 goal: "Run Green Goods locally and see the app working before you change anything."
 difficulty: "standard"
 estimated_time: "15-30 minutes."
-prereqs: "Node.js 22.19 or later on the 22 line, and Git. Docker only for the team stack."
+prereqs: "Node.js 22.19 or later on the 22 line, and Git. Docker only for a local indexer or the team stack."
 next_steps: "./architecture"
-persona_context: "Developers running Green Goods for the first time, as a public contributor against hosted services or as a team member on the connected local stack."
+persona_context: "Developers running Green Goods for the first time, as a public contributor on the browser apps or as a team member on the connected local stack."
 source_of_truth:
   - ONBOARDING.md
   - package.json
@@ -35,7 +35,7 @@ import {OnboardingProcedure} from "@site/src/components/docs";
 
 By the end of this page you'll have Green Goods running on your machine: the Green Goods Website and
 App and the Green Goods Hub, with this docs site and Storybook beside them on
-the hosted path, and a clear check at each step so you know it worked.
+Path A, and a clear check at each step so you know it worked.
 
 <figure className="gg-figure">
      <img src="/img/builders/site-home.webp" alt="The Green Goods home page, with the headline From good intentions to green outcomes and an Explore Gardens button over a photo of a garden at sunset" loading="lazy" width="2000" height="1250" />
@@ -52,7 +52,7 @@ system to run it. When you're curious, the [Architecture](./architecture) page h
   **Git**.
 - **Bun 1.4.4**, the version `package.json` declares. Setup installs the current Bun when none is
   found; mise installs the exact one.
-- **Docker**, only for the team path below. [OrbStack](https://orbstack.dev) and Docker Desktop
+- **Docker**, only for a local indexer or the team path below. [OrbStack](https://orbstack.dev) and Docker Desktop
   both work.
 - On Windows, work inside [WSL2](https://learn.microsoft.com/windows/wsl/install).
 - Optional: if you use [mise](https://mise.jdx.dev), `mise install` in the repo installs Node
@@ -61,15 +61,15 @@ system to run it. When you're curious, the [Architecture](./architecture) page h
 ## Choose your path
 
 - **Public contributor**: the right start for almost everyone doing UI, docs, or design work, or
-  taking a first look around. It needs no credentials and no Docker, and it talks to hosted
-  services.
+  taking a first look around. It needs no credentials and no Docker. Gardens and other indexed
+  data don't load until you [add an indexer](#add-indexed-data).
 - **Team member**: for contract, indexer, or agent work. It runs the agent and indexer locally and
   needs shared credentials from 1Password plus Docker.
 
 Both paths talk to **live Arbitrum One**. Browsing is safe. A wallet or passkey transaction you
 confirm is a real production transaction, so don't confirm one while you're exploring.
 
-## Path A: run against hosted services
+## Path A: run the browser apps
 
 1. Clone and enter the repo:
 
@@ -91,13 +91,13 @@ confirm is a real production transaction, so don't confirm one while you're expl
    pass, so fix exactly what it flags and rerun it:
 
    ```bash
-   bun run dev:health -- prod
+   bun run dev:health -- web
    ```
 
-4. Start the local surfaces against the hosted APIs:
+4. Start the client, admin, docs, and Storybook:
 
    ```bash
-   bun run dev -- prod
+   bun run dev -- web
    ```
 
 5. **Checkpoint**: open the surfaces. The launcher prints these same links when it starts, and
@@ -122,17 +122,44 @@ confirm is a real production transaction, so don't confirm one while you're expl
    and it never signs a transaction. The same `?mockAuth=steward` opens the Hub at
    [https://localhost:3002/?mockAuth=steward](https://localhost:3002/?mockAuth=steward).
 
-   The [Admin package guide](./packages/admin) shows the Review workspace you should see for the mock steward.
+   Without an indexer, expect messages where garden data would be: "This public record is
+   temporarily unavailable" on the website, "Couldn't load your gardens" in the App, and "Can't load
+   garden access" in the Hub. Your setup is fine; [add indexed data](#add-indexed-data) to go
+   further. The [Admin package guide](./packages/admin) shows the Hub's Review workspace with data.
 
-6. Confirm the services respond. The launcher runs this smoke check itself once the services are
-   up; rerun it by hand whenever you want. It submits no transactions:
+6. Confirm the services respond. Run this smoke check in a second terminal. It submits no
+   transactions:
 
    ```bash
-   bun run dev:smoke -- prod
+   bun run dev:smoke -- web
    ```
 
 7. When you're done, press `Ctrl-C` in the terminal running the launcher. That stops only the
    services it started.
+
+### Add indexed data {#add-indexed-data}
+
+Gardens, work, and other records reach the apps through an indexer. Path A starts none, so those
+views show an error message instead. There is no public hosted indexer to connect to; run your own instead:
+
+1. Start OrbStack or Docker Desktop. The indexer runs in containers.
+
+2. Create an API token in [your Envio account](https://envio.dev/app/api-tokens) and set
+   `ENVIO_API_TOKEN` to it in the root `.env`. Envio rejects indexing requests without a token.
+   Its [token guide](https://docs.envio.dev/docs/HyperSync/api-tokens) covers the free plan's
+   limits; free tokens expire, so replace yours if indexing stops.
+
+3. Stop the Path A launcher. Generate the indexer's types once, check readiness, then start the
+   same apps with the indexer:
+
+   ```bash
+   bun run --cwd packages/indexer codegen
+   bun run dev:health -- prod-mirror
+   bun run dev -- prod-mirror
+   ```
+
+   Data appears as the indexer replays history. The launcher's smoke check reports how far behind
+   the chain it is.
 
 ## Path B: run the connected local stack
 
@@ -184,10 +211,11 @@ Each mode takes the same name in all three commands, for example `bun run dev --
 `bun run dev:health -- full` and `bun run dev:smoke -- full`:
 
 - **`full`** adds this docs site and Storybook to the default stack, and opens a browser tab.
-- **`web`** starts only the browser surfaces (client, admin, docs, Storybook) against the live
-  chain and local APIs that must already be running. Its readiness check is
-  `bun run dev:health -- --profile web`; a profile stands in for the mode name, so pass one or the
-  other, never both.
+- **`web`** is Path A: only the browser surfaces (client, admin, docs, Storybook) against the live
+  chain. Indexed data and agent features work only if a local indexer and agent already run.
+- **`prod`** starts the same browser surfaces against the hosted agent and indexer. It is for team
+  members: it needs `VITE_ENVIO_INDEXER_URL` set in the command's environment to the hosted
+  indexer URL, which isn't published. The root `.env` isn't read for it.
 - **`prod-mirror`** runs a local live-data indexer next to the hosted agent, for indexer work
   against production data.
 - **`fork`** swaps live Arbitrum for a local [Anvil](https://getfoundry.sh/anvil/overview) fork on
@@ -233,8 +261,8 @@ Green Goods uses one `.env` at the repository root. Packages never carry their o
   against it.
 - **Team members resolve the references with `bun run env:sync`.** It needs the 1Password CLI
   and access to the shared vault, and it writes the result to the root `.env`.
-- **Some capabilities need their own credentials.** `ENVIO_API_TOKEN` keeps indexer replay
-  reliable on the team stack, uploads and messaging need their service keys, and passkeys and
+- **Some capabilities need their own credentials.** A local indexer needs your own
+  `ENVIO_API_TOKEN`, uploads and messaging need their service keys, and passkeys and
   wallets bring their own. Personal credentials stay in your `.env`, never in `env.schema`.
 - **Setup never overwrites your `.env`.** A rerun keeps the file as it is; it doesn't merge in new
   keys or repair old ones. The sync is an explicit write to it: it keeps the previous file as
@@ -253,6 +281,9 @@ uploads, or transactions work; each of those needs its own credentials and its o
   which launcher owns it. Reuse a compatible service, and never stop a listener you didn't start.
 - **The health check flags something.** Fix exactly what it names, then rerun it with the same
   mode.
+- **The client or admin stops with an `mkcert` error.** The local certificate couldn't be installed,
+  which is common in containers. Start with `SKIP_MKCERT=true bun run dev -- web` and open the
+  client and admin at `http://localhost:3001` and `http://localhost:3002`.
 - **Path B fails early.** Make sure OrbStack or Docker Desktop is actually running; the local
   indexer needs it.
 - **You need to stop or reset.** `Ctrl-C` stops the services a launcher started. `bun run dev -- stop`

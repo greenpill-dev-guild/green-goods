@@ -4,8 +4,9 @@ Green Goods is open source infrastructure built and maintained by its contributo
 
 ## First setup
 
-Follow [ONBOARDING.md](ONBOARDING.md). Public contributors can browse with hosted APIs;
-team members can run the connected local stack with shared credentials and Docker.
+Follow [ONBOARDING.md](ONBOARDING.md). Public contributors can run the browser apps
+without credentials, and add their own indexer for live data; team members can run the
+connected local stack with shared credentials and Docker.
 Both modes use live Arbitrum; transaction confirmations can affect production.
 
 ## Contribution Flow
