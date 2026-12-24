@@ -1,6 +1,5 @@
 import { arbitrum } from "viem/chains";
 import { gardenRewardPayment, matchedUsdcLegs } from "@green-goods/shared/commitment-pooling";
-import { Alert } from "@green-goods/shared/components/Alert";
 import { usePoolConsoleController } from "@green-goods/shared/hooks/admin-ui/pool/usePoolConsoleController";
 import {
   type SeedCopyBuilder,
@@ -32,6 +31,7 @@ import { ActionFlowShell } from "@/components/Layout/ActionFlowShell";
 import { cycleName } from "../poolPresentation";
 import { GardenPoolTarget } from "../PoolTarget";
 import { SeedFlowFooter } from "./SeedFlowFooter";
+import { SeedPoolNotice } from "./SeedPoolNotice";
 import { SeedStepHowMuch } from "./SeedStepHowMuch";
 import { SeedStepProof } from "./SeedStepProof";
 import { SeedStepReview } from "./SeedStepReview";
@@ -48,6 +48,8 @@ import {
   buildSeedStepConfigs,
   closedSeedActionMessage,
   closedSeedActions,
+  NO_LATE_DEFAULTS,
+  openSeedCycles,
   type SeedFieldError,
   seedBlockedReason,
   seedErrorText,
@@ -118,17 +120,18 @@ export function SeedCommitmentDialog({
     viewer: jobs.viewer,
     poolId: pool.poolId,
   });
+  const openCycles = useMemo(() => openSeedCycles(pool.model, pool.now), [pool.model, pool.now]);
   const initial = useMemo(
     () => ({
       direction: "OFFER" as const,
-      cycleId: pool.model.season ? pool.model.season.cycleId.toString() : "0",
+      cycleId: openCycles.season ? openCycles.season.cycleId.toString() : "0",
       claimMode: (protocolContext ? "APPROVAL_GATED" : "OPEN") as "APPROVAL_GATED" | "OPEN",
       protocolFallbackEnabled: protocolPool.isRegistered,
       ...withoutUnavailableReward(again, usdcSafe),
       // Earlier campaign promises may be copied as support; their cycle stays separate.
       kind: again?.kind === "GARDEN_WORK" ? ("GARDEN_WORK" as const) : ("SERVICE" as const),
     }),
-    [pool.model.season, protocolContext, protocolPool.isRegistered, again, usdcSafe]
+    [openCycles.season, protocolContext, protocolPool.isRegistered, again, usdcSafe]
   );
   const form = useCommitmentComposerForm(initial);
   const requirements = useFieldArray({ control: form.control, name: "requirements" });
@@ -238,20 +241,26 @@ export function SeedCommitmentDialog({
     form,
     open,
     sessionKey: `${chainId}:${garden}:${fromCommitmentId ?? "new"}`,
-    initial,
+    initial: tray.currentLocked ? NO_LATE_DEFAULTS : initial,
     onRestart: restart,
   });
-
+  // Such an answer still names its season or campaign, ended since or not.
+  const { season, campaigns } = tray.currentLocked ? pool.model : openCycles;
   const cycleOptions = useMemo(
-    () =>
-      buildSeedCycleOptions({
-        season: pool.model.season,
-        campaigns: pool.model.campaigns,
-        cycleNames: pool.cycleNames,
-        formatMessage,
-      }),
-    [pool.model.season, pool.model.campaigns, pool.cycleNames, formatMessage]
+    () => buildSeedCycleOptions({ season, campaigns, cycleNames: pool.cycleNames, formatMessage }),
+    [season, campaigns, pool.cycleNames, formatMessage]
   );
+  const cyclesRead = pool.poolId !== undefined && !pool.isLoading && !pool.isError;
+  // A choice that ends midway becomes no cycle, as in the app: never a season nobody chose.
+  const cycleEnded =
+    cyclesRead &&
+    !busy &&
+    !tray.currentLocked &&
+    !cycleOptions.some((option) => option.value === values.cycleId);
+  useEffect(() => {
+    // Read live: a new season's default may already have replaced it.
+    if (cycleEnded && form.getValues("cycleId") === values.cycleId) form.setValue("cycleId", "0");
+  }, [cycleEnded, form, values.cycleId]);
   const stepConfigs = useMemo(() => buildSeedStepConfigs(formatMessage), [formatMessage]);
   const currentStep = STEPS[stepIndex] ?? "review";
   const isLast = stepIndex === STEPS.length - 1;
@@ -438,8 +447,8 @@ export function SeedCommitmentDialog({
           layout="dialog"
           title={title}
           context={
-            pool.model.season
-              ? cycleName(pool.model.season, pool.cycleNames, formatMessage)
+            openCycles.season
+              ? cycleName(openCycles.season, pool.cycleNames, formatMessage)
               : undefined
           }
           steps={stepConfigs}
@@ -472,14 +481,10 @@ export function SeedCommitmentDialog({
             {protocolContext && currentStep !== "review" ? (
               <GardenPoolTarget chainId={chainId} garden={garden} isProtocol />
             ) : null}
-            {pool.model.status !== "open" && pool.poolId !== undefined ? (
-              <Alert variant="warning">
-                {formatMessage({
-                  id: "hub.garden.pool.seed.poolNotOpen",
-                  defaultMessage: "The pool is not open, so nothing can be seeded into it yet.",
-                })}
-              </Alert>
-            ) : null}
+            <SeedPoolNotice
+              poolOpen={pool.poolId === undefined || pool.model.status === "open"}
+              openCycles={cyclesRead && !finished && !tray.currentLocked ? openCycles : null}
+            />
             {body}
           </div>
         </ActionFlowShell>

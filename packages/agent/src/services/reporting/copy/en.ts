@@ -58,7 +58,9 @@ export const EN_REPORTING_COPY = {
     "I'm still adding your files. I'll show you the summary as soon as they're in.",
   "media.fileRead": "I read your file and added what I could to your report.",
   "media.fileKept": "I saved your file privately. I'll ask you for the details instead.",
-  "media.tooLarge": "That file is larger than 10 MB, so I can't use it. Your report is saved.",
+  "media.photoRepeated": "That photo is already in your report.",
+  "media.tooLarge":
+    "That file is larger than 10 MB, so I can't use it. Your report is saved; send a smaller file.",
   "media.unsupported":
     "I can't use that kind of file. Your report is saved; send photos (JPEG, PNG or WebP), a PDF, a Word or Excel file, a CSV, or type the details.",
   "media.unreadable":
@@ -83,6 +85,8 @@ export const EN_REPORTING_COPY = {
   "media.documentsOff":
     "I saved your file privately, but reading documents is turned off right now. Please type the key details or send photos.",
   "media.fetchFailed": "I couldn't download your file. Please send it again.",
+  "media.failed":
+    "Something went wrong while I was adding your file. Your report is saved; please send the file again.",
   "media.late": "That file arrived after your report was confirmed, so it wasn't added.",
   "media.hiddenExcluded":
     "Some sheets, rows or columns in your spreadsheet were hidden, so I left them out.",
@@ -167,6 +171,11 @@ export const EN_REPORTING_COPY = {
   "report.askEvidence": "Please send {count} photo(s) of the work.",
   "report.evidenceLimit":
     "This activity accepts up to {maximum} photos, so I didn't add the last one.",
+  "report.evidenceWaiting":
+    "I'm still waiting for {count} photo(s) of the work. {how} I'll keep your report for {days} days after your last answer.",
+  "report.sendPhotos": "You can send photos in this chat.",
+  "report.sendPhotosTelegram":
+    "You can send photos in this chat from your phone or from Telegram Desktop.",
   "report.photosKept":
     "This activity accepts up to {maximum} photos, so your report keeps the first {maximum} you sent.",
   "report.photoAdded": "Photo received ({have} so far).",

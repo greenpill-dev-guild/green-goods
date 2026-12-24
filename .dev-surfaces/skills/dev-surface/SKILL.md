@@ -13,7 +13,7 @@ Use `bun run dev -- prod` for public browsing through hosted APIs.
 
 Docs and Storybook are optional: `bun run dev -- full` includes them and opens browser tabs. Tunnels are explicit through `node scripts/dev/tunnel.js`.
 
-Client and admin listen on `127.0.0.1` only. `GREEN_GOODS_DEV_LAN=true bun run dev` opens them to the local network for device testing; the tunnel does not need it. See [Test on a phone or tablet](../../../ONBOARDING.md#test-on-a-phone-or-tablet).
+Client and admin listen on `127.0.0.1` only. `GREEN_GOODS_DEV_LAN=true bun run dev` opens them to the local network for device testing; the tunnel does not need it. The launcher refuses to reuse a running server that was started with the other setting. See [Test on a phone or tablet](../../../ONBOARDING.md#test-on-a-phone-or-tablet).
 
 Default ports (docs and Storybook require `bun run dev -- full`):
 

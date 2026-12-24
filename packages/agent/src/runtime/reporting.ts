@@ -16,6 +16,7 @@ import { type ControlName, ensureControls, INITIAL_CONTROLS } from "../services/
 import { inTransaction, openReportingDatabase } from "../services/reporting/database";
 import { type DelegatedSender, executeDelegated } from "../services/reporting/delegated";
 import { watchOwnerAttempt } from "../services/reporting/owner-attempt-watch";
+import { remindEvidence } from "../services/reporting/evidence-wait";
 import { watchSigningLinkJob } from "../services/reporting/signing-links";
 import { type GrantDeps, reconcileGrant } from "../services/reporting/grants";
 import type { ReportInterpreter } from "../services/reporting/interpretation";
@@ -161,6 +162,7 @@ export function createReportingRuntime(options: ReportingRuntimeOptions): Report
       ),
     watch_owner_attempt: async (job) => watchOwnerAttempt(core, job),
     watch_signing_link: async (job) => watchSigningLinkJob(core, job),
+    remind_evidence: async (job) => remindEvidence(core, job),
     reconcile_operation: (job) =>
       reconcileOperation(
         { core, chain: options.chain, scanWindowBlocks: 50_000n, delegationModules },

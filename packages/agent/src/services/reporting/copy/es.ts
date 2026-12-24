@@ -56,8 +56,9 @@ export const ES_REPORTING_COPY: Record<ReportingCopyKey, string> = {
     "Todavía estoy agregando tus archivos. Te mostraré el resumen en cuanto estén listos.",
   "media.fileRead": "Leí tu archivo y agregué a tu reporte lo que pude.",
   "media.fileKept": "Guardé tu archivo en privado. Te preguntaré los detalles.",
+  "media.photoRepeated": "Esa foto ya está en tu reporte.",
   "media.tooLarge":
-    "Ese archivo pesa más de 10 MB, así que no puedo usarlo. Tu reporte está guardado.",
+    "Ese archivo pesa más de 10 MB, así que no puedo usarlo. Tu reporte está guardado; envía un archivo más pequeño.",
   "media.unsupported":
     "No puedo usar ese tipo de archivo. Tu reporte está guardado; envía fotos (JPEG, PNG o WebP), un PDF, un archivo de Word o Excel, un CSV, o escribe los detalles.",
   "media.unreadable":
@@ -83,6 +84,8 @@ export const ES_REPORTING_COPY: Record<ReportingCopyKey, string> = {
   "media.documentsOff":
     "Guardé tu archivo en privado, pero la lectura de documentos está desactivada por ahora. Escribe los datos clave o envía fotos.",
   "media.fetchFailed": "No pude descargar tu archivo. Por favor, envíalo de nuevo.",
+  "media.failed":
+    "Algo salió mal mientras agregaba tu archivo. Tu reporte está guardado; por favor, envía el archivo de nuevo.",
   "media.late": "Ese archivo llegó después de que confirmaste tu reporte, así que no se agregó.",
   "media.hiddenExcluded":
     "Algunas hojas, filas o columnas de tu hoja de cálculo estaban ocultas, así que las dejé fuera.",
@@ -169,6 +172,11 @@ export const ES_REPORTING_COPY: Record<ReportingCopyKey, string> = {
   "report.askEvidence": "Envía {count} foto(s) del trabajo.",
   "report.evidenceLimit":
     "Esta actividad acepta hasta {maximum} fotos, así que no agregué la última.",
+  "report.evidenceWaiting":
+    "Todavía espero {count} foto(s) del trabajo. {how} Guardaré tu reporte durante {days} días después de tu última respuesta.",
+  "report.sendPhotos": "Puedes enviar fotos en este chat.",
+  "report.sendPhotosTelegram":
+    "Puedes enviar fotos en este chat desde tu teléfono o desde Telegram Desktop.",
   "report.photosKept":
     "Esta actividad acepta hasta {maximum} fotos, así que tu reporte conserva las primeras {maximum} que enviaste.",
   "report.photoAdded": "Foto recibida ({have} hasta ahora).",

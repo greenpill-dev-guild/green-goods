@@ -45,6 +45,22 @@ describe("admin build runtime", () => {
   });
 });
 
+describe("admin dev server address", () => {
+  it.each([
+    [undefined, "127.0.0.1"],
+    ["false", "127.0.0.1"],
+    ["1", "127.0.0.1"],
+    ["true", true],
+  ] as const)("listens beyond loopback only on request (GREEN_GOODS_DEV_LAN=%s)", async (requested, host) => {
+    vi.stubEnv("GREEN_GOODS_DEV_LAN", requested);
+    const config = await (adminConfig as (env: ConfigEnv) => Promise<UserConfig>)({
+      command: "serve",
+      mode: "development",
+    });
+    expect(config.server?.host).toBe(host);
+  });
+});
+
 describe("admin telemetry segmentation", () => {
   it.each([
     ["", false],

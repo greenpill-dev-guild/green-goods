@@ -17,7 +17,7 @@ import { keepAcceptedPhotos, takeSoleGarden, type Working } from "../coordinator
 import { createLogger } from "../../logger";
 import { inTransaction } from "../database";
 import { DraftContentUnavailableError, type DraftRecord, loadDraft } from "../drafts";
-import { acknowledgeFiles } from "../media-intake";
+import { acknowledgeFiles, FILE_AWAITED } from "../media-intake";
 import { participantWriter } from "../notify";
 import { activeAccount } from "../participants";
 import { openPrompt } from "../prompts";
@@ -45,7 +45,8 @@ export type Limitation =
   | "media.voiceEmpty"
   | "media.voiceFailed"
   | "media.documentsOff"
-  | "media.fetchFailed";
+  | "media.fetchFailed"
+  | "media.failed";
 
 export interface ProcessedAsset {
   id: string;
@@ -117,6 +118,27 @@ export async function applyProcessedAsset(
   }
 }
 
+/**
+ * Settles a file whose processing ran out of attempts, inside the write that parks its job. It is
+ * said and the batch it came in is answered, as for any file that could not be used. Nothing can
+ * be fetched here, so a report whose next question is its activity offers to read them again.
+ */
+export function giveUpOnAsset(core: ReportingCore, asset: ProcessedAsset): void {
+  const garden = findGarden(core.gardens, safeDraft(core, asset.draftId)?.content.garden?.address);
+  commitInTransaction(
+    core,
+    asset,
+    {
+      limitation: "media.failed",
+      evidence: null,
+      extraction: null,
+      transcript: null,
+      warnings: [],
+    },
+    { garden, result: null }
+  );
+}
+
 function changesFrom(asset: ProcessedAsset, result: ProcessingResult): FieldChange[] {
   return (result.extraction?.facts ?? []).map((fact) => ({
     field: fact.field,
@@ -174,9 +196,10 @@ function batchOf(core: ReportingCore, asset: ProcessedAsset): { pending: number;
   return core.db
     .query(
       `SELECT
-         count(*) FILTER (WHERE state IN ('received','quarantined','inspecting','converting','extracting')) AS pending,
-         count(*) FILTER (WHERE state = 'ready') AS used
-       FROM media_assets WHERE draft_id = $draft AND id <> $id AND acknowledged_at IS NULL`
+         count(*) FILTER (WHERE ${FILE_AWAITED}) AS pending,
+         count(*) FILTER (WHERE a.state = 'ready') AS used
+       FROM media_assets a
+       WHERE a.draft_id = $draft AND a.id <> $id AND a.acknowledged_at IS NULL`
     )
     .get({ draft: asset.draftId, id: asset.id }) as { pending: number; used: number };
 }

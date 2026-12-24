@@ -10,6 +10,7 @@ import { grantPublicationConsent, hasPublicationConsent } from "../consent";
 import { currentConfirmation, invalidateConfirmation, recordConfirmation } from "../confirmations";
 import type { ReportingCopyKey } from "../copy";
 import type { DraftRecord } from "../drafts";
+import { sayEvidenceWait } from "../evidence-wait";
 import { enqueueJob } from "../jobs";
 import { operationForSubject } from "../operations";
 import { setParticipantLocale } from "../participants";
@@ -272,10 +273,13 @@ export function handleReportCommand(
         lifecycle === "grantChoice" && !choosing && signingLinkOpen(core, draft.id)
           ? "state.signature"
           : (STATE_COPY[lifecycle] ?? "state.publishing");
-      return writer.say("report.status", {
+      const status = {
         garden: gardenLabel(core.gardens, draft.content.garden?.address),
         state: writer.text(state),
-      });
+      };
+      // A report waiting for its photo says so, in the words the chat is reminded with.
+      if (sayEvidenceWait(writer, draft, writer.text("report.status", status))) return;
+      return writer.say("report.status", status);
     }
     case "retry": {
       if (draft && needsPolicyRenewal(core, draft)) {
