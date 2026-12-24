@@ -1,4 +1,5 @@
 import type { Action } from "@green-goods/shared/types/domain";
+import enMessages from "@green-goods/shared/i18n/en";
 import esMessages from "@green-goods/shared/i18n/es.json";
 import ptMessages from "@green-goods/shared/i18n/pt.json";
 import type { IntlShape } from "react-intl";
@@ -9,7 +10,7 @@ import {
   localizeWorkActivityTitle,
 } from "@/components/Action/actionDisplay";
 
-function createIntl(locale: "es" | "pt", messages: Record<string, string>) {
+function createIntl(locale: "en" | "es" | "pt", messages: Record<string, string>) {
   const formatMessage = ((descriptor: { id: string; defaultMessage?: string }) =>
     messages[descriptor.id] ??
     descriptor.defaultMessage ??
@@ -36,6 +37,22 @@ describe("actionDisplay", () => {
         action.description
       );
     }
+  });
+
+  it("shows the bucket drop-off by its own name, without the picker's quick-log hint", () => {
+    const action = {
+      ...canonicalActions[0],
+      slug: "waste.bucket_dropoff",
+      title: "Food Scrap Drop-Off",
+    };
+
+    expect(localizeActionForDisplay(action, createIntl("en", enMessages)).title).toBe(action.title);
+    expect(localizeActionForDisplay(action, createIntl("es", esMessages)).title).toBe(
+      "Entrega de residuos orgánicos"
+    );
+    expect(localizeActionForDisplay(action, createIntl("pt", ptMessages)).title).toBe(
+      "Entrega de resíduos orgânicos"
+    );
   });
 
   it("preserves custom copy even when an action reuses a canonical slug", () => {

@@ -1,5 +1,5 @@
 import type { CreateActionFormData } from "@green-goods/shared/hooks/action/useActionForm";
-import type { UseFormReturn } from "react-hook-form";
+import { type UseFormReturn, useWatch } from "react-hook-form";
 import { useIntl } from "react-intl";
 import { ActionTranslationEditor } from "@/components/Action/ActionTranslationEditor";
 import { InstructionsBuilder } from "@/components/Action/InstructionsBuilder";
@@ -12,6 +12,12 @@ interface InstructionsStepProps {
 
 export function InstructionsStep({ form }: InstructionsStepProps) {
   const { formatMessage } = useIntl();
+  // useWatch, not form.watch: React Compiler caches form.watch against a form object that never
+  // changes, so a picked template or an edit in the builder did not show.
+  const [title, instructionConfig, translations] = useWatch({
+    control: form.control,
+    name: ["title", "instructionConfig", "translations"],
+  });
 
   return (
     <div>
@@ -197,7 +203,7 @@ export function InstructionsStep({ form }: InstructionsStepProps) {
           </option>
           <option value="waste.bucket_dropoff">
             {formatMessage({
-              id: "app.admin.actions.create.templateWasteBucketDropoff",
+              id: "app.admin.actions.create.templateWasteBucketDropoffOption",
               defaultMessage: "Food Scrap Drop-Off (Quick Log)",
             })}
           </option>
@@ -222,13 +228,13 @@ export function InstructionsStep({ form }: InstructionsStepProps) {
         </optgroup>
       </AdminSelect>
       <InstructionsBuilder
-        value={form.watch("instructionConfig")}
+        value={instructionConfig}
         onChange={(config) => form.setValue("instructionConfig", config, { shouldDirty: true })}
       />
       <ActionTranslationEditor
-        sourceTitle={form.watch("title")}
-        sourceConfig={form.watch("instructionConfig")}
-        value={form.watch("translations")}
+        sourceTitle={title}
+        sourceConfig={instructionConfig}
+        value={translations}
         onChange={(translations) =>
           form.setValue("translations", translations, { shouldDirty: true })
         }
