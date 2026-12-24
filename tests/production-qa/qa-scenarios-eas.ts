@@ -47,7 +47,7 @@ const RAW = "id attester recipient timeCreated decodedDataJson";
 
 /** Reads real EAS state, outside the page, through the endpoint's GET form. */
 export async function eas<T>(
-  ctx: ScenarioContext,
+  ctx: Pick<ScenarioContext, "chainId" | "json">,
   query: string,
   variables: Record<string, unknown>
 ) {

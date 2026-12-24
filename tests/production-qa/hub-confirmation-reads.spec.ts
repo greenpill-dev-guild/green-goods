@@ -204,7 +204,7 @@ test("ADM-014 The pool console reports readiness and reviews a local promise bef
   if (!(await available.isVisible()))
     blocked("Needs a managed pool open for new promises to inspect its review.");
   await hub.setViewportSize({ width: 1280, height: 900 });
-  const { details, ready, unavailable } = await openPoolDetails(hub);
+  const { details, ready, unavailable } = await openPoolDetails(hub, true);
   await expect(ready.or(unavailable)).toBeVisible({ timeout: 45_000 });
   await hub.keyboard.press("Escape");
   await expect(details).toBeHidden();

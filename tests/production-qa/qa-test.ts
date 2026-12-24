@@ -701,10 +701,10 @@ export async function chooseQaGardenWhenAsked(app: Page): Promise<void> {
   await expect(launcher.or(choose).first(), "Home settles").toBeVisible({ timeout: 45_000 });
   if (!(await choose.isVisible())) return;
   if (!profile.gardenName) blocked("Needs the named QA garden to choose it.");
-  const name = profile.gardenName.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   await app
     .getByRole("region", { name: "Your Gardens" })
-    .getByRole("button", { name: new RegExp(`^${name}\\b`) })
+    .getByRole("button")
+    .filter({ has: app.getByText(profile.gardenName, { exact: true }) })
     .click();
   await expect(launcher, "choosing a garden opens Home").toBeVisible({ timeout: 45_000 });
 }

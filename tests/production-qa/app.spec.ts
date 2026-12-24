@@ -4,7 +4,9 @@
 import { generateKeyPairSync } from "node:crypto";
 import { deflateSync } from "node:zlib";
 import type { Locator, Page } from "@playwright/test";
+import { getAddress } from "viem";
 import { addQaPasskey } from "../fixtures/qa-passkey";
+import { eas, schemas } from "./qa-scenarios-eas";
 import {
   blocked,
   chooseQaGardenWhenAsked,
@@ -39,6 +41,24 @@ async function listCount(sheet: Locator): Promise<number> {
   const header = sheet.getByText(/^\d+ items?$/).first();
   await expect(header, "the list states its count").toBeVisible({ timeout: 30_000 });
   return Number((await header.innerText()).match(/\d+/)?.[0] ?? 0);
+}
+
+/** Whether the QA garden has more works on record than the App reads at once (50). */
+async function moreWorkThanOnePage(app: Page): Promise<boolean> {
+  const { chainId, gardenAddress } = profile;
+  if (!chainId || !gardenAddress) blocked("Needs the QA garden's chain and address.");
+  const { attestations } = await eas<{ attestations: { id: string }[] }>(
+    { chainId, json: async (url) => (await app.request.get(url)).json() },
+    "query($where:AttestationWhereInput){attestations(where:$where,take:51){id}}",
+    {
+      where: {
+        schemaId: { equals: schemas(chainId).work },
+        revoked: { equals: false },
+        recipient: { equals: getAddress(gardenAddress) },
+      },
+    }
+  );
+  return attestations.length > 50;
 }
 
 test("PWA-075 Your Work's Pending holds your own work, and To Review the queue you may review (steward)", async ({
@@ -97,6 +117,11 @@ test("PWA-075 Your Work's Pending holds your own work, and To Review the queue y
       })
       .toBe(tabCount);
   } else {
+    // The App also withholds the number when it cannot read a work's status, which is a failure.
+    expect(
+      await moreWorkThanOnePage(app),
+      "no count is given only because the garden has more than 50 works"
+    ).toBe(true);
     await expect(
       attention.getByText("Submissions to review", { exact: true }),
       "Needs Your Attention names the queue without a count"

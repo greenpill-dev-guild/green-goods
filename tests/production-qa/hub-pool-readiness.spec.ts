@@ -485,7 +485,7 @@ test("ADM-154 A ready settlement keeps its funding state when the read is refres
   const hub = await openPool(qa);
   if ((await poolState(hub)) === "Not taking promises yet")
     blocked("Needs a pool that is set up, so its funding can be read.");
-  const { details: funding, ready, unavailable } = await openPoolDetails(hub);
+  const { details: funding, ready, unavailable } = await openPoolDetails(hub, true);
   await expect(ready.or(unavailable)).toBeVisible({ timeout: 45_000 });
   if (await unavailable.isVisible())
     blocked(
@@ -497,7 +497,15 @@ test("ADM-154 A ready settlement keeps its funding state when the read is refres
   // The displayed read time has minute precision. Refresh in the next displayed minute.
   const ms = 60_000 - (Date.now() % 60_000) + 1_000;
   await new Promise((resolve) => setTimeout(resolve, ms));
-  await funding.getByRole("button", { name: "Refresh Pool Funding", exact: true }).click();
+  // The page also reads the funding every 30 seconds, so the click has to start a read of its own.
+  const [refreshed] = await Promise.all([
+    hub.waitForResponse(
+      (response) => /\bquery\s+PoolFundingHeader\b/.test(response.request().postData() ?? ""),
+      { timeout: 10_000 }
+    ),
+    funding.getByRole("button", { name: "Refresh Pool Funding", exact: true }).click(),
+  ]);
+  expect(refreshed.ok(), "Refresh reads the funding again").toBe(true);
   await expect(stamp).not.toHaveText(first, { timeout: 45_000 });
   await expect(ready).toBeVisible();
   await expect(funding.getByText("Funding unavailable", { exact: true })).toHaveCount(0);
@@ -667,7 +675,7 @@ test("ADM-155 Pool funding names an unreadable GoodDollar balance in the rail an
     await expect(statusCard(hub).getByText("Funding unavailable", { exact: true })).toBeVisible({
       timeout: 45_000,
     });
-    const { details: funding, ready, unavailable } = await openPoolDetails(hub);
+    const { details: funding, ready, unavailable } = await openPoolDetails(hub, true);
     await expect(ready.or(unavailable)).toBeVisible({ timeout: 45_000 });
     if (!(await safe) || !(await token))
       blocked("Needs a configured Celo settlement Safe and executor reward token.");
