@@ -14,6 +14,7 @@ import {
 } from "../../../../../../shared/.storybook/decorators";
 import { daysAgo, daysFromNow } from "../../../../../../shared/.storybook/fixtures";
 import { POOL_STORY_SEEDS, STORY_GARDEN, storyPool } from "../poolStoryFixtures";
+import { STORY_CYCLES } from "../poolStoryPools";
 import { SeedCommitmentDialog } from "./index";
 
 // The seeding console reads the pool through the shared controllers; the
@@ -33,6 +34,18 @@ const SEED_STORY_SEEDS: ReadonlyArray<readonly [QueryKey, unknown]> = [
     { account: null, route: null },
   ],
 ];
+
+/** The pool's cycles, the named ones past their end though no steward has ended them (DL-162). */
+const withEndedCycles = (...ended: bigint[]) =>
+  withSeededQueryClient([
+    ...SEED_STORY_SEEDS,
+    [
+      queryKeys.commitmentPooling.cycles(DEFAULT_CHAIN_ID, 7n, {}),
+      STORY_CYCLES.map((cycle) =>
+        ended.includes(cycle.cycleId) ? { ...cycle, endTime: BigInt(daysAgo(2)) } : cycle
+      ),
+    ],
+  ]);
 
 const meta: Meta<typeof SeedCommitmentDialog> = {
   title: "Admin/Pool/SeedCommitmentDialog",
@@ -62,7 +75,34 @@ export const What: Story = {
   play: async () => {
     const dialog = within(document.body);
     await expect(await dialog.findByRole("heading", { name: "What" })).toBeVisible();
-    await expect(dialog.getByLabelText("Cycle")).toHaveValue("12");
+    await expect(dialog.getByLabelText("What does this promise tie to?")).toHaveValue("12");
+  },
+};
+
+/** The campaign has ended and the season has not: the season is the default, the campaign is gone. */
+export const CampaignEnded: Story = {
+  tags: ["storybook-ci"],
+  decorators: [withEndedCycles(13n)],
+  play: async () => {
+    const dialog = within(document.body);
+    const cycle = await dialog.findByLabelText("What does this promise tie to?");
+    await waitFor(() => expect(cycle).toHaveValue("12"));
+    await expect(within(cycle).queryByText(/Market rides/)).toBeNull();
+    await expect(dialog.queryByText(/No season or campaign is open/)).toBeNull();
+  },
+};
+
+/** Every cycle has ended: the first step says so before the steward answers anything. */
+export const NoOpenCycle: Story = {
+  tags: ["storybook-ci"],
+  decorators: [withEndedCycles(12n, 13n)],
+  play: async () => {
+    const dialog = within(document.body);
+    // The sheet fades in, so the notice is in the page before it can be seen.
+    await waitFor(() => expect(dialog.getByText(/No season or campaign is open/)).toBeVisible());
+    const cycle = dialog.getByLabelText("What does this promise tie to?");
+    await expect(cycle).toHaveValue("0");
+    await expect(within(cycle).getAllByRole("option")).toHaveLength(1);
   },
 };
 

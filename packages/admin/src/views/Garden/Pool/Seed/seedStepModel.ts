@@ -1,3 +1,4 @@
+import { cycleStanding } from "@green-goods/shared/commitment-pooling";
 import {
   COMMITMENT_COMPOSER_ERROR_IDS,
   type CommitmentComposerValues,
@@ -298,6 +299,28 @@ export function seedErrorText(message: string, formatMessage: FormatMessage): st
   const { values, ...messageDescriptor } = descriptor;
   return formatMessage(messageDescriptor, values);
 }
+
+/** The cycles a promise may join now, by kind. */
+export interface OpenSeedCycles {
+  season: CommitmentCycleRecord | null;
+  campaigns: readonly CommitmentCycleRecord[];
+}
+
+/**
+ * The season and campaigns a promise may join now, on the clock the cockpit reads them on
+ * (`cycleStanding`, DL-162). The contract refuses a cycle that is not Open yet, and the queue
+ * refuses one past its end, so the flow neither defaults to them nor offers them.
+ */
+export function openSeedCycles(model: OpenSeedCycles, now: bigint): OpenSeedCycles {
+  const isOpen = (cycle: CommitmentCycleRecord) => cycleStanding(cycle, now) === "open";
+  return {
+    season: model.season && isOpen(model.season) ? model.season : null,
+    campaigns: model.campaigns.filter(isOpen),
+  };
+}
+
+/** An answer some of which exists keeps what it was sent with, so no default reaches it. */
+export const NO_LATE_DEFAULTS: Partial<CommitmentComposerValues> = {};
 
 /**
  * The seeding console's cycle selector: the one season, then the campaigns
