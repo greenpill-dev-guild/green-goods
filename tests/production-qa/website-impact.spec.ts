@@ -188,18 +188,26 @@ test("PUB-054 Impact reports an unavailable source, unknown proof totals and a c
 }) => {
   const isAssessmentRead = (request: Request) =>
     request.method() === "POST" && /\bquery\s+Assessments\s*\(/.test(request.postData() ?? "");
-  // What each assessment read came back with, so an unavailable figure names its cause.
-  const reads: string[] = [];
+  // The page's own reads that failed and the warnings it logged, so an unavailable figure names its cause.
+  const problems: string[] = [];
+  const readName = (request: Request) =>
+    /\bquery\s+(\w+)/.exec(request.method() === "POST" ? (request.postData() ?? "") : "")?.[1];
   qa.browser.context.on("requestfailed", (request) => {
-    if (isAssessmentRead(request)) reads.push(request.failure()?.errorText ?? "failed");
+    const name = readName(request);
+    if (name) problems.push(`${name}: ${request.failure()?.errorText ?? "failed"}`);
   });
   qa.browser.context.on("response", async (response) => {
-    if (!isAssessmentRead(response.request())) return;
-    const errors = await response
+    const name = readName(response.request());
+    if (!name) return;
+    const error = await response
       .json()
       .then((body) => body.errors?.[0]?.message as string | undefined)
       .catch(() => "unreadable body");
-    reads.push([response.status(), errors].filter(Boolean).join(" "));
+    if (error || !response.ok()) problems.push(`${name}: ${response.status()} ${error ?? ""}`);
+  });
+  qa.browser.context.on("console", (message) => {
+    if (/usePublicStats|fetchListedApprovedWorks/.test(message.text()))
+      problems.push(message.text().slice(0, 300));
   });
   const page = await qa.openSite("/impact");
   await waitForLedger(page);
@@ -211,7 +219,9 @@ test("PUB-054 Impact reports an unavailable source, unknown proof totals and a c
     .poll(
       async () => {
         const text = await assessment.innerText();
-        return /\d|not public yet/i.test(text) ? "counted" : `${text} (reads: ${reads.join(", ")})`;
+        if (/\d|not public yet/i.test(text)) return "counted";
+        const all = (await markers.locator("dd").allInnerTexts()).join(" / ");
+        return `figures: ${all}; problems: ${problems.join("; ") || "none seen"}`;
       },
       { ...loadTime, message: "the assessments figure settles on a count" }
     )

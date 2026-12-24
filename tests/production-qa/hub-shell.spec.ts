@@ -77,7 +77,7 @@ test("ADM-011 Garden health, settings, members, and impact routes render", async
     ["/garden/health", "What Needs You"],
     ["/garden/settings", "Edit Garden"],
     ["/community/members", "Member Directory"],
-    ["/garden/impact", "Impact Summary"],
+    ["/garden/impact", "Records"],
   ]) {
     await visit(hub, path);
     const gate = hub.getByTestId("unauthorized");

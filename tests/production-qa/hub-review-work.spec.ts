@@ -234,12 +234,21 @@ test("ADM-178 Old pending work and garden health reflect the actual review histo
   await expect(meta.getByText(String(waiting), { exact: true })).toHaveClass(
     /\btext-text-strong\b/
   );
-  const delays = works
-    .flatMap((r) => {
-      const reviewed = latest.get(r.id.toLowerCase());
-      return reviewed === undefined ? [] : [Math.max(0, reviewed - Number(r.timeCreated)) / day];
-    })
-    .sort((a, b) => a - b);
+  // How long the middle decision took, in the words the Impact tab uses.
+  const medianReview = (records: Attestation[]) => {
+    const delays = records
+      .flatMap((r) => {
+        const reviewed = latest.get(r.id.toLowerCase());
+        return reviewed === undefined ? [] : [Math.max(0, reviewed - Number(r.timeCreated)) / day];
+      })
+      .sort((a, b) => a - b);
+    if (!delays.length) return null;
+    const median =
+      (delays[Math.floor((delays.length - 1) / 2)] + delays[Math.floor(delays.length / 2)]) / 2;
+    if (median < 1) return "Under a day";
+    const n = Math.round(median > 14 ? median / 7 : median);
+    return n + (median > 14 ? " week" : " day") + (n === 1 ? "" : "s");
+  };
   await go(hub, "/garden/health");
   const main = hub.getByRole("main");
   await expect(main.getByRole("heading", { name: "What Needs You", exact: true })).toBeVisible({
@@ -256,13 +265,15 @@ test("ADM-178 Old pending work and garden health reflect the actual review histo
       (pending.length === 1 ? " work is" : " works are") +
       " waiting.";
   await expect(main.getByText(alert, { exact: true })).toBeVisible();
-  if (!delays.length)
+  const duration = medianReview(works);
+  if (!duration)
     blocked("The selected garden needs a dated review to verify its median review time.");
-  const median =
-    (delays[Math.floor((delays.length - 1) / 2)] + delays[Math.floor(delays.length / 2)]) / 2;
-  const n = Math.round(median > 14 ? median / 7 : median);
-  const unit = median > 14 ? "week" : "day";
-  const duration = median < 1 ? "Under a day" : n + " " + unit + (n === 1 ? "" : "s");
+  // Impact works out its median from the newest page of 50 works, which may not match the whole history.
+  const newest = [...works].sort((a, b) => Number(b.timeCreated) - Number(a.timeCreated));
+  if (medianReview(newest.slice(0, 50)) !== duration)
+    blocked(
+      "The garden's newest 50 works and its whole history give different median review times."
+    );
   await go(hub, "/garden/impact");
   await expect(main.getByText("Median Review Time", { exact: true }).locator("..")).toContainText(
     duration
