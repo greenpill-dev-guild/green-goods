@@ -218,6 +218,7 @@ function useGardenPoolControllerMock(targetPool: CommitmentPoolRecord) {
     busyJobId,
     ownCreations,
     shownCreations,
+    queueUnreadable: queue.isUnavailable,
     rows,
     titleOf: () => null,
     commitments,
@@ -685,7 +686,7 @@ describe("GardenPool", () => {
     });
   });
 
-  it("keeps saying a queued creation sends itself for a reader the background flush sends for", () => {
+  it("says the last try failed, and what happens next, to a reader the background flush sends for", () => {
     mockUseQueueState.mockReturnValue({
       pendingCommitmentIds: new Set<string>(),
       failedCount: 0,
@@ -701,8 +702,59 @@ describe("GardenPool", () => {
     render(<GardenPool pool={pool()} />);
 
     expect(screen.getByText("Waiting to send")).toBeInTheDocument();
-    expect(screen.getByText(/sends when you are connected/i)).toBeInTheDocument();
+    // It leads the row's one line, so a phone keeps it; the units follow.
+    expect(
+      document.querySelector("[data-component=PendingCreationRow] .gg-item-row-details")
+    ).toHaveTextContent(/^Last try failed.*only on this phone.*6 hours$/);
+    expect(screen.queryByText(/sends when you are connected/i)).not.toBeInTheDocument();
+    // It is still sent for them, so the row offers no send of its own.
     expect(screen.queryByRole("button", { name: "Send Now" })).not.toBeInTheDocument();
+  });
+
+  // The pool's promises come from the network and this one from the phone, so neither read
+  // may hide it: a member who just made it would think it was lost (PRD-1478).
+  it.each([
+    ["are still loading", { isLoading: true }],
+    ["could not be loaded", { isError: true }],
+    ["cannot be read yet", { availability: UNAVAILABLE }],
+  ])("keeps a promise still on this phone in view while the pool's own %s", (_state, read) => {
+    mockUseQueueState.mockReturnValue({
+      pendingCommitmentIds: new Set<string>(),
+      failedCount: 0,
+      failedCommitmentIds: new Set<string>(),
+      hasPendingCreate: true,
+      pendingCreates: [creation()],
+      isUnavailable: false,
+      refresh: vi.fn(),
+    });
+    mockUseCommitments.mockReturnValue(commitmentsResult(read));
+
+    render(<GardenPool pool={pool()} />);
+
+    expect(screen.getByText("Prune the north beds")).toBeInTheDocument();
+    expect(screen.getByText("Waiting to send")).toBeInTheDocument();
+  });
+
+  it.each([
+    "OPEN",
+    // Closed and set-up pools have no list, but still show what this phone holds to discard.
+    "CLOSED",
+  ] as const)("says the list may be incomplete when this phone's queue could not be read, in a pool that is %s", (state) => {
+    mockUseQueueState.mockReturnValue({
+      pendingCommitmentIds: new Set<string>(),
+      failedCount: 0,
+      failedCommitmentIds: new Set<string>(),
+      hasPendingCreate: false,
+      pendingCreates: [],
+      isUnavailable: true,
+      refresh: vi.fn(),
+    });
+
+    render(<GardenPool pool={pool({ state })} />);
+
+    expect(
+      screen.getByText(/could not check what is waiting to send on this phone/i)
+    ).toBeInTheDocument();
   });
 
   it("leaves another pool's creation where it belongs", () => {

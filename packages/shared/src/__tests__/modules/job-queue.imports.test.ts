@@ -31,7 +31,7 @@ describe("job queue import lifecycle", () => {
   it.each([
     "event-bus",
     "media-resource-manager",
-  ])("does not attach beforeunload when importing %s", async (moduleName) => {
+  ])("does not attach page-leave listeners when importing %s", async (moduleName) => {
     const addEventListener = vi.spyOn(window, "addEventListener");
 
     if (moduleName === "event-bus") {
@@ -40,7 +40,9 @@ describe("job queue import lifecycle", () => {
       await import("../../modules/job-queue/media-resource-manager");
     }
 
-    expect(addEventListener.mock.calls.filter(([type]) => type === "beforeunload")).toEqual([]);
+    expect(
+      addEventListener.mock.calls.filter(([type]) => type === "beforeunload" || type === "pagehide")
+    ).toEqual([]);
     addEventListener.mockRestore();
   });
 
@@ -52,24 +54,39 @@ describe("job queue import lifecycle", () => {
     expect(jobQueue).toBe(composition.handle);
   });
 
-  it("attaches beforeunload once through the browser lifecycle", () => {
-    const addEventListener = vi.spyOn(window, "addEventListener");
-    const removeEventListener = vi.spyOn(window, "removeEventListener");
+  const leavePage = (persisted: boolean) =>
+    window.dispatchEvent(Object.assign(new Event("pagehide"), { persisted }));
+
+  it("cleans up once the page is gone, through one listener", () => {
     const cleanup = vi.fn();
     const lifecycle = createBrowserJobQueueLifecycle();
 
     const detach = lifecycle.attach(cleanup);
     expect(lifecycle.attach(cleanup)).toBe(detach);
-
-    expect(addEventListener.mock.calls.filter(([type]) => type === "beforeunload")).toHaveLength(1);
-    window.dispatchEvent(new Event("beforeunload"));
+    leavePage(false);
     expect(cleanup).toHaveBeenCalledOnce();
 
     detach();
-    expect(removeEventListener.mock.calls.filter(([type]) => type === "beforeunload")).toHaveLength(
-      1
-    );
-    addEventListener.mockRestore();
-    removeEventListener.mockRestore();
+    leavePage(false);
+    expect(cleanup).toHaveBeenCalledOnce();
+  });
+
+  // The cleanup drops every queue listener. On a page that goes on, a promise queued next
+  // would never show in its list (PRD-1478).
+  it.each([
+    [
+      "the member chose to stay on, at the browser's leave prompt",
+      () => window.dispatchEvent(new Event("beforeunload", { cancelable: true })),
+    ],
+    ["the browser keeps to come back to", () => leavePage(true)],
+  ])("keeps the queue's listeners on a page %s", (_page, leave) => {
+    const cleanup = vi.fn();
+    const detach = createBrowserJobQueueLifecycle().attach(cleanup);
+    try {
+      leave();
+      expect(cleanup).not.toHaveBeenCalled();
+    } finally {
+      detach();
+    }
   });
 });

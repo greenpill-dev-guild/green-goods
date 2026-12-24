@@ -645,7 +645,9 @@ export default defineConfig(async ({ command, mode }): Promise<UserConfig> => {
     server: {
       port: 3001,
       strictPort: true,
-      host: true,
+      // Loopback only unless someone asks for LAN device testing. The cloudflared tunnel
+      // (scripts/dev/tunnel.js) connects over loopback, so it does not need this.
+      host: process.env.GREEN_GOODS_DEV_LAN === "true" ? true : "127.0.0.1",
       open: false,
       // cloudflared quick tunnels change hostname each run; allow remote Host headers in dev.
       allowedHosts: tunnelHmr ? true : undefined,

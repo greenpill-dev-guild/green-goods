@@ -87,6 +87,24 @@ Configure RPC `http://127.0.0.1:3009`, chain `42161`. The file redacts the upstr
 endpoint. Restarting Anvil resets local chain state; the indexer does not ingest these
 local writes. Passkeys are blocked in fork mode. Mock authentication does not sign transactions.
 
+### Test on a phone or tablet
+
+The App (3001) and Hub (3002) dev servers listen on `127.0.0.1` only, so other devices cannot
+reach them until you choose one of these:
+
+- **Tunnel**, for the PWA, which needs a trusted HTTPS address: start the stack with
+  `VITE_ENABLE_SW_DEV=true bun run dev`, since the App's dev server leaves out the web manifest and
+  service worker otherwise. Then run `node scripts/dev/tunnel.js`. It needs `cloudflared` and prints a
+  public address for each server. Anyone with the address can open your dev server until you press
+  Ctrl-C.
+- **Local network**, for layout and touch checks: start the stack with
+  `GREEN_GOODS_DEV_LAN=true bun run dev`, then open `https://<your computer's IP>:3001` and accept
+  the certificate warning. Use it only on a network you trust. A stack that is already running
+  keeps its setting, so stop it first. In a VM or container, the host must also publish the ports.
+
+You cannot test passkeys either way. The dev servers accept them only at `localhost`, so test them in
+a browser on the computer that runs the stack.
+
 ## Verify and hand off
 
 Run `bun run dev:smoke -- <mode>` after startup. Automatic smoke checks reachability and,
