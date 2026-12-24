@@ -175,10 +175,11 @@ Later on December 23 the maintainer set the 2027 structure in three question rou
 
 - New projects, each targeting March 31, 2027: v3 Interface Revamp, built from the v3 wireframes; Protocol Refactor & Audit Readiness, with milestones for custody and permissions, governance and voting fixes, voucher contract hardening, and audit scope and readiness; and Impact Sharing & Storytelling.
 - Closed as Completed: Protocol Custody and Garden Governance and Voting. Their last open issues, with Cosmo-Local's three post-pilot hardening issues, moved to Protocol Refactor & Audit Readiness, which now holds 10 issues.
-- Impact Publishing and Sharing became Certified & AT Protocol Integration. Its sharing half and the framework definitions moved to Impact Sharing & Storytelling, together with Marketing's pilot story, year-end deck, demo videos and explainer diagrams: 39 issues in all. Its four emptied milestones were deleted.
+- Impact Publishing and Sharing became Certified & AT Protocol Integration. Its sharing half and the framework definitions moved to Impact Sharing & Storytelling, together with Marketing's pilot story, year-end deck, demo videos and explainer diagrams: 39 issues in all. Nine of those Marketing issues came out of v2.2.0 QA & Release, none of them in a phase milestone, and one came from Cosmo-Local. Its four emptied milestones were deleted.
 - Q1 Funding & Partner Delivery became Funder & Partner Outreach, still targeting March 31, 2027. Every open issue sits in one of its milestones: Target list, Outreach sent, Applications in, Agreements signed and California (parked). The Signed Funding Review milestone folded into Agreements signed.
-- Fifteen issues with no project joined the projects that use them. Six research questions stay without a project by decision.
-- Each project carries both its 2026 and its 2027 initiative link until the 2026 initiatives close. The four 2027 initiatives and every open project have an icon, except Season Two Cohort Onboarding & Support, which closes after December 31.
+- Community Needs & Signals was renamed Garden Needs & Signals the same day; the earlier tables above keep the old name as history.
+- 33 issues that had no project now have one: 17 Marketing story and video issues, the v3 showcase issue MAR-59, and 15 more placed at the end of the pass. Six research questions stay without a project by decision.
+- Projects that had a 2026 initiative carry both links until the 2026 initiatives close. The three new projects and Ontology and Knowledge Graph carry only their 2027 link, and Season Two Cohort Onboarding & Support only its 2026 one, since it closes. The four 2027 initiatives and every open project have an icon, except Season Two Cohort Onboarding & Support, which closes after December 31.
 - No closed or canceled project holds an open issue. No v2.2.0 phase milestone changed.
 
 ## Open items for the maintainer
