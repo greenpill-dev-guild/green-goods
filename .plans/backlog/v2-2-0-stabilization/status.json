@@ -202,7 +202,7 @@
       "actor": "claude",
       "lane": "system",
       "status": "scope_decision",
-      "note": "Lead's further decisions: phase 02 uses the lead's own iPhone and Android phone (models and versions given when phase 02 starts); the Membership walk (PWA-051, PWA-161, PWA-053) runs in garden 1 alone on beta before the cut with its role and joining writes and their reversal approved, and only PWA-147 stays deferred; production alerts go to the lead only; another Safe owner gives PRD-1707's second signature, name pending."
+      "note": "Lead's further decisions: phase 02 uses the lead's own iPhone and Android phone (models and versions given when phase 02 starts); the Membership walk (PWA-051, PWA-161, PWA-053) runs in garden 1 alone on beta before the cut with its role and joining writes and their reversal approved, and only PWA-147 stays deferred; production alerts go to the lead only; another Safe owner signs PRD-1707's schedule and execute transactions with the lead; the name is pending and is given before the schedule transaction."
     }
   ]
 }
