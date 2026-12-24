@@ -684,9 +684,12 @@ export async function signInApp(app: Page): Promise<void> {
   await skipTermsNotice(app);
 }
 
-/** Reown's wallet modal, which the App and the Hub open for a wallet sign-in. */
+/**
+ * Reown's wallet modal, which the App and the Hub open for a wallet sign-in. Reown writes its title
+ * with two spaces ("Connect  Wallet"), and a text pattern sees both.
+ */
 export function walletModal(page: Page): Locator {
-  return page.getByRole("alertdialog").filter({ hasText: /connect wallet/i });
+  return page.getByRole("alertdialog").filter({ hasText: /connect\s+wallet/i });
 }
 
 /** Picks the announced QA wallet in Reown's modal, on the App and the Hub alike. */
