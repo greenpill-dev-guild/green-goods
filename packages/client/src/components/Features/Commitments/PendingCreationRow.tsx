@@ -41,6 +41,11 @@ interface RowCopy {
   actId: string | null;
   /** Nothing can send it as it stands, so Discard is offered without a send. */
   offersDiscard?: boolean;
+  /**
+   * The queue cannot prove a failed try never went out, so the row never offers to drop the only
+   * record of a promise that may still land. Trying again is safe: it looks for it on chain first.
+   */
+  withholdsDiscard?: boolean;
 }
 
 const SEND_NOW = "app.commitment.queue.sendNow";
@@ -124,6 +129,7 @@ function rowCopy(
       noteId: "app.pool.queued.retryingNote",
       blocked: true,
       actId: TRY_AGAIN,
+      withholdsDiscard: true,
     };
   }
   return {
@@ -132,6 +138,7 @@ function rowCopy(
     // The queue forgets the failure as a new try starts. The tapped button stays, busy, until
     // that try ends.
     actId: isBusy && neverWent ? TRY_AGAIN : null,
+    withholdsDiscard: true,
   };
 }
 
@@ -148,9 +155,9 @@ function rowCopy(
  * in view. The two ways out sit in the row's right slot, the send rightmost. Three casts:
  * waiting to send, waiting for the member's garden hat (which spends no retries), and given
  * up, where retry and discard are the member's explicit choice and nothing is ever dropped
- * silently. One whose last try failed before anything went out still waits, and says so, since
- * it is on this phone alone until a later try lands. The flush tries again only when the app
- * opens or reconnects, so that one offers the same two acts for the member to use now. One the
+ * silently. One whose last try failed still waits, and says so. The flush tries again only when
+ * the app opens or reconnects, so that one offers Try Again for the member to use now, and no
+ * Discard: a try whose answer was lost reads the same, and its promise may still land. One the
  * queue refused, because an action it names closed or its season ended before it was sent, says
  * which and offers only Discard: trying again cannot help.
  *
@@ -179,17 +186,19 @@ export function PendingCreationRow({
   // A creation whose transaction was already sent keeps its record: retry can still find
   // the commitment, while throwing it away would file a second one. Only the safe case is
   // offered a way to delete, and only where the row offers an act at all.
-  const showActs = Boolean(copy.actId) || Boolean(copy.offersDiscard);
-  const discard =
-    showActs && creation.discardable ? (
-      <IconButton
-        onClick={() => onDiscard(creation.jobId)}
-        disabled={isBusy}
-        aria-label={formatMessage({ id: "app.pool.queued.discard" })}
-        title={formatMessage({ id: "app.pool.queued.discard" })}
-        icon={<RiDeleteBinLine aria-hidden="true" />}
-      />
-    ) : null;
+  const showsDiscard =
+    creation.discardable &&
+    !copy.withholdsDiscard &&
+    (Boolean(copy.actId) || Boolean(copy.offersDiscard));
+  const discard = showsDiscard ? (
+    <IconButton
+      onClick={() => onDiscard(creation.jobId)}
+      disabled={isBusy}
+      aria-label={formatMessage({ id: "app.pool.queued.discard" })}
+      title={formatMessage({ id: "app.pool.queued.discard" })}
+      icon={<RiDeleteBinLine aria-hidden="true" />}
+    />
+  ) : null;
   const send =
     copy.actId && !discardOnly ? (
       <IconButton

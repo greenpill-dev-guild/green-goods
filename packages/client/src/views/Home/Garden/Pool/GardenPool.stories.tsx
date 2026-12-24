@@ -182,8 +182,9 @@ const LAST_TRY_FAILED: PendingCommitmentCreation = {
 };
 
 /**
- * The same request after a try failed before anything went out. The flush sends it again only when
- * the app opens or reconnects, so the row leads with the failed try and offers Discard and Try Again.
+ * The same request after a try failed. The flush sends it again only when the app opens or
+ * reconnects, so the row leads with the failed try and offers Try Again. It offers no Discard, since
+ * a try whose answer was lost reads the same and may still land.
  */
 export const QueuedCreationLastTryFailed: Story = {
   tags: ["storybook-ci"],
@@ -193,13 +194,13 @@ export const QueuedCreationLastTryFailed: Story = {
       canvasElement.querySelector("[data-component=PendingCreationRow]") as HTMLElement
     );
     await expect(row.getByText("Waiting to send")).toBeVisible();
-    await expect(row.getByText(/^Failed\. Only on this phone\./)).toBeVisible();
-    await expect(row.getByRole("button", { name: "Discard" })).toBeEnabled();
+    await expect(row.getByText(/^Last try failed\. Only on this phone\./)).toBeVisible();
     await expect(row.getByRole("button", { name: "Try Again" })).toBeEnabled();
+    await expect(row.queryByRole("button", { name: "Discard" })).toBeNull();
   },
 };
 
-/** That request while the tapped try runs: the queue has let go of the failure, and both acts wait. */
+/** That request while the tapped try runs: the queue has let go of the failure, and the act waits. */
 export const QueuedCreationTryingAgain: Story = {
   tags: ["storybook-ci"],
   beforeEach: withController(
@@ -217,7 +218,7 @@ export const QueuedCreationTryingAgain: Story = {
       "aria-busy",
       "true"
     );
-    await expect(row.getByRole("button", { name: "Discard" })).toBeDisabled();
+    await expect(row.queryByRole("button", { name: "Discard" })).toBeNull();
   },
 };
 

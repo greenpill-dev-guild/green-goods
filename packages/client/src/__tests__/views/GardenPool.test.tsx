@@ -700,31 +700,28 @@ describe("GardenPool", () => {
     });
     const sendFailure = { messageId: "app.errors.blockchain.network.message" };
 
-    it("says the try failed and what happens next, and offers Try Again and Discard", async () => {
-      const user = userEvent.setup();
+    it("says the try failed and what happens next, and offers Try Again but no Discard", () => {
       mockUseQueueState.mockReturnValue(queued({ sendFailure }));
 
       render(<GardenPool pool={pool()} />);
 
       expect(screen.getByText("Waiting to send")).toBeInTheDocument();
-      // It leads the row's one line, so a phone keeps it beside both acts; the units follow.
+      // It leads the row's one line, so a phone keeps it beside the act; the units follow.
       expect(
         document.querySelector("[data-component=PendingCreationRow] .gg-item-row-details")
-      ).toHaveTextContent(/^Failed\. Only on this phone\..*tries again when.*6 hours$/);
+      ).toHaveTextContent(/^Last try failed\. Only on this phone\..*tries again when.*6 hours$/);
       expect(screen.queryByText(/sends when you are connected/i)).not.toBeInTheDocument();
       // Send Now belongs to a reader nothing sends for.
       expect(screen.queryByRole("button", { name: "Send Now" })).not.toBeInTheDocument();
 
-      // The two acts of one that gave up, in the same order: Discard, then the send.
+      // The queue calls it discardable, but cannot tell a send that never left from one whose
+      // answer was lost, and Discard would drop the only record of one that may still land.
       const row = document.querySelector("[data-component=PendingCreationRow]") as HTMLElement;
       expect(
         within(row)
           .getAllByRole("button")
           .map((button) => button.getAttribute("aria-label"))
-      ).toEqual(["Discard", "Try Again"]);
-      await user.click(within(row).getByRole("button", { name: "Discard" }));
-      expect(mockDiscardJob).toHaveBeenCalledExactlyOnceWith("job-1");
-      expect(mockRetryAndSend).not.toHaveBeenCalled();
+      ).toEqual(["Try Again"]);
     });
 
     it("tries once for a tap, stays busy while it runs, and ignores a second tap", async () => {
@@ -745,7 +742,7 @@ describe("GardenPool", () => {
       // It keeps focus while it runs, so a keyboard or screen reader does not lose the row.
       expect(tryAgain).toHaveFocus();
       // Dropping it mid-send would lose the only record of what may have just gone out.
-      expect(screen.getByRole("button", { name: "Discard" })).toBeDisabled();
+      expect(screen.queryByRole("button", { name: "Discard" })).not.toBeInTheDocument();
 
       await user.click(tryAgain);
       expect(mockRetryAndSend).toHaveBeenCalledExactlyOnceWith("job-1");
@@ -767,7 +764,7 @@ describe("GardenPool", () => {
       render(<GardenPool pool={pool()} />);
 
       expect(screen.getByText("Waiting to send")).toBeInTheDocument();
-      expect(screen.queryByText(/^Failed/)).not.toBeInTheDocument();
+      expect(screen.queryByText(/^Last try failed/)).not.toBeInTheDocument();
       expect(screen.queryByRole("button", { name: "Try Again" })).not.toBeInTheDocument();
       expect(screen.queryByRole("button", { name: "Discard" })).not.toBeInTheDocument();
     });

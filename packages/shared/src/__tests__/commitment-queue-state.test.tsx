@@ -420,8 +420,7 @@ describe("useCommitmentQueueState", () => {
   });
 
   // The queue stores a thrown error as its message, and a phone keeps that text across App updates.
-  // Reword the error and a send that may have landed is offered Try Again and Discard: keep reading
-  // this text too.
+  // Reword the error and a send that may have landed is shown as failed: keep reading this text too.
   const STORED_UNANSWERED_SEND = "transaction-confirmation-pending";
 
   it("reads the text the queue stores for a send that was never answered", () => {
