@@ -22,7 +22,7 @@ import {
   selectCommitmentSeat,
 } from "@green-goods/shared/commitment-pooling";
 import { groupCommitmentsForDisplay } from "@green-goods/shared/modules/commitment-pooling/display-groups";
-import { renderWithProviders, screen, within } from "../test-utils";
+import { renderWithProviders, screen, waitFor, within } from "../test-utils";
 
 /** The tab navigates into commitment detail, so it needs a router around it. */
 const render = (ui: ReactElement) => renderWithProviders(<MemoryRouter>{ui}</MemoryRouter>);
@@ -636,6 +636,8 @@ describe("GardenPool", () => {
       // Nothing sends it for them, so nothing may say it will.
       expect(screen.queryByText("Waiting to send")).not.toBeInTheDocument();
       expect(screen.queryByText(/sends when you are connected/i)).not.toBeInTheDocument();
+      // Send Now is already their way to try again, so the row adds no second one.
+      expect(screen.queryByRole("button", { name: "Try Again" })).not.toBeInTheDocument();
 
       await user.click(screen.getByRole("button", { name: "Send Now" }));
       expect(mockRetryAndSend).toHaveBeenCalledWith("job-1");
@@ -686,29 +688,86 @@ describe("GardenPool", () => {
     });
   });
 
-  it("says the last try failed, and what happens next, to a reader the background flush sends for", () => {
-    mockUseQueueState.mockReturnValue({
+  describe("for a reader the background flush sends for (a passkey sign-in), after a try failed", () => {
+    const queued = (row: Record<string, unknown>) => ({
       pendingCommitmentIds: new Set<string>(),
       failedCount: 0,
       failedCommitmentIds: new Set<string>(),
       hasPendingCreate: true,
-      pendingCreates: [
-        creation({ sendFailure: { messageId: "app.errors.blockchain.network.message" } }),
-      ],
+      pendingCreates: [creation(row)],
       isUnavailable: false,
       refresh: vi.fn(),
     });
+    const sendFailure = { messageId: "app.errors.blockchain.network.message" };
 
-    render(<GardenPool pool={pool()} />);
+    it("says the try failed and what happens next, and offers Try Again but no Discard", () => {
+      mockUseQueueState.mockReturnValue(queued({ sendFailure }));
 
-    expect(screen.getByText("Waiting to send")).toBeInTheDocument();
-    // It leads the row's one line, so a phone keeps it; the units follow.
-    expect(
-      document.querySelector("[data-component=PendingCreationRow] .gg-item-row-details")
-    ).toHaveTextContent(/^Last try failed.*only on this phone.*6 hours$/);
-    expect(screen.queryByText(/sends when you are connected/i)).not.toBeInTheDocument();
-    // It is still sent for them, so the row offers no send of its own.
-    expect(screen.queryByRole("button", { name: "Send Now" })).not.toBeInTheDocument();
+      render(<GardenPool pool={pool()} />);
+
+      expect(screen.getByText("Waiting to send")).toBeInTheDocument();
+      // It leads the row's one line, so a phone keeps it beside the act; the units follow.
+      expect(
+        document.querySelector("[data-component=PendingCreationRow] .gg-item-row-details")
+      ).toHaveTextContent(/^Last try failed\. Only on this phone\..*tries again when.*6 hours$/);
+      expect(screen.queryByText(/sends when you are connected/i)).not.toBeInTheDocument();
+      // Send Now belongs to a reader nothing sends for.
+      expect(screen.queryByRole("button", { name: "Send Now" })).not.toBeInTheDocument();
+
+      // The queue calls it discardable, but cannot tell a send that never left from one whose
+      // answer was lost, and Discard would drop the only record of one that may still land.
+      const row = document.querySelector("[data-component=PendingCreationRow]") as HTMLElement;
+      expect(
+        within(row)
+          .getAllByRole("button")
+          .map((button) => button.getAttribute("aria-label"))
+      ).toEqual(["Try Again"]);
+    });
+
+    it("tries once for a tap, stays busy while it runs, and ignores a second tap", async () => {
+      const user = userEvent.setup();
+      let settle: () => void = () => undefined;
+      // The queue forgets the failure as the try starts, so the row reads as waiting meanwhile.
+      mockRetryAndSend.mockImplementation(() => {
+        mockUseQueueState.mockReturnValue(queued({}));
+        return new Promise<void>((resolve) => (settle = resolve));
+      });
+      mockUseQueueState.mockReturnValue(queued({ sendFailure }));
+
+      render(<GardenPool pool={pool()} />);
+      await user.click(screen.getByRole("button", { name: "Try Again" }));
+
+      const tryAgain = screen.getByRole("button", { name: "Try Again" });
+      expect(tryAgain).toHaveAttribute("aria-busy", "true");
+      // It keeps focus while it runs, so a keyboard or screen reader does not lose the row.
+      expect(tryAgain).toHaveFocus();
+      // Dropping it mid-send would lose the only record of what may have just gone out.
+      expect(screen.queryByRole("button", { name: "Discard" })).not.toBeInTheDocument();
+
+      await user.click(tryAgain);
+      expect(mockRetryAndSend).toHaveBeenCalledExactlyOnceWith("job-1");
+
+      // It ended with nothing to say it failed, so the row goes back to plain waiting.
+      settle();
+      await waitFor(() =>
+        expect(screen.queryByRole("button", { name: "Try Again" })).not.toBeInTheDocument()
+      );
+      expect(screen.getByText("Waiting to send")).toBeInTheDocument();
+    });
+
+    it.each([
+      ["has a transaction on record", { discardable: false, hasRecordedSend: true }],
+      ["went out and was never answered", { mayHaveSent: true }],
+    ])("offers neither act on one that %s, since it may still land", (_state, sent) => {
+      mockUseQueueState.mockReturnValue(queued({ sendFailure, ...sent }));
+
+      render(<GardenPool pool={pool()} />);
+
+      expect(screen.getByText("Waiting to send")).toBeInTheDocument();
+      expect(screen.queryByText(/^Last try failed/)).not.toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Try Again" })).not.toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Discard" })).not.toBeInTheDocument();
+    });
   });
 
   // The pool's promises come from the network and this one from the phone, so neither read

@@ -41,10 +41,14 @@ import {
   COMMITMENT_JOB_KINDS,
   commitmentJobPrerequisite,
 } from "../../modules/commitment-pooling/jobs";
+import { TransactionConfirmationPendingError } from "../../modules/transactions/types";
 import type { Job } from "../../types/job-queue";
 import type { Address } from "../../types/domain";
 import { parseContractError } from "../../utils/errors/contract-errors";
 import { classifyTxError } from "../../utils/errors/tx-error-classifier";
+
+/** What the queue stores when a send went out and its receipt could not be read. */
+const CONFIRMATION_PENDING_ERROR = new TransactionConfirmationPendingError().message;
 
 /**
  * Why a queued act's last send did not go, as translated copy a row may show:
@@ -93,6 +97,11 @@ export interface PendingCommitmentCreation {
   groupDueDate?: string;
   /** A recorded send must still be reconciled after the deadline. */
   hasRecordedSend?: boolean;
+  /**
+   * Its last send went out and was never answered, and the queue keeps no transaction for it: it
+   * may still land, so a failed try is not said and no new one is offered.
+   */
+  mayHaveSent?: boolean;
   /** Why its last send failed; absent when none has, and once it is tried again. */
   sendFailure?: FailedSendReason;
   createdAt: number;
@@ -247,6 +256,18 @@ function explainFailedSend(lastError?: string): FailedSendReason | undefined {
 }
 
 /**
+ * Whether a creation went out with no transaction to show for it. A creation keeps its transaction
+ * rather than a send record, and a passkey's names none until its receipt is read. One whose receipt
+ * outlasted the limit waits; one whose receipt could not be read is stored as a failed try.
+ */
+function creationMayHaveSent(job: Job): boolean {
+  return (
+    job.meta?.waitingReason === "awaiting-confirmation" ||
+    job.lastError === CONFIRMATION_PENDING_ERROR
+  );
+}
+
+/**
  * The viewer is passed in rather than resolved here: every caller already knows
  * who is reading, and a second identity source is a second thing that can
  * disagree about it.
@@ -398,6 +419,7 @@ export function useCommitmentQueueState(viewer?: Address | null): CommitmentQueu
           // Creations record submittedTxHash in meta; acts use sendCheckpoint.
           // Discardability also accounts for a broadcast retained in memory.
           hasRecordedSend: !isDiscardableJob(job),
+          mayHaveSent: creationMayHaveSent(job),
           // One that gave up says so in its own words, not as a failed send.
           sendFailure: failed ? undefined : explainFailedSend(job.lastError),
           createdAt: job.createdAt,

@@ -37,13 +37,19 @@ interface RowCopy {
    * before they try again.
    */
   blocked?: boolean;
-  /** The act the row offers besides Discard; none while a background flush will send it. */
+  /** The act the row offers besides Discard; none on one that only waits for its first send. */
   actId: string | null;
   /** Nothing can send it as it stands, so Discard is offered without a send. */
   offersDiscard?: boolean;
+  /**
+   * The queue cannot prove a failed try never went out, so the row never offers to drop the only
+   * record of a promise that may still land. Trying again is safe: it looks for it on chain first.
+   */
+  withholdsDiscard?: boolean;
 }
 
 const SEND_NOW = "app.commitment.queue.sendNow";
+const TRY_AGAIN = "app.pool.queued.retry";
 
 /** What a promise the queue refused says first: why the chain can no longer keep it. */
 const REFUSAL_NOTE_IDS: Record<NonNullable<PendingCommitmentCreation["refusal"]>, string> = {
@@ -56,7 +62,11 @@ const REFUSAL_NOTE_IDS: Record<NonNullable<PendingCommitmentCreation["refusal"]>
  * own tap: a send on record may have landed, so it is only checked again, and
  * a creation that never went waits for their Send Now.
  */
-function rowCopy(creation: PendingCommitmentCreation, sendsFromTap: boolean): RowCopy {
+function rowCopy(
+  creation: PendingCommitmentCreation,
+  sendsFromTap: boolean,
+  isBusy: boolean
+): RowCopy {
   if (creation.refusal) {
     return {
       pending: "sendFailed",
@@ -80,7 +90,7 @@ function rowCopy(creation: PendingCommitmentCreation, sendsFromTap: boolean): Ro
       pending: "sendFailed",
       noteId: "app.pool.queued.failedNote",
       blocked: true,
-      actId: "app.pool.queued.retry",
+      actId: TRY_AGAIN,
     };
   }
   if (sendsFromTap && creation.hasRecordedSend) {
@@ -111,15 +121,25 @@ function rowCopy(creation: PendingCommitmentCreation, sendsFromTap: boolean): Ro
       actId: SEND_NOW,
     };
   }
-  if (creation.sendFailure && !creation.hasRecordedSend) {
+  // One that may have gone out is only waited for: a new try is for a send that never left.
+  const neverWent = !creation.hasRecordedSend && !creation.mayHaveSent;
+  if (creation.sendFailure && neverWent) {
     return {
       chipId: "app.pool.queued.waiting",
       noteId: "app.pool.queued.retryingNote",
       blocked: true,
-      actId: null,
+      actId: TRY_AGAIN,
+      withholdsDiscard: true,
     };
   }
-  return { chipId: "app.pool.queued.waiting", noteId: "app.pool.queued.waitingNote", actId: null };
+  return {
+    chipId: "app.pool.queued.waiting",
+    noteId: "app.pool.queued.waitingNote",
+    // The queue forgets the failure as a new try starts. The tapped button stays, busy, until
+    // that try ends.
+    actId: isBusy && neverWent ? TRY_AGAIN : null,
+    withholdsDiscard: true,
+  };
 }
 
 /**
@@ -135,10 +155,11 @@ function rowCopy(creation: PendingCommitmentCreation, sendsFromTap: boolean): Ro
  * in view. The two ways out sit in the row's right slot, the send rightmost. Three casts:
  * waiting to send, waiting for the member's garden hat (which spends no retries), and given
  * up, where retry and discard are the member's explicit choice and nothing is ever dropped
- * silently. One whose last try failed still waits, and says so, since it is on this phone
- * alone until a later try lands. One the queue refused, because an action it names closed or
- * its season ended before it was sent, says which and offers only Discard: trying again
- * cannot help.
+ * silently. One whose last try failed still waits, and says so. The flush tries again only when
+ * the app opens or reconnects, so that one offers Try Again for the member to use now, and no
+ * Discard: a try whose answer was lost reads the same, and its promise may still land. One the
+ * queue refused, because an action it names closed or its season ended before it was sent, says
+ * which and offers only Discard: trying again cannot help.
  *
  * A reader who sends from their own tap has no background flush, so for them a creation
  * that has not gone reads as not sent, with Send Now and Discard, and one whose send is on
@@ -159,29 +180,32 @@ export function PendingCreationRow({
       ? formatCommitmentUnits(intl, creation.targetUnits, creation.unitLabel)
       : null;
   const primary = creation.title ?? units ?? formatMessage({ id: "app.commitments.row.untitled" });
-  const copy = rowCopy(creation, sendsFromTap);
+  const copy = rowCopy(creation, sendsFromTap, isBusy);
   // The line keeps its words whole on hover; on a narrow row the end gives way first.
   const note = formatMessage({ id: copy.noteId }, copy.noteValues);
   // A creation whose transaction was already sent keeps its record: retry can still find
   // the commitment, while throwing it away would file a second one. Only the safe case is
   // offered a way to delete, and only where the row offers an act at all.
-  const showActs = Boolean(copy.actId) || Boolean(copy.offersDiscard);
-  const discard =
-    showActs && creation.discardable ? (
-      <IconButton
-        onClick={() => onDiscard(creation.jobId)}
-        disabled={isBusy}
-        aria-label={formatMessage({ id: "app.pool.queued.discard" })}
-        title={formatMessage({ id: "app.pool.queued.discard" })}
-        icon={<RiDeleteBinLine aria-hidden="true" />}
-      />
-    ) : null;
+  const showsDiscard =
+    creation.discardable &&
+    !copy.withholdsDiscard &&
+    (Boolean(copy.actId) || Boolean(copy.offersDiscard));
+  const discard = showsDiscard ? (
+    <IconButton
+      onClick={() => onDiscard(creation.jobId)}
+      disabled={isBusy}
+      aria-label={formatMessage({ id: "app.pool.queued.discard" })}
+      title={formatMessage({ id: "app.pool.queued.discard" })}
+      icon={<RiDeleteBinLine aria-hidden="true" />}
+    />
+  ) : null;
   const send =
     copy.actId && !discardOnly ? (
       <IconButton
         emphasis="primary"
         onClick={() => onRetry(creation.jobId)}
         disabled={isBusy}
+        loading={isBusy && copy.actId === TRY_AGAIN}
         aria-label={formatMessage({ id: copy.actId })}
         title={formatMessage({ id: copy.actId })}
         icon={
