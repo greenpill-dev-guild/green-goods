@@ -217,6 +217,15 @@ describe("analytics kept local", () => {
     expect(KEPT_LOCAL.test("https://api.coinbase.com/rpc/v2/")).toBe(false);
     expect(KEPT_LOCAL.test("https://hub.greengoods.app/")).toBe(false);
   });
+
+  it("answers Cloudflare's page-speed beacon on our hosts, and no other path or host", () => {
+    expect(KEPT_LOCAL.test("https://beta.greengoods.app/cdn-cgi/rum?")).toBe(true);
+    expect(KEPT_LOCAL.test("https://docs.greengoods.app/cdn-cgi/rum")).toBe(true);
+    expect(KEPT_LOCAL.test("https://beta.greengoods.app/cdn-cgi/rum/other")).toBe(false);
+    expect(KEPT_LOCAL.test("https://beta.greengoods.app/api/works")).toBe(false);
+    expect(KEPT_LOCAL.test("https://example.com/cdn-cgi/rum")).toBe(false);
+    expect(KEPT_LOCAL.test("https://greengoods.app.example.com/cdn-cgi/rum")).toBe(false);
+  });
 });
 
 describe("settings origins", () => {

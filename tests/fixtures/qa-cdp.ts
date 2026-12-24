@@ -172,9 +172,13 @@ export function pickAppWindow<T>(
  * build from before that change, or a wallet SDK with its own error reporting, as Openfort's has.
  * Such a report is an envelope the request guard cannot read as one JSON document, so it would
  * count as a write and fail the case. It is answered here instead.
+ *
+ * Cloudflare, which serves greengoods.app and its subdomains, adds its own page-speed beacon to the
+ * pages it returns. The beacon posts to the page's own host at /cdn-cgi/rum, so only that exact path
+ * on our hosts is answered here; every other request to those hosts still meets the guard.
  */
 export const KEPT_LOCAL =
-  /^https:\/\/([a-z0-9-]+\.)*(posthog\.com|sentry\.io|cca-lite\.coinbase\.com|pulse\.walletconnect\.org)\//i;
+  /^https:\/\/(([a-z0-9-]+\.)*(posthog\.com|sentry\.io|cca-lite\.coinbase\.com|pulse\.walletconnect\.org)\/|([a-z0-9-]+\.)*greengoods\.app\/cdn-cgi\/rum(\?|$))/i;
 
 /**
  * JSON-RPC methods that sign or send, lower case. The QA wallet refuses each of them; the request

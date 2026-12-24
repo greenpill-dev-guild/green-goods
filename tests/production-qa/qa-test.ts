@@ -684,29 +684,27 @@ export async function signInApp(app: Page): Promise<void> {
   await skipTermsNotice(app);
 }
 
-/** Both the App and the Hub offer the announced QA wallet in the Green Goods picker. */
-async function chooseAnnouncedWallet(hub: Page): Promise<void> {
-  const chooser = hub.getByRole("dialog").filter({ hasText: /connect wallet/i });
-  // By its visible label: the tile's icon repeats the wallet's name as alt text, so the button's
-  // accessible name is the name twice.
-  const qaWallet = chooser
-    .getByRole("button")
-    .filter({ hasText: new RegExp(`^\\s*${QA_WALLET_NAME}\\s*$`) });
-  const named = chooser.getByRole("button", { name: /rabby|rainbow|metamask|coinbase/i });
-  await expect(qaWallet.or(named).first(), "the Green Goods wallet chooser").toBeVisible({
-    timeout: 30_000,
+/** Reown's wallet modal, which the App and the Hub open for a wallet sign-in. */
+export function walletModal(page: Page): Locator {
+  return page.getByRole("alertdialog").filter({ hasText: /connect wallet/i });
+}
+
+/** Picks the announced QA wallet in Reown's modal, on the App and the Hub alike. */
+async function chooseAnnouncedWallet(page: Page): Promise<void> {
+  const tiles = walletModal(page).getByRole("button", {
+    name: /walletconnect|rabby|metamask|rainbow|coinbase/i,
   });
-  // The named tiles can draw a moment before an announced wallet's, so give the QA tile its own wait.
+  const qaWallet = walletModal(page).getByRole("button", { name: QA_WALLET_NAME });
+  await expect(qaWallet.or(tiles).first(), "the wallet modal").toBeVisible({ timeout: 30_000 });
+  // The modal draws its own list before it matches an announced wallet, so give the QA wallet its own wait.
   const listed = await qaWallet
-    .waitFor({ state: "visible", timeout: 5_000 })
+    .waitFor({ state: "visible", timeout: 10_000 })
     .then(() => true)
     .catch(() => false);
   if (!listed) {
-    const offered = (await chooser.getByRole("button").allInnerTexts())
-      .map((text) => text.trim())
-      .filter(Boolean);
+    const offered = (await tiles.allInnerTexts()).map((text) => text.trim()).filter(Boolean);
     throw new Error(
-      `The Green Goods wallet chooser does not offer the browser's wallet (${QA_WALLET_NAME}, announced over EIP-6963); it offers ${offered.join(", ")}`
+      `The wallet modal does not offer the browser's wallet (${QA_WALLET_NAME}, announced over EIP-6963); it offers ${offered.join(", ")}`
     );
   }
   await qaWallet.click();

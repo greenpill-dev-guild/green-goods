@@ -24,7 +24,12 @@ import { SEND_METHODS } from "./qa-cdp";
 import { originOf, type QaSigner, SendRefused, type SendRequest } from "./qa-signer";
 
 export const QA_WALLET_NAME = "Green Goods QA";
-export const QA_WALLET_RDNS = "app.greengoods.qa-wallet";
+/**
+ * Rabby's EIP-6963 id. The App and the Hub offer only the wallets their Reown modal supports
+ * (packages/shared/src/config/reown.ts), and Reown hides an announced wallet with any other id. The
+ * wallet keeps its own name, so a run still tells it from the modal's Rabby entry.
+ */
+export const QA_WALLET_RDNS = "io.rabby";
 
 /** Wallet changes a read-only run never makes: they would change the browser's wallet state. */
 const WALLET_CHANGES = ["wallet_addethereumchain", "wallet_watchasset", "wallet_grantpermissions"];

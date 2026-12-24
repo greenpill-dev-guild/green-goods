@@ -1,5 +1,5 @@
 import { QA_WALLET_RDNS } from "../fixtures/qa-wallet";
-import { expect, signInApp, skipTermsWhenAsked, test } from "./qa-test";
+import { expect, signInApp, skipTermsWhenAsked, test, walletModal } from "./qa-test";
 
 test.use({ identity: "gardener" });
 
@@ -80,11 +80,12 @@ test.describe("Wallet chooser cancellation", () => {
     await expect(login.or(otherWays).first()).toBeVisible();
     if (!(await login.isVisible())) await otherWays.click();
     await login.click();
-    const chooser = app.getByRole("dialog").filter({ hasText: /connect wallet/i });
+    const chooser = walletModal(app);
     await expect(chooser.getByRole("button", { name: /rabby/i })).toBeVisible({
       timeout: 30000,
     });
-    await chooser.getByRole("button", { name: /close/i }).click();
+    // Reown's close button has no accessible name.
+    await app.getByTestId("w3m-header-close").click();
     await expect(chooser).toBeHidden();
     await expect(app.getByTestId("authenticated-nav")).toHaveCount(0);
     await expect(login).toBeEnabled();
