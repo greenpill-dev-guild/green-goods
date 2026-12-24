@@ -158,9 +158,10 @@ test.describe("Review Work, walked as the steward", () => {
     // The garden's Work tab lists the same work; open Pending submissions until one is not your own.
     if (!profile.gardenAddress) blocked("Needs the designated QA garden.");
     const gardenPage = new URL(`/home/${profile.gardenAddress}`, app.url()).href;
+    // Home stays mounted, hidden, behind the garden page, and it has Work cards too.
     const pending = app
       .locator('[data-component="WorkCard"]')
-      .filter({ has: app.getByText("Pending", { exact: true }) });
+      .filter({ has: app.getByText("Pending", { exact: true }), visible: true });
     const bar = app.getByTestId("work-approval-action-bar");
     const ownWork = app.getByText(/^(Independent review required|Needs another steward)$/);
     let opened = false;
