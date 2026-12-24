@@ -287,7 +287,14 @@ function getGardenVaultSummary(
 
 function FundPageContent() {
   const { formatMessage } = useIntl();
-  const { data: gardens = [], isLoading, isError, refetch } = usePublicGardens();
+  const {
+    data: gardens = [],
+    isLoading,
+    isError,
+    refetch,
+  } = usePublicGardens(undefined, {
+    includeEditorialListings: true,
+  });
   const vaultSummary = usePublicVaultCatalogSummary();
   // A cold Vault read that failed: rows say so rather than look like Gardens without Vaults.
   const vaultsUnavailable = vaultSummary.isError && !vaultSummary.hasVaults;
@@ -529,9 +536,8 @@ function FundPageContent() {
               <div className="mt-12 max-w-md">
                 <p className="font-serif text-xl italic text-text-soft-400">
                   {formatMessage({
-                    id: "public.fund.empty",
-                    defaultMessage:
-                      "Gardens will appear here after their first approved submission.",
+                    id: "public.gardens.empty",
+                    defaultMessage: "Gardens will appear here as they come online.",
                   })}
                 </p>
                 <div className="mt-6 flex flex-wrap gap-x-6 gap-y-3">
