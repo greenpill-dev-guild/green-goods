@@ -12,6 +12,7 @@ import { resolve } from "node:path";
 import { useIntl } from "react-intl";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { buildBootHeroCopy } from "../../vite/boot-hero-copy";
+import { createPwaManifestBranding } from "../config/pwaManifest";
 
 const INDEX_HTML = readFileSync(resolve(process.cwd(), "index.html"), "utf8");
 const CATALOGUES = { en, es, pt } as Record<"en" | "es" | "pt", Record<string, string>>;
@@ -70,7 +71,13 @@ function runPresentationDetector({
   displayMode,
   navigator: navigatorOverrides = {},
   theme,
-}: DetectOptions): { dataset: DOMStringMap; faceMedia: string; fontPreloads: string[] } {
+}: DetectOptions): {
+  dataset: DOMStringMap;
+  faceMedia: string;
+  fontPreloads: string[];
+  imagePreloads: string[];
+  head: HTMLHeadElement;
+} {
   const dataset: DOMStringMap = theme ? { theme } : {};
   const face = { media: INSTALLED_FACE_MEDIA };
   const navigator = {
@@ -107,7 +114,10 @@ function runPresentationDetector({
   const fontPreloads = [
     ...documentLike.head.querySelectorAll<HTMLLinkElement>('link[rel="preload"][as="font"]'),
   ].map((link) => link.getAttribute("href")!);
-  return { dataset, faceMedia: face.media, fontPreloads };
+  const imagePreloads = [
+    ...documentLike.head.querySelectorAll<HTMLLinkElement>('link[rel="preload"][as="image"]'),
+  ].map((link) => link.getAttribute("href")!);
+  return { dataset, faceMedia: face.media, fontPreloads, imagePreloads, head: documentLike.head };
 }
 
 function detectBootDataset(options: DetectOptions): DOMStringMap {
@@ -351,7 +361,7 @@ describe("presentation-specific boot fallback", () => {
     expect(INDEX_HTML.match(/<body>/g)).toHaveLength(1);
     expect(INDEX_HTML.match(/<\/body>/g)).toHaveLength(1);
     expect(INDEX_HTML).toContain('class="boot-editorial-logo"');
-    expect(INDEX_HTML).toContain('src="%BASE_URL%icon.png"');
+    expect(INDEX_HTML).toContain('data-src="%BASE_URL%icon.png"');
   });
 
   beforeEach(() => {
@@ -654,6 +664,110 @@ describe("presentation-specific boot fallback", () => {
     expect(pwa.querySelector("img")).toHaveAttribute("src", "%BASE_URL%icon.png");
     // The scaffold sign-in uses, slot for slot: the logo, the line, the action and the note.
     expect(slots).toEqual(["logo", "message", "action", "note"]);
+  });
+
+  it("does not request the App's boot logo in Website mode", () => {
+    // Static HTML holds data-src with no src or preload, so the parser never fetches icon.png.
+    expect(INDEX_HTML).not.toMatch(/<link[^>]+rel=["']preload["'][^>]+icon\.png/);
+    document.body.innerHTML = bootMarkup();
+    const staticLogo = document.querySelector("#boot-fallback-pwa img");
+    expect(staticLogo).toHaveAttribute("data-src", "%BASE_URL%icon.png");
+    expect(staticLogo).not.toHaveAttribute("src");
+
+    // Head detection adds no icon.png preload on Website routes, including standalone public URLs.
+    const websiteCases: DetectOptions[] = [
+      { href: "https://www.greengoods.app/" },
+      { href: "https://www.greengoods.app/gardens" },
+      { href: "https://www.greengoods.app/gardens", displayMode: "standalone" },
+      { href: "http://localhost:3001/?presentation=website", displayMode: "standalone" },
+    ];
+    for (const options of websiteCases) {
+      const detected = runPresentationDetector(options);
+      expect(detected.dataset.bootPresentation).toBe("website");
+      expect(detected.imagePreloads).not.toContain("%BASE_URL%icon.png");
+    }
+
+    // Running the boot controller in Website mode never hydrates src, including in recovery.
+    const { pwa } = runController("website", {
+      heroCopy: buildBootHeroCopy(CATALOGUES, false),
+      bootPath: "/",
+    });
+    const logo = pwa.querySelector("img");
+    expect(logo).toHaveAttribute("data-src", "%BASE_URL%icon.png");
+    expect(logo).not.toHaveAttribute("src");
+
+    vi.advanceTimersByTime(4500);
+    expect(logo).not.toHaveAttribute("src");
+    expect(document.querySelector('img[src*="icon.png"]')).toBeNull();
+  });
+
+  it("preloads the App's boot logo and sets src in App mode", () => {
+    const appCases: DetectOptions[] = [
+      { href: "https://www.greengoods.app/home", displayMode: "standalone" },
+      { href: "https://www.greengoods.app/home", displayMode: "window-controls-overlay" },
+      { href: "https://www.greengoods.app/home", displayMode: "fullscreen" },
+      { href: "https://www.greengoods.app/home", navigator: { standalone: true } },
+      { href: "http://localhost:3001/home?presentation=pwa" },
+    ];
+    for (const options of appCases) {
+      const detected = runPresentationDetector(options);
+      expect(detected.dataset.bootPresentation).toBe("pwa");
+      expect(detected.imagePreloads).toEqual(["%BASE_URL%icon.png"]);
+      const preload = detected.head.querySelector<HTMLLinkElement>(
+        'link[rel="preload"][as="image"]'
+      );
+      expect(preload).toHaveAttribute("href", "%BASE_URL%icon.png");
+      // No crossorigin attribute so the preload matches <img src> without a second fetch.
+      expect(preload).not.toHaveAttribute("crossorigin");
+    }
+
+    const { pwa } = runController("pwa");
+    expect(pwa.querySelector("img")).toHaveAttribute("src", "%BASE_URL%icon.png");
+  });
+
+  it("still shows the boot logo on an installed offline reload in App mode", async () => {
+    // The installed worker precaches icon.png so an offline reload serves the logo locally.
+    expect(createPwaManifestBranding("production").includeAssets).toContain("icon.png");
+
+    const detected = runPresentationDetector({
+      href: "https://www.greengoods.app/home/",
+      displayMode: "standalone",
+      navigator: { onLine: false },
+    });
+    expect(detected.dataset.bootPresentation).toBe("pwa");
+    expect(detected.imagePreloads).toEqual(["%BASE_URL%icon.png"]);
+
+    const { registration } = createRegistration();
+    const { serviceWorker } = createServiceWorkerContainer(registration);
+    const { windowLike } = createBootWindow();
+    windowLike.location.href = "https://www.greengoods.app/home/";
+
+    const { fallback, pwa, pwaMessage, pwaReload } = runController(
+      detected.dataset.bootPresentation as "pwa",
+      {
+        navigator: { language: "en", onLine: false, serviceWorker },
+        window: windowLike,
+      }
+    );
+    const logo = pwa.querySelector("img");
+
+    // Immediately hydrated and unhidden on reload, then revealed once the viewport settles.
+    expect(fallback).not.toHaveAttribute("hidden");
+    expect(pwa).not.toHaveAttribute("hidden");
+    expect(logo).toHaveAttribute("src", "%BASE_URL%icon.png");
+
+    vi.advanceTimersByTime(150);
+    expect(pwa).toHaveAttribute("data-revealed");
+    expect(logo).toHaveAttribute("src", "%BASE_URL%icon.png");
+
+    // Even if the offline reload stalls into recovery, the logo stays shown.
+    vi.advanceTimersByTime(4350);
+    pwaReload.click();
+    await vi.waitFor(() => expect(fallback).toHaveAttribute("data-state", "stalled"));
+    expect(pwaMessage).toHaveTextContent("You’re offline.");
+    expect(pwa).not.toHaveAttribute("hidden");
+    expect(pwa).toHaveAttribute("data-revealed");
+    expect(logo).toHaveAttribute("src", "%BASE_URL%icon.png");
   });
 
   it("themes the PWA loader from the app canvas and keeps its color off the document", () => {
