@@ -272,6 +272,7 @@ function testQueryClient(): QueryClient {
     defaultOptions: {
       queries: {
         retry: false,
+        retryDelay: 0,
         gcTime: Number.POSITIVE_INFINITY,
         refetchOnMount: false,
         refetchOnReconnect: false,
