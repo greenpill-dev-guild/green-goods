@@ -64,7 +64,7 @@ export type JsonRpcPayload = {
   params?: unknown[];
 };
 
-export function encodeAddressResult(address: string) {
+function encodeAddressResult(address: string) {
   return `0x${address.replace(/^0x/, "").padStart(64, "0")}`;
 }
 

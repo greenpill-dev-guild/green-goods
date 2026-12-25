@@ -1,45 +1,25 @@
 export {
   EditorialDivider,
-  type EditorialDividerProps,
   type EditorialDomain,
   EditorialDomainChip,
-  type EditorialDomainChipProps,
   EditorialGhostButton,
-  type EditorialGhostButtonProps,
   EditorialGhostLink,
-  type EditorialGhostLinkProps,
   EditorialHeading,
-  type EditorialHeadingProps,
-  type EditorialHeadingSize,
   EditorialKicker,
-  type EditorialKickerProps,
   EditorialLede,
-  type EditorialLedeProps,
   EditorialLinkArrow,
-  type EditorialLinkArrowProps,
   type EditorialMetaItem,
   EditorialMetaRow,
-  type EditorialMetaRowProps,
   EditorialNumeral,
-  type EditorialNumeralProps,
   EditorialPrimaryButton,
-  type EditorialPrimaryButtonProps,
   EditorialPrimaryLink,
-  type EditorialPrimaryLinkProps,
   EditorialTermTooltip,
-  type EditorialTermTooltipProps,
   EditorialTitleAccent,
-  type EditorialTitleAccentProps,
 } from "./EditorialAtoms";
-export {
-  EditorialReadDeeper,
-  type EditorialReadDeeperProps,
-  type ReadDeeperLink,
-} from "./EditorialReadDeeper";
+export { EditorialReadDeeper } from "./EditorialReadDeeper";
 export {
   EditorialSelect,
   type EditorialSelectOption,
-  type EditorialSelectProps,
 } from "./EditorialSelect";
 export {
   EDITORIAL_COOKIE_JAR_CARD_FRAME,
@@ -48,12 +28,10 @@ export {
   EditorialListRowSkeleton,
   EditorialMediaCardSkeleton,
   EditorialSkeleton,
-  type EditorialSkeletonProps,
   EditorialStatSkeleton,
   EditorialVaultAssetCardSkeleton,
 } from "./EditorialSkeleton";
 export {
   EditorialTitleLine,
-  type EditorialTitleLineProps,
   editorialTitleTags,
 } from "./EditorialTitle";

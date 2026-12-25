@@ -48,7 +48,7 @@ export interface SeedTraySendResult {
  * wallet, confirming on the chain, or how it ended: created, queued to send
  * later (its row stays on the pool tab), or not sent.
  */
-export type SeedRowStatus =
+type SeedRowStatus =
   | "waiting"
   | "preparing"
   | "wallet"

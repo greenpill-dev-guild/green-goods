@@ -6,7 +6,7 @@ import ExcelJS from "exceljs";
  * cells keep their cached result but are marked, and totals are computed here from literal
  * numbers only, so a cached or model-reported total never becomes a report value by itself.
  */
-export interface TableCell {
+interface TableCell {
   sheet: string;
   ref: string;
   row: number;

@@ -114,7 +114,7 @@ export {
   OCTANT_MODULE_ABI,
   OCTANT_VAULT_ABI,
   YIELD_RESOLVER_ABI,
-} from "./blockchain/abis";
+} from "./blockchain/abis/index";
 // ============================================================================
 // ADDRESS
 // ============================================================================

@@ -17,7 +17,7 @@ import { useIntl } from "react-intl";
 // instead.
 // ----------------------------------------------------------------------------
 
-export interface FabButtonProps {
+interface FabButtonProps {
   config: FabConfig;
   mobileFloating?: boolean;
 }

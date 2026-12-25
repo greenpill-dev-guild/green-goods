@@ -579,23 +579,31 @@ describe("GardenPool", () => {
     expect(mockDiscardJob).toHaveBeenCalledWith("job-1");
   });
 
-  it("withholds discard from a creation whose transaction was already sent", async () => {
+  it.each([
+    ["gave up on", "OPEN"],
+    // No one can take it now, yet it may have landed before the pool closed.
+    ["holds in a closed pool", "CLOSED"],
+  ] as const)("only checks again on a sent creation the queue %s, and never says it did not send", async (_case, state) => {
     // The record is the only local trace of a broadcast commitment. Deleting it
-    // would file a second one, so only Try again is offered.
+    // would file a second one, so it can only be looked for.
+    const user = userEvent.setup();
     mockUseQueueState.mockReturnValue({
       pendingCommitmentIds: new Set<string>(),
       failedCount: 1,
       failedCommitmentIds: new Set<string>(),
       hasPendingCreate: false,
-      pendingCreates: [creation({ failed: true, discardable: false })],
+      pendingCreates: [creation({ failed: true, discardable: false, hasRecordedSend: true })],
       isUnavailable: false,
       refresh: vi.fn(),
     });
 
-    render(<GardenPool pool={pool()} />);
+    render(<GardenPool pool={pool({ state })} />);
 
-    expect(screen.getByRole("button", { name: "Try Again" })).toBeInTheDocument();
+    expect(screen.getByText("May already be sent")).toBeInTheDocument();
+    expect(screen.queryByText("Didn't send")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Discard" })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Check Again" }));
+    expect(mockRetryAndSend).toHaveBeenCalledWith("job-1");
   });
 
   describe("for a reader who sends from their own tap (a wallet sign-in)", () => {
@@ -700,8 +708,17 @@ describe("GardenPool", () => {
     });
     const sendFailure = { messageId: "app.errors.blockchain.network.message" };
 
-    it("says the try failed and what happens next, and offers Try Again but no Discard", () => {
-      mockUseQueueState.mockReturnValue(queued({ sendFailure }));
+    it.each([
+      ["with Discard", {}, ["Discard", "Try Again"]],
+      // The queue calls it discardable, but cannot tell a send that never left from one whose
+      // answer was lost, and Discard would drop the only record of one that may still land.
+      [
+        "alone on one queued before sends were recorded",
+        { mayHaveUnrecordedSend: true },
+        ["Try Again"],
+      ],
+    ])("says the try failed and what happens next, and offers Try Again %s", (_case, sent, acts) => {
+      mockUseQueueState.mockReturnValue(queued({ sendFailure, ...sent }));
 
       render(<GardenPool pool={pool()} />);
 
@@ -714,14 +731,12 @@ describe("GardenPool", () => {
       // Send Now belongs to a reader nothing sends for.
       expect(screen.queryByRole("button", { name: "Send Now" })).not.toBeInTheDocument();
 
-      // The queue calls it discardable, but cannot tell a send that never left from one whose
-      // answer was lost, and Discard would drop the only record of one that may still land.
       const row = document.querySelector("[data-component=PendingCreationRow]") as HTMLElement;
       expect(
         within(row)
           .getAllByRole("button")
           .map((button) => button.getAttribute("aria-label"))
-      ).toEqual(["Try Again"]);
+      ).toEqual(acts);
     });
 
     it("tries once for a tap, stays busy while it runs, and ignores a second tap", async () => {
@@ -755,16 +770,16 @@ describe("GardenPool", () => {
       expect(screen.getByText("Waiting to send")).toBeInTheDocument();
     });
 
-    it.each([
-      ["has a transaction on record", { discardable: false, hasRecordedSend: true }],
-      ["went out and was never answered", { mayHaveSent: true }],
-    ])("offers neither act on one that %s, since it may still land", (_state, sent) => {
-      mockUseQueueState.mockReturnValue(queued({ sendFailure, ...sent }));
+    it("only checks again on one that may have gone, whatever an earlier try said", () => {
+      mockUseQueueState.mockReturnValue(
+        queued({ sendFailure, discardable: false, hasRecordedSend: true })
+      );
 
       render(<GardenPool pool={pool()} />);
 
-      expect(screen.getByText("Waiting to send")).toBeInTheDocument();
+      expect(screen.getByText("May already be sent")).toBeInTheDocument();
       expect(screen.queryByText(/^Last try failed/)).not.toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Check Again" })).toBeInTheDocument();
       expect(screen.queryByRole("button", { name: "Try Again" })).not.toBeInTheDocument();
       expect(screen.queryByRole("button", { name: "Discard" })).not.toBeInTheDocument();
     });

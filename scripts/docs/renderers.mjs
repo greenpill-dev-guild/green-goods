@@ -731,6 +731,8 @@ function skillFrontmatterDescription(root, source) {
 
 // The labeled README paragraphs a catalog entry shows, in reading order.
 const SKILL_README_FIELDS = ["When to use it", "What you get", "How to invoke"];
+// Anchors a renamed skill was published under, kept so saved links still reach its section.
+const SKILL_LEGACY_ANCHORS = { "ship-change": ["ship"] };
 
 /** A skill README's lead paragraph is its purpose; `**Label:** text` paragraphs are its fields. */
 function readSkillReadme(root, source) {
@@ -780,6 +782,7 @@ export function renderSkills({ root, sources, digest }) {
   }
   body += "\n";
   for (const skill of skills) {
+    for (const id of SKILL_LEGACY_ANCHORS[skill.name] ?? []) body += `<a id="${id}"></a>\n\n`;
     body += `## ${skill.name} {#${skill.name}}\n\n${skill.purpose}\n\n`;
     const fieldLines = SKILL_README_FIELDS.filter((label) => skill.fields[label]).map((label) => `- **${label}:** ${skill.fields[label]}`);
     if (fieldLines.length) body += `${fieldLines.join("\n")}\n\n`;

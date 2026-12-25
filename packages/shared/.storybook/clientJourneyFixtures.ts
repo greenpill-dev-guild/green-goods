@@ -150,7 +150,7 @@ export const SEED_SWAP = cycle({
   commitmentsFulfilled: 0n,
   commitmentsDue: 2n,
 });
-export const SUMMER_2026 = cycle({
+const SUMMER_2026 = cycle({
   id: "42161-2",
   cycleId: 2n,
   state: "RECONCILED",

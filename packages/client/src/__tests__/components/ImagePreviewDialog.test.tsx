@@ -17,7 +17,7 @@ vi.mock("@/components/Display", () => ({
   ),
 }));
 
-import { ImagePreviewDialog } from "../../components/Display/ImagePreviewDialog";
+import { ImagePreviewDialog } from "@green-goods/shared/components/Dialog/ImagePreviewDialog";
 
 const IMAGES = [
   "https://via.placeholder.co/300x300?text=1",

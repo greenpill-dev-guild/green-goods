@@ -1,4 +1,4 @@
-export type PlaywrightApp = "admin" | "client";
+type PlaywrightApp = "admin" | "client";
 
 /**
  * Where the passkey project runs the Agent's loopback reporting driver, beside the Client that

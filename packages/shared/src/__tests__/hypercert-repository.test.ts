@@ -30,7 +30,6 @@ function repository(overrides: Partial<HypercertRepositoryDependencies> = {}) {
       getHypercertClaims: vi.fn().mockResolvedValue([]),
     },
     eas: {
-      getApprovedAttestations: vi.fn().mockResolvedValue([]),
       getAttestationsByUIDs: vi.fn().mockResolvedValue([]),
     },
     documents: { readJson: vi.fn() },
@@ -102,7 +101,6 @@ describe("HypercertRepository", () => {
     const getAttestationsByUIDs = vi.fn().mockResolvedValue([]);
     const { repository: subject } = repository({
       eas: {
-        getApprovedAttestations: vi.fn().mockResolvedValue([]),
         getAttestationsByUIDs,
       },
     });

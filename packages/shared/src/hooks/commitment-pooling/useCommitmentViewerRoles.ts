@@ -77,7 +77,7 @@ function membershipIn(
   return chain.isLoading || chain.isError || !gardensKnown ? null : false;
 }
 
-export interface ClaimGardenOption {
+interface ClaimGardenOption {
   address: Address;
   name: string;
 }
