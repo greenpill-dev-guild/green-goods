@@ -906,6 +906,49 @@ describe("presentation-specific boot fallback", () => {
     vi.advanceTimersByTime(200);
 
     expect(fallback).toHaveAttribute("hidden");
+    expect(fallback).not.toHaveAttribute("data-leaving");
+    expect(fallback).not.toHaveAttribute("aria-hidden");
+  });
+
+  it("keeps the drawn website hero laid out for 2000ms after hand-over", () => {
+    const { fallback, markReactMounted } = runController("website", {
+      heroCopy: buildBootHeroCopy(CATALOGUES, false),
+      bootPath: "/",
+    });
+    document.getElementById("root")?.append(document.createElement("main"));
+
+    markReactMounted?.();
+
+    expect(fallback).toHaveAttribute("data-presentation", "website");
+    expect(fallback).toHaveAttribute("data-state", "cleared");
+    expect(fallback).toHaveAttribute("data-leaving");
+    expect(fallback).toHaveAttribute("aria-hidden", "true");
+    expect(fallback).not.toHaveAttribute("hidden");
+    expect(inlineStyle("boot-fallback-styles")).toMatch(
+      /#boot-fallback\[data-presentation="website"\]\[data-leaving\]\s*{\s*visibility:\s*hidden;\s*}/
+    );
+
+    vi.advanceTimersByTime(1999);
+    expect(fallback).not.toHaveAttribute("hidden");
+    vi.advanceTimersByTime(1);
+    expect(fallback).toHaveAttribute("hidden");
+  });
+
+  it("does not hide the website fallback after 2000ms when state is no longer cleared", () => {
+    const { fallback, markReactMounted } = runController("website", {
+      heroCopy: buildBootHeroCopy(CATALOGUES, false),
+      bootPath: "/",
+    });
+    document.getElementById("root")?.append(document.createElement("main"));
+
+    markReactMounted?.();
+    expect(fallback).toHaveAttribute("data-state", "cleared");
+    expect(fallback).not.toHaveAttribute("hidden");
+
+    fallback.dataset.state = "loading";
+    vi.advanceTimersByTime(2000);
+
+    expect(fallback).not.toHaveAttribute("hidden");
   });
 
   it("keeps one PWA surface through React mount until app readiness", () => {
