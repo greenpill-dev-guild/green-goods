@@ -100,14 +100,7 @@
       "packages/contracts/script/settlement/dual-chain-courier.ts": ["decodeTuple"],
       "packages/shared/src/components/TranslationBadge.tsx": ["UnsupportedTranslationNotice"],
       "packages/shared/src/modules/work/wallet-submission/index.ts": ["WorkSubmissionError"],
-      "tests/fixtures/anvil-fork.ts": [
-        "ANVIL_TIMEOUTS",
-        "FORK_CONFIG",
-        "TEST_ACCOUNTS",
-        "normalizeForkAccounts",
-        "parseEther"
-      ],
-      "tests/helpers/mock-backend.ts": ["encodeAddressResult"]
+      "tests/fixtures/anvil-fork.ts": ["normalizeForkAccounts"]
     },
     "files": {
       "docs/scripts/vercel-build.mjs": ["docs/scripts/vercel-build.mjs"],
@@ -228,10 +221,7 @@
         "SubmissionPhase",
         "WalletSubmissionStage"
       ],
-      "packages/shared/src/modules/work/wallet-submission/types.ts": ["OnProgressCallback"],
-      "tests/fixtures/anvil-config.ts": ["TestAccount", "TestAccountName"],
-      "tests/fixtures/anvil-fork.ts": ["DeploymentArtifact"],
-      "tests/fixtures/playwright-services.ts": ["PlaywrightApp"]
+      "packages/shared/src/modules/work/wallet-submission/types.ts": ["OnProgressCallback"]
     },
     "unlisted": {
       "docs/src/theme/Mermaid/index.tsx": ["@docusaurus/ErrorBoundary"],
