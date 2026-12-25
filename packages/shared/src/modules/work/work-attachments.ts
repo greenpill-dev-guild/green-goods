@@ -368,6 +368,62 @@ export function validateWorkAttachments(
   return errors;
 }
 
+/** The limits on a work's attachments as a whole, as against each file's own. */
+const WORK_ATTACHMENT_TOTALS = ["media-count", "document-count", "total-size"];
+
+/** Whether a total can refuse this file: each count holds back only the kind it counts. */
+const totalApplies = (error: string, file: File) =>
+  error === "media-count"
+    ? !isWorkDocument(file)
+    : error === "document-count"
+      ? isWorkDocument(file)
+      : true;
+
+/**
+ * Splits a pick into the files that still fit beside what is held and the ones that do not,
+ * taking them in the order picked. A file fits when it keeps within its own limits, when held
+ * and kept files with it stay within the totals (counts and size), and, for a photo or video,
+ * while fewer than `maxVisual` are attached (an action's own limit). Every limit is checked in
+ * this one pass, and only a file that fits takes a slot, so a smaller file after a refused one
+ * can still fit; held files already past a total let nothing more of that kind in (a count holds
+ * back only the kind it counts, so a draft over the photo count still takes a document). With no
+ * `limits`, every check counts. `reasons` names the limits that left files out, with `visual-limit` for
+ * `maxVisual`.
+ */
+export function fitWorkAttachments(
+  held: File[],
+  picked: File[],
+  audio: File[] = [],
+  {
+    limits,
+    maxVisual = Number.POSITIVE_INFINITY,
+    ...policy
+  }: WorkAttachmentPolicy & { limits?: readonly string[]; maxVisual?: number } = {}
+): { kept: File[]; dropped: File[]; reasons: string[] } {
+  const counted = (error: string) => !limits || limits.includes(error);
+  const isTotal = (error: string) => WORK_ATTACHMENT_TOTALS.includes(error);
+  const kept: File[] = [];
+  const dropped: File[] = [];
+  const reasons = new Set<string>();
+  for (const file of picked) {
+    const media = [...held, ...kept];
+    const raised = [
+      ...validateWorkAttachments([file], [], 0, policy).filter((e) => counted(e) && !isTotal(e)),
+      ...validateWorkAttachments([...media, file], audio, 0, policy).filter(
+        (error) => counted(error) && isTotal(error) && totalApplies(error, file)
+      ),
+    ];
+    const visual = media.filter((item) => !isWorkDocument(item)).length;
+    if (!isWorkDocument(file) && visual >= maxVisual) raised.unshift("visual-limit");
+    if (raised.length === 0) kept.push(file);
+    else {
+      dropped.push(file);
+      reasons.add(raised[0]);
+    }
+  }
+  return { kept, dropped, reasons: [...reasons] };
+}
+
 export async function validateWorkVideo(file: File): Promise<boolean> {
   if (!VIDEO_TYPES.has(file.type) || file.size > WORK_VIDEO_MAX_BYTES) return false;
   return new Promise((resolve) => {

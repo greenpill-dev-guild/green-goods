@@ -6,20 +6,18 @@ import { type ComponentType, StrictMode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { ADMIN_LEGACY_QUERY_PERSISTENCE, ADMIN_QUERY_PERSISTENCE_DB } from "./bootConstants";
 import { BootConnect, BootErrorBoundary, BootRecovery, BootShell } from "./BootSurface";
+import {
+  isEmailSignInOfferedAtBoot,
+  requestOtherWaysAtBoot,
+  requestPasskeyAtBoot,
+} from "./bootPasskeyRequest";
 
 /**
  * Paint a recoverable shell before application imports and guard optional services.
  * Only fresh guests defer startup; saved or uncertain sessions restore normally.
  */
 
-export type BootStage =
-  | "theme"
-  | "load-root"
-  | "render"
-  | "sentry"
-  | "error-handlers"
-  | "ipfs"
-  | "runtime";
+export type BootStage = "theme" | "load-root" | "render" | "error-handlers" | "ipfs" | "runtime";
 
 export interface BootFailure {
   stage: BootStage;
@@ -39,7 +37,6 @@ type AdminRootComponent = ComponentType<{
 export interface AdminBootServices {
   loadRoot: (connectWalletOnReady: boolean) => Promise<{ default: AdminRootComponent }>;
   initTheme: () => (() => void) | undefined;
-  initSentry: () => void | Promise<void>;
   initErrorHandlers: () => void | Promise<void>;
   initIpfs: () => Promise<unknown>;
 }
@@ -83,21 +80,9 @@ const defaultServices: AdminBootServices = {
     return root;
   },
   initTheme,
-  initSentry: async () => {
-    const { initBrowserSentry } = await import("@green-goods/shared/sentry");
-    initBrowserSentry({
-      dsn: import.meta.env.VITE_SENTRY_ADMIN_DSN,
-      environment: import.meta.env.VITE_SENTRY_ENVIRONMENT || import.meta.env.MODE,
-      release: import.meta.env.VITE_APP_VERSION
-        ? `green-goods-admin@${import.meta.env.VITE_APP_VERSION}`
-        : undefined,
-      surface: "admin",
-      debug: import.meta.env.VITE_SENTRY_DEBUG === "true",
-    });
-  },
   initErrorHandlers: async () => {
     // Catches unhandled errors and promise rejections that escape Error
-    // Boundaries and forwards them to PostHog/Sentry exception tracking.
+    // Boundaries and forwards them to PostHog exception tracking.
     const { initGlobalErrorHandlers } = await import(
       "@green-goods/shared/modules/app/error-events"
     );
@@ -211,7 +196,6 @@ async function startOptionalServices(
   services: AdminBootServices,
   diagnostics: BootDiagnostics
 ): Promise<void> {
-  await attemptAsync(diagnostics, "sentry", services.initSentry);
   await attemptAsync(diagnostics, "error-handlers", services.initErrorHandlers);
   await attemptAsync(diagnostics, "ipfs", services.initIpfs);
 }
@@ -342,7 +326,18 @@ export async function bootAdmin(options: BootAdminOptions = {}): Promise<BootOut
   root.render(
     <BootConnect
       onConnect={() => void startApplication(true)}
-      onPasskey={() => void startApplication()}
+      onPasskey={() => {
+        requestPasskeyAtBoot();
+        void startApplication();
+      }}
+      onOtherWays={
+        isEmailSignInOfferedAtBoot()
+          ? () => {
+              requestOtherWaysAtBoot();
+              void startApplication();
+            }
+          : undefined
+      }
     />
   );
   recheckSession();

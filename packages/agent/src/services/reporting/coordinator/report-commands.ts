@@ -5,11 +5,12 @@ import {
   reportSummaryDigest,
 } from "@green-goods/shared/modules/agent-reporting";
 import { WORK_UPLOAD_POLICY_VERSION } from "@green-goods/shared/modules/work/upload-policy";
-import { chainCheckStopped } from "../check-notices";
+import { awaitingSafeSigners, chainCheckStopped } from "../check-notices";
 import { grantPublicationConsent, hasPublicationConsent } from "../consent";
 import { currentConfirmation, invalidateConfirmation, recordConfirmation } from "../confirmations";
 import type { ReportingCopyKey } from "../copy";
 import type { DraftRecord } from "../drafts";
+import { sayEvidenceWait } from "../evidence-wait";
 import { enqueueJob } from "../jobs";
 import { operationForSubject } from "../operations";
 import { setParticipantLocale } from "../participants";
@@ -258,7 +259,9 @@ export function handleReportCommand(
       return writer.say(draft ? "report.resumeFirst" : "report.newStarted");
     case "status": {
       if (!draft) return writer.say("report.noStatus");
-      const stopped = chainCheckStopped(core, { draftId: draft.id });
+      const stopped =
+        chainCheckStopped(core, { draftId: draft.id }) ??
+        awaitingSafeSigners(core, { draftId: draft.id });
       if (stopped) return writer.say(stopped);
       // An open question about how to publish is what the report waits on, link or no link, while
       // the report is still at that choice. A permission page can move it on without an answer.
@@ -270,10 +273,13 @@ export function handleReportCommand(
         lifecycle === "grantChoice" && !choosing && signingLinkOpen(core, draft.id)
           ? "state.signature"
           : (STATE_COPY[lifecycle] ?? "state.publishing");
-      return writer.say("report.status", {
+      const status = {
         garden: gardenLabel(core.gardens, draft.content.garden?.address),
         state: writer.text(state),
-      });
+      };
+      // A report waiting for its photo says so, in the words the chat is reminded with.
+      if (sayEvidenceWait(writer, draft, writer.text("report.status", status))) return;
+      return writer.say("report.status", status);
     }
     case "retry": {
       if (draft && needsPolicyRenewal(core, draft)) {

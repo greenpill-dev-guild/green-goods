@@ -20,7 +20,7 @@ const mocks = vi.hoisted(() => ({
 }));
 vi.mock("../../utils/blockchain/simulation", () => ({ simulateTransaction: mocks.simulate }));
 vi.mock("../../modules/transactions/receipt-wait", () => ({ waitForReceipt: mocks.waitReceipt }));
-vi.mock("../../config/appkit", () => ({ getWagmiConfig: () => ({}) }));
+vi.mock("../../config/wallet-config", () => ({ getWagmiConfig: () => ({}) }));
 vi.mock("../../utils/blockchain/contracts", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../../utils/blockchain/contracts")>()),
   getNetworkContracts: () => ({ gardenToken, greenGoodsENS }),

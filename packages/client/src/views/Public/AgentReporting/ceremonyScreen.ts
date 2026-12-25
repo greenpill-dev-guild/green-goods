@@ -40,6 +40,8 @@ export interface CeremonyScreen {
   sent: boolean;
   /** A permission's second step checks its limits and prepares its first item. */
   permissionStep: boolean;
+  /** Linked for a confirmed report, the page waits to open that report's signing. */
+  continuesToSigning: boolean;
   /**
    * The flow's named steps and the one in progress, 1-based. Null where nothing is stepped
    * through: before the link is opened, once the request has left the page, and on a dead end.
@@ -52,7 +54,9 @@ export function readCeremonyScreen({
   purpose,
   resource,
   error,
-}: Pick<AgentReportingCeremony, "stage" | "purpose" | "resource" | "error">): CeremonyScreen {
+  continuesToSigning = false,
+}: Pick<AgentReportingCeremony, "stage" | "purpose" | "resource" | "error"> &
+  Partial<Pick<AgentReportingCeremony, "continuesToSigning">>): CeremonyScreen {
   const isLink = purpose === "link_account";
   const isReview = purpose === "review_decision";
   const isGrant = purpose === "grant_reporting" || purpose === "grant_review";
@@ -92,6 +96,7 @@ export function readCeremonyScreen({
     unusable,
     sent,
     permissionStep,
+    continuesToSigning: continuesToSigning && stage === "linked",
     steps: opening || unusable || sent || purpose === null ? null : { names, current },
   };
 }

@@ -13,16 +13,23 @@
 
 import { useMemo } from "react";
 
-import { groupCommitmentsForDisplay } from "../../../modules/commitment-pooling/display-groups";
+import {
+  groupCommitmentsForDisplay,
+  heldCopyKey,
+  holdsCopy,
+  orderHeldCopies,
+} from "../../../modules/commitment-pooling/display-groups";
 import { fallsDueWithItsCycle, isPastDue } from "../../../modules/commitment-pooling/due-dates";
 import {
   type CountedPoolListEntry,
   countTakeUpGroup,
+  groupRequestsAvailability,
   isViewerCopy,
   selectPoolListEntries,
   type TakeUpGroupEntry,
 } from "../../../modules/commitment-pooling/group-browsing";
 import type { CommitmentMetadataV1 } from "../../../modules/commitment-pooling/metadata";
+import { selectCommitmentSeat } from "../../../modules/commitment-pooling/selectors";
 import type { CommitmentReadModel } from "../../../modules/commitment-pooling/types-core";
 import type { Address } from "../../../types/domain";
 import { useCommitmentMetadata } from "../../commitment-pooling/useCommitmentMetadata";
@@ -65,16 +72,15 @@ export function usePoolPromiseEntries<R extends { commitment: CommitmentReadMode
     };
   }, [rows, commitments, byCID, viewer]);
   // Ticks when a listed copy falls due, and reads the pool's cycles only for a listed copy without
-  // a due date of its own. A set whose cycle's end is still unread has no due date to pass yet, so
-  // it keeps the chain's counts, and no other set waits for it.
+  // a due date of its own. Only groups that need an unread cycle end hold their counts.
   const due = useDueClock({ chainId, poolId, commitments: listedCopies });
   // The requests the group's page reads, under its key, read only for a listed reviewed group.
   const asks = usePoolClaimRequests(
     { chainId, poolId, state: "PENDING" },
     { enabled: listedCopies.some((copy) => copy.claimMode === "APPROVAL_GATED") }
   );
-  // Unknown while the read failed or has answered nothing yet, its first read waiting for a
-  // connection included: an empty list is no proof that nobody asked.
+  const requests = groupRequestsAvailability(asks);
+  // An empty list is no proof that nobody asked until the read answers.
   const askedFor = useMemo(
     () =>
       asks.isError || asks.data === undefined
@@ -84,7 +90,15 @@ export function usePoolPromiseEntries<R extends { commitment: CommitmentReadMode
   );
   return entries.map((entry) =>
     entry.kind === "group"
-      ? { kind: "group" as const, ...countTakeUpGroup(entry.group, { clock: due.clock, askedFor }) }
+      ? {
+          kind: "group" as const,
+          ...countTakeUpGroup(entry.group, {
+            clock: due.clock,
+            askedFor,
+            requests,
+            cycleEndsLoading: due.cycleEndsLoading,
+          }),
+        }
       : entry
   );
 }
@@ -172,4 +186,49 @@ export function usePromiseGroupOf(input: {
     }
     return null;
   }, [displayGroupId, commitment, pool.commitments, byCID, viewer]);
+}
+
+export interface HeldCopiesOf {
+  /** This promise as the reader's own list reads it. */
+  copy: CommitmentReadModel;
+  /** The reader's copies of its request still in progress, this one included, soonest due first. */
+  copies: CommitmentReadModel[];
+}
+
+/**
+ * The reader's copies of the request a promise copies, from their own list (DL-221): a request
+ * they took up and lead, with at least one more of the same request still in progress. It answers
+ * from the list, which keeps the terms copies are compared by, and seats the reader as their
+ * Promises sheet does. Null for anyone else, and until the list has the copy.
+ */
+export function useHeldCopiesOf(input: {
+  chainId: number;
+  commitment: Pick<CommitmentReadModel, "id"> | null | undefined;
+  viewer: Address | null | undefined;
+}): HeldCopiesOf | null {
+  const { chainId, commitment, viewer } = input;
+  const list = useCommitments(
+    { chainId, account: viewer ?? undefined },
+    { enabled: Boolean(viewer && commitment) }
+  );
+  const held = useMemo(
+    () =>
+      viewer
+        ? list.commitments.filter((row) =>
+            holdsCopy({
+              seat: selectCommitmentSeat({ commitment: row, contributors: [viewer], viewer }),
+              direction: row.direction,
+            })
+          )
+        : [],
+    [list.commitments, viewer]
+  );
+  const { byCID } = useCommitmentMetadata(held);
+  return useMemo(() => {
+    const copy = commitment ? held.find((row) => row.id === commitment.id) : undefined;
+    const key = copy ? heldCopyKey(copy, byCID) : null;
+    if (!copy || !key) return null;
+    const copies = held.filter((row) => heldCopyKey(row, byCID) === key);
+    return copies.length < 2 ? null : { copy, copies: orderHeldCopies(copies) };
+  }, [commitment, held, byCID]);
 }

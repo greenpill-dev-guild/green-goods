@@ -8,7 +8,7 @@ Brainstorm first when the request has no clear "done when", several plausible ap
 
 ## Hard gate
 
-Write no plan, scaffold no files, and edit no code until (1) the user has explicitly approved the design, (2) a brief exists at the idea stage of **Plan location** (default: a `brief.md` beside the work), and (3) the user has reviewed that brief. This holds however simple the project looks; simple projects are where unexamined assumptions waste the most work.
+Keep the design and brief in the session unless **Plan location** and **Plan files** specify a destination and the user has authorized the write. Get design approval and brief review before proceeding to a plan. A brainstorming request alone authorizes no files or implementation.
 
 ## Process
 
@@ -27,7 +27,7 @@ Explore context → research factual gaps → ask frontier rounds → propose 2 
    Good: "Should draft state persist across sessions or only within the tab? (a) across sessions, (b) tab only, (c) no persistence." "Is this offline-capable from day one, or online-only first?" Bad: "What tech should we use?" (the stack is known); "Anything else to consider?" (fishing).
 4. **Propose 2 or 3 approaches**, each with a one-line summary, pros, and cons, then a recommendation tied to **Priorities** (default: correctness, security, user experience, developer experience, elegance).
 5. **Present the design in sections**, a few sentences for simple parts and up to about 250 words for nuanced ones, and ask after each whether it looks right. Cover architecture (where code lives), components or entities created and modified, data flow, error handling, test strategy, and breaking changes or migrations, plus **Design sections** (default: none).
-6. **Write the brief, then ask for review**: "Brief written to `<path>`. Any changes before it moves to active and we write the plan?"
+6. **Present the brief for review** in the session or at the authorized destination.
 
    ```markdown
    # <Feature Name> Brief
@@ -53,7 +53,7 @@ Explore context → research factual gaps → ask frontier rounds → propose 2 
    Anything unresolved that the plan must answer.
    ```
 
-   On approval, move the brief to the active stage of **Plan location** and continue in the plan skill.
+   On approval, continue in the plan skill. Move a brief only if the repository has that stage and the move is authorized.
 
 ## Principles
 

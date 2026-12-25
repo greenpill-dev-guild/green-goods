@@ -5,7 +5,7 @@
  * re-record, so a re-QA erased the very session it was checking. A run makes
  * a pass immutable: testers record into the open run, a rollover closes it and
  * opens its successor in one conditional write, and the next pass compares
- * itself against the closed one. Exactly one run is open at any time.
+ * itself against the closed one. Each environment has its own run lifecycle.
  *
  * This module is pure — no Blob, no Node — so the deployed functions and the
  * local rehearsal server (`dev.mjs`, which imports it as `./runs.ts`) share one
@@ -31,12 +31,12 @@ const MAX_RUNS = 10_000;
 export type Environment = "production" | "beta" | "local";
 
 /** Which catalog build the run opened with; `null` for the migrated baseline. */
-export interface RunCatalog {
+interface RunCatalog {
   revision: string;
   activeCases: number;
 }
 
-export interface RunBuilds {
+interface RunBuilds {
   client?: string;
   admin?: string;
   website?: string;
@@ -73,15 +73,13 @@ export interface RunIndex {
   runs: RunRecord[];
 }
 
-export interface RolloverInput {
-  label: string;
+type RunAction = {
   environment: Environment;
-  builds: RunBuilds;
-  catalog: RunCatalog | null;
-  /** Lowercase address of the tester rolling the run over. */
-  by: string;
-  now: string;
-}
+  expectedOpenRun?: string | null;
+} & (
+  | { action: "close" }
+  | { action: "open" | "rollover"; label: string; builds: RunBuilds; catalog: RunCatalog | null }
+);
 
 export function runShardPrefix(runId: string): string {
   return `qa/runs/${runId}/entries/`;
@@ -105,16 +103,27 @@ function validDate(value: unknown): value is string {
 }
 
 /** The id when it is well-formed, else null. Never trusts the request's shape. */
-export function validateRunId(value: unknown): string | null {
+function validateRunId(value: unknown): string | null {
   return typeof value === "string" && RUN_ID.test(value) ? value : null;
 }
 
-export function validateEnvironment(value: unknown): Environment | null {
+function validateEnvironment(value: unknown): Environment | null {
   return typeof value === "string" && ENVIRONMENTS.includes(value) ? (value as Environment) : null;
 }
 
+export function parseRunSelector(value: string) {
+  if (validateRunId(value)) return { id: value };
+  const [kind, suffix, extra] = value.split(":");
+  if ((kind !== "open" && kind !== "latest-closed") || extra !== undefined) return null;
+  const environment = validateEnvironment(suffix);
+  if (suffix !== undefined && !environment) return null;
+  return { kind, environment };
+}
+
+export const RUN_SELECTOR_ERROR = "--run must be open, latest-closed, or a run id such as run-2. Add :production, :beta, or :local to scope open or latest-closed.";
+
 /** A label is a human phrase, so the only rules are "present" and "fits a line". */
-export function cleanLabel(value: unknown): string {
+function cleanLabel(value: unknown): string {
   return typeof value === "string" ? value.trim().replace(/\s+/g, " ").slice(0, MAX_LABEL_LENGTH) : "";
 }
 
@@ -122,7 +131,7 @@ export function cleanLabel(value: unknown): string {
  * Build SHAs are optional per surface; a present value must be a hex SHA so a
  * run never records "latest" or a branch name as its build under test.
  */
-export function cleanBuilds(value: unknown): RunBuilds | null {
+function cleanBuilds(value: unknown): RunBuilds | null {
   if (value === undefined || value === null) return {};
   if (typeof value !== "object" || Array.isArray(value)) return null;
   const builds: RunBuilds = {};
@@ -135,7 +144,7 @@ export function cleanBuilds(value: unknown): RunBuilds | null {
   return builds;
 }
 
-export function cleanCatalog(value: unknown): RunCatalog | null {
+function cleanCatalog(value: unknown): RunCatalog | null {
   if (!value || typeof value !== "object" || Array.isArray(value)) return null;
   const candidate = value as Partial<RunCatalog>;
   if (typeof candidate.revision !== "string" || !candidate.revision.trim()) return null;
@@ -184,8 +193,8 @@ function runRecordShapeError(run: unknown, position: number): string | null {
  *
  * A malformed index would fail every poll for every tester, so the reader
  * refuses it the way a malformed shard is refused: a 503 is recoverable,
- * serving a broken run list to a live session is not. Exactly one run may be
- * open, and it must be the newest, so `openRun` is never ambiguous.
+ * serving a broken run list to a live session is not. An open run must be
+ * the newest in its own environment.
  */
 export function runIndexShapeError(parsed: unknown): string | null {
   if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return "run index is not an object";
@@ -196,7 +205,7 @@ export function runIndexShapeError(parsed: unknown): string | null {
   if (index.runs.length > MAX_RUNS) return "run index has too many runs";
   const seen = new Set<string>();
   let previousN = 0;
-  let open = 0;
+  const open = new Set<Environment>();
   for (const [position, run] of index.runs.entries()) {
     const problem = runRecordShapeError(run, position + 1);
     if (problem) return problem;
@@ -205,17 +214,48 @@ export function runIndexShapeError(parsed: unknown): string | null {
     seen.add(record.id);
     if (record.n <= previousN) return `${record.id} is out of order`;
     previousN = record.n;
-    if (record.closedAt === undefined) open += 1;
+    if (open.has(record.environment)) return `the open run is not the newest run in ${record.environment}`;
+    if (record.closedAt === undefined) open.add(record.environment);
   }
-  if (open !== 1) return open === 0 ? "run index has no open run" : "run index has more than one open run";
-  const last = index.runs[index.runs.length - 1] as RunRecord;
-  if (last.closedAt !== undefined) return "the open run is not the newest run";
   return null;
 }
 
-/** The single open run. The index is validated before this is called. */
-export function openRun(index: RunIndex): RunRecord {
-  return index.runs[index.runs.length - 1];
+export function openRuns(index: RunIndex): Partial<Record<Environment, RunRecord>> {
+  const open: Partial<Record<Environment, RunRecord>> = {};
+  for (const run of index.runs) {
+    if (!run.closedAt) open[run.environment] = run;
+  }
+  return open;
+}
+
+export function latestRunFor(index: RunIndex, environment: Environment): RunRecord | undefined {
+  for (let i = index.runs.length - 1; i >= 0; i -= 1) {
+    if (index.runs[i].environment === environment) return index.runs[i];
+  }
+  return undefined;
+}
+
+export function openRunFor(index: RunIndex, environment: Environment): RunRecord | undefined {
+  const run = latestRunFor(index, environment);
+  return run?.closedAt ? undefined : run;
+}
+
+export function openRunIds(index: RunIndex): Partial<Record<Environment, string>> {
+  return Object.fromEntries(Object.entries(openRuns(index)).map(([environment, run]) => [environment, run.id]));
+}
+
+export function runIndexView(index: RunIndex) {
+  return { runs: index.runs, openRuns: openRunIds(index) };
+}
+
+function defaultOpenRun(index: RunIndex): RunRecord | undefined {
+  const open = openRuns(index);
+  const candidates = Object.values(open);
+  return open.beta ?? (candidates.length === 1 ? candidates[0] : undefined);
+}
+
+export function describeOpenRuns(index: RunIndex): string {
+  return Object.entries(openRunIds(index)).map(([environment, id]) => `${environment}: ${id}`).join(", ") || "none";
 }
 
 export function findRun(index: RunIndex, runId: string): RunRecord | undefined {
@@ -259,40 +299,107 @@ export function initialIndex(first: RunRecord, now: string): RunIndex {
   return { version: 1, updatedAt: now, runs: [first] };
 }
 
-/**
- * Close the open run and open its successor in one new index.
- *
- * The caller writes the result conditionally on the ETag it read, so two
- * testers rolling over at once produce one winner and one refusal — never two
- * open runs and never a lost close. Closing never deletes anything.
- */
-export function rolloverIndex(
+/** Validate the run action identically in the deployed and rehearsal endpoints. */
+export function parseRunAction(parsed: unknown): RunAction | { error: string } {
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return { error: "body must be a JSON object" };
+  const body = parsed as Record<string, unknown>;
+  const { action } = body;
+  if (action !== "open" && action !== "close" && action !== "rollover") {
+    return { error: "action must be open, close, or rollover" };
+  }
+  const environment = validateEnvironment(body.environment);
+  if (!environment) return { error: "environment must be production, beta, or local" };
+  const expectedOpenRun = body.expectedOpenRun == null ? body.expectedOpenRun : validateRunId(body.expectedOpenRun);
+  if (expectedOpenRun === null && body.expectedOpenRun !== null) return { error: "expectedOpenRun is malformed" };
+  if (action === "close") return { action, environment, expectedOpenRun };
+  const label = cleanLabel(body.label);
+  if (!label) return { error: "a label for the new run is required" };
+  const builds = cleanBuilds(body.builds);
+  if (!builds) return { error: "build SHAs must be 7 to 40 hex characters, for client, admin, or website" };
+  const catalog = cleanCatalog(body.catalog);
+  if (body.catalog != null && !catalog) return { error: "catalog must carry a revision and an activeCases count" };
+  return { action, environment, expectedOpenRun, label, builds, catalog };
+}
+
+/** Apply a transition to one environment. The store publishes the new index conditionally. */
+export function applyRunAction(
   index: RunIndex,
-  input: RolloverInput,
-): { index: RunIndex; closed: RunRecord; opened: RunRecord } {
-  const current = openRun(index);
-  const closed: RunRecord = {
+  input: RunAction & { by: string; now: string },
+):
+  | { index: RunIndex; closed: RunRecord | null; opened: RunRecord | null }
+  | { error: string; reason: "stale" | "already-open" | "no-open-run" } {
+  const { action, environment, expectedOpenRun, by, now } = input;
+  const current = openRunFor(index, environment);
+  if (expectedOpenRun !== undefined && expectedOpenRun !== (current?.id ?? null)) {
+    return { error: `the open run in ${environment} changed; check the run index and try again`, reason: "stale" };
+  }
+  if (action === "open" && current) return { error: `${environment} already has an open run`, reason: "already-open" };
+  if (action === "close" && !current) return { error: `${environment} has no open run`, reason: "no-open-run" };
+
+  const closed: RunRecord | null = current ? {
     ...current,
-    closedAt: input.now,
-    closedBy: input.by,
-    // The legacy baseline's window starts at its earliest recorded entry; a
-    // dated run's window is exactly the time it was open.
-    window: { from: current.window?.from ?? current.openedAt, to: input.now },
-  };
-  const opened: RunRecord = {
-    id: `run-${current.n + 1}`,
-    n: current.n + 1,
+    closedAt: now,
+    closedBy: by,
+    // The migrated baseline starts at its earliest recorded entry.
+    window: { from: current.window?.from ?? current.openedAt, to: now },
+  } : null;
+  const n = index.runs[index.runs.length - 1].n + 1;
+  const opened: RunRecord | null = action === "close" ? null : {
+    id: `run-${n}`,
+    n,
     label: input.label,
-    openedAt: input.now,
-    openedBy: input.by,
-    environment: input.environment,
+    openedAt: now,
+    openedBy: by,
+    environment,
     catalog: input.catalog,
     builds: input.builds,
     window: null,
   };
-  return {
-    index: { version: 1, updatedAt: input.now, runs: [...index.runs.slice(0, -1), closed, opened] },
-    closed,
-    opened,
+  const runs = index.runs.map((run) => run.id === closed?.id ? closed : run);
+  if (opened) runs.push(opened);
+  return { index: { version: 1, updatedAt: now, runs }, closed, opened };
+}
+
+export function selectReadRun(index: RunIndex, requested: string | null, environment: string | null):
+  | RunRecord
+  | { status: number; error: string } {
+  if (requested !== null) {
+    if (environment !== null) return { status: 400, error: "choose run or environment" };
+    const run = validateRunId(requested) && findRun(index, requested);
+    return run || { status: 404, error: `run ${requested.slice(0, 32)} does not exist here` };
+  }
+  if (environment !== null) {
+    const env = validateEnvironment(environment);
+    if (!env) return { status: 400, error: "environment must be production, beta, or local" };
+    return openRunFor(index, env) ?? { status: 404, error: `${env} has no open run` };
+  }
+  return defaultOpenRun(index) ?? {
+    status: 400,
+    error: `choose a run or environment (open runs: ${describeOpenRuns(index)})`,
   };
+}
+
+export function closedRunRefusal(index: RunIndex, run: RunRecord) {
+  return {
+    status: 409,
+    error: `${describeRun(run)} is closed`,
+    reason: "closed",
+    closedAt: run.closedAt,
+    openRuns: openRunIds(index),
+  };
+}
+
+export function selectWriteRun(index: RunIndex, requested: unknown) {
+  // Pre-runs clients omitted the id. Apply the same unambiguous default as a read.
+  if (requested === undefined || requested === null || requested === "") {
+    const selected = selectReadRun(index, null, null);
+    return "status" in selected ? { ...selected, openRuns: openRunIds(index) } : selected;
+  }
+  const runId = validateRunId(requested);
+  if (!runId) return { status: 400, error: "run id is malformed" };
+  const run = findRun(index, runId);
+  if (!run) {
+    return { status: 409, error: `run ${runId} does not exist here`, reason: "unknown", openRuns: openRunIds(index) };
+  }
+  return run.closedAt ? closedRunRefusal(index, run) : run;
 }

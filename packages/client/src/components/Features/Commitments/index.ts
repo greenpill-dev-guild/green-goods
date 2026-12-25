@@ -1,6 +1,7 @@
 export * from "./CommitmentStateLadder";
 export * from "./CycleDetailsSheet";
 export * from "./CycleRail";
+export * from "./HeldCopiesRow";
 export * from "./PendingCreationRow";
 export * from "./PinnedPromiseCard";
 export * from "./presentation";

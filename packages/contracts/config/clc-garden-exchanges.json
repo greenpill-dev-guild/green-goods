@@ -2,8 +2,8 @@
   "schemaVersion": 3,
   "releaseId": "green-goods-tas-garden-exchanges",
   "chainId": 100,
-  "deployer": null,
-  "nonce": null,
+  "deployer": "0xFBAf2A9734eAe75497e1695706CC45ddfA346ad6",
+  "nonce": 31,
   "local": {
     "id": "tech-and-sun",
     "name": "Tech and Sun Exchange Pool",
@@ -17,9 +17,9 @@
     "listings": [
       {
         "assetId": "techAndSun",
-        "priceIndex": null,
-        "poolHoldingCap": null,
-        "inventory": null,
+        "priceIndex": "1000000",
+        "poolHoldingCap": "20000000",
+        "inventory": "10000000",
         "approval": { "reference": null, "digest": null }
       }
     ]

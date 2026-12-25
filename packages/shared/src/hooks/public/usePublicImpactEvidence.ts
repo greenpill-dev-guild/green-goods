@@ -30,6 +30,7 @@ import { logger } from "../../modules/app/logger";
 import { createPublicReportingRead } from "../../modules/commitment-pooling/public-record-exclusions";
 import { getPublicGardenAssessments, getPublicGardenHypercerts } from "./publicReportingRecords";
 import { getActions, getGardens } from "../../modules/data/greengoods";
+import { cancellableReader, greenGoodsIndexer } from "../../modules/data/graphql-client";
 import { fetchListedApprovedWorks } from "./listedApprovedWorks";
 import {
   createPublicImpactSlice,
@@ -55,9 +56,9 @@ export function usePublicImpactEvidence(options: UsePublicImpactEvidenceOptions 
 
   return useQuery({
     queryKey: publicKeys.impactEvidence(chainId, page, pageSize),
-    queryFn: async (): Promise<PublicImpactSlice> => {
+    queryFn: async ({ signal }): Promise<PublicImpactSlice> => {
       const reporting = createPublicReportingRead(chainId);
-      const gardens = await getGardens();
+      const gardens = await getGardens(cancellableReader(greenGoodsIndexer, signal));
       // Same predicate the archive and the proof counters use. A garden hidden
       // from the website must not leak back in through its work records.
       const visibleGardens = gardens.filter(isGardenPubliclyVisible);

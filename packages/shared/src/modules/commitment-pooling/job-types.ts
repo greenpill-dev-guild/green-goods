@@ -1,5 +1,6 @@
 import type { Hex } from "viem";
 import type { Address, WorkUploadConsent } from "../../types/domain";
+import type { CommitmentVisitRecord } from "./evidence";
 import type { CommitmentMetadataV1 } from "./metadata";
 import type { CommitmentCycleRecord } from "./types-core";
 
@@ -128,6 +129,8 @@ export interface EvidenceJobPayload extends MembershipGatedJobPayload {
   /** Persisted by the queue store the way work media is; read back at send. */
   media?: File[];
   audioNotes?: File[];
+  /** A hub day's visit report, pinned in the evidence document beside the note and photos. */
+  visit?: CommitmentVisitRecord;
 }
 
 interface WorkLinkJobPayloadBase extends MembershipGatedJobPayload {
@@ -181,6 +184,8 @@ export interface CommitmentJob<K extends CommitmentJobKind = CommitmentJobKind> 
   moduleAddress: Address;
   userAddress: Address;
   submittedTxHash?: Hex;
+  /** The queue holds a send of it that may still land, so it is looked for and never sent again. */
+  sendOnRecord?: boolean;
 }
 
 /**

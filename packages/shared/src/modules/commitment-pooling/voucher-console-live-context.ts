@@ -1,6 +1,11 @@
 import type { Hex, PublicClient } from "viem";
+import { createPublicClientForChain } from "../../config/pimlico";
 import type { Address } from "../../types/domain";
+import { logger } from "../app/logger";
+import type { getGardenRoleChanges } from "../data/garden-member-history";
 import { greenGoodsIndexer, type GraphQLReader } from "../data/graphql-client";
+import { LEDGER_MAX_AGE_SECONDS, ledgerAgeSeconds } from "./data-pool-funding-freshness";
+import { queryProcessedBlocks } from "./data-pool-funding-indexed-queries";
 import { SERVICE_LIVE_ROUTES, type ServiceLiveRoute } from "./service-access-live-config";
 import {
   hydrateLiveVoucherSnapshot,
@@ -11,7 +16,9 @@ import {
 import { createServiceAccessReadRepository } from "./service-access-read-repository";
 import type { ServiceAccessKey, ServiceAccessSnapshot } from "./service-access-types";
 import type { ServiceVoucherSetup } from "./service-access-voucher-types";
+import type { ServiceIssuerRoute } from "./service-issuer-types";
 import type { VoucherIssuer } from "./voucher-console";
+import type { VoucherReserveSources } from "./voucher-reserve-live";
 
 export interface Dependencies {
   routes?: readonly ServiceLiveRoute[];
@@ -22,6 +29,17 @@ export interface Dependencies {
   createClient?: (chainId: number) => PublicClient;
   /** Seconds since the epoch; the device clock by default. */
   now?: number;
+  /** The reviewed issuer catalogs, which say which vouchers redeem for hub visits. */
+  issuerRoutes?: readonly ServiceIssuerRoute[];
+  /** An evidence document by CID, for hub-day visit reports; the document store by default. */
+  readJson?: (cid: string, options?: { timeoutMs?: number }) => Promise<unknown>;
+  /** A garden's role changes, newest first, for who may report a visit; the index by default. */
+  roleChanges?: (scope: {
+    garden: Address;
+    chainId: number;
+  }) => ReturnType<typeof getGardenRoleChanges>;
+  /** The reserve's sources beyond the route's own reads (PRD-1671). */
+  reserve?: VoucherReserveSources;
 }
 export const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 export const issuerFor = (
@@ -85,4 +103,55 @@ export async function context(input: { chainId: number; garden: Address }, deps:
     return { snapshot, setup };
   };
   return { route, chain, reader, booking };
+}
+
+/** Run async reads over items in bounded parallel batches while preserving input order. */
+export async function readInBatches<T, R>(
+  items: readonly T[],
+  batchSize: number,
+  read: (item: T) => Promise<R>
+): Promise<R[]> {
+  const step = Math.max(1, Math.floor(batchSize));
+  const results: R[] = [];
+  for (let i = 0; i < items.length; i += step) {
+    results.push(...(await Promise.all(items.slice(i, i + step).map(read))));
+  }
+  return results;
+}
+
+/**
+ * Whether the index has every booking prepared on the source chain up to two minutes ago, read
+ * from the time of the last block it processed there.
+ */
+export async function discoveryCurrent(
+  chainId: number,
+  reader: GraphQLReader,
+  deps: Dependencies
+): Promise<boolean> {
+  const processed = await queryProcessedBlocks(reader, [chainId]);
+  if (!processed) {
+    logger.warn("Voucher discovery cannot read the indexer's progress", { chainId });
+    return false;
+  }
+  const createClient =
+    deps.createClient ?? (createPublicClientForChain as (chainId: number) => PublicClient);
+  const timestamps = await Promise.all(
+    processed.map(({ chainId: chain, block }) =>
+      createClient(chain)
+        .getBlock({ blockNumber: block })
+        .then(
+          (read) => Number(read.timestamp),
+          (error: unknown) => {
+            logger.warn("Voucher discovery cannot read the indexer's last block", {
+              error,
+              chainId: chain,
+              block: block.toString(),
+            });
+            return null;
+          }
+        )
+    )
+  );
+  const age = ledgerAgeSeconds(timestamps, deps.now ?? Math.floor(Date.now() / 1_000));
+  return age !== null && age <= LEDGER_MAX_AGE_SECONDS;
 }

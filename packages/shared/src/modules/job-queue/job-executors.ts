@@ -1,4 +1,4 @@
-import { type Hex } from "viem";
+import { BaseError, ContractFunctionRevertedError, type Hex } from "viem";
 import type { Address } from "../../types/domain";
 import type { Job } from "../../types/job-queue";
 import { CommitmentPoolingModuleABI, getNetworkContracts } from "../../utils/blockchain/contracts";
@@ -20,7 +20,7 @@ import {
   resolveDeferredWorkIdentity,
 } from "../commitment-pooling/work-identity";
 import { isCanonicalTransactionHash } from "../transactions/confirmation";
-import { ReceiptWaitLimitError, type TransactionSender } from "../transactions/types";
+import type { TransactionSender } from "../transactions/types";
 import type { StrandedCommitmentLookup } from "../work/stranded-intent";
 import {
   AwaitingWorkConfirmation,
@@ -29,13 +29,39 @@ import {
 } from "../work/work-confirmation";
 import { buildCommitmentContractCall } from "./commitment-call-builder";
 import { type CommitmentChainReads, createCommitmentChainReads } from "./commitment-chain-reads";
-import { sendRecordedAct, settleActSend, waitingForRecordedSend } from "./commitment-send-record";
+import {
+  clearActSendRecord,
+  sendRecordedAct,
+  settleActSend,
+  waitingForRecordedSend,
+} from "./commitment-send-record";
 import { jobQueueDB } from "./db";
 import { publishPendingEvidence } from "./evidence-publisher";
-import { hasRecordedSend, recordsSends } from "./queue-policy";
+import { ActRefusedByChain, hasRecordedSend, isCreation, sendCheckpointOf } from "./queue-policy";
 import { observeTransactionNonce } from "./send-guards";
 
+// These refusals depend on the submitted identity, the promise's fixed settings,
+// or the payload already recorded for an operation key.
+const FIXED_COMMITMENT_REFUSALS = new Set([
+  "ClaimModeMismatch",
+  "ClaimTypeMismatch",
+  "SelfCounterparty",
+  "ServiceClaimPathRequired",
+  "WorkLinkOperationConflict",
+]);
+
+function isFixedCommitmentRefusal(error: unknown): error is BaseError {
+  if (!(error instanceof BaseError)) return false;
+  const revert = error.walk((cause) => cause instanceof ContractFunctionRevertedError);
+  return (
+    revert instanceof ContractFunctionRevertedError &&
+    revert.data !== undefined &&
+    FIXED_COMMITMENT_REFUSALS.has(revert.data.errorName)
+  );
+}
+
 type UploadJson = typeof import("../data/ipfs/upload").uploadJSONToIPFS;
+type BackUpMetadata = typeof import("../data/ipfs/pinata").verifyAndBackUpCommitmentMetadata;
 
 export type CommitmentExecutorStore = Pick<
   typeof jobQueueDB,
@@ -50,6 +76,7 @@ export interface CommitmentQueueExecutorDeps {
   reads?: CommitmentChainReads;
   store?: CommitmentExecutorStore;
   uploadJson?: UploadJson;
+  backUpMetadata?: BackUpMetadata;
   publishEvidence?: typeof publishPendingEvidence;
   demoActive?: () => boolean;
   resolveWorkIdentity?: (input: {
@@ -75,6 +102,27 @@ export type CommitmentQueueExecution =
 
 /** As many tries as any other job gets, so a dead gateway cannot queue forever. */
 const MAX_METADATA_ATTEMPTS = 5;
+class CommitmentMetadataBackupError extends Error {}
+class CommitmentMetadataBackupRouteUnavailable extends Error {}
+
+async function recordMetadataFailure(
+  job: Job,
+  store: CommitmentExecutorStore,
+  error: unknown
+): Promise<Extract<CommitmentQueueExecution, { status: "waiting" | "unavailable" }>> {
+  const attempts = Number(job.meta?.metadataAttempts ?? 0) + 1;
+  // The caller also writes the in-memory job after a waiting return.
+  job.meta = { ...(job.meta ?? {}), metadataAttempts: attempts };
+  await store.updateJob({ ...job });
+  logger.warn("[JobQueue] Commitment metadata publication failed", {
+    jobId: job.id,
+    attempts,
+    error: error instanceof Error ? error.message : String(error),
+  });
+  return attempts >= MAX_METADATA_ATTEMPTS
+    ? { status: "unavailable", reason: "metadata-unavailable" }
+    : { status: "waiting", reason: "metadata-unpublished" };
+}
 
 /** Whether this job's call goes out in one atomic request with `earlier`'s, after it. */
 function goesAfter(sender: TransactionSender, earlier: string, jobId: string): boolean {
@@ -127,10 +175,10 @@ async function publishPendingCommitmentMetadata(
   job: Job,
   store: CommitmentExecutorStore,
   uploadJson?: UploadJson
-): Promise<{ published: true } | { published: false; reason: string; terminal?: boolean }> {
-  if (job.kind !== "commitment") return { published: true };
+): Promise<Extract<CommitmentQueueExecution, { status: "waiting" | "unavailable" }> | null> {
+  if (job.kind !== "commitment") return null;
   const payload = job.payload as CommitmentCreationPayload;
-  if (!payload.metadata || payload.metadataCID) return { published: true };
+  if (!payload.metadata || payload.metadataCID) return null;
 
   try {
     const upload = uploadJson ?? (await import("../data/ipfs/upload")).uploadJSONToIPFS;
@@ -141,37 +189,35 @@ async function publishPendingCommitmentMetadata(
     });
     payload.metadataCID = cid;
     await store.updateJob({ ...job, payload });
-    return { published: true };
+    return null;
   } catch (error) {
-    const attempts = Number(job.meta?.metadataAttempts ?? 0) + 1;
-    // Mutated, not replaced. The caller writes the job again on the waiting
-    // path, spreading the meta it still holds — so a count written only to
-    // storage is erased on the same attempt and the ceiling never arrives.
-    // The success path above mutates `payload` for exactly this reason.
-    job.meta = { ...(job.meta ?? {}), metadataAttempts: attempts };
-    await store.updateJob({ ...job });
-    logger.warn("[JobQueue] Commitment metadata upload failed", {
-      jobId: job.id,
-      attempts,
-      error: error instanceof Error ? error.message : String(error),
-    });
-    if (attempts >= MAX_METADATA_ATTEMPTS) {
-      return { published: false, reason: "metadata-unavailable", terminal: true };
-    }
-    return { published: false, reason: "metadata-unpublished" };
+    return recordMetadataFailure(job, store, error);
   }
 }
 
 /**
- * Whether a creation kept as submitted ended without landing: its transaction reverted, or
- * another took the nonce it used. A read that cannot say leaves it waiting.
+ * Whether what a creation sent ended without landing: its transaction reverted, or another took
+ * the nonce it used, or the wallet gave up on the bundle it was in. A read that cannot say leaves
+ * it waiting.
  */
-async function keptCreationEnded(job: Job, reads: CommitmentChainReads): Promise<boolean> {
-  const hash = job.meta?.submittedTxHash;
-  if (job.kind !== "commitment" && job.kind !== "commitmentSeries") return false;
-  if (typeof hash !== "string" || !isCanonicalTransactionHash(hash)) return false;
+async function sentCreationEnded(
+  job: Job,
+  reads: CommitmentChainReads,
+  sender: TransactionSender
+): Promise<boolean> {
+  if (!isCreation(job.kind)) return false;
+  const sent = sendCheckpointOf(job);
+  const hash = job.meta?.submittedTxHash ?? sent?.transactionHash;
+  if (typeof hash !== "string" || !isCanonicalTransactionHash(hash)) {
+    const bundle = sent?.batchReference;
+    if (bundle?.kind !== "wallet-calls" || !sender.reconcileBatch) return false;
+    const outcome = await sender.reconcileBatch(bundle).catch(() => undefined);
+    return outcome?.neverIncluded === true;
+  }
   if (await reads.transactionReverted?.(hash)) return true;
-  const nonce = job.meta?.submittedTxNonce;
+  // A creation queued before its sends were recorded kept the nonce beside its hash.
+  const used = sent?.transactionNonce;
+  const nonce = used?.hash === hash ? used.nonce : job.meta?.submittedTxNonce;
   if (typeof nonce !== "number" || !reads.transactionSuperseded) return false;
   return reads.transactionSuperseded(hash, job.userAddress as Address, nonce).catch(() => false);
 }
@@ -195,15 +241,13 @@ export async function executeCommitmentQueueJob(
   const chainReads = deps.reads ?? createCommitmentChainReads({ chainId, moduleAddress });
   // A creation kept as submitted when its receipt outlasted the queue's limit (PRD-1551) made
   // nothing if that transaction then reverted, or can never land once another took its nonce
-  // (a cancel or a replacement). Its hash is cleared so the creation can go again, as one that
-  // ended so inside the wait always could; the chain is still asked for it first, so a
-  // replacement that landed is recovered, not sent twice. One pending or unknown keeps waiting.
-  if (await keptCreationEnded(job, chainReads)) {
-    const { submittedTxHash: _ended, submittedTxNonce: _nonce, ...meta } = job.meta ?? {};
-    job.meta = meta;
-    await store.updateJob({ ...job });
-  }
-  if (recordsSends(job.kind) && (hasRecordedSend(job) || retainedWorkBroadcastReference(jobId))) {
+  // (a cancel or a replacement). Its hash and its send record are cleared so the creation can go
+  // again, as one that ended so inside the wait always could; the chain is still asked for it
+  // first, so a replacement that landed is recovered, not sent twice. One pending or unknown keeps
+  // waiting.
+  if (await sentCreationEnded(job, chainReads, sender)) await clearActSendRecord(job, store);
+  const sendOnRecord = hasRecordedSend(job) || Boolean(retainedWorkBroadcastReference(jobId));
+  if (sendOnRecord && !isCreation(job.kind)) {
     return settleActSend(jobId, job, chainId, sender, store, chainReads, deps);
   }
   // Add and Send's second act goes after its proof: sent first, it would settle
@@ -228,20 +272,16 @@ export async function executeCommitmentQueueJob(
     if (standing === "unreadable") return { status: "waiting", reason: "windows-unavailable" };
     if (standing !== "open") return { status: "unavailable", reason: standing };
   }
-  const publishEvidence = deps.publishEvidence ?? publishPendingEvidence;
-  const published =
-    job.kind === "evidence"
-      ? await publishEvidence(jobId, job)
-      : await publishPendingCommitmentMetadata(job, store, deps.uploadJson);
-  if (!published.published) {
-    // Not an identity conflict: nothing about this commitment disagrees with
-    // the chain, a gateway was simply unreachable. Reporting it as one puts a
-    // data-integrity signal in the member's job record and makes real conflicts
-    // indistinguishable in the metrics.
-    return published.terminal
-      ? { status: "unavailable", reason: published.reason }
-      : { status: "waiting", reason: published.reason };
+  if (job.kind === "evidence") {
+    const published = await (deps.publishEvidence ?? publishPendingEvidence)(jobId, job);
+    if (!published.published) {
+      return published.terminal
+        ? { status: "unavailable", reason: published.reason }
+        : { status: "waiting", reason: published.reason };
+    }
   }
+  const uploadFailure = await publishPendingCommitmentMetadata(job, store, deps.uploadJson);
+  if (uploadFailure) return uploadFailure;
   let executionJob = job;
   if (job.kind === "workLink") {
     const payload = job.payload as WorkLinkJobPayload;
@@ -277,7 +317,10 @@ export async function executeCommitmentQueueJob(
       };
     }
   }
-  const commitmentJob = toCommitmentJob({ ...executionJob, id: jobId }, chainId, moduleAddress);
+  const commitmentJob = {
+    ...toCommitmentJob({ ...executionJob, id: jobId }, chainId, moduleAddress),
+    sendOnRecord,
+  };
 
   let result: Awaited<ReturnType<typeof executeCommitmentJob>>;
   try {
@@ -285,6 +328,27 @@ export async function executeCommitmentQueueJob(
       ...chainReads,
       resolveSeriesId: (clientSeriesId) => store.getSeriesIdByClientId(clientSeriesId),
       send: async ({ kind, payload, moduleAddress: target, chainId: targetChain }) => {
+        // Recovery or a pending receipt can complete without reading IPFS.
+        // The Agent backs up the bytes behind the CID, including reused group metadata
+        // whose parsed display fields may differ from the original JSON.
+        if (kind === "commitment") {
+          const { metadata, metadataCID } = payload as CommitmentCreationPayload;
+          if (metadata) {
+            let backup: Awaited<ReturnType<BackUpMetadata>>;
+            try {
+              const backUp =
+                deps.backUpMetadata ??
+                (await import("../data/ipfs/pinata")).verifyAndBackUpCommitmentMetadata;
+              backup = await backUp(metadataCID);
+            } catch (error) {
+              throw new CommitmentMetadataBackupError("Could not verify and back up the metadata", {
+                cause: error,
+              });
+            }
+            if (backup === "route-unavailable")
+              throw new CommitmentMetadataBackupRouteUnavailable();
+          }
+        }
         const claim = kind === "claim" ? (payload as ClaimJobPayload) : null;
         const beforeBroadcast = claim
           ? () =>
@@ -307,19 +371,22 @@ export async function executeCommitmentQueueJob(
           args: built.args,
           chainId: targetChain,
         };
-        // A creation keeps the transaction it sent rather than a send record. One whose receipt
-        // outlasted the queue's limit went out all the same: kept as submitted, the next pass
-        // waits for the chain to show it instead of sending it again.
-        if (!recordsSends(job.kind)) {
+        // A creation is recorded as the other acts are, so one whose answer is lost is neither
+        // dropped nor sent twice. One whose transaction is known went out all the same: kept as
+        // submitted, the next pass waits for the chain to show it.
+        if (isCreation(job.kind)) {
           try {
-            return (await sender.sendContractCall(call)).hash;
+            return await sendRecordedAct(jobId, job, call, sender, store, {
+              readChainHead: chainReads.readChainHead,
+            });
           } catch (error) {
-            if (!(error instanceof ReceiptWaitLimitError && error.hash)) throw error;
+            if (!(error instanceof AwaitingWorkConfirmation)) throw error;
             // Keep the nonce it used while the network holds it: only that can later show
             // another transaction took its place.
-            const nonce = await chainReads.readTransactionNonce?.(error.hash).catch(() => null);
-            if (typeof nonce === "number") job.meta = { ...job.meta, submittedTxNonce: nonce };
-            return error.hash;
+            await observeTransactionNonce(job, chainReads, store);
+            const sent = sendCheckpointOf(job)?.transactionHash;
+            if (!sent) throw error;
+            return sent;
           }
         }
         // A wallet estimates inside its own send, after the intent is recorded;
@@ -338,7 +405,9 @@ export async function executeCommitmentQueueJob(
         } catch (simulationError) {
           // Reward state may have changed since preflight. Only that dependency waits.
           await beforeBroadcast?.();
-          throw simulationError;
+          throw isFixedCommitmentRefusal(simulationError)
+            ? new ActRefusedByChain(simulationError)
+            : simulationError;
         }
         // Read after the simulation, and again just before the intent, after any
         // prompt: nothing this send does can land in that block or before, so an
@@ -362,16 +431,35 @@ export async function executeCommitmentQueueJob(
       },
     });
   } catch (error) {
+    if (error instanceof CommitmentMetadataBackupRouteUnavailable) {
+      return { status: "waiting", reason: "metadata-backup-route-unavailable" };
+    }
+    if (error instanceof CommitmentMetadataBackupError) {
+      return recordMetadataFailure(job, store, error.cause);
+    }
     const waiting = waitingForRecordedSend(error);
     if (waiting) return waiting;
     if (error instanceof EarnedRewardWaiting && !hasRecordedSend(job))
       return { status: "waiting", reason: error.reason };
-    // A creation's UserOperation that outlasted the limit names no transaction to keep, but it
-    // went out and may still land: it waits, spending no attempt. The next pass asks the chain
-    // for the creation first, and the contract keeps one per request key (PRD-1551).
-    if (!recordsSends(job.kind) && error instanceof ReceiptWaitLimitError && !error.hash)
-      return { status: "waiting", reason: "awaiting-confirmation" };
     throw error;
+  }
+
+  if (sendOnRecord && isCreation(job.kind)) {
+    // The chain answered for its request key with a different promise, so nothing this job sends
+    // can land: its record would only have it checked again for good.
+    if (result.status === "identity-conflict") await clearActSendRecord(job, store);
+    // The chain was just asked for it by its request key and holds none, which is what a lost
+    // send needs to know; it is offered again only as any other act is.
+    if (result.status === "waiting" && result.reason === "pending-first-send") {
+      const settled = await settleActSend(jobId, job, chainId, sender, store, chainReads, {
+        ...deps,
+        lookUpLanded: deps.lookUpLanded ?? (async () => ({ status: "absent" })),
+      });
+      // It landed; the next pass reads its id back.
+      return settled.status === "complete" && settled.txHash
+        ? { status: "submitted", txHash: settled.txHash }
+        : settled;
+    }
   }
 
   // A promise the chain can no longer keep is given up on, as on anything outside the queue:
@@ -397,7 +485,7 @@ export async function executeCommitmentQueueJob(
     return { status: "complete", entityId: result.entityId };
   }
   return result.status === "sent"
-    ? job.kind === "commitmentSeries" || job.kind === "commitment"
+    ? isCreation(job.kind)
       ? { status: "submitted", txHash: result.txHash }
       : { status: "complete", txHash: result.txHash }
     : result;

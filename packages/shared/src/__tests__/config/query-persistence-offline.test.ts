@@ -59,7 +59,7 @@ describe("durable offline reads", () => {
     source.clear();
   });
 
-  it("omits never-loaded queries, other namespaces, queue projections, ceremony state, held saves, the due clock's calibration and list windows", () => {
+  it("omits never-loaded queries, other namespaces, queue projections, ceremony state, held saves, the due clock's calibration, Safe payments and list windows", () => {
     const source = new QueryClient();
     source.getQueryCache().build(source, { queryKey: gardensKeys.byChain(11155111) });
     source.setQueryData(["wallet", "secret"], "session");
@@ -72,6 +72,9 @@ describe("durable offline reads", () => {
     source.setQueryData(batchKeys.hold("domain", "account", 42161), { hold: null });
     // Restored after the device clock moved, an offset would move the chain's clock with it.
     source.setQueryData(commitmentPoolingKeys.chainClock(42161), -3_600_000);
+    // A restored Safe payment could offer one the Safe has moved past, or one already sent.
+    source.setQueryData(commitmentPoolingKeys.rewardSafePayment(42161, 7n, "0xsafe", "a"), {});
+    source.setQueryData(commitmentPoolingKeys.rewardSafeBulkPayment(42161, "0xsafe", "a,b"), {});
     expect(dehydrate(source, { shouldDehydrateQuery }).queries).toEqual([]);
     source.clear();
   });
@@ -313,5 +316,27 @@ describe("reading cache entries", () => {
     expect(client.getQueryData(worksKeys.online(checksummed, 1))).toEqual([{ id: "saved" }]);
     source.clear();
     client.clear();
+  });
+
+  it("excludes live retired-Safe sweep, retired balances, and bulk USDC payout reads from persistence", () => {
+    const safe = "0x5afe5afe5afe5afe5afe5afe5afe5afe5afe5afe";
+    const garden = "0x9a4d000000000000000000000000000000000001";
+    const viewer = "0x5555555555555555555555555555555555555555";
+    const makeQuery = (queryKey: readonly unknown[]) =>
+      ({ queryKey, state: { status: "success", data: {} } }) as Parameters<
+        typeof shouldDehydrateQuery
+      >[0];
+
+    expect(
+      shouldDehydrateQuery(makeQuery(commitmentPoolingKeys.rewardSafeSweep(42161, safe, viewer)))
+    ).toBe(false);
+    expect(
+      shouldDehydrateQuery(
+        makeQuery(commitmentPoolingKeys.retiredRewardSafeBalances(42161, garden))
+      )
+    ).toBe(false);
+    expect(
+      shouldDehydrateQuery(makeQuery(commitmentPoolingKeys.usdcPayoutEntry(42161, 1n, safe)))
+    ).toBe(false);
   });
 });

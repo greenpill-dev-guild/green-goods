@@ -30,6 +30,8 @@ export interface GroupInspectorProps {
   canEditReward: boolean;
   /** Some copy is still untaken, so its confirmers can change. */
   canEditConfirmers?: boolean;
+  /** Some copy can still be canceled by a steward. */
+  canCancelPromises?: boolean;
   /** Edits are sent right away, never queued, so they wait for a connection. */
   isOnline?: boolean;
   /** Rewarded templates cannot be copied while settlement is deferred. */
@@ -42,6 +44,9 @@ export interface GroupInspectorProps {
   onSeedMore: () => void;
   onEditReward: () => void;
   onEditConfirmers?: () => void;
+  onCancelPromises?: () => void;
+  /** An act a taken copy offers beside its row (`GroupPeopleList`). */
+  actFor?: (commitment: CommitmentReadModel) => ReactNode;
 }
 
 const bold = (chunks: ReactNode[]) => (
@@ -66,6 +71,7 @@ export function GroupInspector({
   rewarded,
   canEditReward,
   canEditConfirmers = false,
+  canCancelPromises = false,
   isOnline = true,
   canSeedMore = true,
   events,
@@ -74,6 +80,8 @@ export function GroupInspector({
   onSeedMore,
   onEditReward,
   onEditConfirmers,
+  onCancelPromises,
+  actFor,
 }: GroupInspectorProps) {
   const intl = useIntl();
   const { formatMessage } = intl;
@@ -188,6 +196,18 @@ export function GroupInspector({
             },
           ]
         : []),
+      ...(canCancelPromises && onCancelPromises
+        ? [
+            {
+              label: formatMessage({
+                id: "hub.garden.pool.cancelMany.action",
+                defaultMessage: "Cancel Promises…",
+              }),
+              onClick: onCancelPromises,
+              disabled: !isOnline,
+            },
+          ]
+        : []),
     ],
   };
 
@@ -197,7 +217,7 @@ export function GroupInspector({
       onOpenChange={(next) => {
         if (!next) onClose();
       }}
-      size="lg"
+      size="medium"
       tone="garden"
       title={title}
       description={
@@ -300,6 +320,7 @@ export function GroupInspector({
           rewarded={rewarded}
           waitingOnYou={waitingOnYou}
           onOpenCommitment={onOpenCommitment}
+          actFor={actFor}
         />
         <p className="mt-3 type-meta text-text-soft">
           {formatMessage({

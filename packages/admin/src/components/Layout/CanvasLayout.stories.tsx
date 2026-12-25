@@ -135,7 +135,7 @@ function CanvasLayoutVisualHarness({ empty = false, activePath }: MockCanvasLayo
         }}
         title="Settings"
         tone="review"
-        size="lg"
+        size="medium"
       >
         <div className="p-5 type-body text-text-sub">Account settings and network details.</div>
       </AdminDialog>

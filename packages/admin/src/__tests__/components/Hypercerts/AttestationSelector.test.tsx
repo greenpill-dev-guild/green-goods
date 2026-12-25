@@ -152,10 +152,6 @@ vi.mock("@green-goods/shared/utils/app/text", () => ({
   },
 }));
 
-vi.mock("@green-goods/shared/utils/styles/cn", () => ({
-  cn: (...args: unknown[]) => args.filter(Boolean).join(" "),
-}));
-
 vi.mock("@green-goods/shared/utils/time", () => ({
   formatDateTime: (timestamp: number) => new Date(timestamp).toLocaleDateString(),
 }));

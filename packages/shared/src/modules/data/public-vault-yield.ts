@@ -86,8 +86,9 @@ export async function readPublicVaultYield(
       complete: true,
     };
     accounting.push(entry);
-    // resumeVault can retain an indebted old strategy; the mapped replacement may also
-    // be absent from a full/custom withdrawal queue. Normalize and deduplicate both.
+    // Earlier OctantModule deployments could retain an indebted old strategy after resumeVault,
+    // and the mapped replacement may also be absent from a full/custom withdrawal queue. Normalize
+    // and deduplicate both.
     const strategies = new Set(
       [...queue.result, current.result].map((address) => address.toLowerCase() as Address)
     );

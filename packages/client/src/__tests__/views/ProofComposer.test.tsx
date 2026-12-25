@@ -12,11 +12,13 @@ import type { ProofComposerController } from "@green-goods/shared/hooks/client-u
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes, useLocation, useNavigate } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { renderWithProviders, screen, within } from "../test-utils";
+import { toastService } from "@green-goods/shared/components/Toast/toast.service";
+import { fireEvent, renderWithProviders, screen, waitFor, within } from "../test-utils";
 
 const VIEWER = "0x1111111111111111111111111111111111111111" as const;
 const OTHER = "0x2222222222222222222222222222222222222222" as const;
 const GARDEN = "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" as const;
+const PROVIDER_GARDEN = "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb" as const;
 
 const mockUseController = vi.fn();
 let controller: ProofComposerController;
@@ -53,6 +55,18 @@ vi.mock("@green-goods/shared/hooks/app/useOnlineStatus", async (importOriginal) 
   return {
     ...(await importOriginal()),
     useOnlineStatus: () => true,
+  };
+});
+
+vi.mock("@green-goods/shared/hooks/blockchain/useBaseLists", async (importOriginal) => {
+  return {
+    ...(await importOriginal()),
+    useGardens: () => ({
+      data: [
+        { id: GARDEN, name: "Riverside Commons", bannerImage: "" },
+        { id: PROVIDER_GARDEN, name: "Hilltop Garden", bannerImage: "" },
+      ],
+    }),
   };
 });
 
@@ -131,12 +145,67 @@ describe("ProofComposer", () => {
     });
   });
 
+  // Afo on PRD-1522: adding proof named no garden on any step. The line sits right under Media's
+  // info card, above the pinned promise.
+  it("names the garden under Media's info card, its first step, and not after it", async () => {
+    const user = userEvent.setup();
+    const { container } = render();
+    const line = screen.getByTestId("submission-garden");
+    expect(line).toHaveTextContent("Adding proof in Riverside Commons");
+    expect(line.previousElementSibling).toBe(
+      container.querySelector('[data-component="FormInfo"]')
+    );
+
+    await user.click(forward("Details"));
+    expect(screen.queryByTestId("submission-garden")).toBeNull();
+    await user.click(forward("Review Proof"));
+    expect(screen.queryByTestId("submission-garden")).toBeNull();
+  });
+
+  // Review of #1731: a provider can open the promise from the payer's garden page, and the proof
+  // goes to the provider's garden.
+  it("names the garden the proof is sent to, not the page it was opened from", () => {
+    controller = {
+      ...controller,
+      commitment: controller.commitment && {
+        ...controller.commitment,
+        providerGarden: PROVIDER_GARDEN,
+      },
+    };
+    render();
+    expect(screen.getByTestId("submission-garden")).toHaveTextContent(
+      "Adding proof in Hilltop Garden"
+    );
+  });
+
   it("renders controller states without exposing the form", () => {
     controller = proofComposerControllerFixture({ status: "notYours", commitment: null });
     render();
 
     expect(screen.getByText("Nothing for you to add here")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Details" })).not.toBeInTheDocument();
+  });
+
+  it.each([
+    { state: "ready to send", canSendForConfirmation: true },
+    { state: "the confirmation send is queued", canSendForConfirmation: false },
+  ])("opens the promise after proof is in when $state", async ({ canSendForConfirmation }) => {
+    const user = userEvent.setup();
+    controller = proofComposerControllerFixture({ status: "proofIn", canSendForConfirmation });
+    render();
+
+    expect(screen.getByRole("heading", { name: "Your proof is in" })).toBeInTheDocument();
+    const instruction = screen.queryByText(
+      "When the team is done, choose Send for Confirmation on the promise."
+    );
+    if (canSendForConfirmation) {
+      expect(instruction).toBeInTheDocument();
+    } else {
+      expect(instruction).not.toBeInTheDocument();
+    }
+    await user.click(forward("Open Promise"));
+    expect(screen.getByText("Back on the promise")).toBeInTheDocument();
+    expect(screen.getByText("Its Back goes to the garden")).toBeInTheDocument();
   });
 
   it("offers restoration retry without showing an editable empty proof", async () => {
@@ -205,7 +274,9 @@ describe("ProofComposer", () => {
     controller = { ...controller, note: "", contents: { ...controller.contents, words: false } };
     const { unmount } = render();
     expect(screen.getByRole("status")).toHaveTextContent("Nothing added yet");
-    expect(screen.getByRole("button", { name: /Proof for Prune the north beds/ })).toBeVisible();
+    expect(
+      screen.getByRole("button", { name: /Proof for · 3 hours Prune the north beds/ })
+    ).toBeVisible();
     unmount();
 
     const file = new File(["jpeg-bytes"], "beds.jpg", { type: "image/jpeg" });
@@ -220,6 +291,28 @@ describe("ProofComposer", () => {
     expect(screen.getByRole("status")).toHaveTextContent("Proof added: 1 photo");
     await user.click(screen.getByRole("button", { name: "Remove media 1" }));
     expect(controller.removeMedia).toHaveBeenCalledWith(0);
+  });
+
+  it("gives one toast for a pick that leaves files out for a limit and as unsupported", async () => {
+    const info = vi.spyOn(toastService, "info").mockImplementation(() => "toast");
+    controller = {
+      ...controller,
+      pick: vi.fn(async () => ({ rejectedCount: 1, droppedCount: 2 })),
+    };
+    render();
+
+    const photos = ["a", "b", "c"].map(
+      (name) => new File(["x"], `${name}.jpg`, { type: "image/jpeg" })
+    );
+    const input = document.getElementById("proof-media-upload") as HTMLInputElement;
+    fireEvent.change(input, { target: { files: photos } });
+
+    await waitFor(() => expect(info).toHaveBeenCalledTimes(1));
+    const [toast] = info.mock.calls[0];
+    expect(toast.title).toBe("3 files not added");
+    expect(toast.message).toMatch(/^Check attachment formats and sizes\./);
+    expect(toast.message).toMatch(/That file is not a supported photo, video or document\.$/);
+    info.mockRestore();
   });
 
   it("shows visible credit choices and tells the truth about the note", async () => {
@@ -399,7 +492,9 @@ describe("ProofComposer", () => {
     const user = userEvent.setup();
     render();
     await user.click(forward("Details"));
-    await user.click(screen.getByRole("button", { name: /Proof for Prune the north beds/ }));
+    await user.click(
+      screen.getByRole("button", { name: /Proof for · 3 hours Prune the north beds/ })
+    );
 
     const sheet = await screen.findByRole("dialog", { name: "Prune the north beds" });
     expect(sheet).toBeInTheDocument();

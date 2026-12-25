@@ -16,7 +16,11 @@ import { createBundlingSender } from "../transactions/bundling-sender";
 import type { ProcessJobContext, ProcessJobResult } from "./ports";
 
 export async function processTogether(
-  processJob: (jobId: string, context: ProcessJobContext) => Promise<ProcessJobResult>,
+  processJob: (
+    jobId: string,
+    context: ProcessJobContext,
+    options?: { observedFollower?: string }
+  ) => Promise<ProcessJobResult>,
   input: {
     leadJobId: string;
     followerJobId: string;
@@ -36,9 +40,11 @@ export async function processTogether(
   });
   const [lead, follower] = await Promise.all(
     [leadJobId, followerJobId].map((jobId) =>
-      processJob(jobId, { ...context, transactionSender: bundle.senderFor(jobId) }).finally(() =>
-        bundle.finished(jobId)
-      )
+      processJob(
+        jobId,
+        { ...context, transactionSender: bundle.senderFor(jobId) },
+        jobId === leadJobId ? { observedFollower: followerJobId } : undefined
+      ).finally(() => bundle.finished(jobId))
     )
   );
   return { lead: lead as ProcessJobResult, follower: follower as ProcessJobResult };

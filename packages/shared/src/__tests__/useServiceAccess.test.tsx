@@ -1,9 +1,10 @@
 /** @vitest-environment happy-dom */
-import { act, waitFor } from "@testing-library/react";
+import { act, renderHook, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   useServiceAccess,
   useServiceAccessMutation,
+  useServiceAccessReads,
 } from "../hooks/commitment-pooling/useServiceAccess";
 import { useServiceOfferLines } from "../hooks/commitment-pooling/useServiceOfferLines";
 import {
@@ -24,7 +25,7 @@ import type {
   VoucherWalletSnapshot,
 } from "../modules/commitment-pooling/service-access-wallet-types";
 import type { Address } from "../types/domain";
-import { renderHookWithProviders } from "./test-utils/render-helpers";
+import { createTestWrapper, renderHookWithProviders } from "./test-utils/render-helpers";
 
 const mocks = vi.hoisted(() => ({
   rehearsal: true,
@@ -33,6 +34,9 @@ const mocks = vi.hoisted(() => ({
   error: vi.fn(),
   /** Stands in for the chain's wallet read, which answers "unavailable" until adoption. */
   wallet: null as ((scope: VoucherWalletScope) => Promise<VoucherWalletSnapshot>) | null,
+  /** The signed-in account, which a case may switch while its readers stay mounted. */
+  user: null as null | { primaryAddress: Address; authMode: string; passkeyAccountProfile: null },
+  sender: null as object | null,
 }));
 vi.mock("../modules/commitment-pooling/demo/demo-mode", () => ({
   isDemoPoolingActive: () => mocks.rehearsal,
@@ -59,11 +63,11 @@ vi.mock("../modules/commitment-pooling/service-access-live", async (importOrigin
   };
 });
 vi.mock("../hooks/app/useOnlineStatus", () => ({ useOnlineStatus: () => mocks.online }));
-vi.mock("../hooks/auth/useUser", () => ({
-  useUser: () => ({ primaryAddress: key.buyer, authMode: "wallet", passkeyAccountProfile: null }),
-}));
+vi.mock("../hooks/auth/useUser", () => ({ useUser: () => mocks.user }));
 vi.mock("../hooks/auth/usePrimaryAddress", () => ({ usePrimaryAddress: () => key.buyer }));
-vi.mock("../hooks/blockchain/useTransactionSender", () => ({ useTransactionSender: () => null }));
+vi.mock("../hooks/blockchain/useTransactionSender", () => ({
+  useTransactionSender: () => mocks.sender,
+}));
 vi.mock("../modules/commitment-pooling/service-access-read-repository", () => ({
   createServiceAccessReadRepository: () => ({ getServiceAccess: mocks.read }),
 }));
@@ -89,6 +93,8 @@ describe("service access hooks", () => {
     mocks.rehearsal = true;
     mocks.online = true;
     mocks.wallet = null;
+    mocks.user = { primaryAddress: key.buyer, authMode: "wallet", passkeyAccountProfile: null };
+    mocks.sender = null;
   });
 
   it("consumes the real fixture adapter and replaces its scoped read after an explicit request", async () => {
@@ -342,6 +348,82 @@ describe("service access hooks", () => {
     rerender({ buyer: other });
     await waitFor(() => expect(result.current.data?.mode).toBe("unavailable"));
     expect(result.current.data!.availableActions).toEqual([]);
+  });
+
+  it("shares one read between a page and a list that mounts after the account changes", async () => {
+    mocks.rehearsal = false;
+    const liveKey = { ...key, commitmentId: 4101n };
+    mocks.read.mockResolvedValue(unavailableServiceAccess(liveKey));
+    const wrapper = createTestWrapper();
+    const page = renderHook(() => useServiceAccess(liveKey), { wrapper });
+    await waitFor(() => expect(page.result.current.data).toBeDefined());
+    let answer: (snapshot: ServiceAccessSnapshot) => void = () => undefined;
+    mocks.read.mockImplementation(() => new Promise((resolve) => (answer = resolve)));
+    mocks.user = { ...mocks.user!, authMode: "passkey" };
+    page.rerender();
+    await waitFor(() => expect(mocks.read).toHaveBeenCalledTimes(2));
+
+    // Home's badge mounts later than the page, yet reads under the same key, so it joins the
+    // page's read and sees what the page's acts write there.
+    const list = renderHook(() => useServiceAccessReads([liveKey]), { wrapper });
+    act(() => answer(unavailableServiceAccess(liveKey)));
+    await waitFor(() => expect(list.result.current[0]?.data).toBeDefined());
+    expect(mocks.read).toHaveBeenCalledTimes(2);
+  });
+
+  it("reads the account's bookings again once when its signer changes", async () => {
+    mocks.rehearsal = false;
+    const liveKey = { ...key, commitmentId: 4101n };
+    mocks.read.mockResolvedValue(unavailableServiceAccess(liveKey));
+    mocks.sender = {};
+    const wrapper = createTestWrapper();
+    const page = renderHook(() => useServiceAccess(liveKey), { wrapper });
+    const list = renderHook(() => useServiceAccessReads([liveKey]), { wrapper });
+    await waitFor(() => expect(list.result.current[0]?.data).toBeDefined());
+    const calls = mocks.read.mock.calls.length;
+
+    mocks.sender = {};
+    page.rerender();
+    list.rerender();
+    await waitFor(() => expect(mocks.read).toHaveBeenCalledTimes(calls + 1));
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    });
+    expect(mocks.read).toHaveBeenCalledTimes(calls + 1);
+  });
+
+  it("lets a list that only counts leave the wait for another chain to the page", async () => {
+    mocks.rehearsal = false;
+    const waiting = createServiceRehearsalSnapshot({ ...key, commitmentId: 1024n });
+    waiting.voucherSetups[0]!.destination!.result.phase = "none";
+    mocks.read.mockResolvedValue(waiting);
+    vi.useFakeTimers();
+    const wrapper = createTestWrapper();
+    const badge = renderHook(() => useServiceAccessReads([waiting.key], { poll: false }), {
+      wrapper,
+    });
+    try {
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(1);
+      });
+      expect(badge.result.current[0]?.data).toBeDefined();
+      const calls = mocks.read.mock.calls.length;
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(90_000);
+      });
+      expect(mocks.read).toHaveBeenCalledTimes(calls);
+
+      // The sheet's list still waits on the booking, sharing the badge's read.
+      const sheet = renderHook(() => useServiceAccessReads([waiting.key]), { wrapper });
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(30_001);
+      });
+      expect(mocks.read.mock.calls.length).toBeGreaterThan(calls);
+      sheet.unmount();
+    } finally {
+      badge.unmount();
+      vi.useRealTimers();
+    }
   });
 
   it("observes a remote arrival on an open page, then stops its pending refresh on completion and unmount", async () => {

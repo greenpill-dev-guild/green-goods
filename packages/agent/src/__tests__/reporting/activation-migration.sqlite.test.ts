@@ -17,6 +17,7 @@ let rollbackPath: string;
 beforeEach(async () => {
   harness = new Harness();
   harness.chain.kernels.add(KERNEL);
+  harness.reportedBefore(KERNEL);
   harness.chain.grantRole(TAS.address, KERNEL, { gardener: true });
   harness.delegationModules.push({
     moduleRef: "kernel-0.3.1-permission-v0.0.4",
@@ -46,12 +47,20 @@ beforeEach(async () => {
       string,
       SQLQueryBindings
     >[]) {
-      const columns = Object.keys(row);
+      // The historical switch list had no dialogue planner: that row came with a later migration.
+      if (name === "operating_controls" && row.name === "dialogue_planner") continue;
+      // The historical schema has only the columns it had: later ones are left out of the copy.
+      const known = new Set(
+        (old.query(`PRAGMA table_info("${name}")`).all() as Array<{ name: string }>).map(
+          (column) => column.name
+        )
+      );
+      const columns = Object.keys(row).filter((column) => known.has(column));
       old
         .query(
           `INSERT INTO "${name}" (${columns.map((column) => `"${column}"`).join(",")}) VALUES (${columns.map(() => "?").join(",")})`
         )
-        .run(...Object.values(row));
+        .run(...columns.map((column) => row[column] as SQLQueryBindings));
     }
   old.exec("PRAGMA user_version = 2");
   old.close();

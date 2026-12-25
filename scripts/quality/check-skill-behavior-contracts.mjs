@@ -400,15 +400,27 @@ const contracts = [
       {
         file: ".claude/skills/plan/SKILL.md",
         section: "Lifecycle rules",
-        pattern:
-          /On full or partial implementation, update the plan's status[\s\S]{0,80}machine state[\s\S]{0,40}close only through Close a plan/i,
-        marker: "implementation lifecycle update",
+        pattern: /Use \*\*Lifecycle\*\* for status changes/,
+        marker: "repository lifecycle policy",
       },
       {
         file: ".claude/skills/plan/SKILL.md",
         section: "Close a plan",
-        pattern: /The PR that finishes a plan carries steps 1 to 5; step 6 lands right after the human merge/,
-        marker: "finished plans close in the finishing PR",
+        pattern: /Follow \*\*Closeout\*\* in its stated order/,
+        marker: "repository closeout procedure",
+      },
+      {
+        file: ".agents/adapter.md",
+        section: "Lifecycle",
+        pattern: /Update status, date and machine state for partial or complete implementation/,
+        marker: "implementation lifecycle update",
+      },
+      {
+        file: ".agents/adapter.md",
+        section: "Closeout",
+        pattern:
+          /two commits\. The finishing PR carries the closeout record\. Archive only after the record is committed and the PR merges\./,
+        marker: "finishing PR records closure before the archive commit",
       },
       {
         file: ".agents/adapter.md",
@@ -425,10 +437,22 @@ const contracts = [
     requirements: [
       {
         file: ".claude/skills/ship/SKILL.md",
-        section: "Activation",
+        section: "Requested stage",
         pattern:
-          /^"QA mode", "quick fix", "get this to staging", and similar requests stay in the `targeted` tier and do not publish unless the user also asks to commit, open a PR, merge, release,[\s\S]{0,80}prove the branch ready/m,
+          /^"QA mode", "quick fix", "get this to staging" and ordinary coding or validation requests never authorize publication\./m,
         marker: "QA-to-Ship anti-trigger",
+      },
+      {
+        file: ".claude/skills/ship/SKILL.md",
+        section: "Requested stage",
+        pattern: /^\| Commit \| Prove the change, verify the local commit and stop\. \|$/m,
+        marker: "commit-only request ends locally",
+      },
+      {
+        file: ".claude/skills/ship/SKILL.md",
+        section: "Requested stage",
+        pattern: /^\| Readiness question, .*Checks only\. Leave working files, Git and external records unchanged\./m,
+        marker: "readiness leaves the working tree and external records alone",
       },
     ],
   },
@@ -517,4 +541,4 @@ function main() {
   console.log(`skill behavior contracts: ${report.results.length} scenarios and ${readTaskRouting(REPO_ROOT).tasks.length} task routes passed`);
 }
 
-if (path.resolve(process.argv[1] ?? "") === SCRIPT_PATH) main();
+if (process.argv[1] && fs.existsSync(process.argv[1]) && fs.realpathSync(process.argv[1]) === fs.realpathSync(SCRIPT_PATH)) main();

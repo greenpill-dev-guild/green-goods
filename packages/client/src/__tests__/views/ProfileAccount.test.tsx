@@ -5,6 +5,18 @@ import { MemoryRouter } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import messages from "@green-goods/shared/i18n/en.json";
 
+const { rollout, registerUsername } = vi.hoisted(() => ({
+  rollout: vi.fn(() => false),
+  registerUsername: vi.fn(),
+}));
+
+vi.mock("@green-goods/shared/hooks/ens/useEnsRegistrationEnabled", () => ({
+  useEnsRegistrationEnabled: rollout,
+}));
+vi.mock("@green-goods/shared/hooks/ens/useProfileEnsRegistration", () => ({
+  useProfileEnsRegistration: registerUsername,
+}));
+
 vi.mock("@green-goods/shared/config/passkeyServer", () => ({
   isPasskeyServerEnabled: () => true,
 }));
@@ -55,6 +67,8 @@ function renderAccountTab() {
 describe("ProfileAccount", () => {
   afterEach(() => {
     cleanup();
+    rollout.mockReturnValue(false);
+    registerUsername.mockReset();
   });
 
   it("keeps badges out of the account profile stack", () => {
@@ -76,5 +90,24 @@ describe("ProfileAccount", () => {
     ).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "Username" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /username|claim/i })).not.toBeInTheDocument();
+    expect(registerUsername).not.toHaveBeenCalled();
+  });
+
+  it("shows the existing username and register action when the rollout is on and the registrar is ready", async () => {
+    rollout.mockReturnValue(true);
+    registerUsername.mockReturnValue({
+      status: { data: { status: "ready" } },
+      claim: { mutate: vi.fn() },
+      canRegister: true,
+    });
+
+    renderAccountTab();
+    expect(await screen.findByRole("heading", { name: "Username" })).toBeInTheDocument();
+    expect(screen.getByText("alice")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Register Username" })).toBeEnabled();
+    expect(registerUsername).toHaveBeenCalledWith(
+      "0x1234567890abcdef1234567890abcdef12345678",
+      "alice"
+    );
   });
 });

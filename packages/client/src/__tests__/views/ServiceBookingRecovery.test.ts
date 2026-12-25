@@ -53,11 +53,12 @@ describe("a voucher booking's unfinished acts", () => {
       label: "Send the Transfers",
     });
     expect(serviceActOffered("send", unsent, null)).toBe(true);
-    // It waits on the reader now, so the band says so.
+    // It waits on the reader now, so the band says so and the tracker shows no clock.
     expect(view(unsent, "transfersPending").band).toMatchObject({
       needsYou: true,
       tone: "attention",
     });
+    expect(view(unsent, "transfersPending").tracker).toMatchObject({ at: 4, waiting: null });
     // Once sent, the transfer shows as pending until it arrives, with nothing left to do.
     const sent = bookingStorySnapshot("hubDay", "transfersPending");
     expect(view(sent, "transfersPending").primary).toBeNull();
@@ -70,6 +71,7 @@ describe("a voucher booking's unfinished acts", () => {
     expect(booking.stage).toBe("canceling");
     expect(booking.primary?.label).toBe("Cancel Booking");
     expect(booking.band.needsYou).toBe(true);
+    expect(booking.tracker?.waiting).toBeNull();
     expect(serviceActOffered("cancel", recorded, null)).toBe(true);
     expect(cancelStep(recorded)).toMatchObject({
       action: "dispatchVoucherSetupCommand",
@@ -95,13 +97,68 @@ describe("a voucher booking's unfinished acts", () => {
     expect(sent.map((action) => action.action)).toEqual(["retryVoucherSetupAction"]);
   });
 
+  // PRD-1599: the escrow tried the deposit when the booking arrived, and the capped allowance ran out.
+  it("asks the member to raise the capped allowance, then lets the escrow take the kept deposit", async () => {
+    const short = bookingStorySnapshot("hubDay", "readyToDeposit", { depositRetry: true });
+    const row = short.voucherSetups.find((v) => v.setupId === short.currentVoucherSetupId)!;
+    row.destination!.allowance = 0n;
+    row.holderFunds = { allowance: 0n, balance: row.authorization.voucherUnits * 3n };
+    row.availableActions = [...row.availableActions, "approveVoucherAllowance"];
+    const booking = view(short, "readyToDeposit");
+    expect(booking.stage).toBe("allowanceShort");
+    expect(booking.band.needsYou).toBe(true);
+    expect(booking.primary?.kind).toBe("deposit");
+    expect(booking.band.sentence).toContain("Allow more");
+    const sent: ServiceAccessAction[] = [];
+    const raised = structuredClone(short);
+    const raisedRow = raised.voucherSetups.find((v) => v.setupId === raised.currentVoucherSetupId)!;
+    raisedRow.destination!.allowance = raisedRow.authorization.voucherUnits * 3n;
+    raisedRow.holderFunds = { allowance: raisedRow.authorization.voucherUnits * 3n, balance: 0n };
+    raisedRow.availableActions = raisedRow.availableActions.filter(
+      (a) => a !== "approveVoucherAllowance"
+    );
+    const end = await runServiceAct(short, depositStep, async (action) => {
+      sent.push(action);
+      return {
+        snapshot:
+          action.action === "approveVoucherAllowance"
+            ? raised
+            : bookingStorySnapshot("hubDay", "confirmingDeposit"),
+      };
+    });
+    expect(end).toBe("done");
+    expect(sent.map((action) => action.action)).toEqual([
+      "approveVoucherAllowance",
+      "retryVoucherSetupAction",
+    ]);
+  });
+
   it("offers the deposit's confirmation again only when it didn't reach the source", () => {
     const stuck = bookingStorySnapshot("hubDay", "confirmingDeposit", { ackStuck: true });
     const booking = view(stuck, "confirmingDeposit");
     expect(booking.primary).toEqual({ kind: "retryConfirm", label: "Retry Confirmation" });
     expect(booking.band.needsYou).toBe(true);
+    expect(booking.tracker).toMatchObject({ at: 3, waiting: null });
+    // The sentence says what stopped and what the act does, not the acceptance wait.
+    expect(booking.band.sentence).toBe(
+      "Your voucher is held for this booking, but the confirmation that it arrived didn't reach Green Goods. Retry Confirmation sends it again."
+    );
     expect(booking.secondary?.label).toBe("Cancel Booking");
     expect(serviceActOffered("retryConfirm", stuck, null)).toBe(true);
+    // Ten vouchers are counted as ten.
+    const many = serviceBookingView(
+      {
+        snapshot: bookingStorySnapshot("access", "confirmingDeposit", { ackStuck: true }),
+        coreState: "OFFERED",
+        issuer: VOUCHER_STORY_ISSUERS.greenGoods,
+        approval: VOUCHER_STORY_APPROVALS.greenGoods,
+        held: vouchers(10),
+      },
+      intl
+    )!;
+    expect(many.band.sentence).toMatch(
+      /^Your 10 vouchers are held for this booking, but the confirmation that they arrived/
+    );
     const confirming = bookingStorySnapshot("hubDay", "confirmingDeposit");
     expect(view(confirming, "confirmingDeposit").primary).toBeNull();
     expect(serviceActOffered("retryConfirm", confirming, null)).toBe(false);

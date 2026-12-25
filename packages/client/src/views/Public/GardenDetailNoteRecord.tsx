@@ -360,7 +360,7 @@ export function FieldNoteDialog({
           href={getEASExplorerUrl(chainId, note.id)}
           target="_blank"
           rel="noreferrer noopener"
-          className="text-primary-base hover:underline"
+          className="text-primary-on-surface hover:underline"
         >
           {formatMessage({
             id: "public.gardenDetail.notes.sourceLabel",

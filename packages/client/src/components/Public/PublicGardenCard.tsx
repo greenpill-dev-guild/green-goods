@@ -33,6 +33,7 @@ export function PublicGardenCard({
   return (
     <Link
       to={`/gardens/${garden.slug}`}
+      data-garden-id={garden.id}
       viewTransition
       className={cn(
         "group flex h-full flex-col gap-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-action focus-visible:ring-offset-2",
@@ -57,7 +58,7 @@ export function PublicGardenCard({
 
       <h3
         className={cn(
-          "font-serif font-normal leading-[1.1] tracking-[-0.012em] text-text-strong-950 transition-[color,transform] duration-[var(--spring-spatial-fast-duration)] ease-[var(--spring-spatial-fast-easing)] group-hover:text-primary-action motion-safe:group-hover:-translate-y-px",
+          "font-serif font-normal leading-[1.1] tracking-[-0.012em] text-text-strong-950 transition-[color,transform] duration-[var(--spring-spatial-fast-duration)] ease-[var(--spring-spatial-fast-easing)] group-hover:text-primary-on-surface motion-safe:group-hover:-translate-y-px",
           isLead ? "text-2xl md:text-3xl" : "text-xl"
         )}
         title={garden.name}

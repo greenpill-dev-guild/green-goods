@@ -79,6 +79,34 @@ describe("AdminTextField", () => {
     expect(email).toHaveAttribute("data-invalid", "true");
     expect(screen.getByText("Email").className).toContain("--m3-error");
   });
+
+  it("reserves the message line only when hint, counter, or validation exists (DL-216)", () => {
+    const { container, rerender } = render(<AdminTextField label="Optional note" />);
+    expect(container.querySelector('[data-region="supporting-line"]')).toBeNull();
+
+    rerender(<AdminTextField label="Garden name" required />);
+    expect(container.querySelector('[data-region="supporting-line"]')).toHaveClass(
+      "gg-field-help",
+      "gg-field-message"
+    );
+
+    rerender(<AdminTextField label="Website" reserveMessage />);
+    expect(container.querySelector('[data-region="supporting-line"]')).toHaveClass(
+      "gg-field-message"
+    );
+
+    rerender(<AdminTextField label="Title" showCount inputProps={{ maxLength: 60 }} />);
+    expect(container.querySelector('[data-region="supporting-line"]')).toHaveClass(
+      "gg-field-message"
+    );
+
+    // Error replaces hint in the same line.
+    rerender(
+      <AdminTextField label="Email" helperText="Used for invites." error="Enter a valid email." />
+    );
+    expect(screen.getByRole("alert")).toHaveTextContent("Enter a valid email.");
+    expect(screen.queryByText("Used for invites.")).not.toBeInTheDocument();
+  });
 });
 
 describe("AdminTextArea", () => {

@@ -158,7 +158,7 @@ export function CreateListingDialog({
       <AdminDialog
         open={open}
         onOpenChange={dirtyClose.onOpenChange}
-        size="lg"
+        size="medium"
         // Workspace tone — mounted from the garden hypercert inspector.
         tone="garden"
         title={formatMessage({ id: "app.listing.title", defaultMessage: "List for Yield" })}
@@ -234,6 +234,7 @@ export function CreateListingDialog({
                 defaultMessage: "Price per unit (ETH)",
               })}
               error={formErrors.pricePerUnit?.message}
+              reserveMessage
               placeholder="0.00001"
               {...register("pricePerUnit", {
                 required: formatMessage({
@@ -369,7 +370,7 @@ function ListingProgress({ step }: { step: ListingStep }) {
                   <RiCheckLine className="h-3 w-3 text-white" />
                 </div>
               ) : isActive ? (
-                <RiLoader4Line className="h-5 w-5 animate-spin text-primary-base" />
+                <RiLoader4Line className="h-5 w-5 animate-spin text-primary-on-surface" />
               ) : (
                 <div className="h-2.5 w-2.5 rounded-full bg-stroke-soft" />
               )}

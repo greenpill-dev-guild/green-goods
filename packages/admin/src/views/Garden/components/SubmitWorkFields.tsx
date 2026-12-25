@@ -157,6 +157,7 @@ export function SubmitWorkFields({
               type={input.type}
               required={input.required}
               error={error}
+              reserveMessage={input.type === "number"}
               placeholder={input.placeholder}
               inputProps={input.type === "number" ? { step: "any", min: 0 } : undefined}
               {...registerField(input)}

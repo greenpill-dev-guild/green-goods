@@ -1,5 +1,7 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { ConfigEnv, UserConfig } from "vite";
+import type { ConfigEnv, Plugin, UserConfig } from "vite";
 
 vi.mock("vite", async (importOriginal) => ({
   ...(await importOriginal<typeof import("vite")>()),
@@ -7,7 +9,6 @@ vi.mock("vite", async (importOriginal) => ({
 }));
 vi.mock("../../../../../scripts/lib/env-parity.mjs", () => ({
   assertEnvParity: vi.fn(),
-  assertSentryDsnResolvable: vi.fn(),
   clearAlphaAnalyticsKeys: vi.fn(),
   dropVercelFrameworkVariables: vi.fn(),
 }));
@@ -27,7 +28,6 @@ describe("admin build runtime", () => {
     ["serve", "production", false],
   ] as const)("%s in %s mode enforces production runtime only for builds", async (command, mode, building) => {
     vi.stubEnv("NODE_ENV", "development");
-    vi.stubEnv("SENTRY_AUTH_TOKEN", "");
     expect(typeof adminConfig).toBe("function");
     const config = await (adminConfig as (env: ConfigEnv) => Promise<UserConfig>)({
       command,
@@ -44,5 +44,83 @@ describe("admin build runtime", () => {
     } else {
       expect(config.define).not.toHaveProperty("process.env.NODE_ENV");
     }
+  });
+});
+
+describe("admin dev server address", () => {
+  it.each([
+    [undefined, "127.0.0.1"],
+    ["false", "127.0.0.1"],
+    ["1", "127.0.0.1"],
+    ["true", true],
+  ] as const)("listens beyond loopback only on request (GREEN_GOODS_DEV_LAN=%s)", async (requested, host) => {
+    vi.stubEnv("GREEN_GOODS_DEV_LAN", requested);
+    const config = await (adminConfig as (env: ConfigEnv) => Promise<UserConfig>)({
+      command: "serve",
+      mode: "development",
+    });
+    expect(config.server?.host).toBe(host);
+  });
+});
+
+describe("admin telemetry segmentation", () => {
+  it.each([
+    ["", false],
+    ["true", "hidden"],
+  ] as const)("emits source maps only on request (GG_ENABLE_SOURCEMAPS=%s)", async (requested, expected) => {
+    vi.stubEnv("SENTRY_AUTH_TOKEN", "unused-token-from-previous-builds");
+    vi.stubEnv("GG_ENABLE_SOURCEMAPS", requested);
+    vi.stubEnv("VERCEL_ENV", "production");
+
+    const config = await (adminConfig as (env: ConfigEnv) => Promise<UserConfig>)({
+      command: "build",
+      mode: "production",
+    });
+    expect(config.build?.sourcemap).toBe(expected);
+  });
+
+  it("hands the bundle its surface and release, and no test-traffic lists", async () => {
+    vi.stubEnv("VITE_APP_VERSION", "3ee6594ef3e5");
+
+    const config = await (adminConfig as (env: ConfigEnv) => Promise<UserConfig>)({
+      command: "serve",
+      mode: "development",
+    });
+
+    expect(config.define).toMatchObject({
+      "import.meta.env.VITE_APP_SURFACE": '"admin"',
+      "import.meta.env.VITE_TELEMETRY_RELEASE": '"green-goods-admin@3ee6594ef3e5"',
+    });
+    expect(Object.keys(config.define ?? {}).some((key) => key.includes("TELEMETRY_TEST"))).toBe(
+      false
+    );
+  });
+});
+
+describe("Grove C0b storage fixture (PRD-1657)", () => {
+  it.each([
+    ["alpha", { VERCEL_GIT_COMMIT_REF: "alpha" }, true],
+    ["beta", { VERCEL_GIT_COMMIT_REF: "develop", VERCEL_TARGET_ENV: "staging" }, false],
+    ["production", { VERCEL_GIT_COMMIT_REF: "main", VERCEL_TARGET_ENV: "production" }, false],
+    ["a local build", {}, false],
+  ] as const)("%s Hub build", async (_name, env, ships) => {
+    for (const [key, value] of Object.entries(env)) vi.stubEnv(key, value);
+    const config = await (adminConfig as (env: ConfigEnv) => Promise<UserConfig>)({
+      command: "build",
+      mode: "production",
+    });
+    const plugin = (config.plugins as Plugin[]).find(
+      (candidate) => candidate?.name === "green-goods-grove-c0b-fixture"
+    );
+    const emitFile = vi.fn();
+    (plugin?.generateBundle as (() => void) | undefined)?.call({ emitFile } as never);
+    // The client's grove-c0b-fixture.test.ts pins these files' digests.
+    const files = ships ? ["index.html", "fixture.js", "offline.js"] : [];
+    expect(emitFile.mock.calls.map(([asset]) => [asset.fileName, asset.source])).toEqual(
+      files.map((name) => [
+        `grove-c0b-v1/${name}`,
+        readFileSync(resolve(__dirname, "../../../../shared/fixtures/grove-c0b", name)),
+      ])
+    );
   });
 });

@@ -188,9 +188,9 @@ describe("local server run lifecycle parity", () => {
     const first = await call(handleState, localRequest("GET", "/api/state"));
     expect(first.status).toBe(200);
     expect(Object.keys(first.body).sort()).toEqual(
-      ["address", "entries", "named", "openRun", "readAt", "run", "runs", "team", "you"].sort(),
+      ["address", "entries", "named", "openRuns", "readAt", "run", "runs", "team", "you"].sort(),
     );
-    expect(first.body.openRun).toBe("run-1");
+    expect(first.body.openRuns).toEqual({ beta: "run-1" });
     expect(first.body.runs[0]).toMatchObject({ id: "run-1", legacy: true, openedAt: "2026-09-04T19:10:00.000Z" });
     expect(first.body.entries["PWA-021"].Afo.s).toBe("fail");
     // The legacy file is untouched; Run 1 holds a byte-identical copy.
@@ -216,14 +216,14 @@ describe("local server run lifecycle parity", () => {
       localRequest("POST", "/api/state", { run: "run-1", entries: { "PWA-021": { s: "pass" } } }),
     );
     expect(closed.status).toBe(409);
-    expect(closed.body).toMatchObject({ reason: "closed", openRun: "run-2" });
+    expect(closed.body).toMatchObject({ reason: "closed", openRuns: { beta: "run-2" } });
 
     const stale = await call(
       handleRuns,
       localRequest("POST", "/api/runs", { action: "rollover", label: "Again", environment: "beta", expectedOpenRun: "run-1" }, "Gui"),
     );
     expect(stale.status).toBe(409);
-    expect(stale.body).toMatchObject({ reason: "stale", openRun: "run-2" });
+    expect(stale.body).toMatchObject({ reason: "stale", openRuns: { beta: "run-2" } });
 
     const open = await call(
       handleState,

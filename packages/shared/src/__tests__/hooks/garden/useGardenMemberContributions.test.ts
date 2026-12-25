@@ -3,14 +3,22 @@ import { waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { gardensKeys } from "../../../config/query-keys/garden";
 import { usePrimaryAddress } from "../../../hooks/auth/usePrimaryAddress";
-import { useGardenMemberContributions } from "../../../hooks/garden/useGardenMemberContributions";
+import {
+  type MemberReadiness,
+  useGardenMemberContributions,
+  useGardenMemberReadiness,
+} from "../../../hooks/garden/useGardenMemberContributions";
 import { getGardenMemberContributions } from "../../../modules/data/garden-member-contributions";
+import { getGardenMemberReadiness } from "../../../modules/data/garden-member-readiness";
 import { renderHookWithQueryClient } from "../../test-utils/query-client-render";
 import { createTestQueryClient } from "../../test-utils/query-client";
 import type { Address } from "../../../types/domain";
 
 vi.mock("../../../modules/data/garden-member-contributions", () => ({
   getGardenMemberContributions: vi.fn(),
+}));
+vi.mock("../../../modules/data/garden-member-readiness", () => ({
+  getGardenMemberReadiness: vi.fn(),
 }));
 vi.mock("../../../hooks/auth/usePrimaryAddress", () => ({ usePrimaryAddress: vi.fn() }));
 const account: Address = "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
@@ -99,5 +107,83 @@ describe("useGardenMemberContributions", () => {
     rerender({ enabled: true });
     expect(result.current.byAccount).toEqual({});
     expect(getGardenMemberContributions).not.toHaveBeenCalled();
+  });
+});
+
+describe("useGardenMemberReadiness", () => {
+  const readiness = {
+    status: "read",
+    stage: "gettingStarted",
+    firstSentAt: 1_700_000_000_000,
+    firstApprovedAt: null,
+  } satisfies MemberReadiness;
+
+  beforeEach(() => {
+    vi.mocked(getGardenMemberReadiness)
+      .mockReset()
+      .mockResolvedValue({ [account]: readiness });
+  });
+
+  it.each(["owners", "stewards"] as const)("reads readiness for this garden's %s", async (role) => {
+    const { result } = renderHookWithQueryClient(() =>
+      useGardenMemberReadiness({
+        garden: { ...garden, owners: [], [role]: [viewer] },
+        accounts,
+      })
+    );
+    await waitFor(() =>
+      expect(result.current).toEqual({ canView: true, byAccount: { [account]: readiness } })
+    );
+    expect(getGardenMemberReadiness).toHaveBeenCalledWith(
+      { garden: garden.id, accounts, chainId: garden.chainId },
+      undefined,
+      expect.any(AbortSignal)
+    );
+  });
+
+  it("masks cached readiness while disabled and when the viewer signs out", async () => {
+    const { result, rerender } = renderHookWithQueryClient(
+      ({ enabled }) => useGardenMemberReadiness({ garden, accounts, enabled }),
+      { initialProps: { enabled: true } }
+    );
+    await waitFor(() => expect(result.current.byAccount[account]).toEqual(readiness));
+    vi.mocked(getGardenMemberReadiness).mockClear();
+    rerender({ enabled: false });
+    expect(result.current).toEqual({ canView: true, byAccount: {} });
+
+    vi.mocked(usePrimaryAddress).mockReturnValue(null);
+    rerender({ enabled: true });
+    expect(result.current).toEqual({ canView: false, byAccount: {} });
+    expect(getGardenMemberReadiness).not.toHaveBeenCalled();
+  });
+
+  it("uses the selected garden's evidence and hides it after a role change", async () => {
+    const otherGarden = { ...garden, id: "0x2222222222222222222222222222222222222222" };
+    const otherReadiness = {
+      status: "read",
+      stage: "registered",
+      firstSentAt: null,
+      firstApprovedAt: null,
+    } satisfies MemberReadiness;
+    vi.mocked(getGardenMemberReadiness).mockImplementation(async (scope) => ({
+      [account]: scope.garden === garden.id ? readiness : otherReadiness,
+    }));
+
+    const { result, rerender } = renderHookWithQueryClient(
+      ({ selected }) => useGardenMemberReadiness({ garden: selected, accounts }),
+      { initialProps: { selected: garden } }
+    );
+    await waitFor(() => expect(result.current.byAccount[account]).toEqual(readiness));
+
+    rerender({ selected: otherGarden });
+    expect(result.current.byAccount[account]).toEqual({ status: "loading" });
+    await waitFor(() => expect(result.current.byAccount[account]).toEqual(otherReadiness));
+
+    vi.mocked(getGardenMemberReadiness).mockClear();
+    rerender({ selected: { ...otherGarden, owners: [] } });
+    expect(result.current).toEqual({ canView: false, byAccount: {} });
+    rerender({ selected: { ...garden, owners: [] } });
+    expect(result.current).toEqual({ canView: false, byAccount: {} });
+    expect(getGardenMemberReadiness).not.toHaveBeenCalled();
   });
 });

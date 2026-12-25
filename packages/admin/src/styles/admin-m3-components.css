@@ -9,14 +9,6 @@
  * admin-m3-overrides.css (Step 5).
  * ============================================================================ */
 
-/* Toast / Snackbar (react-hot-toast) — M3 inverse surface */
-.admin-m3 [data-hot-toast] > div {
-  background: rgb(var(--m3-inverse-surface)) !important;
-  color: rgb(var(--m3-inverse-on-surface)) !important;
-  border-radius: var(--m3-shape-xs) !important;
-  box-shadow: var(--m3-elevation-2) !important;
-}
-
 /* Date Picker (react-day-picker) — M3 surface + shape */
 .admin-m3 .rdp {
   border-radius: var(--m3-shape-lg);
@@ -248,6 +240,28 @@
   [data-component="ActionFlowStepper"] *,
   [data-component="AdminSelectableCard"] {
     transition: none !important;
+  }
+}
+
+/* ============================================================================
+ * Hub loading skeletons (DL-218)
+ * Fill uses --admin-skeleton-fill (light #ECE9E2, dark #4A4138) with a 1.6s
+ * opacity pulse that stops under prefers-reduced-motion. Imported by both the
+ * Hub runtime and Storybook so placeholder bars match across both.
+ * ============================================================================ */
+@keyframes adminSkeletonPulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.45; }
+}
+
+.admin-skeleton-bar {
+  background-color: rgb(var(--admin-skeleton-fill));
+  animation: adminSkeletonPulse var(--admin-skeleton-pulse-duration, 1.6s) ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .admin-skeleton-bar {
+    animation: none;
   }
 }
 

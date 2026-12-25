@@ -5,6 +5,11 @@
  * that G$ amount, and at today's rate, marked "about", after that (decision 15).
  */
 
+import {
+  previewUsdcRequestTerms,
+  promiseRewardLegsOf,
+  type RewardLeg,
+} from "@green-goods/shared/commitment-pooling";
 import { displayBucketOf } from "@green-goods/shared/modules/commitment-pooling/display-groups";
 import {
   type CommitmentMetadataV1,
@@ -16,6 +21,7 @@ import {
   type GoodDollarPriceState,
   goodDollarWeiToUsdCents,
 } from "@green-goods/shared/modules/wallet/good-dollar-price";
+import { formatTokenAmount } from "@green-goods/shared/utils/blockchain/vaults";
 import type { IntlShape } from "react-intl";
 import { railLabel } from "../CommitmentDialog/commitmentDialogPresentation";
 import { formatGoodDollars, formatUsd } from "../poolPresentation";
@@ -24,6 +30,8 @@ import { dayText, exactTime } from "../poolTime";
 type TermsIntl = Pick<IntlShape, "formatMessage" | "formatDate" | "formatDateToParts" | "locale">;
 
 export interface GroupReward {
+  /** Per-copy exact USDC terms, on their own or beside a G$ reward. */
+  usdcLegs?: readonly (RewardLeg | null)[];
   /** The G$ amount on a copy nobody has taken: what new copies take and Edit Reward changes. */
   currentWei: bigint | null;
   /** Each untaken copy's current reward, which may differ after a partial edit. */
@@ -59,6 +67,22 @@ export function groupReward(
       return bucket === "inProgress" || bucket === "kept";
     })
     .map(agreementOf);
+  const usdcLegs = children.map((child) => {
+    if (child.claimType !== "INDIVIDUAL") return null;
+    const metadata = metadataOf(child);
+    if (child.considerationRail === "ARBITRUM_EXTERNAL")
+      return (
+        previewUsdcRequestTerms({ request: child, rewardVersion: metadata?.rewardVersion ?? 0 })
+          ?.leg ?? null
+      );
+    return (
+      promiseRewardLegsOf(child, metadata)?.legs.find(
+        (leg) => leg.rail === "garden-safe" && leg.usdCentsAsSet === null
+      ) ?? null
+    );
+  });
+  if (usdcLegs.some((leg) => leg !== null))
+    return { usdcLegs, currentWei: null, centsAsSet: null, available, taken };
   if (!source || !isGoodDollarReward(source))
     return { currentWei: null, centsAsSet: null, available, taken };
   const currentWei = source.considerationAmount ?? null;
@@ -90,6 +114,12 @@ export function rewardText(
   );
 }
 
+function countedAmounts(labels: readonly string[]): string {
+  const counts = new Map<string, number>();
+  for (const label of labels) counts.set(label, (counts.get(label) ?? 0) + 1);
+  return [...counts].map(([label, count]) => `${count} × ${label}`).join(" · ");
+}
+
 /**
  * "$5.00 each in G$, paid once it's kept (38,866 G$, set Sep 28)", or how it
  * differs after Edit Reward. The day shows only while the reward is still the
@@ -103,6 +133,25 @@ function rewardLine(
   set: { at: number | null; now: number }
 ): string {
   const [first] = children;
+  if (reward.usdcLegs) {
+    const labels = reward.usdcLegs.map((leg, index) => {
+      const child = children[index];
+      const goodDollars =
+        child && isGoodDollarReward(child)
+          ? `${formatGoodDollars(child.considerationAmount ?? 0n, intl.locale)} G$`
+          : null;
+      if (!leg) return goodDollars ?? railLabel(child?.considerationRail, intl.formatMessage);
+      const usdc = intl.formatMessage(
+        { id: "app.commitment.reward.tokenAmount", defaultMessage: "{amount} {symbol}" },
+        {
+          amount: formatTokenAmount(leg.amount, leg.decimals, leg.decimals, intl.locale),
+          symbol: leg.symbol,
+        }
+      );
+      return goodDollars ? `${goodDollars} + ${usdc}` : usdc;
+    });
+    return countedAmounts(labels);
+  }
   if (!first || reward.currentWei === null) {
     return railLabel(first?.considerationRail ?? null, intl.formatMessage);
   }
@@ -110,14 +159,8 @@ function rewardLine(
   const goodDollars = formatGoodDollars(reward.currentWei, intl.locale);
   const labelOf = (agreement: GroupReward["available"][number]) =>
     agreement.wei === null ? "—" : rewardText(intl, agreement.wei, agreement.centsAsSet, price);
-  const amountsOf = (agreements: GroupReward["available"]) => {
-    const amounts = new Map<string, number>();
-    for (const agreement of agreements) {
-      const label = labelOf(agreement);
-      amounts.set(label, (amounts.get(label) ?? 0) + 1);
-    }
-    return [...amounts].map(([label, count]) => `${count} × ${label}`).join(" · ");
-  };
+  const amountsOf = (agreements: GroupReward["available"]) =>
+    countedAmounts(agreements.map(labelOf));
   const mixedAvailable = reward.available.some((agreement) => labelOf(agreement) !== current);
   const mixed = mixedAvailable || reward.taken.some((agreement) => labelOf(agreement) !== current);
   if (mixedAvailable) {

@@ -1,4 +1,5 @@
 import {
+  type CommitmentReadModel,
   liveVoucherIssuerName,
   type ServiceAccessSnapshot,
   type VoucherIssuer,
@@ -6,16 +7,17 @@ import {
 import type { Address } from "@green-goods/shared/types/domain";
 import { formatTokenAmount } from "@green-goods/shared/utils/blockchain/vaults";
 import type { IntlShape } from "react-intl";
-import { bookingFacts, bookingSentence } from "./serviceBookingCopy";
+import { bookingFacts, bookingHowItWorks, bookingSentence } from "./serviceBookingCopy";
 import {
   ACTS,
-  CHIP,
+  bookingNeedsYou,
+  bookingPill,
   currentVoucherSetup,
-  NEEDS_YOU,
   POSITION,
   recoveryAct,
   same,
   serviceBookingStage,
+  SPLIT_STAGES,
   WAITING,
 } from "./serviceBookingStage";
 import {
@@ -23,6 +25,7 @@ import {
   bookingDelivery,
   bookingDetails,
   bookingPhases,
+  bookingTracker,
   bookingTransfers,
 } from "./serviceBookingSteps";
 import type {
@@ -33,7 +36,9 @@ import type {
   ServiceBandTone,
   ServiceBookingInput,
   ServiceBookingView,
+  ServicePill,
   ServiceProfile,
+  ServiceSplit,
 } from "./serviceBookingTypes";
 
 /**
@@ -92,6 +97,19 @@ export function catalogVoucherIssuer(
 export const SERVICE_ACCEPTANCE_WINDOW_SECONDS = 7n * 86_400n;
 
 /** The offer's unit label names the pilot's service until its terms carry a kind. */
+/** A split stage's pill, neutral while the split waits on others rather than on the reader. */
+const waitingPill = (pill: ServicePill | null, waits: boolean): ServicePill | null =>
+  pill && waits ? { ...pill, tone: "neutral" } : pill;
+
+/** The visit report the promise page reads: a hub-day booking's (PRD-1670), no other's. */
+export function visitReportRead(snapshot: ServiceAccessSnapshot | null) {
+  return {
+    chainId: snapshot?.key.sourceChainId ?? 0,
+    commitmentId: snapshot?.key.commitmentId ?? null,
+    enabled: snapshot !== null && serviceProfile(snapshot.offer?.unitLabel) === "hubDay",
+  };
+}
+
 function serviceProfile(unitLabel: string | null | undefined): ServiceProfile {
   const unit = unitLabel?.trim().toLocaleLowerCase() ?? "";
   if (unit.includes("hub")) return "hubDay";
@@ -135,6 +153,23 @@ export function bookingVoucherPair(
         : earned
           ? { token: earned.asset.token, account: earned.issuer }
           : null;
+}
+
+/**
+ * A promise that may be the reader's booking of a service: an approval-gated offer one person
+ * takes up, made by someone else. Only these are read as bookings, and only these hold their
+ * team and History back until the read answers.
+ */
+export function mayBeBooking(
+  commitment: Pick<CommitmentReadModel, "direction" | "claimMode" | "claimType" | "creator">,
+  viewer: Address | null | undefined
+): boolean {
+  return (
+    commitment.direction === "OFFER" &&
+    commitment.claimMode === "APPROVAL_GATED" &&
+    commitment.claimType === "INDIVIDUAL" &&
+    (!viewer || commitment.creator?.toLowerCase() !== viewer.toLowerCase())
+  );
 }
 
 /** A promise its service's own acts govern: the generic take-up and claims step aside. */
@@ -182,7 +217,48 @@ export function ownServiceOfferView(
   };
 }
 
+/**
+ * Whether a booking needs its reader, as a list row reads it: the booking's own stage, worked out
+ * from the same read the promise page uses, so a row and the page's band never disagree. A row
+ * the read hasn't answered for, or an offer with no voucher route, says nothing.
+ */
+export function bookingNeedsYouOf(
+  snapshot: ServiceAccessSnapshot | null | undefined,
+  coreState: ServiceBookingInput["coreState"] | null | undefined,
+  acceptedAt?: number | null
+): boolean {
+  if (!snapshot || !coreState) return false;
+  const stage = serviceBookingStage({ snapshot, coreState, held: null, acceptedAt });
+  return stage !== null && bookingNeedsYou(stage, currentVoucherSetup(snapshot), coreState);
+}
+
 /** Everything the promise page draws for one voucher offer or booking. */
+
+/**
+ * The service a release pays for: in proportion to the booking, and never zero for a release,
+ * since the final split refuses a release with no delivered unit.
+ */
+function deliveredFor(release: bigint, units: bigint, serviceUnits: bigint): bigint {
+  const proportional = units > 0n ? (serviceUnits * release) / units : 0n;
+  return release > 0n && proportional === 0n ? 1n : proportional;
+}
+
+/**
+ * The split with the holder's own return (PRD-1670): anything from nothing up to the issuer's
+ * ceiling comes back, the rest is released, and the service it pays for follows.
+ */
+export function splitWithRefund(split: ServiceSplit, refund: bigint): ServiceSplit {
+  const units = split.release + split.refund;
+  const back = refund < 0n ? 0n : refund > split.ceiling ? split.ceiling : refund;
+  const release = units - back;
+  return {
+    ...split,
+    refund: back,
+    release,
+    delivered: deliveredFor(release, units, split.serviceUnits),
+  };
+}
+
 export function serviceBookingView(
   input: ServiceBookingInput,
   intl: Pick<IntlShape, "formatMessage" | "formatDate" | "locale">
@@ -206,29 +282,33 @@ export function serviceBookingView(
   const final = d?.finalAllocation ?? null;
   const deadline = setup?.authorization.acceptanceDeadline ?? null;
   // The split the holder can approve: the issuer's return limit comes back, the rest is released.
+  // A problem raised on a proposed return keeps that limit, since it says what was delivered.
   const ceiling = d?.issuerReturnCeiling ?? 0n;
   const refund = final
     ? final.allocation.refundVoucherUnits
-    : stage === "returnProposed"
+    : stage === "returnProposed" || stage === "problemReported"
       ? ceiling < units
         ? ceiling
         : units
-      : 0n;
+      : // Nothing was delivered on a promise that ended early, so its steps show a return.
+        stage === "returnDue"
+        ? units
+        : 0n;
   const release = final ? final.allocation.releaseVoucherUnits : units - refund;
-  // Whatever is released pays for some service, so a partial one-unit delivery counts as one,
-  // never zero: the final split refuses a release with no delivered unit.
-  const proportional = units > 0n ? (serviceUnits * release) / units : 0n;
   const delivered = final
     ? final.allocation.approvedDeliveredServiceUnits
-    : release > 0n && proportional === 0n
-      ? 1n
-      : proportional;
+    : deliveredFor(release, units, serviceUnits);
   const reported =
-    final !== null || stage === "returnProposed" || stage === "readyToClose" || stage === "closed";
+    final !== null ||
+    stage === "returnProposed" ||
+    stage === "readyToClose" ||
+    stage === "closed" ||
+    (stage === "problemReported" && input.proofRecorded === true);
   const accessDays = profile === "access" ? Number(serviceUnits) : 0;
   const daysDone = reported ? Number(delivered) : (input.schedule?.accessDay ?? null);
   const kept = stage === "closed" && (coreState === "FULFILLED" || coreState === "RECONCILED");
-  const endedEarly = stage === "closed" && coreState === "CANCELLED";
+  // An expired promise can no longer be kept, so its booking ended early as a canceled one did.
+  const endedEarly = stage === "closed" && (coreState === "CANCELLED" || coreState === "EXPIRED");
   const n = count(units);
   const ctx: BookingContext = {
     input,
@@ -271,12 +351,20 @@ export function serviceBookingView(
   };
   // A stage that waits on others still needs the reader when an act of theirs stopped partway.
   const recovery = recoveryAct(stage, setup);
-  const needsYou = stage === "requestNotSent" || NEEDS_YOU.has(stage) || recovery !== null;
+  // A hub day reported cut short has no split to approve until the issuer's return lands.
+  const report = profile === "hubDay" ? (input.visitReport ?? null) : null;
+  // The escrow keeps only the ceiling, so an authorization at zero is read from its event.
+  const returnAuthorized = d?.issuerReturnAuthorized ?? ceiling > 0n;
+  const returnAwaited = report !== null && report.usableHours < report.ofHours && !returnAuthorized;
+  const needsYou = bookingNeedsYou(stage, setup, coreState, returnAwaited);
+  // A split stage that waits on others asks nothing of the reader: no close, no warning.
+  const splitWaits = SPLIT_STAGES.has(stage) && !needsYou;
+  if (splitWaits) ctx.splitWaits = { returnAwaited };
   const tone: ServiceBandTone = needsYou
     ? "attention"
     : kept
       ? "kept"
-      : WAITING.has(stage)
+      : WAITING.has(stage) || SPLIT_STAGES.has(stage)
         ? "waiting"
         : "neutral";
   const act = (kind: ServiceActKind): ServiceAct => ({
@@ -288,7 +376,7 @@ export function serviceBookingView(
               ? "wait.sendRequest"
               : stage === "notEnough"
                 ? "of.cta.reviewTerms"
-                : "of.cta.redeem"
+                : "of.cta.book"
           )
         : kind === "deposit"
           ? ctx.one
@@ -296,7 +384,10 @@ export function serviceBookingView(
             : t("rd.a.deposit", { n })
           : kind === "exchange"
             ? t("of.a.exchange")
-            : t(`rd.a.${kind}`),
+            : // A visit delivered in full and one cut short close the same way (DL-192).
+              kind === "close" || kind === "review"
+              ? t("rd.a.confirmVisit")
+              : t(`rd.a.${kind}`),
   });
   const held = input.held ?? 0n;
   // Approved, but the reader holds less than the deposit takes: the deposit would be refused, so
@@ -304,7 +395,9 @@ export function serviceBookingView(
   const depositShort = stage === "readyToDeposit" && input.held !== null && input.held < units;
   const [stageKind, secondaryKind] = depositShort
     ? (["exchange", "cancel"] as const)
-    : (ACTS[stage] ?? [null, null]);
+    : splitWaits
+      ? [null, ACTS[stage]?.[1] ?? null]
+      : (ACTS[stage] ?? [null, null]);
   const primaryKind = recovery ?? stageKind;
   const phases = bookingPhases(ctx);
   // Before any booking, a paused issuer stops a new one whatever the reader holds.
@@ -312,12 +405,6 @@ export function serviceBookingView(
     (stage === "open" || stage === "notEnough") && input.issuer?.standing.bookings === "paused";
   // A paused offer the reader can't afford has no act: nothing to exchange into, nothing to book.
   const actsPaused = issuerPaused && stage === "notEnough";
-  const pillId = endedEarly
-    ? "app.voucher.pp.st.endedEarly"
-    : stage === "requestInTransit" || stage === "activationInTransit"
-      ? "app.voucher.wait.messagePending"
-      : null;
-  const chipTone = CHIP[stage];
   const shortDoor = () => ({
     title: t("of.r.shortV.t", { have: count(held), unit: unit(held) }),
     body: t(
@@ -339,11 +426,11 @@ export function serviceBookingView(
       tone,
       sentence: bookingSentence(ctx),
       needsYou,
-      pillId,
-      chip:
-        chipTone && !pillId ? { labelId: `app.voucher.pp.chip.${stage}`, tone: chipTone } : null,
+      pill: waitingPill(bookingPill(stage, profile, { kept, endedEarly }), splitWaits),
     },
+    tracker: bookingTracker(ctx),
     facts: bookingFacts(ctx),
+    howItWorks: bookingHowItWorks(ctx),
     termsVersion: revision !== null ? t("pp.version", { v: revision.toString() }) : null,
     phases,
     transfers: bookingTransfers(ctx),
@@ -364,14 +451,17 @@ export function serviceBookingView(
           ? shortDoor()
           : null,
     issuerPaused,
-    // History keeps what happened; the step under way shows in the booking's steps.
-    events: phases
-      .flatMap((p) => p.steps)
-      .filter((entry) => entry.state !== "todo" && entry.state !== "now")
-      .reverse(),
     split:
       stage === "readyToClose" || stage === "returnProposed"
-        ? { delivered, release, refund }
+        ? {
+            delivered,
+            release,
+            refund,
+            ceiling: ceiling < units ? ceiling : units,
+            returnAuthorized,
+            serviceUnits,
+            decimals: asset?.decimals ?? 0,
+          }
         : null,
     confirm: bookingConfirm(ctx),
     words: {

@@ -1,8 +1,15 @@
 import { Button } from "@green-goods/shared/components/Button";
-import { RiAlertLine, RiDeleteBinLine, RiRefreshLine, RiWallet3Line } from "@remixicon/react";
+import {
+  RiAlertLine,
+  RiDeleteBinLine,
+  RiKey2Line,
+  RiRefreshLine,
+  RiWallet3Line,
+} from "@remixicon/react";
 import { Component, type ErrorInfo, type ReactNode } from "react";
 import { AdminLoadingScreen } from "@/components/AdminLoadingScreen";
 import { ConnectPrompt } from "@/components/Layout/ConnectPrompt";
+import { SignInSlots } from "@/components/SignInSlots";
 
 /**
  * The boot surfaces render before any provider exists — no IntlProvider, no
@@ -25,6 +32,8 @@ const BOOT_COPY: Record<
     connectDescription: string;
     connect: string;
     passkey: string;
+    otherWays: string;
+    connectDescriptionWithEmail: string;
   }
 > = {
   en: {
@@ -38,8 +47,11 @@ const BOOT_COPY: Record<
     connectTitle: "Connect to continue",
     connectDescription:
       "Connect your wallet or sign in with a passkey to open the Green Goods Hub.",
-    connect: "Connect Wallet",
-    passkey: "Sign in with Passkey",
+    connect: "Sign in with a Wallet",
+    passkey: "Continue with Passkey",
+    otherWays: "Other Ways to Sign In",
+    connectDescriptionWithEmail:
+      "Sign in with a passkey, your email or a wallet to open the Green Goods Hub.",
   },
   es: {
     loading: "Abriendo tu espacio de trabajo…",
@@ -52,8 +64,11 @@ const BOOT_COPY: Record<
     connectTitle: "Conectar para continuar",
     connectDescription:
       "Conecta tu billetera o inicia sesión con una clave de acceso para abrir el Green Goods Hub.",
-    connect: "Conectar billetera",
-    passkey: "Entrar con passkey",
+    connect: "Entrar con wallet",
+    passkey: "Continuar con clave de acceso",
+    otherWays: "Otras formas de entrar",
+    connectDescriptionWithEmail:
+      "Entra con una clave de acceso, tu correo o una wallet para abrir el Green Goods Hub.",
   },
   pt: {
     loading: "Abrindo seu espaço de trabalho…",
@@ -66,13 +81,31 @@ const BOOT_COPY: Record<
     connectTitle: "Conectar para continuar",
     connectDescription:
       "Conecte sua carteira ou entre com uma chave de acesso para abrir o Green Goods Hub.",
-    connect: "Conectar carteira",
-    passkey: "Entrar com passkey",
+    connect: "Entrar com wallet",
+    passkey: "Continuar com chave de acesso",
+    otherWays: "Outras formas de entrar",
+    connectDescriptionWithEmail:
+      "Entre com uma chave de acesso, seu e-mail ou uma wallet para abrir o Green Goods Hub.",
   },
 };
 
-/** The language chosen in the app, when storage can be read. */
+/**
+ * The language chosen on any Green Goods site, when it can be read: the `gg-language` cookie on
+ * the shared domain first, as Shared's `readStoredLanguage` reads it (PRD-1493), so a choice made
+ * in the App opens the Hub's sign-in in it, else this site's own storage.
+ */
 function storedLanguage(): string | null {
+  try {
+    for (const part of document.cookie.split(";")) {
+      const [name, ...value] = part.trim().split("=");
+      if (name === "gg-language" && value.length > 0) {
+        const shared = decodeURIComponent(value.join("="));
+        if (shared) return shared;
+      }
+    }
+  } catch {
+    // Cookies can be blocked; this site's own choice still applies.
+  }
   try {
     return window.localStorage.getItem("gg-language");
   } catch {
@@ -118,13 +151,20 @@ export function BootShell() {
   return <AdminLoadingScreen label={copy.loading} locale={locale} />;
 }
 
-/** Provider-free entry to the existing wallet and passkey sign-in paths. */
+/**
+ * Provider-free entry to the passkey and wallet sign-in paths. It fills the same slots as
+ * the Hub's sign-in with the same two actions, so the workspace takes over without the
+ * screen changing; the copy matches the locale catalogs' `app.login.button.*` strings.
+ */
 export function BootConnect({
   onConnect,
   onPasskey,
+  onOtherWays,
 }: {
   onConnect: () => void;
   onPasskey: () => void;
+  /** With email sign-in on, the second slot opens the other ways (email, a wallet) instead. */
+  onOtherWays?: () => void;
 }) {
   const locale = resolveBootLocale();
   const copy = BOOT_COPY[locale];
@@ -132,30 +172,50 @@ export function BootConnect({
     <main id="main-content">
       <ConnectPrompt
         title={copy.connectTitle}
-        description={copy.connectDescription}
+        description={onOtherWays ? copy.connectDescriptionWithEmail : copy.connectDescription}
         lang={locale}
         action={
-          <div className="flex flex-col items-stretch gap-2">
-            <Button
-              type="button"
-              emphasis="primary"
-              size="lg"
-              leadingIcon={<RiWallet3Line className="h-[18px] w-[18px]" aria-hidden="true" />}
-              onClick={onConnect}
-              data-testid="connect-wallet-button"
-            >
-              {copy.connect}
-            </Button>
-            <Button
-              type="button"
-              emphasis="secondary"
-              size="lg"
-              onClick={onPasskey}
-              data-testid="passkey-start-button"
-            >
-              {copy.passkey}
-            </Button>
-          </div>
+          <SignInSlots
+            slotOne={
+              <Button
+                className="w-full"
+                type="button"
+                emphasis="primary"
+                size="lg"
+                leadingIcon={<RiKey2Line className="h-[18px] w-[18px]" aria-hidden="true" />}
+                onClick={onPasskey}
+                data-testid="passkey-start-button"
+              >
+                <span className="min-w-0 truncate">{copy.passkey}</span>
+              </Button>
+            }
+            slotTwo={
+              onOtherWays ? (
+                <Button
+                  className="w-full"
+                  type="button"
+                  emphasis="secondary"
+                  size="lg"
+                  onClick={onOtherWays}
+                  data-testid="other-ways-button"
+                >
+                  {copy.otherWays}
+                </Button>
+              ) : (
+                <Button
+                  className="w-full"
+                  type="button"
+                  emphasis="secondary"
+                  size="lg"
+                  leadingIcon={<RiWallet3Line className="h-[18px] w-[18px]" aria-hidden="true" />}
+                  onClick={onConnect}
+                  data-testid="connect-wallet-button"
+                >
+                  {copy.connect}
+                </Button>
+              )
+            }
+          />
         }
       />
     </main>

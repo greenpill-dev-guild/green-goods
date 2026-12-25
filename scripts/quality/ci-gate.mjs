@@ -1,11 +1,20 @@
 #!/usr/bin/env node
 
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync, realpathSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { selectExpectedWorkflows } from "./select-validation.mjs";
 
 const requiredJobs = new Map([
   ["Shared", ["Test (1/2)", "Test (2/2)"]],
-  ["Client", ["Playwright Client CI"]],
+  [
+    "Client",
+    [
+      "Playwright Client CI",
+      "Browser Preset (passkey)",
+      "Browser Preset (explore)",
+      "Browser Preset (pwa-preview)",
+    ],
+  ],
   ["Admin", ["Playwright Admin CI"]],
   ["Dependabot Sync", ["Synchronized dependency files"]],
 ]);
@@ -157,7 +166,7 @@ export async function runGate(
   throw new Error("CI Gate timed out before every expected workflow registered and completed");
 }
 
-const isDirectRun = process.argv[1] && import.meta.url === new URL(process.argv[1], "file:").href;
+const isDirectRun = process.argv[1] && existsSync(process.argv[1]) && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url));
 if (isDirectRun) {
   runGate({
     token: process.env.GITHUB_TOKEN,

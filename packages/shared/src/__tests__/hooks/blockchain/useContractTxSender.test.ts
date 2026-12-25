@@ -85,8 +85,8 @@ vi.mock("@wagmi/core", async (importOriginal) => ({
   switchChain: vi.fn().mockResolvedValue({ id: 42161, name: "Arbitrum One" }),
 }));
 
-// Mock appkit config (needed by wagmi internals)
-vi.mock("../../../config/appkit", () => ({
+// Mock wallet config (needed by wagmi internals)
+vi.mock("../../../config/wallet-config", () => ({
   getWagmiConfig: () => ({}),
 }));
 

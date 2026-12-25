@@ -39,7 +39,11 @@ export function prepareBatch(
       (call.account && call.account.toLowerCase() !== input.account.toLowerCase())
     )
       throw new Error("batch-scope-mismatch");
-    if (!isAddress(call.address, { strict: false }) || (call.value ?? 0n) < 0n)
+    if (
+      !isAddress(call.address, { strict: false }) ||
+      (call.value ?? 0n) < 0n ||
+      (call.gasBuffer !== undefined && (typeof call.gasBuffer !== "bigint" || call.gasBuffer < 0n))
+    )
       throw new Error("batch-invalid-call");
     const data = encodeFunctionData({
       abi: call.abi,
@@ -63,7 +67,8 @@ export function prepareBatch(
       ({ call }) =>
         call.address.toLowerCase() !== items[0].call.address.toLowerCase() ||
         call.data !== items[0].call.data ||
-        call.value !== items[0].call.value
+        call.value !== items[0].call.value ||
+        call.gasBuffer !== items[0].call.gasBuffer
     )
   )
     throw new Error("batch-single-call-mismatch");
@@ -98,6 +103,7 @@ export function prepareBatch(
           call.address.toLowerCase(),
           call.data.toLowerCase(),
           call.value,
+          ...(call.gasBuffer === undefined ? [] : [call.gasBuffer.toString()]),
         ]),
         ...(budget ? [budget] : []),
       ])

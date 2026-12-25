@@ -155,8 +155,9 @@ export async function verifySourceSafeReceipt(
   return safeHash;
 }
 
-export function assertSourceSafeSuccess(logs: SourcePublicReceipt["logs"], safe: string, safeHash: string) {
-  const events = logs
+/** The Safe's own execution events in a receipt, in either supported event layout. */
+export function sourceSafeExecutionEvents(logs: SourcePublicReceipt["logs"], safe: string) {
+  return logs
     .filter((log) => log.address.toLowerCase() === safe.toLowerCase())
     .flatMap((log) => {
       for (const abi of [SOURCE_SAFE_EXECUTION, INDEXED_SAFE_EVENTS]) {
@@ -169,6 +170,9 @@ export function assertSourceSafeSuccess(logs: SourcePublicReceipt["logs"], safe:
       }
       return [];
     });
+}
+export function assertSourceSafeSuccess(logs: SourcePublicReceipt["logs"], safe: string, safeHash: string) {
+  const events = sourceSafeExecutionEvents(logs, safe);
   const successes = events.filter((event) => event.name === "ExecutionSuccess");
   check(
     successes.length === 1 && !events.some((event) => event.name === "ExecutionFailure"),

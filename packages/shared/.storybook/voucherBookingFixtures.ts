@@ -57,7 +57,7 @@ export type BookingStoryStage =
 const hash = (value: string): Hex => keccak256(stringToHex(`STORYBOOK_VOUCHER_PILOT:${value}`));
 const DAY = 86_400n;
 /** 26 October 2026 at noon UTC: the day the reader agrees, so the deadline reads 2 November. */
-export const VOUCHER_STORY_AGREED_AT = BigInt(Date.UTC(2026, 9, 26, 12) / 1000);
+const VOUCHER_STORY_AGREED_AT = BigInt(Date.UTC(2026, 9, 26, 12) / 1000);
 export const VOUCHER_STORY_HOME_GARDEN = "0x000000000000000000000000000000000000f103" as Address;
 const ESCROW = "0x000000000000000000000000000000000000f104" as Address;
 const SOURCE_MODULE = "0x000000000000000000000000000000000000f105" as Address;
@@ -141,7 +141,9 @@ export function bookingStoryCoreState(
   if (stage === "closed") return service === "hubDay" ? "FULFILLED" : "CANCELLED";
   if (service === "hubDay" && (stage === "transfersPending" || stage === "returnFailed"))
     return confirmed ? "FULFILLED" : "READY_FOR_CONFIRMATION";
-  if (stage === "readyToClose") return "READY_FOR_CONFIRMATION";
+  // A split is the member's once the promise went for confirmation (PRD-1670): a return is
+  // proposed on a report already sent.
+  if (stage === "readyToClose" || stage === "returnProposed") return "READY_FOR_CONFIRMATION";
   return "ACCEPTED";
 }
 
@@ -464,7 +466,12 @@ function bookingStorySetup(
         stage === "returnProposed" ? (service === "hubDay" ? units : split.refund) : final ? split.refund : 0n,
       pendingAction: ids.depositRetry ? "deposit" : null,
       holderAbortRequested: stage === "acceptedFirst",
-      allowance: deposited ? 0n : approved && stage !== "readyToDeposit" ? units : 0n,
+      // A kept deposit failed for another reason than its allowance, which still covers it (PRD-1599).
+      allowance: deposited
+        ? 0n
+        : (approved && stage !== "readyToDeposit") || ids.depositRetry
+          ? units
+          : 0n,
       holderBalance: deposited ? ids.held - units : ids.held,
       finalAllocation: final
         ? {
@@ -545,7 +552,9 @@ export function bookingStoryWallet(
 /** The promise page's controller for a booking: the offer, its garden, and the reader's seat. */
 export function bookingStoryController(
   service: BookingStoryService,
-  coreState: CommitmentDerivedState
+  coreState: CommitmentDerivedState,
+  /** The issuer's proof is on the promise, as it stays when a problem is raised after delivery. */
+  options: { proofRecorded?: boolean } = {}
 ): GardenCommitmentController {
   const k = SERVICES[service];
   const taken = !["OFFERED"].includes(coreState);
@@ -553,6 +562,8 @@ export function bookingStoryController(
     id: `42161-${k.commitmentId}`,
     commitmentId: k.commitmentId,
     direction: "OFFER",
+    // A voucher service is an approval-gated offer one person takes up.
+    claimMode: "APPROVAL_GATED",
     creator: k.issuer.account,
     leadProvider: k.issuer.account,
     counterparty: taken ? buyer : null,
@@ -562,7 +573,10 @@ export function bookingStoryController(
     derivedState: coreState,
     onchainState: coreState === "READY_FOR_CONFIRMATION" ? "READY_FOR_CONFIRMATION" : coreState === "OFFERED" ? "OFFERED" : coreState === "FULFILLED" ? "FULFILLED" : coreState === "CANCELLED" ? "CANCELLED" : coreState === "DISPUTED" ? "DISPUTED" : "ACCEPTED",
     state: coreState === "OFFERED" ? "OFFERED" : "ACCEPTED",
-    evidenceCount: coreState === "READY_FOR_CONFIRMATION" || coreState === "FULFILLED" ? 1 : 0,
+    evidenceCount:
+      options.proofRecorded || coreState === "READY_FOR_CONFIRMATION" || coreState === "FULFILLED"
+        ? 1
+        : 0,
     fulfilledBy: coreState === "FULFILLED" ? buyer : null,
     confirmationPath: coreState === "FULFILLED" ? "ORDINARY" : null,
     confirmers: [],

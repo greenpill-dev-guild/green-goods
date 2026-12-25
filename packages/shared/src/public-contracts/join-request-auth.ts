@@ -1,7 +1,13 @@
-import type { GardenJoinProofContent, GardenJoinProofEnvelope } from "./join-requests";
+import { getAddress } from "viem";
+import type {
+  GardenJoinProofContent,
+  GardenJoinProofEnvelope,
+  GardenJoinStewardGrantProof,
+} from "./join-requests";
 
 const AUTHORIZATION_PREFIX = "GG-JoinProof ";
 const COUNT_AUTHORIZATION_PREFIX = "GG-JoinCount ";
+const STEWARD_AUTHORIZATION_PREFIX = "GG-JoinSteward ";
 
 function escapeProofField(value: string): string {
   return value.replace(/\\/g, "\\\\").replace(/\r/g, "\\r").replace(/\n/g, "\\n");
@@ -81,5 +87,40 @@ export function decodeGardenJoinCountAuthorization(
 ): string | null {
   return value?.startsWith(COUNT_AUTHORIZATION_PREFIX)
     ? value.slice(COUNT_AUTHORIZATION_PREFIX.length)
+    : null;
+}
+
+/**
+ * What a steward signs at Hub sign-in, in the Sign-In with Ethereum (EIP-4361) shape, so a wallet
+ * that checks the signing site against the domain named here can warn on a lookalike page. The
+ * service accepts it only from the origin it names.
+ */
+export function buildGardenJoinStewardGrantMessage(
+  proof: Omit<GardenJoinStewardGrantProof, "signature" | "factory" | "factoryData">
+): string {
+  return [
+    `${new URL(proof.origin).host} wants you to sign in with your Ethereum account:`,
+    getAddress(proof.accountAddress),
+    "",
+    "Green Goods Hub sign-in: read join requests in gardens where this account is a steward, for 30 days.",
+    "",
+    `URI: ${proof.origin}`,
+    "Version: 1",
+    `Chain ID: ${proof.chainId}`,
+    `Nonce: ${proof.nonce.toLowerCase()}`,
+    `Issued At: ${new Date(proof.issuedAt * 1000).toISOString()}`,
+    `Expiration Time: ${new Date(proof.expiresAt * 1000).toISOString()}`,
+  ].join("\n");
+}
+
+export function encodeGardenJoinStewardAuthorization(token: string): string {
+  return `${STEWARD_AUTHORIZATION_PREFIX}${token}`;
+}
+
+export function decodeGardenJoinStewardAuthorization(
+  value: string | null | undefined
+): string | null {
+  return value?.startsWith(STEWARD_AUTHORIZATION_PREFIX)
+    ? value.slice(STEWARD_AUTHORIZATION_PREFIX.length)
     : null;
 }

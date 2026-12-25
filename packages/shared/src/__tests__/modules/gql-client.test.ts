@@ -27,7 +27,7 @@ describe("GQLClient", () => {
         })
       );
       const caller = new AbortController();
-      const client = new GQLClient("https://indexer.test/graphql");
+      const client = new GQLClient("https://indexer.test/graphql", "indexer");
 
       const result = await withoutAbortSignalAny(() =>
         client.query(GARDENS_QUERY, {}, "Gardens", caller.signal)
@@ -49,7 +49,7 @@ describe("GQLClient", () => {
       try {
         vi.mocked(fetch).mockReturnValue(new Promise<Response>(() => {}));
         const caller = new AbortController();
-        const client = new GQLClient("https://indexer.test/graphql");
+        const client = new GQLClient("https://indexer.test/graphql", "indexer");
 
         const result = await withoutAbortSignalAny(async () => {
           const read = client.query(GARDENS_QUERY, {}, "Gardens", caller.signal);
@@ -69,7 +69,7 @@ describe("GQLClient", () => {
 
     it("returns error object when query fails with network error", async () => {
       // Create a client pointing to a non-existent server
-      const client = new GQLClient("https://invalid.nonexistent.localhost/graphql");
+      const client = new GQLClient("https://invalid.nonexistent.localhost/graphql", "indexer");
       const mockDocument = { kind: "Document", definitions: [] } as any;
 
       const result = await client.query(mockDocument);
@@ -82,7 +82,7 @@ describe("GQLClient", () => {
 
   describe("request method", () => {
     it("throws when query fails", async () => {
-      const client = new GQLClient("https://invalid.nonexistent.localhost/graphql");
+      const client = new GQLClient("https://invalid.nonexistent.localhost/graphql", "indexer");
       const mockDocument = { kind: "Document", definitions: [] } as any;
 
       await expect(client.request(mockDocument)).rejects.toThrow();

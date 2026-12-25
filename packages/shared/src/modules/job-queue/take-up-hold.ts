@@ -15,9 +15,15 @@
  * @module modules/job-queue/take-up-hold
  */
 
+import { commitmentJobIdentity } from "../commitment-pooling/job-identity";
 import type { ClaimJobPayload } from "../commitment-pooling/job-types";
 import type { Job, WorkJobPayload } from "../../types/job-queue";
 import type { JobQueueStore } from "./ports";
+
+/** A take-up can be claimed before it has a job ID, using the queue's dedupe scope. */
+export function claimScope(owner: string, payload: unknown): string {
+  return `take-up:${owner.toLowerCase()}:${commitmentJobIdentity("claim", payload)}`;
+}
 
 /** What a held work's send answers, without spending an attempt. */
 export const TAKE_UP_PENDING = "take-up-pending";

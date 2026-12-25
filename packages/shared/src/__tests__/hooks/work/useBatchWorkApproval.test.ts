@@ -8,6 +8,8 @@ import { act, waitFor } from "@testing-library/react";
 import { encodeAbiParameters, encodeEventTopics, type Hex, type Log, parseAbi, toHex } from "viem";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { getEASConfig } from "../../../config/blockchain";
+import { INDEXER_LAG_SCHEDULE_MS } from "../../../config/query-keys/constants";
+import { gardensKeys } from "../../../config/query-keys/garden";
 import { worksKeys } from "../../../config/query-keys/work";
 import { useMutationLock } from "../../../hooks/utils/useMutationLock";
 import { useBatchWorkApproval } from "../../../hooks/work/useBatchWorkApproval";
@@ -28,7 +30,10 @@ import { onWalletReconnectAsk, refuseWithoutWallet } from "../../../modules/auth
 import { track } from "../../../modules/app/posthog";
 
 const { auth, chainState, sending, toasts, listing } = vi.hoisted(() => ({
-  auth: { primaryAddress: null as string | null, passkeyAccountProfile: "kernel-0.3.1-legacy" },
+  auth: {
+    primaryAddress: null as string | null,
+    passkeyAccountProfile: "kernel-0.3.1-legacy" as string | null,
+  },
   chainState: {
     decided: new Set<string>(),
     logs: [] as Partial<Log>[],
@@ -44,7 +49,7 @@ vi.mock("../../../hooks/blockchain/useTransactionSender", () => ({
 }));
 vi.mock("../../../hooks/auth/useUser", () => ({ useUser: () => auth }));
 vi.mock("../../../components/toast", () => ({ toastService: toasts }));
-vi.mock("../../../config/appkit", () => ({ getWagmiConfig: () => ({}) }));
+vi.mock("../../../config/wallet-config", () => ({ getWagmiConfig: () => ({}) }));
 vi.mock("../../../modules/app/posthog", () => ({ track: vi.fn() }));
 vi.mock("../../../utils/errors/mutation-error-handler", () => ({
   createMutationErrorHandler: () => vi.fn(),
@@ -186,6 +191,7 @@ describe("useBatchWorkApproval", () => {
     vi.clearAllMocks();
     listing.enabled = true;
     listing.walletProfile = "contract-call";
+    auth.passkeyAccountProfile = "kernel-0.3.1-legacy";
     chainState.decided = new Set();
     chainState.logs = [];
     chainState.attestations = new Map();
@@ -220,6 +226,17 @@ describe("useBatchWorkApproval", () => {
 
     expect(result.current.available).toBe(true);
     expect(result.current.signaturesFor(6)).toBe(2);
+  });
+
+  it("is available for an email sign-in, whose sender names the account its session can't", () => {
+    // An email session has no passkey profile; its sender reports "passkey" and the email account.
+    auth.passkeyAccountProfile = null;
+    const unnamed = setup();
+    expect(unnamed.render().result.current.available).toBe(false);
+
+    const { render } = setup();
+    Object.assign(sending.sender as object, { accountProfile: "kernel-0.3.3-email" });
+    expect(render().result.current.available).toBe(true);
   });
 
   it("isn't available while nothing is listed", () => {
@@ -498,7 +515,37 @@ describe("useBatchWorkApproval", () => {
     expect(workOf(decision)).toMatchObject({ status: "pending", _isPending: false });
     expect(queryClient.getQueryData(worksKeys.merged(other, chainId))).toEqual([otherRow]);
     expect(invalidate).toHaveBeenCalledWith({ queryKey: worksKeys.merged(garden, chainId) });
+    // The calendar's months and Review's days hold statuses from before the decision.
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: worksKeys.ranges(garden, chainId) });
+    // So do the Gardeners view's readiness stages.
+    expect(invalidate).toHaveBeenCalledWith({
+      queryKey: gardensKeys.memberReadinessForGarden(garden, chainId),
+    });
     expect(invalidate).not.toHaveBeenCalledWith({ queryKey: worksKeys.merged(other, chainId) });
+  });
+
+  it("keeps rereading the garden a send landed in after another garden opens", async () => {
+    const { decide, garden, landed, listWorks, queryClient } = setup();
+    const decision = decide();
+    listWorks([decision]);
+    landed(decision);
+    const readiness = gardensKeys.memberReadinessForGarden(garden, chainId);
+    const { result, rerender } = renderHookWithProviders(
+      ({ open }: { open: Address }) => useBatchWorkApproval(open),
+      { queryClient, initialProps: { open: garden } }
+    );
+
+    await act(() => result.current.send([decision]));
+    rerender({ open: random(20) as Address });
+    const invalidate = vi.spyOn(queryClient, "invalidateQueries");
+
+    // The first indexer follow-up (2s, real time: its wait starts once a refetch settles, which
+    // fake timers do not drive) fires after the switch and still rereads the send's garden.
+    await waitFor(
+      () =>
+        expect(invalidate).toHaveBeenCalledWith({ queryKey: readiness }, { cancelRefetch: false }),
+      { timeout: INDEXER_LAG_SCHEDULE_MS[0] * 2 }
+    );
   });
 
   it("lets go of a decision whose held send turned out to revert", async () => {

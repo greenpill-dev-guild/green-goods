@@ -23,7 +23,7 @@ export interface WalletNetworkSwitchEvent {
   toChainId: number;
   connectorType?: string;
   /** Which switch moved the wallet, or was refused. */
-  via?: "appkit" | "wagmi";
+  via?: "wagmi";
 }
 
 /** Records one requested switch as aggregate wallet health, without the address or the session. */

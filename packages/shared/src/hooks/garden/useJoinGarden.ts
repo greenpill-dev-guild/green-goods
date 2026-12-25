@@ -14,7 +14,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useIntl } from "react-intl";
 import { type Address, type Hex } from "viem";
 import { useWriteContract } from "wagmi";
-import { getWagmiConfig } from "../../config/appkit";
+import { getWagmiConfig } from "../../config/wallet-config";
 import { getDefaultChain } from "../../config/blockchain";
 import { DEFAULT_CHAIN_ID } from "../../config/default-chain";
 import {
@@ -30,7 +30,7 @@ import {
   trackNetworkError,
 } from "../../modules/app/error-tracking";
 import { logger } from "../../modules/app/logger";
-import { recordSendAct, sendActEnding } from "../../modules/app/sendActAnalytics";
+import { newAttemptId, recordSendAct, sendActEnding } from "../../modules/app/sendActAnalytics";
 import { refuseWithoutWallet } from "../../modules/auth/wallet-reconnect";
 import { activeGardenScope } from "../../modules/garden/active-garden";
 import {
@@ -165,15 +165,9 @@ interface JoinGardenState {
  */
 export function useJoinGarden() {
   const { formatMessage } = useIntl();
-  const {
-    smartAccountAddress,
-    smartAccountClient,
-    eoa,
-    walletRestore,
-    authMode: signIn,
-  } = useUser();
-  const walletAddress = eoa?.address;
-  const primaryAddress = smartAccountAddress || walletAddress;
+  // The primary address covers every sign-in: an embedded wallet has no `eoa` and no smart
+  // account, and joins through the wallet path under the address useUser() derives for it.
+  const { smartAccountClient, walletRestore, authMode: signIn, primaryAddress } = useUser();
 
   const networkConfig = getDefaultChain();
   const chainId = Number(networkConfig.chainId ?? DEFAULT_CHAIN_ID);
@@ -231,12 +225,17 @@ export function useJoinGarden() {
         throw new Error(formatMessage({ id: "app.garden.joinMissingInfo" }));
       }
 
-      // Track join started
-      const authMode = client?.account ? "passkey" : "wallet";
+      // A passkey account sends through its smart account; any other sign-in sends through the
+      // wallet path, and an embedded wallet keeps its own kind in every record (PRD-1570).
+      const sendsByWallet = !client?.account;
+      const authMode = sendsByWallet ? (signIn === "embedded" ? "embedded" : "wallet") : "passkey";
       addBreadcrumb("garden_join_started", { gardenAddress, authMode });
+      // One id for this press: the join's own events and its send act share it (PRD-1561).
+      const attemptId = newAttemptId();
       trackGardenJoinStarted({
         gardenAddress,
         authMode,
+        attemptId,
       });
 
       setState((prev) => ({
@@ -251,11 +250,9 @@ export function useJoinGarden() {
 
       try {
         // A wallet join returns once it is broadcast, before its receipt: it may still land.
-        const joinEnding = () => (authMode === "wallet" ? "confirming" : "confirmed");
-        // An embedded wallet joins through the wallet path, but records its own sign-in kind.
-        const actAuthMode = authMode === "wallet" && signIn === "embedded" ? signIn : authMode;
+        const joinEnding = () => (sendsByWallet ? "confirming" : "confirmed");
         const txHash = await recordSendAct(
-          { act: "garden_join", authMode: actAuthMode, chainId },
+          { act: "garden_join", authMode, chainId, attemptId },
           () =>
             submitJoinGarden(
               {
@@ -314,6 +311,7 @@ export function useJoinGarden() {
           gardenAddress,
           txHash,
           authMode,
+          attemptId,
         });
 
         isJoiningRef.current = false;
@@ -329,7 +327,7 @@ export function useJoinGarden() {
         // Special handling for AlreadyGardener error - not actually an error
         if (isAlreadyGardenerError(error)) {
           isJoiningRef.current = false;
-          trackGardenJoinAlreadyMember({ gardenAddress });
+          trackGardenJoinAlreadyMember({ gardenAddress, attemptId });
           addPendingJoin(gardenAddress, targetAddress);
           activateJoinedGarden(gardenAddress, targetAddress);
           setState((prev) => ({
@@ -356,7 +354,7 @@ export function useJoinGarden() {
         // records it as still confirming (PRD-1553).
         const { outcome } = sendActEnding(error);
         if (outcome === "cancelled") {
-          trackGardenJoinCancelled({ gardenAddress, authMode });
+          trackGardenJoinCancelled({ gardenAddress, authMode, attemptId });
         } else if (outcome === "failed") {
           // Telemetry carries the parsed error family only — viem embeds the
           // signer address in raw wallet messages, and these values are quoted
@@ -369,6 +367,7 @@ export function useJoinGarden() {
             error: parsedErrorFamily,
             parsedErrorFamily,
             authMode,
+            attemptId,
           });
 
           // Also track as structured exception for PostHog error dashboard

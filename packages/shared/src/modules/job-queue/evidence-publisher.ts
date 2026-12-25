@@ -128,6 +128,7 @@ export async function publishPendingEvidence(jobId: string, job: Job): Promise<P
       media,
       audio,
       documents,
+      visit: payload.visit,
     });
     const { cid } = await uploadJSONToIPFS(document as unknown as Record<string, unknown>, {
       ...context,

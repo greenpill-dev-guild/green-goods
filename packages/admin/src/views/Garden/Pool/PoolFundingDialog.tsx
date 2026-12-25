@@ -48,7 +48,7 @@ export function PoolFundingDialog({
         defaultMessage: "How live G$ liquidity, obligations, fees, and settlement limits combine.",
       })}
       icon={RiFundsLine}
-      size="lg"
+      size="medium"
       tone={tone}
       bodyClassName="space-y-6"
       finalFocusRef={returnFocusRef}

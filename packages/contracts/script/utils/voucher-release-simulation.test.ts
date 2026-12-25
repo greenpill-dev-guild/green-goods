@@ -48,13 +48,13 @@ afterAll(async () => {
   await gnosis?.stop();
 });
 describe("real production paused voucher deployment on isolated synthetic forks", () => {
-  it("executes all eleven CREATE boundaries with a pending receipt, atomic initializers and readback without touching upstream", async () => {
+  it("executes all twelve CREATE boundaries with a pending receipt, atomic initializers and readback without touching upstream", async () => {
     const receipt = vi.spyOn(JsonRpcProvider.prototype, "getTransactionReceipt").mockResolvedValueOnce(null);
     try {
       const a = await simulateVoucherNetwork(plan, manifest, "arbitrum", arb.url);
       const g = await simulateVoucherNetwork(plan, manifest, "gnosis", gnosis.url);
       expect(a.rows).toHaveLength(6);
-      expect(g.rows).toHaveLength(5);
+      expect(g.rows).toHaveLength(6);
       expect(a.paused).toBe(true);
       expect(g.authorityEnabled).toBe(false);
       for (const [name, { client }] of [

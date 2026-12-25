@@ -1,5 +1,6 @@
 import type { CommitmentDerivedState } from "@green-goods/shared/commitment-pooling";
 import type { ItemRowDetail } from "@green-goods/shared/components/Cards/ItemRow/ItemRow";
+import { formatCommitmentUnits } from "@green-goods/shared/i18n/commitmentUnits";
 import type { IntlShape } from "react-intl";
 
 /**
@@ -76,4 +77,34 @@ export function promiseDueDetail(
     dateTime: new Date(ms).toISOString(),
     title: intl.formatDate(ms, { dateStyle: "long" }),
   };
+}
+
+/**
+ * "2 of 5 buckets": how far one copy of a request is, in the promise's own unit, as the chain
+ * counts its approved units (DL-221). With its due date, it is what tells a reader's copies apart.
+ * Null for a promise that counts no work toward its units.
+ */
+export function copyProgressText(
+  intl: Pick<IntlShape, "formatMessage" | "locale">,
+  copy: {
+    approvedUnits?: bigint | null;
+    targetUnits: bigint;
+    unitLabel?: string | null;
+    /** It names work to count: approved work moves its units. */
+    countsWork: boolean;
+  }
+): string | null {
+  if (!copy.countsWork || copy.targetUnits <= 0n) return null;
+  const approved = copy.approvedUnits ?? 0n;
+  const done = (approved > copy.targetUnits ? copy.targetUnits : approved).toString();
+  const unit = copy.unitLabel?.trim();
+  return unit
+    ? intl.formatMessage(
+        { id: "app.commitments.copy.progress" },
+        { done, units: formatCommitmentUnits(intl, copy.targetUnits, unit) }
+      )
+    : intl.formatMessage(
+        { id: "app.commitment.progress.count" },
+        { done, of: copy.targetUnits.toString() }
+      );
 }

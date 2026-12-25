@@ -173,11 +173,10 @@
   --gg-control-outline: var(--m3-outline);
   --gg-focus-ring-width: 2px;
   --gg-focus-halo-alpha: 0;
-  /* The message line under every field (F3) reserves this many lines, so a
-     message that fits never moves the form. Two, like the installed app's: at
-     640px, 6 of the 32 messages under side-by-side fields wrap in English,
-     Spanish and Portuguese, so one line would let them move the form. */
-  --gg-field-message-lines: 2;
+  /* The message line under a Hub field (DL-216, superseding DL-105's two-line
+     reservation in the Hub) reserves one 16px line only when a field has a
+     hint, a counter, or can show an error; the installed app keeps two lines. */
+  --gg-field-message-lines: 1;
   /* A selected chip answers a hover or a press with the neutral ink layer at the
      Hub's state opacities, beneath its label (Rule 18, DL-116). */
   --gg-chip-state-hover: var(--m3-state-hover);
@@ -334,15 +333,40 @@
     display: none;
   }
 
-  /* Lock the root document to prevent double scrollbars; delegate scroll to app shell */
+  /* The document never scrolls: #root below is exactly the screen and clips the shell,
+     and the main scroller inside it owns scrolling, so there is one scrollbar. The root
+     itself is not overflow-hidden, as in the App: Chrome turns pull-to-refresh off for a
+     root whose vertical overflow is hidden, and a pull past the top of the main scroller
+     has to chain to the root, where the browser and the installed Hub run it (PRD-1534).
+     Horizontal overscroll stays contained, so a sideways drag never reveals a gap beside
+     the shell. */
   html,
   body {
     height: 100%;
-    overflow: hidden;
-    overscroll-behavior: contain;
+    overscroll-behavior-x: none;
   }
 
+  /* An open dialog or sheet holds the scroll lock (Radix marks the body), and a pull
+     inside it must never refresh the Hub behind it. */
+  html:has(> body[data-scroll-locked]),
+  body[data-scroll-locked] {
+    overscroll-behavior-y: none;
+  }
+
+  /* A mouse or trackpad has no pull-to-refresh, and a Mac's elastic scroll would bounce the
+     whole shell, the app bar with it, past either end of the main scroller. */
+  @media (hover: hover) and (pointer: fine) {
+    html {
+      overscroll-behavior-y: none;
+    }
+  }
+
+  /* relative makes #root the containing block of absolutely positioned content too, so
+     the clip also holds a stray one that would otherwise make the document scrollable. A clip,
+     unlike hidden, cannot be scrolled by code either, so scrollIntoView never shifts the shell.
+     No overflow utility goes on #root in index.html: one would win over this rule. */
   #root {
+    position: relative;
     height: 100%;
     min-height: 0;
     display: flex;
@@ -1077,41 +1101,6 @@
 :is(.admin-m3[data-theme="dark"], [data-theme="dark"] .admin-m3)
   :where(.hover\:text-primary-darker:hover) {
   color: rgb(var(--green-200));
-}
-
-/* Contrast-safe rendering for the `-base`-as-text pattern (LIGHT + both-mode).
- *
- * ~53 admin call sites color text/icons with mid-scale `-base` steps that
- * measure 2.2–4.4:1 — below AA. Rather than chase every call site (and every
- * future one), re-point the classes at admin scope, mirroring the dark-mode
- * `.text-primary-*` overrides above:
- *   - text-primary-base → --primary-dark (5.7:1 light; the dark block above
- *     still wins in dark with green-300).
- *   - state `-base` text → the `-dark` aliases, which already flip per mode
- *     (red-950/orange-950/green-950/blue-950 in light; -400 steps in dark),
- *     so one mode-agnostic rule covers both themes.
- * `-base` steps remain correct for FILLS (bg-*) — only text is re-pointed.
- * New code should write `text-*-dark` directly; these rules are the backstop.
- * `:is(.admin-m3, [data-tone])` so portaled dialogs (data-tone, no .admin-m3)
- * are covered; [data-tone] is admin-only, so the client PWA is untouched. */
-:is(.admin-m3, [data-tone]) :where(.text-primary-base) {
-  color: rgb(var(--primary-dark));
-}
-
-:is(.admin-m3, [data-tone]) :where(.text-error-base) {
-  color: rgb(var(--error-dark));
-}
-
-:is(.admin-m3, [data-tone]) :where(.text-warning-base) {
-  color: rgb(var(--warning-dark));
-}
-
-:is(.admin-m3, [data-tone]) :where(.text-success-base) {
-  color: rgb(var(--success-dark));
-}
-
-:is(.admin-m3, [data-tone]) :where(.text-information-base) {
-  color: rgb(var(--information-dark));
 }
 
 /* ============================================================================

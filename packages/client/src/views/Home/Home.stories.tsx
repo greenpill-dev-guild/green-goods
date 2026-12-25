@@ -1,5 +1,11 @@
-import { useCommitmentPools } from "@green-goods/shared/commitment-pooling";
+import {
+  useCommitmentPools,
+  useCommitments,
+  useServiceAccessReads,
+} from "@green-goods/shared/commitment-pooling";
 import { getDefaultChain } from "@green-goods/shared/config/blockchain";
+import { DEFAULT_CHAIN_ID } from "@green-goods/shared/config/default-chain";
+import { queryKeys } from "@green-goods/shared/config/query-keys/registry";
 import { useArrivalState } from "@green-goods/shared/hooks/app/useArrivalState";
 import { usePrimaryAddress } from "@green-goods/shared/hooks/auth/usePrimaryAddress";
 import { useUser } from "@green-goods/shared/hooks/auth/useUser";
@@ -16,7 +22,7 @@ import {
   useGardenOpenPromises,
   useGardenRecentActivity,
 } from "@green-goods/shared/hooks/garden/useGardenJournal";
-import { useAwaitingJoinRequests } from "@green-goods/shared/hooks/garden/useGardenJoinRequests";
+import { useAwaitingJoinRequests } from "@green-goods/shared/hooks/garden/useAwaitingJoinRequests";
 import { useGardenNotifications } from "@green-goods/shared/hooks/garden/useGardenNotifications";
 import { useHasRole } from "@green-goods/shared/hooks/roles/useHasRole";
 import { useGardenVaults } from "@green-goods/shared/hooks/vault/useGardenVaults";
@@ -28,15 +34,17 @@ import { ToastViewport } from "@green-goods/shared/components/Toast/ToastViewpor
 import en from "@green-goods/shared/i18n/en";
 import es from "@green-goods/shared/i18n/es";
 import pt from "@green-goods/shared/i18n/pt";
-import type { Garden } from "@green-goods/shared/types/domain";
+import type { Address, Garden } from "@green-goods/shared/types/domain";
+import { getNetworkContracts } from "@green-goods/shared/utils/blockchain/contracts";
 import type { Decorator, Meta, StoryObj } from "@storybook/react";
 import { IntlProvider } from "react-intl";
-import { expect, fn, mocked, screen, userEvent, within } from "storybook/test";
+import { expect, fn, mocked, screen, userEvent, waitFor, within } from "storybook/test";
 import {
   withClientAppRuntime,
   withInstalledPwa,
   withQueueFailureToast,
   withRouter,
+  withSeededQueryClient,
 } from "../../../../shared/.storybook/decorators";
 import {
   AIYELOJA,
@@ -58,6 +66,11 @@ import {
   recentActivityFixture,
 } from "../../../../shared/.storybook/homeJournalFixtures";
 import { resetHookMocks } from "../../../../shared/.storybook/moduleMocks";
+import {
+  bookingStoryController,
+  bookingStorySnapshot,
+} from "../../../../shared/.storybook/voucherBookingFixtures";
+import { VOUCHER_STORY_SCOPE } from "../../../../shared/.storybook/voucherPilotFixtures";
 import { notificationEvents } from "../../../../shared/.storybook/notificationFixtures";
 import { AppBar } from "../../components/Layout/AppBar";
 import Home from "./index";
@@ -183,7 +196,7 @@ export const Ready: Story = {
     const chip = await canvas.findByRole("button", { name: /TAS HUB/ });
     const header = chip.closest<HTMLElement>("[data-component='HomeHeader']");
     await expect(header).not.toBeNull();
-    await expect(getComputedStyle(header as HTMLElement).position).toBe("sticky");
+    await expect(getComputedStyle(header as HTMLElement).position).toBe("fixed");
     await expect(chip.getBoundingClientRect().height).toBeCloseTo(32, 0);
     await expect(canvas.queryByRole("button", { name: "Filters" })).toBeNull();
     // The bell is the last launcher; its count lands once the header's reads mount at idle.
@@ -206,7 +219,7 @@ export const OneGarden: Story = {
 
 /**
  * A gardener of the fictional Riverside Commons Garden, whose pool is open, on a Home with its
- * journal read: the state the Offer or Ask stories and the Make a Promise guide's capture share.
+ * journal read: the state the Offer or Request stories and the Make a Promise guide's capture share.
  */
 function offerOrAskState() {
   const resetHome = homeState(
@@ -260,7 +273,7 @@ function HomeWithAppBar() {
 }
 
 /**
- * Offer or Ask at rest (DL-181): a gardener whose garden has an open pool gets the garden page's
+ * Offer or Request at rest (DL-181): a gardener whose garden has an open pool gets the garden page's
  * + over the journal, 16px above the bottom bar.
  */
 export const OfferOrAsk: Story = {
@@ -268,21 +281,21 @@ export const OfferOrAsk: Story = {
   render: () => <HomeWithAppBar />,
   play: async ({ canvasElement }) => {
     await expect(
-      await within(canvasElement).findByRole("button", { name: "Offer or Ask" })
+      await within(canvasElement).findByRole("button", { name: "Offer or Request" })
     ).toBeVisible();
   },
 };
 
-/** Offer or Ask open: the + opens the garden page's own sheet with its Offer and Ask doors. */
+/** Offer or Request open: the + opens the garden page's own sheet with its Offer and Ask doors. */
 export const OfferOrAskOpen: Story = {
   beforeEach: offerOrAskState,
   render: () => <HomeWithAppBar />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await userEvent.click(await canvas.findByRole("button", { name: "Offer or Ask" }));
-    const sheet = within(await screen.findByRole("dialog", { name: "Offer or Ask" }));
+    await userEvent.click(await canvas.findByRole("button", { name: "Offer or Request" }));
+    const sheet = within(await screen.findByRole("dialog", { name: "Offer or Request" }));
     await expect(sheet.getByRole("button", { name: /^Offer/ })).toBeVisible();
-    await expect(sheet.getByRole("button", { name: /^Ask/ })).toBeVisible();
+    await expect(sheet.getByRole("button", { name: /^Request/ })).toBeVisible();
   },
 };
 
@@ -306,24 +319,20 @@ export const ReadFailed: Story = {
   },
 };
 
-/**
- * No garden yet (DL-155): the Find Your Garden block, then the member's requests waiting for
- * approval, whose rows visit, with only Profile in the header. The Community Garden is one of the
- * gardens Explore lists.
- */
+/** A new account sees gardens to visit, with pending requests grouped separately. */
 export const NoGardenYet: Story = {
   tags: ["storybook-ci"],
   beforeEach: homeState(activeGarden("none"), { awaiting: [VIDA_VERDE] }),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(await canvas.findByText("Find Your Garden")).toBeVisible();
+    await expect(await canvas.findByRole("region", { name: "Gardens to Join" })).toBeVisible();
     await expect(canvas.getByRole("button", { name: "Profile" })).toBeVisible();
     await expect(canvas.queryByRole("button", { name: "Notifications" })).toBeNull();
     await expect(canvas.getByRole("button", { name: /Explore Gardens/ })).toBeVisible();
-    await expect(canvas.getByRole("region", { name: "Your Requests" })).toHaveTextContent(
+    await expect(canvas.getByRole("region", { name: "Waiting to Join" })).toHaveTextContent(
       "Waiting for approval"
     );
-    await expect(canvas.queryByText("Green Goods Community Garden")).toBeNull();
+    await expect(canvas.getAllByText(VIDA_VERDE.name)).toHaveLength(1);
   },
 };
 
@@ -345,6 +354,97 @@ export const SeveralGardensNoneRemembered: Story = {
     await userEvent.click(gardens.getByRole("button", { name: /Aiyeloja Family Garden/ }));
     await expect(NONE_REMEMBERED.selectGarden).toHaveBeenCalledWith(AIYELOJA.id);
   },
+};
+
+/** The fictional Tech and Sun hub day the member asked to book, in TAS HUB's pool. */
+const HUB_DAY_BOOKING = {
+  ...bookingStoryController("hubDay", "OFFERED").detail!.commitment,
+  poolId: 7n,
+};
+const BOOKER = VOUCHER_STORY_SCOPE.account;
+
+/**
+ * A member whose hub-day booking waits on them before the steward accepts it: the issuer
+ * approved it and its deposit is due. Until then it is a request, so the member's own list is
+ * empty and the booking reaches Home only through their waiting take-up request.
+ */
+function bookingNeedsYouState() {
+  const resetHome = homeState(
+    activeGarden("ready", [memberGarden(TAS_HUB, ["gardener"])], TAS_HUB.id)
+  )();
+  mocked(usePrimaryAddress).mockReturnValue(BOOKER);
+  mocked(useCommitmentPools).mockReturnValue({
+    pools: [{ poolId: 7n, garden: TAS_HUB.id.toLowerCase(), state: "OPEN", poolType: "GARDEN" }],
+    availability: { status: "available" },
+  } as unknown as ReturnType<typeof useCommitmentPools>);
+  mocked(useCommitments).mockReturnValue({
+    commitments: [],
+    availability: { status: "available" },
+    isLoading: false,
+    isError: false,
+    refetch: () => Promise.resolve(),
+  } as unknown as ReturnType<typeof useCommitments>);
+  // Each booking read answers for the promise it was asked about, as the live read does.
+  mocked(useServiceAccessReads).mockImplementation(
+    (keys) =>
+      keys.map((key) => ({
+        data: { ...bookingStorySnapshot("hubDay", "readyToDeposit"), key },
+      })) as unknown as ReturnType<typeof useServiceAccessReads>
+  );
+  const resetBooking = resetHookMocks(useCommitments, useServiceAccessReads);
+  return () => {
+    resetHome();
+    resetBooking();
+  };
+}
+
+/**
+ * A booking that needs the member (PRD-1600, section 4): Home's Promises badge counts it before
+ * the sheet opens, and the sheet's Live tab and the booking's row say the same.
+ */
+export const BookingNeedsYou: Story = {
+  tags: ["storybook-ci"],
+  beforeEach: bookingNeedsYouState,
+  decorators: [
+    withSeededQueryClient([
+      [
+        queryKeys.commitmentPooling.memberPendingClaims(DEFAULT_CHAIN_ID, BOOKER),
+        [
+          {
+            claim: { requestedBy: BOOKER, claimant: BOOKER, gardenContext: TAS_HUB.id },
+            commitment: HUB_DAY_BOOKING,
+          },
+        ],
+      ],
+      // No settled booking of the member's is still open.
+      [
+        queryKeys.commitmentPooling.openVoucherBookings(
+          DEFAULT_CHAIN_ID,
+          getNetworkContracts(DEFAULT_CHAIN_ID).commitmentPoolingModule as Address,
+          BOOKER
+        ),
+        [],
+      ],
+    ]),
+  ],
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    // The launcher's reads mount at idle; the count lands with them.
+    const badge = await canvas.findByTestId(
+      "commitments-notification-badge",
+      {},
+      { timeout: 5000 }
+    );
+    await expect(badge).toHaveTextContent("1");
+    // The launcher opens the sheet only once the sheet's code has loaded.
+    const launcher = canvas.getByTestId("commitments-sheet-button");
+    await waitFor(() => expect(launcher).toBeEnabled());
+    await userEvent.click(launcher);
+    const sheet = within(await screen.findByRole("dialog", { name: /Your Promises/ }));
+    await expect(sheet.getByTestId("tab-live")).toHaveTextContent("1");
+    await expect(await sheet.findByText("Needs you")).toBeVisible();
+  },
+  parameters: { a11y: { test: "todo" } },
 };
 
 const MESSAGES = { en, es, pt } as const;

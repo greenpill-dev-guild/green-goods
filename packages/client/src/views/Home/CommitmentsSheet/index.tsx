@@ -7,12 +7,13 @@ import { usePrimaryAddress } from "@green-goods/shared/hooks/auth/usePrimaryAddr
 import { useActiveGarden } from "@green-goods/shared/hooks/garden/useActiveGarden";
 import {
   type CommitmentCycleRecord,
-  type InboxCommitment,
   useCommitmentPools,
   useCommitmentSeries,
   useCommitmentsInbox,
   useCommitmentsToConfirm,
-  usePoolClaimRequests,
+  useOpenVoucherBookings,
+  useServiceAccessReads,
+  useWaitingTakeUps,
 } from "@green-goods/shared/commitment-pooling";
 import { usePastDuePromises } from "@green-goods/shared/hooks/client-ui/pool/usePromiseGroups";
 import { RiArchiveLine, RiPulseLine, RiShieldCheckLine } from "@remixicon/react";
@@ -28,7 +29,13 @@ import { compareAddresses } from "@green-goods/shared/utils/blockchain/address";
 
 import { CycleDetailsSheet, CycleRail } from "@/components/Features/Commitments";
 import { AppSheet, type AppSheetTab } from "@/components/Sheets/AppSheet";
-import { listedToConfirmCount } from "./grouping";
+import {
+  bookingReadKeys,
+  bookingReadScope,
+  listedToConfirmCount,
+  openSettledBookings,
+  withBookingReads,
+} from "./grouping";
 import { LiveTab } from "./LiveTab";
 import { OverTimeTab } from "./OverTimeTab";
 import { ToConfirmTab } from "./ToConfirmTab";
@@ -83,49 +90,26 @@ export const CommitmentsSheet: React.FC<CommitmentsSheetProps> = ({ isOpen, onCl
   const gardenPool = gardenId
     ? pools.find((pool) => compareAddresses(pool.garden, gardenId))
     : undefined;
-  // The reader's take-up requests in the garden's pool that still wait on a steward's yes: they
-  // are the reader's business before anything is theirs (PRD-1368, decision 3).
-  const pendingClaims = usePoolClaimRequests(
-    { chainId, poolId: gardenPool?.poolId ?? 0n, state: "PENDING" },
-    { enabled: isOpen && Boolean(gardenPool && viewer) }
-  );
-  // On the protocol pool a take-up goes through a garden of the reader's (its garden context),
-  // so the requests made through the chip's garden belong here too.
-  const protocolPool = pools.find(
-    (pool) => pool.poolType === "PROTOCOL" && pool.poolId !== gardenPool?.poolId
-  );
-  const protocolClaims = usePoolClaimRequests(
-    { chainId, poolId: protocolPool?.poolId ?? 0n, state: "PENDING" },
-    { enabled: isOpen && Boolean(protocolPool && viewer && gardenId) }
-  );
-  // The waiting section is only as sure as both reads: until they answer, a tab with nothing
+  // The waiting section is only as sure as its reads: until they answer, a tab with nothing
   // else cannot say nothing waits, and a read that failed is tried again with the list.
-  const claimReads = [pendingClaims, protocolClaims];
-  const waitingRead = {
-    isLoading: claimReads.some((read) => read.isLoading),
-    isError: claimReads.some((read) => read.isError),
-    retry: () => {
-      for (const read of claimReads) if (read.isError) void read.refetch();
-    },
-  };
-  const waiting = useMemo<InboxCommitment[]>(() => {
-    if (!viewer) return [];
-    const listed = new Set(inbox.live.map((row) => row.commitment.id));
-    const seen = new Set<string>();
-    const rows: InboxCommitment[] = [];
-    const claims = [
-      ...pendingClaims.rows,
-      ...protocolClaims.rows.filter(({ claim }) => compareAddresses(claim.gardenContext, gardenId)),
-    ];
-    for (const { claim, commitment } of claims) {
-      const theirs =
-        compareAddresses(claim.requestedBy, viewer) || compareAddresses(claim.claimant, viewer);
-      if (!theirs || listed.has(commitment.id) || seen.has(commitment.id)) continue;
-      seen.add(commitment.id);
-      rows.push({ commitment, seat: "bystander", needsYou: false });
-    }
-    return rows;
-  }, [pendingClaims.rows, protocolClaims.rows, gardenId, inbox.live, viewer]);
+  const waitingRead = useWaitingTakeUps({ chainId, viewer, gardenId, live: inbox.live });
+  const waiting = waitingRead.rows;
+  // A booking's own step (its deposit, its split, a failed transfer) needs the reader before the
+  // promise's acts say so, even after the promise settles: each is read as its page reads it,
+  // sharing that page's read, and each tab counts what its rows say. A settled promise is read
+  // only while its booking's escrow may still owe the reader an act. Home's badge reads the same
+  // rows (`Launcher`).
+  const openBookings = useOpenVoucherBookings({ chainId, viewer });
+  const bookingReads = useServiceAccessReads(
+    bookingReadKeys(
+      [...inbox.live, ...waiting, ...openSettledBookings(inbox.settled, openBookings)],
+      bookingReadScope(viewer, chainId)
+    )
+  );
+  const booked = withBookingReads(
+    { live: inbox.live, waiting, settled: inbox.settled },
+    bookingReads
+  );
   // An untaken promise past its due date says so on its row (DL-110 as amended).
   const listedCommitments = useMemo(
     () => [...inbox.live, ...waiting].map((row) => row.commitment),
@@ -166,13 +150,13 @@ export const CommitmentsSheet: React.FC<CommitmentsSheetProps> = ({ isOpen, onCl
       id: "live",
       label: formatMessage({ id: "app.commitments.tab.live" }),
       icon: <RiPulseLine />,
-      count: inbox.liveActCount,
+      count: booked.liveActCount,
     },
     {
       id: "over-time",
       label: formatMessage({ id: "app.commitments.tab.overTime" }),
       icon: <RiArchiveLine />,
-      count: inbox.settledActCount,
+      count: booked.settledActCount,
     },
     ...(toConfirm.isSteward
       ? [
@@ -271,7 +255,7 @@ export const CommitmentsSheet: React.FC<CommitmentsSheetProps> = ({ isOpen, onCl
           {selectedTab === "live" && (
             <LiveTab
               {...listProps}
-              inbox={inbox}
+              inbox={{ ...inbox, live: booked.live }}
               pools={pools}
               gardens={gardens}
               sendsFromTap={sendsFromTap}
@@ -279,7 +263,7 @@ export const CommitmentsSheet: React.FC<CommitmentsSheetProps> = ({ isOpen, onCl
               onDirectionChange={setDirection}
               onOpenCommitment={openCommitment}
               covered={dashboardNavigation.isDashboardCovered}
-              waiting={waiting}
+              waiting={booked.waiting}
               waitingRead={waitingRead}
               pastDueIds={pastDueIds}
             />
@@ -287,7 +271,7 @@ export const CommitmentsSheet: React.FC<CommitmentsSheetProps> = ({ isOpen, onCl
           {selectedTab === "over-time" && (
             <OverTimeTab
               {...listProps}
-              inbox={inbox}
+              inbox={{ ...inbox, settled: booked.settled }}
               pools={pools}
               gardens={gardens}
               series={gardenSeries}

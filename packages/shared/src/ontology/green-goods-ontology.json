@@ -8,6 +8,18 @@
       "ModuleDependency and ModuleSchemaKind from the commitment-pooling spec — module wiring plumbing, not domain vocabulary."
     ]
   },
+  "pack": {
+    "id": "green-goods",
+    "version": "2.2.0",
+    "released_at": "2026-12-19"
+  },
+  "meaning_changes": [
+    {
+      "item": "term:audience",
+      "version": "2.0.0",
+      "change": "widened"
+    }
+  ],
   "consumers": [
     {
       "path": "scripts/quality/check-ontology.mjs",
@@ -206,6 +218,16 @@
         }
       ],
       "semantic_status": "canonical",
+      "outside_matches": [
+        { "vocabulary": "w3c-org", "term": "Organization", "match": "close" },
+        { "vocabulary": "weave", "term": "Initiative", "match": "close" },
+        {
+          "vocabulary": "hypercerts-lexicon",
+          "term": "org.hypercerts.collection",
+          "match": "related"
+        }
+      ],
+      "publication": "never",
       "surfaces": ["admin", "client", "agent", "public", "docs"]
     },
     {
@@ -239,6 +261,8 @@
         }
       ],
       "semantic_status": "canonical",
+      "outside_matches": [{ "vocabulary": "bkc", "term": "Practice", "match": "related" }],
+      "publication": "never",
       "surfaces": ["admin", "client", "agent", "public", "docs"]
     },
     {
@@ -273,6 +297,16 @@
         }
       ],
       "semantic_status": "canonical",
+      "outside_matches": [
+        { "vocabulary": "prov-o", "term": "Activity", "match": "close" },
+        { "vocabulary": "schema-org", "term": "Action", "match": "close" },
+        {
+          "vocabulary": "hypercerts-lexicon",
+          "term": "org.hypercerts.claim.activity",
+          "match": "close"
+        }
+      ],
+      "publication": "with-approval",
       "surfaces": ["admin", "client", "agent", "public", "docs"]
     },
     {
@@ -312,6 +346,15 @@
         }
       ],
       "semantic_status": "canonical",
+      "outside_matches": [
+        { "vocabulary": "schema-org", "term": "Review", "match": "close" },
+        {
+          "vocabulary": "hypercerts-lexicon",
+          "term": "org.hypercerts.context.evaluation",
+          "match": "broad"
+        }
+      ],
+      "publication": "with-approval",
       "surfaces": ["admin", "client", "public", "docs"]
     },
     {
@@ -342,6 +385,24 @@
         }
       ],
       "semantic_status": "canonical",
+      "outside_matches": [
+        {
+          "vocabulary": "hypercerts-lexicon",
+          "term": "org.hypercerts.context.evaluation",
+          "match": "related"
+        },
+        {
+          "vocabulary": "hypercerts-lexicon",
+          "term": "org.hypercerts.context.measurement",
+          "match": "related"
+        },
+        {
+          "vocabulary": "hypercerts-lexicon",
+          "term": "org.hypercerts.context.attachment",
+          "match": "related"
+        }
+      ],
+      "publication": "with-approval",
       "surfaces": ["admin", "client", "public", "docs"]
     },
     {
@@ -379,6 +440,7 @@
         }
       ],
       "semantic_status": "canonical",
+      "publication": "never",
       "surfaces": ["admin", "client", "public", "docs"]
     },
     {
@@ -411,6 +473,7 @@
         }
       ],
       "semantic_status": "canonical",
+      "publication": "never",
       "surfaces": ["admin", "client", "public", "docs"]
     },
     {
@@ -444,6 +507,7 @@
         }
       ],
       "semantic_status": "canonical",
+      "publication": "never",
       "surfaces": ["admin", "client", "public", "docs"]
     },
     {
@@ -477,6 +541,8 @@
         }
       ],
       "semantic_status": "canonical",
+      "outside_matches": [{ "vocabulary": "prov-o", "term": "Entity", "match": "broad" }],
+      "publication": "never",
       "surfaces": ["admin", "client", "public", "docs"]
     },
     {
@@ -514,6 +580,8 @@
         }
       ],
       "semantic_status": "canonical",
+      "outside_matches": [{ "vocabulary": "w3c-org", "term": "Role", "match": "close" }],
+      "publication": "never",
       "surfaces": ["admin", "client", "public", "docs"]
     },
     {
@@ -548,6 +616,8 @@
         }
       ],
       "semantic_status": "canonical",
+      "outside_matches": [{ "vocabulary": "schema-org", "term": "Event", "match": "broad" }],
+      "publication": "undecided",
       "surfaces": ["admin", "client", "agent", "public", "docs"]
     },
     {
@@ -573,13 +643,15 @@
         }
       ],
       "semantic_status": "canonical",
-      "surfaces": ["community", "admin", "client", "public", "docs"]
+      "outside_matches": [{ "vocabulary": "weave", "term": "Need", "match": "close" }],
+      "publication": "undecided",
+      "surfaces": ["admin", "client", "public", "docs"]
     },
     {
       "id": "commitment-pool",
       "display": "Commitment Pool",
       "definition": "A garden-anchored (or protocol root-garden) pool that registers, curates, and reconciles commitments under a charter.",
-      "spec_source": ".plans/active/commitment-pooling/contract-spec.md",
+      "spec_source": "docs/docs/builders/reference/commitment-pooling-contract-spec.md",
       "layers": {
         "solidity": [
           {
@@ -599,13 +671,14 @@
         }
       ],
       "semantic_status": "canonical",
+      "publication": "undecided",
       "surfaces": ["admin", "client", "docs"]
     },
     {
       "id": "commitment-cycle",
       "display": "Commitment Cycle",
       "definition": "A bounded run of a pool — a Season or Campaign — seeded with timing and an immutable six-role allocation snapshot at open.",
-      "spec_source": ".plans/active/commitment-pooling/contract-spec.md",
+      "spec_source": "docs/docs/builders/reference/commitment-pooling-contract-spec.md",
       "layers": {
         "solidity": [
           {
@@ -625,13 +698,14 @@
         }
       ],
       "semantic_status": "canonical",
+      "publication": "undecided",
       "surfaces": ["admin", "client", "docs"]
     },
     {
       "id": "commitment-series",
       "display": "Commitment Series",
       "definition": "The internal durable, pool-scoped identity for one Offer used over time. It groups ordinary Offer instances without creating obligations automatically, merging history across pools, or becoming a separate product noun.",
-      "spec_source": ".plans/active/commitment-pooling/standing-commitments-spec.md",
+      "spec_source": "docs/docs/builders/reference/commitment-pooling-standing-commitments-spec.md",
       "layers": {
         "solidity": [
           {
@@ -656,6 +730,7 @@
         }
       ],
       "semantic_status": "canonical",
+      "publication": "never",
       "surfaces": ["admin", "client", "docs"]
     },
     {
@@ -663,7 +738,7 @@
       "display": "Commitment Provider Exposure",
       "semantic_status": "canonical",
       "definition": "The current count of open commitments held by one accountable lead provider in one pool, derived only from self-describing register unit events.",
-      "spec_source": ".plans/active/commitment-pooling/contract-spec.md",
+      "spec_source": "docs/docs/builders/reference/commitment-pooling-contract-spec.md",
       "layers": {
         "indexer": {
           "file": "packages/indexer/schema.graphql",
@@ -676,6 +751,7 @@
           "kind": "aggregated-in"
         }
       ],
+      "publication": "never",
       "surfaces": ["admin", "client", "docs"]
     },
     {
@@ -683,7 +759,7 @@
       "display": "Commitment Unit Summary",
       "semantic_status": "canonical",
       "definition": "Exact-label pool or cycle totals for expected, approved, fulfilled, and open commitment units; unlike label hashes are never combined.",
-      "spec_source": ".plans/active/commitment-pooling/contract-spec.md",
+      "spec_source": "docs/docs/builders/reference/commitment-pooling-contract-spec.md",
       "layers": {
         "indexer": {
           "file": "packages/indexer/schema.graphql",
@@ -700,6 +776,7 @@
           "kind": "optionally-grouped-in"
         }
       ],
+      "publication": "never",
       "surfaces": ["admin", "client", "docs"]
     },
     {
@@ -707,7 +784,7 @@
       "display": "Commitment Series Cycle Summary",
       "semantic_status": "canonical",
       "definition": "Current lifecycle counts for the instances of one commitment series within one cycle.",
-      "spec_source": ".plans/active/commitment-pooling/standing-commitments-spec.md",
+      "spec_source": "docs/docs/builders/reference/commitment-pooling-standing-commitments-spec.md",
       "layers": {
         "indexer": {
           "file": "packages/indexer/schema.graphql",
@@ -724,13 +801,14 @@
           "kind": "scoped-to"
         }
       ],
+      "publication": "never",
       "surfaces": ["admin", "client", "docs"]
     },
     {
       "id": "commitment",
       "display": "Commitment",
       "definition": "A module-native promise record (offer or request) with one accountable lead, an optional contributor roster, repeatable action requirements, direction-aware confirmation, unit accounting in a non-transferable register, and evidence/work linkage — deliberately not an EAS attestation.",
-      "spec_source": ".plans/active/commitment-pooling/contract-spec.md",
+      "spec_source": "docs/docs/builders/reference/commitment-pooling-contract-spec.md",
       "layers": {
         "solidity": [
           {
@@ -768,13 +846,15 @@
         }
       ],
       "semantic_status": "canonical",
-      "surfaces": ["admin", "client", "community", "docs"]
+      "outside_matches": [{ "vocabulary": "weave", "term": "Offer", "match": "related" }],
+      "publication": "undecided",
+      "surfaces": ["admin", "client", "docs"]
     },
     {
       "id": "commitment-contributor",
       "display": "Commitment Contributor",
       "definition": "A person on a commitment's roster whose approved Work or confirmed evidence can earn Hypercert recognition and a contributor payout; one roster member is the accountable lead.",
-      "spec_source": ".plans/active/commitment-pooling/contract-spec.md",
+      "spec_source": "docs/docs/builders/reference/commitment-pooling-contract-spec.md",
       "layers": {
         "solidity": [
           {
@@ -798,13 +878,14 @@
         }
       ],
       "semantic_status": "canonical",
-      "surfaces": ["admin", "client", "community", "docs"]
+      "publication": "never",
+      "surfaces": ["admin", "client", "docs"]
     },
     {
       "id": "commitment-payout-plan",
       "display": "Commitment Payout Plan",
       "definition": "A garden-managed split of a fulfilled commitment's declared support into an explicit garden-retained amount and contributor child payouts. Its complete recognition vector is hash-bound, payment weights derive from amounts, and explicit finalization freezes it before dispatch.",
-      "spec_source": ".plans/active/commitment-pooling/settlement-spec.md",
+      "spec_source": "docs/docs/builders/reference/commitment-pooling-settlement-spec.md",
       "layers": {
         "solidity": [
           {
@@ -838,6 +919,7 @@
         }
       ],
       "semantic_status": "canonical",
+      "publication": "never",
       "surfaces": ["admin", "client", "docs"]
     },
     {
@@ -845,6 +927,7 @@
       "display": "Service Voucher",
       "definition": "An issuer-specific token representing a published service promise, such as hub access or a career call. A voucher identifies its issuer and service terms; a wallet balance does not establish current service capacity or acceptance by another issuer. Approved request rewards and steward awards can transfer existing reserve vouchers to a gardener.",
       "semantic_status": "canonical",
+      "publication": "never",
       "surfaces": ["admin", "client", "docs"],
       "layers": {
         "shared": [
@@ -881,6 +964,7 @@
       "display": "Voucher Exchange Pool",
       "definition": "A curated inventory of admitted service vouchers with its own prices, holding limits, fees, and governance. A pool can exchange multiple listed vouchers when policy and inventory permit. A garden pool supports local service exchange; the separately curated Green Goods pool admits only reviewed vouchers for its offered services.",
       "semantic_status": "canonical",
+      "publication": "never",
       "surfaces": ["admin", "client", "docs"],
       "layers": {
         "shared": [
@@ -912,6 +996,7 @@
       "display": "Voucher Award",
       "definition": "A durable steward-reviewed allocation of existing issuer-reserve vouchers to a recipient, with an amount, reason, and optional contribution reference. Preparing the record binds one Safe transaction but does not send it. Confirmation requires the matching successful Safe execution and token transfer.",
       "semantic_status": "canonical",
+      "publication": "never",
       "surfaces": ["admin", "client", "docs"],
       "layers": {
         "shared": [
@@ -945,6 +1030,7 @@
       "display": "Gardener",
       "hat": "gardener",
       "definition": "A person doing regenerative work in a garden. Submits work, holds gardener Hats, receives credit toward Hypercerts and yield splits.",
+      "publication": "never",
       "surfaces": ["admin", "client", "agent", "public", "docs"]
     },
     {
@@ -952,6 +1038,7 @@
       "display": "Steward",
       "hat": "steward",
       "definition": "A person who stewards a garden — creates actions, approves work, configures the vault and the Hat hierarchy. Holds the garden's steward Hats (the deployed Operator role).",
+      "publication": "never",
       "surfaces": ["admin", "client", "agent", "public", "docs"]
     },
     {
@@ -959,6 +1046,7 @@
       "display": "Evaluator",
       "hat": "evaluator",
       "definition": "A person who authors or strengthens assessments and attests impact methodology or outcomes. Evaluators do not approve or reject submitted work; that authority belongs to stewards.",
+      "publication": "never",
       "surfaces": ["admin", "client", "public", "docs"]
     },
     {
@@ -966,6 +1054,7 @@
       "display": "Funder",
       "hat": "funder",
       "definition": "A person or organization who funds a garden's work, from an individual or diaspora supporter to a grantmaker, institution, or crypto ecosystem fund. A funder donates to the garden's cookie jar, endows its vault, or backs the garden through a grant or partnership. A donation is a gift with nothing to withdraw. An endowment is a vault deposit the funder can redeem, less any strategy or contract loss; its yield is donated onward through the garden's configured splits, never paid to the funder. Giving needs no role; a steward or owner may grant the funder Hat, which makes its holder a garden member.",
+      "publication": "never",
       "surfaces": ["admin", "client", "public", "docs"]
     },
     {
@@ -973,6 +1062,7 @@
       "display": "Community Member",
       "hat": "community",
       "definition": "A local resident affected by a garden's work. Signals or attests that work exists and is healthy, and helps prioritize future actions through public signal and conviction flows.",
+      "publication": "never",
       "surfaces": ["client", "public", "docs"]
     }
   ],
@@ -982,7 +1072,7 @@
     {
       "id": "domain",
       "display": "Domain",
-      "reason": "The `domain` controlled vocabulary — the four action domains — not an entity."
+      "reason": "The `domain` controlled vocabulary: the four action domains of the impact canon (RESR-6), Agroforestry, Waste Management, Solar (Hub Development) and Education. Not an entity."
     },
     {
       "id": "eas",
@@ -1058,6 +1148,1409 @@
       "id": "smart-account",
       "display": "Smart Account (Account Abstraction)",
       "reason": "Wallet infrastructure, not domain vocabulary."
+    }
+  ],
+  "outside_vocabularies": [
+    {
+      "id": "prov-o",
+      "display": "PROV-O",
+      "url": "https://www.w3.org/TR/prov-o/"
+    },
+    {
+      "id": "schema-org",
+      "display": "schema.org",
+      "url": "https://schema.org/"
+    },
+    {
+      "id": "w3c-org",
+      "display": "W3C Organization Ontology",
+      "url": "https://www.w3.org/TR/vocab-org/"
+    },
+    {
+      "id": "dublin-core",
+      "display": "Dublin Core",
+      "url": "https://www.dublincore.org/specifications/dublin-core/dcmi-terms/"
+    },
+    {
+      "id": "skos",
+      "display": "SKOS",
+      "url": "https://www.w3.org/TR/skos-reference/"
+    },
+    {
+      "id": "bkc",
+      "display": "Bioregional Knowledge Commons ontology",
+      "url": "https://github.com/BioregionalKnowledgeCommons/Octo"
+    },
+    {
+      "id": "weave",
+      "display": "Weave",
+      "url": "https://github.com/regen-commons/weave"
+    },
+    {
+      "id": "hypercerts-lexicon",
+      "display": "Hypercerts lexicon",
+      "url": "https://github.com/hypercerts-org/hypercerts-lexicon",
+      "version": "2.1.0"
+    }
+  ],
+  "declared_terms_note": "Terms the team defines with no code behind them. Each names its family, the lens whose team owns it, the lenses it serves and its audience. A proposed term's wording waits for the maintainer's approval. An outside match is a pointer to another vocabulary, never a claim of conformance.",
+  "declared_terms": [
+    {
+      "id": "lens",
+      "display": "Lens",
+      "family": "concepts",
+      "source_status": "declared",
+      "semantic_status": "canonical",
+      "definition": "One of the five team views the ontology is read through: Product, Research, Growth, Community and Marketing. A lens says who is asking; it never splits a term in two.",
+      "owner": "product",
+      "lenses": ["product", "research", "growth", "community", "marketing"],
+      "audience": "team",
+      "publication": "never",
+      "members": [
+        {
+          "id": "product",
+          "display": "Product"
+        },
+        {
+          "id": "research",
+          "display": "Research"
+        },
+        {
+          "id": "growth",
+          "display": "Growth"
+        },
+        {
+          "id": "community",
+          "display": "Community"
+        },
+        {
+          "id": "marketing",
+          "display": "Marketing"
+        }
+      ]
+    },
+    {
+      "id": "audience",
+      "display": "Audience",
+      "family": "concepts",
+      "source_status": "declared",
+      "semantic_status": "canonical",
+      "definition": "Who a record may be shared with, and who a term is written for: only the person who keeps it, the Green Goods team, the members of one garden, the partners named for that record, or anyone. The team, the garden and the partners are separate groups: sharing with one does not share with the others. Audience is separate from how far a record has been reviewed.",
+      "owner": "product",
+      "lenses": ["product", "research", "growth", "community", "marketing"],
+      "audience": "team",
+      "publication": "never",
+      "members": [
+        {
+          "id": "private",
+          "display": "Private"
+        },
+        {
+          "id": "team",
+          "display": "Team"
+        },
+        {
+          "id": "public",
+          "display": "Public"
+        },
+        {
+          "id": "garden",
+          "display": "Garden"
+        },
+        {
+          "id": "partner",
+          "display": "Partner"
+        }
+      ]
+    },
+    {
+      "id": "layer",
+      "display": "Layer",
+      "family": "concepts",
+      "source_status": "declared",
+      "semantic_status": "canonical",
+      "definition": "Where a record lives and travels: on the community's devices, over a shared protocol, or on a public chain. It says nothing about who may read the record.",
+      "owner": "research",
+      "lenses": ["research", "product"],
+      "audience": "public",
+      "publication": "never",
+      "members": [
+        {
+          "id": "community-devices",
+          "display": "Community devices"
+        },
+        {
+          "id": "shared-protocol",
+          "display": "Shared protocol"
+        },
+        {
+          "id": "public-chain",
+          "display": "Public chain"
+        }
+      ]
+    },
+    {
+      "id": "garden-member",
+      "display": "Garden member",
+      "family": "actors",
+      "source_status": "declared",
+      "semantic_status": "canonical",
+      "definition": "Anyone holding any of the six roles in a garden.",
+      "owner": "community",
+      "lenses": ["community", "product"],
+      "audience": "public",
+      "publication": "never",
+      "role": {
+        "scope": "garden",
+        "hats": ["gardener", "evaluator", "steward", "owner", "funder", "community"]
+      }
+    },
+    {
+      "id": "app-member-roles",
+      "display": "My garden roles",
+      "family": "actors",
+      "source_status": "declared",
+      "semantic_status": "canonical",
+      "definition": "The four roles that make a garden one of a person's own gardens in the app: owner, steward, evaluator and gardener. Narrower than garden member: funders and community members hold roles but do not get the garden in their own list.",
+      "owner": "product",
+      "lenses": ["product"],
+      "audience": "team",
+      "publication": "never",
+      "role": {
+        "scope": "garden",
+        "hats": ["owner", "steward", "evaluator", "gardener"]
+      }
+    },
+    {
+      "id": "team-member",
+      "display": "Green Goods team member",
+      "family": "actors",
+      "source_status": "declared",
+      "semantic_status": "canonical",
+      "definition": "Someone who works on Green Goods as part of its team. Not the same as a member of a promise's contributing team.",
+      "owner": "community",
+      "lenses": ["community", "product"],
+      "audience": "public",
+      "publication": "never",
+      "role": {
+        "scope": "outside-garden"
+      },
+      "outside_matches": [
+        {
+          "vocabulary": "w3c-org",
+          "term": "Role",
+          "match": "broad"
+        }
+      ]
+    },
+    {
+      "id": "pilot-steward",
+      "display": "Pilot steward",
+      "family": "actors",
+      "source_status": "declared",
+      "semantic_status": "canonical",
+      "definition": "A person who stewards a pilot garden and works with the Green Goods team while the pilot runs.",
+      "owner": "community",
+      "lenses": ["community", "growth"],
+      "audience": "public",
+      "publication": "never",
+      "role": {
+        "scope": "outside-garden"
+      },
+      "outside_matches": [
+        {
+          "vocabulary": "w3c-org",
+          "term": "Role",
+          "match": "broad"
+        }
+      ]
+    },
+    {
+      "id": "partner",
+      "display": "Partner",
+      "family": "actors",
+      "source_status": "declared",
+      "semantic_status": "canonical",
+      "definition": "A person or organization that works with Green Goods, or with a garden, through a partnership.",
+      "owner": "growth",
+      "lenses": ["growth", "community"],
+      "audience": "public",
+      "publication": "never",
+      "role": {
+        "scope": "outside-garden"
+      },
+      "outside_matches": [
+        {
+          "vocabulary": "w3c-org",
+          "term": "Role",
+          "match": "broad"
+        }
+      ]
+    },
+    {
+      "id": "methodology-collaborator",
+      "display": "Methodology collaborator",
+      "family": "actors",
+      "source_status": "declared",
+      "semantic_status": "canonical",
+      "definition": "A person or organization that helps shape, test or verify a methodology a garden uses.",
+      "owner": "research",
+      "lenses": ["research"],
+      "audience": "public",
+      "publication": "never",
+      "role": {
+        "scope": "outside-garden"
+      },
+      "outside_matches": [
+        {
+          "vocabulary": "w3c-org",
+          "term": "Role",
+          "match": "broad"
+        }
+      ]
+    },
+    {
+      "id": "person",
+      "display": "Person",
+      "family": "actors",
+      "source_status": "declared",
+      "semantic_status": "canonical",
+      "definition": "A human being who takes part in Green Goods or works with it. A person can hold roles inside gardens and outside them, and can act for an organization.",
+      "owner": "community",
+      "lenses": ["community", "growth", "marketing"],
+      "audience": "public",
+      "publication": "never",
+      "outside_matches": [
+        {
+          "vocabulary": "schema-org",
+          "term": "Person",
+          "match": "exact"
+        }
+      ]
+    },
+    {
+      "id": "organization",
+      "display": "Organization",
+      "family": "actors",
+      "source_status": "declared",
+      "semantic_status": "canonical",
+      "definition": "A group that acts as one, such as a community group, an association, a nonprofit, a company, a foundation or a program. An organization can stand behind a garden, fund one, or partner with Green Goods.",
+      "owner": "growth",
+      "lenses": ["growth", "community"],
+      "audience": "public",
+      "publication": "never",
+      "outside_matches": [
+        { "vocabulary": "schema-org", "term": "Organization", "match": "exact" },
+        { "vocabulary": "w3c-org", "term": "Organization", "match": "exact" },
+        { "vocabulary": "weave", "term": "Initiative", "match": "close" },
+        {
+          "vocabulary": "hypercerts-lexicon",
+          "term": "app.certified.actor.organization",
+          "match": "close"
+        },
+        {
+          "vocabulary": "hypercerts-lexicon",
+          "term": "app.certified.actor.profile",
+          "match": "broad"
+        }
+      ]
+    },
+    {
+      "id": "place",
+      "display": "Place",
+      "family": "places",
+      "source_status": "declared",
+      "semantic_status": "canonical",
+      "definition": "A location where a garden works, or where a person or organization is based. A garden's site sits inside a town, and a town inside a region.",
+      "owner": "community",
+      "lenses": ["community", "growth", "research"],
+      "audience": "public",
+      "publication": "with-approval",
+      "outside_matches": [
+        {
+          "vocabulary": "schema-org",
+          "term": "Place",
+          "match": "exact"
+        },
+        {
+          "vocabulary": "hypercerts-lexicon",
+          "term": "app.certified.location",
+          "match": "close"
+        }
+      ]
+    },
+    {
+      "id": "region",
+      "display": "Region",
+      "family": "places",
+      "source_status": "declared",
+      "semantic_status": "canonical",
+      "definition": "A larger area where Green Goods, its pilots or its partners have roots, such as a state or a country. A region groups places.",
+      "owner": "growth",
+      "lenses": ["growth", "community"],
+      "audience": "public",
+      "publication": "with-approval",
+      "outside_matches": [
+        {
+          "vocabulary": "schema-org",
+          "term": "AdministrativeArea",
+          "match": "close"
+        },
+        {
+          "vocabulary": "hypercerts-lexicon",
+          "term": "app.certified.location",
+          "match": "broad"
+        }
+      ]
+    },
+    {
+      "id": "relationship",
+      "display": "Relationship",
+      "family": "support",
+      "source_status": "declared",
+      "semantic_status": "canonical",
+      "definition": "A tie between Green Goods, or someone on the team, and an outside person or organization, with a stage and a closeness the maintainer sets and the date it was last checked.",
+      "owner": "growth",
+      "lenses": ["growth", "community"],
+      "audience": "team",
+      "publication": "never"
+    },
+    {
+      "id": "relationship-stage",
+      "display": "Relationship stage",
+      "family": "support",
+      "source_status": "declared",
+      "semantic_status": "canonical",
+      "definition": "Where a relationship stands, from not in touch yet through reaching out and talking to exploring or working together, or paused or ended. An agent may propose it, marked as a proposal with its evidence; only the maintainer's value confirms it.",
+      "owner": "growth",
+      "lenses": ["growth", "community"],
+      "audience": "team",
+      "publication": "never",
+      "members": [
+        {
+          "id": "not-in-touch-yet",
+          "display": "Not in touch yet"
+        },
+        {
+          "id": "reached-out",
+          "display": "Reached out"
+        },
+        {
+          "id": "in-conversation",
+          "display": "In conversation"
+        },
+        {
+          "id": "exploring-together",
+          "display": "Exploring together"
+        },
+        {
+          "id": "working-together",
+          "display": "Working together"
+        },
+        {
+          "id": "paused",
+          "display": "Paused"
+        },
+        {
+          "id": "ended",
+          "display": "Ended"
+        }
+      ]
+    },
+    {
+      "id": "closeness",
+      "display": "Closeness",
+      "family": "support",
+      "source_status": "declared",
+      "semantic_status": "canonical",
+      "definition": "How well the two sides of a relationship know each other, from knowing of us to close. It moves separately from the relationship's stage. An agent may propose it, marked as a proposal with its evidence; only the maintainer's value confirms it.",
+      "owner": "growth",
+      "lenses": ["growth", "community"],
+      "audience": "team",
+      "publication": "never",
+      "members": [
+        {
+          "id": "knows-of-us",
+          "display": "Knows of us"
+        },
+        {
+          "id": "acquaintance",
+          "display": "Acquaintance"
+        },
+        {
+          "id": "trusted",
+          "display": "Trusted"
+        },
+        {
+          "id": "close",
+          "display": "Close"
+        }
+      ]
+    },
+    {
+      "id": "funding-opportunity",
+      "display": "Funding opportunity",
+      "family": "support",
+      "source_status": "declared",
+      "semantic_status": "canonical",
+      "definition": "A way Green Goods or a garden could be funded, such as a grant round, a program or a fund. An opportunity says nothing about eligibility.",
+      "owner": "growth",
+      "lenses": ["growth"],
+      "audience": "public",
+      "publication": "never",
+      "outside_matches": [
+        {
+          "vocabulary": "weave",
+          "term": "Opportunity",
+          "match": "close"
+        }
+      ]
+    },
+    {
+      "id": "match",
+      "display": "Match",
+      "family": "support",
+      "source_status": "declared",
+      "semantic_status": "canonical",
+      "definition": "A recorded fit between Green Goods or a garden and a funding opportunity or a partner, with its reason, its evidence, the date and what is still unknown. A match is never eligibility.",
+      "owner": "growth",
+      "lenses": ["growth"],
+      "audience": "team",
+      "publication": "never",
+      "outside_matches": [
+        {
+          "vocabulary": "weave",
+          "term": "Match",
+          "match": "exact"
+        }
+      ]
+    },
+    {
+      "id": "partnership",
+      "display": "Partnership",
+      "family": "support",
+      "source_status": "declared",
+      "semantic_status": "canonical",
+      "definition": "An agreed way of working together between Green Goods, or a garden, and a partner. It is its own record, separate from the roles the people in it hold.",
+      "owner": "growth",
+      "lenses": ["growth", "community"],
+      "audience": "public",
+      "publication": "never",
+      "outside_matches": [
+        {
+          "vocabulary": "weave",
+          "term": "Recipe",
+          "match": "close"
+        }
+      ]
+    },
+    {
+      "id": "practice",
+      "display": "Practice",
+      "family": "methods",
+      "source_status": "declared",
+      "semantic_status": "canonical",
+      "definition": "What a community does on the ground, such as composting or seed saving.",
+      "owner": "research",
+      "lenses": ["research", "community"],
+      "audience": "public",
+      "publication": "undecided",
+      "outside_matches": [
+        {
+          "vocabulary": "bkc",
+          "term": "Practice",
+          "match": "close"
+        }
+      ]
+    },
+    {
+      "id": "playbook",
+      "display": "Playbook",
+      "family": "methods",
+      "source_status": "declared",
+      "semantic_status": "canonical",
+      "definition": "How to run a practice locally, step by step.",
+      "owner": "research",
+      "lenses": ["research", "community"],
+      "audience": "public",
+      "publication": "undecided",
+      "outside_matches": [
+        {
+          "vocabulary": "bkc",
+          "term": "Playbook",
+          "match": "close"
+        }
+      ]
+    },
+    {
+      "id": "pattern",
+      "display": "Pattern",
+      "family": "methods",
+      "source_status": "declared",
+      "semantic_status": "canonical",
+      "definition": "What several practices have in common.",
+      "owner": "research",
+      "lenses": ["research"],
+      "audience": "public",
+      "publication": "undecided",
+      "outside_matches": [
+        {
+          "vocabulary": "bkc",
+          "term": "Pattern",
+          "match": "close"
+        }
+      ]
+    },
+    {
+      "id": "methodology",
+      "display": "Methodology",
+      "family": "methods",
+      "source_status": "declared",
+      "semantic_status": "canonical",
+      "definition": "How results are measured and verified. An action can be measured under a methodology, and an assessment can name one; no on-chain record carries a methodology yet.",
+      "owner": "research",
+      "lenses": ["research", "product"],
+      "audience": "public",
+      "publication": "never"
+    },
+    {
+      "id": "standard",
+      "display": "Standard",
+      "family": "methods",
+      "source_status": "declared",
+      "semantic_status": "canonical",
+      "definition": "An outside rule set that a methodology can hand off to.",
+      "owner": "research",
+      "lenses": ["research"],
+      "audience": "public",
+      "publication": "never"
+    },
+    {
+      "id": "story",
+      "display": "Story",
+      "family": "outputs",
+      "source_status": "declared",
+      "semantic_status": "canonical",
+      "definition": "Any account a garden or Green Goods publishes about its work. It is flagged record-backed when every number and claim traces to approved work or an assessment.",
+      "owner": "marketing",
+      "lenses": ["marketing", "community"],
+      "audience": "public",
+      "publication": "undecided",
+      "outside_matches": [
+        {
+          "vocabulary": "schema-org",
+          "term": "CreativeWork",
+          "match": "close"
+        }
+      ]
+    },
+    {
+      "id": "brand-asset",
+      "display": "Brand asset",
+      "family": "outputs",
+      "source_status": "declared",
+      "semantic_status": "canonical",
+      "definition": "Anything that fixes how Green Goods, a garden or a partner presents itself: name and wordmark, voice rules, colors and type, imagery, sound and music themes, and templates.",
+      "owner": "marketing",
+      "lenses": ["marketing"],
+      "audience": "public",
+      "publication": "never"
+    },
+    {
+      "id": "story-consent",
+      "display": "Story consent",
+      "family": "outputs",
+      "source_status": "declared",
+      "semantic_status": "canonical",
+      "definition": "A recorded yes from a person, or from an organization for its own words and name, for Green Goods to use their words, voice, picture or name in a named story. They can take it back at any time.",
+      "owner": "community",
+      "lenses": ["community", "marketing"],
+      "audience": "public",
+      "publication": "never"
+    },
+    {
+      "id": "consent-scope",
+      "display": "Consent scope",
+      "family": "outputs",
+      "source_status": "declared",
+      "semantic_status": "canonical",
+      "definition": "What a story consent lets Green Goods share. Anything not listed is a no.",
+      "owner": "community",
+      "lenses": ["community", "marketing"],
+      "audience": "public",
+      "publication": "never",
+      "members": [
+        {
+          "id": "words",
+          "display": "Words"
+        },
+        {
+          "id": "voice",
+          "display": "Voice"
+        },
+        {
+          "id": "photo",
+          "display": "Photo"
+        },
+        {
+          "id": "name",
+          "display": "Name"
+        }
+      ]
+    },
+    {
+      "id": "reuse-status",
+      "display": "Reuse status",
+      "family": "outputs",
+      "source_status": "declared",
+      "semantic_status": "canonical",
+      "definition": "Whether anyone other than Green Goods may use a story or its material again.",
+      "owner": "marketing",
+      "lenses": ["marketing", "research"],
+      "audience": "public",
+      "publication": "never",
+      "members": [
+        {
+          "id": "unknown",
+          "display": "Unknown"
+        },
+        {
+          "id": "permission-required",
+          "display": "Permission required"
+        },
+        {
+          "id": "permitted",
+          "display": "Permitted"
+        }
+      ]
+    },
+    {
+      "id": "attribution",
+      "display": "Attribution",
+      "family": "outputs",
+      "source_status": "declared",
+      "semantic_status": "canonical",
+      "definition": "How a person asks to be credited in a story.",
+      "owner": "marketing",
+      "lenses": ["marketing", "community"],
+      "audience": "public",
+      "publication": "never",
+      "members": [
+        {
+          "id": "by-name",
+          "display": "By name"
+        },
+        {
+          "id": "by-role",
+          "display": "By role"
+        },
+        {
+          "id": "anonymous",
+          "display": "Anonymous"
+        }
+      ]
+    },
+    {
+      "id": "onboarding-stage",
+      "display": "Onboarding stage",
+      "family": "concepts",
+      "source_status": "declared",
+      "semantic_status": "canonical",
+      "definition": "Two lists: where a garden is in getting started, and where a person is in getting set up.",
+      "owner": "community",
+      "lenses": ["community", "product"],
+      "audience": "public",
+      "publication": "never",
+      "members": [
+        {
+          "id": "talk",
+          "display": "Talk"
+        },
+        {
+          "id": "steward",
+          "display": "A steward"
+        },
+        {
+          "id": "assess",
+          "display": "Assess"
+        },
+        {
+          "id": "first-season",
+          "display": "First season"
+        },
+        {
+          "id": "first-support",
+          "display": "First support"
+        }
+      ],
+      "note": "The values are the garden list, from the start-a-garden steps in the 2026 brief. The person list is kept with the private records."
+    },
+    {
+      "id": "question",
+      "display": "Question",
+      "family": "knowledge",
+      "source_status": "declared",
+      "semantic_status": "canonical",
+      "definition": "A question a team is working to answer, dated so a later question can replace it.",
+      "owner": "research",
+      "lenses": ["product", "research", "growth", "community", "marketing"],
+      "audience": "team",
+      "publication": "never",
+      "outside_matches": [
+        {
+          "vocabulary": "bkc",
+          "term": "Question",
+          "match": "close"
+        }
+      ]
+    },
+    {
+      "id": "decision",
+      "display": "Decision",
+      "family": "knowledge",
+      "source_status": "declared",
+      "semantic_status": "canonical",
+      "definition": "A choice made by someone with the authority to make it, with when it was made, why, and what it replaced.",
+      "owner": "product",
+      "lenses": ["product", "research", "growth", "community", "marketing"],
+      "audience": "team",
+      "publication": "never"
+    },
+    {
+      "id": "meeting",
+      "display": "Meeting",
+      "family": "knowledge",
+      "source_status": "declared",
+      "semantic_status": "canonical",
+      "definition": "A dated conversation among the team or with others, with its notes and the decisions and next steps that came from it.",
+      "owner": "community",
+      "lenses": ["product", "research", "growth", "community", "marketing"],
+      "audience": "team",
+      "publication": "never",
+      "outside_matches": [
+        {
+          "vocabulary": "schema-org",
+          "term": "Event",
+          "match": "close"
+        }
+      ]
+    },
+    {
+      "id": "source",
+      "display": "Source",
+      "family": "knowledge",
+      "source_status": "declared",
+      "semantic_status": "canonical",
+      "definition": "Where a fact comes from: the chain and indexer, the Green Goods code repository, Linear, the private knowledge folder, Weave, or an outside publisher. Every fact names its source.",
+      "owner": "research",
+      "lenses": ["product", "research", "growth", "community", "marketing"],
+      "audience": "public",
+      "publication": "never",
+      "outside_matches": [
+        {
+          "vocabulary": "dublin-core",
+          "term": "source",
+          "match": "related"
+        }
+      ]
+    },
+    {
+      "id": "kpi",
+      "display": "KPI",
+      "family": "concepts",
+      "source_status": "declared",
+      "semantic_status": "canonical",
+      "definition": "A key performance indicator for Green Goods or a program, such as gardens that return, stewards supported or partnerships that fund real work. It measures the work around the gardens, not a garden's ecological outcome.",
+      "owner": "growth",
+      "lenses": ["growth", "product"],
+      "audience": "public",
+      "publication": "never"
+    },
+    {
+      "id": "metric-definition",
+      "display": "Metric definition",
+      "family": "concepts",
+      "source_status": "declared",
+      "semantic_status": "canonical",
+      "definition": "A versioned definition of how a metric is counted: its unit, method and source. The impact framework research owns metric definitions; this ontology only points to them.",
+      "owner": "research",
+      "lenses": ["research", "product"],
+      "audience": "public",
+      "publication": "never"
+    },
+    {
+      "id": "observation",
+      "display": "Observation",
+      "family": "loop",
+      "source_status": "declared",
+      "semantic_status": "canonical",
+      "definition": "A field-level record of something seen, measured or reported, such as a voice note or a reading. Kept privately, it is evidence in its first state.",
+      "owner": "research",
+      "lenses": ["research", "community"],
+      "audience": "public",
+      "publication": "never"
+    },
+    {
+      "id": "evidence",
+      "display": "Evidence",
+      "family": "loop",
+      "source_status": "declared",
+      "semantic_status": "canonical",
+      "definition": "Media, a reading, a receipt, a signature or other material that supports a claim. Evidence moves through five states that the Community Evidence Mesh owns; AI may propose evidence but never originates it.",
+      "owner": "research",
+      "lenses": ["research", "community", "product"],
+      "audience": "public",
+      "publication": "with-approval",
+      "members": [
+        {
+          "id": "private-observation",
+          "display": "Private observation"
+        },
+        {
+          "id": "candidate-evidence",
+          "display": "Candidate evidence"
+        },
+        {
+          "id": "community-reviewed-evidence",
+          "display": "Community-reviewed evidence"
+        },
+        {
+          "id": "protocol-record",
+          "display": "Protocol record"
+        },
+        {
+          "id": "methodology-bound-claim",
+          "display": "Methodology-bound claim"
+        }
+      ],
+      "note": "The five states belong to the Community Evidence Mesh evidence model, accepted 23 October 2026. This entry points at them and does not redefine them.",
+      "outside_matches": [
+        { "vocabulary": "bkc", "term": "Evidence", "match": "close" },
+        {
+          "vocabulary": "hypercerts-lexicon",
+          "term": "org.hypercerts.context.attachment",
+          "match": "broad"
+        }
+      ]
+    },
+    {
+      "id": "impact-claim",
+      "display": "Impact claim",
+      "family": "loop",
+      "source_status": "declared",
+      "semantic_status": "canonical",
+      "definition": "A structured statement about a change in a place, backed by evidence and meant to be bound to a methodology. A certificate can package a season's impact claim once a methodology is recorded; an approved work submission is not, by itself, an impact claim.",
+      "owner": "research",
+      "lenses": ["research", "growth", "marketing"],
+      "audience": "public",
+      "publication": "undecided"
+    },
+    {
+      "id": "knowledge-claim",
+      "display": "Knowledge claim",
+      "family": "knowledge",
+      "source_status": "declared",
+      "semantic_status": "canonical",
+      "definition": "A statement of what someone knows or learned, tied to its source, such as a lesson from a season. It is not an impact claim.",
+      "owner": "research",
+      "lenses": ["research", "community"],
+      "audience": "public",
+      "publication": "undecided",
+      "outside_matches": [
+        {
+          "vocabulary": "bkc",
+          "term": "Claim",
+          "match": "close"
+        }
+      ]
+    },
+    {
+      "id": "report",
+      "display": "Report",
+      "family": "outputs",
+      "source_status": "declared",
+      "semantic_status": "canonical",
+      "definition": "An account of a season's or a program's results for the people who fund or follow it, built from the garden's records. A gardener's work report through the chat bot is a different thing; it becomes a Work submission.",
+      "owner": "growth",
+      "lenses": ["growth", "marketing", "community"],
+      "audience": "public",
+      "publication": "with-approval",
+      "outside_matches": [
+        { "vocabulary": "schema-org", "term": "Report", "match": "close" },
+        {
+          "vocabulary": "hypercerts-lexicon",
+          "term": "org.hypercerts.context.attachment",
+          "match": "broad"
+        }
+      ]
+    },
+    {
+      "id": "funding-mechanism",
+      "display": "Funding mechanism",
+      "family": "support",
+      "source_status": "declared",
+      "semantic_status": "canonical",
+      "definition": "A way money reaches a garden's work: a donation to its shared fund, an endowment's yield, a reward for a kept promise, a grant, or a certificate sale.",
+      "owner": "growth",
+      "lenses": ["growth", "product"],
+      "audience": "public",
+      "publication": "undecided"
+    },
+    {
+      "id": "grant",
+      "display": "Grant",
+      "family": "support",
+      "source_status": "declared",
+      "semantic_status": "canonical",
+      "definition": "Money a funder gives for agreed work, usually through an application and with reporting after. A grant can fund a garden, a season or Green Goods itself. Not the permission grants an account gives the reporting agent.",
+      "owner": "growth",
+      "lenses": ["growth"],
+      "audience": "public",
+      "publication": "undecided",
+      "outside_matches": [
+        {
+          "vocabulary": "schema-org",
+          "term": "Grant",
+          "match": "close"
+        }
+      ]
+    },
+    {
+      "id": "contribution",
+      "display": "Contribution",
+      "family": "support",
+      "source_status": "declared",
+      "semantic_status": "canonical",
+      "definition": "Something a person or organization gives to a garden or to Green Goods: time, work, knowledge, materials or money. Recognition records some contributions; a contribution need not be paid.",
+      "owner": "community",
+      "lenses": ["community", "growth"],
+      "audience": "public",
+      "publication": "undecided"
+    },
+    {
+      "id": "protocol",
+      "display": "Protocol",
+      "family": "tools",
+      "source_status": "declared",
+      "semantic_status": "canonical",
+      "definition": "An open standard or shared system Green Goods builds on, such as EAS for signed records, Hats Protocol for roles or AT Protocol for shared records (planned). An integration is how Green Goods uses one.",
+      "owner": "research",
+      "lenses": ["research", "product"],
+      "audience": "public",
+      "publication": "never"
+    },
+    {
+      "id": "feedback",
+      "display": "Feedback",
+      "family": "knowledge",
+      "source_status": "declared",
+      "semantic_status": "canonical",
+      "definition": "What someone tells the team about Green Goods, with who said it, when and where, kept so it can shape what changes next. A steward's feedback on submitted work is a different thing; it lives on the work approval.",
+      "owner": "product",
+      "lenses": ["product", "community"],
+      "audience": "team",
+      "publication": "never"
+    },
+    {
+      "id": "test",
+      "display": "Test",
+      "family": "quality",
+      "source_status": "declared",
+      "semantic_status": "canonical",
+      "definition": "A repeatable check that a capability works as promised, with its steps, the role that runs it and what it should show. The QA catalog holds the team's tests.",
+      "owner": "product",
+      "lenses": ["product"],
+      "audience": "public",
+      "publication": "never"
+    },
+    {
+      "id": "finding",
+      "display": "Finding",
+      "family": "quality",
+      "source_status": "declared",
+      "semantic_status": "canonical",
+      "definition": "A problem a test or a person found, with where it was seen, how severe it is and the record that tracks its fix.",
+      "owner": "product",
+      "lenses": ["product"],
+      "audience": "team",
+      "publication": "never"
+    }
+  ],
+  "retired_terms": [],
+  "loop": {
+    "source": "Green Goods 2026 brief",
+    "note": "The loop and the season, in the words of the public 2026 brief. Each step names the entities it touches; each season step names who acts in it.",
+    "steps": [
+      {
+        "id": "needs",
+        "display": "Needs",
+        "entities": ["assessment", "need"],
+        "season_steps": [
+          {
+            "id": "assess",
+            "display": "Assess",
+            "roles": [
+              {
+                "ref": "persona:steward",
+                "does": "assesses the garden"
+              },
+              {
+                "ref": "persona:evaluator",
+                "does": "assesses the garden"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "promise",
+        "display": "Promise",
+        "entities": ["commitment-pool", "commitment-cycle", "commitment"],
+        "season_steps": [
+          {
+            "id": "open",
+            "display": "Open",
+            "roles": [
+              {
+                "ref": "persona:steward",
+                "does": "opens the season and posts requests and offers with rewards"
+              },
+              {
+                "ref": "declared:garden-member",
+                "does": "posts offers and requests of their own"
+              }
+            ]
+          },
+          {
+            "id": "take-up",
+            "display": "Take up",
+            "roles": [
+              {
+                "ref": "persona:gardener",
+                "does": "takes up promises"
+              },
+              {
+                "ref": "declared:garden-member",
+                "does": "takes up promises"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "work",
+        "display": "Work",
+        "entities": ["action", "work", "work-approval"],
+        "season_steps": [
+          {
+            "id": "work",
+            "display": "Work",
+            "roles": [
+              {
+                "ref": "persona:gardener",
+                "does": "does the work and records it"
+              }
+            ]
+          },
+          {
+            "id": "review",
+            "display": "Review",
+            "roles": [
+              {
+                "ref": "persona:steward",
+                "does": "approves the work or sends it back"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "support",
+        "display": "Support",
+        "entities": ["cookie-jar", "vault", "hypercert"],
+        "season_steps": [
+          {
+            "id": "confirm",
+            "display": "Confirm",
+            "roles": [
+              {
+                "ref": "persona:community-member",
+                "does": "confirms a promise was kept, as the person it served; the chain checks the promise's confirmers, not a role"
+              }
+            ]
+          },
+          {
+            "id": "report-and-fund",
+            "display": "Report and fund",
+            "roles": [
+              {
+                "ref": "persona:funder",
+                "does": "funds what the record shows"
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "relationship_families_note": "Families group the kinds entities use to link one another. Each kind sits in exactly one family and keeps its own name. The knowledge graph's relation kinds keep their own list.",
+  "relationship_families": [
+    {
+      "id": "structure",
+      "display": "Structure",
+      "semantic_status": "canonical",
+      "definition": "How one record sits inside, groups or follows the pattern of another, and where authority sits.",
+      "kinds": [
+        "anchored-to",
+        "has-many",
+        "has-tree",
+        "authority-in",
+        "registered-in",
+        "run-of",
+        "scoped-to",
+        "optionally-scoped-to",
+        "grouped-in",
+        "optionally-grouped-in",
+        "aggregated-in",
+        "represented-by",
+        "instance-of",
+        "optionally-instance-of",
+        "groups-offer-instances",
+        "summarizes",
+        "enabled-by-domain-mask"
+      ]
+    },
+    {
+      "id": "record",
+      "display": "Record",
+      "semantic_status": "canonical",
+      "definition": "How the signed record holds the work: what an attestation records, where it is recorded, and what a certificate bundles.",
+      "kinds": ["records", "recorded-as", "recorded-in", "bundles", "minted-for"]
+    },
+    {
+      "id": "work",
+      "display": "Work and promises",
+      "semantic_status": "canonical",
+      "definition": "Who does, reviews and keeps the work: needs raised and addressed, promises performed and fulfilled, work reviewed and credited.",
+      "kinds": [
+        "raised-in",
+        "addressed-by",
+        "frames",
+        "performed-in",
+        "performed-by",
+        "contributes-to",
+        "fulfilled-by",
+        "reviews",
+        "credited-by"
+      ]
+    },
+    {
+      "id": "value",
+      "display": "Value and recognition",
+      "semantic_status": "canonical",
+      "definition": "How money, rewards and vouchers move, and who is recognized for what.",
+      "kinds": [
+        "treasury-of",
+        "discretionary-fund-of",
+        "pays",
+        "paid-by",
+        "pays-for",
+        "optionally-paid-through",
+        "transfers",
+        "can-reward-or-access",
+        "lists-and-exchanges",
+        "offered-in",
+        "serves",
+        "recognized-in",
+        "recognizes-contribution-to"
+      ]
+    }
+  ],
+  "relation_kinds_note": "Kinds that link the records of the private knowledge graph. Each names the record types at either end. A link is stored as a full assertion: its source, the date it was observed, its review state and who asserted it.",
+  "relation_kinds": [
+    {
+      "id": "member-of",
+      "display": "Member of",
+      "semantic_status": "canonical",
+      "definition": "A person belongs to an organization or a garden.",
+      "from": ["person"],
+      "to": ["organization", "garden"]
+    },
+    {
+      "id": "holds-role",
+      "display": "Holds role",
+      "semantic_status": "canonical",
+      "definition": "A person or organization holds a role. The assertion names the garden or organization where the role is held, when there is one.",
+      "from": ["person", "organization"],
+      "to": ["role"]
+    },
+    {
+      "id": "stands-behind",
+      "display": "Stands behind",
+      "semantic_status": "canonical",
+      "definition": "An organization runs or backs a garden.",
+      "from": ["organization"],
+      "to": ["garden"]
+    },
+    {
+      "id": "based-in",
+      "display": "Based in",
+      "semantic_status": "canonical",
+      "definition": "Where a person, organization or garden is based.",
+      "from": ["person", "organization", "garden"],
+      "to": ["place", "region"]
+    },
+    {
+      "id": "works-in",
+      "display": "Works in",
+      "semantic_status": "canonical",
+      "definition": "Where a person or organization works, beyond where it is based.",
+      "from": ["person", "organization"],
+      "to": ["place", "region"]
+    },
+    {
+      "id": "part-of",
+      "display": "Part of",
+      "semantic_status": "canonical",
+      "definition": "A place sits inside a larger place or a region.",
+      "from": ["place", "region"],
+      "to": ["place", "region"]
+    },
+    {
+      "id": "uses",
+      "display": "Uses",
+      "semantic_status": "canonical",
+      "definition": "A garden or organization works with an integration.",
+      "from": ["garden", "organization"],
+      "to": ["integration"]
+    },
+    {
+      "id": "funds",
+      "display": "Funds",
+      "semantic_status": "canonical",
+      "definition": "A person or organization has funded a garden or Green Goods.",
+      "from": ["person", "organization"],
+      "to": ["garden", "organization"]
+    },
+    {
+      "id": "tie-with",
+      "display": "Tie with",
+      "semantic_status": "canonical",
+      "definition": "The outside person or organization a relationship is with.",
+      "from": ["relationship"],
+      "to": ["person", "organization"]
+    },
+    {
+      "id": "held-by",
+      "display": "Held by",
+      "semantic_status": "canonical",
+      "definition": "Green Goods, or the team member, who holds a relationship.",
+      "from": ["relationship"],
+      "to": ["person", "organization"]
+    },
+    {
+      "id": "matches",
+      "display": "Matches",
+      "semantic_status": "canonical",
+      "definition": "The funding opportunity or partner a match found.",
+      "from": ["match"],
+      "to": ["funding-opportunity", "organization", "person"]
+    },
+    {
+      "id": "match-for",
+      "display": "Match for",
+      "semantic_status": "canonical",
+      "definition": "The garden or organization a match was found for.",
+      "from": ["match"],
+      "to": ["garden", "organization"]
+    },
+    {
+      "id": "partner-in",
+      "display": "Partner in",
+      "semantic_status": "canonical",
+      "definition": "A person or organization takes part in a partnership.",
+      "from": ["person", "organization"],
+      "to": ["partnership"]
+    },
+    {
+      "id": "attended-by",
+      "display": "Attended by",
+      "semantic_status": "canonical",
+      "definition": "A person or organization took part in a meeting.",
+      "from": ["meeting"],
+      "to": ["person", "organization"]
+    },
+    {
+      "id": "concerns",
+      "display": "Concerns",
+      "semantic_status": "canonical",
+      "definition": "What a decision, meeting, story, feedback or finding is about.",
+      "from": ["decision", "meeting", "story", "feedback", "finding"],
+      "to": [
+        "garden",
+        "organization",
+        "person",
+        "funding-opportunity",
+        "partnership",
+        "practice",
+        "methodology"
+      ]
+    },
+    {
+      "id": "raised-by",
+      "display": "Raised by",
+      "semantic_status": "canonical",
+      "definition": "Who gave feedback or reported a finding.",
+      "from": ["feedback", "finding"],
+      "to": ["person", "organization", "garden"]
+    },
+    {
+      "id": "found-by",
+      "display": "Found by",
+      "semantic_status": "canonical",
+      "definition": "The test that turned up a finding.",
+      "from": ["finding"],
+      "to": ["test"]
+    },
+    {
+      "id": "practiced-by",
+      "display": "Practiced by",
+      "semantic_status": "canonical",
+      "definition": "A garden or organization carries out a practice.",
+      "from": ["practice"],
+      "to": ["garden", "organization"]
+    },
+    {
+      "id": "measured-under",
+      "display": "Measured under",
+      "semantic_status": "canonical",
+      "definition": "The methodology a practice or a garden's results are measured under.",
+      "from": ["practice", "garden"],
+      "to": ["methodology"]
+    },
+    {
+      "id": "given-by",
+      "display": "Given by",
+      "semantic_status": "canonical",
+      "definition": "The person or organization who gave a story consent.",
+      "from": ["story-consent"],
+      "to": ["person", "organization"]
+    },
+    {
+      "id": "covers",
+      "display": "Covers",
+      "semantic_status": "canonical",
+      "definition": "The story a consent was given for.",
+      "from": ["story-consent"],
+      "to": ["story"]
+    },
+    {
+      "id": "answers",
+      "display": "Answers",
+      "semantic_status": "canonical",
+      "definition": "A record gives part of the answer to a question.",
+      "from": ["*"],
+      "to": ["question"]
     }
   ],
   "vocabularies": [
@@ -1801,7 +3294,7 @@
     {
       "id": "commitment-pool-type",
       "definition": "Commitment-pooling pool anchor kind. Name-collides with the live Gardens V2 signal-pool PoolType — the sidecar keeps them as separate vocabularies on purpose.",
-      "spec_source": ".plans/active/commitment-pooling/contract-spec.md",
+      "spec_source": "docs/docs/builders/reference/commitment-pooling-contract-spec.md",
       "canonical": {
         "ordered": true,
         "value_scheme": "index",
@@ -1843,7 +3336,7 @@
     {
       "id": "pool-state",
       "definition": "Commitment pool lifecycle — every state is on-chain.",
-      "spec_source": ".plans/active/commitment-pooling/contract-spec.md",
+      "spec_source": "docs/docs/builders/reference/commitment-pooling-contract-spec.md",
       "canonical": {
         "ordered": true,
         "value_scheme": "index",
@@ -1885,7 +3378,7 @@
     {
       "id": "cycle-type",
       "definition": "Cycle kinds: one open Season per pool; Campaigns may overlap.",
-      "spec_source": ".plans/active/commitment-pooling/contract-spec.md",
+      "spec_source": "docs/docs/builders/reference/commitment-pooling-contract-spec.md",
       "canonical": {
         "ordered": true,
         "value_scheme": "index",
@@ -1927,7 +3420,7 @@
     {
       "id": "cycle-state",
       "definition": "On-chain cycle states; Draft lives in app IndexedDB and InProgress/Reviewing are derived from events.",
-      "spec_source": ".plans/active/commitment-pooling/contract-spec.md",
+      "spec_source": "docs/docs/builders/reference/commitment-pooling-contract-spec.md",
       "canonical": {
         "ordered": true,
         "value_scheme": "index",
@@ -1970,7 +3463,7 @@
     {
       "id": "commitment-direction",
       "definition": "Whether a commitment offers capacity or requests it; drives the direction-aware default confirmer.",
-      "spec_source": ".plans/active/commitment-pooling/contract-spec.md",
+      "spec_source": "docs/docs/builders/reference/commitment-pooling-contract-spec.md",
       "canonical": {
         "ordered": true,
         "value_scheme": "index",
@@ -2012,7 +3505,7 @@
     {
       "id": "commitment-type",
       "definition": "Commitment archetypes; DomainImpact keeps the full Work → WorkApproval path, the others confirm via counterparty.",
-      "spec_source": ".plans/active/commitment-pooling/contract-spec.md",
+      "spec_source": "docs/docs/builders/reference/commitment-pooling-contract-spec.md",
       "canonical": {
         "ordered": true,
         "value_scheme": "index",
@@ -2066,7 +3559,7 @@
     {
       "id": "commitment-state",
       "definition": "On-chain commitment states; Draft is app-side and Active/EvidenceSubmitted/PartiallyApproved/Reconciled are derived from module events.",
-      "spec_source": ".plans/active/commitment-pooling/contract-spec.md",
+      "spec_source": "docs/docs/builders/reference/commitment-pooling-contract-spec.md",
       "canonical": {
         "ordered": true,
         "value_scheme": "index",
@@ -2155,7 +3648,7 @@
     {
       "id": "claim-type",
       "definition": "Immutable claimant-eligibility class set at commitment creation; runtime claim kind must equal it.",
-      "spec_source": ".plans/active/commitment-pooling/contract-spec.md",
+      "spec_source": "docs/docs/builders/reference/commitment-pooling-contract-spec.md",
       "canonical": {
         "ordered": true,
         "value_scheme": "index",
@@ -2197,7 +3690,7 @@
     {
       "id": "contributor-policy",
       "definition": "How contributor membership is established before the commitment roster freezes.",
-      "spec_source": ".plans/active/commitment-pooling/contract-spec.md",
+      "spec_source": "docs/docs/builders/reference/commitment-pooling-contract-spec.md",
       "canonical": {
         "ordered": true,
         "value_scheme": "index",
@@ -2239,7 +3732,7 @@
     {
       "id": "claim-mode",
       "definition": "Whether claiming transitions immediately (Open) or awaits steward acceptance (ApprovalGated).",
-      "spec_source": ".plans/active/commitment-pooling/contract-spec.md",
+      "spec_source": "docs/docs/builders/reference/commitment-pooling-contract-spec.md",
       "canonical": {
         "ordered": true,
         "value_scheme": "index",
@@ -2281,7 +3774,7 @@
     {
       "id": "dispute-resolution",
       "definition": "Steward-only dispute outcomes; RestorePrevious replays the stored pre-dispute state.",
-      "spec_source": ".plans/active/commitment-pooling/contract-spec.md",
+      "spec_source": "docs/docs/builders/reference/commitment-pooling-contract-spec.md",
       "canonical": {
         "ordered": true,
         "value_scheme": "index",
@@ -2304,7 +3797,7 @@
     {
       "id": "consideration-rail",
       "definition": "Consideration reference rail: ArbitrumExternal records steward-paid jar/treasury payments; CeloSettlement is consumed only by the SettlementModule. Direction is carried by Commitment.payerGarden, not by the rail.",
-      "spec_source": ".plans/active/commitment-pooling/contract-spec.md",
+      "spec_source": "docs/docs/builders/reference/commitment-pooling-contract-spec.md",
       "canonical": {
         "ordered": true,
         "value_scheme": "index",
@@ -2346,7 +3839,7 @@
     {
       "id": "accounting-state",
       "definition": "CommitmentRegistry unit-class accounting states (non-transferable, ERC-1155-style).",
-      "spec_source": ".plans/active/commitment-pooling/contract-spec.md",
+      "spec_source": "docs/docs/builders/reference/commitment-pooling-contract-spec.md",
       "canonical": {
         "ordered": true,
         "value_scheme": "index",
@@ -2369,7 +3862,7 @@
     {
       "id": "commitment-payout-plan-status",
       "definition": "Derived progress of a frozen commitment payout plan across its contributor child disbursements.",
-      "spec_source": ".plans/active/commitment-pooling/settlement-spec.md",
+      "spec_source": "docs/docs/builders/reference/commitment-pooling-settlement-spec.md",
       "canonical": {
         "ordered": true,
         "value_scheme": "index",
@@ -2401,7 +3894,7 @@
     {
       "id": "confirmation-path",
       "definition": "The authority path that produced fulfillment provenance. PoolFallback is local-garden authority; ProtocolFallback is an explicitly selected Green Goods protocol-garden authority.",
-      "spec_source": ".plans/active/commitment-pooling/contract-spec.md",
+      "spec_source": "docs/docs/builders/reference/commitment-pooling-contract-spec.md",
       "canonical": {
         "ordered": true,
         "value_scheme": "index",
@@ -2443,7 +3936,7 @@
     {
       "id": "disbursement-state",
       "definition": "Settlement disbursement lifecycle. The GraphQL mirror prepends UNKNOWN and otherwise preserves the Solidity states.",
-      "spec_source": ".plans/active/commitment-pooling/settlement-spec.md",
+      "spec_source": "docs/docs/builders/reference/commitment-pooling-settlement-spec.md",
       "canonical": {
         "ordered": true,
         "value_scheme": "index",
@@ -2476,7 +3969,7 @@
     {
       "id": "disbursement-kind",
       "definition": "Purpose of an outbound settlement entry. ContributorConsideration and GardenBeneficiary are the two immutable provider-payment shapes; LoanPrincipal is the records-only Commitment Credit companion shape; Refund returns a steward-confirmed member deposit from the garden Safe through the ordinary settlement rail.",
-      "spec_source": ".plans/active/commitment-pooling/settlement-spec.md",
+      "spec_source": "docs/docs/builders/reference/commitment-pooling-settlement-spec.md",
       "canonical": {
         "ordered": true,
         "value_scheme": "index",
@@ -2544,7 +4037,7 @@
     {
       "id": "funding-route",
       "definition": "Typed funding route for non-commitment settlement entries; ProtocolToGarden is the only initial route.",
-      "spec_source": ".plans/active/commitment-pooling/settlement-spec.md",
+      "spec_source": "docs/docs/builders/reference/commitment-pooling-settlement-spec.md",
       "canonical": {
         "ordered": true,
         "value_scheme": "index",
@@ -2577,7 +4070,7 @@
     {
       "id": "funding-state",
       "definition": "Lifecycle of one member-funded priced-Offer claim. Pledged records intent; DepositRecorded records the full steward-confirmed Safe deposit; Consumed binds it to the accepted claimant; Closed follows completed delivery; RefundQueued and Refunded reuse one persistent settlement child; Withdrawn means no recorded deposit was owed.",
-      "spec_source": ".plans/active/commitment-pooling/settlement-spec.md",
+      "spec_source": "docs/docs/builders/reference/commitment-pooling-settlement-spec.md",
       "canonical": {
         "ordered": true,
         "value_scheme": "index",
@@ -2655,7 +4148,7 @@
     {
       "id": "commitment-settlement-flow",
       "definition": "Read-model direction derived from immutable payer and provider gardens plus the write-once protocol garden. It describes Green Goods settlement intent, not observation of later Celo token circulation.",
-      "spec_source": ".plans/active/commitment-pooling/settlement-spec.md",
+      "spec_source": "docs/docs/builders/reference/commitment-pooling-settlement-spec.md",
       "canonical": {
         "ordered": false,
         "value_scheme": "string",
@@ -2718,7 +4211,7 @@
     {
       "id": "loan-state",
       "definition": "Records-only pool-credit loan lifecycle: Requested → Approved → Disbursed → Repaid, with recoverable Defaulted and pre-disbursement Cancelled. Default is not terminal — later repayment records LoanRepaid(recoveredFromDefault). The Repaying overlay is derived by shared consumers from indexed repayment amounts while repayment sits between zero and principal + feeAmount and is never stored as a contract or indexer hard state.",
-      "spec_source": ".plans/backlog/commitment-credit-follow-on/spec.md",
+      "spec_source": "docs/docs/builders/reference/commitment-credit-spec.md",
       "canonical": {
         "ordered": true,
         "value_scheme": "index",
@@ -2775,7 +4268,7 @@
     {
       "id": "loan-rail",
       "definition": "Disbursement rail recorded on a loan and projected by the CreditRegistry indexer read model. Jar and Treasury are steward-attested Arbitrum-side records; GDollarSettlement binds the loan to its one Confirmed SettlementModule LoanPrincipal child. Repayment recording is Jar/Treasury only — the G$ rail reverts GDollarRepaymentDisabled until a bounded authenticated receipt policy clears its gates.",
-      "spec_source": ".plans/backlog/commitment-credit-follow-on/spec.md",
+      "spec_source": "docs/docs/builders/reference/commitment-credit-spec.md",
       "canonical": {
         "ordered": true,
         "value_scheme": "index",
@@ -2816,7 +4309,7 @@
     {
       "id": "failure-code",
       "definition": "Stored settlement failure taxonomy used for deterministic recovery and steward rendering.",
-      "spec_source": ".plans/active/commitment-pooling/settlement-spec.md",
+      "spec_source": "docs/docs/builders/reference/commitment-pooling-settlement-spec.md",
       "canonical": {
         "ordered": true,
         "value_scheme": "index",
@@ -2899,7 +4392,7 @@
     {
       "id": "result-status",
       "definition": "Celo executor result stored in Solidity; GraphQL exposes the same outcomes as SettlementExecutionStatus with an UNKNOWN sentinel.",
-      "spec_source": ".plans/active/commitment-pooling/settlement-spec.md",
+      "spec_source": "docs/docs/builders/reference/commitment-pooling-settlement-spec.md",
       "canonical": {
         "ordered": true,
         "value_scheme": "index",
@@ -2922,7 +4415,7 @@
     {
       "id": "acknowledgment-deferral-code",
       "definition": "Why an executor acknowledgment could not be sent immediately without changing the stored execution result.",
-      "spec_source": ".plans/active/commitment-pooling/settlement-spec.md",
+      "spec_source": "docs/docs/builders/reference/commitment-pooling-settlement-spec.md",
       "canonical": {
         "ordered": true,
         "value_scheme": "index",
@@ -2945,7 +4438,7 @@
     {
       "id": "settlement-execution-status",
       "definition": "GraphQL execution-result mirror with an explicit UNKNOWN sentinel.",
-      "spec_source": ".plans/active/commitment-pooling/settlement-spec.md",
+      "spec_source": "docs/docs/builders/reference/commitment-pooling-settlement-spec.md",
       "canonical": {
         "ordered": true,
         "value_scheme": "none",
@@ -2968,7 +4461,7 @@
     {
       "id": "commitment-claim-request-state",
       "definition": "Indexer lifecycle of a commitment claim request. A request still pending is superseded when its commitment is taken up by someone else, canceled or expires, and its resolution code (COMMITMENT_ACCEPTED, COMMITMENT_CANCELLED or COMMITMENT_EXPIRED) says which.",
-      "spec_source": ".plans/active/commitment-pooling/contract-spec.md",
+      "spec_source": "docs/docs/builders/reference/commitment-pooling-contract-spec.md",
       "canonical": {
         "ordered": true,
         "value_scheme": "none",
@@ -3000,7 +4493,7 @@
     {
       "id": "commitment-event-type",
       "definition": "Normalized event vocabulary for commitment-pooling history and read-model aggregation.",
-      "spec_source": ".plans/active/commitment-pooling/contract-spec.md",
+      "spec_source": "docs/docs/builders/reference/commitment-pooling-contract-spec.md",
       "canonical": {
         "ordered": false,
         "value_scheme": "none",
@@ -3141,7 +4634,7 @@
     {
       "id": "commitment-unit-scope",
       "definition": "Read-model grouping boundary for exact-label commitment-unit summaries.",
-      "spec_source": ".plans/active/commitment-pooling/contract-spec.md",
+      "spec_source": "docs/docs/builders/reference/commitment-pooling-contract-spec.md",
       "canonical": {
         "ordered": false,
         "value_scheme": "none",
@@ -3173,7 +4666,7 @@
     {
       "id": "commitment-series-state",
       "definition": "Lifecycle of the internal durable identity for one Offer used over time in one pool. Retired is terminal; instance lifecycles remain independent.",
-      "spec_source": ".plans/active/commitment-pooling/standing-commitments-spec.md",
+      "spec_source": "docs/docs/builders/reference/commitment-pooling-standing-commitments-spec.md",
       "canonical": {
         "ordered": true,
         "value_scheme": "index",
@@ -3393,7 +4886,7 @@
       }
     },
     "assessmentV3": {
-      "spec_source": ".plans/active/commitment-pooling/contract-spec.md",
+      "spec_source": "docs/docs/builders/reference/commitment-pooling-contract-spec.md",
       "name": "Green Goods Assessment v3",
       "entity": "assessment",
       "revocable": false,
@@ -3444,7 +4937,7 @@
       "source_status": "implemented"
     },
     "communityTestimony": {
-      "spec_source": ".plans/active/commitment-pooling/contract-spec.md",
+      "spec_source": "docs/docs/builders/reference/commitment-pooling-contract-spec.md",
       "name": "Green Goods Community Testimony",
       "revocable": false,
       "note": "Community-Hat-gated testimony attached to a commitment; the second of exactly two new EAS registrations. Records no canonical entity yet: community testimony is specified but has no entity until the surface is designed.",
@@ -3964,7 +5457,7 @@
     {
       "id": "commitment-pool",
       "vocabulary": "pool-state",
-      "spec_source": ".plans/active/commitment-pooling/contract-spec.md",
+      "spec_source": "docs/docs/builders/reference/commitment-pooling-contract-spec.md",
       "note": "Every pool state is on-chain; transitions are rare steward-console actions.",
       "states": [
         {
@@ -4046,7 +5539,7 @@
     {
       "id": "commitment-cycle",
       "vocabulary": "cycle-state",
-      "spec_source": ".plans/active/commitment-pooling/contract-spec.md",
+      "spec_source": "docs/docs/builders/reference/commitment-pooling-contract-spec.md",
       "note": "One open Season per pool (openSeasonCycleId guard); Campaigns overlap freely. Succession between cycles is derived by pool ordering — no on-chain predecessor pointer.",
       "states": [
         {
@@ -4132,8 +5625,8 @@
     {
       "id": "commitment",
       "vocabulary": "commitment-state",
-      "spec_source": ".plans/active/commitment-pooling/contract-spec.md",
-      "note": "Direction-aware fulfillment: the party receiving the team's work confirms by default (Offer → receiver, Request → creator), or a named group may be set before acceptance. A current local-garden steward/owner may use PoolFallback. When explicitly selected before acceptance and no ordinary/local confirmer is reachable, a current steward/owner of the registered Green Goods protocol garden may use ProtocolFallback. The authority paths are not time-based; module ownership alone grants neither fallback; every lead/contributor is excluded. Evidence/Work credit records only while Accepted and unfrozen; the contributor roster and credit ledger freeze atomically on the transition to ReadyForConfirmation or before a direct Fulfilled dispute resolution; Ready requires pre-freeze totalVerifiedCredits > 0 and a structurally reachable confirmer, while recognition additionally requires Fulfilled plus an opened cycle policy or the immutable cycle-less 20/80 default; disputes restore an explicitly stored prior state.",
+      "spec_source": "docs/docs/builders/reference/commitment-pooling-contract-spec.md",
+      "note": "Direction-aware fulfillment: the party receiving the team's work confirms by default (Offer → receiver, Request → creator), or a named group may be set before acceptance. Fallback requires the ordinary threshold to be unreachable under the promise’s rules. A named group can fall below that threshold while a named confirmer is still eligible. An offer with a default garden recipient remains ordinarily reachable and can go to dispute if nobody eligible can confirm. For an allowed fallback, a local-garden steward/owner uses PoolFallback. A steward/owner of the registered protocol garden can use ProtocolFallback when explicitly enabled before acceptance. A caller with both roles uses PoolFallback. The lead and contributors are excluded from both confirmation paths. Waiting time and module ownership alone grant no fallback authority. Evidence/Work credit records only while Accepted and unfrozen; the contributor roster and credit ledger freeze atomically on the transition to ReadyForConfirmation or before a direct Fulfilled dispute resolution; Ready requires pre-freeze totalVerifiedCredits > 0 and a structurally reachable confirmer, while recognition additionally requires Fulfilled plus an opened cycle policy or the immutable cycle-less 20/80 default; disputes restore an explicitly stored prior state.",
       "states": [
         {
           "name": "None",
@@ -4229,7 +5722,7 @@
           "from": ["ReadyForConfirmation"],
           "to": ["Fulfilled"],
           "layer": "on-chain",
-          "mechanism": "confirmFulfillment by named confirmer or direction-aware default, or confirmFulfillmentAsFallback with reason by current local-garden authority (PoolFallback) or explicitly selected registered protocol-garden authority (ProtocolFallback); local authority wins for dual-role callers; threshold N → CommitmentFulfilled with actor/path/reason; register converts units; every lead/contributor on the already-frozen roster is excluded from every confirmation path"
+          "mechanism": "confirmFulfillment counts a named or direction-aware default confirmer and fulfills at the ordinary threshold. When that threshold is unreachable, one confirmFulfillmentAsFallback call with a reason fulfills immediately and leaves the ordinary count unchanged. The fallback caller must have current local-garden authority (PoolFallback) or explicitly enabled registered protocol-garden authority (ProtocolFallback). Local authority takes precedence for dual-role callers. Every lead or contributor on the frozen roster is excluded from both paths. Fulfillment converts units in the registry and emits CommitmentFulfilled with the confirmer, path and reason."
         },
         {
           "from": ["Fulfilled"],
@@ -4268,7 +5761,7 @@
     {
       "id": "commitment-loan",
       "vocabulary": "loan-state",
-      "spec_source": ".plans/backlog/commitment-credit-follow-on/spec.md",
+      "spec_source": "docs/docs/builders/reference/commitment-credit-spec.md",
       "enforced_at": [
         {
           "file": "packages/contracts/src/registries/Credit.sol",
@@ -4622,14 +6115,5 @@
       "note": "When promiseKeptRate lands, add the commitmentsFulfilled/commitmentsDue metric definition to the ontology in the same change."
     }
   ],
-  "known_issues": [
-    {
-      "id": "community-surface-token",
-      "statement": "The ontology uses a `community` surface token on Need, Commitment, and Commitment Contributor while the product still treats community experiences as part of the client and public surfaces. Either promote Community to a distinct product surface or fold the token into `client`; until then the generated glossary carries the declared value verbatim.",
-      "anchors": [
-        "docs/docs/reference/glossary.generated.mdx",
-        "packages/shared/src/ontology/green-goods-ontology.json"
-      ]
-    }
-  ]
+  "known_issues": []
 }

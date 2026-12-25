@@ -26,7 +26,7 @@ const meta: Meta<typeof PoolQueuedRows> = {
     docs: {
       description: {
         component:
-          "Creations still queued on this device, above Offers and Asks' indexed rows, so a seeded promise shows up before the indexer has it. Nothing in the admin sends a queued creation on its own, so each row offers the send and, where the queue allows it, the way out (Discard), and leads its line with the act in flight, then why it cannot go, else how much it promises.",
+          "Creations still queued on this device, above Offers and Requests' indexed rows, so a seeded promise shows up before the indexer has it. Nothing in the admin sends a queued creation on its own, so each row offers the send and, where the queue allows it, the way out (Discard), and leads its line with the act in flight, then why it cannot go, else how much it promises.",
       },
     },
   },
@@ -57,6 +57,44 @@ export const NotSent: Story = {
   },
 };
 
+export const WaitingForWallet: Story = {
+  args: {
+    console: storyPoolConsole({
+      queuedPhase: (jobId) => ({ status: "signing", key: jobId }),
+    }),
+  },
+};
+
+export const Confirming: Story = {
+  args: {
+    console: storyPoolConsole({
+      queuedPhase: (jobId) => ({ status: "confirming", key: jobId, hash: "0x1234" }),
+    }),
+  },
+};
+
+export const Rejected: Story = {
+  args: {
+    console: storyPoolConsole({
+      queuedPhase: (jobId) => ({ status: "failed", key: jobId }),
+    }),
+  },
+};
+
+export const SentAwaitingIndex: Story = {
+  args: {
+    console: storyPoolConsole({
+      queuedPhase: (jobId) => ({ status: "confirmed", key: jobId, hash: null }),
+    }),
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByText("Sent", { exact: true })).toBeVisible();
+    await expect(canvas.queryByRole("button", { name: "Send Now" })).not.toBeInTheDocument();
+    await expect(canvas.queryByRole("button", { name: "Discard" })).not.toBeInTheDocument();
+  },
+};
+
 /** Its send gave up: Try Again in Send Now's place. */
 export const SendFailed: Story = {
   args: { rows: [{ ...QUEUED, failed: true }] },
@@ -65,7 +103,13 @@ export const SendFailed: Story = {
   },
 };
 
-/** A send that may already be on chain can't be thrown away: no Discard. */
+/** A send that may already be on chain is only checked again, even once it gave up: no Discard. */
 export const MaybeSent: Story = {
-  args: { rows: [{ ...QUEUED, discardable: false, hasRecordedSend: true }] },
+  args: { rows: [{ ...QUEUED, failed: true, discardable: false, hasRecordedSend: true }] },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByRole("button", { name: "Check Again" })).toBeEnabled();
+    await expect(canvas.queryByText("Didn't send")).not.toBeInTheDocument();
+    await expect(canvas.queryByRole("button", { name: "Discard" })).not.toBeInTheDocument();
+  },
 };

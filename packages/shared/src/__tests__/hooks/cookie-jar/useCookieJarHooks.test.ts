@@ -105,7 +105,7 @@ vi.mock("../../../hooks/auth/useUser", () => ({
   }),
 }));
 
-vi.mock("../../../config/appkit", () => ({
+vi.mock("../../../config/wallet-config", () => ({
   getWagmiConfig: () => ({}),
 }));
 

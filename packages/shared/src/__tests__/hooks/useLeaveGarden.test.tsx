@@ -40,14 +40,14 @@ vi.mock("../../modules/transactions/receipt-wait", () => ({ waitForReceipt: fake
 vi.mock("../../hooks/blockchain/useTransactionSender", () => ({
   useTransactionSender: fakes.sender,
 }));
-vi.mock("../../config/appkit", () => ({ getWagmiConfig: () => ({}) }));
+vi.mock("../../config/wallet-config", () => ({ getWagmiConfig: () => ({}) }));
 vi.mock("../../config/default-chain", () => ({ DEFAULT_CHAIN_ID: 42161 }));
 vi.mock("../../utils/blockchain/garden-hats", () => ({ fetchHatsModuleAddress: fakes.module }));
 vi.mock("../../modules/data/indexer-garden", () => ({
   getGarden: fakes.gardenRecord,
   getProfileMemberGardens: fakes.profileMemberGardens,
 }));
-vi.mock("../../modules/transactions/chain-guard", () => ({ ensureAppKitWalletChain: vi.fn() }));
+vi.mock("../../modules/transactions/chain-guard", () => ({ ensureMountedWalletChain: vi.fn() }));
 vi.mock("../../modules/transactions/local-fork-safety", () => ({
   assertLocalArbitrumForkSmartAccountsDisabled: vi.fn(),
   assertLocalArbitrumForkWallet: vi.fn(),

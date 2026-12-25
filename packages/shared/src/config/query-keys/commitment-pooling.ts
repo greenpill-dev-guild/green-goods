@@ -121,6 +121,8 @@ export const commitmentPoolingKeys = {
           normalizeAddress(safe),
         ] as const),
   /** A garden pool's voucher bookings, its voucher issuer and that issuer's reserve. */
+  voucherVisitReport: (chainId: number, commitmentId: string) =>
+    [...commitmentPoolingKeys.all(chainId), "voucher-visit-report", commitmentId] as const,
   voucherConsole: (chainId: number, garden: Address | string) =>
     [...commitmentPoolingKeys.all(chainId), "voucher-console", normalizeAddress(garden)] as const,
   issuerOperations: (
@@ -171,6 +173,12 @@ export const commitmentPoolingKeys = {
       commitmentId === null ? null : String(commitmentId),
       workUIDs.join(","),
     ] as const,
+  markReadyDecisionHistory: (chainId: number, commitmentId: bigint, account?: Address) =>
+    [
+      ...commitmentPoolingKeys.commitment(chainId, commitmentId),
+      "mark-ready-decision-history",
+      normalizeAddress(account),
+    ] as const,
   /** The account's promises it can work on in a garden: the Start step's list and the link check. */
   workablePromises: (
     chainId: number,
@@ -205,6 +213,21 @@ export const commitmentPoolingKeys = {
   /** Every claim across a pool, joined through its commitments (the steward's queue). */
   poolClaims: (chainId: number, poolId: bigint | string | number, state?: string) =>
     [...commitmentPoolingKeys.all(chainId), "pool-claims", String(poolId), state] as const,
+  /** One member's own pending take-up requests, with their promises (Home and the sheet). */
+  memberPendingClaims: (chainId: number, account: Address) =>
+    [
+      ...commitmentPoolingKeys.all(chainId),
+      "member-pending-claims",
+      account.toLowerCase(),
+    ] as const,
+  /** The promises whose voucher booking a member made and whose escrow has not closed its books. */
+  openVoucherBookings: (chainId: number, module: Address, account: Address) =>
+    [
+      ...commitmentPoolingKeys.all(chainId),
+      "open-voucher-bookings",
+      module.toLowerCase(),
+      account.toLowerCase(),
+    ] as const,
   /** Ready-for-confirmation rows with their rosters, by pool, garden, or protocol opt-in. */
   fallbackCandidates: (chainId: number, scope: CommitmentFilters = {}) =>
     [...commitmentPoolingKeys.all(chainId), "fallback-candidates", stableFilters(scope)] as const,
@@ -273,9 +296,126 @@ export const commitmentPoolingKeys = {
    */
   settlementChain: (chainId: number, commitmentId: bigint | string | number) =>
     [...commitmentPoolingKeys.all(chainId), "settlement-chain", String(commitmentId)] as const,
+  /** Whether the deployed settlement module takes a whole payout as one call (`payCommitments`). */
+  settlementPaymentsSupport: (chainId: number) =>
+    [...commitmentPoolingKeys.all(chainId), "settlement-payments-support"] as const,
+  /** What one commitment's payment would cost its steward in Arbitrum gas, for the review. */
+  settlementPaymentFee: (
+    chainId: number,
+    commitmentId: bigint | string | number,
+    account: string
+  ) =>
+    [
+      ...commitmentPoolingKeys.all(chainId),
+      "settlement-payment-fee",
+      String(commitmentId),
+      account.toLowerCase(),
+    ] as const,
+  /** The Arbitrum transactions that sent each CCIP message, from the index, by message id. */
+  settlementMessageTxs: (chainId: number, messageIds: string) =>
+    [...commitmentPoolingKeys.all(chainId), "settlement-message-txs", messageIds] as const,
   /** Whether a wallet has run one settlement proposal, by the identifier it returned for it. */
   settlementProposal: (chainId: number, proposal: string) =>
     [...commitmentPoolingKeys.all(chainId), "settlement-proposal", proposal] as const,
+  /** Who paid each wallet-paid reward share of one commitment, read from the reward payer. */
+  rewardShares: (chainId: number, commitmentId: bigint | string | number, shareIds: string) =>
+    [
+      ...commitmentPoolingKeys.all(chainId),
+      "reward-shares",
+      String(commitmentId),
+      shareIds,
+    ] as const,
+  usdcRequestReward: (chainId: number, commitmentId: bigint) =>
+    [...commitmentPoolingKeys.all(chainId), "usdc-request-reward", String(commitmentId)] as const,
+  /** A request's TSV reward on its reward module, and whether it arrived on Gnosis (PRD-1678). */
+  requestVoucherReward: (chainId: number, commitmentId: bigint) =>
+    [
+      ...commitmentPoolingKeys.all(chainId),
+      "request-voucher-reward",
+      String(commitmentId),
+    ] as const,
+  /** Who one commitment's G$ payout plan pays, for splitting its wallet-paid parts the same way. */
+  rewardShareRecipients: (chainId: number, commitmentId: bigint | string | number) =>
+    [
+      ...commitmentPoolingKeys.all(chainId),
+      "reward-share-recipients",
+      String(commitmentId),
+    ] as const,
+  /** The transaction that paid one wallet-paid reward share. */
+  rewardShareTransaction: (chainId: number, shareId: string) =>
+    [...commitmentPoolingKeys.all(chainId), "reward-share-transaction", shareId] as const,
+  /** A garden Safe's payment of a promise's owed shares: the transaction and its approvals so far. */
+  rewardSafePayment: (
+    chainId: number,
+    commitmentId: bigint | string | number,
+    safe: string,
+    shareIds: string
+  ) =>
+    [
+      ...commitmentPoolingKeys.all(chainId),
+      "reward-safe-payment",
+      String(commitmentId),
+      safe.toLowerCase(),
+      shareIds,
+    ] as const,
+  /** What one kept promise still owes in USDC from the paying garden's Safe, for the Pool tab. */
+  usdcPayoutEntry: (chainId: number, commitmentId: bigint | string | number, safe: string) =>
+    [
+      ...commitmentPoolingKeys.all(chainId),
+      "usdc-payout-entry",
+      String(commitmentId),
+      safe.toLowerCase(),
+    ] as const,
+  /**
+   * Every read a payment of one promise's USDC shares changes: its shares and payment on its own
+   * page, a USDC-only Request's reward read, and the Pool tab's read of what it owes.
+   */
+  usdcPaidPromise: (chainId: number, commitmentId: bigint, safe: string) =>
+    [
+      commitmentPoolingKeys.rewardShares(chainId, commitmentId, "").slice(0, -1),
+      commitmentPoolingKeys.rewardSafePayment(chainId, commitmentId, "", "").slice(0, -2),
+      commitmentPoolingKeys.usdcRequestReward(chainId, commitmentId),
+      commitmentPoolingKeys.usdcPayoutEntry(chainId, commitmentId, safe),
+    ] as const,
+  /** A garden Safe's one payment of several promises' owed shares, keyed by the sorted share ids. */
+  rewardSafeBulkPayment: (chainId: number, safe: string, shareIds: string) =>
+    [
+      ...commitmentPoolingKeys.all(chainId),
+      "reward-safe-bulk-payment",
+      safe.toLowerCase(),
+      shareIds,
+    ] as const,
+  /** A garden reward Safe's ERC-20 balance on the payout chain (PRD-1696). */
+  rewardSafeBalance: (chainId: number, safe: string, token: string) =>
+    [
+      ...commitmentPoolingKeys.all(chainId),
+      "reward-safe-balance",
+      safe.toLowerCase(),
+      token.toLowerCase(),
+    ] as const,
+  /** The USDC each of a garden's retired reward Safes still holds. */
+  retiredRewardSafeBalances: (chainId: number, garden: string) =>
+    [
+      ...commitmentPoolingKeys.all(chainId),
+      "retired-reward-safe-balances",
+      garden.toLowerCase(),
+    ] as const,
+  /** A retired reward Safe's move to the garden's current Safe, as one steward reads it. */
+  rewardSafeSweep: (chainId: number, safe: string, viewer: string) =>
+    [
+      ...commitmentPoolingKeys.all(chainId),
+      "reward-safe-sweep",
+      safe.toLowerCase(),
+      viewer.toLowerCase(),
+    ] as const,
+  /** A steward wallet's ERC-20 balance used for funding a garden reward Safe (PRD-1696). */
+  rewardSafeWalletBalance: (chainId: number, account: string, token: string) =>
+    [
+      ...commitmentPoolingKeys.all(chainId),
+      "reward-safe-wallet-balance",
+      account.toLowerCase(),
+      token.toLowerCase(),
+    ] as const,
   /** Owner, pause flag and gardener-delivery gate of the settlement module. */
   settlementOperations: (chainId: number) =>
     [...commitmentPoolingKeys.all(chainId), "settlement-operations"] as const,

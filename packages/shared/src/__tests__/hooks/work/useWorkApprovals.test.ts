@@ -52,7 +52,7 @@ vi.mock("../../../modules/app/logger", () => ({
   },
 }));
 
-vi.mock("../../../config/appkit", () => ({
+vi.mock("../../../config/wallet-config", () => ({
   getWagmiConfig: () => ({}),
 }));
 

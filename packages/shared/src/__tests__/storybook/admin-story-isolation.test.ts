@@ -1,9 +1,10 @@
 /**
- * Storybook admin state isolation tests
+ * Storybook isolation tests: state one story leaves that the next must not inherit
  * @vitest-environment happy-dom
  */
 
-import { describe, expect, it } from "vitest";
+import { pauseAnimations } from "storybook/preview-api";
+import { afterEach, describe, expect, it } from "vitest";
 import { DEFAULT_CHAIN_ID } from "../../config";
 import { DEV_MOCK_AUTH_STORAGE_KEY } from "../../providers/DevAuthProvider";
 import { ADMIN_GARDEN_PREFERENCES_STORAGE_KEY, useAdminStore } from "../../stores/useAdminStore";
@@ -13,6 +14,7 @@ import {
   useSheetOrchestratorStore,
 } from "../../stores/useSheetOrchestratorStore";
 import { resetAdminStoryState } from "../../../.storybook/adminStoryIsolation";
+import { releaseLeakedAnimationPause } from "../../../.storybook/animationPauseLeak";
 
 describe("resetAdminStoryState", () => {
   it("clears admin singleton state and persisted story auth/session state", () => {
@@ -72,5 +74,30 @@ describe("resetAdminStoryState", () => {
     expect(sessionStorage.getItem(SHEET_STATE_STORAGE_KEY)).toBeNull();
     expect(sessionStorage.getItem(GARDEN_STATE_STORAGE_KEY)).toBeNull();
     expect(sessionStorage.getItem(DEV_MOCK_AUTH_STORAGE_KEY)).toBeNull();
+  });
+});
+
+const pauseStyles = () =>
+  [...document.head.querySelectorAll("style")].filter((style) =>
+    style.textContent?.includes("animation-play-state: paused")
+  );
+
+describe("releaseLeakedAnimationPause", () => {
+  afterEach(() => {
+    document.head.replaceChildren();
+  });
+
+  it("removes the pause style Storybook leaves when a story's afterEach throws", () => {
+    const appStyle = document.createElement("style");
+    appStyle.textContent = ".spinner { animation: spin 1s linear infinite; }";
+    document.head.appendChild(appStyle);
+    // Storybook's own pause, never cleaned up: what a failed afterEach leaves behind.
+    pauseAnimations();
+    expect(pauseStyles()).toHaveLength(1);
+
+    releaseLeakedAnimationPause();
+
+    expect(pauseStyles()).toHaveLength(0);
+    expect(appStyle.isConnected).toBe(true);
   });
 });

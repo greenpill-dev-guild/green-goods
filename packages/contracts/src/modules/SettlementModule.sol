@@ -14,7 +14,7 @@ import { SettlementViews } from "./Settlement/Views.sol";
 ///      frozen commitment, payout-plan, and settlement-account state.
 ///      File architecture mirrors `CommitmentPooling.sol`: the `./Settlement/*` abstract
 ///      contracts are thin shells in a single linear chain — Storage -> Base -> Admin -> Plans ->
-///      Lifecycle -> Views -> this contract — and only `SettlementModuleStorage` declares state,
+///      Lifecycle -> Payments -> Views -> this contract — and only `SettlementModuleStorage` declares state,
 ///      so the frozen layout baseline is independent of the chain. Behavior weight lives in the
 ///      deployed libraries under `src/lib/Settlement/`. Keep this file and the contract name
 ///      stable: tests and deploy tooling resolve the artifact as

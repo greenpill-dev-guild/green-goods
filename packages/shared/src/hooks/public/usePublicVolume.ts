@@ -37,6 +37,11 @@ import { createPublicReportingRead } from "../../modules/commitment-pooling/publ
 import { getPublicGardenAssessments, readPublicApprovedWorks } from "./publicReportingRecords";
 import { getWorks } from "../../modules/data/eas";
 import { getGardens } from "../../modules/data/greengoods";
+import {
+  cancellableReader,
+  createEasClient,
+  greenGoodsIndexer,
+} from "../../modules/data/graphql-client";
 import type { Address } from "../../types/domain";
 
 export const SEASON_ONE_VOLUME_ID = 1 as const;
@@ -103,7 +108,7 @@ export interface PublicVolume {
 export function usePublicVolume(volumeId: number, chainId: number = DEFAULT_CHAIN_ID) {
   return useQuery({
     queryKey: publicKeys.volume(chainId, volumeId),
-    queryFn: async (): Promise<PublicVolume | null> => {
+    queryFn: async ({ signal }): Promise<PublicVolume | null> => {
       const meta = VOLUMES.get(volumeId);
       if (!meta) return null;
 
@@ -113,7 +118,7 @@ export function usePublicVolume(volumeId: number, chainId: number = DEFAULT_CHAI
         return true;
       };
 
-      const gardens = await getGardens();
+      const gardens = await getGardens(cancellableReader(greenGoodsIndexer, signal));
       const initializedGardens = gardens.filter(isGardenPubliclyVisible);
 
       if (initializedGardens.length === 0) {
@@ -137,7 +142,9 @@ export function usePublicVolume(volumeId: number, chainId: number = DEFAULT_CHAI
       // and say so on `partialData`.
       const reporting = createPublicReportingRead(chainId);
       const [worksResult, assessmentsResult] = await Promise.allSettled([
-        getWorks(ids, chainId).then((all) => readPublicApprovedWorks(all, chainId, reporting)),
+        getWorks(ids, chainId, cancellableReader(createEasClient(chainId), signal)).then((all) =>
+          readPublicApprovedWorks(all, chainId, reporting)
+        ),
         getPublicGardenAssessments(undefined, chainId, reporting),
       ]);
 

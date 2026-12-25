@@ -14,10 +14,20 @@ import {
   commitDraft,
   type DraftRecord,
   isOpenLifecycle,
+  pinnedQuestionProfile,
+  pinQuestionProfile,
   REPORT_LIFECYCLE_VERSION,
   type ReportLifecycle,
 } from "../drafts";
 import { closeSubjectPrompt } from "../prompts";
+import {
+  profileRef,
+  QUESTION_PROFILES,
+  type QuestionProfile,
+  questionProfileFor,
+} from "../questions";
+import { recordReportStage } from "../report-records";
+import type { ReportingCore } from "../runtime";
 
 /** Thrown inside a commit transaction to roll it back when another writer changed the draft. */
 export class StaleDraftError extends Error {
@@ -99,6 +109,11 @@ export function commitContentChange(
     participantAction: true,
   });
   if (committed === "stale") throw new StaleDraftError();
+  // A report that takes an activity takes the newest way of asking its fields, and keeps it.
+  if (snapshot?.digest !== draft.snapshot?.digest) {
+    const profile = questionProfileFor(snapshot, core.questions ?? QUESTION_PROFILES);
+    pinQuestionProfile(core, draft.id, profile ? profileRef(profile) : null);
+  }
   if (!["collecting", "review"].includes(lifecycleState(draft)))
     supersedeConfirmedWork(core, draft.id);
   return committed;
@@ -110,14 +125,22 @@ export function commitContentChange(
  */
 function supersedeConfirmedWork(core: Parameters<typeof commitDraft>[0], draftId: string): void {
   invalidateConfirmation(core, { draftId });
-  core.db
+  const superseded = core.db
     .query(
       `UPDATE execution_operations SET state = 'cancelled', failure_code = 'superseded', version = version + 1, updated_at = $now
        WHERE draft_id = $draft AND state IN ('created','preparing','preparation_failed','prepared')
          AND NOT EXISTS (SELECT 1 FROM execution_attempts a WHERE a.operation_id = execution_operations.id
-           AND a.state IN ('reserved','wallet_pending','signed','broadcast','uncertain'))`
+           AND a.state IN ('reserved','wallet_pending','signed','broadcast','uncertain'))
+       RETURNING id, kind, garden_address AS gardenAddress`
     )
-    .run({ draft: draftId, now: core.clock.now() });
+    .all({ draft: draftId, now: core.clock.now() }) as Array<{
+    id: string;
+    kind: string;
+    gardenAddress: string;
+  }>;
+  // A newer revision replaced it; the stage it left is not read, so it is recorded as unknown.
+  for (const operation of superseded)
+    recordReportStage(core, operation, "cancelled", null, "superseded");
   core.db
     .query(
       "UPDATE continuation_requests SET state = 'revoked' WHERE resource_id = $draft AND state = 'open'"
@@ -149,4 +172,20 @@ export function commitLifecycle(
   if (!isOpenLifecycle(committed.lifecycle))
     closeSubjectPrompt(core, draft.conversationId, "draft", draft.id);
   return { draft: committed, refused };
+}
+
+/**
+ * The profile a report's fields are asked and read with. `snapshot` is the activity as the turn
+ * holds it: the report's own keeps the profile it was pinned to, and one the turn has just taken
+ * gets the newest, which the commit then pins.
+ */
+export function questionProfileOf(
+  core: ReportingCore,
+  draft: Pick<DraftRecord, "id" | "snapshot">,
+  snapshot: ActionDefinitionSnapshot | null = draft.snapshot
+): QuestionProfile | null {
+  const profiles = core.questions ?? QUESTION_PROFILES;
+  return snapshot?.digest === draft.snapshot?.digest
+    ? questionProfileFor(snapshot, profiles, pinnedQuestionProfile(core, draft.id))
+    : questionProfileFor(snapshot, profiles);
 }

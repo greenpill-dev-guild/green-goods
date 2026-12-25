@@ -127,6 +127,7 @@ describe("hooks/work/useWorkApprovalLifecycle", () => {
     act(() => {
       first.result.current.begin({
         approved: true,
+        attemptId: "attempt-1",
         chainId: 11155111,
         gardenId: "garden-1",
         workUID: "work-1",
@@ -136,16 +137,21 @@ describe("hooks/work/useWorkApprovalLifecycle", () => {
     first.unmount();
 
     const onComplete = vi.fn().mockResolvedValue(undefined);
+    const onStage = vi.fn();
     renderHook(() =>
       useWorkApprovalLifecycle({
         onConfirmed: vi.fn().mockResolvedValue(undefined),
         onComplete,
+        onStage,
         waitForReceipt: vi.fn().mockResolvedValue({ status: "success" }),
       })
     );
 
     await waitFor(() => expect(onComplete).toHaveBeenCalledTimes(1));
     expect(localStorage.getItem(PENDING_WORK_APPROVAL_STORAGE_KEY)).toBeNull();
+    // The resumed send is the same attempt as the press that began it (PRD-1601).
+    expect(onStage).toHaveBeenCalled();
+    for (const [event] of onStage.mock.calls) expect(event.attemptId).toBe("attempt-1");
   });
 
   it("keeps confirmed state durable while indexer reconciliation is delayed", async () => {

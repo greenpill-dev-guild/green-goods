@@ -4,6 +4,7 @@ import { DEFAULT_CHAIN_ID } from "../../config/default-chain";
 import { STALE_TIMES } from "../../config/react-query";
 import { logger } from "../../modules/app/logger";
 import { getGardenAssessments, getWorkApprovals, getWorks } from "../../modules/data/eas";
+import { cancellableReader, createEasClient } from "../../modules/data/graphql-client";
 import type { EASGardenAssessment, EASWork, EASWorkApproval } from "../../types/eas-responses";
 import { platformKeys } from "../../config/query-keys/garden";
 
@@ -38,14 +39,15 @@ export function usePlatformStats(gardenAddresses: string[]) {
 
   return useQuery({
     queryKey: platformKeys.stats(chainId),
-    queryFn: async (): Promise<PlatformStats> => {
+    queryFn: async ({ signal }): Promise<PlatformStats> => {
       const addresses = addressesRef.current;
+      const eas = cancellableReader(createEasClient(chainId), signal);
 
       // Use allSettled so one failing EAS query doesn't kill the entire dashboard.
       // Works require garden addresses; assessments and approvals are platform-wide.
       const [worksResult, assessmentsResult, approvalsResult] = await Promise.allSettled([
-        addresses.length > 0 ? getWorks(addresses, chainId) : Promise.resolve([] as EASWork[]),
-        getGardenAssessments(undefined, chainId),
+        addresses.length > 0 ? getWorks(addresses, chainId, eas) : Promise.resolve([] as EASWork[]),
+        getGardenAssessments(undefined, chainId, undefined, eas),
         getWorkApprovals(undefined, chainId),
       ]);
 

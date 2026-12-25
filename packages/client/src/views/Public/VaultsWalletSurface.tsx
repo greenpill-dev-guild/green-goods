@@ -7,7 +7,6 @@ import { Link, Navigate, useLocation, useSearchParams } from "react-router-dom";
 import {
   EditorialGhostButton,
   EditorialHeading,
-  EditorialKicker,
   EditorialLede,
   EditorialTitleAccent,
 } from "@/components/Public/atoms";
@@ -27,12 +26,6 @@ function YieldSupportExplainer() {
       aria-labelledby="public-vaults-strategy-title"
     >
       <div className="mx-auto max-w-7xl border-t border-stroke-soft-200 pt-8">
-        <EditorialKicker className="mb-3">
-          {formatMessage({
-            id: "public.vaults.strategy.kicker",
-            defaultMessage: "Support that keeps working",
-          })}
-        </EditorialKicker>
         <EditorialHeading id="public-vaults-strategy-title" size="sub">
           {formatMessage({
             id: "public.vaults.strategy.title",
@@ -57,7 +50,7 @@ function YieldSupportExplainer() {
                     href="https://docs.v2.octant.build/"
                     target="_blank"
                     rel="noreferrer"
-                    className="font-medium text-primary-base underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-action focus-visible:ring-offset-2"
+                    className="font-medium text-primary-on-surface underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-action focus-visible:ring-offset-2"
                   >
                     {chunks}
                   </a>
@@ -178,19 +171,13 @@ export function VaultsPageContent({
         <div className="mx-auto max-w-7xl">
           <header className="flex flex-col gap-6 border-b border-stroke-soft-200 pb-6 sm:flex-row sm:items-end sm:justify-between sm:gap-8">
             <div className="max-w-2xl">
-              <EditorialKicker className="mb-3">
-                {formatMessage({
-                  id: "public.vaults.browse.kicker",
-                  defaultMessage: "Active campaigns",
-                })}
-              </EditorialKicker>
               <EditorialHeading id="public-vaults-browse-title">
                 {formatMessage({
                   id: "public.vaults.browse.title",
                   defaultMessage: "Explore public goods campaigns ready for support.",
                 })}
               </EditorialHeading>
-              <EditorialLede className="mt-5">
+              <EditorialLede className="mt-4">
                 {formatMessage({
                   id: "public.vaults.browse.lede",
                   defaultMessage:
@@ -240,12 +227,6 @@ export function VaultsPageContent({
         aria-labelledby="public-vaults-boundary-title"
       >
         <div className="mx-auto max-w-7xl border-t border-stroke-soft-200 pt-8">
-          <EditorialKicker className="mb-3">
-            {formatMessage({
-              id: "public.vaults.boundary.kicker",
-              defaultMessage: "Beyond these campaigns",
-            })}
-          </EditorialKicker>
           <EditorialHeading id="public-vaults-boundary-title" size="sub">
             {formatMessage({
               id: "public.vaults.boundary.title",
@@ -261,7 +242,7 @@ export function VaultsPageContent({
           </p>
           <Link
             to="/gardens"
-            className="mt-5 inline-flex text-sm font-medium text-primary-base underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-action focus-visible:ring-offset-2"
+            className="mt-5 inline-flex text-sm font-medium text-primary-on-surface underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-action focus-visible:ring-offset-2"
           >
             {formatMessage({
               id: "public.vaults.boundary.cta",

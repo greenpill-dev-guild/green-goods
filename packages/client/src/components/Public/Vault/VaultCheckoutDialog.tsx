@@ -12,10 +12,7 @@ import { useTimeout } from "@green-goods/shared/hooks/utils/useTimeout";
 import { useOctantVaultWalletBalances } from "@green-goods/shared/hooks/vault/useOctantVaultWalletBalances";
 import { useOctantVaultWalletEndow } from "@green-goods/shared/hooks/vault/useOctantVaultWalletEndow";
 import { useWrapEthToWeth } from "@green-goods/shared/hooks/vault/useWrapEthToWeth";
-import {
-  VaultDepositStageError,
-  type VaultEndowLifecycleStep,
-} from "@green-goods/shared/hooks/vault/vault-helpers";
+import type { VaultEndowLifecycleStep } from "@green-goods/shared/hooks/vault/vault-helpers";
 import { getOctantVaultAssetDisplayPolicy } from "@green-goods/shared/modules/vault-crowdfunding/copy";
 import type { OctantVaultCampaignManifest } from "@green-goods/shared/modules/vault-crowdfunding/manifest";
 import { getOctantVaultCampaignTransactionState } from "@green-goods/shared/modules/vault-crowdfunding/route-manage";
@@ -31,10 +28,11 @@ import {
   formatTokenAmount,
   normalizeDecimalInput,
 } from "@green-goods/shared/utils/blockchain/vaults";
+import { mayStillLand } from "@green-goods/shared/utils/errors/tx-error-classifier";
 import { cn } from "@green-goods/shared/utils/styles/cn";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { useIntl } from "react-intl";
-import WalletRuntimeProviders from "@/routes/WalletRuntimeProviders";
+import PublicWalletRuntimeProviders from "@/components/Public/PublicWalletRuntimeProviders";
 import {
   CHECKOUT_FIELD_LABEL,
   CheckoutScreen,
@@ -47,6 +45,7 @@ import {
   getTxExplorerUrl,
   getVaultCheckoutTransactionLabel,
 } from "./VaultCheckoutShell";
+import { VaultEndowNotice } from "./VaultEndowNotice";
 
 const ETH_SYMBOL = "ETH";
 /**
@@ -124,9 +123,9 @@ export interface VaultCheckoutDialogProps {
 
 export function VaultCheckoutDialog(props: VaultCheckoutDialogProps) {
   return (
-    <WalletRuntimeProviders>
+    <PublicWalletRuntimeProviders>
       <VaultCheckoutDialogContent {...props} />
-    </WalletRuntimeProviders>
+    </PublicWalletRuntimeProviders>
   );
 }
 
@@ -338,6 +337,9 @@ function VaultCheckoutDialogContent({
     !hasCompletedWrapForAmount;
   const walletBusy =
     walletEndow.isPending || wrapEthToWeth.isPending || pendingSubmissionKey !== null;
+  // An approval or deposit with no receipt yet may still go through: hold the action until the
+  // dialog resets, so a second send cannot land twice (PRD-1570).
+  const endowMayStillLand = walletEndow.error ? mayStillLand(walletEndow.error) : false;
   const resetWalletEndow = walletEndow.reset;
   const resetWrapEthToWeth = wrapEthToWeth.reset;
   const updateWalletConnectRequested = useCallback((requested: boolean) => {
@@ -760,6 +762,7 @@ function VaultCheckoutDialogContent({
 
   const actionDisabled =
     walletBusy ||
+    endowMayStillLand ||
     walletBalanceDecisionPending ||
     localForkBlocksWalletEndow ||
     insufficientWethBlocksSubmit ||
@@ -820,7 +823,7 @@ function VaultCheckoutDialogContent({
               })}
             />
             <CheckoutSummary items={summaryItems} />
-            <p className="rounded-none bg-primary-action/10 p-4 text-sm leading-[1.55] text-primary-base">
+            <p className="rounded-none bg-primary-action/10 p-4 text-sm leading-[1.55] text-primary-on-surface">
               {formatMessage({
                 id: "public.vaults.walletEndow.success",
                 defaultMessage: "You can review or withdraw this endowment from Manage Endowments.",
@@ -831,7 +834,7 @@ function VaultCheckoutDialogContent({
                 href={explorerUrl}
                 target="_blank"
                 rel="noreferrer"
-                className="text-sm font-semibold text-primary-base underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-action"
+                className="text-sm font-semibold text-primary-on-surface underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-action"
               >
                 {formatMessage({
                   id: "public.vaults.checkout.viewTransaction",
@@ -1046,7 +1049,7 @@ function VaultCheckoutDialogContent({
                       className={cn(
                         "mt-3 max-h-32 overflow-y-auto break-words rounded-none p-3 text-sm leading-[1.55]",
                         balanceFeedback.tone === "primary"
-                          ? "bg-primary-action/10 text-primary-base"
+                          ? "bg-primary-action/10 text-primary-on-surface"
                           : balanceFeedback.tone === "warning"
                             ? "bg-warning-lighter/40 text-text-sub-600"
                             : "bg-error-lighter/30 text-error-base"
@@ -1102,7 +1105,7 @@ function VaultCheckoutDialogContent({
                       href={vaultExplorerUrl}
                       target="_blank"
                       rel="noreferrer"
-                      className="text-primary-base underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-action"
+                      className="text-primary-on-surface underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-action"
                     >
                       {campaign.vault?.vaultAddress ?? ""}
                     </a>
@@ -1125,7 +1128,7 @@ function VaultCheckoutDialogContent({
                       href={tokenExplorerUrl}
                       target="_blank"
                       rel="noreferrer"
-                      className="font-mono text-xs text-primary-base underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-action"
+                      className="font-mono text-xs text-primary-on-surface underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-action"
                     >
                       {assetAddress ?? ""}
                     </a>
@@ -1148,22 +1151,7 @@ function VaultCheckoutDialogContent({
               </p>
             </div>
           ) : null}
-          {walletEndow.error ? (
-            <p className="rounded-none bg-error-lighter/30 p-4 text-sm leading-[1.55] text-error-base">
-              {walletEndow.error instanceof VaultDepositStageError &&
-              walletEndow.error.reason === "insufficientBalance"
-                ? formatMessage({
-                    id: "public.vaults.walletEndow.insufficientWeth",
-                    defaultMessage:
-                      "This wallet needs more WETH for this endowment. Wrap ETH to WETH first, then try again.",
-                  })
-                : formatMessage({
-                    id: "public.vaults.walletEndow.error",
-                    defaultMessage:
-                      "We couldn't submit this endowment. Review the wallet message and try again.",
-                  })}
-            </p>
-          ) : null}
+          {walletEndow.error ? <VaultEndowNotice error={walletEndow.error} /> : null}
         </div>
       </CheckoutScreen>
     </CheckoutSurface>

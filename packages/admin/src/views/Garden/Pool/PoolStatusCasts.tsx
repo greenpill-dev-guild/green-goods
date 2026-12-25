@@ -1,6 +1,10 @@
+import { Alert } from "@green-goods/shared/components/Alert";
 import { Button } from "@green-goods/shared/components/Button";
 import { EmptyState } from "@green-goods/shared/components/ListPrimitives";
-import type { PoolConsoleController } from "@green-goods/shared/hooks/admin-ui/pool/controller.types";
+import type {
+  PoolConsoleController,
+  VoucherConsoleView,
+} from "@green-goods/shared/hooks/admin-ui/pool/controller.types";
 import {
   RiLockLine,
   RiRefreshLine,
@@ -10,15 +14,7 @@ import {
 } from "@remixicon/react";
 import { useIntl } from "react-intl";
 import { AdminCard } from "@/components/AdminCard";
-
-function SkeletonRail() {
-  return (
-    <div className="space-y-3" aria-hidden>
-      <div className="h-24 rounded-[var(--m3-shape-md)] skeleton-shimmer" />
-      <div className="h-40 rounded-[var(--m3-shape-md)] skeleton-shimmer" />
-    </div>
-  );
-}
+import { GardenTabSkeleton } from "../components/GardenTabSkeleton";
 
 /**
  * The pool console before it has a console to show: loading, a read error, a
@@ -62,21 +58,8 @@ export function PoolStatusCasts({
 
   if (pool.isLoading) {
     return (
-      <div
-        className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(18rem,1fr)]"
-        role="status"
-        aria-label={formatMessage({
-          id: "hub.garden.pool.loading",
-          defaultMessage: "Loading the pool",
-        })}
-        data-component="GardenPoolTab"
-      >
-        <div className="space-y-3" aria-hidden>
-          <div className="h-16 rounded-[var(--m3-shape-md)] skeleton-shimmer" />
-          <div className="h-40 rounded-[var(--m3-shape-md)] skeleton-shimmer" />
-          <div className="h-56 rounded-[var(--m3-shape-md)] skeleton-shimmer" />
-        </div>
-        <SkeletonRail />
+      <div data-component="GardenPoolTab">
+        <GardenTabSkeleton tab="promises" />
       </div>
     );
   }
@@ -155,5 +138,65 @@ export function PoolStatusCasts({
     );
   }
 
+  return null;
+}
+
+/** Live voucher-console status alert for the Promises tab on Arbitrum. */
+export function PoolVoucherNotice({
+  chainId,
+  vouchers,
+  hidden = false,
+}: {
+  chainId: number;
+  vouchers: VoucherConsoleView;
+  hidden?: boolean;
+}) {
+  const { formatMessage } = useIntl();
+  if (hidden || chainId !== 42161 || vouchers.isLoading) return null;
+  if (vouchers.snapshot.status === "unavailable") {
+    return (
+      <Alert variant="warning">
+        {vouchers.snapshot.reason === "route-changed"
+          ? formatMessage({
+              id: "hub.garden.pool.voucher.live.routeChanged",
+              defaultMessage:
+                "Voucher bookings can’t be shown because the voucher contracts changed and need a team review. Don’t approve or accept a booking until the review is done.",
+            })
+          : vouchers.snapshot.reason === "chain-unreadable"
+            ? formatMessage({
+                id: "hub.garden.pool.voucher.live.chainUnavailable",
+                defaultMessage:
+                  "Voucher bookings couldn’t be read from the network. Try again in a few minutes before approving or accepting a booking.",
+              })
+            : formatMessage({
+                id: "hub.garden.pool.voucher.live.indexerUnavailable",
+                defaultMessage:
+                  "Voucher bookings could not be loaded. The indexer may still be catching up. Refresh before approving or accepting a booking.",
+              })}
+      </Alert>
+    );
+  }
+  if (vouchers.refreshFailed) {
+    return (
+      <Alert variant="warning">
+        {formatMessage({
+          id: "hub.garden.pool.voucher.live.indexerUnavailable",
+          defaultMessage:
+            "Voucher bookings could not be loaded. The indexer may still be catching up. Refresh before approving or accepting a booking.",
+        })}
+      </Alert>
+    );
+  }
+  if (vouchers.snapshot.incomplete) {
+    return (
+      <Alert variant="warning">
+        {formatMessage({
+          id: "hub.garden.pool.voucher.live.partial",
+          defaultMessage:
+            "Voucher discovery is incomplete. Some bookings may be missing while cross-chain messages or the indexer catch up.",
+        })}
+      </Alert>
+    );
+  }
   return null;
 }

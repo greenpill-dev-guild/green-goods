@@ -17,7 +17,10 @@ import {
   trackAdminMemberRemoveSuccess,
 } from "../../modules/app/analytics-events";
 import { logger } from "../../modules/app/logger";
-import { GARDEN_ROLE_GAS_HEADROOM_PERCENT } from "../../modules/garden/role-gas-headroom";
+import {
+  gardenRoleGasHeadroom,
+  roleNotifiesStewardObserver,
+} from "../../modules/garden/role-gas-headroom";
 import {
   TransactionReplacementError,
   TransactionRevertedError,
@@ -234,6 +237,8 @@ export interface GardenOperationResult {
 export interface GardenOperationCallOptions {
   /** Queue actions carry applicant addresses and must not use member-level analytics. */
   trackMemberAnalytics?: boolean;
+  /** Runs once when the wallet or sender has broadcast the transaction and confirmation starts. */
+  onBroadcast?: () => void;
 }
 
 export type GardenOperation = (
@@ -395,6 +400,12 @@ export function createGardenOperation(
       }
 
       // Step 3: Execute the actual transaction
+      let broadcastNotified = false;
+      const notifyBroadcast = () => {
+        if (broadcastNotified) return;
+        broadcastNotified = true;
+        options.onBroadcast?.();
+      };
       const transaction = await executeWithToast(
         () =>
           sender.sendContractCall(
@@ -403,7 +414,7 @@ export function createGardenOperation(
               account: address,
               abi: targetAbi,
               functionName: targetFunctionName,
-              gasHeadroomPercent: GARDEN_ROLE_GAS_HEADROOM_PERCENT,
+              ...gardenRoleGasHeadroom(roleNotifiesStewardObserver(config.memberType) ? 1 : 0),
               args: targetArgs,
               chainId,
             },
@@ -411,6 +422,12 @@ export function createGardenOperation(
               assertOwnership: () => sender.assertOwnership?.(address, chainId),
               onBeforeBroadcast: async () => {
                 couldReachNetwork = true;
+              },
+              onBroadcastReference: async () => {
+                notifyBroadcast();
+              },
+              onBroadcast: async () => {
+                notifyBroadcast();
               },
             }
           ),

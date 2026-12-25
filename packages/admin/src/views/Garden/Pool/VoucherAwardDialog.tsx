@@ -138,7 +138,7 @@ export function VoucherAwardDialog(props: VoucherAwardDialogProps) {
       title={t("title")}
       target={issuer.name}
       description={t("help")}
-      size="lg"
+      size="medium"
       tone="garden"
       preventClose={busy}
       actions={

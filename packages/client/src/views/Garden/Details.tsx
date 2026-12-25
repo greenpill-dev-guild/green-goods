@@ -33,6 +33,10 @@ interface WorkDetailsProps {
   pinned?: React.ReactNode;
 }
 
+// Read from a text input: in an English browser a number input drops the comma, so "2,5" logs as 25.
+const readQuickLogNumber = (value: unknown) =>
+  normalizeNumberDetail(typeof value === "string" ? value.trim().replace(",", ".") : value);
+
 interface WorkRepeaterInputProps {
   input: WorkInput;
   register: UseFormRegister<WorkFormData>;
@@ -215,29 +219,96 @@ export const WorkDetails: React.FC<WorkDetailsProps> = ({
     });
   }, []);
 
+  const quickLog = config?.quickLog === true;
+
+  const timeSpentField = (
+    <FormInput
+      {...register("timeSpentMinutes")}
+      id="timeSpentMinutes"
+      label={intl.formatMessage({
+        id: "app.garden.details.timeSpent",
+        defaultMessage: "Time Spent (hours)",
+      })}
+      type="number"
+      inputMode="decimal"
+      step="0.5"
+      min="0"
+      placeholder={intl.formatMessage({
+        id: "app.garden.details.timeSpentPlaceholder",
+        defaultMessage: "e.g., 1.5 for 1h 30m",
+      })}
+    />
+  );
+
+  const locationAndNotes = (
+    <>
+      {/* Share location toggle (decision #27: optional, user-triggered, privacy-first) */}
+      <div
+        className={`my-2 flex items-start justify-between gap-3 rounded-xl border border-stroke-sub-300 p-3 ${
+          quickLog ? "bg-bg-white-0" : "bg-bg-weak-50"
+        }`}
+      >
+        <div className="flex min-w-0 flex-1 items-start gap-2">
+          <RiMapPinLine className="h-5 w-5 shrink-0 text-text-sub-600" />
+          <div className="min-w-0 flex-1">
+            <span id="share-location-label" className="text-sm font-medium text-text-strong-950">
+              {intl.formatMessage({
+                id: "app.garden.details.shareLocation",
+                defaultMessage: "Share Location",
+              })}
+            </span>
+            <div className="grid text-xs text-text-soft-400" aria-live="polite">
+              {Object.entries(locationMessages).map(([status, message]) => {
+                const isCurrent = status === locationStatus;
+                return (
+                  <p
+                    key={status}
+                    aria-hidden={!isCurrent}
+                    style={{
+                      gridArea: "1 / 1",
+                      overflowWrap: "anywhere",
+                      visibility: isCurrent ? "visible" : "hidden",
+                    }}
+                  >
+                    {message}
+                  </p>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+        <Switch
+          checked={locationEnabled}
+          aria-busy={locationStatus === "loading" || undefined}
+          aria-labelledby="share-location-label"
+          onClick={handleLocationToggle}
+          disabled={locationStatus === "loading"}
+          className="self-center"
+        />
+      </div>
+
+      <FormText
+        {...register("feedback")}
+        id="feedback"
+        label={intl.formatMessage({
+          id: "app.garden.details.feedback",
+          defaultMessage: "Notes",
+        })}
+        rows={quickLog ? 3 : 4}
+        placeholder={feedbackPlaceholder}
+        onFocus={handleTextareaFocus}
+      />
+    </>
+  );
+
   return (
     // Fields sit 8px apart; each one already reserves two lines for its hint or error below.
     <div className="flex flex-col gap-2">
       <FormInfo title={detailsTitle} info={detailsDescription} Icon={RiFileFill} className="mb-2" />
       {pinned}
 
-      {/* Time Spent Input - Always shown as a default field */}
-      <FormInput
-        {...register("timeSpentMinutes")}
-        id="timeSpentMinutes"
-        label={intl.formatMessage({
-          id: "app.garden.details.timeSpent",
-          defaultMessage: "Time Spent (hours)",
-        })}
-        type="number"
-        inputMode="decimal"
-        step="0.5"
-        min="0"
-        placeholder={intl.formatMessage({
-          id: "app.garden.details.timeSpentPlaceholder",
-          defaultMessage: "e.g., 1.5 for 1h 30m",
-        })}
-      />
+      {/* Standard actions show Time Spent first; quick-log actions move optional fields below the primary input. */}
+      {!quickLog ? timeSpentField : null}
 
       {inputs.map((input) => {
         if (!input) return null;
@@ -256,8 +327,8 @@ export const WorkDetails: React.FC<WorkDetailsProps> = ({
         } = input;
 
         const selectOptions = Array.isArray(options) ? options : [];
-        const registerOptions =
-          type === "number" ? { setValueAs: normalizeNumberDetail } : undefined;
+        const readNumber = quickLog ? readQuickLogNumber : normalizeNumberDetail;
+        const registerOptions = type === "number" ? { setValueAs: readNumber } : undefined;
 
         // Cast key to Path for dynamic form fields
         const fieldKey = key as Path<WorkFormData>;
@@ -269,10 +340,11 @@ export const WorkDetails: React.FC<WorkDetailsProps> = ({
               {...register(fieldKey, registerOptions)}
               id={key}
               label={workInputLabel({ title, unit })}
-              type="number"
+              type={quickLog ? "text" : "number"}
               placeholder={placeholder}
               required={required}
-              inputMode="numeric"
+              inputMode="decimal"
+              step={quickLog ? undefined : "any"}
             />
           );
         }
@@ -406,58 +478,22 @@ export const WorkDetails: React.FC<WorkDetailsProps> = ({
         return null;
       })}
 
-      {/* Share location toggle (decision #27: optional, user-triggered, privacy-first) */}
-      <div className="my-2 flex items-start justify-between gap-3 rounded-xl border border-stroke-sub-300 bg-bg-weak-50 p-3">
-        <div className="flex min-w-0 flex-1 items-start gap-2">
-          <RiMapPinLine className="h-5 w-5 shrink-0 text-text-sub-600" />
-          <div className="min-w-0 flex-1">
-            <span id="share-location-label" className="text-sm font-medium text-text-strong-950">
-              {intl.formatMessage({
-                id: "app.garden.details.shareLocation",
-                defaultMessage: "Share Location",
-              })}
-            </span>
-            <div className="grid text-xs text-text-soft-400" aria-live="polite">
-              {Object.entries(locationMessages).map(([status, message]) => {
-                const isCurrent = status === locationStatus;
-                return (
-                  <p
-                    key={status}
-                    aria-hidden={!isCurrent}
-                    style={{
-                      gridArea: "1 / 1",
-                      overflowWrap: "anywhere",
-                      visibility: isCurrent ? "visible" : "hidden",
-                    }}
-                  >
-                    {message}
-                  </p>
-                );
-              })}
-            </div>
+      {quickLog ? (
+        <details className="mt-1 rounded-xl border border-stroke-sub-300 bg-bg-weak-50 px-3">
+          <summary className="min-h-11 cursor-pointer py-3 text-sm font-medium text-text-sub-600 select-none">
+            {intl.formatMessage({
+              id: "app.garden.details.moreOptional",
+              defaultMessage: "More details (optional)",
+            })}
+          </summary>
+          <div className="mt-1 flex flex-col gap-2 pb-2">
+            {timeSpentField}
+            {locationAndNotes}
           </div>
-        </div>
-        <Switch
-          checked={locationEnabled}
-          aria-busy={locationStatus === "loading" || undefined}
-          aria-labelledby="share-location-label"
-          onClick={handleLocationToggle}
-          disabled={locationStatus === "loading"}
-          className="self-center"
-        />
-      </div>
-
-      <FormText
-        {...register("feedback")}
-        id="feedback"
-        label={intl.formatMessage({
-          id: "app.garden.details.feedback",
-          defaultMessage: "Notes",
-        })}
-        rows={4}
-        placeholder={feedbackPlaceholder}
-        onFocus={handleTextareaFocus}
-      />
+        </details>
+      ) : (
+        locationAndNotes
+      )}
     </div>
   );
 };

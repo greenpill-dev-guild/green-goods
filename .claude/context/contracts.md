@@ -227,7 +227,7 @@ builds the production profile and fails any deployable over the limit, warning a
   Lifecycle → Operations → Extensions). New pooling selectors MUST land their bodies in a library, with
   only a thin shell in the chain — the binding pattern rules (Env snapshot, storage-ref
   threading, counter shells, raw-forwarded struct views, "no struct-of-mappings handles") are
-  in `.plans/active/commitment-pooling/contract-spec.md` §6.1 "Deployed-library architecture".
+  in `docs/docs/builders/reference/commitment-pooling-contract-spec.md` §6.1 "Deployed-library architecture".
 - `OctantModule` sits at **90 bytes of margin** (production profile). Any edit to it will
   trip the WARN band; plan a library extraction before growing it.
 - Measurement gotcha: `forge build <path> --skip test --skip script` can silently skip

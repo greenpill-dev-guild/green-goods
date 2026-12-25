@@ -9,8 +9,9 @@
 import "fake-indexeddb/auto";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("../../../config/appkit", () => ({ getWagmiConfig: () => ({}), getAppKit: () => null }));
+vi.mock("../../../config/wallet-config", () => ({ getWagmiConfig: () => ({}) }));
 vi.mock("@wagmi/core", () => ({
+  getBlock: vi.fn(async () => ({ number: 100n, timestamp: 1_750_000_000n })),
   getPublicClient: vi.fn(() => ({ readContract: vi.fn() })),
   getTransactionReceipt: vi.fn(async () => ({ status: "success" })),
 }));
@@ -18,6 +19,10 @@ vi.mock("../../../modules/app/posthog", () => ({ track: vi.fn() }));
 vi.mock("../../../modules/data/eas-sent-attestations", () => ({
   getWorkSubmissionsSince: vi.fn(async () => []),
   getWorkDecisionsSince: vi.fn(async () => []),
+}));
+// Each decision is read on chain right before it goes; these works are still undecided.
+vi.mock("../../../modules/work/review-chain", () => ({
+  createReviewChain: () => ({ isDecided: async () => false }),
 }));
 vi.mock("../../../modules/work/simulate", () => ({
   simulateWorkSubmission: vi.fn(async () => undefined),

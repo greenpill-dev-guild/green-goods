@@ -6,6 +6,7 @@ import { VoucherServiceCodec as Codec } from "../libraries/VoucherServiceCodec.s
 import { VoucherServiceEscrowStorage as Store } from "../libraries/VoucherServiceEscrowStorage.sol";
 import { VoucherRedemptionTransfers as Transfers } from "../libraries/VoucherRedemptionTransfers.sol";
 import { VoucherFinalAllocationLib as FinalAllocation } from "../lib/VoucherService/VoucherFinalAllocationLib.sol";
+import { VoucherEscrowLib as EscrowLib } from "../lib/VoucherService/VoucherEscrowLib.sol";
 import { VoucherRedemptionReceiver } from "./VoucherRedemptionReceiver.sol";
 
 /// @notice Pre-acceptance voucher custody and one holder-approved immutable final financial split.
@@ -26,6 +27,9 @@ contract GnosisVoucherEscrow is VoucherRedemptionReceiver {
     error ConflictingFinalAllocation();
     error WrongFinalDecision();
     error VoucherCustodyDeficit();
+    // Raised by the linked standing-approval library; declared here so the escrow ABI decodes them.
+    error InvalidStandingApproval();
+    error StandingApprovalUnavailable(bytes32 templateId);
 
     event RedemptionIssuerApproved(bytes32 indexed redemptionId, address indexed issuer, bytes32 indexed payloadHash);
     event VoucherPresented(bytes32 indexed redemptionId, address indexed holder, address indexed token, uint256 units);
@@ -84,6 +88,23 @@ contract GnosisVoucherEscrow is VoucherRedemptionReceiver {
         bytes32 failureHash
     );
     event VoucherEscrowFinanciallyClosed(bytes32 indexed setupId, bytes32 indexed decisionId);
+    // Emitted by the linked standing-approval library from this escrow's address.
+    event StandingApprovalSet(
+        bytes32 indexed templateId,
+        address indexed issuer,
+        address indexed token,
+        uint64 capacity,
+        uint64 perBuyerLimit,
+        uint64 expiresAt,
+        EscrowLib.OfferTemplate template
+    );
+    event StandingApprovalRevoked(bytes32 indexed templateId, address indexed issuer);
+    event StandingApprovalUsed(
+        bytes32 indexed templateId, bytes32 indexed setupId, address indexed buyer, uint64 used, uint64 buyerUsed
+    );
+    event StandingApprovalReturned(
+        bytes32 indexed templateId, bytes32 indexed setupId, address indexed buyer, uint64 used, uint64 buyerUsed
+    );
 
     /// @custom:oz-upgrades-unsafe-allow constructor
     constructor(address router_) VoucherRedemptionReceiver(router_) { }
@@ -138,8 +159,46 @@ contract GnosisVoucherEscrow is VoucherRedemptionReceiver {
         _changedSetup(id);
     }
 
+    /// @notice Issuer-only standing consent to bookings of one offer template, counted in bookings.
+    function setStandingApproval(
+        EscrowLib.OfferTemplate calldata template,
+        uint64 capacity,
+        uint64 perBuyerLimit,
+        uint64 expiresAt
+    )
+        external
+        nonReentrant
+        returns (bytes32)
+    {
+        return EscrowLib.set(template, capacity, perBuyerLimit, expiresAt, remoteChainId, remotePeer);
+    }
+
+    function revokeStandingApproval(bytes32 templateId) external nonReentrant {
+        EscrowLib.revoke(templateId);
+    }
+
+    /// @return approval The template's standing approval; `buyerUsed` is the buyer's bookings within it.
+    function getStandingApproval(
+        bytes32 templateId,
+        address buyer
+    )
+        external
+        view
+        returns (Store.StandingApproval memory approval, uint64 buyerUsed)
+    {
+        Store.State storage s = Store.state();
+        return (s.standingApprovals[templateId], s.standingBuyerUsed[templateId][buyer]);
+    }
+
+    /// @return The template whose capacity this setup's deposit holds, or zero.
+    function standingUse(bytes32 id) external view returns (bytes32) {
+        return Store.state().standingUse[id];
+    }
+
     function presentSetup(bytes32 id, bytes32 expectedPayloadHash) external nonReentrant {
-        Store.Execution storage e = _holderSetup(id, expectedPayloadHash);
+        Store.Execution storage e = _expectedSetup(id, expectedPayloadHash);
+        if (msg.sender != _setupAuthorization(id).holder) revert HolderOnly();
+        if (!e.result.issuerApproved && !EscrowLib.usable(id)) revert IssuerApprovalRequired();
         if (e.result.decision != Codec.SetupDecision.None) revert SetupAlreadyDecided();
         if (e.result.depositedUnits != 0) return;
         if (e.pendingAction != Codec.SetupAction.None) revert PendingRedemptionAction();
@@ -147,8 +206,27 @@ contract GnosisVoucherEscrow is VoucherRedemptionReceiver {
         _attemptSetup(id);
     }
 
+    /// @dev Intake with the booking (PRD-1599): under a live standing approval the deposit is drawn from the
+    ///      holder's capped allowance now, through the same retryable action. Too little allowance, a pause or
+    ///      a failed transfer leaves it pending for `retrySetupAction`; without an approval nothing is queued
+    ///      and the issuer approves the booking itself.
+    function _onAuthorized(bytes32 id) internal override {
+        // The buyer names the holder, so only a member's own booking draws that member's allowance;
+        // a booking naming someone else waits for that holder's presentSetup.
+        Codec.SetupAuthorization memory a = _setupAuthorization(id);
+        if (a.holder != a.buyer || !EscrowLib.usable(id)) return _changedSetup(id);
+        Store.state().executions[id].pendingAction = Codec.SetupAction.Deposit;
+        _attemptSetup(id);
+    }
+
     function retrySetupAction(bytes32 id) external nonReentrant {
-        if (_knownSetup(id).pendingAction == Codec.SetupAction.None) revert NoRetryableAction();
+        Codec.SetupAction action = _knownSetup(id).pendingAction;
+        if (action == Codec.SetupAction.None) revert NoRetryableAction();
+        // Retries stay permissionless, but a deposit still waiting past its booking's deadline is never
+        // taken: the source aborts that booking, and the holder's allowance may now stand for another.
+        if (action == Codec.SetupAction.Deposit && block.timestamp > _setupAuthorization(id).acceptanceDeadline) {
+            revert NoRetryableAction();
+        }
         _attemptSetup(id);
     }
 
@@ -171,34 +249,12 @@ contract GnosisVoucherEscrow is VoucherRedemptionReceiver {
         _changedSetup(id);
     }
 
-    /// @dev Exact transfer and custody consumption revert together; caught failures remain retryable.
+    /// @dev Exact transfer, custody and capacity changes revert together; caught failures remain retryable.
     function executeSetupAction(bytes32 id) external {
         if (msg.sender != address(this)) revert SelfOnly();
         if (paused) revert ExecutionPaused();
-        Store.Execution storage e = _knownSetup(id);
-        Codec.SetupAuthorization memory a = _setupAuthorization(id);
-        if (e.pendingAction == Codec.SetupAction.Deposit) {
-            if (e.result.decision != Codec.SetupDecision.None || e.result.depositedUnits != 0) {
-                revert SetupAlreadyDecided();
-            }
-            Transfers.requireIssuer(a.token, a.issuer);
-            Store.state().liabilities[a.token] += a.voucherUnits;
-            Transfers.present(a.token, a.holder, a.voucherUnits);
-            e.result.depositedUnits = a.voucherUnits;
-            e.result.depositReceiptHash = Codec.depositReceiptHash(a);
-            e.result.phase = Codec.SetupPhase.Deposited;
-            emit VoucherPresented(id, a.holder, a.token, a.voucherUnits);
-        } else if (e.pendingAction == Codec.SetupAction.AbortRefund) {
-            if (e.result.decision != Codec.SetupDecision.Abort || e.result.setupRefundedUnits != 0) {
-                revert SetupAlreadyDecided();
-            }
-            FinalAllocation.consumeLiability(a.token, e.result.depositedUnits);
-            e.result.setupRefundedUnits = e.result.depositedUnits;
-            e.result.phase = Codec.SetupPhase.Aborted;
-            Transfers.release(a.token, a.holder, e.result.depositedUnits);
-        } else {
-            revert NoRetryableAction();
-        }
+        _knownSetup(id);
+        EscrowLib.executeSetupAction(id);
     }
 
     function quoteSetupAbortRequest(bytes32 id) public view returns (uint256) {
@@ -265,7 +321,7 @@ contract GnosisVoucherEscrow is VoucherRedemptionReceiver {
     {
         Store.Execution storage e = _holderSetup(id, expectedPayloadHash);
         bool changed;
-        (decisionId, changed) = FinalAllocation.freeze(e, _setupAuthorization(id), allocation, paused);
+        (decisionId, changed) = EscrowLib.freezeFinal(id, allocation, paused);
         if (changed) {
             emit FinalAllocationFrozen(
                 id,
@@ -317,7 +373,7 @@ contract GnosisVoucherEscrow is VoucherRedemptionReceiver {
         if (msg.sender != address(this)) revert SelfOnly();
         if (paused) revert ExecutionPaused();
         _knownSetup(id);
-        FinalAllocation.executeLeg(id, leg);
+        EscrowLib.executeFinalLeg(id, leg);
     }
 
     function getFinalAllocation(bytes32 id) external view returns (Codec.FinalAllocationRecord memory) {

@@ -15,7 +15,9 @@ import { arbitrum } from "viem/chains";
 import { describe, expect, it, vi } from "vitest";
 
 // The chain guard is imported for the error it throws; nothing here reaches a wallet.
-vi.mock("../../config/appkit", () => ({ getWagmiConfig: vi.fn(), peekAppKit: () => null }));
+vi.mock("../../config/wallet-config", () => ({
+  getWagmiConfig: vi.fn(),
+}));
 vi.mock("../../modules/app/walletNetworkSwitchAnalytics", () => ({
   trackWalletNetworkSwitch: vi.fn(),
 }));
@@ -420,5 +422,25 @@ describe("contract error recovery fields", () => {
         expect(typeof result.recoverable).toBe("boolean");
       });
     });
+  });
+});
+
+// PRD-1668: Send for Confirmation's refusals read as what they mean, not a raw selector.
+describe("submitForConfirmation's refusals", () => {
+  it.each([
+    ["PoolNotInState(uint256,uint8)", "PoolNotInState", /pool isn't open/],
+    ["EvidenceRequired(uint256)", "EvidenceRequired", /needs its evidence/],
+    ["FeeReserveFloorViolated(uint256,uint256)", "FeeReserveFloorViolated", /fees is too low/],
+    ["InsufficientNativeFee()", "InsufficientNativeFee", /fees is too low/],
+    ["AssessmentRequired(uint256)", "AssessmentRequired", /needs an assessment/],
+    ["RecognitionPolicyUnavailable(uint256)", "RecognitionPolicyUnavailable", /recognition policy/],
+    ["NoEligibleContributors(uint256)", "NoEligibleContributors", /can be credited/],
+    ["NotConfirmer(address)", "NotConfirmer", /can't send this promise/],
+  ])("decodes %s", (signature, name, message) => {
+    const parsed = parseContractError(
+      new Error(`execution reverted: ${toFunctionSelector(signature)}`)
+    );
+    expect(parsed.name).toBe(name);
+    expect(parsed.message).toMatch(message);
   });
 });

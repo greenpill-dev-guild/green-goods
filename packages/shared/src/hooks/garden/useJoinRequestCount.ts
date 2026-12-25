@@ -2,10 +2,12 @@
  * useJoinRequestCount Hook
  *
  * How many join requests wait in one garden, read with the count grant the account's last signed
- * queue read left in this browser (`useJoinRequestCountGrantStore`), so no read here ever asks for
- * a signature. Without a grant nothing is read. A grant the service refuses, because it lapsed or
- * the account lost its role, is forgotten, since only a new signed check can bring it back; any
- * other failure says nothing about the grant and keeps it.
+ * queue read left in this browser, or else the steward read grant from Hub sign-in (PRD-1694)
+ * (`useJoinRequestCountGrantStore`), so no read here ever asks for a signature. Without a grant
+ * nothing is read. A count grant the service refuses, because it lapsed or the account lost its
+ * role, is forgotten, since only a new signed check can bring it back. The steward grant is
+ * forgotten only when it lapsed: it names no garden, so a refused role here says nothing about the
+ * account's other gardens. Any other failure says nothing about the grant and keeps it.
  *
  * The admin's Members tab badge (DL-134, `useJoinRequestsWaiting`) counts both queues, as that
  * tab lists both. Home's Needs Your Attention row and bell (PRD-1381) count requests to join
@@ -22,16 +24,13 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback } from "react";
 import { gardenJoinRequestKeys } from "../../config/query-keys/garden-join-requests";
-import {
-  GardenJoinRequestTransportError,
-  gardenJoinRequestTransport,
-} from "../../modules/garden-join-requests";
 import type {
   GardenJoinRequestCountGrant,
   GardenJoinRequestKind,
 } from "../../public-contracts/join-requests";
 import {
   joinRequestCountGrantScope,
+  usableStewardGrant,
   useJoinRequestCountGrantStore,
 } from "../../stores/useJoinRequestCountGrantStore";
 import type { Address } from "../../types/domain";
@@ -51,6 +50,24 @@ export interface JoinRequestCount {
   isFetching: boolean;
   /** Read the count again; without a grant there is nothing to read. */
   refetch: () => void;
+}
+
+type CountToken = { token: string; grant: "count" | "steward" };
+
+/** The garden's count grant, or else a steward read grant that has not lapsed. */
+function countToken(
+  state: ReturnType<typeof useJoinRequestCountGrantStore.getState>,
+  grantScope: string | null,
+  garden: string
+): CountToken | undefined {
+  if (!grantScope) return undefined;
+  // A lapsed garden grant gives way to a steward grant that still reads.
+  const gardenGrant = state.grantsByScope[grantScope]?.[garden];
+  if (gardenGrant && gardenGrant.expiresAt > Math.floor(Date.now() / 1000)) {
+    return { token: gardenGrant.token, grant: "count" };
+  }
+  const steward = usableStewardGrant(state.stewardGrantByScope, grantScope);
+  return steward ? { token: steward.token, grant: "steward" } : undefined;
 }
 
 /** Whose count it is: the garden, lowercased, and the chain and account its grant belongs to. */
@@ -75,22 +92,28 @@ export function useJoinRequestCount(
 ): JoinRequestCount {
   const { chainId, garden, accountKey, grantScope } = useCountSubject(gardenId);
   const { kind } = options;
-  const token = useJoinRequestCountGrantStore((state) =>
-    grantScope ? state.grantsByScope[grantScope]?.[garden]?.token : undefined
+  const token = useJoinRequestCountGrantStore(
+    (state) => countToken(state, grantScope, garden)?.token
   );
   const canRead = Boolean(token) && options.enabled !== false;
 
   const read = useQuery({
     queryKey: gardenJoinRequestKeys.count(chainId, garden, accountKey, kind),
-    queryFn: async () => {
+    queryFn: async ({ signal }) => {
+      const transport = await import("../../modules/garden-join-requests/transport");
+      signal.throwIfAborted();
+      const { GardenJoinRequestTransportError, gardenJoinRequestTransport } = transport;
       // The grant kept last, read as the request leaves: a signed check can replace it after this
       // render and ask for the count again before the next one.
-      const grant = grantScope
-        ? useJoinRequestCountGrantStore.getState().grantsByScope[grantScope]?.[garden]?.token
-        : undefined;
-      if (!grant) return null;
+      const current = countToken(useJoinRequestCountGrantStore.getState(), grantScope, garden);
+      if (!current) return null;
       try {
-        return (await gardenJoinRequestTransport.count(garden as Address, grant, { kind })).waiting;
+        return (
+          await gardenJoinRequestTransport.count(garden as Address, current.token, {
+            kind,
+            grant: current.grant,
+          })
+        ).waiting;
       } catch (error) {
         // The grant lapsed or the account lost the role, so only a new signed check can bring it
         // back. Any other failure says nothing about the grant, and keeps the last answer.
@@ -98,7 +121,9 @@ export function useJoinRequestCount(
           error instanceof GardenJoinRequestTransportError &&
           (error.status === 401 || error.status === 403)
         ) {
-          useJoinRequestCountGrantStore.getState().forgetGrant(grantScope!, garden, grant);
+          const store = useJoinRequestCountGrantStore.getState();
+          if (current.grant === "count") store.forgetGrant(grantScope!, garden, current.token);
+          else if (error.status === 401) store.forgetStewardGrant(grantScope!, current.token);
           return null;
         }
         throw error;

@@ -4,6 +4,7 @@ import { cn } from "@green-goods/shared/utils/styles/cn";
 import { RiArrowLeftFill, RiBankLine, RiGovernmentLine, RiShareLine } from "@remixicon/react";
 import { useIntl } from "react-intl";
 import { type PwaStatusTone, pwaStatusStyles } from "@/components/Pwa/statusStyles";
+import { AccountChip } from "./AccountChip";
 
 type TopNavProps = {
   onBackClick?: (e: React.SyntheticEvent<HTMLButtonElement>) => void;
@@ -111,7 +112,7 @@ export const TopNav: React.FC<TopNavProps> = ({
         href="#main-content"
         className="sr-only focus:not-sr-only focus:absolute focus:top-[calc(0.5rem+env(safe-area-inset-top,0px))] focus:left-2 focus:z-toast focus:px-4 focus:py-2 focus:bg-primary-action focus:text-primary-action-foreground focus:rounded-lg focus:text-sm focus:font-medium"
       >
-        Skip to content
+        {formatMessage({ id: "app.common.skipToContent", defaultMessage: "Skip to content" })}
       </a>
       {onBackClick && (
         <IconButton
@@ -141,6 +142,11 @@ export const TopNav: React.FC<TopNavProps> = ({
       {/* A garden's page actions stack at the end. */}
       <div className="flex grow" />
       <div className="flex flex-col items-end gap-2 z-1">
+        {/* Who is signed in, on every bar but the garden page's, where the garden's own
+            actions stack over its banner. A flow that draws no tracker passes null. */}
+        {garden ? null : (
+          <AccountChip besideTracker={children !== undefined && children !== null} />
+        )}
         {/* No bell here: Home's bell carries the garden's events and Needs Your Attention what
             waits on a steward (DL-130), so a second count of pending work would disagree. */}
         {garden && showGovernanceButton && onGovernanceClick && (

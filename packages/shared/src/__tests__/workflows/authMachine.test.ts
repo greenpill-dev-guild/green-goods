@@ -15,6 +15,7 @@ import {
   type AuthInput,
   type PasskeySessionResult,
 } from "../../workflows/authMachine";
+import { LegacyPasskeyRetryError } from "../../workflows/auth-passkey-errors";
 import { createMockP256Credential, MOCK_ADDRESSES } from "../test-utils/mock-factories";
 import { flushPromises } from "../test-utils/render-helpers";
 
@@ -138,6 +139,46 @@ describe("workflows/authMachine", () => {
     actor.send({ type: "LOGIN_PASSKEY_EXISTING", userName: MOCK_USERNAME });
     await flushPromises();
     expect(attempts[1]).toMatchObject({ userName: MOCK_USERNAME, [intent]: false });
+    actor.stop();
+  });
+
+  it("retries only the offered older domains and clears them on a new sign-in", async () => {
+    const attempts: unknown[] = [];
+    const rpIds = ["beta.greengoods.app"];
+    const machine = createTestMachine().provide({
+      actors: {
+        authenticatePasskey: fromPromise(async ({ input }) => {
+          attempts.push(input);
+          if (attempts.length === 1) {
+            throw new LegacyPasskeyRetryError(
+              rpIds,
+              new DOMException(
+                "The operation either timed out or was not allowed.",
+                "NotAllowedError"
+              )
+            );
+          }
+          return createMockPasskeySessionResult();
+        }),
+      },
+    });
+    const actor = await startAndSettle(machine);
+    actor.send({ type: "LOGIN_PASSKEY_EXISTING", userName: MOCK_USERNAME, createIfMissing: true });
+    await flushPromises();
+    expect(attempts).toHaveLength(1);
+
+    actor.send({ type: "RETRY" });
+    await flushPromises();
+    expect(attempts[1]).toMatchObject({
+      userName: MOCK_USERNAME,
+      legacyPasskeyRpIds: rpIds,
+      createIfMissing: false,
+    });
+
+    actor.send({ type: "SIGN_OUT" });
+    actor.send({ type: "LOGIN_PASSKEY_EXISTING", userName: MOCK_USERNAME });
+    await flushPromises();
+    expect(attempts[2]).not.toHaveProperty("legacyPasskeyRpIds");
     actor.stop();
   });
 

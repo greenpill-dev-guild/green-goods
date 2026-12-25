@@ -94,16 +94,16 @@ describe("paused cross-chain voucher deployment planning", () => {
     change(m);
     expect(() => inspectVoucherManifest(m)).toThrow();
   });
-  it("derives eleven exact nonce-bound CREATEs and resolves peers without circular CREATE2 initialization", () => {
+  it("derives twelve exact nonce-bound CREATEs and resolves peers without circular CREATE2 initialization", () => {
     const m = fixtureManifest();
     const plan = buildVoucherPlan(m, fixtureArtifacts(), commit);
-    expect(plan.transactions).toHaveLength(11);
+    expect(plan.transactions).toHaveLength(12);
     expect(plan.activationIncluded).toBe(false);
     expect(plan.sourceCommit).toBe(commit);
     const arb = plan.transactions.filter((t) => t.network === "arbitrum");
     const gnosis = plan.transactions.filter((t) => t.network === "gnosis");
     expect(arb.map((t) => t.nonce)).toEqual([7, 8, 9, 10, 11, 12]);
-    expect(gnosis.map((t) => t.nonce)).toEqual([17, 18, 19, 20, 21]);
+    expect(gnosis.map((t) => t.nonce)).toEqual([17, 18, 19, 20, 21, 22]);
     for (const tx of plan.transactions) {
       expect(tx.address).toBe(getCreateAddress({ from: tx.from, nonce: tx.nonce }));
       expect(tx.to).toBeNull();

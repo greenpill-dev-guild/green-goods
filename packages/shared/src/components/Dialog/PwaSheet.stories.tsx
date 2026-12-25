@@ -1,12 +1,10 @@
 import type { Meta, StoryObj } from "@storybook/react";
-import { RiCloseLine } from "@remixicon/react";
 import { useState } from "react";
 import { expect, fn, userEvent, waitFor, within } from "storybook/test";
 import { Button } from "../Button";
 import { PwaSheet, type PwaSheetProps } from "./PwaSheet";
 
-type PwaSheetStoryArgs = Omit<PwaSheetProps, "children"> & {
-  eyebrow: string;
+type PwaSheetStoryArgs = Omit<PwaSheetProps, "children" | "title" | "closeLabel"> & {
   title: string;
   description: string;
   sections?: string[];
@@ -67,66 +65,30 @@ function hasReducedMotionRule(componentName: string): boolean {
   });
 }
 
-function SheetBody({
-  eyebrow,
-  title,
-  description,
-  sections = DEFAULT_SHEET_SECTIONS,
-  onClose,
-}: Pick<PwaSheetStoryArgs, "eyebrow" | "title" | "description" | "sections" | "onClose">) {
+function SheetSections({ sections = DEFAULT_SHEET_SECTIONS }: { sections?: string[] }) {
   return (
-    <>
-      <header className="border-b border-stroke-soft-200 px-5 pb-4 pt-2">
-        <p className="type-label-sm font-semibold uppercase text-text-soft-400">{eyebrow}</p>
-        <div className="mt-1 flex items-start justify-between gap-3">
-          <div>
-            <h2 className="type-title-md text-text-strong-950">{title}</h2>
-            <p className="mt-1 type-label-sm text-text-sub-600">{description}</p>
-          </div>
-          <button
-            type="button"
-            data-testid="pwa-sheet-close"
-            onClick={onClose}
-            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-bg-soft-200 text-text-sub-600 transition-colors hover:bg-bg-sub-300 hover:text-text-strong-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-base"
-            aria-label="Close sheet"
-          >
-            <RiCloseLine className="h-5 w-5" aria-hidden />
-          </button>
+    <div className="flex flex-col gap-3">
+      {sections.map((label) => (
+        <div
+          key={label}
+          className="rounded-[var(--radius-lg)] border border-stroke-soft-200 bg-bg-weak-50 p-4"
+        >
+          <p className="type-label font-medium text-text-strong-950">{label}</p>
+          <p className="mt-1 type-label-sm text-text-sub-600">
+            Review this section without leaving the active field workflow.
+          </p>
         </div>
-      </header>
-      <div
-        data-testid="pwa-sheet-body"
-        data-scroll-edge="bottom"
-        className="flex flex-1 flex-col gap-3 overflow-y-auto px-5 py-4"
-      >
-        {sections.map((label) => (
-          <div
-            key={label}
-            className="rounded-[var(--radius-lg)] border border-stroke-soft-200 bg-bg-weak-50 p-4"
-          >
-            <p className="type-label font-medium text-text-strong-950">{label}</p>
-            <p className="mt-1 type-label-sm text-text-sub-600">
-              Review this section without leaving the active field workflow.
-            </p>
-          </div>
-        ))}
-      </div>
-    </>
+      ))}
+    </div>
   );
 }
 
 /**
- * Consumer-owned chrome: the fixture composes its own header inside the sheet,
- * so the story's `title` / `description` feed `SheetBody`, never the sheet's
- * shared header (the `SharedHeader` story covers that mode).
+ * The sheet's own chrome: `title` turns on the shared header and its scrollable
+ * body, so the fixture's sections scroll where every product sheet's content
+ * does (the `SharedHeader` story covers a confirm sheet in the same mode).
  */
-function PwaSheetFixture({
-  eyebrow,
-  title,
-  description,
-  sections,
-  ...sheetProps
-}: PwaSheetStoryArgs) {
+function PwaSheetFixture({ title, description, sections, ...sheetProps }: PwaSheetStoryArgs) {
   return (
     <div className="min-h-[720px] bg-bg-white-0 text-text-strong-950">
       <div className="mx-auto flex min-h-[720px] max-w-[430px] items-center justify-center px-6 text-center">
@@ -134,17 +96,24 @@ function PwaSheetFixture({
           The sheet is fixed to the viewport bottom, matching the installed PWA runtime.
         </p>
       </div>
-      <PwaSheet {...sheetProps} actions={{ primary: { label: "Keep Editing" } }}>
-        <SheetBody
-          eyebrow={eyebrow}
-          title={title}
-          description={description}
-          sections={sections}
-          onClose={sheetProps.onClose}
-        />
+      <PwaSheet
+        {...sheetProps}
+        title={title}
+        description={description}
+        closeLabel="Close sheet"
+        actions={{ primary: { label: "Keep Editing" } }}
+      >
+        <SheetSections sections={sections} />
       </PwaSheet>
     </div>
   );
+}
+
+/** The shared scrollable body PwaSheet renders under its header. */
+function sheetBody(surface: HTMLElement): HTMLElement {
+  const body = surface.querySelector<HTMLElement>('[data-component="PwaSheet"][data-slot="body"]');
+  if (!body) throw new Error("PwaSheet body not found");
+  return body;
 }
 
 const meta = {
@@ -164,8 +133,6 @@ const meta = {
   args: {
     open: true,
     onClose: fn(),
-    ariaLabel: "Work draft sheet",
-    eyebrow: "Draft work",
     title: "Finish documenting this work",
     description: "Use this bottom sheet for focused PWA tasks without changing route context.",
     showDragHandle: true,
@@ -182,7 +149,6 @@ const meta = {
     },
     showDragHandle: { control: "boolean" },
     dragToDismiss: { control: "boolean" },
-    ariaLabel: { control: "text" },
     panelClassName: { control: false },
     panelStyle: { control: false },
     overlayClassName: { control: false },
@@ -197,7 +163,7 @@ type Story = StoryObj<typeof meta>;
 export const Default: Story = {
   play: async ({ args }) => {
     const canvas = within(document.body);
-    const dialog = canvas.getByRole("dialog", { name: "Work draft sheet" });
+    const dialog = canvas.getByRole("dialog", { name: args.title });
     const surface = canvas.getByTestId("pwa-sheet");
     const scrim = document.body.querySelector<HTMLElement>(
       '[data-component="PwaSheet"][data-slot="scrim"]'
@@ -272,7 +238,7 @@ export const LongContentGeometry: Story = {
       await expect(rect.right).toBeLessThanOrEqual(window.innerWidth + VIEWPORT_EDGE_TOLERANCE_PX);
     });
 
-    const body = canvas.getByTestId("pwa-sheet-body");
+    const body = sheetBody(surface);
     await expect(body.scrollHeight).toBeGreaterThan(body.clientHeight);
     await expect(body.scrollWidth).toBeLessThanOrEqual(
       body.clientWidth + VIEWPORT_EDGE_TOLERANCE_PX
@@ -310,9 +276,9 @@ export const WithoutDragDismiss: Story = {
     title: "Review sync settings",
     description: "Use this variant when accidental drag dismissal would interrupt a critical flow.",
   },
-  play: async () => {
+  play: async ({ args }) => {
     const canvas = within(document.body);
-    await expect(canvas.getByRole("dialog", { name: "Work draft sheet" })).toBeVisible();
+    await expect(canvas.getByRole("dialog", { name: args.title })).toBeVisible();
     expect(canvas.queryByTestId("pwa-sheet-drag-handle")).not.toBeInTheDocument();
   },
 };
@@ -438,7 +404,7 @@ function DismissibleSheet({ onClose }: Pick<PwaSheetProps, "onClose">) {
           Open Sheet
         </Button>
       </div>
-      <p className="bg-primary-base p-6 text-center type-label-sm text-static-white">
+      <p className="bg-bg-soft-200 p-6 text-center type-label-sm text-text-strong-950">
         Page content at the bottom edge of the viewport. It never shows under the open sheet.
       </p>
       <PwaSheet

@@ -7,6 +7,11 @@ import type {
   WorkLinkChoice,
 } from "../../modules/commitment-pooling/work-link-intent";
 import { getJsonByHash } from "../../modules/data/ipfs/resolve";
+import { heldCopyKey, holdsCopy } from "../../modules/commitment-pooling/display-groups";
+import {
+  type CommitmentMetadataV1,
+  parseCommitmentMetadata,
+} from "../../modules/commitment-pooling/metadata";
 import type { Address } from "../../types/domain";
 import { canLinkWork, selectCommitmentActKind } from "../../modules/commitment-pooling/acts";
 import { selectCommitmentSeat } from "../../modules/commitment-pooling/selectors";
@@ -55,6 +60,21 @@ export function workablePromiseOf(
     (sum, row) => sum + Math.min(row.approvedCount, row.requiredCount),
     0
   );
+  // Work already put toward each requirement, linked or approved, up to what that one asks:
+  // two works on one action never cover another action's count.
+  const linked = new Map<number, number>();
+  for (const row of detail.workAttributions) {
+    if (row.linked) linked.set(row.requirementIndex, (linked.get(row.requirementIndex) ?? 0) + 1);
+  }
+  const covered = detail.requirements.reduce(
+    (sum, row) =>
+      sum +
+      Math.min(
+        row.requiredCount,
+        Math.max(row.approvedCount, linked.get(row.requirementIndex) ?? 0)
+      ),
+    0
+  );
   return {
     commitmentId: commitment.commitmentId,
     title: input.title,
@@ -64,6 +84,9 @@ export function workablePromiseOf(
     targetUnits: commitment.targetUnits,
     unitLabel: commitment.unitLabel ?? null,
     progress: required > 0 ? { approved, required } : null,
+    approvedUnits: commitment.approvedUnits,
+    acceptanceAt: commitment.acceptanceAt ?? null,
+    coveredWorks: covered,
     takesEvidence,
     choices: linkable
       ? detail.requirements.map(
@@ -75,26 +98,62 @@ export function workablePromiseOf(
             commitmentTitle: input.title,
             requirementLabel: String(requirement.requirementIndex + 1),
             approvedCount: requirement.approvedCount,
+            linkedCount: linked.get(requirement.requirementIndex) ?? 0,
             requiredCount: requirement.requiredCount,
             dueDate: commitment.dueDate,
             direction: commitment.direction,
             returnTo,
+            targetUnits: commitment.targetUnits,
+            unitLabel: commitment.unitLabel ?? null,
           })
         )
       : [],
   };
 }
 
-async function titleFor(metadataCID: string | null | undefined, commitmentId: bigint) {
-  if (!metadataCID) return `Commitment ${commitmentId}`;
+/** A promise's title as the list has always read it, and its words as the app parses them. */
+async function wordsFor(
+  metadataCID: string | null | undefined,
+  commitmentId: bigint
+): Promise<{ title: string; metadata: CommitmentMetadataV1 | null }> {
+  const untitled = `Commitment ${commitmentId}`;
+  if (!metadataCID) return { title: untitled, metadata: null };
   try {
-    const metadata = await getJsonByHash<Record<string, unknown>>(metadataCID);
-    return typeof metadata.title === "string" && metadata.title.trim()
-      ? metadata.title.trim()
-      : `Commitment ${commitmentId}`;
+    const raw = await getJsonByHash<Record<string, unknown>>(metadataCID);
+    const title = typeof raw.title === "string" && raw.title.trim() ? raw.title.trim() : untitled;
+    return { title, metadata: parseCommitmentMetadata(raw) };
   } catch {
-    return `Commitment ${commitmentId}`;
+    return { title: untitled, metadata: null };
   }
+}
+
+/**
+ * What a promise shares with the account's other copies of its request (DL-221), when it is a
+ * request the account took up and leads: the detail keeps its requirements apart from the record,
+ * so the record gets them back as the list has them.
+ */
+function copyKeyOf(
+  detail: CommitmentDetail,
+  account: Address,
+  metadata: CommitmentMetadataV1 | null
+): string | null {
+  const seat = selectCommitmentSeat({
+    commitment: detail.commitment,
+    contributors: detail.contributors.filter((row) => row.active).map((row) => row.contributor),
+    viewer: account,
+  });
+  if (!holdsCopy({ seat, direction: detail.commitment.direction })) return null;
+  const cid = detail.commitment.metadataCID?.trim();
+  return heldCopyKey(
+    {
+      ...detail.commitment,
+      requirements: detail.requirements.map(({ actionUID, requiredCount }) => ({
+        actionUID,
+        requiredCount,
+      })),
+    },
+    cid && metadata ? new Map([[cid, metadata]]) : new Map()
+  );
 }
 
 interface WorkablePromisesInput {
@@ -138,13 +197,14 @@ function workablePromisesQuery(input: WorkablePromisesInput) {
             title: "",
           });
           if (!preview) return null;
-          const title = await titleFor(
+          const { title, metadata } = await wordsFor(
             detail.commitment.metadataCID,
             detail.commitment.commitmentId
           );
           return {
             ...preview,
             title,
+            copyKey: copyKeyOf(detail, account, metadata),
             choices: preview.choices.map((choice) => ({ ...choice, commitmentTitle: title })),
           };
         })

@@ -5,6 +5,7 @@ import { Button } from "@green-goods/shared/components/Button";
 import { formatUnits } from "viem";
 
 import { Splash } from "@/components/Layout";
+import { CodeScreen, OtherWaysScreen } from "./CodeSignInScreens";
 import { APP_ROUTES } from "@/config/pwaRouting";
 
 export function Login() {
@@ -24,7 +25,9 @@ export function Login() {
     reconcilePilotProof,
     keepOriginalAccount,
     browserGuidanceAction,
+    codeSignIn,
     continueWithUsername,
+    createNamedAccount,
     goTo,
     intl,
     isNestedRoute,
@@ -33,9 +36,11 @@ export function Login() {
     loadingState,
     loginError,
     loginWithPasskey,
+    olderPasskeyAction,
     passkeyServerEnabled,
     personalizedLabel,
     redirectTo,
+    savedAccountName,
     screen,
     setUsername,
     username,
@@ -49,6 +54,7 @@ export function Login() {
   } = auth;
   const goToEntry = () => goTo("entry");
   const goToUsername = () => goTo("username");
+  const goToOtherWays = () => goTo("otherWays");
 
   if (isNestedRoute) return <Outlet />;
   // The pre-React PWA surface stays mounted until auth restoration resolves.
@@ -190,6 +196,72 @@ export function Login() {
     </Helmet>
   );
 
+  const codeScreenProps = {
+    helmet,
+    intl,
+    codeSignIn,
+    goTo,
+    walletLogin,
+    loginError,
+    isAuthenticating,
+    backTertiaryAction,
+  };
+
+  // A missing name could be a typo. Create only after the person confirms the typed name.
+  if (screen === "confirmNewAccount") {
+    const name = username.trim();
+    return (
+      <>
+        {helmet}
+        <Splash
+          login={createNamedAccount}
+          isLoggingIn={isAuthenticating}
+          loadingState={loadingState ?? undefined}
+          message={loadingMessage}
+          buttonLabel={intl.formatMessage({
+            id: "app.login.newAccount.create",
+            defaultMessage: "Create New Account",
+          })}
+          errorMessage={!isAuthenticating ? loginError : null}
+          focusInfo
+          infoMessage={
+            savedAccountName
+              ? intl.formatMessage(
+                  {
+                    id: "app.login.newAccount.infoSaved",
+                    defaultMessage:
+                      "No account is named {name}. This phone has the account {saved}. Create a new account?",
+                  },
+                  { name, saved: savedAccountName }
+                )
+              : intl.formatMessage(
+                  hasExistingAccount
+                    ? {
+                        id: "app.login.newAccount.info",
+                        defaultMessage:
+                          "No account is named {name}. Another account is saved on this phone. Create a new account?",
+                      }
+                    : {
+                        id: "app.login.newAccount.noPasskey",
+                        defaultMessage:
+                          "No passkey is registered for {name}. Create an account with this name?",
+                      },
+                  { name }
+                )
+          }
+          tertiaryAction={{ ...backTertiaryAction, onClick: goToUsername }}
+        />
+      </>
+    );
+  }
+
+  if (screen === "otherWays" && codeSignIn.enabled) {
+    return <OtherWaysScreen {...codeScreenProps} />;
+  }
+  if (screen === "code" && codeSignIn.enabled) {
+    return <CodeScreen {...codeScreenProps} />;
+  }
+
   if (screen === "username") {
     return (
       <>
@@ -233,7 +305,8 @@ export function Login() {
                     "Keeps same-device sign-in. May need re-enrollment if browser storage is cleared.",
                 }
           )}
-          tertiaryAction={backTertiaryAction}
+          tertiaryAction={olderPasskeyAction ?? backTertiaryAction}
+          secondaryTertiaryAction={olderPasskeyAction ? backTertiaryAction : undefined}
         />
       </>
     );
@@ -289,37 +362,49 @@ export function Login() {
                 )
               : undefined
         }
-        secondaryAction={{
-          label: auth.walletReleaseStalled
-            ? intl.formatMessage({
-                id: "app.login.walletReload",
-                defaultMessage: "Reload to retry wallet",
-              })
-            : intl.formatMessage({
-                id: "app.login.button.connectWallet",
-                defaultMessage: "Sign in with a Wallet",
-              }),
-          onSelect: walletLogin,
-        }}
-        tertiaryAction={
-          browserGuidanceAction ||
-          (originalAccountAddress
+        secondaryAction={
+          // With email sign-in on, the wallet moves one screen in, beside email.
+          codeSignIn.enabled && !auth.walletReleaseStalled
             ? {
                 label: intl.formatMessage({
-                  id: "app.login.pilot.loginOriginal",
-                  defaultMessage: "Use Original Account",
+                  id: "app.login.button.otherWays",
+                  defaultMessage: "Other Ways to Sign In",
                 }),
-                onClick: loginWithOriginalAccount,
+                onSelect: goToOtherWays,
               }
-            : passkeyServerEnabled && hasExistingAccount
+            : {
+                label: auth.walletReleaseStalled
+                  ? intl.formatMessage({
+                      id: "app.login.walletReload",
+                      defaultMessage: "Reload to retry wallet",
+                    })
+                  : intl.formatMessage({
+                      id: "app.login.button.connectWallet",
+                      defaultMessage: "Sign in with a Wallet",
+                    }),
+                onSelect: walletLogin,
+              }
+        }
+        tertiaryAction={
+          olderPasskeyAction ??
+          (browserGuidanceAction ||
+            (originalAccountAddress
               ? {
                   label: intl.formatMessage({
-                    id: "app.login.button.useDifferentUsername",
-                    defaultMessage: "Use Different Username",
+                    id: "app.login.pilot.loginOriginal",
+                    defaultMessage: "Use Original Account",
                   }),
-                  onClick: goToUsername,
+                  onClick: loginWithOriginalAccount,
                 }
-              : undefined)
+              : passkeyServerEnabled && hasExistingAccount
+                ? {
+                    label: intl.formatMessage({
+                      id: "app.login.button.useDifferentUsername",
+                      defaultMessage: "Use Different Username",
+                    }),
+                    onClick: goToUsername,
+                  }
+                : undefined))
         }
       />
     </>

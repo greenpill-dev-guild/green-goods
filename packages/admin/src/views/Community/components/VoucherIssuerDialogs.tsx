@@ -371,7 +371,7 @@ export function VoucherIssuerDialog({
       title={title}
       target={pool ? `${asset?.name} · ${pool.name}` : draft?.terms.token.name}
       description={description}
-      size="lg"
+      size="medium"
       tone="community"
       actions={actions}
     >

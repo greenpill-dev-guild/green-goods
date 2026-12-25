@@ -114,6 +114,11 @@ const CANONICAL_ACTION_COPY: Record<string, CanonicalActionCopy> = {
     titleId: "app.admin.actions.create.templateWasteTransfer",
     descriptionId: "app.admin.actions.create.templateWasteTransferDescription",
   },
+  "waste.bucket_dropoff": {
+    sourceTitle: "Food Scrap Drop-Off",
+    titleId: "app.admin.actions.create.templateWasteBucketDropoff",
+    descriptionId: "app.admin.actions.create.templateWasteBucketDropoffDescription",
+  },
   "waste.upcycle_batch": {
     sourceTitle: "Compost/Upcycle Batch",
     titleId: "app.admin.actions.create.templateWasteUpcycle",

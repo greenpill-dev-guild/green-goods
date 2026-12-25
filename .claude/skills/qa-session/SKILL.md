@@ -80,8 +80,10 @@ Run before the user starts walking. Print the checklist results compactly; stop 
    cross-check that the listener really serves THIS repo root.
    **Never `EnterWorktree` during a session**; fixes land in this checkout.
 2. **Stack.** `bun run dev -- prod` (docs, admin, client, storybook against real Arbitrum, hosted
-   indexer, production agent) if not already up. `bun run dev -- prod-mirror` when the session needs a local
-   indexer. Health: `bun run dev:health -- --profile prod`.
+   indexer, production agent) if not already up. It refuses to start unless the shell sets
+   `VITE_ENVIO_INDEXER_URL` to the hosted indexer URL; the root `.env` is not read for it. Use
+   `bun run dev -- prod-mirror` when the session needs a local indexer. Check health with the mode
+   the session runs: `bun run dev:health -- prod` or `bun run dev:health -- prod-mirror`.
 3. **Warm-up and profile state.** Load every in-scope surface once BEFORE dictation begins. Also
    record the QA profile's stored preferences that change rendering — most importantly
    `localStorage["gg-language"]`, which overrides browser locale: a Portuguese UI on an English
@@ -100,9 +102,10 @@ Run before the user starts walking. Print the checklist results compactly; stop 
    passes** — verified 2026-08-28 to render real garden data (work queues, submissions, media).
    `?mockAuth=steward` currently resolves to an address with **no garden assignment in the
    production indexer** and lands on the "no garden access" empty state, so it proves the gate,
-   not the journey. Mock auth changes the app's role context but does not disable transaction
-   hooks. Disconnect any wallet session before a mock-auth pass; cancel an unexpected wallet
-   prompt and treat the setup as invalid. Both roles are **loopback-only**: use them solely on
+   not the journey. Mock auth changes the app's role context and gives wagmi no wallet connector,
+   so writes, sends and signatures fail before they reach a wallet. Still disconnect any wallet
+   session before a mock-auth pass; a wallet prompt during one means the setup is invalid: cancel
+   it and report it. Both roles are **loopback-only**: use them solely on
    `localhost`/`127.0.0.1` sessions, never over `dev:tunnel` or any non-loopback URL
    (a tunneled dev server would hand production-backed steward views to anyone with the link) —
    those checks go through authenticated Brave instead. The mock role persists in **per-tab**
@@ -222,9 +225,11 @@ Per accepted fix (or batched in a fix window):
    scope lock, Linear templates, and Sheet Defects flow run unchanged. If the user is out of
    time, the handoff command is the named next step in the receipt.
 3. **Pull results, then report.** Run `bun run qa pull --slug <slug> --run <run id from the
-   header>` (`latest-closed` if the run was rolled over after the walk), and when the walk was a
-   re-QA also `bun run qa pull --slug <slug> --run <previous run id> --out
-   tmp/qa-session/<slug>/previous`, then `bun run qa report --slug <slug> --window <walk
+   header>` whether the run is open or closed. If the header lacks an ID, inspect the walk's
+   environment and confirm the run before pulling. Use `latest-closed:<environment>` only when
+   it selects that run. For re-QA, pull the earlier closed run in the same environment with
+   `bun run qa pull --slug <slug> --run <previous run id> --out tmp/qa-session/<slug>/previous`,
+   then run `bun run qa report --slug <slug> --window <walk
    start>..<walk end>` (add `--previous tmp/qa-session/<slug>/previous/qa-state.json` for the
    run-versus-run delta) — the UTC times the walk
    actually began and ended, noted at pre-flight and at close (an OBS span would drop pass-only

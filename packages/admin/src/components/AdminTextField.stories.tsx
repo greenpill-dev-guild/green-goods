@@ -14,7 +14,7 @@ const meta: Meta<typeof AdminTextField> = {
     docs: {
       description: {
         component:
-          "The Hub's text field, in the installed app's anatomy (F3): the label above, an outlined box at the Hub's 8px corner on the responsive tier (44px with 16px text on touch widths, 40px with 14px from 640px), icon slots, and the message line under it, which reserves two lines for a hint, an error or a character count.",
+          "The Hub's text field, in the installed app's anatomy (F3): the label above, an outlined box at the Hub's 8px corner on the responsive tier (44px with 16px text on touch widths, 40px with 14px from 640px), icon slots, and one 16px message line reserved only when the field has a hint, a counter, or can show an error (DL-216).",
       },
     },
   },
@@ -186,12 +186,11 @@ const LONG_MESSAGE =
   "Shorten this to the length the contract accepts: accented letters count as two, and some symbols count as more, so a name that looks short can still be too long to save.";
 
 /**
- * The line under a field is reserved, so a message arriving moves nothing below it
- * (D10). Checked in browser mode, where real layout applies: a text field, a text
- * area and a select are each the same height with no message, a helper, a one-line
- * error, and (for the text field) a counter. Heights are compared with each other,
- * never with a number, so the check reads the same at any text size or font. A
- * message longer than the reserve grows the line rather than scrolling inside it.
+ * Hub field message line (DL-216): reserves one 16px line only when the field
+ * has a hint, a counter, or can show an error (required or validated); the
+ * error replaces the hint so nothing below moves. A plain optional field with
+ * none of these reserves no space and stays shorter. A message longer than one
+ * line wraps and grows without scrolling inside.
  */
 export const MessageHoldsTheLine: Story = {
   tags: ["storybook-ci"],
@@ -199,12 +198,17 @@ export const MessageHoldsTheLine: Story = {
     // items-start: a grid row would otherwise stretch a field to its tallest neighbour.
     <div className="grid max-w-3xl items-start gap-5 sm:grid-cols-3">
       <AdminTextField label="Name, no message" />
+      <AdminTextField label="Name, required" required />
       <AdminTextField label="Name, helper" helperText="Shown on the garden's page." />
       <AdminTextField label="Name, error" error="Enter a name." />
       <AdminTextArea label="Reason, no message" />
+      <AdminTextArea label="Reason, required" required />
       <AdminTextArea label="Reason, helper" helperText="Members read this." />
       <AdminTextArea label="Reason, error" error="Give a reason." />
       <AdminSelect label="Role, no message" defaultValue="gardener">
+        {ROLE_OPTIONS}
+      </AdminSelect>
+      <AdminSelect label="Role, required" defaultValue="gardener" required>
         {ROLE_OPTIONS}
       </AdminSelect>
       <AdminSelect label="Role, helper" defaultValue="gardener" helperText="Sets what they can do.">
@@ -233,17 +237,20 @@ export const MessageHoldsTheLine: Story = {
 
     for (const [role, field, states] of cases) {
       const plain = heightOf(role, `${field}, no message`);
+      const reserved = heightOf(role, `${field}, required`);
+      // Plain optional fields reserve no message line, so they stay shorter.
+      await expect(plain).toBeLessThan(reserved);
       for (const state of states) {
-        await expect(Math.abs(heightOf(role, `${field}, ${state}`) - plain)).toBeLessThan(0.5);
+        await expect(Math.abs(heightOf(role, `${field}, ${state}`) - reserved)).toBeLessThan(0.5);
       }
     }
 
-    // Past the reserve the line grows, and never scrolls what it holds.
+    // Past the single-line reserve the line grows, and never scrolls what it holds.
     const longLine = fieldOf("textbox", "Name, long error").querySelector<HTMLElement>(
       '[data-region="supporting-line"]'
     );
     await expect(heightOf("textbox", "Name, long error")).toBeGreaterThan(
-      heightOf("textbox", "Name, no message")
+      heightOf("textbox", "Name, required")
     );
     await expect(longLine?.scrollHeight).toBe(longLine?.clientHeight);
   },

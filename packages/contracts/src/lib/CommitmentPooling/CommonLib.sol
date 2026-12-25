@@ -36,7 +36,21 @@ library CommitmentPoolingCommonLib {
     uint256 internal constant MAX_REQUIREMENTS = 40;
     uint256 internal constant MAX_EVIDENCE_CONTRIBUTORS_PER_ATTACHMENT = 40;
     uint256 internal constant MAX_CONTRIBUTORS_PER_COMMITMENT = 40;
-    uint256 internal constant MAX_LINKED_WORKS_PER_COMMITMENT = 40;
+    /// @dev Raised from 40 to 500 for 2.1.0 (PRD-1608) so a goal like 120 waste pickups fits one
+    ///      commitment. It bounds both the total `requiredCount` at creation and the active links.
+    ///      The bound protects `CommitmentPoolingCreditLib.assertWorkDecisionsFresh`, the only
+    ///      state-changing loop over a commitment's full list that every commitment passes: when the
+    ///      commitment freezes for confirmation (marked ready, by hand or automatically) and on the
+    ///      dispute-resolution confirm path, it makes one resolver read and one storage read per
+    ///      linked Work, a few million gas at worst on Arbitrum at 500 (`LinkedWorkFreeze500Test`
+    ///      measured 4.85M gas cold on 7 Dec 2026, under the 10M per-transaction ceiling those cases
+    ///      hold). `syncWorkDecisions` checks only the decisions it is given.
+    ///      Unlinking scans the list once to swap-and-pop, and `getLinkedWorkUIDs` returns it whole;
+    ///      both stay linear in the same bound.
+    uint256 internal constant MAX_LINKED_WORKS_PER_COMMITMENT = 500;
+    /// @dev Decisions one `syncWorkDecisions` call may replay. Kept at the PRD-721 frozen 40 when
+    ///      the linked-works total moved, so a catch-up transaction keeps its benchmarked size.
+    uint256 internal constant MAX_WORK_DECISIONS_PER_SYNC = 40;
 
     /// @dev Every allocation and recognition vector is denominated in these basis points, and the
     ///      cycle-less preset is the immutable protocol policy for a commitment with no cycle.

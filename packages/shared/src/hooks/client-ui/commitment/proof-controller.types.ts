@@ -18,6 +18,7 @@ export type ProofComposerStatus =
   | "error"
   | "notYours"
   | "closed"
+  | "proofIn"
   | "restoringDraft"
   | "draftRestoreFailed"
   | "ready";
@@ -70,6 +71,8 @@ export interface ProofComposerController {
   /** Saves current edits; never reloads older durable files over this form. */
   retryDraftSave: () => void;
   landing: ProofLanding | null;
+  /** Proof has landed and the lead can choose Send for Confirmation on the promise. */
+  canSendForConfirmation: boolean;
   /**
    * D19: whether Review may offer "Send for confirmation too": the reader leads,
    * the promise is kept by proof, and the chain would take the send once this
@@ -89,10 +92,10 @@ export interface ProofComposerController {
   readiness: (beat: ProofBeat) => ProofReadiness;
   toggleCredit: (address: Address) => void;
   toggleRecording: () => void;
-  /** `overLimit`: the pick would take the proof past its document or size limit, so none of it was added. */
+  /** `droppedCount`: files left out because they would take the proof past its document or size limit; the rest were added. */
   pick: (
     files: FileList | File[] | null
-  ) => Promise<{ rejectedCount: number; overLimit?: boolean }>;
+  ) => Promise<{ rejectedCount: number; droppedCount?: number }>;
   removeMedia: (index: number) => void;
   removeAudio: (index: number) => void;
   submit: () => Promise<boolean>;

@@ -77,16 +77,31 @@ async function latestEas(
     attester: { equals: easStoredAddress(account) },
     revoked: { equals: false },
   };
-  const query = `query MemberContributions($works: AttestationWhereInput!, $reviews: AttestationWhereInput!, $skip: Int!) {
-    works: attestations(where: $works, orderBy: [{ timeCreated: desc }, { id: asc }], take: 1) { id attester recipient timeCreated decodedDataJson schemaId revoked }
-    reviews: attestations(where: $reviews, orderBy: [{ timeCreated: desc }, { id: asc }], take: 50, skip: $skip) { id attester recipient timeCreated decodedDataJson schemaId revoked }
+  const submissionFilter = { ...filter, schemaId: { equals: config.WORK.uid } };
+  const excludedWorkUIDs = [...excluded];
+  const fields = "id attester recipient timeCreated decodedDataJson schemaId revoked";
+  const query = `query MemberContributions(
+    $works: AttestationWhereInput!, $hiddenWorks: AttestationWhereInput!,
+    $readHiddenWorks: Boolean!, $reviews: AttestationWhereInput!, $skip: Int!
+  ) {
+    works: attestations(where: $works, orderBy: [{ timeCreated: desc }, { id: asc }], take: 1) { ${fields} }
+    hiddenWorks: attestations(where: $hiddenWorks, orderBy: [{ timeCreated: desc }, { id: asc }], take: 1)
+      @include(if: $readHiddenWorks) { ${fields} }
+    reviews: attestations(where: $reviews, orderBy: [{ timeCreated: desc }, { id: asc }], take: 50, skip: $skip) { ${fields} }
   }`;
   let latest = 0;
   for (let page = 0; page < MAX_PAGES; page++) {
-    const result = await reader.query<{ works?: unknown[]; reviews?: unknown[] }>(
+    const readHiddenWorks = page === 0 && excludedWorkUIDs.length > 0;
+    const result = await reader.query<{
+      works?: unknown[];
+      hiddenWorks?: unknown[];
+      reviews?: unknown[];
+    }>(
       query,
       {
-        works: { ...filter, schemaId: { equals: config.WORK.uid }, id: { notIn: [...excluded] } },
+        works: { ...submissionFilter, id: { notIn: excludedWorkUIDs } },
+        hiddenWorks: { ...submissionFilter, id: { in: readHiddenWorks ? excludedWorkUIDs : [] } },
+        readHiddenWorks,
         reviews: { ...filter, schemaId: { equals: config.WORK_APPROVAL.uid } },
         skip: page * PAGE_SIZE,
       },
@@ -113,10 +128,21 @@ async function latestEas(
         throw new Error("Contribution attestation outside scope");
       return { row, at: timestamp(row.timeCreated) };
     };
-    if (page === 0 && result.data.works[0]) {
-      const { row, at } = parse(result.data.works[0], config.WORK.uid);
-      if (excluded.has(row.id.toLowerCase())) throw new Error("Excluded contribution returned");
-      latest = at;
+    if (page === 0) {
+      // Like Readiness, count a hidden-only member's work as sent. An existing visible
+      // submission still supplies the date, and reviews of hidden work stay excluded.
+      const hiddenOnly = readHiddenWorks && result.data.works.length === 0;
+      const submissions = hiddenOnly ? result.data.hiddenWorks : result.data.works;
+      if (!Array.isArray(submissions) || submissions.length > 1) {
+        throw new Error("Contribution submissions unavailable");
+      }
+      if (submissions.length === 1) {
+        const { row, at } = parse(submissions[0], config.WORK.uid);
+        if (excluded.has(row.id.toLowerCase()) !== hiddenOnly) {
+          throw new Error("Contribution submission outside visibility scope");
+        }
+        latest = at;
+      }
     }
     let previous = Infinity;
     for (const value of result.data.reviews) {
@@ -228,7 +254,10 @@ async function latestEvidence(
   throw new Error("Contribution evidence history is incomplete");
 }
 
-/** Public recorded acts only. An incomplete source cannot establish an empty or older result. */
+/**
+ * Recorded activity for Roles. A hidden submission supplies a date when no visible work was sent.
+ * An incomplete source cannot establish an empty or older result.
+ */
 export async function getGardenMemberContributions(
   scope: Scope,
   suppliedReaders?: Readers,

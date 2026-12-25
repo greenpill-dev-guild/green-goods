@@ -4,12 +4,14 @@ import type {
   ConfirmQueueEligibility,
   TxActPhase,
 } from "@green-goods/shared/hooks/admin-ui/pool/controller.types";
+import { cycleStanding } from "@green-goods/shared/commitment-pooling";
 import type { CycleMetadataNameResolution } from "@green-goods/shared/modules/commitment-pooling/cycle-metadata";
 import type { PoolConsoleStatus } from "@green-goods/shared/modules/commitment-pooling/pool-console";
 import type {
   CommitmentCycleRecord,
   CommitmentReadModel,
 } from "@green-goods/shared/modules/commitment-pooling/types-core";
+import { SEND_STAGE_WORDS } from "@green-goods/shared/modules/transactions/send-stage";
 
 type FormatMessage = (
   descriptor: { id: string; defaultMessage: string },
@@ -112,8 +114,16 @@ export function cycleName(
 export function cycleStateChip(
   cycle: CommitmentCycleRecord,
   poolPaused: boolean,
+  /** The chain's clock the pool's model was read on: an Open cycle past its end has ended. */
+  now: bigint,
   formatMessage: FormatMessage
 ): { label: string; variant: ChipVariant } {
+  if (cycleStanding(cycle, now) === "ended") {
+    return {
+      label: formatMessage({ id: "hub.garden.pool.cycle.state.ended", defaultMessage: "Ended" }),
+      variant: "warning",
+    };
+  }
   switch (cycle.state) {
     case "SEEDED":
       return {
@@ -192,7 +202,7 @@ export function commitmentStateChip(
       return {
         label: formatMessage({
           id: "hub.garden.pool.row.state.requested",
-          defaultMessage: "Asked",
+          defaultMessage: "Requested",
         }),
         variant: "info",
       };
@@ -267,7 +277,7 @@ export function directionLabel(
   formatMessage: FormatMessage
 ): string {
   return direction === "REQUEST"
-    ? formatMessage({ id: "hub.garden.pool.row.request", defaultMessage: "Ask" })
+    ? formatMessage({ id: "hub.garden.pool.row.request", defaultMessage: "Request" })
     : formatMessage({ id: "hub.garden.pool.row.offer", defaultMessage: "Offer" });
 }
 
@@ -407,19 +417,26 @@ export function confirmEligibilityChip(
 
 /**
  * What a creation still on this device says in its row's one pill (DL-110): an act in
- * flight first, then the shared queue states where one fits ("Not sent" while it waits
- * here, "Didn't send" once a send failed), and the pool's own words for a retained reward
- * and a wait for membership.
+ * flight first, then the shared queue states where one fits ("Confirming" while a send on
+ * record may still land, "Not sent" while it waits here, "Didn't send" once a send failed),
+ * and the pool's own words for a retained reward and a wait for membership.
  */
 export function queuedCreationPill(
   row: Pick<
     PendingCommitmentCreation,
-    "settlementDeferred" | "failed" | "waitingForMembership" | "waitingForSettlementAccount"
+    | "settlementDeferred"
+    | "hasRecordedSend"
+    | "failed"
+    | "waitingForMembership"
+    | "waitingForSettlementAccount"
   >,
   phase: TxActPhase["status"],
   formatMessage: FormatMessage
 ): { pending?: CommitmentRowPending; status?: { label: string; tone: ChipVariant } } {
-  if (phase === "signing" || phase === "confirming") return { pending: "confirming" };
+  if (phase === "signing") {
+    return { status: { label: formatMessage(SEND_STAGE_WORDS.wallet.label), tone: "info" } };
+  }
+  if (phase === "confirming") return { pending: "confirming" };
   if (phase === "confirmed") {
     return {
       status: {
@@ -443,6 +460,7 @@ export function queuedCreationPill(
       },
     };
   }
+  if (row.hasRecordedSend) return { pending: "confirming" };
   if (row.failed) return { pending: "sendFailed" };
   if (row.waitingForMembership) {
     return {

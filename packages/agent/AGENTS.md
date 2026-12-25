@@ -27,8 +27,8 @@ routes them through handlers, and coordinates service dependencies.
 
 - Response-shape changes ripple quickly through platform adapters and tests; run both tests and
   typecheck when editing handlers, adapters, or service contracts.
-- Coverage is currently permissive, so correctness depends more on targeted tests than on the
-  threshold number alone.
+- Coverage floors sit two points under measured coverage, so a broad drop fails CI, but they are
+  still low: correctness depends on targeted tests more than on the threshold numbers.
 - Words a person reads (bot replies, reporting copy, the Telegram menu, the browser review labels)
   sit in the blocks `scripts/chat-copy.mjs` lists. Add a new copy table to that list so the copy
   tests and the em dash check read it.

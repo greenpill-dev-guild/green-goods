@@ -23,6 +23,12 @@ vi.mock("../../../modules/data/eas", () => ({
 
 vi.mock("../../../config/default-chain", () => ({ DEFAULT_CHAIN_ID: 11155111 }));
 
+// The reader names its chain and the signal it stops on, so a test can see both reach the read.
+vi.mock("../../../modules/data/graphql-client", () => ({
+  createEasClient: (chainId: number) => ({ chainId }),
+  cancellableReader: (reader: object, signal?: AbortSignal) => ({ ...reader, signal }),
+}));
+
 const mockUseQuery = vi.fn();
 vi.mock("@tanstack/react-query", () => ({
   useQuery: (options: any) => mockUseQuery(options),
@@ -94,7 +100,7 @@ describe("useGardenAssessments", () => {
     useGardenAssessments(undefined);
 
     const options = mockUseQuery.mock.calls[0][0];
-    const result = await options.queryFn();
+    const result = await options.queryFn({ signal: new AbortController().signal });
     expect(result).toEqual([]);
   });
 
@@ -103,9 +109,16 @@ describe("useGardenAssessments", () => {
     useGardenAssessments(GARDEN_ADDRESS);
 
     const options = mockUseQuery.mock.calls[0][0];
-    await options.queryFn();
+    const { signal } = new AbortController();
+    await options.queryFn({ signal });
 
-    expect(mockGetGardenAssessments).toHaveBeenCalledExactlyOnceWith(GARDEN_ADDRESS, 11155111);
+    // A read whose page closed stops instead of running out its timeout (PRD-594).
+    expect(mockGetGardenAssessments).toHaveBeenCalledExactlyOnceWith(
+      GARDEN_ADDRESS,
+      11155111,
+      undefined,
+      { chainId: 11155111, signal }
+    );
   });
 
   it("uses correct staleTime and refetchInterval", () => {
@@ -141,9 +154,14 @@ describe("useGardenAssessments", () => {
     useGardenAssessments(GARDEN_ADDRESS, 42161);
 
     const options = mockUseQuery.mock.calls[0][0];
-    await options.queryFn();
+    await options.queryFn({ signal: new AbortController().signal });
 
-    expect(mockGetGardenAssessments).toHaveBeenCalledExactlyOnceWith(GARDEN_ADDRESS, 42161);
+    expect(mockGetGardenAssessments).toHaveBeenCalledExactlyOnceWith(
+      GARDEN_ADDRESS,
+      42161,
+      undefined,
+      expect.objectContaining({ chainId: 42161 })
+    );
   });
 
   it("defaults to DEFAULT_CHAIN_ID when chainId is not provided", () => {

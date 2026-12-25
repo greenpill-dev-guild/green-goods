@@ -14,7 +14,6 @@ const presets = {
   passkey: { env: testServers, args: ['test', '--project=passkey-mock'] },
   explore: { env: testServers, args: ['test', '--project=work-exploration'] },
   'pwa-preview': { env: { ...testServers, CI: 'true', PLAYWRIGHT_PWA_PREVIEW: 'true' }, args: ['test', '--project=pwa-preview'] },
-  testnet: { args: ['test', '--project=testnet'], env: { TESTNET: 'true' } },
 };
 
 // Playwright treats bare tokens as test-file filters and --grep values as regular expressions.
@@ -72,7 +71,7 @@ export function validatePlaywrightArgs(args, preset) {
 
 export function resolveE2e(argv) {
   const options = parseOptions(argv, { flags: ['--help', '-h'], values: ['--preset', '--seed'], passthrough: true });
-  if (options['--help'] || options['-h']) return { help: 'Usage: bun run browser e2e [--preset all|smoke|ui|fork|passkey|explore|pwa-preview|testnet] [--seed <1..4294967295> (explore only)] [-- <Playwright arguments>]\nDefault: all. all/smoke use isolated Playwright-owned test servers; ui/fork use caller-managed services; fork fixtures own Anvil.' };
+  if (options['--help'] || options['-h']) return { help: 'Usage: bun run browser e2e [--preset all|smoke|ui|fork|passkey|explore|pwa-preview] [--seed <1..4294967295> (explore only)] [-- <Playwright arguments>]\nDefault: all. all/smoke use isolated Playwright-owned test servers; ui/fork use caller-managed services; fork fixtures own Anvil.' };
   const preset = options['--preset'] || 'all';
   if (!Object.hasOwn(presets, preset)) throw new Error(`Unknown E2E preset: ${preset}`);
   const selection = presets[preset];

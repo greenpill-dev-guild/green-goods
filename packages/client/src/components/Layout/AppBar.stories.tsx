@@ -225,6 +225,15 @@ export const StateCatalog: Story = {
       </div>
     </div>
   ),
+  parameters: {
+    a11y: {
+      config: {
+        // A catalog: every app bar state sits side by side, so the same landmark repeats in a way
+        // one page never does.
+        rules: [{ id: "landmark-unique", enabled: false }],
+      },
+    },
+  },
 };
 
 export const Mobile: Story = {

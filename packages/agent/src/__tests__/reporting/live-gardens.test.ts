@@ -65,11 +65,13 @@ describe("live garden directory", () => {
   });
   it("names the gardens an account holds a role in, whatever the letter case, and no others", async () => {
     const ada = "0xAbCdEf0000000000000000000000000000000001";
+    const owner = "0xAbCdEf0000000000000000000000000000000002";
+    const gardener = "0xAbCdEf0000000000000000000000000000000003";
     const { fetchStub } = indexer([
       [
-        { ...garden("A1", "TAS"), gardeners: [ada], operators: [], owners: [] },
+        { ...garden("A1", "TAS"), gardeners: [ada, gardener], operators: [], owners: [] },
         { ...garden("A2", "Aiyeloja Family Garden"), gardeners: [], operators: [ada], owners: [] },
-        { ...garden("A3", "Greenpill Kenya"), gardeners: [], operators: [], owners: [ada] },
+        { ...garden("A3", "Greenpill Kenya"), gardeners: [], operators: [], owners: [ada, owner] },
         // A funder or evaluator cannot report, and unreadable role lists place no one.
         { ...garden("A4", "Mama Gardens"), funders: [ada], evaluators: [ada] },
         { ...garden("A5", "Vida Verde"), gardeners: null, operators: "x", owners: [7] },
@@ -97,6 +99,12 @@ describe("live garden directory", () => {
       "TAS",
     ]);
     expect(gardens.membershipsOf(STRANGER)).toEqual({ ok: true, gardens: [] });
+    // An operator or owner of a listed garden is a steward, as the chain counts them, whatever the
+    // letter case; a gardener is not.
+    expect(gardens.isSteward(ada.toLowerCase() as `0x${string}`)).toBe(true);
+    expect(gardens.isSteward(owner as `0x${string}`)).toBe(true);
+    expect(gardens.isSteward(gardener as `0x${string}`)).toBe(false);
+    expect(gardens.isSteward(STRANGER)).toBe(false);
   });
 
   it("keeps a known account's gardens through a failed read, and stops calling a stranger gardenless", async () => {

@@ -199,7 +199,7 @@ function installBun() {
 
     log.success("Bun installed successfully\n");
     return true;
-  } catch (err) {
+  } catch {
     log.error("Failed to install bun automatically");
     console.log(`${c.dim}Install manually: https://bun.sh${c.reset}\n`);
     return false;
@@ -305,7 +305,7 @@ function installFoundry() {
 
     log.success(`Foundry ${requiredFoundryVersion} installed successfully\n`);
     return true;
-  } catch (err) {
+  } catch {
     log.error("Failed to install Foundry automatically");
     console.log(
       `${c.dim}Install manually: foundryup --install v${requiredFoundryVersion} && foundryup --use v${requiredFoundryVersion}${c.reset}\n`
@@ -554,9 +554,10 @@ reportEnvState();
 console.log(`${c.green}✓ Setup complete!${c.reset}\n`);
 if (isIsolated) {
   console.log(`${c.cyan}Next steps:${c.reset}
-  1. Check public browsing readiness: bun run dev:health -- prod
+  1. Check frontend readiness: bun run dev:health -- web
   2. Run focused package tests or builds for the task at hand
-  3. Start local browsers with hosted APIs: bun run dev -- prod
+  3. Start the client, admin, docs, and Storybook: bun run dev -- web
+     • With indexed data, using Docker and your own Envio API token: bun run dev -- prod-mirror
   4. Clean local artifacts when done: bun run dev:clean
 
 ${c.dim}Isolated setup avoids host installs, secret resolution, Docker starts, browser launches, and service stops.${c.reset}

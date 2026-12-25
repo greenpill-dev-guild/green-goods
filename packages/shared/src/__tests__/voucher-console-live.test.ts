@@ -1,5 +1,12 @@
 import { describe, expect, it, vi } from "vitest";
-import { decodeFunctionData, type Abi, type Hex, type PublicClient } from "viem";
+import {
+  decodeFunctionData,
+  erc20Abi,
+  keccak256,
+  type Abi,
+  type Hex,
+  type PublicClient,
+} from "viem";
 import EscrowABI from "@green-goods/contracts/abis/GnosisVoucherEscrow.json";
 import type { GraphQLReader } from "../modules/data/graphql-client";
 import { readLiveVoucherWallet } from "../modules/commitment-pooling/service-access-wallet";
@@ -14,10 +21,18 @@ import type {
   ServiceVoucherAuthorization,
   ServiceVoucherSetup,
 } from "../modules/commitment-pooling/service-access-voucher-types";
+import type { ServiceChainRead } from "../modules/commitment-pooling/service-access-chain";
 import {
+  prepareVoucherAllowanceSafeFile,
   prepareVoucherSafeFile,
+  prepareVoucherStartSend,
   readLiveVoucherConsole,
 } from "../modules/commitment-pooling/voucher-console-live";
+import {
+  readLiveVoucherReserve,
+  VoucherAllowanceRefused,
+  voucherReserveTargets,
+} from "../modules/commitment-pooling/voucher-reserve-live";
 
 const hash = (digit: string) => `0x${digit.repeat(64)}` as Hex;
 const zero = hash("0");
@@ -321,6 +336,208 @@ describe("live voucher steward integration", () => {
     ).rejects.toThrow("pending or failed frozen transfer");
   });
 
+  // PRD-1669: hub days are undated passes. A started hub-day booking reads as a visit whose report
+  // is due, a report is the promise's evidence that parses as one, and other evidence stays
+  // ordinary.
+  describe("hub-day visits", () => {
+    const hubDay = (active: boolean, evidence: Record<string, unknown>) => {
+      const f = fixture(active);
+      f.snapshot.offer!.unitLabel = "hours";
+      const issuerRoutes = structuredClone(f.issuerRoutes);
+      for (const route of issuerRoutes)
+        for (const asset of route.assets) asset.service.unit = "hub visits";
+      const setups = { data: { VoucherServiceSetup: [f.row] } };
+      f.reader.query = vi.fn(async (query: string) =>
+        query.includes("VoucherVisitEvidence")
+          ? {
+              data: {
+                CommitmentEvent: Object.keys(evidence).map((cid, index) => ({
+                  id: `42161-0x${"e".repeat(64)}-${index}`,
+                  chainId: 42161,
+                  commitmentId: "7",
+                  eventType: "EVIDENCE_ATTACHED",
+                  actor: f.wallet.account,
+                  data: cid,
+                  txHash: `0x${String(index).repeat(64)}`,
+                  timestamp: 1_000 - index,
+                })),
+              },
+            }
+          : query.includes("VoucherPromiseFacts")
+            ? {
+                data: {
+                  // The holder leads this promise in the fixture, so its evidence may report.
+                  Commitment: [
+                    {
+                      id: "42161-7",
+                      chainId: 42161,
+                      commitmentId: "7",
+                      leadProvider: f.wallet.account,
+                      garden: null,
+                      dueDate: "1800000000",
+                      cycleEntityId: null,
+                    },
+                  ],
+                },
+              }
+            : setups
+      ) as GraphQLReader["query"];
+      const readJson = vi.fn(async (cid: string) => evidence[cid]);
+      return { ...f, readJson, deps: { ...f.deps, issuerRoutes, readJson } };
+    };
+    const visitReport = (usableHours: number) => ({
+      version: 1,
+      visit: {
+        visitedOn: "2026-12-04",
+        checkedIn: true,
+        usableHours,
+        ofHours: 1,
+      },
+    });
+
+    it("reads no visit for a booking not yet started", async () => {
+      const f = hubDay(false, {});
+      const view = await readLiveVoucherConsole(f.input, f.deps);
+      expect(view.bookings).toEqual([]);
+      expect(f.readJson).not.toHaveBeenCalled();
+    });
+
+    it("reads a started hub day as a visit whose report is due", async () => {
+      const f = hubDay(true, {
+        bafybeiffffffffffffffffffffffffffffffffffffffffffffffffffff: {
+          version: 1,
+          note: "Fixed the inverter",
+        },
+      });
+      const view = await readLiveVoucherConsole(f.input, f.deps);
+      expect(view.bookings[0]!.service).toMatchObject({
+        kind: "visit",
+        hours: 1,
+        report: null,
+        sent: false,
+        returnCeiling: 0n,
+      });
+      // The promise's own due date, after which anyone may expire it.
+      expect(view.bookings[0]!.dueAt).toBe(1_800_000_000);
+    });
+
+    // PRD-1668: a report whose send for confirmation didn't go still waits on the steward.
+    it("reads a visit as sent once its promise went for the member's confirmation", async () => {
+      const f = hubDay(true, {
+        bafybeiaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa: visitReport(1),
+      });
+      f.snapshot.coreState = "READY_FOR_CONFIRMATION";
+      const view = await readLiveVoucherConsole(f.input, f.deps);
+      expect(view.bookings[0]!.service).toMatchObject({ kind: "visit", sent: true });
+    });
+
+    it("reads the visit's report, and the day it records, from the promise's evidence", async () => {
+      const f = hubDay(true, {
+        bafybeiaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa: visitReport(1),
+      });
+      const view = await readLiveVoucherConsole(f.input, f.deps);
+      // Reported, but not yet ReadyForConfirmation: not fully reported until it is sent.
+      expect(view.bookings[0]!.service).toMatchObject({
+        kind: "visit",
+        report: { visitedOn: "2026-12-04", checkedIn: true, usableHours: 1, ofHours: 1 },
+        sent: false,
+      });
+    });
+
+    it("keeps a malformed report as ordinary evidence, so the report stays due", async () => {
+      const f = hubDay(true, {
+        bafybeigggggggggggggggggggggggggggggggggggggggggggggggggggg: visitReport(3),
+      });
+      const view = await readLiveVoucherConsole(f.input, f.deps);
+      expect(view.bookings[0]!.service).toMatchObject({ kind: "visit", report: null });
+    });
+
+    it("marks the read incomplete when the evidence can't be read", async () => {
+      const f = hubDay(true, {
+        bafybeiaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa: visitReport(1),
+      });
+      f.readJson.mockRejectedValue(new Error("gateway timeout"));
+      const view = await readLiveVoucherConsole(f.input, f.deps);
+      expect(view.bookings[0]!.service).toMatchObject({ kind: "visit", report: null });
+      expect(view.incomplete).toBe(true);
+    });
+  });
+
+  // PRD-1462: a booking whose promise was canceled or expired keeps its vouchers in escrow until
+  // the issuer proposes a return, so the console says it ended early, not that it is under way.
+  it.each([
+    "CANCELLED",
+    "EXPIRED",
+  ])("reads a started booking whose promise is %s as ended early", async (coreState) => {
+    const f = fixture(true);
+    f.snapshot.coreState = coreState;
+    const view = await readLiveVoucherConsole(f.input, f.deps);
+    expect(view.bookings[0]!.stage).toEqual({
+      kind: "ended-early",
+      returnLimit: 1_000_000n,
+      returnCeiling: 0n,
+    });
+    // Ended, the promise can't be expired again, and takes no evidence or send.
+    expect(view.bookings[0]).toMatchObject({ expirable: false, accepted: false });
+  });
+
+  it("reads a live promise as expirable and accepting evidence, a disputed one as neither", async () => {
+    const f = fixture(true);
+    f.snapshot.coreState = "ACCEPTED";
+    expect((await readLiveVoucherConsole(f.input, f.deps)).bookings[0]).toMatchObject({
+      expirable: true,
+      accepted: true,
+    });
+    f.snapshot.coreState = "READY_FOR_CONFIRMATION";
+    expect((await readLiveVoucherConsole(f.input, f.deps)).bookings[0]).toMatchObject({
+      expirable: true,
+      accepted: false,
+    });
+    f.snapshot.coreState = "DISPUTED";
+    expect((await readLiveVoucherConsole(f.input, f.deps)).bookings[0]).toMatchObject({
+      expirable: false,
+      accepted: false,
+    });
+  });
+
+  // PRD-1669 (CodeRabbit): the escrow accepts a return authorized at zero and keeps only the
+  // ceiling, so where a zero decides the row, the console reads `RedemptionReturnAuthorized`.
+  // A failed lookup comes first here, since a found authorization is kept for the session.
+  it("marks the read incomplete when the authorization can't be read", async () => {
+    const f = fixture(true);
+    f.snapshot.coreState = "CANCELLED";
+    const failing = vi.fn(async () => Promise.reject(new Error("logs capped")));
+    const view = await readLiveVoucherConsole(f.input, {
+      ...f.deps,
+      chain: { ...f.chain, returnAuthorized: failing },
+    });
+    expect(view.bookings[0]!.stage).toMatchObject({ kind: "ended-early", returnCeiling: 0n });
+    expect(view.incomplete).toBe(true);
+  });
+
+  it("reads an authorization only where it decides the row, and keeps one found", async () => {
+    const f = fixture(true);
+    const returnAuthorized = vi.fn(async () => true);
+    const deps = { ...f.deps, chain: { ...f.chain, returnAuthorized } };
+    // A booking under way decides nothing by it.
+    await readLiveVoucherConsole(f.input, deps);
+    expect(returnAuthorized).not.toHaveBeenCalled();
+    f.snapshot.coreState = "CANCELLED";
+    const view = await readLiveVoucherConsole(f.input, deps);
+    expect(view.bookings[0]!.stage).toMatchObject({
+      kind: "ended-early",
+      returnCeiling: 0n,
+      returnAuthorized: true,
+    });
+    expect(returnAuthorized).toHaveBeenCalledWith(
+      f.route.destination.address,
+      f.setup.setupId,
+      f.route.destination.receipt.blockNumber
+    );
+    await readLiveVoucherConsole(f.input, deps);
+    expect(returnAuthorized).toHaveBeenCalledTimes(1);
+  });
+
   it("hydrates account-wide wallet bookings from canonical custody", async () => {
     const f = fixture(true);
     const wallet = await readLiveVoucherWallet(f.wallet, f.deps);
@@ -421,10 +638,10 @@ describe("live voucher steward integration", () => {
     ).rejects.toThrow("pending or failed frozen transfer");
   });
   it.each([
-    "rpc",
-    "implementation",
-    "owner",
-  ])("replaces prior observations when route %s verification fails", async (failure) => {
+    ["rpc", "chain-unreadable"],
+    ["implementation", "route-changed"],
+    ["owner", "route-changed"],
+  ] as const)("replaces prior observations when route %s verification fails", async (failure, reason) => {
     const f = fixture();
     expect((await readLiveVoucherConsole(f.input, f.deps)).asks).toHaveLength(1);
     if (failure === "rpc")
@@ -439,6 +656,7 @@ describe("live voucher steward integration", () => {
     }
     expect(await readLiveVoucherConsole(f.input, f.deps)).toMatchObject({
       status: "unavailable",
+      reason,
       asks: [],
       bookings: [],
     });
@@ -552,6 +770,7 @@ describe("live voucher steward integration", () => {
     f.snapshot.voucherSetups[0]!.authorization.holder = f.route.core.owner;
     expect(await readLiveVoucherConsole(f.input, f.deps)).toMatchObject({
       status: "unavailable",
+      reason: "chain-unreadable",
       bookings: [],
     });
   });
@@ -560,6 +779,7 @@ describe("live voucher steward integration", () => {
     f.reader.query = async () => ({ error: new Error("VoucherServiceSetup missing") });
     expect(await readLiveVoucherConsole(f.input, f.deps)).toMatchObject({
       status: "unavailable",
+      reason: "index-unavailable",
       asks: [],
       bookings: [],
       reserve: null,
@@ -604,8 +824,196 @@ describe("live voucher steward integration", () => {
     f.row.providerGarden = f.wallet.account;
     expect(await readLiveVoucherConsole(f.input, f.deps)).toMatchObject({
       status: "unavailable",
+      reason: "index-unavailable",
       asks: [],
       bookings: [],
     });
+  });
+});
+
+describe("a steward's start of a booking they accepted (DL-193)", () => {
+  const STEWARD = "0x0000000000000000000000000000000000000777" as const;
+  const target = (f: ReturnType<typeof fixture>) => ({
+    commitmentId: 7n,
+    buyer: f.a.buyer,
+    setupId: f.setup.setupId,
+  });
+  /** The source has accepted the booking; nothing has started it. */
+  const accept = (f: ReturnType<typeof fixture>) => {
+    const row = f.snapshot.voucherSetups[0]!;
+    row.source.acceptedEver = {
+      setupModule: f.a.sourceModule,
+      claimHash: f.a.claimHash,
+      termsRevision: f.a.termsRevision,
+      requestNonce: f.a.requestNonce,
+      setupId: f.setup.setupId,
+      authorizationHash: f.setup.authorizationHash,
+      depositReceiptHash: voucherDepositReceiptHash(f.a),
+    };
+    row.source.acceptedReceiptHash = hash("8");
+    f.snapshot.consent!.state = "accepted";
+  };
+
+  it("prices the start before acceptance from the booking's own message quote", async () => {
+    const f = fixture();
+    const view = await readLiveVoucherConsole(f.input, f.deps);
+    expect(view.asks[0]!.setup?.startFee).toBe(1n);
+  });
+
+  it("reads the booking again and records its start from the steward's account", async () => {
+    const f = fixture();
+    accept(f);
+    const read = vi.spyOn(f.deps, "readSnapshot");
+    const next = await prepareVoucherStartSend(f.input, target(f), STEWARD, f.deps);
+    expect(read).toHaveBeenCalledTimes(1);
+    expect(next.state).toMatchObject({
+      kind: "send",
+      act: { action: "finalizeVoucherActivation", expectedAcceptedReceiptHash: hash("8") },
+    });
+    expect(next.call).toMatchObject({
+      account: STEWARD,
+      chainId: 42161,
+      address: f.route.source.address,
+      functionName: "finalizeActivation",
+      args: [f.setup.setupId, f.setup.authorizationHash],
+      value: 0n,
+    });
+  });
+
+  it("builds nothing for a booking the source hasn't accepted", async () => {
+    const f = fixture();
+    await expect(prepareVoucherStartSend(f.input, target(f), STEWARD, f.deps)).resolves.toEqual({
+      state: { kind: "notAccepted" },
+      call: null,
+    });
+  });
+
+  it("refuses a booking from another garden", async () => {
+    const f = fixture();
+    accept(f);
+    await expect(
+      prepareVoucherStartSend(
+        { ...f.input, garden: "0x0000000000000000000000000000000000000abc" },
+        target(f),
+        STEWARD,
+        f.deps
+      )
+    ).rejects.toThrow();
+  });
+});
+
+// PRD-1671: the console's reserve reads the terms from the issuer's own live offers, and counts
+// the open bookings it found.
+describe("the console's reserve", () => {
+  it("reads the reserve with the issuer's live offers and its open bookings", async () => {
+    const f = fixture(true);
+    f.snapshot.offer!.unitLabel = "hours";
+    const asset = f.route.assets[0]!;
+    const read: ServiceChainRead = async (input) => {
+      if (input.chainId === 100 && input.functionName === "balanceOf") return 8_000_000n;
+      if (input.chainId === 100 && input.functionName === "allowance") return 0n;
+      if (input.chainId === 100 && input.functionName === "totalSupply") return 20_000_000n;
+      return f.chain.read(input);
+    };
+    const view = await readLiveVoucherConsole(f.input, {
+      ...f.deps,
+      reserve: {
+        read,
+        safeApproval: async () => 0n,
+        fetchPolicy: async () => new Uint8Array(),
+        issuerRoutes: f.issuerRoutes,
+      },
+    });
+    expect(asset.reservePolicy).toBeUndefined();
+    expect(view.reserve).toMatchObject({
+      inReserve: 8_000_000n,
+      openBookings: view.bookings.length,
+      terms: { version: 1n, returns: { kind: "usable-hours", of: 1 } },
+    });
+    expect(view.bookings).toHaveLength(1);
+  });
+});
+
+// PRD-1671: Raise Allowance's Safe file reads the reserve again and refuses on that read, never on
+// the snapshot the dialog showed, and tells its signers the bound it applies.
+describe("Raise Allowance's Safe file", () => {
+  const VOUCHER = 1_000_000n;
+  const REFERENCE = "https://policies.example/tsv-reserve.json";
+  const setup = () => {
+    const f = fixture(true);
+    const asset = f.route.assets[0]!;
+    const bytes = new TextEncoder().encode(
+      JSON.stringify({
+        version: 1,
+        kind: "green-goods:voucher-reserve-policy",
+        chainId: 100,
+        token: asset.token,
+        issuer: asset.issuer,
+        decimals: asset.decimals,
+        ceiling: (12n * VOUCHER).toString(),
+        allowanceCeiling: (6n * VOUCHER).toString(),
+      })
+    );
+    asset.reservePolicy = { reference: REFERENCE, digest: keccak256(bytes) };
+    const state = { inReserve: 8n * VOUCHER };
+    const read: ServiceChainRead = async (input) => {
+      if (input.chainId === 100 && input.functionName === "balanceOf") return state.inReserve;
+      if (input.chainId === 100 && input.functionName === "allowance") return 0n;
+      if (input.chainId === 100 && input.functionName === "totalSupply") return 20n * VOUCHER;
+      return f.chain.read(input);
+    };
+    const reserve = {
+      read,
+      safeApproval: async () => 4n * VOUCHER,
+      fetchPolicy: async () => bytes,
+      readTitle: async () => null,
+      issuerRoutes: f.issuerRoutes,
+    };
+    const deps = { ...f.deps, reserve };
+    const expected = async () =>
+      (await readLiveVoucherReserve(
+        { route: f.route, garden: f.input.garden, openBookings: 0 },
+        { ...reserve, reader: f.reader }
+      ))!;
+    const refusal = (fn: () => Promise<unknown>) =>
+      fn().then(
+        () => null,
+        (error: unknown) => (error instanceof VoucherAllowanceRefused ? error.reason : error)
+      );
+    return { f, asset, state, deps, expected, refusal };
+  };
+
+  it("approves the reward adapter from the reserve Safe, naming the bound it applies", async () => {
+    const { f, asset, deps, expected } = setup();
+    const snapshot = await expected();
+    expect(snapshot.allowance.ceiling).toBe(6n * VOUCHER);
+    const file = await prepareVoucherAllowanceSafeFile(f.input, snapshot, 5n * VOUCHER, deps);
+    const targets = voucherReserveTargets(f.route, f.input.garden, f.issuerRoutes)!;
+    expect(file).toMatchObject({
+      chainId: "100",
+      meta: { createdFromSafeAddress: asset.issuer },
+      transactions: [{ to: targets.token, value: "0" }],
+    });
+    expect(file.transactions).toHaveLength(1);
+    expect(decodeFunctionData({ abi: erc20Abi, data: file.transactions[0]!.data })).toEqual({
+      functionName: "approve",
+      args: [targets.adapter, 5n * VOUCHER],
+    });
+    expect(file.meta.description).toContain(`allowance ceiling ${6n * VOUCHER}`);
+    expect(file.meta.description).toContain(`In reserve ${8n * VOUCHER}`);
+  });
+
+  it("refuses on the reserve as read again: a policy gone missing, or less in reserve", async () => {
+    const { f, asset, state, deps, expected, refusal } = setup();
+    const snapshot = await expected();
+    state.inReserve = 4n * VOUCHER;
+    expect(
+      await refusal(() => prepareVoucherAllowanceSafeFile(f.input, snapshot, 5n * VOUCHER, deps))
+    ).toBe("above-reserve");
+    state.inReserve = 8n * VOUCHER;
+    asset.reservePolicy = undefined;
+    expect(
+      await refusal(() => prepareVoucherAllowanceSafeFile(f.input, snapshot, 5n * VOUCHER, deps))
+    ).toBe("policy-missing");
   });
 });

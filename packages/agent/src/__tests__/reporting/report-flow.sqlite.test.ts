@@ -120,8 +120,7 @@ describe("story-first reporting", () => {
     const adopted = await harness.press(ADA, "Tree planting");
     // The story gave the description, so three questions are left, and each is numbered against them.
     expect(adopted).toEqual([
-      "Got it: Tree planting at TAS. 3 quick questions, then a summary to check.",
-      "1 of 3 · Seedlings planted? Send just the number (seedlings).",
+      "Got it: Tree planting at TAS. 3 quick questions, then a summary to check.\n\n1 of 3 · Seedlings planted? Send just the number (seedlings).",
     ]);
     expect(await harness.say(ADA, "twelve")).toEqual([
       "Seedlings planted is a number (seedlings). For example, 12.",
@@ -250,8 +249,7 @@ describe("an amount that needs a choice to mean anything", () => {
     await harness.say(ADA, "1");
     // The activity's choice comes before its unit-less amount, and both are numbered as asked.
     expect(await harness.press(ADA, "Infrastructure Milestone")).toEqual([
-      "Got it: Infrastructure Milestone at TAS. 3 quick questions, then a summary to check.",
-      "1 of 3 · Milestone Type: Select the type of milestone.\n1. Solar kW installed\n2. Battery kWh added",
+      "Got it: Infrastructure Milestone at TAS. 3 quick questions, then a summary to check.\n\n1 of 3 · Milestone Type: Select the type of milestone.\n1. Solar kW installed\n2. Battery kWh added",
     ]);
     expect(await harness.say(ADA, "1")).toEqual([
       "2 of 3 · Milestone Value: Enter the numeric value for this milestone. Send just the number.",
@@ -336,11 +334,15 @@ describe("a reply that is not one of the choices", () => {
     expect(await harness.say(ADA, "where are we with this?")).toEqual([
       "Your report for your garden is still being filled in.",
     ]);
-    // The garden's one activity is read in the same turn, so the reply moves on to its first field.
-    harness.interpreter.responses = [read("report_content", AIYELOJA.key)];
+    // A model names a garden by the identifier its request gave it: the second one offered. The
+    // garden's one activity is read in the same turn, so the reply moves on to its first field.
+    expect(harness.interpreter.requests.at(-1)?.gardens).toEqual([
+      { key: "g1", label: "TAS" },
+      { key: "g2", label: "Aiyeloja Family Garden" },
+    ]);
+    harness.interpreter.responses = [read("report_content", "g2")];
     expect(await harness.say(ADA, "the family garden")).toEqual([
-      "Got it: Tree planting at Aiyeloja Family Garden. 3 quick questions, then a summary to check.",
-      "1 of 3 · Seedlings planted? Send just the number (seedlings).",
+      "Got it: Tree planting at Aiyeloja Family Garden. 3 quick questions, then a summary to check.\n\n1 of 3 · Seedlings planted? Send just the number (seedlings).",
     ]);
     expect(harness.interpreter.requests.at(-1)?.message.text).toBe("the family garden");
     // Numbers and a choice's own label never go to the model.
@@ -390,15 +392,15 @@ describe("linking an account before reporting", () => {
     const welcome = await started();
     expect(welcome[1]).toBe(OFFER);
     expect(await harness.press(ADA, "Connect account")).toEqual([CONNECT_LINK, PAIR_HINT]);
+    // With nothing under way, the reply says what to do next.
     expect(await pairAda()).toEqual([
-      `Your account ${ada} is now linked.\nYour gardens: Aiyeloja Family Garden.`,
+      `Your account ${ada} is now linked.\nYour gardens: Aiyeloja Family Garden.\nNow tell me what you worked on, in your own words, and send photos if you have them.`,
     ]);
 
     // The account's only garden is taken without a question, and so is that garden's one activity.
     expect(await harness.say(ADA, STORY)).toEqual([
       `Aiyeloja Family Garden ${ONLY_GARDEN}`,
-      "Got it: Tree planting at Aiyeloja Family Garden. 3 quick questions, then a summary to check.",
-      "1 of 3 · Seedlings planted? Send just the number (seedlings).",
+      "Got it: Tree planting at Aiyeloja Family Garden. 3 quick questions, then a summary to check.\n\n1 of 3 · Seedlings planted? Send just the number (seedlings).",
     ]);
     // START no longer offers linking, and must not replace the report's open question.
     expect((await harness.say(ADA, "START"))[0]).toContain("Green Goods reporting:");
@@ -555,8 +557,10 @@ describe("linking an account before reporting", () => {
     );
     // A plain CONNECT replaces the link that was limited to the named account.
     await harness.say(ADA, "CONNECT");
+    // An account that can report nowhere is shown how to join a garden instead of asked for work,
+    // in the same message.
     expect(await pairAda()).toEqual([
-      `Your account ${ada} is now linked.\nI don't see it in a garden yet. A garden you just joined can take a few minutes to show here.`,
+      `Your account ${ada} is now linked.\nI don't see it in a garden yet. To report, ask a steward of your garden to add this account. It can take a few minutes to show here once they do.`,
     ]);
   });
 });
@@ -644,5 +648,36 @@ describe("commands at an open question", () => {
     expect(await harness.say(ADA, "HELP")).toEqual(only("help"));
     expect(openQuestion()).toEqual({ kind: "processing_consent" });
     expect((await harness.press(ADA, "I agree")).at(-1)).toBe(GARDEN_QUESTION);
+  });
+});
+
+describe("the language a reporting page opens in", () => {
+  /** The language a link names, and when it says the person chose it. */
+  const languageOf = (url: string) => {
+    const query = new URL(url).searchParams;
+    return { lang: query.get("lang"), chosen: query.get("chosen") };
+  };
+
+  it("names the chat's language on its links, with the time the person chose it once they did", async () => {
+    // The person's app reports Brazilian Portuguese, which they never chose here.
+    const ana = { ...ADA, locale: "pt-BR" };
+    await harness.say(ana, "START");
+    await harness.press(ana, "Concordo");
+    await harness.say(ana, "CONNECT");
+    expect(languageOf(latestLink(harness))).toEqual({ lang: "pt", chosen: null });
+
+    harness.clock.advance(90_000);
+    const choseAt = harness.clock.now();
+    await harness.say(ana, "LANG ES");
+    harness.clock.advance(60_000);
+    await harness.say(ana, "CONNECT");
+    // The time of the choice, in whole seconds, not of the link.
+    expect(languageOf(latestLink(harness))).toEqual({
+      lang: "es",
+      chosen: String(Math.floor(choseAt / 1000)),
+    });
+    // The page still opens from the link: its language rides in the query, not the path.
+    const opened = await new TestBrowser(harness.app).open(latestLink(harness));
+    expect(opened.status).toBe(201);
   });
 });

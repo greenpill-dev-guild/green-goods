@@ -34,7 +34,23 @@ export const CHAT_COPY = [
     locale,
     opening: `  ${locale}: {`,
     closing: "  },",
-    least: 15,
+    least: 7,
+  })),
+  // The bot's name and the intro text Telegram shows before a chat starts and on its profile.
+  ...["en", "es", "pt"].map((locale) => ({
+    file: "packages/agent/src/platforms/telegram-profile.ts",
+    locale,
+    opening: `  ${locale}: {`,
+    closing: "  },",
+    least: 3,
+  })),
+  // The notice someone gets once a steward's add by email has landed in their garden.
+  ...["en", "es", "pt"].map((locale) => ({
+    file: "packages/agent/src/services/member-email-notice.ts",
+    locale,
+    opening: `  ${locale}: {`,
+    closing: "  },",
+    least: 9,
   })),
   // The labels the browser signing and review pages show, which views.ts builds.
   {

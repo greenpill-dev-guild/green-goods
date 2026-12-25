@@ -2,6 +2,7 @@ import { RiCloseLine } from "@remixicon/react";
 import * as Dialog from "@radix-ui/react-dialog";
 import { type KeyboardEventHandler, type ReactNode, useEffect, useRef, useState } from "react";
 import { useIntl } from "react-intl";
+import type { SheetSize } from "@green-goods/shared/components/Dialog/PwaSheet";
 import { SheetGrip } from "@green-goods/shared/components/Dialog/SheetHeader";
 import { useFocusAfterFlip, useMediaQuery } from "@green-goods/shared/hooks/ui/useMediaQuery";
 import { cn } from "@green-goods/shared/utils/styles/cn";
@@ -19,6 +20,8 @@ export interface AdminSideSheetProps {
   children: ReactNode;
   preventClose?: boolean;
   onKeyDown?: KeyboardEventHandler<HTMLDivElement>;
+  /** Shared mobile sheet tier (DL-014); defaults to `"full"` (85%) below 640px. */
+  sheetSize?: SheetSize;
   className?: string;
   /**
    * Workspace tone for the portaled surface. The sheet portals to <body>,
@@ -79,12 +82,21 @@ export function AdminSideSheet({
   children,
   preventClose = false,
   onKeyDown,
+  sheetSize = "full",
   className,
   tone = "review",
 }: AdminSideSheetProps) {
   const { formatMessage } = useIntl();
   const closeLabel = formatMessage({ id: "app.common.close" });
+  // A caller that clears its title as it closes (the AppBar's sheet registry
+  // drops its descriptor) would leave the sheet unnamed for its exit; the
+  // sheet keeps the last text title it showed (an element title is new every
+  // render, so only text is remembered).
+  const [shownTitle, setShownTitle] = useState(title);
+  if (typeof title === "string" && title && title !== shownTitle) setShownTitle(title);
+  const sheetTitle = title || shownTitle;
   const rendersAsSheet = useMediaQuery("(max-width: 639px)");
+  const mobileSheetSize = rendersAsSheet ? sheetSize : undefined;
   // The phone and docked layouts render different Close buttons.
   const surfaceRef = useRef<HTMLDivElement>(null);
   useFocusAfterFlip(rendersAsSheet, surfaceRef, '[data-slot="close"]');
@@ -135,12 +147,14 @@ export function AdminSideSheet({
           data-tone={tone}
           data-mobile="sheet"
           data-sheet-surface={rendersAsSheet ? "" : undefined}
+          data-sheet-size={mobileSheetSize}
           data-instant-exit={instantExit || undefined}
           className={cn(
-            // Mobile: full-width bottom sheet. Desktop ≥640px:
-            // right-docked below AppBar and extended to the viewport bottom.
-            "fixed bottom-0 left-1/2 z-modal flex max-h-[calc(100dvh-1rem)] w-full max-w-none -translate-x-1/2 flex-col",
-            "sm:top-[var(--admin-sheet-top)] sm:right-[var(--admin-sheet-side-inset)] sm:bottom-[var(--admin-sheet-bottom)] sm:left-auto sm:max-h-none sm:max-w-none sm:translate-x-0",
+            // Mobile: full-width bottom sheet using shared DL-014 height tiers.
+            // Desktop ≥640px: right-docked below AppBar to above the dock.
+            "fixed bottom-0 left-1/2 z-modal flex w-full max-w-none -translate-x-1/2 flex-col",
+            !mobileSheetSize && "max-h-[calc(100dvh-1rem)]",
+            "sm:top-[var(--admin-sheet-top)] sm:right-[var(--admin-sheet-side-inset)] sm:bottom-[var(--admin-sheet-bottom)] sm:left-auto sm:h-auto sm:max-h-none sm:max-w-none sm:translate-x-0",
             "sm:w-[var(--admin-side-sheet-width)]",
             // Docked, the body and footer share the header's 24px inset: the
             // panels' SheetBody and SheetFooter read these (qa-session
@@ -190,7 +204,7 @@ export function AdminSideSheet({
                   header, which carries the close button. */}
               <SheetGrip />
               <AdminDialogHeader
-                title={title}
+                title={sheetTitle}
                 description={description}
                 rendersAsSheet
                 closeLabel={closeLabel}
@@ -217,7 +231,7 @@ export function AdminSideSheet({
               >
                 <div className="min-w-0">
                   <Dialog.Title className="type-title-lg font-semibold text-[rgb(var(--m3-on-surface))]">
-                    {title}
+                    {sheetTitle}
                   </Dialog.Title>
                   <Dialog.Description
                     className={cn(
@@ -225,7 +239,7 @@ export function AdminSideSheet({
                       "text-[rgb(var(--m3-on-surface-variant))]"
                     )}
                   >
-                    {description ?? title}
+                    {description ?? sheetTitle}
                   </Dialog.Description>
                 </div>
               </header>

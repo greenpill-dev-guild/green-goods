@@ -1,6 +1,6 @@
 import { useInViewReveal } from "@green-goods/shared/hooks/ui/useInViewReveal";
 import { useIntl } from "react-intl";
-import { EditorialHeading, EditorialKicker, EditorialLinkArrow, EditorialNumeral } from "./atoms";
+import { EditorialHeading, EditorialLinkArrow, EditorialNumeral } from "./atoms";
 
 interface SupportPathProps {
   numeral: string;
@@ -15,6 +15,8 @@ interface SupportPathProps {
   learnMoreId: string;
   defaultLearnMore: string;
   learnMoreHref: string;
+  /** A standing condition of the path, said under its title (a paused path says so). */
+  status?: string;
 }
 
 function SupportPath({
@@ -30,6 +32,7 @@ function SupportPath({
   learnMoreId,
   defaultLearnMore,
   learnMoreHref,
+  status,
 }: SupportPathProps) {
   const { formatMessage } = useIntl();
   return (
@@ -38,6 +41,7 @@ function SupportPath({
       <h3 className="font-serif text-2xl font-normal leading-[1.05] tracking-[-0.012em] text-text-strong-950 md:text-3xl">
         {formatMessage({ id: titleId, defaultMessage: defaultTitle })}
       </h3>
+      {status ? <p className="-mt-2 text-sm font-semibold text-text-strong-950">{status}</p> : null}
       <p className="text-base leading-[1.6] text-text-sub-600 md:text-lg">
         {formatMessage({ id: ledeId, defaultMessage: defaultLede })}
       </p>
@@ -66,7 +70,12 @@ function SupportPath({
   );
 }
 
-export function FundSupportPaths() {
+/**
+ * `/fund`'s "Ways to support": Donate and Endow explained once, before the list of gardens.
+ * It stays while new endowment deposits are paused, so a visitor still learns what the two
+ * paths are; the Endow column then says the path is paused.
+ */
+export function FundSupportPaths({ endowPaused = false }: { endowPaused?: boolean }) {
   const { formatMessage } = useIntl();
   const { ref, revealed } = useInViewReveal<HTMLElement>();
 
@@ -79,12 +88,6 @@ export function FundSupportPaths() {
     >
       <div className="editorial-cascade mx-auto max-w-7xl">
         <header className="border-b border-stroke-soft-200 pb-6">
-          <EditorialKicker className="mb-3">
-            {formatMessage({
-              id: "public.fund.paths.kicker",
-              defaultMessage: "§ 02: Ways to support",
-            })}
-          </EditorialKicker>
           <EditorialHeading id="public-fund-paths-title">
             {formatMessage({
               id: "public.fund.paths.title",
@@ -121,6 +124,14 @@ export function FundSupportPaths() {
             learnMoreId="public.fund.paths.endowLearnMore"
             defaultLearnMore="Learn about Octant V2 vaults"
             learnMoreHref="https://octant.build"
+            status={
+              endowPaused
+                ? formatMessage({
+                    id: "public.fund.endowmentPause.status",
+                    defaultMessage: "New deposits paused",
+                  })
+                : undefined
+            }
           />
         </div>
 

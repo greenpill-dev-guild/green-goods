@@ -12,8 +12,12 @@ import { MemberRoleSelect } from "./MemberRoleSelect";
 
 interface AddMembersEntryFieldProps {
   allowedRoles?: readonly GardenRole[];
+  /** The field also takes an email, whose account Add to List sets up. */
+  emailEntry?: boolean;
   value: string;
   onChange: (value: string) => void;
+  /** The steward left the field: an entry that resolves to nobody can be named now. */
+  onBlur?: () => void;
   onRoleChange: (role: GardenRole) => void;
   onPaste: () => void;
   onStage: () => void;
@@ -24,11 +28,17 @@ interface AddMembersEntryFieldProps {
   status: AddMembersEntryStatusProps;
 }
 
-/** One list entry: identify the person, choose their role, then stage it. */
+/**
+ * One list entry: identify the person, choose their role, then stage it. What
+ * the entry means is the field's own message line, and each button sits in the
+ * action slot of the field it acts on (DL-188).
+ */
 export function AddMembersEntryField({
   allowedRoles = GARDEN_ROLE_ORDER,
+  emailEntry = false,
   value,
   onChange,
+  onBlur,
   onRoleChange,
   onPaste,
   onStage,
@@ -41,51 +51,51 @@ export function AddMembersEntryField({
   const { formatMessage } = useIntl();
   return (
     <div className="space-y-3">
-      <div className="flex items-start gap-2">
-        <AdminTextField
-          id="member-address"
-          className="min-w-0 flex-1"
-          label={formatMessage({ id: "app.admin.roles.addressLabel" })}
-          error={error}
-          value={value}
-          onChange={(event) => onChange(event.target.value)}
-          placeholder={formatMessage({ id: "admin.addMember.placeholder" })}
-          disabled={disabled}
-          inputProps={{ "aria-invalid": invalid, "aria-describedby": status.id }}
-        />
-        <div className="pt-5.5">
+      <AdminTextField
+        id="member-address"
+        label={formatMessage({
+          id: emailEntry ? "admin.addMember.emailAddressLabel" : "app.admin.roles.addressLabel",
+        })}
+        error={error}
+        // The status stays mounted, so the line is always there and a hint never moves the form.
+        helperText={<AddMembersEntryStatus {...status} />}
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        onBlur={onBlur}
+        placeholder={formatMessage({
+          id: emailEntry ? "admin.addMember.emailPlaceholder" : "admin.addMember.placeholder",
+        })}
+        disabled={disabled}
+        inputProps={{ "aria-invalid": invalid }}
+        action={
           <IconButton
-            size="md"
+            size="sm"
             onClick={onPaste}
             disabled={disabled}
             aria-label={formatMessage({ id: "admin.addMember.paste" })}
             title={formatMessage({ id: "admin.addMember.paste" })}
             icon={<RiClipboardLine />}
           />
-        </div>
-      </div>
-      <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-2">
-        <MemberRoleSelect
-          roles={allowedRoles}
-          className="min-w-0"
-          value={status.selectedRole}
-          onChange={onRoleChange}
-          disabled={disabled}
-        />
-        <div className="pt-5.5">
+        }
+      />
+      <MemberRoleSelect
+        roles={allowedRoles}
+        value={status.selectedRole}
+        onChange={onRoleChange}
+        disabled={disabled}
+        action={
           <Button
             type="button"
             emphasis="secondary"
-            size="md"
+            size="sm"
             onClick={onStage}
             disabled={disabled || stageDisabled}
-            leadingIcon={<RiAddLine aria-hidden="true" />}
+            leadingIcon={<RiAddLine className="h-[18px] w-[18px]" aria-hidden="true" />}
           >
             {formatMessage({ id: "admin.addMember.addToList" })}
           </Button>
-        </div>
-      </div>
-      <AddMembersEntryStatus {...status} />
+        }
+      />
     </div>
   );
 }

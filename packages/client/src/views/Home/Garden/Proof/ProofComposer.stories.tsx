@@ -36,31 +36,35 @@ const withProofRoute: Decorator = (Story) => (
 );
 
 /** The controller for one frame, and the names and season its promise sheet reads. */
-const atStage = (stage: ProofStage) => () => {
-  mocked(useProofComposerController).mockReturnValue(proofFlowFixture(stage));
-  mocked(useCommitmentCycle).mockReturnValue({
-    cycle: AUTUMN_PLANTING,
-  } as unknown as ReturnType<typeof useCommitmentCycle>);
-  mocked(useGardens).mockReturnValue({
-    data: [{ id: JOURNEY_GARDEN, name: "Riverside Commons Garden" }],
-  } as unknown as ReturnType<typeof useGardens>);
-  mocked(useActions).mockReturnValue({ data: [] } as unknown as ReturnType<typeof useActions>);
-  mocked(useGreenGoodsEnsName).mockImplementation(
-    (address) =>
-      ({ data: address ? (JOURNEY_NAMES[address.toLowerCase()] ?? null) : null }) as ReturnType<
-        typeof useGreenGoodsEnsName
-      >
-  );
-  mocked(useEnsName).mockReturnValue({ data: null } as ReturnType<typeof useEnsName>);
-  return resetHookMocks(
-    useProofComposerController,
-    useCommitmentCycle,
-    useGardens,
-    useActions,
-    useGreenGoodsEnsName,
-    useEnsName
-  );
-};
+const atStage =
+  (stage: ProofStage, overrides?: Partial<ReturnType<typeof useProofComposerController>>) => () => {
+    mocked(useProofComposerController).mockReturnValue({
+      ...proofFlowFixture(stage),
+      ...overrides,
+    });
+    mocked(useCommitmentCycle).mockReturnValue({
+      cycle: AUTUMN_PLANTING,
+    } as unknown as ReturnType<typeof useCommitmentCycle>);
+    mocked(useGardens).mockReturnValue({
+      data: [{ id: JOURNEY_GARDEN, name: "Riverside Commons Garden" }],
+    } as unknown as ReturnType<typeof useGardens>);
+    mocked(useActions).mockReturnValue({ data: [] } as unknown as ReturnType<typeof useActions>);
+    mocked(useGreenGoodsEnsName).mockImplementation(
+      (address) =>
+        ({ data: address ? (JOURNEY_NAMES[address.toLowerCase()] ?? null) : null }) as ReturnType<
+          typeof useGreenGoodsEnsName
+        >
+    );
+    mocked(useEnsName).mockReturnValue({ data: null } as ReturnType<typeof useEnsName>);
+    return resetHookMocks(
+      useProofComposerController,
+      useCommitmentCycle,
+      useGardens,
+      useActions,
+      useGreenGoodsEnsName,
+      useEnsName
+    );
+  };
 
 const atRecovery = (kind: "loading" | "restoreFailed" | "saveFailed") => () => {
   const cleanup = atStage("mediaAdded")();
@@ -250,6 +254,28 @@ export const ProofForSheet: Story = {
     // A read-only body that scrolls takes focus, so a keyboard can scroll it.
     await expect(body).toHaveAttribute("tabindex", "0");
     await expect(within(body).getByRole("region", { name: "Where this stands" })).toBeVisible();
+  },
+};
+
+export const ProofIn: Story = {
+  tags: ["storybook-ci"],
+  beforeEach: atStage("media", { status: "proofIn", canSendForConfirmation: true }),
+  play: async ({ canvas }) => {
+    await expect(canvas.getByRole("heading", { name: "Your proof is in" })).toBeVisible();
+    await expect(
+      canvas.getByText("When the team is done, choose Send for Confirmation on the promise.")
+    ).toBeVisible();
+    await expect(canvas.getByRole("button", { name: "Open Promise" })).toBeEnabled();
+  },
+};
+
+export const ProofInWithConfirmationQueued: Story = {
+  tags: ["storybook-ci"],
+  beforeEach: atStage("media", { status: "proofIn" }),
+  play: async ({ canvas }) => {
+    await expect(canvas.getByRole("heading", { name: "Your proof is in" })).toBeVisible();
+    await expect(canvas.queryByText(/choose Send for Confirmation/)).not.toBeInTheDocument();
+    await expect(canvas.getByRole("button", { name: "Open Promise" })).toBeEnabled();
   },
 };
 

@@ -61,6 +61,20 @@ describe("durable upload checkpoints", () => {
     expect(mocks.file).not.toHaveBeenCalled();
     expect(mocks.json).not.toHaveBeenCalled();
   });
+  it("names the Submit's attempt on every upload of the work: photos and metadata (PRD-1601)", async () => {
+    mocks.file.mockImplementation(async (file: File) => ({ cid: `cid-${file.name}` }));
+    await encodeWorkData(draft([image("one")]), 11155111, { attemptId: "submit-attempt-1" });
+
+    expect(mocks.file).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ attemptId: "submit-attempt-1" })
+    );
+    expect(mocks.json).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ attemptId: "submit-attempt-1" })
+    );
+  });
+
   it("exposes the exact published metadata and ordered media for a confirmed preview", async () => {
     const onEncoded = vi.fn();
     const data = draft([image("one"), image("two")]);

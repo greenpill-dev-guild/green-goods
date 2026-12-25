@@ -8,6 +8,7 @@ import { connectivityStore } from "../../stores/connectivity";
 import type { WalletRestoreState } from "../../types/auth";
 import type { AuthActor } from "../../workflows/authActor";
 import type { WalletConnectionType } from "../../workflows/authMachine";
+import { useWalletModal } from "./useWalletModalOpen";
 
 const RESTORE_DELAYED_MS = 2_000;
 const RESTORE_TIMEOUT_MS = 15_000;
@@ -51,8 +52,26 @@ function canAdvanceRestoreClock(): boolean {
   );
 }
 
-function canRetryConnector(): boolean {
-  return canAdvanceRestoreClock();
+/**
+ * The App asks the wallet on its own only when it could answer, and never while
+ * the person is connecting a wallet themselves. A phone comes back from approving
+ * a Reconnect while the new pairing is still landing, and asking then reported the
+ * wallet gone mid-connect and could end the pairing just approved (PRD-1540). Both
+ * signs are read when the page comes back, not from the last render: the wallet
+ * app can open before the App draws again. The modal shows the connection
+ * starting; wagmi stays `connecting` after the modal closes for as long as the
+ * wallet can still approve that request, so the App waits for both. While wagmi
+ * is `reconnecting`, a restore is running and wagmi would skip another, so the
+ * App waits for that too rather than spend its ask on nothing (PRD-1575).
+ */
+function canRetryConnector(wagmiConfig: WagmiConfig, modalIsOpen: () => boolean): boolean {
+  const { status } = wagmiConfig.state;
+  return (
+    canAdvanceRestoreClock() &&
+    !modalIsOpen() &&
+    status !== "connecting" &&
+    status !== "reconnecting"
+  );
 }
 
 /**
@@ -64,7 +83,10 @@ export function useWalletRestoreLifecycle(
   snapshot: AuthSnapshot,
   wagmiConfig: WagmiConfig
 ): { state: WalletRestoreState | null; clear: () => void } {
+  const { isOpen: modalIsOpen } = useWalletModal();
   const attemptRef = useRef<RestoreAttempt | null>(null);
+  // The restoring effect's retry, for the moment a restore settles without a wallet.
+  const settleRetryRef = useRef<(() => void) | null>(null);
   const state = walletRestoreOf(snapshot);
   const restoringMode: WalletConnectionType | null = snapshot.matches({ restoring: "wallet" })
     ? "wallet"
@@ -160,7 +182,12 @@ export function useWalletRestoreLifecycle(
     let retryArmed = true;
     const retryRestore = () => {
       syncClock();
-      if (!retryArmed || !canRetryConnector() || !actor.getSnapshot().matches("restoring")) return;
+      if (
+        !retryArmed ||
+        !canRetryConnector(wagmiConfig, modalIsOpen) ||
+        !actor.getSnapshot().matches("restoring")
+      )
+        return;
       retryArmed = false;
       void reconnect(wagmiConfig).catch((error) => {
         logger.debug("[AuthProvider] Wallet reconnect retry did not complete", { error });
@@ -179,10 +206,23 @@ export function useWalletRestoreLifecycle(
     // is the authoritative retry point once the connector can answer.
     const handleConnectivity = () => {
       syncClock();
-      if (canRetryConnector()) retryRestore();
+      if (canRetryConnector(wagmiConfig, modalIsOpen)) retryRestore();
       else retryArmed = true;
     };
     const unsubscribeConnectivity = connectivityStore.subscribeStatus(handleConnectivity);
+    // A restore that settles with no wallet is a chance of its own, apart from returns to the
+    // front. It is worth taking when wallets have registered since the last such ask, as
+    // The WalletConnect connector does a moment after launch; with the same wallets, a
+    // second ask would only end the same way.
+    let askedWithConnectors = -1;
+    const retryAfterSettle = () => {
+      const connectors = wagmiConfig.connectors.length;
+      if (connectors === askedWithConnectors) return;
+      askedWithConnectors = connectors;
+      retryArmed = true;
+      retryRestore();
+    };
+    settleRetryRef.current = retryAfterSettle;
 
     startClock();
     window.addEventListener("online", retryRestore);
@@ -190,10 +230,27 @@ export function useWalletRestoreLifecycle(
     return () => {
       stopClock();
       unsubscribeConnectivity();
+      if (settleRetryRef.current === retryAfterSettle) settleRetryRef.current = null;
       window.removeEventListener("online", retryRestore);
       document.removeEventListener("visibilitychange", handleVisibility);
     };
-  }, [actor, beginAttempt, restoringMode, wagmiConfig]);
+  }, [actor, beginAttempt, modalIsOpen, restoringMode, wagmiConfig]);
+
+  // wagmi runs one restore at a time and skips any asked for meanwhile, such as
+  // the restore of a WalletConnect session that registers just after launch.
+  // When a restore settles with no wallet while the App still waits, it asks again,
+  // which reaches the wallets the skipped restore would have (PRD-1575). A
+  // wallet that never answers cannot hold that first restore open: each wallet's
+  // answer has a time limit (`boundConnectorRestores`).
+  const wagmiStatus = wagmiConfig.state.status;
+  const previousWagmiStatusRef = useRef(wagmiStatus);
+  useEffect(() => {
+    const previous = previousWagmiStatusRef.current;
+    previousWagmiStatusRef.current = wagmiStatus;
+    const settledWithoutWallet =
+      (previous === "connecting" || previous === "reconnecting") && wagmiStatus === "disconnected";
+    if (settledWithoutWallet && restoringMode === "wallet") settleRetryRef.current?.();
+  }, [restoringMode, wagmiStatus]);
 
   // A wallet session kept after a timeout asks the wallet again each time the
   // app returns or comes back online, until the wallet answers or the member signs out.
@@ -203,12 +260,13 @@ export function useWalletRestoreLifecycle(
   useEffect(() => {
     if (!walletAwaitingReconnect) return;
     awaitedReconnectRef.current = true;
-    // One attempt per return or reconnection: an attempt the connector never
-    // settles is abandoned by the next one instead of blocking it.
+    // One attempt per return or reconnection. wagmi skips an attempt while an
+    // earlier one runs; a wallet's time limit (`boundConnectorRestores`) ends that
+    // earlier one, so the next return asks again.
     let attempt = 0;
     let inFlight: number | null = null;
     const retry = () => {
-      if (inFlight === attempt || !canRetryConnector()) return;
+      if (inFlight === attempt || !canRetryConnector(wagmiConfig, modalIsOpen)) return;
       const current = attempt;
       inFlight = current;
       void reconnect(wagmiConfig)
@@ -239,7 +297,7 @@ export function useWalletRestoreLifecycle(
       unsubscribeConnectivity();
       document.removeEventListener("visibilitychange", handleVisibility);
     };
-  }, [walletAwaitingReconnect, wagmiConfig]);
+  }, [modalIsOpen, walletAwaitingReconnect, wagmiConfig]);
 
   useEffect(() => {
     if (walletAwaitingReconnect || !awaitedReconnectRef.current) return;

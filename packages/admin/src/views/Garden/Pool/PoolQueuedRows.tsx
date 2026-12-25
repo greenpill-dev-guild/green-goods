@@ -6,7 +6,7 @@ import { useState } from "react";
 import { useIntl } from "react-intl";
 import { ActPhaseLine, actPhaseText } from "@/components/ActPhaseLine";
 import { queuedCreationPill } from "./poolPresentation";
-import { rowDueDetail } from "./poolTime";
+import { promiseRowDueDetail } from "./poolTime";
 
 /** A group past its deadline can't be finished; one with none never lapses. */
 export function isPastDeadline(dueDate: bigint | null | undefined, now: number): boolean {
@@ -58,7 +58,12 @@ export function PoolQueuedRows({ console: pool, rows, now }: PoolQueuedRowsProps
   return (
     <ul className="@container flex flex-col gap-(--gg-list-gap)" data-testid="pool-queued">
       {rows.map((row) => {
-        const phase = pool.queuedPhase(row.jobId);
+        const sendPhase = pool.queuedPhase(row.jobId);
+        // A check that could not run says nothing about the send on record, which may still land.
+        const phase =
+          row.hasRecordedSend && sendPhase.status === "failed"
+            ? ({ status: "idle" } as const)
+            : sendPhase;
         const pill = queuedCreationPill(row, phase.status, formatMessage);
         const expired =
           !row.hasRecordedSend &&
@@ -99,16 +104,19 @@ export function PoolQueuedRows({ console: pool, rows, now }: PoolQueuedRowsProps
             ? { text: said, tone: "error" as const }
             : said;
         const units = note ? null : `${row.targetUnits} ${row.unitLabel}`.trim() || null;
-        const sendLabel = row.failed
-          ? formatMessage({
-              id: "hub.garden.pool.queued.retry",
-              defaultMessage: "Try Again",
-            })
-          : formatMessage({
-              id: "hub.garden.pool.queued.sendNow",
-              defaultMessage: "Send Now",
-            });
-        const SendGlyph = row.failed ? RiRefreshLine : RiSendPlaneLine;
+        // One that may already have gone is looked for on chain, never sent again.
+        const sendLabel = row.hasRecordedSend
+          ? formatMessage({ id: "app.commitment.queue.checkAgain" })
+          : row.failed
+            ? formatMessage({
+                id: "hub.garden.pool.queued.retry",
+                defaultMessage: "Try Again",
+              })
+            : formatMessage({
+                id: "hub.garden.pool.queued.sendNow",
+                defaultMessage: "Send Now",
+              });
+        const SendGlyph = row.hasRecordedSend || row.failed ? RiRefreshLine : RiSendPlaneLine;
         return (
           <li key={row.jobId}>
             <CommitmentRow
@@ -125,38 +133,42 @@ export function PoolQueuedRows({ console: pool, rows, now }: PoolQueuedRowsProps
               pending={pill.pending}
               note={note}
               units={units}
-              due={row.groupDueDate ? rowDueDetail(intl, BigInt(row.groupDueDate), now) : null}
+              due={
+                row.groupDueDate ? promiseRowDueDetail(intl, BigInt(row.groupDueDate), now) : null
+              }
               action={
-                // Stacked below 480px of row, so two acts take one button's width; with
-                // no gap their 44px finger boxes fill the 88px row exactly.
-                <span className="flex flex-col items-center @[480px]:flex-row @[480px]:gap-1">
-                  {row.discardable ? (
-                    <IconButton
-                      size="sm"
-                      aria-label={discardLabel}
-                      title={discardLabel}
-                      disabled={busyJobId !== null}
-                      onClick={() => void runQueued(row.jobId, acts.discardQueued)}
-                      icon={<RiDeleteBinLine aria-hidden="true" />}
-                    />
-                  ) : null}
-                  {/* A row that never tried has nothing to try again (A24). One the queue
+                phase.status !== "confirmed" && (
+                  // Stacked below 480px of row, so two acts take one button's width; with
+                  // no gap their 44px finger boxes fill the 88px row exactly.
+                  <span className="flex flex-col items-center @[480px]:flex-row @[480px]:gap-1">
+                    {row.discardable ? (
+                      <IconButton
+                        size="sm"
+                        aria-label={discardLabel}
+                        title={discardLabel}
+                        disabled={busyJobId !== null}
+                        onClick={() => void runQueued(row.jobId, acts.discardQueued)}
+                        icon={<RiDeleteBinLine aria-hidden="true" />}
+                      />
+                    ) : null}
+                    {/* A row that never tried has nothing to try again (A24). One the queue
                       refused can never send, so it offers Discard alone. */}
-                  {row.refusal ? null : (
-                    <IconButton
-                      emphasis="secondary"
-                      size="sm"
-                      aria-label={sendLabel}
-                      title={sendLabel}
-                      disabled={
-                        row.settlementDeferred || !isOnline || busyJobId !== null || expired
-                      }
-                      loading={busyJobId === row.jobId}
-                      onClick={() => void runQueued(row.jobId, acts.retryQueued)}
-                      icon={<SendGlyph aria-hidden="true" />}
-                    />
-                  )}
-                </span>
+                    {row.refusal ? null : (
+                      <IconButton
+                        emphasis="secondary"
+                        size="sm"
+                        aria-label={sendLabel}
+                        title={sendLabel}
+                        disabled={
+                          row.settlementDeferred || !isOnline || busyJobId !== null || expired
+                        }
+                        loading={busyJobId === row.jobId}
+                        onClick={() => void runQueued(row.jobId, acts.retryQueued)}
+                        icon={<SendGlyph aria-hidden="true" />}
+                      />
+                    )}
+                  </span>
+                )
               }
             />
             {/* The row leads with the phase's words; the line stays for screen

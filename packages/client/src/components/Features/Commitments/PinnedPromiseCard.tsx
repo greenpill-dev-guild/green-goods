@@ -15,6 +15,8 @@ interface PinnedPromiseCardProps {
   title: string;
   /** Offer or request, when the flow knows it; a promise of either kind leads as an offer. */
   direction?: CommitmentRowDirection | null;
+  /** What the promise counts, such as "25 buckets", on the detail line. */
+  units?: string | null;
   /** Opens the promise in a sheet without leaving the step. */
   onOpen: () => void;
   className?: string;
@@ -31,13 +33,15 @@ export function PinnedPromiseCard({
   kind,
   title,
   direction,
+  units,
   onOpen,
   className,
 }: PinnedPromiseCardProps) {
   const { formatMessage } = useIntl();
-  const label = formatMessage({
+  const kindLabel = formatMessage({
     id: kind === "proof" ? "app.commitment.pinned.proofFor" : "app.commitment.pinned.workFor",
   });
+  const label = units ? `${kindLabel} · ${units}` : kindLabel;
   // The button's name replaces the row's contents, the direction's named icon with them, so
   // a promise whose direction is known says it first, as the icon leads the row.
   const directionName =

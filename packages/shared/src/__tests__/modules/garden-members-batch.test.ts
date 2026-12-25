@@ -10,11 +10,14 @@ import {
   moveOnFromAddMembersHold,
   prepareAddMembersBatch,
   readAddMembersHold,
+  signaturesForMembers,
 } from "../../modules/garden/members-batch";
 import {
   type BatchExecution,
   BatchNotSubmittedError,
 } from "../../modules/transactions/batch-types";
+import { assertBatchQuote } from "../../modules/transactions/batch-budget";
+import { withGasHeadroom } from "../../modules/transactions/gas-headroom";
 import type { Address } from "../../types/domain";
 import { simulateTransaction } from "../../utils/blockchain/simulation";
 import { createFakeBatchingSender } from "../test-utils/transaction-fakes";
@@ -77,7 +80,9 @@ const add = (input: ReturnType<typeof setup>["input"], rows: GardenMemberRow[]) 
 describe("prepareAddMembersBatch", () => {
   it("sends every row in one call that every item shares", () => {
     const gardenAddress = address();
-    const rows = [row("gardener"), row("steward")];
+    const steward = row("steward");
+    // An explicit Steward row still calls the observer even if an Owner grant minted its hat.
+    const rows = [row("gardener"), { ...steward, role: "owner" as const }, steward];
 
     const prepared = prepareAddMembersBatch({
       id: "attempt-1",
@@ -99,7 +104,12 @@ describe("prepareAddMembersBatch", () => {
     expect(first.call.gasHeadroomPercent).toBe(10);
     expect(first.call.abi).toHaveLength(1);
     expect(first.call.address).toBe(MODULE);
-    expect(first.call.args).toEqual([gardenAddress, rows.map((r) => r.address), [0, 2]]);
+    expect(first.call.args).toEqual([gardenAddress, rows.map((r) => r.address), [0, 3, 2]]);
+    expect(prepared.items.map(({ call }) => call.gasBuffer)).toEqual([
+      2_000_000n,
+      2_000_000n,
+      2_000_000n,
+    ]);
     expect(second.call.data).toBe(first.call.data);
     expect(prepared.budget?.sponsorship).toBe("wallet");
     expect(prepared.budget?.maxGas).toBe("7000000");
@@ -146,6 +156,64 @@ describe("addGardenMembersBatch", () => {
     expect((sent[0] as Address[]).length).toBe(10);
     expect((sent[1] as Address[]).length).toBe(1);
     expect(outcome.added).toHaveLength(11);
+  });
+
+  it.each([
+    "wallet",
+    "passkey",
+  ] as const)("fits ten callback grants into the displayed count at the %s gas cap", async (rail) => {
+    const { input, sender, chain, wear } = setup(CONFIRMED);
+    const rows = Array.from({ length: 10 }, () => row("steward"));
+    const quote = vi.fn<NonNullable<typeof sender.preflightBatch>>(async (calls, budget) => {
+      const call = calls[0];
+      const estimate = BigInt((call.args[1] as Address[]).length) * 1_263_000n;
+      const gas = withGasHeadroom(estimate, calls) + (rail === "passkey" ? 730_000n : 0n);
+      const result = {
+        gas: gas.toString(),
+        maxFeePerGas: "2000000",
+        maxFee: (gas * 2_000_000n).toString(),
+        sponsored: rail === "passkey",
+        authority: rail === "passkey" ? ("user-operation" as const) : ("wallet" as const),
+      };
+      assertBatchQuote(budget, result);
+      return result;
+    });
+    sender.preflightBatch = quote;
+    if (rail === "wallet") {
+      vi.mocked(sender.sendContractCall).mockImplementation(async (_call, options) => {
+        await options?.onBeforeBroadcast?.();
+        await options?.onBroadcastReference?.({ kind: "transaction", hash });
+        return { hash, sponsored: false };
+      });
+    }
+    chain.refusal.mockImplementation(async () => {
+      wear(...rows);
+      return null;
+    });
+
+    const outcome = await addGardenMembersBatch({ ...input, rail, rows });
+
+    expect(signaturesForMembers(rows.map(({ role }) => role))).toBe(4);
+    expect(outcome.added.map(({ address }) => address)).toEqual(rows.map(({ address }) => address));
+    expect(outcome.notBatchable).toEqual([]);
+    const sends = vi.mocked(sender.sendContractCall).mock.calls.map(([call]) => call);
+    expect(sends.map(({ gasBuffer }) => gasBuffer)).toEqual([
+      3_000_000n,
+      3_000_000n,
+      3_000_000n,
+      1_000_000n,
+    ]);
+    expect(quote.mock.calls.map(([calls]) => calls[0])).toEqual(sends);
+    expect(
+      quote.mock.calls.every(
+        ([, budget]) => budget.maxGas === (rail === "wallet" ? "7000000" : "8000000")
+      )
+    ).toBe(true);
+    expect(
+      (await input.batches.list(input.scope)).map(
+        (record) => record.prepared.items[0].call.gasBuffer
+      )
+    ).toEqual(expect.arrayContaining([3_000_000n, 3_000_000n, 3_000_000n, 1_000_000n]));
   });
 
   it("collapses a repeated row, and asks nobody to sign for a role already held", async () => {

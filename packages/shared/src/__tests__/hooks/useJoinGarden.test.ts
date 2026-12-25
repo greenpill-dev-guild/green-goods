@@ -43,7 +43,7 @@ vi.mock("../../utils/blockchain/garden-hats", () => ({
 }));
 
 // Mock config
-vi.mock("../../config/appkit", () => ({
+vi.mock("../../config/wallet-config", () => ({
   getWagmiConfig: () => ({}),
 }));
 
@@ -74,7 +74,7 @@ vi.mock("../../utils/blockchain/simulation", () => ({
 }));
 // A wallet join asks the wallet onto the chain first; these tests have no wallet.
 vi.mock("../../modules/transactions/chain-guard", () => ({
-  ensureAppKitWalletChain: vi.fn().mockResolvedValue(undefined),
+  ensureMountedWalletChain: vi.fn().mockResolvedValue(undefined),
 }));
 vi.mock("../../modules/transactions/local-fork-safety", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../../modules/transactions/local-fork-safety")>()),
@@ -135,11 +135,15 @@ import {
   usePendingJoinsVersion,
 } from "../../hooks/garden/useJoinGarden";
 import {
+  trackGardenJoinAlreadyMember,
   trackGardenJoinCancelled,
   trackGardenJoinFailed,
+  trackGardenJoinStarted,
+  trackGardenJoinSuccess,
 } from "../../modules/app/analytics-events";
 import { trackContractError } from "../../modules/app/error-tracking";
 import { registerTelemetrySink } from "../../modules/app/telemetry-sink";
+import { captureSendActs } from "../test-utils/send-acts";
 import { gardensKeys } from "../../config/query-keys/garden";
 import { useActiveGardenStore } from "../../stores/useActiveGardenStore";
 import {
@@ -162,6 +166,7 @@ describe("hooks/garden/useJoinGarden", () => {
     // Default mocks
     mockUseUser.mockReturnValue({
       smartAccountAddress: MOCK_ADDRESSES.smartAccount,
+      primaryAddress: MOCK_ADDRESSES.smartAccount,
       smartAccountClient: createMockSmartAccountClient(),
       eoa: null,
     });
@@ -228,6 +233,7 @@ describe("hooks/garden/useJoinGarden", () => {
 
       mockUseUser.mockReturnValue({
         smartAccountAddress: MOCK_ADDRESSES.smartAccount,
+        primaryAddress: MOCK_ADDRESSES.smartAccount,
         smartAccountClient: mockClient,
         eoa: null,
       });
@@ -258,6 +264,7 @@ describe("hooks/garden/useJoinGarden", () => {
 
       mockUseUser.mockReturnValue({
         smartAccountAddress: MOCK_ADDRESSES.smartAccount,
+        primaryAddress: MOCK_ADDRESSES.smartAccount,
         smartAccountClient: mockClient,
         eoa: null,
       });
@@ -304,6 +311,7 @@ describe("hooks/garden/useJoinGarden", () => {
 
       mockUseUser.mockReturnValue({
         smartAccountAddress: MOCK_ADDRESSES.smartAccount,
+        primaryAddress: MOCK_ADDRESSES.smartAccount,
         smartAccountClient: mockClient,
         eoa: null,
       });
@@ -311,13 +319,24 @@ describe("hooks/garden/useJoinGarden", () => {
       const { result } = renderHookWithProviders(() => useJoinGarden(), { queryClient });
 
       let txHash: string | undefined;
-      await act(async () => {
-        txHash = await result.current.joinGarden(MOCK_ADDRESSES.garden);
+      const { endings } = await captureSendActs(async () => {
+        await act(async () => {
+          txHash = await result.current.joinGarden(MOCK_ADDRESSES.garden);
+        });
       });
 
       // Should return "already-member" for AlreadyGardener errors
       expect(txHash).toBe("already-member");
       expect(result.current.error).toBeNull();
+      // Its ending joins the press's send act on one attempt id.
+      expect(trackGardenJoinAlreadyMember).toHaveBeenCalledExactlyOnceWith({
+        gardenAddress: MOCK_ADDRESSES.garden,
+        attemptId: expect.any(String),
+      });
+      const [{ attemptId }] = vi.mocked(trackGardenJoinAlreadyMember).mock.calls[0]!;
+      expect(endings).toEqual([
+        expect.objectContaining({ attempt_id: attemptId, act: "garden_join", outcome: "failed" }),
+      ]);
     });
 
     describe("the active garden (DL-147)", () => {
@@ -331,6 +350,7 @@ describe("hooks/garden/useJoinGarden", () => {
         else mockClient.sendTransaction.mockResolvedValue(send);
         mockUseUser.mockReturnValue({
           smartAccountAddress: MOCK_ADDRESSES.smartAccount,
+          primaryAddress: MOCK_ADDRESSES.smartAccount,
           smartAccountClient: mockClient,
           eoa: null,
         });
@@ -390,6 +410,7 @@ describe("hooks/garden/useJoinGarden", () => {
 
       mockUseUser.mockReturnValue({
         smartAccountAddress: MOCK_ADDRESSES.smartAccount,
+        primaryAddress: MOCK_ADDRESSES.smartAccount,
         smartAccountClient: mockClient,
         eoa: null,
       });
@@ -415,6 +436,7 @@ describe("hooks/garden/useJoinGarden", () => {
 
       mockUseUser.mockReturnValue({
         smartAccountAddress: MOCK_ADDRESSES.smartAccount,
+        primaryAddress: MOCK_ADDRESSES.smartAccount,
         smartAccountClient: mockClient,
         eoa: null,
       });
@@ -425,16 +447,27 @@ describe("hooks/garden/useJoinGarden", () => {
     it("records a declined prompt as cancelled, not a conversion failure", async () => {
       const { result } = renderWithRejection(new Error("User rejected the request."));
 
-      await act(async () => {
-        await expect(result.current.joinGarden(MOCK_ADDRESSES.garden)).rejects.toThrow(
-          "User rejected the request."
-        );
+      const { endings } = await captureSendActs(async () => {
+        await act(async () => {
+          await expect(result.current.joinGarden(MOCK_ADDRESSES.garden)).rejects.toThrow(
+            "User rejected the request."
+          );
+        });
       });
 
       expect(trackGardenJoinCancelled).toHaveBeenCalledWith({
         gardenAddress: MOCK_ADDRESSES.garden,
         authMode: "passkey",
+        attemptId: expect.any(String),
       });
+      const [{ attemptId }] = vi.mocked(trackGardenJoinCancelled).mock.calls[0]!;
+      expect(endings).toEqual([
+        expect.objectContaining({
+          attempt_id: attemptId,
+          act: "garden_join",
+          outcome: "cancelled",
+        }),
+      ]);
       // The funnel event drives `failures.conversion-kill`; an abort is not a kill.
       expect(trackGardenJoinFailed).not.toHaveBeenCalled();
       // Nor is a user changing their mind an exception worth dashboarding.
@@ -449,17 +482,24 @@ describe("hooks/garden/useJoinGarden", () => {
         new Error(`An unknown RPC error occurred.\n\nRequest Arguments:\n  from: ${signerAddress}`)
       );
 
-      await act(async () => {
-        await expect(result.current.joinGarden(MOCK_ADDRESSES.garden)).rejects.toThrow(
-          "An unknown RPC error occurred."
-        );
+      const { endings } = await captureSendActs(async () => {
+        await act(async () => {
+          await expect(result.current.joinGarden(MOCK_ADDRESSES.garden)).rejects.toThrow(
+            "An unknown RPC error occurred."
+          );
+        });
       });
+      const [{ attemptId }] = vi.mocked(trackGardenJoinFailed).mock.calls[0]!;
+      expect(endings).toEqual([
+        expect.objectContaining({ attempt_id: attemptId, act: "garden_join", outcome: "failed" }),
+      ]);
 
       expect(trackGardenJoinFailed).toHaveBeenCalledWith({
         gardenAddress: MOCK_ADDRESSES.garden,
         error: "UnknownError",
         parsedErrorFamily: "UnknownError",
         authMode: "passkey",
+        attemptId: expect.any(String),
       });
       expect(trackGardenJoinCancelled).not.toHaveBeenCalled();
       expect(trackContractError).toHaveBeenCalled();
@@ -485,6 +525,7 @@ describe("hooks/garden/useJoinGarden", () => {
           .mockRejectedValueOnce(timedOut);
         mockUseUser.mockReturnValue({
           smartAccountAddress: MOCK_ADDRESSES.smartAccount,
+          primaryAddress: MOCK_ADDRESSES.smartAccount,
           smartAccountClient: mockClient,
           eoa: null,
         });
@@ -503,13 +544,27 @@ describe("hooks/garden/useJoinGarden", () => {
         ]);
         expect(trackGardenJoinFailed).not.toHaveBeenCalled();
 
+        // Each press is one attempt: the join's own events carry its send act's id (PRD-1561).
+        const actAttempts = captured.map(([, { attempt_id }]) => attempt_id);
+        expect(actAttempts[0]).toEqual(expect.any(String));
+        expect(actAttempts[1]).toBe(actAttempts[0]);
+        expect(actAttempts[3]).toBe(actAttempts[2]);
+        expect(actAttempts[2]).not.toBe(actAttempts[0]);
+        expect(
+          vi.mocked(trackGardenJoinStarted).mock.calls.map(([properties]) => properties.attemptId)
+        ).toEqual([actAttempts[0], actAttempts[2]]);
+        expect(vi.mocked(trackGardenJoinSuccess).mock.calls[0]?.[0].attemptId).toBe(actAttempts[0]);
+
         // A wallet join returns at broadcast, before its receipt, so it may still land. An
         // embedded wallet joins the same way and records its own sign-in kind.
-        for (const authMode of ["wallet", "embedded"]) {
+        for (const authMode of ["wallet", "embedded"] as const) {
+          // The shapes useUser() returns: an embedded wallet has no eoa and no smart account,
+          // only the primary address it derives (PRD-1570).
           mockUseUser.mockReturnValue({
             smartAccountAddress: null,
             smartAccountClient: null,
-            eoa: { address: MOCK_ADDRESSES.smartAccount },
+            eoa: authMode === "wallet" ? { address: MOCK_ADDRESSES.smartAccount } : null,
+            primaryAddress: MOCK_ADDRESSES.smartAccount,
             authMode,
           });
           const wallet = renderHookWithProviders(() => useJoinGarden(), { queryClient });
@@ -525,6 +580,14 @@ describe("hooks/garden/useJoinGarden", () => {
           ["send_act_started", "embedded", undefined],
           ["send_act_ended", "embedded", "confirming"],
         ]);
+        // The join funnel names the same sign-in kind as the send act.
+        for (const tracker of [trackGardenJoinStarted, trackGardenJoinSuccess])
+          expect(
+            vi
+              .mocked(tracker)
+              .mock.calls.slice(-2)
+              .map(([properties]) => properties.authMode)
+          ).toEqual(["wallet", "embedded"]);
         const sent = JSON.stringify(captured);
         expect(sent).not.toContain(MOCK_ADDRESSES.smartAccount);
         expect(sent).not.toContain(MOCK_ADDRESSES.garden);
@@ -544,6 +607,7 @@ describe("hooks/garden/useJoinGarden", () => {
 
       mockUseUser.mockReturnValue({
         smartAccountAddress: MOCK_ADDRESSES.smartAccount,
+        primaryAddress: MOCK_ADDRESSES.smartAccount,
         smartAccountClient: mockClient,
         eoa: null,
       });

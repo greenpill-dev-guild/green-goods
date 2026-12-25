@@ -38,7 +38,7 @@ export interface LeftSheetConfig {
   onClose: () => void;
   /** Blocks shell-level close gestures while an in-dialog write is active. */
   preventClose?: boolean;
-  /** AdminDialog size tier for this inspector. Defaults to `lg` at the shell. */
+  /** AdminDialog size tier for this inspector. Defaults to `medium` at the shell. */
   size?: LeftSheetDialogSize;
   /**
    * Workspace tone for the portaled dialog. The dialog portals out of

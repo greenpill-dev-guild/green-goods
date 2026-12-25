@@ -37,11 +37,12 @@ export default defineConfig({
         "src/index.ts",
         "src/types.ts",
       ],
+      // Two points under the unit run measured on 2026-12-12 (39.16/47.17/48.99/46.75).
       thresholds: {
-        branches: 10,
-        functions: 20,
-        lines: 20,
-        statements: 20,
+        branches: 37,
+        functions: 45,
+        lines: 46,
+        statements: 44,
       },
     },
     // Increase timeout for database tests
@@ -50,9 +51,9 @@ export default defineConfig({
   resolve: {
     alias: {
       "@": path.resolve(__dirname, "./src"),
-      "@green-goods/shared/sentry-redaction": path.resolve(
+      "@green-goods/shared/telemetry-redaction": path.resolve(
         __dirname,
-        "../shared/src/modules/app/sentry-redaction.ts"
+        "../shared/src/modules/app/telemetry-redaction.ts"
       ),
       "@green-goods/shared": path.resolve(__dirname, "../shared/src"),
       "node:diagnostics_channel": path.resolve(

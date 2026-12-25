@@ -10,7 +10,7 @@ import {
 } from "../../../__tests__/test-utils/transaction-fakes";
 import { EmbeddedSender } from "../embedded-sender";
 import { waitForReceipt } from "../receipt-wait";
-import { TransactionRevertedError } from "../types";
+import { TransactionConfirmationPendingError, TransactionRevertedError } from "../types";
 import { WalletSender } from "../wallet-sender";
 
 // The RPC holds MOCK_TX_HASH as a mined transaction; each test sets how its receipt poll answers.
@@ -49,6 +49,17 @@ describe("modules/transactions/receipt-wait", () => {
   it("rejects when the RPC loses the receipt poll, so a send that went out stays unconfirmed", async () => {
     rpc.answerReceiptPoll("unavailable");
     await expect(wait()).rejects.toBeInstanceOf(HttpRequestError);
+  });
+
+  it("keeps the wallet transaction hash when the receipt RPC is unavailable", async () => {
+    rpc.answerReceiptPoll("unavailable");
+    const result = senders.wallet().sendContractCall(createMockContractCall());
+
+    await expect(result).rejects.toBeInstanceOf(TransactionConfirmationPendingError);
+    await expect(result).rejects.toMatchObject({
+      submission: { hash: MOCK_TX_HASH, sponsored: false, confirmation: "pending" },
+      cause: expect.any(HttpRequestError),
+    });
   });
 
   it.each(

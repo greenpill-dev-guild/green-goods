@@ -10,18 +10,16 @@ import { arbitrum } from "viem/chains";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
-  appKit: null as unknown,
   trackSwitch: vi.fn(),
 }));
-vi.mock("../../../config/appkit", () => ({
+vi.mock("../../../config/wallet-config", () => ({
   getWagmiConfig: vi.fn(),
-  peekAppKit: () => mocks.appKit,
 }));
 vi.mock("../../app/walletNetworkSwitchAnalytics", () => ({
   trackWalletNetworkSwitch: mocks.trackSwitch,
 }));
 
-import { getWagmiConfig } from "../../../config/appkit";
+import { getWagmiConfig } from "../../../config/wallet-config";
 import { refusedForWalletNetwork } from "../../../utils/errors/wallet-network-refusal";
 import {
   ensureWagmiWalletChain,
@@ -87,18 +85,7 @@ function wallet({
   return { config, connector, on };
 }
 
-/** AppKit as the guard uses it; `switchNetwork` stands in for what AppKit does on a switch. */
-function appKitThat(switchNetwork: (network: { id: number }) => Promise<void>) {
-  const appKit = {
-    getCaipNetworks: () => [{ id: ARBITRUM }, { id: CELO }],
-    switchNetwork: vi.fn(switchNetwork),
-  };
-  mocks.appKit = appKit;
-  return appKit;
-}
-
 beforeEach(() => {
-  mocks.appKit = null;
   mocks.trackSwitch.mockClear();
 });
 
@@ -180,60 +167,6 @@ describe("ensureWagmiWalletChain", () => {
     expect(connector.switchChain).not.toHaveBeenCalled();
   });
 
-  it("switches through AppKit when AppKit owns the connection, so its selected network moves too", async () => {
-    const { config, connector, on } = wallet();
-    const appKit = appKitThat(async (network) => {
-      on.connector = network.id;
-      on.provider = network.id;
-    });
-
-    await ensureWagmiWalletChain(config, ARBITRUM);
-
-    expect(appKit.switchNetwork).toHaveBeenCalledWith({ id: ARBITRUM }, { throwOnFailure: true });
-    expect(connector.switchChain).not.toHaveBeenCalled();
-  });
-
-  it("asks the wallet through wagmi when AppKit moved only its own selection", async () => {
-    // AppKit skips the wallet when it holds no account for it, and its
-    // WalletConnect connector then reports the selection AppKit just set.
-    const { config, connector, on } = wallet();
-    appKitThat(async (network) => {
-      on.connector = network.id;
-    });
-
-    await ensureWagmiWalletChain(config, ARBITRUM);
-
-    expect(connector.switchChain).toHaveBeenCalledWith(
-      expect.objectContaining({ chainId: ARBITRUM })
-    );
-    expect(on.provider).toBe(ARBITRUM);
-    expect(mocks.trackSwitch).toHaveBeenCalledExactlyOnceWith(
-      expect.objectContaining({ outcome: "switched", via: "wagmi" })
-    );
-  });
-
-  // AppKit's own switch and the read after it take time as well, so the wallet
-  // can change hands before the second request.
-  it("asks the caller again before the second request, and makes none when it is refused", async () => {
-    const { config, connector, on } = wallet();
-    appKitThat(async (network) => {
-      on.connector = network.id;
-    });
-    const refusal = new Error("submission-ownership-changed");
-    const beforeSwitch = vi.fn().mockResolvedValueOnce(undefined).mockRejectedValueOnce(refusal);
-
-    await expect(ensureWagmiWalletChain(config, ARBITRUM, "write", beforeSwitch)).rejects.toBe(
-      refusal
-    );
-
-    expect(beforeSwitch).toHaveBeenCalledTimes(2);
-    expect(connector.switchChain).not.toHaveBeenCalled();
-    // AppKit was asked and left the wallet where it was, so the switch is still recorded.
-    expect(mocks.trackSwitch).toHaveBeenCalledExactlyOnceWith(
-      expect.objectContaining({ outcome: "failed", via: "appkit" })
-    );
-  });
-
   it("refuses to continue when the wallet still reports the old network after switching", async () => {
     const { config, connector } = wallet();
     connector.switchChain.mockResolvedValueOnce({ id: ARBITRUM });
@@ -258,16 +191,10 @@ describe("ensureWagmiWalletChain", () => {
     expect(gone.connector.getChainId).not.toHaveBeenCalled();
   });
 
-  it("reads a switch declined through AppKit as the person's rejection, and reports it without identity", async () => {
-    // AppKit rethrows every failure as its own error, with the wallet's inside.
+  it("reads a switch declined through wagmi as the person's rejection, and reports it without identity", async () => {
     const declined = new UserRejectedRequestError(new Error("User rejected the request."));
-    const { config } = wallet({ type: "injected" });
-    appKitThat(async () => {
-      throw Object.assign(new Error("User rejected the request."), {
-        name: "AppKitError",
-        originalError: declined,
-      });
-    });
+    const { config, connector } = wallet({ type: "injected" });
+    connector.switchChain.mockRejectedValueOnce(declined);
 
     await expect(ensureWagmiWalletChain(config, ARBITRUM)).rejects.toMatchObject({
       message: expect.stringContaining("Network switch rejected"),
@@ -280,7 +207,7 @@ describe("ensureWagmiWalletChain", () => {
       fromChainId: CELO,
       toChainId: ARBITRUM,
       connectorType: "injected",
-      via: "appkit",
+      via: "wagmi",
     });
   });
 
@@ -309,7 +236,7 @@ describe("ensureWagmiWalletChain", () => {
     expect(connector.switchChain).not.toHaveBeenCalled();
   });
 
-  it("takes the string id AppKit reports for an unlisted network as the wallet's network", async () => {
+  it("takes the string id a connector reports for an unlisted network as the wallet's network", async () => {
     const { config, connector } = wallet({ stored: ARBITRUM, connector: String(BASE) });
 
     await ensureWagmiWalletChain(config, ARBITRUM);

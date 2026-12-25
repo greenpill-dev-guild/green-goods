@@ -7,11 +7,18 @@ import {
     ISettlementPersonalServicePurchases as Personal
 } from "../../src/interfaces/ISettlementPersonalServicePurchases.sol";
 import { ICeloSettlementExecutor } from "../../src/interfaces/ICeloSettlementExecutor.sol";
+import { CeloSettlementExecutor } from "../../src/modules/CeloSettlementExecutor.sol";
 import { PersonalServicePurchaseFixture } from "../helpers/PersonalServicePurchaseFixture.sol";
 
 contract PersonalServiceRecoveryIntegrationTest is PersonalServicePurchaseFixture {
     function setUp() public {
         _setUpPersonalFixture();
+        // This buyer has a bounded refund destination. Contributor rewards use their plan rows.
+        CeloSettlementExecutor deployed = CeloSettlementExecutor(payable(address(executor)));
+        vm.startPrank(address(buyerSafe));
+        deployed.setPayeeApproval(REFUND_ACCOUNT, true);
+        deployed.setPayeeLimit(REFUND_ACCOUNT, PRICE + 10 ether);
+        vm.stopPrank();
     }
 
     function testIntegration_PersonalServiceRecovery_fullAllocationConservesPriceAndSuccessfulExcess() public {

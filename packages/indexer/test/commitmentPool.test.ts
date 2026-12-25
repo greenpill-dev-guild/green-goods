@@ -128,7 +128,7 @@ describe("Commitment Pooling read model", () => {
     assert.equal(pool?.pauseReasonBlockNumber, BigInt(START_BLOCK + 2));
   });
 
-  it("copies both creation recovery fields from CommitmentCreated without an RPC read", async () => {
+  it("indexes one promise with both recovery fields from CommitmentCreated without an RPC read", async () => {
     let db = createTestIndexer();
     const creationRequestKey = hash(41);
     const creationPayloadHash = hash(42);
@@ -167,8 +167,11 @@ describe("Commitment Pooling read model", () => {
       event: created,
       mockDb: db,
     });
-    const commitment = await db.Commitment.get(`${CHAIN_ID}-11`);
+    const commitments = await db.Commitment.getAll();
+    assert.equal(commitments.length, 1);
+    const [commitment] = commitments;
     assert.ok(commitment);
+    assert.equal(commitment.id, `${CHAIN_ID}-11`);
     assert.equal(commitment.creationRequestKey, creationRequestKey);
     assert.equal(commitment.creationPayloadHash, creationPayloadHash);
     assert.equal(commitment.creationSeen, true);

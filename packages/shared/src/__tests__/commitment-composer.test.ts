@@ -7,6 +7,7 @@ import {
   commitmentComposerSchema,
   MAX_COMMITMENT_REQUIREMENTS,
 } from "../hooks/commitment-pooling/useCommitmentComposerForm";
+import { parseCommitmentMetadata } from "../modules/commitment-pooling/metadata";
 import type { Address } from "../types/domain";
 
 const releaseScope = vi.hoisted(() => ({ settlementEnabled: true }));
@@ -70,6 +71,19 @@ describe("commitment composer validation", () => {
 
   it("accepts an ordinary one", () => {
     expect(commitmentComposerSchema.safeParse(values).success).toBe(true);
+  });
+
+  it("holds garden work to the contract's 500 linked works, so 120 pickups is one commitment", () => {
+    const asking = (requiredCount: number) =>
+      commitmentComposerSchema.safeParse({
+        ...gardenWork,
+        requirements: [{ actionUID: "0", requiredCount }],
+      });
+    expect(asking(120).success).toBe(true);
+    expect(asking(500).success).toBe(true);
+    const over = asking(501);
+    expect(over.success).toBe(false);
+    expect(over.error?.issues.some((issue) => issue.path.join(".") === "requirements")).toBe(true);
   });
 
   // The words stop where the metadata builder and the unit's own limit do, and
@@ -149,6 +163,25 @@ describe("commitment composer validation", () => {
 });
 
 describe("buildCommitmentCreationPayload", () => {
+  it.each([
+    [true, "REQUEST", "APPROVAL_GATED", "GARDEN", 0],
+    [true, "REQUEST", "OPEN", "GARDEN", 0],
+    [true, "REQUEST", "APPROVAL_GATED", "INDIVIDUAL", 1],
+    [true, "REQUEST", "APPROVAL_GATED", undefined, 1],
+    [false, "REQUEST", "APPROVAL_GATED", "GARDEN", 1],
+    [true, "OFFER", "APPROVAL_GATED", "GARDEN", 1],
+  ] as const)("maps protocol=%s, %s, %s, claimant=%s to claimant class %s", (protocolPool, direction, claimMode, claimType, expected) => {
+    const request = buildCommitmentCreationPayload({
+      values: { ...gardenWork, direction, claimMode, claimType },
+      clientCommitmentId: "steward-request",
+      poolId: 7n,
+      protocolPool,
+      creator: CREATOR,
+      gardenAddress: GARDEN,
+      nowSeconds: NOW,
+    });
+    expect(request.claimType).toBe(expected);
+  });
   it("rejects a rewarded Request from a restored member draft", () => {
     expect(() =>
       build({
@@ -494,5 +527,103 @@ describe("app-only release creation", () => {
       "G$ reward promises are unavailable"
     );
     expect(build().consideration.rail).toBe(0);
+  });
+});
+
+describe("a steward's USDC-only individual Request", () => {
+  const request = {
+    ...values,
+    direction: "REQUEST",
+    considerationRail: "ARBITRUM_EXTERNAL",
+    rewardUsdcAmount: "20.000001",
+  } as const;
+  const create = {
+    values: request,
+    chainId: 42161,
+    gardenAddress: "0xA2DF8Eb73444A3f3cf9b8E3749313C7471d7D5E3" as Address,
+    allowRequestReward: true,
+    creator: CREATOR,
+    clientCommitmentId: "usdc-request",
+    poolId: 7n,
+    nowSeconds: NOW,
+  };
+
+  it("queues exact base units, native USDC and the garden Safe without reading a G$ price", () => {
+    releaseScope.settlementEnabled = false;
+    expect(commitmentComposerSchema.safeParse(request).success).toBe(true);
+    const payload = buildCommitmentCreationPayload(create);
+    expect(payload.consideration).toEqual({
+      rail: 1,
+      amount: 20_000_001n,
+      source: "0x6877f57988DA56D64C85d3B14D0a4425e1532Cc8",
+      token: "0xaf88d065e77c8cC2239327C5EDb3A432268e5831",
+    });
+    expect(payload.claimType).toBe(1);
+    expect(parseCommitmentMetadata(JSON.parse(JSON.stringify(payload.metadata)))).toEqual({
+      version: 1,
+      title: values.title,
+      rewardVersion: 2,
+    });
+    expect(parseCommitmentMetadata({ version: 1, title: values.title })).not.toHaveProperty(
+      "rewardVersion"
+    );
+  });
+
+  it("stores an exact USDC leg beside independently specified G$ terms", () => {
+    const mixed = {
+      ...request,
+      considerationRail: "CELO_SETTLEMENT" as const,
+      considerationAmount: "1000000000000000000000",
+      considerationUsd: "5",
+    };
+    expect(commitmentComposerSchema.safeParse(mixed).success).toBe(true);
+    expect(commitmentComposerSchema.safeParse({ ...mixed, considerationUsd: "" }).success).toBe(
+      false
+    );
+    const payload = buildCommitmentCreationPayload({ ...create, values: mixed });
+    expect(payload.consideration).toMatchObject({ rail: 2, amount: 1000n * 10n ** 18n });
+    expect(payload.metadata?.reward?.usdCents).toBe("500");
+    expect(payload.metadata).not.toHaveProperty("rewardVersion");
+    expect(parseCommitmentMetadata(payload.metadata)?.rewardLegs).toEqual([
+      {
+        version: 2,
+        chainId: 42161,
+        token: "0xaf88d065e77c8cc2239327c5edb3a432268e5831",
+        amount: "20000001",
+      },
+    ]);
+  });
+
+  it.each([
+    "",
+    "0",
+    "-1",
+    "0.0000001",
+    "1e2",
+    "1,000",
+    "9".repeat(78),
+  ])("rejects an unrepresentable amount %s", (rewardUsdcAmount) => {
+    const invalid = { ...request, rewardUsdcAmount };
+    expect(commitmentComposerSchema.safeParse(invalid).success).toBe(false);
+    expect(() => buildCommitmentCreationPayload({ ...create, values: invalid })).toThrow();
+  });
+
+  it("refuses unsupported gardens, chains, claimants, or a mixed legacy declaration", () => {
+    for (const input of [
+      { ...create, gardenAddress: GARDEN },
+      { ...create, chainId: 1 },
+      { ...create, allowRequestReward: false },
+      { ...create, values: { ...request, direction: "OFFER" as const } },
+      { ...create, values: { ...request, claimType: "GARDEN" as const } },
+      { ...create, values: { ...request, rewardMatchedUsdc: true } },
+    ])
+      expect(() => buildCommitmentCreationPayload(input)).toThrow();
+    const generic = build({
+      considerationRail: "ARBITRUM_EXTERNAL",
+      considerationAmount: "1000000",
+      considerationSource: CREATOR,
+      considerationToken: MEMBER,
+    });
+    expect(generic.metadata).not.toHaveProperty("rewardVersion");
   });
 });

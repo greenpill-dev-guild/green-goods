@@ -3,9 +3,10 @@
  * against the Agent's reporting driver. Unit tests and stories run without the React Compiler, so
  * a stale render that only the compiled page shows is caught here and nowhere below.
  *
- * Every journey stops at Sign to Continue. The driver checks wallet signatures only, so a passkey
- * account's proof cannot pass it. That signature, a real device and a synced passkey need their
- * own proof.
+ * A passkey signs the step as soon as it connects, with no Sign to Continue press. The driver
+ * checks wallet signatures only, so it refuses that proof and the step offers Sign to Continue
+ * again: every journey stops there. The signature itself, a real device and a synced passkey
+ * need their own proof.
  */
 // TEST-QUALITY: allow-small-test-file - one journey per way in; each page load costs seconds on the dev client
 import { expect, type Page, test } from "@playwright/test";
@@ -126,6 +127,8 @@ test.describe("on a phone that last saw someone else's account", () => {
       await expect.poll(world.linkOpenings, CEREMONY).toBe(2);
       await connectedAccount(page);
       expect(world.linkOpenings()).toBe(2);
+      // The remounted page proved by itself, once: nobody pressed Sign to Continue.
+      expect(world.proofs()).toBe(1);
       expect(await world.passkeys()).toBe(1);
       expect(world.directory.holds("bea")).toBe(true);
       await keep(page, "account-created");
@@ -217,15 +220,22 @@ test("a link opened on the wrong account signs the browser out before Continue",
       ["es", "Cuenta y ayuda", "Cerrar sesión en este navegador"],
       ["pt", "Conta e ajuda", "Sair da conta neste navegador"],
     ] as const) {
-      // The reader's stored choice, as the language picker leaves it.
-      await page.evaluate((chosen) => localStorage.setItem("gg-language", chosen), language);
+      // The reader's stored choice, as the language picker leaves it: this site's storage and the
+      // cookie every Green Goods site shares (PRD-1493), which wins when the two differ.
+      await page.evaluate((chosen) => {
+        localStorage.setItem("gg-language", chosen);
+        document.cookie = `gg-language=${chosen}; Path=/`;
+      }, language);
       await page.reload({ waitUntil: "domcontentloaded" });
       const sheet = await openAccount(page, profile);
       await expect(sheet.getByRole("button", { name: signOut })).toBeVisible(CEREMONY);
       await keep(page, `sign-out-${language}`);
       await page.keyboard.press("Escape");
     }
-    await page.evaluate(() => localStorage.removeItem("gg-language"));
+    await page.evaluate(() => {
+      localStorage.removeItem("gg-language");
+      document.cookie = "gg-language=; Path=/; Max-Age=0";
+    });
     await page.reload({ waitUntil: "domcontentloaded" });
   });
   await test.step("signing out opens nothing and signs nothing", async () => {

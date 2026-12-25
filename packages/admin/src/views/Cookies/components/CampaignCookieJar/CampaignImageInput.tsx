@@ -169,6 +169,7 @@ export function CampaignImageInput({
                 })
               : undefined
           }
+          reserveMessage
         />
       ) : null}
     </div>

@@ -89,7 +89,7 @@ vi.mock("@wagmi/core", async (importOriginal) => ({
   readContract: mockReadContract,
 }));
 
-vi.mock("../../../config/appkit", () => ({ getWagmiConfig: () => receiptRpc.config }));
+vi.mock("../../../config/wallet-config", () => ({ getWagmiConfig: () => receiptRpc.config }));
 
 vi.mock("../../../hooks/blockchain/useContractTxSender", () => ({
   useContractTxSender: () => mockSendContractTx,

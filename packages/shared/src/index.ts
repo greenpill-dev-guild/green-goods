@@ -859,7 +859,6 @@ export {
 // ============================================================================
 export type { Locale } from "./providers/index";
 export {
-  AppKitProvider,
   AppProvider,
   AuthContext,
   // Unified auth provider (supports both passkey and wallet)
@@ -871,7 +870,6 @@ export {
   // Job Queue & Work
   JobQueueProvider,
   useApp,
-  useAppKit,
   useJobQueue,
   // Compatibility hook - prefer useWorkSelection/useWorkFormContext in new code.
   useWork,

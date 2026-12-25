@@ -10,13 +10,7 @@ import type {
 import { type FormEvent, useCallback, useState } from "react";
 import { useIntl } from "react-intl";
 import { publicCuration } from "@/content/publicCuration";
-import {
-  EditorialDivider,
-  EditorialHeading,
-  EditorialKicker,
-  EditorialLede,
-  EditorialPrimaryButton,
-} from "./atoms";
+import { EditorialDivider, EditorialHeading, EditorialLede, EditorialPrimaryButton } from "./atoms";
 
 type SubmitState = "idle" | "loading" | "ok" | "error";
 
@@ -111,19 +105,13 @@ export function PublicGetInTouch() {
     >
       <div className="editorial-cascade mx-auto grid max-w-7xl gap-12 sm:gap-8 @min-[70rem]:grid-cols-[1fr_1.1fr] @min-[70rem]:gap-24">
         <div>
-          <EditorialKicker tone="dark" className="mb-5">
-            {formatMessage({
-              id: "public.home.getInTouch.kicker",
-              defaultMessage: "§ 06: Get in touch",
-            })}
-          </EditorialKicker>
           <EditorialHeading id="public-get-in-touch-title" tone="dark">
             {formatMessage({
               id: "public.home.getInTouch.title",
               defaultMessage: "A letter, once a season.",
             })}
           </EditorialHeading>
-          <div className="mt-5 max-w-md">
+          <div className="mt-4 max-w-md">
             <EditorialLede tone="dark">
               {formatMessage({
                 id: "public.home.getInTouch.description",

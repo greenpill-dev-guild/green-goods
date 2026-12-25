@@ -37,6 +37,8 @@ export type GardenJoinRequestCipher = EncryptedRecordCipher & {
   accountKey(address: Address): string;
   proofKey(nonce: string): string;
   countGrantKey(payload: string): string;
+  /** A label of its own, so a count grant can never pass for a steward read grant. */
+  stewardGrantKey(payload: string): string;
 };
 
 export type GardenJoinRequestRecord = GardenJoinRequestQueueItem & {
@@ -151,6 +153,9 @@ export function createGardenJoinRequestCipher(secret: string): GardenJoinRequest
     },
     countGrantKey(payload) {
       return createHmac("sha256", key).update(`garden-join-count-grant:${payload}`).digest("hex");
+    },
+    stewardGrantKey(payload) {
+      return createHmac("sha256", key).update(`garden-join-steward-grant:${payload}`).digest("hex");
     },
   };
 }

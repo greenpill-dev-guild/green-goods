@@ -24,7 +24,7 @@ describe("global import-failure recovery", () => {
 
     await Promise.reject(error).catch(() => {
       window.dispatchEvent(event);
-      // AppKit catches the rejection after Vite has emitted this event.
+      // Openfort catches the rejection after Vite has emitted this event.
     });
 
     expect(appCodeRecovery.getSnapshot()).toBe(before + 1);

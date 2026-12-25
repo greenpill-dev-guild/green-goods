@@ -94,6 +94,9 @@
   --m3-error-container: var(--error-lighter);
   --m3-on-error-container: var(--error-dark);
   --admin-modal-scrim: rgb(var(--neutral-950) / 0.36);
+  /* Hub loading skeleton fill and pulse duration (DL-218): light #ECE9E2 on #FFFFFF. */
+  --admin-skeleton-fill: 236 233 226;
+  --admin-skeleton-pulse-duration: 1.6s;
 }
 
 /* --------------------------------------------------------------------------
@@ -238,6 +241,8 @@
   --m3-error-container: var(--error-light);
   --m3-on-error-container: var(--error-dark);
   --admin-modal-scrim: rgb(0 0 0 / 0.62);
+  /* Hub loading skeleton fill in dark (DL-218): #4A4138 lifted above the dark card. */
+  --admin-skeleton-fill: 74 65 56;
 }
 
 /* Dark-mode pair of the tone-derived re-declaration above (same scoping fix). */

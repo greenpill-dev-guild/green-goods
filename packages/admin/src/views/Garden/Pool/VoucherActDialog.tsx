@@ -42,6 +42,8 @@ export interface VoucherActDialogProps
   note: string;
   /** Where the act stands while it runs, under the note. */
   progress?: ReactNode;
+  /** A failure the dialog can say plainly, in place of the generic one; null for any other. */
+  describeFailure?: (error: unknown) => string | null;
   children: ReactNode;
 }
 
@@ -60,12 +62,14 @@ export function VoucherActDialog({
   confirmLabel,
   note,
   progress,
+  describeFailure,
   children,
   ...dialog
 }: VoucherActDialogProps) {
   const { formatMessage } = useIntl();
   const [busy, setBusy] = useState(false);
-  const [failed, setFailed] = useState(false);
+  // True for the generic failure, or the words a known one is said in.
+  const [failed, setFailed] = useState<boolean | string>(false);
   const close = () => {
     setFailed(false);
     onClose();
@@ -95,16 +99,20 @@ export function VoucherActDialog({
         }
       }}
       // The confirm dialog has logged it; a failure says so and stays.
-      onError={(error) => (mayStillLand(error) ? close() : setFailed(true))}
+      onError={(error) =>
+        mayStillLand(error) ? close() : setFailed(describeFailure?.(error) ?? true)
+      }
     >
       <div className="space-y-4">
         {children}
         {failed ? (
           <Alert variant="error">
-            {formatMessage({
-              id: "app.admin.actPhase.failed",
-              defaultMessage: "It didn’t go through, and nothing changed. You can try again.",
-            })}
+            {typeof failed === "string"
+              ? failed
+              : formatMessage({
+                  id: "app.admin.actPhase.failed",
+                  defaultMessage: "It didn’t go through, and nothing changed. You can try again.",
+                })}
           </Alert>
         ) : null}
         <p className="type-body text-text-sub">{note}</p>

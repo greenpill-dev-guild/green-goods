@@ -13,7 +13,7 @@
 
 import { useMemo } from "react";
 
-import { type DueClock, fallsDueWithItsCycle } from "../../modules/commitment-pooling/due-dates";
+import { type DueClock, needsCycleEnd } from "../../modules/commitment-pooling/due-dates";
 import type { CommitmentReadModel } from "../../modules/commitment-pooling/types-core";
 import { useCommitmentCycles } from "./useCommitmentPooling";
 import { useExpiryClock } from "./useExpiryClock";
@@ -29,6 +29,8 @@ export interface DueClockRead {
   isError: boolean;
   /** Their first read waits for a connection (offline, nothing cached): unknown, not loading. */
   isPaused: boolean;
+  /** Whether the initial cycle read is in progress. */
+  cycleEndsLoading: boolean;
   retry: () => void;
 }
 
@@ -48,7 +50,7 @@ export function useDueClock(input: {
   const { chainId, poolId, commitments } = input;
   const { open, undated } = useMemo(() => {
     const stillOpen = commitments.filter(openToTakeUp);
-    return { open: stillOpen, undated: stillOpen.filter(fallsDueWithItsCycle) };
+    return { open: stillOpen, undated: stillOpen.filter(needsCycleEnd) };
   }, [commitments]);
   const needsCycleEnds = undated.length > 0;
   const cycles = useCommitmentCycles(
@@ -71,6 +73,7 @@ export function useDueClock(input: {
     known: !unread && !missing,
     isError: (unread && cycles.isError) || missing,
     isPaused: unread && cycles.fetchStatus === "paused",
+    cycleEndsLoading: unread && !cycles.isError && cycles.fetchStatus === "fetching",
     retry: () => void cycles.refetch(),
   };
 }

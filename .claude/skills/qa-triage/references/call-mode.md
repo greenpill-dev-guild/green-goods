@@ -10,15 +10,16 @@ this join and clustering, replaces the Phase 4 and Phase 6 gates with conservati
 the QA Sheet. One writer per session; the Phase 3b dedupe catches the other's records if both ran.
 
 - **Phases 1-2** — the source is threefold: `bun run qa pull --slug <slug> --run <id>` (the QA
-  app's verdicts and notes, exact Test IDs, from the run the call recorded into: the `run-N` id
-  in the session header, or in the parent's lede on a rerun; `--run latest-closed` when the run
-  was rolled over before this ran), the call's Gemini notes from Drive (title contains "QA" or
+  app's verdicts and notes, with exact Test IDs, from the `run-N` in the session header or the
+  parent's lede on a rerun), the call's Gemini notes from Drive (title contains "QA" or
   "Build Sync"), and any evidence page a tester linked from a note (a Notion or Drive URL beside
-  an issue number, carried into the slice's evidence comment as a link, never re-typed). App
-  verdicts recorded **during the call window** are ground truth — a run can hold several
+  an issue number, carried into the slice's evidence comment as a link, never re-typed). Pull
+  the recorded run by ID even after rollover. If the ID is missing, confirm the run from that
+  environment's history before using `--run latest-closed:<environment>`. App verdicts recorded
+  **during the call window** are ground truth — a run can hold several
   sessions, so filter joined entries by their `at` timestamps ([§ Session window](#session-window))
-  before calling anything verdict-backed; older entries are standing state. For a re-QA also pull
-  the run it checks (`bun run qa pull --slug <slug> --run <previous id> --out
+  before calling anything verdict-backed; older entries are standing state. For a re-QA, pull
+  the earlier closed run from the same environment (`bun run qa pull --slug <slug> --run <previous id> --out
   tmp/qa-session/<slug>/previous`) and pass `--previous tmp/qa-session/<slug>/previous/qa-state.json`
   to `qa report`, whose delta then names both runs. `N/A` means out of scope, never skipped
   ([`.claude/context/qa.md § Verdict vocabulary`](../../../context/qa.md)); ask the tester to clear a
@@ -123,11 +124,14 @@ degraded source becomes one flag line in the run's summary.
    The Blob store holds no build SHA, so this line ties the verdicts to a deployable. Pass the SHAs
    to `qa report --build client=<sha>,admin=<sha>`.
 2. **PostHog.** Switch to each surface's project (App `163591` for the PWA and website, Admin
-   `262122` for admin; skip docs). First run the degraded-telemetry probe from
-   [`sync-triage-pulse.md` § Phase 3](../../../../docs/routines/sync-triage-pulse.md); when the
-   exception payloads are structurally empty, flag `posthog: degraded` and skip matching. When
-   healthy, match each fail or blocked slice to in-window exceptions on its surface and route, and
-   keep only safe-summary fields: error hash, sessions, users, first and last seen, confidence.
+   `262122` for admin; skip docs). Run [`errors.payload-health`](../../../context/posthog-questions.md#errorspayload-health)
+   separately in each project. If a project has sampled events and zero events with a usable
+   type or message, flag `posthog: degraded` for that surface and skip matching only there. If the
+   probe fails, record that surface as unavailable and continue with the other project. A zero
+   sample means no recent error events remained after filtering out cancellations. For projects
+   with usable payloads or zero sampled events, match each fail or blocked slice to in-window
+   errors on its surface and route. Keep only safe-summary fields: error hash, sessions, users,
+   first and last seen, confidence.
    The parent gets at most one line of per-surface counts. An in-window error hash that matches no
    recorded case becomes a `[derived:telemetry]` line under `Not sliced`: the query has no tester
    predicate, so it may be ordinary production traffic.

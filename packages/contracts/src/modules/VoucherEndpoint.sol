@@ -12,8 +12,10 @@ import { Client } from "@chainlink/contracts-ccip/contracts/libraries/Client.sol
 /// @dev Live owners must satisfy the repository's community Safe release gates. Local EOA owners
 ///      are rehearsal stand-ins. A guardian can stop execution; only the owner can resume or upgrade.
 abstract contract VoucherEndpoint is OwnableUpgradeable, UUPSUpgradeable, ReentrancyGuardUpgradeable, CCIPReceiver {
-    // The pilot requires no waiting period; owner scheduling, pause and exact-code checks still apply.
-    uint256 public constant UPGRADE_DELAY = 0;
+    // A scheduled upgrade waits a day, like the Green Goods pool's timelock: with members' capped
+    // allowances standing on the escrow, a bad implementation could otherwise draw them at once. A pause
+    // stays immediate, so the guardian can still stop execution while an upgrade waits.
+    uint256 public constant UPGRADE_DELAY = 24 hours;
     address public immutable CCIP_ROUTER;
     uint256 public immutable LOCAL_CHAIN_ID;
 

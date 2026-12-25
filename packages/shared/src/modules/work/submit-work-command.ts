@@ -1,3 +1,4 @@
+import type { AuthMode } from "../../types/auth";
 import { queuedOutcome, submitAdmittedWork, uncheckedOutcome } from "./admitted-submission";
 import { connectivityStore } from "../../stores/connectivity";
 import { jobQueueDB } from "../job-queue/db";
@@ -34,7 +35,12 @@ export interface SubmitWorkCommand {
   onCheckpoint?: (checkpoint: WorkUploadCheckpoint) => Promise<void>;
   /** Supplied by a resumed journey; otherwise generated once before choosing a transport. */
   clientWorkId?: string;
-  authMode: "wallet" | "passkey" | "embedded" | null;
+  /**
+   * The press that started this Submit (PRD-1601). The queued job keeps it, so its uploads'
+   * signing requests, the queue's automatic retries included, name the same attempt.
+   */
+  attemptId?: string;
+  authMode: AuthMode;
   gardenAddress: Address | null;
   actionUID: number | null;
   actions: Action[];
@@ -366,6 +372,7 @@ export function createDefaultSubmitWorkPorts(
             clientWorkId: input.clientWorkId,
             authMode: input.authMode,
             admissionToken,
+            ...(input.attemptId ? { attemptId: input.attemptId } : {}),
             ...(!input.allowOfflineQueue ? { requiresExplicitSend: true } : {}),
           }
         );
@@ -435,6 +442,7 @@ export function createDefaultSubmitWorkPorts(
             assertOwnership: input.assertOwnership,
             userAddress: input.userAddress,
             clientWorkId: input.clientWorkId,
+            attemptId: input.attemptId,
             checkpoint: input.draft.uploadCheckpoint,
             onCheckpoint: input.onCheckpoint,
             onBroadcast: input.onBroadcast,

@@ -90,7 +90,7 @@ export const STORY_GROUP_COPIES: CommitmentReadModel[] = [
       state: "FULFILLED",
       derivedState: "FULFILLED",
       evidenceCount: 1,
-      considerationPaid: true,
+      payoutPlanStatus: "COMPLETE",
     })
   ),
   copy(

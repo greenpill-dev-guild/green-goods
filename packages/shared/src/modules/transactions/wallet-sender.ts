@@ -47,8 +47,8 @@ import {
 import type { Address } from "../../types/domain";
 import { TX_RECEIPT_TIMEOUT_MS } from "../../utils/blockchain/polling";
 import { isCanonicalTransactionHash } from "./confirmation";
-import { type EstimateTransactionGas, walletGasLimit } from "./gas-headroom";
-import { waitForReceipt } from "./receipt-wait";
+import { type EstimateTransactionGas, needsGasHeadroom, walletGasLimit } from "./gas-headroom";
+import { pendingReceiptError, waitForReceipt } from "./receipt-wait";
 import { readWalletAnswer, untilAbandoned, type WalletAnswer } from "./wallet-answer";
 import { reconcileWalletBroadcast } from "./wallet-reconciliation";
 import { quoteWalletBatch } from "./wallet-batch-preflight";
@@ -63,7 +63,6 @@ import {
 import { assertLocalArbitrumForkWallet } from "./local-fork-safety";
 import {
   type AtomicBatchOptions,
-  asReceiptWaitLimit,
   TransactionReplacementError,
   assertTypedDataChain,
   TransactionRevertedError,
@@ -306,13 +305,18 @@ export class WalletSender implements TransactionSender {
     );
     let quote: BatchQuote | undefined;
     if (options.batchBudget) {
-      quote = await this.preflightBatch([{ ...call, chainId }], options.batchBudget);
+      try {
+        quote = await this.preflightBatch([{ ...call, chainId }], options.batchBudget);
+      } catch (error) {
+        // A refused quote happens before asking the wallet or recording a send.
+        throw new BatchNotSubmittedError(error);
+      }
       await this.assertSigner(call, options);
     }
     // A call that asks for headroom gets its limit here, and in a batch that is the gas its budget
     // was checked at. The wallet sizes any other.
     const gas =
-      quote && call.gasHeadroomPercent
+      quote && needsGasHeadroom(call)
         ? BigInt(quote.gas)
         : await walletGasLimit(call, call.account!, chainId, this.deps.estimateGas!);
     if (gas !== undefined) await this.assertSigner(call, options);
@@ -350,7 +354,9 @@ export class WalletSender implements TransactionSender {
 
     // Some Safe-style wallets return a non-canonical hash-like identifier.
     // waitForTransactionReceipt only accepts canonical tx hashes, so skip
-    // waiting and preserve a pending result for the off-chain Safe flow.
+    // waiting and preserve a pending result for the off-chain Safe flow. One
+    // from a Safe waits for its signers, as its 32-byte proposal hash does below
+    // (PRD-957), so the act says that rather than that it is still checking.
     if (!isCanonicalTransactionHash(hash)) {
       // No address or hash material in the log context: aggregated logs must
       // stay free of identifying transaction data (short Safe identifiers
@@ -360,6 +366,15 @@ export class WalletSender implements TransactionSender {
         functionName: call.functionName,
         hashLength: hash.length,
       });
+      if ((await this.walletAnswer(call.account!, hash as Hex, chainId)) === "safe-proposal") {
+        options.onAwaiting?.("safe-signers");
+        return {
+          hash: hash as Hex,
+          sponsored: false,
+          confirmation: "pending",
+          awaiting: "safe-signers",
+        };
+      }
       return { hash: hash as Hex, sponsored: false, confirmation: "pending" };
     }
 
@@ -374,9 +389,8 @@ export class WalletSender implements TransactionSender {
       return { hash, sponsored: false, confirmation: "pending", awaiting: "safe-signers" };
     }
 
-    // Wait for on-chain confirmation, within the send's limit or else the
-    // sender's own, and verify the tx was not reverted. Past the limit the
-    // transaction is out and may still land: never a failure.
+    // Wait within the requested limit or the sender's default. A lost receipt
+    // leaves the submitted transaction pending.
     const limitMs = options.receiptWaitLimitMs || TX_RECEIPT_TIMEOUT_MS;
     let invalidReplacement: "cancelled" | "replaced" | undefined;
     let receipt: Awaited<ReturnType<NonNullable<WalletSenderDeps["waitForTransactionReceipt"]>>>;
@@ -391,7 +405,11 @@ export class WalletSender implements TransactionSender {
       });
     } catch (error) {
       if (invalidReplacement) throw new TransactionReplacementError(invalidReplacement);
-      throw asReceiptWaitLimit(error, limitMs, hash);
+      throw pendingReceiptError(error, limitMs, {
+        hash,
+        sponsored: false,
+        confirmation: "pending",
+      });
     }
     if (invalidReplacement) throw new TransactionReplacementError(invalidReplacement);
     if (receipt.status === "reverted") {

@@ -71,7 +71,7 @@ contract ReentrantStrategy is IOctantStrategy {
         } else if (attackVector == AttackVector.ReenterSetDonationAddress) {
             callData = abi.encodeWithSignature("setDonationAddress(address,address)", attackGarden, address(0xDEAD));
         } else if (attackVector == AttackVector.ReenterResumeVault) {
-            callData = abi.encodeWithSignature("resumeVault(address,address,address)", attackGarden, asset, address(this));
+            callData = abi.encodeWithSignature("resumeVault(address,address)", attackGarden, asset);
         }
         (callbackSucceeded, callbackResult) = target.call(callData);
     }

@@ -1,10 +1,9 @@
 /// <reference types="vitest" />
 
 import babel from "@rolldown/plugin-babel";
-import { sentryVitePlugin } from "@sentry/vite-plugin";
 import tailwindcss from "@tailwindcss/vite";
 import react, { reactCompilerPreset } from "@vitejs/plugin-react";
-import { existsSync, readdirSync, readFileSync, rmSync } from "fs";
+import { existsSync, readFileSync } from "fs";
 import { resolve } from "path";
 import { defineConfig, loadEnv, type Plugin, type UserConfig } from "vite";
 import mkcert from "vite-plugin-mkcert";
@@ -15,11 +14,16 @@ import {
 } from "../../scripts/lib/browser-support.mjs";
 import {
   assertEnvParity,
-  assertSentryDsnResolvable,
   clearAlphaAnalyticsKeys,
   dropVercelFrameworkVariables,
 } from "../../scripts/lib/env-parity.mjs";
+import { stagingPostHogSourceMaps } from "../../scripts/ops/staging-posthog-sourcemaps";
+import {
+  resolveTelemetryEnvironment,
+  telemetryBuildDefines,
+} from "../../scripts/lib/telemetry-build";
 import { resolveTunnelHmrConfig } from "../../scripts/lib/vite-tunnel-hmr.js";
+import { groveC0bFixturePlugin } from "../shared/fixtures/grove-c0b/vite-plugin";
 import {
   createPwaManifestBranding,
   type PwaManifestBranding,
@@ -29,21 +33,21 @@ import { APP_ROUTES, createPwaRoutingConfig } from "./src/config/pwaRouting";
 import { createChainImportsPlugin } from "./vite/chain-imports";
 import { createIconLeaves } from "./vite/icon-leaves";
 import { createPwaShellAssetsPlugin } from "./vite/pwa-shell";
+import { createPwaStartupChunkGroup } from "./vite/pwa-startup-chunks";
 import { createPublicSocialPreviewPlugin } from "./vite/social-preview";
+import { createBootHeroCopyPlugin } from "./vite/boot-hero-copy";
 import { createPublicLocalesPlugin } from "./vite/public-locales";
 import { createLocaleCataloguesPlugin } from "./vite/locale-catalogues";
 import { resolveViteWatchOptions } from "./vite/watch";
 
-const CLIENT_VERCEL_PROJECT_ID = "prj_AFl9rmdB5VJFKcpK4Art9had9DmG";
 const CLIENT_REACT_MODULES = /[\\/]node_modules[\\/](?:react|react-dom|react-is|scheduler)[\\/]/;
 const CLIENT_QUERY_MODULES =
   /[\\/]node_modules[\\/]@tanstack[\\/](?:query-core|react-query|react-query-persist-client|query-sync-storage-persister)[\\/]/;
 const CLIENT_VIEM_MODULES = /[\\/]node_modules[\\/](?:viem|ox|abitype)[\\/]/;
 const CLIENT_WALLET_MODULES =
-  /[\\/]node_modules[\\/](?:wagmi|permissionless|@wagmi|@walletconnect|@reown|@safe-global|@coinbase)[\\/]/;
+  /[\\/]node_modules[\\/](?:wagmi|permissionless|@wagmi|@walletconnect|@safe-global|@coinbase)[\\/]/;
 const CLIENT_VITE_RUNTIME_MODULES = /\0vite\/(?:preload-helper|modulepreload-polyfill)\.js/;
 const CLIENT_POSTHOG_MODULES = /[\\/]node_modules[\\/]posthog-js[\\/]/;
-const CLIENT_SENTRY_MODULES = /[\\/]node_modules[\\/]@sentry[\\/]/;
 // The installed app's startup, as scripts/check-pwa-precache-budget.mjs measures it, plus the
 // session gate it passes on the way in. The icons their modules draw share one chunk.
 const CLIENT_STARTUP_ROOTS = [
@@ -62,33 +66,6 @@ function envValue(key: string): string | undefined {
   return value ? value : undefined;
 }
 
-function projectScopedSentryDsn(vercelProjectId: string): string | undefined {
-  const sentryDsn = envValue("SENTRY_DSN");
-  if (!sentryDsn) return undefined;
-
-  return envValue("VERCEL_PROJECT_ID") === vercelProjectId ? sentryDsn : undefined;
-}
-
-function resolveClientSentryDsn(): string | undefined {
-  return (
-    envValue("VITE_SENTRY_CLIENT_DSN") ||
-    envValue("VITE_SENTRY_DSN") ||
-    envValue("SENTRY_CLIENT_DSN") ||
-    envValue("NEXT_PUBLIC_SENTRY_CLIENT_DSN") ||
-    envValue("NEXT_PUBLIC_SENTRY_DSN") ||
-    envValue("PUBLIC_SENTRY_CLIENT_DSN") ||
-    envValue("PUBLIC_SENTRY_DSN") ||
-    projectScopedSentryDsn(CLIENT_VERCEL_PROJECT_ID)
-  );
-}
-
-function normalizeSentryEnvironment(value: string | undefined): string | undefined {
-  const environment = value?.trim().toLowerCase();
-  if (!environment) return undefined;
-  if (environment === "prod") return "production";
-  return environment;
-}
-
 function resolveAppVersion(): string {
   const vercelCommitSha = envValue("VERCEL_GIT_COMMIT_SHA");
 
@@ -97,56 +74,6 @@ function resolveAppVersion(): string {
   }
 
   return envValue("VITE_APP_VERSION") || vercelCommitSha || envValue("GITHUB_SHA") || "dev";
-}
-
-function resolveSentryEnvironment(mode: string): string {
-  return (
-    normalizeSentryEnvironment(envValue("SENTRY_ENVIRONMENT")) ||
-    normalizeSentryEnvironment(envValue("VITE_SENTRY_ENVIRONMENT")) ||
-    normalizeSentryEnvironment(envValue("VERCEL_TARGET_ENV")) ||
-    normalizeSentryEnvironment(envValue("VITE_VERCEL_TARGET_ENV")) ||
-    normalizeSentryEnvironment(envValue("VERCEL_ENV")) ||
-    normalizeSentryEnvironment(envValue("VITE_VERCEL_ENV")) ||
-    normalizeSentryEnvironment(envValue("APP_ENV")) ||
-    normalizeSentryEnvironment(mode) ||
-    "development"
-  );
-}
-
-function deleteSourceMapsInDirectory(directory: string): void {
-  if (!existsSync(directory)) return;
-
-  for (const entry of readdirSync(directory, { withFileTypes: true })) {
-    const path = resolve(directory, entry.name);
-    if (entry.isDirectory()) {
-      deleteSourceMapsInDirectory(path);
-    } else if (entry.isFile() && entry.name.endsWith(".map")) {
-      rmSync(path, { force: true });
-    }
-  }
-}
-
-function deleteSentrySourceMapsPlugin(outDir: string): Plugin {
-  let registeredExitCleanup = false;
-  const cleanup = () => deleteSourceMapsInDirectory(outDir);
-
-  return {
-    name: "green-goods-delete-sentry-source-maps",
-    apply: "build",
-    enforce: "post",
-    buildStart() {
-      if (registeredExitCleanup) return;
-      registeredExitCleanup = true;
-      process.once("beforeExit", cleanup);
-      process.once("exit", cleanup);
-    },
-    writeBundle() {
-      cleanup();
-    },
-    closeBundle() {
-      cleanup();
-    },
-  };
 }
 
 function pwaHtmlMetadataPlugin(branding: PwaManifestBranding): Plugin {
@@ -226,20 +153,12 @@ export default defineConfig(async ({ command, mode }): Promise<UserConfig> => {
   const isCI = process.env.CI === "true";
   const skipMkcert = process.env.SKIP_MKCERT === "true";
   const nodeEnv = command === "build" ? "production" : "development";
-  const sentryAuthToken = envValue("SENTRY_AUTH_TOKEN");
-  const shouldUploadSentrySourceMaps = command === "build" && Boolean(sentryAuthToken);
-  // The PostHog upload lane (scripts/ops/upload-sourcemaps.js) sets
-  // GG_ENABLE_SOURCEMAPS so a production build emits maps for server-side upload
-  // even when Sentry is not configured — that is the current production path.
-  // Sentry upload keeps emitting them too. Any other build (Vercel deploy, local
-  // prod build) sets neither flag and ships no maps.
+  // Trusted main jobs request maps for PostHog. Staging builds upload their own maps.
+  const posthogSourceMaps = stagingPostHogSourceMaps(command, rootDir, "client", appVersion);
   const requestedSourceMaps = process.env.GG_ENABLE_SOURCEMAPS === "true";
   const enableSourceMaps =
-    command === "build" && (requestedSourceMaps || shouldUploadSentrySourceMaps);
-  const sentryDsn = resolveClientSentryDsn();
-  const sentryEnvironment = resolveSentryEnvironment(mode);
-  // The PWA flavor and the Sentry environment above are the last readers of Vercel's
-  // VITE_-prefixed copies. Vite collects what it exposes after this function returns.
+    command === "build" && (requestedSourceMaps || Boolean(posthogSourceMaps));
+  const telemetryEnvironment = resolveTelemetryEnvironment(mode);
   dropVercelFrameworkVariables(process.env);
   if (command === "build") {
     assertEnvParity({
@@ -247,12 +166,11 @@ export default defineConfig(async ({ command, mode }): Promise<UserConfig> => {
       env: process.env,
       schemaPath: resolve(rootDir, "env.schema"),
     });
-    assertSentryDsnResolvable({ app: "client", sentryDsn, env: process.env });
   }
   // After the parity check, which would warn about the keys it empties: alpha sends no
   // product analytics.
   clearAlphaAnalyticsKeys(process.env);
-  const sentryRelease = `green-goods-client@${shortAppVersion}`;
+  const telemetryRelease = `green-goods-client@${shortAppVersion}`;
   const indexerProxyTarget =
     process.env.VITE_ENVIO_INDEXER_URL?.trim() || "http://localhost:3006/v1/graphql";
   if (command === "build") {
@@ -289,10 +207,41 @@ export default defineConfig(async ({ command, mode }): Promise<UserConfig> => {
 
   const tunnelHmr = resolveTunnelHmrConfig(rootDir);
   const iconLeaves = createIconLeaves(CLIENT_STARTUP_ROOTS.map((path) => resolve(__dirname, path)));
+  const pwaStartupChunkGroup = createPwaStartupChunkGroup({
+    runtimeRoots: [
+      "src/routes/PwaRuntime.tsx",
+      "src/routes/WalletRuntimeProviders.tsx",
+      "src/routes/SessionGate.tsx",
+    ].map((path) => resolve(__dirname, path)),
+    signedInRoots: ["src/routes/AppShell.tsx", "src/views/Home/index.tsx"].map((path) =>
+      resolve(__dirname, path)
+    ),
+    signedOutRoots: ["src/views/Login/index.tsx"].map((path) => resolve(__dirname, path)),
+    excludedEntryRoots: [
+      "src/main.tsx",
+      "src/bootstrapPublic.tsx",
+      "src/bootstrapPwa.tsx",
+      "src/routes/Root.tsx",
+      "src/routes/PublicShell.tsx",
+      "src/config/routes.tsx",
+      "src/config/publicStartup.ts",
+      "src/components/Navigation/FocusedSiteHeader.tsx",
+      "src/components/Public/PublicWalletRuntimeProviders.tsx",
+      "../shared/src/modules/app/service-worker-registration.ts",
+      "../shared/src/modules/app/posthog-browser.ts",
+    ].map((path) => resolve(__dirname, path)),
+  });
 
   const plugins = [
+    posthogSourceMaps,
     devTunnelPlugin(),
     pwaHtmlMetadataPlugin(pwaBranding),
+    // Alpha builds alone carry the Grove storage fixture and its link in the App shell (PRD-1657).
+    ...(pwaBranding.flavor === "alpha"
+      ? [groveC0bFixturePlugin({ directory: "home/grove-c0b-v1", appLink: true })]
+      : []),
+    // The page shell paints each static page's real hero before the app loads.
+    createBootHeroCopyPlugin(),
     // Below the browser minimum the installed App and the reporting pages show an update screen.
     browserMinimumGatePlugin({
       surface: "client",
@@ -431,29 +380,6 @@ export default defineConfig(async ({ command, mode }): Promise<UserConfig> => {
         navigateFallback: "index.html",
       },
     }),
-    ...(shouldUploadSentrySourceMaps
-      ? [
-          ...sentryVitePlugin({
-            authToken: sentryAuthToken,
-            errorHandler(error) {
-              throw error;
-            },
-            org: process.env.SENTRY_ORG || "greenpill",
-            project:
-              process.env.SENTRY_CLIENT_PROJECT ||
-              process.env.SENTRY_PROJECT ||
-              "green-goods-client",
-            release: {
-              name: sentryRelease,
-            },
-            sourcemaps: {
-              filesToDeleteAfterUpload: [resolve(__dirname, "dist/**/*.map")],
-            },
-            telemetry: false,
-          }),
-          deleteSentrySourceMapsPlugin(resolve(__dirname, "dist")),
-        ]
-      : []),
   ];
 
   return {
@@ -464,7 +390,7 @@ export default defineConfig(async ({ command, mode }): Promise<UserConfig> => {
     build: {
       // The supported minimum, named so a Vite upgrade cannot move it; the CSS target follows it.
       target: [...SUPPORTED_BROWSER_TARGETS],
-      // 'hidden' emits .map files for server-side upload (PostHog / Sentry) but
+      // 'hidden' emits .map files for server-side upload (PostHog) but
       // omits the sourceMappingURL comment, so the maps are never referenced from
       // — or served to — browsers. The upload lane deletes them after upload.
       sourcemap: enableSourceMaps ? "hidden" : false,
@@ -472,13 +398,12 @@ export default defineConfig(async ({ command, mode }): Promise<UserConfig> => {
       manifest: true,
       rolldownOptions: {
         treeshake: {
-          // AppKit's React barrel re-exports unused Lit button wrappers. Their
-          // module only creates those wrappers, but its imports register the
-          // entire modal UI eagerly. Keep that UI on AppKit's dynamic path when
-          // none of the wrapper exports are used by the client.
           moduleSideEffects: [
+            // Attestation encoding uses only SchemaEncoder. The SDK and generated contracts
+            // declare classes, ABIs and constants; importing their barrels must not retain
+            // unused clients, decorated methods and contract factories in the offline shell.
             {
-              test: /[\\/]@reown[\\/]appkit[\\/]dist[\\/]esm[\\/]src[\\/]library[\\/]react[\\/]components\.js$/,
+              test: /[\\/]node_modules[\\/]@ethereum-attestation-service[\\/](?:eas-sdk|eas-contracts)[\\/]/,
               sideEffects: false,
             },
             // The commitment-pooling barrels and the client's promise-row and card barrels
@@ -530,13 +455,15 @@ export default defineConfig(async ({ command, mode }): Promise<UserConfig> => {
               // part of it, as the reporting pages reach the categories, must not split it into
               // one more file the page preloads. Keep its recovery state and worker protocol
               // together too: the preload-error handler reaches both before any route loads.
+              // The external-error rules and the telemetry context (PRD-1560) are reached from
+              // here and from the lazy PostHog loader, so they stay in this file.
               {
                 name: "error-reporting",
-                test: /\/packages\/shared\/src\/modules\/app\/(?:error-(?:breadcrumbs|categories|events)|cache-recovery|service-worker-protocol)\.ts$/,
+                test: /\/packages\/shared\/src\/(?:modules\/app\/(?:error-(?:breadcrumbs|categories|events)|cache-recovery|service-worker-protocol|external-errors|telemetry-context)|public-contracts\/telemetry-segmentation)\.ts$/,
                 priority: 45,
                 includeDependenciesRecursively: false,
               },
-              // Public read paths use viem without needing Reown/Wagmi UI.
+              // Public read paths use viem without needing wallet UI.
               {
                 name: "vendor-viem",
                 test: CLIENT_VIEM_MODULES,
@@ -555,7 +482,9 @@ export default defineConfig(async ({ command, mode }): Promise<UserConfig> => {
               // One module per icon (vite/icon-leaves.ts); the startup screens' icons share a chunk.
               iconLeaves.startupChunkGroup,
               { name: "vendor-posthog", test: CLIENT_POSTHOG_MODULES, priority: 10 },
-              { name: "vendor-sentry", test: CLIENT_SENTRY_MODULES, priority: 10 },
+              // First-party modules loaded unconditionally on installed startup share two chunks
+              // instead of scattering into hundreds of tiny files (vite/pwa-startup-chunks.ts).
+              pwaStartupChunkGroup,
             ],
           },
           strictExecutionOrder: true,
@@ -566,8 +495,11 @@ export default defineConfig(async ({ command, mode }): Promise<UserConfig> => {
       "import.meta.env.DEV": JSON.stringify(nodeEnv !== "production"),
       "import.meta.env.PROD": JSON.stringify(nodeEnv === "production"),
       "import.meta.env.VITE_APP_VERSION": JSON.stringify(shortAppVersion),
-      "import.meta.env.VITE_SENTRY_CLIENT_DSN": JSON.stringify(sentryDsn ?? ""),
-      "import.meta.env.VITE_SENTRY_ENVIRONMENT": JSON.stringify(sentryEnvironment),
+      ...telemetryBuildDefines({
+        surface: "app",
+        release: telemetryRelease,
+        environment: telemetryEnvironment,
+      }),
       "process.env.NODE_ENV": JSON.stringify(nodeEnv),
     },
     oxc: {
@@ -576,12 +508,11 @@ export default defineConfig(async ({ command, mode }): Promise<UserConfig> => {
       },
     },
     plugins,
-    // Deduplicate React, PostHog, and Sentry to prevent multiple instances
+    // Deduplicate React and PostHog to prevent multiple instances
     resolve: {
-      dedupe: ["react", "react-dom", "posthog-js", "@sentry/react"],
+      dedupe: ["react", "react-dom", "posthog-js"],
       alias: {
         "@": resolve(__dirname, "./src"),
-        "@green-goods/shared/sentry": resolve(__dirname, "../shared/src/modules/app/sentry.ts"),
         "@green-goods/shared/service-worker": resolve(
           __dirname,
           "../shared/src/modules/app/service-worker-registration.ts"
@@ -640,7 +571,6 @@ export default defineConfig(async ({ command, mode }): Promise<UserConfig> => {
         "react-hook-form",
         "zod",
         "posthog-js",
-        "@sentry/react",
         // ── @green-goods/shared runtime surface ──
         "@ethereum-attestation-service/eas-sdk",
         // Vite 8 resolves dependencies installed only under the linked shared
@@ -648,10 +578,11 @@ export default defineConfig(async ({ command, mode }): Promise<UserConfig> => {
         "@green-goods/shared > @hypercerts-org/contracts",
         "@green-goods/shared > @hypercerts-org/marketplace-sdk",
         "@green-goods/shared > @hypercerts-org/sdk",
+        "@green-goods/shared > @openfort/openfort-js",
+        "@green-goods/shared > @reown/appkit",
+        "@green-goods/shared > @reown/appkit-adapter-wagmi",
         "@green-goods/shared > @radix-ui/react-popover",
         "@radix-ui/react-select",
-        "@green-goods/shared > @reown/appkit-adapter-wagmi",
-        "@reown/appkit/react",
         "@green-goods/shared > @tanstack/query-persist-client-core",
         "@green-goods/shared > @use-gesture/react",
         "@green-goods/shared > @wagmi/core",
@@ -672,6 +603,7 @@ export default defineConfig(async ({ command, mode }): Promise<UserConfig> => {
         "idb-keyval",
         "multiformats/cid",
         "@green-goods/shared > permissionless",
+        "qrcode.react",
         "@green-goods/shared > permissionless/accounts",
         "@green-goods/shared > permissionless/clients/passkeyServer",
         "@green-goods/shared > permissionless/clients/pimlico",
@@ -698,7 +630,10 @@ export default defineConfig(async ({ command, mode }): Promise<UserConfig> => {
         "react-router-dom",
         "viem",
         "viem/actions",
+        "viem/siwe",
         "wagmi",
+        "wagmi/actions",
+        "wagmi/connectors",
         // ── the service worker (src/sw/sw.ts) ──
         // It is not reached from index.html, so the scan misses its imports too. A page that
         // registers the dev worker, as the browser suite's do, asks for them at request time.
@@ -715,7 +650,9 @@ export default defineConfig(async ({ command, mode }): Promise<UserConfig> => {
     server: {
       port: 3001,
       strictPort: true,
-      host: true,
+      // Loopback only unless someone asks for LAN device testing. The cloudflared tunnel
+      // (scripts/dev/tunnel.js) connects over loopback, so it does not need this.
+      host: process.env.GREEN_GOODS_DEV_LAN === "true" ? true : "127.0.0.1",
       open: false,
       // cloudflared quick tunnels change hostname each run; allow remote Host headers in dev.
       allowedHosts: tunnelHmr ? true : undefined,

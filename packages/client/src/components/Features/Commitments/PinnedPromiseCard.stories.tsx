@@ -43,3 +43,13 @@ export const ProofFor: Story = {
 export const WorkFor: Story = {
   args: { kind: "work", title: "Transplant 36 seedlings into the east beds" },
 };
+
+/** The unit stays on the card through logging and the review step. */
+export const WorkForBuckets: Story = {
+  args: {
+    kind: "work",
+    direction: "REQUEST",
+    title: "Weekly waste collection",
+    units: "25 buckets",
+  },
+};

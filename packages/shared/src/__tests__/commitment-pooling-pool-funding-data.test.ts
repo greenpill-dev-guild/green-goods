@@ -12,6 +12,7 @@ const SOURCE = "0xdddddddddddddddddddddddddddddddddddddddd" as const;
 const EXECUTOR = "0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee" as const;
 const TOKEN = "0xffffffffffffffffffffffffffffffffffffffff" as const;
 const RECIPIENT = "0x1111111111111111111111111111111111111111" as const;
+const PREVIOUS_EXECUTOR = "0x2222222222222222222222222222222222222222" as const;
 const KEY = `0x${"12".repeat(32)}` as const;
 const GDOLLAR_UNIT = 10n ** 18n;
 
@@ -235,6 +236,13 @@ function clientFactory(
     periodSpend?: readonly [bigint, bigint];
     allowance?: readonly [bigint, bigint, bigint, bigint, bigint];
     feeProbe?: { active: number; max: number };
+    /** The executor each dispatched command was recorded for. */
+    commandExecutor?: string;
+    /** The CCIP fee the module quotes for a transfer, by id. */
+    commandFee?: (disbursementId: bigint) => bigint;
+    /** The gas limit today's route asks for; a recorded command keeps the 3M it was sent with. */
+    routeGasLimit?: number;
+    pausedContracts?: Set<string>;
   } = {}
 ) {
   const chainIds: number[] = [];
@@ -246,13 +254,34 @@ function clientFactory(
         ? vi.fn().mockRejectedValue(new Error("block unreadable"))
         : vi.fn().mockResolvedValue({ timestamp: options.blockTimestamp ?? 2_100n }),
       readContract: vi.fn(
-        async ({ address, functionName }: { address: string; functionName: string }) => {
+        async ({
+          address,
+          functionName,
+          args,
+        }: {
+          address: string;
+          functionName: string;
+          args?: readonly unknown[];
+        }) => {
           if (options.failFunctions?.has(functionName)) throw new Error(`${functionName} failed`);
           if (functionName === "balanceOf") {
             if (options.failBalance) throw new Error("RPC failed");
             return 1_000n;
           }
-          if (functionName === "paused") return false;
+          if (functionName === "paused") return options.pausedContracts?.has(address) ?? false;
+          if (functionName === "commandRecord") {
+            return {
+              destinationChainSelector: 1n,
+              destinationExecutor: options.commandExecutor ?? EXECUTOR,
+              destinationGasLimit: 3_000_000,
+            };
+          }
+          if (functionName === "ccipRoute") {
+            return {
+              destinationChainSelector: 1n,
+              destinationGasLimit: options.routeGasLimit ?? 3_000_000,
+            };
+          }
           if (functionName === "gardenRouteOf") return [SAFE, ROLES, KEY, KEY, KEY, true] as const;
           if (functionName === "maxFeeBps") return 100;
           if (functionName === "maxFeeAmount") return 50n;
@@ -264,7 +293,12 @@ function clientFactory(
           if (functionName === "gardenPeriodSpend") {
             return options.periodSpend ?? ([1_900n, 1_000n] as const);
           }
-          if (functionName === "nativeFeeBalance") return 123n;
+          // The module on Arbitrum and the executor on Celo each answer this for their own reserve.
+          if (functionName === "nativeFeeBalance") return chainId === 42161 ? 5_109n : 123n;
+          if (functionName === "feeReserveMinimum") return 5_000n;
+          if (functionName === "quoteCommandFee") {
+            return options.commandFee?.(args?.[1] as bigint) ?? 100n;
+          }
           if (functionName === "isAcknowledgmentFeeReserveLow") return false;
           if (functionName === "allowances") {
             return options.allowance ?? ([100n, 1_000n, 100n, 500n, 2_000n] as const);
@@ -320,6 +354,50 @@ describe("pool funding hybrid reader", () => {
       "getPoolFundingFreshness"
     );
     expect(snapshot.fundingUnavailableReasons).toEqual([]);
+  });
+
+  it("holds payouts when the Arbitrum module can't pay to send one, whatever Celo's reserve says", async () => {
+    const read = (commandFee: bigint) =>
+      getPoolFundingSnapshot(42161, GARDEN, {
+        reader: reader(2_050),
+        createClient: clientFactory({ commandFee: () => commandFee }).createClient,
+        now: 2_050,
+      });
+    expect((await read(109n)).settlementUnavailableReasons).not.toContain("command_reserve_low");
+    expect((await read(110n)).settlementUnavailableReasons).toContain("command_reserve_low");
+  });
+
+  // 109 wei to spend. Payout 8 went alone; payout 9 went in batch 3, which the module quotes at 150.
+  it.each([
+    ["by one sent alone, not by a batch member", 100n, 3_000_000, false],
+    ["by one sent alone, when the reserve can't cover it", 110n, 3_000_000, true],
+    // The recorded command keeps its old gas limit, so its price says nothing about the next send.
+    ["by nothing, once the route asks for other gas", 110n, 2_000_000, false],
+  ])("prices the next payout %s", async (_name, fee, routeGasLimit, held) => {
+    const sent = (id: string, batchId: string | null) => ({
+      id: `42161-${id}`,
+      disbursementId: id,
+      commitmentId: null,
+      payoutPlanId: null,
+      fundingId: null,
+      batchId,
+      kind: "FUNDING",
+      source: SAFE,
+      recipient: RECIPIENT,
+      amount: "50",
+      state: "DISPATCHED",
+      attempt: 1,
+      executionKey: KEY,
+    });
+    const snapshot = await getPoolFundingSnapshot(42161, GARDEN, {
+      reader: reader(2_050, { disbursements: [sent("8", null), sent("9", "3")] }),
+      createClient: clientFactory({
+        commandFee: (id) => (id === 9n ? 150n : fee),
+        routeGasLimit,
+      }).createClient,
+      now: 2_050,
+    });
+    expect(snapshot.settlementUnavailableReasons.includes("command_reserve_low")).toBe(held);
   });
 
   it("reads the ledger stale once its processed blocks are more than two minutes old", async () => {
@@ -499,6 +577,44 @@ describe("pool funding hybrid reader", () => {
       expect.objectContaining({ executorChainId: 42220, executionKeys: [KEY] }),
       "getPoolFundingExecutions"
     );
+  });
+
+  it("reads the pause flag of the executor a dispatched transfer's command was recorded for", async () => {
+    // A route change's grace window: the command went to the previous executor, now paused.
+    const now = 2_050;
+    const clients = clientFactory({
+      commandExecutor: PREVIOUS_EXECUTOR,
+      pausedContracts: new Set([PREVIOUS_EXECUTOR]),
+    });
+    const snapshot = await getPoolFundingSnapshot(42161, GARDEN, {
+      reader: reader(now, {
+        disbursements: [
+          {
+            id: "42161-8",
+            disbursementId: "8",
+            commitmentId: null,
+            payoutPlanId: null,
+            fundingId: null,
+            batchId: null,
+            kind: "FUNDING",
+            source: SAFE,
+            recipient: RECIPIENT,
+            amount: "50",
+            state: "DISPATCHED",
+            attempt: 2,
+            executionKey: KEY,
+          },
+        ],
+      }),
+      createClient: clients.createClient,
+      now,
+    });
+    expect(snapshot.executorPaused).toBe(false);
+    expect(snapshot.commandExecutors).toEqual([
+      { executionKey: KEY, executor: PREVIOUS_EXECUTOR, paused: true },
+    ]);
+    // The send check compares this attempt with the caller's own read before a resend.
+    expect(snapshot.disbursements[0]?.attempt).toBe(2);
   });
 
   it("quotes a payout whose referenced child is absent from the indexed snapshot", async () => {

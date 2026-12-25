@@ -31,16 +31,7 @@ RUN bun install --frozen-lockfile
 # Node-only dev CLI wrapper used by the host development script.
 RUN bun --bun tsc -p packages/agent/tsconfig.json
 
-# Upload Sentry source maps when the deploy provides a BuildKit secret, then
-# remove maps so they are not copied into the runtime image.
-RUN --mount=type=secret,id=SENTRY_AUTH_TOKEN \
-    if [ -s /run/secrets/SENTRY_AUTH_TOKEN ]; then \
-      export SENTRY_AUTH_TOKEN="$(cat /run/secrets/SENTRY_AUTH_TOKEN)" && \
-      (cd packages/agent && bun run sentry:sourcemaps); \
-    else \
-      echo "SENTRY_AUTH_TOKEN build secret not set; skipping agent Sentry source-map upload"; \
-    fi && \
-    find packages/agent/dist -name '*.map' -delete
+RUN find packages/agent/dist -name '*.map' -delete
 
 FROM oven/bun:${BUN_VERSION} AS prod-deps
 WORKDIR /app
@@ -76,8 +67,8 @@ RUN apt-get update \
     && apt-get install -y --no-install-recommends \
       poppler-utils=25.03.0-5+deb13u4 \
       ffmpeg=7:7.1.5-0+deb13u1 \
-      libreoffice-writer=4:25.2.3-2+deb13u8 \
-      libreoffice-calc=4:25.2.3-2+deb13u8 \
+      libreoffice-writer=4:26.8.3.1-0+deb13u1 \
+      libreoffice-calc=4:26.8.3.1-0+deb13u1 \
       bubblewrap=0.12.0-1~deb13u1 \
       util-linux=2.41.5-0+deb13u1 \
     && rm -rf /var/lib/apt/lists/* \
@@ -111,7 +102,7 @@ RUN test -f packages/contracts/deployments/31337-latest.json && \
 
 # Fail the image build if Bun cannot resolve the runtime imports used by the
 # compiled agent from the production image layout.
-RUN cd packages/agent && bun -e "await import('./dist/config.js'); await import('./dist/api/server.js'); await import('./dist/services/agent-rpc.js'); await import('./dist/services/blockchain.js'); await import('@green-goods/shared/public-contracts'); await import('@green-goods/shared/sentry-redaction')"
+RUN cd packages/agent && bun -e "await import('./dist/config.js'); await import('./dist/api/server.js'); await import('./dist/services/agent-rpc.js'); await import('./dist/services/blockchain.js'); await import('@green-goods/shared/public-contracts'); await import('@green-goods/shared/telemetry-redaction')"
 
 # Default DB path points to the mounted Fly volume.
 ENV DB_PATH=/data/agent.db

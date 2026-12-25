@@ -78,7 +78,7 @@ vi.mock("@green-goods/shared/hooks/garden/useActiveGarden", () => ({
     selectGarden,
   }),
 }));
-vi.mock("@green-goods/shared/hooks/garden/useGardenJoinRequests", () => ({
+vi.mock("@green-goods/shared/hooks/garden/useAwaitingJoinRequests", () => ({
   useAwaitingJoinRequests: () => state.awaiting,
 }));
 vi.mock("@green-goods/shared/hooks/auth/usePrimaryAddress", () => ({

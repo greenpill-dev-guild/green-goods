@@ -23,7 +23,7 @@ function OpenInspector({ fallbackTone }: { fallbackTone: "review" | "garden" }) 
       ),
       onClose,
       tone: fallbackTone,
-      size: "md",
+      size: "small",
     }),
     [fallbackTone]
   );

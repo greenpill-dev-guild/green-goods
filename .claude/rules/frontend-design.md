@@ -95,7 +95,7 @@ Entity references in lists (gardens, actions) include small thumbnails — 40px 
 
 Text takes its size from the type scale, never from a raw Tailwind size (`text-xs` … `text-2xl`). That scale is the type roles: shared components use them on both surfaces (root `DESIGN.md` § Typography), and in admin each is at the Hub's density (`packages/admin/DESIGN.md` § Typography):
 
-- `type-title-lg` 22/28 for dialog, sheet, flow, and step titles; a step title takes its flow title's size through `FlowStepHeader`, above the step's 16px section titles and 14px rows (DL-063). The headline value in the shared `StatTile` also takes this role (DL-136) · `type-title-md` 16/24 for route headers, card and section titles, and state titles (the state block, DL-106) · `type-title-sm` 14/20. Titles are weight 600.
+- `type-title-lg` 22/28 for dialog, sheet, and flow titles. The headline value in the shared `StatTile` also takes this role (DL-136) · `type-title-md` 16/24 for route headers, pinned flow step titles through `FlowStepHeader` (DL-219, superseding DL-063), card and section titles, and state titles (the state block, DL-106) · `type-title-sm` 14/20. Titles are weight 600.
 - `type-body` 14px body · `type-label` 14px labels (500), every button size · `type-label-sm` 12px label (500) · `type-meta` 12px meta and supporting text · `type-meta-sm` 11px for chips and the smallest supporting lines.
 - `type-field` for field text and checkbox and choice labels: 16px on touch widths, 14px from 640px (DL-030).
 
@@ -242,13 +242,17 @@ patterns, with the shared `TextInput`, `Textarea`, `NativeSelect`, `Switch`,
 default surface and an underline on the public editorial surface (DL-022, DL-024). Mark required fields in both surfaces (the admin family renders
 its own aria-hidden asterisk from `required` — never hardcode `" *"` into label strings).
 
-**The installed app and the Hub** lay a field out one way (DL-105): the label above an
-outlined control, at the field title's 14px / 500, and a message line under it that reserves two
-lines for a hint or an error, so a message that fits never moves the form. The admin family,
-`FormField`, `FormattedAmountInput` and `DatePicker` draw that line with the shared
-`gg-field-message`, and the admin family and the date picker take the shared `gg-field-label`;
-each surface keeps its own corner and heights. `FileUploadField` still puts its help above the
-upload well.
+**The installed app and the Hub** lay a field out one way (DL-105, DL-216): the label above an
+outlined control, at the field title's 14px / 500, with a message line under it. The installed
+app reserves two lines for a hint or an error, so a message that fits never moves the form
+(DL-105). The Hub reserves one 16px line (`--gg-field-message-lines: 1`) only when the field
+has a hint, a character counter, or can show an error (required or validated, with
+`reserveMessage` on validated optional fields without a hint); a field with none of these
+reserves no space (DL-216, superseding DL-064 and DL-105's two-line reservation in the Hub).
+The admin family, `FormField`, `FormattedAmountInput` and `DatePicker` draw that line with the
+shared `gg-field-message`, and the admin family and the date picker take the shared
+`gg-field-label`; each surface keeps its own corner and heights. `FileUploadField` still puts
+its help above the upload well.
 
 **A field-input label is never a hand-rolled eyebrow.** Labeling an input, toggle, or
 selectable-card group with `type-label-sm text-text-soft` (the eyebrow/metadata token) makes that

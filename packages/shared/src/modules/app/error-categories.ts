@@ -8,13 +8,16 @@
  * @module modules/app/error-categories
  */
 
+import type { AuthMode } from "../../types/auth";
 import { type ParsedContractError, parseContractError } from "../../utils/errors/contract-errors";
 import { recordCrash } from "./crash-reports";
 import { logger } from "./logger";
 import { getAppContext, track } from "./posthog";
 import { getBreadcrumbs } from "./error-breadcrumbs";
-import { captureExternalError } from "./external-error-reporters";
-import { redactSentryString, sanitizeSentryContext } from "./sentry-redaction";
+import { getTelemetrySegmentation } from "./telemetry-context";
+import { getTelemetrySink, isUncaughtErrorCaptured } from "./telemetry-sink";
+import { classifyExternalError, externalErrorTags } from "./external-errors";
+import { redactTelemetryString, sanitizeTelemetryContext } from "./telemetry-redaction";
 
 const IS_DEV = import.meta.env.DEV;
 const IS_DEBUG = import.meta.env.VITE_POSTHOG_DEBUG === "true";
@@ -98,7 +101,7 @@ export interface ErrorContext {
   /** Transaction hash if relevant */
   txHash?: string;
   /** Auth mode when error occurred */
-  authMode?: "passkey" | "wallet" | "embedded" | null;
+  authMode?: AuthMode;
   /** Whether user was offline when error occurred */
   isOffline?: boolean;
   /** Additional metadata */
@@ -157,10 +160,10 @@ const REDACTED_TEXT_PROPERTIES = [
 ] as const;
 
 function redactErrorForTracking(error: Error): Error {
-  const redactedError = new Error(redactSentryString(error.message));
-  redactedError.name = redactSentryString(error.name || "Error");
+  const redactedError = new Error(redactTelemetryString(error.message));
+  redactedError.name = redactTelemetryString(error.name || "Error");
   if (error.stack) {
-    redactedError.stack = redactSentryString(error.stack);
+    redactedError.stack = redactTelemetryString(error.stack);
   }
   return redactedError;
 }
@@ -195,7 +198,7 @@ function redactErrorForTracking(error: Error): Error {
  */
 export function trackError(error: unknown, context: ErrorContext = {}): void {
   const {
-    severity = "error",
+    severity: requestedSeverity = "error",
     category = "unknown",
     source,
     userAction,
@@ -230,11 +233,23 @@ export function trackError(error: unknown, context: ErrorContext = {}): void {
   const originalErrorMessage =
     normalizedCause instanceof Error ? normalizedCause.message : undefined;
 
+  // WalletConnect's relay and the beta toolbar are someone else's code (PRD-1560). A relay
+  // reconnect that nothing of ours handled usually recovers, so it is a warning; a sign-in or
+  // signature our code reports as failed keeps its severity.
+  const external = classifyExternalError({
+    messages: [normalizedError.message, originalErrorMessage],
+    locations: [normalizedError.stack, metadata?.filename],
+  });
+  const unhandled = source === "window.onerror" || source === "unhandledrejection";
+  const severity: ErrorSeverity =
+    external?.recoverable && unhandled ? "warning" : requestedSeverity;
+
   // Build the error properties
   const rawProperties: Record<string, unknown> = {
     // App context (version and environment)
     app_version: appContext.app_version,
     environment: appContext.environment,
+    network: appContext.network,
     chain_id: appContext.chain_id,
 
     // Error details
@@ -277,6 +292,7 @@ export function trackError(error: unknown, context: ErrorContext = {}): void {
 
     // Additional metadata
     ...metadata,
+    ...(external ? externalErrorTags(external) : {}),
   };
 
   const authTelemetry = category === "auth";
@@ -290,31 +306,13 @@ export function trackError(error: unknown, context: ErrorContext = {}): void {
     for (const key of REDACTED_TEXT_PROPERTIES) {
       const value = rawProperties[key];
       if (typeof value === "string") {
-        rawProperties[key] = redactSentryString(value);
+        rawProperties[key] = redactTelemetryString(value);
       }
     }
   }
 
-  const properties = authTelemetry ? sanitizeSentryContext(rawProperties) : rawProperties;
+  const properties = authTelemetry ? sanitizeTelemetryContext(rawProperties) : rawProperties;
   const capturedError = redactErrorForTracking(normalizedError);
-
-  const fingerprint = String(properties.error_fingerprint);
-
-  if (source !== "window.onerror" && source !== "unhandledrejection") {
-    captureExternalError(capturedError, {
-      severity,
-      category,
-      source,
-      userAction,
-      gardenAddress: authTelemetry ? undefined : gardenAddress,
-      txHash: authTelemetry ? undefined : txHash,
-      authMode,
-      isOffline,
-      recoverable: recoverable ?? parsedContractError?.recoverable,
-      fingerprint,
-      metadata: properties,
-    });
-  }
 
   if (IS_DEBUG) {
     logger.info(`[ErrorTracking] ${severity.toUpperCase()}: ${capturedError.message}`, {
@@ -329,8 +327,25 @@ export function trackError(error: unknown, context: ErrorContext = {}): void {
     recordCrash(capturedError, properties);
     return;
   }
-  // The transport is registered lazily after startup; before then this safely no-ops.
   track("error_tracked", properties);
+  // Once its global listeners are installed the browser SDK captures global errors itself, so a
+  // second copy is not filed. Until then nothing of PostHog's is listening for them, even after
+  // the transport connects (the listeners load lazily): the exception is filed here, and before
+  // the transport connects the stand-in holds it. The kept-crash path files its own exception
+  // when it delivers the saved report.
+  if (!unhandled || !isUncaughtErrorCaptured(source)) {
+    try {
+      getTelemetrySink().captureException?.(capturedError, {
+        ...getTelemetrySegmentation(),
+        category,
+        source,
+        severity,
+        error_fingerprint: properties.error_fingerprint,
+      });
+    } catch (error) {
+      logger.warn("[ErrorTracking] PostHog exception capture failed", { error });
+    }
+  }
 }
 
 // ============================================================================

@@ -1,7 +1,7 @@
-import { createSmartAccountClient, type SmartAccountClient } from "permissionless";
-import { type Hex, http } from "viem";
+import { beginSignIn, endSignInWithout, markSignInNewAccount } from "../modules/app/signInAttempts";
+import type { SmartAccountClient } from "permissionless";
+import type { Hex } from "viem";
 import { createWebAuthnCredential, type P256Credential } from "viem/account-abstraction";
-import { getChain } from "../config/chains";
 import {
   buildPasskeyRecoveryContext,
   createPasskey,
@@ -10,12 +10,7 @@ import {
   getPasskeyRpId,
   isPasskeyServerEnabled,
 } from "../config/passkeyServer";
-import {
-  createPimlicoClientForChain,
-  createPublicClientForChain,
-  getPimlicoBundlerUrl,
-  getPimlicoSponsorshipPolicyId,
-} from "../config/pimlico";
+import { createPublicClientForChain } from "../config/pimlico";
 import {
   trackAuthPasskeyLoginFailed,
   trackAuthPasskeyLoginStarted,
@@ -25,6 +20,7 @@ import {
   trackAuthPasskeyRegisterSuccess,
   trackAuthSessionRestored,
 } from "../modules/app/analytics-events";
+import { createSponsoredSmartAccountClient } from "../modules/auth/sponsored-smart-account-client";
 import {
   type PasskeyAssertionCheck,
   verifyPasskeyAssertion,
@@ -138,25 +134,7 @@ async function buildSmartAccount(
     knownAddress,
     profile,
   });
-  const sponsorshipPolicyId = getPimlicoSponsorshipPolicyId(chainId);
-  const chain = getChain(chainId);
-  const pimlicoClient = createPimlicoClientForChain(chainId);
-  const client = createSmartAccountClient({
-    account,
-    chain,
-    bundlerTransport: http(getPimlicoBundlerUrl(chainId)),
-    paymaster: pimlicoClient,
-    paymasterContext: { sponsorshipPolicyId },
-    userOperation: {
-      estimateFeesPerGas: async () => {
-        const { fast } = await pimlicoClient.getUserOperationGasPrice();
-        return {
-          maxFeePerGas: fast.maxFeePerGas,
-          maxPriorityFeePerGas: fast.maxPriorityFeePerGas,
-        };
-      },
-    },
-  });
+  const client = createSponsoredSmartAccountClient(account, chainId);
   return { client, address: account.address as Hex };
 }
 
@@ -189,12 +167,30 @@ export const defaultPasskeyAdapters: PasskeyAdapters = {
   },
   telemetry: {
     restore: trackAuthSessionRestored,
-    registerStarted: trackAuthPasskeyRegisterStarted,
+    // Each press is also one sign-in attempt; its success is the session, not the passkey.
+    registerStarted: (event) => {
+      trackAuthPasskeyRegisterStarted(event);
+      markSignInNewAccount("passkey");
+    },
     registerSucceeded: trackAuthPasskeyRegisterSuccess,
-    registerFailed: trackAuthPasskeyRegisterFailed,
-    loginStarted: trackAuthPasskeyLoginStarted,
+    registerFailed: (event) => {
+      trackAuthPasskeyRegisterFailed(event);
+      endSignInWithout("passkey", event.reason === "cancelled" ? "cancelled" : "failed", {
+        reason: event.reason,
+        fromRegistration: true,
+      });
+    },
+    loginStarted: (event) => {
+      trackAuthPasskeyLoginStarted(event);
+      beginSignIn("passkey");
+    },
     loginSucceeded: trackAuthPasskeyLoginSuccess,
-    loginFailed: trackAuthPasskeyLoginFailed,
+    loginFailed: (event) => {
+      trackAuthPasskeyLoginFailed(event);
+      endSignInWithout("passkey", event.reason === "cancelled" ? "cancelled" : "failed", {
+        reason: event.reason,
+      });
+    },
   },
   isServerEnabled: isPasskeyServerEnabled,
   buildRecoveryContext: buildPasskeyRecoveryContext,

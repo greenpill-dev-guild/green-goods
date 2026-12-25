@@ -21,7 +21,7 @@ const META_CLASS =
   "font-mono text-[11px] font-medium uppercase tracking-[0.16em] text-text-soft-400";
 
 const ARROW_LINK_CLASS =
-  "group inline-flex shrink-0 items-center gap-2 border-b border-primary-action/35 pb-0.5 text-sm font-medium text-primary-action transition-colors hover:border-primary-action-hover hover:text-primary-action-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-action focus-visible:ring-offset-2";
+  "group inline-flex shrink-0 items-center gap-2 border-b border-primary-on-surface/35 pb-0.5 text-sm font-medium text-primary-on-surface transition-colors hover:border-primary-action-hover hover:text-primary-action-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-action focus-visible:ring-offset-2";
 
 function cycleTypeLabel(formatMessage: IntlShape["formatMessage"], cycleType: string | null) {
   return cycleType === "CAMPAIGN"
@@ -368,15 +368,12 @@ export function FinishedCycles({
           defaultMessage: "Finished seasons and campaigns",
         })}
       </EditorialHeading>
-      {/* Rows share the list's columns (subgrid), so every row's dates and
-          counts start on the same line. Narrow, the record line drops under
-          the name; wide, it sits beside its counts with the name taking the
-          slack. Before Chrome 117 (no subgrid), each row inherits the list's
-          columns and gaps instead and loses only that shared line. */}
+      {/* Subgrid aligns dates and counts across rows. Older browsers inherit the list columns. */}
       <ul className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-6 divide-y divide-stroke-soft-200 border-y border-stroke-soft-200 @[48rem]:grid-cols-[minmax(0,1fr)_auto_auto] @[48rem]:gap-x-10">
         {visible.map((cycle) => (
           <li
             key={cycle.id}
+            data-cycle-id={cycle.cycleId.toString()}
             className="col-span-full grid grid-cols-subgrid items-baseline gap-y-1 py-3 not-supports-[grid-template-columns:subgrid]:grid-cols-[inherit] not-supports-[grid-template-columns:subgrid]:gap-x-[inherit]"
           >
             <p

@@ -28,6 +28,7 @@ import { isDiscardableJob } from "../../modules/job-queue/job-recovery";
 import {
   hasRecordedSend,
   isTerminallyFailedJob,
+  mayHaveUnrecordedSend,
   recordedSendAwaiting,
 } from "../../modules/job-queue/queue-policy";
 import { creationRefusalOf } from "../../modules/commitment-pooling/creation-standing";
@@ -91,9 +92,11 @@ export interface PendingCommitmentCreation {
   discardable: boolean;
   /** Frozen deadline for a display-group copy; absent on legacy creations. */
   groupDueDate?: string;
-  /** A recorded send must still be reconciled after the deadline. */
+  /** A send of it may still land: it is only checked, never dropped, even past its deadline. */
   hasRecordedSend?: boolean;
-  /** Why its last send failed; absent when none has, and once it is tried again. */
+  /** Queued before its sends were recorded, so a try that failed may have gone out all the same. */
+  mayHaveUnrecordedSend?: boolean;
+  /** Why its last send did not go; absent when none has failed, and once it is tried again. */
   sendFailure?: FailedSendReason;
   createdAt: number;
 }
@@ -166,6 +169,8 @@ export interface CommitmentQueueState {
    * client work id, so Your Work can mark it "For a promise".
    */
   linkedWorkIds: ReadonlySet<string>;
+  /** Non-failed queued `workLink` counts keyed by `${commitmentId}:${requirementIndex}`. */
+  pendingWorkLinkCounts?: ReadonlyMap<string, number>;
   /**
    * Promises this member is taking up from this phone, by decimal id: a claim
    * queued, sending, or failed and not yet discarded. A promise listed here is
@@ -245,6 +250,24 @@ function explainFailedSend(lastError?: string): FailedSendReason | undefined {
 }
 
 /**
+ * What an earlier version stored for a creation that went out and was never answered. A phone
+ * keeps that text across App updates, and it is all such a job has to say so.
+ */
+const EARLIER_UNANSWERED_SEND = "transaction-confirmation-pending";
+
+/**
+ * Why a creation still on this phone did not go. One that waits for the chain has not failed,
+ * whatever an earlier try left behind, and one whose lost send never landed reads as not sent.
+ */
+function explainUnsentCreation(job: Job): FailedSendReason | undefined {
+  if (job.meta?.waitingReason === "awaiting-confirmation") return undefined;
+  if (mayHaveUnrecordedSend(job) && job.lastError === EARLIER_UNANSWERED_SEND) return undefined;
+  if (job.meta?.waitingReason === "send-intent-expired")
+    return { messageId: "app.pool.queued.notSentNote" };
+  return explainFailedSend(job.lastError);
+}
+
+/**
  * The viewer is passed in rather than resolved here: every caller already knows
  * who is reading, and a second identity source is a second thing that can
  * disagree about it.
@@ -311,6 +334,11 @@ export function useCommitmentQueueState(viewer?: Address | null): CommitmentQueu
     // queue something. Without this it would keep offering an act already
     // taken, which is the double-enqueue this whole mechanism exists to stop.
     refetchOnWindowFocus: "always",
+    // Nor does a cached answer hear what was queued while no screen that reads it was open, so a
+    // screen that opens reads the queue again. The app's reading cache never answers for it: a
+    // copy from an earlier visit would leave out a promise made since.
+    refetchOnMount: "always",
+    persister: undefined,
   });
 
   const refresh = useCallback(() => {
@@ -335,6 +363,7 @@ export function useCommitmentQueueState(viewer?: Address | null): CommitmentQueu
     const pendingCreates: PendingCommitmentCreation[] = [];
     const proofJobs: Job[] = [];
     const linkedWorkIds = new Set<string>();
+    const pendingWorkLinkCounts = new Map<string, number>();
     const takeUpIds = new Set<string>();
     let failedCount = 0;
     let hasPendingCreate = false;
@@ -387,11 +416,12 @@ export function useCommitmentQueueState(viewer?: Address | null): CommitmentQueu
           ...(payload.metadata?.displayGroup && payload.dueDate
             ? { groupDueDate: String(payload.dueDate) }
             : {}),
-          // Creations record submittedTxHash in meta; acts use sendCheckpoint.
-          // Discardability also accounts for a broadcast retained in memory.
+          // Discardability also accounts for a broadcast retained in memory, and for the
+          // transaction an earlier version kept in the job's meta.
           hasRecordedSend: !isDiscardableJob(job),
+          mayHaveUnrecordedSend: mayHaveUnrecordedSend(job),
           // One that gave up says so in its own words, not as a failed send.
-          sendFailure: failed ? undefined : explainFailedSend(job.lastError),
+          sendFailure: failed ? undefined : explainUnsentCreation(job),
           createdAt: job.createdAt,
         });
       }
@@ -415,6 +445,13 @@ export function useCommitmentQueueState(viewer?: Address | null): CommitmentQueu
       }
       if (commitmentId) {
         pendingCommitmentIds.add(commitmentId);
+        if (job.kind === "workLink") {
+          const { requirementIndex } = job.payload as { requirementIndex?: number };
+          if (typeof requirementIndex === "number") {
+            const key = `${commitmentId}:${requirementIndex}`;
+            pendingWorkLinkCounts.set(key, (pendingWorkLinkCounts.get(key) ?? 0) + 1);
+          }
+        }
         if (waitsForQueuedProof(job)) continue;
         const awaiting = recordedSendAwaiting(job);
         pendingActs.set(commitmentId, {
@@ -444,6 +481,7 @@ export function useCommitmentQueueState(viewer?: Address | null): CommitmentQueu
       pendingCreates,
       proofJobs,
       linkedWorkIds,
+      pendingWorkLinkCounts,
       takeUpIds,
       failedLinkWorkIds,
       isUnavailable: Boolean(viewer) && query.isError,

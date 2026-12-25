@@ -24,6 +24,7 @@
  *     node scripts/ops/vercel-ignore.mjs docs
  */
 import { execFileSync } from "node:child_process";
+import { existsSync, realpathSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -55,6 +56,7 @@ const TOOLCHAIN = [
   "scripts/lib/",
   "scripts/dev/node-cli.js",
   "scripts/ops/vercel-ignore.mjs",
+  "scripts/ops/vercel-install.mjs",
 ];
 // The only contracts paths the web bundles import (the package's `exports`).
 const CONTRACT_ARTIFACTS = [
@@ -62,7 +64,12 @@ const CONTRACT_ARTIFACTS = [
   "packages/contracts/abis/",
   "packages/contracts/deployments/",
 ];
-const APP_BUILD = ["env.schema", "scripts/dev/remove-public-sourcemaps.js"];
+const APP_BUILD = [
+  "env.schema",
+  "scripts/dev/remove-public-sourcemaps.js",
+  "scripts/ops/staging-posthog-sourcemaps.ts",
+  "scripts/ops/upload-sourcemaps.js",
+];
 
 function app(name) {
   return {
@@ -102,6 +109,7 @@ export const SITES = {
       "docs/DESIGN.md",
       "docs/static/img/green-goods-logo.png",
       "packages/client/public/icon.png",
+      "packages/admin/public/hub-icon-192.png",
       "packages/client/public/images/",
       "scripts/design/build-story-gallery.mjs",
     ],
@@ -276,4 +284,4 @@ function main() {
   process.exit(verdict.build ? 1 : 0);
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) main();
+if (process.argv[1] && existsSync(process.argv[1]) && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))) main();

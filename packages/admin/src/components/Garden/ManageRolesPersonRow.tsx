@@ -13,6 +13,7 @@ import {
 } from "@green-goods/shared/utils/blockchain/garden-roles";
 import { cn } from "@green-goods/shared/utils/styles/cn";
 import { RiUserLine } from "@remixicon/react";
+import type { ReactNode } from "react";
 import { useIntl } from "react-intl";
 import { getRoleLabel } from "./gardenUtils";
 import type { MemberPerson } from "./manageRoles";
@@ -82,6 +83,8 @@ interface ManageRolesPersonRowProps {
   person: MemberPerson;
   chainId: number;
   isViewer: boolean;
+  /** The email this garden's stewards may see, under the name. */
+  email?: string;
   /** The person's roles this viewer cannot remove, and why. */
   blocked: ReadonlyMap<GardenRole, GardenRoleRemovalBlock>;
   /** The person's roles picked for removal. */
@@ -96,6 +99,8 @@ interface ManageRolesPersonRowProps {
   historyError?: boolean;
   onAddRole?: () => void;
   addRoleDisabled?: boolean;
+  /** Says which roles the person's role gives but they lack, and restores them. */
+  restoreNotice?: ReactNode;
 }
 
 /**
@@ -107,6 +112,7 @@ export function ManageRolesPersonRow({
   person,
   chainId,
   isViewer,
+  email,
   blocked,
   selected,
   onToggle,
@@ -118,6 +124,7 @@ export function ManageRolesPersonRow({
   contribution,
   onAddRole,
   addRoleDisabled = false,
+  restoreNotice,
 }: ManageRolesPersonRowProps) {
   const intl = useIntl();
   const { formatMessage } = intl;
@@ -168,6 +175,11 @@ export function ManageRolesPersonRow({
               </span>
               {isViewer ? <YouTag /> : null}
             </p>
+            {email ? (
+              <p className="truncate type-body text-text-sub" title={email}>
+                {email}
+              </p>
+            ) : null}
             <MemberIdentity address={person.address} showName={false} />
             <GardenMembershipDates
               history={history}
@@ -216,6 +228,7 @@ export function ManageRolesPersonRow({
                 </li>
               ))}
             </ul>
+            {readOnly ? null : restoreNotice}
             {!readOnly
               ? reasons.map((reason) => (
                   <p key={reason} className="type-meta text-text-sub">

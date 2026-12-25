@@ -71,10 +71,6 @@ vi.mock("@green-goods/shared/utils/errors/tx-error-classifier", () => ({
   isMeaningfulTxErrorMessage: (message?: string) => Boolean(message),
 }));
 
-vi.mock("@green-goods/shared/utils/styles/cn", () => ({
-  cn: (...classes: Array<string | false | null | undefined>) => classes.filter(Boolean).join(" "),
-}));
-
 vi.mock("@green-goods/shared/utils/blockchain/vaults", () => ({
   formatTokenAmount: (value: bigint) => String(Number(value) / 1e18),
   getVaultAssetSymbol: (address: string) =>
@@ -100,8 +96,8 @@ vi.mock("@green-goods/shared/utils/blockchain/address", () => ({
   truncateAddress: (address: string) => `${address.slice(0, 6)}...${address.slice(-4)}`,
 }));
 
-vi.mock("@green-goods/shared/providers/AppKitProvider", () => ({
-  useAppKit: () => ({ open: vi.fn() }),
+vi.mock("@green-goods/shared/hooks/auth/useWalletModalOpen", () => ({
+  useWalletModal: () => ({ openProfile: vi.fn() }),
 }));
 
 vi.mock("@green-goods/shared/hooks/auth/useAuth", () => ({
@@ -273,7 +269,7 @@ describe("PublicFundingCard", () => {
     expect(screen.queryByRole("button", { name: "Try Again" })).not.toBeInTheDocument();
   });
 
-  it("connects via wallet auth (loginWithWallet), not the bare AppKit modal, when no wallet is connected (PRD-497)", async () => {
+  it("connects via wallet auth (loginWithWallet), not the bare Openfort modal, when no wallet is connected (PRD-497)", async () => {
     authState.primaryAddress = null;
     const user = userEvent.setup();
     renderCard("endow");

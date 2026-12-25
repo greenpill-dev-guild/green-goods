@@ -1,6 +1,6 @@
 import { isReceiptWaitTimeout, TransactionRevertedError } from "../../transactions/types";
 export { TransactionRevertedError } from "../../transactions/types";
-import { getWagmiConfig } from "../../../config/appkit";
+import { getWagmiConfig } from "../../../config/wallet-config";
 import { TX_RECEIPT_TIMEOUT_MS } from "../../../utils/blockchain/polling";
 import { waitForReceipt } from "../../transactions/receipt-wait";
 

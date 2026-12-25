@@ -9,6 +9,7 @@
 
 import type { Abi, Hex, TypedDataDefinition } from "viem";
 import type { Address } from "../../types/domain";
+import type { SmartAccountProfileId } from "../auth/account-profile";
 import type {
   BatchBudget,
   BatchQuote,
@@ -24,10 +25,13 @@ import type {
 export type AtomicBatchAction =
   | "pool-setup"
   | "commitment-creations"
+  | "commitment-confirmations"
+  | "commitment-cancellations"
   | "reward-edits"
   | "confirmer-edits"
   | "marketplace-approvals"
-  | "proof-and-send";
+  | "proof-and-send"
+  | "settlement-payouts";
 
 /** A single contract call to execute */
 export interface ContractCall {
@@ -51,6 +55,8 @@ export interface ContractCall {
    * A sender that sets the limit applies it; a wallet's own batch request (EIP-5792) cannot.
    */
   gasHeadroomPercent?: number;
+  /** Minimum extra execution gas for this call's best-effort callbacks. */
+  gasBuffer?: bigint;
 }
 
 export type BroadcastReference =
@@ -207,6 +213,13 @@ export interface TransactionSender {
 
   /** The auth mode this sender handles */
   readonly authMode: "passkey" | "embedded" | "wallet";
+
+  /**
+   * The Kernel account a smart-account sender signs with, which batch listings are keyed by. An
+   * email sign-in reports `authMode` "passkey" like a passkey does, so this, not the session's
+   * passkey profile, is what tells the two apart. Null for a wallet or an unknown account.
+   */
+  readonly accountProfile?: SmartAccountProfileId | null;
 }
 
 export class TransactionReplacementError extends Error {
@@ -291,8 +304,11 @@ export class WalletAnswerAbandonedError extends Error {
 
 /** Submitted without a canonical execution receipt; never announce success or resend automatically. */
 export class TransactionConfirmationPendingError extends Error {
-  constructor(readonly submission?: TxResult) {
-    super("transaction-confirmation-pending");
+  constructor(
+    readonly submission?: TxResult,
+    options?: ErrorOptions
+  ) {
+    super("transaction-confirmation-pending", options);
     this.name = "TransactionConfirmationPendingError";
   }
 }

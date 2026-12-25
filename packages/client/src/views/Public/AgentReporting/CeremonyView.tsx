@@ -18,7 +18,7 @@ import {
   type SpokenProblem,
 } from "./failures";
 import { GrantSummary } from "./GrantSummary";
-import { BrowserActs, JoinActs, OtherAccountLink } from "./LinkScreens";
+import { BrowserActs, JoinActs, OtherAccountLink, PairingCode } from "./LinkScreens";
 import { PublicationSkeleton, PublicationSummary } from "./PublicationSummary";
 import { CEREMONY_COPY, STEP_NAMES } from "./messages";
 import { WhatHappensNext } from "./WhatHappensNext";
@@ -30,6 +30,7 @@ type CeremonyViewProps = Pick<
   | "channelLabel"
   | "pairingCode"
   | "linkedAccount"
+  | "continuesToSigning"
   | "inAppBrowser"
   | "passkeyUnavailable"
   | "linkCopied"
@@ -418,19 +419,15 @@ export function CeremonyView(props: CeremonyViewProps) {
         </p>
       ) : null}
       {stage === "pairing" && !joinScreen && props.pairingCode ? (
-        <p
-          className="rounded-2xl border border-stroke-soft-200 bg-bg-weak-50 px-4 py-6 text-center font-mono text-3xl font-semibold tracking-[0.2em] text-text-strong-950 [overflow-wrap:anywhere] sm:text-4xl"
-          aria-label={props.pairingCode.split("").join(" ")}
-        >
-          {props.pairingCode}
-        </p>
+        <PairingCode code={props.pairingCode} />
       ) : null}
       {joinScreen || screen.opening || proving ? (
         <WhatHappensNext
           flow={
             joinScreen
               ? // A chat that is linked already has no code to send after joining.
-                `${stage === "linked" ? "joined" : "join"}${props.accountKind === "passkey" ? "Free" : "Paid"}`
+                // Passkey and email accounts are sponsored; only a wallet pays its own fee.
+                `${stage === "linked" ? "joined" : "join"}${props.accountKind === "passkey" || props.accountKind === "openfort" ? "Free" : "Paid"}`
               : screen.isLink
                 ? "link"
                 : "any"

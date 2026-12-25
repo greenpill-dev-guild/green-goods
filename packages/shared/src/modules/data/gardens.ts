@@ -21,7 +21,7 @@ const clientCache = new Map<number, GQLClient>();
 function getClient(chainId: number): GQLClient {
   let client = clientCache.get(chainId);
   if (!client) {
-    client = new GQLClient(getGardensSubgraphUrl(chainId));
+    client = new GQLClient(getGardensSubgraphUrl(chainId), "gardens-subgraph");
     clientCache.set(chainId, client);
   }
   return client;

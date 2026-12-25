@@ -217,7 +217,8 @@ describe("production existing source upgrade on process-owned forks", () => {
     const result = await simulateSourceUpgradePlan(p, m, a, seed.url, jobs);
     expect(result.paused).toBe(true);
     expect(result.liveBroadcast).toBe(false);
-    expect(result.deployments).toHaveLength(23);
+    // 22 libraries, SettlementPaymentLib (PRD-1647) among them, and the two implementations.
+    expect(result.deployments).toHaveLength(24);
     expect(result.ownerCalls).toHaveLength(4);
     expect(result.targets.map((t) => t.target)).toEqual(["pooling", "settlement"]);
     expect(result.planHash).toBe(voucherDigest(p));

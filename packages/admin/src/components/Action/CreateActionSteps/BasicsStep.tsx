@@ -25,6 +25,7 @@ export function BasicsStep({ form, domainOptions }: BasicsStepProps) {
           defaultMessage: "Title",
         })}
         error={form.formState.errors.title?.message}
+        reserveMessage
         {...form.register("title")}
         placeholder={formatMessage({
           id: "app.admin.actions.create.titlePlaceholder",
@@ -58,6 +59,7 @@ export function BasicsStep({ form, domainOptions }: BasicsStepProps) {
           defaultMessage: "Domain",
         })}
         error={form.formState.errors.domain?.message}
+        reserveMessage
         {...form.register("domain", { valueAsNumber: true })}
       >
         {domainOptions.map((option) => (
@@ -75,6 +77,7 @@ export function BasicsStep({ form, domainOptions }: BasicsStepProps) {
           defaultMessage: "Start date",
         })}
         error={form.formState.errors.startTime?.message}
+        reserveMessage
         {...form.register("startTime", { valueAsDate: true })}
       />
 
@@ -86,6 +89,7 @@ export function BasicsStep({ form, domainOptions }: BasicsStepProps) {
           defaultMessage: "End date",
         })}
         error={form.formState.errors.endTime?.message}
+        reserveMessage
         {...form.register("endTime", { valueAsDate: true })}
       />
     </div>

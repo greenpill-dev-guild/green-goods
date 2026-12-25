@@ -1,6 +1,7 @@
 import { getDocumentScrollPosition } from "@green-goods/shared/hooks/ui/useDocumentScrollLock";
 import { toastService } from "@green-goods/shared/components/Toast/toast.service";
 import { consumeAppLaunchFallback } from "@green-goods/shared/utils/app/browser";
+import { setBrowserReplayPath } from "@green-goods/shared/modules/app/posthog";
 import { useIntl } from "react-intl";
 import { lazy, Suspense, type SyntheticEvent, useEffect, useLayoutEffect, useRef } from "react";
 import { Outlet, useLocation, useNavigationType } from "react-router-dom";
@@ -262,7 +263,11 @@ const FOCUSED_SHELL_PREFIX = "/agent/reporting/";
  */
 export default function PublicShell() {
   useEffect(markPublicContentReady, []);
-  const focused = useLocation().pathname.startsWith(FOCUSED_SHELL_PREFIX);
+  const { pathname } = useLocation();
+  const focused = pathname.startsWith(FOCUSED_SHELL_PREFIX);
+  useLayoutEffect(() => {
+    setBrowserReplayPath(pathname);
+  }, [pathname]);
   usePublicRouteScrollReset();
   const { formatMessage } = useIntl();
   const fallbackPositionRef = useRef<PublicScrollPosition | null>(null);
@@ -307,7 +312,12 @@ export default function PublicShell() {
       onFocusCapture={prefetchPublicHeroOnIntent}
     >
       <SiteHeader />
-      <main className="vt-main flex flex-1 flex-col">
+      {/* The page's ground. This shell is one screen tall and the page runs past it, so until
+          now the root's background was what showed behind a section that has not faded in
+          yet. The root now takes the hero's and the footer's colour for the pull past either
+          end of the page (index.css), so the white ground is painted here, under every
+          section, and the root is seen only past the page's ends. */}
+      <main className="vt-main flex flex-1 flex-col bg-bg-white-0">
         <Outlet />
       </main>
     </div>

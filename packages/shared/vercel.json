@@ -1,6 +1,6 @@
 {
   "ignoreCommand": "node ../../scripts/ops/vercel-ignore.mjs design",
-  "installCommand": "cd ../.. && bun install --frozen-lockfile",
+  "installCommand": "cd ../.. && node scripts/ops/vercel-install.mjs",
   "buildCommand": "cd ../.. && bun run --filter @green-goods/shared build-storybook",
   "outputDirectory": "storybook-static",
   "headers": [

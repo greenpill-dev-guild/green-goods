@@ -163,7 +163,7 @@ export function VoucherIssuerDraftEditor({
       title={t(reviewed ? "review" : record ? "edit" : "create")}
       target={pool.name}
       description={t("reviewHelp")}
-      size="lg"
+      size="medium"
       height="stable"
       tone="community"
       preventClose={pending}

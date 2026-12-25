@@ -168,7 +168,7 @@ describe("CommitmentRow", () => {
 
     const row = screen.getByRole("button");
     expect(row).toHaveAccessibleName(
-      /^Ask A group of 10 separate promises Water the seedlings weekly In progress due 24 Oct\s*3 in progress, 3 kept$/
+      /^Request A group of 10 separate promises Water the seedlings weekly In progress due 24 Oct\s*3 in progress, 3 kept$/
     );
   });
 
@@ -203,6 +203,16 @@ describe("CommitmentRow", () => {
   it("claims no direction for a record not read yet", () => {
     renderRow({ direction: null });
 
+    expect(screen.queryByRole("img")).not.toBeInTheDocument();
+  });
+
+  it("orders Hub Promises detail lines as Offer/Request, holder, then time left without duplicating direction on the icon", () => {
+    renderRow({ detailLayout: "hub" });
+
+    const details = [...document.querySelectorAll(".gg-item-row-detail")].map(
+      (detail) => detail.textContent
+    );
+    expect(details).toEqual(["Offer", "maria.eth", "due 24 Oct"]);
     expect(screen.queryByRole("img")).not.toBeInTheDocument();
   });
 });

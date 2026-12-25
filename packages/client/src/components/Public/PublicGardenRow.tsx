@@ -1,4 +1,6 @@
+import { isPublicPassportPublished } from "@green-goods/shared/commitment-pooling/public";
 import { ENDOWMENT_DEPOSITS_ENABLED } from "@green-goods/shared/config/app";
+import { DEFAULT_CHAIN_ID } from "@green-goods/shared/config/default-chain";
 import { formatTokenAmount } from "@green-goods/shared/utils/blockchain/vaults";
 import type { PublicGardenSummary } from "@green-goods/shared/hooks/public/usePublicGardens";
 import type {
@@ -9,7 +11,12 @@ import type { PublicFundingIntentKind } from "@green-goods/shared/public-contrac
 import { useIntl } from "react-intl";
 import { Link } from "react-router-dom";
 import { ImageWithFallback } from "@/components/Display/Image/ImageWithFallback";
-import { EditorialGhostButton, EditorialMetaRow, EditorialPrimaryButton } from "./atoms";
+import {
+  EditorialGhostButton,
+  EditorialLinkArrow,
+  EditorialMetaRow,
+  EditorialPrimaryButton,
+} from "./atoms";
 import { GardenCoverFallback } from "./GardenCoverFallback";
 import { PublicGardenMeta } from "./PublicGardenMeta";
 import { getPublicGardenDescription } from "@/content/publicGardenNarrative";
@@ -72,6 +79,7 @@ export function PublicGardenRow({
       >
         <Link
           to={`/gardens/${garden.slug}`}
+          data-garden-id={garden.id}
           viewTransition
           className="group flex min-w-0 flex-1 basis-0 items-start gap-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-action focus-visible:ring-offset-2 sm:gap-5"
           aria-label={garden.name}
@@ -96,7 +104,7 @@ export function PublicGardenRow({
 
           <div className="flex min-w-0 flex-1 flex-col gap-1.5">
             <h3
-              className="min-w-0 font-serif text-lg font-normal leading-[1.15] tracking-[-0.012em] text-text-strong-950 group-hover:text-primary-action"
+              className="min-w-0 font-serif text-lg font-normal leading-[1.15] tracking-[-0.012em] text-text-strong-950 group-hover:text-primary-on-surface"
               title={garden.name}
             >
               <span className="line-clamp-2 [overflow-wrap:anywhere]">
@@ -145,6 +153,14 @@ export function PublicGardenRow({
             </EditorialGhostButton>
           )}
         </div>
+        {/* A funder choosing a garden can read its record first, where one is published. */}
+        {isPublicPassportPublished(DEFAULT_CHAIN_ID, garden.address) ? (
+          <div className="flex min-h-11 basis-full items-center">
+            <EditorialLinkArrow to={`/gardens/${garden.address}/passport`}>
+              {formatMessage({ id: "public.passport.read", defaultMessage: "Read the Passport" })}
+            </EditorialLinkArrow>
+          </div>
+        ) : null}
       </div>
     </div>
   );

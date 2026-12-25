@@ -1,12 +1,12 @@
 # ship
 
-Publication without ceremony. Ship proves the changed behavior locally, runs the budgeted push gate, and lets GitHub CI own broad regression coverage; the complete local gate is reserved for releases and explicit full-local requests, while critical surfaces run the selector's mandatory override.
+Ship stops at the stage you request. A readiness check leaves your files and Git unchanged. A commit stays local. Ship publishes only when you ask it to push, open a pull request or update one.
 
-**When to use it:** When your change is ready to commit, push, or open as a pull request.
+**When to use it:** Ask for a readiness check, a local commit, a push or a pull request, or to address the review comments on one.
 
-**What you get:** Your change published with targeted local proof and a green push gate, with GitHub CI as the final check.
+**What you get:** The result and evidence for your requested stage. A push requires the push gate. Pull request readiness also requires green GitHub CI on the current head.
 
-**How to invoke:** Commit, push, or PR intent activates it.
+**How to invoke:** Name the stage you want. A dry run only describes the checks.
 
 [`SKILL.md`](./SKILL.md) in this folder is the executable contract; this README is the human
 summary the [Skills Catalog](https://docs.greengoods.app/builders/agentic/skills) projects.

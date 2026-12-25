@@ -22,7 +22,7 @@ import {
   selectCommitmentSeat,
 } from "@green-goods/shared/commitment-pooling";
 import { groupCommitmentsForDisplay } from "@green-goods/shared/modules/commitment-pooling/display-groups";
-import { renderWithProviders, screen, within } from "../test-utils";
+import { renderWithProviders, screen, waitFor, within } from "../test-utils";
 
 /** The tab navigates into commitment detail, so it needs a router around it. */
 const render = (ui: ReactElement) => renderWithProviders(<MemoryRouter>{ui}</MemoryRouter>);
@@ -218,6 +218,7 @@ function useGardenPoolControllerMock(targetPool: CommitmentPoolRecord) {
     busyJobId,
     ownCreations,
     shownCreations,
+    queueUnreadable: queue.isUnavailable,
     rows,
     titleOf: () => null,
     commitments,
@@ -339,7 +340,7 @@ describe("GardenPool", () => {
       {
         kind: "group",
         group: { ...group, counts: { ...group.counts, requested: 0 } },
-        availabilityKnown: true,
+        availability: "known",
       },
     ]);
 
@@ -385,7 +386,7 @@ describe("GardenPool", () => {
     };
     mockUseCommitments.mockReturnValue(commitmentsResult({ commitments: copies }));
     mockUsePoolPromiseEntries.mockReturnValue([
-      { kind: "group", group: onClock, availabilityKnown: true },
+      { kind: "group", group: onClock, availability: "known" },
     ]);
 
     render(<GardenPool pool={pool()} />);
@@ -578,23 +579,31 @@ describe("GardenPool", () => {
     expect(mockDiscardJob).toHaveBeenCalledWith("job-1");
   });
 
-  it("withholds discard from a creation whose transaction was already sent", async () => {
+  it.each([
+    ["gave up on", "OPEN"],
+    // No one can take it now, yet it may have landed before the pool closed.
+    ["holds in a closed pool", "CLOSED"],
+  ] as const)("only checks again on a sent creation the queue %s, and never says it did not send", async (_case, state) => {
     // The record is the only local trace of a broadcast commitment. Deleting it
-    // would file a second one, so only Try again is offered.
+    // would file a second one, so it can only be looked for.
+    const user = userEvent.setup();
     mockUseQueueState.mockReturnValue({
       pendingCommitmentIds: new Set<string>(),
       failedCount: 1,
       failedCommitmentIds: new Set<string>(),
       hasPendingCreate: false,
-      pendingCreates: [creation({ failed: true, discardable: false })],
+      pendingCreates: [creation({ failed: true, discardable: false, hasRecordedSend: true })],
       isUnavailable: false,
       refresh: vi.fn(),
     });
 
-    render(<GardenPool pool={pool()} />);
+    render(<GardenPool pool={pool({ state })} />);
 
-    expect(screen.getByRole("button", { name: "Try Again" })).toBeInTheDocument();
+    expect(screen.getByText("May already be sent")).toBeInTheDocument();
+    expect(screen.queryByText("Didn't send")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Discard" })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Check Again" }));
+    expect(mockRetryAndSend).toHaveBeenCalledWith("job-1");
   });
 
   describe("for a reader who sends from their own tap (a wallet sign-in)", () => {
@@ -635,6 +644,8 @@ describe("GardenPool", () => {
       // Nothing sends it for them, so nothing may say it will.
       expect(screen.queryByText("Waiting to send")).not.toBeInTheDocument();
       expect(screen.queryByText(/sends when you are connected/i)).not.toBeInTheDocument();
+      // Send Now is already their way to try again, so the row adds no second one.
+      expect(screen.queryByRole("button", { name: "Try Again" })).not.toBeInTheDocument();
 
       await user.click(screen.getByRole("button", { name: "Send Now" }));
       expect(mockRetryAndSend).toHaveBeenCalledWith("job-1");
@@ -685,24 +696,139 @@ describe("GardenPool", () => {
     });
   });
 
-  it("keeps saying a queued creation sends itself for a reader the background flush sends for", () => {
+  describe("for a reader the background flush sends for (a passkey sign-in), after a try failed", () => {
+    const queued = (row: Record<string, unknown>) => ({
+      pendingCommitmentIds: new Set<string>(),
+      failedCount: 0,
+      failedCommitmentIds: new Set<string>(),
+      hasPendingCreate: true,
+      pendingCreates: [creation(row)],
+      isUnavailable: false,
+      refresh: vi.fn(),
+    });
+    const sendFailure = { messageId: "app.errors.blockchain.network.message" };
+
+    it.each([
+      ["with Discard", {}, ["Discard", "Try Again"]],
+      // The queue calls it discardable, but cannot tell a send that never left from one whose
+      // answer was lost, and Discard would drop the only record of one that may still land.
+      [
+        "alone on one queued before sends were recorded",
+        { mayHaveUnrecordedSend: true },
+        ["Try Again"],
+      ],
+    ])("says the try failed and what happens next, and offers Try Again %s", (_case, sent, acts) => {
+      mockUseQueueState.mockReturnValue(queued({ sendFailure, ...sent }));
+
+      render(<GardenPool pool={pool()} />);
+
+      expect(screen.getByText("Waiting to send")).toBeInTheDocument();
+      // It leads the row's one line, so a phone keeps it beside the act; the units follow.
+      expect(
+        document.querySelector("[data-component=PendingCreationRow] .gg-item-row-details")
+      ).toHaveTextContent(/^Last try failed\. Only on this phone\..*tries again when.*6 hours$/);
+      expect(screen.queryByText(/sends when you are connected/i)).not.toBeInTheDocument();
+      // Send Now belongs to a reader nothing sends for.
+      expect(screen.queryByRole("button", { name: "Send Now" })).not.toBeInTheDocument();
+
+      const row = document.querySelector("[data-component=PendingCreationRow]") as HTMLElement;
+      expect(
+        within(row)
+          .getAllByRole("button")
+          .map((button) => button.getAttribute("aria-label"))
+      ).toEqual(acts);
+    });
+
+    it("tries once for a tap, stays busy while it runs, and ignores a second tap", async () => {
+      const user = userEvent.setup();
+      let settle: () => void = () => undefined;
+      // The queue forgets the failure as the try starts, so the row reads as waiting meanwhile.
+      mockRetryAndSend.mockImplementation(() => {
+        mockUseQueueState.mockReturnValue(queued({}));
+        return new Promise<void>((resolve) => (settle = resolve));
+      });
+      mockUseQueueState.mockReturnValue(queued({ sendFailure }));
+
+      render(<GardenPool pool={pool()} />);
+      await user.click(screen.getByRole("button", { name: "Try Again" }));
+
+      const tryAgain = screen.getByRole("button", { name: "Try Again" });
+      expect(tryAgain).toHaveAttribute("aria-busy", "true");
+      // It keeps focus while it runs, so a keyboard or screen reader does not lose the row.
+      expect(tryAgain).toHaveFocus();
+      // Dropping it mid-send would lose the only record of what may have just gone out.
+      expect(screen.queryByRole("button", { name: "Discard" })).not.toBeInTheDocument();
+
+      await user.click(tryAgain);
+      expect(mockRetryAndSend).toHaveBeenCalledExactlyOnceWith("job-1");
+
+      // It ended with nothing to say it failed, so the row goes back to plain waiting.
+      settle();
+      await waitFor(() =>
+        expect(screen.queryByRole("button", { name: "Try Again" })).not.toBeInTheDocument()
+      );
+      expect(screen.getByText("Waiting to send")).toBeInTheDocument();
+    });
+
+    it("only checks again on one that may have gone, whatever an earlier try said", () => {
+      mockUseQueueState.mockReturnValue(
+        queued({ sendFailure, discardable: false, hasRecordedSend: true })
+      );
+
+      render(<GardenPool pool={pool()} />);
+
+      expect(screen.getByText("May already be sent")).toBeInTheDocument();
+      expect(screen.queryByText(/^Last try failed/)).not.toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Check Again" })).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Try Again" })).not.toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Discard" })).not.toBeInTheDocument();
+    });
+  });
+
+  // The pool's promises come from the network and this one from the phone, so neither read
+  // may hide it: a member who just made it would think it was lost (PRD-1478).
+  it.each([
+    ["are still loading", { isLoading: true }],
+    ["could not be loaded", { isError: true }],
+    ["cannot be read yet", { availability: UNAVAILABLE }],
+  ])("keeps a promise still on this phone in view while the pool's own %s", (_state, read) => {
     mockUseQueueState.mockReturnValue({
       pendingCommitmentIds: new Set<string>(),
       failedCount: 0,
       failedCommitmentIds: new Set<string>(),
       hasPendingCreate: true,
-      pendingCreates: [
-        creation({ sendFailure: { messageId: "app.errors.blockchain.network.message" } }),
-      ],
+      pendingCreates: [creation()],
       isUnavailable: false,
       refresh: vi.fn(),
     });
+    mockUseCommitments.mockReturnValue(commitmentsResult(read));
 
     render(<GardenPool pool={pool()} />);
 
+    expect(screen.getByText("Prune the north beds")).toBeInTheDocument();
     expect(screen.getByText("Waiting to send")).toBeInTheDocument();
-    expect(screen.getByText(/sends when you are connected/i)).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Send Now" })).not.toBeInTheDocument();
+  });
+
+  it.each([
+    "OPEN",
+    // Closed and set-up pools have no list, but still show what this phone holds to discard.
+    "CLOSED",
+  ] as const)("says the list may be incomplete when this phone's queue could not be read, in a pool that is %s", (state) => {
+    mockUseQueueState.mockReturnValue({
+      pendingCommitmentIds: new Set<string>(),
+      failedCount: 0,
+      failedCommitmentIds: new Set<string>(),
+      hasPendingCreate: false,
+      pendingCreates: [],
+      isUnavailable: true,
+      refresh: vi.fn(),
+    });
+
+    render(<GardenPool pool={pool({ state })} />);
+
+    expect(
+      screen.getByText(/could not check what is waiting to send on this phone/i)
+    ).toBeInTheDocument();
   });
 
   it("leaves another pool's creation where it belongs", () => {
@@ -1020,7 +1146,7 @@ describe("GardenPool", () => {
     expect(screen.getAllByText("Needs you")).toHaveLength(1);
   });
 
-  it("opens the Offer or Ask sheet from the +, each card fixing its direction by route", async () => {
+  it("opens the Offer or Request sheet from the +, each card fixing its direction by route", async () => {
     const user = userEvent.setup();
     mockUseCommitments.mockReturnValue(commitmentsResult({ commitments: [commitment()] }));
 
@@ -1028,8 +1154,8 @@ describe("GardenPool", () => {
 
     // Closed: one entry, no doors, and no form.
     expect(screen.queryByRole("button", { name: /^Offer Something/ })).not.toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Offer or Ask" }));
-    expect(await screen.findByRole("button", { name: /^Ask Something/ })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Offer or Request" }));
+    expect(await screen.findByRole("button", { name: /^Request Something/ })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "How Promises Work" })).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: /^Offer Something/ }));
@@ -1044,12 +1170,12 @@ describe("GardenPool", () => {
     const protocol = pool({ poolType: "PROTOCOL", garden: OTHER });
 
     const { unmount } = render(<GardenPool pool={protocol} />);
-    expect(screen.queryByRole("button", { name: "Offer or Ask" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Offer or Request" })).not.toBeInTheDocument();
     unmount();
 
     mockUseHasRole.mockReturnValue({ hasRole: true, isLoading: false });
     render(<GardenPool pool={protocol} />);
-    expect(screen.getByRole("button", { name: "Offer or Ask" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Offer or Request" })).toBeInTheDocument();
   });
 
   it("closes the doors without starting anything", async () => {
@@ -1057,7 +1183,7 @@ describe("GardenPool", () => {
     mockUseCommitments.mockReturnValue(commitmentsResult({ commitments: [commitment()] }));
 
     render(<GardenPool pool={pool()} />);
-    await user.click(screen.getByRole("button", { name: "Offer or Ask" }));
+    await user.click(screen.getByRole("button", { name: "Offer or Request" }));
     await user.click(screen.getByRole("button", { name: "Close" }));
 
     expect(screen.queryByRole("button", { name: "Offer" })).not.toBeInTheDocument();
@@ -1071,9 +1197,9 @@ describe("GardenPool", () => {
 
     expect(screen.getByText("No promises yet")).toBeInTheDocument();
     expect(screen.getByText("0 live")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Make an ask" })).not.toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Offer or Ask" }));
-    await user.click(await screen.findByRole("button", { name: /^Ask Something/ }));
+    expect(screen.queryByRole("button", { name: "Make a request" })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Offer or Request" }));
+    await user.click(await screen.findByRole("button", { name: /^Request Something/ }));
     expect(mockNavigate).toHaveBeenCalledWith("commitments/new?direction=request");
   });
 
@@ -1082,7 +1208,7 @@ describe("GardenPool", () => {
 
     render(<GardenPool pool={pool({ state: "PAUSED" })} />);
 
-    expect(screen.queryByRole("button", { name: "Offer or Ask" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Offer or Request" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Offer support" })).not.toBeInTheDocument();
   });
 
@@ -1182,7 +1308,7 @@ describe("GardenPool", () => {
     const [offer, request] = screen.getAllByRole("button", { name: /hours|rides/ });
     // The icon says offer or request, so no detail repeats it (DL-110).
     expect(within(offer).getByRole("img", { name: "Offer" })).toBeInTheDocument();
-    expect(within(request).getByRole("img", { name: "Ask" })).toBeInTheDocument();
+    expect(within(request).getByRole("img", { name: "Request" })).toBeInTheDocument();
     // Waiting on the reader replaces the state in the pill, and the edge follows it.
     expect(offer).toHaveTextContent("Needs you");
     expect(offer).not.toHaveTextContent("Waiting to be confirmed");

@@ -7,6 +7,17 @@ import { CeloSettlementBase } from "./Base.sol";
 /// @title CeloSettlementAdmin
 /// @notice Paused-first configuration surface: routes, peer rotation, caps, and fee policy.
 abstract contract CeloSettlementAdmin is CeloSettlementBase {
+    event RouteFactorySet(address indexed factory);
+    // Preserve the deployed log ABI: existing readers decode these amounts and flags from event data.
+    // solhint-disable gas-indexed-events
+    event PayeeApprovalSet(address indexed garden, address indexed payee, bool approved);
+    event PayeeLimitSet(address indexed garden, address indexed payee, uint256 amount);
+    event PayeeLimitUsed(address indexed garden, address indexed payee, uint256 amount, uint256 remaining);
+    // solhint-enable gas-indexed-events
+
+    error NotRouteFactory(address caller);
+    error NotGardenSafe(address caller);
+
     function configureGardenRoute(
         address garden,
         address safe,
@@ -20,6 +31,57 @@ abstract contract CeloSettlementAdmin is CeloSettlementBase {
         onlyOwner
     {
         _requirePaused();
+        _configureGardenRoute(garden, safe, rolesModifier, roleKey, allowanceKey, permissionsConfigHash);
+    }
+
+    /// @notice Sets the Celo factory that registers each new garden's route at mint
+    function setRouteFactory(address factory) external onlyOwner {
+        routeFactory = factory;
+        emit RouteFactorySet(factory);
+    }
+
+    /// @notice Registers a new garden's route as the factory builds it. No pause: a garden minted this moment has
+    ///         no settlement in flight, and the route passes the same checks as one the owner configures.
+    function registerFactoryRoute(
+        address garden,
+        address safe,
+        address rolesModifier,
+        bytes32 roleKey,
+        bytes32 allowanceKey,
+        bytes32 permissionsConfigHash
+    )
+        external
+    {
+        if (msg.sender != routeFactory || msg.sender == address(0)) revert NotRouteFactory(msg.sender);
+        _configureGardenRoute(garden, safe, rolesModifier, roleKey, allowanceKey, permissionsConfigHash);
+    }
+
+    /// @notice A garden's own Safe approves or withdraws a payee for refunds and loan principal.
+    function setPayeeApproval(address payee, bool approved) external {
+        address garden = safeToGarden[msg.sender];
+        if (garden == address(0)) revert NotGardenSafe(msg.sender);
+        approvedPayees[garden][payee] = approved;
+        emit PayeeApprovalSet(garden, payee, approved);
+    }
+
+    /// @notice A garden's own Safe sets how much more an approved payee may receive in refunds and loan principal.
+    function setPayeeLimit(address payee, uint256 amount) external {
+        address garden = safeToGarden[msg.sender];
+        if (garden == address(0)) revert NotGardenSafe(msg.sender);
+        payeeLimits[garden][payee] = amount;
+        emit PayeeLimitSet(garden, payee, amount);
+    }
+
+    function _configureGardenRoute(
+        address garden,
+        address safe,
+        address rolesModifier,
+        bytes32 roleKey,
+        bytes32 allowanceKey,
+        bytes32 permissionsConfigHash
+    )
+        private
+    {
         if (
             garden == address(0) || safe == address(0) || rolesModifier == address(0) || roleKey == bytes32(0)
                 || allowanceKey == bytes32(0) || permissionsConfigHash == bytes32(0)

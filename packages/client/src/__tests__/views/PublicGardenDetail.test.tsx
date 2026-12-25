@@ -199,10 +199,6 @@ const messages: Record<string, string> = {
   "public.gardenDetail.stats.assessments": "Assessments",
   "public.gardenDetail.stats.certificates": "Certificates",
   "public.gardenDetail.stats.unknown": "Not available",
-  "public.gardenDetail.section.notes": "§ 01: Approved submissions",
-  "public.gardenDetail.section.certificates": "§ 03: Certificates",
-  "public.gardenDetail.section.stewards": "§ 04: Stewards",
-  "public.pool.garden.kicker": "§ 02: Promises",
   "public.pool.garden.heading.preparing": "This garden is preparing its pool",
   "public.pool.garden.state.notReady": "Offers and requests open once the pool is ready.",
   "public.gardenDetail.notes.heading": "Recent approved submissions",
@@ -372,6 +368,31 @@ describe("GardenDetail", () => {
   it("resolves the Garden by slug", () => {
     renderView("/gardens/solar-community-garden");
     expect(screen.getAllByText(/solar-powered community garden/i).length).toBeGreaterThanOrEqual(1);
+  });
+
+  // PUB-032: the page names its garden in the head, not the Gardens list it was served as.
+  it("titles the page, its canonical URL and its sharing image by the Garden", () => {
+    const canonical = document.createElement("link");
+    canonical.rel = "canonical";
+    canonical.href = "https://www.greengoods.app/gardens";
+    document.head.append(canonical);
+    const { unmount } = renderView("/gardens/solar-community-garden");
+    expect(document.title).toBe("Solar Community Garden | Green Goods");
+    expect(canonical.getAttribute("href")).toBe(
+      "https://www.greengoods.app/gardens/solar-community-garden"
+    );
+    unmount();
+    expect(canonical.getAttribute("href")).toBe("https://www.greengoods.app/gardens");
+    canonical.remove();
+  });
+
+  it("still renders the Garden when its banner is not a readable URL", () => {
+    const result = detailResult();
+    result.data.garden.bannerImage = "http://[not a url";
+    mockUsePublicGardenDetail.mockReturnValue(result);
+    renderView("/gardens/solar-community-garden");
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Solar Community Garden");
+    expect(document.title).toBe("Solar Community Garden | Green Goods");
   });
 
   it("resolves the Garden by raw id/address", () => {

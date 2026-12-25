@@ -1,7 +1,7 @@
 import { FileUploadField } from "@green-goods/shared/components/FileUploadField";
 import type { CreateActionFormData } from "@green-goods/shared/hooks/action/useActionForm";
 import { cn } from "@green-goods/shared/utils/styles/cn";
-import type { UseFormReturn } from "react-hook-form";
+import { type UseFormReturn, useWatch } from "react-hook-form";
 import { useIntl } from "react-intl";
 import { AdminCheckbox } from "../../AdminCheckbox";
 import { AdminFieldGroup } from "../../AdminFieldGroup";
@@ -12,7 +12,9 @@ interface CapitalsStepProps {
 
 export function CapitalsStep({ form }: CapitalsStepProps) {
   const { formatMessage } = useIntl();
-  const capitals = form.watch("capitals");
+  // useWatch, not form.watch: React Compiler caches form.watch against a form object that never
+  // changes, so a ticked capital or a chosen image did not show.
+  const [capitals, media] = useWatch({ control: form.control, name: ["capitals", "media"] });
 
   const CAPITALS_OPTIONS = [
     {
@@ -123,11 +125,12 @@ export function CapitalsStep({ form }: CapitalsStepProps) {
           defaultMessage: "Media (images)",
         })}
         error={form.formState.errors.media?.message}
+        reserveMessage
       >
         <FileUploadField
           surface="admin"
           id="create-action-media"
-          currentFiles={form.watch("media")}
+          currentFiles={media}
           onFilesChange={(files: File[]) => form.setValue("media", files)}
           onRemoveFile={(index: number) => {
             const current = form.getValues("media");

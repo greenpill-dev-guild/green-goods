@@ -37,6 +37,17 @@ export function clockTime(intl: Pick<IntlShape, "formatTime">, ms: number): stri
   return intl.formatTime(ms, { hour: "numeric", minute: "2-digit" });
 }
 
+/** A reported visit's day (`YYYY-MM-DD`) as local midnight, so it reads as that same day. */
+export function visitDayMs(visitedOn: string): number {
+  const [year, month, day] = visitedOn.split("-").map(Number);
+  return new Date(year!, month! - 1, day!).getTime();
+}
+
+/** A whole day with its weekday and year, as a reported visit's day reads on hover. */
+export function fullDay(intl: Pick<IntlShape, "formatDate">, ms: number): string {
+  return intl.formatDate(ms, { weekday: "short", month: "short", day: "numeric", year: "numeric" });
+}
+
 /** The machine-readable moment a `<time>` carries. */
 export function isoTime(ms: number): string {
   return new Date(ms).toISOString();
@@ -145,10 +156,36 @@ export function dueDateText(intl: TimeIntl, ms: number, nowMs: number): string {
 }
 
 /**
- * A row's due date as its detail: "due tomorrow, 3:42 PM" within 48 hours, its date
- * otherwise, with the exact moment behind it (DL-069). Null when there is none.
+ * Full due-date phrase for Offers and Requests rows:
+ * - within 48 hours: "due today, 6:00 PM", "due tomorrow, 3:42 PM", or date + time
+ * - beyond 48 hours and within a week (2 to 6 calendar days ahead): full localized
+ *   "due in N days" message (avoiding doubled prepositions in es/pt)
+ * - otherwise (7+ days or past due): "due Oct 12".
  */
-export function rowDueDetail(
+export function promiseRowDueText(intl: TimeIntl, ms: number, nowMs: number): string {
+  if (ms > nowMs + TWO_DAYS_MS) {
+    const offset = dayOffset(intl, ms, nowMs);
+    if (offset >= 2 && offset < 7) {
+      return intl.formatMessage(
+        {
+          id: "hub.garden.pool.row.dueInDays",
+          defaultMessage: "due in {days, plural, one {# day} other {# days}}",
+        },
+        { days: offset }
+      );
+    }
+  }
+  return intl.formatMessage(
+    { id: "hub.garden.pool.row.due", defaultMessage: "due {date}" },
+    { date: dueDateText(intl, ms, nowMs) }
+  );
+}
+
+/**
+ * Offers and Requests row due detail with relative wording within a week and exact
+ * moment behind `<time>` (Garden-Promises.dc.html, DL-069). Null when there is none.
+ */
+export function promiseRowDueDetail(
   intl: TimeIntl,
   dueDate: bigint | number | null | undefined,
   nowMs: number
@@ -157,10 +194,7 @@ export function rowDueDetail(
   const ms = Number(dueDate) * 1000;
   if (!Number.isFinite(ms) || ms <= 0) return null;
   return {
-    text: intl.formatMessage(
-      { id: "hub.garden.pool.row.due", defaultMessage: "due {date}" },
-      { date: dueDateText(intl, ms, nowMs) }
-    ),
+    text: promiseRowDueText(intl, ms, nowMs),
     dateTime: isoTime(ms),
     title: exactTime(intl, ms),
   };

@@ -30,21 +30,21 @@ export const EN_REPORTING_COPY = {
   "report.fieldLead": "{title}?",
   "report.fieldLeadHint": "{title}: {hint}.",
   "consent.notice":
-    "Hi! I'm the Green Goods reporting assistant. To help you report garden work, I store and read the messages and files you send here{processors}. Nothing becomes public until you confirm a report.\n\nBy agreeing, you accept the sharing rules, version {version}: https://www.greengoods.app/terms. Share only your own material or material you have permission to publish, with permission from every identifiable adult shown. Do not send identifiable children, sensitive personal information, abuse, hate, threats, sexual or unlawful content, fraud or spam. Confirmed reports become public on Arbitrum and IPFS; independent copies may remain permanently.\n\nSend STOP at any time to stop, DELETE to remove your unpublished data, or HELP for support ({support}).\n\nDo you agree?",
+    "Hi! I'm the Green Goods reporting assistant. To help you report garden work, I store and read the messages and files you send here{processors}. Nothing becomes public until you confirm a report. What you send before you answer is held unread: I delete it at once if you say no, and after {hours} hours if you don't answer.\n\nBy agreeing, you accept the sharing rules, version {version}: https://www.greengoods.app/terms. Share only your own material or material you have permission to publish, with permission from every identifiable adult shown. Do not send identifiable children, sensitive personal information, abuse, hate, threats, sexual or unlawful content, fraud or spam. Confirmed reports become public on Arbitrum and IPFS; independent copies may remain permanently.\n\nSend STOP at any time to stop, DELETE to remove your unpublished data, or HELP for support ({support}).\n\nDo you agree?",
   "consent.processors": " and may use AI to understand them",
   "consent.agree": "I agree",
   "consent.decline": "No thanks",
   "consent.declined":
     "Okay. I won't process your messages, and I've removed what you sent. Contact {support} if you change your mind.",
+  "consent.grantedPlain": "Thank you!",
   "consent.granted": "Thank you! Tell me about the work you did. You can send text and photos.",
   "consent.stopped":
     "You've stopped the assistant. I won't read new messages until you send START. Published reports stay public; unpublished drafts are being removed. Support: {support}",
   "consent.deleted":
     "Your unpublished drafts and files are being deleted. Published reports stay public on chain and IPFS and can't be removed. Support: {support}",
-  help: "Green Goods reporting:\n• Describe your work and send photos to start a report.\n• NEW starts a new report, STATUS shows where you are, CANCEL cancels the current report.\n• GARDEN changes the garden for your report, and JOIN shows how to join another garden.\n• Stewards: send REVIEW to see work waiting for review.\n• CONNECT, or your account address on its own, links your Green Goods account: open the verification link I send and send the six-digit code alone in this chat. RECOVER reconnects an account after losing chat access.\n• ACCOUNT shows which account this chat uses, DISCONNECT unlinks it, and SWITCH links a different one.\n• LANGUAGE lets you choose English, Spanish or Portuguese.\n• STOP stops processing, DELETE removes unpublished data.{menu}\nSupport: {support}",
-  "menu.commands": "\n• Tap Menu, next to where you type, to see these commands.",
-  "menu.account":
-    " Account commands are in the Menu too: /account, /connect, /switch and /disconnect.",
+  help: "Green Goods reporting:\n• Describe your work and send photos to start a report.\n• NEW starts a new report, STATUS shows where you are, CANCEL cancels the current report.\n• GARDEN changes the garden for your report, and JOIN shows how to join another garden.\n• Stewards: send REVIEW to see work waiting for review.\n• CONNECT, or your account address on its own, links your Green Goods account: open the verification link I send and send the six-digit code alone in this chat. RECOVER reconnects an account after losing chat access.\n• ACCOUNT shows which account this chat uses, DISCONNECT unlinks it, and SWITCH links a different one.\n• LANGUAGE lets you choose English, Spanish or Portuguese.\n• STOP stops processing and START resumes it. DELETE removes unpublished data.{menu}\nSupport: {support}",
+  "menu.commands": "\n• Tap Menu, next to where you type, for the main commands.",
+  "menu.account": " To check this chat's account later, tap /account in the Menu.",
   "language.ask": "Which language would you like me to use?{how}",
   "language.askWords": " Send LANG EN (English), LANG ES (Español) or LANG PT (Português).",
   "language.en": "English",
@@ -58,7 +58,9 @@ export const EN_REPORTING_COPY = {
     "I'm still adding your files. I'll show you the summary as soon as they're in.",
   "media.fileRead": "I read your file and added what I could to your report.",
   "media.fileKept": "I saved your file privately. I'll ask you for the details instead.",
-  "media.tooLarge": "That file is larger than 10 MB, so I can't use it. Your report is saved.",
+  "media.photoRepeated": "That photo is already in your report.",
+  "media.tooLarge":
+    "That file is larger than 10 MB, so I can't use it. Your report is saved; send a smaller file.",
   "media.unsupported":
     "I can't use that kind of file. Your report is saved; send photos (JPEG, PNG or WebP), a PDF, a Word or Excel file, a CSV, or type the details.",
   "media.unreadable":
@@ -83,6 +85,8 @@ export const EN_REPORTING_COPY = {
   "media.documentsOff":
     "I saved your file privately, but reading documents is turned off right now. Please type the key details or send photos.",
   "media.fetchFailed": "I couldn't download your file. Please send it again.",
+  "media.failed":
+    "Something went wrong while I was adding your file. Your report is saved; please send the file again.",
   "media.late": "That file arrived after your report was confirmed, so it wasn't added.",
   "media.hiddenExcluded":
     "Some sheets, rows or columns in your spreadsheet were hidden, so I left them out.",
@@ -120,6 +124,30 @@ export const EN_REPORTING_COPY = {
     "Got it: {action} at {garden}. 1 quick question, then a summary to check.",
   "report.actionAdoptedMany":
     "Got it: {action} at {garden}. {count} quick questions, then a summary to check.",
+  "question.milestoneType": "What did you install or finish?",
+  "question.milestoneSolar": "How much solar capacity did you install, in kW? For example, 5 kW.",
+  "question.milestoneBattery":
+    "How much battery capacity did you add, in kWh? For example, 10 kWh.",
+  "question.milestoneInternet": "What speed is the connection now, in Mbps? For example, 50 Mbps.",
+  "question.milestoneRetrofit": "How many retrofits did you finish?",
+  "question.milestoneCommissioning": "How many systems did you test and hand over?",
+  "question.seedlingsPlanted": "How many seedlings did you plant?",
+  "question.seedlingsAndSpecies": "How many seedlings did you plant, and which species?",
+  "question.participants": "How many people took part?",
+  "question.speciesTags": "Which species did you plant?",
+  "report.descriptionStale":
+    "\nYour description still says {was}. Send EDIT to change its wording.",
+  "suggest.last": "Same as last time: {action} at {garden}?",
+  "suggest.lastGarden": "Same garden as last time: {garden}?",
+  "suggest.lastAction": "Same activity as last time: {action}?",
+  "suggest.use": "Yes",
+  "suggest.change": "Something else",
+  "suggest.never": "Don't suggest this",
+  "suggest.off": "Okay, I won't suggest it again.",
+  "report.accepted": "I have:{facts}",
+  "report.factNew": "\n• {title}: {now}",
+  "report.factChanged": "\n• {title}: {now} (was {was})",
+  "report.factTime": "Time spent",
   "report.askAction": "Which activity in {garden} best matches your work?",
   "report.moreChoices": "More options",
   "report.noActions":
@@ -133,6 +161,7 @@ export const EN_REPORTING_COPY = {
   "report.askChoice": "{title}",
   "report.askMulti": "{title} You can pick more than one, for example: 1, 3.",
   "report.askText": "{title}",
+  "report.askExactCount": "What was the exact count?",
   "report.askTime": "How much time did you spend on this work? For example: 2 hours or 45 minutes.",
   "report.askTimeUnit": "Was that {value} hours or {value} minutes?",
   "report.hours": "Hours",
@@ -142,6 +171,11 @@ export const EN_REPORTING_COPY = {
   "report.askEvidence": "Please send {count} photo(s) of the work.",
   "report.evidenceLimit":
     "This activity accepts up to {maximum} photos, so I didn't add the last one.",
+  "report.evidenceWaiting":
+    "I'm still waiting for {count} photo(s) of the work. {how} I'll keep your report for {days} days after your last answer.",
+  "report.sendPhotos": "You can send photos in this chat.",
+  "report.sendPhotosTelegram":
+    "You can send photos in this chat from your phone or from Telegram Desktop.",
   "report.photosKept":
     "This activity accepts up to {maximum} photos, so your report keeps the first {maximum} you sent.",
   "report.photoAdded": "Photo received ({have} so far).",
@@ -155,6 +189,7 @@ export const EN_REPORTING_COPY = {
   "report.invalid.ambiguous_number":
     "Did you mean a whole number or a decimal? Please write it without a thousands separator, for example 1200 or 1.2.",
   "report.invalid.negative": "Please reply with a number of zero or more.",
+  "report.invalid.whole_number": "Please reply with a whole number of one or more, for example 2.",
   "report.invalid.unit_mismatch":
     "This is counted in {unit}, but you wrote {stated}. Could you give it in {unit}?",
   "report.invalid.unit_required": "Please include the unit, for example 2 hours or 30 minutes.",
@@ -207,7 +242,14 @@ export const EN_REPORTING_COPY = {
   "link.pairHint": "When the page shows a code, send the six digits alone here.",
   "link.otherAccountHint":
     "The page opens with the account your browser last used. To link another, tap “Use a different account” there.",
-  "link.paired": "Your account {account} is now linked.{gardens}",
+  "link.paired": "Your account {account} is now linked.{gardens}{next}",
+  "link.nextReport":
+    "\nNow tell me what you worked on, in your own words, and send photos if you have them.",
+  "link.nextReview": " To see work waiting for your review, send REVIEW.",
+  "link.nextJoin":
+    "\nI don't see it in a garden yet. To report, join the Community Garden below, or ask a steward of your garden to add this account. A garden you just joined can take a few minutes to show here.",
+  "link.nextJoinSteward":
+    "\nI don't see it in a garden yet. To report, ask a steward of your garden to add this account. It can take a few minutes to show here once they do.",
   "link.gardens": "\nYour gardens: {gardens}.",
   "link.gardensMore": "{gardens} and {count} more",
   "link.gardensUnknown": "\nI can't load your gardens right now.",
@@ -244,6 +286,8 @@ export const EN_REPORTING_COPY = {
   "publish.signLabel": "Review and publish",
   "publish.grantOffer":
     "Your passkey account can let Green Goods publish your future reports to {garden} after you confirm each one here: up to {count} reports in 24 hours, reports only, revocable any time. Or publish just this report.",
+  "publish.grantLater":
+    "Next time, your passkey account can let Green Goods publish your reports to {garden} after you confirm each one here: up to {count} reports in 24 hours, reports only, revocable any time. I'll ask with your next report.",
   "publish.allowReporting": "Allow reporting in chat",
   "publish.thisReportOnly": "Publish this report only",
   "publish.roleMissing":
@@ -262,6 +306,8 @@ export const EN_REPORTING_COPY = {
   "publish.linkExpired":
     "Your publishing link expired before anything was sent, so nothing was published. Your report is saved; reply RETRY for a new link.",
   "publish.stillConfirming": "{stillConfirming} I'll message you when your report is published.",
+  "publish.safeSigners":
+    "{safeSigners}. {safeSignersDetail} I'll message you when your report is published.",
   "publish.publishedChecking":
     "Your report is published. The Green Goods team is checking its record, so I can't send the link yet. You don't need to sign or send anything again.",
   "publish.attestationUnread":
@@ -287,7 +333,8 @@ export const EN_REPORTING_COPY = {
   "review.none": "There's no work waiting for your review.",
   "review.resumeFirst":
     "You have a review in progress. Send CANCEL to discard it or keep going with it.",
-  "review.askDecision": "Do you approve or reject “{title}” by {gardener}?",
+  "review.askDecision":
+    "Do you approve or reject “{title}” by {gardener}? You can give your confidence and feedback in the same reply.",
   "review.approve": "Approve",
   "review.reject": "Reject",
   "review.askConfidence": "How confident are you in this work?",
@@ -328,6 +375,8 @@ export const EN_REPORTING_COPY = {
   "review.unconfirmed":
     "I've checked the chain and still can't find your review, so I've stopped checking. I won't send it again. If it doesn't show on the work, write to {support}.",
   "review.stillConfirming": "{stillConfirming} I'll message you when your review is recorded.",
+  "review.safeSigners":
+    "{safeSigners}. {safeSignersDetail} I'll message you when your review is recorded.",
   "review.recordedChecking":
     "Your review is recorded. The Green Goods team is checking its record, so I can't send the link yet. You don't need to sign or send anything again.",
   "review.linkExpired":

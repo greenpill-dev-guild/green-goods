@@ -9,8 +9,13 @@
 #   5. Direct-tested seams import their subject and never mock that subject
 #   6. New local query setup uses a shared helper or records why it cannot
 #   7. Shared tests in the shared module graph mock and stub nothing, and none runs twice
-#   8. A new test file holds at least four cases or says why it needs its own file
+#   8. A new test file holds at least four cases or says why it needs its own file, and none of its
+#      cases asserts only class names unless it says why
 #   9. Shared tests import test-utils leaf modules, not the barrel
+#  10. Solidity tests never read a copied block value after the cheatcode that moves it
+#  11. No test mocks the cn class-merge helper (check-cn-mocks.mjs)
+#  12. A conditional skip runs on a CI runner or says why not, and a diagnostic spec carries an
+#      expiry date (check-temporary-tests.mjs)
 
 set -euo pipefail
 
@@ -211,6 +216,42 @@ if [ "$BARREL_STATUS" -eq 1 ]; then
 elif [ "$BARREL_STATUS" -ne 0 ]; then
   echo "ERROR: Test-utils barrel checker could not run (exit $BARREL_STATUS)."
   exit "$BARREL_STATUS"
+fi
+echo ""
+
+# ── Check 10: Cached block values in Solidity tests ─────────────
+echo "--- Check 10: Cached block values in Solidity tests ---"
+BLOCK_READ_STATUS=0
+node "$REPO_ROOT/scripts/contracts/check-cheatcode-block-reads.mjs" || BLOCK_READ_STATUS=$?
+if [ "$BLOCK_READ_STATUS" -eq 1 ]; then
+  VIOLATIONS=$((VIOLATIONS + 1))
+elif [ "$BLOCK_READ_STATUS" -ne 0 ]; then
+  echo "ERROR: Cached block value checker could not run (exit $BLOCK_READ_STATUS)."
+  exit "$BLOCK_READ_STATUS"
+fi
+echo ""
+
+# ── Check 11: Mocks of the class-merge helper ───────────────────
+echo "--- Check 11: Mocks of the class-merge helper ---"
+CN_MOCK_STATUS=0
+node "$REPO_ROOT/scripts/quality/check-cn-mocks.mjs" || CN_MOCK_STATUS=$?
+if [ "$CN_MOCK_STATUS" -eq 1 ]; then
+  VIOLATIONS=$((VIOLATIONS + 1))
+elif [ "$CN_MOCK_STATUS" -ne 0 ]; then
+  echo "ERROR: cn mock checker could not run (exit $CN_MOCK_STATUS)."
+  exit "$CN_MOCK_STATUS"
+fi
+echo ""
+
+# ── Check 12: Conditional skips and diagnostic specs ────────────
+echo "--- Check 12: Conditional skips and diagnostic specs ---"
+TEMPORARY_STATUS=0
+node "$REPO_ROOT/scripts/quality/check-temporary-tests.mjs" || TEMPORARY_STATUS=$?
+if [ "$TEMPORARY_STATUS" -eq 1 ]; then
+  VIOLATIONS=$((VIOLATIONS + 1))
+elif [ "$TEMPORARY_STATUS" -ne 0 ]; then
+  echo "ERROR: Temporary test checker could not run (exit $TEMPORARY_STATUS)."
+  exit "$TEMPORARY_STATUS"
 fi
 echo ""
 

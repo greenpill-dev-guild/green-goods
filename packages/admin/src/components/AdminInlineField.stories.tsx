@@ -41,6 +41,7 @@ function RegisterRow({ initialError }: { initialError?: string }) {
         placeholder="e.g. 12"
         inputMode="numeric"
         error={error || undefined}
+        reserveMessage
         action={
           <Button
             type="button"

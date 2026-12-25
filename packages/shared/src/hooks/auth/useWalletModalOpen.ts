@@ -1,31 +1,44 @@
-import { useCallback, useEffect, useRef, useSyncExternalStore } from "react";
-import { getAppKit } from "../../config/appkit";
+import {
+  createContext,
+  useContext,
+  useCallback,
+  useEffect,
+  useRef,
+  useSyncExternalStore,
+} from "react";
+import type { WalletConnectEvent } from "../../modules/app/authWalletConnectAnalytics";
+import { useTimeout } from "../utils/useTimeout";
 
-function subscribeWalletModalState(onStoreChange: () => void): () => void {
-  const appKit = getAppKit();
-  if (!appKit) return () => {};
-  return appKit.subscribeState(() => onStoreChange());
+interface WalletModal {
+  openWallets: () => void;
+  openProfile: () => void;
+  close: () => void;
+  isOpen: () => boolean;
+  subscribe: (listener: () => void) => () => void;
+  subscribeConnection?: (
+    listener: (event: WalletConnectEvent, timestamp?: number) => void
+  ) => () => void;
+  /** The wallet modal could not open (Reown not ready, or wallets disabled in this session). */
+  subscribeOpenFailure?: (listener: () => void) => () => void;
 }
 
-function getWalletModalOpenSnapshot(): boolean {
-  return getAppKit()?.getState().open ?? false;
+export const WalletModalContext = createContext<WalletModal | null>(null);
+
+export function useWalletModal() {
+  const modal = useContext(WalletModalContext);
+  if (!modal) throw new Error("Wallet actions require WalletProvider");
+  return modal;
 }
 
-function getWalletModalOpenServerSnapshot(): boolean {
-  return false;
-}
+const noSubscription = () => () => {};
+const closedOnServer = () => false;
 
-/**
- * Reflects whether the Reown AppKit wallet modal is currently open.
- *
- * Backed by AppKit's state subscription. Returns `false` in SSR/tests where
- * AppKit is not initialized (`getAppKit()` is null).
- */
 export function useWalletModalOpen(): boolean {
+  const modal = useContext(WalletModalContext);
   return useSyncExternalStore(
-    subscribeWalletModalState,
-    getWalletModalOpenSnapshot,
-    getWalletModalOpenServerSnapshot
+    modal?.subscribe ?? noSubscription,
+    modal?.isOpen ?? closedOnServer,
+    closedOnServer
   );
 }
 
@@ -48,8 +61,8 @@ export interface WalletConnectDismissGuard {
  * Keeps a Radix Dialog (or similar dismissable surface) open while the wallet
  * modal is opening or open.
  *
- * The AppKit wallet modal renders in a separate portal as an in-DOM web
- * component; its open-autofocus / pointer interaction would otherwise trip the
+ * Wallet pickers render above the parent dialog. Their focus and pointer
+ * interaction would otherwise trip the
  * dialog's outside-dismiss and close the surface beneath it. The connecting ref
  * covers the open edge; the modal-open state covers the rest of the lifetime.
  */
@@ -57,16 +70,18 @@ export function useWalletConnectDismissGuard(): WalletConnectDismissGuard {
   const walletModalOpen = useWalletModalOpen();
   const connectingRef = useRef(false);
   const previousModalOpenRef = useRef(false);
+  const { set: scheduleDismiss } = useTimeout();
 
   useEffect(() => {
-    // Clear the connecting intent only on the open -> closed transition
-    // (connected or cancelled). Clearing whenever it is merely false would
-    // race with the click->open window and defeat the guard.
-    if (previousModalOpenRef.current && !walletModalOpen) {
-      connectingRef.current = false;
-    }
+    const justClosed = previousModalOpenRef.current && !walletModalOpen;
     previousModalOpenRef.current = walletModalOpen;
-  }, [walletModalOpen]);
+    if (!justClosed) return;
+    // A dismissal click still belongs to the wallet picker after it closes.
+    // Radix can handle the click later in the same event.
+    return scheduleDismiss(() => {
+      connectingRef.current = false;
+    }, 0);
+  }, [walletModalOpen, scheduleDismiss]);
 
   const markConnecting = useCallback(() => {
     connectingRef.current = true;

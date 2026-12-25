@@ -7,9 +7,10 @@
 import { publicProviderProofRegistry } from "@green-goods/shared/public-contracts";
 import { Hono } from "hono";
 import * as db from "../services/db";
+import { withFundingAttemptAnalytics } from "../services/funding-attempt-analytics";
 import { MemoryFundingIntentStore, sweepFundingIntents } from "../services/funding-intents";
 import { loggers } from "../services/logger";
-import { captureAgentException } from "../services/sentry";
+import { captureAgentException, trackGardenJoinRequestEvent } from "../services/analytics";
 import { requireApiAuth } from "./http/auth";
 import type { ApiRouteContext } from "./http/route-context";
 import type { AgentServer, ServerConfig, ServerDeps } from "./http/server.types";
@@ -25,21 +26,25 @@ import { registerHealthRoutes } from "./routes/health";
 import { registerMessageRoutes } from "./routes/messages";
 import { registerSubscribeRoutes } from "./routes/subscribe";
 import { registerUploadSignRoutes } from "./routes/upload-sign";
+import { registerCommitmentMetadataBackupRoute } from "./routes/commitment-metadata-backup";
 import { registerProfileAvatarRoutes } from "./routes/profile-avatars";
 import { createSqliteProfileAvatarStore } from "../services/profile-avatars";
 import { registerSavedOfferRoutes } from "./routes/saved-offers";
 import { bindPublicRequestPeerIp } from "./public-protection";
 import { registerGardenJoinRequestRoutes } from "./routes/garden-join-requests";
 import { publicBrowserCorsPreflight, publicBrowserCorsResponse } from "./http/public";
-import { trackGardenJoinRequestEvent } from "../services/analytics";
 import { GardenJoinRequestRateLimitPressure } from "../services/garden-join-requests";
 import { registerPublicGardenImpactRoutes } from "./routes/public-garden-impact";
 import { registerMessagingRoutes } from "./routes/messaging";
 import { registerReportingOpsRoutes } from "./routes/reporting-ops";
 import { registerPublicCommitmentImpactRoutes } from "./routes/public-commitment-impact";
 import { registerPasskeyDirectoryRoutes } from "./routes/passkey-directory";
+import { registerOpenfortRecoveryRoutes } from "./routes/openfort-recovery";
 import { registerVoucherAwardRoutes } from "./routes/voucher-awards";
 import { registerServiceIssuerDeskRoutes } from "./routes/service-issuer-desk";
+import { registerBetaSponsorshipRoute } from "./routes/beta-sponsorship";
+import { registerMemberEmailRoutes } from "./routes/member-emails";
+import { sweepMemberEmailLinks } from "../services/member-emails";
 
 const log = loggers.api;
 
@@ -58,19 +63,25 @@ const runningServers = new WeakMap<AgentServer, ReturnType<typeof Bun.serve>>();
 /** Create and configure the Hono server. */
 export function createServer(deps: ServerDeps, _config?: Partial<ServerConfig>): AgentServer {
   const app = new Hono() as AgentServer;
+  if (deps.betaSponsorship) registerBetaSponsorshipRoute(app, deps.betaSponsorship);
   app.onError((err, c) => {
-    log.error({ err, route: c.req.path, method: c.req.method }, "Unhandled API error");
+    // The matched pattern, not the requested path: paths carry record and challenge ids.
+    const route = c.req.routePath;
+    log.error({ err, route, method: c.req.method }, "Unhandled API error");
     captureAgentException(err, {
       source: "hono.onError",
       surface: "api",
-      route: c.req.path,
+      route,
       method: c.req.method,
       status: 500,
     });
     return c.json({ error: "Internal server error" }, 500);
   });
 
-  const fundingIntents = deps.fundingIntents ?? new MemoryFundingIntentStore();
+  // Each funding intent records one attempt and its ending (PRD-1561).
+  const fundingIntents = withFundingAttemptAnalytics(
+    deps.fundingIntents ?? new MemoryFundingIntentStore()
+  );
   const providerProofRegistry = deps.providerProofRegistry ?? publicProviderProofRegistry;
   const fundingSweepIntervalMs =
     deps.fundingSweepIntervalMs === undefined ? 5 * 60 * 1000 : deps.fundingSweepIntervalMs;
@@ -152,6 +163,46 @@ export function createServer(deps: ServerDeps, _config?: Partial<ServerConfig>):
     }
   }
 
+  const memberEmailSweepIntervalMs =
+    deps.memberEmailSweepIntervalMs === undefined
+      ? 24 * 60 * 60 * 1000
+      : deps.memberEmailSweepIntervalMs;
+  let memberEmailSweepTimer: ReturnType<typeof setInterval> | null = null;
+  const memberEmailStore = deps.memberEmailStore;
+  const memberEmailChainReader = deps.memberEmailChainReader;
+  const memberEmailChainId = deps.gardenJoinRequestChainId;
+  if (
+    memberEmailStore &&
+    memberEmailChainReader &&
+    memberEmailChainId &&
+    memberEmailSweepIntervalMs > 0
+  ) {
+    // Links whose person never joined or has left go once their grace period ends. The sweep
+    // runs at start as well: a deploy restarts the interval, so it alone could never come round.
+    const sweepMemberEmails = () =>
+      sweepMemberEmailLinks({
+        store: memberEmailStore,
+        chain: memberEmailChainReader,
+        chainId: memberEmailChainId,
+        now: deps.now?.() ?? Date.now(),
+      })
+        .then((result) => {
+          if (result.droppedLinks > 0 || result.failed > 0) {
+            log.info(result, "Member email link sweep complete");
+          }
+        })
+        .catch((err) => log.warn({ err }, "Member email link sweep failed"));
+    void sweepMemberEmails();
+    memberEmailSweepTimer = setInterval(() => void sweepMemberEmails(), memberEmailSweepIntervalMs);
+    if (
+      typeof memberEmailSweepTimer === "object" &&
+      memberEmailSweepTimer &&
+      "unref" in memberEmailSweepTimer
+    ) {
+      (memberEmailSweepTimer as { unref?: () => void }).unref?.();
+    }
+  }
+
   app.close = async () => {
     if (sweepTimer) {
       clearInterval(sweepTimer);
@@ -165,6 +216,10 @@ export function createServer(deps: ServerDeps, _config?: Partial<ServerConfig>):
       clearInterval(joinRequestSweepTimer);
       joinRequestSweepTimer = null;
     }
+    if (memberEmailSweepTimer) {
+      clearInterval(memberEmailSweepTimer);
+      memberEmailSweepTimer = null;
+    }
     const server = runningServers.get(app);
     if (server) {
       server.stop(true);
@@ -175,6 +230,7 @@ export function createServer(deps: ServerDeps, _config?: Partial<ServerConfig>):
   const routeContext: ApiRouteContext = { deps, auth: requireApiAuth(deps) };
   registerHealthRoutes(app, routeContext);
   registerUploadSignRoutes(app, routeContext);
+  registerCommitmentMetadataBackupRoute(app, routeContext);
   registerMessageRoutes(app, routeContext);
   registerSubscribeRoutes(app, routeContext);
   registerVoucherAwardRoutes(app, routeContext);
@@ -197,6 +253,15 @@ export function createServer(deps: ServerDeps, _config?: Partial<ServerConfig>):
       ok: true,
       enabled: joinRequestsAvailable,
       supportedKinds: joinRequestsAvailable ? ["garden_membership", "steward_access"] : [],
+      // Every piece the member-email routes need, so the Hub offers email entry only when it works.
+      memberEmails: Boolean(
+        joinRequestsAvailable &&
+          deps.gardenJoinRequestCountGrants &&
+          deps.memberEmailStore &&
+          deps.memberEmailAccounts &&
+          deps.memberEmailChainReader &&
+          deps.memberEmailNotices
+      ),
     })
   );
   if (joinRequestsAvailable) {
@@ -206,6 +271,9 @@ export function createServer(deps: ServerDeps, _config?: Partial<ServerConfig>):
       store: deps.gardenJoinRequestStore,
     });
   }
+
+  registerOpenfortRecoveryRoutes(app, routeContext);
+  registerMemberEmailRoutes(app, routeContext);
 
   if (deps.passkeyDirectory) {
     registerPasskeyDirectoryRoutes(app, {

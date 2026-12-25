@@ -31,7 +31,9 @@ The selector combines intent, changed paths, dependency impact, and criticality.
 returned plan instead of inventing a broader command set. Shared criticality follows
 `AGENTS.md § Change Criticality`: the policy lists the critical Shared paths, the selector also
 escalates any changed Shared file whose code reaches a signing, sending, queue or session primitive,
-and CI Gate fails when that list and the code disagree. If the selector command is unavailable or
+and CI Gate fails when that list and the code disagree. A plan that escalates such a file also
+runs `validation-system-test`, which holds that completeness test, so a file missing from the list
+fails before the push. If the selector command is unavailable or
 fails, fall back to the intent ladder and commands below and report the selector problem. A missing
 or failed selector never authorizes omitting a required check or critical override.
 
@@ -54,6 +56,11 @@ Every selected check states:
 Push plans also report `budget.estimatedWallSeconds`, `budget.hardLimitSeconds`, and
 `budget.enforced`. Checks run one at a time, so the estimate is the sum of their budgets, which are
 cold measurements on a quiet machine; package suites get the whole machine through the test lease.
+Gates run one at a time too: a local plan with 30 or more budgeted seconds of checks to run fresh
+(exact reused receipts and blocked checks do not count) waits for the machine's gate slot before its
+first check, naming the gate that holds it, so parallel sessions take turns, in no fixed order,
+instead of overloading a shared dev machine. The wait does not count against the hard limit, and a
+gate that waited plans again before it starts.
 Routine pushes have a 90-second hard limit; sensitive pushes have 180 seconds. Critical checks are
 uncapped and cannot be suppressed by a budget or compatibility flag. The hard limit assumes a host
 with room to run the plan: when the 1-minute load average exceeds one and a half times the host's
@@ -81,7 +88,9 @@ Receipt reuse is opt-in and off by default. Pass `--reuse-passing-receipts` to
 `node scripts/dev/ci-local.js` to skip checks whose exact fingerprint already passed. The store
 lives in `.cache/validation`, holds passes only, and any change to the command, policy, toolchain,
 validated paths, environment profile, root `.env` files, or a variable the check inherits
-invalidates the fingerprint. The store keeps only a digest of the environment. `PATH`, `NODE`,
+invalidates the fingerprint. The store keeps only a digest of the environment. Each pass also
+records its duration, its budget and the host's load and CPU count, outside the fingerprint, so
+budget drift can be read from the store. `PATH`, `NODE`,
 git's exec path, nvm's variables and `MANPATH`, the re-exec markers and shell bookkeeping are left
 out, because the hook and Husky's `~/.config/husky/init.sh` change them without changing a check,
 and the toolchain versions already cover what `PATH` resolves. A host tool shim's per-process loop
@@ -172,8 +181,9 @@ Agent or Docs; the conditional commands above close those scopes.
 
 Visible UI additionally needs rendered proof labeled per `AGENTS.md § Browser Evidence`. Surfaces
 in the authenticated class need proof through the authenticated Brave profile; every other surface
-accepts labeled mock-auth localhost, Storybook, or CI Playwright proof. The `browser-proof` check
-is advisory: record the proof, or that it is pending and why, in the review, and never present
+accepts labeled mock-auth localhost, Storybook, or CI Playwright proof, as captures at 375 and 1280
+wide (the selector's `rendered-proof` check). The `browser-proof` and `rendered-proof` checks are
+advisory: record the proof, or that it is pending and why, in the review, and never present
 clean-room evidence as authenticated proof.
 
 ## Ready-for-CI Push Gate
@@ -235,8 +245,8 @@ Pre-commit runs `lint-staged` only. Pre-push runs this ready-for-CI gate. Per-fi
 critical-surface warnings may run during editing, but package-wide validation is owned by the
 coordinating agent rather than edit or task-completion hooks.
 
-In every local intent the plan lists the manual `browser-proof` check as advisory pending
-evidence. The pre-push hook succeeds when every selected automated check passes; an unavailable
+Where a plan selects them, it lists the manual `browser-proof` and `rendered-proof` checks as
+advisory pending evidence. The pre-push hook succeeds when every selected automated check passes; an unavailable
 automated capability, failed check, or missing focused proof still stops it. The hook runs the gate
 through `scripts/dev/node-cli.js`, so a shell whose Node differs from the pinned toolchain no longer
 blocks every check. Only the release gate requires the manual proof, through
@@ -244,18 +254,18 @@ blocks every check. Only the release gate requires the manual proof, through
 
 ## Ship Gate (explicit full local pipeline)
 
-The uncached full local gate for an explicit offline/full-readiness request or
-release:
+For an explicit offline or full-local check, run the uncached gate without changing files.
 
 ```bash
-bun format && bun lint && bun run test && bun run build
+bun run format --check && bun run lint && bun run test && bun run build
 ```
 
-Ship uses the same conditional additions listed in the Production Review Readiness Gate. Unlike
-review, ship may run mutating format and branch/commit safety steps because the user explicitly
-requested the full local gate. Ordinary commit, push, and PR creation use targeted proof plus the
-Ready-for-CI Push Gate, then rely on current-head GitHub CI for merge approval. Critical surfaces
-still require their selector-mandated override before push and CI afterward: owner typecheck and
+Ship uses the same conditional additions listed in the Production Review Readiness Gate.
+Readiness and check-only requests leave working files, Git and external records unchanged.
+Report any required check that lacks a non-mutating form. A dry run only describes the checks.
+A commit request ends after targeted proof and verification of the local commit. Before an
+authorized push, run the Ready-for-CI Push Gate. PR readiness also requires current-head GitHub CI.
+Critical surfaces still require their selector-mandated override before push and CI afterward: owner typecheck and
 focused suite plus consumer typechecks for Shared, the full local gate for contracts.
 
 Release runs `node scripts/dev/ci-local.js --intent release`. When the change touches the

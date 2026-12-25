@@ -4,6 +4,7 @@ import { ConfirmDialog } from "@green-goods/shared/components/Dialog/ConfirmDial
 import { SheetActions } from "@green-goods/shared/components/Dialog/SheetActions";
 import { isCeloGoodDollar, isSendableTokenAvailable } from "@green-goods/shared/config/tokens";
 import { useOnlineStatus } from "@green-goods/shared/hooks/app/useOnlineStatus";
+import { isSmartAccountAuthMode } from "@green-goods/shared/hooks/auth/useAuth";
 import { useUser } from "@green-goods/shared/hooks/auth/useUser";
 import { useGardens } from "@green-goods/shared/hooks/blockchain/useBaseLists";
 import {
@@ -28,9 +29,13 @@ import { AmountStep } from "./Send/AmountStep";
 import { BalanceView } from "./Send/BalanceView";
 import { CeloWalletStatus } from "./Send/CeloWalletStatus";
 import { GoodDollarFeeSummary } from "./Send/GoodDollarFeeSummary";
+import { OwnWalletSendAction } from "./Send/OwnWalletSendAction";
+import { isTechAndSunGardener } from "./Send/ownWallet";
 import { ReceiveView } from "./Send/ReceiveView";
 import { RecipientPicker } from "./Send/RecipientPicker";
 import { ReviewStep } from "./Send/ReviewStep";
+import { ValrCashOutAction } from "./Send/ValrCashOutAction";
+import { isDignityGardener, VALR_CASH_OUT_NETWORK, VALR_CASH_OUT_TOKEN } from "./Send/valrCashOut";
 import { WalletSupportHistory } from "./Send/WalletSupportHistory";
 
 const WALLET_MODES: ReadonlyArray<{ value: WalletMode; labelId: string }> = [
@@ -56,6 +61,18 @@ export const SendTab: React.FC<SendTabProps> = ({ resetNonce }) => {
   const sendMutation = useSendToken();
   const celoWallet = useCeloWallet();
   const { data: gardens } = useGardens();
+  const cashOutSponsored = isSmartAccountAuthMode(authMode);
+  const cashOutAccount =
+    primaryAddress &&
+    chainId === VALR_CASH_OUT_NETWORK.id &&
+    (authMode === "wallet" || cashOutSponsored) &&
+    isDignityGardener(gardens, primaryAddress)
+      ? primaryAddress
+      : null;
+  const ownWalletAccount =
+    primaryAddress && cashOutSponsored && isTechAndSunGardener(gardens, primaryAddress)
+      ? primaryAddress
+      : null;
   const eligibleCeloRecipients = React.useMemo(
     () =>
       new Set(
@@ -67,7 +84,7 @@ export const SendTab: React.FC<SendTabProps> = ({ resetNonce }) => {
     const available = tokens.filter(
       (token) =>
         isSendableTokenAvailable(token) &&
-        (authMode !== "passkey" || token.chainId !== 42220 || isCeloGoodDollar(token))
+        (!isSmartAccountAuthMode(authMode) || token.chainId !== 42220 || isCeloGoodDollar(token))
     );
     const celoToken = celoWallet.token;
     return isSendableTokenAvailable(celoToken) &&
@@ -213,9 +230,38 @@ export const SendTab: React.FC<SendTabProps> = ({ resetNonce }) => {
                 ? {
                     sendDisabled: !celoWallet.canSend || !token.balance,
                     balanceLoading: celoWallet.balanceLoading,
-                    details: <CeloWalletStatus wallet={celoWallet} />,
+                    details: (
+                      <div className="space-y-3">
+                        <CeloWalletStatus wallet={celoWallet} />
+                        {ownWalletAccount && isCeloGoodDollar(token) ? (
+                          <OwnWalletSendAction
+                            key={`${authMode}:${ownWalletAccount}`}
+                            account={ownWalletAccount}
+                            token={token}
+                            canSend={celoWallet.canSend}
+                            isOnline={isOnline}
+                            sendMutation={sendMutation}
+                          />
+                        ) : null}
+                      </div>
+                    ),
                   }
-                : {}),
+                : cashOutAccount &&
+                    token.chainId === VALR_CASH_OUT_NETWORK.id &&
+                    token.address.toLowerCase() === VALR_CASH_OUT_TOKEN?.address.toLowerCase()
+                  ? {
+                      details: (
+                        <ValrCashOutAction
+                          key={`${authMode}:${cashOutAccount}`}
+                          account={cashOutAccount}
+                          sponsored={cashOutSponsored}
+                          token={token}
+                          isOnline={isOnline}
+                          sendMutation={sendMutation}
+                        />
+                      ),
+                    }
+                  : {}),
             }))}
             isLoading={isLoading && celoWallet.balanceLoading}
             isError={isError}
@@ -329,7 +375,7 @@ export const SendTab: React.FC<SendTabProps> = ({ resetNonce }) => {
                   error={Boolean(feeError)}
                   insufficient={feeInsufficient}
                   changed={feeChanged}
-                  sponsored={authMode === "passkey"}
+                  sponsored={isSmartAccountAuthMode(authMode)}
                   onRetry={retryFee}
                   isOnline={isOnline}
                 />

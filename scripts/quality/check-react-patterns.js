@@ -29,7 +29,7 @@
  */
 
 import { execFileSync } from "node:child_process";
-import { existsSync, readdirSync, readFileSync, writeFileSync, mkdirSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { dirname, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseBaseArgs, resolveGitBase } from "../lib/git-guardrails.mjs";
@@ -54,7 +54,7 @@ const PACKAGE_DEPENDENCY_POLICY = {
   // catalog from disk at build time rather than importing a package, so it can
   // never drag product code into a tool nobody ships to users.
   qa: [],
-  // Grove G0 feasibility spike (.plans/ideas/grove/prototype.md, decision 17): a disposable
+  // Grove G0 feasibility spike (.plans/ideas/green-goods-local/prototype.md, decision 17): a disposable
   // extension that must not pull product code. It consumes Shared only when a later slice
   // adds a declared export; until then it depends on nothing in the workspace.
   extension: [],
@@ -1283,5 +1283,5 @@ export function main(argv = process.argv.slice(2)) {
   return allHits.length > 0 || ratchetLines.length > 0 ? 1 : 0;
 }
 
-const isDirectRun = process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+const isDirectRun = process.argv[1] && existsSync(process.argv[1]) && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url));
 if (isDirectRun) process.exit(main());

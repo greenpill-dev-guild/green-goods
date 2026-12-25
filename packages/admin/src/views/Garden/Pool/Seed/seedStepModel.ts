@@ -1,3 +1,4 @@
+import { cycleStanding } from "@green-goods/shared/commitment-pooling";
 import {
   COMMITMENT_COMPOSER_ERROR_IDS,
   type CommitmentComposerValues,
@@ -13,13 +14,28 @@ import type { Action, Address } from "@green-goods/shared/types/domain";
 import { hasActionEnded } from "@green-goods/shared/utils/action/window";
 import type { GardenRole } from "@green-goods/shared/utils/blockchain/garden-roles";
 import type { CommitmentCycleRecord } from "@green-goods/shared/modules/commitment-pooling/types-core";
-import { defineMessage } from "react-intl";
+import { defineMessage, defineMessages } from "react-intl";
 import type { ActionFlowStep } from "@/components/Layout/ActionFlowStepper";
 import type { SeedMember } from "./SeedConfirmerList";
 import { cycleName } from "../poolPresentation";
 
 export type StepId = "what" | "howMuch" | "proof" | "review";
 export const STEPS: StepId[] = ["what", "howMuch", "proof", "review"];
+
+export const seedClaimant = defineMessages({
+  label: {
+    id: "hub.garden.pool.seed.claimant",
+    defaultMessage: "Who can take it up?",
+  },
+  INDIVIDUAL: {
+    id: "hub.garden.pool.seed.claimant.individual",
+    defaultMessage: "An individual gardener",
+  },
+  GARDEN: {
+    id: "hub.garden.pool.seed.claimant.garden",
+    defaultMessage: "A garden",
+  },
+});
 
 export const STEP_FIELDS: Record<StepId, Array<keyof CommitmentComposerValues>> = {
   what: ["kind", "direction", "cycleId", "title", "note"],
@@ -29,27 +45,27 @@ export const STEP_FIELDS: Record<StepId, Array<keyof CommitmentComposerValues>> 
     "confirmationThreshold",
     "protocolFallbackEnabled",
     "claimMode",
+    "claimType",
     "considerationRail",
     "considerationSource",
     "considerationToken",
     "considerationAmount",
     "considerationUsd",
+    "rewardUsdcAmount",
   ],
   review: [],
 };
 
 /**
- * The fields a step checks before the wizard moves on. Garden work is counted
- * in hours, set when the kind is chosen, so its How Much step asks no unit.
+ * The fields a step checks before the wizard moves on. Every kind names the
+ * unit it counts, garden work included, so a steward can say buckets rather
+ * than leaving the promise as a generic count.
  */
 export function stepFieldsFor(
   step: StepId,
-  kind: CommitmentComposerValues["kind"]
+  _kind: CommitmentComposerValues["kind"]
 ): Array<keyof CommitmentComposerValues> {
-  const fields = STEP_FIELDS[step];
-  return step === "howMuch" && kind === "GARDEN_WORK"
-    ? fields.filter((field) => field !== "unitLabel")
-    : fields;
+  return STEP_FIELDS[step];
 }
 
 /** Why creating is off, the first reason first, or null when it may go ahead. */
@@ -207,6 +223,15 @@ const SEED_ERROR_MESSAGES = {
     defaultMessage: "Create {max, number} promises or fewer at once.",
     values: { max: MAX_COMMITMENT_SET_SIZE },
   },
+  rewardUsdcAmount: {
+    id: "hub.garden.pool.seed.error.rewardUsdcAmount",
+    defaultMessage: "Enter a positive USDC amount with up to six decimal places, like 20.000001.",
+  },
+  usdcRequestOnly: {
+    id: "hub.garden.pool.seed.error.usdcRequestOnly",
+    defaultMessage:
+      "Choose an individual Request in a garden with a configured USDC Safe, or choose another reward.",
+  },
   considerationUsd: {
     id: "hub.garden.pool.seed.error.considerationUsd",
     defaultMessage: "Enter an amount in dollars above zero, like 5.00.",
@@ -274,6 +299,28 @@ export function seedErrorText(message: string, formatMessage: FormatMessage): st
   const { values, ...messageDescriptor } = descriptor;
   return formatMessage(messageDescriptor, values);
 }
+
+/** The cycles a promise may join now, by kind. */
+export interface OpenSeedCycles {
+  season: CommitmentCycleRecord | null;
+  campaigns: readonly CommitmentCycleRecord[];
+}
+
+/**
+ * The season and campaigns a promise may join now, on the clock the cockpit reads them on
+ * (`cycleStanding`, DL-162). The contract refuses a cycle that is not Open yet, and the queue
+ * refuses one past its end, so the flow neither defaults to them nor offers them.
+ */
+export function openSeedCycles(model: OpenSeedCycles, now: bigint): OpenSeedCycles {
+  const isOpen = (cycle: CommitmentCycleRecord) => cycleStanding(cycle, now) === "open";
+  return {
+    season: model.season && isOpen(model.season) ? model.season : null,
+    campaigns: model.campaigns.filter(isOpen),
+  };
+}
+
+/** An answer some of which exists keeps what it was sent with, so no default reaches it. */
+export const NO_LATE_DEFAULTS: Partial<CommitmentComposerValues> = {};
 
 /**
  * The seeding console's cycle selector: the one season, then the campaigns

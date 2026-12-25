@@ -22,23 +22,22 @@ import {
   type PasskeyServerClientAdapter,
 } from "./auth-passkey-adapters";
 import { registerServerPasskey, signInWithDirectory } from "./auth-passkey-directory";
+import {
+  authenticateAcrossSites,
+  retryLegacyHostedPasskey,
+  type PasskeyServerCredential,
+  type PasskeyServerVerificationResult,
+} from "./auth-passkey-hosted";
 import { matchesBrowserId, verifiedCredential } from "./auth-passkey-ids";
 import type { PasskeyOperationInput, PasskeySessionResult } from "./authMachine.types";
 import { createPasskeySessionServices } from "./auth-passkey-session";
+import { type OpenfortSessionServices, openfortSessionServices } from "./auth-openfort-session";
 
-type PasskeyServerCredential = { id: string; publicKey: Hex };
 type PasskeyServerAuthenticationOptions = {
   challenge: Hex | Uint8Array | ArrayBuffer;
   rpId?: string;
   userVerification?: UserVerificationRequirement;
   uuid: string;
-};
-type PasskeyServerVerificationResult = {
-  success?: boolean;
-  id?: string;
-  publicKey?: Hex;
-  userName?: string;
-  username?: string;
 };
 type VerifyAuthenticationInput = Parameters<PasskeyServerClientAdapter["verifyAuthentication"]>[0];
 
@@ -53,7 +52,13 @@ function decodeChallenge(challenge: Hex | Uint8Array | ArrayBuffer): Uint8Array 
   return challenge instanceof Uint8Array ? challenge : new Uint8Array(challenge);
 }
 
-export function createAuthServices(adapters: PasskeyAdapters = defaultPasskeyAdapters) {
+export function createAuthServices(
+  adapters: PasskeyAdapters = defaultPasskeyAdapters,
+  openfort: Pick<
+    OpenfortSessionServices,
+    "authenticateOpenfort" | "restoreOpenfort"
+  > = openfortSessionServices
+) {
   const { session, telemetry } = adapters;
 
   const { buildSession, cachedPasskeyRpId, restoreSession } =
@@ -89,7 +94,8 @@ export function createAuthServices(adapters: PasskeyAdapters = defaultPasskeyAda
     assertActive: () => void,
     userName: string,
     chainId: number,
-    originalExpected?: Hex
+    originalExpected?: Hex,
+    legacyPasskeyRpIds?: readonly string[]
   ): Promise<PasskeySessionResult | null> => {
     const context = adapters.buildRecoveryContext(userName);
     const client = adapters.createServerClient(chainId);
@@ -97,30 +103,48 @@ export function createAuthServices(adapters: PasskeyAdapters = defaultPasskeyAda
       throw new PasskeyServerLookupError(error);
     })) as PasskeyServerCredential[];
     if (credentials.length === 0) return null;
-    const options = (await client.startAuthentication().catch((error: unknown) => {
-      throw new PasskeyServerLookupError(error);
-    })) as PasskeyServerAuthenticationOptions;
-    const rpId = options.rpId || adapters.getRpId();
-    const response = await adapters.getWebAuthnCredential({
-      publicKey: {
-        challenge: strictArrayBuffer(decodeChallenge(options.challenge)),
-        rpId,
-        userVerification: options.userVerification || "required",
-        allowCredentials: credentials.flatMap((credential) =>
-          getPasskeyRequestIds(credential).map((id) => ({
-            id,
-            type: "public-key",
-            transports: ["internal", "hybrid"],
-          }))
-        ),
-        timeout: 60_000,
-      },
-    });
-    if (!response) throw new Error("Passkey authentication was cancelled");
-    const verification = (await client.verifyAuthentication({
-      raw: response as PublicKeyCredential,
-      uuid: options.uuid,
-    } as unknown as VerifyAuthenticationInput)) as PasskeyServerVerificationResult;
+    const authenticateOnCurrentDomain = async () => {
+      const options = (await client.startAuthentication().catch((error: unknown) => {
+        throw new PasskeyServerLookupError(error);
+      })) as PasskeyServerAuthenticationOptions;
+      const firstRpId = options.rpId || adapters.getRpId();
+      assertActive();
+      return adapters
+        .getWebAuthnCredential({
+          publicKey: {
+            challenge: strictArrayBuffer(decodeChallenge(options.challenge)),
+            rpId: firstRpId,
+            userVerification: options.userVerification || "required",
+            allowCredentials: credentials.flatMap((credential) =>
+              getPasskeyRequestIds(credential).map((id) => ({
+                id,
+                type: "public-key",
+                transports: ["internal", "hybrid"],
+              }))
+            ),
+            timeout: 60_000,
+          },
+        })
+        .then(
+          async (response) => {
+            if (!response) throw new Error("Passkey authentication was cancelled");
+            const verification = (await client.verifyAuthentication({
+              raw: response as PublicKeyCredential,
+              uuid: options.uuid,
+            } as unknown as VerifyAuthenticationInput)) as PasskeyServerVerificationResult;
+            return { response, rpId: firstRpId, verification };
+          },
+          (error: unknown) =>
+            authenticateAcrossSites(adapters, assertActive, credentials, firstRpId, error)
+        );
+    };
+    const legacy = await retryLegacyHostedPasskey(
+      adapters,
+      assertActive,
+      credentials,
+      legacyPasskeyRpIds
+    );
+    const { response, rpId, verification } = legacy ?? (await authenticateOnCurrentDomain());
     const credential = verifiedCredential(
       verification,
       {
@@ -169,7 +193,8 @@ export function createAuthServices(adapters: PasskeyAdapters = defaultPasskeyAda
     assertActive: () => void,
     userName: string,
     chainId: number,
-    originalExpected?: Hex
+    originalExpected?: Hex,
+    legacyPasskeyRpIds?: readonly string[]
   ): Promise<PasskeySessionResult | null> => {
     let directoryFailure: PasskeyServerLookupError | undefined;
     try {
@@ -204,7 +229,8 @@ export function createAuthServices(adapters: PasskeyAdapters = defaultPasskeyAda
       assertActive,
       userName,
       chainId,
-      originalExpected
+      originalExpected,
+      legacyPasskeyRpIds
     );
     if (!fromHostedServer && directoryFailure) throw directoryFailure;
     return fromHostedServer;
@@ -340,7 +366,8 @@ export function createAuthServices(adapters: PasskeyAdapters = defaultPasskeyAda
               assertActive,
               input.userName,
               input.chainId,
-              originalExpected
+              originalExpected,
+              input.legacyPasskeyRpIds
             );
             if (serverResult) result = { ...serverResult, source: "server" };
             else if (
@@ -413,7 +440,13 @@ export function createAuthServices(adapters: PasskeyAdapters = defaultPasskeyAda
     }
   );
 
-  return { restoreSession, registerPasskey, authenticatePasskey };
+  return {
+    restoreSession,
+    registerPasskey,
+    authenticatePasskey,
+    authenticateOpenfort: openfort.authenticateOpenfort,
+    restoreOpenfort: openfort.restoreOpenfort,
+  };
 }
 
 export const authServices = createAuthServices();

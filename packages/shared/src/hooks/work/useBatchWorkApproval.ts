@@ -3,11 +3,12 @@ import { useIntl } from "react-intl";
 import { WalletReconnectRequiredError } from "../../utils/errors/unsent-failures";
 import { toastService } from "../../components/toast";
 import { DEFAULT_CHAIN_ID } from "../../config/default-chain";
-import { INDEXER_LAG_SCHEDULE_MS } from "../../config/query-keys/constants";
-import { batchKeys } from "../../config/query-keys/garden";
+import { batchKeys, gardensKeys } from "../../config/query-keys/garden";
 import { approvalsKeys, workApprovalsKeys, worksKeys } from "../../config/query-keys/work";
+import { refreshApprovalReads } from "../../modules/work/approval-read-refresh";
 import { track } from "../../modules/app/posthog";
 import { isBatchEnabled } from "../../modules/transactions/batch-enablement";
+import { batchRailOf, senderAccountProfile } from "../../modules/transactions/batch-account";
 import type { OverlayWork } from "../../modules/work/local-status-overlay";
 import {
   type ReviewBatchOutcome,
@@ -33,7 +34,6 @@ import { useHeldBatches } from "../garden/useHeldBatches";
 import { useUser } from "../auth/useUser";
 import { useTransactionSender } from "../blockchain/useTransactionSender";
 import { useSafeMutation } from "../utils/useSafeMutation";
-import { useProgressiveInvalidation } from "../utils/useTimeout";
 
 type OverlayPatch = Partial<OverlayWork>;
 type ReviewSend = { decisions: readonly ReviewDecision[]; perSignature?: number };
@@ -63,9 +63,9 @@ export function useBatchWorkApproval(
   });
 
   const batches = sender?.batches;
-  const rail =
-    sender?.authMode === "passkey" || sender?.authMode === "wallet" ? sender.authMode : null;
-  const profile = rail === "wallet" ? "contract-call" : passkeyAccountProfile;
+  const rail = batchRailOf(sender?.authMode);
+  const profile =
+    rail === "wallet" ? "contract-call" : senderAccountProfile(sender, passkeyAccountProfile);
   const available = Boolean(
     batches &&
       account &&
@@ -87,13 +87,27 @@ export function useBatchWorkApproval(
   const refreshWorks = () => {
     void queryClient.invalidateQueries({ queryKey: worksKeys.online(gardenAddress, chainId) });
     void queryClient.invalidateQueries({ queryKey: worksKeys.merged(gardenAddress, chainId) });
+    void queryClient.invalidateQueries({ queryKey: worksKeys.ranges(gardenAddress, chainId) });
+    void queryClient.invalidateQueries({
+      queryKey: gardensKeys.memberReadinessForGarden(gardenAddress, chainId),
+    });
     void queryClient.invalidateQueries({ queryKey: workApprovalsKeys.all });
     void queryClient.invalidateQueries({ queryKey: approvalsKeys.all });
   };
-  const { start: scheduleFollowUp } = useProgressiveInvalidation(
-    refreshWorks,
-    INDEXER_LAG_SCHEDULE_MS
-  );
+  /**
+   * The indexer lags a landed decision, so each work's reads are read again until it catches up.
+   * The rereads stay with the garden a send landed in, whichever garden is open by then, and wait
+   * for a slow read rather than restart it.
+   */
+  const followUpLanded = (
+    works: readonly { workUID: string }[],
+    garden: Address,
+    chain: number
+  ) => {
+    for (const { workUID } of works) {
+      refreshApprovalReads(queryClient, chain, { gardenId: garden, workUID }, true);
+    }
+  };
 
   const patchWorks = (patchFor: (workId: string) => OverlayPatch | undefined) => {
     const patched = (old: OverlayWork[] = []) =>
@@ -172,7 +186,7 @@ export function useBatchWorkApproval(
       );
       // TanStack hands a running mutation each later render's callbacks, so what a send has to
       // finish in comes from here: the garden and account it started in.
-      return { clearOverlay, refreshWorks, holdKey, rail, gardenAddress };
+      return { clearOverlay, refreshWorks, holdKey, rail, gardenAddress, chainId };
     },
     mutationFn: async ({ decisions, perSignature }: ReviewSend): Promise<ReviewBatchOutcome> => {
       let started = false;
@@ -224,7 +238,7 @@ export function useBatchWorkApproval(
           auth_mode: started.rail,
           tx_hash: sent[0].transactionHash,
         });
-        scheduleFollowUp();
+        followUpLanded(sent, started.gardenAddress, started.chainId);
       }
       const reconnectRefused = failure instanceof WalletReconnectRequiredError;
       if (unknown.length > 0 || refused.length > 0 || (failure && !reconnectRefused)) {
@@ -263,7 +277,7 @@ export function useBatchWorkApproval(
       markLanded(saved);
       announceSent(saved.length);
       refreshWorks();
-      scheduleFollowUp();
+      followUpLanded(saved, gardenAddress, chainId);
     },
     onError: (error) => handleError(error, { authMode: rail, gardenAddress }),
   });

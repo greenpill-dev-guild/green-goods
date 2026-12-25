@@ -569,6 +569,22 @@ describe("settling a commitment act no receipt can", () => {
     expect(hasRecordedSend(superseded)).toBe(false);
     expect(superseded.meta?.requiresExplicitSend).toBe(true);
 
+    // A creation keeps the queue's own timing, and forgets the transaction its record named:
+    // left behind, that alone would have it waited for and never sent.
+    const creation: Job = {
+      ...strandedTakeUp(pastGrace(), record),
+      kind: "commitment",
+      meta: { submittedTxHash: TX, submittedTxNonce: 5 },
+    };
+    await expect(
+      resolveStrandedCommitmentIntent(creation, 42161, {
+        ...deps(absent),
+        lookUp: absent,
+        transactionSuperseded: async () => true,
+      })
+    ).resolves.toEqual({ status: "reopened" });
+    expect(creation.meta).toEqual({});
+
     // With its nonce unspent, the signed transaction may still land.
     const unspent = strandedTakeUp(pastGrace(), record);
     await expect(

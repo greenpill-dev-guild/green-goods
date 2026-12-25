@@ -215,7 +215,7 @@ export function HypercertPreview({
       {selectedAssessment && (
         <div className="surface-inset space-y-4">
           <div className="flex items-start gap-3">
-            <RiFileTextLine className="mt-0.5 h-5 w-5 flex-shrink-0 text-primary-base" />
+            <RiFileTextLine className="mt-0.5 h-5 w-5 flex-shrink-0 text-primary-on-surface" />
             <div className="min-w-0 flex-1">
               <p className="type-label-sm text-text-soft">
                 {formatMessage({ id: "app.hypercerts.preview.assessment" })}
@@ -234,7 +234,7 @@ export function HypercertPreview({
                     gardenAddress: gardenId,
                     section: "assessments",
                   })}
-                  className="mt-1 inline-block type-meta text-primary-base hover:underline"
+                  className="mt-1 inline-block type-meta text-primary-on-surface hover:underline"
                 >
                   {formatMessage({ id: "app.hypercerts.preview.assessment.viewAll" })}
                 </Link>

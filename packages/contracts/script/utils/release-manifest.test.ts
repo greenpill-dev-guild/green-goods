@@ -3,6 +3,7 @@ import * as path from "node:path";
 import { getCreate2Address, keccak256, toUtf8Bytes, zeroPadValue } from "ethers";
 import { describe, expect, it } from "vitest";
 import { buildTransferConditions, encodeConditions, permissionsConfigHash } from "../deploy/garden-roles";
+import { type KarmaCompilerArtifact, loadKarmaReleaseArtifact } from "./karma-release-artifact";
 import {
   assertManifestMatchesNetworkDirectory,
   buildReleaseLock,
@@ -345,11 +346,11 @@ describe("combined commitment release manifest", () => {
     const implementations = lock.identities.filter((identity) => identity.kind === "implementation");
     const proxies = lock.identities.filter((identity) => identity.kind === "proxy");
 
-    expect(libraries).toHaveLength(21);
+    expect(libraries).toHaveLength(22);
     expect(implementations).toHaveLength(5);
     expect(proxies).toHaveLength(5);
     expect(new Set(lock.identities.map((identity) => identity.address)).size).toBe(lock.identities.length);
-    expect(Object.keys(lock.libraryMap)).toHaveLength(21);
+    expect(Object.keys(lock.libraryMap)).toHaveLength(22);
     expect(buildReleaseLock()).toEqual(lock);
     const claimsLibrary = libraries.find((identity) => identity.name === "CommitmentPoolingClaimsLib");
     if (!claimsLibrary) throw new Error("Release lock must include the Claims library");
@@ -362,6 +363,9 @@ describe("combined commitment release manifest", () => {
       getCreate2Address(lock.create2.factory, claimsLibrary.salt, claimsLibrary.creationCodeHash),
     );
     expect(libraries.find((identity) => identity.name === "SettlementFundingLib")).toBeDefined();
+    expect(libraries.find((identity) => identity.name === "SettlementPaymentLib")?.libraries).toHaveProperty(
+      "src/lib/Settlement/PlanLib.sol:SettlementPlanLib",
+    );
     expect(libraries.find((identity) => identity.name === "SettlementLifecycleLib")?.libraries).toHaveProperty(
       "src/lib/Settlement/CommandLib.sol:SettlementCommandLib",
     );
@@ -423,7 +427,10 @@ describe("combined commitment release manifest", () => {
     if (!karma) throw new Error("The frozen release must keep its KarmaGAPModule upgrade");
     const pin = loadKarmaUpgradePin();
     expect(karma.expectedImplementationCreationCodeHash).toBe(pin.supersedesCreationCodeHash);
-    const artifact = JSON.parse(fs.readFileSync(path.join(PRODUCTION_ARTIFACT_ROOT, karma.finalArtifact), "utf8"));
+    const current = JSON.parse(
+      fs.readFileSync(path.join(PRODUCTION_ARTIFACT_ROOT, karma.finalArtifact), "utf8"),
+    ) as KarmaCompilerArtifact & { bytecode: ArtifactBytes };
+    const artifact = loadKarmaReleaseArtifact(current, pin.expectedImplementationCreationCodeHash);
     expect(artifact.bytecode.linkReferences ?? {}).toEqual({});
     expect(expectedUpgradeCreationCodeHash(karma, pin)).toBe(keccak256(artifact.bytecode.object));
     for (const upgrade of manifest.existingProxyUpgrades.filter((candidate) => candidate !== karma)) {

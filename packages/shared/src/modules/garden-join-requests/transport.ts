@@ -1,6 +1,7 @@
 import {
   encodeGardenJoinAuthorization,
   encodeGardenJoinCountAuthorization,
+  encodeGardenJoinStewardAuthorization,
   type CreateGardenJoinRequestInput,
   type GardenJoinRequestAvailabilityResponse,
   type GardenJoinProofEnvelope,
@@ -10,18 +11,22 @@ import {
   type GardenJoinRequestKind,
   type GardenJoinRequestQueueResponse,
   type GardenJoinRequestSelfResponse,
+  type GardenJoinRequestStewardGrantResponse,
+  type GardenJoinStewardGrantProof,
   type ResolveGardenJoinRequestInput,
 } from "../../public-contracts/join-requests";
+import type { MemberEmailApiErrorCode } from "../../public-contracts/member-emails";
 import type { Address } from "../../types/domain";
 
 const REQUEST_TIMEOUT_MS = 10_000;
 const AVAILABILITY_ROUTE = "/public/features/garden-join-requests";
+const STEWARD_GRANT_ROUTE = "/public/join-requests/steward-grant";
 
 export class GardenJoinRequestTransportError extends Error {
   constructor(
     message: string,
     readonly status?: number,
-    readonly errorCode?: GardenJoinRequestApiErrorCode,
+    readonly errorCode?: GardenJoinRequestApiErrorCode | MemberEmailApiErrorCode,
     readonly outcomeUnknown = false
   ) {
     super(message);
@@ -39,7 +44,7 @@ export function gardenJoinRequestErrorMessage(error: unknown): {
     case "request_not_saved":
       return {
         id: "app.garden.joinRequest.error.notSaved",
-        defaultMessage: "This attempt did not save a request. Please try again.",
+        defaultMessage: "That didn’t go through. Please try again.",
       };
     case "already_member":
       return {
@@ -61,17 +66,17 @@ export function gardenJoinRequestErrorMessage(error: unknown): {
     case "resolution_conflict":
       return {
         id: "app.garden.joinRequest.error.conflict",
-        defaultMessage: "This request changed or was already used. Check its status and try again.",
+        defaultMessage: "This changed or was already used. Check its status and try again.",
       };
     case "request_expired":
       return {
         id: "app.garden.joinRequest.error.expired",
-        defaultMessage: "This request expired. You can send a new one.",
+        defaultMessage: "This expired. You can ask again.",
       };
     case "request_not_found":
       return {
         id: "app.garden.joinRequest.error.notFound",
-        defaultMessage: "We could not find this join request.",
+        defaultMessage: "We couldn’t find this. It may have been withdrawn or already answered.",
       };
     case "open_joining_enabled":
       return {
@@ -81,12 +86,12 @@ export function gardenJoinRequestErrorMessage(error: unknown): {
     case "garden_role_required":
       return {
         id: "app.garden.joinRequest.error.permission",
-        defaultMessage: "You do not have permission to manage this request.",
+        defaultMessage: "You don’t have permission to change this.",
       };
     case "queue_full":
       return {
         id: "app.garden.joinRequest.error.queueFull",
-        defaultMessage: "This garden's request queue is full right now. Please try again later.",
+        defaultMessage: "This garden’s queue is full right now. Please try again later.",
       };
     case "rate_limited":
       return {
@@ -96,19 +101,19 @@ export function gardenJoinRequestErrorMessage(error: unknown): {
     case "chain_unsupported":
       return {
         id: "app.garden.joinRequest.error.unsupportedChain",
-        defaultMessage: "Garden join requests are not available on this network.",
+        defaultMessage: "This isn’t available on this network.",
       };
     case "request_withdrawn":
       return {
         id: "app.garden.joinRequest.error.withdrawn",
-        defaultMessage: "This request was already withdrawn.",
+        defaultMessage: "This was already withdrawn.",
       };
     case "provider_unavailable":
     case "internal_error":
     case "origin_not_allowed":
       return {
         id: "app.garden.joinRequest.error.unavailable",
-        defaultMessage: "Garden join requests are unavailable right now. Please try again later.",
+        defaultMessage: "This isn’t available right now. Please try again later.",
       };
     default:
       if (
@@ -117,12 +122,12 @@ export function gardenJoinRequestErrorMessage(error: unknown): {
       ) {
         return {
           id: "app.garden.joinRequest.error.unavailable",
-          defaultMessage: "Garden join requests are unavailable right now. Please try again later.",
+          defaultMessage: "This isn’t available right now. Please try again later.",
         };
       }
       return {
         id: "app.garden.joinRequest.error.generic",
-        defaultMessage: "We could not complete the request. Please try again.",
+        defaultMessage: "That didn’t go through. Please try again.",
       };
   }
 }
@@ -146,6 +151,17 @@ function isCountGrant(value: unknown): boolean {
   if (!value || typeof value !== "object") return false;
   const { token, expiresAt } = value as { token?: unknown; expiresAt?: unknown };
   return typeof token === "string" && token.length > 0 && Number.isSafeInteger(expiresAt);
+}
+
+function assertQueueResponse(payload: object, kind: GardenJoinRequestKind): void {
+  if (
+    !("items" in payload) ||
+    !Array.isArray(payload.items) ||
+    !payload.items.every((record) => hasRequestKind(record, kind)) ||
+    ("countGrant" in payload && !isCountGrant(payload.countGrant))
+  ) {
+    throw new Error("Invalid garden request queue.");
+  }
 }
 
 function hasRequestKind(record: unknown, kind: GardenJoinRequestKind): boolean {
@@ -199,7 +215,11 @@ async function request<T>(
       payload = null;
     }
     if (!response.ok) {
-      const failure = payload as Partial<GardenJoinRequestApiError> | null;
+      const failure = payload as Partial<
+        Omit<GardenJoinRequestApiError, "errorCode"> & {
+          errorCode: GardenJoinRequestApiErrorCode | MemberEmailApiErrorCode;
+        }
+      > | null;
       throw new GardenJoinRequestTransportError(
         failure?.message ?? "The garden request could not be completed.",
         response.status,
@@ -229,15 +249,7 @@ async function request<T>(
         throw new Error("Invalid garden request status.");
       }
     }
-    if (
-      proof?.action === "list" &&
-      (!("items" in payload) ||
-        !Array.isArray(payload.items) ||
-        !payload.items.every((record) => hasRequestKind(record, expectedKind)) ||
-        ("countGrant" in payload && !isCountGrant(payload.countGrant)))
-    ) {
-      throw new Error("Invalid garden request queue.");
-    }
+    if (proof?.action === "list") assertQueueResponse(payload, expectedKind);
     if (
       (proof?.action === "welcome" || proof?.action === "decline") &&
       (!("request" in payload) || !hasRequestKind(payload.request, expectedKind))
@@ -252,7 +264,8 @@ async function request<T>(
           (!Array.isArray(payload.supportedKinds) ||
             !payload.supportedKinds.every(
               (kind) => kind === "garden_membership" || kind === "steward_access"
-            )))
+            ))) ||
+        ("memberEmails" in payload && typeof payload.memberEmails !== "boolean")
       ) {
         throw new Error("Invalid garden request availability.");
       }
@@ -339,18 +352,62 @@ export const gardenJoinRequestTransport = {
     );
   },
 
-  /** The garden's waiting total, or one queue's with `kind`; an older service sends the total. */
+  /**
+   * One queue page read with the steward read grant from Hub sign-in (PRD-1694): no signature.
+   * The service still checks the account's role in this garden before it answers.
+   */
+  async listWithStewardGrant(
+    gardenAddress: Address,
+    options: { limit: number; cursor?: string; kind: GardenJoinRequestKind },
+    token: string,
+    baseUrl?: string
+  ) {
+    const params = new URLSearchParams({ state: "pending", limit: String(options.limit) });
+    if (options.cursor) params.set("cursor", options.cursor);
+    if (options.kind !== "garden_membership") params.set("kind", options.kind);
+    const response = await request<GardenJoinRequestQueueResponse>(
+      `${collectionRoute(gardenAddress)}?${params}`,
+      null,
+      { method: "GET", headers: { Authorization: encodeGardenJoinStewardAuthorization(token) } },
+      baseUrl
+    );
+    assertQueueResponse(response, options.kind);
+    return response;
+  },
+
+  /** Trade the steward's sign-in signature for a steward read grant. */
+  async stewardGrant(proof: GardenJoinStewardGrantProof, baseUrl?: string) {
+    const response = await request<GardenJoinRequestStewardGrantResponse>(
+      STEWARD_GRANT_ROUTE,
+      null,
+      { method: "POST", body: JSON.stringify({ proof }) },
+      baseUrl
+    );
+    if (!isCountGrant(response.grant)) {
+      throw new GardenJoinRequestTransportError("Invalid steward read grant.");
+    }
+    return response.grant;
+  },
+
+  /**
+   * The garden's waiting total, or one queue's with `kind`; an older service sends the total.
+   * `grant` says which grant the token is: a garden's count grant or the steward read grant.
+   */
   async count(
     gardenAddress: Address,
     token: string,
-    options: { kind?: GardenJoinRequestKind } = {},
+    options: { kind?: GardenJoinRequestKind; grant?: "count" | "steward" } = {},
     baseUrl?: string
   ) {
     const query = options.kind ? `?kind=${encodeURIComponent(options.kind)}` : "";
+    const authorization =
+      options.grant === "steward"
+        ? encodeGardenJoinStewardAuthorization(token)
+        : encodeGardenJoinCountAuthorization(token);
     const response = await request<GardenJoinRequestCountResponse>(
       `${collectionRoute(gardenAddress)}/count${query}`,
       null,
-      { method: "GET", headers: { Authorization: encodeGardenJoinCountAuthorization(token) } },
+      { method: "GET", headers: { Authorization: authorization } },
       baseUrl
     );
     if (!Number.isSafeInteger(response.waiting) || response.waiting < 0) {
@@ -379,3 +436,6 @@ export const gardenJoinRequestTransport = {
     );
   },
 };
+
+/** The service's request, for the steward-grant calls kept beside this module (member emails). */
+export { request as requestGardenJoinService };

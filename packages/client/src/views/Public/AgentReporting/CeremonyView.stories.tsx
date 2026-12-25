@@ -90,6 +90,7 @@ const base: Props = {
   channelLabel: "Telegram",
   pairingCode: null,
   linkedAccount: null,
+  continuesToSigning: false,
   inAppBrowser: false,
   passkeyUnavailable: false,
   linkCopied: false,
@@ -351,6 +352,8 @@ export const Pairing: Story = {
   args: { stage: "pairing", purpose: "link_account", pairingCode: "481516", account: ACCOUNT },
 };
 export const Linked: Story = { args: { ...Pairing.args, stage: "linked", pairingCode: null } };
+/** Linked for a confirmed report: the page opens that report's signing once Publish is pressed. */
+export const LinkedForReport: Story = { args: { ...Linked.args, continuesToSigning: true } };
 export const Review: Story = {
   args: {
     stage: "review",

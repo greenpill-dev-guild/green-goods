@@ -15,6 +15,29 @@ export type OntologySemanticStatus = "canonical" | "proposed";
 /** Whether a vocabulary, schema, constraint, or machine has an executable source. */
 export type OntologySourceStatus = "implemented" | "specified";
 
+import type {
+  AgentOntologyIntegration,
+  OntologyDeclaredRole,
+  OntologyDeclaredTerm,
+  OntologyDeclaredValue,
+  OntologyFamily,
+  OntologyLoop,
+  OntologyOutsideMatch,
+  OntologyOutsideVocabulary,
+  OntologyPublication,
+  OntologyRelationKind,
+  OntologyRelationshipFamily,
+} from "./declared-types";
+import type {
+  OntologyMeaningChange,
+  OntologyPack,
+  OntologyRetiredTerm,
+  OntologyRetiredValue,
+} from "./pack-types";
+
+export type * from "./declared-types";
+export type * from "./pack-types";
+
 export type OntologyImplementationStatus =
   | "implemented"
   | "partial"
@@ -40,9 +63,9 @@ export type OntologyLayer = "solidity" | "indexer" | "shared" | "docs";
 /**
  * Product surfaces a term is allowed to appear on. Mirrors the glossary's
  "Allowed surfaces" column, which the docs-glossary guard locks to the sidecar.
- * `community` is carried verbatim pending the community-surface-token known issue.
+ * Community experiences use their hosting surface, such as `client` for the App.
  */
-export type OntologySurface = "admin" | "client" | "agent" | "community" | "public" | "docs";
+export type OntologySurface = "admin" | "client" | "agent" | "public" | "docs";
 
 export type VocabularyExtract =
   | "solidity-enum"
@@ -98,6 +121,13 @@ export interface OntologyEntity {
   indexer_note?: string;
   note?: string;
   relationships?: EntityRelationship[];
+  /** Pointers to terms in other vocabularies; never a claim of conformance. */
+  outside_matches?: OntologyOutsideMatch[];
+  /** Kept when a declared term becomes an entity, for the records that already use them. */
+  audience?: OntologyDeclaredTerm["audience"];
+  members?: OntologyDeclaredValue[];
+  retired_members?: OntologyRetiredValue[];
+  publication: OntologyPublication;
   surfaces: OntologySurface[];
 }
 
@@ -107,6 +137,7 @@ export interface OntologyPersona {
   /** GardenRole hat this persona wears, lowercase id from GARDEN_ROLE_IDS. */
   hat: string;
   definition: string;
+  publication: OntologyPublication;
   surfaces: OntologySurface[];
 }
 
@@ -354,6 +385,7 @@ export interface GreenGoodsOntologyProjections {
   community_terms?: Array<{
     id: string;
     label: string;
+    status?: Pick<AgentOntologyStatus, "label" | "record">;
     meaning: string;
     example: string;
     guide: string;
@@ -363,31 +395,69 @@ export interface GreenGoodsOntologyProjections {
   persona_journeys: OntologyPersonaJourney[];
 }
 
-export interface AgentOntologyClaim {
-  id: string;
-  maturity: OntologyAvailability;
-  safe_wording: string;
-  verified_at: string;
+export type AgentOntologyClaim = Pick<
+  OntologyMarketingClaim,
+  "id" | "maturity" | "safe_wording" | "evidence" | "verified_at"
+>;
+
+export interface AgentOntologyStatus {
+  label: string;
+  record: string;
+  meaning: string;
+  example: string;
+  glossary: string;
+  guide: string;
+  source_of_truth: string[];
 }
 
+export type OntologyStatusResult =
+  | { kind: "matched"; status: AgentOntologyStatus }
+  | { kind: "needs-record"; records: string[] }
+  | { kind: "unknown" };
+
 export interface AgentOntologyTerm {
-  ref: `entity:${string}` | `persona:${string}`;
+  ref: `entity:${string}` | `persona:${string}` | `declared:${string}`;
   id: string;
-  kind: "entity" | "persona";
+  kind: "entity" | "persona" | "declared";
   canonical: string;
   definition: string;
   semantic_status: OntologySemanticStatus;
   surfaces: OntologySurface[];
   aliases: string[];
+  example?: string;
+  not_confused_with: string[];
   relationships: EntityRelationship[];
   maturity: OntologyCapability | null;
   safe_claims: AgentOntologyClaim[];
+  /** Declared terms only: they name lenses and an audience instead of product surfaces. */
+  family?: OntologyFamily;
+  owner?: string;
+  lenses?: string[];
+  role?: OntologyDeclaredRole;
+  /** Declared terms, and entities that were one. */
+  audience?: OntologyDeclaredTerm["audience"];
+  members?: OntologyDeclaredValue[];
+  retired_members?: OntologyRetiredValue[];
+  /** Absent before pack 2.2.0. Read it with `getOntologyPublication`, which treats that as `never`. */
+  publication?: OntologyPublication;
+  /** Declared terms and entities: pointers to other vocabularies, never claims of conformance. */
+  outside_matches?: OntologyOutsideMatch[];
 }
 
 export interface AgentOntologyManifest {
+  /** The file format. `pack.version` names the content. */
   version: number;
   verified_at: string;
+  pack: OntologyPack;
   terms: AgentOntologyTerm[];
+  /** Kept apart from `terms`, where every entry is in use. Absent before pack 2.1.0. */
+  retired_terms?: OntologyRetiredTerm[];
+  statuses: AgentOntologyStatus[];
+  outside_vocabularies?: OntologyOutsideVocabulary[];
+  integrations?: AgentOntologyIntegration[];
+  relation_kinds?: OntologyRelationKind[];
+  relationship_families?: OntologyRelationshipFamily[];
+  loop?: OntologyLoop;
 }
 
 export interface GreenGoodsOntology {
@@ -397,12 +467,23 @@ export interface GreenGoodsOntology {
     last_verified: string;
     excluded_from_v1: string[];
   };
+  pack: OntologyPack;
+  meaning_changes: OntologyMeaningChange[];
   consumers: Array<{ path: string; reads: string }>;
   entities: OntologyEntity[];
   personas: OntologyPersona[];
   personas_note: string;
   supporting_terms_note: string;
   supporting_terms: OntologySupportingTerm[];
+  outside_vocabularies: OntologyOutsideVocabulary[];
+  declared_terms_note: string;
+  declared_terms: OntologyDeclaredTerm[];
+  retired_terms: OntologyRetiredTerm[];
+  loop: OntologyLoop;
+  relation_kinds_note: string;
+  relation_kinds: OntologyRelationKind[];
+  relationship_families_note?: string;
+  relationship_families: OntologyRelationshipFamily[];
   vocabularies: OntologyVocabulary[];
   schemas: Record<string, OntologySchema>;
   constraints: OntologyConstraint[];

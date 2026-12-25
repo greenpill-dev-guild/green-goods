@@ -1,7 +1,12 @@
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
+import { spawnSync } from 'node:child_process';
+import { mkdtempSync, rmSync, symlinkSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 import { PassThrough } from 'node:stream';
 import test from 'node:test';
+import { pathToFileURL } from 'node:url';
 import { createCommandRunner, REPO_ROOT, runCommands } from '../lib/command-runner.mjs';
 import { resolveBrowser } from './browser.js';
 import { executeE2e, resolveE2e } from './test-e2e.js';
@@ -34,7 +39,6 @@ test('all browser presets preserve project, environment, and startup selection',
     smoke: { args: ['test', 'tests/specs/client.smoke.spec.ts', 'tests/specs/admin.smoke.spec.ts', '--project=client-ci', '--project=admin-ci'], env: { PLAYWRIGHT_PWA_PREVIEW: 'false', SKIP_WEBSERVER: 'false', SKIP_HEALTH_CHECK: 'false', SKIP_INDEXER: 'true' } },
     ui: { args: ['test', '--ui'], env: { SKIP_WEBSERVER: 'true', SKIP_HEALTH_CHECK: 'true' } },
     fork: { args: ['test', '--project=anvil-fork'], env: { RUN_FORK_TESTS: 'true', SKIP_WEBSERVER: 'true', SKIP_HEALTH_CHECK: 'true', SKIP_INDEXER: 'true' } },
-    testnet: { args: ['test', '--project=testnet'], env: { TESTNET: 'true' } },
   };
   for (const [preset, wanted] of Object.entries(expected)) {
     const selected = resolveE2e(['--preset', preset, '--', '--grep', 'focus']);
@@ -70,6 +74,21 @@ test('Lighthouse runs client then admin, builds each, and keeps collection clien
   const collect = resolveBrowser(['lighthouse', '--app', 'client', '--action', 'collect']);
   assert.equal(collect[1].args.at(-1), 'collect');
   for (const app of ['admin', 'all']) assert.throws(() => resolveBrowser(['lighthouse', '--app', app, '--action', 'collect']), /client only/);
+});
+
+test('Lighthouse mobile collects on the pinned profile, with a controlled slowdown only where asked', () => {
+  const mobile = resolveBrowser(['lighthouse', '--app', 'admin', '--profile', 'mobile']);
+  assert.deepEqual(mobile.map(({ command }) => command), ['bun', 'node']);
+  assert.deepEqual(mobile[1].args.slice(1), ['collect', '--config=.lighthouserc.mobile.json']);
+  assert.ok(mobile[1].cwd.endsWith('packages/admin'));
+  const slowed = resolveBrowser(['lighthouse', '--app', 'client', '--profile', 'mobile', '--cpu-slowdown', '8']);
+  assert.deepEqual(slowed[1].args.slice(1), ['collect', '--config=.lighthouserc.mobile.json', '--settings.throttling.cpuSlowdownMultiplier=8']);
+  // A leading zero would record "04", which reads as other settings than the profile's 4.
+  assert.equal(resolveBrowser(['lighthouse', '--profile', 'mobile', '--cpu-slowdown', '04'])[3].args.at(-1), '--settings.throttling.cpuSlowdownMultiplier=4');
+  assert.equal(resolveBrowser(['lighthouse', '--profile', 'mobile']).length, 4);
+  for (const args of [['--profile', 'mobile', '--action', 'autorun'], ['--profile', 'mobile', '--cpu-slowdown', '0'], ['--profile', 'mobile', '--cpu-slowdown', '8; rm'], ['--cpu-slowdown', '8'], ['--profile', 'tablet']]) {
+    assert.throws(() => resolveBrowser(['lighthouse', ...args]));
+  }
 });
 
 test('test runner preserves ordered stages and Turbo scope', () => {
@@ -155,9 +174,13 @@ test('E2E rejects unknown flags and preset overrides before startup', () => {
   assert.deepEqual(resolveE2e(['--', '--grep', 'focus']).rest, ['--grep', 'focus']);
 });
 
-test('QA pull preserves valid run selector limits and rejects zero stale days', () => {
-  for (const run of ['run-0', 'run-1000000', 'run-01']) assert.throws(() => resolveQa(['pull', '--run', run]));
-  assert.ok(resolveQa(['pull', '--run', 'run-999999']));
+test('QA validates scoped run selectors, run IDs and stale days', () => {
+  for (const run of ['run-0', 'run-1000000', 'run-01', 'open:staging', 'latest-closed:', 'open:beta:local']) {
+    assert.throws(() => resolveQa(['pull', '--run', run]));
+  }
+  for (const run of ['run-999999', 'open:production', 'latest-closed:local']) {
+    assert.deepEqual(resolveQa(['pull', '--run', run])[0].args, ['scripts/agents/qa-state-pull.ts', '--run', run]);
+  }
   for (const command of ['status', 'report']) assert.throws(() => resolveQa([command, ...(command === 'report' ? ['--slug', 'sample'] : []), '--stale-days', '0']));
   assert.ok(resolveQa(['status', '--stale-days', '30.0']));
 });
@@ -208,4 +231,33 @@ test('qualified reports reject missing, skipped, failed, stale and retried scena
   const retried = structuredClone(passed);
   retried.suites[0].specs[0].tests[0].results[0].retry = 1;
   assert.throws(() => assertQualifiedReport(retried, 'passkey', 0), /incomplete/);
+});
+
+test('a check script reached through a symlinked path still runs its main', (t) => {
+  const linkDir = mkdtempSync(path.join(tmpdir(), 'entry-guard-'));
+  t.after(() => rmSync(linkDir, { recursive: true, force: true }));
+  const linkedRoot = path.join(linkDir, 'repo');
+  symlinkSync(REPO_ROOT, linkedRoot, 'dir');
+  const script = path.join(linkedRoot, 'scripts/contracts/check-solidity-test-names.mjs');
+  const result = spawnSync(process.execPath, [script], { cwd: REPO_ROOT, encoding: 'utf8' });
+  // Every outcome of the check prints this prefix; a guard that misses prints nothing.
+  assert.match(`${result.stdout}${result.stderr}`, /^check-solidity-test-names: /m);
+});
+
+test('the Bash floor hook still blocks bun test when reached through a symlink', (t) => {
+  const linkDir = mkdtempSync(path.join(tmpdir(), 'entry-guard-hook-'));
+  t.after(() => rmSync(linkDir, { recursive: true, force: true }));
+  const linkedHook = path.join(linkDir, 'command-policy.mjs');
+  symlinkSync(path.join(REPO_ROOT, 'scripts/harness/command-policy.mjs'), linkedHook);
+  const input = JSON.stringify({ tool_name: 'Bash', tool_input: { command: 'bun test' } });
+  const result = spawnSync(process.execPath, [linkedHook, 'claude'], { cwd: REPO_ROOT, input, encoding: 'utf8' });
+  assert.equal(result.status, 2, result.stderr);
+});
+
+test('importing a check script whose argv[1] names no file neither throws nor runs it', () => {
+  const script = path.join(REPO_ROOT, 'scripts/contracts/check-solidity-test-names.mjs');
+  const importScript = `await import(${JSON.stringify(pathToFileURL(script).href)});`;
+  const result = spawnSync(process.execPath, ['--input-type=module', '-e', importScript, 'no-such-file'], { cwd: REPO_ROOT, encoding: 'utf8' });
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(result.stdout, '');
 });

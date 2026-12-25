@@ -154,6 +154,8 @@ export async function sendWalletAtomicBatch(
       if (expected) assertWalletAccount(expected, connected);
   };
   try {
+    if (calls.some((call) => call.gasBuffer !== undefined))
+      throw new Error("Gas-buffered calls require individual execution");
     await assertSigner();
     const capability = await readWalletBatchCapability(port, { account, chainId });
     assertBatchCapabilityKnown(capability);

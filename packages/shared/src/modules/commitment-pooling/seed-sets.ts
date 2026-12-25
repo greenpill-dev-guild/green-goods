@@ -103,6 +103,8 @@ export interface SeedCopyProgress {
   clientCommitmentId: string;
   status: SeedCopyStatus;
   miss?: SeedCopyMiss;
+  /** A short, redacted wallet error for the current creation pass. */
+  errorMessage?: string;
   /** The transaction that carried it, once known. */
   txHash: string | null;
   /** Its job in the queue, while it has one. */

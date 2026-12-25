@@ -11,6 +11,23 @@ const config: KnipConfig = {
       entry: [
         "scripts/**/*.{ts,js,mjs,cjs}",
         "playwright.config.ts",
+        // The production QA suites keep their own Playwright configs, run on the QA machines
+        // by the runner's approved suites and the Automated QA runbook, never imported.
+        "tests/installed-pwa/playwright.config.ts",
+        "tests/production-qa/playwright.config.ts",
+        "tests/production-qa/playwright.writes.config.ts",
+        // Its write cases, which that config selects by name (knip reads only playwright.config.*).
+        "tests/production-qa/*.writes.ts",
+        "tests/production-qa/playwright.lane-c.config.ts",
+        "tests/production-qa/*.lane-c.ts",
+        "tests/production-qa/playwright.controlled.config.ts",
+        "tests/production-qa/*.controlled.ts",
+        "tests/production-qa/playwright.withdrawal.config.ts",
+        "tests/production-qa/vault.withdrawal.ts",
+        // The suite's injected-state registries and request handlers, which qa-test.ts loads by
+        // file and export name (tests/fixtures/qa-registries.ts), never by an import knip can see.
+        "tests/production-qa/qa-scenarios*.ts",
+        "tests/fixtures/qa-injection-*.ts",
       ],
       // PM2 loads ecosystem.config.cjs directly. Disable Knip's PM2 plugin so
       // dead-code analysis never executes that config's root-env bootstrap.
@@ -46,8 +63,8 @@ const config: KnipConfig = {
       ignore: [
         // Passed to vitest as `--config` by scripts/dev/run-storybook-vitest-ci.mjs
         "vitest.storybook.config.ts",
-        // Manually invoked by the active Commitment Pooling walk's capture instructions:
-        // .plans/active/commitment-pooling/commitment-walk-artifact.build.ts.
+        // Manually invoked by the Commitment Pooling walk's capture instructions (closed plan hub,
+        // in Git history at 2ab7d3cab: .plans/active/commitment-pooling/commitment-walk-artifact.build.ts).
         ".storybook/capture-admin-stories.mjs",
       ],
       entry: [
@@ -64,6 +81,8 @@ const config: KnipConfig = {
         "src/__mocks__/browser/index.ts",
         ".storybook/main.ts",
         ".storybook/preview.ts",
+        // The browser loads these two; the fixture's Vite plugin copies them into alpha builds.
+        "fixtures/grove-c0b/{fixture,offline}.js",
       ],
     },
     "packages/client": {
@@ -140,8 +159,10 @@ const config: KnipConfig = {
       entry: [
         "script/*.{ts,mjs}",
         "script/utils/*.{ts,mjs}",
-        // Run by path from script/cli/operations.mjs (`release conviction-sync`).
+        // Run by path from script/cli/operations.mjs.
         "script/deploy/conviction-sync.ts",
+        "script/deploy/steward-safe-execution.ts",
+        "script/deploy/voucher-golive-endpoints.ts",
       ],
       ignoreDependencies: [
         // Consumed by Solidity through remappings.txt, which TS analysis

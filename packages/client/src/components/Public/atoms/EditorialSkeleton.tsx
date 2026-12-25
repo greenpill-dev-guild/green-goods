@@ -35,8 +35,13 @@ export function EditorialMediaCardSkeleton({
       className={cn("flex flex-col gap-4", className)}
     >
       <EditorialSkeleton className={cn("w-full", mediaClassName)} />
-      <EditorialSkeleton className="h-5 w-3/4" />
-      <EditorialSkeleton className="h-3 w-1/2" />
+      {/* The card's title line, then two lines of its details, each as tall as the line it
+          stands in for, so the card holds its height when the record arrives. */}
+      <EditorialSkeleton className="h-[1lh] w-3/5 text-xl leading-[1.18] md:text-2xl" />
+      <div className="flex flex-col gap-1.5 text-xs leading-relaxed">
+        <EditorialSkeleton className="h-[1lh] w-11/12" />
+        <EditorialSkeleton className="h-[1lh] w-2/3" />
+      </div>
     </div>
   );
 }

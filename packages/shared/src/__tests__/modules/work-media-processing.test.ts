@@ -248,10 +248,18 @@ describe("normalizeWorkMediaFiles", () => {
       ["invoice.pdf", "unsupported"],
       ["scan.pdf", "too_large"],
     ]);
-    const compressor = { shouldCompress: vi.fn(() => true), compressImages: vi.fn() };
-    const prepared = await prepareMediaForUpload([pdf], compressor);
-    expect(compressor.compressImages).not.toHaveBeenCalled();
+    // Only the photo compresses, and the files stay in the order picked, since what fits under
+    // a limit is decided in that order.
+    const small = new File(["small"], "beds.jpg", { type: "image/jpeg" });
+    const compressor = {
+      shouldCompress: vi.fn(() => true),
+      compressImages: vi.fn(async () => [{ file: small }]),
+    };
+    const photo = photoFile(cleanPhoto("image/jpeg"), "beds.jpg", "image/jpeg");
+    const prepared = await prepareMediaForUpload([pdf, photo], compressor);
+    expect(compressor.compressImages).toHaveBeenCalledTimes(1);
     expect(await prepared.files[0].text()).toBe("%PDF-1.7\n");
+    expect(prepared.files[1]).toBe(small);
   });
 
   it("returns stable media IDs and safe batch metadata", () => {

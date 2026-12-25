@@ -3,8 +3,8 @@
 Single source of truth for how repo skills route accepted findings into Linear
 (workspace `greenpill-dev-guild`). Skills reference this file and keep only
 their skill-specific evidence requirements inline. Query live teams, states, labels, and
-projects before using them. [Routine documentation](../../docs/routines/README.md) owns cloud
-routine limits; this file owns interactive routing and issue execution.
+projects before using them. Scheduled agent routines run outside this repository under their own
+limits; this file owns interactive routing and issue execution.
 
 ## Invariant rules
 
@@ -56,8 +56,7 @@ routine limits; this file owns interactive routing and issue execution.
    one in any status except Completed or Canceled, when its scope clearly
    matches. A Green Goods Product or Research issue that no such
    project owns goes to the active release project: the started Product-team
-   project named `Green Goods vX.Y.Z QA & Release`, the one
-   [release-prep](../../docs/routines/release-prep.md) resolves. Look it up by
+   project named `Green Goods vX.Y.Z QA & Release`. Look it up by
    that name when writing, because each release opens a new one. Leave the
    issue unprojected and correctly labeled only when no release project is
    started. A release project includes the Research team as well as Product;

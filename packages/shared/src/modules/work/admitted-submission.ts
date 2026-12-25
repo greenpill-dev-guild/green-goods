@@ -158,6 +158,12 @@ async function admitAndSend(
         ...queuedOutcome(queued, ports.sender),
         kind: awaiting ? "awaiting-confirmation" : "queued",
       } as SubmitWorkOutcome;
+    // This press sends it now: its uploads name this press, not the one that admitted it.
+    const { attemptId } = input;
+    if (attemptId)
+      await jobQueueDB.amendJob(queued.jobId, (job) => {
+        job.meta = { ...(job.meta ?? {}), attemptId };
+      });
   }
   // Admission is durable; on an unconfirmed connection the work waits in the queue.
   if (!(await ports.connectivity.confirm())) {

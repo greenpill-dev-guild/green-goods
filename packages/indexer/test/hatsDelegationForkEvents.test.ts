@@ -9,6 +9,7 @@ import { createTestIndexer, HatsModule, indexedAddress } from "./v3";
 
 const path = process.env.HATS_DELEGATION_LOGS;
 // This integration proof consumes raw EVM logs from the exact-packet fork test, never invented events.
+// TEST-QUALITY: allow-ci-skip - runs only when HATS_DELEGATION_LOGS names the logs that fork test wrote
 (path ? describe : describe.skip)("Hats delegation fork-log projection", () => {
   it("projects the actual eighteen-garden grant/revoke sequence and actor audit", async () => {
     const logs = AbiCoder.defaultAbiCoder().decode(
@@ -39,7 +40,7 @@ const path = process.env.HATS_DELEGATION_LOGS;
       const params = Object.fromEntries(
         parsed.fragment.inputs.map((field, index) => [field.name, parsed.args[index]])
       );
-      // Normalize ABI addresses to the lower-case identity used by the existing roster fixtures.
+      // Ethers decodes checksummed addresses; the roster fixtures key by lower case.
       for (const field of parsed.fragment.inputs) {
         if (field.type === "address") params[field.name] = String(params[field.name]).toLowerCase();
       }
@@ -48,7 +49,7 @@ const path = process.env.HATS_DELEGATION_LOGS;
         gardens.add(params.garden.toLowerCase());
         db = seedGarden(db, params.garden as Address);
       }
-      // Vm.recordLogs has no mined tx/block envelope. Explicitly synthetic replay metadata.
+      // Vm.recordLogs carries no tx or block envelope, so this metadata is synthetic.
       const metadata = mockEvent(42161, 2_000_000_000, { logIndex });
       if (parsed.name === "ProtocolRoleHatsUpdated") {
         db = await HatsModule.ProtocolRoleHatsUpdated.processEvent({

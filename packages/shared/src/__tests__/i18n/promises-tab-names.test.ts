@@ -35,5 +35,16 @@ describe("the Hub's Promises tab names (DL-077)", () => {
 
       expect(offenders).toEqual([]);
     });
+
+    it("provides localized titles for the Promises detail dialogs and Health endowment status", () => {
+      for (const key of [
+        "hub.garden.pool.details.title",
+        "hub.garden.pool.cycle.dialog.title",
+        "hub.garden.pool.voucher.reserve.detailsTitle",
+        "hub.garden.health.status.depositsPaused",
+      ]) {
+        expect(messages[key]?.trim().length ?? 0).toBeGreaterThan(0);
+      }
+    });
   });
 });

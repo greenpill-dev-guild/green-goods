@@ -333,6 +333,7 @@ export function CookieJarDepositModal({
             }}
             placeholder="0.00"
             error={depositInputError ? formatMessage({ id: depositInputError }) : undefined}
+            reserveMessage
             inputProps={{ inputMode: "decimal" }}
           />
 

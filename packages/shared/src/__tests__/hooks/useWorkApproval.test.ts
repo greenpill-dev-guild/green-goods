@@ -52,7 +52,14 @@ vi.mock("../../components/Toast/toast.service", () => ({
     success: vi.fn(),
     error: vi.fn(),
     info: vi.fn(),
+    dismiss: vi.fn(),
   },
+}));
+
+// The chain recheck before a send reads the work's decision; these tests decide fresh works.
+const mockIsDecided = vi.hoisted(() => vi.fn(async (_workUID: string) => false));
+vi.mock("../../modules/work/review-chain", () => ({
+  createReviewChain: () => ({ isDecided: mockIsDecided }),
 }));
 
 vi.mock("../../config/blockchain", () => ({
@@ -106,6 +113,7 @@ import en from "../../i18n/en.json";
 import {
   trackWorkApprovalFailed,
   trackWorkApprovalLifecycle,
+  trackWorkApprovalStarted,
 } from "../../modules/app/analytics-events";
 import { submitApprovalDirectly } from "../../modules/work/wallet-submission";
 import { connectivityStore } from "../../stores/connectivity";
@@ -232,6 +240,50 @@ describe("hooks/work/useWorkApproval", () => {
         finishRead([]);
         unsubscribe();
       }
+    });
+
+    it("sends nothing, and says nothing, when the work can no longer be decided by send time", async () => {
+      const { result } = renderHook(
+        () => useWorkApproval({ jobQueue: { processJob: queueProcessJob } }),
+        { wrapper: createWrapper() }
+      );
+
+      await act(async () => {
+        await result.current
+          .mutateAsync({
+            draft: createMockWorkApprovalDraft({ approved: true }),
+            work: createMockWork(),
+            stillDecidable: () => false,
+          })
+          .catch(() => undefined);
+      });
+
+      expect(submitApprovalDirectly).not.toHaveBeenCalled();
+      expect(submitApprovalToQueue).not.toHaveBeenCalled();
+      expect(toastService.error).not.toHaveBeenCalled();
+      // It raised no toast of its own, and the shared one may still be another decision's.
+      expect(toastService.dismiss).not.toHaveBeenCalled();
+    });
+
+    it("leaves the approval lifecycle, and any earlier decision it holds, alone on a withdrawal", async () => {
+      const { result } = renderHook(
+        () => useWorkApproval({ jobQueue: { processJob: queueProcessJob } }),
+        { wrapper: createWrapper() }
+      );
+      const before = result.current.approvalLifecycleStage;
+
+      await act(async () => {
+        await result.current
+          .mutateAsync({
+            draft: createMockWorkApprovalDraft({ approved: true }),
+            work: createMockWork(),
+            stillDecidable: () => false,
+          })
+          .catch(() => undefined);
+      });
+
+      // Cancelling or failing would clear the one pending record the device keeps.
+      expect(result.current.approvalLifecycleStage).toBe(before);
     });
 
     it("calls submitApprovalDirectly for wallet users", async () => {
@@ -1025,6 +1077,30 @@ describe("hooks/work/useWorkApproval", () => {
       );
     });
 
+    it("sends no second decision on a work the chain already has decided, and says so", async () => {
+      mockIsDecided.mockResolvedValueOnce(true);
+      const { result } = renderHook(() => useWorkApproval(), { wrapper: createWrapper() });
+
+      await act(async () => {
+        await result.current
+          .mutateAsync({
+            draft: createMockWorkApprovalDraft({ approved: true }),
+            work: createMockWork(),
+          })
+          .catch(() => undefined);
+      });
+
+      expect(submitApprovalDirectly).not.toHaveBeenCalled();
+      expect(toastService.info).toHaveBeenCalledWith(
+        expect.objectContaining({
+          id: "approval-submit",
+          title: "This work has already been reviewed.",
+        })
+      );
+      expect(mockErrorHandler).not.toHaveBeenCalled();
+      expect(result.current.approvalLifecycleStage).not.toBe("failed");
+    });
+
     it("shows error toast on failure", async () => {
       const error = new Error("Approval failed");
       (submitApprovalDirectly as any).mockRejectedValue(error);
@@ -1050,6 +1126,29 @@ describe("hooks/work/useWorkApproval", () => {
         expect.objectContaining({
           authMode: "wallet",
         })
+      );
+    });
+
+    it("joins each press's records on one attempt, and names the press before as a retry's", async () => {
+      (submitApprovalDirectly as any).mockRejectedValue(new Error("Approval failed"));
+      const { result } = renderHook(() => useWorkApproval(), { wrapper: createWrapper() });
+      const work = createMockWork({ id: "0xretried-work" });
+      const draft = createMockWorkApprovalDraft({ approved: true, workUID: "0xretried-work" });
+
+      for (let press = 0; press < 2; press += 1) {
+        await act(async () => {
+          await result.current.mutateAsync({ draft, work }).catch(() => undefined);
+        });
+      }
+
+      const starts = vi.mocked(trackWorkApprovalStarted).mock.calls.map(([event]) => event);
+      const failures = vi.mocked(trackWorkApprovalFailed).mock.calls.map(([event]) => event);
+      expect(starts).toHaveLength(2);
+      expect(starts[0]!.attemptId).toEqual(expect.any(String));
+      expect(starts[1]!.attemptId).not.toBe(starts[0]!.attemptId);
+      expect(starts[1]).toMatchObject({ retryOfAttemptId: starts[0]!.attemptId });
+      expect(failures.map((event) => event.attemptId)).toEqual(
+        starts.map((event) => event.attemptId)
       );
     });
   });

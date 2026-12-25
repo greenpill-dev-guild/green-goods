@@ -1,3 +1,4 @@
+import { ENS_NAME_REGISTRATION_METHOD } from "@green-goods/shared/public-contracts/ens-registration";
 import type { Database } from "bun:sqlite";
 import {
   PASSKEY_DISPLAY_NAMES_BATCH_LIMIT,
@@ -36,7 +37,7 @@ const ADMIN = "https://admin.greengoods.app";
 const HUB = "https://hub.greengoods.app";
 const BETA_HUB = "https://beta.hub.greengoods.app";
 const ALPHA = "https://alpha.greengoods.app";
-const ALPHA_ADMIN = "https://alpha.admin.greengoods.app";
+const ALPHA_HUB = "https://alpha.hub.greengoods.app";
 const PREVIEW = "https://green-goods-git-some-branch-greengoods.vercel.app";
 const LOCALHOST = "http://localhost:3001";
 const LOOPBACK_ADDRESS = "http://127.0.0.1:3001";
@@ -47,6 +48,7 @@ function createDirectoryApp(
     hostedNameTaken?: HostedPasskeyNameCheck;
     allowLocalDevelopment?: boolean;
     displayNames?: PasskeyDirectoryDeps["displayNames"];
+    ensRegistration?: PasskeyDirectoryDeps["ensRegistration"];
     store?: PasskeyDirectoryDeps["store"];
   } = {}
 ) {
@@ -59,7 +61,7 @@ function createDirectoryApp(
       "https://beta.admin.greengoods.app",
       BETA_HUB,
       ALPHA,
-      ALPHA_ADMIN,
+      ALPHA_HUB,
       WWW,
       ADMIN,
       HUB,
@@ -72,6 +74,7 @@ function createDirectoryApp(
       relyingParty: { id: DOMAIN, name: "Green Goods" },
       hostedNameTaken: options.hostedNameTaken,
       displayNames: options.displayNames,
+      ensRegistration: options.ensRegistration,
       allowLocalDevelopment: options.allowLocalDevelopment,
       now: () => now,
     }),
@@ -242,7 +245,7 @@ describe("passkey directory", () => {
     ["https://beta.admin.greengoods.app", "kernel-0.3.3"],
     [BETA_HUB, "kernel-0.3.3"],
     [ALPHA, "kernel-0.3.3"],
-    [ALPHA_ADMIN, "kernel-0.3.3"],
+    [ALPHA_HUB, "kernel-0.3.3"],
     [WWW, "kernel-0.3.1-legacy"],
     [ADMIN, "kernel-0.3.1-legacy"],
     [HUB, "kernel-0.3.1-legacy"],
@@ -579,3 +582,24 @@ passkeyDirectoryStoreContract(
   "memory passkey directory store",
   () => new MemoryPasskeyDirectoryStore()
 );
+
+describe("username registration RPC", () => {
+  const request = { userName: "alice", account: "0x1234567890abcdef1234567890abcdef12345678" };
+
+  it("is off when directory grant signing is unconfigured", async () => {
+    const { app } = createDirectoryApp();
+    expect(await call(app, ENS_NAME_REGISTRATION_METHOD, [request])).toMatchObject({
+      result: { status: "off" },
+    });
+  });
+
+  it("distinguishes a status read from an explicit request for a grant", async () => {
+    const ensRegistration = vi.fn(async () => ({ status: "ready" }) as const);
+    const { app } = createDirectoryApp({ ensRegistration });
+    await call(app, ENS_NAME_REGISTRATION_METHOD, [request]);
+    await call(app, ENS_NAME_REGISTRATION_METHOD, [{ ...request, requestGrant: true }]);
+
+    expect(ensRegistration).toHaveBeenNthCalledWith(1, { ...request, requestGrant: false });
+    expect(ensRegistration).toHaveBeenNthCalledWith(2, { ...request, requestGrant: true });
+  });
+});

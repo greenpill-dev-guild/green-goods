@@ -1,5 +1,5 @@
 import { createLogger } from "../logger";
-import { captureAgentException } from "../sentry";
+import { captureAgentException } from "../analytics";
 import { readControl } from "./controls";
 import { inTransaction } from "./database";
 import { decryptConversationChat } from "./identity-store";
@@ -31,6 +31,18 @@ export interface ReplyIntent {
 
 function payloadContext(outboxId: string): string {
   return `delivery_outbox.payload:${outboxId}`;
+}
+
+/** A reply as it was written, or null once retention has removed its content. */
+export function readReplyMessage(
+  core: ReportingCore,
+  row: { id: string; payload_ciphertext: string | null }
+): OutboundMessage | null {
+  return row.payload_ciphertext
+    ? (JSON.parse(
+        core.keyring.open(row.payload_ciphertext, payloadContext(row.id))
+      ) as OutboundMessage)
+    : null;
 }
 
 /** Call inside the committing transaction. A repeated dedupe key returns null and sends nothing. */
@@ -107,6 +119,36 @@ const CONSENT_EXEMPT = new Set([
   "review.attestationUnread",
 ]);
 
+/**
+ * Replies that speak once, and only to a chat gone quiet. Anything the chat sends before one goes
+ * out makes it untrue or needless, and a send that may have reached the chat has already spoken,
+ * so either way it is dropped at the dispatch boundary rather than sent late or twice.
+ */
+const QUIET_CHAT_ONLY = new Set(["report.evidenceWaiting"]);
+
+function heardSince(core: ReportingCore, conversationId: string, since: number): boolean {
+  return (
+    core.db
+      .query(
+        `SELECT 1 FROM inbox_events WHERE conversation_id = $conversation AND kind = 'message'
+           AND received_at >= $since LIMIT 1`
+      )
+      .get({ conversation: conversationId, since }) !== null
+  );
+}
+
+/** A send of the message `o` that may have reached the chat: one timed out, or cut off by a crash. */
+export const MAY_HAVE_ARRIVED = `EXISTS (SELECT 1 FROM delivery_attempts t WHERE t.outbox_id = o.id
+  AND t.state IN ('uncertain','dispatching'))`;
+
+function mayHaveArrived(core: ReportingCore, outboxId: string): boolean {
+  return (
+    core.db
+      .query(`SELECT 1 FROM delivery_outbox o WHERE o.id = $id AND ${MAY_HAVE_ARRIVED}`)
+      .get({ id: outboxId }) !== null
+  );
+}
+
 interface OutboxRow {
   id: string;
   conversation_id: string;
@@ -129,15 +171,27 @@ function claimNext(
     const row = core.db
       .query(
         `SELECT id, conversation_id, channel_subject_id, prompt_id, dispatch_seq, reply_kind, channel_binding_id,
-                identity_epoch, audience, payload_ciphertext, attempts, state, next_attempt_at
+                identity_epoch, audience, payload_ciphertext, attempts, state, next_attempt_at,
+                created_at
          FROM delivery_outbox WHERE conversation_id = $conversation
            AND state IN ('pending','retry_wait','dispatching') ORDER BY dispatch_seq LIMIT 1`
       )
       .get({ conversation: conversationId }) as
-      | (OutboxRow & { state: string; next_attempt_at: number })
+      | (OutboxRow & { state: string; next_attempt_at: number; created_at: number })
       | null;
-    if (!row || row.state === "dispatching" || row.next_attempt_at > core.clock.now()) return null;
+    if (!row || row.state === "dispatching") return null;
     const now = core.clock.now();
+    // Before its retry is due, so a dropped reply holds back none of those behind it.
+    if (
+      QUIET_CHAT_ONLY.has(row.reply_kind) &&
+      (heardSince(core, conversationId, row.created_at) || mayHaveArrived(core, row.id))
+    ) {
+      core.db
+        .query("UPDATE delivery_outbox SET state = 'suppressed', updated_at = $now WHERE id = $id")
+        .run({ id: row.id, now });
+      return claimNext(core, conversationId);
+    }
+    if (row.next_attempt_at > now) return null;
     const consented = core.db
       .query(
         `SELECT 1 AS ok FROM consent_records WHERE channel_subject_id = $subject
@@ -212,11 +266,7 @@ export async function dispatchOutbox(
       const claim = claimNext(core, conversationId);
       if (!claim) break;
       const chat = decryptConversationChat(core, conversationId);
-      const message = claim.row.payload_ciphertext
-        ? (JSON.parse(
-            core.keyring.open(claim.row.payload_ciphertext, payloadContext(claim.row.id))
-          ) as OutboundMessage)
-        : null;
+      const message = readReplyMessage(core, claim.row);
       const result =
         chat && message
           ? await transport
@@ -237,6 +287,16 @@ export async function dispatchOutbox(
       sent += 1;
       if (chat && claim.row.prompt_id && transport.retireChoices)
         retiring.push(retireEarlierQuestion(core, transport, claim.row, chat));
+      // A reply that carries the chat's menu sets it once sent. Not even the end of the pass waits
+      // for that, so a slow Bot API delays no reply in this pass or the next. The channel keeps
+      // one chat's menus in order, and setting one touches nothing the pass owns.
+      if (chat && message?.menu && transport.drawMenu)
+        void transport
+          .drawMenu(
+            { providerRealm: chat.providerRealm, externalChatId: chat.chatId },
+            message.menu
+          )
+          .catch(() => undefined);
     }
   }
   return settled(retiring, { sent, held: false });
@@ -290,11 +350,7 @@ async function retireEarlierQuestion(
     } | null;
     if (!earlier || (JSON.parse(earlier.options_json) as unknown[]).length === 0) return;
     // The question as sent lets the channel keep its links; a purge leaves only the question row.
-    const message = earlier.payload_ciphertext
-      ? (JSON.parse(
-          core.keyring.open(earlier.payload_ciphertext, payloadContext(earlier.id))
-        ) as OutboundMessage)
-      : null;
+    const message = readReplyMessage(core, earlier);
     await transport.retireChoices?.({
       providerRealm: chat.providerRealm,
       externalChatId: chat.chatId,

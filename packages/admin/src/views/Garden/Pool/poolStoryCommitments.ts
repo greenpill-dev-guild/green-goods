@@ -113,6 +113,23 @@ export const STORY_COMMITMENTS: CommitmentReadModel[] = [
     state: "EXPIRED",
     metadataCID: "bafy-6",
   }),
+  storyCommitment({
+    id: `${DEFAULT_CHAIN_ID}-10`,
+    commitmentId: 10n,
+    cycleId: 13n,
+    onchainState: "FULFILLED",
+    derivedState: "FULFILLED",
+    state: "FULFILLED",
+    creator: STORY_JOAO,
+    leadProvider: STORY_JOAO,
+    counterparty: STORY_ANA,
+    confirmationCount: 1,
+    fulfilledBy: STORY_ANA,
+    confirmationPath: "ORDINARY",
+    targetUnits: 1n,
+    unitLabel: "ride",
+    metadataCID: "bafy-10",
+  }),
 ];
 
 export const STORY_TITLES = new Map([
@@ -122,6 +139,7 @@ export const STORY_TITLES = new Map([
   ["bafy-4", { version: 1, title: "Repair the greenhouse" }],
   ["bafy-5", { version: 1, title: "Market rides" }],
   ["bafy-6", { version: 1, title: "Seedling trays" }],
+  ["bafy-10", { version: 1, title: "Saturday market drop-off" }],
 ]);
 
 export const STORY_CLAIMS: PoolClaimRequestRow[] = [

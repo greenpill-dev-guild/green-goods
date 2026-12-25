@@ -11,6 +11,11 @@ import {
   type TransactionSender,
 } from "../../../modules/transactions/types";
 import { SimulationRejected } from "../../../modules/work/simulation-rejected";
+import { UploadPolicyRequiredError } from "../../../modules/work/upload-policy";
+import {
+  UploadItemAlreadyDone,
+  UploadItemUnchecked,
+} from "../../../modules/work/upload-item-refusals";
 import { uploadKindOf } from "../../../modules/work/upload-kinds";
 import {
   uploadQueuedWork,
@@ -367,6 +372,68 @@ describe("Upload all", () => {
     expect(sender.sendContractCall).toHaveBeenCalledOnce();
   });
 
+  it("records an item as flagged only once its flag is saved", async () => {
+    const [good, refused] = [work(), work()];
+    const recordItem = vi.fn();
+    const { ports } = harness([good, refused], { recordItem });
+    const attestation = ports.attestation;
+    ports.attestation = vi.fn(async (job: Job, options) => {
+      if (job.id === refused.id) throw new UploadPolicyRequiredError();
+      return attestation(job, options);
+    }) as typeof ports.attestation;
+    const save = ports.save;
+    ports.save = vi.fn(async (claim, id, amend) => {
+      if (id === refused.id) throw new Error("storage full");
+      return save(claim, id, amend);
+    }) as typeof ports.save;
+
+    await uploadQueuedWork(
+      {
+        userAddress: USER,
+        chainId: 42161,
+        sender: createMockTransactionSender(),
+        attemptId: "tap-1",
+      },
+      ports
+    );
+
+    // The flag was never saved, so the item stays ready and is not recorded as flagged.
+    expect(recordItem.mock.calls.some(([job]) => job.id === refused.id)).toBe(false);
+  });
+
+  it("records each item it tried under the tap's attempt, and how each ended (PRD-1508)", async () => {
+    const [good, ended] = [work(), work()];
+    const recordItem = vi.fn();
+    const { ports } = harness([good, ended], {
+      recordItem,
+      simulate: vi.fn(async (call: ContractCall) => {
+        const refused =
+          call.functionName === "multiAttest" ||
+          JSON.stringify(call.args, (_key, value) =>
+            typeof value === "bigint" ? value.toString() : value
+          ).includes(Buffer.from((ended.payload as WorkJobPayload).feedback).toString("hex"));
+        if (refused) throw new SimulationRejected("Action ended", "ActionExpired", true);
+      }),
+    });
+
+    await uploadQueuedWork(
+      {
+        userAddress: USER,
+        chainId: 42161,
+        sender: createMockTransactionSender(),
+        attemptId: "tap-1",
+      },
+      ports
+    );
+
+    expect(recordItem.mock.calls.map(([job, record]) => [job.id, record])).toEqual([
+      [good.id, { attemptId: "tap-1", ending: undefined }],
+      [ended.id, { attemptId: "tap-1", ending: undefined }],
+      [ended.id, { attemptId: "tap-1", ending: "flagged" }],
+      [good.id, { attemptId: "tap-1", ending: "sent" }],
+    ]);
+  });
+
   it("sends nothing when the upload check cannot reach the chain", async () => {
     const { ports } = harness([work(), work()], {
       simulate: vi.fn(async () => {
@@ -430,6 +497,56 @@ describe("Upload all", () => {
     });
     expect(sendOf(store, first.id)).not.toHaveProperty("broadcastPending");
     expect(store.get(first.id)?.meta?.preparation).toMatchObject({ status: "ready" });
+  });
+
+  it("gives each item one ending: one flagged before a failed check keeps its flag", async () => {
+    const recordItem = vi.fn();
+    const [ended, unknown] = [work(), work()];
+    const feedbackOf = (job: Job) =>
+      Buffer.from((job.payload as WorkJobPayload).feedback).toString("hex");
+    const { ports } = harness([ended, unknown], {
+      recordItem,
+      simulate: vi.fn(async (call: ContractCall) => {
+        const args = JSON.stringify(call.args, (_key, value) =>
+          typeof value === "bigint" ? value.toString() : value
+        );
+        if (
+          call.functionName === "multiAttest" &&
+          args.includes(feedbackOf(unknown)) &&
+          args.includes(feedbackOf(ended))
+        )
+          throw new SimulationRejected("Action ended", "ActionExpired", true);
+        if (args.includes(feedbackOf(ended)))
+          throw new SimulationRejected("Action ended", "ActionExpired", true);
+        throw new Error("rpc unavailable");
+      }),
+    });
+
+    await upload(ports, createMockTransactionSender());
+
+    const endings = recordItem.mock.calls.filter(([, record]) => record.ending);
+    expect(endings.map(([job, record]) => [job.id, record.ending])).toEqual([
+      [ended.id, "flagged"],
+      [unknown.id, "failed"],
+    ]);
+  });
+
+  it("records a declined tap's items as declined, not as lost", async () => {
+    const recordItem = vi.fn();
+    const [first, second] = [work(), work()];
+    const { ports } = harness([first, second], { recordItem });
+    const sender = createMockTransactionSender({ authMode: "wallet" });
+    vi.mocked(sender.sendContractCall).mockRejectedValue(
+      Object.assign(new Error("User rejected the request."), { code: 4001 })
+    );
+
+    await upload(ports, sender);
+
+    const endings = recordItem.mock.calls.filter(([, record]) => record.ending);
+    expect(endings.map(([job, record]) => [job.id, record.ending])).toEqual([
+      [first.id, "declined"],
+      [second.id, "declined"],
+    ]);
   });
 
   it("waits the queue's limit for the call's receipt, and records the wait that ran out", async () => {
@@ -695,6 +812,128 @@ describe("Upload all", () => {
     });
     expect(store.get(unreadable.id)?.meta).not.toHaveProperty("preparation");
     expect(store.get(good.id)?.meta?.preparation).toMatchObject({ status: "ready" });
+  });
+
+  it("leaves a decision on a work decided elsewhere out of the call, for the queue to clear", async () => {
+    const [kept, decided] = [work(), decision()];
+    const { ports, store, released } = harness([kept, decided]);
+    const attest = vi.mocked(ports.attestation).getMockImplementation()!;
+    vi.mocked(ports.attestation).mockImplementation(async (job, context) => {
+      if (job.id === decided.id) throw new UploadItemAlreadyDone("work-already-decided");
+      return attest(job, context);
+    });
+    vi.mocked(ports.processJob).mockImplementation(async (jobId) =>
+      jobId === decided.id
+        ? { success: false, error: "unavailable:work-already-decided", alreadyDone: true }
+        : { success: true, txHash: TX }
+    );
+    const sender = createMockTransactionSender();
+
+    // Nothing needs the person's attention: the queue says it was already reviewed.
+    await expect(upload(ports, sender)).resolves.toEqual({
+      status: "uploaded",
+      sent: 1,
+      flagged: 0,
+    });
+    expect(sender.sendContractCall).toHaveBeenCalledOnce();
+    expect(sendOf(store, decided.id)).toBeUndefined();
+    // The queue clears it once this tap has let go of it, rereading the chain as it does.
+    const clearing = vi.mocked(ports.processJob).mock.invocationCallOrder[
+      vi.mocked(ports.processJob).mock.calls.findIndex(([id]) => id === decided.id)
+    ];
+    expect(clearing).toBeGreaterThan(released.mock.invocationCallOrder[0]);
+    expect(ports.processJob).toHaveBeenCalledWith(
+      decided.id,
+      expect.objectContaining({ explicit: true })
+    );
+  });
+
+  it("says nothing went, and that nothing is left, when the only decision was already decided", async () => {
+    const decided = decision();
+    const { ports } = harness([decided]);
+    vi.mocked(ports.attestation).mockRejectedValue(
+      new UploadItemAlreadyDone("work-already-decided")
+    );
+    vi.mocked(ports.processJob).mockResolvedValue({
+      success: false,
+      error: "unavailable:work-already-decided",
+      alreadyDone: true,
+    });
+    const sender = createMockTransactionSender();
+
+    // The queue cleared it, so "your items are still on this device" would be false.
+    await expect(upload(ports, sender)).resolves.toEqual({
+      status: "nothing-sent",
+      flagged: 0,
+      settled: 1,
+    });
+    expect(sender.sendContractCall).not.toHaveBeenCalled();
+
+    const embedded = createMockTransactionSender({ authMode: "embedded" });
+    await expect(upload(ports, embedded)).resolves.toEqual({
+      status: "nothing-sent",
+      flagged: 0,
+      settled: 1,
+    });
+  });
+
+  it("still says items are on the device when one was already decided and another stays", async () => {
+    const [decided, unchecked] = [decision(), decision()];
+    const { ports } = harness([decided, unchecked]);
+    vi.mocked(ports.attestation).mockImplementation(async (job) => {
+      throw job.id === decided.id
+        ? new UploadItemAlreadyDone("work-already-decided")
+        : new UploadItemUnchecked(new Error("timed out"));
+    });
+    vi.mocked(ports.processJob).mockResolvedValue({
+      success: false,
+      error: "unavailable:work-already-decided",
+      alreadyDone: true,
+    });
+
+    // Only when every ready item was settled is the queue's notice the whole answer.
+    await expect(upload(ports, createMockTransactionSender())).resolves.toEqual({
+      status: "nothing-sent",
+      flagged: 0,
+    });
+  });
+
+  it("holds back, unsent and ready, a decision whose work could not be checked", async () => {
+    const [kept, unchecked] = [work(), decision()];
+    const { ports, store } = harness([kept, unchecked]);
+    const attest = vi.mocked(ports.attestation).getMockImplementation()!;
+    vi.mocked(ports.attestation).mockImplementation(async (job, context) => {
+      if (job.id === unchecked.id) throw new UploadItemUnchecked(new Error("timed out"));
+      return attest(job, context);
+    });
+    const sender = createMockTransactionSender();
+
+    await expect(upload(ports, sender)).resolves.toEqual({
+      status: "uploaded",
+      sent: 1,
+      flagged: 0,
+    });
+    expect(sendOf(store, unchecked.id)).toBeUndefined();
+    expect(store.get(unchecked.id)?.meta?.preparation).toMatchObject({ status: "ready" });
+    expect(ports.processJob).not.toHaveBeenCalledWith(unchecked.id, expect.anything());
+  });
+
+  it("counts nothing for attention when an embedded wallet's decision turns out already decided", async () => {
+    const [first, decided] = [work(), decision()];
+    const { ports } = harness([first, decided]);
+    const sender = createMockTransactionSender({ authMode: "embedded" });
+    vi.mocked(ports.processJob).mockImplementation(async (jobId) =>
+      jobId === decided.id
+        ? { success: false, error: "unavailable:work-already-decided", alreadyDone: true }
+        : { success: true, txHash: TX }
+    );
+
+    // The queue cleared it from Your Work, so nothing is left there to attend to.
+    await expect(upload(ports, sender)).resolves.toEqual({
+      status: "uploaded",
+      sent: 1,
+      flagged: 0,
+    });
   });
 
   it("keeps work ahead of decisions across the call limit, and reports what went before a later prompt is declined", async () => {

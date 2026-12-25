@@ -20,10 +20,6 @@ const { mockToastSuccess, mockLoggerWarn } = vi.hoisted(() => ({
   mockLoggerWarn: vi.fn(),
 }));
 
-vi.mock("@green-goods/shared/utils/styles/cn", () => ({
-  cn: (...args: unknown[]) => args.filter(Boolean).join(" "),
-}));
-
 vi.mock("@green-goods/shared/modules/app/logger", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@green-goods/shared/modules/app/logger")>();
   return { ...actual, logger: { ...actual.logger, warn: mockLoggerWarn } };
@@ -57,7 +53,6 @@ const messages: Record<string, string> = {
   "public.home.getInTouch.emailLabel": "Your email",
   "public.home.getInTouch.emailPlaceholder": "you@example.com",
   "public.home.getInTouch.help": "One signup, no hoops. Your email stays with us.",
-  "public.home.getInTouch.kicker": "Section 05: Get In Touch",
   "public.home.getInTouch.scheduleCall": "Schedule a Call",
   "public.home.getInTouch.scheduleIntro":
     "Want to talk through a garden, funding path, or partnership? Book a quiet half-hour with the team.",

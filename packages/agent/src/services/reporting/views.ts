@@ -1,5 +1,5 @@
 import type { OperationView, ResourceView } from "@green-goods/shared/modules/agent-reporting";
-import { latestAttempt } from "./attempts";
+import { latestAttempt, SAFE_SIGNERS } from "./attempts";
 import { currentConfirmation } from "./confirmations";
 import { formatMinutes, gardenLabel } from "./coordinator/prompting";
 import { lifecycleState } from "./coordinator/draft-commit";
@@ -45,7 +45,12 @@ export function operationView(core: ReportingCore, operation: OperationRecord): 
     attemptVersion: operation.attemptVersion,
     envelope: exposeEnvelope ? operation.envelope : null,
     attempt: attempt
-      ? { attemptId: attempt.id, attemptNumber: attempt.attemptNumber, state: attempt.state }
+      ? {
+          attemptId: attempt.id,
+          attemptNumber: attempt.attemptNumber,
+          state: attempt.state,
+          awaitingSigners: attempt.reasonCode === SAFE_SIGNERS,
+        }
       : null,
     transactionHash: operation.transactionHash as `0x${string}` | null,
     attestationUid: operation.attestationUid as `0x${string}` | null,

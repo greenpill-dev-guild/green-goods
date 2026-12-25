@@ -137,10 +137,6 @@ vi.mock("@green-goods/shared/utils/blockchain/address", async (importOriginal) =
     Boolean(address && activeAddress && address.toLowerCase() === activeAddress.toLowerCase()),
 }));
 
-vi.mock("@green-goods/shared/utils/styles/cn", () => ({
-  cn: (...args: unknown[]) => args.filter(Boolean).join(" "),
-}));
-
 vi.mock("@green-goods/shared/config/query-keys/constants", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@green-goods/shared/config/query-keys/constants")>()),
   DEFAULT_RETRY_COUNT: 0,

@@ -88,6 +88,16 @@ Release sessions use the existing release operator through the CLI. Exact-commit
 allowlisted stages, transaction boundaries, receipts, and resume behavior remain required. See
 [contributing](../../CONTRIBUTING.md) and [contract agent guidance](AGENTS.md) for validation policy.
 
+### Frozen Karma release artifact
+
+Run `bun run --cwd packages/contracts test --suite release-gas` to prepare the release lock
+artifacts and prove the settlement gas boundary. If the full production job produces different
+Karma bytecode, the runner rebuilds the reviewed compiler source set from Git into
+`.generated/foundry/out/karma-release`. The release lock accepts that artifact only when its
+creation code matches the frozen pin and its compiler settings and transitive sources match
+the current production build. CI restores both outputs under the same exact-input cache key.
+Upgrade plans still require the expected CREATE bytes and the normal release authorization.
+
 ### GreenWill upgrade runbook
 
 GreenWill is funds-adjacent and deliberately excluded from `upgrade all`. Before upgrading,

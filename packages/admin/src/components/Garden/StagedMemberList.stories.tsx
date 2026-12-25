@@ -140,3 +140,24 @@ export const Overflow: Story = {
     ],
   },
 };
+
+/**
+ * Someone added by email reads as that email, then the account it signs in to; the row keeps
+ * one line and the whole of both in its title.
+ */
+export const AddedByEmail: Story = {
+  args: {
+    members: [
+      { address: NEW_B, role: "gardener", email: "amara@example.org" },
+      { address: NEW_A, role: "gardener" },
+    ],
+    rolesByAddress,
+  },
+  play: async ({ canvasElement }) => {
+    const row = within(canvasElement).getByTitle(
+      new RegExp(`^amara@example\\.org · .* · ${NEW_B}$`)
+    );
+    await expect(row).toBeVisible();
+    await expect(row).toHaveTextContent(/^amara@example\.org/);
+  },
+};

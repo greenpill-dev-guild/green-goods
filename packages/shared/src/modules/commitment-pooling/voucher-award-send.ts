@@ -1,6 +1,6 @@
 import { getPublicClient } from "@wagmi/core";
 import { erc20Abi, type Hex } from "viem";
-import { getWagmiConfig } from "../../config/appkit";
+import { getWagmiConfig } from "../../config/wallet-config";
 import type { Address } from "../../types/domain";
 import type { VoucherAwardRecord } from "../../public-contracts/voucher-awards";
 import type { TransactionSender } from "../transactions/types";

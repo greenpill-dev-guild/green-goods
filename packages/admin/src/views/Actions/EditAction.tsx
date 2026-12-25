@@ -123,6 +123,7 @@ export default function EditAction({ layout = "page" }: EditActionProps = {}) {
               label={formatMessage({ id: "app.assessment.table.title" })}
               id="action-title"
               error={form.formState.errors.title?.message}
+              reserveMessage
               {...form.register("title")}
             />
 

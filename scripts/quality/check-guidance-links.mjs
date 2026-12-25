@@ -29,6 +29,10 @@ const PERSISTENT_RETIRED_PATHS = [
   ".claude/context/intent.md",
   ".claude/skills/architecture/SKILL.md",
   ".claude/skills/audit-then-ship/SKILL.md",
+  ".claude/skills/clean/README.md",
+  ".claude/skills/clean/SKILL.md",
+  ".claude/skills/clean/codex-prompts.md",
+  ".claude/skills/clean/worktree-protocol.md",
   ".claude/skills/contracts/SKILL.md",
   ".claude/skills/contracts/security.md",
   ".claude/skills/data-layer/SKILL.md",
@@ -36,6 +40,8 @@ const PERSISTENT_RETIRED_PATHS = [
   ".claude/skills/data-layer/storage-lifecycle.md",
   ".claude/skills/design/generative-ui.md",
   ".claude/skills/design/stack-review.md",
+  ".claude/skills/doc-feedback/README.md",
+  ".claude/skills/doc-feedback/SKILL.md",
   ".claude/skills/drift/SKILL.md",
   ".claude/skills/index.md",
   ".claude/skills/indexer/SKILL.md",
@@ -56,6 +62,8 @@ const PERSISTENT_RETIRED_PATHS = [
   ".claude/skills/react/performance.md",
   ".claude/skills/react/tanstack-query.md",
   ".claude/skills/react/xstate.md",
+  ".claude/skills/resolve-pr-comments/README.md",
+  ".claude/skills/resolve-pr-comments/SKILL.md",
   ".claude/skills/review/apply-fixes.md",
   ".claude/skills/review/cross-package-verify.md",
   ".claude/skills/testing/SKILL.md",
@@ -82,6 +90,9 @@ const PERSISTENT_RETIRED_PATHS = [
   ".claude/skills/debug/posthog.md",
   ".claude/skills/design/quick-reference.md",
   ".claude/skills/design/regenerative.md",
+  // Retired in November 2026 with the routine specs, which left the repository.
+  ".claude/skills/research-agenda/README.md",
+  ".claude/skills/research-agenda/SKILL.md",
 ];
 const CONSUMER_EXTENSIONS = new Set([
   ".css",
@@ -111,6 +122,8 @@ const RETIRED_PATTERNS = [
   "error-handling-patterns",
   "cracked-coder",
   "audit-then-ship",
+  "resolve-pr-comments",
+  "parse-docx-feedback",
   "agent-output-gate",
   "context/docs.md",
   "context/intent.md",
@@ -128,10 +141,6 @@ export const UNTRACKED_CODE_NAMES = new Map([
   ["relatedTo", "Linear relation type"],
   ["sortOrder", "Linear API field"],
   ["externalIds", "Linear customer field"],
-  ["CHANGES_REQUESTED", "GitHub review state"],
-  ["reviewDecision", "GitHub GraphQL field"],
-  ["reviewThreads", "GitHub GraphQL field"],
-  ["isOutdated", "GitHub GraphQL field"],
   ["EnterWorktree", "Claude Code tool"],
   ["MockDb", "Envio's generated test database, not tracked"],
   ["POSTHOG_PROJECT_ID_APP", "routine environment variable, set outside the repository"],
@@ -146,6 +155,7 @@ export const UNTRACKED_CODE_NAMES = new Map([
   ["useEntityVerb", "naming placeholder"],
   ["useAdjective", "naming placeholder"],
   ["testRevert_", "test-name category the naming rule forbids"],
+  ["integrationBranch", "merge policy field the shared guards and dev merge-settings read"],
 ]);
 // Records of past decisions and sample inputs, where a name may be one that has since gone.
 const CODE_NAME_SCAN_EXEMPT = [/^\.claude\/skills\/design\/decision-log\.md$/, /^\.claude\/skills\/qa-triage\/fixtures\//];
@@ -1018,4 +1028,4 @@ async function main() {
   );
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === scriptPath) await main();
+if (process.argv[1] && fs.existsSync(process.argv[1]) && fs.realpathSync(process.argv[1]) === fs.realpathSync(scriptPath)) await main();

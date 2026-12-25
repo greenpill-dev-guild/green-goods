@@ -108,6 +108,7 @@ abstract contract CeloSettlementExecution is CeloSettlementAcknowledgments {
             route, command.recipients, command.amounts, recipientBalances, sourceBalance, totalGrossDebit
         ) {
             _recordPeriodSpend(command.executorGarden, totalGrossDebit);
+            _usePayeeLimits(command, route.safe);
             executionKey;
             return FailureCode.None;
         } catch (bytes memory reason) {
@@ -167,6 +168,8 @@ abstract contract CeloSettlementExecution is CeloSettlementAcknowledgments {
                 if (recipientGarden == address(0) || !_gardenRoutes[recipientGarden].active) {
                     return (FailureCode.InvalidRecipient, recipientBalances, sourceBalance, 0);
                 }
+            } else if (_usesPayeeLimit(command.disbursementKind) && !_payeeCleared(route.safe, recipient, amount)) {
+                return (FailureCode.InvalidRecipient, recipientBalances, sourceBalance, 0);
             }
             if (amount == 0) {
                 return (FailureCode.TransferAmountExceeded, recipientBalances, sourceBalance, 0);
@@ -204,6 +207,29 @@ abstract contract CeloSettlementExecution is CeloSettlementAcknowledgments {
             return (FailureCode.PeriodCapExceeded, recipientBalances, sourceBalance, totalGrossDebit);
         }
         return (FailureCode.None, recipientBalances, sourceBalance, totalGrossDebit);
+    }
+
+    /// @dev The authenticated source plan fixes an earned contributor's recipient and amount.
+    ///      Only refunds and loan principal use the paying Safe's separate payee allowance.
+    function _usesPayeeLimit(uint8 kind) internal pure returns (bool) {
+        return kind == _REFUND || kind == _LOAN_PRINCIPAL;
+    }
+
+    function _payeeCleared(address safe, address payee, uint256 amount) internal view returns (bool) {
+        address garden = safeToGarden[safe];
+        return approvedPayees[garden][payee] && payeeLimits[garden][payee] >= amount;
+    }
+
+    /// @dev Consume a payee allowance only after the entire command succeeds.
+    function _usePayeeLimits(SettlementMessageCodec.Command memory command, address safe) internal {
+        if (!_usesPayeeLimit(command.disbursementKind)) return;
+        address garden = safeToGarden[safe];
+        for (uint256 index; index < command.recipients.length; ++index) {
+            address payee = command.recipients[index];
+            uint256 remaining = payeeLimits[garden][payee] - command.amounts[index];
+            payeeLimits[garden][payee] = remaining;
+            emit PayeeLimitUsed(garden, payee, command.amounts[index], remaining);
+        }
     }
 
     /// @notice Atomic, self-only Roles execution boundary for a fully preflighted command.

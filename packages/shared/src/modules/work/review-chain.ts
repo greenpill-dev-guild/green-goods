@@ -1,6 +1,6 @@
 import { getTransactionReceipt, readContract } from "@wagmi/core";
 import { type Hex, parseAbi, parseEventLogs, zeroAddress } from "viem";
-import { getWagmiConfig } from "../../config/appkit";
+import { getWagmiConfig } from "../../config/wallet-config";
 import { getEASConfig } from "../../config/blockchain";
 import type { Address } from "../../types/domain";
 import { EASABI, getNetworkContracts } from "../../utils/blockchain/contracts";

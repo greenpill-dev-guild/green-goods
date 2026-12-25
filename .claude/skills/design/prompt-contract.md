@@ -42,18 +42,18 @@ The canonical admin overlay is the centered **`AdminDialog`** (its own surface: 
 
 ### Dialog size & variant standard (shipped scale: do not invent tiers)
 
-`AdminDialog` has a **3-tier size scale**. Size is a signal of what kind of action the dialog hosts, not a per-modal aesthetic choice (rationale comments live beside `sizeClasses` in `packages/admin/src/components/AdminDialog.tsx`):
+`AdminDialog` has a **3-tier size scale** (DL-215). Size is a signal of what kind of action the dialog hosts, not a per-modal aesthetic choice (rationale comments live beside `sizeClasses` in `packages/admin/src/components/AdminDialog.tsx`):
 
-| Size | Hosts | Examples |
-|------|-------|----------|
-| `sm` | Reserved for confirm/alert dialogs (`variant="confirm"` fixes its own width independent of size) | Discard changes?, destructive confirms |
-| `md` (default) | A simple single-purpose action: one form, one concern | Add member, deposit, withdraw, edit one field |
-| `lg` | Richer single-view content: lists with per-item actions, multi-field forms, multi-column layouts | Work detail, action create/edit, manage roles |
+| Size | Desktop width | Phone sheet tier (DL-014) | Hosts | Examples |
+|------|---------------|---------------------------|-------|----------|
+| `small` (default) | 448px | `tall` (70%), `compact` (up to 50%) for confirms | Confirm/alert dialogs and short single-purpose forms | Discard changes?, add member, deposit, withdraw, edit one field |
+| `medium` | 672px | `tall` (70%) | Details, lists with per-item actions, multi-field forms, and search | Work detail, edit garden, manage roles, command palette (pinned 96px from top) |
+| `flow` | 1024px (`85dvh`) | `full` (85%) | Multi-step action flows with step rail | Submit Work, Create Assessment, Create Hypercert, Create Action, Pool Setup, Seed Promises, Create Cookie Jar |
 
-- **Multi-step flows are a category, not a size.** Submit Work / Create Assessment / Create Hypercert use `size="lg" variant="flow" className={ADMIN_FLOW_DIALOG_CLASS}`: a stable ~90dvh mobile sheet / 85dvh desktop card whose class constant lives beside `AdminDialog` so the three flows cannot drift. Never re-derive those dimensions per flow.
-- **Variants:** `standard` (default) · `confirm` (use `AdminConfirmDialog`) · `palette` (command palette only) · `flow` (the three action flows).
+- **Multi-step flows use `size="flow" variant="flow" className={ADMIN_FLOW_DIALOG_CLASS}`**: an 85dvh desktop card (1024px wide) and `full` (85dvh) phone bottom sheet whose class constant lives beside `AdminDialog` so flows cannot drift. `small` and `medium` fit content up to 85dvh on desktop before scrolling inside with header and actions pinned. Never re-derive those dimensions per flow.
+- **Variants:** `standard` (default) · `confirm` (use `AdminConfirmDialog`) · `palette` (command palette only, `medium` pinned 96px from top) · `flow` (multi-step action flows).
 - **Tone is required on workspace-owned dialogs.** The dialog portals to `<body>`, escaping the route's `[data-tone]` scope. Pass the workspace `tone` (`review`/`garden`/`community`/`actions`) or the accent falls back to the neutral `home` default.
-- **Never** pass an out-of-scale size (`xl`/`2xl` were removed in the three-tier collapse) or an ad-hoc `max-w-*` override; the only sanctioned width override is `ADMIN_FLOW_DIALOG_CLASS`. Enforced by `packages/admin/src/__tests__/components/AdminDialogStandard.guard.test.ts`.
+- **Never** pass an out-of-scale size (the legacy `sm`/`md`/`lg`/`xl`/`2xl` sizes were replaced by `small`/`medium`/`flow`) or an ad-hoc `max-w-*` override; the only sanctioned width override is `ADMIN_FLOW_DIALOG_CLASS`. Enforced by `packages/admin/src/__tests__/components/AdminDialogStandard.guard.test.ts`.
 - **Mobile modal safety is built in** (viewport-capped width + bottom-sheet presentation at 375px), so consumers must not restate `max-w-[calc(100vw-2rem)]`-style guards from `.claude/rules/frontend-design.md` Rule 14; the base component owns it.
 
 ## Action Surfaces Confirm Before Discarding
@@ -190,7 +190,7 @@ AI design tools MUST map generated output to these existing exports. Do not inve
 
 Form selects use `AdminSelect` (full field anatomy, the label above, the shared select's chevron, empty-value option as the placeholder row); `AdminSortSelect` is the toolbar sort pill only, never a form control.
 
-**Field anatomy** (DL-105): one look, the installed app's: the label above an outlined 8px box, then a message line that reserves two lines. The filled field with its underline is retired, and so is the `variant` prop. Full-size fields share the responsive tier (44px with 16px text on touch widths, 40px with 14px from 640px), and `AdminInlineField` stays on its 32px inline axis. The box is the shared `TextInput`, `Textarea` or `NativeSelect` on the admin surface (DL-116). Every field shares one error anatomy: the label and the box's edge recolor to `--m3-error`, with the message on the reserved line (`AdminInlineField` and `AdminFieldGroup` included). The shared `FileUploadField` still puts its help above the upload well.
+**Field anatomy** (DL-105, DL-216): one look, the installed app's: the label above an outlined 8px box, then a message line. In the Hub, the message line reserves one 16px line (`--gg-field-message-lines: 1`) only when the field has a hint, a character counter, or can show an error (required or validated, with `reserveMessage` on validated optional fields without a hint); a field with none of these reserves no space (DL-216, superseding DL-064 and DL-105's two-line reservation in the Hub). The filled field with its underline is retired, and so is the `variant` prop. Full-size fields share the responsive tier (44px with 16px text on touch widths, 40px with 14px from 640px), and `AdminInlineField` stays on its 32px inline axis. The box is the shared `TextInput`, `Textarea` or `NativeSelect` on the admin surface (DL-116). Every field shares one error anatomy: the label and the box's edge recolor to `--m3-error`, with the message on the reserved line (`AdminInlineField` and `AdminFieldGroup` included). The shared `FileUploadField` still puts its help above the upload well.
 
 (`AdminBadge`, `AdminFab`, and `AdminListItem` were deleted 2026-08-29. Do not reintroduce them; the nav-shell FAB is `Shell/FabButton`.)
 

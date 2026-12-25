@@ -222,7 +222,7 @@ export function DepositModal({
     <AdminDialog
       open={isOpen}
       onOpenChange={(open) => !open && onClose()}
-      size="md"
+      size="small"
       tone={tone}
       title={formatMessage({ id: "app.treasury.deposit" })}
       description={formatMessage({ id: "app.treasury.depositDescription" })}

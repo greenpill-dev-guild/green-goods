@@ -171,7 +171,8 @@ export function startPromiseKind(
 export function listStartPromises(
   promises: readonly WorkablePromise[],
   offeredActionUIDs: ReadonlySet<number>,
-  evidencePending: (commitmentId: bigint) => boolean
+  evidencePending: (commitmentId: bigint) => boolean,
+  pendingWorkLinks?: (commitmentId: bigint, requirementIndex: number) => number
 ): WorkablePromise[] {
   return promises.flatMap((promise) => {
     const byAction = new Map<number, WorkablePromise["choices"][number]>();
@@ -180,8 +181,22 @@ export function listStartPromises(
       if (open && offeredActionUIDs.has(choice.actionUID) && !byAction.has(choice.actionUID))
         byAction.set(choice.actionUID, choice);
     }
+    const extraCovered = pendingWorkLinks
+      ? promise.choices.reduce((sum, choice) => {
+          const required = choice.requiredCount ?? 0;
+          const approved = choice.approvedCount ?? 0;
+          const linked = choice.linkedCount ?? 0;
+          const queued = pendingWorkLinks(promise.commitmentId, choice.requirementIndex);
+          const base = Math.min(required, Math.max(approved, linked));
+          const total = Math.min(required, Math.max(approved, linked + queued));
+          return sum + Math.max(0, total - base);
+        }, 0)
+      : 0;
     const listed = {
       ...promise,
+      ...(extraCovered > 0
+        ? { coveredWorks: (promise.coveredWorks ?? promise.progress?.approved ?? 0) + extraCovered }
+        : {}),
       choices: Array.from(byAction.values()),
       takesEvidence: promise.takesEvidence && !evidencePending(promise.commitmentId),
     };

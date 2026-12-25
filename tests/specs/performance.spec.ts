@@ -1,8 +1,30 @@
 import { expect, test } from "@playwright/test";
+import { readLoadMetrics } from "../helpers/load-metrics";
 import { TEST_URLS } from "../helpers/test-utils";
+
+// The page paints its largest element on the first frame, before any test code reads it.
+const EARLY_PAINT_URL = "http://early-paint.test/";
+const EARLY_PAINT_PAGE =
+  '<!doctype html><title>Early paint</title><h1 style="font-size:64px">Green Goods</h1>';
 
 test.describe("Performance Tests", () => {
   test.describe("Page Load Performance", () => {
+    test("load metrics keep a paint recorded before they are read", async ({ page }) => {
+      await page.route(EARLY_PAINT_URL, (route) =>
+        route.fulfill({ contentType: "text/html", body: EARLY_PAINT_PAGE })
+      );
+      await page.goto(EARLY_PAINT_URL);
+      await page.waitForFunction(() => performance.getEntriesByType("paint").length > 0);
+
+      const metrics = await readLoadMetrics(page, { settleMs: 100 });
+
+      expect(metrics.lcpSupported).toBe(true);
+      expect(
+        metrics.lcp,
+        "the heading painted before the read, so its sample must be kept"
+      ).toBeGreaterThan(0);
+    });
+
     test("client app loads within acceptable time", async ({ page }) => {
       const startTime = Date.now();
 
@@ -13,37 +35,16 @@ test.describe("Performance Tests", () => {
 
       expect(loadTime).toBeLessThan(5000);
 
-      const metrics = await page.evaluate(() => {
-        return new Promise((resolve) => {
-          let lcp = 0;
-          const fid = 0;
-          let cls = 0;
+      const metrics = await readLoadMetrics(page, { settleMs: 2000 });
 
-          new PerformanceObserver((list) => {
-            const entries = list.getEntries();
-            const lastEntry = entries[entries.length - 1];
-            lcp = lastEntry.startTime;
-          }).observe({ entryTypes: ["largest-contentful-paint"] });
-
-          new PerformanceObserver((list) => {
-            for (const entry of list.getEntries()) {
-              if (!(entry as any).hadRecentInput) {
-                cls += (entry as any).value;
-              }
-            }
-          }).observe({ entryTypes: ["layout-shift"] });
-
-          setTimeout(() => {
-            resolve({ lcp, cls, fid });
-          }, 2000);
-        });
-      });
-
+      // Chromium reports Largest Contentful Paint, so a missing sample is a failure, not a zero.
+      expect(metrics.lcpSupported).toBe(true);
+      expect(metrics.lcp, "the page recorded no Largest Contentful Paint").not.toBeNull();
       // LCP should be under 2.5s (good), 4s (needs improvement)
-      expect((metrics as any).lcp).toBeLessThan(4000);
+      expect(metrics.lcp).toBeLessThan(4000);
 
       // CLS should be under 0.1 (good), 0.25 (needs improvement)
-      expect((metrics as any).cls).toBeLessThan(0.25);
+      expect(metrics.cls).toBeLessThan(0.25);
     });
 
     test("admin app loads within acceptable time", async ({ page }) => {

@@ -1,3 +1,4 @@
+import { Alert } from "@green-goods/shared/components/Alert";
 import { NativeSelect } from "@green-goods/shared/components/Form/ControlPrimitives";
 import { IconButton } from "@green-goods/shared/components/IconButton";
 import { EmptyState } from "@green-goods/shared/components/ListPrimitives";
@@ -114,18 +115,26 @@ export function GardenPool({ pool }: GardenPoolProps) {
     isUnavailable: charterUnavailable,
   } = usePoolCharter(pool.charterCID);
 
+  const queueWarning = controller.queueUnreadable ? (
+    <Alert variant="warning" className="p-3">
+      {formatMessage({ id: "app.commitments.queueUnreadable" })}
+    </Alert>
+  ) : null;
+
   if (!controller.isParticipating) {
-    // A creation queued before the pool closed can never land now, and these
+    // A creation still unsent when the pool closed can never land now, and these
     // rows are the only way to throw its record away. They stay reachable
     // above the notice; retry is pointless here, so only discard is offered.
+    // One already sent may have landed before then, so it can still be checked.
     return (
       <div className="space-y-3">
+        {queueWarning}
         {controller.ownCreations.map((creation) => (
           <PendingCreationRow
             key={creation.jobId}
             creation={{ ...creation, failed: true }}
             isBusy={controller.busyJobId === creation.jobId}
-            onRetry={() => undefined}
+            onRetry={controller.acts.retry}
             onDiscard={controller.acts.discard}
             discardOnly
           />
@@ -200,6 +209,29 @@ export function GardenPool({ pool }: GardenPoolProps) {
     </>
   );
 
+  const pendingRows = (creations: typeof controller.ownCreations) =>
+    creations.length > 0 ? (
+      <div
+        className="mb-(--gg-list-gap) flex flex-col gap-(--gg-list-gap)"
+        data-component="PoolPendingCreations"
+      >
+        {creations.map((creation) => (
+          <PendingCreationRow
+            key={creation.jobId}
+            creation={creation}
+            isBusy={controller.busyJobId === creation.jobId}
+            onRetry={(jobId) => void controller.acts.retry(jobId)}
+            onDiscard={(jobId) => void controller.acts.discard(jobId)}
+            sendsFromTap={controller.sendsFromTap}
+          />
+        ))}
+      </div>
+    ) : null;
+  // The pool's promises come from the network and these from the phone, so they show while that
+  // read is out or failed, under the header row where the list will put them. No filter is on
+  // the page then to explain one left out, so every one shows.
+  const pendingWithoutList = pendingRows(controller.ownCreations);
+
   // The door fixes the direction; the form never asks it again. Creation is
   // offered only while the pool is open, since a paused pool takes nothing, and
   // only to those the contract accepts as creators (the controller's canCreate).
@@ -214,6 +246,7 @@ export function GardenPool({ pool }: GardenPoolProps) {
           onSelect={controller.setSelectedCycleId}
           onShowDetails={(cycle) => setDetails({ cycle, open: true })}
         />
+        {queueWarning}
         <CommitmentStateLadder
           surface="page"
           availability={controller.commitments.availability}
@@ -238,35 +271,27 @@ export function GardenPool({ pool }: GardenPoolProps) {
             empty: <GardenListHeader status={status} statusAside={agreement} />,
             // No ⓘ while loading: it would slide as the line becomes the count.
             loading: (
-              <GardenListHeaderLoading
-                label={formatMessage({ id: "app.pool.loading" })}
-                srLabel={formatMessage({ id: "app.pool.loadingDetail" })}
-                placeholders={[
-                  formatMessage({ id: "app.pool.status.live" }),
-                  formatMessage({ id: "app.pool.kind.all" }),
-                ]}
-              />
+              <>
+                <GardenListHeaderLoading
+                  label={formatMessage({ id: "app.pool.loading" })}
+                  srLabel={formatMessage({ id: "app.pool.loadingDetail" })}
+                  placeholders={[
+                    formatMessage({ id: "app.pool.status.live" }),
+                    formatMessage({ id: "app.pool.kind.all" }),
+                  ]}
+                />
+                {pendingWithoutList}
+              </>
             ),
-            space: <GardenListHeaderSpace />,
+            space: (
+              <>
+                <GardenListHeaderSpace />
+                {pendingWithoutList}
+              </>
+            ),
           }}
         >
-          {controller.shownCreations.length > 0 ? (
-            <div
-              className="mb-(--gg-list-gap) flex flex-col gap-(--gg-list-gap)"
-              data-component="PoolPendingCreations"
-            >
-              {controller.shownCreations.map((creation) => (
-                <PendingCreationRow
-                  key={creation.jobId}
-                  creation={creation}
-                  isBusy={controller.busyJobId === creation.jobId}
-                  onRetry={(jobId) => void controller.acts.retry(jobId)}
-                  onDiscard={(jobId) => void controller.acts.discard(jobId)}
-                  sendsFromTap={controller.sendsFromTap}
-                />
-              ))}
-            </div>
-          ) : null}
+          {pendingRows(controller.shownCreations)}
 
           {controller.rows.length === 0 ? (
             controller.shownCreations.length === 0 ? (
@@ -296,7 +321,7 @@ export function GardenPool({ pool }: GardenPoolProps) {
                     key={entry.group.key}
                     group={entry.group}
                     title={controller.titleOf(entry.group.children[0]?.metadataCID)}
-                    availabilityUnknown={controller.commitments.isError || !entry.availabilityKnown}
+                    availability={controller.commitments.isError ? "unknown" : entry.availability}
                     // None is left to take up and the untaken ones are past due: the group
                     // says so, as a single past-due promise's row does.
                     pastDue={

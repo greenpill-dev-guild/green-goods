@@ -148,6 +148,7 @@ export async function standInBehindAccountStep(page: Page) {
 
   const names = new Map<string, DirectoryEntry>();
   let linkOpenings = 0;
+  let proofs = 0;
   const pageErrors: string[] = [];
   page.on("pageerror", (error) => pageErrors.push(error.message));
 
@@ -216,6 +217,9 @@ export async function standInBehindAccountStep(page: Page) {
    */
   const chain = (method: string, params: unknown[]) => {
     const [call] = params as [{ to?: string; data?: Hex } | undefined];
+    // A passkey proves the step as soon as it connects, and asks first whether its account is
+    // deployed yet. A new account never is.
+    if (method === "eth_getCode") return "0x";
     if (method !== "eth_call" || call?.to || !call?.data) {
       throw new Error(`Unexpected chain call: ${method} ${JSON.stringify(params).slice(0, 200)}`);
     }
@@ -229,6 +233,13 @@ export async function standInBehindAccountStep(page: Page) {
       // The page opens its link with this call: once per mount of the app.
       if (request.method() === "POST" && url.pathname === "/api/messaging/challenges") {
         linkOpenings += 1;
+      }
+      // The account step's proof, sent by the page once a passkey connects.
+      if (
+        request.method() === "POST" &&
+        /^\/api\/messaging\/challenges\/[^/]+\/proof$/.test(url.pathname)
+      ) {
+        proofs += 1;
       }
       return route.continue();
     }
@@ -265,6 +276,7 @@ export async function standInBehindAccountStep(page: Page) {
       await cdp.send("WebAuthn.setUserVerified", { authenticatorId, isUserVerified: !closed });
     },
     linkOpenings: () => linkOpenings,
+    proofs: () => proofs,
     pageErrors,
   };
 }

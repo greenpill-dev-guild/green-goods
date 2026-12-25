@@ -171,6 +171,33 @@ describe("WorkStart", () => {
     expect(within(card).getByText(info)).toBeVisible();
   });
 
+  // Afo on PRD-1522: the garden line sits right under the info card, on whichever screen Start shows.
+  it.each([
+    ["actions", startStep()],
+    ["promises", startStep({ screen: { kind: "promises" }, promises: [promise([1], false)] })],
+    ["promise", startStep({ screen: { kind: "promise", promise: promise([1], true) } })],
+  ])("puts the garden line right under the info card on the %s screen", (_screen, start) => {
+    const { container } = renderStart({
+      start,
+      gardenLine: <p data-testid="garden-line">Logging work in Hilltop Garden</p>,
+    });
+    const card = container.querySelector('[data-component="FormInfo"]') as HTMLElement;
+
+    expect(card.nextElementSibling).toBe(screen.getByTestId("garden-line"));
+  });
+
+  // Review of 4af54dceb: the loading placeholder must keep the line's row, so the tiles land
+  // where their placeholders were (DL-185).
+  it("keeps the garden line under the info card's placeholder while Start loads", () => {
+    const { container } = renderStart({
+      start: startStep({ waiting: true }),
+      gardenLine: <p data-testid="garden-line">Logging work in Hilltop Garden</p>,
+    });
+    const skeleton = container.querySelector('[data-component="WorkStartSkeleton"]');
+
+    expect(skeleton?.children[1]).toBe(screen.getByTestId("garden-line"));
+  });
+
   it("filters the tiles with the domain chips, which choose nothing and move nothing", () => {
     const onDomain = vi.fn();
     const start = startStep();
@@ -234,6 +261,20 @@ describe("WorkStart", () => {
     expect(start.logWorkOnItsOwn).toHaveBeenCalledTimes(1);
   });
 
+  it("shows the garden's unit on a work-log promise that also counts progress", () => {
+    const owed = {
+      ...promise([4], false),
+      title: "Weekly waste collection",
+      unitLabel: "buckets",
+      targetUnits: 25n,
+    };
+    const start = startStep({ screen: { kind: "promises" }, promises: [owed] });
+    const { container } = renderStart({ start });
+    const card = container.querySelector('[data-component="PromiseCard"]') as HTMLElement;
+    expect(within(card).getByText("25 buckets")).toBeVisible();
+    expect(within(card).getByText("5 of 8 approved")).toBeVisible();
+  });
+
   it("lists the garden's Open asks after the member's promises, saying how many prompts one takes", () => {
     const owed = promise([1], false);
     const ask: StartPromise = {
@@ -246,7 +287,7 @@ describe("WorkStart", () => {
     const { container } = renderStart({ start });
 
     const section = container.querySelector('[data-component="StartAsks"]') as HTMLElement;
-    expect(within(section).getByRole("heading", { name: "Take Up an Ask" })).toBeVisible();
+    expect(within(section).getByRole("heading", { name: "Take Up a Request" })).toBeVisible();
     expect(
       within(section).getByText(
         "Taking one up opens 3 wallet or passkey prompts: the take-up, the work and its link."
@@ -256,7 +297,7 @@ describe("WorkStart", () => {
     expect(cards).toHaveLength(2);
     expect(within(cards[0]).getByText("Node uptime log")).toBeVisible();
     expect(within(cards[1]).getByText("Hub keys handover")).toBeVisible();
-    expect(within(cards[1]).getByText("Ask")).toBeVisible();
+    expect(within(cards[1]).getByText("Request")).toBeVisible();
     expect(
       container.querySelector('[data-component="WorkStart"] [data-component="LogWorkOnItsOwn"]')
         ?.previousElementSibling

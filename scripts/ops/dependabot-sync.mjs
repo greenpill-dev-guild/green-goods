@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import { execFileSync } from "node:child_process";
-import { appendFileSync, lstatSync, readFileSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, lstatSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import { fileURLToPath } from "node:url";
@@ -229,7 +229,7 @@ export async function publishSync({ github, repository, run, bundle, trustedRoot
   return { sha: commit.sha, files: entries.map((file) => file.path) };
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+if (process.argv[1] && existsSync(process.argv[1]) && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))) {
   const [, , root, trustedRoot, output] = process.argv;
   const bundle = prepareSync({ root: resolve(root), trustedRoot: resolve(trustedRoot), output: resolve(output), event: JSON.parse(readFileSync(process.env.GITHUB_EVENT_PATH, "utf8")) });
   if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `changed=${bundle.files.length > 0}\n`);

@@ -52,12 +52,12 @@ row whose enforcer is only the shared guards has no floor.
 
 | Rule | Enforcer | Where |
 | --- | --- | --- |
-| `bun run test`, never `bun test` | `bun test` (with `test` right after `bun`) is blocked by the shared guards and both harnesses' hooks | `.agents/policy.json` `bun-test`, `scripts/harness/command-policy.mjs` |
-| Bun contract wrappers, not raw `forge build` or `forge test` | the shared guards ask; the Codex hook blocks | `.agents/policy.json` `forge-direct` |
-| Mainnet deploys and live broadcasts need out-of-band confirmation | the shared guards ask and the Codex hook blocks a broadcast or Safe signature whose last `--network` or `-n` is live, a contracts broadcast not pinned to a test network, and the release operator | `.agents/policy.json` `mainnet-*`, `production-broadcast`, `vercel-prod`, `fly-deploy` |
+| `bun run test`, never `bun test` | `bun test` is blocked by the shared guards (with `test` right after `bun`) and by both harnesses' hooks, which also find it after Bun's global options and inside `env -S` and `xargs` | `.agents/policy.json` `bun-test`, `scripts/harness/command-policy.mjs` |
+| Bun contract wrappers, not raw `forge build` or `forge test` | the shared guards ask; the Claude hook warns and the Codex hook blocks | `.agents/policy.json` `forge-direct` |
+| Mainnet deploys and live broadcasts need out-of-band confirmation | the shared guards ask, the Claude hook warns and the Codex hook blocks a broadcast or Safe signature whose last `--network` or `-n` is live, a contracts broadcast not pinned to a test network, and the release operator | `.agents/policy.json` `mainnet-*`, `production-broadcast`, `vercel-prod`, `fly-deploy` |
 | No env files under `packages/*` | file-tool edits to a `.env` or `.env.*` file in `packages/*` are blocked, and the shared guards also block them anywhere else except `.env.example`; shell writes such as `cp` or a `>` redirect pass | `.agents/policy.json` `package-env`, `~/.agents/guards` `secret-edit`, `.claude/settings.json`, `.codex/hooks/edit_policy.sh` |
 | No secrets in Git | push protection for the secret patterns GitHub supports; the shared guards block reading a `.env` or `.env.*` file other than `.env.example` with Read, Grep or most shell programs, and the repository hooks block common readers such as `cat`, `grep` or `sed` | GitHub secret scanning, `~/.agents/guards` `secret-read`, `scripts/harness/command-policy.mjs` |
-| React hooks live in `packages/shared/src/hooks` | file-tool edits to app hook folders are blocked; exported hooks defined in Client or Admin fail lint | `.agents/policy.json` `client-hooks`, `admin-hooks`, `check-react-patterns.js` |
+| React hooks live in `packages/shared/src/hooks` | file-tool edits to app hook folders are blocked in both harnesses; exported hooks defined in Client or Admin fail lint | `.agents/policy.json` `client-hooks`, `admin-hooks`, `check-react-patterns.js` |
 | Admin, Client, Agent and Indexer consume Shared through its declared exports | lint | `check-react-patterns.js` rule 11 |
 | No new raw timers (in React modules), raw listeners or address strings in Shared, Client and Admin | shrink-only lint baseline | `check-react-patterns.js`, `scripts/quality/data/lint-rules-baseline.json` |
 | Shared imports `DEFAULT_CHAIN_ID` from `config/default-chain`, not `config/blockchain` | structure check | `check-source-structure.js` |
@@ -76,8 +76,8 @@ row whose enforcer is only the shared guards has no floor.
 | Report the checks you ran and what they showed | the shared guards' stop hook sends a final reply back when the turn edited repository files with a file tool and no check command ran after the last edit, or the reply cites none; the same reply sent again passes, the result is not read, and shell edits do not trigger it | `~/.agents/guards` `proof`, `.agents/policy.json` `proof` |
 | Run the push intent before publication | pre-push hook | `.husky/pre-push` |
 | Current-head CI passes before merge | required check that organization admins may bypass, on `develop` always and on `main` in a pull request | `CI Gate` in the `develop` and `main` rulesets |
-| A merge into `develop` carries its tier's proof: a fresh agent review for sensitive, and that review plus the critical gate (`node scripts/dev/ci-local.js --intent push --risk critical`) for critical, each recorded on the head as a `merge-gate: reviewed <sha>` or `merge-gate: full-gate <sha>` comment by an account with write access, naming the head by its full SHA; any `merge-gate:` comment, such as `merge-gate: recheck`, asks for a fresh decision | the Merge Gate status, which reports on every pull request into `develop` and blocks only once the owner makes it a required check there | `scripts/quality/merge-gate.mjs`, `.github/workflows/merge-gate.yml` |
-| Contract source, tests, scripts, deployments and config; workflows; the root and `packages/*` guides; `CLAUDE.md`; `.claude`; `.codex`; and root env files have code owners | review requests | `.github/CODEOWNERS` |
+| A merge into `develop` carries its tier's proof: a fresh agent review for sensitive, and that review plus the critical gate (`node scripts/dev/ci-local.js --intent push --risk critical`) for critical, each recorded on the head as a `merge-gate: reviewed <sha>` or `merge-gate: full-gate <sha>` comment by an account with write access, naming the head by its full SHA; any `merge-gate:` comment, such as `merge-gate: recheck`, asks for a fresh decision | the Merge Gate status, which reports on every pull request into `develop` and is a required check there (the `develop Merge Gate` ruleset) | `scripts/quality/merge-gate.mjs`, `.github/workflows/merge-gate.yml` |
+| Contract source, tests, scripts, deployments and config; workflows; the root and `packages/*` guides; `CLAUDE.md`; `.claude` except the design decision log (`.claude/skills/design/decision-log.md`), which design and QA sessions append to without a lead review; `.codex`; and root env files have code owners | review requests | `.github/CODEOWNERS` |
 | Local guides exist and name commands that exist; the skills link and `CLAUDE.md` as an import stay intact | guidance check | `check-codex-docs.js` |
 | Plan hubs live in `.plans/{ideas,backlog,active}` | plan hub validation in CI checks the layout inside `.plans`; a hub-shaped folder elsewhere is never found | `scripts/harness/plan-hub.mjs validate` |
 | A release that touches authenticated surfaces needs an attestation | when the selector's `browser-proof` paths changed (they also catch public-only routes such as `packages/client/src/routes/PublicShell.tsx`), the release gate exits blocked unless an attestation names `authenticated Brave`, carries a `YYYY-MM-DD` date and adds 12 or more characters, which filler can supply; other intents leave `browser-proof` advisory | `scripts/data/validation-policy.json`, `scripts/dev/ci-local.js` `validateAttestation` |
@@ -86,8 +86,8 @@ row whose enforcer is only the shared guards has no floor.
 | Linear is the backlog | GitHub Issues are off; issues saved through a `save_issue` MCP tool are shape-checked | repository settings, the `lint-linear-issue.sh` hook |
 
 Review alone holds the rest: reading the nearest `AGENTS.md`, inspecting `git status` before
-editing, Bun for package operations other than tests, `bun test` after Bun's global options,
-approval before installing dependencies, merge commits only (both rulesets still allow squash), live
+editing, Bun for package operations other than tests, approval before installing dependencies, merge
+commits only (both rulesets still allow squash), live
 writers with no broadcast flag (`cast send`, `open-minting.mjs`), `forge script`, private hooks
 outside hook folders, the other debt baselines, secrets GitHub has no pattern for, the release age
 of versions already in the lockfile, an `.env.example` in other package folders such as `docs/`,
@@ -122,7 +122,13 @@ An answer, audit, or review request does not authorize edits. For ambiguous or m
 investigate read-only, present numbered findings, obtain explicit scope lock, then implement
 only the accepted work. Continue authorized work until its completion criteria and checks are met;
 return unresolved product decisions or scope expansion to the user. Implementation permission
-does not imply permission to deploy, broadcast, merge, publish, or change branches.
+does not imply permission to deploy, broadcast, publish, or change branches. Merging is the one
+exception: a pull request into `develop`, for work a person asked for, merges without further
+authorization once its tier's proof holds on the current head, the reviews are in and every review
+thread is answered ([adapter](.agents/adapter.md), `## ship`, Merge). That merge deploys the
+production Agent, so say so before merging. Three things still wait for the owner: a merge into
+`main` or a release branch, a pull request that changes `.agents/merge-policy.json` or
+`.agents/policy.json`, and a pull request an unattended run opened.
 
 Use merge commits by default for authorized PR merges into `develop` and `main`, including
 promotions from `develop` to `main`. Squash only when documented repository policy calls for it or
@@ -199,13 +205,15 @@ here instead of restating them.
    queue and offline uploads, profile identity, and the QA app catalog.
    `scripts/data/validation-policy.json` selects the manual `browser-proof` check for exactly these
    paths. Every other surface accepts labeled mock-auth localhost, Storybook, or CI Playwright
-   rendered proof; do not report that evidence as authenticated.
+   rendered proof; do not report that evidence as authenticated. A change to rendered UI (`.tsx`
+   or `.css` in Client, Admin, or Shared's components and styles) selects the manual
+   `rendered-proof` check: captures at 375 and 1280 wide, labeled per rule 1.
 3. **Brave specifically is required only for WebMCP, the browser-extension path, and installed-PWA
    behavior.** For rendered DOM and CSS proof any Chromium engine is equivalent when labeled.
 
-The `browser-proof` check is advisory in every local intent: it never blocks a push, review,
-ship, or readiness run. Record the proof, or that it is pending and why, in the PR body. Only the
-release gate requires attestation:
+The `browser-proof` and `rendered-proof` checks are advisory wherever a plan lists them: they never
+block a push, review, ship, or readiness run. Record the proof, or that it is pending and why, in the PR body. Only the
+release gate requires attestation, and only for `browser-proof`:
 `node scripts/dev/ci-local.js --intent release --attest browser-proof="<engine, session, date, what was observed>"`.
 The release gate rejects a placeholder: the text must name an engine the check accepts
 (`attestation.engines` in `scripts/data/validation-policy.json`), carry the date as `YYYY-MM-DD`,
@@ -241,7 +249,7 @@ actions as WebMCP tools.
 | QA application or catalog changes | [QA application guide](packages/qa/AGENTS.md) and [QA contract](.claude/context/qa.md) |
 | Live QA or deferred QA findings | `qa-session` or `qa-triage`, respectively, and the [QA contract](.claude/context/qa.md) |
 | Linear records or issue-dispatched work | [Linear routing and execution contract](.claude/context/linear-routing-rules.md) |
-| PostHog queries | [Surface selection and privacy](docs/routines/posthog-questions.md); select the project before every query |
+| PostHog queries | [Surface selection and privacy](.claude/context/posthog-questions.md); select the project before every query |
 | Contract deployment or upgrade review | [Contracts guide](packages/contracts/AGENTS.md#phase-aware-artifact-review); distinguish pending broadcast from post-broadcast blockers |
 | Plans, team coordination, or hub closeout | `plan`; use its closeout procedure and preserve the owning hub's execution truth |
 | Commit, push, PR, or release | `ship` and the [validation pipeline](.claude/context/validation-pipeline.md) |
@@ -257,8 +265,8 @@ state instead of caching teams, states, or project inventories here. An audit al
 external writes. Every pull request names one Linear issue, found or filed before it opens, per
 [Every pull request names an issue](.claude/context/linear-routing-rules.md#every-pull-request-names-an-issue).
 A merge does not finish a Linear record; after one, follow
-[After a merge](.claude/context/linear-routing-rules.md#after-a-merge). Cloud routine ownership and
-limits live in [docs/routines](docs/routines/README.md).
+[After a merge](.claude/context/linear-routing-rules.md#after-a-merge). Scheduled agent routines are
+maintained outside this repository.
 
 ## Writing and completion
 
@@ -292,4 +300,4 @@ directly; it must not duplicate repository policy.
 
 Add a script only for a durable caller in root `package.json`, CI, PM2, or an agent harness, and
 register it in [scripts/README.md](scripts/README.md). Use existing commands where possible.
-One-shot operations belong in the owning Plan Hub; consumed data belongs in `scripts/data/`.
+One-shot operations belong in the owning Plan Hub's `operations/` folder; consumed data belongs in `scripts/data/`.

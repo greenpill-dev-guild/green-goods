@@ -5,7 +5,10 @@ import {
   selectServiceAccessAction,
   serviceAccessAvailableActions,
 } from "../modules/commitment-pooling/service-access";
-import { voucherSetupAvailableActions } from "../modules/commitment-pooling/service-access-voucher";
+import {
+  voucherAllowanceCap,
+  voucherSetupAvailableActions,
+} from "../modules/commitment-pooling/service-access-voucher";
 import type { ServiceAccessKey } from "../modules/commitment-pooling/service-access-types";
 
 const key: ServiceAccessKey = {
@@ -303,5 +306,59 @@ describe("one final allocation and independent fixed legs", () => {
     expect(s.acceptancePolicy.earned.participantConsentRevision).toBeNull();
     expect(s.acceptancePolicy.earned.accountRouteAvailable).toBe(false);
     expect(serviceAccessAvailableActions(s)).toContain("finalizeVoucherAllocation");
+  });
+});
+
+// PRD-1599: the escrow takes each deposit from a capped allowance the member grants once.
+describe("capped voucher allowance", () => {
+  async function prepared() {
+    const { s, adapter } = await pending();
+    await adapter.execute(s.key, {
+      action: "prepareVoucherSetup",
+      expectedRevision: 1n,
+      expectedTermsHash: s.offer!.termsHash,
+      expectedClaimHash: s.consent!.claimHash,
+      expectedRequestNonce: 1n,
+      acceptanceDeadline: 1200n,
+    });
+    return s;
+  }
+
+  it("asks for the allowance before the escrow has the booking, and not again while it covers one", async () => {
+    const s = await prepared();
+    const row = s.voucherSetups[0]!;
+    row.destination = null;
+    const units = row.authorization.voucherUnits;
+    row.holderFunds = { allowance: units - 1n, balance: units * 3n };
+    expect(voucherSetupAvailableActions(s, row)).toContain("approveVoucherAllowance");
+    expect(voucherAllowanceCap(row)).toBe(units * 3n);
+    row.holderFunds = { allowance: units, balance: units * 3n };
+    expect(voucherSetupAvailableActions(s, row)).not.toContain("approveVoucherAllowance");
+  });
+
+  it("asks to raise the cap for a deposit that waits on too little allowance, beside its retry", async () => {
+    const s = await prepared();
+    await createServiceRehearsalAdapter(
+      () => true,
+      () => s
+    ).execute(s.key, {
+      action: "dispatchVoucherSetupCommand",
+      ...bound(s),
+      kind: "authorization",
+      expectedDecisionId: null,
+      reviewedNativeFee: 0n,
+    });
+    const row = s.voucherSetups[0]!;
+    const units = row.authorization.voucherUnits;
+    row.destination!.pendingAction = "deposit";
+    row.destination!.allowance = units / 2n;
+    row.holderFunds = { allowance: units / 2n, balance: units };
+    const actions = voucherSetupAvailableActions(s, row);
+    expect(actions).toContain("approveVoucherAllowance");
+    expect(actions).toContain("retryVoucherSetupAction");
+    expect(actions.filter((a) => a === "approveVoucherAllowance")).toHaveLength(1);
+    // The cap is at least one booking's worth and never unlimited.
+    row.holderFunds = { allowance: 0n, balance: 0n };
+    expect(voucherAllowanceCap(row)).toBe(units);
   });
 });

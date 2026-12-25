@@ -1,8 +1,16 @@
 /** @vitest-environment node */
 
 import "fake-indexeddb/auto";
+import serviceOffersABI from "@green-goods/contracts/abis/ICommitmentServiceOffers.json";
 import type { Config } from "@wagmi/core";
-import { encodeAbiParameters, encodeEventTopics } from "viem";
+import {
+  type Abi,
+  ContractFunctionRevertedError,
+  encodeAbiParameters,
+  encodeErrorResult,
+  encodeEventTopics,
+  ExecutionRevertedError,
+} from "viem";
 import { describe, expect, it, vi } from "vitest";
 import type { EASConfig } from "../../config/blockchain";
 import {
@@ -12,7 +20,10 @@ import {
   hashSeriesCreationPayload,
   hashWorkLinkPayload,
 } from "../../modules/commitment-pooling/jobs";
+import { parseCommitmentMetadata } from "../../modules/commitment-pooling/metadata";
+import { initializeIpfsFromEnv } from "../../modules/data/ipfs";
 import { executeApprovalJob } from "../../modules/job-queue/approval-executor";
+import { ApprovalAlreadyDecidedError } from "../../modules/work/submit-approval-command";
 import {
   type CommitmentChainReads,
   createCommitmentChainReads,
@@ -27,21 +38,32 @@ import {
   createJobQueueDependencies,
 } from "../test-utils/job-queue-fakes";
 import { isDiscardableJob } from "../../modules/job-queue/job-recovery";
-import { hasRecordedSend, sendCheckpointOf } from "../../modules/job-queue/queue-policy";
+import {
+  ActRefusedByChain,
+  hasRecordedSend,
+  sendCheckpointOf,
+} from "../../modules/job-queue/queue-policy";
 import { intentHead } from "../../modules/job-queue/send-chain-reads";
 import { executeWorkJob } from "../../modules/job-queue/work-executor";
 import { WorkSendCancelledError } from "../../modules/work/send-outcome";
 import { StrandedSendReopened } from "../../modules/work/stranded-intent";
 import { PendingHeicConversionError } from "../../modules/work/work-attachments";
 import { AwaitingWorkConfirmation } from "../../modules/work/work-confirmation";
+import type { BatchReference } from "../../modules/transactions/batch-types";
 import {
   type AtomicBatchOptions,
   type ContractCall,
   ReceiptWaitLimitError,
+  TransactionReplacementError,
   type TransactionSender,
 } from "../../modules/transactions/types";
 import type { Address } from "../../types/domain";
-import type { ApprovalJobPayload, Job, WorkJobPayload } from "../../types/job-queue";
+import type {
+  ApprovalJobPayload,
+  Job,
+  SendCheckpoint,
+  WorkJobPayload,
+} from "../../types/job-queue";
 import {
   CommitmentPoolingModuleABI,
   EASABI,
@@ -58,6 +80,11 @@ vi.mock("../../modules/data/greengoods", async (importOriginal) => ({
 
 import { MOCK_TX_HASH } from "../test-utils/mock-factories";
 import { uploadConsent } from "../test-utils/upload-policy";
+
+// A kept decision is rechecked on chain before it sends; these tests send undecided works.
+vi.mock("../../modules/work/review-chain", () => ({
+  createReviewChain: () => ({ isDecided: async () => false }),
+}));
 
 const USER = "0x1111111111111111111111111111111111111111" as Address;
 const GARDEN = "0x2222222222222222222222222222222222222222" as Address;
@@ -161,6 +188,17 @@ function commitmentPayload(
   };
 }
 
+/** A creation whose transaction went out, as this version keeps it. */
+const onRecord = (sent: Partial<SendCheckpoint>) =>
+  commitmentPayload({
+    sendCheckpoint: {
+      broadcast: { kind: "transaction", hash: HASH },
+      transactionHash: HASH,
+      broadcastPendingAt: new Date().toISOString(),
+      ...sent,
+    },
+  } as never);
+
 describe("work and approval job executors", () => {
   it("splits queued audio from visual media before simulating and encoding work", async () => {
     const image = new File(["image"], "proof.jpg", { type: "image/jpeg" });
@@ -168,15 +206,20 @@ describe("work and approval job executors", () => {
     const simulate = vi.fn().mockResolvedValue(undefined);
     const encodeWork = vi.fn().mockResolvedValue(HASH);
     const sender = createMockTransactionSender();
-    const work = job<WorkJobPayload>("work", {
-      title: "",
-      actionUID: 7,
-      gardenAddress: GARDEN,
-      feedback: "Done",
-      details: {},
-      timeSpentMinutes: 30,
-      tags: ["soil"],
-    });
+    const work = job<WorkJobPayload>(
+      "work",
+      {
+        title: "",
+        actionUID: 7,
+        gardenAddress: GARDEN,
+        feedback: "Done",
+        details: {},
+        timeSpentMinutes: 30,
+        tags: ["soil"],
+      },
+      // The Submit's attempt rides on the job, so an automatic retry's uploads name it (PRD-1601).
+      { meta: { attemptId: "submit-attempt-1" } }
+    );
 
     await expect(
       executeWorkJob("job-work", work, 11155111, sender, {
@@ -202,6 +245,7 @@ describe("work and approval job executors", () => {
       expect.objectContaining({
         gardenAddress: GARDEN,
         authMode: "passkey",
+        attemptId: "submit-attempt-1",
         onCheckpoint: expect.any(Function),
       })
     );
@@ -334,7 +378,7 @@ describe("work and approval job executors", () => {
         encodeWork: vi.fn().mockResolvedValue(HASH),
         easConfig: EAS_CONFIG,
       })
-    ).rejects.toThrow("getWagmiConfig() called before AppKit initialization");
+    ).rejects.toThrow("getWagmiConfig() called before wallet provider initialization");
   });
 
   it("keeps the production work encoder as the default upload adapter", async () => {
@@ -352,6 +396,36 @@ describe("work and approval job executors", () => {
         easConfig: EAS_CONFIG,
       })
     ).rejects.toThrow("IPFS upload service is not configured");
+  });
+
+  it("never sends a kept decision on a work the chain has decided since", async () => {
+    const sender = createMockTransactionSender({ authMode: "wallet" });
+    const approval = job<ApprovalJobPayload>("approval", {
+      actionUID: 7,
+      workUID: HASH,
+      gardenAddress: GARDEN,
+      gardenerAddress: USER,
+      approved: true,
+      confidence: 2,
+      verificationMethod: 1,
+    });
+
+    await expect(
+      executeApprovalJob(approval, 11155111, sender, {
+        encodeApproval: vi.fn().mockReturnValue(HASH),
+        easConfig: EAS_CONFIG,
+        isDecided: vi.fn().mockResolvedValue(true),
+      })
+    ).rejects.toBeInstanceOf(ApprovalAlreadyDecidedError);
+    // A read that cannot tell leaves the job to try again, and sends nothing either.
+    await expect(
+      executeApprovalJob(approval, 11155111, sender, {
+        encodeApproval: vi.fn().mockReturnValue(HASH),
+        easConfig: EAS_CONFIG,
+        isDecided: vi.fn().mockRejectedValue(new Error("rpc down")),
+      })
+    ).rejects.toThrow("rpc down");
+    expect(sender.sendContractCall).not.toHaveBeenCalled();
   });
 
   it("keeps the production approval encoder and EAS config as defaults", async () => {
@@ -520,26 +594,131 @@ describe("commitment queue executor", () => {
     ).resolves.toEqual({ status: "waiting", reason: "metadata-unpublished" });
   });
 
-  it("publishes pending metadata before sending the commitment", async () => {
+  it("waits for a verified backup before sending and reuses the uploaded CID on retry", async () => {
     const queueStore = store();
     const sender = createMockTransactionSender();
-    const queued = job(
-      "commitment",
-      commitmentPayload({ metadataCID: "", metadata: { version: 1, title: "Compost" } as never })
-    );
-
-    await expect(
-      executeCommitmentQueueJob("job-commitment", queued, 42161, sender, {
+    const metadata = { version: 1, title: "Compost" };
+    const queued = job("commitment", commitmentPayload({ metadataCID: "", metadata }));
+    const uploadJson = vi.fn().mockResolvedValue({ cid: "bafy-published" });
+    const backUpMetadata = vi
+      .fn()
+      .mockRejectedValueOnce(new Error("gateway down"))
+      .mockResolvedValue("backed-up");
+    const run = () =>
+      executeCommitmentQueueJob(queued.id, queued, 42161, sender, {
         demoActive: () => false,
         reads: reads(chainClock()),
         store: queueStore,
-        uploadJson: vi.fn().mockResolvedValue({ cid: "bafy-published" }),
-      })
-    ).resolves.toEqual({ status: "submitted", txHash: MOCK_TX_HASH });
+        uploadJson,
+        backUpMetadata,
+      });
 
-    expect((queued.payload as CommitmentCreationPayload).metadataCID).toBe("bafy-published");
-    expect(queueStore.updateJob).toHaveBeenCalledOnce();
+    await expect(run()).resolves.toEqual({ status: "waiting", reason: "metadata-unpublished" });
+    expect(sender.sendContractCall).not.toHaveBeenCalled();
+    expect(queueStore.updateJob).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        payload: expect.objectContaining({ metadataCID: "bafy-published" }),
+        meta: expect.objectContaining({ metadataAttempts: 1 }),
+      })
+    );
+
+    await expect(run()).resolves.toEqual({ status: "submitted", txHash: MOCK_TX_HASH });
+    expect(uploadJson).toHaveBeenCalledOnce();
+    expect(backUpMetadata).toHaveBeenCalledTimes(2);
+    expect(backUpMetadata).toHaveBeenLastCalledWith("bafy-published");
     expect(sender.sendContractCall).toHaveBeenCalledOnce();
+  });
+
+  it("waits through an older Agent rollout and sends the original group CID after a matching receipt", async () => {
+    const metadataCID = "bafkreib6olyekavtazwqchehmcuoqor2cvxsxmubi6moc2oh7is5rd6bgi";
+    const metadata = parseCommitmentMetadata({
+      version: 1,
+      title: "Compost workshop",
+      description: "Legacy group note",
+    });
+    expect(metadata?.note).toBe("Legacy group note");
+    const queued = job(
+      "commitment",
+      commitmentPayload({ metadataCID, metadata: metadata ?? undefined }),
+      {
+        attempts: 2,
+        meta: { metadataAttempts: 3 },
+      }
+    );
+    const sender = createMockTransactionSender();
+    const queueStore = store();
+    const uploadJson = vi.fn();
+    const api = "https://agent.example";
+    await initializeIpfsFromEnv({ VITE_API_BASE_URL: api });
+    const fetch = vi.spyOn(globalThis, "fetch");
+    try {
+      const run = () =>
+        executeCommitmentQueueJob(queued.id, queued, 42161, sender, {
+          demoActive: () => false,
+          reads: reads(chainClock()),
+          store: queueStore,
+          uploadJson,
+        });
+
+      for (let attempt = 0; attempt < 6; attempt++) {
+        if (attempt % 2 === 0)
+          fetch.mockResolvedValueOnce(new Response("Not found", { status: 404 }));
+        else fetch.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+        await expect(run()).resolves.toEqual({
+          status: "waiting",
+          reason: "metadata-backup-route-unavailable",
+        });
+      }
+      expect(queued.meta?.metadataAttempts).toBe(3);
+      expect(queued.attempts).toBe(2);
+      expect(queueStore.updateJob).not.toHaveBeenCalled();
+      expect(sender.sendContractCall).not.toHaveBeenCalled();
+
+      fetch.mockResolvedValueOnce(Response.json({ ok: true, cid: "wrong-cid" }));
+      await expect(run()).resolves.toEqual({ status: "waiting", reason: "metadata-unpublished" });
+      expect(queued.meta?.metadataAttempts).toBe(4);
+      expect(sender.sendContractCall).not.toHaveBeenCalled();
+
+      fetch.mockResolvedValueOnce(Response.json({ ok: true, cid: metadataCID }));
+      await expect(run()).resolves.toEqual({ status: "submitted", txHash: MOCK_TX_HASH });
+      expect(fetch).toHaveBeenLastCalledWith(
+        `${api}/api/uploads/commitment-metadata/backup`,
+        expect.objectContaining({ method: "POST", body: JSON.stringify({ cid: metadataCID }) })
+      );
+      expect(uploadJson).not.toHaveBeenCalled();
+      expect(sender.sendContractCall).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ args: [expect.objectContaining({ metadataCID })] }),
+        expect.anything()
+      );
+    } finally {
+      fetch.mockRestore();
+      await initializeIpfsFromEnv({});
+    }
+  });
+
+  it("recovers an onchain commitment without requiring a fresh metadata backup", async () => {
+    const sender = createMockTransactionSender();
+    const payload = commitmentPayload({ metadata: { version: 1, title: "Compost" } });
+    const queued = job("commitment", payload);
+    const backUpMetadata = vi.fn().mockRejectedValue(new Error("gateway down"));
+
+    await expect(
+      executeCommitmentQueueJob(queued.id, queued, 42161, sender, {
+        demoActive: () => false,
+        reads: reads({
+          readCommitmentId: vi.fn().mockResolvedValue(9n),
+          readCommitment: vi.fn().mockResolvedValue({
+            poolId: payload.poolId,
+            creator: USER,
+            creationPayloadHash: hashCommitmentCreationPayload(payload),
+          }),
+        }),
+        store: store(),
+        backUpMetadata,
+      })
+    ).resolves.toMatchObject({ status: "complete", entityId: 9n });
+    expect(backUpMetadata).not.toHaveBeenCalled();
+    expect(sender.sendContractCall).not.toHaveBeenCalled();
   });
 
   it("keeps a creation whose receipt outlasted the queue's limit as submitted, with its nonce", async () => {
@@ -547,39 +726,46 @@ describe("commitment queue executor", () => {
     // it rather than send a second promise, and keeps the nonce that can later show another
     // took its place (PRD-1551).
     const sender = createMockTransactionSender({
-      sendContractCall: vi.fn(async () => {
+      authMode: "wallet",
+      sendContractCall: vi.fn(async (_call, options) => {
+        await options?.onBeforeBroadcast?.();
+        await options?.onBroadcastReference?.({ kind: "transaction", hash: MOCK_TX_HASH });
         throw new ReceiptWaitLimitError(120_000, { hash: MOCK_TX_HASH });
       }),
     });
-    const queued = job("commitment", commitmentPayload());
+    const queued = job("commitment", commitmentPayload(), { id: "receipt-outlasted" });
 
     await expect(
-      executeCommitmentQueueJob("job-commitment", queued, 42161, sender, {
+      executeCommitmentQueueJob(queued.id, queued, 42161, sender, {
         demoActive: () => false,
         reads: { ...reads(chainClock()), readTransactionNonce: vi.fn(async () => 7) },
         store: store(),
       })
     ).resolves.toEqual({ status: "submitted", txHash: MOCK_TX_HASH });
-    expect(queued.meta).toMatchObject({ submittedTxNonce: 7 });
+    expect(sendCheckpointOf(queued)).toMatchObject({
+      transactionHash: MOCK_TX_HASH,
+      transactionNonce: { hash: MOCK_TX_HASH, nonce: 7 },
+    });
   });
 
   it("holds a creation whose UserOperation outlasted the limit as waiting, never failed", async () => {
     // A passkey's operation names no transaction, yet it went out and may still land: failing
     // it would spend an attempt and read as failed (PRD-1551).
     const sender = createMockTransactionSender({
-      sendContractCall: vi.fn(async () => {
+      sendContractCall: vi.fn(async (_call, options) => {
+        await options?.onBeforeBroadcast?.({ kind: "user-operation", hash: HASH });
         throw new ReceiptWaitLimitError(120_000);
       }),
     });
 
+    const queued = job("commitment", commitmentPayload(), { id: "operation-outlasted" });
+
     await expect(
-      executeCommitmentQueueJob(
-        "job-commitment",
-        job("commitment", commitmentPayload()),
-        42161,
-        sender,
-        { demoActive: () => false, reads: reads(chainClock()), store: store() }
-      )
+      executeCommitmentQueueJob(queued.id, queued, 42161, sender, {
+        demoActive: () => false,
+        reads: reads(chainClock()),
+        store: store(),
+      })
     ).resolves.toEqual({ status: "waiting", reason: "awaiting-confirmation" });
   });
 
@@ -590,13 +776,9 @@ describe("commitment queue executor", () => {
   ] as const)("sends a kept creation again only once its transaction %s", async (_case, chain, again) => {
     // Kept as submitted after the limit, it made nothing if its transaction then reverted or
     // can never land; one pending or unknown waits for the chain instead (PRD-1551).
-    const sender = createMockTransactionSender();
-    const kept = job("commitment", commitmentPayload(), {
-      meta: { submittedTxHash: HASH, submittedTxNonce: 7 },
-    });
-
-    await expect(
-      executeCommitmentQueueJob("job-commitment", kept, 42161, sender, {
+    const settle = async (kept: Job) => {
+      const sender = createMockTransactionSender();
+      const execution = await executeCommitmentQueueJob(kept.id, kept, 42161, sender, {
         demoActive: () => false,
         reads: {
           ...reads(chainClock()),
@@ -607,14 +789,149 @@ describe("commitment queue executor", () => {
           ),
         },
         store: store(),
+        reconcile: vi.fn().mockResolvedValue("unresolved"),
+      });
+      expect(sender.sendContractCall).toHaveBeenCalledTimes(again ? 1 : 0);
+      return execution;
+    };
+    const resent = { status: "submitted", txHash: MOCK_TX_HASH };
+
+    // A creation an earlier version sent kept its transaction in the job's meta alone.
+    const earlier = job("commitment", commitmentPayload(), {
+      id: `earlier-${_case}`,
+      meta: { submittedTxHash: HASH, submittedTxNonce: 7 },
+    });
+    expect(await settle(earlier)).toEqual(
+      again ? resent : { status: "waiting", reason: "pending-first-send" }
+    );
+    expect(earlier.meta).toEqual(
+      again ? { waitingForDependency: false } : { submittedTxHash: HASH, submittedTxNonce: 7 }
+    );
+
+    const recorded = job("commitment", onRecord({ transactionNonce: { hash: HASH, nonce: 7 } }), {
+      id: `recorded-${_case}`,
+      meta: { submittedTxHash: HASH, waitingReason: "awaiting-confirmation" },
+    });
+    expect(await settle(recorded)).toEqual(
+      again ? resent : { status: "waiting", reason: "awaiting-confirmation" }
+    );
+    expect(sendCheckpointOf(recorded)?.transactionHash).toBe(again ? MOCK_TX_HASH : HASH);
+    // The wait belonged to the send that ended: if the next one fails, the row says so.
+    if (again) expect(recorded.meta?.waitingReason).toBeUndefined();
+  });
+
+  it.each([
+    ["said why before it named a transaction", new Error("Wallet session expired")],
+    ["had its transaction replaced by another", new TransactionReplacementError("replaced")],
+  ])("fails a creation with the wallet's reason when it %s", async (_case, reason) => {
+    // There is nothing left to look for, so the person reads the reason and can try at once.
+    const sender = createMockTransactionSender({
+      authMode: "wallet",
+      sendContractCall: vi.fn(async (_call, options) => {
+        await options?.onBeforeBroadcast?.();
+        if (reason instanceof TransactionReplacementError)
+          await options?.onBroadcastReference?.({ kind: "transaction", hash: HASH });
+        throw reason;
+      }),
+    });
+    const queued = job("commitment", commitmentPayload(), { id: `wallet-${reason.message}` });
+
+    await expect(
+      executeCommitmentQueueJob(queued.id, queued, 42161, sender, {
+        demoActive: () => false,
+        reads: reads(chainClock()),
+        store: store(),
+      })
+    ).rejects.toBe(reason);
+    expect(isDiscardableJob(queued)).toBe(true);
+  });
+
+  it("looks for the creation a closed tab left with its wallet, and sends nothing", async () => {
+    const sender = createMockTransactionSender({ authMode: "wallet" });
+    const left = job(
+      "commitment",
+      commitmentPayload({
+        sendCheckpoint: { broadcastPending: true, broadcastPendingAt: new Date().toISOString() },
+      } as never),
+      { id: "tab-closed" }
+    );
+
+    await expect(
+      executeCommitmentQueueJob(left.id, left, 42161, sender, {
+        demoActive: () => false,
+        reads: reads(chainClock()),
+        store: store(),
+      })
+    ).resolves.toEqual({ status: "waiting", reason: "awaiting-confirmation" });
+    expect(sender.sendContractCall).not.toHaveBeenCalled();
+    expect(isDiscardableJob(left)).toBe(false);
+  });
+
+  it.each([
+    // The wallet's own id may stand for a Safe's proposal, which its owners can sign days later.
+    ["is only absent from the chain", undefined, false],
+    ["was given up on by the wallet", true, true],
+  ] as const)("sends a creation in a wallet's bundle again only when it %s", async (_case, neverIncluded, again) => {
+    const settleStrandedIntent = vi.fn();
+    const sender = {
+      ...createMockTransactionSender({ authMode: "wallet" }),
+      reconcileBatch: vi.fn(async (reference: BatchReference) => ({
+        status: "unresolved" as const,
+        reference,
+        receipts: [],
+        sponsored: false,
+        ...(neverIncluded ? { neverIncluded } : {}),
+      })),
+    };
+    const bundled = job(
+      "commitment",
+      onRecord({
+        broadcast: undefined,
+        transactionHash: undefined,
+        batchReference: { kind: "wallet-calls", id: "0x1", account: USER, chainId: 42161 },
+      }),
+      { id: `wallet-bundle-${again}` }
+    );
+
+    await expect(
+      executeCommitmentQueueJob(bundled.id, bundled, 42161, sender, {
+        demoActive: () => false,
+        reads: reads(chainClock()),
+        store: store(),
+        settleStrandedIntent,
       })
     ).resolves.toEqual(
       again
         ? { status: "submitted", txHash: MOCK_TX_HASH }
-        : { status: "waiting", reason: "pending-first-send" }
+        : { status: "waiting", reason: "awaiting-confirmation" }
     );
     expect(sender.sendContractCall).toHaveBeenCalledTimes(again ? 1 : 0);
-    expect(kept.meta).toEqual(again ? {} : { submittedTxHash: HASH, submittedTxNonce: 7 });
+    expect(settleStrandedIntent).not.toHaveBeenCalled();
+  });
+
+  it("lets a recorded creation go once the chain holds another promise under its key", async () => {
+    // Nothing it sends can land now, and a record left standing would have it fail again on
+    // every pass.
+    const taken = job("commitment", onRecord({}), {
+      id: "key-taken",
+      meta: { submittedTxHash: HASH, submittedTxNonce: 7 },
+    });
+
+    await expect(
+      executeCommitmentQueueJob(taken.id, taken, 42161, createMockTransactionSender(), {
+        demoActive: () => false,
+        reads: reads({
+          ...chainClock(),
+          readCommitmentId: vi.fn().mockResolvedValue(9n),
+          readCommitment: vi
+            .fn()
+            .mockResolvedValue({ poolId: 1n, creator: USER, creationPayloadHash: ZERO_HASH }),
+        }),
+        store: store(),
+      })
+    ).resolves.toMatchObject({ status: "identity-conflict" });
+    expect(hasRecordedSend(taken)).toBe(false);
+    expect(isDiscardableJob(taken)).toBe(true);
   });
 
   it("never publishes the words of a promise composed offline that the chain can no longer keep", async () => {
@@ -1519,6 +1836,87 @@ describe("commitment acts record their sends", () => {
     );
     expect(sender.sendContractCall).not.toHaveBeenCalled();
     expect(hasRecordedSend(claim)).toBe(false);
+  });
+
+  it("stops a claim whose signer is the promise's creator", async () => {
+    const claim = takeUp("claim-reverted");
+    const reverted = new ContractFunctionRevertedError({
+      abi: CommitmentPoolingModuleABI,
+      data: encodeErrorResult({ abi: CommitmentPoolingModuleABI, errorName: "SelfCounterparty" }),
+      functionName: "claimCommitment",
+    });
+    const sender = createMockTransactionSender({ authMode: "wallet" });
+
+    const refusal = await executeCommitmentQueueJob(claim.id, claim, 42161, sender, {
+      demoActive: () => false,
+      reads: { ...reads(), simulateSend: vi.fn().mockRejectedValue(reverted) },
+      store: store(),
+    }).catch((error: unknown) => error);
+
+    expect(refusal).toBeInstanceOf(ActRefusedByChain);
+    expect((refusal as Error).message).toBe(reverted.message);
+    expect((refusal as Error).cause).toBe(reverted);
+    expect(sender.sendContractCall).not.toHaveBeenCalled();
+  });
+
+  it("stops an ordinary take-up when the service offer requires booking", async () => {
+    const claim = takeUp("service-offer-claim");
+    const sender = createMockTransactionSender({ authMode: "wallet" });
+    const data = encodeErrorResult({
+      abi: serviceOffersABI as Abi,
+      errorName: "ServiceClaimPathRequired",
+      args: [1n],
+    });
+    const simulateContract = vi.fn(async (_config: Config, request: { abi: Abi }) => {
+      throw new ContractFunctionRevertedError({
+        abi: request.abi,
+        data,
+        functionName: "claimCommitment",
+      });
+    });
+    const { simulateSend } = createCommitmentChainReads({
+      chainId: 42161,
+      moduleAddress: MODULE,
+      config: {} as Config,
+      simulateContract: simulateContract as never,
+    });
+
+    await expect(
+      executeCommitmentQueueJob(claim.id, claim, 42161, sender, {
+        demoActive: () => false,
+        reads: { ...reads(), simulateSend },
+        store: store(),
+      })
+    ).rejects.toMatchObject({
+      name: "ActRefusedByChain",
+      cause: { data: { errorName: "ServiceClaimPathRequired" } },
+    });
+    expect(sender.sendContractCall).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    new ExecutionRevertedError(),
+    new ContractFunctionRevertedError({
+      abi: CommitmentPoolingModuleABI,
+      data: encodeErrorResult({
+        abi: CommitmentPoolingModuleABI,
+        errorName: "CommitmentNotInState",
+        args: [1n, 0],
+      }),
+      functionName: "claimCommitment",
+    }),
+  ])("keeps an opaque or state-dependent refusal retryable", async (reverted) => {
+    const claim = takeUp("claim-retryable");
+    const sender = createMockTransactionSender({ authMode: "wallet" });
+
+    await expect(
+      executeCommitmentQueueJob(claim.id, claim, 42161, sender, {
+        demoActive: () => false,
+        reads: { ...reads(), simulateSend: vi.fn().mockRejectedValue(reverted) },
+        store: store(),
+      })
+    ).rejects.toBe(reverted);
+    expect(sender.sendContractCall).not.toHaveBeenCalled();
   });
 });
 

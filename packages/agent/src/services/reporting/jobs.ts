@@ -20,6 +20,7 @@ export const JOB_KINDS = [
   "execute_delegated",
   "watch_owner_attempt",
   "watch_signing_link",
+  "remind_evidence",
   "review_list",
   "review_open",
   "review_authority",
@@ -27,6 +28,7 @@ export const JOB_KINDS = [
   "reconcile_grant",
   "purge_private_content",
   "retention_sweep",
+  "report_stuck_count",
 ] as const;
 
 export type JobKind = (typeof JOB_KINDS)[number];

@@ -9,14 +9,10 @@ generator: scripts/docs/generate.mjs
 generated_from:
   - .claude/skills/audit/README.md
   - .claude/skills/audit/SKILL.md
-  - .claude/skills/clean/README.md
-  - .claude/skills/clean/SKILL.md
   - .claude/skills/debug/README.md
   - .claude/skills/debug/SKILL.md
   - .claude/skills/design/README.md
   - .claude/skills/design/SKILL.md
-  - .claude/skills/doc-feedback/README.md
-  - .claude/skills/doc-feedback/SKILL.md
   - .claude/skills/module-seams-review/README.md
   - .claude/skills/module-seams-review/SKILL.md
   - .claude/skills/plan/README.md
@@ -25,28 +21,22 @@ generated_from:
   - .claude/skills/qa-session/SKILL.md
   - .claude/skills/qa-triage/README.md
   - .claude/skills/qa-triage/SKILL.md
-  - .claude/skills/research-agenda/README.md
-  - .claude/skills/research-agenda/SKILL.md
   - .claude/skills/research/README.md
   - .claude/skills/research/SKILL.md
-  - .claude/skills/resolve-pr-comments/README.md
-  - .claude/skills/resolve-pr-comments/SKILL.md
   - .claude/skills/review/README.md
   - .claude/skills/review/SKILL.md
   - .claude/skills/ship/README.md
   - .claude/skills/ship/SKILL.md
-source_digest: "sha256:7450972a9dcdf2b794a94822e53e65c8a501c031fd92b5c0e45662105f25d4cf"
+  - .claude/skills/verify-green-goods/README.md
+  - .claude/skills/verify-green-goods/SKILL.md
+source_digest: "sha256:468f9754b178d918ed1020161d8f786587d9403aa741350591742fc846c5b0b0"
 source_of_truth:
   - .claude/skills/audit/README.md
   - .claude/skills/audit/SKILL.md
-  - .claude/skills/clean/README.md
-  - .claude/skills/clean/SKILL.md
   - .claude/skills/debug/README.md
   - .claude/skills/debug/SKILL.md
   - .claude/skills/design/README.md
   - .claude/skills/design/SKILL.md
-  - .claude/skills/doc-feedback/README.md
-  - .claude/skills/doc-feedback/SKILL.md
   - .claude/skills/module-seams-review/README.md
   - .claude/skills/module-seams-review/SKILL.md
   - .claude/skills/plan/README.md
@@ -55,61 +45,46 @@ source_of_truth:
   - .claude/skills/qa-session/SKILL.md
   - .claude/skills/qa-triage/README.md
   - .claude/skills/qa-triage/SKILL.md
-  - .claude/skills/research-agenda/README.md
-  - .claude/skills/research-agenda/SKILL.md
   - .claude/skills/research/README.md
   - .claude/skills/research/SKILL.md
-  - .claude/skills/resolve-pr-comments/README.md
-  - .claude/skills/resolve-pr-comments/SKILL.md
   - .claude/skills/review/README.md
   - .claude/skills/review/SKILL.md
   - .claude/skills/ship/README.md
   - .claude/skills/ship/SKILL.md
+  - .claude/skills/verify-green-goods/README.md
+  - .claude/skills/verify-green-goods/SKILL.md
 ---
 
 <!-- GENERATED FILE: do not edit. Run `node scripts/docs/generate.mjs` or `node scripts/docs/generate.mjs --scope <scope>`. -->
 # Skills Catalog
 
-Skills are packaged workflows. A coding agent, or you driving one, runs a skill by name for a specific kind of task. The catalog below is the quick index; each skill's own section follows, projected from its folder, where the README and SKILL.md stay the source of truth. 14 skills are cataloged; the [task routing](/builders/agentic/task-routing) page says which one a kind of task should reach for.
+Skills are packaged workflows. A coding agent, or you driving one, runs a skill by name for a specific kind of task. The catalog below is the quick index; each skill's own section follows, projected from its folder, where the README and SKILL.md stay the source of truth. 11 skills are cataloged; the [task routing](/builders/agentic/task-routing) page says which one a kind of task should reach for.
 
 ## Catalog
 
 | Skill | Use it when | How to invoke |
 |---|---|---|
 | [audit](#audit) | When you want to know whether the repo is healthy, what has drifted, or whether a cleanup pass is worth running. | Type `/audit` (or `/audit drift` for the quick drift classifier). |
-| [clean](#clean) | After an audit, once you've agreed which cleanup work is worth doing across the codebase. | Type `/clean` after audit findings are accepted; `--dry-run` and `--scope` bound it. |
 | [debug](#debug) | Whenever something is broken: a bug report, an error or stack trace, a failing test or build, or an incident. | No command needed; describing the problem activates it. |
 | [design](#design) | Before you build a new view or component, during a UI polish pass, or when you're preparing prompts for an AI design tool. | Loads by context for design-direction questions and UI work. |
-| [doc-feedback](#doc-feedback) | When the team has finished reviewing a Google Doc and you have its .docx export. | Type `/doc-feedback` once the team has finished reviewing a doc. |
 | [module-seams-review](#module-seams-review) | For import-boundary or barrel migrations, testability reviews, or checking how modules depend on each other. It isn't meant for ordinary small diffs. | Describe a modules-and-seams review intent to activate it. |
 | [plan](#plan) | When work needs a plan before code: a new feature, an architecture improvement, or a change that spans several packages. | No slash command; planning intent ("plan this", "break down X") activates it. |
 | [qa-session](#qa-session) | While you walk the product live, with a partner, or from a recorded transcript, and want issues fixed as you find them. | Type `/qa-session` or announce a QA walk. |
 | [qa-triage](#qa-triage) | After a QA call, a Build Sync, or an Engineering Sync, or when a qa-session hands over findings it deferred. An agent closing an automated QA pass, with nobody there to confirm, runs it in unattended mode, which writes only the Linear session report and its fix slices. | Type `/qa-triage` after a QA call or handoff. |
 | [research](#research) | When a product, architecture, or implementation question needs evidence before anyone decides. | Describe the bounded question; research intent activates it. |
-| [research-agenda](#research-agenda) | At a Research cycle boundary (`review`), or whenever the Saturday research digest says accepted edits are waiting (`apply`). | Type `/research-agenda`, or `/research-agenda review` at a cycle boundary, or `/research-agenda candidates <name>` after the panel confirms a candidate track. |
-| [resolve-pr-comments](#resolve-pr-comments) | When a pull request has review threads or requested changes to work through. | Ask to address or resolve a PR's review comments. |
 | [review](#review) | Before merging, or any time you want to know whether a PR, branch, or set of changes is ready. | Type `/review [package\|PR\|path]`. |
-| [ship](#ship) | When your change is ready to commit, push, or open as a pull request. | Commit, push, or PR intent activates it. |
+| [ship](#ship) | Ask for a readiness check, a local commit, a push or a pull request, or to address the review comments on one. | Name the stage you want. A dry run only describes the checks. |
+| [verify-green-goods](#verify-green-goods) | To show a UI change or a feature working before review, or to check a flow without live services or a wallet. | Type `/verify-green-goods <feature>` or ask to verify a flow in the app. |
 
 ## audit {#audit}
 
-The repo-health check. Audit sweeps Green Goods for drift and decay: dead code, dependency health, stale guidance and plans, invariant drift, and concrete broken or brittle spots. It reads everything and changes nothing; accepted findings route to a fix pass, a cleanup run, or Linear.
+The repo-health check. Audit sweeps Green Goods for drift and decay: dead code, dependency health, stale guidance and plans, invariant drift, and concrete broken or brittle spots. It reads everything and changes nothing; accepted findings route to a fix pass or Linear.
 
 - **When to use it:** When you want to know whether the repo is healthy, what has drifted, or whether a cleanup pass is worth running.
-- **What you get:** Findings sorted by where they should go next: a quick fix, a cleanup run, or a Linear issue.
+- **What you get:** Findings sorted by where they should go next: a fix pass or a Linear issue.
 - **How to invoke:** Type `/audit` (or `/audit drift` for the quick drift classifier).
 
 [Skill folder](https://github.com/greenpill-dev-guild/green-goods/tree/develop/.claude/skills/audit)
-
-## clean {#clean}
-
-Scope-locked cleanup at scale. Clean runs eight focused assessment lanes over the codebase (deduplication, type consolidation, dead code, circular dependencies, type strengthening, defensive-code removal, legacy cleanup, and AI-slop removal) and only changes what a human locked into scope first.
-
-- **When to use it:** After an audit, once you've agreed which cleanup work is worth doing across the codebase.
-- **What you get:** Cleanup changes limited to the scope you locked, worked one assessment lane at a time.
-- **How to invoke:** Type `/clean` after audit findings are accepted; `--dry-run` and `--scope` bound it.
-
-[Skill folder](https://github.com/greenpill-dev-guild/green-goods/tree/develop/.claude/skills/clean)
 
 ## debug {#debug}
 
@@ -131,16 +106,6 @@ The keeper of the Warm Earth design language. Design holds the direction for sha
 
 [Skill folder](https://github.com/greenpill-dev-guild/green-goods/tree/develop/.claude/skills/design)
 
-## doc-feedback {#doc-feedback}
-
-Turns a reviewed Google Doc into tracked work. Point it at a .docx export carrying comments and tracked changes and it parses the feedback into a triage-able record, then walks each item to resolution with a scope-lock gate between phases.
-
-- **When to use it:** When the team has finished reviewing a Google Doc and you have its .docx export.
-- **What you get:** A markdown record of every comment and tracked change, then a guided pass that addresses each one.
-- **How to invoke:** Type `/doc-feedback` once the team has finished reviewing a doc.
-
-[Skill folder](https://github.com/greenpill-dev-guild/green-goods/tree/develop/.claude/skills/doc-feedback)
-
 ## module-seams-review {#module-seams-review}
 
 A deep, read-only review of module boundaries: public exports, dependency direction, composition roots, direct-test seams, and mock fidelity. Use it for import-boundary migrations and testability-architecture reviews, not for ordinary small diffs.
@@ -153,10 +118,10 @@ A deep, read-only review of module boundaries: public exports, dependency direct
 
 ## plan {#plan}
 
-Planning and execution for Green Goods. Plan creates structured implementation plans in `.plans` feature hubs, tracks lane state and proof, mirrors visibility to Linear, and coordinates agent teams when they are explicitly requested.
+Plan maps Green Goods work to requirements, lanes and proof. A planning question stays in chat. Save a Plan Hub or update Linear only with permission for that step.
 
 - **When to use it:** When work needs a plan before code: a new feature, an architecture improvement, or a change that spans several packages.
-- **What you get:** A plan hub in `.plans/` with the spec, lanes, and validation proof, mirrored to Linear so everyone can follow along.
+- **What you get:** A plan, progress check or closeout summary. Authorized hub updates follow the repository’s proof and archive rules.
 - **How to invoke:** No slash command; planning intent ("plan this", "break down X") activates it.
 
 [Skill folder](https://github.com/greenpill-dev-guild/green-goods/tree/develop/.claude/skills/plan)
@@ -191,26 +156,6 @@ Evidence-first answers before decisions. Research reconciles repository and prim
 
 [Skill folder](https://github.com/greenpill-dev-guild/green-goods/tree/develop/.claude/skills/research)
 
-## research-agenda {#research-agenda}
-
-Applies the research agenda edits ticked in the Linear document *Research agenda · pending edits*, runs the delegated review of the unticked ones at each Research cycle boundary, and promotes a confirmed candidate track into `docs/routines/research-agenda.md`. The weekly `research-synthesis` routine proposes; this skill is the hand that applies, so the agenda stays human-owned. The delegated review sends lines a person marked `· hold`, and lines an earlier review deferred, to the steward first; it then rejects edits whose anchor is gone or that only restate Linear state, accepts evidence appends, anchor identifier updates and answered questions by rule, and puts every change to a track's stage, horizon, order, questions or bars to the steward.
-
-- **When to use it:** At a Research cycle boundary (`review`), or whenever the Saturday research digest says accepted edits are waiting (`apply`).
-- **What you get:** The agenda file updated with exactly the accepted edits, the edition bumped once with a change-log line when anything new was applied (a retry that finds its edits already in place bumps nothing), and the document's lines moved to Applied or Rejected; a review also leaves a dated *Delegated review* section in the document. The commit stays yours; after a review the session makes the commit and the pull request when you ask, and the steward approves the diff.
-- **How to invoke:** Type `/research-agenda`, or `/research-agenda review` at a cycle boundary, or `/research-agenda candidates <name>` after the panel confirms a candidate track.
-
-[Skill folder](https://github.com/greenpill-dev-guild/green-goods/tree/develop/.claude/skills/research-agenda)
-
-## resolve-pr-comments {#resolve-pr-comments}
-
-Works a pull request's review feedback to done. It validates each unresolved thread, sweeps for related instances, fixes with targeted proof, and pushes through the gate. GitHub replies and thread resolution happen only with explicit authorization.
-
-- **When to use it:** When a pull request has review threads or requested changes to work through.
-- **What you get:** Proven fixes for every valid comment, pushed through the gate. It replies on GitHub or resolves threads only when you say so.
-- **How to invoke:** Ask to address or resolve a PR's review comments.
-
-[Skill folder](https://github.com/greenpill-dev-guild/green-goods/tree/develop/.claude/skills/resolve-pr-comments)
-
 ## review {#review}
 
 The full change review. Review hunts regressions, remaining gaps, and production quality in one pass over a PR, branch, or working copy, and returns severity-ordered findings with validation evidence and a verdict.
@@ -223,10 +168,20 @@ The full change review. Review hunts regressions, remaining gaps, and production
 
 ## ship {#ship}
 
-Publication without ceremony. Ship proves the changed behavior locally, runs the budgeted push gate, and lets GitHub CI own broad regression coverage; the complete local gate is reserved for releases and explicit full-local requests, while critical surfaces run the selector's mandatory override.
+Ship stops at the stage you request. A readiness check leaves your files and Git unchanged. A commit stays local. Ship publishes only when you ask it to push, open a pull request or update one.
 
-- **When to use it:** When your change is ready to commit, push, or open as a pull request.
-- **What you get:** Your change published with targeted local proof and a green push gate, with GitHub CI as the final check.
-- **How to invoke:** Commit, push, or PR intent activates it.
+- **When to use it:** Ask for a readiness check, a local commit, a push or a pull request, or to address the review comments on one.
+- **What you get:** The result and evidence for your requested stage. A push requires the push gate. Pull request readiness also requires green GitHub CI on the current head.
+- **How to invoke:** Name the stage you want. A dry run only describes the checks.
 
 [Skill folder](https://github.com/greenpill-dev-guild/green-goods/tree/develop/.claude/skills/ship)
+
+## verify-green-goods {#verify-green-goods}
+
+Proof that a feature works, gathered by driving the app the way a person does. It starts the Green Goods App or Hub in test mode on its own ports, signs in with a mock role, walks a mapped feature in Chromium with fixed fixture data, and keeps the screenshots and page snapshots after it shuts down.
+
+- **When to use it:** To show a UI change or a feature working before review, or to check a flow without live services or a wallet.
+- **What you get:** A transcript, page snapshots and screenshots at phone and desktop width, labeled as mock-auth localhost proof.
+- **How to invoke:** Type `/verify-green-goods <feature>` or ask to verify a flow in the app.
+
+[Skill folder](https://github.com/greenpill-dev-guild/green-goods/tree/develop/.claude/skills/verify-green-goods)

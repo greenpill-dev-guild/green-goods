@@ -25,6 +25,7 @@ const VALIDATION_RECEIPT_DEBT_PATH = join(
   REPO_ROOT,
   "scripts/data/plan-hub-validation-receipt-debt.json",
 );
+const EVAL_EVIDENCE_DEBT_PATH = join(REPO_ROOT, "scripts/data/plan-hub-eval-evidence-debt.json");
 const STAGES = ["ideas", "backlog", "active"];
 const MOVE_STAGES = [...STAGES, "archive"];
 const VALIDATION_STAGES = [...STAGES, "archive"];
@@ -1682,30 +1683,37 @@ function hasText(value) {
   return typeof value === "string" && value.trim().length > 0;
 }
 
-let cachedValidationReceiptDebt;
-const matchedValidationReceiptDebt = new Set();
-const acceptedValidationReceiptDebt = new Map();
+// A lane debt baseline records known proof gaps on lanes that already claim a terminal status.
+// Entries are exact (feature and lane), owner-bound and expiry-bound, and validate() rejects an
+// entry no gap matches, so a baseline can only shrink. Each proof rule owns one baseline.
+function createLaneDebtBaseline(path, label) {
+  return { path, label, state: null, matched: new Set(), accepted: new Map() };
+}
 
-function validationReceiptDebtKey(feature, lane) {
+const VALIDATION_RECEIPT_DEBT = createLaneDebtBaseline(VALIDATION_RECEIPT_DEBT_PATH, "Validation Receipt");
+const EVAL_EVIDENCE_DEBT = createLaneDebtBaseline(EVAL_EVIDENCE_DEBT_PATH, "eval evidence");
+const LANE_DEBT_BASELINES = [VALIDATION_RECEIPT_DEBT, EVAL_EVIDENCE_DEBT];
+
+function laneDebtKey(feature, lane) {
   return `${feature}/${lane}`;
 }
 
-function loadValidationReceiptDebt() {
-  if (cachedValidationReceiptDebt) {
-    return cachedValidationReceiptDebt;
+function loadLaneDebt(baseline) {
+  if (baseline.state) {
+    return baseline.state;
   }
 
   const state = { entries: new Map(), errors: [] };
-  cachedValidationReceiptDebt = state;
+  baseline.state = state;
 
-  if (!existsSync(VALIDATION_RECEIPT_DEBT_PATH)) {
-    state.errors.push("missing Validation Receipt debt baseline");
+  if (!existsSync(baseline.path)) {
+    state.errors.push(`missing ${baseline.label} debt baseline`);
     return state;
   }
 
   let document;
   try {
-    document = JSON.parse(readFileSync(VALIDATION_RECEIPT_DEBT_PATH, "utf8"));
+    document = JSON.parse(readFileSync(baseline.path, "utf8"));
   } catch (error) {
     state.errors.push(`invalid JSON: ${error.message}`);
     return state;
@@ -1772,7 +1780,7 @@ function loadValidationReceiptDebt() {
       continue;
     }
 
-    const key = validationReceiptDebtKey(entry.feature, entry.lane);
+    const key = laneDebtKey(entry.feature, entry.lane);
     if (seenKeys.has(key)) {
       state.errors.push(`${entryPrefix} duplicates ${key}`);
       state.entries.delete(key);
@@ -1789,38 +1797,68 @@ function loadValidationReceiptDebt() {
   return state;
 }
 
-function resetValidationReceiptDebtObservations() {
-  matchedValidationReceiptDebt.clear();
-  acceptedValidationReceiptDebt.clear();
+function resetLaneDebtObservations() {
+  for (const baseline of LANE_DEBT_BASELINES) {
+    baseline.matched.clear();
+    baseline.accepted.clear();
+  }
 }
 
-function applyValidationReceiptDebt(status, laneName, lane, receiptErrors, errors) {
-  if (receiptErrors.length === 0) {
+function applyLaneDebt(baseline, status, laneName, lane, gapErrors, errors) {
+  if (gapErrors.length === 0) {
     return;
   }
 
-  const key = validationReceiptDebtKey(status.feature.slug, laneName);
-  const entry = loadValidationReceiptDebt().entries.get(key);
+  const key = laneDebtKey(status.feature.slug, laneName);
+  const entry = loadLaneDebt(baseline).entries.get(key);
   if (!entry) {
-    errors.push(...receiptErrors);
+    errors.push(...gapErrors);
     return;
   }
 
-  matchedValidationReceiptDebt.add(key);
+  baseline.matched.add(key);
   if (entry.owner !== lane.owner) {
     errors.push(
-      `lane "${laneName}" Validation Receipt debt baseline owner "${entry.owner}" does not match lane owner "${lane.owner}"`,
+      `lane "${laneName}" ${baseline.label} debt baseline owner "${entry.owner}" does not match lane owner "${lane.owner}"`,
     );
     return;
   }
   if (Date.parse(entry.expires_at) <= Date.now()) {
     errors.push(
-      `lane "${laneName}" Validation Receipt debt baseline expired at ${entry.expires_at}; complete its burn-down before making another terminal claim`,
+      `lane "${laneName}" ${baseline.label} debt baseline expired at ${entry.expires_at}; complete its burn-down before making another terminal claim`,
     );
     return;
   }
 
-  acceptedValidationReceiptDebt.set(key, entry);
+  baseline.accepted.set(key, entry);
+}
+
+// Checks that need every hub observed first: expired entries and entries no gap matched.
+// Prints the accepted debt and returns the failures.
+function laneDebtFailures(baseline) {
+  const failures = [];
+  for (const [key, entry] of loadLaneDebt(baseline).entries) {
+    if (Date.parse(entry.expires_at) <= Date.now()) {
+      failures.push(`${baseline.path}: ${baseline.label} debt baseline entry ${key} expired at ${entry.expires_at}`);
+      continue;
+    }
+    if (!baseline.matched.has(key)) {
+      failures.push(
+        `${baseline.path}: stale ${baseline.label} debt baseline entry ${key}; remove it because the lane is compliant, nonterminal, or no longer exists`,
+      );
+    }
+  }
+
+  if (baseline.accepted.size > 0) {
+    console.log(
+      `${baseline.label} debt (${baseline.accepted.size} temporarily baselined lane gap${baseline.accepted.size === 1 ? "" : "s"}):`,
+    );
+    for (const [key, entry] of [...baseline.accepted].sort(([left], [right]) => left.localeCompare(right))) {
+      console.log(`- ${key} | owner=${entry.owner} | expires=${entry.expires_at} | burn-down=${entry.burn_down}`);
+    }
+  }
+
+  return failures;
 }
 
 function proofHasCommandAndEvidence(proof) {
@@ -1853,12 +1891,39 @@ function laneRequiresValidationReceipt(status, laneName, lane) {
 }
 
 function validationReceiptSection(markdown) {
-  const lines = markdown.split(/\r?\n/);
-  const start = lines.findIndex((line) => /^##\s+Validation Receipt\s*$/.test(line));
+  return markdownSection(markdown, /^##\s+Validation Receipt\s*$/);
+}
+
+// The body of the first level-2 section whose heading matches, up to the next level-1 or
+// level-2 heading.
+function markdownSection(markdown, headingPattern) {
+  const lines = markdownLines(markdown);
+  const start = lines.findIndex(({ text, fenced }) => !fenced && headingPattern.test(text));
   if (start < 0) return "";
-  const endOffset = lines.slice(start + 1).findIndex((line) => /^#{1,2}\s+/.test(line));
+  const endOffset = lines.slice(start + 1).findIndex(({ text, fenced }) => !fenced && /^#{1,2}\s+/.test(text));
   const end = endOffset < 0 ? lines.length : start + 1 + endOffset;
-  return lines.slice(start + 1, end).join("\n");
+  return lines
+    .slice(start + 1, end)
+    .map(({ text }) => text)
+    .join("\n");
+}
+
+// Splits Markdown into lines and marks those inside a fenced code block (the fence lines
+// included), so a "# comment" in a shell block is not read as a heading or a table row.
+function markdownLines(markdown) {
+  let fence = null;
+  return markdown.split(/\r?\n/).map((text) => {
+    const marker = text.match(/^\s{0,3}(`{3,}|~{3,})/)?.[1];
+    if (fence) {
+      if (marker && marker[0] === fence[0] && marker.length >= fence.length) fence = null;
+      return { text, fenced: true };
+    }
+    if (marker) {
+      fence = marker;
+      return { text, fenced: true };
+    }
+    return { text, fenced: false };
+  });
 }
 
 const VALIDATION_RECEIPT_FIELDS = new Map([
@@ -1898,7 +1963,7 @@ function parseValidationReceipt(section) {
 function isReceiptPlaceholder(value) {
   if (!hasText(value)) return true;
   const normalized = value.replaceAll("`", "").trim();
-  return /^(?:pending|todo|tbd|unknown|<[^>]+>)$/i.test(normalized);
+  return normalized.length === 0 || /^(?:pending|todo|tbd|unknown|<[^>]+>)$/i.test(normalized);
 }
 
 function isNotApplicable(value) {
@@ -1924,7 +1989,8 @@ function validateValidationReceipt(status, featureDirPath, laneName, lane, error
 
   const prefix = `lane "${laneName}" Validation Receipt`;
   const receiptErrors = [];
-  const finish = () => applyValidationReceiptDebt(status, laneName, lane, receiptErrors, errors);
+  const finish = () =>
+    applyLaneDebt(VALIDATION_RECEIPT_DEBT, status, laneName, lane, receiptErrors, errors);
   if (!hasText(lane.handoff)) {
     receiptErrors.push(`${prefix} requires a handoff path`);
     finish();
@@ -2027,6 +2093,83 @@ function validateValidationReceipt(status, featureDirPath, laneName, lane, error
   }
 
   finish();
+}
+
+// A table row has at least one unescaped pipe; the outer pipes are optional in Markdown.
+function markdownTableCells(line) {
+  const trimmed = line.trim();
+  if (!/(?<!\\)\|/.test(trimmed)) return null;
+  return trimmed
+    .replace(/^\|/, "")
+    .replace(/(?<!\\)\|$/, "")
+    .split(/(?<!\\)\|/)
+    .map((cell) => cell.trim());
+}
+
+// Rows of every table under "## Acceptance Checks" whose header names ID, Owner and Evidence
+// columns, outside fenced code blocks. Owner cells name the lanes that prove the check, by
+// canonical name or alias.
+function parseAcceptanceChecks(markdown) {
+  const checks = [];
+  let columns = null;
+  for (const { text, fenced } of markdownLines(markdownSection(markdown, /^##\s+Acceptance Checks\s*$/i))) {
+    const cells = fenced ? null : markdownTableCells(text);
+    if (!cells) {
+      columns = null;
+      continue;
+    }
+    if (!columns) {
+      const headers = cells.map((cell) => cell.replaceAll("`", "").toLowerCase());
+      const [id, owner, evidence] = ["id", "owner", "evidence"].map((name) => headers.indexOf(name));
+      if (id >= 0 && owner >= 0 && evidence >= 0) columns = { id, owner, evidence };
+      continue;
+    }
+    if (cells.every((cell) => /^:?-+:?$/.test(cell))) continue;
+
+    const lanes = (cells[columns.owner] ?? "")
+      .replaceAll("`", "")
+      .split(/[\s,/]+/)
+      .map((name) => LANE_ALIASES[name])
+      .filter(Boolean);
+    checks.push({
+      id: (cells[columns.id] ?? "").replaceAll("`", "").trim() || `row ${checks.length + 1}`,
+      lanes,
+      evidence: cells[columns.evidence] ?? "",
+    });
+  }
+  return checks;
+}
+
+// An active hub that claims a lane passed or completed must show that lane's acceptance-check
+// evidence in its eval plan. Lanes still in progress may leave evidence empty.
+function validateEvalEvidence(status, featureDirPath, stage, laneName, lane, errors) {
+  if (stage !== "active" || !PROOF_TERMINAL_STATUSES.has(lane.status)) {
+    return;
+  }
+  const evalLink = status.links?.eval;
+  if (!hasText(evalLink) || !existsSync(join(featureDirPath, evalLink))) {
+    return; // the required-links check reports a missing eval plan
+  }
+
+  const prefix = `lane "${laneName}" is ${lane.status} but ${evalLink}`;
+  const gaps = [];
+  const owned = parseAcceptanceChecks(readFileSync(join(featureDirPath, evalLink), "utf8")).filter((check) =>
+    check.lanes.includes(laneName),
+  );
+  if (owned.length === 0) {
+    gaps.push(
+      `${prefix} has no acceptance check owned by \`${laneName}\` (an ID, Owner, Evidence table under ## Acceptance Checks)`,
+    );
+  } else {
+    const unproven = owned.filter((check) => isReceiptPlaceholder(check.evidence)).map((check) => check.id);
+    if (unproven.length > 0) {
+      gaps.push(
+        `${prefix} records no evidence for acceptance check${unproven.length === 1 ? "" : "s"} ${unproven.join(", ")}`,
+      );
+    }
+  }
+
+  applyLaneDebt(EVAL_EVIDENCE_DEBT, status, laneName, lane, gaps, errors);
 }
 
 function validateRequiredTdd(laneName, lane, errors) {
@@ -2330,6 +2473,7 @@ function validateFeatureStatus(status, featureDirPath, stage, knownSlugs = forma
 
       validateLaneTdd(status, laneName, lane, stage, errors);
       validateValidationReceipt(status, featureDirPath, laneName, lane, errors);
+      validateEvalEvidence(status, featureDirPath, stage, laneName, lane, errors);
     }
   }
 
@@ -2447,6 +2591,13 @@ function moveFeature(flags, archiveLockHeld = false) {
 
   if (toStage === "archive") {
     const errors = validateFeatureStatus(compactArchiveStatus(structuredClone(status)), found.dir, toStage);
+    // Archiving deletes the hub, so validate never sees it again: hold an active hub's terminal
+    // lanes to the eval evidence rule before it closes.
+    if (found.stage === "active") {
+      for (const [laneName, lane] of Object.entries(status.lanes)) {
+        validateEvalEvidence(status, found.dir, found.stage, laneName, lane, errors);
+      }
+    }
     if (errors.length > 0) {
       fail(errors.join("\n"));
     }
@@ -2933,10 +3084,11 @@ function checkBranch(flags) {
 function validate() {
   const failures = [];
   let checked = 0;
-  resetValidationReceiptDebtObservations();
-  const receiptDebt = loadValidationReceiptDebt();
-  for (const error of receiptDebt.errors) {
-    failures.push(`${VALIDATION_RECEIPT_DEBT_PATH}: ${error}`);
+  resetLaneDebtObservations();
+  for (const baseline of LANE_DEBT_BASELINES) {
+    for (const error of loadLaneDebt(baseline).errors) {
+      failures.push(`${baseline.path}: ${error}`);
+    }
   }
   validatePlanRootStructure(failures);
   for (const stage of VALIDATION_STAGES) {
@@ -2955,27 +3107,8 @@ function validate() {
     }
   }
 
-  for (const [key, entry] of receiptDebt.entries) {
-    if (Date.parse(entry.expires_at) <= Date.now()) {
-      failures.push(
-        `${VALIDATION_RECEIPT_DEBT_PATH}: Validation Receipt debt baseline entry ${key} expired at ${entry.expires_at}`,
-      );
-      continue;
-    }
-    if (!matchedValidationReceiptDebt.has(key)) {
-      failures.push(
-        `${VALIDATION_RECEIPT_DEBT_PATH}: stale Validation Receipt debt baseline entry ${key}; remove it because the lane is compliant, nonterminal, or no longer exists`,
-      );
-    }
-  }
-
-  if (acceptedValidationReceiptDebt.size > 0) {
-    console.log(
-      `Validation Receipt debt (${acceptedValidationReceiptDebt.size} temporarily baselined lane gap${acceptedValidationReceiptDebt.size === 1 ? "" : "s"}):`,
-    );
-    for (const [key, entry] of [...acceptedValidationReceiptDebt].sort(([left], [right]) => left.localeCompare(right))) {
-      console.log(`- ${key} | owner=${entry.owner} | expires=${entry.expires_at} | burn-down=${entry.burn_down}`);
-    }
+  for (const baseline of LANE_DEBT_BASELINES) {
+    failures.push(...laneDebtFailures(baseline));
   }
 
   if (failures.length > 0) {

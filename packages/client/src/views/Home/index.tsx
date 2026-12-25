@@ -8,7 +8,7 @@ import { usePrimaryAddress } from "@green-goods/shared/hooks/auth/usePrimaryAddr
 import { useGardens } from "@green-goods/shared/hooks/blockchain/useBaseLists";
 import { useDashboardNavigation } from "@green-goods/shared/hooks/client-ui/useDashboardNavigation";
 import { useActiveGarden } from "@green-goods/shared/hooks/garden/useActiveGarden";
-import { useAwaitingJoinRequests } from "@green-goods/shared/hooks/garden/useGardenJoinRequests";
+import { useAwaitingJoinRequests } from "@green-goods/shared/hooks/garden/useAwaitingJoinRequests";
 import { useExitPresence } from "@green-goods/shared/hooks/utils/useExitPresence";
 import { useTimeout } from "@green-goods/shared/hooks/utils/useTimeout";
 import { useUIStore } from "@green-goods/shared/stores/useUIStore";
@@ -295,18 +295,18 @@ const Home: React.FC = () => {
 
   // The toast reads the arrival as it shows: a garden switch during its delay moves where the
   // uploads are listed, and uploads sent meanwhile leave nothing to say.
-  const latestArrival = useRef(arrival);
+  const latestArrival = useRef(arrivalToastSpec(arrival, status === "none"));
   useEffect(() => {
-    latestArrival.current = arrival;
-  }, [arrival]);
+    latestArrival.current = arrivalToastSpec(arrival, status === "none");
+  }, [arrival, status]);
 
   // Once per tab and account, only on the Home the session opened on. An unresolved queue
   // waits; a failed garden read can still announce uploads without inventing a destination.
   useEffect(() => {
-    if (!isAuthenticated || hasShownArrivalRef.current) return;
-    if (!isHomeRoute) return;
+    if (!isAuthenticated || !isHomeRoute || hasShownArrivalRef.current) return;
     if (!normalizedAddress || arrival.kind === "pending") return;
 
+    if (arrival.kind === "none" && status === "loading") return;
     if (hasArrivalPassed(normalizedAddress)) {
       hasShownArrivalRef.current = true;
       return;
@@ -315,12 +315,11 @@ const Home: React.FC = () => {
     // Mark it passed BEFORE scheduling so re-renders / remounts this session don't re-fire.
     markArrivalPassed(normalizedAddress);
     hasShownArrivalRef.current = true;
-    if (arrival.kind === "none") return;
+    if (!latestArrival.current) return;
 
     scheduleArrival(() => {
-      const shown = latestArrival.current;
-      if (shown.kind !== "queue") return;
-      const spec = arrivalToastSpec(shown.orientation);
+      const spec = latestArrival.current;
+      if (!spec) return;
       const action = spec.action;
       toastService.info({
         title: intl.formatMessage({ id: spec.titleId }),
@@ -339,6 +338,7 @@ const Home: React.FC = () => {
     }, 700);
   }, [
     arrival.kind,
+    status,
     intl,
     isAuthenticated,
     isHomeRoute,
@@ -349,7 +349,7 @@ const Home: React.FC = () => {
 
   // The header's lead: the chip once a garden is entered, which opens the switcher. Before that
   // there is no chip to cut a name off (DL-155): a member choosing reads the page's title, and
-  // a member of no garden reads the state block, so Home's title stays for assistive tech.
+  // a member of no garden sees the directory, so Home's title stays for assistive tech.
   let lead: ReactNode;
   if (status === "choose") {
     lead = (

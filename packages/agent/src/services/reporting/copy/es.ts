@@ -28,21 +28,21 @@ export const ES_REPORTING_COPY: Record<ReportingCopyKey, string> = {
   "report.fieldLead": "¿{title}?",
   "report.fieldLeadHint": "{title}: {hint}.",
   "consent.notice":
-    "¡Hola! Soy el asistente de reportes de Green Goods. Para ayudarte a reportar el trabajo del jardín, guardo y leo los mensajes y archivos que envías aquí{processors}. Nada se hace público hasta que confirmes un reporte.\n\nAl aceptar, aceptas las reglas para compartir, versión {version}: https://www.greengoods.app/terms. Comparte solo material propio o que tengas permiso para publicar, con permiso de cada adulto identificable. No envíes menores identificables, información personal sensible, abuso, odio, amenazas, contenido sexual o ilegal, fraude ni spam. Los reportes confirmados se publican en Arbitrum e IPFS; las copias independientes pueden permanecer para siempre.\n\nEnvía STOP en cualquier momento para detenerme, DELETE para borrar tus datos no publicados o HELP para soporte ({support}).\n\n¿Estás de acuerdo?",
+    "¡Hola! Soy el asistente de reportes de Green Goods. Para ayudarte a reportar el trabajo del jardín, guardo y leo los mensajes y archivos que envías aquí{processors}. Nada se hace público hasta que confirmes un reporte. Lo que envíes antes de responder queda guardado sin leer: lo borro de inmediato si dices que no, y a las {hours} horas si no respondes.\n\nAl aceptar, aceptas las reglas para compartir, versión {version}: https://www.greengoods.app/terms. Comparte solo material propio o que tengas permiso para publicar, con permiso de cada adulto identificable. No envíes menores identificables, información personal sensible, abuso, odio, amenazas, contenido sexual o ilegal, fraude ni spam. Los reportes confirmados se publican en Arbitrum e IPFS; las copias independientes pueden permanecer para siempre.\n\nEnvía STOP en cualquier momento para detenerme, DELETE para borrar tus datos no publicados o HELP para soporte ({support}).\n\n¿Estás de acuerdo?",
   "consent.processors": " y puedo usar IA para entenderlos",
   "consent.agree": "Acepto",
   "consent.decline": "No, gracias",
   "consent.declined":
     "De acuerdo. No procesaré tus mensajes y eliminé lo que enviaste. Escribe a {support} si cambias de opinión.",
+  "consent.grantedPlain": "¡Gracias!",
   "consent.granted": "¡Gracias! Cuéntame el trabajo que hiciste. Puedes enviar texto y fotos.",
   "consent.stopped":
     "Detuviste el asistente. No leeré mensajes nuevos hasta que envíes START. Los reportes publicados siguen siendo públicos; los borradores sin publicar se están eliminando. Soporte: {support}",
   "consent.deleted":
     "Se están eliminando tus borradores y archivos sin publicar. Los reportes publicados siguen públicos en la cadena e IPFS y no se pueden borrar. Soporte: {support}",
-  help: "Reportes de Green Goods:\n• Describe tu trabajo y envía fotos para iniciar un reporte.\n• NEW inicia un reporte nuevo, STATUS muestra dónde vas, CANCEL cancela el reporte actual.\n• GARDEN cambia el jardín de tu reporte, y JOIN muestra cómo unirte a otro jardín.\n• Responsables: envíen REVIEW para ver trabajos pendientes de revisión.\n• CONNECT, o la dirección de tu cuenta sola, vincula tu cuenta de Green Goods: abre el enlace de verificación que te envío y envía aquí solo el código de seis dígitos. RECOVER vuelve a conectar una cuenta si pierdes acceso al chat.\n• ACCOUNT muestra qué cuenta usa este chat, DISCONNECT la desvincula y SWITCH vincula otra.\n• LANGUAGE te deja elegir inglés, español o portugués.\n• STOP detiene el procesamiento, DELETE borra los datos no publicados.{menu}\nSoporte: {support}",
-  "menu.commands": "\n• Toca Menú, junto a donde escribes, para ver estos comandos.",
-  "menu.account":
-    " Los comandos de cuenta también están en el Menú: /account, /connect, /switch y /disconnect.",
+  help: "Reportes de Green Goods:\n• Describe tu trabajo y envía fotos para iniciar un reporte.\n• NEW inicia un reporte nuevo, STATUS muestra dónde vas, CANCEL cancela el reporte actual.\n• GARDEN cambia el jardín de tu reporte, y JOIN muestra cómo unirte a otro jardín.\n• Responsables: envíen REVIEW para ver trabajos pendientes de revisión.\n• CONNECT, o la dirección de tu cuenta sola, vincula tu cuenta de Green Goods: abre el enlace de verificación que te envío y envía aquí solo el código de seis dígitos. RECOVER vuelve a conectar una cuenta si pierdes acceso al chat.\n• ACCOUNT muestra qué cuenta usa este chat, DISCONNECT la desvincula y SWITCH vincula otra.\n• LANGUAGE te deja elegir inglés, español o portugués.\n• STOP detiene el procesamiento y START lo reanuda. DELETE borra los datos no publicados.{menu}\nSoporte: {support}",
+  "menu.commands": "\n• Toca Menú, junto a donde escribes, para ver los comandos principales.",
+  "menu.account": " Para ver más tarde la cuenta de este chat, toca /account en el Menú.",
   "language.ask": "¿En qué idioma quieres que te escriba?{how}",
   "language.askWords": " Envía LANG EN (English), LANG ES (Español) o LANG PT (Português).",
   "language.en": "English",
@@ -56,8 +56,9 @@ export const ES_REPORTING_COPY: Record<ReportingCopyKey, string> = {
     "Todavía estoy agregando tus archivos. Te mostraré el resumen en cuanto estén listos.",
   "media.fileRead": "Leí tu archivo y agregué a tu reporte lo que pude.",
   "media.fileKept": "Guardé tu archivo en privado. Te preguntaré los detalles.",
+  "media.photoRepeated": "Esa foto ya está en tu reporte.",
   "media.tooLarge":
-    "Ese archivo pesa más de 10 MB, así que no puedo usarlo. Tu reporte está guardado.",
+    "Ese archivo pesa más de 10 MB, así que no puedo usarlo. Tu reporte está guardado; envía un archivo más pequeño.",
   "media.unsupported":
     "No puedo usar ese tipo de archivo. Tu reporte está guardado; envía fotos (JPEG, PNG o WebP), un PDF, un archivo de Word o Excel, un CSV, o escribe los detalles.",
   "media.unreadable":
@@ -83,6 +84,8 @@ export const ES_REPORTING_COPY: Record<ReportingCopyKey, string> = {
   "media.documentsOff":
     "Guardé tu archivo en privado, pero la lectura de documentos está desactivada por ahora. Escribe los datos clave o envía fotos.",
   "media.fetchFailed": "No pude descargar tu archivo. Por favor, envíalo de nuevo.",
+  "media.failed":
+    "Algo salió mal mientras agregaba tu archivo. Tu reporte está guardado; por favor, envía el archivo de nuevo.",
   "media.late": "Ese archivo llegó después de que confirmaste tu reporte, así que no se agregó.",
   "media.hiddenExcluded":
     "Algunas hojas, filas o columnas de tu hoja de cálculo estaban ocultas, así que las dejé fuera.",
@@ -121,6 +124,31 @@ export const ES_REPORTING_COPY: Record<ReportingCopyKey, string> = {
     "Entendido: {action} en {garden}. Una pregunta rápida y luego un resumen para revisar.",
   "report.actionAdoptedMany":
     "Entendido: {action} en {garden}. {count} preguntas rápidas y luego un resumen para revisar.",
+  "question.milestoneType": "¿Qué instalaste o terminaste?",
+  "question.milestoneSolar": "¿Qué potencia solar instalaste, en kW? Por ejemplo, 5 kW.",
+  "question.milestoneBattery":
+    "¿Cuánta capacidad de batería añadiste, en kWh? Por ejemplo, 10 kWh.",
+  "question.milestoneInternet":
+    "¿Qué velocidad tiene ahora la conexión, en Mbps? Por ejemplo, 50 Mbps.",
+  "question.milestoneRetrofit": "¿Cuántas rehabilitaciones terminaste?",
+  "question.milestoneCommissioning": "¿Cuántos sistemas probaste y entregaste?",
+  "question.seedlingsPlanted": "¿Cuántas plántulas plantaste?",
+  "question.seedlingsAndSpecies": "¿Cuántas plántulas plantaste, y de qué especies?",
+  "question.participants": "¿Cuántas personas participaron?",
+  "question.speciesTags": "¿Qué especies plantaste?",
+  "report.descriptionStale":
+    "\nTu descripción todavía dice {was}. Envía EDIT para cambiar el texto.",
+  "suggest.last": "¿Igual que la última vez: {action} en {garden}?",
+  "suggest.lastGarden": "¿El mismo jardín que la última vez: {garden}?",
+  "suggest.lastAction": "¿La misma actividad que la última vez: {action}?",
+  "suggest.use": "Sí",
+  "suggest.change": "Otra cosa",
+  "suggest.never": "No sugerir más",
+  "suggest.off": "De acuerdo, no lo sugeriré más.",
+  "report.accepted": "Tengo:{facts}",
+  "report.factNew": "\n• {title}: {now}",
+  "report.factChanged": "\n• {title}: {now} (antes: {was})",
+  "report.factTime": "Tiempo dedicado",
   "report.askAction": "¿Qué actividad de {garden} describe mejor tu trabajo?",
   "report.moreChoices": "Más opciones",
   "report.noActions":
@@ -134,6 +162,7 @@ export const ES_REPORTING_COPY: Record<ReportingCopyKey, string> = {
   "report.askChoice": "{title}",
   "report.askMulti": "{title} Puedes elegir más de una, por ejemplo: 1, 3.",
   "report.askText": "{title}",
+  "report.askExactCount": "¿Cuál fue la cantidad exacta?",
   "report.askTime": "¿Cuánto tiempo dedicaste a este trabajo? Por ejemplo: 2 horas o 45 minutos.",
   "report.askTimeUnit": "¿Fueron {value} horas o {value} minutos?",
   "report.hours": "Horas",
@@ -143,6 +172,11 @@ export const ES_REPORTING_COPY: Record<ReportingCopyKey, string> = {
   "report.askEvidence": "Envía {count} foto(s) del trabajo.",
   "report.evidenceLimit":
     "Esta actividad acepta hasta {maximum} fotos, así que no agregué la última.",
+  "report.evidenceWaiting":
+    "Todavía espero {count} foto(s) del trabajo. {how} Guardaré tu reporte durante {days} días después de tu última respuesta.",
+  "report.sendPhotos": "Puedes enviar fotos en este chat.",
+  "report.sendPhotosTelegram":
+    "Puedes enviar fotos en este chat desde tu teléfono o desde Telegram Desktop.",
   "report.photosKept":
     "Esta actividad acepta hasta {maximum} fotos, así que tu reporte conserva las primeras {maximum} que enviaste.",
   "report.photoAdded": "Foto recibida ({have} hasta ahora).",
@@ -156,6 +190,8 @@ export const ES_REPORTING_COPY: Record<ReportingCopyKey, string> = {
   "report.invalid.ambiguous_number":
     "¿Es un número entero o decimal? Escríbelo sin separador de miles, por ejemplo 1200 o 1,2.",
   "report.invalid.negative": "Responde con un número igual o mayor que cero.",
+  "report.invalid.whole_number":
+    "Responde con un número entero igual o mayor que uno, por ejemplo 2.",
   "report.invalid.unit_mismatch":
     "Esto se cuenta en {unit}, pero escribiste {stated}. ¿Puedes darlo en {unit}?",
   "report.invalid.unit_required": "Incluye la unidad, por ejemplo 2 horas o 30 minutos.",
@@ -209,7 +245,14 @@ export const ES_REPORTING_COPY: Record<ReportingCopyKey, string> = {
   "link.pairHint": "Cuando la página muestre un código, envía aquí solo los seis dígitos.",
   "link.otherAccountHint":
     "La página se abre con la cuenta que tu navegador usó por última vez. Para vincular otra, toca «Usa otra cuenta» allí.",
-  "link.paired": "Tu cuenta {account} ya está vinculada.{gardens}",
+  "link.paired": "Tu cuenta {account} ya está vinculada.{gardens}{next}",
+  "link.nextReport":
+    "\nAhora cuéntame en tus palabras qué trabajo hiciste y envía fotos si tienes.",
+  "link.nextReview": " Para ver los trabajos pendientes de revisión, envía REVIEW.",
+  "link.nextJoin":
+    "\nAún no la veo en ningún jardín. Para reportar, únete al Jardín Comunitario aquí abajo, o pide a un responsable de tu jardín que agregue esta cuenta. Un jardín al que acabas de unirte puede tardar unos minutos en aparecer aquí.",
+  "link.nextJoinSteward":
+    "\nAún no la veo en ningún jardín. Para reportar, pide a un responsable de tu jardín que agregue esta cuenta. Puede tardar unos minutos en aparecer aquí después de que lo haga.",
   "link.gardens": "\nTus jardines: {gardens}.",
   "link.gardensMore": "{gardens} y {count} más",
   "link.gardensUnknown": "\nNo puedo cargar tus jardines en este momento.",
@@ -246,6 +289,8 @@ export const ES_REPORTING_COPY: Record<ReportingCopyKey, string> = {
   "publish.signLabel": "Revisar y publicar",
   "publish.grantOffer":
     "Tu cuenta con passkey puede permitir que Green Goods publique tus próximos reportes en {garden} después de que confirmes cada uno aquí: hasta {count} reportes en 24 horas, solo reportes, revocable cuando quieras. O publica solo este reporte.",
+  "publish.grantLater":
+    "La próxima vez, tu cuenta con passkey puede permitir que Green Goods publique tus reportes en {garden} después de que confirmes cada uno aquí: hasta {count} reportes en 24 horas, solo reportes, revocable cuando quieras. Te lo preguntaré con tu próximo reporte.",
   "publish.allowReporting": "Permitir reportes en el chat",
   "publish.thisReportOnly": "Publicar solo este reporte",
   "publish.roleMissing":
@@ -264,6 +309,8 @@ export const ES_REPORTING_COPY: Record<ReportingCopyKey, string> = {
   "publish.linkExpired":
     "Tu enlace para publicar caducó antes de que se enviara nada, así que no se publicó nada. Tu reporte está guardado; responde RETRY para recibir un enlace nuevo.",
   "publish.stillConfirming": "{stillConfirming} Te escribiré cuando tu reporte esté publicado.",
+  "publish.safeSigners":
+    "{safeSigners}. {safeSignersDetail} Te escribiré cuando tu reporte esté publicado.",
   "publish.publishedChecking":
     "Tu reporte está publicado. El equipo de Green Goods está revisando su registro, así que todavía no puedo enviarte el enlace. No necesitas firmar ni enviar nada otra vez.",
   "publish.attestationUnread":
@@ -288,7 +335,8 @@ export const ES_REPORTING_COPY: Record<ReportingCopyKey, string> = {
   "review.none": "No hay trabajo esperando tu revisión.",
   "review.resumeFirst":
     "Tienes una revisión en curso. Envía CANCEL para descartarla o continúa con ella.",
-  "review.askDecision": "¿Apruebas o rechazas «{title}» de {gardener}?",
+  "review.askDecision":
+    "¿Apruebas o rechazas «{title}» de {gardener}? Puedes dar tu nivel de confianza y tu comentario en la misma respuesta.",
   "review.approve": "Aprobar",
   "review.reject": "Rechazar",
   "review.askConfidence": "¿Qué tanta confianza tienes en este trabajo?",
@@ -330,6 +378,8 @@ export const ES_REPORTING_COPY: Record<ReportingCopyKey, string> = {
   "review.unconfirmed":
     "Revisé la cadena y todavía no encuentro tu revisión, así que dejé de buscarla. No la enviaré otra vez. Si no aparece en el trabajo, escribe a {support}.",
   "review.stillConfirming": "{stillConfirming} Te escribiré cuando tu revisión quede registrada.",
+  "review.safeSigners":
+    "{safeSigners}. {safeSignersDetail} Te escribiré cuando tu revisión quede registrada.",
   "review.recordedChecking":
     "Tu revisión quedó registrada. El equipo de Green Goods está revisando su registro, así que todavía no puedo enviarte el enlace. No necesitas firmar ni enviar nada otra vez.",
   "review.linkExpired":

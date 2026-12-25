@@ -15,9 +15,9 @@ import {
   responseHasButtons,
   trackAgentMessageFailed,
   trackAgentMessageHandled,
+  captureAgentException,
   trackAgentMessageReceived,
 } from "../services/analytics";
-import { captureAgentException } from "../services/sentry";
 
 const log = loggers.handlers;
 

@@ -2,6 +2,7 @@ import type {
   SubmissionFlowController,
   SubmissionStage,
 } from "@green-goods/shared/hooks/client-ui/submission/useSubmissionFlowController";
+import { formatCommitmentUnits } from "@green-goods/shared/i18n/commitmentUnits";
 import { cn } from "@green-goods/shared/utils/styles/cn";
 import type { FormEvent, ReactNode } from "react";
 import { useIntl } from "react-intl";
@@ -47,12 +48,19 @@ export function SubmissionFlow({
   formId,
   keepFormStill = false,
 }: SubmissionFlowProps) {
-  const { formatMessage } = useIntl();
-  const pinned = flow.promise.pinned ? (
+  const intl = useIntl();
+  const { formatMessage } = intl;
+  const pinnedPromise = flow.promise.pinned;
+  const pinnedUnits =
+    pinnedPromise?.unitLabel && pinnedPromise.targetUnits !== undefined
+      ? formatCommitmentUnits(intl, pinnedPromise.targetUnits, pinnedPromise.unitLabel)
+      : null;
+  const pinned = pinnedPromise ? (
     <PinnedPromiseCard
       kind={flow.kind === "evidence" ? "proof" : "work"}
-      title={flow.promise.pinned.title}
-      direction={flow.promise.pinned.direction}
+      title={pinnedPromise.title}
+      direction={pinnedPromise.direction}
+      units={pinnedUnits}
       onOpen={flow.promise.show}
     />
   ) : null;
@@ -73,6 +81,7 @@ export function SubmissionFlow({
         <FormProgress
           currentStep={flow.progress}
           steps={flow.stageLabelIds.map((id) => formatMessage({ id }))}
+          className="[@media(max-width:320px)]:auto-cols-[minmax(0,2.75rem)]"
         />
       </TopNav>
       <form

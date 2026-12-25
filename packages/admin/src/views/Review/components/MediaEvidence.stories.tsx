@@ -127,7 +127,7 @@ export const InReviewDialog: Story = {
       open
       onOpenChange={() => undefined}
       title="Riverbank cleanup"
-      size="lg"
+      size="medium"
       tone="review"
     >
       <MediaEvidence {...args} />

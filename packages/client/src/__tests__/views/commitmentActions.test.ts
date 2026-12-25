@@ -6,7 +6,10 @@
  * the wrong person. Both shipped before, and neither typechecked its way out.
  */
 
-import { canLinkWork } from "@green-goods/shared/commitment-pooling";
+import {
+  canLinkWork,
+  MAX_LINKED_WORKS_PER_COMMITMENT,
+} from "@green-goods/shared/commitment-pooling";
 import { describe, expect, it } from "vitest";
 import {
   canJoinTeam,
@@ -292,9 +295,13 @@ describe("canLinkWork", () => {
 
   it("lets the team link work while garden work is still moving", () => {
     expect(canLinkWork({ commitment: gardenWork, seat: "provider", linkedCount: 0 })).toBe(true);
-    expect(canLinkWork({ commitment: gardenWork, seat: "contributor", linkedCount: 39 })).toBe(
-      true
-    );
+    expect(
+      canLinkWork({
+        commitment: gardenWork,
+        seat: "contributor",
+        linkedCount: MAX_LINKED_WORKS_PER_COMMITMENT - 1,
+      })
+    ).toBe(true);
     expect(canLinkWork({ commitment: gardenWork, seat: "confirmer", linkedCount: 0 })).toBe(false);
     expect(
       canLinkWork({
@@ -306,9 +313,17 @@ describe("canLinkWork", () => {
   });
 
   it("stops at the contract's ceiling, counting every active link", () => {
-    // ProofLib.linkWork rejects the forty-first (TooManyLinkedWorks), and
+    // ProofLib.linkWork rejects the link past the bound (TooManyLinkedWorks), and
     // pending or rejected submissions hold a slot as much as approved ones.
-    expect(canLinkWork({ commitment: gardenWork, seat: "provider", linkedCount: 40 })).toBe(false);
+    expect(MAX_LINKED_WORKS_PER_COMMITMENT).toBe(500);
+    expect(canLinkWork({ commitment: gardenWork, seat: "provider", linkedCount: 120 })).toBe(true);
+    expect(
+      canLinkWork({
+        commitment: gardenWork,
+        seat: "provider",
+        linkedCount: MAX_LINKED_WORKS_PER_COMMITMENT,
+      })
+    ).toBe(false);
   });
 });
 

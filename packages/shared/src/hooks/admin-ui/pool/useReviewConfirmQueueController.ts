@@ -8,7 +8,9 @@
  * each with its title, its garden and its eligibility, plus the disputed rows
  * of the reader's own pools, which carry Resolve rather than a confirmation.
  * Confirm on an ordinary or own row enqueues the same confirmation, sent from
- * the reader's account; Not yet raises a reasoned dispute. A fallback row's
+ * the reader's account, and several such rows can go together in as few
+ * signatures as the sender allows (`confirm-send`); Not yet raises a reasoned
+ * dispute. A fallback row's
  * confirmation lives in the commitment dialog, which names the garden whose
  * authority it uses.
  *
@@ -24,7 +26,7 @@
  * @module hooks/admin-ui/pool/useReviewConfirmQueueController
  */
 
-import { useQueries } from "@tanstack/react-query";
+import { useQueries, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 
 import { STALE_TIME_MEDIUM } from "../../../config/query-keys/constants";
@@ -35,13 +37,27 @@ import {
   type ConfirmVisitEntry,
   confirmRowKey,
   confirmRowState,
+  confirmsTogether,
   matchesConfirmSearch,
   reconcileConfirmVisit,
   selectConfirmQueueRows,
 } from "../../../modules/commitment-pooling/confirm-queue";
+import {
+  bundleWentWrong,
+  CONFIRMATION_BUNDLE_SIZE,
+  type ConfirmationProgress,
+  confirmationSignatures,
+} from "../../../modules/commitment-pooling/confirm-progress";
+import {
+  confirmationSendMode,
+  sendConfirmations,
+} from "../../../modules/commitment-pooling/confirm-send";
+import type { CreationSendMode } from "../../../modules/commitment-pooling/creation-send";
 import { getCommitments } from "../../../modules/commitment-pooling/data";
 import { groupCommitmentsForDisplay } from "../../../modules/commitment-pooling/display-groups";
+import { jobQueue } from "../../../modules/job-queue/default-instance";
 import { useOnlineStatus } from "../../app/useOnlineStatus";
+import { useTransactionSender } from "../../blockchain/useTransactionSender";
 import { useCommitmentJobs } from "../../commitment-pooling/useCommitmentJobs";
 import {
   type CommitmentMetadataMap,
@@ -49,7 +65,20 @@ import {
 } from "../../commitment-pooling/useCommitmentMetadata";
 import { useCommitmentMutation } from "../../commitment-pooling/useCommitmentMutations";
 import type { CommitmentsToConfirm } from "../../commitment-pooling/useCommitmentsToConfirm";
+import { useAsyncEffect } from "../../utils/useAsyncEffect";
 import type { ConfirmQueueRow, ReviewConfirmQueueController } from "./controller.types";
+
+/**
+ * The row's outcome for one promise's confirmation, as a single Confirm Kept reads its reports:
+ * one left queued after it went out is still confirming, or waits for a Safe's signers. One that
+ * didn't go has none, so its row stays waiting.
+ */
+function decisionOf(progress: ConfirmationProgress | undefined): ConfirmDecision["kind"] | null {
+  if (progress?.status === "confirmed") return "confirmed";
+  if (progress?.status !== "later") return null;
+  if (progress.awaiting === "safe-signers") return "safe-signers";
+  return progress.txHash || progress.wentOut ? "still-confirming" : "queued";
+}
 
 /**
  * How many published promises each grouped row's group holds, read from its
@@ -102,6 +131,23 @@ export function useReviewConfirmQueueController(input: {
   const isOnline = useOnlineStatus();
   const jobs = useCommitmentJobs({ chainId, execution: "foreground" });
   const mutation = useCommitmentMutation({ chainId });
+  const sender = useTransactionSender();
+  const queryClient = useQueryClient();
+  const [mode, setMode] = useState<CreationSendMode | null>(null);
+  // A bundle refused, or past a passkey's ceilings, confirmed nothing: from then on this visit
+  // asks once per promise, so one the chain refuses no longer holds back the rest.
+  const [oneByOne, setOneByOne] = useState(false);
+  const [severalProgress, setSeveralProgress] = useState<{ step: number; total: number } | null>(
+    null
+  );
+
+  useAsyncEffect(
+    async ({ isMounted }) => {
+      const next = await confirmationSendMode(sender, chainId);
+      if (isMounted()) setMode(next);
+    },
+    [sender, chainId]
+  );
 
   const commitments = useMemo(
     () => [
@@ -150,7 +196,8 @@ export function useReviewConfirmQueueController(input: {
   const acts = useMemo(
     () => ({
       confirm: async (row: ConfirmQueueRow) => {
-        let landed = false;
+        let kind: ConfirmDecision["kind"] = "queued";
+        let wentOut = false;
         const jobId = await jobs.enqueue({
           act: "confirm",
           commitmentId: row.commitment.commitmentId,
@@ -159,13 +206,75 @@ export function useReviewConfirmQueueController(input: {
           // hat in this garden, so a role lost before the queue sends it must not
           // hold it (CreditLib.isOrdinaryConfirmer).
           ...(row.eligibility === "OWN" ? { membershipNotRequired: true } : {}),
+          // Read as the Hub's act line reads the same reports (`actPhaseReducer`): the queue's
+          // later "queued" does not make a send that went out, or a Safe's proposal, one waiting
+          // here to be sent.
           report: (event) => {
-            if (event.stage === "landed") landed = true;
+            if (event.stage === "landed") kind = "confirmed";
+            else if (event.stage === "safe-signers") kind = "safe-signers";
+            else if (event.stage === "confirming") wentOut = true;
           },
         });
-        const decision: ConfirmDecision = { kind: landed ? "confirmed" : "queued", at: Date.now() };
+        if (kind === "queued" && wentOut) kind = "still-confirming";
+        const decision: ConfirmDecision = { kind, at: Date.now() };
         setDecisions((current) => ({ ...current, [confirmRowKey(row)]: decision }));
         return jobId;
+      },
+      confirmMany: async (picked: readonly ConfirmQueueRow[]) => {
+        const owner = jobs.viewer;
+        if (!owner) throw new Error("Sign in before confirming");
+        const together = picked.filter(confirmsTogether);
+        if (together.length === 0) return [];
+        const promises = new Set(together.map((row) => row.commitment.commitmentId)).size;
+        const bundling = mode === "bundle" && !oneByOne;
+        const total = confirmationSignatures(promises, mode, oneByOne);
+        // Each row takes its outcome as its promise lands, not once the last one has.
+        const settledIds = new Set<bigint>();
+        const settle = (entry: ConfirmationProgress, at: number) => {
+          const kind = decisionOf(entry);
+          if (!kind || settledIds.has(entry.commitmentId)) return;
+          settledIds.add(entry.commitmentId);
+          // A promise listed under two gardens went once; both its rows take the outcome.
+          const settled: Record<string, ConfirmDecision> = {};
+          for (const row of together) {
+            if (row.commitment.commitmentId === entry.commitmentId) {
+              settled[confirmRowKey(row)] = { kind, at };
+            }
+          }
+          setDecisions((current) => ({ ...current, ...settled }));
+        };
+        let prepared = 0;
+        setSeveralProgress({ step: 1, total });
+        try {
+          const progress = await sendConfirmations({
+            commitments: together.map((row) => ({
+              commitmentId: row.commitment.commitmentId,
+              gardenAddress: row.garden,
+              // As a single confirmation: the reader's own is authorized by their account.
+              ...(row.eligibility === "OWN" ? { membershipNotRequired: true } : {}),
+            })),
+            queue: jobQueue,
+            sender,
+            owner,
+            chainId,
+            oneByOne,
+            onRow: (entry) => {
+              if (entry.status === "confirmed") settle(entry, Date.now());
+              if (entry.status !== "preparing") return;
+              // A bundle's promises start together, so its signature counts once.
+              prepared += 1;
+              const step = bundling ? Math.ceil(prepared / CONFIRMATION_BUNDLE_SIZE) : prepared;
+              setSeveralProgress({ step: Math.min(Math.max(step, 1), total), total });
+            },
+          });
+          const at = Date.now();
+          for (const entry of progress) settle(entry, at);
+          if (bundleWentWrong(progress)) setOneByOne(true);
+          return progress;
+        } finally {
+          setSeveralProgress(null);
+          await queryClient.invalidateQueries({ queryKey: commitmentPoolingKeys.all(chainId) });
+        }
       },
       notYet: (row: ConfirmQueueRow, reason: string) =>
         mutation.mutateAsync({
@@ -175,7 +284,7 @@ export function useReviewConfirmQueueController(input: {
           gardenAddress: row.garden,
         }),
     }),
-    [jobs, mutation]
+    [jobs, mutation, sender, chainId, mode, oneByOne, queryClient]
   );
 
   return {
@@ -184,7 +293,12 @@ export function useReviewConfirmQueueController(input: {
     isLoading: toConfirm.isLoading || metadata.isLoading,
     isError: toConfirm.isError,
     isConfirming: jobs.isPending,
+    isConfirmingSeveral: severalProgress !== null,
+    severalProgress,
     isDisputing: mutation.isPending,
+    canConfirmTogether: confirmsTogether,
+    signaturesFor: (count: number) => confirmationSignatures(count, mode, oneByOne),
+    bundleWentWrong,
     acts,
   };
 }

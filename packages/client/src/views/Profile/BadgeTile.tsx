@@ -18,7 +18,8 @@ interface BadgeTileProps {
 
 /**
  * One badge in the Profile's grid (DL-186): artwork, title, status, and known issue date.
- * The button's description includes its standing and date.
+ * The button's description includes its standing and date. Content starts at the tile's top, so
+ * an earned badge's extra date line never lifts its artwork above its neighbour's.
  */
 export function BadgeTile({
   slug,
@@ -38,7 +39,7 @@ export function BadgeTile({
       type="button"
       data-pressable="card"
       onClick={onOpen}
-      className="gg-card flex min-h-56 min-w-0 flex-col items-center justify-center gap-3 p-4 text-center"
+      className="gg-card flex min-h-56 min-w-0 flex-col items-center justify-start gap-3 p-4 text-center"
       aria-describedby={statusId}
       aria-label={intl.formatMessage(
         {

@@ -142,6 +142,12 @@ export interface GardenMemberHistory {
   /** Start of the current uninterrupted membership; null after the last role is removed. */
   memberSince: number | null;
   roleSince: Partial<Record<import("../utils/blockchain/garden-roles").GardenRole, number>>;
+  /**
+   * Every role with any recorded grant or revocation in this garden, held now or not. A missing
+   * sub-role outside it was never minted; one inside it was taken away. Set only when every role
+   * event was read; absent means the history is unknown.
+   */
+  recordedRoles?: import("../utils/blockchain/garden-roles").GardenRole[];
 }
 
 // ============================================
@@ -324,6 +330,8 @@ export interface Action extends ActionCard {
     title: string;
     description: string;
     feedbackPlaceholder: string;
+    /** Streamlined short-log action: show action inputs first and collapse optional fields. */
+    quickLog?: boolean;
   };
   review?: {
     title: string;
@@ -490,6 +498,8 @@ export interface ActionInstructionConfig {
       title: string;
       description: string;
       feedbackPlaceholder: string;
+      /** Streamlined short-log action: show action inputs first and collapse optional fields. */
+      quickLog?: boolean;
       inputs: WorkInput[];
     };
     review: {

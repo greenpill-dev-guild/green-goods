@@ -86,7 +86,7 @@ export const EveryOpenOneAskedFor: Story = {
 export const AvailabilityUnknown: Story = {
   args: {
     group: storyGroup({ available: 4, inProgress: 3, kept: 3 }).group,
-    availabilityUnknown: true,
+    availability: "unknown",
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);

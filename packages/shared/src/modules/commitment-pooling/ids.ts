@@ -7,6 +7,8 @@ export const getCommitmentPoolId = (chainId: number, poolId: bigint) => `${chain
 export const getCommitmentCycleId = (chainId: number, cycleId: bigint) => `${chainId}-${cycleId}`;
 export const getCommitmentId = (chainId: number, commitmentId: bigint) =>
   `${chainId}-${commitmentId}`;
+export const getCommitmentPayoutPlanId = (chainId: number, payoutPlanId: bigint) =>
+  `${chainId}-${payoutPlanId}`;
 export const getCommitmentSeriesId = (chainId: number, seriesId: bigint) =>
   `${chainId}-${seriesId}`;
 export const getCommitmentSeriesCycleSummaryId = (

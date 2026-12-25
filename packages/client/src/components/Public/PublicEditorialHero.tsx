@@ -1,6 +1,5 @@
 import { cn } from "@green-goods/shared/utils/styles/cn";
 import type { ReactNode } from "react";
-import { useLocation } from "react-router-dom";
 import { EditorialDivider, EditorialHeading, EditorialKicker, EditorialLede } from "./atoms";
 
 /**
@@ -28,14 +27,16 @@ import { EditorialDivider, EditorialHeading, EditorialKicker, EditorialLede } fr
  *   CSS; bootFallbackGeometry.test.ts trips when the class strings here
  *   change — update the skeleton with them.
  *
- * Animation: the panel rises (`editorial-hero-in`) and the kicker /
- * heading / lede / actions stagger in (`editorial-fade-up-1/2/3`). All
- * gated behind `prefers-reduced-motion` — and played on the arrival
- * history entry only. Replaying the entrance on every in-app navigation
- * made the card blink during the `vt-header` shared-element morph: the
- * incoming card sits at opacity 0 through its 280ms animation delay while
- * the browser cross-fades the old hero into it. Later navigations render
- * the card fully composed so the view transition alone carries the motion.
+ * - FIRST PAINT: for the static pages the boot fallback in index.html draws
+ *   this same card with its real title, lede and actions before the app loads
+ *   (vite/boot-hero-copy.ts hands it the copy), so the app takes over a hero
+ *   that is already on screen. The type rules there mirror the classes here.
+ *
+ * Motion: none of its own. The card and its text are composed from the first
+ * frame, on arrival and on every in-app navigation, where the `vt-header`
+ * view transition carries the change. An entrance that raised the card and
+ * faded its text in after the page had already painted read as the hero
+ * jumping, so the only thing that arrives late is the photograph.
  */
 export interface PublicEditorialHeroProps {
   /** Fullscreen home hero or shorter banner hero for sub-pages. */
@@ -106,14 +107,10 @@ export function PublicEditorialHero({
   publicationMark,
 }: PublicEditorialHeroProps) {
   const isBanner = variant === "banner";
-  // React Router keys the very first history entry "default"; every in-app
-  // navigation mints a fresh key. Restricting the entrance animation to the
-  // arrival entry keeps it render-pure (StrictMode-safe, unlike a module
-  // flag) while later view switches paint the card immediately.
-  const animateEntrance = useLocation().key === "default";
-
   return (
     <section
+      // The root reads this to match its ground past the page's top (index.css).
+      data-editorial-hero={variant}
       className={cn(
         !disableViewTransition && "vt-header",
         // z-[1] keeps the banner card painting over the next section, whose
@@ -139,6 +136,9 @@ export function PublicEditorialHero({
             alt={imageAlt}
             className="absolute inset-0 h-full w-full object-cover"
             fetchPriority="high"
+            // The boot fallback has already shown this photograph on a static page; decoding
+            // it with the first frame keeps the plate from blinking to the walnut on hand-over.
+            decoding="sync"
             width={imageWidth}
             height={imageHeight}
             onError={(event) => {
@@ -168,45 +168,26 @@ export function PublicEditorialHero({
       <div className={cn("pointer-events-none relative z-10", isBanner && "-mb-16 sm:-mb-20")}>
         <div className="px-6 sm:px-10">
           <div className="mx-auto max-w-7xl">
-            <div
-              className={cn(
-                "pointer-events-auto max-w-[31rem] bg-bg-weak-50 p-6 shadow-[var(--shadow-editorial-panel)] sm:p-8 lg:max-w-[33.5rem] lg:p-10",
-                animateEntrance && "editorial-hero-in"
-              )}
-            >
-              {kicker ? (
-                <EditorialKicker className={cn(animateEntrance && "editorial-fade-up-1", "mb-3")}>
-                  {kicker}
-                </EditorialKicker>
-              ) : null}
+            <div className="pointer-events-auto max-w-[31rem] bg-bg-weak-50 p-6 shadow-[var(--shadow-editorial-panel)] sm:p-8 lg:max-w-[33.5rem] lg:p-10">
+              {kicker ? <EditorialKicker className="mb-3">{kicker}</EditorialKicker> : null}
               <EditorialHeading
                 id={titleId}
                 as="h1"
                 size="display"
-                className={cn(
-                  animateEntrance && "editorial-fade-up-1",
-                  !isBanner && "md:text-[3.35rem] lg:text-[4rem]"
-                )}
+                className={cn(!isBanner && "md:text-[3.35rem] lg:text-[4rem]")}
               >
                 {title}
               </EditorialHeading>
               {lede ? (
-                <div className={cn(animateEntrance && "editorial-fade-up-2", "mt-4 max-w-prose")}>
+                <div className="mt-4 max-w-prose">
                   <EditorialLede>{lede}</EditorialLede>
                 </div>
               ) : null}
               {actions ? (
-                <div
-                  className={cn(
-                    animateEntrance && "editorial-fade-up-3",
-                    "mt-6 flex flex-wrap items-center gap-3"
-                  )}
-                >
-                  {actions}
-                </div>
+                <div className="mt-6 flex flex-wrap items-center gap-3">{actions}</div>
               ) : null}
               {disclaimer ? (
-                <div className={cn(animateEntrance && "editorial-fade-up-3", "mt-6")}>
+                <div className="mt-6">
                   <EditorialDivider />
                   <p className="mt-3 font-serif text-xs italic leading-relaxed text-text-soft-400">
                     <span className="mr-1 not-italic font-mono uppercase tracking-[0.16em]">
@@ -217,7 +198,7 @@ export function PublicEditorialHero({
                 </div>
               ) : null}
               {publicationMark ? (
-                <div className={cn(animateEntrance && "editorial-fade-up-3", "mt-6")}>
+                <div className="mt-6">
                   <EditorialDivider />
                   <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-[10.5px] font-medium uppercase tracking-[0.18em] text-text-soft-400">
                     {publicationMark}

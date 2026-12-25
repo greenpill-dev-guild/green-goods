@@ -16,12 +16,18 @@ import type {
   SourceSafePins,
   SourceExecutionBoundary,
 } from "./source-upgrade-execution-types";
-import { createSourceExecutionStore, SOURCE_EXECUTION_FILES } from "./source-upgrade-execution-store";
+import {
+  createSourceExecutionStore,
+  SOURCE_EXECUTION_FILE_NAME,
+  SOURCE_EXECUTION_FILES,
+  sourceExecutionFiles,
+} from "./source-upgrade-execution-store";
 import { prepareSourceUpgradeExecution } from "./source-upgrade-prepare";
 import { createSourceUpgradeReadback } from "./source-upgrade-readback";
 import {
   buildSourceUpgradePlan,
   inspectSourceUpgradeManifest,
+  isAccessManagedSourceUpgrade,
   loadSourceUpgradeArtifacts,
   SOURCE_UPGRADE_TARGETS,
   type SourceUpgradeArtifacts,
@@ -34,6 +40,7 @@ import { voucherDigest } from "./voucher-release";
 import { collectSourceSafeSignature, sourceSafeSubmission } from "./source-upgrade-safe-operator";
 import { sourceSafeTypedData } from "./source-upgrade-safe-execution";
 import { runSourceBatchOperator } from "./source-upgrade-batch-operator";
+import { runAccessManagedSafeOperator } from "./source-upgrade-access-managed-operator";
 
 type Options = Record<string, string | boolean | undefined>;
 type Loaded = {
@@ -57,16 +64,24 @@ function required(options: Options, key: string) {
 function loadJson(root: string, file: string): unknown {
   return JSON.parse(readFileSync(releaseJsonPath(root, file), "utf8"));
 }
-export function sourceUpgradeOutputPath(root: string, options: Options, fallback: string) {
+/** `plan` selects whose journal blocks replanning; without one, the shared paused journal does. */
+export function sourceUpgradeOutputPath(
+  root: string,
+  options: Options,
+  fallback: string,
+  plan?: Pick<SourceUpgradePlan, "kind" | "releaseId">,
+) {
   const output = releaseJsonPath(root, typeof options.output === "string" ? options.output : fallback);
-  if (Object.values(SOURCE_EXECUTION_FILES).some((file) => path.basename(output).toLowerCase() === file))
+  if (SOURCE_EXECUTION_FILE_NAME.test(path.basename(output).toLowerCase()))
     throw new Error("Source output cannot overwrite the shared journal or execution locks");
   for (const key of ["plan", "rehearsal", "envelope", "signature-one", "signature-two", "typed-data"])
     if (typeof options[key] === "string" && output.toLowerCase() === releaseJsonPath(root, options[key]).toLowerCase())
       throw new Error("Source output cannot overwrite its reviewed input");
   if (
     ["plan", "simulate", "prepare-execution"].includes(String(options.mode)) &&
-    Object.values(SOURCE_EXECUTION_FILES).some((file) => existsSync(releaseJsonPath(root, path.join(root, file))))
+    Object.values(plan ? sourceExecutionFiles(plan) : SOURCE_EXECUTION_FILES).some((file) =>
+      existsSync(releaseJsonPath(root, path.join(root, file))),
+    )
   )
     throw new Error("Source preparation cannot replace reviewed inputs after the shared journal or lock exists");
   return output;
@@ -169,6 +184,7 @@ export async function runSourceUpgradeOperator(input: Loaded) {
         directory,
         o,
         `.generated/source-upgrades/${plan.releaseId}.execution.json`,
+        plan,
       );
       writeReleaseJsonAtomic(output, result.envelope);
       return {
@@ -183,6 +199,16 @@ export async function runSourceUpgradeOperator(input: Loaded) {
     const context: SourceExecutionContext = { plan, manifest, runtime, rehearsal, envelope };
     validateSourceExecutionEnvelope(context);
     if (["export-safe-batch", "adopt-safe-batch"].includes(String(o.mode))) {
+      if (isAccessManagedSourceUpgrade(manifest))
+        return await runAccessManagedSafeOperator({
+          options: o,
+          context,
+          directory,
+          provider,
+          abi: abis.pooling,
+          revision,
+          regenerateBindings,
+        });
       return await runSourceBatchOperator({
         options: o,
         context,
@@ -212,8 +238,11 @@ export async function runSourceUpgradeOperator(input: Loaded) {
     if (o.mode !== "adopt") {
       const journal = store.readJournal();
       const budget = sourceExecutionRemainingBudget(journal, envelope, journal.completed.length);
+      // The CCIP reservation funds Settlement dispatch; an access-managed Pooling-only release has none.
       const reserved =
-        BigInt(budget.remainingMaximumWei) + BigInt(envelope.otherArbitrumReservedWei) + BigInt(envelope.ccipBudgetWei);
+        BigInt(budget.remainingMaximumWei) +
+        BigInt(envelope.otherArbitrumReservedWei) +
+        (isAccessManagedSourceUpgrade(manifest) ? 0n : BigInt(envelope.ccipBudgetWei));
       if ((await provider.getBalance(manifest.deployer!, "pending")) < reserved)
         throw new Error("Deployer balance cannot cover remaining gas and shared CCIP reservations");
     }

@@ -43,7 +43,7 @@ export function CommunitySheetDescriptor({
         title: formatMessage({ id: "app.conviction.title" }),
         content: <GardenStrategiesView layout="sheet" />,
         closeTo: adminRoutes.communityCoordination({ gardenId: gardenAddress }),
-        size: "lg" as const,
+        size: "medium" as const,
         tone: "community" as const,
       };
     }
@@ -58,7 +58,7 @@ export function CommunitySheetDescriptor({
         }),
         content: <GardenSignalPoolView layout="sheet" />,
         closeTo: adminRoutes.communityCoordination({ gardenId: gardenAddress }),
-        size: "lg" as const,
+        size: "medium" as const,
         tone: "community" as const,
       };
     }

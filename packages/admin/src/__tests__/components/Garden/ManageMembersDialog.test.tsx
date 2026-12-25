@@ -81,6 +81,15 @@ vi.mock("@green-goods/shared/hooks/garden/useGardenMemberContributions", () => (
   useGardenMemberContributions: vi.fn(() => ({ canView: false, byAccount: {} })),
 }));
 
+// Members' emails come from the agent through the steward read grant; this view keeps none here.
+vi.mock("@green-goods/shared/hooks/garden/useGardenJoinRequests", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  useGardenMemberEmails: () => ({ emails: {}, isLoading: false, isError: false }),
+  useMemberEmailEntryAvailable: () => false,
+  useMemberEmailAccount: () => ({ resolveEmail: vi.fn(), isResolving: false, reset: vi.fn() }),
+  useMemberEmailNotices: () => vi.fn(async () => undefined),
+}));
+
 vi.mock("@green-goods/shared/hooks/garden/useGardenMemberHistory", () => ({
   useGardenMemberHistory: () => ({ members: [], isLoading: false, isError: false }),
 }));
@@ -281,6 +290,8 @@ describe("components/Garden/ManageMembersDialog (Manage Roles)", () => {
       screen.getByText("tomi.eth", { selector: "[data-component='ManageRolesPersonRow'] *" })
     ).toBeInTheDocument();
     expect(screen.queryByText("chidinma")).toBeNull();
+    // The chip that scopes the list stands alone, so it is no list item.
+    expect(document.querySelector("[data-component='AdminInputChip']")).not.toHaveAttribute("role");
     await user.click(screen.getByRole("button", { name: "Show Everyone" }));
     expect(screen.getByText("chidinma")).toBeInTheDocument();
 
@@ -369,6 +380,34 @@ describe("components/Garden/ManageMembersDialog (Manage Roles)", () => {
     expect(screen.queryByRole("button", { name: /Remove/ })).toBeNull();
     await user.click(screen.getByRole("button", { name: "Check Again" }));
     await waitFor(() => expect(screen.getByText("1 role removed")).toBeInTheDocument());
+  });
+
+  it("keeps a Safe proposal waiting through Check Again, and never offers to send it twice", async () => {
+    const user = userEvent.setup();
+    let executed = false;
+    const removal = fakeRemoval({
+      held: () => !executed,
+      settle: () => ({ status: "proposed" }),
+    });
+    renderDialog({ removal });
+
+    await pick(user, "Evaluator", "chidinma");
+    await user.click(screen.getByRole("button", { name: "Review Removal" }));
+    await user.click(await screen.findByRole("button", { name: "Remove 1 Role" }));
+
+    expect(await screen.findByText("A removal is waiting to run")).toBeInTheDocument();
+    expect(screen.getByText("Waiting to run")).toBeInTheDocument();
+    // Its signers have not approved yet, so the read still finds the role held.
+    await user.click(screen.getByRole("button", { name: "Check Again" }));
+    expect(await screen.findByText("Waiting to run")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Remove/ })).toBeNull();
+    expect(removal.remove).toHaveBeenCalledTimes(1);
+
+    // The Safe ran it: the next read finds the role gone.
+    executed = true;
+    await user.click(screen.getByRole("button", { name: "Check Again" }));
+    await waitFor(() => expect(screen.getByText("1 role removed")).toBeInTheDocument());
+    expect(removal.remove).toHaveBeenCalledTimes(1);
   });
 
   it("starts over when the signing account changes, so no account signs a review it did not make", async () => {

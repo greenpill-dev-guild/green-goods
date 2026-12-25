@@ -5,10 +5,13 @@
  * Covers rendering and local form actions.
  */
 
+import type { CreateActionFormData } from "@green-goods/shared/hooks/action/useActionForm";
+import { createActionDefaultValues } from "@green-goods/shared/hooks/admin-ui/actions/createAction.utils";
 import { default as enMessages } from "@green-goods/shared/i18n/en.json";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import React from "react";
+import { useForm } from "react-hook-form";
 import { IntlProvider } from "react-intl";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -109,10 +112,6 @@ vi.mock("@green-goods/shared/modules/app/logger", async (importOriginal) => {
   };
 });
 
-vi.mock("@green-goods/shared/utils/styles/cn", () => ({
-  cn: (...args: unknown[]) => args.filter(Boolean).join(" "),
-}));
-
 // Mock step components to keep tests lightweight
 vi.mock("@/components/Action/CreateActionSteps", () => ({
   BasicsStep: () => React.createElement("div", { "data-testid": "basics-step" }, "Basics Step"),
@@ -134,10 +133,12 @@ vi.mock("@/components/Action/CreateActionSteps", () => ({
 vi.mock("@/components/Layout/ActionFlowShell", () => ({
   ActionFlowShell: ({
     title,
+    stepTitle,
     children,
     footer,
   }: {
     title: string;
+    stepTitle?: React.ReactNode;
     children: React.ReactNode;
     footer?: React.ReactNode;
   }) =>
@@ -145,13 +146,10 @@ vi.mock("@/components/Layout/ActionFlowShell", () => ({
       "div",
       null,
       React.createElement("h1", null, title),
+      stepTitle ? React.createElement("h2", null, stepTitle) : null,
       React.createElement("div", null, children),
       React.createElement("div", null, footer)
     ),
-}));
-
-vi.mock("@/components/Layout/FlowStepHeader", () => ({
-  FlowStepHeader: ({ title }: { title: React.ReactNode }) => React.createElement("h2", null, title),
 }));
 
 vi.mock("@/components/AdminDialog", async (importOriginal) => ({
@@ -164,6 +162,8 @@ vi.mock("@/components/AdminDialog", async (importOriginal) => ({
 vi.mock("@/components/DiscardChangesDialog", () => ({ DiscardChangesDialog: () => null }));
 
 import { MemoryRouter } from "react-router-dom";
+import { CapitalsStep } from "@/components/Action/CreateActionSteps/CapitalsStep";
+import { InstructionsStep } from "@/components/Action/CreateActionSteps/InstructionsStep";
 import CreateAction from "../../views/Actions/CreateAction";
 
 function renderWithIntl(ui: React.ReactElement) {
@@ -292,4 +292,54 @@ it("holds pending action registration with a confirmation check and no Try Again
   await userEvent.click(screen.getByRole("button", { name: /check confirmation/i }));
   expect(mockCheckConfirmation).toHaveBeenCalled();
   expect(mockOnSubmit).not.toHaveBeenCalled();
+});
+
+// The Hub build runs React Compiler, which re-renders a step only when its own state changes:
+// the form object it is handed never does. Vitest does not run the compiler, so memo stands in.
+const CompiledCapitalsStep = React.memo(CapitalsStep);
+const CompiledInstructionsStep = React.memo(InstructionsStep);
+
+function StepHarness({ step: Step }: { step: typeof CompiledCapitalsStep }) {
+  const form = useForm<CreateActionFormData>({ defaultValues: createActionDefaultValues() });
+  return <Step form={form} />;
+}
+
+it("shows each capital as ticked, and a second tick keeps the first", async () => {
+  renderWithIntl(<StepHarness step={CompiledCapitalsStep} />);
+  const social = screen.getByRole("checkbox", { name: "Social" });
+  const living = screen.getByRole("checkbox", { name: "Living" });
+
+  await userEvent.click(social);
+  expect(social).toBeChecked();
+
+  await userEvent.click(living);
+  expect(living).toBeChecked();
+  expect(social).toBeChecked();
+
+  await userEvent.click(social);
+  expect(social).not.toBeChecked();
+  expect(living).toBeChecked();
+});
+
+it("shows an action image once it is chosen", async () => {
+  renderWithIntl(<StepHarness step={CompiledCapitalsStep} />);
+
+  await userEvent.upload(
+    document.querySelector<HTMLInputElement>("#create-action-media")!,
+    new File(["png"], "bucket.png", { type: "image/png" })
+  );
+
+  expect(await screen.findByAltText("bucket.png")).toBeInTheDocument();
+});
+
+it("shows the bucket drop-off template in the builder as soon as it is picked", async () => {
+  renderWithIntl(<StepHarness step={CompiledInstructionsStep} />);
+  expect(screen.queryByDisplayValue("Capture Bucket Photo")).not.toBeInTheDocument();
+
+  await userEvent.selectOptions(
+    screen.getByLabelText("Start from a template (optional)"),
+    "Food Scrap Drop-Off (Quick Log)"
+  );
+
+  expect(await screen.findByDisplayValue("Capture Bucket Photo")).toBeInTheDocument();
 });

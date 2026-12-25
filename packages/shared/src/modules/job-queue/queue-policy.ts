@@ -1,9 +1,28 @@
 import type { Job, SendCheckpoint, WorkJobPayload } from "../../types/job-queue";
+import {
+  canonicalJobPayload,
+  commitmentJobIdentity,
+  isSameCreationPlacedAgain,
+} from "../commitment-pooling/job-identity";
 
 export const MAX_RETRIES = 5;
 export const COMMITMENT_WAITING_REPROBE_MS = 30_000;
 /** The error a `job:failed` event carries when the person discarded the job. */
 export const JOB_DISCARDED = "discarded";
+
+/** An unsent act whose fixed inputs were refused by the contract. */
+export class ActRefusedByChain extends Error {
+  constructor(refusal: Error) {
+    super(refusal.message, { cause: refusal });
+    this.name = "ActRefusedByChain";
+  }
+}
+
+/** The press that started a queued job's Submit, when its build kept one (PRD-1601). */
+export function attemptIdOf(job: Job): string | undefined {
+  const attemptId = job.meta?.attemptId;
+  return typeof attemptId === "string" ? attemptId : undefined;
+}
 
 export function createOfflineTxHash(jobId: string): `0x${string}` {
   const paddedId = jobId.replace(/-/g, "").substring(0, 56).padStart(56, "0");
@@ -16,6 +35,28 @@ export function isOfflineTxHash(txHash: string): boolean {
 
 export function isTerminallyFailedJob(job: Job): boolean {
   return !job.synced && job.attempts >= MAX_RETRIES;
+}
+
+export function matchingCommitmentJob(
+  jobs: readonly Job[],
+  kind: string,
+  payload: unknown,
+  chainId?: number
+) {
+  const identity = commitmentJobIdentity(kind, payload);
+  if (!identity) return null;
+  const job = jobs.find(
+    (row) =>
+      !isTerminallyFailedJob(row) &&
+      (chainId === undefined || row.chainId === chainId) &&
+      commitmentJobIdentity(row.kind, row.payload) === identity
+  );
+  if (!job) return null;
+  const queued = payloadWithoutSendRecord(job);
+  const same =
+    canonicalJobPayload(queued) === canonicalJobPayload(payload) ||
+    isSameCreationPlacedAgain(job.kind, queued, payload);
+  return { job, same, identity };
 }
 
 /** Whether a failed attempt was the last: the job will not be tried again on its own. */
@@ -46,7 +87,10 @@ export function isWaitingReprobeThrottled(job: Job, now: number = Date.now()): b
 const SEND_RECORDS: Record<string, { field: string; keepsOtherState?: boolean }> = {
   work: { field: "uploadCheckpoint", keepsOtherState: true },
   approval: { field: "sendCheckpoint" },
-  // Commitment acts. The two creations keep their `submittedTxHash` path.
+  // Commitment acts. A creation is asked for on the chain by its request key before this record
+  // is settled, and keeps `submittedTxHash` beside it once its transaction is known.
+  commitment: { field: "sendCheckpoint" },
+  commitmentSeries: { field: "sendCheckpoint" },
   claim: { field: "sendCheckpoint" },
   evidence: { field: "sendCheckpoint" },
   workLink: { field: "sendCheckpoint" },
@@ -62,9 +106,36 @@ export function sendsOnReopen(kind: string): boolean {
   return kind === "work" || kind === "approval";
 }
 
-/** Whether this kind records each send, so a send on record is settled rather than sent again. */
-export function recordsSends(kind: string): boolean {
-  return Object.prototype.hasOwnProperty.call(SEND_RECORDS, kind);
+/** A promise or a series being made. The chain keeps one per request key, so it is asked first. */
+export function isCreation(kind: string): boolean {
+  return kind === "commitment" || kind === "commitmentSeries";
+}
+
+/** What a creation is admitted with: every send of it, from its first, leaves a record. */
+export function admissionMeta(kind: string): Record<string, unknown> {
+  return isCreation(kind) ? { recordsSends: true } : {};
+}
+
+/** A creation's meta without the transaction it was submitted with, once that can never land. */
+export function withoutSubmission(meta: Job["meta"]): Record<string, unknown> {
+  const { submittedTxHash: _hash, submittedTxNonce: _nonce, ...rest } = meta ?? {};
+  return rest;
+}
+
+/**
+ * Whether a creation was queued before its sends were recorded. Having no record proves nothing
+ * about one of these: an earlier version may have sent it and lost the answer.
+ */
+export function mayHaveUnrecordedSend(job: Pick<Job, "kind" | "meta">): boolean {
+  return isCreation(job.kind) && job.meta?.recordsSends !== true;
+}
+
+/**
+ * Whether a commitment act that was declined, or lost and then reopened, waits for the person's own
+ * tap. A creation does not: it is tried again on the queue's usual timing.
+ */
+export function waitsForExplicitSend(kind: string): boolean {
+  return !isCreation(kind);
 }
 
 /**

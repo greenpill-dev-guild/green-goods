@@ -79,7 +79,7 @@ function fixture() {
   const clc = {
     ...structuredClone(clcDraft),
     deployer: gnosisDeployer,
-    nonce: 26,
+    nonce: 27,
     techAndSunSafe: address(109),
   } as CLCPilotManifest;
   vouchers.governance.techAndSun.address = clc.techAndSunSafe;
@@ -223,8 +223,8 @@ describe("live pilot package preparation", () => {
         chainId: 100,
         from: address(102),
         firstNonce: 20,
-        lastNonce: 35,
-        count: 16,
+        lastNonce: 36,
+        count: 17,
         requiresNonceRefreeze: true,
       },
     ]);
@@ -252,7 +252,7 @@ describe("live pilot package preparation", () => {
       manifests: { ...f.manifests, clc: member },
       plans: { ...old.plans, clc },
     });
-    expect(prepared.nativeNonceRanges.at(-1)?.count).toBe(18);
+    expect(prepared.nativeNonceRanges.at(-1)?.count).toBe(19);
     expect(prepared.stages.find((stage) => stage.id === "clc-deployments")?.transactions).toHaveLength(12);
     const bindings = prepared.stages.find((stage) => stage.id === "source-issuer-authorities")!.transactions;
     expect(bindings).toHaveLength(4);

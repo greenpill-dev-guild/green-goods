@@ -20,6 +20,11 @@ import {
 import { LEGACY_PASSKEY_PROFILE, PILOT_PASSKEY_PROFILE } from "../../modules/auth/account-profile";
 import { defaultPasskeyAdapters } from "../../workflows/auth-passkey-adapters";
 import {
+  TransactionConfirmationPendingError,
+  TransactionRevertedError,
+} from "../../modules/transactions/types";
+import { captureSendActs } from "../test-utils/send-acts";
+import {
   preparePilotProofOperation,
   sendReviewedPilotProof,
 } from "../../modules/auth/pilot-account-operation";
@@ -453,6 +458,49 @@ describe("pilot account enrollment", () => {
     expect(h.records.size).toBe(0);
   });
 
+  it("records each proof as one act, still confirming while its receipt is unknown (PRD-1571)", async () => {
+    const landed = harness();
+    await landed.enrollment.prepare();
+    const first = await landed.enrollment.quote();
+    const uncertain = harness();
+    await uncertain.enrollment.prepare();
+    const second = await uncertain.enrollment.quote();
+    uncertain.wait.mockRejectedValueOnce(new Error("receipt unavailable"));
+    // A reverted receipt is final, though the pending record stays until it is reconciled.
+    const reverted = harness();
+    await reverted.enrollment.prepare();
+    const third = await reverted.enrollment.quote();
+    reverted.wait.mockRejectedValueOnce(new TransactionRevertedError(TRANSACTION));
+    // Choosing a proof that already exists sends nothing, so it is not an act.
+    const existing = harness();
+    existing.discover.mockResolvedValue(existing.proof);
+    await existing.enrollment.prepare();
+
+    const { acts, sent } = await captureSendActs(async () => {
+      await landed.enrollment.confirm(first.operationHash);
+      await expect(uncertain.enrollment.confirm(second.operationHash)).rejects.toMatchObject({
+        name: "PilotAccountProofError",
+        pending: true,
+        cause: expect.any(TransactionConfirmationPendingError),
+      });
+      // A second press while that proof awaits its receipt sends nothing and records nothing.
+      await expect(uncertain.enrollment.confirm(second.operationHash)).rejects.toThrow("Reconcile");
+      await expect(reverted.enrollment.confirm(third.operationHash)).rejects.toThrow();
+      await existing.enrollment.confirm();
+    });
+
+    expect(acts).toEqual([
+      ["send_act_started", "pilot_enrollment", undefined],
+      ["send_act_ended", "pilot_enrollment", "confirmed"],
+      ["send_act_started", "pilot_enrollment", undefined],
+      ["send_act_ended", "pilot_enrollment", "confirming"],
+      ["send_act_started", "pilot_enrollment", undefined],
+      ["send_act_ended", "pilot_enrollment", "failed"],
+    ]);
+    expect(existing.selectSession).toHaveBeenCalled();
+    for (const value of [OLD, NEW, TRANSACTION]) expect(sent).not.toContain(value.slice(2));
+  });
+
   it("submits the reviewed request once when the installed SDK's sponsor and fee quotes rotate", async () => {
     const h = harness();
     const inherited = {
@@ -554,8 +602,12 @@ describe("pilot account enrollment", () => {
     const h = harness();
     await h.enrollment.prepare();
     const quote = await h.enrollment.quote();
-    h.wait.mockRejectedValueOnce(new Error("timeout"));
-    await expect(h.enrollment.confirm(quote.operationHash)).rejects.toThrow("timeout");
+    h.wait.mockRejectedValueOnce(new Error("receipt unavailable"));
+    await expect(h.enrollment.confirm(quote.operationHash)).rejects.toMatchObject({
+      name: "PilotAccountProofError",
+      pending: true,
+      cause: expect.any(TransactionConfirmationPendingError),
+    });
     expect(h.profileWrites).not.toHaveBeenCalled();
     expect(h.records.size).toBe(1);
     await expect(h.enrollment.quote()).rejects.toThrow("Reconcile");
@@ -598,8 +650,12 @@ describe("pilot account enrollment", () => {
     const h = harness();
     await h.enrollment.prepare();
     const first = await h.enrollment.quote();
-    h.wait.mockRejectedValueOnce(new Error("timeout"));
-    await expect(h.enrollment.confirm(first.operationHash)).rejects.toThrow("timeout");
+    h.wait.mockRejectedValueOnce(new Error("receipt unavailable"));
+    await expect(h.enrollment.confirm(first.operationHash)).rejects.toMatchObject({
+      name: "PilotAccountProofError",
+      pending: true,
+      cause: expect.any(TransactionConfirmationPendingError),
+    });
     h.discover.mockRejectedValueOnce(new PilotProofExecutionFailedError());
     await expect(h.enrollment.reconcile()).rejects.toMatchObject({ pending: false });
     expect(h.records.size).toBe(0);

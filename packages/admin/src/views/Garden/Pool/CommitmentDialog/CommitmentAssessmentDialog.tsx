@@ -46,7 +46,7 @@ export function CommitmentAssessmentDialog({
       onOpenChange={(next) => {
         if (!next) onClose();
       }}
-      size="md"
+      size="small"
       tone={tone}
       target={target}
       title={formatMessage({

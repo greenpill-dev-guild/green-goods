@@ -10,7 +10,11 @@ interface AdminTextFieldCommonProps {
   value?: string;
   defaultValue?: string;
   error?: string;
-  helperText?: string;
+  /**
+   * The hint on the message line. Usually text; a node when the hint holds
+   * more than a string, such as a live status that names an address.
+   */
+  helperText?: React.ReactNode;
   required?: boolean;
   disabled?: boolean;
   leadingIcon?: ComponentType<{ className?: string }>;
@@ -27,6 +31,13 @@ interface AdminTextFieldCommonProps {
    * together, and lands low.
    */
   action?: React.ReactNode;
+  /**
+   * Reserve one 16px message line even when optional and without a hint or
+   * counter, for a validated field that can show an error (DL-216). Fields
+   * with `helperText`, `showCount` + `maxLength`, `required`, or `error`
+   * reserve the line automatically.
+   */
+  reserveMessage?: boolean;
   /**
    * Count the text toward the control's own `maxLength`, shown as M3's
    * "324 / 420" at the end of the supporting row. Without a `maxLength` there

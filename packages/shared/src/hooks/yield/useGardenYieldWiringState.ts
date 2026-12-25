@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { readContract } from "@wagmi/core";
 
-import { getWagmiConfig } from "../../config/appkit";
+import { getWagmiConfig } from "../../config/wallet-config";
 import { STALE_TIME_MEDIUM } from "../../config/query-keys/constants";
 import { yieldKeys } from "../../config/query-keys/vault";
 import type { Address } from "../../types/domain";

@@ -21,8 +21,11 @@ import { createGardenMembersChain, type GardenMemberRow } from "./members-batch"
  * - `declined`: the wallet's prompt was declined. Nothing was sent.
  * - `failed`: the send proved it cannot land (nothing went out, or the chain reverted or
  *   replaced it), and a read shows they still hold the role.
- * - `unknown`: a proposal (a Safe's) has not run yet, a send that went out may still land, or
- *   the read that would say whether it landed failed.
+ * - `proposed`: the wallet answered with a proposal (a Safe's, say) that has not run, and no read
+ *   found the role gone (it is still held, or the read failed). Sending again would open a second
+ *   proposal for the same removal.
+ * - `unknown`: a send that went out may still land, or the read that would say whether it landed
+ *   failed.
  * - `notSent`: the run stopped before this pair's signature.
  */
 export type RoleRemovalOutcome =
@@ -31,6 +34,7 @@ export type RoleRemovalOutcome =
   | { status: "refused"; reason: string }
   | { status: "declined" }
   | { status: "failed"; reason?: string }
+  | { status: "proposed" }
   | { status: "unknown" }
   | { status: "notSent" };
 
@@ -60,7 +64,10 @@ export interface RoleRemovalChain {
    */
   refusal(row: GardenMemberRow): Promise<string | null>;
   /** Sends the removal and waits for it. One signature. */
-  removeRole(row: GardenMemberRow): Promise<RoleRemovalSendResult>;
+  removeRole(
+    row: GardenMemberRow,
+    options?: { onBroadcast?: () => void }
+  ): Promise<RoleRemovalSendResult>;
   /** A read proved the pair is gone without a confirmed send of ours: the roster can catch up. */
   onGone?(row: GardenMemberRow): void;
 }
@@ -68,6 +75,8 @@ export interface RoleRemovalChain {
 export interface RoleRemovalEvents {
   /** The wallet is about to ask for this pair. */
   onSending?(row: GardenMemberRow): void;
+  /** The pair's transaction was broadcast and is now waiting for confirmation. */
+  onPending?(row: GardenMemberRow): void;
   onSettled?(row: GardenMemberRow, outcome: RoleRemovalOutcome): void;
 }
 
@@ -123,7 +132,7 @@ export async function readHeldRoles(
 export async function removeGardenRolesOneByOne(
   rows: readonly GardenMemberRow[],
   chain: RoleRemovalChain,
-  { onSending, onSettled }: RoleRemovalEvents = {}
+  { onSending, onPending, onSettled }: RoleRemovalEvents = {}
 ): Promise<RoleRemovalOutcome[]> {
   const outcomes: RoleRemovalOutcome[] = [];
   const settle = (row: GardenMemberRow, outcome: RoleRemovalOutcome) => {
@@ -170,7 +179,9 @@ export async function removeGardenRolesOneByOne(
     onSending?.(row);
     let result: RoleRemovalSendResult;
     try {
-      result = await chain.removeRole(row);
+      result = onPending
+        ? await chain.removeRole(row, { onBroadcast: () => onPending(row) })
+        : await chain.removeRole(row);
     } catch (error) {
       result = {
         success: false,
@@ -204,9 +215,15 @@ export async function removeGardenRolesOneByOne(
     // A role still held is failed only after a send that proved it cannot land. Any other send
     // may already be on its way, so the pair is unconfirmed and nothing offers to send it again.
     const failed = held === true && !result.success && result.error?.cannotLand === true;
+    // A read that failed proves nothing either way: the proposal still exists, so it still waits.
+    const proposed = result.success && result.confirmation === "pending";
     settle(
       row,
-      failed ? { status: "failed", reason: result.error?.message } : { status: "unknown" }
+      failed
+        ? { status: "failed", reason: result.error?.message }
+        : proposed
+          ? { status: "proposed" }
+          : { status: "unknown" }
     );
   }
 
@@ -219,7 +236,10 @@ interface RoleRemovalChainInput {
   /** The account that signs. Without one, the send says what is missing. */
   account?: Address | null;
   /** The garden's own removal for each role: one signature each. */
-  removeByRole: Record<GardenRole, (address: Address) => Promise<RoleRemovalSendResult>>;
+  removeByRole: Record<
+    GardenRole,
+    (address: Address, options?: { onBroadcast?: () => void }) => Promise<RoleRemovalSendResult>
+  >;
   onGone?: RoleRemovalChain["onGone"];
 }
 
@@ -265,7 +285,7 @@ export function createRoleRemovalChain({
       if (!error?.reverted) throw new Error(error?.message ?? "Transaction simulation failed");
       return error.message;
     },
-    removeRole: ({ address, role }) => removeByRole[role](address),
+    removeRole: ({ address, role }, options) => removeByRole[role](address, options),
     onGone,
   };
 }

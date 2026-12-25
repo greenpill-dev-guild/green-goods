@@ -60,7 +60,7 @@ describe("opt-in service offer facts", () => {
       ["CommitmentPoolingModule", "ICommitmentVoucherAcceptance", 5],
       ["SettlementModule", "ISettlementPersonalServicePurchases", 4],
       ["VoucherRedemptionModule", "VoucherRedemptionModule", 11],
-      ["GnosisVoucherEscrow", "GnosisVoucherEscrow", 21],
+      ["GnosisVoucherEscrow", "GnosisVoucherEscrow", 25],
       ["VoucherEntitlementModule", "VoucherEntitlementModule", 10],
     ] as const;
     for (const [contract, abiName, count] of boundaries) {

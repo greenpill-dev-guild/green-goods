@@ -2,7 +2,6 @@ import { useInViewReveal } from "@green-goods/shared/hooks/ui/useInViewReveal";
 import { useIntl } from "react-intl";
 import {
   EditorialHeading,
-  EditorialKicker,
   EditorialLede,
   EditorialLinkArrow,
   EditorialTitleAccent,
@@ -171,12 +170,6 @@ export default function Glossary() {
       >
         <div className="editorial-cascade mx-auto max-w-7xl">
           <header className="border-b border-stroke-soft-200 pb-6">
-            <EditorialKicker className="mb-3">
-              {formatMessage({
-                id: "public.glossary.kicker",
-                defaultMessage: "§ 01: Terms",
-              })}
-            </EditorialKicker>
             <EditorialHeading id="public-glossary-terms-title">
               {formatMessage({
                 id: "public.glossary.title",

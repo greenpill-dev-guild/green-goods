@@ -49,7 +49,7 @@ describe("GardenSheetDescriptor", () => {
     const config = getCurrentConfig();
     expect(config).not.toBeNull();
     expect(config?.title).toBe("Hypercert");
-    expect(config?.size).toBe("lg");
+    expect(config?.size).toBe("medium");
     expect(config?.tone).toBe("garden");
     expect(isValidElement(config?.content)).toBe(true);
   });

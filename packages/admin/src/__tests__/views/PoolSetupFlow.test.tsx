@@ -42,6 +42,7 @@ type SetupSequence = ReturnType<PoolingModule["useCommitmentPoolSetupSequence"]>
 
 const mocks = vi.hoisted(() => ({
   run: vi.fn<SetupSequence["run"]>(),
+  batching: "unavailable" as SetupSequence["batching"],
   retry: vi.fn<SetupSequence["retry"]>(),
   reset: vi.fn<SetupSequence["reset"]>(),
   state: {
@@ -76,7 +77,7 @@ vi.mock(
         run: mocks.run,
         retry: mocks.retry,
         reset: mocks.reset,
-        batching: "unavailable",
+        batching: mocks.batching,
       }),
     };
   }
@@ -294,6 +295,7 @@ function fillCycle() {
 describe("PoolSetupFlow (W11)", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mocks.batching = "unavailable";
     mocks.state = {
       status: "idle",
       steps: [],
@@ -470,7 +472,11 @@ describe("PoolSetupFlow (W11)", () => {
     expect(within(dialog()).getByText("120 / 120")).toBeInTheDocument();
   });
 
-  it("submits the six first-run writes in order, pinning the charter and the season name first", async () => {
+  it.each([
+    ["unavailable", "Your wallet will ask you 6 times, one after another."],
+    ["available", "Your wallet will ask you twice, one after the other."],
+  ] as const)("ADM-056 shows the prompt count with batching %s and opens the pool after pin retry", async (batching, prompts) => {
+    mocks.batching = batching;
     // The hook reports the finished run; the flow stays open on its done screen.
     mocks.run.mockImplementation(async (steps) => {
       mocks.state = {
@@ -501,7 +507,19 @@ describe("PoolSetupFlow (W11)", () => {
     fillCycle();
     next();
     next();
-    fireEvent.click(within(dialog()).getByRole("button", { name: /^set up and open$/i }));
+    expect(within(dialog()).getByText(prompts)).toBeInTheDocument();
+    const submit = within(dialog()).getByRole("button", { name: /^set up and open$/i });
+    for (const [document, message, pin] of [
+      ["cycle", /the name could not be stored/i, mocks.pinCycleMetadata],
+      ["charter", /the agreement could not be stored/i, mocks.pinPoolCharter],
+    ] as const) {
+      pin.mockRejectedValueOnce(new PoolDocumentPinError(document, new Error("offline")));
+      fireEvent.click(submit);
+      expect(await within(dialog()).findByText(message)).toBeInTheDocument();
+      expect(submit).toBeEnabled();
+      expect(mocks.run).not.toHaveBeenCalled();
+    }
+    fireEvent.click(submit);
 
     await waitFor(() => expect(mocks.run).toHaveBeenCalledTimes(1));
     expect(mocks.pinPoolCharter).toHaveBeenCalledWith({

@@ -32,6 +32,13 @@ const PROMPT: MessageDescriptor = {
  * a request that has been sent. Each is written to fit its card on a 320px phone in every
  * language: a title on one line and a body within two.
  */
+/** An account linked for a confirmed report: this page carries on to sign it after the chat. */
+export const LINKED_CONTINUES: MessageDescriptor = {
+  id: "public.reporting.linked.continues",
+  defaultMessage:
+    "Press Publish in your chat. Then come back here: this page opens your report to sign.",
+};
+
 export const CEREMONY_COPY: Record<AgentReportingCeremony["stage"], Copy> = {
   intro: {
     title: { id: "public.reporting.intro.title", defaultMessage: "Continue From Your Chat" },

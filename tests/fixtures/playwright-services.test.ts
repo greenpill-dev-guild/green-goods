@@ -54,10 +54,6 @@ describe("Playwright service selection", () => {
       admin: true,
       client: true,
     });
-    expect(resolvePlaywrightApps({ argv: ["--project=critical-path"] })).toEqual({
-      admin: true,
-      client: true,
-    });
   });
 
   it("uses PLAYWRIGHT_APP only without CLI projects and keeps unknown selectors safe", () => {
@@ -142,8 +138,6 @@ describe("production preview profile", () => {
         NODE_ENV: "production",
         VITE_ENABLE_SW_DEV: "false",
         VITE_PASSKEY_SERVER_ENABLED: "true",
-        SENTRY_AUTH_TOKEN: "",
-        VITE_SENTRY_CLIENT_DSN: "",
         GG_ENABLE_SOURCEMAPS: "false",
       },
     });

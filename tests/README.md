@@ -53,8 +53,8 @@ The config keeps CI lanes and optional manual projects separate:
 - `client-ci` runs deterministic smoke, mock-auth session, navigation and CI specs.
 - `admin-ci` runs deterministic authentication, smoke and production-flow specs.
 - `client-full`, `chromium`, and `performance` are the default desktop wrapper projects.
-- `mobile-chrome`, `mobile-safari`, and `iphone-16-pro` are explicit device/diagnostic projects.
-- `anvil-fork`, `passkey-mock`, and `testnet` are explicit integration projects.
+- `mobile-safari` is an explicit device project, run on WebKit.
+- `anvil-fork` and `passkey-mock` are explicit integration projects.
 
 Use Bun to launch the checked-in Playwright CLI:
 
@@ -65,10 +65,9 @@ bun x playwright test tests/specs/client.session-navigation.ci.spec.ts
 
 bun run browser e2e --preset fork
 bun run browser e2e --preset passkey
-bun run browser e2e --preset testnet
 ```
 
-Fork and testnet projects have 120-second test timeouts. The default config uses one local retry,
+The fork project has a 120-second test timeout. The default config uses one local retry,
 two CI retries, four local workers, two CI workers, traces on the first retry, screenshots on
 failure, and local failure video.
 
@@ -168,6 +167,166 @@ Admin smoke mocks are separate and are not covered by this contract.
 
 Client startup warms the PWA login graph before the first test's interaction budget, matching
 the existing Admin boot warm-up. A failed warm-up does not waive a spec's readiness assertions.
+
+## Cold-load performance
+
+Two checks cover how fast a page first loads. Neither measures warm in-app interactions.
+
+The `performance` project's Client load test reads paint and layout-shift entries through
+`tests/helpers/load-metrics.ts`. Its observers replay the entries recorded since navigation
+started, so a paint that lands before the test reads the page still counts, and a Chromium page
+with no Largest Contentful Paint (LCP) sample fails instead of passing with zero. Run it with
+`bun x playwright test tests/specs/performance.spec.ts --project=performance -g "load metrics|client app loads"`.
+The project starts only the Client, so the spec's Hub and indexer cases need those services
+running too. No CI lane runs this project yet.
+
+Lighthouse Weekly audits the production builds every Monday on two profiles. Desktop keeps the
+configuration of the manual `lighthouse` operation. Mobile loads three routes cold, three runs
+each, on the profile pinned in `scripts/data/lighthouse-mobile-profile.json`: a 412 by 823 phone
+screen and simulated slow 4G (150 ms round trip, 1.6 Mbps, CPU slowed 4x).
+
+| Route | Path |
+| --- | --- |
+| Website | Client `/?presentation=website` |
+| App, signed out | Client `/home/login?presentation=pwa` |
+| Hub, signed out | Admin `/` |
+
+The Client routes name their presentation because on localhost a phone's user agent opens the App.
+
+`scripts/quality/lighthouse-report.mjs` writes each job's summary and a `cold-runs.json` artifact.
+They list every run with its commit, Chrome version, benchmark index, CPU and network settings,
+and each route's median and range for LCP, total blocking time and layout shift beside
+`scripts/data/lighthouse-mobile-baseline.json`. A median above its warning line, or a run with no
+LCP sample, raises a warning annotation; the run stays green.
+
+### Rerun the comparison
+
+Dispatch the workflow on the branch or commit you want to compare, then read the two mobile job
+summaries. Runs on one ref cancel each other, so start the next one after the last finishes.
+
+```bash
+gh workflow run lighthouse-weekly.yml --repo greenpill-dev-guild/green-goods --ref <branch>
+gh run download <run-id> --repo greenpill-dev-guild/green-goods --pattern 'lighthouse-*-mobile-weekly' --dir /tmp/lighthouse-runs/<run-id>
+```
+
+Locally, `bun run browser lighthouse --app client --profile mobile` builds and collects, and
+`node scripts/quality/lighthouse-report.mjs --app client --profile mobile` prints the comparison.
+A local machine is not the runner the baseline came from, so compare local runs with each other.
+
+### Reset the baseline
+
+The warning lines come from repeated runs on GitHub's runners. Dispatch the workflow three times
+on one commit without a slowdown, download each run's mobile artifacts as above, and build the
+baseline from every record:
+
+```bash
+node scripts/quality/lighthouse-report.mjs baseline /tmp/lighthouse-runs/*/*/cold-runs.json --out scripts/data/lighthouse-mobile-baseline.json
+```
+
+The command refuses runs with mixed settings or a missing sample. Each week is judged on a
+route's median of three runs, so the warning line comes from the medians of the baseline's
+dispatches: a route warns when its median passes the slowest of them by 20%, or by a floor of
+250 ms for LCP, 100 ms for total blocking time or 0.02 for layout shift, whichever is larger.
+One slow run in a dispatch moves neither that median nor the line.
+
+### Check that a slowdown warns
+
+A controlled slowdown replaces the mobile profile's CPU multiplier for one dispatch:
+
+```bash
+gh workflow run lighthouse-weekly.yml --repo greenpill-dev-guild/green-goods --ref <branch> -f cpu_slowdown_multiplier=8
+```
+
+A route warns when its median passes its line, and the summary says the runs used other
+settings than the baseline. A CPU slowdown moves total blocking time most. Lighthouse simulates
+LCP mostly from the network, so a route can stay under its LCP line, and a route whose blocking
+time is near zero, like the signed-out Hub, may not warn at all. The report's tests cover every
+line, including the ones a CPU slowdown does not reach.
+
+## Controlled release rehearsals
+
+From the repository root, run the Agent API, issuer, voucher award and Hats jar cases by catalog ID.
+
+```sh
+bun --no-env-file run playwright test --config tests/production-qa/playwright.controlled.config.ts
+```
+
+Use `--grep ROLL-007` to select an individual case. The Agent cases use a loopback API and disposable SQLite data. Record these results as controlled evidence. Live results come from the corresponding environment's suite.
+
+For the controlled ROLL-005 through ROLL-007 checks, set `GREEN_GOODS_QA_COOKIE_JAR_CHECKOUT` to the cookie-jar checkout containing the revision in `jar-migration.controlled.ts`, with its Foundry dependencies installed. ROLL-007 also needs the reviewed `GARDEN_FLEET_PACKET` readable by Foundry and the matching Arbitrum archive endpoint in `TAS_HATS_RPC_URL`. Supply the reviewed role candidates in `GARDEN_HATS_ACTORS` to verify each garden’s administration and yield routing. The fleet rehearsal executes on an in-memory fork. A missing packet leaves the case Blocked after the pair rollback and retry check.
+
+## Write cases
+
+Lane B's live write cases are the `*.writes.ts` files in `tests/production-qa`, run with `playwright.writes.config.ts`. A write case sets `test.use({ writes: true })` and calls `qa.authorizeWrite` before its first upload or broadcast. Without Afo's approval file, the claim ledger and a job id, it is Blocked. Approvals are single-use, so a case must fail on the product, never on its own timing, its cleanup or a path nobody had walked. Every new write case uses the helpers in `tests/fixtures/qa-write-safety.ts`. A step that makes a record a case needs is a fixture step, titled with its `QA-FIXTURE-<ID>`. The writes config runs every selected fixture step before any selected case, whatever the files' names, so a case and its fixture can share one run and its job. Select both with `--grep`; a run selects nothing it does not name.
+
+**Walk the read-only preview first.** Each live case has a read-only preview in the same file: a `QA-*` case that walks the same screens without writing. Before `qa.authorizeWrite`, the live case asks whether that preview passed in this job, and is Blocked if it did not:
+
+```ts
+const preview = previewVerdict("QA-BADGE-FEEDBACK", profile.evidenceDir);
+if (!preview.passed) blocked(preview.reason ?? "its preview did not pass");
+```
+
+The gate reads the preview's receipt for the run's `GREEN_GOODS_QA_JOB`, so the preview's final verdict counts, including its teardown checks; pass `{ environment }` to require the same environment as well. Run the previews before the live cases, in the same job and evidence folder. The write config runs one worker in file order, so previews placed first run first; otherwise run `--grep '^QA-'` before the live pass.
+
+**Wait for the indexer instead of looking once.** After a write, check what the indexer shows with `untilIndexed`. It reloads the page and looks again until the check passes or five minutes pass, then fails with what the last look saw:
+
+```ts
+await untilIndexed(
+  app,
+  async (page) => {
+    await expect(page.getByText("Taken up", { exact: true })).toBeVisible({ timeout: 5_000 });
+  },
+  { label: "the taken-up promise" }
+);
+```
+
+Keep the check short: one look at the page as it stands. The App and the Hub can show a saved reading again after a reload until it goes stale. When the case needs a fresh read, pass `beforeReload` to drop it (`forgetQueueReading` in `qa-injection-device.ts` does this for the commitment queue).
+
+**Restore what the case changes.** A case that changes a setting in order to test it wraps the change in `withRestore`:
+
+```ts
+await withRestore({
+  name: "open joining",
+  read: () => readOpenJoining(garden),
+  change: () => toggleOpenJoining(hub),
+  restore: (original) => setOpenJoining(hub, original),
+  verify: async (changed) => {
+    // the case's checks on the changed setting
+  },
+});
+```
+
+It reads the setting first, makes the change and runs the checks. Whenever the change landed it then restores the original, even when a check failed or the change threw after it reached the chain. Whether the change landed is read again, not assumed, so a change that never landed costs no restore. The restore is a write too, so the case's approval must cover it. A restore that fails or leaves another value fails the case, and the case's own failure is kept in the message.
+
+The QA signer (`tests/fixtures/qa-signer.ts`) keeps each account's next nonce and sends from one account in turn, so a second send right after a first never reuses the nonce a lagging node still reports.
+
+The case's receipt carries what the helpers did as `writeSafety`: each wait for the indexer, each restore with its original, changed and restored values, and the preview decision. It also names the job.
+
+## Injected state for deployed reads
+
+A deployed read case that is Blocked only because the indexer holds no record in the state it needs can run against that state. Set `GREEN_GOODS_QA_INJECT=1` with the usual private profile and select a case that has a scenario by ID. A read case without one runs against the deployed indexer as usual, and its test report notes that no scenario applied.
+
+```sh
+GREEN_GOODS_QA_INJECT=1 bun --no-env-file run playwright test --config tests/production-qa/playwright.config.ts --grep 'ADM-141'
+```
+
+The case's scenario changes named fields on real QA records, or copies a real record with a new key. Scenarios live in registries: each `tests/production-qa/qa-scenarios*.ts` file exports one or more records of scenario builders keyed by case ID, each named `<NAME>_SCENARIOS`. Scenarios whose missing state lives in EAS attestations or contract reads go in `qa-scenarios-eas.ts` or `qa-scenarios-chain.ts`, and the matching handler in `tests/fixtures/qa-injection-eas.ts` or `qa-injection-chain.ts` answers those requests from the scenario's `extensions`.
+
+To add scenarios, add a `tests/production-qa/qa-scenarios-<name>.ts` that exports `<NAME>_SCENARIOS`. No other file changes: `qa-test.ts` finds every `qa-scenarios*.ts` file and merges its `_SCENARIOS` exports (`tests/fixtures/qa-registries.ts`). A case ID that two registries claim stops the suite, and the error names both. A handler for a new kind of request is found the same way: a `tests/fixtures/qa-injection-<name>.ts` that exports it under a name ending in `Handler`.
+
+`tests/fixtures/qa-injection.ts` applies the scenario to every indexer query the page and the test send. Each query's filters, ordering and limit are re-applied, so the answer is the one the indexer would give if it held that state. The deployed build, chain reads and all other records stay real. A query the injector cannot answer faithfully, or a scenario it cannot build, fails the case rather than guessing. The receipt carries `injectedState`, and a pass needs the page itself to have received injected answers, or rows written to the device that the case then saw it show. Record the verdict as proof of the build's behaviour on that state, separately from the live-data verdict. Write cases never use injected state.
+
+Some cases need state that lives only on the device, such as work queued for upload, a creation queued offline or an act that gave up. Their specs write that state into the page's own job queue with `tests/fixtures/qa-injection-device.ts`, once the app has created its database. The rows use the queue's own types, and none can send: work carries no upload consent, a creation waits for Send Now, and an act that gave up is skipped by the background send. The App and the Hub keep their last reading of the queue across a reload, so the spec also clears that saved reading before it reloads. Their scenarios are in `qa-scenarios-device.ts`, or in `qa-scenarios.ts` when the case also needs indexer records.
+
+## Deployed Hats rollout checks
+
+Set `GREEN_GOODS_QA_CONFIG` to the absolute path of the private beta or production QA profile for the environment you want to check. Use its designated garden, steward and gardener. Run the following command from the repository root.
+
+```sh
+bun --no-env-file run playwright test --config tests/production-qa/playwright.lane-c.config.ts --grep 'ROLL-00[56]'
+```
+
+For the deployed ROLL-005 and ROLL-006 unsigned checks, set `GREEN_GOODS_QA_HATS_REVIEW_BLOCK` to the reviewed Arbitrum block. Set `TAS_HATS_RPC_URL` to an Arbitrum archive endpoint that retains state at that block and supports `eth_simulateV1`. The tests use the public Arbitrum endpoint by default. Unavailable historical state or simulation support leaves the case Blocked. ROLL-006 also needs the separate owner address in `GREEN_GOODS_QA_HATS_OWNER`.
 
 ## Further reading
 

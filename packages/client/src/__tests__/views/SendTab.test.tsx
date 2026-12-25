@@ -3,6 +3,8 @@
  * @vitest-environment happy-dom
  */
 
+import { getTestQueryClient } from "@green-goods/shared/__tests__/test-utils/query-client";
+import { getStablecoinSendableTokens } from "@green-goods/shared/config/tokens";
 import type { SendableTokenBalance } from "@green-goods/shared/hooks/blockchain/useSendableTokens";
 import type { useCeloWallet } from "@green-goods/shared/hooks/client-ui/wallet/useCeloWallet";
 import { waitFor } from "@testing-library/react";
@@ -80,6 +82,7 @@ let mockIsOnline = true;
 let mockRealConfirm = false;
 let mockGardeners: string[] = [MEMBER];
 let mockExtraMember = false;
+let mockGardenTokenId = 2n;
 
 let mockTokensState: { tokens: SendableTokenBalance[]; isLoading: boolean; isError: boolean } = {
   tokens: [usdcToken],
@@ -138,6 +141,8 @@ vi.mock("@green-goods/shared/hooks/blockchain/useBaseLists", async (importOrigin
       data: [
         {
           id: "0xgarden",
+          chainId: 42161,
+          tokenID: mockGardenTokenId,
           name: "Garden Alpha",
           gardeners: mockGardeners,
           stewards: mockExtraMember ? [SELF, NON_GARDENER] : [SELF],
@@ -221,6 +226,7 @@ vi.mock("@green-goods/shared/config/pimlico", async (importOriginal) => ({
   createPublicClientForChain: () => ({ readContract: mockFeeRead }),
 }));
 
+import { ZAR_RATE_QUERY_KEY } from "../../views/Home/WalletSheet/Send/valrCashOut";
 import { SendTab } from "../../views/Home/WalletSheet/SendTab";
 
 async function pickMemberAndToken(user: ReturnType<typeof userEvent.setup>, tokenName: RegExp) {
@@ -244,9 +250,101 @@ describe("SendTab", () => {
     mockAuthMode = "passkey";
     mockChainId = 42161;
     mockGardeners = [MEMBER];
+    mockGardenTokenId = 2n;
     mockExtraMember = false;
     mockCeloState = makeCeloState();
     mockTokensState = { tokens: [goodsToken, usdcToken], isLoading: false, isError: false };
+  });
+
+  it.each([
+    "openfort",
+    "passkey",
+    "wallet",
+  ])("guides a Dignity %s account through an Arbitrum USDC send", async (authMode) => {
+    const user = userEvent.setup();
+    const nativeUsdc = getStablecoinSendableTokens(42161).find((token) => token.symbol === "USDC")!;
+    localStorage.clear();
+    getTestQueryClient().setQueryData(ZAR_RATE_QUERY_KEY, {
+      rate: 17.5,
+      date: new Date().toISOString().slice(0, 10),
+    });
+    mockGardenTokenId = 18n;
+    mockGardeners = [SELF];
+    mockAuthMode = authMode;
+    mockTokensState = { ...mockTokensState, tokens: [{ ...usdcToken, ...nativeUsdc }] };
+    mockSend.mockImplementation((_params, callbacks) =>
+      authMode === "passkey"
+        ? callbacks.onError(
+            Object.assign(new Error("Receipt timeout"), {
+              name: "WaitForUserOperationReceiptTimeoutError",
+            })
+          )
+        : callbacks.onSuccess({
+            sponsored: authMode !== "wallet",
+            hash: `0x${"1".repeat(64)}`,
+            account: SELF,
+          })
+    );
+
+    render(<SendTab />);
+    expect(screen.getByText(/balance is worth about R100 or more/)).toBeVisible();
+    await user.click(screen.getByRole("button", { name: "Cash out to bank" }));
+    expect(screen.getByRole("link", { name: "Open VALR" })).toHaveAttribute(
+      "href",
+      "https://www.valr.com/"
+    );
+    const address = screen.getByRole("textbox", { name: "VALR deposit address" });
+    await user.type(address, "0xinvalid");
+    expect(screen.getByRole("button", { name: "Continue" })).toBeDisabled();
+    await user.clear(address);
+    await user.type(address, MEMBER);
+    await user.click(screen.getByRole("button", { name: "Continue" }));
+    await user.type(screen.getByRole("textbox", { name: "How much" }), "10");
+    await user.click(screen.getByRole("button", { name: "Review" }));
+    expect(screen.getByText(MEMBER)).toBeVisible();
+    expect(screen.getByText(/175\.00/)).toBeVisible();
+    expect(
+      screen.getByText(
+        authMode === "wallet"
+          ? /you pay the arbitrum network fee in eth/i
+          : /green goods covers the network fee/i
+      )
+    ).toBeVisible();
+    expect(mockSend).not.toHaveBeenCalled();
+    await user.click(screen.getByRole("button", { name: "Send to VALR" }));
+    expect(mockSend).toHaveBeenCalledOnce();
+    expect(mockSend.mock.calls[0][0]).toMatchObject({
+      token: nativeUsdc,
+      to: MEMBER,
+      amount: 10_000_000n,
+    });
+    if (authMode === "passkey") {
+      expect(screen.getByText(/This transfer may still arrive/)).toBeVisible();
+      expect(screen.queryByRole("button", { name: "Send to VALR" })).not.toBeInTheDocument();
+      expect(screen.queryByText("USDC sent to your VALR address")).not.toBeInTheDocument();
+      return;
+    }
+    await user.click(screen.getByRole("button", { name: "Done" }));
+    await user.click(screen.getByRole("button", { name: "Cash out to bank" }));
+    expect(screen.getByRole("textbox", { name: "VALR deposit address" })).toHaveValue(MEMBER);
+  });
+
+  it.each([
+    [2n, 42161, "passkey", true],
+    [18n, 42220, "passkey", true],
+    [18n, 42161, "embedded", true],
+    [18n, 42161, "wallet", false],
+    [18n, 42161, "passkey", false],
+  ])("hides the pilot for garden %s, wallet chain %s, auth mode %s, gardener %s", (garden, chain, auth, member) => {
+    const nativeUsdc = getStablecoinSendableTokens(42161).find((token) => token.symbol === "USDC")!;
+    mockGardenTokenId = garden;
+    mockGardeners = [member ? SELF : MEMBER];
+    mockChainId = chain;
+    mockAuthMode = auth;
+    mockTokensState = { ...mockTokensState, tokens: [{ ...usdcToken, ...nativeUsdc }] };
+    render(<SendTab />);
+    expect(screen.queryByRole("button", { name: "Cash out to bank" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^Send USDC/ })).toBeVisible();
   });
 
   it("walks recipient → token+amount → review and confirms a USDC send", async () => {
@@ -868,5 +966,238 @@ describe("Celo wallet", () => {
     await screen.findByRole("button", { name: "Send" });
     expect(screen.getByText("1.00001 G$")).toBeInTheDocument();
     expect(screen.getByText("0.00001 G$")).toBeInTheDocument();
+  });
+});
+
+describe("Send to my own wallet (PRD-1785)", () => {
+  const OUTSIDE = "0x4444444444444444444444444444444444444444" as const;
+  const OWN = "Send to my own wallet";
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    localStorage.clear();
+    mockSend.mockReset();
+    mockSendFailed = false;
+    mockSendPending = false;
+    mockSendNotice = null;
+    mockFeeRead.mockReset();
+    mockFeeRead.mockResolvedValue([0n, false]);
+    mockIsOnline = true;
+    mockAuthMode = "passkey";
+    mockChainId = 42161;
+    mockCeloState = { ...makeCeloState(), token: celoToken, canSend: true };
+    mockGardeners = [SELF, MEMBER];
+    mockGardenTokenId = 2n;
+    mockExtraMember = false;
+    mockTokensState = { tokens: [], isLoading: false, isError: false };
+  });
+
+  async function reviewSend(user: ReturnType<typeof userEvent.setup>) {
+    await user.click(screen.getByRole("button", { name: OWN }));
+    await user.type(screen.getByRole("textbox", { name: "Your wallet address" }), OUTSIDE);
+    await user.click(screen.getByRole("button", { name: "Continue" }));
+    await user.type(screen.getByRole("textbox", { name: "How much" }), "10");
+    await waitFor(() => expect(screen.getByRole("button", { name: "Review" })).toBeEnabled());
+    await user.click(screen.getByRole("button", { name: "Review" }));
+    return screen.findByRole("button", { name: "Send G$" });
+  }
+
+  it("sends G$ only to a checked outside wallet, then opens on it next time", async () => {
+    const user = userEvent.setup();
+    mockSend.mockImplementation((_params, callbacks) =>
+      callbacks.onSuccess({ sponsored: true, hash: `0x${"1".repeat(64)}`, account: SELF })
+    );
+    render(<SendTab />);
+    await user.click(screen.getByRole("button", { name: OWN }));
+
+    const address = screen.getByRole("textbox", { name: "Your wallet address" });
+    for (const [refused, reason] of [
+      [SELF, /This is your Green Goods account/],
+      [celoToken.address, /G\$ can’t go to this one/],
+      ["0x546698368a246539Df5e641EdC2b79c5782ea359", /G\$ can’t go to this one/],
+      ["0xinvalid", /G\$ can’t go to this one/],
+    ] as const) {
+      await user.clear(address);
+      await user.type(address, refused);
+      expect(screen.getByText(reason)).toBeVisible();
+      expect(screen.getByRole("button", { name: "Continue" })).toBeDisabled();
+    }
+
+    await user.clear(address);
+    await user.type(address, OUTSIDE);
+    await user.click(screen.getByRole("button", { name: "Continue" }));
+    expect(screen.getByText(/First time\? Send a small amount/)).toBeVisible();
+    await user.click(screen.getByRole("button", { name: "Max" }));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Review" })).toBeEnabled());
+    await user.click(screen.getByRole("button", { name: "Review" }));
+    const send = await screen.findByRole("button", { name: "Send G$" });
+    expect(screen.getByText(OUTSIDE)).toBeVisible();
+    expect(mockSend).not.toHaveBeenCalled();
+    await user.click(send);
+
+    expect(await screen.findByText("25 G$ sent")).toBeVisible();
+    expect(screen.getByText(/This address is saved on this device/)).toBeVisible();
+    expect(mockSend).toHaveBeenCalledOnce();
+    expect(mockSend.mock.calls[0][0]).toMatchObject({
+      to: OUTSIDE,
+      amount: celoToken.balance,
+      token: { chainId: 42220, address: celoToken.address },
+      reviewedFee: { fee: 0n, recipientAmount: celoToken.balance },
+    });
+    expect(screen.getByRole("link", { name: "View receipt" })).toHaveAttribute(
+      "href",
+      `https://celoscan.io/tx/0x${"1".repeat(64)}`
+    );
+
+    await user.click(screen.getByRole("button", { name: "Done" }));
+    await user.click(screen.getByRole("button", { name: OWN }));
+    expect(screen.getByRole("textbox", { name: "How much" })).toHaveValue("");
+    expect(screen.queryByText(/First time\?/)).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Change wallet" }));
+    const saved = screen.getByRole("textbox", { name: "Your wallet address" });
+    expect(saved).toHaveValue(OUTSIDE);
+
+    // A different wallet is a first send again, whatever was saved before.
+    await user.clear(saved);
+    await user.type(saved, NON_GARDENER);
+    await user.click(screen.getByRole("button", { name: "Continue" }));
+    expect(screen.getByText(/First time\?/)).toBeVisible();
+  });
+
+  it("never calls a send that may still land failed, or offers it again", async () => {
+    const user = userEvent.setup();
+    mockSend.mockImplementation((_params, callbacks) =>
+      callbacks.onError(
+        Object.assign(new Error("Receipt timeout"), {
+          name: "WaitForUserOperationReceiptTimeoutError",
+        })
+      )
+    );
+    render(<SendTab />);
+    await user.click(await reviewSend(user));
+    expect(await screen.findByText(/This transfer may still arrive/)).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Send G$" })).not.toBeInTheDocument();
+  });
+
+  it("holds a retry whose token fee changed, and sends once the new fee is reviewed", async () => {
+    const user = userEvent.setup();
+    mockSend.mockImplementationOnce((_params, callbacks) =>
+      callbacks.onError(new Error("User rejected"))
+    );
+    render(<SendTab />);
+    await user.click(await reviewSend(user));
+    expect(await screen.findByText(/The send didn't complete/)).toBeVisible();
+    mockFeeRead.mockResolvedValue([10n ** 18n, true]);
+    await user.click(screen.getByRole("button", { name: "Send G$" }));
+    expect(await screen.findByText(/The G\$ token fee changed/)).toBeVisible();
+    expect(screen.getByText("11 G$")).toBeVisible();
+    expect(mockSend).toHaveBeenCalledOnce();
+    await user.click(screen.getByRole("button", { name: "Send G$" }));
+    await waitFor(() => expect(mockSend).toHaveBeenCalledTimes(2));
+    expect(mockSend.mock.calls[1][0].reviewedFee).toMatchObject({ fee: 10n ** 18n });
+  });
+
+  it("sends once however often Send is pressed while a retry checks the fee", async () => {
+    const user = userEvent.setup();
+    mockSend.mockImplementationOnce((_params, callbacks) =>
+      callbacks.onError(new Error("User rejected"))
+    );
+    render(<SendTab />);
+    await user.click(await reviewSend(user));
+    expect(await screen.findByText(/The send didn't complete/)).toBeVisible();
+
+    let answer: (fee: [bigint, boolean]) => void = () => {};
+    mockFeeRead.mockReturnValueOnce(
+      new Promise((resolve) => {
+        answer = resolve;
+      })
+    );
+    const retry = screen.getByRole("button", { name: "Send G$" });
+    await user.click(retry);
+    await user.click(retry);
+    await user.click(retry);
+    expect(mockSend).toHaveBeenCalledOnce();
+    answer([0n, false]);
+    await waitFor(() => expect(mockSend).toHaveBeenCalledTimes(2));
+  });
+
+  it("lets a person close during a slow fee check, and then sends nothing", async () => {
+    const user = userEvent.setup();
+    render(<SendTab />);
+    const send = await reviewSend(user);
+    let answer: (fee: [bigint, boolean]) => void = () => {};
+    mockFeeRead.mockReturnValueOnce(
+      new Promise((resolve) => {
+        answer = resolve;
+      })
+    );
+    await user.click(send);
+    await user.click(screen.getByRole("button", { name: "Close" }));
+    expect(screen.queryByRole("button", { name: "Send G$" })).not.toBeInTheDocument();
+    answer([0n, false]);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(mockSend).not.toHaveBeenCalled();
+  });
+
+  it("claims a saved wallet only when the device kept it", async () => {
+    const user = userEvent.setup();
+    const device = localStorage;
+    vi.stubGlobal("localStorage", {
+      getItem: () => null,
+      setItem: () => {
+        throw new Error("Storage is blocked");
+      },
+    });
+    mockSend.mockImplementation((_params, callbacks) =>
+      callbacks.onSuccess({ sponsored: true, hash: `0x${"1".repeat(64)}`, account: SELF })
+    );
+    render(<SendTab />);
+    await user.click(await reviewSend(user));
+    expect(await screen.findByText("10 G$ sent")).toBeVisible();
+    expect(screen.queryByText(/saved on this device/)).not.toBeInTheDocument();
+    vi.stubGlobal("localStorage", device);
+  });
+
+  it("withdraws Max when G$ charges its fee on top of the whole balance", async () => {
+    const user = userEvent.setup();
+    mockFeeRead.mockResolvedValue([10n ** 18n, true]);
+    render(<SendTab />);
+    await user.click(screen.getByRole("button", { name: OWN }));
+    await user.type(screen.getByRole("textbox", { name: "Your wallet address" }), OUTSIDE);
+    await user.click(screen.getByRole("button", { name: "Continue" }));
+    await user.click(screen.getByRole("button", { name: "Max" }));
+    expect(await screen.findByText(/Enter an amount that leaves room/)).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Max" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Review" })).toBeDisabled();
+  });
+
+  it("says the balance could not refresh instead of showing a zero send", async () => {
+    const user = userEvent.setup();
+    const { rerender } = render(<SendTab />);
+    await reviewSend(user);
+    mockCeloState = { ...mockCeloState, token: { ...celoToken, errored: true }, canSend: false };
+    rerender(<SendTab />);
+    expect(screen.getByText(/Your Celo balance couldn't refresh/)).toBeVisible();
+    expect(screen.queryByText("You send")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Send G$" })).toBeDisabled();
+  });
+
+  it("keeps one account's saved wallet from another on the same device", async () => {
+    const user = userEvent.setup();
+    localStorage.setItem(`green-goods:own-wallet:celo-gdollar:v1:${MEMBER}`, OUTSIDE);
+    render(<SendTab />);
+    await user.click(screen.getByRole("button", { name: OWN }));
+    expect(screen.getByRole("textbox", { name: "Your wallet address" })).toHaveValue("");
+  });
+
+  it.each([
+    ["another garden", () => (mockGardenTokenId = 18n)],
+    ["someone who is not a gardener", () => (mockGardeners = [MEMBER])],
+    ["a connected wallet", () => (mockAuthMode = "wallet")],
+  ])("is not offered to %s", (_who, arrange) => {
+    arrange();
+    render(<SendTab />);
+    expect(screen.queryByRole("button", { name: OWN })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^Send G\$/ })).toBeVisible();
   });
 });

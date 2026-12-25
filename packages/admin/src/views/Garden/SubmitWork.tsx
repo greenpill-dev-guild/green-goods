@@ -69,7 +69,7 @@ export default function SubmitWork() {
     <>
       <AdminDialog
         open
-        size="lg"
+        size="flow"
         variant="flow"
         tone="garden"
         className={ADMIN_FLOW_DIALOG_CLASS}

@@ -69,17 +69,19 @@ function fakeChain({
       async ({ address }: GardenMemberRow): Promise<string | null> =>
         refused[address.toLowerCase()] ?? null
     ),
-    removeRole: vi.fn(async ({ address }: GardenMemberRow) => {
-      const key = address.toLowerCase();
-      const scripted = sends[key] ?? { success: true, hash };
-      if (scripted instanceof Error) {
-        errored.add(key);
-        throw scripted;
+    removeRole: vi.fn(
+      async ({ address }: GardenMemberRow, _options?: { onBroadcast?: () => void }) => {
+        const key = address.toLowerCase();
+        const scripted = sends[key] ?? { success: true, hash };
+        if (scripted instanceof Error) {
+          errored.add(key);
+          throw scripted;
+        }
+        if (scripted.success && scripted.confirmation !== "pending") removed.add(key);
+        else errored.add(key);
+        return scripted;
       }
-      if (scripted.success && scripted.confirmation !== "pending") removed.add(key);
-      else errored.add(key);
-      return scripted;
-    }),
+    ),
     onGone: vi.fn(),
   } satisfies RoleRemovalChain;
   return chain;
@@ -217,13 +219,24 @@ describe("modules/garden/members-removal", () => {
     expect(statuses(unread)).toEqual(["unknown", "notSent"]);
   });
 
-  it("counts a proposal that has not run as unconfirmed, and signs nothing after it", async () => {
+  it("names a proposal that has not run, apart from an unclear send, and signs nothing after it", async () => {
     const proposal = { success: true, hash, confirmation: "pending" } as const;
     const waiting = await removeGardenRolesOneByOne(
       [evaluatorOf(ADA), evaluatorOf(BEN)],
       fakeChain({ sends: { [ADA.toLowerCase()]: proposal } })
     );
-    expect(statuses(waiting)).toEqual(["unknown", "notSent"]);
+    // A second send would open a second proposal, so the review must know it is one.
+    expect(statuses(waiting)).toEqual(["proposed", "notSent"]);
+
+    // A read that fails right after the proposal proves nothing: it is still a waiting proposal.
+    const unread = await removeGardenRolesOneByOne(
+      [evaluatorOf(ADA)],
+      fakeChain({
+        sends: { [ADA.toLowerCase()]: proposal },
+        readsAfterError: { [ADA.toLowerCase()]: new Error("rpc down") },
+      })
+    );
+    expect(statuses(unread)).toEqual(["proposed"]);
 
     // A proposal that already ran shows on chain, so it counts.
     const ran = await removeGardenRolesOneByOne(
@@ -324,5 +337,23 @@ describe("modules/garden/members-removal", () => {
     expect(held).toEqual([null, false, true]);
     // A pair a check finds gone leaves the roster, so Back does not offer it again.
     expect(chain.onGone).toHaveBeenCalledExactlyOnceWith(evaluatorOf(BEN));
+  });
+
+  it("reports onPending between onSending and onSettled when the send broadcasts", async () => {
+    const events: string[] = [];
+    const chain = fakeChain();
+    chain.removeRole.mockImplementation(async (_row, options) => {
+      options?.onBroadcast?.();
+      return { success: true, hash };
+    });
+
+    const outcomes = await removeGardenRolesOneByOne([evaluatorOf(ADA)], chain, {
+      onSending: (row) => events.push(`sending ${row.address}`),
+      onPending: (row) => events.push(`pending ${row.address}`),
+      onSettled: (row, outcome) => events.push(`${outcome.status} ${row.address}`),
+    });
+
+    expect(outcomes).toEqual([{ status: "removed", transactionHash: hash }]);
+    expect(events).toEqual([`sending ${ADA}`, `pending ${ADA}`, `removed ${ADA}`]);
   });
 });

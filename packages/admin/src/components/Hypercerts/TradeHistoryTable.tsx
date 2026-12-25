@@ -135,7 +135,7 @@ export function TradeHistoryTable({
                     href={`${explorerUrl}/tx/${trade.txHash}`}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-0.5 type-meta text-primary-base transition hover:text-primary-darker"
+                    className="inline-flex items-center gap-0.5 type-meta text-primary-on-surface transition hover:text-primary-darker"
                   >
                     <RiExternalLinkLine className="h-3.5 w-3.5" />
                   </a>

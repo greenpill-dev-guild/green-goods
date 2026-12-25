@@ -17,6 +17,7 @@ import {
 import { isCancelledTxError } from "../../utils/errors/tx-error-classifier";
 import { useTransactionSender } from "../blockchain/useTransactionSender";
 import { useCeremonyAccount } from "./useCeremonyAccount";
+import { useCeremonyRecords } from "./useCeremonyRecords";
 
 type PermissionStage =
   | "idle"
@@ -242,6 +243,15 @@ export function useAgentReportingPermissions(options: { reader?: PermissionReade
         }));
     }
   }, [owner.account, reader, scan, sender]);
+  useCeremonyRecords({
+    page: "permissions",
+    stage: state.stage,
+    error: state.error,
+    // Reading the account's permissions. Not the wallet prompt, and not a sent revoke, which
+    // waits for the person to check again.
+    waiting: state.stage === "inspecting",
+  });
+
   return {
     ...owner,
     ...state,

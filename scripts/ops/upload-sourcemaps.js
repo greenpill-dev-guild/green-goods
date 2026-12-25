@@ -14,6 +14,7 @@
  *   --skip-build               Skip build step (use existing dist)
  *   --dry-run                  Show what would be done without uploading
  *   --keep-maps                Don't delete source maps after upload
+ *   --include <glob>          Select matching chunks, repeat to include more
  *   --version <version>        Override version (default: git commit SHA)
  *   --env <staging|production> Environment (default: staging)
  *   --help, -h                 Show this help message
@@ -74,6 +75,7 @@ const config = {
   skipBuild: false,
   dryRun: false,
   keepMaps: false,
+  include: [],
   version: null,
   env: "staging",
 };
@@ -302,6 +304,7 @@ function showHelp() {
   console.log("  --skip-build       Skip build step, use existing dist folder");
   console.log("  --dry-run          Show what would be done without actually uploading");
   console.log("  --keep-maps        Don't delete source maps after upload");
+  console.log("  --include <glob>   Select matching chunks, repeat to include more");
   console.log("  --version <ver>    Override version (default: git commit SHA)");
   console.log("  --env <env>        Environment: staging or production (default: staging)");
   console.log("  --help, -h         Show this help message");
@@ -362,6 +365,13 @@ for (let i = 0; i < args.length; i++) {
       break;
     case "--keep-maps":
       config.keepMaps = true;
+      break;
+    case "--include":
+      if (i + 1 >= args.length || args[i + 1].startsWith("-")) {
+        printError("Missing value for --include");
+        process.exit(1);
+      }
+      config.include.push(args[++i]);
       break;
     case "--version":
       if (i + 1 >= args.length || args[i + 1].startsWith("-")) {
@@ -440,11 +450,12 @@ async function uploadSourceMapsForApp(appName) {
     return false;
   }
   printSuccess(`Found ${mapCount} source map files`);
+  const includeFlags = config.include.map((pattern) => " --include " + shellQuote(pattern)).join("");
 
   if (config.dryRun) {
     printWarning("DRY RUN - Would upload source maps with:");
-    console.log(`  ${posthogCliBin} sourcemap inject --directory ${appConfig.dist} --project ${appConfig.project} --version ${version} --release-mode symbol-set`);
-    console.log(`  ${posthogCliBin} sourcemap upload --directory ${appConfig.dist}${config.keepMaps ? "" : " --delete-after"} --release-mode symbol-set`);
+    console.log(`  ${posthogCliBin} sourcemap inject --directory ${appConfig.dist} --project ${appConfig.project} --version ${version} --release-mode symbol-set${includeFlags}`);
+    console.log(`  ${posthogCliBin} sourcemap upload --directory ${appConfig.dist}${config.keepMaps ? "" : " --delete-after"} --release-mode symbol-set${includeFlags}`);
     return true;
   }
 
@@ -463,7 +474,7 @@ async function uploadSourceMapsForApp(appName) {
   printInfo("Injecting source map metadata...");
   try {
     await runCommand(
-      `${shellQuote(posthogCliBin)} sourcemap inject --directory "${appConfig.dist}" --project "${appConfig.project}" --version "${version}" --release-mode symbol-set`,
+      `${shellQuote(posthogCliBin)} sourcemap inject --directory "${appConfig.dist}" --project "${appConfig.project}" --version "${version}" --release-mode symbol-set${includeFlags}`,
       { env: cliEnv }
     );
     printSuccess("Metadata injected");
@@ -476,7 +487,7 @@ async function uploadSourceMapsForApp(appName) {
   printInfo("Uploading source maps to PostHog...");
   try {
     const deleteFlag = config.keepMaps ? "" : " --delete-after";
-    await runCommand(`${shellQuote(posthogCliBin)} sourcemap upload --directory "${appConfig.dist}"${deleteFlag} --release-mode symbol-set`, {
+    await runCommand(`${shellQuote(posthogCliBin)} sourcemap upload --directory "${appConfig.dist}"${deleteFlag} --release-mode symbol-set${includeFlags}`, {
       env: cliEnv,
     });
     printSuccess("Source maps uploaded");

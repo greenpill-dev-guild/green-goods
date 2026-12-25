@@ -10,6 +10,10 @@
 
 ## Acceptance Checks
 
+Owner is the lane that proves the check. Before that lane is marked `passed` or `completed` in an
+active hub, fill in Evidence for each of its rows: the command and result, or a link to the report.
+`node scripts/harness/plan-hub.mjs validate` fails while any of those rows is empty or `pending`.
+
 | ID | Behavior Boundary | Check | Owner | Evidence |
 |---|---|---|---|---|
 | AC-1 | | | `ui` | |

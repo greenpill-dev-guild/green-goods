@@ -6,6 +6,7 @@ import type { Address } from "viem";
 import { DEFAULT_CHAIN_ID } from "../../config/default-chain";
 import { logger } from "../../modules/app/logger";
 import { getWorkApprovals, getWorks } from "../../modules/data/eas";
+import { cancellableReader, createEasClient } from "../../modules/data/graphql-client";
 import {
   applyAttestationFilters,
   extractWorkMetadata,
@@ -41,12 +42,12 @@ export function useAttestations(
 
   const query = useQuery({
     queryKey: hypercertsKeys.attestations(gardenId, filters),
-    queryFn: async (): Promise<HypercertAttestation[]> => {
+    queryFn: async ({ signal }): Promise<HypercertAttestation[]> => {
       if (!gardenId) return [];
 
       // Fetch works and approvals in parallel - same as useWorks
       const [works, approvals] = await Promise.all([
-        getWorks(gardenId, chainId),
+        getWorks(gardenId, chainId, cancellableReader(createEasClient(chainId), signal)),
         getWorkApprovals(undefined, chainId),
       ]);
 

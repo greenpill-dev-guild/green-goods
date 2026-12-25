@@ -25,7 +25,7 @@ import {
   createSmartAccountClientResolver,
   invalidateSmartAccountClientResolver,
 } from "../../auth/smartAccountClientResolver";
-import type { ContractCall } from "../types";
+import { type ContractCall, TransactionConfirmationPendingError } from "../types";
 
 // ============================================
 // Import after mocks
@@ -95,18 +95,33 @@ describe("PasskeySender", () => {
       expect(mockSendUserOperation.mock.calls[0][0]).not.toHaveProperty("callGasLimit");
     });
 
-    it("quotes a batch at the call gas its send will ask for", async () => {
-      Object.assign(client, {
-        prepareUserOperation: vi.fn(async () => fakePreparedUserOperation(client.account!.address)),
+    it("quotes and sends the same additive callback gas on a sponsored batch", async () => {
+      const base = fakePreparedUserOperation(client.account!.address);
+      Object.assign(client, { prepareUserOperation: vi.fn(async () => base) });
+      mockSendUserOperation.mockImplementation(async (request) => {
+        await request.account!.signUserOperation({
+          ...base,
+          callGasLimit: request.callGasLimit as bigint,
+        });
+        return MOCK_TX_HASH;
       });
       const budget = createMockBatchBudget({ sponsorship: "required" });
+      const call = createMockContractCall({
+        chainId: undefined,
+        gasHeadroomPercent: 10,
+        gasBuffer: 2_000_000n,
+      });
 
       const plain = await sender.preflightBatch([TEST_CALL], budget);
-      const withHeadroom = await sender.preflightBatch(
-        [createMockContractCall({ chainId: undefined, gasHeadroomPercent: 50 })],
-        budget
+      const quoted = await sender.preflightBatch([call], budget);
+      expect(BigInt(quoted.gas) - BigInt(plain.gas)).toBe(2_000_000n);
+      await sender.sendContractCall(call, { batchBudget: budget });
+      expect(mockSendUserOperation).toHaveBeenCalledWith(
+        expect.objectContaining({ callGasLimit: 2_100_000n })
       );
-      expect(BigInt(withHeadroom.gas) - BigInt(plain.gas)).toBe(50_000n);
+      expect(client.account!.signUserOperation).toHaveBeenCalledWith(
+        expect.objectContaining({ callGasLimit: 2_100_000n })
+      );
     });
 
     it.each([
@@ -271,12 +286,23 @@ describe("passkey chain routing", () => {
     );
   });
 
-  it("propagates receipt failures without resubmitting", async () => {
+  it("keeps the operation pending when its receipt read fails", async () => {
     const client = createFakeSmartAccountClient();
-    client.waitForUserOperationReceipt.mockRejectedValue(new Error("receipt unavailable"));
-    await expect(new PasskeySender(client).sendContractCall(TEST_CALL)).rejects.toThrow(
-      "receipt unavailable"
+    const cause = new Error("receipt unavailable");
+    client.waitForUserOperationReceipt.mockRejectedValue(cause);
+    const onBroadcastReference = vi.fn();
+    const onBroadcast = vi.fn();
+    const result = new PasskeySender(client).sendContractCall(TEST_CALL, {
+      onBroadcastReference,
+      onBroadcast,
+    });
+
+    await expect(result).rejects.toBeInstanceOf(TransactionConfirmationPendingError);
+    await expect(result).rejects.toMatchObject({ cause, submission: undefined });
+    expect(onBroadcastReference).toHaveBeenCalledWith(
+      expect.objectContaining({ kind: "user-operation", hash: MOCK_TX_HASH })
     );
+    expect(onBroadcast).not.toHaveBeenCalled();
     expect(client.sendUserOperation).toHaveBeenCalledOnce();
   });
 

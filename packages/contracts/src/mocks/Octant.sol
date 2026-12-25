@@ -66,6 +66,7 @@ contract MockOctantVault is IOctantVault {
     mapping(address strategy => bool active) public activeStrategies;
     mapping(address strategy => uint256 activation) public strategyActivation;
     mapping(address strategy => uint256 maxDebt) public strategyMaxDebt;
+    mapping(address strategy => uint256 debt) public strategyDebt;
     mapping(address account => uint256 roles) public accountRoles;
     address[] public defaultQueue;
 
@@ -84,6 +85,7 @@ contract MockOctantVault is IOctantVault {
     error SetAutoAllocateReverted();
     error SetAccountantReverted();
     error RevokeStrategyReverted();
+    error StrategyHasDebt();
 
     constructor(
         address _asset,
@@ -108,6 +110,11 @@ contract MockOctantVault is IOctantVault {
 
     function setRevokeStrategyReverts(bool shouldRevert) external {
         revertOnRevokeStrategy = shouldRevert;
+    }
+
+    /// @notice Set the debt strategies() reports for a strategy
+    function setStrategyDebt(address strategy, uint256 debt) external {
+        strategyDebt[strategy] = debt;
     }
 
     /// @notice Configure shares to mint during process_report (simulates yield → donation address)
@@ -212,6 +219,8 @@ contract MockOctantVault is IOctantVault {
     function revoke_strategy(address _strategy) external override {
         if (msg.sender != roleManager) revert UnauthorizedRoleManager();
         if (revertOnRevokeStrategy) revert RevokeStrategyReverted();
+        // Mirrors the real vault: a strategy with debt cannot be revoked.
+        if (strategyDebt[_strategy] != 0) revert StrategyHasDebt();
         activeStrategies[_strategy] = false;
         // Remove from defaultQueue (mirrors real vault behavior)
         uint256 len = defaultQueue.length;
@@ -234,7 +243,7 @@ contract MockOctantVault is IOctantVault {
         returns (uint256 activation, uint256 lastReport, uint256 currentDebt, uint256 maxDebt)
     {
         if (activeStrategies[_strategy]) {
-            return (strategyActivation[_strategy], block.timestamp, 0, strategyMaxDebt[_strategy]);
+            return (strategyActivation[_strategy], block.timestamp, strategyDebt[_strategy], strategyMaxDebt[_strategy]);
         }
         return (0, 0, 0, 0);
     }

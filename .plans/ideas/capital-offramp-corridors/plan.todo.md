@@ -2,9 +2,9 @@
 
 **Feature Slug**: `capital-offramp-corridors`  
 **Stage**: `ideas`
-**Status**: `IDEA — independent review complete; corridor/provider selection open`
+**Status**: `IDEA: independent review complete; the first corridor is RESR-124, the Dignity pilot's route to a South African bank account`
 **Created**: 2026-08-03  
-**Last Updated**: `2026-10-06`
+**Last Updated**: `2026-12-11`
 
 ## Status reconciliation (2026-10-06)
 
@@ -93,7 +93,7 @@ No live value transfer is authorized.
 ## Documentation validation
 
 - [ ] `node scripts/harness/plan-hub.mjs validate`
-- [ ] Re-read RESR-71 and the Linear project after every sync.
+- [ ] Re-read RESR-124 and the Promises and Rewards Flow project after every sync.
 - [ ] Confirm no provider-selection language appears without the required evidence.
 - [ ] Confirm all source dates and regulator records are current at decision time.
 

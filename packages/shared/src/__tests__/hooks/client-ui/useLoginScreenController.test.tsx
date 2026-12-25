@@ -13,10 +13,16 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { toastService } from "../../../components/Toast/toast.service";
 import { useLoginScreenController } from "../../../hooks/client-ui/auth/useLoginScreenController";
 import enMessages from "../../../i18n/en.json";
+import { setStoredUsername } from "../../../modules/auth/session";
+import {
+  LegacyPasskeyRetryError,
+  PasskeyNotFoundError,
+} from "../../../workflows/auth-passkey-errors";
 
 const auth = vi.hoisted(() => ({
   current: {} as Record<string, unknown>,
   serverEnabled: true,
+  locale: "en",
 }));
 
 vi.mock("../../../hooks/auth/useAuth", () => ({ useAuth: () => auth.current }));
@@ -41,7 +47,7 @@ const routes = { login: "/login", home: "/home" };
 function renderController(entry: string | { pathname: string; state?: unknown } = "/login") {
   const wrapper = ({ children }: { children: ReactNode }) => (
     <MemoryRouter initialEntries={[entry]}>
-      <IntlProvider locale="en" messages={enMessages}>
+      <IntlProvider locale={auth.locale} messages={enMessages}>
         {children}
       </IntlProvider>
     </MemoryRouter>
@@ -50,6 +56,8 @@ function renderController(entry: string | { pathname: string; state?: unknown } 
 }
 
 beforeEach(() => {
+  localStorage.clear();
+  auth.locale = "en";
   auth.serverEnabled = true;
   auth.current = {
     isAuthenticated: false,
@@ -60,6 +68,7 @@ beforeEach(() => {
     loginWithPasskey: vi.fn(async () => undefined),
     createAccount: vi.fn(async () => undefined),
     loginWithWallet: vi.fn(),
+    retry: vi.fn(),
   };
 });
 
@@ -145,7 +154,7 @@ describe("useLoginScreenController", () => {
 
     act(() => result.current.setUsername("alice"));
     await act(async () => result.current.continueWithUsername());
-    expect(auth.current.loginWithPasskey).toHaveBeenCalledWith("alice", { createIfMissing: true });
+    expect(auth.current.loginWithPasskey).toHaveBeenCalledWith("alice");
     auth.current = { ...auth.current, isAuthenticated: true, userName: "bob" };
     rerender();
 
@@ -166,6 +175,159 @@ describe("useLoginScreenController", () => {
     rerender();
 
     expect(show).not.toHaveBeenCalled();
+  });
+
+  it("waits for the person to try an older passkey and clears that choice when the name changes", async () => {
+    const { result, rerender } = renderController();
+    act(() => result.current.goTo("username"));
+    act(() => result.current.setUsername("older-gardener"));
+    await act(async () => result.current.continueWithUsername());
+    auth.current = {
+      ...auth.current,
+      error: new LegacyPasskeyRetryError(
+        ["beta.greengoods.app"],
+        new DOMException("The operation either timed out or was not allowed.", "NotAllowedError")
+      ),
+    };
+    rerender();
+
+    expect(result.current.olderPasskeyAction?.label).toBe("Try Older Passkey");
+    expect(auth.current.retry).not.toHaveBeenCalled();
+    act(() => result.current.olderPasskeyAction?.onClick());
+    expect(auth.current.retry).toHaveBeenCalledOnce();
+
+    auth.current = {
+      ...auth.current,
+      error: new LegacyPasskeyRetryError(["www.greengoods.app"], new Error()),
+    };
+    rerender();
+    expect(result.current.olderPasskeyAction).toBeDefined();
+    act(() => result.current.setUsername("different-gardener"));
+    expect(result.current.olderPasskeyAction).toBeUndefined();
+  });
+
+  it("offers creation for an unused name on a fresh device and waits for confirmation", async () => {
+    const { result, rerender } = renderController();
+    act(() => result.current.goTo("username"));
+    act(() => result.current.setUsername("new-gardener"));
+
+    await act(async () => result.current.continueWithUsername());
+
+    expect(auth.current.loginWithPasskey).toHaveBeenCalledExactlyOnceWith("new-gardener");
+    expect(result.current.screen).toBe("username");
+    auth.current = { ...auth.current, error: new PasskeyNotFoundError("name") };
+    rerender();
+    expect(result.current.screen).toBe("confirmNewAccount");
+    expect(auth.current.createAccount).not.toHaveBeenCalled();
+    expect(auth.current.loginWithPasskey).toHaveBeenCalledOnce();
+
+    await act(async () => result.current.createNamedAccount());
+    expect(auth.current.loginWithPasskey).toHaveBeenLastCalledWith("new-gardener", {
+      createIfMissing: true,
+    });
+  });
+
+  describe("on a phone that already has an account saved", () => {
+    beforeEach(() => {
+      setStoredUsername("maria");
+      auth.current = { ...auth.current, hasStoredCredential: true };
+    });
+
+    /** Types a name the phone does not hold, and the directory answers that nobody holds it. */
+    async function askAbout(name: string) {
+      const view = renderController();
+      act(() => view.result.current.setUsername(name));
+      await act(async () => view.result.current.continueWithUsername());
+      auth.current = { ...auth.current, error: new PasskeyNotFoundError("name") };
+      view.rerender();
+      return view;
+    }
+
+    it("asks before a name nobody holds becomes a second account, and goes back with the name kept", async () => {
+      const { result, rerender } = await askAbout("marja");
+
+      // A sign-in only: nothing is created while the name might be a typo.
+      expect(auth.current.loginWithPasskey).toHaveBeenCalledExactlyOnceWith("marja");
+      expect(auth.current.createAccount).not.toHaveBeenCalled();
+      expect(result.current.screen).toBe("confirmNewAccount");
+      expect(result.current.loginError).toBeNull();
+      expect(result.current.savedAccountName).toBe("maria");
+
+      // The machine still holds the error; a language change must not turn the question into it.
+      auth.locale = "es";
+      rerender();
+      expect(result.current.screen).toBe("confirmNewAccount");
+      expect(result.current.loginError).toBeNull();
+
+      act(() => result.current.goTo("username"));
+      expect(result.current.screen).toBe("username");
+      expect(result.current.username).toBe("marja");
+    });
+
+    it("creates the named account only on a yes, and returns to the form if the prompt closes", async () => {
+      const { result, rerender } = await askAbout("marja");
+
+      await act(async () => result.current.createNamedAccount());
+      expect(auth.current.loginWithPasskey).toHaveBeenLastCalledWith("marja", {
+        createIfMissing: true,
+      });
+      auth.current = {
+        ...auth.current,
+        error: Object.assign(new Error("The operation was not allowed."), {
+          name: "NotAllowedError",
+        }),
+      };
+      rerender();
+      expect(result.current.loginError).toBe("No account was created. Try again.");
+      // Back on the form with the name, so trying again asks again.
+      expect(result.current.screen).toBe("username");
+      expect(result.current.username).toBe("marja");
+    });
+
+    it("signs the saved name in without asking, however it was typed", async () => {
+      const { result } = renderController();
+
+      act(() => result.current.setUsername("@Maria "));
+      await act(async () => result.current.continueWithUsername());
+
+      expect(auth.current.loginWithPasskey).toHaveBeenCalledExactlyOnceWith("@Maria");
+      expect(result.current.screen).not.toBe("confirmNewAccount");
+    });
+
+    it.each([
+      { failure: "the directory not answering", error: new Error("The directory did not answer.") },
+      {
+        failure: "a closed passkey prompt",
+        error: Object.assign(new Error("not allowed"), { name: "NotAllowedError" }),
+      },
+      { failure: "no passkey on the device", error: new PasskeyNotFoundError("device") },
+      { failure: "a passkey the device cannot open", error: new Error("No passkey available") },
+    ])("shows $failure as an error instead of offering a new account", async ({ error }) => {
+      const { result, rerender } = renderController();
+
+      act(() => result.current.setUsername("marja"));
+      await act(async () => result.current.continueWithUsername());
+      auth.current = { ...auth.current, error };
+      rerender();
+
+      expect(result.current.screen).not.toBe("confirmNewAccount");
+      expect(result.current.loginError).toBeTruthy();
+    });
+
+    it("asks before the ceremony when there is no directory, never naming a generated account", async () => {
+      auth.serverEnabled = false;
+      setStoredUsername("user_1712345678");
+      const { result } = renderController();
+
+      act(() => result.current.setUsername("marja"));
+      await act(async () => result.current.continueWithUsername());
+      expect(result.current.screen).toBe("confirmNewAccount");
+      expect(result.current.savedAccountName).toBeUndefined();
+      expect(auth.current.createAccount).not.toHaveBeenCalled();
+
+      await act(async () => result.current.createNamedAccount());
+      expect(auth.current.createAccount).toHaveBeenCalledExactlyOnceWith("marja");
+    });
   });
 
   it.each([

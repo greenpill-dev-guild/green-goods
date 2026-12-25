@@ -19,7 +19,11 @@ export {
   usePoolParticipationSummary,
 } from "./useCommitmentPooling";
 export { useCommitmentPoolingAvailability } from "./useCommitmentPoolingAvailability";
-export { useServiceAccess, useServiceAccessMutation } from "./useServiceAccess";
+export {
+  useServiceAccess,
+  useServiceAccessMutation,
+  useServiceAccessReads,
+} from "./useServiceAccess";
 export { useServiceOfferLines } from "./useServiceOfferLines";
 export { useServiceIssuerOperations } from "./useServiceIssuerOperations";
 export {
@@ -68,6 +72,8 @@ export type { CommitmentProofDraftHandle, ProofDraftFiles } from "./useCommitmen
 export { useCommitmentReason } from "./useCommitmentReason";
 export { usePoolCharter } from "./usePoolCharter";
 export { usePoolClaimRequests } from "./usePoolClaimRequests";
+export { useOpenVoucherBookings } from "./useOpenVoucherBookings";
+export { useWaitingTakeUps } from "./useWaitingTakeUps";
 export { usePoolFunding } from "./usePoolFunding";
 export type { ProtocolPool } from "./useProtocolPool";
 export { useProtocolPool } from "./useProtocolPool";
@@ -136,6 +142,29 @@ export type {
   PoolSetupStepStatus,
 } from "./useCommitmentPoolSetupSequence";
 export { useCommitmentPoolSetupSequence } from "./useCommitmentPoolSetupSequence";
+export type { RewardShareState } from "./useRewardShares";
+export { useUsdcRequestPayment, useUsdcRequestReward } from "./useUsdcRequestReward";
+export {
+  usePromiseRewardShares,
+  useRewardShares,
+  useRewardShareTransaction,
+} from "./useRewardShares";
+export {
+  useRewardSafeBalance,
+  type RewardSafeBalanceState,
+  type UseRewardSafeBalanceInput,
+} from "./useRewardSafeBalance";
+export {
+  type RetiredRewardSafeBalance,
+  type RetiredRewardSafeBalances,
+  useRetiredRewardSafeBalances,
+  useRewardSafeSweep,
+} from "./useRewardSafeSweep";
+export {
+  useRewardSafeTopUp,
+  type RewardSafeTopUpController,
+  type UseRewardSafeTopUpInput,
+} from "./useRewardSafeTopUp";
 export type { SavedOffersApi } from "./useSavedOffers";
 export {
   useSavedOffer,
@@ -149,6 +178,7 @@ export {
 } from "./useSettlement";
 
 export { useVoucherAwards } from "./useVoucherAwards";
+export { useVoucherVisitReport } from "./useVoucherVisitReport";
 export { useServiceIssuerDesk } from "./useServiceIssuerDesk";
 export type {
   ServiceIssuerDeskRecord,

@@ -2,6 +2,7 @@ import { FactList, FactRow } from "@green-goods/shared/components/Cards/FactRow"
 import { Button } from "@green-goods/shared/components/Button";
 import type { CommitmentReadModel, InboxCommitment } from "@green-goods/shared/commitment-pooling";
 import type {
+  GroupAvailability,
   GroupTakeUpBar,
   GroupTakeUpCounts,
 } from "@green-goods/shared/hooks/client-ui/pool/usePromiseGroupController";
@@ -19,7 +20,13 @@ export const GROUP_ACT_LABEL = {
   takeUp: "app.pool.group.act.takeUpOne",
   takeUpAnother: "app.pool.group.act.takeUpAnother",
   askToTakeUp: "app.pool.group.act.askToTakeUpOne",
+  book: "app.pool.group.act.bookOne",
 } as const;
+
+/** The group's one act: a take-up, or, for voucher service offers, a booking from a copy's page. */
+export type PromiseGroupBar = Omit<GroupTakeUpBar, "act"> & {
+  act: GroupTakeUpBar["act"] | "book";
+};
 
 const HOLD_REASON = {
   closed: "app.pool.group.hold.closed",
@@ -38,11 +45,11 @@ export interface PromiseGroupPageProps {
   /** The reward each one carries, in words, or null when they carry none. */
   reward: string | null;
   counts: GroupTakeUpCounts;
-  availabilityKnown: boolean;
+  availability: GroupAvailability;
   /** The pool's at-once limit, stated for promises it counts against. */
   cap: bigint | null;
   yours: InboxCommitment[];
-  bar: GroupTakeUpBar | null;
+  bar: PromiseGroupBar | null;
   isPending: boolean;
   isOnline: boolean;
   queueUnreadable: boolean;
@@ -68,7 +75,7 @@ export function PromiseGroupPage({
   note,
   reward,
   counts,
-  availabilityKnown,
+  availability,
   cap,
   yours,
   bar,
@@ -91,6 +98,12 @@ export function PromiseGroupPage({
     ? formatCommitmentUnits(intl, sample.targetUnits, sample.unitLabel)
     : null;
   const sectionClass = "rounded-[var(--radius-lg)] border border-stroke-soft-200 bg-bg-white-0 p-4";
+  const holdReason =
+    bar?.hold === "unknown" && availability === "loading"
+      ? "app.pool.group.counts.loading"
+      : bar?.hold
+        ? HOLD_REASON[bar.hold]
+        : null;
 
   return (
     <CommitmentDetailShell
@@ -100,17 +113,19 @@ export function PromiseGroupPage({
         bar ? (
           <CommitmentActionBar
             act={{
-              kind: bar.act === "askToTakeUp" ? "askToTakeUp" : "takeUp",
+              kind:
+                bar.act === "askToTakeUp"
+                  ? "askToTakeUp"
+                  : bar.act === "book"
+                    ? "service"
+                    : "takeUp",
               labelId: GROUP_ACT_LABEL[bar.act],
             }}
             isPending={isPending}
             isOnline={isOnline}
             blockedReasonId={
-              queueUnreadable
-                ? "app.commitments.queueUnreadable"
-                : bar.hold
-                  ? HOLD_REASON[bar.hold]
-                  : null
+              // Booking only opens a copy's page, so it queues nothing that could send twice.
+              queueUnreadable && bar.act !== "book" ? "app.commitments.queueUnreadable" : holdReason
             }
             onRun={onRun}
           />
@@ -162,11 +177,12 @@ export function PromiseGroupPage({
           <p
             className="text-sm font-medium text-text-strong-950"
             data-component="PromiseGroupCounts"
-            data-availability={availabilityKnown ? "known" : "unknown"}
+            data-availability={availability}
+            role="status"
           >
-            {groupCountsText(intl, counts, { unknown: !availabilityKnown })}
+            {groupCountsText(intl, counts, availability)}
           </p>
-          {availabilityKnown ? null : (
+          {availability === "unknown" ? (
             <Button
               type="button"
               emphasis="tertiary"
@@ -176,7 +192,7 @@ export function PromiseGroupPage({
             >
               {formatMessage({ id: "app.common.refresh" })}
             </Button>
-          )}
+          ) : null}
         </div>
         <p className="mt-2 text-sm leading-relaxed text-text-sub-600">
           {formatMessage({ id: "app.pool.group.onItsOwn" })}

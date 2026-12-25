@@ -142,6 +142,18 @@ export function validatePublicUploadSignRequest(
       source: normalizeOptionalUploadString(candidate.source, 80),
       category: candidate.category,
       gardenAddress: candidate.gardenAddress,
+      ...(isUploadAttemptId(candidate.attemptId) ? { attemptId: candidate.attemptId } : {}),
     },
   };
+}
+
+/**
+ * An attempt id in the two shapes the App mints (`newAttemptId`): a random UUID, or its fallback.
+ * Anything else, an address included, is dropped: the route is public and the value is recorded.
+ */
+const UPLOAD_ATTEMPT_ID =
+  /^(?:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|attempt_[0-9a-z]{1,11}_[0-9a-z]{1,8})$/;
+
+function isUploadAttemptId(value: unknown): value is string {
+  return typeof value === "string" && UPLOAD_ATTEMPT_ID.test(value);
 }

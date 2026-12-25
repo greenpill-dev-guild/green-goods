@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import test from "node:test";
@@ -11,15 +11,23 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const claude = JSON.parse(readFileSync(join(root, ".claude/settings.json"), "utf8"));
 const codex = JSON.parse(readFileSync(join(root, ".codex/hooks.json"), "utf8"));
 
+// A busy machine can take tens of seconds to start a hook (a 20-second limit still timed out on a loaded dev
+// machine); a hook that hangs still fails at this limit.
+const HOOK_TIMEOUT_MS = 60_000;
+
 function invoke(command, input, env = {}) {
   const result = spawnSync("/bin/bash", ["-c", command], {
     cwd: root,
     input: typeof input === "string" ? input : JSON.stringify(input),
     env: { ...process.env, CLAUDE_PROJECT_DIR: root, ...env },
     encoding: "utf8",
-    timeout: 5000,
+    timeout: HOOK_TIMEOUT_MS,
   });
-  assert.ifError(result.error);
+  // A hook may decide without reading its event, as an edit floor that only prints its message does. When it exits
+  // before Node has written the event, the write fails with EPIPE, but the hook ran and exited on its own, so its exit
+  // code and message are its answer.
+  const exitedWithoutReading = result.error?.code === "EPIPE" && result.status !== null;
+  if (!exitedWithoutReading) assert.ifError(result.error);
   return { code: result.status, output: `${result.stdout}${result.stderr}` };
 }
 
@@ -35,6 +43,13 @@ function commandHooks(harness, command) {
     .flatMap((entry) => entry.hooks)
     .map((hook) => invoke(hook.command, { tool_name: "Bash", tool_input: { command } }));
 }
+
+test("a hook that exits without reading its event still gives its exit code and message", () => {
+  // More than a pipe holds, so the hook is always gone before the whole event is written.
+  const result = invoke("echo 'BLOCKED: stop' >&2; exit 2", "x".repeat(1 << 20));
+  assert.equal(result.code, 2);
+  assert.match(result.output, /BLOCKED: stop/);
+});
 
 test("completion reports documented stdin identity without interpreting failure words", () => {
   const result = eventHook("TaskCompleted", {
@@ -85,6 +100,11 @@ const harmless = [
   "# deploy mainnet\nbun run test # bun test",
   // Lookups name a command without running it.
   "command -v bun test", "command -V bun test", "command -pv bun test",
+  // Bun's global options before a subcommand that is not `test`, and wrappers around safe commands.
+  // Bun reads a separate word after an option as the subcommand: these run package scripts.
+  "bun --cwd packages/shared test", "bun --port 3000 test", "bun --cwd packages/shared run test",
+  "bun --bun run test", "env -S 'bun run test'", "xargs -n 1 bun run test", "xargs -I{} echo {}",
+  "fly status", "fly releases -a green-goods",
   // A broadcast whose last network is a test network, and a release rehearsal, stay unprompted.
   "bun run contracts -- deploy core --network sepolia --mode broadcast",
   "bun run contracts -- deploy core --network=localhost --mode=broadcast",
@@ -121,6 +141,10 @@ for (const command of [
   // Path-qualified wrappers and package-runner call strings: the floor reads them, the guards do not yet.
   "/usr/bin/env bun test", "/usr/bin/timeout 5 bun test", "npm exec --call 'bun test'", "npx --call='bun test'",
   "npx -c cat <.env",
+  // Bun's global options before the subcommand, env's split string and xargs: the floor reads them.
+  "bun --bun test", "bun --cwd=packages/shared test", "bun --smol test src", "bun -- test", "env -S 'bun test'",
+  "env -S'bun test'", "env -iS 'bun test'", "env -uDISPLAY bun test", "env -uSSH_AUTH_SOCK bun test", "env --split-string='bun test --watch'", "printf a | xargs bun test",
+  "xargs -n 1 bun test < files.txt", "xargs -J % bun test", "xargs -R 1 bun test",
 ]) {
   test(`restricted command: ${command.split("\n")[0]}`, () => {
     for (const harness of ["claude", "codex"]) {
@@ -137,9 +161,12 @@ test("deployment and direct Forge enforcement retain the harness differences", (
     assert.ok(warning.some((result) => /PRODUCTION DEPLOYMENT/.test(result.output)));
     assert.ok(commandHooks("codex", command).some((result) => result.code === 2));
   }
-  for (const command of ["forge build", "forge test", "fly deploy"]) {
-    assert.ok(commandHooks("claude", command).every((result) => result.code === 0));
-    assert.ok(commandHooks("codex", command).some((result) => result.code === 2));
+  // Claude's floor warns where the shared guards ask, as for the deployments above.
+  for (const command of ["forge build", "forge test", "fly deploy", "flyctl deploy"]) {
+    const warning = commandHooks("claude", command);
+    assert.ok(warning.every((result) => result.code === 0), command);
+    assert.ok(warning.some((result) => /forge build\/test|PRODUCTION DEPLOYMENT/.test(result.output)), command);
+    assert.ok(commandHooks("codex", command).some((result) => result.code === 2), command);
   }
 });
 
@@ -151,6 +178,59 @@ test("hook inspection never evaluates command input", (t) => {
     commandHooks(harness, `printf '%s' "$(touch '${sentinel}')"; touch '${sentinel}'`);
     assert.equal(existsSync(sentinel), false);
   }
+});
+
+function runBraveDevTools(t, overrides = {}) {
+  const directory = mkdtempSync(join(tmpdir(), "brave-devtools-"));
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  const nodeLog = join(directory, "node.log");
+  const npxLog = join(directory, "npx.log");
+  const nodeStub = join(directory, "node");
+  writeFileSync(
+    nodeStub,
+    '#!/bin/sh\nprintf "%s\\n" "$@" >> "$NODE_LOG"\nprintf "v22.23.4\\n"\n',
+    { mode: 0o700 },
+  );
+  writeFileSync(join(directory, "npx"), '#!/bin/sh\nprintf "%s\\n" "$@" >> "$NPX_LOG"\nexit 0\n', {
+    mode: 0o700,
+  });
+
+  // Use an explicit Node candidate and browser URL so the local path needs no installed tools.
+  const result = spawnSync(process.execPath, [join(root, "scripts/mcp/brave-devtools.mjs")], {
+    env: {
+      HOME: directory,
+      PATH: directory,
+      TMPDIR: directory,
+      NODE_LOG: nodeLog,
+      NPX_LOG: npxLog,
+      GREEN_GOODS_MCP_NODE_BIN: nodeStub,
+      GREEN_GOODS_MCP_BRAVE_BROWSER_URL: "http://127.0.0.1:9222",
+      ...overrides,
+    },
+    encoding: "utf8",
+    timeout: 5000,
+  });
+  assert.ifError(result.error);
+  return { result, nodeLog, npxLog };
+}
+
+test("Brave DevTools skips cloud sessions before calling node or npx", (t) => {
+  const { result, nodeLog, npxLog } = runBraveDevTools(t, { CLAUDE_CODE_REMOTE: "true" });
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(
+    result.stderr,
+    "[green-goods:mcp] Skipped in a Claude Code cloud session: the Brave DevTools MCP runs locally only.\n",
+  );
+  assert.equal(existsSync(nodeLog), false, "cloud startup must skip Node version probing");
+  assert.equal(existsSync(npxLog), false, "cloud startup must skip npx");
+});
+
+test("Brave DevTools launches the pinned MCP package with an isolated profile locally", (t) => {
+  const { result, npxLog } = runBraveDevTools(t);
+  assert.equal(result.status, 0, result.stderr);
+  const args = readFileSync(npxLog, "utf8").trimEnd().split("\n");
+  assert.ok(args.includes("chrome-devtools-mcp@1.13.0"));
+  assert.ok(args.includes("--isolated"));
 });
 
 test("shared policy decisions distinguish executable commands from data", () => {
@@ -185,9 +265,9 @@ const commandFloor = {
     claude: "block",
     codex: "block",
   },
-  "forge-direct": { samples: ["forge build", "forge test"], codex: "block" },
+  "forge-direct": { samples: ["forge build", "forge test"], claude: "warn", codex: "block" },
   "vercel-prod": { samples: ["vercel --prod", "npx vercel@62.1.0 --prod"], ...production },
-  "fly-deploy": { samples: ["fly deploy"], codex: "block" },
+  "fly-deploy": { samples: ["fly deploy"], ...production },
   "mainnet-deploy": {
     samples: ["bun script/deploy.ts core --network mainnet --broadcast", "bash scripts/deploy-mainnet.sh", "bun script/deploy-mainnet.ts --broadcast"],
     ...production,
@@ -228,8 +308,8 @@ const critical = { claude: "notice", codex: "notice" };
 const pathFloor = {
   // .env.example, not .env.local: the secret-file rule would block a .env.local by itself.
   "package-env": { file: "packages/client/.env.example", claude: "block", codex: "block" },
-  "client-hooks": { file: "packages/client/src/hooks/useThing.ts", claude: "block" },
-  "admin-hooks": { file: "packages/admin/src/hooks/useThing.ts", claude: "block" },
+  "client-hooks": { file: "packages/client/src/hooks/useThing.ts", claude: "block", codex: "block" },
+  "admin-hooks": { file: "packages/admin/src/hooks/useThing.ts", claude: "block", codex: "block" },
   "critical-contracts": { file: "packages/contracts/src/Garden.sol", ...critical },
   "critical-auth-provider": { file: "packages/shared/src/providers/Auth.tsx", ...critical },
   "critical-job-queue-provider": { file: "packages/shared/src/providers/JobQueue.tsx", ...critical },

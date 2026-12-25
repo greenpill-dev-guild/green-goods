@@ -12,7 +12,9 @@ import {
 } from "@green-goods/shared/modules/commitment-pooling/pool-console";
 import type { IntlShape } from "react-intl";
 import { formatUnits } from "viem";
-import { clockTime, dayText, dueDateText, exactTime, isoTime } from "./poolTime";
+import { dayText, dueDateText } from "./poolTime";
+import { visitBookingRow } from "./voucherVisitRow";
+import { type VoucherBookingAct, voucherBookingAct } from "./voucherBookingActs";
 
 type Intl = Pick<IntlShape, "formatMessage" | "formatDate" | "formatTime" | "formatDateToParts">;
 type FormatMessage = IntlShape["formatMessage"];
@@ -246,41 +248,24 @@ export function voucherAskAct(
   return null;
 }
 
-interface VoucherBookingRowView {
+export interface VoucherBookingRowView {
   /** What leads the row's detail line, in the due date's place. */
   note: ItemRowDetail;
   /** A pill that replaces the promise's state while the booking needs someone. */
   status: { label: string; tone: ItemRowTone } | null;
-  act: "report" | "propose" | "retry" | null;
+  act: VoucherBookingAct | null;
 }
 
-/**
- * The act a booking under way offers on its row: the same transfer again after
- * a return failed, a proposed return once the service stopped early, whatever
- * it was, and a visit's report while it runs.
- */
-export function voucherBookingAct(booking: VoucherBooking): VoucherBookingRowView["act"] {
-  const { service, stage } = booking;
-  if (
-    stage.kind === "return-failed" ||
-    stage.kind === "transfer-failed" ||
-    stage.kind === "transfer-pending"
-  )
-    return "retry";
-  if (stage.kind === "ended-early") return "propose";
-  if (service.kind === "units") return service.returnLimit === null ? null : "propose";
-  return service.kind === "visit" ? "report" : null;
-}
-
-/** How a booking under way reads on its offer's row, and the act it offers there. */
+/** How a booking under way reads on its offer's row, and the act it waits on. */
 function voucherBookingRow(
   booking: VoucherBooking,
   intl: Intl,
+  now: number,
   nowMs: number
 ): VoucherBookingRowView {
   const { formatMessage } = intl;
   const { service, stage } = booking;
-  const act = voucherBookingAct(booking);
+  const act = voucherBookingAct(booking, now);
   if (
     stage.kind === "return-failed" ||
     stage.kind === "transfer-failed" ||
@@ -324,13 +309,16 @@ function voucherBookingRow(
                 id: "hub.garden.pool.voucher.row.endedEarlyHours",
                 defaultMessage: "Ended early · {used} of {of} hours",
               },
-              { used: service.report.usableHours, of: service.report.ofHours }
+              {
+                used: service.report?.usableHours ?? 0,
+                of: service.report?.ofHours ?? service.hours,
+              }
             )
           : service.kind === "units"
             ? formatMessage(
                 {
-                  id: "hub.garden.pool.voucher.live.units",
-                  defaultMessage: "{units} {label} booked",
+                  id: "hub.garden.pool.voucher.row.endedEarlyUnits",
+                  defaultMessage: "Ended early · {units} {label} booked",
                 },
                 { units: service.units.toString(), label: service.label }
               )
@@ -341,10 +329,22 @@ function voucherBookingRow(
                 },
                 { done: service.daysUsed, of: service.daysOf }
               ),
-      status: {
-        label: formatMessage({ id: "app.commitments.row.needsYou", defaultMessage: "Needs you" }),
-        tone: "warning",
-      },
+      status:
+        act === "propose"
+          ? {
+              label: formatMessage({
+                id: "app.commitments.row.needsYou",
+                defaultMessage: "Needs you",
+              }),
+              tone: "warning",
+            }
+          : {
+              label: formatMessage({
+                id: "hub.garden.pool.voucher.queue.returnProposed",
+                defaultMessage: "Return proposed",
+              }),
+              tone: "neutral",
+            },
       act,
     };
   }
@@ -358,28 +358,7 @@ function voucherBookingRow(
       act,
     };
   }
-  if (service.kind === "visit") {
-    const start = service.startsAt * 1000;
-    return {
-      note: {
-        text: formatMessage(
-          {
-            id: "hub.garden.pool.voucher.row.visit",
-            defaultMessage: "Visit {date}, {start} to {end}",
-          },
-          {
-            date: dayText(intl, start, nowMs),
-            start: clockTime(intl, start),
-            end: clockTime(intl, service.endsAt * 1000),
-          }
-        ),
-        dateTime: isoTime(start),
-        title: exactTime(intl, start),
-      },
-      status: null,
-      act,
-    };
-  }
+  if (service.kind === "visit") return { ...visitBookingRow(service, intl, nowMs), act };
   return {
     note: formatMessage(
       { id: "hub.garden.pool.voucher.row.day", defaultMessage: "Day {done} of {of}" },
@@ -402,7 +381,7 @@ export function voucherOfferRow(
   nowMs: number
 ): (VoucherBookingRowView & { booking: VoucherBooking | null }) | null {
   const booking = vouchers.bookingFor(commitmentId);
-  if (booking) return { ...voucherBookingRow(booking, intl, nowMs), booking };
+  if (booking) return { ...voucherBookingRow(booking, intl, vouchers.now, nowMs), booking };
   const asks = vouchers.snapshot.asks.filter((ask) => ask.commitmentId === commitmentId);
   if (asks.length === 0) return null;
   const deposited = asks.some((ask) => selectVoucherAskStage(ask, vouchers.now) === "ready");
@@ -414,7 +393,7 @@ export function voucherOfferRow(
         })
       : intl.formatMessage({
           id: "hub.garden.pool.voucher.row.asked",
-          defaultMessage: "Booking asked",
+          defaultMessage: "Asked to book",
         }),
     status: null,
     act: null,

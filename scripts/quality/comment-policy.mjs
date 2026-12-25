@@ -20,7 +20,7 @@
 //   node scripts/quality/comment-policy.mjs --check <path...>    exit 1 when a purge would change them
 //   node scripts/quality/comment-policy.mjs --report constraints|triage <path...>   JSON for review
 import { execFileSync } from "node:child_process";
-import { readFileSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, realpathSync, statSync, writeFileSync } from "node:fs";
 import { relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseSync } from "vite";
@@ -53,6 +53,8 @@ const DIRECTIVES = [
   // A governed test skip, which check-test-quality.sh reads in the lines above `.skip(` or `.only(`.
   /^\s*SKIP:.*#\d+/,
   /^\s*Owner:.*Expiry:/i,
+  // An embedded-language tag before a template literal, which editors and GraphQL tooling read.
+  /^\s*(GraphQL|graphql|gql|GQL|sql|SQL|html|HTML|css|CSS|glsl|md)\s*$/,
 ];
 const SOLIDITY_DIRECTIVES = [/^\s*(solhint|slither)-(disable|enable)/, /^\s*(forge-lint|forge-fmt|forgefmt):/];
 // A comment that claims the code around it must stay as it is, for a reason the code cannot show.
@@ -721,4 +723,4 @@ export function main(argv = process.argv.slice(2), { root = repoRoot, env = proc
   return mode === "--check" && changed.length ? 1 : 0;
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) process.exitCode = main();
+if (process.argv[1] && existsSync(process.argv[1]) && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))) process.exitCode = main();

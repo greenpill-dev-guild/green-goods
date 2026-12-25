@@ -1,11 +1,14 @@
 import { connectivityStore } from "../../stores/connectivity";
 import { useIntl } from "react-intl";
 import {
+  beginWorkSubmissionAttempt as beginAttempt,
+  pressedByCurrentAccount,
   recordWorkSubmissionFailure,
   recordWorkSubmissionOutcome,
   recordWorkSubmissionStart,
   showWorkStillConfirming,
   showWorkSubmissionFailure,
+  workSubmissionRecord,
 } from "./workSubmissionFeedback";
 import { createDraftUploadPersistence } from "../../modules/work/draft-upload";
 import { WorkTransactionReverted } from "../../modules/work/work-confirmation";
@@ -40,6 +43,7 @@ import { resolveWorkSubmissionTitle } from "../../utils/work/workTitles";
 import { hapticError, hapticSuccess } from "../../utils/app/haptics";
 import { DEBUG_ENABLED, debugLog } from "../../utils/debug";
 import { INDEXER_LAG_SCHEDULE_MS } from "../../config/query-keys/constants";
+import { gardensKeys } from "../../config/query-keys/garden";
 import { worksKeys } from "../../config/query-keys/work";
 import { useTransactionSender } from "../blockchain/useTransactionSender";
 import { useSafeMutation } from "../utils/useSafeMutation";
@@ -114,6 +118,9 @@ export function useWorkMutation(options: UseWorkMutationOptions) {
         });
         queryClient.invalidateQueries({
           queryKey: worksKeys.merged(lastGardenRef.current, chainId),
+        });
+        queryClient.invalidateQueries({
+          queryKey: gardensKeys.memberReadinessForGarden(lastGardenRef.current, chainId),
         });
       }
     }, [queryClient, chainId]),
@@ -201,6 +208,7 @@ export function useWorkMutation(options: UseWorkMutationOptions) {
           onAdmitted: () => {
             origin.admitted = true;
           },
+          attemptId: origin.attempt.attemptId,
           authMode,
           gardenAddress,
           actionUID,
@@ -223,10 +231,7 @@ export function useWorkMutation(options: UseWorkMutationOptions) {
             ) {
               walletRequestStartedJourneyRef.current = workSubmissionJourneyId;
               trackWorkWalletRequestStarted({
-                workSubmissionJourneyId,
-                authMode,
-                chainId,
-                actionUID,
+                ...workSubmissionRecord(origin.attempt),
                 imageCount: images.length,
                 submissionPhase: "wallet_request",
               });
@@ -260,22 +265,25 @@ export function useWorkMutation(options: UseWorkMutationOptions) {
     },
     onMutate: async (variables) => {
       const flow = useWorkFlowStore.getState();
+      const journeyId = flow.ensureWorkSubmissionJourneyId();
       const origin: Origin = {
         ...session.current,
         activeDraftId: flow.activeDraftId,
-        journeyId: flow.ensureWorkSubmissionJourneyId(),
+        journeyId,
+        // One id per press; its endings keep what this press was for (PRD-1508, PRD-1601).
+        attempt: beginAttempt({ journeyId, authMode, actionUID, gardenAddress }, userAddress),
       };
       origins.current.set(variables, origin);
       const work = { kind: "work", payload: variables.draft };
       const hasSubmissionContext = userAddress && gardenAddress && typeof actionUID === "number";
       if (hasSubmissionContext && (!hasRecordedSend(work) || hasRevertedWorkSend(work))) {
         const receipt = await uploadPolicy.request();
-        if (!ownsFlow(origin)) throw new UploadPolicyCancelledError();
+        if (!ownsFlow(origin)) throw new UploadPolicyCancelledError("flow-left");
         assertWorkUploadConsent(receipt, userAddress);
         origin.uploadConsent = receipt;
         if (variables.beforeAdmission && !(await variables.beforeAdmission()))
           throw new UploadPolicyCancelledError("before-admission");
-        if (!ownsFlow(origin)) throw new UploadPolicyCancelledError();
+        if (!ownsFlow(origin)) throw new UploadPolicyCancelledError("flow-left");
       }
       const workSubmissionJourneyId = origin.journeyId;
 
@@ -299,14 +307,7 @@ export function useWorkMutation(options: UseWorkMutationOptions) {
         imageCount: variables?.images.length ?? 0,
         workSubmissionJourneyId,
       });
-      recordWorkSubmissionStart({
-        actionUID: actionUID ?? 0,
-        authMode,
-        imageCount: variables?.images.length ?? 0,
-        workSubmissionJourneyId,
-        chainId,
-        submissionPhase: "review",
-      });
+      recordWorkSubmissionStart(origin.attempt, { imageCount: variables?.images.length ?? 0 });
 
       // --- Optimistic cache insertion ---
       // Skip for online wallet users — submitWorkDirectly handles its own optimistic insert.
@@ -370,7 +371,7 @@ export function useWorkMutation(options: UseWorkMutationOptions) {
       const origin = origins.current.get(variables);
       if (!origin || !ownsSession(origin)) return;
       // The ending is recorded even when the person has left the flow (PRD-1495).
-      recordWorkSubmissionOutcome(origin, txHash, options);
+      recordWorkSubmissionOutcome(origin.attempt, origin.outcome, txHash);
       if (!ownsFlow(origin)) return;
       const isOfflineHash = typeof txHash === "string" && isOfflineTxHash(txHash);
 
@@ -410,6 +411,10 @@ export function useWorkMutation(options: UseWorkMutationOptions) {
         queryClient.invalidateQueries({
           queryKey: worksKeys.merged(gardenAddress, chainId),
         });
+        // A sent work can move its gardener's readiness in the Gardeners view.
+        queryClient.invalidateQueries({
+          queryKey: gardensKeys.memberReadinessForGarden(gardenAddress, chainId),
+        });
 
         lastGardenRef.current = gardenAddress;
         scheduleFollowUp();
@@ -429,11 +434,13 @@ export function useWorkMutation(options: UseWorkMutationOptions) {
     },
     onError: (error: unknown, variables, context) => {
       const origin = origins.current.get(variables);
-      if (!origin || !ownsSession(origin)) return;
+      // A screen left before another account signed in still holds the old session (PRD-1508).
+      if (!origin || !ownsSession(origin) || !pressedByCurrentAccount(origin.attempt)) return;
       // The ending is recorded even when the person has left the flow (PRD-1495).
-      if (!ownsFlow(origin)) return recordWorkSubmissionFailure(error, options, origin, variables);
+      if (!ownsFlow(origin))
+        return recordWorkSubmissionFailure(error, options, origin.attempt, variables);
       if (error instanceof UploadPolicyCancelledError) {
-        recordWorkSubmissionFailure(error, options, origin, variables);
+        recordWorkSubmissionFailure(error, options, origin.attempt, variables);
         onError?.(error);
         return;
       }
@@ -471,9 +478,10 @@ export function useWorkMutation(options: UseWorkMutationOptions) {
       showWorkSubmissionFailure(error, {
         allowOfflineQueue,
         intl,
-        authMode,
-        actionUID,
-        gardenAddress,
+        attemptId: origin.attempt.attemptId,
+        authMode: origin.attempt.authMode,
+        actionUID: origin.attempt.actionUID,
+        gardenAddress: origin.attempt.gardenAddress,
         chainId,
         imageCount: variables?.images.length ?? 0,
         workSubmissionJourneyId,

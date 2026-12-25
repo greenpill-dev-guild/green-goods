@@ -33,10 +33,6 @@ vi.mock("@green-goods/shared/config/app", () => ({
   APP_NAME: "Green Goods",
 }));
 
-vi.mock("@green-goods/shared/utils/styles/cn", () => ({
-  cn: (...args: any[]) => args.filter(Boolean).join(" "),
-}));
-
 vi.mock("@green-goods/shared/providers/App", () => ({
   useApp: mockUseApp,
 }));

@@ -44,7 +44,7 @@ export default function WorkDetail() {
       <article className="mx-auto max-w-3xl px-6 pb-16 pt-32 sm:px-10" aria-busy={isLoading}>
         <Link
           to={`/gardens/${encodeURIComponent(id ?? "")}`}
-          className="inline-flex min-h-11 items-center text-sm text-primary-action underline underline-offset-4"
+          className="inline-flex min-h-11 items-center text-sm text-primary-on-surface underline underline-offset-4"
         >
           {data?.garden?.name ||
             formatMessage({ id: "public.sharedLink.garden", defaultMessage: "View Garden" })}

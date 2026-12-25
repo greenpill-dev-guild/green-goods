@@ -333,6 +333,28 @@ export function createShouldDehydrateQuery({
     // clock moved, it would move the chain's clock with it.
     if (key[1] === "commitment-pooling" && key[3] === "chain-clock") return false;
 
+    // A garden Safe's payment, of one promise or several, is read afresh: a restored copy could
+    // show approvals the Safe has since moved past, or offer a payment that has already gone out.
+    if (
+      key[1] === "commitment-pooling" &&
+      (key[3] === "reward-safe-payment" ||
+        key[3] === "reward-safe-bulk-payment" ||
+        key[3] === "usdc-payout-entry" ||
+        key[3] === "reward-safe-sweep")
+    ) {
+      return false;
+    }
+
+    // Reward Safe top-up and retired-Safe balances are live on-chain reads and must not restore stale amounts.
+    if (
+      key[1] === "commitment-pooling" &&
+      (key[3] === "reward-safe-balance" ||
+        key[3] === "reward-safe-wallet-balance" ||
+        key[3] === "retired-reward-safe-balances")
+    ) {
+      return false;
+    }
+
     // A list whose instructions fell back to the built-in copy stays usable for
     // this session but must not become the durable offline copy.
     if (key[1] === "actions" && hasFallbackInstructions(query.state.data)) return false;

@@ -2,13 +2,15 @@
  * @vitest-environment happy-dom
  */
 
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { render } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mockUseAuthState = vi.fn();
 const mockUseApp = vi.fn();
-const mockAppKitProvider = vi.fn();
+const mockOpenfortProvider = vi.fn();
 
 vi.mock("@green-goods/shared/hooks/auth/useAuth", () => ({
   useAuthState: () => mockUseAuthState(),
@@ -19,9 +21,9 @@ vi.mock("@green-goods/shared/providers/App", () => ({
   useApp: () => mockUseApp(),
 }));
 
-vi.mock("@green-goods/shared/providers/AppKitProvider", () => ({
-  AppKitProvider: (props: { children: ReactNode }) => {
-    mockAppKitProvider(props);
+vi.mock("@green-goods/shared/providers/WalletProvider", () => ({
+  WalletProvider: (props: { children: ReactNode }) => {
+    mockOpenfortProvider(props);
     return props.children;
   },
 }));
@@ -34,6 +36,7 @@ vi.mock("@green-goods/shared/hooks/analytics/useAnalyticsIdentity", () => ({
   useAnalyticsIdentity: vi.fn(),
 }));
 
+import PublicWalletRuntimeProviders from "../../components/Public/PublicWalletRuntimeProviders";
 import WalletRuntimeProviders, { PwaStartupReadySignal } from "../../routes/WalletRuntimeProviders";
 
 describe("WalletRuntimeProviders return fallback", () => {
@@ -42,7 +45,11 @@ describe("WalletRuntimeProviders return fallback", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mockUseAuthState.mockReturnValue({ isReady: false });
-    mockUseApp.mockReturnValue({ isStandalone: true, platform: "android" });
+    mockUseApp.mockReturnValue({
+      isPwaPresentation: true,
+      isStandalone: true,
+      platform: "android",
+    });
     vi.stubEnv("VITE_APP_URL", "https://www.greengoods.app");
     vi.stubEnv("VITE_USE_HASH_ROUTER", "false");
   });
@@ -65,9 +72,10 @@ describe("WalletRuntimeProviders return fallback", () => {
 
     render(<WalletRuntimeProviders analyticsIdentity={false}>App</WalletRuntimeProviders>);
 
-    expect(mockAppKitProvider).toHaveBeenCalledWith(
+    expect(mockOpenfortProvider).toHaveBeenCalledWith(
       expect.objectContaining({
         metadata: expect.objectContaining({
+          url: origin,
           redirect: { native: `${origin}/home/`, universal: `${origin}/home/` },
         }),
       })
@@ -96,10 +104,24 @@ describe("WalletRuntimeProviders return fallback", () => {
 
     render(<WalletRuntimeProviders analyticsIdentity={false}>App</WalletRuntimeProviders>);
 
-    expect(mockAppKitProvider.mock.calls[0]?.[0].metadata.redirect).toEqual({
+    expect(mockOpenfortProvider.mock.calls[0]?.[0].metadata.redirect).toEqual({
       native: returnUrl,
       universal: returnUrl,
     });
+  });
+
+  // PRD-1523: Rabby crops the icon to fill a square or round frame, which cut the
+  // outer arcs off the wide 819×464 mark.
+  it("gives wallets a square icon the App serves", () => {
+    render(<WalletRuntimeProviders analyticsIdentity={false}>App</WalletRuntimeProviders>);
+
+    const [icon] = mockOpenfortProvider.mock.calls[0]?.[0].metadata.icons as string[];
+    const file = readFileSync(
+      resolve(__dirname, "../../../public", new URL(icon).pathname.slice(1))
+    );
+    // A PNG's IHDR chunk holds the width and the height as big-endian 32-bit integers.
+    expect(file.subarray(12, 16).toString("ascii")).toBe("IHDR");
+    expect(file.readUInt32BE(16)).toBe(file.readUInt32BE(20));
   });
 
   it.each([
@@ -107,12 +129,36 @@ describe("WalletRuntimeProviders return fallback", () => {
     { isStandalone: true, platform: "ios" },
     { isStandalone: true, platform: "unknown" },
   ])("keeps other wallet return behavior unchanged for %o", (app) => {
-    mockUseApp.mockReturnValue(app);
+    mockUseApp.mockReturnValue({ ...app, isPwaPresentation: true });
 
     render(<WalletRuntimeProviders analyticsIdentity={false}>App</WalletRuntimeProviders>);
 
-    expect(mockAppKitProvider.mock.calls[0]?.[0].metadata).not.toHaveProperty("redirect");
+    expect(mockOpenfortProvider.mock.calls[0]?.[0].metadata).not.toHaveProperty("redirect");
   });
+});
+
+it("uses Openfort with the requesting origin for wallet sign-in on the public website", () => {
+  vi.clearAllMocks();
+  const originalLocation = window.location;
+  vi.stubEnv("VITE_APP_URL", "https://www.greengoods.app");
+  Object.defineProperty(window, "location", {
+    configurable: true,
+    value: new URL("https://greengoods.app/gardens"),
+  });
+  mockUseApp.mockReturnValue({ isPwaPresentation: false });
+  try {
+    render(
+      <PublicWalletRuntimeProviders analyticsIdentity={false}>Website</PublicWalletRuntimeProviders>
+    );
+    expect(mockOpenfortProvider).toHaveBeenCalledWith(
+      expect.objectContaining({
+        metadata: expect.objectContaining({ url: "https://greengoods.app" }),
+      })
+    );
+  } finally {
+    Object.defineProperty(window, "location", { configurable: true, value: originalLocation });
+    vi.unstubAllEnvs();
+  }
 });
 
 describe("PwaStartupReadySignal", () => {

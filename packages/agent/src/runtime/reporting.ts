@@ -16,6 +16,7 @@ import { type ControlName, ensureControls, INITIAL_CONTROLS } from "../services/
 import { inTransaction, openReportingDatabase } from "../services/reporting/database";
 import { type DelegatedSender, executeDelegated } from "../services/reporting/delegated";
 import { watchOwnerAttempt } from "../services/reporting/owner-attempt-watch";
+import { remindEvidence } from "../services/reporting/evidence-wait";
 import { watchSigningLinkJob } from "../services/reporting/signing-links";
 import { type GrantDeps, reconcileGrant } from "../services/reporting/grants";
 import type { ReportInterpreter } from "../services/reporting/interpretation";
@@ -29,6 +30,7 @@ import {
   scheduleRetentionSweep,
   sweepRetention,
 } from "../services/reporting/retention";
+import { countStuckReports, scheduleStuckReportCount } from "../services/reporting/report-records";
 import {
   listPendingReviews,
   openReview,
@@ -160,8 +162,12 @@ export function createReportingRuntime(options: ReportingRuntimeOptions): Report
       ),
     watch_owner_attempt: async (job) => watchOwnerAttempt(core, job),
     watch_signing_link: async (job) => watchSigningLinkJob(core, job),
+    remind_evidence: async (job) => remindEvidence(core, job),
     reconcile_operation: (job) =>
-      reconcileOperation({ core, chain: options.chain, scanWindowBlocks: 50_000n }, job),
+      reconcileOperation(
+        { core, chain: options.chain, scanWindowBlocks: 50_000n, delegationModules },
+        job
+      ),
     review_list: (job) => listPendingReviews(reviewDeps, job),
     review_open: (job) => openReview(reviewDeps, job),
     review_authority: (job) => resolveReviewAuthority(reviewDeps, job),
@@ -197,6 +203,7 @@ export function createReportingRuntime(options: ReportingRuntimeOptions): Report
       ),
     purge_private_content: (job) => purgePrivateContent({ core, media }, job),
     retention_sweep: (job) => sweepRetention({ core, media }, job),
+    report_stuck_count: (job) => countStuckReports(core, job),
     ...options.jobs?.(core),
   };
   // Aborted by `stop()`: the pass in flight finishes the unit in hand and claims nothing more.
@@ -255,7 +262,10 @@ export function createReportingRuntime(options: ReportingRuntimeOptions): Report
     start() {
       if (timer) return;
       timer = setInterval(() => {
-        inTransaction(core.db, () => scheduleRetentionSweep(core, RETENTION_SWEEP_MS));
+        inTransaction(core.db, () => {
+          scheduleRetentionSweep(core, RETENTION_SWEEP_MS);
+          scheduleStuckReportCount(core, RETENTION_SWEEP_MS);
+        });
         tickOnce().catch((err) => log.error({ err }, "Reporting worker pass failed"));
       }, config.workerIntervalMs);
       log.info({ intervalMs: config.workerIntervalMs }, "Reporting worker started");

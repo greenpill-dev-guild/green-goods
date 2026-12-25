@@ -125,7 +125,6 @@ describe("useCommitmentsInbox", () => {
     expect(ids(result.current.settled)).toEqual(["42161-12"]);
     // Both of A's live promises wait on this provider; B's own does not count here.
     expect(result.current.liveActCount).toBe(2);
-    expect(result.current.totalActCount).toBe(2);
   });
 
   it("scoped to a garden, reports a failed pool read instead of listing promises it cannot place", async () => {
@@ -141,7 +140,7 @@ describe("useCommitmentsInbox", () => {
     await waitFor(() => expect(result.current.isError).toBe(true));
     // Without the pools, garden B's promise could pass for garden A's, so nothing is listed.
     expect(result.current.live).toEqual([]);
-    expect(result.current.totalActCount).toBe(0);
+    expect(result.current.liveActCount).toBe(0);
 
     // Try Again reads the pools as well as the promises.
     mocks.getCommitmentPools.mockResolvedValue([
@@ -203,18 +202,6 @@ describe("useCommitmentsInbox", () => {
     expect(result.current.live).toHaveLength(2);
     expect(result.current.liveActCount).toBe(1);
     expect(result.current.settledActCount).toBe(0);
-    expect(result.current.totalActCount).toBe(1);
-  });
-
-  it("keeps the header count equal to the tabs' sum", async () => {
-    const result = await inboxFor([
-      commitment(),
-      commitment({ id: "42161-10", commitmentId: 10n }),
-    ]);
-
-    expect(result.current.totalActCount).toBe(
-      result.current.liveActCount + result.current.settledActCount
-    );
   });
 
   it("asks the confirmer to act only when it is actually their turn", async () => {
@@ -270,6 +257,6 @@ describe("useCommitmentsInbox", () => {
     expect(mocks.getCommitments).not.toHaveBeenCalled();
     expect(result.current.live).toEqual([]);
     expect(result.current.settled).toEqual([]);
-    expect(result.current.totalActCount).toBe(0);
+    expect(result.current.liveActCount).toBe(0);
   });
 });

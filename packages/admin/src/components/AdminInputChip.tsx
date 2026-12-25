@@ -14,6 +14,12 @@ export interface AdminInputChipProps {
   /** The remove button's accessible name, e.g. "Remove lina". */
   removeLabel: string;
   disabled?: boolean;
+  /**
+   * A list item, for chips that sit together in a `role="list"` (the default).
+   * Pass false for a chip that stands alone, such as the one that scopes a list
+   * to one person.
+   */
+  listItem?: boolean;
   className?: string;
 }
 
@@ -29,7 +35,7 @@ export interface AdminInputChipProps {
  * Chips flow in a wrapping row, so each choice takes only its own width and the
  * row wraps only after many (PRD-1022 D15). A filter chip selects; this one
  * holds a choice already made. Render them inside an element with
- * `role="list"` and its own name.
+ * `role="list"` and its own name, or pass `listItem={false}` for one alone.
  */
 export function AdminInputChip({
   label,
@@ -38,12 +44,13 @@ export function AdminInputChip({
   onRemove,
   removeLabel,
   disabled = false,
+  listItem = true,
   className,
 }: AdminInputChipProps) {
   return (
     <span
       data-component="AdminInputChip"
-      role="listitem"
+      role={listItem ? "listitem" : undefined}
       title={text}
       className={cn(
         "inline-flex h-8 max-w-full items-center gap-1.5 pr-0.5",

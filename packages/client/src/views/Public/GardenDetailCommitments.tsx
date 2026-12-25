@@ -68,10 +68,6 @@ export function CommitmentsSection({
   return (
     <Section
       id="public-garden-detail-commitments"
-      kicker={formatMessage({
-        id: "public.pool.garden.kicker",
-        defaultMessage: "§ 02: Promises",
-      })}
       heading={
         preparing
           ? formatMessage({

@@ -39,6 +39,12 @@ export interface ServiceLiveRoute {
     decimals: number;
     issuerName?: string;
     garden?: Address;
+    /**
+     * The issuer's published reserve policy (its allowance ceiling and the terms it rests on),
+     * pinned with the go-live approval evidence: an HTTPS reference and the keccak256 of its
+     * exact bytes. Absent until published; Raise Allowance waits on it.
+     */
+    reservePolicy?: { reference: string; digest: Hex };
     runtimeCodeHash: Hex;
     implementation: { address: Address; runtimeCodeHash: Hex };
   }[];
@@ -53,13 +59,17 @@ const CLC_TOKEN_IMPLEMENTATION = {
   address: "0x34445d13F112A11f72C1d353a7dcdc407F3df2d8",
   runtimeCodeHash: "0x074980d5e0e6bfb3afd2faa9f828cf65d65ae7ed568f65b2623fa61190e95d91",
 } as const;
+export const GNOSIS_VOUCHER_ADAPTER_IMPLEMENTATION = {
+  address: "0xfdBe5e8FCb4a2B2F79BBdf4F5aa1F5334726B069",
+  runtimeCodeHash: "0xcc336f850b665c55efb6296ba2b521f0036be362021a0330284b51c42d037dde",
+} as const;
 
 /** Populate only from verified live deployment/adoption receipts; rehearsal addresses never belong here. */
 export const SERVICE_LIVE_ROUTES: readonly ServiceLiveRoute[] = [
   {
     // releaseId of deployments/42161-pilot-downstream.json and 100-pilot-downstream.json.
     id: "green-goods-tech-and-sun-voucher-pilot",
-    revision: 2,
+    revision: 4,
     sourceChainId: 42161,
     // Public Gnosis pilot downstream record: reserve adapter, token index, limiter and pool.
     // Current proxy implementations and owners verified against the public Gnosis deployment.
@@ -69,10 +79,7 @@ export const SERVICE_LIVE_ROUTES: readonly ServiceLiveRoute[] = [
         owner: GREEN_GOODS_SAFE,
         accessManager: GREEN_GOODS_ACCESS_MANAGER,
         runtimeCodeHash: "0x60fd6321ecf59eb9beedf71da3689269f96cf3565fa30dc5dc84d89842516fe7",
-        implementation: {
-          address: "0x021368bf9958f4d535d39d571bc45f74d20e4666",
-          runtimeCodeHash: "0x1a384cfbcf8d8bfe9eee1a652f9135ae8d3f0bb7e7a851144ec8b6ecacd19010",
-        },
+        implementation: GNOSIS_VOUCHER_ADAPTER_IMPLEMENTATION,
       },
       registry: {
         address: "0xf685212bB309F36F74B53ba0c9f1E49B4222d036",
@@ -105,8 +112,9 @@ export const SERVICE_LIVE_ROUTES: readonly ServiceLiveRoute[] = [
         },
       },
     },
-    // 42161-latest.json's Pooling proxy, created through the CREATE2 deployer; its voucher
-    // implementation is the Safe's 24 October source upgrade (Safe nonce 33).
+    // 42161-latest.json's Pooling proxy, created through the CREATE2 deployer. Its implementation
+    // is the one the Safe installed on 24 November in the PRD-1377 release (tx 0x3f2659…8039,
+    // block 527223710): the 24 October voucher source relinked to two new pooling libraries.
     core: {
       address: "0x6BB5b0fd70b6771B0E955Fef37f8Bd2ce911470a",
       owner: GREEN_GOODS_SAFE,
@@ -119,8 +127,8 @@ export const SERVICE_LIVE_ROUTES: readonly ServiceLiveRoute[] = [
       },
       runtimeCodeHash: ERC1967_PROXY_RUNTIME,
       implementation: {
-        address: "0xC186ee4BaA1094E73d33b8AFB519DF73Fe4F6c4d",
-        runtimeCodeHash: "0xe2772f488b36763a6b846938d33743b72a6896538b13ee9645388d3b637e80fb",
+        address: "0xdf6544641bd57128a17e831f38ad678c3b56fbd3",
+        runtimeCodeHash: "0xa9735a7de6ca2f6883f6834be6019c4c982aa0dcc5dc3a0ff921490a8e6fb61a",
       },
     },
     source: {
@@ -152,8 +160,8 @@ export const SERVICE_LIVE_ROUTES: readonly ServiceLiveRoute[] = [
       },
       runtimeCodeHash: ERC1967_PROXY_RUNTIME,
       implementation: {
-        address: "0x988ea667E47f5079d8d6c3Fd6cD3743E34bc1E4E",
-        runtimeCodeHash: "0xfc6b433991381543d8dfcbb0dfd949ed9cf4e0a912a7c107ba1579cd48155d12",
+        address: "0x32B06BdD3084A5252FFb700f270795ad410d6a1f",
+        runtimeCodeHash: "0x2a2945deab83fc6b0d36978e04be94385d61f76eb60f53e07e108330ba77b6a1",
       },
       guardian: PAUSE_GUARDIAN,
       router: "0x4aAD6071085df840abD9Baf1697d5D5992bDadce",

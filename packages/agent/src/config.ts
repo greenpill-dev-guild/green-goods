@@ -42,6 +42,10 @@ export interface Config {
   joinRequestsEnabled: boolean;
   joinRequestsEncryptionKey?: string;
   joinRequestsProductionReady: boolean;
+  /** Encrypts emails stewards give when they add members by email; the feature is off without it. */
+  memberEmailsEncryptionKey?: string;
+  /** The sender of the notice someone added by email receives, e.g. `Green Goods <hello@...>`. */
+  memberNoticeFrom?: string;
 
   /** The hosted passkey server that predates the directory; its names stay taken. */
   passkeyHostedDirectoryUrl?: string;
@@ -67,11 +71,7 @@ export interface Config {
 
   posthogApiKey?: string;
   analyticsEnabled: boolean;
-  sentryDsn?: string;
-  sentryEnabled: boolean;
-  sentryTracesSampleRate: number;
-  sentryRelease?: string;
-  sentryDebug: boolean;
+  analyticsRelease?: string;
 
   nodeEnv: string;
   isDevelopment: boolean;
@@ -105,14 +105,8 @@ export function loadConfig(): Config {
 
   const posthogApiKey = process.env.POSTHOG_AGENT_KEY;
   const analyticsEnabled = process.env.ANALYTICS_ENABLED !== "false" && nodeEnv === "production";
-  const sentryDsn = process.env.SENTRY_AGENT_DSN || process.env.SENTRY_DSN;
-  const sentryEnabled = process.env.SENTRY_ENABLED !== "false" && nodeEnv === "production";
-  const sentryTracesSampleRate = parseSampleRate(process.env.SENTRY_TRACES_SAMPLE_RATE, 0.05);
-  const sentryRelease =
-    process.env.SENTRY_RELEASE ||
-    process.env.FLY_MACHINE_VERSION ||
-    process.env.VERCEL_GIT_COMMIT_SHA ||
-    process.env.GITHUB_SHA;
+  const analyticsRelease =
+    process.env.FLY_MACHINE_VERSION || process.env.VERCEL_GIT_COMMIT_SHA || process.env.GITHUB_SHA;
 
   return {
     chain,
@@ -161,6 +155,8 @@ export function loadConfig(): Config {
     joinRequestsEnabled: process.env.JOIN_REQUESTS_ENABLED === "true",
     joinRequestsEncryptionKey: process.env.JOIN_REQUESTS_ENCRYPTION_KEY,
     joinRequestsProductionReady: process.env.JOIN_REQUESTS_PRODUCTION_READY === "true",
+    memberEmailsEncryptionKey: process.env.MEMBER_EMAILS_ENCRYPTION_KEY?.trim() || undefined,
+    memberNoticeFrom: process.env.MEMBER_NOTICE_FROM?.trim() || undefined,
 
     passkeyHostedDirectoryUrl: pimlicoApiKey
       ? `https://api.pimlico.io/v2/${networkConfig.chainId}/rpc?apikey=${encodeURIComponent(pimlicoApiKey)}`
@@ -168,11 +164,7 @@ export function loadConfig(): Config {
 
     posthogApiKey,
     analyticsEnabled,
-    sentryDsn,
-    sentryEnabled,
-    sentryTracesSampleRate,
-    sentryRelease,
-    sentryDebug: process.env.SENTRY_DEBUG === "true",
+    analyticsRelease,
 
     nodeEnv,
     isDevelopment: nodeEnv === "development",
@@ -188,12 +180,6 @@ function parsePositiveInteger(value: string | undefined): number | undefined {
 
 function firstNonEmpty(...values: Array<string | undefined>): string | undefined {
   return values.find((value) => Boolean(value?.trim()));
-}
-
-function parseSampleRate(value: string | undefined, fallback: number): number {
-  if (!value?.trim()) return fallback;
-  const parsed = Number(value);
-  return Number.isFinite(parsed) && parsed >= 0 && parsed <= 1 ? parsed : fallback;
 }
 
 /**
@@ -371,10 +357,6 @@ export function validateConfig(config: Config): void {
     warnings.push("POSTHOG_AGENT_KEY not set. Analytics will be disabled.");
   }
 
-  if (config.isProduction && config.sentryEnabled && !config.sentryDsn) {
-    warnings.push("SENTRY_AGENT_DSN not set. Sentry error reporting will be disabled.");
-  }
-
   // Throw on critical errors in production
   if (errors.length > 0) {
     for (const error of errors) {
@@ -391,9 +373,6 @@ export function validateConfig(config: Config): void {
 
   if (config.analyticsEnabled && config.posthogApiKey) {
     logger.info("Analytics enabled");
-  }
-  if (config.sentryEnabled && config.sentryDsn) {
-    logger.info("Sentry error reporting enabled");
   }
 }
 

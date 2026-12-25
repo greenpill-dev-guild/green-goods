@@ -25,7 +25,7 @@ import { RiCloseLine } from "@remixicon/react";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { useIntl } from "react-intl";
 import { formatUnits, parseUnits } from "viem";
-import WalletRuntimeProviders from "@/routes/WalletRuntimeProviders";
+import PublicWalletRuntimeProviders from "@/components/Public/PublicWalletRuntimeProviders";
 import { EditorialGhostButton } from "../atoms";
 import {
   CheckoutTransactionDetails,
@@ -77,7 +77,7 @@ function getExitAnimationDurationMs(element: HTMLElement | null): number {
  * `/vaults?manage=positions`. Desktop renders a right-edge side sheet; mobile a
  * bottom sheet (the `PublicEndowmentPanel` treatment). It manages only the
  * connected wallet's vault positions. Browse stays wallet-runtime-free: the
- * AppKit runtime mounts only while this panel is open.
+ * Openfort runtime mounts only while this panel is open.
  */
 export function VaultManagePositionsPanel({
   open,
@@ -86,14 +86,14 @@ export function VaultManagePositionsPanel({
   onEndow,
 }: VaultManagePositionsPanelProps) {
   return (
-    <WalletRuntimeProviders>
+    <PublicWalletRuntimeProviders>
       <VaultManagePositionsContent
         open={open}
         onExitComplete={onExitComplete}
         onOpenChange={onOpenChange}
         onEndow={onEndow}
       />
-    </WalletRuntimeProviders>
+    </PublicWalletRuntimeProviders>
   );
 }
 
@@ -693,7 +693,7 @@ export function VaultPositionRowView({
                   href={vaultExplorerUrl}
                   target="_blank"
                   rel="noreferrer"
-                  className="text-primary-base underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-action"
+                  className="text-primary-on-surface underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-action"
                 >
                   {position.vaultAddress}
                 </a>
@@ -716,7 +716,7 @@ export function VaultPositionRowView({
                   href={tokenExplorerUrl}
                   target="_blank"
                   rel="noreferrer"
-                  className="font-mono text-primary-base underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-action"
+                  className="font-mono text-primary-on-surface underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-action"
                 >
                   {position.assetAddress}
                 </a>
@@ -751,7 +751,7 @@ export function VaultPositionRowView({
             href={position.explorerLink}
             target="_blank"
             rel="noreferrer"
-            className="mt-3 inline-block text-xs font-semibold text-primary-base underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-action"
+            className="mt-3 inline-block text-xs font-semibold text-primary-on-surface underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-action"
           >
             {formatMessage({
               id: "public.vaults.manage.position.tech.explorer",

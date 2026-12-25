@@ -1,5 +1,4 @@
 import type { Address } from "../../types/domain";
-import type { PasskeyCredential } from "./session";
 import {
   LEGACY_PASSKEY_PROFILE,
   KERNEL_033_PASSKEY_PROFILE,
@@ -9,6 +8,15 @@ import {
 export { LEGACY_PASSKEY_PROFILE, KERNEL_033_PASSKEY_PROFILE };
 export const PILOT_PASSKEY_PROFILE = "kernel-0.3.3-pilot" as const;
 export type PasskeyAccountProfileId = PasskeyDirectoryAccountProfile | typeof PILOT_PASSKEY_PROFILE;
+
+/**
+ * An email sign-in's account: Kernel 0.3.3 owned by the embedded wallet's ECDSA key, not by a
+ * passkey. It sends like a passkey account, sponsored, but it is its own deployment, so a batch
+ * listing names it on its own line.
+ */
+export const EMAIL_ACCOUNT_PROFILE = "kernel-0.3.3-email" as const;
+/** Every sponsored Kernel account a session can sign with: the passkey generations and email's. */
+export type SmartAccountProfileId = PasskeyAccountProfileId | typeof EMAIL_ACCOUNT_PROFILE;
 
 export function isKernel033PasskeyProfile(
   profile: unknown
@@ -61,7 +69,7 @@ export function supportsPasskeyAccountProfile(profile: PasskeyAccountProfileId, 
 }
 
 /** Only a completed ceremony establishes the canonical browser ID for a new pilot identity. */
-export function getPilotCredentialId(credential: Pick<PasskeyCredential, "signingId">): string {
+export function getPilotCredentialId(credential: { signingId?: string }): string {
   const id = credential.signingId;
   if (!id || !/^[A-Za-z0-9_-]+$/.test(id)) {
     throw new Error("Sign in with the passkey before selecting the pilot account");

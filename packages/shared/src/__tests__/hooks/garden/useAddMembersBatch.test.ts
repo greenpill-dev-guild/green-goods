@@ -145,7 +145,9 @@ describe("useAddMembersBatch", () => {
       chainId: 42161,
     });
     expect(listed.sender.getBatchCapability).not.toHaveBeenCalled();
-    expect(listed.result.current.signaturesFor(11)).toBe(2);
+    expect(listed.result.current.signaturesFor(Array.from({ length: 11 }, () => "gardener"))).toBe(
+      2
+    );
     expect(listed.result.current.account).toBe(auth.primaryAddress);
   });
 

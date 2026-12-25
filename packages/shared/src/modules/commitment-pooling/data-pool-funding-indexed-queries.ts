@@ -131,7 +131,7 @@ export async function queryFundingPages(
         id fundingId commitmentId depositedAmount state
       }
       Disbursement(where: { chainId: { _eq: $sourceChainId }, _or: [{ source: { _eq: $safe } }, { recipient: { _eq: $safe } }] }, order_by: { id: asc }, limit: $limit, offset: $offset) {
-        id disbursementId garden commitmentId payoutPlanId fundingId batchId kind source recipient amount state executionKey
+        id disbursementId garden commitmentId payoutPlanId fundingId batchId kind source recipient amount state attempt executionKey
       }
     }`;
     const result = await reader.query<FundingPage>(
@@ -196,7 +196,7 @@ export async function queryExecutions(
   for (let start = 0; start < keys.length; start += PAGE_SIZE) {
     const query = `query PoolFundingExecutions($executorChainId: Int!, $executionKeys: [String!]!, $limit: Int!, $offset: Int!) {
       SettlementExecution(where: { chainId: { _eq: $executorChainId }, executionKey: { _in: $executionKeys } }, order_by: { id: asc }, limit: $limit, offset: $offset) {
-        id executionKey status createdAt acknowledgmentSent
+        id executionKey status createdAt acknowledgmentSent txHash
       }
     }`;
     const batch = keys.slice(start, start + PAGE_SIZE);

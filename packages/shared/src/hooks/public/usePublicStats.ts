@@ -51,6 +51,7 @@ import { logger } from "../../modules/app/logger";
 import { createPublicReportingRead } from "../../modules/commitment-pooling/public-record-exclusions";
 import { getPublicGardenAssessments } from "./publicReportingRecords";
 import { getGardens } from "../../modules/data/greengoods";
+import { cancellableReader, greenGoodsIndexer } from "../../modules/data/graphql-client";
 import { fetchListedApprovedWorks } from "./listedApprovedWorks";
 import { publicGardenHelpers } from "./usePublicGardens";
 
@@ -74,10 +75,10 @@ export function usePublicStats(chainId: number = DEFAULT_CHAIN_ID) {
   const queryClient = useQueryClient();
   return useQuery({
     queryKey: publicKeys.stats(chainId),
-    queryFn: async (): Promise<PublicStats> => {
+    queryFn: async ({ signal }): Promise<PublicStats> => {
       const reporting = createPublicReportingRead(chainId);
       const [gardensResult, assessmentsResult] = await Promise.allSettled([
-        getGardens(),
+        getGardens(cancellableReader(greenGoodsIndexer, signal)),
         getPublicGardenAssessments(undefined, chainId, reporting),
       ]);
 

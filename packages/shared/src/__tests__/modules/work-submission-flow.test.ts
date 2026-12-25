@@ -389,4 +389,21 @@ describe("the Start step (DL-131)", () => {
     expect(listed.map(startPromiseKind)).toEqual(["evidence", "actions"]);
     expect(listed[0].choices).toEqual([]);
   });
+
+  it("folds queued offline workLink counts into coveredWorks, capped per requirement", () => {
+    const listed = listStartPromises(
+      [
+        {
+          ...workable([linkChoice(7, 0, 0, 2), linkChoice(8, 1, 0, 2)], false, 1n),
+          coveredWorks: 0,
+        },
+      ],
+      new Set([7, 8]),
+      () => false,
+      (_commitmentId, requirementIndex) => (requirementIndex === 0 ? 5 : 1)
+    );
+
+    // Five queued works on requirement 0 cap at 2 and never cover requirement 1 (which has 1 queued).
+    expect(listed[0]?.coveredWorks).toBe(3);
+  });
 });

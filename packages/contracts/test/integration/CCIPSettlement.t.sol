@@ -332,6 +332,10 @@ contract CCIPSettlementIntegrationTest is Test {
         settlement.dispatchDisbursement(refundId);
         vm.stopPrank();
 
+        vm.startPrank(address(beneficiarySafe));
+        CeloSettlementExecutor(payable(address(executor))).setPayeeApproval(REFUND_ACCOUNT, true);
+        CeloSettlementExecutor(payable(address(executor))).setPayeeLimit(REFUND_ACCOUNT, 100 ether);
+        vm.stopPrank();
         token.setBalance(address(beneficiarySafe), 99 ether);
         celoRouter.deliver(
             address(executor),

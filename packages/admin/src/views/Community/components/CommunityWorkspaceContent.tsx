@@ -68,11 +68,14 @@ export function CommunityWorkspaceContent({ workspace }: CommunityWorkspaceConte
     <CommunityMembersTab
       garden={workspace.garden}
       canManage={workspace.canManage}
+      canManageStewards={workspace.canManageStewards}
+      isOwner={workspace.isOwner}
       memberCount={workspace.memberCount}
       memberSearch={workspace.memberSearch}
       noteJoinRequestsRead={workspace.noteJoinRequestsRead}
       keepJoinRequestCountGrant={workspace.keepJoinRequestCountGrant}
       roleSummary={workspace.roleSummary}
+      scheduleBackgroundRefetch={workspace.scheduleBackgroundRefetch}
       setMemberSearch={workspace.setMemberSearch}
       visibleDirectory={workspace.visibleDirectory}
     />
@@ -100,6 +103,10 @@ export function CommunityWorkspaceContent({ workspace }: CommunityWorkspaceConte
             // The wiring check makes its own reads, so an unread pool list must not hide it.
             enabled={
               Boolean(workspace.community) && (workspace.pools.length > 0 || workspace.poolsUnread)
+            }
+            // With governance on, the coordination tab already offers this retry.
+            onRereadPools={
+              !GOVERNANCE_ENABLED && workspace.poolsUnread ? workspace.rereadPools : undefined
             }
           />
         }

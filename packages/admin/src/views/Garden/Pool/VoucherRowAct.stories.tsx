@@ -11,7 +11,7 @@ const meta: Meta<typeof VoucherRowAct> = {
     docs: {
       description: {
         component:
-          "A booking's one act in its offer row's right slot in Offers and Asks (PRD-1297 surface 6, `SIssuer`): Report Visit… and Propose Return… open their dialogs, outlined like the list's other row acts; Retry Transfer sends the same transfer again in one tap, since anyone may and it can't be sent twice.",
+          "A booking's one act in its Review Promises row (PRD-1297 surface 6, `SIssuer`), where Approve… and Accept and Start… sit on an ask's row: Report Visit… and Propose Return… open their dialogs; Retry Transfer sends the same transfer again in one tap, since anyone may and it can't be sent twice.",
       },
     },
   },
@@ -23,9 +23,8 @@ const meta: Meta<typeof VoucherRowAct> = {
     onRetry: async () => undefined,
   },
   decorators: [
-    // The act reads its row's width, as it does in Offers and Asks.
     (Story) => (
-      <div className="@container w-[560px] max-w-full p-4">
+      <div className="p-4">
         <Story />
       </div>
     ),
@@ -35,7 +34,7 @@ const meta: Meta<typeof VoucherRowAct> = {
 export default meta;
 type Story = StoryObj<typeof VoucherRowAct>;
 
-/** A hub day under way: report the visit. */
+/** A hub day that has happened: report the visit. */
 export const ReportVisit: Story = {};
 
 /** Claude access that ended early: propose what comes back. */
@@ -57,17 +56,6 @@ export const Retrying: Story = {
     // A loading button stays focusable: busy, and refusing a second tap.
     await expect(button).toHaveAttribute("aria-busy", "true");
   },
-};
-
-/** Below 480px of row the act is its icon, named for screen readers and on hover. */
-export const NarrowRow: Story = {
-  decorators: [
-    (Story) => (
-      <div className="@container w-[320px]">
-        <Story />
-      </div>
-    ),
-  ],
 };
 
 /** Offline, or another act is with the wallet: the act waits. */

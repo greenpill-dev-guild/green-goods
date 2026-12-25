@@ -229,8 +229,8 @@ describe("AdminDensityScale.guard (DL-011)", () => {
       "--gg-control-outline": "var(--m3-outline)",
       "--gg-focus-ring-width": "2px",
       "--gg-focus-halo-alpha": "0",
-      // The message line under every field reserves two lines, as the app's do (F3).
-      "--gg-field-message-lines": "2",
+      // Hub fields reserve one 16px line when a hint, counter, or validation exists (DL-216).
+      "--gg-field-message-lines": "1",
       // A selected chip lays the neutral ink layer at the Hub's state
       // opacities on hover and press; the app sets neither (DL-116).
       "--gg-chip-state-hover": "var(--m3-state-hover)",

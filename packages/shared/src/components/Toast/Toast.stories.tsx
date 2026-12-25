@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react";
+import { Button } from "../Button";
 import { expect, userEvent, waitFor, within } from "storybook/test";
 import { ToastViewport } from "./ToastViewport";
 import { toastService } from "./toast.service";
@@ -29,24 +30,24 @@ export const Demo: Story = {
     <div className="flex flex-col gap-3">
       <p className="text-sm text-text-sub-600 mb-2">Click buttons to show different toast types:</p>
       <div className="flex flex-wrap gap-2">
-        <button
+        <Button
+          emphasis="secondary"
           onClick={() => toastService.show({ status: "success", message: "Operation successful!" })}
-          className="px-4 py-2 bg-success-base text-white rounded-lg hover:bg-success-dark transition-colors"
         >
           Success Toast
-        </button>
-        <button
+        </Button>
+        <Button
+          emphasis="secondary"
           onClick={() => toastService.show({ status: "error", message: "Something went wrong." })}
-          className="px-4 py-2 bg-error-base text-white rounded-lg hover:bg-error-dark transition-colors"
         >
           Error Toast
-        </button>
-        <button
+        </Button>
+        <Button
+          emphasis="secondary"
           onClick={() => toastService.show({ status: "info", message: "Here's some information." })}
-          className="px-4 py-2 bg-information-base text-white rounded-lg hover:bg-information-dark transition-colors"
         >
           Info Toast
-        </button>
+        </Button>
       </div>
     </div>
   ),
@@ -61,7 +62,8 @@ export const LoadingToast: Story = {
       <p className="text-sm text-text-sub-600 mb-2">
         Demonstrates a loading toast that resolves after 2 seconds:
       </p>
-      <button
+      <Button
+        emphasis="secondary"
         onClick={() => {
           const toastId = toastService.show({ status: "loading", message: "Processing..." });
           setTimeout(() => {
@@ -69,10 +71,9 @@ export const LoadingToast: Story = {
             toastService.show({ status: "success", message: "Done!" });
           }, 2000);
         }}
-        className="px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary-dark transition-colors w-fit"
       >
         Start Loading
-      </button>
+      </Button>
     </div>
   ),
 };
@@ -84,7 +85,8 @@ export const MultipleToasts: Story = {
   render: () => (
     <div className="flex flex-col gap-3">
       <p className="text-sm text-text-sub-600 mb-2">Click to show multiple toasts at once:</p>
-      <button
+      <Button
+        emphasis="secondary"
         onClick={() => {
           toastService.show({ status: "success", message: "First notification" });
           setTimeout(
@@ -96,37 +98,38 @@ export const MultipleToasts: Story = {
             400
           );
         }}
-        className="px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary-dark transition-colors w-fit"
       >
         Show Multiple
-      </button>
+      </Button>
     </div>
   ),
 };
 
+// The theme is set on the document root, as the app does, so every token resolves dark.
 export const DarkMode: Story = {
+  globals: { theme: "dark" },
   render: () => (
     <div className="flex flex-col gap-3">
       <p className="text-sm text-text-sub-600 mb-2">Click buttons to show toasts in dark mode:</p>
       <div className="flex flex-wrap gap-2">
-        <button
+        <Button
+          emphasis="secondary"
           onClick={() => toastService.show({ status: "success", message: "Operation successful!" })}
-          className="px-4 py-2 bg-success-base text-white rounded-lg hover:bg-success-dark transition-colors"
         >
           Success Toast
-        </button>
-        <button
+        </Button>
+        <Button
+          emphasis="secondary"
           onClick={() => toastService.show({ status: "error", message: "Something went wrong." })}
-          className="px-4 py-2 bg-error-base text-white rounded-lg hover:bg-error-dark transition-colors"
         >
           Error Toast
-        </button>
+        </Button>
       </div>
     </div>
   ),
   decorators: [
     (Story) => (
-      <div data-theme="dark" className="bg-bg-white-0 p-4 min-h-[400px] relative">
+      <div className="bg-bg-white-0 p-4 min-h-[400px] relative">
         <Story />
         <ToastViewport />
       </div>
@@ -142,13 +145,13 @@ export const DarkMode: Story = {
 export const InteractiveSuccess: Story = {
   render: () => (
     <div className="flex flex-col gap-3">
-      <button
+      <Button
+        emphasis="secondary"
         data-testid="trigger-success"
         onClick={() => toastService.show({ status: "success", message: "Operation successful!" })}
-        className="px-4 py-2 bg-success-base text-white rounded-lg hover:bg-success-dark transition-colors w-fit"
       >
         Success Toast
-      </button>
+      </Button>
     </div>
   ),
   play: async ({ canvasElement }) => {
@@ -176,13 +179,13 @@ export const InteractiveSuccess: Story = {
 export const InteractiveError: Story = {
   render: () => (
     <div className="flex flex-col gap-3">
-      <button
+      <Button
+        emphasis="secondary"
         data-testid="trigger-error"
         onClick={() => toastService.show({ status: "error", message: "Something went wrong." })}
-        className="px-4 py-2 bg-error-base text-white rounded-lg hover:bg-error-dark transition-colors w-fit"
       >
         Error Toast
-      </button>
+      </Button>
     </div>
   ),
   play: async ({ canvasElement }) => {
@@ -207,13 +210,13 @@ export const InteractiveError: Story = {
 export const InteractiveInfo: Story = {
   render: () => (
     <div className="flex flex-col gap-3">
-      <button
+      <Button
+        emphasis="secondary"
         data-testid="trigger-info"
         onClick={() => toastService.show({ status: "info", message: "Here's some information." })}
-        className="px-4 py-2 bg-information-base text-white rounded-lg hover:bg-information-dark transition-colors w-fit"
       >
         Info Toast
-      </button>
+      </Button>
     </div>
   ),
   play: async ({ canvasElement }) => {
@@ -239,7 +242,8 @@ export const InteractiveInfo: Story = {
 export const InteractiveLoading: Story = {
   render: () => (
     <div className="flex flex-col gap-3">
-      <button
+      <Button
+        emphasis="secondary"
         data-testid="trigger-loading"
         onClick={() => {
           const toastId = toastService.show({ status: "loading", message: "Processing..." });
@@ -248,10 +252,9 @@ export const InteractiveLoading: Story = {
             toastService.show({ status: "success", message: "Done!" });
           }, 1000);
         }}
-        className="px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary-dark transition-colors w-fit"
       >
         Start Loading
-      </button>
+      </Button>
     </div>
   ),
   play: async ({ canvasElement }) => {

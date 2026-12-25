@@ -11,6 +11,10 @@ import { act, fireEvent, waitFor } from "@testing-library/react";
 import { useEffect } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { type AdminBootServices, type BootOutcome, bootAdmin } from "@/components/Boot/bootAdmin";
+import {
+  clearPasskeyRequestAtBoot,
+  isPasskeyRequestedAtBoot,
+} from "@/components/Boot/bootPasskeyRequest";
 
 function Ready({ onWorkspaceReady }: { onWorkspaceReady?: () => void }) {
   useEffect(() => onWorkspaceReady?.(), [onWorkspaceReady]);
@@ -18,7 +22,7 @@ function Ready({ onWorkspaceReady }: { onWorkspaceReady?: () => void }) {
 }
 
 function Exploding(): never {
-  throw new Error("AppKitProvider requires a browser environment");
+  throw new Error("WalletProvider requires a browser environment");
 }
 
 const originalLocalStorage = Object.getOwnPropertyDescriptor(window, "localStorage");
@@ -27,7 +31,6 @@ function services(overrides: Partial<AdminBootServices> = {}): Partial<AdminBoot
   return {
     loadRoot: async () => ({ default: Ready }),
     initTheme: () => undefined,
-    initSentry: vi.fn(),
     initErrorHandlers: vi.fn(),
     initIpfs: vi.fn(async () => true),
     ...overrides,
@@ -96,7 +99,7 @@ describe("bootAdmin", () => {
     expect(container.querySelector("main")).not.toBeNull();
     expect(loadRoot).not.toHaveBeenCalled();
     expect(initIpfs).not.toHaveBeenCalled();
-    const button = container.querySelector("button")!;
+    const button = container.querySelector('[data-testid="connect-wallet-button"]')!;
     await act(async () => {
       fireEvent.click(button);
       fireEvent.click(button);
@@ -148,13 +151,16 @@ describe("bootAdmin", () => {
       return <Ready />;
     }
     await boot({ loadRoot: async () => ({ default: Runtime }) });
-    expect(container.textContent).toContain("Sign in with Passkey");
+    expect(container.textContent).toContain("Continue with Passkey");
     await act(async () => {
       fireEvent.click(container.querySelector('[data-testid="passkey-start-button"]')!);
     });
     expect(received).toHaveBeenCalledWith(false);
     expect(received).not.toHaveBeenCalledWith(true);
     expect(window.localStorage.getItem("greengoods_auth_mode")).toBeNull();
+    // The workspace's sign-in opens at the name step the steward asked for.
+    expect(isPasskeyRequestedAtBoot()).toBe(true);
+    clearPasskeyRequestAtBoot();
   });
 
   it.each([
@@ -244,15 +250,13 @@ describe("bootAdmin", () => {
   });
 
   it("mounts the application after every optional service succeeds", async () => {
-    const initSentry = vi.fn();
     const initErrorHandlers = vi.fn();
     const initIpfs = vi.fn(async () => true);
-    const result = await boot({ initSentry, initErrorHandlers, initIpfs });
+    const result = await boot({ initErrorHandlers, initIpfs });
 
     expect(result.status).toBe("mounted");
     expect(container.querySelector('[data-testid="admin-ready"]')).not.toBeNull();
     await waitFor(() => expect(initIpfs).toHaveBeenCalledTimes(1));
-    expect(initSentry).toHaveBeenCalledTimes(1);
     expect(initErrorHandlers).toHaveBeenCalledTimes(1);
     expect(result.diagnostics.failures).toEqual([]);
   });
@@ -263,18 +267,15 @@ describe("bootAdmin", () => {
       workspaceReady = onWorkspaceReady!;
       return <div>Wallet modal pending</div>;
     }
-    const initSentry = vi.fn();
     const initErrorHandlers = vi.fn();
     const initIpfs = vi.fn();
     await boot({
       loadRoot: async () => ({ default: WaitingRuntime }),
-      initSentry,
       initErrorHandlers,
       initIpfs,
     });
     // Let the old root-level after-paint callback run, if it still exists.
     await act(async () => new Promise((resolve) => window.setTimeout(resolve, 50)));
-    expect(initSentry).not.toHaveBeenCalled();
     expect(initErrorHandlers).not.toHaveBeenCalled();
     expect(initIpfs).not.toHaveBeenCalled();
     act(() => {
@@ -282,7 +283,6 @@ describe("bootAdmin", () => {
       workspaceReady();
     });
     await waitFor(() => expect(initIpfs).toHaveBeenCalledTimes(1));
-    expect(initSentry).toHaveBeenCalledTimes(1);
     expect(initErrorHandlers).toHaveBeenCalledTimes(1);
   });
 
@@ -292,8 +292,8 @@ describe("bootAdmin", () => {
       workspaceReady = onWorkspaceReady!;
       return <div>Workspace loading</div>;
     }
-    const initSentry = vi.fn();
-    await boot({ loadRoot: async () => ({ default: WaitingRuntime }), initSentry });
+    const initIpfs = vi.fn();
+    await boot({ loadRoot: async () => ({ default: WaitingRuntime }), initIpfs });
     window.dispatchEvent(new ErrorEvent("error", { message: "early boot failure" }));
     expect(outcome?.diagnostics.failures).toContainEqual(
       expect.objectContaining({ stage: "runtime", message: "early boot failure" })
@@ -302,22 +302,25 @@ describe("bootAdmin", () => {
     outcome = null;
     act(() => workspaceReady());
     await act(async () => new Promise((resolve) => window.setTimeout(resolve, 50)));
-    expect(initSentry).not.toHaveBeenCalled();
+    expect(initIpfs).not.toHaveBeenCalled();
   });
 
-  it("still mounts when Sentry initialization throws", async () => {
-    const initErrorHandlers = vi.fn();
+  it("still mounts when error-handler initialization throws", async () => {
+    const initIpfs = vi.fn(async () => true);
     const result = await boot({
-      initSentry: () => {
-        throw new TypeError("Sentry.init exploded");
+      initErrorHandlers: () => {
+        throw new TypeError("error-handler initialization failed");
       },
-      initErrorHandlers,
+      initIpfs,
     });
 
     expect(container.querySelector('[data-testid="admin-ready"]')).not.toBeNull();
-    await waitFor(() => expect(initErrorHandlers).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(initIpfs).toHaveBeenCalledTimes(1));
     expect(result.diagnostics.failures).toEqual([
-      expect.objectContaining({ stage: "sentry", message: "TypeError: Sentry.init exploded" }),
+      expect.objectContaining({
+        stage: "error-handlers",
+        message: "TypeError: error-handler initialization failed",
+      }),
     ]);
   });
 
@@ -387,7 +390,7 @@ describe("bootAdmin", () => {
     await waitFor(() =>
       expect(container.querySelector('[data-component="AdminBootRecovery"]')).not.toBeNull()
     );
-    expect(container.textContent).toContain("AppKitProvider requires a browser environment");
+    expect(container.textContent).toContain("WalletProvider requires a browser environment");
     expect(result.diagnostics.failures).toEqual(
       expect.arrayContaining([expect.objectContaining({ stage: "render" })])
     );
@@ -412,6 +415,20 @@ describe("bootAdmin", () => {
     expect(shell?.getAttribute("lang")).toBe("es");
 
     await finish();
+  });
+
+  // PRD-1493: a choice made in the App reaches the Hub through the shared cookie.
+  it("writes the first frame in the language chosen on another Green Goods site", async () => {
+    window.localStorage.setItem("gg-language", "en");
+    document.cookie = "gg-language=es; Path=/";
+    try {
+      const finish = await bootToFirstFrame();
+      const shell = container.querySelector('[data-component="AdminLoadingScreen"]');
+      expect(shell?.getAttribute("lang")).toBe("es");
+      await finish();
+    } finally {
+      document.cookie = "gg-language=; Path=/; Expires=Thu, 01 Jan 1970 00:00:00 GMT";
+    }
   });
 
   it("writes the recovery card in the browser's language when none is stored, and declares it", async () => {

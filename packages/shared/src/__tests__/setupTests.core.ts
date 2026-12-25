@@ -6,13 +6,15 @@
  * jest-dom, jsdom polyfills) on top; the Shared Node projects load only this file.
  */
 
-import { afterEach, beforeAll, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, vi } from "vitest";
 
 import "fake-indexeddb/auto";
 
 // Import browser mocks
 import "../__mocks__/browser/crypto";
 import "../__mocks__/browser/navigator";
+
+import { registerTelemetrySink } from "../modules/app/telemetry-sink";
 
 function strictFetch(url: string | URL | Request): never {
   const urlStr = typeof url === "string" ? url : url instanceof URL ? url.href : url.url;
@@ -113,6 +115,12 @@ export function setupCoreTestEnvironment() {
         configurable: true,
       });
     }
+  });
+
+  // Until a transport connects, telemetry holds what is tracked and hands it to the first one
+  // that does (PRD-1508). A test's sink must not receive what earlier tests tracked: take it.
+  beforeEach(() => {
+    registerTelemetrySink({ capture: () => {} })();
   });
 
   afterEach(() => {

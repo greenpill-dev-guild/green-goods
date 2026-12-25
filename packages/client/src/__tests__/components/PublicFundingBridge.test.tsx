@@ -15,10 +15,6 @@ import { IntlProvider } from "react-intl";
 import { MemoryRouter } from "react-router-dom";
 import { describe, expect, it, vi } from "vitest";
 
-vi.mock("@green-goods/shared/utils/styles/cn", () => ({
-  cn: (...args: unknown[]) => args.filter(Boolean).join(" "),
-}));
-
 vi.mock("@green-goods/shared/hooks/ui/useInViewReveal", () => ({
   useInViewReveal: () => ({ ref: () => undefined, revealed: true }),
 }));
@@ -35,7 +31,6 @@ const messages: Record<string, string> = {
   "public.home.funding.endowBody":
     "An endowment is a withdrawable deposit whose investment earnings support the garden. Read its terms and risks before contributing.",
   "public.home.funding.endowTitle": "Support over time",
-  "public.home.funding.kicker": "§ 04: Support gardens",
   "public.home.funding.note":
     "Both paths support the garden directly. They are not tax-deductible, charitable, or nonprofit-backed unless separately configured. Long-term deposits depend on the underlying token and provider, so values and access can vary.",
   "public.home.funding.notePrefix": "note",
@@ -91,7 +86,7 @@ describe("PublicFundingBridge", () => {
     const supportLink = screen.getByRole("link", { name: "Support Gardens" });
     expect(supportLink).toHaveAttribute("href", "/fund");
     expect(supportLink).toHaveClass("border-b");
-    expect(supportLink).toHaveClass("text-primary-action");
+    expect(supportLink).toHaveClass("text-primary-on-surface");
     expect(supportLink).not.toHaveClass("bg-primary-action");
   });
 });

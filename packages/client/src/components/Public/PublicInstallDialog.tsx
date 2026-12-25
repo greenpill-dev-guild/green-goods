@@ -4,22 +4,21 @@ import { useDocumentScrollLock } from "@green-goods/shared/hooks/ui/useDocumentS
 import * as Dialog from "@radix-ui/react-dialog";
 import type { InstallGuidance } from "@green-goods/shared/hooks/app/useInstallGuidance";
 import { cn } from "@green-goods/shared/utils/styles/cn";
-import { RiCloseLine } from "@remixicon/react";
+import { useCopyToClipboard } from "@green-goods/shared/hooks/utils/useCopyToClipboard";
+import { RiCloseLine, RiFileCopyLine } from "@remixicon/react";
 import { QRCodeSVG } from "qrcode.react";
-import type { MouseEventHandler } from "react";
+import { type MouseEventHandler, useState } from "react";
 import { type MessageDescriptor, useIntl } from "react-intl";
 
 export type PublicInstallDialogMode = "desktopQr" | "mobileSteps" | "braveInstall";
 
 interface ModeCopy {
-  kicker: MessageDescriptor;
   title: MessageDescriptor;
   description: MessageDescriptor;
 }
 
 const MODE_COPY: Record<PublicInstallDialogMode, ModeCopy> = {
   desktopQr: {
-    kicker: { id: "public.installDialog.kicker", defaultMessage: "Phone handoff" },
     title: { id: "public.installDialog.title", defaultMessage: "Bring Green Goods into the field" },
     description: {
       id: "public.installDialog.description",
@@ -27,7 +26,6 @@ const MODE_COPY: Record<PublicInstallDialogMode, ModeCopy> = {
     },
   },
   mobileSteps: {
-    kicker: { id: "public.installDialog.kicker", defaultMessage: "Phone handoff" },
     title: {
       id: "public.installDialog.mobileTitle",
       defaultMessage: "Install Green Goods on this phone",
@@ -39,7 +37,6 @@ const MODE_COPY: Record<PublicInstallDialogMode, ModeCopy> = {
     },
   },
   braveInstall: {
-    kicker: { id: "public.installDialog.braveInstallKicker", defaultMessage: "Install in Chrome" },
     title: {
       id: "public.installDialog.braveInstallTitle",
       defaultMessage: "Install Green Goods in Chrome",
@@ -95,6 +92,13 @@ export function PublicInstallDialog({
   onCloseAutoFocus,
 }: PublicInstallDialogProps) {
   const { formatMessage } = useIntl();
+  // The desktop sheet also hands the link over by copy, for a phone that can't scan (PUB-049).
+  const [copyFailed, setCopyFailed] = useState(false);
+  const {
+    copied,
+    copy: copyLink,
+    reset: resetCopied,
+  } = useCopyToClipboard({ onError: () => setCopyFailed(true) });
   const isDesktopQr = mode === "desktopQr";
   const isBraveInstall = mode === "braveInstall";
   const copy = MODE_COPY[mode];
@@ -118,13 +122,10 @@ export function PublicInstallDialog({
           <div className="flex max-h-[calc(100vh-2rem)] flex-col overflow-y-auto p-5 sm:p-7">
             <header className="flex items-start justify-between gap-4">
               <div className="min-w-0">
-                <p className="font-mono text-[10.5px] font-medium uppercase tracking-[0.18em] text-text-soft-400">
-                  {formatMessage(copy.kicker)}
-                </p>
-                <Dialog.Title className="mt-2 font-serif text-2xl font-normal leading-[1.08] tracking-[-0.018em] text-text-strong-950 md:text-3xl">
+                <Dialog.Title className="font-serif text-2xl font-normal leading-[1.08] tracking-[-0.018em] text-text-strong-950 md:text-3xl">
                   {formatMessage(copy.title)}
                 </Dialog.Title>
-                <Dialog.Description className="mt-3 max-w-prose text-sm leading-[1.65] text-text-sub-600">
+                <Dialog.Description className="mt-3 max-w-prose text-base leading-[1.6] text-text-sub-600">
                   {formatMessage(copy.description)}
                 </Dialog.Description>
               </div>
@@ -143,27 +144,74 @@ export function PublicInstallDialog({
 
             {isDesktopQr ? (
               <div className="mt-7 grid gap-6 sm:grid-cols-[13.5rem_1fr] sm:items-start">
-                <figure className="mx-auto w-full max-w-[13.5rem] border border-stroke-soft-200 bg-static-white p-4 text-static-black shadow-[var(--shadow-editorial-card)] sm:mx-0">
-                  <QRCodeSVG
-                    value={launchUrl}
-                    size={192}
-                    marginSize={4}
-                    bgColor="var(--color-static-white)"
-                    fgColor="var(--color-static-black)"
-                    className="h-auto w-full"
-                    role="img"
-                    aria-label={formatMessage({
-                      id: "public.installDialog.qrLabel",
-                      defaultMessage: "QR code for the Green Goods app",
-                    })}
-                  />
-                  <figcaption className="mt-3 text-center font-mono text-[10.5px] uppercase tracking-[0.14em] text-text-soft-400">
-                    {formatMessage({
-                      id: "public.installDialog.qrCaption",
-                      defaultMessage: "Scan with your phone camera",
-                    })}
-                  </figcaption>
-                </figure>
+                <div className="mx-auto flex w-full max-w-[13.5rem] flex-col gap-3 sm:mx-0">
+                  <figure className="border border-stroke-soft-200 bg-static-white p-4 text-static-black shadow-[var(--shadow-editorial-card)]">
+                    <QRCodeSVG
+                      value={launchUrl}
+                      size={192}
+                      marginSize={4}
+                      bgColor="var(--color-static-white)"
+                      fgColor="var(--color-static-black)"
+                      className="h-auto w-full"
+                      role="img"
+                      aria-label={formatMessage({
+                        id: "public.installDialog.qrLabel",
+                        defaultMessage: "QR code for the Green Goods app",
+                      })}
+                    />
+                    <figcaption className="mt-3 text-center text-[13px] leading-snug text-text-sub-600">
+                      {formatMessage({
+                        id: "public.installDialog.qrCaption",
+                        defaultMessage: "Scan with your phone camera",
+                      })}
+                    </figcaption>
+                  </figure>
+                  {/* The link, for a phone that can't scan (PUB-049): the address as a
+                      field with Copy at its end, under the code it stands in for. */}
+                  <div className="flex min-h-11 items-center justify-between gap-1 border border-stroke-soft-200 bg-bg-white-0 pl-3.5 pr-0.5">
+                    <span
+                      className="min-w-0 truncate font-mono text-[13px] text-text-strong-950"
+                      title={launchUrl}
+                    >
+                      {launchUrl.replace(/^https?:\/\//, "")}
+                    </span>
+                    <Button
+                      type="button"
+                      emphasis="tertiary"
+                      size="sm"
+                      className="shrink-0"
+                      leadingIcon={<RiFileCopyLine aria-hidden="true" />}
+                      aria-label={formatMessage({
+                        id: "public.installDialog.copyLink",
+                        defaultMessage: "Copy Link",
+                      })}
+                      onClick={() => {
+                        // A new attempt starts clean, so an earlier success cannot mask a failure.
+                        setCopyFailed(false);
+                        resetCopied();
+                        void copyLink(launchUrl);
+                      }}
+                    >
+                      {formatMessage({ id: "app.common.copy", defaultMessage: "Copy" })}
+                    </Button>
+                  </div>
+                  <p
+                    role="status"
+                    className="min-h-[1lh] text-center text-[13px] leading-snug text-text-sub-600"
+                  >
+                    {copied
+                      ? formatMessage({
+                          id: "public.installDialog.linkCopied",
+                          defaultMessage: "Link copied",
+                        })
+                      : copyFailed
+                        ? formatMessage({
+                            id: "public.installDialog.copyFailed",
+                            defaultMessage: "Couldn’t copy. Try again",
+                          })
+                        : null}
+                  </p>
+                </div>
 
                 <div className="space-y-5">
                   <p className="font-serif text-lg leading-snug tracking-[-0.006em] text-text-strong-950">
@@ -174,7 +222,7 @@ export function PublicInstallDialog({
                     })}
                   </p>
 
-                  <ol className="space-y-3 text-sm leading-relaxed text-text-sub-600">
+                  <ol className="space-y-3 text-base leading-normal text-text-strong-950">
                     {[
                       [
                         "public.installDialog.step1Label",
@@ -251,7 +299,7 @@ export function PublicInstallDialog({
                               { number: step.stepNumber }
                             )}
                           </p>
-                          <p className="mt-1 text-sm leading-relaxed text-text-sub-600">
+                          <p className="mt-1 text-base leading-normal text-text-strong-950">
                             {cleanInstructionText(step.description)}
                           </p>
                         </div>

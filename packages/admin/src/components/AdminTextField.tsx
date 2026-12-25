@@ -65,6 +65,7 @@ const AdminTextFieldBase = React.forwardRef<AdminTextFieldControl, AdminTextFiel
       className,
       action,
       controlProps,
+      reserveMessage = false,
       showCount = false,
       countBytes = false,
     },
@@ -124,6 +125,9 @@ const AdminTextFieldBase = React.forwardRef<AdminTextFieldControl, AdminTextFiel
     const shownError = error ?? limitError;
     const hasError = Boolean(shownError);
     const supportingText = shownError ?? helperText;
+    // Hub field message line (DL-216): reserve one 16px line only when the field
+    // has a hint, a counter, or can show an error (required or validated).
+    const showSupportingLine = Boolean(supportingText || counter || required || reserveMessage);
 
     // -------------------------------------------------------------------------
     // Shared handlers
@@ -281,34 +285,37 @@ const AdminTextFieldBase = React.forwardRef<AdminTextFieldControl, AdminTextFiel
           fieldContainer
         )}
 
-        {/* Supporting text at the start of the line, the counter at its end. */}
-        <div data-region="supporting-line" className="gg-field-help gg-field-message flex gap-4">
-          {supportingText ? (
-            <p
-              id={supportingId}
-              role={error || (limitError && edited) ? "alert" : undefined}
-              className={cn(
-                hasError
-                  ? "text-[rgb(var(--m3-error))]"
-                  : "text-[rgb(var(--m3-on-surface-variant))]",
-                disabled && "text-[rgb(var(--m3-on-surface)/0.38)]"
-              )}
-            >
-              {supportingText}
-            </p>
-          ) : null}
-          {counter ? (
-            <CharacterCounter
-              id={counter.id}
-              count={length}
-              max={counter.max}
-              error={hasError}
-              disabled={disabled}
-              edited={edited}
-              bytes={countBytes}
-            />
-          ) : null}
-        </div>
+        {/* Supporting text at the start of the line, the counter at its end.
+            Rendered only when a hint, counter, or validation exists (DL-216). */}
+        {showSupportingLine ? (
+          <div data-region="supporting-line" className="gg-field-help gg-field-message flex gap-4">
+            {supportingText ? (
+              <p
+                id={supportingId}
+                role={error || (limitError && edited) ? "alert" : undefined}
+                className={cn(
+                  hasError
+                    ? "text-[rgb(var(--m3-error))]"
+                    : "text-[rgb(var(--m3-on-surface-variant))]",
+                  disabled && "text-[rgb(var(--m3-on-surface)/0.38)]"
+                )}
+              >
+                {supportingText}
+              </p>
+            ) : null}
+            {counter ? (
+              <CharacterCounter
+                id={counter.id}
+                count={length}
+                max={counter.max}
+                error={hasError}
+                disabled={disabled}
+                edited={edited}
+                bytes={countBytes}
+              />
+            ) : null}
+          </div>
+        ) : null}
       </div>
     );
   }

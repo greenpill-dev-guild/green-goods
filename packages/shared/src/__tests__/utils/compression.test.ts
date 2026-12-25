@@ -15,6 +15,8 @@ describe("Compression Utilities", () => {
   const hasCompressionSupport =
     typeof globalThis.CompressionStream !== "undefined" &&
     typeof globalThis.DecompressionStream !== "undefined";
+  // CI's Node has both streams, so on a GitHub runner a missing one fails here instead of skipping.
+  const requireCompression = process.env.GITHUB_ACTIONS === "true";
 
   describe("isCompressionSupported", () => {
     it("returns boolean indicating compression support", () => {
@@ -30,7 +32,7 @@ describe("Compression Utilities", () => {
       }
     });
 
-    it.skipIf(!hasCompressionSupport)(
+    it.skipIf(!hasCompressionSupport && !requireCompression)(
       "compress and decompress should round-trip text",
       async () => {
         const original = "Hello, World! ".repeat(100);
@@ -40,7 +42,7 @@ describe("Compression Utilities", () => {
       }
     );
 
-    it.skipIf(!hasCompressionSupport)(
+    it.skipIf(!hasCompressionSupport && !requireCompression)(
       "compressed data should be smaller than original for repetitive content",
       async () => {
         const original = "Hello, World! ".repeat(1000);
@@ -49,7 +51,7 @@ describe("Compression Utilities", () => {
       }
     );
 
-    it.skipIf(!hasCompressionSupport)(
+    it.skipIf(!hasCompressionSupport && !requireCompression)(
       "compressJSON and decompressJSON should round-trip objects",
       async () => {
         const original = {
@@ -74,20 +76,26 @@ describe("Compression Utilities", () => {
       }
     );
 
-    it.skipIf(!hasCompressionSupport)("should handle ArrayBuffer input", async () => {
-      const encoder = new TextEncoder();
-      const original = encoder.encode("Test data for compression");
-      const compressed = await compress(original.buffer);
-      const decompressed = await decompress(compressed);
-      expect(decompressed).toBe("Test data for compression");
-    });
+    it.skipIf(!hasCompressionSupport && !requireCompression)(
+      "should handle ArrayBuffer input",
+      async () => {
+        const encoder = new TextEncoder();
+        const original = encoder.encode("Test data for compression");
+        const compressed = await compress(original.buffer);
+        const decompressed = await decompress(compressed);
+        expect(decompressed).toBe("Test data for compression");
+      }
+    );
 
-    it.skipIf(!hasCompressionSupport)("should support different compression formats", async () => {
-      const original = "Test deflate compression";
-      const compressed = await compress(original, "deflate");
-      const decompressed = await decompress(compressed, "deflate");
-      expect(decompressed).toBe(original);
-    });
+    it.skipIf(!hasCompressionSupport && !requireCompression)(
+      "should support different compression formats",
+      async () => {
+        const original = "Test deflate compression";
+        const compressed = await compress(original, "deflate");
+        const decompressed = await decompress(compressed, "deflate");
+        expect(decompressed).toBe(original);
+      }
+    );
   });
 
   describe("when compression is not supported", () => {

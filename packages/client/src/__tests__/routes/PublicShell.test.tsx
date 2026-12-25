@@ -24,10 +24,6 @@ vi.mock("@green-goods/shared/config/app", () => ({
   REPORTING_SUPPORT_CONTACT: "contact@greengoods.app",
 }));
 
-vi.mock("@green-goods/shared/utils/styles/cn", () => ({
-  cn: (...args: any[]) => args.filter(Boolean).join(" "),
-}));
-
 vi.mock("@green-goods/shared/hooks/app/useTunnelUrl", () => ({
   useTunnelUrl: () => null,
 }));

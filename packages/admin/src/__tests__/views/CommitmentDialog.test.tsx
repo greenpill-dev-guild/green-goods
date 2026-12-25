@@ -43,6 +43,8 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("@green-goods/shared/hooks/admin-ui/pool/useCommitmentDialogController", () => ({
   useCommitmentDialogController: () => mocks.controller!,
+  // A request's TSV reward section has its own coverage; these records show none.
+  useRequestVoucherReward: () => null,
 }));
 
 // A promise's voucher outcomes come from the member's service read, proven where it is built.
@@ -266,6 +268,7 @@ function controller(overridesWithCommitment: ControllerOverrides = {}): Commitme
     isDue: false,
     hasPendingJob: false,
     can: can(),
+    markReadyStatus: "notApplicable",
     reconciliation: {
       candidates: [],
       count: 0,
@@ -562,6 +565,25 @@ describe("CommitmentDialogPanel (W10)", () => {
     await waitFor(() => expect(acts.confirmOrdinary).toHaveBeenCalledTimes(1));
   });
 
+  // PRD-1205: once Confirm Kept is on its way the review has closed, and the record says where its
+  // confirmation stands instead of offering Confirm Kept again.
+  it("holds Confirm Kept once sent and says the record reads Kept when its last confirmation lands", () => {
+    mocks.controller = controller({
+      commitment: {
+        onchainState: "READY_FOR_CONFIRMATION",
+        state: "READY_FOR_CONFIRMATION",
+        derivedState: "READY_FOR_CONFIRMATION",
+      },
+      can: can({ confirmOrdinary: true }),
+      confirmPhase: { status: "confirmed", key: "confirm-kept:9", hash: null },
+    });
+    renderPanel();
+    expect(screen.getByRole("button", { name: /^confirm kept…$/i })).toBeDisabled();
+    expect(
+      screen.getByText("Confirmed. It reads Kept once its last confirmation is recorded.")
+    ).toBeInTheDocument();
+  });
+
   it("opens at who asked once the ask is read, even when the record came from the cache first", () => {
     const scrolled = vi.fn();
     const original = Element.prototype.scrollIntoView;
@@ -650,7 +672,7 @@ describe("CommitmentDialogPanel (W10)", () => {
     expect(within(asks[1]!).queryByRole("button")).not.toBeInTheDocument();
   });
 
-  it("says an ask closed with its canceled promise, not that another ask was approved", () => {
+  it("says an ask closed with its canceled promise, not that someone else was approved", () => {
     const record = commitment({
       onchainState: "CANCELLED",
       derivedState: "CANCELLED",
@@ -682,10 +704,10 @@ describe("CommitmentDialogPanel (W10)", () => {
     expect(ask).toHaveAttribute("data-state", "closed");
     expect(within(ask!).getByText("Closed")).toBeInTheDocument();
     expect(ask).toHaveTextContent(/promise canceled/);
-    expect(ask).not.toHaveTextContent(/Not chosen|another ask was approved/);
+    expect(ask).not.toHaveTextContent(/Not chosen|someone else was approved/);
   });
 
-  it("offers Edit Reward on a promise that stands alone, only while nobody has taken it", () => {
+  it("offers Edit Reward and Edit Confirmers on a promise that stands alone, only while nobody has taken it", () => {
     const untaken = {
       onchainState: "REQUESTED" as const,
       derivedState: "REQUESTED" as const,
@@ -695,26 +717,45 @@ describe("CommitmentDialogPanel (W10)", () => {
     };
     const editReward = () => screen.queryByRole("button", { name: "Edit Reward" });
 
-    mocks.controller = controller({ commitment: untaken });
+    mocks.controller = controller({
+      commitment: untaken,
+      metadata: { version: 1, title: "Repair tool handles" },
+    });
     const alone = renderPanel();
     expect(editReward()).toBeInTheDocument();
     alone.unmount();
 
-    // A copy in a group changes its reward from the group's inspector.
+    const groupWords = {
+      version: 1 as const,
+      title: "Repair tool handles",
+      displayGroup: { version: 1 as const, id: "group-00000001" },
+    };
+    const editConfirmers = () => screen.queryByRole("button", { name: "Edit Confirmers" });
+
+    // A copy the list shows in a group changes its terms from the group's inspector.
     mocks.controller = controller({
       commitment: untaken,
-      metadata: {
-        version: 1,
-        title: "Repair tool handles",
-        displayGroup: { version: 1, id: "group-00000001" },
-      },
+      metadata: groupWords,
+      editsTermsFromGroup: true,
     });
     const grouped = renderPanel();
     expect(editReward()).not.toBeInTheDocument();
+    expect(editConfirmers()).not.toBeInTheDocument();
     grouped.unmount();
 
-    // A document still loading, or one that couldn't be read, may name a group.
-    mocks.controller = controller({ commitment: untaken, metadataKnown: false });
+    // A group's lone surviving copy lists on its own, so both edits are here (PRD-1548).
+    mocks.controller = controller({
+      commitment: { ...untaken, protocolFallbackEnabled: false },
+      metadata: groupWords,
+      editsTermsFromGroup: false,
+    });
+    const lone = renderPanel();
+    expect(editReward()).toBeInTheDocument();
+    expect(editConfirmers()).toBeInTheDocument();
+    lone.unmount();
+
+    // Until its words and the pool's are read, it may still be a copy.
+    mocks.controller = controller({ commitment: untaken, editsTermsFromGroup: null });
     const unread = renderPanel();
     expect(editReward()).not.toBeInTheDocument();
     unread.unmount();
@@ -723,6 +764,35 @@ describe("CommitmentDialogPanel (W10)", () => {
     mocks.controller = controller({ commitment: { ...untaken, onchainState: "ACCEPTED" } });
     renderPanel();
     expect(editReward()).not.toBeInTheDocument();
+  });
+
+  it("keeps the G$ edit from changing a promise with a separate USDC reward", () => {
+    mocks.controller = controller({
+      commitment: {
+        direction: "REQUEST",
+        onchainState: "REQUESTED",
+        derivedState: "REQUESTED",
+        state: "REQUESTED",
+        considerationRail: "CELO_SETTLEMENT",
+        considerationAmount: 38_865n * 10n ** 18n,
+      },
+      metadata: {
+        version: 1,
+        title: "Repair tool handles",
+        rewardLegs: [
+          {
+            version: 2,
+            chainId: 42161,
+            token: "0xaf88d065e77c8cc2239327c5edb3a432268e5831",
+            amount: "20000000",
+          },
+        ],
+      },
+    });
+    renderPanel();
+
+    expect(screen.queryByRole("button", { name: "Edit Reward" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Edit Confirmers" })).toBeInTheDocument();
   });
 
   it("sets Expire apart from the routine acts, in its own row", () => {
@@ -736,6 +806,33 @@ describe("CommitmentDialogPanel (W10)", () => {
     expect(within(routine).queryByRole("button", { name: /expire now/i })).not.toBeInTheDocument();
     const expire = screen.getByRole("button", { name: /expire now/i });
     expect(expire.closest('[data-slot="expire"]')).not.toBeNull();
+  });
+
+  // PRD-1462: canceling a booked voucher offer leaves the member's vouchers in escrow until the
+  // issuer proposes a return, so the dialog says so before the steward cancels.
+  it("warns that a booked voucher offer's vouchers stay in escrow when it is canceled", () => {
+    mocks.voucherOutcomes = {
+      rewards: [],
+      workFulfilled: false,
+      payment: {
+        asset: { chainId: 100, token: TAKER, symbol: "TEST-B", decimals: 0 },
+        issuer: { name: "Tech and Sun", gender: "feminine" },
+        issuerAccount: TAKER,
+        units: 1n,
+        revision: 1n,
+        admission: null,
+      },
+    };
+    mocks.controller = controller({
+      commitment: { onchainState: "ACCEPTED", derivedState: "ACCEPTED", state: "ACCEPTED" },
+      can: can({ cancel: true }),
+    });
+    renderPanel();
+
+    fireEvent.click(screen.getAllByRole("button", { name: /^cancel promise…$/i })[0]!);
+    expect(screen.getByRole("dialog", { name: /cancel this promise/i })).toHaveTextContent(
+      "Committed units release, but the member’s vouchers stay in escrow until the issuer proposes a return from Review Promises."
+    );
   });
 
   it("lets a steward cancel a promise nobody has taken up, with a reason, in its own row", async () => {
@@ -805,6 +902,26 @@ describe("CommitmentDialogPanel (W10)", () => {
     );
     const acts = mocks.controller!.acts;
     await waitFor(() => expect(acts.markReady).toHaveBeenCalledWith("because"));
+  });
+
+  it.each([
+    ["checking", /checking whether this promise can be marked ready/i],
+    ["incomplete", /latest decisions for linked work must be recorded/i],
+    ["unavailable", /couldn.t check whether this promise can be marked ready/i],
+  ] as const)("explains the %s Mark Ready check without blocking cancellation", (status, message) => {
+    mocks.controller = controller({
+      can: can({ markReady: false, cancel: true }),
+      markReadyStatus: status,
+    });
+    renderPanel();
+
+    expect(screen.getByRole("button", { name: /mark ready/i })).toBeDisabled();
+    expect(screen.getByText(message)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /cancel/i })).toBeEnabled();
+    if (status === "unavailable") {
+      fireEvent.click(screen.getByRole("button", { name: /read again/i }));
+      expect(mocks.controller?.refetch).toHaveBeenCalledOnce();
+    }
   });
 
   it("confirms steward reconciliation without exposing raw decision ids", async () => {
@@ -958,6 +1075,30 @@ describe("CommitmentDialogPanel (W10)", () => {
     expect(mocks.navigate).toHaveBeenCalledWith(
       expect.stringMatching(/^\/garden\/pool\?gardenId=/)
     );
+  });
+
+  // PRD-1648: a refetch that failed after a payout went out replaced the read promise with
+  // "couldn't be loaded" until the steward refreshed the page.
+  it("keeps a read promise on screen with a refresh note when a refresh fails", () => {
+    const refetch = vi.fn();
+    mocks.controller = controller({ refreshFailed: true, readAt: 1_771_800_000_000, refetch });
+    renderPanel();
+    expect(screen.queryByText(/couldn.t be loaded/i)).not.toBeInTheDocument();
+    expect(screen.getByTestId("pool-refresh-alert")).toHaveTextContent(
+      /Couldn.t refresh this promise\. Showing what was read at .+\. It tries again on its own\./
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Read Again" }));
+    expect(refetch).toHaveBeenCalled();
+  });
+
+  it("says a first read failed rather than calling the link stale", () => {
+    const refetch = vi.fn();
+    mocks.controller = controller({ commitment: null, detail: null, isError: true, refetch });
+    renderPanel();
+    expect(screen.getByText(/couldn.t reach the promise.s records/i)).toBeInTheDocument();
+    expect(screen.queryByText(/link is stale/i)).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /^retry$/i }));
+    expect(refetch).toHaveBeenCalled();
   });
 
   it("names the fulfilled path and reason once confirmed", () => {

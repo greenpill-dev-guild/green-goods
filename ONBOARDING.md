@@ -26,19 +26,36 @@ It avoids host-tool installation and writes non-secret defaults only when `.env`
 
 ```bash
 npm run setup -- --profile isolated
-bun run dev:health -- prod
-bun run dev -- prod
+bun run dev:health -- web
+bun run dev -- web
 ```
 
 When Bun is already available, `bun run setup -- --profile isolated` uses the same setup.
-The hosted mode starts local client, admin, docs, and Storybook, using production APIs.
-It needs neither team secrets nor a local indexer for public browsing. Missing credentials
-for passkeys, wallets, or uploads remain capability limits, not proof of a broken public setup.
+The `web` mode starts local client, admin, docs, and Storybook. It needs neither team secrets
+nor Docker. It starts no indexer and no agent, so gardens and other indexed data do not load: the
+client and admin show messages such as "This public record is temporarily unavailable". That, and
+missing credentials for passkeys, wallets, or uploads, are capability limits, not proof of a
+broken public setup.
 
-Open the printed client URL and browse public gardens. The admin sign-in/access gate is
-expected without steward credentials. Do not claim privileged workflows are verified.
-**Hosted mode permits real wallet-confirmed Arbitrum transactions; browsing verification
-must not submit transactions.**
+Open the printed client URL. The admin sign-in/access gate is expected without steward
+credentials. Do not claim privileged workflows are verified. **This mode uses live Arbitrum and
+permits real wallet-confirmed transactions; browsing verification must not submit transactions.**
+
+### Indexed data without team access
+
+To load gardens, run your own indexer. Start OrbStack or Docker Desktop, create a token at
+[envio.dev](https://envio.dev/app/api-tokens), and set `ENVIO_API_TOKEN` to it in the root `.env`.
+Envio rejects indexing requests without a token, and its free tokens expire. Stop the `web`
+stack, then run:
+
+```bash
+bun run --cwd packages/indexer codegen
+bun run dev:health -- prod-mirror
+bun run dev -- prod-mirror
+```
+
+Data appears as the indexer replays history. Green Goods does not offer a public hosted
+indexer; the `prod` mode is for team members who have its URL.
 
 ## Team path
 
@@ -62,7 +79,7 @@ explains 1Password access and personal credentials. Never create package-level e
 
 The default stack starts local client, admin, agent, and Docker indexer against **live
 Arbitrum One**. Confirmed wallet and passkey transactions are production transactions.
-`ENVIO_API_TOKEN` supports reliable indexer replay; service health alone does not prove
+The indexer needs `ENVIO_API_TOKEN` to replay history; service health alone does not prove
 that replay has caught up. Uploads and messaging require their own service credentials.
 
 ## Development modes
@@ -74,8 +91,8 @@ Use `bun run dev -- <mode>`, with the same mode for health and smoke:
 | `local` | admin, client, agent, indexer | Default; live Arbitrum and local APIs |
 | `full` | docs, admin, client, agent, indexer, storybook, browser | Live Arbitrum and local APIs |
 | `fork` | anvil-arbitrum, admin, client, agent, indexer | Local Arbitrum fork; indexer still reads live networks |
-| `web` | docs, admin, client, storybook, browser | Live chain; local APIs must already be available |
-| `prod` | docs, admin, client, storybook, browser | Live chain and hosted APIs |
+| `web` | docs, admin, client, storybook, browser | Live chain; no indexer or agent, so indexed data loads only if they already run |
+| `prod` | docs, admin, client, storybook, browser | Team only: live chain, hosted agent, and the hosted indexer from `VITE_ENVIO_INDEXER_URL` |
 | `prod-mirror` | docs, admin, client, indexer, storybook, browser | Live chain, hosted agent, local live-data indexer |
 
 Service names select a narrower launch: `bun run dev -- client admin` does not start
@@ -86,6 +103,46 @@ Local account details are in `packages/contracts/.generated/runtime/arbitrum-for
 Configure RPC `http://127.0.0.1:3009`, chain `42161`. The file redacts the upstream fork
 endpoint. Restarting Anvil resets local chain state; the indexer does not ingest these
 local writes. Passkeys are blocked in fork mode. Mock authentication does not sign transactions.
+
+### Test on a phone or tablet
+
+The App (3001) and Hub (3002) dev servers listen on `127.0.0.1` only, so other devices cannot
+reach them until you choose one of these:
+
+- **Tunnel**, for the PWA, which needs a trusted HTTPS address: start the stack with
+  `VITE_ENABLE_SW_DEV=true bun run dev`, since the App's dev server leaves out the web manifest and
+  service worker otherwise. Then run `node scripts/dev/tunnel.js`. It needs `cloudflared` and prints a
+  public address for each server. Anyone with the address can open your dev server until you press
+  Ctrl-C.
+- **Local network**, for layout and touch checks: start the stack with
+  `GREEN_GOODS_DEV_LAN=true bun run dev`, then open `https://<your computer's IP>:3001` and accept
+  the certificate warning. Use this only on a network you trust. In a VM or container, the host must
+  also publish the ports.
+
+Both need the servers to run on HTTPS. With `SKIP_MKCERT=true`, `DEVCONTAINER=true` or `CI=true` they
+run on plain HTTP: the tunnel cannot connect to them, and the apps do not start on another device.
+
+Stop a running stack before you change `VITE_ENABLE_SW_DEV` or `GREEN_GOODS_DEV_LAN`. The launcher
+refuses to reuse a server that was started with a different value.
+
+Expect missing data on the phone. The default stack gives the browser `http://localhost:3006` for
+indexed data and `http://127.0.0.1:3005` for the Agent API, and on a phone both addresses mean the
+phone itself. Gardens and other indexed records do not load, and uploads fail.
+
+Without team access, check screens that need indexed data on the computer that runs the stack. A local
+indexer does not help on the phone, because the apps ask for it at `localhost`.
+
+Team members who have the hosted indexer URL can load indexed data on the phone. Stop the stack and
+start it in `prod` mode, keeping the setting you chose above. On the local network, run
+`GREEN_GOODS_DEV_LAN=true VITE_ENVIO_INDEXER_URL=<hosted indexer URL> bun run dev -- prod`. For the
+tunnel, replace `GREEN_GOODS_DEV_LAN=true` with `VITE_ENABLE_SW_DEV=true`. Put the indexer URL in the
+command, because `prod` mode does not read it from the root `.env`. Uploads still fail in this mode,
+because the hosted Agent accepts only listed web addresses.
+
+Test passkeys in a browser on the computer that runs the stack, because the dev servers accept them
+only at `localhost`. To try one through a tunnel, keep the tunnel running, stop the stack, and start it
+again with `VITE_PASSKEY_RP_ID` set to the tunnel's hostname. That passkey stops working when the
+address is gone, so never keep funds in its account.
 
 ## Verify and hand off
 

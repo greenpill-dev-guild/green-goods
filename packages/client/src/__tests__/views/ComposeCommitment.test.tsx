@@ -255,7 +255,7 @@ describe("ComposeCommitment", () => {
     expect(screen.getByText("Back on the pool")).toBeInTheDocument();
   });
 
-  it("offers the two kinds as equal cards, and garden work is counted in hours", async () => {
+  it("offers the two kinds as equal cards, and garden work asks for its unit", async () => {
     const user = userEvent.setup();
     render("offer");
 
@@ -266,8 +266,9 @@ describe("ComposeCommitment", () => {
     await user.type(screen.getByLabelText("Name it"), "Prune the north beds");
     await user.click(next());
 
-    expect(screen.getByText("How many hours?")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "sessions" })).not.toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "How much?" })).toBeInTheDocument();
+    expect(screen.getByPlaceholderText("buckets")).toHaveValue("hours");
+    expect(screen.getByRole("button", { name: "sessions" })).toBeInTheDocument();
     expect(screen.getByText("What has to be approved")).toBeInTheDocument();
   });
 
@@ -300,6 +301,9 @@ describe("ComposeCommitment", () => {
     await user.click(next());
     await user.click(screen.getByRole("button", { name: /Prune/ }));
     await user.click(screen.getByRole("button", { name: /Water/ }));
+    const unit = screen.getByPlaceholderText("buckets");
+    await user.clear(unit);
+    await user.type(unit, "buckets");
     // Water is action UID 0: a real action, never a sentinel.
     const rows = screen.getByRole("list", { name: "Chosen actions" });
     await user.click(within(rows).getAllByRole("button", { name: "× 4" })[1]!);
@@ -316,7 +320,7 @@ describe("ComposeCommitment", () => {
       };
     };
     expect(call.payload.commitmentType).toBe(0);
-    expect(call.payload.unitLabel).toBe("hours");
+    expect(call.payload.unitLabel).toBe("buckets");
     expect(call.payload.requirements).toEqual([
       { actionUID: 44n, requiredCount: 1 },
       { actionUID: 0n, requiredCount: 4 },
@@ -355,7 +359,7 @@ describe("ComposeCommitment", () => {
     const user = userEvent.setup();
     render("request");
 
-    expect(screen.getByText("Make an ask")).toBeInTheDocument();
+    expect(screen.getByText("Make a request")).toBeInTheDocument();
     expect(screen.getByText("What are you asking for?")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Help or a service/ })).toHaveAttribute(
       "aria-pressed",
@@ -371,7 +375,7 @@ describe("ComposeCommitment", () => {
     await user.click(next());
     await user.click(next());
     expect(reviewedWhoCanTakeItUp()).toHaveTextContent("A neighbor your stewards choose");
-    await place(user, "Make This Ask");
+    await place(user, "Make This Request");
 
     // Placed approval-gated, taking it up records a pending claim for the
     // stewards to decide rather than accepting it (ClaimsLib.requestClaim).
@@ -391,7 +395,7 @@ describe("ComposeCommitment", () => {
     await user.click(next());
     await user.click(next());
     expect(reviewedWhoCanTakeItUp()).toHaveTextContent("Any neighbor in this garden");
-    await place(user, "Make This Ask");
+    await place(user, "Make This Request");
 
     const call = mockEnqueue.mock.calls[0]?.[0] as { payload: { claimMode: number } };
     expect(call.payload.claimMode).toBe(0);
@@ -628,7 +632,7 @@ describe("ComposeCommitment", () => {
             dashboardNavigation.open(`/home/${GARDEN}/commitments/new?direction=offer`)
           }
         >
-          Offer or Ask
+          Offer or Request
         </button>
       );
     }
@@ -643,17 +647,17 @@ describe("ComposeCommitment", () => {
         </Routes>
       </MemoryRouter>
     );
-    const fromHome = () => user.click(screen.getByRole("button", { name: "Offer or Ask" }));
+    const fromHome = () => user.click(screen.getByRole("button", { name: "Offer or Request" }));
 
     await fromHome();
     await walkServiceToReview(user);
     await place(user, "Make This Offer");
     await user.click(await screen.findByRole("button", { name: "Done" }));
-    expect(screen.getByRole("button", { name: "Offer or Ask" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Offer or Request" })).toBeInTheDocument();
 
     await fromHome();
     await user.click(screen.getByRole("button", { name: "Go back" }));
-    expect(screen.getByRole("button", { name: "Offer or Ask" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Offer or Request" })).toBeInTheDocument();
     expect(screen.queryByText("Back on the pool")).not.toBeInTheDocument();
   });
 

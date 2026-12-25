@@ -39,6 +39,7 @@ const RERUN = {
   execute_delegated: "exact_bytes",
   watch_owner_attempt: "reads",
   watch_signing_link: "reads",
+  remind_evidence: "reads",
   review_list: "reads",
   review_open: "reads",
   review_authority: "reads",
@@ -46,6 +47,8 @@ const RERUN = {
   reconcile_grant: "reads",
   purge_private_content: "cleanup",
   retention_sweep: "cleanup",
+  // Its one effect, the count's event, carries its slot, so a repeated count can be dropped.
+  report_stuck_count: "checkpointed",
 } as const satisfies Record<JobKind, "reads" | "checkpointed" | "exact_bytes" | "cleanup">;
 
 let harness: Harness;

@@ -1,0 +1,215 @@
+{
+  "version": 2,
+  "feature": {
+    "slug": "v2-2-0-stabilization",
+    "title": "Green Goods v2.2.0 stabilization",
+    "kind": "feature",
+    "stage": "backlog"
+  },
+  "workflow": {
+    "overall_status": "backlog",
+    "priority": "p0",
+    "created_at": "2026-12-18T09:10:19Z",
+    "updated_at": "2026-12-24T05:31:00Z"
+  },
+  "links": {
+    "brief": "brief.md",
+    "spec": "spec.md",
+    "plan": "plan.todo.md",
+    "eval": "eval.md"
+  },
+  "linear": {
+    "parentIssue": null,
+    "project": null,
+    "initiative": null,
+    "syncDirection": "plans_to_linear_visibility",
+    "lastSyncedAt": null,
+    "lanes": {},
+    "laneSyncMode": "parent_only",
+    "stateSyncMode": "preserve_existing"
+  },
+  "taxonomy": {
+    "initiative": "engineering-quality",
+    "tracks": [
+      "shared",
+      "client-pwa",
+      "client-browser",
+      "admin",
+      "agent",
+      "contracts",
+      "indexer",
+      "docs",
+      "ops"
+    ],
+    "work_types": ["hardening", "observability", "qa", "review", "ops"],
+    "surfaces": [
+      "packages/shared",
+      "packages/client",
+      "packages/admin",
+      "packages/agent",
+      "packages/contracts",
+      "packages/indexer",
+      "packages/qa",
+      "docs",
+      "tests/production-qa"
+    ],
+    "depends_on_features": []
+  },
+  "notes": [
+    "Coordinate existing issues through the v2.2.0 release milestones. This hub has no separate issue mirror. Do not apply a create action without a new decision.",
+    "PRD-1040 keeps its own hub, backlog/pwa-responsiveness, and its evidence. PRD-1776 has no hub on develop: its plan and its 17 December changes are uncommitted in a separate working tree. Review that work with its author and compare it with the candidate before adopting it. Verify each change on the candidate before counting it.",
+    "Begin Sentry retirement and upgrade assessment on day 1. Contract execution needs separate approval. Treat a decision to hold as a documented outcome, never as deployment proof.",
+    "The two QA passes are sequential. Keep every branch null until authorized implementation starts."
+  ],
+  "lanes": {
+    "ui": {
+      "owner": "claude",
+      "status": "todo",
+      "branch": null,
+      "depends_on": [],
+      "handoff": "handoffs/claude-ui.md",
+      "tdd": {
+        "mode": "required",
+        "status": "pending",
+        "red": {
+          "command": "",
+          "evidence": ""
+        },
+        "green": {
+          "command": "",
+          "evidence": ""
+        },
+        "note": ""
+      },
+      "skill_tags": ["ui", "frontend-design", "react"]
+    },
+    "state_api": {
+      "owner": "codex",
+      "status": "todo",
+      "branch": null,
+      "depends_on": [],
+      "handoff": "handoffs/codex-state-api.md",
+      "tdd": {
+        "mode": "required",
+        "status": "green_recorded",
+        "red": {
+          "command": "bun run --filter @green-goods/shared test src/__tests__/modules/app/telemetry-redaction.test.ts (PR 2078, d7a967aaf~1 with the new tests)",
+          "evidence": "2 failed, 8 passed: token%3Dabc%20alice%40example.com returned token%3Dabc%20[REDACTED_EMAIL], keeping abc; token%3Dalice%40example.com%2Fsecret kept /secret"
+        },
+        "green": {
+          "command": "bun run --filter @green-goods/shared test src/__tests__/modules/app/telemetry-redaction.test.ts (PR 2078, d7a967aaf)",
+          "evidence": "10 of 10 passed after the decoded pass masked encoded sensitive assignments and merged overlapping spans; the critical push gate then passed 28 fresh of 30 checks, 2 manual pending"
+        },
+        "note": "PRD-1738 Sentry retirement: a percent-encoded sensitive assignment in error text kept its value on the way to PostHog"
+      },
+      "skill_tags": ["react", "tanstack-query", "data-layer"]
+    },
+    "contracts": {
+      "owner": "codex",
+      "status": "todo",
+      "branch": null,
+      "depends_on": [],
+      "handoff": "handoffs/codex-contracts.md",
+      "tdd": {
+        "mode": "required",
+        "status": "pending",
+        "red": {
+          "command": "",
+          "evidence": ""
+        },
+        "green": {
+          "command": "",
+          "evidence": ""
+        },
+        "note": ""
+      },
+      "skill_tags": ["contracts"]
+    },
+    "qa_pass_1": {
+      "owner": "claude",
+      "status": "blocked",
+      "ready_when_dependencies_met": true,
+      "manual_blocked": false,
+      "branch": null,
+      "depends_on": ["ui", "state_api", "contracts"],
+      "handoff": "handoffs/claude-qa-pass-1.md",
+      "skill_tags": ["testing", "review"]
+    },
+    "qa_pass_2": {
+      "owner": "codex",
+      "status": "blocked",
+      "ready_when_dependencies_met": true,
+      "manual_blocked": false,
+      "branch": null,
+      "depends_on": ["qa_pass_1"],
+      "handoff": "handoffs/codex-qa-pass-2.md",
+      "skill_tags": ["testing", "review"]
+    }
+  },
+  "history": [
+    {
+      "at": "2026-12-18T09:10:19Z",
+      "actor": "codex",
+      "lane": "system",
+      "status": "scaffolded",
+      "note": "Planned ten working days and two QA passes. No implementation or release started."
+    },
+    {
+      "at": "2026-12-23T06:28:00Z",
+      "actor": "claude",
+      "lane": "system",
+      "status": "corrected",
+      "note": "Applied two merge review notes from PRD-1793: PRD-1776 has no hub on develop, and the sync success rate counts final job outcomes."
+    },
+    {
+      "timestamp": "2026-12-23T07:10:25.619Z",
+      "actor": "claude",
+      "lane": "state_api",
+      "status": "tdd_recorded",
+      "branch": null,
+      "note": "PRD-1738 Sentry retirement: a percent-encoded sensitive assignment in error text kept its value on the way to PostHog"
+    },
+    {
+      "at": "2026-12-23T07:11:00Z",
+      "actor": "claude",
+      "lane": "system",
+      "status": "baseline_recorded",
+      "note": "Phase 01 started on 22 December. Range, deployments, indexer, test profiles, required-case setup, coverage recheck and contract preflight recorded in plan.todo.md. Kickoff names, phones, the release window and the QA results counts wait on the lead."
+    },
+    {
+      "at": "2026-12-23T08:10:00Z",
+      "actor": "claude",
+      "lane": "state_api",
+      "status": "merged",
+      "note": "PRD-1738: Sentry removal merged into develop as 6d89f85d5 (#2078). Production Agent v1122 healthy and reporting to PostHog tagged production. App and Hub browser checks wait for the release cut."
+    },
+    {
+      "at": "2026-12-23T08:27:00Z",
+      "actor": "claude",
+      "lane": "system",
+      "status": "scope_decision",
+      "note": "Lead's kickoff answers: single-person release (lead, release lead and only QA; no backup, no independent steward, no independent retest), phones pending, working days are weekdays except 25 December and 1 January with the cut on 4 January 2027. Adapted checks, test accounts and gardens, and the cut and watch are proposals for the lead in plan.todo.md."
+    },
+    {
+      "at": "2026-12-24T02:10:00Z",
+      "actor": "claude",
+      "lane": "system",
+      "status": "scope_decision",
+      "note": "Lead's decisions on the phase 01 proposals: cut and watch approved as proposed; cut moved to day 9, Tuesday 5 January 2027 (first QA pass on day 7, 31 December; retest on day 8, 4 January; watch on 6 and 7 January); accounts A, B and the steward account approved; second garden skipped, so PWA-051, PWA-161, PWA-053 and PWA-147 wait until after the cut."
+    },
+    {
+      "at": "2026-12-24T02:52:00Z",
+      "actor": "claude",
+      "lane": "system",
+      "status": "scope_decision",
+      "note": "Lead's further decisions: phase 02 uses the lead's own iPhone and Android phone (models and versions given when phase 02 starts); the Membership walk (PWA-051, PWA-161, PWA-053) runs in garden 1 alone on beta before the cut with its role and joining writes and their reversal approved, and only PWA-147 stays deferred; production alerts go to the lead only; another Safe owner signs PRD-1707's schedule and execute transactions with the lead; the name is pending and is given before the schedule transaction."
+    },
+    {
+      "at": "2026-12-24T05:31:00Z",
+      "actor": "claude",
+      "lane": "system",
+      "status": "scope_decision",
+      "note": "Lead's decisions on PWA-051: gardener cap step approved (23 December); read-only GOODS check found no GOODS would move, since no community of the 19 initialized Green Goods gardens on Arbitrum One accepts a stake registered on a member's behalf; PWA-051 released on 24 December, subject to the lead's read-only recheck of garden 1's community just before the run (command on PRD-1653), with a FAIL holding it for the lead."
+    }
+  ]
+}

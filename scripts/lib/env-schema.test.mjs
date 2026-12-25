@@ -18,7 +18,6 @@ import { fileURLToPath } from "node:url";
 
 import {
   assertEnvParity,
-  assertSentryDsnResolvable,
   clearAlphaAnalyticsKeys,
   dropVercelFrameworkVariables,
 } from "./env-parity.mjs";
@@ -156,6 +155,14 @@ test("the checked-in env.schema can be synced as written", () => {
   assert.deepEqual(findSyncProblems(readFileSync(checkedInSchemaPath, "utf8")), []);
 });
 
+test("a production App build requires the Hub's address, which About This Garden opens", () => {
+  // Beta shipped without it and the steward's Hub row disappeared with no warning (PRD-1526).
+  const schema = parseSchema(checkedInSchemaPath);
+  for (const profile of ["production", "production-client"]) {
+    assert.ok(requiredKeysForProfile(schema, profile).includes("VITE_ADMIN_APP_URL"), profile);
+  }
+});
+
 test("a fresh isolated setup satisfies the checked-in schema's dev profile", (t) => {
   const root = mkdtempSync(join(tmpdir(), "env-baseline-"));
   t.after(() => rmSync(root, { recursive: true, force: true }));
@@ -238,17 +245,20 @@ test("env:sync refuses a schema it cannot inject before it touches .env or calls
   assert.equal(readFileSync(envPath, "utf8"), "PERSONAL=keep-me\n");
 });
 
-test("rejects an injected production Vercel environment without a Sentry DSN", () => {
-  assert.throws(
-    () =>
-      assertSentryDsnResolvable({
-        app: "client",
-        sentryDsn: undefined,
-        env: { VERCEL: "1", VERCEL_ENV: "production" },
-        logger: { warn() {} },
-      }),
-    /\[env-parity\].*Refusing to ship a production build without it/,
-  );
+test("production App and Hub profiles accept builds without Sentry credentials", () => {
+  const schema = parseSchema(checkedInSchemaPath);
+  for (const app of ["client", "admin"]) {
+    const required = requiredKeysForProfile(schema, `production-${app}`);
+    const env = Object.fromEntries(
+      required.filter((key) => !key.includes("SENTRY")).map((key) => [key, "configured"]),
+    );
+    const result = assertEnvParity({
+      app,
+      env: { ...env, VERCEL: "1", VERCEL_ENV: "production" },
+      schemaPath: checkedInSchemaPath,
+    });
+    assert.deepEqual(result, { checked: true, missing: [], empty: [] });
+  }
 });
 
 test("enforces annotated keys for production and only warns for preview", () => {

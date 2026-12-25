@@ -16,7 +16,6 @@ import { assessmentSendStatus } from "@/components/Assessment/CreateAssessmentSt
 import { StrategyKernelStep } from "@/components/Assessment/CreateAssessmentSteps/StrategyKernelStep";
 import { ActionFlowShell } from "@/components/Layout/ActionFlowShell";
 import { FlowSendFooter, flowSendPhase, SingleSendNote } from "@/components/Layout/FlowSendFooter";
-import { FlowStepHeader } from "@/components/Layout/FlowStepHeader";
 
 // Create Assessment is a create/commit flow rendered as a centered flow AdminDialog
 // (full-width bottom-sheet on mobile, width from ADMIN_FLOW_DIALOG_CLASS) through the shared
@@ -126,6 +125,7 @@ export default function CreateAssessment() {
         context={createAssessment.garden.name}
         steps={createAssessment.stepConfigs}
         currentStep={createAssessment.currentStep + 1}
+        stepTitle={activeStep?.title}
         complete={phase === "sent"}
         onStepClick={editable ? (step) => createAssessment.goToStep(step - 1) : undefined}
         footer={
@@ -164,9 +164,6 @@ export default function CreateAssessment() {
       >
         <ErrorBoundary context="CreateAssessment.Wizard">
           <div ref={stepRef} tabIndex={-1} className="space-y-4 outline-none">
-            {activeStep ? (
-              <FlowStepHeader title={activeStep.title} description={activeStep.description} />
-            ) : null}
             {activeStep ? stepRegistry[activeStep.id as keyof typeof stepRegistry] : null}
           </div>
         </ErrorBoundary>
@@ -183,7 +180,7 @@ export default function CreateAssessment() {
     <>
       <AdminDialog
         open
-        size="lg"
+        size="flow"
         variant="flow"
         tone="review"
         className={ADMIN_FLOW_DIALOG_CLASS}

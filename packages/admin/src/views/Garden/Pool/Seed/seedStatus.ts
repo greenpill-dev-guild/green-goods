@@ -34,6 +34,7 @@ export interface SeedStatusView {
   busy: boolean;
   title: string;
   description: string;
+  errorMessage?: string;
   /** Only for a wallet that is asked once per promise. */
   progress: number | null;
   /** How many promises Try Again sends. */
@@ -55,7 +56,15 @@ export function seedStatusView(input: {
 }): SeedStatusView {
   const { total, grouped, formatMessage } = input;
   const state = creationPass(input);
-  const base = { busy: false, progress: null, retry: 0 };
+  const errorMessage = (input.pass ?? input.copies)?.find(
+    (copy) => copy.status === "not-sent" && copy.errorMessage
+  )?.errorMessage;
+  const base = {
+    busy: false,
+    progress: null,
+    retry: 0,
+    ...(!input.isSending && errorMessage ? { errorMessage } : {}),
+  };
   switch (state.phase) {
     case "ready":
       return {

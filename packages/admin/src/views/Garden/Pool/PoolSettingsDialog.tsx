@@ -209,7 +209,7 @@ export function PoolSettingsDialog({
       <AdminDialog
         open={open}
         onOpenChange={dirtyClose.onOpenChange}
-        size="md"
+        size="small"
         tone="garden"
         preventClose={busy}
         title={formatMessage({

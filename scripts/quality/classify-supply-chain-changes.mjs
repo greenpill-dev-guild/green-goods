@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 
-import { appendFileSync, readFileSync } from "node:fs";
+import { appendFileSync, existsSync, readFileSync, realpathSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -23,7 +23,6 @@ const guidancePrefixes = [
   ".codex/",
   ".claude/",
   ".plans/",
-  "docs/routines/",
   "scripts/harness/",
   "scripts/quality/check-guidance-links",
   "scripts/quality/check-skill-behavior-contracts",
@@ -55,6 +54,9 @@ const parityExact = new Set([
   ".claude/settings.json",
   ".claude/scripts/task-completion-gate.sh",
   "package.json",
+  // Every Playwright project needs a caller: the parity suite reads the config and the E2E runner.
+  "playwright.config.ts",
+  "scripts/dev/test-e2e.js",
   "scripts/data/validation-policy.json",
   "scripts/dev/ci-local.js",
   "scripts/dev/ci-local.test.mjs",
@@ -65,7 +67,16 @@ const parityExact = new Set([
   "scripts/quality/select-validation.test.mjs",
   "scripts/quality/summarize-test-churn.mjs",
   "scripts/quality/summarize-test-churn.test.mjs",
+  "scripts/quality/test-infra-health.mjs",
+  "scripts/quality/test-infra-health.test.mjs",
+  "scripts/quality/lighthouse-report.mjs",
+  "scripts/quality/lighthouse-report.test.mjs",
   "scripts/quality/workflow-performance-parity.test.mjs",
+  // The Lighthouse Weekly shape the parity suite locks.
+  "packages/admin/.lighthouserc.mobile.json",
+  "packages/client/.lighthouserc.mobile.json",
+  "scripts/data/lighthouse-mobile-baseline.json",
+  "scripts/data/lighthouse-mobile-profile.json",
   // The package configurations whose shapes the parity suite locks.
   "packages/admin/package.json",
   "packages/admin/tsconfig.json",
@@ -84,6 +95,8 @@ const parityExact = new Set([
   "scripts/quality/check-shared-graph-tests.mjs",
   "scripts/quality/check-small-test-files.mjs",
   "scripts/quality/check-test-query-setup.mjs",
+  "scripts/quality/check-cn-mocks.mjs",
+  "scripts/quality/check-temporary-tests.mjs",
   "scripts/quality/check-test-utils-barrel.mjs",
 ]);
 
@@ -148,4 +161,4 @@ function main() {
   else process.stdout.write(output);
 }
 
-if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1])) main();
+if (process.argv[1] && existsSync(process.argv[1]) && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))) main();

@@ -20,7 +20,9 @@ import type { CommitmentDerivedState, CommitmentReadModel } from "./types";
 /** Mirrors CommitmentPoolingCommonLib: a roster the contract will not grow past. */
 const MAX_CONTRIBUTORS_PER_COMMITMENT = 40;
 /** Mirrors CommitmentPoolingCommonLib: linked work, counted as required and as attached. */
-export const MAX_LINKED_WORKS_PER_COMMITMENT = 40;
+export const MAX_LINKED_WORKS_PER_COMMITMENT = 500;
+/** Mirrors CommitmentPoolingCommonLib: decisions one steward catch-up call may replay. */
+export const MAX_WORK_DECISIONS_PER_SYNC = 40;
 
 export type CommitmentActKind =
   | "takeUp"
@@ -218,7 +220,7 @@ export function canJoinTeam(input: {
  * Whether the reader may link one of their works to this commitment.
  *
  * Garden work only, by the people doing it, while it is still moving, and
- * only up to the contract's ceiling: the forty-first link reverts
+ * only up to the contract's ceiling: the link past it reverts
  * (TooManyLinkedWorks), and every active attribution counts towards it,
  * not only the approved ones.
  */

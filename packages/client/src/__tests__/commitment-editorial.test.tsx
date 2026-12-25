@@ -43,6 +43,11 @@ const mockUsePublicStats = vi.fn();
 const mockUsePublicImpactEvidence = vi.fn();
 const mockUseApp = vi.fn();
 
+vi.mock("@green-goods/shared/hooks/blockchain/useBaseLists", async (importOriginal) => ({
+  ...(await importOriginal()),
+  useGardens: () => ({ data: [] }),
+}));
+
 vi.mock("@green-goods/shared/hooks/public/usePublicGardens", async (importOriginal) => {
   return {
     ...(await importOriginal()),
@@ -643,19 +648,25 @@ describe("GardenDetail § 02 Commitments", () => {
     )
       .map((section) => section.getAttribute("aria-labelledby"))
       .filter((id) => id !== "public-garden-detail-title");
-    // Ordinals stay stable between Gardens: a Garden with no certificates still
-    // reads § 01 to § 04 and says what is absent (DESIGN.browser.md § /gardens/:id).
+    // The order stays stable between Gardens: a Garden with no certificates still
+    // shows all four sections and says what is absent (DESIGN.browser.md § /gardens/:id).
     expect(sections).toEqual([
       "public-garden-detail-notes",
       "public-garden-detail-commitments",
       "public-garden-detail-certificates",
       "public-garden-detail-stewards",
     ]);
-    expect(screen.getByText(en["public.gardenDetail.section.notes"])).toBeInTheDocument();
-    expect(screen.getByText("§ 02: Promises")).toBeInTheDocument();
-    expect(screen.getByText(en["public.gardenDetail.section.certificates"])).toBeInTheDocument();
+    for (const heading of [
+      en["public.gardenDetail.notes.heading"],
+      en["public.pool.garden.heading"],
+      en["public.gardenDetail.certificates.heading"],
+      en["public.gardenDetail.stewards.heading"],
+    ]) {
+      expect(screen.getByRole("heading", { level: 2, name: heading })).toBeInTheDocument();
+    }
     expect(screen.getByText(en["public.gardenDetail.certificates.empty"])).toBeInTheDocument();
-    expect(screen.getByText(en["public.gardenDetail.section.stewards"])).toBeInTheDocument();
+    // Sections carry no numbered eyebrow above their heading.
+    expect(container.textContent).not.toContain("§");
     expect(mockUsePublicGardenPool).toHaveBeenCalledWith(GARDEN_ID, {
       chainId: CHAIN_ID,
       historyLimit: 12,
@@ -683,7 +694,7 @@ describe("GardenDetail § 02 Commitments", () => {
     expect(within(section).getByText(en["public.pool.garden.record.made"])).toBeInTheDocument();
     expect(within(section).getByText(en["public.pool.garden.record.kept"])).toBeInTheDocument();
     expect(within(section).queryByText(en["public.pool.garden.record.keptRate"])).toBeNull();
-    const body = (section.textContent ?? "").replace(en["public.pool.garden.kicker"], "");
+    const body = section.textContent ?? "";
     expect(body).not.toMatch(/\d/);
     expect(body).not.toContain("—");
   });
@@ -861,7 +872,7 @@ describe("GardenDetail § 02 Commitments", () => {
     const finished = Array.from({ length: 14 }, (_, i) =>
       makeCycle({
         cycleId: BigInt(i + 1),
-        name: i === 2 ? "Summer Mutirão" : `Season ${i + 1}`,
+        name: i === 2 ? "Summer Mutirão" : i >= 12 ? "Harvest season" : `Season ${i + 1}`,
         cycleType: i === 2 ? "CAMPAIGN" : "SEASON",
         state: i % 2 === 0 ? "RECONCILED" : "COMPOSTED",
         commitmentsAccepted: 12n,
@@ -888,6 +899,11 @@ describe("GardenDetail § 02 Commitments", () => {
       within(history)
         .getAllByRole("listitem")
         .map((row) => row.querySelector("p")?.textContent);
+    const rowIds = () =>
+      within(history)
+        .getAllByRole("listitem")
+        .map((row) => row.dataset.cycleId);
+    expect(rowIds()).toEqual(finished.slice(0, 12).map((c) => String(c.cycleId)));
     expect(names()).toHaveLength(12);
     expect(names()[0]).toBe("Season 1");
     expect(names()[2]).toBe("Summer Mutirão");
@@ -904,6 +920,7 @@ describe("GardenDetail § 02 Commitments", () => {
       within(history).getByRole("button", { name: en["public.pool.garden.history.loadMore"] })
     );
     expect(names()).toHaveLength(14);
+    expect(rowIds()).toEqual(finished.map((c) => String(c.cycleId)));
     // Paging asked the data boundary for a wider window rather than slicing
     // a fully resolved history on the client.
     expect(mockUsePublicGardenPool).toHaveBeenLastCalledWith(
@@ -1316,10 +1333,16 @@ describe("/impact commitments band", () => {
       "public-impact-pipeline-title",
       "public-impact-ledger-title",
     ]);
-    expect(screen.getByText("§ 01: Proof markers")).toBeInTheDocument();
-    expect(screen.getByText("§ 02: Promises")).toBeInTheDocument();
-    expect(screen.getByText("§ 03: The cycle")).toBeInTheDocument();
-    expect(screen.getByText("§ 04: Evidence ledger")).toBeInTheDocument();
+    for (const heading of [
+      en["public.impact.proof.title"],
+      en["public.pool.impact.title"],
+      en["public.impact.pipeline.title"],
+      en["public.impact.ledger.title"],
+    ]) {
+      expect(screen.getByRole("heading", { level: 2, name: heading })).toBeInTheDocument();
+    }
+    // Sections carry no numbered eyebrow above their heading.
+    expect(document.body.textContent).not.toContain("§");
     expect(screen.getByRole("link", { name: /See the Gardens/ })).toHaveAttribute(
       "href",
       "/gardens"

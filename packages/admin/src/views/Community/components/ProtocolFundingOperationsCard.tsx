@@ -174,6 +174,7 @@ export function ProtocolFundingOperationsCard({
                     })
                   : undefined
               }
+              reserveMessage
             >
               <option value="">
                 {formatMessage({
@@ -197,6 +198,7 @@ export function ProtocolFundingOperationsCard({
               onChange={(event) => setAmount(event.target.value)}
               inputProps={{ min: "0.000000000000000001", step: "any", inputMode: "decimal" }}
               error={amountError}
+              reserveMessage
             />
           </div>
           <FactList frame="inset">

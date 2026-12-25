@@ -19,6 +19,7 @@ const mockGetGardens = vi.fn();
 const mockIndexerQuery = vi.fn();
 vi.mock("../../../modules/data/graphql-client", () => ({
   greenGoodsIndexer: { query: (...args: unknown[]) => mockIndexerQuery(...args) },
+  cancellableReader: (reader: unknown) => reader,
 }));
 const mockGetActions = vi.fn();
 vi.mock("../../../modules/data/greengoods", () => ({

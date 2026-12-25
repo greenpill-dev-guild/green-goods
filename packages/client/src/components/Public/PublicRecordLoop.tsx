@@ -1,7 +1,7 @@
 import { useInViewReveal } from "@green-goods/shared/hooks/ui/useInViewReveal";
 import { type MessageDescriptor, useIntl } from "react-intl";
 import { Link } from "react-router-dom";
-import { EditorialHeading, EditorialKicker, EditorialNumeral } from "./atoms";
+import { EditorialHeading, EditorialNumeral } from "./atoms";
 import { CYCLE_LOOP_MESSAGE, CYCLE_STEP_MESSAGES } from "./cycleSteps";
 
 interface LoopStep {
@@ -71,12 +71,6 @@ export function PublicRecordLoop() {
     >
       <div className="editorial-cascade mx-auto max-w-7xl">
         <div className="max-w-3xl">
-          <EditorialKicker className="mb-5 whitespace-nowrap text-[10px] tracking-[0.08em] sm:text-[11px] sm:tracking-[0.16em]">
-            {formatMessage({
-              id: "public.home.loop.kicker",
-              defaultMessage: "§ 03: How it works",
-            })}
-          </EditorialKicker>
           <EditorialHeading id="public-loop-title">
             {formatMessage({
               id: "public.home.loop.title",
@@ -101,11 +95,11 @@ export function PublicRecordLoop() {
                   <span className="mb-2 block font-mono text-[11px] font-medium uppercase leading-5 tracking-[0.16em] text-text-soft-400">
                     {formatMessage(step.label)}
                   </span>
-                  <h3 className="flex min-w-0 items-baseline gap-3 font-serif text-2xl font-normal leading-[1.05] tracking-[-0.018em] text-text-strong-950 group-hover:text-primary-action sm:justify-between md:text-3xl xl:justify-start xl:text-4xl">
+                  <h3 className="flex min-w-0 items-baseline gap-3 font-serif text-2xl font-normal leading-[1.05] tracking-[-0.018em] text-text-strong-950 group-hover:text-primary-on-surface sm:justify-between md:text-3xl xl:justify-start xl:text-4xl">
                     <span className="min-w-0">{formatMessage(step.action)}</span>
                     <span
                       aria-hidden="true"
-                      className="shrink-0 text-base text-text-soft-400 transition-transform group-hover:translate-x-0.5 group-hover:text-primary-action md:text-2xl"
+                      className="shrink-0 text-base text-text-soft-400 transition-transform group-hover:translate-x-0.5 group-hover:text-primary-on-surface md:text-2xl"
                     >
                       →
                     </span>

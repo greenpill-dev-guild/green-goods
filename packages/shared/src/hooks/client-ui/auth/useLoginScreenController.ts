@@ -17,13 +17,20 @@ import {
 } from "../../../modules/auth/pilot-account-enrollment";
 import { logger } from "../../../modules/app/logger";
 import { useApp } from "../../../providers/App";
+import { displayablePasskeyName } from "../../../public-contracts/passkey-directory";
 import { copyToClipboard } from "../../../utils/app/clipboard";
 import { debugError } from "../../../utils/debug";
+import {
+  LegacyPasskeyRetryError,
+  PasskeyNotFoundError,
+} from "../../../workflows/auth-passkey-errors";
 import { useInstallGuidance } from "../../app/useInstallGuidance";
 import { useAuth } from "../../auth/useAuth";
-import { getBrowserGuidanceLabel, getFriendlyLoginErrorMessage } from "./login-screen-messages";
+import { useCodeSignIn } from "../../auth/useCodeSignIn";
+import { getAppPasskeyErrorMessage, getBrowserGuidanceLabel } from "./login-screen-messages";
 
-export type LoginScreen = "entry" | "username";
+/** `otherWays` offers email and a wallet; `code` is the email code flow. */
+export type LoginScreen = "entry" | "username" | "confirmNewAccount" | "otherWays" | "code";
 
 export function useLoginScreenController(routes: { login: string; home: string }) {
   const intl = useIntl();
@@ -43,7 +50,9 @@ export function useLoginScreenController(routes: { login: string; home: string }
   const [loadingMessage, setLoadingMessage] = useState<string>();
   const [loginError, setLoginError] = useState<string | null>(null);
   const [username, setUsername] = useState("");
+  const [offerOlderPasskey, setOfferOlderPasskey] = useState(false);
   const [screen, setScreen] = useState<LoginScreen>("entry");
+  const codeSignIn = useCodeSignIn(auth);
   const pilotInvitation = new URLSearchParams(location.search).get("pilot") === "1";
   let originalAccountAddress: string | null = null;
   try {
@@ -128,12 +137,17 @@ export function useLoginScreenController(routes: { login: string; home: string }
     setPilotQuote(null);
   };
   const recoveryAttemptNameRef = useRef<string | null>(null);
+  const checkingNameRef = useRef(false);
+  // The not-found error the new-account question answers. The machine keeps holding it, so a
+  // re-run of the error effect (a language change) must leave the question, not show the error.
+  const askedAboutErrorRef = useRef<unknown>(null);
   // Whether the attempt in flight creates an account: a prompt that closes then made none.
   const creatingRef = useRef(false);
   const passkeyServerEnabled = isPasskeyServerEnabled();
 
   useEffect(() => {
     if (!auth.isAuthenticated) return;
+    checkingNameRef.current = false;
     const attempted = recoveryAttemptNameRef.current;
     recoveryAttemptNameRef.current = null;
     if (
@@ -161,15 +175,35 @@ export function useLoginScreenController(routes: { login: string; home: string }
     });
   }, [auth.isAuthenticated, auth.userName, intl]);
 
-  useEffect(() => {
-    if (auth.error && !auth.isAuthenticating) {
+  const showPasskeyFailure = useCallback(
+    (error: unknown) => {
+      if (error === askedAboutErrorRef.current) return;
       setLoadingState(null);
       setLoadingMessage(undefined);
+      const legacyRetry = error instanceof LegacyPasskeyRetryError;
+      setOfferOlderPasskey(legacyRetry);
+      const wasCheckingName = checkingNameRef.current;
+      checkingNameRef.current = false;
+      if (wasCheckingName && error instanceof PasskeyNotFoundError && error.scope === "name") {
+        askedAboutErrorRef.current = error;
+        setLoginError(null);
+        setScreen("confirmNewAccount");
+        return;
+      }
+      setScreen((current) => (current === "confirmNewAccount" ? "username" : current));
+      const recovering = !creatingRef.current && recoveryAttemptNameRef.current !== null;
       setLoginError(
-        getFriendlyLoginErrorMessage(auth.error, intl, { creating: creatingRef.current })
+        getAppPasskeyErrorMessage(error, intl, { creating: creatingRef.current, recovering })
       );
+    },
+    [intl]
+  );
+
+  useEffect(() => {
+    if (auth.error && !auth.isAuthenticating && !auth.openfortMethod) {
+      showPasskeyFailure(auth.error);
     }
-  }, [auth.error, auth.isAuthenticating, intl]);
+  }, [auth.error, auth.isAuthenticating, auth.openfortMethod, showPasskeyFailure]);
 
   // A failed wallet sign-in points the member to a passkey. Declared after the effect
   // above, so a passkey error the machine still holds does not cover the newer failure.
@@ -206,10 +240,8 @@ export function useLoginScreenController(routes: { login: string; home: string }
   }, [intl, unsupportedPasskeyContext]);
 
   const handleAuthError = (error: unknown, operation: "login" | "recover" | "create") => {
-    setLoadingState(null);
-    setLoadingMessage(undefined);
+    showPasskeyFailure(error);
     debugError("Authentication failed", error);
-    setLoginError(getFriendlyLoginErrorMessage(error, intl, { creating: operation === "create" }));
     const message = error instanceof Error ? error.message.toLowerCase() : "";
     if (
       !message.includes("cancel") &&
@@ -233,6 +265,8 @@ export function useLoginScreenController(routes: { login: string; home: string }
 
   const begin = (message: string, { creating = false } = {}) => {
     creatingRef.current = creating;
+    checkingNameRef.current = false;
+    setOfferOlderPasskey(false);
     setLoginError(null);
     setLoadingMessage(message);
     setLoadingState("welcome");
@@ -252,10 +286,28 @@ export function useLoginScreenController(routes: { login: string; home: string }
       handleAuthError(error, "login");
     }
   };
+  const createAccountForName = async (name: string) => {
+    recoveryAttemptNameRef.current = null;
+    begin(
+      intl.formatMessage({
+        id: "app.login.loading.creatingPasskey",
+        defaultMessage: "Creating your passkey...",
+      }),
+      { creating: true }
+    );
+    try {
+      // Check again before registering in case the name was claimed after the first lookup.
+      if (passkeyServerEnabled) await auth.loginWithPasskey(name, { createIfMissing: true });
+      else await auth.createAccount(name);
+    } catch (error) {
+      handleAuthError(error, "create");
+    }
+  };
   const continueWithUsername = async () => {
     if (blockUnsupportedPasskeyCeremony()) return;
     const name = username.trim();
-    if (name.length < 3) {
+    const normalized = normalizePasskeyAccountIdentifier(name);
+    if (normalized.length < 3) {
       setLoginError(
         intl.formatMessage({
           id: "app.login.error.usernameTooShort",
@@ -264,20 +316,30 @@ export function useLoginScreenController(routes: { login: string; home: string }
       );
       return;
     }
-    recoveryAttemptNameRef.current = passkeyServerEnabled ? name : null;
+    if (!passkeyServerEnabled) {
+      const saved = normalizePasskeyAccountIdentifier(getStoredUsername() ?? "");
+      if (auth.hasStoredCredential && saved !== normalized) goTo("confirmNewAccount");
+      else await createAccountForName(name);
+      return;
+    }
+
+    recoveryAttemptNameRef.current = name;
     begin(
       intl.formatMessage({
         id: "app.login.loading.continuing",
         defaultMessage: "Continuing...",
-      }),
-      { creating: !passkeyServerEnabled }
+      })
     );
+    checkingNameRef.current = true;
     try {
-      if (passkeyServerEnabled) await auth.loginWithPasskey(name, { createIfMissing: true });
-      else await auth.createAccount(name);
+      await auth.loginWithPasskey(name);
     } catch (error) {
-      handleAuthError(error, passkeyServerEnabled ? "login" : "create");
+      handleAuthError(error, "recover");
     }
+  };
+  const createNamedAccount = async () => {
+    if (blockUnsupportedPasskeyCeremony()) return;
+    await createAccountForName(username.trim());
   };
   const loginWithOriginalAccount = async () => {
     if (!originalAccountAddress || blockUnsupportedPasskeyCeremony()) return;
@@ -294,6 +356,16 @@ export function useLoginScreenController(routes: { login: string; home: string }
       handleAuthError(error, "login");
     }
   };
+  const retryOlderPasskey = () => {
+    if (blockUnsupportedPasskeyCeremony()) return;
+    begin(
+      intl.formatMessage({
+        id: "app.login.loading.authenticating",
+        defaultMessage: "Signing you in...",
+      })
+    );
+    auth.retry();
+  };
   const walletLogin = () => {
     setLoginError(null);
     recoveryAttemptNameRef.current = null;
@@ -301,6 +373,12 @@ export function useLoginScreenController(routes: { login: string; home: string }
   };
   const goTo = (next: LoginScreen) => {
     setLoginError(null);
+    setOfferOlderPasskey(false);
+    // Leaving the code flow forgets what was typed, so the next person starts from nothing.
+    if (next !== "code") codeSignIn.reset();
+    checkingNameRef.current = false;
+    recoveryAttemptNameRef.current = null;
+    if (next === "entry") setUsername("");
     setScreen(next);
   };
   const switchBrowser = useCallback(async () => {
@@ -353,14 +431,16 @@ export function useLoginScreenController(routes: { login: string; home: string }
     confirmPilotAccount,
     reconcilePilotProof,
     keepOriginalAccount,
+    codeSignIn,
     browserGuidanceAction: unsupportedPasskeyContext
       ? { label: getBrowserGuidanceLabel(guidance, platform, intl), onClick: switchBrowser }
       : undefined,
     continueWithUsername,
+    createNamedAccount,
     goTo,
     intl,
     isNestedRoute: location.pathname !== routes.login,
-    isUsernameValid: username.trim().length >= 3,
+    isUsernameValid: normalizePasskeyAccountIdentifier(username).length >= 3,
     loadingMessage,
     loadingState,
     loginError: auth.walletReleaseStalled
@@ -371,6 +451,15 @@ export function useLoginScreenController(routes: { login: string; home: string }
         })
       : loginError,
     loginWithPasskey,
+    olderPasskeyAction: offerOlderPasskey
+      ? {
+          label: intl.formatMessage({
+            id: "app.login.button.tryOlderPasskey",
+            defaultMessage: "Try Older Passkey",
+          }),
+          onClick: retryOlderPasskey,
+        }
+      : undefined,
     passkeyServerEnabled,
     personalizedLabel: storedName
       ? intl.formatMessage(
@@ -378,11 +467,19 @@ export function useLoginScreenController(routes: { login: string; home: string }
           { name: storedName }
         )
       : undefined,
+    /** The account already saved on this phone, when it has a name a person chose. */
+    savedAccountName: displayablePasskeyName(storedName) ?? undefined,
     redirectTo: fromLogout
       ? routes.home
       : new URLSearchParams(location.search).get("redirectTo") || routes.home,
     screen,
-    setUsername,
+    setUsername: (value: string) => {
+      if (offerOlderPasskey) {
+        setOfferOlderPasskey(false);
+        setLoginError(null);
+      }
+      setUsername(value);
+    },
     username,
     walletLogin,
   };

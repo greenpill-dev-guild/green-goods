@@ -28,11 +28,25 @@ library VoucherServiceEscrowStorage {
         Codec.FinalAllocationRecord finalAllocation;
     }
 
+    /// @dev An issuer's standing consent to bookings of one offer template, counted in bookings.
+    struct StandingApproval {
+        address issuer;
+        uint64 capacity;
+        uint64 used;
+        uint64 perBuyerLimit;
+        uint64 expiresAt;
+        bool revoked;
+    }
+
     /// @custom:storage-location erc7201:green.goods.voucher.service-setup.destination.v2
     struct State {
         mapping(bytes32 setupId => Execution execution) executions;
         mapping(bytes32 messageId => bytes32 payloadHash) transportPayloads;
         mapping(address token => uint256 unspentUnits) liabilities;
+        // Appended for standing approvals; the fields above keep their slots.
+        mapping(bytes32 templateId => StandingApproval approval) standingApprovals;
+        mapping(bytes32 templateId => mapping(address buyer => uint64 bookings)) standingBuyerUsed;
+        mapping(bytes32 setupId => bytes32 templateId) standingUse;
     }
 
     function state() internal pure returns (State storage s) {

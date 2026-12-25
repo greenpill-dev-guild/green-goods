@@ -1,3 +1,4 @@
+import { PROOF_FOLLOWER_CHANGED, proofFollowerOf } from "../commitment-pooling/proof-and-send";
 import { BatchConfirmationPendingError, BundleIncompleteError } from "../transactions/batch-types";
 import { withSendStageReports } from "../transactions/send-stage";
 import { ReceiptWaitLimitError, type TransactionSender } from "../transactions/types";
@@ -26,13 +27,14 @@ import type {
   ProcessJobResult,
 } from "./ports";
 import {
+  ActRefusedByChain,
   createOfflineTxHash,
   hasRecordedSend,
   isWaitingReprobeThrottled,
   sendsOnReopen,
 } from "./queue-policy";
 import { findTakeUpOf, TAKE_UP_PENDING } from "./take-up-hold";
-import { holdWorkClaims } from "./work-claims";
+import { holdWorkClaims, isWorkJobClaimed } from "./work-claims";
 
 interface ProcessJobDependencies {
   store: JobQueueStore;
@@ -59,7 +61,7 @@ function isWithinBackoffWindow(job: Job, now: number): boolean {
 async function completeJob(
   jobId: string,
   job: Job,
-  txHash: string | undefined,
+  { txHash, entityId }: Pick<ProcessJobResult, "txHash" | "entityId">,
   startedAt: number,
   deps: ProcessJobDependencies
 ): Promise<ProcessJobResult> {
@@ -92,7 +94,22 @@ async function completeJob(
   };
   deps.events.emit("job:completed", { jobId, job: completedJob, txHash: completedTxHash });
   deps.analytics.jobProcessed(job.kind, deps.clock.now() - startedAt, job.attempts + 1);
-  return { success: true, txHash: completedTxHash };
+  const result = { success: true, txHash: completedTxHash };
+  return entityId === undefined ? result : { ...result, entityId };
+}
+
+/**
+ * Takes away a job with nothing left to do. It is marked synced first, so a delete that fails
+ * leaves it settled, never waiting to be sent, until maintenance deletes it.
+ */
+async function clearSettledJob(jobId: string, deps: ProcessJobDependencies): Promise<void> {
+  await deps.store.markJobSynced(jobId);
+  try {
+    await deps.store.deleteJob(jobId);
+  } catch (error) {
+    deps.logger.warn("[JobQueue] Failed to delete settled job", { jobId, error });
+    await deps.maintenance.trackFailedDelete(jobId);
+  }
 }
 
 /**
@@ -161,7 +178,8 @@ export function createJobProcessor(deps: ProcessJobDependencies) {
   async function processJob(
     jobId: string,
     context: ProcessJobContext,
-    reopened = false
+    reopened = false,
+    observedFollower?: string | null
   ): Promise<ProcessJobResult> {
     const job = await deps.store.getJob(jobId);
     if (!job) return { success: true, skipped: true };
@@ -183,6 +201,15 @@ export function createJobProcessor(deps: ProcessJobDependencies) {
     // The hold is on sending. A job whose send is already recorded is only
     // confirmed from here, so a background pass must still be able to settle it.
     const alreadySent = hasRecordedSend(job) || Boolean(retainedWorkBroadcast(jobId));
+    if (job.kind === "evidence" && !alreadySent) {
+      const confirmations = await deps.store.getJobs({
+        userAddress: job.userAddress,
+        kind: "confirmation",
+        synced: false,
+      });
+      if ((proofFollowerOf(job, confirmations)?.id ?? null) !== (observedFollower ?? null))
+        return skipped(PROOF_FOLLOWER_CHANGED);
+    }
     if (job.meta?.requiresExplicitSend && !context.explicit && !alreadySent) {
       return skipped("send-requires-explicit");
     }
@@ -190,6 +217,10 @@ export function createJobProcessor(deps: ProcessJobDependencies) {
     // nothing while it waits. One whose send is on record is only confirmed from here.
     if (job.kind === "work" && !alreadySent && (await findTakeUpOf(job, deps.store))) {
       return skipped(TAKE_UP_PENDING);
+    }
+
+    if (!alreadySent && job.meta?.terminalFailure === true) {
+      return skipped(job.lastError ?? "terminal-failure");
     }
 
     const now = deps.clock.now();
@@ -212,6 +243,7 @@ export function createJobProcessor(deps: ProcessJobDependencies) {
       !(hasRecordedSend(job) && !job.meta?.workTransactionReverted)
     ) {
       const errorMessage = `Max retries (${deps.config.maxRetries}) exceeded`;
+      if (job.lastError === errorMessage) return skipped(errorMessage);
       await deps.store.markJobFailed(jobId, errorMessage);
       deps.events.emit("job:failed", { jobId, job, error: errorMessage });
       deps.analytics.jobPermanentlyFailed(job);
@@ -251,8 +283,7 @@ export function createJobProcessor(deps: ProcessJobDependencies) {
         await context.assertOwnership?.();
         await sender.assertOwnership?.(address, chainId);
       };
-      // A send on record that outlasts its limit is confirmed from that record later. A
-      // creation keeps no record; its executor keeps the transaction the limit names instead.
+      // A send on record that outlasts its limit is confirmed from that record later.
       const receiptWaitLimitMs = deps.config.receiptWaitLimitMs;
       guardedSender.sendContractCall = async (call, options = {}) => {
         try {
@@ -292,8 +323,21 @@ export function createJobProcessor(deps: ProcessJobDependencies) {
           !reopened &&
           sendsOnReopen(job.kind)
         )
-          return processJob(jobId, context, true);
+          return processJob(jobId, context, true, observedFollower);
         return waiting;
+      }
+      if (execution.status === "already-done") {
+        // Nothing is left to send or retry, so the job goes rather than waiting as failed: Your
+        // Work neither lists nor counts it. The screens still hear why, as for a job that cannot go.
+        const errorMessage = `unavailable:${execution.reason}`;
+        await clearSettledJob(jobId, deps);
+        deps.events.emit("job:failed", { jobId, job, error: errorMessage });
+        // The try that started ends here, sending nothing; nothing failed.
+        deps.analytics.jobSkipped(job.kind, execution.reason, {
+          explicit: Boolean(context.explicit),
+          started: true,
+        });
+        return { success: false, error: errorMessage, alreadyDone: true };
       }
       if (execution.status === "identity-conflict" || execution.status === "unavailable") {
         const prefix = execution.status === "unavailable" ? "unavailable" : "identity_conflict";
@@ -317,11 +361,18 @@ export function createJobProcessor(deps: ProcessJobDependencies) {
           },
           lastAttemptAt: deps.clock.now(),
         });
-        return skipped("pending_materialization", execution.txHash);
+        // It went out; the indexer has not shown it yet. Its own ending, not a skip (PRD-1508).
+        deps.analytics.jobAwaitingIndex(job.kind, { explicit: Boolean(context.explicit) });
+        return {
+          success: false,
+          error: "pending_materialization",
+          skipped: true,
+          txHash: execution.txHash,
+        };
       }
       // Awaited, so the stage is let go only after the job completes: a row must never fall back
       // to its sent state between its send and its completion.
-      return await completeJob(jobId, job, execution.txHash, startedAt, deps);
+      return await completeJob(jobId, job, execution, startedAt, deps);
     } catch (error) {
       const errorMessage = error instanceof Error ? error.message : "Unknown error";
       const processingDuration = deps.clock.now() - startedAt;
@@ -340,6 +391,17 @@ export function createJobProcessor(deps: ProcessJobDependencies) {
         await deps.store.markJobTerminalFailed(jobId, errorMessage);
         deps.events.emit("job:failed", { jobId, job, error: errorMessage });
         // The stored job's count moved, not this copy's: count the try that reverted.
+        deps.analytics.jobPermanentlyFailed({
+          ...job,
+          lastError: errorMessage,
+          attempts: job.attempts + 1,
+        });
+        return { success: false, error: errorMessage };
+      }
+      if (error instanceof ActRefusedByChain) {
+        await deps.store.markJobTerminalFailed(jobId, errorMessage);
+        const updated = (await deps.store.getJob(jobId)) ?? job;
+        deps.events.emit("job:failed", { jobId, job: updated, error: errorMessage });
         deps.analytics.jobPermanentlyFailed({
           ...job,
           lastError: errorMessage,
@@ -384,9 +446,25 @@ export function createJobProcessor(deps: ProcessJobDependencies) {
       reportStage(null);
     }
   }
-  return async (jobId: string, context: ProcessJobContext): Promise<ProcessJobResult> => {
-    const claim = await acquireWorkJobs([jobId]);
+  return async (
+    jobId: string,
+    context: ProcessJobContext,
+    {
+      claimScope,
+      observedFollower,
+      lookupFailure,
+    }: {
+      claimScope?: string;
+      observedFollower?: string | null;
+      lookupFailure?: { error: unknown };
+    } = {}
+  ): Promise<ProcessJobResult> => {
+    const claim = lookupFailure
+      ? null
+      : await acquireWorkJobs(claimScope ? [claimScope, jobId] : [jobId]);
     if (!claim) {
+      if (lookupFailure && !(await isWorkJobClaimed(jobId).catch(() => false)))
+        throw lookupFailure.error;
       // Another holder, such as another tab, is sending it: a tap that sends nothing says why.
       // The record is best effort, so a read that fails never changes what the tap returns.
       if (context.explicit) {
@@ -408,13 +486,11 @@ export function createJobProcessor(deps: ProcessJobDependencies) {
     // let another tab discard or resend a job whose transaction may still go out.
     const stopHolding = holdWorkClaims([claim]);
     try {
-      return await processJob(jobId, {
-        ...context,
-        assertOwnership: async () => {
-          await claim.assertOwned();
-          await context.assertOwnership?.();
-        },
-      });
+      const assertOwnership = async () => {
+        await claim.assertOwned();
+        await context.assertOwnership?.();
+      };
+      return await processJob(jobId, { ...context, assertOwnership }, false, observedFollower);
     } finally {
       stopHolding();
       await claim.release();

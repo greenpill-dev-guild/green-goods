@@ -23,24 +23,23 @@
  */
 
 import { createServer } from "node:http";
-import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, realpathSync, renameSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { fileURLToPath } from "node:url";
 
 import {
   FIRST_RUN_ID,
-  cleanBuilds,
-  cleanCatalog,
-  cleanLabel,
-  describeRun,
-  findRun,
+  applyRunAction,
+  describeOpenRuns,
   initialIndex,
+  latestRunFor,
   legacyRunRecord,
-  openRun,
-  rolloverIndex,
+  openRunIds,
+  parseRunAction,
   runIndexShapeError,
-  validateEnvironment,
-  validateRunId,
+  runIndexView,
+  selectReadRun,
+  selectWriteRun,
 } from "./runs.ts";
 
 const packageDir = path.dirname(fileURLToPath(import.meta.url));
@@ -312,15 +311,9 @@ export function handleState(request, response) {
   if (request.method === "GET") {
     try {
       const index = ensureRunIndex();
-      const open = openRun(index);
-      const requested = new URL(request.url, "http://127.0.0.1").searchParams.get("run");
-      let served = open;
-      if (requested) {
-        const runId = validateRunId(requested);
-        const run = runId ? findRun(index, runId) : undefined;
-        if (!run) return sendJson(response, 404, { error: `run ${requested.slice(0, 32)} does not exist here`, openRun: open.id });
-        served = run;
-      }
+      const params = new URL(request.url, "http://127.0.0.1").searchParams;
+      const served = selectReadRun(index, params.get("run"), params.get("environment"));
+      if ("status" in served) return sendJson(response, served.status, { error: served.error, openRuns: openRunIds(index) });
       const entries = mergeShards(TEAM.map((person) => readShard(person, served.id)));
       const you = devIdentity(request);
       // Same response shape as the deployed function, so the page cannot take a
@@ -334,7 +327,7 @@ export function handleState(request, response) {
         readAt: new Date().toISOString(),
         runs: labelledRuns(index),
         run: served.id,
-        openRun: open.id,
+        openRuns: openRunIds(index),
       });
     } catch (error) {
       return sendFailure(response, error, "session state could not be read");
@@ -358,24 +351,10 @@ export function handleState(request, response) {
       } catch (error) {
         return sendFailure(response, error, "the runs could not be read");
       }
-      const open = openRun(index);
-      // A page that names no run records into the open run; a closed or
-      // unknown run is refused without a write, exactly like the deployment.
-      let target = open;
-      if (body.run !== undefined && body.run !== null && body.run !== "") {
-        const runId = validateRunId(body.run);
-        if (!runId) return sendJson(response, 400, { error: "run id is malformed" });
-        const run = findRun(index, runId);
-        if (!run) return sendJson(response, 409, { error: `run ${runId} does not exist here`, reason: "unknown", openRun: open.id });
-        if (run.closedAt) {
-          return sendJson(response, 409, {
-            error: `${describeRun(run)} is closed`,
-            reason: "closed",
-            openRun: open.id,
-            closedAt: run.closedAt,
-          });
-        }
-        target = run;
+      const target = selectWriteRun(index, body.run);
+      if ("status" in target) {
+        const { status, ...refusal } = target;
+        return sendJson(response, status, refusal);
       }
       // No conditional write is needed here the way the deployed function needs
       // one: node runs this handler to completion on a single thread, with no
@@ -411,17 +390,11 @@ export function handleState(request, response) {
   return sendJson(response, 405, { error: "method not allowed" });
 }
 
-/**
- * Same contract as api/runs.ts: GET lists the runs, POST rolls the open run
- * over. The index write needs no ETag locally (single thread, no await between
- * read and write), but the record it produces is byte-for-byte the deployed
- * one because rolloverIndex is shared.
- */
+/** Same run transitions as deployment, with synchronous local index writes. */
 export function handleRuns(request, response) {
   if (request.method === "GET") {
     try {
-      const index = ensureRunIndex();
-      return sendJson(response, 200, { runs: index.runs, openRun: openRun(index).id });
+      return sendJson(response, 200, runIndexView(ensureRunIndex()));
     } catch (error) {
       return sendFailure(response, error, "the runs could not be read");
     }
@@ -430,58 +403,36 @@ export function handleRuns(request, response) {
     return readBody(request).then((text) => {
       const body = parseJsonObject(text, response);
       if (!body) return undefined;
-      if (body.action !== "rollover") return sendJson(response, 400, { error: "action must be rollover" });
-      const label = cleanLabel(body.label);
-      if (!label) return sendJson(response, 400, { error: "a label for the new run is required" });
-      const environment = validateEnvironment(body.environment);
-      if (!environment) return sendJson(response, 400, { error: "environment must be production, beta, or local" });
-      const builds = cleanBuilds(body.builds);
-      if (builds === null) {
-        return sendJson(response, 400, { error: "build SHAs must be 7 to 40 hex characters, for client, admin, or website" });
-      }
-      const catalog = body.catalog === undefined || body.catalog === null ? null : cleanCatalog(body.catalog);
-      if (body.catalog !== undefined && body.catalog !== null && catalog === null) {
-        return sendJson(response, 400, { error: "catalog must carry a revision and an activeCases count" });
-      }
-      const expectedGiven = body.expectedOpenRun !== undefined && body.expectedOpenRun !== null;
-      const expectedOpenRun = expectedGiven ? validateRunId(body.expectedOpenRun) : null;
-      if (expectedGiven && !expectedOpenRun) return sendJson(response, 400, { error: "expectedOpenRun is malformed" });
+      const action = parseRunAction(body);
+      if ("error" in action) return sendJson(response, 400, action);
       let index;
       try {
         index = ensureRunIndex();
       } catch (error) {
         return sendFailure(response, error, "the runs could not be read");
       }
-      const currentOpen = openRun(index);
-      if (expectedOpenRun && currentOpen.id !== expectedOpenRun) {
-        return sendJson(response, 409, {
-          error: `${describeRun(currentOpen)} is the open run now — reload and look again`,
-          reason: "stale",
-          runs: index.runs,
-          openRun: currentOpen.id,
-        });
-      }
       const now = new Date().toISOString();
       const by = devAddress(devIdentity(request));
-      const next = rolloverIndex(index, { label, environment, builds, catalog, by, now });
+      const next = applyRunAction(index, { ...action, by, now });
+      if ("error" in next) return sendJson(response, 409, { ...next, ...runIndexView(index) });
       try {
         writeJsonFile(indexPath(), next.index);
-        // Carry every named tester into the new run so the roster stays stable.
+      } catch (error) {
+        return sendFailure(response, error, "the run action could not be saved");
+      }
+      if (next.opened) {
+        const source = latestRunFor(index, action.environment) ?? index.runs[index.runs.length - 1];
         for (const person of TEAM) {
-          if (readShard(person, next.closed.id) && !existsSync(shardPath(person, next.opened.id))) {
-            writeShard({ person, updatedAt: now, entries: {} }, next.opened.id);
+          try {
+            if (readShard(person, source.id) && !existsSync(shardPath(person, next.opened.id))) {
+              writeShard({ person, updatedAt: now, entries: {} }, next.opened.id);
+            }
+          } catch (error) {
+            console.error("qa dev: could not carry a tester name", error);
           }
         }
-      } catch (error) {
-        return sendFailure(response, error, "the run could not be rolled over");
       }
-      return sendJson(response, 200, {
-        ok: true,
-        closed: next.closed,
-        opened: next.opened,
-        runs: next.index.runs,
-        openRun: next.opened.id,
-      });
+      return sendJson(response, 200, { ok: true, closed: next.closed, opened: next.opened, ...runIndexView(next.index) });
     }).catch((error) => sendFailure(response, error, "the request could not be read"));
   }
   return sendJson(response, 405, { error: "method not allowed" });
@@ -533,13 +484,7 @@ function main() {
     let summary = "no runs yet";
     try {
       const index = readRunIndex();
-      if (index) {
-        const open = openRun(index);
-        const shards = existsSync(path.join(stateDir, "runs", open.id))
-          ? readdirSync(path.join(stateDir, "runs", open.id)).filter((f) => f.endsWith(".json")).length
-          : 0;
-        summary = `${describeRun(open)} open, ${shards} shard(s)`;
-      }
+      if (index) summary = `open runs: ${describeOpenRuns(index)}`;
     } catch {
       summary = "run index unreadable";
     }
@@ -548,4 +493,8 @@ function main() {
 }
 
 // Run only when invoked directly; the merge helpers above are imported by tests.
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) main();
+if (
+  process.argv[1] &&
+  existsSync(process.argv[1]) &&
+  realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))
+) main();

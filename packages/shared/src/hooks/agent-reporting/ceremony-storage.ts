@@ -17,7 +17,11 @@ export interface StoredCeremony {
    * step instead of its start. It is read once and then gone, and only an account connected when
    * the page mounts, other than the one let go, continues the page.
    */
-  accountChoice?: { from: string | null };
+  accountChoice?: {
+    from: string | null;
+    /** A passkey was chosen, which also signs the account step: the page proves once it is back. */
+    prove?: boolean;
+  };
   pendingReport?: { operationId: string; request: OutcomeRequest };
   pendingGrant?: {
     grantId: string;

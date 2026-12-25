@@ -47,6 +47,7 @@ function chainState() {
     dispatcher: null,
     gardenerDeliveryEnabled: mocks.deliveryEnabled,
     sourcePaused: false,
+    commandFeeReserve: { spendable: 299n, fee: 100n },
     readAt: 1_756_000_000,
   };
 }
@@ -68,6 +69,8 @@ describe("useSettlementOperationsController", () => {
       useSettlementOperationsController({ chainId: 42161 })
     );
     await waitFor(() => expect(result.current.gardenerDeliveryEnabled).toBe(false));
+    // The reserve covers whole payouts only: what is left over can't send a third.
+    expect(result.current.feeReservePayoutsLeft).toBe(2);
 
     await act(async () => {
       await result.current.setGardenerDelivery(true);

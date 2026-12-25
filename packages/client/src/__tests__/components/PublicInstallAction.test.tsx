@@ -31,10 +31,6 @@ const {
   mockGetOpenInBrowserUrl: vi.fn(),
 }));
 
-vi.mock("@green-goods/shared/utils/styles/cn", () => ({
-  cn: (...args: unknown[]) => args.filter(Boolean).join(" "),
-}));
-
 vi.mock("@green-goods/shared/providers/App", () => ({
   useApp: mockUseApp,
 }));
@@ -203,6 +199,38 @@ describe("PublicInstallAction", () => {
     expect(screen.getByRole("dialog")).toHaveClass(
       mode === "desktopQr" ? "sm:max-w-[44rem]" : "sm:max-w-lg"
     );
+  });
+
+  // PUB-049: a desktop visitor can also take the link to their phone by copying it.
+  it("copies the app link from the desktop QR sheet and says it did", async () => {
+    Object.defineProperty(window, "isSecureContext", { value: true, configurable: true });
+    const write = vi.spyOn(navigator.clipboard, "writeText").mockResolvedValue(undefined);
+    render(
+      createElement(
+        IntlProvider,
+        { locale: "en", messages: {}, onError: () => {} },
+        createElement(PublicInstallDialog, {
+          open: true,
+          mode: "desktopQr",
+          launchUrl: "https://www.greengoods.app/?install=1",
+          guidance: mockUseInstallGuidance(),
+          onOpenChange: vi.fn(),
+        })
+      )
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Copy Link" }));
+    await waitFor(() =>
+      expect(write).toHaveBeenCalledWith("https://www.greengoods.app/?install=1")
+    );
+    // The field keeps its Copy action; the line under it says the link was copied.
+    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Link copied"));
+    expect(screen.getByRole("button", { name: "Copy Link" })).toBeInTheDocument();
+
+    // A failed attempt right after a success says it failed, not that the link was copied.
+    write.mockRejectedValueOnce(new Error("denied"));
+    fireEvent.click(screen.getByRole("button", { name: "Copy Link" }));
+    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Couldn’t copy"));
+    write.mockRestore();
   });
 
   it("intercepts the install tap on Brave/Android and surfaces the Chrome dialog", () => {

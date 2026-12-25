@@ -43,13 +43,15 @@ describe("EditorialSkeleton", () => {
     expect(queryByRole("button")).toBeNull();
   });
 
-  it("makes the tonal sweep static when reduced motion is requested", () => {
+  it("breathes only when motion is welcome, with nothing travelling across it", () => {
     const css = readFileSync(resolve(process.cwd(), "src/styles/editorial.css"), "utf8");
-    const reducedMotionRule = css.match(
-      /@media \(prefers-reduced-motion: reduce\) \{([\s\S]*?)\n\}/
+    const motionRule = css.match(
+      /@media \(prefers-reduced-motion: no-preference\) \{\s*\.editorial-skeleton \{([\s\S]*?)\n  \}/
     )?.[1];
+    const baseRule = css.match(/\n\.editorial-skeleton \{([\s\S]*?)\n\}/)?.[1];
 
-    expect(reducedMotionRule).toContain(".editorial-skeleton::after");
-    expect(reducedMotionRule).toContain("animation: none");
+    expect(motionRule).toContain("animation: editorial-skeleton-breathe");
+    expect(baseRule).not.toContain("animation");
+    expect(css).not.toContain(".editorial-skeleton::after");
   });
 });

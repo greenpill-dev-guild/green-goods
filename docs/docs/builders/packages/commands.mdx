@@ -24,7 +24,7 @@ generated_from:
   - scripts/dev/browser.js
   - scripts/dev/package-commands.mjs
   - scripts/dev/test.js
-source_digest: "sha256:3343eedc7de91410776ce118bc12254a0a2231b8ba4cdb5851e45c188cc9b034"
+source_digest: "sha256:2b03203320ef1eea9b7f84f99e368079035c4ffda7f30cf1e05ea8d1308dac5a"
 source_of_truth:
   - docs/package.json
   - package.json
@@ -52,7 +52,7 @@ import {CopyCommand} from "@site/src/components/docs";
 
 Generated from package manifests and owning command definitions. Start with the getting-started guide for everyday commands. Operational scripts can write to live networks; read the owning runbook before using them.
 
-## Repository root (17)
+## Repository root (18)
 
 | Script | Invocation from repository root |
 |---|---|
@@ -68,6 +68,7 @@ Generated from package manifests and owning command definitions. Start with the 
 | env:sync | <CopyCommand command="bun run env:sync" /> |
 | format | <CopyCommand command="bun run format" /> |
 | lint | <CopyCommand command="bun run lint" /> |
+| openfort:keys | <CopyCommand command="bun run openfort:keys" /> |
 | postinstall | <CopyCommand command="bun run postinstall" /> |
 | prepare | <CopyCommand command="bun run prepare" /> |
 | qa | <CopyCommand command="bun run qa" /> |
@@ -101,7 +102,7 @@ Generated from package manifests and owning command definitions. Start with the 
 | test | <CopyCommand command="bun run --cwd packages/admin test" /> |
 | typecheck | <CopyCommand command="bun run --cwd packages/admin typecheck" /> |
 
-## packages/agent (11)
+## packages/agent (10)
 
 | Script | Invocation from repository root |
 |---|---|
@@ -112,7 +113,6 @@ Generated from package manifests and owning command definitions. Start with the 
 | lint | <CopyCommand command="bun run --cwd packages/agent lint" /> |
 | reporting:driver | <CopyCommand command="bun run --cwd packages/agent reporting:driver" /> |
 | reporting:walkthrough | <CopyCommand command="bun run --cwd packages/agent reporting:walkthrough" /> |
-| sentry:sourcemaps | <CopyCommand command="bun run --cwd packages/agent sentry:sourcemaps" /> |
 | start | <CopyCommand command="bun run --cwd packages/agent start" /> |
 | test | <CopyCommand command="bun run --cwd packages/agent test" /> |
 | typecheck | <CopyCommand command="bun run --cwd packages/agent typecheck" /> |
@@ -196,11 +196,11 @@ Generated from package manifests and owning command definitions. Start with the 
 | test | <CopyCommand command="bun run --cwd docs test" /> |
 | typecheck | <CopyCommand command="bun run --cwd docs typecheck" /> |
 
-Total: 99 manifest entries across 9 manifests. The root exposes 17.
+Total: 99 manifest entries across 9 manifests. The root exposes 18.
 
 ## Selectable operations and implementation
 
-Manifest counts stay separate from the 100 contract operations and 76 stable validation checks selected behind the root interfaces. Those definitions preserve capabilities without adding aliases.
+Manifest counts stay separate from the 107 contract operations and 79 stable validation checks selected behind the root interfaces. Those definitions preserve capabilities without adding aliases.
 
 This projection tracks 6 owning command implementation files:
 

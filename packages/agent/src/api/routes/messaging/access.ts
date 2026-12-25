@@ -13,11 +13,14 @@ import {
   verifyChallengeProof,
 } from "../../../services/reporting/browser-access";
 import {
+  type ContinuationRequest,
   channelLabel,
   openRequestByLocator,
   requestById,
+  signingAfterLink,
 } from "../../../services/reporting/continuations";
 import { inTransaction } from "../../../services/reporting/database";
+import type { ReportingCore } from "../../../services/reporting/runtime";
 import { activeAccount, participantEpoch } from "../../../services/reporting/participants";
 import {
   forgetBrowser,
@@ -48,11 +51,23 @@ import {
   writeCookie,
 } from "./http";
 
+/**
+ * Where this browser's page goes after linking the account for a confirmed report: on to that
+ * report's signing, once the chat has confirmed it. Only a browser that proved the account itself
+ * and saw the chat pair carries on; one paired by recognition proved nothing here.
+ */
+function carryOn(core: ReportingCore, challenge: BrowserChallenge, request: ContinuationRequest) {
+  if (challenge.state !== "paired" && challenge.state !== "session_issued") return null;
+  if (challenge.proofVerifiedAt === null || !challenge.verifiedAccount) return null;
+  return signingAfterLink(core, request, challenge.verifiedAccount);
+}
+
 function challengeView(deps: MessagingRouteDeps, challenge: BrowserChallenge, csrfToken?: string) {
   const core = deps.core();
   const request = requestById(core, challenge.requestId);
   if (!request) return null;
   const pairingCode = ownPairingCode(core, challenge);
+  const next = carryOn(core, challenge, request);
   return {
     ok: true as const,
     challengeId: challenge.id,
@@ -63,13 +78,14 @@ function challengeView(deps: MessagingRouteDeps, challenge: BrowserChallenge, cs
     proof: proofFields(core, request, challenge),
     ...(pairingCode ? { pairingCode } : {}),
     ...(challenge.verifiedAccount ? { account: challenge.verifiedAccount } : {}),
+    ...(next ? { carriesOn: next.status } : {}),
   };
 }
 
 /**
  * Pairing completes in chat; the next response to this browser is when it earns recognition.
  * Only a proof earns it: a challenge paired by recognition verified none, so it starts no new
- * 15 minutes.
+ * hour.
  */
 function rememberPaired(c: Context, deps: MessagingRouteDeps, challenge: BrowserChallenge): void {
   if (challenge.state !== "paired" && challenge.state !== "session_issued") return;
@@ -150,6 +166,37 @@ export function registerAccessRoutes(app: Hono, deps: MessagingRouteDeps): void 
     const refreshed = challengeForBrowser(core, challenge.id, token as string);
     if (refreshed) rememberPaired(c, deps, refreshed);
     return c.json(refreshed ? challengeView(deps, refreshed) : { ok: true, state: result.state });
+  });
+
+  // A page that linked the account for a confirmed report opens that report's signing in place,
+  // as if its link had been opened here. It needs this browser's own paired challenge and the
+  // recognition its proof earned, checked again against the signing request; no link is handed
+  // out, and the chat keeps its own link to the same request.
+  app.post("/messaging/challenges/:id/continue", (c) => {
+    if (!hasExactOrigin(c, deps)) return failure(c, "forbidden");
+    if (limited(c, deps, "messaging_bootstrap")) return failure(c, "rate_limited");
+    const token = preauthToken(c);
+    const recognized = recognitionToken(c);
+    const core = deps.core();
+    const created = inTransaction(core.db, () => {
+      const challenge = token
+        ? challengeForBrowser(core, c.req.param("id"), token, c.req.header(CSRF_HEADER) ?? "")
+        : null;
+      const request = challenge ? requestById(core, challenge.requestId) : null;
+      const next = challenge && request ? carryOn(core, challenge, request) : null;
+      if (next?.status !== "ready" || !recognized) return null;
+      const remembered = recognizedAccount(core, recognized, next.request);
+      return remembered ? createBrowserChallenge(core, next.request, remembered) : null;
+    });
+    if (!created) return failure(c, "unavailable");
+    writeCookie(
+      c,
+      deps,
+      PREAUTH_COOKIE,
+      created.preauthToken,
+      (created.challenge.expiresAt - core.clock.now()) / 1000
+    );
+    return c.json(challengeView(deps, created.challenge, created.csrfToken), 201);
   });
 
   // Session issuance needs this browser's verified, paired challenge; a lost response is retried

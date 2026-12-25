@@ -422,6 +422,7 @@ export default function GardenSignalPoolView({
                   onSubmit={handleRegister}
                   inputMode="numeric"
                   error={inputError || undefined}
+                  reserveMessage
                   action={
                     <Button
                       type="button"

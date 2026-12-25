@@ -54,7 +54,7 @@ export const Default: Story = {
 
 export const LongTitleWraps: Story = {
   args: {
-    title: "Request to Join This Garden and Introduce Yourself to Its Stewards",
+    title: "Ask to Join This Garden and Introduce Yourself to Its Stewards",
     description:
       "A long title wraps onto a second line instead of clipping; the close button stays on the first line.",
   },
@@ -78,7 +78,7 @@ export const WithTabRail: Story = {
             type="button"
             role="tab"
             aria-selected={index === 0}
-            className="flex-1 px-3 py-3 text-xs font-medium text-text-sub-600 aria-selected:text-primary"
+            className="flex-1 px-3 py-3 text-xs font-medium text-text-sub-600 aria-selected:text-primary-on-surface"
           >
             {label}
           </button>

@@ -5,6 +5,7 @@ import type { Address } from "../../types/domain";
 import { isCancelledTxError } from "../../utils/errors/tx-error-classifier";
 import { ceremonyFailure, type CeremonyFailure } from "./ceremony-storage";
 import { type CeremonyAccount, useCeremonyAccount } from "./useCeremonyAccount";
+import { useCeremonyRecords } from "./useCeremonyRecords";
 
 /**
  * Moves an existing account to a new chat. The owner proves the account in this browser, types the
@@ -137,6 +138,14 @@ export function useAgentReportingRecovery(
       failWith(error, "confirm");
     }
   }, [client, failWith, showStep, update]);
+
+  useCeremonyRecords({
+    page: "recovery",
+    stage: state.stage,
+    purpose: "recovery",
+    error: state.error,
+    waiting: state.stage === "opening" || state.stage === "applying",
+  });
 
   return {
     ...account,

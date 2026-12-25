@@ -12,6 +12,8 @@ interface SubmissionDetailsProps {
   actionTitle?: string;
   actionSlug?: string;
   metadata: Partial<WorkMetadata> | null;
+  /** The linked promise's unit, such as "25 buckets", when this work counts toward one. */
+  promiseUnits?: string | null;
 }
 
 export function SubmissionDetails({
@@ -20,6 +22,7 @@ export function SubmissionDetails({
   actionTitle,
   actionSlug,
   metadata,
+  promiseUnits,
 }: SubmissionDetailsProps) {
   const { formatMessage } = useIntl();
 
@@ -30,6 +33,17 @@ export function SubmissionDetails({
       </h3>
 
       <FactList frame="inset" className="mt-3">
+        {promiseUnits ? (
+          <FactRow
+            icon={<RiFileList3Line className="h-4 w-4" />}
+            label={formatMessage({
+              id: "app.work.detail.promiseUnit",
+              defaultMessage: "Counts as",
+            })}
+            value={promiseUnits}
+          />
+        ) : null}
+
         {/* Action */}
         <FactRow
           icon={<RiFileList3Line className="h-4 w-4" />}

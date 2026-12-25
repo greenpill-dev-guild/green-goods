@@ -1,32 +1,50 @@
 /** @vitest-environment happy-dom */
 
 /**
- * useCommitmentJobs over the real queue, for a wallet reader.
+ * useCommitmentJobs over the real queue.
  *
  * The unit test beside this one scripts `processJob`'s answers, so it would stay
  * green if the queue ever answered a submitted creation or a failed send in
  * another shape. Here the hook runs against the real `createJobQueue`: real
- * identity dedupe, real `processJob`, real `discardJob`. Only the executor, the
- * edge that would reach a chain, is a fake.
+ * identity dedupe, real `processJob`, real `discardJob`. Most tests script the
+ * executor. ADM-166 also runs the executor against a fixture wallet and chain.
  */
 
 import "fake-indexeddb/auto";
+import { onlineManager, QueryObserver } from "@tanstack/react-query";
+import { act, waitFor } from "@testing-library/react";
+import { zeroAddress, zeroHash } from "viem";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { toastService } from "../components/toast";
+import { commitmentPoolingKeys } from "../config/query-keys/commitment-pooling";
 import {
   retryQueuedCommitmentJob,
   useCommitmentJobs,
+  type CommitmentSendReport,
 } from "../hooks/commitment-pooling/useCommitmentJobs";
-import type { JobExecution, JobQueueHandle } from "../modules/job-queue/ports";
+import { sendCreationCopies, type CreationCopy } from "../modules/commitment-pooling/creation-send";
+import { getCommitments } from "../modules/commitment-pooling/data-commitments";
+import { hashCommitmentCreationPayload } from "../modules/commitment-pooling/job-identity";
+import type { CommitmentCreationPayload } from "../modules/commitment-pooling/job-types";
+import { createCommitmentQueueAdmission } from "../modules/commitment-pooling/queue-admission";
+import type { GraphQLReader } from "../modules/data/graphql-client";
+import type { CommitmentChainReads } from "../modules/job-queue/commitment-chain-reads";
+import { jobQueueDB } from "../modules/job-queue/db";
+import { executeCommitmentQueueJob } from "../modules/job-queue/job-executors";
+import type { JobExecution, JobExecutorRegistry, JobQueueHandle } from "../modules/job-queue/ports";
 import { createJobQueue } from "../modules/job-queue/queue";
 import type { Address } from "../types/domain";
 import type { Job } from "../types/job-queue";
+import { getNetworkContracts } from "../utils/blockchain/contracts";
 import { renderHookWithProviders } from "./test-utils/render-helpers";
 import {
+  createFakeJobQueueConnectivity,
   createInMemoryJobQueueStore,
   createJobQueueDependencies,
 } from "./test-utils/job-queue-fakes";
+import { createTestQueryClient } from "./test-utils/query-client";
+import { createMockTransactionSender } from "./test-utils/transaction-fakes";
 
 const VIEWER = "0x1111111111111111111111111111111111111111" as Address;
 const GARDEN = "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" as Address;
@@ -72,6 +90,77 @@ function setUp(
   const jobs = renderHookWithProviders(() => useCommitmentJobs(options)).result;
   return { store, executors, jobs };
 }
+
+it("returns a saved passkey claim while its read retry is paused", async () => {
+  const queryClient = createTestQueryClient();
+  queryClient.setDefaultOptions({
+    queries: { networkMode: "offlineFirst", retry: 1, retryDelay: 0, staleTime: Infinity },
+    mutations: { networkMode: "offlineFirst" },
+  });
+  const read = new QueryObserver(queryClient, {
+    queryKey: commitmentPoolingKeys.commitment(42161, 9n),
+    initialData: "cached",
+    queryFn: async () => {
+      if (!navigator.onLine) throw new TypeError("Offline");
+      return "refreshed";
+    },
+  });
+  const unsubscribe = read.subscribe(() => undefined);
+  const wasOnline = onlineManager.isOnline();
+  const online = vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+  onlineManager.setOnline(false);
+  const executors = { execute: vi.fn() };
+  harness.queue = createJobQueue(
+    createJobQueueDependencies({
+      connectivity: createFakeJobQueueConnectivity(false),
+      executors,
+      store: jobQueueDB,
+    })
+  );
+  harness.sender.authMode = "passkey";
+  const { result, unmount } = renderHookWithProviders(() => useCommitmentJobs(), { queryClient });
+  const claim = {
+    act: "claim",
+    payload: { commitmentId: 9n, kind: 1, gardenContext: GARDEN, gardenAddress: GARDEN },
+  } as const;
+  const pendingClaims = { userAddress: VIEWER, kind: "claim", synced: false };
+  const released = vi.fn();
+  const save = result.current.enqueue(claim);
+  void save.then(released, () => undefined);
+
+  try {
+    await waitFor(() => expect(read.getCurrentResult().fetchStatus).toBe("paused"));
+    expect(await jobQueueDB.getJobs(pendingClaims)).toHaveLength(1);
+    await waitFor(() => {
+      expect(released).toHaveBeenCalledOnce();
+      expect(result.current.isPending).toBe(false);
+    });
+
+    const jobId = await save;
+    await act(async () => {
+      await expect(result.current.enqueue(claim)).resolves.toBe(jobId);
+    });
+    expect(await jobQueueDB.getJobs(pendingClaims)).toEqual([
+      expect.objectContaining({ id: jobId }),
+    ]);
+
+    online.mockReturnValue(true);
+    act(() => onlineManager.setOnline(true));
+    await waitFor(() => expect(read.getCurrentResult().data).toBe("refreshed"));
+    expect(executors.execute).not.toHaveBeenCalled();
+  } finally {
+    unsubscribe();
+    await queryClient.cancelQueries();
+    await save.catch(() => undefined);
+    unmount();
+    queryClient.clear();
+    online.mockRestore();
+    onlineManager.setOnline(wasOnline);
+    for (const job of await jobQueueDB.getJobs(pendingClaims)) {
+      await jobQueueDB.deleteJob(job.id);
+    }
+  }
+});
 
 describe("useCommitmentJobs over the real queue, signed in with a wallet", () => {
   beforeEach(() => {
@@ -284,27 +373,191 @@ describe("useCommitmentJobs over the real queue, signed in with a wallet", () =>
     });
   });
 
-  it("Try Again settles a kept creation, and a declined retry keeps the row it came from", async () => {
-    let pass = 0;
-    const { store, jobs } = setUp(async () => {
-      pass += 1;
-      if (pass === 1) return { status: "submitted", txHash: TX };
-      if (pass === 2) return { status: "waiting", reason: "pending-first-send" };
-      if (pass === 3) throw new Error("User rejected the request");
-      return { status: "complete" };
+  it("ADM-166 keeps an offline seed through reconnect and rejection, then indexes one retry", async () => {
+    const chainId = 42161;
+    const poolId = 2n;
+    const clientCommitmentId = "adm-166-offline-promise";
+    const copy: CreationCopy = {
+      clientCommitmentId,
+      setId: "adm-166",
+      payload: {
+        clientCommitmentId,
+        gardenAddress: GARDEN,
+        poolId,
+        cycleId: 0n,
+        commitmentSeriesId: 0n,
+        direction: 0,
+        commitmentType: 0,
+        claimType: 1,
+        claimMode: 0,
+        contributorPolicy: 0,
+        onBehalfOf: VIEWER,
+        domainTags: [],
+        requirements: [],
+        unitLabel: "hours",
+        targetUnits: 1n,
+        requiresAssessment: false,
+        dueDate: 0n,
+        metadataCID: "bafy-adm-166",
+        needUID: zeroHash,
+        counterCommitmentId: 0n,
+        confirmers: [],
+        confirmationThreshold: 0,
+        protocolFallbackEnabled: false,
+        consideration: { rail: 0, source: zeroAddress, token: zeroAddress, amount: 0n },
+        declaredUnitValue: 0n,
+        declaredValueBasis: "",
+      },
+    };
+    const pending = { kind: "commitment", synced: false };
+    const connectivity = createFakeJobQueueConnectivity(false);
+    const rejected = Promise.withResolvers<void>();
+    const approved = Promise.withResolvers<void>();
+    const receipt = Promise.withResolvers<void>();
+    const broadcasts: CommitmentCreationPayload["creationRequestKey"][] = [];
+    const approvals = [rejected.promise, approved.promise];
+    let mined = false;
+    let indexed = false;
+    const sender = createMockTransactionSender({
+      authMode: "wallet",
+      sendContractCall: async (call, options) => {
+        const decision = approvals.shift();
+        if (!decision) throw new Error("Unexpected extra wallet prompt");
+        const [request] = call.args ?? [];
+        expect(request).toMatchObject({ poolId, consideration: copy.payload.consideration });
+        const key = (request as Pick<CommitmentCreationPayload, "creationRequestKey">)
+          .creationRequestKey;
+        await options?.onBeforeBroadcast?.();
+        await decision;
+        broadcasts.push(key);
+        await options?.onBroadcast?.(TX);
+        await receipt.promise;
+        return { hash: TX, sponsored: false };
+      },
     });
-    const jobId = await jobs.current.enqueue({
-      act: "create",
-      payload: { clientCommitmentId: "draft-1", gardenAddress: GARDEN } as never,
-    });
-
-    await expect(retryQueuedCommitmentJob(jobId, harness.sender as never)).rejects.toThrow(
-      /rejected/i
+    const reads: CommitmentChainReads = {
+      readChainHead: async () => ({ number: 1n, timestamp: 1_900_000_000 }),
+      readSeriesId: vi.fn(),
+      readSeries: vi.fn(),
+      readPoolGarden: async () => GARDEN,
+      readCommitmentId: async (creator, key) =>
+        mined && creator === VIEWER && broadcasts.includes(key) ? 1n : 0n,
+      readCommitment: async () => ({
+        poolId,
+        creator: VIEWER,
+        creationPayloadHash: hashCommitmentCreationPayload({
+          ...copy.payload,
+          creationRequestKey: broadcasts[0]!,
+        }),
+      }),
+      readWorkLinkPayloadHash: vi.fn(),
+      readEvidenceAttached: vi.fn(),
+      readActionWindow: vi.fn(),
+      readCycleWindow: vi.fn(),
+      hasMembership: vi.fn(),
+      assertClaimRewardAgreed: vi.fn(),
+    };
+    const reader = {
+      async query(document: unknown, variables?: Record<string, unknown>) {
+        expect(document).toContain("creationSeen: { _eq: true }");
+        expect(variables).toEqual({ chainId, poolId: poolId.toString() });
+        // One fixture index row per accepted broadcast, without deduplication.
+        const Commitment = indexed
+          ? broadcasts.map((creationRequestKey, index) => ({
+              id: `${chainId}-${index + 1}`,
+              chainId,
+              poolId: poolId.toString(),
+              commitmentId: String(index + 1),
+              creator: VIEWER,
+              creationSeen: true,
+              creationRequestKey,
+              state: "OFFERED",
+            }))
+          : [];
+        return { data: { Commitment } };
+      },
+    } as GraphQLReader;
+    const execute = vi.fn<JobExecutorRegistry["execute"]>((id, job, chain, wallet) =>
+      executeCommitmentQueueJob(id, job, chain, wallet, { reads, demoActive: () => false })
     );
-    expect(await store.getJobs({ userAddress: VIEWER })).toHaveLength(1);
+    const dependencies = createJobQueueDependencies({
+      store: jobQueueDB,
+      connectivity,
+      executors: { execute },
+      admission: createCommitmentQueueAdmission({
+        isAvailable: () => true,
+        moduleAddress: (id) => getNetworkContracts(id).commitmentPoolingModule,
+        isUndeployed: () => false,
+      }),
+    });
+    const indexRows = () => getCommitments({ chainId, poolId }, reader);
+    harness.queue = createJobQueue(dependencies);
 
-    await retryQueuedCommitmentJob(jobId, harness.sender as never);
-    expect(await store.getJobs({ userAddress: VIEWER })).toEqual([]);
+    try {
+      expect(await indexRows()).toEqual([]);
+      const [progress] = await sendCreationCopies({
+        copies: [copy],
+        queue: harness.queue,
+        sender,
+        owner: VIEWER,
+        chainId,
+      });
+      expect(progress).toMatchObject({ status: "later", txHash: null });
+      const jobs = await harness.queue.getJobs(VIEWER, pending);
+      expect(jobs).toHaveLength(1);
+      const job = jobs[0]!;
+      expect(job.id).toBe(progress?.jobId);
+      expect(job.attempts).toBe(0);
+      expect(execute).not.toHaveBeenCalled();
+
+      connectivity.setOnline(true);
+      harness.queue = createJobQueue(dependencies);
+      expect(await harness.queue.getJobs(VIEWER, pending)).toEqual([job]);
+      expect(sender.sendContractCall).not.toHaveBeenCalled();
+
+      const stages = vi.fn<(report: CommitmentSendReport) => void>();
+      const first = retryQueuedCommitmentJob(job.id, sender, stages);
+      const declined = expect(first).rejects.toThrow(/user rejected/i);
+      await waitFor(() => expect(stages.mock.calls).toEqual([[{ stage: "wallet" }]]));
+      expect(broadcasts).toEqual([]);
+      rejected.reject(new Error("User rejected the request"));
+      await declined;
+      expect(await harness.queue.getJobs(VIEWER, pending)).toEqual([
+        expect.objectContaining({
+          id: job.id,
+          payload: job.payload,
+          lastError: expect.stringMatching(/user rejected/i),
+        }),
+      ]);
+      expect(await indexRows()).toEqual([]);
+      expect(stages.mock.calls).toEqual([[{ stage: "wallet" }]]);
+
+      stages.mockClear();
+      const second = retryQueuedCommitmentJob(job.id, sender, stages);
+      await waitFor(() => expect(stages.mock.calls).toEqual([[{ stage: "wallet" }]]));
+      expect(broadcasts).toEqual([]);
+      approved.resolve();
+      await waitFor(() =>
+        expect(stages).toHaveBeenLastCalledWith({ stage: "confirming", txHash: TX })
+      );
+      expect(await indexRows()).toEqual([]);
+      mined = true;
+      receipt.resolve();
+      await expect(second).resolves.toBe(1n);
+      expect(stages).toHaveBeenLastCalledWith(expect.objectContaining({ stage: "landed" }));
+      expect(await harness.queue.getJobs(VIEWER, pending)).toEqual([]);
+
+      indexed = true;
+      expect(await indexRows()).toEqual([
+        expect.objectContaining({ commitmentId: 1n, creationSeen: true, state: "OFFERED" }),
+      ]);
+      expect(broadcasts).toEqual([(job.payload as CommitmentCreationPayload).creationRequestKey]);
+      expect(sender.sendContractCall).toHaveBeenCalledTimes(2);
+    } finally {
+      for (const job of await jobQueueDB.getJobs({ userAddress: VIEWER, ...pending })) {
+        await jobQueueDB.deleteJob(job.id);
+      }
+    }
   });
   it("settles an Admin passkey creation from its tap, without a background flush", async () => {
     harness.sender.authMode = "passkey";

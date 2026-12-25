@@ -147,6 +147,27 @@ describe("createGardenOperation", () => {
   // ------------------------------------------
 
   describe("successful operation", () => {
+    it.each([
+      "owner",
+      "steward",
+      "gardener",
+    ] as const)("reserves callback gas only for the %s role when adding or removing", async (memberType) => {
+      const sender = createMockSender();
+      for (const operationType of ["add", "remove"] as const) {
+        const operation = createGardenOperation(
+          GARDEN_ID,
+          createConfig({ memberType, operationType }),
+          sender,
+          USER_ADDRESS,
+          CHAIN_ID,
+          createMockExecuteWithToast(),
+          mockSetIsLoading
+        );
+        expect((await operation(TARGET_ADDRESS)).success).toBe(true);
+        const call = sender.sendContractCall.mock.calls.at(-1)[0];
+        expect(call.gasBuffer).toBe(memberType === "gardener" ? undefined : 1_000_000n);
+      }
+    });
     it("returns success with tx hash", async () => {
       const sender = createMockSender();
       const executeWithToast = createMockExecuteWithToast();
@@ -578,6 +599,35 @@ describe("createGardenOperation", () => {
       estimateGas.mockRejectedValueOnce(new Error("Gas reader unavailable"));
       expect((await remove(TARGET_ADDRESS)).error?.cannotLand).toBe(true);
       expect(wallet.writeContractAsync).toHaveBeenCalledTimes(2);
+    });
+
+    it("notifies onBroadcast once when the sender reports broadcast reference and hash", async () => {
+      const sender = createMockSender();
+      const onBroadcast = vi.fn();
+      sender.sendContractCall.mockImplementation(
+        async (
+          _call: unknown,
+          opts?: { onBroadcastReference?: () => Promise<void>; onBroadcast?: () => Promise<void> }
+        ) => {
+          await opts?.onBroadcastReference?.();
+          await opts?.onBroadcast?.();
+          return { hash: TX_HASH, sponsored: false };
+        }
+      );
+
+      const operation = createGardenOperation(
+        GARDEN_ID,
+        createConfig({ memberType: "gardener", operationType: "remove" }),
+        sender,
+        USER_ADDRESS,
+        CHAIN_ID,
+        createMockExecuteWithToast(),
+        mockSetIsLoading
+      );
+
+      const result = await operation(TARGET_ADDRESS, { onBroadcast });
+      expect(result.success).toBe(true);
+      expect(onBroadcast).toHaveBeenCalledTimes(1);
     });
   });
 });

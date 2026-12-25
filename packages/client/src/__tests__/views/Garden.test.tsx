@@ -201,15 +201,16 @@ vi.mock("@green-goods/shared/modules/app/posthog", () => ({
 
 // Mock child components to simplify
 vi.mock("../../views/Garden/Start", () => ({
-  WorkStart: (props: unknown) => {
+  WorkStart: (props: { gardenLine?: React.ReactNode }) => {
     mockStartProps(props);
-    return createElement("div", { "data-testid": "work-start" }, "Start Step");
+    return createElement("div", { "data-testid": "work-start" }, "Start Step", props.gardenLine);
   },
   StartSkeleton: () => createElement("div", { "data-testid": "start-skeleton" }),
 }));
 
 vi.mock("../../views/Garden/Media", () => ({
-  WorkMedia: () => createElement("div", { "data-testid": "work-media" }, "Media Step"),
+  WorkMedia: (props: { pinned?: React.ReactNode }) =>
+    createElement("div", { "data-testid": "work-media" }, "Media Step", props.pinned),
 }));
 
 vi.mock("../../views/Garden/Details", () => ({
@@ -281,7 +282,7 @@ const messages = {
   "app.garden.submit.tab.details.label": "Review Work",
   "app.garden.submit.tab.review.label": "Upload Work",
   "app.garden.submit.takeUpPrompts":
-    "{count, plural, one {Uploading takes up the ask first. It opens # wallet or passkey prompt.} other {Uploading takes up the ask first. It opens # wallet or passkey prompts: the take-up, the work and its link.}}",
+    "{count, plural, one {Uploading takes up the request first. It opens # wallet or passkey prompt.} other {Uploading takes up the request first. It opens # wallet or passkey prompts: the take-up, the work and its link.}}",
   "app.garden.unknown": "Unknown Garden",
   "app.action.selected": "Selected Action",
   "app.commitment.pinned.workFor": "Work for",
@@ -370,7 +371,7 @@ describe("Garden (Work) View", () => {
     expect(mockDraftRetry).toHaveBeenCalledOnce();
   });
 
-  it("says under the steps where the work goes", () => {
+  it("says on Start where the work goes", () => {
     mockNamedGarden = {
       id: "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
       name: "Hilltop Garden",
@@ -380,6 +381,7 @@ describe("Garden (Work) View", () => {
 
     const line = screen.getByTestId("submission-garden");
     expect(line).toHaveTextContent("Logging work in Hilltop Garden");
+    expect(line.querySelector("p div, span div")).toBeNull();
     // A long name wraps rather than losing its end, clipped at two lines, with the whole
     // sentence in the title.
     expect(within(line).getByTitle("Logging work in Hilltop Garden")).toHaveClass("line-clamp-2");
@@ -422,6 +424,19 @@ describe("Garden (Work) View", () => {
     expect(screen.queryByTestId("submission-garden")).toBeNull();
   });
 
+  // Afo on PRD-1522: the garden is named once, on the first step, so a draft that reopens past
+  // it names none.
+  it("names no garden when a draft reopens past the first step", () => {
+    mockActiveTab = "Details";
+    mockNamedGarden = {
+      id: "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      name: "Hilltop Garden",
+      bannerImage: "",
+    };
+    renderWithProviders();
+    expect(screen.queryByTestId("submission-garden")).toBeNull();
+  });
+
   it("names no garden until the flow has one, and settles the Start step's garden", () => {
     mockGardenSettled = true;
     renderWithProviders();
@@ -461,19 +476,21 @@ describe("Garden (Work) View", () => {
     expect(mockExit).toHaveBeenCalledTimes(1);
   });
 
-  it("offers the media tools on Media only, and Back there returns to Start", () => {
+  it("offers the media tools on Media only, camera first, and Back there returns to Start", () => {
     mockActiveTab = "Media";
     renderWithProviders();
 
     const tools = [
-      "Choose from Your Photos",
       "Take a Photo",
       "Record a voice note",
+      "Choose from Your Photos",
       "Choose Documents",
-    ];
-    for (const tool of tools) {
-      expect(screen.getByRole("button", { name: tool })).toBeInTheDocument();
-    }
+    ].map((name) => screen.getByRole("button", { name }));
+    tools.slice(1).forEach((tool, index) => {
+      expect(tools[index].compareDocumentPosition(tool) & Node.DOCUMENT_POSITION_FOLLOWING).toBe(
+        Node.DOCUMENT_POSITION_FOLLOWING
+      );
+    });
     fireEvent.click(screen.getByRole("button", { name: "Record a voice note" }));
     expect(mockToggleAudioRecording).toHaveBeenCalledTimes(1);
     // Documents open their own picker, so the photo picker stays photos and videos.
@@ -555,7 +572,7 @@ describe("Garden (Work) View", () => {
     renderWithProviders();
 
     const note =
-      "Uploading takes up the ask first. It opens 3 wallet or passkey prompts: the take-up, the work and its link.";
+      "Uploading takes up the request first. It opens 3 wallet or passkey prompts: the take-up, the work and its link.";
     expect(screen.getByText(note)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Upload Work" })).toHaveAccessibleDescription(note);
     cleanup();
@@ -563,7 +580,7 @@ describe("Garden (Work) View", () => {
     // A draft for a promise of the member's own: Review says nothing more.
     mockTakeUpPrompts = null;
     renderWithProviders();
-    expect(screen.queryByText(/takes up the ask/)).toBeNull();
+    expect(screen.queryByText(/takes up the request/)).toBeNull();
     expect(screen.getByRole("button", { name: "Upload Work" })).not.toHaveAccessibleDescription();
   });
 

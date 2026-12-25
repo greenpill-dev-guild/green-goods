@@ -7,7 +7,7 @@ import { type Address, type Log, parseEventLogs } from "viem";
 import { getAccount, getWalletClient } from "@wagmi/core";
 import type { WorkDraft } from "../../../types/domain";
 import type { EASWork } from "../../../types/eas-responses";
-import { getWagmiConfig } from "../../../config/appkit";
+import { getWagmiConfig } from "../../../config/wallet-config";
 import { getEASConfig } from "../../../config/blockchain";
 import { getChain } from "../../../config/chains";
 import { queryClient } from "../../../config/react-query";
@@ -155,6 +155,7 @@ export async function submitWorkDirectly(
       },
       chainId,
       {
+        attemptId: options.attemptId,
         onEncoded: (content) => {
           uploadedContent = content;
         },

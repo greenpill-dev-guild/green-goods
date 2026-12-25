@@ -229,6 +229,41 @@ describe("useCommitmentQueueState", () => {
     }
   });
 
+  // The view never goes stale on its own and hears only what is queued while a screen that
+  // reads it is open, so an answer kept from before can leave a new promise out (PRD-1478).
+  it.each([
+    [
+      "read before it was queued",
+      () => {
+        const client = createTestQueryClient();
+        client.setQueryData(commitmentPoolingKeys.queueState(VIEWER), {
+          jobs: [],
+          failedLinkRecordIds: [],
+        });
+        return client;
+      },
+    ],
+    [
+      "kept in the reading cache",
+      () => {
+        const client = createTestQueryClient();
+        const { queries } = client.getDefaultOptions();
+        client.setDefaultOptions({
+          queries: { ...queries, persister: async () => ({ jobs: [], failedLinkRecordIds: [] }) },
+        });
+        return client;
+      },
+    ],
+  ])("shows a promise on this phone over an answer %s", async (_answer, client) => {
+    mocks.getJobs.mockResolvedValue([creation()]);
+    const { result } = renderHookWithProviders(() => useCommitmentQueueState(VIEWER), {
+      queryClient: client(),
+    });
+    await waitFor(() =>
+      expect(result.current.pendingCreates.map((row) => row.jobId)).toEqual(["job-1"])
+    );
+  });
+
   it("re-reads the stored job when a flush ends without completing or failing it", async () => {
     // A flush that only parks a creation on its membership preflight rewrites
     // the record without a completed or failed event. The query never goes
@@ -383,6 +418,68 @@ describe("useCommitmentQueueState", () => {
     expect(failureOf("create-3")).toBeUndefined();
   });
 
+  it("tells a creation that may still land from one that is free to go or be dropped", async () => {
+    const recorded = { recordsSends: true };
+    const onRecord = { broadcastPending: true, broadcast: { kind: "user-operation", hash: "0x1" } };
+    const failure = { messageId: "app.errors.blockchain.network.message" };
+    const lastError = "HTTP request failed: Failed to fetch";
+    mocks.getJobs.mockResolvedValue([
+      // Its UserOperation went out and was never answered, on a try after one that failed.
+      creation({
+        id: "unanswered",
+        attempts: 5,
+        lastError,
+        payload: { ...(creation().payload as object), sendCheckpoint: onRecord } as never,
+        meta: { ...recorded, waitingReason: "awaiting-confirmation" },
+      }),
+      creation({ id: "failed-try", attempts: 1, lastError, meta: recorded }),
+      // It was lost, never landed, and may be sent again.
+      creation({
+        id: "reopened",
+        attempts: 1,
+        lastError,
+        meta: { ...recorded, waitingReason: "send-intent-expired" },
+      }),
+      // An earlier version queued these and kept no record of what it sent.
+      creation({ id: "earlier-failed-try", attempts: 1, lastError }),
+      creation({
+        id: "earlier-unanswered",
+        attempts: 1,
+        lastError,
+        meta: { waitingReason: "awaiting-confirmation" },
+      }),
+      // The text that version stored for a send that went out and was never answered.
+      creation({
+        id: "earlier-unread",
+        attempts: 1,
+        lastError: "transaction-confirmation-pending",
+      }),
+    ]);
+    const { result } = renderHookWithProviders(() => useCommitmentQueueState(VIEWER));
+    await waitFor(() => expect(result.current.pendingCreates).toHaveLength(6));
+    const row = (jobId: string) => {
+      const found = result.current.pendingCreates.find((entry) => entry.jobId === jobId);
+      return [
+        found?.hasRecordedSend,
+        found?.discardable,
+        found?.mayHaveUnrecordedSend,
+        found?.sendFailure,
+      ];
+    };
+
+    expect(row("unanswered")).toEqual([true, false, false, undefined]);
+    expect(row("failed-try")).toEqual([false, true, false, failure]);
+    expect(row("reopened")).toEqual([
+      false,
+      true,
+      false,
+      { messageId: "app.pool.queued.notSentNote" },
+    ]);
+    expect(row("earlier-failed-try")).toEqual([false, true, true, failure]);
+    expect(row("earlier-unanswered")).toEqual([false, true, true, undefined]);
+    expect(row("earlier-unread")).toEqual([false, true, true, undefined]);
+  });
+
   it("holds Discard back from an act whose send is on record, and says it is confirming", async () => {
     // The transaction may still land; dropping the job would lose its only
     // local record, so the row confirms it instead.
@@ -450,5 +547,35 @@ describe("useCommitmentQueueState", () => {
       result: { processed: 1, failed: 0, skipped: 0 },
     });
     await waitFor(() => expect(result.current.pendingActs.get("9")?.jobId).toBe("send-1"));
+  });
+
+  it("counts non-failed unsynced workLink jobs per commitment and requirement", async () => {
+    mocks.getJobs.mockResolvedValue([
+      creation({
+        id: "link-1",
+        kind: "workLink",
+        payload: { commitmentId: 9n, requirementIndex: 0, clientWorkId: "w-1" },
+      }),
+      creation({
+        id: "link-2",
+        kind: "workLink",
+        payload: { commitmentId: 9n, requirementIndex: 0, clientWorkId: "w-2" },
+      }),
+      creation({
+        id: "link-failed",
+        kind: "workLink",
+        payload: { commitmentId: 9n, requirementIndex: 0, clientWorkId: "w-3" },
+        attempts: 5,
+        lastError: "terminal",
+      }),
+      creation({
+        id: "link-other-req",
+        kind: "workLink",
+        payload: { commitmentId: 9n, requirementIndex: 1, clientWorkId: "w-4" },
+      }),
+    ]);
+    const { result } = renderHookWithProviders(() => useCommitmentQueueState(VIEWER));
+    await waitFor(() => expect(result.current.pendingWorkLinkCounts?.get("9:0")).toBe(2));
+    expect(result.current.pendingWorkLinkCounts?.get("9:1")).toBe(1);
   });
 });

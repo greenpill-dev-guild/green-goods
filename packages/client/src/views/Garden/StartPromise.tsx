@@ -5,9 +5,15 @@ import { formatCommitmentUnits } from "@green-goods/shared/i18n/commitmentUnits"
 import type { Action } from "@green-goods/shared/types/domain";
 import { parseActionUID } from "@green-goods/shared/utils/action/parsers";
 import { RiHammerLine, RiHandHeartFill, RiUploadCloud2Line } from "@remixicon/react";
+import type { ReactNode } from "react";
 import { type IntlShape, useIntl } from "react-intl";
+import {
+  gatherCopies,
+  orderHeldCopies,
+} from "@green-goods/shared/modules/commitment-pooling/display-groups";
 import { FormInfo } from "@/components/Cards/Form/FormInfo";
 import {
+  copyProgressText,
   type PromiseCardProps,
   presentState,
   promiseDueDetail,
@@ -23,11 +29,40 @@ type StartChoice = StartPromiseModel["choices"][number];
 /** A promise's actions show as rows up to this many, and as two-up tiles past it (decision 16). */
 const PROMISE_ACTION_ROWS = 3;
 
-/** A listed promise as its card reads it. */
+/**
+ * Whether a listed copy still needs work: its requirements, each counted up to what it asks, hold
+ * fewer works, linked or approved, than it asks for. Linked work waiting for review counts, so
+ * the next bucket goes to the next copy.
+ */
+const stillNeedsWork = (promise: StartPromiseModel) =>
+  !promise.progress ||
+  (promise.coveredWorks ?? promise.progress.approved) < promise.progress.required;
+
+/**
+ * The member's promises in the order Start lists them, with each copy of a request they hold
+ * several of told as one (DL-221): its copies stand together where the first of them stood, the
+ * soonest due first, and the soonest due that still needs work is the one to work on next. A
+ * choice still opens the copy the member taps, so nothing is chosen for them.
+ */
+type StartListing = { promise: StartPromiseModel; copy: { next: boolean } | null };
+
+export function listStartCopies(promises: readonly StartPromiseModel[]): StartListing[] {
+  return gatherCopies(promises, (promise) => promise.copyKey ?? null).flatMap(
+    ({ key, items }): StartListing[] => {
+      if (!key) return items.map((promise) => ({ promise, copy: null }));
+      const ordered = orderHeldCopies(items);
+      const next = ordered.find(stillNeedsWork) ?? null;
+      return ordered.map((promise) => ({ promise, copy: { next: promise === next } }));
+    }
+  );
+}
+
+/** A listed promise as its card reads it, and as one copy of a request when it is one. */
 export function startPromiseCard(
   intl: IntlShape,
   promise: StartPromiseModel,
-  titleOf: (actionUID: number) => string | null
+  titleOf: (actionUID: number) => string | null,
+  copy: { next: boolean } | null = null
 ): Omit<PromiseCardProps, "onOpen"> {
   const state = presentState(promise.state);
   const needs = promise.choices
@@ -46,6 +81,15 @@ export function startPromiseCard(
       : null,
     due: promiseDueDetail(intl, promise.dueDate),
     needs,
+    copy: copy
+      ? {
+          next: copy.next,
+          progress: copyProgressText(intl, {
+            ...promise,
+            countsWork: promise.progress !== null,
+          }),
+        }
+      : null,
   };
 }
 
@@ -56,12 +100,15 @@ export function StartPromise({
   selectedActionUID,
   onAddEvidence,
   onChoose,
+  gardenLine,
 }: {
   promise: StartPromiseModel;
   actions: Action[];
   selectedActionUID: number | null;
   onAddEvidence: () => void;
   onChoose: (choice: StartChoice) => void;
+  /** Where the work goes, under the promise's card (PRD-1522). */
+  gardenLine: ReactNode;
 }) {
   const intl = useIntl();
   const card = startPromiseCard(intl, promise, () => null);
@@ -73,7 +120,7 @@ export function StartPromise({
           total: card.progress.required,
         }
       )
-    : card.units;
+    : null;
   // The panel keeps one line (decision 30), so its due date leaves the year to the card.
   const due = promise.dueDate
     ? intl.formatMessage(
@@ -94,9 +141,10 @@ export function StartPromise({
       <FormInfo
         fit="line"
         title={promise.title}
-        info={[progress, due].filter(Boolean).join(" · ")}
+        info={[card.units, progress, due].filter(Boolean).join(" · ")}
         Icon={RiHandHeartFill}
       />
+      {gardenLine}
       {promise.takesEvidence ? (
         <ItemRow
           data-component="AddEvidence"

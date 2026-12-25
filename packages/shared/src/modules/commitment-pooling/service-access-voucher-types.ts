@@ -119,6 +119,11 @@ export interface ServiceVoucherSetup {
     evidence: "onchain" | "indexed" | "local-rehearsal";
     result: VoucherSetupResult;
     issuerReturnCeiling: bigint | null;
+    /**
+     * Whether the issuer authorized a return at all (`RedemptionReturnAuthorized`), even at zero,
+     * where nothing comes back. A ceiling above zero implies it; null or absent while unread.
+     */
+    issuerReturnAuthorized?: boolean | null;
     pendingAction: "deposit" | "abort-refund" | "unknown" | null;
     holderAbortRequested: boolean;
     allowance: bigint | null;
@@ -126,6 +131,12 @@ export interface ServiceVoucherSetup {
     finalAllocation: VoucherFinalAllocationRecord | null;
   };
   acknowledgments: { setup: VoucherAcknowledgment; final: VoucherAcknowledgment };
+  /**
+   * The holder's voucher allowance to the escrow and balance on Gnosis, read even before the escrow
+   * has the authorization: the escrow takes the deposit from this capped allowance when the booking
+   * arrives (PRD-1599). Absent where no chain read ran.
+   */
+  holderFunds?: { allowance: bigint; balance: bigint } | null;
   fees: {
     authorization: bigint | null;
     decision: bigint | null;

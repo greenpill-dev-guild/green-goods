@@ -6,40 +6,53 @@ import type {
   PoolConsoleController,
   VoucherConsoleView,
 } from "@green-goods/shared/hooks/admin-ui/pool/controller.types";
-import type { IssuerSafeThreshold } from "@green-goods/shared/modules/commitment-pooling/pool-console";
+import { useMediaQuery } from "@green-goods/shared/hooks/ui/useMediaQuery";
+import type {
+  IssuerSafeThreshold,
+  VoucherBooking,
+} from "@green-goods/shared/modules/commitment-pooling/pool-console";
 import type { CommitmentReadModel } from "@green-goods/shared/modules/commitment-pooling/types-core";
 import { RiCalendarCloseLine, RiFilterOffLine, RiSeedlingLine } from "@remixicon/react";
 import { useMemo, useState } from "react";
 import { useIntl } from "react-intl";
-import { AdminCard, AdminCardTitle } from "@/components/AdminCard";
+import { AdminCard, AdminCardBody, AdminCardHeader, AdminCardTitle } from "@/components/AdminCard";
 import { AdminFilterChip } from "@/components/AdminFilterChip";
 import { AdminSearchToolbar } from "@/components/AdminSearchToolbar";
+import { PersonName } from "@/components/PersonName";
 import { CommitmentExpireDialog } from "./CommitmentExpireDialog";
 import { PoolGroupRow } from "./PoolGroupRow";
-import { GardenPoolTarget, type PoolWriteTarget } from "./PoolTarget";
+import { GardenPoolTarget } from "./PoolTarget";
 import { PoolQueuedRows, isPastDeadline } from "./PoolQueuedRows";
-import { type VoucherBookingAct, VoucherBookingDialogs } from "./VoucherBookingDialogs";
+import { VoucherProposeReturnDialog } from "./VoucherProposeReturnDialog";
 import { VoucherRowAct } from "./VoucherRowAct";
 import {
+  buildCommitmentDueDetail,
+  buildCommitmentScopeChips,
+  commitmentRewardDisplay,
+  formatCommitmentProgressNote,
   type PoolCommitmentFocus,
   type PoolCommitmentGroup,
   type PoolCommitmentScope,
+  selectCommitmentsEmptyCopy,
+  selectKeptThisSeasonRows,
   selectPoolCommitmentRows,
   withVoucherRecovery,
 } from "./poolCommitmentRows";
 import { commitmentStateChip } from "./poolPresentation";
-import { rowDueDetail } from "./poolTime";
-import { voucherBookingAct, voucherOfferRow } from "./voucherPresentation";
+import { promiseRowDueDetail } from "./poolTime";
+import { voucherBookingOptionalAct } from "./voucherBookingActs";
+import { voucherOfferRow } from "./voucherPresentation";
+import { isVoucherOffer, voucherOfferTakes } from "./voucherQueue";
 
 export type { PoolCommitmentFocus, PoolCommitmentScope } from "./poolCommitmentRows";
 
+const PHONE_INITIAL_ROWS = 10;
+
 export interface PoolCommitmentsCardProps {
   console: PoolConsoleController;
-  /** The voucher bookings under way on the pool's offers, and the issuer's acts on them. */
+  /** The voucher bookings on the pool's offers, read for how their rows say where each stands. */
   vouchers: VoucherConsoleView;
-  /** The pool a visit report is recorded in, named in its dialog. */
-  target: PoolWriteTarget;
-  /** The issuer Safe's signature rule, read from the Safe, for a proposed return's dialog. */
+  /** The issuer Safe's signature rule, read from the Safe, for an optional return's dialog. */
   safe?: IssuerSafeThreshold;
   scope: PoolCommitmentScope;
   onScopeChange: (scope: PoolCommitmentScope) => void;
@@ -50,26 +63,20 @@ export interface PoolCommitmentsCardProps {
   onOpenGroup: (group: PoolCommitmentGroup) => void;
   onSeed: () => void;
   canSeed: boolean;
+  /** Open bulk promise cancellation when 2+ cancelable promises exist. */
+  onCancelMany?: () => void;
   /** Workspace tone for the expire confirmation this card can open. */
   tone?: "garden" | "community";
 }
 
 /**
- * Offers and Asks, the card's title since DL-077.
- * One commitments card for the whole pool (uiux-spec §6.2 section 3, 2026-07-18
- * addendum): search, the Open · Confirmed · Past chips, a Past due chip for
- * the live rows the chain would let anyone expire, a Needs recovery chip for
- * those and the disputed ones, and rows that open in the left inspector. The row information contract: kind · lifecycle · at most one
- * attention chip; meta = who · how much · when. Creations still queued on this
- * device render above the indexed rows so a seeded commitment shows up before
- * the indexer has it. Copies made together are one group row (PRD-1022 D3),
- * and a group's copies still queued fold into it as "didn't send" with Finish
- * Creating, rather than as queued rows of their own.
+ * Offers and Requests (Garden-Promises.dc.html, DL-196, DL-217, DL-220):
+ * scroll-inside list card with pinned title, scope chips, and search.
+ * On phones, lists show 10 rows then Show More.
  */
 export function PoolCommitmentsCard({
   console: pool,
   vouchers,
-  target,
   safe,
   scope,
   onScopeChange,
@@ -79,10 +86,12 @@ export function PoolCommitmentsCard({
   onOpenGroup,
   onSeed,
   canSeed,
+  onCancelMany,
   tone,
 }: PoolCommitmentsCardProps) {
   const intl = useIntl();
-  const { formatMessage } = intl;
+  const { formatMessage, locale } = intl;
+  const isPhone = useMediaQuery("(max-width: 639px)");
   const now = Date.now();
   const { titles, isOnline, isActing, acts } = pool;
   const model = withVoucherRecovery(pool.model, pool.commitments, vouchers);
@@ -91,14 +100,11 @@ export function PoolCommitmentsCard({
     defaultMessage: "Expire Now…",
   });
   const [search, setSearch] = useState("");
+  const [expandedKey, setExpandedKey] = useState<string | null>(null);
   const [expireTarget, setExpireTarget] = useState<CommitmentReadModel | null>(null);
-  const [bookingAct, setBookingAct] = useState<VoucherBookingAct>(null);
-  // The open act follows its booking as the read has it now (another Safe owner can raise the
-  // return ceiling meanwhile), and closes once the booking leaves the read.
-  const openBooking = bookingAct && vouchers.bookingFor(bookingAct.booking.commitmentId);
-  if (bookingAct && !openBooking) setBookingAct(null);
-  const openAct: VoucherBookingAct =
-    bookingAct && openBooking ? { kind: bookingAct.kind, booking: openBooking } : null;
+  const [proposing, setProposing] = useState<VoucherBooking | null>(null);
+  const proposingNow = proposing ? vouchers.bookingFor(proposing.commitmentId) : undefined;
+  if (proposing && !proposingNow) setProposing(null);
 
   const dueIds = useMemo(() => new Set(model.dueLive.map((row) => row.id)), [model.dueLive]);
 
@@ -109,10 +115,16 @@ export function PoolCommitmentsCard({
       { id: commitment.commitmentId.toString() }
     );
 
-  const titleFor = (commitmentId: bigint) => {
+  const titleById = (commitmentId: bigint) => {
     const commitment = pool.commitments.find((row) => row.commitmentId === commitmentId);
     return commitment ? titleOf(commitment) : "";
   };
+
+  const seasonCycleId = model.season?.cycleId ?? null;
+  const keptThisSeasonCount = selectKeptThisSeasonRows(
+    model.groups.confirmed,
+    seasonCycleId
+  ).length;
 
   const rows = selectPoolCommitmentRows({
     model,
@@ -120,292 +132,345 @@ export function PoolCommitmentsCard({
     metadataByCID: titles,
     scope,
     focus,
+    seasonCycleId,
     search,
     titleOf,
-    // A copy whose booking waits on the steward's act keeps its own row, act and all.
-    standsAlone: (row) => {
-      const booking = vouchers.bookingFor(row.commitmentId);
-      return booking !== undefined && voucherBookingAct(booking) !== null;
-    },
   });
-  // A group's queued copies are counted on its row, so they leave the queued
-  // list, while it can still finish them. Past its deadline they stay listed on
-  // their own, where Discard clears them.
+
   const shownGroups = new Set(
-    rows.flatMap((entry) =>
-      entry.kind === "group" && !isPastDeadline(entry.children[0]?.dueDate, now)
-        ? [entry.displayGroupId]
-        : []
+    rows.flatMap((e) =>
+      e.kind === "group" && !isPastDeadline(e.children[0]?.dueDate, now) ? [e.displayGroupId] : []
     )
   );
   const foldedJobs = new Set(
-    [...pool.queuedGroupCopies]
-      .filter(([groupId]) => shownGroups.has(groupId))
-      .flatMap(([, jobIds]) => jobIds)
+    [...pool.queuedGroupCopies].filter(([id]) => shownGroups.has(id)).flatMap(([, ids]) => ids)
   );
-  const pendingCreates = pool.pendingCreates.filter((row) => !foldedJobs.has(row.jobId));
+  const pendingCreates = pool.queuedCreationRows.filter((row) => !foldedJobs.has(row.jobId));
 
   const actDisabled = !isOnline || isActing;
   const total = model.groups.open.length + model.groups.confirmed.length + model.groups.past.length;
+  const currentKey = `${scope}:${focus ?? ""}:${search}`;
+  const showAllPhone = expandedKey === currentKey;
+  const visibleRows =
+    isPhone && !showAllPhone && rows.length > PHONE_INITIAL_ROWS
+      ? rows.slice(0, PHONE_INITIAL_ROWS)
+      : rows;
+  const visibleCount =
+    rows.length + (scope === "open" && focus === null ? pendingCreates.length : 0);
+
+  const emptyCopy = selectCommitmentsEmptyCopy(scope, focus, search, formatMessage);
+  const scopeChips = buildCommitmentScopeChips({
+    openCount: model.groups.open.length,
+    pastDueCount: model.dueLive.length,
+    recoveryCount: model.needsRecovery.length,
+    keptThisSeasonCount,
+    scope,
+    focus,
+    formatMessage,
+    onScopeChange,
+    onFocusChange,
+  });
 
   return (
     <>
-      <AdminCard
-        variant="elevated"
-        data-component="PoolCommitmentsCard"
-        data-testid="pool-commitments"
-        id="pool-commitments"
-        className="space-y-3"
-      >
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <AdminCardTitle>
-            {formatMessage({
-              id: "hub.garden.pool.promises.title",
-              defaultMessage: "Offers and Asks",
-            })}
-          </AdminCardTitle>
-          <Button
-            type="button"
-            emphasis="secondary"
-            size="compact"
-            leadingIcon={<RiSeedlingLine className="h-4 w-4" aria-hidden="true" />}
-            onClick={onSeed}
-            disabled={!canSeed}
-          >
-            {formatMessage({
-              id: "hub.garden.pool.act.seedPromises",
-              defaultMessage: "Seed Promises",
-            })}
-          </Button>
-        </div>
-
-        <AdminSearchToolbar
-          search={search}
-          onSearchChange={setSearch}
-          placeholder={formatMessage({
-            id: "hub.garden.pool.promises.search",
-            defaultMessage: "Search promises",
-          })}
+      <div className="relative min-w-0 lg:min-h-[416px] lg:flex-1">
+        <AdminCard
+          variant="elevated"
+          density="none"
+          scrollable
+          data-component="PoolCommitmentsCard"
+          data-testid="pool-commitments"
+          id="pool-commitments"
+          className="min-h-0 lg:absolute lg:inset-0"
         >
-          <div
-            className="flex flex-wrap items-center gap-1.5"
-            role="group"
-            aria-label={formatMessage({
-              id: "hub.garden.pool.commitments.scope",
-              defaultMessage: "Promise scope",
-            })}
-          >
-            <AdminFilterChip
-              label={formatMessage({
-                id: "hub.garden.pool.commitments.open",
-                defaultMessage: "Open",
-              })}
-              selected={scope === "open" && focus === null}
-              onToggle={() => {
-                onFocusChange(null);
-                onScopeChange("open");
-              }}
-            />
-            <AdminFilterChip
-              label={formatMessage({
-                id: "hub.garden.pool.commitments.confirmed",
-                defaultMessage: "Confirmed",
-              })}
-              selected={scope === "confirmed" && focus === null}
-              onToggle={() => {
-                onFocusChange(null);
-                onScopeChange("confirmed");
-              }}
-            />
-            <AdminFilterChip
-              label={formatMessage({
-                id: "hub.garden.pool.commitments.past",
-                defaultMessage: "Past",
-              })}
-              selected={scope === "past" && focus === null}
-              onToggle={() => {
-                onFocusChange(null);
-                onScopeChange("past");
-              }}
-            />
-            {model.dueLive.length > 0 ? (
-              <AdminFilterChip
-                label={formatMessage(
+          <AdminCardHeader className="flex-col items-start gap-3 sm:px-6 sm:pt-5 sm:pb-4">
+            <div className="flex w-full flex-wrap items-center gap-x-3 gap-y-2">
+              <AdminCardTitle as="h2">
+                {formatMessage({
+                  id: "hub.garden.pool.promises.title",
+                  defaultMessage: "Offers and Requests",
+                })}
+              </AdminCardTitle>
+              <span className="mr-auto type-meta text-text-sub">
+                {formatMessage(
                   {
-                    id: "hub.garden.pool.commitments.pastDue",
-                    defaultMessage: "Past due ({count})",
+                    id: "hub.garden.pool.promises.count",
+                    defaultMessage: "{count, plural, =0 {None} one {# promise} other {# promises}}",
                   },
-                  { count: model.dueLive.length }
+                  { count: visibleCount }
                 )}
-                selected={focus === "pastDue"}
-                onToggle={() => onFocusChange(focus === "pastDue" ? null : "pastDue")}
-              />
-            ) : null}
-            {model.needsRecovery.length > 0 ? (
-              <AdminFilterChip
-                label={formatMessage(
-                  {
-                    id: "hub.garden.pool.commitments.needsRecovery",
-                    defaultMessage: "Needs recovery ({count})",
-                  },
-                  { count: model.needsRecovery.length }
-                )}
-                selected={focus === "recovery"}
-                onToggle={() => onFocusChange(focus === "recovery" ? null : "recovery")}
-              />
-            ) : null}
-          </div>
-        </AdminSearchToolbar>
-
-        {pendingCreates.length > 0 && scope === "open" && focus === null ? (
-          <PoolQueuedRows console={pool} rows={pendingCreates} now={now} />
-        ) : null}
-
-        {total === 0 && pendingCreates.length === 0 ? (
-          <EmptyState
-            icon={<RiSeedlingLine />}
-            title={formatMessage({
-              id: "hub.garden.pool.commitments.emptyTitle",
-              defaultMessage: "No promises yet",
-            })}
-            description={formatMessage({
-              id: "hub.garden.pool.commitments.emptyBody",
-              defaultMessage:
-                "Offers and asks between neighbors show up here. Seed the first one to begin.",
-            })}
-          />
-        ) : rows.length === 0 ? (
-          <EmptyState
-            icon={<RiFilterOffLine />}
-            title={
-              search.trim()
-                ? formatMessage({
-                    id: "hub.garden.pool.commitments.noMatch",
-                    defaultMessage: "Nothing matches that search.",
-                  })
-                : formatMessage({
-                    id: "hub.garden.pool.commitments.noneInScope",
-                    defaultMessage: "Nothing here right now.",
-                  })
-            }
-          />
-        ) : (
-          <ul className="@container flex flex-col gap-(--gg-list-gap)">
-            {rows.map((entry) => {
-              if (entry.kind === "group") {
-                return (
-                  <li key={entry.key} data-testid={`pool-group-${entry.displayGroupId}`}>
-                    <PoolGroupRow
-                      group={entry}
-                      title={titleOf(entry.children[0] as CommitmentReadModel)}
-                      unsent={
-                        shownGroups.has(entry.displayGroupId)
-                          ? (pool.queuedGroupCopies.get(entry.displayGroupId)?.length ?? 0)
-                          : 0
-                      }
-                      finishing={pool.finishingGroupId === entry.displayGroupId}
-                      finishDisabled={!isOnline || pool.finishingGroupId !== null}
-                      onOpen={() => onOpenGroup(entry)}
-                      onFinish={() => void acts.finishCreating(entry.displayGroupId)}
-                    />
-                  </li>
-                );
-              }
-              const commitment = entry.record;
-              const chip = commitmentStateChip(commitment, formatMessage);
-              const voucher = voucherOfferRow(commitment.commitmentId, vouchers, intl, now);
-              // A return that didn't go through owes the holder vouchers: its retry keeps the
-              // row past the due date, where expiring would fix nothing.
-              const isDue = dueIds.has(commitment.id) && voucher?.act !== "retry";
-              return (
-                <li
-                  key={commitment.id}
-                  data-testid={`pool-commitment-${commitment.commitmentId.toString()}`}
+              </span>
+              {onCancelMany ? (
+                <Button
+                  type="button"
+                  emphasis="tertiary"
+                  size="sm"
+                  onClick={onCancelMany}
+                  disabled={!isOnline || isActing}
                 >
-                  <CommitmentRow
-                    direction={commitment.direction}
-                    title={titleOf(commitment)}
-                    // Past due replaces the state: it is what the steward can act on. A
-                    // booking that needs someone says so in the state's place too.
-                    status={
-                      isDue
-                        ? {
-                            label: formatMessage({
-                              id: "hub.garden.pool.row.pastDue",
-                              defaultMessage: "Past due",
-                            }),
-                            tone: "error",
-                          }
-                        : (voucher?.status ?? { label: chip.label, tone: chip.variant })
-                    }
-                    note={voucher?.note}
-                    due={rowDueDetail(intl, commitment.dueDate, now)}
-                    party={{ commitment }}
-                    onOpen={() => onOpenCommitment(commitment)}
-                    action={
-                      isDue ? (
-                        // Outlined: the red is for the dialog's confirm, which names the blast radius first.
-                        // Below 480px of row it is its icon, so the title, pill and date keep their room.
-                        <>
-                          <IconButton
-                            emphasis="secondary"
-                            size="sm"
-                            className="@[480px]:hidden"
-                            aria-label={expireLabel}
-                            title={expireLabel}
-                            onClick={() => setExpireTarget(commitment)}
-                            disabled={actDisabled}
-                            icon={<RiCalendarCloseLine aria-hidden="true" />}
+                  {formatMessage({
+                    id: "hub.garden.pool.cancelMany.action",
+                    defaultMessage: "Cancel Promises…",
+                  })}
+                </Button>
+              ) : null}
+              <Button
+                type="button"
+                emphasis="secondary"
+                size="sm"
+                leadingIcon={<RiSeedlingLine className="h-4 w-4" aria-hidden="true" />}
+                onClick={onSeed}
+                disabled={!canSeed}
+              >
+                {formatMessage({
+                  id: "hub.garden.pool.act.seedPromises",
+                  defaultMessage: "Seed Promises",
+                })}
+              </Button>
+            </div>
+
+            <div className="w-full">
+              <AdminSearchToolbar
+                search={search}
+                onSearchChange={setSearch}
+                placeholder={formatMessage({
+                  id: "hub.garden.pool.promises.search",
+                  defaultMessage: "Search promises",
+                })}
+              >
+                <div
+                  className="flex flex-wrap items-center gap-1.5"
+                  role="group"
+                  aria-label={formatMessage({
+                    id: "hub.garden.pool.commitments.scope",
+                    defaultMessage: "Promise scope",
+                  })}
+                >
+                  {scopeChips.map((chip) => (
+                    <AdminFilterChip
+                      key={chip.key}
+                      label={chip.label}
+                      selected={chip.selected}
+                      onToggle={chip.onToggle}
+                    />
+                  ))}
+                </div>
+              </AdminSearchToolbar>
+            </div>
+          </AdminCardHeader>
+
+          <AdminCardBody scrollable className="space-y-3">
+            {pendingCreates.length > 0 && scope === "open" && focus === null ? (
+              <PoolQueuedRows console={pool} rows={pendingCreates} now={now} />
+            ) : null}
+
+            {total === 0 && pendingCreates.length === 0 ? (
+              <EmptyState
+                icon={<RiSeedlingLine />}
+                title={formatMessage({
+                  id: "hub.garden.pool.commitments.emptyTitle",
+                  defaultMessage: "No promises yet",
+                })}
+                description={formatMessage({
+                  id: "hub.garden.pool.commitments.emptyBody",
+                  defaultMessage:
+                    "Offers and requests between neighbors show up here. Seed the first one to begin.",
+                })}
+              />
+            ) : rows.length === 0 ? (
+              <EmptyState
+                icon={<RiFilterOffLine />}
+                title={emptyCopy.title}
+                description={emptyCopy.description}
+              />
+            ) : (
+              <>
+                <ul className="@container flex flex-col gap-(--gg-list-gap)">
+                  {visibleRows.map((entry) => {
+                    if (entry.kind === "group") {
+                      const ids = entry.children.map((child) => child.commitmentId);
+                      return (
+                        <li key={entry.key} data-testid={`pool-group-${entry.displayGroupId}`}>
+                          <PoolGroupRow
+                            group={entry}
+                            voucher={
+                              isVoucherOffer(ids, vouchers)
+                                ? { takes: voucherOfferTakes(ids, vouchers, formatMessage) }
+                                : null
+                            }
+                            title={titleOf(entry.children[0] as CommitmentReadModel)}
+                            unsent={
+                              shownGroups.has(entry.displayGroupId)
+                                ? (pool.queuedGroupCopies.get(entry.displayGroupId)?.length ?? 0)
+                                : 0
+                            }
+                            finishing={pool.finishingGroupId === entry.displayGroupId}
+                            finishDisabled={!isOnline || pool.finishingGroupId !== null}
+                            onOpen={() => onOpenGroup(entry)}
+                            onFinish={() => void acts.finishCreating(entry.displayGroupId)}
                           />
-                          <Button
-                            type="button"
-                            emphasis="secondary"
-                            size="compact"
-                            className="hidden @[480px]:inline-flex"
-                            onClick={() => setExpireTarget(commitment)}
-                            disabled={actDisabled}
-                          >
-                            {expireLabel}
-                          </Button>
-                        </>
-                      ) : voucher?.booking && voucher.act ? (
-                        <VoucherRowAct
-                          booking={voucher.booking}
-                          act={voucher.act}
-                          disabled={actDisabled}
-                          onOpen={(kind) => setBookingAct({ kind, booking: voucher.booking! })}
-                          onRetry={vouchers.acts.retryTransfer}
-                        />
-                      ) : undefined
+                        </li>
+                      );
                     }
-                  />
-                </li>
-              );
-            })}
-          </ul>
-        )}
+                    const commitment = entry.record;
+                    const chip = commitmentStateChip(commitment, formatMessage);
+                    const voucher = voucherOfferRow(commitment.commitmentId, vouchers, intl, now);
+                    const isDue = dueIds.has(commitment.id) && voucher?.act !== "retry";
+                    const optional =
+                      !isDue && voucher?.booking
+                        ? voucherBookingOptionalAct(voucher.booking)
+                        : null;
+                    const slotTaken = isDue || optional !== null;
+                    const takes = voucher
+                      ? voucherOfferTakes([commitment.commitmentId], vouchers, formatMessage)
+                      : null;
+                    const reward = !takes
+                      ? commitmentRewardDisplay(commitment, locale, formatMessage)
+                      : null;
+                    const due = buildCommitmentDueDetail({
+                      dueDetail: promiseRowDueDetail(intl, commitment.dueDate, now),
+                      isPhone,
+                      slotTaken,
+                      reward,
+                      formatMessage,
+                    });
 
-        {focus === "pastDue" && rows.length > 0 ? (
-          <p className="type-meta text-text-soft">
-            {formatMessage({
-              id: "hub.garden.pool.commitments.dueNote",
-              defaultMessage:
-                "Past due alone changes nothing. A row stays live until its expiry goes through; a failed expiry keeps it live.",
-            })}
-          </p>
-        ) : null}
-      </AdminCard>
+                    const row = (holderName: string | null) => {
+                      const rowNote =
+                        voucher?.note ?? formatCommitmentProgressNote(commitment, formatMessage);
+                      const rowAmount = !slotTaken
+                        ? voucher?.booking && holderName
+                          ? {
+                              value: holderName,
+                              truncate: true,
+                              caption: formatMessage({
+                                id: "hub.garden.pool.voucher.row.holder",
+                                defaultMessage: "booked",
+                              }),
+                            }
+                          : !isPhone && reward
+                            ? { value: reward.amount, caption: reward.note }
+                            : undefined
+                        : undefined;
+                      return (
+                        <CommitmentRow
+                          detailLayout="hub"
+                          direction={commitment.direction}
+                          title={titleOf(commitment)}
+                          status={
+                            isDue
+                              ? {
+                                  label: formatMessage({
+                                    id: "hub.garden.pool.row.pastDue",
+                                    defaultMessage: "Past due",
+                                  }),
+                                  tone: "error",
+                                }
+                              : (voucher?.status ?? { label: chip.label, tone: chip.variant })
+                          }
+                          note={takes ? undefined : rowNote}
+                          service={
+                            takes && voucher
+                              ? {
+                                  takes,
+                                  booking: slotTaken && holderName ? holderName : voucher.note,
+                                  promisedBy: "",
+                                }
+                              : undefined
+                          }
+                          amount={rowAmount}
+                          due={due}
+                          party={takes ? undefined : { commitment }}
+                          onOpen={() => onOpenCommitment(commitment)}
+                          action={
+                            isDue ? (
+                              <>
+                                <IconButton
+                                  emphasis="secondary"
+                                  size={isPhone ? "lg" : "sm"}
+                                  className="@[480px]:hidden"
+                                  aria-label={expireLabel}
+                                  title={expireLabel}
+                                  onClick={() => setExpireTarget(commitment)}
+                                  disabled={actDisabled}
+                                  icon={<RiCalendarCloseLine aria-hidden="true" />}
+                                />
+                                <Button
+                                  type="button"
+                                  emphasis="secondary"
+                                  size="compact"
+                                  className="hidden @[480px]:inline-flex"
+                                  onClick={() => setExpireTarget(commitment)}
+                                  disabled={actDisabled}
+                                >
+                                  {expireLabel}
+                                </Button>
+                              </>
+                            ) : optional && voucher?.booking ? (
+                              <VoucherRowAct
+                                variant="row"
+                                booking={voucher.booking}
+                                act={optional}
+                                disabled={actDisabled}
+                                onOpen={() => setProposing(voucher.booking)}
+                                onRetry={vouchers.acts.retryTransfer}
+                              />
+                            ) : undefined
+                          }
+                        />
+                      );
+                    };
+                    const holderAddress = voucher?.booking?.holder;
+                    return (
+                      <li
+                        key={commitment.id}
+                        data-testid={`pool-commitment-${commitment.commitmentId.toString()}`}
+                      >
+                        {holderAddress ? (
+                          <PersonName address={holderAddress}>{(name) => row(name)}</PersonName>
+                        ) : (
+                          row(null)
+                        )}
+                      </li>
+                    );
+                  })}
+                </ul>
+                {isPhone && !showAllPhone && rows.length > PHONE_INITIAL_ROWS ? (
+                  <div className="flex justify-center pt-1">
+                    <Button
+                      type="button"
+                      emphasis="secondary"
+                      size="sm"
+                      onClick={() => setExpandedKey(currentKey)}
+                    >
+                      {formatMessage({ id: "app.common.showMore", defaultMessage: "Show More" })}
+                    </Button>
+                  </div>
+                ) : null}
+              </>
+            )}
 
-      <VoucherBookingDialogs
-        open={openAct}
-        title={openAct ? titleFor(openAct.booking.commitmentId) : ""}
-        vouchers={vouchers}
+            {focus === "pastDue" && rows.length > 0 ? (
+              <p className="type-meta text-text-soft">
+                {formatMessage({
+                  id: "hub.garden.pool.commitments.dueNote",
+                  defaultMessage:
+                    "Past due alone changes nothing. A row stays live until its expiry goes through; a failed expiry keeps it live.",
+                })}
+              </p>
+            ) : null}
+          </AdminCardBody>
+        </AdminCard>
+      </div>
+
+      <VoucherProposeReturnDialog
+        booking={proposingNow ?? null}
+        title={proposingNow ? titleById(proposingNow.commitmentId) : ""}
         safe={safe}
-        target={target}
-        nowMs={now}
         disabled={actDisabled}
         tone={tone}
-        onClose={() => setBookingAct(null)}
+        onClose={() => setProposing(null)}
+        onPropose={vouchers.acts.proposeReturn}
       />
 
       <CommitmentExpireDialog

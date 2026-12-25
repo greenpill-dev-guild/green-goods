@@ -15,6 +15,10 @@ import type React from "react";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { renderWithProviders, screen, userEvent } from "../test-utils";
+vi.mock("@green-goods/shared/hooks/auth/useWalletModalOpen", () => ({
+  useWalletModalOpen: () => false,
+}));
+
 vi.mock("@/components/Layout/StewardAccessRequest", () => ({
   StewardAccessRequestContainer: () => <button type="button">Request Steward Access</button>,
 }));
@@ -90,7 +94,6 @@ vi.mock("@green-goods/shared/hooks/admin-ui/auth/useAdminLoginController", () =>
   useAdminLoginController: () => ({
     mode: "entry",
     changeMode: vi.fn(),
-    createAccountByName: vi.fn(),
     username: "",
     setUsername: vi.fn(),
     error: null,
@@ -98,13 +101,21 @@ vi.mock("@green-goods/shared/hooks/admin-ui/auth/useAdminLoginController", () =>
     canSignInByName: false,
     hasStoredCredential: false,
     storedUsername: null,
-    signInByName: vi.fn(),
+    continueByName: vi.fn(),
     signInWithStoredPasskey: vi.fn(),
+    // Email sign-in off: the entry keeps a wallet second.
+    codeSignIn: { enabled: false },
+    walletReleaseStalled: false,
   }),
 }));
 
 vi.mock("@green-goods/shared/hooks/auth/useAuth", () => ({
   useAuth: () => mockAuthState.current,
+}));
+
+vi.mock("@green-goods/shared/providers/Auth", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@green-goods/shared/providers/Auth")>()),
+  useAuthState: () => mockAuthState.current,
 }));
 
 vi.mock("@green-goods/shared/hooks/garden/useEligibleAdminGardens", () => ({
@@ -204,7 +215,9 @@ describe("IndexRoute", () => {
     );
 
     expect(screen.getByRole("button", { name: /connect wallet/i })).toBeInTheDocument();
-    expect(screen.getByTestId("top-context-bar")).toBeInTheDocument();
+    // The signed-out Hub is the boot screen's connect surface, with no top bar (PRD-1491).
+    expect(screen.getByRole("heading", { name: "Connect to continue" })).toBeInTheDocument();
+    expect(screen.queryByTestId("top-context-bar")).toBeNull();
   });
 
   it("redirects to /review when authenticated with at least one eligible garden", () => {

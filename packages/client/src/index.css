@@ -56,6 +56,50 @@ html {
      exactly as long as it holds the scroll lock. */
   overscroll-behavior-x: none;
 }
+
+/* The website's ground past either end of the page. A pull beyond the top or
+   the foot shows the root's background, which is the white canvas: a white
+   band over the hero photograph and another under the footer. The root takes
+   the walnut behind the hero while the page is in its upper half and the
+   footer's own ground in its lower half, so each end pulls into its own
+   colour. The change happens mid-page, where the root is never seen. The pull
+   itself stays at the browser default (above), so pull-to-refresh still works.
+   A browser without scroll-driven animations keeps the canvas, and so does a
+   page with no hero or footer (the reporting pages). */
+@keyframes website-overscroll-ground {
+  0%,
+  49.99% {
+    background-color: var(--website-ground-top);
+  }
+  50%,
+  100% {
+    background-color: var(--website-ground-bottom);
+  }
+}
+
+html:has([data-site="website"]) {
+  --website-ground-top: rgb(var(--bg-canvas));
+  --website-ground-bottom: rgb(var(--bg-canvas));
+}
+
+html:has([data-site="website"] [data-editorial-hero]) {
+  --website-ground-top: rgb(var(--editorial-deep-rgb));
+}
+
+html:has([data-site="website"] footer[data-footer-variant="default"]) {
+  --website-ground-bottom: rgb(var(--bg-weak-50));
+}
+
+html:has([data-site="website"] footer[data-footer-variant="soil"]) {
+  --website-ground-bottom: rgb(var(--editorial-deep-rgb));
+}
+
+@supports ((animation-timeline: scroll()) and (animation-range: 0% 100%)) {
+  html:has([data-site="website"]) {
+    animation: website-overscroll-ground linear both;
+    animation-timeline: scroll(root block);
+  }
+}
 /* iOS 26 lays out an installed app with the see-through status bar (installs
    added before the solid bar) a status bar short of the screen while the page
    is shorter than the screen (WebKit 301108), and its bars float above a blank

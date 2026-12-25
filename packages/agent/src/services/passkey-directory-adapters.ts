@@ -121,13 +121,12 @@ export function createSqlitePasskeyDirectoryStore(): PasskeyDirectoryStore {
   };
 }
 
-export function createSqlitePasskeyDisplayNames(chain: Chain, rpcUrl: string) {
+export function createPasskeyAddressDeriver(chain: Chain, rpcUrl: string) {
   const client = createPublicClient({
     chain,
     transport: http(rpcUrl, { batch: true, retryCount: 0, timeout: 5_000 }),
   });
-  const store = db.getDB().passkeyDirectory();
-  const deriveAddress = async (record: PasskeyAddressRecord) => {
+  return async (record: Omit<PasskeyAddressRecord, "rowId">) => {
     if (!supportsPasskeyAccountProfile(record.accountProfile, chain.id)) return null;
     const account = await createPasskeyKernelAccount({
       client,
@@ -146,9 +145,16 @@ export function createSqlitePasskeyDisplayNames(chain: Chain, rpcUrl: string) {
     if (account.address === zeroAddress) throw new Error("Passkey account address unavailable");
     return account.address;
   };
+}
+
+export function createSqlitePasskeyDisplayNames(chain: Chain, rpcUrl: string) {
+  const store = db.getDB().passkeyDirectory();
   // Only directory records are verified. Old hosted lookup cache entries cannot establish ownership.
   return {
     chainId: chain.id,
-    lookup: createPasskeyDisplayNames(store.readAddressRecords, deriveAddress),
+    lookup: createPasskeyDisplayNames(
+      store.readAddressRecords,
+      createPasskeyAddressDeriver(chain, rpcUrl)
+    ),
   };
 }

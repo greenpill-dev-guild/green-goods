@@ -52,6 +52,7 @@ let pinataJwt: string | null = null;
 let pinataGatewayUrl: string | null = null;
 let pinataUploadsApiBaseUrl = DEFAULT_PINATA_UPLOADS_API_BASE_URL;
 let pinataUploadSignUrl: string | null = null;
+let commitmentMetadataBackupUrl: string | null = null;
 
 let ipfsInitializationStatus: IpfsInitStatus = "not_started";
 let ipfsInitializationError: string | null = null;
@@ -92,6 +93,10 @@ export function getPinataUploadsApiBaseUrl(): string {
 
 export function getPinataUploadSignUrl(): string | null {
   return pinataUploadSignUrl;
+}
+
+export function getCommitmentMetadataBackupUrl(): string | null {
+  return commitmentMetadataBackupUrl;
 }
 
 export function getIpfsInitializationStatus(): IpfsInitStatus {
@@ -147,6 +152,9 @@ function configurePinata(
   pinataUploadSignUrl =
     normalizeOptionalUrl(config.uploadSignUrl) ??
     (normalizedApiBaseUrl ? joinUrl(normalizedApiBaseUrl, PUBLIC_AGENT_ROUTES.uploadSign) : null);
+  commitmentMetadataBackupUrl = normalizedApiBaseUrl
+    ? joinUrl(normalizedApiBaseUrl, PUBLIC_AGENT_ROUTES.commitmentMetadataBackup)
+    : null;
 }
 
 // ============================================================================

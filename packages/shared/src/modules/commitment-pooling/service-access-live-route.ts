@@ -17,6 +17,7 @@ import type { Address } from "../../types/domain";
 import type { ServiceChainRead } from "./service-access-chain";
 import { serviceAddress as address, serviceUint as uint } from "./service-access-chain-values";
 import type { ServiceDeploymentPin, ServiceLiveRoute } from "./service-access-live-config";
+import { ERC1967_IMPLEMENTATION_SLOT, implementationMatchesPin } from "./proxy-implementation-pin";
 
 const OWNER = parseAbi(["function owner() view returns (address)"]);
 const TOKEN = [...OWNER, ...erc20Abi];
@@ -27,7 +28,6 @@ const SAFE_UPGRADE = parseAbi([
   "event Upgraded(address indexed implementation)",
 ]);
 const UPGRADE = parseAbi(["function upgradeTo(address implementation)"]);
-const IMPLEMENTATION_SLOT = "0x360894a13ba1a3210667c828492db98dca3e2076cc3735a920a3ca505d382bbc";
 // The keyless deterministic deployer takes salt ‖ init code and leaves contractAddress empty.
 const CREATE2_DEPLOYER = "0x4e59b44847b379578588920cA78FbF26c0B4956C";
 const CREATE2_DEPLOYER_RUNTIME =
@@ -36,6 +36,15 @@ const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 /** The pinned owner, or the access manager the pin names beside it. */
 const pinnedOwner = (owner: Address, pin: Pick<ServiceDeploymentPin, "owner" | "accessManager">) =>
   same(owner, pin.owner) || (pin.accessManager !== undefined && same(owner, pin.accessManager));
+
+/**
+ * The chain answered, and a reviewed contract no longer matches its pin: an upgrade, a new owner
+ * or a changed peer. Retrying cannot clear it; only a reviewed re-pin can. Read failures stay
+ * plain errors, so callers can tell the two apart.
+ */
+export class ServiceRouteChangedError extends Error {
+  override name = "ServiceRouteChangedError";
+}
 
 export interface ServiceLiveChain {
   read: ServiceChainRead;
@@ -58,6 +67,12 @@ export interface ServiceLiveChain {
     transactionHash: Hex
   ): Promise<{ from: Address; to: Address | null; input: Hex; value: bigint }>;
   balance(chainId: number, account: Address): Promise<bigint>;
+  /**
+   * Whether the escrow ever emitted `RedemptionReturnAuthorized` for a setup, from `fromBlock`.
+   * The escrow keeps only the ceiling, so a return authorized at zero reads like none without it.
+   * Optional: a reader without it leaves that unknown.
+   */
+  returnAuthorized?(escrow: Address, setupId: Hex, fromBlock: bigint): Promise<boolean>;
 }
 
 export async function verifyServiceDeploymentState(
@@ -67,20 +82,23 @@ export async function verifyServiceDeploymentState(
 ) {
   const [code, slot, implementation, owner] = await Promise.all([
     chain.code(chainId, pin.address),
-    chain.storage(chainId, pin.address, IMPLEMENTATION_SLOT),
+    chain.storage(chainId, pin.address, ERC1967_IMPLEMENTATION_SLOT),
     chain.code(chainId, pin.implementation.address),
     chain.read({ chainId, address: pin.address, abi: OWNER, functionName: "owner" }),
   ]);
   if (
     code === "0x" ||
     !same(keccak256(code), pin.runtimeCodeHash) ||
-    !/^0x0{24}[a-f0-9]{40}$/i.test(slot) ||
-    !same(`0x${slot.slice(-40)}`, pin.implementation.address) ||
-    implementation === "0x" ||
-    !same(keccak256(implementation), pin.implementation.runtimeCodeHash) ||
+    !implementationMatchesPin(
+      slot,
+      implementation === "0x" ? null : keccak256(implementation),
+      pin.implementation
+    ) ||
     !pinnedOwner(address(owner), pin)
   )
-    throw new Error("Service deployment receipt, implementation or owner changed");
+    throw new ServiceRouteChangedError(
+      "Service deployment receipt, implementation or owner changed"
+    );
 }
 export async function verifyServiceDeployment(
   pin: ServiceDeploymentPin,
@@ -192,7 +210,9 @@ export async function verifyServiceDeployment(
     !same(receipt.blockHash, pin.receipt.blockHash) ||
     !targetMatches
   )
-    throw new Error("Service deployment receipt, implementation or owner changed");
+    throw new ServiceRouteChangedError(
+      "Service deployment receipt, implementation or owner changed"
+    );
 }
 
 /** Proxy bytecode alone does not identify its implementation or authority. */
@@ -205,7 +225,7 @@ export async function verifyServiceLiveRoute(route: ServiceLiveRoute, chain: Ser
     !route.assets.length ||
     !route.buyerGardens.length
   )
-    throw new Error("Invalid reviewed service route");
+    throw new ServiceRouteChangedError("Invalid reviewed service route");
   await Promise.all([
     verifyServiceDeployment(route.core, 42161, chain),
     verifyServiceDeployment(route.source, 42161, chain),
@@ -225,7 +245,7 @@ export async function verifyServiceLiveRoute(route: ServiceLiveRoute, chain: Ser
     !same(address(module), route.source.address) ||
     !same(address(core), route.core.address)
   )
-    throw new Error("Service protocol or core pin changed");
+    throw new ServiceRouteChangedError("Service protocol or core pin changed");
   await Promise.all(
     [
       {
@@ -262,7 +282,7 @@ export async function verifyServiceLiveRoute(route: ServiceLiveRoute, chain: Ser
         !same(address(remotePeer), peer) ||
         uint(selector, 64) !== pin.remoteSelector
       )
-        throw new Error("Service peer or recovery authority changed");
+        throw new ServiceRouteChangedError("Service peer or recovery authority changed");
     })
   );
   await Promise.all(
@@ -271,7 +291,7 @@ export async function verifyServiceLiveRoute(route: ServiceLiveRoute, chain: Ser
         chain.read({ chainId: 100, address: asset.token, abi: TOKEN, functionName });
       const [code, slot, implementation, issuer, symbol, decimals] = await Promise.all([
         chain.code(100, asset.token),
-        chain.storage(100, asset.token, IMPLEMENTATION_SLOT),
+        chain.storage(100, asset.token, ERC1967_IMPLEMENTATION_SLOT),
         chain.code(100, asset.implementation.address),
         token("owner"),
         token("symbol"),
@@ -280,16 +300,17 @@ export async function verifyServiceLiveRoute(route: ServiceLiveRoute, chain: Ser
       if (
         code === "0x" ||
         !same(keccak256(code), asset.runtimeCodeHash) ||
-        !/^0x0{24}[a-f0-9]{40}$/i.test(slot) ||
-        !same(`0x${slot.slice(-40)}`, asset.implementation.address) ||
-        implementation === "0x" ||
-        !same(keccak256(implementation), asset.implementation.runtimeCodeHash) ||
+        !implementationMatchesPin(
+          slot,
+          implementation === "0x" ? null : keccak256(implementation),
+          asset.implementation
+        ) ||
         // Snapshots show the route's issuer, symbol and decimals, so the token must still agree.
         !same(address(issuer), asset.issuer) ||
         symbol !== asset.symbol ||
         decimals !== asset.decimals
       )
-        throw new Error("Service voucher token changed");
+        throw new ServiceRouteChangedError("Service voucher token changed");
     })
   );
 }

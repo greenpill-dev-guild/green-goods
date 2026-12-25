@@ -1,5 +1,5 @@
 import type { Address } from "@green-goods/shared/types/domain";
-import { formatEnsNameForDisplay, chosenPasskeyUsername } from "@green-goods/shared/utils/app/text";
+import { chosenPasskeyUsername, formatEnsNameForDisplay } from "@green-goods/shared/utils/app/text";
 import { IconButton } from "@green-goods/shared/components/IconButton";
 import { useAuthState } from "@green-goods/shared/hooks/auth/useAuth";
 import { useEnsName } from "@green-goods/shared/hooks/blockchain/useEnsName";
@@ -71,7 +71,6 @@ const Profile: React.FC = () => {
     defaultMessage: "Your profile",
   });
 
-  // Only a name the active passkey account chose counts as user-set.
   const userSetName = chosenPasskeyUsername(authMode, userName);
 
   // Display name priority: profile name > ENS > user-set passkey name > friendly fallback.

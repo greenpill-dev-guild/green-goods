@@ -6,7 +6,7 @@ import { getBlock } from "@wagmi/core";
 import { encodeAbiParameters, keccak256, type Abi, type Hex } from "viem";
 import SourceABI from "@green-goods/contracts/abis/VoucherRedemptionModule.json";
 import AcceptanceABI from "@green-goods/contracts/abis/ICommitmentVoucherAcceptance.json";
-import { getWagmiConfig } from "../../config/appkit";
+import { getWagmiConfig } from "../../config/wallet-config";
 import type { Address } from "../../types/domain";
 import type { ServiceAccessKey, ServiceAccessSnapshot } from "./service-access-types";
 import type { ServiceVoucherSetup } from "./service-access-voucher-types";

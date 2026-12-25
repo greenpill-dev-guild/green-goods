@@ -93,7 +93,17 @@ async function expectTabletFit(canvas: HTMLElement, width: number) {
       proof.querySelector("h2")!.getBoundingClientRect().left,
       0
     );
-    expect(record.children[0].getBoundingClientRect().width).toBeGreaterThan(300);
+    // Three figures share one row on a tablet (DL-210), each wide enough for its label.
+    const figures = Array.from(record.children);
+    expect(figures).toHaveLength(3);
+    for (const figure of figures) {
+      expect(figure.getBoundingClientRect().top).toBeCloseTo(
+        figures[0].getBoundingClientRect().top,
+        0
+      );
+      const label = figure.querySelector("dt")!;
+      expect(label.scrollWidth).toBeLessThanOrEqual(label.clientWidth);
+    }
     const footer = canvas.querySelector("footer")!;
     const brand = footer.querySelector("a")!.getBoundingClientRect();
     const links = footer.querySelector("nav")!.getBoundingClientRect();
@@ -153,6 +163,7 @@ export const NarrowDesktopContainer: Story = {
       );
     });
   },
+  // axe: text-text-soft-400 on the editorial ground measures 4.07:1 (color-contrast).
 };
 
 export const Desktop: Story = {
@@ -181,6 +192,7 @@ export const Desktop: Story = {
       expect(provenance.top).toBeLessThan(brand.bottom);
     });
   },
+  // axe: text-text-soft-400 on the editorial ground measures 4.07:1 (color-contrast).
 };
 
 export const Mobile: Story = {

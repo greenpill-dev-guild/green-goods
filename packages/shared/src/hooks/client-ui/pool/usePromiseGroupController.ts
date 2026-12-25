@@ -18,10 +18,14 @@ import {
   type DisplayGroupEntry,
   groupCommitmentsForDisplay,
 } from "../../../modules/commitment-pooling/display-groups";
+import type { DueClock } from "../../../modules/commitment-pooling/due-dates";
 import {
   findDisplayGroup,
+  type GroupAvailability,
   type GroupTakeUpBar,
   type GroupTakeUpCounts,
+  groupAvailability,
+  groupRequestsAvailability,
   groupTakeUpCounts,
   isAtTakeUpLimit,
   isViewerCopy,
@@ -48,7 +52,13 @@ import { useDueClock } from "../../commitment-pooling/useDueClock";
 import { usePoolClaimRequests } from "../../commitment-pooling/usePoolClaimRequests";
 import { type GroupTakeUpContext, type GroupTakeUpState, useGroupTakeUp } from "./useGroupTakeUp";
 
-export type { GroupTakeUpBar, GroupTakeUpContext, GroupTakeUpCounts, GroupTakeUpState };
+export type {
+  GroupAvailability,
+  GroupTakeUpBar,
+  GroupTakeUpContext,
+  GroupTakeUpCounts,
+  GroupTakeUpState,
+};
 
 interface ClaimGardenOption {
   address: Address;
@@ -66,12 +76,15 @@ export interface PromiseGroupController {
   metadata: CommitmentMetadataV1 | null;
   /** The counts its act reads (`groupTakeUpCounts`), so none says available what it won't take. */
   counts: GroupTakeUpCounts | null;
-  /** False when the copies or the asks on them couldn't be read: counts may be stale. */
-  availabilityKnown: boolean;
+  /** The chain's clock and cycle ends the counts read; null while the due dates are unread. */
+  dueClock: DueClock | null;
+  availability: GroupAvailability;
   /** The reader's own copies, each an ordinary row that opens its page. */
   yours: InboxCommitment[];
   /** The one act, or null when the reader can't take one up here. */
   bar: GroupTakeUpBar | null;
+  /** The copy the app would choose now; null while availability is unread or none is left. */
+  choice: bigint | null;
   /** The pool's per-person at-once limit, the only limit the page states. */
   cap: bigint | null;
   /** Whether the reader belongs where a take-up goes; null while it reads. */
@@ -221,12 +234,14 @@ export function usePromiseGroupController(input: {
     poolId: pool ? poolId : null,
     commitments: group?.children ?? NO_COPIES,
   });
-  // A requests read that failed or has answered nothing yet, its first read waiting for a
-  // connection included, leaves a reviewed group's availability unknown.
-  const availabilityKnown =
-    due.known &&
-    !commitments.isError &&
-    !(approvalGated && (asks.isError || asks.data === undefined));
+  const availability = commitments.isError
+    ? "unknown"
+    : groupAvailability(group?.children ?? NO_COPIES, {
+        clock: due.clock,
+        requests: groupRequestsAvailability(asks),
+        cycleEndsLoading: due.cycleEndsLoading,
+      });
+  const availabilityKnown = availability === "known";
   const choice =
     group && availabilityKnown
       ? pickCopyToTakeUp(group.children, { viewer, askedFor, skip: queued, clock: due.clock })
@@ -307,9 +322,11 @@ export function usePromiseGroupController(input: {
         ? groupTakeUpCounts(group, { clock: due.clock, askedFor })
         : { ...group.counts, requested: 0 }
       : null,
-    availabilityKnown,
+    dueClock: due.known ? due.clock : null,
+    availability,
     yours,
     bar,
+    choice: choice?.commitmentId ?? null,
     cap: cap && cap > 0n ? cap : null,
     isMember,
     membershipUnavailable: isMember === null && roles.membershipUnavailable,

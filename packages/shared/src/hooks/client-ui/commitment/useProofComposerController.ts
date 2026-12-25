@@ -4,8 +4,6 @@
  * Owns commitment authority, draft persistence, queue payloads, media resources,
  * form state and the send's feedback, so the client view only renders the
  * three steps and leaves for the promise when told.
- *
- * @module hooks/client-ui/commitment/useProofComposerController
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -27,6 +25,7 @@ import {
   isWorkDocument,
   prepareMediaForUpload,
   validateWorkAttachments,
+  fitWorkAttachments,
 } from "../../../modules/work/media-processing";
 import { UploadPolicyCancelledError } from "../../../modules/work/upload-policy";
 import type { Address, WorkUploadConsent } from "../../../types/domain";
@@ -45,6 +44,7 @@ import {
   useCommitmentCycle,
   useCommitmentPool,
 } from "../../commitment-pooling/useCommitmentPooling";
+import { useCommitmentQueueState } from "../../commitment-pooling/useCommitmentQueueState";
 import { useProtocolPool } from "../../commitment-pooling/useProtocolPool";
 import { useGardenRecord } from "../../garden/useGardenRecord";
 import { useAudioRecording } from "../../utils/useAudioRecording";
@@ -74,6 +74,7 @@ function sameAddress(left: Address, right: Address): boolean {
 }
 
 const NO_STEWARDS: readonly Address[] = [];
+const PROOF_PICK = { pendingHeic: "accept", limits: ["document-count", "total-size"] } as const;
 
 export function useProofComposerController(
   input: UseProofComposerControllerInput
@@ -106,6 +107,7 @@ export function useProofComposerController(
   // The promise's own garden, so the Proof for sheet tags whoever confirms it as a steward.
   const poolGarden = useGardenRecord((pool.pool?.garden as Address | undefined) ?? null);
   const jobs = useCommitmentJobs({ chainId: input.chainId });
+  const queue = useCommitmentQueueState(viewer);
   const draft = useCommitmentProofDraft({
     chainId: input.chainId,
     viewer,
@@ -251,9 +253,9 @@ export function useProofComposerController(
     [roster, viewer]
   );
 
-  const composerScope = useRef({ key: draft.key, cancelled: false });
+  const composerScope = useRef({ key: draft.key, cancelled: false, preparing: 0 });
   if (composerScope.current.key !== draft.key)
-    composerScope.current = { key: draft.key, cancelled: false };
+    composerScope.current = { key: draft.key, cancelled: false, preparing: 0 };
   useEffect(() => {
     const scope = composerScope.current;
     scope.cancelled = false;
@@ -265,21 +267,20 @@ export function useProofComposerController(
     async (files: FileList | File[] | null) => {
       if (!draftSync.isRestored || !files || files.length === 0) return { rejectedCount: 0 };
       const scope = composerScope.current;
+      scope.preparing += 1;
       setIsProcessing(true);
       try {
         const prepared = await prepareMediaForUpload(Array.from(files), imageCompressor);
         if (composerScope.current !== scope || scope.cancelled) return { rejectedCount: 0 };
-        // The whole proof keeps to the document and size limits, so a pick past them adds
-        // nothing: whatever is queued is uploaded, and the published proof lists all of it.
+        // Whatever is queued is uploaded, so a pick past the proof's limits keeps what fits.
         const { media: held, audioNotes: voiceNotes } = attachments.current;
-        const overLimit = validateWorkAttachments([...held, ...prepared.files], voiceNotes, 0, {
-          pendingHeic: "accept",
-        }).some((error) => error === "document-count" || error === "total-size");
-        if (overLimit) return { rejectedCount: prepared.rejectedCount, overLimit: true };
-        setMedia((current) => [...current, ...prepared.files]);
-        return { rejectedCount: prepared.rejectedCount };
+        const { kept, dropped } = fitWorkAttachments(held, prepared.files, voiceNotes, PROOF_PICK);
+        if (kept.length > 0) setMedia((current) => [...current, ...kept]);
+        return { rejectedCount: prepared.rejectedCount, droppedCount: dropped.length };
       } finally {
-        if (composerScope.current === scope && !scope.cancelled) setIsProcessing(false);
+        scope.preparing -= 1;
+        const live = composerScope.current === scope && !scope.cancelled;
+        if (live && scope.preparing === 0) setIsProcessing(false);
       }
     },
     [draftSync.isRestored]
@@ -426,17 +427,15 @@ export function useProofComposerController(
     viewer,
   ]);
 
+  const act = detail ? selectCommitmentActKind({ commitment: detail.commitment, seat }) : null;
   let status: ProofComposerStatus = "ready";
   if (query.availability.status !== "available") status = "unavailable";
   else if (query.isLoading) status = "loading";
   else if (query.isError) status = "error";
   else if (!detail || (seat !== "provider" && seat !== "contributor")) status = "notYours";
   // Once handed over, the refreshed record may read as sent; the view is leaving anyway.
-  else if (
-    !currentLanding &&
-    selectCommitmentActKind({ commitment: detail.commitment, seat }) !== "addProof"
-  )
-    status = "closed";
+  else if (!currentLanding && act === "sendForConfirmation") status = "proofIn";
+  else if (!currentLanding && act !== "addProof") status = "closed";
   else if (draft.restoration === "failed") status = "draftRestoreFailed";
   else if (!draftSync.isRestored) status = "restoringDraft";
 
@@ -475,6 +474,11 @@ export function useProofComposerController(
     retryDraftRestore: draft.retryRestore,
     retryDraftSave: draftSync.retrySave,
     landing: currentLanding,
+    canSendForConfirmation:
+      act === "sendForConfirmation" &&
+      !queue.isLoading &&
+      !queue.isUnavailable &&
+      !queue.pendingCommitmentIds.has(commitment?.commitmentId.toString() ?? ""),
     canSendToo,
     sendToo,
     sendsProofWithItsSend: jobs.sendsProofWithItsSend,

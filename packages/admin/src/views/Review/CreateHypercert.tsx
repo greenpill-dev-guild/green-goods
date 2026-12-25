@@ -82,7 +82,7 @@ export default function CreateHypercert() {
       {wizardMounted ? null : <PendingHypercertRouteGuard active={isMintingInProgress} />}
       <AdminDialog
         open
-        size="lg"
+        size="flow"
         variant="flow"
         tone="review"
         className={ADMIN_FLOW_DIALOG_CLASS}

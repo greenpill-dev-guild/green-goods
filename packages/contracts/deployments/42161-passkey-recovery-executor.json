@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "kind": "PASSKEY_RECOVERY_EXECUTOR_DEPLOYMENT",
+  "network": "arbitrum",
+  "chainId": 42161,
+  "address": "0x2faCA2A890b38cf8e8Cb6687c42BCedcec4e95DE",
+  "runtimeCodeHash": "0xd82f0501b2b133b2437eef7606d79bd70a775634b98a90db1c1c5affd4f131a5",
+  "creationCodeHash": "0x1c9f8f5ae509d5b26cbd8315eedc00aafa06a2a2b6486fa88580a6e4f2f54a74",
+  "transactionHash": "0x6773cb9b40cb12d8301493499a5755b07201cd4f923ef054c23301daaf84e927",
+  "blockNumber": 531597683,
+  "blockHash": "0x065461e6fa4c7090981342307342560bfe47c80721573d81fef27efa00cb4e6d",
+  "deployer": "0xFBAf2A9734eAe75497e1695706CC45ddfA346ad6",
+  "nonce": 1146,
+  "commit": "a1ca26f9e55e5ec934bb5c06c495922f46a27b1f",
+  "verifiedAt": "2026-12-09T02:57:26.768Z"
+}

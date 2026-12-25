@@ -43,7 +43,15 @@ describe("Community Garden invitation", () => {
     await harness.say(ADA, "START");
     await harness.press(ADA, "I agree");
     await harness.press(ADA, "Connect account");
+    const sentBefore = harness.transport.sent.length;
     await pair();
+    // Linked, the account is told how to join, with the Join link, in one message.
+    const paired = harness.transport.sent.slice(sentBefore);
+    expect(paired).toHaveLength(1);
+    expect(paired[0]?.message.text).toContain(
+      "is now linked.\nI don't see it in a garden yet. To report, join the Community Garden below"
+    );
+    expect(paired[0]?.message.link?.label).toBe("Join the Community Garden");
     expect((await harness.say(ADA, "CONNECT"))[0]).toContain("join the Community Garden");
     expect(harness.transport.sent.at(-1)?.message.link?.label).toBe("Join the Community Garden");
   });
@@ -91,8 +99,8 @@ describe("Community Garden invitation", () => {
       .run();
 
     const replies = (await harness.say(ADA, "Today I watered the baobab seedlings")).join("\n");
-    // A new report, offered its garden's activities as any story's would be.
-    expect(replies).toContain("Which activity in TAS best matches your work?");
+    // A new report, as any story's would be: its only garden taken, and the last activity offered.
+    expect(replies).toContain("Same activity as last time: Tree planting?");
     expect(
       harness.core.db.query("SELECT lifecycle FROM work_drafts ORDER BY created_at").all()
     ).toEqual([{ lifecycle: "published" }, { lifecycle: "open" }]);

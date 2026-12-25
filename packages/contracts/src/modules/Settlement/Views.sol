@@ -6,11 +6,11 @@ import { SettlementFundingLib } from "../../lib/Settlement/FundingLib.sol";
 import { SettlementLifecycleLib } from "../../lib/Settlement/LifecycleLib.sol";
 import { SettlementLoanLib } from "../../lib/Settlement/LoanLib.sol";
 import { SettlementPlanLib } from "../../lib/Settlement/PlanLib.sol";
-import { SettlementLifecycle } from "./Lifecycle.sol";
+import { SettlementPayments } from "./Payments.sol";
 
 /// @title SettlementViews
 /// @notice Read-only surface over disbursements, batches, plans, commands, and fee reserve.
-abstract contract SettlementViews is SettlementLifecycle {
+abstract contract SettlementViews is SettlementPayments {
     function getPersonalServicePurchase(uint256 fundingId) external view override returns (PersonalServicePurchase memory) {
         _forwardSettlementView(abi.encodeWithSelector(SettlementFundingLib.getPersonalServicePurchase.selector, fundingId));
         // Unreachable: prevent an unused default-return tuple encoder in this shell.

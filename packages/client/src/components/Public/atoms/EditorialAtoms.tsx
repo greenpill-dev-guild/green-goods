@@ -370,7 +370,7 @@ export function EditorialLinkArrow({
     "group inline-flex items-center gap-2 border-b pb-0.5 text-sm font-medium transition-colors",
     tone === "dark"
       ? "border-editorial-deep-fg/35 text-editorial-deep-fg hover:border-editorial-deep-fg/70"
-      : "border-primary-action/35 text-primary-action hover:border-primary-action-hover hover:text-primary-action-hover",
+      : "border-primary-on-surface/35 text-primary-on-surface hover:border-primary-action-hover hover:text-primary-action-hover",
     className
   );
 
@@ -437,16 +437,14 @@ export function EditorialDomainChip({
         active
           ? style
             ? cn(style.colors.bg, style.colors.text, style.colors.border)
-            : "bg-text-strong-950 text-static-white border-text-strong-950"
+            : "bg-text-strong-950 text-text-white-0 border-text-strong-950"
           : isEmpty && "border-stroke-soft-200/60 bg-bg-weak-50 text-text-soft-400",
         className
       )}
     >
       <span>{children}</span>
       {typeof count === "number" ? (
-        <span
-          className={cn("tabular-nums text-[10px] opacity-70", active ? "" : "text-text-soft-400")}
-        >
+        <span className={cn("tabular-nums text-[10px]", active ? "" : "text-text-soft-400")}>
           {count}
         </span>
       ) : null}

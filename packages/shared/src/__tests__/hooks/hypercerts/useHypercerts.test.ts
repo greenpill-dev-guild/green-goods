@@ -192,7 +192,8 @@ describe("useHypercerts", () => {
         MOCK_ADDRESSES.garden,
         TEST_CHAIN_ID,
         undefined,
-        PAGE + 1
+        PAGE + 1,
+        expect.objectContaining({ query: expect.any(Function) })
       );
       expect(result.current.hasOlder).toBe(false);
     });
@@ -219,7 +220,8 @@ describe("useHypercerts", () => {
         MOCK_ADDRESSES.garden,
         TEST_CHAIN_ID,
         undefined,
-        PAGE + 1
+        PAGE + 1,
+        expect.objectContaining({ query: expect.any(Function) })
       );
     });
 
@@ -330,7 +332,8 @@ describe("useHypercerts", () => {
         MOCK_ADDRESSES.garden,
         TEST_CHAIN_ID,
         undefined,
-        3 * PAGE + 1
+        3 * PAGE + 1,
+        expect.objectContaining({ query: expect.any(Function) })
       );
     });
 

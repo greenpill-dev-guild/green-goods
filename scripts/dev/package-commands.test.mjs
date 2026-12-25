@@ -1,11 +1,10 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { EventEmitter } from "node:events";
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
-import { fixtureGitEnvironment } from "../lib/dev-shared.js";
 import { ADMIN_HUB_TESTS, SHARED_LIVE_TESTS, resolvePackageCommand as resolve, executePackageCommand } from "./package-commands.mjs";
 import {
   TEST_LEASE_TIMEOUT_EXIT_CODE,
@@ -40,17 +39,42 @@ test("package test selections retain their actual scope", () => {
   assert.deepEqual(resolve("client", "test", ["--coverage"]).steps[0].args.slice(1), ["vitest", "run", "--coverage"]);
 });
 
-test("Shared CI shards forward through the test wrapper without changing nightly coverage", () => {
+test("Shared CI shards forward through the test wrapper, and coverage shards defer the floors to the merge", () => {
   const unsharded = resolve("shared", "test").steps[0].args;
   for (const shard of ["1/2", "2/2"]) {
     const args = resolve("shared", "test", ["--shard", shard]).steps[0].args;
     assert.deepEqual(args, [...unsharded, "--shard", shard]);
   }
-  assert.ok(!resolve("shared", "test", ["--scope", "all-configured", "--coverage"]).steps[0].args.includes("--shard"));
-  for (const args of [["--shard", "0/2"], ["--shard", "1/3"], ["--shard", "1/2", "--coverage"], ["--shard", "1/2", "--scope", "live"], ["--shard", "1/2", "--testNamePattern", "only"], ["--shard", "1/2", "--exclude", "src/foo.test.ts"]]) {
-    assert.throws(() => resolve("shared", "test", args));
+  const whole = resolve("shared", "test", ["--scope", "all-configured", "--coverage"]).steps[0];
+  assert.ok(!whole.args.includes("--shard"));
+  assert.equal(whole.env.GG_COVERAGE_SHARD, undefined, "an unsharded coverage run checks the floors itself");
+
+  const coverageShard = resolve("shared", "test", ["--scope", "all-configured", "--coverage", "--shard", "2/2"]);
+  assert.deepEqual(coverageShard.steps[0].args.slice(1), ["vitest", "run", "--coverage", "--shard", "2/2", "--reporter", "default", "--reporter", "blob"]);
+  assert.equal(coverageShard.steps[0].env.GG_COVERAGE_SHARD, "1");
+  assert.equal(coverageShard.lease.required, true);
+
+  const merge = resolve("shared", "test", ["--scope", "all-configured", "--coverage", "--mergeReports"]);
+  assert.deepEqual(merge.steps[0].args.slice(1), ["vitest", "run", "--merge-reports", "--coverage"]);
+  assert.equal(merge.steps[0].env.GG_COVERAGE_SHARD, undefined);
+  assert.equal(merge.lease.required, false, "merging reports runs no tests");
+
+  for (const args of [
+    ["--shard", "0/2"], ["--shard", "1/3"], ["--shard", "1/2", "--coverage"], ["--shard", "1/2", "--scope", "live"],
+    ["--shard", "1/2", "--scope", "all-configured"], ["--shard", "1/2", "--testNamePattern", "only"], ["--shard", "1/2", "--exclude", "src/foo.test.ts"],
+    ["--scope", "all-configured", "--coverage", "--shard", "1/2", "--reporter", "dot"],
+    ["--scope", "all-configured", "--coverage", "--shard", "1/2", "src/foo.test.ts"],
+    ["--scope", "all-configured", "--coverage", "--shard", "1/2", "--mergeReports"],
+    ["--scope", "all-configured", "--mergeReports"], ["--coverage", "--mergeReports"],
+    ["--scope", "all-configured", "--coverage", "--mergeReports", "src/foo.test.ts"],
+  ]) {
+    assert.throws(() => resolve("shared", "test", args), undefined, args.join(" "));
   }
   assert.throws(() => resolve("client", "test", ["--shard", "1/2"]));
+  for (const pkg of ["client", "admin", "agent", "indexer"]) {
+    assert.throws(() => resolve(pkg, "test", ["--mergeReports"]), /only for Shared/, pkg);
+  }
+  assert.throws(() => resolve("indexer", "test", ["--scope", "handlers", "--coverage", "--mergeReports"]), /only for Shared/);
 });
 
 test("agent default and explicit paths preserve Node and SQLite lanes", () => {
@@ -261,19 +285,9 @@ test("lease settings read positive overrides and reject malformed ones", () => {
   assert.equal(runsInContinuousIntegration({}), false);
 });
 
-test("the lease lives in the git common directory, shared by every worktree", (t) => {
-  const { root } = leaseFixture(t);
-  const env = fixtureGitEnvironment();
-  const git = (cwd, ...args) => execFileSync("git", args, { cwd, env, encoding: "utf8" });
-  const main = join(root, "main");
-  mkdirSync(main);
-  git(main, "init", "-q");
-  git(main, "commit", "-q", "--allow-empty", "-m", "seed");
-  git(main, "worktree", "add", "-q", join(root, "linked"));
-  const execFile = (command, args, options) => execFileSync(command, args, { ...options, env });
-  const fromMain = resolveTestLeaseDirectory({ cwd: main, execFile });
-  assert.equal(fromMain, join(realpathSync(main), ".git", "green-goods-test-lease"));
-  assert.equal(resolveTestLeaseDirectory({ cwd: join(root, "linked"), execFile }), fromMain);
+// The dev machine mounts .git read-only, so a lease in the git common directory was never taken.
+test("the lease lives in the machine's cache folder, which every worktree can write", () => {
+  assert.equal(resolveTestLeaseDirectory(), join(homedir(), ".cache", "green-goods", "leases", "green-goods-test-lease"));
 });
 
 function recordingSpawn(calls, { exitCode = 0 } = {}) {

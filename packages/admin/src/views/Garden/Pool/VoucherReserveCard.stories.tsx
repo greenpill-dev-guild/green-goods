@@ -4,7 +4,7 @@ import { SERVICE_ISSUER_ROUTES } from "@green-goods/shared/commitment-pooling";
 import type { Meta, StoryObj } from "@storybook/react";
 import type { ComponentType } from "react";
 import { IntlProvider } from "react-intl";
-import { expect, screen, userEvent, within } from "storybook/test";
+import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 import { VoucherReserveCard } from "./VoucherReserveCard";
 import {
   STORY_GREEN_GOODS_SAFE,
@@ -31,7 +31,7 @@ const meta: Meta<typeof VoucherReserveCard> = {
     docs: {
       description: {
         component:
-          "Your Reserve (PRD-1297 surface 6, `SIssuer`), in the rail of an issuing garden's Promises tab under Review Promises: the vouchers its promised rewards draw on, kept apart from bookings, the funding garden's allowance, the service terms, the Safe's approvals read from the Safe, and the published cap. When the allowance can't cover a promised reward, the reward waits and Raise Allowance… repairs it. Balances and Riverside Commons are fictional.",
+          "Your Reserve (PRD-1297 surface 6, `SIssuer`), in the rail of an issuing garden's Promises tab under Review Promises. It leads with three numbers: the vouchers in reserve, kept apart from bookings, the rewards promised from them, and the bookings open. The funding garden's allowance, the service terms, the Safe's approvals read from the Safe, and the published cap fold under Reserve details. When the allowance can't cover a promised reward, the reward waits and Raise Allowance… repairs it. Balances and Riverside Commons are fictional.",
       },
     },
   },
@@ -55,8 +55,18 @@ const meta: Meta<typeof VoucherReserveCard> = {
 export default meta;
 type Story = StoryObj<typeof VoucherReserveCard>;
 
-/** Tech and Sun's reserve: 8 vouchers, 2 of Riverside Commons' 4 left, one signature per booking. */
-export const TechAndSun: Story = {};
+/** Tech and Sun's reserve: 8 in reserve, 3 promised, 3 booked; the rest opens in Reserve Details. */
+export const TechAndSun: Story = {
+  tags: ["storybook-ci"],
+  play: async ({ canvasElement }) => {
+    const card = within(canvasElement);
+    await expect(
+      card.getAllByTestId("voucher-reserve-stat").map((tile) => tile.textContent)
+    ).toEqual(["In reserve8", "Promised3", "Booked3"]);
+    await expect(card.queryByText("Allowance for Riverside Commons")).toBeNull();
+    await expect(card.getByRole("button", { name: "Reserve Details" })).toBeVisible();
+  },
+};
 
 /** Green Goods' reserve, where the Safe signs two of five. */
 export const GreenGoods: Story = {
@@ -65,8 +75,12 @@ export const GreenGoods: Story = {
     safe: STORY_GREEN_GOODS_SAFE,
   },
   play: async ({ canvasElement }) => {
+    const card = within(canvasElement);
+    await userEvent.click(card.getByRole("button", { name: "Reserve Details" }));
+    const dialog = await screen.findByRole("dialog", { name: "Reserve Details" });
+    await waitFor(() => expect(dialog).toBeVisible());
     await expect(
-      within(canvasElement).getByText("Your Safe signs each one, 2 of 5 signatures")
+      within(dialog).getByText("Your Safe signs each one, 2 of 5 signatures")
     ).toBeVisible();
   },
 };
@@ -158,4 +172,34 @@ export const ReserveShortEs: Story = {
 export const ReserveShortPt: Story = {
   args: { reserve: STORY_TECH_AND_SUN_SHORT.reserve! },
   decorators: [inLocale("pt")],
+};
+
+/**
+ * The live reserve before the issuer's reserve policy is published (PRD-1671): the reserve, the
+ * allowance and what is issued still read from Gnosis, while the terms and the ceiling wait on the
+ * policy, and so does Raise Allowance. Figures match Tech and Sun's reserve on Gnosis.
+ */
+export const LiveBeforePolicy: Story = {
+  args: {
+    reserve: {
+      ...STORY_TECH_AND_SUN_VOUCHERS.reserve!,
+      inReserve: 10_000_000n,
+      promised: 0n,
+      allowance: { garden: null, limit: 10_000_000n, left: 10_000_000n, ceiling: null },
+      openBookings: 0,
+      terms: { version: 1n, returns: { kind: "usable-hours", of: 4 } },
+      cap: { issued: 20_000_000n, ceiling: null },
+      policy: { state: "missing" },
+      waitingReward: null,
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const card = within(canvasElement);
+    await expect(card.getByTestId("voucher-reserve-policy-wait")).toBeVisible();
+    await userEvent.click(card.getByRole("button", { name: "Reserve Details" }));
+    const dialog = await screen.findByRole("dialog", { name: "Reserve Details" });
+    await waitFor(() => expect(dialog).toBeVisible());
+    await expect(within(dialog).getByText("Allowance for promised rewards")).toBeVisible();
+    await expect(within(dialog).getByText("20 issued")).toBeVisible();
+  },
 };

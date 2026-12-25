@@ -87,6 +87,11 @@ export interface CommitmentRowProps
   /** Copies made together: how many, marked on the tile, and their counts in the person's place. */
   group?: { size: number; counts: ItemRowDetail } | null;
   /**
+   * How far one of the reader's copies of a request is, in its own unit ("2 of 5 buckets"), in
+   * the person's place after the due date: what tells their copies apart (DL-221).
+   */
+  progress?: ItemRowDetail | null;
+  /**
    * A service offer (PRD-1299, surface 5): what a booking takes, naming the issuer's vouchers
    * ("Takes 10 Green Goods vouchers"), leads the line in the due date's place, as what kind of
    * ask a row is does, and what booking takes first ("You hold 9", "Exchange first") follows.
@@ -96,15 +101,22 @@ export interface CommitmentRowProps
    * act state's note still leads, and a fold keeps its count second (DL-166).
    */
   service?: { booking: ItemRowDetail; promisedBy: string; takes?: ItemRowDetail } | null;
+  /**
+   * Detail line order: `"default"` keeps the app's `due · person` line; `"hub"` puts
+   * `"Offer" / "Request" · person (or group counts / note) · due` for the Hub Promises list.
+   */
+  detailLayout?: "default" | "hub";
 }
 
 type Detail = ItemRowDetail | null | undefined;
 
-/** The line's two details, most important first; a missing one leaves the other alone. */
-function detailLine(first: Detail, second: Detail): ItemRowProps["details"] {
-  if (first && second) return [first, second];
-  const only = first || second;
-  return only ? [only] : undefined;
+/** The line's details, most important first; missing entries collapse cleanly. */
+function detailLine(first: Detail, second: Detail, third?: Detail): ItemRowProps["details"] {
+  const items = [first, second, third].filter((item): item is ItemRowDetail => Boolean(item));
+  if (items.length === 1) return [items[0]!];
+  if (items.length === 2) return [items[0]!, items[1]!];
+  if (items.length >= 3) return [items[0]!, items[1]!, items[2]!];
+  return undefined;
 }
 
 /** Whether the line has room for the other person: their place is taken by anything else. */
@@ -113,8 +125,9 @@ function lineNamesPerson({
   units,
   group,
   service,
-}: Pick<CommitmentRowProps, "note" | "units" | "group" | "service">): boolean {
-  return !note && !units && !group && !service;
+  progress,
+}: Pick<CommitmentRowProps, "note" | "units" | "group" | "service" | "progress">): boolean {
+  return !note && !units && !group && !service && !progress;
 }
 
 type RowViewProps = Omit<CommitmentRowProps, "party"> & {
@@ -123,11 +136,31 @@ type RowViewProps = Omit<CommitmentRowProps, "party"> & {
 };
 
 const RowView = React.forwardRef<HTMLElement, RowViewProps>(function RowView(
-  { direction, status, pending, due, personName, note, units, blocked, group, service, ...rest },
+  {
+    direction,
+    status,
+    pending,
+    due,
+    personName,
+    note,
+    units,
+    blocked,
+    group,
+    service,
+    progress,
+    detailLayout = "default",
+    ...rest
+  },
   ref
 ) {
   const { formatMessage } = useIntl();
   const isRequest = direction === "REQUEST";
+  const directionLabel =
+    direction === "OFFER" || direction === "REQUEST"
+      ? formatMessage({
+          id: isRequest ? "app.commitments.row.request" : "app.commitments.row.offer",
+        })
+      : undefined;
   const pill = pending
     ? { label: formatMessage({ id: PENDING[pending].id }), tone: PENDING[pending].tone }
     : status;
@@ -144,13 +177,18 @@ const RowView = React.forwardRef<HTMLElement, RowViewProps>(function RowView(
         : [service.takes, group ? group.counts : service.booking]
       : [service.booking, group ? group.counts : service.promisedBy]
     : null;
-  const details = noteLeads
-    ? detailLine(note, units ?? serviceLine?.[0] ?? due)
-    : units
-      ? detailLine(units, note ?? due)
-      : serviceLine
-        ? detailLine(serviceLine[0], serviceLine[1])
-        : detailLine(due, group ? group.counts : personName);
+  const details =
+    detailLayout === "hub" && !units && !serviceLine
+      ? noteLeads
+        ? detailLine(directionLabel, note, due)
+        : detailLine(directionLabel, group ? group.counts : personName, due)
+      : noteLeads
+        ? detailLine(note, units ?? serviceLine?.[0] ?? due)
+        : units
+          ? detailLine(units, note ?? due)
+          : serviceLine
+            ? detailLine(serviceLine[0], serviceLine[1])
+            : detailLine(due, group ? group.counts : (progress ?? personName));
 
   return (
     <ItemRow
@@ -163,13 +201,8 @@ const RowView = React.forwardRef<HTMLElement, RowViewProps>(function RowView(
       lead={{
         kind: "icon",
         icon: isRequest ? <RiHandHeartLine /> : <RiSeedlingLine />,
-        // A record not read yet leads as an offer did before, without claiming to be one.
-        label:
-          direction === "OFFER" || direction === "REQUEST"
-            ? formatMessage({
-                id: isRequest ? "app.commitments.row.request" : "app.commitments.row.offer",
-              })
-            : undefined,
+        // When the detail line already names Offer/Request visibly, keep the icon decorative.
+        label: detailLayout === "hub" && !units && !serviceLine ? undefined : directionLabel,
         mark: group ? (
           <>
             <span aria-hidden="true">{count > 99 ? "99+" : count}</span>

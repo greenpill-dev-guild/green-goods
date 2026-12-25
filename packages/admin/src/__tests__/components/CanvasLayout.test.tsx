@@ -13,6 +13,10 @@ import type { EligibleAdminGardensResult } from "@green-goods/shared/hooks/garde
 import { useSheetOrchestratorStore } from "@green-goods/shared/stores/useSheetOrchestratorStore";
 import type { Address, Garden } from "@green-goods/shared/types/domain";
 
+vi.mock("@green-goods/shared/hooks/auth/useWalletModalOpen", () => ({
+  useWalletModalOpen: () => false,
+}));
+
 vi.mock("@/components/Layout/StewardAccessRequest", () => ({
   StewardAccessRequestContainer: () => <button type="button">Request Steward Access</button>,
 }));
@@ -320,7 +324,6 @@ vi.mock("@green-goods/shared/hooks/admin-ui/auth/useAdminLoginController", () =>
   useAdminLoginController: () => ({
     mode: "entry",
     changeMode: vi.fn(),
-    createAccountByName: vi.fn(),
     username: "",
     setUsername: vi.fn(),
     error: null,
@@ -328,13 +331,39 @@ vi.mock("@green-goods/shared/hooks/admin-ui/auth/useAdminLoginController", () =>
     canSignInByName: false,
     hasStoredCredential: false,
     storedUsername: null,
-    signInByName: vi.fn(),
+    continueByName: vi.fn(),
     signInWithStoredPasskey: vi.fn(),
+    // Email sign-in off: the entry keeps a wallet second.
+    codeSignIn: { enabled: false },
+    walletReleaseStalled: false,
   }),
 }));
 
 vi.mock("@green-goods/shared/hooks/auth/useAuth", () => ({
   useAuth: () => mockAuthState.current,
+}));
+
+vi.mock("@green-goods/shared/providers/Auth", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@green-goods/shared/providers/Auth")>()),
+  useAuthState: () => mockAuthState.current,
+}));
+
+const { mockUseRole, mockUseStewardReadGrant } = vi.hoisted(() => ({
+  mockUseRole: vi.fn(() => ({
+    isSteward: true,
+    isProtocolTeam: false,
+    isProductLead: false,
+    loading: false,
+  })),
+  mockUseStewardReadGrant: vi.fn(),
+}));
+
+vi.mock("@green-goods/shared/hooks/gardener/useRole", () => ({
+  useRole: () => mockUseRole(),
+}));
+
+vi.mock("@green-goods/shared/hooks/garden/useGardenJoinRequests", () => ({
+  useStewardReadGrant: (options: unknown) => mockUseStewardReadGrant(options),
 }));
 
 vi.mock("@green-goods/shared/hooks/blockchain/prefetch", () => ({
@@ -377,15 +406,33 @@ vi.mock("@green-goods/shared/hooks/garden/useGardenDerivedState", () => ({
         onAction: () => openSection("work", "queue"),
       },
     ],
-    activityEvents: [
+    activityEvents: [],
+    reviewQueue: {
+      waitingByBand: { under2d: 0, days2to7: 0, weeks1to2: 0, over2w: 0 },
+      waitingByBandComplete: true,
+      waitingOverWeekCount: 0,
+    },
+  }),
+}));
+
+// The Hub bell's changes since this device last showed the sheet (PRD-1536).
+vi.mock("@green-goods/shared/hooks/garden/useGardenNotifications", () => ({
+  useHubGardenChanges: () => ({
+    changes: [
       {
-        id: "activity-1",
-        title: "Impact report minted",
-        description: "Hypercert created",
-        timestamp: Date.now(),
-        href: "/garden/impact/hypercerts/hc-1",
+        kind: "joined",
+        id: "role:r1",
+        at: Math.floor(Date.now() / 1000),
+        isNew: true,
+        account: "0x3333333333333333333333333333333333333333",
+        role: "gardener",
       },
     ],
+    canManage: true,
+    joinRequestsWaiting: undefined,
+    isLoading: false,
+    isError: false,
+    markSeen: () => {},
   }),
 }));
 
@@ -828,7 +875,7 @@ describe("CanvasLayout", () => {
     });
     expect(screen.getByTestId("notification-panel")).toHaveAttribute("data-loading", "false");
     expect(screen.getByText("3 work submissions need review")).toBeInTheDocument();
-    expect(screen.getByText("Impact report minted")).toBeInTheDocument();
+    expect(screen.getByText(/joined as Gardener/)).toBeInTheDocument();
   });
 
   it("keeps notifications empty until a garden detail record exists", async () => {
@@ -971,7 +1018,9 @@ describe("CanvasShell access states", () => {
     renderCanvasShell("/review/work");
 
     expect(screen.getByRole("button", { name: /connect wallet/i })).toBeInTheDocument();
-    expect(screen.getByTestId("top-context-bar")).toBeInTheDocument();
+    // The signed-out Hub is the boot screen's connect surface, with no top bar (PRD-1491).
+    expect(screen.getByRole("heading", { name: "Connect to continue" })).toBeInTheDocument();
+    expect(screen.queryByTestId("top-context-bar")).toBeNull();
     expect(screen.queryByText("Page Transition")).not.toBeInTheDocument();
   });
 
@@ -1011,6 +1060,34 @@ describe("CanvasShell access states", () => {
     renderCanvasShell("/review/work");
 
     expect(mockCommitmentCompletionRefresh).toHaveBeenCalled();
+  });
+
+  it("asks a steward for the one join-request signature once the role is known, and never a gardener (PRD-1694)", () => {
+    const role = (overrides: Record<string, unknown>) => ({
+      isSteward: false,
+      isProtocolTeam: false,
+      isProductLead: false,
+      loading: false,
+      ...overrides,
+    });
+
+    mockUseRole.mockReturnValue(role({ isSteward: true, loading: true }));
+    renderCanvasShell("/review/work");
+    expect(mockUseStewardReadGrant).toHaveBeenLastCalledWith({ requestOnSignIn: false });
+
+    for (const [overrides, asks] of [
+      [{ isSteward: true }, true],
+      [{ isSteward: true, role: "deployer" }, true],
+      [{ isProtocolTeam: true }, true],
+      [{ isProductLead: true }, true],
+      [{ role: "deployer" }, false],
+      [{ role: "user" }, false],
+    ] as const) {
+      mockUseStewardReadGrant.mockClear();
+      mockUseRole.mockReturnValue(role(overrides));
+      renderCanvasShell("/review/work");
+      expect(mockUseStewardReadGrant).toHaveBeenLastCalledWith({ requestOnSignIn: asks });
+    }
   });
 
   it("keeps CanvasLayout as the ready shell for direct canvas bookmarks", () => {

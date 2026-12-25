@@ -10,8 +10,9 @@
  *    what has settled. Splitting here means the two tabs can never disagree about
  *    where a commitment lives.
  * 2. **A badge counts acts, never inventory.** Each tab reports what needs an act
- *    *on that tab*, and the header control carries their sum, so the two are
- *    derived from one number rather than computed twice.
+ *    *on that tab*. These are the promise's own acts; a voucher booking's own step
+ *    is read per booking and added by the Commitments sheet and Home's badge, which
+ *    sum the same per-tab counts.
  *
  * Given the active garden's scope (DL-129), both rules apply to the promises that
  * involve that garden: those in its pool, those its people work and those it pays
@@ -48,10 +49,8 @@ export interface CommitmentsInbox {
   settled: InboxCommitment[];
   /** What needs an act on the Live tab. */
   liveActCount: number;
-  /** What needs an act on the Over time tab. Settled work needs nothing. */
+  /** What needs an act on the Over time tab. A settled promise's own acts need nothing. */
   settledActCount: number;
-  /** The header control's number: the tabs' sum, so the two cannot disagree. */
-  totalActCount: number;
   availability: ReturnType<typeof useCommitments>["availability"];
   isLoading: boolean;
   isError: boolean;
@@ -195,7 +194,6 @@ export function useCommitmentsInbox({
 
   return {
     ...partitioned,
-    totalActCount: partitioned.liveActCount + partitioned.settledActCount,
     availability: query.availability,
     // A scoped list waits for the pools, or it would show promises it cannot place yet.
     isLoading: query.isLoading || pools.isLoading,

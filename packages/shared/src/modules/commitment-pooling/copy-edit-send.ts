@@ -15,11 +15,14 @@
  * @module modules/commitment-pooling/copy-edit-send
  */
 
+import type { Address } from "../../types/domain";
+import { CommitmentPoolingModuleABI } from "../../utils/blockchain/contracts";
 import type { BatchBudget } from "../transactions/batch-types";
 import type { ContractCall, TransactionSender } from "../transactions/types";
 import { logger } from "../app/logger";
-import { type CreationSendMode, missOfSend } from "./creation-send";
+import { type CreationSendMode, copiesSendMode, missOfSend } from "./creation-send";
 import { chunkCopies, type SeedCopyMiss } from "./seed-sets";
+import type { CommitmentReadModel } from "./types-core";
 
 export type CopyEditStatus = "waiting" | "wallet" | "confirming" | "changed" | "not-changed";
 
@@ -121,4 +124,85 @@ export async function sendCopyEdits(input: {
     }
   }
   return input.commitmentIds.map((commitmentId) => progress.get(commitmentId) as CopyEditProgress);
+}
+
+/** Promises canceled per wallet approval when bundling. */
+export const CANCEL_BUNDLE_SIZE = 50;
+
+/**
+ * Passkey ceilings for one bundle of commitment cancellations on Arbitrum One.
+ * Matches `REWARD_EDIT_BUDGETS` (each `cancelCommitment` writes terminal state
+ * and a reason CID, comparable to `setDeclaredConsideration`).
+ */
+const CANCEL_BUDGETS: Partial<Record<number, BatchBudget>> = {
+  42161: {
+    maxCalls: CANCEL_BUNDLE_SIZE,
+    maxCalldataBytes: 20_480,
+    maxGas: "8000000",
+    maxFeePerGas: "1000000000",
+    maxFee: "2000000000000000",
+    sponsorship: "required",
+  },
+};
+
+export type CancelProgress = CopyEditProgress;
+
+/** Whether a pool steward can still cancel this commitment on chain (`TerminalLib`). */
+export function isCancelableCommitment(
+  commitment: Pick<CommitmentReadModel, "onchainState">
+): boolean {
+  return (
+    commitment.onchainState === "OFFERED" ||
+    commitment.onchainState === "REQUESTED" ||
+    commitment.onchainState === "ACCEPTED"
+  );
+}
+
+export function cancelBudget(chainId: number): BatchBudget | null {
+  return CANCEL_BUDGETS[chainId] ?? null;
+}
+
+/** How bulk cancel asks: bundled where the sender can, otherwise once per promise. */
+export function cancelSendMode(
+  sender: TransactionSender | null,
+  chainId: number
+): Promise<CreationSendMode> {
+  return copiesSendMode(sender, chainId, "commitment-cancellations", cancelBudget(chainId));
+}
+
+/**
+ * Cancel several promises with one shared pinned reason CID through `sendCopyEdits`:
+ * bundled in one signature for passkey/email smart accounts and EIP-5792 wallets/Safes,
+ * and sequential with per-promise progress for plain EOA wallets.
+ */
+export async function sendCancelCommitments(input: {
+  sender: TransactionSender | null;
+  chainId: number;
+  moduleAddress: Address;
+  /** Cancelable commitment ids; the contract refuses terminal or ready commitments. */
+  commitmentIds: readonly bigint[];
+  /** One shared pinned reason CID applied to every canceled commitment. */
+  reasonCID: string;
+  /** Send once per promise after an earlier bundle hit passkey ceilings. */
+  oneByOne?: boolean;
+  /** Told each time a promise moves. Report-only: a throw here never reaches a send. */
+  onCopy?: (progress: CancelProgress) => void;
+}): Promise<CancelProgress[]> {
+  const { sender, chainId, moduleAddress, reasonCID, oneByOne = false } = input;
+  const mode = oneByOne ? "one-by-one" : await cancelSendMode(sender, chainId);
+  return sendCopyEdits({
+    sender,
+    mode,
+    commitmentIds: input.commitmentIds,
+    callFor: (commitmentId: bigint): ContractCall => ({
+      address: moduleAddress,
+      abi: CommitmentPoolingModuleABI,
+      functionName: "cancelCommitment",
+      args: [commitmentId, reasonCID],
+      chainId,
+    }),
+    bundleSize: CANCEL_BUNDLE_SIZE,
+    batchBudget: cancelBudget(chainId),
+    onCopy: input.onCopy,
+  });
 }

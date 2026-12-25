@@ -211,6 +211,84 @@ export const Default: Story = {
   },
 };
 
+export const SizeScale: Story = {
+  render: function SizeScalePreview() {
+    const [active, setActive] = useState<"small" | "medium" | "flow" | null>(null);
+    return (
+      <div className="flex flex-wrap items-center gap-3 rounded-[var(--m3-shape-lg)] border border-[rgb(var(--m3-outline-variant))] bg-[rgb(var(--m3-surface-container-lowest))] p-6">
+        <Button type="button" emphasis="secondary" size="sm" onClick={() => setActive("small")}>
+          Small (448px)
+        </Button>
+        <Button type="button" emphasis="secondary" size="sm" onClick={() => setActive("medium")}>
+          Medium (672px)
+        </Button>
+        <Button type="button" emphasis="primary" size="sm" onClick={() => setActive("flow")}>
+          Flow (1024px)
+        </Button>
+        <AdminDialog
+          open={active === "small"}
+          onOpenChange={(open) => {
+            if (!open) setActive(null);
+          }}
+          size="small"
+          tone="community"
+          title="Manage Roles"
+          description="Small dialogs are 448px wide on desktop and tall (70%) on phones."
+          actions={{
+            primary: { label: "Save", onClick: () => setActive(null) },
+            secondary: { label: "Cancel", onClick: () => setActive(null) },
+          }}
+        >
+          <p>Short forms and confirmations fit their content up to 85% of the window.</p>
+        </AdminDialog>
+        <AdminDialog
+          open={active === "medium"}
+          onOpenChange={(open) => {
+            if (!open) setActive(null);
+          }}
+          size="medium"
+          tone="garden"
+          title="Pool Details"
+          description="Medium dialogs are 672px wide on desktop and tall (70%) on phones."
+          actions={{
+            secondary: { label: "Close", onClick: () => setActive(null) },
+          }}
+        >
+          <p>Details, lists, and search use the Medium width and scroll inside past 85dvh.</p>
+        </AdminDialog>
+        <AdminDialog
+          open={active === "flow"}
+          onOpenChange={(open) => {
+            if (!open) setActive(null);
+          }}
+          size="flow"
+          variant="flow"
+          tone="garden"
+          className={ADMIN_FLOW_DIALOG_CLASS}
+          title="Seed Promises"
+          bodyClassName="flex min-h-0 flex-col !overflow-hidden"
+        >
+          <ActionFlowShell
+            layout="dialog"
+            title="Seed Promises"
+            stepTitle="What"
+            footer={
+              <Button type="button" emphasis="primary" size="sm" onClick={() => setActive(null)}>
+                Continue
+              </Button>
+            }
+          >
+            <p className="type-body text-text-sub">
+              Flow dialogs are 1024px wide and always 85% tall on desktop, full tier (85%) on
+              phones.
+            </p>
+          </ActionFlowShell>
+        </AdminDialog>
+      </div>
+    );
+  },
+};
+
 export const StateCatalog: Story = {
   render: () => (
     <div className="grid gap-4 md:grid-cols-2">
@@ -306,7 +384,7 @@ function FlowSheet() {
   return (
     <AdminDialog
       open
-      size="lg"
+      size="flow"
       variant="flow"
       className={ADMIN_FLOW_DIALOG_CLASS}
       onOpenChange={() => undefined}
@@ -362,12 +440,10 @@ export const FlowVariant: Story = {
       '[data-component="AdminDialog"][data-slot="surface"]'
     );
     await waitFor(() => expect(surface).not.toBeNull());
-    // Flow variant drives the action-flow host — centered on desktop,
-    // full-width bottom sheet on mobile, never a fullscreen takeover.
-    // The flow variant sizes itself through FLOW_SIZE; the size scale collapsed to
-    // sm/md/lg, so the surface reports the "lg" tier.
+    // Flow variant drives the action-flow host — centered on desktop (1024px wide,
+    // 85dvh tall), full sheet tier (85dvh) on phones, never a fullscreen takeover.
     await expect(surface).toHaveAttribute("data-variant", "flow");
-    await expect(surface).toHaveAttribute("data-size", "lg");
+    await expect(surface).toHaveAttribute("data-size", "flow");
     // Single header: the flow variant suppresses AdminDialog's structured header
     // (data-slot="header"), so ActionFlowShell's header is the only title bar.
     await expect(surface?.querySelector('[data-slot="header"]')).toBeNull();

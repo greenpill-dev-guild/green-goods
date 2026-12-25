@@ -1,0 +1,225 @@
+{
+  "version": 2,
+  "feature": {
+    "slug": "story-template-and-consent",
+    "title": "Story Template and Consent Vocabulary",
+    "kind": "feature",
+    "stage": "active"
+  },
+  "workflow": {
+    "overall_status": "active",
+    "priority": "p2",
+    "created_at": "2026-12-19T00:00:00.000Z",
+    "updated_at": "2026-12-21T06:51:48.000Z"
+  },
+  "links": {
+    "brief": "brief.md",
+    "spec": "spec.md",
+    "plan": "plan.todo.md",
+    "eval": "eval.md"
+  },
+  "linear": {
+    "parentIssue": "PRD-1783",
+    "project": "P-PRD-40",
+    "initiative": null,
+    "syncDirection": "plans_to_linear_visibility",
+    "lastSyncedAt": null,
+    "lanes": {
+      "ui": {
+        "issue": "PRD-1786"
+      }
+    },
+    "laneSyncMode": "parent_only",
+    "stateSyncMode": "preserve_existing"
+  },
+  "taxonomy": {
+    "initiative": "engineering-quality",
+    "tracks": ["shared", "docs", "client"],
+    "work_types": ["research", "implementation"],
+    "surfaces": [
+      "packages/shared/src/ontology",
+      "packages/shared/src/i18n",
+      "packages/client/src/views/Public/Privacy.tsx",
+      "docs/docs/reference",
+      "docs/docs/community/steward-guide"
+    ],
+    "depends_on_features": []
+  },
+  "notes": [
+    "The maintainer accepted decisions D1 to D19 and the wording of the six ontology entries on 2026-12-19.",
+    "Follows decision D21 of the closed ontology-knowledge-graph hub.",
+    "Steps 2, 3, 4, 6 and 7 land outside this repository and have no lane here; plan.todo.md tracks them.",
+    "No private record, name or path belongs in this hub.",
+    "On 2026-12-20 the maintainer kept the consent exception, left \"funders only\" under D2 until it first happens, and said the 2026 brief is published. Its date and place are still to come."
+  ],
+  "lanes": {
+    "ui": {
+      "owner": "claude",
+      "status": "in_progress",
+      "branch": "docs/story-consent-privacy",
+      "depends_on": ["state_api"],
+      "handoff": "handoffs/claude-ui.md",
+      "tdd": {
+        "mode": "not_applicable",
+        "status": "pending",
+        "red": {
+          "command": "",
+          "evidence": ""
+        },
+        "green": {
+          "command": "",
+          "evidence": ""
+        },
+        "note": "Steps 5a and 5b change wording only. Use docs and catalog checks, readers and rendered captures. The maintainer read the English ask and agreed to step 5b. Both translation reads are deferred. Keep the guide's caution and the D15 safeguards before publication."
+      },
+      "skill_tags": ["ui", "docs"],
+      "manual_blocked": false,
+      "ready_when_dependencies_met": false
+    },
+    "state_api": {
+      "owner": "claude",
+      "status": "completed",
+      "branch": "feature/story-consent-terms",
+      "depends_on": [],
+      "handoff": "handoffs/codex-state-api.md",
+      "tdd": {
+        "mode": "required",
+        "status": "green_recorded",
+        "red": {
+          "command": "bun run --cwd packages/shared test -- src/__tests__/ontology/query.test.ts",
+          "evidence": "Before the terms existed: 1 failed, 13 passed. The new case found no story-consent term."
+        },
+        "green": {
+          "command": "bun run --cwd packages/shared test -- src/__tests__/ontology/query.test.ts && bun run check --only ontology",
+          "evidence": "14 of 14 pass at 73b1cf353; the ontology gate passes, pack 1.0.0 to 1.1.0."
+        },
+        "note": "Step 1 only. See the lane handoff receipt."
+      },
+      "skill_tags": ["ontology", "data-layer"]
+    },
+    "contracts": {
+      "owner": "codex",
+      "status": "n/a",
+      "branch": null,
+      "depends_on": [],
+      "handoff": "handoffs/codex-contracts.md",
+      "tdd": {
+        "mode": "not_applicable",
+        "status": "pending",
+        "red": {
+          "command": "",
+          "evidence": ""
+        },
+        "green": {
+          "command": "",
+          "evidence": ""
+        },
+        "note": "No contract work."
+      },
+      "skill_tags": ["contracts"]
+    },
+    "qa_pass_1": {
+      "owner": "claude",
+      "status": "blocked",
+      "ready_when_dependencies_met": true,
+      "manual_blocked": false,
+      "branch": null,
+      "depends_on": ["ui", "state_api", "contracts"],
+      "handoff": "handoffs/claude-qa-pass-1.md",
+      "skill_tags": ["testing", "review"]
+    },
+    "qa_pass_2": {
+      "owner": "codex",
+      "status": "blocked",
+      "ready_when_dependencies_met": false,
+      "manual_blocked": true,
+      "blocked_reason": "Also waits for steps 6 and 7, which have no lane here, so the hub cannot read as done before them.",
+      "branch": null,
+      "depends_on": ["qa_pass_1"],
+      "handoff": "handoffs/codex-qa-pass-2.md",
+      "skill_tags": ["testing", "review"]
+    }
+  },
+  "history": [
+    {
+      "timestamp": "2026-12-19T21:56:18.000Z",
+      "actor": "claude",
+      "lane": "system",
+      "status": "moved_to_active",
+      "branch": "feature/story-consent-terms",
+      "note": "Moved from ideas to active when step 1 started. The maintainer asked for it once the manifest version work (PRD-1782) had merged."
+    },
+    {
+      "timestamp": "2026-12-19T21:56:53.000Z",
+      "actor": "claude",
+      "lane": "state_api",
+      "status": "tdd_recorded",
+      "branch": "feature/story-consent-terms",
+      "note": "Step 1 failing and passing runs recorded; see the lane handoff receipt."
+    },
+    {
+      "timestamp": "2026-12-20T02:23:23.000Z",
+      "actor": "claude",
+      "lane": "state_api",
+      "status": "completed",
+      "branch": "feature/story-consent-terms",
+      "note": "Step 1 is merged. Step 2, which has no lane here, passed and merged in the private checker's repository."
+    },
+    {
+      "timestamp": "2026-12-20T07:45:18.000Z",
+      "actor": "claude",
+      "lane": "system",
+      "status": "status_reconciled",
+      "branch": "chore/story-consent-step-3-record",
+      "note": "Steps 3 and 4, which have no lane here, are done. Step 3 merged in the private checker's repository after step 4 moved the existing stories."
+    },
+    {
+      "timestamp": "2026-12-20T09:40:00.000Z",
+      "actor": "claude",
+      "lane": "system",
+      "status": "decisions_recorded",
+      "branch": "chore/story-consent-decisions",
+      "note": "Recorded four answers the maintainer gave on 2026-12-20: the consent exception stays, \"funders only\" stays under D2, step 5a may start, and the 2026 brief is published."
+    },
+    {
+      "timestamp": "2026-12-20T10:30:00.000Z",
+      "actor": "claude",
+      "lane": "ui",
+      "status": "in_progress",
+      "branch": "docs/story-consent-ask",
+      "note": "Step 5a written: the steward guide page with the ask in three languages, and the People in stories section and checklist line in brand voice. The maintainer settled D20 to D22 first. The Spanish and the Portuguese await a speaker's read."
+    },
+    {
+      "timestamp": "2026-12-21T04:25:02.000Z",
+      "actor": "codex",
+      "lane": "ui",
+      "status": "in_progress",
+      "branch": null,
+      "note": "On 20 December 2026 Pacific time, the maintainer reviewed the English ask as written and agreed to step 5b in a more conversational voice. No country was named or law checked (A3). No legal clearance or release approval was given."
+    },
+    {
+      "timestamp": "2026-12-21T04:42:44.000Z",
+      "actor": "codex",
+      "lane": "system",
+      "status": "linear_recorded",
+      "branch": null,
+      "note": "Recorded PRD-1786 for step 5b only. PRD-1783 stays In Review for steps 1 and 5a."
+    },
+    {
+      "timestamp": "2026-12-21T05:06:58.000Z",
+      "actor": "codex",
+      "lane": "ui",
+      "status": "in_progress",
+      "branch": null,
+      "note": "Step 5b written locally in English, Spanish and Portuguese. See the UI handoff for checks and captures. Both speaker reads remain deferred. The caution and the pre-publication checks stay in place."
+    },
+    {
+      "timestamp": "2026-12-21T06:51:48.000Z",
+      "actor": "codex",
+      "lane": "ui",
+      "status": "in_progress",
+      "branch": "docs/story-consent-privacy",
+      "note": "The maintainer approved the English privacy section on 20 December 2026 Pacific time and requested the Spanish and Portuguese versions and a PR into develop. The speaker checks for the step 5a guide remain open."
+    }
+  ]
+}

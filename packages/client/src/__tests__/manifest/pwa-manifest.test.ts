@@ -116,7 +116,10 @@ describe("PWA manifest branding", () => {
     expect(alpha.manifestId).not.toBe(PWA_MANIFEST_ID);
     expect(alpha.name).toBe("Green Goods Alpha");
     expect(alpha.shortName).not.toBe(beta.shortName);
-    expect(alpha.themeColor).toBe(beta.themeColor);
+    // Colour tells alpha from beta: violet where beta is dark green.
+    expect(alpha.themeColor).toBe("#5B2CC9");
+    expect(alpha.backgroundColor).toBe("#5B2CC9");
+    expect(alpha.themeColor).not.toBe(beta.themeColor);
     // Every icon is alpha's own, and each one is shipped.
     const icons = [
       alpha.browserIcon,
@@ -139,7 +142,7 @@ describe("PWA manifest branding", () => {
     expect(resolvePwaManifestFlavor({ PWA_MANIFEST_FLAVOR: "alpha" })).toBe("alpha");
     expect(resolvePwaManifestFlavor({ VERCEL_GIT_COMMIT_REF: "develop" })).toBe("production");
     // A deployment signal naming alpha off the alpha branch passes to the next signal, as before.
-    expect(resolvePwaManifestFlavor({ SENTRY_ENVIRONMENT: "alpha", APP_ENV: "staging" })).toBe(
+    expect(resolvePwaManifestFlavor({ VERCEL_TARGET_ENV: "alpha", APP_ENV: "staging" })).toBe(
       "staging"
     );
   });

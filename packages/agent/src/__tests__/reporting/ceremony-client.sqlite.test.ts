@@ -49,7 +49,7 @@ function browserClient(): CeremonyClient {
 }
 
 function requestIdOf(link: string): string {
-  return link.split("/").at(-1) ?? "";
+  return new URL(link).pathname.split("/").at(-1) ?? "";
 }
 
 async function prove(client: CeremonyClient, challengeId: string, account: PrivateKeyAccount) {

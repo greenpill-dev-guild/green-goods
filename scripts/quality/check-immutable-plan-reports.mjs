@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { existsSync, realpathSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -90,6 +91,47 @@ function isCanonicalStageMove(entry) {
   );
 }
 
+const liveStatusPattern = /^(\.plans\/(?:active|backlog|ideas)\/[^/]+)\/status\.json$/;
+
+/**
+ * Maps each renamed live hub to its new folder, read from its status.json rename in the same diff. A
+ * hub that also loses a file is being archived, not renamed, even when git pairs its status.json with
+ * another hub's.
+ */
+function renamedHubs(entries) {
+  const renames = new Map();
+  const shrinking = new Set();
+  for (const entry of entries) {
+    if (entry.status === "D") {
+      const hub = hubPrefixPattern.exec(entry.path);
+      if (hub) shrinking.add(hub[1]);
+      continue;
+    }
+    if (entry.status !== "R" || !entry.oldPath || !entry.path) continue;
+    const from = liveStatusPattern.exec(entry.oldPath);
+    const to = liveStatusPattern.exec(entry.path);
+    if (from && to && from[1] !== to[1]) renames.set(from[1], to[1]);
+  }
+  for (const hub of shrinking) renames.delete(hub);
+  return renames;
+}
+
+/**
+ * A hub renamed to a new slug carries its reports with it. The move keeps each report byte for byte,
+ * under the same name, into the folder its status.json moved to, so it is not an edit.
+ */
+function isCanonicalHubRename(entry, hubRenames) {
+  if (entry.status !== "R" || entry.similarity !== 100 || !entry.oldPath || !entry.path) {
+    return false;
+  }
+  const source = liveReportPattern.exec(entry.oldPath);
+  const destination = liveReportPattern.exec(entry.path);
+  if (!source || !destination || source[3] !== destination[3]) return false;
+  const sourceHub = `.plans/${source[1]}/${source[2]}`;
+  const destinationHub = `.plans/${destination[1]}/${destination[2]}`;
+  return hubRenames.get(sourceHub) === destinationHub;
+}
+
 const hubPrefixPattern = /^(\.plans\/[^/]+\/[^/]+)\//;
 
 function hubOfStatusDeletion(entryPath) {
@@ -107,11 +149,18 @@ export function immutableReportViolations(entries) {
     const hub = hubOfStatusDeletion(entry.path);
     if (hub) retiredHubs.add(hub);
   }
+  const hubRenames = renamedHubs(entries);
   const failures = [];
   for (const entry of entries) {
     if (entry.status === "A" || entry.status === "C") continue;
     const historicalPath = entry.oldPath ?? entry.path;
-    if (isCanonicalArchiveMove(entry) || isCanonicalStageMove(entry)) continue;
+    if (
+      isCanonicalArchiveMove(entry) ||
+      isCanonicalStageMove(entry) ||
+      isCanonicalHubRename(entry, hubRenames)
+    ) {
+      continue;
+    }
     if (entry.status === "D") {
       const hubOfEntry = hubPrefixPattern.exec(historicalPath);
       if (hubOfEntry && retiredHubs.has(hubOfEntry[1])) continue;
@@ -154,7 +203,9 @@ function main() {
     if (failures.length > 0) {
       console.error(`check-immutable-plan-reports: ${failures.length} immutable report change(s):`);
       for (const failure of failures) console.error(`- ${failure}`);
-      console.error("Restore the historical report and add a new correction or closure artifact.");
+      console.error(
+        "Restore the historical report and record the correction or closure in the hub's plan.todo.md, the pull request or Linear.",
+      );
       process.exit(1);
     }
     console.log("check-immutable-plan-reports: existing dated reports are unchanged.");
@@ -164,4 +215,4 @@ function main() {
   }
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === scriptPath) main();
+if (process.argv[1] && existsSync(process.argv[1]) && realpathSync(process.argv[1]) === realpathSync(scriptPath)) main();

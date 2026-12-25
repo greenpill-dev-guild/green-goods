@@ -115,6 +115,20 @@ contract CommitmentPoolingSyncTest is CommitmentPoolingFixture {
         module.syncWorkDecisions(commitmentId, _uids(approvalUID));
     }
 
+    /// @notice PRD-1608 raised the linked-works total to 500, but one catch-up call still replays at most 40.
+    function testSyncWorkDecisions_replaysAtMostFortyDecisionsPerCall() public {
+        uint256 commitmentId = _acceptedDomainImpact(keccak256("sync-batch-bound"));
+        assertGt(module.MAX_LINKED_WORKS_PER_COMMITMENT(), 40);
+        bytes32[] memory supplied = new bytes32[](41);
+        for (uint256 i = 0; i < supplied.length; i++) {
+            supplied[i] = keccak256(abi.encode("sync-batch-bound", i));
+        }
+
+        vm.expectRevert(abi.encodeWithSelector(ICommitmentPoolingModule.TooManyLinkedWorks.selector, 41, 40));
+        vm.prank(POOL_STEWARD);
+        module.syncWorkDecisions(commitmentId, supplied);
+    }
+
     function testSyncAppliesTheCurrentDecisionAndCountsTheRequirement() public {
         uint256 commitmentId = _acceptedDomainImpact(keccak256("sync-applies"));
         _link(commitmentId, WORK_A, 0);
@@ -198,21 +212,86 @@ contract CommitmentPoolingSyncTest is CommitmentPoolingFixture {
         module.syncWorkDecisions(otherId, _uids(approvalUID));
     }
 
-    function testOmittingAStaleLinkedWorkRevertsTheWholeCatchUp() public {
-        uint256 commitmentId = _acceptedDomainImpact(keccak256("sync-omission"));
-        _link(commitmentId, WORK_A, 0);
-        _link(commitmentId, WORK_B, 1);
-        _decision(WORK_A, 0, true, 1);
-        bytes32 approvalB = _decision(WORK_B, 1, true, 1);
+    /// @notice A target of one with 41 stale approvals: the first batch completes the requirement, so
+    ///         the automatic freeze waits for the batch that leaves no link stale, and a freeze by
+    ///         hand still refuses in between.
+    function testSyncWorkDecisions_defersTheAutomaticFreezeWhileAnotherLinkedWorkIsStale() public {
+        uint256 commitmentId = _acceptedSingleRequirementDomainImpact(keccak256("sync-defer"));
+        uint256 linked = 41;
+        bytes32[] memory works = new bytes32[](linked);
+        bytes32[] memory decisions = new bytes32[](linked);
+        for (uint256 i = 0; i < linked; i++) {
+            works[i] = keccak256(abi.encode("sync-defer-work", i));
+            _link(commitmentId, works[i], 0);
+            decisions[i] = _decision(works[i], 0, true, 1);
+        }
 
-        // Work A is equally stale, so syncing only B cannot freeze A's missing decision.
+        vm.prank(POOL_STEWARD);
+        module.syncWorkDecisions(commitmentId, _slice(decisions, 0, 40));
+        ICommitmentPoolingModule.Commitment memory pending = module.getCommitment(commitmentId);
+        assertEq(uint256(pending.state), uint256(ICommitmentPoolingModule.CommitmentState.Accepted));
+        assertFalse(pending.contributorsFrozen);
+        assertEq(module.getRequirement(commitmentId, 0).approvedCount, 40);
+
         vm.expectRevert(
             abi.encodeWithSelector(
-                ICommitmentPoolingModule.IncompleteDecisionHistory.selector, WORK_A, uint64(1), uint64(0)
+                ICommitmentPoolingModule.IncompleteDecisionHistory.selector, works[40], uint64(1), uint64(0)
             )
         );
         vm.prank(POOL_STEWARD);
-        module.syncWorkDecisions(commitmentId, _uids(approvalB));
+        module.markReadyForConfirmation(commitmentId, "freeze with a stale link");
+
+        vm.prank(POOL_STEWARD);
+        module.syncWorkDecisions(commitmentId, _slice(decisions, 40, 1));
+        ICommitmentPoolingModule.Commitment memory ready = module.getCommitment(commitmentId);
+        assertEq(uint256(ready.state), uint256(ICommitmentPoolingModule.CommitmentState.ReadyForConfirmation));
+        assertTrue(ready.contributorsFrozen);
+    }
+
+    /// @notice PRD-1608: more stale links than one call carries catch up over several 40-decision calls.
+    function testSyncWorkDecisions_catchesUpMoreThanFortyStaleLinksInBatches() public {
+        uint32 target = 120;
+        uint256 batch = 40;
+        ICommitmentPoolingModule.CreateCommitmentParams memory params = _baseParams(keccak256("sync-120"));
+        params.commitmentType = ICommitmentPoolingModule.CommitmentType.DomainImpact;
+        params.requirements = new ICommitmentPoolingModule.CommitmentRequirementInput[](1);
+        params.requirements[0] =
+            ICommitmentPoolingModule.CommitmentRequirementInput({ actionUID: 0, requiredCount: target });
+        vm.prank(CREATOR);
+        uint256 commitmentId = module.createCommitment(params);
+        _acceptOffer(commitmentId);
+
+        bytes32[] memory works = new bytes32[](target);
+        bytes32[] memory decisions = new bytes32[](target);
+        for (uint256 i = 0; i < target; i++) {
+            works[i] = keccak256(abi.encode("sync-120-work", i));
+            _link(commitmentId, works[i], 0);
+            decisions[i] = _decision(works[i], 0, true, 1);
+        }
+
+        for (uint256 round = 0; round < 2; round++) {
+            vm.prank(POOL_STEWARD);
+            module.syncWorkDecisions(commitmentId, _slice(decisions, round * batch, batch));
+            assertEq(module.getRequirement(commitmentId, 0).approvedCount, (round + 1) * batch);
+        }
+
+        // Eighty are counted and forty are stale: a freeze by hand must still refuse.
+        vm.expectRevert(
+            abi.encodeWithSelector(
+                ICommitmentPoolingModule.IncompleteDecisionHistory.selector, works[80], uint64(1), uint64(0)
+            )
+        );
+        vm.prank(POOL_STEWARD);
+        module.markReadyForConfirmation(commitmentId, "freeze with stale links");
+
+        vm.prank(POOL_STEWARD);
+        module.syncWorkDecisions(commitmentId, _slice(decisions, 2 * batch, batch));
+
+        assertEq(module.getRequirement(commitmentId, 0).approvedCount, target);
+        assertEq(module.getContributor(commitmentId, CREATOR).approvedWorkCredits, target);
+        ICommitmentPoolingModule.Commitment memory ready = module.getCommitment(commitmentId);
+        assertEq(uint256(ready.state), uint256(ICommitmentPoolingModule.CommitmentState.ReadyForConfirmation));
+        assertTrue(ready.contributorsFrozen);
     }
 
     function testSyncAppliesOnlyTheCurrentDecisionWhenHistoryIsSupplied() public {
@@ -359,6 +438,13 @@ contract CommitmentPoolingSyncTest is CommitmentPoolingFixture {
         _setApprovalAttestation(decisionUID, workUID, actionUID, approved);
         decisionResolver.setDecisionSequence(decisionUID, sequence);
         decisionResolver.setLatestDecisionSequence(workUID, sequence);
+    }
+
+    function _slice(bytes32[] memory values, uint256 start, uint256 length) private pure returns (bytes32[] memory out) {
+        out = new bytes32[](length);
+        for (uint256 i = 0; i < length; i++) {
+            out[i] = values[start + i];
+        }
     }
 
     function _uids(bytes32 uid) private pure returns (bytes32[] memory uids) {

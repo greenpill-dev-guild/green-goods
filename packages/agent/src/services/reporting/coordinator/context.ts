@@ -76,9 +76,13 @@ export type TurnPlan =
 const TEXT_ANSWER_PROMPTS = new Set([
   "select_garden",
   "select_action",
+  "suggest_last",
   "field",
+  "fields",
   "time",
   "time_unit",
+  "clarify_count",
+  "clarify_time",
   "title",
   "feedback",
   "conflict",

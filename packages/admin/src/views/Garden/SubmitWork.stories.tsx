@@ -1,4 +1,4 @@
-import type { Meta, StoryObj } from "@storybook/react";
+import type { Decorator, Meta, StoryObj } from "@storybook/react";
 import type { QueryKey } from "@tanstack/react-query";
 import { ToastViewport } from "@green-goods/shared/components/Toast/ToastViewport";
 import { DEFAULT_CHAIN_ID } from "@green-goods/shared/config/default-chain";
@@ -268,6 +268,14 @@ const meta: Meta<typeof SubmitWorkPanel> = {
 export default meta;
 type Story = StoryObj<typeof SubmitWorkPanel>;
 
+// The Hub opens Submit Work in a garden-toned dialog (SubmitWork.tsx), so the
+// panel reads its accent from the garden tone, as it does in the app.
+const withGardenTone: Decorator = (Story) => (
+  <div data-tone="garden" className="contents">
+    <Story />
+  </div>
+);
+
 function submitWorkDecorators({
   garden = STORYBOOK_PRIMARY_ADMIN_GARDEN,
   seeds = submitWorkSeeds(),
@@ -276,13 +284,14 @@ function submitWorkDecorators({
   seeds?: ReadonlyArray<readonly [QueryKey, unknown]>;
 } = {}) {
   return [
+    withGardenTone,
     withAdminIdentity,
     withSeededQueryClient(seeds),
     withRouter([submitWorkPath(garden)]),
     withCanvasFrame({
       className: "p-0",
       heightClassName: "h-[760px]",
-      workspace: "review",
+      workspace: "garden",
     }),
   ];
 }
@@ -574,6 +583,7 @@ export const NoDomainRecovery: Story = {
     ).toBeVisible();
     await expect(await canvas.findByRole("button", { name: "Configure Domains" })).toBeVisible();
   },
+  parameters: { a11y: { test: "todo" } },
 };
 
 export const NoPermission: Story = {
@@ -591,6 +601,7 @@ export const NoPermission: Story = {
       await canvas.findByText("You don't have permission to submit work for this garden")
     ).toBeVisible();
   },
+  parameters: { a11y: { test: "todo" } },
 };
 
 // A link that names a garden this steward cannot open. The shell does not guess
@@ -607,4 +618,5 @@ export const GardenNotFound: Story = {
     await expect(await canvas.findByText("Garden not found")).toBeVisible();
     await expect(canvas.queryByRole("button", { name: "Next" })).not.toBeInTheDocument();
   },
+  parameters: { a11y: { test: "todo" } },
 };

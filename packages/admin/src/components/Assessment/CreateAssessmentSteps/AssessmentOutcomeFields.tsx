@@ -53,6 +53,7 @@ export function AssessmentOutcomeFields({
         onChange={(e) => onChange("description", e.target.value)}
         onBlur={() => onBlur("description")}
         error={errors.description}
+        reserveMessage
         inputProps={{ "aria-describedby": helpIds.description }}
       />
 
@@ -67,6 +68,7 @@ export function AssessmentOutcomeFields({
         onChange={(e) => onChange("metric", e.target.value)}
         onBlur={() => onBlur("metric")}
         error={errors.metric}
+        reserveMessage
         selectProps={{ "aria-describedby": helpIds.metric }}
       >
         <option value="">
@@ -98,6 +100,7 @@ export function AssessmentOutcomeFields({
         onChange={(e) => onChange("target", e.target.valueAsNumber)}
         onBlur={() => onBlur("target")}
         error={errors.target}
+        reserveMessage
         inputProps={{ min: 0, step: "any", "aria-describedby": helpIds.target }}
       />
 

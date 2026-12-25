@@ -27,7 +27,9 @@ import {
   overlayDeadline,
 } from "../../modules/work/local-status-overlay";
 import {
+  ApprovalAlreadyDecidedError,
   ApprovalConnectionUnconfirmedError,
+  ApprovalDecisionUnreadError,
   createDefaultSubmitApprovalPorts,
   submitApproval,
   type SubmitApprovalOutcome,
@@ -37,6 +39,8 @@ import type { Work, WorkApprovalDraft } from "../../types/domain";
 import { hapticError, hapticSuccess } from "../../utils/app/haptics";
 import { DEBUG_ENABLED, debugLog } from "../../utils/debug";
 import { createMutationErrorHandler } from "../../utils/errors/mutation-error-handler";
+import { createAttemptLinker } from "../../modules/app/sendActAnalytics";
+import { normalizeTelemetryAddress } from "../../public-contracts/telemetry-segmentation";
 import { classifyTxError, isCancelledTxError } from "../../utils/errors/tx-error-classifier";
 import { useUser } from "../auth/useUser";
 import { useTransactionSender } from "../blockchain/useTransactionSender";
@@ -51,6 +55,20 @@ import {
 interface UseWorkApprovalParams {
   draft: WorkApprovalDraft;
   work: Work;
+  /**
+   * Asked once more as the send starts, before anything is signed, queued or shown as decided:
+   * false when the work can no longer be decided (its status turned unknown or decided while the
+   * decision was being prepared).
+   */
+  stillDecidable?: () => boolean;
+}
+
+/** Nothing was signed or sent: the work could no longer be decided when the send began. */
+class DecisionWithdrawnError extends Error {
+  constructor() {
+    super("This work can no longer be decided here.");
+    this.name = "DecisionWithdrawnError";
+  }
 }
 
 interface UseWorkApprovalDependencies {
@@ -67,6 +85,18 @@ export type { StagedReview } from "../../stores/useReviewBatchStore";
 export { type ReviewBatch, useReviewBatch } from "./useReviewBatch";
 
 const PENDING_AUTO_CLEAR_MS = LOCAL_OVERLAY_GRACE_MS;
+
+const pressOnWork = createAttemptLinker();
+/** Each press's attempt id, for its endings. */
+const reviewAttempts = new WeakMap<UseWorkApprovalParams, string>();
+
+/** A decision that reached the chain: an approval or a rejection. */
+function trackDecisionSent(
+  approved: boolean,
+  event: Parameters<typeof trackWorkApprovalSuccess>[0]
+) {
+  (approved ? trackWorkApprovalSuccess : trackWorkRejectionSuccess)(event);
+}
 type PendingWork = OverlayWork;
 interface WorkDecisionCacheSnapshot {
   work: Work;
@@ -156,17 +186,21 @@ export function useWorkApproval(dependencies: UseWorkApprovalDependencies = {}) 
 
   const reportApprovalError = useCallback(
     (error: unknown, completion: WorkApprovalCompletion) => {
-      // Refused before the wallet was asked: nothing was signed or sent.
-      if (error instanceof ApprovalConnectionUnconfirmedError) {
-        toastService.info({
-          id: "approval-submit",
-          title: formatMessage({ id: "app.offline.degraded" }),
-          message: formatMessage({ id: "app.approval.connectionUnconfirmed" }),
-          context: "approval submission",
-          suppressLogging: true,
-        });
+      // Withdrawn before anything was signed or shown: the review form already says why, and the
+      // shared toast may still belong to another decision, so it is left alone.
+      if (error instanceof DecisionWithdrawnError) return;
+      // The chain already has this work decided: nothing was sent, and the reads catch up.
+      if (error instanceof ApprovalAlreadyDecidedError) {
+        approvalToasts.alreadyReviewed();
+        refreshApprovalReads(queryClient, chainId, completion, true);
         return;
       }
+      // The chain could not say whether the work is still waiting: nothing was signed or sent.
+      if (error instanceof ApprovalDecisionUnreadError)
+        return void approvalToasts.decisionUnread(error);
+      // Refused before the wallet was asked: nothing was signed or sent.
+      if (error instanceof ApprovalConnectionUnconfirmedError)
+        return void approvalToasts.connectionUnconfirmed();
       if (isCancelledTxError(error)) {
         toastService.error({
           id: "approval-submit",
@@ -182,6 +216,7 @@ export function useWorkApproval(dependencies: UseWorkApprovalDependencies = {}) 
       hapticError();
       const actionType = completion.approved ? "approval" : "decision";
       trackWorkApprovalFailed({
+        attemptId: completion.attemptId,
         workUID: completion.workUID,
         gardenAddress: completion.gardenId,
         error: classifyTxError(error).kind,
@@ -211,7 +246,7 @@ export function useWorkApproval(dependencies: UseWorkApprovalDependencies = {}) 
         },
       });
     },
-    [authMode, chainId, formatMessage]
+    [approvalToasts, authMode, chainId, formatMessage, queryClient]
   );
 
   const onLifecycleConfirmed = useCallback(
@@ -220,21 +255,13 @@ export function useWorkApproval(dependencies: UseWorkApprovalDependencies = {}) 
       recordDecision(approval, approval.txHash, false);
       decisionCacheRef.current = null;
       hapticSuccess();
-      if (approval.approved) {
-        trackWorkApprovalSuccess({
-          workUID: approval.workUID,
-          gardenAddress: approval.gardenId,
-          txHash: approval.txHash,
-          authMode,
-        });
-      } else {
-        trackWorkRejectionSuccess({
-          workUID: approval.workUID,
-          gardenAddress: approval.gardenId,
-          txHash: approval.txHash,
-          authMode,
-        });
-      }
+      trackDecisionSent(approval.approved, {
+        attemptId: approval.attemptId,
+        workUID: approval.workUID,
+        gardenAddress: approval.gardenId,
+        txHash: approval.txHash,
+        authMode,
+      });
       toastService.success({
         id: "approval-submit",
         title: approval.approved ? "Approval submitted" : "Decision submitted",
@@ -251,8 +278,9 @@ export function useWorkApproval(dependencies: UseWorkApprovalDependencies = {}) 
     onConfirmed: onLifecycleConfirmed,
     onComplete: dependencies.onApprovalComplete,
     onFailure: (error, approval) => reportApprovalError(error, approval),
-    onStage: ({ approved, reason, stage }) => {
+    onStage: ({ approved, attemptId, reason, stage }) => {
       trackWorkApprovalLifecycle({
+        attemptId,
         approved,
         authMode,
         stage,
@@ -295,8 +323,16 @@ export function useWorkApproval(dependencies: UseWorkApprovalDependencies = {}) 
     },
     onMutate: async (variables) => {
       if (!variables) return;
-      const { draft, work } = variables;
+      const { draft, work, stillDecidable } = variables;
+      // Asked before anything starts: no wallet, no event, and no optimistic status of this
+      // steward's own, which the form would otherwise read as the work being decided already.
+      if (stillDecidable && !stillDecidable()) throw new DecisionWithdrawnError();
+      // One id per press; a press after an earlier one on the same work is its retry (PRD-1601).
+      const press = pressOnWork(`${normalizeTelemetryAddress(primaryAddress)}:${draft.workUID}`);
+      const { attemptId } = press;
+      reviewAttempts.set(variables, attemptId);
       trackWorkApprovalStarted({
+        ...press,
         workUID: draft.workUID,
         gardenAddress: work.gardenAddress,
         approved: draft.approved,
@@ -311,6 +347,7 @@ export function useWorkApproval(dependencies: UseWorkApprovalDependencies = {}) 
       if (walletSendsNow) {
         lifecycle.begin({
           approved: draft.approved,
+          attemptId,
           chainId,
           gardenId: work.gardenAddress,
           workUID: draft.workUID,
@@ -367,6 +404,7 @@ export function useWorkApproval(dependencies: UseWorkApprovalDependencies = {}) 
       if (!variables) return;
       const completion: WorkApprovalCompletion = {
         approved: variables.draft.approved,
+        attemptId: reviewAttempts.get(variables),
         gardenId: variables.work.gardenAddress,
         workUID: variables.draft.workUID,
         feedback: variables.draft.feedback,
@@ -399,21 +437,13 @@ export function useWorkApproval(dependencies: UseWorkApprovalDependencies = {}) 
       }
 
       hapticSuccess();
-      if (completion.approved) {
-        trackWorkApprovalSuccess({
-          workUID: completion.workUID,
-          gardenAddress: completion.gardenId,
-          txHash: result.hash,
-          authMode,
-        });
-      } else {
-        trackWorkRejectionSuccess({
-          workUID: completion.workUID,
-          gardenAddress: completion.gardenId,
-          txHash: result.hash,
-          authMode,
-        });
-      }
+      trackDecisionSent(completion.approved, {
+        attemptId: completion.attemptId,
+        workUID: completion.workUID,
+        gardenAddress: completion.gardenId,
+        txHash: result.hash,
+        authMode,
+      });
       recordDecision(completion, result.hash, isOfflineHash, isOfflineHash);
       // The decision waits on this device for Upload all: nothing sends it on its own.
       if (isOfflineHash) approvalToasts.savedOffline(completion.approved);
@@ -437,11 +467,21 @@ export function useWorkApproval(dependencies: UseWorkApprovalDependencies = {}) 
       }
       const completion = {
         approved: variables.draft.approved,
+        attemptId: reviewAttempts.get(variables),
         gardenId: variables.work.gardenAddress,
         workUID: variables.draft.workUID,
       };
-      if (isCancelledTxError(error)) lifecycle.cancel();
-      else lifecycle.fail();
+      // A withdrawn decision began nothing, so it leaves the lifecycle, and any earlier
+      // decision it still holds, as it was.
+      if (!(error instanceof DecisionWithdrawnError)) {
+        if (
+          isCancelledTxError(error) ||
+          error instanceof ApprovalAlreadyDecidedError ||
+          error instanceof ApprovalDecisionUnreadError
+        ) {
+          lifecycle.cancel();
+        } else lifecycle.fail();
+      }
       decisionCacheRef.current = null;
       reportApprovalError(error, completion);
     },

@@ -6,6 +6,7 @@ import {
   type WorkLinkIntent,
 } from "@green-goods/shared/commitment-pooling";
 import { DEFAULT_CHAIN_ID } from "@green-goods/shared/config/default-chain";
+import { formatCommitmentUnits } from "@green-goods/shared/i18n/commitmentUnits";
 import { useIntl } from "react-intl";
 
 import { presentState } from "@/components/Features/Commitments";
@@ -25,9 +26,13 @@ export interface WorkForSheetProps {
  * step. Not for This Promise replaces the Fulfills box Review used to carry.
  */
 export function WorkForSheet({ open, onClose, intent, onUnlink }: WorkForSheetProps) {
-  const { formatMessage } = useIntl();
+  const intl = useIntl();
+  const { formatMessage } = intl;
   const chainId = DEFAULT_CHAIN_ID;
   const { commitment } = useCommitment({ chainId, commitmentId: intent.commitmentId });
+  const units = commitment?.unitLabel
+    ? formatCommitmentUnits(intl, commitment.targetUnits, commitment.unitLabel)
+    : null;
   const cycle = useCommitmentCycleLabel({ chainId, cycleId: commitment?.cycleId });
   const state = commitment ? presentState(commitment.derivedState) : null;
   // A garden's request is the promise garden work keeps; the sheet says so beside its season.
@@ -68,6 +73,12 @@ export function WorkForSheet({ open, onClose, intent, onUnlink }: WorkForSheetPr
           </p>
         </section>
         <FactList>
+          {units ? (
+            <FactRow
+              label={formatMessage({ id: "app.garden.workFor.unit", defaultMessage: "Unit" })}
+              value={units}
+            />
+          ) : null}
           <FactRow
             label={formatMessage({ id: "app.garden.workFor.needs" })}
             value={intent.requirementLabel}

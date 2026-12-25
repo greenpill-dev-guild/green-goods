@@ -1,14 +1,20 @@
 import "./storybook.css";
 import type { Preview } from "@storybook/react";
-import { mocked, sb } from "storybook/test";
+import { fn, mocked, sb } from "storybook/test";
 import { useQueryClient } from "@tanstack/react-query";
 import { roleKeys } from "../src/config/query-keys/identity";
 import { usePrimaryAddress } from "../src/hooks/auth/usePrimaryAddress";
+import { useWalletModal } from "../src/hooks/auth/useWalletModalOpen";
 import { useCurrentChain } from "../src/hooks/blockchain/useChainConfig";
 import { useProtocolRoles } from "../src/hooks/roles/useProtocolRoles";
-import { useServiceAccess, useServiceAccessMutation } from "../src/hooks/commitment-pooling/useServiceAccess";
+import {
+  useServiceAccess,
+  useServiceAccessMutation,
+  useServiceAccessReads,
+} from "../src/hooks/commitment-pooling/useServiceAccess";
 import { useServiceOfferLines } from "../src/hooks/commitment-pooling/useServiceOfferLines";
 import { unavailableServiceAccess } from "../src/modules/commitment-pooling/data-service-access";
+import { releaseLeakedAnimationPause } from "./animationPauseLeak";
 import {
   withAdminStoryIsolation,
   withI18n,
@@ -30,6 +36,7 @@ sb.mock(import("../src/hooks/app/useOnlineStatus.ts"), { spy: true });
 // acts. (usePoolConsoleController.ts itself re-exports a type inline, which the module mock turns
 // into a runtime export that does not exist, so it is never mocked.)
 sb.mock(import("../src/hooks/admin-ui/pool/useVoucherConsole.ts"), { spy: true });
+sb.mock(import("../src/hooks/admin-ui/pool/useVoucherStart.ts"), { spy: true });
 sb.mock(import("../src/hooks/commitment-pooling/useCommitmentMutations.ts"), { spy: true });
 sb.mock(import("../src/hooks/commitment-pooling/useExpiryClock.ts"), { spy: true });
 sb.mock(import("../src/hooks/admin-ui/pool/useProtocolFundingOperationsController.ts"), { spy: true });
@@ -86,6 +93,7 @@ sb.mock(import("../src/hooks/ens/useGreenGoodsEnsName.ts"), { spy: true });
 sb.mock(import("../src/hooks/ens/useProtocolMemberStatus.ts"), { spy: true });
 sb.mock(import("../src/hooks/ens/useSlugAvailability.ts"), { spy: true });
 sb.mock(import("../src/hooks/garden/useActiveGarden.ts"), { spy: true });
+sb.mock(import("../src/hooks/garden/useAwaitingJoinRequests.ts"), { spy: true });
 sb.mock(import("../src/hooks/garden/useGardenJoinRequests.ts"), { spy: true });
 sb.mock(import("../src/hooks/garden/useGardenJournal.ts"), { spy: true });
 sb.mock(import("../src/hooks/garden/useGardenNotifications.ts"), { spy: true });
@@ -106,19 +114,29 @@ sb.mock(import("../src/hooks/vault/useVaultPreview.ts"), { spy: true });
 sb.mock(import("../src/hooks/vault/useVaultWithdraw.ts"), { spy: true });
 sb.mock(import("../src/hooks/work/useDrafts.ts"), { spy: true });
 sb.mock(import("../src/hooks/work/useMyWorks.ts"), { spy: true });
+sb.mock(import("../src/hooks/work/gardenWorkListQuery.ts"), { spy: true });
 sb.mock(import("../src/hooks/work/useWorks.ts"), { spy: true });
 sb.mock(import("../src/hooks/work/useYourWorkCount.ts"), { spy: true });
 sb.mock(import("../src/hooks/work/useYourWorkOnPhone.ts"), { spy: true });
 sb.mock(import("../src/hooks/yield/useYieldAllocations.ts"), { spy: true });
 // The public vault panel mounts the wallet runtime itself; its stories render the panel without it.
-sb.mock(import("../src/providers/AppKitProvider.tsx"), { spy: true });
-sb.mock(import("../../client/src/routes/WalletRuntimeProviders.tsx"), { spy: true });
+sb.mock(import("../../client/src/components/Public/PublicWalletRuntimeProviders.tsx"), { spy: true });
 // AdminWorkspace stories replace the route entry and analytics only while their own story runs.
 sb.mock(import("../../admin/src/App.tsx"), { spy: true });
 sb.mock(import("../src/modules/app/posthog-browser.ts"), { spy: true });
 
 const preview: Preview = {
   beforeEach: () => {
+    // A story that failed in afterEach can leave Storybook's animation pause in the shared page.
+    releaseLeakedAnimationPause();
+    // Preview wallet entry points without starting a live session.
+    mocked(useWalletModal).mockReturnValue({
+      openWallets: fn(),
+      openProfile: fn(),
+      close: fn(),
+      isOpen: () => false,
+      subscribe: () => () => {},
+    });
     // Role facts are explicit story seeds. Previewing a shell never calls a live Hats RPC.
     mocked(useProtocolRoles).mockImplementation(() => {
       const client = useQueryClient();
@@ -137,6 +155,12 @@ const preview: Preview = {
       isLoading: false, isError: false, error: null,
       refetch: async () => ({ data: key ? unavailableServiceAccess(key) : undefined }),
     }) as ReturnType<typeof useServiceAccess>);
+    // A list's booking reads answer the same way, one per promise it lists.
+    mocked(useServiceAccessReads).mockImplementation((keys) =>
+      keys.map((key) => ({ data: unavailableServiceAccess(key) })) as unknown as ReturnType<
+        typeof useServiceAccessReads
+      >
+    );
     mocked(useServiceAccessMutation).mockReturnValue({
       isPending: false, error: null,
       mutateAsync: async () => { throw new Error("Service signing unavailable in Storybook"); },
@@ -178,6 +202,17 @@ const preview: Preview = {
   parameters: {
     controls: { expanded: true },
     backgrounds: { disable: true }, // Handled by theme decorator
+    // An axe violation fails the story's Vitest run. A story that failed when this
+    // was set says `a11y: { test: "todo" }` and is listed in
+    // scripts/data/storybook-a11y-todo-baseline.json, which only shrinks.
+    a11y: {
+      test: "error",
+      config: {
+        // A story is a fragment with no page landmarks, so region would flag every
+        // one of them. No story turns it back on (check-story-quality.ts).
+        rules: [{ id: "region", enabled: false }],
+      },
+    },
     // The Design System review pages lead the sidebar; every other family keeps
     // its alphabetical order.
     options: {

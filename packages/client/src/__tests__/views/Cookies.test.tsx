@@ -19,8 +19,9 @@ const TEST_JAR = "0x1111111111111111111111111111111111111111" as const;
 const TEST_TOKEN = "0x2222222222222222222222222222222222222222" as const;
 const TEST_WALLET = "0x3333333333333333333333333333333333333333" as const;
 
-const mockOpenWallet = vi.fn();
 const mockLoginWithWallet = vi.fn();
+const mockSignOut = vi.fn();
+const authMode = vi.hoisted(() => ({ current: "wallet" as "wallet" | "passkey" }));
 const mockClaimMutate = vi.fn();
 const mockDepositMutate = vi.fn();
 const mockClaimReset = vi.fn();
@@ -70,7 +71,7 @@ const eligibleJar = {
   },
 };
 
-vi.mock("@/routes/WalletRuntimeProviders", () => ({
+vi.mock("@/components/Public/PublicWalletRuntimeProviders", () => ({
   default: ({ children }: { children: React.ReactNode }) => <>{children}</>,
 }));
 
@@ -93,10 +94,6 @@ vi.mock("@green-goods/shared/utils/errors/tx-error-classifier", () => ({
     titleKey: "app.transaction.error.title",
   }),
   isMeaningfulTxErrorMessage: (message?: string) => Boolean(message),
-}));
-
-vi.mock("@green-goods/shared/utils/styles/cn", () => ({
-  cn: (...classes: Array<string | false | null | undefined>) => classes.filter(Boolean).join(" "),
 }));
 
 vi.mock("@green-goods/shared/utils/blockchain/vaults", async (importOriginal) => ({
@@ -140,12 +137,12 @@ vi.mock("@green-goods/shared/hooks/ui/useInViewReveal", async () => {
   };
 });
 
-vi.mock("@green-goods/shared/providers/AppKitProvider", () => ({
-  useAppKit: () => ({ open: mockOpenWallet }),
-}));
-
 vi.mock("@green-goods/shared/hooks/auth/useAuth", () => ({
-  useAuth: () => ({ loginWithWallet: mockLoginWithWallet }),
+  useAuth: () => ({
+    loginWithWallet: mockLoginWithWallet,
+    signOut: mockSignOut,
+    authMode: authMode.current,
+  }),
 }));
 
 vi.mock("@green-goods/shared/hooks/cookie-jar/useCampaignCookieJar", () => ({
@@ -259,7 +256,6 @@ describe("CookiesPage", () => {
     expect(mockLoginWithWallet).toHaveBeenCalledTimes(1);
     await user.click(within(card).getByRole("button", { name: "Add funds" }));
     expect(mockLoginWithWallet).toHaveBeenCalledTimes(2);
-    expect(mockOpenWallet).not.toHaveBeenCalled();
   });
 
   it("does not offer wallet actions when a listed jar cannot be read", async () => {
@@ -276,6 +272,26 @@ describe("CookiesPage", () => {
     expect(await screen.findByText(/This cookie jar could not be loaded/i)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Check claim access" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Add funds" })).toBeNull();
+  });
+
+  // PUB-041: Disconnect ends the wallet session it names, instead of opening wallet management.
+  it("disconnects the connected wallet from its status line", async () => {
+    const user = userEvent.setup();
+    renderPage("/cookies");
+    await user.click(await screen.findByRole("button", { name: "Disconnect" }));
+    expect(mockSignOut).toHaveBeenCalledTimes(1);
+  });
+
+  // A passkey account is the whole app's session: this page never signs it out.
+  it("offers no Disconnect to a passkey account", async () => {
+    authMode.current = "passkey";
+    try {
+      renderPage("/cookies");
+      expect(await screen.findByText(/Connected as/)).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Disconnect" })).toBeNull();
+    } finally {
+      authMode.current = "wallet";
+    }
   });
 
   it("shows public cookie jars without requiring an explore action", async () => {

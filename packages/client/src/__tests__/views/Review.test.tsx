@@ -18,10 +18,6 @@ vi.mock("@green-goods/shared/components/Audio/AudioPlayer", () => ({
     createElement("div", { "data-testid": `audio-player-${file.name}` }, file.name),
 }));
 
-vi.mock("@green-goods/shared/utils/styles/cn", () => ({
-  cn: (...classes: Array<string | false | null | undefined>) => classes.filter(Boolean).join(" "),
-}));
-
 vi.mock("@green-goods/shared/types/domain", () => ({
   Domain: {
     SOLAR: 0,

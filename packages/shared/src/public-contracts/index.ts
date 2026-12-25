@@ -9,6 +9,7 @@ import {
 } from "./core";
 
 export { derivePublicGardenSlug } from "./garden-slug";
+export { rawCommitmentMetadataCid } from "./commitment-metadata";
 export {
   PUBLIC_GARDEN_IMPACT_DEFAULT_RECENT_LIMIT,
   PUBLIC_GARDEN_IMPACT_DOMAINS,
@@ -75,11 +76,42 @@ export {
 } from "./passkey-directory";
 
 export { type PasskeyAssertionBytes, verifyPasskeyAssertionBytes } from "./passkey-assertion";
+export {
+  type OpenfortRecoveryApiError,
+  type OpenfortRecoveryApiErrorCode,
+  type OpenfortRecoverySessionResponse,
+} from "./openfort-recovery";
+export {
+  MEMBER_EMAIL_MAX_LENGTH,
+  MEMBER_EMAIL_READ_LIMIT,
+  MEMBER_EMAIL_ROLES,
+  type MemberEmailAccountRequest,
+  type MemberEmailAccountResponse,
+  type MemberEmailApiError,
+  type MemberEmailApiErrorCode,
+  type MemberEmailLocale,
+  type MemberEmailNoticeRequest,
+  type MemberEmailNoticeResponse,
+  type MemberEmailReadRequest,
+  type MemberEmailReadResponse,
+  type MemberEmailRole,
+  normalizeMemberEmail,
+} from "./member-emails";
+export {
+  normalizeTelemetryAddress,
+  TELEMETRY_UNKNOWN,
+  type TelemetrySegmentation,
+} from "./telemetry-segmentation";
 
 export * from "./core";
 export * from "./saved-offers";
 export * from "./voucher-awards";
 export * from "./service-issuer-desk";
+export {
+  BETA_SPONSORSHIP_ORIGIN,
+  BETA_SPONSORSHIP_PROOF_LIFETIME,
+  buildBetaSponsorshipMessage,
+} from "./beta-sponsorship";
 
 export function validateProviderProofEntry(entry: ProviderProofEntry): string[] {
   const errors: string[] = [];

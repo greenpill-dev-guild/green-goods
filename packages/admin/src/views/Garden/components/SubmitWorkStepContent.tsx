@@ -10,7 +10,6 @@ import { useIntl } from "react-intl";
 import { AdminTabRail } from "@/components/AdminTabRail";
 import { AdminTextArea, AdminTextField } from "@/components/AdminTextField";
 import type { FlowSendStatus } from "@/components/Layout/FlowSendFooter";
-import { FlowStepHeader } from "@/components/Layout/FlowStepHeader";
 import { ActionChooserGrid } from "./ActionChooserGrid";
 import { SubmitWorkFields } from "./SubmitWorkFields";
 import { SubmitWorkPhotos } from "./SubmitWorkPhotos";
@@ -53,10 +52,6 @@ export function SubmitWorkStepContent({
   if (activeStepId === "action") {
     return (
       <div className="space-y-4">
-        <FlowStepHeader
-          title={formatMessage({ id: "app.admin.work.submit.chooseActionTitle" })}
-          description={formatMessage({ id: "app.admin.work.submit.chooseActionDescription" })}
-        />
         {chooserDomains.length > 1 ? (
           <AdminTabRail
             ariaLabel={formatMessage({ id: "app.admin.assessment.domainAction.domainTitle" })}
@@ -100,13 +95,7 @@ export function SubmitWorkStepContent({
   if (activeStepId === "media") {
     return (
       <div className="space-y-4">
-        <FlowStepHeader
-          title={
-            selectedAction?.mediaInfo?.title ||
-            formatMessage({ id: "app.admin.work.submit.section.photos" })
-          }
-          description={photoRequirementText}
-        />
+        <p className="type-meta text-text-sub">{photoRequirementText}</p>
         <FileUploadField
           surface="admin"
           label={formatMessage({ id: "app.admin.work.submit.media" })}
@@ -137,13 +126,9 @@ export function SubmitWorkStepContent({
   if (activeStepId === "details") {
     return (
       <div className="space-y-4">
-        <FlowStepHeader
-          title={
-            selectedAction?.details?.title ||
-            formatMessage({ id: "app.admin.work.submit.section.details" })
-          }
-          description={selectedAction?.title}
-        />
+        {selectedAction?.title ? (
+          <p className="type-meta text-text-sub">{selectedAction.title}</p>
+        ) : null}
         {selectedAction?.inputs.some((input) => input.required) ? (
           <p className="type-meta text-text-sub">
             {formatMessage({
@@ -176,6 +161,7 @@ export function SubmitWorkStepContent({
           id="feedback"
           rows={3}
           error={showValidation ? errors.feedback?.message : undefined}
+          reserveMessage
           placeholder={formatMessage({ id: "app.admin.work.submit.feedbackPlaceholder" })}
           {...register("feedback")}
         />

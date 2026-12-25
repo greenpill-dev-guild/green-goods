@@ -48,6 +48,15 @@ export function shortAddress(address: Address): string {
   return `${address.slice(0, 6)}…${address.slice(-4)}`;
 }
 
+export function fundingStateVariant(
+  state: PoolFundingState
+): "success" | "warning" | "error" | "neutral" {
+  if (state === "healthy" || state === "no-demand") return "success";
+  if (state === "low") return "warning";
+  if (state === "insufficient") return "error";
+  return "neutral";
+}
+
 export function fundingStateMessage(state: PoolFundingState, intl: IntlShape): string {
   const messages: Record<PoolFundingState, { id: string; defaultMessage: string }> = {
     unavailable: {
@@ -124,6 +133,11 @@ export function readinessReasonDescriptor(reason: SettlementUnavailableReason): 
     source_paused: {
       id: "hub.garden.pool.funding.reason.sourcePaused",
       defaultMessage: "Settlement is paused on Arbitrum.",
+    },
+    command_reserve_low: {
+      id: "hub.garden.pool.funding.reason.commandReserveLow",
+      defaultMessage:
+        "Green Goods' reserve for cross-chain fees is too low to send a payout. Ask the Green Goods team to top it up.",
     },
     executor_paused: {
       id: "hub.garden.pool.funding.reason.executorPaused",

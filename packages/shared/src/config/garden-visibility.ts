@@ -35,22 +35,30 @@
 
 import type { Address } from "../types/domain";
 
-/** Editorial discovery policy. Lifetime approved work only; no recency cutoff. */
+/** Public evidence and proof counters use lifetime approved work with no recency cutoff. */
 const PUBLIC_GARDEN_MIN_APPROVED_WORK = 1;
+
+// Dignity is approved for public discovery ahead of its first approved submission.
+const DIGNITY_GARDEN_ADDRESS = "0x9422a799e04d70e23335730f8c61dc4cf682f84e";
 
 /** Apply after reading approved work, never to pending or rejected submissions. */
 export function filterGardensWithApprovedWork<T extends { id: string }>(
   gardens: readonly T[],
-  approvedWorks: readonly { gardenAddress: string }[]
+  approvedWorks: readonly { gardenAddress: string }[],
+  options: { includeEditorialListings?: boolean } = {}
 ): T[] {
   const counts = new Map<string, number>();
   for (const work of approvedWorks) {
     const address = work.gardenAddress.toLowerCase();
     counts.set(address, (counts.get(address) ?? 0) + 1);
   }
-  return gardens.filter(
-    (garden) => (counts.get(garden.id.toLowerCase()) ?? 0) >= PUBLIC_GARDEN_MIN_APPROVED_WORK
-  );
+  return gardens.filter((garden) => {
+    const address = garden.id.toLowerCase();
+    return (
+      (counts.get(address) ?? 0) >= PUBLIC_GARDEN_MIN_APPROVED_WORK ||
+      (options.includeEditorialListings === true && address === DIGNITY_GARDEN_ADDRESS)
+    );
+  });
 }
 
 interface CuratedGarden {
@@ -94,6 +102,21 @@ export const GARDENS_HIDDEN_FROM_EDITORIAL: readonly CuratedGarden[] = [
     name: "Mama Gardens",
     reason: "Carries test work; a small family garden, not a representative example.",
     membersOnly: true,
+  },
+  {
+    address: "0x26c32E54F23af9F9fcC757414c76E56e3fB176E2",
+    name: "Vida Verde",
+    reason: "No longer a Green Goods partner.",
+  },
+  {
+    address: "0xD1F8e787a325F91F5d4Be2D30ea1E67B19e28b30",
+    name: "Growecosystems",
+    reason: "Unlisted by editorial decision for PRD-1642.",
+  },
+  {
+    address: "0x1121218D5e017B57c6DF3B5a001a991BDB910338",
+    name: "DeCleanup Network Action garden",
+    reason: "Unlisted by editorial decision for PRD-1642.",
   },
 ] as const;
 

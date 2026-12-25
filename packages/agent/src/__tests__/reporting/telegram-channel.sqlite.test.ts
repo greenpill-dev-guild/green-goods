@@ -3,6 +3,7 @@ import { Telegram, type Telegraf } from "telegraf";
 import type { Update } from "telegraf/types";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createTelegramBot, registerSlashCommands } from "../../platforms/telegram";
+import { createChatMenus } from "../../platforms/telegram-commands";
 import {
   createTelegramMediaFetcher,
   createTelegramReporting,
@@ -29,6 +30,10 @@ import { FakeTelegramApi, TEST_BOT_REALM, TEST_BOT_TOKEN } from "./support/teleg
  */
 let harness: Harness;
 let api: FakeTelegramApi;
+/** One process's chat menus, which remember what they drew across drains as the Agent does. */
+let chatMenus: ReturnType<typeof createChatMenus>;
+/** Menus still being set: the outbox does not wait for them, so a drain here does. */
+const settingMenus: Array<Promise<void>> = [];
 let updateId = 0;
 const legacy = {
   direct: vi.fn(async () => textResponse("Handled by the bot")),
@@ -42,6 +47,12 @@ const BOT_INFO = { id: 4242, is_bot: true, first_name: "Green Goods", username: 
 beforeEach(async () => {
   harness = new Harness();
   api = await new FakeTelegramApi().start();
+  const drawer = createChatMenus(new Telegram(TEST_BOT_TOKEN, { apiRoot: api.url }));
+  chatMenus = (chatId, menu) => {
+    const setting = drawer(chatId, menu);
+    settingMenus.push(setting);
+    return setting;
+  };
   updateId = 0;
   legacy.direct.mockClear();
   legacy.group.mockClear();
@@ -109,7 +120,8 @@ async function drainThroughTelegram(): Promise<void> {
         job
       ),
   });
-  await drain({ ...deps, transport: createTelegramTransport(telegram) });
+  await drain({ ...deps, transport: createTelegramTransport(telegram, chatMenus) });
+  await Promise.all(settingMenus.splice(0));
 }
 
 function openTelegramChannel(): void {
@@ -117,6 +129,50 @@ function openTelegramChannel(): void {
 }
 
 const sentTexts = () => api.messages().map((message) => String(message.text));
+
+type MenuCall = {
+  commands: Array<{ command: string; description: string }>;
+  scope?: { type: string; chat_id?: string | number };
+};
+
+/** The menus given to single chats, in order: which chat, its commands, and whether in English. */
+const menuCalls = () =>
+  api.calls
+    .filter((call) => call.method === "setMyCommands")
+    .map((call) => call.payload as unknown as MenuCall)
+    .filter((menu) => menu.scope?.type === "chat");
+
+const chatMenusDrawn = () =>
+  menuCalls().map((menu) => ({
+    chat: Number(menu.scope?.chat_id),
+    commands: menu.commands.map((item) => item.command),
+    en: menu.commands[0]?.description === "Start a new report",
+  }));
+
+/** The description of the first command in a chat menu drawn so far, counted as `Array.at` does. */
+const firstDescription = (index: number) => menuCalls().at(index)?.commands[0]?.description;
+
+/** A Telegram report answered up to its last question, the photo; returns how the chat goes on. */
+async function untilPhotoQuestion() {
+  openTelegramChannel();
+  harness.catalog.actions.set(TAS.key, [
+    snapshot(planting({ media: { required: true, minImageCount: 1, maxImageCount: 3 } })),
+  ]);
+  const telegraf = bot();
+  const tell = async (update: () => Update) => {
+    await telegraf.handleUpdate(update());
+    await drainThroughTelegram();
+  };
+  await tell(() => direct({ text: "Today I planted twelve baobab seedlings by the fence" }));
+  await tell(() => press("I agree"));
+  await tell(() => direct({ text: "1" }));
+  await tell(() => press("Tree planting"));
+  await tell(() => direct({ text: "12" }));
+  await tell(() => direct({ text: "2" }));
+  await tell(() => direct({ text: "3 hours" }));
+  expect(sentTexts().at(-1)).toContain("Please send 1 photo(s) of the work.");
+  return tell;
+}
 
 describe("Telegram reporting on the existing bot", () => {
   it("applies a channel pause and resume to the same running bot without capturing legacy replies", async () => {
@@ -217,6 +273,73 @@ describe("Telegram reporting on the existing bot", () => {
     expect(loadDraft(harness.core, id)?.content.evidence).toHaveLength(1);
   });
 
+  it.each([
+    [
+      "a photo",
+      {
+        photo: [
+          { file_id: "work-small", file_unique_id: "s", width: 32, height: 24 },
+          { file_id: "work", file_unique_id: "l", width: 64, height: 48 },
+        ],
+      },
+    ],
+    [
+      // Telegram Desktop with "Compress images" off, and any app's "send as file".
+      "a file",
+      {
+        document: {
+          file_id: "work",
+          file_unique_id: "d",
+          file_name: "IMG_0042.JPG",
+          mime_type: "image/jpeg",
+          file_size: 4096,
+        },
+      },
+    ],
+    ["a file with no type", { document: { file_id: "work", file_unique_id: "d" } }],
+  ])("moves on to the summary when the photo it asked for arrives as %s", async (_form, sent) => {
+    const tell = await untilPhotoQuestion();
+    api.files.set("files/work", { body: await shadedPhoto(1) });
+    const before = api.messages().length;
+    await tell(() => direct(sent));
+    const replies = sentTexts().slice(before);
+    expect(replies).toHaveLength(2);
+    expect(replies[0]).toBe("Photo added to your report.");
+    expect(replies[1]).toContain("• Photos: 1");
+    expect(legacy.direct).not.toHaveBeenCalled();
+  });
+
+  it("reminds a Telegram chat once that the photo can come from a phone or Telegram Desktop", async () => {
+    const tell = await untilPhotoQuestion();
+    const before = api.messages().length;
+    harness.clock.advance(10 * 60 * 1000);
+    await drainThroughTelegram();
+    harness.clock.advance(60 * 60 * 1000);
+    await drainThroughTelegram();
+    expect(sentTexts().slice(before)).toEqual([
+      "I'm still waiting for 1 photo(s) of the work. You can send photos in this chat from your phone or from Telegram Desktop. I'll keep your report for 7 days after your last answer.",
+    ]);
+
+    api.files.set("files/work", { body: await shadedPhoto(1) });
+    await tell(() => direct({ document: { file_id: "work", file_unique_id: "d" } }));
+    expect(sentTexts().at(-1)).toContain("• Photos: 1");
+  });
+
+  it("asks for no photo while Telegram takes no reports, then reminds once it does", async () => {
+    await untilPhotoQuestion();
+    const before = api.messages().length;
+    const telegram = channelControl("telegram");
+    setControl(harness.core, telegram, false, { actor: "operator", reason: "closed" });
+    harness.clock.advance(10 * 60 * 1000);
+    await drainThroughTelegram();
+    expect(sentTexts().slice(before)).toEqual([]);
+
+    setControl(harness.core, telegram, true, { actor: "operator", reason: "open" });
+    harness.clock.advance(10 * 60 * 1000);
+    await drainThroughTelegram();
+    expect(sentTexts().slice(before)).toEqual([expect.stringContaining("I'm still waiting for")]);
+  });
+
   it("answers a ten-photo album once, in the order sent, however its updates arrive", async () => {
     openTelegramChannel();
     // Ten photos fit this activity, so each of them reaches the report.
@@ -313,7 +436,7 @@ describe("Telegram reporting on the existing bot", () => {
     // The account card points to the Menu, as the replies for a chat with no account do.
     await tell(direct({ text: "/account" }));
     expect(sentTexts().at(-1)).toBe(
-      `This chat is connected to ${adaAccount.address.toLowerCase()}.\nYour gardens: TAS.\nTo use a different account, send SWITCH. Account commands are in the Menu too: /account, /connect, /switch and /disconnect.`
+      `This chat is connected to ${adaAccount.address.toLowerCase()}.\nYour gardens: TAS.\nTo use a different account, send SWITCH. To check this chat's account later, tap /account in the Menu.`
     );
     await tell(direct({ text: "Today I planted twelve baobab seedlings by the fence" }));
 
@@ -382,7 +505,7 @@ describe("Telegram reporting on the existing bot", () => {
     ).toEqual([{ chat_id: 7001, message_id: 50, reply_markup: { inline_keyboard: [[link]] } }]);
   });
 
-  it("leads /language to a choice of languages, then names the Menu in the language chosen", async () => {
+  it("leads /language to a choice of languages, then shows and names the Menu in the language chosen", async () => {
     openTelegramChannel();
     const telegraf = bot();
     await registerSlashCommands(telegraf, true);
@@ -392,6 +515,23 @@ describe("Telegram reporting on the existing bot", () => {
     };
     await tell(direct({ text: "/start" }));
     await tell(press("I agree"));
+    // The chat gets its own menu with its first reply, in the Telegram app's language.
+    expect(chatMenusDrawn()).toEqual([
+      {
+        chat: DM.id,
+        commands: ["new", "status", "account", "language", "help", "cancel"],
+        en: true,
+      },
+    ]);
+    // The reply goes out first, so setting the menu never holds one up.
+    const firstChatMenu = api.calls.findIndex(
+      (call) =>
+        call.method === "setMyCommands" &&
+        (call.payload as unknown as MenuCall).scope?.type === "chat"
+    );
+    expect(api.calls.findIndex((call) => call.method === "sendMessage")).toBeLessThan(
+      firstChatMenu
+    );
     await tell(direct({ text: "/language" }));
     const choice = api.messages().at(-1);
     expect(choice?.text).toBe("Which language would you like me to use?");
@@ -404,12 +544,54 @@ describe("Telegram reporting on the existing bot", () => {
     await tell(press("Español"));
     expect(sentTexts().at(-1)).toMatch(/^Reportes de Green Goods:/);
     expect(sentTexts().at(-1)).toContain(
-      "\n• Toca Menú, junto a donde escribes, para ver estos comandos.\nSoporte:"
+      "\n• Toca Menú, junto a donde escribes, para ver los comandos principales.\nSoporte:"
     );
     await tell(direct({ text: "/account" }));
     expect(sentTexts().at(-1)).toBe(
-      "Este chat no está conectado a ninguna cuenta. Envía CONNECT para vincular una. Los comandos de cuenta también están en el Menú: /account, /connect, /switch y /disconnect."
+      "Este chat no está conectado a ninguna cuenta. Envía CONNECT para vincular una. Para ver más tarde la cuenta de este chat, toca /account en el Menú."
     );
+    // The menu follows the language chosen in the chat, though the Telegram app stays in English,
+    // and is drawn again only when it changes.
+    expect(chatMenusDrawn().slice(1)).toEqual([
+      {
+        chat: DM.id,
+        commands: ["new", "status", "account", "language", "help", "cancel"],
+        en: false,
+      },
+    ]);
+    expect(firstDescription(-1)).toBe("Empezar un reporte nuevo");
+  });
+
+  it("adds REVIEW to a steward's own menu once the account is linked, and takes it off on DISCONNECT", async () => {
+    openTelegramChannel();
+    harness.chain.grantRole(TAS.address, adaAccount.address, { operator: true });
+    const telegraf = bot();
+    await registerSlashCommands(telegraf, true);
+    const tell = async (update: Update) => {
+      await telegraf.handleUpdate(update);
+      await drainThroughTelegram();
+    };
+    await tell(direct({ text: "/start" }));
+    await tell(press("I agree"));
+    await tell(direct({ text: "/connect" }));
+    const link =
+      api
+        .messages()
+        .flatMap(buttonsOf)
+        .find((button) => button.url)?.url ?? "";
+    const browser = new TestBrowser(harness.app);
+    await browser.open(link);
+    const proof = await browser.prove(adaAccount);
+    await tell(direct({ text: String(proof.body.pairingCode) }));
+    expect(sentTexts().at(-1)).toContain("To see work waiting for your review, send REVIEW.");
+    await tell(direct({ text: "/disconnect" }));
+
+    const withoutReview = ["new", "status", "account", "language", "help", "cancel"];
+    expect(chatMenusDrawn().map((menu) => menu.commands)).toEqual([
+      withoutReview,
+      ["new", "status", "review", "account", "language", "help", "cancel"],
+      withoutReview,
+    ]);
   });
 
   it.each([
@@ -460,6 +642,26 @@ describe("Telegram reporting on the existing bot", () => {
       expect(
         count("SELECT count(*) AS n FROM source_entries WHERE content_ciphertext IS NOT NULL")
       ).toEqual({ n: 0 });
+  });
+
+  it("takes a chat's reporting menu away, once, when the bot starts without reporting", async () => {
+    const telegraf = createTelegramBot(
+      { token: TEST_BOT_TOKEN, apiRoot: api.url },
+      legacy.direct,
+      legacy.group
+    );
+    telegraf.botInfo = BOT_INFO as Telegraf["botInfo"];
+    await telegraf.handleUpdate(direct({ text: "Hello" }));
+    await telegraf.handleUpdate(direct({ text: "Hello again" }));
+
+    // The bot's own handlers answer, and the chat falls back to the bot's own menu.
+    expect(legacy.direct).toHaveBeenCalledTimes(2);
+    await vi.waitFor(() =>
+      expect(api.calls.filter((call) => call.method === "deleteMyCommands")).toHaveLength(1)
+    );
+    expect(api.calls.find((call) => call.method === "deleteMyCommands")?.payload).toEqual({
+      scope: { type: "chat", chat_id: DM.id },
+    });
   });
 
   it("does not acknowledge an update it could not store", async () => {

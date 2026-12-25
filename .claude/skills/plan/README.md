@@ -1,10 +1,10 @@
 # plan
 
-Planning and execution for Green Goods. Plan creates structured implementation plans in `.plans` feature hubs, tracks lane state and proof, mirrors visibility to Linear, and coordinates agent teams when they are explicitly requested.
+Plan maps Green Goods work to requirements, lanes and proof. A planning question stays in chat. Save a Plan Hub or update Linear only with permission for that step.
 
 **When to use it:** When work needs a plan before code: a new feature, an architecture improvement, or a change that spans several packages.
 
-**What you get:** A plan hub in `.plans/` with the spec, lanes, and validation proof, mirrored to Linear so everyone can follow along.
+**What you get:** A plan, progress check or closeout summary. Authorized hub updates follow the repository’s proof and archive rules.
 
 **How to invoke:** No slash command; planning intent ("plan this", "break down X") activates it.
 

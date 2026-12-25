@@ -11,6 +11,7 @@
 import { dirname } from "node:path";
 import { createServer, createThirdwebCheckoutClient, startServer } from "./api/server";
 import { resolveAllowedOrigins } from "./api/public-protection";
+import { registerTelegramWebhookRoute, TELEGRAM_WEBHOOK_PATH } from "./api/routes/telegram-webhook";
 import { getConfig } from "./config";
 import { createGroupCaptureHandler, handleMessage, setHandlerContext } from "./handlers";
 import {
@@ -20,9 +21,11 @@ import {
   createVoiceProcessor,
   registerSlashCommands,
 } from "./platforms/telegram";
+import { registerTelegramProfile } from "./platforms/telegram-profile";
 import { createTelegramReporting, telegramRealm } from "./platforms/telegram-reporting";
 import { initAI, isAIModelLoaded } from "./services/ai";
 import {
+  captureAgentException,
   initAgentAnalytics,
   shutdownAgentAnalytics,
   trackAgentRuntimeStarted,
@@ -40,6 +43,7 @@ import { createVoucherAwardChain } from "./services/voucher-awards-chain";
 import { createServiceIssuerDeskService } from "./services/service-issuer-desk";
 import { createServiceIssuerDeskAuthority } from "./services/service-issuer-desk-authority";
 import { resolveAgentRpc, resolveAgentRpcUrl, rpcHost } from "./services/agent-rpc";
+import { readBetaSponsorshipConfig } from "./services/beta-sponsorship";
 import { createSqliteFundingIntentStore } from "./services/funding-intents";
 import { createSqliteProfileAvatarStore } from "./services/profile-avatars";
 import {
@@ -53,7 +57,6 @@ import {
 } from "./services/saved-offers";
 import { logger } from "./services/logger";
 import { rateLimiter } from "./services/rate-limiter";
-import { captureAgentException, initAgentSentry, shutdownAgentSentry } from "./services/sentry";
 import { createResendSubscriptionClient } from "./services/subscriptions";
 import { startReporting } from "./runtime/reporting-startup";
 import { createShutdownHandler } from "./runtime/shutdown";
@@ -65,26 +68,30 @@ import { createGardenJoinRequestCountGrants } from "./services/garden-join-reque
 import { createGardenJoinRequestChainReader } from "./services/garden-join-requests-chain";
 import { createGardenJoinRequestSignatureVerifier } from "./services/garden-join-requests-verifier";
 import { createPasskeyDirectory } from "./services/passkey-directory";
+import { createPasskeyEnsRegistration } from "./services/passkey-ens-registration";
+import { createOpenfortRecovery, readOpenfortRecoveryConfig } from "./services/openfort-recovery";
 import {
   createHostedPasskeyLookup,
   createSqlitePasskeyDisplayNames,
   createSqlitePasskeyDirectoryStore,
 } from "./services/passkey-directory-adapters";
 import { PASSKEY_RP_ID, PASSKEY_RP_NAME } from "@green-goods/shared/public-contracts";
+import {
+  createMemberEmailAccounts,
+  createOpenfortKernelAddressDeriver,
+  readMemberEmailAccountsConfig,
+} from "./services/member-email-accounts";
+import { createMemberEmailCipher } from "./services/member-emails";
+import { createResendMemberNoticeSender } from "./services/member-email-notice";
+import { createGardenRoleChainReader } from "./services/garden-roles-chain";
 
 async function main(): Promise<void> {
   const config = getConfig();
-  initAgentSentry({
-    dsn: config.sentryDsn,
-    enabled: config.sentryEnabled,
-    environment: config.nodeEnv,
-    release: config.sentryRelease,
-    tracesSampleRate: config.sentryTracesSampleRate,
-    debug: config.sentryDebug,
-  });
   initAgentAnalytics({
     apiKey: config.posthogApiKey,
     enabled: config.analyticsEnabled,
+    environment: config.nodeEnv,
+    release: config.analyticsRelease,
   });
 
   logger.info(
@@ -110,6 +117,17 @@ async function main(): Promise<void> {
         rpcUrl: config.passkeyHostedDirectoryUrl,
         origin: `https://${PASSKEY_RP_ID}`,
       })
+    : undefined;
+  // Email sign-in recovery is on only with all four Openfort values; names, never values.
+  const openfortRecoveryConfig = readOpenfortRecoveryConfig();
+  if (!openfortRecoveryConfig.config && openfortRecoveryConfig.missing.length < 4) {
+    logger.warn(
+      { missing: openfortRecoveryConfig.missing },
+      "Openfort recovery is off: some of its settings are missing"
+    );
+  }
+  const openfortRecovery = openfortRecoveryConfig.config
+    ? createOpenfortRecovery(openfortRecoveryConfig.config)
     : undefined;
   // Only the host is logged: a configured address can carry a provider key in its path.
   const rpcLog = {
@@ -142,6 +160,27 @@ async function main(): Promise<void> {
     ? createSqliteGardenJoinRequestStore(joinRequestCipher)
     : undefined;
   const agentRpcUrl = agentRpc.url;
+
+  // Adding members by email needs the record key, the four Openfort values and join requests'
+  // steward grants; the notice also needs Resend. Missing pieces are logged by name, never value.
+  // A malformed key stops startup, as the other record keys do.
+  const memberEmailCipher = config.memberEmailsEncryptionKey
+    ? createMemberEmailCipher(config.memberEmailsEncryptionKey)
+    : undefined;
+  const memberEmailAccountsConfig = readMemberEmailAccountsConfig();
+  const memberEmailNotices = createResendMemberNoticeSender({
+    apiKey: config.resendApiKey,
+    from: config.memberNoticeFrom,
+  });
+  const memberEmailMissing = [
+    ...(config.joinRequestsEnabled ? [] : ["JOIN_REQUESTS_ENABLED"]),
+    ...(memberEmailCipher ? [] : ["MEMBER_EMAILS_ENCRYPTION_KEY"]),
+    ...memberEmailAccountsConfig.missing,
+    ...(memberEmailNotices ? [] : ["RESEND_API_KEY or MEMBER_NOTICE_FROM"]),
+  ];
+  if (memberEmailMissing.length > 0) {
+    logger.info({ missing: memberEmailMissing }, "Adding members by email is not fully configured");
+  }
 
   const trustedProxy = {
     hops: config.trustedProxyHops,
@@ -183,10 +222,14 @@ async function main(): Promise<void> {
     await registerSlashCommands(bot, Boolean(telegramReporting)).catch((err) => {
       logger.warn({ err }, "Failed to register slash commands; continuing");
     });
+    // The intro text describes reporting, so the legacy bot leaves the profile as it is. It is set
+    // beside startup, never ahead of it: a slow Bot API must not hold up the server's health check.
+    if (telegramReporting) void registerTelegramProfile(bot.telegram);
   }
 
   // Start HTTP server in both modes (health + API endpoints always available)
   const server = createServer({
+    betaSponsorship: readBetaSponsorshipConfig(process.env),
     isAIReady: isAIModelLoaded,
     voucherAwards: createVoucherAwardService({
       store: getDB().voucherAwardStore(),
@@ -231,12 +274,28 @@ async function main(): Promise<void> {
     passkeyDirectory: createPasskeyDirectory({
       store: createSqlitePasskeyDirectoryStore(),
       displayNames: createSqlitePasskeyDisplayNames(config.chain, agentRpc.url),
+      ensRegistration: createPasskeyEnsRegistration(config.chain, agentRpc.url, () =>
+        resolveAgentRpcUrl(1)
+      ),
       relyingParty: { id: PASSKEY_RP_ID, name: PASSKEY_RP_NAME },
       hostedNameTaken: hostedPasskeys
         ? async (name) => (await hostedPasskeys(name)).length > 0
         : undefined,
       allowLocalDevelopment: config.isDevelopment,
     }),
+    openfortRecovery,
+    memberEmailStore: memberEmailCipher ? getDB().memberEmailStore(memberEmailCipher) : undefined,
+    memberEmailAccounts: memberEmailAccountsConfig.config
+      ? createMemberEmailAccounts({
+          config: memberEmailAccountsConfig.config,
+          deriveKernelAddress: createOpenfortKernelAddressDeriver(config.chain, agentRpcUrl),
+        })
+      : undefined,
+    memberEmailChainReader: createGardenRoleChainReader({
+      chain: config.chain,
+      rpcUrl: agentRpcUrl,
+    }),
+    memberEmailNotices,
     gardenJoinRequestsEnabled: config.joinRequestsEnabled,
     gardenJoinRequestStore,
     ...(config.joinRequestsEnabled
@@ -294,33 +353,14 @@ async function main(): Promise<void> {
   if (config.telegramRuntimeDisabled) {
     logger.info("Telegram webhook/polling launch skipped for local API-only mode");
   } else if (config.mode === "webhook") {
-    const webhookPath = `/webhook/telegram`;
-    await bot.telegram.setWebhook(`${process.env.WEBHOOK_URL}${webhookPath}`, {
+    await bot.telegram.setWebhook(`${process.env.WEBHOOK_URL}${TELEGRAM_WEBHOOK_PATH}`, {
       secret_token: config.telegramWebhookSecret,
     });
 
-    // SECURITY: Always verify webhook secret when configured
-    server.post(webhookPath, async (c) => {
-      const secretToken = c.req.header("x-telegram-bot-api-secret-token");
-
-      // In production, webhook secret is required (validated in config.ts)
-      // In development, it's optional but if configured, we verify it
-      if (config.telegramWebhookSecret) {
-        if (secretToken !== config.telegramWebhookSecret) {
-          logger.warn({ hasToken: !!secretToken }, "Webhook request rejected: invalid secret");
-          return c.json({ error: "Unauthorized" }, 401);
-        }
-      } else if (config.isProduction) {
-        // This shouldn't happen due to config validation, but belt-and-suspenders
-        logger.error("Webhook secret not configured in production - rejecting request");
-        return c.json({ error: "Server misconfigured" }, 500);
-      }
-
-      const body = (await c.req.json().catch(() => undefined)) as
-        | Parameters<typeof bot.handleUpdate>[0]
-        | undefined;
-      await bot.handleUpdate(body as Parameters<typeof bot.handleUpdate>[0]);
-      return c.json({ ok: true });
+    registerTelegramWebhookRoute(server, {
+      secret: config.telegramWebhookSecret,
+      isProduction: config.isProduction,
+      handleUpdate: (update) => bot.handleUpdate(update as Parameters<typeof bot.handleUpdate>[0]),
     });
   }
 
@@ -332,7 +372,7 @@ async function main(): Promise<void> {
       health: `http://${config.host}:${config.port}/health`,
       api: config.botApiToken ? "enabled" : "disabled (no BOT_API_TOKEN)",
       ...(config.mode === "webhook" && !config.telegramRuntimeDisabled
-        ? { webhook: `${process.env.WEBHOOK_URL}/webhook/telegram` }
+        ? { webhook: `${process.env.WEBHOOK_URL}${TELEGRAM_WEBHOOK_PATH}` }
         : {}),
     },
     "✅ Agent running"
@@ -350,7 +390,6 @@ async function main(): Promise<void> {
       () => clearBlockchainCache(),
       closeDB,
       shutdownAgentAnalytics,
-      shutdownAgentSentry,
     ],
     exit: (code) => process.exit(code),
     logger,
@@ -362,7 +401,11 @@ async function main(): Promise<void> {
 
   process.on("uncaughtException", (error) => {
     logger.fatal({ err: error }, "Uncaught exception");
-    captureAgentException(error, { source: "process.uncaughtException", surface: "runtime" });
+    captureAgentException(error, {
+      source: "process.uncaughtException",
+      surface: "runtime",
+      fatal: true,
+    });
     void shutdown("uncaughtException", 1);
   });
 
@@ -378,14 +421,19 @@ async function main(): Promise<void> {
       .launch(() => logger.info("✅ Agent Telegram bot running in polling mode"))
       .catch((error: unknown) => {
         logger.fatal({ err: error }, "Telegram polling stopped");
-        captureAgentException(error, { source: "telegram.polling", surface: "runtime" });
+        captureAgentException(error, {
+          source: "telegram.polling",
+          surface: "runtime",
+          fatal: true,
+        });
         void shutdown("telegramPolling", 1);
       });
   }
 }
 
-main().catch((error) => {
+main().catch(async (error) => {
   logger.fatal({ err: error }, "Failed to start agent");
-  captureAgentException(error, { source: "startup", surface: "runtime" });
+  captureAgentException(error, { source: "startup", surface: "runtime", fatal: true });
+  await shutdownAgentAnalytics();
   process.exit(1);
 });

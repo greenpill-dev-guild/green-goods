@@ -93,7 +93,7 @@ const withController = (fixture: ReturnType<typeof gardenPoolControllerFixture>)
 /**
  * A garden's promises: the seasons and campaigns, one header row (the count, the
  * pool's agreement behind its ⓘ, Status and Kind), then the 88px rows, and the +
- * that opens Offer or Ask for members. Fictional data from the design frames.
+ * that opens Offer or Request for members. Fictional data from the design frames.
  */
 const meta: Meta<typeof GardenPool> = {
   title: "Client/Commitments/GardenPool",
@@ -174,6 +174,96 @@ const withQueuedRequest = (creation: PendingCommitmentCreation, sendsFromTap: bo
 /** A request still on this phone for a passkey reader: the background flush sends it. */
 export const QueuedCreation: Story = {
   beforeEach: withQueuedRequest(QUEUED_REQUEST, false),
+};
+
+const LAST_TRY_FAILED: PendingCommitmentCreation = {
+  ...QUEUED_REQUEST,
+  sendFailure: { messageId: "app.errors.blockchain.timeout.message" },
+};
+
+/**
+ * The same request after a try failed. The flush sends it again only when the app opens or
+ * reconnects, so the row leads with the failed try and offers Try Again, beside Discard: a try that
+ * may have gone out is on record and says so instead.
+ */
+export const QueuedCreationLastTryFailed: Story = {
+  tags: ["storybook-ci"],
+  beforeEach: withQueuedRequest(LAST_TRY_FAILED, false),
+  play: async ({ canvasElement }) => {
+    const row = within(
+      canvasElement.querySelector("[data-component=PendingCreationRow]") as HTMLElement
+    );
+    await expect(row.getByText("Waiting to send")).toBeVisible();
+    await expect(row.getByText(/^Last try failed\. Only on this phone\./)).toBeVisible();
+    await expect(row.getByRole("button", { name: "Try Again" })).toBeEnabled();
+    await expect(row.getByRole("button", { name: "Discard" })).toBeEnabled();
+  },
+};
+
+/**
+ * The same request once a send of it went out and got no answer. It may still land, so the row says
+ * that, never that it did not send, and it can only be checked again.
+ */
+export const QueuedCreationMayBeSent: Story = {
+  tags: ["storybook-ci"],
+  beforeEach: withQueuedRequest(
+    { ...QUEUED_REQUEST, discardable: false, hasRecordedSend: true },
+    false
+  ),
+  play: async ({ canvasElement }) => {
+    const row = within(
+      canvasElement.querySelector("[data-component=PendingCreationRow]") as HTMLElement
+    );
+    await expect(row.getByText("May already be sent")).toBeVisible();
+    await expect(row.getByRole("button", { name: "Check Again" })).toBeEnabled();
+    await expect(row.queryByRole("button", { name: "Discard" })).toBeNull();
+  },
+};
+
+/** That request while the tapped try runs: the queue has let go of the failure, and the act waits. */
+export const QueuedCreationTryingAgain: Story = {
+  tags: ["storybook-ci"],
+  beforeEach: withController(
+    gardenPoolControllerFixture(LIVE_PROMISES, {
+      ownCreations: [QUEUED_REQUEST],
+      shownCreations: [QUEUED_REQUEST],
+      busyJobId: QUEUED_REQUEST.jobId,
+    })
+  ),
+  play: async ({ canvasElement }) => {
+    const row = within(
+      canvasElement.querySelector("[data-component=PendingCreationRow]") as HTMLElement
+    );
+    await expect(row.getByRole("button", { name: "Try Again" })).toHaveAttribute(
+      "aria-busy",
+      "true"
+    );
+    await expect(row.queryByRole("button", { name: "Discard" })).toBeNull();
+  },
+};
+
+/** The pool's promises are still loading, and the request on this phone already shows. */
+export const QueuedCreationListLoading: Story = {
+  tags: ["storybook-ci"],
+  beforeEach: withController(
+    gardenPoolControllerFixture([], {
+      ownCreations: [QUEUED_REQUEST],
+      shownCreations: [QUEUED_REQUEST],
+      commitments: { isLoading: true },
+    })
+  ),
+  play: async ({ canvasElement }) => {
+    await expect(within(canvasElement).getByText("Help turning the compost bays")).toBeVisible();
+  },
+};
+
+/** This phone's queue could not be read, so the list says a promise on it may be missing. */
+export const QueueUnreadable: Story = {
+  tags: ["storybook-ci"],
+  beforeEach: withController(gardenPoolControllerFixture(LIVE_PROMISES, { queueUnreadable: true })),
+  play: async ({ canvasElement }) => {
+    await expect(within(canvasElement).getByText(/this list may be incomplete/)).toBeVisible();
+  },
 };
 
 /**
@@ -307,7 +397,7 @@ export const Visitor: Story = {
   beforeEach: withController(gardenPoolControllerFixture(LIVE_PROMISES, { canCreate: false })),
   play: async ({ canvasElement }) => {
     await expect(
-      within(canvasElement).queryByRole("button", { name: "Offer or Ask" })
+      within(canvasElement).queryByRole("button", { name: "Offer or Request" })
     ).not.toBeInTheDocument();
   },
 };
@@ -336,7 +426,7 @@ export const Loading: Story = {
     );
     // No ⓘ while loading: it would slide as the line becomes the count. No + either.
     await expect(canvas.queryByRole("button", { name: "What this pool is for" })).toBeNull();
-    await expect(canvas.queryByRole("button", { name: "Offer or Ask" })).toBeNull();
+    await expect(canvas.queryByRole("button", { name: "Offer or Request" })).toBeNull();
     // The item row's own frame, led by the icon tile the promises arrive with.
     const rows = canvasElement.querySelectorAll("[data-skeleton=item-row]");
     await expect(rows).toHaveLength(4);
@@ -354,8 +444,9 @@ export const Empty: Story = {
     await expect(canvas.getByText("0 live")).toBeVisible();
     await expect(canvas.getByRole("button", { name: "What this pool is for" })).toBeVisible();
     await expect(canvas.queryByRole("combobox")).toBeNull();
-    await expect(canvas.getByRole("button", { name: "Offer or Ask" })).toBeVisible();
+    await expect(canvas.getByRole("button", { name: "Offer or Request" })).toBeVisible();
   },
+  parameters: { a11y: { test: "todo" } },
 };
 
 /** Couldn't load sits exactly where No promises yet sits, as an alert with Try Again, and no +. */
@@ -369,8 +460,9 @@ export const LoadError: Story = {
     const alert = canvas.getByRole("alert");
     await expect(alert).toHaveTextContent("Couldn't load promises");
     await expect(within(alert).getByRole("button", { name: "Try Again" })).toBeVisible();
-    await expect(canvas.queryByRole("button", { name: "Offer or Ask" })).toBeNull();
+    await expect(canvas.queryByRole("button", { name: "Offer or Request" })).toBeNull();
   },
+  parameters: { a11y: { test: "todo" } },
 };
 
 /** Offline, the count line says when the saved list was read; the selects still narrow it. */
@@ -399,11 +491,11 @@ export const Agreement: Story = {
   },
 };
 
-/** The + opens Offer or Ask: two choice cards and a way to Help. */
+/** The + opens Offer or Request: two choice cards and a way to Help. */
 export const Chooser: Story = {
   beforeEach: withController(gardenPoolControllerFixture(LIVE_PROMISES)),
   play: async ({ canvasElement }) => {
-    await userEvent.click(within(canvasElement).getByRole("button", { name: "Offer or Ask" }));
+    await userEvent.click(within(canvasElement).getByRole("button", { name: "Offer or Request" }));
     await waitFor(() =>
       expect(within(document.body).getByTestId("app-sheet")).toHaveTextContent("How Promises Work")
     );

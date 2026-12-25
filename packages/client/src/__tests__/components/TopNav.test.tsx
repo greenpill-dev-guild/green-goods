@@ -6,6 +6,8 @@
  */
 
 import { fireEvent, render, screen } from "@testing-library/react";
+import es from "@green-goods/shared/i18n/es.json";
+import pt from "@green-goods/shared/i18n/pt.json";
 import { createElement } from "react";
 import { IntlProvider } from "react-intl";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -16,10 +18,6 @@ vi.mock("@green-goods/shared/hooks/app/useOffline", () => ({
     syncStatus: "idle",
     isOnline: true,
   })),
-}));
-
-vi.mock("@green-goods/shared/utils/styles/cn", () => ({
-  cn: (...args: any[]) => args.filter(Boolean).join(" "),
 }));
 
 vi.mock("@green-goods/shared/hooks/utils/useFocusTrap", () => ({
@@ -63,6 +61,15 @@ const mockGarden = {
 describe("components/Navigation/TopNav", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+  });
+
+  it.each([
+    { locale: "es", messages: es, label: "Ir al contenido" },
+    { locale: "pt", messages: pt, label: "Ir para o conteúdo" },
+  ])("uses the $locale skip link text", ({ locale, messages, label }) => {
+    render(createElement(IntlProvider, { locale, messages }, createElement(TopNav)));
+
+    expect(screen.getByRole("link", { name: label })).toHaveAttribute("href", "#main-content");
   });
 
   describe("Back button", () => {

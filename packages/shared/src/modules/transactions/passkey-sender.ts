@@ -17,10 +17,10 @@ import {
 } from "../auth/smartAccountClientResolver";
 import { getUserOperationHash } from "viem/account-abstraction";
 import { logger } from "../app/logger";
-import { withGasHeadroom } from "./gas-headroom";
+import { needsGasHeadroom, withGasHeadroom } from "./gas-headroom";
 import { assertLocalArbitrumForkSmartAccountsDisabled } from "./local-fork-safety";
+import { pendingReceiptError } from "./receipt-wait";
 import {
-  asReceiptWaitLimit,
   assertTypedDataChain,
   TransactionRevertedError,
   type AtomicBatchOptions,
@@ -33,6 +33,7 @@ import {
   type TxResult,
 } from "./types";
 import { TX_RECEIPT_TIMEOUT_MS } from "../../utils/blockchain/polling";
+import { hasNetworkRefusal } from "../../utils/errors/network-refusal";
 import type { Address } from "../../types/domain";
 import {
   assertBatchCapabilityKnown,
@@ -48,7 +49,7 @@ import {
 import { prepareBatch } from "./prepared-batch";
 import { assertBatchCalls, quoteUserOperation } from "./batch-budget";
 import { type AtomicBatchAction, isBatchEnabled } from "./batch-enablement";
-import type { PasskeyAccountProfileId } from "../auth/account-profile";
+import type { SmartAccountProfileId } from "../auth/account-profile";
 
 const KERNEL_TRY_FAILURE = toEventSelector("TryExecuteUnsuccessful(uint256,bytes)");
 
@@ -69,13 +70,14 @@ interface PasskeySenderDeps {
   resolveSmartAccountClient?: SmartAccountClientResolver | null;
   assertWriteSafety?: () => Promise<void>;
   /** What the enablement list is keyed by. Without it, this sender groups nothing for a caller. */
-  accountProfile?: PasskeyAccountProfileId | null;
+  accountProfile?: SmartAccountProfileId | null;
 }
 
 export class PasskeySender implements TransactionSender {
   readonly supportsSponsorship = true;
   readonly supportsBatching = false;
   readonly authMode = "passkey" as const;
+  readonly accountProfile: SmartAccountProfileId | null;
 
   assertOwnership?: TransactionSender["assertOwnership"];
 
@@ -88,6 +90,7 @@ export class PasskeySender implements TransactionSender {
       assertWriteSafety: async () => assertLocalArbitrumForkSmartAccountsDisabled(),
     };
     this.deps.assertWriteSafety ??= async () => assertLocalArbitrumForkSmartAccountsDisabled();
+    this.accountProfile = this.deps.accountProfile ?? null;
   }
 
   async signTypedData(
@@ -165,7 +168,7 @@ export class PasskeySender implements TransactionSender {
       if (decoded.args[0].toLowerCase() !== expected) throw new Error("batch-atomic-unavailable");
     }
     // A call that asks for headroom gets it on the bundler's call gas; the bundler sizes any other.
-    const callGasLimit = calls.some((current) => current.gasHeadroomPercent)
+    const callGasLimit = calls.some(needsGasHeadroom)
       ? withGasHeadroom(
           (await client.prepareUserOperation({ account: client.account!, calls: encoded }))
             .callGasLimit,
@@ -180,14 +183,13 @@ export class PasskeySender implements TransactionSender {
       ...(callGasLimit !== undefined ? { callGasLimit } : {}),
     });
     await options.onBroadcastReference?.({ kind: "user-operation", hash: operationHash, chainId });
-    // The operation went out, so a receipt that outlasts the limit may still land. A caller that
-    // asked for a limit gets that news as `ReceiptWaitLimitError`; any other keeps viem's timeout,
-    // which its error copy already reads as one.
+    // The operation went out. A lost receipt leaves it pending with no transaction hash yet.
+    // Keep the timeout type for callers that distinguish the receipt wait limit.
     const ownLimitMs = options.receiptWaitLimitMs ? TX_RECEIPT_TIMEOUT_MS : undefined;
     const receipt = await client
       .waitForUserOperationReceipt({ hash: operationHash, timeout: TX_RECEIPT_TIMEOUT_MS })
       .catch((error: unknown) => {
-        throw asReceiptWaitLimit(error, ownLimitMs);
+        throw pendingReceiptError(error, ownLimitMs);
       });
     if (
       receipt.userOpHash.toLowerCase() !== operationHash.toLowerCase() ||
@@ -388,6 +390,7 @@ export class PasskeySender implements TransactionSender {
     const { account, chainId } = await this.assertBatchSendable(calls, options.batchBudget);
     let reference: BatchReference | undefined;
     let beforeBroadcastFailed = false;
+    let accepted = false;
     try {
       const result = await this.executeCalls(
         calls,
@@ -408,9 +411,10 @@ export class PasskeySender implements TransactionSender {
           },
           // Only the bundler's answer proves the send was accepted; signing does not.
           onBroadcastReference: async (broadcast) => {
-            const accepted = { ...broadcast, account, chainId };
-            reference = accepted;
-            await options.onBatchReference?.(accepted);
+            accepted = true;
+            const batch = { ...broadcast, account, chainId };
+            reference = batch;
+            await options.onBatchReference?.(batch);
             await options.onBroadcastReference?.(broadcast);
           },
         },
@@ -423,7 +427,8 @@ export class PasskeySender implements TransactionSender {
         sponsored: true,
       };
     } catch (error) {
-      if (!reference || beforeBroadcastFailed)
+      // A bundler that refused the signed batch never took it, as a single send's refusal says.
+      if (!reference || beforeBroadcastFailed || (!accepted && hasNetworkRefusal(error)))
         throw error instanceof BatchNotSubmittedError ? error : new BatchNotSubmittedError(error);
       return {
         status: error instanceof TransactionRevertedError ? "reverted" : "unresolved",
@@ -461,7 +466,7 @@ export class PasskeySender implements TransactionSender {
   /** Callers probe for this, so an action nobody has listed still sends one call at a time. */
   async canSendAtomicBatch(chainId: number, action?: AtomicBatchAction): Promise<boolean> {
     const account = this.client.account?.address;
-    const profile = this.deps.accountProfile;
+    const profile = this.accountProfile;
     if (!account || !profile || !action) return false;
     if (!isBatchEnabled({ action, rail: "passkey", profile, chainId })) return false;
     return (await this.getBatchCapability({ account, chainId })).atomic === "supported";

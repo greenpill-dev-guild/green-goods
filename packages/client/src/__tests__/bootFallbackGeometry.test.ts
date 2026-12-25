@@ -553,9 +553,77 @@ describe("boot skeleton geometry parity", () => {
     );
     expect(BOOT_CSS).toContain("margin-top: 16px; /* mt-4 */");
     expect(BOOT_CSS).toContain("margin-top: 24px; /* mt-6 */");
-    expect(BOOT_CSS).toContain("height: 44px; /* hero actions row (pill height) */");
+    expect(BOOT_CSS).toContain("height: 48px; /* hero actions row (the lg button) */");
     expect(BOOT_CSS).toContain(
       '[data-boot-hero="banner"] .boot-editorial-card .boot-skeleton-action'
     );
+  });
+
+  // Where the build hands the shell a page's hero copy, the shell draws the real title, lede,
+  // actions and header links. Each is set as the app sets it, so the app takes over a page
+  // that is already drawn; a change to either side fails here.
+  it("sets the real hero's type as the hero, its atoms, the header and the button do", () => {
+    const rule = (selector: string) => {
+      const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      const match = BOOT_CSS.match(new RegExp(`\\n {6}${escaped} \\{([^}]*)\\}`));
+      if (!match) throw new Error(`Missing ${selector} rule`);
+      return match[1];
+    };
+
+    // The title and lede take their sizes from the line boxes pinned above.
+    expect(ATOMS_SOURCE).toContain('"font-serif font-normal"');
+    expect(ATOMS_SOURCE).toContain("tracking-[-0.018em]");
+    expect(rule(".boot-hero-title")).toContain("font-size: calc(var(--boot-title-lh) / 1.04);");
+    expect(rule(".boot-hero-title")).toContain("line-height: var(--boot-title-lh);");
+    expect(rule(".boot-hero-title")).toContain("letter-spacing: -0.018em;");
+    expect(ATOMS_SOURCE).toContain('"font-serif italic text-primary-dark"');
+    expect(rule(".boot-hero-title em")).toContain("font-style: italic;");
+    expect(HERO_SOURCE).toContain('"mt-4 max-w-prose"');
+    expect(rule(".boot-hero-lede")).toContain("font-size: calc(var(--boot-lede-lh) / 1.6);");
+    expect(rule(".boot-hero-lede")).toContain("margin-top: 16px !important;");
+    expect(rule(".boot-hero-lede")).toContain("max-width: 65ch;");
+
+    expect(ATOMS_SOURCE).toContain(
+      '"font-mono text-[11px] font-medium uppercase tracking-[0.16em]"'
+    );
+    expect(HERO_SOURCE).toContain('<EditorialKicker className="mb-3">');
+    const kicker = rule(".boot-hero-kicker");
+    for (const declaration of [
+      "font-size: 11px;",
+      "font-weight: 500;",
+      "letter-spacing: 0.16em;",
+      "text-transform: uppercase;",
+      "margin-bottom: 12px !important;",
+    ]) {
+      expect(kicker).toContain(declaration);
+    }
+
+    expect(HERO_SOURCE).toContain('"mt-6 flex flex-wrap items-center gap-3"');
+    expect(rule(".boot-hero-actions")).toContain("gap: 12px;");
+    expect(rule(".boot-hero-actions")).toContain("margin-top: 24px;");
+
+    // The shared button's lg and md blocks and insets (3rem and 1.25rem, 2.75rem and 1rem).
+    expect(THEME_SOURCE).toContain("--gg-button-block: var(--gg-button-block-lg, 3rem);");
+    expect(THEME_SOURCE).toContain("padding-inline: var(--gg-button-inline-lg, 1.25rem);");
+    expect(THEME_SOURCE).toContain("--gg-button-block: var(--gg-button-block-md, 2.75rem);");
+    expect(THEME_SOURCE).toContain("padding-inline: var(--gg-button-inline-md, 1rem);");
+    expect(THEME_SOURCE).toContain("--gg-button-weight: var(--font-weight-semibold, 600);");
+    expect(rule(".boot-hero-button")).toContain("min-height: 48px; /* --gg-button-block-lg */");
+    expect(rule(".boot-hero-button")).toContain("padding: 11px 20px;");
+    expect(rule(".boot-hero-button")).toContain("font-weight: 600;");
+    expect(rule('.boot-hero-button[data-size="md"]')).toContain(
+      "min-height: 44px; /* --gg-button-block-md */"
+    );
+    expect(rule('.boot-hero-button[data-size="md"]')).toContain("padding: 9px 16px;");
+
+    expect(HEADER_SOURCE).toContain('"hidden items-center gap-2 md:flex"');
+    expect(HEADER_SOURCE).toContain(
+      '"rounded-lg px-2 py-2 text-base font-medium transition-colors lg:px-3 lg:text-xl"'
+    );
+    expect(rule(".boot-editorial-nav[data-hero-copy]")).toContain("gap: 8px;");
+    expect(rule(".boot-hero-nav-link")).toContain("padding: 8px;");
+    expect(rule(".boot-hero-nav-link")).toContain("font-size: 16px;");
+    expect(scopeCss("lg")).toContain("padding: 8px 12px; /* lg:px-3 */");
+    expect(scopeCss("lg")).toContain("font-size: 20px; /* lg:text-xl */");
   });
 });

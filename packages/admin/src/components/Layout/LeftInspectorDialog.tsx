@@ -21,7 +21,7 @@ export function LeftInspectorDialog({
       }}
       title={config?.title ?? ""}
       tone={config?.tone ?? fallbackTone}
-      size={config?.size ?? "lg"}
+      size={config?.size ?? "medium"}
       preventClose={config?.preventClose}
     >
       {config?.content}

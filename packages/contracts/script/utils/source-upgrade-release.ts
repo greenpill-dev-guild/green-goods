@@ -1,7 +1,12 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { AbiCoder, getAddress, getCreateAddress, Interface, ZeroAddress } from "ethers";
-import { linkBytecode } from "./release-manifest";
+import { AbiCoder, getAddress, getCreateAddress, Interface, keccak256, ZeroAddress } from "ethers";
+import { linkBytecode, materializeLibraryRuntime } from "./release-manifest";
+import {
+  buildSourceAccessManagedUpgrade,
+  type SourceAccessManagedUpgrade,
+  type SourceAccessManagerPin,
+} from "./source-upgrade-access-manager";
 import { type VoucherArtifact, voucherDigest } from "./voucher-release";
 
 export const SOURCE_UPGRADE_TARGETS = {
@@ -14,6 +19,11 @@ interface ProxyPin {
   implementation: string;
   implementationCodeHash: string;
 }
+/** A library already deployed for the live implementation, reused when its exact runtime is unchanged. */
+export interface SourceLibraryPin {
+  address: string;
+  runtimeCodeHash: string;
+}
 export interface SourceUpgradeManifest {
   schemaVersion: 1;
   releaseId: string;
@@ -21,9 +31,23 @@ export interface SourceUpgradeManifest {
   observation: { blockNumber: number; blockHash: string };
   deployer: string | null;
   nonce: number | null;
-  authority: { address: string; threshold: number; owners: string[]; nonce: number | null };
-  pooling: ProxyPin;
+  authority: {
+    address: string;
+    threshold: number;
+    owners: string[];
+    nonce: number | null;
+    /** Present when the proxies' owner is the AccessManager and the Safe holds the delayed upgrade role. */
+    accessManager?: SourceAccessManagerPin;
+  };
+  pooling: ProxyPin & { libraries?: Record<string, SourceLibraryPin> };
   settlement: (ProxyPin & { router: string; sourceSelector: string; destinationChainId: string }) | null;
+}
+/** Who `owner()` must name on each upgraded proxy: the AccessManager when one is pinned, else the Safe. */
+export function sourceProxyOwner(m: Pick<SourceUpgradeManifest, "authority">) {
+  return getAddress(m.authority.accessManager?.address ?? m.authority.address);
+}
+export function isAccessManagedSourceUpgrade(m: Pick<SourceUpgradeManifest, "authority">) {
+  return m.authority.accessManager !== undefined;
 }
 export type SourceUpgradeArtifacts = Record<string, VoucherArtifact>;
 export interface SourceUpgradeDeployment {
@@ -40,13 +64,17 @@ export interface SourceUpgradeDeployment {
 }
 export interface SourceUpgradePlan {
   schemaVersion: 1;
-  kind: "PAUSED_EXISTING_SOURCE_UPGRADES";
+  kind: "PAUSED_EXISTING_SOURCE_UPGRADES" | "ACCESS_MANAGED_SOURCE_UPGRADE";
   releaseId: string;
   chainId: 42161;
   sourceCommit: string;
   manifestHash: string;
   artifactHashes: Record<string, string>;
   deployments: SourceUpgradeDeployment[];
+  /** Present only when the manifest pins live libraries: those linked as they are, with no CREATE. */
+  reusedLibraries?: Array<{ key: string; address: string; runtimeHash: string }>;
+  /** Access-managed plans have no Safe call a deployer submits; the Safe boundaries are in `accessManaged`. */
+  accessManaged?: SourceAccessManagedUpgrade;
   ownerCalls: Array<{
     target: SourceTarget;
     action: "pause" | "upgrade";
@@ -57,7 +85,7 @@ export interface SourceUpgradePlan {
     operation: 0;
     safeNonce: number;
   }>;
-  endState: "paused-original-owner";
+  endState: "paused-original-owner" | "unpaused-access-managed";
   activationIncluded: false;
   liveBroadcast: false;
 }
@@ -99,7 +127,7 @@ export function inspectSourceUpgradeManifest(value: unknown): { manifest: Source
     else if (key === "deployer") address(v[key], key);
     else integer(v[key], key);
   }
-  const safe = object(v.authority, ["address", "threshold", "owners", "nonce"], "authority");
+  const safe = object(v.authority, ["address", "threshold", "owners", "nonce", "accessManager"], "authority");
   address(safe.address, "authority.address");
   integer(safe.threshold, "authority.threshold");
   if (!Array.isArray(safe.owners) || safe.owners.length < Number(safe.threshold) || Number(safe.threshold) < 2)
@@ -113,6 +141,24 @@ export function inspectSourceUpgradeManifest(value: unknown): { manifest: Source
   else integer(safe.nonce, "authority.nonce");
   if (v.deployer !== null && getAddress(v.deployer as string) === getAddress(safe.address as string))
     throw new Error("Deployer and Safe authority must be distinct");
+  const identities = [getAddress(safe.address as string)];
+  if (v.deployer !== null) identities.push(getAddress(v.deployer as string));
+  if (safe.accessManager !== undefined) {
+    const manager = object(
+      safe.accessManager,
+      ["address", "roleId", "executionDelaySeconds", "scheduleExpirySeconds"],
+      "authority.accessManager",
+    );
+    address(manager.address, "authority.accessManager.address");
+    integer(manager.roleId, "authority.accessManager.roleId");
+    // A zero delay would make the schedule and execute one boundary; this path models two.
+    for (const key of ["executionDelaySeconds", "scheduleExpirySeconds"] as const) {
+      integer(manager[key], `authority.accessManager.${key}`);
+      if (manager[key] === 0) throw new Error(`Invalid authority.accessManager.${key}`);
+    }
+    if (v.settlement !== null) throw new Error("AccessManager source upgrades are Pooling-only");
+    identities.push(getAddress(manager.address as string));
+  }
   const proxies: string[] = [];
   for (const target of ["pooling", "settlement"] as const) {
     if (target === "settlement" && v[target] === null) continue;
@@ -122,7 +168,7 @@ export function inspectSourceUpgradeManifest(value: unknown): { manifest: Source
         "proxy",
         "implementation",
         "implementationCodeHash",
-        ...(target === "settlement" ? ["router", "sourceSelector", "destinationChainId"] : []),
+        ...(target === "settlement" ? ["router", "sourceSelector", "destinationChainId"] : ["libraries"]),
       ],
       target,
     );
@@ -132,6 +178,22 @@ export function inspectSourceUpgradeManifest(value: unknown): { manifest: Source
     if (getAddress(pin.proxy as string) === getAddress(pin.implementation as string))
       throw new Error("Proxy equals implementation");
     proxies.push(getAddress(pin.proxy as string));
+    if (target === "pooling" && pin.libraries !== undefined) {
+      const libraries = object(pin.libraries, Object.keys(pin.libraries ?? {}), "pooling.libraries");
+      const seen = new Set<string>();
+      for (const [key, raw] of Object.entries(libraries)) {
+        if (!/^src\/lib\/CommitmentPooling\/[A-Za-z0-9_]+\.sol:[A-Za-z0-9_]+$/.test(key))
+          throw new Error(`Invalid pooling library pin ${key}`);
+        const library = object(raw, ["address", "runtimeCodeHash"], `pooling.libraries.${key}`);
+        address(library.address, `pooling.libraries.${key}.address`);
+        hash(library.runtimeCodeHash, `pooling.libraries.${key}.runtimeCodeHash`);
+        const at = getAddress(library.address as string);
+        if (seen.has(at) || at === getAddress(pin.proxy as string) || at === getAddress(pin.implementation as string))
+          throw new Error("Conflicting pooling library pins");
+        seen.add(at);
+        identities.push(at);
+      }
+    }
     if (target === "settlement") {
       address(pin.router, "settlement.router");
       for (const k of ["sourceSelector", "destinationChainId"])
@@ -147,8 +209,8 @@ export function inspectSourceUpgradeManifest(value: unknown): { manifest: Source
   }
   if (
     new Set(proxies).size !== proxies.length ||
-    proxies.includes(getAddress(safe.address as string)) ||
-    (v.deployer !== null && proxies.includes(getAddress(v.deployer as string)))
+    proxies.some((proxy) => identities.includes(proxy)) ||
+    new Set(identities).size !== identities.length
   )
     throw new Error("Conflicting source deployment identities");
   return { manifest: structuredClone(value) as SourceUpgradeManifest, missing };
@@ -274,9 +336,29 @@ export function buildSourceUpgradePlan(
   const { order, artifactHashes } = inspectSourceUpgradeArtifacts(artifacts, m);
   const addresses: Record<string, string> = {};
   const deployments: SourceUpgradeDeployment[] = [];
-  for (const [index, key] of order.entries()) {
+  const pins = m.pooling.libraries;
+  const reusedLibraries: NonNullable<SourceUpgradePlan["reusedLibraries"]> = [];
+  for (const key of Object.keys(pins ?? {}))
+    if (!order.includes(key) || Object.values(SOURCE_UPGRADE_TARGETS).some((k) => k === key))
+      throw new Error(`Pooling library pin ${key} is not a library of this build`);
+  for (const key of order) {
     const a = artifacts[key];
-    const nonce = m.nonce! + index;
+    const pin = pins?.[key];
+    if (pin) {
+      // A pinned live library is reused only when this build's runtime, linked to the same
+      // libraries and stamped with the pinned address, is byte-for-byte the live code.
+      const runtime = materializeLibraryRuntime(
+        linkBytecode(a.deployedBytecode.object, a.deployedBytecode.linkReferences, addresses),
+        a.deployedBytecode.immutableReferences,
+        getAddress(pin.address),
+      );
+      if (keccak256(runtime) === pin.runtimeCodeHash.toLowerCase()) {
+        addresses[key] = getAddress(pin.address);
+        reusedLibraries.push({ key, address: getAddress(pin.address), runtimeHash: keccak256(runtime) });
+        continue;
+      }
+    }
+    const nonce = m.nonce! + deployments.length;
     if (!Number.isSafeInteger(nonce)) throw new Error("Deployment nonce overflow");
     const deployed = getCreateAddress({ from: m.deployer!, nonce });
     const code = linkBytecode(a.bytecode.object, a.bytecode.linkReferences, addresses);
@@ -307,6 +389,32 @@ export function buildSourceUpgradePlan(
     });
     addresses[key] = deployed;
   }
+  const library = pins === undefined ? {} : { reusedLibraries };
+  const manager = m.authority.accessManager;
+  if (manager)
+    return {
+      schemaVersion: 1,
+      kind: "ACCESS_MANAGED_SOURCE_UPGRADE",
+      releaseId: m.releaseId,
+      chainId: 42161,
+      sourceCommit,
+      manifestHash: voucherDigest(m),
+      artifactHashes,
+      deployments,
+      ...library,
+      accessManaged: buildSourceAccessManagedUpgrade({
+        manager,
+        safe: m.authority.address,
+        safeNonce: m.authority.nonce!,
+        proxy: m.pooling.proxy,
+        previousImplementation: m.pooling.implementation,
+        implementation: addresses[SOURCE_UPGRADE_TARGETS.pooling],
+      }),
+      ownerCalls: [],
+      endState: "unpaused-access-managed",
+      activationIncluded: false,
+      liveBroadcast: false,
+    };
   const ownerCalls: SourceUpgradePlan["ownerCalls"] = [];
   for (const target of ["pooling", "settlement"] as const) {
     const pin = m[target];
@@ -338,6 +446,7 @@ export function buildSourceUpgradePlan(
     manifestHash: voucherDigest(m),
     artifactHashes,
     deployments,
+    ...library,
     ownerCalls,
     endState: "paused-original-owner",
     activationIncluded: false,

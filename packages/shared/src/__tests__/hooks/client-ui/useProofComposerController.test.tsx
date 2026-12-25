@@ -1,10 +1,10 @@
 /** @vitest-environment happy-dom */
 
 import { act, renderHook, waitFor } from "@testing-library/react";
-import { createElement, type ReactNode } from "react";
-import { IntlProvider } from "react-intl";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-
+import type { QueryClient } from "@tanstack/react-query";
+import { commitmentPoolingKeys } from "../../../config/query-keys/commitment-pooling";
+import enMessages from "../../../i18n/en.json";
 import { toastService } from "../../../components/Toast/toast.service";
 import {
   proofSendKey,
@@ -38,6 +38,8 @@ import {
 import type { Address } from "../../../types/domain";
 import { UploadPolicyCancelledError } from "../../../modules/work/upload-policy";
 import { uploadConsent } from "../../test-utils/upload-policy";
+import { createTestQueryClient } from "../../test-utils/query-client";
+import { renderHookWithProviders } from "../../test-utils/render-helpers";
 import type { Job } from "../../../types/job-queue";
 import {
   availableCapability,
@@ -212,6 +214,7 @@ vi.mock("../../../components/Toast/presets/proof", () => ({
 beforeEach(() => {
   vi.clearAllMocks();
   mocks.sendQueued.mockResolvedValue("landed");
+  mocks.getJobs.mockResolvedValue([]);
   mocks.consent.mockResolvedValue(uploadConsent(TUNDE));
   mocks.viewer = TUNDE;
   mocks.isOnline = true;
@@ -249,12 +252,9 @@ beforeEach(() => {
   });
 });
 
-const wrapper = ({ children }: { children: ReactNode }) =>
-  createElement(IntlProvider, { locale: "en", messages: {} }, children);
-
 const onOpenYourWork = vi.fn();
-const renderController = (draftRepository?: ProofDraftRepository) =>
-  renderHook(
+const renderController = (draftRepository?: ProofDraftRepository, queryClient?: QueryClient) =>
+  renderHookWithProviders(
     () =>
       useProofComposerController({
         chainId: DEMO_CHAIN_ID,
@@ -263,7 +263,7 @@ const renderController = (draftRepository?: ProofDraftRepository) =>
         onOpenYourWork,
         ...(draftRepository ? { draftRepository } : {}),
       }),
-    { wrapper }
+    { queryClient }
   );
 
 /** A controller with something to send, as Review has it. */
@@ -316,6 +316,66 @@ describe("useProofComposerController", () => {
     expect(result.current.status).toBe("closed");
   });
 
+  it("points the lead to confirmation after the first support proof while garden work stays open", () => {
+    const { result, rerender } = renderController();
+    expect(result.current.status).toBe("ready");
+
+    const commitment = commitmentFixture({
+      ...detail.commitment,
+      derivedState: "EVIDENCE_SUBMITTED",
+      evidenceCount: 1,
+    });
+    mocks.query.detail = { ...detail, commitment };
+    rerender();
+    expect(result.current.status).toBe("proofIn");
+
+    mocks.query.detail = {
+      ...detail,
+      commitment: { ...commitment, commitmentType: "DOMAIN_IMPACT" },
+    };
+    rerender();
+    expect(result.current.status).toBe("ready");
+  });
+
+  it("keeps proof in after Add and Send while its confirmation is queued", async () => {
+    mocks.query.detail = {
+      ...detail,
+      commitment: { ...detail.commitment, derivedState: "EVIDENCE_SUBMITTED", evidenceCount: 1 },
+    };
+    mocks.getJobs.mockResolvedValue([
+      {
+        id: "send-1",
+        kind: "confirmation",
+        chainId: DEMO_CHAIN_ID,
+        payload: { action: "submit", commitmentId: 1001n, afterEvidenceJobId: "proof-1" },
+        userAddress: TUNDE,
+        createdAt: 1,
+        attempts: 0,
+        synced: false,
+      },
+    ]);
+    const queryClient = createTestQueryClient();
+    const { result } = renderController(undefined, queryClient);
+
+    expect(result.current.status).toBe("proofIn");
+    expect(result.current.canSendForConfirmation).toBe(false);
+    await waitFor(() =>
+      expect(queryClient.getQueryState(commitmentPoolingKeys.queueState(TUNDE))?.status).toBe(
+        "success"
+      )
+    );
+    expect(result.current.canSendForConfirmation).toBe(false);
+
+    mocks.getJobs.mockResolvedValue([]);
+    act(() => {
+      jobQueueEventBus.emit("queue:sync-completed", {
+        result: { processed: 0, failed: 0, skipped: 0 },
+      });
+    });
+    await waitFor(() => expect(result.current.canSendForConfirmation).toBe(true));
+    expect(result.current.status).toBe("proofIn");
+  });
+
   it("defaults credit visibly to the signed-in roster member", () => {
     const { result } = renderController();
     expect(result.current.status).toBe("ready");
@@ -340,7 +400,10 @@ describe("useProofComposerController", () => {
     const { result } = renderController();
 
     await act(async () => {
-      await expect(result.current.pick([accepted])).resolves.toEqual({ rejectedCount: 2 });
+      await expect(result.current.pick([accepted])).resolves.toEqual({
+        rejectedCount: 2,
+        droppedCount: 0,
+      });
     });
     expect(result.current.media).toEqual([accepted]);
     expect(result.current.imageUrls).toEqual(["blob:garden.jpg"]);
@@ -358,24 +421,53 @@ describe("useProofComposerController", () => {
     await act(async () => {
       await expect(result.current.pick(null)).resolves.toEqual({ rejectedCount: 0 });
     });
+
+    // Two picks at once (the camera's photos, then the phone camera's): the proof stays busy
+    // until the last one is ready, so it cannot be sent without the slower pick's photos.
+    const ready: Array<() => void> = [];
+    mocks.prepare.mockImplementation(
+      (files) => new Promise((resolve) => ready.push(() => resolve({ files, rejectedCount: 0 })))
+    );
+    let first: Promise<unknown> = Promise.resolve();
+    let second: Promise<unknown> = Promise.resolve();
+    act(() => {
+      first = result.current.pick([accepted]);
+      second = result.current.pick([accepted]);
+    });
+    expect(result.current.isProcessing).toBe(true);
+    await act(async () => {
+      ready[1]();
+      await second;
+    });
+    expect(result.current.isProcessing).toBe(true);
+    await act(async () => {
+      ready[0]();
+      await first;
+    });
+    expect(result.current.isProcessing).toBe(false);
   });
 
-  it("adds nothing from a pick that would take the proof past five documents", async () => {
+  it("keeps what fits from a pick that would take the proof past five documents", async () => {
     const pdf = (name: string) => new File(["%PDF-1.7"], name, { type: "application/pdf" });
-    const five = ["a", "b", "c", "d", "e"].map((name) => pdf(`${name}.pdf`));
+    const four = ["a", "b", "c", "d"].map((name) => pdf(`${name}.pdf`));
+    const fifth = pdf("e.pdf");
     const { result } = renderController();
 
     await act(async () => {
-      await expect(result.current.pick(five)).resolves.toEqual({ rejectedCount: 0 });
-    });
-    // Whatever is queued is uploaded, so a sixth is refused rather than published and dropped.
-    await act(async () => {
-      await expect(result.current.pick([pdf("f.pdf")])).resolves.toEqual({
+      await expect(result.current.pick(four)).resolves.toEqual({
         rejectedCount: 0,
-        overLimit: true,
+        droppedCount: 0,
       });
     });
-    expect(result.current.media).toEqual(five);
+    // Whatever is queued is uploaded, so a sixth is left out rather than published and dropped,
+    // while the fifth picked beside it still fits.
+    await act(async () => {
+      await expect(result.current.pick([fifth, pdf("f.pdf")])).resolves.toEqual({
+        rejectedCount: 0,
+        droppedCount: 1,
+      });
+    });
+    expect(result.current.media).toEqual([...four, fifth]);
   });
 
   it("leaves out a voice note that would take the proof past 50 MB", async () => {
@@ -391,14 +483,17 @@ describe("useProofComposerController", () => {
     const { result } = renderController();
 
     await act(async () => {
-      await expect(result.current.pick(full)).resolves.toEqual({ rejectedCount: 0 });
+      await expect(result.current.pick(full)).resolves.toEqual({
+        rejectedCount: 0,
+        droppedCount: 0,
+      });
     });
     const error = vi.spyOn(toastService, "error");
     act(() => mocks.recordingComplete?.(sized("note.webm", "audio/webm", mib)));
     expect(result.current.audioNotes).toEqual([]);
     // The limits are the toast's message, so it adds no "Try again" that this note cannot pass.
     expect(error).toHaveBeenCalledWith(
-      expect.objectContaining({ message: "app.garden.attachments.invalid" })
+      expect.objectContaining({ message: enMessages["app.garden.attachments.invalid"] })
     );
     error.mockRestore();
   });
@@ -462,26 +557,23 @@ describe("useProofComposerController", () => {
       revoke: () => undefined,
     };
     const leave = vi.fn();
-    const { result } = renderHook(
-      () => {
-        const controller = useProofComposerController({
-          chainId: DEMO_CHAIN_ID,
-          commitmentId: 1001n,
-          routeGarden: DEMO_GARDEN,
-          onOpenYourWork,
-          draftRepository: repository,
-        });
-        const flow = useSubmissionFlowController({
-          kind: "evidence",
-          controller,
-          commitmentId: 1001n,
-          leave,
-          promiseTitle: "Restore the tool shed",
-        });
-        return { controller, flow };
-      },
-      { wrapper }
-    );
+    const { result } = renderHookWithProviders(() => {
+      const controller = useProofComposerController({
+        chainId: DEMO_CHAIN_ID,
+        commitmentId: 1001n,
+        routeGarden: DEMO_GARDEN,
+        onOpenYourWork,
+        draftRepository: repository,
+      });
+      const flow = useSubmissionFlowController({
+        kind: "evidence",
+        controller,
+        commitmentId: 1001n,
+        leave,
+        promiseTitle: "Restore the tool shed",
+      });
+      return { controller, flow };
+    });
     await waitFor(() => expect(result.current.controller.draftPersistence).toBe("saved"));
     act(() => result.current.controller.setNote("  Beds cleared  "));
     await waitFor(() => expect(result.current.controller.draftPersistence).toBe("saved"));
@@ -988,7 +1080,7 @@ describe("useProofComposerController", () => {
       previewUrls: () => [],
       revoke: () => undefined,
     };
-    const { result, rerender } = renderHook(
+    const { result, rerender } = renderHookWithProviders(
       ({ id }) =>
         useProofComposerController({
           chainId: DEMO_CHAIN_ID,
@@ -996,7 +1088,7 @@ describe("useProofComposerController", () => {
           routeGarden: DEMO_GARDEN,
           draftRepository: repository,
         }),
-      { initialProps: { id: 1001n }, wrapper }
+      { initialProps: { id: 1001n } }
     );
     await waitFor(() => expect(result.current.draftPersistence).toBe("saved"));
     act(() => result.current.setSendToo(true));
@@ -1099,7 +1191,7 @@ describe("useProofComposerController", () => {
         report?.({ stage: "confirming", txHash: "0x2" });
         return "next-job";
       });
-    const { result, rerender } = renderHook(
+    const { result, rerender } = renderHookWithProviders(
       ({ id }) =>
         useProofComposerController({
           chainId: DEMO_CHAIN_ID,
@@ -1107,7 +1199,7 @@ describe("useProofComposerController", () => {
           routeGarden: DEMO_GARDEN,
           draftRepository: repository,
         }),
-      { initialProps: { id: 1001n }, wrapper }
+      { initialProps: { id: 1001n } }
     );
     await waitFor(() => expect(result.current.draftPersistence).toBe("saved"));
     let sendingFirst!: Promise<boolean>;
@@ -1176,7 +1268,7 @@ describe("usePendingProofConsent", () => {
       meta: { evidenceAttempts: 1 },
     };
     mocks.amendJob.mockImplementationOnce(async (_id, amend) => amend(job));
-    const { result } = renderHook(() => usePendingProofConsent(job.id), { wrapper });
+    const { result } = renderHookWithProviders(() => usePendingProofConsent(job.id));
     await expect(result.current.authorize()).resolves.toBe(true);
     expect(job).toMatchObject({
       payload: { cid: "bafy-staged", note: "Beds cleared", uploadConsent: uploadConsent(TUNDE) },

@@ -42,6 +42,7 @@ function snapshot(overrides: Partial<PoolFundingSnapshot> = {}): PoolFundingSnap
     feeQuotes: [],
     feePolicy: { maxFeeBps: 100, maxFeeAmount: 50n * G },
     executorPaused: false,
+    commandExecutors: [],
     available: 697n * G,
     shortfall: 0n,
     suggestedTopUp: 0n,
@@ -52,6 +53,7 @@ function snapshot(overrides: Partial<PoolFundingSnapshot> = {}): PoolFundingSnap
     obligations: [],
     transit: { dispatched: 20n * G, executedAwaitingConfirmation: 10n * G, incoming: 30n * G },
     disbursements: [],
+    payoutPlans: [],
     executions: [],
     limits: {
       rolesAllowanceRemaining: 500n * G,

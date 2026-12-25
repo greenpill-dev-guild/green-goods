@@ -28,7 +28,11 @@ import type {
 } from "../../types/job-queue";
 import { logger } from "../app/logger";
 import { jobQueueDB } from "../job-queue/db";
-import { writeSendCheckpoint } from "../job-queue/queue-policy";
+import {
+  waitsForExplicitSend,
+  withoutSubmission,
+  writeSendCheckpoint,
+} from "../job-queue/queue-policy";
 import { buildQueuedApprovalDraft } from "./queued-work-draft";
 import {
   AwaitingWorkConfirmation,
@@ -403,7 +407,9 @@ export async function resolveStrandedCommitmentIntent(
     // moved on while its send was lost, so nothing sends it on its own.
     reopen: () => {
       delete payload.sendCheckpoint;
-      job.meta = { ...job.meta, requiresExplicitSend: true };
+      job.meta = waitsForExplicitSend(job.kind)
+        ? { ...job.meta, requiresExplicitSend: true }
+        : withoutSubmission(job.meta);
     },
     deps,
   });

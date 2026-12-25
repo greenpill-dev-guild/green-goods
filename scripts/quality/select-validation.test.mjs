@@ -49,9 +49,9 @@ test("hook and doctor edits select their behavioral proof", () => {
       "scripts/quality/check-staged-modules.mjs", "scripts/quality/check-commit-identity.mjs",
       "scripts/dev/surface-leases.mjs", "scripts/dev/stack.js", "scripts/dev/smoke-full.js",
       "scripts/lib/dev-modes.mjs", "scripts/lib/setup-env.mjs", "scripts/lib/command-runner.mjs",
-      "scripts/dev/test.js", "scripts/dev/test-e2e.js", "scripts/dev/browser.js",
+      "scripts/dev/test.js", "scripts/dev/test-e2e.js", "playwright.config.ts", "scripts/dev/browser.js",
       "scripts/lib/vitest-shared-graph.mjs", "scripts/quality/check-shared-graph-tests.mjs",
-      "scripts/quality/check-small-test-files.mjs", "scripts/quality/check-test-utils-barrel.mjs",
+      "scripts/quality/check-small-test-files.mjs", "scripts/quality/check-cn-mocks.mjs", "scripts/quality/check-temporary-tests.mjs", "scripts/quality/check-test-utils-barrel.mjs",
       // The parity suite reads both git hooks, so a change to either must run it.
       ".husky/pre-commit", ".husky/pre-push",
     ]],
@@ -430,7 +430,7 @@ test("workspace checkpoint keeps repository-wide format and lint commands", () =
   assert.equal(plan.checks.find((check) => check.id === "lint").command, "bun run lint");
 });
 
-test("lane lint preserves workspace ownership instead of widening Oxlint to scripts", () => {
+test("lane lint gives scripts the root lint's unused-binding pass, not the full rule set", () => {
   const plan = selectValidation({
     intent: "checkpoint",
     checkpointScope: "lane",
@@ -439,19 +439,38 @@ test("lane lint preserves workspace ownership instead of widening Oxlint to scri
 
   assert.equal(
     plan.checks.find((check) => check.id === "lint").command,
-    "bunx @biomejs/biome lint --no-errors-on-unmatched 'scripts/quality/select-validation.mjs'",
+    "bun --bun run oxlint -A all -W no-unused-vars 'scripts/quality/select-validation.mjs' --deny-warnings",
   );
 });
 
-test("QA lint preserves workspace ownership instead of widening Oxlint to scripts", () => {
+test("push lint gives a changed .mts script the unused-binding pass", () => {
   const plan = selectValidation({
-    intent: "qa",
-    changedPaths: ["scripts/quality/select-validation.mjs"],
+    intent: "push",
+    changedPaths: ["scripts/lib/env-parity.d.mts"],
   });
 
   assert.equal(
     plan.checks.find((check) => check.id === "lint").command,
-    "bunx @biomejs/biome lint --no-errors-on-unmatched 'scripts/quality/select-validation.mjs'",
+    "bun --bun run oxlint -A all -W no-unused-vars 'scripts/lib/env-parity.d.mts' --deny-warnings",
+  );
+});
+
+test("push lint runs both root lint passes on a mixed change and keeps the root lint's ignore", () => {
+  const plan = selectValidation({
+    intent: "push",
+    changedPaths: [
+      "packages/client/src/components/Panel.tsx",
+      "docs/src/components/Hero.tsx",
+      "packages/client/scripts/check-bundle.mjs",
+      "scripts/lib/browser-minimum-gate.js",
+      "scripts/README.md",
+    ],
+  });
+
+  assert.equal(
+    plan.checks.find((check) => check.id === "lint").command,
+    "bun --bun run oxlint 'packages/client/src/components/Panel.tsx' --deny-warnings && " +
+      "bun --bun run oxlint -A all -W no-unused-vars 'docs/src/components/Hero.tsx' 'packages/client/scripts/check-bundle.mjs' --deny-warnings",
   );
 });
 
@@ -485,6 +504,7 @@ test("work inspection adds qualified browser proof without forcing a package bui
     "client-test",
     "staged-modules",
     "ontology",
+    "rendered-proof",
     "browser-work-exploration",
   ]);
   assert.equal(
@@ -514,6 +534,25 @@ test("QA app UI changes require rendered browser proof for readiness", () => {
   assert.ok(browserProof.selectedBy.includes("conditional:browser-proof"));
   assert.equal(browserProof.manual, true);
   assert.equal(plan.budget.manualSeconds, 90);
+});
+
+test("a rendered UI change asks for labeled captures, advisory, and never at release", () => {
+  const view = "packages/client/src/views/Home/Garden/GardenPage.tsx";
+  for (const intent of ["qa", "push", "merge"]) {
+    const plan = selectValidation({ intent, changedPaths: [view] });
+    const proof = plan.checks.find((check) => check.id === "rendered-proof");
+    assert.equal(proof?.state, "advisory", intent);
+    assert.equal(proof?.blockedBy?.length ?? 0, 0, intent);
+  }
+  assert.ok(!ids(selectValidation({ intent: "release", changedPaths: [view] })).includes("rendered-proof"));
+  for (const path of [
+    "packages/client/src/views/Home/Garden/__tests__/GardenPage.test.tsx",
+    "packages/shared/src/components/Button/Button.stories.tsx",
+    "packages/admin/src/views/storybookCanvasHarness.tsx",
+    "packages/shared/src/hooks/auth/useAuthContext.ts",
+  ]) {
+    assert.ok(!ids(selectValidation({ intent: "push", changedPaths: [path] })).includes("rendered-proof"), path);
+  }
 });
 
 test("browser proof is advisory in every intent and never blocks a plan", () => {
@@ -1312,6 +1351,7 @@ test("push requires focused client proof while ship retains the full local surfa
     "docs-authority",
     "staged-modules",
     "source-structure",
+    "rendered-proof",
     "react-patterns",
   ]);
 
@@ -1328,6 +1368,7 @@ test("push requires focused client proof while ship retains the full local surfa
     "docs-authority",
     "staged-modules",
     "source-structure",
+    "rendered-proof",
     "react-patterns",
   ]);
 
@@ -1345,6 +1386,7 @@ test("push requires focused client proof while ship retains the full local surfa
     "staged-modules",
     "source-structure",
     "design-guardrails",
+    "rendered-proof",
   ];
   assert.deepEqual(ids(ship), shipExpected);
   assert.equal(
@@ -1401,7 +1443,7 @@ test("push keeps test-only proof focused while strict intents preserve owning ga
   }
 });
 
-test("scoped admin ship selects exactly the accepted eight checks", () => {
+test("scoped admin ship selects exactly the accepted nine checks", () => {
   const plan = selectValidation({
     intent: "ship",
     changedPaths: ["packages/admin/src/views/Garden/SubmitWork.tsx"],
@@ -1416,6 +1458,7 @@ test("scoped admin ship selects exactly the accepted eight checks", () => {
     "admin-build",
     "source-structure",
     "design-guardrails",
+    "rendered-proof",
     "story-quality",
   ]);
   assert.ok(plan.checks.every((check) => check.mandatory));
@@ -1541,6 +1584,7 @@ test("local merge and merge --ci select identical checks while preserving CI pac
     "admin-build",
     "source-structure",
     "design-guardrails",
+    "rendered-proof",
     "story-quality",
   ];
 
@@ -1621,7 +1665,9 @@ test("readiness and release remain full scope while empty ship falls back to ful
   for (const intent of ["readiness", "release"]) {
     const plan = selectValidation({ intent, changedPaths: ["docs/README.md"] });
     assert.deepEqual(plan.surfaces, allSurfaceNames, intent);
-    assert.deepEqual(ids(plan), fullStrictChecks, intent);
+    // Only the release gate requires every certified seam fingerprint to be fresh.
+    assert.deepEqual(ids(plan).filter((id) => id !== "seam-fingerprints"), fullStrictChecks, intent);
+    assert.equal(ids(plan).includes("seam-fingerprints"), intent === "release", intent);
     assert.ok(plan.checks.every((check) => check.mandatory), intent);
     for (const surface of ["shared", "client", "admin", "agent", "indexer", "contracts", "docs"]) {
       const expected =
@@ -1902,6 +1948,45 @@ test("deleted tests are not inferred as focused Vitest paths", (t) => {
     const check = plan.checks.find((candidate) => candidate.id === checkId);
     assert.ok(check, checkId);
     assert.doesNotMatch(check.command, /removed\.test\.ts/, checkId);
+  }
+});
+
+test("a critical file moved to a routine path plans by both paths, staged and committed", (t) => {
+  const directory = mkdtempSync(join(tmpdir(), "validation-moved-selector-"));
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  // Rename detection on, whatever the machine's git config says, so the test fails without the fix.
+  const pinned = { GIT_CONFIG_COUNT: "1", GIT_CONFIG_KEY_0: "diff.renames", GIT_CONFIG_VALUE_0: "true" };
+  const saved = Object.fromEntries(Object.keys(pinned).map((key) => [key, process.env[key]]));
+  Object.assign(process.env, pinned);
+  t.after(() => {
+    for (const [key, value] of Object.entries(saved)) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+  });
+  const git = fixtureGit(directory);
+  git("init");
+  const from = "packages/shared/src/providers/Auth.tsx";
+  const to = "notes/Auth.tsx";
+  mkdirSync(join(directory, "packages/shared/src/providers"), { recursive: true });
+  writeFileSync(join(directory, from), "export const Auth = () => null;\n");
+  git("add", ".");
+  git("commit", "-m", "test: seed moved fixture");
+  mkdirSync(join(directory, "notes"));
+  git("mv", from, to);
+
+  for (const [stage, base] of [["staged", "HEAD"], ["committed", "HEAD~1"]]) {
+    if (stage === "committed") git("commit", "-m", "test: move the provider");
+    const inputs = resolveGitInputs({ changedPaths: [], base, head: "HEAD" }, { cwd: directory });
+    assert.deepEqual(inputs.changedPaths, [to, from], stage);
+    assert.deepEqual(inputs.deletedPaths, [from], stage);
+    const plan = selectValidation({ intent: "push", ...inputs });
+    assert.equal(plan.risk, "critical", stage);
+    for (const checkId of ["format", "lint"]) {
+      const command = plan.checks.find((check) => check.id === checkId)?.command ?? "";
+      assert.match(command, /'notes\/Auth\.tsx'/, `${stage} ${checkId}`);
+      assert.doesNotMatch(command, /providers\/Auth\.tsx/, `${stage} ${checkId}`);
+    }
   }
 });
 
@@ -2238,7 +2323,7 @@ test("workflow mapping preserves exact live and intended trigger parity", () => 
     ["docs/docs/reference/ontology.generated.mdx", ["Docs", "Ontology", "Supply Chain Guardrails"]],
     ["scripts/quality/ontology-render.mjs", ["Docs", "Ontology", "Supply Chain Guardrails"]],
     ["scripts/data/ontology-drift-baseline.json", ["Ontology", "Supply Chain Guardrails"]],
-    [".plans/active/commitment-pooling/contract-spec.md", ["Ontology", "Supply Chain Guardrails"]],
+    ["docs/docs/builders/reference/commitment-pooling-contract-spec.md", ["Docs", "Ontology", "Supply Chain Guardrails"]],
     ["docs/docs/builders/architecture/data-model.mdx", ["Docs", "Ontology", "Supply Chain Guardrails"]],
     ["packages/contracts/script/DeployBadgeSchema.s.sol", ["Contracts", "Ontology", "Supply Chain Guardrails"]],
     ["bunfig.toml", ["Supply Chain Guardrails"]],
@@ -2416,9 +2501,23 @@ test("a new hook that reaches a signing or sending primitive defaults to critica
     const sharedTest = plan.checks.find((check) => check.id === "shared-test");
     assert.ok(sharedTest?.mandatory, changedPath);
     assert.ok(sharedTest.selectedBy.includes("critical-content"), changedPath);
+    // CI Gate would reject the file until the override lists it; the push finds out first.
+    const listCheck = plan.checks.find((check) => check.id === "validation-system-test");
+    assert.ok(listCheck?.mandatory, changedPath);
+    assert.ok(listCheck.selectedBy.includes("critical-content-unlisted"), changedPath);
   }
   const readPlan = selectValidation({ intent: "push", changedPaths: [readOnly], mutationPaths });
   assert.notEqual(readPlan.risk, "critical");
+  assert.equal(readPlan.checks.some((check) => check.id === "validation-system-test"), false);
+
+  // A file the override already lists is critical by path and needs no completeness run.
+  const listed = "packages/shared/src/hooks/work/useWorkMutation.ts";
+  const listedPlan = selectValidation({ intent: "push", changedPaths: [listed], mutationPaths: [listed] });
+  assert.equal(listedPlan.risk, "critical");
+  assert.equal(
+    listedPlan.checks.some((check) => check.selectedBy?.includes("critical-content-unlisted")),
+    false,
+  );
 });
 
 test("account-abstraction signing keeps aliased callers critical without escalating operation readers", (t) => {
@@ -2812,6 +2911,8 @@ test("the push gate routes test quality and generated or audited docs to the pat
     "scripts/lib/vitest-shared-graph.mjs",
     "scripts/quality/check-shared-graph-tests.mjs",
     "scripts/quality/check-small-test-files.mjs",
+    "scripts/quality/check-cn-mocks.mjs",
+    "scripts/quality/check-temporary-tests.mjs",
     "scripts/quality/check-test-utils-barrel.mjs",
   ]) {
     assert.ok(push(changedPath).includes("test-quality"), changedPath);
@@ -2927,7 +3028,7 @@ test("every component file the story coverage check scans runs it locally and in
   }
 });
 
-test("every file a certified seam fingerprints selects test-quality", () => {
+test("every file a certified seam fingerprints selects test-quality, and only a release requires fresh fingerprints", () => {
   const registry = JSON.parse(readFileSync(new URL("../data/module-seam-registry.json", import.meta.url), "utf8"));
   const fingerprinted = new Set();
   for (const entry of registry.entries) {
@@ -2942,6 +3043,11 @@ test("every file a certified seam fingerprints selects test-quality", () => {
     (path) => !ids(selectValidation({ intent: "push", changedPaths: [path] })).includes("test-quality"),
   );
   assert.deepEqual(unrouted, [], "Add each fingerprinted seam file to the test-quality rule in scripts/data/validation-policy.json");
+  // A pull request only warns on a stale fingerprint; the release gate is where it must be fresh.
+  const seamFile = registry.entries[0].modulePath;
+  assert.ok(!ids(selectValidation({ intent: "push", changedPaths: [seamFile] })).includes("seam-fingerprints"));
+  // A release whose tree matches develop has no changed paths and still needs every fingerprint fresh.
+  assert.ok(ids(selectValidation({ intent: "release", changedPaths: [] })).includes("seam-fingerprints"));
 });
 
 test("every dated plan report selects immutable-plan-reports in the push gate", async () => {

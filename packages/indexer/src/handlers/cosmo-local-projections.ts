@@ -38,6 +38,8 @@ type ParametersForEntity =
   | "VoucherServiceFinalLegResult"
   | "VoucherServiceFinalResult"
   | "VoucherServiceAcknowledgment"
+  | "VoucherStandingApproval"
+  | "VoucherStandingApprovalUse"
   | "VoucherIssuerAuthority"
   | "VoucherReserveAsset"
   | "VoucherPoolExchange"

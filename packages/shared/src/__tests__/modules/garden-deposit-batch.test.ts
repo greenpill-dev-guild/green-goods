@@ -29,6 +29,7 @@ const EVENTS = parseAbi([
 ]);
 const JAR_EVENTS = parseAbi([
   "event Deposit(address indexed depositor, uint256 amount, address indexed token)",
+  "event Deposited(address indexed funder, address indexed asset, uint256 amount)",
 ]);
 
 /** Every test gets its own addresses: the journal outlives each one. */
@@ -53,14 +54,26 @@ function vaultDepositLog(
   };
 }
 
-function jarDepositLog(jar: Address, depositor: Address, token: Address, amount: bigint) {
+function jarDepositLog(
+  jar: Address,
+  depositor: Address,
+  token: Address,
+  amount: bigint,
+  hats = false
+) {
   return {
     address: jar,
-    topics: encodeEventTopics({
-      abi: JAR_EVENTS,
-      eventName: "Deposit",
-      args: { depositor, token },
-    }) as Log["topics"],
+    topics: hats
+      ? (encodeEventTopics({
+          abi: JAR_EVENTS,
+          eventName: "Deposited",
+          args: { funder: depositor, asset: token },
+        }) as Log["topics"])
+      : (encodeEventTopics({
+          abi: JAR_EVENTS,
+          eventName: "Deposit",
+          args: { depositor, token },
+        }) as Log["topics"]),
     data: encodeAbiParameters([{ type: "uint256" }], [amount]),
   } as Partial<Log>;
 }
@@ -180,11 +193,39 @@ describe("depositRoute", () => {
     }
   });
 
-  it("sends one request on a listed passkey, on each listed DAI deposit", () => {
+  it("sends one request from a legacy passkey on every host, on each listed DAI deposit only", () => {
     const dai: Address = "0xDA10009cBd5D07dd0CeCc66161FC93D7c9000da1";
     for (const action of ["vault-deposit", "jar-deposit"] as const) {
       expect(route({ action, asset: dai })).toEqual({ atomic: true });
-      expect(route({ action, asset: dai, passkeyProfile: "kernel-0.3.3-pilot" })).toBeNull();
+      expect(route({ action, asset })).toBeNull();
+    }
+  });
+
+  it.each([
+    ["beta.greengoods.app", true],
+    ["beta.hub.greengoods.app", true],
+    ["beta.admin.greengoods.app", true],
+    ["hub.greengoods.app", false],
+    ["greengoods.app", false],
+  ])("scopes the newer accounts' DAI deposits to beta, on %s", (hostname, enabled) => {
+    vi.stubGlobal("location", { hostname });
+    try {
+      const dai: Address = "0xDA10009cBd5D07dd0CeCc66161FC93D7c9000da1";
+      for (const passkeyProfile of [
+        "kernel-0.3.3",
+        "kernel-0.3.3-pilot",
+        "kernel-0.3.3-email",
+      ] as const) {
+        for (const action of ["vault-deposit", "jar-deposit"] as const) {
+          expect(route({ action, asset: dai, passkeyProfile })).toEqual(
+            enabled ? { atomic: true } : null
+          );
+          expect(route({ action, asset, passkeyProfile })).toBeNull();
+          expect(route({ action, asset: dai, passkeyProfile, chainId: 100 })).toBeNull();
+        }
+      }
+    } finally {
+      vi.unstubAllGlobals();
     }
   });
 });
@@ -204,6 +245,44 @@ describe("sendDepositBatch", () => {
     expect(
       vi.mocked(sender.submitAtomicBatch!).mock.calls[0][0].map((c) => c.functionName)
     ).toEqual(["approve", "approve", "deposit"]);
+  });
+
+  it("PUB-015 retries only the DAI deposit after both allowance changes land and the deposit is declined", async () => {
+    const { send, sender, chain, logs, account, vault, asset } = setup(CONFIRMED, 40n);
+    const submit = vi.mocked(sender.sendContractCall);
+    const original = submit.getMockImplementation()!;
+    let declined = false;
+    let allowance = 40n;
+    chain.allowance.mockImplementation(async () => allowance);
+    submit.mockImplementation(async (call, options) => {
+      if (call.functionName === "deposit" && !declined) {
+        declined = true;
+        throw new Error("User rejected the request");
+      }
+      if (call.functionName === "approve") {
+        allowance = BigInt(String(call.args?.[1]));
+        logs.push(approvalLog(asset, account, vault, allowance));
+      } else {
+        logs.push(vaultDepositLog(vault, account, account, 100n));
+      }
+      return original(call, options);
+    });
+    await expect(send(100n, false)).resolves.toMatchObject({ status: "declined" });
+    expect(submit.mock.calls.map(([call]) => call.functionName)).toEqual([
+      "approve",
+      "approve",
+      "deposit",
+    ]);
+    expect(allowance).toBe(100n);
+    expect(submit.mock.calls.slice(0, 2).map(([call]) => call.args)).toEqual([
+      [vault, 0n],
+      [vault, 100n],
+    ]);
+    await expect(send(100n, false)).resolves.toEqual({
+      status: "deposited",
+      transactionHash: hash,
+    });
+    expect(submit.mock.calls.slice(3).map(([call]) => call.functionName)).toEqual(["deposit"]);
   });
 
   it("sends one request per step on a plain wallet", async () => {
@@ -235,10 +314,13 @@ describe("sendDepositBatch", () => {
     await expect(send(50n)).rejects.toThrow("batch-items-held");
   });
 
-  it("confirms a jar by its own Deposit event", async () => {
+  it.each([
+    false,
+    true,
+  ])("confirms the jar receipt for the matching asset (Hats: %s)", async (hats) => {
     const { input, logs, account, asset } = setup(CONFIRMED, 100n);
     const jar = address();
-    logs.push(jarDepositLog(jar, account, asset, 100n));
+    logs.push(jarDepositLog(jar, account, asset, 100n, hats));
 
     await expect(
       sendDepositBatch({
@@ -254,6 +336,19 @@ describe("sendDepositBatch", () => {
   it.each([
     ["another amount", (a: Address, j: Address, t: Address) => [jarDepositLog(j, a, t, 99n)]],
     ["another depositor", (_a: Address, j: Address, t: Address) => [jarDepositLog(j, j, t, 100n)]],
+    ["another asset", (a: Address, j: Address) => [jarDepositLog(j, a, address(), 100n)]],
+    [
+      "another Hats asset",
+      (a: Address, j: Address) => [jarDepositLog(j, a, address(), 100n, true)],
+    ],
+    [
+      "another Hats funder",
+      (_a: Address, j: Address, t: Address) => [jarDepositLog(j, address(), t, 100n, true)],
+    ],
+    [
+      "another Hats amount",
+      (a: Address, j: Address, t: Address) => [jarDepositLog(j, a, t, 99n, true)],
+    ],
   ])("is not done with a jar's event for %s", async (_case, logsFor) => {
     const { input, logs, account, asset } = setup(CONFIRMED, 100n);
     const jar = address();

@@ -11,7 +11,6 @@ import { useNavigationType } from "react-router-dom";
 import {
   EditorialDivider,
   EditorialHeading,
-  EditorialKicker,
   EditorialMediaCardSkeleton,
   editorialTitleTags,
 } from "@/components/Public/atoms";
@@ -33,7 +32,14 @@ import { focusRememberedGardenCard } from "./gardenReturnFocus";
  */
 export default function GardensGallery() {
   const { formatMessage } = useIntl();
-  const { data: gardens = [], isLoading, isError, refetch } = usePublicGardens();
+  const {
+    data: gardens = [],
+    isLoading,
+    isError,
+    refetch,
+  } = usePublicGardens(undefined, {
+    includeEditorialListings: true,
+  });
   const [query, setQuery] = useState("");
   const navigationType = useNavigationType();
   const { ref: archiveRef, revealed: archiveRevealed } = useInViewReveal<HTMLElement>();
@@ -95,12 +101,6 @@ export default function GardensGallery() {
         <div className="mx-auto max-w-7xl">
           <header className="editorial-cascade flex flex-col gap-6 border-b border-stroke-soft-200 pb-6 sm:flex-row sm:items-end sm:justify-between sm:gap-8">
             <div>
-              <EditorialKicker className="mb-3">
-                {formatMessage({
-                  id: "public.gardens.kicker",
-                  defaultMessage: "§ 01: Living archive",
-                })}
-              </EditorialKicker>
               <EditorialHeading id="public-gardens-archive-title">
                 {formatMessage({
                   id: "public.gardens.archiveTitle",

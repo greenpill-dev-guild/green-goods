@@ -7,11 +7,14 @@ description: Use when working in Green Goods and needing the local client, admin
 
 Follow [ONBOARDING.md](../../../ONBOARDING.md) for setup and environment selection.
 The default `bun run dev` targets live Arbitrum; confirmed transactions are real.
-Use `bun run dev -- prod` for public browsing through hosted APIs.
+Use `bun run dev -- web` without team credentials. `bun run dev -- prod` is team only: it needs
+`VITE_ENVIO_INDEXER_URL` set in the shell to the hosted indexer URL.
 
 `bun run dev` runs `node scripts/dev/stack.js` with local as its default mode. It starts client, admin, agent and indexer under PM2 against live Arbitrum One, prints local URLs, streams logs in the foreground, and cleans up owned services on Ctrl-C. Start OrbStack or Docker Desktop first; Docker readiness is checked before services launch, and a missing local Docker socket is redirected to a running OrbStack socket.
 
 Docs and Storybook are optional: `bun run dev -- full` includes them and opens browser tabs. Tunnels are explicit through `node scripts/dev/tunnel.js`.
+
+Client and admin listen on `127.0.0.1` only. `GREEN_GOODS_DEV_LAN=true bun run dev` opens them to the local network for device testing; the tunnel does not need it. The launcher refuses to reuse a running server that was started with the other setting. See [Test on a phone or tablet](../../../ONBOARDING.md#test-on-a-phone-or-tablet).
 
 Default ports (docs and Storybook require `bun run dev -- full`):
 
@@ -41,7 +44,8 @@ indexer continues to mirror live networks in fork mode and does not ingest
 Anvil-only writes. Restart the owning launcher before switching profiles; never
 reuse a fork process as a live one.
 
-For production-backed local review, use `bun run dev -- prod` from the repo root.
+For production-backed local review, team members use
+`VITE_ENVIO_INDEXER_URL=<hosted indexer URL> bun run dev -- prod` from the repo root.
 It starts the local client, admin, docs, and Storybook against Arbitrum One, the
 hosted production indexer, and `https://agent.greengoods.app`. It does not start
 local Anvil, the local indexer, the local agent, or a tunnel. Wallet-confirmed

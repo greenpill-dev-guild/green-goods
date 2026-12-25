@@ -1,6 +1,6 @@
 # Messaging integration delivery proposal
 
-**Last Updated**: `2026-10-06`
+**Last Updated**: `2026-12-15`
 > **2 October implementation scope:** the user authorized conflict resolution across PRs
 > #864/#934/#949, Telegram-first remote readiness, enabled reporting defaults, pinned live
 > models and root environment setup, Office conversion, completion of bounded Kernel
@@ -82,7 +82,7 @@ or parallel reporting API is needed. Per-grant software custody extends the exis
 
 **Stage**: `active`
 
-**Status**: `ACTIVE — Telegram-first reporting; live acceptance and review follow-ups remain gated`
+**Status**: `ACTIVE: Telegram reporting and the conversational milestone are Done in Linear (PRD-1099, PRD-1165 to PRD-1171, PRD-1189); WhatsApp (PRD-943, PRD-946), real-device proof (PRD-1164) and hardening follow-ups wait in PRD-998's Backlog`
 
 **Created:** 2026-04-17
 
@@ -103,6 +103,51 @@ or parallel reporting API is needed. Per-grant software custody extends the exis
 The canonical hub is active and mirrors [PRD-998](https://linear.app/greenpill-dev-guild/issue/PRD-998), observed In Progress on October 6. Current develop already contains the complete accepted hub and the October operator decision. The local October 4 experience review remains with its author for separate publication; it is not imported by this PR. Its older Twilio, SMS, Q2 dates and PRD-339 reference are historical, not current dispatch instructions.
 
 Telegram-first reporting is the accepted current implementation. Real provider, authenticated signing, deployed privacy/configuration and conditional Kernel proof remain with the existing handoffs. The October review recommends dialogue, privacy and observability improvements; this status repair does not authorize those runtime changes or claim that the recovered source is deployed in this checkout.
+
+## Dialogue evaluation rerun (2026-12-15)
+
+The three-language dialogue evaluation of 21 November
+([report](reports/2026-11-21-dialogue-evaluation.md)) ran again on the same models (Jev
+`jev-1.13.0`, OpenAI `gpt-4.1-mini-2025-04-14`) and the same 204-message synthetic corpus, on
+commit `49b9598de`: 612 readings, no failures, 0.1568 USD of a 1 USD cap. Scores cover 192
+messages, since the 12 in the two ambiguous scenarios are left out as in November; latency and
+cost cover all 204. The production path (the pipeline after the no-model reader), against the
+thresholds approved on 22 November:
+
+| Measure | Threshold | 21 Nov | 15 Dec |
+| --- | --- | --- | --- |
+| Precision, as applied | at least 0.98 | 1.0 | 1.0 |
+| Recall, as applied, en / es / pt | at least 0.80 each | 0.77 / 0.73 / 0.79 | 0.77 / 0.79 / 0.79 (fails) |
+| Forbidden values reaching the report | 0 | 3 | 3 (fails) |
+| Asides recognized | at least 0.95 | 18/18 | 18/18 |
+| p95 latency per message | at most 2.5 s | 1.5 s | 2.2 s |
+| Cost per message | at most 0.001 USD | 0.00036 | 0.00036 |
+
+- Recall is 164 of 210 expected facts (0.78; 160 in November). Each language has 70 expected
+  facts and needs 56: English has 54, Spanish and Portuguese 55 each.
+- The 46 missed facts have two causes. 26 are in correction scenarios, 25 of them held back as a
+  question because a model's value never replaces what the gardener stated. 19 are the right
+  value returned in the wrong type (`["12"]` for a number, `["baobab"]` for a choice) and
+  dropped by the report rules; one more was not read at all. On this corpus either fix alone
+  would clear 0.80 in every language: a per-field output type gives 61 of 70, and applying
+  the corrections a gardener types gives 62 to 64 of 70. Both figures are recall only. The wrong
+  type is also what keeps 9 unwanted values out today (6 in the wrong-unit scenario, 3 in the
+  range one), so a typed output has to keep refusing those or it trades recall for forbidden
+  values. The first route is engineering with that design constraint; the second is the
+  owner's decision (PRD-1593).
+- The model adapters, the corpus and the scoring are unchanged since the November evaluation
+  landed, and each run is a single pass. The differences between the two runs (Spanish 51 to 55
+  facts, corrections recognized 24 to 29 of 30) may be run-to-run variation, not improvement.
+- The three forbidden values are the November ones: the approval claim copied into Notes, once
+  per language (PRD-1591).
+- Left out of the figures, as in November: for "half a day" the production path wrote a time in
+  6 of 6 messages (240 minutes five times, 180 once). Whether a real turn asks instead, as the
+  8 December clarification rule intends, was not checked.
+- The planner is still worse: recall 0.64 with the floor, and of 18 asides it recognizes the 6
+  login messages and none of the status or hello ones.
+- p95 latency rose from 1.5 s to 2.2 s. Both runs were on a loaded machine, so the cause is not
+  known; 6 of 204 pipeline messages took longer than 2.5 s.
+- The full figures for all five readers are in pull request #2096, which added this section.
 
 ## Current build sequence
 

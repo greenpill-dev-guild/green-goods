@@ -11,7 +11,7 @@
  */
 
 import type { Job } from "../../types/job-queue";
-import type { WorkClaimOptions } from "../work/execution-state";
+import { hasLocalWorkClaim, type WorkClaimOptions } from "../work/execution-state";
 import { acquireWorkJobs } from "../work/work-confirmation";
 import { CLAIM_TTL_MS, jobQueueDB } from "./db";
 
@@ -19,6 +19,14 @@ export type WorkClaim = NonNullable<Awaited<ReturnType<typeof acquireWorkJobs>>>
 
 /** Renewals run well inside a claim's lifetime. */
 const HOLD_INTERVAL_MS = 20_000;
+
+/** Inspect a lease without taking it, including local reservations not yet written to IndexedDB. */
+export async function isWorkJobClaimed(id: string): Promise<boolean> {
+  if (hasLocalWorkClaim(id)) return true;
+  const db = await jobQueueDB.init();
+  const claim = await db.execution_claims.get(id);
+  return hasLocalWorkClaim(id) || (claim?.expiresAt ?? 0) > Date.now();
+}
 
 /** Claim whichever of these jobs are free, one by one, so one busy job never blocks the rest. */
 export async function acquireAvailableWorkJobs(

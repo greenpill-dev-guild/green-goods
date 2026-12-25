@@ -2205,6 +2205,56 @@ type VoucherServiceSetupAction {
   timestamp: Int!
 }
 
+"""
+An issuer's standing approval of one voucher offer template on the Gnosis escrow, counted in
+bookings. Template fields arrive with StandingApprovalSet; use and return events keep `used` current.
+"""
+type VoucherStandingApproval {
+  id: ID!
+  chainId: Int!
+  moduleAddress: String!
+  templateId: String!
+  issuer: String
+  token: String
+  sourceChainId: BigInt
+  sourceModule: String
+  coreModule: String
+  providerGarden: String
+  voucherUnits: BigInt
+  serviceUnits: BigInt
+  unitLabelHash: String
+  serviceTermsRef: String
+  remedyTermsRef: String
+  capacity: BigInt!
+  perBuyerLimit: BigInt!
+  expiresAt: BigInt!
+  revoked: Boolean!
+  used: BigInt!
+  setSeen: Boolean!
+  createdAt: Int!
+  updatedAt: Int!
+}
+
+"""
+One booking's hold on a standing approval: taken at deposit, given back by an abort refund.
+"""
+type VoucherStandingApprovalUse {
+  id: ID!
+  chainId: Int!
+  moduleAddress: String!
+  templateId: String!
+  setupId: String!
+  buyer: String!
+  buyerUsed: BigInt!
+  returned: Boolean!
+  usedBlockNumber: BigInt!
+  usedTxHash: String!
+  usedAt: Int!
+  returnedBlockNumber: BigInt
+  returnedTxHash: String
+  returnedAt: Int
+}
+
 type VoucherServiceFinalAllocation {
   id: ID!
   chainId: Int!

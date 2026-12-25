@@ -87,17 +87,20 @@ describe("short browser recognition", () => {
     expect((await browser.open(latestLink(harness))).body.state).toBe("issued");
   });
 
-  it("expires after 15 minutes and never recognizes a recovery link", async () => {
+  it("expires after an hour and never recognizes a recovery link", async () => {
     const { browser, request } = await pairedBrowser();
     expect(
       (await browser.open(anotherLink(request, { purpose: "recovery", resourceKind: "recovery" })))
         .body.state
     ).toBe("issued");
-    harness.clock.advance(RECOGNITION_TTL_MS + 1);
+    // Long enough to send the code, confirm in chat and come back to sign.
+    harness.clock.advance(45 * 60_000);
+    expect((await browser.open(anotherLink(request))).body.state).toBe("paired");
+    harness.clock.advance(RECOGNITION_TTL_MS - 45 * 60_000 + 1);
     expect((await browser.open(anotherLink(request))).body.state).toBe("issued");
   });
 
-  it("does not start another 15 minutes from a link opened while recognized", async () => {
+  it("does not start another hour from a link opened while recognized", async () => {
     const { browser, request } = await pairedBrowser();
     harness.clock.advance(RECOGNITION_TTL_MS - 60_000);
     expect((await browser.open(anotherLink(request))).body.state).toBe("paired");

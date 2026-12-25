@@ -82,7 +82,11 @@ function queryKey(key: ServiceAccessKey | null, session: string) {
   ];
 }
 
+/** Signers whose account's service reads were already refreshed, so mounted readers ask once. */
+const refreshedSigners = new WeakSet<object>();
+
 function useLiveServiceAdapter() {
+  const client = useQueryClient();
   const user = useUser();
   const sender = useTransactionSender();
   const online = useOnlineStatus();
@@ -106,7 +110,23 @@ function useLiveServiceAdapter() {
       }),
     []
   );
-  return { adapter, session: `${identity}:${state.current.generation}` };
+  // Reads are keyed by the account alone, so the promise page, the sheet and Home's badge share
+  // one read and an act's result reaches all of them. The generation stays in the session an act
+  // checks, so an act still stops when the signer changes under it. A new signer for the same
+  // account reads that account's bookings again, cancelling any read the old signer started.
+  const seen = useRef({ identity, sender });
+  useEffect(() => {
+    const before = seen.current;
+    seen.current = { identity, sender };
+    if (before.identity !== identity || before.sender === sender || !sender) return;
+    if (refreshedSigners.has(sender)) return;
+    refreshedSigners.add(sender);
+    void client.invalidateQueries({
+      predicate: (query) =>
+        query.queryKey.includes("service-access") && query.queryKey.at(-1) === identity,
+    });
+  }, [client, identity, sender]);
+  return { adapter, session: identity };
 }
 
 /** One promise's service read: the DEV rehearsal's for its fixtures, the live adapter's otherwise. */
@@ -169,8 +189,13 @@ export function useServiceAccess(key: ServiceAccessKey | null) {
 /**
  * Many promises' service reads at once, for a garden's list of promises (PRD-1299 surface 5).
  * Each shares its promise page's cached read under the same key; a list only reads, never acts.
+ * A reader that only counts (`poll: false`, Home's badge) leaves the 30-second wait for another
+ * chain to the page and the list, and still reads again on focus.
  */
-export function useServiceAccessReads(keys: readonly ServiceAccessKey[]) {
+export function useServiceAccessReads(
+  keys: readonly ServiceAccessKey[],
+  { poll = true }: { poll?: boolean } = {}
+) {
   const online = useOnlineStatus();
   const live = useLiveServiceAdapter();
   return useQueries({
@@ -179,7 +204,7 @@ export function useServiceAccessReads(keys: readonly ServiceAccessKey[]) {
         queryKey: queryKey(key, live.session),
         retry: false,
         refetchInterval: (query) =>
-          online && waitingForServiceUpdate(query.state.data) ? 30_000 : false,
+          poll && online && waitingForServiceUpdate(query.state.data) ? 30_000 : false,
         refetchIntervalInBackground: false,
         queryFn: () => readServiceAccess(key, live),
       })

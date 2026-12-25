@@ -61,6 +61,18 @@ export const MarkReady: Story = {
   args: { open: "mark-ready" },
 };
 
+export const MarkReadyRefused: Story = {
+  args: {
+    open: "mark-ready",
+    acts: {
+      ...dialog.acts,
+      markReady: async () => {
+        throw new Error("The submitted override was refused");
+      },
+    },
+  },
+};
+
 export const RaiseDispute: Story = {
   args: { open: "raise-dispute" },
 };

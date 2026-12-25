@@ -169,6 +169,163 @@ function renderStateMachine(machine, headingLevel) {
   return lines.join("\n");
 }
 
+// Display names for a declared term's value list, such as the five lenses.
+function declaredValueNames(ontology, termId) {
+  const term = (ontology.declared_terms ?? []).find((entry) => entry.id === termId);
+  return new Map((term?.members ?? []).map((member) => [member.id, member.display]));
+}
+
+function roleDisplayNames(ontology) {
+  return new Map([
+    ...ontology.personas.map((persona) => [`persona:${persona.id}`, persona.display]),
+    ...(ontology.declared_terms ?? []).map((term) => [`declared:${term.id}`, term.display]),
+  ]);
+}
+
+// A versioned vocabulary changes under its name, so a match says which version it was read at.
+function outsideVocabularyNames(ontology) {
+  return new Map(
+    (ontology.outside_vocabularies ?? []).map(({ id, display, version }) => [id, version ? `${display} ${version}` : display])
+  );
+}
+
+function renderDeclaredTerms(ontology) {
+  const declared = ontology.declared_terms ?? [];
+  if (declared.length === 0) return [];
+  const lensNames = declaredValueNames(ontology, "lens");
+  const audienceNames = declaredValueNames(ontology, "audience");
+  const vocabularyNames = outsideVocabularyNames(ontology);
+  const lines = ["## Declared terms", ""];
+  if (ontology.declared_terms_note) lines.push(prose(ontology.declared_terms_note), "");
+  lines.push("| Term | Family | Status | Owner | Lenses | Audience | Definition | Outside matches |");
+  lines.push("|---|---|---|---|---|---|---|---|");
+  for (const term of declared) {
+    const matches = (term.outside_matches ?? [])
+      .map((match) => `${vocabularyNames.get(match.vocabulary) ?? match.vocabulary} ${match.term} (${match.match})`)
+      .join(" · ");
+    const cells = [
+      `<TermAnchor id="${term.id}" />**${esc(term.display)}**`,
+      esc(term.family),
+      esc(term.semantic_status),
+      esc(lensNames.get(term.owner) ?? term.owner),
+      esc(term.lenses.map((lens) => lensNames.get(lens) ?? lens).join(" · ")),
+      esc(audienceNames.get(term.audience) ?? term.audience),
+      esc(term.definition),
+      esc(matches),
+    ];
+    lines.push(`| ${cells.join(" | ")} |`);
+  }
+  lines.push("");
+  // Lists, not tables: the term-reference check reads every table row in this section as a term.
+  const valued = declared.filter((term) => term.members?.length);
+  if (valued.length > 0) {
+    lines.push("### Value lists", "");
+    for (const term of valued) {
+      lines.push(`- **${esc(term.display)}**: ${term.members.map((member) => esc(member.display)).join(", ")}`);
+    }
+    lines.push("");
+  }
+  const roles = declared.filter((term) => term.role);
+  if (roles.length > 0) {
+    lines.push("### Roles", "");
+    for (const term of roles) {
+      const where = term.role.scope === "garden"
+        ? `in a garden, holding any of these hats: ${term.role.hats.join(", ")}`
+        : "outside a garden";
+      lines.push(`- **${esc(term.display)}**: ${where}`);
+    }
+    lines.push("");
+  }
+  return lines;
+}
+
+function renderLoop(ontology) {
+  const loop = ontology.loop;
+  if (!loop?.steps?.length) return [];
+  const entityNames = new Map(ontology.entities.map((entity) => [entity.id, entity.display]));
+  const roleNames = roleDisplayNames(ontology);
+  const lines = ["## The loop", ""];
+  if (loop.note) lines.push(prose(loop.note), "");
+  lines.push("| Step | Season steps | Who acts | Entities |");
+  lines.push("|---|---|---|---|");
+  const stepsByRole = new Map();
+  for (const step of loop.steps) {
+    const who = [];
+    for (const season of step.season_steps) {
+      for (const role of season.roles) {
+        who.push(`${roleNames.get(role.ref) ?? role.ref} ${role.does}`);
+        if (!stepsByRole.has(role.ref)) stepsByRole.set(role.ref, []);
+        if (!stepsByRole.get(role.ref).includes(season.display)) stepsByRole.get(role.ref).push(season.display);
+      }
+    }
+    const cells = [
+      `**${esc(step.display)}**`,
+      esc(step.season_steps.map((season) => season.display).join(" · ")),
+      esc(who.join("; ")),
+      esc(step.entities.map((entity) => entityNames.get(entity) ?? entity).join(" · ")),
+    ];
+    lines.push(`| ${cells.join(" | ")} |`);
+  }
+  lines.push("", "### Season steps by role", "");
+  for (const [ref, seasons] of stepsByRole) {
+    lines.push(`- **${esc(roleNames.get(ref) ?? ref)}**: ${esc(seasons.join(", "))}`);
+  }
+  lines.push("");
+  return lines;
+}
+
+function renderEntityOutsideMatches(ontology) {
+  const matched = ontology.entities.filter((entity) => entity.outside_matches?.length);
+  if (matched.length === 0) return [];
+  const vocabularyNames = outsideVocabularyNames(ontology);
+  const lines = ["## Outside matches for entities", ""];
+  lines.push(
+    prose("Pointers from protocol entities to terms in other vocabularies. A match is never a claim of conformance."),
+    ""
+  );
+  lines.push("| Entity | Outside matches |", "|---|---|");
+  for (const entity of matched) {
+    const matches = entity.outside_matches
+      .map((match) => `${vocabularyNames.get(match.vocabulary) ?? match.vocabulary} ${match.term} (${match.match})`)
+      .join(" · ");
+    lines.push(`| **${esc(entity.display)}** | ${esc(matches)} |`);
+  }
+  lines.push("");
+  return lines;
+}
+
+function renderRelationshipFamilies(ontology) {
+  const families = ontology.relationship_families ?? [];
+  if (families.length === 0) return [];
+  const lines = ["## Relationship families", ""];
+  if (ontology.relationship_families_note) lines.push(prose(ontology.relationship_families_note), "");
+  lines.push("| Family | Definition | Kinds |", "|---|---|---|");
+  for (const family of families) {
+    const kinds = family.kinds.map((kind) => `\`${kind}\``).join(", ");
+    lines.push(`| **${esc(family.display)}** | ${esc(family.definition)} | ${kinds} |`);
+  }
+  lines.push("");
+  return lines;
+}
+
+function renderRelationKinds(ontology) {
+  const kinds = ontology.relation_kinds ?? [];
+  if (kinds.length === 0) return [];
+  const typeNames = new Map([
+    ...ontology.entities.map((entity) => [entity.id, entity.display]),
+    ...(ontology.declared_terms ?? []).map((term) => [term.id, term.display]),
+  ]);
+  const names = (types) => esc(types.map((type) => typeNames.get(type) ?? type).join(" · "));
+  const lines = ["## Relation kinds", ""];
+  if (ontology.relation_kinds_note) lines.push(prose(ontology.relation_kinds_note), "");
+  lines.push("| Kind | From | To | Definition |", "|---|---|---|---|");
+  for (const kind of kinds) {
+    lines.push(`| **${esc(kind.display)}** | ${names(kind.from)} | ${names(kind.to)} | ${esc(kind.definition)} |`);
+  }
+  lines.push("");
+  return lines;
+}
+
 export function renderOntologyMdx(ontology, projections) {
   const schemas = Object.entries(ontology.schemas).sort(([left], [right]) => left < right ? -1 : left > right ? 1 : 0);
   const digestOntology = { ...ontology, schemas: Object.fromEntries(schemas) };
@@ -206,7 +363,7 @@ export function renderOntologyMdx(ontology, projections) {
   lines.push("---");
   lines.push("");
   lines.push(
-    "<!-- AUTO-GENERATED by scripts/quality/check-ontology.mjs --generate from packages/shared/src/ontology/green-goods-ontology.json. Do not edit; run `bun run scripts/quality/check-ontology.mjs --generate` and `bun run scripts/docs/generate.mjs --scope ontology`. -->"
+    "<!-- AUTO-GENERATED by scripts/quality/check-ontology.mjs --generate from packages/shared/src/ontology/green-goods-ontology.json. Run `bun ./scripts/docs/generate.mjs`, then `bun ./scripts/quality/check-ontology.mjs --generate`. -->"
   );
   lines.push("");
   lines.push('import TermAnchor from "@site/src/components/docs/TermAnchor";');
@@ -275,6 +432,11 @@ export function renderOntologyMdx(ontology, projections) {
     lines.push(`The canonical machine ordering is the \`Capital\` enum: ${ordering}.`);
     lines.push("");
   }
+  lines.push(...renderDeclaredTerms(ontology));
+  lines.push(...renderLoop(ontology));
+  lines.push(...renderEntityOutsideMatches(ontology));
+  lines.push(...renderRelationshipFamilies(ontology));
+  lines.push(...renderRelationKinds(ontology));
   lines.push("## Language policy");
   lines.push("");
   lines.push("Product copy uses the declared terms and aliases. The [vocabulary policy](https://github.com/greenpill-dev-guild/green-goods/blob/develop/scripts/data/banned-vocabulary.json) owns lint rules and admin/client prompt vocabulary; consult that source for the current lists.");
@@ -368,7 +530,7 @@ export function renderOntologyMdx(ontology, projections) {
   lines.push("## Agent query seam");
   lines.push("");
   lines.push(
-    "Agents and application code should use the compact read-only query API exported by `@green-goods/shared`. It resolves canonical ids, typed refs, display names, and declared aliases without importing the full semantic sidecar."
+    "Agents can import the read-only query API from `@green-goods/shared/ontology/query`. It reads the generated manifest and works without wallet or indexer configuration. Term lookups accept canonical ids, typed refs, display names and declared aliases."
   );
   lines.push("");
   lines.push("```ts");
@@ -376,26 +538,39 @@ export function renderOntologyMdx(ontology, projections) {
   lines.push("  getOntologyMaturity,");
   lines.push("  getOntologyRelationships,");
   lines.push("  getOntologySafeClaims,");
+  lines.push("  getOntologyStatus,");
   lines.push("  getOntologyTerm,");
-  lines.push("} from \"@green-goods/shared\";");
+  lines.push("} from \"@green-goods/shared/ontology/query\";");
   lines.push("");
   lines.push('const term = getOntologyTerm("Commitment");');
   lines.push('const maturity = getOntologyMaturity("entity:commitment");');
   lines.push('const relationships = getOntologyRelationships("Commitment");');
   lines.push('const claims = getOntologySafeClaims("Commitment");');
+  lines.push('const work = getOntologyStatus("Approved", "work submission");');
   lines.push("```");
   lines.push("");
   lines.push(
     "Use `maturity.availability` and the returned evidence before making a release claim. A canonical term can still be planned or deployed without being available to users."
   );
   lines.push("");
-
-  lines.push("## Known Issues");
+  lines.push("Term results include examples and `not_confused_with` where documented. Each safe claim includes its supporting files, notes and verification date.");
   lines.push("");
-  for (const issue of ontology.known_issues) {
-    lines.push(`- **\`${issue.id}\`** — ${prose(issue.statement)} _(${issue.anchors.map((a) => `\`${a}\``).join(", ")})_`);
+  lines.push("For a label on screen, pass the label and the kind of record that displays it. A `matched` result includes the meaning, example, glossary link, guide and source files. With a known label alone, `needs-record` lists the record types the lookup covers. Ask which record the reader saw. An unsupported label or combination returns `unknown`.");
+  lines.push("");
+  for (const status of projectStatuses(projections)) {
+    const sources = status.source_of_truth.map((file) => `\`${esc(file)}\``).join(", ");
+    lines.push(`- **${esc(status.label)}** on a ${esc(status.record)}. See the [glossary](${status.glossary}) and [guide](${status.guide}). Supporting files include ${sources}.`);
   }
   lines.push("");
+
+  if (ontology.known_issues.length > 0) {
+    lines.push("## Known Issues");
+    lines.push("");
+    for (const issue of ontology.known_issues) {
+      lines.push(`- **\`${issue.id}\`** — ${prose(issue.statement)} _(${issue.anchors.map((a) => `\`${a}\``).join(", ")})_`);
+    }
+    lines.push("");
+  }
 
   if (ontology.meta.excluded_from_v1.length > 0) {
     lines.push("## Deliberately excluded from v1");
@@ -409,7 +584,7 @@ export function renderOntologyMdx(ontology, projections) {
   lines.push("## How this page stays honest");
   lines.push("");
   lines.push(
-    "`bun run check --only ontology` cross-checks declared representations, evidence paths, stable implementation symbols, state-machine structure, Solidity and GraphQL enums, shared TypeScript vocabularies, EAS schemas, formal definition tables, and public glossary links. Constraint prose and transition behavior remain test-owned rather than inferred by this gate. Known drift stays bidirectional in `scripts/data/ontology-drift-baseline.json`. To change the ontology, edit its semantic or projection source and run `bun run scripts/quality/check-ontology.mjs --generate` and `bun run scripts/docs/generate.mjs --scope ontology`."
+    "`bun run check --only ontology` cross-checks declared representations, evidence paths, stable implementation symbols, state-machine structure, Solidity and GraphQL enums, shared TypeScript vocabularies, EAS schemas, formal definition tables, and public glossary links. Constraint prose and transition behavior remain test-owned rather than inferred by this gate. Known drift stays bidirectional in `scripts/data/ontology-drift-baseline.json`. To change the ontology, edit its semantic or projection source and run `bun ./scripts/docs/generate.mjs`, then `bun ./scripts/quality/check-ontology.mjs --generate`."
   );
   lines.push("");
 
@@ -530,7 +705,7 @@ export function renderEntityMatrixMdx(
   lines.push("### Maintenance");
   lines.push("");
   lines.push(
-    "The mapping data lives in the ontology sidecar's `integration_matrix` section, and each catalog integration names its column through `matrix_column`. Add a column only after its source-backed implementation or specification exists, give it a catalog entry or a column note (the ontology check refuses a column with neither), then run `node scripts/docs/generate.mjs --scope ontology` for this page and `node scripts/quality/check-ontology.mjs --generate` for the reference pages. `bun run check --only docs-generated` fails CI whenever this page drifts from its sources."
+    "The mapping data lives in the ontology sidecar's `integration_matrix` section, and each catalog integration names its column through `matrix_column`. Add a column only after its source-backed implementation or specification exists, give it a catalog entry or a column note (the ontology check refuses a column with neither), then run `node scripts/docs/generate.mjs` for the documentation projections, then `node scripts/quality/check-ontology.mjs --generate` for the reference pages. `bun run check --only docs-generated` fails CI whenever this page drifts from its sources."
   );
   lines.push("");
   lines.push("<NextBestAction");
@@ -595,6 +770,18 @@ export function renderMarketingClaimsMdx(projections) {
   return lines.join("\n");
 }
 
+export function statusGlossaryLink(id) {
+  return `/glossary#${id}`;
+}
+
+function projectStatuses(projections) {
+  return (projections.community_terms ?? [])
+    .filter((term) => term.status)
+    .map(({ id, status, meaning, example, guide, source_of_truth }) => ({
+      ...status, meaning, example, glossary: statusGlossaryLink(id), guide, source_of_truth,
+    }));
+}
+
 export function renderAgentManifest(ontology, projections) {
   const capabilityByRef = new Map(projections.capabilities.map((item) => [item.ref, item]));
   const humanByRef = new Map(projections.human_concepts.map((item) => [item.ref, item]));
@@ -607,9 +794,22 @@ export function renderAgentManifest(ontology, projections) {
         maturity: claim.maturity,
         safe_wording: claim.safe_wording,
         verified_at: claim.verified_at,
+        evidence: claim.evidence,
       });
     }
   }
+  function humanFields(ref) {
+    const concept = humanByRef.get(ref);
+    return {
+      aliases: concept?.aliases ?? [],
+      example: concept?.example,
+      not_confused_with: concept?.not_confused_with ?? [],
+    };
+  }
+  const valueLists = ({ members, retired_members }) => ({
+    ...(members ? { members } : {}),
+    ...(retired_members ? { retired_members } : {}),
+  });
   const terms = [];
   for (const entity of ontology.entities) {
     const ref = `entity:${entity.id}`;
@@ -621,8 +821,13 @@ export function renderAgentManifest(ontology, projections) {
       definition: entity.definition,
       semantic_status: entity.semantic_status,
       surfaces: entity.surfaces,
-      aliases: humanByRef.get(ref)?.aliases ?? [],
+      ...humanFields(ref),
       relationships: entity.relationships ?? [],
+      ...(entity.outside_matches ? { outside_matches: entity.outside_matches } : {}),
+      // Kept from the declared term this entity was, for records that used its values.
+      ...(entity.audience ? { audience: entity.audience } : {}),
+      publication: entity.publication,
+      ...valueLists(entity),
       maturity: capabilityByRef.get(ref),
       safe_claims: claimsByRef.get(ref) ?? [],
     });
@@ -637,13 +842,71 @@ export function renderAgentManifest(ontology, projections) {
       definition: persona.definition,
       semantic_status: "canonical",
       surfaces: persona.surfaces,
-      aliases: humanByRef.get(ref)?.aliases ?? [],
+      ...humanFields(ref),
       relationships: [],
+      publication: persona.publication,
       maturity: null,
       safe_claims: claimsByRef.get(ref) ?? [],
     });
   }
-  const pretty = JSON.stringify({ version: 1, verified_at: ontology.meta.last_verified, terms }, null, 2);
+  // Declared terms name lenses and an audience instead of product surfaces.
+  for (const term of ontology.declared_terms ?? []) {
+    const ref = `declared:${term.id}`;
+    terms.push({
+      ref,
+      id: term.id,
+      kind: "declared",
+      canonical: term.display,
+      definition: term.definition,
+      semantic_status: term.semantic_status,
+      surfaces: [],
+      ...humanFields(ref),
+      relationships: [],
+      maturity: null,
+      safe_claims: claimsByRef.get(ref) ?? [],
+      family: term.family,
+      owner: term.owner,
+      lenses: term.lenses,
+      audience: term.audience,
+      publication: term.publication,
+      ...valueLists(term),
+      ...(term.role ? { role: term.role } : {}),
+      ...(term.outside_matches ? { outside_matches: term.outside_matches } : {}),
+    });
+  }
+  const statuses = projectStatuses(projections);
+  // version is the file format; pack names the content, so a local build can pin it. The sidecar's
+  // meaning_changes stay out: they explain a raise and are not vocabulary.
+  const { pack } = ontology;
+  const manifest = {
+    version: 1,
+    verified_at: ontology.meta.last_verified,
+    ...(pack ? { pack: { id: pack.id, version: pack.version, released_at: pack.released_at } } : {}),
+    terms,
+    // Apart from `terms`, where an outside checker takes every entry for a usable record type or role.
+    ...(ontology.retired_terms
+      ? {
+          retired_terms: ontology.retired_terms.map((term) => ({
+            id: term.id,
+            canonical: term.canonical,
+            definition: term.definition,
+            ...valueLists(term),
+            retired_in: term.retired_in,
+            replaced_by: term.replaced_by,
+          })),
+        }
+      : {}),
+    statuses,
+  };
+  if (ontology.outside_vocabularies?.length) manifest.outside_vocabularies = ontology.outside_vocabularies;
+  // Private graph records point at integrations and link through these kinds.
+  if (ontology.relation_kinds?.length) {
+    manifest.integrations = (ontology.integrations ?? []).map(({ id, display, definition }) => ({ id, display, definition }));
+    manifest.relation_kinds = ontology.relation_kinds;
+  }
+  if (ontology.relationship_families?.length) manifest.relationship_families = ontology.relationship_families;
+  if (ontology.loop) manifest.loop = ontology.loop;
+  const pretty = JSON.stringify(manifest, null, 2);
   const lines = pretty.split("\n");
   const compact = [];
   for (let index = 0; index < lines.length; index += 1) {

@@ -1,3 +1,4 @@
+import type { PasskeyEnsRegistration } from "./passkey-ens-registration";
 /**
  * Passkey directory
  *
@@ -131,10 +132,12 @@ export type PasskeyDirectory = {
     accountProfileVersion?: unknown;
   }): Promise<PasskeyDirectoryCredential[]>;
   getDisplayNames(input: unknown): Promise<(string | null)[]>;
+  getEnsRegistration?(input: unknown, origin: string): ReturnType<PasskeyEnsRegistration>;
 };
 
 export type PasskeyDirectoryDeps = {
   store: PasskeyDirectoryStore;
+  ensRegistration?: PasskeyEnsRegistration;
   relyingParty: PasskeyRelyingParty;
   displayNames?: {
     chainId: number;
@@ -327,6 +330,28 @@ export function createPasskeyDirectory(deps: PasskeyDirectoryDeps): PasskeyDirec
           accountProfile: stored.accountProfile,
         },
       ];
+    },
+
+    async getEnsRegistration(input, origin) {
+      requireDomain(origin);
+      if (!deps.ensRegistration) return { status: "off" };
+      if (!input || typeof input !== "object" || Array.isArray(input)) {
+        return { status: "ineligible" };
+      }
+      const { userName, account, requestGrant } = input as Record<string, unknown>;
+      try {
+        return await deps.ensRegistration({
+          userName,
+          account,
+          requestGrant: requestGrant === true,
+        });
+      } catch (error) {
+        log.warn(
+          { reason: displayNameFailureReason(error) },
+          "Could not check username registration"
+        );
+        return { status: "off" };
+      }
     },
 
     async getDisplayNames(input) {

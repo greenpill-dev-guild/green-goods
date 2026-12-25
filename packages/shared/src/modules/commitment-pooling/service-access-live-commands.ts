@@ -3,18 +3,44 @@ import OffersABI from "@green-goods/contracts/abis/ICommitmentServiceOffers.json
 import SourceABI from "@green-goods/contracts/abis/VoucherRedemptionModule.json";
 import EscrowABI from "@green-goods/contracts/abis/GnosisVoucherEscrow.json";
 import EntitlementABI from "@green-goods/contracts/abis/VoucherEntitlementModule.json";
+import type { Address } from "../../types/domain";
 import type { ContractCall } from "../transactions/types";
 import type { ServiceLiveRoute } from "./service-access-live-config";
 import type { ServiceAccessAction, ServiceAccessSnapshot } from "./service-access-types";
+import { voucherAllowanceCap } from "./service-access-voucher";
 
-/** One explicit member approval per call. No role simulator, issuer act or automatic second spend. */
+/**
+ * The sends the source lets anyone make: recording an accepted booking's activation, recording the
+ * abort of a booking whose consent is no longer pending or whose deadline passed (the source checks
+ * both), and sending a decision the source already recorded to the escrow. The steward's start uses
+ * them for an activation and the steward's Decline for an abort (PRD-1599); nothing else is ever
+ * sent for the member.
+ */
+function sendableForMember(a: ServiceAccessAction): boolean {
+  return (
+    a.action === "finalizeVoucherActivation" ||
+    a.action === "abortVoucherSetup" ||
+    (a.action === "dispatchVoucherSetupCommand" && a.kind === "decision")
+  );
+}
+
+/**
+ * One explicit approval per call. No role simulator, issuer act or automatic second spend. Every
+ * call is the member's own, except a booking's start (DL-193) and a declined booking's abort, which
+ * `sender`, the steward, may send for them from their own account and pay for.
+ */
 export function serviceLiveCall(
   s: ServiceAccessSnapshot,
   a: ServiceAccessAction,
-  route: ServiceLiveRoute
+  route: ServiceLiveRoute,
+  sender: Address = s.key.buyer
 ): ContractCall {
+  if (sender.toLowerCase() !== s.key.buyer.toLowerCase() && !sendableForMember(a))
+    throw new Error(
+      "Only a booking's start or a declined booking's abort can be sent for its member"
+    );
   const source = (functionName: string, args: readonly unknown[], value = 0n): ContractCall => ({
-    account: s.key.buyer,
+    account: sender,
     chainId: s.key.sourceChainId,
     address: route.source.address,
     abi: SourceABI as Abi,
@@ -100,7 +126,7 @@ export function serviceLiveCall(
       return {
         ...destination("approve", [
           route.destination.address,
-          a.action === "revokeVoucherAllowance" ? 0n : row.authorization.voucherUnits,
+          a.action === "revokeVoucherAllowance" ? 0n : voucherAllowanceCap(row),
         ]),
         address: row.authorization.token,
         abi: erc20Abi,

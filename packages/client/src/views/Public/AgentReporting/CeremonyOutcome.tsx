@@ -12,7 +12,7 @@ import { BarStatus } from "./CeremonyBar";
 import { BLOCKED_ID, StageNotice } from "./CeremonyFrame";
 import type { CeremonyScreen } from "./ceremonyScreen";
 import type { CeremonyProblem } from "./failures";
-import { CEREMONY_COPY, STATUS_COPY } from "./messages";
+import { CEREMONY_COPY, LINKED_CONTINUES, STATUS_COPY } from "./messages";
 
 const ICON = "h-5 w-5 flex-shrink-0";
 const WAITING = <RiLoader4Line className={`${ICON} animate-spin`} aria-hidden="true" />;
@@ -98,6 +98,11 @@ function standing(screen: CeremonyScreen): Standing | null {
     case "grant_submitted":
       return { variant: "info", icon: WAITING, title: copy.title, body };
     case "linked":
+      return {
+        variant: "success",
+        title: copy.title,
+        body: screen.continuesToSigning ? LINKED_CONTINUES : body,
+      };
     case "published":
       return { variant: "success", title: copy.title, body };
     case "grant_active":

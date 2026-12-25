@@ -110,7 +110,7 @@ export function CampaignCookieJarPanelView(props: CampaignCookieJarPanelViewProp
           defaultMessage:
             "Review the public link, update campaign metadata, and sync garden steward access.",
         })}
-        size="lg"
+        size="medium"
         tone="community"
         preventClose={syncPending}
         actions={{

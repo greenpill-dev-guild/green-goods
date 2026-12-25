@@ -1,12 +1,14 @@
-import type {
-  ServiceAccessSnapshot,
-  ServiceVoucherSetup,
+import {
+  type ServiceAccessSnapshot,
+  type ServiceVoucherSetup,
+  voucherStartFallbackDue,
 } from "@green-goods/shared/commitment-pooling";
 import type {
   ServiceActKind,
   ServiceBookingInput,
   ServiceBookingStage,
-  ServiceBookingView,
+  ServicePill,
+  ServiceProfile,
 } from "./serviceBookingTypes";
 
 /**
@@ -24,7 +26,7 @@ export function currentVoucherSetup(s: ServiceAccessSnapshot): ServiceVoucherSet
 
 /** The stage a voucher booking is in; null when the promise has no voucher route. */
 export function serviceBookingStage(
-  input: Pick<ServiceBookingInput, "snapshot" | "coreState" | "held">
+  input: Pick<ServiceBookingInput, "snapshot" | "coreState" | "held" | "acceptedAt">
 ): ServiceBookingStage | null {
   const { snapshot: s, coreState } = input;
   const voucher = s.offer?.route === "voucher" ? s.offer.voucher : null;
@@ -55,26 +57,51 @@ export function serviceBookingStage(
   if (d?.result.phase === "active") {
     // The issuer's Propose Return raises the most that can come back; nothing moves yet.
     if (d.issuerReturnCeiling !== null && d.issuerReturnCeiling > 0n) return "returnProposed";
-    if (coreState === "READY_FOR_CONFIRMATION" || coreState === "EVIDENCE_SUBMITTED")
+    // The promise ended before its service: the vouchers stay in escrow until the issuer
+    // proposes a return, which the Hub now asks of it (PRD-1462).
+    if (coreState === "CANCELLED" || coreState === "EXPIRED") return "returnDue";
+    // Reported, sent for confirmation, or kept with the escrow's split still open: the split is
+    // the member's to approve. When it waits on them is `bookingNeedsYou`'s to say.
+    if (
+      coreState === "READY_FOR_CONFIRMATION" ||
+      coreState === "EVIDENCE_SUBMITTED" ||
+      coreState === "FULFILLED" ||
+      coreState === "RECONCILED"
+    )
       return "readyToClose";
     return d.holderAbortRequested ? "acceptedFirst" : "inProgress";
   }
-  // Accepted but not started: Start the Booking records the activation and sends it. A
-  // cancellation that lost the race says so once the booking has started.
-  if (accepted) return setup.source.decisionDispatched ? "activationInTransit" : "starting";
+  // Accepted but not started: the steward's Accept and Start sends the start (DL-193). Once the
+  // fallback is due, Start the Booking records the activation and sends it. A cancellation that
+  // lost the race says so once the booking has started.
+  if (accepted) {
+    if (setup.source.decisionDispatched) return "activationInTransit";
+    return voucherStartFallbackDue(input.acceptedAt, s.sourceTimestamp, a.acceptanceDeadline)
+      ? "starting"
+      : "stewardStarting";
+  }
   if (!setup.source.authorizationDispatched) return "requestNotSent";
   if (!d || d.result.phase === "none") return "requestInTransit";
-  if (d.result.phase === "authorized")
-    return d?.result.issuerApproved ? "readyToDeposit" : "waitingApproval";
+  if (d.result.phase === "authorized") {
+    // PRD-1599: the escrow tried the deposit on arrival. One that waits on too little allowance needs
+    // the member to raise the cap; any other waits for a retry.
+    if (d.pendingAction === "deposit") {
+      const allowance = setup.holderFunds?.allowance ?? d.allowance;
+      return allowance !== null && allowance < a.voucherUnits ? "allowanceShort" : "readyToDeposit";
+    }
+    return d.result.issuerApproved ? "readyToDeposit" : "waitingApproval";
+  }
   return setup.source.setupResult?.depositedUnits === a.voucherUnits
     ? "waitingAcceptance"
     : "confirmingDeposit";
 }
 
-export const NEEDS_YOU = new Set<ServiceBookingStage>([
+const NEEDS_YOU = new Set<ServiceBookingStage>([
+  "requestNotSent",
   "readyToDeposit",
-  "readyToClose",
-  "returnProposed",
+  "allowanceShort",
+  // The steward's start didn't go, so its fallback, Start the Booking, is the member's (DL-193).
+  "starting",
   "termsChanged",
   "returnFailed",
 ]);
@@ -83,12 +110,14 @@ export const WAITING = new Set<ServiceBookingStage>([
   "open",
   "notEnough",
   "requestInTransit",
+  "stewardStarting",
   "activationInTransit",
   "waitingApproval",
   "confirmingDeposit",
   "waitingAcceptance",
   "transfersPending",
   "canceling",
+  "returnDue",
 ]);
 
 /**
@@ -104,6 +133,7 @@ export const ACTS: Partial<
   requestInTransit: [null, "cancel"],
   waitingApproval: [null, "cancel"],
   readyToDeposit: ["deposit", "cancel"],
+  allowanceShort: ["deposit", "cancel"],
   confirmingDeposit: [null, "cancel"],
   waitingAcceptance: [null, "cancel"],
   starting: ["activate", null],
@@ -136,27 +166,112 @@ export function recoveryAct(
   return null;
 }
 
+/** Whether any of the booking's vouchers reached its escrow: what a cancellation sends back. */
+export function bookingDeposited(setup: ServiceVoucherSetup | null): boolean {
+  return (setup?.destination?.result.depositedUnits ?? 0n) > 0n;
+}
+
+/** The stages whose next step is the member's split: Ready to Close and Return Proposed. */
+export const SPLIT_STAGES: ReadonlySet<ServiceBookingStage> = new Set<ServiceBookingStage>([
+  "readyToClose",
+  "returnProposed",
+]);
+
 /**
- * The booking's own state beside the promise's pill, where that pill alone would mislead: the
- * promise reads "Offered" through the whole deposit, a cancellation and a changed offer, and
- * "Awaiting confirmation" while a split's transfers are still on their way.
+ * Whether the member's split waits on them now (PRD-1670). On a live promise only once it is
+ * ReadyForConfirmation: while its evidence is only submitted, or a visit reported cut short waits
+ * on the issuer's return, it waits on others. A promise canceled or expired with a return
+ * proposed, or kept with the escrow's split still open, still needs them.
  */
-export const CHIP: Partial<
-  Record<ServiceBookingStage, NonNullable<ServiceBookingView["band"]["chip"]>["tone"]>
-> = {
-  requestNotSent: "neutral",
-  waitingApproval: "info",
-  readyToDeposit: "warning",
-  confirmingDeposit: "info",
-  waitingAcceptance: "info",
-  termsChanged: "warning",
-  readyToClose: "warning",
-  returnProposed: "warning",
-  transfersPending: "info",
-  returnFailed: "error",
-  canceling: "neutral",
-  canceled: "success",
+function splitNeedsYou(
+  stage: ServiceBookingStage,
+  coreState: ServiceBookingInput["coreState"],
+  returnAwaited: boolean
+): boolean {
+  if (returnAwaited) return false;
+  if (
+    coreState === "READY_FOR_CONFIRMATION" ||
+    coreState === "FULFILLED" ||
+    coreState === "RECONCILED"
+  )
+    return true;
+  return stage === "returnProposed" && (coreState === "CANCELLED" || coreState === "EXPIRED");
+}
+
+/**
+ * Whether the booking waits on the reader: its own step (deposit, the split when it's their turn,
+ * a changed offer, a failed transfer), or an act of theirs that stopped partway. The page's band
+ * and every list row that shows the booking ask this one question; a row has no visit report, so
+ * it can't say a day cut short waits on the issuer's return (`returnAwaited`).
+ */
+export function bookingNeedsYou(
+  stage: ServiceBookingStage,
+  setup: ServiceVoucherSetup | null,
+  coreState: ServiceBookingInput["coreState"],
+  returnAwaited = false
+): boolean {
+  return (
+    (SPLIT_STAGES.has(stage)
+      ? splitNeedsYou(stage, coreState, returnAwaited)
+      : NEEDS_YOU.has(stage)) || recoveryAct(stage, setup) !== null
+  );
+}
+
+const pill = (id: string, tone: ServicePill["tone"]): ServicePill => ({
+  labelId: `app.voucher.pp.chip.${id}`,
+  tone,
+});
+
+/**
+ * The page's one pill per stage, in the member's words. The promise reads "Offered" through the
+ * whole deposit and "Awaiting confirmation" while a split settles, so the booking speaks instead;
+ * a request or a start on its way reads as the wait it is part of.
+ */
+const PILL: Partial<Record<ServiceBookingStage, ServicePill>> = {
+  open: pill("open", "info"),
+  notEnough: pill("open", "info"),
+  requestNotSent: pill("requestNotSent", "warning"),
+  requestInTransit: pill("waitingApproval", "neutral"),
+  waitingApproval: pill("waitingApproval", "neutral"),
+  readyToDeposit: pill("readyToDeposit", "warning"),
+  allowanceShort: pill("allowanceShort", "warning"),
+  confirmingDeposit: pill("waitingAcceptance", "neutral"),
+  waitingAcceptance: pill("waitingAcceptance", "neutral"),
+  termsChanged: pill("termsChanged", "warning"),
+  stewardStarting: pill("accepted", "info"),
+  starting: pill("accepted", "info"),
+  activationInTransit: pill("accepted", "info"),
+  inProgress: pill("booked", "success"),
+  acceptedFirst: pill("booked", "success"),
+  readyToClose: pill("readyToClose", "warning"),
+  returnProposed: pill("readyToClose", "warning"),
+  returnDue: { labelId: "app.voucher.pp.st.endedEarly", tone: "neutral" },
+  transfersPending: pill("transfersPending", "info"),
+  returnFailed: pill("returnFailed", "error"),
+  canceling: pill("canceling", "neutral"),
+  canceled: pill("canceled", "neutral"),
 };
+
+/**
+ * The booking's pill, or null where the promise's own says it: Kept, and a reported problem's
+ * Disputed. A booking settled before the promise closes is still Closing; a hub day's delivery is
+ * the visit.
+ */
+export function bookingPill(
+  stage: ServiceBookingStage,
+  profile: ServiceProfile,
+  closed: { kept: boolean; endedEarly: boolean }
+): ServicePill | null {
+  if (stage === "closed")
+    return closed.kept
+      ? null
+      : closed.endedEarly
+        ? { labelId: "app.voucher.pp.st.endedEarly", tone: "neutral" }
+        : pill("transfersPending", "info");
+  if (profile === "hubDay" && (stage === "readyToClose" || stage === "returnProposed"))
+    return pill("visitReported", "warning");
+  return PILL[stage] ?? null;
+}
 
 /**
  * Before the deposit, the reader's own vouchers are what the offer or booking still rests on, so a
@@ -169,6 +284,7 @@ export const HOLDINGS_MATTER: ReadonlySet<ServiceBookingStage> = new Set<Service
   "requestInTransit",
   "waitingApproval",
   "readyToDeposit",
+  "allowanceShort",
   "termsChanged",
 ]);
 
@@ -180,11 +296,13 @@ export const POSITION: Record<ServiceBookingStage, number> = {
   requestInTransit: -1,
   waitingApproval: 0,
   readyToDeposit: 1,
+  allowanceShort: 1,
   confirmingDeposit: 2,
   waitingAcceptance: 3,
   termsChanged: 3,
   canceling: 3,
   canceled: 3,
+  stewardStarting: 4,
   starting: 4,
   activationInTransit: 4,
   inProgress: 5,
@@ -192,6 +310,7 @@ export const POSITION: Record<ServiceBookingStage, number> = {
   problemReported: 5,
   readyToClose: 6,
   returnProposed: 6,
+  returnDue: 5,
   transfersPending: 7,
   returnFailed: 7,
   closed: 8,

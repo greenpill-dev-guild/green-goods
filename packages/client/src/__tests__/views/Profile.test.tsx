@@ -15,6 +15,7 @@ import messages from "@green-goods/shared/i18n/en.json";
 
 let mockGreenGoodsName: string | null = null;
 let mockRegistration: { status: string; registration?: { owner: string } } | undefined;
+let mockAuth = { authMode: "passkey", userName: "alice" };
 vi.mock("@green-goods/shared/hooks/ens/useGreenGoodsEnsName", () => ({
   useGreenGoodsEnsName: () => ({ data: mockGreenGoodsName }),
 }));
@@ -22,9 +23,6 @@ vi.mock("@green-goods/shared/hooks/ens/useENSRegistrationStatus", () => ({
   useENSRegistrationStatus: () => ({ data: mockRegistration }),
 }));
 // Mock @green-goods/shared
-vi.mock("@green-goods/shared/utils/styles/cn", () => ({
-  cn: (...args: unknown[]) => args.filter(Boolean).join(" "),
-}));
 
 vi.mock("@green-goods/shared/utils/app/text", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@green-goods/shared/utils/app/text")>()),
@@ -33,7 +31,7 @@ vi.mock("@green-goods/shared/utils/app/text", async (importOriginal) => ({
 }));
 
 vi.mock("@green-goods/shared/hooks/auth/useAuth", () => ({
-  useAuthState: () => ({ authMode: "passkey", userName: "alice" }),
+  useAuthState: () => mockAuth,
 }));
 
 vi.mock("@green-goods/shared/hooks/blockchain/useEnsName", () => ({
@@ -138,6 +136,7 @@ describe("Profile View", () => {
     vi.clearAllMocks();
     mockGreenGoodsName = null;
     mockRegistration = undefined;
+    mockAuth = { authMode: "passkey", userName: "alice" };
     activeGarden.gardenId = "0xgarden";
   });
 
@@ -153,17 +152,18 @@ describe("Profile View", () => {
     expect(screen.getByTestId("display-name")).toHaveTextContent("alice");
   });
 
-  it("updates the header only after the Green Goods name resolves to this account", () => {
+  it("uses the profile label until an email account's Green Goods name is confirmed", () => {
+    mockAuth = { authMode: "openfort", userName: "fixture@example.invalid" };
     mockGreenGoodsName = "river.greengoods.eth";
     mockRegistration = { status: "pending" };
     const view = render(wrap(createElement(Profile)));
-    expect(screen.getByTestId("display-name")).toHaveTextContent("alice");
+    expect(screen.getByTestId("display-name")).toHaveTextContent("Your profile");
     mockRegistration = {
       status: "active",
       registration: { owner: "0x9999999999999999999999999999999999999999" },
     };
     view.rerender(wrap(createElement(Profile)));
-    expect(screen.getByTestId("display-name")).toHaveTextContent("alice");
+    expect(screen.getByTestId("display-name")).toHaveTextContent("Your profile");
     mockRegistration.registration!.owner = "0x1234567890abcdef1234567890abcdef12345678";
     view.rerender(wrap(createElement(Profile)));
     expect(screen.getByTestId("display-name")).toHaveTextContent("river");

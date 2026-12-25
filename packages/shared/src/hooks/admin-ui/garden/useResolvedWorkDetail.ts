@@ -8,6 +8,7 @@ import { useGardenPermissions } from "../../garden/useGardenPermissions";
 import { useWorkMetadata } from "../../work/useWorkMetadata";
 import { useWorks } from "../../work/useWorks";
 import { useWorkVisibility } from "../../work/useWorkVisibility";
+import { useDirectWorkRead } from "./useDirectWorkRead";
 import { replaceEqualDeep } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
 
@@ -67,14 +68,29 @@ export function useResolvedWorkDetail(workId: string | undefined) {
     isFetching: worksFetching,
     isLoading: worksLoading,
     works,
+    unknownIds,
+    readThisSession,
   } = useWorks(gardenId ?? "");
+  const listedWork = works.find((candidateWork) => candidateWork.id === workId);
+  // The list read holds the garden's newest page. Whatever it leaves out, or lists without its
+  // decisions, is read on its own once the list settles.
+  const listSaysStatus = Boolean(listedWork && !unknownIds?.has(listedWork.id));
+  const [lastResolved, setLastResolved] = useState<ResolvedWorkSnapshot | null>(null);
+  const direct = useDirectWorkRead({
+    workId,
+    gardenId,
+    chainId: DEFAULT_CHAIN_ID,
+    visibility: visibility.snapshot,
+    known: lastResolved?.workId === workId ? lastResolved?.work : undefined,
+    enabled: visibility.isReady && !listSaysStatus && !worksLoading && !worksFetching,
+  });
   const candidateWork =
-    works.find((candidateWork) => candidateWork.id === workId) ??
+    (listSaysStatus ? undefined : direct.work) ??
+    listedWork ??
     matchedGarden?.works?.find((candidateWork) => candidateWork.id === workId);
   const liveWork =
     candidateWork && visibility.isVisible(candidateWork.id) ? candidateWork : undefined;
 
-  const [lastResolved, setLastResolved] = useState<ResolvedWorkSnapshot | null>(null);
   useEffect(() => {
     if (!workId || !liveGarden || !liveWork) {
       setLastResolved((current) => (current?.workId === workId ? current : null));
@@ -104,11 +120,13 @@ export function useResolvedWorkDetail(workId: string | undefined) {
     gardenContextError ||
     gardensQueryError ||
     worksQueryError ||
+    direct.isUnread ||
     (!visibility.isReady && !visibility.isLoading);
   const isSettling =
     gardensLoading ||
     gardensFetching ||
     (gardenId ? worksLoading || worksFetching : false) ||
+    direct.isLoading ||
     (!visibility.isReady && visibility.isLoading);
   const resolutionStatus: WorkDetailResolutionStatus = hasLiveRecord
     ? "resolved"
@@ -131,6 +149,13 @@ export function useResolvedWorkDetail(workId: string | undefined) {
     ? gardenPermissions.isStewardOfGarden(garden) || gardenPermissions.isOwnerOfGarden(garden)
     : false;
   const isReviewed = work?.status === "approved" || work?.status === "rejected";
+  // No decision is offered on a work whose status is not current. The list's word counts once this
+  // session has read the garden and that read did not fail (a restored copy may be old, online or
+  // off). A work the list cannot speak for, such as one newer work pushed out of it, waits for its
+  // own read.
+  const statusUnread = Boolean(
+    work && (listSaysStatus ? worksQueryError || readThisSession === false : !direct.statusKnown)
+  );
 
   useEffect(() => {
     if (matchedGarden && !compareAddresses(matchedGarden.id, activeGardenId)) {
@@ -155,6 +180,7 @@ export function useResolvedWorkDetail(workId: string | undefined) {
     canReview,
     canApproveOrReject,
     isReviewed,
+    statusUnread,
     metadata,
     audioNoteCids: metadata?.audioNoteCids,
     documents,
@@ -166,6 +192,6 @@ export function useResolvedWorkDetail(workId: string | undefined) {
     isTemporarilyAbsent: resolutionStatus === "temporarily-absent",
     isNotFound: resolutionStatus === "not-found",
     isError: resolutionStatus === "error",
-    error: visibility.error ?? gardensError ?? worksError ?? null,
+    error: visibility.error ?? gardensError ?? worksError ?? direct.error ?? null,
   };
 }

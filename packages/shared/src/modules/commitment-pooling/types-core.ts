@@ -1,5 +1,6 @@
 import type { OntologyChainCapability } from "../../ontology/types";
 import type { Address } from "../../types/domain";
+import type { IndexerCommitmentPayoutPlanStatus } from "../../types/indexer-responses";
 import type {
   CommitmentClaimMode,
   CommitmentClaimRequestState,
@@ -20,6 +21,11 @@ import type {
 export interface CommitmentReadModel {
   /** Indexed action terms; null/absent while any grouping term remains unread or unknown. */
   requirements?: readonly { actionUID: bigint; requiredCount: number }[] | null;
+  /**
+   * Each requirement's approved work count, in `requirements`' order: how far a promise's target
+   * per action is reviewed (PRD-1538). Null/absent while any count is unread.
+   */
+  requirementsApproved?: readonly number[] | null;
   id: string;
   chainId: number;
   commitmentId: bigint;
@@ -44,6 +50,10 @@ export interface CommitmentReadModel {
   needUID?: string | null;
   counterCommitmentId?: bigint | null;
   considerationRail?: keyof typeof CommitmentConsiderationRail | null;
+  /**
+   * A reward paid outside settlement was recorded (`ConsiderationPaid`). The contract refuses that
+   * record for a Celo settlement, so it stays false there: read `isRewardPaid` instead.
+   */
   considerationPaid?: boolean;
   /**
    * The G$ amount the payer declared for a Celo settlement, in token units.
@@ -68,6 +78,11 @@ export interface CommitmentReadModel {
    * mirrored from the chain's `payoutPlanOfCommitment`. Null before it exists.
    */
   payoutPlanId?: bigint | null;
+  /**
+   * Where that plan stands, as the index mirrors it. Read `isRewardPaid` for whether the
+   * reward arrived; null before a plan exists.
+   */
+  payoutPlanStatus?: IndexerCommitmentPayoutPlanStatus | null;
   /**
    * The other side of the agreement, written at acceptance and null before it.
    * On an Offer this is the person who took it up. On a Request the contract

@@ -15,10 +15,6 @@ import { IntlProvider } from "react-intl";
 import { MemoryRouter } from "react-router-dom";
 import { describe, expect, it, vi } from "vitest";
 
-vi.mock("@green-goods/shared/utils/styles/cn", () => ({
-  cn: (...args: unknown[]) => args.filter(Boolean).join(" "),
-}));
-
 vi.mock("@green-goods/shared/hooks/ui/useInViewReveal", () => ({
   useInViewReveal: () => ({ ref: () => undefined, revealed: true }),
 }));
@@ -84,16 +80,6 @@ describe("PublicRecordLoop", () => {
     expect(screen.getByText(en["public.impact.pipeline.loop"])).toBeInTheDocument();
   });
 
-  it("keeps the loop kicker compact on mobile", () => {
-    renderLoop();
-
-    expect(screen.getByText(en["public.home.loop.kicker"])).toHaveClass(
-      "whitespace-nowrap",
-      "text-[10px]",
-      "tracking-[0.08em]"
-    );
-  });
-
   it("numbers the steps plainly, with a quiet arrow on every step title at rest", () => {
     renderLoop();
 
@@ -104,7 +90,7 @@ describe("PublicRecordLoop", () => {
     for (const heading of screen.getAllByRole("heading", { level: 3 })) {
       const arrow = heading.querySelector("span[aria-hidden='true']");
       expect(arrow?.textContent).toBe("→");
-      expect(arrow).toHaveClass("text-text-soft-400", "group-hover:text-primary-action");
+      expect(arrow).toHaveClass("text-text-soft-400", "group-hover:text-primary-on-surface");
     }
   });
 });

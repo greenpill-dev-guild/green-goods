@@ -89,15 +89,30 @@ library CommitmentPoolingCreditLib {
         internal
         view
     {
+        (bool stale, bytes32 workUID, uint64 expected, uint64 supplied) =
+            firstStaleWorkDecision(env, commitmentWorkUIDs, latestWorkDecisionSequence, commitmentId);
+        if (stale) revert ICommitmentPoolingModule.IncompleteDecisionHistory(workUID, expected, supplied);
+    }
+
+    /// @dev The first linked Work whose local decision sequence trails the resolver's, if any.
+    function firstStaleWorkDecision(
+        CommitmentPoolingCommonLib.Env memory env,
+        mapping(uint256 commitmentId => bytes32[] activeWorkUIDs) storage commitmentWorkUIDs,
+        mapping(bytes32 workUID => uint64 sequence) storage latestWorkDecisionSequence,
+        uint256 commitmentId
+    )
+        internal
+        view
+        returns (bool stale, bytes32 workUID, uint64 expected, uint64 supplied)
+    {
         bytes32[] storage workUIDs = commitmentWorkUIDs[commitmentId];
         for (uint256 i = 0; i < workUIDs.length; i++) {
-            bytes32 workUID = workUIDs[i];
-            uint64 expected = IWorkDecisionSequenceResolver(env.workApprovalResolver).latestDecisionSequence(workUID);
-            uint64 supplied = latestWorkDecisionSequence[workUID];
-            if (expected != supplied) {
-                revert ICommitmentPoolingModule.IncompleteDecisionHistory(workUID, expected, supplied);
-            }
+            workUID = workUIDs[i];
+            expected = IWorkDecisionSequenceResolver(env.workApprovalResolver).latestDecisionSequence(workUID);
+            supplied = latestWorkDecisionSequence[workUID];
+            if (expected != supplied) return (true, workUID, expected, supplied);
         }
+        return (false, bytes32(0), 0, 0);
     }
 
     function requirementsComplete(ICommitmentPoolingModule.Commitment storage commitment) internal view returns (bool) {

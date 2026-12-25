@@ -78,6 +78,7 @@ vi.mock("../../components/toast", () => ({
   toastService: {
     success: vi.fn(),
     error: vi.fn(),
+    info: vi.fn(),
   },
   createQueueToasts: vi.fn(() => queueToasts),
 }));
@@ -166,10 +167,16 @@ import { usePrimaryAddress } from "../../hooks/auth/usePrimaryAddress";
 import { useUser } from "../../hooks/auth/useUser";
 import { useTransactionSender } from "../../hooks/blockchain/useTransactionSender";
 import { connectivityStore } from "../../stores/connectivity";
-import { createFakeJobQueueHandle } from "../test-utils/job-queue-fakes";
+import {
+  createFakeJobQueueHandle,
+  createJobQueueDependencies,
+} from "../test-utils/job-queue-fakes";
 import { queuedTakeUpChain } from "../test-utils/queued-jobs";
 import type { JobQueueHandle } from "../../modules/job-queue";
+import type { JobExecution, JobExecutorRegistry } from "../../modules/job-queue/ports";
+import { createJobQueue } from "../../modules/job-queue/queue";
 import type { Job, QueueEvent } from "@green-goods/shared/types";
+import { toastService } from "../../components/toast";
 import { JobQueueProvider, useJobQueue, useQueueStats } from "../../providers/JobQueue";
 
 // Type helpers for mocked functions
@@ -484,6 +491,27 @@ describe("providers/JobQueueProvider", () => {
         });
     };
 
+    it("says a kept decision was already reviewed when the work was decided elsewhere, not that it failed", async () => {
+      const emit = listen();
+      renderHook(() => useJobQueue(), { wrapper: createWrapper(mockJobQueue) });
+
+      const decided = failed("approval", "0xgardenb");
+      await emit({
+        ...decided,
+        job: {
+          ...decided.job,
+          payload: { ...(decided.job!.payload as object), workUID: "0xwork" },
+        } as Job,
+        error: "unavailable:work-already-decided",
+      });
+
+      expect(queueToasts.jobFailed).not.toHaveBeenCalled();
+      expect(toastService.info).toHaveBeenCalledWith(
+        // This harness loads no messages, so the title reads its id.
+        expect.objectContaining({ id: "approval-submit", title: "app.work.detail.alreadyReviewed" })
+      );
+    });
+
     it("names the other garden a failed upload waits in, and its action opens the switcher without switching", async () => {
       const emit = listen();
       const onOpenGardenSwitcher = vi.fn();
@@ -584,6 +612,54 @@ describe("providers/JobQueueProvider", () => {
       expect(queueToasts.takeUpFailed).toHaveBeenCalledOnce();
     });
 
+    it.each([
+      ["passkey", 1],
+      // A wallet's creation goes only from its own tap, which already says how it ended.
+      ["wallet", 0],
+    ])("says a promise gave up, for a %s sign-in, once it will not be tried again", async (authMode, told) => {
+      mockUseAuth.mockReturnValue({ authMode, walletAddress: null });
+      const subscribedHandlers = new Set<(event: QueueEvent) => void>();
+      mockJobQueue.subscribe.mockImplementation((handler: (event: QueueEvent) => void) => {
+        subscribedHandlers.add(handler);
+        return () => subscribedHandlers.delete(handler);
+      });
+      const promise = {
+        id: "creation-1",
+        kind: "commitment",
+        payload: { poolId: 7n, direction: 1, metadata: { title: "Repair the pump" } },
+        chainId: 42161,
+        userAddress: "0xSmartAccount",
+        createdAt: 1,
+        attempts: 1,
+        synced: false,
+      } as unknown as Job;
+      renderHook(() => useJobQueue(), { wrapper: createWrapper() });
+      const fail = (job: Job, error: string) =>
+        act(async () => {
+          subscribedHandlers.forEach((handler) =>
+            handler({ type: "job_failed", jobId: job.id, job, error })
+          );
+        });
+
+      // One that will be tried again says so on its row, and a discard is the person's own act.
+      await fail(promise, "network");
+      await fail({ ...promise, attempts: 5 }, "discarded");
+      // Nor is a promise of the account that used this phone before told to this one.
+      await fail({ ...promise, attempts: 5, userAddress: "0xAccountBefore" }, "network");
+      expect(toastService.error).not.toHaveBeenCalled();
+
+      await fail({ ...promise, attempts: 5 }, "network");
+      expect(toastService.error).toHaveBeenCalledTimes(told);
+      if (told) {
+        expect(toastService.error).toHaveBeenCalledWith(
+          expect.objectContaining({
+            title: "app.toast.queue.jobFailed.title",
+            message: "app.toast.queue.jobFailed.promiseMessage",
+          })
+        );
+      }
+    });
+
     it("names no take-up stage for a take-up that no work waits on", async () => {
       const subscribedHandlers = new Set<(event: QueueEvent) => void>();
       mockJobQueue.subscribe.mockImplementation((handler: (event: QueueEvent) => void) => {
@@ -630,7 +706,7 @@ describe("providers/JobQueueProvider", () => {
             job: {
               id: "approval-job-1",
               kind: "approval",
-              chainId: 11155111,
+              chainId: 42161,
               payload: {
                 actionUID: 1,
                 workUID: "work-1",
@@ -651,9 +727,17 @@ describe("providers/JobQueueProvider", () => {
       });
 
       await waitFor(() => {
-        expect(mockSharedQueryClient.invalidateQueries).toHaveBeenCalledWith({
-          queryKey: queryKeys.approvals.all,
-        });
+        expect(mockSharedQueryClient.invalidateQueries).toHaveBeenCalledWith(
+          { queryKey: queryKeys.approvals.all },
+          { cancelRefetch: false }
+        );
+      });
+      // The decision lands only now, so readiness is read again too, on the job's own chain.
+      await waitFor(() => {
+        expect(mockSharedQueryClient.invalidateQueries).toHaveBeenCalledWith(
+          { queryKey: queryKeys.gardens.memberReadinessForGarden("0xgarden", 42161) },
+          { cancelRefetch: false }
+        );
       });
     });
 
@@ -676,6 +760,57 @@ describe("providers/JobQueueProvider", () => {
   });
 
   describe("auto-flush behavior", () => {
+    it.each([
+      true,
+      false,
+    ])("drains a later admission on a worker wake (local wake: %s)", async (localWake) => {
+      const { claim } = queuedTakeUpChain();
+      mockUsePrimaryAddress.mockReturnValue(claim.userAddress);
+      let finishFirstSend: (() => void) | undefined;
+      const firstSend = new Promise<JobExecution>((resolve) => {
+        finishFirstSend = () => resolve({ status: "complete" });
+      });
+      const execute = vi
+        .fn<JobExecutorRegistry["execute"]>()
+        .mockReturnValueOnce(firstSend)
+        .mockResolvedValue({ status: "complete" });
+      const deps = createJobQueueDependencies({ executors: { execute } });
+      const queue = createJobQueue(deps);
+      const flush = vi.spyOn(queue, "flush");
+      renderHook(() => useJobQueue(), { wrapper: createWrapper(queue) });
+      await act(async () => {
+        await flush.mock.results[0]?.value;
+      });
+
+      let firstId = "";
+      let secondId = "";
+      try {
+        await act(async () => {
+          firstId = await queue.addJob("claim", claim.payload, claim.userAddress);
+        });
+        await waitFor(() => {
+          expect(execute.mock.calls.map(([id]) => id)).toEqual([firstId]);
+        });
+        await act(async () => {
+          secondId = await queue.addJob(
+            "claim",
+            queuedTakeUpChain(10n).claim.payload,
+            claim.userAddress,
+            undefined,
+            { wake: localWake }
+          );
+          deps.events.emit("background:sync-requested", { source: "service-worker", timestamp: 1 });
+        });
+        expect(execute.mock.calls.map(([id]) => id)).toEqual([firstId]);
+      } finally {
+        await act(async () => finishFirstSend?.());
+      }
+
+      await waitFor(async () => expect(await queue.getPendingCount(claim.userAddress)).toBe(0));
+      expect(execute.mock.calls.map(([id]) => id)).toEqual([firstId, secondId]);
+      expect(deps.backgroundSync.request).toHaveBeenCalledTimes(localWake ? 2 : 1);
+    });
+
     it("auto-sends only a passkey's commitment acts; work and decisions wait for Upload all", async () => {
       Object.defineProperty(navigator, "onLine", { value: true, configurable: true });
       mockUseAuth.mockReturnValue({ authMode: "passkey" });
@@ -911,44 +1046,6 @@ describe("providers/JobQueueProvider", () => {
         confirmed.mockRestore();
       }
     });
-
-    it("sends either half of an Add and Send with the other as one request, where the rail can", () =>
-      asListedPasskey(async () => {
-        // No automatic flush may run beside it in this test.
-        const confirmed = vi.spyOn(connectivityStore, "isConfirmedOnline").mockReturnValue(false);
-        try {
-          const { queue, result } = renderWithQueue({ success: true, txHash: "0xabc" });
-          vi.mocked(queue.getJobs).mockResolvedValue([
-            { id: "proof", kind: "evidence", synced: false, chainId: 42161, payload: {} },
-            {
-              id: "send",
-              kind: "confirmation",
-              synced: false,
-              chainId: 42161,
-              payload: { action: "submit", afterEvidenceJobId: "proof" },
-            },
-          ] as never);
-          vi.mocked(queue.processTogether).mockResolvedValue({
-            lead: { success: true, txHash: "0xabc" },
-            follower: { success: true, txHash: "0xabc" },
-          });
-
-          await act(async () => result.current.retryAndSend("send"));
-
-          expect(queue.retryJob).toHaveBeenCalledWith("proof");
-          expect(queue.retryJob).toHaveBeenCalledWith("send");
-          expect(queue.processTogether).toHaveBeenCalledWith(
-            "proof",
-            "send",
-            { transactionSender: mockTransactionSender, explicit: true },
-            expect.objectContaining({ maxCalls: 2, sponsorship: "required" })
-          );
-          expect(queue.processJob).not.toHaveBeenCalled();
-          expect(queueToasts.syncSuccess).toHaveBeenCalledWith(1);
-        } finally {
-          confirmed.mockRestore();
-        }
-      }));
 
     it("says the job is still queued when it cannot be sent now", async () => {
       const confirmed = vi.spyOn(connectivityStore, "isConfirmedOnline").mockReturnValue(false);
