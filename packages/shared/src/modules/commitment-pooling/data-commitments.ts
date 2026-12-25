@@ -23,7 +23,6 @@ import {
 export {
   mapClaim,
   mapCommitmentsWithCycleState,
-  mapWorkAttribution,
   rowsByIds,
 } from "./data-commitment-mappers";
 import { getCommitmentId } from "./ids";

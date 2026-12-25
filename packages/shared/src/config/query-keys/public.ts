@@ -17,11 +17,6 @@ export interface PublicFieldNotesOptions {
   cursor?: number;
 }
 
-export interface PublicVolumeOptions {
-  /** Volume identifier (Vol. I = Season One). */
-  volumeId: number;
-}
-
 const stringifyOptions = (opts: object): string =>
   JSON.stringify(
     Object.entries(opts)

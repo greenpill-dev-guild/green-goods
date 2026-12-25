@@ -23,7 +23,7 @@ import { compareAddresses } from "../../../utils/blockchain/address";
 import { useCommitmentQueueState } from "../../commitment-pooling/useCommitmentQueueState";
 
 /** Which of Start's screens shows: the promises, one promise's own screen, or the actions. */
-export type StartScreen =
+type StartScreen =
   | { kind: "promises" }
   | { kind: "promise"; promise: WorkablePromise }
   | { kind: "actions" };

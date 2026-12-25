@@ -16,12 +16,7 @@ import type { ApiRouteContext } from "./http/route-context";
 import type { AgentServer, ServerConfig, ServerDeps } from "./http/server.types";
 import { hasReceiptTokenBody } from "./funding/records";
 import { registerFundingRoutes, type FundingRouteContext } from "./funding/routes";
-import {
-  createThirdwebCheckoutClient,
-  type ThirdwebCheckoutClient,
-  type ThirdwebCheckoutClientConfig,
-  type ThirdwebCheckoutResult,
-} from "./funding/thirdweb";
+import { createThirdwebCheckoutClient, type ThirdwebCheckoutClient } from "./funding/thirdweb";
 import { registerHealthRoutes } from "./routes/health";
 import { registerMessageRoutes } from "./routes/messages";
 import { registerSubscribeRoutes } from "./routes/subscribe";
@@ -52,11 +47,10 @@ export type {
   AgentServer,
   ServerConfig,
   ServerDeps,
-  UploadSigningConfig,
 } from "./http/server.types";
 
 export { createThirdwebCheckoutClient, hasReceiptTokenBody };
-export type { ThirdwebCheckoutClient, ThirdwebCheckoutClientConfig, ThirdwebCheckoutResult };
+export type { ThirdwebCheckoutClient };
 
 const runningServers = new WeakMap<AgentServer, ReturnType<typeof Bun.serve>>();
 

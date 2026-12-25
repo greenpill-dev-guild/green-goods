@@ -54,12 +54,12 @@ interface MemberVoucherIssuer extends VoucherIssuerBase {
 /** The kinds are the voucher wallet's (`VoucherIssuer` in `service-access-wallet-types`). */
 export type VoucherIssuer = CollectiveVoucherIssuer | MemberVoucherIssuer;
 
-export interface VoucherTermsVersion {
+interface VoucherTermsVersion {
   revision: bigint;
   termsHash: Hex;
 }
 
-export interface VoucherAskSetup {
+interface VoucherAskSetup {
   setupId?: Hex;
   authorizationHash?: Hex;
   /** Canonical approval when its historical timestamp is not available. */
@@ -122,7 +122,7 @@ export interface VoucherVisitReportEntry {
   note?: string;
 }
 
-export type VoucherBookingService =
+type VoucherBookingService =
   | {
       kind: "units";
       units: bigint;
@@ -152,7 +152,7 @@ export type VoucherBookingService =
     }
   | { kind: "access"; daysUsed: number; daysOf: number };
 
-export type VoucherBookingStage =
+type VoucherBookingStage =
   | { kind: "in-progress" }
   /**
    * The service stopped early: the issuer proposes what comes back, within its terms. The

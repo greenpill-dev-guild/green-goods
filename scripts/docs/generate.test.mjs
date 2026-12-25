@@ -901,6 +901,11 @@ test("skills catalog prefers a skill README and falls back to the SKILL.md descr
   }
 });
 
+test("skills catalog keeps the anchor a renamed skill was published under", () => {
+  const rendered = readFileSync(path.join(REPO_ROOT, "docs/docs/builders/agentic/skills.mdx"), "utf8");
+  assert.match(rendered, /<a id="ship"><\/a>\n\n## ship-change \{#ship-change\}/);
+});
+
 test("skills catalog projects every repository skill", () => {
   const projection = createProjections(REPO_ROOT).find(
     (item) => item.output === "docs/docs/builders/agentic/skills.mdx",

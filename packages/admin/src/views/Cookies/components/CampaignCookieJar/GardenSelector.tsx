@@ -5,7 +5,7 @@ import { useMemo } from "react";
 import { useIntl } from "react-intl";
 import { AdminCheckbox } from "@/components/AdminCheckbox";
 import { AdminTextField } from "@/components/AdminTextField";
-import { EnsAddressText, formatEnsAddressName } from "@/components/EnsAddressText";
+import { formatEnsAddressName } from "@/components/EnsAddressText";
 import {
   filterCampaignCookieJarGardens,
   orderCampaignCookieJarGardensForSelection,
@@ -155,5 +155,3 @@ export function GardenSelector({
     </div>
   );
 }
-
-export { EnsAddressText };

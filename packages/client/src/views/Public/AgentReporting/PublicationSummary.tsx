@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useIntl } from "react-intl";
 import { FormCard } from "@/components/Cards/Form/FormCard";
 import { Carousel, CarouselContent, CarouselItem } from "@/components/Display/Carousel/Carousel";
-import { ImageWithFallback } from "@/components/Display/Image/ImageWithFallback";
+import { ImageWithFallback } from "@green-goods/shared/components/Display/ImageWithFallback";
 
 type Resource = NonNullable<AgentReportingCeremony["resource"]>;
 type HeadingLevel = "h2" | "h3";

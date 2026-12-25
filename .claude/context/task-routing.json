@@ -193,7 +193,7 @@
       "mutationBoundary": "read-only-pinned-diff",
       "requiredAuthorities": ["pinned diff", "requirements", "validation evidence"],
       "output": "Actionable regressions, remaining gaps, and readiness verdict.",
-      "handoff": "Return fixes to the implementing task; use ship for active PR feedback.",
+      "handoff": "Return fixes to the implementing task; use ship-change for active PR feedback.",
       "mustNotSwallow": ["implementation", "repository-audit", "architecture-discovery"]
     },
     {
@@ -284,7 +284,7 @@
     {
       "id": "pr-feedback",
       "label": "PR feedback",
-      "skill": "ship",
+      "skill": "ship-change",
       "mutationBoundary": "current-actionable-feedback-and-bounded-siblings",
       "requiredAuthorities": [
         "current PR head",
@@ -298,7 +298,7 @@
     {
       "id": "pre-merge-readiness",
       "label": "Pre-merge readiness",
-      "skill": "ship",
+      "skill": "ship-change",
       "mutationBoundary": "readiness-and-user-authorized-publish-actions",
       "requiredAuthorities": [
         "validation selector",

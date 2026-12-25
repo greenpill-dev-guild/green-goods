@@ -4,7 +4,7 @@ import type { Garden } from "@green-goods/shared/types/domain";
 
 /** One of the account's gardens with the account's roles in it (`useActiveGarden().myGardens`). */
 export type MemberGarden = ActiveGarden["myGardens"]["gardens"][number];
-export type MemberRole = MemberGarden["membership"]["roles"][number];
+type MemberRole = MemberGarden["membership"]["roles"][number];
 
 /** How the member stands with a garden on Explore's card: one tag on the photo, or none. */
 export type ExploreTag = "member" | "awaiting" | "open";

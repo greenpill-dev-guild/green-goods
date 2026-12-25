@@ -183,8 +183,8 @@ const LAST_TRY_FAILED: PendingCommitmentCreation = {
 
 /**
  * The same request after a try failed. The flush sends it again only when the app opens or
- * reconnects, so the row leads with the failed try and offers Try Again. It offers no Discard, since
- * a try whose answer was lost reads the same and may still land.
+ * reconnects, so the row leads with the failed try and offers Try Again, beside Discard: a try that
+ * may have gone out is on record and says so instead.
  */
 export const QueuedCreationLastTryFailed: Story = {
   tags: ["storybook-ci"],
@@ -196,6 +196,26 @@ export const QueuedCreationLastTryFailed: Story = {
     await expect(row.getByText("Waiting to send")).toBeVisible();
     await expect(row.getByText(/^Last try failed\. Only on this phone\./)).toBeVisible();
     await expect(row.getByRole("button", { name: "Try Again" })).toBeEnabled();
+    await expect(row.getByRole("button", { name: "Discard" })).toBeEnabled();
+  },
+};
+
+/**
+ * The same request once a send of it went out and got no answer. It may still land, so the row says
+ * that, never that it did not send, and it can only be checked again.
+ */
+export const QueuedCreationMayBeSent: Story = {
+  tags: ["storybook-ci"],
+  beforeEach: withQueuedRequest(
+    { ...QUEUED_REQUEST, discardable: false, hasRecordedSend: true },
+    false
+  ),
+  play: async ({ canvasElement }) => {
+    const row = within(
+      canvasElement.querySelector("[data-component=PendingCreationRow]") as HTMLElement
+    );
+    await expect(row.getByText("May already be sent")).toBeVisible();
+    await expect(row.getByRole("button", { name: "Check Again" })).toBeEnabled();
     await expect(row.queryByRole("button", { name: "Discard" })).toBeNull();
   },
 };
