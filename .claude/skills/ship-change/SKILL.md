@@ -1,5 +1,5 @@
 ---
-name: ship
+name: ship-change
 description: Check readiness, verify a local commit, push changes, or open a pull request and carry it to merged on the integration branch. Use for explicit commit, publication, readiness, dry-run, merge or release requests, and to address failing checks or review comments on an open pull request. Stop at the requested stage.
 user-invocable: false
 argument-hint: "[--dry-run] [--no-commit] [--pr] [--full-local]"

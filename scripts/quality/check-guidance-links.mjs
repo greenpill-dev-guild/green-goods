@@ -93,6 +93,9 @@ const PERSISTENT_RETIRED_PATHS = [
   // Retired in November 2026 with the routine specs, which left the repository.
   ".claude/skills/research-agenda/README.md",
   ".claude/skills/research-agenda/SKILL.md",
+  // Renamed to ship-change in December 2026: Claude Code's built-in /ship hides a skill named ship.
+  ".claude/skills/ship/README.md",
+  ".claude/skills/ship/SKILL.md",
 ];
 const CONSUMER_EXTENSIONS = new Set([
   ".css",
@@ -532,10 +535,12 @@ export function deriveDeletedSurfaceRules(deletedPaths, knownPaths = []) {
         appliesTo: (file) => !(name === "status" && file.startsWith("packages/agent/")),
         test: (line) => command.test(line),
       });
+      // The whole folder name: a retired `ship` must not match a current `ship-change`.
+      const folder = new RegExp(`skills/${escapeRegex(name)}(?![A-Za-z0-9_-])`);
       rules.push({
         label: `.claude/skills/${name}`,
         appliesTo: () => true,
-        test: (line) => line.includes(`.claude/skills/${name}`) || line.includes(`skills/${name}`),
+        test: (line) => folder.test(line),
       });
       continue;
     }

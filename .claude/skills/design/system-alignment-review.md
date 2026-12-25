@@ -61,7 +61,7 @@ If prose disagrees with a higher-precedence source, the prose is the drift, not 
 
 **Out of scope (do not produce findings here):**
 
-- Skill-stack health of non-design skills (`ship`, `plan`, `debug`, `review`, `audit`, etc.): not this review.
+- Skill-stack health of non-design skills (`ship-change`, `plan`, `debug`, `review`, `audit`, etc.): not this review.
 - Per-component correctness / a11y / i18n bugs: route to [review-checklist.md](./review-checklist.md).
 - General repo-health (dead code, dependency drift, circular imports): route to `/audit`.
 - Narrow meta-review of `design/` files only: use § Stack-only mode above.

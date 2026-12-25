@@ -169,7 +169,7 @@
     {
       "id": "ship-01",
       "query": "I think the branch is done — validate it's safe to merge and open a PR",
-      "expect": "ship"
+      "expect": "ship-change"
     },
     {
       "id": "review-01",
@@ -179,22 +179,22 @@
     {
       "id": "pr-feedback-01",
       "query": "Address every unresolved review comment on PR #482 and fix the similar instances the reviewer may have missed",
-      "expect": "ship"
+      "expect": "ship-change"
     },
     {
       "id": "pr-feedback-02",
       "query": "The reviewer on PR #482 found swallowed errors in one mutation hook. Validate the comment, sweep the other mutation hooks for the same issue, and fix the approved cases",
-      "expect": "ship"
+      "expect": "ship-change"
     },
     {
       "id": "pr-feedback-03",
       "query": "Check which GitHub review threads still apply at the current PR head, implement the actionable feedback, and leave the stale ones alone",
-      "expect": "ship"
+      "expect": "ship-change"
     },
     {
       "id": "pr-feedback-04",
       "query": "PR #482 has a Request changes review with feedback only in the review body. Address that feedback even though there are no inline comments",
-      "expect": "ship"
+      "expect": "ship-change"
     },
     {
       "id": "pr-feedback-neg-01",
