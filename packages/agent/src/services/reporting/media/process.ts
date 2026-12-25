@@ -14,6 +14,7 @@ import { type DetectedType, detectType } from "./detect";
 import type { DocumentTools } from "./documents";
 import { extractFromMedia, type MediaExtraction, type MediaSource } from "./extract";
 import { ImageRejectedError, sanitizeImage } from "./image";
+import { MAX_FILE_BYTES, overStoredBytes, overWaitingFiles } from "./quota";
 import { LocalToolError } from "./subprocess";
 import { readCsv, readWorkbook } from "./tables";
 import { hearVoiceNote } from "./voice";
@@ -23,7 +24,8 @@ import { hearVoiceNote } from "./voice";
  * bytes, keeps the original private, adds sanitized photos as candidate evidence and, when model
  * processing is on, proposes field values with exact sources. Each step records its result on the
  * asset so a retry resumes rather than repeats; draft changes commit only on the current revision.
- * Unsupported, encrypted or oversized files get a clear limitation and never cost the draft.
+ * Unsupported, encrypted or oversized files get a clear limitation and never cost the draft. A file
+ * over its sender's limits (quota.ts) is refused before it is downloaded.
  */
 export interface MediaDeps {
   core: ReportingCore;
@@ -49,7 +51,6 @@ interface AssetRow {
   state: string;
 }
 
-const MAX_BYTES = 10 * 1024 * 1024;
 const TERMINAL = new Set(["ready", "failed", "unsupported", "deleted", "needs_clarification"]);
 const done: JobOutcome = { status: "done" };
 
@@ -60,7 +61,11 @@ function setAsset(core: ReportingCore, id: string, fields: Record<string, string
     .run({ ...fields, id, now: core.clock.now() });
 }
 
-async function loadOriginal(deps: MediaDeps, asset: AssetRow): Promise<Uint8Array | Limitation> {
+async function loadOriginal(
+  deps: MediaDeps,
+  asset: AssetRow & { participant_id: string },
+  job: ClaimedJob
+): Promise<Uint8Array | Limitation> {
   const { core } = deps;
   if (asset.private_object_ciphertext) {
     const key = core.keyring.open(
@@ -70,20 +75,26 @@ async function loadOriginal(deps: MediaDeps, asset: AssetRow): Promise<Uint8Arra
     return deps.media.get(key, `private:${asset.id}`);
   }
   if (!asset.provider_ref_ciphertext) return "media.fetchFailed";
+  if (overWaitingFiles(job)) return "intake.limited";
   const reference = JSON.parse(
     core.keyring.open(asset.provider_ref_ciphertext, `media_assets.provider_ref:${asset.id}`)
   ) as InboundMediaReference & { providerRealm?: string };
-  if ((reference.declaredSize ?? 0) > MAX_BYTES) return "media.tooLarge";
+  if ((reference.declaredSize ?? 0) > MAX_FILE_BYTES) return "media.tooLarge";
+  // A file whose size the provider leaves out is taken for the largest one allowed.
+  if (overStoredBytes(core, asset.participant_id, reference.declaredSize ?? MAX_FILE_BYTES))
+    return "intake.limited";
   const realm = (
     core.db
       .query("SELECT provider_realm FROM conversations WHERE id = $id")
       .get({ id: asset.conversation_id }) as { provider_realm: string }
   ).provider_realm;
   const { bytes } = await deps.fetcher.fetch(realm, reference, {
-    maxBytes: MAX_BYTES,
+    maxBytes: MAX_FILE_BYTES,
     timeoutMs: 30_000,
   });
-  if (bytes.byteLength > MAX_BYTES) return "media.tooLarge";
+  if (bytes.byteLength > MAX_FILE_BYTES) return "media.tooLarge";
+  // The declared size is only the provider's word, so what arrived is held to the cap too.
+  if (overStoredBytes(core, asset.participant_id, bytes.byteLength)) return "intake.limited";
   const stored = await deps.media.put(bytes, `private:${asset.id}`);
   inTransaction(core.db, () =>
     setAsset(core, asset.id, {
@@ -248,7 +259,7 @@ async function processOpenAsset(deps: MediaDeps, job: ClaimedJob): Promise<JobOu
 
   let bytes: Uint8Array | Limitation;
   try {
-    bytes = await loadOriginal(deps, asset);
+    bytes = await loadOriginal(deps, asset, job);
   } catch {
     if (job.attempts < job.maxAttempts)
       return { status: "retry", errorCode: "media_fetch", delayMs: 20_000 };
