@@ -1,7 +1,7 @@
 import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import type { Address } from "@green-goods/shared/types";
 
-export type SavedOffersOwnerSession = { chainId: number; owner: Address; expiresAt: number };
+type SavedOffersOwnerSession = { chainId: number; owner: Address; expiresAt: number };
 export type SavedOffersSessionStore = {
   issueChallenge(input: {
     chainId: number;

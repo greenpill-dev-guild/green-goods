@@ -4,7 +4,7 @@ import { RiCheckLine, RiErrorWarningLine, RiInformationLine } from "@remixicon/r
 import type { ReactNode } from "react";
 import { CanvasWorkspaceSelectionState } from "./CanvasWorkspaceSelectionState";
 
-export interface CanvasWorkspaceOption {
+interface CanvasWorkspaceOption {
   id: string;
   name: string;
   location?: string;

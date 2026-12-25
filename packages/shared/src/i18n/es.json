@@ -6931,7 +6931,6 @@
   "public.home.getInTouch.error.invalidEmail": "Ingresa un correo electrónico válido.",
   "public.home.getInTouch.error.invalid_email": "Ingresa un correo electrónico válido.",
   "public.home.getInTouch.error.invalid_request": "No pudimos procesar la solicitud. Revisa los datos e inténtalo de nuevo.",
-  "public.home.getInTouch.error.luma_import_failed": "La suscripción no está disponible por ahora. Inténtalo más tarde o agenda una llamada.",
   "public.home.getInTouch.error.network": "No pudimos conectarnos. Inténtalo de nuevo.",
   "public.home.getInTouch.error.origin_not_allowed": "La suscripción no está disponible desde esta página.",
   "public.home.getInTouch.error.provider_unavailable": "La suscripción no está disponible por ahora. Inténtalo más tarde o agenda una llamada.",

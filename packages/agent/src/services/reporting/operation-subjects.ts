@@ -19,13 +19,9 @@ import { WORK_UPLOAD_POLICY_VERSION } from "@green-goods/shared/modules/work/upl
  * outcomes and reconciliation are shared; each subject keeps its own lifecycle, consent rule,
  * required role and reply. Both lifecycles name the execution events identically.
  */
-export type SubjectEvent =
-  | "ATTEMPT_RESERVED"
-  | "BROADCAST"
-  | "OUTCOME_UNCERTAIN"
-  | "RECEIPT_VERIFIED";
+type SubjectEvent = "ATTEMPT_RESERVED" | "BROADCAST" | "OUTCOME_UNCERTAIN" | "RECEIPT_VERIFIED";
 
-export type ReopenReason =
+type ReopenReason =
   | "rejected_before_send"
   | "preparation_failed"
   | "reverted"

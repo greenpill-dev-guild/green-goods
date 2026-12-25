@@ -16,7 +16,7 @@ export interface JoinToActGarden {
 }
 
 /** Which door the card opens: join outright, ask a steward, or find a garden first. */
-export type JoinToActMode = "join" | "request" | "find";
+type JoinToActMode = "join" | "request" | "find";
 
 export interface JoinToActCardProps {
   mode: JoinToActMode;

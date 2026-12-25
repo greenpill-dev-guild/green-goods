@@ -24,7 +24,6 @@
     "@remixicon/react": "4.9.0",
     "@tailwindcss/vite": "4.3.5",
     "@tanstack/react-query": "5.107.1",
-    "@tanstack/react-query-persist-client": "5.107.1",
     "@xstate/react": "^6.1.0",
     "idb-keyval": "6.3.0",
     "posthog-js": "1.453.2",

@@ -1,6 +1,6 @@
 import type { PublicUploadSignRequest } from "@green-goods/shared/public-contracts";
 
-export const DEFAULT_PINATA_UPLOADS_API_BASE_URL = "https://uploads.pinata.cloud/v3";
+const DEFAULT_PINATA_UPLOADS_API_BASE_URL = "https://uploads.pinata.cloud/v3";
 export const DEFAULT_UPLOAD_SIGN_TTL_SECONDS = 60;
 export const DEFAULT_UPLOAD_SIGN_MAX_FILE_SIZE = 10 * 1024 * 1024;
 export const DEFAULT_UPLOAD_SIGN_ALLOWED_MIME_TYPES = [

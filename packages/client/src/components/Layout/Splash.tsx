@@ -9,7 +9,7 @@ import { Link } from "react-router-dom";
 import { SplashScaffold } from "./SplashScaffold";
 import { pwaStatusStyles } from "@/components/Pwa/statusStyles";
 
-export type LoadingState = "welcome" | "joining-garden" | "default";
+type LoadingState = "welcome" | "joining-garden" | "default";
 
 interface SecondaryActionConfig {
   label: string;

@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { EditorialTitleAccent } from "./EditorialAtoms";
 
-export interface EditorialTitleLineProps {
+interface EditorialTitleLineProps {
   children: ReactNode;
 }
 

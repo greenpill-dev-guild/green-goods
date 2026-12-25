@@ -27,10 +27,21 @@ trust_mise_config() {
 
 # Codex local-environment shells are not guaranteed to be login shells. Expose
 # the repo's mise and Bun shims before npm launches scripts/dev/setup.js.
+# On a Mac with an isolated dev machine its shims go first, so dependencies
+# install in the machine and not under the Mac account.
 trust_mise_config
 prepend_path "$HOME/.local/share/mise/shims"
 prepend_path "$HOME/.bun/bin"
+prepend_path "$HOME/.local/share/dev-machine/bin"
 export PATH
+
+# A dev machine sees .git read-only, so fetch missing submodules here, before
+# setup runs there. Elsewhere setup would do the same. An update also resets a
+# submodule that is on another commit, so that case is left for setup to refuse.
+submodules="$(git submodule status --recursive)"
+if echo "$submodules" | grep -q '^-' && ! echo "$submodules" | grep -q '^[+U]'; then
+  git submodule update --init --recursive
+fi
 
 npm run setup -- --profile isolated
 '''
@@ -58,6 +69,8 @@ trust_mise_config() {
   done
 }
 
+# Unlike setup, this keeps the Mac's own tools: inside a dev machine the folders
+# it deletes are mount points, which cannot be removed.
 trust_mise_config
 prepend_path "$HOME/.local/share/mise/shims"
 prepend_path "$HOME/.bun/bin"

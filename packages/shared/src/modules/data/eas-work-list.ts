@@ -422,19 +422,3 @@ export const readWorkApprovalsForWorks = async (
   }
   return { approvals, failedWorkUIDs, dropped };
 };
-
-/** Strict compatibility read for callers that cannot represent per-work unknown status. */
-export const getWorkApprovalsForWorks = async (
-  workUIDs: string[],
-  chainId?: number | string,
-  reader: GraphQLReader = createEasClient(chainId)
-): Promise<EASWorkApproval[]> => {
-  const result = await readWorkApprovalsForWorks(workUIDs, chainId, reader);
-  if (result.failedWorkUIDs.length > 0) {
-    throw new EASFetchError(
-      `Failed to fetch work approvals for ${result.failedWorkUIDs.length} works`,
-      "getWorkApprovalsForWorks"
-    );
-  }
-  return result.approvals;
-};

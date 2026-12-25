@@ -4,7 +4,7 @@ import { useIntl } from "react-intl";
 import { formatAgo } from "./pendingCopy";
 import { PendingCard } from "./PendingCard";
 
-export interface DraftCardProps {
+interface DraftCardProps {
   draft: DraftWithImages;
   actionTitle?: string;
   className?: string;

@@ -11,7 +11,7 @@ import { cn } from "@green-goods/shared/utils/styles/cn";
 // transparent surface.
 // ----------------------------------------------------------------------------
 
-export interface MainSheetProps {
+interface MainSheetProps {
   /** Children rendered inside the main sheet content zone */
   children: ReactNode;
   className?: string;
