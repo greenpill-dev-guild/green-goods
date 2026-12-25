@@ -1,3 +1,5 @@
+import type { WorkViewingMode } from "@green-goods/shared/hooks/client-ui/work/useWorkDetailController";
+import type { WorkMetadataStatus } from "@green-goods/shared/hooks/work/useWorkMetadata";
 import { useOnlineStatus } from "@green-goods/shared/hooks/app/useOnlineStatus";
 import { useAddressDisplayName } from "@green-goods/shared/hooks/ens/useAddressDisplayName";
 import type {
@@ -27,16 +29,12 @@ import { useIntl } from "react-intl";
 import { queuedWorkExplanation, readQueuedWorkState } from "@/components/Cards/Work/queuedWorkCopy";
 import { WorkView, type WorkViewAction } from "@/components/Features/Work";
 
-type ViewingMode = "steward" | "gardener" | "viewer";
-
-type MetadataStatus = "idle" | "loading" | "success" | "error" | "unavailable";
-
 type WorkViewSectionProps = {
   garden?: Garden;
   work: Work;
   workMetadata: WorkMetadata | null;
-  metadataStatus?: MetadataStatus;
-  viewingMode: ViewingMode;
+  metadataStatus?: WorkMetadataStatus;
+  viewingMode: WorkViewingMode;
   actionTitle: string;
   effectiveStatus: WorkDisplayStatus;
   onDownloadData: () => void;

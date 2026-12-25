@@ -1,3 +1,4 @@
+import type { Address } from "@green-goods/shared/types/domain";
 import {
   type ServiceIssuerAction,
   type ServiceIssuerAsset,
@@ -209,7 +210,7 @@ const hash = (n: number) => `0x${n.toString(16).padStart(64, "0")}` as const;
 /** One booking on the fictional service, in the state a story needs. */
 function booking(
   n: number,
-  holder: string,
+  holder: Address,
   state: "asked" | "approved" | "deposited" | "active" | "proposed" | "delivered"
 ): ServiceIssuerBooking {
   const base = issuerStorySnapshot().bookings.records[0]!;
