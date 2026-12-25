@@ -524,6 +524,7 @@
     "./hooks/work/useReviewerGardenIds": "./src/hooks/work/useReviewerGardenIds.ts",
     "./hooks/work/useWorkApprovals": "./src/hooks/work/useWorkApprovals.ts",
     "./hooks/work/useWorkUploads": "./src/hooks/work/useWorkUploads.ts",
+    "./hooks/work/useQueuedWorkMedia": "./src/hooks/work/useQueuedWorkMedia.ts",
     "./hooks/work/useQueuedWorkActions": "./src/hooks/work/useQueuedWorkActions.ts",
     "./hooks/work/useGardenWorkListView": "./src/hooks/work/useGardenWorkListView.ts",
     "./hooks/yield/useYieldAllocations": "./src/hooks/yield/useYieldAllocations.ts",

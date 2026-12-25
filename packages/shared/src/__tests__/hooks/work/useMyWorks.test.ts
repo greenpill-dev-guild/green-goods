@@ -24,9 +24,6 @@ vi.mock("../../../modules/data/eas", () => ({
 }));
 
 const mockFetchOfflineWorks = vi.fn();
-vi.mock("../../../hooks/work/useQueuedWorkPreviews", () => ({
-  useQueuedWorkPreviews: () => new Map(),
-}));
 vi.mock("../../../utils/work/offline", () => ({
   fetchOfflineWorks: (...args: unknown[]) => mockFetchOfflineWorks(...args),
 }));

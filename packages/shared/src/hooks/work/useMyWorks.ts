@@ -24,7 +24,6 @@ import { jobQueueDB } from "../../modules/job-queue/db";
 import { retireWorkCompletionSnapshots } from "../../modules/job-queue/work-completions";
 import { logger } from "../../modules/app/logger";
 import { useLiveQuery } from "../utils/useLiveQuery";
-import { useQueuedWorkPreviews } from "./useQueuedWorkPreviews";
 import { useSendingWork } from "./useSendingWork";
 import { useWorkVisibility } from "./useWorkVisibility";
 
@@ -135,7 +134,6 @@ export function useMyWorks(options: UseMyWorksOptions = {}) {
       if (event === "job:completed") void queryClient.invalidateQueries({ queryKey });
     }
   );
-  const queuedPreviews = useQueuedWorkPreviews(includeOffline ? (local.data ?? []) : []);
   // Own work opens offline from any garden list already downloaded, whether a
   // garden screen or background preparation fetched it; the personal dashboard
   // does not need to have been opened first.
@@ -234,10 +232,8 @@ export function useMyWorks(options: UseMyWorksOptions = {}) {
         const metadata = metadataByKey.get(work.metadata.trim());
         return metadata ? { ...work, metadata: JSON.stringify(metadata) } : work;
       });
-    const localRows = (local.data ?? []).map((record) => {
-      const work = queuedPreviews.has(record.id)
-        ? { ...record, media: queuedPreviews.get(record.id)! }
-        : record;
+    // Queued rows carry no media: each card reads its own thumbnail (useQueuedWorkThumbnail).
+    const localRows = (local.data ?? []).map((work) => {
       if (!isOnline || !sendingJobs.has(work.id) || work.status !== "offline") return work;
       const sendStage = sendingJobs.get(work.id);
       return {
@@ -258,7 +254,6 @@ export function useMyWorks(options: UseMyWorksOptions = {}) {
     return sortByCreatedAt(rows).filter((work, index) => index < limit || queuedIds.has(work.id));
   }, [
     remoteRows,
-    queuedPreviews,
     local.data,
     includeOffline,
     timeFilter,

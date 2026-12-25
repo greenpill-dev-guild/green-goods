@@ -46,6 +46,13 @@ import type {
  * `updateJob({ ...job, meta: { ... } })` without also mutating `job` is the
  * mistake; it looks correct and is undone microseconds later.
  */
+/** One file a queued job holds, described without its bytes. `id` is its `job_images` row. */
+export interface QueuedAttachment {
+  id: string;
+  name: string;
+  type: string;
+}
+
 export interface Job<T = unknown> {
   id: string;
   kind: string;
@@ -59,6 +66,12 @@ export interface Job<T = unknown> {
   chainId?: number;
   /** User address (smart account or wallet) that created this job */
   userAddress: Address;
+  /**
+   * The job's files in the order they were added, so a list can count them and choose a
+   * thumbnail without reading any. The store writes it beside the file rows; a job queued by an
+   * older build has none.
+   */
+  attachments?: QueuedAttachment[];
 }
 
 export interface QueueEvent {

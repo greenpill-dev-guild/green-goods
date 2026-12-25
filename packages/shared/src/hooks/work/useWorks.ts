@@ -24,7 +24,6 @@ import {
   gardenWorkListQuery,
   workSessionStartedAt,
 } from "./gardenWorkListQuery";
-import { useQueuedWorkPreviews } from "./useQueuedWorkPreviews";
 import { useSendingWork } from "./useSendingWork";
 import { useWorkVisibility } from "./useWorkVisibility";
 
@@ -113,7 +112,6 @@ export function useWorks(gardenId: string, options: UseWorksOptions = {}) {
     enabled: false,
   });
   const queuedJobs = offline ? (queued.data ?? NO_QUEUED_JOBS) : NO_QUEUED_JOBS;
-  const queuedPreviews = useQueuedWorkPreviews(queuedJobs);
   // `combine` keeps one array identity until a metadata read actually changes;
   // without it every render rebuilt the list and re-rendered each work card.
   const metadataByWork = useQueries({
@@ -191,9 +189,8 @@ export function useWorks(gardenId: string, options: UseWorksOptions = {}) {
           ...(sendStage ? { sendStage } : {}),
         });
       }
-      rows.push(
-        queuedPreviews.has(job.id) ? { ...work, media: queuedPreviews.get(job.id)! } : work
-      );
+      // Queued rows carry no media: a card reads its thumbnail, the work's page its files.
+      rows.push(work);
     }
     // Every work whose decisions this read could not say: those with no status at all, those
     // showing a status cached from an earlier read because this read's approvals failed, and
@@ -219,7 +216,6 @@ export function useWorks(gardenId: string, options: UseWorksOptions = {}) {
     projection.data,
     overlay.data,
     queuedJobs,
-    queuedPreviews,
     queryClient,
     metadataByWork,
     sendingJobs,

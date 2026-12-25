@@ -34,6 +34,7 @@ import { useActions, useGardens } from "../../blockchain/useBaseLists";
 import { useTransactionSender } from "../../blockchain/useTransactionSender";
 import { useGardenPermissions } from "../../garden/useGardenPermissions";
 import { useWorkApprovalActions } from "../../work/useWorkApprovalActions";
+import { useQueuedWorkMedia } from "../../work/useQueuedWorkMedia";
 import { useWorkMetadata } from "../../work/useWorkMetadata";
 import { useWorks } from "../../work/useWorks";
 import { useWorkVisibility } from "../../work/useWorkVisibility";
@@ -122,7 +123,13 @@ export function useWorkDetailController() {
   // Online, the direct read decides: a carried row may be stale (another steward decided the work),
   // so it never stands in, and never offers a decision, before that read answers.
   const candidate = listedWork ?? fetchedWork ?? (isOnline ? undefined : routeWork);
-  const work = candidate && visibility.isVisible(candidate.id) ? candidate : undefined;
+  const shown = candidate && visibility.isVisible(candidate.id) ? candidate : undefined;
+  // Lists read one thumbnail per queued work; its page reads the rest of its files.
+  const queuedMedia = useQueuedWorkMedia(shown);
+  const work = useMemo(
+    () => (shown && queuedMedia ? { ...shown, media: queuedMedia } : shown),
+    [shown, queuedMedia]
+  );
   const metadata = useWorkMetadata(work?.metadata);
   const matchedAction = useMemo(() => {
     if (!work) return null;

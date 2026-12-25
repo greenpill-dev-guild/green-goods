@@ -85,7 +85,6 @@ vi.mock("../../../config/default-chain", () => ({ DEFAULT_CHAIN_ID: 11155111 }))
 import { worksKeys } from "../../../config/query-keys/work";
 import { useMyWorks } from "../../../hooks/work/useMyWorks";
 import { useWorks } from "../../../hooks/work/useWorks";
-import { restoreWorkFile } from "../../../modules/work/work-attachments";
 
 const garden = "0x2222222222222222222222222222222222222222";
 const now = 1_800_000_000;
@@ -378,29 +377,19 @@ it("keeps a legacy reviewed status when the downloaded row predates embedded app
   expect(result.current.data).toMatchObject([{ id: own.id, status: "rejected" }]);
   expect(seams.mine).not.toHaveBeenCalled();
 });
-it("renders queued personal work before media finishes and recreates previews from retained bytes", async () => {
+it("lists queued work without reading any of its files", async () => {
   seams.jobs.mockResolvedValue([queuedJob]);
-  let finishImages!: (images: Array<{ file: File; url: string }>) => void;
-  seams.images.mockImplementation(
-    () =>
-      new Promise((resolve) => {
-        finishImages = resolve;
-      })
-  );
-  const { result } = renderHookWithQueryClient(() => useMyWorks({ includeOffline: true }), {
+  const mine = renderHookWithQueryClient(() => useMyWorks({ includeOffline: true }), {
     queryClient: client,
   });
-  await waitFor(() => expect(result.current.data[0]?.id).toBe(queuedJob.id));
-  expect(result.current.data[0].media).toEqual([]);
-  const bytes = new TextEncoder().encode("retained-photo").buffer;
-  const file = restoreWorkFile(
-    { data: bytes, name: "evidence.jpg", type: "image/jpeg", lastModified: 10 },
-    "evidence",
-    "sha256-retained"
+  const inGarden = mount();
+  await waitFor(() => expect(mine.result.current.data[0]?.id).toBe(queuedJob.id));
+  await waitFor(() =>
+    expect(inGarden.result.current.works.map((work) => work.id)).toContain(queuedJob.id)
   );
-  finishImages([{ file, url: "" }]);
-  await waitFor(() => expect(result.current.data[0].media).toEqual(["blob:restored-evidence"]));
-  expect(seams.preview).toHaveBeenCalledWith(file, expect.any(String), "evidence:sha256-retained");
+  expect(mine.result.current.data[0].media).toEqual([]);
+  expect(seams.images).not.toHaveBeenCalled();
+  expect(seams.preview).not.toHaveBeenCalled();
   expect(
     client.getQueryData(worksKeys.mine(queuedJob.userAddress, 11155111, false, undefined, 50))
   ).toBeUndefined();

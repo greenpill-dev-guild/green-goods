@@ -107,6 +107,8 @@ export interface WorkCardProps {
   selected?: boolean;
   /** Translated labels - defaults to English */
   labels?: WorkCardLabels;
+  /** Lets a list load a photo only once its row nears the screen. */
+  rowRef?: React.Ref<HTMLElement>;
 }
 
 /**
@@ -130,6 +132,7 @@ export const WorkCard: React.FC<WorkCardProps> = ({
   supportingText,
   selected,
   labels: labelsProp,
+  rowRef,
 }) => {
   const labels = {
     ...defaultLabels,
@@ -182,6 +185,7 @@ export const WorkCard: React.FC<WorkCardProps> = ({
 
   return (
     <ItemRow
+      ref={rowRef}
       className={className}
       data-component="WorkCard"
       lead={{ kind: "photo", src: work.mediaPreview?.[0], mark: photoCount }}
