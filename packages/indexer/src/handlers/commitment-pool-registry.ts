@@ -1,9 +1,5 @@
-import {
-  createCycle,
-  cursorWins,
-  exactLabelHash,
-  poolingEntityId,
-} from "./commitment-pool-projections";
+import { createCycle } from "./commitment-pool-factories";
+import { cursorWins, exactLabelHash, poolingEntityId } from "./commitment-pool-projections";
 import { withCycleChild } from "./commitment-pool-pool-reconciliation";
 import {
   getPool,

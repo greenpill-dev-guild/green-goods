@@ -1,6 +1,7 @@
 import type { CommitmentSeries } from "envio";
 
-import { createSeries, cursorWins, poolingEntityId } from "./commitment-pool-projections";
+import { createSeries } from "./commitment-pool-factories";
+import { cursorWins, poolingEntityId } from "./commitment-pool-projections";
 import { type PoolingContext, type RuntimeEvent, value } from "./commitment-pool-runtime";
 import { normalizeAddress } from "./shared";
 

@@ -1,6 +1,7 @@
 import type { Commitment, CommitmentFunding, CommitmentPayoutPlan } from "envio";
 
-import { createCommitment, poolingEntityId } from "./commitment-pool-projections";
+import { createCommitment } from "./commitment-pool-factories";
+import { poolingEntityId } from "./commitment-pool-projections";
 
 type EntityStore<T extends { readonly id: string }> = {
   get(id: string): Promise<T | undefined>;

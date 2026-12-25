@@ -1,9 +1,9 @@
 import type { Commitment, CommitmentContributor, PoolMemberHistory } from "envio";
 
+import { createCommitment } from "./commitment-pool-factories";
 import {
   compareCodeUnits,
   computeRecognitionWeights,
-  createCommitment,
   poolMemberId,
   poolingEntityId,
   sortedUnique,
