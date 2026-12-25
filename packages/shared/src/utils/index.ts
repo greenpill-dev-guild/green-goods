@@ -473,13 +473,8 @@ export {
 export type {
   CompressionOptions,
   CompressionResult,
-  CompressionStats,
 } from "./work/image-compression";
-export {
-  calculateCompressionRatio,
-  formatFileSize,
-  imageCompressor,
-} from "./work/image-compression";
+export { imageCompressor } from "./work/image-compression";
 export { convertJobsToWorks, fetchOfflineWorks } from "./work/offline";
 export {
   resolveWorkSubmissionTitle,

@@ -29,7 +29,8 @@ import type {
   PoolMemberHistory,
 } from "envio";
 
-import { createPool, eventAuditId, poolingEntityId } from "./commitment-pool-projections";
+import { createPool } from "./commitment-pool-factories";
+import { eventAuditId, poolingEntityId } from "./commitment-pool-projections";
 import { getTxHash, normalizeAddress, ZERO_ADDRESS } from "./shared";
 
 type EntityStore<T extends { readonly id: string }> = {

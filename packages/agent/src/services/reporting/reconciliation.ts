@@ -4,7 +4,8 @@ import type {
 } from "@green-goods/shared/modules/agent-reporting";
 import { decodeAbiParameters, type Hex, pad, parseAbiParameters, zeroHash } from "viem";
 import { entryPoint07Address } from "viem/account-abstraction";
-import { latestAttempt, SAFE_SIGNERS, updateAttempt } from "./attempts";
+import { SAFE_SIGNERS } from "./attempt-reasons";
+import { latestAttempt, updateAttempt } from "./attempts";
 import {
   ATTESTED_TOPIC,
   type Addr,

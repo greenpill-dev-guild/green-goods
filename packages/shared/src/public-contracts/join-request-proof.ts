@@ -1,12 +1,12 @@
 import type { Address } from "./core";
-import {
-  validateCreateGardenJoinRequest,
-  type GardenJoinProofAction,
-  type GardenJoinProofEnvelope,
-  type GardenJoinRequestApiError,
-  type GardenJoinRequestKind,
-  type GardenJoinStewardGrantProof,
-  type GardenJoinValidationResult,
+import { validateCreateGardenJoinRequest } from "./join-request-input";
+import type {
+  GardenJoinProofAction,
+  GardenJoinProofEnvelope,
+  GardenJoinRequestApiError,
+  GardenJoinRequestKind,
+  GardenJoinStewardGrantProof,
+  GardenJoinValidationResult,
 } from "./join-requests";
 
 const ADDRESS_PATTERN = /^0x[a-fA-F0-9]{40}$/;

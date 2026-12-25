@@ -1,5 +1,6 @@
 import type { Commitment } from "envio";
 
+import { createCycle, createRequirement, createSeries } from "./commitment-pool-factories";
 import {
   commitmentClaimMode,
   commitmentClaimType,
@@ -7,9 +8,6 @@ import {
   commitmentKind,
   considerationRail,
   contributorPolicy,
-  createCycle,
-  createRequirement,
-  createSeries,
   cursorWins,
   poolingEntityId,
   sortedUnique,

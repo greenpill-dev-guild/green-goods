@@ -8,10 +8,10 @@ import type {
   NeedCommitmentIndex,
 } from "envio";
 
+import { createCommitment } from "./commitment-pool-factories";
 import {
   compareCodeUnits,
   computeRecognitionWeights,
-  createCommitment,
   poolingEntityId,
   sortedUnique,
 } from "./commitment-pool-projections";

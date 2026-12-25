@@ -162,7 +162,6 @@ vi.mock("@green-goods/shared/utils/work/image-compression", () => ({
   imageCompressor: {
     shouldCompress: vi.fn(() => false),
     compressImages: vi.fn().mockImplementation((files: File[]) => Promise.resolve(files)),
-    getCompressionStats: vi.fn().mockReturnValue({}),
   },
 }));
 

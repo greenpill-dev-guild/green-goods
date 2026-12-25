@@ -5,7 +5,7 @@ import {
   createContributor,
   createCycle,
   createPool,
-} from "../src/handlers/commitment-pool-projections";
+} from "../src/handlers/commitment-pool-factories";
 import { reconcileRecognitionWeights } from "../src/handlers/commitment-pool-members";
 import {
   indexCommitmentHypercert,

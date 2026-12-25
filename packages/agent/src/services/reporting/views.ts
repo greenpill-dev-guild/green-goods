@@ -1,5 +1,6 @@
 import type { OperationView, ResourceView } from "@green-goods/shared/modules/agent-reporting";
-import { latestAttempt, SAFE_SIGNERS } from "./attempts";
+import { SAFE_SIGNERS } from "./attempt-reasons";
+import { latestAttempt } from "./attempts";
 import { currentConfirmation } from "./confirmations";
 import { formatMinutes, gardenLabel } from "./coordinator/prompting";
 import { lifecycleState } from "./coordinator/draft-commit";
