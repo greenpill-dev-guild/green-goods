@@ -7,6 +7,7 @@ import React from "react";
 import { useIntl } from "react-intl";
 import type { WorkCardPresentation } from "@/components/Cards/Work/MinimalWorkCard";
 import { TimeFilterControl } from "@/components/Inputs/TimeFilterControl";
+import type { OlderWork } from "./ShowOlderWork";
 import { WorkListTab } from "./WorkListTab";
 
 interface CompletedTabProps {
@@ -25,6 +26,8 @@ interface CompletedTabProps {
   onTimeFilterChange: (value: TimeFilter) => void;
   isOffline?: boolean;
   savedAt?: number;
+  /** Older work of the member's own, whose reviews are not listed until it is read. */
+  olderWork?: OlderWork;
 }
 
 const COMPLETED_MESSAGES = {
@@ -58,6 +61,7 @@ export const CompletedTab: React.FC<CompletedTabProps> = ({
   onTimeFilterChange,
   isOffline,
   savedAt,
+  olderWork,
 }) => {
   const intl = useIntl();
 
@@ -86,6 +90,7 @@ export const CompletedTab: React.FC<CompletedTabProps> = ({
       onRefresh={onRefresh}
       isOffline={isOffline}
       savedAt={savedAt}
+      olderWork={completedFilter === "reviewedByYou" ? undefined : olderWork}
       renderPresentation={renderPresentation}
       messages={COMPLETED_MESSAGES}
       emptyIcon={<RiCheckLine />}

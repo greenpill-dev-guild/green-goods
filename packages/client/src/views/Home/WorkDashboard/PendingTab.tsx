@@ -37,6 +37,7 @@ import {
 } from "./pendingRows";
 import { deleteWorkDraft, discardCopy, discardProof } from "./pendingDiscard";
 import { PendingRowCard } from "./PendingRowCard";
+import { type OlderWork, ShowOlderWork } from "./ShowOlderWork";
 import type { UploadAction } from "./uploadActions";
 import { SheetListHeader } from "@/components/Sheets/SheetListHeader";
 
@@ -64,6 +65,8 @@ interface PendingTabProps {
   onOpenWork: (work: Work) => void;
   /** Leaves Your Work for a draft or a promise, remembering where it was. */
   onOpenPath: (path: string, state?: Record<string, unknown>) => void;
+  /** Older sent work, which may still wait for a review. */
+  olderWork?: OlderWork;
 }
 
 const FILTER_LABELS: Record<WorkDashboardPendingFilter, string> = {
@@ -118,6 +121,7 @@ export const PendingTab: React.FC<PendingTabProps> = ({
   onRefresh,
   onOpenWork,
   onOpenPath,
+  olderWork,
 }) => {
   const intl = useIntl();
   const chainId = DEFAULT_CHAIN_ID;
@@ -195,6 +199,9 @@ export const PendingTab: React.FC<PendingTabProps> = ({
   const showRefresh = !isOffline && !(isLoading || failed);
   const showUpload =
     !isOffline && uploadAction && (pendingFilter === "all" || pendingFilter === "upload");
+
+  // Only sent work comes in pages; everything still on this phone is already listed.
+  const older = pendingFilter === "all" || pendingFilter === "review" ? olderWork : undefined;
 
   const open = (row: PendingRow) => {
     switch (row.type) {
@@ -331,6 +338,7 @@ export const PendingTab: React.FC<PendingTabProps> = ({
           icon={<RiTaskLine />}
           title={intl.formatMessage({ id: "app.workDashboard.pending.noPending" })}
           description={intl.formatMessage({ id: "app.workDashboard.pending.description" })}
+          action={older ? <ShowOlderWork {...older} /> : null}
         />
       ) : (
         <ul className="flex flex-col gap-(--gg-list-gap) px-4 pb-6" data-testid="pending-list">
@@ -348,6 +356,11 @@ export const PendingTab: React.FC<PendingTabProps> = ({
               />
             </li>
           ))}
+          {older ? (
+            <li className="flex justify-center">
+              <ShowOlderWork {...older} />
+            </li>
+          ) : null}
         </ul>
       )}
 

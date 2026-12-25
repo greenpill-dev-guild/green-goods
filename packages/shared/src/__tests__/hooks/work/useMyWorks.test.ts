@@ -20,7 +20,18 @@ import { renderHookWithQueryClient } from "../../test-utils/query-client-render"
 
 const mockGetWorksByGardener = vi.fn();
 vi.mock("../../../modules/data/eas", () => ({
-  getWorksByGardener: (...args: unknown[]) => mockGetWorksByGardener(...args),
+  // Each page is as long as the reader asks; the pages themselves are proven in
+  // useMyWorks.pages.test.ts against the real read.
+  getGardenerWorkPage: async (address: string, options: { chainId: number; limit: number }) => {
+    const works: Work[] = await mockGetWorksByGardener(address, options.chainId);
+    const page = works.slice(0, options.limit);
+    const last = page.at(-1);
+    return {
+      works: page,
+      nextCursor:
+        last && works.length > page.length ? { createdAt: last.createdAt, id: last.id } : null,
+    };
+  },
 }));
 
 const mockFetchOfflineWorks = vi.fn();
@@ -43,12 +54,9 @@ vi.mock("../../../utils/work/deduplication", () => ({
 }));
 
 const mockFilterByTimeRange = vi.fn((works: Work[], _filter?: unknown) => works);
-const mockSortByCreatedAt = vi.fn((works: Work[]) =>
-  [...works].sort((a, b) => b.createdAt - a.createdAt)
-);
 vi.mock("../../../utils/time", () => ({
   filterByTimeRange: (works: Work[], filter: unknown) => mockFilterByTimeRange(works, filter),
-  sortByCreatedAt: (works: Work[]) => mockSortByCreatedAt(works),
+  getTimeCutoff: () => 0,
 }));
 
 vi.mock("../../../config/blockchain", () => ({
@@ -70,6 +78,7 @@ vi.mock("../../../hooks/auth/useUser", () => ({
   }),
 }));
 
+import { worksKeys } from "../../../config/query-keys/work";
 import { useMyOnlineWorks, useMyWorks } from "../../../hooks/work/useMyWorks";
 
 // ============================================
@@ -91,9 +100,6 @@ describe("useMyWorks", () => {
       ...offline,
     ]);
     mockFilterByTimeRange.mockImplementation((works) => works);
-    mockSortByCreatedAt.mockImplementation((works) =>
-      [...works].sort((a, b) => b.createdAt - a.createdAt)
-    );
     queryClient = createTestQueryClient();
     mockUser = { id: MOCK_ADDRESSES.user, address: MOCK_ADDRESSES.user };
     mockGetWorksByGardener.mockResolvedValue([]);
@@ -364,7 +370,7 @@ describe("useMyWorks", () => {
         expect(result.current.isSuccess).toBe(true);
       });
 
-      expect(mockSortByCreatedAt).toHaveBeenCalled();
+      expect(result.current.data?.map((work) => work.id)).toEqual(["new", "old"]);
     });
 
     it("limits results to 50 by default", async () => {
@@ -372,8 +378,6 @@ describe("useMyWorks", () => {
         createMockWork({ id: `work-${i}`, createdAt: Date.now() - i })
       );
       mockGetWorksByGardener.mockResolvedValue(manyWorks);
-      mockDeduplicateById.mockReturnValue(manyWorks);
-      mockSortByCreatedAt.mockReturnValue(manyWorks);
 
       const { result } = renderHookWithQueryClient(() => useMyWorks(), {
         queryClient,
@@ -391,8 +395,6 @@ describe("useMyWorks", () => {
         createMockWork({ id: `work-${i}`, createdAt: Date.now() - i })
       );
       mockGetWorksByGardener.mockResolvedValue(works);
-      mockDeduplicateById.mockReturnValue(works);
-      mockSortByCreatedAt.mockReturnValue(works);
 
       const { result } = renderHookWithQueryClient(() => useMyWorks({ limit: 5 }), {
         queryClient,
@@ -416,8 +418,6 @@ describe("useMyWorks", () => {
       });
       mockGetWorksByGardener.mockResolvedValue(recorded);
       mockFetchOfflineWorks.mockResolvedValue([queued]);
-      mockDeduplicateById.mockReturnValue(recorded);
-      mockMergeAndDeduplicateByClientId.mockReturnValue([...recorded, queued]);
 
       const { result } = renderHookWithQueryClient(
         () => useMyWorks({ includeOffline: true, limit: 3 }),
@@ -456,6 +456,12 @@ describe("useMyWorks", () => {
 
     it("uses custom chain ID when provided", async () => {
       mockGetWorksByGardener.mockResolvedValue([]);
+      // This chain hides some work, so its list is read once the exclusions are known.
+      queryClient.setQueryData(worksKeys.visibility(42161), {
+        chainId: 42161,
+        excludedWorkUIDs: [],
+        excludedApprovalUIDs: [],
+      });
 
       const { result } = renderHookWithQueryClient(() => useMyWorks({ chainId: 42161 }), {
         queryClient,

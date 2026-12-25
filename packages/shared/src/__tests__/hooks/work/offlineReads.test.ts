@@ -31,7 +31,8 @@ vi.mock("../../../modules/job-queue/work-completions", () => ({
 vi.mock("../../../modules/data/eas", () => ({
   WORK_LIST_PAGE_SIZE: 50,
   getWorkListPage: seams.list,
-  getWorksByGardener: seams.mine,
+  getGardenerWorkPage: seams.mine,
+  getWorksByUIDs: async () => [],
   readWorkApprovalsForWorks: async (...args: unknown[]) => {
     try {
       return { approvals: await seams.approvals(...args), failedWorkUIDs: [] };
@@ -119,6 +120,11 @@ const queuedJob = {
     timeSpentMinutes: 10,
   },
 };
+/** The personal list as its query keeps it: here, one page holding the whole record. */
+const personalPages = (works: unknown[]) => ({
+  pages: [{ works, nextCursor: null }],
+  pageParams: [null],
+});
 let client: QueryClient;
 function mount() {
   return renderHookWithQueryClient(() => useWorks(garden, { offline: true }), {
@@ -139,7 +145,7 @@ beforeEach(() => {
   seams.list.mockResolvedValue([]);
   seams.approvals.mockResolvedValue([]);
   seams.jobs.mockResolvedValue([]);
-  seams.mine.mockResolvedValue([]);
+  seams.mine.mockResolvedValue({ works: [], nextCursor: null });
   seams.images.mockResolvedValue([]);
 });
 afterEach(() => {
@@ -317,9 +323,10 @@ it("opens personal work offline from downloaded garden lists scoped to the accou
     { updatedAt: 1000 }
   );
   client.setQueryData(worksKeys.online(garden, 42161), [{ ...own, id: "other-chain" }]);
-  client.setQueryData(worksKeys.mine(queuedJob.userAddress, 11155111, true, undefined, 50), [
-    { ...own, id: "legacy-local", media: ["blob:expired"] },
-  ]);
+  client.setQueryData(
+    ["greengoods", "works", "mine", queuedJob.userAddress, 11155111, true],
+    [{ ...own, id: "legacy-local", media: ["blob:expired"] }]
+  );
   const { result } = renderHookWithQueryClient(() => useMyWorks({ includeOffline: true }), {
     queryClient: client,
   });
@@ -335,8 +342,8 @@ it("reconciles confirmed garden work with a stale empty personal read, then pref
     media: ["bafy-confirmed-photo"],
     metadata: JSON.stringify({ clientWorkId: "sent" }),
   };
-  const personalKey = worksKeys.mine(queuedJob.userAddress, 11155111, false, undefined, 50);
-  client.setQueryData(personalKey, []);
+  const personalKey = worksKeys.mine(queuedJob.userAddress, 11155111, undefined, 50);
+  client.setQueryData(personalKey, personalPages([]));
   client.setQueryData(worksKeys.online(garden, 11155111), [
     own,
     { ...cachedWork, id: "other-owner" },
@@ -353,9 +360,10 @@ it("reconciles confirmed garden work with a stale empty personal read, then pref
   await waitFor(() =>
     expect(result.current.data).toMatchObject([{ id: own.id, media: own.media }])
   );
-  client.setQueryData(personalKey, [
-    { ...own, title: "Indexed title", media: ["bafy-indexed-photo"] },
-  ]);
+  client.setQueryData(
+    personalKey,
+    personalPages([{ ...own, title: "Indexed title", media: ["bafy-indexed-photo"] }])
+  );
   await waitFor(() =>
     expect(result.current.data).toMatchObject([
       { id: own.id, title: "Indexed title", media: ["bafy-indexed-photo"] },
@@ -402,7 +410,7 @@ it("renders queued personal work before media finishes and recreates previews fr
   await waitFor(() => expect(result.current.data[0].media).toEqual(["blob:restored-evidence"]));
   expect(seams.preview).toHaveBeenCalledWith(file, expect.any(String), "evidence:sha256-retained");
   expect(
-    client.getQueryData(worksKeys.mine(queuedJob.userAddress, 11155111, false, undefined, 50))
+    client.getQueryData(worksKeys.mine(queuedJob.userAddress, 11155111, undefined, 50))
   ).toBeUndefined();
 });
 it("does not restore abandoned queue rows from legacy merged garden snapshots", async () => {
@@ -491,9 +499,10 @@ describe("confirmed queue cards after a fresh reading cache", () => {
       queryClient: client,
     });
     await waitFor(() => expect(result.current.data).toEqual([work]));
-    client.setQueryData(worksKeys.mine(owner, 11155111, false, undefined, 50), [
-      { ...work, title: "Indexed planting" },
-    ]);
+    client.setQueryData(
+      worksKeys.mine(owner, 11155111, undefined, 50),
+      personalPages([{ ...work, title: "Indexed planting" }])
+    );
     await waitFor(() =>
       expect(result.current.data).toEqual([{ ...work, title: "Indexed planting" }])
     );
@@ -509,7 +518,7 @@ describe("confirmed queue cards after a fresh reading cache", () => {
     { chainId: 42161 },
   ])("rejects a completion from another account or chain", async (scope) => {
     seams.completions.mockReturnValue([{ ...completion, ...scope }]);
-    client.setQueryData(worksKeys.mine(owner, 11155111, false, undefined, 50), []);
+    client.setQueryData(worksKeys.mine(owner, 11155111, undefined, 50), personalPages([]));
     const { result } = renderHookWithQueryClient(() => useMyWorks({ includeOffline: true }), {
       queryClient: client,
     });

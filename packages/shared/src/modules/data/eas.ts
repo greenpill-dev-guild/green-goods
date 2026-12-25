@@ -15,6 +15,7 @@ import { EASFetchError, easStoredAddress, validatedAttestations } from "./eas-re
 import { easGraphQL } from "./graphql";
 import { createEasClient, type GraphQLReader } from "./graphql-client";
 
+export { type GardenerWorkPage, getGardenerWorkPage } from "./eas-gardener-work";
 export {
   getGardenActivitySince,
   getWorkListPage,
@@ -168,7 +169,10 @@ export const getWorks = async (
   );
 };
 
-/** Retrieves work attestations submitted by a specific gardener */
+/**
+ * Every work a gardener ever submitted, for callers that must see the whole history. A list that
+ * shows recent work reads `getGardenerWorkPage` instead.
+ */
 export const getWorksByGardener = async (
   gardenerAddress?: string,
   chainId?: number | string,
