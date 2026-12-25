@@ -176,7 +176,41 @@ const operationViewSchema = z.object({
   failureCode: z.string().nullable(),
 });
 
-const summaryLineSchema = z.object({ label: z.string(), value: z.string() });
+/** The summary lines every report or decision has, which the page names in its own language. */
+const summaryFieldSchema = z.enum([
+  "activity",
+  "timeSpent",
+  "description",
+  "work",
+  "gardener",
+  "decision",
+  "confidence",
+  "feedback",
+  "method",
+]);
+
+/** The fixed answers a decision's lines can hold, which the page also says in its own language. */
+const summaryAnswerSchema = z.enum([
+  "approve",
+  "reject",
+  "confidenceNone",
+  "confidenceLow",
+  "confidenceMedium",
+  "confidenceHigh",
+  "humanReview",
+]);
+
+/**
+ * `label` and `value` are always readable as sent, in English for a fixed line. `field` and
+ * `answer` name what the page can translate; an activity's own questions carry neither. Older
+ * Agents omit both, and a code this page doesn't know reads as absent, so the sent text shows.
+ */
+const summaryLineSchema = z.object({
+  label: z.string(),
+  value: z.string(),
+  field: summaryFieldSchema.optional().catch(undefined),
+  answer: summaryAnswerSchema.optional().catch(undefined),
+});
 
 export const resourceViewSchema = z.object({
   ok: z.literal(true),
@@ -270,6 +304,8 @@ export const outcomeResponseSchema = z.object({
 export type ChallengeResponse = z.infer<typeof challengeResponseSchema>;
 export type AccessResponse = z.infer<typeof accessResponseSchema>;
 export type ResourceView = z.infer<typeof resourceViewSchema>;
+export type SummaryField = z.infer<typeof summaryFieldSchema>;
+export type SummaryAnswer = z.infer<typeof summaryAnswerSchema>;
 export type OperationView = z.infer<typeof operationViewSchema>;
 export type AttemptResponse = z.infer<typeof attemptResponseSchema>;
 export type OutcomeRequest = z.infer<typeof outcomeRequestSchema>;

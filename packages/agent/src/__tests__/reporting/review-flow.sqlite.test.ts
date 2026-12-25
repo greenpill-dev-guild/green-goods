@@ -126,6 +126,15 @@ describe("steward review", () => {
 
     const { browser, view } = await openDecisionPage();
     expect(view).toMatchObject({ kind: "review", state: "awaitingSignature", gardenLabel: "TAS" });
+    // The codes the page translates; the English text stays for pages that don't know them.
+    expect(view.lines).toMatchObject([
+      { field: "work", label: "Work", value: workUID },
+      { field: "gardener", label: "Gardener" },
+      { field: "decision", label: "Decision", value: "Approve", answer: "approve" },
+      { field: "confidence", label: "Confidence", value: "High", answer: "confidenceHigh" },
+      { field: "feedback", label: "Feedback", value: "Well documented, thank you" },
+      { field: "method", label: "Method", value: "Human review", answer: "humanReview" },
+    ]);
     const envelope = view.operation?.envelope;
     if (!envelope || envelope.kind !== "review") throw new Error("Expected a review envelope");
     expect(envelope.fields).toMatchObject({
