@@ -17,10 +17,10 @@
 export const RUN_INDEX_PATH = "qa/runs.json";
 export const LEGACY_SHARD_PREFIX = "qa/entries/";
 export const FIRST_RUN_ID = "run-1";
-export const LEGACY_RUN_LABEL = "Baseline";
-export const ENVIRONMENTS = ["production", "beta", "local"];
-export const BUILD_SURFACES = ["client", "admin", "website"];
-export const MAX_LABEL_LENGTH = 60;
+const LEGACY_RUN_LABEL = "Baseline";
+const ENVIRONMENTS = ["production", "beta", "local"];
+const BUILD_SURFACES = ["client", "admin", "website"];
+const MAX_LABEL_LENGTH = 60;
 
 const RUN_ID = /^run-([1-9]\d{0,5})$/;
 const BUILD_SHA = /^[0-9a-f]{7,40}$/;
@@ -43,7 +43,7 @@ interface RunBuilds {
 }
 
 /** The span of recording a closed run covers. */
-export interface RunWindow {
+interface RunWindow {
   from: string;
   to: string;
 }

@@ -89,7 +89,7 @@ function TopBarIconButton({
 // Types
 // ----------------------------------------------------------------------------
 
-export interface AppBarProps {
+interface AppBarProps {
   gardenChip: React.ReactNode;
   /** When a side sheet is open, show item name with back arrow */
   sheetContext?: { label: string; onBack: () => void };

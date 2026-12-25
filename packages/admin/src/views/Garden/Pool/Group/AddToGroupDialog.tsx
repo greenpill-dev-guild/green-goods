@@ -49,7 +49,7 @@ const REFUSAL = {
   },
 } as const;
 
-export interface AddToGroupCounts {
+interface AddToGroupCounts {
   published: number;
   available: number;
   inProgress: number;

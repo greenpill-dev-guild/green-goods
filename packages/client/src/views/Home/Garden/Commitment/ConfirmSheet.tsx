@@ -32,11 +32,8 @@ import { Meter, Provenance } from "./ConfirmOutcome";
 import { selectConfirmCast } from "./confirmCast";
 import type { ServiceConfirmExtras } from "./serviceBookingTypes";
 
-export { Provenance } from "./ConfirmOutcome";
-export { type ConfirmCast, selectConfirmCast } from "./confirmCast";
-
 /** Where the sheet stands, from the record and the queue rather than a local flag. */
-export type ConfirmPhase = "ask" | "pending" | "confirmed";
+type ConfirmPhase = "ask" | "pending" | "confirmed";
 
 export interface ConfirmSheetProps {
   open: boolean;

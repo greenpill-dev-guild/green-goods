@@ -21,7 +21,7 @@ const MAX_REPORTS = 10;
 const MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000;
 const MAX_STACK_LENGTH = 4000;
 
-export interface CrashReport {
+interface CrashReport {
   /** A UUID. It is also the delivered event's id, so two tabs sending it count once. */
   id: string;
   /** Epoch milliseconds at the crash. */

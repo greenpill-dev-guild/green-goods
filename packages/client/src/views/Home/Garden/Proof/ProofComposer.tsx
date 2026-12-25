@@ -337,5 +337,3 @@ export function ProofComposer() {
     </>
   );
 }
-
-export default ProofComposer;

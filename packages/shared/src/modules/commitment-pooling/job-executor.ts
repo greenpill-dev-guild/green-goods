@@ -43,7 +43,8 @@ export async function executeCommitmentJob<K extends CommitmentJobKind>(
         ? { status: "recovered", entityId: existingId }
         : { status: "identity-conflict", reason: "series-payload-mismatch" };
     }
-    if (job.submittedTxHash) return { status: "waiting", reason: "pending-first-send" };
+    if (job.submittedTxHash || job.sendOnRecord)
+      return { status: "waiting", reason: "pending-first-send" };
   }
 
   if (job.kind === "commitment") {
@@ -68,7 +69,8 @@ export async function executeCommitmentJob<K extends CommitmentJobKind>(
         ? { status: "recovered", entityId: existingId }
         : { status: "identity-conflict", reason: "commitment-payload-mismatch" };
     }
-    if (job.submittedTxHash) return { status: "waiting", reason: "pending-first-send" };
+    if (job.submittedTxHash || job.sendOnRecord)
+      return { status: "waiting", reason: "pending-first-send" };
     // Only now, with nothing of it on the chain or on record: a promise already made stays made,
     // whatever has closed since. One the chain can no longer keep is refused before any wait.
     const standing = await readCreationStanding(payload, dependencies);

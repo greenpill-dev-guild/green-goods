@@ -2,14 +2,14 @@
 
 import { useState } from "react";
 import { beforeAll, describe, expect, it, vi } from "vitest";
-import { FormInput } from "@/components/Inputs/TextField/Input";
+import { FormInput } from "@green-goods/shared/components/Form/FormInput";
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from "@/components/Inputs/Select/Select";
+} from "@green-goods/shared/components/Form/Select/Select";
 import { renderWithProviders, screen, userEvent } from "../test-utils";
 
 function SelectHarness({ disabled = false }: { disabled?: boolean }) {

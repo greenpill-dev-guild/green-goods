@@ -20,7 +20,7 @@ export const STEPS_BY_INTENT: Record<PoolSetupIntent, StepId[]> = {
 };
 
 export const DEFAULT_CAP = "24";
-export const DAY = 24 * 60 * 60;
+const DAY = 24 * 60 * 60;
 
 export function isoDate(seconds: number): string {
   return new Date(seconds * 1000).toISOString().slice(0, 10);

@@ -17,9 +17,9 @@ generated_from:
   - .claude/skills/qa-triage/SKILL.md
   - .claude/skills/research/SKILL.md
   - .claude/skills/review/SKILL.md
-  - .claude/skills/ship/SKILL.md
+  - .claude/skills/ship-change/SKILL.md
   - scripts/quality/task-routing-contract.mjs
-source_digest: "sha256:c13e90c8d5a668566ef51594c75398b076148e70caea41c19490f608b0db783f"
+source_digest: "sha256:94c23b5a367ae75666efe9c742d5b94a8cce7e3a8317ff2932efecb780af6e15"
 source_of_truth:
   - .claude/context/task-routing.json
   - .claude/skills/audit/SKILL.md
@@ -31,7 +31,7 @@ source_of_truth:
   - .claude/skills/qa-triage/SKILL.md
   - .claude/skills/research/SKILL.md
   - .claude/skills/review/SKILL.md
-  - .claude/skills/ship/SKILL.md
+  - .claude/skills/ship-change/SKILL.md
   - scripts/quality/task-routing-contract.mjs
 ---
 
@@ -65,9 +65,9 @@ Getting a change reviewed, answering review feedback, and deciding whether it ca
 
 | Task | Skill | What the agent may change | Output | Handoff |
 |---|---|---|---|---|
-| Change review | [`review`](/builders/agentic/skills#review) | Read only, pinned to the diff under review (`read-only-pinned-diff`) | Actionable regressions, remaining gaps, and readiness verdict. | Return fixes to the implementing task; use ship for active PR feedback. |
-| PR feedback | [`ship`](/builders/agentic/skills#ship) | Current, actionable review feedback plus bounded sibling fixes (`current-actionable-feedback-and-bounded-siblings`) | Every page of feedback read and each claim checked against the code before acting, a bounded sibling sweep, fresh proof, and a reply on each thread. | Return product or architecture decisions to the user or owning Plan Hub. After the threads are answered, the repository's standing merge policy applies; stop at the pushed fixes when the user asks for fixes only. |
-| Pre-merge readiness | [`ship`](/builders/agentic/skills#ship) | Readiness checks; publishes only what you authorize (`readiness-and-user-authorized-publish-actions`) | Fresh gate evidence, branch/commit readiness, and explicit blockers. | Return failures to the owning implementation task; never redesign during the gate. |
+| Change review | [`review`](/builders/agentic/skills#review) | Read only, pinned to the diff under review (`read-only-pinned-diff`) | Actionable regressions, remaining gaps, and readiness verdict. | Return fixes to the implementing task; use ship-change for active PR feedback. |
+| PR feedback | [`ship-change`](/builders/agentic/skills#ship-change) | Current, actionable review feedback plus bounded sibling fixes (`current-actionable-feedback-and-bounded-siblings`) | Every page of feedback read and each claim checked against the code before acting, a bounded sibling sweep, fresh proof, and a reply on each thread. | Return product or architecture decisions to the user or owning Plan Hub. After the threads are answered, the repository's standing merge policy applies; stop at the pushed fixes when the user asks for fixes only. |
+| Pre-merge readiness | [`ship-change`](/builders/agentic/skills#ship-change) | Readiness checks; publishes only what you authorize (`readiness-and-user-authorized-publish-actions`) | Fresh gate evidence, branch/commit readiness, and explicit blockers. | Return failures to the owning implementation task; never redesign during the gate. |
 
 ### Architecture and repository health
 

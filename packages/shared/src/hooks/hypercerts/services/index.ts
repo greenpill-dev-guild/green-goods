@@ -8,7 +8,6 @@
  * @module hooks/hypercerts/services
  */
 
-export type { MintServiceDeps } from "./types";
 export { createUploadMetadataActor } from "./upload-metadata";
 export { createUploadAllowlistActor } from "./upload-allowlist";
 export { createBuildAndSignActor } from "./build-and-sign";

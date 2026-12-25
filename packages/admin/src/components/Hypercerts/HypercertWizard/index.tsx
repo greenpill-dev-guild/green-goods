@@ -1,10 +1,7 @@
 import { Alert } from "@green-goods/shared/components/Alert";
 import { ErrorBoundary } from "@green-goods/shared/components/ErrorBoundary/ErrorBoundary";
 import { toastService } from "@green-goods/shared/components/Toast/toast.service";
-import type {
-  HypercertCompletionData,
-  HypercertWizardProps,
-} from "@green-goods/shared/hooks/admin-ui/hypercerts/types";
+import type { HypercertWizardProps } from "@green-goods/shared/hooks/admin-ui/hypercerts/types";
 import { useWizardData } from "@green-goods/shared/hooks/admin-ui/hypercerts/useWizardData";
 import { useStepFocus } from "@green-goods/shared/hooks/utils/useStepFocus";
 import { useTxErrorMessages } from "@green-goods/shared/hooks/utils/useTxErrorMessages";
@@ -24,7 +21,6 @@ import { FlowSendFooter, flowSendPhase } from "@/components/Layout/FlowSendFoote
 import { FlowStatusRow } from "@/components/Layout/FlowStatusRow";
 import { hypercertSendStatus } from "./reviewStatus";
 
-export type { HypercertCompletionData };
 export type { HypercertWizardProps };
 
 export function HypercertWizard({

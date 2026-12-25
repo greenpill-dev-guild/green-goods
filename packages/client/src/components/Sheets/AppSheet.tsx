@@ -15,7 +15,7 @@ export interface AppSheetTab {
   badge?: ReactNode;
 }
 
-export interface AppSheetHeaderProps {
+interface AppSheetHeaderProps {
   title: string;
   description?: string;
 }

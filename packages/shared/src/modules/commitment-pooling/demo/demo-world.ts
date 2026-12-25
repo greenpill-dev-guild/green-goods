@@ -51,7 +51,7 @@ export interface DemoDocument {
   [key: string]: unknown;
 }
 
-export interface DemoEvidenceAttribution {
+interface DemoEvidenceAttribution {
   chainId: number;
   commitmentId: bigint;
   cid: string;

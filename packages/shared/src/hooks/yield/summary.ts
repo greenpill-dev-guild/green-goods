@@ -1,7 +1,7 @@
 import type { Address } from "../../types/domain";
 import type { YieldAllocation } from "../../types/gardens-community";
 
-export interface YieldAssetSummary {
+interface YieldAssetSummary {
   assetAddress: Address;
   totalYield: bigint;
   totalCookieJar: bigint;

@@ -10,15 +10,7 @@ import type { InboundMediaReference } from "./transport";
  * job fetches bounded bytes, validates the actual format and only then adds sanitized evidence to
  * the draft. The declared type is a hint only.
  */
-export type AssetKind =
-  | "image"
-  | "pdf"
-  | "docx"
-  | "xlsx"
-  | "csv"
-  | "audio"
-  | "video"
-  | "unsupported";
+type AssetKind = "image" | "pdf" | "docx" | "xlsx" | "csv" | "audio" | "video" | "unsupported";
 
 function declaredAssetKind(mime: string | undefined): AssetKind {
   const type = (mime ?? "").toLowerCase().split(";")[0]?.trim() ?? "";
