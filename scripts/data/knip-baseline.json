@@ -110,13 +110,6 @@
         "verifyConfiguredRoutes"
       ],
       "packages/contracts/script/settlement/dual-chain-courier.ts": ["decodeTuple"],
-      "packages/qa/runs.ts": [
-        "BUILD_SURFACES",
-        "ENVIRONMENTS",
-        "LEGACY_RUN_LABEL",
-        "MAX_LABEL_LENGTH"
-      ],
-      "packages/qa/store.ts": ["acquireStoreLock", "readText"],
       "packages/shared/src/components/TranslationBadge.tsx": ["UnsupportedTranslationNotice"],
       "packages/shared/src/modules/work/wallet-submission/index.ts": ["WorkSubmissionError"],
       "tests/fixtures/anvil-fork.ts": [
@@ -212,7 +205,6 @@
         "GardenInventoryEntry"
       ],
       "packages/contracts/script/settlement/dual-chain-courier.ts": ["DeliveryReceipt"],
-      "packages/qa/runs.ts": ["RunWindow"],
       "packages/shared/src/config/query-persistence-legacy.ts": ["LegacySnapshotRecord"],
       "packages/shared/src/hooks/assessment/useCreateAssessmentWorkflow.ts": [
         "AssessmentDraftRecord"
