@@ -69,7 +69,7 @@ export function big(value: unknown): bigint {
   return 0n;
 }
 
-export function count(value: unknown): number {
+function count(value: unknown): number {
   return Number(big(value));
 }
 

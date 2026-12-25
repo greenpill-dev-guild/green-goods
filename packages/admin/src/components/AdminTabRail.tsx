@@ -17,7 +17,7 @@ import { useIntl } from "react-intl";
 // Types
 // ============================================================================
 
-export interface AdminTab {
+interface AdminTab {
   id: string;
   label: ReactNode;
   icon?: ComponentType<{ className?: string }>;

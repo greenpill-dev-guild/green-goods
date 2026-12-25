@@ -16,7 +16,7 @@ type FormatMessage = (
   values?: Record<string, string | number>
 ) => string;
 
-export type SeedPhase =
+type SeedPhase =
   | "ready"
   | "asking"
   | "confirming"

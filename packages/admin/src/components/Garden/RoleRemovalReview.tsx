@@ -33,7 +33,7 @@ const STILL_HELD: ReadonlySet<ReviewPairStatus> = new Set([
   "unknown",
 ]);
 
-export interface ReviewPair {
+interface ReviewPair {
   role: GardenRole;
   status: ReviewPairStatus;
   /** Why the chain refused it, or what stopped its send. */

@@ -1,15 +1,11 @@
 import type { Address } from "viem";
 import { DEFAULT_CHAIN_ID } from "../../config/default-chain";
 import type { EASWork } from "../../types/eas-responses";
-import type {
-  ActionDomain,
-  AttestationFilters,
-  HypercertAttestation,
-} from "../../types/hypercerts";
+import type { ActionDomain, HypercertAttestation } from "../../types/hypercerts";
 import { logger } from "../app/logger";
-import { getWorkApprovals, getWorkApprovalsByUIDs, getWorks, getWorksByUIDs } from "./eas";
+import { getWorkApprovalsByUIDs, getWorksByUIDs } from "./eas";
 import { getActionDomains } from "./greengoods";
-import { applyAttestationFilters, domainToActionDomain } from "./hypercerts-filters";
+import { domainToActionDomain } from "./hypercerts-filters";
 import { extractWorkMetadata } from "./hypercerts-metadata";
 import { getGardenHypercerts } from "./hypercerts-fetch";
 
@@ -53,87 +49,7 @@ export async function getWorkActionDomains(
 // =============================================================================
 
 /**
- * Fetches approved work attestations for a garden from EAS.
- *
- * This function queries the EAS indexer (not Envio) to get:
- * 1. All work submissions for the garden
- * 2. All approved work approvals
- * 3. Joins them to create HypercertAttestation objects
- *
- * @param gardenId - The garden address to fetch attestations for
- * @param filters - Optional filters for date range, domain, etc.
- * @param _limit - Unused, kept for API compatibility
- * @returns Array of approved work attestations ready for bundling into hypercerts
- */
-export async function getApprovedAttestations(
-  gardenId: string,
-  filters?: AttestationFilters,
-  _limit = 100
-): Promise<HypercertAttestation[]> {
-  try {
-    // Fetch works and approvals in parallel from EAS, scoped to garden
-    const [works, allApprovals] = await Promise.all([
-      getWorks(gardenId),
-      getWorkApprovals(gardenId),
-    ]);
-
-    // Filter to only approved work approvals
-    const approvedApprovals = allApprovals.filter((approval) => approval.approved);
-
-    // Create a map of workUID -> approval for O(1) lookups
-    const approvalsByWorkUID = new Map<string, (typeof approvedApprovals)[0]>();
-    for (const approval of approvedApprovals) {
-      approvalsByWorkUID.set(approval.workUID, approval);
-    }
-    const workDomains = await getWorkActionDomains(works, DEFAULT_CHAIN_ID);
-
-    // Join works with their approvals
-    const attestations: HypercertAttestation[] = [];
-
-    for (const work of works) {
-      const approval = approvalsByWorkUID.get(work.id);
-      if (!approval) continue; // Skip works without approval
-
-      const metadata = extractWorkMetadata(work.metadata);
-
-      attestations.push({
-        id: approval.id,
-        uid: approval.id,
-        workUid: work.id,
-        gardenId: work.gardenAddress,
-        title: work.title || "Untitled work",
-        actionType: metadata.actionType,
-        domain: workDomains.get(work.actionUID),
-        workScope: metadata.workScope ?? [],
-        gardenerAddress: work.gardenerAddress as Address,
-        gardenerName: null, // ENS lookup would need separate query
-        mediaUrls: work.media ?? [],
-        metrics: metadata.metrics ?? null,
-        createdAt: work.createdAt,
-        approvedAt: approval.createdAt,
-        approvedBy: approval.stewardAddress as Address,
-        feedback: approval.feedback || null,
-      });
-    }
-
-    // Sort by approvedAt descending (most recent first)
-    attestations.sort((a, b) => b.approvedAt - a.approvedAt);
-
-    return applyAttestationFilters(attestations, filters);
-  } catch (error) {
-    logger.error("Failed to fetch approved attestations from EAS", {
-      source: "getApprovedAttestations",
-      gardenId,
-      error: error instanceof Error ? error.message : String(error),
-      stack: error instanceof Error ? error.stack : undefined,
-    });
-    return [];
-  }
-}
-
-/**
  * Fetches specific attestations by their UIDs.
- * More efficient than getApprovedAttestations when you have specific UIDs to fetch.
  *
  * @param uids - Array of attestation UIDs (work approval UIDs) to fetch
  * @returns Array of approved work attestations matching the UIDs
@@ -185,7 +101,7 @@ export async function getAttestationsByUIDs(uids: string[]): Promise<HypercertAt
       });
     }
 
-    // Sort by approvedAt descending (most recent first) to match getApprovedAttestations behavior
+    // Sort by approvedAt descending (most recent first)
     attestations.sort((a, b) => b.approvedAt - a.approvedAt);
 
     return attestations;

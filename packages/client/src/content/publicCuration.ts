@@ -13,7 +13,7 @@ import type { Address } from "@green-goods/shared/types/domain";
  * stay server-side in `packages/agent`.
  */
 
-export type CuratedGardenKey = string | Address;
+type CuratedGardenKey = string | Address;
 
 /** Browser-mode views that get their own hero image when curated. */
 export type PublicCurationViewKey =

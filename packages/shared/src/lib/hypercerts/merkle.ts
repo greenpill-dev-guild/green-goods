@@ -8,12 +8,12 @@ const logger = createLogger({ source: "lib/hypercerts/merkle" });
 
 type SDKMerkleTree = ReturnType<typeof parseAllowListEntriesToMerkleTree>;
 
-export interface MerkleLeaf {
+interface MerkleLeaf {
   address: Address;
   units: bigint;
 }
 
-export interface MerkleTree {
+interface MerkleTree {
   tree: SDKMerkleTree;
   root: Hex;
   leaves: MerkleLeaf[];

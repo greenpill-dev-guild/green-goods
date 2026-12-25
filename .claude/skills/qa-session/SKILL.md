@@ -29,7 +29,7 @@ duplicate them:
 | Journey matrices, receipt fields, defect labels, evidence hierarchy | `docs/docs/builders/quality/product-experience-qa.mdx` |
 | Post-call report + fix slices for team calls (app + Meet notes → Linear) | [`/qa-triage --call`](../qa-triage/references/call-mode.md); `--call --unattended` when nobody will confirm, such as an automated pass |
 | Fix posture for any QA fix (history, seams, update-over-add) | [`.claude/context/qa.md § Fix posture`](../../context/qa.md) |
-| Pre-merge gate at close | [`ship`](../ship/SKILL.md) |
+| Pre-merge gate at close | [`ship-change`](../ship-change/SKILL.md) |
 
 ## Activation
 
@@ -263,9 +263,9 @@ Per accepted fix (or batched in a fix window):
    privacy finding fails closed; do not upload or delete the local evidence.
 6. **Ship — only when the session changed the repo.** If the session produced commits, run the
    full `bun run check --plan -- --intent review` on the accumulated branch, then the
-   [`ship`](../ship/SKILL.md) skill for the push/PR decision. A session with no repository
+   [`ship-change`](../ship-change/SKILL.md) skill for the push/PR decision. A session with no repository
    changes (all-pass, or every observation deferred) has nothing to ship: skip the push/PR path
-   entirely — the receipt, results, and handoff complete the session, and `ship` would rightly
+   entirely — the receipt, results, and handoff complete the session, and `ship-change` would rightly
    refuse to run on an unchanged `develop`. Delete
    `tmp/qa-session/<slug>/` only after the handoff completed AND every retained artifact
    (receipt, results, screenshots/recordings) is uploaded — deleting first destroys the visual
@@ -386,4 +386,4 @@ close-out validation or its failure is recorded in the receipt.
 - [`qa-triage`](../qa-triage/SKILL.md) — downstream owner of deferred items (Linear + Sheet).
 - [`debug`](../debug/SKILL.md) — diagnosis protocols borrowed in batch mode and fix windows.
 - [`design`](../design/SKILL.md) — decision ledger, defect grammar, interaction contract.
-- [`review`](../review/SKILL.md) / [`ship`](../ship/SKILL.md) — close-out gates for the branch.
+- [`review`](../review/SKILL.md) / [`ship-change`](../ship-change/SKILL.md) — close-out gates for the branch.

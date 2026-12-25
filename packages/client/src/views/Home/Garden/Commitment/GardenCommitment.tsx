@@ -496,5 +496,3 @@ export function GardenCommitment() {
     </ServicePromise>
   );
 }
-
-export default GardenCommitment;

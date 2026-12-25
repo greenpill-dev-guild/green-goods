@@ -21,6 +21,7 @@ import {
 } from "../../scripts/lib/telemetry-build";
 import { defineConfig, loadEnv, type Plugin, type ProxyOptions, type UserConfig } from "vite";
 import mkcert from "vite-plugin-mkcert";
+import { groveC0bFixturePlugin } from "../shared/fixtures/grove-c0b/vite-plugin";
 import {
   createHubInstallBranding,
   type HubInstallBranding,
@@ -118,6 +119,7 @@ export default defineConfig(async ({ command, mode }): Promise<UserConfig> => {
   // product analytics.
   clearAlphaAnalyticsKeys(process.env);
   const telemetryRelease = `green-goods-admin@${shortAppVersion}`;
+  const hubFlavor = resolveHubFlavor(process.env);
 
   // Dev-only plugin: serves admin's tunnel URL at /__dev/tunnel for QR-code testing
   // on real mobile devices. Mirrors the client-side plugin; reads .tunnel-url-admin
@@ -152,7 +154,9 @@ export default defineConfig(async ({ command, mode }): Promise<UserConfig> => {
   const plugins = [
     posthogSourceMaps,
     devTunnelPlugin(),
-    hubInstallPlugin(createHubInstallBranding(resolveHubFlavor(process.env))),
+    hubInstallPlugin(createHubInstallBranding(hubFlavor)),
+    // Alpha builds alone carry the Grove storage fixture (PRD-1657).
+    ...(hubFlavor === "alpha" ? [groveC0bFixturePlugin({ directory: "grove-c0b-v1" })] : []),
     // Below the browser minimum every Hub page shows an update screen.
     browserMinimumGatePlugin({
       surface: "hub",

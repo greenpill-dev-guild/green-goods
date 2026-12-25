@@ -50,7 +50,7 @@ const REGISTRATION_TTL_MS = 5 * 60 * 1000;
 /** The smart account's passkey validator checks P-256 signatures, so no other key type is usable. */
 const SUPPORTED_ALGORITHMS = [cose.COSEALG.ES256];
 
-export type PasskeyRelyingParty = {
+type PasskeyRelyingParty = {
   /** The domain every passkey is issued under, for example `greengoods.app`. */
   id: string;
   /** The name a device shows beside the passkey. */
@@ -105,7 +105,7 @@ export class PasskeyDirectoryError extends Error {
   }
 }
 
-export type VerifiedPasskeyRegistration = {
+type VerifiedPasskeyRegistration = {
   accountProfile: PasskeyDirectoryAccountProfile;
   success: true;
   id: string;

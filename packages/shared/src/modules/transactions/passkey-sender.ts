@@ -33,6 +33,7 @@ import {
   type TxResult,
 } from "./types";
 import { TX_RECEIPT_TIMEOUT_MS } from "../../utils/blockchain/polling";
+import { hasNetworkRefusal } from "../../utils/errors/network-refusal";
 import type { Address } from "../../types/domain";
 import {
   assertBatchCapabilityKnown,
@@ -389,6 +390,7 @@ export class PasskeySender implements TransactionSender {
     const { account, chainId } = await this.assertBatchSendable(calls, options.batchBudget);
     let reference: BatchReference | undefined;
     let beforeBroadcastFailed = false;
+    let accepted = false;
     try {
       const result = await this.executeCalls(
         calls,
@@ -409,9 +411,10 @@ export class PasskeySender implements TransactionSender {
           },
           // Only the bundler's answer proves the send was accepted; signing does not.
           onBroadcastReference: async (broadcast) => {
-            const accepted = { ...broadcast, account, chainId };
-            reference = accepted;
-            await options.onBatchReference?.(accepted);
+            accepted = true;
+            const batch = { ...broadcast, account, chainId };
+            reference = batch;
+            await options.onBatchReference?.(batch);
             await options.onBroadcastReference?.(broadcast);
           },
         },
@@ -424,7 +427,8 @@ export class PasskeySender implements TransactionSender {
         sponsored: true,
       };
     } catch (error) {
-      if (!reference || beforeBroadcastFailed)
+      // A bundler that refused the signed batch never took it, as a single send's refusal says.
+      if (!reference || beforeBroadcastFailed || (!accepted && hasNetworkRefusal(error)))
         throw error instanceof BatchNotSubmittedError ? error : new BatchNotSubmittedError(error);
       return {
         status: error instanceof TransactionRevertedError ? "reverted" : "unresolved",

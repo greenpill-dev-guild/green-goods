@@ -478,7 +478,6 @@ function validateRepoDerivedGuidanceFacts() {
     "tests/fixtures/anvil-fork.ts",
     "tests/fixtures/contract-helpers.ts",
     "tests/helpers/test-utils.ts",
-    "tests/helpers/test-config.ts",
     "tests/specs/client.passkey.spec.ts",
     "scripts/dev/test-e2e.js",
   ]) {

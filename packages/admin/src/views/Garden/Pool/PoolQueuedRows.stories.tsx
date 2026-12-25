@@ -103,7 +103,13 @@ export const SendFailed: Story = {
   },
 };
 
-/** A send that may already be on chain can't be thrown away: no Discard. */
+/** A send that may already be on chain is only checked again, even once it gave up: no Discard. */
 export const MaybeSent: Story = {
-  args: { rows: [{ ...QUEUED, discardable: false, hasRecordedSend: true }] },
+  args: { rows: [{ ...QUEUED, failed: true, discardable: false, hasRecordedSend: true }] },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByRole("button", { name: "Check Again" })).toBeEnabled();
+    await expect(canvas.queryByText("Didn't send")).not.toBeInTheDocument();
+    await expect(canvas.queryByRole("button", { name: "Discard" })).not.toBeInTheDocument();
+  },
 };

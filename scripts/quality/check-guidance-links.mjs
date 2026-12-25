@@ -93,7 +93,13 @@ const PERSISTENT_RETIRED_PATHS = [
   // Retired in November 2026 with the routine specs, which left the repository.
   ".claude/skills/research-agenda/README.md",
   ".claude/skills/research-agenda/SKILL.md",
+  // Renamed to ship-change in December 2026: Claude Code's built-in /ship hides a skill named ship.
+  ".claude/skills/ship/README.md",
+  ".claude/skills/ship/SKILL.md",
 ];
+// Slash commands Claude Code itself provides. A retired skill of the same name leaves the command
+// in use, so only the skill's folder path counts as a stale reference.
+const BUILT_IN_COMMANDS = new Set(["ship"]);
 const CONSUMER_EXTENSIONS = new Set([
   ".css",
   ".js",
@@ -527,15 +533,19 @@ export function deriveDeletedSurfaceRules(deletedPaths, knownPaths = []) {
       const command = new RegExp(
         `(^|[^A-Za-z0-9_./\\\\*-])/${escapeRegex(name)}(?![./][A-Za-z0-9])(?=$|[^A-Za-z0-9_-])`,
       );
-      rules.push({
-        label: `/${name}`,
-        appliesTo: (file) => !(name === "status" && file.startsWith("packages/agent/")),
-        test: (line) => command.test(line),
-      });
+      if (!BUILT_IN_COMMANDS.has(name)) {
+        rules.push({
+          label: `/${name}`,
+          appliesTo: (file) => !(name === "status" && file.startsWith("packages/agent/")),
+          test: (line) => command.test(line),
+        });
+      }
+      // The whole folder name: a retired `ship` must not match a current `ship-change`.
+      const folder = new RegExp(`skills/${escapeRegex(name)}(?![A-Za-z0-9_-])`);
       rules.push({
         label: `.claude/skills/${name}`,
         appliesTo: () => true,
-        test: (line) => line.includes(`.claude/skills/${name}`) || line.includes(`skills/${name}`),
+        test: (line) => folder.test(line),
       });
       continue;
     }
