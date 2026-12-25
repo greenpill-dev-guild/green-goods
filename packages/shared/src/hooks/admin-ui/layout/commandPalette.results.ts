@@ -28,7 +28,7 @@ interface StaticCommandRoute {
   permission?: AdminWorkspacePermission;
 }
 
-interface AssessmentCommandItem {
+export interface AssessmentCommandItem {
   id: string;
   gardenAddress: string;
   title?: string | null;

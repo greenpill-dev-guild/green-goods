@@ -13,6 +13,7 @@ import {
 } from "@remixicon/react";
 import React from "react";
 import { useIntl } from "react-intl";
+import type { ConvictionProposalStatus } from "../types/conviction";
 import type { WorkDisplayStatus } from "../types/domain";
 import { cn } from "../utils/styles/cn";
 
@@ -21,7 +22,7 @@ import { cn } from "../utils/styles/cn";
  * design handoff. A proposal moves through these states based on weight
  * allocation and decay rather than discrete for/against votes.
  */
-export type ConvictionStatus = "accruing" | "passing" | "funded" | "withdrawn" | "expired";
+export type ConvictionStatus = ConvictionProposalStatus;
 
 /**
  * Status pills are one size on both surfaces, the Hub's chip size. `xs` and

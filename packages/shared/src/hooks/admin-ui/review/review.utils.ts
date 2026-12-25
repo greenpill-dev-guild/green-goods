@@ -9,6 +9,7 @@ import type { MetaStripItem } from "../../../components/Canvas/MetaStrip";
 import type { ViewAction } from "../../../components/Canvas/viewActions.types";
 import {
   type AdminReviewFlowItem,
+  type AdminReviewMode,
   type AdminReviewRouteContext,
   type AdminReviewWorkScope,
   adminRoutes,
@@ -24,7 +25,7 @@ import { resolveAdminWorkspaceSectionRoute } from "../navigation/workspaceNaviga
 // Types
 // ============================================================================
 
-export type ReviewPipelineStage = "work" | "assess" | "certify" | "confirm";
+export type ReviewPipelineStage = AdminReviewMode;
 export type SortDirection = "newest" | "oldest";
 export type ReviewWorkScope = AdminReviewWorkScope;
 export type ActivityEvent = ReturnType<typeof useGardenDerivedState>["activityEvents"][number];
