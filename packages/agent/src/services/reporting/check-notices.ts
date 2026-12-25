@@ -3,6 +3,7 @@ import type { Hex } from "viem";
 import { SAFE_SIGNERS } from "./attempt-reasons";
 import { type AttemptRecord, latestAttempt } from "./attempts";
 import type { ReportingCopyKey } from "./copy";
+import { endDeletedReport } from "./deletion";
 import type { ClaimedJob } from "./jobs";
 import { participantWriter } from "./notify";
 import { operationSubject } from "./operation-subjects";
@@ -151,6 +152,8 @@ export function stopChecking(core: ReportingCore, operationId: string, reason: s
     { kind: "operation", id: operation.id },
     { reason: stopped, lastError: reason, attemptVersion }
   );
+  // No outcome is coming now, so a report its person asked to delete stops waiting for one.
+  endDeletedReport(core, operation.draftId);
   const subject = operationSubject(core, operation);
   if (!subject) return;
   const out = participantWriter(core, {

@@ -1,5 +1,5 @@
 import type { Hex } from "viem";
-import { attemptById, updateAttempt } from "./attempts";
+import { attemptById, markHandedOff, updateAttempt } from "./attempts";
 import { confirmationById } from "./confirmations";
 import { readControl } from "./controls";
 import { inTransaction } from "./database";
@@ -128,6 +128,8 @@ export async function submitSigned(
     });
     return done;
   }
+  // From here the bytes may leave, so DELETE must wait for the outcome instead of cancelling.
+  if (!markHandedOff(core, attemptId)) return done;
   let result: Awaited<ReturnType<DelegatedSender["submit"]>>;
   try {
     result = await deps.sender.submit(signed);

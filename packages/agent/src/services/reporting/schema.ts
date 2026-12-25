@@ -201,4 +201,12 @@ export const REPORTING_MIGRATIONS: readonly ReportingMigration[] = [
     columns: [{ table: "participants", column: "locale_chosen_at", definition: "INTEGER" }],
     statements: [],
   },
+  {
+    version: 13,
+    name: "a report its person asked to delete",
+    // When DELETE reached an open report. A send already under way finishes, and this is what makes
+    // its outcome purge the private copy instead of reopening the report.
+    columns: [{ table: "work_drafts", column: "deletion_requested_at", definition: "INTEGER" }],
+    statements: [],
+  },
 ];

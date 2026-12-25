@@ -13,7 +13,7 @@ import {
 } from "./attempts";
 import type { ReportingChain } from "./chain";
 import { confirmationById } from "./confirmations";
-import { grantById } from "./grants-store";
+import { grantById, releaseGrantBudget } from "./grants-store";
 import { inTransaction } from "./database";
 import { enqueueJob } from "./jobs";
 import { participantWriter } from "./notify";
@@ -358,13 +358,7 @@ export function recordOwnerOutcome(
       operationState = "failed";
       updateAttempt(core, attempt.id, { state: outcome.kind, reasonCode: outcome.reason });
       setOperationState(core, operation.id, "failed", { failureCode: outcome.kind });
-      if (attempt.mode === "activation" && attempt.grantId)
-        core.db
-          .query(`UPDATE execution_grants SET submissions_reserved = submissions_reserved - 1,
-          gas_reserved = gas_reserved - $gas, version = version + 1,
-          state = CASE WHEN state = 'owner_authorization_pending' THEN 'failed' ELSE state END
-          WHERE id = $id AND submissions_reserved > 0 AND gas_reserved >= $gas`)
-          .run({ id: attempt.grantId, gas: attempt.gasReserved });
+      if (attempt.mode === "activation") releaseGrantBudget(core, attempt);
       subject.reopen(outcome.kind, input.session.account, `outcome:${attempt.id}`);
     }
     const response = { ok: true as const, operationState, attemptState };

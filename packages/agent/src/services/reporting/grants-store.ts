@@ -176,6 +176,25 @@ export function retireUnusedGrants(
   return retired.length;
 }
 
+/**
+ * Gives back what an attempt reserved from its permission, once it is certain nothing was sent. A
+ * permission its owner had yet to authorize was proposed for that send alone, so it ends with it.
+ */
+export function releaseGrantBudget(
+  core: ReportingCore,
+  attempt: { grantId: string | null; gasReserved: number }
+): void {
+  if (!attempt.grantId) return;
+  core.db
+    .query(
+      `UPDATE execution_grants SET submissions_reserved = submissions_reserved - 1, gas_reserved = gas_reserved - $gas,
+         version = version + 1,
+         state = CASE WHEN state = 'owner_authorization_pending' THEN 'failed' ELSE state END
+       WHERE id = $id AND submissions_reserved > 0 AND gas_reserved >= $gas`
+    )
+    .run({ id: attempt.grantId, gas: attempt.gasReserved });
+}
+
 export type GrantUnusable = "missing" | "not_active" | "expired" | "exhausted" | "epoch_changed";
 
 /** Whether a grant can authorize one more delegated submission right now. */

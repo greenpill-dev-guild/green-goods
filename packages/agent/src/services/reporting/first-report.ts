@@ -4,6 +4,7 @@ import {
   type PermissionModuleEntry,
 } from "@green-goods/shared/modules/agent-reporting";
 import { gardenLabel } from "./coordinator/prompting";
+import { deletionRequested } from "./deletion";
 import { loadDraft } from "./drafts";
 import { liveGrant } from "./grants-store";
 import { participantWriter } from "./notify";
@@ -66,6 +67,7 @@ export function offerPermissionAfterFirstReport(
     gardenAddress: operation.gardenAddress,
   });
   if (grant) return;
+  if (deletionRequested(core, operation.draftId)) return;
   const draft = loadDraft(core, operation.draftId);
   if (!draft) return;
   participantWriter(core, {

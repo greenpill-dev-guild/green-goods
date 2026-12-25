@@ -211,6 +211,22 @@ export function updateAttempt(
 }
 
 /**
+ * Stamps a signed attempt just before its bytes go to the network, so a crash during the hand-off
+ * can never read as one that sent nothing. False when the attempt is no longer signed: its send
+ * was cancelled meanwhile and must not go out.
+ */
+export function markHandedOff(core: ReportingCore, attemptId: string): boolean {
+  return (
+    core.db
+      .query(
+        `UPDATE execution_attempts SET submitted_at = COALESCE(submitted_at, $now), updated_at = $now
+         WHERE id = $id AND state = 'signed'`
+      )
+      .run({ id: attemptId, now: core.clock.now() }).changes === 1
+  );
+}
+
+/**
  * The wallet answered with a Safe proposal. The attempt counts as sent, so no second one can be
  * reserved while the proposal is out, but the proposal's own hash names no transaction: a hash the
  * page reported for it first is cleared, so no check looks for a receipt it can never have. Call
