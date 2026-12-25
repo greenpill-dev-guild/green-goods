@@ -95,9 +95,7 @@ export function choiceIn(
   );
   const longest = Math.max(0, ...fits.map((name) => name.words.length));
   const best = fits.filter((name) => name.words.length === longest);
-  return longest > 0 && new Set(best.map((name) => name.input)).size === 1
-    ? (best[0] as ChoiceName)
-    : null;
+  return longest > 0 && new Set(best.map((name) => name.input)).size === 1 ? best[0] : null;
 }
 
 export interface ChoiceName {
@@ -140,8 +138,7 @@ export function durationIn(tokens: readonly Token[], at: number): Duration | nul
   let value: number | null = null;
   let unitAt = at + 1;
   let unitWord = tokens[unitAt]?.word;
-  if (split)
-    [value, unitAt, unitWord] = [amount(split[1] as string), at, W.wordKey(split[2] as string)];
+  if (split) [value, unitAt, unitWord] = [amount(split[1]), at, W.wordKey(split[2])];
   else if (token.kind === "number") value = amount(token.raw);
   else if (W.ONE.has(token.word) && W.HOURS.has(tokens[at + 1]?.word ?? "")) value = 1;
   else if (W.HALF.has(token.word)) {

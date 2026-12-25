@@ -49,7 +49,7 @@ type ReportingButton = InlineKeyboardButton | { text: string; copy_text: { text:
  * runtime's own AbortSignal, which is what this passes.
  */
 type ApiSignal = NonNullable<Parameters<Telegram["callApi"]>[2]>["signal"];
-export const timeoutSignal = (ms: number) => AbortSignal.timeout(ms) as unknown as ApiSignal;
+export const timeoutSignal = (ms: number) => AbortSignal.timeout(ms) as ApiSignal;
 
 /**
  * A bot's realm is its numeric ID, the part of the token before the colon. The ID stays the same
@@ -334,7 +334,7 @@ export function createTelegramMediaFetcher(telegram: Telegram, realm: string): I
       const file = await telegram.callApi(
         "getFile",
         { file_id: media.providerMediaId },
-        { signal: signal as unknown as ApiSignal }
+        { signal: signal as ApiSignal }
       );
       const url = await telegram.getFileLink(file);
       // Only Telegram's own file host: a local Bot API server's file path or a redirect is refused.

@@ -120,9 +120,7 @@ export function readStory(text: string, context: StoryContext): StoryFact[] {
         ) ||
         own.get(input.key)?.has(token.word)
     );
-    return named.length === 1
-      ? (named[0] as WorkInput)
-      : (named.find((input) => input === askedNumber) ?? null);
+    return named.length === 1 ? named[0] : (named.find((input) => input === askedNumber) ?? null);
   };
 
   const names = choiceNames(choices);
@@ -169,9 +167,9 @@ export function readStory(text: string, context: StoryContext): StoryFact[] {
         });
       return duration.end;
     }
-    const token = tokens[at] as Token;
+    const token = tokens[at];
     const split = gluedUnit(token);
-    const amount = parseNumberAnswer(split ? (split[1] as string) : token.raw);
+    const amount = parseNumberAnswer(split ? split[1] : token.raw);
     if (!amount.ok || (token.kind === "glued" && !split)) return null;
     let next = split ? at : at + 1;
     const describing: Array<{ input: WorkInput; key: string }> = [];
@@ -180,7 +178,7 @@ export function readStory(text: string, context: StoryContext): StoryFact[] {
       next += choice.words.length;
     }
     const unitToken = split
-      ? { ...token, kind: "word" as const, word: W.wordKey(split[2] as string) }
+      ? { ...token, kind: "word" as const, word: W.wordKey(split[2]) }
       : tokens[next];
     let counted = nounOf(unitToken);
     bare = !counted;
@@ -197,7 +195,7 @@ export function readStory(text: string, context: StoryContext): StoryFact[] {
     }
     // "12 other trees" says nothing about the species, so it is not read as one.
     if (describing.some((choice) => VAGUE.has(W.wordKey(choice.key)))) return null;
-    if (!describing.every((choice) => describes(counted as WorkInput, choice.input))) return null;
+    if (!describing.every((choice) => describes(counted, choice.input))) return null;
     const original = said(at, next);
     note({
       field: `details.${counted.key}`,
@@ -248,7 +246,7 @@ export function readStory(text: string, context: StoryContext): StoryFact[] {
   const readClause = (clause: Token[], offset: number): boolean => {
     let [place, tail, placed] = [false, false, false];
     for (let i = offset; i < offset + clause.length; ) {
-      const token = tokens[i] as Token;
+      const token = tokens[i];
       const { word } = token;
       const morning =
         word === W.TOMORROW_OR_MORNING && W.MORNING_LEAD.has(tokens[i - 1]?.word ?? "");

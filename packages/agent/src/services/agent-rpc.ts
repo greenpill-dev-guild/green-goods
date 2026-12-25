@@ -53,7 +53,7 @@ export interface AgentRpc {
 export function resolveAgentRpc(chainId: number, env: AgentRpcEnv = process.env): AgentRpc {
   const chainSpecific = CHAIN_RPC_ENV[chainId];
   if (chainSpecific && env[chainSpecific]) {
-    return { url: env[chainSpecific] as string, source: "configured" };
+    return { url: env[chainSpecific], source: "configured" };
   }
   if (chainId === 11155111 && env.VITE_RPC_URL_11155111) {
     return { url: env.VITE_RPC_URL_11155111, source: "configured" };

@@ -24,7 +24,7 @@ export function finalFacts(input: {
   for (const [field, candidates] of read) {
     const key = field.startsWith("details.") ? field.slice("details.".length) : null;
     const definition = key ? inputs.find((candidate) => candidate.key === key) : null;
-    const first = candidates[0] as StoryFact;
+    const first = candidates[0];
     const fact: StoryFact =
       definition?.type === "multi-select"
         ? {
