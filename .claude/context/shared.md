@@ -243,7 +243,7 @@ Beyond `parseContractError` / `createMutationErrorHandler` (the mutation error h
 
 ### Contract ABIs
 
-ABIs are public exports of `@green-goods/shared` (source: `utils/blockchain/abis/index.ts`, e.g. `GardenAccountABI`, `GardenTokenABI`). Never import ABI JSON from `contracts/out/*.json`.
+ABIs are public exports of `@green-goods/shared` (sources: `utils/blockchain/contracts.ts` for whole contracts, e.g. `GardenAccountABI`, `GardenTokenABI`; `utils/blockchain/abis/index.ts` for the function subsets, e.g. `OCTANT_VAULT_ABI`). Never import ABI JSON from `contracts/out/*.json`.
 
 ### Feature Availability (undeployed contracts)
 
