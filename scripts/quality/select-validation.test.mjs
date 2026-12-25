@@ -660,7 +660,6 @@ test("browser proof is selected for the authenticated surface class only", () =>
     "packages/client/src/bootstrapPwa.tsx",
     "packages/client/src/main.tsx",
     "packages/client/src/router.tsx",
-    "packages/client/src/App.tsx",
   ]) {
     const plan = selectValidation({ intent: "readiness", changedPaths: [authenticatedPath] });
     const browserProof = plan.checks.find((check) => check.id === "browser-proof");

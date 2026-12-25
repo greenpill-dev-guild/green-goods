@@ -336,7 +336,6 @@
       "packages/client/scripts/check-pwa-precache-budget.mjs": [
         "packages/client/scripts/check-pwa-precache-budget.mjs"
       ],
-      "packages/client/src/App.tsx": ["packages/client/src/App.tsx"],
       "packages/client/src/config/address.typecheck.ts": [
         "packages/client/src/config/address.typecheck.ts"
       ],
@@ -385,8 +384,7 @@
       "packages/shared/scripts/simulate-upload-all.ts": [
         "packages/shared/scripts/simulate-upload-all.ts"
       ],
-      "scripts/lib/browser-support.d.mts": ["scripts/lib/browser-support.d.mts"],
-      "tests/helpers/test-config.ts": ["tests/helpers/test-config.ts"]
+      "scripts/lib/browser-support.d.mts": ["scripts/lib/browser-support.d.mts"]
     },
     "types": {
       "packages/admin/src/components/AdminChoiceGroup.tsx": ["AdminChoiceOption"],
