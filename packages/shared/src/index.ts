@@ -769,7 +769,6 @@ export {
   filterAttestationsByAssessment,
   forgetOctantVaultCardWalletPositions,
   GREENPILL_NYC_REQUIRED_MANIFEST_FIELDS,
-  getApprovedAttestations,
   getAuthMode,
   getFileByHash,
   // Data fetching functions
@@ -1137,7 +1136,6 @@ export type {
   ClassValue,
   CompressionOptions,
   CompressionResult,
-  CompressionStats,
   FormatAddressOptions,
   FormatAddressVariant,
   GardenMemberLike,

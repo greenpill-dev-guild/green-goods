@@ -420,7 +420,7 @@ export async function getGardenHypercerts(
  * Fetches a hypercert by ID from Envio indexer.
  *
  * Note: Attestation data is stored as UIDs only in the Envio schema.
- * To get full attestation details, use getApprovedAttestations() with the garden ID.
+ * To get full attestation details, use getAttestationsByUIDs() with those UIDs.
  */
 export async function getHypercertById(
   hypercertId: string,
@@ -490,7 +490,7 @@ export async function getHypercertById(
     totalUnits: BigInt((record.totalUnits as string | number | bigint | undefined) ?? 0),
     claimedUnits: BigInt((record.claimedUnits as string | number | bigint | undefined) ?? 0),
     attestationCount: Number(record.attestationCount ?? attestationUIDs.length),
-    // Attestations are not populated here - use getApprovedAttestations for full details
+    // Attestations are not populated here - use getAttestationsByUIDs for full details
     attestations,
     attestationUIDs,
     status: normalizeHypercertStatus(record.status as string | null | undefined),

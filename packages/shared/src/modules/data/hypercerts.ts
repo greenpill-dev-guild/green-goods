@@ -9,7 +9,6 @@ export {
 } from "./hypercerts-fetch";
 
 export {
-  getApprovedAttestations,
   getWorkActionDomains,
   checkAttestationsBundled,
 } from "./hypercerts-attestations";
