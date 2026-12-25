@@ -195,19 +195,25 @@ test("Codex installs in the dev machine when there is one, after Git's own write
   const setup = environment.match(/\[setup\]\nscript = '''\n([\s\S]*?)'''/)[1];
   const home = mkdtempSync(path.join(os.tmpdir(), "gg-codex-setup-"));
   t.after(() => rmSync(home, { recursive: true, force: true }));
-  writeStub(path.join(home, "git/git"), 'case "$*" in "submodule status"*) echo "-abc packages/lib" ;; *) echo "git $*" ;; esac');
-  const run = () => {
+  writeStub(path.join(home, "git/git"), 'case "$*" in "submodule status"*) cat "$HOME/status" ;; *) echo "git $*" ;; esac');
+  const run = (submoduleStatus) => {
+    writeFileSync(path.join(home, "status"), submoduleStatus);
     const env = { HOME: home, PATH: `${path.join(home, "git")}:/usr/bin:/bin` };
     const { status, stdout, stderr } = spawnSync("bash", ["-c", setup], { cwd: home, encoding: "utf8", env });
     assert.equal(status, 0, stderr);
     return stdout.trim().split("\n");
   };
-  const submodules = "git submodule update --init --recursive";
+  const missing = "-abc packages/one\n-abc packages/two\n";
+  const fetched = "git submodule update --init --recursive";
 
   writeStub(path.join(home, ".local/share/mise/shims/npm"), 'echo "host npm $*"');
   writeStub(path.join(home, ".bun/bin/bun"), "echo host bun");
-  assert.deepEqual(run(), [submodules, "host npm run setup -- --profile isolated"]);
+  assert.deepEqual(run(missing), [fetched, "host npm run setup -- --profile isolated"]);
 
   writeStub(path.join(home, ".local/share/dev-machine/bin/npm"), 'echo "machine npm $*"');
-  assert.deepEqual(run(), [submodules, "machine npm run setup -- --profile isolated"]);
+  const setupOnly = ["machine npm run setup -- --profile isolated"];
+  assert.deepEqual(run(missing), [fetched, ...setupOnly]);
+  assert.deepEqual(run(" abc packages/one (v1)\n"), setupOnly);
+  // Fetching would reset the second one, which someone checked out on purpose. Setup refuses that state.
+  for (const state of ["+", "U"]) assert.deepEqual(run(`-abc packages/one\n${state}def packages/two (v2)\n`), setupOnly);
 });

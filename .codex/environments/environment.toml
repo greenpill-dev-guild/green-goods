@@ -36,8 +36,10 @@ prepend_path "$HOME/.local/share/dev-machine/bin"
 export PATH
 
 # A dev machine sees .git read-only, so fetch missing submodules here, before
-# setup runs there. Elsewhere setup would do the same.
-if git submodule status --recursive | grep -q '^-'; then
+# setup runs there. Elsewhere setup would do the same. An update also resets a
+# submodule that is on another commit, so that case is left for setup to refuse.
+submodules="$(git submodule status --recursive)"
+if echo "$submodules" | grep -q '^-' && ! echo "$submodules" | grep -q '^[+U]'; then
   git submodule update --init --recursive
 fi
 
