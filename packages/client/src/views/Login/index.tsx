@@ -4,7 +4,7 @@ import { Navigate, Outlet } from "react-router-dom";
 import { Button } from "@green-goods/shared/components/Button";
 import { formatUnits } from "viem";
 
-import { Splash } from "@/components/Layout";
+import { Splash } from "@/components/Layout/Splash";
 import { CodeScreen, OtherWaysScreen } from "./CodeSignInScreens";
 import { APP_ROUTES } from "@/config/pwaRouting";
 

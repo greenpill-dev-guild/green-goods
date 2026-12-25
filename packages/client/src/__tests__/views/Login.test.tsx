@@ -113,7 +113,7 @@ vi.mock("@green-goods/shared/components/Toast/toast.service", async (importOrigi
 
 // Mock Splash component to simplify testing — renders all action tiers + the
 // shared message zone (error wins over info, mirroring the real component)
-vi.mock("@/components/Layout", () => ({
+vi.mock("@/components/Layout/Splash", () => ({
   Splash: ({
     login,
     buttonLabel,
