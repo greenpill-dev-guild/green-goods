@@ -12,8 +12,8 @@ source_of_truth:
 # Final indexer and environment cut
 
 Operator: Afo. The #1057 merge, indexer switch and production environment updates have
-occurred. The verified endpoint is `https://indexer.hyperindex.xyz/de3e5df/v1/graphql`;
-both app projects were rebuilt against it. This closeout aligns all eight fallbacks.
+occurred. Both app projects were rebuilt against the verified endpoint. This closeout aligns
+all eight fallbacks.
 The [hosting receipt](https://envio.dev/app/greenpill-dev-guild/green-goods/d96e941) was
 observed in authenticated Brave on October 14: active at released main `d96e941`, Envio
 3.6.1, Arbitrum and Celo each 100% synced. The older static production alias is unchanged;

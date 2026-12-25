@@ -29,7 +29,7 @@ the deployments they replaced. The `v2.0.1` hotfix has since redeployed all thre
 | Admin | [Ac4jrxrv7jXvHCV9J8JhNbz4WGdX](https://vercel.com/greenpilldevguild/green-goods-admin/Ac4jrxrv7jXvHCV9J8JhNbz4WGdX): READY, `admin.greengoods.app` | [4aXkCBjFjTVs7Qp1CroeLgRbqoTA](https://vercel.com/greenpilldevguild/green-goods-admin/4aXkCBjFjTVs7Qp1CroeLgRbqoTA) |
 | Docs | [GzMnwj789BH53sRSJJWVxbkCaTMP](https://vercel.com/greenpilldevguild/green-goods-docs/GzMnwj789BH53sRSJJWVxbkCaTMP): READY, `docs.greengoods.app` | [FYK1wwUY5eBECPhA5y5Dxx7pXt45](https://vercel.com/greenpilldevguild/green-goods-docs/FYK1wwUY5eBECPhA5y5Dxx7pXt45) |
 
-Both production app projects now use `https://indexer.hyperindex.xyz/de3e5df/v1/graphql`
+Both production app projects now use the final hosted endpoint
 and were rebuilt after the environment update. The endpoint exposes the required pooling
 schema, representative records and Arbitrum/Celo sync metadata without GraphQL errors.
 The [Envio deployment receipt](https://envio.dev/app/greenpill-dev-guild/green-goods/d96e941)
@@ -128,7 +128,7 @@ all eight checked-in references with the verified production configuration. The 
 `e6edffd` deployment remains a rollback input, not the final fallback. PRD-1122 is Done;
 the broader Work read-back uses EAS rather than the protocol indexer.
 
-Read-back, October 14 at 23:21 UTC, against `https://indexer.hyperindex.xyz/de3e5df/v1/graphql`
+Read-back, October 14 at 23:21 UTC, against the final hosted endpoint
 with the app's field lists for pools, cycles, commitments and claim requests: no GraphQL errors
 and no missing fields. It
 returned 18 Gardens, 18 commitment pools, 3 cycles, 42 commitments, 7 claim requests (5 accepted,
