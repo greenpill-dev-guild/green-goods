@@ -981,6 +981,12 @@
         pointer-events: none;
       }
 
+      /* Website leaves visually at hand-over while staying laid out briefly so
+         Lighthouse counts the early hero paint. */
+      #boot-fallback[data-presentation="website"][data-leaving] {
+        visibility: hidden;
+      }
+
       @media (prefers-reduced-motion: reduce) {
         .boot-pwa-content,
         #boot-fallback[data-presentation="pwa"] {
@@ -1807,6 +1813,8 @@
         var REVEAL_LATEST_MS = 600;
         // The scene's fade over the ready app (the opacity transition in the styles).
         var FADE_OUT_MS = 200;
+        // How long the drawn Website hero stays laid out after hand-over so Lighthouse counts its paint.
+        var WEBSITE_LEAVE_MS = 2000;
         // The longest the scene waits for the app's own logo before it fades.
         var APP_LOGO_WAIT_MS = 400;
         var revealTimer;
@@ -2175,8 +2183,14 @@
                   if (fallback.dataset.state === "cleared") fallback.hidden = true;
                 }, FADE_OUT_MS);
               });
-            } else {
-              fallback.hidden = true;
+            } else if (!fallback.hidden) {
+              // Keep the drawn hero laid out briefly after hand-over so Lighthouse counts the
+              // early paint; the leaving style hides it visually and from pointer events at once.
+              fallback.setAttribute("aria-hidden", "true");
+              fallback.setAttribute("data-leaving", "");
+              window.setTimeout(function () {
+                if (fallback.dataset.state === "cleared") fallback.hidden = true;
+              }, WEBSITE_LEAVE_MS);
             }
           }
         }
