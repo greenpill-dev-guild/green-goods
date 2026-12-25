@@ -6,7 +6,13 @@ import {
   type ReportingDeployment,
 } from "@green-goods/shared/modules/agent-reporting";
 import type { Hex } from "viem";
-import { attemptById, latestAttempt, reserveAttempt, updateAttempt } from "./attempts";
+import {
+  type AttemptRecord,
+  attemptById,
+  latestAttempt,
+  reserveAttempt,
+  updateAttempt,
+} from "./attempts";
 import type { ReportingChain } from "./chain";
 import { confirmationById } from "./confirmations";
 import { readControl } from "./controls";
@@ -91,6 +97,79 @@ function returnToOwner(
   return done;
 }
 
+/**
+ * Ends an attempt that was reserved but never signed: nothing left the executor, so its budget
+ * goes back to the grant and the report returns to its owner. The attempt's own gas figure is
+ * returned, since the configured one may have changed since it was reserved. An attempt that
+ * another worker has already signed or released is left alone.
+ */
+function releaseReservation(
+  core: ReportingCore,
+  attemptId: string,
+  subject: OperationSubject | null,
+  reason: string,
+  reopenAs: "preparation_failed" | "grant_unavailable"
+): JobOutcome {
+  inTransaction(core.db, () => {
+    const attempt = attemptById(core, attemptId);
+    if (attempt?.state !== "reserved") return;
+    updateAttempt(core, attempt.id, { state: "preparation_failed", reasonCode: reason });
+    core.db
+      .query(
+        `UPDATE execution_grants SET submissions_reserved = submissions_reserved - 1, gas_reserved = gas_reserved - $gas,
+           version = version + 1 WHERE id = $id AND submissions_reserved > 0`
+      )
+      .run({ id: attempt.grantId, gas: attempt.gasReserved });
+    setOperationState(core, attempt.operationId, "failed", { failureCode: reason });
+    subject?.reopen(reopenAs, attempt.expectedAccount, `delegated:${attempt.id}`);
+  });
+  return done;
+}
+
+/** Why a reserved attempt's grant can no longer carry it, or null while it still can. */
+function reservedRefusal(
+  core: ReportingCore,
+  grant: GrantRecord | null,
+  subject: OperationSubject
+): string | null {
+  // The attempt's own reservation must not count against the budget it is about to use.
+  const unreserved = grant && { ...grant, submissionsReserved: grant.submissionsReserved - 1 };
+  const refusal = grantUsability(unreserved, {
+    identityEpoch: participantEpoch(core, subject.participantId),
+    now: core.clock.now(),
+  });
+  if (refusal) return refusal;
+  return grant && grantOriginMatches(core, grant, subject) ? null : "channel_changed";
+}
+
+/** Resumes an attempt a restart left reserved: signs it, or releases it if its grant is lost. */
+async function resumeReserved(
+  deps: DelegatedDeps,
+  current: OperationRecord,
+  attempt: AttemptRecord,
+  grantId: string
+): Promise<JobOutcome> {
+  const { core } = deps;
+  if (!readControl(core, "publication").enabled) return PAUSED;
+  const grant = grantById(core, grantId);
+  const subject = operationSubject(core, current);
+  const refusal = subject ? reservedRefusal(core, grant, subject) : "subject_missing";
+  if (refusal || !grant || !subject) {
+    const reason = refusal ?? "missing";
+    audit(core, "delegated_refused", { kind: "operation", id: current.id }, { refusal: reason });
+    return releaseReservation(
+      core,
+      attempt.id,
+      subject,
+      `delegated_${reason}`,
+      "grant_unavailable"
+    );
+  }
+  // No bytes can leave the signer until signed state/ciphertext/hash are durable. A crashed
+  // reservation therefore resumes the same attempt and persisted nonce, without another budget.
+  return signReserved(deps, current, attempt.id, grant, subject);
+}
+
 export async function executeDelegated(deps: DelegatedDeps, job: ClaimedJob): Promise<JobOutcome> {
   const { core } = deps;
   const current = operationById(core, job.subjectId);
@@ -99,24 +178,8 @@ export async function executeDelegated(deps: DelegatedDeps, job: ClaimedJob): Pr
   // A restart may reconcile old bytes; sending them still requires current authority.
   const previous = latestAttempt(core, current.id);
   if (previous?.state === "signed") return submitSigned(deps, current.id, previous.id);
-  if (previous?.state === "reserved" && previous.grantId) {
-    const reservedGrant = grantById(core, previous.grantId);
-    const reservedSubject = operationSubject(core, current);
-    if (!readControl(core, "publication").enabled) return PAUSED;
-    if (
-      !reservedGrant ||
-      !reservedSubject ||
-      reservedGrant.state !== "active" ||
-      core.clock.now() < reservedGrant.validAfter ||
-      core.clock.now() >= reservedGrant.validUntil ||
-      reservedGrant.identityEpoch !== participantEpoch(core, reservedSubject.participantId) ||
-      !grantOriginMatches(core, reservedGrant, reservedSubject)
-    )
-      return done;
-    // No bytes can leave the signer until signed state/ciphertext/hash are durable. A crashed
-    // reservation therefore resumes the same attempt and persisted nonce, without another budget.
-    return signReserved(deps, current, previous.id, reservedGrant, reservedSubject);
-  }
+  if (previous?.state === "reserved" && previous.grantId)
+    return resumeReserved(deps, current, previous, previous.grantId);
   if (current.state !== "prepared") return done;
 
   const envelope = current.envelope;
@@ -244,26 +307,20 @@ async function signReserved(
     });
   } catch {
     // Nothing left the executor: the reservation is released and the report waits for the owner.
-    inTransaction(core.db, () => {
-      updateAttempt(core, reserved, { state: "preparation_failed", reasonCode: "signing_failed" });
-      core.db
-        .query(
-          `UPDATE execution_grants SET submissions_reserved = submissions_reserved - 1, gas_reserved = gas_reserved - $gas,
-             version = version + 1 WHERE id = $id AND submissions_reserved > 0`
-        )
-        .run({ id: grant.id, gas: deps.gasPerSubmission });
-      setOperationState(core, current.id, "failed", { failureCode: "signing_failed" });
-      subject.reopen("preparation_failed", grant.policy.account, `delegated:${reserved}`);
-    });
-    return done;
+    return releaseReservation(core, reserved, subject, "signing_failed", "preparation_failed");
   }
-  inTransaction(core.db, () =>
+  const recorded = inTransaction(core.db, () => {
+    // Another worker may have taken over an expired lease and signed or released the attempt.
+    // These bytes were never sent, so they are dropped.
+    if (attemptById(core, reserved)?.state !== "reserved") return false;
     updateAttempt(core, reserved, {
       state: "signed",
       userOperationHash: signed.userOperationHash,
       signedOperation: core.keyring.seal(signed.signedOperation, signedContext(reserved)),
-    })
-  );
+    });
+    return true;
+  });
+  if (!recorded) return done;
   const block = await deps.chain.blockNumber(current.chainId).catch(() => null);
   if (block !== null) {
     core.db

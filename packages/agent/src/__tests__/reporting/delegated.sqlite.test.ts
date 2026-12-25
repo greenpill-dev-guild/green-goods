@@ -407,4 +407,231 @@ describe("Kernel reporting grant", () => {
       "Open this page to review and sign the exact publication with your passkey."
     );
   });
+
+  /** The process dies inside the signer or the bundler call; the next one starts on the same rows. */
+  async function crashDuring(method: "sign" | "submit"): Promise<void> {
+    const real = harness.sender[method].bind(harness.sender) as (input: never) => Promise<unknown>;
+    const summary = await reportUntilSummary(harness);
+    const died = new Promise<void>((resolve) => {
+      Object.assign(harness.sender, {
+        [method]: async (input: never) => {
+          // A crash in the signer leaves no signature; one in the bundler call leaves a sent one.
+          if (method === "submit") await real(input);
+          Object.assign(harness.sender, { [method]: real });
+          resolve();
+          return new Promise(() => undefined);
+        },
+      });
+    });
+    await harness.post(harness.message(ADA, { text: `CONFIRM ${summaryToken(summary)}` }));
+    void harness.drain();
+    await died;
+    harness.restart();
+    harness.clock.advance(5 * 60_000 + 1);
+  }
+
+  /** Signs the next report, then holds it before it is sent, as a pause during signing does. */
+  async function signedAndHeld(): Promise<void> {
+    const sign = harness.sender.sign.bind(harness.sender);
+    harness.sender.sign = async (...args) => {
+      const signed = await sign(...args);
+      setControl(harness.core, "publication", false, { actor: "operator", reason: "hold" });
+      return signed;
+    };
+    await nextReport();
+    harness.restart();
+    harness.clock.advance(5 * 60_000 + 1);
+    setControl(harness.core, "publication", true, { actor: "operator", reason: "resume" });
+  }
+
+  const latest = () => ({
+    attempt: one<{ state: string; reason_code: string | null }>(
+      "SELECT state, reason_code FROM execution_attempts ORDER BY rowid DESC LIMIT 1"
+    ),
+    operation: one<{ state: string; failure_code: string | null }>(
+      "SELECT state, failure_code FROM execution_operations ORDER BY rowid DESC LIMIT 1"
+    ),
+  });
+  const budget = () =>
+    one<Record<string, number>>(
+      "SELECT submissions_reserved, submissions_consumed, gas_reserved FROM execution_grants"
+    );
+  const run = (sql: string) => () => {
+    harness.core.db.exec(sql);
+  };
+
+  // The permission's checks, each failing in one way while an attempt waits for its restart.
+  const LOST_PERMISSION: Array<[string, string, () => void]> = [
+    ["is paused", "not_active", run("UPDATE execution_grants SET state = 'paused'")],
+    ["has expired", "expired", () => harness.clock.advance(25 * 60 * 60_000)],
+    [
+      "has not started",
+      "expired",
+      () => {
+        const from = harness.clock.now() + 60_000;
+        harness.core.db.exec(`UPDATE execution_grants SET valid_after = ${from}`);
+      },
+    ],
+    [
+      "belongs to an earlier identity",
+      "epoch_changed",
+      run("UPDATE participants SET identity_epoch = identity_epoch + 1"),
+    ],
+    [
+      "came from another chat",
+      "channel_changed",
+      run("UPDATE channel_bindings SET status = 'suspended'"),
+    ],
+  ];
+
+  it.each(
+    LOST_PERMISSION
+  )("releases a reserved report after a restart when its permission %s", async (_case, refusal, lose) => {
+    await establishGrant();
+    await crashDuring("sign");
+    expect(latest().attempt.state).toBe("reserved");
+    const held = budget();
+    expect(held.submissions_reserved).toBe(1);
+    expect(held.gas_reserved).toBeGreaterThan(0);
+
+    lose();
+    await harness.drain();
+
+    expect(latest()).toEqual({
+      attempt: { state: "preparation_failed", reason_code: `delegated_${refusal}` },
+      operation: { state: "failed", failure_code: `delegated_${refusal}` },
+    });
+    expect(budget()).toEqual({
+      submissions_reserved: 0,
+      submissions_consumed: 1,
+      gas_reserved: 0,
+    });
+    const { draft_id: draftId } = one<{ draft_id: string }>(
+      "SELECT draft_id FROM execution_operations ORDER BY rowid DESC LIMIT 1"
+    );
+    expect(loadDraft(harness.core, draftId)?.lifecycle.value).toBe("review");
+    expect(harness.sender.signed).toBe(1);
+    expect(harness.sender.submitted).toBe(1);
+  });
+
+  it("asks the owner to confirm again after releasing a reserved report", async () => {
+    await establishGrant();
+    await crashDuring("sign");
+    const sentBefore = harness.transport.sent.length;
+    harness.core.db.exec("UPDATE execution_grants SET state = 'paused'");
+    await harness.drain();
+    const said = harness.transport.texts().slice(sentBefore).join("\n");
+    expect(said).toContain("I can't publish this one from chat");
+    expect(said).toMatch(/CONFIRM \d{4}/);
+  });
+
+  it("gives back the gas the attempt reserved when the configured amount changed", async () => {
+    await establishGrant();
+    await crashDuring("sign");
+    // The attempt was reserved by a process configured with another gas figure.
+    harness.core.db.exec(
+      `UPDATE execution_attempts SET gas_reserved = 150000 WHERE state = 'reserved';
+       UPDATE execution_grants SET gas_reserved = 150000, state = 'paused'`
+    );
+    await harness.drain();
+    expect(budget()).toMatchObject({ submissions_reserved: 0, gas_reserved: 0 });
+  });
+
+  it("discards a signature that returns after its reservation was released", async () => {
+    await establishGrant();
+    const sign = harness.sender.sign.bind(harness.sender);
+    harness.sender.sign = async (...args) => {
+      const signed = await sign(...args);
+      // Another worker took the expired lease over and released the reservation meanwhile.
+      harness.core.db.exec(
+        `UPDATE execution_attempts SET state = 'preparation_failed' WHERE state = 'reserved';
+         UPDATE execution_operations SET state = 'failed' WHERE state = 'sending'`
+      );
+      return signed;
+    };
+    await nextReport();
+    await harness.drain();
+    expect(latest()).toMatchObject({
+      attempt: { state: "preparation_failed" },
+      operation: { state: "failed" },
+    });
+    expect(harness.sender.submitted).toBe(1);
+  });
+
+  // Reasons a signed attempt can no longer be sent: read from the chain, then from the database.
+  const LOST_AUTHORITY: Array<[string, () => void]> = [
+    ["the permission was revoked on chain", () => harness.chain.permissions.clear()],
+    [
+      "consent was withdrawn",
+      run("UPDATE consent_records SET withdrawn_at = 1, withdrawal_source = 'test'"),
+    ],
+    ["the garden role is gone", () => harness.chain.grantRole(TAS.address, KERNEL, {})],
+    ["the permission is paused", run("UPDATE execution_grants SET state = 'paused'")],
+  ];
+
+  it.each(
+    LOST_AUTHORITY
+  )("checks the chain for a signed report and keeps its budget when %s", async (_case, lose) => {
+    await establishGrant();
+    await signedAndHeld();
+    expect(latest().attempt.state).toBe("signed");
+    const held = budget();
+    expect(held.submissions_reserved).toBe(1);
+
+    lose();
+    await harness.drain();
+
+    expect(latest()).toEqual({
+      attempt: { state: "uncertain", reason_code: "authority_lost" },
+      operation: { state: "reconciling", failure_code: null },
+    });
+    expect(budget()).toEqual(held);
+    // The check found nothing yet and stays queued; an early exit would have completed it.
+    expect(
+      one(
+        "SELECT state, last_error_code FROM processing_jobs WHERE kind = 'reconcile_operation' ORDER BY rowid DESC LIMIT 1"
+      )
+    ).toEqual({ state: "pending", last_error_code: "receipt_pending" });
+    expect(harness.sender.submitted).toBe(1);
+  });
+
+  it.each(
+    LOST_AUTHORITY
+  )("finds a report sent before a crash, without sending again, when %s", async (_case, lose) => {
+    await establishGrant();
+    await crashDuring("submit");
+    expect(latest().attempt.state).toBe("signed");
+    lose();
+    await harness.drain();
+    expect(latest()).toMatchObject({
+      attempt: { state: "confirmed" },
+      operation: { state: "published" },
+    });
+    expect(budget()).toEqual({
+      submissions_reserved: 0,
+      submissions_consumed: 2,
+      gas_reserved: 0,
+    });
+    expect(harness.sender.signed).toBe(2);
+    expect(harness.sender.submitted).toBe(2);
+  });
+
+  it("checks the chain when authority is lost during the reads just before sending", async () => {
+    await establishGrant();
+    const roles = harness.chain.gardenRoles.bind(harness.chain);
+    harness.chain.gardenRoles = async (...args) => {
+      const value = await roles(...args);
+      if (harness.sender.signed > 1)
+        harness.core.db.exec("UPDATE execution_grants SET state = 'paused'");
+      return value;
+    };
+    await nextReport();
+    await harness.drain();
+    expect(latest()).toMatchObject({
+      attempt: { state: "uncertain", reason_code: "authority_lost" },
+      operation: { state: "reconciling" },
+    });
+    expect(budget()).toMatchObject({ submissions_reserved: 1, submissions_consumed: 1 });
+    expect(harness.sender.submitted).toBe(1);
+  });
 });
