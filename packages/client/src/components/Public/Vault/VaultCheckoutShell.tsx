@@ -25,8 +25,6 @@ import { useIntl, type IntlShape } from "react-intl";
  * actions come from the shared Button and IconButton (DL-024).
  */
 
-export type CheckoutMethod = "wallet";
-
 export const CHECKOUT_FIELD_LABEL =
   "block font-mono text-[11px] uppercase tracking-[0.16em] text-text-soft-400";
 

@@ -38,7 +38,7 @@ export interface RecoveryScreenProps {
 }
 
 /** A frame's own screen also covers the moment the app reloads itself onto a new build. */
-export interface RecoveryFrameProps {
+interface RecoveryFrameProps {
   offline?: boolean;
   updating?: boolean;
   onReload?: () => void;

@@ -1,17 +1,12 @@
 import type { Address } from "viem";
 import type {
-  AttestationFilters,
   HypercertAttestation,
   HypercertRecord,
   HypercertStatus,
 } from "../../types/hypercerts";
 import { logger } from "../app/logger";
 import { getJsonByHash } from "./ipfs/resolve";
-import {
-  getApprovedAttestations,
-  getAttestationsByUIDs,
-  type BundledAttestationInfo,
-} from "./hypercerts-attestations";
+import { getAttestationsByUIDs, type BundledAttestationInfo } from "./hypercerts-attestations";
 import {
   getGardenHypercerts,
   getHypercertById,
@@ -41,11 +36,6 @@ export interface HypercertIndexer {
 }
 
 export interface HypercertEas {
-  getApprovedAttestations(
-    gardenId: string,
-    filters?: AttestationFilters,
-    limit?: number
-  ): Promise<HypercertAttestation[]>;
   getAttestationsByUIDs(uids: string[]): Promise<HypercertAttestation[]>;
 }
 
@@ -63,7 +53,7 @@ export interface HypercertRepositoryDependencies {
 const defaultDependencies: HypercertRepositoryDependencies = {
   sdk: { getHypercert: getHypercertFromSdkApi },
   indexer: { getGardenHypercerts, getHypercertById, getHypercertClaims },
-  eas: { getApprovedAttestations, getAttestationsByUIDs },
+  eas: { getAttestationsByUIDs },
   documents: { readJson: getJsonByHash },
 };
 
@@ -165,8 +155,6 @@ export function createHypercertRepository({
         )
       ) as Record<string, Partial<HypercertRecord>>;
     },
-    getApprovedAttestations: (gardenId: string, filters?: AttestationFilters, limit?: number) =>
-      eas.getApprovedAttestations(gardenId, filters, limit),
     getAttestationsByUIDs: (uids: string[]) => eas.getAttestationsByUIDs(uids),
     checkAttestationsBundled: async (
       uids: string[],

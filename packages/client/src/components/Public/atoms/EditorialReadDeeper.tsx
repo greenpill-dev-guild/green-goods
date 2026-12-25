@@ -2,7 +2,7 @@ import { cn } from "@green-goods/shared/utils/styles/cn";
 import { useIntl } from "react-intl";
 import { EditorialLinkArrow } from "./EditorialAtoms";
 
-export interface ReadDeeperLink {
+interface ReadDeeperLink {
   labelId: string;
   defaultLabel: string;
   href: string;
@@ -11,7 +11,7 @@ export interface ReadDeeperLink {
   external?: boolean;
 }
 
-export interface EditorialReadDeeperProps {
+interface EditorialReadDeeperProps {
   /** Optional override of the kicker label. Defaults to a localized "Read deeper". */
   kickerId?: string;
   defaultKicker?: string;

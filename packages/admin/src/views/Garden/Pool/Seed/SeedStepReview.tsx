@@ -17,7 +17,7 @@ import type { SeedStatusView } from "./seedStatus";
 import { actionUIDOf, seedClaimant, type SeedCycleOption, type StepId } from "./seedStepModel";
 
 /** The pool's per-person room, as the review warns about it. */
-export interface SeedReviewCapacity {
+interface SeedReviewCapacity {
   cap: number | null;
   room: number | null;
   full: boolean;

@@ -2,20 +2,11 @@ import { greenGoodsIndexer } from "../data/graphql-client";
 import { demoAware } from "./demo/demo-gate";
 import { createCommitmentPoolingReadRepository } from "./read-repository";
 
-export {
-  createCommitmentPoolingReadRepository,
-  type CommitmentPoolingReadRepository,
-} from "./read-repository";
-
 const defaultRepository = createCommitmentPoolingReadRepository(greenGoodsIndexer);
 
 export {
   getLinkedWorkUIDs,
   getViewerConfirmedCommitmentIds,
-  mapClaim,
-  mapCommitmentsWithCycleState,
-  mapWorkAttribution,
-  rowsByIds,
 } from "./data-commitments";
 export * from "./data-credit";
 export * from "./data-lineage";

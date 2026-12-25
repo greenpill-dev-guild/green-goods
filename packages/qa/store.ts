@@ -174,7 +174,7 @@ export function strongETag(etag: string): string {
  * silently erase what was recorded. So an unreadable object throws, and the
  * caller refuses the write instead.
  */
-export async function readText(pathname: string, unreadable: string): Promise<{ text: string; etag: string } | null> {
+async function readText(pathname: string, unreadable: string): Promise<{ text: string; etag: string } | null> {
   let result: Awaited<ReturnType<typeof get>>;
   try {
     result = await get(pathname, { access: "private", useCache: false });
@@ -389,7 +389,7 @@ function parseLock(text: string): StoreLock | null {
   }
 }
 
-export async function acquireStoreLock(options: StoreLockOptions = {}): Promise<StoreLock> {
+async function acquireStoreLock(options: StoreLockOptions = {}): Promise<StoreLock> {
   const ttlMs = options.ttlMs ?? envNumber("QA_STORE_LOCK_TTL_MS", 8_000);
   const retryMs = options.retryMs ?? envNumber("QA_STORE_LOCK_RETRY_MS", 120);
   const attempts = Math.max(1, options.attempts ?? envNumber("QA_STORE_LOCK_ATTEMPTS", 40));

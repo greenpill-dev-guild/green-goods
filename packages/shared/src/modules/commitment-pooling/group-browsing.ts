@@ -170,13 +170,13 @@ export function isAtTakeUpLimit(input: {
   return room === 0;
 }
 
-export type GroupTakeUpAct = "takeUp" | "takeUpAnother" | "askToTakeUp";
+type GroupTakeUpAct = "takeUp" | "takeUpAnother" | "askToTakeUp";
 
 /**
  * Why the act can't be taken now: the pool isn't open, the pool's at-once
  * limit, availability that can't be read, or nothing left to take.
  */
-export type GroupTakeUpHold = "closed" | "limit" | "unknown" | "none";
+type GroupTakeUpHold = "closed" | "limit" | "unknown" | "none";
 
 export interface GroupTakeUpBar {
   act: GroupTakeUpAct;

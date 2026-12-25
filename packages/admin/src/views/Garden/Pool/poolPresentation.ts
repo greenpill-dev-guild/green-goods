@@ -417,14 +417,18 @@ export function confirmEligibilityChip(
 
 /**
  * What a creation still on this device says in its row's one pill (DL-110): an act in
- * flight first, then the shared queue states where one fits ("Not sent" while it waits
- * here, "Didn't send" once a send failed), and the pool's own words for a retained reward
- * and a wait for membership.
+ * flight first, then the shared queue states where one fits ("Confirming" while a send on
+ * record may still land, "Not sent" while it waits here, "Didn't send" once a send failed),
+ * and the pool's own words for a retained reward and a wait for membership.
  */
 export function queuedCreationPill(
   row: Pick<
     PendingCommitmentCreation,
-    "settlementDeferred" | "failed" | "waitingForMembership" | "waitingForSettlementAccount"
+    | "settlementDeferred"
+    | "hasRecordedSend"
+    | "failed"
+    | "waitingForMembership"
+    | "waitingForSettlementAccount"
   >,
   phase: TxActPhase["status"],
   formatMessage: FormatMessage
@@ -456,6 +460,7 @@ export function queuedCreationPill(
       },
     };
   }
+  if (row.hasRecordedSend) return { pending: "confirming" };
   if (row.failed) return { pending: "sendFailed" };
   if (row.waitingForMembership) {
     return {

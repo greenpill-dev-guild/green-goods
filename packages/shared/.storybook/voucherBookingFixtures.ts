@@ -58,7 +58,7 @@ const hash = (value: string): Hex => keccak256(stringToHex(`STORYBOOK_VOUCHER_PI
 const DAY = 86_400n;
 /** 26 October 2026 at noon UTC: the day the reader agrees, so the deadline reads 2 November. */
 const VOUCHER_STORY_AGREED_AT = BigInt(Date.UTC(2026, 9, 26, 12) / 1000);
-export const VOUCHER_STORY_HOME_GARDEN = "0x000000000000000000000000000000000000f103" as Address;
+const VOUCHER_STORY_HOME_GARDEN = "0x000000000000000000000000000000000000f103" as Address;
 const ESCROW = "0x000000000000000000000000000000000000f104" as Address;
 const SOURCE_MODULE = "0x000000000000000000000000000000000000f105" as Address;
 const buyer = VOUCHER_STORY_SCOPE.account;

@@ -6931,7 +6931,6 @@
   "public.home.getInTouch.error.invalidEmail": "Please enter a valid email address.",
   "public.home.getInTouch.error.invalid_email": "Please enter a valid email address.",
   "public.home.getInTouch.error.invalid_request": "We couldn't process that request. Please review and try again.",
-  "public.home.getInTouch.error.luma_import_failed": "Subscription is temporarily unavailable. Please try again later or schedule a call.",
   "public.home.getInTouch.error.network": "We couldn't reach the server. Please try again.",
   "public.home.getInTouch.error.origin_not_allowed": "Subscription isn't available from this page.",
   "public.home.getInTouch.error.provider_unavailable": "Subscription is temporarily unavailable. Please try again later or schedule a call.",

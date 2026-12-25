@@ -202,7 +202,6 @@ export {
   createHypercertRepository,
   domainToActionDomain,
   filterAttestationsByAssessment,
-  getApprovedAttestations,
   getGardenHypercerts,
   getHypercertById,
   type HypercertDocuments,
