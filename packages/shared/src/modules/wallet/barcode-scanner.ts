@@ -13,7 +13,7 @@ export interface BarcodeScannerPort {
 
 function getBarcodeDetectorCtor(): BarcodeDetectorCtor | null {
   if (typeof window === "undefined") return null;
-  return (window as unknown as { BarcodeDetector?: BarcodeDetectorCtor }).BarcodeDetector ?? null;
+  return (window as { BarcodeDetector?: BarcodeDetectorCtor }).BarcodeDetector ?? null;
 }
 
 function nextFrame(signal: AbortSignal): Promise<void> {

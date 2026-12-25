@@ -280,8 +280,8 @@ export function enrichEventProperties(
     is_online: typeof navigator !== "undefined" ? navigator.onLine : true,
     connection_type:
       typeof navigator !== "undefined"
-        ? (navigator as unknown as { connection?: { effectiveType?: string } }).connection
-            ?.effectiveType || "unknown"
+        ? (navigator as { connection?: { effectiveType?: string } }).connection?.effectiveType ||
+          "unknown"
         : "unknown",
     timestamp: Date.now(),
     ...(options.includeSessionId === false ? {} : { session_id: getSessionId() }),
@@ -405,10 +405,10 @@ export function trackSyncPerformance(
     success,
     duration_ms: duration,
     network_type:
-      (navigator as unknown as { connection?: { effectiveType?: string } }).connection
-        ?.effectiveType || "unknown",
+      (navigator as { connection?: { effectiveType?: string } }).connection?.effectiveType ||
+      "unknown",
     connection_downlink:
-      (navigator as unknown as { connection?: { downlink?: number } }).connection?.downlink ?? null,
+      (navigator as { connection?: { downlink?: number } }).connection?.downlink ?? null,
   });
 }
 
