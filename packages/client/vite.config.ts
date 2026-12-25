@@ -23,6 +23,7 @@ import {
   telemetryBuildDefines,
 } from "../../scripts/lib/telemetry-build";
 import { resolveTunnelHmrConfig } from "../../scripts/lib/vite-tunnel-hmr.js";
+import { groveC0bFixturePlugin } from "../shared/fixtures/grove-c0b/vite-plugin";
 import {
   createPwaManifestBranding,
   type PwaManifestBranding,
@@ -235,6 +236,10 @@ export default defineConfig(async ({ command, mode }): Promise<UserConfig> => {
     posthogSourceMaps,
     devTunnelPlugin(),
     pwaHtmlMetadataPlugin(pwaBranding),
+    // Alpha builds alone carry the Grove storage fixture and its link in the App shell (PRD-1657).
+    ...(pwaBranding.flavor === "alpha"
+      ? [groveC0bFixturePlugin({ directory: "home/grove-c0b-v1", appLink: true })]
+      : []),
     // The page shell paints each static page's real hero before the app loads.
     createBootHeroCopyPlugin(),
     // Below the browser minimum the installed App and the reporting pages show an update screen.

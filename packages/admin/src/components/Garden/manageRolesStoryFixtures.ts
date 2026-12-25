@@ -11,7 +11,7 @@ export const KWAME = "0x3333333333333333333333333333333333333333" as Address;
 export const CHIDI = "0x4444444444444444444444444444444444444444" as Address;
 export const TOMI = "0x5555555555555555555555555555555555555555" as Address;
 export const NEIGHBOR = "0x6666666666666666666666666666666666666666" as Address;
-export const NEWCOMER = "0x7777777777777777777777777777777777777777" as Address;
+const NEWCOMER = "0x7777777777777777777777777777777777777777" as Address;
 
 /** Rio Rainforest Lab: an owner with every role, two stewards, evaluators, and people with no name. */
 const PEOPLE: (MemberPerson & { protocolName?: string; ensName?: string; photo?: boolean })[] = [

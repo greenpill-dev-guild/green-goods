@@ -15,10 +15,8 @@ import { EASFetchError, easStoredAddress, validatedAttestations } from "./eas-re
 import { easGraphQL } from "./graphql";
 import { createEasClient, type GraphQLReader } from "./graphql-client";
 
-export { EASFetchError } from "./eas-read-validation";
 export {
   getGardenActivitySince,
-  getWorkApprovalsForWorks,
   getWorkListPage,
   getWorksInRange,
   readWorkApprovalsForWorks,

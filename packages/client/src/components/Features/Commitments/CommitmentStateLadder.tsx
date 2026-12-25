@@ -23,7 +23,7 @@ import { PromiseRowSkeleton } from "./PromiseRow";
  * saved-details link that renders "couldn't load your commitments" over a
  * different tab's list is the bug this shape prevents.
  */
-export interface TabCopy {
+interface TabCopy {
   /** Shown while the tab is still finding out. */
   loadingId: string;
   /** Shown when the read failed, as the state's title. */

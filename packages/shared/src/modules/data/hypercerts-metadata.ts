@@ -14,15 +14,15 @@ import { domainToActionDomain } from "./hypercerts-filters";
 // Helpers
 // =============================================================================
 
-export function isRecord(value: unknown): value is Record<string, unknown> {
+function isRecord(value: unknown): value is Record<string, unknown> {
   return Boolean(value && typeof value === "object" && !Array.isArray(value));
 }
 
-export function getString(value: unknown): string | undefined {
+function getString(value: unknown): string | undefined {
   return typeof value === "string" ? value : undefined;
 }
 
-export function getStringArray(value: unknown): string[] | undefined {
+function getStringArray(value: unknown): string[] | undefined {
   if (!Array.isArray(value)) return undefined;
   const items = value.filter((item): item is string => typeof item === "string");
   return items.length > 0 ? items : undefined;

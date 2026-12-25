@@ -11,7 +11,7 @@ import { formatTimeSpent } from "@green-goods/shared/utils/form/normalizers";
 import { toWorkDisplayTitle } from "@green-goods/shared/utils/work/workTitles";
 import { useCallback, useMemo, useState } from "react";
 import { useIntl } from "react-intl";
-import { ImageWithFallback } from "@/components/Display/Image/ImageWithFallback";
+import { ImageWithFallback } from "@green-goods/shared/components/Display/ImageWithFallback";
 import { workInputLabel } from "@/components/Features/Work/workInputLabel";
 import { PublicRecordDrawer } from "@/components/Public/PublicRecordDrawer";
 import { formatNoteDate, NoteAuthor, NotePlaceholderTile } from "./GardenDetailAtoms";

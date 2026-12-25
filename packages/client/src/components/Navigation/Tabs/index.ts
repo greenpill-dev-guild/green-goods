@@ -1,2 +1,2 @@
-export type { StandardTab, StandardTabsProps } from "./StandardTabs";
+export type { StandardTab } from "./StandardTabs";
 export { StandardTabs } from "./StandardTabs";

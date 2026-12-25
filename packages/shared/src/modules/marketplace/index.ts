@@ -16,7 +16,6 @@ export { buildApprovalTransactions, checkMarketplaceApprovals } from "./approval
 export {
   getMarketplaceAddresses,
   getMarketplaceClient,
-  getOrderNonces,
   isMarketplaceSupported,
   resetMarketplaceClients,
 } from "./client";

@@ -52,7 +52,7 @@ interface DomainGuidance {
 }
 
 /** Domain-specific guidance for wizard fields — placeholders and help text adapt to the selected domain */
-export const DOMAIN_GUIDANCE: Record<Domain, DomainGuidance> = {
+const DOMAIN_GUIDANCE: Record<Domain, DomainGuidance> = {
   [Domain.SOLAR]: {
     titlePlaceholder: "e.g., Kigali Community Solar: Phase 2 Deployment",
     locationPlaceholder: "e.g., Kigali, Rwanda (Sector 5 hub network)",

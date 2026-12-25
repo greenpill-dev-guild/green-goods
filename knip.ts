@@ -81,6 +81,8 @@ const config: KnipConfig = {
         "src/__mocks__/browser/index.ts",
         ".storybook/main.ts",
         ".storybook/preview.ts",
+        // The browser loads these two; the fixture's Vite plugin copies them into alpha builds.
+        "fixtures/grove-c0b/{fixture,offline}.js",
       ],
     },
     "packages/client": {

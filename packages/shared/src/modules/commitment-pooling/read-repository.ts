@@ -65,7 +65,3 @@ export function createCommitmentPoolingReadRepository(reader: GraphQLReader) {
     ) => getPoolMemberHistory(chainId, poolId, account, reader),
   };
 }
-
-export type CommitmentPoolingReadRepository = ReturnType<
-  typeof createCommitmentPoolingReadRepository
->;

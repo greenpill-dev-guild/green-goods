@@ -20,7 +20,7 @@ export interface RateLimitConfig {
   message?: string;
 }
 
-export interface RateLimitResult {
+interface RateLimitResult {
   /** Whether the request is allowed */
   allowed: boolean;
   /** Number of remaining requests in the window */

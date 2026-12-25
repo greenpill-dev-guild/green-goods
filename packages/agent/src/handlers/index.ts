@@ -454,18 +454,4 @@ async function applySessionUpdates(
   }
 }
 
-export { handleApprove } from "./approve";
 export { createGroupCaptureHandler } from "./group-capture";
-export type { GroupCaptureHandler } from "./group-capture";
-export { handleHelp } from "./help";
-export { handleJoin } from "./join";
-export { handlePending } from "./pending";
-export { handleReject } from "./reject";
-export { handleStart } from "./start";
-export { handleStatus } from "./status";
-export {
-  handleCancelSubmission,
-  handleConfirmSubmission,
-  handleTextSubmission,
-  handleVoiceSubmission,
-} from "./submit";

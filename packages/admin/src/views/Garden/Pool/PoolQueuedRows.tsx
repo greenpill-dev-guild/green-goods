@@ -58,7 +58,12 @@ export function PoolQueuedRows({ console: pool, rows, now }: PoolQueuedRowsProps
   return (
     <ul className="@container flex flex-col gap-(--gg-list-gap)" data-testid="pool-queued">
       {rows.map((row) => {
-        const phase = pool.queuedPhase(row.jobId);
+        const sendPhase = pool.queuedPhase(row.jobId);
+        // A check that could not run says nothing about the send on record, which may still land.
+        const phase =
+          row.hasRecordedSend && sendPhase.status === "failed"
+            ? ({ status: "idle" } as const)
+            : sendPhase;
         const pill = queuedCreationPill(row, phase.status, formatMessage);
         const expired =
           !row.hasRecordedSend &&
@@ -99,16 +104,19 @@ export function PoolQueuedRows({ console: pool, rows, now }: PoolQueuedRowsProps
             ? { text: said, tone: "error" as const }
             : said;
         const units = note ? null : `${row.targetUnits} ${row.unitLabel}`.trim() || null;
-        const sendLabel = row.failed
-          ? formatMessage({
-              id: "hub.garden.pool.queued.retry",
-              defaultMessage: "Try Again",
-            })
-          : formatMessage({
-              id: "hub.garden.pool.queued.sendNow",
-              defaultMessage: "Send Now",
-            });
-        const SendGlyph = row.failed ? RiRefreshLine : RiSendPlaneLine;
+        // One that may already have gone is looked for on chain, never sent again.
+        const sendLabel = row.hasRecordedSend
+          ? formatMessage({ id: "app.commitment.queue.checkAgain" })
+          : row.failed
+            ? formatMessage({
+                id: "hub.garden.pool.queued.retry",
+                defaultMessage: "Try Again",
+              })
+            : formatMessage({
+                id: "hub.garden.pool.queued.sendNow",
+                defaultMessage: "Send Now",
+              });
+        const SendGlyph = row.hasRecordedSend || row.failed ? RiRefreshLine : RiSendPlaneLine;
         return (
           <li key={row.jobId}>
             <CommitmentRow

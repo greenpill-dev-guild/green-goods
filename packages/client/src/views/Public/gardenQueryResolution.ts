@@ -3,7 +3,7 @@ import {
   publicGardenHelpers,
 } from "@green-goods/shared/hooks/public/usePublicGardens";
 
-export type ResolutionStatus = "absent" | "match" | "stale" | "ambiguous";
+type ResolutionStatus = "absent" | "match" | "stale" | "ambiguous";
 
 export interface ResolvedGarden {
   status: ResolutionStatus;

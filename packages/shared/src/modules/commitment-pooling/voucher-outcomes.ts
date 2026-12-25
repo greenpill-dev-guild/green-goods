@@ -28,7 +28,7 @@ import type {
 import type { CommitmentReadModel } from "./types-core";
 
 /** How a reward's issuer reads in copy; null when the directory doesn't name it. */
-export type VoucherIssuerName = Pick<VoucherIssuer, "name" | "gender">;
+type VoucherIssuerName = Pick<VoucherIssuer, "name" | "gender">;
 
 /** A gardener issuer's token in the shared pool, or unread while the pool's listing isn't read. */
 type IssuerPoolAdmission =

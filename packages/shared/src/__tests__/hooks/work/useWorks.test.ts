@@ -41,7 +41,6 @@ vi.mock("../../../config/default-chain", () => ({
 vi.mock("../../../modules/data/eas", () => ({
   WORK_LIST_PAGE_SIZE: 50,
   getWorkListPage: (...args: unknown[]) => mockGetWorkListPage(...args),
-  getWorkApprovalsForWorks: (...args: unknown[]) => mockGetWorkApprovalsForWorks(...args),
   readWorkApprovalsForWorks: async (...args: unknown[]) => {
     try {
       return { approvals: await mockGetWorkApprovalsForWorks(...args), failedWorkUIDs: [] };

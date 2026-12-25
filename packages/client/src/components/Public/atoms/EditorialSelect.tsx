@@ -6,7 +6,7 @@ export interface EditorialSelectOption {
   label: string;
 }
 
-export interface EditorialSelectProps {
+interface EditorialSelectProps {
   value: string;
   onValueChange: (value: string) => void;
   options: readonly EditorialSelectOption[];

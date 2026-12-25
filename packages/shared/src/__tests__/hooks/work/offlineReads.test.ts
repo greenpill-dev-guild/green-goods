@@ -32,7 +32,6 @@ vi.mock("../../../modules/data/eas", () => ({
   WORK_LIST_PAGE_SIZE: 50,
   getWorkListPage: seams.list,
   getWorksByGardener: seams.mine,
-  getWorkApprovalsForWorks: seams.approvals,
   readWorkApprovalsForWorks: async (...args: unknown[]) => {
     try {
       return { approvals: await seams.approvals(...args), failedWorkUIDs: [] };
