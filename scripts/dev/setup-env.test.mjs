@@ -30,6 +30,12 @@ function nodeOnPath(t, version) {
   return directory;
 }
 
+/** An executable shell script at `file`, with its folder. */
+function writeStub(file, body) {
+  mkdirSync(path.dirname(file), { recursive: true });
+  writeFileSync(file, `#!/bin/sh\n${body}\n`, { mode: 0o755 });
+}
+
 // This test concerns tool detection, not the developer's environment. Execute the unchanged
 // doctor in a fixture whose missing .env cannot expose or depend on real credentials.
 function doctorWorkspace(t) {
@@ -157,4 +163,51 @@ test("the doctor passes the prod indexer check only when the launcher would star
   }
 
   assert.equal(indexerCheck(hosted).level, "pass");
+});
+
+// Git's own variables would point a fixture's `git` at this repository when a hook runs the tests.
+const hookFreeEnvironment = Object.fromEntries(Object.entries(process.env).filter(([name]) => !name.startsWith("GIT_")));
+
+test("installing dependencies replaces only husky's own hook path", (t) => {
+  const { prepare } = JSON.parse(readFileSync(path.join(projectRoot, "package.json"), "utf8")).scripts;
+  const root = mkdtempSync(path.join(os.tmpdir(), "gg-prepare-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  writeStub(path.join(root, "bin/husky"), "git config core.hooksPath .husky/_; echo installed");
+  const env = { ...hookFreeEnvironment, PATH: `${path.join(root, "bin")}:${process.env.PATH}` };
+  const git = (...args) => spawnSync("git", args, { cwd: root, encoding: "utf8", env }).stdout.trim();
+  git("init", "-q");
+
+  // A fresh clone, then the same clone or another worktree of it, where husky still has to write its files.
+  for (const before of ["", ".husky/_"]) {
+    const { status, stdout } = spawnSync("sh", ["-c", prepare], { cwd: root, encoding: "utf8", env });
+    assert.deepEqual([status, stdout.trim()], [0, "installed"], `hook path "${before}"`);
+    assert.equal(git("config", "core.hooksPath"), ".husky/_");
+  }
+
+  git("config", "core.hooksPath", "/machine/hooks");
+  const { status, stdout } = spawnSync("sh", ["-c", prepare], { cwd: root, encoding: "utf8", env });
+  assert.deepEqual([status, stdout], [0, ""]);
+  assert.equal(git("config", "core.hooksPath"), "/machine/hooks");
+});
+
+test("Codex installs in the dev machine when there is one, after Git's own writes", (t) => {
+  const environment = readFileSync(path.join(projectRoot, ".codex/environments/environment.toml"), "utf8");
+  const setup = environment.match(/\[setup\]\nscript = '''\n([\s\S]*?)'''/)[1];
+  const home = mkdtempSync(path.join(os.tmpdir(), "gg-codex-setup-"));
+  t.after(() => rmSync(home, { recursive: true, force: true }));
+  writeStub(path.join(home, "git/git"), 'case "$*" in "submodule status"*) echo "-abc packages/lib" ;; *) echo "git $*" ;; esac');
+  const run = () => {
+    const env = { HOME: home, PATH: `${path.join(home, "git")}:/usr/bin:/bin` };
+    const { status, stdout, stderr } = spawnSync("bash", ["-c", setup], { cwd: home, encoding: "utf8", env });
+    assert.equal(status, 0, stderr);
+    return stdout.trim().split("\n");
+  };
+  const submodules = "git submodule update --init --recursive";
+
+  writeStub(path.join(home, ".local/share/mise/shims/npm"), 'echo "host npm $*"');
+  writeStub(path.join(home, ".bun/bin/bun"), "echo host bun");
+  assert.deepEqual(run(), [submodules, "host npm run setup -- --profile isolated"]);
+
+  writeStub(path.join(home, ".local/share/dev-machine/bin/npm"), 'echo "machine npm $*"');
+  assert.deepEqual(run(), [submodules, "machine npm run setup -- --profile isolated"]);
 });

@@ -34,7 +34,7 @@
     "contracts": "node packages/contracts/script/cli.mjs",
     "browser": "node scripts/dev/browser.js",
     "qa": "node scripts/agents/qa.mjs",
-    "prepare": "husky",
+    "prepare": "p=$(git config core.hooksPath); [ -n \"$p\" ] && [ \"$p\" != .husky/_ ] || husky",
     "postinstall": "node scripts/postinstall/fix-multiformats.js"
   },
   "overrides": {
