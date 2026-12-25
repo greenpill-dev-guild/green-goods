@@ -117,6 +117,7 @@ function limitationFor(core: ReportingCore, detected: DetectedType): Limitation 
 /** Prepares bounded Office/PDF content while keeping spreadsheet values anchored to native cells. */
 async function sourceFor(
   deps: MediaDeps,
+  participantId: string,
   detected: DetectedType,
   bytes: Uint8Array,
   warnings: string[]
@@ -131,7 +132,7 @@ async function sourceFor(
     if (excluded.hiddenSheets.length || excluded.hiddenRows || excluded.hiddenColumns)
       warnings.push("hidden_content_excluded");
     warnings.push(...read.table.warnings);
-    if (detected.kind === "xlsx" && deps.openai && modelProcessingOn(deps.core)) {
+    if (detected.kind === "xlsx" && deps.openai && modelProcessingOn(deps.core, participantId)) {
       // PDF charts can reveal values from hidden cells even when those cells are not printed.
       // Keep native visible-cell reading whenever hidden content exists or documents are paused.
       if (
@@ -326,7 +327,7 @@ async function processOpenAsset(deps: MediaDeps, job: ClaimedJob): Promise<JobOu
           source = { kind: "transcript", text: heard.text };
         }
       } else {
-        const prepared = await sourceFor(deps, detected, bytes, warnings);
+        const prepared = await sourceFor(deps, asset.participant_id, detected, bytes, warnings);
         if (typeof prepared === "string") limitation = prepared;
         else source = prepared;
         inTransaction(core.db, () =>
@@ -344,7 +345,7 @@ async function processOpenAsset(deps: MediaDeps, job: ClaimedJob): Promise<JobOu
     }
   }
 
-  const modelOn = Boolean(deps.openai) && modelProcessingOn(core);
+  const modelOn = Boolean(deps.openai) && modelProcessingOn(core, asset.participant_id);
   let extraction: MediaExtraction | null = null;
   if (!limitation && source && modelOn && deps.openai) {
     const draft = safeDraft(core, asset.draft_id);
@@ -359,7 +360,7 @@ async function processOpenAsset(deps: MediaDeps, job: ClaimedJob): Promise<JobOu
           inputs,
         },
         AbortSignal.timeout(45_000),
-        modelMeter(core)
+        modelMeter(core, asset.participant_id)
       );
     } catch {
       // A transcript is used in full even when no details could be proposed from it.

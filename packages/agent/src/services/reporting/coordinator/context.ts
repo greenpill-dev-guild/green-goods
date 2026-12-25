@@ -51,7 +51,10 @@ export interface TurnContext {
   review: ReviewRecord | null;
   account: AccountBinding | null;
   intakeEnabled: boolean;
-  /** The model may read this turn: its operator switch is on and today's spend is under the cap. */
+  /**
+   * The model may read this turn: its operator switch is on, and today's spend is under the cap
+   * and the person's share of it.
+   */
   modelEnabled: boolean;
   /**
    * The operator's model switch alone, which the consent notice follows: a consent given on a day
@@ -218,7 +221,7 @@ export function loadTurnContext(
     review: binding ? openReviewFor(core, binding.participantId, event.conversation_id) : null,
     account: binding ? activeAccount(core, binding.participantId, core.settings.chainId) : null,
     intakeEnabled: readControl(core, "intake").enabled,
-    modelEnabled: modelProcessingOn(core),
+    modelEnabled: modelProcessingOn(core, binding?.participantId ?? null),
     modelSwitchOn: readControl(core, "model_processing").enabled,
     noticeSent:
       Boolean(notice?.notice_sent_at) &&

@@ -664,6 +664,32 @@ describe("Telegram reporting on the existing bot", () => {
     });
   });
 
+  it("acknowledges updates over a person's limit, and leaves a shed press its buttons", async () => {
+    openTelegramChannel();
+    const telegraf = bot();
+    await telegraf.handleUpdate(direct({ text: "Today I planted twelve baobab seedlings" }));
+    await drainThroughTelegram();
+    // The notice's message is held for consent, so ten more can wait. None of these may reject:
+    // Telegram would deliver a refused update again.
+    for (let sent = 0; sent < 11; sent += 1)
+      await telegraf.handleUpdate(direct({ text: `Weeded bed ${sent}` }));
+    const before = api.calls.length;
+    await telegraf.handleUpdate(press("I agree"));
+    expect(api.calls.slice(before).map((call) => call.method)).toEqual(["answerCallbackQuery"]);
+    expect(
+      harness.core.db.query("SELECT count(*) AS n FROM inbox_events WHERE state = 'dead'").get()
+    ).toEqual({ n: 2 });
+    await drainThroughTelegram();
+    expect(sentTexts().filter((text) => text.startsWith("I've saved what you sent."))).toHaveLength(
+      1
+    );
+    expect(legacy.direct).not.toHaveBeenCalled();
+
+    // Pressed again once the waiting messages were read, it is taken.
+    await telegraf.handleUpdate(press("I agree"));
+    expect(api.calls.at(-1)?.method).toBe("editMessageReplyMarkup");
+  });
+
   it("does not acknowledge an update it could not store", async () => {
     openTelegramChannel();
     const failing = {

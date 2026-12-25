@@ -15,7 +15,7 @@ import type { JobOutcome } from "./worker";
  * uncertain attempt can still be reconciled, and it never promises to remove public copies.
  *
  * Scopes: `draft` after publication, cancellation or expiry; `participant` for DELETE. The sweep
- * expires 24-hour pre-consent intake and drafts inactive for seven days of participant time.
+ * expires 24-hour pre-consent intake, messages shed over a limit, and drafts inactive for seven days of participant time.
  */
 export interface RetentionDeps {
   core: ReportingCore;
@@ -175,7 +175,8 @@ export async function sweepRetention(deps: RetentionDeps, _job: ClaimedJob): Pro
     core.db
       .query(
         `UPDATE inbox_events SET payload_ciphertext = NULL, state = 'expired'
-         WHERE state = 'quarantined' AND expires_at IS NOT NULL AND expires_at <= $now`
+         WHERE (state = 'quarantined' OR (state = 'dead' AND shed_reason IS NOT NULL))
+           AND expires_at IS NOT NULL AND expires_at <= $now`
       )
       .run({ now });
     core.db

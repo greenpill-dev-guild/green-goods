@@ -2,6 +2,7 @@ import { createLogger } from "../logger";
 import { readControl } from "./controls";
 import { inTransaction } from "./database";
 import { InterpretationUnavailableError } from "./interpretation";
+import { PERSON_SHARE_OF_DAILY_MODEL_CAP } from "./limits";
 import type { ReportingCore } from "./runtime";
 
 const log = createLogger("reporting");
@@ -12,7 +13,8 @@ const log = createLogger("reporting");
  * states its bill, that replaces the reservation; an error reply bills nothing. A request whose
  * process dies before it settles stays recorded as unanswered and keeps its reservation, so a crash
  * loop cannot spend past the cap unseen. Rows carry no message content and no participant,
- * conversation or account identifier.
+ * conversation or account identifier, only a keyed hash of the day and the person, so one
+ * person's calls add up within a day and cannot be followed from one day to the next.
  *
  * Once a UTC day's recorded cost reaches the cap, model processing stops as if its operator switch
  * were off: chat turns ask plain questions, files are kept unread and voice notes are declined,
@@ -22,6 +24,10 @@ const log = createLogger("reporting");
  * cannot all pass a check made before either was recorded. The request that carries the day
  * across the cap is still sent, so a day can close at most one reservation over it: about $0.42,
  * for a request carrying a file.
+ *
+ * One person may use a quarter of the cap (`PERSON_SHARE_OF_DAILY_MODEL_CAP`), held to in the same
+ * transaction by the same rule: the request that reaches it is still sent, then model processing is off
+ * for them until 00:00 UTC and goes on for everyone else.
  */
 export type ModelPurpose = "routing" | "extraction" | "media" | "transcription";
 
@@ -51,8 +57,9 @@ export type ModelSettlement =
 /**
  * Records a request before it is sent and returns how to settle it. Adapters call it once per
  * request and settle once, with what the reply said. Once the day's recorded cost has reached the
- * cap it records nothing and throws InterpretationUnavailableError("disabled"), the error adapters
- * already report, so the request is never sent.
+ * cap, or the person's has reached their share, it records nothing and throws
+ * InterpretationUnavailableError("disabled"), the error adapters already report, so the request is
+ * never sent.
  */
 export type ModelMeter = (request: ModelRequest) => (settlement: ModelSettlement) => void;
 
@@ -67,6 +74,7 @@ export function tokenCeiling(text: string): number {
 
 /** Two US dollars per UTC day (Afo, 2026-10-16). */
 const DAILY_CAP_MICRO_USD = 2_000_000;
+const PERSON_CAP_MICRO_USD = DAILY_CAP_MICRO_USD * PERSON_SHARE_OF_DAILY_MODEL_CAP;
 
 /** Whole micro-USD, so a cost is one exact division: $0.40 per million tokens is 400_000. */
 interface Price {
@@ -156,6 +164,23 @@ function spentOn(core: ReportingCore, day: string): number {
   return row.spent;
 }
 
+/** Names a person in one day's rows. Rotating the lookup key restarts that day's shares. */
+function personKey(core: ReportingCore, day: string, participantId: string): string {
+  const { currentLookupVersion } = core.keyring;
+  return core.keyring.lookup(currentLookupVersion, "model-spend", `${day}\u0000${participantId}`);
+}
+
+function shareSpent(core: ReportingCore, day: string, person: string | null): boolean {
+  if (person === null) return false;
+  const row = core.db
+    .query(
+      `SELECT COALESCE(SUM(cost_micro_usd), 0) AS spent FROM model_calls
+       WHERE day = $day AND person_key = $person`
+    )
+    .get({ day, person }) as { spent: number };
+  return row.spent >= PERSON_CAP_MICRO_USD;
+}
+
 /**
  * Runs one ledger write and logs the moment it carries the day across the cap. The write sees the
  * day's recorded cost as read in its own transaction, so no other write can change it first.
@@ -174,21 +199,27 @@ function writeAndWatch(core: ReportingCore, day: string, write: (spent: number) 
   });
 }
 
-/** A meter that writes each request to this reporting database before it is sent. */
-export function modelMeter(core: ReportingCore): ModelMeter {
+/**
+ * A meter that writes each request to this reporting database before it is sent, against the share
+ * of the person it is made for; null only when it is made for nobody in particular.
+ */
+export function modelMeter(core: ReportingCore, participantId: string | null): ModelMeter {
   return (request) => {
     const id = core.ids.id();
     const now = core.clock.now();
     const day = utcDay(now);
+    const person = participantId === null ? null : personKey(core, day, participantId);
     const reserved = costMicroUsd(request.model, request.reserve);
     writeAndWatch(core, day, (spent) => {
-      // Model processing is off for the rest of the day: refused before anything is recorded.
-      if (spent >= DAILY_CAP_MICRO_USD) throw new InterpretationUnavailableError("disabled");
+      // Model processing is off for the rest of the day, for everyone or for this person: refused
+      // before anything is recorded.
+      if (spent >= DAILY_CAP_MICRO_USD || shareSpent(core, day, person))
+        throw new InterpretationUnavailableError("disabled");
       core.db
         .query(
           `INSERT INTO model_calls
-             (id, day, provider, model, purpose, outcome, input_tokens, output_tokens, cost_micro_usd, created_at)
-           VALUES ($id, $day, $provider, $model, $purpose, 'unanswered', NULL, NULL, $cost, $now)`
+             (id, day, provider, model, purpose, outcome, input_tokens, output_tokens, cost_micro_usd, person_key, created_at)
+           VALUES ($id, $day, $provider, $model, $purpose, 'unanswered', NULL, NULL, $cost, $person, $now)`
         )
         .run({
           id,
@@ -197,6 +228,7 @@ export function modelMeter(core: ReportingCore): ModelMeter {
           model: request.model,
           purpose: request.purpose,
           cost: reserved,
+          person,
           now,
         });
     });
@@ -255,10 +287,15 @@ export function modelSpend(core: ReportingCore): ModelSpend {
   };
 }
 
-/** Model processing runs while its operator switch is on and today's spend is under the cap. */
-export function modelProcessingOn(core: ReportingCore): boolean {
+/**
+ * Model processing runs for a person while its operator switch is on, today's spend is under the
+ * cap and theirs is under their share; null asks about the switch and the cap alone.
+ */
+export function modelProcessingOn(core: ReportingCore, participantId: string | null): boolean {
+  const day = utcDay(core.clock.now());
   return (
     readControl(core, "model_processing").enabled &&
-    spentOn(core, utcDay(core.clock.now())) < DAILY_CAP_MICRO_USD
+    spentOn(core, day) < DAILY_CAP_MICRO_USD &&
+    !shareSpent(core, day, participantId === null ? null : personKey(core, day, participantId))
   );
 }
