@@ -4,9 +4,8 @@
  * the row and the footer never read the same send two ways.
  */
 
+import type { FormatMessage } from "@/components/formatMessage";
 import type { FlowSendPhase, FlowSendStatus } from "@/components/Layout/FlowSendFooter";
-
-type FormatMessage = (descriptor: { id: string; defaultMessage: string }) => string;
 
 export function campaignCreateStatus(input: {
   phase: FlowSendPhase;

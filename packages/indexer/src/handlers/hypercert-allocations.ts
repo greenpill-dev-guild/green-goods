@@ -15,11 +15,7 @@ import {
   poolingEntityId,
   sortedUnique,
 } from "./commitment-pool-projections";
-
-type EntityStore<T extends { readonly id: string }> = {
-  get(id: string): Promise<T | undefined>;
-  set(entity: T): void;
-};
+import type { EntityStore } from "./types";
 
 export type HypercertAllocationContext = {
   Commitment: EntityStore<Commitment>;

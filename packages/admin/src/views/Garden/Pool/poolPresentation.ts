@@ -1,3 +1,4 @@
+import type { FormatMessage } from "@/components/formatMessage";
 import type { CommitmentRowPending } from "@green-goods/shared/components/Cards/CommitmentRow/CommitmentRow";
 import type { PendingCommitmentCreation } from "@green-goods/shared/hooks/commitment-pooling/useCommitmentQueueState";
 import type {
@@ -12,11 +13,6 @@ import type {
   CommitmentReadModel,
 } from "@green-goods/shared/modules/commitment-pooling/types-core";
 import { SEND_STAGE_WORDS } from "@green-goods/shared/modules/transactions/send-stage";
-
-type FormatMessage = (
-  descriptor: { id: string; defaultMessage: string },
-  values?: Record<string, string | number>
-) => string;
 
 export type ChipVariant = "success" | "warning" | "error" | "info" | "neutral";
 

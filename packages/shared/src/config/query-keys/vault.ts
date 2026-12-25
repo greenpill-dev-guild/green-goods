@@ -16,10 +16,10 @@ export const vaultsKeys = {
   events: (gardenAddress: string, chainId: number, limit?: number) =>
     ["greengoods", "vaults", "events", gardenAddress, chainId, limit] as const,
   preview: (
-    vaultAddress: string,
+    vaultAddress: Address,
     amount?: bigint,
     shares?: bigint,
-    userAddress?: string,
+    userAddress?: Address,
     chainId?: number
   ) =>
     [
@@ -35,13 +35,13 @@ export const vaultsKeys = {
   allDeposits: (chainId: number) => ["greengoods", "vaults", "allDeposits", chainId] as const,
   campaignStats: (vaultAddress: Address, chainId: number) =>
     ["greengoods", "vaults", "campaignStats", vaultAddress, chainId] as const,
-  projectSupportMetric: (vaultAddress: string, chainId: number) =>
+  projectSupportMetric: (vaultAddress: Address, chainId: number) =>
     ["greengoods", "vaults", "projectSupportMetric", vaultAddress, chainId] as const,
   /** Live gross/donation-funding APY of a campaign vault's external yield source. */
-  vaultStrategyApy: (vaultAddress: string, chainId: number) =>
+  vaultStrategyApy: (vaultAddress: Address, chainId: number) =>
     ["greengoods", "vaults", "vaultStrategyApy", vaultAddress, chainId] as const,
   /** Harvestable generated yield for an Octant campaign vault with a verified strategy. */
-  octantHarvestableYield: (vaultAddress: string, chainId: number, strategyAddress?: string) =>
+  octantHarvestableYield: (vaultAddress: Address, chainId: number, strategyAddress?: Address) =>
     [
       "greengoods",
       "vaults",
@@ -79,7 +79,7 @@ export const yieldKeys = {
   all: ["greengoods", "yield"] as const,
   publicVaultCatalog: (
     chainId: number,
-    vaults: readonly { vaultAddress: string; asset: string }[]
+    vaults: readonly { vaultAddress: Address; asset: string }[]
   ) =>
     [
       "greengoods",
@@ -98,7 +98,7 @@ export const yieldKeys = {
     ["greengoods", "yield", "allocations", gardenAddress, chainId, limit] as const,
   byAsset: (assetAddress: string, chainId: number) =>
     ["greengoods", "yield", "byAsset", assetAddress, chainId] as const,
-  splitConfig: (gardenAddress: string, chainId: number) =>
+  splitConfig: (gardenAddress: Address, chainId: number) =>
     ["greengoods", "yield", "splitConfig", gardenAddress, chainId] as const,
   wiring: (gardenAddress: string, chainId: number) =>
     ["greengoods", "yield", "wiring", gardenAddress, chainId] as const,

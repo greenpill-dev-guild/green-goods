@@ -1,3 +1,4 @@
+import type { FormatMessage } from "@/components/formatMessage";
 import { parseUsdcRewardAmount } from "@green-goods/shared/commitment-pooling";
 import { getChainName } from "@green-goods/shared/config/chains";
 import type { Address } from "@green-goods/shared/types/domain";
@@ -20,11 +21,6 @@ import {
   usdCentsText,
   usdCentsToGoodDollarWei,
 } from "@green-goods/shared/modules/wallet/good-dollar-price";
-
-type FormatMessage = (
-  descriptor: { id: string; defaultMessage: string },
-  values?: Record<string, string | number>
-) => string;
 
 const SECONDS_PER_DAY = 86_400;
 

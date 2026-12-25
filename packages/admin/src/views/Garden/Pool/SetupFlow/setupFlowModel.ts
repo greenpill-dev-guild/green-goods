@@ -1,11 +1,7 @@
 /** Step model, date helpers, and stepper copy for the W11 pool setup flow. */
 
+import type { FormatMessage } from "@/components/formatMessage";
 import { POOL_PURPOSE_MAX_LENGTH } from "@green-goods/shared/modules/commitment-pooling/pool-charter";
-
-type FormatMessage = (
-  descriptor: { id: string; defaultMessage: string },
-  values?: Record<string, string | number>
-) => string;
 
 export type PoolSetupIntent = "first-run" | "season" | "campaign" | "open-season" | "open-campaign";
 

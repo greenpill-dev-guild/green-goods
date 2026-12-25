@@ -4,17 +4,13 @@
  * row, the footer's note and its buttons never read the same pass two ways.
  */
 
+import type { FormatMessage } from "@/components/formatMessage";
 import type {
   CreationSendMode,
   SeedCopyProgress,
 } from "@green-goods/shared/hooks/admin-ui/pool/useSeedTray";
 import type { FlowStatusTone } from "@/components/Layout/FlowStatusRow";
 import { creationPass } from "./creationPass";
-
-type FormatMessage = (
-  descriptor: { id: string; defaultMessage: string },
-  values?: Record<string, string | number>
-) => string;
 
 type SeedPhase =
   | "ready"

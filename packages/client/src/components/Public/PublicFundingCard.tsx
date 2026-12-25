@@ -539,7 +539,7 @@ interface IdleBodyProps {
   selected: FundingOption | undefined;
   selectedAddress: string;
   onSelectAddress: (next: string) => void;
-  primaryAddress: string | undefined;
+  primaryAddress: Address | undefined;
   tokenAmountWei: bigint;
   usdCents: bigint;
   conversionUnavailable: boolean;

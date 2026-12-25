@@ -1,3 +1,4 @@
+import type { Address } from "@green-goods/shared/types/domain";
 import { Button } from "@green-goods/shared/components/Button";
 import { DialogShell } from "@green-goods/shared/components/Dialog/DialogShell";
 import { PwaSheet } from "@green-goods/shared/components/Dialog/PwaSheet";
@@ -96,7 +97,7 @@ export function getTxExplorerUrl(
 
 export function getAddressExplorerUrl(
   explorerLink: string | undefined,
-  address: string | null | undefined
+  address: Address | null | undefined
 ): string | null {
   if (!address) return null;
   try {

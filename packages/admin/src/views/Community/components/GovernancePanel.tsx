@@ -1,3 +1,4 @@
+import type { Address } from "@green-goods/shared/types/domain";
 import { Button } from "@green-goods/shared/components/Button";
 import { ConvictionMeter } from "@green-goods/shared/components/Conviction/ConvictionMeter";
 import {
@@ -248,7 +249,7 @@ export function GovernancePanel({ pools, gardenId }: GovernancePanelProps) {
   );
 }
 
-function formatShortAddress(address: string): string {
+function formatShortAddress(address: Address): string {
   if (address.length <= 12) return address;
   return `${address.slice(0, 6)}...${address.slice(-4)}`;
 }

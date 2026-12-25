@@ -1,13 +1,9 @@
+import type { FormatMessage } from "@/components/formatMessage";
 import type { GardenSettingsChange } from "@green-goods/shared/hooks/garden/useUpdateGarden";
 import { SEND_STAGE_WORDS } from "@green-goods/shared/modules/transactions/send-stage";
 import type { TxProgressRow, TxProgressTone } from "@/components/TxProgressList";
 import type { TxStepMarkerState } from "@/components/TxStepMarker";
 import { DOMAIN_OPTIONS, type GardenSettingsField } from "./gardenSettingsDraft";
-
-type FormatMessage = (
-  descriptor: { id: string; defaultMessage?: string },
-  values?: Record<string, string | number>
-) => string;
 
 /**
  * Where one field's write stands during a save. `proposed` is a write a Safe

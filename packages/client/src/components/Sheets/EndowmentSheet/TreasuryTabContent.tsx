@@ -36,7 +36,7 @@ export interface TreasuryTabContentProps {
   depositsError?: boolean;
   refetchDeposits?: () => void;
   gardenAddress: Address;
-  primaryAddress: string | null;
+  primaryAddress: Address | null;
   selectedAsset: string;
   onSelectAsset: (asset: string) => void;
   amountInput: string;

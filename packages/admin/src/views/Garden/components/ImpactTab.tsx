@@ -28,7 +28,7 @@ import {
 } from "./impactPresentation";
 
 export interface ImpactTabProps {
-  garden: { id: string; chainId: number; tokenAddress?: string | null };
+  garden: { id: string; chainId: number; tokenAddress?: Address | null };
   gardenId: string;
   canManage: boolean;
   canReview: boolean;

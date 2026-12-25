@@ -1,6 +1,5 @@
 import {
   indexer,
-  type Enum,
   type Garden,
   type GardenVault,
   type Hypercert,
@@ -10,8 +9,8 @@ import type { Address } from "viem";
 
 import { normalizeAddress } from "./addresses";
 import { getGardenVaultId, getKarmaProjectAccessId } from "./ids";
+import type { HypercertStatus } from "./types";
 
-type HypercertStatus = Enum<"HypercertStatus">;
 export type EventContext = Parameters<Parameters<typeof indexer.onEvent>[1]>[0]["context"];
 
 export function createDefaultKarmaProjectAccess(

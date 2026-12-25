@@ -8,6 +8,7 @@ import {
 } from "../../../utils/blockchain/vaults";
 import {
   ADD_MEMBER_ROUTE_ITEM,
+  type AdminCommunityMode,
   type AdminCommunityRouteContext,
   adminRoutes,
   FUND_JAR_ROUTE_ITEM,
@@ -111,7 +112,7 @@ export function selectAllocationSplits(
   };
 }
 
-export type CommunityWorkspaceMode = "members" | "coordination" | "endowment" | "payouts";
+export type CommunityWorkspaceMode = AdminCommunityMode;
 
 export function resolveCommunityMode(pathname: string): CommunityWorkspaceMode {
   if (pathname.startsWith("/community/members")) return "members";

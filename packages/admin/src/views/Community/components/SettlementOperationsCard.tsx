@@ -1,3 +1,4 @@
+import type { Address } from "@green-goods/shared/types/domain";
 import { Alert } from "@green-goods/shared/components/Alert";
 import { Button } from "@green-goods/shared/components/Button";
 import { FactList, FactRow } from "@green-goods/shared/components/Cards/FactRow";
@@ -21,7 +22,7 @@ function EnabledSettlementOperationsPanel({ chainId }: { chainId: number }) {
   return <SettlementOperationsCard operations={operations} />;
 }
 
-function shortAddress(address: string): string {
+function shortAddress(address: Address): string {
   return `${address.slice(0, 6)}…${address.slice(-4)}`;
 }
 
