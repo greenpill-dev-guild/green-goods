@@ -120,6 +120,7 @@ export async function encodeWorkData(
   const { gardenAddress, authMode, attemptId } = options;
   const uploadTracking = { gardenAddress, authMode, attemptId };
   const checkpoint = options.checkpoint ?? { submittedAt: new Date().toISOString(), files: {} };
+  checkpoint.expectedFiles = data.media.length + (data.audioNotes?.length ?? 0);
   let checkpointWrite: Promise<void> = Promise.resolve();
   const persistCheckpoint = () => {
     checkpointWrite = checkpointWrite

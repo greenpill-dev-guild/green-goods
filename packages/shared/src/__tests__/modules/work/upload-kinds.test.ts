@@ -7,6 +7,7 @@ import {
   writeSendCheckpoint,
 } from "../../../modules/job-queue/queue-policy";
 import {
+  mergeUploadProgress,
   UPLOAD_KINDS,
   type UploadKindContext,
   uploadKindOf,
@@ -175,6 +176,20 @@ describe("what each kind of queued job brings to Upload all", () => {
     // Only uploads are taken from the encoder's copy.
     expect(saved).not.toHaveProperty("broadcastPending");
     expect(Object.keys(queued.payload.uploadCheckpoint?.files ?? {})).toEqual(["photo", "video"]);
+  });
+
+  it("saves how many files the upload expects, and keeps a stored count a run does not carry", () => {
+    // Stored before the count was recorded: it reads as it is and gains the count.
+    const stored = workJob().payload.uploadCheckpoint;
+    expect(mergeUploadProgress(stored, { submittedAt: "later", files: {} })).toEqual(stored);
+
+    const counted = mergeUploadProgress(stored, {
+      submittedAt: "later",
+      files: {},
+      expectedFiles: 3,
+    });
+    expect(counted).toEqual({ ...stored, expectedFiles: 3 });
+    expect(mergeUploadProgress(counted, { submittedAt: "later", files: {} })).toEqual(counted);
   });
 
   it("turns a decision into a decision attestation", async () => {

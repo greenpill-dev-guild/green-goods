@@ -151,6 +151,38 @@ describe("durable upload checkpoints", () => {
     expect(mocks.file).not.toHaveBeenCalled();
     expect(mocks.json).not.toHaveBeenCalled();
   });
+  it("records how many files to expect, audio included, before the first one uploads", async () => {
+    const saved: WorkUploadCheckpoint[] = [];
+    mocks.file.mockImplementation(async (file: File) => ({ cid: `cid-${file.name}` }));
+    const audio = new File(["note"], "note.webm", { type: "audio/webm" });
+    await encodeWorkData(draft([image("one"), image("two")], [audio]), 11155111, {
+      onCheckpoint: async (value) => {
+        saved.push(value);
+      },
+    });
+    expect(saved[0]).toMatchObject({ expectedFiles: 3, files: {} });
+    expect(saved.at(-1)?.expectedFiles).toBe(3);
+    expect(Object.keys(saved.at(-1)!.files)).toHaveLength(3);
+  });
+  it("resumes a checkpoint stored without the expected count, and records it", async () => {
+    let saved: WorkUploadCheckpoint | undefined;
+    const save = async (value: WorkUploadCheckpoint) => {
+      saved = value;
+    };
+    mocks.file.mockResolvedValue({ cid: "photo" });
+    await encodeWorkData(draft([image("photo")]), 11155111, { onCheckpoint: save });
+    const { expectedFiles: _expected, ...stored } = saved!;
+    mocks.file.mockClear();
+    mocks.json.mockClear();
+
+    await encodeWorkData(draft([image("photo")]), 11155111, {
+      checkpoint: stored,
+      onCheckpoint: save,
+    });
+    expect(mocks.file).not.toHaveBeenCalled();
+    expect(mocks.json).not.toHaveBeenCalled();
+    expect(saved).toEqual({ ...stored, expectedFiles: 1 });
+  });
   it("never uploads a HEIC photo that has not converted, and waits instead of failing", async () => {
     const heic = new File(["heic"], "garden.heic", { type: "image/heic" });
     const attempt = encodeWorkData(draft([image("photo"), heic]), 11155111, {});
