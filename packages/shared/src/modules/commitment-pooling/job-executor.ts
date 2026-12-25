@@ -14,6 +14,7 @@ import {
   type CommitmentJobExecutionDependencies,
   type CommitmentJobExecutionResult,
   type CommitmentJobKind,
+  type CommitmentJobPayloadMap,
   type CommitmentSeriesJobPayload,
   type WorkLinkJobPayload,
 } from "./job-types";
@@ -169,7 +170,7 @@ export async function executeCommitmentJob<K extends CommitmentJobKind>(
 
   const txHash = await dependencies.send({
     kind: job.kind,
-    payload: job.payload,
+    payload: job.payload as CommitmentJobPayloadMap[CommitmentJobKind],
     chainId: job.chainId,
     moduleAddress: job.moduleAddress,
   });

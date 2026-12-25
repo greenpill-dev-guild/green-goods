@@ -70,7 +70,7 @@ export async function resolveDeferredWorkIdentity(input: {
             completion.work.id.toLowerCase() !== uid.toLowerCase()))
       )
         return { status: "conflict", reason: "work-identity-conflict" };
-      return { status: "resolved", workUID: uid };
+      return { status: "resolved", workUID: uid as Hex };
     }
   }
   const getWorks = input.dependencies?.getWorksByGardener ?? getWorksByGardener;
@@ -109,5 +109,5 @@ export async function resolveDeferredWorkIdentity(input: {
   ) {
     return { status: "conflict", reason: "work-identity-conflict" };
   }
-  return { status: "resolved", workUID: candidates[0].id };
+  return { status: "resolved", workUID: candidates[0].id as Hex };
 }

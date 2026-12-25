@@ -225,7 +225,7 @@ export function createQueryPersistence(options: CreateQueryPersistenceOptions): 
         // A migration interrupted by a closing tab leaves the snapshot in place
         // and runs again next boot. By then this query may have been refetched,
         // so the snapshot is only the newer answer where nothing newer exists.
-        const existing = await store.get(key).catch(() => undefined);
+        const existing = (await store.get(key).catch(() => undefined)) as StoredQuery | undefined;
         if (existing && Number(existing.state?.dataUpdatedAt) >= Number(state.dataUpdatedAt)) {
           continue;
         }
