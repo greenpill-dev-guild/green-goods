@@ -4,6 +4,16 @@ import { importPublicLocaleCatalogue } from "../views/Public/publicLocaleCatalog
 
 export type ClientBootstrapPresentation = "public" | "pwa";
 
+export interface ClientBootstrapLoaders {
+  loadPublicBootstrap: () => Promise<{ default: ComponentType }>;
+  loadPwaBootstrap: () => Promise<{ default: ComponentType }>;
+  loadRootRoute: () => Promise<unknown>;
+  loadPublicShell: () => Promise<unknown>;
+  loadPublicHome: () => Promise<unknown>;
+  loadPublicLocale: (locale: Locale) => Promise<unknown>;
+  loadPwaLocale: (locale: Locale) => Promise<unknown>;
+}
+
 export function getBootPresentation(root: HTMLElement = document.documentElement) {
   return root.dataset.bootPresentation === "pwa" ? "pwa" : "public";
 }
@@ -27,6 +37,16 @@ function importPwaLocaleCatalogue(locale: Locale) {
   }
 }
 
+const defaultBootstrapLoaders: ClientBootstrapLoaders = {
+  loadPublicBootstrap: () => import("../bootstrapPublic"),
+  loadPwaBootstrap: () => import("../bootstrapPwa"),
+  loadRootRoute: () => import("../routes/Root"),
+  loadPublicShell: () => import("../routes/PublicShell"),
+  loadPublicHome: () => import("../views/Public/Home"),
+  loadPublicLocale: importPublicLocaleCatalogue,
+  loadPwaLocale: importPwaLocaleCatalogue,
+};
+
 function warmModules(loaders: Array<() => Promise<unknown>>) {
   void Promise.allSettled(
     loaders.map((load) => {
@@ -40,25 +60,26 @@ function warmModules(loaders: Array<() => Promise<unknown>>) {
 }
 
 export function loadClientBootstrap(
-  presentation: ClientBootstrapPresentation
+  presentation: ClientBootstrapPresentation,
+  loaders: ClientBootstrapLoaders = defaultBootstrapLoaders
 ): Promise<{ default: ComponentType }> {
   if (presentation === "pwa") {
-    const bootstrap = import("../bootstrapPwa");
+    const bootstrap = loaders.loadPwaBootstrap();
     if (typeof window !== "undefined") {
       const locale = getBootLocale();
       // Start the root route and the visitor's locale catalogue alongside the
       // bootstrap. The router and AppProvider still own rendering and recovery.
-      warmModules([() => import("../routes/Root"), () => importPwaLocaleCatalogue(locale)]);
+      warmModules([() => loaders.loadRootRoute(), () => loaders.loadPwaLocale(locale)]);
     }
     return bootstrap;
   }
 
-  const bootstrap = import("../bootstrapPublic");
+  const bootstrap = loaders.loadPublicBootstrap();
   if (typeof window !== "undefined") {
     const locale = getBootLocale();
     const warmups: Array<() => Promise<unknown>> = [
-      () => import("../routes/Root"),
-      () => importPublicLocaleCatalogue(locale),
+      () => loaders.loadRootRoute(),
+      () => loaders.loadPublicLocale(locale),
     ];
     const hashRouter = import.meta.env.VITE_USE_HASH_ROUTER === "true";
     const path = hashRouter
@@ -71,8 +92,8 @@ export function loadClientBootstrap(
       // Start the homepage's route closure alongside its bootstrap. The router
       // still owns rendering and import-failure recovery; no auth runtime is warmed.
       warmups.push(
-        () => import("../routes/PublicShell"),
-        () => import("../views/Public/Home")
+        () => loaders.loadPublicShell(),
+        () => loaders.loadPublicHome()
       );
     }
     warmModules(warmups);
