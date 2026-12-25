@@ -14,8 +14,8 @@ import { STORY_ACCOUNT, TAS_HUB } from "./homeFixtures";
  * the fixed Storybook clock, so the rows read "2 hr. ago" whenever the story renders.
  */
 
-export const KOFI = "0xb0b0000000000000000000000000000000000002" as Address;
-export const AMA = "0x3333333333333333333333333333333333333333" as Address;
+const KOFI = "0xb0b0000000000000000000000000000000000002" as Address;
+const AMA = "0x3333333333333333333333333333333333333333" as Address;
 
 /** The names the rows show for the other people, as the Green Goods name read gives them. */
 export const NOTIFICATION_NAMES: Record<string, string> = {

@@ -50,7 +50,7 @@ export function campaignCopyFromMessageIds(
   };
 }
 
-export interface OctantVaultAssetDisplayPolicy {
+interface OctantVaultAssetDisplayPolicy {
   /** Primary donor-facing unit. WETH vault deposits are presented as ETH contributions. */
   donorSymbol: string;
   /** Settlement unit for receipt/review copy. */

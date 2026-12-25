@@ -1,6 +1,6 @@
 # Repository adapter: Green Goods
 
-Installed as `.agents/adapter.md` in the Green Goods repository. The kit skills (review, debug, plan, ship, research) read their own section here plus `## checks`. Field names follow `TEMPLATE.md`. Where a field points to a Green Goods file, that file owns the rule: follow it when it and this summary differ.
+Installed as `.agents/adapter.md` in the Green Goods repository. The kit skills (review, debug, plan, ship-change, research) read their own section here (`## ship` for ship-change) plus `## checks`. Field names follow `TEMPLATE.md`. Where a field points to a Green Goods file, that file owns the rule: follow it when it and this summary differ.
 
 ## checks
 

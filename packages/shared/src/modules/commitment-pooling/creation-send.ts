@@ -279,11 +279,14 @@ export async function sendCreationCopies(input: CreationSendInput): Promise<Seed
     miss: () => SeedCopyMiss,
     walletError?: unknown
   ) => {
+    // It went out and nothing answered for it, so it may have been created.
+    const unanswered = result.error === "awaiting-confirmation" && !result.txHash;
     if (result.success) tell(id, { status: "created", txHash: result.txHash ?? null });
-    else if (result.skipped) tell(id, { status: "later", txHash: result.txHash ?? null });
+    else if (result.skipped && !unanswered)
+      tell(id, { status: "later", txHash: result.txHash ?? null });
     // One the queue refused before sending (a closed action, an ended season) never went out.
     else {
-      const reason = creationRefusalOf(result.error) ? "refused" : miss();
+      const reason = unanswered ? "failed" : creationRefusalOf(result.error) ? "refused" : miss();
       const errorMessage =
         reason === "refused" || reason === "failed" ? walletErrorMessage(walletError) : undefined;
       tell(id, { status: "not-sent", miss: reason, ...(errorMessage ? { errorMessage } : {}) });

@@ -15,7 +15,7 @@ export interface GardenRoles {
 
 export type AccountKind = "eoa" | "kernel" | "unsupported";
 
-export interface ReceiptLog {
+interface ReceiptLog {
   address: Addr;
   topics: readonly Hex[];
   data: Hex;

@@ -32,7 +32,7 @@ export interface InboxEventRow {
   received_at: number;
 }
 
-export function payloadContext(inboxEventId: string): string {
+function payloadContext(inboxEventId: string): string {
   return `inbox_events.payload:${inboxEventId}`;
 }
 

@@ -15,7 +15,7 @@ export interface PendingCreationRowProps {
   isBusy: boolean;
   onRetry: (jobId: string) => void;
   onDiscard: (jobId: string) => void;
-  /** The pool can no longer take it, so trying again is not an option. */
+  /** The pool can no longer take it, so sending it is not an option; looking for one sent is. */
   discardOnly?: boolean;
   /**
    * The reader sends queued creations themselves (a wallet sign-in). Nothing
@@ -42,14 +42,16 @@ interface RowCopy {
   /** Nothing can send it as it stands, so Discard is offered without a send. */
   offersDiscard?: boolean;
   /**
-   * The queue cannot prove a failed try never went out, so the row never offers to drop the only
-   * record of a promise that may still land. Trying again is safe: it looks for it on chain first.
+   * A try is running, or one that failed may have gone out unrecorded (a promise queued before its
+   * sends were), so the row does not offer to drop the only trace of a promise that may still land.
+   * Trying again is safe: it looks for it on chain first.
    */
   withholdsDiscard?: boolean;
 }
 
 const SEND_NOW = "app.commitment.queue.sendNow";
 const TRY_AGAIN = "app.pool.queued.retry";
+const CHECK_AGAIN = "app.commitment.queue.checkAgain";
 
 /** What a promise the queue refused says first: why the chain can no longer keep it. */
 const REFUSAL_NOTE_IDS: Record<NonNullable<PendingCommitmentCreation["refusal"]>, string> = {
@@ -58,9 +60,10 @@ const REFUSAL_NOTE_IDS: Record<NonNullable<PendingCommitmentCreation["refusal"]>
 };
 
 /**
- * What the row says in each cast. Two belong to a reader who sends from their
- * own tap: a send on record may have landed, so it is only checked again, and
- * a creation that never went waits for their Send Now.
+ * What the row says in each cast. A send on record may have landed, so it is only
+ * checked again, whoever reads it and even once the queue gave up or the pool
+ * closed. One cast belongs to a reader who sends from their own tap: a creation
+ * that never went waits for their Send Now.
  */
 function rowCopy(
   creation: PendingCommitmentCreation,
@@ -85,20 +88,20 @@ function rowCopy(
       offersDiscard: true,
     };
   }
+  if (creation.hasRecordedSend) {
+    return {
+      chipId: "app.commitment.queue.notice.checking.title",
+      noteId: "app.commitment.queue.notice.checking.body",
+      blocked: true,
+      actId: CHECK_AGAIN,
+    };
+  }
   if (creation.failed) {
     return {
       pending: "sendFailed",
       noteId: "app.pool.queued.failedNote",
       blocked: true,
       actId: TRY_AGAIN,
-    };
-  }
-  if (sendsFromTap && creation.hasRecordedSend) {
-    return {
-      chipId: "app.commitment.queue.notice.checking.title",
-      noteId: "app.commitment.queue.notice.checking.body",
-      blocked: true,
-      actId: "app.commitment.queue.checkAgain",
     };
   }
   if (creation.waitingForMembership) {
@@ -121,15 +124,13 @@ function rowCopy(
       actId: SEND_NOW,
     };
   }
-  // One that may have gone out is only waited for: a new try is for a send that never left.
-  const neverWent = !creation.hasRecordedSend && !creation.mayHaveSent;
-  if (creation.sendFailure && neverWent) {
+  if (creation.sendFailure) {
     return {
       chipId: "app.pool.queued.waiting",
       noteId: "app.pool.queued.retryingNote",
       blocked: true,
       actId: TRY_AGAIN,
-      withholdsDiscard: true,
+      withholdsDiscard: creation.mayHaveUnrecordedSend,
     };
   }
   return {
@@ -137,7 +138,7 @@ function rowCopy(
     noteId: "app.pool.queued.waitingNote",
     // The queue forgets the failure as a new try starts. The tapped button stays, busy, until
     // that try ends.
-    actId: isBusy && neverWent ? TRY_AGAIN : null,
+    actId: isBusy ? TRY_AGAIN : null,
     withholdsDiscard: true,
   };
 }
@@ -156,14 +157,13 @@ function rowCopy(
  * waiting to send, waiting for the member's garden hat (which spends no retries), and given
  * up, where retry and discard are the member's explicit choice and nothing is ever dropped
  * silently. One whose last try failed still waits, and says so. The flush tries again only when
- * the app opens or reconnects, so that one offers Try Again for the member to use now, and no
- * Discard: a try whose answer was lost reads the same, and its promise may still land. One the
- * queue refused, because an action it names closed or its season ended before it was sent, says
- * which and offers only Discard: trying again cannot help.
+ * the app opens or reconnects, so that one offers Try Again for the member to use now, beside
+ * Discard. One whose send is on record may still land, so it says that and can only be checked
+ * again. One the queue refused, because an action it names closed or its season ended before it
+ * was sent, says which and offers only Discard: trying again cannot help.
  *
  * A reader who sends from their own tap has no background flush, so for them a creation
- * that has not gone reads as not sent, with Send Now and Discard, and one whose send is on
- * record can only be checked again.
+ * that has not gone reads as not sent, with Send Now and Discard.
  */
 export function PendingCreationRow({
   creation,
@@ -200,12 +200,12 @@ export function PendingCreationRow({
     />
   ) : null;
   const send =
-    copy.actId && !discardOnly ? (
+    copy.actId && (!discardOnly || copy.actId === CHECK_AGAIN) ? (
       <IconButton
         emphasis="primary"
         onClick={() => onRetry(creation.jobId)}
         disabled={isBusy}
-        loading={isBusy && copy.actId === TRY_AGAIN}
+        loading={isBusy && copy.actId !== SEND_NOW}
         aria-label={formatMessage({ id: copy.actId })}
         title={formatMessage({ id: copy.actId })}
         icon={

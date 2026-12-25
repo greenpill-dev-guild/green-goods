@@ -47,7 +47,7 @@ export interface ServerConfig {
   logger?: boolean;
 }
 
-export interface UploadSigningConfig {
+interface UploadSigningConfig {
   pinataJwt?: string;
   pinataUploadsApiBaseUrl?: string;
   ttlSeconds?: number;

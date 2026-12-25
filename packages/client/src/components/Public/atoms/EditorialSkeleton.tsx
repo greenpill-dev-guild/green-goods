@@ -4,10 +4,7 @@ import { useIntl } from "react-intl";
 import { EditorialGhostButton, EditorialPrimaryButton } from "./EditorialAtoms";
 
 // Paradigm: Ambient Display. Material: warm vellum.
-export type EditorialSkeletonProps = Omit<
-  ComponentPropsWithoutRef<"span">,
-  "aria-hidden" | "children"
->;
+type EditorialSkeletonProps = Omit<ComponentPropsWithoutRef<"span">, "aria-hidden" | "children">;
 
 /** Decorative placeholder that preserves editorial layout without announcing noise. */
 export function EditorialSkeleton({ className, ...props }: EditorialSkeletonProps) {

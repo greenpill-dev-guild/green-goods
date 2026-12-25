@@ -191,7 +191,6 @@ function getAI(): AI {
   return _ai;
 }
 
-export const transcribe = (audioPath: string) => getAI().transcribe(audioPath);
 export const parseWorkText = (text: string, locale?: string) => getAI().parseWorkText(text, locale);
 export const isAIModelLoaded = () => _ai?.isModelLoaded() ?? false;
 

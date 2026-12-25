@@ -1,6 +1,6 @@
-# ship
+# ship-change
 
-Ship stops at the stage you request. A readiness check leaves your files and Git unchanged. A commit stays local. Ship publishes only when you ask it to push, open a pull request or update one.
+This skill stops at the stage you request. A readiness check leaves your files and Git unchanged. A commit stays local. It publishes only when you ask it to push, open a pull request or update one.
 
 **When to use it:** Ask for a readiness check, a local commit, a push or a pull request, or to address the review comments on one.
 

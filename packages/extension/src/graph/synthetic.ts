@@ -6,7 +6,7 @@ export type NodeKind = "garden" | "action" | "work" | "source" | "question" | "c
 
 export type Predicate = "informedBy" | "relevantTo" | "addresses" | "aboutConcept";
 
-export type EdgeKind = Predicate | "partOf";
+type EdgeKind = Predicate | "partOf";
 
 export interface GardenNode {
   id: string;

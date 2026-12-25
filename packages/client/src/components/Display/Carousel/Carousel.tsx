@@ -8,7 +8,7 @@ import {
 import { cn } from "@green-goods/shared/utils/styles/cn";
 import useEmblaCarousel, { type UseEmblaCarouselType } from "embla-carousel-react";
 import * as React from "react";
-import { ImagePreviewDialog } from "../ImagePreviewDialog";
+import { ImagePreviewDialog } from "@green-goods/shared/components/Dialog/ImagePreviewDialog";
 
 type CarouselApi = UseEmblaCarouselType[1];
 
@@ -209,4 +209,4 @@ const CarouselItem = React.forwardRef<
 });
 CarouselItem.displayName = "CarouselItem";
 
-export { type CarouselApi, Carousel, CarouselContent, CarouselItem };
+export { Carousel, CarouselContent, CarouselItem };

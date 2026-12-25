@@ -2,7 +2,7 @@ import type { Database } from "bun:sqlite";
 import type { PasskeyDirectoryAccountProfile } from "@green-goods/shared/public-contracts";
 
 /** Where a directory entry came from: a sign-up here, or an older account brought in. */
-export type PasskeySource = "registered" | "adopted";
+type PasskeySource = "registered" | "adopted";
 
 export type StoredPasskey = {
   accountProfile: PasskeyDirectoryAccountProfile;

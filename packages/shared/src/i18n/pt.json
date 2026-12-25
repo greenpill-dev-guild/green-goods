@@ -6931,7 +6931,6 @@
   "public.home.getInTouch.error.invalidEmail": "Informe um e-mail válido.",
   "public.home.getInTouch.error.invalid_email": "Informe um e-mail válido.",
   "public.home.getInTouch.error.invalid_request": "Não conseguimos processar a solicitação. Verifique os dados e tente novamente.",
-  "public.home.getInTouch.error.luma_import_failed": "A inscrição está indisponível no momento. Tente novamente mais tarde ou agende uma conversa.",
   "public.home.getInTouch.error.network": "Não foi possível conectar. Tente novamente.",
   "public.home.getInTouch.error.origin_not_allowed": "A inscrição não está disponível nesta página.",
   "public.home.getInTouch.error.provider_unavailable": "A inscrição está indisponível no momento. Tente novamente mais tarde ou agende uma conversa.",
