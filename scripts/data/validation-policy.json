@@ -623,7 +623,8 @@
         "packages/client/src/PwaApp.tsx",
         "packages/client/src/bootstrapPwa.tsx",
         "packages/client/src/main.tsx",
-        "packages/client/src/router.tsx"
+        "packages/client/src/router.tsx",
+        "packages/client/src/App.tsx"
       ],
       "extensions": [".ts", ".tsx", ".jsx", ".css", ".scss"]
     },
