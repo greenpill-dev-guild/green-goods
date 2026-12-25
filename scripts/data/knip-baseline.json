@@ -81,44 +81,8 @@
         "rolePathsMarkdown",
         "stewardPathMarkdown"
       ],
-      "packages/admin/src/components/Assessment/CreateAssessmentSteps/shared.tsx": [
-        "DOMAIN_GUIDANCE"
-      ],
-      "packages/admin/src/components/Garden/manageRolesStoryFixtures.ts": ["NEWCOMER"],
-      "packages/admin/src/components/Layout/index.ts": [
-        "CanvasLayout",
-        "CanvasRouteContent",
-        "CanvasRouteErrorState",
-        "CanvasRouteFrame",
-        "CanvasRouteHeader",
-        "CanvasWorkspaceLoadingState",
-        "CanvasWorkspaceSelectionGate",
-        "CanvasWorkspaceSelectionState",
-        "CommandPalette",
-        "ConnectShell",
-        "PageHeader"
-      ],
-      "packages/admin/src/components/Shell/index.ts": ["FabButton"],
       "packages/admin/src/components/Vault/ImpactFunders.tsx": ["ImpactFunders"],
-      "packages/admin/src/components/Vault/index.ts": ["FunderRow", "ImpactFunders"],
-      "packages/admin/src/views/Cookies/components/CampaignCookieJar/GardenSelector.tsx": [
-        "EnsAddressText"
-      ],
-      "packages/admin/src/views/Cookies/components/CampaignCookieJar/index.ts": [
-        "CampaignCookieJarCreateWorkspace"
-      ],
-      "packages/admin/src/views/Garden/Pool/SetupFlow/setupFlowModel.ts": ["DAY"],
-      "packages/admin/src/views/Review/components/index.ts": [
-        "CookieJarDepositModal",
-        "CookieJarPayoutPanel",
-        "CookieJarWithdrawModal",
-        "MediaEvidence",
-        "ReviewAssessmentInspector",
-        "ReviewAssessmentList",
-        "ReviewHypercertList",
-        "ReviewWorkQueue",
-        "ReviewWorkbenchSkeletonRows"
-      ],
+      "packages/admin/src/components/Vault/index.ts": ["ImpactFunders"],
       "packages/agent/src/__tests__/reporting/support/fixtures.ts": ["ACTION_REGISTRY", "weeding"],
       "packages/agent/src/handlers/index.ts": [
         "handleApprove",
@@ -341,28 +305,6 @@
       "scripts/lib/browser-support.d.mts": ["scripts/lib/browser-support.d.mts"]
     },
     "types": {
-      "packages/admin/src/components/AdminChoiceGroup.tsx": ["AdminChoiceOption"],
-      "packages/admin/src/components/AdminSortSelect.tsx": ["AdminSortOption"],
-      "packages/admin/src/components/AdminTabRail.tsx": ["AdminTab"],
-      "packages/admin/src/components/Boot/bootAdmin.tsx": [
-        "BootDiagnostics",
-        "BootFailure",
-        "BootStage"
-      ],
-      "packages/admin/src/components/Garden/RoleRemovalReview.tsx": ["ReviewPair"],
-      "packages/admin/src/components/Hypercerts/HypercertWizard/index.tsx": [
-        "HypercertCompletionData"
-      ],
-      "packages/admin/src/components/Layout/CanvasRouteState.tsx": ["CanvasWorkspaceOption"],
-      "packages/admin/src/components/Layout/index.ts": ["CanvasWorkspaceOption"],
-      "packages/admin/src/components/Shell/index.ts": [
-        "AppBarProps",
-        "FabButtonProps",
-        "MainSheetProps"
-      ],
-      "packages/admin/src/views/Garden/Pool/Group/AddToGroupDialog.tsx": ["AddToGroupCounts"],
-      "packages/admin/src/views/Garden/Pool/Seed/SeedStepReview.tsx": ["SeedReviewCapacity"],
-      "packages/admin/src/views/Garden/Pool/Seed/seedStatus.ts": ["SeedPhase"],
       "packages/agent/src/api/http/server.types.ts": ["UploadSigningConfig"],
       "packages/agent/src/api/server.ts": [
         "ThirdwebCheckoutClientConfig",
