@@ -105,3 +105,23 @@ export function ceremonyFailure(error: unknown): CeremonyFailure {
       return "unknown";
   }
 }
+
+/**
+ * Whether the Agent read a reported outcome and will never take it, however often it is sent.
+ * Any other failure (no connection, a dependency down, a rate limit, an ended session, a reply
+ * that is not the Agent's) says nothing about the outcome, so it is worth sending again.
+ */
+export function refusesOutcomeForGood(error: unknown): boolean {
+  if (!(error instanceof CeremonyError)) return false;
+  switch (error.code) {
+    case "conflict":
+    case "forbidden":
+    case "invalid_request":
+    case "stale_revision":
+    case "unavailable":
+    case "unsupported_scope":
+      return true;
+    default:
+      return false;
+  }
+}

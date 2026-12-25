@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import {
   readGrantActivationState,
   resumeGrantInstallation,
+  resumePendingReport,
   useGrantInstallation,
 } from "./useGrantInstallation";
 import { useCallback, useRef, useState } from "react";
@@ -157,7 +158,9 @@ export function useAgentReportingCeremony(
   const openAccess = useCallback(
     async (challengeId: string) => {
       const access = await client.access(challengeId);
-      writeCeremony(requestId, { accessId: access.accessId });
+      // An outcome still undelivered stays for the next load; the Agent refuses it if not its own.
+      const pendingReport = readCeremony(requestId)?.pendingReport;
+      writeCeremony(requestId, { accessId: access.accessId, pendingReport });
       await loadResource(access);
     },
     [client, loadResource, requestId]
@@ -221,24 +224,21 @@ export function useAgentReportingCeremony(
         const access = await client.currentAccess();
         if (!isMounted()) return;
         if (access.accessId !== stored.accessId) return clearCeremony(requestId);
-        const pending = stored.pendingReport;
         const unresolvedGrant = await resumeGrantInstallation(client, requestId, stored);
         if (unresolvedGrant) {
           if (isMounted()) update({ access, purpose: access.scope.purpose, ...unresolvedGrant });
           return;
         }
-        if (pending) {
-          // Same idempotency key and body: a replay is safe, a conflict means it already landed.
-          await client
-            .reportOutcome(pending.operationId, pending.request)
-            .catch(() => undefined)
-            .finally(() => writeCeremony(requestId, { accessId: stored.accessId }));
-        }
+        await resumePendingReport(client, requestId, stored);
         if (isMounted()) await loadResource(access);
-      } catch {
+      } catch (error) {
         if (stored?.pendingGrant || stored?.pendingGrantActivation) {
           if (isMounted()) update({ stage: "grant_submitted", error: "outcome_unknown" });
-        } else clearCeremony(requestId);
+          return;
+        }
+        // An undelivered outcome outlives a failed load, unless the session to send it has ended.
+        const ended = error instanceof CeremonyError && error.code === "access_required";
+        if (ended || !readCeremony(requestId)?.pendingReport) clearCeremony(requestId);
       } finally {
         if (isMounted()) setResuming(false);
       }

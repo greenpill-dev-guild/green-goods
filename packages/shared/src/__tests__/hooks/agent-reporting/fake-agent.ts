@@ -3,6 +3,7 @@ import type {
   GrantView,
   OperationView,
   RecoveryStep,
+  ReportingErrorCode,
   ResourceView,
 } from "../../../modules/agent-reporting/api-contract";
 import { CeremonyClient } from "../../../modules/agent-reporting/ceremony-client";
@@ -67,6 +68,10 @@ export class FakeAgent {
   recoveryCode = "271828";
   /** Outcome POSTs to lose before they reach the Agent, as a dropped connection would. */
   dropOutcomes = 0;
+  /** Refuses every outcome POST with this code, as the Agent does for one it will not take. */
+  refuseOutcomes: ReportingErrorCode | null = null;
+  /** The connection is down: nothing the page asks reaches the Agent. */
+  offline = false;
   /** The browser's session has ended, so a refreshed tab finds nothing to resume. */
   accessEnded = false;
   /** Answers a refreshed tab's session lookup once this settles, as a slow connection would. */
@@ -247,6 +252,7 @@ export class FakeAgent {
       );
     }
     if (method === "POST" && path === "/operations/op-1/outcome") {
+      if (this.refuseOutcomes) return refuse(this.refuseOutcomes, 409);
       const outcome = body?.outcome as { kind: string };
       const failed =
         outcome.kind === "rejected_before_send" || outcome.kind === "preparation_failed";
@@ -282,6 +288,7 @@ export class FakeAgent {
       body,
       headers: { ...(init.headers as Record<string, string>) },
     });
+    if (this.offline) throw new TypeError("Failed to fetch");
     if (path.endsWith("/outcome") && this.dropOutcomes > 0) {
       this.dropOutcomes -= 1;
       throw new TypeError("Failed to fetch");
