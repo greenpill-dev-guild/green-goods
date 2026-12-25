@@ -38,7 +38,6 @@ import {
 } from "@/components/Public/atoms";
 import { ClaimEligibilityNote } from "@/components/Public/ClaimEligibilityNote";
 import { type CookieJarStatus, classifyCookieJarStatus } from "@/components/Public/cookieJarStatus";
-export type CookieJarBucket = "for-you" | "active" | "unresolved";
 const STRICT_PURPOSE_MIN_LENGTH = 27;
 const FALLBACK_CAMPAIGN_COOKIE_JAR_CLAIM_PURPOSE = "Green Goods campaign cookie claim";
 

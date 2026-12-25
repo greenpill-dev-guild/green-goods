@@ -56,16 +56,6 @@
     },
     "duplicates": {
       "packages/admin/src/__tests__/test-utils.tsx": ["render = renderWithProviders"],
-      "packages/client/src/views/Home/Garden/Commitment/GardenCommitment.tsx": [
-        "GardenCommitment = default"
-      ],
-      "packages/client/src/views/Home/Garden/Compose/ComposeCommitment.tsx": [
-        "ComposeCommitment = default"
-      ],
-      "packages/client/src/views/Home/Garden/PromiseGroup/GardenPromiseGroup.tsx": [
-        "GardenPromiseGroup = default"
-      ],
-      "packages/client/src/views/Home/Garden/Proof/ProofComposer.tsx": ["ProofComposer = default"],
       "packages/contracts/script/deploy/badge-locks.ts": ["default = deployBadgeLocks"],
       "packages/contracts/script/deploy/badge-schemas.ts": ["default = deployBadgeSchemas"],
       "packages/shared/src/__tests__/test-utils/render-helpers.tsx": [
@@ -154,44 +144,8 @@
         "DEFAULT_PINATA_UPLOADS_API_BASE_URL"
       ],
       "packages/agent/src/services/reporting/inbox.ts": ["payloadContext"],
-      "packages/client/src/__tests__/test-utils.tsx": [
-        "MOCK_ADDRESSES",
-        "MOCK_TX_HASH",
-        "TestWrapper",
-        "createMockSmartAccountClient",
-        "mock",
-        "render"
-      ],
-      "packages/client/src/components/Cards/Card.tsx": [
-        "CardContent",
-        "CardDescription",
-        "CardFooter",
-        "CardHeader",
-        "CardTitle"
-      ],
-      "packages/client/src/components/Cards/index.ts": [
-        "CardContent",
-        "CardDescription",
-        "CardFooter",
-        "CardHeader",
-        "CardTitle"
-      ],
-      "packages/client/src/components/Communication/Badge/Badge.tsx": ["badgeVariants"],
-      "packages/client/src/components/Inputs/Select/Select.tsx": [
-        "SelectGroup",
-        "SelectLabel",
-        "SelectScrollDownButton",
-        "SelectScrollUpButton",
-        "SelectSeparator"
-      ],
       "packages/client/src/config/index.ts": ["clientIpfsInitialization"],
       "packages/client/src/config/ipfs.ts": ["clientIpfsInitialization"],
-      "packages/client/src/views/Home/Garden/Commitment/ConfirmSheet.tsx": [
-        "Provenance",
-        "selectConfirmCast"
-      ],
-      "packages/client/src/views/Home/WalletSheet/Send/validation.ts": ["validateSendAmount"],
-      "packages/client/src/views/Public/AgentReporting/failures.ts": ["CAUTIONS"],
       "packages/contracts/script/cli/operations.mjs": [
         "PACKAGE_ROOT",
         "resolveMintingTransaction",
@@ -445,76 +399,7 @@
         "ResponseButton",
         "SessionUpdate"
       ],
-      "packages/client/src/components/Cards/Card.tsx": ["CardVariantProps"],
-      "packages/client/src/components/Cards/index.ts": [
-        "CardRootProps",
-        "CardVariantProps",
-        "DraftCardProps",
-        "MinimalWorkCardProps"
-      ],
-      "packages/client/src/components/Communication/Badge/Badge.tsx": [
-        "BadgeProps",
-        "BadgeVariantProps"
-      ],
-      "packages/client/src/components/Display/Carousel/Carousel.tsx": ["CarouselApi"],
-      "packages/client/src/components/Display/Image/ImageWithFallback.tsx": [
-        "ImageWithFallbackProps"
-      ],
-      "packages/client/src/components/Display/ImagePreviewDialog.tsx": ["ImagePreviewDialogProps"],
-      "packages/client/src/components/Display/index.ts": ["ImagePreviewDialogProps"],
-      "packages/client/src/components/Errors/ErrorRecovery.tsx": ["RecoveryFrameProps"],
-      "packages/client/src/components/Features/Commitments/CommitmentStateLadder.tsx": ["TabCopy"],
-      "packages/client/src/components/Inputs/Select/FormSelect.tsx": [
-        "FormSelectOption",
-        "FormSelectProps"
-      ],
-      "packages/client/src/components/Inputs/TextField/Input.tsx": ["FormInputProps"],
-      "packages/client/src/components/Inputs/TextField/Text.tsx": ["FormTextProps"],
-      "packages/client/src/components/Layout/Splash.tsx": ["LoadingState"],
-      "packages/client/src/components/Navigation/Tabs/index.ts": ["StandardTabsProps"],
-      "packages/client/src/components/Public/PublicCookieJarCard.tsx": ["CookieJarBucket"],
-      "packages/client/src/components/Public/PublicFooter.tsx": ["PublicFooterVariant"],
-      "packages/client/src/components/Public/Vault/VaultCheckoutShell.tsx": ["CheckoutMethod"],
-      "packages/client/src/components/Public/atoms/EditorialAtoms.tsx": ["EditorialHeadingSize"],
-      "packages/client/src/components/Public/atoms/EditorialReadDeeper.tsx": ["ReadDeeperLink"],
-      "packages/client/src/components/Public/atoms/index.ts": [
-        "EditorialDividerProps",
-        "EditorialDomainChipProps",
-        "EditorialGhostButtonProps",
-        "EditorialGhostLinkProps",
-        "EditorialHeadingProps",
-        "EditorialHeadingSize",
-        "EditorialKickerProps",
-        "EditorialLedeProps",
-        "EditorialLinkArrowProps",
-        "EditorialMetaRowProps",
-        "EditorialNumeralProps",
-        "EditorialPrimaryButtonProps",
-        "EditorialPrimaryLinkProps",
-        "EditorialReadDeeperProps",
-        "EditorialSelectProps",
-        "EditorialSkeletonProps",
-        "EditorialTermTooltipProps",
-        "EditorialTitleAccentProps",
-        "EditorialTitleLineProps",
-        "ReadDeeperLink"
-      ],
-      "packages/client/src/components/Sheets/AppSheet.tsx": ["AppSheetHeaderProps"],
-      "packages/client/src/content/publicCuration.ts": ["CuratedGardenKey"],
       "packages/client/src/sw/shell.ts": ["ShellManifest"],
-      "packages/client/src/views/Home/Garden/Commitment/ConfirmSheet.tsx": [
-        "ConfirmCast",
-        "ConfirmPhase"
-      ],
-      "packages/client/src/views/Home/Garden/Commitment/JoinToAct.tsx": ["JoinToActMode"],
-      "packages/client/src/views/Home/Garden/Commitment/serviceRewards.ts": ["ServiceRewardRow"],
-      "packages/client/src/views/Home/WalletSheet/Send/types.ts": [
-        "RecipientSource",
-        "SendStep",
-        "SendableToken"
-      ],
-      "packages/client/src/views/Home/homeGardens.ts": ["MemberRole"],
-      "packages/client/src/views/Public/gardenQueryResolution.ts": ["ResolutionStatus"],
       "packages/client/vite/pwa-shell.ts": ["PwaShellAssetsManifest"],
       "packages/contracts/script/deploy/garden-account-relay.ts": [
         "PlannedRelayTransaction",
