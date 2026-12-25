@@ -308,6 +308,7 @@ function FundPageContent() {
     isLoading,
     isError,
     itemCount: orderedGardens.length,
+    heldCount: gardens.length,
   });
 
   const [selectorState, setSelectorState] = useState<{

@@ -66,6 +66,7 @@ export default function GardensGallery() {
     isLoading,
     isError,
     itemCount: filtered.length,
+    heldCount: gardens.length,
   });
 
   return (
