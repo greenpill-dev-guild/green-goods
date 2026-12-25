@@ -213,10 +213,6 @@
         "GardenInventoryEntry"
       ],
       "packages/contracts/script/settlement/dual-chain-courier.ts": ["DeliveryReceipt"],
-      "packages/extension/src/graph/synthetic.ts": ["EdgeKind"],
-      "packages/extension/src/model/packet.ts": ["PacketTarget", "SourceChunk"],
-      "packages/extension/src/model/validate.ts": ["Proposal", "RejectedProposal"],
-      "packages/extension/src/webmcp/probe.ts": ["ToolSummary"],
       "packages/qa/runs.ts": ["RunWindow"],
       "packages/shared/src/config/query-persistence-legacy.ts": ["LegacySnapshotRecord"],
       "packages/shared/src/hooks/assessment/useCreateAssessmentWorkflow.ts": [
