@@ -69,18 +69,6 @@
       ]
     },
     "exports": {
-      "docs/scripts/developer-guides.mjs": [
-        "developerGuidePaths",
-        "headingIds",
-        "validateCommandArguments"
-      ],
-      "docs/scripts/llms.mjs": [
-        "brandKitMarkdown",
-        "designTokensMarkdown",
-        "revenueExplorerMarkdown",
-        "rolePathsMarkdown",
-        "stewardPathMarkdown"
-      ],
       "packages/admin/src/components/Vault/ImpactFunders.tsx": ["ImpactFunders"],
       "packages/admin/src/components/Vault/index.ts": ["ImpactFunders"],
       "packages/client/src/config/index.ts": ["clientIpfsInitialization"],
