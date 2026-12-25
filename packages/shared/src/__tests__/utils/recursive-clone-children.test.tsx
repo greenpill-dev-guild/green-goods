@@ -1,3 +1,4 @@
+// TEST-QUALITY: allow-small-test-file - this helper had no test, and passing props down a nested tree is its one behavior
 /**
  * @vitest-environment jsdom
  */

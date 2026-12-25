@@ -1,3 +1,4 @@
+// TEST-QUALITY: allow-small-test-file - this field had no test, and its two selection modes are all it decides
 /**
  * @vitest-environment jsdom
  */
