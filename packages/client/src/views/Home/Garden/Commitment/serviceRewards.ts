@@ -12,7 +12,7 @@ import { voucherServiceDescriptions } from "@/components/Features/Commitments/vo
 import { formatVoucherMessage } from "./serviceBooking";
 import type { ServiceBandTone } from "./serviceBookingTypes";
 
-export interface ServiceRewardRow {
+interface ServiceRewardRow {
   id: string;
   kind: RequestRewardDelivery["kind"];
   title: string;

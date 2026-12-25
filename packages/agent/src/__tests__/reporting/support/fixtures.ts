@@ -113,7 +113,7 @@ export function fixedGardens(
   return directory;
 }
 
-export const ACTION_REGISTRY = "0x00000000000000000000000000000000000000b0" as const;
+const ACTION_REGISTRY = "0x00000000000000000000000000000000000000b0" as const;
 
 export function planting(overrides: Partial<ActionDefinition> = {}): ActionDefinition {
   return {
@@ -150,7 +150,7 @@ export function planting(overrides: Partial<ActionDefinition> = {}): ActionDefin
   };
 }
 
-export function weeding(): ActionDefinition {
+function weeding(): ActionDefinition {
   return {
     chainId: 42161,
     actionUID: 8,

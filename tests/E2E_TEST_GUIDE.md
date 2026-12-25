@@ -33,8 +33,7 @@ tests/
 │   ├── client.pwa-preview.spec.ts  # Production worker/cache proof
 │   └── performance.spec.ts   # Performance metrics
 ├── helpers/
-│   ├── test-utils.ts        # Test helpers and utilities
-│   └── test-config.ts       # Shared visibility deadlines
+│   └── test-utils.ts        # Test helpers and utilities
 ├── global-setup.ts          # Global test setup
 └── global-teardown.ts       # Global test cleanup
 ```
@@ -75,7 +74,7 @@ bun exec playwright show-report
 await page.waitForTimeout(1000);
 
 // Good
-await expect(element).toBeVisible({ timeout: TIMEOUTS.elementVisible });
+await expect(element).toBeVisible({ timeout: 10_000 });
 ```
 
 ### 2. WebAuthn Not Working

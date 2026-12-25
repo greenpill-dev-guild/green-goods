@@ -17,15 +17,15 @@ import {
  * Only fresh guests defer startup; saved or uncertain sessions restore normally.
  */
 
-export type BootStage = "theme" | "load-root" | "render" | "error-handlers" | "ipfs" | "runtime";
+type BootStage = "theme" | "load-root" | "render" | "error-handlers" | "ipfs" | "runtime";
 
-export interface BootFailure {
+interface BootFailure {
   stage: BootStage;
   message: string;
   at: number;
 }
 
-export interface BootDiagnostics {
+interface BootDiagnostics {
   failures: BootFailure[];
 }
 

@@ -3,5 +3,4 @@
 // New code should import FormTextarea directly from @green-goods/shared/components
 import { FormTextarea } from "@green-goods/shared/components/Form/FormTextarea";
 
-export type { FormTextareaProps as FormTextProps } from "@green-goods/shared/components/Form/FormTextarea";
 export { FormTextarea as FormText };

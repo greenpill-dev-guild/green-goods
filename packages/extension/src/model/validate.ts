@@ -1,6 +1,6 @@
 import type { InvestigationPacket } from "./packet";
 
-export interface Proposal {
+interface Proposal {
   targetId: string;
   predicate: string;
   chunkId: string;
@@ -8,7 +8,7 @@ export interface Proposal {
   reason: string;
 }
 
-export interface RejectedProposal {
+interface RejectedProposal {
   candidate: unknown;
   reason: string;
 }

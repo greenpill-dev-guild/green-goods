@@ -54,7 +54,7 @@ const REVENUE_OUTPUT_ROWS = [
  * what each preset computes and where its revenue comes from. The site draws an interactive
  * calculator from the same model; the twin carries its starting points.
  */
-export function revenueExplorerMarkdown(explorer) {
+function revenueExplorerMarkdown(explorer) {
   const presets = explorer.presets;
   const columns = presets.map((preset) => preset.label).join(" | ");
   const rule = presets.map(() => "---").join("|");
@@ -87,7 +87,7 @@ export function revenueExplorerMarkdown(explorer) {
 }
 
 /** The core design tokens as tables: the values the DesignTokens component draws as swatches. */
-export function designTokensMarkdown(tokens) {
+function designTokensMarkdown(tokens) {
   const code = (value) => `\`${value}\``;
   const pairs = (heading, record) => [
     `#### ${heading}`,
@@ -118,7 +118,7 @@ export function designTokensMarkdown(tokens) {
  * BrandAssets component previews, with the files summarized per folder. Per-file URLs stay in the
  * asset manifest the page links, so the twin does not repeat several hundred rows.
  */
-export function brandKitMarkdown(kit) {
+function brandKitMarkdown(kit) {
   const canonical = kit.palette.find((color) => color.id === kit.canonicalColor);
   const folders = new Map();
   for (const entry of kit.files) {
@@ -168,14 +168,14 @@ export function brandKitMarkdown(kit) {
 }
 
 /** The welcome page's role cards as a list: who each path is for and where it starts. */
-export function rolePathsMarkdown(rolePaths) {
+function rolePathsMarkdown(rolePaths) {
   return rolePaths
     .map((role) => `- [${role.title}](${role.href}): ${role.description}`)
     .join("\n");
 }
 
 /** The steward guide's task navigation, matching the visible links. */
-export function stewardPathMarkdown(stewardPath) {
+function stewardPathMarkdown(stewardPath) {
   return ["Steward tasks:", "", ...stewardPath.map((step) => `- [${step.label}](${step.href})`)].join("\n");
 }
 

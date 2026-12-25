@@ -1,5 +1,2 @@
-export {
-  CampaignCookieJarCreateDialog,
-  CampaignCookieJarCreateWorkspace,
-} from "./CampaignCookieJarCreateWorkspace";
+export { CampaignCookieJarCreateDialog } from "./CampaignCookieJarCreateWorkspace";
 export { CampaignCookieJarPanel } from "./CampaignCookieJarPanel";

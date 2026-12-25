@@ -22,16 +22,6 @@ import type {
   HypercertEntry,
 } from "../../types/conviction";
 
-/**
- * Per-hypercert input for the derivation functions. Composes data from
- * useHypercertConviction (the weight) + the pool's membership list.
- */
-export interface ConvictionDerivationInput {
-  weight: ConvictionWeight;
-  /** This member's current allocated weight on the hypercert (in points). */
-  memberAllocation: bigint;
-}
-
 const PERCENT_BASIS = 10_000n;
 // Cleanup B3 (deferred): Arbitrum block time is ~0.25s, so 7_200 blocks/day is
 // off by ~48× on the deployment chain. Switch to a chain-aware constant when

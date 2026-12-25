@@ -17,7 +17,7 @@ export type Platform = "telegram" | "discord" | "whatsapp" | "sms";
 
 export type ChatType = "private" | "group" | "supergroup" | "channel";
 
-export interface ChatContext {
+interface ChatContext {
   id: string;
   type: ChatType;
   threadId?: string;
@@ -116,13 +116,13 @@ export interface OutboundResponse {
   attachments?: ResponseAttachment[];
 }
 
-export interface ResponseButton {
+interface ResponseButton {
   label: string;
   callbackData: string;
   url?: string;
 }
 
-export interface ResponseAttachment {
+interface ResponseAttachment {
   type: "image" | "file";
   url: string;
   caption?: string;
@@ -178,7 +178,7 @@ export type SessionStep =
   | "awaiting_photo"
   | "awaiting_details";
 
-export type SessionUpdate = Partial<Omit<Session, "platform" | "platformId">>;
+type SessionUpdate = Partial<Omit<Session, "platform" | "platformId">>;
 
 export interface PendingWork {
   id: string;
@@ -321,6 +321,3 @@ export interface ParsedWorkData {
   notes: string;
   date: string;
 }
-
-// RATE LIMITING (types defined in services/rate-limiter.ts)
-export type { RateLimitResult } from "./services/rate-limiter";
