@@ -220,6 +220,35 @@ describe("explicit wallet batching", () => {
       ).status
     ).toBe("unresolved");
   });
+  it.each([
+    ["the wallet gave up on it before it was included", "failure", 400, [], true],
+    ["it is still collecting signatures", "pending", 100, [], undefined],
+    [
+      "it failed with a receipt",
+      "failure",
+      400,
+      [{ status: "reverted", transactionHash: hash }],
+      undefined,
+    ],
+    ["it failed on chain", "failure", 600, [], undefined],
+  ] as const)("says a batch can never land only when %s", async (_case, status, statusCode, receipts, neverIncluded) => {
+    const { sender, deps } = wallet();
+    deps.getCallsStatus.mockResolvedValueOnce({
+      chainId: 42161,
+      atomic: true,
+      status,
+      statusCode,
+      receipts,
+    } as never);
+    const result = await sender.reconcileBatch({
+      kind: "wallet-calls",
+      id: "wallet:proposal/not-hex",
+      account: deps.getAccount!().address!,
+      chainId: 42161,
+    });
+    expect(result).toMatchObject({ status: "unresolved" });
+    expect(result.neverIncluded).toBe(neverIncluded);
+  });
   it("keeps partial execution unresolved and refuses wrong-account recovery", async () => {
     const { sender, deps, calls } = wallet();
     deps.waitForCallsStatus.mockResolvedValueOnce({
@@ -372,6 +401,27 @@ describe("passkey batches for callers that group their own writes", () => {
 });
 
 describe("explicit passkey batching", () => {
+  it("proves nothing went out when the bundler refuses a batch, as for a single send", async () => {
+    const { sender, client, calls } = passkey();
+    const refused = Object.assign(new Error("AA21 didn't pay prefund"), { code: -32500 });
+    const answer = client.sendUserOperation.getMockImplementation()!;
+    client.sendUserOperation.mockImplementationOnce(async (parameters) => {
+      await answer(parameters);
+      throw refused;
+    });
+    const onBeforeBroadcast = vi.fn();
+    await expect(
+      sender.submitAtomicBatch(calls, { batchBudget: passkeyBudget, onBeforeBroadcast })
+    ).rejects.toMatchObject({ name: "BatchNotSubmittedError", cause: refused });
+    // It was signed, so its intent was already on record.
+    expect(onBeforeBroadcast).toHaveBeenCalledOnce();
+
+    // The same code while reading the receipt of an accepted one proves nothing.
+    client.waitForUserOperationReceipt.mockRejectedValueOnce(refused);
+    await expect(
+      sender.submitAtomicBatch(calls, { batchBudget: passkeyBudget })
+    ).resolves.toMatchObject({ status: "unresolved" });
+  });
   it("sends all calls in one UserOperation", async () => {
     const { sender, client, calls } = passkey();
     expect(
