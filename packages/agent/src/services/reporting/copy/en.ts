@@ -52,6 +52,7 @@ export const EN_REPORTING_COPY = {
   "language.pt": "Português",
   "intake.paused":
     "Reporting is paused for maintenance. Your message is saved and I'll reply when it resumes. Support: {support}",
+  "intake.limited": "I've saved what you sent. Give me a few minutes before sending more.",
   "media.photoAdded": "Photo added to your report.",
   "media.photosAdded": "{count} photos added to your report.",
   "media.stillAdding":

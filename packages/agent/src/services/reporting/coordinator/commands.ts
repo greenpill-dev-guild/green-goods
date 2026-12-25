@@ -131,6 +131,16 @@ export function isPauseControl(message: { text?: string; replyId?: string }): bo
   return kind === "stop" || kind === "delete" || kind === "cancel";
 }
 
+/**
+ * The commands taken from a person over their message limits, typed or tapped: STOP, DELETE and
+ * CANCEL, which must always work, and START and HELP, which say how to go on.
+ */
+export function passesIntakeLimits(message: { text?: string; replyId?: string }): boolean {
+  if (isPauseControl(message)) return true;
+  const kind = (parseCommand(message.text) ?? replyCommand(message.replyId))?.kind;
+  return kind === "start" || kind === "help";
+}
+
 const LOCALES = new Set(["en", "es", "pt"]);
 const LANGUAGE_WORDS = new Set(["lang", "language", "idioma"]);
 const ACCOUNT = /^0x[0-9a-f]{40}$/;

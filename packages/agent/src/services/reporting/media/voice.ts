@@ -79,7 +79,7 @@ export async function hearVoiceNote(
 ): Promise<VoiceOutcome> {
   const { core, openai } = deps;
   const transcriptionModel = openai?.transcriptionModel;
-  if (!openai || !transcriptionModel || !modelProcessingOn(core)) {
+  if (!openai || !transcriptionModel || !modelProcessingOn(core, asset.participantId)) {
     return limitation("media.voicePaused");
   }
   const source = core.db
@@ -110,7 +110,7 @@ export async function hearVoiceNote(
       { ...openai, transcriptionModel },
       { wav: normalized.wav, locale: input.locale, seconds: normalized.seconds },
       AbortSignal.timeout(60_000),
-      modelMeter(core)
+      modelMeter(core, asset.participantId)
     );
     if (!heard.text) return limitation("media.voiceEmpty");
     return { kind: "heard", text: heard.text, model: heard.model, seconds: normalized.seconds };

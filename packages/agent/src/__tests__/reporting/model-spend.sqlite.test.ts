@@ -17,10 +17,10 @@ import {
 import { operatorSnapshot } from "../../services/reporting/ops";
 import { drain } from "../../services/reporting/worker";
 import { reportUntilSummary } from "./support/flows";
-import { ADA, Harness, spendDailyModelCap } from "./support/harness";
+import { ADA, BOLA, Harness, spendDailyModelCap } from "./support/harness";
 
 /**
- * The model spend ledger and its $2 daily cap on real SQLite: pricing, reservations held by requests
+ * The model spend ledger, its $2 daily cap and each person's share on real SQLite: pricing, reservations held by requests
  * that never settle, requests the meter refuses at the cap, the UTC day boundary, the operator view,
  * and a chat turn that stops calling the model at the cap. Provider replies are scripted; live billing is not exercised. Files and voice
  * notes at the cap are covered beside their own pause cases in media.sqlite.test.ts and
@@ -42,9 +42,13 @@ const TRANSCRIPTION = "gpt-4o-mini-transcribe-2025-12-15";
 /** Records a request as an adapter would, settling it unless the process "dies" first. */
 function send(
   request: Partial<ModelRequest>,
-  settlement: ModelSettlement | null
+  settlement: ModelSettlement | null,
+  participantId: string | null = null
 ): (settlement: ModelSettlement) => void {
-  const settle = modelMeter(harness.core)({
+  const settle = modelMeter(
+    harness.core,
+    participantId
+  )({
     provider: "openai",
     model: EXTRACTION,
     purpose: "extraction",
@@ -96,7 +100,7 @@ describe("model spend ledger", () => {
       capReached: true,
       calls: { "openai:extraction:unanswered": 1 },
     });
-    expect(modelProcessingOn(harness.core)).toBe(false);
+    expect(modelProcessingOn(harness.core, null)).toBe(false);
     // The restarted process cannot send more: its next request is refused at exactly the cap.
     expect(() => send({}, null)).toThrow(new InterpretationUnavailableError("disabled"));
   });
@@ -121,7 +125,7 @@ describe("model spend ledger", () => {
     harness.clock.time = Date.parse("2026-10-16T23:00:00Z");
     send({}, answered({ inputTokens: 4_999_997 }));
     expect(modelSpend(harness.core).spentMicroUsd).toBe(1_999_999);
-    expect(modelProcessingOn(harness.core)).toBe(true);
+    expect(modelProcessingOn(harness.core, null)).toBe(true);
 
     // A turn records its routing and extraction requests one after the other before sending
     // either. The first reservation carries the day past the cap, so the meter refuses the second
@@ -138,15 +142,61 @@ describe("model spend ledger", () => {
       capReached: true,
       calls: { "openai:extraction:answered": 2 },
     });
-    expect(modelProcessingOn(harness.core)).toBe(false);
+    expect(modelProcessingOn(harness.core, null)).toBe(false);
 
     // The meter takes requests again from 00:00 UTC.
     harness.clock.time = Date.parse("2026-10-17T00:00:00Z");
-    expect(modelProcessingOn(harness.core)).toBe(true);
+    expect(modelProcessingOn(harness.core, null)).toBe(true);
     send({}, answered({ inputTokens: 1 }));
     // The operator's switch still decides under the cap.
     setControl(harness.core, "model_processing", false, { actor: "test", reason: "paused" });
-    expect(modelProcessingOn(harness.core)).toBe(false);
+    expect(modelProcessingOn(harness.core, null)).toBe(false);
+  });
+
+  it("stops one person at a quarter of the cap while others go on, until 00:00 UTC", () => {
+    setControl(harness.core, "model_processing", true, { actor: "test", reason: "spend share" });
+    harness.clock.time = Date.parse("2026-10-16T23:00:00Z");
+    send({}, answered({ inputTokens: 1_249_997 }), "ada");
+    expect(modelSpend(harness.core).spentMicroUsd).toBe(499_999);
+    expect(modelProcessingOn(harness.core, "ada")).toBe(true);
+    // Sent together: the first reservation reaches $0.50, so the second is refused.
+    send({ reserve: { inputTokens: 3 } }, null, "ada");
+    expect(() => send({}, null, "ada")).toThrow(new InterpretationUnavailableError("disabled"));
+    expect(modelProcessingOn(harness.core, "ada")).toBe(false);
+
+    expect(modelProcessingOn(harness.core, "bola")).toBe(true);
+    send({}, answered({ inputTokens: 3 }), "bola");
+    expect(costs()).toEqual([499_999, 2, 2]);
+
+    harness.clock.time = Date.parse("2026-10-17T00:00:00Z");
+    expect(modelProcessingOn(harness.core, "ada")).toBe(true);
+    send({}, answered({ inputTokens: 3 }), "ada");
+    // The ledger tells a day's people apart without naming them, and never links two days.
+    const keys = (
+      harness.core.db.query("SELECT person_key AS key FROM model_calls ORDER BY rowid").all() as {
+        key: string;
+      }[]
+    ).map((row) => row.key);
+    expect(keys[0]).toBe(keys[1]);
+    expect(new Set(keys).size).toBe(3);
+    expect(keys.join()).not.toMatch(/ada|bola/);
+  });
+
+  it("answers a person past their share without the model, and reads the next person with it", async () => {
+    for (const person of [ADA, BOLA]) {
+      await harness.say(person, "Today I planted twelve baobab seedlings by the fence");
+      await harness.press(person, "I agree");
+    }
+    setControl(harness.core, "model_processing", true, { actor: "test", reason: "spend share" });
+    const ada = harness.core.db
+      .query(`SELECT participant_id AS id FROM source_entries ORDER BY rowid LIMIT 1`)
+      .get() as { id: string };
+    send({}, answered({ inputTokens: 1_250_000 }), ada.id);
+    const replies = await harness.say(ADA, "It was by the north fence");
+    expect(replies).not.toEqual([]);
+    expect(harness.interpreter.requests).toHaveLength(0);
+    await harness.say(BOLA, "It was by the south fence");
+    expect(harness.interpreter.requests).toHaveLength(1);
   });
 
   it("records a chat turn's model call, then stops asking the model once the cap is reached", async () => {
@@ -249,6 +299,7 @@ describe("model spend ledger", () => {
       "output_tokens",
       "cost_micro_usd",
       "created_at",
+      "person_key",
     ]);
   });
 });

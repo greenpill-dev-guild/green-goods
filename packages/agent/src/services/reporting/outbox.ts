@@ -94,7 +94,7 @@ export function retryDelayMs(attempt: number): number {
 
 /**
  * Replies allowed without live processing consent: the notice itself, answers to consent
- * decisions, help, and outcome notices for publications already sent. Everything else waiting for
+ * decisions, help, word that messages came too fast, and outcome notices for publications already sent. Everything else waiting for
  * a participant who withdrew is suppressed at the dispatch boundary.
  */
 const CONSENT_EXEMPT = new Set([
@@ -103,6 +103,7 @@ const CONSENT_EXEMPT = new Set([
   "consent.stopped",
   "consent.deleted",
   "help",
+  "intake.limited",
   "publish.confirmed",
   "publish.published",
   "publish.unknown",
