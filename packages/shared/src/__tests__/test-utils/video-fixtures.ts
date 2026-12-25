@@ -17,7 +17,7 @@ type Bytes = Uint8Array<ArrayBuffer>;
 type Part = Bytes | string | readonly number[];
 
 /** What a recorder writes into a video. Each is text a test can look for in published bytes. */
-export const RECORDER_DETAILS = {
+const RECORDER_DETAILS = {
   location: "+52.3740+004.8897",
   make: "Google",
   model: "Pixel 8",
