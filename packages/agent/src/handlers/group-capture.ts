@@ -39,7 +39,7 @@ const log = loggers.handlers;
 
 const SILENT_RESPONSE: OutboundResponse = textResponse("");
 
-export type GroupCaptureHandler = (message: InboundMessage) => Promise<OutboundResponse>;
+type GroupCaptureHandler = (message: InboundMessage) => Promise<OutboundResponse>;
 
 interface AllowlistKey {
   chatId: string;

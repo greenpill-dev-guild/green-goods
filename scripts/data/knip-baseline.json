@@ -83,31 +83,6 @@
       ],
       "packages/admin/src/components/Vault/ImpactFunders.tsx": ["ImpactFunders"],
       "packages/admin/src/components/Vault/index.ts": ["ImpactFunders"],
-      "packages/agent/src/__tests__/reporting/support/fixtures.ts": ["ACTION_REGISTRY", "weeding"],
-      "packages/agent/src/handlers/index.ts": [
-        "handleApprove",
-        "handleCancelSubmission",
-        "handleConfirmSubmission",
-        "handleHelp",
-        "handleJoin",
-        "handlePending",
-        "handleReject",
-        "handleStart",
-        "handleStatus",
-        "handleTextSubmission",
-        "handleVoiceSubmission"
-      ],
-      "packages/agent/src/services/ai.ts": ["transcribe"],
-      "packages/agent/src/services/blockchain.ts": ["getChainId", "isGardener"],
-      "packages/agent/src/services/errors.ts": [
-        "AuthorizationError",
-        "ExternalServiceError",
-        "ValidationError"
-      ],
-      "packages/agent/src/services/pinata-upload-signer.ts": [
-        "DEFAULT_PINATA_UPLOADS_API_BASE_URL"
-      ],
-      "packages/agent/src/services/reporting/inbox.ts": ["payloadContext"],
       "packages/client/src/config/index.ts": ["clientIpfsInitialization"],
       "packages/client/src/config/ipfs.ts": ["clientIpfsInitialization"],
       "packages/contracts/script/cli/operations.mjs": [
@@ -305,42 +280,6 @@
       "scripts/lib/browser-support.d.mts": ["scripts/lib/browser-support.d.mts"]
     },
     "types": {
-      "packages/agent/src/api/http/server.types.ts": ["UploadSigningConfig"],
-      "packages/agent/src/api/server.ts": [
-        "ThirdwebCheckoutClientConfig",
-        "ThirdwebCheckoutResult",
-        "UploadSigningConfig"
-      ],
-      "packages/agent/src/handlers/index.ts": ["GroupCaptureHandler"],
-      "packages/agent/src/services/account-signatures.ts": ["AccountSignatureVerificationInput"],
-      "packages/agent/src/services/db/passkey-directory.ts": ["PasskeySource"],
-      "packages/agent/src/services/passkey-directory.ts": [
-        "PasskeyRelyingParty",
-        "VerifiedPasskeyRegistration"
-      ],
-      "packages/agent/src/services/reporting/browser-access.ts": ["ChallengeState"],
-      "packages/agent/src/services/reporting/chain.ts": ["ReceiptLog"],
-      "packages/agent/src/services/reporting/execution.ts": ["OutcomeResponse"],
-      "packages/agent/src/services/reporting/grants-store.ts": ["GrantState"],
-      "packages/agent/src/services/reporting/media-intake.ts": ["AssetKind"],
-      "packages/agent/src/services/reporting/media/detect.ts": ["UnsupportedReason"],
-      "packages/agent/src/services/reporting/media/extract.ts": ["MediaFact"],
-      "packages/agent/src/services/reporting/media/tables.ts": ["TableCell"],
-      "packages/agent/src/services/reporting/operation-subjects.ts": [
-        "ReopenReason",
-        "SubjectEvent"
-      ],
-      "packages/agent/src/services/reporting/reviews.ts": ["ReviewLifecycle"],
-      "packages/agent/src/services/reporting/transport.ts": ["DeliveryStatus", "OutboundChoice"],
-      "packages/agent/src/services/saved-offers.ts": ["SavedOffersOwnerSession"],
-      "packages/agent/src/services/subscriptions.ts": ["SubscriberInput", "SubscriptionStatus"],
-      "packages/agent/src/types.ts": [
-        "ChatContext",
-        "RateLimitResult",
-        "ResponseAttachment",
-        "ResponseButton",
-        "SessionUpdate"
-      ],
       "packages/client/src/sw/shell.ts": ["ShellManifest"],
       "packages/client/vite/pwa-shell.ts": ["PwaShellAssetsManifest"],
       "packages/contracts/script/deploy/garden-account-relay.ts": [
