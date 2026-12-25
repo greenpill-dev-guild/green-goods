@@ -35,6 +35,7 @@ interface ReviewRecordListStateProps {
   /** The search as typed, shown back when it matches nothing. */
   searchQuery: string;
   onClearSearch: () => void;
+  onRetry?: () => void;
   /** Where the tab's create flow opens; omitted for a reader who cannot create. */
   createHref?: string;
 }
@@ -53,6 +54,7 @@ function ReviewRecordGrid({
   hasDataError,
   searchQuery,
   onClearSearch,
+  onRetry,
   isEmpty,
   empty,
   older,
@@ -74,6 +76,13 @@ function ReviewRecordGrid({
             id: "hub.review.error.description",
             defaultMessage: "Refresh the workspace and try again.",
           })}
+          action={
+            onRetry ? (
+              <Button type="button" emphasis="secondary" size="compact" onClick={onRetry}>
+                {formatMessage({ id: "app.common.tryAgain", defaultMessage: "Try Again" })}
+              </Button>
+            ) : undefined
+          }
         />
       </EmptyStateShell>
     );
