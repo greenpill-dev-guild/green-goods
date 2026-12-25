@@ -25,6 +25,7 @@ import { findGarden, gardenScope, soleGarden } from "../gardens";
 import type { ReportingCore } from "../runtime";
 import type { JobOutcome } from "../worker";
 import type { MediaExtraction } from "./extract";
+import { toldOfLimit } from "./quota";
 
 /**
  * Applies one processed asset to its draft: the sanitized photo as candidate evidence and any
@@ -46,7 +47,8 @@ export type Limitation =
   | "media.voiceFailed"
   | "media.documentsOff"
   | "media.fetchFailed"
-  | "media.failed";
+  | "media.failed"
+  | "intake.limited";
 
 export interface ProcessedAsset {
   id: string;
@@ -235,7 +237,9 @@ function commitInTransaction(
   const editable = EDITABLE_STATES.has(lifecycleState(draft));
   const batch = batchOf(core, asset);
   if (result.limitation) {
-    writer.say(result.limitation);
+    // Files over a person's limits are often many at once: the chat is told once per window.
+    if (result.limitation !== "intake.limited" || !toldOfLimit(core, asset.conversationId))
+      writer.say(result.limitation);
     if (!editable) return done;
     // A report that can still change is never left with nothing asked. When the file that could
     // not be used was all it had to go on, its next step is put as it is after one that could.

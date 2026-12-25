@@ -127,6 +127,17 @@ export function settleFileBatch(
   if (!waiting) acknowledgeFiles(core, writer, draft);
 }
 
+/** How many of a person's files, across every chat linked to them, are still to be processed. */
+function filesWaiting(core: ReportingCore, participantId: string): number {
+  const row = core.db
+    .query(
+      `SELECT count(*) AS waiting FROM media_assets a
+       WHERE a.participant_id = $participant AND ${FILE_AWAITED}`
+    )
+    .get({ participant: participantId }) as { waiting: number };
+  return row.waiting;
+}
+
 export function recordMediaIntake(
   core: ReportingCore,
   input: {
@@ -140,6 +151,8 @@ export function recordMediaIntake(
   const now = core.clock.now();
   return input.media.map((reference, ordinal) => {
     const id = core.ids.id();
+    // Counted as the file arrives: its job runs after the ones ahead of it have settled.
+    const waitingAhead = filesWaiting(core, input.participantId);
     core.db
       .query(
         `INSERT OR IGNORE INTO media_assets
@@ -163,6 +176,7 @@ export function recordMediaIntake(
       kind: "process_media",
       subjectId: id,
       dedupeKey: `media:${input.sourceEntryId}:${ordinal}`,
+      payload: { waitingAhead },
     });
     return id;
   });
