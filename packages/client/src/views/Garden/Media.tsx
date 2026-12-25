@@ -15,6 +15,7 @@ import {
   validateWorkVideo,
   WORK_DOCUMENT_ACCEPT,
   WORK_DOCUMENT_MAX_COUNT,
+  WORK_PHOTO_COMPRESSION,
   type WorkMediaSource,
   fitWorkAttachments,
 } from "@green-goods/shared/modules/work/media-processing";
@@ -384,7 +385,7 @@ export const WorkMedia: React.FC<WorkMediaProps> = ({
           try {
             const [result] = await imageCompressor.compressImages(
               [file],
-              { maxSizeMB: 0.8, maxWidthOrHeight: 2048, initialQuality: 0.8, useWebWorker: true },
+              WORK_PHOTO_COMPRESSION,
               setCompressionProgress
             );
             processed = result.file;

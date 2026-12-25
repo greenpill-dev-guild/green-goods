@@ -203,7 +203,10 @@ vi.mock("@/components/Features", () => ({
 import { imageCompressor } from "@green-goods/shared/utils/work/image-compression";
 import { toastService } from "@green-goods/shared/components/Toast/toast.service";
 import { track } from "@green-goods/shared/modules/app/posthog";
-import { getWorkMediaId } from "@green-goods/shared/modules/work/media-processing";
+import {
+  getWorkMediaId,
+  WORK_PHOTO_COMPRESSION,
+} from "@green-goods/shared/modules/work/media-processing";
 import { prepareWorkSubmission } from "@green-goods/shared/modules/work/submission-flow";
 import { WorkMedia } from "../../views/Garden/Media";
 import enMessages from "@green-goods/shared/i18n/en.json";
@@ -745,5 +748,48 @@ describe("WorkMedia", () => {
     });
     await waitFor(() => expect(setImages).toHaveBeenCalled());
     expect(setImages.mock.calls[0][0]([])[0].name).toBe("saved.jpg");
+  });
+
+  it("compresses large photos with WORK_PHOTO_COMPRESSION", async () => {
+    const original = new File(["photo"], "large.jpg", { type: "image/jpeg" });
+    const compressed = new File(["small"], "large.jpg", { type: "image/jpeg" });
+    vi.mocked(imageCompressor.shouldCompress).mockReturnValueOnce(true);
+    vi.mocked(imageCompressor.compressImages).mockResolvedValueOnce([
+      {
+        file: compressed,
+        originalSize: original.size,
+        compressedSize: compressed.size,
+        compressionRatio: 0,
+      },
+    ]);
+    const setImages = vi.fn();
+    renderWithIntl(
+      <WorkMedia
+        images={[]}
+        setImages={setImages}
+        audioNotes={[]}
+        setAudioNotes={mockSetAudioNotes}
+        minRequired={1}
+      />
+    );
+    fireEvent.change(document.getElementById("work-media-upload")!, {
+      target: { files: fileListFrom([original]) },
+    });
+    await waitFor(() => expect(setImages).toHaveBeenCalled());
+    expect(imageCompressor.shouldCompress).toHaveBeenCalledWith(original, 1024);
+    expect(imageCompressor.compressImages).toHaveBeenCalledWith(
+      [original],
+      WORK_PHOTO_COMPRESSION,
+      expect.any(Function)
+    );
+    const [, options] = vi.mocked(imageCompressor.compressImages).mock.calls[0];
+    expect(options).toBe(WORK_PHOTO_COMPRESSION);
+    expect(options).toEqual({
+      maxSizeMB: 0.8,
+      maxWidthOrHeight: 2048,
+      initialQuality: 0.8,
+      useWebWorker: true,
+    });
+    expect(setImages.mock.calls[0][0]([])[0]).toBe(compressed);
   });
 });
