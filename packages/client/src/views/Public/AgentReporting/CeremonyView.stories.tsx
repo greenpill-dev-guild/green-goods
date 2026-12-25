@@ -66,9 +66,10 @@ const resource: ResourceView = {
   gardenLabel: "Aiyeloja Family Garden",
   title: "Planted baobab seedlings",
   lines: [
-    { label: "Activity", value: "Tree planting" },
-    { label: "Time spent", value: "3 h" },
+    { field: "activity", label: "Activity", value: "Tree planting" },
+    { field: "timeSpent", label: "Time spent", value: "3 h" },
     {
+      field: "description",
       label: "Description",
       value: "Planted twelve baobab seedlings along the fence and watered them.",
     },
@@ -565,9 +566,13 @@ export const GrantReview: Story = {
       kind: "review",
       operation: reviewOperation,
       lines: [
-        { label: "Decision", value: "Approve" },
-        { label: "Confidence", value: "High" },
-        { label: "Feedback", value: "Seedlings planted and watered as reported." },
+        { field: "decision", label: "Decision", value: "Approve", answer: "approve" },
+        { field: "confidence", label: "Confidence", value: "High", answer: "confidenceHigh" },
+        {
+          field: "feedback",
+          label: "Feedback",
+          value: "Seedlings planted and watered as reported.",
+        },
       ],
       evidence: [],
     },

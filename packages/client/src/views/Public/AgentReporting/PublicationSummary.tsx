@@ -5,6 +5,7 @@ import { useIntl } from "react-intl";
 import { FormCard } from "@/components/Cards/Form/FormCard";
 import { Carousel, CarouselContent, CarouselItem } from "@/components/Display/Carousel/Carousel";
 import { ImageWithFallback } from "@green-goods/shared/components/Display/ImageWithFallback";
+import { SUMMARY_ANSWERS, SUMMARY_FIELDS } from "./messages";
 
 type Resource = NonNullable<AgentReportingCeremony["resource"]>;
 type HeadingLevel = "h2" | "h3";
@@ -16,7 +17,8 @@ const PREVIEWABLE = /^image\/(jpeg|png|webp)$/;
  * The exact publication as the Agent froze it, drawn as the app reviews a work submission: its
  * photos under Media, in the same carousel and full-screen preview, then its title and every line
  * under Details, one card each. A file without a preview keeps its own card, so nothing that will
- * be published is left off the page.
+ * be published is left off the page. A line the Agent names by code reads in the page's language;
+ * an activity's own questions keep the words the activity was written in.
  */
 export function PublicationSummary({
   resource,
@@ -102,9 +104,13 @@ export function PublicationSummary({
       ) : null}
       {lines.map((line) => (
         <FormCard
-          key={line.label}
-          label={line.label}
-          value={<LineValue>{line.value}</LineValue>}
+          key={`${line.field ?? ""}:${line.label}`}
+          label={line.field ? intl.formatMessage(SUMMARY_FIELDS[line.field]) : line.label}
+          value={
+            <LineValue>
+              {line.answer ? intl.formatMessage(SUMMARY_ANSWERS[line.answer]) : line.value}
+            </LineValue>
+          }
           Icon={RiFileFill}
         />
       ))}

@@ -10245,5 +10245,21 @@
   "hub.review.confirm.several.stopped.message": "Any promise still waiting stays ticked, so you can try again.",
   "hub.review.confirm.several.stopped.title": "Confirmations stopped",
   "hub.review.confirm.several.tally": "{count, plural, one {# promise to confirm} other {# promises to confirm}}",
-  "hub.review.confirm.several.title": "{count, plural, one {Confirm # Promise Kept} other {Confirm # Promises Kept}}"
+  "hub.review.confirm.several.title": "{count, plural, one {Confirm # Promise Kept} other {Confirm # Promises Kept}}",
+  "public.reporting.review.field.activity": "Activity",
+  "public.reporting.review.field.timeSpent": "Time spent",
+  "public.reporting.review.field.description": "Description",
+  "public.reporting.review.field.work": "Work",
+  "public.reporting.review.field.gardener": "Gardener",
+  "public.reporting.review.field.decision": "Decision",
+  "public.reporting.review.field.confidence": "Confidence",
+  "public.reporting.review.field.feedback": "Feedback",
+  "public.reporting.review.field.method": "Method",
+  "public.reporting.review.answer.approve": "Approve",
+  "public.reporting.review.answer.reject": "Reject",
+  "public.reporting.review.answer.confidenceNone": "None",
+  "public.reporting.review.answer.confidenceLow": "Low",
+  "public.reporting.review.answer.confidenceMedium": "Medium",
+  "public.reporting.review.answer.confidenceHigh": "High",
+  "public.reporting.review.answer.humanReview": "Human review"
 }

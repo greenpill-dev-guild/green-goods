@@ -1,5 +1,6 @@
 import type { AgentReportingCeremony } from "@green-goods/shared/hooks/agent-reporting/useAgentReportingCeremony";
 import type { AgentReportingRecovery } from "@green-goods/shared/hooks/agent-reporting/useAgentReportingRecovery";
+import type { SummaryAnswer, SummaryField } from "@green-goods/shared/modules/agent-reporting";
 import type { MessageDescriptor } from "react-intl";
 
 type Copy = { title: MessageDescriptor; body?: MessageDescriptor };
@@ -257,3 +258,30 @@ export const STATUS_COPY = {
     },
   },
 } as const;
+
+/** What each line of the publication summary is called. */
+export const SUMMARY_FIELDS: Record<SummaryField, MessageDescriptor> = {
+  activity: { id: "public.reporting.review.field.activity", defaultMessage: "Activity" },
+  timeSpent: { id: "public.reporting.review.field.timeSpent", defaultMessage: "Time spent" },
+  description: { id: "public.reporting.review.field.description", defaultMessage: "Description" },
+  work: { id: "public.reporting.review.field.work", defaultMessage: "Work" },
+  gardener: { id: "public.reporting.review.field.gardener", defaultMessage: "Gardener" },
+  decision: { id: "public.reporting.review.field.decision", defaultMessage: "Decision" },
+  confidence: { id: "public.reporting.review.field.confidence", defaultMessage: "Confidence" },
+  feedback: { id: "public.reporting.review.field.feedback", defaultMessage: "Feedback" },
+  method: { id: "public.reporting.review.field.method", defaultMessage: "Method" },
+};
+
+/** The fixed answers a decision's summary can hold. */
+export const SUMMARY_ANSWERS: Record<SummaryAnswer, MessageDescriptor> = {
+  approve: { id: "public.reporting.review.answer.approve", defaultMessage: "Approve" },
+  reject: { id: "public.reporting.review.answer.reject", defaultMessage: "Reject" },
+  confidenceNone: { id: "public.reporting.review.answer.confidenceNone", defaultMessage: "None" },
+  confidenceLow: { id: "public.reporting.review.answer.confidenceLow", defaultMessage: "Low" },
+  confidenceMedium: {
+    id: "public.reporting.review.answer.confidenceMedium",
+    defaultMessage: "Medium",
+  },
+  confidenceHigh: { id: "public.reporting.review.answer.confidenceHigh", defaultMessage: "High" },
+  humanReview: { id: "public.reporting.review.answer.humanReview", defaultMessage: "Human review" },
+};

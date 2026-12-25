@@ -10245,5 +10245,21 @@
   "hub.review.confirm.several.stopped.message": "As promessas que ainda estão esperando continuam marcadas para você tentar de novo.",
   "hub.review.confirm.several.stopped.title": "Confirmações interrompidas",
   "hub.review.confirm.several.tally": "{count, plural, one {# promessa para confirmar} other {# promessas para confirmar}}",
-  "hub.review.confirm.several.title": "{count, plural, one {Confirmar # promessa como cumprida} other {Confirmar # promessas como cumpridas}}"
+  "hub.review.confirm.several.title": "{count, plural, one {Confirmar # promessa como cumprida} other {Confirmar # promessas como cumpridas}}",
+  "public.reporting.review.field.activity": "Atividade",
+  "public.reporting.review.field.timeSpent": "Tempo dedicado",
+  "public.reporting.review.field.description": "Descrição",
+  "public.reporting.review.field.work": "Trabalho",
+  "public.reporting.review.field.gardener": "Jardineiro",
+  "public.reporting.review.field.decision": "Decisão",
+  "public.reporting.review.field.confidence": "Confiança",
+  "public.reporting.review.field.feedback": "Comentário",
+  "public.reporting.review.field.method": "Método",
+  "public.reporting.review.answer.approve": "Aprovar",
+  "public.reporting.review.answer.reject": "Rejeitar",
+  "public.reporting.review.answer.confidenceNone": "Nenhuma",
+  "public.reporting.review.answer.confidenceLow": "Baixa",
+  "public.reporting.review.answer.confidenceMedium": "Média",
+  "public.reporting.review.answer.confidenceHigh": "Alta",
+  "public.reporting.review.answer.humanReview": "Revisão humana"
 }

@@ -79,6 +79,14 @@ describe("browser ceremony client against the Agent API", () => {
     const access = await page.access(challenge.challengeId);
     expect(access.scope).toMatchObject({ purpose: "publish_work", resourceKind: "draft" });
     const view = await page.draft(access.scope.resourceId ?? "");
+    // The fixed lines carry the codes the page translates; the activity's own questions carry none.
+    expect(view.lines.map((line) => line.field)).toEqual([
+      "activity",
+      "timeSpent",
+      "description",
+      ...view.lines.slice(3).map(() => undefined),
+    ]);
+    expect(view.lines.length).toBeGreaterThan(3);
     const operation = view.operation;
     const envelope = operation?.envelope;
     if (!operation || !envelope) throw new Error("No frozen envelope");
