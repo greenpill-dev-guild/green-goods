@@ -1,3 +1,4 @@
+import type { FormatMessage } from "@/components/formatMessage";
 import { Alert } from "@green-goods/shared/components/Alert";
 import {
   isRetriablePoolSetupFailure,
@@ -6,11 +7,6 @@ import {
 import { RiShieldCheckLine } from "@remixicon/react";
 import { useIntl } from "react-intl";
 import { retryPromptCount } from "./setupWrites";
-
-type FormatMessage = (
-  descriptor: { id: string; defaultMessage: string },
-  values?: Record<string, string | number>
-) => string;
 
 /** Why the run stopped, in the words the steward reads first. */
 function failureMessage(

@@ -1,3 +1,4 @@
+import type { FormatMessage } from "@/components/formatMessage";
 import { cycleStanding } from "@green-goods/shared/commitment-pooling";
 import {
   COMMITMENT_COMPOSER_ERROR_IDS,
@@ -147,11 +148,6 @@ export interface SeedCycleOption {
 
 /** Reads a composer field's validation message, or undefined while it is clean. */
 export type SeedFieldError = (field: keyof CommitmentComposerValues) => string | undefined;
-
-type FormatMessage = (
-  descriptor: { id: string; defaultMessage: string },
-  values?: Record<string, string | number>
-) => string;
 
 /** A translated message, with the numbers it names taken from their constants. */
 interface SeedErrorMessage {

@@ -4,10 +4,9 @@
  * function, so the row and the footer never read the same mint two ways.
  */
 
+import type { FormatMessage } from "@/components/formatMessage";
 import type { MintingState } from "@green-goods/shared/stores/useHypercertWizardStore";
 import type { FlowSendPhase, FlowSendStatus } from "@/components/Layout/FlowSendFooter";
-
-type FormatMessage = (descriptor: { id: string; defaultMessage: string }) => string;
 
 export function hypercertSendStatus(input: {
   phase: FlowSendPhase;
