@@ -5,7 +5,7 @@ import { toWorkDisplayTitle } from "@green-goods/shared/utils/work/workTitles";
 import { Helmet } from "react-helmet-async";
 import { useIntl } from "react-intl";
 import { Link, useParams } from "react-router-dom";
-import { ImageWithFallback } from "@/components/Display/Image/ImageWithFallback";
+import { ImageWithFallback } from "@green-goods/shared/components/Display/ImageWithFallback";
 import { PublicFooter } from "@/components/Public/PublicFooter";
 import { PublicInstallCta } from "@/components/Public/PublicInstallCta";
 import { formatNoteDate, NoteAuthor } from "./GardenDetailAtoms";

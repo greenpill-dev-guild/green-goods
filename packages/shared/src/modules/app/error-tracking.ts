@@ -6,7 +6,6 @@ export { addBreadcrumb, getBreadcrumbs, clearBreadcrumbs } from "./error-breadcr
 export type { ErrorSeverity, ErrorCategory, ErrorContext } from "./error-categories";
 export {
   getNetworkContext,
-  getTimeSincePageLoad,
   trackError,
   trackFatalError,
   trackWarning,

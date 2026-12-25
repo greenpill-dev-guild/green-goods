@@ -8,7 +8,7 @@ import React from "react";
 import { useIntl } from "react-intl";
 import { queuedWorkStatusMessage, readQueuedWorkState } from "./queuedWorkCopy";
 
-export interface MinimalWorkCardProps {
+interface MinimalWorkCardProps {
   work: Work;
   onClick: () => void;
   className?: string;

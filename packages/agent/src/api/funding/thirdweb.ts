@@ -22,7 +22,7 @@ const HEX_RE = /^0x[a-fA-F0-9]+$/;
 const THIRDWEB_WEBHOOK_TOLERANCE_SECONDS = 300;
 const DEFAULT_THIRDWEB_API_BASE_URL = "https://api.thirdweb.com";
 
-export interface ThirdwebCheckoutResult {
+interface ThirdwebCheckoutResult {
   providerSessionId: string;
   providerPaymentId?: string;
   checkoutSession: ClientCheckoutSession;

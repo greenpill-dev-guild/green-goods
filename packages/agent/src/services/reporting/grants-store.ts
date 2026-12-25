@@ -9,7 +9,7 @@ import type { ReportingCore } from "./runtime";
  * immediately; only verified on-chain revocation or expiry removes the delegated key's authority.
  * Budgets are reserved atomically and never reset by retries.
  */
-export type GrantState =
+type GrantState =
   | "proposed"
   | "owner_authorization_pending"
   | "enabling"

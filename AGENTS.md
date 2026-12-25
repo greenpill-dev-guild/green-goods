@@ -252,7 +252,7 @@ actions as WebMCP tools.
 | PostHog queries | [Surface selection and privacy](.claude/context/posthog-questions.md); select the project before every query |
 | Contract deployment or upgrade review | [Contracts guide](packages/contracts/AGENTS.md#phase-aware-artifact-review); distinguish pending broadcast from post-broadcast blockers |
 | Plans, team coordination, or hub closeout | `plan`; use its closeout procedure and preserve the owning hub's execution truth |
-| Commit, push, PR, or release | `ship` and the [validation pipeline](.claude/context/validation-pipeline.md) |
+| Commit, push, PR, or release | `ship-change` and the [validation pipeline](.claude/context/validation-pipeline.md) |
 | Claude-specific browser tools or Codex dispatch | [Claude harness notes](.claude/context/claude-code.md) |
 
 ## Linear Workspace
@@ -283,7 +283,7 @@ or owning handoff; unknown timing and human attention stay unknown.
 ## Shared skills and harness configuration
 
 Edit shared skills in `.claude/skills`; `.agents/skills` is its symlinked Codex discovery path. Do
-not replace the symlink with a second copy. The review, debug, plan, ship and research skills come
+not replace the symlink with a second copy. The review, debug, plan, ship-change and research skills come
 from the shared agent kit (dev-surfaces `agents/kit/skills`): change their method there first, and
 keep Green Goods specifics in `.agents/adapter.md`, which they read. Project-specific settings and
 hooks live in `.claude/settings.json` and `.codex/`; they enforce tool behavior beyond prose

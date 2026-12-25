@@ -28,6 +28,7 @@ import { isDiscardableJob } from "../../modules/job-queue/job-recovery";
 import {
   hasRecordedSend,
   isTerminallyFailedJob,
+  mayHaveUnrecordedSend,
   recordedSendAwaiting,
 } from "../../modules/job-queue/queue-policy";
 import { creationRefusalOf } from "../../modules/commitment-pooling/creation-standing";
@@ -41,14 +42,10 @@ import {
   COMMITMENT_JOB_KINDS,
   commitmentJobPrerequisite,
 } from "../../modules/commitment-pooling/jobs";
-import { TransactionConfirmationPendingError } from "../../modules/transactions/types";
 import type { Job } from "../../types/job-queue";
 import type { Address } from "../../types/domain";
 import { parseContractError } from "../../utils/errors/contract-errors";
 import { classifyTxError } from "../../utils/errors/tx-error-classifier";
-
-/** What the queue stores when a send went out and its receipt could not be read. */
-const CONFIRMATION_PENDING_ERROR = new TransactionConfirmationPendingError().message;
 
 /**
  * Why a queued act's last send did not go, as translated copy a row may show:
@@ -95,14 +92,11 @@ export interface PendingCommitmentCreation {
   discardable: boolean;
   /** Frozen deadline for a display-group copy; absent on legacy creations. */
   groupDueDate?: string;
-  /** A recorded send must still be reconciled after the deadline. */
+  /** A send of it may still land: it is only checked, never dropped, even past its deadline. */
   hasRecordedSend?: boolean;
-  /**
-   * Its last send went out and was never answered, and the queue keeps no transaction for it: it
-   * may still land, so a failed try is not said and no new one is offered.
-   */
-  mayHaveSent?: boolean;
-  /** Why its last send failed; absent when none has, and once it is tried again. */
+  /** Queued before its sends were recorded, so a try that failed may have gone out all the same. */
+  mayHaveUnrecordedSend?: boolean;
+  /** Why its last send did not go; absent when none has failed, and once it is tried again. */
   sendFailure?: FailedSendReason;
   createdAt: number;
 }
@@ -256,15 +250,21 @@ function explainFailedSend(lastError?: string): FailedSendReason | undefined {
 }
 
 /**
- * Whether a creation went out with no transaction to show for it. A creation keeps its transaction
- * rather than a send record, and a passkey's names none until its receipt is read. One whose receipt
- * outlasted the limit waits; one whose receipt could not be read is stored as a failed try.
+ * What an earlier version stored for a creation that went out and was never answered. A phone
+ * keeps that text across App updates, and it is all such a job has to say so.
  */
-function creationMayHaveSent(job: Job): boolean {
-  return (
-    job.meta?.waitingReason === "awaiting-confirmation" ||
-    job.lastError === CONFIRMATION_PENDING_ERROR
-  );
+const EARLIER_UNANSWERED_SEND = "transaction-confirmation-pending";
+
+/**
+ * Why a creation still on this phone did not go. One that waits for the chain has not failed,
+ * whatever an earlier try left behind, and one whose lost send never landed reads as not sent.
+ */
+function explainUnsentCreation(job: Job): FailedSendReason | undefined {
+  if (job.meta?.waitingReason === "awaiting-confirmation") return undefined;
+  if (mayHaveUnrecordedSend(job) && job.lastError === EARLIER_UNANSWERED_SEND) return undefined;
+  if (job.meta?.waitingReason === "send-intent-expired")
+    return { messageId: "app.pool.queued.notSentNote" };
+  return explainFailedSend(job.lastError);
 }
 
 /**
@@ -416,12 +416,12 @@ export function useCommitmentQueueState(viewer?: Address | null): CommitmentQueu
           ...(payload.metadata?.displayGroup && payload.dueDate
             ? { groupDueDate: String(payload.dueDate) }
             : {}),
-          // Creations record submittedTxHash in meta; acts use sendCheckpoint.
-          // Discardability also accounts for a broadcast retained in memory.
+          // Discardability also accounts for a broadcast retained in memory, and for the
+          // transaction an earlier version kept in the job's meta.
           hasRecordedSend: !isDiscardableJob(job),
-          mayHaveSent: creationMayHaveSent(job),
+          mayHaveUnrecordedSend: mayHaveUnrecordedSend(job),
           // One that gave up says so in its own words, not as a failed send.
-          sendFailure: failed ? undefined : explainFailedSend(job.lastError),
+          sendFailure: failed ? undefined : explainUnsentCreation(job),
           createdAt: job.createdAt,
         });
       }
