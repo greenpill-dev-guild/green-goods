@@ -43,9 +43,7 @@
       "tests/fixtures/anvil-fork.ts": ["anvil"]
     },
     "dependencies": {
-      "docs/package.json": ["@docusaurus/core", "@docusaurus/faster"],
-      "packages/admin/package.json": ["@tanstack/react-query-persist-client"],
-      "packages/client/package.json": ["@radix-ui/react-slot", "react-device-frameset"]
+      "docs/package.json": ["@docusaurus/core", "@docusaurus/faster"]
     },
     "devDependencies": {
       "docs/package.json": ["@tinacms/cli"],
