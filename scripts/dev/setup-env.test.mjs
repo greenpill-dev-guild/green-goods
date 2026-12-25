@@ -1,11 +1,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { chmodSync, copyFileSync, mkdirSync, mkdtempSync, readFileSync, symlinkSync, writeFileSync, rmSync } from "node:fs";
+import { chmodSync, copyFileSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, symlinkSync, writeFileSync, rmSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { dependencyReadiness, readEnginesNodeFloor, readPinnedNodeVersion } from "../lib/dev-shared.js";
+import { dependencyReadiness, fixtureGitEnvironment, readEnginesNodeFloor, readPinnedNodeVersion } from "../lib/dev-shared.js";
 import { createBaselineEnv } from "../lib/setup-env.mjs";
 import { applyGroupEnvironment } from "./stack.js";
 
@@ -165,29 +165,36 @@ test("the doctor passes the prod indexer check only when the launcher would star
   assert.equal(indexerCheck(hosted).level, "pass");
 });
 
-// Git's own variables would point a fixture's `git` at this repository when a hook runs the tests.
-const hookFreeEnvironment = Object.fromEntries(Object.entries(process.env).filter(([name]) => !name.startsWith("GIT_")));
-
-test("installing dependencies replaces only husky's own hook path", (t) => {
+test("installing dependencies replaces a hook path only when it is husky's own or gone", (t) => {
   const { prepare } = JSON.parse(readFileSync(path.join(projectRoot, "package.json"), "utf8")).scripts;
-  const root = mkdtempSync(path.join(os.tmpdir(), "gg-prepare-"));
+  const root = realpathSync(mkdtempSync(path.join(os.tmpdir(), "gg-prepare-")));
   t.after(() => rmSync(root, { recursive: true, force: true }));
+  const machineHooks = path.join(root, "machine hooks");
+  mkdirSync(machineHooks);
+  mkdirSync(path.join(root, ".husky/_"), { recursive: true });
   writeStub(path.join(root, "bin/husky"), "git config core.hooksPath .husky/_; echo installed");
-  const env = { ...hookFreeEnvironment, PATH: `${path.join(root, "bin")}:${process.env.PATH}` };
+  // A hooks folder in someone's own Git settings is not a choice about this repository.
+  writeFileSync(path.join(root, "gitconfig"), `[core]\n\thooksPath = ${machineHooks}\n`);
+  const env = {
+    ...fixtureGitEnvironment(),
+    GIT_CONFIG_GLOBAL: path.join(root, "gitconfig"),
+    PATH: `${path.join(root, "bin")}:${process.env.PATH}`,
+  };
   const git = (...args) => spawnSync("git", args, { cwd: root, encoding: "utf8", env }).stdout.trim();
   git("init", "-q");
 
-  // A fresh clone, then the same clone or another worktree of it, where husky still has to write its files.
-  for (const before of ["", ".husky/_"]) {
-    const { status, stdout } = spawnSync("sh", ["-c", prepare], { cwd: root, encoding: "utf8", env });
-    assert.deepEqual([status, stdout.trim()], [0, "installed"], `hook path "${before}"`);
-    assert.equal(git("config", "core.hooksPath"), ".husky/_");
+  const afterInstall = (hookPath) => {
+    if (hookPath) git("config", "core.hooksPath", hookPath);
+    const { status, stdout, stderr } = spawnSync("sh", ["-c", prepare], { cwd: root, encoding: "utf8", env });
+    assert.equal(status, 0, stderr);
+    return [stdout.trim(), git("config", "--local", "core.hooksPath")];
+  };
+  const installed = ["installed", ".husky/_"];
+  assert.deepEqual(afterInstall(), installed, "a fresh clone");
+  for (const hookPath of [".husky/_", path.join(root, ".husky/_"), path.join(root, "deleted")]) {
+    assert.deepEqual(afterInstall(hookPath), installed, hookPath);
   }
-
-  git("config", "core.hooksPath", "/machine/hooks");
-  const { status, stdout } = spawnSync("sh", ["-c", prepare], { cwd: root, encoding: "utf8", env });
-  assert.deepEqual([status, stdout], [0, ""]);
-  assert.equal(git("config", "core.hooksPath"), "/machine/hooks");
+  assert.deepEqual(afterInstall(machineHooks), ["", machineHooks]);
 });
 
 test("Codex installs in the dev machine when there is one, after Git's own writes", (t) => {

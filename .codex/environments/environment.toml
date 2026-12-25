@@ -69,10 +69,11 @@ trust_mise_config() {
   done
 }
 
+# Unlike setup, this keeps the Mac's own tools: inside a dev machine the folders
+# it deletes are mount points, which cannot be removed.
 trust_mise_config
 prepend_path "$HOME/.local/share/mise/shims"
 prepend_path "$HOME/.bun/bin"
-prepend_path "$HOME/.local/share/dev-machine/bin"
 export PATH
 
 bun run dev:clean
