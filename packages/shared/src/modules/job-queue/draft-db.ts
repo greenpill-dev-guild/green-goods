@@ -1,5 +1,5 @@
 import { type DraftDatabase, draftConnection } from "./draft-connection";
-import { MAX_DRAFTS_PER_USER, saveDraftSnapshot } from "./draft-snapshot";
+import { markAttachmentStored, MAX_DRAFTS_PER_USER, saveDraftSnapshot } from "./draft-snapshot";
 import { computeFirstIncompleteStep, hasMeaningfulDraftDetails, isWorkDraft } from "./draft-state";
 
 export { computeFirstIncompleteStep } from "./draft-state";
@@ -291,6 +291,8 @@ class DraftStore {
               img.id,
               img.contentHash ?? (await hashWorkBytes(fileData.data))
             );
+            // A legacy row, which holds a File, is still rewritten by the draft's next save.
+            if (img.fileData?.data) markAttachmentStored(file, draftId);
             return { id: img.id, kind: img.kind ?? "media", file, url: "" };
           } catch (error) {
             if (!onUnreadable) throw error;

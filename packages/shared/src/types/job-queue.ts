@@ -280,6 +280,9 @@ export interface DraftWorkLink {
   takesUp?: true;
 }
 
+/** What a save compares about a stored attachment, without the file itself. */
+export type DraftAttachmentSummary = Pick<DraftImage, "id" | "kind" | "order" | "contentHash">;
+
 export interface WorkDraftRecord {
   kind?: "work";
   /**
@@ -292,6 +295,12 @@ export interface WorkDraftRecord {
   legacyEntries?: Array<{ id: string; index: number; name: string }>;
   thumbnail?: { attachmentId: string; contentHash?: string } | null;
   attachmentCount?: number;
+  /**
+   * The draft's stored attachments as of `revision`, so a save can compare them
+   * without loading the files. It says nothing once the draft has moved past that
+   * revision: a build that does not know this field carries it along unchanged.
+   */
+  attachmentManifest?: { revision: number; attachments: DraftAttachmentSummary[] };
   legacyRecovery?: boolean;
   tags?: string[];
   location?: ApproximateWorkLocation;
