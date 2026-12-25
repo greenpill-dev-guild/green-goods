@@ -473,6 +473,7 @@ export {
 export type {
   CompressionOptions,
   CompressionResult,
+  CompressionStats,
 } from "./work/image-compression";
 export {
   calculateCompressionRatio,

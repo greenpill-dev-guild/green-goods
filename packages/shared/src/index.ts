@@ -1136,6 +1136,7 @@ export type {
   ClassValue,
   CompressionOptions,
   CompressionResult,
+  CompressionStats,
   FormatAddressOptions,
   FormatAddressVariant,
   GardenMemberLike,
