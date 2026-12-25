@@ -58,7 +58,12 @@ export function PoolQueuedRows({ console: pool, rows, now }: PoolQueuedRowsProps
   return (
     <ul className="@container flex flex-col gap-(--gg-list-gap)" data-testid="pool-queued">
       {rows.map((row) => {
-        const phase = pool.queuedPhase(row.jobId);
+        const sendPhase = pool.queuedPhase(row.jobId);
+        // A check that could not run says nothing about the send on record, which may still land.
+        const phase =
+          row.hasRecordedSend && sendPhase.status === "failed"
+            ? ({ status: "idle" } as const)
+            : sendPhase;
         const pill = queuedCreationPill(row, phase.status, formatMessage);
         const expired =
           !row.hasRecordedSend &&

@@ -1435,9 +1435,14 @@ describe("GardenPoolTab (W7)", () => {
           hasRecordedSend: true,
         },
       ],
+      // An earlier Check Again could not run, which says nothing about the send itself.
+      queuedPhase: (jobId: string) => ({ status: "failed", key: jobId }),
     });
     renderTab();
     const row = within(screen.getByTestId("pool-queued")).getByRole("listitem");
+    expect(row).toHaveTextContent("Confirming");
+    expect(row).not.toHaveTextContent("Didn't send");
+    expect(row).not.toHaveTextContent("nothing changed");
     expect(within(row).queryByRole("button", { name: "Discard" })).not.toBeInTheDocument();
     fireEvent.click(within(row).getByRole("button", { name: "Check Again" }));
     await waitFor(() =>
