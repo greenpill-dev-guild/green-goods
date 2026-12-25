@@ -10,7 +10,7 @@ import type {
 import type { PublicFundingIntentKind } from "@green-goods/shared/public-contracts/core";
 import { useIntl } from "react-intl";
 import { Link } from "react-router-dom";
-import { ImageWithFallback } from "@/components/Display/Image/ImageWithFallback";
+import { ImageWithFallback } from "@green-goods/shared/components/Display/ImageWithFallback";
 import {
   EditorialGhostButton,
   EditorialLinkArrow,

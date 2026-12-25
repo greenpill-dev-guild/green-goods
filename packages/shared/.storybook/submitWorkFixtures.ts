@@ -31,7 +31,7 @@ import { stagedWorkPhoto } from "./workPhotoFixtures";
 type SubmitWorkController = ReturnType<typeof useWorkSubmissionFlowController>;
 type StartStep = SubmitWorkController["start"];
 
-export const SEEDLING_PROMISE = "Transplant 36 seedlings into the east beds";
+const SEEDLING_PROMISE = "Transplant 36 seedlings into the east beds";
 
 /** The promise, as the pinned card's sheet reads it: live, in Autumn Planting 2026. */
 export const SEEDLING_COMMITMENT = commitmentFixture({
@@ -45,7 +45,7 @@ export const SEEDLING_COMMITMENT = commitmentFixture({
   targetUnits: 36n,
 });
 
-export const SEEDLING_INTENT: WorkLinkIntent = {
+const SEEDLING_INTENT: WorkLinkIntent = {
   commitmentId: 12n,
   requirementIndex: 0,
   actionUID: 5,

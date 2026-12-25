@@ -39,8 +39,7 @@ Useful references:
 - `tests/fixtures/playwright-services.ts` controls which app servers and indexer are required.
 - `tests/fixtures/anvil-fork.ts` owns the local fork lifecycle.
 - `tests/fixtures/contract-helpers.ts` loads deployment artifacts for browser tests.
-- `tests/helpers/test-utils.ts` exports `ClientTestHelper` and `AdminTestHelper`.
-- `tests/helpers/test-config.ts` owns shared visibility deadlines; `test-utils.ts` owns app/indexer URLs.
+- `tests/helpers/test-utils.ts` exports `ClientTestHelper` and `AdminTestHelper`, and owns app/indexer URLs.
 - `tests/helpers/reporting-ceremony.ts` stands in for the chat, the passkey directory, the hosted
   passkey server and the chain behind the reporting ceremony's Account step.
 - `tests/specs/client.passkey.spec.ts` owns its strict rejection server substitute and virtual

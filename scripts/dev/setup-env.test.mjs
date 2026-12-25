@@ -1,11 +1,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { chmodSync, copyFileSync, mkdirSync, mkdtempSync, readFileSync, symlinkSync, writeFileSync, rmSync } from "node:fs";
+import { chmodSync, copyFileSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, symlinkSync, writeFileSync, rmSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { dependencyReadiness, readEnginesNodeFloor, readPinnedNodeVersion } from "../lib/dev-shared.js";
+import { dependencyReadiness, fixtureGitEnvironment, readEnginesNodeFloor, readPinnedNodeVersion } from "../lib/dev-shared.js";
 import { createBaselineEnv } from "../lib/setup-env.mjs";
 import { applyGroupEnvironment } from "./stack.js";
 
@@ -28,6 +28,12 @@ function nodeOnPath(t, version) {
   writeFileSync(executable, `#!/bin/sh\necho ${version}\n`);
   chmodSync(executable, 0o755);
   return directory;
+}
+
+/** An executable shell script at `file`, with its folder. */
+function writeStub(file, body) {
+  mkdirSync(path.dirname(file), { recursive: true });
+  writeFileSync(file, `#!/bin/sh\n${body}\n`, { mode: 0o755 });
 }
 
 // This test concerns tool detection, not the developer's environment. Execute the unchanged
@@ -157,4 +163,64 @@ test("the doctor passes the prod indexer check only when the launcher would star
   }
 
   assert.equal(indexerCheck(hosted).level, "pass");
+});
+
+test("installing dependencies replaces a hook path only when it is husky's own or gone", (t) => {
+  const { prepare } = JSON.parse(readFileSync(path.join(projectRoot, "package.json"), "utf8")).scripts;
+  const root = realpathSync(mkdtempSync(path.join(os.tmpdir(), "gg-prepare-")));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const machineHooks = path.join(root, "machine hooks");
+  mkdirSync(machineHooks);
+  mkdirSync(path.join(root, ".husky/_"), { recursive: true });
+  writeStub(path.join(root, "bin/husky"), "git config core.hooksPath .husky/_; echo installed");
+  // A hooks folder in someone's own Git settings is not a choice about this repository.
+  writeFileSync(path.join(root, "gitconfig"), `[core]\n\thooksPath = ${machineHooks}\n`);
+  const env = {
+    ...fixtureGitEnvironment(),
+    GIT_CONFIG_GLOBAL: path.join(root, "gitconfig"),
+    PATH: `${path.join(root, "bin")}:${process.env.PATH}`,
+  };
+  const git = (...args) => spawnSync("git", args, { cwd: root, encoding: "utf8", env }).stdout.trim();
+  git("init", "-q");
+
+  const afterInstall = (hookPath) => {
+    if (hookPath) git("config", "core.hooksPath", hookPath);
+    const { status, stdout, stderr } = spawnSync("sh", ["-c", prepare], { cwd: root, encoding: "utf8", env });
+    assert.equal(status, 0, stderr);
+    return [stdout.trim(), git("config", "--local", "core.hooksPath")];
+  };
+  const installed = ["installed", ".husky/_"];
+  assert.deepEqual(afterInstall(), installed, "a fresh clone");
+  for (const hookPath of [".husky/_", path.join(root, ".husky/_"), path.join(root, "deleted")]) {
+    assert.deepEqual(afterInstall(hookPath), installed, hookPath);
+  }
+  assert.deepEqual(afterInstall(machineHooks), ["", machineHooks]);
+});
+
+test("Codex installs in the dev machine when there is one, after Git's own writes", (t) => {
+  const environment = readFileSync(path.join(projectRoot, ".codex/environments/environment.toml"), "utf8");
+  const setup = environment.match(/\[setup\]\nscript = '''\n([\s\S]*?)'''/)[1];
+  const home = mkdtempSync(path.join(os.tmpdir(), "gg-codex-setup-"));
+  t.after(() => rmSync(home, { recursive: true, force: true }));
+  writeStub(path.join(home, "git/git"), 'case "$*" in "submodule status"*) cat "$HOME/status" ;; *) echo "git $*" ;; esac');
+  const run = (submoduleStatus) => {
+    writeFileSync(path.join(home, "status"), submoduleStatus);
+    const env = { HOME: home, PATH: `${path.join(home, "git")}:/usr/bin:/bin` };
+    const { status, stdout, stderr } = spawnSync("bash", ["-c", setup], { cwd: home, encoding: "utf8", env });
+    assert.equal(status, 0, stderr);
+    return stdout.trim().split("\n");
+  };
+  const missing = "-abc packages/one\n-abc packages/two\n";
+  const fetched = "git submodule update --init --recursive";
+
+  writeStub(path.join(home, ".local/share/mise/shims/npm"), 'echo "host npm $*"');
+  writeStub(path.join(home, ".bun/bin/bun"), "echo host bun");
+  assert.deepEqual(run(missing), [fetched, "host npm run setup -- --profile isolated"]);
+
+  writeStub(path.join(home, ".local/share/dev-machine/bin/npm"), 'echo "machine npm $*"');
+  const setupOnly = ["machine npm run setup -- --profile isolated"];
+  assert.deepEqual(run(missing), [fetched, ...setupOnly]);
+  assert.deepEqual(run(" abc packages/one (v1)\n"), setupOnly);
+  // Fetching would reset the second one, which someone checked out on purpose. Setup refuses that state.
+  for (const state of ["+", "U"]) assert.deepEqual(run(`-abc packages/one\n${state}def packages/two (v2)\n`), setupOnly);
 });

@@ -3,7 +3,7 @@ import type { PublicFieldNote } from "@green-goods/shared/hooks/public/usePublic
 import { toWorkDisplayTitle } from "@green-goods/shared/utils/work/workTitles";
 import { useState } from "react";
 import { useIntl } from "react-intl";
-import { ImageWithFallback } from "@/components/Display/Image/ImageWithFallback";
+import { ImageWithFallback } from "@green-goods/shared/components/Display/ImageWithFallback";
 import {
   formatNoteDate,
   NoteAuthor,
