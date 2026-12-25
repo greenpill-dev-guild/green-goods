@@ -1,6 +1,6 @@
 import { webcrypto } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { WorkUploadCheckpoint, WorkDraft } from "../../types/domain";
+import { Domain, type WorkUploadCheckpoint, type WorkDraft } from "../../types/domain";
 const mocks = vi.hoisted(() => ({ file: vi.fn(), json: vi.fn() }));
 vi.mock("../../modules/data/ipfs/upload", () => ({
   uploadFileToIPFS: mocks.file,
@@ -96,6 +96,19 @@ describe("durable upload checkpoints", () => {
     mocks.json.mockRejectedValue(new Error("metadata failed"));
     await expect(encodeWorkData(data, 11155111, { onEncoded })).rejects.toThrow("metadata failed");
     expect(onEncoded).not.toHaveBeenCalled();
+  });
+
+  it("publishes the newer metadata only for a work with its own identity", async () => {
+    const action = { domain: Domain.SOLAR, actionSlug: "solar.cleaning" };
+    await encodeWorkData(draft([]), 11155111, { ...action, clientWorkId: "sent" });
+    expect(mocks.json.mock.calls[0][0]).toMatchObject({
+      schemaVersion: "work_metadata_v2",
+      ...action,
+      clientWorkId: "sent",
+    });
+
+    await encodeWorkData(draft([]), 11155111, action);
+    expect(mocks.json.mock.calls[1][0]).not.toHaveProperty("schemaVersion");
   });
 
   it("keeps documents out of the attestation's media and lists them in the metadata", async () => {

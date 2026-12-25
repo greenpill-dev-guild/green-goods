@@ -2,6 +2,7 @@ import { type WorkAttachmentPolicy, validateWorkAttachments } from "./work-attac
 import { isGardenHiddenEverywhere } from "../../config/garden-visibility";
 import type { Action, Address, Work, WorkApprovalDraft, WorkDraft } from "../../types/domain";
 import { findActionByUID } from "../../utils/action/parsers";
+import { workActionFields } from "../../utils/eas/work-metadata";
 import { resolveKnownWorkTitle } from "../../utils/work/workTitles";
 import { serviceWorkerManager } from "../app/service-worker";
 import { jobQueue } from "../job-queue/default-instance";
@@ -62,9 +63,10 @@ export async function submitWorkToQueue(
   }
 
   // Only a real title is stored; an untitled job looks its action up when it sends.
+  const action = findActionByUID(actions, actionUID);
   const title = resolveKnownWorkTitle({
     draftTitle: draft.title,
-    actionTitle: findActionByUID(actions, actionUID)?.title,
+    actionTitle: action?.title,
     actionUID,
   });
 
@@ -78,6 +80,7 @@ export async function submitWorkToQueue(
       ...untitledDraft,
       clientWorkId,
       ...(title ? { title } : {}),
+      ...workActionFields(action),
       actionUID,
       gardenAddress,
       media: images,

@@ -8,7 +8,7 @@ import {
   type PasskeySubmissionDeps,
 } from "../../modules/work/passkey-submission";
 import { uploadConsent } from "../test-utils/upload-policy";
-import type { Address } from "../../types/domain";
+import { type Address, Domain } from "../../types/domain";
 import {
   createFakeSmartAccountClient,
   type FakeSmartAccountClient,
@@ -85,6 +85,19 @@ describe("passkey work submission", () => {
     expect(client.sendTransaction).toHaveBeenCalledOnce();
     expect((deps.simulate as ReturnType<typeof vi.fn>).mock.invocationCallOrder[0]).toBeLessThan(
       (deps.encodeWork as ReturnType<typeof vi.fn>).mock.invocationCallOrder[0]
+    );
+  });
+
+  it("gives the encoder the Action's domain and slug with the work's identity", async () => {
+    const deps = dependencies();
+    const action = { clientWorkId: "client-1", domain: Domain.SOLAR, actionSlug: "solar.cleaning" };
+
+    await submitWorkWithPasskey({ ...workParams(), ...action }, deps);
+
+    expect(deps.encodeWork).toHaveBeenCalledWith(
+      expect.anything(),
+      11155111,
+      expect.objectContaining(action)
     );
   });
 

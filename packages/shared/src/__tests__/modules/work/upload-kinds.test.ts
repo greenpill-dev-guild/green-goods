@@ -1,4 +1,5 @@
 /** @vitest-environment node */
+import { webcrypto } from "node:crypto";
 import { describe, expect, it, vi } from "vitest";
 import type { EASConfig } from "../../../config/blockchain";
 import {
@@ -17,6 +18,9 @@ import {
 } from "../../../modules/work/upload-item-refusals";
 import { isUploadJob } from "../../../modules/work/upload-state";
 import type { ApprovalJobPayload, Job, WorkJobPayload } from "../../../types/job-queue";
+import { Domain } from "../../../types/domain";
+import { encodeWorkData } from "../../../utils/eas/encoders";
+import { legacyUploadedWork } from "../../test-utils/legacy-work-job";
 import { uploadConsent } from "../../test-utils/upload-policy";
 
 vi.mock("../../../modules/job-queue/db", () => ({ jobQueueDB: {} }));
@@ -148,6 +152,39 @@ describe("what each kind of queued job brings to Upload all", () => {
         attemptId: "submit-attempt-1",
       })
     );
+  });
+
+  it("gives the encoder the domain and slug the job was admitted with", async () => {
+    const queued = workJob();
+    Object.assign(queued.payload, { domain: Domain.SOLAR, actionSlug: "solar.cleaning" });
+    const { context: ctx } = context();
+
+    await UPLOAD_KINDS.work.attestation(queued as never, ctx);
+
+    expect(ctx.dependencies.encodeWork).toHaveBeenCalledWith(
+      expect.anything(),
+      42161,
+      expect.objectContaining({ domain: Domain.SOLAR, actionSlug: "solar.cleaning" })
+    );
+  });
+
+  it("publishes a job stored without them byte for byte as before, reusing its uploaded metadata", async () => {
+    // Hashed with real WebCrypto, as in the app, not the setup's stand-in.
+    vi.stubGlobal("crypto", { ...crypto, subtle: webcrypto.subtle });
+    const { payload, metadata } = legacyUploadedWork(
+      "0x1111111111111111111111111111111111111111",
+      GARDEN
+    );
+    const queued = job<WorkJobPayload>("work", payload);
+    // The real encoder, with no upload service: any other bytes would need a new upload and throw.
+    const { context: ctx } = context({ encodeWork: encodeWorkData });
+
+    await UPLOAD_KINDS.work.attestation(queued as never, ctx);
+
+    const checkpoint = queued.payload.uploadCheckpoint;
+    expect(checkpoint?.metadata?.cid).toBe("bafy-uploaded-before");
+    expect(JSON.stringify(checkpoint?.published?.metadata)).toBe(metadata);
+    vi.unstubAllGlobals();
   });
 
   it("saves an upload that still had to run at send time under the claim, never over a recorded send", async () => {

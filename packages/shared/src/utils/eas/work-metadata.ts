@@ -1,4 +1,9 @@
-import type { ApproximateWorkLocation, Domain, WorkUploadConsent } from "../../types/domain";
+import type {
+  Action,
+  ApproximateWorkLocation,
+  Domain,
+  WorkUploadConsent,
+} from "../../types/domain";
 
 export interface WorkMetadataPayloadInput {
   uploadConsent?: WorkUploadConsent;
@@ -26,9 +31,22 @@ export interface WorkMetadataPayloadInput {
 export type WorkMetadataVersion = "work_metadata_v2" | "work_metadata";
 
 /**
- * The Work metadata JSON exactly as publication uploads it: v2 when a known domain and Action slug
- * are supplied, the legacy shape otherwise. Key order is part of the contract because uploaders
- * hash the serialized payload to decide whether an earlier upload can be reused.
+ * What v2 metadata names of the Action a work reports. Empty when the Action is not at hand, its
+ * domain is unknown or it has no slug, so that work keeps the legacy shape.
+ */
+export function workActionFields(action: Pick<Action, "domain" | "slug"> | null | undefined): {
+  domain?: Domain;
+  actionSlug?: string;
+} {
+  if (!action || action.domain === null || action.domain === undefined || !action.slug) return {};
+  return { domain: action.domain, actionSlug: action.slug };
+}
+
+/**
+ * The Work metadata JSON exactly as publication uploads it: v2 when a known domain, an Action slug
+ * and the work's own identity are supplied, the legacy shape otherwise. Key order is part of the
+ * contract because uploaders hash the serialized payload to decide whether an earlier upload can be
+ * reused.
  */
 export function buildWorkMetadataPayload(input: WorkMetadataPayloadInput): {
   payload: Record<string, unknown>;
@@ -41,8 +59,12 @@ export function buildWorkMetadataPayload(input: WorkMetadataPayloadInput): {
     ...(input.uploadConsent ? { uploadConsent: input.uploadConsent } : {}),
     ...(input.location ? { location: input.location } : {}),
   };
+  const v2ClientWorkId = input.clientWorkId ?? input.draftClientWorkId;
   const isV2 =
-    input.domain !== null && input.domain !== undefined && input.actionSlug !== undefined;
+    input.domain !== null &&
+    input.domain !== undefined &&
+    input.actionSlug !== undefined &&
+    v2ClientWorkId !== undefined;
   const payload: Record<string, unknown> = isV2
     ? {
         schemaVersion: "work_metadata_v2" as const,
@@ -53,7 +75,7 @@ export function buildWorkMetadataPayload(input: WorkMetadataPayloadInput): {
         ...optional,
         ...(input.tags && input.tags.length > 0 ? { tags: input.tags } : {}),
         ...(input.audioNoteCids.length > 0 ? { audioNoteCids: input.audioNoteCids } : {}),
-        clientWorkId: input.clientWorkId ?? input.draftClientWorkId,
+        clientWorkId: v2ClientWorkId,
         submittedAt: input.submittedAt,
       }
     : {
