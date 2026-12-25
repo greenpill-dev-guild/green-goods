@@ -48,7 +48,7 @@
 **Status:** Architecture specification for review; implementation and live compatibility remain unproven
 **Repository inspected:** `da329c99e556ad248dded850efc1f8e6cc0c75be`
 
-**Final document review:** [26 September review and closure record](reports/2026-09-26-final-brief-review.md), with [completed validation results](reports/2026-09-26-final-brief-validation.md). The current specification is ready to guide the API-harness slice. Live processing, account permissions and deployment remain gated by section 12.2.
+**Final document review:** [26 September review and closure record](reports/2026-09-26-final-brief-review.md), with the [validation results from that review](reports/2026-09-26-final-brief-validation.md), which covered 21 diagrams. All 22 diagrams in the current specification parse; see the [25 December diagram validation](plan.todo.md#technical-brief-diagram-validation-2026-12-25). The current specification is ready to guide the API-harness slice. Live processing, account permissions and deployment remain gated by section 12.2.
 
 **Accepted review decisions:** [Support, ownership and reliability updates](reports/2026-09-26-accepted-review-decisions.md). Afolabi owns prototype support; Opus 5.5 builds and Astra reviews. The current handoffs reflect these decisions; the PRD-998 parent_only start gate completed on 2026-09-27; current handoffs own remaining acceptance.
 
