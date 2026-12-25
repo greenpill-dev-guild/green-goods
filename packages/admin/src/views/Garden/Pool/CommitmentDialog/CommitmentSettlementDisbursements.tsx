@@ -1,3 +1,4 @@
+import type { Address } from "@green-goods/shared/types/domain";
 import { Button } from "@green-goods/shared/components/Button";
 import { StatusBadge } from "@green-goods/shared/components/StatusBadge";
 import { toastService } from "@green-goods/shared/components/Toast/toast.service";
@@ -37,7 +38,7 @@ export function CommitmentSettlementDisbursements({
   const [open, setOpen] = useState<OpenDialog>(null);
   const rows = settlement.workflow.disbursements;
   if (rows.length === 0) return null;
-  const who = (address: string) => shortAddress(address as `0x${string}`);
+  const who = (address: Address) => shortAddress(address);
   const idLabel = (id: bigint) => `#${id.toString()}`;
   const celoChainId = settlement.payerAccount?.chainId ?? 42220;
   // A one-call payment sent every row it queued in one transaction, known before the index has it.

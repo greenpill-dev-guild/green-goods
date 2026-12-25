@@ -158,7 +158,7 @@ export function ConfirmerGroupEditor({
     }
   };
 
-  const isChosen = (address: string) =>
+  const isChosen = (address: Address) =>
     chosen.some((named) => named.toLowerCase() === address.toLowerCase());
   const offered = members.filter((member) => !isChosen(member.address));
   const shown = showAll ? offered : offered.slice(0, SUGGESTED);

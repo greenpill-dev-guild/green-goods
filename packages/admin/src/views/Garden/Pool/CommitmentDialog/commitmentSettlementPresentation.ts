@@ -1,3 +1,4 @@
+import type { Address } from "@green-goods/shared/types/domain";
 import type {
   SettlementActionBlocker,
   SettlementDisplayState,
@@ -281,7 +282,7 @@ export function eligibilityMessage(blocker: SettlementEligibilityBlocker, intl: 
 export function actionLabel(
   action: SettlementNextAction,
   intl: IntlShape,
-  who: (address: string) => string
+  who: (address: Address) => string
 ): string {
   switch (action.kind) {
     case "pay":

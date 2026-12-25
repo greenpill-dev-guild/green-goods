@@ -1,3 +1,4 @@
+import type { Address } from "@green-goods/shared/types/domain";
 import { FactList, FactRow } from "@green-goods/shared/components/Cards/FactRow";
 import type { CommitmentSettlementController } from "@green-goods/shared/hooks/admin-ui/pool/controller.types";
 import type { ReactNode } from "react";
@@ -24,7 +25,7 @@ export function CommitmentSettlementFacts({
   const amount = settlement.declaredAmount;
   const snapshot = settlement.funding.snapshot;
   const cap = snapshot?.limits.maxTransferAmount ?? null;
-  const who = (address: string) => shortAddress(address as `0x${string}`);
+  const who = (address: Address) => shortAddress(address);
 
   const recipient =
     kind === "GARDEN_BENEFICIARY"
