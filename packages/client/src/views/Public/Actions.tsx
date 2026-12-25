@@ -213,6 +213,7 @@ export default function ActionsGallery() {
     isLoading,
     isError,
     itemCount: filtered.length,
+    heldCount: actions.length,
   });
 
   return (
