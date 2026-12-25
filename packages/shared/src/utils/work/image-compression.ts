@@ -144,8 +144,7 @@ class ImageCompressor {
   }
 
   /**
-   * Compress multiple images with progress tracking (sequential)
-   * @deprecated Use compressImagesParallel for better performance
+   * Compress multiple images one at a time, with progress tracking
    */
   async compressImages(
     files: File[],

@@ -41,7 +41,7 @@ const SITE_LINKS: readonly FooterLink[] = [
 
 const LINK_ROW_CLASS_NAME = "flex flex-wrap items-center gap-x-5 sm:justify-end";
 
-export type PublicFooterVariant = "default" | "soil";
+type PublicFooterVariant = "default" | "soil";
 
 interface PublicFooterProps {
   variant?: PublicFooterVariant;

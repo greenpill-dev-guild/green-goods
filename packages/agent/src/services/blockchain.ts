@@ -583,8 +583,6 @@ export const submitApproval = (params: SubmitApprovalParams) =>
   getBlockchain().submitApproval(params);
 export const isOperator = (gardenAddress: string, userAddress: string) =>
   getBlockchain().isOperator(gardenAddress, userAddress);
-export const isGardener = (gardenAddress: string, userAddress: string) =>
-  getBlockchain().isGardener(gardenAddress, userAddress);
 export const getGardenInfo = (gardenAddress: string) =>
   getBlockchain().getGardenInfo(gardenAddress);
 export const getTransactionConfirmation = (txHash: Hex) =>
@@ -600,5 +598,4 @@ function safeParseBigInt(value: string): bigint {
     return 0n;
   }
 }
-export const getChainId = () => getBlockchain().getChainId();
 export const clearBlockchainCache = () => _blockchain?.clearCache();

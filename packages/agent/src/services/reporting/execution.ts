@@ -156,7 +156,7 @@ export async function reserveOwnerAttempt(
 
 export class ActivationBudgetError extends Error {}
 
-export interface OutcomeResponse {
+interface OutcomeResponse {
   ok: true;
   operationState: string;
   attemptState: string;

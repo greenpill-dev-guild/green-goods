@@ -307,5 +307,3 @@ function ComposeCommitmentForm({
     </>
   );
 }
-
-export default ComposeCommitment;

@@ -1,4 +1,1 @@
-export {
-  type AmountValidation,
-  validateSendAmount,
-} from "@green-goods/shared/modules/wallet/send-flow";
+export { type AmountValidation } from "@green-goods/shared/modules/wallet/send-flow";

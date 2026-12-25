@@ -226,16 +226,8 @@ export const adminRoutes = {
   gardenHealth(context?: AdminGardenRouteContext) {
     return this.gardenMode("health", context);
   },
-  /** @deprecated Use gardenHealth. Retained for old call sites and bookmarks. */
-  gardenOverview(context?: AdminGardenRouteContext) {
-    return this.gardenHealth(context);
-  },
   gardenActivity(context?: AdminGardenRouteContext) {
     return this.gardenMode("activity", context);
-  },
-  /** @deprecated Membership now belongs to Community. */
-  gardenMembers(context?: AdminGardenRouteContext) {
-    return buildAdminHref("/garden/members", buildGardenContextSearch(context));
   },
   gardenImpact(context?: AdminGardenRouteContext) {
     return this.gardenMode("impact", context);
@@ -301,19 +293,6 @@ export const adminRoutes = {
   communityPayouts(context?: AdminCommunityRouteContext) {
     return this.communityMode("payouts", context);
   },
-  /** Protocol pool plus this garden's pool (uiux-spec §6.8). */
-  /** @deprecated Use communityEndowment. */
-  communityTreasury(context?: AdminCommunityRouteContext) {
-    return this.communityEndowment(context);
-  },
-  /** @deprecated Use communityCoordination. */
-  communityGovernance(context?: AdminCommunityRouteContext) {
-    return this.communityCoordination(context);
-  },
-  /** @deprecated Use communityEndowment. */
-  communityResources(context?: AdminCommunityRouteContext) {
-    return this.communityEndowment(context);
-  },
   communityEndowmentVault(context?: AdminCommunityRouteContext) {
     return buildAdminHref("/community/endowment/vault", buildCommunityContextSearch(context));
   },
@@ -329,18 +308,6 @@ export const adminRoutes = {
       buildCommunityContextSearch(context)
     );
   },
-  /** @deprecated Use communityEndowmentVault. */
-  communityTreasuryVault(context?: AdminCommunityRouteContext) {
-    return this.communityEndowmentVault(context);
-  },
-  /** @deprecated Use communityEndowmentVaultDeposit. */
-  communityTreasuryVaultDeposit(context?: AdminCommunityRouteContext) {
-    return this.communityEndowmentVaultDeposit(context);
-  },
-  /** @deprecated Use communityEndowmentVaultWithdraw. */
-  communityTreasuryVaultWithdraw(context?: AdminCommunityRouteContext) {
-    return this.communityEndowmentVaultWithdraw(context);
-  },
   communityCoordinationStrategies(context?: AdminCommunityRouteContext) {
     return buildAdminHref(
       "/community/coordination/strategies",
@@ -355,17 +322,6 @@ export const adminRoutes = {
       `/community/coordination/signal-pool/${encodeSegment(poolType)}`,
       buildCommunityContextSearch(context)
     );
-  },
-  /** @deprecated Use communityCoordinationStrategies. */
-  communityGovernanceStrategies(context?: AdminCommunityRouteContext) {
-    return this.communityCoordinationStrategies(context);
-  },
-  /** @deprecated Use communityCoordinationSignalPool. */
-  communityGovernanceSignalPool(
-    poolType: AdminSignalPoolType,
-    context?: AdminCommunityRouteContext
-  ) {
-    return this.communityCoordinationSignalPool(poolType, context);
   },
   actions(search?: Record<string, AdminSearchValue>) {
     return buildAdminHref("/actions", search);

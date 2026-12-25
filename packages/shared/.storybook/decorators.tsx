@@ -163,9 +163,9 @@ export const withAdminStoryIsolation: Decorator = (Story, context) => {
  * keeps a single surface root: a root nested by a story decorator would be
  * overwritten by this outer one, whose layout effect runs after its child's.
  */
-export type StorySurface = "app" | "website" | "admin";
+type StorySurface = "app" | "website" | "admin";
 
-export function surfaceForTitle(title: string): StorySurface {
+function surfaceForTitle(title: string): StorySurface {
   if (/^(Admin\/|Design System\/Admin)/.test(title)) return "admin";
   if (/^(Client\/Public\/|Public\/|Design System\/Website)/.test(title)) return "website";
   return "app";

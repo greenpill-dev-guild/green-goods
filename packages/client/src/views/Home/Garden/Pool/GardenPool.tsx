@@ -122,9 +122,10 @@ export function GardenPool({ pool }: GardenPoolProps) {
   ) : null;
 
   if (!controller.isParticipating) {
-    // A creation queued before the pool closed can never land now, and these
+    // A creation still unsent when the pool closed can never land now, and these
     // rows are the only way to throw its record away. They stay reachable
     // above the notice; retry is pointless here, so only discard is offered.
+    // One already sent may have landed before then, so it can still be checked.
     return (
       <div className="space-y-3">
         {queueWarning}
@@ -133,7 +134,7 @@ export function GardenPool({ pool }: GardenPoolProps) {
             key={creation.jobId}
             creation={{ ...creation, failed: true }}
             isBusy={controller.busyJobId === creation.jobId}
-            onRetry={() => undefined}
+            onRetry={controller.acts.retry}
             onDiscard={controller.acts.discard}
             discardOnly
           />

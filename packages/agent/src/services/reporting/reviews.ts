@@ -22,7 +22,7 @@ import type { ReportingCore } from "./runtime";
  */
 const REVIEW_LIFECYCLE_VERSION = 1;
 
-export type ReviewLifecycle = PersistedLifecycle<ReviewLifecycleContext>;
+type ReviewLifecycle = PersistedLifecycle<ReviewLifecycleContext>;
 
 export interface ReviewRecord {
   id: string;

@@ -274,7 +274,7 @@ test("Supply Chain classifier routes each change class without broad fallthrough
     parity: false,
     deadcode: true,
   });
-  assert.deepEqual(classifySupplyChainChanges([".claude/skills/ship/SKILL.md"]), {
+  assert.deepEqual(classifySupplyChainChanges([".claude/skills/ship-change/SKILL.md"]), {
     format: true,
     guidance: true,
     supply: false,
