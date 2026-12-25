@@ -1,7 +1,7 @@
 import type { SmartAccountClient } from "permissionless";
 import { getEASConfig, type EASConfig } from "../../config/blockchain";
 import { assertLocalArbitrumForkSmartAccountsDisabled } from "../transactions/local-fork-safety";
-import type { Address, WorkApprovalDraft, WorkDraft } from "../../types/domain";
+import type { Address, Domain, WorkApprovalDraft, WorkDraft } from "../../types/domain";
 import { debugError, debugLog } from "../../utils/debug";
 import { encodeWorkApprovalData, encodeWorkData } from "../../utils/eas/encoders";
 import { buildApprovalAttestTx, buildWorkAttestTx } from "../../utils/eas/transaction-builder";
@@ -35,6 +35,11 @@ export interface PasskeyWorkSubmissionParams {
   actionTitle: string;
   chainId: number;
   images: File[];
+  /** Stable submission identity. Without it the metadata keeps the legacy shape. */
+  clientWorkId?: string;
+  /** The chosen Action's domain and slug (`workActionFields`); without them the metadata is legacy. */
+  domain?: Domain | null;
+  actionSlug?: string;
 }
 
 /** Submits a work attestation via the passkey smart account flow. */
@@ -47,6 +52,9 @@ export async function submitWorkWithPasskey(
     actionTitle,
     chainId,
     images,
+    clientWorkId,
+    domain,
+    actionSlug,
   }: PasskeyWorkSubmissionParams,
   deps: PasskeySubmissionDeps = {}
 ): Promise<`0x${string}`> {
@@ -97,6 +105,9 @@ export async function submitWorkWithPasskey(
       gardenAddress,
       authMode: "passkey",
       uploaderAddress: smartAccount.address as `0x${string}`,
+      clientWorkId,
+      domain,
+      actionSlug,
     }
   );
 

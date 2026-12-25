@@ -15,6 +15,7 @@ import type { SmartAccountClient } from "permissionless";
 import type {
   Address,
   ApproximateWorkLocation,
+  Domain,
   WorkUploadCheckpoint,
   WorkDisplayStatus,
 } from "./domain";
@@ -94,6 +95,13 @@ export interface WorkJobPayload {
   uploadCheckpoint?: WorkUploadCheckpoint;
   /** Stable identity encoded into metadata; optional only for persisted legacy jobs. */
   clientWorkId?: string;
+  /**
+   * The chosen Action's domain and slug, set together at admission. Absent on jobs stored before
+   * they were kept and when the domain is unknown; those publish the legacy metadata, so an
+   * earlier upload's metadata hash still matches.
+   */
+  domain?: Domain;
+  actionSlug?: string;
   title?: string;
   feedback: string;
   metadata?: Record<string, unknown>;

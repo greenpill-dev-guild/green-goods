@@ -178,6 +178,8 @@ export async function executeWorkJob(
   const attestationData = await encodeWork(draft, chainId, {
     uploaderAddress: job.userAddress as `0x${string}`,
     clientWorkId: payload.clientWorkId,
+    domain: payload.domain,
+    actionSlug: payload.actionSlug,
     checkpoint: payload.uploadCheckpoint,
     onCheckpoint: async (checkpoint) => {
       await sender.assertOwnership?.(job.userAddress, chainId);

@@ -31,6 +31,7 @@ import {
   type SubmitWorkCommand,
   type SubmitWorkPorts,
 } from "../../modules/work/submit-work-command";
+import { Domain } from "../../types/domain";
 import { WorkSubmissionError } from "../../modules/work/wallet-submission/types";
 import {
   ConnectionNeededError,
@@ -533,8 +534,40 @@ describe("submitWork", () => {
         onProgress: onWalletStage,
         clientWorkId: "client-default",
         userAddress: baseCommand.userAddress,
+        domain: Domain.AGRO,
+        actionSlug: "agro.planting_event",
       })
     );
+  });
+
+  it("sends a wallet work without a domain or slug when its Action's domain is unknown", async () => {
+    const ports = createDefaultSubmitWorkPorts({ sender: null });
+    await ports.direct.submitWork({
+      ...baseCommand,
+      actions: [createMockAction({ id: "1", domain: null })],
+      gardenAddress: MOCK_ADDRESSES.garden,
+      actionUID: 1,
+      userAddress: MOCK_ADDRESSES.user,
+      clientWorkId: "client-default",
+    });
+    const options = defaultAdapters.direct.mock.calls[0].at(-1);
+    expect(options).not.toHaveProperty("domain");
+    expect(options).not.toHaveProperty("actionSlug");
+  });
+
+  it("sends an admitted job with what it was stored with, not what the actions list says now", async () => {
+    const ports = createDefaultSubmitWorkPorts({ sender: null });
+    await ports.direct.submitWork({
+      ...baseCommand,
+      gardenAddress: MOCK_ADDRESSES.garden,
+      actionUID: 1,
+      userAddress: MOCK_ADDRESSES.user,
+      clientWorkId: "client-default",
+      storedActionFields: {},
+    });
+    const options = defaultAdapters.direct.mock.calls[0].at(-1);
+    expect(options).not.toHaveProperty("domain");
+    expect(options).not.toHaveProperty("actionSlug");
   });
 
   it("generates one clientWorkId before transport selection and preserves it on fallback", async () => {

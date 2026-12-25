@@ -9,6 +9,7 @@ import {
   validateWorkSubmissionContext,
   type WorkSubmissionDependencies,
 } from "../../modules/work/work-submission";
+import { Domain } from "../../types/domain";
 import { parseContractError } from "../../utils/errors/contract-errors";
 import {
   createMockAction,
@@ -163,6 +164,29 @@ describe("modules/work-submission", () => {
       })
     );
     expect(requestBackgroundSync).toHaveBeenCalledOnce();
+  });
+
+  it.each([
+    ["a known domain", Domain.SOLAR, "solar.cleaning", true],
+    ["an unknown domain", null, "solar.cleaning", false],
+    ["no slug", Domain.SOLAR, "", false],
+  ])("stores the Action's domain and slug together: %s", async (_case, domain, slug, stored) => {
+    await submitWorkToQueue(
+      createMockWorkDraft(),
+      MOCK_ADDRESSES.garden,
+      1,
+      [createMockAction({ id: "11155111-1", domain, slug })],
+      11155111,
+      [],
+      TEST_USER_ADDRESS,
+      dependencies
+    );
+    const payload = addJob.mock.calls[0]?.[1];
+    if (stored) expect(payload).toMatchObject({ domain, actionSlug: slug });
+    else {
+      expect(payload).not.toHaveProperty("domain");
+      expect(payload).not.toHaveProperty("actionSlug");
+    }
   });
 
   it("queues approval jobs", async () => {

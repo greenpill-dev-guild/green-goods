@@ -117,6 +117,8 @@ async function encodeQueuedWork(
   return encodeWork(draft, chainId, {
     uploaderAddress: job.userAddress as `0x${string}`,
     clientWorkId: payload.clientWorkId,
+    domain: payload.domain,
+    actionSlug: payload.actionSlug,
     attemptId: attemptIdOf(job),
     checkpoint: payload.uploadCheckpoint,
     onCheckpoint: async (progress) => {

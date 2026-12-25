@@ -11,6 +11,7 @@ import {
   encodeEventTopics,
   ExecutionRevertedError,
 } from "viem";
+import { webcrypto } from "node:crypto";
 import { describe, expect, it, vi } from "vitest";
 import type { EASConfig } from "../../config/blockchain";
 import {
@@ -57,7 +58,7 @@ import {
   TransactionReplacementError,
   type TransactionSender,
 } from "../../modules/transactions/types";
-import type { Address } from "../../types/domain";
+import { type Address, Domain } from "../../types/domain";
 import type {
   ApprovalJobPayload,
   Job,
@@ -69,6 +70,8 @@ import {
   EASABI,
   getNetworkContracts,
 } from "../../utils/blockchain/contracts";
+import { encodeWorkData } from "../../utils/eas/encoders";
+import { legacyUploadedWork } from "../test-utils/legacy-work-job";
 import { createMockTransactionSender } from "../test-utils/transaction-fakes";
 import { sendLockName, stubWebLocks } from "../test-utils/web-locks";
 
@@ -396,6 +399,57 @@ describe("work and approval job executors", () => {
         easConfig: EAS_CONFIG,
       })
     ).rejects.toThrow("IPFS upload service is not configured");
+  });
+
+  it("gives the encoder the domain and slug the job was admitted with", async () => {
+    const encodeWork = vi.fn().mockResolvedValue(HASH);
+    const work = job<WorkJobPayload>("work", {
+      actionUID: 7,
+      gardenAddress: GARDEN,
+      feedback: "Done",
+      title: "Clean panels",
+      clientWorkId: "client-solar",
+      domain: Domain.SOLAR,
+      actionSlug: "solar.cleaning",
+    });
+
+    await executeWorkJob("job-work", work, 11155111, createMockTransactionSender(), {
+      images: vi.fn().mockResolvedValue([]),
+      simulate: vi.fn().mockResolvedValue(undefined),
+      encodeWork,
+      easConfig: EAS_CONFIG,
+    });
+
+    expect(encodeWork.mock.calls[0][2]).toMatchObject({
+      clientWorkId: "client-solar",
+      domain: Domain.SOLAR,
+      actionSlug: "solar.cleaning",
+    });
+  });
+
+  it("publishes a job stored without them byte for byte as before, reusing its uploaded metadata", async () => {
+    // Hashed with real WebCrypto, as in the app, not the setup's stand-in.
+    vi.stubGlobal("crypto", { ...crypto, subtle: webcrypto.subtle });
+    const { payload, metadata } = legacyUploadedWork(USER, GARDEN);
+    const work = job<WorkJobPayload>("work", payload);
+    const sender = createMockTransactionSender();
+
+    // The real encoder, with no upload service: any other bytes would need a new upload and throw.
+    await expect(
+      executeWorkJob("job-work", work, 11155111, sender, {
+        images: vi.fn().mockResolvedValue([]),
+        simulate: vi.fn().mockResolvedValue(undefined),
+        encodeWork: encodeWorkData,
+        easConfig: EAS_CONFIG,
+      })
+      // It was sent; there is no chain here to read its receipt from.
+    ).rejects.toBeInstanceOf(AwaitingWorkConfirmation);
+    expect(sender.sendContractCall).toHaveBeenCalledOnce();
+
+    const checkpoint = work.payload.uploadCheckpoint;
+    expect(checkpoint?.metadata?.cid).toBe("bafy-uploaded-before");
+    expect(JSON.stringify(checkpoint?.published?.metadata)).toBe(metadata);
+    vi.unstubAllGlobals();
   });
 
   it("never sends a kept decision on a work the chain has decided since", async () => {
