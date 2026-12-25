@@ -52,10 +52,10 @@ function deriveInitial(name: string, slug: string): string {
   const words = source.split(/\s+/).filter(Boolean);
   if (words.length === 0) return source.charAt(0).toUpperCase();
   if (words.length === 1) {
-    const first = words[0]!;
+    const first = words[0];
     return first.length >= 2 ? first.slice(0, 2).toUpperCase() : first.charAt(0).toUpperCase();
   }
-  return (words[0]!.charAt(0) + words[1]!.charAt(0)).toUpperCase();
+  return (words[0].charAt(0) + words[1].charAt(0)).toUpperCase();
 }
 
 export interface GardenCoverFallbackProps {
@@ -74,7 +74,7 @@ export function GardenCoverFallback({
   initialClassName,
 }: GardenCoverFallbackProps) {
   const seed = hashString(slug || name || "garden");
-  const palette = PALETTES[seed % PALETTES.length]!;
+  const palette = PALETTES[seed % PALETTES.length];
   const angle = 145 + (seed % 4) * 15; // 145 / 160 / 175 / 190deg
   const initial = deriveInitial(name, slug);
 

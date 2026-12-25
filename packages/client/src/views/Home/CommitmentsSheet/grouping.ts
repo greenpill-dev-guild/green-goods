@@ -41,7 +41,7 @@ export function bookingReadScope(
   return {
     viewer,
     sourceChainId: chainId,
-    coreModule: getNetworkContracts(chainId).commitmentPoolingModule as Address,
+    coreModule: getNetworkContracts(chainId).commitmentPoolingModule,
   };
 }
 
@@ -178,7 +178,7 @@ export function foldIdenticalCopies(
       : identicalOpenCopyKey(row.commitment, metadataByCID);
   };
   return gatherCopies(rows, keyOf).map(({ key, items }): LiveEntry => {
-    if (!key) return { kind: "row", row: items[0]! };
+    if (!key) return { kind: "row", row: items[0] };
     if (!heldKeys.has(key)) return { kind: "copies", rows: items };
     const order = orderHeldCopies(items.map((row) => row.commitment));
     return {

@@ -177,9 +177,7 @@ function ComposeCommitmentForm({
   return (
     <>
       <ComposeShell
-        onBack={() =>
-          beatIndex === 0 ? back() : setBeat(COMPOSER_BEATS[beatIndex - 1] as ComposerBeat)
-        }
+        onBack={() => (beatIndex === 0 ? back() : setBeat(COMPOSER_BEATS[beatIndex - 1]))}
         title={actTitle}
         progress={beatIndex + 1}
         bar={
@@ -217,9 +215,7 @@ function ComposeCommitmentForm({
               loading={controller.isPending}
               disabled={primaryBlocked && !controller.isPending}
               onClick={() =>
-                isReview
-                  ? void controller.place()
-                  : setBeat(COMPOSER_BEATS[beatIndex + 1] as ComposerBeat)
+                isReview ? void controller.place() : setBeat(COMPOSER_BEATS[beatIndex + 1])
               }
               className="w-full"
             >

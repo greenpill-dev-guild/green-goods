@@ -153,7 +153,7 @@ export function storyGroup(input: {
       ...entry,
       counts: { ...entry.counts, available: entry.counts.available - requested, requested },
     },
-    sample: copies[0] as CommitmentReadModel,
+    sample: copies[0],
     yours: mine.map((commitment) => ({
       commitment,
       seat: "provider",

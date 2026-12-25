@@ -286,7 +286,7 @@ export function PublicEndowmentPanel({
                 gardenGroups={portfolio.gardenGroups}
                 assetTotals={portfolio.assetTotals}
                 gardenCount={portfolio.gardenCount}
-                ownerAddress={primaryAddress as Address}
+                ownerAddress={primaryAddress}
                 onRefresh={portfolio.refetch}
               />
             )}

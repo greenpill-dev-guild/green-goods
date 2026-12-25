@@ -41,7 +41,7 @@ function resolveCampaignJar(
   const jar = searchParams.get("jar")?.trim();
   if (jar) {
     if (!isAddress(jar)) return { invalidJar: jar };
-    const jarAddress = getAddress(jar) as Address;
+    const jarAddress = getAddress(jar);
     return {
       jarAddress,
       campaign: campaigns.find(
@@ -320,7 +320,7 @@ function CookiesCampaignSurface() {
             {primaryAddress ? (
               <div className="mt-5">
                 <ConnectionStatusLine
-                  primaryAddress={primaryAddress as Address}
+                  primaryAddress={primaryAddress}
                   onDisconnect={authMode === "wallet" ? () => void signOut() : undefined}
                 />
               </div>

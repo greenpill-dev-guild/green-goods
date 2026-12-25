@@ -54,10 +54,7 @@ export const SendTab: React.FC<SendTabProps> = ({ resetNonce }) => {
   const { primaryAddress, authMode } = useUser();
   const chainId = useCurrentChain();
   const isOnline = useOnlineStatus();
-  const { tokens, isLoading, isError, refetch } = useSendableTokens(
-    primaryAddress as Address | null,
-    chainId
-  );
+  const { tokens, isLoading, isError, refetch } = useSendableTokens(primaryAddress, chainId);
   const sendMutation = useSendToken();
   const celoWallet = useCeloWallet();
   const { data: gardens } = useGardens();
@@ -141,12 +138,12 @@ export const SendTab: React.FC<SendTabProps> = ({ resetNonce }) => {
     sendMutation.notice === "safe-signers"
       ? {
           title: formatMessage(SEND_STAGE_WORDS["safe-signers"].label),
-          detail: formatMessage(SEND_STAGE_WORDS["safe-signers"].detail!),
+          detail: formatMessage(SEND_STAGE_WORDS["safe-signers"].detail),
         }
       : sendMutation.notice === "still-confirming"
-        ? { detail: formatMessage(SEND_STAGE_WORDS["still-confirming"].detail!) }
+        ? { detail: formatMessage(SEND_STAGE_WORDS["still-confirming"].detail) }
         : sendMutation.notice === "stopped"
-          ? { detail: formatMessage(SEND_STAGE_WORDS.wallet.stopped!) }
+          ? { detail: formatMessage(SEND_STAGE_WORDS.wallet.stopped) }
           : null;
   const sendLine = () => {
     switch (sendMutation.notice) {
@@ -155,7 +152,7 @@ export const SendTab: React.FC<SendTabProps> = ({ resetNonce }) => {
       case "confirming":
         return formatMessage(SEND_STAGE_WORDS.confirming.label);
       case "wallet-slow":
-        return formatMessage(SEND_STAGE_WORDS.wallet.detail!);
+        return formatMessage(SEND_STAGE_WORDS.wallet.detail);
       default:
         return formatMessage({
           id: isSending

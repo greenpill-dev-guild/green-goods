@@ -12,7 +12,6 @@ import React, { useCallback } from "react";
 import {
   type Control,
   Controller,
-  type Path,
   type UseFormRegister,
   type UseFormSetValue,
   useFieldArray,
@@ -67,7 +66,7 @@ const WorkRepeaterInput: React.FC<WorkRepeaterInputProps> = ({
       {fields.map((row, index) => (
         <div key={row.id} className="flex flex-col gap-3 rounded-lg bg-bg-weak-50 p-3">
           {childInputs.map((child) => {
-            const fieldName = `${input.key}.${index}.${child.key}` as Path<WorkFormData>;
+            const fieldName = `${input.key}.${index}.${child.key}`;
             const options = child.type === "band" ? (child.bands ?? child.options) : child.options;
 
             if (child.type === "select" || child.type === "band") {
@@ -331,7 +330,7 @@ export const WorkDetails: React.FC<WorkDetailsProps> = ({
         const registerOptions = type === "number" ? { setValueAs: readNumber } : undefined;
 
         // Cast key to Path for dynamic form fields
-        const fieldKey = key as Path<WorkFormData>;
+        const fieldKey = key;
 
         if (type === "number") {
           return (

@@ -106,7 +106,7 @@ export default function GardenDetail() {
         description: getPublicGardenDescription(garden, formatMessage),
         bannerImage: garden.bannerImage,
         slug: publicGardenHelpers.deriveSlug(garden.name ?? "", garden.id),
-        stewards: (garden.stewards ?? []) as Address[],
+        stewards: garden.stewards ?? [],
       };
     }
     if (summary) {
