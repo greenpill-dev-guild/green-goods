@@ -817,6 +817,85 @@ describe("reporting ceremony page", () => {
     expect(agent.requests("POST", "/operations/op-1/attempts")).toHaveLength(1);
   });
 
+  /** Publishes while the Agent hears neither report, then closes the tab on the kept outcome. */
+  async function leaveUndeliveredOutcome() {
+    wallet("send");
+    agent.dropOutcomes = 2;
+    const { result, unmount } = render();
+    await reachReview(result);
+    await act(() => result.current.publish());
+    unmount();
+    const pending = readCeremony("request-0123456789abcdef")?.pendingReport;
+    expect(pending?.request.outcome).toEqual({ kind: "broadcast", transactionHash: TX_HASH });
+    return pending;
+  }
+
+  async function reload() {
+    const page = render();
+    await waitFor(() => expect(page.result.current.resuming).toBe(false));
+    return page;
+  }
+
+  it.each([
+    ["the connection drops", () => void (agent.dropOutcomes = 1)],
+    ["a dependency is down", () => void (agent.refuseOutcomes = "dependency_unavailable")],
+    ["the Agent is rate limiting", () => void (agent.refuseOutcomes = "rate_limited")],
+    ["nothing reaches the Agent", () => void (agent.offline = true)],
+  ])("keeps an outcome whose replay fails because %s, and a later load delivers it", async (_why, fault) => {
+    const pending = await leaveUndeliveredOutcome();
+    fault();
+    (await reload()).unmount();
+    expect(readCeremony("request-0123456789abcdef")).toEqual({
+      accessId: "acc-1",
+      pendingReport: pending,
+    });
+    expect(agent.operation.state).toBe("prepared");
+
+    agent.offline = false;
+    agent.refuseOutcomes = null;
+    const { result } = await reload();
+    expect(result.current.stage).toBe("submitted");
+    expect(agent.requests("POST", "/operations/op-1/outcome").at(-1)?.body).toEqual(
+      pending?.request
+    );
+    expect(agent.operation.state).toBe("reconciling");
+    // Acknowledged, so there is nothing left to replay.
+    expect(readCeremony("request-0123456789abcdef")).toEqual({ accessId: "acc-1" });
+    expect(agent.requests("POST", "/operations/op-1/attempts")).toHaveLength(1);
+  });
+
+  it.each([
+    "conflict",
+    "stale_revision",
+    "unavailable",
+  ] as const)("lets go of an outcome the Agent refuses for good as %s", async (code) => {
+    await leaveUndeliveredOutcome();
+    agent.refuseOutcomes = code;
+    (await reload()).unmount();
+    expect(readCeremony("request-0123456789abcdef")).toEqual({ accessId: "acc-1" });
+    const sent = agent.requests("POST", "/operations/op-1/outcome").length;
+    await reload();
+    expect(agent.requests("POST", "/operations/op-1/outcome")).toHaveLength(sent);
+  });
+
+  it("keeps an undelivered outcome when the person opens the page again after an offline reload", async () => {
+    const pending = await leaveUndeliveredOutcome();
+    agent.offline = true;
+    const { result } = await reload();
+    expect(result.current.stage).toBe("intro");
+    agent.offline = false;
+    await act(() => result.current.start());
+    await waitFor(() => expect(result.current.stage).toBe("submitted"));
+    expect(readCeremony("request-0123456789abcdef")?.pendingReport).toEqual(pending);
+  });
+
+  it("lets go of an undelivered outcome with the session that could deliver it", async () => {
+    await leaveUndeliveredOutcome();
+    agent.accessEnded = true;
+    await reload();
+    expect(readCeremony("request-0123456789abcdef")).toBeNull();
+  });
+
   it("resumes its own session after a refresh without opening a new challenge", async () => {
     // A link opened fresh has nothing to resume.
     const first = render();
