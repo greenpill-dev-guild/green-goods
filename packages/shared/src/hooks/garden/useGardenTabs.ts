@@ -99,7 +99,7 @@ const NO_DEPOSITS: Array<{ shares: bigint }> = [];
  */
 export function useGardenAccess(garden: Garden): GardenAccess {
   const { primaryAddress } = useUser();
-  const gardenAddress = isAddress(garden.id) ? (garden.id as Address) : undefined;
+  const gardenAddress = isAddress(garden.id) ? garden.id : undefined;
   const { vaults = NO_VAULTS } = useGardenVaults(garden.id as Address, {
     enabled: Boolean(garden.id),
   });

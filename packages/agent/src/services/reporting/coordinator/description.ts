@@ -84,11 +84,11 @@ const put = (text: string, at: Found, words: string) =>
 
 /** The one place among `found` that is meant: the only one, or the only one inside `span`. */
 function meant(text: string, found: readonly Found[], span: string | undefined): Found | null {
-  if (found.length === 1) return found[0] as Found;
+  if (found.length === 1) return found[0];
   const [within, ...others] = span ? mentions(text, span) : [];
   if (!within || others.length > 0) return null;
   const inside = found.filter((at) => at.start >= within.start && at.end <= within.end);
-  return inside.length === 1 ? (inside[0] as Found) : null;
+  return inside.length === 1 ? inside[0] : null;
 }
 
 export type DescriptionChange =

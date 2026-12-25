@@ -423,7 +423,7 @@ function checkRateLimit(
   type: RateLimitType,
   locale?: string
 ): OutboundResponse | undefined {
-  const result = rateLimiter.check(platformId, type as RateLimitType);
+  const result = rateLimiter.check(platformId, type);
   if (!result.allowed) {
     const waitTime = formatAgentWaitTime(locale, result.resetIn);
     return textResponse(

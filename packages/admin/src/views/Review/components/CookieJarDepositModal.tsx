@@ -120,7 +120,7 @@ export function CookieJarDepositModal({
 
   const { data: walletBalance } = useErc20Balance({
     address: primaryAddress as Address | undefined,
-    token: selectedDepositJar?.assetAddress as Address | undefined,
+    token: selectedDepositJar?.assetAddress,
     // This dialog stays mounted on every Community tab, so a closed one reads nothing.
     query: { enabled: isOpen && Boolean(primaryAddress && selectedDepositJar) },
   });

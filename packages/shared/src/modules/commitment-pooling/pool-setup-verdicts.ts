@@ -168,7 +168,7 @@ export function walletPrompts(
   let prompt = 0;
   let groupOpen = false;
   for (let index = 0; index < actions.length; index += 1) {
-    const action = actions[index]!;
+    const action = actions[index];
     const next = actions[index + 1];
     const joinsGroup = batching && sharesPrompt(action);
     if (joinsGroup && groupOpen) {

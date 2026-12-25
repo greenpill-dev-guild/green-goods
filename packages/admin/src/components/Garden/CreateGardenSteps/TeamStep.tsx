@@ -154,7 +154,7 @@ export function TeamStep() {
               key={steward}
               className="flex items-center justify-between rounded-lg border border-stroke-soft bg-bg-white px-3 py-1.5 type-meta-sm font-mono text-text-sub"
             >
-              <EnsAddressText address={steward as Address} />
+              <EnsAddressText address={steward} />
               <IconButton
                 emphasis="tertiary"
                 tone="danger"
@@ -225,7 +225,7 @@ export function TeamStep() {
               key={gardener}
               className="flex items-center justify-between rounded-lg border border-stroke-soft bg-bg-white px-3 py-1.5 type-meta-sm font-mono text-text-sub"
             >
-              <EnsAddressText address={gardener as Address} />
+              <EnsAddressText address={gardener} />
               <IconButton
                 emphasis="tertiary"
                 tone="danger"

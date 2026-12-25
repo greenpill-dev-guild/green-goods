@@ -81,26 +81,25 @@ export async function readDistributionSnapshot(
       }),
     ]);
 
-  if ((registeredVault as Address).toLowerCase() !== params.vaultAddress.toLowerCase()) {
+  if (registeredVault.toLowerCase() !== params.vaultAddress.toLowerCase()) {
     throw new Error("Registered yield vault does not match the selected vault");
   }
 
-  const registeredShares = shares as bigint;
+  const registeredShares = shares;
   const shareAssets =
     registeredShares > 0n
-      ? ((await readContract(config, {
+      ? await readContract(config, {
           address: params.vaultAddress,
           abi: OCTANT_VAULT_ABI,
           functionName: "convertToAssets",
           args: [registeredShares],
           chainId,
-        })) as bigint)
+        })
       : 0n;
-  const effectiveThreshold =
-    (assetThreshold as bigint) > 0n ? (assetThreshold as bigint) : (globalThreshold as bigint);
+  const effectiveThreshold = assetThreshold > 0n ? assetThreshold : globalThreshold;
 
   return {
-    availableAmount: shareAssets + (pendingYield as bigint),
+    availableAmount: shareAssets + pendingYield,
     threshold: effectiveThreshold,
   };
 }

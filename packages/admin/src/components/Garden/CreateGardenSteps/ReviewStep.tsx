@@ -3,7 +3,7 @@ import { Alert } from "@green-goods/shared/components/Alert";
 import { FactList, FactRow } from "@green-goods/shared/components/Cards/FactRow";
 import type { useCreateGardenController } from "@green-goods/shared/hooks/admin-ui/garden/useCreateGardenController";
 import { useCreateGardenStore } from "@green-goods/shared/stores/useCreateGardenStore";
-import { type Address, DOMAIN_COLORS } from "@green-goods/shared/types/domain";
+import { DOMAIN_COLORS } from "@green-goods/shared/types/domain";
 import { useIntl } from "react-intl";
 import { EnsAddressText } from "@/components/EnsAddressText";
 
@@ -140,7 +140,7 @@ export function ReviewStep({ cost = {} }: { cost?: ReviewStepCost }) {
                 <ul className="space-y-1">
                   {form.gardeners.map((gardener) => (
                     <li key={gardener}>
-                      <EnsAddressText address={gardener as Address} />
+                      <EnsAddressText address={gardener} />
                     </li>
                   ))}
                 </ul>
@@ -164,7 +164,7 @@ export function ReviewStep({ cost = {} }: { cost?: ReviewStepCost }) {
                 <ul className="space-y-1">
                   {form.stewards.map((steward) => (
                     <li key={steward}>
-                      <EnsAddressText address={steward as Address} />
+                      <EnsAddressText address={steward} />
                     </li>
                   ))}
                 </ul>

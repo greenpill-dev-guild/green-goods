@@ -98,7 +98,7 @@ const WorkListItem = memo(function WorkListItem({
     <li style={style} className="cv-work-card">
       <MinimalWorkCard
         onClick={onOpen}
-        work={work as unknown as Work}
+        work={work}
         actionTitle={action?.title}
         variant="detailed"
       />

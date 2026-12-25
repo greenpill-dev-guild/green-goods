@@ -128,7 +128,7 @@ export function LiveTab({
     const lines = rows.map((row) => JSON.stringify(serviceOf(row) ?? null));
     const first = lines[0];
     if (!first || first === "null") return null;
-    return lines.every((line) => line === first) ? serviceOf(rows[0]!) : null;
+    return lines.every((line) => line === first) ? serviceOf(rows[0]) : null;
   };
   const [openCopies, setOpenCopies] = useState<OpenCopies>({
     ids: new Set(),

@@ -105,7 +105,7 @@ function VaultManagePositionsContent({
 }: VaultManagePositionsPanelProps) {
   const { formatMessage } = useIntl();
   const { authMode, primaryAddress } = useUser();
-  const connectedAddress = authMode === "wallet" ? (primaryAddress as Address | null) : null;
+  const connectedAddress = authMode === "wallet" ? primaryAddress : null;
   // Keep this panel open while the wallet modal is opening/open — its
   // separate-portal focus would otherwise trip Radix outside-dismiss and the
   // panel would close before the freshly-connected wallet's positions appear.

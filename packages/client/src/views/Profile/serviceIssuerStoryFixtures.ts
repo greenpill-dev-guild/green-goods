@@ -213,7 +213,7 @@ function booking(
   holder: Address,
   state: "asked" | "approved" | "deposited" | "active" | "proposed" | "delivered"
 ): ServiceIssuerBooking {
-  const base = issuerStorySnapshot().bookings.records[0]!;
+  const base = issuerStorySnapshot().bookings.records[0];
   const approved = state !== "asked";
   const deposited = state === "deposited" || state === "active" || state === "proposed";
   return {
@@ -223,8 +223,8 @@ function booking(
     authorization: {
       ...base.authorization,
       commitmentId: 1030n + BigInt(n),
-      holder: holder as `0x${string}`,
-      buyer: holder as `0x${string}`,
+      holder: holder,
+      buyer: holder,
     },
     result: {
       ...base.result,
@@ -300,15 +300,15 @@ export function issuerServiceStory(state: IssuerServiceStory) {
       actor: snapshot.actor,
       review: issuerStoryReview({
         kind: "approveBooking",
-        setupId: records[0]!.setupId,
-        authorizationHash: records[0]!.authorizationHash,
+        setupId: records[0].setupId,
+        authorizationHash: records[0].authorizationHash,
       }),
     };
   if (state === "paused") snapshot.reserveEnabled = false;
   if (state === "delisted") {
     snapshot.pool = { ...snapshot.pool, limit: 0n };
     const delisting = { reference: "fictional-delisting-record", digest: ISSUER_STORY_HASH };
-    snapshot.pool = { ...snapshot.pool!, delisting };
+    snapshot.pool = { ...snapshot.pool, delisting };
   }
   // The member confirmed five vouchers' worth of service, below the six the token may issue.
   if (state === "lowCapacity")

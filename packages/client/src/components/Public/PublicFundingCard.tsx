@@ -320,7 +320,7 @@ export function PublicFundingCard({ open, garden, intent, onClose }: PublicFundi
         assetAddress: selected.assetAddress,
         vaultAddress: selected.destinationAddress,
         amount: tokenAmountWei,
-        receiver: primaryAddress as Address,
+        receiver: primaryAddress,
       },
       {
         onSuccess: () => setStatus("success"),

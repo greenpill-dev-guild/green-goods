@@ -1,5 +1,4 @@
 import { PersonRow } from "@green-goods/shared/components/Cards/PersonRow/PersonRow";
-import type { Address } from "@green-goods/shared/types/domain";
 import type { FunderLeaderboardEntry } from "@green-goods/shared/types/vaults";
 import { formatTokenAmount } from "@green-goods/shared/utils/blockchain/vaults";
 import { useIntl } from "react-intl";
@@ -23,5 +22,5 @@ export function FunderRow({ funder }: FunderRowProps) {
           { id: "app.funders.yieldGenerated" },
           { amount: formatTokenAmount(funder.totalYieldGenerated) }
         );
-  return <PersonRow address={funder.address as Address} roles={["funder"]} details={[detail]} />;
+  return <PersonRow address={funder.address} roles={["funder"]} details={[detail]} />;
 }

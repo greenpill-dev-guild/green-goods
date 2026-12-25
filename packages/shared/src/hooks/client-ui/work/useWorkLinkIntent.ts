@@ -79,10 +79,8 @@ export function useWorkLinkIntent({
   const linkGardens = {
     chainId: DEFAULT_CHAIN_ID,
     account,
-    workGarden: (parsedLinkIntent?.garden ?? gardenAddress) as Address | null,
-    returnGarden: (parsedLinkIntent
-      ? workLinkReturnGarden(parsedLinkIntent)
-      : gardenAddress) as Address | null,
+    workGarden: parsedLinkIntent?.garden ?? gardenAddress,
+    returnGarden: parsedLinkIntent ? workLinkReturnGarden(parsedLinkIntent) : gardenAddress,
   };
   const linkChoices = useWorkLinkChoices({
     ...linkGardens,

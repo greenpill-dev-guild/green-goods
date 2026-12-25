@@ -24,7 +24,7 @@ export interface PublicGardenPassportReadOptions {
 /** Loaded on demand so pages that only import this module do not carry the deployment records. */
 async function deployedPromiseModule(chainId: number): Promise<Address> {
   const { getNetworkContracts } = await import("../../utils/blockchain/contracts");
-  return getNetworkContracts(chainId).commitmentPoolingModule as Address;
+  return getNetworkContracts(chainId).commitmentPoolingModule;
 }
 
 const UNAVAILABLE = { status: "unavailable" } as const;

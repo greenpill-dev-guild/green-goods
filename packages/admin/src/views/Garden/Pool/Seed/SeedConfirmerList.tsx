@@ -37,7 +37,7 @@ export interface SeedConfirmerListProps {
 function initialsOf(name: string): string | undefined {
   if (name.startsWith("0x")) return undefined;
   const words = name.split(/[\s.]+/).filter(Boolean);
-  return (words.length > 1 ? `${words[0]![0]}${words[1]![0]}` : name.slice(0, 1)).toUpperCase();
+  return (words.length > 1 ? `${words[0][0]}${words[1][0]}` : name.slice(0, 1)).toUpperCase();
 }
 
 /** A named confirmer group being edited: Seed's form, or Edit Confirmers' own state. */

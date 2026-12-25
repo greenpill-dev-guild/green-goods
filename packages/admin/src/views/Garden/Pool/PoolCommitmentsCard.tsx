@@ -298,7 +298,7 @@ export function PoolCommitmentsCard({
                                 ? { takes: voucherOfferTakes(ids, vouchers, formatMessage) }
                                 : null
                             }
-                            title={titleOf(entry.children[0] as CommitmentReadModel)}
+                            title={titleOf(entry.children[0])}
                             unsent={
                               shownGroups.has(entry.displayGroupId)
                                 ? (pool.queuedGroupCopies.get(entry.displayGroupId)?.length ?? 0)

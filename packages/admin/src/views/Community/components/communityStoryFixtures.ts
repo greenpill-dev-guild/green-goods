@@ -120,7 +120,7 @@ export const storyRosterRoleSummary = (
   role,
   count: members.length,
   firstMember: members[0],
-})) as CommunityMembersTabProps["roleSummary"];
+}));
 
 /** Query cache seeds for each person's names and photo, keyed as the lookups read them. */
 export function storyRosterIdentity(photo: string): (readonly [QueryKey, unknown])[] {

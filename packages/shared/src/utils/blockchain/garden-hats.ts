@@ -18,7 +18,7 @@ export async function fetchHatsModuleAddress(
       chainId,
     });
 
-    const [, tokenContract] = tokenResult as unknown as [bigint, Address, bigint];
+    const [, tokenContract] = tokenResult;
     if (!tokenContract || isZeroAddress(tokenContract)) return undefined;
 
     const moduleAddress = await readContract(getWagmiConfig(), {
@@ -28,7 +28,7 @@ export async function fetchHatsModuleAddress(
       chainId,
     });
 
-    return isZeroAddress(moduleAddress as Address) ? undefined : (moduleAddress as Address);
+    return isZeroAddress(moduleAddress) ? undefined : moduleAddress;
   } catch (error) {
     if (options?.throwOnError) throw error;
     logger.error("Failed to fetch HatsModule address", { error, gardenAddress });

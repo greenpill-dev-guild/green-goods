@@ -73,7 +73,7 @@ export function GardenPage({ garden, onBack, showHeader = true, children }: Gard
 
   const { pools: commitmentPools } = useCommitmentPools({
     chainId: DEFAULT_CHAIN_ID,
-    garden: validGardenAddress as Address | undefined,
+    garden: validGardenAddress,
   });
   const commitmentPool = commitmentPools[0];
 

@@ -26,8 +26,9 @@ export function recursiveCloneChildren(
     const displayName = (child.type as React.ComponentType)?.displayName || "";
     const newProps = displayNames.includes(displayName) ? additionalProps : {};
 
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const childProps = (child as React.ReactElement<any>).props;
+    const childProps = (
+      child as React.ReactElement<{ children?: React.ReactNode; asChild?: boolean }>
+    ).props;
 
     return React.cloneElement(
       child,

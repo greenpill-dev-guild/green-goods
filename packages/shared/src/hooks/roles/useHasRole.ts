@@ -55,7 +55,7 @@ export function useHasRole(
   return {
     hasRole: query.data ?? false,
     isLoading: query.isLoading,
-    error: query.error as Error | null,
+    error: query.error,
     isFetching: query.isFetching,
     refetch: query.refetch,
   };

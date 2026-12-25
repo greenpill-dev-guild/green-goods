@@ -62,7 +62,7 @@ export function extractWorkMetadata(metadata: string | undefined): {
     const scopeCandidate = parsed.workScope ?? parsed.workScopes ?? parsed.work_scope;
     const workScope =
       Array.isArray(scopeCandidate) && scopeCandidate.every((item) => typeof item === "string")
-        ? (scopeCandidate as string[])
+        ? scopeCandidate
         : typeof scopeCandidate === "string"
           ? [scopeCandidate]
           : undefined;

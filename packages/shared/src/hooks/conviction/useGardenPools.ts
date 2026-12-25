@@ -27,13 +27,13 @@ async function readTypedHypercertPool(
 
   // A failed read fails the query: without this address every pool, the
   // hypercert pool included, would be labeled an action pool.
-  return (await readContract(getWagmiConfig(), {
+  return await readContract(getWagmiConfig(), {
     address: gardensModule,
     abi: GARDENS_MODULE_ABI,
     functionName: "gardenHypercertSignalPools",
     args: [gardenAddress],
     chainId,
-  })) as Address;
+  });
 }
 
 /**
@@ -53,7 +53,7 @@ export function useGardenPools(gardenAddress?: Address, options: UseGardenPoolsO
     queryKey: communityKeys.pools(normalizedGarden ?? "", chainId),
     queryFn: async (): Promise<GardenSignalPool[]> => {
       if (!normalizedGarden) return [];
-      const garden = normalizedGarden as Address;
+      const garden = normalizedGarden;
       const gardensModule = await fetchGardensModuleAddress(garden, chainId);
       const typedHypercertPool = await readTypedHypercertPool(gardensModule, garden, chainId);
 
@@ -88,7 +88,7 @@ export function useGardenPools(gardenAddress?: Address, options: UseGardenPoolsO
         poolAddresses: addresses,
         typedHypercertPoolAddress: typedHypercertPool,
         gardenAddress: garden,
-        communityAddress: resolvedCommunity as Address,
+        communityAddress: resolvedCommunity,
       });
     },
     enabled: enabled && Boolean(normalizedGarden),
@@ -97,7 +97,7 @@ export function useGardenPools(gardenAddress?: Address, options: UseGardenPoolsO
 
   return {
     ...query,
-    pools: (query.data ?? []) as GardenSignalPool[],
+    pools: query.data ?? [],
     /** The list has been read. Until it has, no pool may be shown as missing or offered for creation. */
     poolsRead: query.data !== undefined,
     /** The first read failed: the list is unknown, not empty. */

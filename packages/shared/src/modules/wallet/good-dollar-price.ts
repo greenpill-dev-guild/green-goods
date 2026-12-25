@@ -107,7 +107,7 @@ export function parseUsdCents(text: string): bigint | null {
   const match = /^\$?\s*(\d{1,7})(?:\.(\d{1,2}))?$/.exec(text.trim());
   if (!match) return null;
   const [, whole, fraction = ""] = match;
-  return BigInt(whole as string) * 100n + BigInt(fraction.padEnd(2, "0"));
+  return BigInt(whole) * 100n + BigInt(fraction.padEnd(2, "0"));
 }
 
 /**

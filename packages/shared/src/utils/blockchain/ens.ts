@@ -62,7 +62,7 @@ export async function resolveEnsName(
   const chainId = options.chainId ?? DEFAULT_CHAIN_ID;
   const fallbackChainId = options.fallbackChainId ?? 1; // Ethereum mainnet
 
-  const normalized = address as Address;
+  const normalized = address;
 
   // If we're already pointing at the fallback chain (mainnet), resolve directly.
   if (chainId === fallbackChainId) {
@@ -124,7 +124,7 @@ export async function resolveEnsAvatar(
   const chainId = options.chainId ?? DEFAULT_CHAIN_ID;
   const fallbackChainId = options.fallbackChainId ?? 1; // Ethereum mainnet
 
-  const normalized = address as Address;
+  const normalized = address;
 
   // If we're already pointing at the fallback chain (mainnet), resolve directly.
   if (chainId === fallbackChainId) {

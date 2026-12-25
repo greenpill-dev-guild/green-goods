@@ -185,7 +185,7 @@ export function validateProfileAvatarMutation(
       avatarUri: candidate.avatarUri,
       expectedVersion: candidate.expectedVersion,
       issuedAt: candidate.issuedAt,
-      signature: candidate.signature as `0x${string}`,
+      signature: candidate.signature,
       ...(hasFactory
         ? {
             factory: normalizeProfileAvatarAddress(candidate.factory as string)!,

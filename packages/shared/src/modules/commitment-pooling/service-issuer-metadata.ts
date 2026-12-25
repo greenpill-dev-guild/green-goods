@@ -110,7 +110,7 @@ export function serviceIssuerIssuanceLimit(
 export function issuerAsset(route: ServiceIssuerRoute, id: string, recovery = false) {
   const assets = route.assets.filter((a) => a.id === id);
   if (assets.length !== 1) throw new Error("Reviewed issuer asset configuration unavailable");
-  const asset = assets[0]!;
+  const asset = assets[0];
   if (
     route.assets.filter((entry) => issuerSame(entry.token.address, asset.token.address)).length !==
     1
@@ -135,7 +135,7 @@ export function issuerAsset(route: ServiceIssuerRoute, id: string, recovery = fa
 export function issuerPool(route: ServiceIssuerRoute, id: string | undefined): ServiceIssuerPool {
   const pools = route.pools.filter((pool) => pool.id === id);
   if (!id || pools.length !== 1) throw new Error("Select an explicitly reviewed exchange pool");
-  const pool = pools[0]!;
+  const pool = pools[0];
   if (
     pool.chainId !== 100 ||
     !pool.name.trim() ||
@@ -151,7 +151,7 @@ export function issuerPool(route: ServiceIssuerRoute, id: string | undefined): S
 export function issuerPoolPolicy(pool: ServiceIssuerPool, assetId: string, recovery = false) {
   const policies = pool.listings.filter((listing) => listing.assetId === assetId);
   if (policies.length !== 1) throw new Error("Voucher is not configured for this exchange pool");
-  const policy = policies[0]!;
+  const policy = policies[0];
   if (
     (policy.delisting !== null &&
       (!policy.delisting.reference.trim() || !hash(policy.delisting.digest))) ||

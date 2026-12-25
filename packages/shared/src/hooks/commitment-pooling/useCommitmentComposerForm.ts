@@ -395,7 +395,7 @@ export function applyLateComposerDefaults(
     if (value === undefined || form.getFieldState(name).isDirty) continue;
     if (form.getValues(name) === value) continue;
     // Not dirty: this is the default arriving, not an answer being given.
-    form.setValue(name, value as never, { shouldDirty: false });
+    form.setValue(name, value, { shouldDirty: false });
   }
 }
 

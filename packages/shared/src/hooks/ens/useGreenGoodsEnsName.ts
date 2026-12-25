@@ -42,7 +42,7 @@ export function useGreenGoodsEnsName(
   const normalizedAddress =
     address && isAddress(address) ? (address.toLowerCase() as Address) : undefined;
   const contracts = getNetworkContracts(DEFAULT_CHAIN_ID);
-  const ensAddress = contracts.greenGoodsENS as Address;
+  const ensAddress = contracts.greenGoodsENS;
 
   return useQuery<string | null>({
     queryKey: ensKeys.protocolName(normalizedAddress ?? ""),
@@ -71,12 +71,12 @@ export function useGreenGoodsEnsName(
 
         const l1Client =
           l1ChainId === DEFAULT_CHAIN_ID ? publicClient : createENSL1Client(l1ChainId);
-        const l1Slug = (await l1Client.readContract({
+        const l1Slug = await l1Client.readContract({
           address: l1ReceiverAddress,
           abi: ENS_RECEIVER_OWNER_TO_SLUG_ABI,
           functionName: "ownerToSlug",
           args: [normalizedAddress],
-        })) as string;
+        });
 
         return l1Slug ? `${l1Slug}.greengoods.eth` : null;
       } catch (error) {

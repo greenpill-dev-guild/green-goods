@@ -218,7 +218,7 @@ export async function getGardenPoolsFromSubgraph(
     poolAddresses: strategies.map((strategy) => strategy.id as Address),
     typedHypercertPoolAddress,
     gardenAddress,
-    communityAddress: communityAddress as Address,
+    communityAddress: communityAddress,
   });
 }
 

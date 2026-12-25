@@ -151,7 +151,7 @@ export function ServiceIssuerBookings({
                 <PersonRow
                   address={record.authorization.holder}
                   status={{ label: formatMessage({ id: PILL[state].id }), tone: PILL[state].tone }}
-                  details={second ? [first!, second] : [first!]}
+                  details={second ? [first, second] : [first]}
                   action={act}
                   data-state={state}
                 />

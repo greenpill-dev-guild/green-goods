@@ -30,7 +30,7 @@ function getGardenAccountAddress(garden: Garden): Address {
 export function useAccessibleCookieJars(options?: { enabled?: boolean }) {
   const enabled = options?.enabled ?? true;
   const chainId = useCurrentChain();
-  const primaryAddress = usePrimaryAddress() as Address | null;
+  const primaryAddress = usePrimaryAddress();
   const { data: gardens = [] } = useGardens();
 
   const contracts = getNetworkContracts(chainId);
@@ -87,7 +87,7 @@ export function useAccessibleCookieJars(options?: { enabled?: boolean }) {
   const jarAddressContracts = useMemo(
     () =>
       eligibleGardens.map((garden) => ({
-        address: moduleAddress as Address,
+        address: moduleAddress,
         abi: COOKIE_JAR_MODULE_ABI,
         functionName: "getGardenJars" as const,
         args: [getGardenAccountAddress(garden)] as const,
@@ -217,9 +217,7 @@ export function useAccessibleCookieJars(options?: { enabled?: boolean }) {
         const minDeposit = detailResults[offset + 6]?.result as bigint | undefined;
 
         const tokenDecimals =
-          currency !== undefined
-            ? ((decimalsResults?.[decimalsIndex++]?.result as number | undefined) ?? 18)
-            : 18;
+          currency !== undefined ? (decimalsResults?.[decimalsIndex++]?.result ?? 18) : 18;
 
         if (currency === undefined || balance === undefined) return null;
 

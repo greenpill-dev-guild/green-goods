@@ -153,17 +153,13 @@ function keptSpans(text: string): Span[] {
   };
   const month = (value: string | undefined) => Number(value) >= 1 && Number(value) <= 12;
   for (const match of text.matchAll(DATE_RANGE)) {
-    const [, a, , b, c, d, , e, f] = match as unknown as string[];
-    if (
-      isDate(a as string, b as string, c as string) &&
-      isDate(d as string, e as string, f as string)
-    )
-      keep(match);
+    const [, a, , b, c, d, , e, f] = match;
+    if (isDate(a, b, c) && isDate(d, e, f)) keep(match);
   }
   for (const match of text.matchAll(MONTH_RANGE))
     if (month(match[1]) && month(match[3])) keep(match);
   for (const match of text.matchAll(DATE_SHAPED)) {
-    if (isDate(match[1] as string, match[3] as string, match[4] as string)) keep(match);
+    if (isDate(match[1], match[3], match[4])) keep(match);
   }
   for (const match of text.matchAll(DECIMAL)) keep(match);
   return spans;
@@ -235,7 +231,7 @@ const IDENTIFIER_PART = /[\p{L}\p{N}\p{M}._%+@:/?#=&()'-]/u;
 function withoutTrailingIdentifier(text: string): string {
   let start = text.length;
   while (start > 0) {
-    const character = text[start - 1] as string;
+    const character = text[start - 1];
     if (!IDENTIFIER_PART.test(character) || UNSPACED.test(character)) break;
     start -= 1;
   }
@@ -251,7 +247,7 @@ const NUMBER_PART = /[\d\s().\u2010-\u2015+/-]/u;
  */
 function withoutTrailingNumber(text: string): string {
   let start = text.length;
-  while (start > 0 && NUMBER_PART.test(text[start - 1] as string)) start -= 1;
+  while (start > 0 && NUMBER_PART.test(text[start - 1])) start -= 1;
   return /\d/u.test(text.slice(start)) ? text.slice(0, start) : text;
 }
 

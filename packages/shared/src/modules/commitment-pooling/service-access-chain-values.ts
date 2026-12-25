@@ -34,7 +34,7 @@ export function serviceUint32(value: unknown): bigint {
 export function serviceEnum(value: unknown, choices: readonly string[]): string {
   if (typeof value !== "number" || !Number.isInteger(value) || choices[value] === undefined)
     throw new Error("Unsupported service ABI discriminator");
-  return choices[value]!;
+  return choices[value];
 }
 
 export function serviceAddress(value: unknown): Address {

@@ -31,7 +31,7 @@ interface ExperimentalTranslation {
 
 export async function runTranslationDiagnostics() {
   const hasLegacy = "translation" in self;
-  const hasAI = "ai" in self && "translator" in (self as unknown as ExperimentalAI).ai;
+  const hasAI = "ai" in self && "translator" in (self as ExperimentalAI).ai;
 
   // 1. Check browser API support
   logger.info("[Translation Diagnostics] Browser API Support", {

@@ -1,4 +1,3 @@
-import type { Address } from "@green-goods/shared/types/domain";
 import { AddressDisplay } from "@green-goods/shared/components/AddressDisplay";
 import { useUser } from "@green-goods/shared/hooks/auth/useUser";
 import { RiWallet3Line } from "@remixicon/react";
@@ -58,7 +57,7 @@ export function ReceiveView({
           })}
         />
       </div>
-      <AddressDisplay address={primaryAddress as Address} />
+      <AddressDisplay address={primaryAddress} />
     </div>
   );
 }

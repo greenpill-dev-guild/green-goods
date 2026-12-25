@@ -58,7 +58,7 @@ export function getString(value: unknown): string | undefined {
 
 export function getStringArray(value: unknown): string[] | undefined {
   if (!Array.isArray(value)) return undefined;
-  const strings = value.filter((entry) => typeof entry === "string") as string[];
+  const strings = value.filter((entry) => typeof entry === "string");
   return strings.length ? strings : undefined;
 }
 

@@ -74,7 +74,7 @@ export function SeedStepHowMuch({
   const set = (
     field: "unitLabel" | "targetUnits" | "dueInDays" | "count",
     value: string | number
-  ) => form.setValue(field, value as never, { shouldDirty: true, shouldValidate: true });
+  ) => form.setValue(field, value, { shouldDirty: true, shouldValidate: true });
   const suggestionsFor = (field: string) =>
     formatMessage(
       { id: "hub.garden.pool.seed.suggestionsFor", defaultMessage: "Suggestions for {field}" },

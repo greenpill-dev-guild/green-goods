@@ -310,7 +310,7 @@ export function CommitmentSettlement({ settlement, tone, target }: CommitmentSet
                           "Sent to your Safe. This step reopens once the chain shows it ran.",
                       })
                     : settlement.lastAct.phase === "still-confirming"
-                      ? formatMessage(SEND_STAGE_WORDS["still-confirming"].detail!)
+                      ? formatMessage(SEND_STAGE_WORDS["still-confirming"].detail)
                       : formatMessage({
                           id: "hub.garden.pool.settlement.status.failed",
                           defaultMessage:

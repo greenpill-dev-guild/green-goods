@@ -119,7 +119,7 @@ const DEFAULT_DURATIONS: Record<ToastStatus, number> = {
 
 const isDevEnvironment =
   (typeof process !== "undefined" && process.env?.NODE_ENV !== "production") ||
-  (typeof window !== "undefined" && (window as unknown as { __DEV__?: boolean }).__DEV__);
+  (typeof window !== "undefined" && (window as { __DEV__?: boolean }).__DEV__);
 
 const STATUS_TO_FN: Record<ToastStatus, ToastFn> = {
   success: toast.success,

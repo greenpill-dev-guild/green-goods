@@ -177,7 +177,7 @@ function ProtocolOperations({
   const { primaryAddress } = useUser();
   const toConfirm = useCommitmentsToConfirm({
     chainId,
-    viewer: (primaryAddress ?? undefined) as Address | undefined,
+    viewer: primaryAddress ?? undefined,
     includeProtocolFallback: true,
     refreshWhileOpen: true,
   });

@@ -123,7 +123,7 @@ export async function readPublicVaultYield(
         address: poolAddress,
         abi: AAVE_V3_POOL_ABI,
         functionName: "getReserveData",
-        args: [vault.asset as Address],
+        args: [vault.asset],
       });
     }
   }

@@ -307,7 +307,7 @@ export function ProtocolFundingOperationsCard({
                     "The transaction failed or was rejected. Nothing changed on chain.",
                 })
               : operations.lastAct.phase === "still-confirming"
-                ? formatMessage(SEND_STAGE_WORDS["still-confirming"].detail!)
+                ? formatMessage(SEND_STAGE_WORDS["still-confirming"].detail)
                 : operations.lastAct.phase === "proposed"
                   ? formatMessage({
                       id: "hub.community.protocolFunding.status.proposed",

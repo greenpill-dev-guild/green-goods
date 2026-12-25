@@ -4,7 +4,6 @@ import { useEnsName } from "@green-goods/shared/hooks/blockchain/useEnsName";
 import { useGreenWillBadgeDefinitions } from "@green-goods/shared/hooks/greenwill/useGreenWillBadgeDefinitions";
 import { useGreenWillBadges } from "@green-goods/shared/hooks/greenwill/useGreenWillBadges";
 import { useGreenWillRecentGrants } from "@green-goods/shared/hooks/greenwill/useGreenWillRecentGrants";
-import type { Address } from "@green-goods/shared/types/domain";
 import { formatDate } from "@green-goods/shared/utils/time";
 import { RiAwardLine, RiErrorWarningLine, RiLoader4Line } from "@remixicon/react";
 import { useState } from "react";
@@ -44,7 +43,7 @@ export function GreenWillPanel() {
   const isLookupAddressValid = hasLookupInput && isAddress(lookupAddress);
   const lookupAddressInvalid = hasLookupInput && !isLookupAddressValid;
   const lookupEnabled = isLookupAddressValid;
-  const lookupEnsAddress = isLookupAddressValid ? (lookupAddress as Address) : null;
+  const lookupEnsAddress = isLookupAddressValid ? lookupAddress : null;
   const { data: lookupEnsName } = useEnsName(lookupEnsAddress);
   const lookupDisplayAddress = lookupEnsAddress
     ? formatEnsAddressName(lookupEnsAddress, lookupEnsName)
@@ -278,7 +277,7 @@ export function GreenWillPanel() {
                   className="rounded-lg border border-stroke-soft-200 bg-bg-white-0 px-3 py-2"
                 >
                   <p className="type-body font-medium text-text-strong-950">
-                    <EnsAddressText address={grant.owner as Address} />
+                    <EnsAddressText address={grant.owner} />
                   </p>
                   <p className="type-meta text-text-sub-600">
                     {badgeTitle(

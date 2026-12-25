@@ -1,7 +1,6 @@
 import { DialogShell } from "@green-goods/shared/components/Dialog/DialogShell";
 import { Alert } from "@green-goods/shared/components/Alert";
 import { formatAddress } from "@green-goods/shared/utils/app/text";
-import type { Address } from "@green-goods/shared/types/domain";
 import { GREENWILL_BADGE_IDS, type GreenWillBadgeView } from "@green-goods/shared/types/greenwill";
 import { isGreenWillDeployed } from "@green-goods/shared/config/blockchain";
 import {
@@ -103,7 +102,7 @@ function badgeStatusLabel(intl: ReturnType<typeof useIntl>, status: ProfileBadge
 export const ProfileBadges: React.FC = () => {
   const intl = useIntl();
   const [openedBadge, setOpenedBadge] = useState<ProfileBadgeDisplay | null>(null);
-  const primaryAddress = usePrimaryAddress() as Address | null;
+  const primaryAddress = usePrimaryAddress();
   const { data: greenGoodsEnsName } = useGreenGoodsEnsName(primaryAddress);
   const { data: ensName } = useEnsName(primaryAddress);
   const { data: isProtocolMember = false } = useProtocolMemberStatus(primaryAddress ?? undefined);

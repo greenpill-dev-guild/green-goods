@@ -87,7 +87,7 @@ function sharedTerms(
     ({ offer, returns }) =>
       returns!.kind === first!.returns!.kind &&
       returns!.of === first!.returns!.of &&
-      offer.revision === first!.offer.revision
+      offer.revision === first.offer.revision
   );
   return shared ? { version: first!.offer.revision, returns: first!.returns! } : "varies";
 }

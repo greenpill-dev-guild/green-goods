@@ -40,7 +40,7 @@ export function useGardenCookieJars(
     refetch: refetchAddresses,
   } = useReadContract({
     chainId,
-    address: moduleAddress as Address,
+    address: moduleAddress,
     abi: COOKIE_JAR_MODULE_ABI,
     functionName: "getGardenJars",
     args: normalizedGarden ? [normalizedGarden] : undefined,
@@ -160,9 +160,7 @@ export function useGardenCookieJars(
         const minDeposit = multicallResults[offset + 6]?.result as bigint | undefined;
 
         const tokenDecimals =
-          currency !== undefined
-            ? ((decimalsResults?.[decimalsIdx++]?.result as number | undefined) ?? 18)
-            : 18;
+          currency !== undefined ? (decimalsResults?.[decimalsIdx++]?.result ?? 18) : 18;
 
         // Skip jars where critical data failed to load
         if (currency === undefined || balance === undefined) return null;

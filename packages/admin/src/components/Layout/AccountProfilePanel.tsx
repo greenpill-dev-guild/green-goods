@@ -7,7 +7,6 @@ import {
   type AccountProfileController,
   useAccountProfileController,
 } from "@green-goods/shared/hooks/admin-ui/layout/useAccountProfileController";
-import type { Address } from "@green-goods/shared/types/domain";
 import { getBlockExplorerAddressUrl } from "@green-goods/shared/utils/eas/explorers";
 import { cn } from "@green-goods/shared/utils/styles/cn";
 import { RiExternalLinkLine, RiLogoutBoxLine, RiSeedlingLine } from "@remixicon/react";
@@ -96,7 +95,7 @@ export function AccountProfilePanel({
                 {formatMessage({ id: "app.account.wallet", defaultMessage: "Wallet" })}
               </h2>
               <div className="flex items-center justify-between gap-3 rounded-[var(--radius-md)] border border-stroke-soft bg-bg-white-0 px-3 py-2">
-                <AddressDisplay address={primaryAddress as Address} showCopyButton />
+                <AddressDisplay address={primaryAddress} showCopyButton />
                 <a
                   href={getBlockExplorerAddressUrl(DEFAULT_CHAIN_ID, primaryAddress)}
                   target="_blank"

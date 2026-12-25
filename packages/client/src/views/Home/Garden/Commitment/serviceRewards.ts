@@ -87,7 +87,7 @@ export function serviceRewardsView(
 ): ServiceRewardsView | null {
   const deliveries = requestRewardDeliveries(input.snapshot);
   if (!deliveries || deliveries.length === 0) return null;
-  const issuer = input.issuer?.name ?? deliveries[0]!.asset.symbol ?? "";
+  const issuer = input.issuer?.name ?? deliveries[0].asset.symbol ?? "";
   const t = (id: string, values: Record<string, string | number> = {}) =>
     formatVoucherMessage(intl, id, {
       issuer,

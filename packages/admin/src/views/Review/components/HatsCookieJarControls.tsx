@@ -277,8 +277,7 @@ export function HatsCookieJarControls({
           <form
             className="mt-2 space-y-2"
             onSubmit={(event) => {
-              const surplus =
-                (event.nativeEvent as SubmitEvent).submitter?.getAttribute("value") === "surplus";
+              const surplus = event.nativeEvent.submitter?.getAttribute("value") === "surplus";
               submit(event, (form) => {
                 const value = readAmount(form, "recovery", jar.decimals);
                 if (value === 0n || (!surplus && value > jar.balance))

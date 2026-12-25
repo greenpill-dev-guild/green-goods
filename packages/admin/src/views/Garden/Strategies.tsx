@@ -106,7 +106,7 @@ export default function GardenStrategiesView({ layout = "page" }: GardenStrategi
     }
 
     setAddressError("");
-    const updated = [...strategies, trimmed as Address];
+    const updated = [...strategies, trimmed];
     setStrategies(
       { gardenAddress: gardenId as Address, strategies: updated },
       { onSuccess: () => setNewAddress("") }

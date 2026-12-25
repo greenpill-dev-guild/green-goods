@@ -294,7 +294,7 @@ export function registerMemberEmailRoutes(app: Hono, ctx: ApiRouteContext): void
       }
       const addresses = list.map(normalizeAddress);
       return addresses.every((address) => address !== null)
-        ? [...new Set(addresses as Address[])]
+        ? [...new Set(addresses)]
         : refusal("invalid_request", "Invalid request.");
     });
     if (!auth.ok) return auth.response;

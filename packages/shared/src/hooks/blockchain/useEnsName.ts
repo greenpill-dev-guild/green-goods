@@ -61,7 +61,7 @@ export function useEnsNames(
 
   const names = new Map<string, string>();
   results.forEach((result, index) => {
-    if (result.data) names.set(uniqueAddresses[index]!, result.data);
+    if (result.data) names.set(uniqueAddresses[index], result.data);
   });
   return names;
 }

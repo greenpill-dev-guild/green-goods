@@ -118,9 +118,9 @@ export function validateSavedOfferPayload(value: unknown): SavedOfferValidationR
       return invalid("Requirement note must be canonical text.");
     }
     requirements.push({
-      actionId: raw.actionId as string,
+      actionId: raw.actionId,
       requiredCount: raw.requiredCount as number,
-      ...(raw.note === undefined ? {} : { note: raw.note as string }),
+      ...(raw.note === undefined ? {} : { note: raw.note }),
     });
   }
   if (
@@ -153,8 +153,8 @@ export function validateSavedOfferPayload(value: unknown): SavedOfferValidationR
     const link = {
       chainId: raw.chainId as number,
       moduleAddress,
-      poolId: raw.poolId as string,
-      commitmentSeriesId: raw.commitmentSeriesId as string,
+      poolId: raw.poolId,
+      commitmentSeriesId: raw.commitmentSeriesId,
     };
     const linkKey = `${link.chainId}:${link.moduleAddress}:${link.poolId}:${link.commitmentSeriesId}`;
     if (linkKeys.has(linkKey)) return invalid("Series links must be unique.");
@@ -164,11 +164,11 @@ export function validateSavedOfferPayload(value: unknown): SavedOfferValidationR
   const parsed: SavedOfferPayloadV1 = {
     schemaVersion: 1,
     savedOfferId: value.savedOfferId,
-    title: value.title as string,
-    description: value.description as string,
+    title: value.title,
+    description: value.description,
     commitmentKind: value.commitmentKind,
-    unitLabel: value.unitLabel as string,
-    targetUnits: value.targetUnits as string,
+    unitLabel: value.unitLabel,
+    targetUnits: value.targetUnits,
     claimMode: value.claimMode,
     domainTags: value.domainTags as string[],
     requirements,
@@ -238,7 +238,7 @@ export function validateSavedOffersSessionRequest(
     value: {
       chainId: value.chainId as number,
       owner,
-      nonce: value.nonce as string,
+      nonce: value.nonce,
       issuedAt: value.issuedAt as number,
       signature: value.signature as `0x${string}`,
       ...(factory ? { factory, factoryData: value.factoryData as `0x${string}` } : {}),
