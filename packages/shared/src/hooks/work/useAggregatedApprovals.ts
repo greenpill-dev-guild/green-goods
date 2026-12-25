@@ -1,14 +1,15 @@
 /**
- * Utility for fetching and de-duplicating work approvals across multiple
- * recipient addresses (typically garden IDs).
- *
- * This is a pure async function — no React hooks — suitable for use inside
- * `useQuery` queryFn callbacks or any async context.
+ * The approvals given in a set of gardens, read together and de-duplicated.
  *
  * @module hooks/work/useAggregatedApprovals
  */
 
+import { useQuery } from "@tanstack/react-query";
+import { useEffect, useState } from "react";
+import { DEFAULT_RETRY_COUNT, STALE_TIME_MEDIUM } from "../../config/query-keys/constants";
+import { approvalsKeys } from "../../config/query-keys/work";
 import { getWorkApprovals } from "../../modules/data/eas";
+import type { EASWorkApproval } from "../../types/eas-responses";
 
 /**
  * Fetch work approvals for multiple recipients, de-duplicate by approval ID,
@@ -38,4 +39,42 @@ export async function fetchApprovalsByRecipients(recipients: string[]) {
   }
 
   return Array.from(approvalById.values());
+}
+
+interface GardenApprovals {
+  account: string;
+  gardens: string[];
+  approvals: EASWorkApproval[];
+}
+
+/**
+ * The approvals in every garden an account sent work to. An older page of work can add a garden,
+ * which starts a new read; the last one answered stands in until then, so the list on screen does
+ * not empty. `isRead` says which gardens the approvals given cover.
+ */
+export function useGardenApprovals(account: string | undefined, gardens: string[]) {
+  const query = useQuery({
+    queryKey: approvalsKeys.byMyWorkGardens(account, gardens),
+    queryFn: () => fetchApprovalsByRecipients(gardens),
+    enabled: !!account && gardens.length > 0,
+    staleTime: STALE_TIME_MEDIUM,
+    retry: DEFAULT_RETRY_COUNT,
+  });
+  const [held, setHeld] = useState<GardenApprovals>();
+  const { data } = query;
+  useEffect(() => {
+    if (!account || !data) return;
+    setHeld((last) =>
+      last?.approvals === data && last.account === account
+        ? last
+        : { account, gardens, approvals: data }
+    );
+  }, [account, data, gardens]);
+  const standIn = held?.account === account ? held : undefined;
+  return {
+    ...query,
+    data: data ?? standIn?.approvals,
+    isRead: (garden: string) =>
+      data !== undefined || Boolean(standIn && standIn.gardens.includes(garden)),
+  };
 }

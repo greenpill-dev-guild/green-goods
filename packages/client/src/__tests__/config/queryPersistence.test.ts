@@ -34,7 +34,7 @@ describe.each(["indexedDB", "storage"])("legacy migration via %s", (backend) => 
     const keys = [
       gardensKeys.byChain(11155111),
       actionsKeys.byChain(11155111),
-      worksKeys.mine("gardener", 11155111, true),
+      worksKeys.merged("gardener", 11155111),
     ];
     keys.forEach((key) => source.setQueryData(key, [{ id: "cached" }]));
     await writeLegacySnapshot(backend, legacy, {

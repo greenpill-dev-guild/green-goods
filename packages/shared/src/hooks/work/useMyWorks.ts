@@ -6,16 +6,21 @@
  * @module hooks/work/useMyWorks
  */
 
-import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useInfiniteQuery, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useSyncExternalStore } from "react";
 import { DEFAULT_CHAIN_ID } from "../../config/default-chain";
 import { worksKeys } from "../../config/query-keys/work";
-import { getWorksByGardener } from "../../modules/data/eas";
+import { getGardenerWorkPage, getWorksByUIDs } from "../../modules/data/eas";
+import {
+  compareGardenerWork,
+  type GardenerWorkCursor,
+  isWithinReadPages,
+} from "../../modules/work/gardener-work-order";
 import { resolveGardenWorkRows } from "../../modules/work/local-status-overlay";
 import { useJobQueueEvents } from "../../modules/job-queue/event-bus";
 import type { Work } from "../../types/domain";
 import type { EASWorkListRow } from "../../types/eas-responses";
-import { filterByTimeRange, sortByCreatedAt, type TimeFilter } from "../../utils/time";
+import { filterByTimeRange, getTimeCutoff, type TimeFilter } from "../../utils/time";
 import { deduplicateById, mergeAndDeduplicateByClientId } from "../../utils/work/deduplication";
 import { fetchOfflineWorks } from "../../utils/work/offline";
 import { useOnlineStatus } from "../app/useOnlineStatus";
@@ -26,7 +31,7 @@ import { logger } from "../../modules/app/logger";
 import { useLiveQuery } from "../utils/useLiveQuery";
 import { useQueuedWorkPreviews } from "./useQueuedWorkPreviews";
 import { useSendingWork } from "./useSendingWork";
-import { useWorkVisibility } from "./useWorkVisibility";
+import { useWorkVisibility, workVisibilityQuery } from "./useWorkVisibility";
 
 export interface UseMyWorksOptions {
   /**
@@ -41,7 +46,8 @@ export interface UseMyWorksOptions {
   timeFilter?: TimeFilter;
 
   /**
-   * How many of the record's works to return. Work still on this phone is returned past it.
+   * How many of the record's works one page reads. Work still on this phone is returned past it,
+   * and `loadOlder` reads the next page.
    * @default 50
    */
   limit?: number;
@@ -61,7 +67,8 @@ export interface UseMyWorksOptions {
  * - Optionally merges offline works from job queue
  * - Deduplicates by ID and clientWorkId
  * - Optionally filters by time range
- * - Sorts by creation time (newest first)
+ * - Sorts by creation time (newest first), then by id
+ * - Reads one page of the record, and older pages only when `loadOlder` asks
  *
  * @param options - Configuration options
  * @returns Query result with user's works
@@ -89,31 +96,63 @@ export function useMyWorks(options: UseMyWorksOptions = {}) {
     activeAddress ? `${chainId}:${activeAddress.toLowerCase()}` : null,
     () => jobQueueDB.observeWorkCompletions(activeAddress!, chainId)
   );
-  const queryKey = worksKeys.mine(activeAddress, chainId, false, timeFilter, limit);
+  const queryKey = worksKeys.mine(activeAddress, chainId, timeFilter, limit);
 
   const isOnline = useOnlineStatus();
   const sendingJobs = useSendingWork(activeAddress, chainId);
-  const online = useQuery({
+  const online = useInfiniteQuery({
     queryKey,
-    queryFn: async () => {
-      if (!activeAddress) return [];
-      const rows = await getWorksByGardener(activeAddress, chainId);
-      return deduplicateById(rows).map((work) => ({ ...work, status: "pending" as const }));
+    queryFn: async ({ pageParam }) => {
+      if (!activeAddress) return { works: [], nextCursor: null };
+      // The saved snapshot is enough: `isVisible` hides what a newer one excludes.
+      const { excludedWorkUIDs } = await queryClient.ensureQueryData(workVisibilityQuery(chainId));
+      const page = await getGardenerWorkPage(activeAddress, {
+        chainId,
+        limit,
+        after: pageParam,
+        since: timeFilter && Math.floor(getTimeCutoff(timeFilter) / 1000),
+        excludedWorkUIDs,
+      });
+      return {
+        ...page,
+        works: page.works.map((work) => ({ ...work, status: "pending" as const })),
+      };
     },
+    // A refresh reads every open page again from the top, each from where the one before it now
+    // ends, so work indexed since moves the page edges without hiding or repeating a row.
+    initialPageParam: null as GardenerWorkCursor | null,
+    getNextPageParam: (page) => page.nextCursor,
     enabled: !!activeAddress,
     networkMode: "online",
     staleTime: includeOffline ? 10_000 : 30_000,
   });
+  const indexed = useMemo(
+    () => online.data && deduplicateById(online.data.pages.flatMap((page) => page.works)),
+    [online.data]
+  );
+  /** Where the read stopped; null once the whole record was read. Undefined before any read. */
+  const readThrough = online.data?.pages.at(-1)?.nextCursor;
   const localKey = worksKeys.offline("mine", chainId, activeAddress);
   useEffect(() => {
-    if (!activeAddress || !online.data?.length) return;
-    void retireWorkCompletionSnapshots(
-      jobQueueDB,
-      activeAddress,
-      chainId,
-      online.data.map((work) => work.id)
-    ).catch((error) => logger.error("Could not retire indexed work snapshots", { error }));
-  }, [activeAddress, chainId, online.data]);
+    if (!activeAddress || !indexed?.length) return;
+    const retire = (ids: string[]) =>
+      retireWorkCompletionSnapshots(jobQueueDB, activeAddress, chainId, ids);
+    // A confirmed work older than the pages read is not in them, so ask for it by id.
+    const read = new Set(indexed.map((work) => work.id.toLowerCase()));
+    const beyond = (completions.data ?? []).flatMap(({ work }) =>
+      work &&
+      readThrough &&
+      !read.has(work.id.toLowerCase()) &&
+      !isWithinReadPages(work, readThrough)
+        ? [work.id]
+        : []
+    );
+    void (async () => {
+      await retire([...read]);
+      if (!isOnline || beyond.length === 0) return;
+      await retire((await getWorksByUIDs(beyond, chainId)).map((work) => work.id));
+    })().catch((error) => logger.error("Could not retire indexed work snapshots", { error }));
+  }, [activeAddress, chainId, completions.data, indexed, isOnline, readThrough]);
   const local = useQuery({
     queryKey: localKey,
     queryFn: () =>
@@ -192,24 +231,22 @@ export function useMyWorks(options: UseMyWorksOptions = {}) {
         ? [row.work]
         : []
     );
-    return deduplicateById([...(online.data ?? []), ...downloaded.rows, ...confirmed]).map(
-      (work) => {
-        if (work.status === "approved" || work.status === "rejected") return work;
-        const legacy = (
-          queryClient.getQueryData<Work[]>(worksKeys.merged(work.gardenAddress, chainId)) ?? []
-        ).find((candidate) => candidate.id === work.id);
-        return legacy?.status === "approved" || legacy?.status === "rejected"
-          ? { ...work, status: legacy.status }
-          : work;
-      }
-    );
+    return deduplicateById([...(indexed ?? []), ...downloaded.rows, ...confirmed]).map((work) => {
+      if (work.status === "approved" || work.status === "rejected") return work;
+      const legacy = (
+        queryClient.getQueryData<Work[]>(worksKeys.merged(work.gardenAddress, chainId)) ?? []
+      ).find((candidate) => candidate.id === work.id);
+      return legacy?.status === "approved" || legacy?.status === "rejected"
+        ? { ...work, status: legacy.status }
+        : work;
+    });
   }, [
     activeAddress,
     chainId,
     completions.data,
     downloaded.rows,
     gardenReads,
-    online.data,
+    indexed,
     queryClient,
   ]);
   const metadataByWork = useQueries({
@@ -250,12 +287,19 @@ export function useMyWorks(options: UseMyWorksOptions = {}) {
         }),
       };
     });
-    let rows: Work[] = includeOffline ? mergeAndDeduplicateByClientId(remote, localRows) : remote;
-    if (timeFilter) rows = filterByTimeRange(rows, timeFilter);
-    // The limit pages the record. Work still in this phone's queue stays past it: nothing else
-    // lists it, and the Your Work badge counts it.
-    const queuedIds = new Set(localRows.map((work) => work.id));
-    return sortByCreatedAt(rows).filter((work, index) => index < limit || queuedIds.has(work.id));
+    // The record is listed down to where its read stopped: an older row known from a garden's
+    // list waits for its page, so none between is missing. Before any read, its newest `limit`
+    // rows stand in. The cut comes before the queue joins, so queued work is always listed: it
+    // gives way only to a sent copy that is itself on the list.
+    const inRange = timeFilter ? filterByTimeRange(remote, timeFilter) : remote;
+    const recorded = [...inRange].sort(compareGardenerWork);
+    const listed =
+      readThrough === undefined
+        ? recorded.slice(0, limit)
+        : recorded.filter((work) => isWithinReadPages(work, readThrough));
+    if (!includeOffline) return listed;
+    const queued = timeFilter ? filterByTimeRange(localRows, timeFilter) : localRows;
+    return mergeAndDeduplicateByClientId(listed, queued).sort(compareGardenerWork);
   }, [
     remoteRows,
     queuedPreviews,
@@ -263,12 +307,21 @@ export function useMyWorks(options: UseMyWorksOptions = {}) {
     includeOffline,
     timeFilter,
     limit,
+    readThrough,
     metadataByWork,
     sendingJobs,
     isOnline,
     isVisible,
   ]);
   const hasRows = works.length > 0;
+  const loadOlder = async (): Promise<boolean> => {
+    if (!isOnline || !online.hasNextPage) return true;
+    // A refresh under way finishes first: asking for a page would cancel it.
+    if (online.isFetching && !online.isFetchingNextPage) {
+      await online.refetch({ cancelRefetch: false });
+    }
+    return !(await online.fetchNextPage({ cancelRefetch: false })).isError;
+  };
   return {
     ...online,
     data: works,
@@ -292,6 +345,11 @@ export function useMyWorks(options: UseMyWorksOptions = {}) {
           ? "partial"
           : "unavailable",
     lastSuccessfulRefresh: online.dataUpdatedAt || downloaded.updatedAt,
+    /** The record holds older work than the pages read. */
+    hasOlder: online.hasNextPage,
+    isLoadingOlder: online.isFetchingNextPage,
+    /** Read the next older page; does nothing offline. Resolves false when the read failed. */
+    loadOlder,
     refreshWarning: (online.isError || visibility.isError) && hasRows,
     refetch: async () => {
       if (isOnline) await visibility.refetch();

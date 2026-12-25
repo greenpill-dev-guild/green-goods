@@ -184,6 +184,8 @@ interface DashboardFrameProps {
   savedAt?: number;
   /** Queued work and decisions: renders the Pending header action when set. */
   uploads?: Partial<UploadBarState>;
+  /** The record holds more of the member's own work than the pages read. */
+  hasOlder?: boolean;
   /** The active garden, named under the title (DL-129); unset draws a member with none. */
   gardenName?: string;
 }
@@ -217,9 +219,11 @@ function DashboardFrame({
   isOffline = false,
   savedAt,
   uploads,
+  hasOlder = false,
   gardenName,
 }: DashboardFrameProps) {
   const intl = useIntl();
+  const olderWork = hasOlder ? { isLoading: false, onShow: fn() } : undefined;
   const fixture = fixtureAt(moment, documentationPhoto);
   const uploadAction = uploads
     ? buildUploadAction(
@@ -273,6 +277,7 @@ function DashboardFrame({
           onRefresh={fn()}
           onOpenWork={fn()}
           onOpenPath={fn()}
+          olderWork={olderWork}
         />
       ) : tab === "toReview" ? (
         <ToReviewTab
@@ -304,6 +309,7 @@ function DashboardFrame({
           }
           timeFilter={timeFilter}
           onTimeFilterChange={fn()}
+          olderWork={olderWork}
         />
       )}
     </WorkDashboardShell>
@@ -443,6 +449,16 @@ export const PendingToUpload: Story = {
 /** Frame `work-review`: sent work waiting for someone else; nothing here uploads. */
 export const PendingInReview: Story = {
   args: { uploads: READY, pendingFilter: "review" },
+};
+
+/** Sent work is read a page at a time: the next page is asked for under the last row. */
+export const PendingWithOlderWork: Story = {
+  args: { uploads: READY, pendingFilter: "review", hasOlder: true },
+};
+
+/** Nothing on the pages read is pending, but older work may be. */
+export const PendingEmptyWithOlderWork: Story = {
+  args: { moment: "empty", hasOlder: true },
 };
 
 /** Frame `work-offline`: when the list was saved, no Refresh or Upload all, rows say what waits. */
@@ -718,6 +734,10 @@ export const PendingEnlargedText: Story = {
 
 export const Completed: Story = {
   args: { tab: "completed", items: COMPLETED_WORKS },
+};
+
+export const CompletedWithOlderWork: Story = {
+  args: { tab: "completed", items: COMPLETED_WORKS, hasOlder: true },
 };
 
 export const CompletedEmpty: Story = {

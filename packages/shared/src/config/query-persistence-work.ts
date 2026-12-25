@@ -1,4 +1,6 @@
 import { type DehydratedState, hashKey } from "@tanstack/react-query";
+import { compareGardenerWork } from "../modules/work/gardener-work-order";
+import { worksKeys } from "./query-keys/work";
 
 /** The part of a stored query these transforms read, whichever store wrote it. */
 type StoredQuery = Pick<DehydratedState["queries"][number], "queryKey" | "queryHash" | "state">;
@@ -57,9 +59,41 @@ function withLowercaseGarden<T extends StoredQuery>(query: T): T {
   return { ...query, queryKey, queryHash: hashKey(queryKey) };
 }
 
+/**
+ * The personal list was one array holding a gardener's whole history, and is now read in pages.
+ * A list saved before that opens offline as its first page until the next read replaces it.
+ */
+function withPersonalPages<T extends StoredQuery>(query: T): T {
+  const [, group, source, userAddress, chainId, includeOffline, timeFilter, limit] = query.queryKey;
+  if (
+    group !== "works" ||
+    source !== "mine" ||
+    includeOffline !== false ||
+    typeof userAddress !== "string" ||
+    typeof chainId !== "number" ||
+    typeof limit !== "number" ||
+    !Array.isArray(query.state.data)
+  )
+    return query;
+  const saved = query.state.data as Array<{ id: string; createdAt: number }>;
+  const rows = [...saved].sort(compareGardenerWork);
+  const works = rows.slice(0, limit);
+  const last = works.at(-1);
+  const nextCursor =
+    last && rows.length > limit ? { createdAt: last.createdAt, id: last.id } : null;
+  const queryKey = worksKeys.mine(
+    userAddress,
+    chainId,
+    typeof timeFilter === "string" ? timeFilter : undefined,
+    limit
+  );
+  const data = { pages: [{ works, nextCursor }], pageParams: [null] };
+  return { ...query, queryKey, queryHash: hashKey(queryKey), state: { ...query.state, data } };
+}
+
 /** Old mixed queries also contain confirmed approval overlays; keep those remote rows. */
 export function restoreDurableWorkQuery<T extends StoredQuery>(stored: T): T {
-  const query = withLowercaseGarden(stored);
+  const query = withPersonalPages(withLowercaseGarden(stored));
   if (
     query.queryKey[1] !== "works" ||
     query.queryKey[2] !== "merged" ||

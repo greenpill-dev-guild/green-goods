@@ -1,6 +1,7 @@
 /** @vitest-environment happy-dom */
 import {
   dehydrate,
+  hashKey,
   hydrate,
   onlineManager,
   QueryClient,
@@ -316,6 +317,32 @@ describe("reading cache entries", () => {
     expect(client.getQueryData(worksKeys.online(checksummed, 1))).toEqual([{ id: "saved" }]);
     source.clear();
     client.clear();
+  });
+
+  it("opens a personal list saved as one array as its first page", () => {
+    const row = (n: number, createdAt: number) => ({ id: `0x${n}`, createdAt });
+    const saved = (limit: number) =>
+      restoreDurableWorkQuery({
+        queryKey: ["greengoods", "works", "mine", "0xgardener", 1, false, null, limit],
+        queryHash: "saved",
+        state: { data: [row(3, 100), row(2, 200), row(1, 200)], dataUpdatedAt: 1000 },
+      } as unknown as Parameters<typeof restoreDurableWorkQuery>[0]);
+
+    const queryKey = worksKeys.mine("0xgardener", 1, undefined, 2);
+    expect(saved(2)).toEqual({
+      queryKey,
+      queryHash: hashKey(queryKey),
+      state: {
+        dataUpdatedAt: 1000,
+        data: {
+          pages: [{ works: [row(1, 200), row(2, 200)], nextCursor: row(2, 200) }],
+          pageParams: [null],
+        },
+      },
+    });
+    expect(saved(50).state.data).toMatchObject({ pages: [{ nextCursor: null }] });
+    // A list already in pages is left as it is.
+    expect(restoreDurableWorkQuery(saved(2))).toEqual(saved(2));
   });
 
   it("excludes live retired-Safe sweep, retired balances, and bulk USDC payout reads from persistence", () => {

@@ -129,7 +129,7 @@ describe("queryKeys", () => {
       TEST_USER,
     ]);
     expectRooted(
-      queryKeys.works.mine(TEST_USER, TEST_CHAIN_ID, true, "week", 50),
+      queryKeys.works.mine(TEST_USER, TEST_CHAIN_ID, "week", 50),
       queryKeys.works.mineByUser(TEST_USER)
     );
     expectRooted(
