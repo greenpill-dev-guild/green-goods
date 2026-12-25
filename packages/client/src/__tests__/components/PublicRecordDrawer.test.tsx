@@ -17,7 +17,7 @@ import { IntlProvider } from "react-intl";
 import { describe, expect, it } from "vitest";
 
 import { PublicRecordDrawer } from "../../components/Public/PublicRecordDrawer";
-import { ImagePreviewDialog } from "../../components/Display/ImagePreviewDialog";
+import { ImagePreviewDialog } from "@green-goods/shared/components/Dialog/ImagePreviewDialog";
 
 const messages = { "public.source.close": "Close" };
 
