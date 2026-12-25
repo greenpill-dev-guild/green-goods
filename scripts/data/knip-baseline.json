@@ -110,7 +110,6 @@
         "verifyConfiguredRoutes"
       ],
       "packages/contracts/script/settlement/dual-chain-courier.ts": ["decodeTuple"],
-      "packages/indexer/scripts/indexing-boundary-rules.mjs": ["PINNED_POOLING_CONTRACTS_BY_CHAIN"],
       "packages/qa/runs.ts": [
         "BUILD_SURFACES",
         "ENVIRONMENTS",
