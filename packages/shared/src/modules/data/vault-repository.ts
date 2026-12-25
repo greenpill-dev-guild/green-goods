@@ -307,7 +307,7 @@ export function createVaultRepository(reader: GraphQLReader) {
 
   return {
     ...repository,
-    getGardenVaultSnapshot: async (gardenAddress: string, chainId = DEFAULT_CHAIN_ID) => {
+    getGardenVaultSnapshot: async (gardenAddress: Address, chainId = DEFAULT_CHAIN_ID) => {
       const [vaults, deposits] = await Promise.all([
         repository.getGardenVaults(gardenAddress, chainId),
         repository.getVaultDeposits(gardenAddress, chainId),
