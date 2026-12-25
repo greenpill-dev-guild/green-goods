@@ -20,7 +20,7 @@ vi.mock("../../components/Public/PublicInstallCta", () => ({
     <a href={destination}>Open work</a>
   ),
 }));
-vi.mock("../../components/Display/Image/ImageWithFallback", () => ({
+vi.mock("@green-goods/shared/components/Display/ImageWithFallback", () => ({
   ImageWithFallback: ({ src, alt }: { src: string; alt: string }) => <img src={src} alt={alt} />,
 }));
 const garden = `0x${"1".repeat(40)}`;
