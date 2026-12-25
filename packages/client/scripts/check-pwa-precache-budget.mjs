@@ -98,6 +98,20 @@ const FORBIDDEN_INSTALLED_STARTUP_MODULES = [
   "/views/Home/WalletSheet/voucherWallet",
 ];
 
+// The app shell and bottom app bar (PRD-1764) load behind the session gate, so signed-out
+// startup never loads the bar, its offline chrome, or the work-queue providers.
+const FORBIDDEN_SIGNED_OUT_STARTUP_MODULES = [
+  "/routes/AppShell",
+  "/components/Layout/AppBar",
+  "/components/Communication/Offline/OfflineIndicator",
+  "/components/Communication/Offline/InstallNudge",
+  "/components/Communication/PwaBadgeCoordinator",
+  "/providers/JobQueue",
+  "/modules/job-queue/",
+  "/providers/Work",
+  "/hooks/work/useYourWorkCount",
+];
+
 // The shape of every lazy chunk's file name, set by `chunkFileNames` in
 // vite.config.ts. Privacy filters match a site's own files by name (Brave's
 // Aggressive blocking, uBlock Origin): EasyPrivacy's `/analytics-events-` rule
@@ -425,6 +439,15 @@ try {
   if (voucherCodeAtStartup.length) {
     failures.push(
       `voucher code in the installed startup bundle:\n  ${voucherCodeAtStartup.join("\n  ")}`
+    );
+  }
+  const appBarInSignedOutStartup = forbiddenUnder(
+    signedOut.files,
+    FORBIDDEN_SIGNED_OUT_STARTUP_MODULES
+  );
+  if (appBarInSignedOutStartup.length) {
+    failures.push(
+      `app bar code in the signed-out startup bundle:\n  ${appBarInSignedOutStartup.join("\n  ")}`
     );
   }
   for (const { source, key } of reportingPageKeys) {
