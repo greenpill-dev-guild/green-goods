@@ -2,7 +2,6 @@ import { isWorkVisible } from "../../modules/work/work-visibility";
 import { useWorkVisibility } from "../work/useWorkVisibility";
 import { useQuery } from "@tanstack/react-query";
 
-import type { Address } from "viem";
 import { DEFAULT_CHAIN_ID } from "../../config/default-chain";
 import { logger } from "../../modules/app/logger";
 import { getWorkApprovals, getWorks } from "../../modules/data/eas";
@@ -77,13 +76,13 @@ export function useAttestations(
           actionType: metadata.actionType,
           domain: workDomains.get(work.actionUID),
           workScope: metadata.workScope ?? [],
-          gardenerAddress: work.gardenerAddress as Address,
+          gardenerAddress: work.gardenerAddress,
           gardenerName: null,
           mediaUrls: work.media ?? [],
           metrics: metadata.metrics ?? null,
           createdAt: work.createdAt,
           approvedAt: approval.createdAt,
-          approvedBy: approval.stewardAddress as Address,
+          approvedBy: approval.stewardAddress,
           feedback: approval.feedback || null,
         });
       }

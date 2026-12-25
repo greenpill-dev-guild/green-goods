@@ -84,7 +84,7 @@ function gardenerPoolAdmission(
         entry.listings.some((policy) => policy.assetId === asset.id)
     );
     if (exchanges.length !== 1) return { status: "unread" };
-    const selected = exchanges[0]!;
+    const selected = exchanges[0];
     const policy = selected.listings.find((entry) => entry.assetId === asset.id)!;
     const listing = pool.listing(route.service.id, selected.id, asset.id);
     return listing

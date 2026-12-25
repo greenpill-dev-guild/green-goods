@@ -62,6 +62,6 @@ export function useGardenRoles(
   return {
     roles: query.data ?? [],
     isLoading: query.isLoading,
-    error: query.error as Error | null,
+    error: query.error,
   };
 }

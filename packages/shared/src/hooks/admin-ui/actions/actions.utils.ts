@@ -2,9 +2,7 @@ import type { MetaStripItem } from "../../../components/Canvas/MetaStrip";
 import { DOMAIN_CONFIG } from "../../../config/domain";
 import { Capital, Domain, type Action } from "../../../types/domain";
 
-export const DOMAIN_FILTER_OPTIONS = (
-  Object.entries(DOMAIN_CONFIG) as [string, (typeof DOMAIN_CONFIG)[Domain]][]
-).map(([key, config]) => ({
+export const DOMAIN_FILTER_OPTIONS = Object.entries(DOMAIN_CONFIG).map(([key, config]) => ({
   value: Number(key) as Domain,
   labelId: config.labelId,
   colors: config.colors,

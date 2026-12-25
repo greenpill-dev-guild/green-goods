@@ -28,8 +28,8 @@ async function readGardenYieldWiringState(
   gardenAddress: Address,
   chainId: number
 ): Promise<GardenYieldWiringState> {
-  const normalizedGarden = normalizeAddress(gardenAddress) as Address;
-  const configuredYieldResolver = getNetworkContracts(chainId).yieldSplitter as Address;
+  const normalizedGarden = normalizeAddress(gardenAddress);
+  const configuredYieldResolver = getNetworkContracts(chainId).yieldSplitter;
 
   try {
     const gardensModule = await fetchGardensModuleAddress(normalizedGarden, chainId);
@@ -60,7 +60,7 @@ async function readGardenYieldWiringState(
 
     const resolverForRead = !isZeroAddress(configuredYieldResolver)
       ? configuredYieldResolver
-      : (moduleYieldResolver as Address);
+      : moduleYieldResolver;
     const [resolverHypercertPool, resolverGardensModule] = !isZeroAddress(resolverForRead)
       ? await Promise.all([
           readContract(getWagmiConfig(), {
@@ -84,10 +84,10 @@ async function readGardenYieldWiringState(
       gardenAddress: normalizedGarden,
       gardensModuleAddress: gardensModule,
       yieldResolverAddress: resolverForRead,
-      moduleYieldResolverAddress: moduleYieldResolver as Address,
-      resolverGardensModuleAddress: resolverGardensModule as Address | undefined,
-      typedHypercertPoolAddress: typedHypercertPool as Address,
-      resolverHypercertPoolAddress: resolverHypercertPool as Address | undefined,
+      moduleYieldResolverAddress: moduleYieldResolver,
+      resolverGardensModuleAddress: resolverGardensModule,
+      typedHypercertPoolAddress: typedHypercertPool,
+      resolverHypercertPoolAddress: resolverHypercertPool,
     });
   } catch (error) {
     return deriveGardenYieldWiringState({
@@ -105,7 +105,7 @@ export function useGardenYieldWiringState(
 ) {
   const chainId = useCurrentChain();
   const enabled = options.enabled ?? true;
-  const normalizedGarden = gardenAddress ? (normalizeAddress(gardenAddress) as Address) : undefined;
+  const normalizedGarden = gardenAddress ? normalizeAddress(gardenAddress) : undefined;
 
   const query = useQuery({
     queryKey: yieldKeys.wiring(normalizedGarden ?? "", chainId),

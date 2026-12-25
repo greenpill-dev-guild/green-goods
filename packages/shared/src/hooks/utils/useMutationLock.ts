@@ -43,8 +43,8 @@ function subscribeSharedLock(key: string, listener: () => void) {
   }
   listeners.add(listener);
   return () => {
-    listeners!.delete(listener);
-    if (listeners!.size === 0) {
+    listeners.delete(listener);
+    if (listeners.size === 0) {
       sharedLockListeners.delete(key);
     }
   };

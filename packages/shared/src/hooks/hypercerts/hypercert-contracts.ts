@@ -44,7 +44,7 @@ import { isZeroAddress } from "../../utils/blockchain/address";
  */
 function getHypercertMinterFallback(chainId: number): Address {
   const deployment = CONSTANTS.DEPLOYMENTS[chainId as keyof typeof CONSTANTS.DEPLOYMENTS];
-  const address = deployment?.addresses?.HypercertMinterUUPS as Address | undefined;
+  const address = deployment?.addresses?.HypercertMinterUUPS;
   if (address && isAddress(address)) {
     return getAddress(address);
   }

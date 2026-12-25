@@ -179,11 +179,11 @@ export function annotateGardenSignalPools({
   communityAddress,
 }: AnnotateGardenSignalPoolsInput): GardenSignalPool[] {
   const normalizedTypedHypercertPool = normalizeNonZeroAddress(typedHypercertPoolAddress);
-  const normalizedGarden = normalizeAddress(gardenAddress) as Address;
-  const normalizedCommunity = normalizeAddress(communityAddress) as Address;
+  const normalizedGarden = normalizeAddress(gardenAddress);
+  const normalizedCommunity = normalizeAddress(communityAddress);
 
   return poolAddresses.map((poolAddress) => {
-    const normalizedPool = normalizeAddress(poolAddress) as Address;
+    const normalizedPool = normalizeAddress(poolAddress);
     const isTypedHypercertPool = compareAddresses(normalizedPool, normalizedTypedHypercertPool);
 
     return {

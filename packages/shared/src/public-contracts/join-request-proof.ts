@@ -196,19 +196,17 @@ export function validateGardenJoinProofEnvelope(
       accountAddress,
       action: candidate.action,
       ...(candidate.kind ? { kind: candidate.kind } : {}),
-      nonce: candidate.nonce as `0x${string}`,
+      nonce: candidate.nonce,
       issuedAt: candidate.issuedAt,
       expiresAt: candidate.expiresAt,
-      signature: candidate.signature as `0x${string}`,
+      signature: candidate.signature,
       ...(readSelf ? { readSelf } : {}),
       ...(candidate.requestId ? { requestId: candidate.requestId } : {}),
       ...(candidate.cursor ? { cursor: candidate.cursor } : {}),
       ...(candidate.expectedRevision !== undefined
         ? { expectedRevision: candidate.expectedRevision }
         : {}),
-      ...(factory && candidate.factoryData
-        ? { factory, factoryData: candidate.factoryData as `0x${string}` }
-        : {}),
+      ...(factory && candidate.factoryData ? { factory, factoryData: candidate.factoryData } : {}),
     },
   };
 }
@@ -282,13 +280,11 @@ export function validateGardenJoinStewardGrantProof(
       chainId: candidate.chainId,
       origin: candidate.origin,
       accountAddress,
-      nonce: candidate.nonce as `0x${string}`,
+      nonce: candidate.nonce,
       issuedAt: candidate.issuedAt,
       expiresAt: candidate.expiresAt,
-      signature: candidate.signature as `0x${string}`,
-      ...(factory && candidate.factoryData
-        ? { factory, factoryData: candidate.factoryData as `0x${string}` }
-        : {}),
+      signature: candidate.signature,
+      ...(factory && candidate.factoryData ? { factory, factoryData: candidate.factoryData } : {}),
     },
   };
 }

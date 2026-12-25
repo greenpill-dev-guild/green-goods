@@ -68,8 +68,8 @@ export function parseVoucherVisitReport(raw: unknown): VoucherVisitReport | null
   return {
     visitedOn: visit.visitedOn,
     checkedIn: visit.checkedIn,
-    usableHours: visit.usableHours as number,
-    ofHours: visit.ofHours as number,
+    usableHours: visit.usableHours,
+    ofHours: visit.ofHours,
     photos,
     ...(note ? { note } : {}),
   };
@@ -274,8 +274,7 @@ export async function readVoucherVisitReports(
         commitmentId,
         type: row.eventType,
         cid: typeof row.data === "string" ? row.data : null,
-        actor:
-          typeof row.actor === "string" && isAddress(row.actor) ? (row.actor as Address) : null,
+        actor: typeof row.actor === "string" && isAddress(row.actor) ? row.actor : null,
         timestamp: row.timestamp,
         tx: row.txHash.toLowerCase(),
         logIndex: Number(String(row.id).split("-").at(-1)),

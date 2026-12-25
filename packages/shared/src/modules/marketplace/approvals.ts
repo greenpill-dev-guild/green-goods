@@ -122,7 +122,7 @@ export async function checkMarketplaceApprovals(
       abi: TRANSFER_MANAGER_ABI,
       functionName: "hasUserApprovedOperator",
       args: [operator, exchangeAddress],
-    }) as Promise<boolean>,
+    }),
 
     // 2. Has the user approved the TransferManager on the Minter?
     publicClient.readContract({
@@ -130,7 +130,7 @@ export async function checkMarketplaceApprovals(
       abi: ERC1155_APPROVAL_ABI,
       functionName: "isApprovedForAll",
       args: [operator, transferManagerAddress],
-    }) as Promise<boolean>,
+    }),
   ]);
 
   log.debug("Marketplace approval status", {

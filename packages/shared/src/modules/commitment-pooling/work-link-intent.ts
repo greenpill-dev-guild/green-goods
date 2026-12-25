@@ -139,7 +139,7 @@ export function fromDraftWorkLink(link: DraftWorkLink): WorkLinkIntent | null {
 export function workLinkReturnGarden(intent: WorkLinkIntent): Address | null {
   const match = intent.returnTo.match(/^\/home\/(0x[0-9a-fA-F]{40})\/commitments\/(\d+)$/);
   if (!match || BigInt(match[2]) !== intent.commitmentId || !isAddress(match[1])) return null;
-  return match[1] as Address;
+  return match[1];
 }
 
 const PARAMS = {

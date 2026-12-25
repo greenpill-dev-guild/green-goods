@@ -39,7 +39,7 @@ export function useUserCookieJars() {
   const jarAddressContracts = useMemo(
     () =>
       stewardGardens.map((garden) => ({
-        address: moduleAddress as Address,
+        address: moduleAddress,
         abi: COOKIE_JAR_MODULE_ABI,
         functionName: "getGardenJars" as const,
         args: [getGardenAccountAddress(garden)] as const,
@@ -150,7 +150,7 @@ export function useUserCookieJars() {
 
         if (currency === undefined || balance === undefined) return null;
 
-        const tokenDecimals = (decimalsResults?.[decimalsIdx]?.result as number | undefined) ?? 18;
+        const tokenDecimals = decimalsResults?.[decimalsIdx]?.result ?? 18;
         decimalsIdx++;
 
         return {

@@ -106,7 +106,7 @@ export const createActionSchema = z
     translations: actionTranslationsSchema.default({}),
   })
   .superRefine((data, ctx) => {
-    const expectedPrefix = DOMAIN_SLUG_PREFIX[data.domain as ActionDomainValue];
+    const expectedPrefix = DOMAIN_SLUG_PREFIX[data.domain];
     if (!data.slug.startsWith(`${expectedPrefix}.`)) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,

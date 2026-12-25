@@ -25,7 +25,7 @@ interface UseSplitConfigOptions {
  */
 export function useSplitConfig(gardenAddress?: Address, options: UseSplitConfigOptions = {}) {
   const chainId = useCurrentChain();
-  const yieldSplitter = getNetworkContracts(chainId).yieldSplitter as Address;
+  const yieldSplitter = getNetworkContracts(chainId).yieldSplitter;
   const hasYieldSplitter = !isZeroAddress(yieldSplitter);
   const enabled = (options.enabled ?? true) && hasYieldSplitter && Boolean(gardenAddress);
 
@@ -44,7 +44,7 @@ export function useSplitConfig(gardenAddress?: Address, options: UseSplitConfigO
   const config = useMemo((): SplitConfig => {
     if (!query.data) return DEFAULT_SPLIT_CONFIG;
 
-    const raw = query.data as { cookieJarBps: bigint; fractionsBps: bigint; juiceboxBps: bigint };
+    const raw = query.data;
     const cookieJarBps = Number(raw.cookieJarBps);
     const fractionsBps = Number(raw.fractionsBps);
     const juiceboxBps = Number(raw.juiceboxBps);

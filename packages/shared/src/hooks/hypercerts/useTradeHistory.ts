@@ -37,7 +37,7 @@ export function useTradeHistory(hypercertId?: bigint): UseTradeHistoryResult {
   return {
     trades: data ?? [],
     isLoading,
-    error: error as Error | null,
+    error: error,
     refetch,
   };
 }

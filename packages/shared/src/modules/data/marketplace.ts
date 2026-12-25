@@ -92,7 +92,7 @@ export async function getRegisteredOrders(
     const orderIds: number[] = [];
     for (const result of activeOrderResults) {
       if (result.status === "success") {
-        const orderId = result.result as bigint;
+        const orderId = result.result;
         if (orderId > 0n) {
           orderIds.push(Number(orderId));
         }
@@ -152,12 +152,12 @@ export async function getActiveOrder(
     const adapterAddress = contracts.marketplaceAdapter;
 
     // Look up the active order ID for this (hypercertId, currency) pair
-    const orderId = (await client.readContract({
+    const orderId = await client.readContract({
       address: adapterAddress,
       abi: MARKETPLACE_ADAPTER_ABI,
       functionName: "activeOrders",
       args: [hypercertId, currency],
-    })) as bigint;
+    });
 
     if (orderId === 0n) {
       return null;
@@ -204,12 +204,12 @@ export async function previewPurchase(
     const client = createPublicClientForChain(chainId);
     const adapterAddress = contracts.marketplaceAdapter;
 
-    const units = (await client.readContract({
+    const units = await client.readContract({
       address: adapterAddress,
       abi: MARKETPLACE_ADAPTER_ABI,
       functionName: "previewPurchase",
       args: [hypercertId, amount, currency],
-    })) as bigint;
+    });
 
     return units;
   } catch (error) {
@@ -244,12 +244,12 @@ export async function getMinPrice(
     const client = createPublicClientForChain(chainId);
     const adapterAddress = contracts.marketplaceAdapter;
 
-    const price = (await client.readContract({
+    const price = await client.readContract({
       address: adapterAddress,
       abi: MARKETPLACE_ADAPTER_ABI,
       functionName: "getMinPrice",
       args: [hypercertId, currency],
-    })) as bigint;
+    });
 
     return price;
   } catch (error) {
@@ -284,12 +284,12 @@ export async function getSellerOrders(
     const adapterAddress = contracts.marketplaceAdapter;
 
     // 1. Get seller's total order count
-    const count = (await client.readContract({
+    const count = await client.readContract({
       address: adapterAddress,
       abi: MARKETPLACE_ADAPTER_ABI,
       functionName: "getSellerOrderCount",
       args: [seller],
-    })) as bigint;
+    });
 
     if (count === 0n) {
       return [];
@@ -308,7 +308,7 @@ export async function getSellerOrders(
     const orderIds: number[] = [];
     for (const res of indexResults) {
       if (res.status === "success") {
-        orderIds.push(Number(res.result as bigint));
+        orderIds.push(Number(res.result));
       }
     }
 
@@ -412,9 +412,9 @@ export async function getTradeHistory(
         recipient: args.recipient,
         units: args.units,
         payment: args.payment,
-        currency: ZERO_ADDRESS as Address, // Currency not in event — caller must resolve
+        currency: ZERO_ADDRESS, // Currency not in event — caller must resolve
         timestamp,
-        txHash: log.transactionHash as `0x${string}`,
+        txHash: log.transactionHash,
       });
     }
 

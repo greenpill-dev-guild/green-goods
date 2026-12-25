@@ -130,7 +130,7 @@ export async function simulateJoinGarden(
 
   return simulateTransaction(
     gardenAddress,
-    abi || (GardenAccountABI as Abi),
+    abi || GardenAccountABI,
     "joinGarden",
     [],
     userAddress,

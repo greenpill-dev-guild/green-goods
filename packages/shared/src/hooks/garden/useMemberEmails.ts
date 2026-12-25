@@ -285,7 +285,7 @@ export function useTypedMemberEntry(
   let address: Address | null = null;
   if (isHexAddress) address = trimmed as Address;
   else if (email) address = emailAccounts[email] ?? null;
-  else if (ensAddress && isAddress(ensAddress)) address = ensAddress as Address;
+  else if (ensAddress && isAddress(ensAddress)) address = ensAddress;
 
   const resolve = async (): Promise<{ address: Address } | { failureId: string }> => {
     const ensFailed = { failureId: "app.admin.roles.error.ensResolutionFailed" };
@@ -295,7 +295,7 @@ export function useTypedMemberEntry(
       const known = emailAccounts[email];
       if (known) return { address: known };
       try {
-        const account = (await emailAccount.resolveEmail(email)).address as Address;
+        const account = (await emailAccount.resolveEmail(email)).address;
         setEmailAccounts((current) => ({ ...current, [email]: account }));
         return { address: account };
       } catch (failure) {
@@ -305,7 +305,7 @@ export function useTypedMemberEntry(
     }
     try {
       const lookup = ensAddress ?? (await resolveEnsAddress(trimmed));
-      return lookup && isAddress(lookup) ? { address: lookup as Address } : ensFailed;
+      return lookup && isAddress(lookup) ? { address: lookup } : ensFailed;
     } catch (error) {
       logger.error("Failed to resolve ENS address for add-members dialog", {
         error,

@@ -36,7 +36,7 @@ export function useHypercertListings(gardenAddress?: Address): UseHypercertListi
   return {
     listings: data ?? [],
     isLoading,
-    error: error as Error | null,
+    error: error,
     refetch,
   };
 }

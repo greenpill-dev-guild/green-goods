@@ -1,4 +1,3 @@
-import type { Address } from "viem";
 import { DEFAULT_CHAIN_ID } from "../../config/default-chain";
 import type { EASWork } from "../../types/eas-responses";
 import type { ActionDomain, HypercertAttestation } from "../../types/hypercerts";
@@ -90,13 +89,13 @@ export async function getAttestationsByUIDs(uids: string[]): Promise<HypercertAt
         actionType: metadata.actionType,
         domain: workDomains.get(work.actionUID),
         workScope: metadata.workScope ?? [],
-        gardenerAddress: work.gardenerAddress as Address,
+        gardenerAddress: work.gardenerAddress,
         gardenerName: null, // ENS lookup would need separate query
         mediaUrls: work.media ?? [],
         metrics: metadata.metrics ?? null,
         createdAt: work.createdAt,
         approvedAt: approval.createdAt,
-        approvedBy: approval.stewardAddress as Address,
+        approvedBy: approval.stewardAddress,
         feedback: approval.feedback || null,
       });
     }

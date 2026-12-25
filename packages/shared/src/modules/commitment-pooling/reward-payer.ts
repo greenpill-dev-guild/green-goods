@@ -250,7 +250,7 @@ export function gardenRewardPayment(
   const token = rewardUsdcToken(chainId);
   const payer = getRewardPayerDeployment(chainId)?.address ?? null;
   const reward = getGardenRewardSafe(chainId, garden);
-  return token && payer && reward ? { payer, ...reward, token: token.address as Address } : null;
+  return token && payer && reward ? { payer, ...reward, token: token.address } : null;
 }
 
 /**
@@ -274,7 +274,7 @@ export async function readRewardShareTransaction(input: {
       (
         await input.client.getLogs({
           address: input.payer,
-          event: event as Extract<(typeof REWARD_PAYER_ABI)[number], { type: "event" }>,
+          event: event,
           args: { shareId: input.shareId },
           ...range,
         })

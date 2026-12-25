@@ -7,11 +7,7 @@ import {
   getGreenWillBadgesByOwner,
   getGreenWillBadgeDefinitions,
 } from "../../modules/data/greenwill";
-import type {
-  GreenWillBadgeDefinition,
-  GreenWillBadgeOwnership,
-  GreenWillBadgeView,
-} from "../../types/greenwill";
+import type { GreenWillBadgeView } from "../../types/greenwill";
 import { normalizeAddress } from "../../utils/blockchain/address";
 
 interface UseGreenWillBadgesOptions {
@@ -50,9 +46,7 @@ export function useGreenWillBadges(owner?: string, options: UseGreenWillBadgesOp
     refetchInterval: (query) => {
       if (awaitBadgeIds.length === 0) return false;
       const owned = new Set(
-        ((query.state.data as GreenWillBadgeOwnership[] | undefined) ?? []).map((ownership) =>
-          ownership.badgeId.toLowerCase()
-        )
+        (query.state.data ?? []).map((ownership) => ownership.badgeId.toLowerCase())
       );
       return awaitBadgeIds.some((badgeId) => !owned.has(badgeId.toLowerCase()))
         ? AWAITED_CLAIM_REFRESH_MS
@@ -60,8 +54,8 @@ export function useGreenWillBadges(owner?: string, options: UseGreenWillBadgesOp
     },
   });
 
-  const badgeDefinitions = definitionsQuery.data as GreenWillBadgeDefinition[] | undefined;
-  const ownerships = ownershipQuery.data as GreenWillBadgeOwnership[] | undefined;
+  const badgeDefinitions = definitionsQuery.data;
+  const ownerships = ownershipQuery.data;
 
   const badges = useMemo<GreenWillBadgeView[]>(() => {
     const definitionList = badgeDefinitions ?? [];

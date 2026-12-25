@@ -2,9 +2,7 @@ import { DEFAULT_CHAIN_ID } from "../../config/default-chain";
 import type {
   GreenWillBadgeDefinition,
   GreenWillBadgeGrant,
-  GreenWillBadgeId,
   GreenWillBadgeOwnership,
-  GreenWillSourceRef,
 } from "../../types/greenwill";
 import { normalizeAddress } from "../../utils/blockchain/address";
 import { logger } from "../app/logger";
@@ -143,7 +141,7 @@ function mapBadgeDefinition(
   return {
     id: definition.id,
     chainId: definition.chainId,
-    badgeId: normalizeHex(definition.badgeId) as GreenWillBadgeId,
+    badgeId: normalizeHex(definition.badgeId),
     slug: definition.slug,
     metadataURI: definition.metadataURI ?? "",
     validator: normalizeAddress(definition.validator) as GreenWillBadgeDefinition["validator"],
@@ -165,9 +163,9 @@ function mapBadgeOwnership(
   return {
     id: ownership.id,
     chainId: ownership.chainId,
-    badgeId: normalizeHex(ownership.badgeId) as GreenWillBadgeId,
+    badgeId: normalizeHex(ownership.badgeId),
     owner: normalizeAddress(ownership.owner) as GreenWillBadgeOwnership["owner"],
-    sourceRef: normalizeHex(ownership.sourceRef) as GreenWillSourceRef,
+    sourceRef: normalizeHex(ownership.sourceRef),
     issuer: normalizeAddress(ownership.issuer) as GreenWillBadgeOwnership["issuer"],
     unlockTokenId: toBigInt(ownership.unlockTokenId),
     issuedAt: ownership.issuedAt ?? 0,
@@ -182,9 +180,9 @@ function mapBadgeGrant(
   return {
     id: grant.id,
     chainId: grant.chainId,
-    badgeId: normalizeHex(grant.badgeId) as GreenWillBadgeId,
+    badgeId: normalizeHex(grant.badgeId),
     owner: normalizeAddress(grant.owner) as GreenWillBadgeGrant["owner"],
-    sourceRef: normalizeHex(grant.sourceRef) as GreenWillSourceRef,
+    sourceRef: normalizeHex(grant.sourceRef),
     issuer: normalizeAddress(grant.issuer) as GreenWillBadgeGrant["issuer"],
     unlockTokenId: toBigInt(grant.unlockTokenId),
     txHash: normalizeHex(grant.txHash),
