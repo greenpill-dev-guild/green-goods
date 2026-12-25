@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createShutdownHandler, type CleanupTask } from "../runtime/shutdown";
 
 function createDeps(overrides: Partial<Parameters<typeof createShutdownHandler>[0]> = {}) {
@@ -129,5 +129,191 @@ describe("shutdown handler", () => {
       { signal: "SIGINT" },
       "Shutdown already in progress"
     );
+  });
+
+  describe("shutdown deadline", () => {
+    beforeEach(() => {
+      vi.useFakeTimers();
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it("abandons a task that never settles after 25 s and runs later steps", async () => {
+      let markStarted: (() => void) | undefined;
+      const hangingStarted = new Promise<void>((resolve) => {
+        markStarted = resolve;
+      });
+      let rejectHanging: ((error: Error) => void) | undefined;
+      const hangingTask = vi.fn(() => {
+        markStarted?.();
+        return new Promise<void>((_resolve, reject) => {
+          rejectHanging = reject;
+        });
+      });
+      const laterSyncTask = vi.fn();
+      const secondHangingTask = vi.fn(() => new Promise<void>(() => {}));
+      const deps = createDeps({
+        cleanupTasks: [hangingTask, laterSyncTask, secondHangingTask],
+      });
+      const shutdown = createShutdownHandler(deps);
+
+      const pending = shutdown("SIGTERM");
+      await hangingStarted;
+
+      await vi.advanceTimersByTimeAsync(24_999);
+      expect(hangingTask).toHaveBeenCalledTimes(1);
+      expect(laterSyncTask).not.toHaveBeenCalled();
+      expect(secondHangingTask).not.toHaveBeenCalled();
+      expect(deps.exit).not.toHaveBeenCalled();
+      expect(deps.logger.warn).not.toHaveBeenCalled();
+
+      await vi.advanceTimersByTimeAsync(1);
+      await pending;
+
+      expect(deps.logger.warn).toHaveBeenCalledWith(
+        expect.objectContaining({
+          cleanup: "cleanupTasks[0]",
+          deadlineMs: 25_000,
+          signal: "SIGTERM",
+        }),
+        "Shutdown cleanup timed out"
+      );
+      expect(laterSyncTask).toHaveBeenCalledTimes(1);
+      expect(secondHangingTask).toHaveBeenCalledTimes(1);
+      expect(deps.logger.warn).toHaveBeenCalledWith(
+        expect.objectContaining({
+          cleanup: "cleanupTasks[2]",
+          deadlineMs: 25_000,
+          signal: "SIGTERM",
+        }),
+        "Shutdown cleanup timed out"
+      );
+      expect(deps.logger.warn).toHaveBeenCalledTimes(2);
+      expect(deps.exit).toHaveBeenCalledWith(0);
+
+      rejectHanging?.(new Error("late failure"));
+      await Promise.resolve();
+      expect(deps.logger.error).not.toHaveBeenCalled();
+    });
+
+    it("awaits a slow task inside the deadline in full", async () => {
+      let finished = false;
+      let markStarted: (() => void) | undefined;
+      const slowStarted = new Promise<void>((resolve) => {
+        markStarted = resolve;
+      });
+      const slowTask = vi.fn(() => {
+        markStarted?.();
+        return new Promise<void>((resolve) => {
+          setTimeout(() => {
+            finished = true;
+            resolve();
+          }, 20_000);
+        });
+      });
+      const afterSlow = vi.fn();
+      const deps = createDeps({
+        cleanupTasks: [slowTask, afterSlow],
+      });
+      const shutdown = createShutdownHandler(deps);
+
+      const pending = shutdown("SIGTERM");
+      await slowStarted;
+
+      await vi.advanceTimersByTimeAsync(19_999);
+      expect(finished).toBe(false);
+      expect(afterSlow).not.toHaveBeenCalled();
+      expect(deps.exit).not.toHaveBeenCalled();
+
+      await vi.advanceTimersByTimeAsync(1);
+      await pending;
+
+      expect(finished).toBe(true);
+      expect(afterSlow).toHaveBeenCalledTimes(1);
+      expect(deps.logger.warn).not.toHaveBeenCalled();
+      expect(deps.logger.error).not.toHaveBeenCalled();
+      expect(deps.exit).toHaveBeenCalledWith(0);
+      expect(vi.getTimerCount()).toBe(0);
+    });
+
+    it("enforces one shared 25 s deadline across server.close and cleanups", async () => {
+      let markSecondStarted: (() => void) | undefined;
+      const secondStarted = new Promise<void>((resolve) => {
+        markSecondStarted = resolve;
+      });
+      const closeServer = vi.fn(() => {
+        return new Promise<void>((resolve) => {
+          setTimeout(resolve, 15_000);
+        });
+      });
+      const slowCleanup = vi.fn(() => {
+        markSecondStarted?.();
+        return new Promise<void>((resolve) => {
+          setTimeout(resolve, 15_000);
+        });
+      });
+      const finalCleanup = vi.fn();
+      const deps = createDeps({
+        server: { close: closeServer },
+        cleanupTasks: [slowCleanup, finalCleanup],
+      });
+      const shutdown = createShutdownHandler(deps);
+
+      const pending = shutdown("SIGTERM");
+
+      await vi.advanceTimersByTimeAsync(15_000);
+      await secondStarted;
+      expect(slowCleanup).toHaveBeenCalledTimes(1);
+      expect(finalCleanup).not.toHaveBeenCalled();
+      expect(deps.logger.warn).not.toHaveBeenCalled();
+      expect(deps.exit).not.toHaveBeenCalled();
+
+      await vi.advanceTimersByTimeAsync(9_999);
+      expect(finalCleanup).not.toHaveBeenCalled();
+      expect(deps.logger.warn).not.toHaveBeenCalled();
+      expect(deps.exit).not.toHaveBeenCalled();
+
+      await vi.advanceTimersByTimeAsync(1);
+      await pending;
+
+      expect(deps.logger.warn).toHaveBeenCalledWith(
+        expect.objectContaining({
+          cleanup: "cleanupTasks[0]",
+          deadlineMs: 25_000,
+          signal: "SIGTERM",
+        }),
+        "Shutdown cleanup timed out"
+      );
+      expect(deps.logger.warn).toHaveBeenCalledTimes(1);
+      expect(finalCleanup).toHaveBeenCalledTimes(1);
+      expect(deps.exit).toHaveBeenCalledWith(0);
+    });
+
+    it("keeps the non-zero exit code on the fatal path after a timeout", async () => {
+      const cleanupTask = vi.fn();
+      const deps = createDeps({
+        cleanupTasks: [cleanupTask],
+        server: { close: vi.fn(() => new Promise<void>(() => {})) },
+      });
+      const shutdown = createShutdownHandler(deps);
+
+      const pending = shutdown("uncaughtException", 1);
+
+      await vi.advanceTimersByTimeAsync(25_000);
+      await pending;
+
+      expect(deps.logger.warn).toHaveBeenCalledWith(
+        expect.objectContaining({
+          cleanup: "server.close",
+          deadlineMs: 25_000,
+          signal: "uncaughtException",
+        }),
+        "Shutdown cleanup timed out"
+      );
+      expect(cleanupTask).toHaveBeenCalledTimes(1);
+      expect(deps.exit).toHaveBeenCalledWith(1);
+    });
   });
 });
