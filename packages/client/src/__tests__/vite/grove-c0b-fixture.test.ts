@@ -68,7 +68,7 @@ describe("Grove C0b storage fixture (PRD-1657)", () => {
       "home/grove-c0b-v1/offline.js": DIGESTS["offline.js"],
     });
 
-    const [style, link] = (plugin?.transformIndexHtml as () => { children: string }[])();
+    const [style, link] = (plugin?.transformIndexHtml as unknown as () => { children: string }[])();
     expect(sha256(Buffer.from(link.children))).toBe(DIGESTS["app-link.html"]);
     expect(style.children).toContain("#grove-c0b-link { display: none; }");
     expect(style.children).toContain(

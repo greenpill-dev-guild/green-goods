@@ -32,16 +32,17 @@ then open the extension's options page.
 
 | Entry point | Address | Name the page shows |
 |---|---|---|
-| Installed App | The **Open C0b storage fixture** link on the App's screens | `installed-app` |
+| Installed App | The **Open C0b storage fixture** link on Home or the sign-in screen | `installed-app` |
 | Browser tab, App | `https://alpha.greengoods.app/home/grove-c0b-v1/index.html?gg_reload=1` | `app-tab` |
 | Browser tab, Hub | `https://alpha.hub.greengoods.app/grove-c0b-v1/index.html` | `hub` |
 
 - Use the full address. The page stays disabled at the folder address without `index.html`.
 - On the App's address, keep `?gg_reload=1` until **Prepare offline page** has run. Without it, the
   App's service worker answers with the App itself.
-- The link shows only in the installed App, signed in or out. Close any open sheet or dialog first,
-  because the link hides behind them. The App's service worker saves the link with the App's first
-  page, so it opens offline once **Prepare offline page** has run.
+- The link shows only in the installed App. Use it from Home or the sign-in screen, with any sheet
+  or dialog closed: the link hides while one is open, and some review screens hide it too. The App's
+  service worker saves the link with the App's first page, so it opens offline once
+  **Prepare offline page** has run.
 - An App installed before the fixture shipped shows the link only after it takes the App update.
 - Check the name on the page before seeding. The page reads `installed-app` only in a standalone
   window, so a desktop install whose title bar is hidden reads `app-tab`.
