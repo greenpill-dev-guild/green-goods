@@ -7,7 +7,7 @@
  */
 
 import { trackReportStageChanged, trackReportsStuckCounted } from "../analytics";
-import { SAFE_SIGNERS } from "./attempts";
+import { SAFE_SIGNERS } from "./attempt-reasons";
 import { afterTransaction } from "./database";
 import { type ClaimedJob, enqueueJob } from "./jobs";
 import type { ReportingCore } from "./runtime";
