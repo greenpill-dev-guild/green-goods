@@ -103,6 +103,8 @@ test("a retired skill's path matches its whole folder name, not a longer one", (
   for (const stale of ["See .claude/skills/ship/SKILL.md.", "See skills/ship.", "See `skills/ship`"]) {
     assert.equal(scan(stale).length, 1, stale);
   }
+  // Claude Code's own /ship is still a command people type, so naming it is not a stale reference.
+  assert.deepEqual(scan("Claude Code's built-in `/ship` is typed by a person."), []);
 });
 
 test("finds source consumers of a deleted slash command", () => {
