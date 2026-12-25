@@ -1,9 +1,6 @@
 import { restoreDashboardScroll } from "@/components/Navigation/restoreDashboardScroll";
 import { toastService } from "@green-goods/shared/components/Toast/toast.service";
-import {
-  DEFAULT_RETRY_COUNT,
-  STALE_TIME_MEDIUM,
-} from "@green-goods/shared/config/query-keys/constants";
+import { STALE_TIME_MEDIUM } from "@green-goods/shared/config/query-keys/constants";
 import { queryKeys } from "@green-goods/shared/config/query-keys/registry";
 import { useOnlineStatus } from "@green-goods/shared/hooks/app/useOnlineStatus";
 import { usePrimaryAddress } from "@green-goods/shared/hooks/auth/usePrimaryAddress";
@@ -194,7 +191,6 @@ export const WorkDashboard: React.FC<WorkDashboardProps> = ({ className, onClose
     queryFn: () => fetchApprovalsByRecipients(myWorkGardenIds),
     enabled: myApprovalsEnabled,
     staleTime: STALE_TIME_MEDIUM,
-    retry: DEFAULT_RETRY_COUNT,
   });
 
   // Filter approvals to only those for the user's works

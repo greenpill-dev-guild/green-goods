@@ -2,7 +2,8 @@ import type { PendingProof } from "@green-goods/shared/hooks/client-ui/commitmen
 import en from "@green-goods/shared/i18n/en.json";
 import type { WorkDashboardReturnState } from "@green-goods/shared/stores/useUIStore";
 import type { Work } from "@green-goods/shared/types/domain";
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { QueryClientProvider } from "@tanstack/react-query";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { createElement } from "react";
 import { IntlProvider } from "react-intl";
 import { MemoryRouter } from "react-router-dom";
@@ -63,6 +64,8 @@ let mockWorkApprovalsState = {
   refetch: vi.fn(ok),
 };
 let mockMyApprovalsRefetch = vi.fn(ok);
+/** Runs the approvals read for real, so its own retries and timing show. */
+let mockRunsApprovalsRead = false;
 let mockMyApprovalsQueryState: {
   data:
     | Array<{
@@ -139,7 +142,6 @@ vi.mock("@green-goods/shared/utils/blockchain/address", async (importOriginal) =
 
 vi.mock("@green-goods/shared/config/query-keys/constants", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@green-goods/shared/config/query-keys/constants")>()),
-  DEFAULT_RETRY_COUNT: 0,
   STALE_TIME_MEDIUM: 30_000,
 }));
 
@@ -317,7 +319,10 @@ vi.mock("@tanstack/react-query", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@tanstack/react-query")>();
   return {
     ...actual,
-    useQuery: () => ({ ...mockMyApprovalsQueryState, refetch: mockMyApprovalsRefetch }),
+    useQuery: (options: Parameters<typeof actual.useQuery>[0]) =>
+      mockRunsApprovalsRead
+        ? actual.useQuery(options)
+        : { ...mockMyApprovalsQueryState, refetch: mockMyApprovalsRefetch },
     useQueryClient: () => ({ invalidateQueries: vi.fn() }),
   };
 });
@@ -347,6 +352,8 @@ vi.mock("../../components/Cards", () => ({
 }));
 
 import { toastService } from "@green-goods/shared/components/Toast/toast.service";
+import { queryClient } from "@green-goods/shared/config/react-query";
+import { fetchApprovalsByRecipients } from "@green-goods/shared/hooks/work/useAggregatedApprovals";
 import { WorkDashboard } from "../../views/Home/WorkDashboard";
 
 function renderDashboard(onClose = vi.fn()) {
@@ -357,7 +364,11 @@ function renderDashboard(onClose = vi.fn()) {
       createElement(
         IntlProvider,
         { locale: "en", messages: en },
-        createElement(WorkDashboard, { onClose })
+        createElement(
+          QueryClientProvider,
+          { client: queryClient },
+          createElement(WorkDashboard, { onClose })
+        )
       )
     )
   );
@@ -406,6 +417,7 @@ describe("WorkDashboard", () => {
       refetch: vi.fn(ok),
     };
     mockMyApprovalsRefetch = vi.fn(ok);
+    mockRunsApprovalsRead = false;
     mockMyApprovalsQueryState = {
       data: [],
       isLoading: false,
@@ -438,6 +450,8 @@ describe("WorkDashboard", () => {
   });
 
   afterEach(() => {
+    vi.useRealTimers();
+    queryClient.clear();
     document.getElementById("app-scroll")?.remove();
     document.documentElement.classList.remove("modal-open");
   });
@@ -1131,6 +1145,29 @@ describe("WorkDashboard", () => {
     renderDashboard();
 
     expect(screen.getByText(expected)).toBeInTheDocument();
+  });
+
+  it("says the review read failed after about 25 s of timeouts, as the shared rule says", async () => {
+    vi.useFakeTimers();
+    mockRunsApprovalsRead = true;
+    mockInitialPendingFilter = "review";
+    // Each read runs out Shared's 12 s request timeout.
+    vi.mocked(fetchApprovalsByRecipients).mockImplementation(
+      () =>
+        new Promise((_resolve, reject) => {
+          const timeout = Object.assign(new Error("timed out"), { name: "TimeoutError" });
+          setTimeout(() => reject(timeout), 12_000);
+        })
+    );
+
+    renderDashboard();
+
+    // Two 12 s timeouts and the 1 s wait between them.
+    await act(() => vi.advanceTimersByTimeAsync(24_900));
+    expect(screen.getByText("Loading your work...")).toBeInTheDocument();
+    await act(() => vi.advanceTimersByTimeAsync(200));
+    expect(screen.getByText("Unable to load work")).toBeInTheDocument();
+    expect(fetchApprovalsByRecipients).toHaveBeenCalledTimes(2);
   });
 
   it("says the list could not load when this phone's queue can't be read, and reads it again offline", () => {
