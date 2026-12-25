@@ -254,6 +254,8 @@ function planTurn(ctx: TurnContext): TurnPlan {
   const command = ctx.command;
 
   if (!ctx.processingConsent) {
+    // Someone who agreed before still has reports here after STOP, so their DELETE erases them.
+    if (command?.kind === "delete" && ctx.binding) return { kind: "command", command };
     if (command?.kind === "stop" || command?.kind === "delete")
       return { kind: "consent_answer", answer: "decline" };
     // The notice offers HELP, and its reply reads nothing of what was sent, so it is answered

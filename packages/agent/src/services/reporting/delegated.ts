@@ -11,7 +11,13 @@ import type { ReportingChain } from "./chain";
 import { confirmationById } from "./confirmations";
 import { readControl } from "./controls";
 import { inTransaction } from "./database";
-import { grantById, grantUsability, type GrantRecord, liveGrant } from "./grants-store";
+import {
+  grantById,
+  grantUsability,
+  type GrantRecord,
+  liveGrant,
+  releaseGrantBudget,
+} from "./grants-store";
 import { type ClaimedJob } from "./jobs";
 import { type OperationSubject, operationSubject } from "./operation-subjects";
 import { type OperationRecord, operationById, setOperationState } from "./operations";
@@ -245,25 +251,27 @@ async function signReserved(
   } catch {
     // Nothing left the executor: the reservation is released and the report waits for the owner.
     inTransaction(core.db, () => {
+      const attempt = attemptById(core, reserved);
+      // DELETE may have cancelled this send, and given its budget back, while it was being signed.
+      if (attempt?.state !== "reserved") return;
       updateAttempt(core, reserved, { state: "preparation_failed", reasonCode: "signing_failed" });
-      core.db
-        .query(
-          `UPDATE execution_grants SET submissions_reserved = submissions_reserved - 1, gas_reserved = gas_reserved - $gas,
-             version = version + 1 WHERE id = $id AND submissions_reserved > 0`
-        )
-        .run({ id: grant.id, gas: deps.gasPerSubmission });
+      releaseGrantBudget(core, attempt);
       setOperationState(core, current.id, "failed", { failureCode: "signing_failed" });
       subject.reopen("preparation_failed", grant.policy.account, `delegated:${reserved}`);
     });
     return done;
   }
-  inTransaction(core.db, () =>
+  const kept = inTransaction(core.db, () => {
+    if (attemptById(core, reserved)?.state !== "reserved") return false;
     updateAttempt(core, reserved, {
       state: "signed",
       userOperationHash: signed.userOperationHash,
       signedOperation: core.keyring.seal(signed.signedOperation, signedContext(reserved)),
-    })
-  );
+    });
+    return true;
+  });
+  // DELETE cancelled this send while it was being signed: the signature is dropped unsent.
+  if (!kept) return done;
   const block = await deps.chain.blockNumber(current.chainId).catch(() => null);
   if (block !== null) {
     core.db

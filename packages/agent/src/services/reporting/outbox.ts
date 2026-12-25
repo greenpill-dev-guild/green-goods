@@ -102,6 +102,7 @@ const CONSENT_EXEMPT = new Set([
   "consent.declined",
   "consent.stopped",
   "consent.deleted",
+  "consent.deletedPublished",
   "help",
   "publish.confirmed",
   "publish.published",

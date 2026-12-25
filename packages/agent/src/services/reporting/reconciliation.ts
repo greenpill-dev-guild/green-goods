@@ -23,6 +23,7 @@ import {
   stopChecking,
 } from "./check-notices";
 import { inTransaction } from "./database";
+import { endDeletedReport } from "./deletion";
 import { offerPermissionAfterFirstReport } from "./first-report";
 import type { ClaimedJob } from "./jobs";
 import { operationSubject } from "./operation-subjects";
@@ -366,7 +367,7 @@ export async function reconcileOperation(
           delayMs: 5 * 60_000,
           // Two matching attestations mean it was published; that one is for an operator to settle.
           ...(resolution.reason === "multiple_matches"
-            ? {}
+            ? { onParked: () => endDeletedReport(core, current.draftId) }
             : { onParked: stopped(resolution.reason) }),
         };
       case "pending": {

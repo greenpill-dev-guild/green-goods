@@ -1,16 +1,25 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { setControl } from "../../services/reporting/controls";
 import { DraftContentUnavailableError, loadDraft } from "../../services/reporting/drafts";
-import { enqueueJob } from "../../services/reporting/jobs";
+import { enqueueJob, replayFailedJob } from "../../services/reporting/jobs";
 import { operationById } from "../../services/reporting/operations";
 import { scheduleRetentionSweep } from "../../services/reporting/retention";
+import {
+  confirmedKernelReport,
+  grantInBrowser,
+  KERNEL,
+  prepareActivation,
+} from "./support/activation";
+import { TAS } from "./support/fixtures";
 import {
   adaAccount,
   confirmLinkAndPublish,
   openSigningPage,
   reportOutcome,
+  reportUntilSummary,
   reserve,
 } from "./support/flows";
-import { ADA, Harness } from "./support/harness";
+import { ADA, Harness, summaryToken } from "./support/harness";
 
 /**
  * Consent, withdrawal and retention through the real stores: what is removed, what survives as a
@@ -222,5 +231,337 @@ describe("withdrawal", () => {
     await harness.say(ADA, "STOP");
     expect((await reserve(browser, view, envelope)).status).toBe(409);
     expect(one("SELECT count(*) AS n FROM execution_attempts")).toEqual({ n: 0 });
+  });
+});
+
+describe("DELETE while a report is being sent (PRD-1089)", () => {
+  const PUBLISHED_LINK = /https:\/\/arbitrum\.easscan\.org\/attestation\/view\/0x[0-9a-f]{64}/;
+
+  /** The newest report and its send, as the database holds them. */
+  function newest() {
+    return one<{
+      lifecycle: string;
+      purged: number;
+      content: number;
+      operation: string;
+      envelope: number;
+      attempt: string | null;
+    }>(
+      `SELECT d.lifecycle, d.content_deleted_at IS NOT NULL AS purged,
+         (SELECT count(*) FROM draft_revisions r WHERE r.draft_id = d.id AND r.content_ciphertext IS NOT NULL) AS content,
+         o.state AS operation, o.prepared_envelope_ciphertext IS NOT NULL AS envelope,
+         (SELECT a.state FROM execution_attempts a WHERE a.operation_id = o.id ORDER BY a.attempt_number DESC LIMIT 1) AS attempt
+       FROM work_drafts d JOIN execution_operations o ON o.draft_id = d.id ORDER BY d.rowid DESC LIMIT 1`
+    );
+  }
+
+  function expectNoPrivateChatCopy(): void {
+    expect(
+      one("SELECT count(*) AS n FROM source_entries WHERE content_ciphertext IS NOT NULL")
+    ).toEqual({ n: 0 });
+    expect(
+      one("SELECT count(*) AS n FROM media_assets WHERE private_object_ciphertext IS NOT NULL")
+    ).toEqual({ n: 0 });
+  }
+
+  const ERASED = { lifecycle: "cancelled", purged: 1, content: 0 };
+  const budget = () =>
+    one("SELECT submissions_reserved, submissions_consumed, gas_reserved FROM execution_grants");
+
+  /** A passkey account that already reports from chat under a permission, one report spent. */
+  async function chatPermission(): Promise<void> {
+    allowKernel();
+    await confirmedKernelReport(harness);
+    await harness.press(ADA, "Allow reporting in chat");
+    await grantInBrowser(harness);
+    await harness.drain();
+  }
+
+  function allowKernel(): void {
+    harness.chain.kernels.add(KERNEL);
+    harness.reportedBefore(KERNEL);
+    harness.chain.grantRole(TAS.address, KERNEL, { gardener: true });
+    harness.delegationModules.push({
+      moduleRef: "kernel-0.3.1-permission-v0.0.4",
+      chainId: 42161,
+      validatorAddress: "0x0000000000000000000000000000000000007a11",
+      validatorCodeHash: `0x${"ab".repeat(32)}`,
+    });
+  }
+
+  async function confirmNextReport(): Promise<void> {
+    const summary = await reportUntilSummary(harness);
+    await harness.say(ADA, `CONFIRM ${summaryToken(summary)}`);
+  }
+
+  /** Signs the next chat report and stops there, as a pause between signing and sending does. */
+  async function signedButHeld(): Promise<void> {
+    await chatPermission();
+    const sign = harness.sender.sign.bind(harness.sender);
+    harness.sender.sign = async (...args) => {
+      const signed = await sign(...args);
+      setControl(harness.core, "publication", false, { actor: "operator", reason: "hold" });
+      return signed;
+    };
+    await confirmNextReport();
+    expect(newest().attempt).toBe("signed");
+  }
+
+  async function resumePublishing(): Promise<void> {
+    setControl(harness.core, "publication", true, { actor: "operator", reason: "resume" });
+    harness.clock.advance(5 * 60_000);
+    await harness.drain();
+  }
+
+  /** Reserves an owner attempt; `send` puts its transaction on chain, unseen until `reveal`. */
+  async function ownerSend() {
+    await confirmLinkAndPublish(harness);
+    const { browser, view, envelope } = await openSigningPage(harness);
+    const attempt = await reserve(browser, view, envelope);
+    const send = (revert = false) => {
+      const hash = harness.chain.submit({
+        attester: adaAccount.address,
+        to: envelope.call.to,
+        data: envelope.call.data,
+        revert,
+      });
+      harness.chain.hidden.add(hash);
+      return hash;
+    };
+    const report = (outcome: Record<string, unknown>) =>
+      reportOutcome(browser, view, envelope, attempt.body.attemptId, outcome);
+    return { send, report };
+  }
+
+  async function reveal(): Promise<void> {
+    harness.chain.hidden.clear();
+    harness.clock.advance(30_000);
+    await harness.drain();
+  }
+
+  it("erases a report that waits for its owner's signature, its prepared copy included", async () => {
+    await confirmLinkAndPublish(harness);
+    const { browser, view, envelope } = await openSigningPage(harness);
+    const replies = await harness.say(ADA, "DELETE");
+    expect(replies).toHaveLength(1);
+    expect(newest()).toEqual({ ...ERASED, operation: "cancelled", envelope: 0, attempt: null });
+    expectNoPrivateChatCopy();
+    expect((await reserve(browser, view, envelope)).status).not.toBe(201);
+  });
+
+  it("purges a submitted send that lands when DELETE comes after STOP", async () => {
+    const { send, report } = await ownerSend();
+    await report({ kind: "broadcast", transactionHash: send() });
+    await harness.say(ADA, "STOP");
+    await harness.say(ADA, "Something sent before agreeing again");
+    expect((await harness.say(ADA, "DELETE")).at(-1)).toContain("are being deleted");
+    expect(one("SELECT count(*) AS n FROM inbox_events WHERE state = 'quarantined'")).toEqual({
+      n: 0,
+    });
+    await reveal();
+    expect(newest()).toMatchObject({ lifecycle: "published", purged: 1, content: 0 });
+    expect(harness.transport.texts().at(-1)).toMatch(PUBLISHED_LINK);
+  });
+
+  it("erases the prepared copy of a report that STOP had already ended", async () => {
+    await confirmLinkAndPublish(harness);
+    await harness.say(ADA, "STOP");
+    expect(newest()).toMatchObject({ ...ERASED, envelope: 1 });
+    await harness.say(ADA, "DELETE");
+    expect(newest()).toMatchObject({ ...ERASED, envelope: 0 });
+  });
+
+  it.each([
+    false,
+    true,
+  ])("cancels a reserved send while it is being signed (signing fails: %s)", async (fails) => {
+    await chatPermission();
+    const sign = harness.sender.sign.bind(harness.sender);
+    harness.sender.sign = async (...args) => {
+      await harness.post(harness.message(ADA, { text: "DELETE" }));
+      await harness.drain();
+      if (fails) throw new Error("signer unavailable");
+      return sign(...args);
+    };
+    const spent = budget();
+    await confirmNextReport();
+    await resumePublishing();
+
+    expect(newest()).toEqual({
+      ...ERASED,
+      operation: "cancelled",
+      envelope: 0,
+      attempt: "released",
+    });
+    expect(budget()).toEqual(spent);
+    expect(harness.sender.submitted).toBe(1);
+    expectNoPrivateChatCopy();
+  });
+
+  it("cancels a signed send that was never submitted and never sends it later", async () => {
+    await signedButHeld();
+    expect(budget()).toMatchObject({ submissions_reserved: 1 });
+    await harness.say(ADA, "DELETE");
+
+    expect(newest()).toEqual({
+      ...ERASED,
+      operation: "cancelled",
+      envelope: 0,
+      attempt: "released",
+    });
+    expect(budget()).toEqual({ submissions_reserved: 0, submissions_consumed: 1, gas_reserved: 0 });
+    expect(
+      one(
+        "SELECT signed_operation_ciphertext AS signed FROM execution_attempts ORDER BY rowid DESC LIMIT 1"
+      )
+    ).toEqual({ signed: null });
+    expectNoPrivateChatCopy();
+
+    // Neither resuming nor agreeing again brings the send back.
+    await harness.say(ADA, "START");
+    await harness.press(ADA, "I agree");
+    await resumePublishing();
+    expect(harness.sender.submitted).toBe(1);
+    expect(newest().operation).toBe("cancelled");
+  });
+
+  it("waits for the outcome of a signed send that a crash cut off as it was submitted", async () => {
+    await signedButHeld();
+    const { signed } = one<{ signed: string }>(
+      "SELECT user_operation_hash AS signed FROM execution_attempts ORDER BY rowid DESC LIMIT 1"
+    );
+    const operation = operationById(
+      harness.core,
+      one<{ id: string }>("SELECT id FROM execution_operations ORDER BY rowid DESC LIMIT 1").id
+    );
+    // The bytes left and the process died before it could record the answer.
+    harness.chain.submitUserOperation({
+      account: KERNEL,
+      to: operation?.envelope?.call.to ?? "",
+      data: operation?.envelope?.call.data ?? "0x",
+      userOperationHash: signed as `0x${string}`,
+    });
+    harness.core.db
+      .query("UPDATE execution_attempts SET submitted_at = $now WHERE state = 'signed'")
+      .run({ now: harness.clock.now() });
+    const replies = await harness.say(ADA, "DELETE");
+
+    expect(newest()).toMatchObject({ lifecycle: "published", purged: 1, content: 0 });
+    expect(replies.at(-1)).toMatch(PUBLISHED_LINK);
+    expect(budget()).toMatchObject({ submissions_reserved: 0, submissions_consumed: 2 });
+  });
+
+  it("ends a first report's permission that the Agent had not yet signed", async () => {
+    allowKernel();
+    await confirmedKernelReport(harness);
+    await harness.press(ADA, "Allow reporting in chat");
+    const { browser, path, signatureBody } = await prepareActivation(harness);
+    expect(budget()).toMatchObject({ submissions_reserved: 1 });
+    await harness.say(ADA, "DELETE");
+
+    expect(newest()).toEqual({
+      ...ERASED,
+      operation: "cancelled",
+      envelope: 0,
+      attempt: "released",
+    });
+    expect(one("SELECT state, submissions_reserved FROM execution_grants")).toEqual({
+      state: "failed",
+      submissions_reserved: 0,
+    });
+    const signature = await browser.request("POST", `${path}/signature`, { body: signatureBody });
+    expect(signature.status).not.toBe(200);
+  });
+
+  it.each([
+    ["en", "Deleted. One report was already published and stays public: "],
+    ["es", "Eliminado. Un reporte ya se había publicado y sigue siendo público: "],
+    ["pt", "Apagado. Um relato já tinha sido publicado e continua público: "],
+  ])("lets a submitted send land, then purges it and links it once (%s)", async (locale, text) => {
+    const { send, report } = await ownerSend();
+    await report({ kind: "broadcast", transactionHash: send() });
+    await harness.drain();
+    harness.core.db.query("UPDATE participants SET locale = $locale").run({ locale });
+    await harness.say(ADA, "DELETE");
+    expect(newest()).toMatchObject({ lifecycle: "open", purged: 0, operation: "reconciling" });
+
+    const before = harness.transport.sent.length;
+    await reveal();
+    await reveal();
+    expect(newest()).toMatchObject({
+      lifecycle: "published",
+      purged: 1,
+      content: 0,
+      operation: "published",
+    });
+    expectNoPrivateChatCopy();
+    const { uid } = one<{ uid: string }>("SELECT work_uid AS uid FROM work_records");
+    expect(harness.transport.texts().slice(before)).toEqual([
+      `${text}https://arbitrum.easscan.org/attestation/view/${uid}.`,
+    ]);
+  });
+
+  it("purges a submitted send that fails after DELETE instead of reopening it", async () => {
+    const { send, report } = await ownerSend();
+    await report({ kind: "broadcast", transactionHash: send(true) });
+    await harness.drain();
+    await harness.say(ADA, "DELETE");
+    // Agreeing again must not bring the failed report back either.
+    await harness.say(ADA, "START");
+    await harness.press(ADA, "I agree");
+
+    const before = harness.transport.sent.length;
+    await reveal();
+    expect(newest()).toEqual({ ...ERASED, operation: "failed", envelope: 0, attempt: "reverted" });
+    expectNoPrivateChatCopy();
+    expect(harness.transport.sent.length).toBe(before);
+    expect(one("SELECT count(*) AS n FROM conversation_prompts WHERE state = 'open'")).toEqual({
+      n: 0,
+    });
+  });
+
+  it("purges a send its owner rejects in the wallet after DELETE", async () => {
+    const { report } = await ownerSend();
+    await harness.say(ADA, "DELETE");
+    // The wallet may already have sent it, so the report waits to hear.
+    expect(newest()).toMatchObject({ lifecycle: "open", purged: 0, attempt: "wallet_pending" });
+    await report({ kind: "rejected_before_send", reason: "user_rejected" });
+    await harness.drain();
+    expect(newest()).toMatchObject({ ...ERASED, operation: "failed", envelope: 0 });
+  });
+
+  it("purges when the check stops without an answer, and still links a publication found later", async () => {
+    const { send } = await ownerSend();
+    send();
+    await harness.say(ADA, "DELETE");
+    harness.clock.advance(harness.core.settings.walletResponseWindowMs);
+    await harness.drain();
+    for (let pass = 0; pass < 40; pass += 1) {
+      harness.clock.advance(30_000);
+      await harness.drain();
+    }
+    // No outcome is known, so the operation and its envelope stay for a replay to settle.
+    expect(newest()).toMatchObject({ ...ERASED, operation: "reconciling", envelope: 1 });
+
+    harness.chain.hidden.clear();
+    const { id } = one<{ id: string }>(
+      "SELECT id FROM processing_jobs WHERE kind = 'reconcile_operation' AND state = 'failed'"
+    );
+    expect(replayFailedJob(harness.core, id)).toBe(true);
+    await harness.drain();
+    expect(newest()).toMatchObject({ ...ERASED, operation: "published" });
+    expect(harness.transport.texts().at(-1)).toMatch(PUBLISHED_LINK);
+  });
+
+  it("purges at once a send whose check had already stopped", async () => {
+    const { send, report } = await ownerSend();
+    await report({ kind: "broadcast", transactionHash: send() });
+    for (let pass = 0; pass < 41; pass += 1) {
+      await harness.drain();
+      harness.clock.advance(30_000);
+    }
+    expect(newest()).toMatchObject({ lifecycle: "open", operation: "reconciling" });
+    await harness.say(ADA, "DELETE");
+    expect(newest()).toMatchObject({ ...ERASED, operation: "reconciling" });
   });
 });
