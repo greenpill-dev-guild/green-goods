@@ -40,7 +40,7 @@ export function clockTime(intl: Pick<IntlShape, "formatTime">, ms: number): stri
 /** A reported visit's day (`YYYY-MM-DD`) as local midnight, so it reads as that same day. */
 export function visitDayMs(visitedOn: string): number {
   const [year, month, day] = visitedOn.split("-").map(Number);
-  return new Date(year!, month! - 1, day!).getTime();
+  return new Date(year, month - 1, day).getTime();
 }
 
 /** A whole day with its weekday and year, as a reported visit's day reads on hover. */

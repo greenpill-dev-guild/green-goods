@@ -196,10 +196,7 @@ export function GroupPeopleList({
       })}
       {showAvailable ? (
         <li>
-          <AdminListRow
-            onClick={() => onOpenCommitment(available[0] as CommitmentReadModel)}
-            className={ROW_CLASS}
-          >
+          <AdminListRow onClick={() => onOpenCommitment(available[0])} className={ROW_CLASS}>
             <span className={TEXT_CLASS}>
               <span className="block type-body font-semibold text-text-strong">
                 {formatMessage(

@@ -80,7 +80,7 @@ function monthKey(date: Date): string {
 }
 
 function titleCaseMonth(label: string): string {
-  return label ? label[0]!.toUpperCase() + label.slice(1) : label;
+  return label ? label[0].toUpperCase() + label.slice(1) : label;
 }
 
 function promiseTimestampMs(commitment: CommitmentReadModel): number {
@@ -221,8 +221,8 @@ export function buildImpactMetrics({
     };
   });
 
-  const firstMonth = monthDates[0]!;
-  const lastMonth = monthDates[monthDates.length - 1]!;
+  const firstMonth = monthDates[0];
+  const lastMonth = monthDates[monthDates.length - 1];
   const monthSpanLabel = `${titleCaseMonth(monthFmt.format(firstMonth))} to ${titleCaseMonth(monthFmt.format(lastMonth))} ${lastMonth.getFullYear()}`;
 
   // Combined Work by Domain and Action

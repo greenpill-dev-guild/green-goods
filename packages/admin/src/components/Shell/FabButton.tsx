@@ -116,7 +116,7 @@ export function FabButton({ config, mobileFloating = false }: FabButtonProps) {
       if (nextIndex === null) return;
 
       event.preventDefault();
-      focusSpeedDialAction(actionIds[nextIndex]!);
+      focusSpeedDialAction(actionIds[nextIndex]);
     },
     [closeSpeedDial, config.actions, focusSpeedDialAction, focusedSpeedDialActionId]
   );

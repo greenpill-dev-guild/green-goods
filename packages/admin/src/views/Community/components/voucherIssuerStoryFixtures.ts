@@ -11,8 +11,7 @@ import {
 import type { Address } from "@green-goods/shared/types/domain";
 import { getAddress, type Hex } from "viem";
 
-const account = (n: number): Address =>
-  getAddress(`0x${n.toString(16).padStart(40, "0")}`) as Address;
+const account = (n: number): Address => getAddress(`0x${n.toString(16).padStart(40, "0")}`);
 const digest = (n: number): Hex => `0x${n.toString(16).padStart(64, "0")}`;
 const member = account(1),
   ownerSafe = account(2),
@@ -256,8 +255,8 @@ export function voucherIssuerStory(state: VoucherIssuerStory): {
       poolFee: 0n,
       exchangePool: {
         chainId: 100,
-        id: catalog.pools[0]!.id,
-        address: catalog.pools[0]!.deployment.address,
+        id: catalog.pools[0].id,
+        address: catalog.pools[0].deployment.address,
       },
       replyBusinessDays: 2,
       acceptanceDays: 7,

@@ -99,7 +99,7 @@ export function WithdrawModal({
   const debouncedAmount = useDebouncedValue(amount, 300);
 
   const { preview } = useVaultPreview({
-    vaultAddress: selectedVault?.vaultAddress as Address | undefined,
+    vaultAddress: selectedVault?.vaultAddress,
     amount: debouncedAmount,
     userAddress: primaryAddress as Address | undefined,
     enabled: isOpen && Boolean(selectedVault && primaryAddress),
@@ -125,8 +125,8 @@ export function WithdrawModal({
         assetAddress: selectedVault.asset,
         vaultAddress: selectedVault.vaultAddress,
         amount,
-        owner: primaryAddress as Address,
-        receiver: primaryAddress as Address,
+        owner: primaryAddress,
+        receiver: primaryAddress,
       },
       { onSuccess: () => onClose() }
     );
