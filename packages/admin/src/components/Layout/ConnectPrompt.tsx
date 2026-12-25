@@ -40,6 +40,7 @@ export function ConnectPrompt({
               alt=""
               width={819}
               height={464}
+              fetchPriority="high"
               className="h-24 w-auto shrink-0 sm:h-28"
               data-testid="hub-connect-logo"
             />
