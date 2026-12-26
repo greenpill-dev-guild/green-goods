@@ -49,17 +49,17 @@ The root and broad family barrels remain declared exports with consumer restrict
 | Module | Purpose | Key exports |
 | --- | --- | --- |
 | `app/` | Observability and runtime adapters -- analytics events, error tracking, logging, service worker management | `logger`, `track`, `trackError`, `serviceWorkerManager`, `ANALYTICS_EVENTS` |
-| `auth/` | Session persistence only -- auth mode, passkey credential, username, RP ID storage | `getAuthMode`, `setAuthMode`, `clearAllAuth`, `getStoredUsername` |
+| `auth/` | Session persistence only -- auth mode, passkey credential, username, RP ID storage | `getAuthMode`, `setAuthMode`, `clearSessionForSignOut`, `getStoredUsername` |
 | `commitment-pooling/` | Pool, series, credit, settlement, and job-domain data/types | Domain selectors, mappers, metadata, and job executors |
 | `data/` | Data-fetching adapters -- GraphQL clients, EAS/indexer/gardens reads, IPFS upload/resolve, marketplace and vault reads | `getGardens`, `getWorks`, `uploadFileToIPFS`, `resolveIPFSUrl`, `greenGoodsIndexer` |
 | `job-queue/` | Offline job queue -- IndexedDB queue, draft persistence, media resource manager, event bus | `jobQueue`, `jobQueueDB`, `jobQueueEventBus`, `mediaResourceManager` |
-| `marketplace/` | HypercertExchange SDK integration -- maker ask signing, approvals, validation | `getMarketplaceClient`, `buildMakerAsk`, `signMakerAsk`, `checkMarketplaceApprovals` |
+| `marketplace/` | HypercertExchange orders -- maker ask signing, nonces, approvals, validation | `getOrderNonces`, `buildMakerAsk`, `signMakerAsk`, `checkMarketplaceApprovals` |
 | `media/` | Photos and videos without the location, camera and other metadata written into them, for anything that publishes | `withoutPhotoMetadata`, `withoutVideoMetadata` |
 | `offline-content/` | Background offline preparation that yields to the screen, photo cache helpers and download progress | `OfflineScheduler`, `OfflineRunQueue`, plan, media and progress helpers |
 | `profile-avatar/` | Avatar drafts, normalization, signing, publishing, and resolution | Profile avatar transport and persistence helpers |
 | `transactions/` | Abstract transaction sending -- passkey, wallet, and embedded sender strategies | `createTransactionSender`, `PasskeySender`, `WalletSender`, `EmbeddedSender` |
 | `translation/` | Browser translation engine -- LibreTranslate client, IndexedDB cache, diagnostics | `browserTranslator`, `translationCache`, `runTranslationDiagnostics` |
-| `work/` | Work submission pipelines -- bot, passkey, wallet, validation helpers | `submitWorkBot`, `submitWorkWithPasskey`, `submitWorkDirectly`, `validateWorkSubmissionContext` |
+| `work/` | Work submission pipelines -- bot, wallet, validation helpers | `submitWorkBot`, `submitWorkDirectly`, `validateWorkSubmissionContext` |
 | `vault-crowdfunding.ts` | Vault crowdfunding calculations and domain helpers | Vault crowdfunding utilities |
 
 ### hooks/ -- React hooks
