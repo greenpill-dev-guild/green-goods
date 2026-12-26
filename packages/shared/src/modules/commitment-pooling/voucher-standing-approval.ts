@@ -8,7 +8,7 @@ import {
   toBytes,
 } from "viem";
 import type { Address } from "../../types/domain";
-import { compareAddresses, isZeroAddress } from "../../utils/blockchain/address";
+import { compareAddresses, ZERO_ADDRESS } from "../../utils/blockchain/address";
 import type { ServiceVoucherAuthorization } from "./service-access-voucher-types";
 import { serviceTuple, serviceUint } from "./service-access-chain-values";
 import type { VoucherSafeFile } from "./voucher-console-live";
@@ -123,7 +123,7 @@ export function parseStandingApproval(templateId: Hex, value: unknown): VoucherS
   const used = Number(serviceUint(fields.used as bigint));
   return {
     templateId,
-    exists: !isZeroAddress(fields.issuer as string),
+    exists: (fields.issuer as string).toLowerCase() !== ZERO_ADDRESS,
     capacity,
     used,
     remaining: Math.max(capacity - used, 0),
