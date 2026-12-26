@@ -172,6 +172,26 @@ export function isSponsorshipRefusedError(error: unknown): boolean {
   return someInErrorChain(error, (node) => PAYMASTER_REQUEST.test(extractErrorMessage(node)));
 }
 
+/**
+ * How `parseContractError` reads a gas sponsor's refusal. The person did nothing wrong and an
+ * immediate retry meets the same answer, so the words say both. They don't say that nothing was
+ * sent: an act of several sends may have sent the first ones.
+ */
+export function parseRefusedSponsorship(error: unknown, raw: string): ParsedContractError | null {
+  if (!isSponsorshipRefusedError(error)) return null;
+  return {
+    raw,
+    name: "NetworkFeeNotCovered",
+    message:
+      "Green Goods couldn't cover the network fee. The problem is on our side, so trying again now won't help. Please tell your steward.",
+    titleKey: "app.txFeedback.feeNotCovered.title",
+    messageKey: "app.txFeedback.feeNotCovered.message",
+    isKnown: true,
+    recoverable: true,
+    suggestedAction: "contact-support",
+  };
+}
+
 function extractErrorCode(error: unknown): number | string | undefined {
   if (!error || typeof error !== "object") return undefined;
 

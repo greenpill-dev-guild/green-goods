@@ -89,7 +89,9 @@ Test traffic is left out in PostHog itself: each project's test account filter (
 "Filter out internal and test users", on by default) drops the test gardens by address
 (`gardenAddress`, `garden_address`, `gardenId`, `garden_id`), internal emails, localhost, and the
 `development`, `test`, `staging`, `preview` and `testnet` environments. Keep that list in PostHog;
-no deployment variable lists test accounts or gardens. A HogQL block reads the filter only through
+no deployment variable lists test accounts or gardens. Beta sends `environment: staging`, so the filter
+also hides the pilot gardeners who use beta: an alert or question that must see them names its hosts
+(`$host`) and leaves the test gardens out itself. A HogQL block reads the filter only through
 the query tools' test-account switch, so a block run as raw SQL leaves the test gardens out itself
 with a `garden_address` condition. Until December 2026 events also carried `is_test_account` and
 `is_test_garden`, which always said `unknown` because no deployment listed its test traffic.
@@ -190,7 +192,7 @@ Events from before that change have none of these. Read App acts in the App proj
 | `attempt_id`, `schema_version` | One id per press, shared by the act's start and its ending, so a question joins them without matching on time. An explicit retry is a new press with a new id. `schema_version` is `1` (PRD-1561). |
 | `outcome` (ended only) | `confirmed` landed. `confirming` went out and may still land: a receipt wait past its limit, a send on record without a receipt, a Safe proposal, a wallet answer the person stopped waiting for, or a wallet join, which returns once it is broadcast. `queued` was kept on this device. `cancelled` was declined in the wallet. `failed` is anything else. `partial` is an act of several copies whose copies ended differently. |
 | `copies_<outcome>` (ended only) | For an act of several copies, how many copies ended each way. |
-| `parsed_error_family`, `duration_ms` (ended only) | The parsed error family of an act that did not land, never its message, and how long the act took. |
+| `parsed_error_family`, `duration_ms` (ended only) | The parsed error family of an act that did not land, never its message, and how long the act took. `NetworkFeeNotCovered` means Green Goods' gas sponsor (Pimlico) refused the send: a policy or key fault on our side, which stops everyone on that site and chain. |
 
 The events carry no address, hash, amount, or text a person typed. A question that counts failed
 sends reads `outcome = 'failed'` only: a `confirming` send may still land. Three `failed` endings

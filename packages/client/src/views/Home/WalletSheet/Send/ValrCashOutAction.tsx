@@ -18,6 +18,7 @@ import {
   GUIDED_SEND_BODY_CLASSNAME,
   type GuidedSendOutcome,
   outsideAddress,
+  sendFailure,
   trackGuidedSend,
 } from "./guidedSend";
 import { OpenValrLink, ValrDepositStep } from "./ValrDepositStep";
@@ -299,7 +300,7 @@ function ValrCashOut({
             </div>
           ) : null}
           {failed && !isSending ? (
-            <Alert variant="warning">{formatMessage({ id: "app.celoWallet.sendFailed" })}</Alert>
+            <Alert variant="warning">{formatMessage(sendFailure(sendMutation.notice))}</Alert>
           ) : null}
         </div>
       ) : null}

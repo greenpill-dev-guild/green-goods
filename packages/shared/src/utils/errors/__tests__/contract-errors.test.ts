@@ -2,7 +2,8 @@
  * Contract Error Parsing Tests
  */
 
-import { encodeErrorResult } from "viem";
+import { encodeErrorResult, InvalidParamsRpcError, RpcRequestError } from "viem";
+import { sendActEnding } from "../../../modules/app/sendActAnalytics";
 import {
   ReceiptWaitLimitError,
   TransactionConfirmationPendingError,
@@ -253,6 +254,31 @@ describe("parseContractError", () => {
         titleKey: "app.sendStage.safeSigners",
         messageKey: "app.sendStage.safeSigners.detail",
         isKnown: true,
+      });
+    });
+
+    it.each([
+      "sponsorshipPolicy is not for this chain",
+      "sponsorshipPolicy sender not allowed",
+    ])("says the gas sponsor refused, not that the person should try again (%s)", (message) => {
+      // The two refusals Pimlico gave beta's G$ sends in December 2026, as viem raises them.
+      const refusal = new InvalidParamsRpcError(
+        new RpcRequestError({
+          body: { jsonrpc: "2.0", id: 1, method: "pm_getPaymasterStubData", params: [] },
+          error: { code: -32602, message },
+          url: "https://paymaster.example/rpc",
+        })
+      );
+      expect(parseContractError(refusal)).toMatchObject({
+        name: "NetworkFeeNotCovered",
+        titleKey: "app.txFeedback.feeNotCovered.title",
+        messageKey: "app.txFeedback.feeNotCovered.message",
+        isKnown: true,
+        suggestedAction: "contact-support",
+      });
+      expect(sendActEnding(refusal)).toEqual({
+        outcome: "failed",
+        parsedErrorFamily: "NetworkFeeNotCovered",
       });
     });
 

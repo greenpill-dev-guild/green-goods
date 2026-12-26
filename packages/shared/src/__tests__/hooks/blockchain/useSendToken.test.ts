@@ -5,6 +5,7 @@
 
 import type { QueryClient } from "@tanstack/react-query";
 import { act, waitFor } from "@testing-library/react";
+import { RpcRequestError } from "viem";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { tokensKeys } from "../../../config/query-keys/tokens";
 import type { AuthMode } from "../../../types/auth";
@@ -714,6 +715,24 @@ describe("Celo send safety", () => {
         title: "app.sendStage.safeSigners",
         message: "app.sendStage.safeSigners.detail",
       });
+  });
+
+  it("says when Green Goods' gas sponsor refused the send, and still counts it failed", async () => {
+    mockSendContractCall.mockRejectedValueOnce(
+      new RpcRequestError({
+        body: { jsonrpc: "2.0", id: 1, method: "pm_getPaymasterStubData", params: [] },
+        error: { code: -32602, message: "sponsorshipPolicy is not for this chain" },
+        url: "https://paymaster.example/rpc",
+      })
+    );
+    const { result } = renderSendToken();
+    await act(async () => {
+      await result.current.mutateAsync(SEND_PARAMS).catch(() => undefined);
+    });
+
+    await waitFor(() => expect(result.current.notice).toBe("fee-not-covered"));
+    expect(result.current.isError).toBe(true);
+    expect(mockHandleError).toHaveBeenCalledOnce();
   });
 
   it("turns slow while a wallet's network switch waits, before the send is asked", async () => {

@@ -1,7 +1,7 @@
 import { COMMITMENT_POOLING_ERRORS } from "./commitment-confirmation-errors";
 import { extractErrorMessage } from "./extract-message";
 import { HATS_COOKIE_JAR_ERRORS } from "./hats-cookie-jar-errors";
-import { parseUnconfirmedSend } from "./tx-error-classifier";
+import { parseRefusedSponsorship, parseUnconfirmedSend } from "./tx-error-classifier";
 import { offlineFailure, parseUnsentFailure } from "./unsent-failures";
 
 export interface ErrorInfo {
@@ -445,8 +445,12 @@ export function parseContractError(error: unknown): ParsedContractError {
   // Post-signature pattern checks. Order matters: the first matching pattern
   // wins, so specific patterns precede generic ones.
 
-  // 0. The app's own readings: refused before sending, or sent and still confirming (PRD-1551).
-  const known = parseUnsentFailure(error, errorStr) ?? parseUnconfirmedSend(error, errorStr);
+  // 0. The app's own readings: refused before sending, sent and still confirming (PRD-1551), or
+  // turned down by the gas sponsor, whose error quotes a request that any later word could match.
+  const known =
+    parseUnsentFailure(error, errorStr) ??
+    parseUnconfirmedSend(error, errorStr) ??
+    parseRefusedSponsorship(error, errorStr);
   if (known) return known;
   const lowerStr = errorStr.toLowerCase();
   const hasWalletRequestExpiryCode = /\baa(?:22|32)\b[^\n\r]*(?:expired|not due)/i.test(errorStr);

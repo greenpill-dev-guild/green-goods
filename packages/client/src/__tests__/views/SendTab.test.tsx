@@ -907,6 +907,18 @@ describe("Celo wallet", () => {
     expect(mockSend).not.toHaveBeenCalled();
   });
 
+  it("says a pasted address is the person's own, not that they aren't a gardener", async () => {
+    mockGardeners = [SELF, MEMBER];
+    const user = userEvent.setup();
+    render(<SendTab />);
+    await user.click(screen.getByRole("button", { name: "Send G$ · 25" }));
+    await user.type(screen.getByRole("textbox", { name: /Search people/i }), SELF);
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "This is your own Green Goods address. Choose the gardener you want to send G$ to."
+    );
+    expect(screen.getByRole("button", { name: "Continue" })).toBeDisabled();
+  });
+
   it("blocks Review if a selected G$ recipient loses the gardener role", async () => {
     const user = userEvent.setup();
     const { rerender } = render(<SendTab />);
@@ -1012,7 +1024,7 @@ describe("Send to my own wallet (PRD-1785)", () => {
 
     const address = screen.getByRole("textbox", { name: "Your wallet address" });
     for (const [refused, reason] of [
-      [SELF, /This is your Green Goods account/],
+      [SELF, /This is your Green Goods address, where your G\$ already is/],
       [celoToken.address, /G\$ can’t go to this one/],
       ["0x546698368a246539Df5e641EdC2b79c5782ea359", /G\$ can’t go to this one/],
       ["0xinvalid", /G\$ can’t go to this one/],
@@ -1077,6 +1089,18 @@ describe("Send to my own wallet (PRD-1785)", () => {
     await user.click(await reviewSend(user));
     expect(await screen.findByText(/This transfer may still arrive/)).toBeVisible();
     expect(screen.queryByRole("button", { name: "Send G$" })).not.toBeInTheDocument();
+  });
+
+  it("says a fee Green Goods couldn't cover is on our side, instead of asking for another try", async () => {
+    const user = userEvent.setup();
+    mockSendNotice = "fee-not-covered";
+    mockSend.mockImplementation((_params, callbacks) => callbacks.onError(new Error("Refused")));
+    render(<SendTab />);
+    await user.click(await reviewSend(user));
+    expect(
+      await screen.findByText(/Nothing was sent, and your balance hasn't changed/)
+    ).toHaveTextContent("trying again now won't help. Please tell your steward.");
+    expect(screen.queryByText(/The send didn't complete/)).not.toBeInTheDocument();
   });
 
   it("holds a retry whose token fee changed, and sends once the new fee is reviewed", async () => {

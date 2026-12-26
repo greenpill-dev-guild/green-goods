@@ -17,7 +17,12 @@ import { AmountStep } from "./AmountStep";
 import { GoodDollarFeeStatus } from "./GoodDollarFeeStatus";
 import { GuidedAddressStep } from "./GuidedAddressStep";
 import { GuidedSendReceipt } from "./GuidedSendReceipt";
-import { GUIDED_SEND_BODY_CLASSNAME, type GuidedSendOutcome, trackGuidedSend } from "./guidedSend";
+import {
+  GUIDED_SEND_BODY_CLASSNAME,
+  type GuidedSendOutcome,
+  sendFailure,
+  trackGuidedSend,
+} from "./guidedSend";
 import { OwnWalletReviewStep } from "./OwnWalletReviewStep";
 import { OWN_WALLET_NETWORK, ownWalletAddress, readOwnWallet, saveOwnWallet } from "./ownWallet";
 
@@ -301,7 +306,7 @@ function OwnWalletSend({
           feeQuote={feeQuote}
           isSending={isSending}
           confirming={sendMutation.notice === "confirming"}
-          failed={failed}
+          failure={failed ? formatMessage(sendFailure(sendMutation.notice)) : null}
         >
           {feeChanged ? (
             <Alert variant="warning">{formatMessage({ id: "app.celoWallet.fee.changed" })}</Alert>
