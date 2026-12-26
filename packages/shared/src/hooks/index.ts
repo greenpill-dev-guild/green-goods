@@ -1,7 +1,6 @@
 // Hooks — EXPLICIT EXPORTS for tree-shaking ==================================
 export {
   DEFAULT_RETRY_COUNT,
-  creditInvalidationKeys,
   INDEXER_LAG_SCHEDULE_MS,
   queryInvalidation,
   queryKeys,
@@ -182,7 +181,6 @@ export type {
   AdminGardenWorkspaceSelection,
 } from "./garden/useAdminGardenWorkspaceSelection";
 export { useAdminGardenWorkspaceSelection } from "./garden/useAdminGardenWorkspaceSelection";
-export { checkMembership, useAutoJoinRootGarden } from "./garden/useAutoJoinRootGarden";
 export type {
   CreateGardenFormData,
   GardenStepId,
@@ -210,8 +208,6 @@ export { useGardenDetailData } from "./garden/useGardenDetailData";
 export { useGardenDomains } from "./garden/useGardenDomains";
 export type { GardenDraft, UseGardenDraftResult } from "./garden/useGardenDraft";
 export { useGardenDraft } from "./garden/useGardenDraft";
-export type { GardenInvite } from "./garden/useGardenInvites";
-export { useGardenInvites } from "./garden/useGardenInvites";
 export { useGardenOperations } from "./garden/useGardenOperations";
 export type { GardenPermissions } from "./garden/useGardenPermissions";
 export { useGardenPermissions } from "./garden/useGardenPermissions";
@@ -231,7 +227,6 @@ export {
   useUpdateGardenBannerImage,
   useUpdateGardenDescription,
   useUpdateGardenLocation,
-  useUpdateGardenMetadata,
   useUpdateGardenName,
 } from "./garden/useUpdateGarden";
 export type { GardenerProfile } from "./gardener/useGardenerProfile";
@@ -254,8 +249,6 @@ export type {
 } from "./hypercerts/useAttestations";
 // Re-export with consistent naming (useHypercertAttestations instead of useAttestations)
 export { useAttestations as useHypercertAttestations } from "./hypercerts/useAttestations";
-export type { BatchProgress, UseBatchListForYieldResult } from "./hypercerts/useBatchListForYield";
-export { useBatchListForYield } from "./hypercerts/useBatchListForYield";
 export type { UseCancelListingResult } from "./hypercerts/useCancelListing";
 export { useCancelListing } from "./hypercerts/useCancelListing";
 export { useCreateHypercertWorkflow } from "./hypercerts/useCreateHypercertWorkflow";
@@ -373,7 +366,6 @@ export type { TxErrorMessages } from "./utils/useTxErrorMessages";
 export { useTxErrorMessages } from "./utils/useTxErrorMessages";
 export { useAllVaultDeposits } from "./vault/useAllVaultDeposits";
 export { useBatchConvertToAssets } from "./vault/useBatchConvertToAssets";
-export type { UseDepositFormResult } from "./vault/useDepositForm";
 export { useDepositForm } from "./vault/useDepositForm";
 export { useFunderLeaderboard } from "./vault/useFunderLeaderboard";
 export { useGardenVaults } from "./vault/useGardenVaults";
@@ -418,7 +410,6 @@ export { useVaultEvents } from "./vault/useVaultEvents";
 export {
   useEmergencyPause,
   useEnableAutoAllocate,
-  useHarvest,
   useOctantVaultWalletEndow,
   useVaultDeposit,
   useVaultWithdraw,
@@ -433,23 +424,13 @@ export {
 } from "./vault/vault-helpers";
 export { fetchApprovalsByRecipients } from "./work/useAggregatedApprovals";
 export { useBatchWorkApproval } from "./work/useBatchWorkApproval";
-export type { UseCrossGardenQueueResult } from "./work/useCrossGardenQueue";
-export { useCrossGardenQueue } from "./work/useCrossGardenQueue";
 export { useDraftAutoSave } from "./work/useDraftAutoSave";
 export { useDraftResume } from "./work/useDraftResume";
-export type { DraftWithImages, UseDraftsReturn } from "./work/useDrafts";
+export type { DraftWithImages } from "./work/useDrafts";
 export { useDrafts } from "./work/useDrafts";
 export { useMyOnlineWorks, useMyWorks } from "./work/useMyWorks";
 export { type NeedsReviewState, useNeedsReview } from "./work/useNeedsReview";
-export type { PlatformStats } from "./work/usePlatformStats";
-export { usePlatformStats } from "./work/usePlatformStats";
 export { useReviewerGardenIds } from "./work/useReviewerGardenIds";
-export type {
-  SubmissionProgressState,
-  SubmissionStage,
-  UseSubmissionProgressReturn,
-} from "./work/useSubmissionProgress";
-export { useSubmissionProgress } from "./work/useSubmissionProgress";
 export { useWorkApproval } from "./work/useWorkApproval";
 export type {
   UseWorkApprovalActionsParams,
@@ -465,11 +446,8 @@ export type { UseWorkMetadataResult, WorkMetadataStatus } from "./work/useWorkMe
 export { useWorkMetadata } from "./work/useWorkMetadata";
 export type { UseWorkMutationOptions } from "./work/useWorkMutation";
 export { useWorkMutation } from "./work/useWorkMutation";
-export type { UseWorkMutationWithProgressReturn } from "./work/useWorkMutationWithProgress";
-export { useWorkMutationWithProgress } from "./work/useWorkMutationWithProgress";
 export type { UseWorksOptions } from "./work/useWorks";
 export { jobToWork, usePendingWorksCount, useWorks } from "./work/useWorks";
-export { useAllocateYield } from "./yield/useAllocateYield";
 export {
   type GardenYieldSummary,
   useGardenYieldSummary,

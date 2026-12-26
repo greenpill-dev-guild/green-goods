@@ -91,15 +91,6 @@ export type {
   ToConfirmGroup,
 } from "./useCommitmentsToConfirm";
 export { useCommitmentsToConfirm } from "./useCommitmentsToConfirm";
-export type { CreditMutationInput } from "./useCredit";
-export {
-  CreditRegistryABI,
-  useCreditLoan,
-  useCreditMutation,
-  useCreditPoolStats,
-  useCreditSubjectLoans,
-  useLoanPrincipalRelationship,
-} from "./useCredit";
 export {
   useCommitmentPayoutPlan,
   useSettlementAccount,

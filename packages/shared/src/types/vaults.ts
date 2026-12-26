@@ -69,11 +69,6 @@ export interface WithdrawParams {
   maxLossBps?: bigint;
 }
 
-export interface HarvestParams {
-  gardenAddress: Address;
-  assetAddress: Address;
-}
-
 export interface EmergencyPauseParams {
   gardenAddress: Address;
   assetAddress: Address;

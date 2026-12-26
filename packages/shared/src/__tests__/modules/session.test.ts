@@ -16,8 +16,7 @@ Object.defineProperty(global, "localStorage", {
 
 import {
   AUTH_MODE_STORAGE_KEY,
-  clearActiveSessionAuth,
-  clearAllAuth,
+  clearSessionForSignOut,
   clearEmbeddedAddress,
   clearStoredWalletAddress,
   clearSignedOutSentinel,
@@ -36,7 +35,6 @@ import {
   SIGNED_OUT_STORAGE_KEY,
   SMART_ACCOUNT_ADDRESS_STORAGE_KEY,
   setAuthMode,
-  setEmbeddedAddress,
   setLastAccount,
   setSignedOutSentinel,
   setStoredCredential,
@@ -135,16 +133,14 @@ describe("modules/auth/session", () => {
       );
     });
 
-    it("keeps both account records on sign-out and removes them only when forgetting all auth", () => {
+    it("keeps both account records on sign-out", () => {
       setStoredProfileAddress(LEGACY_PASSKEY_PROFILE, credential, legacy, "greengoods.app", "ada");
       setStoredProfileAddress(PILOT_PASSKEY_PROFILE, credential, pilot, "greengoods.app", "ada");
       setStoredAccountProfile(PILOT_PASSKEY_PROFILE);
-      clearActiveSessionAuth();
+      clearSessionForSignOut();
       expect(getStoredAccountProfile()).toBe(PILOT_PASSKEY_PROFILE);
       expect(getStoredProfileAddress(LEGACY_PASSKEY_PROFILE, credential)).toBe(legacy);
-      clearAllAuth();
-      expect(getStoredAccountProfile()).toBe(LEGACY_PASSKEY_PROFILE);
-      expect(getStoredProfileAddress(PILOT_PASSKEY_PROFILE, credential)).toBeNull();
+      expect(getStoredProfileAddress(PILOT_PASSKEY_PROFILE, credential)).toBe(pilot);
     });
 
     it("refuses malformed records and ambiguous pilot credential IDs", () => {
@@ -244,13 +240,6 @@ describe("modules/auth/session", () => {
       setAuthMode("passkey");
       expect(hasSignedOutSentinel()).toBe(true);
     });
-
-    it("is removed by clearAllAuth", () => {
-      setSignedOutSentinel();
-      clearAllAuth();
-      expect(mockLocalStorage.removeItem).toHaveBeenCalledWith(SIGNED_OUT_STORAGE_KEY);
-      expect(hasSignedOutSentinel()).toBe(false);
-    });
   });
 
   describe("getAuthMode", () => {
@@ -268,11 +257,6 @@ describe("modules/auth/session", () => {
 
   describe("embedded address storage", () => {
     const TEST_ADDRESS = "0x1234567890123456789012345678901234567890";
-
-    it("stores embedded address", () => {
-      setEmbeddedAddress(TEST_ADDRESS);
-      expect(mockLocalStorage.setItem).toHaveBeenCalledWith(EMBEDDED_ADDRESS_KEY, TEST_ADDRESS);
-    });
 
     it("retrieves stored embedded address", () => {
       mockLocalStorage.setItem(EMBEDDED_ADDRESS_KEY, TEST_ADDRESS);
@@ -335,7 +319,7 @@ describe("modules/auth/session", () => {
       expect(getLastAccount()).toBe("0xa11ce00000000000000000000000000000000001");
 
       // Sign-out keeps it, so the next account can be told apart.
-      clearActiveSessionAuth();
+      clearSessionForSignOut();
       expect(getLastAccount()).toBe("0xa11ce00000000000000000000000000000000001");
 
       mockLocalStorage.setItem("greengoods_last_account", "not-an-address");
@@ -467,22 +451,7 @@ describe("modules/auth/session", () => {
     });
   });
 
-  describe("clearAllAuth", () => {
-    it("clears embedded address along with other auth data", () => {
-      const TEST_ADDRESS = "0x1234567890123456789012345678901234567890";
-      mockLocalStorage.setItem(EMBEDDED_ADDRESS_KEY, TEST_ADDRESS);
-      mockLocalStorage.setItem(SMART_ACCOUNT_ADDRESS_STORAGE_KEY, TEST_ADDRESS);
-      mockLocalStorage.setItem(AUTH_MODE_STORAGE_KEY, "embedded");
-
-      clearAllAuth();
-
-      expect(mockLocalStorage.removeItem).toHaveBeenCalledWith(EMBEDDED_ADDRESS_KEY);
-      expect(mockLocalStorage.removeItem).toHaveBeenCalledWith(SMART_ACCOUNT_ADDRESS_STORAGE_KEY);
-      expect(mockLocalStorage.removeItem).toHaveBeenCalledWith(AUTH_MODE_STORAGE_KEY);
-    });
-  });
-
-  describe("clearActiveSessionAuth", () => {
+  describe("clearSessionForSignOut", () => {
     it("clears active session state but preserves passkey recovery metadata", () => {
       const TEST_ADDRESS = "0x1234567890123456789012345678901234567890";
       const credential = JSON.stringify({ id: "credential-id", publicKey: "0x1234" });
@@ -494,7 +463,7 @@ describe("modules/auth/session", () => {
       mockLocalStorage.setItem(RP_ID_STORAGE_KEY, "greengoods.app");
       mockLocalStorage.setItem(SMART_ACCOUNT_ADDRESS_STORAGE_KEY, TEST_ADDRESS);
 
-      clearActiveSessionAuth();
+      clearSessionForSignOut();
 
       expect(getAuthMode()).toBeNull();
       expect(getEmbeddedAddress()).toBeNull();

@@ -712,10 +712,3 @@ export const authMachine = authSetup.createMachine({
     },
   },
 });
-
-// ============================================================================
-// EXPORTS
-// ============================================================================
-
-export type AuthMachine = typeof authMachine;
-export type AuthState = ReturnType<typeof authMachine.getInitialSnapshot>;

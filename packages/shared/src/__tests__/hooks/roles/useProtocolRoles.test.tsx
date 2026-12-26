@@ -7,7 +7,7 @@ import { useProtocolRoles } from "../../../hooks/roles/useProtocolRoles";
 import { roleKeys } from "../../../config/query-keys/identity";
 
 const mocks = vi.hoisted(() => ({
-  account: "0x1111111111111111111111111111111111111111",
+  account: "0x1111111111111111111111111111111111111111" as `0x${string}`,
   chain: 42161,
   read: vi.fn(),
 }));

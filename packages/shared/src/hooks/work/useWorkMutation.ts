@@ -518,5 +518,3 @@ export function useWorkMutation(options: UseWorkMutationOptions) {
     },
   };
 }
-
-export type UseWorkMutationReturn = ReturnType<typeof useWorkMutation>;

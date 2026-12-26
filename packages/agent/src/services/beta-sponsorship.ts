@@ -88,8 +88,8 @@ export function readBetaSponsorshipConfig(
   ) {
     return undefined;
   }
-  const testWallet = env.BETA_SPONSORSHIP_WALLET?.trim();
-  if (testWallet && !isNonzeroAddress(testWallet)) return undefined;
+  const testWallet = env.BETA_SPONSORSHIP_WALLET?.trim() || undefined;
+  if (testWallet !== undefined && !isNonzeroAddress(testWallet)) return undefined;
   return { apiKey, policyId, operatorToken, testWallet };
 }
 

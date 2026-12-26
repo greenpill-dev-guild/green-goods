@@ -1,6 +1,6 @@
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
-import type { Address, Hex } from "viem";
+import type { Address } from "viem";
 import type { BatchReference } from "../modules/transactions/batch-types";
 import type { BroadcastReference } from "../modules/transactions/types";
 
@@ -11,28 +11,19 @@ export type MarketplaceSubmissionReference =
   | BroadcastReference
   | Extract<BatchReference, { kind: "wallet-calls" }>;
 
-export type MarketplacePendingSubmission =
-  | {
-      kind: "approval";
-      /** One approval, or both when they went under one signature. */
-      steps: MarketplaceApprovalStep[];
-      reference?: MarketplaceSubmissionReference;
-    }
-  | {
-      kind: "batch";
-      orders: { hypercertId: string; currency: Address; signature: Hex }[];
-      reference?: BroadcastReference;
-    };
+export interface MarketplacePendingSubmission {
+  kind: "approval";
+  /** One approval, or both when they went under one signature. */
+  steps: MarketplaceApprovalStep[];
+  reference?: MarketplaceSubmissionReference;
+}
 
-/** Records survive remounts/reloads, partitioned by chain, account and operation. */
+/** Records survive remounts/reloads, partitioned by chain and account. */
 export function marketplaceSubmissionScope(
   chainId: number,
-  account: Address | null,
-  garden?: Address
+  account: Address | null
 ): string | null {
-  return account
-    ? `${chainId}:${account.toLowerCase()}:${garden?.toLowerCase() ?? "approvals"}`
-    : null;
+  return account ? `${chainId}:${account.toLowerCase()}:approvals` : null;
 }
 
 interface MarketplacePendingState {

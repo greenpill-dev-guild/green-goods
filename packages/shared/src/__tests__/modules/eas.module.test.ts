@@ -331,7 +331,7 @@ describe("modules/data/eas", () => {
     // EAS stores addresses checksummed and compares filters exactly, so a
     // lowercase address reads zero rows instead of failing.
     const stored = "0xA0Cf798816D4b9b9866b5330EEa46a18382f251e";
-    const lowercase = stored.toLowerCase();
+    const lowercase = stored.toLowerCase() as `0x${string}`;
 
     it.each([
       ["getWorkListPage", () => getWorkListPage(lowercase, { chainId: 11155111 }, reader)],

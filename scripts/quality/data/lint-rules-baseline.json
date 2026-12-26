@@ -127,7 +127,6 @@
       "packages/shared/src/hooks/cookie-jar/useGardenCookieJars.ts": 1,
       "packages/shared/src/hooks/garden/createGardenOperation.ts": 8,
       "packages/shared/src/hooks/garden/gardenRosterCache.ts": 3,
-      "packages/shared/src/hooks/garden/useAutoJoinRootGarden.ts": 3,
       "packages/shared/src/hooks/garden/useGardenDraft.ts": 2,
       "packages/shared/src/hooks/garden/useJoinGarden.ts": 3,
       "packages/shared/src/hooks/hypercerts/useHypercertDraft.ts": 2,

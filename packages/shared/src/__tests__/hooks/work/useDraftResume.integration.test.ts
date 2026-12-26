@@ -43,7 +43,7 @@ import { renderHookWithQueryClient } from "../../test-utils/query-client-render"
 import { uploadConsent } from "../../test-utils/upload-policy";
 
 const ACCOUNT = "0x1111111111111111111111111111111111111111";
-const GARDEN = "0x5eed000000000000000000000000000000000001";
+const GARDEN = "0x5eed000000000000000000000000000000000001" as const;
 const CHAIN = 11155111;
 const PROMISE = {
   commitmentId: "12",

@@ -640,7 +640,6 @@ test("browser proof is selected for the authenticated surface class only", () =>
     "packages/shared/src/modules/wallet/send-flow.ts",
     "packages/shared/src/modules/transactions/passkey-sender.ts",
     "packages/shared/src/modules/job-queue/index.ts",
-    "packages/shared/src/modules/work/passkey-submission.ts",
     "packages/shared/src/modules/work/wallet-submission/submit-work.ts",
     "packages/shared/src/modules/offline-content/index.ts",
     "packages/shared/src/modules/profile-avatar/index.ts",

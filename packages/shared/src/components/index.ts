@@ -9,7 +9,6 @@
  * that are used across both client and admin packages.
  */
 
-export type { SubmissionProgressState, SubmissionStage } from "../hooks/work/useSubmissionProgress";
 export {
   AudioPlayer,
   type AudioPlayerProps,
@@ -170,7 +169,6 @@ export {
   SelectTrigger,
   SelectValue,
 } from "./Form/Select";
-export { SubmissionProgress } from "./Progress/SubmissionProgress";
 export type { SpinnerProps } from "./Spinner";
 export { Spinner } from "./Spinner";
 export type {

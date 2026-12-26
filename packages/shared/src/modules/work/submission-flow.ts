@@ -8,13 +8,6 @@ import { parseActionUID } from "../../utils/action/parsers";
 import { compareAddresses } from "../../utils/blockchain/address";
 import { expandDomainMask, hasDomain } from "../../utils/domain";
 
-const WORK_SUBMISSION_TAB_ORDER = [
-  WorkTab.Intro,
-  WorkTab.Media,
-  WorkTab.Details,
-  WorkTab.Review,
-] as const;
-
 export interface WorkSubmissionProgress {
   tab: WorkTab;
   gardenAddress: string | null;
@@ -257,12 +250,6 @@ export function answerStartStep(input: {
     (input.heldActionUID === null || input.heldActionUID === only)
     ? { kind: "skip", actionUID: only }
     : { kind: "stay" };
-}
-
-export function adjacentWorkSubmissionTab(tab: WorkTab, direction: "next" | "previous") {
-  const index = WORK_SUBMISSION_TAB_ORDER.indexOf(tab);
-  const nextIndex = direction === "next" ? index + 1 : index - 1;
-  return WORK_SUBMISSION_TAB_ORDER[nextIndex] ?? tab;
 }
 
 /** The gardener's picked media, as the work takes it: a video over its limit is refused unread. */

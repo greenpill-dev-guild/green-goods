@@ -57,8 +57,7 @@ async function prove(client: CeremonyClient, challengeId: string, account: Priva
   const signature = await account.signMessage({
     message: buildReportingProofMessage(proof, account.address),
   });
-  // viem's Address widens to string in this workspace; the wire type wants hex.
-  return client.submitProof(challengeId, { account: account.address as `0x${string}`, signature });
+  return client.submitProof(challengeId, { account: account.address, signature });
 }
 
 describe("browser ceremony client against the Agent API", () => {

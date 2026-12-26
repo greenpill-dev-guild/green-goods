@@ -46,6 +46,7 @@ import { createSmartAccountClient } from "permissionless";
 import { toKernelSmartAccount } from "permissionless/accounts";
 import { createPimlicoClient } from "permissionless/clients/pimlico";
 import {
+  type Address,
   BaseError,
   type Chain,
   ExecutionRevertedError,
@@ -130,11 +131,9 @@ function describeError(error: unknown): string {
   return redact(message).slice(0, 160);
 }
 
-// `0x${string}`, not Address: viem's Address is a plain string under this repo's
-// register, and the attestation builders want the literal form.
-function requireAddress(value: string | undefined, flag: string): `0x${string}` {
+function requireAddress(value: string | undefined, flag: string): Address {
   if (!value || !isAddress(value)) usage(`${flag} must be an address`);
-  return value as `0x${string}`;
+  return value;
 }
 
 function requireUid(value: string | undefined, flag: string): bigint {

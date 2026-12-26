@@ -97,5 +97,3 @@ export function useDepositForm({ decimals, balance }: UseDepositFormOptions) {
     resetAmount,
   };
 }
-
-export type UseDepositFormResult = ReturnType<typeof useDepositForm>;

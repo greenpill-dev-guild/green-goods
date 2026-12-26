@@ -138,8 +138,3 @@ export const assessmentsKeys = {
    */
   detail: (configCid: string) => ["greengoods", "assessmentDetail", configCid] as const,
 } as const;
-
-export const platformKeys = {
-  all: ["greengoods", "platform"] as const,
-  stats: (chainId: number) => ["greengoods", "platform", "stats", chainId] as const,
-} as const;

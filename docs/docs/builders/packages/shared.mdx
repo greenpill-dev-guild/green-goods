@@ -92,8 +92,7 @@ rather than only inside this package.
   `src/modules/commitment-pooling/service-access-live-config.ts`. `SERVICE_ISSUER_ROUTES` in
   `src/modules/commitment-pooling/service-issuer-metadata.ts` pins the reward module a request's
   reward binds, and it holds only Green Goods' issuer route, with its confirmed terms and capacity;
-  Tech and Sun has not confirmed its own. The credit hooks in
-  `src/hooks/commitment-pooling/useCredit.ts` have no app consumer.
+  Tech and Sun has not confirmed its own. Shared has no hooks for the credit registry.
 - Prefer event-driven invalidation over polling.
 - New user-facing strings land in all three locale files in the same change, or the i18n gate
   fails.

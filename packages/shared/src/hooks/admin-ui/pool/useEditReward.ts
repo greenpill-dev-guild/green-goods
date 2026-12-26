@@ -32,10 +32,7 @@ import { useTransactionSender } from "../../blockchain/useTransactionSender";
 import { resolveCommitmentPoolingModule } from "../../commitment-pooling/useCommitmentPoolMutations";
 import { useAsyncEffect } from "../../utils/useAsyncEffect";
 
-export type {
-  RewardEditProgress,
-  RewardEditStatus,
-} from "../../../modules/commitment-pooling/reward-edit";
+export type { RewardEditProgress } from "../../../modules/commitment-pooling/reward-edit";
 
 export interface EditRewardController {
   /** How the wallet is asked: once for the group, or once per copy. */

@@ -450,6 +450,3 @@ export function createAuthServices(
 }
 
 export const authServices = createAuthServices();
-export const restoreSessionService = authServices.restoreSession;
-export const registerPasskeyService = authServices.registerPasskey;
-export const authenticatePasskeyService = authServices.authenticatePasskey;

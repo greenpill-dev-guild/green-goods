@@ -1,11 +1,13 @@
-import { encodeFunctionData } from "viem";
+import { decodeFunctionData, encodeFunctionData, getAddress } from "viem";
 import { describe, expect, it } from "vitest";
 import type { EASConfig } from "../../config/blockchain";
 import { EASABI } from "../../utils/blockchain/contracts";
 import { APPROVAL_GAS_HEADROOM_PERCENT } from "../../utils/eas/constants";
 import {
   buildApprovalAttestContractCall,
+  buildApprovalAttestTx,
   buildQueuedAttestationsCall,
+  buildWorkAttestTx,
 } from "../../utils/eas/transaction-builder";
 
 const mockEasConfig: EASConfig = {
@@ -18,6 +20,34 @@ const mockEasConfig: EASConfig = {
 };
 
 describe("utils/eas/transaction-builder", () => {
+  // A smart account sends the encoded bytes itself, so these carry calldata, not a contract call.
+  it.each([
+    { name: "work", build: buildWorkAttestTx, schema: mockEasConfig.WORK.uid },
+    { name: "a decision", build: buildApprovalAttestTx, schema: mockEasConfig.WORK_APPROVAL.uid },
+  ])("encodes $name as one attest to the EAS contract, with no value", ({ build, schema }) => {
+    const garden = "0x00000000000000000000000000000000000000aa" as const;
+    const attestation = `0x${"ab".repeat(32)}` as const;
+    const tx = build(mockEasConfig, garden, attestation);
+
+    expect(tx).toMatchObject({ to: mockEasConfig.EAS.address, value: 0n });
+    expect(decodeFunctionData({ abi: EASABI, data: tx.data })).toEqual({
+      functionName: "attest",
+      args: [
+        {
+          schema,
+          data: {
+            recipient: getAddress(garden),
+            expirationTime: 0n,
+            revocable: false,
+            refUID: `0x${"00".repeat(32)}`,
+            data: attestation,
+            value: 0n,
+          },
+        },
+      ],
+    });
+  });
+
   describe("buildQueuedAttestationsCall", () => {
     const GARDEN_A = "0x00000000000000000000000000000000000000aa" as const;
     const GARDEN_B = "0x00000000000000000000000000000000000000bb" as const;

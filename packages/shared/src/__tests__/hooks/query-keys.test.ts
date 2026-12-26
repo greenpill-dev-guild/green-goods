@@ -72,7 +72,6 @@ describe("queryKeys", () => {
       queryKeys.conviction.all,
       queryKeys.community.all,
       queryKeys.yield.all,
-      queryKeys.platform.all,
       queryKeys.actions.all,
       queryKeys.assessments.all,
       queryKeys.gardeners.all,

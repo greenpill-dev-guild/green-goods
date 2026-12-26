@@ -28,8 +28,6 @@
 import type { Hex } from "viem";
 import type { TransactionSender, TransactionSendOptions } from "./types";
 
-export type SendStage = "wallet" | "confirming" | "still-confirming" | "safe-signers";
-
 /** How long a send waits on the wallet before it says to open the wallet and offers Cancel. */
 export const WALLET_NUDGE_MS = 20_000;
 
