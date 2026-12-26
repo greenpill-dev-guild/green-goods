@@ -24,7 +24,6 @@ export interface RevenueExplorerInputs {
   revnetRevenue: number;
   protocolPrincipal: number;
   principalApy: number;
-  // Expenses
   teamCompensation: number;
   infrastructure: number;
   gasSponsorship: number;
@@ -32,11 +31,9 @@ export interface RevenueExplorerInputs {
   operational: number;
   stewardIncentives: number;
   gardenerIncentives: number;
-  // Treasury & retro
   startingTreasury: number;
   retroObligation: number;
   retroCashPercent: number;
-  // Token
   tokenSupply: number;
   contributorAllocationPercent: number;
   stewardAllocationPercent: number;
@@ -204,11 +201,9 @@ export const REVENUE_PRESETS: Record<RevenuePresetId, RevenuePresetDefinition> =
       operational: 7000,
       stewardIncentives: 10000,
       gardenerIncentives: 10000,
-      // Treasury & retro
       startingTreasury: 50000,
       retroObligation: 80000,
       retroCashPercent: 40,
-      // Token
       tokenSupply: 10000000,
       contributorAllocationPercent: 20,
       stewardAllocationPercent: 15,
@@ -249,11 +244,9 @@ export const REVENUE_PRESETS: Record<RevenuePresetId, RevenuePresetDefinition> =
       operational: 15000,
       stewardIncentives: 15000,
       gardenerIncentives: 15000,
-      // Treasury & retro
       startingTreasury: 200000,
       retroObligation: 80000,
       retroCashPercent: 50,
-      // Token
       tokenSupply: 10000000,
       contributorAllocationPercent: 20,
       stewardAllocationPercent: 15,
@@ -294,11 +287,9 @@ export const REVENUE_PRESETS: Record<RevenuePresetId, RevenuePresetDefinition> =
       operational: 30000,
       stewardIncentives: 30000,
       gardenerIncentives: 30000,
-      // Treasury & retro
       startingTreasury: 500000,
       retroObligation: 80000,
       retroCashPercent: 30,
-      // Token
       tokenSupply: 10000000,
       contributorAllocationPercent: 15,
       stewardAllocationPercent: 15,
@@ -940,8 +931,6 @@ function toParamValue(value: number): string {
   return value.toFixed(4).replace(/\.?0+$/, "");
 }
 
-// ── Revenue projection over time ──
-
 export interface ProjectionConfig {
   annualGrowthRate: number;
   years: number;
@@ -1001,8 +990,6 @@ export function projectRevenue(
   }
   return results;
 }
-
-// ── Monte Carlo confidence bands ──
 
 export interface MonteCarloConfig {
   annualGrowthRate: number;
