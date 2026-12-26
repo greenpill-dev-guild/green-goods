@@ -400,7 +400,9 @@ export function showWorkSubmissionFailure(
   if (error instanceof WorkTransactionReverted) {
     displayMessage = intl.formatMessage({ id: "app.work.confirmationFailed" });
   } else if (known) {
-    displayMessage = message;
+    displayMessage = parsed.messageKey
+      ? intl.formatMessage({ id: parsed.messageKey, defaultMessage: message }, parsed.messageValues)
+      : message;
   } else if (phase === "upload") {
     displayMessage = "Media upload failed. Please check your connection and try again.";
   } else if (authMode === "wallet") {
@@ -415,7 +417,9 @@ export function showWorkSubmissionFailure(
   } else {
     // A send that failed for an unknown reason has the one name every surface gives it.
     const displayTitle = known
-      ? title
+      ? parsed.titleKey
+        ? intl.formatMessage({ id: parsed.titleKey, defaultMessage: title })
+        : title
       : intl.formatMessage({ id: "app.toast.queue.jobFailed.title" });
     const description = known
       ? parsed.action || undefined

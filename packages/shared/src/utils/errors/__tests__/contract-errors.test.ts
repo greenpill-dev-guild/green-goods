@@ -2,7 +2,16 @@
  * Contract Error Parsing Tests
  */
 
-import { encodeErrorResult } from "viem";
+import {
+  encodeErrorResult,
+  HttpRequestError,
+  InternalRpcError,
+  InvalidParamsRpcError,
+  LimitExceededRpcError,
+  RpcRequestError,
+  TimeoutError,
+} from "viem";
+import { sendActEnding } from "../../../modules/app/sendActAnalytics";
 import {
   ReceiptWaitLimitError,
   TransactionConfirmationPendingError,
@@ -254,6 +263,55 @@ describe("parseContractError", () => {
         messageKey: "app.sendStage.safeSigners.detail",
         isKnown: true,
       });
+    });
+
+    it.each([
+      "sponsorshipPolicy is not for this chain",
+      "sponsorshipPolicy sender not allowed",
+    ])("says the gas sponsor refused, not that the person should try again (%s)", (message) => {
+      // The two refusals Pimlico gave beta's G$ sends in December 2026, as viem raises them.
+      const refusal = new InvalidParamsRpcError(
+        new RpcRequestError({
+          body: { jsonrpc: "2.0", id: 1, method: "pm_getPaymasterStubData", params: [] },
+          error: { code: -32602, message },
+          url: "https://paymaster.example/rpc",
+        })
+      );
+      expect(parseContractError(refusal)).toMatchObject({
+        name: "NetworkFeeNotCovered",
+        titleKey: "app.txFeedback.feeNotCovered.title",
+        messageKey: "app.txFeedback.feeNotCovered.message",
+        isKnown: true,
+        suggestedAction: "contact-support",
+      });
+      expect(sendActEnding(refusal)).toEqual({
+        outcome: "failed",
+        parsedErrorFamily: "NetworkFeeNotCovered",
+      });
+    });
+
+    it("never calls a gas sponsor that was busy, broken or silent a refusal", () => {
+      const body = { jsonrpc: "2.0", id: 1, method: "pm_getPaymasterData", params: [] };
+      const url = "https://paymaster.example/rpc";
+      const answered = (code: number) =>
+        new RpcRequestError({ body, error: { code, message: "busy" }, url });
+      const unanswered = [
+        new LimitExceededRpcError(answered(-32005)),
+        new InternalRpcError(answered(-32603)),
+        new TimeoutError({ body, url }),
+        new HttpRequestError({ body, url, status: 429 }),
+        new HttpRequestError({ body, url, status: 503 }),
+        new HttpRequestError({ body, url, details: "Failed to fetch" }),
+      ];
+      // The job queue keeps only the message, so the text alone must read the same way.
+      for (const error of unanswered) {
+        expect(parseContractError(error).name, error.name).not.toBe("NetworkFeeNotCovered");
+        expect(parseContractError(error.message).name, error.name).not.toBe("NetworkFeeNotCovered");
+      }
+      expect(parseContractError(answered(429)).name).not.toBe("NetworkFeeNotCovered");
+      const refused = new HttpRequestError({ body, url, status: 401 });
+      expect(parseContractError(refused).name).toBe("NetworkFeeNotCovered");
+      expect(parseContractError(refused.message).name).toBe("NetworkFeeNotCovered");
     });
 
     it("reads a sent transaction still confirming as such, never as failed or a timeout", () => {
