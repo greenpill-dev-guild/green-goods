@@ -30,7 +30,7 @@ const EXCHANGE_ABI = parseAbi([
 ]);
 
 const request =
-  vi.fn<(call: { method: string; params: [{ to: Address; data: Hex }] }) => unknown>();
+  vi.fn<(call: { method: string; params: [{ to: Address; data: Hex }] }) => Promise<Hex>>();
 const publicClient = createPublicClient({ transport: custom({ request }, { retryCount: 0 }) });
 
 /** The module as a fresh visit loads it: its order nonce counter has not started. */
