@@ -28,6 +28,45 @@ const mockReadiness = vi.hoisted(() => ({
   },
 }));
 
+// Mock the marketplace SDK
+vi.mock("@hypercerts-org/marketplace-sdk", () => ({
+  addressesByNetwork: {
+    11155111: {
+      EXCHANGE_V2: "0x1111111111111111111111111111111111111111",
+      TRANSFER_MANAGER_V2: "0x2222222222222222222222222222222222222222",
+      ORDER_VALIDATOR_V2: "0x3333333333333333333333333333333333333333",
+      MINTER: "0x4444444444444444444444444444444444444444",
+    },
+  },
+  ChainId: {
+    SEPOLIA: 11155111,
+    OPTIMISM: 10,
+    CELO: 42220,
+    ARBITRUM: 42161,
+    BASE_SEPOLIA: 84532,
+    ARBITRUM_SEPOLIA: 421614,
+    HARDHAT: 31337,
+  },
+  CollectionType: { ERC721: 0, ERC1155: 1, HYPERCERT: 2 },
+  QuoteType: { Bid: 0, Ask: 1 },
+  StrategyType: {
+    standard: 0,
+    hypercertFractionOffer: 1,
+    hypercertFractionOfferWithAllowlist: 2,
+  },
+}));
+
+// Mock the client module
+vi.mock("../../../modules/marketplace/client", () => ({
+  getMarketplaceAddresses: vi.fn().mockReturnValue({
+    EXCHANGE_V2: "0x1111111111111111111111111111111111111111",
+    TRANSFER_MANAGER_V2: "0x2222222222222222222222222222222222222222",
+    ORDER_VALIDATOR_V2: "0x3333333333333333333333333333333333333333",
+    MINTER: "0x4444444444444444444444444444444444444444",
+  }),
+  isMarketplaceSupported: vi.fn().mockReturnValue(true),
+}));
+
 vi.mock("../../../utils/blockchain/contracts", () => ({
   assertMarketplaceReady: vi.fn(() => {
     if (!mockReadiness.available) {

@@ -198,6 +198,14 @@ describe("useGardenTabs", () => {
       expect(result.current.scrollPositions[GardenTab.Insights]).toBe(0);
       expect(result.current.scrollPositions[GardenTab.Gardeners]).toBe(0);
     });
+
+    it("provides refs for all three tabs", () => {
+      const { result } = renderHook(() => useGardenTabs());
+
+      expect(result.current.tabRefs[GardenTab.Work]).toBeDefined();
+      expect(result.current.tabRefs[GardenTab.Insights]).toBeDefined();
+      expect(result.current.tabRefs[GardenTab.Gardeners]).toBeDefined();
+    });
   });
 
   describe("tab switching", () => {
@@ -269,6 +277,13 @@ describe("useGardenTabs", () => {
       expect(result.current.scrollPositions[GardenTab.Work]).toBe(100);
       expect(result.current.scrollPositions[GardenTab.Insights]).toBe(200);
       expect(result.current.scrollPositions[GardenTab.Gardeners]).toBe(0);
+    });
+  });
+
+  describe("API surface", () => {
+    it("restoreScrollPosition is a function", () => {
+      const { result } = renderHook(() => useGardenTabs());
+      expect(typeof result.current.restoreScrollPosition).toBe("function");
     });
   });
 

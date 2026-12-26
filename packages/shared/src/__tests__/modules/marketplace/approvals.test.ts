@@ -51,6 +51,24 @@ vi.mock("../../../utils/blockchain/contracts", () => ({
   }),
 }));
 
+// Mock marketplace SDK
+vi.mock("@hypercerts-org/marketplace-sdk", () => ({
+  addressesByNetwork: {
+    11155111: {
+      EXCHANGE_V2: "0x1111111111111111111111111111111111111111",
+      TRANSFER_MANAGER_V2: "0x2222222222222222222222222222222222222222",
+      ORDER_VALIDATOR_V2: "0x3333333333333333333333333333333333333333",
+      MINTER: "0x4444444444444444444444444444444444444444",
+    },
+  },
+  ChainId: {
+    SEPOLIA: 11155111,
+    OPTIMISM: 10,
+    CELO: 42220,
+    ARBITRUM: 42161,
+  },
+}));
+
 describe("marketplace/approvals", () => {
   beforeEach(() => {
     mockReadContract.mockReset();
