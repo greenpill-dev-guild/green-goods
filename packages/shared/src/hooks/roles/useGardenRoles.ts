@@ -6,7 +6,12 @@
  */
 
 import { useQuery } from "@tanstack/react-query";
-import type { Address } from "viem";
+import {
+  type Address,
+  BaseError,
+  ContractFunctionRevertedError,
+  ContractFunctionZeroDataError,
+} from "viem";
 import { DEFAULT_CHAIN_ID } from "../../config/default-chain";
 import { isZeroAddress } from "../../utils/blockchain/address";
 import { readGardenRole } from "../../utils/blockchain/garden-role-reads";
@@ -20,29 +25,54 @@ export interface UseGardenRolesResult {
   error?: Error | null;
 }
 
+/** Some role checks got no answer. `roles` holds the ones that did. */
+class GardenRolesReadError extends Error {
+  constructor(
+    readonly roles: GardenRole[],
+    cause: unknown
+  ) {
+    super("Some garden roles could not be read", { cause });
+    this.name = "GardenRolesReadError";
+  }
+}
+
+/** The garden's contract refused the check or has none, which is an answer: not that role. */
+function isContractAnswer(error: unknown): boolean {
+  return (
+    error instanceof BaseError &&
+    error.walk(
+      (cause) =>
+        cause instanceof ContractFunctionRevertedError ||
+        cause instanceof ContractFunctionZeroDataError
+    ) !== null
+  );
+}
+
 async function fetchGardenRoles(
   gardenAddress: Address,
   userAddress: Address,
   chainId: number
 ): Promise<GardenRole[]> {
   const roles = Object.keys(GARDEN_ROLE_FUNCTIONS) as GardenRole[];
-
-  const results = await Promise.all(
-    roles.map(async (role) => {
-      try {
-        const hasRole = await readGardenRole(gardenAddress, userAddress, role, chainId);
-        return { role, hasRole };
-      } catch {
-        return { role, hasRole: false };
-      }
-    })
+  const results = await Promise.allSettled(
+    roles.map((role) => readGardenRole(gardenAddress, userAddress, role, chainId))
   );
 
-  return results.filter((entry) => entry.hasRole).map((entry) => entry.role);
+  const held = roles.filter((_, index) => {
+    const result = results[index];
+    return result.status === "fulfilled" && result.value;
+  });
+  const unanswered = results.find(
+    (result): result is PromiseRejectedResult =>
+      result.status === "rejected" && !isContractAnswer(result.reason)
+  );
+  if (unanswered) throw new GardenRolesReadError(held, unanswered.reason);
+  return held;
 }
 
 /**
- * Hook for checking all roles a user has in a specific garden.
+ * Hook for checking all roles a user has in a specific garden. When a check gets no answer,
+ * `error` is set and `roles` still lists the ones that were read.
  */
 export function useGardenRoles(
   gardenAddress?: Address | null,
@@ -60,7 +90,7 @@ export function useGardenRoles(
   });
 
   return {
-    roles: query.data ?? [],
+    roles: query.error instanceof GardenRolesReadError ? query.error.roles : (query.data ?? []),
     isLoading: query.isLoading,
     error: query.error,
   };

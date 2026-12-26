@@ -5,6 +5,7 @@
 
 import type { QueryClient } from "@tanstack/react-query";
 import { waitFor } from "@testing-library/react";
+import { ContractFunctionExecutionError, ContractFunctionZeroDataError } from "viem";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createTestQueryClient } from "../../test-utils/query-client";
 import { renderHookWithQueryClient } from "../../test-utils/query-client-render";
@@ -90,6 +91,47 @@ describe("useGardenRoles", () => {
     });
 
     expect(result.current.roles).toEqual([]);
+  });
+
+  it("keeps the roles it read and reports an error when another check gets no answer", async () => {
+    mockReadContract.mockImplementation(async (_config: unknown, args: unknown) => {
+      const { functionName } = args as { functionName: string };
+      if (functionName === "isFunder") throw new Error("RPC timeout");
+      return functionName === "isOperator";
+    });
+
+    const { result } = renderHookWithQueryClient(() => useGardenRoles(MOCK_GARDEN, MOCK_USER), {
+      queryClient,
+    });
+
+    await waitFor(() => {
+      expect(result.current.error).toBeTruthy();
+    });
+
+    expect(result.current.roles).toEqual(["steward"]);
+  });
+
+  it("takes a contract without the check as not holding that role", async () => {
+    mockReadContract.mockImplementation(async (_config: unknown, args: unknown) => {
+      const { functionName } = args as { functionName: string };
+      if (functionName === "isCommunity") {
+        throw new ContractFunctionExecutionError(
+          new ContractFunctionZeroDataError({ functionName }),
+          { abi: [], functionName }
+        );
+      }
+      return functionName === "isOperator";
+    });
+
+    const { result } = renderHookWithQueryClient(() => useGardenRoles(MOCK_GARDEN, MOCK_USER), {
+      queryClient,
+    });
+
+    await waitFor(() => {
+      expect(result.current.roles).toEqual(["steward"]);
+    });
+
+    expect(result.current.error).toBeNull();
   });
 
   it("returns empty roles when disabled", () => {
