@@ -42,7 +42,7 @@ export { DEV_MOCK_AUTH_ADDRESSES };
  * Freeze wall-clock time inside the Storybook preview iframe so fixture
  * timestamps align with components that still call `Date.now()` or
  * `new Date()` (e.g. `ActiveListingsTable` activity checks,
- * `formatRelativeTime`). Applied once at module load — the preview
+ * `getRelativeTimeParts`). Applied once at module load — the preview
  * iframe is an isolated realm, so this does NOT leak to the Storybook
  * manager UI or anything outside Storybook.
  *

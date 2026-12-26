@@ -55,31 +55,6 @@ function createValidGreenGoodsExtension() {
   };
 }
 
-function createValidHypercertMetadata() {
-  // Note: The zod schema expects contributors and rights as ScopeDefinition,
-  // but the SDK expects them as string arrays. This function creates data
-  // that passes the Zod schema.
-  return {
-    name: "Test Hypercert",
-    description: "Description of the hypercert",
-    image: "ipfs://QmTest123",
-    external_url: "https://example.com",
-    hypercert: {
-      work_scope: createValidScopeDefinition(),
-      impact_scope: { name: "Impact scope", value: ["all"] },
-      work_timeframe: createValidTimeframeDefinition(),
-      impact_timeframe: {
-        name: "Impact timeframe",
-        value: [1704067200, 0] as [number, number],
-        display_value: "Jan 1, 2024 - Indefinite",
-      },
-      contributors: { name: "Contributors", value: ["0x1234..."] },
-      rights: { name: "Rights", value: ["Public Display"] },
-    },
-    hidden_properties: createValidGreenGoodsExtension(),
-  };
-}
-
 // SDK-compatible metadata (for validateMetadata tests)
 // The SDK expects contributors and rights as scope definitions (objects), not arrays
 function createSDKCompatibleMetadata() {

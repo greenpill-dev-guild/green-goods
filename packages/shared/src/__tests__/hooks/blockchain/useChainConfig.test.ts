@@ -14,13 +14,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("../../../config/blockchain", () => ({
   DEFAULT_CHAIN_ID: 11155111,
-  getEASConfig: vi.fn().mockReturnValue({
-    ASSESSMENT: { uid: "0xassessment", schema: "uint256 actionUID" },
-    WORK: { uid: "0xwork", schema: "uint256 actionUID,string title" },
-    WORK_APPROVAL: { uid: "0xapproval", schema: "uint256 actionUID,bytes32 workUID" },
-    EAS: { address: "0xEAS" },
-    SCHEMA_REGISTRY: { address: "0xSchemaRegistry" },
-  }),
   getNetworkConfig: vi.fn().mockReturnValue({
     chainId: 11155111,
     name: "Sepolia",
@@ -38,7 +31,7 @@ vi.mock("../../../config/default-chain", () => ({
   DEFAULT_CHAIN_ID: 11155111,
 }));
 
-import { getEASConfig, getNetworkConfig } from "../../../config/blockchain";
+import { getNetworkConfig } from "../../../config/blockchain";
 import {
   getCurrentChain,
   getNetworkConfigForChain,

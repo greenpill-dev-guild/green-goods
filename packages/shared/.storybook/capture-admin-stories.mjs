@@ -25,11 +25,8 @@ const TITLE_BUCKETS = [
   { bucket: "pooling", pattern: /^Admin\/Pool\// },
   { bucket: "pooling", pattern: /^Admin\/(Review\/ReviewConfirmQueue|Community\/CommunityPools)$/ },
   { bucket: "primitives", pattern: /^Admin\/Primitives\// },
-  { bucket: "shell", pattern: /^Admin\/Shell\/CanvasLayout$/ },
-  {
-    bucket: "shell",
-    pattern: /^Shared\/Canvas\/(AppBar|NavigationBar|MainSheet|LeftSheet|RightSheet|BottomSheet|FabContext)$/,
-  },
+  { bucket: "shell", pattern: /^Admin\/Shell\/(CanvasLayout|AppBar|NavigationBar|MainSheet)$/ },
+  { bucket: "shell", pattern: /^Shared\/Canvas\/FabContext$/ },
   { bucket: "tokens", pattern: /^Shared\/Tokens\// },
 ];
 
