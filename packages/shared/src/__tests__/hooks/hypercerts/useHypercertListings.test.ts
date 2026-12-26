@@ -112,6 +112,24 @@ describe("useHypercertListings", () => {
     expect(result.current.listings).toEqual([]);
   });
 
+  it("drops the last answer when a refresh fails, so a cancelled order is not shown as active", async () => {
+    mockGetRegisteredOrders.mockResolvedValueOnce([{ orderId: 1, active: true }]);
+    const { result } = renderHookWithQueryClient(() => useHypercertListings(TEST_GARDEN), {
+      queryClient,
+    });
+    await waitFor(() => {
+      expect(result.current.listings).toHaveLength(1);
+    });
+
+    mockGetRegisteredOrders.mockRejectedValue(new Error("RPC error"));
+    result.current.refetch();
+
+    await waitFor(() => {
+      expect(result.current.error).toBeInstanceOf(Error);
+    });
+    expect(result.current.listings).toEqual([]);
+  });
+
   it("provides a refetch function", async () => {
     mockGetRegisteredOrders.mockResolvedValue([]);
 

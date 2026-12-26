@@ -34,7 +34,8 @@ export function useHypercertListings(gardenAddress?: Address): UseHypercertListi
   });
 
   return {
-    listings: data ?? [],
+    // A failed refresh keeps the last answer cached; an order cancelled since would read as active.
+    listings: error ? [] : (data ?? []),
     isLoading,
     error: error,
     refetch,
