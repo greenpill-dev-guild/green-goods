@@ -1,3 +1,6 @@
+import { existsSync, readFileSync, statSync } from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import type { CaptureResult } from "posthog-js";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -34,6 +37,197 @@ vi.mock("posthog-js", () => ({ posthog: posthogMock }));
 
 const makeEvent = (properties: Record<string, unknown>, event = "$exception"): CaptureResult =>
   ({ event, properties }) as unknown as CaptureResult;
+
+const sharedSrcDir = fileURLToPath(new URL("../../", import.meta.url));
+const IMPORT_FROM = /^\s*import\s+(?!["'])([^;]*?)\s+from\s+["']([^"']+)["']/gm;
+const SIDE_EFFECT_IMPORT = /^\s*import\s+["']([^"']+)["']/gm;
+const EXPORT_FROM =
+  /^\s*export\s+(type\s+)?(\*(?:\s+as\s+[\w$]+)?|\{[^;]*?\})\s*from\s+["']([^"']+)["']/gm;
+const DYNAMIC_IMPORT = /\bimport\s*\(\s*["']([^"']+)["']\s*\)/g;
+const REGEX_KEYWORD_BEFORE = /\b(?:return|case|throw|in|of|typeof|void|delete|yield|await)\s*$/;
+
+function blankNonCode(source: string): string {
+  let out = "";
+  let i = 0;
+  let last = "";
+  while (i < source.length) {
+    const ch = source[i];
+    const next = source[i + 1];
+    if (ch === "/" && next === "/") {
+      while (i < source.length && source[i] !== "\n") {
+        out += " ";
+        i += 1;
+      }
+      continue;
+    }
+    if (ch === "/" && next === "*") {
+      const end = source.indexOf("*/", i + 2);
+      const stop = end === -1 ? source.length : end + 2;
+      out += source.slice(i, stop).replace(/[^\n]/g, " ");
+      i = stop;
+      continue;
+    }
+    if (ch === '"' || ch === "'") {
+      const keep = /(?:\bfrom|\bimport)\s*\(?\s*$/.test(out.slice(-40));
+      let end = i + 1;
+      while (end < source.length && source[end] !== ch && source[end] !== "\n") {
+        end += source[end] === "\\" ? 2 : 1;
+      }
+      const body = source.slice(i + 1, end);
+      out += ch + (keep ? body : body.replace(/[^\n]/g, " ")) + ch;
+      i = end + 1;
+      last = ch;
+      continue;
+    }
+    if (ch === "`") {
+      out += "`";
+      i += 1;
+      let depth = 0;
+      while (i < source.length) {
+        const cur = source[i];
+        if (depth === 0 && cur === "`") break;
+        if (depth === 0 && cur === "\\") {
+          out += "  ";
+          i += 2;
+          continue;
+        }
+        if (depth === 0 && cur === "$" && source[i + 1] === "{") {
+          out += "${";
+          i += 2;
+          depth = 1;
+          continue;
+        }
+        if (depth > 0) {
+          if (cur === "{") depth += 1;
+          else if (cur === "}") depth -= 1;
+          out += cur;
+        } else {
+          out += cur === "\n" ? "\n" : " ";
+        }
+        i += 1;
+      }
+      out += "`";
+      i += 1;
+      last = "`";
+      continue;
+    }
+    if (
+      ch === "/" &&
+      (last === "" ||
+        "(,=:[!&|?{};+-*%<>~^".includes(last) ||
+        REGEX_KEYWORD_BEFORE.test(out.slice(-20)))
+    ) {
+      let end = i + 1;
+      let inClass = false;
+      while (end < source.length && source[end] !== "\n") {
+        if (source[end] === "\\") {
+          end += 2;
+          continue;
+        }
+        if (source[end] === "[") inClass = true;
+        else if (source[end] === "]") inClass = false;
+        else if (source[end] === "/" && !inClass) break;
+        end += 1;
+      }
+      out += `/${" ".repeat(Math.max(0, end - i - 1))}/`;
+      i = end + 1;
+      last = "/";
+      continue;
+    }
+    out += ch;
+    if (!/\s/.test(ch)) last = ch;
+    i += 1;
+  }
+  return out;
+}
+
+function isTypeOnlyList(clause: string): boolean {
+  const inner = clause.slice(1, -1).trim();
+  if (!inner) return true;
+  return inner
+    .split(",")
+    .map((item) => item.trim())
+    .filter(Boolean)
+    .every((item) => /^type\s+(?!as\b)/.test(item));
+}
+
+function runtimeImportSpecifiers(source: string): string[] {
+  const code = blankNonCode(source);
+  const specifiers: string[] = [];
+  for (const match of code.matchAll(IMPORT_FROM)) {
+    const clause = match[1]?.trim();
+    const specifier = match[2];
+    if (!clause || !specifier) continue;
+    if (/^type(?:\s+|\{)/.test(clause)) continue;
+    if (clause.startsWith("{") && clause.endsWith("}") && isTypeOnlyList(clause)) continue;
+    specifiers.push(specifier);
+  }
+  for (const match of code.matchAll(SIDE_EFFECT_IMPORT)) {
+    if (match[1]) specifiers.push(match[1]);
+  }
+  for (const match of code.matchAll(EXPORT_FROM)) {
+    if (match[1]) continue;
+    const body = match[2]?.trim();
+    const specifier = match[3];
+    if (!body || !specifier) continue;
+    if (body.startsWith("{") && body.endsWith("}") && isTypeOnlyList(body)) continue;
+    specifiers.push(specifier);
+  }
+  for (const match of code.matchAll(DYNAMIC_IMPORT)) {
+    if (match[1]) specifiers.push(match[1]);
+  }
+  return specifiers;
+}
+
+function resolveLocalModule(fromFile: string, specifier: string): string | null {
+  let base: string;
+  if (specifier.startsWith(".")) {
+    base = path.resolve(path.dirname(fromFile), specifier);
+  } else if (specifier.startsWith("@/")) {
+    base = path.resolve(sharedSrcDir, specifier.slice(2));
+  } else if (specifier.startsWith("@shared/")) {
+    base = path.resolve(sharedSrcDir, specifier.slice("@shared/".length));
+  } else {
+    return null;
+  }
+  for (const candidate of [
+    base,
+    `${base}.ts`,
+    `${base}.tsx`,
+    path.join(base, "index.ts"),
+    path.join(base, "index.tsx"),
+  ]) {
+    if (existsSync(candidate) && statSync(candidate).isFile()) return candidate;
+  }
+  return null;
+}
+
+function collectRuntimeImportGraph(entryFile: string): {
+  visited: string[];
+  externalSpecifiers: Array<{ from: string; specifier: string }>;
+} {
+  const visited = new Set<string>();
+  const externalSpecifiers: Array<{ from: string; specifier: string }> = [];
+  const queue = [entryFile];
+  while (queue.length > 0) {
+    const file = queue.shift();
+    if (!file || visited.has(file)) continue;
+    visited.add(file);
+    const source = readFileSync(file, "utf8");
+    for (const specifier of runtimeImportSpecifiers(source)) {
+      const localTarget = resolveLocalModule(file, specifier);
+      if (localTarget) {
+        if (!visited.has(localTarget)) queue.push(localTarget);
+      } else if (!specifier.startsWith(".")) {
+        externalSpecifiers.push({
+          from: path.relative(sharedSrcDir, file).split(path.sep).join("/"),
+          specifier,
+        });
+      }
+    }
+  }
+  return { visited: [...visited], externalSpecifiers };
+}
 
 describe("dropExtensionExceptions", () => {
   it("drops the verified frameless extension tab error", () => {
@@ -592,6 +786,21 @@ describe("initializePostHog", () => {
       expect.objectContaining({ garden_address: "0x1" }),
       { timestamp: expect.any(Date), uuid: expect.any(String), skip_client_rate_limiting: true }
     );
+  });
+
+  it("does not import viem from posthog-browser or its runtime dependencies", () => {
+    const entryFile = fileURLToPath(
+      new URL("../../modules/app/posthog-browser.ts", import.meta.url)
+    );
+    const { visited, externalSpecifiers } = collectRuntimeImportGraph(entryFile);
+    const viemImports = externalSpecifiers.filter(
+      ({ specifier }) => specifier === "viem" || specifier.startsWith("viem/")
+    );
+
+    expect(visited).toContain(
+      fileURLToPath(new URL("../../public-contracts/ens-registration-flag.ts", import.meta.url))
+    );
+    expect(viemImports).toEqual([]);
   });
 });
 
