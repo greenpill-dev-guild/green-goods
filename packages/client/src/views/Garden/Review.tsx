@@ -85,7 +85,6 @@ export const WorkReview: React.FC<WorkReviewProps> = ({
       defaultMessage: "Check if the information is correct",
     });
 
-  // Build details from action inputs dynamically
   const dynamicDetails = (action.inputs || [])
     .map((input) => {
       const raw = values?.[input.key];
@@ -240,7 +239,7 @@ export const WorkReview: React.FC<WorkReviewProps> = ({
             })}
           </p>
           {videoUrls.map((url, index) => (
-            /* eslint-disable-next-line jsx-a11y/media-has-caption -- user-generated content */
+            /* No captions: the video is user-generated. */
             <video
               key={getWorkMediaId(videoFiles[index])}
               src={url || undefined}

@@ -15,7 +15,7 @@ interface LoopStep {
 }
 
 /**
- * The visitor's plan (Afo, 2026-10-13): the first three stages of the `/impact`
+ * The visitor's plan: the first three stages of the `/impact`
  * cycle in its names and words, each led by the action it asks for, then funding.
  * `/impact` keeps Learnings as its fourth stage; here the loop line closes it.
  */

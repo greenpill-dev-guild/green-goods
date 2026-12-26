@@ -30,8 +30,8 @@ export interface PublicProofMarker {
  * `strip` is the § 01 proof-marker strip on the canvas: four across, the
  * page's largest numerals. `panel` uses the same markers at the smaller
  * record scale, used where the figures read as a record beside prose rather
- * than as a dashboard (§ 02 composes them directly on the linen since the
- * 2026-08-25 panel supersession — the name keeps the scale, not a surface).
+ * than as a dashboard (§ 02 composes them directly on the linen: the name
+ * stands for the scale, not a surface).
  */
 const LAYOUT_CLASS = {
   strip: {

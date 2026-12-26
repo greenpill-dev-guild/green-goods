@@ -50,7 +50,6 @@ export const CookieJarTab: React.FC<{
   const { data: gardens = [] } = useGardens();
   const [showOtherGardens, setShowOtherGardens] = useState(false);
 
-  // Group jars by garden
   const groupedJars = useMemo(() => {
     const groups = new Map<
       string,

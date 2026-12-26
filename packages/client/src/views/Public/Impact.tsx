@@ -137,7 +137,7 @@ export default function ImpactPage() {
 
   // Combine derived stats into one useMemo so the upstream `records` array
   // doesn't trigger redundant recomputation across separate hooks (Rule 9 in
-  // CLAUDE.md — never chain useMemos on the same source).
+  // .claude/rules/react-patterns.md: never chain useMemos on the same source).
   const { counted, filteredRecords, pageRecords, totalPages } = useMemo(() => {
     const records = slice?.records ?? [];
     const domainEntry = DOMAIN_FILTERS.find((d) => d.id === domainFilter);

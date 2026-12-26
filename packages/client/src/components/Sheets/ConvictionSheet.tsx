@@ -259,7 +259,6 @@ export function ConvictionSheet({
     );
   };
 
-  // Map allocations by hypercert ID for quick lookup
   const allocationMap = useMemo(() => {
     const map = new Map<string, bigint>();
     for (const a of power.allocations) {

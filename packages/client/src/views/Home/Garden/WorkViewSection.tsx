@@ -402,7 +402,6 @@ export const WorkViewSection: React.FC<WorkViewSectionProps> = ({
 
   const isDetailsLoading = metadataStatus === "loading" || metadataStatus === "idle";
 
-  // Extract audio note CIDs from v2 metadata
   const audioNoteCids = useMemo(() => {
     const resolved = resolveMetadata(workMetadata);
     if (
