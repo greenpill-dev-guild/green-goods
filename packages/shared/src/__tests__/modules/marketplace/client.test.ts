@@ -8,7 +8,6 @@
  */
 
 import {
-  type Address,
   createPublicClient,
   custom,
   decodeFunctionData,
@@ -17,6 +16,7 @@ import {
   parseAbi,
 } from "viem";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { Address } from "../../../types/domain";
 
 const ARBITRUM = 42161;
 const CELO = 42220;
