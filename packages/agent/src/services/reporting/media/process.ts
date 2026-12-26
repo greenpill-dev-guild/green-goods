@@ -9,7 +9,8 @@ import type { ReportingCore } from "../runtime";
 import type { InboundMediaFetcher, InboundMediaReference } from "../transport";
 import type { JobOutcome } from "../worker";
 import type { AudioTools } from "./audio";
-import { applyProcessedAsset, giveUpOnAsset, type Limitation, safeDraft } from "./commit";
+import { applyProcessedAsset, giveUpOnAsset, type Limitation } from "./commit";
+import { loadReadableDraft } from "../drafts";
 import { type DetectedType, detectType } from "./detect";
 import type { DocumentTools } from "./documents";
 import { extractFromMedia, type MediaExtraction, type MediaSource } from "./extract";
@@ -347,7 +348,7 @@ async function processOpenAsset(deps: MediaDeps, job: ClaimedJob): Promise<JobOu
   const modelOn = Boolean(deps.openai) && modelProcessingOn(core);
   let extraction: MediaExtraction | null = null;
   if (!limitation && source && modelOn && deps.openai) {
-    const draft = safeDraft(core, asset.draft_id);
+    const draft = loadReadableDraft(core, asset.draft_id);
     const inputs = draft?.snapshot?.definition.inputs ?? [];
     try {
       extraction = await extractFromMedia(

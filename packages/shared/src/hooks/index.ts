@@ -209,7 +209,6 @@ export { useCookieJarWithdraw } from "./cookie-jar/useCookieJarWithdraw";
 // COOKIE JAR
 // ============================================================================
 export { useGardenCookieJars } from "./cookie-jar/useGardenCookieJars";
-export { useUserCookieJars } from "./cookie-jar/useUserCookieJars";
 // ============================================================================
 // ENS (Subdomain registration via CCIP)
 // ============================================================================

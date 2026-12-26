@@ -10,6 +10,7 @@
  * @module modules/commitment-pooling/voucher-reserve-live
  */
 
+import { compareAddresses } from "../../utils/blockchain/address";
 import { encodeFunctionData, erc20Abi, type Hex } from "viem";
 import type { Address } from "../../types/domain";
 import { logger } from "../app/logger";
@@ -33,8 +34,6 @@ import {
   readPromisedRewards,
   waitingRewardFor,
 } from "./voucher-reserve-promised";
-
-const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 
 /** Where the reserve read reaches beyond the voucher route's own reads; tests replace each. */
 export interface VoucherReserveSources {
@@ -99,7 +98,8 @@ function issuerFor(
   for (const route of routes) {
     const issuer = route.assets.find(
       (candidate) =>
-        same(candidate.token.address, asset.token) && same(candidate.ownerReserve, asset.issuer)
+        compareAddresses(candidate.token.address, asset.token) &&
+        compareAddresses(candidate.ownerReserve, asset.issuer)
     );
     if (issuer) return { route, asset: issuer };
   }
@@ -116,7 +116,9 @@ export async function readLiveVoucherReserve(
   },
   deps: VoucherReserveSources & { reader?: GraphQLReader } = {}
 ): Promise<VoucherIssuerReserve | null> {
-  const asset = input.route.assets.find((a) => a.garden && same(a.garden, input.garden));
+  const asset = input.route.assets.find(
+    (a) => a.garden && compareAddresses(a.garden, input.garden)
+  );
   if (!asset) return null;
   const issuerRoute = issuerFor(deps.issuerRoutes ?? SERVICE_ISSUER_ROUTES, asset);
   if (!issuerRoute) {
@@ -214,7 +216,7 @@ export function prepareVoucherAllowanceTransaction(
   token: Address
 ): { to: Address; value: "0"; data: Hex } {
   if (
-    !same(reserve.issuer.safe, expected.issuer.safe) ||
+    !compareAddresses(reserve.issuer.safe, expected.issuer.safe) ||
     reserve.issuer.chainId !== expected.issuer.chainId
   )
     throw new VoucherAllowanceRefused("reserve-changed");
@@ -238,7 +240,7 @@ export function voucherReserveTargets(
   garden: Address,
   issuerRoutes: readonly ServiceIssuerRoute[] = SERVICE_ISSUER_ROUTES
 ): { adapter: Address; token: Address } | null {
-  const asset = route.assets.find((a) => a.garden && same(a.garden, garden));
+  const asset = route.assets.find((a) => a.garden && compareAddresses(a.garden, garden));
   const issuer = asset ? issuerFor(issuerRoutes, asset) : null;
   return issuer
     ? { adapter: issuer.route.adapter.address, token: issuer.asset.token.address }

@@ -613,7 +613,6 @@ export {
   useUpdateGardenName,
   useUrlFilters,
   useUser,
-  useUserCookieJars,
   useVaultDeposit,
   useVaultDeposits,
   useVaultEvents,

@@ -4,7 +4,7 @@ import { readControl } from "./controls";
 import { lifecycleState } from "./coordinator/draft-commit";
 import type { ConversationWriter } from "./coordinator/writer";
 import { inTransaction } from "./database";
-import { DraftContentUnavailableError, type DraftRecord, loadDraft } from "./drafts";
+import { type DraftRecord, loadReadableDraft } from "./drafts";
 import { type ClaimedJob, enqueueJob } from "./jobs";
 import { filesInProgress } from "./media-intake";
 import { conversationRealm, participantWriter } from "./notify";
@@ -148,15 +148,6 @@ function canAsk(core: ReportingCore, conversationId: string): boolean {
   );
 }
 
-function reportOf(core: ReportingCore, draftId: string): DraftRecord | null {
-  try {
-    return loadDraft(core, draftId);
-  } catch (error) {
-    if (error instanceof DraftContentUnavailableError) return null;
-    throw error;
-  }
-}
-
 /**
  * Runs when a wait for a photo is up, and reads everything again before it speaks. A message since
  * then, or the question only now reaching the chat, moves the wait on. A photo that arrived but is
@@ -167,7 +158,7 @@ function reportOf(core: ReportingCore, draftId: string): DraftRecord | null {
  */
 export function remindEvidence(core: ReportingCore, job: ClaimedJob): JobOutcome {
   return inTransaction(core.db, (): JobOutcome => {
-    const draft = reportOf(core, job.subjectId);
+    const draft = loadReadableDraft(core, job.subjectId);
     const now = core.clock.now();
     if (!draft || lifecycleState(draft) !== "collecting") return { status: "done" };
     const told = telling(core, draft);

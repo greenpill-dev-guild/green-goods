@@ -1,3 +1,4 @@
+import { compareAddresses } from "@green-goods/shared/utils/blockchain/address";
 import {
   issuerPoolStatus,
   type ServiceIssuerAsset,
@@ -35,8 +36,6 @@ export interface VoucherIssuerRow {
   record?: ServiceIssuerDraftRecord;
 }
 
-const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
-
 /** Where a draft stands before its token exists: only the member's own approval moves it on. */
 function draftStatus(record: ServiceIssuerDraftRecord): VoucherIssuerStatus {
   if (record.declinedAt !== null) return "declined";
@@ -68,11 +67,11 @@ export function voucherIssuerRows(
         if (!asset) return [];
         const record = records.find(
           (r) =>
-            same(r.draft.member, asset.ownerReserve) &&
+            compareAddresses(r.draft.member, asset.ownerReserve) &&
             r.draft.terms.token.symbol === asset.symbol &&
             r.draft.terms.exchangePool?.chainId === pool.chainId &&
             r.draft.terms.exchangePool.id === pool.id &&
-            same(r.draft.terms.exchangePool.address, pool.deployment.address)
+            compareAddresses(r.draft.terms.exchangePool.address, pool.deployment.address)
         );
         if (record) paired.add(record);
         const key = serviceIssuerListingKey(route.service.id, pool.id, asset.id);

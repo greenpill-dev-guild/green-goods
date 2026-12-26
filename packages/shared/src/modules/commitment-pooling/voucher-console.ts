@@ -20,6 +20,7 @@
  * @module modules/commitment-pooling/voucher-console
  */
 
+import { compareAddresses } from "../../utils/blockchain/address";
 import { type Hex, parseUnits } from "viem";
 import type { Address } from "../../types/domain";
 import type { IssuerSafeThreshold } from "./service-access-wallet-types";
@@ -286,8 +287,6 @@ function namedConsent({ claimHash }: VoucherAsk): boolean {
   return HASH.test(claimHash) && !ZERO_HASH.test(claimHash);
 }
 
-const sameAddress = (a: Address, b: Address) => a.toLowerCase() === b.toLowerCase();
-
 /** The whole booking is in escrow, and the deposit's result has reached Green Goods. */
 function depositHolds(setup: VoucherAskSetup): boolean {
   return (
@@ -382,9 +381,9 @@ export function selectCanApproveBooking(input: {
   return (
     ask.issuer.kind === "collective" &&
     ask.issuer.chainId === issuer.chainId &&
-    sameAddress(ask.issuer.safe, issuer.safe) &&
-    sameAddress(safe.safe, issuer.safe) &&
-    safe.signers.some((signer) => sameAddress(signer, viewer))
+    compareAddresses(ask.issuer.safe, issuer.safe) &&
+    compareAddresses(safe.safe, issuer.safe) &&
+    safe.signers.some((signer) => compareAddresses(signer, viewer))
   );
 }
 

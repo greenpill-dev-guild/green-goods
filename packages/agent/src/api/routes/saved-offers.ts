@@ -1,14 +1,12 @@
+import { savedOfferError, savedOffersUnavailable } from "./saved-offer-responses";
 import {
   buildSavedOffersSessionMessage,
   normalizeSavedOfferAddress,
   SAVED_OFFERS_ROUTES,
   validateSavedOffersSessionRequest,
-  type SavedOfferApiError,
 } from "@green-goods/shared/public-contracts";
 import type { Context, Hono } from "hono";
 import type { SavedOfferStore, SavedOffersSessionStore } from "../../services/saved-offers";
-import { logger } from "../../services/logger";
-import { captureAgentException } from "../../services/analytics";
 import { readLimitedJsonBody } from "../http/body";
 import {
   checkOrigin,
@@ -16,7 +14,6 @@ import {
   publicBrowserCorsPreflight,
   publicBrowserCorsResponse,
 } from "../http/public";
-import { safeError } from "../http/responses";
 import type { ApiRouteContext } from "../http/route-context";
 import { registerSavedOfferRecordRoutes } from "./saved-offer-records";
 
@@ -67,7 +64,7 @@ async function challenge(c: Context, ctx: SavedOfferRouteContext) {
   if (rateError) return publicBrowserCorsResponse(c, ctx.deps, rateError, 429);
   const sessions = ctx.savedOffersSessionStore;
   const audience = ctx.deps.savedOffersAudience;
-  if (!sessions || !audience) return unavailable(c, ctx, "challenge_configuration");
+  if (!sessions || !audience) return savedOffersUnavailable(c, ctx, "challenge_configuration");
   try {
     const issued = await sessions.issueChallenge({
       chainId: candidate?.chainId as number,
@@ -76,7 +73,7 @@ async function challenge(c: Context, ctx: SavedOfferRouteContext) {
     });
     return publicBrowserCorsResponse(c, ctx.deps, { ok: true, ...issued, audience });
   } catch {
-    return unavailable(c, ctx, "challenge_issue");
+    return savedOffersUnavailable(c, ctx, "challenge_issue");
   }
 }
 
@@ -100,7 +97,8 @@ async function createSession(c: Context, ctx: SavedOfferRouteContext) {
   const sessions = ctx.savedOffersSessionStore;
   const verifier = ctx.deps.savedOffersSignatureVerifier;
   const audience = ctx.deps.savedOffersAudience;
-  if (!sessions || !verifier || !audience) return unavailable(c, ctx, "session_configuration");
+  if (!sessions || !verifier || !audience)
+    return savedOffersUnavailable(c, ctx, "session_configuration");
 
   const now = Math.floor((ctx.deps.now?.() ?? Date.now()) / 1000);
   if (
@@ -123,7 +121,7 @@ async function createSession(c: Context, ctx: SavedOfferRouteContext) {
       nonce: parsed.value.nonce,
     });
   } catch {
-    return unavailable(c, ctx, "challenge_consume");
+    return savedOffersUnavailable(c, ctx, "challenge_consume");
   }
   if (challengeState !== "valid") {
     return publicBrowserCorsResponse(
@@ -156,7 +154,7 @@ async function createSession(c: Context, ctx: SavedOfferRouteContext) {
         : {}),
     });
   } catch {
-    return unavailable(c, ctx, "signature_verify");
+    return savedOffersUnavailable(c, ctx, "signature_verify");
   }
   if (!verified) {
     return publicBrowserCorsResponse(
@@ -173,35 +171,10 @@ async function createSession(c: Context, ctx: SavedOfferRouteContext) {
     });
     return publicBrowserCorsResponse(c, ctx.deps, { ok: true, ...session });
   } catch {
-    return unavailable(c, ctx, "session_create");
+    return savedOffersUnavailable(c, ctx, "session_create");
   }
 }
 
 function isSupportedChain(ctx: SavedOfferRouteContext, chainId: number): boolean {
   return Boolean(ctx.deps.savedOffersChainIds?.includes(chainId));
-}
-
-function unavailable(c: Context, ctx: SavedOfferRouteContext, operation: string) {
-  logger.error({ operation }, "Saved Offers operation unavailable");
-  captureAgentException(new Error("Saved Offers operation unavailable"), {
-    source: "saved-offers",
-    surface: "public-api",
-    route: "saved-offers",
-    method: c.req.method,
-    status: 503,
-    metadata: { operation },
-  });
-  return publicBrowserCorsResponse(
-    c,
-    ctx.deps,
-    safeError("provider_unavailable", "Saved Offers are unavailable right now."),
-    503
-  );
-}
-
-function savedOfferError(
-  errorCode: SavedOfferApiError["errorCode"],
-  message: string
-): SavedOfferApiError {
-  return { ok: false, errorCode, message };
 }

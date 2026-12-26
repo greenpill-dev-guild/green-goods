@@ -1,3 +1,4 @@
+import { isRecord } from "../../utils/type-guards";
 import type { GardenAssessment } from "../../types/domain";
 import type { EASGardenAssessment } from "../../types/eas-responses";
 import type {
@@ -13,10 +14,6 @@ import { domainToActionDomain } from "./hypercerts-filters";
 // =============================================================================
 // Helpers
 // =============================================================================
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return Boolean(value && typeof value === "object" && !Array.isArray(value));
-}
 
 function getString(value: unknown): string | undefined {
   return typeof value === "string" ? value : undefined;

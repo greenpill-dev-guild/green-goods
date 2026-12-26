@@ -1,3 +1,4 @@
+import { isRecord } from "./is-record";
 import {
   decodeAbiParameters,
   decodeFunctionData,
@@ -90,10 +91,6 @@ export function readBetaSponsorshipConfig(
   const testWallet = env.BETA_SPONSORSHIP_WALLET?.trim();
   if (testWallet && !isNonzeroAddress(testWallet)) return undefined;
   return { apiKey, policyId, operatorToken, testWallet };
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === "object" && !Array.isArray(value);
 }
 
 function isByteString(value: unknown, maxBytes: number): value is Hex {

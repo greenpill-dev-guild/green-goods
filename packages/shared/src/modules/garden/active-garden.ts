@@ -57,10 +57,8 @@ export interface ActiveGardenInputs {
   };
 }
 
-/** The scope an active garden belongs to: one chain and one account, `${chainId}:${account}`. */
-export function activeGardenScope(chainId: number, account: string | null | undefined) {
-  return account ? `${chainId}:${account.toLowerCase()}` : null;
-}
+/** The scope an active garden belongs to: one chain and one account. */
+export { accountScope as activeGardenScope } from "../../utils/account-scope";
 
 export function resolveActiveGarden({
   scope,

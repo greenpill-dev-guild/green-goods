@@ -15,6 +15,7 @@
  * @module modules/commitment-pooling/request-voucher-reward
  */
 
+import { compareAddresses } from "../../utils/blockchain/address";
 import EntitlementABI from "@green-goods/contracts/abis/VoucherEntitlementModule.json";
 import { type Abi, type Hex, keccak256, stringToBytes } from "viem";
 import type { Address } from "../../types/domain";
@@ -35,8 +36,6 @@ export const REQUEST_REWARD_RECOGNITION_POLICY = keccak256(
 );
 /** `VoucherEntitlementModule.MAX_RECIPIENTS`. */
 const MAX_RECIPIENTS = 40;
-
-const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 
 /** The reward module, its voucher and the accounts that act on it, from the reviewed route. */
 export interface RequestRewardRoute {
@@ -75,7 +74,7 @@ export function requestRewardRoute(
     if (route.service.core.address.toLowerCase() !== core) continue;
     const asset = route.assets.find((a) => a.id === REQUEST_REWARD_ASSET_ID);
     if (!asset) continue;
-    const listed = route.service.assets.find((a) => same(a.token, asset.token.address));
+    const listed = route.service.assets.find((a) => compareAddresses(a.token, asset.token.address));
     return {
       sourceChainId: chainId,
       core: route.service.core.address,
@@ -184,9 +183,12 @@ export function requestRewardAvailability(
   const account = viewer.account;
   const actor = requestRewardActor(act);
   if (actor === "steward" && !viewer.isSteward) return no("not-steward");
-  if (actor === "approver" && !(account && same(account, reward.route.voucher.approver)))
+  if (
+    actor === "approver" &&
+    !(account && compareAddresses(account, reward.route.voucher.approver))
+  )
     return no("not-approver");
-  if (actor === "creator" && !(account && same(account, reward.request.creator)))
+  if (actor === "creator" && !(account && compareAddresses(account, reward.request.creator)))
     return no("not-creator");
   const { terms, distribution } = reward;
   const preAcceptance = PRE_ACCEPTANCE.has(reward.request.state);
@@ -225,30 +227,7 @@ export function requestRewardAvailability(
   }
 }
 
-/**
- * The recognition vector a fulfilled request's distribution is split by: every active contributor
- * with credit and an indexed weight, sorted by address. The core recomputes and checks it before
- * the reward module accepts it.
- */
-export function requestRecognitionEntries(
-  contributors: readonly {
-    contributor: Address;
-    active: boolean;
-    approvedWorkCredits: number;
-    evidenceCredits: number;
-    recognitionWeightBps: number | null;
-  }[]
-): RecognitionEntryInput[] {
-  return contributors
-    .flatMap((row) =>
-      row.active &&
-      row.approvedWorkCredits + row.evidenceCredits > 0 &&
-      row.recognitionWeightBps !== null
-        ? [{ contributor: row.contributor, recognitionWeightBps: row.recognitionWeightBps }]
-        : []
-    )
-    .sort((a, b) => a.contributor.toLowerCase().localeCompare(b.contributor.toLowerCase()));
-}
+export { recognitionEntries as requestRecognitionEntries } from "./recognition-entries";
 
 /**
  * The reward's service terms reference: the hash of the request's own published terms (its

@@ -10,7 +10,7 @@ import {
   rewardSharesOwed,
 } from "./reward-payer";
 import { hashRecognitionSnapshot, type RecognitionEntryInput } from "./settlement";
-import type { CommitmentContributorRecord, CommitmentReadModel } from "./types-core";
+import type { CommitmentReadModel } from "./types-core";
 
 interface UsdcRequestTerms {
   rewardVersion: number;
@@ -26,28 +26,7 @@ interface UsdcRequestTerms {
   >;
 }
 
-/**
- * The recognition roster a USDC-only Request's reward is split by, as the index holds it: active
- * contributors with credited work and a recognition weight, in address order. The deployed module
- * validates it before any share is offered. Its own page and the Pool tab's payment of several
- * promises read it here, so both compute the same shares.
- */
-export function usdcRequestRecognitionEntries(
-  contributors: readonly Pick<
-    CommitmentContributorRecord,
-    "active" | "approvedWorkCredits" | "evidenceCredits" | "recognitionWeightBps" | "contributor"
-  >[]
-): RecognitionEntryInput[] {
-  return contributors
-    .flatMap((row) =>
-      row.active &&
-      row.approvedWorkCredits + row.evidenceCredits > 0 &&
-      row.recognitionWeightBps !== null
-        ? [{ contributor: row.contributor, recognitionWeightBps: row.recognitionWeightBps }]
-        : []
-    )
-    .sort((a, b) => a.contributor.toLowerCase().localeCompare(b.contributor.toLowerCase()));
-}
+export { recognitionEntries as usdcRequestRecognitionEntries } from "./recognition-entries";
 
 /** Read one declared Request reward, before there is a contributor roster or any payout. */
 export function previewUsdcRequestTerms({ rewardVersion, request }: UsdcRequestTerms) {
