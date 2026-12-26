@@ -5,7 +5,13 @@
 
 import type { QueryClient } from "@tanstack/react-query";
 import { waitFor } from "@testing-library/react";
-import { ContractFunctionExecutionError, ContractFunctionZeroDataError } from "viem";
+import {
+  ContractFunctionExecutionError,
+  ContractFunctionRevertedError,
+  ContractFunctionZeroDataError,
+  InternalRpcError,
+  RpcRequestError,
+} from "viem";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createTestQueryClient } from "../../test-utils/query-client";
 import { renderHookWithQueryClient } from "../../test-utils/query-client-render";
@@ -171,6 +177,39 @@ describe("useGardenRoles", () => {
     });
 
     expect(result.current.error).toBeNull();
+  });
+
+  it.each([
+    ["upstream timeout", true],
+    ["execution reverted", false],
+  ])('reads a provider\'s internal error "%s" as unanswered: %s', async (message, unanswered) => {
+    vi.spyOn(logger, "warn").mockImplementation(() => undefined);
+    const internal = new InternalRpcError(
+      new RpcRequestError({
+        body: {},
+        url: "https://rpc.example",
+        error: { code: -32603, message },
+      })
+    );
+    mockReadContract.mockImplementation(async (_config: unknown, args: unknown) => {
+      const { functionName } = args as { functionName: string };
+      if (functionName === "isFunder") {
+        throw new ContractFunctionExecutionError(
+          new ContractFunctionRevertedError({ abi: [], functionName, message, cause: internal }),
+          { abi: [], functionName }
+        );
+      }
+      return functionName === "isOperator";
+    });
+
+    const { result } = renderHookWithQueryClient(() => useGardenRoles(MOCK_GARDEN, MOCK_USER), {
+      queryClient,
+    });
+
+    await waitFor(() => {
+      expect(result.current.roles).toEqual(["steward"]);
+    });
+    expect(Boolean(result.current.error)).toBe(unanswered);
   });
 
   it("returns empty roles when disabled", () => {

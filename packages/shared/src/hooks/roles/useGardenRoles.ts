@@ -11,6 +11,7 @@ import {
   BaseError,
   ContractFunctionRevertedError,
   ContractFunctionZeroDataError,
+  InternalRpcError,
 } from "viem";
 import { DEFAULT_CHAIN_ID } from "../../config/default-chain";
 import { logger } from "../../modules/app/logger";
@@ -37,14 +38,12 @@ const UNANSWERED = new Error("Some garden roles could not be read");
 
 /** The garden's contract refused the check or has none, which is an answer: not that role. */
 function isContractAnswer(error: unknown): boolean {
-  return (
-    error instanceof BaseError &&
-    error.walk(
-      (cause) =>
-        cause instanceof ContractFunctionRevertedError ||
-        cause instanceof ContractFunctionZeroDataError
-    ) !== null
-  );
+  if (!(error instanceof BaseError)) return false;
+  if (error.walk((cause) => cause instanceof ContractFunctionZeroDataError)) return true;
+  if (!error.walk((cause) => cause instanceof ContractFunctionRevertedError)) return false;
+  // viem reports a provider's own failure as a revert too, unless the provider names one.
+  const internal = error.walk((cause) => cause instanceof InternalRpcError);
+  return !(internal instanceof InternalRpcError) || /revert/i.test(internal.details);
 }
 
 async function fetchGardenRoles(
