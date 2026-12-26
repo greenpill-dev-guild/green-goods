@@ -239,15 +239,7 @@ export {
 // ============================================================================
 // DATA / MARKETPLACE (On-chain reads & event queries)
 // ============================================================================
-export {
-  getActiveOrder,
-  getListingHistory,
-  getMinPrice,
-  getRegisteredOrders,
-  getSellerOrders,
-  getTradeHistory,
-  previewPurchase,
-} from "./data/marketplace";
+export { getRegisteredOrders, getTradeHistory } from "./data/marketplace";
 // ============================================================================
 // DATA / VAULTS
 // ============================================================================
