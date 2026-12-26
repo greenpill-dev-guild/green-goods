@@ -78,7 +78,7 @@ export function reconcileQueueVisit(
     pool: string;
     askKeys: readonly string[];
     /** The voucher read is in; null until it is. */
-    vouchers: Pick<VoucherConsoleView, "snapshot" | "now"> | null;
+    vouchers: Pick<VoucherConsoleView, "snapshot"> | null;
   }
 ): QueueVisit {
   const from = visit.pool === input.pool ? visit : emptyQueueVisit(input.pool);
@@ -98,8 +98,7 @@ export function reconcileQueueVisit(
     const key = bookingRowKey(booking);
     const tracked = bookings.has(key);
     // A booking joins when it waits on the steward, or as a hub day sent to the member to confirm.
-    if (!tracked && voucherBookingAct(booking, read!.now) === null && !waitsOnMember(booking))
-      continue;
+    if (!tracked && voucherBookingAct(booking) === null && !waitsOnMember(booking)) continue;
     if (bookings.get(key) !== booking) {
       bookings.set(key, booking);
       changed = true;
@@ -121,7 +120,7 @@ export function reconcileQueueVisit(
  * the asks (`pendingAsks`).
  */
 export function queueBookingsDue(
-  vouchers: Pick<VoucherConsoleView, "snapshot" | "now">,
+  vouchers: Pick<VoucherConsoleView, "snapshot">,
   pendingAsks: readonly PoolClaimRequestRow[] = [],
   /** Only these acts, as for a closed pool, which refuses a visit's report. */
   acts?: readonly QueueBookingAct[]
@@ -129,7 +128,7 @@ export function queueBookingsDue(
   if (vouchers.snapshot.status !== "observed") return 0;
   const asked = new Set(pendingAsks.map(claimRowKey));
   return vouchers.snapshot.bookings.filter((booking) => {
-    const act = voucherBookingAct(booking, vouchers.now);
+    const act = voucherBookingAct(booking);
     return act !== null && (!acts || acts.includes(act)) && !asked.has(bookingRowKey(booking));
   }).length;
 }
