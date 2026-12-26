@@ -191,6 +191,16 @@ describe("usePoolPayouts (PRD-1647)", () => {
       }),
     },
     {
+      scenario: "a passkey send the bundler never answered",
+      authMode: "passkey",
+      error: new TransactionConfirmationPendingError({
+        hash: pendingHash,
+        sponsored: true,
+        confirmation: "pending",
+        broadcastReference: { kind: "user-operation", hash: pendingHash, chainId: 42161 },
+      }),
+    },
+    {
       scenario: "an unconfirmed passkey batch",
       authMode: "passkey",
       error: new BatchConfirmationPendingError({
