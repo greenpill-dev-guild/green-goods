@@ -60,7 +60,7 @@ export function useLocalHook() { ... }  // DON'T DO THIS
 | Authentication | `hooks/auth/` | `useAuth`, `useUser` |
 | Garden | `hooks/garden/` | `useGardens`, `useGardenOperations`, `useGardenPermissions` |
 | Work | `hooks/work/` | `useWorks`, `useWorkMutation`, `useWorkApproval` |
-| Blockchain | `hooks/blockchain/` | `useCurrentChain`, `useNetworkConfig`, `useEnsName` |
+| Blockchain | `hooks/blockchain/` | `useCurrentChain`, `useEnsName` |
 | App | `hooks/app/` | `useOffline`, `useToastAction`, `useTheme` |
 | Role | `hooks/gardener/` | `useRole`, `useGardenerProfile` |
 
@@ -232,10 +232,10 @@ declared version ×10, so these open the `idb`-era databases in place. `jobQueue
 Beyond `parseContractError` / `createMutationErrorHandler` (the mutation error helpers in this package), `utils/errors/` (barrel) provides:
 
 - `categorizeError(error) → ErrorCategory` = `network | validation | auth | permission | blockchain | storage | unknown` (`categorize-error.ts`, message pattern-matched)
-- `extractErrorMessage(error)` / `extractErrorMessageOr(error, fallback)` (`extract-message.ts`)
+- `extractErrorMessage(error)` (`extract-message.ts`)
 - `ValidationError` — throw for precondition/programming-error checks (`validation-error.ts`)
 - `createMutationErrorHandler` config: `{ source, toastContext, toastId?, trackError?, getFallbackMessage?, getFallbackDescription?, formatMessage? }`; returned handler takes `(error, { authMode, gardenAddress, metadata?, showToast? })`. Pass a hook's `formatMessage` and a known error whose parser names its copy (`titleKey`, `messageKey`, `messageValues`) shows in the reader's language: a wallet on another network, an earlier version still queued, and offline (`unsent-failures.ts`). Every other known error still shows the parser's English.
-- `parseContractError` and its toast formatters (`formatErrorForToast`, `parseAndFormatError`) live in `contract-errors.ts`; blockchain/tx specifics in `blockchain-errors.ts` + `tx-error-classifier.ts`
+- `parseContractError` and its toast formatters (`formatErrorForToast`, `parseAndFormatError`) live in `contract-errors.ts`; transaction specifics in `tx-error-classifier.ts`
 
 ### React Compiler
 

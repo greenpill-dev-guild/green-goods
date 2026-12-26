@@ -166,7 +166,6 @@ export.
 | `action/` | Action parsing and instruction templates |
 | `app/` | Browser detection, clipboard, haptics, PWA helpers, formatting |
 | `blockchain/` | Address helpers, ABIs, registry lookups, ENS, roles, vault math |
-| `compression.ts` | Compression Streams helpers |
 | `debug.ts` | Debug-mode logging |
 | `dispatch-adapter.ts` | Workflow dispatch adapter (candidate for workflow-local regrouping) |
 | `domain.ts` | Domain bitmask helpers |
