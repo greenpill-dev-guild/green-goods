@@ -191,6 +191,9 @@ describe("useCreateActionController telemetry", () => {
     expect(mockRegisterAction).toHaveBeenCalledWith(
       expect.objectContaining({ title: "Repair Event", slug: "repair.event", domain: 2 })
     );
+    // The picked end date is a whole day, so the action ends with it, not as it starts.
+    const { endTime } = mockRegisterAction.mock.calls[0][0] as { endTime: number };
+    expect(endTime).toBe(new Date(2026, 5, 9, 23, 59, 59).getTime() / 1000);
     expect(mockTrackSuccess).not.toHaveBeenCalled(); // Confirmation analytics belong to the operations seam.
     expect(mockTrackFailed).not.toHaveBeenCalled();
   });
