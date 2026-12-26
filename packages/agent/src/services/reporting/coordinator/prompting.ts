@@ -415,7 +415,7 @@ function nextRequirement(
   profile: QuestionProfile | null,
   prefer: readonly string[]
 ): ReportRequirement {
-  const first = requirements[0] as ReportRequirement;
+  const first = requirements[0];
   // Among the report's own field questions, the one a validated proposal would put next goes
   // first. A contradiction, the garden and the activity always come before any of them, and a
   // field that waits on another still waits.

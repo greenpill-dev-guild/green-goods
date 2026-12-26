@@ -1,3 +1,4 @@
+import type { FormatMessage } from "@/components/formatMessage";
 import { cycleStanding } from "@green-goods/shared/commitment-pooling";
 import {
   COMMITMENT_COMPOSER_ERROR_IDS,
@@ -61,10 +62,7 @@ export const STEP_FIELDS: Record<StepId, Array<keyof CommitmentComposerValues>> 
  * unit it counts, garden work included, so a steward can say buckets rather
  * than leaving the promise as a generic count.
  */
-export function stepFieldsFor(
-  step: StepId,
-  _kind: CommitmentComposerValues["kind"]
-): Array<keyof CommitmentComposerValues> {
+export function stepFieldsFor(step: StepId): Array<keyof CommitmentComposerValues> {
   return STEP_FIELDS[step];
 }
 
@@ -147,11 +145,6 @@ export interface SeedCycleOption {
 
 /** Reads a composer field's validation message, or undefined while it is clean. */
 export type SeedFieldError = (field: keyof CommitmentComposerValues) => string | undefined;
-
-type FormatMessage = (
-  descriptor: { id: string; defaultMessage: string },
-  values?: Record<string, string | number>
-) => string;
 
 /** A translated message, with the numbers it names taken from their constants. */
 interface SeedErrorMessage {

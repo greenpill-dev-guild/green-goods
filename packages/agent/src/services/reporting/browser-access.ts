@@ -24,7 +24,7 @@ export type AccountProofVerifier = (input: {
   factoryData?: `0x${string}`;
 }) => Promise<boolean>;
 
-export type ChallengeState =
+type ChallengeState =
   | "issued"
   | "proof_verified"
   | "paired"

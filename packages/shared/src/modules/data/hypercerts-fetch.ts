@@ -9,9 +9,7 @@ import { GQLClient, greenGoodsIndexer, type GraphQLReader } from "./graphql-clie
 import { hypercertExclusionClauses } from "./hypercerts-exclusions";
 import { getHypercertMetadataFromIpfs, normalizeHypercertStatus } from "./hypercerts-metadata";
 
-// =============================================================================
 // Hypercerts SDK API Client
-// =============================================================================
 
 /**
  * Official Hypercerts API endpoints.
@@ -156,10 +154,6 @@ export async function getHypercertFromSdkApi(
   };
 }
 
-// =============================================================================
-// GraphQL Queries
-// =============================================================================
-
 const GARDEN_HYPERCERTS_QUERY = /* GraphQL */ `
   query GardenHypercerts($gardenId: String!, $chainId: Int!, $limit: Int!,
     $excludedRecords: [Hypercert_bool_exp!]!, $metadataStates: [Boolean!]!) {
@@ -226,10 +220,6 @@ const HYPERCERT_DETAIL_QUERY = /* GraphQL */ `
   }
 `;
 
-// =============================================================================
-// Metadata Hydration
-// =============================================================================
-
 export async function hydrateHypercertMetadata(
   hypercertId: string,
   metadataUri?: string,
@@ -294,10 +284,6 @@ export async function hydrateHypercertRecords(
 
   return merged;
 }
-
-// =============================================================================
-// Envio Indexer Queries
-// =============================================================================
 
 /**
  * Fetches claims for a specific hypercert.
@@ -419,8 +405,7 @@ export async function getGardenHypercerts(
 /**
  * Fetches a hypercert by ID from Envio indexer.
  *
- * Note: Attestation data is stored as UIDs only in the Envio schema.
- * To get full attestation details, use getApprovedAttestations() with the garden ID.
+ * The Envio schema stores attestations as UIDs only, so their details are read from EAS.
  */
 export async function getHypercertById(
   hypercertId: string,
@@ -490,7 +475,6 @@ export async function getHypercertById(
     totalUnits: BigInt((record.totalUnits as string | number | bigint | undefined) ?? 0),
     claimedUnits: BigInt((record.claimedUnits as string | number | bigint | undefined) ?? 0),
     attestationCount: Number(record.attestationCount ?? attestationUIDs.length),
-    // Attestations are not populated here - use getApprovedAttestations for full details
     attestations,
     attestationUIDs,
     status: normalizeHypercertStatus(record.status as string | null | undefined),

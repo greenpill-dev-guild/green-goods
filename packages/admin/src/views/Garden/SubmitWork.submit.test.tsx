@@ -58,8 +58,6 @@ const heicToMocks = vi.hoisted(() => ({
   isHeic: vi.fn(),
 }));
 
-vi.mock("heic-to/csp", () => heicToMocks);
-
 vi.mock("@green-goods/shared/modules/work/work-submission", () => ({
   validateWorkSubmissionContext: (
     gardenAddress: string | null,
@@ -192,30 +190,6 @@ vi.mock("@green-goods/shared/components/Form/ControlPrimitives", async () => {
       ...props
     }: React.InputHTMLAttributes<HTMLInputElement> & { invalid?: boolean; surface?: string }) =>
       React.createElement("input", props),
-  };
-});
-
-vi.mock("@green-goods/shared/components/Surface/Surface", async () => {
-  const React = await vi.importActual<typeof import("react")>("react");
-  return {
-    Surface: ({
-      children,
-      as: As = "div",
-      className,
-      "data-region": dataRegion,
-      "aria-labelledby": ariaLabelledby,
-    }: {
-      children?: React.ReactNode;
-      as?: React.ElementType;
-      className?: string;
-      "data-region"?: string;
-      "aria-labelledby"?: string;
-    }) =>
-      React.createElement(
-        As,
-        { className, "data-region": dataRegion, "aria-labelledby": ariaLabelledby },
-        children
-      ),
   };
 });
 

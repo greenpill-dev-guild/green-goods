@@ -9,10 +9,6 @@
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-// ============================================
-// Mocks
-// ============================================
-
 const mockEnsureQueryData = vi.fn();
 
 vi.mock("../../../config/react-query", () => ({
@@ -31,19 +27,11 @@ vi.mock("../../../modules/data/greengoods", () => ({
   getGardeners: () => mockGetGardeners(),
 }));
 
-vi.mock("../../../config/blockchain", () => ({
-  DEFAULT_CHAIN_ID: 11155111,
-}));
-
 vi.mock("../../../config/default-chain", () => ({
   DEFAULT_CHAIN_ID: 11155111,
 }));
 
 import { ensureBaseLists, ensureHomeData } from "../../../hooks/blockchain/prefetch";
-
-// ============================================
-// Tests
-// ============================================
 
 describe("prefetch utilities", () => {
   beforeEach(() => {
@@ -52,10 +40,6 @@ describe("prefetch utilities", () => {
       return opts.queryFn();
     });
   });
-
-  // ------------------------------------------
-  // ensureBaseLists
-  // ------------------------------------------
 
   describe("ensureBaseLists", () => {
     it("calls ensureQueryData for actions, gardens, and gardeners", () => {
@@ -69,11 +53,8 @@ describe("prefetch utilities", () => {
 
       const calls = mockEnsureQueryData.mock.calls;
 
-      // Actions query key
       expect(calls[0][0].queryKey).toEqual(["greengoods", "actions", 11155111]);
-      // Gardens query key
       expect(calls[1][0].queryKey).toEqual(["greengoods", "gardens", 11155111]);
-      // Gardeners query key
       expect(calls[2][0].queryKey).toEqual(["greengoods", "gardeners"]);
     });
 
@@ -112,10 +93,6 @@ describe("prefetch utilities", () => {
       expect(mockGetGardeners).toHaveBeenCalled();
     });
   });
-
-  // ------------------------------------------
-  // ensureHomeData
-  // ------------------------------------------
 
   describe("ensureHomeData", () => {
     it("resolves all three data arrays", async () => {

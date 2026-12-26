@@ -22,7 +22,6 @@ export function StepIndicator({ steps, currentStep, onStepClick }: StepIndicator
       className="sticky top-0 z-nav border-b border-stroke-soft bg-bg-white shadow-sm"
       data-testid="step-indicator"
     >
-      {/* Step progress indicators */}
       <div className="overflow-hidden bg-bg-weak">
         <ol className="flex">
           {steps.map((step, index) => {
@@ -40,7 +39,6 @@ export function StepIndicator({ steps, currentStep, onStepClick }: StepIndicator
                   !isLast && "border-r border-stroke-soft"
                 )}
               >
-                {/* Progress indicator dot/check */}
                 {completed && onStepClick ? (
                   <button
                     type="button"

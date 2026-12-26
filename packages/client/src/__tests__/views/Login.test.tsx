@@ -113,7 +113,7 @@ vi.mock("@green-goods/shared/components/Toast/toast.service", async (importOrigi
 
 // Mock Splash component to simplify testing — renders all action tiers + the
 // shared message zone (error wins over info, mirroring the real component)
-vi.mock("@/components/Layout", () => ({
+vi.mock("@/components/Layout/Splash", () => ({
   Splash: ({
     login,
     buttonLabel,
@@ -332,8 +332,6 @@ describe("Login View - explicit pilot enrollment", () => {
   });
 });
 
-// ─── New User (no stored credential) ─────────────────────────────────────────
-
 describe("Login View - username entry", () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -486,8 +484,6 @@ describe("Login View - username entry", () => {
   });
 });
 
-// ─── Existing User (has stored credential) ───────────────────────────────────
-
 describe("Login View - Existing User (entry screen)", () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -589,7 +585,6 @@ describe("Login View - Existing User (entry screen)", () => {
   });
 });
 
-// ─── Local-fallback account surfacing ─────────────────────────────────────────
 // When the hosted lookup finds nothing (or is unreachable) the auth service
 // deliberately falls back to the credential cached on this device. If that
 // account's name differs from what the user typed, Login must say so.

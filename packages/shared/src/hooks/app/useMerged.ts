@@ -82,11 +82,9 @@ export function useMerged<TOnline, TOffline, TMerged>(
       offlineUpdatedAt > 0 && offlineUpdatedAt !== prevOfflineUpdatedAt.current;
 
     if (hasNewOnlineData || hasNewOfflineData) {
-      // Update refs
       prevOnlineUpdatedAt.current = onlineUpdatedAt;
       prevOfflineUpdatedAt.current = offlineUpdatedAt;
 
-      // Invalidate merged query to trigger re-merge
       queryClient.invalidateQueries({ queryKey: options.mergedKey });
     }
   }, [onlineQuery.dataUpdatedAt, offlineQuery.dataUpdatedAt, options.mergedKey, queryClient]);

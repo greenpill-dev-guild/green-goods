@@ -2,10 +2,12 @@ import type { Commitment, CommitmentWorkAttribution } from "envio";
 import { keccak256, stringToBytes } from "viem";
 
 import {
-  commitmentMemberId,
   createContributor,
   createRequirement,
   createWorkAttribution,
+} from "./commitment-pool-factories";
+import {
+  commitmentMemberId,
   cursorWins,
   poolingEntityId,
   sortedUnique,

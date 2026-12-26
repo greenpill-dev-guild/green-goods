@@ -7,6 +7,7 @@ import {
   isWorkDocument,
   normalizeWorkMediaFiles,
   validateWorkVideo,
+  WORK_PHOTO_COMPRESSION,
 } from "../../../modules/work/media-processing";
 import { WORK_VIDEO_MAX_BYTES } from "../../../modules/work/work-attachments";
 import { imageCompressor } from "../../../utils/work/image-compression";
@@ -17,12 +18,6 @@ export type SubmitWorkMediaFeedback = {
 };
 
 const COMPRESSION_THRESHOLD_KB = 1024;
-const COMPRESSION_OPTIONS = {
-  maxSizeMB: 0.8,
-  maxWidthOrHeight: 2048,
-  initialQuality: 0.8,
-  useWebWorker: true,
-} as const;
 
 async function compressMedia(files: File[], onProgress: (progress: number) => void) {
   const selected = files
@@ -32,7 +27,7 @@ async function compressMedia(files: File[], onProgress: (progress: number) => vo
 
   const compressed = await imageCompressor.compressImages(
     selected.map(({ file }) => file),
-    COMPRESSION_OPTIONS,
+    WORK_PHOTO_COMPRESSION,
     onProgress
   );
   const prepared = files.slice();

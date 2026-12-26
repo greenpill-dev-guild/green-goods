@@ -7,28 +7,7 @@ import {
 } from "../../modules/data/hypercerts";
 import { type GardenAssessment, CynefinPhase, Domain } from "../../types/domain";
 import type { EASGardenAssessment } from "../../types/eas-responses";
-import type { HypercertAttestation } from "../../types/hypercerts";
-
-// ============================================
-// Test Helpers
-// ============================================
-
-function createMockAttestation(
-  overrides: Partial<HypercertAttestation> = {}
-): HypercertAttestation {
-  return {
-    id: `attestation-${Math.random().toString(36).slice(2)}`,
-    workUid: `work-${Math.random().toString(36).slice(2)}`,
-    gardenId: "garden-1",
-    title: "Test Work",
-    workScope: ["gardening"],
-    gardenerAddress: "0x0000000000000000000000000000000000000001",
-    mediaUrls: [],
-    createdAt: 1704067200, // 2024-01-01
-    approvedAt: 1704153600, // 2024-01-02
-    ...overrides,
-  };
-}
+import { createMockAttestation } from "../test-utils/hypercert-attestation";
 
 function createMockAssessment(overrides: Partial<GardenAssessment> = {}): GardenAssessment {
   return {
@@ -71,10 +50,6 @@ function createMockEASAssessment(
   };
 }
 
-// ============================================
-// domainToActionDomain Tests
-// ============================================
-
 describe("domainToActionDomain", () => {
   it("maps Domain.SOLAR to 'solar'", () => {
     expect(domainToActionDomain(Domain.SOLAR)).toBe("solar");
@@ -96,10 +71,6 @@ describe("domainToActionDomain", () => {
     expect(domainToActionDomain(99 as Domain)).toBeUndefined();
   });
 });
-
-// ============================================
-// filterAttestationsByAssessment Tests
-// ============================================
 
 describe("filterAttestationsByAssessment", () => {
   it("returns all attestations when they fall within the reporting period", () => {
@@ -269,10 +240,6 @@ describe("filterAttestationsByAssessment", () => {
     expect(result).toHaveLength(1);
   });
 });
-
-// ============================================
-// prefillMetadataFromAssessment Tests
-// ============================================
 
 describe("prefillMetadataFromAssessment", () => {
   it("maps assessment title to prefill title", () => {

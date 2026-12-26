@@ -1,3 +1,4 @@
+import type { Address } from "../../types/domain";
 import { getEASConfig } from "../../config/blockchain";
 import type {
   EASAttestationRaw,
@@ -15,10 +16,8 @@ import { EASFetchError, easStoredAddress, validatedAttestations } from "./eas-re
 import { easGraphQL } from "./graphql";
 import { createEasClient, type GraphQLReader } from "./graphql-client";
 
-export { EASFetchError } from "./eas-read-validation";
 export {
   getGardenActivitySince,
-  getWorkApprovalsForWorks,
   getWorkListPage,
   getWorksInRange,
   readWorkApprovalsForWorks,
@@ -172,7 +171,7 @@ export const getWorks = async (
 
 /** Retrieves work attestations submitted by a specific gardener */
 export const getWorksByGardener = async (
-  gardenerAddress?: string,
+  gardenerAddress?: Address,
   chainId?: number | string,
   reader: GraphQLReader = createEasClient(chainId)
 ): Promise<EASWork[]> => {

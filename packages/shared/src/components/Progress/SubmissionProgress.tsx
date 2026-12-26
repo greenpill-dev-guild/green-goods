@@ -71,7 +71,6 @@ interface SubmissionProgressProps {
   progress: SubmissionProgressState;
   /** Whether to show compact version (single line) */
   compact?: boolean;
-  /** Additional CSS classes */
   className?: string;
 }
 
@@ -259,7 +258,6 @@ function FullProgress({
     <div
       className={`rounded-lg bg-bg-white p-4 shadow-sm border border-stroke-soft ${className || ""}`}
     >
-      {/* Stage stepper */}
       <div className="flex items-start justify-between mb-4">
         {ORDERED_STAGES.map((stage, index) => (
           <React.Fragment key={stage}>
@@ -276,7 +274,6 @@ function FullProgress({
         ))}
       </div>
 
-      {/* Overall progress bar */}
       <div
         role="progressbar"
         aria-valuemin={0}
@@ -297,7 +294,6 @@ function FullProgress({
         />
       </div>
 
-      {/* Status message */}
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
           <span
@@ -316,7 +312,6 @@ function FullProgress({
         )}
       </div>
 
-      {/* Error message */}
       {progress.stage === "error" && progress.error && (
         <div className="mt-2 p-2 bg-error-lighter rounded text-sm text-error-dark">
           {progress.error}

@@ -1,3 +1,4 @@
+import type { Address } from "@green-goods/shared/types/domain";
 import { Button } from "@green-goods/shared/components/Button";
 import { DialogShell } from "@green-goods/shared/components/Dialog/DialogShell";
 import { PwaSheet } from "@green-goods/shared/components/Dialog/PwaSheet";
@@ -24,8 +25,6 @@ import { useIntl, type IntlShape } from "react-intl";
  * sheet primitive. The surface stays square as an editorial panel, while its
  * actions come from the shared Button and IconButton (DL-024).
  */
-
-export type CheckoutMethod = "wallet";
 
 export const CHECKOUT_FIELD_LABEL =
   "block font-mono text-[11px] uppercase tracking-[0.16em] text-text-soft-400";
@@ -98,7 +97,7 @@ export function getTxExplorerUrl(
 
 export function getAddressExplorerUrl(
   explorerLink: string | undefined,
-  address: string | null | undefined
+  address: Address | null | undefined
 ): string | null {
   if (!address) return null;
   try {

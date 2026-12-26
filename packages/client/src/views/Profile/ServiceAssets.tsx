@@ -25,7 +25,7 @@ export function ServiceAssets() {
   const member = primaryAddress as Address | undefined;
   const desk = useServiceIssuerDesk();
   const assets = useMemo(() => catalogAssets(), []);
-  const coreModule = getNetworkContracts(DEFAULT_CHAIN_ID).commitmentPoolingModule as Address;
+  const coreModule = getNetworkContracts(DEFAULT_CHAIN_ID).commitmentPoolingModule;
   const walletRoute = hasVoucherWalletRoute({ sourceChainId: DEFAULT_CHAIN_ID, coreModule });
   const scope = useMemo(
     () =>

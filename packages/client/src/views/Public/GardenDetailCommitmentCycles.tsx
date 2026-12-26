@@ -12,9 +12,9 @@ import { EditorialHeading } from "@/components/Public/atoms";
 /**
  * The blocks inside the public Garden page's `§ 02 Commitments` panel: the
  * open Season and Campaign rows, the pool-wide unit rows, the finished-cycle
- * history, and the certificates tie-in. Split out of
- * `GardenDetailCommitments.tsx` to keep that file under the source-structure
- * ceiling; they have no meaning outside it.
+ * history, and the certificates tie-in. They have no
+ * meaning outside `GardenDetailCommitments.tsx`, and are kept apart so that file
+ * stays under the source-structure ceiling.
  */
 
 const META_CLASS =

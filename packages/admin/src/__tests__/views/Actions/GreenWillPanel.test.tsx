@@ -31,53 +31,6 @@ const greenWillMocks = vi.hoisted(() => {
   };
 });
 
-vi.mock("@green-goods/shared/components/Form/FormInput", async () => {
-  const React = await import("react");
-  return {
-    FormInput: ({
-      id,
-      label,
-      ...props
-    }: React.InputHTMLAttributes<HTMLInputElement> & {
-      label: string;
-    }) =>
-      React.createElement(
-        "div",
-        null,
-        React.createElement("label", { htmlFor: id }, label),
-        React.createElement("input", { id, ...props })
-      ),
-  };
-});
-
-vi.mock("@green-goods/shared/components/Surface/Surface", async () => {
-  const React = await import("react");
-  return {
-    Surface: ({
-      as: Component = "section",
-      children,
-      className,
-      elevation: _elevation,
-      padding: _padding,
-      radius: _radius,
-      interactive: _interactive,
-      colorAccent: _colorAccent,
-      ...props
-    }: React.HTMLAttributes<HTMLElement> & {
-      as?: React.ElementType;
-      elevation?: string;
-      padding?: string;
-      radius?: string;
-      interactive?: boolean;
-      colorAccent?: string;
-    }) => React.createElement(Component, { className, ...props }, children),
-  };
-});
-
-vi.mock("@green-goods/shared/config/blockchain", () => ({
-  DEFAULT_CHAIN_ID: 11155111,
-}));
-
 vi.mock("@green-goods/shared/config/default-chain", () => ({
   DEFAULT_CHAIN_ID: 11155111,
 }));

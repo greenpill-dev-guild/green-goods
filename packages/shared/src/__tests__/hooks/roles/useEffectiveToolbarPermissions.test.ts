@@ -10,8 +10,6 @@
 import { renderHook } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-// ── Mocks ──────────────────────────────────────────────────────────────────
-
 const mockUseAccount = vi.fn();
 vi.mock("wagmi", () => ({
   useAccount: () => mockUseAccount(),
@@ -32,19 +30,12 @@ vi.mock("../../../hooks/garden/useAdminGardenContext", () => ({
   useAdminGardenContext: () => mockUseAdminGardenContext(),
 }));
 
-const mockUseAdminStore = vi.fn();
-vi.mock("../../../stores/useAdminStore", () => ({
-  useAdminStore: (selector: (state: unknown) => unknown) => mockUseAdminStore(selector),
-}));
-
 vi.mock("../../../utils/blockchain/address", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../../../utils/blockchain/address")>();
   return actual;
 });
 
 import { useEffectiveToolbarPermissions } from "../../../hooks/roles/useEffectiveToolbarPermissions";
-
-// ── Helpers ────────────────────────────────────────────────────────────────
 
 const ADDR_USER = "0x1111111111111111111111111111111111111111";
 
@@ -90,10 +81,6 @@ function setupDefaults(
   } = overrides;
 
   mockUseAccount.mockReturnValue({ address });
-  mockUseAdminStore.mockImplementation(
-    (selector: (state: { selectedGarden: typeof selectedGarden }) => unknown) =>
-      selector({ selectedGarden })
-  );
   mockUseRole.mockReturnValue({
     isProtocolTeam,
     isProductLead,
@@ -111,8 +98,6 @@ function setupDefaults(
     activeGardenId: selectedGarden?.id ?? null,
   });
 }
-
-// ── Tests ──────────────────────────────────────────────────────────────────
 
 describe("useEffectiveToolbarPermissions", () => {
   beforeEach(() => {

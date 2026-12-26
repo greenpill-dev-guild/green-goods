@@ -3,6 +3,12 @@ import { createIntl } from "react-intl";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useSubmitWorkMediaController } from "../../../hooks/admin-ui/garden/useSubmitWorkMediaController";
 import messages from "../../../i18n/en.json";
+import { WORK_PHOTO_COMPRESSION } from "../../../modules/work/media-processing";
+
+const compressorMocks = vi.hoisted(() => ({
+  shouldCompress: vi.fn(() => false),
+  compressImages: vi.fn(),
+}));
 
 // Container rewriting is tested separately. Keep its output deterministic here
 // while exercising the real attachment intake and the Hub's staging decision.
@@ -13,7 +19,7 @@ vi.mock("../../../modules/media/image-metadata", () => ({
   withoutPhotoMetadata: async (file: File) => file,
 }));
 vi.mock("../../../utils/work/image-compression", () => ({
-  imageCompressor: { shouldCompress: () => false },
+  imageCompressor: compressorMocks,
 }));
 
 const intl = createIntl({ locale: "en", messages });
@@ -22,6 +28,8 @@ let duration = 30;
 
 beforeEach(() => {
   duration = 30;
+  compressorMocks.shouldCompress.mockReset().mockReturnValue(false);
+  compressorMocks.compressImages.mockReset();
   const createElement = document.createElement.bind(document);
   vi.spyOn(document, "createElement").mockImplementation((tag, options) => {
     if (tag !== "video") return createElement(tag, options);
@@ -94,5 +102,39 @@ describe("useSubmitWorkMediaController", () => {
 
     expect(result.current.images).toEqual([]);
     expect(result.current.mediaFeedback).not.toBeNull();
+  });
+
+  it("compresses large photos with WORK_PHOTO_COMPRESSION", async () => {
+    const photo = media("large.jpg", "image/jpeg");
+    const compressed = media("large-compressed.jpg", "image/jpeg");
+    compressorMocks.shouldCompress.mockReturnValueOnce(true);
+    compressorMocks.compressImages.mockResolvedValueOnce([
+      {
+        file: compressed,
+        originalSize: photo.size,
+        compressedSize: compressed.size,
+        compressionRatio: 0,
+      },
+    ]);
+
+    const { result } = renderHook(() => useSubmitWorkMediaController("action", intl.formatMessage));
+    await act(() => result.current.handleFilesChange([photo]));
+
+    expect(compressorMocks.shouldCompress).toHaveBeenCalledWith(expect.any(File), 1024);
+    expect(compressorMocks.compressImages).toHaveBeenCalledWith(
+      [expect.any(File)],
+      WORK_PHOTO_COMPRESSION,
+      expect.any(Function)
+    );
+    const [, options] = compressorMocks.compressImages.mock.calls[0];
+    expect(options).toBe(WORK_PHOTO_COMPRESSION);
+    expect(options).toEqual({
+      maxSizeMB: 0.8,
+      maxWidthOrHeight: 2048,
+      initialQuality: 0.8,
+      useWebWorker: true,
+    });
+    expect(result.current.images).toHaveLength(1);
+    expect(result.current.images[0]).toBe(compressed);
   });
 });

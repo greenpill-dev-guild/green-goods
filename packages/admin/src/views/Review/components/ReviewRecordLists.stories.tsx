@@ -114,7 +114,7 @@ export const NoSearchResults: Story = {
 };
 
 export const DataError: Story = {
-  args: { items: [], hasDataError: true },
+  args: { items: [], hasDataError: true, onRetry: fn() },
 };
 
 const hypercertArgs = {

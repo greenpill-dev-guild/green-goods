@@ -38,17 +38,14 @@ export function useGardenCommunity(
       if (communityAddress) {
         const subgraphResult = await getGardenCommunityFromSubgraph(
           communityAddress,
-          normalizedGarden as Address,
+          normalizedGarden,
           chainId
         );
         if (subgraphResult) {
           // Enrich with on-chain data not available in subgraph
           // (weightScheme requires an RPC call)
           try {
-            const gardensModule = await fetchGardensModuleAddress(
-              normalizedGarden as Address,
-              chainId
-            );
+            const gardensModule = await fetchGardensModuleAddress(normalizedGarden, chainId);
             if (gardensModule) {
               const weightSchemeRaw = await readContract(getWagmiConfig(), {
                 address: gardensModule,
@@ -80,7 +77,7 @@ export function useGardenCommunity(
       }
 
       // Fallback: full RPC resolution when community address is not known
-      const gardensModule = await fetchGardensModuleAddress(normalizedGarden as Address, chainId);
+      const gardensModule = await fetchGardensModuleAddress(normalizedGarden, chainId);
       if (!gardensModule) return null;
 
       const [resolvedCommunity, weightSchemeRaw, goodsTokenAddress, stakeAmount] =
@@ -114,11 +111,11 @@ export function useGardenCommunity(
         ]);
 
       return {
-        gardenAddress: normalizedGarden as Address,
-        communityAddress: resolvedCommunity as Address,
-        goodsTokenAddress: goodsTokenAddress as Address,
+        gardenAddress: normalizedGarden,
+        communityAddress: resolvedCommunity,
+        goodsTokenAddress: goodsTokenAddress,
         weightScheme: Number(weightSchemeRaw) as WeightScheme,
-        stakeAmount: stakeAmount as bigint,
+        stakeAmount: stakeAmount,
       };
     },
     enabled: enabled && Boolean(normalizedGarden),

@@ -1,10 +1,6 @@
 import { logger } from "../../app/logger";
 import { PUBLIC_AGENT_ROUTES } from "../../../public-contracts/routes";
 
-// ============================================================================
-// TYPES
-// ============================================================================
-
 export interface IpfsConfig {
   /** Optional custom IPFS gateway URL */
   gatewayBaseUrl?: string;
@@ -27,10 +23,6 @@ export type IpfsInitStatus =
   | "failed"
   | "skipped_no_config";
 
-// ============================================================================
-// CONSTANTS
-// ============================================================================
-
 const DEFAULT_PINATA_GATEWAY = "https://greengoods.mypinata.cloud";
 export const DEFAULT_PINATA_UPLOADS_API_BASE_URL = "https://uploads.pinata.cloud/v3";
 export const IPFS_FALLBACK_GATEWAYS = ["https://gateway.pinata.cloud", "https://ipfs.io"];
@@ -42,10 +34,6 @@ export const PROVIDER_VERIFICATION_TIMEOUT_MS = 5_000;
 export const PINATA_UPLOAD_TIMEOUT_MS = 60_000;
 export const PINATA_UPLOAD_SIGN_TIMEOUT_MS = 15_000;
 export const DEFAULT_AVATAR = "/images/avatar.png";
-
-// ============================================================================
-// MODULE-LEVEL STATE
-// ============================================================================
 
 let gatewayUrl = DEFAULT_PINATA_GATEWAY;
 let pinataJwt: string | null = null;
@@ -70,10 +58,6 @@ function trimLeadingSlashes(value: string): string {
   while (start < value.length && value.charCodeAt(start) === SLASH_CODE) start++;
   return start === 0 ? value : value.slice(start);
 }
-
-// ============================================================================
-// STATE ACCESSORS
-// ============================================================================
 
 export function getGatewayUrl(): string {
   return gatewayUrl;
@@ -106,10 +90,6 @@ export function getIpfsInitializationStatus(): IpfsInitStatus {
 export function getIpfsInitializationError(): string | null {
   return ipfsInitializationError;
 }
-
-// ============================================================================
-// PINATA CONFIGURATION
-// ============================================================================
 
 function normalizeOptionalUrl(value?: string | null): string | null {
   const trimmed = value?.trim();
@@ -156,10 +136,6 @@ function configurePinata(
     ? joinUrl(normalizedApiBaseUrl, PUBLIC_AGENT_ROUTES.commitmentMetadataBackup)
     : null;
 }
-
-// ============================================================================
-// INITIALIZATION
-// ============================================================================
 
 /**
  * Returns the current IPFS initialization status

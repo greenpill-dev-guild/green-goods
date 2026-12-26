@@ -1,19 +1,14 @@
+import type { AdminGardenWorkspaceOption } from "@green-goods/shared/hooks/garden/useAdminGardenWorkspaceSelection";
 import { EmptyState, type EmptyStateTone } from "@green-goods/shared/components/ListPrimitives";
 import { cn } from "@green-goods/shared/utils/styles/cn";
 import { RiCheckLine, RiErrorWarningLine, RiInformationLine } from "@remixicon/react";
 import type { ReactNode } from "react";
 import { CanvasWorkspaceSelectionState } from "./CanvasWorkspaceSelectionState";
 
-export interface CanvasWorkspaceOption {
-  id: string;
-  name: string;
-  location?: string;
-}
-
 interface CanvasWorkspaceSelectionGateProps {
   workspaceLabel: string;
-  gardens: CanvasWorkspaceOption[];
-  onSelectGarden: (garden: CanvasWorkspaceOption) => void;
+  gardens: AdminGardenWorkspaceOption[];
+  onSelectGarden: (garden: AdminGardenWorkspaceOption) => void;
 }
 
 interface CanvasRouteErrorStateProps {

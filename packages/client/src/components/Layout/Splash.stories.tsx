@@ -270,7 +270,6 @@ export const Mobile: Story = {
   globals: { viewport: { value: "mobile" } },
 };
 
-// ─────────────────────────────────────────────────────────────────────────────
 // AUTH STATES
 //
 // Every story below composes the REAL Splash component (no synthetic panel) with
@@ -281,7 +280,6 @@ export const Mobile: Story = {
 // the input in slot 1 and the primary in slot 2. The message zone shows error
 // XOR info; the tertiary is "Use Different Username" on returning entry and
 // "Back" on the shared username form.
-// ─────────────────────────────────────────────────────────────────────────────
 
 type SplashStoryArgs = NonNullable<Story["args"]>;
 

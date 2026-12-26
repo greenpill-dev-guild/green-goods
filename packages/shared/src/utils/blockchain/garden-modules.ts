@@ -31,7 +31,7 @@ export async function fetchGardensModuleAddress(
       chainId,
     });
 
-    return isZeroAddress(moduleAddress as Address) ? undefined : (moduleAddress as Address);
+    return isZeroAddress(moduleAddress) ? undefined : moduleAddress;
   } catch (error) {
     logger.error("Failed to fetch GardensModule address", { error, gardenAddress });
     return undefined;

@@ -308,14 +308,12 @@ export const Interactive: Story = {
     const title = await canvas.findByText("Interactive Test");
     await expect(title).toBeVisible();
 
-    // Verify the description
     await expect(canvas.getByText("Testing close behavior")).toBeVisible();
 
     // Verify close button is present
     const closeButton = canvas.getByTestId("app-sheet-close");
     await expect(closeButton).toBeVisible();
 
-    // Click close
     await userEvent.click(closeButton);
 
     // Verify the open button is still present (sheet has closed)

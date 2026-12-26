@@ -158,7 +158,7 @@ export function CampaignCookieJarCreateWorkspace({
       : (selectedRegistryAsset?.decimals ?? 18);
   const tokenSymbol =
     selectedAssetId === "custom"
-      ? ((tokenInfoQuery.data?.[1]?.result as string | undefined) ?? "")
+      ? (tokenInfoQuery.data?.[1]?.result ?? "")
       : (selectedRegistryAsset?.symbol ?? "");
   const tokenAddress =
     selectedAssetId === "custom"

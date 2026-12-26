@@ -2,7 +2,6 @@ import { Button } from "@green-goods/shared/components/Button";
 import { isPasskeyServerEnabled } from "@green-goods/shared/config/passkeyServer";
 import { useAuthActions, useAuthState } from "@green-goods/shared/hooks/auth/useAuth";
 import { usePrimaryAddress } from "@green-goods/shared/hooks/auth/usePrimaryAddress";
-import type { Address } from "@green-goods/shared/types/domain";
 import {
   RiKeyLine,
   RiLogoutBoxRLine,
@@ -108,7 +107,7 @@ export const AccountInfo: React.FC = () => {
                   defaultMessage: "Support or a steward may ask for it.",
                 })}
               </div>
-              <AddressCopy address={primaryAddress as Address} size="compact" />
+              <AddressCopy address={primaryAddress} size="compact" />
             </div>
           </div>
         </Card>

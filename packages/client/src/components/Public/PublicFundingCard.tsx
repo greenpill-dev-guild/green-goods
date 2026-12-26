@@ -170,7 +170,7 @@ export function PublicFundingCard({ open, garden, intent, onClose }: PublicFundi
     activeMutation.reset();
   }, [open, activeMutation]);
 
-  // Escape closes (mirrors PublicFundingMethodSelector behaviour).
+  // Escape closes the card, except while a payment is being submitted.
   useEffect(() => {
     if (!open) return;
     const handler = (event: KeyboardEvent) => {
@@ -320,7 +320,7 @@ export function PublicFundingCard({ open, garden, intent, onClose }: PublicFundi
         assetAddress: selected.assetAddress,
         vaultAddress: selected.destinationAddress,
         amount: tokenAmountWei,
-        receiver: primaryAddress as Address,
+        receiver: primaryAddress,
       },
       {
         onSuccess: () => setStatus("success"),
@@ -539,7 +539,7 @@ interface IdleBodyProps {
   selected: FundingOption | undefined;
   selectedAddress: string;
   onSelectAddress: (next: string) => void;
-  primaryAddress: string | undefined;
+  primaryAddress: Address | undefined;
   tokenAmountWei: bigint;
   usdCents: bigint;
   conversionUnavailable: boolean;

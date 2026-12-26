@@ -87,7 +87,7 @@ export const FAILURE_COPY: Record<
 };
 
 /** Failures that ask for patience rather than a correction read as a caution, not an error. */
-export const CAUTIONS = new Set<keyof typeof FAILURE_COPY>([
+const CAUTIONS = new Set<keyof typeof FAILURE_COPY>([
   "outcome_unknown",
   "paused",
   "rate_limited",

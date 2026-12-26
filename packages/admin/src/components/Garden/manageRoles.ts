@@ -1,3 +1,4 @@
+import type { RoleDirectoryEntry } from "@green-goods/shared/types/garden-detail";
 import type { Address } from "@green-goods/shared/types/domain";
 import { formatAddress } from "@green-goods/shared/utils/app/text";
 import {
@@ -10,10 +11,7 @@ import type { IntlShape } from "react-intl";
 import { getRoleLabel } from "./gardenUtils";
 
 /** A person in the garden, with every role they hold in role order. One row each (DL-049). */
-export interface MemberPerson {
-  address: Address;
-  roles: GardenRole[];
-}
+export type MemberPerson = RoleDirectoryEntry;
 
 /** One role one person holds: the unit a steward selects and removes. */
 export interface RolePair {

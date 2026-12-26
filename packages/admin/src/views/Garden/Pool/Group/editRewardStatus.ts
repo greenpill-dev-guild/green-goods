@@ -4,14 +4,10 @@
  * footer and Try Again never read the same change two ways.
  */
 
+import type { FormatMessage } from "@/components/formatMessage";
 import type { RewardEditProgress } from "@green-goods/shared/hooks/admin-ui/pool/useEditReward";
 import type { CreationSendMode } from "@green-goods/shared/hooks/admin-ui/pool/useSeedTray";
 import type { FlowStatusTone } from "@/components/Layout/FlowStatusRow";
-
-type FormatMessage = (
-  descriptor: { id: string; defaultMessage: string },
-  values?: Record<string, string | number>
-) => string;
 
 export type EditRewardPhase =
   | "ready"

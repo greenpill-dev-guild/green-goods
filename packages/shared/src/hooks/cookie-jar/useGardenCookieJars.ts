@@ -1,12 +1,12 @@
 import { useCallback, useMemo } from "react";
 import { useReadContract, useReadContracts } from "wagmi";
-import type { CookieJar } from "../../types/cookie-jar";
 import type { Address } from "../../types/domain";
-import { COOKIE_JAR_ABI, COOKIE_JAR_MODULE_ABI } from "../../utils/blockchain/abis/cookie-jar";
+import { COOKIE_JAR_MODULE_ABI } from "../../utils/blockchain/abis/cookie-jar";
 import { ERC20_DECIMALS_ABI } from "../../utils/blockchain/abis/erc20";
 import { getNetworkContracts } from "../../utils/blockchain/contracts";
 import { ZERO_ADDRESS } from "../../utils/blockchain/vaults";
 import { useCurrentChain } from "../blockchain/useChainConfig";
+import { decodeJars, jarCurrencies, jarStateReads } from "./cookieJarReads";
 import { STALE_TIME_MEDIUM } from "../../config/query-keys/constants";
 
 interface UseGardenCookieJarsOptions {
@@ -40,7 +40,7 @@ export function useGardenCookieJars(
     refetch: refetchAddresses,
   } = useReadContract({
     chainId,
-    address: moduleAddress as Address,
+    address: moduleAddress,
     abi: COOKIE_JAR_MODULE_ABI,
     functionName: "getGardenJars",
     args: normalizedGarden ? [normalizedGarden] : undefined,
@@ -61,20 +61,8 @@ export function useGardenCookieJars(
   // Step 2: Multicall to read each jar's state
   const jarContracts = useMemo(
     () =>
-      validJarAddresses.flatMap((jarAddr) =>
-        [
-          { address: jarAddr, abi: COOKIE_JAR_ABI, functionName: "CURRENCY" as const },
-          { address: jarAddr, abi: COOKIE_JAR_ABI, functionName: "currencyHeldByJar" as const },
-          { address: jarAddr, abi: COOKIE_JAR_ABI, functionName: "maxWithdrawal" as const },
-          { address: jarAddr, abi: COOKIE_JAR_ABI, functionName: "withdrawalInterval" as const },
-          { address: jarAddr, abi: COOKIE_JAR_ABI, functionName: "paused" as const },
-          {
-            address: jarAddr,
-            abi: COOKIE_JAR_ABI,
-            functionName: "EMERGENCY_WITHDRAWAL_ENABLED" as const,
-          },
-          { address: jarAddr, abi: COOKIE_JAR_ABI, functionName: "MIN_DEPOSIT" as const },
-        ].map((contract) => ({ ...contract, chainId }))
+      validJarAddresses.flatMap((jarAddress) =>
+        jarStateReads(jarAddress).map((contract) => ({ ...contract, chainId }))
       ),
     [validJarAddresses, chainId]
   );
@@ -101,14 +89,10 @@ export function useGardenCookieJars(
   );
 
   // Step 3: Read decimals for each jar's currency (depends on step 2 results)
-  const currencyAddresses = useMemo(() => {
-    if (!multicallResults) return [];
-    const FIELDS_PER_JAR = 7;
-    return validJarAddresses.map((_, i) => {
-      const currency = multicallResults[i * FIELDS_PER_JAR]?.result as Address | undefined;
-      return currency;
-    });
-  }, [multicallResults, validJarAddresses]);
+  const currencyAddresses = useMemo(
+    () => jarCurrencies(multicallResults, validJarAddresses.length),
+    [multicallResults, validJarAddresses]
+  );
 
   const decimalsContracts = useMemo(
     () =>
@@ -143,45 +127,13 @@ export function useGardenCookieJars(
   );
 
   // Step 4: Transform multicall results into CookieJar[]
-  const jars = useMemo<CookieJar[]>(() => {
+  const jars = useMemo(() => {
     if (!multicallResults || !normalizedGarden) return [];
-
-    const FIELDS_PER_JAR = 7;
-    let decimalsIdx = 0;
-    return validJarAddresses
-      .map((jarAddr, i) => {
-        const offset = i * FIELDS_PER_JAR;
-        const currency = multicallResults[offset]?.result as Address | undefined;
-        const balance = multicallResults[offset + 1]?.result as bigint | undefined;
-        const maxWithdrawal = multicallResults[offset + 2]?.result as bigint | undefined;
-        const withdrawalInterval = multicallResults[offset + 3]?.result as bigint | undefined;
-        const isPaused = multicallResults[offset + 4]?.result as boolean | undefined;
-        const emergencyEnabled = multicallResults[offset + 5]?.result as boolean | undefined;
-        const minDeposit = multicallResults[offset + 6]?.result as bigint | undefined;
-
-        const tokenDecimals =
-          currency !== undefined
-            ? ((decimalsResults?.[decimalsIdx++]?.result as number | undefined) ?? 18)
-            : 18;
-
-        // Skip jars where critical data failed to load
-        if (currency === undefined || balance === undefined) return null;
-
-        return {
-          jarAddress: jarAddr,
-          gardenAddress: normalizedGarden,
-          assetAddress: currency,
-          balance: balance ?? 0n,
-          currency: currency,
-          decimals: tokenDecimals,
-          maxWithdrawal: maxWithdrawal ?? 0n,
-          withdrawalInterval: withdrawalInterval ?? 0n,
-          minDeposit: minDeposit ?? 0n,
-          isPaused: isPaused ?? false,
-          emergencyWithdrawalEnabled: emergencyEnabled ?? false,
-        } satisfies CookieJar;
-      })
-      .filter((jar): jar is CookieJar => jar !== null);
+    const gardenJars = validJarAddresses.map((jarAddress) => ({
+      jarAddress,
+      gardenAddress: normalizedGarden,
+    }));
+    return decodeJars(gardenJars, multicallResults, decimalsResults);
   }, [multicallResults, decimalsResults, validJarAddresses, normalizedGarden]);
 
   const refetch = useCallback(async () => {

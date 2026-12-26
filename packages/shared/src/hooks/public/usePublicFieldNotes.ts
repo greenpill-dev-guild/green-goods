@@ -27,6 +27,7 @@
  *   submission volume crosses ~1k attestations.
  */
 
+import { workToFieldNote } from "./fieldNote";
 import { useQuery } from "@tanstack/react-query";
 
 import { DEFAULT_CHAIN_ID } from "../../config/default-chain";
@@ -42,7 +43,6 @@ import {
 } from "../../modules/data/graphql-client";
 import { readPublicApprovedWorks } from "./publicReportingRecords";
 import type { Address } from "../../types/domain";
-import type { EASWork } from "../../types/eas-responses";
 import type { PublicFieldNote } from "./usePublicGardenDetail";
 import { SEASON_ONE_VOLUME_ID, SEASON_ONE_WINDOW } from "./usePublicVolume";
 
@@ -69,20 +69,6 @@ export interface PublicFieldNotesPage {
 }
 
 const DEFAULT_LIMIT = 20;
-
-function adapt(work: EASWork): PublicFieldNote {
-  return {
-    id: work.id,
-    title: work.title,
-    feedback: work.feedback,
-    metadata: work.metadata,
-    media: work.media,
-    gardenerAddress: work.gardenerAddress,
-    gardenAddress: work.gardenAddress,
-    actionUID: work.actionUID,
-    createdAt: work.createdAt,
-  };
-}
 
 export function usePublicFieldNotes(opts: UsePublicFieldNotesOptions = {}) {
   const chainId = opts.chainId ?? DEFAULT_CHAIN_ID;
@@ -140,7 +126,7 @@ export function usePublicFieldNotes(opts: UsePublicFieldNotesOptions = {}) {
       const nextCursor = hasMore ? cursor + limit : undefined;
 
       return {
-        fieldNotes: sliced.map(adapt),
+        fieldNotes: sliced.map(workToFieldNote),
         hasMore,
         nextCursor,
         total,

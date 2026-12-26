@@ -8,10 +8,6 @@ import { useFocusAfterFlip, useMediaQuery } from "@green-goods/shared/hooks/ui/u
 import { cn } from "@green-goods/shared/utils/styles/cn";
 import { AdminDialogHeader } from "./AdminDialogHeader";
 
-// ============================================================================
-// Types
-// ============================================================================
-
 export interface AdminSideSheetProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -45,10 +41,6 @@ const closeButtonClasses = cn(
   "text-[rgb(var(--m3-on-surface-variant))]",
   "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[rgb(var(--tone-focus-ring,var(--m3-primary)))]"
 );
-
-// ============================================================================
-// Component
-// ============================================================================
 
 /**
  * AdminSideSheet — M3 modal side sheet for the three global AppBar surfaces
@@ -139,7 +131,6 @@ export function AdminSideSheet({
           )}
         />
 
-        {/* Sheet panel */}
         <Dialog.Content
           ref={surfaceRef}
           data-component="AdminSideSheet"
@@ -157,8 +148,8 @@ export function AdminSideSheet({
             "sm:top-[var(--admin-sheet-top)] sm:right-[var(--admin-sheet-side-inset)] sm:bottom-[var(--admin-sheet-bottom)] sm:left-auto sm:h-auto sm:max-h-none sm:max-w-none sm:translate-x-0",
             "sm:w-[var(--admin-side-sheet-width)]",
             // Docked, the body and footer share the header's 24px inset: the
-            // panels' SheetBody and SheetFooter read these (qa-session
-            // 2026-10-30 OBS-16). The phone sheet keeps 16px throughout.
+            // panels' SheetBody and SheetFooter read these.
+            // The phone sheet keeps 16px throughout.
             "sm:[--gg-sheet-body-padding:20px_24px] sm:[--gg-sheet-footer-padding:12px_24px]",
             // Solid surface + elevation 2 — dense surfaces stay solid; glass
             // remains Navigation/FAB-only. Below 640px the shared sheet

@@ -87,7 +87,7 @@ export function RecipientPicker({
     Boolean(selectedAddress && selectedAddress.toLowerCase() === address.toLowerCase());
 
   const manualAddress: Address | null = queryIsAddress
-    ? (trimmed as Address)
+    ? trimmed
     : ((resolvedEns as Address | undefined) ?? null);
   const showResolveFailed = looksLikeEns && !ensResolving && !resolvedEns;
   const manualAddressRejected = Boolean(manualAddress && !canSelect(manualAddress));

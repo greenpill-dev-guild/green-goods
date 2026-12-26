@@ -107,8 +107,8 @@ export function PageHeader({
           ) : null}
           {/* Title sits on the M3 scale: title-medium (16/24) at weight 600 —
               the chrome already carries the workspace identity, so the route
-              header stays a waypoint, not a headline (2026-08-25 AD-2; dialog
-              titles keep title-large). No responsive display ramp. */}
+              header stays a waypoint, not a headline (dialog titles
+              keep title-large). No responsive display ramp. */}
           <h1
             className="truncate type-title-md font-semibold text-text-strong"
             title={typeof title === "string" ? title : undefined}

@@ -38,7 +38,6 @@ import {
 } from "@/components/Public/atoms";
 import { ClaimEligibilityNote } from "@/components/Public/ClaimEligibilityNote";
 import { type CookieJarStatus, classifyCookieJarStatus } from "@/components/Public/cookieJarStatus";
-export type CookieJarBucket = "for-you" | "active" | "unresolved";
 const STRICT_PURPOSE_MIN_LENGTH = 27;
 const FALLBACK_CAMPAIGN_COOKIE_JAR_CLAIM_PURPOSE = "Green Goods campaign cookie claim";
 
@@ -573,7 +572,7 @@ function CampaignCookieJarInlineActions({
 
   return (
     <div className="mt-auto grid gap-4 border-t border-stroke-soft-200 pt-4">
-      {/* Success affordances (Afo decision: transient toast, not a receipt).
+      {/* Success affordances: a transient toast, not a receipt.
           Display-only — the mutations' own onSuccess callbacks keep owning the
           input resets. */}
       <TransactionSuccessAffordance

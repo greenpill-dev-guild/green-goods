@@ -44,7 +44,7 @@ import { isZeroAddress } from "../../utils/blockchain/address";
  */
 function getHypercertMinterFallback(chainId: number): Address {
   const deployment = CONSTANTS.DEPLOYMENTS[chainId as keyof typeof CONSTANTS.DEPLOYMENTS];
-  const address = deployment?.addresses?.HypercertMinterUUPS as Address | undefined;
+  const address = deployment?.addresses?.HypercertMinterUUPS;
   if (address && isAddress(address)) {
     return getAddress(address);
   }
@@ -118,7 +118,6 @@ export async function resolveHypercertContracts(chainId: number): Promise<{
       args: [BigInt(chainId)],
     });
 
-    // Validate config response structure
     if (!isNetworkConfig(config)) {
       logger.warn("[hypercert-contracts] Invalid network config response, using fallback", {
         chainId,

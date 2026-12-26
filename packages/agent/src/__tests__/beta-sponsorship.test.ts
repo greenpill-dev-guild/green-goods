@@ -13,6 +13,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { createServer, type AgentServer } from "../api/server";
 import { registerBetaSponsorshipRoute } from "../api/routes/beta-sponsorship";
 import { readBetaSponsorshipConfig } from "../services/beta-sponsorship";
+import { logger } from "../services/logger";
 
 const root = "0xf401f34378384713222d1d21f63359cc4e8a858a";
 const usdc = "0xaf88d065e77c8cc2239327c5edb3a432268e5831";
@@ -269,6 +270,33 @@ describe("beta sponsorship endpoint", () => {
     expect(verify).toHaveBeenLastCalledWith(
       expect.objectContaining({ address: sender, chainId: 42161 })
     );
+  });
+
+  it("answers unavailable and records it when the wallet proof cannot be checked", async () => {
+    const logged = vi.spyOn(logger, "error").mockImplementation(() => undefined);
+    const betaApp = new Hono();
+    const config = readBetaSponsorshipConfig({ ...stageEnv, BETA_SPONSORSHIP_WALLET: sender })!;
+    registerBetaSponsorshipRoute(betaApp, config, async () => {
+      throw new Error("RPC timeout");
+    });
+    const response = await betaApp.request("/api/beta/sponsorship", {
+      method: "POST",
+      headers: { Origin: "https://beta.greengoods.app", "Content-Type": "application/json" },
+      body: JSON.stringify({
+        jsonrpc: "2.0",
+        id: 7,
+        method: "pm_getPaymasterData",
+        params: [operation(kernelCall([join])), entryPoint07Address, "0xa4b1"],
+        walletProof: { signature: "0x1234", expiresAt: Math.floor(Date.now() / 1000) + 60 },
+      }),
+    });
+
+    expect(response.status).toBe(503);
+    expect(logged).toHaveBeenCalledWith(
+      { route: "beta-sponsorship", stage: "wallet_proof", errorName: "Error" },
+      "Public route unavailable"
+    );
+    logged.mockRestore();
   });
 
   it("keeps the upstream credential and provider errors out of responses", async () => {

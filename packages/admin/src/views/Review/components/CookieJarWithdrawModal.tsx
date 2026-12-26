@@ -142,7 +142,6 @@ export function CookieJarWithdrawModal({
       }}
     >
       <div className="space-y-4">
-        {/* Jar select */}
         <AdminSelect
           id="withdraw-jar-select"
           label={formatMessage({ id: "app.cookieJar.title", defaultMessage: "Cookie jar" })}
@@ -197,7 +196,6 @@ export function CookieJarWithdrawModal({
           </Button>
         </div>
 
-        {/* Purpose */}
         <AdminTextArea
           id="withdraw-purpose"
           label={formatMessage({ id: "app.cookieJar.purpose", defaultMessage: "Purpose" })}
@@ -213,7 +211,6 @@ export function CookieJarWithdrawModal({
           rows={2}
         />
 
-        {/* Error feedback */}
         <TxInlineFeedback
           visible={Boolean(withdrawMutation.error)}
           severity={withdrawTxError.view.severity}

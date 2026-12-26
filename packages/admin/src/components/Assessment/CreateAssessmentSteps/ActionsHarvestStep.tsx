@@ -53,7 +53,6 @@ export function ActionsHarvestStep({ showValidation, isSubmitting }: ActionsHarv
     setField("selectedActionUIDs", next);
   };
 
-  // Local validation errors
   const fieldErrors = useMemo(
     () => ({
       reportingPeriodStart:
@@ -90,7 +89,6 @@ export function ActionsHarvestStep({ showValidation, isSubmitting }: ActionsHarv
 
   return (
     <div className="space-y-6">
-      {/* Action Multi-Select */}
       <Section
         title={formatMessage({
           id: "app.admin.assessment.domainAction.actionsTitle",
@@ -214,7 +212,6 @@ export function ActionsHarvestStep({ showValidation, isSubmitting }: ActionsHarv
         <span className="block min-h-[1.25rem] type-meta text-error-dark">{"\u00A0"}</span>
       </Section>
 
-      {/* Reporting Period */}
       <Section
         title={formatMessage({
           id: "app.admin.assessment.actionsHarvest.sectionTitle",

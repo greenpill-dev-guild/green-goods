@@ -16,10 +16,6 @@ import {
 import { createTestQueryClient } from "../../test-utils/query-client";
 import { renderHookWithQueryClient } from "../../test-utils/query-client-render";
 
-// ============================================
-// Mocks
-// ============================================
-
 vi.mock("../../../modules/data/graphql-client", () => ({
   greenGoodsIndexer: { query: async () => ({ data: { Commitment: [] } }) },
   createEasClient: () => ({ query: async () => ({ data: {} }) }),
@@ -57,14 +53,6 @@ vi.mock("../../../config/default-chain", () => ({
 }));
 
 import { usePublicGardenDetail } from "../../../hooks/public/usePublicGardenDetail";
-
-// ============================================
-// Helpers
-// ============================================
-
-// ============================================
-// Tests
-// ============================================
 
 describe("usePublicGardenDetail", () => {
   let queryClient: QueryClient;
@@ -298,7 +286,6 @@ describe("usePublicGardenDetail", () => {
 
     const data = result.current.data;
     expect(data?.fieldNotes).toHaveLength(2);
-    // Most recent first
     expect(data?.fieldNotes[0]?.id).toBe("work-2");
     expect(data?.fieldNotes[0]?.metadata).toBe(work2.metadata);
     expect(data?.assessmentCount).toBe(1);

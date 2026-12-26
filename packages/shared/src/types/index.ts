@@ -30,13 +30,7 @@
  *   temporal.d.ts - Temporal API declarations
  */
 
-// ============================================
-// Auth Types
-// ============================================
 export type { AuthMode, BaseAuthContext, SmartAccountClientResolver } from "./auth";
-// ============================================
-// Blockchain Types
-// ============================================
 export type { ChainId, DeploymentConfig } from "./blockchain";
 export {
   KARMA_REQUIRED_SYNC_VERSION,
@@ -45,9 +39,6 @@ export {
   type KarmaIntegrationStatusName,
   type KarmaProjectionState,
 } from "./karma";
-// ============================================
-// Contract Types
-// ============================================
 export type {
   CreateGardenParams,
   DeploymentParams,
@@ -58,9 +49,6 @@ export type {
   MarketplaceReadinessUnavailable,
   NetworkContracts,
 } from "./contracts";
-// ============================================
-// Conviction Types
-// ============================================
 export type {
   AllocateHypercertSupportParams,
   ConvictionAllocations,
@@ -78,9 +66,6 @@ export type {
   SetRoleHatIdsParams,
   VoterAllocation,
 } from "./conviction";
-// ============================================
-// Cookie Jar Types
-// ============================================
 export type {
   CampaignCookieJar,
   CampaignCookieJarCampaign,
@@ -98,9 +83,6 @@ export type {
   CreateCampaignCookieJarParams,
   IndexedCampaignCookieJar,
 } from "./cookie-jar";
-// ============================================
-// Garden Detail Types
-// ============================================
 export type {
   ActivityFilter,
   GardenActivityEvent,
@@ -111,9 +93,6 @@ export type {
   TabBadgeSeverity,
   TabBadgeState,
 } from "./garden-detail";
-// ============================================
-// Domain Types
-// ============================================
 export type {
   Action,
   ActionCard,
@@ -158,9 +137,6 @@ export {
   Domain,
   VerificationMethod,
 } from "./domain";
-// ============================================
-// EAS Response Types
-// ============================================
 export type {
   EASAttestationRaw,
   EASAttestationsResponse,
@@ -178,9 +154,6 @@ export type {
   WeightSchemeConfig,
   YieldAllocation,
 } from "./gardens-community";
-// ============================================
-// Gardens Community Types
-// ============================================
 export {
   DEFAULT_SPLIT_CONFIG,
   MIN_YIELD_THRESHOLD_USD,
@@ -216,13 +189,7 @@ export type {
   TimeframeDefinition,
   WorkApprovalNode,
 } from "./hypercerts";
-// ============================================
-// Hypercert Types
-// ============================================
 export { ACTION_DOMAINS, LISTING_DEFAULTS } from "./hypercerts";
-// ============================================
-// Indexer Response Types
-// ============================================
 export type {
   IndexerAction,
   IndexerActionsResponse,
@@ -239,9 +206,6 @@ export type {
   IndexerGardenersResponse,
   IndexerGardensResponse,
 } from "./indexer-responses";
-// ============================================
-// Job Queue Types
-// ============================================
 export type {
   ApprovalJobPayload,
   CachedWork,
@@ -260,9 +224,6 @@ export type {
   WorkDraftRecord,
   WorkJobPayload,
 } from "./job-queue";
-// ============================================
-// Offline Types
-// ============================================
 export type {
   DuplicateCheckResult,
   OfflineCapabilities,
@@ -270,9 +231,6 @@ export type {
   OfflineStatus,
   SyncMetrics,
 } from "./offline";
-// ============================================
-// Vault Types
-// ============================================
 export type {
   DepositParams,
   EmergencyPauseParams,

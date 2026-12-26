@@ -71,8 +71,8 @@ export function MyDepositRow({ deposit, vault, gardenAddress }: MyDepositRowProp
         assetAddress: vault.asset,
         vaultAddress: vault.vaultAddress,
         amount: parsedAmount,
-        owner: primaryAddress as Address,
-        receiver: primaryAddress as Address,
+        owner: primaryAddress,
+        receiver: primaryAddress,
       },
       { onSuccess: () => setAmountInput("") }
     );

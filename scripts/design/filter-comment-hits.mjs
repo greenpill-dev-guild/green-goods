@@ -80,7 +80,10 @@ export function filterCommentHits(input, pattern, root = process.cwd()) {
     encoding: "utf8",
     maxBuffer: Buffer.byteLength(input) * 2 + 1024,
   });
-  if (result.error || ![0, 1].includes(result.status)) {
+  // grep can reject the expression and exit before it reads its input. spawnSync then reports a
+  // broken pipe, so grep's own verdict is read first.
+  if (result.status > 1) throw new Error(`Token expression failed: ${result.stderr.trim()}`);
+  if (result.error || result.status === null) {
     throw result.error ?? new Error(`Token expression failed: ${result.stderr.trim()}`);
   }
   return result.stdout.split("\n").filter(Boolean).map((row) => {

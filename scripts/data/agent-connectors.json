@@ -19,7 +19,7 @@
     "github": {
       "display": "GitHub",
       "purpose": "Pull requests, review threads, commit ranges, and releases. The gh CLI covers the same ground when no connector is present.",
-      "rules": ".claude/skills/ship/SKILL.md"
+      "rules": ".claude/skills/ship-change/SKILL.md"
     },
     "google-drive": {
       "display": "Google Drive",

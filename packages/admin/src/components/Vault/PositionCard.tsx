@@ -80,7 +80,7 @@ export function PositionCard({
   const assetSymbol = getVaultAssetSymbol(vault.asset, vault.chainId);
   const { preview } = useVaultPreview({
     vaultAddress: vault.vaultAddress,
-    userAddress: ZERO_ADDRESS as Address,
+    userAddress: ZERO_ADDRESS,
     enabled: hasDeposits,
   });
   const totalAssets = preview?.totalAssets ?? netDeposited;
@@ -111,13 +111,13 @@ export function PositionCard({
   const { data: diagnosticData, refetch: refetchDiagnostics } = useReadContracts({
     contracts: [
       {
-        address: vault.vaultAddress as Address,
+        address: vault.vaultAddress,
         abi: OCTANT_VAULT_ABI,
         functionName: "isShutdown",
         args: [],
       },
       {
-        address: vault.vaultAddress as Address,
+        address: vault.vaultAddress,
         abi: OCTANT_VAULT_ABI,
         functionName: "depositLimit",
         args: [],
@@ -125,10 +125,9 @@ export function PositionCard({
     ] as const,
     query: { enabled: !vaultAcceptingDeposits && isModuleOwner },
   });
-  const isShutdown =
-    diagnosticData?.[0]?.status === "success" ? (diagnosticData[0].result as boolean) : false;
+  const isShutdown = diagnosticData?.[0]?.status === "success" ? diagnosticData[0].result : false;
   const depositLimitRaw =
-    diagnosticData?.[1]?.status === "success" ? (diagnosticData[1].result as bigint) : null;
+    diagnosticData?.[1]?.status === "success" ? diagnosticData[1].result : null;
 
   // Only show auto-allocation CTA when this is specifically the legacy misconfiguration:
   // not shutdown, and deposit limit is zero (the hallmark of missing auto-allocation wiring)

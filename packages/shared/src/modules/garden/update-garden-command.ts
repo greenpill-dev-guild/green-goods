@@ -1,7 +1,7 @@
 import type { Abi } from "viem";
 import type { Address } from "../../types/domain";
 
-export type GardenUpdateValue = string | boolean | bigint;
+type GardenUpdateValue = string | boolean | bigint;
 
 export interface UpdateGardenCommand {
   gardenAddress: Address;

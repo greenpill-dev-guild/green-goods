@@ -14,12 +14,10 @@ import { createTestQueryClient } from "../../test-utils/query-client";
 import { renderHookWithProviders } from "../../test-utils/render-helpers";
 import type { Job, WorkJobPayload } from "../../../types/job-queue";
 
-// ── Constants ───────────────────────────────────────────────────────────────
 const TEST_CHAIN_ID = 11155111;
 const TEST_GARDEN = "0x2222222222222222222222222222222222222222";
 const TEST_PRIMARY_ADDRESS = "0x1111111111111111111111111111111111111111";
 
-// ── Mock data ───────────────────────────────────────────────────────────────
 const mockGetWorkListPage = vi.fn();
 vi.mock("../../../modules/job-queue/work-completions", () => ({
   retireWorkCompletionSnapshots: vi.fn(async () => {}),
@@ -41,7 +39,6 @@ vi.mock("../../../config/default-chain", () => ({
 vi.mock("../../../modules/data/eas", () => ({
   WORK_LIST_PAGE_SIZE: 50,
   getWorkListPage: (...args: unknown[]) => mockGetWorkListPage(...args),
-  getWorkApprovalsForWorks: (...args: unknown[]) => mockGetWorkApprovalsForWorks(...args),
   readWorkApprovalsForWorks: async (...args: unknown[]) => {
     try {
       return { approvals: await mockGetWorkApprovalsForWorks(...args), failedWorkUIDs: [] };
@@ -116,13 +113,6 @@ vi.mock("../../../config/query-keys/work", () => ({
     metadata: (raw: string) => ["works", "metadata", raw],
     approvals: (_address?: string, chainId?: number) => ["works", "approvals", chainId],
     merged: (gardenId: string, chainId: number) => ["works", "merged", gardenId, chainId],
-  },
-}));
-
-vi.mock("../../../config/query-keys/misc", () => ({
-  queueKeys: {
-    pendingCount: () => ["queue", "pendingCount"],
-    stats: () => ["queue", "stats"],
   },
 }));
 

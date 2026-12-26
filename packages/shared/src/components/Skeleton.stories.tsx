@@ -1,8 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react";
 import { SkeletonCard, SkeletonGrid, SkeletonText } from "./Skeleton";
 
-// --- SkeletonText ---
-
 const textMeta: Meta<typeof SkeletonText> = {
   title: "Shared/Primitives/Skeleton",
   component: SkeletonText,
@@ -52,8 +50,6 @@ export const ManyLines: TextStory = {
   },
 };
 
-// --- SkeletonCard stories rendered via the Gallery ---
-
 export const CardDefault: StoryObj<typeof SkeletonCard> = {
   render: () => (
     <div className="max-w-md">
@@ -78,8 +74,6 @@ export const CardBodyOnly: StoryObj<typeof SkeletonCard> = {
   ),
 };
 
-// --- SkeletonGrid stories ---
-
 export const GridDefault: StoryObj<typeof SkeletonGrid> = {
   render: () => <SkeletonGrid />,
 };
@@ -91,8 +85,6 @@ export const GridTwoColumns: StoryObj<typeof SkeletonGrid> = {
 export const GridFourColumns: StoryObj<typeof SkeletonGrid> = {
   render: () => <SkeletonGrid count={8} columns={4} />,
 };
-
-// --- Gallery ---
 
 export const Gallery: StoryObj = {
   render: () => (

@@ -270,7 +270,7 @@ export function SeedCommitmentDialog({
   });
 
   const goNext = useCallback(async () => {
-    const valid = await form.trigger(stepFieldsFor(currentStep, form.getValues("kind")), {
+    const valid = await form.trigger(stepFieldsFor(currentStep), {
       shouldFocus: true,
     });
     if (valid && !closedSeedActions(form.getValues(), actions, chainId, Date.now()).length)

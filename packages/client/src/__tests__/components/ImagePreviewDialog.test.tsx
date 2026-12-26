@@ -10,14 +10,7 @@ import { useState } from "react";
 import { useUIStore } from "@green-goods/shared/stores/useUIStore";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-// Mock ImageWithFallback to avoid image loading issues
-vi.mock("@/components/Display", () => ({
-  ImageWithFallback: ({ src, alt, style, ...props }: any) => (
-    <img src={src} alt={alt} style={style} {...props} />
-  ),
-}));
-
-import { ImagePreviewDialog } from "../../components/Display/ImagePreviewDialog";
+import { ImagePreviewDialog } from "@green-goods/shared/components/Dialog/ImagePreviewDialog";
 
 const IMAGES = [
   "https://via.placeholder.co/300x300?text=1",
@@ -162,12 +155,10 @@ describe("ImagePreviewDialog", () => {
 
     const img = screen.getByAltText("Preview 1");
 
-    // Zoom in first
     const zoomInBtn = screen.getByRole("button", { name: /zoom in/i });
     await user.click(zoomInBtn);
     expect(img.style.transform).toContain("scale(1.25)");
 
-    // Reset
     const resetBtn = screen.getByRole("button", { name: /reset zoom/i });
     await user.click(resetBtn);
     // Scale should reset to 1

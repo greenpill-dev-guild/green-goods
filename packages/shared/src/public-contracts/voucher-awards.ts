@@ -118,7 +118,7 @@ export function parseVoucherAwardInput(value: unknown): VoucherAwardInput {
     recipient: address(v.recipient),
     amount: v.amount,
     reason: v.reason.trim(),
-    reference: v.reference as string | null,
+    reference: v.reference,
   };
   if (award.reserve === award.recipient) throw new Error("Reserve cannot award itself");
   return award;

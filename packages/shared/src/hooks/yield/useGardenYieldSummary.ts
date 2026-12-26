@@ -37,7 +37,7 @@ export function useGardenYieldSummary(
     queryKey: yieldKeys.gardenSummary(normalizedGarden ?? "", chainId),
     queryFn: async () => {
       if (!normalizedGarden) return [];
-      const allocations = await getGardenYieldAllocations(normalizedGarden as Address, chainId);
+      const allocations = await getGardenYieldAllocations(normalizedGarden, chainId);
       logger.debug("[useGardenYieldSummary] Fetched allocations", {
         gardenAddress: normalizedGarden,
         chainId,

@@ -8,7 +8,11 @@ import { useEffectiveToolbarPermissions } from "../../roles/useEffectiveToolbarP
 import { useMemo } from "react";
 import type { IntlShape } from "react-intl";
 import { ADMIN_COMMAND_ROUTES, type AdminWorkspacePermission } from "../navigation/workspaceViews";
-import { buildCommandPaletteResults, type SearchResult } from "./commandPalette.results";
+import {
+  type AssessmentCommandItem,
+  buildCommandPaletteResults,
+  type SearchResult,
+} from "./commandPalette.results";
 
 export interface CommandPaletteGroup {
   category: SearchResult["category"];
@@ -38,12 +42,6 @@ const RESULT_CATEGORY_ORDER: SearchResult["category"][] = [
 interface CommandPaletteDataOptions {
   query: string;
   formatMessage: IntlShape["formatMessage"];
-}
-
-interface AssessmentCommandItem {
-  id: string;
-  gardenAddress: string;
-  title?: string | null;
 }
 
 export interface CommandPaletteDataSource {

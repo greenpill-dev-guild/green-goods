@@ -81,15 +81,14 @@ const REQUIRED_CLIENT_STORIES = [
  * admin coverage contract.
  */
 const NON_VISUAL_ADMIN_COMPONENTS = new Set<string>([
-  // Internal helpers for the Assessment wizard step set (LabeledField,
-  // Section, DOMAIN_GUIDANCE, etc.). Rendered through the step stories.
+  // Internal helpers for the Assessment wizard step set (Section,
+  // knownDomain, formatDomainGuidance, etc.). Rendered through the step stories.
   "components/Assessment/CreateAssessmentSteps/shared.tsx",
 
   // Non-visual left-inspector channel: a React context + hooks
   // (LeftSheetProvider / useLeftSheetConfig / useRouteBackedLeftSheetConfig)
   // that carry descriptor config up to CanvasLayout's AdminDialog. No rendered
   // UI of its own — the dialog it drives is covered by CanvasLayout stories.
-  // Re-homed here from the retired shared Canvas/LeftSheetContext.tsx.
   "components/Layout/leftSheetChannel.tsx",
 
   // Boot sequence glue. `bootAdmin.tsx` is the entry-point orchestration
@@ -169,11 +168,9 @@ const NON_VISUAL_ADMIN_VIEWS = new Set<string>([
   "Review/components/ReviewStageContent.tsx",
 ]);
 
-// Currently empty: the former entries (Canvas/CanvasSheetInternals.tsx,
-// Canvas/LeftSheetContext.tsx) were removed when the shared Canvas side sheets
-// were retired in favor of the admin AdminDialog inspector. Kept declared so the
-// shared-component coverage pass can reference it; add non-visual shared paths
-// here with a why-comment if one appears.
+// Currently empty. Kept declared so the shared-component coverage pass can
+// reference it; add non-visual shared paths here with a why-comment if one
+// appears.
 const NON_VISUAL_SHARED_COMPONENTS = new Set<string>([]);
 
 /**
@@ -267,7 +264,6 @@ function isTypeOnlyFile(filePath: string): boolean {
       continue;
     }
 
-    // Re-exports of types
     if (trimmed.startsWith("export {") && trimmed.includes("type")) {
       continue;
     }

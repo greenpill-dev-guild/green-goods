@@ -311,7 +311,7 @@ export function EditGardenDialog({
                 dangling below the grid. */}
                 <GardenMetadata
                   gardenId={garden.id as Address}
-                  tokenAddress={garden.tokenAddress as Address}
+                  tokenAddress={garden.tokenAddress}
                   tokenId={BigInt(garden.tokenID)}
                   chainId={garden.chainId}
                 />

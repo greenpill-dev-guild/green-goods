@@ -5,9 +5,7 @@ import { cn } from "../../utils/styles/cn";
 import type { FabAction, FabConfig } from "./NavigationBar";
 import { nextSpeedDialActionId } from "./speedDialNavigation";
 
-// ----------------------------------------------------------------------------
 // FAB + Speed Dial — sits in the nav bar row, far-right
-// ----------------------------------------------------------------------------
 
 interface FabButtonProps {
   config: FabConfig;

@@ -54,6 +54,7 @@ interface ReviewStageContentProps {
   onCloseCommitment: () => void;
   onOpenWorkDetail: (workId: string) => void;
   onClearSearch: () => void;
+  onRetry?: () => void;
   onOpenCertification: (assessmentId: string) => void;
   onOpenHypercert: (hypercertId: string) => void;
   reviewBatch?: ReviewBatch;
@@ -91,6 +92,7 @@ export function ReviewStageContent({
   onCloseCommitment,
   onOpenWorkDetail,
   onClearSearch,
+  onRetry,
   onOpenCertification,
   onOpenHypercert,
   reviewBatch,
@@ -130,6 +132,7 @@ export function ReviewStageContent({
         hasDataError={hasDataError}
         searchQuery={normalizedSearch ? debouncedSearch : ""}
         onClearSearch={onClearSearch}
+        onRetry={onRetry}
         createHref={createAssessmentHref}
         selectedAssessmentId={selectedCertificationId}
         onOpenAssessment={onOpenCertification}
@@ -158,6 +161,7 @@ export function ReviewStageContent({
       hasDataError={hasDataError}
       searchQuery={normalizedSearch ? debouncedSearch : ""}
       onClearSearch={onClearSearch}
+      onRetry={onRetry}
       createHref={createHypercertHref}
       onOpenHypercert={onOpenHypercert}
       older={olderHypercerts}

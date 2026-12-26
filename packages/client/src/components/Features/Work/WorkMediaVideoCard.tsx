@@ -26,7 +26,7 @@ export function WorkMediaVideoCard({
 
   return (
     <div className="relative">
-      {/* eslint-disable-next-line jsx-a11y/media-has-caption -- user-generated content */}
+      {/* No captions: the video is user-generated. */}
       <video
         src={url || undefined}
         controls={isPlaying}

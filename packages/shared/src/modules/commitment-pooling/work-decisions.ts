@@ -1,4 +1,4 @@
-import { readContract as wagmiReadContract, type Config } from "@wagmi/core";
+import { readContract as wagmiReadContract } from "@wagmi/core";
 import { isHex, type Hex } from "viem";
 
 import { getWagmiConfig } from "../../config/wallet-config";
@@ -48,7 +48,7 @@ export interface CommitmentWorkDecisionDependencies {
 
 function unavailable(attribution: CommitmentWorkAttributionRecord): CommitmentWorkDecision {
   return {
-    workUID: attribution.workUID as Hex,
+    workUID: attribution.workUID,
     attribution,
     state: "unavailable",
     currentDecisionUID: null,
@@ -93,13 +93,13 @@ export async function selectCommitmentWorkDecisions(input: {
     uid: Hex
   ) => {
     const config = getWagmiConfig();
-    return (await wagmiReadContract(config as Config, {
+    return await wagmiReadContract(config, {
       address: resolver,
       abi: WorkDecisionSequenceResolverABI,
       functionName,
       args: [uid],
       chainId: input.chainId,
-    })) as bigint;
+    });
   };
   const readLatestSequence =
     input.dependencies?.readLatestSequence ??

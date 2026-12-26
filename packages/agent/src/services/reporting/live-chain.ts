@@ -273,14 +273,14 @@ export function createLiveReportingChain(options: LiveChainOptions): ReportingCh
         strict: true,
       });
       return logs.map((log) => ({
-        uid: log.args.uid as Hex,
+        uid: log.args.uid,
         recipient: lower(log.args.recipient as string),
         attester: lower(log.args.attester as string),
-        schemaUID: log.args.schemaUID as Hex,
-        transactionHash: log.transactionHash as Hex,
-        blockHash: log.blockHash as Hex,
-        blockNumber: log.blockNumber as bigint,
-        logIndex: log.logIndex as number,
+        schemaUID: log.args.schemaUID,
+        transactionHash: log.transactionHash,
+        blockHash: log.blockHash,
+        blockNumber: log.blockNumber,
+        logIndex: log.logIndex,
       }));
     },
 
@@ -325,9 +325,7 @@ export function createLiveReportingChain(options: LiveChainOptions): ReportingCh
       const module = options.delegationModules?.find((entry) => entry.chainId === chainId);
       if (!module?.singleCallPolicy || !module.singleCallPolicyCodeHash)
         throw new PermissionStateUnavailableError();
-      const reader = createPermissionReader(
-        client as unknown as Parameters<typeof createPermissionReader>[0]
-      );
+      const reader = createPermissionReader(client as Parameters<typeof createPermissionReader>[0]);
       await reader.assertKernel(account as Addr);
       const view = await reader.permission(account as Addr, permissionId);
       if (

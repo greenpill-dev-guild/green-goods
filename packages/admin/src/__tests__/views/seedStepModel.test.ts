@@ -83,11 +83,9 @@ describe("seedStepModel", () => {
   });
 
   it("asks every kind, garden work included, for the unit it counts", () => {
-    expect(stepFieldsFor("howMuch", "GARDEN_WORK")).toContain("unitLabel");
-    expect(stepFieldsFor("howMuch", "GARDEN_WORK")).toContain("targetUnits");
-    expect(stepFieldsFor("howMuch", "SERVICE")).toContain("unitLabel");
-    expect(stepFieldsFor("howMuch", "SEASON_CAMPAIGN")).toContain("unitLabel");
-    expect(stepFieldsFor("proof", "GARDEN_WORK")).toEqual(STEP_FIELDS.proof);
+    expect(stepFieldsFor("howMuch")).toContain("unitLabel");
+    expect(stepFieldsFor("howMuch")).toContain("targetUnits");
+    expect(stepFieldsFor("proof")).toEqual(STEP_FIELDS.proof);
   });
 
   it("names the first reason seeding is off", () => {

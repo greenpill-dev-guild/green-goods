@@ -94,7 +94,7 @@ export function EndowmentSheet({
 
   const { data: balance } = useErc20Balance({
     address: primaryAddress as Address | undefined,
-    token: selectedVault?.asset as Address | undefined,
+    token: selectedVault?.asset,
     query: { enabled: isOpen && Boolean(primaryAddress && selectedVault) },
   });
 
@@ -117,7 +117,7 @@ export function EndowmentSheet({
   const debouncedAmount = useDebouncedValue(amount, 300);
 
   const { preview } = useVaultPreview({
-    vaultAddress: selectedVault?.vaultAddress as Address | undefined,
+    vaultAddress: selectedVault?.vaultAddress,
     amount: debouncedAmount,
     userAddress: primaryAddress as Address | undefined,
     enabled: isOpen && Boolean(selectedVault && debouncedAmount > 0n),
@@ -130,9 +130,9 @@ export function EndowmentSheet({
       selectedVault && primaryAddress
         ? {
             kind: "vault",
-            address: selectedVault.vaultAddress as Address,
-            asset: selectedVault.asset as Address,
-            receiver: primaryAddress as Address,
+            address: selectedVault.vaultAddress,
+            asset: selectedVault.asset,
+            receiver: primaryAddress,
           }
         : null,
     amount,
@@ -152,7 +152,7 @@ export function EndowmentSheet({
         assetAddress: selectedVault.asset,
         vaultAddress: selectedVault.vaultAddress,
         amount,
-        receiver: primaryAddress as Address,
+        receiver: primaryAddress,
       },
       { onSuccess: () => setAmountInput("") }
     );

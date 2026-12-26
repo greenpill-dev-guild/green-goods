@@ -180,20 +180,20 @@ export function bookingTransfers(ctx: BookingContext): ServiceTransfer[] {
   if (refund > 0n)
     transfers.push({
       id: "refund",
-      label: t("rd.leg.back", { n: values.back! }),
+      label: t("rd.leg.back", { n: values.back }),
       detail:
         final.refund.state === "failed"
-          ? t("rd.leg.backFail", { n: values.back! })
+          ? t("rd.leg.backFail", { n: values.back })
           : t("rd.leg.backSub"),
       ...pill(final.refund.state),
     });
   if (release > 0n)
     transfers.push({
       id: "release",
-      label: t("rd.leg.rel", { n: values.rel! }),
+      label: t("rd.leg.rel", { n: values.rel }),
       detail:
         final.release.state === "failed"
-          ? t("rd.leg.relFail", { n: values.rel! })
+          ? t("rd.leg.relFail", { n: values.rel })
           : t("rd.leg.relSub"),
       ...pill(final.release.state),
     });

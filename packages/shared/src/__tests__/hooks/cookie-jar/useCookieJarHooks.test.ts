@@ -21,10 +21,6 @@ const TEST_GARDEN = "0x1111111111111111111111111111111111111111" as `0x${string}
 const TEST_JAR = "0x3333333333333333333333333333333333333333" as `0x${string}`;
 const TEST_TX_HASH = "0xabcdef1234567890abcdef1234567890abcdef1234567890abcdef1234567890";
 
-// ============================================
-// Mocks
-// ============================================
-
 const mocks = await vi.hoisted(async () => ({
   senderAvailable: true,
   sender: (await import("../../test-utils/transaction-fakes")).createMockTransactionSender({
@@ -65,48 +61,11 @@ vi.mock("../../../components/toast", () => ({
   },
 }));
 
-vi.mock("../../../utils/blockchain/abis", () => ({
-  COOKIE_JAR_ABI: [],
-  COOKIE_JAR_MODULE_ABI: [],
-  ERC20_ALLOWANCE_ABI: [],
-  ERC20_DECIMALS_ABI: [],
-}));
-
-vi.mock("../../../config/query-keys", () => ({
-  queryInvalidation: {
-    onCookieJarAdminAction: () => [["greengoods", "cookieJar"]],
-    onCookieJarDeposit: () => [["greengoods", "cookieJar"]],
-    onCookieJarWithdraw: () => [["greengoods", "cookieJar"]],
-  },
-  INDEXER_LAG_SCHEDULE_MS: [2000, 5000, 15000],
-  queryKeys: {
-    cookieJar: {
-      all: ["greengoods", "cookieJar"],
-      byGarden: () => ["greengoods", "cookieJar", "garden"],
-    },
-  },
-  STALE_TIME_MEDIUM: 30000,
-}));
-
 vi.mock("../../../hooks/utils/useTimeout", () => ({
   useProgressiveInvalidation: (callback: () => void) => ({
     start: vi.fn(callback),
     cancel: vi.fn(),
   }),
-}));
-
-vi.mock("../../../hooks/utils/useSafeMutation", () => ({
-  useSafeMutation: (mutation: unknown) => mutation,
-}));
-
-vi.mock("../../../hooks/auth/useUser", () => ({
-  useUser: () => ({
-    primaryAddress: "0x2222222222222222222222222222222222222222",
-  }),
-}));
-
-vi.mock("../../../config/wallet-config", () => ({
-  getWagmiConfig: () => ({}),
 }));
 
 vi.mock("@wagmi/core", async (importOriginal) => ({
@@ -155,10 +114,6 @@ async function expectRejectedMutation<TVariables>(
     { metadata: { gardenAddress: TEST_GARDEN, jarAddress: TEST_JAR } }
   );
 }
-
-// ============================================
-// Jar setting hooks
-// ============================================
 
 describe("cookie jar setting hooks", () => {
   let queryClient: QueryClient;

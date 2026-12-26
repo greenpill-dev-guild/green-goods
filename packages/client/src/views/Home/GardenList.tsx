@@ -20,13 +20,11 @@ interface GardenListProps {
   onCardClick: (id: string) => void;
   /** The one tag on a card's photo, such as Explore's Member, Waiting for approval or Open. */
   tagFor?: (garden: Garden) => string | undefined;
-  // Loading states
   showSkeleton: boolean;
   timedOut: boolean;
   isError: boolean;
   isOnline: boolean;
   onRetry: () => void;
-  // Filter context
   scope: GardenFilterScope;
   isFilterActive: boolean;
   hasUserAddress: boolean;

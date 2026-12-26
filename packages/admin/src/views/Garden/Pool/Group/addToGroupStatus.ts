@@ -4,6 +4,7 @@
  * already exists.
  */
 
+import type { FormatMessage } from "@/components/formatMessage";
 import type {
   CreationSendMode,
   SeedCopyProgress,
@@ -37,11 +38,6 @@ export function addToGroupRefusal(input: {
   if (input.poolState !== "OPEN" || !cycleOpen) return "closed";
   return viewer && first.creator?.toLowerCase() === viewer.toLowerCase() ? null : "not-creator";
 }
-
-type FormatMessage = (
-  descriptor: { id: string; defaultMessage: string },
-  values?: Record<string, string | number>
-) => string;
 
 export interface AddToGroupStatus {
   phase: CreationPassState["phase"];

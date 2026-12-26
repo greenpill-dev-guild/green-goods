@@ -2,11 +2,10 @@ import { DEFAULT_CHAIN_ID } from "../../config/default-chain";
 import type {
   GreenWillBadgeDefinition,
   GreenWillBadgeGrant,
-  GreenWillBadgeId,
   GreenWillBadgeOwnership,
-  GreenWillSourceRef,
 } from "../../types/greenwill";
 import { normalizeAddress } from "../../utils/blockchain/address";
+import { toBigInt } from "../../utils/to-bigint";
 import { logger } from "../app/logger";
 import { greenGoodsIndexer } from "./graphql-client";
 
@@ -120,13 +119,6 @@ interface GreenWillBadgeGrantResponse {
   }>;
 }
 
-function toBigInt(value: bigint | number | string | null | undefined): bigint {
-  if (typeof value === "bigint") return value;
-  if (typeof value === "number") return BigInt(value);
-  if (typeof value === "string" && value.length > 0) return BigInt(value);
-  return 0n;
-}
-
 function toNumber(value: number | string | null | undefined): number {
   if (typeof value === "number") return value;
   if (typeof value === "string" && value.length > 0) return Number(value);
@@ -143,7 +135,7 @@ function mapBadgeDefinition(
   return {
     id: definition.id,
     chainId: definition.chainId,
-    badgeId: normalizeHex(definition.badgeId) as GreenWillBadgeId,
+    badgeId: normalizeHex(definition.badgeId),
     slug: definition.slug,
     metadataURI: definition.metadataURI ?? "",
     validator: normalizeAddress(definition.validator) as GreenWillBadgeDefinition["validator"],
@@ -165,9 +157,9 @@ function mapBadgeOwnership(
   return {
     id: ownership.id,
     chainId: ownership.chainId,
-    badgeId: normalizeHex(ownership.badgeId) as GreenWillBadgeId,
+    badgeId: normalizeHex(ownership.badgeId),
     owner: normalizeAddress(ownership.owner) as GreenWillBadgeOwnership["owner"],
-    sourceRef: normalizeHex(ownership.sourceRef) as GreenWillSourceRef,
+    sourceRef: normalizeHex(ownership.sourceRef),
     issuer: normalizeAddress(ownership.issuer) as GreenWillBadgeOwnership["issuer"],
     unlockTokenId: toBigInt(ownership.unlockTokenId),
     issuedAt: ownership.issuedAt ?? 0,
@@ -182,9 +174,9 @@ function mapBadgeGrant(
   return {
     id: grant.id,
     chainId: grant.chainId,
-    badgeId: normalizeHex(grant.badgeId) as GreenWillBadgeId,
+    badgeId: normalizeHex(grant.badgeId),
     owner: normalizeAddress(grant.owner) as GreenWillBadgeGrant["owner"],
-    sourceRef: normalizeHex(grant.sourceRef) as GreenWillSourceRef,
+    sourceRef: normalizeHex(grant.sourceRef),
     issuer: normalizeAddress(grant.issuer) as GreenWillBadgeGrant["issuer"],
     unlockTokenId: toBigInt(grant.unlockTokenId),
     txHash: normalizeHex(grant.txHash),

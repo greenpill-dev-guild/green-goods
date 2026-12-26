@@ -1,3 +1,5 @@
+import type { WorkViewingMode } from "@green-goods/shared/hooks/client-ui/work/useWorkDetailController";
+import type { WorkMetadataStatus } from "@green-goods/shared/hooks/work/useWorkMetadata";
 import { useOnlineStatus } from "@green-goods/shared/hooks/app/useOnlineStatus";
 import { useAddressDisplayName } from "@green-goods/shared/hooks/ens/useAddressDisplayName";
 import type {
@@ -27,16 +29,12 @@ import { useIntl } from "react-intl";
 import { queuedWorkExplanation, readQueuedWorkState } from "@/components/Cards/Work/queuedWorkCopy";
 import { WorkView, type WorkViewAction } from "@/components/Features/Work";
 
-type ViewingMode = "steward" | "gardener" | "viewer";
-
-type MetadataStatus = "idle" | "loading" | "success" | "error" | "unavailable";
-
 type WorkViewSectionProps = {
   garden?: Garden;
   work: Work;
   workMetadata: WorkMetadata | null;
-  metadataStatus?: MetadataStatus;
-  viewingMode: ViewingMode;
+  metadataStatus?: WorkMetadataStatus;
+  viewingMode: WorkViewingMode;
   actionTitle: string;
   effectiveStatus: WorkDisplayStatus;
   onDownloadData: () => void;
@@ -99,7 +97,6 @@ function buildMetadataDetails(
       icon: React.ComponentType<{ className?: string }>;
     }> = [];
 
-    // Time spent
     if (metadata.timeSpentMinutes) {
       const formatted = formatTimeSpent(metadata.timeSpentMinutes);
       if (formatted) {
@@ -114,7 +111,6 @@ function buildMetadataDetails(
       }
     }
 
-    // Dynamic details
     if (metadata.details) {
       for (const [key, value] of Object.entries(metadata.details)) {
         // A job queued by an older build may still carry its raw location, which never shows.
@@ -137,7 +133,6 @@ function buildMetadataDetails(
       }
     }
 
-    // Tags
     if (metadata.tags && metadata.tags.length > 0) {
       items.push({
         label: intl.formatMessage({
@@ -407,7 +402,6 @@ export const WorkViewSection: React.FC<WorkViewSectionProps> = ({
 
   const isDetailsLoading = metadataStatus === "loading" || metadataStatus === "idle";
 
-  // Extract audio note CIDs from v2 metadata
   const audioNoteCids = useMemo(() => {
     const resolved = resolveMetadata(workMetadata);
     if (

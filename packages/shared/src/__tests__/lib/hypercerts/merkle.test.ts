@@ -7,10 +7,6 @@ import {
 } from "../../../lib/hypercerts/merkle";
 import type { AllowlistEntry } from "../../../types/hypercerts";
 
-// ============================================
-// Test Helpers
-// ============================================
-
 const VALID_ADDRESS_1 = "0x0000000000000000000000000000000000000001" as const;
 const VALID_ADDRESS_2 = "0x0000000000000000000000000000000000000002" as const;
 const VALID_ADDRESS_3 = "0x0000000000000000000000000000000000000003" as const;
@@ -23,10 +19,6 @@ function createEntry(
 ): AllowlistEntry {
   return { address, units, label };
 }
-
-// ============================================
-// generateMerkleTree Tests
-// ============================================
 
 describe("generateMerkleTree", () => {
   it("throws for empty entries array", () => {
@@ -115,10 +107,6 @@ describe("generateMerkleTree", () => {
   });
 });
 
-// ============================================
-// generateProof Tests
-// ============================================
-
 describe("generateProof", () => {
   it("generates proof for entry in tree", () => {
     const entries = [
@@ -153,7 +141,6 @@ describe("generateProof", () => {
     const entries = [createEntry(CHECKSUM_ADDRESS, 1000n)];
     const tree = generateMerkleTree(entries);
 
-    // Use lowercase version
     const lowercaseEntry = createEntry(
       CHECKSUM_ADDRESS.toLowerCase() as `0x${string}`,
       1000n
@@ -172,10 +159,6 @@ describe("generateProof", () => {
     expect(Array.isArray(proof)).toBe(true);
   });
 });
-
-// ============================================
-// verifyProof Tests
-// ============================================
 
 describe("verifyProof", () => {
   it("returns true for valid proof", () => {
@@ -307,10 +290,6 @@ describe("verifyProof", () => {
   });
 });
 
-// ============================================
-// Integration Tests
-// ============================================
-
 describe("Merkle Tree Integration", () => {
   it("complete flow: generate tree, create proofs, verify all", () => {
     const entries = [
@@ -319,7 +298,6 @@ describe("Merkle Tree Integration", () => {
       createEntry(VALID_ADDRESS_3, 20_000_000n),
     ];
 
-    // Generate tree
     const tree = generateMerkleTree(entries);
     expect(tree.root).toBeDefined();
 
@@ -330,7 +308,6 @@ describe("Merkle Tree Integration", () => {
       return { entry, proof, isValid };
     });
 
-    // All should verify
     proofsAndResults.forEach(({ isValid }) => {
       expect(isValid).toBe(true);
     });
@@ -347,7 +324,6 @@ describe("Merkle Tree Integration", () => {
     const tree = generateMerkleTree(entries);
     expect(tree.leaves).toHaveLength(100);
 
-    // Verify random entry
     const randomIndex = 50;
     const proof = generateProof(tree, entries[randomIndex]);
     const isValid = verifyProof({

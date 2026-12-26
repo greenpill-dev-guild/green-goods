@@ -79,7 +79,7 @@ function AssessmentRecordRedirect() {
   );
 }
 
-/** Review's routes lived under /hub until 2026-11-14 (PRD-1485). */
+/** Saved links can still name Review's older /hub routes (PRD-1485). */
 const LEGACY_REVIEW_ROOT = /^\/hub(?=\/|$)/;
 
 /**
@@ -196,8 +196,8 @@ export const adminCanvasRoutes: RouteObject[] = [
         ],
       },
       {
-        // The History stage is retired (2026-08-25 AD-3); saved deep links
-        // land on Review's default stage instead of a 404.
+        // There is no History stage; saved deep links land on Review's default
+        // stage instead of a 404.
         path: "history",
         children: [
           {
@@ -338,9 +338,8 @@ export const adminCanvasRoutes: RouteObject[] = [
         lazy: communityView,
       },
       {
-        // The Pools tab retired into Coordination (2026-08-25 AD-5); the W12
-        // surface (protocol pool + this garden, uiux-spec §6.8) renders there
-        // and saved deep links land on it.
+        // Pools live in Coordination: the W12 surface (protocol pool + this
+        // garden, uiux-spec §6.8) renders there and saved deep links land on it.
         path: "pools",
         element: <PreserveSearchRedirect pathname="/community/coordination" />,
       },

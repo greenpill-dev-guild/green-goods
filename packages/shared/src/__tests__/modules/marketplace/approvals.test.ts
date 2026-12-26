@@ -17,7 +17,6 @@ import { ZERO_ADDRESS } from "../../../utils/blockchain/address";
 const TEST_OPERATOR = "0xDeaDbeefdEAdbeefdEadbEEFdeadbeEFdEaDbeeF" as Address;
 const CHAIN_ID = 11155111;
 
-// Mock createPublicClientForChain
 const mockReadContract = vi.fn();
 const mockContracts = vi.hoisted(() => ({
   hypercertExchange: "0x1111111111111111111111111111111111111111" as Address,
@@ -33,7 +32,6 @@ vi.mock("../../../config/pimlico", () => ({
   }),
 }));
 
-// Mock getNetworkContracts
 vi.mock("../../../utils/blockchain/contracts", () => ({
   getNetworkContracts: vi.fn(() => mockContracts),
   assertMarketplaceReady: vi.fn(() => {
@@ -84,9 +82,7 @@ describe("marketplace/approvals", () => {
 
   describe("checkMarketplaceApprovals", () => {
     it("returns both approvals as true when already approved", async () => {
-      // hasUserApprovedOperator returns true
       mockReadContract.mockResolvedValueOnce(true);
-      // isApprovedForAll returns true
       mockReadContract.mockResolvedValueOnce(true);
 
       const result = await checkMarketplaceApprovals(TEST_OPERATOR, CHAIN_ID);

@@ -15,10 +15,6 @@ import { renderHookWithQueryClient } from "../../test-utils/query-client-render"
 const TEST_CHAIN_ID = 11155111;
 const TEST_GARDEN = "0x1111111111111111111111111111111111111111" as const;
 
-// ============================================
-// Mocks
-// ============================================
-
 const mockGetRegisteredOrders = vi.fn();
 
 vi.mock("../../../modules/data/marketplace", () => ({
@@ -34,16 +30,9 @@ vi.mock("../../../stores/useAdminStore", () => ({
     selector({ selectedChainId: 11155111 }),
 }));
 
-vi.mock("../../../config", () => ({
-  DEFAULT_CHAIN_ID: 11155111,
-}));
-
+import { marketplaceKeys } from "../../../config/query-keys/hypercert";
 import { useHypercertListings } from "../../../hooks/hypercerts/useHypercertListings";
 import type { RegisteredOrderView } from "../../../types/hypercerts";
-
-// ============================================
-// Test Suite
-// ============================================
 
 describe("useHypercertListings", () => {
   let queryClient: QueryClient;
@@ -110,6 +99,39 @@ describe("useHypercertListings", () => {
     });
 
     expect(result.current.listings).toEqual([]);
+  });
+
+  it("drops the last answer when a refresh fails, so a cancelled order is not shown as active", async () => {
+    mockGetRegisteredOrders.mockResolvedValueOnce([{ orderId: 1, active: true }]);
+    const { result } = renderHookWithQueryClient(() => useHypercertListings(TEST_GARDEN), {
+      queryClient,
+    });
+    await waitFor(() => {
+      expect(result.current.listings).toHaveLength(1);
+    });
+
+    mockGetRegisteredOrders.mockRejectedValue(new Error("RPC error"));
+    result.current.refetch();
+
+    await waitFor(() => {
+      expect(result.current.error).toBeInstanceOf(Error);
+    });
+    expect(result.current.listings).toEqual([]);
+  });
+
+  it("asks again on opening, so a saved list is not trusted after a reload", async () => {
+    queryClient.setQueryData(marketplaceKeys.orders(TEST_GARDEN, TEST_CHAIN_ID), [
+      { orderId: 1, active: true },
+    ]);
+    mockGetRegisteredOrders.mockResolvedValue([]);
+
+    const { result } = renderHookWithQueryClient(() => useHypercertListings(TEST_GARDEN), {
+      queryClient,
+    });
+
+    await waitFor(() => {
+      expect(result.current.listings).toEqual([]);
+    });
   });
 
   it("provides a refetch function", async () => {

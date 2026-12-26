@@ -1,20 +1,13 @@
 /**
  * Action Form Schema & Types
  *
- * Zod schema for creating actions, extracted from admin's CreateAction view
- * for reuse across CreateAction, EditAction, and tests.
- *
- * The actual React Hook Form integration (useActionForm hook) is planned
- * for a future iteration; this module provides the shared validation layer.
+ * Zod schema for creating actions. Editing one has its own schema. This is the
+ * validation layer only: there is no `useActionForm` hook.
  */
 
 import { z } from "zod";
 import { ALL_DOMAINS, DOMAIN_SLUG_PREFIX } from "../../utils/domain";
 import type { ActionTranslationMap, ActionTranslationRecord, WorkInput } from "../../types/domain";
-
-// ---------------------------------------------------------------------------
-// Schema
-// ---------------------------------------------------------------------------
 
 // Named DOMAIN_ENUM_VALUES (not ACTION_DOMAINS) so the module-local numeric list
 // cannot be confused with the exported ACTION_DOMAINS string vocabulary.
@@ -106,7 +99,7 @@ export const createActionSchema = z
     translations: actionTranslationsSchema.default({}),
   })
   .superRefine((data, ctx) => {
-    const expectedPrefix = DOMAIN_SLUG_PREFIX[data.domain as ActionDomainValue];
+    const expectedPrefix = DOMAIN_SLUG_PREFIX[data.domain];
     if (!data.slug.startsWith(`${expectedPrefix}.`)) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
@@ -115,9 +108,5 @@ export const createActionSchema = z
       });
     }
   });
-
-// ---------------------------------------------------------------------------
-// Types
-// ---------------------------------------------------------------------------
 
 export type CreateActionFormData = z.infer<typeof createActionSchema>;

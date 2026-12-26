@@ -18,6 +18,7 @@ import type { CommitmentComposerValues } from "../../hooks/commitment-pooling/us
 import type { CommitmentSendReport } from "../../hooks/commitment-pooling/useCommitmentJobs";
 import type { Address } from "../../types/domain";
 import { logger } from "../app/logger";
+import type { SeedCopyStatus } from "./seed-sets";
 import { isSameAccount } from "./selectors";
 import type { CommitmentProviderExposureRecord } from "./types-core";
 
@@ -48,14 +49,7 @@ export interface SeedTraySendResult {
  * wallet, confirming on the chain, or how it ended: created, queued to send
  * later (its row stays on the pool tab), or not sent.
  */
-export type SeedRowStatus =
-  | "waiting"
-  | "preparing"
-  | "wallet"
-  | "confirming"
-  | "created"
-  | "later"
-  | "not-sent";
+type SeedRowStatus = SeedCopyStatus;
 
 export interface SeedRowProgress {
   clientCommitmentId: string;

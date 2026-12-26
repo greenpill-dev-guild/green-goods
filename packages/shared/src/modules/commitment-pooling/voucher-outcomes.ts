@@ -15,6 +15,7 @@
  * @module modules/commitment-pooling/voucher-outcomes
  */
 
+import { compareAddresses } from "../../utils/blockchain/address";
 import type { Address } from "../../types/domain";
 import type { ServiceAccessSnapshot, ServiceAsset } from "./service-access-types";
 import { requestRewardDeliveries } from "./service-access-wallet";
@@ -28,7 +29,7 @@ import type {
 import type { CommitmentReadModel } from "./types-core";
 
 /** How a reward's issuer reads in copy; null when the directory doesn't name it. */
-export type VoucherIssuerName = Pick<VoucherIssuer, "name" | "gender">;
+type VoucherIssuerName = Pick<VoucherIssuer, "name" | "gender">;
 
 /** A gardener issuer's token in the shared pool, or unread while the pool's listing isn't read. */
 type IssuerPoolAdmission =
@@ -58,7 +59,6 @@ interface IssuerPoolRead {
 }
 
 const NO_POOL_READ: IssuerPoolRead = { routes: [], listing: () => undefined };
-const sameAddress = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 
 /**
  * Where a voucher payment's token stands in the pool, when a gardener issuer issues it: the
@@ -73,18 +73,18 @@ function gardenerPoolAdmission(
   for (const route of pool.routes) {
     const asset = route.assets.find(
       (entry) =>
-        sameAddress(entry.token.address, voucher.asset.token) &&
-        sameAddress(entry.ownerReserve, voucher.issuer)
+        compareAddresses(entry.token.address, voucher.asset.token) &&
+        compareAddresses(entry.ownerReserve, voucher.issuer)
     );
     if (!asset) continue;
     if (asset.kind !== "individual") return null;
     const exchanges = route.pools.filter(
       (entry) =>
-        sameAddress(entry.garden, garden) &&
+        compareAddresses(entry.garden, garden) &&
         entry.listings.some((policy) => policy.assetId === asset.id)
     );
     if (exchanges.length !== 1) return { status: "unread" };
-    const selected = exchanges[0]!;
+    const selected = exchanges[0];
     const policy = selected.listings.find((entry) => entry.assetId === asset.id)!;
     const listing = pool.listing(route.service.id, selected.id, asset.id);
     return listing

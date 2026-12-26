@@ -5,17 +5,13 @@
  * (`editRewardStatus`), in its own words.
  */
 
+import type { FormatMessage } from "@/components/formatMessage";
 import type { ConfirmerEditProgress } from "@green-goods/shared/hooks/admin-ui/pool/usePoolConsoleController";
 import type { confirmerRuleError } from "@green-goods/shared/modules/commitment-pooling/pool-console";
 import type { CreationSendMode } from "@green-goods/shared/hooks/admin-ui/pool/useSeedTray";
 import type { ReactNode } from "react";
 import type { FlowStatusTone } from "@/components/Layout/FlowStatusRow";
 import { copiesInRequest, type EditRewardPhase } from "./editRewardStatus";
-
-type FormatMessage = (
-  descriptor: { id: string; defaultMessage: string },
-  values?: Record<string, string | number>
-) => string;
 
 export interface EditConfirmersStatus {
   phase: EditRewardPhase;

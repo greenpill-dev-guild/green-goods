@@ -16,10 +16,6 @@ import type {
 } from "./AdminTextField.types";
 import { CharacterCounter, countedLength, overLimitMessage } from "./CharacterCounter";
 
-// ============================================================================
-// Base
-// ============================================================================
-
 /**
  * The field anatomy behind {@link AdminTextField}, {@link AdminTextArea}, and
  * {@link AdminSelect}: the shared field (DL-116), the installed app's label and
@@ -129,10 +125,6 @@ const AdminTextFieldBase = React.forwardRef<AdminTextFieldControl, AdminTextFiel
     // has a hint, a counter, or can show an error (required or validated).
     const showSupportingLine = Boolean(supportingText || counter || required || reserveMessage);
 
-    // -------------------------------------------------------------------------
-    // Shared handlers
-    // -------------------------------------------------------------------------
-
     const handleBlur = (e: React.FocusEvent<AdminTextFieldControl>) => {
       onBlur?.(e);
     };
@@ -143,9 +135,7 @@ const AdminTextFieldBase = React.forwardRef<AdminTextFieldControl, AdminTextFiel
       onChange?.(e);
     };
 
-    // -------------------------------------------------------------------------
     // Control element (input, textarea or select)
-    // -------------------------------------------------------------------------
 
     // The shared control draws the box, the text and every state; the field
     // only makes room for its icons. A select's chevron is the control's own.
@@ -322,10 +312,6 @@ const AdminTextFieldBase = React.forwardRef<AdminTextFieldControl, AdminTextFiel
 );
 
 AdminTextFieldBase.displayName = "AdminTextFieldBase";
-
-// ============================================================================
-// Public components
-// ============================================================================
 
 /**
  * AdminTextField — the single-line text field (see {@link AdminTextFieldBase}

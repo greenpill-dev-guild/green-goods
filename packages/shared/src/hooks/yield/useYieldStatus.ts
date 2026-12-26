@@ -60,8 +60,8 @@ export function useYieldStatus(
 ) {
   const chainId = useCurrentChain();
   const network = getNetworkContracts(chainId);
-  const yieldSplitter = network.yieldSplitter as Address;
-  const cookieJarModule = network.cookieJarModule as Address;
+  const yieldSplitter = network.yieldSplitter;
+  const cookieJarModule = network.cookieJarModule;
   const enabled =
     (options.enabled ?? true) &&
     Boolean(gardenAddress && assetAddress && vaultAddress) &&
@@ -168,7 +168,7 @@ export function useYieldStatus(
   // substitutes only when the live read itself failed.
   const resolvedCookieJarModule =
     splitterCookieJarModuleRead?.status === "success"
-      ? (splitterCookieJarModuleRead.result as Address)
+      ? splitterCookieJarModuleRead.result
       : cookieJarModule;
   const moduleConfigured =
     Boolean(resolvedCookieJarModule) && !isZeroAddress(resolvedCookieJarModule);
@@ -185,14 +185,13 @@ export function useYieldStatus(
   });
   const splitConfigQuery = useSplitConfig(gardenAddress, { enabled });
 
-  const registeredShareAssets =
-    registeredShares > 0n ? ((conversionQuery.data as bigint | undefined) ?? 0n) : 0n;
+  const registeredShareAssets = registeredShares > 0n ? (conversionQuery.data ?? 0n) : 0n;
   const totalAvailable = registeredShareAssets + pendingYield;
   const threshold = assetThreshold > 0n ? assetThreshold : globalThreshold;
   const isVaultRegistered =
     Boolean(registeredVault && vaultAddress) &&
     registeredVault!.toLowerCase() === vaultAddress!.toLowerCase();
-  const moduleJar = moduleJarQuery.data as Address | undefined;
+  const moduleJar = moduleJarQuery.data;
 
   const destination = useMemo<YieldDestination>(() => {
     if (moduleJar && !isZeroAddress(moduleJar)) return { address: moduleJar, kind: "cookie_jar" };
@@ -200,7 +199,7 @@ export function useYieldStatus(
       return { address: legacyCookieJar, kind: "legacy_cookie_jar" };
     }
     if (treasury && !isZeroAddress(treasury)) return { address: treasury, kind: "treasury" };
-    return { address: gardenAddress ?? (ZERO_ADDRESS as Address), kind: "garden_fallback" };
+    return { address: gardenAddress ?? ZERO_ADDRESS, kind: "garden_fallback" };
   }, [gardenAddress, legacyCookieJar, moduleJar, treasury]);
 
   // Only the reads that status derivation depends on may flip the hook into

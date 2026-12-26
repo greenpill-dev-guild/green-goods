@@ -1,4 +1,4 @@
-import type { ReportField, ReportRequirement } from "@green-goods/shared/modules/agent-reporting";
+import type { ReportRequirement } from "@green-goods/shared/modules/agent-reporting";
 import * as z from "zod";
 import type {
   InterpretationRequest,
@@ -222,7 +222,7 @@ export function validateProposal(
         // question about its status a report, and changes nothing.
         facts = kept
           .filter((fact) => !holds(request, fact.field, fact.value))
-          .map((fact) => ({ ...fact, field: fact.field as ReportField }));
+          .map((fact) => ({ ...fact, field: fact.field }));
         corrects = action.corrects && facts.length > 0;
         break;
       }

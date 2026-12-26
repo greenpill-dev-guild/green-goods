@@ -13,7 +13,7 @@ import {
   poolingEntityId,
   workAttributionId,
 } from "./commitment-pool-projections";
-import { normalizeAddress } from "./shared";
+import { normalizeAddress } from "./addresses";
 
 export function createPool(chainId: number, poolId: bigint, timestamp: number): CommitmentPool {
   return {

@@ -29,13 +29,10 @@ import type {
   PoolMemberHistory,
 } from "envio";
 
-import { createPool, eventAuditId, poolingEntityId } from "./commitment-pool-projections";
+import { createPool } from "./commitment-pool-factories";
+import { eventAuditId, poolingEntityId } from "./commitment-pool-projections";
 import { getTxHash, normalizeAddress, ZERO_ADDRESS } from "./shared";
-
-type EntityStore<T extends { readonly id: string }> = {
-  get(id: string): Promise<T | undefined>;
-  set(entity: T): void;
-};
+import type { EntityStore } from "./types";
 
 export type PoolingContext = {
   Commitment: EntityStore<Commitment>;

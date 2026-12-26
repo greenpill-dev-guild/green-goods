@@ -14,10 +14,6 @@ import {
 } from "../../../hooks/work/useSubmissionProgress";
 
 describe("useSubmissionProgress", () => {
-  // ------------------------------------------
-  // Initial State
-  // ------------------------------------------
-
   describe("initial state", () => {
     it("starts in idle stage with zero progress", () => {
       const { result } = renderHook(() => useSubmissionProgress());
@@ -43,9 +39,7 @@ describe("useSubmissionProgress", () => {
     });
   });
 
-  // ------------------------------------------
   // setStage — Stage transitions
-  // ------------------------------------------
 
   describe("setStage", () => {
     it("transitions to compressing with correct overall progress", () => {
@@ -179,9 +173,7 @@ describe("useSubmissionProgress", () => {
     });
   });
 
-  // ------------------------------------------
   // setStageProgress — Within-stage progress
-  // ------------------------------------------
 
   describe("setStageProgress", () => {
     it("updates stage progress and recalculates overall progress", () => {
@@ -277,10 +269,6 @@ describe("useSubmissionProgress", () => {
     });
   });
 
-  // ------------------------------------------
-  // setError
-  // ------------------------------------------
-
   describe("setError", () => {
     it("sets error stage with error message", () => {
       const { result } = renderHook(() => useSubmissionProgress());
@@ -316,10 +304,6 @@ describe("useSubmissionProgress", () => {
     });
   });
 
-  // ------------------------------------------
-  // reset
-  // ------------------------------------------
-
   describe("reset", () => {
     it("returns to initial idle state", () => {
       const { result } = renderHook(() => useSubmissionProgress());
@@ -334,7 +318,6 @@ describe("useSubmissionProgress", () => {
         result.current.setStage("uploading");
       });
 
-      // Now reset
       act(() => {
         result.current.reset();
       });
@@ -383,10 +366,6 @@ describe("useSubmissionProgress", () => {
     });
   });
 
-  // ------------------------------------------
-  // isInProgress
-  // ------------------------------------------
-
   describe("isInProgress", () => {
     const activeStages: SubmissionStage[] = ["compressing", "uploading", "confirming", "syncing"];
     const inactiveStages: SubmissionStage[] = ["idle", "complete", "error"];
@@ -422,10 +401,6 @@ describe("useSubmissionProgress", () => {
       });
     }
   });
-
-  // ------------------------------------------
-  // Full workflow simulation
-  // ------------------------------------------
 
   describe("full workflow simulation", () => {
     it("progresses through all stages correctly", () => {
@@ -491,7 +466,6 @@ describe("useSubmissionProgress", () => {
     it("handles error mid-workflow and allows retry", () => {
       const { result } = renderHook(() => useSubmissionProgress());
 
-      // Progress to uploading
       act(() => {
         result.current.setStage("compressing");
         result.current.setStageProgress(100);
@@ -502,7 +476,6 @@ describe("useSubmissionProgress", () => {
         result.current.setStageProgress(30);
       });
 
-      // Error occurs
       act(() => {
         result.current.setError("IPFS gateway timeout");
       });
@@ -511,7 +484,6 @@ describe("useSubmissionProgress", () => {
       expect(result.current.progress.error).toBe("IPFS gateway timeout");
       expect(result.current.isInProgress).toBe(false);
 
-      // Reset and retry
       act(() => {
         result.current.reset();
       });
@@ -527,9 +499,7 @@ describe("useSubmissionProgress", () => {
     });
   });
 
-  // ------------------------------------------
   // Overall progress never exceeds 100
-  // ------------------------------------------
 
   describe("bounds checking", () => {
     it("overall progress never exceeds 100", () => {

@@ -11,7 +11,6 @@ import { createElement } from "react";
 import { IntlProvider } from "react-intl";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-// Track mock state
 const mockThemeState = { theme: "system", setTheme: vi.fn() };
 const mockAppState = {
   locale: "en",
@@ -80,7 +79,6 @@ vi.mock("@remixicon/react", () => ({
   RiVolumeVibrateLine: (props: any) => createElement("span", props),
 }));
 
-// Mock client components
 vi.mock("@/components/Cards", () => ({
   Card: ({ children }: { children: React.ReactNode }) =>
     createElement("div", { "data-testid": "card" }, children),

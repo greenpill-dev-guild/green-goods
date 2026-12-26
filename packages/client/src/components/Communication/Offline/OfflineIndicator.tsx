@@ -28,7 +28,6 @@ export const OfflineIndicator: React.FC<OfflineIndicatorProps> = ({
   const [showBackOnline, setShowBackOnline] = useState(false);
   const [wasOffline, setWasOffline] = useState(!isOnline);
 
-  // Handle online/offline transitions
   useEffect(() => {
     if (!isOnline) {
       setShowBackOnline(false);

@@ -59,8 +59,7 @@ export function useErc20Metadata(
   token: string | null | undefined
 ): Erc20MetadataRead {
   const normalizedToken = token?.trim();
-  const address =
-    normalizedToken && isAddress(normalizedToken) ? (normalizedToken as Address) : undefined;
+  const address = normalizedToken && isAddress(normalizedToken) ? normalizedToken : undefined;
   const query = useReadContracts({
     contracts: address
       ? [

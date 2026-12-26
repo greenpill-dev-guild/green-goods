@@ -1,15 +1,13 @@
+import { savedOfferError, savedOffersUnavailable } from "./saved-offer-responses";
 import {
   canonicalSavedOfferPayload,
   SAVED_OFFER_MAX_BYTES,
   SAVED_OFFERS_ROUTES,
   validateSavedOfferPayload,
-  type SavedOfferApiError,
 } from "@green-goods/shared/public-contracts";
 import type { Address } from "@green-goods/shared/types";
 import type { Context, Hono } from "hono";
 import type { SavedOfferStore } from "../../services/saved-offers";
-import { logger } from "../../services/logger";
-import { captureAgentException } from "../../services/analytics";
 import { readLimitedJsonBody } from "../http/body";
 import {
   checkOrigin,
@@ -17,7 +15,6 @@ import {
   publicBrowserCorsPreflight,
   publicBrowserCorsResponse,
 } from "../http/public";
-import { safeError } from "../http/responses";
 import type { SavedOfferRouteContext } from "./saved-offers";
 
 const MUTATION_BODY_LIMIT = SAVED_OFFER_MAX_BYTES + 4 * 1024;
@@ -39,8 +36,8 @@ async function list(c: Context, ctx: SavedOfferRouteContext) {
   try {
     const records = await authenticated.store.list(authenticated.chainId, authenticated.owner);
     return publicBrowserCorsResponse(c, ctx.deps, { ok: true, records });
-  } catch {
-    return unavailable(c, ctx, "record_list");
+  } catch (error) {
+    return savedOffersUnavailable(c, ctx, "record_list", error);
   }
 }
 
@@ -71,8 +68,8 @@ async function read(c: Context, ctx: SavedOfferRouteContext) {
       );
     }
     return publicBrowserCorsResponse(c, ctx.deps, { ok: true, record });
-  } catch {
-    return unavailable(c, ctx, "record_read");
+  } catch (error) {
+    return savedOffersUnavailable(c, ctx, "record_read", error);
   }
 }
 
@@ -120,8 +117,8 @@ async function put(c: Context, ctx: SavedOfferRouteContext) {
       return versionConflict(c, ctx, result.currentVersion);
     }
     return publicBrowserCorsResponse(c, ctx.deps, { ok: true, record: result.record });
-  } catch {
-    return unavailable(c, ctx, "record_write");
+  } catch (error) {
+    return savedOffersUnavailable(c, ctx, "record_write", error);
   }
 }
 
@@ -169,8 +166,8 @@ async function remove(c: Context, ctx: SavedOfferRouteContext) {
       return versionConflict(c, ctx, result.currentVersion);
     }
     return publicBrowserCorsResponse(c, ctx.deps, { ok: true, version: result.version });
-  } catch {
-    return unavailable(c, ctx, "record_delete");
+  } catch (error) {
+    return savedOffersUnavailable(c, ctx, "record_delete", error);
   }
 }
 
@@ -203,7 +200,7 @@ async function authenticate(
     return { ok: false, response: publicBrowserCorsResponse(c, ctx.deps, rateError, 429) };
   }
   if (!ctx.savedOffersSessionStore || !ctx.savedOfferStore) {
-    return { ok: false, response: unavailable(c, ctx, "authentication_configuration") };
+    return { ok: false, response: savedOffersUnavailable(c, ctx, "authentication_configuration") };
   }
   try {
     const session = await ctx.savedOffersSessionStore.authenticate(token);
@@ -219,8 +216,8 @@ async function authenticate(
       };
     }
     return { ok: true, chainId: session.chainId, owner: session.owner, store: ctx.savedOfferStore };
-  } catch {
-    return { ok: false, response: unavailable(c, ctx, "session_authenticate") };
+  } catch (error) {
+    return { ok: false, response: savedOffersUnavailable(c, ctx, "session_authenticate", error) };
   }
 }
 
@@ -238,29 +235,4 @@ function versionConflict(c: Context, ctx: SavedOfferRouteContext, currentVersion
     },
     409
   );
-}
-
-function unavailable(c: Context, ctx: SavedOfferRouteContext, operation: string) {
-  logger.error({ operation }, "Saved Offers operation unavailable");
-  captureAgentException(new Error("Saved Offers operation unavailable"), {
-    source: "saved-offers",
-    surface: "public-api",
-    route: "saved-offers",
-    method: c.req.method,
-    status: 503,
-    metadata: { operation },
-  });
-  return publicBrowserCorsResponse(
-    c,
-    ctx.deps,
-    safeError("provider_unavailable", "Saved Offers are unavailable right now."),
-    503
-  );
-}
-
-function savedOfferError(
-  errorCode: SavedOfferApiError["errorCode"],
-  message: string
-): SavedOfferApiError {
-  return { ok: false, errorCode, message };
 }

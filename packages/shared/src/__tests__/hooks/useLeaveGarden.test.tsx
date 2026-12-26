@@ -47,11 +47,6 @@ vi.mock("../../modules/data/indexer-garden", () => ({
   getGarden: fakes.gardenRecord,
   getProfileMemberGardens: fakes.profileMemberGardens,
 }));
-vi.mock("../../modules/transactions/chain-guard", () => ({ ensureMountedWalletChain: vi.fn() }));
-vi.mock("../../modules/transactions/local-fork-safety", () => ({
-  assertLocalArbitrumForkSmartAccountsDisabled: vi.fn(),
-  assertLocalArbitrumForkWallet: vi.fn(),
-}));
 vi.mock("../../modules/garden/garden-departure-reads", () => ({
   readRolesAfterDeparture: fakes.rejoined,
 }));

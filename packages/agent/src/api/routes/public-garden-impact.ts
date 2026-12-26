@@ -9,7 +9,7 @@ import {
 import type { Context, Hono } from "hono";
 import { getAddress } from "viem";
 import { checkRateLimit } from "../http/public";
-import { jsonNoStore, safeError } from "../http/responses";
+import { jsonNoStore, safeError, setPublicReadCors } from "../http/responses";
 import type { ServerDeps } from "../http/server.types";
 
 const SUCCESS_CACHE_CONTROL = "public, max-age=60, s-maxage=300, must-revalidate";
@@ -132,13 +132,6 @@ interface PublicGardenImpactRouteContext {
   deps: ServerDeps;
 }
 
-function setCors(c: Context): void {
-  c.header("Access-Control-Allow-Origin", "*");
-  c.header("Access-Control-Allow-Methods", "GET, OPTIONS");
-  c.header("Access-Control-Allow-Headers", "Content-Type");
-  c.header("Access-Control-Max-Age", "600");
-}
-
 function publicError(
   c: Context,
   errorCode: "invalid_request" | "not_found" | "rate_limited" | "provider_unavailable",
@@ -146,7 +139,7 @@ function publicError(
   status: 400 | 404 | 429 | 503,
   body = safeError(errorCode, message)
 ) {
-  setCors(c);
+  setPublicReadCors(c);
   return jsonNoStore(c, body, status);
 }
 
@@ -245,7 +238,7 @@ export function registerPublicGardenImpactRoutes(
 ): void {
   const cache = new PublicGardenImpactCache({ now: ctx.deps.now });
   app.options(PUBLIC_AGENT_ROUTES.gardenImpact, (c) => {
-    setCors(c);
+    setPublicReadCors(c);
     return c.body(null, 204);
   });
   app.get(PUBLIC_AGENT_ROUTES.gardenImpact, async (c) => {
@@ -273,7 +266,7 @@ export function registerPublicGardenImpactRoutes(
           recentLimit: PUBLIC_GARDEN_IMPACT_MAX_RECENT_LIMIT,
         })
       );
-      setCors(c);
+      setPublicReadCors(c);
       return c.json(sliceRecentWork(snapshot, target.recentLimit), 200, {
         "Cache-Control": snapshot.provenance.stale
           ? "no-store"

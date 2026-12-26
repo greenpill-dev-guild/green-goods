@@ -22,14 +22,6 @@ export interface CompressionResult {
   quality?: number;
 }
 
-export interface CompressionStats {
-  totalOriginalSize: number;
-  totalCompressedSize: number;
-  totalSaved: number;
-  averageCompressionRatio: number;
-  filesProcessed: number;
-}
-
 /**
  * Compression profiles based on file size thresholds
  * Each profile defines settings optimized for different file sizes
@@ -92,10 +84,8 @@ class ImageCompressor {
     const originalSize = file.size;
 
     try {
-      // Get intelligent compression settings
       const options = this.getIntelligentSettings(file, customOptions);
 
-      // Track compression start
       track("image_compression_started", {
         file_name: file.name,
         original_size: originalSize,
@@ -108,7 +98,6 @@ class ImageCompressor {
         options.onProgress = (progress) => onProgress(progress, file.name);
       }
 
-      // Compress the image
       const compressedFile = await imageCompression(file, options);
       const compressedSize = compressedFile.size;
       const compressionRatio = ((originalSize - compressedSize) / originalSize) * 100;
@@ -121,7 +110,6 @@ class ImageCompressor {
         quality: options.initialQuality,
       };
 
-      // Track successful compression
       track("image_compression_completed", {
         file_name: file.name,
         original_size: originalSize,
@@ -144,8 +132,7 @@ class ImageCompressor {
   }
 
   /**
-   * Compress multiple images with progress tracking (sequential)
-   * @deprecated Use compressImagesParallel for better performance
+   * Compress multiple images one at a time, with progress tracking
    */
   async compressImages(
     files: File[],
@@ -178,91 +165,8 @@ class ImageCompressor {
       }
     }
 
-    // Complete progress
     onProgress?.(100, "Compression complete");
 
-    return results;
-  }
-
-  /**
-   * Compress multiple images in PARALLEL for better performance
-   * Uses Promise.allSettled to handle individual failures gracefully
-   *
-   * @param files - Array of files to compress
-   * @param customOptions - Optional compression settings
-   * @param onProgress - Optional callback for overall progress (0-100)
-   * @returns Array of compression results maintaining original order
-   */
-  async compressImagesParallel(
-    files: File[],
-    customOptions?: CompressionOptions,
-    onProgress?: (progress: number, fileName: string) => void
-  ): Promise<CompressionResult[]> {
-    // Guard against empty files array to prevent division by zero
-    if (files.length === 0) {
-      onProgress?.(100, "No files to compress");
-      return [];
-    }
-
-    const totalFiles = files.length;
-    let completedCount = 0;
-
-    // Track compression start
-    track("image_compression_batch_started", {
-      total_files: totalFiles,
-      total_size: files.reduce((sum, f) => sum + f.size, 0),
-      parallel: true,
-    });
-
-    const startTime = Date.now();
-
-    // Compress all files in parallel
-    const compressionPromises = files.map(async (file, index) => {
-      try {
-        const result = await this.compressImage(file, customOptions);
-
-        completedCount++;
-        // Report progress as percentage of completed files
-        const progress = (completedCount / totalFiles) * 100;
-        onProgress?.(progress, file.name);
-
-        return { index, result };
-      } catch {
-        completedCount++;
-        onProgress?.((completedCount / totalFiles) * 100, file.name);
-
-        // Return original file on failure
-        return {
-          index,
-          result: {
-            file,
-            originalSize: file.size,
-            compressedSize: file.size,
-            compressionRatio: 0,
-          } as CompressionResult,
-        };
-      }
-    });
-
-    const settledResults = await Promise.allSettled(compressionPromises);
-
-    // Reconstruct results array in original order
-    const results: CompressionResult[] = new Array(totalFiles);
-    for (const settled of settledResults) {
-      if (settled.status === "fulfilled") {
-        results[settled.value.index] = settled.value.result;
-      }
-    }
-
-    // Track completion
-    track("image_compression_batch_completed", {
-      total_files: totalFiles,
-      processing_time: Date.now() - startTime,
-      parallel: true,
-      stats: this.getCompressionStats(results),
-    });
-
-    onProgress?.(100, "Compression complete");
     return results;
   }
 
@@ -287,52 +191,11 @@ class ImageCompressor {
     const profile = this.getCompressionProfile(fileSizeMB);
     const settings = COMPRESSION_PROFILES[profile];
 
-    // Merge with defaults and custom options
     return {
       ...this.defaultOptions,
       ...settings,
       ...customOptions,
     };
-  }
-
-  /**
-   * Progressive compression - try multiple quality levels until target is met
-   */
-  async progressiveCompress(
-    file: File,
-    targetSizeMB: number,
-    onProgress?: (progress: number, fileName: string) => void
-  ): Promise<CompressionResult> {
-    const maxAttempts = 5;
-    let quality = 0.9;
-    let attempt = 0;
-
-    while (attempt < maxAttempts) {
-      try {
-        const options: CompressionOptions = {
-          maxSizeMB: targetSizeMB,
-          initialQuality: quality,
-          maxWidthOrHeight: 1200,
-          useWebWorker: true,
-        };
-
-        const result = await this.compressImage(file, options, onProgress);
-
-        // If we hit the target, return the result
-        if (result.compressedSize <= targetSizeMB * 1024 * 1024) {
-          return result;
-        }
-
-        // Reduce quality for next attempt
-        quality -= 0.15;
-        attempt++;
-      } catch {
-        break;
-      }
-    }
-
-    // Fallback to default compression if progressive fails
-    return this.compressImage(file, { maxSizeMB: targetSizeMB });
   }
 
   /**
@@ -370,41 +233,6 @@ class ImageCompressor {
       return null;
     }
   }
-
-  /**
-   * Get compression statistics from results
-   */
-  getCompressionStats(results: CompressionResult[]): CompressionStats {
-    const totalOriginalSize = results.reduce((sum, r) => sum + r.originalSize, 0);
-    const totalCompressedSize = results.reduce((sum, r) => sum + r.compressedSize, 0);
-    const totalSaved = totalOriginalSize - totalCompressedSize;
-    const averageCompressionRatio =
-      results.reduce((sum, r) => sum + r.compressionRatio, 0) / results.length;
-
-    return {
-      totalOriginalSize,
-      totalCompressedSize,
-      totalSaved,
-      averageCompressionRatio,
-      filesProcessed: results.length,
-    };
-  }
 }
 
-// Export singleton instance
 export const imageCompressor = new ImageCompressor();
-
-// Utility functions
-export function formatFileSize(bytes: number): string {
-  if (bytes === 0) return "0 Bytes";
-
-  const k = 1024;
-  const sizes = ["Bytes", "KB", "MB", "GB"];
-  const i = Math.floor(Math.log(bytes) / Math.log(k));
-
-  return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + " " + sizes[i];
-}
-
-export function calculateCompressionRatio(originalSize: number, compressedSize: number): number {
-  return ((originalSize - compressedSize) / originalSize) * 100;
-}

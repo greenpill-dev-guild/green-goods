@@ -4,6 +4,7 @@
  * it. One module, so the checklist, the failure notice, and the done screen
  * never describe the same write two ways.
  */
+import type { FormatMessage } from "@/components/formatMessage";
 import type {
   PoolSetupStepState,
   PoolSetupStepStatus,
@@ -14,11 +15,6 @@ import {
 } from "@green-goods/shared/modules/commitment-pooling/pool-setup";
 import { SEND_STAGE_WORDS } from "@green-goods/shared/modules/transactions/send-stage";
 import type { PoolSetupIntent } from "./setupFlowModel";
-
-type FormatMessage = (
-  descriptor: { id: string; defaultMessage: string },
-  values?: Record<string, string | number>
-) => string;
 
 /**
  * The writes each flow sends, in order. Mirrors the planners in shared

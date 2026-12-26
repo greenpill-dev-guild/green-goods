@@ -21,11 +21,7 @@ export function isReviewPrompt(kind: string | undefined): boolean {
 }
 
 /** Asks for whatever the decision still needs, or shows the token-bound summary. */
-export function nextReviewStep(
-  writer: ConversationWriter,
-  review: ReviewRecord,
-  account: string
-): void {
+export function nextReviewStep(writer: ConversationWriter, review: ReviewRecord): void {
   const base = {
     subjectKind: "review" as const,
     resourceId: review.id,
@@ -71,14 +67,10 @@ export function nextReviewStep(
     );
     return;
   }
-  askReviewConfirmation(writer, review, account);
+  askReviewConfirmation(writer, review);
 }
 
-export function askReviewConfirmation(
-  writer: ConversationWriter,
-  review: ReviewRecord,
-  _account: string
-): void {
+export function askReviewConfirmation(writer: ConversationWriter, review: ReviewRecord): void {
   const { content } = review;
   writer.ask(
     {

@@ -29,8 +29,6 @@ const TEST_STRATEGY = "0x5555555555555555555555555555555555555555";
 const TEST_COMMUNITY = "0x7777777777777777777777777777777777777777";
 const MOCK_TX_HASH = "0xabcdef1234567890abcdef1234567890abcdef1234567890abcdef1234567890" as const;
 
-// --- Mocks ---
-
 const mockWriteContractAsync = vi.fn();
 const mockCreateMutationErrorHandler = vi.fn();
 const mockErrorHandler = vi.fn();
@@ -153,10 +151,6 @@ const { useConvictionStrategies } = await import(
 
 import type { Address } from "../../../types/domain";
 
-// ============================================
-// Mutation Hook Tests
-// ============================================
-
 describe("useSetConvictionStrategies", () => {
   let queryClient: QueryClient;
 
@@ -194,7 +188,6 @@ describe("useSetConvictionStrategies", () => {
       })
     );
 
-    // Verify toast lifecycle
     expect(toastService.loading).toHaveBeenCalled();
     expect(toastService.dismiss).toHaveBeenCalledWith("toast-id");
     expect(toastService.success).toHaveBeenCalled();
@@ -640,9 +633,7 @@ describe("useSetRoleHatIds", () => {
   });
 });
 
-// ============================================
 // Query Hook Error Path Tests (subgraph-based)
-// ============================================
 
 describe("Query hooks — subgraph error paths", () => {
   let queryClient: QueryClient;
@@ -727,9 +718,7 @@ describe("Query hooks — subgraph error paths", () => {
   });
 });
 
-// ============================================
 // Additional Mutation Error/Invalidation Tests
-// ============================================
 
 describe("useSetDecay — error path", () => {
   let queryClient: QueryClient;

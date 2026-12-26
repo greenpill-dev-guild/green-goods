@@ -2,7 +2,7 @@ import { RiCheckLine } from "@remixicon/react";
 import { type KeyboardEvent, type ReactNode, useCallback, useMemo, useRef } from "react";
 import { cn } from "@green-goods/shared/utils/styles/cn";
 
-export interface AdminChoiceOption {
+interface AdminChoiceOption {
   value: string;
   label: ReactNode;
   description?: ReactNode;

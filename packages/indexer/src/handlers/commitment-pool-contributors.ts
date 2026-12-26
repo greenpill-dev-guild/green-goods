@@ -1,8 +1,8 @@
 import type { Commitment, CommitmentContributor } from "envio";
 
+import { createContributor } from "./commitment-pool-factories";
 import {
   commitmentMemberId,
-  createContributor,
   cursorWins,
   poolingEntityId,
   sortedUnique,

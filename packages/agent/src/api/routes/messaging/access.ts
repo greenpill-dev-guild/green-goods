@@ -157,10 +157,10 @@ export function registerAccessRoutes(app: Hono, deps: MessagingRouteDeps): void 
     const body = await readBody(c, proofRequestSchema);
     if (!body) return failure(c, "invalid_request");
     const result = await verifyChallengeProof(core, deps, challenge, {
-      account: body.account as `0x${string}`,
-      signature: body.signature as `0x${string}`,
-      ...(body.factory ? { factory: body.factory as `0x${string}` } : {}),
-      ...(body.factoryData ? { factoryData: body.factoryData as `0x${string}` } : {}),
+      account: body.account,
+      signature: body.signature,
+      ...(body.factory ? { factory: body.factory } : {}),
+      ...(body.factoryData ? { factoryData: body.factoryData } : {}),
     });
     if (!result.ok) return failure(c, result.errorCode);
     const refreshed = challengeForBrowser(core, challenge.id, token as string);

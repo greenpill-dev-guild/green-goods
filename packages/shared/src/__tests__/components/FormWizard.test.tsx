@@ -10,7 +10,6 @@ import { createElement } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { renderWithProviders as render } from "../test-utils/render-helpers";
 
-// Mock dependencies
 vi.mock("../../components/Form/StepIndicator", () => ({
   StepIndicator: ({ steps, currentStep }: { steps: any[]; currentStep: number }) =>
     createElement(

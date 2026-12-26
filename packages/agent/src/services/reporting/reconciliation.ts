@@ -4,10 +4,10 @@ import type {
 } from "@green-goods/shared/modules/agent-reporting";
 import { decodeAbiParameters, type Hex, pad, parseAbiParameters, zeroHash } from "viem";
 import { entryPoint07Address } from "viem/account-abstraction";
-import { latestAttempt, SAFE_SIGNERS, updateAttempt } from "./attempts";
+import { SAFE_SIGNERS } from "./attempt-reasons";
+import { latestAttempt, updateAttempt } from "./attempts";
 import {
   ATTESTED_TOPIC,
-  type Addr,
   type ReportingChain,
   type TransactionReceiptView,
   USER_OPERATION_EVENT_TOPIC,
@@ -95,8 +95,8 @@ async function verifyReceipt(
     if (
       log.address.toLowerCase() !== envelope.easAddress.toLowerCase() ||
       topic !== ATTESTED_TOPIC ||
-      recipient?.toLowerCase() !== pad(envelope.gardenAddress as Addr).toLowerCase() ||
-      attester?.toLowerCase() !== pad(envelope.accountAddress as Addr).toLowerCase() ||
+      recipient?.toLowerCase() !== pad(envelope.gardenAddress).toLowerCase() ||
+      attester?.toLowerCase() !== pad(envelope.accountAddress).toLowerCase() ||
       schema?.toLowerCase() !== envelope.schemaUID.toLowerCase()
     ) {
       continue;
@@ -192,10 +192,10 @@ async function resolve(
     const toBlock = latest < windowEnd ? latest : windowEnd;
     events.push(
       ...(await chain.attestedEvents(envelope.chainId, {
-        eas: envelope.easAddress as Addr,
+        eas: envelope.easAddress,
         schemaUID: envelope.schemaUID,
-        recipient: envelope.gardenAddress as Addr,
-        attester: envelope.accountAddress as Addr,
+        recipient: envelope.gardenAddress,
+        attester: envelope.accountAddress,
         fromBlock,
         toBlock,
       }))
@@ -216,7 +216,7 @@ async function resolve(
       });
     } else if (match === "unread") unread.add(event.transactionHash);
   }
-  if (matches.length === 1) return { kind: "verified", verified: matches[0] as Verified };
+  if (matches.length === 1) return { kind: "verified", verified: matches[0] };
   if (matches.length > 1) return { kind: "conflict", reason: "multiple_matches" };
   if (!confirmed && attempt?.userOperationHash) {
     confirmed = await userOperationTransaction(

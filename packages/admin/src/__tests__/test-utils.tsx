@@ -11,7 +11,6 @@ import { IntlProvider } from "react-intl";
 import { render as renderTestingLibrary } from "@testing-library/react";
 import type { ReactNode } from "react";
 
-// Re-export testing library
 export * from "@testing-library/react";
 export { default as userEvent } from "@testing-library/user-event";
 

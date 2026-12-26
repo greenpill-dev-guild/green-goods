@@ -3,7 +3,6 @@ import { DEFAULT_CHAIN_ID } from "@green-goods/shared/config/default-chain";
 import { useUser } from "@green-goods/shared/hooks/auth/useUser";
 import { useActiveGarden } from "@green-goods/shared/hooks/garden/useActiveGarden";
 import { useAccessibleCookieJars } from "@green-goods/shared/hooks/cookie-jar/useAccessibleCookieJars";
-import type { Address } from "@green-goods/shared/types/domain";
 import { getNetworkContracts } from "@green-goods/shared/utils/blockchain/contracts";
 import { RiCoinsLine, RiCoupon3Line, RiGiftLine } from "@remixicon/react";
 import React, { useMemo, useState } from "react";
@@ -54,7 +53,7 @@ export const WalletSheet: React.FC<WalletSheetProps> = ({ isOpen, onClose, start
   const voucherScope = useMemo(
     () =>
       isOpen && showVouchers && primaryAddress
-        ? { sourceChainId: DEFAULT_CHAIN_ID, coreModule, account: primaryAddress as Address }
+        ? { sourceChainId: DEFAULT_CHAIN_ID, coreModule, account: primaryAddress }
         : null,
     [isOpen, showVouchers, primaryAddress, coreModule]
   );

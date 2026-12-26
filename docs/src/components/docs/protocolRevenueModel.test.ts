@@ -93,8 +93,6 @@ describe("protocolRevenueModel", () => {
     assert.equal(summary.insights[0]?.title, "No revenue modeled");
   });
 
-  // ── Expense and runway ──
-
   describe("expenses and runway", () => {
     test("computeTotalExpenses sums all 7 expense fields", () => {
       const inputs = getPresetInputs("bootstrap");
@@ -155,8 +153,6 @@ describe("protocolRevenueModel", () => {
     });
   });
 
-  // ── Token upside ──
-
   describe("token upside", () => {
     test("token price scales linearly with revenue multiple", () => {
       const inputs = zeroInputs();
@@ -195,8 +191,6 @@ describe("protocolRevenueModel", () => {
       assert.equal(summary10.tokenPrice, summary5.tokenPrice * 2);
     });
   });
-
-  // ── Stage classification ──
 
   describe("classifyStage", () => {
     test("grants >= 45% of revenue → bootstrap", () => {
@@ -270,8 +264,6 @@ describe("protocolRevenueModel", () => {
     });
   });
 
-  // ── Projection ──
-
   describe("projectRevenue", () => {
     test("year 1 with zero growth matches single-point snapshot", () => {
       const inputs = getPresetInputs("bootstrap");
@@ -322,8 +314,6 @@ describe("protocolRevenueModel", () => {
       assert.equal(projection[6].year, 7);
     });
   });
-
-  // ── Monte Carlo ──
 
   describe("monteCarloProjection", () => {
     test("returns correct number of year bands", () => {

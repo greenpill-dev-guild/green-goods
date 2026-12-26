@@ -23,7 +23,6 @@ export default function Root() {
     locale,
   });
 
-  // Track SPA pageviews
   usePageView({
     app: "admin",
     trackInitial: true,

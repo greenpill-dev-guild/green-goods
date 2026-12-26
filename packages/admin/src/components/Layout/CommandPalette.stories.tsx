@@ -20,7 +20,6 @@ import {
 import { AdminDialog } from "../AdminDialog";
 import { CommandPalette } from "./CommandPalette";
 
-// ─── Mock CommandPalette ─────────────────────────────────────────────
 // The real component uses useNavigate, useGardens, and useActions which
 // require full provider stacks. This isolated version accepts props instead.
 
@@ -305,8 +304,6 @@ function MockCommandPalette({
   );
 }
 
-// ─── Meta ────────────────────────────────────────────────────────────
-
 type CommandPaletteStoryArgs = ComponentProps<typeof CommandPalette> & MockCommandPaletteProps;
 
 const meta: Meta<CommandPaletteStoryArgs> = {
@@ -443,7 +440,6 @@ export const Interactive: Story = {
       { timeout: 2000 }
     );
 
-    // Verify categories appear
     const body = within(document.body);
     expect(body.getByText("Pages")).toBeVisible();
     expect(body.getByText("Gardens")).toBeVisible();

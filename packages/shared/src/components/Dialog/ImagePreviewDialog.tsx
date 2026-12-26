@@ -115,7 +115,6 @@ export const ImagePreviewDialog: React.FC<ImagePreviewDialogProps> = ({
   const [isDragging, setIsDragging] = useState(false);
   const [dragStart, setDragStart] = useState({ x: 0, y: 0 });
 
-  // Touch pinch-to-zoom state
   const [touchState, setTouchState] = useState<{
     initialDistance: number | null;
     initialScale: number;
@@ -124,7 +123,6 @@ export const ImagePreviewDialog: React.FC<ImagePreviewDialogProps> = ({
     initialScale: 1,
   });
 
-  // Navigation functions
   const navigatePrev = useCallback(() => {
     if (currentIndex > 0) {
       setCurrentIndex(currentIndex - 1);
@@ -167,7 +165,6 @@ export const ImagePreviewDialog: React.FC<ImagePreviewDialogProps> = ({
     setPosition({ x: 0, y: 0 });
   }, []);
 
-  // Keyboard navigation
   useEffect(() => {
     if (!isOpen) return;
 
@@ -220,7 +217,6 @@ export const ImagePreviewDialog: React.FC<ImagePreviewDialogProps> = ({
     }
   };
 
-  // Mouse wheel zoom
   const handleWheel = (e: WheelEvent<HTMLDivElement>) => {
     e.preventDefault();
     const delta = e.deltaY > 0 ? -0.1 : 0.1;
@@ -272,7 +268,6 @@ export const ImagePreviewDialog: React.FC<ImagePreviewDialogProps> = ({
     setIsDragging(false);
   };
 
-  // Mouse drag handlers
   const handleMouseDown = (e: React.MouseEvent) => {
     if (scale > 1) {
       setIsDragging(true);
@@ -329,7 +324,6 @@ export const ImagePreviewDialog: React.FC<ImagePreviewDialogProps> = ({
           aria-label={resolvedLabels.dialogLabel}
         >
           <div data-slot="panel">
-            {/* Header Controls */}
             <div data-slot="bar">
               <div className="flex items-center gap-2">
                 <span data-slot="counter" className={counter}>
@@ -362,7 +356,6 @@ export const ImagePreviewDialog: React.FC<ImagePreviewDialogProps> = ({
                   icon={<RiZoomInLine className="w-5 h-5" />}
                 />
 
-                {/* Download Button */}
                 <ViewerControl
                   editorial={editorial}
                   onClick={handleDownload}
@@ -405,7 +398,6 @@ export const ImagePreviewDialog: React.FC<ImagePreviewDialogProps> = ({
               {resolvedLabels.description}
             </Dialog.Description>
 
-            {/* Image Container */}
             {/* eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- pan/zoom gesture surface; zoom, nav and close are real buttons in the toolbar */}
             <div
               role="application"
@@ -435,7 +427,6 @@ export const ImagePreviewDialog: React.FC<ImagePreviewDialogProps> = ({
                 draggable={false}
               />
 
-              {/* Navigation Arrows */}
               {images.length > 1 && (
                 <>
                   {currentIndex > 0 && (
@@ -461,7 +452,6 @@ export const ImagePreviewDialog: React.FC<ImagePreviewDialogProps> = ({
               )}
             </div>
 
-            {/* Thumbnail Navigation */}
             {images.length > 1 && (
               <div data-slot="filmstrip">
                 <div className="flex items-center justify-center gap-2 overflow-x-auto">

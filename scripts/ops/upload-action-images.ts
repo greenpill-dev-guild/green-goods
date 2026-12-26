@@ -35,8 +35,6 @@ import {
 	verifyGatewayAvailability,
 } from "../lib/ipfs-hybrid";
 
-// --- Paths ---
-
 const SCRIPT_DIR = path.dirname(fileURLToPath(import.meta.url));
 const ROOT_DIR = path.join(SCRIPT_DIR, "../..");
 const IMAGES_DIR = path.join(CONFIG_ROOT, "action-images");
@@ -49,8 +47,6 @@ const FILENAME_OVERRIDES: Record<string, string> = {
 	// Add slug → filename overrides here when filenames don't match the slug pattern.
 	// Example: "agro.planting_event": "agro-planting-event-v2"
 };
-
-// --- Types ---
 
 interface ActionEntry {
 	slug: string;
@@ -89,8 +85,6 @@ interface CompressedImage {
 	compressedSize: number;
 }
 
-// --- Environment loading (same pattern as ipfs-uploader.ts) ---
-
 function loadEnvFile(envPath: string): void {
 	try {
 		if (!fs.existsSync(envPath)) return;
@@ -120,8 +114,6 @@ function loadEnvFile(envPath: string): void {
 		// Silently fail — env vars may already be set via CI
 	}
 }
-
-// --- Helpers ---
 
 function slugToFilename(slug: string): string {
 	if (FILENAME_OVERRIDES[slug]) return FILENAME_OVERRIDES[slug];
@@ -157,8 +149,6 @@ function formatSize(bytes: number): string {
 	if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(0)}KB`;
 	return `${(bytes / (1024 * 1024)).toFixed(1)}MB`;
 }
-
-// --- Pipeline stages ---
 
 async function collectImages(
 	actions: ActionEntry[],
@@ -310,8 +300,6 @@ function updateActionsJson(
 	return updated;
 }
 
-// --- Main ---
-
 async function main(): Promise<void> {
 	const args = process.argv.slice(2);
 	const dryRun = args.includes("--dry-run");
@@ -323,7 +311,6 @@ async function main(): Promise<void> {
 	if (dryRun) console.error("Mode: DRY RUN (compress only, no upload)\n");
 	if (force) console.error("Mode: FORCE (ignoring cache)\n");
 
-	// Load actions
 	if (!fs.existsSync(ACTIONS_FILE)) {
 		console.error(`Error: Actions file not found: ${ACTIONS_FILE}`);
 		process.exit(1);
@@ -363,13 +350,11 @@ async function main(): Promise<void> {
 	// Stage 3: Update actions.json
 	updateActionsJson(actionsData, cidMap);
 
-	// Save cache
 	saveCache(cache);
 	console.error(
 		`Cache saved to ${path.relative(CONTRACTS_ROOT, CACHE_FILE)}\n`,
 	);
 
-	// Summary output
 	const cidEntries = Object.entries(cidMap).map(([slug, cid]) => ({
 		slug,
 		cid,

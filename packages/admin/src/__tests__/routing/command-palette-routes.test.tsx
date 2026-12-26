@@ -13,8 +13,6 @@ import { act, renderWithProviders, screen, fireEvent, waitFor } from "../test-ut
 import userEvent from "@testing-library/user-event";
 import { OPEN_ACCOUNT_SHEET_EVENT } from "@green-goods/shared/hooks/admin-ui/layout/accountSheet.events";
 
-// ── Mocks ──────────────────────────────────────────────────────────────────
-
 const mockNavigate = vi.fn();
 const mockSetSelectedGarden = vi.fn();
 const mockSelectGarden = vi.fn();
@@ -32,10 +30,6 @@ vi.mock("react-router-dom", async (importOriginal) => {
     useNavigate: () => mockNavigate,
   };
 });
-
-vi.mock("@green-goods/shared/config/blockchain", () => ({
-  DEFAULT_CHAIN_ID: 11155111,
-}));
 
 vi.mock("@green-goods/shared/config/default-chain", () => ({
   DEFAULT_CHAIN_ID: 11155111,
@@ -100,8 +94,6 @@ vi.mock("@green-goods/shared/stores/useAdminStore", () => ({
 }));
 
 import { CommandPalette } from "@/components/Layout/CommandPalette";
-
-// ── Tests ──────────────────────────────────────────────────────────────────
 
 describe("CommandPalette Routes", () => {
   beforeEach(() => {

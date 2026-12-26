@@ -1,3 +1,4 @@
+import { isRecord } from "../type-guards";
 import type { WorkInput } from "../../types/domain";
 
 const inputTypes = new Set<WorkInput["type"]>([
@@ -9,10 +10,6 @@ const inputTypes = new Set<WorkInput["type"]>([
   "band",
   "repeater",
 ]);
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === "object" && !Array.isArray(value);
-}
 
 function isStringList(value: unknown): value is string[] {
   return Array.isArray(value) && value.every((item) => typeof item === "string");

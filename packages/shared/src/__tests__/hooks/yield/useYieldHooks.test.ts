@@ -18,8 +18,6 @@ const TEST_VAULT = "0x2222222222222222222222222222222222222222";
 const TEST_YIELD_SPLITTER = "0x5555555555555555555555555555555555555555";
 const MOCK_TX_HASH = "0xabcdef1234567890abcdef1234567890abcdef1234567890abcdef1234567890" as const;
 
-// --- Mocks ---
-
 const mockWriteContractAsync = vi.fn();
 const mockCreateMutationErrorHandler = vi.fn();
 const mockErrorHandler = vi.fn();
@@ -31,32 +29,8 @@ const toastService = {
   error: vi.fn(),
 };
 
-const mockUser = {
-  authMode: "wallet" as string,
-  smartAccountClient: null as unknown,
-  primaryAddress: TEST_GARDEN,
-};
-
-vi.mock("wagmi", () => ({
-  useWriteContract: () => ({
-    writeContractAsync: mockWriteContractAsync,
-  }),
-}));
-
-vi.mock("@wagmi/core", () => ({
-  readContract: vi.fn(),
-}));
-
 vi.mock("../../../hooks/blockchain/useChainConfig", () => ({
   useCurrentChain: () => TEST_CHAIN_ID,
-}));
-
-vi.mock("../../../config/wallet-config", () => ({
-  getWagmiConfig: () => ({}),
-}));
-
-vi.mock("../../../hooks/auth/useUser", () => ({
-  useUser: () => mockUser,
 }));
 
 vi.mock("../../../components/toast", () => ({
@@ -119,8 +93,6 @@ describe("useAllocateYield", () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
-    mockUser.authMode = "wallet";
-    mockUser.smartAccountClient = null;
     queryClient = createTestQueryClient();
   });
 
@@ -410,8 +382,6 @@ describe("useAllocateYield — additional coverage", () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
-    mockUser.authMode = "wallet";
-    mockUser.smartAccountClient = null;
     queryClient = createTestQueryClient();
   });
 

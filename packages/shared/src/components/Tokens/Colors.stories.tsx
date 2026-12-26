@@ -9,10 +9,6 @@ import React from "react";
  * `[data-theme="dark"]` to remap semantic tokens while primitives stay fixed.
  */
 
-/* -------------------------------------------------------------------------- */
-/*  Data                                                                       */
-/* -------------------------------------------------------------------------- */
-
 type Swatch = { name: string; cssVar: string; rgb: string };
 
 const gray: Swatch[] = [
@@ -259,10 +255,6 @@ const stateGroups: StateGroup[] = [
   { label: "Stable", prefix: "stable", hue: "teal" },
 ];
 
-/* -------------------------------------------------------------------------- */
-/*  Rendering helpers                                                          */
-/* -------------------------------------------------------------------------- */
-
 function SwatchChip({ swatch }: { swatch: Swatch }) {
   return (
     <div className="flex flex-col items-center gap-1">
@@ -357,10 +349,6 @@ function StateColorRow({ group }: { group: StateGroup }) {
   );
 }
 
-/* -------------------------------------------------------------------------- */
-/*  Meta                                                                       */
-/* -------------------------------------------------------------------------- */
-
 const meta: Meta = {
   title: "Shared/Tokens/Colors",
   tags: ["autodocs"],
@@ -375,10 +363,6 @@ const meta: Meta = {
 };
 export default meta;
 type Story = StoryObj;
-
-/* -------------------------------------------------------------------------- */
-/*  Stories                                                                     */
-/* -------------------------------------------------------------------------- */
 
 /** All primitive color palettes organized by hue. */
 export const Default: Story = {
@@ -454,7 +438,6 @@ export const DarkModeComparison: Story = {
         </p>
 
         <div className="grid grid-cols-2 gap-0 rounded-xl overflow-hidden border border-stroke-soft-200">
-          {/* Light column */}
           <div className="p-4" style={{ backgroundColor: "rgb(255,255,255)" }}>
             <h4 className="type-label-sm font-semibold mb-4" style={{ color: "rgb(23,23,23)" }}>
               Light Mode
@@ -488,7 +471,6 @@ export const DarkModeComparison: Story = {
             ))}
           </div>
 
-          {/* Dark column */}
           <div data-theme="dark" className="p-4" style={{ backgroundColor: "rgb(23,23,23)" }}>
             <h4 className="type-label-sm font-semibold mb-4" style={{ color: "rgb(247,247,247)" }}>
               Dark Mode

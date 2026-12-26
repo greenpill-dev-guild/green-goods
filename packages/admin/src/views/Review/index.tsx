@@ -324,6 +324,7 @@ export default function ReviewView() {
                   onCloseCommitment={review.handleCloseCommitment}
                   onOpenWorkDetail={review.handleOpenWorkDetail}
                   onClearSearch={review.handleClearSearch}
+                  onRetry={review.handleRefresh}
                   onOpenCertification={review.handleOpenCertification}
                   onOpenHypercert={review.handleOpenHypercert}
                   // A day's list is for reading and opening: batch review and older pages

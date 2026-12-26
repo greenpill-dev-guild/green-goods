@@ -16,7 +16,7 @@ import { keepProfileRules } from "../coordinator/profile-rules";
 import { keepAcceptedPhotos, takeSoleGarden, type Working } from "../coordinator/report-work";
 import { createLogger } from "../../logger";
 import { inTransaction } from "../database";
-import { DraftContentUnavailableError, type DraftRecord, loadDraft } from "../drafts";
+import { type DraftRecord, loadReadableDraft } from "../drafts";
 import { acknowledgeFiles, FILE_AWAITED } from "../media-intake";
 import { participantWriter } from "../notify";
 import { activeAccount } from "../participants";
@@ -75,22 +75,13 @@ function clip(text: string): string {
   return text.length > 600 ? `${text.slice(0, 600)}…` : text;
 }
 
-export function safeDraft(core: ReportingCore, draftId: string) {
-  try {
-    return loadDraft(core, draftId);
-  } catch (error) {
-    if (error instanceof DraftContentUnavailableError) return null;
-    throw error;
-  }
-}
-
 export async function applyProcessedAsset(
   core: ReportingCore,
   catalogFor: (garden: CatalogView["garden"]) => Promise<CatalogView["result"]>,
   asset: ProcessedAsset,
   result: ProcessingResult
 ): Promise<JobOutcome> {
-  const garden = safeDraft(core, asset.draftId)?.content.garden;
+  const garden = loadReadableDraft(core, asset.draftId)?.content.garden;
   // A report with no garden yet takes its chat's only one below, so that garden's activities are
   // the ones to read. A file can be processed well after the turn that brought it, so the
   // account's gardens are read again first.
@@ -124,7 +115,10 @@ export async function applyProcessedAsset(
  * be fetched here, so a report whose next question is its activity offers to read them again.
  */
 export function giveUpOnAsset(core: ReportingCore, asset: ProcessedAsset): void {
-  const garden = findGarden(core.gardens, safeDraft(core, asset.draftId)?.content.garden?.address);
+  const garden = findGarden(
+    core.gardens,
+    loadReadableDraft(core, asset.draftId)?.content.garden?.address
+  );
   commitInTransaction(
     core,
     asset,
@@ -210,7 +204,7 @@ function commitInTransaction(
   result: ProcessingResult,
   catalog: CatalogView
 ): JobOutcome {
-  const draft = safeDraft(core, asset.draftId);
+  const draft = loadReadableDraft(core, asset.draftId);
   core.db
     .query(
       "UPDATE media_assets SET state = $state, processing_manifest = $manifest, updated_at = $now WHERE id = $id"

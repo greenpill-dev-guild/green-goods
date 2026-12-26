@@ -1,7 +1,7 @@
 import { create } from "zustand";
-import { createJSONStorage, persist, type StateStorage } from "zustand/middleware";
-import { logger } from "../modules/app/logger";
+import { createJSONStorage, persist } from "zustand/middleware";
 import type { GardenJoinRequestSelfRecord } from "../public-contracts/join-requests";
+import { createDeviceStorage } from "../utils/storage/device-storage";
 
 /** Where the installed app keeps the join requests this device sent that still wait for a steward. */
 export const AWAITING_JOIN_REQUESTS_STORAGE_KEY = "green-goods:awaiting-join-requests";
@@ -13,13 +13,8 @@ interface AwaitingJoinRequest {
 
 type RequestsByScope = Record<string, Record<string, AwaitingJoinRequest>>;
 
-/** The scope a record belongs to, one chain and one account; none without an account. */
-export function awaitingJoinRequestScope(
-  chainId: number,
-  account: string | null | undefined
-): string | null {
-  return account ? `${chainId}:${account.toLowerCase()}` : null;
-}
+/** The scope a record belongs to: one chain and one account. */
+export { accountScope as awaitingJoinRequestScope } from "../utils/account-scope";
 
 interface AwaitingJoinRequestsState {
   /** The requests still waiting, by scope (`awaitingJoinRequestScope`) and lowercase garden id. */
@@ -42,36 +37,10 @@ interface AwaitingJoinRequestsState {
   forgetRequests: (scope: string, gardenIds: readonly string[]) => void;
 }
 
-/**
- * Local storage read at call time, so a refused write (a full quota, blocked storage) is logged
- * and the note lasts for this session instead of breaking the request that made it.
- */
-const deviceStorage: StateStorage = {
-  getItem: (name) => {
-    try {
-      return localStorage.getItem(name);
-    } catch {
-      return null;
-    }
-  },
-  setItem: (name, value) => {
-    try {
-      localStorage.setItem(name, value);
-    } catch (error) {
-      logger.warn("Could not save the join requests awaiting review", {
-        source: "useAwaitingJoinRequestsStore",
-        error,
-      });
-    }
-  },
-  removeItem: (name) => {
-    try {
-      localStorage.removeItem(name);
-    } catch {
-      // Storage that cannot be read holds nothing to remove.
-    }
-  },
-};
+const deviceStorage = createDeviceStorage(
+  "Could not save the join requests awaiting review",
+  "useAwaitingJoinRequestsStore"
+);
 
 const isTime = (value: unknown): value is number =>
   typeof value === "number" && Number.isFinite(value);

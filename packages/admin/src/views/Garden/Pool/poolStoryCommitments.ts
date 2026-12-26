@@ -160,7 +160,7 @@ export const STORY_CLAIMS: PoolClaimRequestRow[] = [
       resolvedAt: null,
       updatedAt: daysAgo(2),
     },
-    commitment: STORY_COMMITMENTS[2]!,
+    commitment: STORY_COMMITMENTS[2],
   },
   {
     claim: {
@@ -179,7 +179,7 @@ export const STORY_CLAIMS: PoolClaimRequestRow[] = [
       resolvedAt: null,
       updatedAt: daysAgo(1),
     },
-    commitment: STORY_COMMITMENTS[2]!,
+    commitment: STORY_COMMITMENTS[2],
   },
 ];
 

@@ -1,17 +1,13 @@
 import type { ReactNode } from "react";
 import { cn } from "@green-goods/shared/utils/styles/cn";
 
-// ----------------------------------------------------------------------------
-// Admin fork of the shared Canvas MainSheet (Hub M3, finished — 1a).
+// Admin fork of the shared Canvas MainSheet.
 //
 // The content zone is transparent: the linen canvas and its faint tone wash
 // are the page ground, and route content (headers, tab rail, cards) sits
-// directly on it. The previous glass treatment lived in shared JSX and was
-// neutralized remotely from admin-m3-overrides.css — the fork simply owns the
-// transparent surface.
-// ----------------------------------------------------------------------------
+// directly on it. The fork exists to own that transparent surface.
 
-export interface MainSheetProps {
+interface MainSheetProps {
   /** Children rendered inside the main sheet content zone */
   children: ReactNode;
   className?: string;

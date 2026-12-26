@@ -1,7 +1,7 @@
 /**
  * Types for the vocabulary the team declares with no code behind it, and for the private
  * knowledge graph that links records through it: declared terms, outside matches, the loop,
- * and relation kinds. Split from types.ts, which keeps the code-backed ontology shapes.
+ * and relation kinds. Kept apart from types.ts, which holds the code-backed ontology shapes.
  */
 
 import type { OntologyRetiredValue } from "./pack-types";

@@ -29,7 +29,6 @@ const SEND_ACT_ENDED = "send_act_ended";
 
 /** The acts that sign or send, by the name a PostHog breakdown reads. */
 type SendActName =
-  // Joining and claiming
   | "garden_join"
   | "commitment"
   | "greenwill_badge_claim"
@@ -76,7 +75,6 @@ type SendActName =
   | "pool_service_access"
   | "pool_service_issuer"
   | "pool_voucher_award"
-  // Conviction voting
   | "conviction";
 
 /**
@@ -280,7 +278,7 @@ export function copiesEnding(
   const copies: Partial<Record<SendActCopyOutcome, number>> = {};
   for (const outcome of outcomes) if (outcome) copies[outcome] = (copies[outcome] ?? 0) + 1;
   const ended = Object.keys(copies) as SendActCopyOutcome[];
-  return { outcome: ended.length === 1 ? ended[0]! : ended.length ? "partial" : "failed", copies };
+  return { outcome: ended.length === 1 ? ended[0] : ended.length ? "partial" : "failed", copies };
 }
 
 function trackSendActEnded(
@@ -385,7 +383,7 @@ export function recordedSendAct<F extends SendActRun>(
   outcomeOf?: (result: Awaited<ReturnType<F>>) => SendActOutcome | SendActEndingDetail,
   endingOfError?: (error: unknown) => SendActEndingDetail
 ): F {
-  const call = run as unknown as (...args: Parameters<F>) => Promise<Awaited<ReturnType<F>>>;
+  const call = run as (...args: Parameters<F>) => Promise<Awaited<ReturnType<F>>>;
   const recorded = (...args: Parameters<F>) => {
     let resolved: SendActContext;
     try {
@@ -399,5 +397,5 @@ export function recordedSendAct<F extends SendActRun>(
     }
     return recordSendAct(resolved, () => call(...args), outcomeOf, endingOfError);
   };
-  return recorded as unknown as F;
+  return recorded as F;
 }

@@ -1,12 +1,11 @@
-import { indexer, type Enum, type Hypercert, type HypercertClaim } from "envio";
-
-type HypercertStatus = Enum<"HypercertStatus">;
+import { indexer, type Hypercert, type HypercertClaim } from "envio";
 
 import {
   createDefaultHypercert,
   fetchJson,
   getTxHash,
   hypercertMetadataEffect,
+  type HypercertStatus,
   indexCommitmentHypercert,
   isCacheableIpfsUri,
   parseHypercertMetadata,

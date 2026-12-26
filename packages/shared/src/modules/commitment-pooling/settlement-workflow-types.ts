@@ -3,7 +3,7 @@
  *
  * The shapes the settlement workflow selectors read and return: the chain
  * plan, its rows and children, the step ladder, the blockers and the one act
- * the module accepts next. Split from the selectors so each module stays
+ * the module accepts next. Kept apart from the selectors so each module stays
  * within the source-structure ceiling.
  *
  * @module modules/commitment-pooling/settlement-workflow-types

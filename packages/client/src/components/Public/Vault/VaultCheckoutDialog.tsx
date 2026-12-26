@@ -273,11 +273,11 @@ function VaultCheckoutDialogContent({
 
   // Only a wallet-mode session is a valid Wallet Endow receiver. Restored passkey
   // / embedded sessions must still connect a wallet.
-  const primaryWalletAddress = authMode === "wallet" ? (primaryAddress as Address | null) : null;
+  const primaryWalletAddress = authMode === "wallet" ? primaryAddress : null;
   const chainId = campaign.vault?.chainId ?? 1;
   const localForkBlocksWalletEndow =
     isLocalArbitrumForkMode() && chainId !== LOCAL_ARBITRUM_FORK_CHAIN_ID;
-  const assetAddress = campaign.vault?.asset?.address as Address | undefined;
+  const assetAddress = campaign.vault?.asset?.address;
   const assetDecimals = campaign.vault?.asset?.decimals ?? 18;
   const isWethAsset = assetDisplay.technicalSymbol === "WETH" && Boolean(assetAddress);
   const walletBalances = useOctantVaultWalletBalances({

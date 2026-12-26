@@ -1,13 +1,9 @@
+import type { FormatMessage } from "@/components/formatMessage";
 import type {
   IssuerSafeThreshold,
   VoucherIssuerReserve,
 } from "@green-goods/shared/modules/commitment-pooling/pool-console";
 import { voucherCount } from "./voucherPresentation";
-
-type FormatMessage = (
-  descriptor: { id: string; defaultMessage?: string },
-  values?: Record<string, string | number>
-) => string;
 
 export interface ReserveFactEntry {
   id: string;

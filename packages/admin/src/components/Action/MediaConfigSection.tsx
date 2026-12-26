@@ -65,7 +65,6 @@ export function MediaConfigSection({ config, onChange }: MediaConfigSectionProps
 
   return (
     <div className="space-y-6">
-      {/* Basic Settings */}
       <AdminTextField
         id="media-title"
         label={formatMessage({
@@ -95,7 +94,6 @@ export function MediaConfigSection({ config, onChange }: MediaConfigSectionProps
         })}
       />
 
-      {/* Image Count */}
       <div className="grid grid-cols-2 gap-4">
         <AdminTextField
           id="media-min"
@@ -132,7 +130,6 @@ export function MediaConfigSection({ config, onChange }: MediaConfigSectionProps
         })}
       />
 
-      {/* Needed Shot Types */}
       <AdminFieldGroup
         id="media-needed"
         label={formatMessage({
@@ -205,7 +202,6 @@ export function MediaConfigSection({ config, onChange }: MediaConfigSectionProps
         </div>
       </AdminFieldGroup>
 
-      {/* Optional Shot Types */}
       <AdminFieldGroup
         id="media-optional"
         label={formatMessage({

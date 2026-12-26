@@ -12,9 +12,7 @@ import { ENV } from "../lib/env";
  * for production deployments.
  */
 
-// ---------------------------------------------------------------------------
 // Studio endpoints (free, rate-limited)
-// ---------------------------------------------------------------------------
 
 const DEFAULT_STUDIO_URL =
   "https://api.studio.thegraph.com/query/70985/gardens-v-2-sepolia/version/latest";
@@ -25,9 +23,7 @@ const STUDIO_URLS: Partial<Record<SupportedChainId, string>> = {
   11155111: DEFAULT_STUDIO_URL,
 };
 
-// ---------------------------------------------------------------------------
 // Gateway subgraph IDs (decentralized network)
-// ---------------------------------------------------------------------------
 
 const GATEWAY_SUBGRAPH_IDS: Partial<Record<SupportedChainId, string>> = {
   42161: "9ejruFicuLT6hfuXNTnS8UCwxTWrHz4uinesdZu1dKmk",
@@ -35,10 +31,6 @@ const GATEWAY_SUBGRAPH_IDS: Partial<Record<SupportedChainId, string>> = {
 };
 
 const GATEWAY_BASE = "https://gateway.thegraph.com/api";
-
-// ---------------------------------------------------------------------------
-// Public API
-// ---------------------------------------------------------------------------
 
 /**
  * Returns the Gardens V2 subgraph URL for the given chain.

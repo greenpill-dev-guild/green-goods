@@ -1,3 +1,4 @@
+import type { Address } from "@green-goods/shared/types/domain";
 import { Alert } from "@green-goods/shared/components/Alert";
 import { Button } from "@green-goods/shared/components/Button";
 import { FactList, FactRow } from "@green-goods/shared/components/Cards/FactRow";
@@ -111,7 +112,7 @@ export function CommitmentSettlement({ settlement, tone, target }: CommitmentSet
   const { formatMessage, locale } = intl;
   const [review, setReview] = useState<SettlementNextAction | null>(null);
   const { workflow, eligibility } = settlement;
-  const who = (address: string) => shortAddress(address as `0x${string}`);
+  const who = (address: Address) => shortAddress(address);
 
   const runAction = async (action: SettlementNextAction) => {
     const hash = await (action.kind === "pay"
@@ -309,7 +310,7 @@ export function CommitmentSettlement({ settlement, tone, target }: CommitmentSet
                           "Sent to your Safe. This step reopens once the chain shows it ran.",
                       })
                     : settlement.lastAct.phase === "still-confirming"
-                      ? formatMessage(SEND_STAGE_WORDS["still-confirming"].detail!)
+                      ? formatMessage(SEND_STAGE_WORDS["still-confirming"].detail)
                       : formatMessage({
                           id: "hub.garden.pool.settlement.status.failed",
                           defaultMessage:

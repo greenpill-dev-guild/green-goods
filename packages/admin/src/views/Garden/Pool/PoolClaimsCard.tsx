@@ -284,7 +284,7 @@ export function PoolClaimsCard({
     const item = asks.get(key);
     const tracked = queue.bookings.get(key);
     const booking = tracked ? (liveBooking(tracked) ?? tracked) : undefined;
-    const due = tracked && liveBooking(tracked) ? voucherBookingAct(booking!, vouchers.now) : null;
+    const due = tracked && liveBooking(tracked) ? voucherBookingAct(booking!) : null;
     const done = queue.done.get(key);
     const doneHere = done && done.act !== "approve" ? done : undefined;
     if (booking && (due || doneHere || !item)) {

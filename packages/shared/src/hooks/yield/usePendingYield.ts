@@ -28,7 +28,7 @@ export function usePendingYield(
   options: UsePendingYieldOptions = {}
 ) {
   const chainId = useCurrentChain();
-  const yieldSplitter = getNetworkContracts(chainId).yieldSplitter as Address;
+  const yieldSplitter = getNetworkContracts(chainId).yieldSplitter;
   const hasYieldSplitter = !isZeroAddress(yieldSplitter);
   const enabled =
     (options.enabled ?? true) &&
@@ -58,7 +58,7 @@ export function usePendingYield(
   if (query.data && assetAddresses) {
     for (let i = 0; i < assetAddresses.length; i++) {
       const result = query.data[i];
-      const amount = result?.status === "success" ? (result.result as bigint) : 0n;
+      const amount = result?.status === "success" ? result.result : 0n;
       entries.push({ assetAddress: assetAddresses[i], amount });
       totalPending += amount;
     }

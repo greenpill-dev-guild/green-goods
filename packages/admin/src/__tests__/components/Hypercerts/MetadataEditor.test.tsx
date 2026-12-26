@@ -15,8 +15,6 @@ import { IntlProvider } from "react-intl";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { renderWithProviders as render } from "../../test-utils";
 
-// Mock dependencies
-
 vi.mock("@green-goods/shared/components/DatePicker/DatePicker", () => {
   // The stand-in keeps the contract of the real picker: it shows the local
   // calendar day of the value it is given, and hands back local midnight of the
@@ -67,76 +65,7 @@ vi.mock("@green-goods/shared/components/DatePicker/DatePicker", () => {
   };
 });
 
-vi.mock("@green-goods/shared/components/Form/FormInput", () => ({
-  FormInput: ({
-    id,
-    label,
-    value,
-    onChange,
-    onFocus,
-    onBlur,
-    placeholder,
-    "aria-required": ariaRequired,
-  }: {
-    id: string;
-    label: React.ReactNode;
-    value: string;
-    onChange: (e: React.ChangeEvent<HTMLInputElement>) => void;
-    onFocus?: React.FocusEventHandler<HTMLInputElement>;
-    onBlur?: React.FocusEventHandler<HTMLInputElement>;
-    placeholder?: string;
-    "aria-required"?: string;
-  }) =>
-    createElement("div", null, [
-      createElement("label", { key: "label", htmlFor: id }, label),
-      createElement("input", {
-        key: "input",
-        id,
-        type: "text",
-        value,
-        onChange,
-        onFocus,
-        onBlur,
-        placeholder,
-        "aria-required": ariaRequired,
-      }),
-    ]),
-}));
-
-vi.mock("@green-goods/shared/components/Form/FormTextarea", () => ({
-  FormTextarea: ({
-    id,
-    label,
-    value,
-    onChange,
-    placeholder,
-    rows,
-  }: {
-    id: string;
-    label: React.ReactNode;
-    value: string;
-    onChange: (e: React.ChangeEvent<HTMLTextAreaElement>) => void;
-    placeholder?: string;
-    rows?: number;
-  }) =>
-    createElement("div", null, [
-      createElement("label", { key: "label", htmlFor: id }, label),
-      createElement("textarea", {
-        key: "textarea",
-        id,
-        value,
-        onChange,
-        placeholder,
-        rows,
-      }),
-    ]),
-}));
-
 import { MetadataEditor } from "../../../components/Hypercerts/Steps/MetadataEditor";
-
-// ============================================
-// Test Fixtures
-// ============================================
 
 function createMockDraft(overrides: Partial<HypercertDraft> = {}): HypercertDraft {
   return {

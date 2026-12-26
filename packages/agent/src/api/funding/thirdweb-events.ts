@@ -1,13 +1,6 @@
 import type { ThirdwebNormalizedFundingEvent } from "@green-goods/shared/public-contracts";
 import { isAddress } from "./validation";
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null;
-}
-
-function stringValue(value: unknown): string | undefined {
-  return typeof value === "string" && value.trim().length > 0 ? value : undefined;
-}
+import { isRecord, stringValue } from "./values";
 
 export function normalizeThirdwebEvent(
   payload: unknown

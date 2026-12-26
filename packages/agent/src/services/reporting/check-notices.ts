@@ -1,6 +1,7 @@
 import type { PublicationEnvelope } from "@green-goods/shared/modules/agent-reporting";
 import type { Hex } from "viem";
-import { type AttemptRecord, latestAttempt, SAFE_SIGNERS } from "./attempts";
+import { SAFE_SIGNERS } from "./attempt-reasons";
+import { type AttemptRecord, latestAttempt } from "./attempts";
 import type { ReportingCopyKey } from "./copy";
 import type { ClaimedJob } from "./jobs";
 import { participantWriter } from "./notify";

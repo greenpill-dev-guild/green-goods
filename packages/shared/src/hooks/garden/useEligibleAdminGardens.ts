@@ -167,7 +167,7 @@ export function useEligibleAdminGardens(): EligibleAdminGardensResult {
       return { eligibleGardens: fromBaseList, hasStaleBaseList: false };
     }
 
-    const stubs = missing.map((og) => stubGardenFromStewardHint(og, chainId, address as Address));
+    const stubs = missing.map((og) => stubGardenFromStewardHint(og, chainId, address));
     const merged = [...fromBaseList, ...stubs].sort(compareGardenNames);
     return { eligibleGardens: merged, hasStaleBaseList: true };
   }, [

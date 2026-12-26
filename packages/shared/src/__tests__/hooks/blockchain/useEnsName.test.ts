@@ -12,36 +12,16 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createTestQueryClient } from "../../test-utils/query-client";
 import { renderHookWithQueryClient } from "../../test-utils/query-client-render";
 
-// ============================================
-// Mocks
-// ============================================
-
 const mockResolveEnsName = vi.fn();
 
 vi.mock("../../../utils/blockchain/ens", () => ({
   resolveEnsName: (...args: unknown[]) => mockResolveEnsName(...args),
 }));
 
-vi.mock("wagmi", () => ({
-  useWriteContract: () => ({ writeContractAsync: vi.fn() }),
-}));
-
-vi.mock("../../../config/wallet-config", () => ({
-  getWagmiConfig: () => ({}),
-}));
-
 import { useEnsName, useEnsNames } from "../../../hooks/blockchain/useEnsName";
-
-// ============================================
-// Test helpers
-// ============================================
 
 const VALID_ADDRESS = "0xd8dA6BF26964aF9D7eEd9e03E53415D37aA96045" as const;
 const ZERO_ADDRESS = "0x0000000000000000000000000000000000000000" as const;
-
-// ============================================
-// Tests
-// ============================================
 
 describe("useEnsName", () => {
   let queryClient: QueryClient;
@@ -50,10 +30,6 @@ describe("useEnsName", () => {
     queryClient = createTestQueryClient();
     vi.clearAllMocks();
   });
-
-  // ------------------------------------------
-  // Successful resolution
-  // ------------------------------------------
 
   describe("successful resolution", () => {
     it("resolves a valid address to an ENS name", async () => {
@@ -71,9 +47,7 @@ describe("useEnsName", () => {
     });
   });
 
-  // ------------------------------------------
   // No ENS name
-  // ------------------------------------------
 
   describe("no resolution", () => {
     it("returns null when address has no ENS name", async () => {
@@ -103,9 +77,7 @@ describe("useEnsName", () => {
     });
   });
 
-  // ------------------------------------------
   // Input validation (isAddress validator)
-  // ------------------------------------------
 
   describe("input validation", () => {
     it("does not fetch when address is null", async () => {
@@ -145,10 +117,6 @@ describe("useEnsName", () => {
     });
   });
 
-  // ------------------------------------------
-  // Error handling
-  // ------------------------------------------
-
   describe("error handling", () => {
     it("sets error state when resolver rejects", async () => {
       mockResolveEnsName.mockRejectedValue(new Error("RPC timeout"));
@@ -163,10 +131,6 @@ describe("useEnsName", () => {
       expect(result.current.error?.message).toBe("RPC timeout");
     });
   });
-
-  // ------------------------------------------
-  // Query key correctness
-  // ------------------------------------------
 
   describe("query key", () => {
     it("uses lowercased address in the query key", async () => {
@@ -232,10 +196,6 @@ describe("useEnsName", () => {
     expect(unopened.result.current.size).toBe(0);
     expect(mockResolveEnsName).not.toHaveBeenCalled();
   });
-
-  // ------------------------------------------
-  // Options
-  // ------------------------------------------
 
   describe("options", () => {
     it("respects enabled=false override", async () => {

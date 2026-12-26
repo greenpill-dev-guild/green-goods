@@ -235,11 +235,21 @@ describe("PoolFundingSection", () => {
   });
 
   it("shares one manual refresh and announces only its completion", async () => {
-    const refetch = vi.fn().mockResolvedValue(undefined);
+    let finishRefresh!: () => void;
+    const refetch = vi.fn(
+      () =>
+        new Promise<void>((resolve) => {
+          finishRefresh = resolve;
+        })
+    );
     renderSection(fundingView({ refetch }));
     fireEvent.click(screen.getByRole("button", { name: "Refresh Pool Funding" }));
     await waitFor(() => expect(refetch).toHaveBeenCalledTimes(1));
-    expect(screen.getByText("Pool funding refreshed")).toBeInTheDocument();
+    expect(screen.queryByText("Pool funding refreshed")).not.toBeInTheDocument();
+
+    finishRefresh();
+    expect(await screen.findByText("Pool funding refreshed")).toBeInTheDocument();
+    expect(refetch).toHaveBeenCalledTimes(1);
   });
 
   it("returns keyboard focus to the details trigger when the dialog closes", async () => {

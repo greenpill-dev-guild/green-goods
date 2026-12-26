@@ -32,13 +32,11 @@ import { readFile } from "node:fs/promises";
 import { dirname, resolve, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-// Get project root
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 const projectRoot = resolve(__dirname, "../..");
 const posthogCliBin = resolve(projectRoot, "node_modules/.bin/posthog-cli");
 
-// ANSI color codes
 const colors = {
   reset: "\x1b[0m",
   red: "\x1b[0;31m",
@@ -68,7 +66,6 @@ const appConfigs = {
   },
 };
 
-// Configuration
 const config = {
   apps: ["client", "admin"],
   deploy: false,
@@ -79,10 +76,6 @@ const config = {
   version: null,
   env: "staging",
 };
-
-// ============================================================================
-// Helpers
-// ============================================================================
 
 function printHeader(message) {
   console.log("");
@@ -290,9 +283,6 @@ function checkPosthogCli() {
   return existsSync(posthogCliBin);
 }
 
-/**
- * Show help message
- */
 function showHelp() {
   console.log("Usage: node scripts/ops/upload-sourcemaps.js [options]");
   console.log("");
@@ -328,10 +318,6 @@ function showHelp() {
   console.log("");
   process.exit(0);
 }
-
-// ============================================================================
-// Parse Arguments
-// ============================================================================
 
 const args = process.argv.slice(2);
 let envWasProvided = false;
@@ -410,10 +396,6 @@ if (config.deploy) {
   }
 }
 
-// ============================================================================
-// Main
-// ============================================================================
-
 async function uploadSourceMapsForApp(appName) {
   const appConfig = appConfigs[appName];
 
@@ -425,7 +407,6 @@ async function uploadSourceMapsForApp(appName) {
     return false;
   }
 
-  // Get version
   const version = config.version || getGitSha();
   if (!version) {
     printError("Could not determine version. Use --version flag or ensure you're in a git repo");
@@ -514,7 +495,6 @@ async function uploadSourceMapsForApp(appName) {
 async function main() {
   printHeader("PostHog Source Map Upload");
 
-  // Show configuration
   console.log(`${colors.yellow}Configuration:${colors.reset}`);
   console.log(`  Apps: ${config.apps.join(", ")}`);
   console.log(`  Deploy Mode: ${config.deploy ? "Yes" : "No"}`);
@@ -560,7 +540,6 @@ async function main() {
     printSuccess("Pinned PostHog CLI found");
   }
 
-  // Build step
   if (!config.skipBuild) {
     printSection("Building Apps");
 
@@ -571,7 +550,6 @@ async function main() {
     await runCommand("bun run build", { cwd: resolve(projectRoot, "packages/shared") });
     printSuccess("Shared package built");
 
-    // Build each app
     for (const appName of config.apps) {
       const appConfig = appConfigs[appName];
       printInfo(`Building ${appConfig.title}...`);
@@ -602,7 +580,6 @@ async function main() {
     results.push({ app: appName, success });
   }
 
-  // Summary
   printHeader("Upload Summary");
 
   const successCount = results.filter((r) => r.success).length;

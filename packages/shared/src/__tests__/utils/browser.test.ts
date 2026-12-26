@@ -14,7 +14,6 @@ import {
   getRecommendedBrowser,
 } from "../../utils/app/browser";
 
-// Mock navigator
 const originalNavigator = global.navigator;
 
 interface MockNavigator {

@@ -1,7 +1,7 @@
 import { indexer, type Disbursement } from "envio";
 
 import {
-  applySubjectStateToDisbursement,
+  applySubjectState,
   contributorPayoutId,
   disbursementId,
   disbursementKind,
@@ -120,7 +120,7 @@ indexer.onEvent(
         membership?.batchId ?? event.params.disbursementId
       )
     );
-    if (subject) entity = applySubjectStateToDisbursement(entity, subject);
+    if (subject) entity = applySubjectState(entity, subject);
     context.Disbursement.set(entity);
 
     if (kind === "REFUND" && commitmentId !== undefined && contributor !== undefined) {

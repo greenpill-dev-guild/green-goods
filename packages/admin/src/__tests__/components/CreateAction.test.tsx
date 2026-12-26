@@ -15,8 +15,6 @@ import { useForm } from "react-hook-form";
 import { IntlProvider } from "react-intl";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-// ── Mock state ──────────────────────────────────────────
-
 const mockNavigate = vi.fn();
 const mockOnSubmit = vi.fn();
 const mockCreateAnother = vi.fn();

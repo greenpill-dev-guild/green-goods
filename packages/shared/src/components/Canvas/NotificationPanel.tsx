@@ -161,8 +161,8 @@ function NotificationRow({ item }: { item: NotificationPanelItem }) {
 }
 
 // A section label is the sheet body's one heading: 14px semibold in the strong
-// ink, as the Profile and Settings sections draw theirs (qa-session 2026-10-30
-// OBS-19), in sentence case and never ad-hoc uppercase tracking.
+// ink, as the Profile and Settings sections draw theirs, in
+// sentence case and never ad-hoc uppercase tracking.
 function SectionHeading({ title }: { title: string }) {
   return <h3 className="type-body font-semibold text-text-strong">{title}</h3>;
 }
@@ -183,12 +183,12 @@ function SkeletonRow() {
  * Notification panel — rendered inside the notifications side sheet (desktop)
  * and its bottom-sheet presentation (mobile bell).
  *
- * Anatomy aligned to handoff `screens/sheet-system.{jsx,css}` NOTIFICATIONS:
+ * Anatomy:
  * - 36×36 colored icon wrapper per item
  * - Unread dot at top-right corner when `unread` is true
  * - Title 13/600, body 12/400, meta 11/500
  * - When `onSelect` + `actionLabel` are both set the row renders a labeled
- *   green text-button treatment on the right (handoff "Review" / "View"); if
+ *   green text-button treatment on the right ("Review" / "View"); if
  *   only `onSelect` is set we keep a quiet chevron affordance.
  * - Optional grouped sections with quiet sentence-case label headings, and an
  *   optional scope line naming the garden the feed follows.

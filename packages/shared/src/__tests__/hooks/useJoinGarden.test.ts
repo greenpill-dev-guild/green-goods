@@ -13,7 +13,6 @@ import type { QueryClient } from "@tanstack/react-query";
 import { act, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-// Mock wagmi
 vi.mock("wagmi", () => ({
   useWriteContract: vi.fn(() => ({
     writeContractAsync: vi.fn().mockResolvedValue("0xTxHash"),
@@ -25,16 +24,9 @@ vi.mock("@wagmi/core", () => ({
   readContract: vi.fn(),
 }));
 
-// Mock user hook
 const mockUseUser = vi.fn();
 vi.mock("../../hooks/auth/useUser", () => ({
   useUser: () => mockUseUser(),
-}));
-
-// Mock gardens hook
-const mockUseGardens = vi.fn();
-vi.mock("../../hooks/blockchain/useBaseLists", () => ({
-  useGardens: () => mockUseGardens(),
 }));
 
 const mockFetchHatsModuleAddress = vi.fn();
@@ -42,7 +34,6 @@ vi.mock("../../utils/blockchain/garden-hats", () => ({
   fetchHatsModuleAddress: (...args: unknown[]) => mockFetchHatsModuleAddress(...args),
 }));
 
-// Mock config
 vi.mock("../../config/wallet-config", () => ({
   getWagmiConfig: () => ({}),
 }));
@@ -59,16 +50,12 @@ vi.mock("../../config/default-chain", () => ({
   DEFAULT_CHAIN_ID: 11155111,
 }));
 
-// Mock utilities
 vi.mock("../../utils/blockchain/address", () => ({
   isAddressInList: vi.fn((address, list) =>
     list?.some((a: string) => a.toLowerCase() === address?.toLowerCase())
   ),
 }));
 
-vi.mock("../../utils/contract/simulation", () => ({
-  simulateJoinGarden: vi.fn().mockResolvedValue({ success: true }),
-}));
 vi.mock("../../utils/blockchain/simulation", () => ({
   simulateJoinGarden: vi.fn().mockResolvedValue({ success: true }),
 }));
@@ -163,18 +150,11 @@ describe("hooks/garden/useJoinGarden", () => {
     vi.clearAllMocks();
     mockFetchHatsModuleAddress.mockResolvedValue(undefined);
 
-    // Default mocks
     mockUseUser.mockReturnValue({
       smartAccountAddress: MOCK_ADDRESSES.smartAccount,
       primaryAddress: MOCK_ADDRESSES.smartAccount,
       smartAccountClient: createMockSmartAccountClient(),
       eoa: null,
-    });
-
-    mockUseGardens.mockReturnValue({
-      data: [],
-      isLoading: false,
-      refetch: vi.fn(),
     });
   });
 
@@ -630,7 +610,6 @@ describe("hooks/garden/useJoinGarden", () => {
         await joinPromise;
       });
 
-      // Should be done
       expect(result.current.isJoining).toBe(false);
     });
   });

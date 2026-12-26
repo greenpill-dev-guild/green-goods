@@ -9,10 +9,6 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-// ============================================
-// Mocks
-// ============================================
-
 const mockIdbGet = vi.fn();
 const mockIdbSet = vi.fn();
 const mockIdbDel = vi.fn();
@@ -88,10 +84,6 @@ vi.mock("../../../stores/useHypercertWizardStore", () => {
 import { useHypercertDraft } from "../../../hooks/hypercerts/useHypercertDraft";
 import { createMockHypercertDraft, MOCK_ADDRESSES } from "../../test-utils/mock-factories";
 
-// ============================================
-// Test Suite
-// ============================================
-
 describe("useHypercertDraft", () => {
   const gardenId = MOCK_ADDRESSES.garden;
   const stewardAddress = MOCK_ADDRESSES.steward;
@@ -104,10 +96,6 @@ describe("useHypercertDraft", () => {
     mockIdbDel.mockResolvedValue(undefined);
     mockStoreState.lastSavedAt = null;
   });
-
-  // ============================================
-  // Draft Key Generation
-  // ============================================
 
   describe("draftKey", () => {
     it("builds key from gardenId and stewardAddress", () => {
@@ -127,10 +115,6 @@ describe("useHypercertDraft", () => {
       expect(result.current.draftKey).toBeNull();
     });
   });
-
-  // ============================================
-  // peekDraft
-  // ============================================
 
   describe("peekDraft", () => {
     it("reads from IndexedDB without loading into store", async () => {
@@ -197,10 +181,6 @@ describe("useHypercertDraft", () => {
     });
   });
 
-  // ============================================
-  // loadDraft
-  // ============================================
-
   describe("loadDraft", () => {
     it("loads draft from IDB into wizard store", async () => {
       const draft = createMockHypercertDraft({ id: "draft-1", updatedAt: 1000 });
@@ -250,10 +230,6 @@ describe("useHypercertDraft", () => {
       expect(loaded).toBeNull();
     });
   });
-
-  // ============================================
-  // saveDraft
-  // ============================================
 
   describe("saveDraft", () => {
     it("saves meaningful draft to IDB", async () => {
@@ -331,10 +307,6 @@ describe("useHypercertDraft", () => {
     });
   });
 
-  // ============================================
-  // clearDraft
-  // ============================================
-
   describe("clearDraft", () => {
     it("deletes from IDB and resets store", async () => {
       const { result } = renderHook(() =>
@@ -376,10 +348,6 @@ describe("useHypercertDraft", () => {
     });
   });
 
-  // ============================================
-  // autoLoad
-  // ============================================
-
   describe("autoLoad", () => {
     it("auto-loads draft on mount when enabled (default)", async () => {
       const draft = createMockHypercertDraft();
@@ -405,10 +373,6 @@ describe("useHypercertDraft", () => {
       expect(mockIdbGet).not.toHaveBeenCalled();
     });
   });
-
-  // ============================================
-  // hasMeaningfulProgress (via saveDraft)
-  // ============================================
 
   describe("meaningful progress detection", () => {
     it.each([

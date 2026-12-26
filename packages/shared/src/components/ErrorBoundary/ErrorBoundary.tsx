@@ -92,12 +92,10 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
       return children;
     }
 
-    // Custom fallback function
     if (typeof fallback === "function") {
       return fallback(error, this.handleReset);
     }
 
-    // Custom fallback element
     if (fallback) {
       return fallback;
     }

@@ -19,7 +19,6 @@ describe("hooks/useDebugMode", () => {
   });
 
   afterEach(() => {
-    // Clean up localStorage
     localStorage.removeItem("green-goods:debug-mode");
   });
 

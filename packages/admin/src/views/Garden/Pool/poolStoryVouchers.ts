@@ -93,7 +93,7 @@ export const STORY_GREEN_GOODS_SAFE = observedSafe(GREEN_GOODS.safe, 2, [
   STORY_STEWARD,
   ...SAFE_OWNERS,
 ]);
-export const STORY_TECH_AND_SUN_SAFE_OTHERS = observedSafe(TECH_AND_SUN.safe, 1, [SAFE_OWNERS[0]!]);
+export const STORY_TECH_AND_SUN_SAFE_OTHERS = observedSafe(TECH_AND_SUN.safe, 1, [SAFE_OWNERS[0]]);
 
 /** The offers' titles, as their issuers wrote them. */
 export const STORY_VOUCHER_TITLES = new Map([
@@ -488,7 +488,7 @@ export function nameVoucherMembers(): () => void {
   mocked(useGreenGoodsEnsName).mockImplementation(((address?: Address | null) => ({
     data: STORY_VOUCHER_NAMES[address?.toLowerCase() ?? ""] ?? null,
     isLoading: false,
-  })) as unknown as typeof useGreenGoodsEnsName);
+  })) as typeof useGreenGoodsEnsName);
   mocked(useEnsName).mockReturnValue({ data: null, isLoading: false } as ReturnType<
     typeof useEnsName
   >);

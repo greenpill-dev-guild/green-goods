@@ -285,8 +285,8 @@ export function VoucherAwardDialog(props: VoucherAwardDialogProps) {
                     awardId: crypto.randomUUID(),
                     reserve: issuer.reserve,
                     token: issuer.token,
-                    recipient: recipient as Address,
-                    amount: quantity!.toString(),
+                    recipient: recipient,
+                    amount: quantity.toString(),
                     reason: reason.trim(),
                     reference: reference.trim() || null,
                   });

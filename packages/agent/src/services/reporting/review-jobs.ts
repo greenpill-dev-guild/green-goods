@@ -145,7 +145,7 @@ export async function openReview(deps: ReviewJobDeps, job: ClaimedJob): Promise<
       chainId: garden.chainId,
       work,
     });
-    nextReviewStep(out, review, account.address);
+    nextReviewStep(out, review);
   });
   return done;
 }
@@ -313,5 +313,5 @@ export function reopenReview(
   );
   if (!out || !account) return;
   out.say(reason);
-  askReviewConfirmation(out, refreshed, account.address);
+  askReviewConfirmation(out, refreshed);
 }

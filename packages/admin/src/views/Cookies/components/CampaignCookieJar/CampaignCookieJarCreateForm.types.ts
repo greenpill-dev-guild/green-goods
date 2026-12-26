@@ -1,4 +1,4 @@
-import type { Garden } from "@green-goods/shared/types/domain";
+import type { Address, Garden } from "@green-goods/shared/types/domain";
 import type {
   CampaignCookieJarPayoutAsset,
   CampaignCookieJarPayoutAssetId,
@@ -50,7 +50,7 @@ export interface CampaignCookieJarCreateFormProps {
   setAdvancedOpen: (value: boolean) => void;
   customTokenAddress: string;
   setCustomTokenAddress: (value: string) => void;
-  normalizedCustomTokenAddress: string | null;
+  normalizedCustomTokenAddress: Address | null;
   customTokenLoading: boolean;
   customTokenError: boolean;
   tokenDecimals: number;

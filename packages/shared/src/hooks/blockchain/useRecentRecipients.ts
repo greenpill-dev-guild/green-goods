@@ -53,7 +53,7 @@ function readRecents(): RecentRecipient[] {
  */
 export function addRecentRecipient(address: Address, note?: string, ens?: string): void {
   if (typeof window === "undefined") return;
-  const normalized = normalizeAddress(address) as Address;
+  const normalized = normalizeAddress(address);
   const key = normalized.toLowerCase();
   const withoutExisting = readRecents().filter((r) => r.address.toLowerCase() !== key);
   const next: RecentRecipient[] = [

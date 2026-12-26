@@ -77,7 +77,7 @@ const faqCategories: FaqCategory[] = [
     ],
   },
   {
-    // What the Promises tab used to explain on the page now lives here (D10).
+    // How promises work is explained here, not on the Promises tab (D10).
     id: "promises",
     topics: ["whatArePromises", "offerOrRequest", "takingUp", "confirming", "seasonsAndCampaigns"],
   },

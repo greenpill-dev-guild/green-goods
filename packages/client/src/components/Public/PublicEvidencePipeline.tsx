@@ -15,14 +15,12 @@ import {
  * and the loop-line as a full-width footer under all four columns so the
  * cycle closes for the whole figure, never inside the last column.
  *
- * The four-step shape is the 2026-08-25 redesign (experience audit AD-9,
- * superseding the five-node figure): confirmation fuses into Work — the
- * person a commitment was for records that it was kept — and the certificate
- * step becomes Learnings, with "Impact Certificate" surviving inside the
- * step's body rather than as a stage name. Needs-first stays truthful to the
+ * Confirmation is part of Work: the person a commitment was for records that
+ * it was kept. The certificate belongs to Learnings, with "Impact Certificate"
+ * named inside the step's body rather than as a stage. Needs-first stays truthful to the
  * protocol: baseline Assessments gate pool readiness.
  *
- * Layout contract from the same decision: four equal columns, level at every
+ * Layout contract: four equal columns, level at every
  * width; descriptions held to one length band; number chips aligned with
  * their titles; the rule never cuts through a heading.
  *

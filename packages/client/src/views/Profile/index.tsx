@@ -1,4 +1,3 @@
-import type { Address } from "@green-goods/shared/types/domain";
 import { chosenPasskeyUsername, formatEnsNameForDisplay } from "@green-goods/shared/utils/app/text";
 import { IconButton } from "@green-goods/shared/components/IconButton";
 import { useAuthState } from "@green-goods/shared/hooks/auth/useAuth";
@@ -51,7 +50,7 @@ const Profile: React.FC = () => {
   // the content starts below its measured height instead of a fixed estimate.
   const [measureHeader, headerHeight] = useElementHeight();
 
-  const primaryAddress = user?.id as Address | undefined;
+  const primaryAddress = user?.id;
 
   // ENS resolution - called directly here since we're inside QueryClientProvider
   const { data: ensName } = useEnsName(primaryAddress);
@@ -107,7 +106,6 @@ const Profile: React.FC = () => {
 
   return (
     <section className="flex h-full flex-col">
-      {/* Fixed Header */}
       <div ref={measureHeader} className="fixed left-0 top-0 z-10 w-full bg-bg-canvas">
         {/* Before a garden is entered no app bar shows, so Profile leads back to Home (DL-155). */}
         {gardenId === null ? (

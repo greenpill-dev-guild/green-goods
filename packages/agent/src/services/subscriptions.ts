@@ -1,8 +1,8 @@
 import type { PublicLocale, PublicSubscribeRequest } from "@green-goods/shared/public-contracts";
 
-export type SubscriptionStatus = "subscribed" | "already_subscribed";
+type SubscriptionStatus = "subscribed" | "already_subscribed";
 
-export interface SubscriberInput {
+interface SubscriberInput {
   email: string;
   locale?: PublicLocale;
   source: NonNullable<PublicSubscribeRequest["source"]>;

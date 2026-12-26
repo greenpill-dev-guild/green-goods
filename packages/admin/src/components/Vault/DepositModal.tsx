@@ -74,7 +74,7 @@ export function DepositModal({
 
   const { data: balance } = useErc20Balance({
     address: primaryAddress as Address | undefined,
-    token: selectedVault?.asset as Address | undefined,
+    token: selectedVault?.asset,
     chainId: selectedVault?.chainId,
     query: {
       enabled: isOpen && Boolean(primaryAddress && selectedVault),
@@ -107,7 +107,7 @@ export function DepositModal({
 
   // Health check: always read maxDeposit when modal is open (independent of amount)
   const { preview: healthCheck } = useVaultPreview({
-    vaultAddress: selectedVault?.vaultAddress as Address | undefined,
+    vaultAddress: selectedVault?.vaultAddress,
     userAddress: primaryAddress as Address | undefined,
     chainId: selectedVault?.chainId,
     enabled: isOpen && Boolean(selectedVault),
@@ -116,7 +116,7 @@ export function DepositModal({
 
   // Amount-dependent preview for estimated shares
   const { preview } = useVaultPreview({
-    vaultAddress: selectedVault?.vaultAddress as Address | undefined,
+    vaultAddress: selectedVault?.vaultAddress,
     amount: debouncedAmount,
     userAddress: primaryAddress as Address | undefined,
     chainId: selectedVault?.chainId,
@@ -131,12 +131,12 @@ export function DepositModal({
     return encodeFunctionData({
       abi: VAULT_DEPOSIT_ABI,
       functionName: "deposit",
-      args: [amountBigInt, primaryAddress as Address],
+      args: [amountBigInt, primaryAddress],
     });
   }, [amountBigInt, hasBlockingError, primaryAddress, selectedVault]);
 
   const { data: estimatedGas } = useEstimateGas({
-    to: selectedVault?.vaultAddress as Address | undefined,
+    to: selectedVault?.vaultAddress,
     data: depositData,
     chainId: selectedVault?.chainId,
     query: { enabled: isOpen && Boolean(selectedVault && depositData) },
@@ -164,9 +164,9 @@ export function DepositModal({
       selectedVault && primaryAddress
         ? {
             kind: "vault",
-            address: selectedVault.vaultAddress as Address,
-            asset: selectedVault.asset as Address,
-            receiver: primaryAddress as Address,
+            address: selectedVault.vaultAddress,
+            asset: selectedVault.asset,
+            receiver: primaryAddress,
           }
         : null,
     amount: amountBigInt,
@@ -212,7 +212,7 @@ export function DepositModal({
         assetAddress: selectedVault.asset,
         vaultAddress: selectedVault.vaultAddress,
         amount: amountBigInt,
-        receiver: primaryAddress as Address,
+        receiver: primaryAddress,
       },
       { onSuccess: () => setCloseWhenSettled(true) }
     );

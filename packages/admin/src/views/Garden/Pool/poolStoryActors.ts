@@ -8,7 +8,7 @@ import type { Address } from "@green-goods/shared/types/domain";
 import { STORYBOOK_PRIMARY_ADMIN_GARDEN } from "../../../../../shared/.storybook/adminFixtures";
 import { STORYBOOK_NOW_SECONDS } from "../../../../../shared/.storybook/fixtures";
 
-export const STORY_GARDEN = STORYBOOK_PRIMARY_ADMIN_GARDEN.id as Address;
+export const STORY_GARDEN = STORYBOOK_PRIMARY_ADMIN_GARDEN.id;
 // A literal, not `as Address`: the controllers type the viewer as viem's Hex and
 // the admin typecheck resolves the shared Address alias to a plain string.
 export const STORY_STEWARD =

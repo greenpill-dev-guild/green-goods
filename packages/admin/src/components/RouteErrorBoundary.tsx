@@ -167,8 +167,6 @@ export default function RouteErrorBoundary() {
   );
 }
 
-// ─── Internal helpers ───────────────────────────────────────────────────────
-
 /**
  * A route that failed, as the state block: the page's space keeps the shell
  * around it, and every kind of failure is announced, as a failed read is.

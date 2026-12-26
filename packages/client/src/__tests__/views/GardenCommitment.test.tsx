@@ -97,13 +97,6 @@ vi.mock(
   }
 );
 
-vi.mock("@green-goods/shared/hooks/app/useOffline", async (importOriginal) => {
-  return {
-    ...(await importOriginal()),
-    useOffline: () => ({ isOnline: true, pendingCount: 0, syncStatus: "idle" }),
-  };
-});
-
 vi.mock("@green-goods/shared/hooks/app/useOnlineStatus", async (importOriginal) => {
   return {
     ...(await importOriginal()),

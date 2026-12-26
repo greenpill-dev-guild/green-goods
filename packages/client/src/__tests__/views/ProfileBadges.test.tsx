@@ -115,10 +115,6 @@ vi.mock("@remixicon/react", async (importOriginal) => ({
     createElement("span", { ...props, "data-testid": "icon-seedling" }),
 }));
 
-vi.mock("@/components/Cards", () => ({
-  Card: ({ children, ...props }: any) => createElement("div", props, children),
-}));
-
 import { ProfileBadges } from "../../views/Profile/Badges";
 
 // Dates format in UTC, so a badge's calendar day is the same on every test machine.

@@ -97,7 +97,7 @@ export function loadConfig(): Config {
 
   // Bot mode defaults to webhook in production, polling in development
   const defaultMode: BotMode = nodeEnv === "production" ? "webhook" : "polling";
-  const mode = (process.env.BOT_MODE || defaultMode) as BotMode;
+  const mode = process.env.BOT_MODE || defaultMode;
 
   if (mode !== "polling" && mode !== "webhook") {
     throw new Error(`Invalid BOT_MODE: ${mode}. Must be 'polling' or 'webhook'`);

@@ -1,14 +1,10 @@
+import type { FormatMessage } from "@/components/formatMessage";
 import type { CommitmentDialogController } from "@green-goods/shared/hooks/admin-ui/pool/controller.types";
 import type { Address } from "@green-goods/shared/types/domain";
 import type {
   CommitmentEventRecord,
   CommitmentReadModel,
 } from "@green-goods/shared/modules/commitment-pooling/types-core";
-
-type FormatMessage = (
-  descriptor: { id: string; defaultMessage: string },
-  values?: Record<string, string | number>
-) => string;
 
 export function markReadyBlockedReason(
   status: CommitmentDialogController["markReadyStatus"],

@@ -14,10 +14,6 @@ import {
 } from "../../../lib/hypercerts/validation";
 import { TOTAL_UNITS } from "../../../lib/hypercerts/constants";
 
-// ============================================
-// Helper Functions
-// ============================================
-
 function createValidScopeDefinition() {
   return {
     name: "Work scope",
@@ -114,10 +110,6 @@ function createSDKCompatibleMetadata() {
   };
 }
 
-// ============================================
-// allowlistEntrySchema Tests
-// ============================================
-
 describe("allowlistEntrySchema", () => {
   it("validates correct entry", () => {
     const entry = {
@@ -184,10 +176,6 @@ describe("allowlistEntrySchema", () => {
   });
 });
 
-// ============================================
-// allowlistSchema Tests
-// ============================================
-
 describe("allowlistSchema", () => {
   it("validates correct allowlist with TOTAL_UNITS", () => {
     const allowlist = [
@@ -238,10 +226,6 @@ describe("allowlistSchema", () => {
   });
 });
 
-// ============================================
-// scopeDefinitionSchema Tests
-// ============================================
-
 describe("scopeDefinitionSchema", () => {
   it("validates correct scope definition", () => {
     const result = scopeDefinitionSchema.safeParse(createValidScopeDefinition());
@@ -281,10 +265,6 @@ describe("scopeDefinitionSchema", () => {
     expect(result.success).toBe(true);
   });
 });
-
-// ============================================
-// timeframeDefinitionSchema Tests
-// ============================================
 
 describe("timeframeDefinitionSchema", () => {
   it("validates correct timeframe definition", () => {
@@ -329,10 +309,6 @@ describe("timeframeDefinitionSchema", () => {
   });
 });
 
-// ============================================
-// propertyDefinitionSchema Tests
-// ============================================
-
 describe("propertyDefinitionSchema", () => {
   it("validates string value", () => {
     const prop = { trait_type: "Color", value: "green" };
@@ -358,10 +334,6 @@ describe("propertyDefinitionSchema", () => {
     expect(result.success).toBe(false);
   });
 });
-
-// ============================================
-// attestationRefSchema Tests
-// ============================================
 
 describe("attestationRefSchema", () => {
   it("validates correct attestation ref", () => {
@@ -411,10 +383,6 @@ describe("attestationRefSchema", () => {
   });
 });
 
-// ============================================
-// outcomeMetricsSchema Tests
-// ============================================
-
 describe("outcomeMetricsSchema", () => {
   it("validates correct outcome metrics", () => {
     const result = outcomeMetricsSchema.safeParse(createValidOutcomeMetrics());
@@ -463,10 +431,6 @@ describe("outcomeMetricsSchema", () => {
     expect(result.success).toBe(true);
   });
 });
-
-// ============================================
-// greenGoodsExtensionSchema Tests
-// ============================================
 
 describe("greenGoodsExtensionSchema", () => {
   it("validates correct extension", () => {
@@ -522,10 +486,6 @@ describe("greenGoodsExtensionSchema", () => {
   });
 });
 
-// ============================================
-// hypercertMetadataSchema Tests
-// ============================================
-
 describe("hypercertMetadataSchema", () => {
   it("validates correct metadata", () => {
     const result = hypercertMetadataSchema.safeParse(
@@ -573,10 +533,6 @@ describe("hypercertMetadataSchema", () => {
     expect(result.success).toBe(true);
   });
 });
-
-// ============================================
-// validateMetadata Tests
-// ============================================
 
 describe("validateMetadata", () => {
   // Note: The SDK's validateMetaData has strict schema validation.

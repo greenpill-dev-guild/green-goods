@@ -5,9 +5,8 @@
  * between the two. The rate comes from GoodDollar's own reserve on Celo: the
  * Mento exchange provider's current price for the G$/cUSD exchange, the price
  * GoodDollar's SDK reads. It is the reserve's buy price, computed live from its
- * balances, about an eighth above what G$ trades for elsewhere; Afo chose it on
- * 2026-09-30 because it is on chain and hard to move. cUSD stands in for the
- * dollar.
+ * balances, about an eighth above what G$ trades for elsewhere. It is used
+ * because it is on chain and hard to move. cUSD stands in for the dollar.
  *
  * The price has no timestamp of its own, so freshness is how long ago we read
  * it. A missing, zero, paused or stale price is never guessed around: the
@@ -107,7 +106,7 @@ export function parseUsdCents(text: string): bigint | null {
   const match = /^\$?\s*(\d{1,7})(?:\.(\d{1,2}))?$/.exec(text.trim());
   if (!match) return null;
   const [, whole, fraction = ""] = match;
-  return BigInt(whole as string) * 100n + BigInt(fraction.padEnd(2, "0"));
+  return BigInt(whole) * 100n + BigInt(fraction.padEnd(2, "0"));
 }
 
 /**

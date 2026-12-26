@@ -525,7 +525,6 @@ async function writeWorkbook(
     properties: { tabColor: { argb: BRAND_GREEN } },
   });
 
-  // ── Surface tabs ──────────────────────────────────────────────────────
   for (const tab of includedTabs) {
     const sheet = workbook.addWorksheet(tab, {
       views: [{ state: "frozen", ySplit: 1 }],
@@ -577,7 +576,6 @@ async function writeWorkbook(
     tabRanges.set(tab, { first: firstCaseRow, last: lastCaseRow });
   }
 
-  // ── Overview content ──────────────────────────────────────────────────
   overview.getColumn(1).width = 22;
   overview.getColumn(2).width = 16;
   for (let column = 3; column <= 8; column++) overview.getColumn(column).width = 11;

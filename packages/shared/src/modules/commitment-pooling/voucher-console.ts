@@ -20,6 +20,7 @@
  * @module modules/commitment-pooling/voucher-console
  */
 
+import { compareAddresses } from "../../utils/blockchain/address";
 import { type Hex, parseUnits } from "viem";
 import type { Address } from "../../types/domain";
 import type { IssuerSafeThreshold } from "./service-access-wallet-types";
@@ -54,12 +55,12 @@ interface MemberVoucherIssuer extends VoucherIssuerBase {
 /** The kinds are the voucher wallet's (`VoucherIssuer` in `service-access-wallet-types`). */
 export type VoucherIssuer = CollectiveVoucherIssuer | MemberVoucherIssuer;
 
-export interface VoucherTermsVersion {
+interface VoucherTermsVersion {
   revision: bigint;
   termsHash: Hex;
 }
 
-export interface VoucherAskSetup {
+interface VoucherAskSetup {
   setupId?: Hex;
   authorizationHash?: Hex;
   /** Canonical approval when its historical timestamp is not available. */
@@ -122,7 +123,7 @@ export interface VoucherVisitReportEntry {
   note?: string;
 }
 
-export type VoucherBookingService =
+type VoucherBookingService =
   | {
       kind: "units";
       units: bigint;
@@ -152,7 +153,7 @@ export type VoucherBookingService =
     }
   | { kind: "access"; daysUsed: number; daysOf: number };
 
-export type VoucherBookingStage =
+type VoucherBookingStage =
   | { kind: "in-progress" }
   /**
    * The service stopped early: the issuer proposes what comes back, within its terms. The
@@ -286,8 +287,6 @@ function namedConsent({ claimHash }: VoucherAsk): boolean {
   return HASH.test(claimHash) && !ZERO_HASH.test(claimHash);
 }
 
-const sameAddress = (a: Address, b: Address) => a.toLowerCase() === b.toLowerCase();
-
 /** The whole booking is in escrow, and the deposit's result has reached Green Goods. */
 function depositHolds(setup: VoucherAskSetup): boolean {
   return (
@@ -382,9 +381,9 @@ export function selectCanApproveBooking(input: {
   return (
     ask.issuer.kind === "collective" &&
     ask.issuer.chainId === issuer.chainId &&
-    sameAddress(ask.issuer.safe, issuer.safe) &&
-    sameAddress(safe.safe, issuer.safe) &&
-    safe.signers.some((signer) => sameAddress(signer, viewer))
+    compareAddresses(ask.issuer.safe, issuer.safe) &&
+    compareAddresses(safe.safe, issuer.safe) &&
+    safe.signers.some((signer) => compareAddresses(signer, viewer))
   );
 }
 

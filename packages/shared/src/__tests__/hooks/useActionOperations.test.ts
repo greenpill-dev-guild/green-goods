@@ -39,7 +39,6 @@ const renderHook = <T>(hook: () => T) =>
       createElement(IntlProvider, { locale: "en", messages: en }, children),
   });
 
-// Mock contract utils
 vi.mock("../../utils/blockchain/contracts", () => ({
   ActionRegistryABI: [],
   getNetworkContracts: vi.fn(() => ({
@@ -48,12 +47,10 @@ vi.mock("../../utils/blockchain/contracts", () => ({
   })),
 }));
 
-// Mock simulation
 vi.mock("../../utils/blockchain/simulation", () => ({
   simulateTransaction: vi.fn(),
 }));
 
-// Mock error parsing
 vi.mock("../../utils/errors/contract-errors", () => ({
   parseContractError: vi.fn((error) => ({
     name: "ContractError",
@@ -62,14 +59,12 @@ vi.mock("../../utils/errors/contract-errors", () => ({
   })),
 }));
 
-// Mock toast action
 vi.mock("../../hooks/app/useToastAction", () => ({
   useToastAction: vi.fn(() => ({
     executeWithToast: vi.fn(async (fn) => fn()),
   })),
 }));
 
-// Mock toast service
 vi.mock("../../components/toast", () => ({
   toastService: {
     error: vi.fn(),
@@ -77,7 +72,6 @@ vi.mock("../../components/toast", () => ({
   },
 }));
 
-// Mock react-query
 const mockInvalidateQueries = vi.fn();
 vi.mock("@tanstack/react-query", () => ({
   useQueryClient: vi.fn(() => ({

@@ -103,10 +103,8 @@ describe("Compression Utilities", () => {
     let originalDecompressionStream: typeof DecompressionStream | undefined;
 
     beforeEach(() => {
-      // Save original values
       originalCompressionStream = globalThis.CompressionStream;
       originalDecompressionStream = globalThis.DecompressionStream;
-      // Remove compression support
       // @ts-expect-error - intentionally removing for test
       delete globalThis.CompressionStream;
       // @ts-expect-error - intentionally removing for test
@@ -114,7 +112,6 @@ describe("Compression Utilities", () => {
     });
 
     afterEach(() => {
-      // Restore original values
       if (originalCompressionStream) {
         globalThis.CompressionStream = originalCompressionStream;
       }

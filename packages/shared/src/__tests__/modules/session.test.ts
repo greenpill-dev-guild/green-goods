@@ -7,30 +7,6 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-// ============================================================================
-// MOCK SETUP
-// ============================================================================
-
-const createMockLocalStorage = () => {
-  let store: Record<string, string> = {};
-  return {
-    getItem: vi.fn((key: string) => store[key] ?? null),
-    setItem: vi.fn((key: string, value: string) => {
-      store[key] = value;
-    }),
-    removeItem: vi.fn((key: string) => {
-      delete store[key];
-    }),
-    clear: vi.fn(() => {
-      store = {};
-    }),
-    key: vi.fn((i: number) => Object.keys(store)[i] ?? null),
-    get length() {
-      return Object.keys(store).length;
-    },
-  };
-};
-
 const mockLocalStorage = createMockLocalStorage();
 Object.defineProperty(global, "localStorage", {
   value: mockLocalStorage,
@@ -80,10 +56,7 @@ import {
   PILOT_PASSKEY_PROFILE,
   KERNEL_033_PASSKEY_PROFILE,
 } from "../../modules/auth/account-profile";
-
-// ============================================================================
-// TESTS
-// ============================================================================
+import { createMockLocalStorage } from "../test-utils/local-storage";
 
 describe("modules/auth/session", () => {
   beforeEach(() => {

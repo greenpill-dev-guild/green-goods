@@ -24,10 +24,6 @@ export type {
 
 import type { Address as ViemAddress } from "viem";
 
-// ============================================
-// Base Types
-// ============================================
-
 /** Ethereum address type from viem */
 export type Address = ViemAddress;
 
@@ -116,10 +112,6 @@ export enum VerificationMethod {
   AGENT = 1 << 3, // 8
 }
 
-// ============================================
-// Gardener Types
-// ============================================
-
 /** User profile information for display in cards and lists */
 export interface GardenerCard {
   id: string; // Indexer gardener ID
@@ -150,9 +142,7 @@ export interface GardenMemberHistory {
   recordedRoles?: import("../utils/blockchain/garden-roles").GardenRole[];
 }
 
-// ============================================
 // Garden Types - Single Source of Truth
-// ============================================
 
 /** Minimal garden data for display in cards and lists */
 export interface GardenCard {
@@ -202,10 +192,6 @@ export interface Garden extends GardenCard {
   domainMask?: number;
 }
 
-// ============================================
-// Assessment Types
-// ============================================
-
 /** A SMART outcome target within an assessment's strategy kernel */
 export interface SmartOutcome {
   /** What this outcome achieves */
@@ -240,7 +226,6 @@ export interface GardenAssessment {
   title: string;
   description: string;
 
-  // Strategy kernel
   /** Root-cause analysis of the challenge being addressed */
   diagnosis: string;
   /** SMART outcome targets with metric + numeric target */
@@ -248,21 +233,17 @@ export interface GardenAssessment {
   /** Cynefin complexity phase for the operating environment */
   cynefinPhase: CynefinPhase;
 
-  // Domain selection
   /** Primary action domain for this assessment */
   domain: Domain;
   /** UIDs of the selected actions within the domain */
   selectedActionUIDs: string[];
 
-  // Harvest intent
   /** Reporting window for work aggregation into hypercerts */
   reportingPeriod: { start: number; end: number };
 
-  // SDG alignment
   /** UN SDG goal IDs (1-17) this assessment aligns with */
   sdgTargets: number[];
 
-  // Attachments
   /** Supporting documents stored on IPFS */
   attachments: AssessmentAttachment[];
 
@@ -274,19 +255,15 @@ export interface AssessmentDraft {
   title: string;
   description: string;
 
-  // Strategy kernel
   diagnosis: string;
   smartOutcomes: SmartOutcome[];
   cynefinPhase: CynefinPhase;
 
-  // Domain selection
   domain: Domain;
   selectedActionUIDs: string[];
 
-  // Harvest intent
   reportingPeriod: { start: number; end: number };
 
-  // SDG alignment
   sdgTargets: number[];
 
   // Attachments (File objects for upload, not yet stored on IPFS)
@@ -294,10 +271,6 @@ export interface AssessmentDraft {
 
   location: string;
 }
-
-// ============================================
-// Action Types
-// ============================================
 
 /** Minimal action data for display in cards and lists */
 export interface ActionCard {
@@ -361,10 +334,6 @@ export interface WorkInput {
   repeaterFields?: WorkInput[];
 }
 
-// ============================================
-// Work Display Status
-// ============================================
-
 /**
  * Canonical display status for work items across the UI.
  *
@@ -382,10 +351,6 @@ export type WorkDisplayStatus =
   | "uploading"
   | "sync_failed"
   | "offline";
-
-// ============================================
-// Work Types
-// ============================================
 
 /**
  * Data submitted when a gardener documents their work.
@@ -451,10 +416,6 @@ export interface Work extends WorkCard {
 
 export type { WorkMetadata, WorkMetadataV1 } from "./work-media";
 
-// ============================================
-// Work Approval Types
-// ============================================
-
 export interface WorkApprovalDraft {
   actionUID: number;
   workUID: string;
@@ -476,10 +437,6 @@ export interface WorkApproval extends WorkApprovalDraft {
   stewardAddress: Address;
   createdAt: number;
 }
-
-// ============================================
-// Action Instruction Types
-// ============================================
 
 /** Configuration for action instructions UI (admin setup) */
 export interface ActionInstructionConfig {
@@ -558,10 +515,6 @@ export interface ActionInstructionConfigV2 extends ActionInstructionConfig {
   translations?: ActionTranslationMap;
 }
 
-// ============================================
-// ENS Registration Types
-// ============================================
-
 /** Serializable CCIP claim/release status for the persisted query cache. */
 export interface ENSRegistrationData {
   status: "available" | "pending" | "active" | "timed_out";
@@ -575,10 +528,6 @@ export interface ENSRegistrationData {
     registeredAt: string; // Serialized bigint (string, not BigInt) for IndexedDB
   };
 }
-
-// ============================================
-// Assessment Workflow Types
-// ============================================
 
 /** Parameters for the assessment creation XState workflow */
 export interface AssessmentWorkflowParams {
@@ -600,10 +549,6 @@ export interface AssessmentWorkflowParams {
 
 /** @deprecated Use AssessmentWorkflowParams instead */
 export type CreateAssessmentForm = AssessmentWorkflowParams;
-
-// ============================================
-// UI Helper Types
-// ============================================
 
 export interface Link<T> {
   title: string;

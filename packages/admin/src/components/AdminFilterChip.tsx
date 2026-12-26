@@ -2,10 +2,6 @@ import { Chip } from "@green-goods/shared/components/Chip";
 import { cn } from "@green-goods/shared/utils/styles/cn";
 import { type ComponentType } from "react";
 
-// ============================================================================
-// Types
-// ============================================================================
-
 export interface AdminFilterChipProps {
   label: string;
   selected: boolean;
@@ -14,10 +10,6 @@ export interface AdminFilterChipProps {
   disabled?: boolean;
   className?: string;
 }
-
-// ============================================================================
-// Component
-// ============================================================================
 
 /**
  * AdminFilterChip — the Hub's filter chip, Shared's `Chip` (DL-116)

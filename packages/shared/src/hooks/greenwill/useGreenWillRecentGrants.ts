@@ -3,7 +3,6 @@ import { DEFAULT_CHAIN_ID } from "../../config/default-chain";
 import { STALE_TIME_MEDIUM } from "../../config/query-keys/constants";
 import { greenWillKeys } from "../../config/query-keys/greenwill";
 import { getGreenWillRecentGrants } from "../../modules/data/greenwill";
-import type { GreenWillBadgeGrant } from "../../types/greenwill";
 
 interface UseGreenWillRecentGrantsOptions {
   chainId?: number;
@@ -25,6 +24,6 @@ export function useGreenWillRecentGrants(options: UseGreenWillRecentGrantsOption
 
   return {
     ...query,
-    grants: (query.data ?? []) as GreenWillBadgeGrant[],
+    grants: query.data ?? [],
   };
 }

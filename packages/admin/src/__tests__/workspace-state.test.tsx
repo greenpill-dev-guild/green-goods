@@ -12,19 +12,15 @@ import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { renderWithProviders, screen } from "./test-utils";
 
-// ── Hoisted mocks ──────────────────────────────────────────────────────────
-
 const {
   mockUseGardenUrlSync,
   mockUseStaleGardenGuard,
   mockSetSelectedGarden,
-  mockUseGardenStateStore,
   mockEligibleAdminGardens,
 } = vi.hoisted(() => ({
   mockUseGardenUrlSync: vi.fn(),
   mockUseStaleGardenGuard: vi.fn(),
   mockSetSelectedGarden: vi.fn(),
-  mockUseGardenStateStore: vi.fn(),
   mockEligibleAdminGardens: {
     current: {
       eligibleGardens: [
@@ -143,10 +139,6 @@ vi.mock("@green-goods/shared/stores/useAdminStore", () => ({
   useStaleGardenGuard: mockUseStaleGardenGuard,
 }));
 
-vi.mock("@green-goods/shared/stores/useGardenStateStore", () => ({
-  useGardenStateStore: mockUseGardenStateStore,
-}));
-
 vi.mock("@green-goods/shared/hooks/profile/useProfileAvatar", () => ({
   useResolvedProfileAvatar: () => ({
     avatarUri: null,
@@ -166,8 +158,6 @@ vi.mock("@/components/Layout/PageTransition", () => ({
 }));
 
 import { CanvasLayout } from "@/components/Layout/CanvasLayout";
-
-// ── Tests ──────────────────────────────────────────────────────────────────
 
 describe("Workspace State Integration", () => {
   beforeEach(() => {

@@ -49,11 +49,11 @@ async function resolveGoodsAddress(
   const gardensModule = getNetworkContracts(chainId).gardensModule;
   if (!gardensModule || isZeroAddress(gardensModule)) return null;
   try {
-    const resolved = (await client.readContract({
+    const resolved = await client.readContract({
       address: gardensModule,
       abi: GARDENS_MODULE_ABI,
       functionName: "goodsToken",
-    })) as Address;
+    });
     return resolved && !isZeroAddress(resolved) ? resolved : null;
   } catch {
     return null;
@@ -81,12 +81,12 @@ export function useSendableTokens(
       const settled = await Promise.allSettled(
         tokens.map((token) =>
           token.supported
-            ? (client.readContract({
+            ? client.readContract({
                 address: token.address,
                 abi: ERC20_BALANCE_ABI,
                 functionName: "balanceOf",
                 args: [account],
-              }) as Promise<bigint>)
+              })
             : Promise.resolve<bigint | null>(null)
         )
       );

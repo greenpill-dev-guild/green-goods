@@ -1,6 +1,5 @@
 // Utilities — EXPLICIT EXPORTS for tree-shaking
 
-// QUERY INVALIDATION
 export type {
   InvalidationDelay,
   ProgressiveInvalidationOptions,
@@ -11,7 +10,6 @@ export {
   scheduleInvalidationForKey,
   scheduleProgressiveInvalidation,
 } from "../config/query-keys/schedule";
-// ACTION
 export {
   buildActionId,
   findActionByUID,
@@ -35,9 +33,6 @@ export {
   markStaleActionTranslations,
   normalizeActionTranslations,
 } from "./action/translations";
-// ============================================================================
-// BROWSER
-// ============================================================================
 export type { BrowserInfo, MobileBrowser } from "./app/browser";
 export {
   canTriggerInstallPrompt,
@@ -45,15 +40,10 @@ export {
   getOpenInBrowserUrl,
   getRecommendedBrowser,
 } from "./app/browser";
-// ============================================================================
-// APP
-// ============================================================================
 export { copyToClipboard } from "./app/clipboard";
 export type { GardenMemberLike } from "./app/garden";
 export { buildGardenMemberSets, resolveGardenMemberKey } from "./app/garden";
-// ============================================================================
 // HAPTIC FEEDBACK (Vibration API)
-// ============================================================================
 export {
   hapticError,
   hapticHeavy,
@@ -69,14 +59,8 @@ export {
 } from "./app/haptics";
 export type { InstallActionContext } from "./app/installAction";
 export { dispatchInstallAction } from "./app/installAction";
-// ============================================================================
-// FILES
-// ============================================================================
 export type { NormalizeToFileOptions } from "./app/normalizeToFile";
 export { normalizeToFile } from "./app/normalizeToFile";
-// ============================================================================
-// PWA
-// ============================================================================
 export type { ClientPresentationMode, Platform } from "./app/pwa";
 export {
   getClientPresentationMode,
@@ -90,9 +74,7 @@ export { recursiveCloneChildren } from "./app/recursive-clone-children";
 export { getTag } from "./app/tags";
 export type { FormatAddressOptions, FormatAddressVariant } from "./app/text";
 export { capitalize, formatAddress, formatEnsNameForDisplay, truncate } from "./app/text";
-// ============================================================================
 // WAKE LOCK (Screen Wake Lock API)
-// ============================================================================
 export {
   isWakeLockSupported,
   releaseWakeLock,
@@ -114,10 +96,7 @@ export {
   OCTANT_MODULE_ABI,
   OCTANT_VAULT_ABI,
   YIELD_RESOLVER_ABI,
-} from "./blockchain/abis";
-// ============================================================================
-// ADDRESS
-// ============================================================================
+} from "./blockchain/abis/index";
 export {
   compareAddresses,
   isAddressInList,
@@ -128,9 +107,6 @@ export {
   truncateAddress,
   ZERO_ADDRESS,
 } from "./blockchain/address";
-// ============================================================================
-// CHAIN REGISTRY
-// ============================================================================
 export type { ChainConfig } from "./blockchain/chain-registry";
 export {
   CHAIN_REGISTRY,
@@ -142,9 +118,7 @@ export {
   getRpcUrl,
   isChainSupported,
 } from "./blockchain/chain-registry";
-// ============================================================================
 // CONTRACTS (ABIs & clients)
-// ============================================================================
 export {
   ActionRegistryABI,
   assertMarketplaceReady,
@@ -195,9 +169,6 @@ export {
   getOctantVaultRedeemCallShape,
   OCTANT_VAULT_REDEEM_CALL_SHAPES,
 } from "./blockchain/octant-vault-redeem";
-// ============================================================================
-// BLOCKCHAIN POLLING
-// ============================================================================
 export { pollQueriesAfterTransaction, pollQueryAfterTransaction } from "./blockchain/polling";
 export {
   formatUsdCents,
@@ -209,9 +180,6 @@ export {
   usdCentsToWei,
   weiToUsdCents,
 } from "./blockchain/price-feeds";
-// ============================================================================
-// CONTRACT
-// ============================================================================
 export type { SimulationResult } from "./blockchain/simulation";
 export { simulateJoinGarden, simulateTransaction } from "./blockchain/simulation";
 export {
@@ -229,9 +197,7 @@ export {
   normalizeDecimalInput,
   validateDecimalInput,
 } from "./blockchain/vaults";
-// ============================================================================
 // COMPRESSION (Native Compression Streams API)
-// ============================================================================
 export type { CompressionFormat } from "./compression";
 export {
   compress,
@@ -263,21 +229,9 @@ export {
   parseCampaignCookieJarFallbacks,
   parseCampaignCookieJarMetadata,
 } from "./cookie-jar-campaign";
-// ============================================================================
-// DEBUG
-// ============================================================================
 export { DEBUG_ENABLED, debugError, debugLog, debugWarn } from "./debug";
-// ============================================================================
-// DISPATCH ADAPTER
-// ============================================================================
 export { createDispatchAdapter } from "./dispatch-adapter";
-// ============================================================================
-// DOMAIN BITMASK
-// ============================================================================
 export { expandDomainMask, hasDomain } from "./domain";
-// ============================================================================
-// EAS
-// ============================================================================
 export { encodeWorkApprovalData } from "./eas/encoders";
 export {
   getBlockExplorerAddressUrl,
@@ -304,9 +258,6 @@ export type {
   ErrorCategory as CategorizedErrorCategory,
 } from "./errors/categorize-error";
 export { categorizeError } from "./errors/categorize-error";
-// ============================================================================
-// ERRORS
-// ============================================================================
 export type { ParsedContractError } from "./errors/contract-errors";
 export {
   formatErrorForToast,
@@ -340,9 +291,6 @@ export {
   normalizePlantSelection,
   normalizeTimeSpentMinutes,
 } from "./form/normalizers";
-// ============================================================================
-// GARDEN DETAIL
-// ============================================================================
 export {
   aggregateBadges,
   DOMAIN_LABEL_IDS,
@@ -372,9 +320,7 @@ export {
   getAdminWorkspaceForPath,
   getAdminWorkspaceRoot,
 } from "./navigation/admin-routes";
-// ============================================================================
 // SCHEDULER (Native Scheduler API for cooperative multitasking)
-// ============================================================================
 export type { TaskPriority } from "./scheduler";
 export {
   debounceWithScheduler,
@@ -384,13 +330,7 @@ export {
   scheduleTask,
   yieldToMain,
 } from "./scheduler";
-// ============================================================================
-// FORM
-// ============================================================================
 export { clearFormDraft, loadFormDraft, saveFormDraft } from "./storage/form";
-// ============================================================================
-// STORAGE QUOTA
-// ============================================================================
 export type {
   PersistentStorageReason,
   RefetchableStorageCleanupResult,
@@ -411,14 +351,8 @@ export {
   trackStorageErrorWithQuota,
   trackStorageQuota,
 } from "./storage/quota";
-// ============================================================================
-// CN (classnames utility)
-// ============================================================================
 export type { ClassValue } from "./styles/cn";
 export { cn } from "./styles/cn";
-// ============================================================================
-// STYLES
-// ============================================================================
 export type {
   PolymorphicComponent,
   PolymorphicComponentProps,
@@ -433,12 +367,9 @@ export {
   listenToSystemChanges,
   setTheme,
 } from "./styles/theme";
-// ============================================================================
 // TIME (Temporal API with Date fallback)
-// ============================================================================
 export type { TimeFilter } from "./time";
 export {
-  // Temporal-specific utilities (2026)
   addDuration,
   compareTimestamps,
   // Core utilities (backward compatible)
@@ -462,9 +393,6 @@ export {
 } from "./time";
 export { fromCalendarDateKey, toCalendarDateKey } from "./calendar-date";
 export { formatRelativeTime, getRelativeTimeParts } from "./relativeTime";
-// ============================================================================
-// WORK
-// ============================================================================
 export {
   deduplicateById,
   extractClientWorkId,
@@ -473,13 +401,8 @@ export {
 export type {
   CompressionOptions,
   CompressionResult,
-  CompressionStats,
 } from "./work/image-compression";
-export {
-  calculateCompressionRatio,
-  formatFileSize,
-  imageCompressor,
-} from "./work/image-compression";
+export { imageCompressor } from "./work/image-compression";
 export { convertJobsToWorks, fetchOfflineWorks } from "./work/offline";
 export {
   resolveWorkSubmissionTitle,

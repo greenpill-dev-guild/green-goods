@@ -390,7 +390,7 @@ export async function encodeWorkData(
     const metadata =
       checkpoint.metadata?.contentHash === metadataHash
         ? { cid: checkpoint.metadata.cid }
-        : await uploadJSONToIPFS(metadataPayload as Record<string, unknown>, {
+        : await uploadJSONToIPFS(metadataPayload, {
             source: "encodeWorkData",
             ...uploadTracking,
             metadataType,

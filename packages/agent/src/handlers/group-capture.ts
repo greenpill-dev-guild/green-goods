@@ -19,14 +19,10 @@ import * as db from "../services/db";
 import { loggers } from "../services/logger";
 import {
   type AttachmentKind,
-  type DocumentContent,
-  type ImageContent,
   type InboundMessage,
   type NewChatMessageAttachmentInput,
   type OutboundResponse,
   type TopicAllowlistEntry,
-  type VideoContent,
-  type VoiceContent,
   isDocumentContent,
   isImageContent,
   isTextContent,
@@ -39,7 +35,7 @@ const log = loggers.handlers;
 
 const SILENT_RESPONSE: OutboundResponse = textResponse("");
 
-export type GroupCaptureHandler = (message: InboundMessage) => Promise<OutboundResponse>;
+type GroupCaptureHandler = (message: InboundMessage) => Promise<OutboundResponse>;
 
 interface AllowlistKey {
   chatId: string;
@@ -67,7 +63,7 @@ function buildAttachments(content: InboundMessage["content"]): {
   attachments: NewChatMessageAttachmentInput[];
 } {
   if (isImageContent(content)) {
-    const image = content as ImageContent;
+    const image = content;
     return {
       text: image.caption ?? "",
       attachments: [
@@ -84,7 +80,7 @@ function buildAttachments(content: InboundMessage["content"]): {
     };
   }
   if (isVideoContent(content)) {
-    const video = content as VideoContent;
+    const video = content;
     return {
       text: video.caption ?? "",
       attachments: [
@@ -102,7 +98,7 @@ function buildAttachments(content: InboundMessage["content"]): {
     };
   }
   if (isDocumentContent(content)) {
-    const document = content as DocumentContent;
+    const document = content;
     return {
       text: document.caption ?? "",
       attachments: [
@@ -120,7 +116,7 @@ function buildAttachments(content: InboundMessage["content"]): {
     return { text: content.text, attachments: [] };
   }
   if (isVoiceContent(content)) {
-    const voice = content as VoiceContent;
+    const voice = content;
     return {
       text: "",
       attachments: [

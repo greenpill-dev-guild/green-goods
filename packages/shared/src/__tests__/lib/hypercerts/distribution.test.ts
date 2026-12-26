@@ -8,10 +8,6 @@ import {
 import { TOTAL_UNITS } from "../../../lib/hypercerts/constants";
 import type { AllowlistEntry } from "../../../types/hypercerts";
 
-// ============================================
-// Test Helpers
-// ============================================
-
 function createContributors(count: number): ContributorWeight[] {
   return Array.from({ length: count }, (_, i) => ({
     address: `0x${String(i + 1).padStart(40, "0")}` as `0x${string}`,
@@ -21,10 +17,6 @@ function createContributors(count: number): ContributorWeight[] {
   }));
 }
 
-
-// ============================================
-// sumUnits Tests
-// ============================================
 
 describe("sumUnits", () => {
   it("returns 0n for empty array", () => {
@@ -61,10 +53,6 @@ describe("sumUnits", () => {
     expect(sumUnits(entries)).toBe(TOTAL_UNITS);
   });
 });
-
-// ============================================
-// validateAllowlist Tests
-// ============================================
 
 describe("validateAllowlist", () => {
   it("returns invalid for empty array", () => {
@@ -135,10 +123,6 @@ describe("validateAllowlist", () => {
     expect(result.valid).toBe(true);
   });
 });
-
-// ============================================
-// calculateDistribution Tests
-// ============================================
 
 describe("calculateDistribution", () => {
   describe("equal distribution", () => {

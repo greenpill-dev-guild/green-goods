@@ -85,9 +85,7 @@ export function PageTransition() {
           // Every workspace switch lands at the top, or on the element the URL's
           // `item` names (`data-route-item`), such as Payouts' campaign cookie
           // jars. The canvas scroll container persists across outlet swaps, so
-          // without this it would retain the previous view's scroll. (Per-view
-          // scroll memory was removed from the workspace controllers — QA: all
-          // views should start at the top on switch.)
+          // without this it would retain the previous view's scroll.
           const item = new URLSearchParams(searchRef.current).get("item");
           const target = item
             ? document.querySelector(`[data-route-item="${CSS.escape(item)}"]`)
@@ -111,7 +109,6 @@ export function PageTransition() {
 
       if (isCancelled || transitionTokenRef.current !== transitionToken) return;
 
-      // Check for saved sheet state on the new path and restore if present
       const savedState = orch.onNavigateArrive(newPath);
       if (savedState?.sheetOpen) {
         if (!isRouteSheetRestorable(savedState.sheetContentId, location.pathname)) {

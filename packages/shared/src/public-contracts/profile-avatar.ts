@@ -1,3 +1,4 @@
+import { inputError, isSafeNonNegativeInteger } from "./input-checks";
 import { CID } from "multiformats/cid";
 import type { Address, PublicApiError } from "./index";
 
@@ -60,25 +61,8 @@ export type ProfileAvatarValidationResult<T> =
 const ADDRESS_PATTERN = /^0x[a-fA-F0-9]{40}$/i;
 const HEX_PATTERN = /^0x[0-9a-fA-F]+$/;
 
-function error(
-  message: string,
-  field?: string,
-  errorCode: ProfileAvatarApiErrorCode = "invalid_request"
-): ProfileAvatarApiError {
-  return {
-    ok: false,
-    errorCode,
-    message,
-    ...(field ? { fieldErrors: { [field]: message } } : {}),
-  };
-}
-
-function isNonNegativeInteger(value: unknown): value is number {
-  return typeof value === "number" && Number.isSafeInteger(value) && value >= 0;
-}
-
 function isPositiveInteger(value: unknown): value is number {
-  return isNonNegativeInteger(value) && value > 0;
+  return isSafeNonNegativeInteger(value) && value > 0;
 }
 
 export function normalizeProfileAvatarAddress(value: string): Address | null {
@@ -119,12 +103,12 @@ export function buildProfileAvatarMessage(input: ProfileAvatarMessageInput): str
   if (
     !isPositiveInteger(input.chainId) ||
     !address ||
-    !isNonNegativeInteger(input.expectedVersion)
+    !isSafeNonNegativeInteger(input.expectedVersion)
   ) {
     throw new Error("Invalid profile avatar message input");
   }
   if (
-    !isNonNegativeInteger(input.issuedAt) ||
+    !isSafeNonNegativeInteger(input.issuedAt) ||
     (input.avatarUri !== null && !isCanonicalProfileAvatarUri(input.avatarUri))
   ) {
     throw new Error("Invalid profile avatar message input");
@@ -141,28 +125,31 @@ export function validateProfileAvatarMutation(
 ): ProfileAvatarValidationResult<ProfileAvatarMutation> {
   const candidate = body as Partial<ProfileAvatarMutation> | null;
   if (!candidate || typeof candidate !== "object")
-    return { ok: false, error: error("Invalid request body.") };
+    return { ok: false, error: inputError("Invalid request body.") };
   if (candidate.avatarUri !== null && !isCanonicalProfileAvatarUri(candidate.avatarUri)) {
-    return { ok: false, error: error("Avatar URI must be a canonical IPFS URI.", "avatarUri") };
-  }
-  if (!isNonNegativeInteger(candidate.expectedVersion)) {
     return {
       ok: false,
-      error: error("Expected version must be a non-negative integer.", "expectedVersion"),
+      error: inputError("Avatar URI must be a canonical IPFS URI.", "avatarUri"),
     };
   }
-  if (!isNonNegativeInteger(candidate.issuedAt)) {
-    return { ok: false, error: error("Issued at must be Unix seconds.", "issuedAt") };
+  if (!isSafeNonNegativeInteger(candidate.expectedVersion)) {
+    return {
+      ok: false,
+      error: inputError("Expected version must be a non-negative integer.", "expectedVersion"),
+    };
+  }
+  if (!isSafeNonNegativeInteger(candidate.issuedAt)) {
+    return { ok: false, error: inputError("Issued at must be Unix seconds.", "issuedAt") };
   }
   if (typeof candidate.signature !== "string" || !HEX_PATTERN.test(candidate.signature)) {
-    return { ok: false, error: error("A hexadecimal signature is required.", "signature") };
+    return { ok: false, error: inputError("A hexadecimal signature is required.", "signature") };
   }
   const hasFactory = candidate.factory !== undefined;
   const hasFactoryData = candidate.factoryData !== undefined;
   if (hasFactory !== hasFactoryData) {
     return {
       ok: false,
-      error: error("Factory and factory data must be supplied together.", "factory"),
+      error: inputError("Factory and factory data must be supplied together.", "factory"),
     };
   }
   if (
@@ -170,13 +157,19 @@ export function validateProfileAvatarMutation(
     (!normalizeProfileAvatarAddress(candidate.factory as string) ||
       !HEX_PATTERN.test(candidate.factoryData as string))
   ) {
-    return { ok: false, error: error("Invalid counterfactual account factory data.", "factory") };
+    return {
+      ok: false,
+      error: inputError("Invalid counterfactual account factory data.", "factory"),
+    };
   }
   const now = config.now?.() ?? Math.floor(Date.now() / 1000);
   const maxAge = config.maxIssuedAtAgeSeconds ?? 300;
   const maxFutureSkew = config.maxFutureSkewSeconds ?? 30;
   if (candidate.issuedAt > now + maxFutureSkew || now - candidate.issuedAt > maxAge) {
-    return { ok: false, error: error("Signature has expired.", "issuedAt", "signature_expired") };
+    return {
+      ok: false,
+      error: inputError("Signature has expired.", "issuedAt", "signature_expired"),
+    };
   }
 
   return {
@@ -185,7 +178,7 @@ export function validateProfileAvatarMutation(
       avatarUri: candidate.avatarUri,
       expectedVersion: candidate.expectedVersion,
       issuedAt: candidate.issuedAt,
-      signature: candidate.signature as `0x${string}`,
+      signature: candidate.signature,
       ...(hasFactory
         ? {
             factory: normalizeProfileAvatarAddress(candidate.factory as string)!,
@@ -203,14 +196,14 @@ export function validateProfileAvatarRequest(
   config: ProfileAvatarRequestValidationConfig = {}
 ): ProfileAvatarValidationResult<ProfileAvatarMessageInput & ProfileAvatarMutation> {
   if (!isPositiveInteger(chainId))
-    return { ok: false, error: error("Invalid chain ID.", "chainId") };
+    return { ok: false, error: inputError("Invalid chain ID.", "chainId") };
   if (config.allowedChainIds && !config.allowedChainIds.includes(chainId)) {
-    return { ok: false, error: error("Unsupported chain.", "chainId", "chain_unsupported") };
+    return { ok: false, error: inputError("Unsupported chain.", "chainId", "chain_unsupported") };
   }
   const normalizedAddress =
     typeof address === "string" ? normalizeProfileAvatarAddress(address) : null;
   if (!normalizedAddress || (config.isAddress && !config.isAddress(normalizedAddress))) {
-    return { ok: false, error: error("Invalid account address.", "address") };
+    return { ok: false, error: inputError("Invalid account address.", "address") };
   }
   const parsed = validateProfileAvatarMutation(mutation, config);
   return parsed.ok
@@ -228,7 +221,7 @@ export function parseProfileAvatarRecord(value: unknown): ProfileAvatarRecord | 
     !candidate ||
     !isPositiveInteger(candidate.chainId) ||
     !address ||
-    !isNonNegativeInteger(candidate.version)
+    !isSafeNonNegativeInteger(candidate.version)
   )
     return null;
   if (candidate.avatarUri !== null && !isCanonicalProfileAvatarUri(candidate.avatarUri))

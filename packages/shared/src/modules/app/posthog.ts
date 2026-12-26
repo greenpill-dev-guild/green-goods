@@ -25,8 +25,6 @@ export function setBrowserReplayPath(pathname: string): void {
   getTelemetrySink().setReplayPath?.(pathname);
 }
 
-// EXCEPTION PAYLOAD COMPATIBILITY
-
 /**
  * posthog-js >= 1.3xx emits exception-autocapture data in `$exception_list` (an
  * array of `{ type, value, ... }`) and no longer sets the legacy top-level
@@ -128,13 +126,7 @@ export function getAppContext(): {
   };
 }
 
-// ============================================================================
-// INITIALIZATION CHECK
-// ============================================================================
-
-// ============================================================================
 // THROTTLING (only for diagnostic events)
-// ============================================================================
 
 // Events that should be throttled (diagnostics, not countable facts)
 const THROTTLED_EVENTS = new Set([
@@ -166,10 +158,6 @@ function shouldThrottleEvent(event: string): boolean {
   return false;
 }
 
-// ============================================================================
-// STORAGE HELPERS
-// ============================================================================
-
 function safeGetItem(storage: Storage, key: string): string | null {
   try {
     return storage.getItem(key);
@@ -194,10 +182,6 @@ function safeRemoveItem(storage: Storage, key: string): void {
   }
 }
 
-// ============================================================================
-// SESSION ID
-// ============================================================================
-
 function generateSecureRandomString(length: number): string {
   if (typeof crypto === "undefined") return `fallback_${Date.now()}`;
   const array = new Uint8Array(length);
@@ -217,10 +201,6 @@ function getSessionId(): string {
   return sessionId;
 }
 
-// ============================================================================
-// CORE TRACKING
-// ============================================================================
-
 export interface TrackOptions {
   /** Replace persisted PostHog identity with a one-event diagnostic identity. */
   anonymizeIdentity?: boolean;
@@ -237,7 +217,6 @@ export function track(
   properties: Record<string, unknown> = {},
   options: TrackOptions = {}
 ) {
-  // Throttle diagnostic events
   if (shouldThrottleEvent(event)) {
     if (IS_DEBUG) {
       logger.info(`[PostHog] THROTTLED: ${event}`);
@@ -280,18 +259,14 @@ export function enrichEventProperties(
     is_online: typeof navigator !== "undefined" ? navigator.onLine : true,
     connection_type:
       typeof navigator !== "undefined"
-        ? (navigator as unknown as { connection?: { effectiveType?: string } }).connection
-            ?.effectiveType || "unknown"
+        ? (navigator as { connection?: { effectiveType?: string } }).connection?.effectiveType ||
+          "unknown"
         : "unknown",
     timestamp: Date.now(),
     ...(options.includeSessionId === false ? {} : { session_id: getSessionId() }),
     ...anonymousIdentity,
   };
 }
-
-// ============================================================================
-// IDENTITY
-// ============================================================================
 
 /**
  * Identify a user by their primary address.
@@ -334,7 +309,6 @@ export function identifyWithProperties(
   if (IS_DEV) return;
 
   getTelemetrySink().identify?.(distinctId, {
-    // Standard person properties
     auth_mode: properties.auth_mode,
     app: properties.app,
     chain_id: properties.chain_id,
@@ -374,9 +348,7 @@ export function getDistinctId(): string {
   return getTelemetrySink().getDistinctId?.() ?? "not-initialized";
 }
 
-// ============================================================================
 // OFFLINE / SYNC TRACKING
-// ============================================================================
 
 const OFFLINE_START_KEY = "gg_offline_start_time";
 
@@ -405,10 +377,10 @@ export function trackSyncPerformance(
     success,
     duration_ms: duration,
     network_type:
-      (navigator as unknown as { connection?: { effectiveType?: string } }).connection
-        ?.effectiveType || "unknown",
+      (navigator as { connection?: { effectiveType?: string } }).connection?.effectiveType ||
+      "unknown",
     connection_downlink:
-      (navigator as unknown as { connection?: { downlink?: number } }).connection?.downlink ?? null,
+      (navigator as { connection?: { downlink?: number } }).connection?.downlink ?? null,
   });
 }
 
@@ -420,10 +392,6 @@ export function trackAppLifecycle(event: "app_start" | "app_resume" | "app_backg
     performance_now: typeof performance !== "undefined" ? performance.now() : null,
   });
 }
-
-// ============================================================================
-// NETWORK STATUS TRACKING
-// ============================================================================
 
 let lastOnlineStatus = typeof navigator !== "undefined" ? navigator.onLine : true;
 let networkListenersInitialized = false;
@@ -485,7 +453,6 @@ function initNetworkTracking(): () => void {
 
   networkListenersInitialized = true;
 
-  // Return cleanup function
   cleanupNetworkListeners = () => {
     window.removeEventListener("online", handleOnline);
     window.removeEventListener("offline", handleOffline);
@@ -500,10 +467,6 @@ function initNetworkTracking(): () => void {
 
   return cleanupNetworkListeners;
 }
-
-// ============================================================================
-// GLOBAL PROPERTIES REGISTRATION
-// ============================================================================
 
 let globalPropertiesRegistered = false;
 

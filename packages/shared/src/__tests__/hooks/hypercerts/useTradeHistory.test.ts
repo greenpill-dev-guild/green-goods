@@ -13,10 +13,6 @@ import { renderHookWithQueryClient } from "../../test-utils/query-client-render"
 
 const TEST_CHAIN_ID = 11155111;
 
-// ============================================
-// Mocks
-// ============================================
-
 const mockGetTradeHistory = vi.fn();
 
 vi.mock("../../../modules/data/marketplace", () => ({
@@ -32,16 +28,8 @@ vi.mock("../../../stores/useAdminStore", () => ({
     selector({ selectedChainId: 11155111 }),
 }));
 
-vi.mock("../../../config", () => ({
-  DEFAULT_CHAIN_ID: 11155111,
-}));
-
 import { useTradeHistory } from "../../../hooks/hypercerts/useTradeHistory";
 import type { FractionTrade } from "../../../types/hypercerts";
-
-// ============================================
-// Test Suite
-// ============================================
 
 describe("useTradeHistory", () => {
   let queryClient: QueryClient;

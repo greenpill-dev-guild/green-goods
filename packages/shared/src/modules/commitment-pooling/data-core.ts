@@ -1,4 +1,5 @@
 import type { Address } from "../../types/domain";
+import { toBigInt as integer } from "../../utils/to-bigint";
 import { greenGoodsIndexer, type GraphQLReader } from "../data/graphql-client";
 import { deriveCommitmentState } from "./selectors";
 import type {
@@ -65,12 +66,7 @@ export const EVENT_FIELDS = /* GraphQL */ `
   units data txHash timestamp
 `;
 
-export function integer(value: unknown): bigint {
-  if (typeof value === "bigint") return value;
-  if (typeof value === "number") return BigInt(value);
-  if (typeof value === "string" && value.length > 0) return BigInt(value);
-  return 0n;
-}
+export { integer };
 
 export function optionalInteger(value: unknown): bigint | null {
   return value === null || value === undefined || value === "" ? null : integer(value);

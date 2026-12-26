@@ -215,5 +215,3 @@ export function GardenPromiseGroup() {
     </>
   );
 }
-
-export default GardenPromiseGroup;

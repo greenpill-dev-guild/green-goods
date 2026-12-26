@@ -90,7 +90,6 @@ export function filterGardens(
   const myGardens = visibleGardens.filter(isMine);
   const openGardens = visibleGardens.filter((garden) => garden.openJoining === true);
 
-  // Filter by scope
   let working = visibleGardens;
   if (scope === "mine") {
     working = myGardens;
@@ -106,7 +105,6 @@ export function filterGardens(
     );
   }
 
-  // Sort
   let filteredGardens: Garden[];
   if (sort === "recent") {
     filteredGardens = [...working].sort((a, b) => (b.createdAt ?? 0) - (a.createdAt ?? 0));
@@ -116,7 +114,6 @@ export function filterGardens(
     );
   }
 
-  // Compute filter state
   const isScopeFiltered = scope !== DEFAULT_GARDEN_FILTERS.scope;
   const isSortFiltered = sort !== DEFAULT_GARDEN_FILTERS.sort;
   const isDomainFiltered = domains.length > 0;

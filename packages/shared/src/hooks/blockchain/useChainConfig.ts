@@ -11,9 +11,7 @@
 import { getEASConfig, getNetworkConfig } from "../../config/blockchain";
 import { DEFAULT_CHAIN_ID } from "../../config/default-chain";
 
-// ============================================================================
 // Pure Functions (preferred for non-React contexts)
-// ============================================================================
 
 /**
  * Get the current chain ID (constant value from build configuration)
@@ -65,9 +63,7 @@ export function getNetworkConfigForChain(chainId: number) {
   return getNetworkConfig(chainId);
 }
 
-// ============================================================================
 // Hook Wrappers (for React component consistency)
-// ============================================================================
 
 /**
  * Hook to get the current chain ID from build configuration.

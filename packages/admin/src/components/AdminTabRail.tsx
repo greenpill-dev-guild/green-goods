@@ -13,11 +13,7 @@ import {
 } from "react";
 import { useIntl } from "react-intl";
 
-// ============================================================================
-// Types
-// ============================================================================
-
-export interface AdminTab {
+interface AdminTab {
   id: string;
   label: ReactNode;
   icon?: ComponentType<{ className?: string }>;
@@ -38,10 +34,6 @@ export interface AdminTabRailProps {
   idBase?: string;
   className?: string;
 }
-
-// ============================================================================
-// Component
-// ============================================================================
 
 /** Which edges of the rail clip tabs; admin-m3-components.css fades them. */
 type RailOverflow = "none" | "start" | "end" | "both";

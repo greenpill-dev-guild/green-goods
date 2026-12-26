@@ -58,7 +58,7 @@ function updateScope(
     ...data,
     uiConfig: {
       ...data.uiConfig,
-      [scope]: updater((data.uiConfig?.[scope] ?? {}) as never),
+      [scope]: updater(data.uiConfig?.[scope] ?? {}),
     },
   };
 }

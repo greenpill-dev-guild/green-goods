@@ -1,3 +1,4 @@
+import { compareAddresses } from "../../utils/blockchain/address";
 import { decodeFunctionResult, encodeFunctionData, type Hex, keccak256, parseAbi } from "viem";
 import type { Address } from "../../types/domain";
 import { getRpcUrl } from "../../utils/blockchain/chain-registry";
@@ -133,8 +134,6 @@ function publicVoucherChain(deadline: AbortSignal): PassportVoucherChain {
   };
 }
 
-const same = (left: string, right: string) => left.toLowerCase() === right.toLowerCase();
-
 /**
  * The vouchers a garden issues, as their tokens and the reviewed exchange pools hold them: what
  * each pool holds, the most it may hold, and how many vouchers are out of the issuer's reserve.
@@ -162,7 +161,7 @@ export async function readPassportVoucherSupply(
   // with no reviewed issuer record stays in: the read then fails, where leaving it out would say
   // the garden issues none.
   const counted = (token: string) => {
-    const asset = route.assets.find((entry) => same(entry.token.address, token));
+    const asset = route.assets.find((entry) => compareAddresses(entry.token.address, token));
     if (!asset) return true;
     return (
       asset.kind !== "individual" &&
@@ -172,7 +171,7 @@ export async function readPassportVoucherSupply(
   const issued =
     chainId === route.service.sourceChainId
       ? route.service.assets.filter(
-          (asset) => asset.garden && same(asset.garden, garden) && counted(asset.token)
+          (asset) => asset.garden && compareAddresses(asset.garden, garden) && counted(asset.token)
         )
       : [];
   if (issued.length === 0) return { supply: [], asOf: null };
@@ -238,7 +237,9 @@ export async function readPassportVoucherSupply(
   const supply = await Promise.all(
     issued.map(async (voucher): Promise<PassportVoucherSupply> => {
       // The reviewed issuer record names the reserve; without it nothing can be called outstanding.
-      const asset = route.assets.find((entry) => same(entry.token.address, voucher.token));
+      const asset = route.assets.find((entry) =>
+        compareAddresses(entry.token.address, voucher.token)
+      );
       if (!asset) throw new Error("Voucher has no reviewed issuer record");
       const listedIn = route.pools.filter((pool) =>
         pool.listings.some((listing) => listing.assetId === asset.id)
@@ -279,7 +280,9 @@ export async function readPassportVoucherSupply(
       const moved = history.some(
         (transfer) =>
           transfer.value > 0n &&
-          [transfer.from, transfer.to].some((end) => !untouched.some((place) => same(place, end)))
+          [transfer.from, transfer.to].some(
+            (end) => !untouched.some((place) => compareAddresses(place, end))
+          )
       );
       const heldBack = moved || outsidePools > 0n;
       return {

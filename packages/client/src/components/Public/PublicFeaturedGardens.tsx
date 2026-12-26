@@ -127,7 +127,6 @@ export function PublicFeaturedGardens() {
             {Array.from({ length: FEATURED_FALLBACK_LIMIT }).map((_, index) => (
               <div
                 // Fixed-length array of placeholder cells; index is stable.
-                // eslint-disable-next-line react/no-array-index-key
                 key={index}
                 className="mb-10 break-inside-avoid last:mb-0 sm:mb-12"
               >

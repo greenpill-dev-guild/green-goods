@@ -53,11 +53,7 @@ function formatETA(
 
 /**
  * ConvictionMeter — single-bar accrual visualisation with threshold tick,
- * accrual rate, and ETA. No decay UI fidelity in v1 per audit §5.4.2 — Tier 3
- * recommendation was to ship without ghost trailing fill.
- *
- * Spec: design_handoff_admin-revamp/screens/UI%20Review.html § 03 +
- * DESIGN_NOTES.md § "Conviction voting".
+ * accrual rate, and ETA. Decay is not drawn: there is no ghost trailing fill.
  */
 export function ConvictionMeter({
   conviction,

@@ -19,11 +19,7 @@ import { Link, type LinkProps } from "react-router-dom";
 
 type Tone = "default" | "dark";
 
-// ============================================================================
-// Text atoms
-// ============================================================================
-
-export interface EditorialKickerProps {
+interface EditorialKickerProps {
   children: ReactNode;
   tone?: Tone;
   className?: string;
@@ -47,7 +43,7 @@ export function EditorialKicker({ children, tone = "default", className }: Edito
   );
 }
 
-export interface EditorialTitleAccentProps {
+interface EditorialTitleAccentProps {
   children: ReactNode;
   className?: string;
 }
@@ -56,9 +52,9 @@ export function EditorialTitleAccent({ children, className }: EditorialTitleAcce
   return <em className={cn("font-serif italic text-primary-dark", className)}>{children}</em>;
 }
 
-export type EditorialHeadingSize = "display" | "section" | "sub";
+type EditorialHeadingSize = "display" | "section" | "sub";
 /** Native heading props pass through (`id`, and `ref` + `tabIndex={-1}` for a heading that takes focus). */
-export interface EditorialHeadingProps extends Omit<ComponentProps<"h2">, "children"> {
+interface EditorialHeadingProps extends Omit<ComponentProps<"h2">, "children"> {
   children: ReactNode;
   size?: EditorialHeadingSize;
   tone?: Tone;
@@ -100,7 +96,7 @@ export function EditorialHeading({
   );
 }
 
-export interface EditorialLedeProps {
+interface EditorialLedeProps {
   children: ReactNode;
   tone?: Tone | "muted";
   className?: string;
@@ -121,7 +117,7 @@ export function EditorialLede({ children, tone = "default", className }: Editori
   );
 }
 
-export interface EditorialNumeralProps {
+interface EditorialNumeralProps {
   children: ReactNode;
   tone?: Tone;
   className?: string;
@@ -145,11 +141,7 @@ export function EditorialNumeral({ children, tone = "default", className }: Edit
   );
 }
 
-// ============================================================================
-// Structural atoms
-// ============================================================================
-
-export interface EditorialDividerProps {
+interface EditorialDividerProps {
   tone?: Tone;
   className?: string;
 }
@@ -176,7 +168,7 @@ export interface EditorialMetaItem {
   truncate?: boolean;
 }
 
-export interface EditorialMetaRowProps {
+interface EditorialMetaRowProps {
   items: readonly EditorialMetaItem[];
   tone?: Tone;
   className?: string;
@@ -214,9 +206,7 @@ export function EditorialMetaRow({ items, tone = "default", className }: Editori
   );
 }
 
-// ============================================================================
 // Action atoms — buttons + links
-// ============================================================================
 
 // The primary and secondary atoms are the editorial dialect over the shared
 // Button (DL-024): shape, height, press morph, and hit area come from the
@@ -239,7 +229,7 @@ function ghostClasses(variant: EditorialGhostVariant, tone: Tone) {
 /** The shared Button's props, minus the emphasis and tone each atom fixes. */
 type EditorialButtonProps = Omit<ButtonProps, "emphasis" | "tone" | "variant" | "asChild">;
 
-export interface EditorialPrimaryButtonProps extends EditorialButtonProps {
+interface EditorialPrimaryButtonProps extends EditorialButtonProps {
   children: ReactNode;
 }
 
@@ -259,7 +249,7 @@ export function EditorialPrimaryButton({
 
 export type EditorialGhostVariant = "ghost" | "warm";
 
-export interface EditorialGhostButtonProps extends EditorialButtonProps {
+interface EditorialGhostButtonProps extends EditorialButtonProps {
   children: ReactNode;
   tone?: Tone;
   /**
@@ -293,7 +283,7 @@ export function EditorialGhostButton({
   );
 }
 
-export interface EditorialPrimaryLinkProps extends LinkProps {
+interface EditorialPrimaryLinkProps extends LinkProps {
   children: ReactNode;
   size?: ButtonSize;
 }
@@ -315,7 +305,7 @@ export function EditorialPrimaryLink({
   );
 }
 
-export interface EditorialGhostLinkProps extends LinkProps {
+interface EditorialGhostLinkProps extends LinkProps {
   children: ReactNode;
   tone?: Tone;
   /** Mirrors `EditorialGhostButton` so route-backed secondaries keep the same treatment. */
@@ -347,7 +337,7 @@ export function EditorialGhostLink({
   );
 }
 
-export interface EditorialLinkArrowProps {
+interface EditorialLinkArrowProps {
   to: string;
   children: ReactNode;
   external?: boolean;
@@ -399,13 +389,11 @@ export function EditorialLinkArrow({
   );
 }
 
-// ============================================================================
 // Domain chip — filter affordance with optional domain ink
-// ============================================================================
 
 export type EditorialDomain = "all" | DomainTokenSlug;
 
-export interface EditorialDomainChipProps {
+interface EditorialDomainChipProps {
   domain: EditorialDomain;
   active: boolean;
   onClick: () => void;
@@ -452,11 +440,9 @@ export function EditorialDomainChip({
   );
 }
 
-// ============================================================================
 // Glossary tooltip — first-mention vocabulary primer
-// ============================================================================
 
-export interface EditorialTermTooltipProps {
+interface EditorialTermTooltipProps {
   /** The term itself, displayed inline with a dotted underline. */
   term: ReactNode;
   /** One-sentence plain-English definition shown in the popover. */

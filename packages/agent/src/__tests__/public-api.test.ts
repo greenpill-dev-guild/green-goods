@@ -24,6 +24,7 @@ import {
 } from "../api/routes/telegram-webhook";
 import type { FundingConfirmationResult, TransactionConfirmation } from "../services/blockchain";
 import { type FundingIntentRecord, MemoryFundingIntentStore } from "../services/funding-intents";
+import { logger } from "../services/logger";
 
 const ORIGIN = "https://greengoods.app";
 const BETA_CLIENT_ORIGIN = "https://beta.greengoods.app";
@@ -117,14 +118,14 @@ function expectCorsFor(response: Response, origin: string) {
 
 describe("Hono Agent API compatibility", () => {
   it("serves health and readiness responses", async () => {
-    const app = createServer({ isAIReady: () => true }, { logger: false });
+    const app = createServer({ isAIReady: () => true });
 
     expect((await app.request("/health")).status).toBe(200);
     expect((await app.request("/ready")).status).toBe(200);
   });
 
   it("does not shadow the runtime Telegram webhook handler", async () => {
-    const app = createServer({ isAIReady: () => true }, { logger: false });
+    const app = createServer({ isAIReady: () => true });
     const handleUpdate = vi.fn(async () => undefined);
     registerTelegramWebhookRoute(app, {
       secret: "webhook-secret",
@@ -146,7 +147,7 @@ describe("Hono Agent API compatibility", () => {
   });
 
   it("keeps /api/* bearer auth semantics", async () => {
-    const app = createServer({ isAIReady: () => true, botApiToken: "secret" }, { logger: false });
+    const app = createServer({ isAIReady: () => true, botApiToken: "secret" });
     // Missing bearer → 401
     expect((await app.request("/api/messages?chat_id=-100")).status).toBe(401);
     // Bearer present but the bot dep isn't wired → attachments proxy returns 503
@@ -162,13 +163,10 @@ describe("Hono Agent API compatibility", () => {
 
 describe("public browser CORS", () => {
   it("allows beta origins to preflight public browser APIs", async () => {
-    const app = createServer(
-      {
-        isAIReady: () => true,
-        allowedOrigins: new Set([ORIGIN, BETA_CLIENT_ORIGIN, BETA_ADMIN_ORIGIN]),
-      },
-      { logger: false }
-    );
+    const app = createServer({
+      isAIReady: () => true,
+      allowedOrigins: new Set([ORIGIN, BETA_CLIENT_ORIGIN, BETA_ADMIN_ORIGIN]),
+    });
 
     const subscribe = await app.request(PUBLIC_AGENT_ROUTES.subscribe, {
       method: "OPTIONS",
@@ -214,13 +212,10 @@ describe("public browser CORS", () => {
   });
 
   it("keeps rejected origins closed during preflight", async () => {
-    const app = createServer(
-      {
-        isAIReady: () => true,
-        allowedOrigins: new Set([ORIGIN, BETA_CLIENT_ORIGIN]),
-      },
-      { logger: false }
-    );
+    const app = createServer({
+      isAIReady: () => true,
+      allowedOrigins: new Set([ORIGIN, BETA_CLIENT_ORIGIN]),
+    });
 
     const response = await app.request(PUBLIC_AGENT_ROUTES.fundingIntents, {
       method: "OPTIONS",
@@ -237,14 +232,11 @@ describe("public browser CORS", () => {
   });
 
   it("adds CORS headers to public API JSON error responses", async () => {
-    const app = createServer(
-      {
-        isAIReady: () => true,
-        allowedOrigins: new Set([ORIGIN, BETA_CLIENT_ORIGIN]),
-        publicRateLimiter: new InMemoryPublicRateLimiter(),
-      },
-      { logger: false }
-    );
+    const app = createServer({
+      isAIReady: () => true,
+      allowedOrigins: new Set([ORIGIN, BETA_CLIENT_ORIGIN]),
+      publicRateLimiter: new InMemoryPublicRateLimiter(),
+    });
 
     const subscribe = await app.request(PUBLIC_AGENT_ROUTES.subscribe, {
       method: "POST",
@@ -283,14 +275,11 @@ describe("public subscription API", () => {
   });
 
   it("requires consent and a valid email before calling the subscription provider", async () => {
-    const app = createServer(
-      {
-        isAIReady: () => true,
-        allowedOrigins: new Set([ORIGIN]),
-        subscriptionClient: { subscribe },
-      },
-      { logger: false }
-    );
+    const app = createServer({
+      isAIReady: () => true,
+      allowedOrigins: new Set([ORIGIN]),
+      subscriptionClient: { subscribe },
+    });
 
     const response = await app.request(PUBLIC_AGENT_ROUTES.subscribe, {
       method: "POST",
@@ -305,14 +294,11 @@ describe("public subscription API", () => {
 
   it("returns honest subscribed and already_subscribed states from the subscription provider", async () => {
     subscribe.mockResolvedValueOnce("subscribed").mockResolvedValueOnce("already_subscribed");
-    const app = createServer(
-      {
-        isAIReady: () => true,
-        allowedOrigins: new Set([ORIGIN]),
-        subscriptionClient: { subscribe },
-      },
-      { logger: false }
-    );
+    const app = createServer({
+      isAIReady: () => true,
+      allowedOrigins: new Set([ORIGIN]),
+      subscriptionClient: { subscribe },
+    });
 
     const first = await app.request(PUBLIC_AGENT_ROUTES.subscribe, {
       method: "POST",
@@ -330,10 +316,7 @@ describe("public subscription API", () => {
   });
 
   it("does not fake success when the subscription provider is unavailable", async () => {
-    const app = createServer(
-      { isAIReady: () => true, allowedOrigins: new Set([ORIGIN]) },
-      { logger: false }
-    );
+    const app = createServer({ isAIReady: () => true, allowedOrigins: new Set([ORIGIN]) });
 
     const response = await app.request(PUBLIC_AGENT_ROUTES.subscribe, {
       method: "POST",
@@ -345,15 +328,38 @@ describe("public subscription API", () => {
     expect((await response.json()).errorCode).toBe("provider_unavailable");
   });
 
+  it("records why the provider failed by the error's name alone", async () => {
+    const logged = vi.spyOn(logger, "error").mockImplementation(() => undefined);
+    subscribe.mockRejectedValueOnce(new TypeError("https://provider.example/?key=secret"));
+    const app = createServer({
+      isAIReady: () => true,
+      allowedOrigins: new Set([ORIGIN]),
+      subscriptionClient: { subscribe },
+    });
+
+    const response = await app.request(PUBLIC_AGENT_ROUTES.subscribe, {
+      method: "POST",
+      headers: jsonHeaders(),
+      body: JSON.stringify({ email: "person@example.org", consent: true }),
+    });
+
+    expect(response.status).toBe(503);
+    expect((await response.json()).errorCode).toBe("provider_unavailable");
+    expect(logged.mock.calls).toEqual([
+      [
+        { route: "subscribe", stage: "provider", errorName: "TypeError" },
+        "Public route unavailable",
+      ],
+    ]);
+    logged.mockRestore();
+  });
+
   it("rejects oversized subscription payloads before validation", async () => {
-    const app = createServer(
-      {
-        isAIReady: () => true,
-        allowedOrigins: new Set([ORIGIN]),
-        subscriptionClient: { subscribe },
-      },
-      { logger: false }
-    );
+    const app = createServer({
+      isAIReady: () => true,
+      allowedOrigins: new Set([ORIGIN]),
+      subscriptionClient: { subscribe },
+    });
 
     const response = await app.request(PUBLIC_AGENT_ROUTES.subscribe, {
       method: "POST",
@@ -402,26 +408,23 @@ describe("public funding intent API", () => {
         minAssetAmount: "25000000",
       })),
     };
-    const app = createServer(
-      {
-        isAIReady: () => true,
-        allowedOrigins: new Set([ORIGIN]),
-        fundingIntents: store,
-        publicRateLimiter: new InMemoryPublicRateLimiter(),
-        providerProofRegistry: createProviderProofRegistry([
-          {
-            ...availabilityInput,
-            state: "live",
-            proofReference: "spike:cookie-jar-donate-sepolia-2026-04-27",
-          },
-        ]),
-        thirdwebClientId: "thirdweb-client",
-        thirdwebCheckout,
-        now: () => now,
-      },
-      { logger: false }
-    );
-    return { app, store };
+    const app = createServer({
+      isAIReady: () => true,
+      allowedOrigins: new Set([ORIGIN]),
+      fundingIntents: store,
+      publicRateLimiter: new InMemoryPublicRateLimiter(),
+      providerProofRegistry: createProviderProofRegistry([
+        {
+          ...availabilityInput,
+          state: "live",
+          proofReference: "spike:cookie-jar-donate-sepolia-2026-04-27",
+        },
+      ]),
+      thirdwebClientId: "thirdweb-client",
+      thirdwebCheckout,
+      now: () => now,
+    });
+    return { app, store, thirdwebCheckout };
   }
 
   it("answers funding-intent CORS preflight for allowed origins", async () => {
@@ -487,14 +490,11 @@ describe("public funding intent API", () => {
   });
 
   it("keeps unproven card rails unavailable by default", async () => {
-    const app = createServer(
-      {
-        isAIReady: () => true,
-        allowedOrigins: new Set([ORIGIN]),
-        publicRateLimiter: new InMemoryPublicRateLimiter(),
-      },
-      { logger: false }
-    );
+    const app = createServer({
+      isAIReady: () => true,
+      allowedOrigins: new Set([ORIGIN]),
+      publicRateLimiter: new InMemoryPublicRateLimiter(),
+    });
 
     const response = await app.request(PUBLIC_AGENT_ROUTES.fundingIntents, {
       method: "POST",
@@ -507,22 +507,19 @@ describe("public funding intent API", () => {
   });
 
   it("does not return a fake checkout session when thirdweb checkout is not configured", async () => {
-    const app = createServer(
-      {
-        isAIReady: () => true,
-        allowedOrigins: new Set([ORIGIN]),
-        publicRateLimiter: new InMemoryPublicRateLimiter(),
-        providerProofRegistry: createProviderProofRegistry([
-          {
-            ...availabilityInput,
-            state: "live",
-            proofReference: "spike:cookie-jar-donate-sepolia-2026-04-27",
-          },
-        ]),
-        thirdwebClientId: "thirdweb-client",
-      },
-      { logger: false }
-    );
+    const app = createServer({
+      isAIReady: () => true,
+      allowedOrigins: new Set([ORIGIN]),
+      publicRateLimiter: new InMemoryPublicRateLimiter(),
+      providerProofRegistry: createProviderProofRegistry([
+        {
+          ...availabilityInput,
+          state: "live",
+          proofReference: "spike:cookie-jar-donate-sepolia-2026-04-27",
+        },
+      ]),
+      thirdwebClientId: "thirdweb-client",
+    });
 
     const response = await app.request(PUBLIC_AGENT_ROUTES.fundingIntents, {
       method: "POST",
@@ -534,27 +531,44 @@ describe("public funding intent API", () => {
     expect((await response.json()).errorCode).toBe("provider_unavailable");
   });
 
+  it("answers unavailable and records it when the checkout session fails", async () => {
+    const logged = vi.spyOn(logger, "error").mockImplementation(() => undefined);
+    const { app, thirdwebCheckout } = createFundingApp();
+    vi.mocked(thirdwebCheckout.createSession).mockRejectedValueOnce(new Error("provider down"));
+
+    const response = await app.request(PUBLIC_AGENT_ROUTES.fundingIntents, {
+      method: "POST",
+      headers: jsonHeaders(),
+      body: JSON.stringify(createFundingRequest()),
+    });
+
+    expect(response.status).toBe(503);
+    expect((await response.json()).errorCode).toBe("provider_unavailable");
+    expect(logged).toHaveBeenCalledWith(
+      { route: "funding-intents", stage: "checkout_session", errorName: "Error" },
+      "Public route unavailable"
+    );
+    logged.mockRestore();
+  });
+
   it("rejects Card Endow creation without a recovered receiver wallet", async () => {
     const thirdwebCheckout: ThirdwebCheckoutClient = {
       createSession: vi.fn(),
     };
-    const app = createServer(
-      {
-        isAIReady: () => true,
-        allowedOrigins: new Set([ORIGIN]),
-        publicRateLimiter: new InMemoryPublicRateLimiter(),
-        providerProofRegistry: createProviderProofRegistry([
-          {
-            ...cardEndowAvailabilityInput,
-            state: "live",
-            proofReference: "spike:card-endow-recovered-wallet-sepolia-2026-05-30",
-          },
-        ]),
-        thirdwebClientId: "thirdweb-client",
-        thirdwebCheckout,
-      },
-      { logger: false }
-    );
+    const app = createServer({
+      isAIReady: () => true,
+      allowedOrigins: new Set([ORIGIN]),
+      publicRateLimiter: new InMemoryPublicRateLimiter(),
+      providerProofRegistry: createProviderProofRegistry([
+        {
+          ...cardEndowAvailabilityInput,
+          state: "live",
+          proofReference: "spike:card-endow-recovered-wallet-sepolia-2026-05-30",
+        },
+      ]),
+      thirdwebClientId: "thirdweb-client",
+      thirdwebCheckout,
+    });
 
     const response = await app.request(PUBLIC_AGENT_ROUTES.fundingIntents, {
       method: "POST",
@@ -602,24 +616,21 @@ describe("public funding intent API", () => {
         minAssetAmount: "25000000",
       })),
     };
-    const app = createServer(
-      {
-        isAIReady: () => true,
-        allowedOrigins: new Set([ORIGIN]),
-        fundingIntents: new MemoryFundingIntentStore(),
-        publicRateLimiter: new InMemoryPublicRateLimiter(),
-        providerProofRegistry: createProviderProofRegistry([
-          {
-            ...cardEndowAvailabilityInput,
-            state: "live",
-            proofReference: "spike:card-endow-recovered-wallet-sepolia-2026-05-30",
-          },
-        ]),
-        thirdwebClientId: "thirdweb-client",
-        thirdwebCheckout,
-      },
-      { logger: false }
-    );
+    const app = createServer({
+      isAIReady: () => true,
+      allowedOrigins: new Set([ORIGIN]),
+      fundingIntents: new MemoryFundingIntentStore(),
+      publicRateLimiter: new InMemoryPublicRateLimiter(),
+      providerProofRegistry: createProviderProofRegistry([
+        {
+          ...cardEndowAvailabilityInput,
+          state: "live",
+          proofReference: "spike:card-endow-recovered-wallet-sepolia-2026-05-30",
+        },
+      ]),
+      thirdwebClientId: "thirdweb-client",
+      thirdwebCheckout,
+    });
 
     const response = await app.request(PUBLIC_AGENT_ROUTES.fundingIntents, {
       method: "POST",
@@ -666,24 +677,21 @@ describe("public funding intent API", () => {
         minAssetAmount: "25000000",
       })),
     };
-    const app = createServer(
-      {
-        isAIReady: () => true,
-        allowedOrigins: new Set([ORIGIN]),
-        fundingIntents: new MemoryFundingIntentStore(),
-        publicRateLimiter: new InMemoryPublicRateLimiter(),
-        providerProofRegistry: createProviderProofRegistry([
-          {
-            ...cardEndowAvailabilityInput,
-            state: "live",
-            proofReference: "spike:card-endow-recovered-wallet-sepolia-2026-05-30",
-          },
-        ]),
-        thirdwebClientId: "thirdweb-client",
-        thirdwebCheckout,
-      },
-      { logger: false }
-    );
+    const app = createServer({
+      isAIReady: () => true,
+      allowedOrigins: new Set([ORIGIN]),
+      fundingIntents: new MemoryFundingIntentStore(),
+      publicRateLimiter: new InMemoryPublicRateLimiter(),
+      providerProofRegistry: createProviderProofRegistry([
+        {
+          ...cardEndowAvailabilityInput,
+          state: "live",
+          proofReference: "spike:card-endow-recovered-wallet-sepolia-2026-05-30",
+        },
+      ]),
+      thirdwebClientId: "thirdweb-client",
+      thirdwebCheckout,
+    });
 
     const response = await app.request(PUBLIC_AGENT_ROUTES.fundingIntents, {
       method: "POST",
@@ -734,25 +742,22 @@ describe("public funding intent API", () => {
         minAssetAmount: "25000000",
       })),
     };
-    const app = createServer(
-      {
-        isAIReady: () => true,
-        allowedOrigins: new Set([ORIGIN]),
-        fundingIntents: new MemoryFundingIntentStore(),
-        publicRateLimiter: new InMemoryPublicRateLimiter(),
-        providerProofRegistry: createProviderProofRegistry([
-          {
-            ...cardEndowAvailabilityInput,
-            sourceRoute: "/vaults",
-            state: "live",
-            proofReference: "synthetic:card-endow-vaults-route-local-2026-06-02",
-          },
-        ]),
-        thirdwebClientId: "thirdweb-client",
-        thirdwebCheckout,
-      },
-      { logger: false }
-    );
+    const app = createServer({
+      isAIReady: () => true,
+      allowedOrigins: new Set([ORIGIN]),
+      fundingIntents: new MemoryFundingIntentStore(),
+      publicRateLimiter: new InMemoryPublicRateLimiter(),
+      providerProofRegistry: createProviderProofRegistry([
+        {
+          ...cardEndowAvailabilityInput,
+          sourceRoute: "/vaults",
+          state: "live",
+          proofReference: "synthetic:card-endow-vaults-route-local-2026-06-02",
+        },
+      ]),
+      thirdwebClientId: "thirdweb-client",
+      thirdwebCheckout,
+    });
 
     const response = await app.request(PUBLIC_AGENT_ROUTES.fundingIntents, {
       method: "POST",
@@ -778,26 +783,23 @@ describe("public funding intent API", () => {
     // The server-side read is the share authority; the client claims "1" below
     // and the recorded verification must carry this value instead.
     const readVaultShareBalance = vi.fn(async () => 7777n);
-    const app = createServer(
-      {
-        isAIReady: () => true,
-        allowedOrigins: new Set([ORIGIN]),
-        fundingIntents: store,
-        publicRateLimiter: new InMemoryPublicRateLimiter(),
-        providerProofRegistry: createProviderProofRegistry([
-          {
-            ...cardEndowAvailabilityInput,
-            sourceRoute: "/vaults",
-            state: "live",
-            proofReference: "production:card-endow-vaults-proof-2026-06-03",
-          },
-        ]),
-        confirmFundingTuple,
-        readVaultShareBalance,
-        now: () => Date.parse("2026-04-27T12:00:00.000Z"),
-      },
-      { logger: false }
-    );
+    const app = createServer({
+      isAIReady: () => true,
+      allowedOrigins: new Set([ORIGIN]),
+      fundingIntents: store,
+      publicRateLimiter: new InMemoryPublicRateLimiter(),
+      providerProofRegistry: createProviderProofRegistry([
+        {
+          ...cardEndowAvailabilityInput,
+          sourceRoute: "/vaults",
+          state: "live",
+          proofReference: "production:card-endow-vaults-proof-2026-06-03",
+        },
+      ]),
+      confirmFundingTuple,
+      readVaultShareBalance,
+      now: () => Date.parse("2026-04-27T12:00:00.000Z"),
+    });
     const request = createCardEndowFundingRequest({ sourceRoute: "/vaults" });
 
     const response = await app.request(PUBLIC_AGENT_ROUTES.fundingIntentProof, {
@@ -879,25 +881,22 @@ describe("public funding intent API", () => {
       txHash: "0xabcdef" as const,
       matchedAssetAmount: "25000000",
     }));
-    const app = createServer(
-      {
-        isAIReady: () => true,
-        allowedOrigins: new Set([ORIGIN]),
-        fundingIntents: store,
-        publicRateLimiter: new InMemoryPublicRateLimiter(),
-        providerProofRegistry: createProviderProofRegistry([
-          {
-            ...cardEndowAvailabilityInput,
-            sourceRoute: "/vaults",
-            state: "live",
-            proofReference: "production:card-endow-vaults-proof-2026-06-03",
-          },
-        ]),
-        confirmFundingTuple,
-        // No readVaultShareBalance — the route must fail closed without it.
-      },
-      { logger: false }
-    );
+    const app = createServer({
+      isAIReady: () => true,
+      allowedOrigins: new Set([ORIGIN]),
+      fundingIntents: store,
+      publicRateLimiter: new InMemoryPublicRateLimiter(),
+      providerProofRegistry: createProviderProofRegistry([
+        {
+          ...cardEndowAvailabilityInput,
+          sourceRoute: "/vaults",
+          state: "live",
+          proofReference: "production:card-endow-vaults-proof-2026-06-03",
+        },
+      ]),
+      confirmFundingTuple,
+      // No readVaultShareBalance — the route must fail closed without it.
+    });
     const request = createCardEndowFundingRequest({ sourceRoute: "/vaults" });
 
     const response = await app.request(PUBLIC_AGENT_ROUTES.fundingIntentProof, {
@@ -937,25 +936,22 @@ describe("public funding intent API", () => {
       matchedAssetAmount: "25000000",
     }));
     const readVaultShareBalance = vi.fn(async () => 0n);
-    const app = createServer(
-      {
-        isAIReady: () => true,
-        allowedOrigins: new Set([ORIGIN]),
-        fundingIntents: store,
-        publicRateLimiter: new InMemoryPublicRateLimiter(),
-        providerProofRegistry: createProviderProofRegistry([
-          {
-            ...cardEndowAvailabilityInput,
-            sourceRoute: "/vaults",
-            state: "live",
-            proofReference: "production:card-endow-vaults-proof-2026-06-03",
-          },
-        ]),
-        confirmFundingTuple,
-        readVaultShareBalance,
-      },
-      { logger: false }
-    );
+    const app = createServer({
+      isAIReady: () => true,
+      allowedOrigins: new Set([ORIGIN]),
+      fundingIntents: store,
+      publicRateLimiter: new InMemoryPublicRateLimiter(),
+      providerProofRegistry: createProviderProofRegistry([
+        {
+          ...cardEndowAvailabilityInput,
+          sourceRoute: "/vaults",
+          state: "live",
+          proofReference: "production:card-endow-vaults-proof-2026-06-03",
+        },
+      ]),
+      confirmFundingTuple,
+      readVaultShareBalance,
+    });
     const request = createCardEndowFundingRequest({ sourceRoute: "/vaults" });
 
     const response = await app.request(PUBLIC_AGENT_ROUTES.fundingIntentProof, {
@@ -998,25 +994,22 @@ describe("public funding intent API", () => {
     const readVaultShareBalance = vi.fn(async () => {
       throw new Error("rpc unavailable");
     });
-    const app = createServer(
-      {
-        isAIReady: () => true,
-        allowedOrigins: new Set([ORIGIN]),
-        fundingIntents: store,
-        publicRateLimiter: new InMemoryPublicRateLimiter(),
-        providerProofRegistry: createProviderProofRegistry([
-          {
-            ...cardEndowAvailabilityInput,
-            sourceRoute: "/vaults",
-            state: "live",
-            proofReference: "production:card-endow-vaults-proof-2026-06-03",
-          },
-        ]),
-        confirmFundingTuple,
-        readVaultShareBalance,
-      },
-      { logger: false }
-    );
+    const app = createServer({
+      isAIReady: () => true,
+      allowedOrigins: new Set([ORIGIN]),
+      fundingIntents: store,
+      publicRateLimiter: new InMemoryPublicRateLimiter(),
+      providerProofRegistry: createProviderProofRegistry([
+        {
+          ...cardEndowAvailabilityInput,
+          sourceRoute: "/vaults",
+          state: "live",
+          proofReference: "production:card-endow-vaults-proof-2026-06-03",
+        },
+      ]),
+      confirmFundingTuple,
+      readVaultShareBalance,
+    });
     const request = createCardEndowFundingRequest({ sourceRoute: "/vaults" });
 
     const response = await app.request(PUBLIC_AGENT_ROUTES.fundingIntentProof, {
@@ -1067,23 +1060,20 @@ describe("public funding intent API", () => {
     ] as const;
     const wethToken = "0xC02aaA39b223FE8D0A0e5C4F27eAD9083C756Cc2";
     const store = new MemoryFundingIntentStore();
-    const app = createServer(
-      {
-        isAIReady: () => true,
-        allowedOrigins: new Set([ORIGIN]),
-        fundingIntents: store,
-        publicRateLimiter: new InMemoryPublicRateLimiter(),
-        // No providerProofRegistry override: the DEFAULT production registry
-        // must carry live entries for both pilot tuples.
-        confirmFundingTuple: vi.fn(async () => ({
-          status: "confirmed" as const,
-          txHash: "0xabcdef" as const,
-          matchedAssetAmount: "10000000000000000",
-        })),
-        readVaultShareBalance: vi.fn(async () => 42n),
-      },
-      { logger: false }
-    );
+    const app = createServer({
+      isAIReady: () => true,
+      allowedOrigins: new Set([ORIGIN]),
+      fundingIntents: store,
+      publicRateLimiter: new InMemoryPublicRateLimiter(),
+      // No providerProofRegistry override: the DEFAULT production registry
+      // must carry live entries for both pilot tuples.
+      confirmFundingTuple: vi.fn(async () => ({
+        status: "confirmed" as const,
+        txHash: "0xabcdef" as const,
+        matchedAssetAmount: "10000000000000000",
+      })),
+      readVaultShareBalance: vi.fn(async () => 42n),
+    });
 
     for (const tuple of productionTuples) {
       const availabilityKey = buildPublicFundingAvailabilityKey({
@@ -1131,23 +1121,20 @@ describe("public funding intent API", () => {
 
   it("rejects client-side Card Endow proof when tuple confirmation is unavailable", async () => {
     const store = new MemoryFundingIntentStore();
-    const app = createServer(
-      {
-        isAIReady: () => true,
-        allowedOrigins: new Set([ORIGIN]),
-        fundingIntents: store,
-        publicRateLimiter: new InMemoryPublicRateLimiter(),
-        providerProofRegistry: createProviderProofRegistry([
-          {
-            ...cardEndowAvailabilityInput,
-            sourceRoute: "/vaults",
-            state: "live",
-            proofReference: "production:card-endow-vaults-proof-2026-06-03",
-          },
-        ]),
-      },
-      { logger: false }
-    );
+    const app = createServer({
+      isAIReady: () => true,
+      allowedOrigins: new Set([ORIGIN]),
+      fundingIntents: store,
+      publicRateLimiter: new InMemoryPublicRateLimiter(),
+      providerProofRegistry: createProviderProofRegistry([
+        {
+          ...cardEndowAvailabilityInput,
+          sourceRoute: "/vaults",
+          state: "live",
+          proofReference: "production:card-endow-vaults-proof-2026-06-03",
+        },
+      ]),
+    });
     const request = createCardEndowFundingRequest({ sourceRoute: "/vaults" });
 
     const response = await app.request(PUBLIC_AGENT_ROUTES.fundingIntentProof, {
@@ -1179,23 +1166,20 @@ describe("public funding intent API", () => {
   });
 
   it("rejects Card Endow proof when vault.balanceOf(receiver) is not positive", async () => {
-    const app = createServer(
-      {
-        isAIReady: () => true,
-        allowedOrigins: new Set([ORIGIN]),
-        fundingIntents: new MemoryFundingIntentStore(),
-        publicRateLimiter: new InMemoryPublicRateLimiter(),
-        providerProofRegistry: createProviderProofRegistry([
-          {
-            ...cardEndowAvailabilityInput,
-            sourceRoute: "/vaults",
-            state: "live",
-            proofReference: "production:card-endow-vaults-proof-2026-06-03",
-          },
-        ]),
-      },
-      { logger: false }
-    );
+    const app = createServer({
+      isAIReady: () => true,
+      allowedOrigins: new Set([ORIGIN]),
+      fundingIntents: new MemoryFundingIntentStore(),
+      publicRateLimiter: new InMemoryPublicRateLimiter(),
+      providerProofRegistry: createProviderProofRegistry([
+        {
+          ...cardEndowAvailabilityInput,
+          sourceRoute: "/vaults",
+          state: "live",
+          proofReference: "production:card-endow-vaults-proof-2026-06-03",
+        },
+      ]),
+    });
     const request = createCardEndowFundingRequest({ sourceRoute: "/vaults" });
 
     const response = await app.request(PUBLIC_AGENT_ROUTES.fundingIntentProof, {
@@ -1517,15 +1501,12 @@ describe("thirdweb webhook API and public rate-limit keys", () => {
       const funding = new MemoryFundingIntentStore();
       return {
         store: funding,
-        app: createServer(
-          {
-            isAIReady: () => true,
-            fundingIntents: funding,
-            publicRateLimiter: new InMemoryPublicRateLimiter(),
-            thirdwebWebhookSecret: secret,
-          },
-          { logger: false }
-        ),
+        app: createServer({
+          isAIReady: () => true,
+          fundingIntents: funding,
+          publicRateLimiter: new InMemoryPublicRateLimiter(),
+          thirdwebWebhookSecret: secret,
+        }),
       };
     })();
     await store.create(createRecord());
@@ -1564,15 +1545,12 @@ describe("thirdweb webhook API and public rate-limit keys", () => {
 
   it("rejects legacy Thirdweb signatures that do not carry a timestamp", async () => {
     const store = new MemoryFundingIntentStore();
-    const app = createServer(
-      {
-        isAIReady: () => true,
-        fundingIntents: store,
-        publicRateLimiter: new InMemoryPublicRateLimiter(),
-        thirdwebWebhookSecret: secret,
-      },
-      { logger: false }
-    );
+    const app = createServer({
+      isAIReady: () => true,
+      fundingIntents: store,
+      publicRateLimiter: new InMemoryPublicRateLimiter(),
+      thirdwebWebhookSecret: secret,
+    });
     await store.create(createRecord());
 
     const body = JSON.stringify({
@@ -1606,17 +1584,14 @@ describe("thirdweb webhook API and public rate-limit keys", () => {
         matchedAssetAmount: "25000000",
         confirmedAt: "2026-04-27T12:05:00.000Z",
       });
-    const app = createServer(
-      {
-        isAIReady: () => true,
-        fundingIntents: store,
-        publicRateLimiter: new InMemoryPublicRateLimiter(),
-        thirdwebWebhookSecret: secret,
-        confirmFundingTuple,
-        now: () => Date.parse("2026-04-27T12:05:00.000Z"),
-      },
-      { logger: false }
-    );
+    const app = createServer({
+      isAIReady: () => true,
+      fundingIntents: store,
+      publicRateLimiter: new InMemoryPublicRateLimiter(),
+      thirdwebWebhookSecret: secret,
+      confirmFundingTuple,
+      now: () => Date.parse("2026-04-27T12:05:00.000Z"),
+    });
     await store.create(createRecord());
 
     const response = await app.request(
@@ -1669,16 +1644,13 @@ describe("thirdweb webhook API and public rate-limit keys", () => {
 
   it("rejects stale current Thirdweb webhook timestamps before event handling", async () => {
     const store = new MemoryFundingIntentStore();
-    const app = createServer(
-      {
-        isAIReady: () => true,
-        fundingIntents: store,
-        publicRateLimiter: new InMemoryPublicRateLimiter(),
-        thirdwebWebhookSecret: secret,
-        now: () => Date.parse("2026-04-27T12:10:01.000Z"),
-      },
-      { logger: false }
-    );
+    const app = createServer({
+      isAIReady: () => true,
+      fundingIntents: store,
+      publicRateLimiter: new InMemoryPublicRateLimiter(),
+      thirdwebWebhookSecret: secret,
+      now: () => Date.parse("2026-04-27T12:10:01.000Z"),
+    });
     await store.create(createRecord());
 
     const response = await app.request(
@@ -1702,14 +1674,11 @@ describe("thirdweb webhook API and public rate-limit keys", () => {
   });
 
   it("rejects oversized thirdweb webhooks before signature verification", async () => {
-    const app = createServer(
-      {
-        isAIReady: () => true,
-        publicRateLimiter: new InMemoryPublicRateLimiter(),
-        thirdwebWebhookSecret: secret,
-      },
-      { logger: false }
-    );
+    const app = createServer({
+      isAIReady: () => true,
+      publicRateLimiter: new InMemoryPublicRateLimiter(),
+      thirdwebWebhookSecret: secret,
+    });
 
     const response = await app.request(PUBLIC_AGENT_ROUTES.thirdwebWebhook, {
       method: "POST",
@@ -1741,17 +1710,14 @@ describe("thirdweb webhook API and public rate-limit keys", () => {
         txHash: txHash as `0x${string}`,
         confirmedAt: "2026-04-27T12:05:00.000Z",
       });
-    const app = createServer(
-      {
-        isAIReady: () => true,
-        fundingIntents: store,
-        publicRateLimiter: new InMemoryPublicRateLimiter(),
-        thirdwebWebhookSecret: secret,
-        confirmFundingTuple,
-        confirmFundingTransaction,
-      },
-      { logger: false }
-    );
+    const app = createServer({
+      isAIReady: () => true,
+      fundingIntents: store,
+      publicRateLimiter: new InMemoryPublicRateLimiter(),
+      thirdwebWebhookSecret: secret,
+      confirmFundingTuple,
+      confirmFundingTransaction,
+    });
     await store.create(createRecord());
 
     const response = await app.request(
@@ -1788,16 +1754,13 @@ describe("thirdweb webhook API and public rate-limit keys", () => {
         mismatchReason: "destination_mismatch",
         confirmedAt: "2026-04-27T12:05:00.000Z",
       });
-    const app = createServer(
-      {
-        isAIReady: () => true,
-        fundingIntents: store,
-        publicRateLimiter: new InMemoryPublicRateLimiter(),
-        thirdwebWebhookSecret: secret,
-        confirmFundingTuple,
-      },
-      { logger: false }
-    );
+    const app = createServer({
+      isAIReady: () => true,
+      fundingIntents: store,
+      publicRateLimiter: new InMemoryPublicRateLimiter(),
+      thirdwebWebhookSecret: secret,
+      confirmFundingTuple,
+    });
     await store.create(createRecord());
 
     const response = await app.request(
@@ -1829,16 +1792,13 @@ describe("thirdweb webhook API and public rate-limit keys", () => {
   it("fails strict funding events that do not match the locked provider session", async () => {
     const store = new MemoryFundingIntentStore();
     const confirmFundingTuple = vi.fn<() => Promise<FundingConfirmationResult>>();
-    const app = createServer(
-      {
-        isAIReady: () => true,
-        fundingIntents: store,
-        publicRateLimiter: new InMemoryPublicRateLimiter(),
-        thirdwebWebhookSecret: secret,
-        confirmFundingTuple,
-      },
-      { logger: false }
-    );
+    const app = createServer({
+      isAIReady: () => true,
+      fundingIntents: store,
+      publicRateLimiter: new InMemoryPublicRateLimiter(),
+      thirdwebWebhookSecret: secret,
+      confirmFundingTuple,
+    });
     await store.create(createRecord());
 
     const response = await app.request(
@@ -1871,16 +1831,13 @@ describe("thirdweb webhook API and public rate-limit keys", () => {
   it("fails strict funding events that do not match the locked source route", async () => {
     const store = new MemoryFundingIntentStore();
     const confirmFundingTuple = vi.fn<() => Promise<FundingConfirmationResult>>();
-    const app = createServer(
-      {
-        isAIReady: () => true,
-        fundingIntents: store,
-        publicRateLimiter: new InMemoryPublicRateLimiter(),
-        thirdwebWebhookSecret: secret,
-        confirmFundingTuple,
-      },
-      { logger: false }
-    );
+    const app = createServer({
+      isAIReady: () => true,
+      fundingIntents: store,
+      publicRateLimiter: new InMemoryPublicRateLimiter(),
+      thirdwebWebhookSecret: secret,
+      confirmFundingTuple,
+    });
     await store.create(
       createRecord({
         destinationType: "vault",
@@ -1935,16 +1892,13 @@ describe("thirdweb webhook API and public rate-limit keys", () => {
         matchedAssetAmount: "25000000",
         confirmedAt: "2026-04-27T12:45:00.000Z",
       });
-    const app = createServer(
-      {
-        isAIReady: () => true,
-        fundingIntents: store,
-        publicRateLimiter: new InMemoryPublicRateLimiter(),
-        thirdwebWebhookSecret: secret,
-        confirmFundingTuple,
-      },
-      { logger: false }
-    );
+    const app = createServer({
+      isAIReady: () => true,
+      fundingIntents: store,
+      publicRateLimiter: new InMemoryPublicRateLimiter(),
+      thirdwebWebhookSecret: secret,
+      confirmFundingTuple,
+    });
     await store.create(
       createRecord({
         status: "expired",

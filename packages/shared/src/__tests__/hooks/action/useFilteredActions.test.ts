@@ -12,10 +12,6 @@ import {
 } from "../../../hooks/action/useFilteredActions";
 import { type Action, Domain } from "../../../types";
 
-// ============================================
-// Test Helpers
-// ============================================
-
 function createAction(overrides: Partial<Action> = {}): Action {
   return {
     id: "action-1",
@@ -40,14 +36,8 @@ function defaultFilters(overrides: Partial<ActionFiltersState> = {}): ActionFilt
   };
 }
 
-// ============================================
-// Tests
-// ============================================
-
 describe("useFilteredActions", () => {
-  // ------------------------------------------
   // No filters
-  // ------------------------------------------
 
   describe("no filters", () => {
     it("returns all actions with default filters", () => {
@@ -64,10 +54,6 @@ describe("useFilteredActions", () => {
       expect(result.filteredActions).toHaveLength(0);
     });
   });
-
-  // ------------------------------------------
-  // Domain filter
-  // ------------------------------------------
 
   describe("domain filter", () => {
     it("filters by SOLAR domain", () => {
@@ -114,10 +100,6 @@ describe("useFilteredActions", () => {
       expect(result.filteredActions).toHaveLength(2);
     });
   });
-
-  // ------------------------------------------
-  // Search
-  // ------------------------------------------
 
   describe("search", () => {
     it("filters by title match", () => {
@@ -187,10 +169,6 @@ describe("useFilteredActions", () => {
     });
   });
 
-  // ------------------------------------------
-  // Sort
-  // ------------------------------------------
-
   describe("sort", () => {
     it("preserves original order with default sort", () => {
       const actions = [
@@ -240,10 +218,6 @@ describe("useFilteredActions", () => {
       expect(result.filteredActions[1].title).toBe("Alpha");
     });
   });
-
-  // ------------------------------------------
-  // Filter state
-  // ------------------------------------------
 
   describe("filter state", () => {
     it("isFilterActive false with default filters", () => {

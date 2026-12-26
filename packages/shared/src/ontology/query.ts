@@ -15,7 +15,7 @@ import type {
   OntologySurface,
 } from "./types";
 
-const manifest = manifestJson as unknown as AgentOntologyManifest;
+const manifest = manifestJson as AgentOntologyManifest;
 
 const termByLookup = new Map<string, AgentOntologyTerm>();
 for (const term of manifest.terms) {

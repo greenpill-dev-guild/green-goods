@@ -105,7 +105,6 @@ export function DomainContextStep({
 
   return (
     <div className="space-y-6">
-      {/* Domain Selector */}
       <Section
         title={formatMessage({
           id: "app.admin.assessment.domainAction.domainTitle",
@@ -145,7 +144,6 @@ export function DomainContextStep({
         ) : null}
       </Section>
 
-      {/* Context Fields */}
       <Section
         title={formatMessage({
           id: "app.admin.assessment.domainContext.contextTitle",

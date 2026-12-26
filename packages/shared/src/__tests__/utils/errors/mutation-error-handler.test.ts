@@ -12,9 +12,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { WalletAnswerAbandonedError } from "../../../modules/transactions/types";
 
-// ============================================
 // Mocks — vi.hoisted ensures these are available before vi.mock hoisting
-// ============================================
 
 const {
   mockToastError,
@@ -68,10 +66,6 @@ beforeEach(async () => {
   createDraftErrorHandler = mod.createDraftErrorHandler;
 });
 
-// ============================================
-// Helpers
-// ============================================
-
 function mockKnownParsedResult() {
   return {
     title: "Not Garden Member",
@@ -103,10 +97,6 @@ function mockUnknownParsedResult() {
   };
 }
 
-// ============================================
-// createMutationErrorHandler
-// ============================================
-
 describe("createMutationErrorHandler", () => {
   beforeEach(() => {
     mockParseAndFormatError.mockReturnValue(mockKnownParsedResult());
@@ -115,10 +105,6 @@ describe("createMutationErrorHandler", () => {
   afterEach(() => {
     vi.restoreAllMocks();
   });
-
-  // ------------------------------------------
-  // Known error handling
-  // ------------------------------------------
 
   describe("known error handling", () => {
     it("shows toast with known error title and message", () => {
@@ -219,9 +205,7 @@ describe("createMutationErrorHandler", () => {
     });
   });
 
-  // ------------------------------------------
   // Known errors in the reader's language
-  // ------------------------------------------
 
   describe("a known error whose parser names its copy", () => {
     const wrongNetwork = {
@@ -307,10 +291,6 @@ describe("createMutationErrorHandler", () => {
     });
   });
 
-  // ------------------------------------------
-  // Unknown error handling
-  // ------------------------------------------
-
   describe("unknown error handling", () => {
     beforeEach(() => {
       mockParseAndFormatError.mockReturnValue(mockUnknownParsedResult());
@@ -367,10 +347,6 @@ describe("createMutationErrorHandler", () => {
       expect(toastArg.title).toBe("Work upload failed");
     });
   });
-
-  // ------------------------------------------
-  // Analytics tracking
-  // ------------------------------------------
 
   describe("analytics tracking", () => {
     it("calls trackError callback when provided", () => {
@@ -456,10 +432,6 @@ describe("createMutationErrorHandler", () => {
     });
   });
 
-  // ------------------------------------------
-  // Wallet progress toast
-  // ------------------------------------------
-
   describe("wallet progress toast", () => {
     it("uses walletProgressToasts.error in wallet mode when configured", () => {
       const handler = createMutationErrorHandler({
@@ -535,10 +507,6 @@ describe("createMutationErrorHandler", () => {
     });
   });
 
-  // ------------------------------------------
-  // Debug logging
-  // ------------------------------------------
-
   describe("debug logging", () => {
     it("calls debugError when DEBUG_ENABLED is true", () => {
       const handler = createMutationErrorHandler({
@@ -555,10 +523,6 @@ describe("createMutationErrorHandler", () => {
       expect(mockDebugError.mock.calls[0][0]).toContain("[useWorkMutation] work upload failed");
     });
   });
-
-  // ------------------------------------------
-  // Context defaults
-  // ------------------------------------------
 
   describe("context defaults", () => {
     it("works without context argument", () => {
@@ -588,10 +552,6 @@ describe("createMutationErrorHandler", () => {
     });
   });
 });
-
-// ============================================
-// createDraftErrorHandler
-// ============================================
 
 describe("createDraftErrorHandler", () => {
   afterEach(() => {

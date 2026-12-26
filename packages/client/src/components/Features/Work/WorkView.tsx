@@ -386,14 +386,11 @@ export const WorkViewSkeleton: React.FC<WorkViewSkeletonProps> = ({
 }) => {
   return (
     <div className="flex flex-col gap-4">
-      {/* Header info */}
       <div className="bg-bg-weak-50 p-4 rounded-lg animate-pulse h-24" />
 
-      {/* Garden section */}
       <div className="h-4 w-28 bg-bg-soft-200 rounded" />
       <WorkGardenFactsSkeleton />
 
-      {/* Media section */}
       {showMedia && (
         <>
           <div className="h-4 w-20 bg-bg-soft-200 rounded" />
@@ -408,7 +405,6 @@ export const WorkViewSkeleton: React.FC<WorkViewSkeletonProps> = ({
         </>
       )}
 
-      {/* Details section */}
       <div className="h-4 w-24 bg-bg-soft-200 rounded" />
       <div className="space-y-2">
         <div className="h-12 bg-bg-weak-50 rounded-lg animate-pulse" />
@@ -417,7 +413,6 @@ export const WorkViewSkeleton: React.FC<WorkViewSkeletonProps> = ({
         ))}
       </div>
 
-      {/* Primary actions */}
       {showActions && (
         <div className="flex gap-3">
           <div className="h-10 flex-1 bg-bg-weak-50 rounded-lg animate-pulse" />

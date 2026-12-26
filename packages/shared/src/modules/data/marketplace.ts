@@ -4,8 +4,8 @@
  * On-chain read functions and event log queries for the
  * HypercertMarketplaceAdapter and HypercertsModule contracts.
  *
- * All functions return graceful defaults (empty arrays, null, 0n) on failure
- * and never throw — errors are logged via the structured logger.
+ * A read that fails is logged and thrown, so a caller can tell it from an empty
+ * answer. A network without the marketplace answers with an empty list.
  *
  * @module modules/data/marketplace
  */
@@ -21,10 +21,6 @@ import { isZeroAddress, ZERO_ADDRESS } from "../../utils/blockchain/address";
 import { getNetworkContracts } from "../../utils/blockchain/contracts";
 import { logger } from "../app/logger";
 
-// =============================================================================
-// Helpers
-// =============================================================================
-
 /** Parse an order tuple returned by the adapter's orders() view function. */
 function parseOrderTuple(orderId: number, tuple: readonly unknown[]): RegisteredOrderView {
   return {
@@ -39,10 +35,6 @@ function parseOrderTuple(orderId: number, tuple: readonly unknown[]): Registered
     active: tuple[9] as boolean,
   };
 }
-
-// =============================================================================
-// On-Chain Order Queries
-// =============================================================================
 
 /**
  * Read registered orders from the HypercertMarketplaceAdapter contract.
@@ -92,7 +84,7 @@ export async function getRegisteredOrders(
     const orderIds: number[] = [];
     for (const result of activeOrderResults) {
       if (result.status === "success") {
-        const orderId = result.result as bigint;
+        const orderId = result.result;
         if (orderId > 0n) {
           orderIds.push(Number(orderId));
         }
@@ -129,226 +121,9 @@ export async function getRegisteredOrders(
       chainId,
       error: error instanceof Error ? error.message : String(error),
     });
-    return [];
+    throw error;
   }
 }
-
-/**
- * Get the active order for a specific hypercert+currency pair.
- */
-export async function getActiveOrder(
-  hypercertId: bigint,
-  currency: Address,
-  chainId: number
-): Promise<RegisteredOrderView | null> {
-  const contracts = getNetworkContracts(chainId);
-
-  if (isZeroAddress(contracts.marketplaceAdapter)) {
-    return null;
-  }
-
-  try {
-    const client = createPublicClientForChain(chainId);
-    const adapterAddress = contracts.marketplaceAdapter;
-
-    // Look up the active order ID for this (hypercertId, currency) pair
-    const orderId = (await client.readContract({
-      address: adapterAddress,
-      abi: MARKETPLACE_ADAPTER_ABI,
-      functionName: "activeOrders",
-      args: [hypercertId, currency],
-    })) as bigint;
-
-    if (orderId === 0n) {
-      return null;
-    }
-
-    // Read full order details
-    const orderTuple = (await client.readContract({
-      address: adapterAddress,
-      abi: MARKETPLACE_ADAPTER_ABI,
-      functionName: "orders",
-      args: [orderId],
-    })) as readonly unknown[];
-
-    return parseOrderTuple(Number(orderId), orderTuple);
-  } catch (error) {
-    logger.error("Failed to fetch active order", {
-      source: "getActiveOrder",
-      hypercertId: hypercertId.toString(),
-      currency,
-      chainId,
-      error: error instanceof Error ? error.message : String(error),
-    });
-    return null;
-  }
-}
-
-/**
- * Preview how many units a given payment amount would purchase.
- * Calls adapter.previewPurchase().
- */
-export async function previewPurchase(
-  hypercertId: bigint,
-  amount: bigint,
-  currency: Address,
-  chainId: number
-): Promise<bigint> {
-  const contracts = getNetworkContracts(chainId);
-
-  if (isZeroAddress(contracts.marketplaceAdapter)) {
-    return 0n;
-  }
-
-  try {
-    const client = createPublicClientForChain(chainId);
-    const adapterAddress = contracts.marketplaceAdapter;
-
-    const units = (await client.readContract({
-      address: adapterAddress,
-      abi: MARKETPLACE_ADAPTER_ABI,
-      functionName: "previewPurchase",
-      args: [hypercertId, amount, currency],
-    })) as bigint;
-
-    return units;
-  } catch (error) {
-    logger.error("Failed to preview purchase", {
-      source: "previewPurchase",
-      hypercertId: hypercertId.toString(),
-      amount: amount.toString(),
-      currency,
-      chainId,
-      error: error instanceof Error ? error.message : String(error),
-    });
-    return 0n;
-  }
-}
-
-/**
- * Get minimum price per unit for a hypercert+currency pair.
- * Calls adapter.getMinPrice().
- */
-export async function getMinPrice(
-  hypercertId: bigint,
-  currency: Address,
-  chainId: number
-): Promise<bigint> {
-  const contracts = getNetworkContracts(chainId);
-
-  if (isZeroAddress(contracts.marketplaceAdapter)) {
-    return 0n;
-  }
-
-  try {
-    const client = createPublicClientForChain(chainId);
-    const adapterAddress = contracts.marketplaceAdapter;
-
-    const price = (await client.readContract({
-      address: adapterAddress,
-      abi: MARKETPLACE_ADAPTER_ABI,
-      functionName: "getMinPrice",
-      args: [hypercertId, currency],
-    })) as bigint;
-
-    return price;
-  } catch (error) {
-    logger.error("Failed to fetch min price", {
-      source: "getMinPrice",
-      hypercertId: hypercertId.toString(),
-      currency,
-      chainId,
-      error: error instanceof Error ? error.message : String(error),
-    });
-    return 0n;
-  }
-}
-
-/**
- * Get all orders registered by a seller (steward).
- * Reads sellerOrderCount, then batch reads sellerOrderId for each index,
- * then batch reads orders for each orderId.
- */
-export async function getSellerOrders(
-  seller: Address,
-  chainId: number
-): Promise<RegisteredOrderView[]> {
-  const contracts = getNetworkContracts(chainId);
-
-  if (isZeroAddress(contracts.marketplaceAdapter)) {
-    return [];
-  }
-
-  try {
-    const client = createPublicClientForChain(chainId);
-    const adapterAddress = contracts.marketplaceAdapter;
-
-    // 1. Get seller's total order count
-    const count = (await client.readContract({
-      address: adapterAddress,
-      abi: MARKETPLACE_ADAPTER_ABI,
-      functionName: "getSellerOrderCount",
-      args: [seller],
-    })) as bigint;
-
-    if (count === 0n) {
-      return [];
-    }
-
-    // 2. Batch read all seller order IDs
-    const indexCalls = Array.from({ length: Number(count) }, (_, i) => ({
-      address: adapterAddress,
-      abi: MARKETPLACE_ADAPTER_ABI,
-      functionName: "getSellerOrderId" as const,
-      args: [seller, BigInt(i)],
-    }));
-
-    const indexResults = await client.multicall({ contracts: indexCalls });
-
-    const orderIds: number[] = [];
-    for (const res of indexResults) {
-      if (res.status === "success") {
-        orderIds.push(Number(res.result as bigint));
-      }
-    }
-
-    if (orderIds.length === 0) {
-      return [];
-    }
-
-    // 3. Batch read order details
-    const orderCalls = orderIds.map((id) => ({
-      address: adapterAddress,
-      abi: MARKETPLACE_ADAPTER_ABI,
-      functionName: "orders" as const,
-      args: [BigInt(id)],
-    }));
-
-    const orderResults = await client.multicall({ contracts: orderCalls });
-
-    const orders: RegisteredOrderView[] = [];
-    for (let i = 0; i < orderResults.length; i++) {
-      const res = orderResults[i];
-      if (res.status === "success" && res.result) {
-        orders.push(parseOrderTuple(orderIds[i], res.result as readonly unknown[]));
-      }
-    }
-
-    return orders;
-  } catch (error) {
-    logger.error("Failed to fetch seller orders", {
-      source: "getSellerOrders",
-      seller,
-      chainId,
-      error: error instanceof Error ? error.message : String(error),
-    });
-    return [];
-  }
-}
-
-// =============================================================================
-// Event-Based Trade History
-// =============================================================================
 
 /**
  * Fetch FractionPurchased events from the adapter to build trade history.
@@ -384,7 +159,6 @@ export async function getTradeHistory(
       return [];
     }
 
-    // Resolve block timestamps for each log
     const trades: FractionTrade[] = [];
     for (const log of logs) {
       let timestamp = 0;
@@ -412,9 +186,9 @@ export async function getTradeHistory(
         recipient: args.recipient,
         units: args.units,
         payment: args.payment,
-        currency: ZERO_ADDRESS as Address, // Currency not in event — caller must resolve
+        currency: ZERO_ADDRESS, // Currency not in event — caller must resolve
         timestamp,
-        txHash: log.transactionHash as `0x${string}`,
+        txHash: log.transactionHash,
       });
     }
 
@@ -426,125 +200,6 @@ export async function getTradeHistory(
       chainId,
       error: error instanceof Error ? error.message : String(error),
     });
-    return [];
-  }
-}
-
-/**
- * Fetch OrderRegistered and OrderDeactivated events for listing history.
- * Returns events sorted by timestamp descending (most recent first).
- */
-export async function getListingHistory(
-  gardenAddress: Address,
-  chainId: number
-): Promise<
-  Array<{
-    type: "registered" | "deactivated";
-    orderId: number;
-    timestamp: number;
-    txHash: string;
-  }>
-> {
-  const contracts = getNetworkContracts(chainId);
-
-  if (isZeroAddress(contracts.marketplaceAdapter)) {
-    return [];
-  }
-
-  try {
-    const client = createPublicClientForChain(chainId);
-    const adapterAddress = contracts.marketplaceAdapter;
-
-    // Fetch both event types in parallel
-    const [registeredLogs, deactivatedLogs] = await Promise.all([
-      client.getLogs({
-        address: adapterAddress,
-        event: parseAbiItem(
-          "event OrderRegistered(uint256 indexed orderId, uint256 indexed hypercertId, address indexed seller, address currency, uint256 pricePerUnit, uint256 endTime)"
-        ),
-        args: {
-          seller: gardenAddress,
-        },
-        fromBlock: "earliest",
-        toBlock: "latest",
-      }),
-      client.getLogs({
-        address: adapterAddress,
-        event: parseAbiItem(
-          "event OrderDeactivated(uint256 indexed orderId, address indexed deactivatedBy)"
-        ),
-        args: {
-          deactivatedBy: gardenAddress,
-        },
-        fromBlock: "earliest",
-        toBlock: "latest",
-      }),
-    ]);
-
-    type ListingEvent = {
-      type: "registered" | "deactivated";
-      orderId: number;
-      timestamp: number;
-      txHash: string;
-    };
-
-    const events: ListingEvent[] = [];
-
-    // Process registered events
-    for (const log of registeredLogs) {
-      let timestamp = 0;
-      try {
-        const block = await client.getBlock({ blockNumber: log.blockNumber });
-        timestamp = Number(block.timestamp);
-      } catch (error) {
-        logger.debug("Failed to fetch block timestamp for registered event", {
-          error,
-          blockNumber: log.blockNumber,
-        });
-      }
-
-      const args = log.args as { orderId: bigint };
-      events.push({
-        type: "registered",
-        orderId: Number(args.orderId),
-        timestamp,
-        txHash: log.transactionHash as string,
-      });
-    }
-
-    // Process deactivated events
-    for (const log of deactivatedLogs) {
-      let timestamp = 0;
-      try {
-        const block = await client.getBlock({ blockNumber: log.blockNumber });
-        timestamp = Number(block.timestamp);
-      } catch (error) {
-        logger.debug("Failed to fetch block timestamp for deactivated event", {
-          error,
-          blockNumber: log.blockNumber,
-        });
-      }
-
-      const args = log.args as { orderId: bigint };
-      events.push({
-        type: "deactivated",
-        orderId: Number(args.orderId),
-        timestamp,
-        txHash: log.transactionHash as string,
-      });
-    }
-
-    // Sort by timestamp descending (most recent first)
-    events.sort((a, b) => b.timestamp - a.timestamp);
-
-    return events;
-  } catch (error) {
-    logger.error("Failed to fetch listing history", {
-      source: "getListingHistory",
-      gardenAddress,
-      chainId,
-      error: error instanceof Error ? error.message : String(error),
-    });
-    return [];
+    throw error;
   }
 }

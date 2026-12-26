@@ -174,7 +174,7 @@ async function handleCommand(
       const joinRateCheck = checkRateLimit(sender.platformId, "join", message.locale);
       if (joinRateCheck) return joinRateCheck;
 
-      const result = await handleJoin(message, user, { isValidAddress });
+      const result = await handleJoin(message, { isValidAddress });
       return result.response;
     }
 
@@ -261,7 +261,7 @@ async function handleCallback(
     }
 
     case "cancel_submission": {
-      const result = await handleCancelSubmission(message, { generateId: generateSecureId });
+      const result = await handleCancelSubmission(message);
       return result.response;
     }
 
@@ -423,7 +423,7 @@ function checkRateLimit(
   type: RateLimitType,
   locale?: string
 ): OutboundResponse | undefined {
-  const result = rateLimiter.check(platformId, type as RateLimitType);
+  const result = rateLimiter.check(platformId, type);
   if (!result.allowed) {
     const waitTime = formatAgentWaitTime(locale, result.resetIn);
     return textResponse(
@@ -454,18 +454,4 @@ async function applySessionUpdates(
   }
 }
 
-export { handleApprove } from "./approve";
 export { createGroupCaptureHandler } from "./group-capture";
-export type { GroupCaptureHandler } from "./group-capture";
-export { handleHelp } from "./help";
-export { handleJoin } from "./join";
-export { handlePending } from "./pending";
-export { handleReject } from "./reject";
-export { handleStart } from "./start";
-export { handleStatus } from "./status";
-export {
-  handleCancelSubmission,
-  handleConfirmSubmission,
-  handleTextSubmission,
-  handleVoiceSubmission,
-} from "./submit";

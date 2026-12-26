@@ -62,7 +62,6 @@ export interface PublicStats {
   fieldNoteCount: number | null;
   attestationCount: number | null;
 
-  // ----- Indexer-scope gaps -----
   // These remain `undefined` in v1; see file header for the data-source
   // requirements that would unlock each metric.
   carbonSequesteredTons?: number;

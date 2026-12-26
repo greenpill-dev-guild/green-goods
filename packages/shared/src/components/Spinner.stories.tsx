@@ -52,7 +52,6 @@ export const AllSizes: Story = {
   ),
 };
 
-// CenteredSpinner stories
 export const Centered: StoryObj<typeof CenteredSpinner> = {
   render: () => <CenteredSpinner label="Loading" message="Loading your data..." />,
 };

@@ -5,10 +5,6 @@ import { FIXTURE_IMAGE_PROFILE } from "../../../.storybook/fixtures";
 import { AppBar } from "./AppBar";
 import { GardenChip } from "./GardenChip";
 
-// ---------------------------------------------------------------------------
-// Shared mock data
-// ---------------------------------------------------------------------------
-
 const gardens = [
   { id: "g1", name: "Garden Alpha" },
   { id: "g2", name: "Jardim Botafogo" },
@@ -23,10 +19,6 @@ const gardenChipElement = (
     onCreateGarden={fn()}
   />
 );
-
-// ---------------------------------------------------------------------------
-// Meta
-// ---------------------------------------------------------------------------
 
 const meta = {
   title: "Shared/Canvas/AppBar",
@@ -65,10 +57,6 @@ const meta = {
 
 export default meta;
 type Story = StoryObj<typeof meta>;
-
-// ---------------------------------------------------------------------------
-// Stories
-// ---------------------------------------------------------------------------
 
 /** Default state: GardenChip on left, search + settings + profile on right. */
 export const Default: Story = {

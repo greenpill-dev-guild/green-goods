@@ -1,3 +1,4 @@
+import type { AdminGardenWorkspaceOption } from "@green-goods/shared/hooks/garden/useAdminGardenWorkspaceSelection";
 import { Button } from "@green-goods/shared/components/Button";
 import { EmptyState } from "@green-goods/shared/components/ListPrimitives";
 import { adminRoutes } from "@green-goods/shared/utils/navigation/admin-routes";
@@ -9,16 +10,10 @@ import { AdminCard, AdminCardBody, AdminCardHeader } from "../AdminCard";
 
 // Paradigm: Ritual — single-purpose garden selection, focused attention.
 
-interface WorkspaceGarden {
-  id: string;
-  name: string;
-  location?: string;
-}
-
 interface CanvasWorkspaceSelectionStateProps {
   workspaceLabel: string;
-  gardens: WorkspaceGarden[];
-  onSelectGarden: (garden: WorkspaceGarden) => void;
+  gardens: AdminGardenWorkspaceOption[];
+  onSelectGarden: (garden: AdminGardenWorkspaceOption) => void;
 }
 
 export function CanvasWorkspaceSelectionState({

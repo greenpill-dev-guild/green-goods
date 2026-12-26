@@ -143,12 +143,6 @@ vi.mock("@green-goods/shared/hooks/app/useInstallGuidance", async (importOrigina
   };
 });
 
-vi.mock("@green-goods/shared/commitment-pooling", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@green-goods/shared/commitment-pooling")>()),
-  usePublicGardenPool: (...args: unknown[]) => mockUsePublicGardenPool(...args),
-  usePublicCommitmentImpact: (...args: unknown[]) => mockUsePublicCommitmentImpact(...args),
-}));
-
 vi.mock("@green-goods/shared/commitment-pooling/public", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@green-goods/shared/commitment-pooling/public")>()),
   usePublicGardenPool: (...args: unknown[]) => mockUsePublicGardenPool(...args),
@@ -164,10 +158,6 @@ import { PublicEvidencePipeline } from "../components/Public/PublicEvidencePipel
 import GardenDetail from "../views/Public/GardenDetail";
 import { SectionNotice } from "../views/Public/GardenDetailAtoms";
 import ImpactPage from "../views/Public/Impact";
-
-// ---------------------------------------------------------------------------
-// Fixtures
-// ---------------------------------------------------------------------------
 
 const DAY = 86_400n;
 const T0 = 1_750_000_000n;
@@ -464,10 +454,6 @@ beforeEach(() => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// PublicEvidencePipeline
-// ---------------------------------------------------------------------------
-
 describe("PublicEvidencePipeline", () => {
   it("renders the four steps as an ordered list with the loop as a full-width footer", () => {
     withProviders(
@@ -635,9 +621,7 @@ describe("SectionNotice", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
 // /gardens/:id § 02 Commitments
-// ---------------------------------------------------------------------------
 
 describe("GardenDetail § 02 Commitments", () => {
   it("keeps published commitments after approved work, and every section in place", () => {
@@ -1317,9 +1301,7 @@ describe("GardenDetail § 02 Commitments", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
 // /impact § 02 commitments band
-// ---------------------------------------------------------------------------
 
 describe("/impact commitments band", () => {
   it("sits between § 01 proof markers and § 03 the cycle", () => {

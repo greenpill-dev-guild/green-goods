@@ -17,10 +17,6 @@ vi.mock("wagmi", () => ({
   useReadContracts: (...args: unknown[]) => mockUseReadContracts(...args),
 }));
 
-vi.mock("../../../utils/blockchain/abis", () => ({
-  OCTANT_VAULT_ABI: [{ type: "function", name: "previewDeposit" }],
-}));
-
 vi.mock("../../../utils/blockchain/vaults", () => ({
   ZERO_ADDRESS: "0x0000000000000000000000000000000000000000",
   DEFAULT_WITHDRAW_MAX_LOSS_BPS: 100n,
@@ -195,11 +191,8 @@ describe("useVaultPreview", () => {
     );
 
     const call = mockUseReadContracts.mock.calls[0][0];
-    // previewDeposit uses amount
     expect(call.contracts[0].args[0]).toBe(0n);
-    // convertToAssets uses shares
     expect(call.contracts[1].args[0]).toBe(0n);
-    // previewWithdraw uses amount
     expect(call.contracts[6].args[0]).toBe(0n);
   });
 

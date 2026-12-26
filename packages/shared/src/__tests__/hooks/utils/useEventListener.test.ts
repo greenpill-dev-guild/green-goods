@@ -14,9 +14,7 @@ import {
   useWindowEvent,
 } from "../../../hooks/utils/useEventListener";
 
-// ============================================
 // Helper: create a mock EventTarget
-// ============================================
 
 function createMockTarget() {
   const listeners = new Map<string, Set<EventListener>>();
@@ -41,10 +39,6 @@ function createMockTarget() {
     getListenerCount: (event: string) => listeners.get(event)?.size ?? 0,
   };
 }
-
-// ============================================
-// useEventListener
-// ============================================
 
 describe("useEventListener", () => {
   describe("attachment and cleanup", () => {
@@ -102,10 +96,6 @@ describe("useEventListener", () => {
     });
   });
 
-  // ------------------------------------------
-  // Null/undefined target
-  // ------------------------------------------
-
   describe("null target handling", () => {
     it("does not attach listener when target is null", () => {
       const handler = vi.fn();
@@ -122,10 +112,6 @@ describe("useEventListener", () => {
     });
   });
 
-  // ------------------------------------------
-  // Handler ref update
-  // ------------------------------------------
-
   describe("handler ref update", () => {
     it("always calls the latest handler", () => {
       const target = createMockTarget();
@@ -140,7 +126,6 @@ describe("useEventListener", () => {
       // Re-render with new handler
       rerender({ handler: handler2 });
 
-      // Fire event
       target.dispatchEvent(new Event("click"));
 
       // Should call the latest handler
@@ -149,9 +134,7 @@ describe("useEventListener", () => {
     });
   });
 
-  // ------------------------------------------
   // Re-attachment on target change
-  // ------------------------------------------
 
   describe("target change", () => {
     it("re-attaches listener when target changes", () => {
@@ -164,7 +147,6 @@ describe("useEventListener", () => {
         { initialProps: { target: target1 } }
       );
 
-      // Change target
       rerender({ target: target2 });
 
       // Old target should have listener removed
@@ -173,10 +155,6 @@ describe("useEventListener", () => {
       expect(target2.addEventListener).toHaveBeenCalled();
     });
   });
-
-  // ------------------------------------------
-  // Options passthrough
-  // ------------------------------------------
 
   describe("options", () => {
     it("passes capture option to addEventListener", () => {
@@ -215,10 +193,6 @@ describe("useEventListener", () => {
   });
 });
 
-// ============================================
-// useWindowEvent
-// ============================================
-
 describe("useWindowEvent", () => {
   it("attaches listener to window", () => {
     const handler = vi.fn();
@@ -244,10 +218,6 @@ describe("useWindowEvent", () => {
     removeSpy.mockRestore();
   });
 });
-
-// ============================================
-// useDocumentEvent
-// ============================================
 
 describe("useDocumentEvent", () => {
   it("attaches listener to document", () => {

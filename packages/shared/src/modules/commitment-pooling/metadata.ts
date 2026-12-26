@@ -19,6 +19,8 @@
  * @module modules/commitment-pooling/metadata
  */
 
+import { collapseLine } from "./collapse-line";
+
 /** Bumped only for a change old readers cannot understand. */
 export const COMMITMENT_METADATA_VERSION = 1;
 
@@ -147,14 +149,6 @@ const TITLE_READ_TOLERANCE = 120;
 const NOTE_READ_TOLERANCE = 2000;
 const MAX_LINKS = 10;
 const MAX_LINK_LABEL = 120;
-
-/** Whitespace collapsed to single spaces, then trimmed; null when nothing is left. */
-function collapseLine(value: unknown): string | null {
-  if (typeof value !== "string") return null;
-  // Collapse newlines so a pasted paragraph cannot break a single-line row.
-  const collapsed = value.replace(/\s+/g, " ").trim();
-  return collapsed.length > 0 ? collapsed : null;
-}
 
 function cleanLine(value: unknown, max: number): string | null {
   return collapseLine(value)?.slice(0, max) ?? null;

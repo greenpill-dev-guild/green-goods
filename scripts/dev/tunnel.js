@@ -85,8 +85,6 @@ function labelFor(port) {
   return `port-${port}`;
 }
 
-// -- Preflight ---------------------------------------------------------------
-
 try {
   execSync("which cloudflared", { stdio: "ignore" });
 } catch {
@@ -110,8 +108,6 @@ async function waitForPort(targetPort, timeoutMs = 60_000) {
   }
   return false;
 }
-
-// -- Cleanup -----------------------------------------------------------------
 
 const urlFiles = ports.map((port) => urlFileFor(port));
 const tunnels = [];
@@ -141,8 +137,6 @@ for (const signal of ["exit", "SIGINT", "SIGTERM"]) {
     if (signal !== "exit") process.exit(0);
   });
 }
-
-// -- Spawn one tunnel per ready port -----------------------------------------
 
 async function startTunnel(port) {
   const ready = await waitForPort(port);

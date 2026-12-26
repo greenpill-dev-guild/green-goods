@@ -28,20 +28,12 @@ describe("useCopyToClipboard", () => {
     vi.useRealTimers();
   });
 
-  // ------------------------------------------
-  // Initial state
-  // ------------------------------------------
-
   describe("initial state", () => {
     it("starts with copied=false", () => {
       const { result } = renderHook(() => useCopyToClipboard());
       expect(result.current.copied).toBe(false);
     });
   });
-
-  // ------------------------------------------
-  // Successful copy
-  // ------------------------------------------
 
   describe("successful copy", () => {
     it("sets copied=true and returns true", async () => {
@@ -101,9 +93,7 @@ describe("useCopyToClipboard", () => {
     });
   });
 
-  // ------------------------------------------
   // Failed copy
-  // ------------------------------------------
 
   describe("failed copy", () => {
     it("returns false when copyToClipboard returns false", async () => {
@@ -151,10 +141,6 @@ describe("useCopyToClipboard", () => {
     });
   });
 
-  // ------------------------------------------
-  // Manual reset
-  // ------------------------------------------
-
   describe("reset", () => {
     it("manually resets copied state", async () => {
       const { result } = renderHook(() => useCopyToClipboard());
@@ -179,7 +165,6 @@ describe("useCopyToClipboard", () => {
         await result.current.copy("test");
       });
 
-      // Manually reset immediately
       act(() => {
         result.current.reset();
       });
@@ -194,10 +179,6 @@ describe("useCopyToClipboard", () => {
       expect(result.current.copied).toBe(false);
     });
   });
-
-  // ------------------------------------------
-  // Rapid copies
-  // ------------------------------------------
 
   describe("rapid copies", () => {
     it("resets timer on each new copy", async () => {

@@ -12,9 +12,7 @@ import { annotateGardenSignalPools } from "../../utils/blockchain/garden-yield-w
 import { logger } from "../app/logger";
 import { GQLClient, type GraphQLReader } from "./graphql-client";
 
-// ---------------------------------------------------------------------------
 // Client cache (one per chain)
-// ---------------------------------------------------------------------------
 
 const clientCache = new Map<number, GQLClient>();
 
@@ -27,9 +25,7 @@ function getClient(chainId: number): GQLClient {
   return client;
 }
 
-// ---------------------------------------------------------------------------
 // GraphQL Fragments & Queries
-// ---------------------------------------------------------------------------
 
 const STRATEGY_FIELDS = gql`
   fragment StrategyFields on CVStrategy {
@@ -68,10 +64,6 @@ const PROPOSAL_FIELDS = gql`
     proposalStatus
   }
 `;
-
-// ---------------------------------------------------------------------------
-// Query: Garden Community
-// ---------------------------------------------------------------------------
 
 const GARDEN_COMMUNITY_QUERY = gql`
   ${STRATEGY_FIELDS}
@@ -165,9 +157,7 @@ export async function getGardenCommunityFromSubgraph(
   };
 }
 
-// ---------------------------------------------------------------------------
 // Query: Garden Signal Pools (strategies for a community)
-// ---------------------------------------------------------------------------
 
 const GARDEN_POOLS_QUERY = gql`
   ${STRATEGY_FIELDS}
@@ -218,13 +208,11 @@ export async function getGardenPoolsFromSubgraph(
     poolAddresses: strategies.map((strategy) => strategy.id as Address),
     typedHypercertPoolAddress,
     gardenAddress,
-    communityAddress: communityAddress as Address,
+    communityAddress: communityAddress,
   });
 }
 
-// ---------------------------------------------------------------------------
 // Query: Conviction Weights (proposals with staked amounts in a strategy)
-// ---------------------------------------------------------------------------
 
 const CONVICTION_WEIGHTS_QUERY = gql`
   ${PROPOSAL_FIELDS}
@@ -275,9 +263,7 @@ export async function getConvictionWeightsFromSubgraph(
   }));
 }
 
-// ---------------------------------------------------------------------------
 // Query: Registered Hypercerts (active proposals in a strategy)
-// ---------------------------------------------------------------------------
 
 const REGISTERED_HYPERCERTS_QUERY = gql`
   query RegisteredHypercerts($strategyId: String!) {
@@ -316,9 +302,7 @@ export async function getRegisteredHypercertsFromSubgraph(
   return (data?.cvproposals ?? []).map((p) => BigInt(p.proposalNumber));
 }
 
-// ---------------------------------------------------------------------------
 // Query: Member Voting Power
-// ---------------------------------------------------------------------------
 
 const MEMBER_POWER_QUERY = gql`
   query MemberPower($strategyId: String!, $memberId: String!) {
@@ -417,9 +401,7 @@ export async function getMemberPowerFromSubgraph(
   };
 }
 
-// ---------------------------------------------------------------------------
 // Query: Conviction Strategies (all strategy addresses for a garden)
-// ---------------------------------------------------------------------------
 
 const CONVICTION_STRATEGIES_QUERY = gql`
   query ConvictionStrategies($communityAddress: String!) {

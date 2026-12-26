@@ -1,6 +1,6 @@
 import { create } from "zustand";
-import { createJSONStorage, persist, type StateStorage } from "zustand/middleware";
-import { logger } from "../modules/app/logger";
+import { createJSONStorage, persist } from "zustand/middleware";
+import { createDeviceStorage } from "../utils/storage/device-storage";
 
 /** Where the installed app keeps each account's active garden on this device. */
 export const ACTIVE_GARDEN_STORAGE_KEY = "green-goods:active-garden";
@@ -19,33 +19,10 @@ interface ActiveGardenState {
   markGardensSeen: (scope: string, gardenIds: readonly string[]) => void;
 }
 
-/**
- * Local storage read at call time, so a refused write (a full quota, blocked storage) is logged
- * and the choice lasts for this session instead of breaking the screen that made it.
- */
-const deviceStorage: StateStorage = {
-  getItem: (name) => {
-    try {
-      return localStorage.getItem(name);
-    } catch {
-      return null;
-    }
-  },
-  setItem: (name, value) => {
-    try {
-      localStorage.setItem(name, value);
-    } catch (error) {
-      logger.warn("Could not save the active garden", { source: "useActiveGardenStore", error });
-    }
-  },
-  removeItem: (name) => {
-    try {
-      localStorage.removeItem(name);
-    } catch {
-      // Storage that cannot be read holds nothing to remove.
-    }
-  },
-};
+const deviceStorage = createDeviceStorage(
+  "Could not save the active garden",
+  "useActiveGardenStore"
+);
 
 /** Saved choices are untrusted input: only a garden id string per scope survives. */
 function parseGardenIdsByScope(value: unknown): Record<string, string> {

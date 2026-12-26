@@ -103,10 +103,14 @@ describe("live voucher console query lifecycle", () => {
       ...UNAVAILABLE_VOUCHER_CONSOLE,
       reason: "index-unavailable",
     });
+    vi.useFakeTimers();
     await act(async () => {
-      await queryClient.refetchQueries({ queryKey: key });
+      const refetch = queryClient.refetchQueries({ queryKey: key });
+      await vi.advanceTimersByTimeAsync(3_000);
+      await refetch;
     });
     expect(hook.result.current.snapshot.status).toBe("observed");
+    vi.useRealTimers();
     hook.unmount();
     queryClient.clear();
   });

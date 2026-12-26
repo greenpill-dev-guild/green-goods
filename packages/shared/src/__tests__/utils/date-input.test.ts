@@ -54,7 +54,6 @@ describe("Date Input Value Utilities", () => {
       expect(fromDateInputValue("2024")).toBe(0);
     });
 
-    // Month validation tests
     describe("month validation", () => {
       it("returns 0 for month < 1", () => {
         expect(fromDateInputValue("2024-00-15")).toBe(0);
@@ -73,7 +72,6 @@ describe("Date Input Value Utilities", () => {
       });
     });
 
-    // Day validation tests
     describe("day validation", () => {
       it("returns 0 for day < 1", () => {
         expect(fromDateInputValue("2024-01-00")).toBe(0);
@@ -107,7 +105,6 @@ describe("Date Input Value Utilities", () => {
       });
     });
 
-    // Leap year tests
     describe("leap year handling", () => {
       it("accepts Feb 29 in leap years (divisible by 4)", () => {
         const result = fromDateInputValue("2024-02-29");
@@ -147,7 +144,6 @@ describe("Date Input Value Utilities", () => {
       });
     });
 
-    // Edge cases
     describe("edge cases", () => {
       it("handles NaN in date parts", () => {
         expect(fromDateInputValue("2024-ab-15")).toBe(0);
@@ -166,7 +162,6 @@ describe("Date Input Value Utilities", () => {
       });
     });
 
-    // Roundtrip tests
     describe("roundtrip conversion", () => {
       it("converts back and forth correctly", () => {
         const original = "2024-06-15";

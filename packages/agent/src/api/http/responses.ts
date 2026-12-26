@@ -19,3 +19,11 @@ export function jsonNoStore(c: Context, body: unknown, status = 200) {
     Pragma: "no-cache",
   });
 }
+
+/** Lets any site read a public answer. */
+export function setPublicReadCors(c: Context): void {
+  c.header("Access-Control-Allow-Origin", "*");
+  c.header("Access-Control-Allow-Methods", "GET, OPTIONS");
+  c.header("Access-Control-Allow-Headers", "Content-Type");
+  c.header("Access-Control-Max-Age", "600");
+}

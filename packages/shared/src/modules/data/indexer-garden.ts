@@ -77,7 +77,7 @@ function gardenFromRow(garden: IndexerGardenRow, domainMask: number): Garden {
     domainMask,
     assessments: [],
     works: [],
-    createdAt: garden.createdAt ? (garden.createdAt as number) * 1000 : Date.now(),
+    createdAt: garden.createdAt ? garden.createdAt * 1000 : Date.now(),
   };
 }
 
