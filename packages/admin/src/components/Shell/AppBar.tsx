@@ -12,7 +12,6 @@ import {
 import type React from "react";
 import { useIntl } from "react-intl";
 
-// ----------------------------------------------------------------------------
 // Admin fork of the shared Canvas AppBar (Hub M3, finished — 1a).
 //
 // Forked so the bar's styling lives in admin's own JSX, ending the remote
@@ -24,7 +23,6 @@ import { useIntl } from "react-intl";
 // Right side is a row of 40px round icon buttons — hover is the neutral
 // rgba-ink state layer (rgb(var(--m3-on-surface)) at 8%), never a hue shift —
 // followed by the 28px profile avatar circle on surface-container-highest.
-// ----------------------------------------------------------------------------
 
 const ICON_BTN = cn(
   // 40px circle with the 44px finger box (DL-030).
@@ -37,9 +35,7 @@ const ICON_BTN = cn(
   "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[rgb(var(--tone-focus-ring,var(--tone-primary,var(--primary-base))))]"
 );
 
-// ----------------------------------------------------------------------------
 // TopBarIconButton — internal icon button with CSS tooltip
-// ----------------------------------------------------------------------------
 
 function TopBarIconButton({
   slot,
@@ -85,10 +81,6 @@ function TopBarIconButton({
   );
 }
 
-// ----------------------------------------------------------------------------
-// Types
-// ----------------------------------------------------------------------------
-
 interface AppBarProps {
   gardenChip: React.ReactNode;
   /** When a side sheet is open, show item name with back arrow */
@@ -101,10 +93,6 @@ interface AppBarProps {
   /** Optional resolved profile image for the existing profile control. */
   profileImageSrc?: string;
 }
-
-// ----------------------------------------------------------------------------
-// AppBar
-// ----------------------------------------------------------------------------
 
 /**
  * Sticky top bar for the admin canvas layout (M3 AppBar, admin fork).
@@ -148,7 +136,6 @@ export function AppBar({
         }}
         data-slot="row"
       >
-        {/* Left side */}
         {/* The chip truncates inside this slot instead of running under the
             actions on a phone (D16). */}
         <div
@@ -226,7 +213,6 @@ export function AppBar({
             </TopBarIconButton>
           )}
 
-          {/* Settings */}
           {onOpenSettings && (
             <TopBarIconButton
               slot="settings-button"

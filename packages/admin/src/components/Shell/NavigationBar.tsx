@@ -8,7 +8,6 @@ import { type CSSProperties, useEffect, useLayoutEffect, useMemo, useRef, useSta
 import { useIntl } from "react-intl";
 import { FabButton } from "./FabButton";
 
-// ----------------------------------------------------------------------------
 // Admin fork of the shared Canvas NavigationBar (Hub M3, finished — 1a).
 //
 // Forked so the Hub's nav styling lives in admin's own JSX, ending the
@@ -28,11 +27,8 @@ import { FabButton } from "./FabButton";
 //   label weight 600 ink. Inactive: transparent pill, label 500 sub,
 //   hover opacity 0.75 — never a hue shift.
 // - Mobile <600px: full-width M3 bottom bar (80dp) at the screen edge.
-// ----------------------------------------------------------------------------
 
-// ----------------------------------------------------------------------------
 // NavItem — icon pill + label inside a dock well
-// ----------------------------------------------------------------------------
 
 interface NavItemProps {
   slot: ToolbarSlot;
@@ -92,10 +88,6 @@ function NavItem({ slot, isActive, onNavigate, label, mobile = false }: NavItemP
     </button>
   );
 }
-
-// ----------------------------------------------------------------------------
-// NavigationBar
-// ----------------------------------------------------------------------------
 
 /**
  * Floating dock navigation bar (admin fork).

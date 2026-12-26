@@ -164,7 +164,6 @@ export function CanvasLayout() {
               })}
             </a>
 
-            {/* ── Body 1: Persistent Chrome — Top Axis (Z3) ── */}
             <div data-region="canvas-area-top" className="canvas-area-top">
               <StableAppBar
                 gardenChip={gardenChipNode}
@@ -176,7 +175,6 @@ export function CanvasLayout() {
               />
             </div>
 
-            {/* ── Body 2: MainSheet — Content Zone (Z2) ── */}
             <MainSheet>
               <main
                 id="main-content"
@@ -201,7 +199,6 @@ export function CanvasLayout() {
               </main>
             </MainSheet>
 
-            {/* ── Body 3: Persistent Chrome — Navigation Bar (Z3) ── */}
             {/* Nav slots are role-based, not garden-based. Render as soon as auth is
              resolved; slots fade in/out as role permissions resolve via FAIL_OPEN
              defaults in useEffectiveToolbarPermissions. */}

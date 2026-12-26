@@ -10,9 +10,7 @@ import {
 import { useIntl } from "react-intl";
 import { z } from "zod";
 
-// ─────────────────────────────────────────────────────────────
 // Zod schema for the approval form (Rule 8: RHF + Zod)
-// ─────────────────────────────────────────────────────────────
 
 // Approval vs rejection is determined by which button the user clicks,
 // so additional validation beyond type constraints happens in the submit handler.
@@ -23,10 +21,6 @@ export const workApprovalSchema = z.object({
 });
 
 export type WorkApprovalFormData = z.infer<typeof workApprovalSchema>;
-
-// ─────────────────────────────────────────────────────────────
-// Sub-components
-// ─────────────────────────────────────────────────────────────
 
 const NOTICE_TONE = {
   information: {
@@ -228,7 +222,6 @@ export function renderMetadataDetails(metadata: Partial<WorkMetadata>): React.Re
     entries.push({ label: "Tags", value: metadata.tags.join(", ") });
   }
 
-  // Render generic details
   if (metadata.details) {
     for (const [key, val] of Object.entries(metadata.details)) {
       if (val !== null && val !== undefined && val !== "") {

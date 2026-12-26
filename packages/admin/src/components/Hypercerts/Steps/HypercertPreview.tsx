@@ -167,7 +167,6 @@ export function HypercertPreview({
         </div>
       </div>
 
-      {/* Distribution Section */}
       {allowlist.length > 0 && (
         <div className="surface-inset">
           <SectionHeader
@@ -175,12 +174,10 @@ export function HypercertPreview({
             onEdit={onEditDistribution}
           />
           <div className="mt-4 grid gap-4 md:grid-cols-[auto_1fr]">
-            {/* Pie Chart */}
             <div className="flex justify-center">
               <DistributionChart allowlist={allowlist} totalUnits={totalUnits} size={160} />
             </div>
 
-            {/* Allowlist Table */}
             <div className="overflow-x-auto">
               <div className="grid min-w-[300px] gap-2 border-b border-stroke-soft bg-bg-weak px-3 py-2 type-label-sm text-text-sub grid-cols-[minmax(100px,2fr)_minmax(70px,1fr)_minmax(50px,1fr)]">
                 <span>{formatMessage({ id: "app.hypercerts.distribution.table.recipient" })}</span>
@@ -242,7 +239,6 @@ export function HypercertPreview({
             </div>
           </div>
 
-          {/* SDG Alignment */}
           {assessmentSdgTargets.length > 0 && (
             <div>
               <p className="type-label-sm text-text-soft mb-2">

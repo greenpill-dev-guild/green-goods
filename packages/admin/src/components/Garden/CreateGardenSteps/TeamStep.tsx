@@ -169,7 +169,6 @@ export function TeamStep() {
         </ul>
       </div>
 
-      {/* Gardeners section */}
       <div>
         <AdminTextField
           id="create-garden-gardener-address"

@@ -8,10 +8,6 @@ import { useFocusAfterFlip, useMediaQuery } from "@green-goods/shared/hooks/ui/u
 import { cn } from "@green-goods/shared/utils/styles/cn";
 import { AdminDialogHeader } from "./AdminDialogHeader";
 
-// ============================================================================
-// Types
-// ============================================================================
-
 export interface AdminSideSheetProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -45,10 +41,6 @@ const closeButtonClasses = cn(
   "text-[rgb(var(--m3-on-surface-variant))]",
   "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[rgb(var(--tone-focus-ring,var(--m3-primary)))]"
 );
-
-// ============================================================================
-// Component
-// ============================================================================
 
 /**
  * AdminSideSheet — M3 modal side sheet for the three global AppBar surfaces
@@ -139,7 +131,6 @@ export function AdminSideSheet({
           )}
         />
 
-        {/* Sheet panel */}
         <Dialog.Content
           ref={surfaceRef}
           data-component="AdminSideSheet"

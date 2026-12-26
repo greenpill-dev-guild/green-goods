@@ -4,7 +4,6 @@ import { RiAddLine, RiCloseLine } from "@remixicon/react";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { useIntl } from "react-intl";
 
-// ----------------------------------------------------------------------------
 // FAB + Speed Dial — the creation entry that floats above the nav bar on
 // tablet/mobile (Hub M3, finished — 1a). Split out of the forked
 // Shell/NavigationBar so each shell module stays readable.
@@ -15,7 +14,6 @@ import { useIntl } from "react-intl";
 // scale jump. Multi-action configs open the speed dial (the "+" becomes a
 // close icon); single-action configs fire directly and show a hover tooltip
 // instead.
-// ----------------------------------------------------------------------------
 
 interface FabButtonProps {
   config: FabConfig;

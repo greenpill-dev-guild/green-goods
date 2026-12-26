@@ -10,7 +10,6 @@ import {
 import { useNavigate } from "react-router-dom";
 import type { AdminDialogProps } from "@/components/AdminDialog";
 
-// ----------------------------------------------------------------------------
 // Left-inspector channel (admin-local)
 //
 // The admin left/bottom canvas sheets are retired; the workspace "inspector"
@@ -23,7 +22,6 @@ import type { AdminDialogProps } from "@/components/AdminDialog";
 // admin-only (zero client consumers) and its config is now shaped as
 // AdminDialog props, so it belongs next to the admin dialog it drives. The
 // hook names are kept identical so descriptors don't have to change shape.
-// ----------------------------------------------------------------------------
 
 /** Dialog size/tone the descriptors emit — a subset of AdminDialog's props. */
 type LeftSheetDialogSize = NonNullable<AdminDialogProps["size"]>;
@@ -60,9 +58,7 @@ interface RouteBackedLeftSheetConfig {
   tone?: LeftSheetDialogTone;
 }
 
-// ----------------------------------------------------------------------------
 // Context — views declare config, CanvasLayout consumes it
-// ----------------------------------------------------------------------------
 
 interface LeftSheetContextValue {
   config: LeftSheetConfig | null;
@@ -74,9 +70,7 @@ const LeftSheetContext = createContext<LeftSheetContextValue>({
   setConfig: () => {},
 });
 
-// ----------------------------------------------------------------------------
 // Provider — wraps the Canvas children in CanvasLayout
-// ----------------------------------------------------------------------------
 
 export function LeftSheetProvider({ children }: { children: ReactNode }) {
   const [config, setConfig] = useState<LeftSheetConfig | null>(null);
@@ -86,9 +80,7 @@ export function LeftSheetProvider({ children }: { children: ReactNode }) {
   return <LeftSheetContext.Provider value={value}>{children}</LeftSheetContext.Provider>;
 }
 
-// ----------------------------------------------------------------------------
 // useLeftSheetConfig — called by views to declare their inspector content
-// ----------------------------------------------------------------------------
 
 /**
  * Declare a left-inspector configuration for the current view.
@@ -117,9 +109,7 @@ export function useLeftSheetConfig(config: LeftSheetConfig | null) {
   }, [setConfig]);
 }
 
-// ----------------------------------------------------------------------------
 // useLeftSheetConfigValue — read-only consumer (CanvasLayout)
-// ----------------------------------------------------------------------------
 
 export function useLeftSheetConfigValue(): LeftSheetConfig | null {
   return useContext(LeftSheetContext).config;

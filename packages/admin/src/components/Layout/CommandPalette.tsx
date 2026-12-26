@@ -108,7 +108,6 @@ export function CommandPalette({ open: externalOpen, onOpenChange }: CommandPale
         hideCloseButton
         onKeyDown={handleKeyDown}
       >
-        {/* Search input */}
         {/* The row keeps 8px above and below the input, so its 2px focus ring
             sits inside the panel's clipped, rounded top edge instead of being cut
             along it (qa-session 2026-10-30 OBS-17). */}
@@ -207,7 +206,6 @@ export function CommandPalette({ open: externalOpen, onOpenChange }: CommandPale
           )}
         </div>
 
-        {/* Footer hints */}
         <div className="flex items-center gap-4 border-t border-stroke-soft px-4 py-2 type-meta text-text-soft">
           <span className="flex items-center gap-1">
             <RiArrowUpLine className="h-3 w-3" aria-hidden="true" />

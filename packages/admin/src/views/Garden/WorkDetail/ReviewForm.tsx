@@ -95,7 +95,6 @@ export function ReviewForm({
   // Approve waits for a confidence level; nothing is chosen until the steward picks one.
   const needsConfidence = confidence < Confidence.LOW;
 
-  // Audio recording state
   const [reviewAudioFile, setReviewAudioFile] = useState<File | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submittingAction, setSubmittingAction] = useState<"approve" | "reject" | "batch" | null>(
@@ -299,7 +298,6 @@ export function ReviewForm({
               />
             ) : blockedState === "actionable" ? (
               <form onSubmit={(e) => e.preventDefault()} className="mt-4 space-y-5">
-                {/* Confidence Selector */}
                 <div>
                   <span
                     className="mb-1.5 block type-body font-medium text-text-strong"
@@ -329,7 +327,6 @@ export function ReviewForm({
                   ) : null}
                 </div>
 
-                {/* Feedback textarea */}
                 <div>
                   <label
                     htmlFor="feedback"
@@ -357,7 +354,6 @@ export function ReviewForm({
                   />
                 </div>
 
-                {/* Audio Recorder */}
                 <div>
                   <span className="mb-1.5 block type-body font-medium text-text-strong">
                     {formatMessage({ id: "app.work.detail.audioReviewNote" })}

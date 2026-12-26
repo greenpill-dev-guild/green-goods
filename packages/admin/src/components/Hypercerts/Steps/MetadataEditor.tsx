@@ -106,7 +106,6 @@ export function MetadataEditor({
 
   return (
     <div className="space-y-6">
-      {/* Assessment prefill indicator */}
       {selectedAssessment && (
         <div className="flex items-start gap-3 rounded-lg border border-primary-light bg-primary-lighter/30 p-3">
           <RiFileTextLine className="mt-0.5 h-5 w-5 flex-shrink-0 text-primary-on-surface" />
@@ -190,7 +189,6 @@ export function MetadataEditor({
         />
       </div>
 
-      {/* Work Timeframe Section */}
       <div className="space-y-3">
         <div className="flex items-center justify-between">
           <div>
@@ -223,7 +221,6 @@ export function MetadataEditor({
           )}
         </div>
 
-        {/* Suggested dates preview */}
         {suggestedStart && suggestedEnd && (
           <div className="rounded-lg border border-stroke-soft bg-bg-weak/50 p-3">
             <p className="type-meta text-text-sub mb-1">
