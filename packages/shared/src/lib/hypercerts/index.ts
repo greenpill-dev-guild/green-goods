@@ -6,7 +6,6 @@ export {
 } from "./aggregation";
 export { buildContributorWeights, formatHypercertMetadata } from "./metadata";
 export {
-  hypercertMetadataSchema,
   validateMetadata,
 } from "./validation";
 export { generateMerkleTree } from "./merkle";

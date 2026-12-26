@@ -17,14 +17,12 @@ import {
   CREATE_HYPERCERT_ROUTE_ITEM,
   SUBMIT_WORK_ROUTE_ITEM,
 } from "../../../utils/navigation/admin-routes";
-import type { useGardenDerivedState } from "../../garden/useGardenDerivedState";
 import { pushRouteItem } from "../../navigation/useCanvasSearchParams";
 import { resolveAdminWorkspaceSectionRoute } from "../navigation/workspaceNavigation";
 
 export type ReviewPipelineStage = AdminReviewMode;
 export type SortDirection = "newest" | "oldest";
 export type ReviewWorkScope = AdminReviewWorkScope;
-export type ActivityEvent = ReturnType<typeof useGardenDerivedState>["activityEvents"][number];
 export {
   CERTIFICATION_CONTENT_ID_PREFIX,
   isRouteSheetContentId,

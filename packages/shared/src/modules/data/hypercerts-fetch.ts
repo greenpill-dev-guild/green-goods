@@ -289,7 +289,7 @@ export async function hydrateHypercertRecords(
  * Fetches claims for a specific hypercert.
  * Envio doesn't support entity arrays, so we query HypercertClaim separately.
  */
-export async function getHypercertClaims(
+async function getHypercertClaims(
   hypercertId: string,
   limit = 100,
   reader: GraphQLReader = greenGoodsIndexer

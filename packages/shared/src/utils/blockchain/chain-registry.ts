@@ -143,13 +143,3 @@ export function getRpcUrl(chainId: number, alchemyKey?: string, env?: LocalForkE
 
   return template.replace("{ALCHEMY_KEY}", normalizedKey!);
 }
-
-/**
- * Check if a chain ID is supported
- *
- * @param chainId - The chain ID to check
- * @returns True if the chain ID is in the registry
- */
-export function isChainSupported(chainId: number): boolean {
-  return chainId in CHAIN_REGISTRY;
-}

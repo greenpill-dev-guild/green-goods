@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react";
 import { useState } from "react";
-import { CheckboxGroup, FormCheckbox } from "./FormCheckbox";
+import { FormCheckbox } from "./FormCheckbox";
 
 const meta: Meta<typeof FormCheckbox> = {
   title: "Shared/Form/FormCheckbox",
@@ -76,61 +76,6 @@ export const Interactive: Story = {
       />
     );
   },
-};
-
-export const Group: StoryObj<typeof CheckboxGroup> = {
-  render: function GroupStory() {
-    const [value, setValue] = useState<(string | number)[]>([]);
-    return (
-      <CheckboxGroup
-        label="Select capitals"
-        options={[
-          { value: "social", label: "Social Capital" },
-          { value: "material", label: "Material Capital" },
-          { value: "financial", label: "Financial Capital" },
-          { value: "living", label: "Living Capital" },
-        ]}
-        value={value}
-        onChange={setValue}
-        columns={2}
-      />
-    );
-  },
-};
-
-export const GroupWithPreselected: StoryObj<typeof CheckboxGroup> = {
-  render: function GroupPreselectedStory() {
-    const [value, setValue] = useState<(string | number)[]>(["social", "living"]);
-    return (
-      <CheckboxGroup
-        label="Select capitals"
-        options={[
-          { value: "social", label: "Social Capital" },
-          { value: "material", label: "Material Capital" },
-          { value: "financial", label: "Financial Capital" },
-          { value: "living", label: "Living Capital" },
-        ]}
-        value={value}
-        onChange={setValue}
-        columns={2}
-      />
-    );
-  },
-};
-
-export const GroupDisabled: StoryObj<typeof CheckboxGroup> = {
-  render: () => (
-    <CheckboxGroup
-      label="Select capitals"
-      options={[
-        { value: "social", label: "Social Capital" },
-        { value: "material", label: "Material Capital" },
-      ]}
-      value={["social"]}
-      onChange={() => {}}
-      disabled
-    />
-  ),
 };
 
 export const DarkMode: Story = {

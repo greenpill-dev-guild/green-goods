@@ -38,10 +38,7 @@ export {
 } from "./useVoucherWallet";
 export { useCommitmentWorkDecisions } from "./useCommitmentWorkDecisions";
 export { useWorkLinkChoices } from "./useWorkLinkChoices";
-export type {
-  CommitmentComposerRequirement,
-  CommitmentComposerValues,
-} from "./useCommitmentComposerForm";
+export type { CommitmentComposerValues } from "./useCommitmentComposerForm";
 export {
   buildCommitmentCreationPayload,
   COMMITMENT_COMPOSER_DEFAULTS,

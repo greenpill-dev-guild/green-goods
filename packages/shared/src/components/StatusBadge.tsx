@@ -283,34 +283,6 @@ function getGenericStatusConfig(variant: GenericStatusVariant): StatusConfig {
   }
 }
 
-/**
- * Get status color classes for inline use (without the full badge)
- */
-export function getStatusColors(
-  status: WorkDisplayStatus | string,
-  variant: "semantic" | "default" = "default"
-) {
-  const validStatuses: WorkDisplayStatus[] = [
-    "approved",
-    "rejected",
-    "pending",
-    "syncing",
-    "uploading",
-    "sync_failed",
-    "offline",
-  ];
-  const normalizedStatus = (
-    validStatuses.includes(status as WorkDisplayStatus) ? status : "pending"
-  ) as WorkDisplayStatus;
-  const config = getStatusConfig(normalizedStatus, variant);
-  return {
-    bg: config.bgColor,
-    text: config.textColor,
-    border: config.borderColor,
-    combined: cn(config.bgColor, config.textColor, config.borderColor),
-  };
-}
-
 function getConvictionStatusConfig(state: ConvictionStatus): StatusConfig {
   const iconClass = "w-3 h-3";
   switch (state) {

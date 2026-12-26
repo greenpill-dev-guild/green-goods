@@ -7,10 +7,7 @@ export {
   // Admin: action events
   trackAdminActionCreateStarted,
   trackAdminActionCreateSuccess,
-  trackAdminDeployFailed,
   // Admin: deployment events
-  trackAdminDeployStarted,
-  trackAdminDeploySuccess,
   trackAdminGardenCreateFailed,
   // Admin: garden events
   trackAdminGardenCreateStarted,
@@ -29,7 +26,6 @@ export {
   trackAuthPasskeyRegisterStarted,
   trackAuthPasskeyRegisterSuccess,
   trackAuthSessionRestored,
-  trackAuthSwitchMethod,
   trackGardenJoinAlreadyMember,
   trackGardenJoinFailed,
   trackGardenJoinStarted,
@@ -53,7 +49,6 @@ export {
 export {
   addBreadcrumb,
   type BreadcrumbEntry,
-  clearBreadcrumbs,
   type ErrorCategory,
   type ErrorContext,
   type ErrorSeverity,
@@ -64,31 +59,23 @@ export {
   trackError,
   // React Error Boundary helper
   trackErrorBoundary,
-  trackErrorRecovery,
-  trackErrorRetry,
-  trackFatalError,
   trackGraphQLError,
   trackNetworkError,
   trackStorageError,
-  trackSyncError,
   trackUploadBatchProgress,
   trackUploadError,
   trackUploadSuccess,
-  trackWarning,
   type UploadErrorCategory,
   type UploadErrorContext,
 } from "./app/error-tracking";
 export type { LogContext, Logger } from "./app/logger";
 export { createLogger, logger } from "./app/logger";
 export {
-  getDistinctId,
-  identify,
   identifyWithProperties,
   reset,
   track,
   trackAppLifecycle,
   trackOfflineEvent,
-  trackSyncPerformance,
 } from "./app/posthog";
 // APP / SERVICE WORKER
 export { serviceWorkerManager } from "./app/service-worker";
@@ -159,19 +146,10 @@ export {
 } from "./data/greengoods";
 export {
   type AssessmentMetadataPrefill,
-  checkAttestationsBundled,
-  createHypercertRepository,
   domainToActionDomain,
   filterAttestationsByAssessment,
   getGardenHypercerts,
   getHypercertById,
-  type HypercertDocuments,
-  type HypercertEas,
-  type HypercertIndexer,
-  type HypercertRepository,
-  hypercertRepository,
-  type HypercertRepositoryDependencies,
-  type HypercertSdk,
   prefillMetadataFromAssessment,
 } from "./data/hypercerts";
 export {
@@ -201,7 +179,6 @@ export {
   getAllGardenVaults,
   getGardenVaults,
   type RepositoryResult,
-  type VaultRepository,
   vaultRepository,
   getVaultDeposits,
   getVaultEvents,

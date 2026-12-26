@@ -1,19 +1,8 @@
 // Utilities — EXPLICIT EXPORTS for tree-shaking
 
-export type {
-  InvalidationDelay,
-  ProgressiveInvalidationOptions,
-} from "../config/query-keys/schedule";
-export {
-  INVALIDATION_DELAYS,
-  scheduleInvalidation,
-  scheduleInvalidationForKey,
-  scheduleProgressiveInvalidation,
-} from "../config/query-keys/schedule";
 export {
   buildActionId,
   findActionByUID,
-  getActionTitle,
   parseActionUID,
 } from "./action/parsers";
 export { defaultTemplate, instructionTemplates } from "./action/templates";
@@ -46,12 +35,9 @@ export { buildGardenMemberSets, resolveGardenMemberKey } from "./app/garden";
 // HAPTIC FEEDBACK (Vibration API)
 export {
   hapticError,
-  hapticHeavy,
   hapticLight,
   hapticSelection,
   hapticSuccess,
-  haptics,
-  hapticWarning,
   isHapticsEnabled,
   isHapticsSupported,
   resetHapticsState,
@@ -70,18 +56,8 @@ export {
   isMobilePlatform,
   isStandaloneMode,
 } from "./app/pwa";
-export { recursiveCloneChildren } from "./app/recursive-clone-children";
-export { getTag } from "./app/tags";
 export type { FormatAddressOptions, FormatAddressVariant } from "./app/text";
-export { capitalize, formatAddress, formatEnsNameForDisplay, truncate } from "./app/text";
-// WAKE LOCK (Screen Wake Lock API)
-export {
-  isWakeLockSupported,
-  releaseWakeLock,
-  requestWakeLock,
-  setupWakeLockVisibilityHandler,
-  withWakeLock,
-} from "./app/wake-lock";
+export { capitalize, formatAddress, formatEnsNameForDisplay } from "./app/text";
 export { AAVE_V3_POOL_ABI, formatApy, RAY, rayToApy } from "./blockchain/aave";
 export {
   COOKIE_JAR_ABI,
@@ -116,7 +92,6 @@ export {
   getEASName,
   getNetworkName,
   getRpcUrl,
-  isChainSupported,
 } from "./blockchain/chain-registry";
 // CONTRACTS (ABIs & clients)
 export {
@@ -169,7 +144,7 @@ export {
   getOctantVaultRedeemCallShape,
   OCTANT_VAULT_REDEEM_CALL_SHAPES,
 } from "./blockchain/octant-vault-redeem";
-export { pollQueriesAfterTransaction, pollQueryAfterTransaction } from "./blockchain/polling";
+export { pollQueriesAfterTransaction } from "./blockchain/polling";
 export {
   formatUsdCents,
   formatUsdPrice,
@@ -197,17 +172,6 @@ export {
   normalizeDecimalInput,
   validateDecimalInput,
 } from "./blockchain/vaults";
-// COMPRESSION (Native Compression Streams API)
-export type { CompressionFormat } from "./compression";
-export {
-  compress,
-  compressJSON,
-  decompress,
-  decompressJSON,
-  decompressResponse,
-  getCompressionRatio,
-  isCompressionSupported,
-} from "./compression";
 export type {
   CampaignCookieJarPayoutAsset,
   CampaignCookieJarPayoutAssetId,
@@ -235,24 +199,15 @@ export { expandDomainMask, hasDomain } from "./domain";
 export { encodeWorkApprovalData } from "./eas/encoders";
 export {
   getBlockExplorerAddressUrl,
-  getBlockExplorerTokenUrl,
   getBlockExplorerTxUrl,
   getEASExplorerUrl,
   isValidAttestationId,
-  openBlockExplorerTx,
   openEASExplorer,
 } from "./eas/explorers";
 export {
   buildApprovalAttestTx,
   buildWorkAttestTx,
 } from "./eas/transaction-builder";
-export type { BlockchainErrorInfo, BlockchainErrorType } from "./errors/blockchain-errors";
-export {
-  detectBlockchainError,
-  getBlockchainErrorAction,
-  getBlockchainErrorI18nKey,
-  isRecoverableBlockchainError,
-} from "./errors/blockchain-errors";
 export type {
   CategorizedError,
   ErrorCategory as CategorizedErrorCategory,
@@ -263,11 +218,10 @@ export {
   formatErrorForToast,
   isAlreadyGardenerError,
   isNotGardenMemberError,
-  isWalletRequestExpiredError,
   parseAndFormatError,
   parseContractError,
 } from "./errors/contract-errors";
-export { extractErrorMessage, extractErrorMessageOr } from "./errors/extract-message";
+export { extractErrorMessage } from "./errors/extract-message";
 export type {
   MutationErrorContext,
   MutationErrorHandlerConfig,
@@ -286,16 +240,12 @@ export {
 export { ValidationError } from "./errors/validation-error";
 export {
   formatTimeSpent,
-  normalizeFeedback,
-  normalizePlantCount,
-  normalizePlantSelection,
   normalizeTimeSpentMinutes,
 } from "./form/normalizers";
 export {
   aggregateBadges,
   DOMAIN_LABEL_IDS,
   getSeverityRank,
-  parseGardenDetailTab,
   parseGardenRange,
   RANGE_TO_MS,
   summarizeReviewQueue,
@@ -313,7 +263,6 @@ export type {
 export {
   ADMIN_GARDEN_ID_PARAM,
   ADMIN_GARDEN_LEGACY_SHARE_PARAM,
-  ADMIN_GARDEN_SHARE_PARAM,
   ADMIN_WORKSPACE_ROOTS,
   adminRoutes,
   buildAdminHref,
@@ -323,14 +272,9 @@ export {
 // SCHEDULER (Native Scheduler API for cooperative multitasking)
 export type { TaskPriority } from "./scheduler";
 export {
-  debounceWithScheduler,
-  isSchedulerSupported,
-  processBatched,
-  runWhenIdle,
   scheduleTask,
   yieldToMain,
 } from "./scheduler";
-export { clearFormDraft, loadFormDraft, saveFormDraft } from "./storage/form";
 export type {
   PersistentStorageReason,
   RefetchableStorageCleanupResult,
@@ -341,24 +285,15 @@ export {
   cleanupRefetchableStorage,
   DEFAULT_CRITICAL_THRESHOLD,
   DEFAULT_LOW_THRESHOLD,
-  formatBytes,
   getStorageQuota,
-  hasEnoughStorage,
   isStorageQuotaSupported,
   isQuotaExceededError,
   requestPersistentStorageOnce,
   retryOnceAfterQuotaCleanup,
-  trackStorageErrorWithQuota,
   trackStorageQuota,
 } from "./storage/quota";
 export type { ClassValue } from "./styles/cn";
 export { cn } from "./styles/cn";
-export type {
-  PolymorphicComponent,
-  PolymorphicComponentProps,
-  PolymorphicComponentPropsWithRef,
-  PolymorphicRef,
-} from "./styles/polymorphic";
 export type { Resolved, Theme } from "./styles/theme";
 export {
   getResolvedTheme,
@@ -370,29 +305,21 @@ export {
 // TIME (Temporal API with Date fallback)
 export type { TimeFilter } from "./time";
 export {
-  addDuration,
-  compareTimestamps,
   // Core utilities (backward compatible)
   filterByTimeRange,
   formatDate,
   formatDateTime,
-  formatDuration,
-  fromDateInputValue,
   fromDateTimeLocalValue,
-  getCurrentTimezone,
-  getDurationMs,
-  getStartOfDayUTC,
   getTimeCutoff,
   isTemporalSupported,
   normalizeTimestamp,
   sortByCreatedAt,
-  toDateInputValue,
   toDateTimeLocalValue,
   toSafeDate,
   toSafeInstant,
 } from "./time";
 export { fromCalendarDateKey, toCalendarDateKey } from "./calendar-date";
-export { formatRelativeTime, getRelativeTimeParts } from "./relativeTime";
+export { getRelativeTimeParts } from "./relativeTime";
 export {
   deduplicateById,
   extractClientWorkId,

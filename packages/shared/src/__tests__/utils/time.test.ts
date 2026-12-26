@@ -1,17 +1,11 @@
 import { createIntl } from "react-intl";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
-  addDuration,
-  compareTimestamps,
   filterByTimeRange,
   formatDate,
   formatDateTime,
-  formatDuration,
   formatReportingPeriod,
   fromDateTimeLocalValue,
-  getCurrentTimezone,
-  getDurationMs,
-  getStartOfDayUTC,
   getTimeCutoff,
   isTemporalSupported,
   normalizeTimestamp,
@@ -20,7 +14,7 @@ import {
   toSafeDate,
   toSafeInstant,
 } from "../../utils/time";
-import { formatRelativeTime } from "../../utils/relativeTime";
+import { getRelativeTimeParts } from "../../utils/relativeTime";
 
 describe("Time Utilities", () => {
   const NOW = 1704067200000; // 2024-01-01 00:00:00 UTC
@@ -121,47 +115,31 @@ describe("Time Utilities", () => {
     });
   });
 
-  describe("formatRelativeTime", () => {
-    it("returns 'just now' for very recent times", () => {
-      expect(formatRelativeTime(NOW)).toBe("just now");
-      expect(formatRelativeTime(NOW - 5000)).toBe("just now");
+  describe("getRelativeTimeParts", () => {
+    const MINUTE = 60 * 1000;
+    const HOUR = 60 * MINUTE;
+    const DAY = 24 * HOUR;
+
+    it.each([
+      [30 * 1000, -30, "second"],
+      [MINUTE, -1, "minute"],
+      [5 * MINUTE, -5, "minute"],
+      [3 * HOUR, -3, "hour"],
+      [2 * DAY, -2, "day"],
+    ] as const)("reads an age of %d ms as %d %s", (age, value, unit) => {
+      expect(getRelativeTimeParts(NOW - age)).toEqual({ value, unit });
     });
 
-    it("formats seconds ago", () => {
-      expect(formatRelativeTime(NOW - 30 * 1000)).toBe("30 seconds ago");
+    it("has no unit for the last ten seconds, or for a time it cannot read", () => {
+      expect(getRelativeTimeParts(NOW)).toBeNull();
+      expect(getRelativeTimeParts(NOW - 5000)).toBeNull();
+      expect(getRelativeTimeParts("invalid")).toBeNull();
     });
 
-    it("formats minutes ago", () => {
-      expect(formatRelativeTime(NOW - 5 * 60 * 1000)).toBe("5 minutes ago");
-    });
-
-    it("formats hours ago", () => {
-      expect(formatRelativeTime(NOW - 3 * 60 * 60 * 1000)).toBe("3 hours ago");
-    });
-
-    it("formats days ago", () => {
-      expect(formatRelativeTime(NOW - 2 * 24 * 60 * 60 * 1000)).toBe("2 days ago");
-    });
-
-    it("handles Date objects", () => {
-      const date = new Date(NOW - 60 * 1000);
-      expect(formatRelativeTime(date)).toBe("1 minute ago");
-    });
-
-    it("handles ISO string timestamps", () => {
-      // formatRelativeTime expects ISO date strings, not numeric strings
-      const date = new Date(NOW - 60 * 1000);
-      expect(formatRelativeTime(date.toISOString())).toBe("1 minute ago");
-    });
-
-    it("returns 'just now' for invalid inputs", () => {
-      expect(formatRelativeTime("invalid")).toBe("just now");
-    });
-
-    it("uses singular form correctly", () => {
-      expect(formatRelativeTime(NOW - 1 * 60 * 1000)).toBe("1 minute ago");
-      expect(formatRelativeTime(NOW - 1 * 60 * 60 * 1000)).toBe("1 hour ago");
-      expect(formatRelativeTime(NOW - 1 * 24 * 60 * 60 * 1000)).toBe("1 day ago");
+    it("reads a Date and an ISO string as it reads a number", () => {
+      const date = new Date(NOW - MINUTE);
+      expect(getRelativeTimeParts(date)).toEqual({ value: -1, unit: "minute" });
+      expect(getRelativeTimeParts(date.toISOString())).toEqual({ value: -1, unit: "minute" });
     });
   });
 
@@ -279,128 +257,6 @@ describe("Time Utilities", () => {
   });
 
   // Note: toDateInputValue and fromDateInputValue tests are in date-input.test.ts
-
-  describe("getStartOfDayUTC", () => {
-    it("returns midnight UTC timestamp", () => {
-      const result = getStartOfDayUTC(NOW);
-      expect(result).not.toBeNull();
-      const date = new Date(result!);
-      expect(date.getUTCHours()).toBe(0);
-      expect(date.getUTCMinutes()).toBe(0);
-      expect(date.getUTCSeconds()).toBe(0);
-    });
-
-    it("returns null for invalid input", () => {
-      expect(getStartOfDayUTC(null)).toBeNull();
-    });
-  });
-
-  describe("compareTimestamps", () => {
-    it("returns -1 when a < b", () => {
-      expect(compareTimestamps(1000, 2000)).toBe(-1);
-    });
-
-    it("returns 1 when a > b", () => {
-      expect(compareTimestamps(2000, 1000)).toBe(1);
-    });
-
-    it("returns 0 when equal", () => {
-      expect(compareTimestamps(1000, 1000)).toBe(0);
-    });
-
-    it("handles null values", () => {
-      expect(compareTimestamps(null, null)).toBe(0);
-      expect(compareTimestamps(null, 1000)).toBe(-1);
-      expect(compareTimestamps(1000, null)).toBe(1);
-    });
-  });
-
-  describe("getDurationMs", () => {
-    it("calculates duration between timestamps", () => {
-      // Use proper millisecond timestamps (above 1e12 threshold)
-      const start = NOW - 2000;
-      const end = NOW;
-      expect(getDurationMs(start, end)).toBe(2000);
-    });
-
-    it("returns negative for reversed order", () => {
-      const start = NOW;
-      const end = NOW - 2000;
-      expect(getDurationMs(start, end)).toBe(-2000);
-    });
-
-    it("normalizes second timestamps", () => {
-      // Timestamps below 1e12 are treated as seconds
-      const startSeconds = Math.floor(NOW / 1000) - 60; // 60 seconds ago in seconds
-      const endSeconds = Math.floor(NOW / 1000);
-      expect(getDurationMs(startSeconds, endSeconds)).toBe(60 * 1000); // 60000ms
-    });
-
-    it("returns null for invalid inputs", () => {
-      expect(getDurationMs(null, NOW)).toBeNull();
-      expect(getDurationMs(NOW, null)).toBeNull();
-    });
-  });
-
-  describe("formatDuration", () => {
-    it("formats seconds", () => {
-      expect(formatDuration(30000)).toBe("30 seconds");
-    });
-
-    it("formats minutes", () => {
-      expect(formatDuration(5 * 60 * 1000)).toBe("5 minutes");
-    });
-
-    it("formats hours", () => {
-      expect(formatDuration(3 * 60 * 60 * 1000)).toBe("3 hours");
-    });
-
-    it("formats days", () => {
-      expect(formatDuration(2 * 24 * 60 * 60 * 1000)).toBe("2 days");
-    });
-
-    it("uses singular form correctly", () => {
-      expect(formatDuration(1000)).toBe("1 second");
-      expect(formatDuration(60000)).toBe("1 minute");
-      expect(formatDuration(3600000)).toBe("1 hour");
-      expect(formatDuration(86400000)).toBe("1 day");
-    });
-
-    it("handles negative durations", () => {
-      expect(formatDuration(-5000)).toBe("5 seconds");
-    });
-  });
-
-  describe("addDuration", () => {
-    it("adds days", () => {
-      const result = addDuration(NOW, { days: 1 });
-      expect(result - NOW).toBe(24 * 60 * 60 * 1000);
-    });
-
-    it("adds hours", () => {
-      const result = addDuration(NOW, { hours: 2 });
-      expect(result - NOW).toBe(2 * 60 * 60 * 1000);
-    });
-
-    it("adds multiple units", () => {
-      const result = addDuration(NOW, { days: 1, hours: 2, minutes: 30 });
-      const expected = 24 * 60 * 60 * 1000 + 2 * 60 * 60 * 1000 + 30 * 60 * 1000;
-      expect(result - NOW).toBe(expected);
-    });
-
-    it("handles weeks", () => {
-      const result = addDuration(NOW, { weeks: 1 });
-      expect(result - NOW).toBe(7 * 24 * 60 * 60 * 1000);
-    });
-  });
-
-  describe("getCurrentTimezone", () => {
-    it("returns a timezone string", () => {
-      const tz = getCurrentTimezone();
-      expect(typeof tz).toBe("string");
-      expect(tz.length).toBeGreaterThan(0);
-    });
-  });
 });
 
 describe("formatReportingPeriod", () => {

@@ -25,15 +25,6 @@ export function findActionByUID(actions: Action[], uid: number | null): Action |
   return actions.find((a) => parseActionUID(a.id) === uid) ?? null;
 }
 
-export function getActionTitle(
-  actions: Action[],
-  uid: number | null,
-  fallback = "Unknown Action"
-): string {
-  const action = findActionByUID(actions, uid);
-  return action?.title ?? fallback;
-}
-
 export function buildActionId(chainId: number, actionUID: number): string {
   return `${chainId}-${actionUID}`;
 }

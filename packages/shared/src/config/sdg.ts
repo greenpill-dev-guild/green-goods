@@ -30,9 +30,6 @@ export const SDG_TARGETS: readonly SDGTarget[] = [
   { id: 17, label: "Partnerships for the Goals" },
 ] as const;
 
-/** Valid SDG goal IDs (1-17) */
-export type SDGGoalId = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16 | 17;
-
 /** Look up an SDG target by its ID */
 export function getSDGLabel(id: number): string | undefined {
   return SDG_TARGETS.find((t) => t.id === id)?.label;

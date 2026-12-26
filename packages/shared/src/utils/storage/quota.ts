@@ -11,7 +11,6 @@
  * @module utils/storage/quota
  */
 
-import { trackStorageError } from "../../modules/app/error-tracking";
 import { logger } from "../../modules/app/logger";
 import { track } from "../../modules/app/posthog";
 import {
@@ -255,56 +254,6 @@ export async function getStorageQuota(
 }
 
 /**
- * Check if there's enough storage space for a given size.
- *
- * @param requiredBytes - The amount of storage needed in bytes
- * @param safetyMargin - Additional safety margin (default: 10% of quota)
- * @returns True if enough space is available
- *
- * @example
- * ```typescript
- * const fileSize = 5 * 1024 * 1024; // 5MB
- * if (await hasEnoughStorage(fileSize)) {
- *   await saveFile(file);
- * } else {
- *   showStorageWarning();
- * }
- * ```
- */
-export async function hasEnoughStorage(
-  requiredBytes: number,
-  safetyMargin: number = 0.1
-): Promise<boolean> {
-  const quota = await getStorageQuota();
-
-  // If we can't determine quota, assume we have enough
-  if (quota.quota === 0) return true;
-
-  const availableBytes = quota.quota - quota.used;
-  const safetyBuffer = quota.quota * safetyMargin;
-
-  return availableBytes - safetyBuffer >= requiredBytes;
-}
-
-/**
- * Format bytes into a human-readable string.
- *
- * @param bytes - Size in bytes
- * @returns Formatted string (e.g., "1.5 MB", "500 KB")
- */
-export function formatBytes(bytes: number): string {
-  // Guard against non-positive or non-finite values
-  if (!Number.isFinite(bytes) || bytes <= 0) return "0 B";
-
-  const units = ["B", "KB", "MB", "GB"];
-  const k = 1024;
-  const i = Math.min(Math.floor(Math.log(bytes) / Math.log(k)), units.length - 1);
-  const value = bytes / Math.pow(k, i);
-
-  return `${value.toFixed(i > 0 ? 1 : 0)} ${units[i]}`;
-}
-
-/**
  * Track storage quota status for analytics.
  * Call this on app start or periodically to monitor storage usage trends.
  *
@@ -347,36 +296,4 @@ export async function trackStorageQuota(source: string = "unknown"): Promise<voi
   } catch (error) {
     logger.debug("[StorageQuota] Failed to track quota", { error });
   }
-}
-
-/**
- * Track a storage-related error with quota context.
- * Use this when a storage operation fails to include quota information
- * in the error report.
- *
- * @param error - The error that occurred
- * @param context - Additional context about the error
- */
-export async function trackStorageErrorWithQuota(
-  error: unknown,
-  context: {
-    source: string;
-    userAction: string;
-    metadata?: Record<string, unknown>;
-  }
-): Promise<void> {
-  const quota = await getStorageQuota();
-
-  trackStorageError(error, {
-    source: context.source,
-    userAction: context.userAction,
-    metadata: {
-      ...context.metadata,
-      storage_used_bytes: quota.used,
-      storage_quota_bytes: quota.quota,
-      storage_percent_used: Math.round(quota.percentUsed * 10) / 10,
-      storage_is_low: quota.isLow,
-      storage_is_critical: quota.isCritical,
-    },
-  });
 }

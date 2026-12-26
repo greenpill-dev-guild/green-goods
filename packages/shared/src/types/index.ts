@@ -30,8 +30,7 @@
  *   temporal.d.ts - Temporal API declarations
  */
 
-export type { AuthMode, BaseAuthContext, SmartAccountClientResolver } from "./auth";
-export type { ChainId, DeploymentConfig } from "./blockchain";
+export type { AuthMode, SmartAccountClientResolver } from "./auth";
 export {
   KARMA_REQUIRED_SYNC_VERSION,
   type KarmaIntegrationProjection,
@@ -41,7 +40,6 @@ export {
 } from "./karma";
 export type {
   CreateGardenParams,
-  DeploymentParams,
   MarketplaceContractAddresses,
   MarketplaceReadinessAvailable,
   MarketplaceReadinessField,
@@ -89,7 +87,6 @@ export type {
   GardenDetailTab,
   GardenRange,
   RoleDirectoryEntry,
-  TabAction,
   TabBadgeSeverity,
   TabBadgeState,
 } from "./garden-detail";
@@ -107,14 +104,12 @@ export type {
   ActionTranslationStatus,
   Address,
   AssessmentAttachment,
-  AssessmentDraft,
   AssessmentWorkflowParams,
   ENSRegistrationData,
   Garden,
   GardenAssessment,
   GardenCard,
   GardenerCard,
-  Link,
   SmartOutcome,
   Work,
   WorkApproval,
@@ -139,7 +134,6 @@ export {
 } from "./domain";
 export type {
   EASAttestationRaw,
-  EASAttestationsResponse,
   EASDecodedField,
   EASGardenAssessment,
   EASWork,
@@ -175,11 +169,9 @@ export type {
   HypercertAllowlistClaim,
   HypercertAttestation,
   HypercertDraft,
-  HypercertListing,
   HypercertMetadata,
   HypercertRecord,
   HypercertStatus,
-  ListingStatus,
   MetricValue,
   OutcomeMetrics,
   PredefinedMetric,
@@ -187,24 +179,14 @@ export type {
   RegisteredOrderView,
   ScopeDefinition,
   TimeframeDefinition,
-  WorkApprovalNode,
 } from "./hypercerts";
 export { ACTION_DOMAINS, LISTING_DEFAULTS } from "./hypercerts";
 export type {
-  IndexerAction,
-  IndexerActionsResponse,
   IndexerCommitmentPayoutPlan,
   IndexerCommitmentPayoutPlansResponse,
   IndexerCommitmentPayoutPlanStatus,
   IndexerCommitmentSettlementFlow,
-  IndexerDisbursement,
   IndexerDisbursementKind,
-  IndexerDisbursementsResponse,
-  IndexerDisbursementState,
-  IndexerGarden,
-  IndexerGardener,
-  IndexerGardenersResponse,
-  IndexerGardensResponse,
 } from "./indexer-responses";
 export type {
   ApprovalJobPayload,

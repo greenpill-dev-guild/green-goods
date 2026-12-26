@@ -1,10 +1,8 @@
 import type { Meta, StoryObj } from "@storybook/react";
-import { RiArrowRightLine, RiSearchLine } from "@remixicon/react";
 import type { ReactNode } from "react";
 import { FormInput } from "../Form/FormInput";
 import { FormTextarea } from "../Form/FormTextarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../Form/Select";
-import { iconButtonIconVariants, iconButtonVariants } from "./foundation";
 
 const meta = {
   title: "Shared/Tokens/Foundation",
@@ -58,31 +56,8 @@ export const ControlsAndChrome: Story = {
         </div>
       </Panel>
 
-      <Panel
-        title="Icon Buttons And Cards"
-        description="Shared icon-button and card shell contract."
-      >
+      <Panel title="Cards" description="Shared card shell contract.">
         <div className="flex flex-col gap-5">
-          <div className="flex items-center gap-3">
-            <button
-              type="button"
-              className={iconButtonVariants({ size: "sm" })}
-              aria-label="Search"
-            >
-              <RiSearchLine className={iconButtonIconVariants({ size: "sm" })} />
-            </button>
-            <button
-              type="button"
-              className={iconButtonVariants({ size: "md" })}
-              aria-label="Search"
-            >
-              <RiSearchLine className={iconButtonIconVariants({ size: "md" })} />
-            </button>
-            <button type="button" className={iconButtonVariants({ size: "lg" })} aria-label="Next">
-              <RiArrowRightLine className={iconButtonIconVariants({ size: "lg" })} />
-            </button>
-          </div>
-
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="gg-card p-2">Compact card spacing</div>
             <button type="button" className="gg-card p-4 text-left">

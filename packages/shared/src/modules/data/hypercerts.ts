@@ -8,10 +8,7 @@ export {
   getHypercertById,
 } from "./hypercerts-fetch";
 
-export {
-  getWorkActionDomains,
-  checkAttestationsBundled,
-} from "./hypercerts-attestations";
+export { getWorkActionDomains } from "./hypercerts-attestations";
 
 export {
   extractWorkMetadata,
@@ -24,14 +21,3 @@ export {
   applyAttestationFilters,
   filterAttestationsByAssessment,
 } from "./hypercerts-filters";
-
-export {
-  createHypercertRepository,
-  type HypercertDocuments,
-  type HypercertEas,
-  type HypercertIndexer,
-  type HypercertRepository,
-  hypercertRepository,
-  type HypercertRepositoryDependencies,
-  type HypercertSdk,
-} from "./hypercerts-repository";

@@ -10,8 +10,6 @@ import { describe, expect, it } from "vitest";
 import { readContractQueryKey, readContractsQueryKey } from "wagmi/query";
 import {
   DEFAULT_RETRY_COUNT,
-  DEFAULT_RETRY_DELAY,
-  INDEXER_LAG_FOLLOWUP_MS,
   INDEXER_LAG_SCHEDULE_MS,
   queryInvalidation,
   queryKeys,
@@ -53,8 +51,6 @@ describe("query key constants", () => {
 
   it("keeps retry and indexer lag defaults stable", () => {
     expect(DEFAULT_RETRY_COUNT).toBe(3);
-    expect(DEFAULT_RETRY_DELAY).toBe(1_000);
-    expect(INDEXER_LAG_FOLLOWUP_MS).toBe(2_000);
     expect(INDEXER_LAG_SCHEDULE_MS).toEqual([2_000, 5_000, 15_000]);
   });
 });

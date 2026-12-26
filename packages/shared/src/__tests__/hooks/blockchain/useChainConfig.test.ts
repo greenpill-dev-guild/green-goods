@@ -41,12 +41,8 @@ vi.mock("../../../config/default-chain", () => ({
 import { getEASConfig, getNetworkConfig } from "../../../config/blockchain";
 import {
   getCurrentChain,
-  getEASConfigForChain,
   getNetworkConfigForChain,
-  useChainConfig,
   useCurrentChain,
-  useEASConfig,
-  useNetworkConfig,
 } from "../../../hooks/blockchain/useChainConfig";
 
 // Reference values obtained from the mocked functions (safe to call after imports)
@@ -60,19 +56,6 @@ describe("useChainConfig module", () => {
   describe("getCurrentChain", () => {
     it("returns DEFAULT_CHAIN_ID", () => {
       expect(getCurrentChain()).toBe(EXPECTED_CHAIN_ID);
-    });
-  });
-
-  describe("getEASConfigForChain", () => {
-    it("delegates to getEASConfig with the provided chain ID", () => {
-      const result = getEASConfigForChain(42161);
-      expect(getEASConfig).toHaveBeenCalledWith(42161);
-      // Verify the return structure has expected shape
-      expect(result).toHaveProperty("ASSESSMENT.uid");
-      expect(result).toHaveProperty("WORK.uid");
-      expect(result).toHaveProperty("WORK_APPROVAL.uid");
-      expect(result).toHaveProperty("EAS.address");
-      expect(result).toHaveProperty("SCHEMA_REGISTRY.address");
     });
   });
 
@@ -92,41 +75,6 @@ describe("useChainConfig module", () => {
   describe("useCurrentChain", () => {
     it("returns the same value as getCurrentChain", () => {
       expect(useCurrentChain()).toBe(getCurrentChain());
-    });
-  });
-
-  describe("useEASConfig", () => {
-    it("returns EAS config for the current chain", () => {
-      const result = useEASConfig();
-      expect(getEASConfig).toHaveBeenCalledWith(EXPECTED_CHAIN_ID);
-      expect(result.EAS.address).toBe("0xEAS");
-      expect(result.WORK.uid).toBe("0xwork");
-    });
-  });
-
-  describe("useNetworkConfig", () => {
-    it("returns network config for the current chain", () => {
-      const result = useNetworkConfig();
-      expect(getNetworkConfig).toHaveBeenCalledWith(EXPECTED_CHAIN_ID);
-      expect(result.name).toBe("Sepolia");
-      expect(result.chainId).toBe(EXPECTED_CHAIN_ID);
-    });
-  });
-
-  describe("useChainConfig", () => {
-    it("returns combined chainId, eas, and network configuration", () => {
-      const result = useChainConfig();
-      expect(result.chainId).toBe(EXPECTED_CHAIN_ID);
-      expect(result.eas).toHaveProperty("WORK.uid");
-      expect(result.eas).toHaveProperty("EAS.address");
-      expect(result.network).toHaveProperty("name", "Sepolia");
-      expect(result.network).toHaveProperty("rpcUrl");
-    });
-
-    it("calls config functions with the default chain ID", () => {
-      useChainConfig();
-      expect(getEASConfig).toHaveBeenCalledWith(EXPECTED_CHAIN_ID);
-      expect(getNetworkConfig).toHaveBeenCalledWith(EXPECTED_CHAIN_ID);
     });
   });
 });

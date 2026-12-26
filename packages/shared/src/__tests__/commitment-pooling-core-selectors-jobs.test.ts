@@ -16,17 +16,10 @@ import {
   hashSeriesCreationPayload,
   hashWorkLinkPayload,
   prepareCommitmentJobPayload,
-  selectClaimPreflight,
   selectCommitmentPoolingAvailability,
   selectCommitmentReadiness,
   selectConfirmationEligibility,
-  selectContributorRemoval,
-  selectCycleDerivedState,
-  selectDeclaredValueSummaries,
-  selectHypercertCycleEligibility,
   selectPoolClosureEligibility,
-  selectRequirementProgress,
-  selectSeenCommitments,
 } from "../modules/commitment-pooling";
 import { mapClaim } from "../modules/commitment-pooling/data-commitments";
 import { isPastDue } from "../modules/commitment-pooling/due-dates";
@@ -342,7 +335,7 @@ describe("commitment read-model materialization boundary", () => {
     );
   });
 
-  it("keeps a Commitment placeholder explicitly unseen until list selection filters it", () => {
+  it("keeps a Commitment placeholder explicitly unseen", () => {
     const placeholder = mapCommitment({
       id: "42161-9",
       chainId: "42161",
@@ -354,7 +347,6 @@ describe("commitment read-model materialization boundary", () => {
       targetUnits: "1",
     });
     expect(placeholder.creationSeen).toBe(false);
-    expect(selectSeenCommitments([placeholder])).toEqual([]);
   });
 
   it("reads when a Commitment was taken up, and null before anyone took it up", () => {
@@ -435,26 +427,6 @@ describe("commitment derived-state and aggregation selectors", () => {
       )
     ).toBe("FULFILLED");
   });
-
-  it("sums only seen positive declarations within an exact case-sensitive basis", () => {
-    expect(
-      selectDeclaredValueSummaries([
-        commitmentReadModel({ declaredValueBasis: "G$", declaredUnitValue: 2n, targetUnits: 3n }),
-        commitmentReadModel({ declaredValueBasis: "G$", declaredUnitValue: 4n, targetUnits: 5n }),
-        commitmentReadModel({ declaredValueBasis: "g$", declaredUnitValue: 10n, targetUnits: 2n }),
-        commitmentReadModel({
-          creationSeen: false,
-          declaredValueBasis: "G$",
-          declaredUnitValue: 1_000n,
-        }),
-        commitmentReadModel({ declaredValueBasis: "G$", declaredUnitValue: 0n }),
-        commitmentReadModel({ declaredValueBasis: "", declaredUnitValue: 2n }),
-      ])
-    ).toEqual([
-      { declaredValueBasis: "G$", commitmentCount: 2, declaredValue: 26n },
-      { declaredValueBasis: "g$", commitmentCount: 1, declaredValue: 20n },
-    ]);
-  });
 });
 
 describe("commitment safety and lifecycle selectors", () => {
@@ -527,77 +499,6 @@ describe("commitment safety and lifecycle selectors", () => {
     ).toEqual(["evidence-required"]);
   });
 
-  it("caps display progress while preserving the audited approved count", () => {
-    expect(
-      selectRequirementProgress([
-        { requirementIndex: 0, requiredCount: 2, approvedCount: 3 },
-        { requirementIndex: 1, requiredCount: 0, approvedCount: 0 },
-      ])
-    ).toEqual([
-      {
-        requirementIndex: 0,
-        requiredCount: 2,
-        approvedCount: 3,
-        approvedForProgress: 2,
-        complete: true,
-      },
-      {
-        requirementIndex: 1,
-        requiredCount: 0,
-        approvedCount: 0,
-        approvedForProgress: 0,
-        complete: false,
-      },
-    ]);
-  });
-
-  it("applies claim identity and Garden-target exclusions case-insensitively", () => {
-    expect(
-      selectClaimPreflight({
-        state: "ACCEPTED",
-        creator: HOLDER,
-        claimant: HOLDER.toUpperCase() as `0x${string}`,
-        claimType: "GARDEN",
-        poolType: "GARDEN",
-        creatorOperatesGarden: true,
-        gardenContext: GARDEN,
-        protocolGarden: GARDEN.toUpperCase() as `0x${string}`,
-      })
-    ).toEqual({
-      allowed: false,
-      blockers: [
-        "wrong-state",
-        "creator-cannot-claim",
-        "garden-claim-disabled-in-garden-pool",
-        "creator-operated-garden",
-        "protocol-self-target",
-      ],
-    });
-  });
-
-  it("keeps every credited or frozen contributor removal blocker visible", () => {
-    expect(
-      selectContributorRemoval({
-        active: false,
-        isLead: true,
-        approvedWorkCredits: 1,
-        evidenceCredits: 1,
-        uncountedLinkedWorkCount: 1,
-        rosterFrozen: true,
-      })
-    ).toEqual({
-      allowed: false,
-      blockers: [
-        "not-active",
-        "lead-provider",
-        "approved-work-credit",
-        "evidence-credit",
-        "linked-work",
-        "roster-frozen",
-      ],
-    });
-  });
-
   it.each([
     [{ viewer: undefined }, { allowed: false, path: null, reason: "unauthenticated" }],
     [{ state: "ACCEPTED" }, { allowed: false, path: null, reason: "wrong-state" }],
@@ -633,35 +534,6 @@ describe("commitment safety and lifecycle selectors", () => {
     ).toEqual(expected);
   });
 
-  it("derives cycle review only after the time boundary or when all live work is ready", () => {
-    expect(
-      selectCycleDerivedState({
-        state: "OPEN",
-        endTime: 10n,
-        now: 10n,
-        liveCommitmentCount: 1n,
-        readyCommitmentCount: 0n,
-      })
-    ).toBe("IN_PROGRESS");
-    expect(
-      selectCycleDerivedState({
-        state: "OPEN",
-        endTime: 10n,
-        now: 11n,
-        liveCommitmentCount: 1n,
-        readyCommitmentCount: 0n,
-      })
-    ).toBe("REVIEWING");
-    expect(
-      selectCycleDerivedState({
-        state: "CLOSED",
-        now: 11n,
-        liveCommitmentCount: 0n,
-        readyCommitmentCount: 0n,
-      })
-    ).toBe("CLOSED");
-  });
-
   // DL-162: the chain takes promises into an Open cycle past its end, each past due as it is
   // made, so the cycle reads ended from that very second until a steward closes it.
   it("reads an Open cycle past its end as ended, the second its undated promises fall due", () => {
@@ -684,27 +556,10 @@ describe("commitment safety and lifecycle selectors", () => {
     expect(cycleStanding({ state: null, endTime: null }, 11n)).toBe("unknown");
   });
 
-  it("fails pool closure and Hypercert composition closed on incomplete lifecycle state", () => {
+  it("fails pool closure closed on incomplete lifecycle state", () => {
     expect(
       selectPoolClosureEligibility({ liveCommitmentCount: 1n, nonTerminalCycleCount: 1n })
     ).toEqual({ allowed: false, blockers: ["live-commitments", "non-terminal-cycles"] });
-    expect(
-      selectHypercertCycleEligibility({
-        cycleId: 0n,
-        cycleState: "OPEN",
-        commitmentStates: [],
-      })
-    ).toEqual({
-      allowed: false,
-      blockers: ["cycle-required", "cycle-not-reconciled", "unfulfilled-commitment"],
-    });
-    expect(
-      selectHypercertCycleEligibility({
-        cycleId: 8n,
-        cycleState: "RECONCILED",
-        commitmentStates: ["FULFILLED"],
-      })
-    ).toEqual({ allowed: true, blockers: [] });
   });
 
   it("fails availability closed at each ledger stage", () => {

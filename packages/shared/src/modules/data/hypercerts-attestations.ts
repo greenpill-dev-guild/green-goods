@@ -6,7 +6,6 @@ import { getWorkApprovalsByUIDs, getWorksByUIDs } from "./eas";
 import { getActionDomains } from "./greengoods";
 import { domainToActionDomain } from "./hypercerts-filters";
 import { extractWorkMetadata } from "./hypercerts-metadata";
-import { getGardenHypercerts } from "./hypercerts-fetch";
 
 /**
  * The domain of each work's action, keyed by action UID. A work attestation names its action but
@@ -102,47 +101,4 @@ export async function getAttestationsByUIDs(uids: string[]): Promise<HypercertAt
     });
     return [];
   }
-}
-
-export interface BundledAttestationInfo {
-  uid: string;
-  hypercertId: string;
-  hypercertTitle?: string | null;
-}
-
-/**
- * Checks if any of the given attestation UIDs are already bundled in a hypercert.
- *
- * This uses the Hypercert entity's attestationUIDs list (indexer data) and
- * requires a gardenId to scope the query efficiently.
- */
-export async function checkAttestationsBundled(
-  uids: string[],
-  gardenId: string,
-  chainId: number,
-  limit = 200
-): Promise<BundledAttestationInfo[]> {
-  if (!uids.length || !gardenId) return [];
-
-  const hypercerts = await getGardenHypercerts(gardenId, chainId, undefined, limit);
-  if (!hypercerts.length) return [];
-
-  const uidSet = new Set(uids);
-  const bundledByUid = new Map<string, BundledAttestationInfo>();
-
-  for (const hypercert of hypercerts) {
-    const attestationUIDs = hypercert.attestationUIDs ?? [];
-    if (!attestationUIDs.length) continue;
-
-    for (const uid of attestationUIDs) {
-      if (!uidSet.has(uid) || bundledByUid.has(uid)) continue;
-      bundledByUid.set(uid, {
-        uid,
-        hypercertId: hypercert.id,
-        hypercertTitle: hypercert.title ?? null,
-      });
-    }
-  }
-
-  return Array.from(bundledByUid.values());
 }

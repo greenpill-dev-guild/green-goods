@@ -1,9 +1,6 @@
 // Hooks — EXPLICIT EXPORTS for tree-shaking ==================================
-// QUERY KEYS
-export type { QueryKey, QueueQueryKey, WorksQueryKey } from "../config/query-keys";
 export {
   DEFAULT_RETRY_COUNT,
-  DEFAULT_RETRY_DELAY,
   creditInvalidationKeys,
   INDEXER_LAG_SCHEDULE_MS,
   queryInvalidation,
@@ -13,7 +10,6 @@ export {
   STALE_TIME_RARE,
   STALE_TIME_SLOW,
 } from "../config/query-keys";
-export { scheduleProgressiveInvalidation } from "../config/query-keys/schedule";
 export type { CreateActionFormData } from "./action/useActionForm";
 export { createActionSchema } from "./action/useActionForm";
 export type { ActionOperationResult } from "./action/useActionOperations";
@@ -35,8 +31,6 @@ export { useArrivalState } from "./app/useArrivalState";
 export { useBrowserNavigation } from "./app/useBrowserNavigation";
 export type { CarouselContextProps, CarouselProps } from "./app/useCarousel";
 export { CarouselContext, useCarousel } from "./app/useCarousel";
-export type { DebugModeState } from "./app/useDebugMode";
-export { useDebugMode } from "./app/useDebugMode";
 export type {
   InstallAction,
   InstallGuidance,
@@ -51,7 +45,6 @@ export type {
 } from "./app/useLoadingWithMinDuration";
 export { useLoadingWithMinDuration } from "./app/useLoadingWithMinDuration";
 export { useLocalizedRelativeTime } from "./app/useLocalizedRelativeTime";
-export { useMerged } from "./app/useMerged";
 export { type NavigateToTopOptions, useNavigateToTop } from "./app/useNavigateToTop";
 export { useOffline } from "./app/useOffline";
 export { usePublicInstallHandler } from "./app/usePublicInstallHandler";
@@ -75,7 +68,6 @@ export { useAssessmentDraft } from "./assessment/useAssessmentDraft";
 export type {
   AssessmentStepId,
   CreateAssessmentFormData,
-  UseCreateAssessmentFormReturn,
 } from "./assessment/useCreateAssessmentForm";
 export {
   assessmentStepFields,
@@ -101,13 +93,9 @@ export { useActions, useGardeners, useGardens } from "./blockchain/useBaseLists"
 export {
   // Pure functions (preferred for non-React contexts)
   getCurrentChain,
-  getEASConfigForChain,
   getNetworkConfigForChain,
   // Hook wrappers (for React component consistency)
-  useChainConfig,
   useCurrentChain,
-  useEASConfig,
-  useNetworkConfig,
 } from "./blockchain/useChainConfig";
 export type {
   DeploymentAllowlistResult,
@@ -138,12 +126,6 @@ export type {
 export { useSendableTokens } from "./blockchain/useSendableTokens";
 export type { SendTokenParams } from "./blockchain/useSendToken";
 export { useSendToken } from "./blockchain/useSendToken";
-// Suspense-enabled hooks: render them inside a React `Suspense` boundary
-export {
-  useSuspenseActions,
-  useSuspenseGardeners,
-  useSuspenseGardens,
-} from "./blockchain/useSuspenseBaseLists";
 export { useTransactionSender } from "./blockchain/useTransactionSender";
 export { useAllocateHypercertSupport } from "./conviction/useAllocateHypercertSupport";
 export { useConvictionProposalsForPool } from "./conviction/useConvictionProposalsForPool";
@@ -204,7 +186,6 @@ export { checkMembership, useAutoJoinRootGarden } from "./garden/useAutoJoinRoot
 export type {
   CreateGardenFormData,
   GardenStepId,
-  UseCreateGardenFormReturn,
 } from "./garden/useCreateGardenForm";
 export {
   createDefaultGardenForm,
@@ -316,11 +297,6 @@ export {
   buildPublicEndowmentPortfolio,
   usePublicEndowmentPositions,
 } from "./public/usePublicEndowmentPositions";
-export type {
-  PublicFieldNotesPage,
-  UsePublicFieldNotesOptions,
-} from "./public/usePublicFieldNotes";
-export { usePublicFieldNotes } from "./public/usePublicFieldNotes";
 // PUBLIC READ-SIDE (Living Archive journal)
 export type {
   PublicFieldNote,
@@ -356,8 +332,6 @@ export type { UseGardenRolesResult } from "./roles/useGardenRoles";
 export { useGardenRoles } from "./roles/useGardenRoles";
 export type { UseHasRoleResult } from "./roles/useHasRole";
 export { useHasRole } from "./roles/useHasRole";
-export type { RolePermissions } from "./roles/useRolePermissions";
-export { useRolePermissions } from "./roles/useRolePermissions";
 export { useActionTranslation } from "./translation/useActionTranslation";
 export { useGardenTranslation } from "./translation/useGardenTranslation";
 export { useTranslation } from "./translation/useTranslation";
@@ -371,7 +345,6 @@ export type {
 export { useFormWizardStepValidation } from "./ui/useFormWizardStepValidation";
 // UI (General-purpose UI utilities)
 export { useInViewReveal } from "./ui/useInViewReveal";
-export { useIsDarkMode } from "./ui/useIsDarkMode";
 export { useMediaQuery } from "./ui/useMediaQuery";
 export { useContainerQuery } from "./useContainerQuery";
 export { useSheetWidth } from "./useSheetWidth";

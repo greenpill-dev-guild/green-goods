@@ -293,7 +293,6 @@ export const commitmentComposerSchema = z
   });
 
 export type CommitmentComposerValues = z.infer<typeof commitmentComposerSchema>;
-export type CommitmentComposerRequirement = z.infer<typeof requirementSchema>;
 
 export const COMMITMENT_COMPOSER_DEFAULTS: CommitmentComposerValues = {
   direction: "OFFER",

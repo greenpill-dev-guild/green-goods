@@ -6,7 +6,6 @@ import {
   toCalendarDateKey,
   utcDayToPickerValue,
 } from "../../utils/calendar-date";
-import { fromDateInputValue, toDateInputValue } from "../../utils/time";
 
 /**
  * These helpers exist because mixing a UTC-basis parser with a local-basis
@@ -36,8 +35,6 @@ describe("calendar date key helpers", () => {
     it("treats a cleared field (0 or negative) as empty, not the epoch", () => {
       expect(toCalendarDateKey(0)).toBe("");
       expect(toCalendarDateKey(-1)).toBe("");
-      // Contrast with the UTC/date-input pair, which reads 0 as the epoch.
-      expect(toDateInputValue(0)).toBe("1970-01-01");
     });
 
     it("returns empty string for null, undefined, and invalid dates", () => {
@@ -189,10 +186,10 @@ describe("calendar date key helpers", () => {
       expect(result.status, result.stderr).toBe(0);
     });
 
-    it("stays distinct from the UTC pair away from UTC, and agrees on UTC", () => {
+    it("reads a day in local time: apart from UTC by the local offset, and equal to it on UTC", () => {
       const key = "2026-07-27";
       const localSeconds = fromCalendarDateKey(key) as number;
-      const utcSeconds = fromDateInputValue(key);
+      const utcSeconds = Date.UTC(2026, 6, 27) / 1000;
       const offsetMinutes = new Date(2026, 6, 27).getTimezoneOffset();
 
       // The two bases differ by exactly the local UTC offset — zero on UTC
@@ -204,7 +201,7 @@ describe("calendar date key helpers", () => {
     it("shows why the bases must not be crossed", () => {
       const key = "2026-07-27";
       // Crossing them — UTC parse rendered with local parts — is the shipped bug.
-      const crossed = toCalendarDateKey(fromDateInputValue(key));
+      const crossed = toCalendarDateKey(Date.UTC(2026, 6, 27) / 1000);
       const offsetMinutes = new Date(2026, 6, 27).getTimezoneOffset();
       if (offsetMinutes > 0) {
         // Behind UTC (e.g. America/Los_Angeles): lands on the previous day.

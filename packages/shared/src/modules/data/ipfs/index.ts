@@ -20,7 +20,6 @@ export { createGatewayChain, type IpfsGateway, type IpfsReadOptions } from "./ga
 
 // Resolution, parsing, fetching
 export {
-  canonicalizeIPFSIdentifier,
   getFileByHash,
   getIPFSFallbackGateways,
   getJsonByHash,

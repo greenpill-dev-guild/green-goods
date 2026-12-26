@@ -738,14 +738,6 @@ export function isAlreadyGardenerError(error: unknown): boolean {
 }
 
 /**
- * Check if an error is an expired wallet/account-abstraction request.
- */
-export function isWalletRequestExpiredError(error: unknown): boolean {
-  const parsed = parseContractError(error);
-  return parsed.name === "WalletRequestExpired";
-}
-
-/**
  * Format a parsed error for display in toast notifications
  *
  * @param parsed - Parsed contract error

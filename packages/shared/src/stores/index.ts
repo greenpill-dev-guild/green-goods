@@ -1,7 +1,5 @@
 // Stores — EXPLICIT EXPORTS for tree-shaking
 
-export { useStaleGardenGuard } from "../hooks/admin-ui/useStaleGardenGuard";
-
 export type { AdminState, Garden, TransactionInfo, TransactionStatus } from "./useAdminStore";
 export {
   ADMIN_GARDEN_PREFERENCES_STORAGE_KEY,

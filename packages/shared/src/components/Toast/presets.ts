@@ -15,10 +15,10 @@ export { createQueueToasts } from "./presets/queue";
 export type { FormatMessageFn } from "./presets/types";
 export { toastMessageIds, toastMessageIdsUpdate } from "./presets/types";
 export { createUpdateToasts } from "./presets/update";
-export { createValidationToasts, validationToasts } from "./presets/validation";
+export { validationToasts } from "./presets/validation";
 export {
   createWalletProgressToasts,
   showWalletProgress,
   walletProgressToasts,
 } from "./presets/wallet";
-export { createWorkToasts, workToasts } from "./presets/work";
+export { workToasts } from "./presets/work";
