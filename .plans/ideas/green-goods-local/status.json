@@ -10,7 +10,7 @@
     "overall_status": "idea",
     "priority": "p2",
     "created_at": "2026-10-11T10:02:56.686Z",
-    "updated_at": "2026-12-26T06:23:34Z"
+    "updated_at": "2026-12-26T08:52:03Z"
   },
   "links": {
     "brief": "brief.md",
@@ -738,6 +738,46 @@
       "status": "status_reconciled",
       "branch": null,
       "note": "Corrected 17 text points from two reviews of this plan, and six more found by a second search. The text of gates E16, E21, E29, E30, E32, E36 and E45 changed, and D95's row now cites D79 and says when a commitment counts. No ruling changed. No work lane, tracker or gate status changed."
+    },
+    {
+      "timestamp": "2026-12-26T07:11:12Z",
+      "actor": "claude",
+      "lane": "system",
+      "status": "status_reconciled",
+      "branch": null,
+      "note": "Corrected 12 text points from reviews of the last corrections. Gate E17 now says what each approval signs. A quoted person's own yes is now tested where a partner report first leaves the garden, in gates E17 and E35 as well as E21. The text of gates E16, E29, E30, E31, E36 and E45 changed, and D95's row says when a Request counts and names both ways a garden with one computer can meet the limit clash. No ruling changed. No work lane, tracker or gate status changed."
+    },
+    {
+      "timestamp": "2026-12-26T07:16:43Z",
+      "actor": "claude",
+      "lane": "system",
+      "status": "status_reconciled",
+      "branch": null,
+      "note": "Recorded the owner's rulings of 26 December as D96 to D99. The Vouchers book is switched on and each garden can turn Vouchers off. All testing runs in a QA environment on a computer, with an Android emulator in place of a phone. The pilot starts with the whole garden. Local gardens are offered on iPhones once the iPhone cases pass in a simulator. The text of gates E26, E29 and E45 changed. Nothing has been run in the emulator or the simulator. No work lane, tracker or gate status changed."
+    },
+    {
+      "timestamp": "2026-12-26T07:50:48Z",
+      "actor": "claude",
+      "lane": "system",
+      "status": "status_reconciled",
+      "branch": null,
+      "note": "Recorded D100: Vouchers a member holds are kept and paused when their garden turns Vouchers off, guidance for stewards reaches each of them as a notice in a release, and a member's own offer through the garden takes Vouchers, replacing the second sentence of D74. The text of gate E45 changed. Not tested. No work lane, tracker or gate status changed."
+    },
+    {
+      "timestamp": "2026-12-26T08:02:17Z",
+      "actor": "claude",
+      "lane": "system",
+      "status": "status_reconciled",
+      "branch": null,
+      "note": "Recorded D101: the QA environment lives on a QA computer, where automated QA already runs. The Android emulator and the iPhone simulator are to be installed there, offline cases come first, and test identities for the Public level follow. Nothing has been installed or run. No work lane, tracker or gate status changed."
+    },
+    {
+      "timestamp": "2026-12-26T08:52:03Z",
+      "actor": "claude",
+      "lane": "system",
+      "status": "status_reconciled",
+      "branch": null,
+      "note": "Corrected the text for D95 to D101. The rehearsals and the release list now carry what a computer cannot show, the iPhone cases are listed with a pass line, and slice 1 and the Local AI lane no longer wait on a real phone. The text of gates E16, E26, E38 and E45 changed. No ruling changed. No work lane, tracker or gate status changed."
     }
   ]
 }
