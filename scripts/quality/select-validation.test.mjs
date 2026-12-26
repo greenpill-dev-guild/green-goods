@@ -237,7 +237,7 @@ test("a clean checkpoint is an explicit no-op", () => {
 });
 
 test("test-only shared changes stay in Shared and select the direct typecheck", () => {
-  const changedPath = "packages/shared/src/__tests__/components/FormWizard.test.tsx";
+  const changedPath = "packages/shared/src/__tests__/components/StatusBadge.test.tsx";
   const plan = selectValidation({
     intent: "checkpoint",
     checkpointScope: "lane",
@@ -253,7 +253,7 @@ test("test-only shared changes stay in Shared and select the direct typecheck", 
   ]);
   assert.equal(
     plan.checks.find((check) => check.id === "shared-test").command,
-    "bun run test src/__tests__/components/FormWizard.test.tsx",
+    "bun run test src/__tests__/components/StatusBadge.test.tsx",
   );
   assert.equal(
     plan.checks.find((check) => check.id === "lint").command,
@@ -1399,7 +1399,7 @@ test("push requires focused client proof while ship retains the full local surfa
 test("push keeps test-only proof focused while strict intents preserve owning gates", () => {
   for (const [changedPath, surface] of [
     ["packages/admin/src/__tests__/components/CanvasLayout.test.tsx", "admin"],
-    ["packages/shared/src/__tests__/components/FormWizard.test.tsx", "shared"],
+    ["packages/shared/src/__tests__/components/StatusBadge.test.tsx", "shared"],
   ]) {
     const push = selectValidation({ intent: "push", changedPaths: [changedPath] });
     assert.deepEqual(ids(push), [

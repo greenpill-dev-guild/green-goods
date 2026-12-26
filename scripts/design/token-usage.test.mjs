@@ -225,7 +225,6 @@ test("the token's definition, admin-only shared chrome and tests keep the raw in
   filesFixture({
     "packages/shared/src/styles/theme.css": ":root { --safe-area-bottom: env(safe-area-inset-bottom, 0px); }\n",
     "packages/shared/src/components/Canvas/NavigationBar.tsx": raw,
-    "packages/shared/src/components/Form/FormWizard.tsx": raw,
     "packages/client/src/__tests__/Bar.test.tsx": raw,
     "packages/admin/src/Shell.tsx": raw,
   }, (root) => {

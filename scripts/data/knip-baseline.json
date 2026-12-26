@@ -61,9 +61,6 @@
       ],
       "packages/shared/src/utils/blockchain/abis/yield.ts": [
         "YIELD_RESOLVER_ABI = YIELD_SPLITTER_ABI"
-      ],
-      "packages/shared/src/utils/navigation/admin-routes.ts": [
-        "ADMIN_GARDEN_ID_PARAM = ADMIN_GARDEN_SHARE_PARAM"
       ]
     },
     "exports": {
@@ -96,7 +93,6 @@
         "verifyConfiguredRoutes"
       ],
       "packages/contracts/script/settlement/dual-chain-courier.ts": ["decodeTuple"],
-      "packages/shared/src/components/TranslationBadge.tsx": ["UnsupportedTranslationNotice"],
       "packages/shared/src/modules/work/wallet-submission/index.ts": ["WorkSubmissionError"],
       "tests/fixtures/anvil-fork.ts": ["normalizeForkAccounts"]
     },
