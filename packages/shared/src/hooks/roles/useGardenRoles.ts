@@ -66,10 +66,12 @@ async function fetchGardenRoles(
       result.status === "rejected" && !isContractAnswer(result.reason)
   );
   if (unanswered) {
+    // The error itself names the account that was checked, so only its name is kept.
+    const { reason } = unanswered;
     logger.warn("Some garden role checks got no answer", {
       source: "useGardenRoles",
       gardenAddress,
-      error: unanswered.reason,
+      errorName: reason instanceof Error ? reason.name : typeof reason,
     });
   }
   return { roles: held, unanswered: Boolean(unanswered) };

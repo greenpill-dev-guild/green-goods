@@ -22,6 +22,7 @@ vi.mock("../../../config/wallet-config", () => ({
 }));
 
 import { useGardenRoles } from "../../../hooks/roles/useGardenRoles";
+import { logger } from "../../../modules/app/logger";
 
 const MOCK_GARDEN = "0x1111111111111111111111111111111111111111";
 const MOCK_USER = "0x2222222222222222222222222222222222222222";
@@ -94,9 +95,10 @@ describe("useGardenRoles", () => {
   });
 
   it("keeps the roles it read and reports an error when another check gets no answer", async () => {
+    const warned = vi.spyOn(logger, "warn").mockImplementation(() => undefined);
     mockReadContract.mockImplementation(async (_config: unknown, args: unknown) => {
       const { functionName } = args as { functionName: string };
-      if (functionName === "isFunder") throw new Error("RPC timeout");
+      if (functionName === "isFunder") throw new Error(`RPC timeout, args: ${MOCK_USER}`);
       return functionName === "isOperator";
     });
 
@@ -109,6 +111,14 @@ describe("useGardenRoles", () => {
     });
 
     expect(result.current.roles).toEqual(["steward"]);
+    // The account that was checked stays out of the log.
+    expect(warned.mock.calls).toEqual([
+      [
+        "Some garden role checks got no answer",
+        { source: "useGardenRoles", gardenAddress: MOCK_GARDEN, errorName: "Error" },
+      ],
+    ]);
+    warned.mockRestore();
   });
 
   it("keeps the roles it read in place while a failed check is asked again", async () => {
