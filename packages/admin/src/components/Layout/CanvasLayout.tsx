@@ -182,8 +182,8 @@ export function CanvasLayout() {
                 tabIndex={-1}
                 className="main-scroll-area mx-auto h-full w-full overflow-y-auto pt-2 sm:pt-3"
                 style={{
-                  // The floating NavigationBar sits 20px from the bottom and is 56px tall, so
-                  // ~100px of clearance keeps the last content row visible.
+                  // Bottom clearance keeps the last content row above the floating
+                  // NavigationBar.
                   maxWidth: "var(--admin-main-max-width, 1400px)",
                   paddingInline: "var(--admin-main-inline-gutter, 1.25rem)",
                   paddingBottom: isDesktop
