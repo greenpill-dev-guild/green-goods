@@ -442,6 +442,14 @@
             themeColor &&
             themeColor.getAttribute("data-app-" + document.documentElement.dataset.theme);
           if (appColor) themeColor.content = appColor;
+          // Discover the app's boot logo while the head is parsed, since its <img>
+          // carries data-src so website pages never download it.
+          var appLogo = document.createElement("link");
+          appLogo.rel = "preload";
+          appLogo.as = "image";
+          appLogo.href = "%BASE_URL%icon.png";
+          appLogo.fetchPriority = "high";
+          document.head.appendChild(appLogo);
         }
         if (mode === "website") {
           var bodyFont = document.createElement("link");
@@ -1547,7 +1555,7 @@
           <div class="boot-pwa-logo-slot" data-boot-slot="logo">
             <img
               alt=""
-              src="%BASE_URL%icon.png"
+              data-src="%BASE_URL%icon.png"
               width="819"
               height="464"
             />
@@ -2251,7 +2259,16 @@
         var heroReloadButton = document.getElementById("boot-hero-reload");
         if (heroReloadButton) heroReloadButton.addEventListener("click", reloadWithCacheBust);
         if (pwaReload) pwaReload.addEventListener("click", recoverPwa);
-        if (presentation === "pwa") window.addEventListener("resize", onRevealResize);
+        if (presentation === "pwa") {
+          // The app scene's <img> starts with data-src so website pages never fetch
+          // it; set src here so the installed app shows the logo preloaded in <head>.
+          var pwaLogo = pwa && pwa.querySelector("img[data-src]");
+          var pwaLogoSrc = pwaLogo && pwaLogo.getAttribute("data-src");
+          if (pwaLogoSrc && !pwaLogo.getAttribute("src")) {
+            pwaLogo.setAttribute("src", pwaLogoSrc);
+          }
+          window.addEventListener("resize", onRevealResize);
+        }
 
         window.addEventListener("error", function (event) {
           if (reactMounted || appReady) return;
