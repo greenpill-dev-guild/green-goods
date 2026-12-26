@@ -88,39 +88,6 @@ vi.mock("@green-goods/shared/components/Form/ControlPrimitives", () => ({
   },
 }));
 
-vi.mock("@green-goods/shared/components/Form/FormInput", () => ({
-  // Minimal FormInput mock for search functionality with accessible label
-  FormInput: ({
-    id,
-    label,
-    value,
-    onChange,
-    placeholder,
-    ...props
-  }: {
-    id?: string;
-    label?: React.ReactNode;
-    value?: string;
-    onChange?: (e: React.ChangeEvent<HTMLInputElement>) => void;
-    placeholder?: string;
-    [key: string]: unknown;
-  }) => {
-    const React = require("react");
-    return React.createElement("div", null, [
-      label && React.createElement("label", { key: "label", htmlFor: id }, label),
-      React.createElement("input", {
-        key: "input",
-        id,
-        type: "text",
-        value: value ?? "",
-        onChange,
-        placeholder,
-        "data-testid": props["data-testid"] ?? "form-input",
-      }),
-    ]);
-  },
-}));
-
 vi.mock("@green-goods/shared/hooks/blockchain/useEnsName", () => ({
   useEnsName: (address: string | null | undefined) => ({
     data: address ? "river.greengoods.eth" : null,

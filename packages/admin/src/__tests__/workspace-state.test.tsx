@@ -18,13 +18,11 @@ const {
   mockUseGardenUrlSync,
   mockUseStaleGardenGuard,
   mockSetSelectedGarden,
-  mockUseGardenStateStore,
   mockEligibleAdminGardens,
 } = vi.hoisted(() => ({
   mockUseGardenUrlSync: vi.fn(),
   mockUseStaleGardenGuard: vi.fn(),
   mockSetSelectedGarden: vi.fn(),
-  mockUseGardenStateStore: vi.fn(),
   mockEligibleAdminGardens: {
     current: {
       eligibleGardens: [
@@ -141,10 +139,6 @@ vi.mock("@green-goods/shared/stores/useAdminStore", () => ({
       setSelectedGarden: mockSetSelectedGarden,
     }),
   useStaleGardenGuard: mockUseStaleGardenGuard,
-}));
-
-vi.mock("@green-goods/shared/stores/useGardenStateStore", () => ({
-  useGardenStateStore: mockUseGardenStateStore,
 }));
 
 vi.mock("@green-goods/shared/hooks/profile/useProfileAvatar", () => ({

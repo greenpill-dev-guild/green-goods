@@ -48,13 +48,6 @@ vi.mock("@green-goods/shared/hooks/garden/useAdminGardenContext", () => ({
   }),
 }));
 
-vi.mock("@green-goods/shared/hooks/garden/useAdminGardenWorkspaceSelection", () => ({
-  useAdminGardenWorkspaceSelection: () => ({
-    selectedGarden: mockSelectedGarden,
-    setSelectedGarden: mockSetSelectedGarden,
-  }),
-}));
-
 vi.mock("@green-goods/shared/hooks/garden/useGardenPermissions", () => ({
   useGardenPermissions: () => mockUseGardenPermissions(),
 }));
@@ -76,14 +69,6 @@ vi.mock("@green-goods/shared/commitment-pooling", () => ({
 vi.mock("@green-goods/shared/modules/app/analytics-events", () => ({
   trackWorkApprovalPresentationFailed: (properties: unknown) =>
     mockTrackWorkApprovalPresentationFailed(properties),
-}));
-
-vi.mock("@green-goods/shared/stores/useAdminStore", () => ({
-  useAdminStore: (selector: (state: any) => any) =>
-    selector({
-      selectedGarden: mockSelectedGarden,
-      setSelectedGarden: mockSetSelectedGarden,
-    }),
 }));
 
 // The assessment record the sheet descriptor can open reads the real Domain
@@ -144,15 +129,6 @@ vi.mock("@/components/Layout/PageHeader", () => ({
 
 vi.mock("@/views/Review/components/MediaEvidence", () => ({
   MediaEvidence: () => React.createElement("div", { "data-testid": "media-evidence" }),
-}));
-
-vi.mock("@/views/Review/components/WorkStatusBadge", () => ({
-  WorkStatusBadge: () => React.createElement("div", { "data-testid": "work-status-badge" }),
-}));
-
-vi.mock("@/views/Review/components/WorkSubmissionDetails", () => ({
-  WorkSubmissionDetails: () =>
-    React.createElement("div", { "data-testid": "work-submission-details" }),
 }));
 
 vi.mock("@/views/Garden/WorkDetail/ReviewForm", () => ({

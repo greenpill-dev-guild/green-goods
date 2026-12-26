@@ -1,6 +1,7 @@
-import { readFileSync, readdirSync, statSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { describe, expect, it } from "vitest";
+import { collectTsxFiles } from "../sourceFiles";
 
 /**
  * Guard for the AdminDialog size/variant standard
@@ -47,22 +48,6 @@ const TONE_EXEMPT_FILES = [
 function isToneExempt(filePath: string): boolean {
   const normalized = filePath.split("\\").join("/");
   return TONE_EXEMPT_FILES.some((exempt) => normalized.endsWith(exempt));
-}
-
-function collectTsxFiles(dir: string): string[] {
-  const out: string[] = [];
-  for (const entry of readdirSync(dir)) {
-    if (entry === "__tests__" || entry === "__mocks__" || entry === "node_modules") continue;
-    const full = join(dir, entry);
-    if (statSync(full).isDirectory()) {
-      out.push(...collectTsxFiles(full));
-      continue;
-    }
-    if (!entry.endsWith(".tsx")) continue;
-    if (entry.includes(".test.") || entry.includes(".stories.")) continue;
-    out.push(full);
-  }
-  return out;
 }
 
 /**

@@ -1,6 +1,7 @@
-import { readFileSync, readdirSync, statSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { describe, expect, it } from "vitest";
+import { collectTsxFiles } from "../sourceFiles";
 
 /**
  * Guard for the AdminSideSheet scope standard
@@ -32,22 +33,6 @@ const GLOBAL_SHEET_CONTENT_IDS = ["profile", "settings", "notifications"];
 function isAllowedConsumer(filePath: string): boolean {
   const normalized = filePath.split("\\").join("/");
   return ALLOWED_CONSUMERS.some((allowed) => normalized.endsWith(allowed));
-}
-
-function collectTsxFiles(dir: string): string[] {
-  const out: string[] = [];
-  for (const entry of readdirSync(dir)) {
-    if (entry === "__tests__" || entry === "__mocks__" || entry === "node_modules") continue;
-    const full = join(dir, entry);
-    if (statSync(full).isDirectory()) {
-      out.push(...collectTsxFiles(full));
-      continue;
-    }
-    if (!entry.endsWith(".tsx")) continue;
-    if (entry.includes(".test.") || entry.includes(".stories.")) continue;
-    out.push(full);
-  }
-  return out;
 }
 
 /**

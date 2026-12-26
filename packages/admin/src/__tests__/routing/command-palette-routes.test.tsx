@@ -33,10 +33,6 @@ vi.mock("react-router-dom", async (importOriginal) => {
   };
 });
 
-vi.mock("@green-goods/shared/config/blockchain", () => ({
-  DEFAULT_CHAIN_ID: 11155111,
-}));
-
 vi.mock("@green-goods/shared/config/default-chain", () => ({
   DEFAULT_CHAIN_ID: 11155111,
 }));

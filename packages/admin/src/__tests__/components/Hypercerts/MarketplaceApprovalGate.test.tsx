@@ -41,14 +41,6 @@ vi.mock("@green-goods/shared/components/Alert", () => ({
     ),
 }));
 
-vi.mock("@green-goods/shared/config/blockchain", () => ({
-  DEFAULT_CHAIN_ID: 42161,
-}));
-
-vi.mock("@green-goods/shared/config/default-chain", () => ({
-  DEFAULT_CHAIN_ID: 42161,
-}));
-
 vi.mock("@green-goods/shared/hooks/hypercerts/useMarketplaceApprovals", () => ({
   useMarketplaceApprovals: (...args: unknown[]) => mockUseMarketplaceApprovals(...args),
 }));

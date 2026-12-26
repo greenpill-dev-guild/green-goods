@@ -107,9 +107,6 @@ vi.mock("@green-goods/shared/hooks/profile/useProfileAvatar", async (importOrigi
   ...(await importOriginal()),
   useResolvedProfileAvatar: () => ({ avatarUri: null, isLoading: false }),
 }));
-vi.mock("@green-goods/shared/hooks/ens/useGreenGoodsEnsName", () => ({
-  useGreenGoodsEnsName: () => ({ data: null }),
-}));
 
 function MembersHarness({
   canManage = true,

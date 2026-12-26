@@ -7,7 +7,6 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { clear as clearDraftStorage } from "idb-keyval";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import type { ComponentProps } from "react";
 import { IntlProvider } from "react-intl";
 import { RouterProvider, createMemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -22,36 +21,11 @@ import { useWalletReconnectPrompt } from "@green-goods/shared/hooks/auth/useAuth
 import { toastService } from "@green-goods/shared/components/Toast/toast.service";
 import { useAdminStore } from "@green-goods/shared/stores/useAdminStore";
 import { useHypercertWizardStore } from "@green-goods/shared/stores/useHypercertWizardStore";
-import type { Garden } from "@green-goods/shared/types/domain";
 import { createTestQueryClient } from "@green-goods/shared/__tests__/test-utils/query-client";
 // Loaded up front, so the flow's lazy boundary resolves at once.
 import "@/views/Review/CreateHypercert";
 import { ReviewFlowHarness } from "../reviewFlowHarness";
-
-const OPERATOR = "0x9999999999999999999999999999999999999999";
-type AuthContextValue = NonNullable<ComponentProps<typeof AuthContext.Provider>["value"]>;
-
-const SELECTED_GARDEN: Garden = {
-  id: "0x1111111111111111111111111111111111111111",
-  chainId: DEFAULT_CHAIN_ID,
-  tokenAddress: "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-  tokenID: 1n,
-  name: "Role-Proven Garden",
-  description: "",
-  location: "",
-  bannerImage: "",
-  gardeners: [],
-  stewards: [OPERATOR],
-  owners: [],
-  evaluators: [],
-  funders: [],
-  communities: [],
-  openJoining: false,
-  domainMask: 1,
-  assessments: [],
-  works: [],
-  createdAt: 1,
-};
+import { authContextValue, OPERATOR, SELECTED_GARDEN } from "../reviewFlowFixtures";
 
 // The wizard's attestations: loaded and empty unless a test says otherwise.
 const attestationsState = vi.hoisted(() => ({
@@ -77,35 +51,6 @@ vi.mock("wagmi", () => ({
   useAccount: () => ({ address: OPERATOR, isConnected: true, isConnecting: false }),
   useReadContract: () => ({ data: 1 }),
 }));
-
-const authContextValue: AuthContextValue = {
-  authMode: "wallet",
-  isReady: true,
-  isAuthenticated: true,
-  isAuthenticating: false,
-  error: null,
-  credential: null,
-  smartAccountAddress: null,
-  smartAccountClient: null,
-  resolveSmartAccountClient: null,
-  userName: null,
-  hasStoredCredential: false,
-  walletAddress: OPERATOR,
-  eoaAddress: OPERATOR,
-  embeddedAddress: null,
-  externalWalletConnected: true,
-  externalWalletAddress: OPERATOR,
-  createAccount: vi.fn(),
-  loginWithPasskey: vi.fn(),
-  loginWithWallet: vi.fn(),
-  signOut: vi.fn(),
-  switchToWallet: vi.fn(),
-  switchToPasskey: vi.fn(),
-  retry: vi.fn(),
-  dismissError: vi.fn(),
-  clearPasskey: vi.fn(),
-  disconnectWallet: vi.fn(),
-};
 
 const FLOW_SEARCH = `?gardenId=${SELECTED_GARDEN.id}&item=create-hypercert`;
 const FLOW_URL = `/review/certify${FLOW_SEARCH}`;

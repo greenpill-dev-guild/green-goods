@@ -52,22 +52,10 @@ vi.mock("@radix-ui/react-dialog", () => ({
   Close: ({ children }: { children: React.ReactNode }) => <>{children}</>,
 }));
 
-vi.mock("@green-goods/shared/components/Alert", () => ({
-  Alert: ({ children, ...props }: any) => (
-    <div data-testid="alert" data-variant={props.variant}>
-      {children}
-    </div>
-  ),
-}));
-
 vi.mock("@green-goods/shared/components/Button", () => ({
   Button: ({ children, loading: _loading, ...props }: any) => (
     <button {...props}>{children}</button>
   ),
-}));
-
-vi.mock("@green-goods/shared/components/Form/FormFieldWrapper", () => ({
-  FormField: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
 }));
 
 vi.mock("@green-goods/shared/components/Vault/AssetSelector", () => ({

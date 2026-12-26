@@ -26,17 +26,6 @@ vi.mock("@green-goods/shared/components/Display/ImageWithFallback", () => ({
     createElement("img", { src, alt, className, "data-testid": "hypercert-image" }),
 }));
 
-vi.mock("@green-goods/shared/config/blockchain", () => ({
-  DEFAULT_CHAIN_ID: 11155111,
-  getNetworkConfig: () => ({
-    blockExplorer: "https://sepolia.etherscan.io",
-  }),
-}));
-
-vi.mock("@green-goods/shared/config/default-chain", () => ({
-  DEFAULT_CHAIN_ID: 11155111,
-}));
-
 vi.mock("@green-goods/shared/hooks/blockchain/useEnsName", () => ({
   useEnsName: (address: Address | null | undefined) => mockUseEnsName(address),
 }));
