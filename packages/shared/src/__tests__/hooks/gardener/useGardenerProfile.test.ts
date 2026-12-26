@@ -19,10 +19,6 @@ import { captureSendActs } from "../../test-utils/send-acts";
 const TEST_SMART_ACCOUNT = "0x1111111111111111111111111111111111111111" as `0x${string}`;
 const TEST_TX_HASH = "0xabcdef1234567890abcdef1234567890abcdef1234567890abcdef1234567890";
 
-// ============================================
-// Mocks
-// ============================================
-
 const mockSendTransaction = vi.fn().mockResolvedValue(TEST_TX_HASH);
 
 vi.mock("../../../hooks/auth/useAuth", () => ({
@@ -67,10 +63,6 @@ vi.mock("../../../utils/errors/contract-errors", () => ({
 }));
 
 import { useGardenerProfile } from "../../../hooks/gardener/useGardenerProfile";
-
-// ============================================
-// Test Suite
-// ============================================
 
 describe("useGardenerProfile", () => {
   let queryClient: QueryClient;

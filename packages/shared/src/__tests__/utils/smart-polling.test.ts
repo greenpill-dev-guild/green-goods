@@ -6,7 +6,6 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-// Create hoisted mocks
 const { mockQueryData, mockInvalidateQueries, mockGetQueryData, mockLoggerWarn } = vi.hoisted(
   () => {
     const data = new Map<string, unknown[]>();
@@ -25,7 +24,6 @@ const { mockQueryData, mockInvalidateQueries, mockGetQueryData, mockLoggerWarn }
   }
 );
 
-// Mock react-query
 vi.mock("../../config/react-query", () => ({
   queryClient: {
     getQueryData: mockGetQueryData,

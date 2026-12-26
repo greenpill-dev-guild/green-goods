@@ -1,7 +1,3 @@
-/**
- * ValidationError Tests
- */
-
 import { describe, expect, it } from "vitest";
 import { ValidationError } from "../validation-error";
 

@@ -15,15 +15,7 @@ import {
   isRecoverableBlockchainError,
 } from "../../../utils/errors/blockchain-errors";
 
-// ============================================
-// detectBlockchainError
-// ============================================
-
 describe("detectBlockchainError", () => {
-  // ------------------------------------------
-  // userRejected
-  // ------------------------------------------
-
   describe("userRejected", () => {
     const userRejectedMessages = [
       "User rejected the transaction",
@@ -48,10 +40,6 @@ describe("detectBlockchainError", () => {
     });
   });
 
-  // ------------------------------------------
-  // insufficientFunds
-  // ------------------------------------------
-
   describe("insufficientFunds", () => {
     const insufficientMessages = [
       "Insufficient funds for gas",
@@ -69,10 +57,6 @@ describe("detectBlockchainError", () => {
       expect(result.suggestedAction).toBe("addFunds");
     });
   });
-
-  // ------------------------------------------
-  // network
-  // ------------------------------------------
 
   describe("network", () => {
     const networkMessages = [
@@ -93,10 +77,6 @@ describe("detectBlockchainError", () => {
     });
   });
 
-  // ------------------------------------------
-  // timeout
-  // ------------------------------------------
-
   describe("timeout", () => {
     const timeoutMessages = [
       "Request timeout after 30000ms",
@@ -111,10 +91,6 @@ describe("detectBlockchainError", () => {
       expect(result.suggestedAction).toBe("retry");
     });
   });
-
-  // ------------------------------------------
-  // gasEstimation
-  // ------------------------------------------
 
   describe("gasEstimation", () => {
     const gasMessages = [
@@ -134,10 +110,6 @@ describe("detectBlockchainError", () => {
     });
   });
 
-  // ------------------------------------------
-  // nonce
-  // ------------------------------------------
-
   describe("nonce", () => {
     const nonceMessages = [
       "Nonce too low",
@@ -155,10 +127,6 @@ describe("detectBlockchainError", () => {
       expect(result.suggestedAction).toBe("waitAndRetry");
     });
   });
-
-  // ------------------------------------------
-  // unknown
-  // ------------------------------------------
 
   describe("unknown", () => {
     it("returns unknown for unrecognized errors", () => {
@@ -184,10 +152,6 @@ describe("detectBlockchainError", () => {
     });
   });
 
-  // ------------------------------------------
-  // Case insensitivity
-  // ------------------------------------------
-
   describe("case insensitivity", () => {
     it("matches regardless of case", () => {
       expect(detectBlockchainError("USER REJECTED").type).toBe("userRejected");
@@ -195,10 +159,6 @@ describe("detectBlockchainError", () => {
       expect(detectBlockchainError("NONCE TOO LOW").type).toBe("nonce");
     });
   });
-
-  // ------------------------------------------
-  // i18n key prefix
-  // ------------------------------------------
 
   describe("i18n key prefixes", () => {
     const expectedPrefixes: Record<BlockchainErrorType, string> = {
@@ -229,10 +189,6 @@ describe("detectBlockchainError", () => {
     });
   });
 });
-
-// ============================================
-// getBlockchainErrorI18nKey
-// ============================================
 
 describe("getBlockchainErrorI18nKey", () => {
   it("appends suffix to detected error prefix", () => {
@@ -265,10 +221,6 @@ describe("getBlockchainErrorI18nKey", () => {
     expect(key).toBe("app.errors.blockchain.unknown.message");
   });
 });
-
-// ============================================
-// isRecoverableBlockchainError
-// ============================================
 
 describe("isRecoverableBlockchainError", () => {
   it("returns true for user rejection (recoverable)", () => {
@@ -307,10 +259,6 @@ describe("isRecoverableBlockchainError", () => {
     expect(isRecoverableBlockchainError(null)).toBe(true);
   });
 });
-
-// ============================================
-// getBlockchainErrorAction
-// ============================================
 
 describe("getBlockchainErrorAction", () => {
   it("returns retry for user rejection", () => {

@@ -959,7 +959,6 @@ describe("hooks/vault/useVaultOperations", () => {
   });
 
   it("runs single-step withdraw flow using withdraw", async () => {
-    // maxWithdraw pre-check
     mockReadContract.mockResolvedValueOnce(100n);
 
     const queryClient = trackedQueryClient();

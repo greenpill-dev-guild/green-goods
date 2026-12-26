@@ -21,10 +21,6 @@ const TEST_GARDEN = "0x1111111111111111111111111111111111111111" as `0x${string}
 const TEST_JAR = "0x3333333333333333333333333333333333333333" as `0x${string}`;
 const TEST_TX_HASH = "0xabcdef1234567890abcdef1234567890abcdef1234567890abcdef1234567890";
 
-// ============================================
-// Mocks
-// ============================================
-
 const mocks = await vi.hoisted(async () => ({
   senderAvailable: true,
   sender: (await import("../../test-utils/transaction-fakes")).createMockTransactionSender({
@@ -118,10 +114,6 @@ async function expectRejectedMutation<TVariables>(
     { metadata: { gardenAddress: TEST_GARDEN, jarAddress: TEST_JAR } }
   );
 }
-
-// ============================================
-// Jar setting hooks
-// ============================================
 
 describe("cookie jar setting hooks", () => {
   let queryClient: QueryClient;

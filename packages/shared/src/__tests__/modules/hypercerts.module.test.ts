@@ -9,10 +9,6 @@ import { type GardenAssessment, CynefinPhase, Domain } from "../../types/domain"
 import type { EASGardenAssessment } from "../../types/eas-responses";
 import { createMockAttestation } from "../test-utils/hypercert-attestation";
 
-// ============================================
-// Test Helpers
-// ============================================
-
 function createMockAssessment(overrides: Partial<GardenAssessment> = {}): GardenAssessment {
   return {
     id: "assessment-1",
@@ -54,10 +50,6 @@ function createMockEASAssessment(
   };
 }
 
-// ============================================
-// domainToActionDomain Tests
-// ============================================
-
 describe("domainToActionDomain", () => {
   it("maps Domain.SOLAR to 'solar'", () => {
     expect(domainToActionDomain(Domain.SOLAR)).toBe("solar");
@@ -79,10 +71,6 @@ describe("domainToActionDomain", () => {
     expect(domainToActionDomain(99 as Domain)).toBeUndefined();
   });
 });
-
-// ============================================
-// filterAttestationsByAssessment Tests
-// ============================================
 
 describe("filterAttestationsByAssessment", () => {
   it("returns all attestations when they fall within the reporting period", () => {
@@ -252,10 +240,6 @@ describe("filterAttestationsByAssessment", () => {
     expect(result).toHaveLength(1);
   });
 });
-
-// ============================================
-// prefillMetadataFromAssessment Tests
-// ============================================
 
 describe("prefillMetadataFromAssessment", () => {
   it("maps assessment title to prefill title", () => {

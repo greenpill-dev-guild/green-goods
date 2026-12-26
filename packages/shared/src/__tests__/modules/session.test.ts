@@ -7,10 +7,6 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-// ============================================================================
-// MOCK SETUP
-// ============================================================================
-
 const mockLocalStorage = createMockLocalStorage();
 Object.defineProperty(global, "localStorage", {
   value: mockLocalStorage,
@@ -61,10 +57,6 @@ import {
   KERNEL_033_PASSKEY_PROFILE,
 } from "../../modules/auth/account-profile";
 import { createMockLocalStorage } from "../test-utils/local-storage";
-
-// ============================================================================
-// TESTS
-// ============================================================================
 
 describe("modules/auth/session", () => {
   beforeEach(() => {

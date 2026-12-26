@@ -12,7 +12,6 @@ import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-// Mock react-intl
 vi.mock("react-intl", () => ({
   useIntl: () => ({
     formatMessage: ({ id }: { id: string }) => {
@@ -40,7 +39,6 @@ import {
   type ToolbarSlot,
 } from "../../components/Canvas/NavigationBar";
 
-// Stub icon component
 function StubIcon({ className }: { className?: string }) {
   return <span data-testid="stub-icon" className={className} />;
 }

@@ -10,9 +10,7 @@ import { describe, expect, it } from "vitest";
 import { slugSchema, validateSlug } from "../../modules/ens/slug";
 import { createGardenSchema } from "../../modules/garden/create-form";
 
-// ============================================================================
 // SLUG SCHEMA VALIDATION (Pure Zod — no React needed)
-// ============================================================================
 
 describe("slugSchema", () => {
   describe("valid slugs", () => {

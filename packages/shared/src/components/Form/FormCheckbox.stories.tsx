@@ -78,7 +78,6 @@ export const Interactive: Story = {
   },
 };
 
-// CheckboxGroup stories
 export const Group: StoryObj<typeof CheckboxGroup> = {
   render: function GroupStory() {
     const [value, setValue] = useState<(string | number)[]>([]);

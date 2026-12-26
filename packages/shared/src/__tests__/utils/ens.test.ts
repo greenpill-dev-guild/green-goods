@@ -48,10 +48,6 @@ describe("ENS read failures", () => {
   });
 });
 
-// ============================================================================
-// VALIDATE SLUG
-// ============================================================================
-
 describe("validateSlug", () => {
   describe("valid slugs", () => {
     it("accepts lowercase letters", () => {
@@ -168,10 +164,6 @@ describe("validateSlug", () => {
     });
   });
 });
-
-// ============================================================================
-// SUGGEST SLUG
-// ============================================================================
 
 describe("suggestSlug", () => {
   it("lowercases and replaces spaces with hyphens", () => {

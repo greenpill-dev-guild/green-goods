@@ -18,8 +18,6 @@ const TEST_VAULT = "0x2222222222222222222222222222222222222222";
 const TEST_YIELD_SPLITTER = "0x5555555555555555555555555555555555555555";
 const MOCK_TX_HASH = "0xabcdef1234567890abcdef1234567890abcdef1234567890abcdef1234567890" as const;
 
-// --- Mocks ---
-
 const mockWriteContractAsync = vi.fn();
 const mockCreateMutationErrorHandler = vi.fn();
 const mockErrorHandler = vi.fn();

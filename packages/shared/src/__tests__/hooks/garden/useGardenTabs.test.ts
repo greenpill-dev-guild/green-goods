@@ -185,10 +185,6 @@ describe("useGardenAccess", () => {
 });
 
 describe("useGardenTabs", () => {
-  // ------------------------------------------
-  // Initial state
-  // ------------------------------------------
-
   describe("initial state", () => {
     it("starts with Work tab active", () => {
       const { result } = renderHook(() => useGardenTabs());
@@ -203,10 +199,6 @@ describe("useGardenTabs", () => {
       expect(result.current.scrollPositions[GardenTab.Gardeners]).toBe(0);
     });
   });
-
-  // ------------------------------------------
-  // Tab switching
-  // ------------------------------------------
 
   describe("tab switching", () => {
     it("switches to Insights tab", () => {
@@ -244,10 +236,6 @@ describe("useGardenTabs", () => {
     });
   });
 
-  // ------------------------------------------
-  // Scroll position tracking
-  // ------------------------------------------
-
   describe("scroll position tracking", () => {
     it("updates scroll position on handleScroll", () => {
       const { result } = renderHook(() => useGardenTabs());
@@ -283,14 +271,6 @@ describe("useGardenTabs", () => {
       expect(result.current.scrollPositions[GardenTab.Gardeners]).toBe(0);
     });
   });
-
-  // ------------------------------------------
-  // API surface
-  // ------------------------------------------
-
-  // ------------------------------------------
-  // GardenTab enum
-  // ------------------------------------------
 
   describe("GardenTab enum", () => {
     it("has expected values", () => {

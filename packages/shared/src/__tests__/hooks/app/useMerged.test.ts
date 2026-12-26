@@ -34,7 +34,6 @@ describe("hooks/app/useMerged", () => {
       })
     );
 
-    // Initially loading
     expect(result.current.online.isLoading).toBe(true);
     expect(result.current.offline.isLoading).toBe(true);
 
@@ -160,7 +159,6 @@ describe("hooks/app/useMerged", () => {
 
   it("handles external event subscriptions", async () => {
     const subscribeFn = vi.fn((_listener: () => void) => {
-      // Return unsub function
       return () => {};
     });
 

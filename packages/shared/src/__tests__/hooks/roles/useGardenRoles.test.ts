@@ -16,7 +16,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createTestQueryClient } from "../../test-utils/query-client";
 import { renderHookWithQueryClient } from "../../test-utils/query-client-render";
 
-// Mock external dependencies
 const mockReadContract = vi.fn();
 
 vi.mock("@wagmi/core", () => ({

@@ -11,9 +11,7 @@
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-// ============================================
 // Mocks (must be before imports)
-// ============================================
 
 const mockUseReadContract = vi.fn();
 vi.mock("wagmi", () => ({
@@ -39,15 +37,9 @@ vi.mock("../../../utils/blockchain/contracts", () => ({
   }),
 }));
 
-// ============================================
 // Import after mocks
-// ============================================
 
 import { useGardenDomains } from "../../../hooks/garden/useGardenDomains";
-
-// ============================================
-// Tests
-// ============================================
 
 describe("useGardenDomains", () => {
   const GARDEN_ADDRESS = "0x1234567890123456789012345678901234567890" as `0x${string}`;

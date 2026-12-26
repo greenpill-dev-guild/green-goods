@@ -13,15 +13,7 @@ import {
 } from "../../../utils/errors/extract-message";
 import { passkeyServerRefusal } from "../../test-utils/passkey-server-refusal";
 
-// ============================================
-// extractErrorMessage
-// ============================================
-
 describe("extractErrorMessage", () => {
-  // ------------------------------------------
-  // String inputs
-  // ------------------------------------------
-
   describe("string inputs", () => {
     it("returns string errors as-is", () => {
       expect(extractErrorMessage("Simple error")).toBe("Simple error");
@@ -35,10 +27,6 @@ describe("extractErrorMessage", () => {
       expect(extractErrorMessage("  leading and trailing  ")).toBe("  leading and trailing  ");
     });
   });
-
-  // ------------------------------------------
-  // Error instances
-  // ------------------------------------------
 
   describe("Error instances", () => {
     it("extracts message from Error objects", () => {
@@ -58,9 +46,7 @@ describe("extractErrorMessage", () => {
     });
   });
 
-  // ------------------------------------------
   // Object with message property
-  // ------------------------------------------
 
   describe("object with message property", () => {
     it("extracts message from plain object", () => {
@@ -80,9 +66,7 @@ describe("extractErrorMessage", () => {
     });
   });
 
-  // ------------------------------------------
   // Other values (String(value) fallback)
-  // ------------------------------------------
 
   describe("other values", () => {
     it("stringifies numbers", () => {
@@ -115,10 +99,6 @@ describe("extractErrorMessage", () => {
   });
 });
 
-// ============================================
-// extractErrorMessageOr
-// ============================================
-
 describe("extractErrorMessageOr", () => {
   it("returns extracted message when non-empty", () => {
     expect(extractErrorMessageOr(new Error("Msg"), "Default")).toBe("Msg");
@@ -149,10 +129,6 @@ describe("extractErrorMessageOr", () => {
     expect(extractErrorMessageOr({ message: "content" }, "Fallback")).toBe("content");
   });
 });
-
-// ============================================
-// withoutQuotedRequest
-// ============================================
 
 describe("withoutQuotedRequest", () => {
   it("drops the address and the request a passkey server refusal quotes, and nothing else", async () => {

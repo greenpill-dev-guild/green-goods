@@ -19,14 +19,6 @@ type EnsResolver = (
   options?: UseEnsQueryOptions
 ) => Promise<string | null>;
 
-// ============================================
-// Test helpers
-// ============================================
-
-// ============================================
-// Tests
-// ============================================
-
 describe("useEnsQuery", () => {
   let queryClient: QueryClient;
   let mockResolver: ReturnType<typeof vi.fn<EnsResolver>>;
@@ -35,10 +27,6 @@ describe("useEnsQuery", () => {
     queryClient = createTestQueryClient();
     mockResolver = vi.fn<EnsResolver>();
   });
-
-  // ------------------------------------------
-  // Input normalization
-  // ------------------------------------------
 
   describe("input normalization", () => {
     it("lowercases and trims input before resolving", async () => {
@@ -96,10 +84,6 @@ describe("useEnsQuery", () => {
     });
   });
 
-  // ------------------------------------------
-  // Validator
-  // ------------------------------------------
-
   describe("validator", () => {
     it("disables query when validator returns false", async () => {
       const alwaysFalse = vi.fn().mockReturnValue(false);
@@ -152,10 +136,6 @@ describe("useEnsQuery", () => {
     });
   });
 
-  // ------------------------------------------
-  // Enabled option override
-  // ------------------------------------------
-
   describe("enabled option", () => {
     it("respects explicit enabled=false even with valid input", async () => {
       const { result } = renderHookWithQueryClient(
@@ -190,10 +170,6 @@ describe("useEnsQuery", () => {
       });
     });
   });
-
-  // ------------------------------------------
-  // Resolver behavior
-  // ------------------------------------------
 
   describe("resolver", () => {
     it("returns resolved value on success", async () => {
@@ -238,10 +214,6 @@ describe("useEnsQuery", () => {
       });
     });
   });
-
-  // ------------------------------------------
-  // Stale time
-  // ------------------------------------------
 
   describe("stale time", () => {
     it("uses default stale time of STALE_TIME_RARE (300_000ms)", async () => {

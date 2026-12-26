@@ -36,10 +36,6 @@ vi.mock("../../../hooks/blockchain/useTransactionSender", () => ({
 
 const mockWaitForTransactionReceipt = vi.fn();
 
-// ============================================
-// Mocks
-// ============================================
-
 vi.mock("../../../modules/app/logger", () => ({
   logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
 }));
@@ -91,10 +87,6 @@ vi.mock("@tanstack/react-query", async (importOriginal) => {
 
 import { useCancelListing } from "../../../hooks/hypercerts/useCancelListing";
 import { useListingSubmissionStore } from "../../../stores/useListingSubmissionStore";
-
-// ============================================
-// Test Suite
-// ============================================
 
 describe.each(["wallet", "passkey"] as const)("useCancelListing with %s", (mode) => {
   let queryClient: QueryClient;

@@ -22,10 +22,6 @@ const TEST_GARDEN = "0x1111111111111111111111111111111111111111" as `0x${string}
 const TEST_SIGNER = "0x2222222222222222222222222222222222222222" as `0x${string}`;
 const TEST_MODULE = "0x3333333333333333333333333333333333333333" as `0x${string}`;
 
-// ============================================
-// Mocks
-// ============================================
-
 vi.mock("../../../modules/app/logger", () => ({
   logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
 }));
@@ -133,10 +129,6 @@ vi.mock("@tanstack/react-query", async (importOriginal) => {
 import { useCreateListing } from "../../../hooks/hypercerts/useCreateListing";
 import { toastService } from "../../../components/Toast/toast.service";
 import { useListingSubmissionStore } from "../../../stores/useListingSubmissionStore";
-
-// ============================================
-// Test Suite
-// ============================================
 
 describe.each(["wallet", "passkey"] as const)("useCreateListing with %s", (mode) => {
   let queryClient: QueryClient;

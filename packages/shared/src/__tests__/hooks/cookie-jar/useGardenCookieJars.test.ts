@@ -20,7 +20,6 @@ const TEST_CURRENCY = "0xCurr111111111111111111111111111111111111";
 const TEST_MODULE = "0xModule111111111111111111111111111111111111";
 const ZERO_ADDRESS = "0x0000000000000000000000000000000000000000";
 
-// ── Mock state ──────────────────────────────────────────────────────────────
 const mockReadContractReturn: {
   data: unknown;
   isLoading: boolean;

@@ -16,10 +16,6 @@ import {
 } from "../../modules/garden/create-form";
 import { Domain } from "../../types/domain";
 
-// ============================================
-// Test Helpers
-// ============================================
-
 const VALID_ADDRESS = "0x1234567890123456789012345678901234567890";
 const VALID_ADDRESS_2 = "0xAbCdEf0123456789AbCdEf0123456789AbCdEf01";
 
@@ -39,15 +35,7 @@ function createValidForm(overrides: Partial<CreateGardenFormData> = {}): CreateG
   };
 }
 
-// ============================================
-// Tests
-// ============================================
-
 describe("createGardenSchema", () => {
-  // ------------------------------------------
-  // Valid inputs
-  // ------------------------------------------
-
   describe("valid inputs", () => {
     it("accepts complete valid form data", () => {
       const result = createGardenSchema.safeParse(createValidForm());
@@ -73,9 +61,7 @@ describe("createGardenSchema", () => {
     });
   });
 
-  // ------------------------------------------
   // Required field validation
-  // ------------------------------------------
 
   describe("required fields", () => {
     it("rejects empty name", () => {
@@ -125,9 +111,7 @@ describe("createGardenSchema", () => {
     });
   });
 
-  // ------------------------------------------
   // Slug validation (mirrors _validateSlug)
-  // ------------------------------------------
 
   describe("slug validation", () => {
     it("accepts valid lowercase slug with hyphens", () => {
@@ -192,10 +176,6 @@ describe("createGardenSchema", () => {
     });
   });
 
-  // ------------------------------------------
-  // Address validation
-  // ------------------------------------------
-
   describe("address validation", () => {
     it("rejects non-hex address", () => {
       const result = createGardenSchema.safeParse(
@@ -232,10 +212,6 @@ describe("createGardenSchema", () => {
   });
 });
 
-// ============================================
-// Step field mapping
-// ============================================
-
 describe("gardenStepFields", () => {
   it("details step validates name, slug, description, location, bannerImage, domains", () => {
     expect(gardenStepFields.details).toEqual([
@@ -256,10 +232,6 @@ describe("gardenStepFields", () => {
     expect(gardenStepFields.review).toEqual([]);
   });
 });
-
-// ============================================
-// Default values
-// ============================================
 
 describe("createDefaultGardenForm", () => {
   it("returns empty form with correct structure", () => {

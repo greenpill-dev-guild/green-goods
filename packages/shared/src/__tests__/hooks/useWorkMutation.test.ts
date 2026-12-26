@@ -37,7 +37,6 @@ vi.mock("../../hooks/work/useUploadPolicy", () => ({
     prompt: null,
   }),
 }));
-// Mock modules
 vi.mock("../../modules/job-queue/default-instance", () => ({
   jobQueue: {
     addJob: async (

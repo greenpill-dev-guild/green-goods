@@ -12,7 +12,6 @@
 import { act, renderHook } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-// Mock PostHog module
 const mockIdentifyWithProperties = vi.fn();
 const mockReset = vi.fn();
 const mockTrack = vi.fn();
@@ -28,13 +27,11 @@ vi.mock("../../modules/app/telemetry-account", () => ({
   identifyTelemetryAccount: (address: string | null) => mockIdentifyTelemetryAccount(address),
 }));
 
-// Mock useAuth hook
 const mockUseAuth = vi.fn();
 vi.mock("../../hooks/auth/useAuth", () => ({
   useAuth: () => mockUseAuth(),
 }));
 
-// Mock useUser hook
 const mockUseUser = vi.fn();
 vi.mock("../../hooks/auth/useUser", () => ({
   useUser: () => mockUseUser(),
@@ -82,7 +79,6 @@ describe("useAnalyticsIdentity", () => {
   });
 
   it("should identify user on login", () => {
-    // Start unauthenticated
     mockUseAuth.mockReturnValue({
       isAuthenticated: false,
       authMode: null,
@@ -100,7 +96,6 @@ describe("useAnalyticsIdentity", () => {
       })
     );
 
-    // Login
     mockUseAuth.mockReturnValue({
       isAuthenticated: true,
       authMode: "passkey",
@@ -136,7 +131,6 @@ describe("useAnalyticsIdentity", () => {
   });
 
   it("should reset on logout", () => {
-    // Start authenticated
     mockUseAuth.mockReturnValue({
       isAuthenticated: true,
       authMode: "wallet",
@@ -156,7 +150,6 @@ describe("useAnalyticsIdentity", () => {
     // Clear mocks after initial identify
     vi.clearAllMocks();
 
-    // Logout
     mockUseAuth.mockReturnValue({
       isAuthenticated: false,
       authMode: null,

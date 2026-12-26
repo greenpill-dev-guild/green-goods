@@ -12,10 +12,6 @@ import { TransactionRevertedError, type TxResult } from "../../modules/transacti
 import { type CreateGardenFormStatus, createGardenMachine } from "../../workflows/createGarden";
 import { waitFor } from "../test-utils/wait-for";
 
-// ============================================
-// Test Helpers
-// ============================================
-
 function makeFormStatus(overrides: Partial<CreateGardenFormStatus> = {}): CreateGardenFormStatus {
   return {
     canProceed: false,
@@ -43,15 +39,7 @@ function createRejectingActor(error: Error | string) {
   );
 }
 
-// ============================================
-// Tests
-// ============================================
-
 describe("workflows/createGardenMachine", () => {
-  // ------------------------------------------
-  // Initial state
-  // ------------------------------------------
-
   describe("initial state", () => {
     it("starts in idle state", () => {
       const actor = createActor(createGardenMachine);
@@ -66,9 +54,7 @@ describe("workflows/createGardenMachine", () => {
     });
   });
 
-  // ------------------------------------------
   // idle -> collecting
-  // ------------------------------------------
 
   describe("idle -> collecting", () => {
     it("transitions to collecting on OPEN", () => {
@@ -109,9 +95,7 @@ describe("workflows/createGardenMachine", () => {
     });
   });
 
-  // ------------------------------------------
   // collecting: navigation guards
-  // ------------------------------------------
 
   describe("collecting navigation", () => {
     it("allows NEXT when canProceed is true", () => {
@@ -260,10 +244,6 @@ describe("workflows/createGardenMachine", () => {
     });
   });
 
-  // ------------------------------------------
-  // review state
-  // ------------------------------------------
-
   describe("review state", () => {
     function goToReview() {
       const actor = createActor(createGardenMachine);
@@ -343,10 +323,6 @@ describe("workflows/createGardenMachine", () => {
       actor.stop();
     });
   });
-
-  // ------------------------------------------
-  // submitting state
-  // ------------------------------------------
 
   describe("submitting state", () => {
     function goToSubmitting(actorOverride?: ReturnType<typeof createResolvingActor>) {
@@ -465,10 +441,6 @@ describe("workflows/createGardenMachine", () => {
     });
   });
 
-  // ------------------------------------------
-  // success state
-  // ------------------------------------------
-
   describe("success state", () => {
     async function goToSuccess() {
       const machine = createGardenMachine.provide({
@@ -518,9 +490,7 @@ describe("workflows/createGardenMachine", () => {
     });
   });
 
-  // ------------------------------------------
   // error state & retry
-  // ------------------------------------------
 
   describe("error state", () => {
     async function goToError() {
@@ -657,10 +627,6 @@ describe("workflows/createGardenMachine", () => {
       actor.stop();
     });
   });
-
-  // ------------------------------------------
-  // Error message extraction
-  // ------------------------------------------
 
   describe("error message extraction", () => {
     it("extracts message from Error objects", async () => {

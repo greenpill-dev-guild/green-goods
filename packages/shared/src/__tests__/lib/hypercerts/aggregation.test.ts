@@ -6,14 +6,6 @@ import {
 } from "../../../lib/hypercerts/aggregation";
 import { createMockAttestation } from "../../test-utils/hypercert-attestation";
 
-// ============================================
-// Test Helpers
-// ============================================
-
-// ============================================
-// aggregateOutcomeMetrics Tests
-// ============================================
-
 describe("aggregateOutcomeMetrics", () => {
   it("returns empty predefined and custom for empty attestations", () => {
     const result = aggregateOutcomeMetrics([]);
@@ -160,10 +152,6 @@ describe("aggregateOutcomeMetrics", () => {
   });
 });
 
-// ============================================
-// buildContributorStats Tests
-// ============================================
-
 describe("buildContributorStats", () => {
   it("returns empty array for no attestations", () => {
     const result = buildContributorStats([]);
@@ -287,10 +275,6 @@ describe("buildContributorStats", () => {
     expect(result[0].label).toBe("Alice");
   });
 });
-
-// ============================================
-// deriveWorkTimeframe Tests
-// ============================================
 
 describe("deriveWorkTimeframe", () => {
   it("returns null for start and end with empty attestations", () => {

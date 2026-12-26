@@ -68,7 +68,6 @@ describe("hooks/utils/useMutationLock", () => {
     const fn = vi.fn().mockResolvedValue("ok");
     const guarded = result.current.guard(fn);
 
-    // First call
     await act(async () => {
       await guarded();
     });
@@ -119,7 +118,6 @@ describe("hooks/utils/useMutationLock", () => {
     );
     const guarded = result.current.guard(slowFn);
 
-    // Start in-flight
     let firstResult: Promise<string>;
     act(() => {
       firstResult = guarded();
@@ -127,7 +125,6 @@ describe("hooks/utils/useMutationLock", () => {
 
     expect(result.current.isLocked()).toBe(true);
 
-    // Resolve
     await act(async () => {
       resolveFirst("done");
       await firstResult!;

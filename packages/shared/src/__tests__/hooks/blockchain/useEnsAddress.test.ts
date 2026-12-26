@@ -13,10 +13,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createTestQueryClient } from "../../test-utils/query-client";
 import { renderHookWithQueryClient } from "../../test-utils/query-client-render";
 
-// ============================================
-// Mocks
-// ============================================
-
 const mockResolveEnsAddress = vi.fn();
 
 vi.mock("../../../utils/blockchain/ens", () => ({
@@ -25,14 +21,6 @@ vi.mock("../../../utils/blockchain/ens", () => ({
 
 import { useEnsAddress } from "../../../hooks/blockchain/useEnsAddress";
 
-// ============================================
-// Test helpers
-// ============================================
-
-// ============================================
-// Tests
-// ============================================
-
 describe("useEnsAddress", () => {
   let queryClient: QueryClient;
 
@@ -40,10 +28,6 @@ describe("useEnsAddress", () => {
     queryClient = createTestQueryClient();
     vi.clearAllMocks();
   });
-
-  // ------------------------------------------
-  // Successful resolution
-  // ------------------------------------------
 
   describe("successful resolution", () => {
     it("resolves a valid ENS name to an address", async () => {
@@ -62,10 +46,6 @@ describe("useEnsAddress", () => {
       expect(mockResolveEnsAddress).toHaveBeenCalledWith("vitalik.eth", {});
     });
   });
-
-  // ------------------------------------------
-  // Null/empty input handling
-  // ------------------------------------------
 
   describe("disabled states", () => {
     it("does not fetch when name is null", async () => {
@@ -102,10 +82,6 @@ describe("useEnsAddress", () => {
     });
   });
 
-  // ------------------------------------------
-  // Resolver returns null
-  // ------------------------------------------
-
   describe("no resolution", () => {
     it("returns null when no address is found for the name", async () => {
       mockResolveEnsAddress.mockResolvedValue(null);
@@ -121,10 +97,6 @@ describe("useEnsAddress", () => {
     });
   });
 
-  // ------------------------------------------
-  // Error handling
-  // ------------------------------------------
-
   describe("error handling", () => {
     it("sets error state when resolver rejects", async () => {
       mockResolveEnsAddress.mockRejectedValue(new Error("Network failure"));
@@ -139,10 +111,6 @@ describe("useEnsAddress", () => {
       expect(result.current.error?.message).toBe("Network failure");
     });
   });
-
-  // ------------------------------------------
-  // Options passthrough
-  // ------------------------------------------
 
   describe("options", () => {
     it("respects enabled=false", async () => {

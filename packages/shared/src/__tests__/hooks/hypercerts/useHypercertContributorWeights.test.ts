@@ -9,10 +9,6 @@
 import { renderHook } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-// ============================================
-// Mocks
-// ============================================
-
 const mockBuildContributorWeights = vi.fn();
 
 vi.mock("../../../lib/hypercerts", () => ({
@@ -22,10 +18,6 @@ vi.mock("../../../lib/hypercerts", () => ({
 import { useHypercertContributorWeights } from "../../../hooks/hypercerts/useHypercertContributorWeights";
 import type { ContributorWeight } from "../../../lib/hypercerts";
 import { createMockHypercertAttestation } from "../../test-utils/mock-factories";
-
-// ============================================
-// Test Suite
-// ============================================
 
 describe("useHypercertContributorWeights", () => {
   beforeEach(() => {

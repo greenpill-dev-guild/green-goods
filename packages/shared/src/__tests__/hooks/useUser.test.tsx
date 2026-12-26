@@ -12,7 +12,6 @@ import { renderHook } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { useUser } from "../../hooks/auth/useUser";
 
-// Mock the useAuth hook
 const mockUseAuth = vi.fn();
 vi.mock("../../hooks/auth/useAuth", () => ({
   useAuth: () => mockUseAuth(),

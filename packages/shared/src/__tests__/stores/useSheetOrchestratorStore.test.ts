@@ -27,10 +27,6 @@ describe("stores/useSheetOrchestratorStore", () => {
     sessionStorage.clear();
   });
 
-  // =========================================================================
-  // openSheet / closeSheet
-  // =========================================================================
-
   it("openSheet sets activeSheet and activeContentId", () => {
     act(() => {
       useSheetOrchestratorStore.getState().openSheet("left", "create-action");
@@ -66,10 +62,6 @@ describe("stores/useSheetOrchestratorStore", () => {
     expect(state.activeSheet).toBe("right");
     expect(state.activeContentId).toBe("content-b");
   });
-
-  // =========================================================================
-  // saveViewState / restoreViewState
-  // =========================================================================
 
   it("saveViewState snapshots current active state into viewStates[path]", () => {
     act(() => {
@@ -115,10 +107,6 @@ describe("stores/useSheetOrchestratorStore", () => {
     expect(restored).toBeNull();
   });
 
-  // =========================================================================
-  // setFormState
-  // =========================================================================
-
   it("setFormState creates viewState entry if not present", () => {
     act(() => {
       useSheetOrchestratorStore
@@ -148,10 +136,6 @@ describe("stores/useSheetOrchestratorStore", () => {
     expect(saved!.formState).toEqual({ field1: "value1" });
   });
 
-  // =========================================================================
-  // setScrollPosition
-  // =========================================================================
-
   it("setScrollPosition saves scroll for path", () => {
     act(() => {
       useSheetOrchestratorStore.getState().setScrollPosition("/review", 350);
@@ -161,10 +145,6 @@ describe("stores/useSheetOrchestratorStore", () => {
     expect(saved).toBeDefined();
     expect(saved!.scrollPosition).toBe(350);
   });
-
-  // =========================================================================
-  // clearViewState
-  // =========================================================================
 
   it("clearViewState removes entry for given path", () => {
     act(() => {
@@ -189,10 +169,6 @@ describe("stores/useSheetOrchestratorStore", () => {
     }).not.toThrow();
   });
 
-  // =========================================================================
-  // sessionStorage persistence
-  // =========================================================================
-
   it("persists viewStates to sessionStorage", () => {
     act(() => {
       useSheetOrchestratorStore.getState().openSheet("right", "detail");
@@ -216,10 +192,6 @@ describe("stores/useSheetOrchestratorStore", () => {
     expect(savedView.sheetOpen).toBe("right");
     expect(savedView.sheetContentId).toBe("detail");
   });
-
-  // =========================================================================
-  // Independent path states
-  // =========================================================================
 
   it("manages independent states for different paths", () => {
     const store = useSheetOrchestratorStore.getState();

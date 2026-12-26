@@ -34,12 +34,10 @@ vi.mock("../../../modules/data/gardens", () => ({
   getConvictionStrategiesFromSubgraph: (...args: unknown[]) => mockGetConvictionStrategies(...args),
 }));
 
-// Mock chain config
 vi.mock("../../../hooks/blockchain/useChainConfig", () => ({
   useCurrentChain: () => TEST_CHAIN_ID,
 }));
 
-// Mock wallet config
 vi.mock("../../../config/wallet-config", () => ({
   getWagmiConfig: () => ({}),
 }));
@@ -61,10 +59,6 @@ import { useHypercertConviction } from "../../../hooks/conviction/useHypercertCo
 import { useMemberVotingPower } from "../../../hooks/conviction/useMemberVotingPower";
 import { useRegisteredHypercerts } from "../../../hooks/conviction/useRegisteredHypercerts";
 import type { Address } from "../../../types/domain";
-
-// ============================================
-// useMemberVotingPower
-// ============================================
 
 describe("useMemberVotingPower", () => {
   let queryClient: QueryClient;
@@ -211,10 +205,6 @@ describe("useMemberVotingPower", () => {
   });
 });
 
-// ============================================
-// useHypercertConviction
-// ============================================
-
 describe("useHypercertConviction", () => {
   let queryClient: QueryClient;
 
@@ -305,10 +295,6 @@ describe("useHypercertConviction", () => {
   });
 });
 
-// ============================================
-// useRegisteredHypercerts
-// ============================================
-
 describe("useRegisteredHypercerts", () => {
   let queryClient: QueryClient;
 
@@ -388,10 +374,6 @@ describe("useRegisteredHypercerts", () => {
     expect(result.current.hypercertIds).toEqual([]);
   });
 });
-
-// ============================================
-// useConvictionStrategies
-// ============================================
 
 describe("useConvictionStrategies", () => {
   let queryClient: QueryClient;

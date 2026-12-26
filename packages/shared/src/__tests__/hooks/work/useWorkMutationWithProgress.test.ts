@@ -19,10 +19,6 @@ import {
 import { createTestQueryClient } from "../../test-utils/query-client";
 import { renderHookWithQueryClient } from "../../test-utils/query-client-render";
 
-// ============================================
-// Mocks
-// ============================================
-
 const mockMutateAsync = vi.fn();
 const mockMutationReset = vi.fn();
 
@@ -50,10 +46,6 @@ vi.mock("../../../modules/app/logger", () => ({
 
 import { useWorkMutationWithProgress } from "../../../hooks/work/useWorkMutationWithProgress";
 
-// ============================================
-// Test helpers
-// ============================================
-
 function createDefaultOptions() {
   return {
     authMode: "wallet" as const,
@@ -64,10 +56,6 @@ function createDefaultOptions() {
   };
 }
 
-// ============================================
-// Tests
-// ============================================
-
 describe("useWorkMutationWithProgress", () => {
   let queryClient: QueryClient;
 
@@ -76,10 +64,6 @@ describe("useWorkMutationWithProgress", () => {
     queryClient = createTestQueryClient();
     mockMutateAsync.mockResolvedValue({ hash: "0xabc", uid: "0x123" });
   });
-
-  // ------------------------------------------
-  // Initial state
-  // ------------------------------------------
 
   describe("initial state", () => {
     it("starts with idle progress", () => {
@@ -97,9 +81,7 @@ describe("useWorkMutationWithProgress", () => {
     });
   });
 
-  // ------------------------------------------
   // submitWork — successful flow
-  // ------------------------------------------
 
   describe("submitWork", () => {
     it("transitions progress through stages on successful submission", async () => {
@@ -191,9 +173,7 @@ describe("useWorkMutationWithProgress", () => {
     });
   });
 
-  // ------------------------------------------
   // submitWork — error flow
-  // ------------------------------------------
 
   describe("submitWork error handling", () => {
     it("sets error state when mutation fails", async () => {
@@ -268,9 +248,7 @@ describe("useWorkMutationWithProgress", () => {
     });
   });
 
-  // ------------------------------------------
   // updateProgress (wallet stage mapping)
-  // ------------------------------------------
 
   describe("updateProgress (wallet stage mapping)", () => {
     it.each([
@@ -292,10 +270,6 @@ describe("useWorkMutationWithProgress", () => {
     });
   });
 
-  // ------------------------------------------
-  // reset
-  // ------------------------------------------
-
   describe("reset", () => {
     it("resets both mutation and progress state", async () => {
       const { result } = renderHookWithQueryClient(
@@ -305,14 +279,12 @@ describe("useWorkMutationWithProgress", () => {
         }
       );
 
-      // Advance progress
       act(() => {
         result.current.setStage("uploading");
       });
 
       expect(result.current.progress.stage).toBe("uploading");
 
-      // Reset
       act(() => {
         result.current.reset();
       });
@@ -330,7 +302,6 @@ describe("useWorkMutationWithProgress", () => {
         }
       );
 
-      // First submission
       await act(async () => {
         await result.current.submitWork({
           draft: createMockWorkDraft(),
@@ -340,12 +311,10 @@ describe("useWorkMutationWithProgress", () => {
 
       expect(result.current.progress.stage).toBe("complete");
 
-      // Reset
       act(() => {
         result.current.reset();
       });
 
-      // Second submission
       await act(async () => {
         await result.current.submitWork({
           draft: createMockWorkDraft(),
@@ -357,10 +326,6 @@ describe("useWorkMutationWithProgress", () => {
       expect(mockMutateAsync).toHaveBeenCalledTimes(2);
     });
   });
-
-  // ------------------------------------------
-  // setStageProgress
-  // ------------------------------------------
 
   describe("setStageProgress", () => {
     it("allows direct stage progress updates", () => {

@@ -89,12 +89,10 @@ describe("Scheduler Utilities", () => {
     it("allows other tasks to run", async () => {
       let otherTaskRan = false;
 
-      // Schedule another task
       setTimeout(() => {
         otherTaskRan = true;
       }, 0);
 
-      // Yield to main
       await yieldToMain();
 
       // The other task should have run

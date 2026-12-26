@@ -15,10 +15,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createTestQueryClient } from "../../test-utils/query-client";
 import { renderHookWithQueryClient } from "../../test-utils/query-client-render";
 
-// ============================================================================
-// MOCKS
-// ============================================================================
-
 const mockReadContract = vi.fn();
 const mockGetEnsAddress = vi.fn();
 
@@ -68,10 +64,6 @@ vi.mock("../../../utils/blockchain/chain-registry", () => ({
 import { ensKeys } from "../../../config/query-keys/identity";
 import { useENSRegistrationStatus } from "../../../hooks/ens/useENSRegistrationStatus";
 
-// ============================================================================
-// TESTS
-// ============================================================================
-
 describe("useENSRegistrationStatus", () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -89,9 +81,7 @@ describe("useENSRegistrationStatus", () => {
     vi.restoreAllMocks();
   });
 
-  // --------------------------------------------------------------------------
   // Availability (no claim on L2)
-  // --------------------------------------------------------------------------
 
   describe("available status", () => {
     it("returns 'available' when slug is undefined (query disabled)", () => {
@@ -114,7 +104,6 @@ describe("useENSRegistrationStatus", () => {
         expect(result.current.data?.status).toBe("available");
       });
 
-      // Restore mock
       (getNetworkContracts as ReturnType<typeof vi.fn>).mockReturnValue({
         greenGoodsENS: ENS_ADDRESS,
       });
@@ -130,9 +119,7 @@ describe("useENSRegistrationStatus", () => {
     });
   });
 
-  // --------------------------------------------------------------------------
   // Pending (claimed on L2, not confirmed on L1)
-  // --------------------------------------------------------------------------
 
   describe("pending status", () => {
     it("returns 'pending' when L2 has owner but L1 registration owner is zero", async () => {
@@ -181,9 +168,7 @@ describe("useENSRegistrationStatus", () => {
     });
   });
 
-  // --------------------------------------------------------------------------
   // Active (confirmed on L1)
-  // --------------------------------------------------------------------------
 
   describe("active status", () => {
     it("returns 'active' with serialized registration data when L1 confirms", async () => {
@@ -542,10 +527,6 @@ describe("useENSRegistrationStatus", () => {
     });
     expect(result.current.data).toMatchObject({ status: "available", release });
   });
-
-  // --------------------------------------------------------------------------
-  // Adaptive Polling Logic
-  // --------------------------------------------------------------------------
 
   describe("refetchInterval behavior", () => {
     it("continues checking a release after the delay threshold and stops after completion", async () => {

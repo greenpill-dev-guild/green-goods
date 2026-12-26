@@ -13,10 +13,6 @@ import { MOCK_ADDRESSES } from "../../test-utils/mock-factories";
 import { createTestQueryClient } from "../../test-utils/query-client";
 import { renderHookWithQueryClient } from "../../test-utils/query-client-render";
 
-// ============================================
-// Mocks
-// ============================================
-
 vi.mock("../../../modules/data/graphql", () => ({
   easGraphQL: (query: string) => query,
 }));
@@ -55,15 +51,7 @@ vi.mock("../../../modules/app/logger", () => ({
 import { queryKeys } from "../../../config/query-keys";
 import { useWorkApprovals } from "../../../hooks/work/useWorkApprovals";
 
-// ============================================
-// Test helpers
-// ============================================
-
 const TEST_CHAIN_ID = 11155111;
-
-// ============================================
-// Tests
-// ============================================
 
 describe("useWorkApprovals", () => {
   let queryClient: QueryClient;
@@ -74,10 +62,6 @@ describe("useWorkApprovals", () => {
     mockQueryFn.mockResolvedValue({ data: null, error: null });
     mockGetWorksByUIDs.mockResolvedValue([]);
   });
-
-  // ------------------------------------------
-  // Query key correctness
-  // ------------------------------------------
 
   describe("query key", () => {
     it("uses queryKeys.workApprovals.byAttester directly without fallback", async () => {
@@ -166,10 +150,6 @@ describe("useWorkApprovals", () => {
       });
     });
   });
-
-  // ------------------------------------------
-  // Memoization stability
-  // ------------------------------------------
 
   describe("memoization", () => {
     it("returns stable computed values across re-renders when data hasn't changed", async () => {
@@ -344,10 +324,6 @@ describe("useWorkApprovals", () => {
       expect(result.current.approvals[1].id).toBe("0xOlder");
     });
   });
-
-  // ------------------------------------------
-  // Error handling
-  // ------------------------------------------
 
   describe("error handling", () => {
     it("returns empty arrays on query error without throwing", async () => {

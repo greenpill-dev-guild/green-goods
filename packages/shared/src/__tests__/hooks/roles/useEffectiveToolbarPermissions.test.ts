@@ -10,8 +10,6 @@
 import { renderHook } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-// ── Mocks ──────────────────────────────────────────────────────────────────
-
 const mockUseAccount = vi.fn();
 vi.mock("wagmi", () => ({
   useAccount: () => mockUseAccount(),
@@ -38,8 +36,6 @@ vi.mock("../../../utils/blockchain/address", async (importOriginal) => {
 });
 
 import { useEffectiveToolbarPermissions } from "../../../hooks/roles/useEffectiveToolbarPermissions";
-
-// ── Helpers ────────────────────────────────────────────────────────────────
 
 const ADDR_USER = "0x1111111111111111111111111111111111111111";
 
@@ -102,8 +98,6 @@ function setupDefaults(
     activeGardenId: selectedGarden?.id ?? null,
   });
 }
-
-// ── Tests ──────────────────────────────────────────────────────────────────
 
 describe("useEffectiveToolbarPermissions", () => {
   beforeEach(() => {

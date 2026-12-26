@@ -27,7 +27,6 @@ import { vi } from "vitest";
  */
 function createDefaultHookMocks() {
   return {
-    // Auth hooks
     useAuth: vi.fn(() => ({
       isAuthenticated: false,
       isLoading: false,
@@ -41,14 +40,12 @@ function createDefaultHookMocks() {
       isLoading: false,
     })),
 
-    // Garden hooks
     useGardens: vi.fn(() => ({ data: [], isLoading: false })),
     useJoinGarden: vi.fn(() => ({
       joinGarden: vi.fn(),
       isJoining: false,
     })),
 
-    // Work hooks
     useWorks: vi.fn(() => ({
       works: [],
       isLoading: false,
@@ -57,17 +54,14 @@ function createDefaultHookMocks() {
       refetch: vi.fn(),
     })),
 
-    // Actions hooks
     useActions: vi.fn(() => ({ data: [], isLoading: false })),
 
-    // Offline hooks
     useOffline: vi.fn(() => ({
       isOnline: true,
       syncStatus: "idle" as const,
       pendingCount: 0,
     })),
 
-    // UI store
     useUIStore: vi.fn((selector?: (state: any) => any) => {
       const state = {
         isWorkDashboardOpen: false,
@@ -93,7 +87,6 @@ function createDefaultHookMocks() {
       return selector ? selector(state) : state;
     }),
 
-    // Audio
     useAudioRecording: vi.fn(() => ({
       isRecording: false,
       isRequesting: false,
@@ -103,16 +96,12 @@ function createDefaultHookMocks() {
       stop: vi.fn(),
     })),
 
-    // Roles
     useHasRole: vi.fn(() => ({ hasRole: false, isLoading: false })),
 
-    // ENS
     useEnsName: vi.fn(() => ({ data: null })),
 
-    // Tracking
     track: vi.fn(),
 
-    // Logger
     logger: {
       error: vi.fn(),
       warn: vi.fn(),

@@ -12,10 +12,6 @@
 import { renderHook } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-// ============================================
-// Mocks
-// ============================================
-
 vi.mock("../../../modules/app/logger", () => ({
   logger: {
     error: vi.fn(),
@@ -25,9 +21,7 @@ vi.mock("../../../modules/app/logger", () => ({
   },
 }));
 
-// ============================================
 // Import after mocks
-// ============================================
 
 import { useGardenTranslation } from "../../../hooks/translation/useGardenTranslation";
 import type { Translator } from "../../../modules/translation/browser-translator";
@@ -39,10 +33,6 @@ const unsupportedTranslator: Translator = {
   translate: vi.fn(),
   translateBatch: vi.fn(),
 };
-
-// ============================================
-// Test Helpers
-// ============================================
 
 function createGarden(overrides: Partial<Garden> = {}): Garden {
   return {
@@ -65,10 +55,6 @@ function createGarden(overrides: Partial<Garden> = {}): Garden {
     ...overrides,
   } as Garden;
 }
-
-// ============================================
-// Tests
-// ============================================
 
 describe("useGardenTranslation", () => {
   beforeEach(() => {

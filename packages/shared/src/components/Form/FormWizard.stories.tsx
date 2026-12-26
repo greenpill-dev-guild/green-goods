@@ -103,8 +103,6 @@ const meta: Meta<typeof FormWizard> = {
 export default meta;
 type Story = StoryObj<typeof FormWizard>;
 
-// --- Static step stories ---
-
 export const Default: Story = {
   args: {
     steps: mockSteps,
@@ -158,8 +156,6 @@ export const Step4_Review: Story = {
   },
 };
 
-// --- Validation state ---
-
 export const WithValidationMessage: Story = {
   args: {
     steps: mockSteps,
@@ -171,8 +167,6 @@ export const WithValidationMessage: Story = {
     children: <MockStepContent stepIndex={0} />,
   },
 };
-
-// --- Submitting state ---
 
 export const Submitting: Story = {
   args: {
@@ -186,8 +180,6 @@ export const Submitting: Story = {
   },
 };
 
-// --- Custom labels ---
-
 export const CustomLabels: Story = {
   args: {
     steps: twoSteps,
@@ -200,8 +192,6 @@ export const CustomLabels: Story = {
   },
 };
 
-// --- Two-step wizard ---
-
 export const TwoStepWizard: Story = {
   args: {
     steps: twoSteps,
@@ -213,8 +203,6 @@ export const TwoStepWizard: Story = {
     children: <MockStepContent stepIndex={1} />,
   },
 };
-
-// --- Interactive full-flow ---
 
 function InteractiveWizard() {
   const [currentStep, setCurrentStep] = useState(0);
@@ -273,8 +261,6 @@ export const FullFlow: Story = {
     await expect(backButton).toBeVisible();
   },
 };
-
-// --- Gallery ---
 
 export const Gallery: Story = {
   render: () => (

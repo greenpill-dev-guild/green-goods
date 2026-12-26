@@ -12,10 +12,6 @@
 import { renderHook } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-// ============================================
-// Mocks
-// ============================================
-
 vi.mock("../../../modules/app/logger", () => ({
   logger: {
     error: vi.fn(),
@@ -25,17 +21,11 @@ vi.mock("../../../modules/app/logger", () => ({
   },
 }));
 
-// ============================================
 // Import after mocks
-// ============================================
 
 import { useActionTranslation } from "../../../hooks/translation/useActionTranslation";
 import type { Action } from "../../../types/domain";
 import { createWrapper } from "../../test-utils/intl-wrapper";
-
-// ============================================
-// Test Helpers
-// ============================================
 
 function createAction(overrides: Partial<Action> = {}): Action {
   return {
@@ -57,10 +47,6 @@ function createAction(overrides: Partial<Action> = {}): Action {
     ...overrides,
   } as Action;
 }
-
-// ============================================
-// Tests
-// ============================================
 
 describe("useActionTranslation", () => {
   beforeEach(() => {

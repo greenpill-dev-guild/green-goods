@@ -12,7 +12,6 @@ import { vi } from "vitest";
 export const NO_EXPIRATION = 0n;
 export const ZERO_BYTES32 = "0x0000000000000000000000000000000000000000000000000000000000000000";
 
-// Mock SchemaEncoder class
 export class SchemaEncoder {
   constructor(_schema: string) {}
   encodeData(_data: Array<{ name: string; value: unknown; type: string }>) {
@@ -20,7 +19,6 @@ export class SchemaEncoder {
   }
 }
 
-// Mock EAS class
 export class EAS {
   constructor(_address: string) {}
   connect(_signer: unknown) {

@@ -21,10 +21,6 @@ vi.mock("../../../modules/app/logger", () => ({
 
 import { useAsyncEffect, useAsyncSetup } from "../../../hooks/utils/useAsyncEffect";
 
-// ============================================
-// useAsyncEffect
-// ============================================
-
 describe("useAsyncEffect", () => {
   beforeEach(() => {
     vi.useFakeTimers();
@@ -74,10 +70,6 @@ describe("useAsyncEffect", () => {
     });
   });
 
-  // ------------------------------------------
-  // Unmount behavior
-  // ------------------------------------------
-
   describe("unmount", () => {
     it("isMounted returns false after unmount", async () => {
       let checkMounted: (() => boolean) | undefined;
@@ -125,10 +117,6 @@ describe("useAsyncEffect", () => {
     });
   });
 
-  // ------------------------------------------
-  // Error handling
-  // ------------------------------------------
-
   describe("error handling", () => {
     it("calls onError callback when effect throws", async () => {
       const onError = vi.fn();
@@ -175,10 +163,6 @@ describe("useAsyncEffect", () => {
     });
   });
 
-  // ------------------------------------------
-  // Dependency changes
-  // ------------------------------------------
-
   describe("dependency changes", () => {
     it("re-runs effect when dependencies change", async () => {
       const effect = vi.fn().mockResolvedValue(undefined);
@@ -221,10 +205,6 @@ describe("useAsyncEffect", () => {
     });
   });
 });
-
-// ============================================
-// useAsyncSetup
-// ============================================
 
 describe("useAsyncSetup", () => {
   beforeEach(() => {

@@ -13,10 +13,6 @@ import {
   withTimeout,
 } from "../../../hooks/hypercerts/hypercert-utils";
 
-// ============================================
-// TimeoutError
-// ============================================
-
 describe("TimeoutError", () => {
   it("has correct name property", () => {
     const error = new TimeoutError("upload");
@@ -39,19 +35,11 @@ describe("TimeoutError", () => {
   });
 });
 
-// ============================================
-// RECEIPT_POLLING_TIMEOUT_MS
-// ============================================
-
 describe("RECEIPT_POLLING_TIMEOUT_MS", () => {
   it("is 120000 ms (2 minutes)", () => {
     expect(RECEIPT_POLLING_TIMEOUT_MS).toBe(120_000);
   });
 });
-
-// ============================================
-// withTimeout
-// ============================================
 
 describe("withTimeout", () => {
   beforeEach(() => {
@@ -107,7 +95,6 @@ describe("withTimeout", () => {
 
     const wrapped = withTimeout(promise, 5000, "longOp", controller.signal);
 
-    // Abort the signal
     controller.abort();
 
     await expect(wrapped).rejects.toThrow("longOp aborted");

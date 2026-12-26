@@ -14,12 +14,10 @@ import { createTestQueryClient } from "../../test-utils/query-client";
 import { renderHookWithProviders } from "../../test-utils/render-helpers";
 import type { Job, WorkJobPayload } from "../../../types/job-queue";
 
-// ── Constants ───────────────────────────────────────────────────────────────
 const TEST_CHAIN_ID = 11155111;
 const TEST_GARDEN = "0x2222222222222222222222222222222222222222";
 const TEST_PRIMARY_ADDRESS = "0x1111111111111111111111111111111111111111";
 
-// ── Mock data ───────────────────────────────────────────────────────────────
 const mockGetWorkListPage = vi.fn();
 vi.mock("../../../modules/job-queue/work-completions", () => ({
   retireWorkCompletionSnapshots: vi.fn(async () => {}),

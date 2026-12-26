@@ -13,10 +13,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createMockAction, createMockGarden } from "../../test-utils/mock-factories";
 import { renderHookWithQueryClient } from "../../test-utils/query-client-render";
 
-// ============================================
-// Mocks
-// ============================================
-
 const mockGetActions = vi.fn();
 const mockGetGardens = vi.fn();
 const mockGetGardeners = vi.fn();
@@ -44,10 +40,6 @@ import { GARDENS_HIDDEN_EVERYWHERE } from "../../../config/garden-visibility";
 import { useActions, useGardeners, useGardens } from "../../../hooks/blockchain/useBaseLists";
 import { Capital } from "../../../types/domain";
 
-// ============================================
-// Test helpers
-// ============================================
-
 function createQueryClient() {
   return new QueryClient({
     defaultOptions: {
@@ -62,10 +54,6 @@ function createQueryClient() {
   });
 }
 
-// ============================================
-// Tests
-// ============================================
-
 describe("useBaseLists", () => {
   let queryClient: QueryClient;
 
@@ -78,10 +66,6 @@ describe("useBaseLists", () => {
     onlineManager.setOnline(true);
     queryClient.clear();
   });
-
-  // ------------------------------------------
-  // useActions
-  // ------------------------------------------
 
   describe("useActions", () => {
     it("fetches and returns actions", async () => {
@@ -154,7 +138,6 @@ describe("useBaseLists", () => {
       expect(result.current.data).toBeUndefined();
       expect(result.current.isPending).toBe(true);
 
-      // Resolve the fetch
       resolvePromise!([createMockAction()]);
       await waitFor(() => {
         expect(result.current.isSuccess).toBe(true);
@@ -185,10 +168,6 @@ describe("useBaseLists", () => {
       expect(result.current.error?.message).toBe("GraphQL error");
     });
   });
-
-  // ------------------------------------------
-  // useGardens
-  // ------------------------------------------
 
   describe("useGardens", () => {
     it("fetches and returns gardens", async () => {
@@ -311,10 +290,6 @@ describe("useBaseLists", () => {
       });
     });
   });
-
-  // ------------------------------------------
-  // useGardeners
-  // ------------------------------------------
 
   describe("useGardeners", () => {
     it("fetches and returns gardeners", async () => {

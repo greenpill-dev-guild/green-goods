@@ -15,10 +15,6 @@ import { renderHookWithQueryClient } from "../../test-utils/query-client-render"
 const TEST_CHAIN_ID = 11155111;
 const TEST_GARDEN = "0x1111111111111111111111111111111111111111" as const;
 
-// ============================================
-// Mocks
-// ============================================
-
 const mockGetRegisteredOrders = vi.fn();
 
 vi.mock("../../../modules/data/marketplace", () => ({
@@ -37,10 +33,6 @@ vi.mock("../../../stores/useAdminStore", () => ({
 import { marketplaceKeys } from "../../../config/query-keys/hypercert";
 import { useHypercertListings } from "../../../hooks/hypercerts/useHypercertListings";
 import type { RegisteredOrderView } from "../../../types/hypercerts";
-
-// ============================================
-// Test Suite
-// ============================================
 
 describe("useHypercertListings", () => {
   let queryClient: QueryClient;

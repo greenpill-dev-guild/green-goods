@@ -53,12 +53,10 @@ vi.mock("@wagmi/core", () => ({
   readContract: (...args: unknown[]) => mockReadContract(...args),
 }));
 
-// Mock chain config
 vi.mock("../../../hooks/blockchain/useChainConfig", () => ({
   useCurrentChain: () => TEST_CHAIN_ID,
 }));
 
-// Mock wallet config
 vi.mock("../../../config/wallet-config", () => ({
   getWagmiConfig: () => ({}),
 }));
@@ -68,9 +66,7 @@ import { useGardenPools } from "../../../hooks/conviction/useGardenPools";
 import type { Address } from "../../../types/domain";
 import { PoolType, WeightScheme } from "../../../types/gardens-community";
 
-// ============================================
 // useGardenCommunity — subgraph path
-// ============================================
 
 describe("useGardenCommunity — subgraph path", () => {
   let queryClient: QueryClient;
@@ -105,7 +101,6 @@ describe("useGardenCommunity — subgraph path", () => {
 
     expect(result.current.community).not.toBeNull();
     expect(result.current.community?.communityAddress).toBe(TEST_COMMUNITY);
-    // Enriched from RPC
     expect(result.current.community?.weightScheme).toBe(WeightScheme.Exponential);
     expect(result.current.community?.goodsTokenAddress).toBe(TEST_GOODS_TOKEN);
     expect(result.current.community?.stakeAmount).toBe(1000000000000000000n);
@@ -217,9 +212,7 @@ describe("useGardenCommunity — subgraph path", () => {
   });
 });
 
-// ============================================
 // useGardenCommunity — RPC fallback path
-// ============================================
 
 describe("useGardenCommunity — RPC fallback", () => {
   let queryClient: QueryClient;
@@ -308,9 +301,7 @@ describe("useGardenCommunity — RPC fallback", () => {
   });
 });
 
-// ============================================
 // useGardenPools — subgraph path
-// ============================================
 
 describe("useGardenPools — subgraph path", () => {
   let queryClient: QueryClient;
@@ -462,9 +453,7 @@ describe("useGardenPools — subgraph path", () => {
   });
 });
 
-// ============================================
 // useGardenPools — RPC fallback path
-// ============================================
 
 describe("useGardenPools — RPC fallback", () => {
   let queryClient: QueryClient;

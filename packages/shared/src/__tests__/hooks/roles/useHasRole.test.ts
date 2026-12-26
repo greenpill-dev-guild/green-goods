@@ -17,10 +17,6 @@ const TEST_GARDEN = "0x1111111111111111111111111111111111111111" as `0x${string}
 const TEST_USER = "0x2222222222222222222222222222222222222222" as `0x${string}`;
 const ZERO_ADDRESS = "0x0000000000000000000000000000000000000000" as `0x${string}`;
 
-// ============================================
-// Mocks
-// ============================================
-
 const mockReadContract = vi.fn();
 
 vi.mock("@wagmi/core", () => ({
@@ -56,10 +52,6 @@ vi.mock("../../../utils/blockchain/garden-roles", () => ({
 }));
 
 import { useHasRole } from "../../../hooks/roles/useHasRole";
-
-// ============================================
-// Test Suite
-// ============================================
 
 describe("useHasRole", () => {
   let queryClient: QueryClient;

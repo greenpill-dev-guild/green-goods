@@ -176,7 +176,6 @@ export const Interactive: Story = {
     const humanButton = canvas.getByRole("button", { name: /human verification/i });
     await expect(humanButton).toHaveAttribute("aria-pressed", "false");
 
-    // Select Human
     await userEvent.click(humanButton);
     await expect(humanButton).toHaveAttribute("aria-pressed", "true");
 

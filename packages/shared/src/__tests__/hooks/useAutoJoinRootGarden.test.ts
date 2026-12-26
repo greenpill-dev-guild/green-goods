@@ -8,7 +8,6 @@ import type { QueryClient } from "@tanstack/react-query";
 import { act } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-// Mock wagmi
 vi.mock("wagmi", () => ({
   useWriteContract: vi.fn(() => ({
     writeContractAsync: vi.fn().mockResolvedValue("0xTxHash"),
@@ -20,19 +19,16 @@ vi.mock("@wagmi/core", () => ({
   readContract: vi.fn(),
 }));
 
-// Mock user hook
 const mockUseUser = vi.fn();
 vi.mock("../../hooks/auth/useUser", () => ({
   useUser: () => mockUseUser(),
 }));
 
-// Mock primary address hook
 const mockUsePrimaryAddress = vi.fn();
 vi.mock("../../hooks/auth/usePrimaryAddress", () => ({
   usePrimaryAddress: () => mockUsePrimaryAddress(),
 }));
 
-// Mock config
 vi.mock("../../config/app", () => ({
   ONBOARDED_STORAGE_KEY: "greengoods_user_onboarded",
 }));
@@ -53,7 +49,6 @@ vi.mock("../../config/default-chain", () => ({
   DEFAULT_CHAIN_ID: 11155111,
 }));
 
-// Mock utilities
 vi.mock("../../utils/blockchain/contracts", () => ({
   GardenAccountABI: [
     {
@@ -77,7 +72,6 @@ vi.mock("../../utils/errors/contract-errors", () => ({
   isAlreadyGardenerError: vi.fn((error) => error?.message?.includes("AlreadyGardener")),
 }));
 
-// Mock toast service
 vi.mock("../../components/toast", () => ({
   toastService: {
     success: vi.fn(),
@@ -96,7 +90,6 @@ import { renderHookWithQueryClient } from "../test-utils/query-client-render";
 describe("hooks/garden/useAutoJoinRootGarden", () => {
   let queryClient: QueryClient;
 
-  // Mock localStorage
   const localStorageMock = (() => {
     let store: Record<string, string> = {};
     return {
@@ -123,7 +116,6 @@ describe("hooks/garden/useAutoJoinRootGarden", () => {
       writable: true,
     });
 
-    // Default mocks
     mockUseUser.mockReturnValue({
       smartAccountAddress: MOCK_ADDRESSES.smartAccount,
       smartAccountClient: createMockSmartAccountClient(),

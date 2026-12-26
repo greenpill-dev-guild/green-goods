@@ -8,7 +8,6 @@
 import { act, renderHook } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-// Mock theme utilities
 const mockGetTheme = vi.fn();
 const mockGetResolvedTheme = vi.fn();
 const mockSetThemeAPI = vi.fn();

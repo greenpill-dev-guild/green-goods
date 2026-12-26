@@ -10,8 +10,6 @@ import { renderHook } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createMockGarden, createMockWork } from "../../test-utils/mock-factories";
 
-// ── Mocks ──────────────────────────────────────────────────────────────────
-
 const mockUseGardens = vi.fn();
 
 vi.mock("../../../hooks/blockchain/useBaseLists", () => ({
@@ -19,8 +17,6 @@ vi.mock("../../../hooks/blockchain/useBaseLists", () => ({
 }));
 
 import { useCrossGardenQueue } from "../../../hooks/work/useCrossGardenQueue";
-
-// ── Tests ──────────────────────────────────────────────────────────────────
 
 describe("useCrossGardenQueue", () => {
   beforeEach(() => {

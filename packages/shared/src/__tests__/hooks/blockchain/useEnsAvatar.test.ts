@@ -13,10 +13,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createTestQueryClient } from "../../test-utils/query-client";
 import { renderHookWithQueryClient } from "../../test-utils/query-client-render";
 
-// ============================================
-// Mocks
-// ============================================
-
 const mockResolveEnsAvatar = vi.fn();
 const mockGetCachedAvatar = vi.fn();
 const mockCacheAvatar = vi.fn();
@@ -32,16 +28,8 @@ vi.mock("../../../utils/storage/avatar-cache", () => ({
 
 import { useEnsAvatar } from "../../../hooks/blockchain/useEnsAvatar";
 
-// ============================================
-// Test helpers
-// ============================================
-
 const VALID_ADDRESS = "0xd8dA6BF26964aF9D7eEd9e03E53415D37aA96045" as `0x${string}`;
 const AVATAR_URL = "https://euc.li/vitalik.eth";
-
-// ============================================
-// Tests
-// ============================================
 
 describe("useEnsAvatar", () => {
   let queryClient: QueryClient;
@@ -52,9 +40,7 @@ describe("useEnsAvatar", () => {
     mockGetCachedAvatar.mockReturnValue(null);
   });
 
-  // ------------------------------------------
   // Successful fetch from network
-  // ------------------------------------------
 
   describe("network resolution", () => {
     it("fetches avatar from ENS when not in cache", async () => {
@@ -88,9 +74,7 @@ describe("useEnsAvatar", () => {
     });
   });
 
-  // ------------------------------------------
   // Cache hit (offline support)
-  // ------------------------------------------
 
   describe("cache behavior", () => {
     it("returns cached avatar without calling ENS resolver", async () => {
@@ -108,10 +92,6 @@ describe("useEnsAvatar", () => {
       expect(mockResolveEnsAvatar).not.toHaveBeenCalled();
     });
   });
-
-  // ------------------------------------------
-  // Disabled states
-  // ------------------------------------------
 
   describe("disabled states", () => {
     it("does not fetch when address is null", async () => {
@@ -166,10 +146,6 @@ describe("useEnsAvatar", () => {
     });
   });
 
-  // ------------------------------------------
-  // Error handling
-  // ------------------------------------------
-
   describe("error handling", () => {
     it("sets error state when resolver rejects", async () => {
       mockResolveEnsAvatar.mockRejectedValue(new Error("IPFS gateway timeout"));
@@ -184,10 +160,6 @@ describe("useEnsAvatar", () => {
       expect(result.current.error?.message).toBe("IPFS gateway timeout");
     });
   });
-
-  // ------------------------------------------
-  // Query key correctness
-  // ------------------------------------------
 
   describe("query key", () => {
     it("caches using lowercase address in query key", async () => {
