@@ -110,8 +110,9 @@ describe("generateMerkleTree", () => {
       createEntry(VALID_ADDRESS_2, 200n),
       createEntry(VALID_ADDRESS_3, 300n),
     ];
-    const { tree } = generateMerkleTree(entries);
+    const { tree, root } = generateMerkleTree(entries);
 
+    expect(root).toBe(tree.root);
     for (const [address, units] of [
       [CHECKSUM_ADDRESS, 100n],
       [VALID_ADDRESS_2, 200n],
@@ -120,5 +121,19 @@ describe("generateMerkleTree", () => {
       expect(tree.verify([address, units], tree.getProof([address, units]))).toBe(true);
     }
     expect(() => tree.getProof([VALID_ADDRESS_2, 201n])).toThrow();
+  });
+
+  it("holds every entry of a long allowlist", () => {
+    const entries = Array.from({ length: 100 }, (_, i) =>
+      createEntry(`0x${String(i + 1).padStart(40, "0")}` as `0x${string}`, BigInt(1000 * (i + 1)))
+    );
+    const { tree, leaves } = generateMerkleTree(entries);
+
+    expect(leaves).toHaveLength(100);
+    expect(
+      entries.every(({ address, units }) =>
+        tree.verify([address, units], tree.getProof([address, units]))
+      )
+    ).toBe(true);
   });
 });

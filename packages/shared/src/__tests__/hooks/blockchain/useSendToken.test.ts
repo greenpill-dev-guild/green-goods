@@ -379,7 +379,10 @@ describe("Celo send safety", () => {
   it("reads, sends, confirms and invalidates only the selected Celo chain", async () => {
     const { result } = renderSendToken();
     const invalidate = vi.spyOn(queryClient, "invalidateQueries");
-    await result.current.mutateAsync(input);
+    await expect(result.current.mutateAsync(input)).resolves.toMatchObject({
+      account: ACCOUNT.toLowerCase(),
+    });
+    expect(mockSendContractCall).toHaveBeenCalledOnce();
     expect(mockClientForChain.mock.calls.every(([chain]) => chain === 42220)).toBe(true);
     expect(mockSendContractCall).toHaveBeenCalledWith(
       expect.objectContaining({ chainId: 42220 }),

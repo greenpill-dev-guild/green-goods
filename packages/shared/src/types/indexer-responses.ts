@@ -3,11 +3,6 @@
  *
  * Type definitions for the Green Goods indexer (Envio) GraphQL API responses.
  * Import these explicitly instead of relying on global declarations.
- *
- * @example
- * ```typescript
- * import type { IndexerGarden, IndexerGardensResponse } from '@green-goods/shared';
- * ```
  */
 
 import type { Address } from "./domain";

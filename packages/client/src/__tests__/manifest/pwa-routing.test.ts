@@ -3,11 +3,16 @@ import {
   APP_ROUTES,
   PWA_APP_SCOPE,
   PWA_DEV_SERVICE_WORKER_SCRIPT,
+  PUBLIC_PWA_ORIGIN,
   PWA_MANIFEST_ID,
   createPwaRoutingConfig,
 } from "../../config/pwaRouting";
 
 describe("PWA routing manifest config", () => {
+  it("names the production site as the App's public home", () => {
+    expect(PUBLIC_PWA_ORIGIN).toBe("https://www.greengoods.app");
+  });
+
   it("serves the dev service worker from the origin root, not relative to nested routes", () => {
     expect(PWA_DEV_SERVICE_WORKER_SCRIPT.startsWith("/")).toBe(true);
     expect(PWA_DEV_SERVICE_WORKER_SCRIPT).toBe("/dev-sw.js?dev-sw");

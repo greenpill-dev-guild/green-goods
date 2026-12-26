@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, expectTypeOf, it } from "vitest";
 import {
   buildPublicGardenImpactPath,
   createProviderProofRegistry,
@@ -6,7 +6,11 @@ import {
   derivePublicGardenSlug,
   PUBLIC_AGENT_ROUTES,
 } from "../public-contracts";
-import { buildPublicFundingAvailabilityKey, type Address } from "../public-contracts/core";
+import {
+  type Address,
+  buildPublicFundingAvailabilityKey,
+  type PublicFundingAvailabilityReasonCode,
+} from "../public-contracts/core";
 
 const gardenA = "0x1111111111111111111111111111111111111111" as Address;
 const gardenB = "0x2222222222222222222222222222222222222222" as Address;
@@ -55,6 +59,12 @@ describe("@green-goods/shared/public-contracts", () => {
     expect(buildPublicGardenImpactPath(11155111, gardenA)).toBe(
       `/public/gardens/11155111/${gardenA}/impact`
     );
+  });
+
+  it("keeps amount limits out of the reasons a funding route is unavailable", () => {
+    expectTypeOf<
+      Extract<PublicFundingAvailabilityReasonCode, "amount_below_min" | "amount_above_max">
+    >().toBeNever();
   });
 
   it("keeps absent provider proof hidden by default", () => {

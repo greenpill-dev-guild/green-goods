@@ -255,8 +255,6 @@ describe("Time Utilities", () => {
       expect(date).toBeInstanceOf(Date);
     });
   });
-
-  // Note: toDateInputValue and fromDateInputValue tests are in date-input.test.ts
 });
 
 describe("formatReportingPeriod", () => {

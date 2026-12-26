@@ -12,11 +12,12 @@
 
 import type { TypedDocumentNode } from "@graphql-typed-document-node/core";
 import type { RequestDocument } from "graphql-request";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { logger } from "../../../modules/app/logger";
 import type { GraphQLReader } from "../../../modules/data/graphql-client";
 
 import { getGardenHypercerts } from "../../../modules/data/hypercerts-fetch";
+import { getHypercertMetadataFromIpfs } from "../../../modules/data/hypercerts-metadata";
 
 describe("getGardenHypercerts query contract (PRD-559 regression)", () => {
   const queryMock = vi.fn();
@@ -96,5 +97,40 @@ describe("getGardenHypercerts read failures", () => {
     ).resolves.toEqual([]);
 
     logged.mockRestore();
+  });
+});
+
+describe("getHypercertMetadataFromIpfs", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("reads the title, description, picture and work scope a certificate's document states", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () =>
+        Response.json({
+          name: "Document title",
+          description: "Document description",
+          image: "https://example.com/certificate.png",
+          hypercert: { work_scope: { value: ["Agroforestry", "Waste"] } },
+        })
+      )
+    );
+
+    await expect(getHypercertMetadataFromIpfs("ipfs://bafy-metadata")).resolves.toEqual({
+      title: "Document title",
+      description: "Document description",
+      imageUri: "https://example.com/certificate.png",
+      workScopes: ["Agroforestry", "Waste"],
+    });
+  });
+
+  it("adds nothing when the document cannot be read", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response(null, { status: 504 }))
+    );
+    await expect(getHypercertMetadataFromIpfs("ipfs://bafy-metadata")).resolves.toEqual({});
   });
 });

@@ -45,6 +45,10 @@ describe("public social previews", () => {
       expect(preview.socialImageUrl).toMatch(new RegExp(`^${PUBLIC_SOCIAL_PREVIEW_ORIGIN}/`));
     }
 
+    // The key names the picture's file, so a wrong one would overwrite another route's card.
+    for (const [route, preview] of Object.entries(publicSocialPreviews)) {
+      expect(preview.key).toBe(route);
+    }
     expect(publicSocialPreviews.home.socialImagePath).toBe("/social-home.png");
     expect(publicSocialPreviews.fund.socialImagePath).toBe("/social/fund.png");
   });

@@ -2,9 +2,8 @@
  * Prefetch Utility Tests
  * @vitest-environment happy-dom
  *
- * Tests the ensureBaseLists and ensureHomeData prefetch functions.
- * These use the module-level queryClient to warm the cache with
- * actions, gardens, and gardeners data.
+ * Tests ensureBaseLists, which uses the module-level queryClient to warm the
+ * cache with actions, gardens, and gardeners data.
  */
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -69,16 +68,16 @@ describe("prefetch utilities", () => {
       expect(calls[2][0].queryKey).toEqual(["greengoods", "gardeners"]);
     });
 
-    it("returns three promises for each data type", () => {
-      mockGetActions.mockResolvedValue([]);
-      mockGetGardens.mockResolvedValue([]);
-      mockGetGardeners.mockResolvedValue([]);
+    it("returns each list under its own name", async () => {
+      mockGetActions.mockResolvedValue(["action"]);
+      mockGetGardens.mockResolvedValue(["garden"]);
+      mockGetGardeners.mockResolvedValue(["gardener"]);
 
       const result = ensureBaseLists();
 
-      expect(result).toHaveProperty("actionsPromise");
-      expect(result).toHaveProperty("gardensPromise");
-      expect(result).toHaveProperty("gardenersPromise");
+      await expect(result.actionsPromise).resolves.toEqual(["action"]);
+      await expect(result.gardensPromise).resolves.toEqual(["garden"]);
+      await expect(result.gardenersPromise).resolves.toEqual(["gardener"]);
     });
 
     it("invokes the correct fetch functions", () => {

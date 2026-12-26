@@ -11,16 +11,15 @@
  *
  * API RESPONSES:
  *   eas-responses.ts - Parsed EAS attestation data (EASWork, EASWorkApproval, etc.)
- *   indexer-responses.ts - Green Goods indexer responses (IndexerGarden, etc.)
+ *   indexer-responses.ts - Green Goods indexer responses (IndexerCommitmentPayoutPlan, etc.)
  *
  * OFFLINE/QUEUE SYSTEM:
  *   job-queue.ts - Job queue, WorkDraftRecord, file serialization
  *   offline.ts - OfflineStatus, SyncMetrics, OfflineSettings
  *
  * INFRASTRUCTURE:
- *   auth.ts - AuthMode, BaseAuthContext, SmartAccountClientResolver
- *   contracts.ts - NetworkContracts, DeploymentParams
- *   blockchain.ts - ChainId, DeploymentConfig
+ *   auth.ts - AuthMode, SmartAccountClientResolver
+ *   contracts.ts - NetworkContracts
  *
  * GENERATED (do not edit manually):
  *   green-goods.d.ts - Indexer GraphQL schema (gql.tada)
