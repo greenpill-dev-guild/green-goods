@@ -1,13 +1,9 @@
-import { AppBar } from "@green-goods/shared/components/Canvas/AppBar";
 import { GardenChip } from "@green-goods/shared/components/Canvas/GardenChip";
-import { MainSheet } from "@green-goods/shared/components/Canvas/MainSheet";
-import {
-  NavigationBar,
-  type ToolbarSlot,
-} from "@green-goods/shared/components/Canvas/NavigationBar";
+import type { ToolbarSlot } from "@green-goods/shared/components/Canvas/NavigationBar";
 import { RiAppsLine, RiHammerLine, RiSeedlingLine, RiTeamLine } from "@remixicon/react";
 import type { Meta, StoryObj } from "@storybook/react";
 import { expect, fn, within } from "storybook/test";
+import { AppBar, MainSheet, NavigationBar } from "@/components/Shell";
 import { withCanvasFrame } from "../../../../shared/.storybook/decorators";
 import { expectAdminShellDarkPalette } from "../../views/storybookPaletteAssertions";
 
