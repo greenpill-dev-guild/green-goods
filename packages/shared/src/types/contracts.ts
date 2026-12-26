@@ -86,9 +86,3 @@ export interface CreateGardenParams {
   /** Addresses to grant Steward role atomically during mint */
   stewards: Address[];
 }
-
-export interface DeploymentParams {
-  contractType: string;
-  chainId: number;
-  initParams?: unknown[];
-}

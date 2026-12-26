@@ -7,10 +7,7 @@ import {
   parseCommitmentMetadata,
   rewardCentsAsSet,
 } from "../modules/commitment-pooling/metadata";
-import {
-  promiseRewardLegsOf,
-  rewardCentsAsSetTotal,
-} from "../modules/commitment-pooling/reward-legs";
+import { promiseRewardLegsOf } from "../modules/commitment-pooling/reward-legs";
 import {
   buildCommitmentCreationPayload,
   COMMITMENT_COMPOSER_DEFAULTS,
@@ -298,7 +295,6 @@ describe("commitment reward legs, declared at Create", () => {
       ["celo-settlement", "G$", 42220, wei],
       ["garden-safe", "USDC", 42161, 5_000_000n],
     ]);
-    expect(rewardCentsAsSetTotal(read!)).toBe(1_000n);
   });
 
   it("records the G$ price and the declared parts when a promise is created", () => {
@@ -415,15 +411,13 @@ describe("commitment reward legs, declared at Create", () => {
         legs: [expect.objectContaining({ symbol: "G$" })],
       });
     }
-    // A total never mixes dollars as set with a G$ part an Edit Reward has since changed.
+    // A G$ part an Edit Reward has since changed no longer reads at the dollars first set.
     expect(
-      rewardCentsAsSetTotal(
-        promiseRewardLegsOf(
-          { ...goodDollarPromise, considerationAmount: wei * 2n },
-          buildCommitmentMetadata({ title: "Survey", reward, rewardLegs: [usdcLeg] })
-        )!
-      )
-    ).toBeNull();
+      promiseRewardLegsOf(
+        { ...goodDollarPromise, considerationAmount: wei * 2n },
+        buildCommitmentMetadata({ title: "Survey", reward, rewardLegs: [usdcLeg] })
+      )?.legs.map((leg) => leg.usdCentsAsSet)
+    ).toEqual([null, 500n]);
   });
 
   it("refuses legs no reader could use: a token twice, too many, or a bad amount", () => {

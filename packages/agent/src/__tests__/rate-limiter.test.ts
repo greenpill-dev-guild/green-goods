@@ -5,7 +5,7 @@
  */
 
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { formatRateLimitWait, RATE_LIMITS, RateLimiter } from "../services/rate-limiter";
+import { RATE_LIMITS, RateLimiter } from "../services/rate-limiter";
 
 describe("RateLimiter", () => {
   let limiter: RateLimiter;
@@ -184,25 +184,6 @@ describe("RateLimiter", () => {
       expect(result2.allowed).toBe(true);
       expect(result3.allowed).toBe(false);
     });
-  });
-});
-
-describe("formatRateLimitWait", () => {
-  it("formats seconds correctly", () => {
-    expect(formatRateLimitWait(1000)).toBe("1 second");
-    expect(formatRateLimitWait(5000)).toBe("5 seconds");
-    expect(formatRateLimitWait(30000)).toBe("30 seconds");
-  });
-
-  it("formats minutes correctly", () => {
-    expect(formatRateLimitWait(60000)).toBe("1 minute");
-    expect(formatRateLimitWait(120000)).toBe("2 minutes");
-    expect(formatRateLimitWait(300000)).toBe("5 minutes");
-  });
-
-  it("rounds up partial seconds/minutes", () => {
-    expect(formatRateLimitWait(1500)).toBe("2 seconds");
-    expect(formatRateLimitWait(65000)).toBe("2 minutes");
   });
 });
 

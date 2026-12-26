@@ -66,21 +66,3 @@ export function relativeTimeStyle(
 ): "long" | "short" {
   return style === "short" && (unit === "month" || unit === "year") ? "long" : style;
 }
-
-/**
- * Format a timestamp to relative time (e.g., "2 hours ago", "3 days ago")
- *
- * Accepts seconds or milliseconds. Falls back to "just now" for very recent events.
- *
- * English-only by design — the strings are hardcoded. Inside a React tree,
- * prefer `getRelativeTimeParts` + react-intl's `formatRelativeTime` so the
- * value follows the active locale.
- */
-export function formatRelativeTime(timestamp: number | string | Date): string {
-  const parts = getRelativeTimeParts(timestamp);
-
-  if (!parts) return "just now";
-
-  const magnitude = Math.abs(parts.value);
-  return `${magnitude} ${parts.unit}${magnitude > 1 ? "s" : ""} ago`;
-}

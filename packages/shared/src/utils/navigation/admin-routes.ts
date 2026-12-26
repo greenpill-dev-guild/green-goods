@@ -13,7 +13,6 @@ export type AdminWorkspaceId =
 
 export type AdminSignalPoolType = "hypercert" | "action";
 export type AdminReviewMode = "work" | "assess" | "certify" | "confirm";
-export type AdminReviewView = AdminReviewMode;
 export type AdminGardenMode = "health" | "activity" | "impact" | "pool";
 export type AdminCommunityMode = "members" | "coordination" | "endowment" | "payouts";
 export type AdminReviewSort = "newest" | "oldest";
@@ -68,7 +67,6 @@ export interface AdminCommunityRouteContext {
 
 export const ADMIN_GARDEN_ID_PARAM = "gardenId";
 export const ADMIN_GARDEN_LEGACY_SHARE_PARAM = "gardenAddress";
-export const ADMIN_GARDEN_SHARE_PARAM = ADMIN_GARDEN_ID_PARAM;
 
 export const ADMIN_WORKSPACE_ROOTS: Record<AdminWorkspaceId, string> = {
   home: "/",

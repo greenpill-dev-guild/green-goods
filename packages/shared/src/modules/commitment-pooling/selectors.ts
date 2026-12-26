@@ -27,12 +27,6 @@ export function selectCommitmentPoolingAvailability(
   return { status: "available", capability };
 }
 
-export function selectSeenCommitments<T extends { creationSeen: boolean }>(
-  rows: readonly T[]
-): T[] {
-  return rows.filter((row) => row.creationSeen);
-}
-
 /** Who is reading a commitment. Never inferred from a state id or a title. */
 export type CommitmentSeat = "provider" | "confirmer" | "contributor" | "bystander";
 
@@ -201,49 +195,6 @@ export function deriveCommitmentState(
   return onchain;
 }
 
-export interface DeclaredValueSummary {
-  declaredValueBasis: string;
-  commitmentCount: number;
-  declaredValue: bigint;
-}
-
-export function selectDeclaredValueSummaries(
-  commitments: readonly CommitmentReadModel[]
-): DeclaredValueSummary[] {
-  const grouped = new Map<string, DeclaredValueSummary>();
-  for (const commitment of commitments) {
-    const basis = commitment.declaredValueBasis;
-    const value = commitment.declaredUnitValue;
-    if (!commitment.creationSeen || !basis || value === null || value <= 0n) continue;
-    const current = grouped.get(basis) ?? {
-      declaredValueBasis: basis,
-      commitmentCount: 0,
-      declaredValue: 0n,
-    };
-    current.commitmentCount += 1;
-    current.declaredValue += value * commitment.targetUnits;
-    grouped.set(basis, current);
-  }
-  return [...grouped.values()].sort((left, right) =>
-    left.declaredValueBasis < right.declaredValueBasis
-      ? -1
-      : left.declaredValueBasis > right.declaredValueBasis
-        ? 1
-        : 0
-  );
-}
-
-export function parseHypercertBundle(input: {
-  bundleKind?: string | null;
-  metadataReconciliationRequired: boolean;
-}): { status: "metadata-pending" } | { status: "ready"; bundleKind: "WORK_LEGACY" | "COMMITMENT" } {
-  if (input.metadataReconciliationRequired) return { status: "metadata-pending" };
-  return {
-    status: "ready",
-    bundleKind: input.bundleKind === "COMMITMENT" ? "COMMITMENT" : "WORK_LEGACY",
-  };
-}
-
 export type CommitmentReadinessBlocker =
   | "wrong-state"
   | "pool-not-open"
@@ -307,60 +258,6 @@ export function selectCommitmentReadiness(input: {
   return { ready: blockers.length === 0, blockers };
 }
 
-export function selectRequirementProgress(
-  requirements: readonly {
-    requirementIndex: number;
-    requiredCount: number;
-    approvedCount: number;
-  }[]
-) {
-  return requirements.map((requirement) => ({
-    ...requirement,
-    approvedForProgress: Math.min(requirement.approvedCount, requirement.requiredCount),
-    complete:
-      requirement.requiredCount > 0 && requirement.approvedCount >= requirement.requiredCount,
-  }));
-}
-
-export type ClaimPreflightBlocker =
-  | "wrong-state"
-  | "creator-cannot-claim"
-  | "garden-claim-disabled-in-garden-pool"
-  | "creator-operated-garden"
-  | "protocol-self-target";
-
-export function selectClaimPreflight(input: {
-  state: string;
-  creator: Address;
-  claimant: Address;
-  claimType: "GARDEN" | "INDIVIDUAL";
-  poolType: "GARDEN" | "PROTOCOL";
-  gardenContext?: Address | null;
-  creatorOperatesGarden?: boolean;
-  protocolGarden?: Address | null;
-}): { allowed: boolean; blockers: ClaimPreflightBlocker[] } {
-  const blockers: ClaimPreflightBlocker[] = [];
-  if (input.state !== "OFFERED" && input.state !== "REQUESTED") blockers.push("wrong-state");
-  if (input.creator.toLowerCase() === input.claimant.toLowerCase()) {
-    blockers.push("creator-cannot-claim");
-  }
-  if (input.claimType === "GARDEN" && input.poolType === "GARDEN") {
-    blockers.push("garden-claim-disabled-in-garden-pool");
-  }
-  if (input.claimType === "GARDEN" && input.creatorOperatesGarden) {
-    blockers.push("creator-operated-garden");
-  }
-  if (
-    input.claimType === "GARDEN" &&
-    input.gardenContext &&
-    input.protocolGarden &&
-    input.gardenContext.toLowerCase() === input.protocolGarden.toLowerCase()
-  ) {
-    blockers.push("protocol-self-target");
-  }
-  return { allowed: blockers.length === 0, blockers };
-}
-
 /** What closed a superseded claim request: a take-up, or the promise ending before one. */
 export type ClaimSupersededBy = "taken-up" | "canceled" | "expired";
 
@@ -377,25 +274,6 @@ export function selectClaimSupersededBy(
   if (claim.resolutionCode === "COMMITMENT_CANCELLED") return "canceled";
   if (claim.resolutionCode === "COMMITMENT_EXPIRED") return "expired";
   return "taken-up";
-}
-
-export function selectContributorRemoval(input: {
-  active: boolean;
-  isLead: boolean;
-  approvedWorkCredits: number;
-  evidenceCredits: number;
-  uncountedLinkedWorkCount: number;
-  rosterFrozen: boolean;
-}) {
-  const blockers = [
-    ...(!input.active ? ["not-active" as const] : []),
-    ...(input.isLead ? ["lead-provider" as const] : []),
-    ...(input.approvedWorkCredits > 0 ? ["approved-work-credit" as const] : []),
-    ...(input.evidenceCredits > 0 ? ["evidence-credit" as const] : []),
-    ...(input.uncountedLinkedWorkCount > 0 ? ["linked-work" as const] : []),
-    ...(input.rosterFrozen ? ["roster-frozen" as const] : []),
-  ];
-  return { allowed: blockers.length === 0, blockers };
 }
 
 export function selectConfirmationEligibility(input: {
@@ -429,23 +307,6 @@ export function selectConfirmationEligibility(input: {
   return { allowed: false, path: null, reason: "not-eligible" } as const;
 }
 
-export function selectCycleDerivedState(input: {
-  state: string;
-  endTime?: bigint | null;
-  now: bigint;
-  liveCommitmentCount: bigint;
-  readyCommitmentCount: bigint;
-}): string {
-  if (input.state !== "OPEN") return input.state;
-  if (
-    (input.endTime !== null && input.endTime !== undefined && input.now > input.endTime) ||
-    (input.liveCommitmentCount > 0n && input.liveCommitmentCount === input.readyCommitmentCount)
-  ) {
-    return "REVIEWING";
-  }
-  return "IN_PROGRESS";
-}
-
 export function selectPoolClosureEligibility(input: {
   liveCommitmentCount: bigint;
   nonTerminalCycleCount: bigint;
@@ -457,22 +318,6 @@ export function selectPoolClosureEligibility(input: {
       ...(input.nonTerminalCycleCount > 0n ? ["non-terminal-cycles" as const] : []),
     ],
   };
-}
-
-export function selectHypercertCycleEligibility(input: {
-  cycleId: bigint;
-  cycleState: string;
-  commitmentStates: readonly string[];
-}) {
-  const blockers = [
-    ...(input.cycleId === 0n ? ["cycle-required" as const] : []),
-    ...(input.cycleState !== "RECONCILED" ? ["cycle-not-reconciled" as const] : []),
-    ...(input.commitmentStates.length === 0 ||
-    input.commitmentStates.some((state) => state !== "FULFILLED")
-      ? ["unfulfilled-commitment" as const]
-      : []),
-  ];
-  return { allowed: blockers.length === 0, blockers };
 }
 
 function hasNonZeroIdentity(value?: string | null): boolean {

@@ -24,14 +24,3 @@ export function ensureBaseLists(chainId: number = DEFAULT_CHAIN_ID) {
   void Promise.allSettled([actionsPromise, gardensPromise, gardenersPromise]);
   return { actionsPromise, gardensPromise, gardenersPromise };
 }
-
-/** Prefetches base lists and resolves their values for use in loaders or SSR. */
-export async function ensureHomeData(chainId: number = DEFAULT_CHAIN_ID) {
-  const { actionsPromise, gardensPromise, gardenersPromise } = ensureBaseLists(chainId);
-  const [actions, gardens, gardeners] = await Promise.all([
-    actionsPromise,
-    gardensPromise,
-    gardenersPromise,
-  ]);
-  return { actions, gardens, gardeners };
-}

@@ -73,6 +73,5 @@ export async function getAllVaultDeposits(
 export {
   createVaultRepository,
   type RepositoryResult,
-  type VaultRepository,
   vaultRepository,
 } from "./vault-repository";

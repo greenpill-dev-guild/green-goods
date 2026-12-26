@@ -340,10 +340,6 @@ vi.mock("@green-goods/shared/utils/action/parsers", () => ({
     uid === null
       ? null
       : (actions.find((action) => Number(action.id.split("-").pop()) === uid) ?? null),
-  getActionTitle: (actions: Action[], uid: number | null, fallback = "Unknown Action") =>
-    uid === null
-      ? fallback
-      : (actions.find((action) => Number(action.id.split("-").pop()) === uid)?.title ?? fallback),
   parseActionUID: (compositeId: string | undefined | null) => {
     if (!compositeId) return null;
     const uid = Number(String(compositeId).split("-").pop());

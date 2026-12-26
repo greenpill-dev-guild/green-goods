@@ -6,12 +6,6 @@ import { DatePicker } from "../../components/DatePicker/DatePicker";
 import { FormInput } from "../../components/Form/FormInput";
 import { FormTextarea } from "../../components/Form/FormTextarea";
 import { Select, SelectTrigger, SelectValue } from "../../components/Form/Select";
-import {
-  cardShellVariants,
-  controlInputVariants,
-  iconButtonVariants,
-  selectTriggerVariants,
-} from "../../components/Tokens/foundation";
 
 describe("design system foundation", () => {
   it("uses shared text control styling by default", () => {
@@ -57,25 +51,6 @@ describe("design system foundation", () => {
     expect(trigger).toHaveClass("gg-control");
     expect(trigger).toHaveClass("gg-control-trigger");
     expect(trigger).toHaveAttribute("data-size", "sm");
-  });
-
-  it("exposes one shared control sizing contract for native inputs and selects", () => {
-    expect(controlInputVariants({ size: "sm" })).toContain("min-h-10");
-    expect(controlInputVariants({ size: "sm" })).toContain("type-field");
-    expect(selectTriggerVariants({ size: "sm" })).toContain("min-h-10");
-    expect(selectTriggerVariants({ size: "sm" })).toContain("rounded-xl");
-  });
-
-  it("exposes a shared icon button size contract", () => {
-    expect(iconButtonVariants({ size: "sm" })).toContain("size-10");
-    expect(iconButtonVariants({ size: "md" })).toContain("size-11");
-    expect(iconButtonVariants({ size: "lg" })).toContain("size-12");
-  });
-
-  it("uses one shared card shell contract", () => {
-    expect(cardShellVariants()).toContain("rounded-2xl");
-    expect(cardShellVariants()).toContain("border-stroke-soft-200");
-    expect(cardShellVariants({ interactive: true })).toContain("hover:border-stroke-sub-300");
   });
 
   // The date picker's arrows are laid across the month title's row and come

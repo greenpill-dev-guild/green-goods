@@ -2,8 +2,8 @@
  * Calendar-date helpers for local-time widget boundaries.
  *
  * Use this pair with DatePicker, which creates and renders local-midnight Dates.
- * Use the UTC-based `toDateInputValue` / `fromDateInputValue` pair for native
- * date inputs and persisted instants. Mixing the pairs can shift the visible day.
+ * A persisted instant is a day in UTC, so reading one with this pair can shift
+ * the visible day.
  *
  * A form that keeps the persisted instant itself, not a calendar key, crosses
  * that boundary on every read and write: give the picker

@@ -166,11 +166,6 @@ export const trackAuthSessionRestored = createTracker<AuthPasskeyTelemetry>(
   ANALYTICS_EVENTS.AUTH_SESSION_RESTORED
 );
 
-export const trackAuthSwitchMethod = createTracker<{
-  from: "passkey" | "wallet";
-  to: "passkey" | "wallet";
-}>(ANALYTICS_EVENTS.AUTH_SWITCH_METHOD);
-
 /** One join press: its start and its one ending share the send act's `attempt_id` (PRD-1561). */
 type GardenJoinAttempt = { gardenAddress: string; authMode: AuthMode; attemptId: string };
 
@@ -419,25 +414,6 @@ export const trackAdminMemberRemoveFailed = createTracker<{
   targetAddress: string;
   error: string;
 }>(ANALYTICS_EVENTS.ADMIN_MEMBER_REMOVE_FAILED);
-
-// ADMIN: DEPLOYMENT
-
-export const trackAdminDeployStarted = createTracker<{ chainId: number; contractType: string }>(
-  ANALYTICS_EVENTS.ADMIN_DEPLOY_STARTED
-);
-
-export const trackAdminDeploySuccess = createTracker<{
-  chainId: number;
-  contractType: string;
-  contractAddress: string;
-  txHash: string;
-}>(ANALYTICS_EVENTS.ADMIN_DEPLOY_SUCCESS);
-
-export const trackAdminDeployFailed = createTracker<{
-  chainId: number;
-  contractType: string;
-  error: string;
-}>(ANALYTICS_EVENTS.ADMIN_DEPLOY_FAILED);
 
 // ADMIN: ACTION MANAGEMENT
 

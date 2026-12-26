@@ -6,12 +6,12 @@ import { GOVERNANCE_ENABLED } from "@green-goods/shared/config/app";
 import { createMemoryRouter, RouterProvider, matchRoutes } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { FabProvider, useFabConfigValue } from "@green-goods/shared/components/Canvas/FabContext";
-import { NavigationBar } from "@green-goods/shared/components/Canvas/NavigationBar";
 import { useViewActions } from "@green-goods/shared/components/Canvas/useViewActions";
 import { buildReviewViewActions } from "@green-goods/shared/hooks/admin-ui/review/review.utils";
 import { getAdminWorkspaceForPath } from "@green-goods/shared/utils/navigation/admin-routes";
 import { getNetworkConfig } from "@green-goods/shared/config/blockchain";
 import { getCurrentChain } from "@green-goods/shared/hooks/blockchain/useChainConfig";
+import { NavigationBar } from "@/components/Shell";
 import { adminCanvasRoutes } from "@/routes/views";
 import { act, cleanup, renderWithProviders, screen, userEvent, waitFor } from "../test-utils";
 

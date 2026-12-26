@@ -123,7 +123,6 @@ vi.mock("@green-goods/shared/stores/useAdminStore", () => ({
       selectedGarden: null,
       setSelectedGarden: vi.fn(),
     }),
-  useStaleGardenGuard: vi.fn(),
 }));
 
 vi.mock("@green-goods/shared/hooks/profile/useProfileAvatar", () => ({

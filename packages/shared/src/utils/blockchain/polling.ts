@@ -163,27 +163,3 @@ export async function pollQueriesAfterTransaction(config: PollConfig): Promise<v
     totalAttempts: maxAttempts,
   });
 }
-
-/**
- * Simplified polling for single query key
- *
- * @param queryKey - Single query key to poll
- * @param options - Optional polling configuration
- *
- * @example
- * ```typescript
- * await pollQueryAfterTransaction(
- *   queryKeys.works.online(gardenAddress, chainId),
- *   { maxAttempts: 2 }
- * );
- * ```
- */
-export async function pollQueryAfterTransaction(
-  queryKey: unknown[],
-  options?: Omit<PollConfig, "queryKeys">
-): Promise<void> {
-  return pollQueriesAfterTransaction({
-    ...options,
-    queryKeys: [queryKey],
-  });
-}

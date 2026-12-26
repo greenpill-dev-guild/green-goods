@@ -86,13 +86,6 @@ export function buildActionsHeaderStats({
   ];
 }
 
-export const LIFECYCLE_TABS: { id: LifecycleStage; labelId: string; defaultLabel: string }[] = [
-  { id: "all", labelId: "hub.actions.stage.all", defaultLabel: "All" },
-  { id: "active", labelId: "hub.actions.stage.active", defaultLabel: "Active" },
-  { id: "upcoming", labelId: "hub.actions.stage.upcoming", defaultLabel: "Upcoming" },
-  { id: "completed", labelId: "hub.actions.stage.completed", defaultLabel: "Completed" },
-];
-
 function normalizeTimestamp(value: number): number {
   return value > 10_000_000_000 ? value : value * 1000;
 }

@@ -92,22 +92,6 @@ function GardenCard({ garden }: { garden: Garden }) {
 }
 ```
 
-### Translation Badge
-
-```typescript
-import { TranslationBadge, UnsupportedTranslationNotice } from "@green-goods/shared";
-
-function Layout() {
-  return (
-    <div>
-      <UnsupportedTranslationNotice />
-      <TranslationBadge />
-      {/* Your content */}
-    </div>
-  );
-}
-```
-
 ## How It Works
 
 ### 1. Translation Cache (IndexedDB)

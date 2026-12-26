@@ -22,5 +22,3 @@ export function useCreateAssessmentForm() {
     defaultValues: createDefaultAssessmentForm(),
   });
 }
-
-export type UseCreateAssessmentFormReturn = ReturnType<typeof useCreateAssessmentForm>;

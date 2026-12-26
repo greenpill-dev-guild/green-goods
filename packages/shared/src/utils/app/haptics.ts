@@ -118,32 +118,12 @@ export function hapticSuccess(): void {
 }
 
 /**
- * Heavy/strong feedback for important confirmations.
- * Duration: 30ms
- */
-export function hapticHeavy(): void {
-  if (shouldVibrate()) {
-    navigator.vibrate(30);
-  }
-}
-
-/**
  * Error feedback with a distinct pattern.
  * Pattern: long-pause-long (50ms-100ms-50ms)
  */
 export function hapticError(): void {
   if (shouldVibrate()) {
     navigator.vibrate([50, 100, 50]);
-  }
-}
-
-/**
- * Warning feedback - gentler than error.
- * Pattern: medium-pause-short (30ms-80ms-15ms)
- */
-export function hapticWarning(): void {
-  if (shouldVibrate()) {
-    navigator.vibrate([30, 80, 15]);
   }
 }
 
@@ -222,62 +202,3 @@ export function installPressHaptics(root: Document = document): () => void {
   root.addEventListener("click", handleClick, true);
   return () => root.removeEventListener("click", handleClick, true);
 }
-
-/**
- * Haptic feedback object for convenient grouped access.
- *
- * @example
- * ```ts
- * import { haptics } from '@green-goods/shared';
- *
- * // On button click
- * haptics.light();
- *
- * // On successful submission
- * haptics.success();
- *
- * // On error
- * haptics.error();
- *
- * // Check support
- * if (haptics.isSupported()) {
- *   console.log('Haptic feedback available');
- * }
- *
- * // Disable haptics for user who prefers no vibration
- * haptics.setEnabled(false);
- *
- * // Check if haptics are enabled
- * if (haptics.isEnabled()) {
- *   console.log('Haptics are enabled');
- * }
- * ```
- */
-export const haptics = {
-  /** Light tap - for button presses, selections */
-  light: hapticLight,
-
-  /** Medium feedback - for successful actions */
-  success: hapticSuccess,
-
-  /** Strong feedback - for important confirmations */
-  heavy: hapticHeavy,
-
-  /** Error feedback - distinct pattern for errors */
-  error: hapticError,
-
-  /** Warning feedback - gentler than error */
-  warning: hapticWarning,
-
-  /** Selection feedback - for toggles and radio buttons */
-  selection: hapticSelection,
-
-  /** Check if haptics are supported by the browser */
-  isSupported: isHapticsSupported,
-
-  /** Check if haptics are enabled by user preference */
-  isEnabled: isHapticsEnabled,
-
-  /** Enable or disable haptic feedback */
-  setEnabled: setHapticsEnabled,
-} as const;

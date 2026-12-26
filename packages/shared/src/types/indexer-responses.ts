@@ -3,64 +3,9 @@
  *
  * Type definitions for the Green Goods indexer (Envio) GraphQL API responses.
  * Import these explicitly instead of relying on global declarations.
- *
- * @example
- * ```typescript
- * import type { IndexerGarden, IndexerGardensResponse } from '@green-goods/shared';
- * ```
  */
 
 import type { Address } from "./domain";
-
-export interface IndexerGarden {
-  id: string;
-  chainId: number;
-  tokenAddress: Address;
-  tokenID: string | bigint;
-  name: string | null;
-  description: string | null;
-  location: string | null;
-  bannerImage: string | null;
-  gardeners: Address[] | null;
-  operators: Address[] | null;
-  evaluators: Address[] | null;
-  owners: Address[] | null;
-  funders: Address[] | null;
-  communities: Address[] | null;
-  createdAt: number | null;
-}
-
-export interface IndexerGardensResponse {
-  Garden: IndexerGarden[];
-}
-
-export interface IndexerAction {
-  id: string;
-  chainId: number;
-  startTime: string | number | null;
-  endTime: string | number | null;
-  title: string;
-  instructions: string | null;
-  capitals: (string | number)[] | null;
-  media: string[] | null;
-  createdAt: number | null;
-}
-
-export interface IndexerActionsResponse {
-  Action: IndexerAction[];
-}
-
-export interface IndexerGardener {
-  id: string;
-  chainId: number;
-  createdAt: number | null;
-  firstGarden: Address | null;
-  joinedVia: Address | null;
-}
-
-export interface IndexerGardenersResponse {
-  Gardener: IndexerGardener[];
-}
 
 export type IndexerDisbursementKind =
   | "CONTRIBUTOR_CONSIDERATION"
@@ -82,13 +27,6 @@ export type IndexerCommitmentPayoutPlanStatus =
   | "PARTIAL"
   | "COMPLETE"
   | "FAILED";
-
-export type IndexerDisbursementState =
-  | "QUEUED"
-  | "DISPATCHED"
-  | "CONFIRMED"
-  | "FAILED"
-  | "CANCELLED";
 
 export interface IndexerCommitmentPayoutPlan {
   id: string;
@@ -132,48 +70,6 @@ export interface IndexerCommitmentPayoutPlan {
   updatedAt: number;
 }
 
-export interface IndexerDisbursement {
-  id: string;
-  chainId: number;
-  disbursementId: string | bigint;
-  garden: Address;
-  gardenId: string;
-  executorGarden: Address;
-  executorGardenId: string;
-  commitmentId: string | bigint | null;
-  commitmentEntityId: string | null;
-  payoutPlanId: string | bigint | null;
-  payoutPlanEntityId: string | null;
-  contributor: Address | null;
-  contributorEntityId: string | null;
-  settlementFlow: IndexerCommitmentSettlementFlow | null;
-  kind: IndexerDisbursementKind;
-  fundingRoute: "NONE" | "PROTOCOL_TO_GARDEN" | "UNKNOWN";
-  source: Address;
-  recipient: Address;
-  token: Address;
-  amount: string | bigint;
-  state: IndexerDisbursementState;
-  batchId: string | bigint | null;
-  batchEntityId: string | null;
-  reasonCID: string | null;
-  attempt: number;
-  executionKey: string | null;
-  commandMessageId: string | null;
-  dispatchedAt: number | null;
-  celoExecutionTx: string | null;
-  acknowledgmentMessageId: string | null;
-  confirmedAt: number | null;
-  failureCode: number | null;
-  cancelledFromState: IndexerDisbursementState | null;
-  createdAt: number;
-  updatedAt: number;
-}
-
 export interface IndexerCommitmentPayoutPlansResponse {
   CommitmentPayoutPlan: IndexerCommitmentPayoutPlan[];
-}
-
-export interface IndexerDisbursementsResponse {
-  Disbursement: IndexerDisbursement[];
 }

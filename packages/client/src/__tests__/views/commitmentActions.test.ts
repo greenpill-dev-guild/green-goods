@@ -9,11 +9,12 @@
 import {
   canLinkWork,
   MAX_LINKED_WORKS_PER_COMMITMENT,
+  selectCommitmentActKind,
 } from "@green-goods/shared/commitment-pooling";
 import { describe, expect, it } from "vitest";
 import {
   canJoinTeam,
-  selectCommitmentAct,
+  commitmentActForKind,
   takeUpMode,
 } from "../../views/Home/Garden/Commitment/commitmentActions";
 import { selectStatusBand } from "../../views/Home/Garden/Commitment/statusBand";
@@ -26,7 +27,11 @@ const base = {
   contributorCount: 1,
 };
 
-describe("selectCommitmentAct", () => {
+/** The act the commitment page draws: the shared rule picks the kind, the client words it. */
+const selectCommitmentAct = (input: Parameters<typeof selectCommitmentActKind>[0]) =>
+  commitmentActForKind(selectCommitmentActKind(input));
+
+describe("the act a commitment offers", () => {
   it("offers nothing at all to a reader who is not signed in", () => {
     expect(selectCommitmentAct({ commitment: base, seat: null })).toBeNull();
   });

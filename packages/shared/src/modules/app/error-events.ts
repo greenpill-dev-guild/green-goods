@@ -14,42 +14,6 @@ import { appCodeRecovery } from "./cache-recovery";
 
 const IS_DEBUG = import.meta.env.VITE_POSTHOG_DEBUG === "true";
 
-/**
- * Track when a user retries after an error.
- */
-export function trackErrorRetry(originalError: unknown, context: ErrorContext = {}): void {
-  const normalizedError =
-    originalError instanceof Error
-      ? originalError
-      : new Error(typeof originalError === "string" ? originalError : String(originalError));
-
-  track("error_retry_attempted", {
-    error_message: normalizedError.message,
-    error_category: context.category,
-    source: context.source,
-    garden_address: context.gardenAddress,
-    auth_mode: context.authMode,
-  });
-}
-
-/**
- * Track when a user successfully recovers from an error.
- */
-export function trackErrorRecovery(originalError: unknown, context: ErrorContext = {}): void {
-  const normalizedError =
-    originalError instanceof Error
-      ? originalError
-      : new Error(typeof originalError === "string" ? originalError : String(originalError));
-
-  track("error_recovery_success", {
-    error_message: normalizedError.message,
-    error_category: context.category,
-    source: context.source,
-    garden_address: context.gardenAddress,
-    auth_mode: context.authMode,
-  });
-}
-
 let globalHandlersInitialized = false;
 let cleanupGlobalHandlers: (() => void) | null = null;
 

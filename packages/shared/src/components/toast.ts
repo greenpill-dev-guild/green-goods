@@ -7,9 +7,7 @@ export type { FormatMessageFn } from "./Toast/presets";
 export {
   createApprovalToasts,
   createQueueToasts,
-  createValidationToasts,
   createWalletProgressToasts,
-  createWorkToasts,
   showWalletProgress,
   toastMessageIds,
   validationToasts,
@@ -19,7 +17,6 @@ export {
 export type {
   ToastAction,
   ToastDescriptor,
-  ToastHandle,
   ToastStatus,
   ToastTranslator,
 } from "./Toast/toast.service";

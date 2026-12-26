@@ -1,10 +1,5 @@
-import { DEFAULT_CHAIN_ID } from "../../../config/default-chain";
 import type { Action, Garden } from "../../../types/domain";
-import { useAllAssessments } from "../../assessment/useAllAssessments";
-import { useActions } from "../../blockchain/useBaseLists";
-import { useEligibleAdminGardens } from "../../garden/useEligibleAdminGardens";
-import { useRole, type UserRole } from "../../gardener/useRole";
-import { useEffectiveToolbarPermissions } from "../../roles/useEffectiveToolbarPermissions";
+import { type UserRole } from "../../gardener/useRole";
 import { useMemo } from "react";
 import type { IntlShape } from "react-intl";
 import { ADMIN_COMMAND_ROUTES, type AdminWorkspacePermission } from "../navigation/workspaceViews";
@@ -108,23 +103,4 @@ export function useCommandPaletteDataFromSource({
     groups,
     results,
   };
-}
-
-export function useCommandPaletteData(options: CommandPaletteDataOptions) {
-  const { eligibleGardens } = useEligibleAdminGardens();
-  const { data: actions } = useActions(DEFAULT_CHAIN_ID);
-  const { data: assessments } = useAllAssessments(DEFAULT_CHAIN_ID);
-  const { role } = useRole();
-  const permissions = useEffectiveToolbarPermissions();
-
-  return useCommandPaletteDataFromSource({
-    ...options,
-    data: {
-      eligibleGardens,
-      actions: actions ?? [],
-      assessments: assessments ?? [],
-      role,
-      permissions,
-    },
-  });
 }

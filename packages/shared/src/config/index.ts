@@ -2,11 +2,8 @@
 
 // From app.ts
 export {
-  APP_DEFAULT_TITLE,
   APP_DESCRIPTION,
-  APP_ICON,
   APP_NAME,
-  APP_TITLE_TEMPLATE,
   APP_URL,
   ONBOARDED_STORAGE_KEY,
 } from "./app";
@@ -93,7 +90,7 @@ export {
 } from "./query-persistence";
 
 // From sdg.ts
-export type { SDGGoalId, SDGTarget } from "./sdg";
+export type { SDGTarget } from "./sdg";
 export { getSDGLabel, SDG_TARGETS } from "./sdg";
 
 // From domain.ts

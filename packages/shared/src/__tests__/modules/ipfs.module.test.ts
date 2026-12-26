@@ -5,7 +5,6 @@ const canvas = vi.hoisted(() => ({ redraw: vi.fn() }));
 vi.mock("../../utils/work/image-compression", () => ({ imageCompressor: canvas }));
 
 import {
-  canonicalizeIPFSIdentifier,
   createGatewayChain,
   getFileByHash,
   getJsonByHash,
@@ -46,10 +45,10 @@ describe("modules/data/ipfs", () => {
       canonicalUri: `ipfs://${validCid}/path/file.json`,
     });
 
-    expect(canonicalizeIPFSIdentifier(`https://ipfs.io/ipfs/${validCid}/path/file.json`)).toBe(
+    expect(parseIPFSReference(`https://ipfs.io/ipfs/${validCid}/path/file.json`)?.canonicalId).toBe(
       `${validCid}/path/file.json`
     );
-    expect(canonicalizeIPFSIdentifier(`${validCid}/path/file.json`)).toBe(
+    expect(parseIPFSReference(`${validCid}/path/file.json`)?.canonicalId).toBe(
       `${validCid}/path/file.json`
     );
     expect(resolveIPFSUrl(`ipfs://${validCid}/path/file.json`, "https://gateway.example")).toBe(

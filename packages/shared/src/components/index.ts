@@ -68,8 +68,6 @@ export type {
 export { TransactionSuccessAffordance } from "./feedback/TransactionSuccessAffordance";
 // Canvas Components (Navigation + MainSheet + sheet-slot primitives)
 export {
-  MainSheet,
-  type MainSheetProps,
   EmptyStateShell,
   MetaStrip,
   type MetaStripItem,
@@ -92,7 +90,6 @@ export {
   type ToolbarSlot,
   GardenChip,
   type GardenChipProps,
-  NavigationBar,
   type NavigationBarProps,
   type FabAction,
   type FabConfig,
@@ -105,14 +102,9 @@ export {
   type SheetBodyProps,
   SheetDivider,
   type SheetDividerProps,
-  SheetErrorBoundary,
-  type SheetErrorBoundaryProps,
   SheetFooter,
   type SheetFooterProps,
   DISMISS_VELOCITY_THRESHOLD,
-  CHOREOGRAPHY_STAGGER_MS,
-  AppBar,
-  type AppBarProps,
   type UseCanvasResponsiveFabOptions,
   useCanvasMobileChromeHidden,
 } from "./Canvas";
@@ -144,12 +136,8 @@ export {
 // Confidence & Verification Selectors
 export type { ConfidenceSelectorProps } from "./Form/ConfidenceSelector";
 export { ConfidenceSelector } from "./Form/ConfidenceSelector";
-export type {
-  CheckboxGroupOption,
-  CheckboxGroupProps,
-  FormCheckboxProps,
-} from "./Form/FormCheckbox";
-export { CheckboxGroup, FormCheckbox } from "./Form/FormCheckbox";
+export type { FormCheckboxProps } from "./Form/FormCheckbox";
+export { FormCheckbox } from "./Form/FormCheckbox";
 export type { FormFieldWrapperProps } from "./Form/FormFieldWrapper";
 export type { FormFieldProps } from "./Form/FormFieldWrapper";
 export { FormField, FormFieldWrapper } from "./Form/FormFieldWrapper";
@@ -164,18 +152,9 @@ export type {
   TextInputProps,
 } from "./Form/ControlPrimitives";
 export { NativeSelect, Switch, Textarea, TextInput } from "./Form/ControlPrimitives";
-export type { FormLayoutProps } from "./Form/FormLayout";
-export { FormLayout } from "./Form/FormLayout";
 export type { FormTextareaProps } from "./Form/FormTextarea";
 export { FormTextarea } from "./Form/FormTextarea";
-export {
-  FormWizard,
-  type FormWizardProps,
-} from "./Form/FormWizard";
-export type { MethodSelectorProps } from "./Form/MethodSelector";
-export { MethodSelector } from "./Form/MethodSelector";
 export type { Step } from "./Form/StepIndicator";
-export { StepIndicator } from "./Form/StepIndicator";
 export type { FormSelectOption, FormSelectProps } from "./Form/Select";
 export { EmptyState, type EmptyStateProps } from "./ListPrimitives";
 export {
@@ -191,12 +170,9 @@ export {
   SelectTrigger,
   SelectValue,
 } from "./Form/Select";
-export type { HydrationFallbackProps } from "./HydrationFallback";
-export { HydrationFallback } from "./HydrationFallback";
-export { ENSProgressTimeline } from "./Progress/ENSProgressTimeline";
 export { SubmissionProgress } from "./Progress/SubmissionProgress";
-export type { CenteredSpinnerProps, SpinnerProps } from "./Spinner";
-export { CenteredSpinner, Spinner } from "./Spinner";
+export type { SpinnerProps } from "./Spinner";
+export { Spinner } from "./Spinner";
 export type {
   SkeletonCardProps,
   SkeletonGridProps,
@@ -209,7 +185,7 @@ export {
 } from "./Skeleton";
 export { DomainBadge } from "./DomainBadge";
 export type { StatusBadgeProps } from "./StatusBadge";
-export { getStatusColors, StatusBadge } from "./StatusBadge";
+export { StatusBadge } from "./StatusBadge";
 // Conviction Voting Components (Tier 3 of admin design handoff)
 export {
   ConvictionMeter,
@@ -225,9 +201,7 @@ export {
   createApprovalToasts,
   createQueueToasts,
   createUpdateToasts,
-  createValidationToasts,
   createWalletProgressToasts,
-  createWorkToasts,
   showWalletProgress,
   toastMessageIds,
   toastMessageIdsUpdate,
@@ -240,11 +214,9 @@ export { ToastViewport } from "./Toast/ToastViewport";
 export type {
   ToastAction,
   ToastDescriptor,
-  ToastHandle,
   ToastStatus,
   ToastTranslator,
 } from "./Toast/toast.service";
 export { setToastTranslator, toastService } from "./Toast/toast.service";
-export { TranslationBadge } from "./TranslationBadge";
 export type { AssetSelectorProps } from "./Vault/AssetSelector";
 export { AssetSelector } from "./Vault/AssetSelector";

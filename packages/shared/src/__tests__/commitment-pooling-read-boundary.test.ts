@@ -7,6 +7,7 @@ import {
   getCommitments,
   getCommitmentSeries,
 } from "../modules/commitment-pooling/data";
+import { getSettlementConfigurations } from "../modules/commitment-pooling/data-settlement";
 
 import { groupCommitmentsForDisplay } from "../modules/commitment-pooling/display-groups";
 import { isRewardPaid } from "../modules/commitment-pooling/settlement-eligibility";
@@ -465,5 +466,49 @@ describe("commitment pooling public read boundary", () => {
       },
     });
     await expect(getCommitments({ chainId: 42161 })).resolves.toEqual([]);
+  });
+
+  it("asks for one chain's settlement configuration and keeps an unset delivery flag apart from an off one", async () => {
+    mocks.query.mockResolvedValue({
+      data: {
+        SettlementConfiguration: [
+          { chainId: 42161, role: "SOURCE", gardenerDeliveryEnabled: true },
+          { chainId: 42161, role: "SOURCE", gardenerDeliveryEnabled: false },
+          { chainId: 42161, role: "SOURCE", gardenerDeliveryEnabled: null },
+          { chainId: 42161, role: "EXECUTOR" },
+        ],
+      },
+    });
+
+    const configurations = await getSettlementConfigurations(42161);
+
+    const [document, variables, operation] = mocks.query.mock.calls[0];
+    expect(document).toContain("where: { chainId: { _eq: $chainId } }");
+    expect(document).toContain("gardenerDeliveryEnabled");
+    expect([variables, operation]).toEqual([{ chainId: 42161 }, "getSettlementConfigurations"]);
+    expect(
+      configurations.map((row) => [row.chainId, row.role, row.gardenerDeliveryEnabled])
+    ).toEqual([
+      [42161, "SOURCE", true],
+      [42161, "SOURCE", false],
+      [42161, "SOURCE", null],
+      [42161, "EXECUTOR", null],
+    ]);
+  });
+
+  it("fails a settlement configuration read the indexer fails, rather than repeat the one before it", async () => {
+    mocks.query.mockResolvedValueOnce({
+      data: {
+        SettlementConfiguration: [
+          { chainId: 42161, role: "SOURCE", gardenerDeliveryEnabled: true },
+        ],
+      },
+    });
+    await expect(getSettlementConfigurations(42161)).resolves.toMatchObject([
+      { role: "SOURCE", gardenerDeliveryEnabled: true },
+    ]);
+
+    mocks.query.mockResolvedValueOnce({ error: new Error("indexer unavailable") });
+    await expect(getSettlementConfigurations(42161)).rejects.toThrow("indexer unavailable");
   });
 });

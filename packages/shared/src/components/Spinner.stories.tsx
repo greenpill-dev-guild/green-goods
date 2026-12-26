@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react";
-import { CenteredSpinner, Spinner } from "./Spinner";
+import { Spinner } from "./Spinner";
 
 const meta: Meta<typeof Spinner> = {
   title: "Shared/Primitives/Spinner",
@@ -50,17 +50,6 @@ export const AllSizes: Story = {
       <Spinner size="lg" label="Loading" />
     </div>
   ),
-};
-
-export const Centered: StoryObj<typeof CenteredSpinner> = {
-  render: () => <CenteredSpinner label="Loading" message="Loading your data..." />,
-};
-
-export const CenteredFullScreen: StoryObj<typeof CenteredSpinner> = {
-  render: () => <CenteredSpinner fullScreen label="Loading" message="Loading application..." />,
-  parameters: {
-    layout: "fullscreen",
-  },
 };
 
 export const DarkMode: Story = {

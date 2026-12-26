@@ -56,16 +56,6 @@ export type PublicUploadSignRequest = {
   attemptId?: string;
 };
 
-export type PublicUploadSignResponse =
-  | {
-      ok: true;
-      url: string;
-      expiresAt: number;
-      maxFileSize: number;
-      allowedMimeTypes: string[];
-    }
-  | PublicApiError;
-
 export type FundingIntentStatus =
   | "started"
   | "pending_provider"
@@ -156,25 +146,6 @@ export type PublicFundingReceipt = {
   appManagementCta?: "install_app" | "open_app" | "manage_endowments";
   managementUrl?: PublicFundingManagementUrl;
   failureCode?: "expired" | "provider_failed" | "onchain_failed" | "reconciliation_failed";
-};
-
-export type CreateFundingIntentResponse =
-  | {
-      ok: true;
-      id: string;
-      status: FundingIntentStatus;
-      provider: "thirdweb";
-      checkoutSession?: ClientCheckoutSession;
-      quoteExpiresAt: string;
-      receiptToken: string;
-      receiptUrl: `${PublicFundingSourceRoute}?intent=${string}#receiptToken=${string}`;
-      publicReceipt: PublicFundingReceipt;
-    }
-  | PublicApiError;
-
-export type ReadFundingIntentReceiptRequest = {
-  id: string;
-  headers: { "X-GG-Receipt-Token": string };
 };
 
 export type ReadFundingIntentReceiptResponse =

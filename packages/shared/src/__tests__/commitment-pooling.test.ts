@@ -5,31 +5,18 @@ import { queryKeys } from "../config/query-keys";
 import { getOntologyChainMaturity } from "../ontology/query";
 import {
   deriveCommitmentState,
-  getCommitmentClaimRequestId,
-  getCommitmentContributorId,
   getCommitmentCycleId,
-  getCommitmentEventId,
   getCommitmentExchangeId,
   getCommitmentId,
   getCommitmentPoolId,
-  getCommitmentSeriesCycleSummaryId,
   getCommitmentSeriesId,
-  getCommitmentUnitSummaryId,
   getNeedCommitmentIndexId,
-  getPoolMemberHistoryId,
-  parseHypercertBundle,
-  selectClaimPreflight,
   selectCommitmentReadiness,
   selectCommitmentPoolingAvailability,
   selectConfirmationEligibility,
-  selectContributorRemoval,
-  selectDeclaredValueSummaries,
-  selectSeenCommitments,
-  selectHypercertCycleEligibility,
   selectPoolClosureEligibility,
   selectPublicPromiseKeptRate,
   selectPromiseKeptRate,
-  selectRequirementProgress,
   type CommitmentReadModel,
 } from "../commitment-pooling";
 
@@ -41,20 +28,8 @@ describe("commitment pooling identity", () => {
     expect(getCommitmentCycleId(42161, 10n)).toBe("42161-10");
     expect(getCommitmentId(42161, 11n)).toBe("42161-11");
     expect(getCommitmentSeriesId(42161, 12n)).toBe("42161-12");
-    expect(getCommitmentSeriesCycleSummaryId(42161, 12n, 10n)).toBe("42161-12-10");
-    expect(getCommitmentContributorId(42161, 11n, ACCOUNT)).toBe(
-      "42161-11-0xabcdefabcdefabcdefabcdefabcdefabcdefabcd"
-    );
-    expect(getCommitmentClaimRequestId(42161, 11n, ACCOUNT)).toBe(
-      "42161-11-0xabcdefabcdefabcdefabcdefabcdefabcdefabcd"
-    );
-    expect(getCommitmentUnitSummaryId(42161, "POOL", 9n, "0x1234")).toBe("42161-POOL-9-0x1234");
     expect(getNeedCommitmentIndexId(42161, "0xABCD")).toBe("42161-0xabcd");
     expect(getCommitmentExchangeId(42161, 9n, 11n, 12n)).toBe("42161-EXCHANGE-9-11-12");
-    expect(getPoolMemberHistoryId(42161, 9n, ACCOUNT)).toBe(
-      "42161-9-0xabcdefabcdefabcdefabcdefabcdefabcdefabcd"
-    );
-    expect(getCommitmentEventId(42161, "0xABCD", 3)).toBe("42161-0xabcd-3");
   });
 
   it("normalizes addresses in centralized query keys", () => {
@@ -195,12 +170,6 @@ describe("commitment read selectors", () => {
     };
   };
 
-  it("never returns unseen placeholders in ordinary lists", () => {
-    expect(
-      selectSeenCommitments([commitment(), commitment({ id: "hidden", creationSeen: false })])
-    ).toHaveLength(1);
-  });
-
   it("pins derived-state precedence", () => {
     expect(deriveCommitmentState(commitment({ evidenceCount: 1 }))).toBe("EVIDENCE_SUBMITTED");
     expect(deriveCommitmentState(commitment({ evidenceCount: 1, approvedUnits: 1n }))).toBe(
@@ -219,46 +188,6 @@ describe("commitment read selectors", () => {
     expect(
       deriveCommitmentState(commitment({ state: "FULFILLED", cycleId: 0n }), "RECONCILED")
     ).toBe("FULFILLED");
-  });
-
-  it("groups declared values by exact basis bytes and omits undeclared pairs", () => {
-    const summaries = selectDeclaredValueSummaries([
-      commitment({
-        commitmentId: 1n,
-        declaredUnitValue: 2n,
-        declaredValueBasis: "G$",
-        targetUnits: 3n,
-      }),
-      commitment({
-        commitmentId: 2n,
-        declaredUnitValue: 4n,
-        declaredValueBasis: "G$",
-        targetUnits: 5n,
-      }),
-      commitment({
-        commitmentId: 3n,
-        declaredUnitValue: 10n,
-        declaredValueBasis: "g$",
-        targetUnits: 2n,
-      }),
-      commitment({ commitmentId: 4n, declaredUnitValue: null, declaredValueBasis: null }),
-    ]);
-    expect(summaries).toEqual([
-      { declaredValueBasis: "G$", commitmentCount: 2, declaredValue: 26n },
-      { declaredValueBasis: "g$", commitmentCount: 1, declaredValue: 20n },
-    ]);
-  });
-
-  it("does not silently classify unresolved Hypercert metadata as legacy", () => {
-    expect(
-      parseHypercertBundle({ bundleKind: "WORK_LEGACY", metadataReconciliationRequired: true })
-    ).toEqual({ status: "metadata-pending" });
-    expect(
-      parseHypercertBundle({ bundleKind: "COMMITMENT", metadataReconciliationRequired: false })
-    ).toEqual({ status: "ready", bundleKind: "COMMITMENT" });
-    expect(
-      parseHypercertBundle({ bundleKind: "commitment", metadataReconciliationRequired: false })
-    ).toEqual({ status: "ready", bundleKind: "WORK_LEGACY" });
   });
 
   it("keeps readiness gates explicit and does not let override bypass safety", () => {
@@ -299,38 +228,7 @@ describe("commitment read selectors", () => {
     ).toEqual(["verified-credit-required", "linked-work-stale"]);
   });
 
-  it("pins action progress, claim guards, roster removal, and contributor-wide confirmation exclusion", () => {
-    expect(
-      selectRequirementProgress([{ requirementIndex: 0, requiredCount: 2, approvedCount: 3 }])
-    ).toEqual([
-      {
-        requirementIndex: 0,
-        requiredCount: 2,
-        approvedCount: 3,
-        approvedForProgress: 2,
-        complete: true,
-      },
-    ]);
-    expect(
-      selectClaimPreflight({
-        state: "OFFERED",
-        creator: ACCOUNT as `0x${string}`,
-        claimant: "0x1111111111111111111111111111111111111111",
-        claimType: "GARDEN",
-        poolType: "GARDEN",
-        creatorOperatesGarden: true,
-      }).blockers
-    ).toEqual(["garden-claim-disabled-in-garden-pool", "creator-operated-garden"]);
-    expect(
-      selectContributorRemoval({
-        active: true,
-        isLead: false,
-        approvedWorkCredits: 0,
-        evidenceCredits: 0,
-        uncountedLinkedWorkCount: 1,
-        rosterFrozen: false,
-      })
-    ).toEqual({ allowed: false, blockers: ["linked-work"] });
+  it("keeps a contributor from confirming, whatever other path they hold", () => {
     expect(
       selectConfirmationEligibility({
         state: "READY_FOR_CONFIRMATION",
@@ -346,16 +244,9 @@ describe("commitment read selectors", () => {
     ).toEqual({ allowed: false, path: null, reason: "contributor" });
   });
 
-  it("keeps closure and Hypercert certificate eligibility fail closed", () => {
+  it("allows pool closure once nothing is live", () => {
     expect(
       selectPoolClosureEligibility({ liveCommitmentCount: 0n, nonTerminalCycleCount: 0n })
     ).toEqual({ allowed: true, blockers: [] });
-    expect(
-      selectHypercertCycleEligibility({
-        cycleId: 0n,
-        cycleState: "RECONCILED",
-        commitmentStates: ["FULFILLED"],
-      })
-    ).toEqual({ allowed: false, blockers: ["cycle-required"] });
   });
 });

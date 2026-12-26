@@ -1,16 +1,15 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, expectTypeOf, it } from "vitest";
 import {
   buildPublicGardenImpactPath,
   createProviderProofRegistry,
   createPublicImpactSlice,
   derivePublicGardenSlug,
   PUBLIC_AGENT_ROUTES,
-  resolveFundGardenReference,
 } from "../public-contracts";
 import {
-  buildPublicFundingAvailabilityKey,
-  PUBLIC_FUNDING_AVAILABILITY_REASON_SEMANTICS,
   type Address,
+  buildPublicFundingAvailabilityKey,
+  type PublicFundingAvailabilityReasonCode,
 } from "../public-contracts/core";
 
 const gardenA = "0x1111111111111111111111111111111111111111" as Address;
@@ -62,13 +61,10 @@ describe("@green-goods/shared/public-contracts", () => {
     );
   });
 
-  it("keeps amount min/max failures out of base availability reason codes", () => {
-    expect(Object.keys(PUBLIC_FUNDING_AVAILABILITY_REASON_SEMANTICS)).not.toContain(
-      "amount_below_min"
-    );
-    expect(Object.keys(PUBLIC_FUNDING_AVAILABILITY_REASON_SEMANTICS)).not.toContain(
-      "amount_above_max"
-    );
+  it("keeps amount limits out of the reasons a funding route is unavailable", () => {
+    expectTypeOf<
+      Extract<"amount_below_min" | "amount_above_max", PublicFundingAvailabilityReasonCode>
+    >().toBeNever();
   });
 
   it("keeps absent provider proof hidden by default", () => {
@@ -154,36 +150,6 @@ describe("@green-goods/shared/public-contracts", () => {
       "solar-community-garden"
     );
     expect(derivePublicGardenSlug("", gardenA)).toBe(gardenA);
-  });
-
-  it("resolves /fund?garden by exact id/address before unique slug", () => {
-    const gardens = [
-      { id: "garden-alpha", address: gardenA, name: "Duplicate Name" },
-      { id: "duplicate-name", address: gardenB, name: "Different Name" },
-    ];
-
-    const exact = resolveFundGardenReference("duplicate-name", gardens);
-    expect(exact.status).toBe("matched");
-    if (exact.status === "matched") {
-      expect(exact.matchType).toBe("exact");
-      expect(exact.garden.id).toBe("duplicate-name");
-    }
-  });
-
-  it("falls back on stale references and slug collisions", () => {
-    const gardens = [
-      { id: "garden-alpha", address: gardenA, name: "Same Name" },
-      { id: "garden-beta", address: gardenB, name: "Same Name" },
-    ];
-
-    expect(resolveFundGardenReference("missing-garden", gardens)).toMatchObject({
-      status: "fallback",
-      reason: "not_found",
-    });
-    expect(resolveFundGardenReference("same-name", gardens)).toMatchObject({
-      status: "fallback",
-      reason: "ambiguous_slug",
-    });
   });
 
   it("slices /impact records by deterministic garden and evidence caps", () => {
