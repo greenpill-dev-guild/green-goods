@@ -14,10 +14,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createMockAction, createMockGarden } from "../../test-utils/mock-factories";
 import { createTestQueryClient } from "../../test-utils/query-client";
 
-// ============================================
-// Mocks
-// ============================================
-
 const mockGetActions = vi.fn();
 const mockGetGardens = vi.fn();
 const mockGetGardeners = vi.fn();
@@ -28,16 +24,8 @@ vi.mock("../../../modules/data/greengoods", () => ({
   getGardeners: () => mockGetGardeners(),
 }));
 
-vi.mock("../../../config/blockchain", () => ({
-  DEFAULT_CHAIN_ID: 11155111,
-}));
-
 vi.mock("../../../config/default-chain", () => ({
   DEFAULT_CHAIN_ID: 11155111,
-}));
-
-vi.mock("wagmi", () => ({
-  useWriteContract: () => ({ writeContractAsync: vi.fn() }),
 }));
 
 vi.mock("../../../config/wallet-config", () => ({
@@ -50,10 +38,6 @@ import {
   useSuspenseGardens,
 } from "../../../hooks/blockchain/useSuspenseBaseLists";
 
-// ============================================
-// Test helpers
-// ============================================
-
 function createSuspenseWrapper(queryClient: QueryClient) {
   return function Wrapper({ children }: { children: ReactNode }) {
     return createElement(
@@ -64,10 +48,6 @@ function createSuspenseWrapper(queryClient: QueryClient) {
   };
 }
 
-// ============================================
-// Tests
-// ============================================
-
 describe("useSuspenseBaseLists", () => {
   let queryClient: QueryClient;
 
@@ -75,10 +55,6 @@ describe("useSuspenseBaseLists", () => {
     queryClient = createTestQueryClient();
     vi.clearAllMocks();
   });
-
-  // ------------------------------------------
-  // useSuspenseGardens
-  // ------------------------------------------
 
   describe("useSuspenseGardens", () => {
     it("returns gardens data after suspense resolves", async () => {
@@ -120,7 +96,6 @@ describe("useSuspenseBaseLists", () => {
     it("uses cached data when available", async () => {
       const mockGardens = [createMockGarden()];
 
-      // Pre-seed the cache
       queryClient.setQueryData(["greengoods", "gardens", 11155111], mockGardens);
 
       const { result } = renderHook(() => useSuspenseGardens(), {
@@ -133,10 +108,6 @@ describe("useSuspenseBaseLists", () => {
       });
     });
   });
-
-  // ------------------------------------------
-  // useSuspenseActions
-  // ------------------------------------------
 
   describe("useSuspenseActions", () => {
     it("returns actions data after suspense resolves", async () => {
@@ -191,10 +162,6 @@ describe("useSuspenseBaseLists", () => {
       });
     });
   });
-
-  // ------------------------------------------
-  // useSuspenseGardeners
-  // ------------------------------------------
 
   describe("useSuspenseGardeners", () => {
     it("returns gardeners data after suspense resolves", async () => {

@@ -19,22 +19,9 @@ const { mockUseEnsName } = vi.hoisted(() => ({
   mockUseEnsName: vi.fn(),
 }));
 
-// Mock dependencies
-
 vi.mock("@green-goods/shared/components/Display/ImageWithFallback", () => ({
   ImageWithFallback: ({ src, alt, className }: { src: string; alt: string; className?: string }) =>
     createElement("img", { src, alt, className, "data-testid": "hypercert-image" }),
-}));
-
-vi.mock("@green-goods/shared/config/blockchain", () => ({
-  DEFAULT_CHAIN_ID: 11155111,
-  getNetworkConfig: () => ({
-    blockExplorer: "https://sepolia.etherscan.io",
-  }),
-}));
-
-vi.mock("@green-goods/shared/config/default-chain", () => ({
-  DEFAULT_CHAIN_ID: 11155111,
 }));
 
 vi.mock("@green-goods/shared/hooks/blockchain/useEnsName", () => ({
@@ -68,10 +55,6 @@ vi.mock("../../../components/Hypercerts/DistributionChart", () => ({
 }));
 
 import { HypercertPreview } from "../../../components/Hypercerts/Steps/HypercertPreview";
-
-// ============================================
-// Test Fixtures
-// ============================================
 
 const TOTAL_UNITS = 100000000n;
 

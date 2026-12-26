@@ -31,10 +31,6 @@ import { logger } from "../../../modules/app/logger";
 import { getRegisteredOrders, getTradeHistory } from "../../../modules/data/marketplace";
 import { getNetworkContracts } from "../../../utils/blockchain/contracts";
 
-// ============================================
-// Test Constants
-// ============================================
-
 const ZERO_ADDRESS = "0x0000000000000000000000000000000000000000" as Address;
 const MOCK_ADAPTER_ADDRESS = "0xAdapterAddress000000000000000000000000000" as Address;
 const MOCK_MODULE_ADDRESS = "0xModuleAddress0000000000000000000000000000" as Address;
@@ -43,10 +39,6 @@ const MOCK_SELLER_ADDRESS = "0xSellerAddress0000000000000000000000000000" as Add
 const MOCK_CURRENCY_ADDRESS = "0xCurrencyAddress00000000000000000000000000" as Address;
 const MOCK_RECIPIENT_ADDRESS = "0xRecipientAddr0000000000000000000000000000" as Address;
 const CHAIN_ID = 11155111;
-
-// ============================================
-// Test Helpers
-// ============================================
 
 function createMockContracts(overrides: Partial<Record<string, string>> = {}) {
   return {
@@ -66,10 +58,6 @@ function createMockPublicClient() {
     multicall: vi.fn(),
   };
 }
-
-// ============================================
-// getRegisteredOrders Tests
-// ============================================
 
 describe("getRegisteredOrders", () => {
   let mockClient: ReturnType<typeof createMockPublicClient>;
@@ -155,10 +143,6 @@ describe("getRegisteredOrders", () => {
   });
 });
 
-// ============================================
-// getTradeHistory Tests
-// ============================================
-
 describe("getTradeHistory", () => {
   let mockClient: ReturnType<typeof createMockPublicClient>;
 
@@ -193,7 +177,6 @@ describe("getTradeHistory", () => {
       },
     ]);
 
-    // getBlock for timestamp
     mockClient.getBlock = vi.fn().mockResolvedValueOnce({ timestamp: 1704067200n });
 
     const result = await getTradeHistory(42n, CHAIN_ID);

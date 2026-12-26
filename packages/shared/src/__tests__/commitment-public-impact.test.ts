@@ -12,6 +12,7 @@ vi.mock("../modules/data/graphql-client", () => ({
 vi.mock("../modules/app/logger", () => ({
   logger: { warn: (...args: unknown[]) => mocks.warn(...args) },
 }));
+
 vi.mock("../config/blockchain", () => ({ DEFAULT_CHAIN_ID: 42161 }));
 
 vi.mock("../config/default-chain", () => ({

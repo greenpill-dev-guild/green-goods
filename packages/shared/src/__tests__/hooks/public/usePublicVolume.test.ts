@@ -15,10 +15,6 @@ import {
 import { createTestQueryClient } from "../../test-utils/query-client";
 import { renderHookWithQueryClient } from "../../test-utils/query-client-render";
 
-// ============================================
-// Mocks
-// ============================================
-
 const mockGetGardens = vi.fn();
 vi.mock("../../../modules/data/greengoods", () => ({
   getGardens: (...args: unknown[]) => mockGetGardens(...args),
@@ -47,14 +43,6 @@ import {
   SEASON_ONE_WINDOW,
   usePublicVolume,
 } from "../../../hooks/public/usePublicVolume";
-
-// ============================================
-// Helpers
-// ============================================
-
-// ============================================
-// Tests
-// ============================================
 
 describe("usePublicVolume", () => {
   let queryClient: QueryClient;

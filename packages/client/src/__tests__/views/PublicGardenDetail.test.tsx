@@ -169,11 +169,6 @@ vi.mock("@green-goods/shared/hooks/app/useInstallGuidance", async (importOrigina
   };
 });
 
-vi.mock("@green-goods/shared/commitment-pooling", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@green-goods/shared/commitment-pooling")>()),
-  usePublicGardenPool: (...args: unknown[]) => mockUsePublicGardenPool(...args),
-}));
-
 vi.mock("@green-goods/shared/commitment-pooling/public", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@green-goods/shared/commitment-pooling/public")>()),
   usePublicGardenPool: (...args: unknown[]) => mockUsePublicGardenPool(...args),

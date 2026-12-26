@@ -601,8 +601,6 @@ export function commitmentDialogControllerFixture(
   };
 }
 
-// ── Settlement ──────────────────────────────────────────────────────────────
-
 import type {
   CommitmentSettlementController,
   SettlementOperationsController,

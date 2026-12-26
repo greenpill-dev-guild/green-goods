@@ -20,10 +20,6 @@ import {
 import type { EASWorkApproval } from "../../types/eas-responses";
 import type { HypercertAttestation, HypercertDraft, HypercertRecord } from "../../types/hypercerts";
 
-// ============================================
-// Address Constants
-// ============================================
-
 export const MOCK_ADDRESSES = {
   deployer: "0x2aa64E6d80390F5C017F0313cB908051BE2FD35e",
   steward: "0x04D60647836bcA09c37B379550038BdaaFD82503",
@@ -36,10 +32,6 @@ export const MOCK_ADDRESSES = {
 export const MOCK_TX_HASH =
   "0xabcdef1234567890abcdef1234567890abcdef1234567890abcdef1234567890" as const;
 
-// ============================================
-// Work Draft Factory
-// ============================================
-
 export function createMockWorkDraft(overrides?: Partial<WorkDraft>): WorkDraft {
   return {
     actionUID: 1,
@@ -51,10 +43,6 @@ export function createMockWorkDraft(overrides?: Partial<WorkDraft>): WorkDraft {
     ...overrides,
   };
 }
-
-// ============================================
-// Work Factory
-// ============================================
 
 export function createMockWork(overrides?: Partial<Work>): Work {
   return {
@@ -72,9 +60,7 @@ export function createMockWork(overrides?: Partial<Work>): Work {
   };
 }
 
-// ============================================
 // Work Approval Draft Factory
-// ============================================
 
 export function createMockWorkApprovalDraft(
   overrides?: Partial<WorkApprovalDraft>
@@ -89,10 +75,6 @@ export function createMockWorkApprovalDraft(
     ...overrides,
   };
 }
-
-// ============================================
-// Work Decision Factories
-// ============================================
 
 export function createMockWorkApproval(overrides?: Partial<EASWorkApproval>): EASWorkApproval {
   return {
@@ -121,10 +103,6 @@ export function approveEveryWork(workUIDs: string[]) {
   };
 }
 
-// ============================================
-// Garden Factory
-// ============================================
-
 export function createMockGarden(overrides?: Partial<Garden>): Garden {
   return {
     id: `garden-${Date.now()}`,
@@ -148,10 +126,6 @@ export function createMockGarden(overrides?: Partial<Garden>): Garden {
   };
 }
 
-// ============================================
-// Action Factory
-// ============================================
-
 export function createMockAction(overrides?: Partial<Action>): Action {
   return {
     id: `action-${Date.now()}`,
@@ -170,9 +144,7 @@ export function createMockAction(overrides?: Partial<Action>): Action {
   };
 }
 
-// ============================================
 // Smart Account Client Factory
-// ============================================
 
 export function createMockSmartAccountClient() {
   return {
@@ -183,10 +155,6 @@ export function createMockSmartAccountClient() {
     chain: { id: 11155111, name: "Sepolia" },
   };
 }
-
-// ============================================
-// Auth Context Factory
-// ============================================
 
 export interface MockAuthContextOptions {
   authMode?: "wallet" | "passkey" | "embedded" | null;
@@ -220,10 +188,6 @@ export function createMockAuthContext(options: MockAuthContextOptions = {}) {
   };
 }
 
-// ============================================
-// User Context Factory
-// ============================================
-
 export function createMockUserContext(options: MockAuthContextOptions = {}) {
   const authContext = createMockAuthContext(options);
 
@@ -250,9 +214,7 @@ export function createMockUserContext(options: MockAuthContextOptions = {}) {
   };
 }
 
-// ============================================
 // Credential Factory (for Passkey tests)
-// ============================================
 
 export function createMockP256Credential() {
   return {
@@ -266,9 +228,7 @@ export function createMockP256Credential() {
   };
 }
 
-// ============================================
 // File Factory (for Media tests)
-// ============================================
 
 export function createMockFile(name = "test-image.jpg", type = "image/jpeg", size = 1024): File {
   const content = new Array(size).fill("x").join("");
@@ -278,10 +238,6 @@ export function createMockFile(name = "test-image.jpg", type = "image/jpeg", siz
 export function createMockFiles(count = 2): File[] {
   return Array.from({ length: count }, (_, i) => createMockFile(`test-image-${i + 1}.jpg`));
 }
-
-// ============================================
-// Hypercert Factories
-// ============================================
 
 export function createMockHypercertAttestation(
   overrides: Partial<HypercertAttestation> = {}

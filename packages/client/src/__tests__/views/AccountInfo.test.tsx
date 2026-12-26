@@ -37,10 +37,6 @@ vi.mock("@green-goods/shared/hooks/auth/usePrimaryAddress", () => ({
   usePrimaryAddress: () => mockSmartAccountAddress || mockWalletAddress || mockEmbeddedAddress,
 }));
 
-vi.mock("@green-goods/shared/hooks/blockchain/useEnsName", () => ({
-  useEnsName: () => ({ data: null }),
-}));
-
 vi.mock("@green-goods/shared/utils/debug", () => ({
   debugError: vi.fn(),
 }));

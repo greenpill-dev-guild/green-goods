@@ -8,10 +8,6 @@ const mockUseAccount = vi.fn();
 const mockUseAuthState = vi.fn();
 const mockWalletModalOpen = vi.fn();
 
-vi.mock("@green-goods/shared/hooks/auth/useAuth", () => ({
-  useAuth: () => ({ loginWithWallet: mockLoginWithWallet }),
-}));
-
 vi.mock("@green-goods/shared/providers/Auth", () => ({
   useAuthActions: () => ({ loginWithWallet: mockLoginWithWallet }),
   useAuthState: () => mockUseAuthState(),

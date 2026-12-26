@@ -13,10 +13,6 @@ import type { EligibleAdminGardensResult } from "@green-goods/shared/hooks/garde
 import { useSheetOrchestratorStore } from "@green-goods/shared/stores/useSheetOrchestratorStore";
 import type { Address, Garden } from "@green-goods/shared/types/domain";
 
-vi.mock("@green-goods/shared/hooks/auth/useWalletModalOpen", () => ({
-  useWalletModalOpen: () => false,
-}));
-
 vi.mock("@/components/Layout/StewardAccessRequest", () => ({
   StewardAccessRequestContainer: () => <button type="button">Request Steward Access</button>,
 }));
@@ -307,10 +303,6 @@ vi.mock("@green-goods/shared/hooks/admin-ui/useAdminAccessState", () => ({
   useAdminAccessState: () => mockAdminAccessState.current,
 }));
 
-vi.mock("@green-goods/shared/hooks/app/useOffline", () => ({
-  useOffline: () => ({ isOnline: true }),
-}));
-
 // The shell aligns a phone wallet's network through wagmi; these shells have no wallet.
 vi.mock("@green-goods/shared/hooks/blockchain/useWalletNetworkAlignment", () => ({
   useWalletNetworkAlignment: () => undefined,
@@ -341,11 +333,6 @@ vi.mock("@green-goods/shared/hooks/admin-ui/auth/useAdminLoginController", () =>
 
 vi.mock("@green-goods/shared/hooks/auth/useAuth", () => ({
   useAuth: () => mockAuthState.current,
-}));
-
-vi.mock("@green-goods/shared/providers/Auth", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@green-goods/shared/providers/Auth")>()),
-  useAuthState: () => mockAuthState.current,
 }));
 
 const { mockUseRole, mockUseStewardReadGrant } = vi.hoisted(() => ({

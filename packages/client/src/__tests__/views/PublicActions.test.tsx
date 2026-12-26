@@ -13,8 +13,6 @@ import { IntlProvider } from "react-intl";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-// --- Mocks ---
-
 // The first template stores a reviewed translation for both languages; the second stores none.
 const treePlanting = {
   es: {

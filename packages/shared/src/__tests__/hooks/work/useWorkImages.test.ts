@@ -12,10 +12,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createMockFile, createMockFiles } from "../../test-utils/mock-factories";
 
-// ============================================
-// Mocks
-// ============================================
-
 const mockIdbGet = vi.fn();
 const mockIdbSet = vi.fn();
 
@@ -33,23 +29,10 @@ vi.mock("../../../modules/app/logger", () => ({
   },
 }));
 
-vi.mock("../../../modules/app/error-tracking", () => ({
-  trackStorageError: vi.fn(),
-}));
-
-vi.mock("../../../utils/debug", () => ({
-  DEBUG_ENABLED: false,
-  debugLog: vi.fn(),
-}));
-
 import { useWorkImages, useWorkPreviewUrls } from "../../../hooks/work/useWorkImages";
 // We need to let Zustand work normally for this hook since it directly reads/writes the store
 // But we need to reset the store between tests
 import { useWorkFlowStore } from "../../../stores/useWorkFlowStore";
-
-// ============================================
-// Tests
-// ============================================
 
 describe("useWorkImages", () => {
   beforeEach(() => {
@@ -61,10 +44,6 @@ describe("useWorkImages", () => {
     mockIdbGet.mockResolvedValue(undefined);
     mockIdbSet.mockResolvedValue(undefined);
   });
-
-  // ------------------------------------------
-  // Initial state
-  // ------------------------------------------
 
   describe("initial state", () => {
     it("returns empty images array initially", () => {
@@ -84,9 +63,7 @@ describe("useWorkImages", () => {
     expect(mockIdbSet).not.toHaveBeenCalled();
   });
 
-  // ------------------------------------------
   // Dispatch adapter (SetStateAction API)
-  // ------------------------------------------
 
   describe("dispatch adapter", () => {
     it("supports direct value setting", () => {
@@ -104,7 +81,6 @@ describe("useWorkImages", () => {
     it("supports functional updates", () => {
       const { result } = renderHook(() => useWorkImages());
 
-      // Set initial images
       const initialFiles = createMockFiles(2);
       act(() => {
         result.current.setImages(initialFiles);
@@ -139,10 +115,6 @@ describe("useWorkImages", () => {
       expect(result.current.images).toHaveLength(3);
     });
   });
-
-  // ------------------------------------------
-  // Store integration
-  // ------------------------------------------
 
   describe("Zustand store integration", () => {
     it("reads images from WorkFlowStore", () => {

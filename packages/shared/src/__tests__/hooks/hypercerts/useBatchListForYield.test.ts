@@ -45,10 +45,6 @@ vi.mock("../../../hooks/blockchain/useTransactionSender", () => ({
   useTransactionSender: () => mockSender(),
 }));
 
-// ============================================
-// Mocks
-// ============================================
-
 vi.mock("../../../modules/app/logger", () => ({
   logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
 }));
@@ -114,10 +110,6 @@ vi.mock("viem", () => ({
 import { WalletWriteNotRetriedError } from "../../../utils/errors/wallet-network-refusal";
 import { useMarketplacePendingStore } from "../../../stores/useMarketplacePendingStore";
 import { useBatchListForYield } from "../../../hooks/hypercerts/useBatchListForYield";
-
-// ============================================
-// Test Suite
-// ============================================
 
 describe.each(["wallet", "passkey"] as const)("useBatchListForYield with %s", (mode) => {
   let queryClient: QueryClient;

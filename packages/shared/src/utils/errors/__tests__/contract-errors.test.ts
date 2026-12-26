@@ -125,10 +125,8 @@ describe("parseContractError", () => {
     expect(result.name).toBe("UnknownError");
   });
 
-  // ============================================================================
   // Consolidated post-signature pattern tests (folded in from formatWalletError
   // and formatUserError when user-messages.ts was deleted in 2026-05-11).
-  // ============================================================================
 
   describe("user rejection patterns", () => {
     it("classifies 'user rejected the transaction'", () => {

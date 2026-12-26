@@ -3,24 +3,7 @@ import { render, screen } from "@testing-library/react";
 import { IntlProvider } from "react-intl";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { JoinGardenConfirmDialog } from "@/components/Features/Garden/JoinGardenConfirmDialog";
-
-/** Render at phone width, where the confirmation is a bottom sheet. */
-function stubPhoneViewport() {
-  Object.defineProperty(window, "matchMedia", {
-    writable: true,
-    configurable: true,
-    value: vi.fn((query: string) => ({
-      matches: query.includes("max-width: 639px"),
-      media: query,
-      onchange: null,
-      addEventListener: vi.fn(),
-      removeEventListener: vi.fn(),
-      addListener: vi.fn(),
-      removeListener: vi.fn(),
-      dispatchEvent: vi.fn(),
-    })),
-  });
-}
+import { stubPhoneViewport } from "../phoneViewport";
 
 describe("JoinGardenConfirmDialog", () => {
   const originalMatchMedia = window.matchMedia;

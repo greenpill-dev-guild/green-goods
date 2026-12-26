@@ -28,12 +28,6 @@ const { mockCanManageGarden, mockReviewQueue, settingsEditorProbe } = vi.hoisted
   },
 }));
 
-vi.mock("@green-goods/shared/components/Canvas/useViewActions", () => ({
-  useViewActions: ({ actions }: { actions: Array<{ visible?: boolean }> }) => ({
-    desktopActions: actions.filter((action) => action.visible !== false),
-  }),
-}));
-
 vi.mock("@green-goods/shared/hooks/admin-ui/garden/useGardenWorkspaceController", async () => {
   const Router = await import("react-router-dom");
   return {
@@ -177,73 +171,8 @@ vi.mock("@green-goods/shared/hooks/garden/useAdminGardenWorkspaceSelection", () 
   }),
 }));
 
-vi.mock("@green-goods/shared/hooks/garden/useGardenDerivedState", () => ({
-  useGardenDerivedState: () => ({
-    overviewAlerts: [],
-    domainLabels: [],
-    impactBadge: { severity: "none" },
-    gardenHealthLabel: "Healthy",
-    approvedInRangeCount: 0,
-    approvedInLastThirtyDays: 0,
-    impactVelocityDelta: 0,
-    reviewQueue: mockReviewQueue,
-    pendingWorks: [],
-    filteredActivityEvents: [],
-  }),
-}));
-
-vi.mock("@green-goods/shared/hooks/garden/useGardenDetailData", () => ({
-  useGardenDetailData: () => ({
-    garden: {
-      id: gardenAddress,
-      tokenAddress: gardenAddress,
-      tokenID: "1",
-      chainId: 11155111,
-      name: "No Domain Garden",
-      description: "A garden without domains",
-      location: "Earth",
-      bannerImage: "",
-      domainMask: 0,
-      openJoining: true,
-      maxGardeners: 42,
-      gardeners: [],
-      stewards: [],
-      evaluators: [],
-      funders: [],
-      owners: [gardenAddress],
-    },
-    fetching: false,
-    error: null,
-    canManage: mockCanManageGarden(),
-    canReview: false,
-    isOwner: true,
-    assessments: [],
-    fetchingAssessments: false,
-    assessmentsError: null,
-    community: null,
-    gardenVaults: [],
-    endowmentByAsset: [],
-    hasEndowment: false,
-    allocations: [],
-    works: [],
-    hypercerts: [],
-    roleMembers: {},
-  }),
-}));
-
-vi.mock("@green-goods/shared/hooks/garden/useGardenDomains", () => ({
-  useGardenDomains: () => ({ data: 0n, isLoading: false }),
-}));
-
 vi.mock("@green-goods/shared/hooks/garden/useGardenPermissions", () => ({
   useGardenPermissions: () => ({ canManageGarden: mockCanManageGarden }),
-}));
-
-vi.mock("@green-goods/shared/hooks/garden/useSetGardenDomains", () => ({
-  useSetGardenDomains: () => ({
-    mutate: vi.fn(),
-    isPending: false,
-  }),
 }));
 
 vi.mock("@green-goods/shared/hooks/navigation/useCanvasSearchParams", () => ({
@@ -256,10 +185,6 @@ vi.mock("@green-goods/shared/hooks/navigation/useCanvasSearchParams", () => ({
 vi.mock("@green-goods/shared/hooks/ui/useMediaQuery", () => ({
   useMediaQuery: () => true,
   useFocusAfterFlip: () => undefined,
-}));
-
-vi.mock("@green-goods/shared/hooks/useSheetWidth", () => ({
-  useSheetWidth: () => ({ containerRef: { current: null } }),
 }));
 
 vi.mock("@green-goods/shared/hooks/utils/useBeforeUnloadWhilePending", () => ({
@@ -284,18 +209,6 @@ vi.mock("@green-goods/shared/hooks/admin-ui/community/useJoinRequestsWaiting", (
     noteJoinRequestsRead: vi.fn(),
     keepJoinRequestCountGrant: vi.fn(),
   }),
-}));
-
-vi.mock("@green-goods/shared/stores/useGardenStateStore", () => ({
-  useGardenStateStore: (selector: (state: unknown) => unknown) =>
-    selector({
-      getGardenWorkspaceState: () => ({
-        activeMode: "settings",
-        filter: "all",
-        scrollPosition: 0,
-      }),
-      setGardenWorkspaceState: vi.fn(),
-    }),
 }));
 
 vi.mock("@/views/Garden/components/GardenSetupCard", () => ({ GardenSetupPanel: () => null }));

@@ -62,10 +62,7 @@ export const STEP_FIELDS: Record<StepId, Array<keyof CommitmentComposerValues>> 
  * unit it counts, garden work included, so a steward can say buckets rather
  * than leaving the promise as a generic count.
  */
-export function stepFieldsFor(
-  step: StepId,
-  _kind: CommitmentComposerValues["kind"]
-): Array<keyof CommitmentComposerValues> {
+export function stepFieldsFor(step: StepId): Array<keyof CommitmentComposerValues> {
   return STEP_FIELDS[step];
 }
 

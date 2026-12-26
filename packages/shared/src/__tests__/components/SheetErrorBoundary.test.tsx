@@ -12,7 +12,6 @@ import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-// Mock logger
 const { mockLoggerError } = vi.hoisted(() => ({
   mockLoggerError: vi.fn(),
 }));
@@ -26,7 +25,6 @@ vi.mock("../../modules/app/logger", () => {
   return { logger: l, createLogger: () => l };
 });
 
-// Mock react-intl
 vi.mock("react-intl", () => ({
   useIntl: () => ({
     formatMessage: ({ id }: { id: string }) => {
@@ -172,7 +170,6 @@ describe("SheetErrorBoundary", () => {
     // Flip the flag so next render succeeds
     shouldThrow = false;
 
-    // Click retry
     await user.click(screen.getByText("Retry"));
 
     // Should now show recovered content

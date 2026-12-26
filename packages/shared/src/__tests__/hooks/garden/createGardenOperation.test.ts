@@ -8,10 +8,6 @@
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-// ============================================
-// Mocks
-// ============================================
-
 const mockFetchHatsModuleAddress = vi.fn();
 vi.mock("../../../utils/blockchain/garden-hats", () => ({
   fetchHatsModuleAddress: (...args: unknown[]) => mockFetchHatsModuleAddress(...args),
@@ -30,10 +26,6 @@ vi.mock("../../../utils/blockchain/garden-role-reads", () => ({
 const mockParseContractError = vi.fn();
 vi.mock("../../../utils/errors/contract-errors", () => ({
   parseContractError: (error: unknown) => mockParseContractError(error),
-}));
-
-vi.mock("../../../utils/blockchain/abis", () => ({
-  HATS_MODULE_ABI: [{ type: "function", name: "grantRole" }],
 }));
 
 vi.mock("../../../utils/blockchain/garden-roles", () => ({
@@ -63,9 +55,7 @@ vi.mock("../../../modules/app/analytics-events", () => ({
   trackAdminMemberRemoveFailed: vi.fn(),
 }));
 
-// ============================================
 // Import after mocks
-// ============================================
 
 import { HttpRequestError } from "viem";
 import { toastService } from "../../../components/toast";
@@ -83,10 +73,6 @@ import { WalletSender } from "../../../modules/transactions/wallet-sender";
 import type { Address } from "../../../types/domain";
 import { MOCK_TX_HASH } from "../../test-utils/mock-factories";
 import { createFakeWagmiDeps } from "../../test-utils/transaction-fakes";
-
-// ============================================
-// Test Helpers
-// ============================================
 
 const GARDEN_ID = "0x1111111111111111111111111111111111111111" as Address;
 const TARGET_ADDRESS = "0x2222222222222222222222222222222222222222" as Address;
@@ -123,10 +109,6 @@ function createMockExecuteWithToast() {
   });
 }
 
-// ============================================
-// Tests
-// ============================================
-
 describe("createGardenOperation", () => {
   const mockSetIsLoading = vi.fn();
 
@@ -141,10 +123,6 @@ describe("createGardenOperation", () => {
       action: undefined,
     });
   });
-
-  // ------------------------------------------
-  // Successful operation
-  // ------------------------------------------
 
   describe("successful operation", () => {
     it.each([
@@ -358,10 +336,6 @@ describe("createGardenOperation", () => {
     });
   });
 
-  // ------------------------------------------
-  // Role pre-flight (adds)
-  // ------------------------------------------
-
   describe("role pre-flight", () => {
     it("never asks the wallet when the target already holds the role", async () => {
       mockReadGardenRoleHat.mockResolvedValue(true);
@@ -430,10 +404,6 @@ describe("createGardenOperation", () => {
       expect(sender.sendContractCall).toHaveBeenCalled();
     });
   });
-
-  // ------------------------------------------
-  // Failure cases
-  // ------------------------------------------
 
   describe("failure cases", () => {
     it("returns error when wallet not connected", async () => {
@@ -631,10 +601,6 @@ describe("createGardenOperation", () => {
     });
   });
 });
-
-// ============================================
-// Pre-defined operations
-// ============================================
 
 describe("GARDEN_OPERATIONS", () => {
   it("defines all role add/remove pairs", () => {

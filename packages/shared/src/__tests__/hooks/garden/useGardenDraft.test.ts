@@ -15,9 +15,7 @@ import { act, renderHook } from "@testing-library/react";
 import { clear as idbClear, get as idbGet } from "idb-keyval";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-// ============================================
 // Mocks (must be before imports)
-// ============================================
 
 const mockFormState = {
   name: "",
@@ -61,15 +59,9 @@ vi.mock("../../../modules/app/error-tracking", () => ({
   trackStorageError: vi.fn(),
 }));
 
-// ============================================
 // Import after mocks
-// ============================================
 
 import { useGardenDraft } from "../../../hooks/garden/useGardenDraft";
-
-// ============================================
-// Test Helpers
-// ============================================
 
 const OPERATOR_ADDR = "0x2222222222222222222222222222222222222222";
 
@@ -92,10 +84,6 @@ function withoutProgress() {
   };
 }
 
-// ============================================
-// Tests
-// ============================================
-
 describe("useGardenDraft", () => {
   beforeEach(async () => {
     await idbClear();
@@ -107,10 +95,6 @@ describe("useGardenDraft", () => {
   afterEach(async () => {
     await idbClear();
   });
-
-  // ------------------------------------------
-  // Draft key generation
-  // ------------------------------------------
 
   describe("draftKey", () => {
     it("returns correct key when stewardAddress provided", () => {
@@ -125,10 +109,6 @@ describe("useGardenDraft", () => {
       expect(result.current.draftKey).toBeNull();
     });
   });
-
-  // ------------------------------------------
-  // Save
-  // ------------------------------------------
 
   describe("saveDraft", () => {
     it("saves draft to IDB when form has meaningful progress", async () => {
@@ -184,21 +164,15 @@ describe("useGardenDraft", () => {
     });
   });
 
-  // ------------------------------------------
-  // Load
-  // ------------------------------------------
-
   describe("loadDraft", () => {
     it("loads draft and applies to Zustand store", async () => {
       withProgress();
       const { result } = renderHook(() => useGardenDraft(OPERATOR_ADDR));
 
-      // First save
       await act(async () => {
         await result.current.saveDraft();
       });
 
-      // Then load
       let loaded: any;
       await act(async () => {
         loaded = await result.current.loadDraft();
@@ -238,10 +212,6 @@ describe("useGardenDraft", () => {
     });
   });
 
-  // ------------------------------------------
-  // Peek
-  // ------------------------------------------
-
   describe("peekDraft", () => {
     it("reads draft without applying to store", async () => {
       withProgress();
@@ -277,10 +247,6 @@ describe("useGardenDraft", () => {
     });
   });
 
-  // ------------------------------------------
-  // Clear
-  // ------------------------------------------
-
   describe("clearDraft", () => {
     it("removes draft from IDB and resets lastSavedAt", async () => {
       withProgress();
@@ -302,10 +268,6 @@ describe("useGardenDraft", () => {
       expect(stored).toBeUndefined();
     });
   });
-
-  // ------------------------------------------
-  // Meaningful progress detection
-  // ------------------------------------------
 
   describe("meaningful progress", () => {
     it("name alone counts as meaningful", async () => {

@@ -17,8 +17,6 @@ import { IntlProvider } from "react-intl";
 import { Link, MemoryRouter, Route, Routes, useNavigate } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-// --- Mocks ---
-
 vi.mock("@green-goods/shared/config/app", () => ({
   APP_NAME: "Green Goods",
   REPORTING_SUPPORT_CONTACT: "contact@greengoods.app",
@@ -78,18 +76,7 @@ import {
   hasChunkReloadAttempt,
   markChunkReloadAttempt,
 } from "../../components/Errors/errorClassification";
-
-const messages: Record<string, string> = {
-  "public.nav.gardens": "Gardens",
-  "public.nav.actions": "Actions",
-  "public.nav.impact": "Impact",
-  "public.nav.vaults": "Vaults",
-  "public.nav.fund": "Fund",
-  "public.nav.installApp": "Install App",
-  "public.nav.openApp": "Open App",
-  "public.nav.openMenu": "Open Menu",
-  "public.nav.closeMenu": "Close Menu",
-};
+import { messages } from "../publicNavMessages";
 
 const FundContent = () =>
   createElement(
@@ -260,7 +247,6 @@ describe("PublicShell", () => {
   it("/fund route renders within PublicShell", () => {
     renderShellWithRoute("/fund");
 
-    // SiteHeader present
     expect(document.querySelector("header")).toBeInTheDocument();
 
     // Fund content rendered via Outlet
@@ -271,7 +257,6 @@ describe("PublicShell", () => {
   it("/gardens route renders within PublicShell", () => {
     renderShellWithRoute("/gardens");
 
-    // SiteHeader present
     expect(document.querySelector("header")).toBeInTheDocument();
 
     // Gardens content rendered via Outlet

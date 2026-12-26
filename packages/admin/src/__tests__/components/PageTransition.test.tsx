@@ -17,10 +17,6 @@ import {
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { renderWithProviders, screen, userEvent, waitFor } from "../test-utils";
 
-/* ------------------------------------------------------------------ */
-/* Mocks                                                               */
-/* ------------------------------------------------------------------ */
-
 const mockOrchestrator = vi.hoisted(() => ({
   activeSheet: null as "left" | "right" | null,
   activeContentId: null as string | null,
@@ -51,10 +47,6 @@ Object.defineProperty(document, "startViewTransition", {
 });
 
 import { PageTransition } from "@/components/Layout/PageTransition";
-
-/* ------------------------------------------------------------------ */
-/* Helpers                                                             */
-/* ------------------------------------------------------------------ */
 
 function PageA() {
   return <div data-testid="page-a">Page A</div>;
@@ -136,10 +128,6 @@ function renderLazyPageTransition() {
     },
   };
 }
-
-/* ------------------------------------------------------------------ */
-/* Tests                                                               */
-/* ------------------------------------------------------------------ */
 
 describe("PageTransition", () => {
   beforeEach(() => {

@@ -8,10 +8,6 @@ import { waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { renderHookWithQueryClient } from "../../test-utils/query-client-render";
 
-// ============================================================================
-// MOCKS
-// ============================================================================
-
 const mockReadContract = vi.fn();
 const ENS_ADDRESS = "0xENSContract000000000000000000000000000001";
 const L1_RECEIVER_ADDRESS = "0xReceiver0000000000000000000000000000000001";
@@ -32,10 +28,6 @@ vi.mock("../../../utils/blockchain/contracts", () => ({
   })),
 }));
 
-vi.mock("../../../config/blockchain", () => ({
-  DEFAULT_CHAIN_ID: 11155111,
-}));
-
 vi.mock("../../../config/default-chain", () => ({
   DEFAULT_CHAIN_ID: 11155111,
 }));
@@ -48,10 +40,6 @@ vi.mock("../../../hooks/utils/useDebouncedValue", () => ({
 // Import after mocks
 import { useSlugAvailability } from "../../../hooks/ens/useSlugAvailability";
 import { logger } from "../../../modules/app/logger";
-
-// ============================================================================
-// TESTS
-// ============================================================================
 
 describe("useSlugAvailability", () => {
   beforeEach(() => {

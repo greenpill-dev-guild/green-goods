@@ -12,14 +12,6 @@ import { createElement } from "react";
 import { IntlProvider } from "react-intl";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-// Mock shared barrel (TopNav imports cn, useOffline, Garden from @green-goods/shared)
-vi.mock("@green-goods/shared/hooks/app/useOffline", () => ({
-  useOffline: vi.fn(() => ({
-    syncStatus: "idle",
-    isOnline: true,
-  })),
-}));
-
 vi.mock("@green-goods/shared/hooks/utils/useFocusTrap", () => ({
   useFocusTrap: vi.fn(),
 }));
@@ -36,10 +28,6 @@ import { TopNav } from "../../components/Navigation/TopNav";
 const renderWithIntl = (element: React.ReactElement) =>
   render(createElement(IntlProvider, { locale: "en", messages: {} }, element));
 
-// ============================================================================
-// Test Data
-// ============================================================================
-
 const mockGarden = {
   id: "0xGarden123",
   chainId: 11155111,
@@ -53,10 +41,6 @@ const mockGarden = {
   stewards: ["0xSteward1"],
   createdAt: Date.now(),
 };
-
-// ============================================================================
-// Tests
-// ============================================================================
 
 describe("components/Navigation/TopNav", () => {
   beforeEach(() => {

@@ -219,7 +219,6 @@ describe("providers/JobQueueProvider", () => {
     vi.clearAllMocks();
     activeGarden.gardens = "loaded";
 
-    // Reset mock implementations
     mockUseAuth.mockReturnValue({ authMode: "passkey", walletAddress: null });
     mockUseUser.mockReturnValue({
       smartAccountAddress: "0xSmartAccount",

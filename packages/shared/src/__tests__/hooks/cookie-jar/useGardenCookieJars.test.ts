@@ -20,7 +20,6 @@ const TEST_CURRENCY = "0xCurr111111111111111111111111111111111111";
 const TEST_MODULE = "0xModule111111111111111111111111111111111111";
 const ZERO_ADDRESS = "0x0000000000000000000000000000000000000000";
 
-// ── Mock state ──────────────────────────────────────────────────────────────
 const mockReadContractReturn: {
   data: unknown;
   isLoading: boolean;
@@ -104,15 +103,6 @@ vi.mock("../../../utils/blockchain/contracts", () => ({
 
 vi.mock("../../../utils/blockchain/vaults", () => ({
   ZERO_ADDRESS,
-}));
-
-vi.mock("../../../config/query-keys", () => ({
-  queryKeys: {
-    cookieJar: {
-      garden: (garden: string) => ["cookie-jar", "garden", garden],
-    },
-  },
-  STALE_TIME_MEDIUM: 60_000,
 }));
 
 const { useGardenCookieJars } = await import("../../../hooks/cookie-jar/useGardenCookieJars");

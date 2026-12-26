@@ -13,17 +13,11 @@ import {
   mapVoucherFinalResult,
   mapVoucherSetupResult,
 } from "../modules/commitment-pooling/service-access-voucher-chain-mappers";
-import type { ServiceAccessKey } from "../modules/commitment-pooling/service-access-types";
+import { key } from "./test-utils/service-access-key";
 
 const ZERO = `0x${"0".repeat(40)}` as const,
   EMPTY = `0x${"0".repeat(64)}` as const;
 const HASH = `0x${"e".repeat(64)}` as const;
-const key: ServiceAccessKey = {
-  sourceChainId: 42161,
-  coreModule: "0x0000000000000000000000000000000000000100",
-  commitmentId: 1024n,
-  buyer: "0x0000000000000000000000000000000000000200",
-};
 function empty(p: AbiParameter): unknown {
   if (p.type === "tuple" && "components" in p)
     return Object.fromEntries(p.components.map((v) => [v.name, empty(v)]));

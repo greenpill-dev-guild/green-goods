@@ -18,10 +18,8 @@ const DAY = 86_400n;
 /** A fixed "now" so the calm dates read the same in every capture. */
 const T0 = 1_787_000_000n;
 
-// ---------------------------------------------------------------------------
 // Fixtures. Every total a story prints is derived from the rows beneath it,
 // so no capture can show a record that disagrees with its own cycles.
-// ---------------------------------------------------------------------------
 
 function pool(overrides: Partial<PublicCommitmentPoolRecord> = {}): PublicCommitmentPoolRecord {
   return {

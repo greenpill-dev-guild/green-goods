@@ -34,13 +34,6 @@ vi.mock("@green-goods/shared/hooks/vault/useGardenVaults", () => ({
   useGardenVaults: (...args: unknown[]) => mockUseGardenVaults(...args),
 }));
 
-vi.mock("@green-goods/shared/stores/useAdminStore", () => ({
-  useAdminStore: (selector: (state: any) => any) =>
-    selector({
-      selectedGarden: { id: "garden-1", name: "Alpha Garden" },
-    }),
-}));
-
 vi.mock("@green-goods/shared/utils/blockchain/abis/octant", () => ({
   OCTANT_MODULE_ABI: [],
 }));

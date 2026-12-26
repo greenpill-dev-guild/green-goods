@@ -36,10 +36,6 @@ const Frame = ({ children }: { children: React.ReactNode }) => (
   </IntlProvider>
 );
 
-/* ────────────────────────────────────────────────────────────────────────── */
-/* LoadingBody                                                                  */
-/* ────────────────────────────────────────────────────────────────────────── */
-
 const loadingMeta: Meta<typeof LoadingBody> = {
   title: "Public/PublicFundingCard/LoadingBody",
   component: LoadingBody,
@@ -55,10 +51,6 @@ const loadingMeta: Meta<typeof LoadingBody> = {
 export default loadingMeta;
 export const Loading: StoryObj<typeof LoadingBody> = { args: {} };
 
-/* ────────────────────────────────────────────────────────────────────────── */
-/* UnavailableBody                                                              */
-/* ────────────────────────────────────────────────────────────────────────── */
-
 export const UnavailableDonate: StoryObj<typeof UnavailableBody> = {
   render: () => (
     <Frame>
@@ -73,10 +65,6 @@ export const UnavailableEndow: StoryObj<typeof UnavailableBody> = {
     </Frame>
   ),
 };
-
-/* ────────────────────────────────────────────────────────────────────────── */
-/* SuccessBody                                                                  */
-/* ────────────────────────────────────────────────────────────────────────── */
 
 export const SuccessDonate: StoryObj<typeof SuccessBody> = {
   render: () => (
@@ -118,10 +106,6 @@ export const SuccessEndowWeth: StoryObj<typeof SuccessBody> = {
   ),
 };
 
-/* ────────────────────────────────────────────────────────────────────────── */
-/* DenominationToggle                                                           */
-/* ────────────────────────────────────────────────────────────────────────── */
-
 export const DenominationToggleUsd: StoryObj<typeof DenominationToggle> = {
   render: () => (
     <Frame>
@@ -146,10 +130,6 @@ export const DenominationToggleWeth: StoryObj<typeof DenominationToggle> = {
     </Frame>
   ),
 };
-
-/* ────────────────────────────────────────────────────────────────────────── */
-/* AmountInput                                                                  */
-/* ────────────────────────────────────────────────────────────────────────── */
 
 export const AmountInputEmpty: StoryObj<typeof AmountInput> = {
   render: () => (
@@ -231,10 +211,6 @@ export const AmountInputWethUnavailable: StoryObj<typeof AmountInput> = {
   ),
 };
 
-/* ────────────────────────────────────────────────────────────────────────── */
-/* TokenPicker                                                                  */
-/* ────────────────────────────────────────────────────────────────────────── */
-
 const SAMPLE_OPTIONS = [
   {
     symbol: "DAI",
@@ -274,10 +250,6 @@ export const TokenPickerWethSelected: StoryObj<typeof TokenPicker> = {
     </Frame>
   ),
 };
-
-/* ────────────────────────────────────────────────────────────────────────── */
-/* InlineErrorBlock                                                             */
-/* ────────────────────────────────────────────────────────────────────────── */
 
 export const ErrorUserRejected: StoryObj<typeof InlineErrorBlock> = {
   render: () => (

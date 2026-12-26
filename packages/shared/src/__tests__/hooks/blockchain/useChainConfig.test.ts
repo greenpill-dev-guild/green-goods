@@ -9,10 +9,8 @@
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-// ============================================
 // Mock the blockchain config module
 // vi.mock factories are hoisted — no external references allowed.
-// ============================================
 
 vi.mock("../../../config/blockchain", () => ({
   DEFAULT_CHAIN_ID: 11155111,
@@ -59,10 +57,6 @@ describe("useChainConfig module", () => {
     vi.clearAllMocks();
   });
 
-  // ------------------------------------------
-  // Pure functions
-  // ------------------------------------------
-
   describe("getCurrentChain", () => {
     it("returns DEFAULT_CHAIN_ID", () => {
       expect(getCurrentChain()).toBe(EXPECTED_CHAIN_ID);
@@ -94,10 +88,6 @@ describe("useChainConfig module", () => {
       expect(result).toHaveProperty("contracts");
     });
   });
-
-  // ------------------------------------------
-  // Hook wrappers
-  // ------------------------------------------
 
   describe("useCurrentChain", () => {
     it("returns the same value as getCurrentChain", () => {

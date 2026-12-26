@@ -242,10 +242,8 @@ export const Interactive: Story = {
     const alert = canvas.getByRole("alert");
     expect(alert).toBeInTheDocument();
 
-    // Verify the heading
     expect(canvas.getByText("Something went wrong")).toBeInTheDocument();
 
-    // Verify the description
     expect(canvas.getByText("An unexpected error occurred. Please try again.")).toBeInTheDocument();
 
     // Verify the try again button exists

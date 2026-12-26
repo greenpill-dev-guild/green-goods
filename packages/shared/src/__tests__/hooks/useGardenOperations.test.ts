@@ -12,7 +12,6 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-// Mock dependencies
 const mockUsePrimaryAddress = vi.fn();
 const mockUseTransactionSender = vi.fn();
 const mockUseQueryClient = vi.fn();
@@ -53,14 +52,6 @@ vi.mock("../../modules/data/garden-member-history", () => ({
 
 vi.mock("../../config/default-chain", () => ({
   DEFAULT_CHAIN_ID: 11155111,
-}));
-
-vi.mock("../../config/query-keys", () => ({
-  queryKeys: {
-    gardens: {
-      byChain: vi.fn(() => ["gardens", 11155111]),
-    },
-  },
 }));
 
 vi.mock("../../hooks/garden/createGardenOperation", () => ({
@@ -184,23 +175,6 @@ describe("useGardenOperations", () => {
 
     // Factory should not be called when wallet is not connected
     expect(mockCreateGardenOperation).not.toHaveBeenCalled();
-  });
-
-  it("should expose all operation functions", () => {
-    const { result } = renderHook(() => useGardenOperations(gardenId));
-
-    expect(typeof result.current.addGardener).toBe("function");
-    expect(typeof result.current.removeGardener).toBe("function");
-    expect(typeof result.current.addSteward).toBe("function");
-    expect(typeof result.current.removeSteward).toBe("function");
-    expect(typeof result.current.addEvaluator).toBe("function");
-    expect(typeof result.current.removeEvaluator).toBe("function");
-    expect(typeof result.current.addOwner).toBe("function");
-    expect(typeof result.current.removeOwner).toBe("function");
-    expect(typeof result.current.addFunder).toBe("function");
-    expect(typeof result.current.removeFunder).toBe("function");
-    expect(typeof result.current.addCommunity).toBe("function");
-    expect(typeof result.current.removeCommunity).toBe("function");
   });
 
   it("rolls back failed optimistic member removals", async () => {

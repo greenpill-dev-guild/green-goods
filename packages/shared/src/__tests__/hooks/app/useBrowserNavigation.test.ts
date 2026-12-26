@@ -8,7 +8,6 @@
 import { act, renderHook } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-// Mock react-router-dom
 const mockLocation = { pathname: "/", search: "", hash: "" };
 vi.mock("react-router-dom", () => ({
   useLocation: vi.fn(() => mockLocation),
@@ -39,7 +38,6 @@ describe("hooks/app/useBrowserNavigation", () => {
 
     const initial = result.current;
 
-    // Change location
     mockLocation.pathname = "/garden";
     mockUseLocation.mockReturnValue({ ...mockLocation } as any);
 

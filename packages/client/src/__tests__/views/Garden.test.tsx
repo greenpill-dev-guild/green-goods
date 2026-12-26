@@ -232,7 +232,6 @@ vi.mock("../../views/Garden/WorkForSheet", () => ({
   },
 }));
 
-// Mock UI components
 vi.mock("@/components/Cards", () => ({
   ActionCardSkeleton: () => createElement("div", { "data-testid": "action-skeleton" }),
   FormInfo: ({ title }: { title: string }) => createElement("div", null, title),

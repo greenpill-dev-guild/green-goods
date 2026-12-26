@@ -12,10 +12,6 @@ import type {
 import { DEFAULT_PROTOCOL_VERSION } from "../../../lib/hypercerts/constants";
 import { validateMetadata } from "../../../lib/hypercerts/validation";
 
-// ============================================
-// Test Helpers
-// ============================================
-
 function createMockAttestation(
   overrides: Partial<HypercertAttestation> = {}
 ): HypercertAttestation {
@@ -74,10 +70,6 @@ function createAllowlistEntry(
 ): AllowlistEntry {
   return { address: address as `0x${string}`, units, label };
 }
-
-// ============================================
-// formatHypercertMetadata Tests
-// ============================================
 
 describe("formatHypercertMetadata", () => {
   describe("basic metadata formatting", () => {
@@ -466,10 +458,6 @@ describe("formatHypercertMetadata", () => {
     });
   });
 });
-
-// ============================================
-// buildContributorWeights Tests
-// ============================================
 
 describe("buildContributorWeights", () => {
   it("returns empty array for no attestations", () => {

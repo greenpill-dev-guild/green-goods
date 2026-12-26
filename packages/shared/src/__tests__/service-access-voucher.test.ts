@@ -9,14 +9,8 @@ import {
   voucherAllowanceCap,
   voucherSetupAvailableActions,
 } from "../modules/commitment-pooling/service-access-voucher";
-import type { ServiceAccessKey } from "../modules/commitment-pooling/service-access-types";
+import { key } from "./test-utils/service-access-key";
 
-const key: ServiceAccessKey = {
-  sourceChainId: 42161,
-  coreModule: "0x0000000000000000000000000000000000000100",
-  commitmentId: 1024n,
-  buyer: "0x0000000000000000000000000000000000000200",
-};
 const OTHER = "0x0000000000000000000000000000000000000999";
 const HASH = `0x${"e".repeat(64)}` as const;
 const seed = () => createServiceRehearsalSnapshot(key);

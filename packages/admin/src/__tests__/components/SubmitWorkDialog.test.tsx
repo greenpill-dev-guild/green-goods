@@ -13,7 +13,7 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { IntlProvider } from "react-intl";
-import { type ComponentProps, useSyncExternalStore } from "react";
+import { useSyncExternalStore } from "react";
 import { RouterProvider, createMemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DEFAULT_CHAIN_ID } from "@green-goods/shared/config/default-chain";
@@ -21,14 +21,12 @@ import { queryKeys } from "@green-goods/shared/config/query-keys/registry";
 import { AuthContext } from "@green-goods/shared/providers/Auth";
 import { useAdminStore } from "@green-goods/shared/stores/useAdminStore";
 import { toastService } from "@green-goods/shared/components/Toast/toast.service";
-import { type Action, Domain, type Garden } from "@green-goods/shared/types/domain";
+import { type Action, Domain } from "@green-goods/shared/types/domain";
 import { createTestQueryClient } from "@green-goods/shared/__tests__/test-utils/query-client";
 // Loaded up front, so the flow's lazy boundary resolves at once.
 import "@/views/Garden/SubmitWork";
 import { ReviewFlowHarness } from "../reviewFlowHarness";
-
-const OPERATOR = "0x9999999999999999999999999999999999999999";
-type AuthContextValue = NonNullable<ComponentProps<typeof AuthContext.Provider>["value"]>;
+import { authContextValue, OPERATOR, SELECTED_GARDEN } from "../reviewFlowFixtures";
 
 const workMutationOverride = vi.hoisted(() => ({
   current: null as null | ((options: unknown) => unknown),
@@ -143,28 +141,6 @@ const dataHookOverride = vi.hoisted(() => {
   };
 });
 
-const SELECTED_GARDEN: Garden = {
-  id: "0x1111111111111111111111111111111111111111",
-  chainId: DEFAULT_CHAIN_ID,
-  tokenAddress: "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-  tokenID: 1n,
-  name: "Role-Proven Garden",
-  description: "",
-  location: "",
-  bannerImage: "",
-  gardeners: [],
-  stewards: [OPERATOR],
-  owners: [],
-  evaluators: [],
-  funders: [],
-  communities: [],
-  openJoining: false,
-  domainMask: 1,
-  assessments: [],
-  works: [],
-  createdAt: 1,
-};
-
 const WORK_ACTION: Action = {
   id: `${DEFAULT_CHAIN_ID}-7`,
   slug: "mulch-bed",
@@ -262,35 +238,6 @@ vi.mock("@green-goods/shared/providers/Auth", async (importOriginal) => {
     useAuthState: () => ({ isAuthenticated: true, authMode: "wallet" }),
   };
 });
-
-const authContextValue: AuthContextValue = {
-  authMode: "wallet",
-  isReady: true,
-  isAuthenticated: true,
-  isAuthenticating: false,
-  error: null,
-  credential: null,
-  smartAccountAddress: null,
-  smartAccountClient: null,
-  resolveSmartAccountClient: null,
-  userName: null,
-  hasStoredCredential: false,
-  walletAddress: OPERATOR,
-  eoaAddress: OPERATOR,
-  embeddedAddress: null,
-  externalWalletConnected: true,
-  externalWalletAddress: OPERATOR,
-  createAccount: vi.fn(),
-  loginWithPasskey: vi.fn(),
-  loginWithWallet: vi.fn(),
-  signOut: vi.fn(),
-  switchToWallet: vi.fn(),
-  switchToPasskey: vi.fn(),
-  retry: vi.fn(),
-  dismissError: vi.fn(),
-  clearPasskey: vi.fn(),
-  disconnectWallet: vi.fn(),
-};
 
 const FLOW_SEARCH = `?gardenId=${SELECTED_GARDEN.id}&item=submit-work`;
 const FLOW_URL = `/review/work${FLOW_SEARCH}`;

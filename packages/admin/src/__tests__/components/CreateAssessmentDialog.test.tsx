@@ -8,7 +8,6 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { del as idbDel, get as idbGet } from "idb-keyval";
-import type { ComponentProps } from "react";
 import { IntlProvider } from "react-intl";
 import { RouterProvider, createMemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -20,11 +19,17 @@ import {
   type CreateAssessmentFormState,
   useCreateAssessmentStore,
 } from "@green-goods/shared/stores/useCreateAssessmentStore";
-import { CynefinPhase, Domain, type Garden } from "@green-goods/shared/types/domain";
+import { CynefinPhase, Domain } from "@green-goods/shared/types/domain";
 import { createTestQueryClient } from "@green-goods/shared/__tests__/test-utils/query-client";
 // Loaded up front, so the flow's lazy boundary resolves at once.
 import "@/views/Review/CreateAssessment";
 import { ReviewFlowHarness } from "../reviewFlowHarness";
+import {
+  type AuthContextValue,
+  authContextValue,
+  OPERATOR,
+  SELECTED_GARDEN,
+} from "../reviewFlowFixtures";
 
 const createAssessmentControllerOverride = vi.hoisted(() => ({
   current: null as null | (() => unknown),
@@ -34,33 +39,9 @@ type Controller = ReturnType<
   typeof import("@green-goods/shared/hooks/admin-ui/review/useCreateAssessmentController").useCreateAssessmentController
 >;
 
-const OPERATOR = "0x9999999999999999999999999999999999999999";
 const accountState = vi.hoisted(() => ({
   address: "0x9999999999999999999999999999999999999999" as string | undefined,
 }));
-type AuthContextValue = NonNullable<ComponentProps<typeof AuthContext.Provider>["value"]>;
-
-const SELECTED_GARDEN: Garden = {
-  id: "0x1111111111111111111111111111111111111111",
-  chainId: DEFAULT_CHAIN_ID,
-  tokenAddress: "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-  tokenID: 1n,
-  name: "Role-Proven Garden",
-  description: "",
-  location: "",
-  bannerImage: "",
-  gardeners: [],
-  stewards: [OPERATOR],
-  owners: [],
-  evaluators: [],
-  funders: [],
-  communities: [],
-  openJoining: false,
-  domainMask: 1,
-  assessments: [],
-  works: [],
-  createdAt: 1,
-};
 
 vi.mock("wagmi", () => ({
   useAccount: () => ({
@@ -89,35 +70,6 @@ vi.mock(
     };
   }
 );
-
-const authContextValue: AuthContextValue = {
-  authMode: "wallet",
-  isReady: true,
-  isAuthenticated: true,
-  isAuthenticating: false,
-  error: null,
-  credential: null,
-  smartAccountAddress: null,
-  smartAccountClient: null,
-  resolveSmartAccountClient: null,
-  userName: null,
-  hasStoredCredential: false,
-  walletAddress: OPERATOR,
-  eoaAddress: OPERATOR,
-  embeddedAddress: null,
-  externalWalletConnected: true,
-  externalWalletAddress: OPERATOR,
-  createAccount: vi.fn(),
-  loginWithPasskey: vi.fn(),
-  loginWithWallet: vi.fn(),
-  signOut: vi.fn(),
-  switchToWallet: vi.fn(),
-  switchToPasskey: vi.fn(),
-  retry: vi.fn(),
-  dismissError: vi.fn(),
-  clearPasskey: vi.fn(),
-  disconnectWallet: vi.fn(),
-};
 
 // A complete assessment for the garden above, which documents Solar only.
 const ANSWERS: CreateAssessmentFormState = {

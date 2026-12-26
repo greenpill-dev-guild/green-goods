@@ -198,7 +198,6 @@ export const Interactive: Story = {
     const deleteButton = canvas.getByRole("button", { name: /delete draft/i });
     await expect(deleteButton).toBeVisible();
 
-    // Click delete button
     await userEvent.click(deleteButton);
   },
 };

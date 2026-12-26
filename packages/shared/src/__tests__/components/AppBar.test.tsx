@@ -12,7 +12,6 @@ import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-// Mock react-intl
 vi.mock("react-intl", () => ({
   useIntl: () => ({
     formatMessage: ({ id }: { id: string }) => {
@@ -73,10 +72,6 @@ describe("AppBar", () => {
     expect(row?.className).toContain("h-14");
   });
 
-  // --------------------------------------------------------------------------
-  // Sheet context mode
-  // --------------------------------------------------------------------------
-
   it("shows back arrow + label when sheetContext is provided", () => {
     const onBack = vi.fn();
     render(
@@ -114,9 +109,7 @@ describe("AppBar", () => {
     expect(screen.queryByRole("button", { name: "Back" })).toBeNull();
   });
 
-  // --------------------------------------------------------------------------
   // Right side action buttons
-  // --------------------------------------------------------------------------
 
   it("renders search button with correct aria-label when onOpenSearch is provided", () => {
     render(<AppBar gardenChip={<span>Chip</span>} onOpenSearch={() => {}} />);
@@ -160,10 +153,6 @@ describe("AppBar", () => {
     expect(onOpenSettings).toHaveBeenCalledOnce();
   });
 
-  // --------------------------------------------------------------------------
-  // Profile button
-  // --------------------------------------------------------------------------
-
   it("renders profile button when onOpenProfile is provided", () => {
     render(<AppBar gardenChip={<span>Chip</span>} onOpenProfile={() => {}} />);
 
@@ -198,10 +187,6 @@ describe("AppBar", () => {
     expect(image).toHaveAttribute("src", "https://example.com/avatar.webp");
     expect(image).toHaveAttribute("alt", "");
   });
-
-  // --------------------------------------------------------------------------
-  // Focus-visible ring
-  // --------------------------------------------------------------------------
 
   it("action buttons have focus-visible ring classes", () => {
     render(

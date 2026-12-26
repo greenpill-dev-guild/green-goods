@@ -12,6 +12,7 @@ import type { ReactNode } from "react";
 import { IntlProvider } from "react-intl";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ProfileAvatarEditor } from "@/components/Features/Profile/ProfileAvatarEditor";
+import { stubPhoneViewport } from "../phoneViewport";
 
 const ADDRESS_A = "0x1111111111111111111111111111111111111111";
 const ADDRESS_B = "0x2222222222222222222222222222222222222222";
@@ -163,27 +164,9 @@ function deferred<T>() {
   return { promise, resolve };
 }
 
-/** Mirror the phone viewport the shared confirmation switches on (`PWA_SHEET_MEDIA_QUERY`). */
-function stubNarrowViewport() {
-  Object.defineProperty(window, "matchMedia", {
-    writable: true,
-    configurable: true,
-    value: vi.fn((query: string) => ({
-      matches: query.includes("max-width: 639px"),
-      media: query,
-      onchange: null,
-      addEventListener: vi.fn(),
-      removeEventListener: vi.fn(),
-      addListener: vi.fn(),
-      removeListener: vi.fn(),
-      dispatchEvent: vi.fn(),
-    })),
-  });
-}
-
 describe("ProfileAvatarEditor", () => {
   beforeEach(() => {
-    stubNarrowViewport();
+    stubPhoneViewport();
     avatarEditorMocks.clear.mockReset();
     avatarEditorMocks.continueAfterReconnect.mockReset();
     avatarEditorMocks.discardDraft.mockReset();

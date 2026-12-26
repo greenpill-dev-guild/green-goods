@@ -17,10 +17,6 @@ import {
 import { createTestQueryClient } from "../../test-utils/query-client";
 import { renderHookWithQueryClient } from "../../test-utils/query-client-render";
 
-// ============================================
-// Mocks
-// ============================================
-
 const mockGetGardens = vi.fn();
 vi.mock("../../../modules/data/greengoods", () => ({
   getGardens: (...args: unknown[]) => mockGetGardens(...args),
@@ -43,14 +39,6 @@ vi.mock("../../../config/default-chain", () => ({
 }));
 
 import { usePublicGardens } from "../../../hooks/public/usePublicGardens";
-
-// ============================================
-// Helpers
-// ============================================
-
-// ============================================
-// Tests
-// ============================================
 
 describe("usePublicGardens", () => {
   let queryClient: QueryClient;

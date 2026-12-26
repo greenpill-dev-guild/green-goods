@@ -25,10 +25,6 @@ vi.mock("@green-goods/shared/hooks/app/useNavigateToTop", () => ({
   useNavigateToTop: () => mockNavigate,
 }));
 
-vi.mock("@green-goods/shared/hooks/app/useOffline", () => ({
-  useOffline: () => ({ isOnline: true, pendingCount: 0, syncStatus: "idle", refetch: vi.fn() }),
-}));
-
 vi.mock("@green-goods/shared/hooks/utils/useTimeout", () => ({
   useTimeout: () => ({
     set: (fn: () => void) => fn,

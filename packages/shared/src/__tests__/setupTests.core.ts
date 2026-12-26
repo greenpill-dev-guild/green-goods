@@ -10,7 +10,6 @@ import { afterEach, beforeAll, beforeEach, vi } from "vitest";
 
 import "fake-indexeddb/auto";
 
-// Import browser mocks
 import "../__mocks__/browser/crypto";
 import "../__mocks__/browser/navigator";
 
@@ -74,7 +73,6 @@ export function setupCoreTestEnvironment() {
       (global as any).localStorage = createMemoryStorage();
     }
 
-    // Mock Storage APIs
     const createMockStorage = () => ({
       estimate: vi.fn().mockResolvedValue({
         quota: 100000000, // 100MB
