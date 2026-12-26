@@ -1,4 +1,4 @@
-import { BaseError, HttpRequestError, toEventSelector, type Hex } from "viem";
+import { BaseError, HttpRequestError, RpcRequestError, toEventSelector, type Hex } from "viem";
 import type { UserOperationReceipt } from "viem/account-abstraction";
 import type { Address } from "../../types/domain";
 import { hasNetworkRefusal } from "../../utils/errors/network-refusal";
@@ -114,15 +114,22 @@ export async function reconcileTransaction(
  */
 export const UNANSWERED_SEND_WAIT_MS = 30_000;
 
+/** A request the gateway could not read, or would not serve for its rate limit: never passed on. */
+const TURNED_AWAY_CODES: ReadonlySet<number> = new Set([-32700, -32600, -32601, -32005, 429]);
+
 /**
  * Whether the bundler's answer to a signed operation says it did not take it: one of its own
  * rejections, or its gateway turning the request away (HTTP 4xx; 408 is a timeout, not an answer).
+ * viem reads an HTTP error with a JSON-RPC body as that JSON-RPC error, without its status.
  * After signing, any other failure leaves open that the operation went out.
  */
 export function refusedByBundler(error: unknown): boolean {
   if (hasNetworkRefusal(error)) return true;
   const answer =
-    error instanceof BaseError ? error.walk((cause) => cause instanceof HttpRequestError) : null;
+    error instanceof BaseError
+      ? error.walk((cause) => cause instanceof HttpRequestError || cause instanceof RpcRequestError)
+      : null;
+  if (answer instanceof RpcRequestError) return TURNED_AWAY_CODES.has(answer.code);
   const status = answer instanceof HttpRequestError ? answer.status : undefined;
   return status !== undefined && status >= 400 && status < 500 && status !== 408;
 }

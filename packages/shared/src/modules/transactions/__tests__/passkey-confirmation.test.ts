@@ -223,6 +223,7 @@ describe("a send the bundler never answered", () => {
     ["times out", silence],
     ["loses its connection", dropped],
     ["meets a failing gateway", () => new Response("Bad gateway", { status: 502 })],
+    ["is timed out by the gateway", () => new Response("Request timeout", { status: 408 })],
     ["meets a failing bundler", refusal(-32603, "Internal error", 500)],
   ])("stays unconfirmed under its operation hash when it %s", async (_case, answer) => {
     const network = bundler({ eth_sendUserOperation: answer });
@@ -299,6 +300,7 @@ describe("a send the bundler never answered", () => {
   it.each<[string, Answer]>([
     ["rejects the operation", refusal(-32500, "AA21 didn't pay prefund")],
     ["turns the request away", () => new Response("Too many requests", { status: 429 })],
+    ["says it is over its limit", refusal(-32005, "Too many requests", 429)],
   ])("fails without looking for a receipt when the bundler %s", async (_case, answer) => {
     const network = bundler({ eth_sendUserOperation: answer });
 
