@@ -1,6 +1,6 @@
 import { commitLifecycle } from "./coordinator/draft-commit";
 import { inTransaction } from "./database";
-import { DraftContentUnavailableError, loadDraft } from "./drafts";
+import { loadReadableDraft } from "./drafts";
 import { type ClaimedJob, enqueueJob } from "./jobs";
 import type { PrivateMediaStore } from "./media-store";
 import { participantWriter } from "./notify";
@@ -123,7 +123,7 @@ async function purgeParticipant(deps: RetentionDeps, participantId: string): Pro
     .all({ participant: participantId }) as Array<{ id: string }>;
   for (const draft of drafts) {
     inTransaction(core.db, () => {
-      const loaded = safeLoad(core, draft.id);
+      const loaded = loadReadableDraft(core, draft.id);
       if (loaded) commitLifecycle(core, loaded, [{ type: "CANCEL" }], { participantAction: true });
     });
     await purgeDraft(deps, draft.id);
@@ -147,15 +147,6 @@ async function purgeParticipant(deps: RetentionDeps, participantId: string): Pro
       .run({ participant: participantId, now });
     audit(core, "participant_content_purged", { kind: "participant", id: participantId });
   });
-}
-
-function safeLoad(core: ReportingCore, draftId: string) {
-  try {
-    return loadDraft(core, draftId);
-  } catch (error) {
-    if (error instanceof DraftContentUnavailableError) return null;
-    throw error;
-  }
 }
 
 export async function purgePrivateContent(
@@ -193,7 +184,7 @@ export async function sweepRetention(deps: RetentionDeps, _job: ClaimedJob): Pro
     .all({ cutoff: now - core.settings.inactiveDraftRetentionMs }) as Array<{ id: string }>;
   for (const { id } of inactive) {
     inTransaction(core.db, () => {
-      const draft = safeLoad(core, id);
+      const draft = loadReadableDraft(core, id);
       if (!draft) return;
       const { refused } = commitLifecycle(core, draft, [{ type: "EXPIRE" }], {
         participantAction: false,

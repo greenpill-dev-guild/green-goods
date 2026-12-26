@@ -11,6 +11,7 @@ import {
   DEFAULT_UPLOAD_SIGN_TTL_SECONDS,
   normalizeUploadSignerConfig,
   PinataUploadSignerConfigError,
+  positiveInteger,
 } from "../../services/pinata-upload-signer";
 import { trackUploadSignEnded } from "../../services/analytics";
 import { loggers } from "../../services/logger";
@@ -176,10 +177,6 @@ function getUploadSignRateLimitPolicy(ctx: ApiRouteContext) {
 function clampPositiveInteger(value: number | undefined, fallback: number, max: number): number {
   const parsed = positiveInteger(value) ?? fallback;
   return Math.min(parsed, max);
-}
-
-function positiveInteger(value: number | undefined): number | undefined {
-  return typeof value === "number" && Number.isInteger(value) && value > 0 ? value : undefined;
 }
 
 function isAddress(value: unknown): value is `0x${string}` {
