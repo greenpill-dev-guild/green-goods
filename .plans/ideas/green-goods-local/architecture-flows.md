@@ -49,11 +49,11 @@ flowchart TB
   subgraph PUBLIC["PUBLIC · by choice"]
     Rel["Release<br/>report, resource or claim"]
   end
-  PRev -->|"The author approves:<br/>revision, fields, recipients,<br/>purpose, destination"| File["Signed, encrypted file"]
+  PRev -->|"The author shares<br/>the whole entry<br/>with the garden"| File["Signed, encrypted file"]
   File --> Recv
   File -.->|"Later lane: ciphertext only"| Box[("Hosted mailbox<br/>Solid preferred")]
   Box -.-> Recv
-  CRev -->|"A steward approves a new projection.<br/>The author too, if their corrected capture leaves"| PSum
+  CRev -->|"A steward approves a new projection<br/>for the garden"| PSum
   CRev -.->|"Later lane: a steward approves<br/>before any upload"| Rel
 ```
 
@@ -66,7 +66,7 @@ Local means one person's own phone and computer; community means the devices of 
 | 1. Start locally | Start a garden locally, bring an existing garden local with one connected read, or accept a verified invitation | Same | No wallet or provider login to start. Each device gets its own keys. Nobody keeps a written recovery code: a second device is the way back, for a member and for the garden (D71, D80). A second person is named before real data (D18). A steward defines Actions and writes the assessment, which gives the agent its focus |
 | 2. Capture | Report work or make a promise, through the existing screen or free-form in the member's own words with photos | Save a guide, page excerpt, lesson or note | Saved first, with source, time and consent. No model, network or unlock is needed to save. In a later release of Grove, the agent also brings in pages that fit the garden's focus as the person browses (D68, D80) |
 | 3. Review personally | Check date, attribution and evidence; keep planned, reported and recorded apart. On a computer, check the agent's structured version against the words it came from | Correct a summary, inspect sources, add a connection | By hand on any device. In Grove, each item the agent brought in comes with its assessment; the person decides and can discard. No attestation is created |
-| 4. Share for review | Choose the fields and the reviewers; leave out unneeded personal and location data | Choose an excerpt or resource and named reviewers | The author approves the exact revision, fields, recipients, purpose and destination. The file is encrypted before it leaves; the original stays |
+| 4. Share with the garden | Share the whole entry (D64) | Share a lesson, a need or a resource as a record of its own | The author shares an exact revision, once. The file is encrypted before it leaves, and the original stays in her journal |
 | 5. Review together | A steward or reviewer checks the evidence and accepts, rejects or corrects. On a computer the agent proposes the structured version if the report arrived free-form | Members discuss and correct a lesson | Each reviewer's decision is recorded with their identity and the revision. Reading gives no authority to release |
 | 6. Share an outcome | Send a report to a named funder or partner | Send a useful summary to a partner community | A steward approves a new, minimized projection for the garden, under its written rule (D91). The author is not asked again, and her name appears only by her choice |
 | 7. Publish by choice | Publish the work report, its approval or the promise to the chain | Release a public learning resource | Later lane. A steward approves before the first upload. Existing Work and WorkApproval rules apply to what is published |
@@ -87,7 +87,7 @@ sequenceDiagram
   V-->>C: Committed
   C-->>P: Saved locally
   Note over C,V: Saving needs no unlock, model, account or network
-  P->>C: Unlock with passkey or passphrase
+  P->>C: Unlock with the number code, or a passphrase or passkey
   P->>C: Review by hand, correct, add context
   C->>V: Save revision 2 and the review
   opt On the computer, when the model is available
@@ -145,10 +145,10 @@ sequenceDiagram
   R->>R: Accept or correct each record and value by hand
   R->>F: The structured version, as a new revision
   F->>G: Arrives on the gardener's phone
-  G->>G: Approve it before it leaves the garden
+  G->>G: See the structured version, and correct it if she wishes
 ```
 
-A promise follows the same steps. So does the author's own review when they have a computer (D35). The reviewer works in the app or the Hub as today, and Grove's part appears beside that screen through the bridge (D41). A report made through the existing work screen is already structured and skips them. A voice note is transcribed on the computer first, and one note can become several records, each with the photos and documents that support it (D49). Any knowledge the note holds is proposed beside them (D50). The agent proposes and never decides: it cannot approve, share or publish, and a value the words do not state stays empty (D36). A gardener with only a phone sees the structured version when it comes back, and it leaves the garden only with their approval (D17).
+A promise follows the same steps. So does the author's own review when they have a computer (D35). The reviewer works in the app or the Hub as today, and Grove's part appears beside that screen through the bridge (D41). A report made through the existing work screen is already structured and skips them. A voice note is transcribed on the computer first, and one note can become several records, each with the photos and documents that support it (D49). Any knowledge the note holds is proposed beside them (D50). The agent proposes and never decides: it cannot approve, share or publish, and a value the words do not state stays empty (D36). A gardener with only a phone sees the structured version when it comes back. It leaves the garden on the garden's decision, with her name only by her choice (D91).
 
 ### Phone to computer
 
@@ -179,7 +179,7 @@ sequenceDiagram
   participant R as Reviewer's device
   A->>A: Choose revision, fields, recipients, purpose and destination
   A->>M: Are the recipients current members and is the list fresh
-  M-->>A: Yes, or sharing pauses when the list is older than seven days
+  M-->>A: Yes, or sharing pauses when the list is older than the garden's limit, thirty days by default
   A->>A: Record the author's share approval
   A->>A: Sign the manifest, encrypt under a fresh key, wrap the key to each recipient device
   A->>F: Export the file
@@ -202,7 +202,7 @@ sequenceDiagram
   participant S as Steward
   participant P as Partner contact
   R->>A: Correction, a new revision that supersedes the shared one
-  A->>A: Approve the corrected version if it will leave the community
+  A->>A: See the corrected version
   S->>S: Build a minimized projection from approved revisions
   S->>S: Record the release approval, naming the decisions it relied on
   S->>P: Signed, encrypted file for named partner devices

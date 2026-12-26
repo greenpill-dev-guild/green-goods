@@ -1,6 +1,6 @@
 # Grove: Solid versus EDV comparison spike
 
-> **Scope, 16 December 2026.** See [the two-device pilot](spec.md#two-device-pilot) for the current roles of the journal PWA, browser extension and Green Goods Hub. The earlier research below remains a reference for its original scope. **25 December 2026:** no recovery code or recovery export exists any more (D71, D80). Where a step below uses one, read it as recovery from a second device.
+> **Scope, 16 December 2026.** See [the two-device pilot](spec.md#two-device-pilot) for the current roles of the journal PWA, browser extension and Green Goods Hub. The earlier research below remains a reference for its original scope. **25 December 2026:** no recovery code or recovery export exists any more (D71, D80). Where a step below uses one, read it as recovery from the same member's own second device. This fixture has none, since device B belongs to another member, so add a second device for member A before running that step.
 
 **Accepted research scope:** 13 November 2026. **State:** planned, unrun. This specifies C1a in [the delivery plan](plan.todo.md#community-sharing-delivery-order), with E22 in [the acceptance gates](eval.md#community-sharing-gates). It authorizes planning the experiment, not installation, deployment or private-data collection. **Sequenced 14 November (D21 and D42 in [spec.md](spec.md#decision-log)):** this is the lane after direct sync between open devices (C10). The MVP moves records by encrypted file only.
 

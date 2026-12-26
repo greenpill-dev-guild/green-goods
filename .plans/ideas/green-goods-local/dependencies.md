@@ -138,7 +138,7 @@ Exact commits, licenses, reference limitations and [reuse decisions](koi-integra
 | Offscreen document + isolated sandbox | Isolated model lifecycle; any background runner host requires its own valid browser reason | Browser facilities plus code to build; packaged CSP/message proof required |
 | WebGPU / WASM | Inference and renderer execution capabilities | Feature-detect and benchmark; WASM availability does not promise usable Gemma performance |
 | Cache Storage / browser storage facilities | Model asset caching and small settings | Separate from graph revisions; inspect quotas and recovery; no cloud sync implied |
-| Green Goods Hub bridge and garden/work readers | Pilot research, graph, investigation, review and report views. Public history import and digest come later. | Verify the [session contract](spec.md#hub-connection-contract). Keys stay in the extension. |
+| Green Goods Hub bridge and garden/work readers | Pilot research, graph, investigation, review and report views. Public history import and digest come later. | Verify the [session contract](spec.md#hub-connection-contract). The garden's keys stay in the Hub (D66), and the extension keeps only its own device key. |
 | Vitest, IndexedDB test substitute and existing browser tooling | Storage, mapping, lifecycle and UI proof | Reuse installed repository tooling; approve any missing test dependency; Brave for installed-extension proof |
 
 No Neo4j server, LangChain, vector database, embedding model, CRDT, cloud inference service or autonomous crawler is required for this MVP. These are not implicit transitive features of “AI” or “knowledge graph.” Model downloads and public resource retrieval still require a network; already-cached local knowledge remains usable offline.

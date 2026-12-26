@@ -55,7 +55,7 @@ Remain on the current checkout and branch unless explicitly authorized otherwise
 - The garden's current assessment is the agent's focus, with extra topics a steward may add (D43).
 - Local operation lives in separate local builds of the app and the Hub, with no analytics and no hosted calls (D44).
 - A steward can include an approved work report, in a revision its author shared or approved, in a report to a funder or partner on the steward's approval alone (D45).
-- D46 recorded `alpha.greengoods.app` for the App and `alpha.admin.greengoods.app` for the Hub on 14 November. For the C0b experiment, follow the [current origin confirmation](#next-bounded-work).
+- D46 recorded `alpha.greengoods.app` for the App and `alpha.admin.greengoods.app` for the Hub on 14 November, since replaced by `alpha.hub.greengoods.app`. For the C0b experiment, follow the [current origin confirmation](#november-sequencing-for-reference).
 - When an existing garden is brought local, the first import records the local garden's identifier onchain, so a second steward finds it and joins instead of making a copy (D47).
 - Running a pool's seasons, support allocations and editing an Action are in the first version, as part of every current function working locally (D37).
 - Each function block starts with an inventory of every action its screens and contracts offer today, and its gate covers that list (D48).
@@ -75,7 +75,7 @@ Remain on the current checkout and branch unless explicitly authorized otherwise
 - "The operator cannot decrypt" covers storage and relay hosts. Green Goods is trusted as publisher of the client code (D20).
 - Encrypted files carry records in the MVP; a hosted mailbox with Solid preferred is a later lane (D21).
 - The MVP graph shows the records held on the device; the Hub snapshot and KOI exchange are next lanes (D22).
-- A device stops sharing when its member list is older than seven days, adjustable per community (D24).
+- A device stops sharing when its member list is older than the garden's limit, thirty days by default (D24, D77).
 - The graph, Gemma suggestions and Pi investigations stay in the MVP (D14, D25).
 - The agent captures relevant knowledge and resources as a person uses their browser, and brings them in for that person to review and then share (D26).
 - It may read every page visited, except private windows and a block list of sensitive sites (D27).
