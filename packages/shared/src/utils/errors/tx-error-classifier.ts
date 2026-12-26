@@ -1,5 +1,5 @@
 import type { ParsedContractError } from "./contract-errors";
-import { extractErrorMessage } from "./extract-message";
+import { extractErrorMessage, withoutQuotedRequest } from "./extract-message";
 import { wrongWalletNetwork } from "./wallet-network-refusal";
 
 // An act refused because the wallet has not answered, already asked to reconnect (PRD-1499).
@@ -149,14 +149,35 @@ function someInErrorChain(
   );
 }
 
-/** The paymaster never answered: a timeout, no HTTP response, or a gateway that failed. */
+/** JSON-RPC answers that a busy or broken server gives: a rate limit and an internal error. */
+const TRANSIENT_RPC_CODES: ReadonlySet<unknown> = new Set([-32005, -32603]);
+
+/**
+ * How viem words a request that got no real answer. The job queue keeps only an error's message,
+ * so these must be readable from text alone.
+ */
+const UNANSWERED_PATTERNS = [
+  "the request took too long to respond",
+  "request exceeds defined limit",
+  "an internal error was received",
+];
+
+/** An HTTP failure in viem's words, unless its status is a refusal: a 4xx but 408 or 429. */
+const HTTP_FAILURE = /http request failed\.(?!\s*status: 4(?!08|29)\d\d)/;
+
+/**
+ * The paymaster never gave its own answer: a timeout, no HTTP response, rate limiting, or a server
+ * that failed. It refused nothing, and the same send may go through a moment later.
+ */
 function unanswered(node: unknown): boolean {
-  if (!(node instanceof Error)) return false;
-  if (node.name === "TimeoutError") return true;
-  if (node.name !== "HttpRequestError") return false;
-  // No response, a timeout, rate limiting or a server failure: the paymaster refused nothing.
-  const status = (node as { status?: unknown }).status;
-  return typeof status !== "number" || status === 408 || status === 429 || status >= 500;
+  if (
+    typeof node === "object" &&
+    node &&
+    TRANSIENT_RPC_CODES.has((node as { code?: unknown }).code)
+  )
+    return true;
+  const said = withoutQuotedRequest(extractErrorMessage(node)).toLowerCase();
+  return includesAny(said, UNANSWERED_PATTERNS) || HTTP_FAILURE.test(said);
 }
 
 /**

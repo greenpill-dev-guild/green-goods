@@ -876,6 +876,32 @@ describe("Celo wallet", () => {
     ).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Send" })).toBeEnabled();
     expect(screen.getByText(/Sending to: alice.eth/)).toBeInTheDocument();
+    mockSendNotice = "fee-not-covered";
+    rerender(<SendTab />);
+    expect(screen.getByText(/Nothing was sent, and your balance hasn't changed/)).toBeVisible();
+    expect(screen.queryByText(/The send didn't complete/)).not.toBeInTheDocument();
+  });
+
+  it("says why a cash-out Green Goods couldn't cover did not go", async () => {
+    const user = userEvent.setup();
+    const nativeUsdc = getStablecoinSendableTokens(42161).find((token) => token.symbol === "USDC")!;
+    localStorage.clear();
+    mockGardenTokenId = 18n;
+    mockGardeners = [SELF];
+    mockTokensState = { ...mockTokensState, tokens: [{ ...usdcToken, ...nativeUsdc }] };
+    mockSendNotice = "fee-not-covered";
+    mockSend.mockImplementation((_params, callbacks) => callbacks.onError(new Error("Refused")));
+
+    render(<SendTab />);
+    await user.click(screen.getByRole("button", { name: "Cash out to bank" }));
+    await user.type(screen.getByRole("textbox", { name: "VALR deposit address" }), MEMBER);
+    await user.click(screen.getByRole("button", { name: "Continue" }));
+    await user.type(screen.getByRole("textbox", { name: "How much" }), "10");
+    await user.click(screen.getByRole("button", { name: "Review" }));
+    await user.click(screen.getByRole("button", { name: "Send to VALR" }));
+    expect(
+      await screen.findByText(/Nothing was sent, and your balance hasn't changed/)
+    ).toBeVisible();
   });
 
   it("asks for another review when the fresh G$ fee changes", async () => {

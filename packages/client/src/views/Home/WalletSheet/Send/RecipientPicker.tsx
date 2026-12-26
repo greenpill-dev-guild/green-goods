@@ -124,7 +124,10 @@ export function RecipientPicker({
         <TextInput
           type="text"
           value={query}
-          onChange={(event) => setQuery(event.target.value)}
+          onChange={(event) => {
+            setQuery(event.target.value);
+            setRejectedPick(null);
+          }}
           placeholder={formatMessage({ id: "app.send.recipient.searchPlaceholder" })}
           aria-label={formatMessage({ id: "app.send.recipient.searchPlaceholder" })}
         />

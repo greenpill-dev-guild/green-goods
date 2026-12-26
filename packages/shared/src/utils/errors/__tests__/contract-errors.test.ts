@@ -2,7 +2,15 @@
  * Contract Error Parsing Tests
  */
 
-import { encodeErrorResult, InvalidParamsRpcError, RpcRequestError } from "viem";
+import {
+  encodeErrorResult,
+  HttpRequestError,
+  InternalRpcError,
+  InvalidParamsRpcError,
+  LimitExceededRpcError,
+  RpcRequestError,
+  TimeoutError,
+} from "viem";
 import { sendActEnding } from "../../../modules/app/sendActAnalytics";
 import {
   ReceiptWaitLimitError,
@@ -280,6 +288,29 @@ describe("parseContractError", () => {
         outcome: "failed",
         parsedErrorFamily: "NetworkFeeNotCovered",
       });
+    });
+
+    it("never calls a gas sponsor that was busy, broken or silent a refusal", () => {
+      const body = { jsonrpc: "2.0", id: 1, method: "pm_getPaymasterData", params: [] };
+      const url = "https://paymaster.example/rpc";
+      const answered = (code: number) =>
+        new RpcRequestError({ body, error: { code, message: "busy" }, url });
+      const unanswered = [
+        new LimitExceededRpcError(answered(-32005)),
+        new InternalRpcError(answered(-32603)),
+        new TimeoutError({ body, url }),
+        new HttpRequestError({ body, url, status: 429 }),
+        new HttpRequestError({ body, url, status: 503 }),
+        new HttpRequestError({ body, url, details: "Failed to fetch" }),
+      ];
+      // The job queue keeps only the message, so the text alone must read the same way.
+      for (const error of unanswered) {
+        expect(parseContractError(error).name, error.name).not.toBe("NetworkFeeNotCovered");
+        expect(parseContractError(error.message).name, error.name).not.toBe("NetworkFeeNotCovered");
+      }
+      const refused = new HttpRequestError({ body, url, status: 401 });
+      expect(parseContractError(refused).name).toBe("NetworkFeeNotCovered");
+      expect(parseContractError(refused.message).name).toBe("NetworkFeeNotCovered");
     });
 
     it("reads a sent transaction still confirming as such, never as failed or a timeout", () => {
