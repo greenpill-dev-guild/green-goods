@@ -7,6 +7,7 @@
  * @module modules/commitment-pooling/voucher-reserve-promised
  */
 
+import { compareAddresses } from "../../utils/blockchain/address";
 import EntitlementABI from "@green-goods/contracts/abis/VoucherEntitlementModule.json";
 import type { Abi } from "viem";
 import type { Address } from "../../types/domain";
@@ -19,7 +20,6 @@ import type { VoucherIssuerReserve } from "./voucher-console";
 
 const PROMISED_PAGE = 100;
 const PROMISED_PAGES = 10;
-const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 const decimal = (value: unknown) =>
   typeof value === "string" && /^(0|[1-9]\d*)$/.test(value) ? BigInt(value) : null;
 
@@ -176,9 +176,9 @@ export async function readPromisedRewards(input: {
       const agreed = serviceTuple(t.agreed, ["issuer", "issuerAuthority", "token", "totalUnits"]);
       // Terms naming another reserve or token draw nothing from this one.
       if (
-        !same(serviceAddress(agreed.issuer), reserve) ||
-        !same(serviceAddress(agreed.token), token) ||
-        !same(serviceAddress(agreed.issuerAuthority), issuerAuthority)
+        !compareAddresses(serviceAddress(agreed.issuer), reserve) ||
+        !compareAddresses(serviceAddress(agreed.token), token) ||
+        !compareAddresses(serviceAddress(agreed.issuerAuthority), issuerAuthority)
       )
         return null;
       const lead = promise?.leadProvider ?? promise?.counterparty;
