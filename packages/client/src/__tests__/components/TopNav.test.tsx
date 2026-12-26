@@ -12,14 +12,6 @@ import { createElement } from "react";
 import { IntlProvider } from "react-intl";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-// Mock shared barrel (TopNav imports cn, useOffline, Garden from @green-goods/shared)
-vi.mock("@green-goods/shared/hooks/app/useOffline", () => ({
-  useOffline: vi.fn(() => ({
-    syncStatus: "idle",
-    isOnline: true,
-  })),
-}));
-
 vi.mock("@green-goods/shared/hooks/utils/useFocusTrap", () => ({
   useFocusTrap: vi.fn(),
 }));

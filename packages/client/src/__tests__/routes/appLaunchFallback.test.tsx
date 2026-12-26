@@ -8,10 +8,6 @@ const { notify } = vi.hoisted(() => ({ notify: vi.fn() }));
 vi.mock("@green-goods/shared/components/Toast/toast.service", () => ({
   toastService: { info: notify },
 }));
-vi.mock("@green-goods/shared/hooks/analytics/usePageView", () => ({ usePageView: vi.fn() }));
-vi.mock("@green-goods/shared/components/Toast/ToastViewport", () => ({
-  ToastViewport: () => <div data-testid="toasts" />,
-}));
 vi.mock("../../components/Navigation/SiteHeader", () => ({ SiteHeader: () => null }));
 vi.mock("react-router-dom", async (importOriginal) => {
   const actual = await importOriginal<typeof import("react-router-dom")>();

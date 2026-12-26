@@ -90,11 +90,6 @@ vi.mock("@green-goods/shared/hooks/public/usePublicGardens", async (importOrigin
   };
 });
 
-vi.mock("@green-goods/shared/commitment-pooling", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@green-goods/shared/commitment-pooling")>()),
-  usePublicCommitmentImpact: () => mockUsePublicCommitmentImpact(),
-}));
-
 vi.mock("@green-goods/shared/hooks/public/usePublicCommitmentImpact", () => ({
   usePublicCommitmentImpact: () => mockUsePublicCommitmentImpact(),
 }));

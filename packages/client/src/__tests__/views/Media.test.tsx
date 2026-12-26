@@ -194,10 +194,6 @@ vi.mock("@/components/Display", async (importOriginal) => ({
     isOpen ? <div data-testid="image-preview-dialog">Preview</div> : null,
 }));
 
-vi.mock("@/components/Features", () => ({
-  Books: () => <div data-testid="books-icon" />,
-}));
-
 // Import after mocks
 import { imageCompressor } from "@green-goods/shared/utils/work/image-compression";
 import { toastService } from "@green-goods/shared/components/Toast/toast.service";

@@ -10,13 +10,6 @@ import { useState } from "react";
 import { useUIStore } from "@green-goods/shared/stores/useUIStore";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-// Mock ImageWithFallback to avoid image loading issues
-vi.mock("@/components/Display", () => ({
-  ImageWithFallback: ({ src, alt, style, ...props }: any) => (
-    <img src={src} alt={alt} style={style} {...props} />
-  ),
-}));
-
 import { ImagePreviewDialog } from "@green-goods/shared/components/Dialog/ImagePreviewDialog";
 
 const IMAGES = [

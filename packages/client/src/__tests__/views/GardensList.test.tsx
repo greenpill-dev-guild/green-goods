@@ -80,15 +80,6 @@ vi.mock("@green-goods/shared/hooks/garden/useGardenMemberHistory", () => ({
   })),
 }));
 
-// Mock @tanstack/react-query
-vi.mock("@tanstack/react-query", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("@tanstack/react-query")>();
-  return {
-    ...actual,
-    useQueryClient: () => ({ invalidateQueries: vi.fn() }),
-  };
-});
-
 // Mock react-router-dom navigate
 vi.mock("react-router-dom", async (importOriginal) => {
   const actual = await importOriginal<typeof import("react-router-dom")>();

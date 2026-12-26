@@ -30,15 +30,6 @@ vi.mock("@green-goods/shared/hooks/ui/useInViewReveal", () => ({
   useInViewReveal: () => ({ ref: () => undefined, revealed: true }),
 }));
 
-vi.mock("@/components/Display", () => ({
-  ImageWithFallback: ({ alt, onErrorCallback }: { alt: string; onErrorCallback?: () => void }) =>
-    createElement("img", {
-      alt,
-      "data-testid": "garden-image",
-      onError: () => onErrorCallback?.(),
-    }),
-}));
-
 import { publicCuration } from "../../content/publicCuration";
 import { PublicFeaturedGardens } from "../../components/Public/PublicFeaturedGardens";
 

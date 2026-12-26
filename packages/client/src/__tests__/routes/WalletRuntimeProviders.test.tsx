@@ -28,10 +28,6 @@ vi.mock("@green-goods/shared/providers/WalletProvider", () => ({
   },
 }));
 
-vi.mock("@green-goods/shared/providers/AuthGate", () => ({
-  AuthGate: ({ children }: { children: ReactNode }) => children,
-}));
-
 vi.mock("@green-goods/shared/hooks/analytics/useAnalyticsIdentity", () => ({
   useAnalyticsIdentity: vi.fn(),
 }));
