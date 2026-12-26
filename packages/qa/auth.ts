@@ -1,13 +1,11 @@
 /**
  * Sign-In With Ethereum for the QA app.
  *
- * This replaces a deployment password we cannot have: Vercel's Password
- * Protection is a paid add-on, and without it `qa.greengoods.app` and its API
- * were reachable by anyone with the URL. Wallet auth is not a workaround for
- * that — it is strictly better, because it also closes the gap the old model
- * never could: the API no longer takes a tester's NAME from the request body
- * and hope. The signing address IS the identity, so nobody can record as
- * someone else even if they hold every other secret.
+ * Without it `qa.greengoods.app` and its API are reachable by anyone with the
+ * URL: Vercel's Password Protection is a paid add-on. A password would also have
+ * to trust the tester's name in the request body. Here the signing address IS
+ * the identity, so nobody can record as someone else even if they hold every
+ * other secret.
  *
  * Two deliberate constraints shape the implementation:
  *
