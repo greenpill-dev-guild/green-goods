@@ -79,6 +79,23 @@ describe("useWorkMutationWithProgress", () => {
       expect(result.current.isInProgress).toBe(false);
       expect(result.current.isPending).toBe(false);
     });
+
+    it("exposes mutation, progress, and convenience methods", () => {
+      const { result } = renderHookWithQueryClient(
+        () => useWorkMutationWithProgress(createDefaultOptions()),
+        {
+          queryClient,
+        }
+      );
+
+      expect(result.current.mutation).toBeDefined();
+      expect(result.current.progress).toBeDefined();
+      expect(result.current.submitWork).toBeDefined();
+      expect(result.current.reset).toBeDefined();
+      expect(result.current.setStage).toBeDefined();
+      expect(result.current.setStageProgress).toBeDefined();
+      expect(result.current.updateProgress).toBeDefined();
+    });
   });
 
   // submitWork — successful flow

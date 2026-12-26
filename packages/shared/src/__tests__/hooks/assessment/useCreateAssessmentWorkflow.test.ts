@@ -78,6 +78,10 @@ vi.mock("../../../hooks/blockchain/useTransactionSender", () => ({
   useTransactionSender: () => mocks.sender,
 }));
 
+vi.mock("wagmi", () => ({
+  useAccount: () => ({ address: mocks.walletAddress }),
+}));
+
 vi.mock("../../../stores/useAdminStore", () => ({
   useAdminStore: (selector: (state: { selectedChainId: number }) => unknown) =>
     selector({ selectedChainId: mocks.chainId }),

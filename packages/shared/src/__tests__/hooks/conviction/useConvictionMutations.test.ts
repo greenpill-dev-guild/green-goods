@@ -60,6 +60,12 @@ const mockUser = {
   primaryAddress: TEST_VOTER,
 };
 
+vi.mock("wagmi", () => ({
+  useWriteContract: () => ({
+    writeContractAsync: mockWriteContractAsync,
+  }),
+}));
+
 vi.mock("@wagmi/core", () => ({
   readContract: vi.fn(),
 }));

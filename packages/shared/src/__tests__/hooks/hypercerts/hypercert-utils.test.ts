@@ -14,6 +14,12 @@ import {
 } from "../../../hooks/hypercerts/hypercert-utils";
 
 describe("TimeoutError", () => {
+  it("extends Error", () => {
+    const error = new TimeoutError("test");
+    expect(error).toBeInstanceOf(Error);
+    expect(error).toBeInstanceOf(TimeoutError);
+  });
+
   it("has correct name property", () => {
     const error = new TimeoutError("upload");
     expect(error.name).toBe("TimeoutError");

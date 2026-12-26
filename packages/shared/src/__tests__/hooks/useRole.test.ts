@@ -42,6 +42,10 @@ vi.mock("../../hooks/blockchain/useDeploymentRegistry", () => ({
 vi.mock("../../hooks/blockchain/useChainConfig", () => ({
   useCurrentChain: () => mocks.chainId,
 }));
+vi.mock("../../config/blockchain", () => ({
+  getNetworkConfig: () => ({ rootGarden: { address: "garden-2", tokenId: 0 } }),
+}));
+
 vi.mock("../../modules/data/graphql-client", () => ({
   greenGoodsIndexer: { query: (...args: unknown[]) => mocks.query(...args) },
 }));
