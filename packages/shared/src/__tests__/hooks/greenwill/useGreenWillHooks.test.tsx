@@ -65,10 +65,6 @@ function contractRefusal(errorName?: string) {
   return new BaseError('The contract function "claimBadge" reverted.', { cause: revert });
 }
 
-vi.mock("../../../config/blockchain", () => ({
-  DEFAULT_CHAIN_ID: 42161,
-}));
-
 vi.mock("../../../config/default-chain", () => ({
   DEFAULT_CHAIN_ID: 42161,
 }));

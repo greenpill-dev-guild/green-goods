@@ -11,8 +11,6 @@
  */
 
 import { renderHook, waitFor } from "@testing-library/react";
-import React from "react";
-import { IntlProvider } from "react-intl";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 // ============================================
@@ -37,6 +35,7 @@ vi.mock("../../../modules/app/logger", () => ({
 
 import { useTranslation } from "../../../hooks/translation/useTranslation";
 import type { Translator } from "../../../modules/translation/browser-translator";
+import { createWrapper } from "../../test-utils/intl-wrapper";
 
 const translator: Translator = {
   get isSupported() {
@@ -50,13 +49,6 @@ const translator: Translator = {
 // ============================================
 // Test Wrapper
 // ============================================
-
-/** `locale` is the language on screen, which is what react-intl reports to the hook. */
-function createWrapper(locale: "en" | "es" | "pt") {
-  return function Wrapper({ children }: { children: React.ReactNode }) {
-    return React.createElement(IntlProvider, { locale }, children);
-  };
-}
 
 // ============================================
 // Tests

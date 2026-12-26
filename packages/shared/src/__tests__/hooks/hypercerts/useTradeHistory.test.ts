@@ -32,10 +32,6 @@ vi.mock("../../../stores/useAdminStore", () => ({
     selector({ selectedChainId: 11155111 }),
 }));
 
-vi.mock("../../../config", () => ({
-  DEFAULT_CHAIN_ID: 11155111,
-}));
-
 import { useTradeHistory } from "../../../hooks/hypercerts/useTradeHistory";
 import type { FractionTrade } from "../../../types/hypercerts";
 

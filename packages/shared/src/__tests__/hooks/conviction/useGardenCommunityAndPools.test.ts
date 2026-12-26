@@ -53,11 +53,6 @@ vi.mock("@wagmi/core", () => ({
   readContract: (...args: unknown[]) => mockReadContract(...args),
 }));
 
-// Mock wagmi
-vi.mock("wagmi", () => ({
-  useWriteContract: () => ({ writeContractAsync: vi.fn() }),
-}));
-
 // Mock chain config
 vi.mock("../../../hooks/blockchain/useChainConfig", () => ({
   useCurrentChain: () => TEST_CHAIN_ID,

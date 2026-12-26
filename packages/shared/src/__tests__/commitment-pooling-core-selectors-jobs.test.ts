@@ -2,7 +2,6 @@ import { describe, expect, it, vi } from "vitest";
 import type { ClaimJobPayload } from "../modules/commitment-pooling/jobs";
 
 import {
-  type CommitmentCreationPayload,
   type CommitmentJob,
   type CommitmentJobExecutionDependencies,
   type CommitmentReadModel,
@@ -38,11 +37,14 @@ import {
   mapSeries,
   mapUnitSummary,
 } from "../modules/commitment-pooling/data-core";
+import {
+  commitmentPayload,
+  GARDEN,
+  HOLDER,
+  MODULE,
+  OTHER,
+} from "./test-utils/commitment-creation-payload";
 
-const MODULE = "0x6bb5b0fd70b6771b0e955fef37f8bd2ce911470a" as const;
-const HOLDER = "0x1111111111111111111111111111111111111111" as const;
-const GARDEN = "0x2222222222222222222222222222222222222222" as const;
-const OTHER = "0x3333333333333333333333333333333333333333" as const;
 const ZERO_HASH = `0x${"00".repeat(32)}` as const;
 
 function seriesJob(): CommitmentJob<"commitmentSeries"> {
@@ -83,46 +85,6 @@ function executionDependencies(
     readCycleWindow: vi.fn().mockResolvedValue({ state: "OPEN", endTime: 4_000_000_000n }),
     readChainHead: vi.fn().mockResolvedValue({ number: 1n, timestamp: 1_900_000_000 }),
     send: vi.fn().mockResolvedValue(`0x${"12".repeat(32)}`),
-    ...overrides,
-  };
-}
-
-function commitmentPayload(
-  overrides: Partial<CommitmentCreationPayload> = {}
-): CommitmentCreationPayload {
-  return {
-    clientCommitmentId: "commitment-local-1",
-    creationRequestKey: createCommitmentCreationRequestKey({
-      chainId: 42161,
-      moduleAddress: MODULE,
-      creator: HOLDER,
-      clientCommitmentId: "commitment-local-1",
-    }),
-    poolId: 7n,
-    cycleId: 8n,
-    commitmentSeriesId: 0n,
-    direction: 0,
-    commitmentType: 0,
-    claimType: 0,
-    claimMode: 0,
-    contributorPolicy: 0,
-    onBehalfOf: HOLDER,
-    domainTags: [1, 2],
-    requirements: [{ actionUID: 44n, requiredCount: 2 }],
-    unitLabel: "hours",
-    targetUnits: 10n,
-    requiresAssessment: true,
-    dueDate: 2_000_000_000n,
-    metadataCID: "bafy-commitment",
-    needUID: `0x${"34".repeat(32)}`,
-    counterCommitmentId: 0n,
-    confirmers: [OTHER],
-    confirmationThreshold: 1,
-    protocolFallbackEnabled: false,
-    consideration: { rail: 0, source: HOLDER, token: OTHER, amount: 0n },
-    declaredUnitValue: 25n,
-    declaredValueBasis: "G$/hour",
-    gardenAddress: GARDEN,
     ...overrides,
   };
 }

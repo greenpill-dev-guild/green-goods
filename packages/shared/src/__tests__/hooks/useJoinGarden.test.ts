@@ -31,12 +31,6 @@ vi.mock("../../hooks/auth/useUser", () => ({
   useUser: () => mockUseUser(),
 }));
 
-// Mock gardens hook
-const mockUseGardens = vi.fn();
-vi.mock("../../hooks/blockchain/useBaseLists", () => ({
-  useGardens: () => mockUseGardens(),
-}));
-
 const mockFetchHatsModuleAddress = vi.fn();
 vi.mock("../../utils/blockchain/garden-hats", () => ({
   fetchHatsModuleAddress: (...args: unknown[]) => mockFetchHatsModuleAddress(...args),
@@ -66,9 +60,6 @@ vi.mock("../../utils/blockchain/address", () => ({
   ),
 }));
 
-vi.mock("../../utils/contract/simulation", () => ({
-  simulateJoinGarden: vi.fn().mockResolvedValue({ success: true }),
-}));
 vi.mock("../../utils/blockchain/simulation", () => ({
   simulateJoinGarden: vi.fn().mockResolvedValue({ success: true }),
 }));
@@ -169,12 +160,6 @@ describe("hooks/garden/useJoinGarden", () => {
       primaryAddress: MOCK_ADDRESSES.smartAccount,
       smartAccountClient: createMockSmartAccountClient(),
       eoa: null,
-    });
-
-    mockUseGardens.mockReturnValue({
-      data: [],
-      isLoading: false,
-      refetch: vi.fn(),
     });
   });
 

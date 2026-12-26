@@ -33,15 +33,6 @@ vi.mock("../../../modules/app/logger", () => ({
   },
 }));
 
-vi.mock("../../../modules/app/error-tracking", () => ({
-  trackStorageError: vi.fn(),
-}));
-
-vi.mock("../../../utils/debug", () => ({
-  DEBUG_ENABLED: false,
-  debugLog: vi.fn(),
-}));
-
 import { useWorkImages, useWorkPreviewUrls } from "../../../hooks/work/useWorkImages";
 // We need to let Zustand work normally for this hook since it directly reads/writes the store
 // But we need to reset the store between tests

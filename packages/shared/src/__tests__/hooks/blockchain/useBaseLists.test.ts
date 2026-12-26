@@ -27,10 +27,6 @@ vi.mock("../../../modules/data/greengoods", () => ({
   getGardeners: (...args: unknown[]) => mockGetGardeners(...args),
 }));
 
-vi.mock("../../../config/blockchain", () => ({
-  DEFAULT_CHAIN_ID: 11155111,
-}));
-
 vi.mock("../../../modules/data/graphql-client", () => ({
   greenGoodsIndexer: { query: vi.fn() },
   cancellableReader: (reader: unknown) => reader,
@@ -38,10 +34,6 @@ vi.mock("../../../modules/data/graphql-client", () => ({
 
 vi.mock("../../../config/default-chain", () => ({
   DEFAULT_CHAIN_ID: 11155111,
-}));
-
-vi.mock("wagmi", () => ({
-  useWriteContract: () => ({ writeContractAsync: vi.fn() }),
 }));
 
 vi.mock("../../../config/wallet-config", () => ({

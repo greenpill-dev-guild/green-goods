@@ -15,10 +15,6 @@ const mockEASConfig = {
   WORK: { uid: "0xWorkSchemaUID" },
   WORK_APPROVAL: { uid: "0xApprovalSchemaUID" },
 };
-vi.mock("../../config", () => ({
-  getEASConfig: vi.fn(() => mockEASConfig),
-  DEFAULT_CHAIN_ID: 11155111,
-}));
 vi.mock("../../config/blockchain", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../../config/blockchain")>()),
   getEASConfig: vi.fn(() => mockEASConfig),
@@ -27,12 +23,6 @@ vi.mock("../../config/blockchain", async (importOriginal) => ({
 
 vi.mock("../../config/default-chain", () => ({
   DEFAULT_CHAIN_ID: 11155111,
-}));
-
-// Mock IPFS
-vi.mock("../../modules/data/ipfs", () => ({
-  resolveIPFSUrl: vi.fn((cid) => `https://ipfs.io/ipfs/${cid}`),
-  getFileByHash: vi.fn(async () => ({ data: new Blob(["x"]) })),
 }));
 
 // Mock graphql

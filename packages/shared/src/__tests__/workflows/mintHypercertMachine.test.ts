@@ -9,27 +9,6 @@ import type { Address, Hex } from "viem";
 import { describe, expect, it } from "vitest";
 import { createActor, fromPromise } from "xstate";
 
-// Custom waitFor that doesn't require DOM (for pure XState tests)
-async function waitFor(
-  callback: () => void | Promise<void>,
-  options: { timeout?: number } = {}
-): Promise<void> {
-  const { timeout = 5000 } = options;
-  const start = Date.now();
-
-  while (true) {
-    try {
-      await callback();
-      return;
-    } catch {
-      if (Date.now() - start >= timeout) {
-        throw new Error(`waitFor timed out after ${timeout}ms`);
-      }
-      await Promise.resolve();
-    }
-  }
-}
-
 import { TOTAL_UNITS } from "../../lib/hypercerts/constants";
 import {
   type MintHypercertInput,
@@ -37,6 +16,7 @@ import {
   type MintHypercertSigningInput,
   mintHypercertMachine,
 } from "../../workflows/mintHypercert";
+import { waitFor } from "../test-utils/wait-for";
 
 // ============================================
 // Test Fixtures

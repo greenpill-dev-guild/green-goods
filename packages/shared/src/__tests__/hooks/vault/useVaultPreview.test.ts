@@ -17,10 +17,6 @@ vi.mock("wagmi", () => ({
   useReadContracts: (...args: unknown[]) => mockUseReadContracts(...args),
 }));
 
-vi.mock("../../../utils/blockchain/abis", () => ({
-  OCTANT_VAULT_ABI: [{ type: "function", name: "previewDeposit" }],
-}));
-
 vi.mock("../../../utils/blockchain/vaults", () => ({
   ZERO_ADDRESS: "0x0000000000000000000000000000000000000000",
   DEFAULT_WITHDRAW_MAX_LOSS_BPS: 100n,

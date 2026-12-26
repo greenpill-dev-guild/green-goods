@@ -22,14 +22,6 @@ vi.mock("../../../utils/blockchain/ens", () => ({
   resolveEnsName: (...args: unknown[]) => mockResolveEnsName(...args),
 }));
 
-vi.mock("wagmi", () => ({
-  useWriteContract: () => ({ writeContractAsync: vi.fn() }),
-}));
-
-vi.mock("../../../config/wallet-config", () => ({
-  getWagmiConfig: () => ({}),
-}));
-
 import { useEnsName, useEnsNames } from "../../../hooks/blockchain/useEnsName";
 
 // ============================================

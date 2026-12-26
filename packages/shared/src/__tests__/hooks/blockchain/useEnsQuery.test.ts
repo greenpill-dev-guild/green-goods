@@ -12,16 +12,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createTestQueryClient } from "../../test-utils/query-client";
 import { renderHookWithQueryClient } from "../../test-utils/query-client-render";
 
-// Mock wagmi (some modules may import it transitively)
-vi.mock("wagmi", () => ({
-  useWriteContract: () => ({ writeContractAsync: vi.fn() }),
-}));
-
-// Mock wallet config
-vi.mock("../../../config/wallet-config", () => ({
-  getWagmiConfig: () => ({}),
-}));
-
 import { type UseEnsQueryOptions, useEnsQuery } from "../../../hooks/blockchain/useEnsQuery";
 
 type EnsResolver = (

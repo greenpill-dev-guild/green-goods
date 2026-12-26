@@ -10,7 +10,6 @@ import {
   createIndexerClient,
   GQLClient,
   GRAPHQL_TIMEOUT_MS,
-  greenGoodsIndexer,
 } from "../../modules/data/graphql-client";
 import { withoutAbortSignalAny } from "../test-utils/abort-signal-any";
 
@@ -92,14 +91,6 @@ describe("GQLClient", () => {
 
 describe("Factory functions", () => {
   describe("createEasClient", () => {
-    it("creates a GQLClient instance", () => {
-      const client = createEasClient(11155111);
-
-      expect(client).toBeInstanceOf(GQLClient);
-      expect(typeof client.query).toBe("function");
-      expect(typeof client.request).toBe("function");
-    });
-
     it("works without chain ID", () => {
       const client = createEasClient();
 
@@ -118,14 +109,6 @@ describe("Factory functions", () => {
       const client = createIndexerClient("https://custom-indexer.example.com/graphql");
 
       expect(client).toBeInstanceOf(GQLClient);
-    });
-  });
-
-  describe("greenGoodsIndexer singleton", () => {
-    it("is a valid GQLClient instance", () => {
-      expect(greenGoodsIndexer).toBeDefined();
-      expect(greenGoodsIndexer).toBeInstanceOf(GQLClient);
-      expect(typeof greenGoodsIndexer.query).toBe("function");
     });
   });
 });

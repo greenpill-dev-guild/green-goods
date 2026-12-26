@@ -34,11 +34,6 @@ vi.mock("../../../modules/data/gardens", () => ({
   getConvictionStrategiesFromSubgraph: (...args: unknown[]) => mockGetConvictionStrategies(...args),
 }));
 
-// Mock wagmi (needed to prevent module cache conflicts with mutation tests)
-vi.mock("wagmi", () => ({
-  useWriteContract: () => ({ writeContractAsync: vi.fn() }),
-}));
-
 // Mock chain config
 vi.mock("../../../hooks/blockchain/useChainConfig", () => ({
   useCurrentChain: () => TEST_CHAIN_ID,

@@ -34,10 +34,6 @@ vi.mock("../../../stores/useAdminStore", () => ({
     selector({ selectedChainId: 11155111 }),
 }));
 
-vi.mock("../../../config", () => ({
-  DEFAULT_CHAIN_ID: 11155111,
-}));
-
 import { marketplaceKeys } from "../../../config/query-keys/hypercert";
 import { useHypercertListings } from "../../../hooks/hypercerts/useHypercertListings";
 import type { RegisteredOrderView } from "../../../types/hypercerts";

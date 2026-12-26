@@ -52,10 +52,6 @@ vi.mock("../../../modules/app/logger", () => ({
   },
 }));
 
-vi.mock("../../../config/wallet-config", () => ({
-  getWagmiConfig: () => ({}),
-}));
-
 import { queryKeys } from "../../../config/query-keys";
 import { useWorkApprovals } from "../../../hooks/work/useWorkApprovals";
 

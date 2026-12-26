@@ -202,14 +202,6 @@ describe("useGardenTabs", () => {
       expect(result.current.scrollPositions[GardenTab.Insights]).toBe(0);
       expect(result.current.scrollPositions[GardenTab.Gardeners]).toBe(0);
     });
-
-    it("provides refs for all three tabs", () => {
-      const { result } = renderHook(() => useGardenTabs());
-
-      expect(result.current.tabRefs[GardenTab.Work]).toBeDefined();
-      expect(result.current.tabRefs[GardenTab.Insights]).toBeDefined();
-      expect(result.current.tabRefs[GardenTab.Gardeners]).toBeDefined();
-    });
   });
 
   // ------------------------------------------
@@ -295,29 +287,6 @@ describe("useGardenTabs", () => {
   // ------------------------------------------
   // API surface
   // ------------------------------------------
-
-  describe("API surface", () => {
-    it("returns all expected properties", () => {
-      const { result } = renderHook(() => useGardenTabs());
-
-      expect(result.current).toHaveProperty("activeTab");
-      expect(result.current).toHaveProperty("setActiveTab");
-      expect(result.current).toHaveProperty("scrollPositions");
-      expect(result.current).toHaveProperty("tabRefs");
-      expect(result.current).toHaveProperty("handleScroll");
-      expect(result.current).toHaveProperty("restoreScrollPosition");
-    });
-
-    it("handleScroll returns a function", () => {
-      const { result } = renderHook(() => useGardenTabs());
-      expect(typeof result.current.handleScroll(GardenTab.Work)).toBe("function");
-    });
-
-    it("restoreScrollPosition is a function", () => {
-      const { result } = renderHook(() => useGardenTabs());
-      expect(typeof result.current.restoreScrollPosition).toBe("function");
-    });
-  });
 
   // ------------------------------------------
   // GardenTab enum

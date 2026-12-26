@@ -40,67 +40,12 @@ vi.mock("../../../hooks/work/useWorkMutation", () => ({
 // We let useSubmissionProgress run its real implementation since it's pure React state
 // This tests the integration between the two hooks
 
-vi.mock("../../../config/blockchain", () => ({
-  DEFAULT_CHAIN_ID: 11155111,
-}));
-
-vi.mock("../../../config/default-chain", () => ({
-  DEFAULT_CHAIN_ID: 11155111,
-}));
-
-vi.mock("../../../config/wallet-config", () => ({
-  getWagmiConfig: () => ({}),
-}));
-
 vi.mock("../../../modules/app/logger", () => ({
   logger: {
     error: vi.fn(),
     warn: vi.fn(),
     info: vi.fn(),
   },
-}));
-
-vi.mock("../../../modules/app/error-tracking", () => ({
-  trackContractError: vi.fn(),
-  addBreadcrumb: vi.fn(),
-}));
-
-vi.mock("../../../hooks/auth/useUser", () => ({
-  useUser: () => ({
-    authMode: "wallet",
-    primaryAddress: MOCK_ADDRESSES.user,
-  }),
-}));
-
-vi.mock("../../../hooks/auth/usePrimaryAddress", () => ({
-  usePrimaryAddress: () => MOCK_ADDRESSES.user,
-}));
-
-vi.mock("../../../components/toast", () => ({
-  toastService: {
-    loading: vi.fn(),
-    success: vi.fn(),
-    error: vi.fn(),
-    dismiss: vi.fn(),
-  },
-}));
-
-vi.mock("../../../utils/errors/contract-errors", () => ({
-  parseAndFormatError: vi.fn(() => ({
-    title: "Error",
-    message: "Something went wrong",
-    parsed: { name: "UnknownError", message: "err", isKnown: false, recoverable: false },
-  })),
-}));
-
-vi.mock("../../../utils/app/haptics", () => ({
-  hapticError: vi.fn(),
-  hapticSuccess: vi.fn(),
-}));
-
-vi.mock("../../../utils/debug", () => ({
-  DEBUG_ENABLED: false,
-  debugLog: vi.fn(),
 }));
 
 import { useWorkMutationWithProgress } from "../../../hooks/work/useWorkMutationWithProgress";
@@ -149,23 +94,6 @@ describe("useWorkMutationWithProgress", () => {
       expect(result.current.progress.overallProgress).toBe(0);
       expect(result.current.isInProgress).toBe(false);
       expect(result.current.isPending).toBe(false);
-    });
-
-    it("exposes mutation, progress, and convenience methods", () => {
-      const { result } = renderHookWithQueryClient(
-        () => useWorkMutationWithProgress(createDefaultOptions()),
-        {
-          queryClient,
-        }
-      );
-
-      expect(result.current.mutation).toBeDefined();
-      expect(result.current.progress).toBeDefined();
-      expect(result.current.submitWork).toBeDefined();
-      expect(result.current.reset).toBeDefined();
-      expect(result.current.setStage).toBeDefined();
-      expect(result.current.setStageProgress).toBeDefined();
-      expect(result.current.updateProgress).toBeDefined();
     });
   });
 

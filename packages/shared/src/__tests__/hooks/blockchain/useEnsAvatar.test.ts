@@ -30,14 +30,6 @@ vi.mock("../../../utils/storage/avatar-cache", () => ({
   cacheAvatar: (...args: unknown[]) => mockCacheAvatar(...args),
 }));
 
-vi.mock("wagmi", () => ({
-  useWriteContract: () => ({ writeContractAsync: vi.fn() }),
-}));
-
-vi.mock("../../../config/wallet-config", () => ({
-  getWagmiConfig: () => ({}),
-}));
-
 import { useEnsAvatar } from "../../../hooks/blockchain/useEnsAvatar";
 
 // ============================================

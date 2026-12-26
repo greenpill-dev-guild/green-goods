@@ -35,10 +35,6 @@ vi.mock("../../../hooks/auth/useAuth", () => ({
   }),
 }));
 
-vi.mock("../../../config/blockchain", () => ({
-  DEFAULT_CHAIN_ID: 11155111,
-}));
-
 vi.mock("../../../config/default-chain", () => ({
   DEFAULT_CHAIN_ID: 11155111,
 }));
@@ -68,20 +64,6 @@ vi.mock("../../../utils/errors/contract-errors", () => ({
       recoverable: true,
     },
   }),
-}));
-
-vi.mock("../../../config/query-keys", () => ({
-  queryKeys: {
-    gardenerProfile: {
-      all: ["greengoods", "gardener-profile"],
-      byAddress: (address: string, chainId: number) => [
-        "greengoods",
-        "gardener-profile",
-        address,
-        chainId,
-      ],
-    },
-  },
 }));
 
 import { useGardenerProfile } from "../../../hooks/gardener/useGardenerProfile";

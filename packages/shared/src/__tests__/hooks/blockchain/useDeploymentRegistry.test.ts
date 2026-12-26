@@ -125,11 +125,6 @@ vi.mock("../../../modules/app/logger", () => ({
   },
 }));
 
-// Mock wallet config
-vi.mock("../../../config/wallet-config", () => ({
-  getWagmiConfig: () => ({}),
-}));
-
 import {
   useDeploymentRegistry,
   useGardenCreators,

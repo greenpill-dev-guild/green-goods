@@ -118,13 +118,6 @@ vi.mock("../../../config/query-keys/work", () => ({
   },
 }));
 
-vi.mock("../../../config/query-keys/misc", () => ({
-  queueKeys: {
-    pendingCount: () => ["queue", "pendingCount"],
-    stats: () => ["queue", "stats"],
-  },
-}));
-
 import { jobToWork } from "../../../modules/work/queued-work";
 
 const { useWorks } = await import("../../../hooks/work/useWorks");

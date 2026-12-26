@@ -32,11 +32,6 @@ vi.mock("../../../hooks/garden/useAdminGardenContext", () => ({
   useAdminGardenContext: () => mockUseAdminGardenContext(),
 }));
 
-const mockUseAdminStore = vi.fn();
-vi.mock("../../../stores/useAdminStore", () => ({
-  useAdminStore: (selector: (state: unknown) => unknown) => mockUseAdminStore(selector),
-}));
-
 vi.mock("../../../utils/blockchain/address", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../../../utils/blockchain/address")>();
   return actual;
@@ -90,10 +85,6 @@ function setupDefaults(
   } = overrides;
 
   mockUseAccount.mockReturnValue({ address });
-  mockUseAdminStore.mockImplementation(
-    (selector: (state: { selectedGarden: typeof selectedGarden }) => unknown) =>
-      selector({ selectedGarden })
-  );
   mockUseRole.mockReturnValue({
     isProtocolTeam,
     isProductLead,

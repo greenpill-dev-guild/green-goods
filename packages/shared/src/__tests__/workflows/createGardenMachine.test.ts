@@ -10,31 +10,11 @@ import { createActor, fromPromise } from "xstate";
 import { TransactionRevertedError, type TxResult } from "../../modules/transactions/types";
 
 import { type CreateGardenFormStatus, createGardenMachine } from "../../workflows/createGarden";
+import { waitFor } from "../test-utils/wait-for";
 
 // ============================================
 // Test Helpers
 // ============================================
-
-/** Custom waitFor without DOM dependency */
-async function waitFor(
-  callback: () => void | Promise<void>,
-  options: { timeout?: number } = {}
-): Promise<void> {
-  const { timeout = 5000 } = options;
-  const start = Date.now();
-
-  while (true) {
-    try {
-      await callback();
-      return;
-    } catch {
-      if (Date.now() - start >= timeout) {
-        throw new Error(`waitFor timed out after ${timeout}ms`);
-      }
-      await Promise.resolve();
-    }
-  }
-}
 
 function makeFormStatus(overrides: Partial<CreateGardenFormStatus> = {}): CreateGardenFormStatus {
   return {

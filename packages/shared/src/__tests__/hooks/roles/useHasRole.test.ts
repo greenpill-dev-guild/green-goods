@@ -39,10 +39,6 @@ vi.mock("../../../config/default-chain", () => ({
   DEFAULT_CHAIN_ID: 11155111,
 }));
 
-vi.mock("../../../utils/blockchain/abis", () => ({
-  GARDEN_ACCOUNT_ROLE_ABI: [],
-}));
-
 vi.mock("../../../utils/blockchain/address", () => ({
   isZeroAddress: (addr: string | null | undefined) =>
     !addr || addr === "0x0000000000000000000000000000000000000000",

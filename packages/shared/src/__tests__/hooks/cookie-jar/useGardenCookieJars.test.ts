@@ -106,15 +106,6 @@ vi.mock("../../../utils/blockchain/vaults", () => ({
   ZERO_ADDRESS,
 }));
 
-vi.mock("../../../config/query-keys", () => ({
-  queryKeys: {
-    cookieJar: {
-      garden: (garden: string) => ["cookie-jar", "garden", garden],
-    },
-  },
-  STALE_TIME_MEDIUM: 60_000,
-}));
-
 const { useGardenCookieJars } = await import("../../../hooks/cookie-jar/useGardenCookieJars");
 
 describe("hooks/cookie-jar/useGardenCookieJars", () => {

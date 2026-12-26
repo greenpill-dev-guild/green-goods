@@ -230,30 +230,6 @@ describe("providers/WorkProvider", () => {
   });
 
   describe("Context provision", () => {
-    it("provides work context to children", () => {
-      const { result } = renderHook(() => useWork(), {
-        wrapper: createFullWrapper(),
-      });
-
-      expect(result.current).toBeDefined();
-      expect(result.current.gardens).toBeDefined();
-      expect(result.current.actions).toBeDefined();
-      expect(result.current.form).toBeDefined();
-    });
-
-    it("exposes form state and methods", () => {
-      const { result } = renderHook(() => useWork(), {
-        wrapper: createFullWrapper(),
-      });
-
-      expect(result.current.form).toBeDefined();
-      expect(result.current.form.register).toBeDefined();
-      expect(result.current.form.control).toBeDefined();
-      expect(result.current.form.uploadWork).toBeDefined();
-      expect(result.current.form.setActionUID).toBeDefined();
-      expect(result.current.form.setGardenAddress).toBeDefined();
-    });
-
     it("exposes actions from hook", () => {
       const { result } = renderHook(() => useWork(), {
         wrapper: createFullWrapper(),

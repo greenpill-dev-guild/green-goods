@@ -36,9 +36,6 @@ vi.mock("../../../hooks/auth/useUser", () => ({
 vi.mock("../../../providers/Auth", () => ({
   useOptionalAuthContext: () => ({ authMode: mockAuthMode }),
 }));
-vi.mock("../../../hooks/blockchain/useChainConfig", () => ({
-  useCurrentChain: () => CHAIN,
-}));
 vi.mock("../../../hooks/blockchain/useTransactionSender", () => ({
   useTransactionSender: () => mockSender,
 }));

@@ -23,15 +23,6 @@ vi.mock("../../../utils/blockchain/ens", () => ({
   resolveEnsAddress: (...args: unknown[]) => mockResolveEnsAddress(...args),
 }));
 
-// Mock wagmi (transitive dependency)
-vi.mock("wagmi", () => ({
-  useWriteContract: () => ({ writeContractAsync: vi.fn() }),
-}));
-
-vi.mock("../../../config/wallet-config", () => ({
-  getWagmiConfig: () => ({}),
-}));
-
 import { useEnsAddress } from "../../../hooks/blockchain/useEnsAddress";
 
 // ============================================

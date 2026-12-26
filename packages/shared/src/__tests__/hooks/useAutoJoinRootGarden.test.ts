@@ -32,12 +32,6 @@ vi.mock("../../hooks/auth/usePrimaryAddress", () => ({
   usePrimaryAddress: () => mockUsePrimaryAddress(),
 }));
 
-// Mock gardens hook
-const mockUseGardens = vi.fn();
-vi.mock("../../hooks/blockchain/useBaseLists", () => ({
-  useGardens: () => mockUseGardens(),
-}));
-
 // Mock config
 vi.mock("../../config/app", () => ({
   ONBOARDED_STORAGE_KEY: "greengoods_user_onboarded",
@@ -79,10 +73,6 @@ vi.mock("../../utils/blockchain/contracts", () => ({
   ],
 }));
 
-vi.mock("../../utils/contract/simulation", () => ({
-  simulateJoinGarden: vi.fn().mockResolvedValue({ success: true }),
-}));
-
 vi.mock("../../utils/errors/contract-errors", () => ({
   isAlreadyGardenerError: vi.fn((error) => error?.message?.includes("AlreadyGardener")),
 }));
@@ -99,11 +89,7 @@ vi.mock("../../components/toast", () => ({
 
 import { readContract } from "@wagmi/core";
 import { checkMembership, useAutoJoinRootGarden } from "../../hooks/garden/useAutoJoinRootGarden";
-import {
-  createMockGarden,
-  createMockSmartAccountClient,
-  MOCK_ADDRESSES,
-} from "../test-utils/mock-factories";
+import { createMockSmartAccountClient, MOCK_ADDRESSES } from "../test-utils/mock-factories";
 import { createTestQueryClient } from "../test-utils/query-client";
 import { renderHookWithQueryClient } from "../test-utils/query-client-render";
 
@@ -146,21 +132,6 @@ describe("hooks/garden/useAutoJoinRootGarden", () => {
     });
 
     mockUsePrimaryAddress.mockReturnValue(MOCK_ADDRESSES.smartAccount);
-
-    // Root garden with token ID 0
-    mockUseGardens.mockReturnValue({
-      data: [
-        createMockGarden({
-          id: "root-garden",
-          tokenID: BigInt(0),
-          gardeners: [],
-          stewards: [],
-        }),
-      ],
-      isLoading: false,
-      isFetching: false,
-      refetch: vi.fn(),
-    });
   });
 
   afterEach(() => {

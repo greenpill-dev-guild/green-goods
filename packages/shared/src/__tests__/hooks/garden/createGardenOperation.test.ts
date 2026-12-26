@@ -32,10 +32,6 @@ vi.mock("../../../utils/errors/contract-errors", () => ({
   parseContractError: (error: unknown) => mockParseContractError(error),
 }));
 
-vi.mock("../../../utils/blockchain/abis", () => ({
-  HATS_MODULE_ABI: [{ type: "function", name: "grantRole" }],
-}));
-
 vi.mock("../../../utils/blockchain/garden-roles", () => ({
   GARDEN_ROLE_IDS: {
     gardener: 1n,
