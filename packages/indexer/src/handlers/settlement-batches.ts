@@ -1,7 +1,7 @@
-import { indexer, type SettlementBatch, type SettlementSubjectState } from "envio";
+import { indexer, type SettlementBatch } from "envio";
 
 import {
-  applySubjectStateToDisbursement,
+  applySubjectState,
   disbursementId,
   disbursementKind,
   fundingRoute,
@@ -10,25 +10,6 @@ import {
   settlementSubjectId,
 } from "./settlement-projections";
 import { normalizeAddress } from "./shared";
-
-export function applySubjectStateToBatch(
-  entity: SettlementBatch,
-  subject: SettlementSubjectState
-): SettlementBatch {
-  return {
-    ...entity,
-    state: subject.state,
-    attempt: subject.attempt,
-    executionKey: subject.executionKey,
-    commandMessageId: subject.commandMessageId,
-    acknowledgmentMessageId: subject.acknowledgmentMessageId,
-    failureCode: subject.failureCode,
-    dispatchedAt: subject.dispatchedAt,
-    confirmedAt: subject.confirmedAt,
-    reasonCID: subject.reasonCID ?? entity.reasonCID,
-    updatedAt: Math.max(entity.updatedAt, subject.updatedAt),
-  };
-}
 
 indexer.onEvent(
   { contract: "SettlementModule", event: "BatchCreated" },
@@ -65,7 +46,7 @@ indexer.onEvent(
       createdAt: event.block.timestamp,
       updatedAt: event.block.timestamp,
     };
-    if (subject) batch = applySubjectStateToBatch(batch, subject);
+    if (subject) batch = applySubjectState(batch, subject);
     context.SettlementBatch.set(batch);
 
     for (const rawId of event.params.disbursementIds) {
@@ -87,7 +68,7 @@ indexer.onEvent(
           updatedAt: event.block.timestamp,
         };
         context.Disbursement.set(
-          subject ? applySubjectStateToDisbursement(childWithBatch, subject) : childWithBatch
+          subject ? applySubjectState(childWithBatch, subject) : childWithBatch
         );
       }
     }
