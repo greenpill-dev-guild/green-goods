@@ -1,6 +1,6 @@
 # Grove: Solid versus EDV comparison spike
 
-> **14 November framing note (D31 to D33).** This hub's project is Green Goods working in a fully local environment, and Grove names its extension only. This document was written when Grove named the whole local system: where it says Grove outside the extension's graph, agent and Pi work, read the local environment.
+> **Scope, 16 December 2026.** See [the two-device pilot](spec.md#two-device-pilot) for the current roles of the journal PWA, browser extension and Green Goods Hub. The earlier research below remains a reference for its original scope. **25 December 2026:** no recovery code or recovery export exists any more (D71, D80). Where a step below uses one, read it as recovery from a second device.
 
 **Accepted research scope:** 13 November 2026. **State:** planned, unrun. This specifies C1a in [the delivery plan](plan.todo.md#community-sharing-delivery-order), with E22 in [the acceptance gates](eval.md#community-sharing-gates). It authorizes planning the experiment, not installation, deployment or private-data collection. **Sequenced 14 November (D21 and D42 in [spec.md](spec.md#decision-log)):** this is the lane after direct sync between open devices (C10). The MVP moves records by encrypted file only.
 
@@ -14,7 +14,7 @@ Everything a store holds is a shared file as [the contract](community-sharing.md
 
 ## Fixed test conditions
 
-- Two physical member devices: a phone browser/PWA candidate and a laptop's packaged Brave extension. Record OS/browser versions, origin/RP boundaries and foreground/background limits. A desktop-only or two-tab run is partial evidence, not phone proof.
+- Two physical member devices: a phone browser/PWA candidate and a computer's packaged Brave extension. Record OS/browser versions, origin/RP boundaries and foreground/background limits. A desktop-only or two-tab run is partial evidence, not phone proof.
 - Device A is the capturing member. Device B is a separately enrolled reviewer with its own signing/encryption keys. Each can play steward or contributor in a separate scenario without sharing root keys. A denied-recipient fixture runs in a separate clean profile; this does not require buying a third device.
 - Use synthetic knowledge and impact records: a page/lesson, a field observation and one bounded media attachment. Same record IDs, revisions, selected fields, audiences, consent and revocation cases on both backends. No public PDS, IPFS or chain publication.
 - Private keys originate and remain on authorized member devices, protected by the chosen local unlock mechanism. Use a locally held encrypted recovery export. No remote KMS, identity provider or storage operator may recover or use content-decryption keys. Remote public-key resolution is not remote private-key custody.

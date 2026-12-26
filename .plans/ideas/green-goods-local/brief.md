@@ -1,42 +1,46 @@
 # Green Goods, fully local, with Grove
 
-**Slug:** `green-goods-local` (renamed from `grove` on 11 December 2026, because Grove names only the extension) · **Stage:** ideas · **Updated:** 2026-12-11
+**Slug:** `green-goods-local` · **Stage:** ideas · **Updated:** 2026-12-25
 
 **Coordinate locally. Govern together. Share by context. Publish by choice.**
 
 **Linear:** [Grove — Garden Knowledge](https://linear.app/green-goods/project/grove-garden-knowledge-8582c2970974), a focused project within [Community Evidence Mesh](https://linear.app/green-goods/initiative/community-evidence-mesh-f7bdee530343). [RESR-131](https://linear.app/green-goods/issue/RESR-131/green-goods-works-fully-locally-with-grove) is the Backlog parent ([RESR-103](https://linear.app/green-goods/issue/RESR-103/grove-by-green-goods-roadmap) delivered the research brief and is Done); this hub owns the implementation checkpoints. Its five undated project milestones still mirror the earlier A0–A4 sequence and have not been reconciled with the order below.
 
-This project makes Green Goods work in a fully local environment, with just a phone, a browser and an extension. All current Green Goods functionality works there in essence, with no server, chain or account: the gardener app and the Green Goods Hub both run as separate local builds. A steward defines Actions and writes the assessment. A gardener reports the work they did and makes promises, on the screens that exist today or in their own words with photos. A steward approves, and sends a funder the report. Everything follows one loop, **capture → review → share**, among the devices of the garden's named members. Money and certificates are prepared and approved locally and settle when a device connects. Publishing to the chain is a separate choice, and raw sources can stay private throughout.
+**Grove is the local knowledge and intelligence layer of Green Goods.** The [first pilot](spec.md#two-device-pilot) must work with one phone and one computer. After setup, turn off internet access. The journal runs as an installed web app on the phone. Green Goods Hub on the computer holds the garden's records and keys, and stewards use it to investigate questions, hold gatherings, review reports and decide. The browser extension runs local AI, holds the link to phones and keeps a carried copy, so phones keep syncing while the Hub is closed (D66, D80).
 
-**Grove is the extension, and only the extension.** *Your garden’s living knowledge.* It adds knowledge capture and agentic flows on the laptop: a graph of what the garden holds, and a local agent with three jobs. It brings in relevant knowledge and resources as a person browses, guided by the garden's assessment. It assesses each item before the person reviews it. And when a free-form work report or promise is reviewed, it proposes the structured version in the shape Green Goods already uses, beside the app's own screen. People keep every decision.
+People can save a private note before joining a garden. A capable phone can also process it (D83). Nothing unshared leaves the phone: a phone that cannot run AI has a shared recording written down on the computer, and its author checks the reading (D72). The gardener decides what others can see, and sharing sends the whole entry as its own signed record. People who share a phone each open their own journal with a four-number code, which for now is a gate and does not protect a taken phone (D71). Nobody keeps a recovery code: a second device is the way back (D71, D80).
 
-Identity starts on the device and is governed by the garden. Nobody needs a wallet, a provider account, a model or a connection to begin. Shared records are encrypted for named members' devices, and the design requirement is that whoever stores or relays them cannot read them. That requirement is unbuilt and untested, and it covers storage and relay hosts, not Green Goods as the publisher of the app's code. Records travel between devices as encrypted files. An existing Green Goods passkey can unlock the local vault where its provider supports that; a passphrase does otherwise.
+The two browsers connect directly over a reachable local network using WebRTC. A phone is paired once, and they exchange setup codes without a signaling server. A signed, encrypted file also works when a direct connection fails. No extra computer, native helper, hosted service, account, wallet or chain is required for the pilot. Optional infrastructure can improve availability later.
 
-This framing was corrected on 14 November. The revisions of 13 and 14 November had used the name Grove for the whole local system, with its own phone app and a "community" kept apart from the Garden. Decisions D31 to D33 in the [decision log](spec.md#decision-log) replace that.
+The [full local release](spec.md#mvp-contract) extends the pilot to the existing Green Goods functions. Local operation ships inside today's Green Goods App and Hub at their main addresses, so there is no second app to move to. It is built and tested at the alpha addresses, which hold no journal anyone needs to keep (D82). Publishing and financial settlement remain separate decisions, and going public is an outline for now (D81).
+
+A garden may have several computers. Each scarce thing, such as a place at a workshop or a Voucher book, has a home on the computer it was made on, and [one simple rule](spec.md#scarce-things-offline) covers a yes, a lost home and a double promise (D79).
 
 ## Read this plan
 
 **The current contract**
 
-- [MVP contract and decision log](spec.md): who the MVP is for, what it includes and excludes, how it is judged done, and every decision, recommendation, assumption and open question.
+- [Two-device pilot](spec.md#two-device-pilot), [full release](spec.md#mvp-contract) and [decision log](spec.md#decision-log). D64 to D84 are the rulings of 24 and 25 December and govern where an earlier row differs.
+- [Scarce things offline](spec.md#scarce-things-offline): three kinds of act, the six-part rule, what a clash is and what the rule does not promise.
 - [Green Goods functions, working locally](spec.md#green-goods-functions-working-locally): each function's local form, what waits for a connection, and its block in the plan.
 - [Community identity and encrypted sharing](community-sharing.md): terms, audiences, who approves, the member list, encryption, unlock, recovery and carriers.
-- [Capture → review → share flows](architecture-flows.md): the four audiences and the sequences for capture, review, sharing, correction, removal, recovery and later publication.
+- [Capture → review → share flows](architecture-flows.md): the four audiences and the sequences for capture, review, sharing, correction, removal, recovery, something scarce and later publication.
 - [Identities and roles](identity-role-mapping.md): who controls which account and key, what the passkey does, and how the six Green Goods roles relate.
-- [Implementation sequence](plan.todo.md): the MVP order, each checkpoint's exit, the next lanes and research.
+- [Implementation plan](plan.todo.md): seven slices in order, each with its scene, tasks, proof and stop rule (D85), then the earlier checkpoints by id.
 - [Acceptance gates](eval.md): which gates the MVP needs and what passes each.
-- [Interactive architecture](artifacts/demos/grove-architecture.html): the same model as one page to step through.
+- [Interactive architecture](artifacts/demos/grove-architecture.html) illustrates the earlier release design. Use the pilot contract for the current scope.
 
 **Experiments designed and not run**
 
 - [Passkey unlock and recovery on two devices](collaboration-passkey-spike.md): an MVP gate. Its second half, a co-editing comparison, is backlog research.
 - [Hosted mailbox and Solid](storage-comparison-spike.md): a later lane, after direct sync between open devices.
 
-**Grove, the extension**
+**Grove processing and research**
 
 - [Pi Durable execution contract](durable-execution.md): where Pi runs investigations, and what it never gates.
 - [Dependencies by category](dependencies.md): roles, candidates, versions and licenses.
-- [Unified ontology proposal](ontology-alignment.md), [visualizer references](visual-design.md) and the [design brief](prototype-design.md).
+- [Subject histories](ontology-alignment.md#subjects-and-observations), [workshop and farming examples](ontology-alignment.md#worked-examples) and [Knowledge Commons compatibility](ontology-alignment.md#knowledge-commons-compatibility).
+- [Visualizer references](visual-design.md) and the [design brief](prototype-design.md).
 
 **Research and alignment**
 
@@ -48,7 +52,7 @@ This framing was corrected on 14 November. The revisions of 13 and 14 November h
 
 - [Prototype: four parts, one loop](prototype.md) and its [architecture](prototype-architecture.md): the October plan. Its investigation slice is the workspace lane; its Hub connection, KOI exchange and agent tools are next lanes.
 - [Vida Verde and TAS spike](first-spike.md) and the [KOI contract](koi-integration.md).
-- [G0 feasibility report, 24 October](reports/2026-10-24-g0-feasibility.md): the one experiment that has run.
+- [G0 feasibility report](reports/2026-10-24-g0-feasibility.md), [encoder results](reports/2026-11-20-encoder-browser.md) and [direct sync results](plan.todo.md#g0-direct-sync-validation). These are desktop experiments with synthetic data.
 - [Interactive design demos](artifacts/demos/README.md) and the [Claude Code design prompt](handoffs/claude-design-exploration.md).
 
 **State**
@@ -58,12 +62,10 @@ This framing was corrected on 14 November. The revisions of 13 and 14 November h
 
 ## First success
 
-A steward starts a garden with no wallet, defines two Actions and writes the assessment in the Hub's local build. On a phone, a gardener records a voice note about a morning of composting, with two photos, and promises a workshop for next month. They pair their laptop and carry both records across as an encrypted file. On the laptop, Grove's agent proposes each record's structured version beside the app's screen, and the gardener checks every value against the words it came from. They share the report with the steward, who reviews it in the Hub, corrects one detail and approves it. The gardener approves the corrected version, and the steward sends a separately approved report to a named funder. A cookie-jar claim is approved offline and settles only once a device connects. Reopening offline loses nothing, and a device that was not named cannot read the file. While the gardener browses, the agent brings in a funding call that fits the garden's focus and shows why it was brought in, where it came from and what to check before sharing; the gardener keeps it and shares it. A local AI investigation proposes a connection, survives a closed tab, and the gardener accepts it in the graph. No public upload, hosted storage or provider account is involved.
+At Tech and Sun, a gardener saves a voice note offline on a shared phone. One part describes a solar workshop. Another describes how comparing a battery to a phone power bank helped explain the lesson. The extension proposes a work record and a teaching practice, each linked to the gardener's words. The gardener can correct one and keep the other private.
 
-Repeat with the existing work screen in place of free-form words, and with a knowledge capture such as a soil-care guide or a community lesson. A steward's local acceptance is not a published WorkApproval, and neither settles how the evidence is interpreted.
+A learner offers one question about time to practice. A steward opens it in the Hub without seeing the journal. The gathering agrees to try afternoon reservations. A caretaker accepts a scheduling task. The learner gets the decision back and can say whether they got a turn. A named partner receives one approved report. The report distinguishes the trial from evidence that access improved.
 
 ## Boundaries
 
-The [24 October G0 report](reports/2026-10-24-g0-feasibility.md) proves limited synthetic desktop feasibility. It does not show phone suitability, Pi recovery across a closed tab on persistent storage, or private sharing. Records are synthetic or non-sensitive until the loop's gates pass, a second controller exists and the owner has decided what limits code updates to the Green Goods app (O8).
-
-No dedicated hardware node or cloud inference is required. Direct sync between open devices is the next lane; hosted storage, the Green Goods Hub snapshot, KOI exchange, co-editing, sensors and publishing to the chain come after it. Still open: how local records map onto the onchain ones when published (O16), which side holds a garden's keys on a laptop (O17), whether local models transcribe and structure reports well enough (O18), and whether an open garden needs a way in when its signer's device cannot be reached (O19). Proposed on 20 November and not decided: writing approved work as a claim on the device, for reviewers outside the garden (R20, R21). This revision updates the plan only: it authorizes no product implementation, dependency installation, deployment or tracker change.
+Use synthetic notes at the alpha addresses. The Tech and Sun pilot is real data, and it starts only once local operation is live at the main addresses (D84), the [privacy and recovery gates](eval.md#community-sharing-gates) pass, the garden has a second controller and the owner settles what else limits code updates (O8). Usage measurement stays on at the main addresses with every journal and garden screen blocked from it, so nothing may say that a local garden sends nothing anywhere (D84). The rule for scarce things has run in a simulation only. Check [pilot evidence](eval.md#two-device-pilot) separately from the full release. No field or device result is implied by this design.

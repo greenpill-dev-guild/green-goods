@@ -1,6 +1,6 @@
 # Grove: two-device collaboration and passkey comparison
 
-> **14 November framing note (D31 to D33).** This hub's project is Green Goods working in a fully local environment, and Grove names its extension only. This document was written when Grove named the whole local system: where it says Grove outside the extension's graph, agent and Pi work, read the local environment.
+> **Scope, 16 December 2026.** See [the two-device pilot](spec.md#two-device-pilot) for the current roles of the journal PWA, browser extension and Green Goods Hub. The earlier research below remains a reference for its original scope. **25 December 2026:** no recovery code or recovery export exists any more (D71, D80). Where a step below uses one, read it as recovery from a second device.
 
 **Accepted planning scope:** 13 November 2026. **State:** planned, unrun. This owns C0a/E24 and C5/E25 in [the delivery plan](plan.todo.md#community-sharing-delivery-order) and [acceptance gates](eval.md#community-sharing-gates). It adds no implementation, installation, account migration or deployment authorization. **14 November:** Pass A is an MVP gate, because the existing passkey unlocks the vault where its provider supports that (D19 in [spec.md](spec.md#decision-log)). Pass B is backlog research and gates nothing (R11).
 
@@ -8,8 +8,8 @@
 
 ## Fixed fixture and responsibilities
 
-- Use two physical devices: a phone browser/PWA candidate and a laptop's packaged Brave extension. Record device, OS, browser, application origin, RP ID, authenticator/provider and exact package/source pins. Two tabs do not prove two devices or mobile compatibility.
-- Give each device its own signing/encryption keys. Use separate contextual member identities for two communities, an explicitly granted shared collection and a private capture inbox. The same member's phone/laptop case and the separate contributor/reviewer case are distinct runs. A clean denied-member profile can run on either existing device.
+- Use two physical devices: a phone browser/PWA candidate and a computer's packaged Brave extension. Record device, OS, browser, application origin, RP ID, authenticator/provider and exact package/source pins. Two tabs do not prove two devices or mobile compatibility.
+- Give each device its own signing/encryption keys. Use separate contextual member identities for two communities, an explicitly granted shared collection and a private capture inbox. The same member's phone/computer case and the separate contributor/reviewer case are distinct runs. A clean denied-member profile can run on either existing device.
 - Use the same synthetic lesson/page, field observation, bounded attachment and shared draft on both engines. Save before enrichment; bind review and sharing to exact revision, audience and purpose. A sync receipt is not a review decision or WorkApproval.
 - Keep the encrypted record/outbox baseline. Dexie owns authoritative captures/review/consent; each engine owns only its selected collaborative draft state. Do not dual-write the same authoritative record into Dexie and Repo. Return a versioned proposal through Grove commands; concurrent editing cannot rewrite grants or release approvals.
 - Give the operator full relay/storage access, logs, service credentials and the ability to bypass server ACLs. Test local storage separately with a copied locked profile. A trusted packaged client/update path remains an assumption; E2EE does not defend an unlocked compromised endpoint.

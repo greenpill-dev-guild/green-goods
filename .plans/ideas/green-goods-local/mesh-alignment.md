@@ -1,6 +1,6 @@
 # Grove within Community Evidence Mesh
 
-> **14 November framing note (D31 to D33).** This hub's project is Green Goods working in a fully local environment, and Grove names its extension only. The 23 October decision below stands for the project. In the ownership table, read the Grove row as the project; Grove itself owns knowledge capture, the agent and the graph.
+> **Scope, 16 December 2026.** See [the two-device pilot](spec.md#two-device-pilot) for the current roles of the journal PWA, browser extension and Green Goods Hub. The October ownership decision below still applies to the project.
 
 **Decision accepted:** 23 October 2026. Grove is a focused project within the existing initiative. Keep Community Evidence Mesh as the broader direction; give Grove a clear product identity and delivery boundary.
 
@@ -53,8 +53,8 @@ Extend E1/E5/E11/E14 with these examples during implementation. Keep source righ
 
 ## Sequence and completion boundary
 
-1. Follow the [MVP order](plan.todo.md#mvp-order): device durability, passkey unlock, the vault and file format, identity and the member list, recovery, then the whole loop on a phone and a laptop. This is feasibility on synthetic records, not a community evidence pilot or a replacement for the Mesh phase gates.
-2. Alongside it, build the laptop workspace on synthetic records and prove P0, which the G0 spike left owed.
+1. Follow the [MVP order](plan.todo.md#mvp-order): device durability, passkey unlock, the vault and file format, identity and the member list, recovery, then the whole loop on a phone and a computer. This is feasibility on synthetic records, not a community evidence pilot or a replacement for the Mesh phase gates.
+2. Alongside it, build the computer workspace on synthetic records and prove P0, which the G0 spike left owed.
 3. Implement the minimal S2 profile and authority fields against accepted definitions. Record any remaining mapping gaps before claiming Mesh conformance.
 4. Admit real sensitive evidence only when the loop's gates have passed, a second controller exists, and the applicable privacy, metric, review and correction requirements are satisfied. The Hub import, KOI exchange and both named gardens follow as next lanes.
 

@@ -1,6 +1,6 @@
 # Grove dependency map
 
-**Updated:** 14 November 2026. [spec.md](spec.md#decision-log) owns the decisions cited here as D-numbers and R-numbers. Versions installed by the G0 spike are in its [immutable report](reports/2026-10-24-g0-feasibility.md). Entries below are architectural choices, not installation approval.
+**Updated:** 25 December 2026, for D64 to D84. [spec.md](spec.md#decision-log) owns the decisions cited here as D-numbers and R-numbers. Versions installed by the G0 spike are in its [immutable report](reports/2026-10-24-g0-feasibility.md). Entries below are architectural choices, not installation approval.
 
 ## Community identity, encryption and device sharing
 
@@ -10,15 +10,15 @@
 | Member list | Membership, devices, roles and controllers, as one signed history | MVP. This project's own small format (R3): no maintained browser library provides it. No identifier scheme is selected (R2) |
 | One multi-recipient file format | Encrypt each shared file under a fresh key, wrapped to recipient devices | MVP. C1 chooses between age v1 and HPKE (R1, O3). No handwritten cryptographic protocol |
 | Existing WebAuthn credential with PRF | Unlock the vault where the provider supports it | MVP (D19), gated by [C0a](collaboration-passkey-spike.md#pass-a-existing-passkey-offline-unlock-and-recovery). Never the only wrap, never a device identity (R4) |
-| Passphrase and recovery code | Unlock everywhere else; open a recovery export | MVP (D18, D19) |
-| Encrypted file export and import | The carrier between devices | MVP (D21) |
+| Number code and passphrase | A four-number code is the everyday way in at the pilot and is a gate for now (D71). The same four numbers open the Hub on the hub's computer (D87). On a phone a passphrase replaces the number code for a member who turns it on (D86). No recovery code or export exists (D71, D80) | MVP (D19, D71, D86, D87) |
+| Signed, encrypted files | Offline transport and fallback when peers cannot connect | Pilot (D21, D60) |
 | The Green Goods app, working locally | Work reports, promises, review and sharing on a phone and in a browser | MVP (D2, D31). Home open (O2); keys on a phone only when installed (R13) |
 | Generic store interface, then a Solid client and a community-selected Pod | Asynchronous delivery of ciphertext | Next lane (D12, D21). Proved first with a plain folder; Solid is the preferred adapter. See [C1a](storage-comparison-spike.md) |
 | EDV client and server | Research storage alternative | Research. No selected implementation |
 | Yjs core | Merging when two people edit one draft | Later lane (D16, R9). Its stock persistence and WebRTC providers are replaced, not reused |
 | Automerge Repo + Keyhive | Research alternative to Yjs | Backlog research (R11) |
 | MLS implementation | Group keys with forward secrecy | Research, until live collaboration or frequent membership change justifies it |
-| WebRTC | Direct sync between open devices on one Wi-Fi (D56) | Next lane (C10). Built into the browser; no library |
+| WebRTC | Direct exchange between open browsers on a local network (D56, D60) | Pilot C10. The browsers exchange setup codes. No signaling server required. |
 | Web Bluetooth | Consented sensor input | Later, device-specific. Not a mesh |
 | ATProto/Certified, Ethereum, KOI and IPFS/Filecoin adapters | Attribution, protocol actions, exchange and archive | Later lanes, scoped one at a time. No private identity or key depends on them |
 
@@ -47,7 +47,7 @@ Read by the security review on 13 November from package registries and project p
 | ATProto | Spaces public beta, 1 December 2026 (verified 19 December) | Production for public data; Spaces is in public beta | n/a | Public attributable records and migration between hosts. Spaces adds access control, not confidentiality: hosts and authorized apps can read the data. No private end-to-end encryption | Later lane |
 | Certified | Documentation read 13 November | An operated service | n/a | A PDS with email sign-in and delegated group writes. It holds the group's credentials | Later lane; never an identity root |
 | Pi Durable | 1.5.2 on npm (10 November); 1.5.0 pinned by the spike (verified 14 November) | Experimental; the API changes between releases | MIT | Checkpointed tasks. No atomicity across two stores and no encryption | MVP, workspace lane (D14) |
-| WebRTC | n/a | Mature | n/a | Live transport. On one Wi-Fi, setup codes replace signalling and no relay is needed (D56, [G0 validation](plan.todo.md#g0-direct-sync-validation)); across networks it needs both | Next lane |
+| WebRTC | n/a | Mature API | n/a | Setup codes carry signaling. See [desktop results](plan.todo.md#g0-direct-sync-validation) and [physical pairing cases](eval.md#two-device-pilot). | Pilot |
 | Web Bluetooth | n/a | Chromium only; absent on iOS | n/a | Sensor peripherals. No mesh | Later |
 | IPFS through Pinata | In this repository | Production | n/a | Public pinning that cannot be recalled | Public outputs only, in a later lane |
 
@@ -64,7 +64,7 @@ The graph and runtime choices below were proposed on 11 October, with KOI and Pi
 | [WXT](https://wxt.dev/) + its React integration | Builds MV3 background, content, graph and offscreen entrypoints | New; preferred extension framework, informed by Coop |
 | React + TypeScript | Graph controls, inspector, typed messages and adapters | Existing toolchain; reuse compatible repository versions |
 | Green Goods Warm Earth tokens, Shared primitives, i18n and logger | Visual identity, accessible controls, translations and diagnostics | Existing; consume declared exports, inspect bundle cost |
-| [Sigma](https://www.sigmajs.org/get-started/quickstart/) (`sigma`) | WebGL graph rendering in the graph tab | New; leading candidate. Current site documents v4; do not mix v3 snippets or extensions with v4 APIs |
+| [Sigma](https://www.sigmajs.org/get-started/quickstart/) (`sigma`) | WebGL graph rendering in Green Goods Hub (D59) | New; leading candidate. Current site documents v4; do not mix v3 snippets or extensions with v4 APIs |
 | [Graphology](https://graphology.github.io/) (`graphology`) | In-memory typed multigraph for the visible temporal projection | New; Sigma companion, not the persistent database |
 | [Cytoscape.js](https://js.cytoscape.org/) (`cytoscape`) | Alternative renderer plus graph querying/styling/layout ecosystem | Benchmark alternative, not a second shipped engine |
 | `graphology-layout-forceatlas2` | Optional automatic node placement in a worker | Later; deterministic placement and saved coordinates first |
@@ -85,15 +85,19 @@ The renderer does not supply the timeline, permission logic, evidence inspector 
 
 ## Capture and local intelligence
 
+**Phone and computer (D61).** Share task contracts, source references and validation. Measure support per task in the installed PWA. Start with a small retrieval model or transcription, then try structured extraction. A phone may perform the full personal workload if it passes the same accuracy and privacy checks. The extension remains required for the pilot. Native benchmarks alone cannot certify browser performance.
+
+For a small model trial, the [MiniLM INT8 file](https://huggingface.co/Xenova/all-MiniLM-L6-v2/tree/main/onnx) is about 23 MB and the [Whisper Tiny quantized encoder and merged decoder](https://huggingface.co/Xenova/whisper-tiny/tree/main/onnx) total about 41 MB. These download estimates exclude runtime and working memory. Compare with the [desktop encoder](reports/2026-11-20-encoder-browser.md) and [Gemma experiment](reports/2026-10-24-g0-feasibility.md). Validate languages, accents and noisy speech before choosing models. No phone tier is certified.
+
 | Component | Role / where it runs | Decision |
 |---|---|---|
-| Access to all sites, with a block list | Lets the agent read pages as the person browses | MVP (D27). A manifest change that needs its own review and a store justification (O12) |
+| Access to all sites, with a block list | Lets the agent read pages as the person browses | A later release of the extension: its first release reads no web page and asks for no site access (D68, D80). A manifest change that needs its own review and a store justification (O12) |
 | Plain text match, or [MiniSearch](https://lucaong.github.io/minisearch/) | First-stage relevance filter against the community's focus | MVP candidate (R16). No embedding model or vector store |
 | Bounded Coop capture adapter | Extract a permitted page snapshot; conservative deduplication | Adapt only after exact source license/compatibility check |
 | [Mozilla Readability](https://github.com/mozilla/readability) (`@mozilla/readability`) | Optional readable article extraction from a DOM copy | Compare against Coop extractor; choose one path. Render stored text as text, not imported HTML |
 | [Transformers.js](https://huggingface.co/blog/transformersjs-chrome-extension) (`@huggingface/transformers`) | Tokenization and local model execution API in isolated inference host | New; leading runtime candidate, based on Coop/Hugging Face pattern |
 | [ONNX Runtime Web](https://onnxruntime.ai/docs/tutorials/web/) (`onnxruntime-web`) | Underlying WASM/WebGPU execution used by the selected runtime | Runtime dependency; pin compatible assets, avoid duplicate incompatible direct installs |
-| [Gemma](https://ai.google.dev/gemma/docs/core) model artifact | Local relationship proposals, source quotes and contextual explanation | Model weights, not a JS library. Gemma E2B is the benchmark candidate; exact model revision, quantization, tokenizer, license and digests remain pending S0 |
+| [Gemma](https://ai.google.dev/gemma/docs/core) model artifact | Local relationship proposals, source quotes and contextual explanation | Model weights, not a JS library. Gemma E2B is the benchmark candidate; exact model revision, quantization, tokenizer, license and digests remain pending S0. Only models under open licenses are used (D88), and features built into a phone may be used beside them (D89) |
 | OpenJev / OJV | User-confirmed name in the visualization discussion | Exact repository/API remains unverified; not selected or required for the spike |
 
 The earlier decision-scorer assumption is withdrawn. Do not install an unrelated package with the same name or add a Neo4j service to satisfy a guessed dependency.
@@ -134,7 +138,7 @@ Exact commits, licenses, reference limitations and [reuse decisions](koi-integra
 | Offscreen document + isolated sandbox | Isolated model lifecycle; any background runner host requires its own valid browser reason | Browser facilities plus code to build; packaged CSP/message proof required |
 | WebGPU / WASM | Inference and renderer execution capabilities | Feature-detect and benchmark; WASM availability does not promise usable Gemma performance |
 | Cache Storage / browser storage facilities | Model asset caching and small settings | Separate from graph revisions; inspect quotas and recovery; no cloud sync implied |
-| Green Goods garden/work readers + new Hub bridge | Bounded public snapshots, garden binding and same-device digest | Reuse readers; build snapshot, origin checks and digest contract; credentials stay in Hub |
+| Green Goods Hub bridge and garden/work readers | Pilot research, graph, investigation, review and report views. Public history import and digest come later. | Verify the [session contract](spec.md#hub-connection-contract). Keys stay in the extension. |
 | Vitest, IndexedDB test substitute and existing browser tooling | Storage, mapping, lifecycle and UI proof | Reuse installed repository tooling; approve any missing test dependency; Brave for installed-extension proof |
 
 No Neo4j server, LangChain, vector database, embedding model, CRDT, cloud inference service or autonomous crawler is required for this MVP. These are not implicit transitive features of “AI” or “knowledge graph.” Model downloads and public resource retrieval still require a network; already-cached local knowledge remains usable offline.

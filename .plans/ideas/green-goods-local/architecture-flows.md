@@ -1,6 +1,35 @@
 # Capture → review → share, locally
 
-**Current direction:** 13 November 2026, with the decisions of 14 November. Green Goods runs these flows locally, and Grove, the extension, adds the agent's steps (D31, D32). These are proposed flows, not runtime proof. [Community sharing](community-sharing.md) owns the contract and its [terms](community-sharing.md#terms); [spec.md](spec.md#decision-log) owns the decisions cited here as D-numbers. Solid lines are the MVP. Dotted lines are next lanes or later work.
+**25 December 2026.** Start with the [two-device pilot](spec.md#two-device-pilot). The [sharing contract](community-sharing.md#private-processing) owns private sessions. [D64 to D84](spec.md#decision-log) govern, and the sequences below were brought into line with them for a local garden. Two are marked as later: reading pages in the extension, and publication. The broader release sequences include capabilities outside the first test. Nothing drawn here has run on a device.
+
+**26 December 2026.** Since D91 a thing is private until its author shares it into the garden. After that the garden decides what leaves it: stewards decide now, under a written rule a vote can replace. The author still chooses whether her name appears and can take her words back until they are public. Public and Onchain are separate additions to a Local garden (D90).
+
+## From a shared phone to the Hub
+
+```mermaid
+sequenceDiagram
+    participant P as Gardener's journal PWA
+    participant E as Extension on the hub's computer
+    participant H as Green Goods Hub
+    P->>P: Save original privately, run supported phone tasks
+    E->>P: Code for the link, by QR
+    P->>E: Reply by QR or by sound
+    P->>E: Verify session and eligibility on both devices
+    P->>E: Shared entry, whole and signed
+    E-->>P: Acknowledge committed copy
+    opt Hub closed
+        E->>E: Keep the sealed entry until the Hub opens
+    end
+    E->>H: Hand over the shared entry
+    H->>E: One job, to write the recording down and draft
+    E-->>H: Proposal with source references
+    H-->>P: The reading, for the author to check
+    P-->>H: The author's check
+    H->>H: Steward reviews and decides
+    H-->>P: Decision and permitted recap
+```
+
+Nothing unshared leaves the phone (D72), so the earlier walkthrough of private processing and pickup is out of the pilot. Messages between the Hub and a phone travel by way of the link the extension holds. With the Hub closed, the extension keeps what arrives and decisions wait (D66). A restart loses no acknowledged entry. When local networking fails, retain the original and offer the signed, encrypted file path. See [pairing and reconnection](community-sharing.md#pairing-and-reconnection).
 
 ## Four audiences
 
@@ -28,21 +57,21 @@ flowchart TB
   CRev -.->|"Later lane: a steward approves<br/>before any upload"| Rel
 ```
 
-Local means one person's own phone and laptop; community means the devices of the garden's named members; a partner community is named recipients elsewhere; public is anyone. Moving outward is a deliberate disclosure of one projection, never a change of visibility on the source. Local-only use is complete without any other audience. A partner can read a summary without receiving the evidence under it. Each crossing has its own approval and its own approver (D17).
+Local means one person's own phone and computer; community means the devices of the garden's named members; a partner community is named recipients elsewhere; public is anyone. Moving outward is a deliberate disclosure of one projection, never a change of visibility on the source. Local-only use is complete without any other audience. A partner can read a summary without receiving the evidence under it. Each crossing has its own approval and its own approver (D17).
 
 ## Initial user flows
 
 | Step | Work reports and promises | Knowledge | Boundary and authority |
 |---|---|---|---|
-| 1. Start locally | Start a garden locally, bring an existing garden local with one connected read, or accept a verified invitation | Same | No wallet or provider login to start. Each device gets its own keys. A recovery code is created. A steward defines Actions and writes the assessment, which gives the agent its focus |
-| 2. Capture | Report work or make a promise, through the existing screen or free-form in the member's own words with photos | Save a guide, page excerpt, lesson or note | Saved first, with source, time and consent. No model, network or unlock is needed to save. In Grove, the agent also brings in pages that fit the garden's focus as the person browses |
-| 3. Review personally | Check date, attribution and evidence; keep planned, reported and recorded apart. On a laptop, check the agent's structured version against the words it came from | Correct a summary, inspect sources, add a connection | By hand on any device. In Grove, each item the agent brought in comes with its assessment; the person decides and can discard. No attestation is created |
+| 1. Start locally | Start a garden locally, bring an existing garden local with one connected read, or accept a verified invitation | Same | No wallet or provider login to start. Each device gets its own keys. Nobody keeps a written recovery code: a second device is the way back, for a member and for the garden (D71, D80). A second person is named before real data (D18). A steward defines Actions and writes the assessment, which gives the agent its focus |
+| 2. Capture | Report work or make a promise, through the existing screen or free-form in the member's own words with photos | Save a guide, page excerpt, lesson or note | Saved first, with source, time and consent. No model, network or unlock is needed to save. In a later release of Grove, the agent also brings in pages that fit the garden's focus as the person browses (D68, D80) |
+| 3. Review personally | Check date, attribution and evidence; keep planned, reported and recorded apart. On a computer, check the agent's structured version against the words it came from | Correct a summary, inspect sources, add a connection | By hand on any device. In Grove, each item the agent brought in comes with its assessment; the person decides and can discard. No attestation is created |
 | 4. Share for review | Choose the fields and the reviewers; leave out unneeded personal and location data | Choose an excerpt or resource and named reviewers | The author approves the exact revision, fields, recipients, purpose and destination. The file is encrypted before it leaves; the original stays |
-| 5. Review together | A steward or reviewer checks the evidence and accepts, rejects or corrects. On a laptop the agent proposes the structured version if the report arrived free-form | Members discuss and correct a lesson | Each reviewer's decision is recorded with their identity and the revision. Reading gives no authority to release |
-| 6. Share an outcome | Send a report to a named funder or partner | Send a useful summary to a partner community | A steward approves a new, minimized projection. The author approves too if a corrected version of their capture is leaving |
+| 5. Review together | A steward or reviewer checks the evidence and accepts, rejects or corrects. On a computer the agent proposes the structured version if the report arrived free-form | Members discuss and correct a lesson | Each reviewer's decision is recorded with their identity and the revision. Reading gives no authority to release |
+| 6. Share an outcome | Send a report to a named funder or partner | Send a useful summary to a partner community | A steward approves a new, minimized projection for the garden, under its written rule (D91). The author is not asked again, and her name appears only by her choice |
 | 7. Publish by choice | Publish the work report, its approval or the promise to the chain | Release a public learning resource | Later lane. A steward approves before the first upload. Existing Work and WorkApproval rules apply to what is published |
 
-Example: a gardener reports a planting session on a phone in their own words, while a learning facilitator saves a workshop lesson in Grove on a laptop. Each reviews on their own device and shares selected records with the garden's reviewers. A funder receives a reviewed summary; culturally restricted knowledge, participant details and precise ecological locations stay in narrower audiences.
+Example: a gardener reports a planting session on a phone in their own words, while a learning facilitator saves a workshop lesson in Grove on a computer. Each reviews on their own device and shares selected records with the garden's reviewers. A funder receives a reviewed summary; culturally restricted knowledge, participant details and precise ecological locations stay in narrower audiences.
 
 ## Sequences
 
@@ -61,7 +90,7 @@ sequenceDiagram
   P->>C: Unlock with passkey or passphrase
   P->>C: Review by hand, correct, add context
   C->>V: Save revision 2 and the review
-  opt On the laptop, when the model is available
+  opt On the computer, when the model is available
     C->>V: Record a keyed investigation request
     Note over C,V: Pi runs Gemma, checks each quote and stores proposals
     P->>C: Accept, reject or correct each proposal
@@ -71,7 +100,9 @@ sequenceDiagram
 
 A save is acknowledged only after its transaction commits. Inference is optional and happens after the save, never before it.
 
-### Passive capture and assessment on the laptop
+### Passive capture and assessment on the computer
+
+This sequence belongs to a later release of the extension. Its first release reads no web page, including one kept by hand (D68, D80).
 
 ```mermaid
 sequenceDiagram
@@ -83,7 +114,7 @@ sequenceDiagram
   X->>X: Skip private windows, blocked sites and pages with a password field
   X->>X: Plain text match against the garden's focus
   Note over X: No match. The text is discarded and nothing is logged
-  X->>A: A page that matches, queued for when the laptop is idle
+  X->>A: A page that matches, queued for when the computer is idle
   A->>A: Is it relevant to a stated goal
   Note over A: Not relevant. Discarded, nothing is kept
   A->>V: Relevant. Save it as a capture in the person's own inbox
@@ -101,7 +132,7 @@ The agent brings in only what it judges relevant, so it never recommends discard
 sequenceDiagram
   participant G as Gardener on a phone
   participant F as Encrypted file
-  participant R as Reviewer in the Hub, on a laptop
+  participant R as Reviewer in the Hub, on a computer
   participant A as Grove's agent, beside the screen
   G->>G: Report work in their own words, spoken or written, with photos
   Note over G: Saved first. No form, model or network
@@ -117,24 +148,26 @@ sequenceDiagram
   G->>G: Approve it before it leaves the garden
 ```
 
-A promise follows the same steps. So does the author's own review when they have a laptop (D35). The reviewer works in the app or the Hub as today, and Grove's part appears beside that screen through the bridge (D41). A report made through the existing work screen is already structured and skips them. A voice note is transcribed on the laptop first, and one note can become several records, each with the photos and documents that support it (D49). Any knowledge the note holds is proposed beside them (D50). The agent proposes and never decides: it cannot approve, share or publish, and a value the words do not state stays empty (D36). A gardener with only a phone sees the structured version when it comes back, and it leaves the garden only with their approval (D17).
+A promise follows the same steps. So does the author's own review when they have a computer (D35). The reviewer works in the app or the Hub as today, and Grove's part appears beside that screen through the bridge (D41). A report made through the existing work screen is already structured and skips them. A voice note is transcribed on the computer first, and one note can become several records, each with the photos and documents that support it (D49). Any knowledge the note holds is proposed beside them (D50). The agent proposes and never decides: it cannot approve, share or publish, and a value the words do not state stays empty (D36). A gardener with only a phone sees the structured version when it comes back, and it leaves the garden only with their approval (D17).
 
-### Phone to laptop
+### Phone to computer
 
 ```mermaid
 sequenceDiagram
   participant Ph as Green Goods on the phone
-  participant F as Encrypted file
-  participant L as Grove on the laptop
-  Ph->>Ph: Select captures and build a file for the member's own laptop key
-  Ph->>F: Export through the share sheet
-  F->>L: Import in Grove
-  L->>L: Check the signature, the sending device and the recipient
-  L->>L: Decrypt and store, skipping anything already held
-  L-->>Ph: Receipt, carried by the next file in the other direction
+  participant X as Grove, the extension
+  participant H as Hub page
+  Note over Ph,X: Paired once in the Hub's screens. Later visits reconnect by themselves, or with one scan
+  Ph->>X: Shared records, sealed and signed, over the direct link
+  X->>X: Keep a carried copy it passes on and never decides from
+  X->>H: Hand the sealed records over when the Hub is open
+  H->>H: Check each signature and store, skipping anything already held
+  H-->>X: Records the phone should pick up, and receipts
+  X-->>Ph: Deliver at this visit or the next
+  Note over Ph,H: With no link, the same records travel as an encrypted file a person carries across
 ```
 
-The app and Grove have separate storage. Nothing moves between them except through a file a person carries across (D21). How Grove connects to the app in the same laptop browser is open (O17).
+The app, the extension and the Hub page each have their own storage. Records cross by the direct link, which for the pilot is built in the extension only (D66, D80), or by an encrypted file a person carries across (D21). The extension keeps receiving while the Hub is closed, and decisions wait for the Hub. The link needs a shared local network. Pairing, reconnecting and a phone acting as the hotspot have not run on any device (D70, O23, O25).
 
 ### Share and recipient review
 
@@ -252,7 +285,7 @@ sequenceDiagram
   S->>S: Sign member list version n+1 without the device
   Note over A: Still holds version n
   A-->>X: A file shared now is still wrapped to the removed device
-  Note over A,X: The seven-day limit bounds this window
+  Note over A,X: The garden's limit, thirty days by default, bounds this window
   S-->>A: Any file that carries version n+1
   A->>A: Adopt version n+1
   A->>A: A file prepared earlier is rebuilt without the device
@@ -264,20 +297,45 @@ sequenceDiagram
 
 ```mermaid
 flowchart LR
+  NC["Four-number code<br/>a gate, for now"] --> VK["Vault key on this device<br/>random from the first entry"]
   PK["Existing passkey<br/>where the provider supports it"] --> K1["Passkey secret combined with<br/>a key held on the device"]
   PP["Passphrase"] --> K2["Derived key"]
-  K1 --> VK["Vault key on this device"]
+  K1 --> VK
   K2 --> VK
   VK --> DK["This device's private keys"]
   VK --> Rec["Record payloads"]
   DK --> Sign["Sign what this device sends"]
   DK --> Open["Open files addressed to this device"]
-  RC["Recovery code<br/>kept off the device"] --> K3["Derived key"]
-  K3 --> EX["Recovery export<br/>records and membership,<br/>no device keys"]
-  EX --> NEW["Restored device makes new keys<br/>and is added to the member list again"]
+  SD["A member's second device"] --> MB["The only way a member<br/>recovers alone"]
+  ST["A steward's second device<br/>or the second controller's"] --> GB["Brings the garden back<br/>on a new computer"]
 ```
 
-The passkey unlocks; it does not identify a device, sign Grove records or decrypt shared files. The recovery code does not open a device's vault. It opens a recovery export, which holds records and the member's place in the community and never a device's private keys, so a restore cannot bring back the identity of a lost or removed device.
+A four-number code opens a member's journal, and for now it is a gate: it separates people who share a phone and does not protect a taken phone (D71). The passkey and the passphrase remain the stronger ways to open a vault, and can be added later without redoing any journal. Before go-live a member may turn on a passphrase that replaces the four numbers for them (D86). The Hub on the hub's computer opens with the same four numbers a person uses on their phone (D87). On a phone a journal starts only in the installed App (D86). The passkey unlocks; it does not identify a device, sign Grove records or decrypt shared files.
+
+Nobody keeps a written recovery code. A member who loses a phone comes back through a second device of their own, or through a steward, and the screen says which drafts are gone. A steward can reset a member's code in person and the drafts are kept, so a steward who holds that phone can open them, and the screens say so (D71). The garden itself comes back from a steward's second device, or the second controller's, which carries its records (D67, D80). A restore cannot bring back the identity of a lost or removed device: a restored device makes new keys and is added to the member list again.
+
+### Something scarce: a yes, a silent home and a clash
+
+```mermaid
+sequenceDiagram
+  participant M as Member's phone
+  participant H as Home computer
+  participant S as A steward's device
+  participant R as Reopened book, on another computer
+  M->>H: Ask for the last place
+  H->>H: Accept it in the home's book and tell nobody yet
+  H->>S: A copy of the record
+  S-->>H: Signed: this device holds it
+  H-->>M: Yes
+  Note over H,S: Later the home falls silent
+  S->>R: After the garden's wait, reopen the book from the copy
+  R->>R: Listen to phones for three days
+  M-->>R: Hand back every garden record this phone holds
+  R->>R: Give out only what those records leave free
+  Note over M,R: If two yeses for one thing ever meet on one device, it shows a clash. Nothing is taken back by itself
+```
+
+The rule, the six parts of it and what it does not promise are in [scarce things offline](spec.md#scarce-things-offline) (D78, D79, D84). A garden may have several computers, and each is the home of the things made on it. The rule was replayed in a simulation and has not run on a device.
 
 ### Optional publication, a later lane
 
@@ -301,6 +359,8 @@ sequenceDiagram
 
 This sequence is why the release approval sits before the hand-over and not before the signature. The upload behavior is current code, read on 14 November; the local steps are proposed.
 
+Between a local garden and the chain sits the Public kind of garden (D81). There a share of a kind the garden has made public uploads at once into the garden's private Space on AT Protocol, and turns public when a steward approves it. Everything else stays on the garden's devices. A gardener shares under her own Certified identity, or through the hub, which passes the record on for her to claim. This is ruled in outline and untested, and it has no sequence here yet.
+
 ### Proposed: from approved work to a claim
 
 Added on 20 November as a proposal (R20, R21). It is not decided and has no checkpoint.
@@ -315,7 +375,7 @@ A claim service that holds claims, and a public timestamp for a claim, would be 
 
 The [identity and role map](identity-role-mapping.md) separates a garden's onchain account, WebID and group accounts from each member's wallet, WebID and personal account. Associations are private by default and confer no role and no key.
 
-The [Pi capture and review contract](durable-execution.md#where-pi-belongs-in-capture--review--share) keeps saving and human review in Grove transactions. Pi resumes optional multi-step enrichment on the laptop and finishes ready for review; a human correction can request a new investigation.
+The [Pi capture and review contract](durable-execution.md#where-pi-belongs-in-capture--review--share) keeps saving and human review in Grove transactions. Pi runs required computer investigations when authorized and stops at review. A correction can request a new investigation.
 
 ## How this extends Green Goods and Coop
 
@@ -332,9 +392,9 @@ flowchart LR
 
 This project adds local garden identity and shared evidence before the existing public boundary. Existing draft queues, public IPFS uploads and onchain identity are not an encrypted shared layer. Coop provides patterns that were read from source, not an implementation that has been shown to keep a host blind, and its code cannot be copied until its license is settled. No application or contract behavior changes in this plan revision.
 
-## The laptop workspace
+## The computer workspace
 
-The diagrams below describe Grove: the laptop's graph and investigation lane, which is part of the MVP (D25). The agent's three jobs, passive capture, assessment and structuring, are shown in the sequences above (D26 to D30, D35); in these older diagrams they correspond to the capture and investigation steps. Three things in them are next lanes and not the MVP (D22): the Green Goods Hub import and digest, the KOI peer, and structured Garden, Work and WorkApproval records, which arrive with the Hub import. Pinned resource packs follow the MVP with S10. In the MVP the graph shows the records held on the device: work reports, promises, knowledge captures, reviewed links and received records. For confidential records, the encryption and recipient rules above apply before any outbound adapter. Pi owns resumable investigations; the graph and the review lists read committed knowledge.
+The Hub presents the graph and the computer extension runs investigations (D25, D66). The agent's three jobs, passive capture, assessment and structuring, are shown in the sequences above (D26 to D30, D35); in these older diagrams they correspond to the capture and investigation steps. Three things in them are next lanes and not the MVP (D22): the Green Goods Hub import and digest, the KOI peer, and structured Garden, Work and WorkApproval records, which arrive with the Hub import. Pinned resource packs follow the MVP with S10. In the MVP the graph shows the records held on the device: work reports, promises, knowledge captures, reviewed links and received records. For confidential records, the encryption and recipient rules above apply before any outbound adapter. Pi owns resumable investigations; the graph and the review lists read committed knowledge.
 
 ## Two loops joined by garden memory
 
@@ -373,7 +433,7 @@ The internal loop asks what was done, what is known, what is missing and what to
 
 Example: a garden records a composting activity. A steward wants a more useful record of the method used. They capture a public playbook; Grove suggests a relationship to the Action and exposes its quote. The steward accepts the link and sees it in the Hub. Later work can cite the method and report what happened. A future, separately reviewed case study could contribute the lesson back to the Commons. Neither reading the playbook nor accepting the link proves an ecological outcome.
 
-In the MVP, “find” means what the agent brings in as the person browses and what people capture by hand. Lookup in a pinned resource pack arrives after the MVP with S10, and a selected KOI resource collection with the KOI lane. Garden context stays local. Unattended web search, background crawling and publishing a Commons contribution are later capabilities.
+The extension's first release reads no web page, so “find” there means the notes, recordings and files people add themselves. What the agent brings in as the person browses follows in a later release (D68, D80). Lookup in a pinned resource pack arrives after the MVP with S10, and a selected KOI resource collection with the KOI lane. Garden context stays local. Unattended web search, background crawling and publishing a Commons contribution are later capabilities.
 
 ## Internal and external ingestion
 

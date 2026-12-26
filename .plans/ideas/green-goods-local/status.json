@@ -10,7 +10,7 @@
     "overall_status": "idea",
     "priority": "p2",
     "created_at": "2026-10-11T10:02:56.686Z",
-    "updated_at": "2026-12-23T06:51:51Z"
+    "updated_at": "2026-12-25T20:22:51Z"
   },
   "links": {
     "brief": "brief.md",
@@ -73,7 +73,9 @@
     "Owner's observation, 14 November (15 November UTC): work, approvals and promises now happen offline first, so an attestation's time would be when a record was brought onchain, not when the work or promise was done or approved. Recorded as open question O20, with what today's Work and WorkApproval resolvers do with that time. No decision, lane, Linear, dependency or runtime change.",
     "Owner decisions, 14 November (15 November UTC): a time-based rule uses when the work happened, as the report says, so work done inside an Action's window counts even when it is reported, approved or brought onchain after it (D54); and the record of a local garden's identifier lives in one new attestation schema with no resolver, checked on devices (D55, C11). O20 is resolved in part. No lane, Linear, dependency or runtime change; registering the schema needs its own go-ahead.",
     "Owner request, 20 November: a proposed claim flow is recorded as recommendations R20 and R21 and open questions O21 and O22, with three proposed steps on the architecture page. Not decided; no checkpoint, gate, lane, Linear, dependency or runtime change.",
-    "Owner decisions, 28 November: direct sync runs in the browser alone over WebRTC, with setup codes swapped by QR code on one Wi-Fi and no server or relay (D56), and members' devices carry files they cannot open (D57). R22 pins each device's WebRTC certificate; O23 and O24 are the cases still to prove and the carrying limit. C10 and E19 are rewritten. The G0 rig reported 11 of 11 cases passing on one machine (plan.todo.md, G0 direct sync validation); gates remain unrun; no lane, Linear or dependency change."
+    "Owner decisions, 28 November: direct sync runs in the browser alone over WebRTC, with setup codes swapped by QR code on one Wi-Fi and no server or relay (D56), and members' devices carry files they cannot open (D57). R22 pins each device's WebRTC certificate; O23 and O24 are the cases still to prove and the carrying limit. C10 and E19 are rewritten. The G0 rig reported 11 of 11 cases passing on one machine (plan.todo.md, G0 direct sync validation); gates remain unrun; no lane, Linear or dependency change.",
+    "2026-12-16: D58 to D61 in spec.md define the two-device pilot. Required participants are the journal PWA, browser extension with local AI and Pi, and the existing Hub on the laptop. Direct offline WebRTC, file fallback, shared phone tasks, private pickup and processing permissions are design requirements. One-gesture pairing and device capability tiers need measurement.",
+    "2026-12-16: D62 and D63 cover independent journal sources, shared event identity and permissioned subject histories. See ontology-alignment.md for synthetic examples and the unratified Knowledge Commons 0.1.0-draft.2 comparison."
   ],
   "lanes": {
     "ui": {
@@ -466,6 +468,22 @@
       "note": "Added two call-sourced notes outside the MVP: plant authenticity tracking under the plant identification capability, and a passive capture node as a later lane."
     },
     {
+      "timestamp": "2026-12-17T04:58:36.000Z",
+      "actor": "codex",
+      "lane": "system",
+      "status": "status_reconciled",
+      "branch": null,
+      "note": "Recorded the two-device pilot, processing boundaries and reconnection experiments. No change to stage, implementation lanes, product evidence or tracker state."
+    },
+    {
+      "timestamp": "2026-12-17T05:19:00.000Z",
+      "actor": "codex",
+      "lane": "system",
+      "status": "status_reconciled",
+      "branch": null,
+      "note": "Recorded the observation model and paused technical discussion. No work lane, ontology registry, tracker or product gate changed."
+    },
+    {
       "timestamp": "2026-12-23T06:22:18Z",
       "actor": "claude",
       "lane": "system",
@@ -480,6 +498,214 @@
       "status": "status_reconciled",
       "branch": null,
       "note": "The Mesh alignment note now dates the Framework definition review 28 February 2027, moved from 18 December 2026 on 21 December 2026, as the Mesh initiative records it. No scope, state or lane changed."
+    },
+    {
+      "timestamp": "2026-12-24T23:27:06Z",
+      "actor": "claude",
+      "lane": "system",
+      "status": "status_reconciled",
+      "branch": null,
+      "note": "Assembled one hub copy for the owner's review from the committed hub, the 16 December working draft, checkpoint J6 from the Codex draft and the 4 December device plan. Recorded the owner's rulings of 24 December as D64 to D77. No work lane, tracker or product gate changed."
+    },
+    {
+      "timestamp": "2026-12-25T00:46:57Z",
+      "actor": "claude",
+      "lane": "system",
+      "status": "status_reconciled",
+      "branch": null,
+      "note": "Brought the pilot, component architecture, Hub connection, time and walkthrough sections into line with D64 to D77. Recorded that the ordering rules failed their replay and that D65's rule for a moving role is open. No work lane, tracker or product gate changed."
+    },
+    {
+      "timestamp": "2026-12-25T01:14:01Z",
+      "actor": "claude",
+      "lane": "system",
+      "status": "status_reconciled",
+      "branch": null,
+      "note": "Recorded D78: a yes for something scarce needs a second copy on a steward's device, and a second controller named at the start may sign a move. No work lane, tracker or product gate changed."
+    },
+    {
+      "timestamp": "2026-12-25T04:04:16Z",
+      "actor": "claude",
+      "lane": "system",
+      "status": "status_reconciled",
+      "branch": null,
+      "note": "Recorded in D78's reason and standing that its second-controller rule failed replay as worded and passed with the second copy on the second controller's own device. The decision text is unchanged until the owner rules. No work lane, tracker or product gate changed."
+    },
+    {
+      "timestamp": "2026-12-25T05:52:28Z",
+      "actor": "claude",
+      "lane": "system",
+      "status": "status_reconciled",
+      "branch": null,
+      "note": "Recorded D79: the owner chose the simple rule for scarce things offline. Each has one home computer, a garden may have several computers, another steward may reopen a silent home's book after the garden's wait, and a double promise is shown as a clash for people to settle. D78 keeps its first sentence. The simple rule is not replayed. No work lane, tracker or product gate changed."
+    },
+    {
+      "timestamp": "2026-12-25T06:29:47Z",
+      "actor": "claude",
+      "lane": "system",
+      "status": "status_reconciled",
+      "branch": null,
+      "note": "Recorded D80: for the pilot the link to phones is built in the extension only, a garden has no written recovery code, and the extension's first release reads no web page, including by hand. D18, D66 and D68 carry a note. No work lane, tracker or product gate changed."
+    },
+    {
+      "timestamp": "2026-12-25T07:24:55Z",
+      "actor": "claude",
+      "lane": "system",
+      "status": "status_reconciled",
+      "branch": null,
+      "note": "Recorded D81: going public is about being public. A share marked for the public page uploads at once into the garden's private Space and turns public on a steward's approval, everything else stays on the garden's devices, and a gardener shares under her own Certified identity or through the hub. Untested. No work lane, tracker or product gate changed."
+    },
+    {
+      "timestamp": "2026-12-25T07:55:37Z",
+      "actor": "claude",
+      "lane": "system",
+      "status": "status_reconciled",
+      "branch": null,
+      "note": "Recorded D82 and D83: the alpha addresses are for building and testing only and real gardens start at the main addresses, which replaces D76's separate address; the middle kind of garden keeps the name Public; a phone runs AI where capable at the pilot. Recorded the owner's device-test choices in the handoff. No work lane, tracker or product gate changed."
+    },
+    {
+      "timestamp": "2026-12-25T08:17:51Z",
+      "actor": "claude",
+      "lane": "system",
+      "status": "status_reconciled",
+      "branch": null,
+      "note": "Recorded the replay of D79's simple rule: it holds in simulation without the strict parts and takes no yes back, with double promises counted and six details settled from the evidence. D79's standing now says replayed. No work lane, tracker or product gate changed."
+    },
+    {
+      "timestamp": "2026-12-25T08:28:35Z",
+      "actor": "claude",
+      "lane": "system",
+      "status": "status_reconciled",
+      "branch": null,
+      "note": "Recorded D84: analytics stays on at the main addresses with journal and garden screens blocked, D44's promise of no analytics and no hosted calls is dropped, the Tech and Sun pilot is real data at the main addresses, and a reopened book listens for three days. No work lane, tracker or product gate changed."
+    },
+    {
+      "timestamp": "2026-12-25T09:49:52Z",
+      "actor": "claude",
+      "lane": "system",
+      "status": "status_reconciled",
+      "branch": null,
+      "note": "Rewrote the spec, the flows, community sharing, identity and roles, the gates and the brief as the specification for a local garden under D64 to D84, with a new section on scarce things offline and a new gate, E45. D81's standing records what the research on Certified and Spaces found. The implementation sequence is not rewritten. No work lane, tracker or product gate changed."
+    },
+    {
+      "timestamp": "2026-12-25T10:23:32Z",
+      "actor": "claude",
+      "lane": "system",
+      "status": "status_reconciled",
+      "branch": null,
+      "note": "Recorded D85, the shape of the implementation plan: a private journal on one phone is built first, the pilot waits for every function, no date is set, and the Vouchers book is built last and kept off until the lawyer answers. No work lane, tracker or product gate changed."
+    },
+    {
+      "timestamp": "2026-12-25T20:22:51Z",
+      "actor": "claude",
+      "lane": "system",
+      "status": "status_reconciled",
+      "branch": null,
+      "note": "Rewrote the implementation plan in the shape D85 sets: seven slices with their tasks, proof and stop rules, a lane alongside for local AI, three rehearsals, going live and the pilot. The earlier checkpoints keep their ids in a step reference, corrected where a ruling changed them, and the gates are sorted by slice. No work lane, tracker or product gate changed."
+    },
+    {
+      "timestamp": "2026-12-26T00:35:32Z",
+      "actor": "claude",
+      "lane": "system",
+      "status": "status_reconciled",
+      "branch": null,
+      "note": "Added five lines to the implementation plan after the owner walked it: a testers-only store listing at the alpha Hub, a rule for a steward's phone short of room, the open onchain-mapping work named where the plan builds on it, a stop rule for the garden service key, and how a model reaches a phone. No work lane, tracker or product gate changed."
+    },
+    {
+      "timestamp": "2026-12-26T01:28:37Z",
+      "actor": "claude",
+      "lane": "system",
+      "status": "status_reconciled",
+      "branch": null,
+      "note": "Recorded D86, three rulings on storage: the Hub on the hub's computer opens with a passphrase, a member may turn on a passphrase that replaces the four numbers before go-live, and on a phone a journal starts only in the installed App. Also corrected plan task 1.2, which had the vault key made from the number code against D71. No work lane, tracker or product gate changed."
+    },
+    {
+      "timestamp": "2026-12-26T01:45:50Z",
+      "actor": "claude",
+      "lane": "system",
+      "status": "status_reconciled",
+      "branch": null,
+      "note": "Recorded D87: the Hub on the hub's computer opens with four numbers, the same ones a person uses in the App on their phone, for anyone whose role uses the Hub. It replaces the passphrase of D86, which the owner withdrew the same day. No work lane, tracker or product gate changed."
+    },
+    {
+      "timestamp": "2026-12-26T02:35:45Z",
+      "actor": "claude",
+      "lane": "system",
+      "status": "status_reconciled",
+      "branch": null,
+      "note": "Added two things to D87 on the owner's word: each opening of a journal on a phone shows when it was last opened, and a person given a role that uses the Hub is offered the phone passphrase once. No work lane, tracker or product gate changed."
+    },
+    {
+      "timestamp": "2026-12-26T02:59:57Z",
+      "actor": "claude",
+      "lane": "system",
+      "status": "status_reconciled",
+      "branch": null,
+      "note": "Corrected the AI lane: a capable phone runs the person's own jobs before sharing (writing down, tying work to a Request and filling its checklist, finding a need or a lesson, offering a name), as agreed on 21 and 24 December and ruled in D83. The plan had narrowed it to speech. No work lane, tracker or product gate changed."
+    },
+    {
+      "timestamp": "2026-12-26T03:07:47Z",
+      "actor": "claude",
+      "lane": "system",
+      "status": "status_reconciled",
+      "branch": null,
+      "note": "Recorded D88, how Local AI runs on a phone: the person's own jobs for whoever has entered their code while the App is open, the most capable model a phone can run with patterns across a person's own entries, open licenses only, and large models by download. The first part is the owner's current thinking. No work lane, tracker or product gate changed."
+    },
+    {
+      "timestamp": "2026-12-26T04:00:04Z",
+      "actor": "claude",
+      "lane": "system",
+      "status": "status_reconciled",
+      "branch": null,
+      "note": "Recorded D89: Android phones from 2020 onward come first, the test phone is a Galaxy S22, no iPhone can be tested so no claim is made for iPhones, a very young engine may be tested, features built into a phone may be used beside open models, and different phones may get different help. No work lane, tracker or product gate changed."
+    },
+    {
+      "timestamp": "2026-12-26T04:13:19Z",
+      "actor": "claude",
+      "lane": "system",
+      "status": "status_reconciled",
+      "branch": null,
+      "note": "Recorded D90 and D91. Public and Onchain are separate additions to a Local garden. A thing is private until shared, and once shared the garden decides what leaves it, with the author keeping the choice of her name and her take-back until public; this replaces the author's second approval of D17. What goes onchain beside the anchor and where credentials sit are not ruled. No work lane, tracker or product gate changed."
+    },
+    {
+      "timestamp": "2026-12-26T04:29:40Z",
+      "actor": "claude",
+      "lane": "system",
+      "status": "status_reconciled",
+      "branch": null,
+      "note": "Recorded D92, what the chain must show: a contract must be able to check a garden's results and may grant a badge, weigh a vote, decide who is eligible and release money for results, and a garden may keep its numbers private by kind of record. It widens the anchor of D75. No work lane, tracker or product gate changed."
+    },
+    {
+      "timestamp": "2026-12-26T04:37:26Z",
+      "actor": "claude",
+      "lane": "system",
+      "status": "status_reconciled",
+      "branch": null,
+      "note": "Recorded D93, how checks run for local gardens: five layers, an agent's nightly walk of the QA catalog on alpha from slice 3, a CI job for the extension when slice 4 starts, and device results kept as cases in the QA catalog. No work lane, tracker or product gate changed."
+    },
+    {
+      "timestamp": "2026-12-26T04:50:29Z",
+      "actor": "claude",
+      "lane": "system",
+      "status": "status_reconciled",
+      "branch": null,
+      "note": "Recorded D94: a credential and a badge are made in one issuing step from one garden record, the first credential (a finished training) is a lane after slice 3 and before the pilot, a garden defines its own kinds of badge, a badge opens a door while voting weight comes from counted work, and one steward countersigns a claim, two where money opens. Added the lane's six tasks and gate E46. No work lane, tracker or product gate changed."
+    },
+    {
+      "timestamp": "2026-12-26T04:53:53Z",
+      "actor": "claude",
+      "lane": "system",
+      "status": "status_reconciled",
+      "branch": null,
+      "note": "Rewrote the approval wording for D91 in the sharing contract, the flows, the roles file, gates E17, E29 and E35, the specification's body and four older steps of the plan: an author approves her own share once, and after that the garden decides what leaves it. No work lane, tracker or product gate changed."
+    },
+    {
+      "timestamp": "2026-12-26T05:06:06Z",
+      "actor": "claude",
+      "lane": "system",
+      "status": "status_reconciled",
+      "branch": null,
+      "note": "Prepared the hub for landing on the owner's word: removed the tracker ids and links the December research text had added, replaced one personal name with a role, said the people in the scenes are invented, replaced an old word for the hub's computer outside rulings, quoted words, reports, the demo page and this history, and pointed the storage fixture at its copy in Shared. No work lane, tracker or product gate changed."
     }
   ]
 }

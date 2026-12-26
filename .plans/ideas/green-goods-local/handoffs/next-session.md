@@ -1,34 +1,65 @@
 # Continue: Green Goods, fully local, with Grove
 
-**State as of 14 November 2026:** two independent reviewers examined the architecture and MVP, and the owner settled ten decisions on the architecture and then five on what the agent does. Later the same day the owner corrected the framing: the project makes Green Goods work in a fully local environment with a phone, a browser and an extension, and Grove is only the extension (D31 to D36). The owner then answered eight questions that set the plan's shape (D37 to D44), and the plan is now reworked function by function. The hub's documents and the architecture page carry all of it. Nothing is built beyond the disposable G0 spike, and every gate is unrun. The work sits on the branch `research/grove-architecture-alignment`.
+**25 December 2026.** Start with decisions D64 to D94 in [the decision log](../spec.md#decision-log), then [scarce things offline](../spec.md#scarce-things-offline), then [the order of the plan](../plan.todo.md#mvp-order). This copy of the hub was assembled from the committed hub, the 16 December working draft, checkpoint J6 from the Codex draft and the 4 December device plan. The owner's rulings were then added, and on 25 December the documents below were rewritten as the specification for a local garden. In short: the Hub holds the garden's records and decides. The extension holds the link to phones, the models and a carried copy. Nothing unshared leaves the phone. A phone pairs once, and a scan per visit is the fallback. A garden may have several computers, and each scarce thing has a home on the one it was made on. Local operation is tested at the alpha addresses and lives at the main ones. A garden can bring its past public and onchain, and both of those are outlines.
+
+Written as the specification for a local garden, in line with D64 to D84:
+
+- [The spec](../spec.md), whole, with its new section on [scarce things offline](../spec.md#scarce-things-offline).
+- [The flows](../architecture-flows.md): every sequence, with phone to computer and unlock and recovery redrawn and a new sequence for something scarce.
+- [Community sharing](../community-sharing.md): terms, the member list, the ways in, recovery, pairing, carriers and publishing. Its dated notes are folded into the text.
+- [Identity and roles](../identity-role-mapping.md) and [the brief](../brief.md).
+- [The gates](../eval.md): the pilot cases, the member-list gate without a written code, local operation at the main addresses (E30) and a new gate for scarce things (E45). E27 and E28 wait for the release of the extension that reads pages.
+- [The implementation plan](../plan.todo.md), written on 25 December in the shape the owner set (D85): seven slices, a lane alongside for local AI and one for the first credential, three rehearsals, going live and the pilot. The owner walked it on 25 December, and rulings D86 to D94 followed on 26 December. Its step reference keeps the earlier checkpoints by id, corrected where a ruling changed them. Its 3 December section is kept for its procedures and says what is overtaken.
+- [The gates](../eval.md) are sorted by the plan's slices.
+
+Not rewritten, and why:
+
+- Everything below the dated paragraphs in this file is history, kept as written.
+- [Private processing](../community-sharing.md#private-processing) and the [later public snapshot import](../spec.md#later-public-snapshot-import) are kept as designs for later lanes and say so.
+- The research and experiment files, the prototype files and the [interactive architecture demo](../artifacts/demos/grove-architecture.html) describe earlier scopes. The two spikes that used a recovery export carry a note.
+- The older text called the pilot's computer by another word. That word was replaced on 26 December, outside the decision rows, quoted words, the reports, the demo page and the status history.
+
+Nothing here has run on a device. The rule for scarce things has run in a simulation only. Going public (D81) was read against Certified's and AT Protocol's documents and code on 25 December, with no flow run: it can work with three changes, which D81's standing lists, and seven choices are open with the owner.
+
+**The ordering rules failed their replay.** A replay of every order of arrival ran on 24 December. The rules as written let two people into one place, and paid twice, in some orders. They passed with ten changes, the main one being that a phone is told yes only once a second steward's device holds the record. The owner ruled the same day (D78): a yes needs a second copy on a steward's device, and a second controller named at the start may sign a move when the hub's steward is gone. The second half was replayed later that day and fails as worded: if the steward's phone holds the only second copy and is lost with the hub's computer, the second controller gives the same place to someone else. It passed once the second copy sits on the second controller's own device, with four more rules. D78's text is unchanged until the owner rules on that change and on three questions it raises: whether a yes may wait for that device, how long before a second controller may act, and what happens when one is replaced and a member's phone never comes back. The owner then chose the simple rule over that change (D79): each scarce thing has one home computer, a yes needs a copy on a steward's device, another steward may reopen a silent home's book after the garden's wait, and a double promise is shown as a clash for people to settle. The rule set that passed replay is kept as evidence and is not the plan. The simple rule was replayed on 25 December: it works without the strict parts and takes no yes back, at the price of double promises in gardens where a computer is lost, away or restored. One can stay unseen while a phone that holds one of the two yeses stays away. D79's reason carries the counts and the details settled from the replay.
+
+**The address changed twice on 24 December.** D76 first made the local App and Hub a separate address kept forever. D82 then replaced that: the alpha addresses are for building and testing only, and real gardens start at the main addresses. Passages that speak of a separate permanent address, or of today's members moving in later, predate D82; they remain only in the implementation sequence and in the history below. What must be true at the main addresses was ruled on 25 December (D84): analytics stays on with every journal and garden screen blocked, the promise of no analytics and no hosted calls for local operation is dropped, and the pilot is real data at the main addresses. Passages that say a local build has no analytics or makes no hosted calls predate D84, and gate E30 now tests the blocks instead. Before a real journal lives there, each release needs a check that no journal or garden screen is recorded or captured.
+
+**Device tests, as the owner set them on 24 December.** Clearing browser data on purpose is approved, after the 14-day readings. The iPhone is not in the 14-day run and the nearly full phone case is not approved. The link tests use a phone hotspot only, with no router cases. The tests go without a 3 GB Android phone and a Windows computer, so a pass covers a Galaxy, an iPhone and one Mac.
+
+Approved on 24 December, and nothing else: a replay of the ordering rules as a disposable script, which has run, and throwaway pages and checklists for the storage, link, pairing and sound tests, which are built and have not run on any device. The C0b setup planned for 7 December did not happen.
+
+**16 December 2026.** Start with [the two-device pilot](../spec.md#two-device-pilot) and decisions D58 to D63. Grove spans the journal PWA, extension and existing Hub. The extension owns computer keys, processing and storage. The Hub shows authorized research and review. Direct WebRTC joins encrypted files in the pilot. The November decisions below are history where superseded.
 
 ## Start here
 
-Read [spec.md](../spec.md) first. It holds the MVP contract with its nine function blocks, a table of each Green Goods function's local form, and the one decision log: decisions D1 to D57, recommendations R1 to R22, assumptions W1 to W4 and open questions O1 to O24. Then read the [sharing contract](../community-sharing.md), the [flows](../architecture-flows.md), the [MVP order](../plan.todo.md#mvp-order) and the [gates the MVP needs](../eval.md#which-gates-the-mvp-needs). The [architecture page](../artifacts/demos/grove-architecture.html) shows the same model as one page.
+Use the [pilot sequence](../plan.todo.md#two-device-pilot), [private processing and connection rules](../community-sharing.md#private-processing), [walkthrough](../architecture-flows.md#from-a-shared-phone-to-the-hub) and [acceptance cases](../eval.md#two-device-pilot). Physical-device evidence is still owed.
+
+**Architecture discussion paused 16 December.** The [subject and observation model](../ontology-alignment.md#subjects-and-observations) links private source revisions, one event across accounts and the same subject across visits. The [two examples](../ontology-alignment.md#worked-examples) and [Commons compatibility limits](../ontology-alignment.md#knowledge-commons-compatibility) are recorded. No implementation, activation or external release follows from this decision.
 
 Remain on the current checkout and branch unless explicitly authorized otherwise. Inspect current instructions and status before editing. Do not create a second hub, install dependencies, change runtime code or publish externally from a planning request.
 
-## Decided on 14 November
+## November decisions for reference
 
 - The project makes Green Goods work in a fully local environment, with just a phone, a browser and an extension. All current Green Goods functionality works there in essence (D31).
 - Grove is the extension, and only the extension: knowledge capture and agentic flows that give insights and structure data, on the device and across a mesh of devices (D32).
 - Locally a community is its Garden, with Green Goods' own roles, Actions, work reports, approvals, assessments and promises (D33). This supersedes D23.
 - Work and promises can be reported free-form or through the existing screens (D34).
-- An agent structures a free-form report or promise at any review on a laptop (D35), into the existing report contract and promise fields (D36).
+- An agent structures a free-form report or promise at any review on a computer (D35), into the existing report contract and promise fields (D36).
 - The gardener app and the Green Goods Hub gain local operation together, so every current function is available locally from the first version (D37).
 - A new garden starts fully locally; an existing garden is brought local with one connected read of its public roles, Actions and current assessment (D38).
 - The plan follows the Green Goods chain: Actions and assessment, work, approval, the report; then promises, joining and roles, and money and certificates (D39).
 - Money and certificates are recorded now and settled when connected (D40).
-- On a laptop, Grove works beside the app's screens through a bridge limited to the Green Goods pages, and keeps its own page for the graph (D41).
+- On a computer, Grove works beside the app's screens through a bridge limited to the Green Goods pages, and keeps its own page for the graph (D41).
 - Carried files come first; direct sync between open devices is the next lane, ahead of the hosted mailbox (D42).
 - The garden's current assessment is the agent's focus, with extra topics a steward may add (D43).
 - Local operation lives in separate local builds of the app and the Hub, with no analytics and no hosted calls (D44).
 - A steward can include an approved work report, in a revision its author shared or approved, in a report to a funder or partner on the steward's approval alone (D45).
-- The local builds are developed and published at `alpha.greengoods.app` for the app and `alpha.admin.greengoods.app` for the Hub, new subdomains of `greengoods.app`, and not in the beta environment (D46).
+- D46 recorded `alpha.greengoods.app` for the App and `alpha.admin.greengoods.app` for the Hub on 14 November. For the C0b experiment, follow the [current origin confirmation](#next-bounded-work).
 - When an existing garden is brought local, the first import records the local garden's identifier onchain, so a second steward finds it and joins instead of making a copy (D47).
 - Running a pool's seasons, support allocations and editing an Action are in the first version, as part of every current function working locally (D37).
 - Each function block starts with an inventory of every action its screens and contracts offer today, and its gate covers that list (D48).
-- A free-form report can be a voice note with photos and documents. On a laptop the local agent transcribes it and structures it to the Green Goods schema, as one record or several, and only a structured record can be approved (D49).
+- A free-form report can be a voice note with photos and documents. On a computer the local agent transcribes it and structures it to the Green Goods schema, as one record or several, and only a structured record can be approved (D49).
 - From a voice note the agent also proposes knowledge, such as a lesson or the questions people asked, and the reviewer can discard it (D50).
 - An owner of the garden can replace an imported garden's onchain record, so a first importer who pairs nobody cannot lock the garden out (D51).
 - Leaving a current function out of the first version takes the owner's recorded decision (D48).
@@ -36,7 +67,7 @@ Remain on the current checkout and branch unless explicitly authorized otherwise
 - A device the steward adds for a member who has lost every device and their recovery code approves sharing only for records made after it was added (D53).
 - A time-based rule uses when the work happened, as the report says. Work done inside an Action's window counts even when it is reported, approved or brought onchain after the window (D54).
 - The record of a local garden's identifier lives in one new attestation schema with no resolver, registered once on each chain, and each device checks the writer's Hat itself (D55).
-- Direct sync runs in the browser alone over WebRTC: on one Wi-Fi, two devices swap setup codes by QR code, with no server or relay (D56). Members' devices carry files they cannot open and offer them to every member they meet (D57). The [G0 rig](../plan.todo.md#g0-direct-sync-validation) reported 11 of 11 cases passing on one machine; two laptops, a phone and iPhone Safari are still to prove (O23).
+- Direct sync runs in the browser alone over WebRTC: on one Wi-Fi, two devices swap setup codes by QR code, with no server or relay (D56). Members' devices carry files they cannot open and offer them to every member they meet (D57). The [G0 rig](../plan.todo.md#g0-direct-sync-validation) reported 11 of 11 cases passing on one machine; two computers, a phone and iPhone Safari are still to prove (O23).
 - The phone and the extension ship together (D2). The phone runs Green Goods itself.
 - The author approves every share of their own capture, and again if a corrected version leaves the community. A steward approves partner summaries and public releases (D17).
 - One steward signs member and device changes, with a recovery code at setup and a second controller before real data (D18).
@@ -52,14 +83,18 @@ Remain on the current checkout and branch unless explicitly authorized otherwise
 - Its assessment first covers why an item was brought in, its source, author and date, and whether it is safe to share (D29).
 - The steward writes the garden's focus locally (D30).
 
-## Next bounded work
+## November sequencing for reference
 
-Each step needs its own authorization before anything is installed or built.
+The research brief was finished. Separate tracker issues follow the device experiments, the Evidence Envelope version pins with their recommendations and open owner decisions, the isolated alpha App and Hub work needed for C0b, and the encoder rig changes that the encoder measurement needs for its rerun and report.
+
+**C0b devices and origins.** Use the Samsung Galaxy for the installed App and ordinary Android Chrome tab at `https://alpha.greengoods.app`. Use the M4 MacBook Air for the desktop Hub at the confirmed `https://alpha.hub.greengoods.app` origin and for the fixed-ID extension. At setup, check whether the phone entry points share storage, record the persistence request outcome and verify the synthetic key and three capture digests after an offline restart. Setup is scheduled for 7 December 2026 and the offline reading for 21 December 2026. Log each primary store’s last close. If 14 full days (336 hours) have not elapsed for a store at the scheduled reading, leave it closed and read it later. Keep the primary stores closed on day 8. [C0b procedure](../plan.todo.md#1-c0b--e26--fourteen-days-of-device-storage)
+
+**C0b approval, 4 December 2026.** The owner approved the synthetic fixture, packaging, test installs and Dec 7 setup on the Galaxy and M4, followed by the offline reading on Dec 21 or later after each store has been closed for 336 hours. The [fixture source](../../../../packages/shared/fixtures/grove-c0b) has been packaged. Before starting the idle interval, confirm the offline test App shell can open the in-scope fixture from its Home Screen icon and the Hub can open its own fixture URL. Availability at the confirmed alpha origins, test installs, last-close times and readings are **not recorded**. Site-data clearing and extension uninstall/reinstall are on hold. The iPhone/Safari controls, including the independent day-8 reading and sibling-site visit, remain pending. Keep E26 open. [C0b procedure](../plan.todo.md#1-c0b--e26--fourteen-days-of-device-storage)
 
 1. One owner decision unblocks the build: whether any Coop code may be copied (O5). The addresses are named (D46). Whether real gardens first install from them is confirmed before a pilot with real data (O2).
-2. Three questions from the reframing stay open. Design settles how local records map onto the onchain ones when published (O16) and which side holds a garden's keys on a laptop (O17, in C9). E29 answers whether local models can transcribe a voice note and structure a report well enough (O18). Review raised a fourth: whether an open garden needs a way in when its signer's device cannot be reached (O19), which the owner decides with a design from F6. The owner raised a fifth on 14 November: once work is done offline and brought onchain later, the attestation's time is no longer when it was done or approved. D54 settles which time the rules use. What makes a device's time believable, and the contract change publication needs, stay open (O20).
-3. **C0b**, then **C0a**. Both are experiments on a physical phone and laptop and need no protocol code. C0b decides which phones may hold keys. C0a decides who gets passkey unlock and who gets the passphrase.
-4. **P0** alongside: the Pi tab-close proof on persistent storage, which the G0 spike left owed and nothing blocks now.
+2. Three questions from the reframing stay open. Design settles how local records map onto the onchain ones when published (O16) and which side holds a garden's keys on a computer (O17, in C9). E29 answers whether local models can transcribe a voice note and structure a report well enough (O18). Review raised a fourth: whether an open garden needs a way in when its signer's device cannot be reached (O19), which the owner decides with a design from F6. The owner raised a fifth on 14 November: once work is done offline and brought onchain later, the attestation's time is no longer when it was done or approved. D54 settles which time the rules use. What makes a device's time believable, and the contract change publication needs, stay open (O20).
+3. **C0b**, then **C0a**. Both are experiments on a physical phone and computer and need no protocol code. C0b decides which phones may hold keys. C0a decides who gets passkey unlock and who gets the passphrase.
+4. **P0 is on hold. Its slot is reserved for Wednesday, 9 December 2026, 1–3 pm Pacific on the M4 MacBook Air.** Use a separate Brave instance with its own disposable user data directory. Verify the P0 profile path, target only that instance for termination and relaunch, and leave the C0b Hub and fixed-ID extension closed. Defer P0 if isolation is uncertain. Keep P0 fixture preparation, packaging and the browser run on hold until the owner separately approves them. The persistent tab-close result is **not recorded**. [P0 procedure](../plan.todo.md#2-p0--e12--a-task-survives-closing-its-tab)
 5. Then C7, C1, C0, recovery, C11 with C8, and the function blocks F1 to F7 with C2, in the [MVP order](../plan.todo.md#mvp-order).
 6. The agent's checkpoints, S13 to S16, and the bridge, C9, belong to Grove's lane. S14 asks for access to all sites, a manifest change that needs its own review (O12).
 
@@ -150,7 +185,6 @@ Agent/model: Codex / unknown | Coverage: this plan revision
 | Investigate | 2026-11-13 09:08:37 → 09:15:00 | Existing hub, current Green Goods boundary, pinned Coop source and primary standards research. |
 | Implement plan | 2026-11-13 09:15:00 → 09:30:00 | Current contract, diagrams, research, checkpoints and historical scope boundaries; no runtime edits. |
 | Verify | unknown → 2026-11-13 09:30:00 | Hub, links, scope/state, format, diff and Mermaid syntax checks above passed; runtime gates remain unrun. |
-
 
 #### Follow-up verification record
 
