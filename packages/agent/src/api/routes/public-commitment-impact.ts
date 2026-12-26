@@ -9,6 +9,7 @@ import {
 import type { Hono } from "hono";
 import { checkRateLimit } from "../http/public";
 import { jsonNoStore, safeError, setPublicReadCors } from "../http/responses";
+import { reportUnavailable } from "../http/unavailable";
 import type { ServerDeps } from "../http/server.types";
 
 interface CacheEntry {
@@ -71,7 +72,8 @@ export function registerPublicCommitmentImpactRoutes(app: Hono, ctx: { deps: Ser
       return c.json(value, 200, {
         "Cache-Control": value.partialData ? "no-store" : "public, max-age=60, s-maxage=300",
       });
-    } catch {
+    } catch (error) {
+      reportUnavailable("commitment-impact", "snapshot", error);
       return jsonNoStore(
         c,
         safeError("provider_unavailable", "Commitment impact is unavailable right now."),

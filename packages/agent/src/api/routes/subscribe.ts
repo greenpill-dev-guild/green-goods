@@ -13,6 +13,7 @@ import {
   publicBrowserCorsResponse,
 } from "../http/public";
 import { safeError } from "../http/responses";
+import { reportUnavailable } from "../http/unavailable";
 
 const PUBLIC_SUBSCRIBE_LOCALES = new Set<PublicLocale>(["en", "es", "pt"]);
 const PUBLIC_SUBSCRIBE_SOURCES = new Set<NonNullable<PublicSubscribeRequest["source"]>>([
@@ -75,7 +76,8 @@ export function registerSubscribeRoutes(app: Hono, ctx: ApiRouteContext): void {
         consentedAt: new Date(deps.now?.() ?? Date.now()).toISOString(),
       });
       return publicBrowserCorsResponse(c, deps, { ok: true, status });
-    } catch {
+    } catch (error) {
+      reportUnavailable("subscribe", "provider", error);
       return publicBrowserCorsResponse(
         c,
         deps,

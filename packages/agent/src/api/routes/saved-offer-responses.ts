@@ -1,13 +1,23 @@
 import type { SavedOfferApiError } from "@green-goods/shared/public-contracts";
 import type { Context } from "hono";
 import { captureAgentException } from "../../services/analytics";
+import { loggableErrorName } from "../../services/loggable-error";
 import { logger } from "../../services/logger";
 import { publicBrowserCorsResponse } from "../http/public";
 import { safeError } from "../http/responses";
 import type { SavedOfferRouteContext } from "./saved-offers";
 
-export function savedOffersUnavailable(c: Context, ctx: SavedOfferRouteContext, operation: string) {
-  logger.error({ operation }, "Saved Offers operation unavailable");
+/** `error` is what the operation threw; a missing dependency has none. */
+export function savedOffersUnavailable(
+  c: Context,
+  ctx: SavedOfferRouteContext,
+  operation: string,
+  error?: unknown
+) {
+  logger.error(
+    { operation, ...(error === undefined ? {} : { errorName: loggableErrorName(error) }) },
+    "Saved Offers operation unavailable"
+  );
   captureAgentException(new Error("Saved Offers operation unavailable"), {
     source: "saved-offers",
     surface: "public-api",

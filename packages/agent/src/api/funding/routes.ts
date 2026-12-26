@@ -19,6 +19,7 @@ import {
   publicBrowserCorsResponse,
 } from "../http/public";
 import { isPublicApiError, safeError } from "../http/responses";
+import { reportUnavailable } from "../http/unavailable";
 import type { FundingRouteContext } from "./context";
 import {
   buildFundingReceiptUrl,
@@ -135,7 +136,8 @@ async function handleFundingIntentCreate(c: Context, ctx: FundingRouteContext) {
       availabilityProofReference: availability.proofReference,
       quoteExpiresAt,
     });
-  } catch {
+  } catch (error) {
+    reportUnavailable("funding-intents", "checkout_session", error);
     return publicBrowserCorsResponse(
       c,
       deps,

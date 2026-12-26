@@ -24,6 +24,7 @@ import {
 } from "../api/routes/telegram-webhook";
 import type { FundingConfirmationResult, TransactionConfirmation } from "../services/blockchain";
 import { type FundingIntentRecord, MemoryFundingIntentStore } from "../services/funding-intents";
+import { logger } from "../services/logger";
 
 const ORIGIN = "https://greengoods.app";
 const BETA_CLIENT_ORIGIN = "https://beta.greengoods.app";
@@ -345,6 +346,35 @@ describe("public subscription API", () => {
     expect((await response.json()).errorCode).toBe("provider_unavailable");
   });
 
+  it("records why the provider failed by the error's name alone", async () => {
+    const logged = vi.spyOn(logger, "error").mockImplementation(() => undefined);
+    subscribe.mockRejectedValueOnce(new TypeError("https://provider.example/?key=secret"));
+    const app = createServer(
+      {
+        isAIReady: () => true,
+        allowedOrigins: new Set([ORIGIN]),
+        subscriptionClient: { subscribe },
+      },
+      { logger: false }
+    );
+
+    const response = await app.request(PUBLIC_AGENT_ROUTES.subscribe, {
+      method: "POST",
+      headers: jsonHeaders(),
+      body: JSON.stringify({ email: "person@example.org", consent: true }),
+    });
+
+    expect(response.status).toBe(503);
+    expect((await response.json()).errorCode).toBe("provider_unavailable");
+    expect(logged.mock.calls).toEqual([
+      [
+        { route: "subscribe", stage: "provider", errorName: "TypeError" },
+        "Public route unavailable",
+      ],
+    ]);
+    logged.mockRestore();
+  });
+
   it("rejects oversized subscription payloads before validation", async () => {
     const app = createServer(
       {
@@ -421,7 +451,7 @@ describe("public funding intent API", () => {
       },
       { logger: false }
     );
-    return { app, store };
+    return { app, store, thirdwebCheckout };
   }
 
   it("answers funding-intent CORS preflight for allowed origins", async () => {
@@ -532,6 +562,26 @@ describe("public funding intent API", () => {
 
     expect(response.status).toBe(503);
     expect((await response.json()).errorCode).toBe("provider_unavailable");
+  });
+
+  it("answers unavailable and records it when the checkout session fails", async () => {
+    const logged = vi.spyOn(logger, "error").mockImplementation(() => undefined);
+    const { app, thirdwebCheckout } = createFundingApp();
+    vi.mocked(thirdwebCheckout.createSession).mockRejectedValueOnce(new Error("provider down"));
+
+    const response = await app.request(PUBLIC_AGENT_ROUTES.fundingIntents, {
+      method: "POST",
+      headers: jsonHeaders(),
+      body: JSON.stringify(createFundingRequest()),
+    });
+
+    expect(response.status).toBe(503);
+    expect((await response.json()).errorCode).toBe("provider_unavailable");
+    expect(logged).toHaveBeenCalledWith(
+      { route: "funding-intents", stage: "checkout_session", errorName: "Error" },
+      "Public route unavailable"
+    );
+    logged.mockRestore();
   });
 
   it("rejects Card Endow creation without a recovered receiver wallet", async () => {

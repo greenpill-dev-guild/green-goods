@@ -72,8 +72,8 @@ async function challenge(c: Context, ctx: SavedOfferRouteContext) {
       audience,
     });
     return publicBrowserCorsResponse(c, ctx.deps, { ok: true, ...issued, audience });
-  } catch {
-    return savedOffersUnavailable(c, ctx, "challenge_issue");
+  } catch (error) {
+    return savedOffersUnavailable(c, ctx, "challenge_issue", error);
   }
 }
 
@@ -120,8 +120,8 @@ async function createSession(c: Context, ctx: SavedOfferRouteContext) {
       audience,
       nonce: parsed.value.nonce,
     });
-  } catch {
-    return savedOffersUnavailable(c, ctx, "challenge_consume");
+  } catch (error) {
+    return savedOffersUnavailable(c, ctx, "challenge_consume", error);
   }
   if (challengeState !== "valid") {
     return publicBrowserCorsResponse(
@@ -153,8 +153,8 @@ async function createSession(c: Context, ctx: SavedOfferRouteContext) {
         ? { factory: parsed.value.factory, factoryData: parsed.value.factoryData }
         : {}),
     });
-  } catch {
-    return savedOffersUnavailable(c, ctx, "signature_verify");
+  } catch (error) {
+    return savedOffersUnavailable(c, ctx, "signature_verify", error);
   }
   if (!verified) {
     return publicBrowserCorsResponse(
@@ -170,8 +170,8 @@ async function createSession(c: Context, ctx: SavedOfferRouteContext) {
       owner: parsed.value.owner,
     });
     return publicBrowserCorsResponse(c, ctx.deps, { ok: true, ...session });
-  } catch {
-    return savedOffersUnavailable(c, ctx, "session_create");
+  } catch (error) {
+    return savedOffersUnavailable(c, ctx, "session_create", error);
   }
 }
 
