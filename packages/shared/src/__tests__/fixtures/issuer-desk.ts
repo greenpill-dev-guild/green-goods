@@ -1,10 +1,12 @@
 import type { ServiceIssuerDeskRecord } from "../../public-contracts/service-issuer-desk";
 import { SERVICE_ISSUER_DESK_POOLS } from "../../modules/commitment-pooling/service-issuer-desk-protocol";
+import type { Address } from "../../types/domain";
 
 export function issuerDeskFixture(
-  member = "0x1111111111111111111111111111111111111111"
+  member: Address = "0x1111111111111111111111111111111111111111"
 ): ServiceIssuerDeskRecord {
   const pool = SERVICE_ISSUER_DESK_POOLS[0];
+  const garden = pool.garden.toLowerCase() as Address;
   return {
     revision: 1,
     createdBy: "0x2222222222222222222222222222222222222222",
@@ -12,7 +14,7 @@ export function issuerDeskFixture(
     context: {
       routeId: pool.routeId,
       poolId: pool.poolId,
-      garden: pool.garden.toLowerCase(),
+      garden,
       chainId: 100,
       sourceChainId: pool.sourceChainId,
     },
@@ -24,7 +26,7 @@ export function issuerDeskFixture(
       member,
       memberName: "Fictional gardener",
       preparedBy: "0x2222222222222222222222222222222222222222",
-      garden: pool.garden.toLowerCase(),
+      garden,
       sourceChainId: pool.sourceChainId,
       sentAt: 1n,
       changed: [],

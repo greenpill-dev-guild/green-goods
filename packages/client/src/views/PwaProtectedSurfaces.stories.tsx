@@ -1,7 +1,6 @@
 import { CountBadge } from "@green-goods/shared/components/Badge/Badge";
 import { IconButton } from "@green-goods/shared/components/IconButton";
 import { useActiveGarden } from "@green-goods/shared/hooks/garden/useActiveGarden";
-import { SubmissionProgress } from "@green-goods/shared/components/Progress/SubmissionProgress";
 import { cn } from "@green-goods/shared/utils/styles/cn";
 import { RiFilterLine, RiLeafLine, RiSeedlingLine, RiUserLine } from "@remixicon/react";
 import type { Meta, StoryObj } from "@storybook/react";
@@ -126,18 +125,6 @@ export const GardenWorkCapture: Story = {
         </div>
         <div className="mt-5 h-2 rounded-full bg-bg-soft-200" aria-hidden="true">
           <div data-testid="pwa-work-progress" className="h-full w-1/2 rounded-full bg-primary" />
-        </div>
-        <div className="mt-6">
-          <SubmissionProgress
-            progress={{
-              stage: "uploading",
-              stageProgress: 48,
-              overallProgress: 31,
-              message: "Uploading photos…",
-              totalFiles: 4,
-              completedFiles: 2,
-            }}
-          />
         </div>
       </div>
     </PwaRouteFrame>

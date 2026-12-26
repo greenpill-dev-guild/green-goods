@@ -54,10 +54,3 @@ export function advanceLifecycle<TContext, TEvent extends EventObject>(
     handled: true,
   };
 }
-
-export function lifecycleMatches<TContext>(
-  persisted: PersistedLifecycle<TContext>,
-  state: string
-): boolean {
-  return typeof persisted.value === "string" ? persisted.value === state : state in persisted.value;
-}

@@ -22,7 +22,7 @@ import { ActRefusedByChain } from "../../modules/job-queue/queue-policy";
 import { acquireWorkJobs, WorkTransactionReverted } from "../../modules/work/work-confirmation";
 import { WalletReconnectRequiredError } from "../../utils/errors/unsent-failures";
 
-const USER = "0x1111111111111111111111111111111111111111";
+const USER = "0x1111111111111111111111111111111111111111" as const;
 
 function queuedJob(overrides: Partial<Job> = {}): Job {
   return {

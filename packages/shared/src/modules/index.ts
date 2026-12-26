@@ -81,9 +81,7 @@ export {
 export { serviceWorkerManager } from "./app/service-worker";
 export {
   type AuthMode,
-  clearAllAuth,
   clearAuthMode,
-  clearStoredRpId,
   clearStoredUsername,
   clearStoredSmartAccountAddress,
   // Signed-out sentinel (explicit sign-out durability)
@@ -92,7 +90,6 @@ export {
   getStoredSmartAccountAddress,
   getStoredUsername,
   hasSignedOutSentinel,
-  hasStoredUsername,
   // RP ID (Android passkey compatibility)
   RP_ID_STORAGE_KEY,
   SIGNED_OUT_STORAGE_KEY,
@@ -315,12 +312,8 @@ export {
   buildMakerAsk,
   checkMarketplaceApprovals,
   type MarketplaceApprovalCall,
-  getMarketplaceAddresses,
-  getMarketplaceClient,
-  isMarketplaceSupported,
   type MakerAskOrder,
   type MarketplaceApprovals,
-  resetMarketplaceClients,
   signMakerAsk,
   type ValidationResult,
   validateOrder,
@@ -372,21 +365,8 @@ export {
   PasskeySender,
   WalletSender,
 } from "./transactions";
-// WORK / PASSKEY SUBMISSION
-export type {
-  PasskeyApprovalSubmissionParams,
-  PasskeyWorkSubmissionParams,
-} from "./work/passkey-submission";
-export {
-  submitApprovalWithPasskey,
-  submitWorkWithPasskey,
-} from "./work/passkey-submission";
 // WORK / WALLET SUBMISSION
 export type { WalletSubmissionOptions } from "./work/wallet-submission";
 export { submitWorkDirectly } from "./work/wallet-submission";
 // WORK / WORK SUBMISSION
-export {
-  getSubmissionStatusText,
-  validateApprovalDraft,
-  validateWorkSubmissionContext,
-} from "./work/work-submission";
+export { validateWorkSubmissionContext } from "./work/work-submission";

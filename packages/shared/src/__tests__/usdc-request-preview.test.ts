@@ -8,8 +8,8 @@ import { rewardPayerShareId } from "../modules/commitment-pooling/reward-payer";
 import { hashRecognitionSnapshot } from "../modules/commitment-pooling/settlement";
 import { getNetworkContracts } from "../utils/blockchain/contracts";
 
-const first = "0x1111111111111111111111111111111111111111";
-const second = "0x2222222222222222222222222222222222222222";
+const first = "0x1111111111111111111111111111111111111111" as const;
+const second = "0x2222222222222222222222222222222222222222" as const;
 const request = {
   chainId: 42161,
   commitmentId: 19n,

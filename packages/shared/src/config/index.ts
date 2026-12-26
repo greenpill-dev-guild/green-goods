@@ -5,7 +5,6 @@ export {
   APP_DESCRIPTION,
   APP_NAME,
   APP_URL,
-  ONBOARDED_STORAGE_KEY,
 } from "./app";
 
 export { getWagmiConfig } from "./wallet-config";
@@ -60,7 +59,6 @@ export {
   createPasskey,
   createPasskeyServerClient,
   getPasskeyRpId,
-  isPasskeyAvailable,
   isPasskeyServerEnabled,
   normalizePasskeyAccountIdentifier,
   PASSKEY_RP_ID,

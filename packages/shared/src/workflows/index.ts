@@ -2,24 +2,19 @@
 
 // Auth Actor (Singleton)
 export type { AuthActor, AuthSnapshot } from "./authActor";
-export { authActor, authSelectors, getAuthActor } from "./authActor";
+export { authActor, getAuthActor } from "./authActor";
 // Auth Workflow (XState Machine)
 export type {
   AuthContext,
   AuthEvent,
-  AuthMachine,
-  AuthState,
   PasskeySessionResult,
   RestoreSessionResult,
 } from "./authMachine";
 export { authMachine } from "./authMachine";
 // Auth Services
 export {
-  authenticatePasskeyService,
   authServices,
   createAuthServices,
-  registerPasskeyService,
-  restoreSessionService,
 } from "./authServices";
 export {
   type AuthTelemetryAdapter,

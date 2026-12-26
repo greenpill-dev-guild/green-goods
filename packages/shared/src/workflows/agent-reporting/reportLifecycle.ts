@@ -169,5 +169,3 @@ export const agentReportLifecycle = setup({
     expired: { type: "final" },
   },
 });
-
-export type AgentReportLifecycle = typeof agentReportLifecycle;

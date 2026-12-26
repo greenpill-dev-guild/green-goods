@@ -81,39 +81,9 @@ export interface WorkFormValue {
   validationErrors: string[];
 }
 
-export interface WorkDataProps {
-  gardens: Garden[];
-  hasJoinedGardens: boolean;
-  joinableCommunityGarden: Garden | null;
-  actions: Action[];
-  isLoading?: boolean;
-  workMutation: ReturnType<typeof useWorkMutation>;
-  form: {
-    state: FormState<WorkFormData>;
-    actionUID: number | null;
-    images: File[];
-    setImages: Dispatch<SetStateAction<File[]>>;
-    setActionUID: (value: number | null) => void;
-    register: UseFormRegister<WorkFormData>;
-    setValue: UseFormSetValue<WorkFormData>;
-    control: Control<WorkFormData>;
-    uploadWork: (options?: UploadWorkOptions) => Promise<void>;
-    gardenAddress: Address | null;
-    setGardenAddress: (value: Address | null) => void;
-    feedback: string;
-    timeSpentMinutes: number | undefined;
-    values: Record<string, unknown>;
-    reset: UseFormReset<WorkFormData>;
-    validationErrors: string[];
-  };
-  activeTab: WorkTab;
-  setActiveTab: (value: WorkTab) => void;
-}
-
 export function useWorkSubmissionFlow(): {
   selectionValue: WorkSelectionValue;
   formValue: WorkFormValue;
-  legacyValue: WorkDataProps;
 } {
   const intl = useIntl();
   const { authMode, primaryAddress } = useUser();
@@ -319,62 +289,5 @@ export function useWorkSubmissionFlow(): {
       validationErrors,
     ]
   );
-  const legacyValue = useMemo<WorkDataProps>(
-    () => ({
-      gardens: userGardens,
-      hasJoinedGardens,
-      joinableCommunityGarden,
-      actions: actionsData,
-      isLoading,
-      workMutation,
-      form: {
-        state: workForm.formState,
-        control: workForm.control,
-        register: workForm.register,
-        setValue: workForm.setValue,
-        actionUID,
-        images,
-        setImages,
-        setActionUID,
-        uploadWork,
-        gardenAddress,
-        setGardenAddress,
-        feedback: workForm.feedback as string,
-        timeSpentMinutes: workForm.timeSpentMinutes,
-        values: workForm.values,
-        reset: workForm.reset,
-        validationErrors,
-      },
-      activeTab,
-      setActiveTab,
-    }),
-    [
-      userGardens,
-      hasJoinedGardens,
-      joinableCommunityGarden,
-      actionsData,
-      isLoading,
-      workMutation,
-      workForm.formState,
-      workForm.control,
-      workForm.register,
-      workForm.setValue,
-      actionUID,
-      images,
-      setImages,
-      setActionUID,
-      uploadWork,
-      gardenAddress,
-      setGardenAddress,
-      workForm.feedback,
-      workForm.timeSpentMinutes,
-      workForm.values,
-      workForm.reset,
-      validationErrors,
-      activeTab,
-      setActiveTab,
-    ]
-  );
-
-  return { selectionValue, formValue, legacyValue };
+  return { selectionValue, formValue };
 }

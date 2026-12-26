@@ -119,8 +119,3 @@ export function setStoredProfileAddress(
   };
   storage.setItem(PROFILE_ACCOUNTS_STORAGE_KEY, JSON.stringify(records));
 }
-
-export function clearStoredAccountProfiles(storage: SessionStorage = localStorage): void {
-  storage.removeItem(ACCOUNT_PROFILE_STORAGE_KEY);
-  storage.removeItem(PROFILE_ACCOUNTS_STORAGE_KEY);
-}
