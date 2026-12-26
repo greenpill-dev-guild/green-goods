@@ -21,6 +21,10 @@ interface FixtureOptions {
   withoutReportingPages?: boolean;
   /** Modules in a chunk the session gate imports, which every installed start loads. */
   sessionGateImports?: string[];
+  /** Modules in a chunk the sign-in screen imports, which signed-out starts load. */
+  loginImports?: string[];
+  /** Modules in a chunk the signed-in app shell imports, which signed-out starts never load. */
+  appShellImports?: string[];
   /** Leave one installed startup module out of the build, as a moved or renamed file would. */
   withoutStartupModule?: string;
   route?: { source: string; contents: string };
@@ -51,6 +55,8 @@ const STARTUP_MODULE_CHUNKS = {
   "src/views/Login/index.tsx": "assets/chunk-Lg3wNf6P.js",
 };
 const SESSION_GATE_IMPORT = "assets/chunk-Sg9xDt2V.js";
+const LOGIN_IMPORT = "assets/chunk-Ln4kYt8R.js";
+const APP_SHELL_IMPORT = "assets/chunk-As2pQm7K.js";
 
 const fixtureDirectories: string[] = [];
 const checkerPath = resolve(process.cwd(), "scripts/check-pwa-precache-budget.mjs");
@@ -147,19 +153,27 @@ function createFixture(options: FixtureOptions = {}) {
     }
   }
 
+  const startupImports: Record<string, { file: string; modules?: string[] }> = {
+    "src/routes/SessionGate.tsx": {
+      file: SESSION_GATE_IMPORT,
+      modules: options.sessionGateImports,
+    },
+    "src/views/Login/index.tsx": { file: LOGIN_IMPORT, modules: options.loginImports },
+    "src/routes/AppShell.tsx": { file: APP_SHELL_IMPORT, modules: options.appShellImports },
+  };
   for (const [source, file] of Object.entries(STARTUP_MODULE_CHUNKS)) {
     if (source === options.withoutStartupModule) continue;
-    const gateImports = source === "src/routes/SessionGate.tsx" && options.sessionGateImports;
+    const imported = startupImports[source];
     manifest[source] = { file, isDynamicEntry: true, src: source };
     chunks[file] = {
-      imports: gateImports ? [SESSION_GATE_IMPORT] : [],
+      imports: imported && imported.modules ? [imported.file] : [],
       dynamicImports: [],
       modules: [`packages/client/${source}`],
     };
     writeFileSync(resolve(directory, file), "export const startup = true");
-    if (gateImports) {
-      chunks[SESSION_GATE_IMPORT] = { imports: [], dynamicImports: [], modules: gateImports };
-      writeFileSync(resolve(directory, SESSION_GATE_IMPORT), "export const gate = true");
+    if (imported && imported.modules) {
+      chunks[imported.file] = { imports: [], dynamicImports: [], modules: imported.modules };
+      writeFileSync(resolve(directory, imported.file), "export const startupImport = true");
     }
   }
 
@@ -407,6 +421,27 @@ describe("PWA build budgets", () => {
     expect(output).toContain("voucher code in the installed startup bundle");
     expect(output).toContain("service-access-chain.ts");
     expect(output).not.toContain("display-groups.ts");
+  });
+
+  const appBarAndLoginModules = [
+    "packages/client/src/components/Layout/AppBar.tsx",
+    "packages/shared/src/providers/JobQueue.tsx",
+    "packages/client/src/components/Layout/Splash.tsx",
+  ];
+  it.each([
+    ["sign-in", { loginImports: appBarAndLoginModules }],
+    ["the session gate", { sessionGateImports: appBarAndLoginModules }],
+  ])("fails a build whose signed-out startup reaches the app bar through %s", (_, options) => {
+    const output = runFailure(createFixture(options), {});
+    expect(output).toContain("app bar code in the signed-out startup bundle");
+    expect(output).toContain("packages/client/src/components/Layout/AppBar.tsx");
+    expect(output).toContain("packages/shared/src/providers/JobQueue.tsx");
+    expect(output).not.toContain("Splash.tsx");
+  });
+
+  it("allows app bar modules under the signed-in shell", () => {
+    const fixture = createFixture({ appShellImports: appBarAndLoginModules });
+    expect(runFailure(fixture, {})).toBe("");
   });
 
   it("fails a build whose installed startup path has a module missing", () => {
