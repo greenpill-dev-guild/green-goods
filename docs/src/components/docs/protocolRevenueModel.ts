@@ -193,7 +193,7 @@ export const REVENUE_PRESETS: Record<RevenuePresetId, RevenuePresetDefinition> =
       revnetRevenue: 0,
       protocolPrincipal: 25000,
       principalApy: 5,
-      // Expenses sum to 100000 (matches old targetAnnualOpex)
+      // Expenses sum to 100000
       teamCompensation: 60000,
       infrastructure: 5000,
       gasSponsorship: 3000,
