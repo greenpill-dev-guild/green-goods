@@ -77,11 +77,11 @@ The folder inventory is checked against the source tree; avoid hand-maintained f
 | `auth/` | Auth context, primary address, and user profile |
 | `blockchain/` | Chain config, base lists, ENS, deployment registry, and transaction sender |
 | `client-ui/` | Client view controllers that compose shared readers, selectors, and mutations |
-| `commitment-pooling/` | Pooling, credit, settlement, and contributor hooks |
+| `commitment-pooling/` | Pooling, settlement, voucher, and contributor hooks |
 | `conviction/` | Conviction strategies, pools, signals, and member power |
 | `cookie-jar/` | Cookie jar reads and admin/user mutations |
 | `ens/` | ENS claim, registration status, and slug form |
-| `garden/` | Garden CRUD, permissions, tabs, domains, invites, and joining |
+| `garden/` | Garden CRUD, permissions, tabs, domains, and joining |
 | `gardener/` | Gardener profile and role resolution |
 | `greenwill/` | GreenWill reads and mutations |
 | `hypercerts/` | Minting, listings, attestations, allowlists, and contracts |
