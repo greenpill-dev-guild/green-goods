@@ -62,10 +62,6 @@ export function getPimlicoBundlerUrl(chainId: number): string {
   return `${endpoint}?apikey=${getPimlicoApiKey()}`;
 }
 
-export function getPimlicoPaymasterUrl(chainId: number): string {
-  return getPimlicoBundlerUrl(chainId);
-}
-
 /**
  * Get chain for Pimlico clients
  * Uses SUPPORTED_CHAINS from chains.ts for core chains,

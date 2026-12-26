@@ -2,7 +2,6 @@ import { useMemo, type ReactNode } from "react";
 import { useIntl } from "react-intl";
 import {
   getRightSheetRegistryEntry,
-  isRightSheetContentId,
   NOTIFICATIONS_SHEET_CONTENT_ID,
   PROFILE_SHEET_CONTENT_ID,
   SETTINGS_SHEET_CONTENT_ID,
@@ -57,10 +56,4 @@ export function useAdminRightSheetDescriptor({
 
 export function toAccountSheetContentId(tab: AccountSheetTab): AdminRightSheetContentId {
   return tab === "settings" ? SETTINGS_SHEET_CONTENT_ID : PROFILE_SHEET_CONTENT_ID;
-}
-
-export function isAdminRightSheetContentId(
-  contentId: string | null
-): contentId is AdminRightSheetContentId {
-  return isRightSheetContentId(contentId);
 }

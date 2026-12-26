@@ -1,12 +1,12 @@
 import { Button } from "@green-goods/shared/components/Button";
 import { NotificationPanel } from "@green-goods/shared/components/Canvas/NotificationPanel";
 import {
-  isAdminRightSheetContentId,
   toAccountSheetContentId,
   useAdminRightSheetDescriptor,
 } from "@green-goods/shared/hooks/admin-ui/layout/useAdminRightSheetDescriptor";
 import {
   type AdminRightSheetContentId,
+  isRightSheetContentId,
   NOTIFICATIONS_SHEET_CONTENT_ID,
   PROFILE_SHEET_CONTENT_ID,
   SETTINGS_SHEET_CONTENT_ID,
@@ -84,7 +84,7 @@ function RightSheetRegistryHarness({ initialContentId }: RightSheetRegistryHarne
   });
 
   const openRegisteredContent = (nextContentId: string) => {
-    if (isAdminRightSheetContentId(nextContentId)) {
+    if (isRightSheetContentId(nextContentId)) {
       setContentId(nextContentId);
     }
   };
