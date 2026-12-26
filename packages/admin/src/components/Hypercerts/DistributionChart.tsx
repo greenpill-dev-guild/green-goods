@@ -71,7 +71,6 @@ export function DistributionChart({
   const chartData = useMemo(() => {
     if (!allowlist.length || totalUnits === 0n) return [];
 
-    // Calculate percentages for each entry
     const entries: ChartDataItem[] = allowlist.map((entry) => {
       const percentage = Number((entry.units * 10000n) / totalUnits) / 100;
       return {
@@ -83,7 +82,6 @@ export function DistributionChart({
       };
     });
 
-    // Separate large and small segments
     const largeSegments = entries.filter((e) => e.percentage >= OTHERS_THRESHOLD);
     const smallSegments = entries.filter((e) => e.percentage < OTHERS_THRESHOLD);
 

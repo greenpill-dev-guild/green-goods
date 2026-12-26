@@ -110,7 +110,7 @@ export function CommandPalette({ open: externalOpen, onOpenChange }: CommandPale
       >
         {/* The row keeps 8px above and below the input, so its 2px focus ring
             sits inside the panel's clipped, rounded top edge instead of being cut
-            along it (qa-session 2026-10-30 OBS-17). */}
+            along it. */}
         <div
           data-component="CommandPaletteSearch"
           className="flex items-center gap-3 border-b border-stroke-soft px-4 py-2"

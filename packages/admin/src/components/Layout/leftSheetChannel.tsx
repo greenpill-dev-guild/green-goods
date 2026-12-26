@@ -12,16 +12,13 @@ import type { AdminDialogProps } from "@/components/AdminDialog";
 
 // Left-inspector channel (admin-local)
 //
-// The admin left/bottom canvas sheets are retired; the workspace "inspector"
-// flows (work detail, hypercert, action create/edit, vault, etc.) now render
-// through the shared AdminDialog. Views still declare *what* to show and *how*
+// The workspace "inspector" flows (work detail, hypercert, action create/edit,
+// vault, etc.) render through the shared AdminDialog. Views declare *what* to show and *how*
 // to close from wherever they mount — this thin context carries that config up
 // to CanvasLayout, which renders the single AdminDialog.
 //
-// This used to live in `@green-goods/shared` as `LeftSheetContext`, but it is
-// admin-only (zero client consumers) and its config is now shaped as
-// AdminDialog props, so it belongs next to the admin dialog it drives. The
-// hook names are kept identical so descriptors don't have to change shape.
+// It is admin-only and its config is shaped as AdminDialog props, so it lives
+// next to the admin dialog it drives.
 
 /** Dialog size/tone the descriptors emit — a subset of AdminDialog's props. */
 type LeftSheetDialogSize = NonNullable<AdminDialogProps["size"]>;

@@ -87,7 +87,6 @@ export default function GardenSignalPoolView({
   const pool = pools.find((p) => p.poolType === targetPoolType);
   const poolAddress = pool?.poolAddress;
 
-  // Load registered items from the signal pool
   const {
     hypercertIds: registeredIds,
     isLoading: itemsLoading,
@@ -100,7 +99,6 @@ export default function GardenSignalPoolView({
   const registerMutation = useRegisterHypercert();
   const deregisterMutation = useDeregisterHypercert();
 
-  // Load conviction weights for display
   const {
     weights,
     isLoading: weightsLoading,
@@ -201,7 +199,6 @@ export default function GardenSignalPoolView({
 
   const canManage = permissions.canManageGarden(garden);
 
-  // Build a weight lookup map
   const weightMap = new Map<string, bigint>();
   let totalWeight = 0n;
   for (const w of weights) {
