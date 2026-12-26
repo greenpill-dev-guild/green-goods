@@ -170,7 +170,6 @@ export const GardenWork: React.FC = () => {
           aria-hidden="true"
         />
 
-        {/* Footer Container */}
         <div className="fixed left-0 right-0 bottom-0 z-modal">
           {/* Feedback Drawer - Slides up from behind the footer bar */}
           <div // eslint-disable-line jsx-a11y/no-noninteractive-element-interactions -- dialog surface; handler stops propagation and closes on Escape
@@ -250,7 +249,6 @@ export const GardenWork: React.FC = () => {
               </div>
             </div>
 
-            {/* Visual separator */}
             <div className="h-px w-full bg-stroke-soft-200" />
           </div>
 
@@ -264,7 +262,6 @@ export const GardenWork: React.FC = () => {
             )}
           >
             <div className="max-w-screen-sm mx-auto">
-              {/* Action expiry notice */}
               {isActionExpired && (
                 <p className="text-xs text-warning-dark mb-2 text-center">
                   {intl.formatMessage({

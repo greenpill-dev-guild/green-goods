@@ -117,7 +117,6 @@ export const WorkReview: React.FC<WorkReviewProps> = ({
           },
         ]
       : []),
-    // Dynamic action-specific fields
     ...dynamicDetails,
     // Feedback last (if provided)
     ...(feedback && feedback.trim().length > 0
@@ -278,7 +277,6 @@ export const WorkReview: React.FC<WorkReviewProps> = ({
         </div>
       )}
 
-      {/* Audio notes preview */}
       {audioNotes.length > 0 && (
         <div className="padded flex flex-col gap-2">
           <p className="text-xs tracking-tight mb-1 uppercase text-text-sub">

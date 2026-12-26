@@ -379,7 +379,6 @@ export function ConvictionSheet({
 
         {poolAddress && (
           <>
-            {/* Voter status */}
             <section>
               <SheetHeading>{formatMessage({ id: "app.signal.governance" })}</SheetHeading>
               {isLoading ? (
@@ -432,7 +431,6 @@ export function ConvictionSheet({
               )}
             </section>
 
-            {/* Conviction weights */}
             <section>
               <SheetHeading>{formatMessage({ id: "app.signal.conviction" })}</SheetHeading>
               {isLoading && <SectionSkeleton rows={3} />}
@@ -463,7 +461,6 @@ export function ConvictionSheet({
               )}
             </section>
 
-            {/* Yield allocation visibility */}
             <section>
               <SheetHeading>{formatMessage({ id: "app.yield.title" })}</SheetHeading>
               <div className="mt-2 rounded-lg border border-stroke-soft-200 bg-bg-white-0 p-3">

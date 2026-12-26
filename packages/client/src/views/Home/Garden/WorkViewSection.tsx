@@ -97,7 +97,6 @@ function buildMetadataDetails(
       icon: React.ComponentType<{ className?: string }>;
     }> = [];
 
-    // Time spent
     if (metadata.timeSpentMinutes) {
       const formatted = formatTimeSpent(metadata.timeSpentMinutes);
       if (formatted) {
@@ -112,7 +111,6 @@ function buildMetadataDetails(
       }
     }
 
-    // Dynamic details
     if (metadata.details) {
       for (const [key, value] of Object.entries(metadata.details)) {
         // A job queued by an older build may still carry its raw location, which never shows.
@@ -135,7 +133,6 @@ function buildMetadataDetails(
       }
     }
 
-    // Tags
     if (metadata.tags && metadata.tags.length > 0) {
       items.push({
         label: intl.formatMessage({

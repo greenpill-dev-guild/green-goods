@@ -565,7 +565,6 @@ export const WorkMedia: React.FC<WorkMediaProps> = ({
       </div>
       <MediaPickerNotice surface="work" />
 
-      {/* Compression progress */}
       {isProcessingMedia && (
         <div
           className={cn(
@@ -643,7 +642,6 @@ export const WorkMedia: React.FC<WorkMediaProps> = ({
         </div>
       )}
 
-      {/* Video duration error */}
       {videoError && (
         <div
           className={cn(

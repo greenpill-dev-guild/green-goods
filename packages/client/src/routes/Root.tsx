@@ -30,7 +30,6 @@ export default function Root() {
   const location = useLocation();
   const toastVariant = getClientToastViewportVariant(location.pathname);
 
-  // Track SPA pageviews
   usePageView({
     app: "client",
     trackInitial: true,

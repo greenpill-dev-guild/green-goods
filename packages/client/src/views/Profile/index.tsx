@@ -106,7 +106,6 @@ const Profile: React.FC = () => {
 
   return (
     <section className="flex h-full flex-col">
-      {/* Fixed Header */}
       <div ref={measureHeader} className="fixed left-0 top-0 z-10 w-full bg-bg-canvas">
         {/* Before a garden is entered no app bar shows, so Profile leads back to Home (DL-155). */}
         {gardenId === null ? (
