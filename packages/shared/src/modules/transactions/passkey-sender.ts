@@ -183,8 +183,8 @@ export class PasskeySender implements TransactionSender {
       operationHash = signed.hash;
       unanswered = unansweredSend(signed, error);
     }
-    const accepted = async () =>
-      options.onBroadcastReference?.({ kind: "user-operation", hash: operationHash, chainId });
+    const reference = { kind: "user-operation", hash: operationHash, chainId } as const;
+    const accepted = async () => options.onBroadcastReference?.(reference);
     if (!unanswered) await accepted();
     // The operation went out. A lost receipt leaves it pending with no transaction hash yet.
     // Keep the timeout type for callers that distinguish the receipt wait limit.
@@ -199,8 +199,9 @@ export class PasskeySender implements TransactionSender {
       });
     if (!isReceiptOf(receipt, operationHash, client.account!.address))
       throw unanswered ?? new Error("UserOperation receipt does not match the submitted operation");
-    // The receipt proves the bundler took it, landed or reverted.
-    if (unanswered) await accepted();
+    // The receipt proves the bundler took it, so a record that fails here never reads as unsent.
+    if (unanswered)
+      await accepted().catch((cause) => Promise.reject(unansweredSend(reference, cause)));
     if (!operationSucceeded(receipt, client.account!.address))
       throw new TransactionRevertedError(operationHash, "UserOperation execution reverted");
     const hash = receipt.receipt.transactionHash;

@@ -175,14 +175,17 @@ function bundler(answers: Record<string, Answer> = {}) {
   }) as SmartAccountClient;
   const reported: string[] = [];
   let signed: BroadcastReference | undefined;
-  const send = async () => {
+  const send = async (recordAccepted = () => {}) => {
     const ending = new PasskeySender(client, { assertWriteSafety: async () => {} })
       .sendContractCall(call, {
         onBeforeBroadcast: async (reference) => {
           reported.push("intent");
           signed = reference;
         },
-        onBroadcastReference: async () => void reported.push("accepted"),
+        onBroadcastReference: async () => {
+          recordAccepted();
+          reported.push("accepted");
+        },
         onBroadcast: async () => void reported.push("landed"),
       })
       .then(
@@ -257,6 +260,19 @@ describe("a send the bundler never answered", () => {
     expect(await network.send()).toMatchObject({ result: { hash: transaction, sponsored: true } });
     expect(network.times("eth_sendUserOperation")).toBe(1);
     expect(network.reported).toEqual(["intent", "accepted", "landed"]);
+  });
+
+  it("stays unconfirmed, never failed, when a landed send cannot be recorded", async () => {
+    const network = bundler({ eth_sendUserOperation: silence });
+    network.receiptFor(true);
+    const full = new Error("Storage quota");
+
+    const { error } = await network.send(() => {
+      throw full;
+    });
+
+    expect(mayStillLand(error)).toBe(true);
+    expect(error).toMatchObject({ cause: full, submission: { hash: network.signed()!.hash } });
   });
 
   it("ends as reverted when its receipt shows that", async () => {
