@@ -258,10 +258,12 @@ export function usePoolPayouts(input: {
           if (mayStillLand(error)) {
             // This call may still draw from the payer. Leave the rest waiting until the
             // steward checks the original submission instead of starting another bulk run.
+            // The card links this hash as a transaction, which a UserOperation's hash is not.
             const hash =
               error instanceof ReceiptWaitLimitError
                 ? error.hash
-                : error instanceof TransactionConfirmationPendingError
+                : error instanceof TransactionConfirmationPendingError &&
+                    error.submission?.broadcastReference?.kind !== "user-operation"
                   ? error.submission?.hash
                   : undefined;
             mark({ status: "still-confirming", hash });
