@@ -244,7 +244,6 @@ export async function uploadFileWithPinata(
 }
 
 function buildGatewayUrl(value: string, gatewayBaseUrl: string): string {
-  // Inline parse to avoid circular dependency with resolve.ts
   const parsed = parseIpfsPathForGateway(value);
   if (!parsed) return value;
   return `${trimTrailingSlashes(gatewayBaseUrl)}/ipfs/${parsed}`;

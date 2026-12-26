@@ -1,11 +1,8 @@
 /**
  * Action Form Schema & Types
  *
- * Zod schema for creating actions, extracted from admin's CreateAction view
- * for reuse across CreateAction, EditAction, and tests.
- *
- * The actual React Hook Form integration (useActionForm hook) is planned
- * for a future iteration; this module provides the shared validation layer.
+ * Zod schema for creating actions, shared by CreateAction, EditAction, and
+ * tests. It is the validation layer only: there is no `useActionForm` hook.
  */
 
 import { z } from "zod";

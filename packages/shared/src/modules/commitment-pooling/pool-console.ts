@@ -7,8 +7,8 @@
  * from the read models, so the view's cards render from it instead of each
  * re-asking the record.
  *
- * The status names say what is true for members, never the on-chain word
- * (`hifi/screens/admin.ts` W7 pool chip): the view maps them to copy.
+ * The status names say what is true for members, never the on-chain
+ * word: the view maps them to copy.
  *
  * @module modules/commitment-pooling/pool-console
  */

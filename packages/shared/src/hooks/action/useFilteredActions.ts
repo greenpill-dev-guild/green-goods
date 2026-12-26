@@ -42,7 +42,6 @@ export function useFilteredActions(
     working = working.filter((action) => action.domain === domain);
   }
 
-  // Filter by search text
   if (search) {
     const term = search.toLowerCase();
     working = working.filter(

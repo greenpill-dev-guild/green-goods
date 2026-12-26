@@ -84,7 +84,6 @@ class ImageCompressor {
     const originalSize = file.size;
 
     try {
-      // Get intelligent compression settings
       const options = this.getIntelligentSettings(file, customOptions);
 
       track("image_compression_started", {
@@ -192,7 +191,6 @@ class ImageCompressor {
     const profile = this.getCompressionProfile(fileSizeMB);
     const settings = COMPRESSION_PROFILES[profile];
 
-    // Merge with defaults and custom options
     return {
       ...this.defaultOptions,
       ...settings,

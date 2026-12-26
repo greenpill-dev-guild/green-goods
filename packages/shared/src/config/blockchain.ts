@@ -165,11 +165,9 @@ function resolveChainId(chainId?: number | string): number {
   return parsed;
 }
 
-// Helper function to get network config by chain ID
 function getNetworkConfigFromNetworksJson(chainId: number): NetworkJsonConfig {
   const networks = networksConfig.networks;
 
-  // Find network by chain ID
   for (const config of Object.values(networks)) {
     if ((config as NetworkJsonConfig).chainId === chainId) {
       return config as NetworkJsonConfig;
@@ -192,7 +190,6 @@ export function getEasGraphqlUrl(chainId?: number | string): string {
   return EAS_GRAPHQL_URLS[chain] ?? DEFAULT_EAS_GRAPHQL_URL;
 }
 
-// Function to get EAS config for a specific chain
 export function getEASConfig(chainId?: number | string): EASConfig {
   const chain = resolveChainId(chainId);
   const deployment = getDeploymentConfig(chain);
@@ -232,7 +229,6 @@ export function getEASConfig(chainId?: number | string): EASConfig {
   };
 }
 
-// Function to build RPC URL with Alchemy key
 function buildRpcUrl(rpcUrlTemplate: string, alchemyKey: string): string {
   // Handle different RPC URL patterns
   if (rpcUrlTemplate.includes("${ARBITRUM_RPC_URL}")) {
@@ -252,7 +248,6 @@ function buildRpcUrl(rpcUrlTemplate: string, alchemyKey: string): string {
   return rpcUrlTemplate;
 }
 
-// Function to get network config for a specific chain
 export function getNetworkConfig(chainId?: number | string, alchemyKey = "demo"): NetworkConfig {
   const chain = resolveChainId(chainId);
   const networkConfig = getNetworkConfigFromNetworksJson(chain);
@@ -331,7 +326,6 @@ export function isGreenWillDeployed(chainId?: number | string): boolean {
   return Boolean(address) && address !== "0x0000000000000000000000000000000000000000";
 }
 
-// Get default chain configuration
 export function getDefaultChain() {
   const chainId = DEFAULT_CHAIN_ID;
   return getNetworkConfig(chainId);

@@ -65,7 +65,6 @@ export function useTimeout(): UseTimeoutReturn {
 
   const set = useCallback(
     (callback: () => void, delay: number) => {
-      // Clear any existing timeout
       clear();
 
       timeoutRef.current = setTimeout(() => {

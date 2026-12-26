@@ -56,10 +56,8 @@ export function useEnsQuery<T>(
 ): UseQueryResult<T | null> {
   const { enabled, staleTime = DEFAULT_ENS_STALE_TIME, validator, ...resolverOptions } = options;
 
-  // Normalize input (lowercase, trim)
   const normalized = input?.toLowerCase().trim() || null;
 
-  // Determine if query should be enabled
   const isInputValid = normalized ? (validator ? validator(normalized) : true) : false;
   const isEnabled = enabled ?? isInputValid;
 

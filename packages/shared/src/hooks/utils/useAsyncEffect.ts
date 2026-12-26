@@ -104,7 +104,6 @@ export function useAsyncEffect(
         return;
       }
 
-      // Call error handler if provided
       if (callbacks?.onError) {
         callbacks.onError(error);
       } else {

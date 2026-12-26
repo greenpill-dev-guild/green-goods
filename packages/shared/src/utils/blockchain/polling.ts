@@ -123,7 +123,6 @@ export async function pollQueriesAfterTransaction(config: PollConfig): Promise<v
       await new Promise((resolve) => setTimeout(resolve, delay));
     }
 
-    // Invalidate and refetch all queries
     await Promise.all(
       queryKeys.map((key) =>
         queryClient.invalidateQueries({
@@ -150,7 +149,6 @@ export async function pollQueriesAfterTransaction(config: PollConfig): Promise<v
     // Fire callback if provided
     onAttempt?.(attempt + 1, delay);
 
-    // Early exit if data changed
     if (dataChanged) {
       debugLog("[Polling] Early exit: new data detected", {
         totalAttempts: attempt + 1,

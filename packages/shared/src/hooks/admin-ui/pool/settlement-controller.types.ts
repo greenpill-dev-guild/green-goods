@@ -1,7 +1,7 @@
 /**
  * The settlement controllers' contracts: one commitment's G$ payout and the module-wide switches.
- * Split from `controller.types` so each file stays within the source-structure ceiling; that file
- * re-exports everything here, so callers keep importing from it.
+ * Kept apart from `controller.types` so each file stays within the source-structure ceiling; that
+ * file re-exports everything here, so callers keep importing from it.
  *
  * @module hooks/admin-ui/pool/settlement-controller.types
  */

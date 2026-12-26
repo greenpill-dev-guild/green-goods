@@ -110,7 +110,6 @@ export function createMutationErrorHandler(config: MutationErrorHandlerConfig) {
   return (error: unknown, context: MutationErrorContext = {}): MutationErrorResult => {
     const { authMode, gardenAddress, metadata = {}, showToast = true } = context;
 
-    // Parse contract error for user-friendly message
     const { title, message, parsed } = parseAndFormatError(error);
     // Neither is a failure (PRD-1551): a send still confirming went out and may still land, and
     // a send the person stopped waiting for may still be in the wallet. Neither is recorded as a
@@ -119,7 +118,6 @@ export function createMutationErrorHandler(config: MutationErrorHandlerConfig) {
       parsed.name === "SendStillConfirming" || parsed.name === "SafeProposalPending";
     const stoppedWaiting = error instanceof Error && error.name === "WalletAnswerAbandonedError";
 
-    // Track error with analytics if provided
     if (trackError) {
       trackError(parsed.message || (error instanceof Error ? error.message : "Unknown error"), {
         gardenAddress,

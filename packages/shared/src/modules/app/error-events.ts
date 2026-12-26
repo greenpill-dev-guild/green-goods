@@ -85,7 +85,6 @@ export function initGlobalErrorHandlers(): () => void {
     });
   };
 
-  // Handle unhandled promise rejections
   const handleUnhandledRejection = (event: PromiseRejectionEvent) => {
     const error = event.reason instanceof Error ? event.reason : new Error(String(event.reason));
 

@@ -39,7 +39,6 @@ export const useGardenTabs = () => {
     [GardenTab.Gardeners]: gardenersRef,
   }).current;
 
-  // Save scroll position on scroll event for the active tab
   const handleScroll = useCallback(
     (tab: GardenTab) => (event: React.UIEvent<HTMLUListElement, UIEvent>) => {
       setScrollPositions((prev) => ({
@@ -50,7 +49,6 @@ export const useGardenTabs = () => {
     []
   );
 
-  // Restore scroll position when switching tabs
   const restoreScrollPosition = useCallback(() => {
     const currentRef = tabRefs[activeTab].current;
     if (currentRef) {

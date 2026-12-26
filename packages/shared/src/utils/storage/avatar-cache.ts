@@ -63,7 +63,6 @@ export function getCachedAvatar(address: string): string | null {
 
   if (!entry) return null;
 
-  // Check if cache is expired
   const now = Date.now();
   if (now - entry.cachedAt > CACHE_DURATION) {
     cache.entries = cache.entries.filter((e) => e.address !== normalized);

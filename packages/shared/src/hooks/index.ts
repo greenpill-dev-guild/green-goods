@@ -138,7 +138,7 @@ export type {
 export { useSendableTokens } from "./blockchain/useSendableTokens";
 export type { SendTokenParams } from "./blockchain/useSendToken";
 export { useSendToken } from "./blockchain/useSendToken";
-// Suspense-enabled hooks (for use with SuspenseBoundary)
+// Suspense-enabled hooks: render them inside a React `Suspense` boundary
 export {
   useSuspenseActions,
   useSuspenseGardeners,

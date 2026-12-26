@@ -23,13 +23,13 @@ import type {
 } from "../../types/conviction";
 
 const PERCENT_BASIS = 10_000n;
-// Cleanup B3 (deferred): Arbitrum block time is ~0.25s, so 7_200 blocks/day is
+// Not correct yet: Arbitrum block time is ~0.25s, so 7_200 blocks/day is
 // off by ~48× on the deployment chain. Switch to a chain-aware constant when
 // the active chain id is plumbed through the conviction adapter. The
 // "EVM standard" 12s value is preserved here so the existing accrual numbers
 // don't shift unexpectedly until the swap is intentional.
 const BLOCKS_PER_DAY = 7_200n;
-// Cleanup B3 (deferred): the live HypercertSignalPool ABI exposes neither
+// Not correct yet: the live HypercertSignalPool ABI exposes neither
 // `threshold()` nor `minThresholdPoints()`. The vendor CVStrategy contract
 // computes threshold from minThresholdPoints + maxRatio + decay; either
 // extend HYPERCERT_SIGNAL_POOL_ABI to surface those reads or port the formula
@@ -42,7 +42,7 @@ const DEFAULT_THRESHOLD_PERCENT = 75;
  * The threshold represents the conviction level at which the proposal passes.
  *
  * Approximation: fixed DEFAULT_THRESHOLD_PERCENT until the vendor CVStrategy
- * formula or new ABI getters land (see B3 note on the constant). Function
+ * formula or new ABI getters land (see the note on the constant). Function
  * signature accepts weight + pool config so a future per-hypercert formula
  * can drop in without changing call sites.
  */

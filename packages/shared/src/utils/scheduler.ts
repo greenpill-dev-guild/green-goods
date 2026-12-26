@@ -194,7 +194,6 @@ export async function processBatched<T, R>(
         throw new DOMException("Aborted", "AbortError");
       }
 
-      // Schedule each item's processing as a background task
       const result = await scheduleTask(() => processor(items[i], i), { priority, signal });
       results.push(result);
 
@@ -208,7 +207,6 @@ export async function processBatched<T, R>(
     onProgress?.(items.length, items.length);
     return results;
   } finally {
-    // Release wake lock when done
     if (wakeLock) {
       await releaseWakeLock();
     }

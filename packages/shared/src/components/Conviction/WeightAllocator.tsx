@@ -14,7 +14,7 @@ export interface WeightAllocatorProps {
   /**
    * Fired on every slider/input change with the next allocations object.
    * The consumer is responsible for debouncing the server save (the
-   * recommended cadence is 300–500ms — per design_handoff README § 9).
+   * recommended cadence is 300–500ms).
    */
   onChange: (next: ConvictionAllocations) => void;
   /** Disable all interactions (read-only view). */
@@ -40,12 +40,8 @@ function clampAllocation(value: number): number {
 /**
  * WeightAllocator — list of proposals with sliders that sum to ≤100%.
  *
- * Per audit §5.4.1 the allocator lands inline at the top of Community →
- * Governance in the first delivery (recommendation accepted). Long lists
- * become a Tier-4 question; this component renders whatever it is given.
- *
- * Spec: design_handoff_admin-revamp/screens/UI%20Review.html § 03 +
- * design_handoff_admin-revamp/README.md § 7.
+ * It sits inline at the top of Community → Governance and renders whatever it
+ * is given.
  */
 export function WeightAllocator({
   proposals,

@@ -34,7 +34,6 @@ export function AudioPlayer({ src, file, compact = false, onDelete, className }:
   const [duration, setDuration] = useState(0);
   const [blobUrl, setBlobUrl] = useState<string | null>(null);
 
-  // Create blob URL from File
   useEffect(() => {
     if (file) {
       const url = URL.createObjectURL(file);

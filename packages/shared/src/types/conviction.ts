@@ -77,15 +77,13 @@ export interface SetRoleHatIdsParams {
   hatIds: bigint[];
 }
 
-// Frontend View-Models (Tier 3 of admin design handoff)
+// Frontend view-models.
 // These types are the visual layer for ConvictionMeter and WeightAllocator.
-// Tier 4 maps the on-chain types above
-// (HypercertEntry / ConvictionWeight / MemberPower) into these shapes.
-// Spec: design_handoff_admin-revamp/README.md § 7 + DESIGN_NOTES.md.
+// The on-chain types above (HypercertEntry / ConvictionWeight / MemberPower)
+// are mapped into these shapes.
 //
-// Naming note (audit finding #12): the user-facing surface in the admin
-// Community → Governance tab calls these "Proposals" per the IA-Community
-// decision. The on-chain entity is a registered Hypercert in a
+// Naming note: the user-facing surface in the admin Community → Governance
+// tab calls these "Proposals". The on-chain entity is a registered Hypercert in a
 // HypercertSignalPool — "ConvictionProposal" is the view-model name only.
 // Use the on-chain types (HypercertEntry / ConvictionWeight) for contract
 // interactions; use ConvictionProposal for the UI layer; bridge the two

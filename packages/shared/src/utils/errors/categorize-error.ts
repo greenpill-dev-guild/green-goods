@@ -46,7 +46,7 @@ const ERROR_PATTERNS: Array<{ pattern: RegExp; category: ErrorCategory }> = [
   { pattern: /forbidden|not allowed|permission denied|access denied/i, category: "permission" },
   { pattern: /not a gardener|not a member|not authorized/i, category: "permission" },
 
-  // Blockchain errors (wallet rejection moved here for consistency with blockchain-errors.ts)
+  // Blockchain errors, wallet rejection included, as in blockchain-errors.ts
   { pattern: /user rejected|user denied|user cancelled/i, category: "blockchain" },
   { pattern: /insufficient funds|insufficient balance|exceeds balance/i, category: "blockchain" },
   { pattern: /out of gas|execution reverted|transaction failed/i, category: "blockchain" },
@@ -122,7 +122,6 @@ export function categorizeError(error: unknown): CategorizedError {
     }
   }
 
-  // Default to unknown category
   return {
     message: message || "An unexpected error occurred",
     category: "unknown",

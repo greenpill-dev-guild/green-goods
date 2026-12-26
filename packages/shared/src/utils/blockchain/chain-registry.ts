@@ -2,8 +2,6 @@
  * Centralized Chain Registry
  *
  * Single source of truth for chain configurations across the application.
- * Consolidates chain ID mappings that were previously duplicated in
- * contracts.ts, explorers.ts, and other files.
  *
  * @module utils/blockchain/chain-registry
  */

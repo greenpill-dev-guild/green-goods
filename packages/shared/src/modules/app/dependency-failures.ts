@@ -2,8 +2,8 @@
  * Failed reads from services we do not run: the public EAS index, the hosted indexer, the Gardens
  * subgraph and the Hypercerts API.
  *
- * When one of them is slow or down, every visitor's every read fails, and each retry used to land
- * as its own app error. A failed read is now reported as `dependency_failed`, at warning level and
+ * When one of them is slow or down, every visitor's every read fails, and each retry would land
+ * as its own app error. So a failed read is reported as `dependency_failed`, at warning level and
  * grouped by service and host, at most once per tab and endpoint every half hour (PRD-594). The
  * first failure of an endpoint on a page also leaves one breadcrumb, which an app error that
  * follows carries.

@@ -394,7 +394,6 @@ function extractErrorSignature(error: unknown): string | null {
     return hexMatch[0].toLowerCase();
   }
 
-  // Match "reverted with reason: <error>"
   const reasonMatch = errorStr.match(/reverted with reason: (\w+)/i);
   if (reasonMatch) {
     return reasonMatch[1];
@@ -433,22 +432,18 @@ export function parseContractError(error: unknown): ParsedContractError {
   const errorStr = extractErrorMessage(error);
   const signature = extractErrorSignature(error);
 
-  // Check if we have a known error
   if (signature && ERROR_SIGNATURES[signature]) {
     return parseKnownError(signature, ERROR_SIGNATURES[signature]);
   }
 
-  // Check if error string contains known error name
   for (const [_sig, errorInfo] of Object.entries(ERROR_SIGNATURES)) {
     if (errorStr.toLowerCase().includes(errorInfo.name.toLowerCase())) {
       return parseKnownError(signature ?? errorStr, errorInfo);
     }
   }
 
-  // Post-signature pattern checks (single source of truth — was previously
-  // split across user-messages.ts: formatUserError, formatWalletError, and
-  // USER_FRIENDLY_ERRORS. Order matters: the first matching pattern wins, so
-  // specific patterns precede generic ones.)
+  // Post-signature pattern checks. Order matters: the first matching pattern
+  // wins, so specific patterns precede generic ones.
 
   // 0. The app's own readings: refused before sending, or sent and still confirming (PRD-1551).
   const known = parseUnsentFailure(error, errorStr) ?? parseUnconfirmedSend(error, errorStr);

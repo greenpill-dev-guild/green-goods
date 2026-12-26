@@ -159,7 +159,6 @@ export async function getTradeHistory(
       return [];
     }
 
-    // Resolve block timestamps for each log
     const trades: FractionTrade[] = [];
     for (const log of logs) {
       let timestamp = 0;

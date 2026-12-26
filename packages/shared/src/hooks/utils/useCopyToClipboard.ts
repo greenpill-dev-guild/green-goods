@@ -2,7 +2,6 @@
  * Copy to Clipboard Hook
  *
  * Provides clipboard functionality with automatic reset timer and proper cleanup.
- * Consolidates the repeated "copy with 2-second reset" pattern across the codebase.
  *
  * @module hooks/utils/useCopyToClipboard
  */

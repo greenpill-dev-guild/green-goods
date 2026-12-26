@@ -95,7 +95,6 @@ export function useAnalyticsIdentity(options: UseAnalyticsIdentityOptions) {
       // Place the account against the deployment's test-account records (PRD-1560).
       void identifyTelemetryAccount(current.primaryAddress);
 
-      // Identify with the new address
       identifyWithProperties(current.primaryAddress!, {
         auth_mode: current.authMode,
         app,
@@ -104,7 +103,6 @@ export function useAnalyticsIdentity(options: UseAnalyticsIdentityOptions) {
         locale,
       });
 
-      // Track the login event
       if (justLoggedIn) {
         track("auth_login_success", {
           auth_mode: current.authMode,

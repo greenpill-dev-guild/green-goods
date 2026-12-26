@@ -39,7 +39,6 @@ export function deriveAuthSnapshotState(
     };
   }
 
-  // Determine auth mode from state
   let authMode: AuthMode = null;
   if (snapshot.matches({ authenticated: "passkey" })) {
     authMode = "passkey";

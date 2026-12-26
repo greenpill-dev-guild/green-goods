@@ -48,7 +48,7 @@ export {
   resetCreateGardenStore,
   useCreateGardenStore,
 } from "./useCreateGardenStore";
-// Garden State Store (per-garden UI state — Phase 2)
+// Garden State Store (per-garden UI state)
 export type {
   GardenState,
   GardenStateStore,

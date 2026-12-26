@@ -1,7 +1,7 @@
 /**
  * The steward side of the pool console: who may act, what is past due and
  * still live, whether an ordinary confirmer can still be reached, and which
- * ready commitments wait on the steward's own confirmation. Split out of
+ * ready commitments wait on the steward's own confirmation. Kept apart from
  * `selectors.ts`, which is at its source-structure cap.
  */
 import type { Address } from "../../types/domain";

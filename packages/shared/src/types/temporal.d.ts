@@ -7,7 +7,6 @@
  * @see https://tc39.es/proposal-temporal/docs/
  */
 
-// eslint-disable-next-line @typescript-eslint/no-namespace
 declare namespace Temporal {
   interface Instant {
     epochMilliseconds: number;
