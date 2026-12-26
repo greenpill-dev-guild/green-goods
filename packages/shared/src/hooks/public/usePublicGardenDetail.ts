@@ -34,6 +34,7 @@
  *   `useHypercerts({ gardenId })` for that path.
  */
 
+import { workToFieldNote } from "./fieldNote";
 import { useQuery } from "@tanstack/react-query";
 
 import { getEASConfig } from "../../config/blockchain";
@@ -53,7 +54,6 @@ import {
   greenGoodsIndexer,
 } from "../../modules/data/graphql-client";
 import type { Address, Garden } from "../../types/domain";
-import type { EASWork } from "../../types/eas-responses";
 import { isZeroBytes32 } from "../../utils/blockchain/bytes";
 import { publicGardenHelpers } from "./usePublicGardens";
 
@@ -110,20 +110,6 @@ export interface PublicGardenDetail {
 
 export interface UsePublicGardenDetailOptions {
   chainId?: number;
-}
-
-function adaptWorkToFieldNote(work: EASWork): PublicFieldNote {
-  return {
-    id: work.id,
-    title: work.title,
-    feedback: work.feedback,
-    metadata: work.metadata,
-    media: work.media,
-    gardenerAddress: work.gardenerAddress,
-    gardenAddress: work.gardenAddress,
-    actionUID: work.actionUID,
-    createdAt: work.createdAt,
-  };
 }
 
 export function usePublicGardenDetail(
@@ -218,7 +204,7 @@ export function usePublicGardenDetail(
       // caller that wanted more than a hook-side slice could never get it
       // without a second fetch. The full set is already in memory here.
       const sortedWorks = [...publicWorks].sort((a, b) => b.createdAt - a.createdAt);
-      const fieldNotes = sortedWorks.map(adaptWorkToFieldNote);
+      const fieldNotes = sortedWorks.map(workToFieldNote);
 
       return {
         garden: matched,

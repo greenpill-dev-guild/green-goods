@@ -16,6 +16,7 @@
  */
 
 import type { Address } from "../../types/domain";
+import { collapseLine } from "./collapse-line";
 import { commitmentDocumentStore, type CommitmentDocumentStore } from "./document-store";
 
 /** Bumped only for a change old readers cannot understand. */
@@ -40,16 +41,9 @@ export const POOL_PURPOSE_MAX_LENGTH = 420;
  */
 const PURPOSE_READ_TOLERANCE = 2000;
 
-/** Whitespace collapsed to single spaces, then trimmed; null when nothing is left. */
-function collapsePurpose(value: unknown): string | null {
-  if (typeof value !== "string") return null;
-  const collapsed = value.replace(/\s+/g, " ").trim();
-  return collapsed.length > 0 ? collapsed : null;
-}
-
 /** Build the document a charter surface writes. */
 export function buildPoolCharter(input: { purpose: string }): PoolCharterV1 {
-  const purpose = collapsePurpose(input.purpose);
+  const purpose = collapseLine(input.purpose);
   if (!purpose) throw new Error("A charter needs a purpose");
   if (purpose.length > POOL_PURPOSE_MAX_LENGTH) {
     throw new Error(
@@ -67,7 +61,7 @@ export function buildPoolCharter(input: { purpose: string }): PoolCharterV1 {
 export function parsePoolCharter(raw: unknown): PoolCharterV1 | null {
   if (!raw || typeof raw !== "object") return null;
   const record = raw as Record<string, unknown>;
-  const purpose = collapsePurpose(record.purpose)?.slice(0, PURPOSE_READ_TOLERANCE);
+  const purpose = collapseLine(record.purpose)?.slice(0, PURPOSE_READ_TOLERANCE);
   if (!purpose) return null;
   const version =
     typeof record.version === "number" && Number.isFinite(record.version)

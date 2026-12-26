@@ -5,6 +5,7 @@ import type {
   GreenWillBadgeOwnership,
 } from "../../types/greenwill";
 import { normalizeAddress } from "../../utils/blockchain/address";
+import { toBigInt } from "../../utils/to-bigint";
 import { logger } from "../app/logger";
 import { greenGoodsIndexer } from "./graphql-client";
 
@@ -116,13 +117,6 @@ interface GreenWillBadgeGrantResponse {
     txHash: string;
     timestamp: number | null;
   }>;
-}
-
-function toBigInt(value: bigint | number | string | null | undefined): bigint {
-  if (typeof value === "bigint") return value;
-  if (typeof value === "number") return BigInt(value);
-  if (typeof value === "string" && value.length > 0) return BigInt(value);
-  return 0n;
 }
 
 function toNumber(value: number | string | null | undefined): number {

@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { ensSlugSchema } from "../ens/slug";
 
-import { Domain } from "../../types/domain";
+import { type Address, Domain } from "../../types/domain";
 import { utf8ByteLength } from "../../utils/app/text";
 
 // ---------------------------------------------------------------------------
@@ -71,7 +71,7 @@ export type GardenStepId = keyof typeof gardenStepFields;
 // Default values
 // ---------------------------------------------------------------------------
 
-export function createDefaultGardenForm(): CreateGardenFormInput {
+export function createDefaultGardenForm() {
   return {
     name: "",
     slug: "",
@@ -80,8 +80,8 @@ export function createDefaultGardenForm(): CreateGardenFormInput {
     bannerImage: "",
     metadata: "",
     openJoining: false,
-    domains: [],
-    gardeners: [],
-    stewards: [],
-  };
+    domains: [] as Domain[],
+    gardeners: [] as Address[],
+    stewards: [] as Address[],
+  } satisfies CreateGardenFormInput;
 }

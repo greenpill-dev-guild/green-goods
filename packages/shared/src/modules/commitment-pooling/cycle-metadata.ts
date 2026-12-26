@@ -1,5 +1,6 @@
 import type { Address } from "../../types/domain";
 import { logger } from "../app/logger";
+import { collapseLine } from "./collapse-line";
 import { commitmentDocumentStore, type CommitmentDocumentStore } from "./document-store";
 import { PoolDocumentPinError } from "./pool-charter";
 
@@ -41,13 +42,6 @@ function collapseCycleBrief(value: unknown): string | null {
   return lines.length > 0 ? lines.join("\n").slice(0, CYCLE_BRIEF_MAX_LENGTH) : null;
 }
 
-/** Whitespace collapsed to single spaces, then trimmed; null when nothing is left. */
-function collapseCycleName(value: unknown): string | null {
-  if (typeof value !== "string") return null;
-  const name = value.replace(/\s+/g, " ").trim();
-  return name.length > 0 ? name : null;
-}
-
 /**
  * Read a cycle's name document. A name past the limit, written by something
  * other than `buildCycleMetadata`, reads cut to it rather than not at all.
@@ -55,7 +49,7 @@ function collapseCycleName(value: unknown): string | null {
 export function parseCycleMetadata(raw: unknown): CycleMetadataV1 | null {
   if (!raw || typeof raw !== "object") return null;
   const record = raw as Record<string, unknown>;
-  const name = collapseCycleName(record.name)?.slice(0, CYCLE_NAME_MAX_LENGTH);
+  const name = collapseLine(record.name)?.slice(0, CYCLE_NAME_MAX_LENGTH);
   const brief = collapseCycleBrief(record.brief);
   return record.version === CYCLE_METADATA_VERSION && name
     ? { version: CYCLE_METADATA_VERSION, name, ...(brief ? { brief } : {}) }
@@ -68,7 +62,7 @@ export function parseCycleMetadata(raw: unknown): CycleMetadataV1 | null {
  * the rail cannot drift.
  */
 export function buildCycleMetadata(input: { name: string }): CycleMetadataV1 {
-  const name = collapseCycleName(input.name);
+  const name = collapseLine(input.name);
   if (!name) throw new Error("A cycle needs a name");
   if (name.length > CYCLE_NAME_MAX_LENGTH) {
     throw new Error(

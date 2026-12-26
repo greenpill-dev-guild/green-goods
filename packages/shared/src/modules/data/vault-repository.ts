@@ -2,6 +2,7 @@ import { DEFAULT_CHAIN_ID } from "../../config/default-chain";
 import type { Address } from "../../types/domain";
 import type { YieldAllocation } from "../../types/gardens-community";
 import type { GardenVault, VaultDeposit, VaultEvent, VaultEventType } from "../../types/vaults";
+import { toBigInt } from "../../utils/to-bigint";
 import { greenGoodsIndexer, type GraphQLReader } from "./graphql-client";
 
 export type RepositoryResult<T> =
@@ -125,13 +126,6 @@ function address(value: string): Address {
   return value.toLowerCase() as Address;
 }
 
-function bigint(value: bigint | string | number | null | undefined): bigint {
-  if (typeof value === "bigint") return value;
-  if (typeof value === "number") return BigInt(value);
-  if (typeof value === "string" && value.length > 0) return BigInt(value);
-  return 0n;
-}
-
 function mapGardenVault(row: GardenVaultRow): GardenVault {
   return {
     id: row.id,
@@ -139,8 +133,8 @@ function mapGardenVault(row: GardenVaultRow): GardenVault {
     garden: address(row.garden),
     asset: address(row.asset),
     vaultAddress: address(row.vaultAddress),
-    totalDeposited: bigint(row.totalDeposited),
-    totalWithdrawn: bigint(row.totalWithdrawn),
+    totalDeposited: toBigInt(row.totalDeposited),
+    totalWithdrawn: toBigInt(row.totalWithdrawn),
     totalHarvestCount: row.totalHarvestCount ?? 0,
     donationAddress: row.donationAddress ? address(row.donationAddress) : null,
     depositorCount: row.depositorCount ?? 0,
@@ -157,9 +151,9 @@ function mapVaultDeposit(row: VaultDepositRow): VaultDeposit {
     asset: address(row.asset),
     vaultAddress: address(row.vaultAddress),
     depositor: address(row.depositor),
-    shares: bigint(row.shares),
-    totalDeposited: bigint(row.totalDeposited),
-    totalWithdrawn: bigint(row.totalWithdrawn),
+    shares: toBigInt(row.shares),
+    totalDeposited: toBigInt(row.totalDeposited),
+    totalWithdrawn: toBigInt(row.totalWithdrawn),
   };
 }
 
@@ -173,8 +167,8 @@ function mapVaultEvent(row: VaultEventRow): VaultEvent {
     vaultAddress: address(row.vaultAddress),
     eventType: row.eventType as VaultEventType,
     actor: address(row.actor),
-    amount: row.amount === null || row.amount === undefined ? null : bigint(row.amount),
-    shares: row.shares === null || row.shares === undefined ? null : bigint(row.shares),
+    amount: row.amount === null || row.amount === undefined ? null : toBigInt(row.amount),
+    shares: row.shares === null || row.shares === undefined ? null : toBigInt(row.shares),
     txHash: txHash as `0x${string}`,
     timestamp: row.timestamp ?? 0,
   };

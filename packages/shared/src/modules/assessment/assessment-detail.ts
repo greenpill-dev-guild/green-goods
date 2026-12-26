@@ -1,3 +1,4 @@
+import { isRecord } from "../../utils/type-guards";
 import { CynefinPhase, type SmartOutcome } from "../../types/domain";
 import { getJsonByHash } from "../data/ipfs/resolve";
 
@@ -36,10 +37,6 @@ export interface ReadAssessmentDetailOptions {
   signal?: AbortSignal;
   /** Reads one stored JSON file by CID; the app's gateway chain unless a test supplies its own. */
   readJson?: ReadJson;
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 function strings(value: unknown): string[] {
