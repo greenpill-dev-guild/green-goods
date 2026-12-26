@@ -174,7 +174,7 @@ async function handleCommand(
       const joinRateCheck = checkRateLimit(sender.platformId, "join", message.locale);
       if (joinRateCheck) return joinRateCheck;
 
-      const result = await handleJoin(message, user, { isValidAddress });
+      const result = await handleJoin(message, { isValidAddress });
       return result.response;
     }
 
@@ -261,7 +261,7 @@ async function handleCallback(
     }
 
     case "cancel_submission": {
-      const result = await handleCancelSubmission(message, { generateId: generateSecureId });
+      const result = await handleCancelSubmission(message);
       return result.response;
     }
 
