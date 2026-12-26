@@ -59,10 +59,6 @@ import {
   renderOntologyMdx,
 } from "./ontology-render.mjs";
 
-// ---------------------------------------------------------------------------
-// Extractors
-// ---------------------------------------------------------------------------
-
 test("parseSolidityEnum handles trailing member comments and a blank line before the brace", () => {
   const source = `
 /// @notice Domain categories for actions
@@ -294,10 +290,6 @@ export interface EnhancedWorkApproval extends WorkApproval {
   ]);
 });
 
-// ---------------------------------------------------------------------------
-// Docs parsers
-// ---------------------------------------------------------------------------
-
 test("parseGlossaryTable strips bold names and captures definitions", () => {
   const source = `
 ## Domain Entities
@@ -499,9 +491,7 @@ test("titleCase converts SCREAMING members", () => {
   assert.equal(titleCase("SOCIAL"), "Social");
 });
 
-// ---------------------------------------------------------------------------
 // Comparison + baseline
-// ---------------------------------------------------------------------------
 
 test("compareMembers reports missing, unexpected, order, and value diffs", () => {
   assert.deepEqual(compareMembers(["a", "b"], ["a", "b"], { ordered: true }), []);
@@ -603,10 +593,6 @@ test("reconcileBaseline warns inside the 30-day expiry window", () => {
   assert.equal(result.warnings.length, 1);
   assert.match(result.warnings[0], /expires in \d+ day/);
 });
-
-// ---------------------------------------------------------------------------
-// Renderers
-// ---------------------------------------------------------------------------
 
 test("escapeMdxTableCode escapes every MDX-breaking character", () => {
   assert.equal(escapeMdxTableCode("a & b | c < d > e ` f { g }"), "a &amp; b \\| c &lt; d &gt; e &#96; f &#123; g &#125;");
@@ -2169,9 +2155,7 @@ test("the ontology gate and its extractors load without installing packages", (t
   `], { cwd: root, timeout: 10_000 });
 });
 
-// ---------------------------------------------------------------------------
 // Pack version: the manifest's content version, measured against develop's own history.
-// ---------------------------------------------------------------------------
 
 const SIDECAR = "packages/shared/src/ontology/green-goods-ontology.json";
 const PROJECTIONS = "packages/shared/src/ontology/green-goods-projections.json";
