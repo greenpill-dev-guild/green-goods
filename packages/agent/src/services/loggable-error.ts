@@ -6,5 +6,8 @@
  */
 export function loggableErrorName(error: unknown): string {
   if (!(error instanceof Error)) return typeof error;
-  return /^[A-Za-z]{0,40}(Error|Exception)$/.test(error.name) ? error.name : "unknown";
+  const { name } = error;
+  return typeof name === "string" && /^[A-Za-z]{0,40}(Error|Exception)$/.test(name)
+    ? name
+    : "unknown";
 }
