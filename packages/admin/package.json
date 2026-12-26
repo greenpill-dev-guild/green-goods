@@ -48,7 +48,6 @@
     "@storybook/react": "10.6.6",
     "@types/babel__core": "7.20.5",
     "@vitejs/plugin-react": "6.2.1",
-    "abitype": "1.3.0",
     "babel-plugin-react-compiler": "^1.0.0",
     "storybook": "10.6.6",
     "tailwindcss": "4.3.5",

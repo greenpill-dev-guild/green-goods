@@ -576,7 +576,6 @@ export default defineConfig(async ({ command, mode }): Promise<UserConfig> => {
         // Vite 8 resolves dependencies installed only under the linked shared
         // package through its `>` include syntax.
         "@green-goods/shared > @hypercerts-org/contracts",
-        "@green-goods/shared > @hypercerts-org/marketplace-sdk",
         "@green-goods/shared > @hypercerts-org/sdk",
         "@green-goods/shared > @openfort/openfort-js",
         "@green-goods/shared > @reown/appkit",
@@ -595,7 +594,6 @@ export default defineConfig(async ({ command, mode }): Promise<UserConfig> => {
         "@green-goods/shared > browser-image-compression",
         "@green-goods/shared > clsx",
         "@green-goods/shared > dexie",
-        "ethers",
         "gql.tada",
         "@green-goods/shared > graphql-request",
         "@green-goods/shared > heic-to/csp",

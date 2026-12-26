@@ -8,5 +8,4 @@ export {
 } from "./constants";
 
 export { queryKeys } from "./registry";
-export { creditInvalidationKeys } from "./credit";
 export { queryInvalidation } from "./invalidation";

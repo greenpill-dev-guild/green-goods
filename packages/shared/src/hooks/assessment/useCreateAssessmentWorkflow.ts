@@ -415,7 +415,7 @@ export function useCreateAssessmentWorkflow(options: UseCreateAssessmentWorkflow
   const isSuccess = state.matches("success");
   const gardenId = state.context.assessmentParams?.gardenId ?? state.context.pendingGardenId;
   // Progressive re-invalidation covers EAS GraphQL indexer lag at 2s / 5s / 15s — matches
-  // the pattern used by vault mutations (useVaultDeposit, useHarvest, useEmergencyPause).
+  // the pattern used by vault mutations (useVaultDeposit, useEmergencyPause).
   const { start: scheduleIndexerRefetch } = useProgressiveInvalidation(
     useCallback(() => {
       if (!gardenId) return;

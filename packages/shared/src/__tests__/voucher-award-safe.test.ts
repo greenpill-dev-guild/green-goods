@@ -19,10 +19,10 @@ import {
 } from "../modules/commitment-pooling/voucher-award-safe";
 import type { VoucherAwardRecord } from "../public-contracts/voucher-awards";
 
-const reserve = "0x1111111111111111111111111111111111111111";
-const token = "0x2222222222222222222222222222222222222222";
-const recipient = "0x3333333333333333333333333333333333333333";
-const owner = "0x4444444444444444444444444444444444444444";
+const reserve = "0x1111111111111111111111111111111111111111" as const;
+const token = "0x2222222222222222222222222222222222222222" as const;
+const recipient = "0x3333333333333333333333333333333333333333" as const;
+const owner = "0x4444444444444444444444444444444444444444" as const;
 const award = {
   awardId: "old-work",
   reserve,

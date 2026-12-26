@@ -219,7 +219,6 @@ export type {
   FunderLeaderboardEntry,
   FunderPosition,
   GardenVault,
-  HarvestParams,
   VaultDeposit,
   VaultEvent,
   VaultEventType,

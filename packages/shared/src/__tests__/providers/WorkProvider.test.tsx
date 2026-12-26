@@ -104,7 +104,7 @@ vi.mock("../../utils/debug", () => ({
 import { QueryClientProvider } from "@tanstack/react-query";
 import { validationToasts } from "../../components/toast";
 import { validateWorkSubmissionContext } from "../../modules/work/work-submission";
-import { useWork, WorkProvider } from "../../providers/Work";
+import { useWorkFormContext, useWorkSelection, WorkProvider } from "../../providers/Work";
 import {
   createMockAction,
   createMockGarden,
@@ -113,10 +113,15 @@ import {
 } from "../test-utils/mock-factories";
 import { createTestQueryClient } from "../test-utils/query-client";
 
+/** Both halves the submission screens read, in one place for the assertions. */
+const useWork = () => {
+  const form = useWorkFormContext();
+  return { ...useWorkSelection(), workMutation: form.workMutation, form };
+};
+
 /**
  * Creates a wrapper that nests QueryClientProvider > IntlProvider > WorkProvider, as the app
  * does: the account's gardens ask the chain about gardens it asked to join (`useMyGardens`).
- * This is the correct wrapper for testing useWork()
  */
 const createFullWrapper = () => {
   const queryClient = createTestQueryClient();

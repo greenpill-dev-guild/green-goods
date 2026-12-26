@@ -291,6 +291,8 @@ describe("useMarketplaceApprovals grant", () => {
     act(() => next.result.current.checkPending());
     await waitFor(() => expect(next.result.current.isChecking).toBe(false));
     expect(next.result.current.isPending).toBe(true);
+    // A wallet's proposal ID is not a transaction hash, so no receipt is asked for.
+    expect(mocks.getReceipt).not.toHaveBeenCalled();
     mocks.checkApprovals.mockResolvedValue({
       exchangeApproved: true,
       minterApproved: Boolean(index),
@@ -361,6 +363,44 @@ describe("useMarketplaceApprovals grant", () => {
     await waitFor(() => expect(view.result.current.isPending).toBe(false));
     expect(mocks.sendTransaction).toHaveBeenCalledOnce();
     expect(mocks.getReceipt).toHaveBeenCalledWith({ hash });
+  });
+  it("keeps a send whose receipt lookup fails, and releases it once the receipt says it reverted", async () => {
+    const hash = `0x${"ab".repeat(32)}`;
+    mocks.getReceipt.mockRejectedValueOnce(new Error("RPC unavailable"));
+    mocks.sendTransaction.mockResolvedValueOnce({ hash, confirmation: "pending" });
+    const view = renderHookWithQueryClient(() => useMarketplaceApprovals(), { queryClient });
+    act(() => view.result.current.grantApprovals());
+    await waitFor(() => expect(view.result.current.isPending).toBe(true));
+
+    act(() => view.result.current.checkPending());
+    await waitFor(() => expect(mocks.getReceipt).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(view.result.current.isChecking).toBe(false));
+    expect(view.result.current.isPending).toBe(true);
+
+    mocks.getReceipt.mockResolvedValueOnce({ status: "reverted", transactionHash: hash });
+    act(() => view.result.current.checkPending());
+    await waitFor(() => expect(view.result.current.isPending).toBe(false));
+    expect(mocks.sendTransaction).toHaveBeenCalledOnce();
+  });
+  it("records a second press as held while the first send may still land", async () => {
+    mocks.sendTransaction.mockResolvedValueOnce({ hash: "0xproposal", confirmation: "pending" });
+    const { endings } = await captureSendActs(async () => {
+      const { result } = renderHookWithQueryClient(() => useMarketplaceApprovals(), {
+        queryClient,
+      });
+      act(() => result.current.grantApprovals());
+      await waitFor(() => expect(result.current.isPending).toBe(true));
+      await waitFor(() => expect(result.current.isGranting).toBe(false));
+      act(() => result.current.grantApprovals());
+      await waitFor(() => expect(mocks.buildApprovalTransactions).toHaveBeenCalledTimes(2));
+      await waitFor(() => expect(result.current.isGranting).toBe(false));
+    });
+
+    expect(endings).toEqual([
+      expect.objectContaining({ outcome: "confirming" }),
+      expect.objectContaining({ outcome: "failed", parsed_error_family: "HeldByAnotherSend" }),
+    ]);
+    expect(mocks.sendTransaction).toHaveBeenCalledOnce();
   });
   it("clears a proven pre-broadcast refusal but requires explicit wallet review for an opaque cancellation", async () => {
     mocks.sendTransaction.mockImplementationOnce(async (_call, options) => {

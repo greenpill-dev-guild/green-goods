@@ -12,8 +12,6 @@ export const HUB_URL = "https://admin.greengoods.app";
 /** The production hosts that serve the Hub. A prefixed host (`beta.hub`) pairs with its root. */
 export const HUB_HOSTS = ["admin.greengoods.app", "hub.greengoods.app"] as const;
 
-export const ONBOARDED_STORAGE_KEY = "greengoods_user_onboarded";
-
 /**
  * The shared support mailbox named in chat replies and linked from browser reporting pages.
  *
