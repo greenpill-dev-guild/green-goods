@@ -114,13 +114,15 @@ describe("Passkey execution confirmation", () => {
 
 const ACCOUNT = "0x2222222222222222222222222222222222222222" as const;
 type Answer = (init: RequestInit) => Response | Promise<Response>;
+const reply = (body: object, status = 200) =>
+  new Response(JSON.stringify({ jsonrpc: "2.0", id: 1, ...body }), {
+    status,
+    headers: { "Content-Type": "application/json" },
+  });
 const rpc =
-  (body: object, status = 200): Answer =>
+  (body: object, status?: number): Answer =>
   () =>
-    new Response(JSON.stringify({ jsonrpc: "2.0", id: 1, ...body }), {
-      status,
-      headers: { "Content-Type": "application/json" },
-    });
+    reply(body, status);
 const refusal = (code: number, message: string, status?: number) =>
   rpc({ error: { code, message } }, status);
 /** Never answers; viem's own request timeout ends it. */
@@ -200,7 +202,7 @@ function bundler(answers: Record<string, Answer> = {}) {
     receiptFor: (success: boolean) => {
       const answer: Answer = (init) => {
         const [userOpHash] = JSON.parse(String(init.body)).params;
-        return rpc({
+        return reply({
           result: {
             userOpHash,
             sender: ACCOUNT,
@@ -208,7 +210,7 @@ function bundler(answers: Record<string, Answer> = {}) {
             logs: [],
             receipt: { status: "0x1", transactionHash: transaction, logs: [] },
           },
-        })(init) as Response;
+        });
       };
       network.eth_getUserOperationReceipt = answer;
     },
