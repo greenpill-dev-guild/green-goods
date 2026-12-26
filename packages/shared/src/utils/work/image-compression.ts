@@ -87,7 +87,6 @@ class ImageCompressor {
       // Get intelligent compression settings
       const options = this.getIntelligentSettings(file, customOptions);
 
-      // Track compression start
       track("image_compression_started", {
         file_name: file.name,
         original_size: originalSize,
@@ -100,7 +99,6 @@ class ImageCompressor {
         options.onProgress = (progress) => onProgress(progress, file.name);
       }
 
-      // Compress the image
       const compressedFile = await imageCompression(file, options);
       const compressedSize = compressedFile.size;
       const compressionRatio = ((originalSize - compressedSize) / originalSize) * 100;
@@ -113,7 +111,6 @@ class ImageCompressor {
         quality: options.initialQuality,
       };
 
-      // Track successful compression
       track("image_compression_completed", {
         file_name: file.name,
         original_size: originalSize,
@@ -169,7 +166,6 @@ class ImageCompressor {
       }
     }
 
-    // Complete progress
     onProgress?.(100, "Compression complete");
 
     return results;
@@ -241,5 +237,4 @@ class ImageCompressor {
   }
 }
 
-// Export singleton instance
 export const imageCompressor = new ImageCompressor();

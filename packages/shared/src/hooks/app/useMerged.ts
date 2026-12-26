@@ -82,7 +82,6 @@ export function useMerged<TOnline, TOffline, TMerged>(
       offlineUpdatedAt > 0 && offlineUpdatedAt !== prevOfflineUpdatedAt.current;
 
     if (hasNewOnlineData || hasNewOfflineData) {
-      // Update refs
       prevOnlineUpdatedAt.current = onlineUpdatedAt;
       prevOfflineUpdatedAt.current = offlineUpdatedAt;
 

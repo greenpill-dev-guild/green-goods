@@ -94,7 +94,6 @@ export function AudioPlayer({ src, file, compact = false, onDelete, className }:
         className
       )}
     >
-      {/* Hidden audio element */}
       <audio
         ref={audioRef}
         src={audioSrc}
@@ -108,7 +107,6 @@ export function AudioPlayer({ src, file, compact = false, onDelete, className }:
         <track kind="captions" />
       </audio>
 
-      {/* Play/Pause button */}
       <button
         type="button"
         onClick={handlePlayPause}
@@ -128,7 +126,6 @@ export function AudioPlayer({ src, file, compact = false, onDelete, className }:
         )}
       </button>
 
-      {/* Progress bar */}
       <div className="min-w-0 flex-1 flex items-center gap-2">
         <input
           type="range"
@@ -143,7 +140,6 @@ export function AudioPlayer({ src, file, compact = false, onDelete, className }:
           style={{ "--audio-progress": `${progress}%` } as CSSProperties}
         />
 
-        {/* Time display */}
         <span
           className={cn(
             "tabular-nums text-text-soft-400 flex-shrink-0",
@@ -155,7 +151,6 @@ export function AudioPlayer({ src, file, compact = false, onDelete, className }:
         </span>
       </div>
 
-      {/* Delete button */}
       {onDelete && (
         <button
           type="button"

@@ -12,10 +12,6 @@
 
 import type { Address } from "./domain";
 
-// ============================================
-// Garden Responses
-// ============================================
-
 export interface IndexerGarden {
   id: string;
   chainId: number;
@@ -38,10 +34,6 @@ export interface IndexerGardensResponse {
   Garden: IndexerGarden[];
 }
 
-// ============================================
-// Action Responses
-// ============================================
-
 export interface IndexerAction {
   id: string;
   chainId: number;
@@ -58,10 +50,6 @@ export interface IndexerActionsResponse {
   Action: IndexerAction[];
 }
 
-// ============================================
-// Gardener Responses
-// ============================================
-
 export interface IndexerGardener {
   id: string;
   chainId: number;
@@ -73,10 +61,6 @@ export interface IndexerGardener {
 export interface IndexerGardenersResponse {
   Gardener: IndexerGardener[];
 }
-
-// ============================================
-// Commitment Settlement Responses
-// ============================================
 
 export type IndexerDisbursementKind =
   | "CONTRIBUTOR_CONSIDERATION"

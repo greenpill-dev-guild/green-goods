@@ -10,10 +10,6 @@ import {
 } from "../../stores/useCreateGardenStore";
 import type { Address } from "../../types/domain";
 
-// ---------------------------------------------------------------------------
-// Types
-// ---------------------------------------------------------------------------
-
 export interface GardenDraft {
   /** Composite key: `garden_draft_${stewardAddress}` */
   id: string;
@@ -53,10 +49,6 @@ interface UseGardenDraftOptions {
   autoSaveIntervalMs?: number;
 }
 
-// ---------------------------------------------------------------------------
-// Helpers
-// ---------------------------------------------------------------------------
-
 function buildDraftKey(stewardAddress?: string, chainId?: number) {
   if (!stewardAddress) return null;
   return `garden_draft_${stewardAddress}${chainId === undefined ? "" : `_${chainId}`}`;
@@ -75,10 +67,6 @@ function hasMeaningfulProgress(form: CreateGardenFormState): boolean {
     form.stewards.length > 0
   );
 }
-
-// ---------------------------------------------------------------------------
-// Hook
-// ---------------------------------------------------------------------------
 
 export function useGardenDraft(
   stewardAddress?: string,
@@ -297,7 +285,6 @@ export function useGardenDraft(
       }, autoSaveDebounceMs);
     });
 
-    // Periodic safety-net saves
     const interval = setInterval(() => {
       void saveDraft();
     }, autoSaveIntervalMs);

@@ -8,7 +8,6 @@ import { getLocalArbitrumForkRpcUrl, shouldUseLocalArbitrumForkRpc } from "./loc
 
 export { DEFAULT_CHAIN_ID } from "./default-chain";
 
-// Export types
 export interface EASConfig {
   ASSESSMENT: { uid: string; schema: string };
   /**

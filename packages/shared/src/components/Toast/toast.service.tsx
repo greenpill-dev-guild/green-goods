@@ -579,7 +579,6 @@ function ToastMessage({
           </p>
         </div>
       ) : null}
-      {/* Action buttons row */}
       <div className="flex items-center gap-3" style={{ flexWrap: "wrap" }}>
         {action ? (
           <Button

@@ -13,10 +13,6 @@ import {
   trimTrailingSlashes,
 } from "./client";
 
-// ============================================================================
-// TYPES
-// ============================================================================
-
 interface PinataUploadResponse {
   data?: { cid?: string };
   message?: string;
@@ -28,10 +24,6 @@ type UploadSignResponse =
   | { ok: false; message?: string; errorCode?: string };
 
 const COMMITMENT_METADATA_BACKUP_TIMEOUT_MS = 15_000;
-
-// ============================================================================
-// HELPERS
-// ============================================================================
 
 function sleep(ms: number) {
   return new Promise((resolve) => setTimeout(resolve, ms));
@@ -203,10 +195,6 @@ async function uploadFileWithSignedPinataUrl(
   return parsePinataUploadResponse(response, file.name);
 }
 
-// ============================================================================
-// PINATA UPLOAD
-// ============================================================================
-
 export async function uploadFileWithPinata(
   file: File,
   options: {
@@ -254,10 +242,6 @@ export async function uploadFileWithPinata(
 
   return parsePinataUploadResponse(response, file.name);
 }
-
-// ============================================================================
-// GATEWAY VERIFICATION
-// ============================================================================
 
 function buildGatewayUrl(value: string, gatewayBaseUrl: string): string {
   // Inline parse to avoid circular dependency with resolve.ts

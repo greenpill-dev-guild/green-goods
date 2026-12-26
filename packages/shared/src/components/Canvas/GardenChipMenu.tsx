@@ -75,7 +75,6 @@ export function GardenChipMenu({
           data-component="GardenChip"
           data-slot="menu"
         >
-          {/* Garden list */}
           {gardens.map((garden) => (
             <GardenDropdownItem
               key={garden.id}
@@ -124,10 +123,6 @@ export function GardenChipMenu({
     </Popover.Root>
   );
 }
-
-// ----------------------------------------------------------------------------
-// Dropdown item sub-component
-// ----------------------------------------------------------------------------
 
 interface GardenDropdownItemProps {
   label: string;

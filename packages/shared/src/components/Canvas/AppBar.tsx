@@ -12,9 +12,7 @@ import { useMediaQuery } from "../../hooks/ui/useMediaQuery";
 import { cn } from "../../utils/styles/cn";
 import { useRefreshActionValue } from "./RefreshActionContext";
 
-// ----------------------------------------------------------------------------
 // Shared icon button styles — consistent across all right-side icons
-// ----------------------------------------------------------------------------
 
 const ICON_BTN = cn(
   "group/icon relative flex h-10 w-10 items-center justify-center rounded-full",
@@ -26,9 +24,7 @@ const ICON_BTN = cn(
   "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[rgb(var(--tone-focus-ring,var(--tone-primary,var(--primary-base))))]"
 );
 
-// ----------------------------------------------------------------------------
 // TopBarIconButton — internal icon button with CSS tooltip
-// ----------------------------------------------------------------------------
 
 function TopBarIconButton({
   slot,
@@ -69,10 +65,6 @@ function TopBarIconButton({
   );
 }
 
-// ----------------------------------------------------------------------------
-// Types
-// ----------------------------------------------------------------------------
-
 export interface AppBarProps {
   gardenChip: React.ReactNode;
   /** When a side sheet is open, show item name with back arrow */
@@ -85,10 +77,6 @@ export interface AppBarProps {
   /** Optional resolved profile image for the existing profile control. */
   profileImageSrc?: string;
 }
-
-// ----------------------------------------------------------------------------
-// AppBar
-// ----------------------------------------------------------------------------
 
 /**
  * Sticky top bar for the admin canvas layout (M3 AppBar).
@@ -133,7 +121,6 @@ export function AppBar({
         }}
         data-slot="row"
       >
-        {/* Left side */}
         <div
           className="flex min-w-0 items-center gap-2"
           data-slot="leading"
@@ -209,7 +196,6 @@ export function AppBar({
             </TopBarIconButton>
           )}
 
-          {/* Settings */}
           {onOpenSettings && (
             <TopBarIconButton
               slot="settings-button"
@@ -223,7 +209,6 @@ export function AppBar({
             </TopBarIconButton>
           )}
 
-          {/* Profile */}
           {onOpenProfile && (
             <TopBarIconButton
               slot="profile-button"

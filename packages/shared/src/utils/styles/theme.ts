@@ -97,13 +97,11 @@ export function listenToSystemChanges(): (() => void) | undefined {
     }
   };
 
-  // Modern browsers
   if (mediaQuery.addEventListener) {
     mediaQuery.addEventListener("change", handler);
     return () => mediaQuery.removeEventListener("change", handler);
   }
 
-  // Legacy browsers
   if (mediaQuery.addListener) {
     mediaQuery.addListener(handler);
     return () => mediaQuery.removeListener?.(handler);

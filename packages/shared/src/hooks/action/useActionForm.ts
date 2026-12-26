@@ -12,10 +12,6 @@ import { z } from "zod";
 import { ALL_DOMAINS, DOMAIN_SLUG_PREFIX } from "../../utils/domain";
 import type { ActionTranslationMap, ActionTranslationRecord, WorkInput } from "../../types/domain";
 
-// ---------------------------------------------------------------------------
-// Schema
-// ---------------------------------------------------------------------------
-
 // Named DOMAIN_ENUM_VALUES (not ACTION_DOMAINS) so the module-local numeric list
 // cannot be confused with the exported ACTION_DOMAINS string vocabulary.
 const DOMAIN_ENUM_VALUES = ALL_DOMAINS;
@@ -115,9 +111,5 @@ export const createActionSchema = z
       });
     }
   });
-
-// ---------------------------------------------------------------------------
-// Types
-// ---------------------------------------------------------------------------
 
 export type CreateActionFormData = z.infer<typeof createActionSchema>;

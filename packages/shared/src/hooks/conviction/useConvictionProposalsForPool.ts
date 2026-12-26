@@ -137,10 +137,6 @@ export function useConvictionProposalsForPool(
   };
 }
 
-// ----------------------------------------------------------------------------
-// Helpers
-// ----------------------------------------------------------------------------
-
 /**
  * Conservative defaults — produces sensible numbers in solo gardens but
  * inflates conviction percent in multi-member ones (denominator =

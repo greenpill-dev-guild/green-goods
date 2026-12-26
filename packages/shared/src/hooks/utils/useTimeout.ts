@@ -68,7 +68,6 @@ export function useTimeout(): UseTimeoutReturn {
       // Clear any existing timeout
       clear();
 
-      // Set new timeout
       timeoutRef.current = setTimeout(() => {
         // Only execute if still mounted
         if (isMountedRef.current) {
@@ -77,7 +76,6 @@ export function useTimeout(): UseTimeoutReturn {
         }
       }, delay);
 
-      // Return cancel function
       return clear;
     },
     [clear]

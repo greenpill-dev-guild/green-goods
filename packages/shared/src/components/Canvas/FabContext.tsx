@@ -10,9 +10,7 @@ import {
 } from "react";
 import type { FabConfig } from "./NavigationBar";
 
-// ----------------------------------------------------------------------------
 // Context — Views declare FAB config, CanvasLayout consumes it
-// ----------------------------------------------------------------------------
 
 interface FabContextValue {
   config: FabConfig | null;
@@ -24,9 +22,7 @@ const FabContext = createContext<FabContextValue>({
   setConfig: () => {},
 });
 
-// ----------------------------------------------------------------------------
 // Provider — wraps the Canvas children in CanvasLayout
-// ----------------------------------------------------------------------------
 
 export function FabProvider({ children }: { children: ReactNode }) {
   const [config, setConfig] = useState<FabConfig | null>(null);
@@ -36,9 +32,7 @@ export function FabProvider({ children }: { children: ReactNode }) {
   return <FabContext.Provider value={value}>{children}</FabContext.Provider>;
 }
 
-// ----------------------------------------------------------------------------
 // useFabConfig — called by views to declare their FAB actions
-// ----------------------------------------------------------------------------
 
 /**
  * Declare a FAB configuration for the current view.
@@ -119,9 +113,7 @@ export function useFabConfig(config: FabConfig | null) {
   return { update };
 }
 
-// ----------------------------------------------------------------------------
 // useFabConfigValue — read-only consumer (CanvasLayout)
-// ----------------------------------------------------------------------------
 
 export function useFabConfigValue(): FabConfig | null {
   return useContext(FabContext).config;

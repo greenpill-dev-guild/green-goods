@@ -122,7 +122,6 @@ export function useAnalyticsIdentity(options: UseAnalyticsIdentityOptions) {
         app,
       });
 
-      // Reset PostHog identity
       reset();
       forgetSignInAttempts();
       void identifyTelemetryAccount(null);

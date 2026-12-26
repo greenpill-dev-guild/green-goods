@@ -11,10 +11,6 @@ import { logger } from "../app/logger";
 import { resolveIPFSUrl } from "./ipfs/resolve";
 import { domainToActionDomain } from "./hypercerts-filters";
 
-// =============================================================================
-// Helpers
-// =============================================================================
-
 function getString(value: unknown): string | undefined {
   return typeof value === "string" ? value : undefined;
 }
@@ -37,10 +33,6 @@ export function normalizeHypercertStatus(status?: string | null): HypercertStatu
       return "unknown";
   }
 }
-
-// =============================================================================
-// Work Metadata Extraction
-// =============================================================================
 
 /** A work's domain is not read here: it is its action's (see `getWorkActionDomains`). */
 export function extractWorkMetadata(metadata: string | undefined): {
@@ -73,10 +65,6 @@ export function extractWorkMetadata(metadata: string | undefined): {
     return {};
   }
 }
-
-// =============================================================================
-// IPFS Metadata
-// =============================================================================
 
 export function parseMetadataPayload(payload: unknown): Partial<HypercertRecord> {
   if (!isRecord(payload)) return {};
@@ -124,10 +112,6 @@ export async function getHypercertMetadataFromIpfs(
     return {};
   }
 }
-
-// =============================================================================
-// Assessment Metadata Prefill
-// =============================================================================
 
 /**
  * Metadata fields that can be prefilled from an assessment.

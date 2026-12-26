@@ -76,9 +76,7 @@ export const CREATE_ALLOWLIST_ABI = [
   },
 ] as const;
 
-// =============================================================================
 // Marketplace Adapter ABIs (HypercertMarketplaceAdapter.sol)
-// =============================================================================
 
 /**
  * OrderStructs.Maker tuple type for ABI encoding.
@@ -218,9 +216,7 @@ export const MARKETPLACE_ADAPTER_ABI = [
   },
 ] as const;
 
-// =============================================================================
 // HypercertsModule ABIs (Hypercerts.sol)
-// =============================================================================
 
 /**
  * HypercertsModule — functions for listing/delisting hypercerts for yield.
@@ -304,9 +300,7 @@ export const HYPERCERTS_MODULE_ABI = [
   },
 ] as const;
 
-// =============================================================================
 // TransferManager ABIs (for one-time approval setup)
-// =============================================================================
 
 /**
  * TransferManager — approval functions needed for marketplace setup.

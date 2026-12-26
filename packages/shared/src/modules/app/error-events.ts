@@ -14,10 +14,6 @@ import { appCodeRecovery } from "./cache-recovery";
 
 const IS_DEBUG = import.meta.env.VITE_POSTHOG_DEBUG === "true";
 
-// ============================================================================
-// ERROR RECOVERY TRACKING
-// ============================================================================
-
 /**
  * Track when a user retries after an error.
  */
@@ -54,10 +50,6 @@ export function trackErrorRecovery(originalError: unknown, context: ErrorContext
   });
 }
 
-// ============================================================================
-// GLOBAL ERROR HANDLERS
-// ============================================================================
-
 let globalHandlersInitialized = false;
 let cleanupGlobalHandlers: (() => void) | null = null;
 
@@ -77,7 +69,6 @@ export function initGlobalErrorHandlers(): () => void {
     return () => {};
   }
 
-  // Handle uncaught errors
   const handleError = (event: ErrorEvent) => {
     // Ignore errors from browser extensions or cross-origin scripts
     if (!event.filename || event.filename.includes("extension://")) return;
@@ -136,7 +127,6 @@ export function initGlobalErrorHandlers(): () => void {
     logger.info("[ErrorTracking] Global error handlers initialized");
   }
 
-  // Return cleanup function
   cleanupGlobalHandlers = () => {
     window.removeEventListener("vite:preloadError", handlePreloadError);
     window.removeEventListener("error", handleError);
@@ -151,10 +141,6 @@ export function initGlobalErrorHandlers(): () => void {
 
   return cleanupGlobalHandlers;
 }
-
-// ============================================================================
-// UPLOAD ERROR TRACKING
-// ============================================================================
 
 export type UploadErrorCategory = "ipfs_init" | "file_upload" | "json_upload" | "encoding";
 
@@ -299,9 +285,7 @@ export function trackUploadBatchProgress(context: {
   });
 }
 
-// ============================================================================
 // REACT ERROR BOUNDARY HELPER
-// ============================================================================
 
 /**
  * Track an error caught by a React Error Boundary.

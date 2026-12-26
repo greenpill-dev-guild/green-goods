@@ -37,7 +37,6 @@ export function useFilteredActions(
 ): UseFilteredActionsResult {
   const { search, sort, domain } = filters;
 
-  // Filter by domain
   let working = actions;
   if (domain !== undefined) {
     working = working.filter((action) => action.domain === domain);
@@ -53,7 +52,6 @@ export function useFilteredActions(
     );
   }
 
-  // Sort
   let filteredActions: Action[];
   if (sort === "title") {
     filteredActions = [...working].sort((a, b) =>
@@ -65,7 +63,6 @@ export function useFilteredActions(
     filteredActions = [...working];
   }
 
-  // Compute filter state
   const isDomainFiltered = domain !== undefined;
   const isSortFiltered = sort !== "default";
   const isSearchActive = !!search;

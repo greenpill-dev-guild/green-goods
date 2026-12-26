@@ -147,14 +147,12 @@ export function createMutationErrorHandler(config: MutationErrorHandlerConfig) {
         ? formatMessage({ id: key, defaultMessage: fallback }, parsed.messageValues)
         : fallback;
 
-    // Determine display message
     const displayMessage = parsed.isKnown
       ? localized(parsed.messageKey, message)
       : getFallbackMessage
         ? getFallbackMessage(authMode ?? null)
         : "Transaction failed. Please try again.";
 
-    // Determine display title
     const displayTitle = parsed.isKnown
       ? localized(parsed.titleKey, title)
       : getFallbackTitle
@@ -187,7 +185,6 @@ export function createMutationErrorHandler(config: MutationErrorHandlerConfig) {
       }
     }
 
-    // Debug logging
     if (DEBUG_ENABLED) {
       debugError(`[${source}] ${toastContext} failed`, error, {
         gardenAddress,

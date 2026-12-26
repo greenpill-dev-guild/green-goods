@@ -4,10 +4,6 @@ import { ensSlugSchema } from "../ens/slug";
 import { type Address, Domain } from "../../types/domain";
 import { utf8ByteLength } from "../../utils/app/text";
 
-// ---------------------------------------------------------------------------
-// Constants
-// ---------------------------------------------------------------------------
-
 /**
  * The longest garden name, in UTF-8 bytes: GardenAccount reverts `NameTooLong`
  * past it, on create and on rename. An accented letter takes two bytes, so a
@@ -21,15 +17,9 @@ export function gardenNameFits(name: string): boolean {
   return utf8ByteLength(name.trim()) <= GARDEN_NAME_MAX_LENGTH;
 }
 
-// ---------------------------------------------------------------------------
 // Address schema (Ethereum 0x-prefixed, 40 hex chars)
-// ---------------------------------------------------------------------------
 
 const addressSchema = z.string().regex(/^0x[a-fA-F0-9]{40}$/, "Invalid Ethereum address");
-
-// ---------------------------------------------------------------------------
-// Garden creation schema
-// ---------------------------------------------------------------------------
 
 export const createGardenSchema = z.object({
   name: z
@@ -51,9 +41,7 @@ export type CreateGardenFormInput = z.input<typeof createGardenSchema>;
 export type CreateGardenFormOutput = z.output<typeof createGardenSchema>;
 export type CreateGardenFormData = CreateGardenFormInput;
 
-// ---------------------------------------------------------------------------
 // Per-step field maps for wizard trigger() validation
-// ---------------------------------------------------------------------------
 
 /**
  * Fields validated on each wizard step.
@@ -66,10 +54,6 @@ export const gardenStepFields = {
 } satisfies Record<string, readonly (keyof CreateGardenFormData)[]>;
 
 export type GardenStepId = keyof typeof gardenStepFields;
-
-// ---------------------------------------------------------------------------
-// Default values
-// ---------------------------------------------------------------------------
 
 export function createDefaultGardenForm() {
   return {

@@ -106,7 +106,6 @@ export async function scheduleTask<T>(
     }
   }, fallbackDelay);
 
-  // Handle abort signal
   signal?.addEventListener("abort", () => {
     clearTimeout(timeoutId);
     reject(new DOMException("Aborted", "AbortError"));

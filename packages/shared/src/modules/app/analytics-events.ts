@@ -17,8 +17,6 @@ import type { Address } from "../../types/domain";
 import type { GardenRole } from "../../utils/blockchain/garden-roles";
 import { track, type TrackOptions } from "./posthog";
 
-// TRACKER FACTORY
-
 export type { AuthMode } from "../../types/auth";
 type MemberType = GardenRole;
 export type AuthPasskeySource = "server" | "local_cache" | "restore" | "unknown";
@@ -57,10 +55,7 @@ export function createTracker<T extends Record<string, unknown>>(
   return (props: T) => track(eventName, toSnakeCase(props), options);
 }
 
-// EVENT NAMES
-
 export const ANALYTICS_EVENTS = {
-  // Auth
   AUTH_PASSKEY_REGISTER_STARTED: "auth_passkey_register_started",
   AUTH_PASSKEY_REGISTER_SUCCESS: "auth_passkey_register_success",
   AUTH_PASSKEY_REGISTER_FAILED: "auth_passkey_register_failed",
@@ -73,14 +68,12 @@ export const ANALYTICS_EVENTS = {
   AUTH_SESSION_RESTORED: "auth_session_restored",
   AUTH_SWITCH_METHOD: "auth_switch_method",
 
-  // Garden Join
   GARDEN_JOIN_STARTED: "garden_join_started",
   GARDEN_JOIN_SUCCESS: "garden_join_success",
   GARDEN_JOIN_FAILED: "garden_join_failed",
   GARDEN_JOIN_CANCELLED: "garden_join_cancelled",
   GARDEN_JOIN_ALREADY_MEMBER: "garden_join_already_member",
 
-  // Work Submission
   WORK_SUBMISSION_STARTED: "work_submission_started",
   WORK_SUBMISSION_QUEUED: "work_submission_queued",
   WORK_SUBMISSION_SUCCESS: "work_submission_success",
@@ -92,7 +85,6 @@ export const ANALYTICS_EVENTS = {
   WORK_WALLET_REQUEST_EXPIRED: "work_wallet_request_expired",
   WORK_WALLET_REQUEST_FAILED: "work_wallet_request_failed",
 
-  // Work Approval
   WORK_APPROVAL_STARTED: "work_approval_started",
   WORK_APPROVAL_SUCCESS: "work_approval_success",
   WORK_APPROVAL_FAILED: "work_approval_failed",
@@ -131,13 +123,10 @@ export const ANALYTICS_EVENTS = {
   ADMIN_ACTION_CREATE_FAILED: "admin_action_create_failed",
   ADMIN_ACTION_UPDATE_SUCCESS: "admin_action_update_success",
 
-  // Admin: Harvest distribution
   ADMIN_HARVEST_DISTRIBUTION_STARTED: "admin_harvest_distribution_started",
   ADMIN_HARVEST_DISTRIBUTION_HARVEST: "admin_harvest_distribution_harvest",
   ADMIN_HARVEST_DISTRIBUTION_OUTCOME: "admin_harvest_distribution_outcome",
 } as const;
-
-// AUTH TRACKING
 
 type AuthPasskeyTelemetry = {
   source: AuthPasskeySource;
@@ -182,8 +171,6 @@ export const trackAuthSwitchMethod = createTracker<{
   to: "passkey" | "wallet";
 }>(ANALYTICS_EVENTS.AUTH_SWITCH_METHOD);
 
-// GARDEN JOIN TRACKING
-
 /** One join press: its start and its one ending share the send act's `attempt_id` (PRD-1561). */
 type GardenJoinAttempt = { gardenAddress: string; authMode: AuthMode; attemptId: string };
 
@@ -212,8 +199,6 @@ export const trackGardenJoinCancelled = createTracker<GardenJoinAttempt>(
 export const trackGardenJoinAlreadyMember = createTracker<
   Pick<GardenJoinAttempt, "gardenAddress" | "attemptId">
 >(ANALYTICS_EVENTS.GARDEN_JOIN_ALREADY_MEMBER);
-
-// WORK SUBMISSION TRACKING
 
 const workSubmissionTrackerOptions = { includeSessionId: false };
 
@@ -293,8 +278,6 @@ export const trackWorkSubmissionOffline = createTracker<
   WorkTrackingSafeMetadata & { reason: "offline" | "connection-unconfirmed" | "not-sent" }
 >(ANALYTICS_EVENTS.WORK_SUBMISSION_OFFLINE, workSubmissionTrackerOptions);
 
-// WORK APPROVAL TRACKING
-
 type WorkReviewTracking = AttemptMetadata & {
   workUID: string;
   gardenAddress: string;
@@ -333,8 +316,6 @@ export const trackWorkApprovalPresentationFailed = createTracker<{
   anonymizeIdentity: true,
   includeSessionId: false,
 });
-
-// WALLET SUBMISSION TIMING
 
 export function trackWalletSubmissionTiming(props: {
   gardenAddress: string;

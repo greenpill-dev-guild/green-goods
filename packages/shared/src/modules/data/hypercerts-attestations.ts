@@ -8,10 +8,6 @@ import { domainToActionDomain } from "./hypercerts-filters";
 import { extractWorkMetadata } from "./hypercerts-metadata";
 import { getGardenHypercerts } from "./hypercerts-fetch";
 
-// =============================================================================
-// Work Domains
-// =============================================================================
-
 /**
  * The domain of each work's action, keyed by action UID. A work attestation names its action but
  * no domain, and an action's domain is fixed when it is registered, so it is the work's domain.
@@ -43,10 +39,6 @@ export async function getWorkActionDomains(
   return workDomains;
 }
 
-// =============================================================================
-// EAS Attestation Fetching
-// =============================================================================
-
 /**
  * Fetches specific attestations by their UIDs.
  *
@@ -69,11 +61,9 @@ export async function getAttestationsByUIDs(uids: string[]): Promise<HypercertAt
     const workUIDs = approvedApprovals.map((a) => a.workUID);
     const works = await getWorksByUIDs(workUIDs);
 
-    // Create lookup map
     const worksByUID = new Map(works.map((w) => [w.id, w]));
     const workDomains = await getWorkActionDomains(works, DEFAULT_CHAIN_ID);
 
-    // Build attestations
     const attestations: HypercertAttestation[] = [];
     for (const approval of approvedApprovals) {
       const work = worksByUID.get(approval.workUID);
@@ -113,10 +103,6 @@ export async function getAttestationsByUIDs(uids: string[]): Promise<HypercertAt
     return [];
   }
 }
-
-// =============================================================================
-// Bundle Checking
-// =============================================================================
 
 export interface BundledAttestationInfo {
   uid: string;

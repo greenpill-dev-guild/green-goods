@@ -26,11 +26,9 @@ export interface TransactionInfo {
 }
 
 export interface AdminState {
-  // Selected chain
   selectedChainId: number;
   setSelectedChainId: (chainId: number) => void;
 
-  // Garden management
   selectedGarden: Garden | null;
   setSelectedGarden: (garden: Garden | null) => void;
   lastGardenIdsByScope: Record<string, string | null>;
@@ -48,7 +46,6 @@ export interface AdminState {
   removeTransaction: (txHash: string) => void;
   clearPendingTransactions: () => void;
 
-  // Attestation tracking
   lastAttestationId: string | null;
   setLastAttestationId: (id: string | null) => void;
 }
@@ -67,11 +64,9 @@ export const useAdminStore = create<AdminState>()(
   subscribeWithSelector(
     persist(
       (set, get) => ({
-        // Chain management
         selectedChainId: DEFAULT_CHAIN_ID,
         setSelectedChainId: (chainId) => set({ selectedChainId: chainId }),
 
-        // Garden management
         selectedGarden: null,
         setSelectedGarden: (garden) => set({ selectedGarden: garden }),
         lastGardenIdsByScope: {},
@@ -102,7 +97,6 @@ export const useAdminStore = create<AdminState>()(
           }));
         },
 
-        // Transaction tracking
         pendingTransactions: {},
         addPendingTransaction: (txHash, type) => {
           set((state) => ({
@@ -131,7 +125,6 @@ export const useAdminStore = create<AdminState>()(
         },
         clearPendingTransactions: () => set({ pendingTransactions: {} }),
 
-        // Attestation tracking
         lastAttestationId: null,
         setLastAttestationId: (id) => set({ lastAttestationId: id }),
       }),

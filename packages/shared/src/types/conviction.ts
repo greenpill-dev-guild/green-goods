@@ -1,17 +1,9 @@
 import type { Address } from "./domain";
 
-// ============================================
-// HatsModule Strategy Configuration
-// ============================================
-
 export interface SetConvictionStrategiesParams {
   gardenAddress: Address;
   strategies: Address[];
 }
-
-// ============================================
-// HypercertSignalPool Types
-// ============================================
 
 /** Support change for a hypercert in the signal pool */
 export interface HypercertSignal {
@@ -85,9 +77,7 @@ export interface SetRoleHatIdsParams {
   hatIds: bigint[];
 }
 
-// ============================================
 // Frontend View-Models (Tier 3 of admin design handoff)
-// ============================================
 // These types are the visual layer for ConvictionMeter and WeightAllocator.
 // Tier 4 maps the on-chain types above
 // (HypercertEntry / ConvictionWeight / MemberPower) into these shapes.

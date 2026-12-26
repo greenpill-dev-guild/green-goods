@@ -7,10 +7,6 @@ import {
 } from "./client";
 import { createGatewayChain, type IpfsGateway, type IpfsReadOptions } from "./gateway";
 
-// ============================================================================
-// HELPERS
-// ============================================================================
-
 function trimLeadingSlashes(value: string): string {
   return value.replace(/^\/+/, "");
 }
@@ -18,10 +14,6 @@ function trimLeadingSlashes(value: string): string {
 function isPotentialIpfsCid(value: string): boolean {
   return /^(Qm[1-9A-HJ-NP-Za-km-z]{44}|b[a-z0-9]{20,})$/i.test(value);
 }
-
-// ============================================================================
-// IPFS REFERENCE PARSING
-// ============================================================================
 
 interface ParsedIpfsReference {
   cid: string;
@@ -84,10 +76,6 @@ export function canonicalizeIPFSIdentifier(value: string): string {
   return parsed?.canonicalId ?? value.trim();
 }
 
-// ============================================================================
-// GATEWAY URL RESOLUTION
-// ============================================================================
-
 /**
  * Returns deduplicated list of IPFS gateway base URLs, including
  * configured Pinata gateways and hardcoded fallbacks.
@@ -130,10 +118,6 @@ export function resolveIPFSUrl(url: string, customGateway?: string): string {
   const base = trimTrailingSlashes(customGateway || getPinataGatewayUrl() || getGatewayUrl());
   return `${base}/ipfs/${parsed.canonicalId}`;
 }
-
-// ============================================================================
-// FILE FETCHING
-// ============================================================================
 
 export function tryParseJson<T = unknown>(value: string): T | null {
   try {
@@ -193,9 +177,7 @@ export async function getJsonByHash<T = unknown>(
   return gatewayChainFor(hash).readJson<T>(hash, options);
 }
 
-// ============================================================================
 // AVATAR / IMAGE RESOLUTION
-// ============================================================================
 
 /**
  * Resolves avatar URL from various formats (ipfs://, ar://, http, etc.)
