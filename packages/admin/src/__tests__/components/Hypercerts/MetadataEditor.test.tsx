@@ -15,8 +15,6 @@ import { IntlProvider } from "react-intl";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { renderWithProviders as render } from "../../test-utils";
 
-// Mock dependencies
-
 vi.mock("@green-goods/shared/components/DatePicker/DatePicker", () => {
   // The stand-in keeps the contract of the real picker: it shows the local
   // calendar day of the value it is given, and hands back local midnight of the
@@ -68,10 +66,6 @@ vi.mock("@green-goods/shared/components/DatePicker/DatePicker", () => {
 });
 
 import { MetadataEditor } from "../../../components/Hypercerts/Steps/MetadataEditor";
-
-// ============================================
-// Test Fixtures
-// ============================================
 
 function createMockDraft(overrides: Partial<HypercertDraft> = {}): HypercertDraft {
   return {

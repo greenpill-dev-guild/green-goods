@@ -48,10 +48,6 @@ vi.mock("../../../components/Hypercerts/DistributionChart", () => ({
 
 import { DistributionConfig } from "../../../components/Hypercerts/Steps/DistributionConfig";
 
-// ============================================
-// Test Fixtures
-// ============================================
-
 const TOTAL_UNITS = 100000000n;
 
 function createMockAllowlist(count: number = 3): AllowlistEntry[] {
@@ -195,7 +191,6 @@ describe("components/Hypercerts/DistributionConfig", () => {
         })
       );
 
-      // Test each mode
       const modes = ["equal", "count", "value", "custom"];
       for (const mode of modes) {
         const button = screen.getByText(new RegExp(mode, "i"));

@@ -12,8 +12,6 @@ import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { renderWithProviders, screen } from "./test-utils";
 
-// ── Hoisted mocks ──────────────────────────────────────────────────────────
-
 const {
   mockUseGardenUrlSync,
   mockUseStaleGardenGuard,
@@ -160,8 +158,6 @@ vi.mock("@/components/Layout/PageTransition", () => ({
 }));
 
 import { CanvasLayout } from "@/components/Layout/CanvasLayout";
-
-// ── Tests ──────────────────────────────────────────────────────────────────
 
 describe("Workspace State Integration", () => {
   beforeEach(() => {

@@ -11,8 +11,6 @@ import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { renderWithProviders, screen } from "../test-utils";
 
-// ── Mocks ──────────────────────────────────────────────────────────────────
-
 const mockPermissions = vi.hoisted(() => ({
   current: {
     showWork: true,
@@ -159,8 +157,6 @@ vi.mock("@/components/Layout/PageTransition", () => ({
 }));
 
 import { CanvasLayout } from "@/components/Layout/CanvasLayout";
-
-// ── Tests ──────────────────────────────────────────────────────────────────
 
 describe("Toolbar Visibility", () => {
   beforeEach(() => {

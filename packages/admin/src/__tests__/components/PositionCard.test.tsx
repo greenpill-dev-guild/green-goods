@@ -825,7 +825,6 @@ describe("PositionCard", () => {
         })
       );
 
-      // Open dialog
       await user.click(screen.getByText("Emergency pause"));
 
       // Find the confirm button in the dialog (second "Emergency pause" text)

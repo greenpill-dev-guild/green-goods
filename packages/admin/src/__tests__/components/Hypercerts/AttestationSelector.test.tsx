@@ -12,7 +12,6 @@ import { createElement } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { renderWithProviders as render } from "../../test-utils";
 
-// Mock dependencies
 vi.mock("@green-goods/shared/components/Alert", () => ({
   Alert: ({ children }: { children?: React.ReactNode }) => {
     const React = require("react");
@@ -124,10 +123,6 @@ vi.mock("@green-goods/shared/utils/time", () => ({
 }));
 
 import { AttestationSelector } from "../../../components/Hypercerts/Steps/AttestationSelector";
-
-// ============================================
-// Test Fixtures
-// ============================================
 
 function createMockAttestation(
   overrides: Partial<HypercertAttestation> = {}

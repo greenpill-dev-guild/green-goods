@@ -307,9 +307,7 @@ export const WorkspaceToneMatrix: Story = {
   },
 };
 
-// ---------------------------------------------------------------------------
 // AdminSelect — the form select sharing this field anatomy (added 2026-08-29)
-// ---------------------------------------------------------------------------
 
 const CYCLE_OPTIONS = (
   <>

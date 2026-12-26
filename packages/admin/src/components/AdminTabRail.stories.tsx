@@ -49,8 +49,6 @@ const meta: Meta<typeof AdminTabRail> = {
 export default meta;
 type Story = StoryObj<typeof AdminTabRail>;
 
-// --- helpers ----------------------------------------------------------------
-
 const SM_BREAKPOINT_PX = 640;
 const DESKTOP_CELL_MAX_PX = 180;
 const ADMIN_MOBILE_390_VIEWPORT = {
@@ -105,8 +103,6 @@ function StagesDemo({
     />
   );
 }
-
-// --- core variants ---------------------------------------------------------
 
 export const LabelsOnly: Story = {
   render: () => {
@@ -413,8 +409,6 @@ export const StateCatalog: Story = {
   },
 };
 
-// --- count-state coverage --------------------------------------------------
-
 /** Zero-count badges suppressed; >99 collapse to "99+". */
 export const CountStates: Story = {
   render: () => {
@@ -454,8 +448,6 @@ export const CountStates: Story = {
     await expect(canvas.getByRole("tab", { name: "None" })).toBeVisible();
   },
 };
-
-// --- tone matrix -----------------------------------------------------------
 
 function ToneFrame({
   tone,
@@ -519,8 +511,6 @@ export const ActionsTone: Story = {
     await expect(getComputedStyle(active).color).toBe("rgb(91, 44, 201)");
   },
 };
-
-// --- reduced motion ---------------------------------------------------------
 
 /**
  * Reduced motion — the tone wash transition + bg color transition still
