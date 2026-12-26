@@ -1,8 +1,8 @@
 /**
  * Action Form Schema & Types
  *
- * Zod schema for creating actions, shared by CreateAction, EditAction, and
- * tests. It is the validation layer only: there is no `useActionForm` hook.
+ * Zod schema for creating actions. Editing one has its own schema. This is the
+ * validation layer only: there is no `useActionForm` hook.
  */
 
 import { z } from "zod";

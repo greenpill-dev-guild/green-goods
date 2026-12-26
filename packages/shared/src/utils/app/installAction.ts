@@ -3,7 +3,7 @@
  *
  * Public install CTAs render `data-install-action` from `useInstallGuidance`.
  * This helper turns the action type into a real handler: a link to `#install`
- * would only scroll to the section the CTA already sits in.
+ * is a dead end for a CTA that already sits in that section.
  *
  * The handler is a plain function, not a hook, so callers can pass deps
  * once at the top of the component and reuse the result without extra

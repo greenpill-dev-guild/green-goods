@@ -39,9 +39,7 @@ function clampAllocation(value: number): number {
 
 /**
  * WeightAllocator — list of proposals with sliders that sum to ≤100%.
- *
- * It sits inline at the top of Community → Governance and renders whatever it
- * is given.
+ * It renders whatever proposals it is given.
  */
 export function WeightAllocator({
   proposals,
