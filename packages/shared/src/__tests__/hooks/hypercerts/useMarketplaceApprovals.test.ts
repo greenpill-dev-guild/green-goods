@@ -376,11 +376,28 @@ describe("useMarketplaceApprovals grant", () => {
     await waitFor(() => expect(mocks.getReceipt).toHaveBeenCalledTimes(1));
     await waitFor(() => expect(view.result.current.isChecking).toBe(false));
     expect(view.result.current.isPending).toBe(true);
+    // Nobody can act on a lookup that failed, so the steward sees no error.
+    expect(view.result.current.error).toBeNull();
 
     mocks.getReceipt.mockResolvedValueOnce({ status: "reverted", transactionHash: hash });
     act(() => view.result.current.checkPending());
     await waitFor(() => expect(view.result.current.isPending).toBe(false));
     expect(mocks.sendTransaction).toHaveBeenCalledOnce();
+  });
+  it("releases a send whose receipt cannot be read once the approval itself is on", async () => {
+    const hash = `0x${"ab".repeat(32)}`;
+    mocks.getReceipt.mockRejectedValueOnce(new Error("RPC unavailable"));
+    mocks.sendTransaction.mockResolvedValueOnce({ hash, confirmation: "pending" });
+    const view = renderHookWithQueryClient(() => useMarketplaceApprovals(), { queryClient });
+    act(() => view.result.current.grantApprovals());
+    await waitFor(() => expect(view.result.current.isPending).toBe(true));
+    await waitFor(() => expect(view.result.current.isGranting).toBe(false));
+
+    mocks.checkApprovals.mockResolvedValue({ exchangeApproved: true, minterApproved: false });
+    act(() => view.result.current.checkPending());
+    await waitFor(() => expect(view.result.current.isPending).toBe(false));
+    expect(mocks.getReceipt).toHaveBeenCalledOnce();
+    expect(view.result.current.error).toBeNull();
   });
   it("records a second press as held while the first send may still land", async () => {
     mocks.sendTransaction.mockResolvedValueOnce({ hash: "0xproposal", confirmation: "pending" });
