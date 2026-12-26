@@ -13,6 +13,7 @@ import {
   ContractFunctionZeroDataError,
 } from "viem";
 import { DEFAULT_CHAIN_ID } from "../../config/default-chain";
+import { logger } from "../../modules/app/logger";
 import { isZeroAddress } from "../../utils/blockchain/address";
 import { readGardenRole } from "../../utils/blockchain/garden-role-reads";
 import { GARDEN_ROLE_FUNCTIONS, type GardenRole } from "../../utils/blockchain/garden-roles";
@@ -25,16 +26,14 @@ export interface UseGardenRolesResult {
   error?: Error | null;
 }
 
-/** Some role checks got no answer. `roles` holds the ones that did. */
-class GardenRolesReadError extends Error {
-  constructor(
-    readonly roles: GardenRole[],
-    cause: unknown
-  ) {
-    super("Some garden roles could not be read", { cause });
-    this.name = "GardenRolesReadError";
-  }
+interface GardenRolesRead {
+  /** The roles whose check answered yes. */
+  roles: GardenRole[];
+  /** Some check got no answer, so the account may hold more. */
+  unanswered: boolean;
 }
+
+const UNANSWERED = new Error("Some garden roles could not be read");
 
 /** The garden's contract refused the check or has none, which is an answer: not that role. */
 function isContractAnswer(error: unknown): boolean {
@@ -52,7 +51,7 @@ async function fetchGardenRoles(
   gardenAddress: Address,
   userAddress: Address,
   chainId: number
-): Promise<GardenRole[]> {
+): Promise<GardenRolesRead> {
   const roles = Object.keys(GARDEN_ROLE_FUNCTIONS) as GardenRole[];
   const results = await Promise.allSettled(
     roles.map((role) => readGardenRole(gardenAddress, userAddress, role, chainId))
@@ -66,8 +65,14 @@ async function fetchGardenRoles(
     (result): result is PromiseRejectedResult =>
       result.status === "rejected" && !isContractAnswer(result.reason)
   );
-  if (unanswered) throw new GardenRolesReadError(held, unanswered.reason);
-  return held;
+  if (unanswered) {
+    logger.warn("Some garden role checks got no answer", {
+      source: "useGardenRoles",
+      gardenAddress,
+      error: unanswered.reason,
+    });
+  }
+  return { roles: held, unanswered: Boolean(unanswered) };
 }
 
 /**
@@ -85,13 +90,14 @@ export function useGardenRoles(
     queryKey: roleKeys.gardenRoles(gardenAddress ?? undefined, userAddress ?? undefined),
     queryFn: () => fetchGardenRoles(gardenAddress as Address, userAddress as Address, chainId),
     enabled,
-    staleTime: STALE_TIME_MEDIUM,
+    // The roles that were read stay in place while the next look asks for the rest again.
+    staleTime: ({ state }) => (state.data?.unanswered ? 0 : STALE_TIME_MEDIUM),
     retry: false,
   });
 
   return {
-    roles: query.error instanceof GardenRolesReadError ? query.error.roles : (query.data ?? []),
+    roles: query.data?.roles ?? [],
     isLoading: query.isLoading,
-    error: query.error,
+    error: query.error ?? (query.data?.unanswered ? UNANSWERED : null),
   };
 }

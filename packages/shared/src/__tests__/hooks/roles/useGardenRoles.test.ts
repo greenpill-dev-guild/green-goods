@@ -111,6 +111,35 @@ describe("useGardenRoles", () => {
     expect(result.current.roles).toEqual(["steward"]);
   });
 
+  it("keeps the roles it read in place while a failed check is asked again", async () => {
+    let answer = (_functionName: string): Promise<boolean> => Promise.reject(new Error("timeout"));
+    mockReadContract.mockImplementation((_config: unknown, args: unknown) => {
+      const { functionName } = args as { functionName: string };
+      return functionName === "isFunder"
+        ? answer(functionName)
+        : Promise.resolve(functionName === "isOperator");
+    });
+    const first = renderHookWithQueryClient(() => useGardenRoles(MOCK_GARDEN, MOCK_USER), {
+      queryClient,
+    });
+    await waitFor(() => {
+      expect(first.result.current.error).toBeTruthy();
+    });
+
+    let settle: (value: boolean) => void = () => undefined;
+    answer = () => new Promise((resolve) => (settle = resolve));
+    const second = renderHookWithQueryClient(() => useGardenRoles(MOCK_GARDEN, MOCK_USER), {
+      queryClient,
+    });
+
+    expect(second.result.current).toMatchObject({ roles: ["steward"], isLoading: false });
+    expect(first.result.current.roles).toEqual(["steward"]);
+    settle(true);
+    await waitFor(() => {
+      expect(second.result.current).toMatchObject({ roles: ["steward", "funder"], error: null });
+    });
+  });
+
   it("takes a contract without the check as not holding that role", async () => {
     mockReadContract.mockImplementation(async (_config: unknown, args: unknown) => {
       const { functionName } = args as { functionName: string };

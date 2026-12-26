@@ -49,8 +49,9 @@ export const roleKeys = {
     ["greengoods", "role", "protocolRoles", address?.toLowerCase(), chainId] as const,
   stewardGardens: (address?: Address, chainId?: number) =>
     ["greengoods", "role", "stewardGardens", address, chainId] as const,
+  // Saved on the device: a new shape takes a new name, so an older app never reads it.
   gardenRoles: (gardenId?: string, address?: Address) =>
-    ["greengoods", "role", "gardenRoles", gardenId, address] as const,
+    ["greengoods", "role", "gardenRoleChecks", gardenId, address] as const,
   hasRole: (gardenId?: string, address?: Address, role?: string) =>
     ["greengoods", "role", "hasRole", gardenId, address, role] as const,
   /** Any of the six roles, read strictly: a failed read is an error, not "no". */
