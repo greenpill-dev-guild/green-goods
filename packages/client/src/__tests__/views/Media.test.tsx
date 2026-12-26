@@ -483,7 +483,6 @@ describe("WorkMedia", () => {
 
     const galleryInput = document.getElementById("work-media-upload") as HTMLInputElement;
 
-    // Simulate file selection
     fireEvent.change(galleryInput, { target: { files: fileListFrom([mockFile]) } });
 
     // setImages should be called (may be async due to compression)

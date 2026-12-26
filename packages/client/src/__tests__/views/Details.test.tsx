@@ -286,7 +286,6 @@ describe("WorkDetails", () => {
   });
 
   it("sets location status to denied when geolocation is unavailable", () => {
-    // Remove geolocation API
     const original = navigator.geolocation;
     Object.defineProperty(navigator, "geolocation", {
       value: undefined,
@@ -301,7 +300,6 @@ describe("WorkDetails", () => {
     // Should show "Location access denied"
     expect(screen.getByText("Location access denied")).toBeInTheDocument();
 
-    // Restore
     Object.defineProperty(navigator, "geolocation", {
       value: original,
       writable: true,

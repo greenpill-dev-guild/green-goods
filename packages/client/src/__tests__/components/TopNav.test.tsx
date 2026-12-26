@@ -28,10 +28,6 @@ import { TopNav } from "../../components/Navigation/TopNav";
 const renderWithIntl = (element: React.ReactElement) =>
   render(createElement(IntlProvider, { locale: "en", messages: {} }, element));
 
-// ============================================================================
-// Test Data
-// ============================================================================
-
 const mockGarden = {
   id: "0xGarden123",
   chainId: 11155111,
@@ -45,10 +41,6 @@ const mockGarden = {
   stewards: ["0xSteward1"],
   createdAt: Date.now(),
 };
-
-// ============================================================================
-// Tests
-// ============================================================================
 
 describe("components/Navigation/TopNav", () => {
   beforeEach(() => {

@@ -155,12 +155,10 @@ describe("ImagePreviewDialog", () => {
 
     const img = screen.getByAltText("Preview 1");
 
-    // Zoom in first
     const zoomInBtn = screen.getByRole("button", { name: /zoom in/i });
     await user.click(zoomInBtn);
     expect(img.style.transform).toContain("scale(1.25)");
 
-    // Reset
     const resetBtn = screen.getByRole("button", { name: /reset zoom/i });
     await user.click(resetBtn);
     // Scale should reset to 1

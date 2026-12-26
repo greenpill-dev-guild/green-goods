@@ -17,8 +17,6 @@ import { IntlProvider } from "react-intl";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-// --- Mocks ---
-
 const mockUseApp = vi.fn();
 const mockUseYourWorkCount = vi.fn();
 const mockUseUIStore = vi.fn();
