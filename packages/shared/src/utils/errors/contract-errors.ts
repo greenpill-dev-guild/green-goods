@@ -1,7 +1,8 @@
 import { COMMITMENT_POOLING_ERRORS } from "./commitment-confirmation-errors";
 import { extractErrorMessage } from "./extract-message";
 import { HATS_COOKIE_JAR_ERRORS } from "./hats-cookie-jar-errors";
-import { parseRefusedSponsorship, parseUnconfirmedSend } from "./tx-error-classifier";
+import { parseRefusedSponsorship } from "./sponsorship-refusal";
+import { parseUnconfirmedSend } from "./tx-error-classifier";
 import { offlineFailure, parseUnsentFailure } from "./unsent-failures";
 
 export interface ErrorInfo {

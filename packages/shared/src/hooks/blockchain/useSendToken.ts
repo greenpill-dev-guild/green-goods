@@ -38,11 +38,8 @@ import type { Address } from "../../types/domain";
 import { ERC20_BALANCE_ABI, ERC20_TRANSFER_ABI } from "../../utils/blockchain/abis/erc20";
 import { TX_RECEIPT_TIMEOUT_MS } from "../../utils/blockchain/polling";
 import { createMutationErrorHandler } from "../../utils/errors/mutation-error-handler";
-import {
-  isSponsorshipRefusedError,
-  isUnconfirmedTxError,
-  mayStillLand,
-} from "../../utils/errors/tx-error-classifier";
+import { isSponsorshipRefusedError } from "../../utils/errors/sponsorship-refusal";
+import { isUnconfirmedTxError, mayStillLand } from "../../utils/errors/tx-error-classifier";
 import { useUser } from "../auth/useUser";
 import { useSafeMutation } from "../utils/useSafeMutation";
 import { useDelayedInvalidation, useTimeout } from "../utils/useTimeout";

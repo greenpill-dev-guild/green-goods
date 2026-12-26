@@ -308,6 +308,7 @@ describe("parseContractError", () => {
         expect(parseContractError(error).name, error.name).not.toBe("NetworkFeeNotCovered");
         expect(parseContractError(error.message).name, error.name).not.toBe("NetworkFeeNotCovered");
       }
+      expect(parseContractError(answered(429)).name).not.toBe("NetworkFeeNotCovered");
       const refused = new HttpRequestError({ body, url, status: 401 });
       expect(parseContractError(refused).name).toBe("NetworkFeeNotCovered");
       expect(parseContractError(refused.message).name).toBe("NetworkFeeNotCovered");
