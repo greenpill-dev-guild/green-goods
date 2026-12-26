@@ -191,8 +191,6 @@ function assertSharedImportRule() {
 
 assertSharedImportRule();
 
-// ---------------- helpers ----------------
-
 // Directory names to skip when walking source trees.
 const WALK_SKIP_DIRS = new Set([
   "node_modules",
@@ -489,8 +487,6 @@ function gatherArchitectureHits() {
   return hits;
 }
 
-// ---------------- rule scanners ----------------
-
 // Each scanner returns array of { file, line, snippet, rule }.
 
 /** A module that defines React state: it imports React or declares a use* hook. Every .tsx file counts too. */
@@ -510,7 +506,6 @@ function scanRule1(files) {
     const lines = content.split("\n");
     for (let i = 0; i < lines.length; i++) {
       const line = lines[i];
-      // Skip comments
       if (/^\s*(\/\/|\*|\/\*)/.test(line)) continue;
       if (re.test(line) || (/\b(setTimeout|setInterval)\s*$/.test(line) && /^\s*\(/.test(lines[i + 1] ?? ""))) {
         hits.push({
@@ -964,8 +959,6 @@ const RULE_SCANNERS = {
   "rule-19-client-shared-controls": scanRule19,
 };
 
-// ---------------- ratchet baseline ----------------
-
 const BASELINE_RELATIVE_PATH = relative(repoRoot, baselinePath);
 
 export function countRatchetHits(hits) {
@@ -1162,8 +1155,6 @@ export function ratchetFailures({ hits, baseline, context }) {
     : `Ratchet scope: compared with ${context.base}${context.previous === null ? ", which has no ratchet baseline yet" : ""}.`);
   return { failures, notes };
 }
-
-// ---------------- main ----------------
 
 function gatherAllHits({ includeAdvisory = true } = {}) {
   const allHits = gatherArchitectureHits();

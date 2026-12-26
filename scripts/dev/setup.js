@@ -155,7 +155,6 @@ const isHost = options.profile === "host";
 const isIsolated = options.profile === "isolated";
 const isCloud = options.profile === "cloud";
 
-// Simple color helpers
 const c = {
   reset: "\x1b[0m",
   green: "\x1b[32m",
@@ -483,7 +482,6 @@ function reportEnvState() {
 
 console.log(`\n${c.green}🌱 Green Goods Setup${c.reset}${c.dim} (${options.profile})${c.reset}\n`);
 
-// Check dependencies
 log.info("Checking dependencies...\n");
 const hasNode = checkNodeVersion();
 let hasBun = checkVersion("bun", 1, "bun");
@@ -550,7 +548,6 @@ if (shouldRunInstall()) {
 
 reportEnvState();
 
-// Next steps
 console.log(`${c.green}✓ Setup complete!${c.reset}\n`);
 if (isIsolated) {
   console.log(`${c.cyan}Next steps:${c.reset}

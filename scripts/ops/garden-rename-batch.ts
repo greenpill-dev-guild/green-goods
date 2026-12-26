@@ -30,10 +30,6 @@ import {
   parseAbiItem,
 } from "viem";
 
-// ---------------------------------------------------------------------------
-// ABIs (minimal)
-// ---------------------------------------------------------------------------
-
 const GARDEN_ACCOUNT_ABI = [
   {
     type: "function",
@@ -147,10 +143,6 @@ const ERC721_TRANSFER_EVENT = parseAbiItem(
   "event Transfer(address indexed from, address indexed to, uint256 indexed tokenId)"
 );
 
-// ---------------------------------------------------------------------------
-// Chain config
-// ---------------------------------------------------------------------------
-
 const CHAIN_CONFIGS: Record<
   number,
   { label: string; envKey: string; defaultRpcUrl: string }
@@ -176,10 +168,6 @@ const ZERO_ADDRESS = "0x0000000000000000000000000000000000000000";
 const TOKENBOUND_REGISTRY = "0x000000006551c19487814612e58FE06813775758";
 const TOKENBOUND_SALT =
   "0x6551655165516551655165516551655165516551655165516551655165516551";
-
-// ---------------------------------------------------------------------------
-// Types
-// ---------------------------------------------------------------------------
 
 type GardenInfo = {
   tokenId: number;
@@ -215,10 +203,6 @@ type PreparedTransaction = {
   params: CommunityParamsInput;
   calldata: `0x${string}`;
 };
-
-// ---------------------------------------------------------------------------
-// Helpers
-// ---------------------------------------------------------------------------
 
 function usage(): never {
   console.error(
@@ -269,10 +253,6 @@ function deriveCommunityName(
   if (!gardenName || gardenName.trim().length === 0) return null;
   return `${gardenName}${suffix}`;
 }
-
-// ---------------------------------------------------------------------------
-// On-chain data fetching
-// ---------------------------------------------------------------------------
 
 async function loadDeployment(chainId: number) {
   const deploymentPath = path.resolve(
@@ -595,9 +575,7 @@ async function fetchGardenInfo(
   };
 }
 
-// ---------------------------------------------------------------------------
 // Safe TX Builder output
-// ---------------------------------------------------------------------------
 
 function buildSafeTransaction(tx: PreparedTransaction) {
   return {
@@ -656,10 +634,6 @@ async function validatePreparedTransaction(
     data: tx.calldata,
   });
 }
-
-// ---------------------------------------------------------------------------
-// Main
-// ---------------------------------------------------------------------------
 
 async function main() {
   const { values } = parseArgs({

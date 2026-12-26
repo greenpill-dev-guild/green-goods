@@ -104,9 +104,7 @@ const DECLARED_ROLE_MIRRORS = [
 export const BASELINE_MAX_DAYS = 250;
 export const BASELINE_WARN_DAYS = 30;
 
-// ---------------------------------------------------------------------------
 // Pure text extractors (unit-tested in check-ontology.test.mjs)
-// ---------------------------------------------------------------------------
 
 export function stripLineComments(text, marker) {
   return text
@@ -429,10 +427,6 @@ export function parseTsPropertyUnion(source, container, property) {
   return [...propertyMatch[1].matchAll(/["']([^"']+)["']/g)].map((m) => m[1]);
 }
 
-// ---------------------------------------------------------------------------
-// Docs (glossary) parsers
-// ---------------------------------------------------------------------------
-
 export function normalizeDocText(text) {
   return text
     .replace(/<TermAnchor id="[^"]+" \/>/g, "")
@@ -574,9 +568,7 @@ export function titleCase(screaming) {
   return screaming.charAt(0).toUpperCase() + screaming.slice(1).toLowerCase();
 }
 
-// ---------------------------------------------------------------------------
 // Comparison + baseline reconciliation (pure)
-// ---------------------------------------------------------------------------
 
 export function compareMembers(expected, actual, options = {}) {
   const diffs = [];
@@ -680,10 +672,6 @@ export function reconcileBaseline(findings, baseline, today) {
   }
   return { errors, warnings, matched };
 }
-
-// ---------------------------------------------------------------------------
-// Guard runner (filesystem-aware)
-// ---------------------------------------------------------------------------
 
 function readRepoFile(relPath, fatal) {
   const abs = path.join(REPO_ROOT, relPath);
@@ -2551,10 +2539,8 @@ function checkGeneratedArtifacts(ontology, projections) {
   return { errors, rendered: first };
 }
 
-// ---------------------------------------------------------------------------
 // Pack version: the manifest is the ontology pack, and pack.version names its content.
 // The rules and their reasons are in .claude/context/ontology.md, "The pack version".
-// ---------------------------------------------------------------------------
 
 const PACK_FIELDS = ["id", "version", "released_at"];
 const PACK_VERSION = /^(0|[1-9]\d{0,5})\.(0|[1-9]\d{0,5})\.(0|[1-9]\d{0,5})$/;
@@ -2995,10 +2981,6 @@ export function checkPackVersion({ root, ontology, env = process.env }) {
   result.summary = `${baseVersion} to ${version}, a ${needed} change measured from ${first.commit.slice(0, 9)}`;
   return result;
 }
-
-// ---------------------------------------------------------------------------
-// CLI
-// ---------------------------------------------------------------------------
 
 function buildDocs(root) {
   // Docusaurus compiles the generated MDX and data already on disk. Require

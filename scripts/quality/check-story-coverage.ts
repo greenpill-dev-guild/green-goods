@@ -267,7 +267,6 @@ function isTypeOnlyFile(filePath: string): boolean {
       continue;
     }
 
-    // Re-exports of types
     if (trimmed.startsWith("export {") && trimmed.includes("type")) {
       continue;
     }
