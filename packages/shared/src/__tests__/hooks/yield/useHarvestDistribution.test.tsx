@@ -163,6 +163,9 @@ function sharesRegistrationFailedLog() {
 }
 
 const { useHarvestDistribution } = await import("../../../hooks/yield/useHarvestDistribution");
+const { useHarvestDistributionInvalidation } = await import(
+  "../../../hooks/yield/useHarvestDistributionInvalidation"
+);
 
 describe("useHarvestDistribution", () => {
   let queryClient: QueryClient;
@@ -695,5 +698,34 @@ describe("useHarvestDistribution", () => {
     expect(invalidate).toHaveBeenCalledWith(
       expect.objectContaining({ queryKey: expect.arrayContaining(["greengoods", "yield"]) })
     );
+  });
+
+  it("refreshes the garden's cached yield however its address is spelled", () => {
+    const invalidate = vi.spyOn(queryClient, "invalidateQueries");
+    const { result } = renderHookWithProviders(() => useHarvestDistributionInvalidation(), {
+      queryClient,
+    });
+
+    act(() =>
+      result.current({
+        gardenAddress: "0xAbCdEf1234567890AbCdEf1234567890AbCdEf12",
+        assetAddress: ASSET,
+        vaultAddress: VAULT,
+        assetSymbol: "DAI",
+        harvestFirst: true,
+        hadPendingYield: false,
+        thresholdMetBefore: false,
+      })
+    );
+
+    expect(invalidate).toHaveBeenCalledWith({
+      queryKey: [
+        "greengoods",
+        "yield",
+        "allocations",
+        "0xabcdef1234567890abcdef1234567890abcdef12",
+        42161,
+      ],
+    });
   });
 });

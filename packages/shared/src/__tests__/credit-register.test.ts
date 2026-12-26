@@ -45,7 +45,7 @@ describe("Credit records", () => {
 
   it("keeps raw borrower entities and generated indexer types out of client/admin", () => {
     const rawBinding =
-      /@green-goods\/indexer|packages\/indexer\/\.envio|\b(?:CreditLoanProjection|LoanEvent)\b|\bLoan\s*\(\s*(?:where|limit|order_by)/;
+      /@green-goods\/indexer|packages\/indexer\/\.envio|modules\/commitment-pooling\/data-credit|\b(?:CreditLoanProjection|LoanEvent|getCreditLoan|getCreditLoansForSubject)\b|\bLoan\s*\(\s*(?:where|limit|order_by)/;
     for (const packageName of ["client", "admin"]) {
       expect(sourceContains(resolve(process.cwd(), `../${packageName}/src`), rawBinding)).toBe(
         false

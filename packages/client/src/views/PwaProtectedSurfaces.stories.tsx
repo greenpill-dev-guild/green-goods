@@ -133,7 +133,9 @@ export const GardenWorkCapture: Story = {
     const canvas = within(canvasElement);
     const nav = canvas.getByTestId("authenticated-nav");
     expect(nav.className).toContain("translate-y-full");
-    await expect(canvas.getAllByRole("progressbar")[0]).toBeVisible();
+    const step = canvas.getByText("Media");
+    await expect(step).toBeVisible();
+    expect(step.closest("li")).toHaveAttribute("aria-current", "step");
     expect(getComputedStyle(canvas.getByTestId("pwa-work-progress")).backgroundColor).toBe(
       hexToRgb(tokens.colors.tertiary)
     );
