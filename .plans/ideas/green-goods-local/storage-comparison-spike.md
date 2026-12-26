@@ -1,6 +1,6 @@
 # Grove: Solid versus EDV comparison spike
 
-> **Scope, 16 December 2026.** See [the two-device pilot](spec.md#two-device-pilot) for the current roles of the journal PWA, browser extension and Green Goods Hub. The earlier research below remains a reference for its original scope. **25 December 2026:** no recovery code or recovery export exists any more (D71, D80). Where a step below uses one, read it as recovery from the same member's own second device. This fixture has none, since device B belongs to another member, so add a second device for member A before running that step.
+> **Scope, 16 December 2026.** See [the two-device pilot](spec.md#two-device-pilot) for the current roles of the journal PWA, browser extension and Green Goods Hub. The earlier research below remains a reference for its original scope. **25 December 2026:** no recovery code or recovery export exists any more (D71, D80). Where a step below uses one, read it as recovery from the same member's own second device. This fixture has none, since device B belongs to another member. Before running that step, enroll a second device for member A and confirm it holds a copy of what is to be restored.
 
 **Accepted research scope:** 13 November 2026. **State:** planned, unrun. This specifies C1a in [the delivery plan](plan.todo.md#community-sharing-delivery-order), with E22 in [the acceptance gates](eval.md#community-sharing-gates). It authorizes planning the experiment, not installation, deployment or private-data collection. **Sequenced 14 November (D21 and D42 in [spec.md](spec.md#decision-log)):** this is the lane after direct sync between open devices (C10). The MVP moves records by encrypted file only.
 
@@ -50,7 +50,7 @@ An EDV-style envelope on Solid is not an EDV server or proof that an unmodified 
 
 | Concern | Required result | Evidence to retain |
 |---|---|---|
-| Recovery | Device loss can recover authorized content through the documented local recovery path; host reset alone cannot decrypt; unavailable recovery fails visibly | Restore walkthrough, protected export format, new-key enrollment, loss/corruption outcomes |
+| Recovery | Device loss can recover authorized content through the documented local recovery path; host reset alone cannot decrypt; unavailable recovery fails visibly | Restore walkthrough from member A's own second device, enrolled and holding a copy before the loss; new-key enrollment; loss and corruption outcomes |
 | Community permissions | Reader/reviewer cannot add members, access another collection, become publisher or accept writes without the required grant | Signed policy/grant cases; role, audience, expiry and writer denials; no private access inherited just from an onchain role |
 | Host privacy | Full host access reveals no raw content, content keys, recoverable wrapping secret, sensitive titles, model text or media previews | Storage/log/network inspection, unauthorized decryption attempts and metadata inventory |
 | Local keys | All private-key operations for content custody remain local; remote public-key discovery and service credentials are clearly distinguished | Key-provider call tracing, persistence/unlock inspection, no remote KMS dependency |
