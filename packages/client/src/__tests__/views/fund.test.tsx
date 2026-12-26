@@ -444,6 +444,29 @@ describe("FundPage", () => {
     expect(screen.getByTestId("public-funding-receipt")).toHaveTextContent("fi_abc");
   });
 
+  it("scrolls to and highlights a curated Garden before its first approved submission", async () => {
+    const dignity = {
+      ...mockGardens[1],
+      name: "The Dignity Project in Vrygrond",
+      slug: "the-dignity-project-in-vrygrond",
+    };
+    mockUsePublicGardens.mockReturnValue({ data: [mockGardens[0], dignity], isLoading: false });
+    const scroll = vi.spyOn(HTMLElement.prototype, "scrollIntoView").mockImplementation(() => {});
+    try {
+      renderView([`/fund?garden=${dignity.slug}`]);
+      expect(mockUsePublicGardens).toHaveBeenCalledWith(undefined, {
+        includeEditorialListings: true,
+      });
+      const grid = screen.getByTestId("public-fund-garden-grid");
+      const row = within(grid).getByRole("group", { name: `${dignity.name} funding options` });
+      expect(row.parentElement).toBe(grid.firstElementChild);
+      expect(row.parentElement).toHaveClass("ring-primary-action");
+      await waitFor(() => expect(scroll.mock.contexts).toContain(row.parentElement));
+    } finally {
+      scroll.mockRestore();
+    }
+  });
+
   it("renders a stale-query message for /fund?garden=missing", () => {
     renderView(["/fund?garden=missing"]);
     expect(screen.getByText(/garden matching "missing"/)).toBeInTheDocument();
