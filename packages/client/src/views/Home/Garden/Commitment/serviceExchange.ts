@@ -1,3 +1,4 @@
+import { compareAddresses } from "@green-goods/shared/utils/blockchain/address";
 import {
   liveVoucherIssuerName,
   type ServiceAccessAction,
@@ -7,8 +8,6 @@ import {
   type VoucherWalletSnapshot,
 } from "@green-goods/shared/commitment-pooling";
 import type { ServiceExchangeQuote, ServiceExchangeState } from "./ServiceExchangeSheet";
-
-const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 
 /**
  * The exchange the rehearsal's pool quoted, in the sheet's terms, for the wallet that spends it.
@@ -24,9 +23,9 @@ export function exchangeQuoteFromPilot(
   if (!pilot || !quote) return null;
   const assets = [pilot.assets.a, pilot.assets.b];
   const issuerOf = (token: string) =>
-    wallet.issuers.find((entry) => same(entry.asset.token, token));
+    wallet.issuers.find((entry) => compareAddresses(entry.asset.token, token));
   const side = (token: string, amount: bigint) => {
-    const asset = assets.find((entry) => same(entry.token, token)) as ServiceAsset;
+    const asset = assets.find((entry) => compareAddresses(entry.token, token)) as ServiceAsset;
     // The wallet names the issuer it matched; the catalog names the rest, the symbol only an
     // asset in no catalog.
     return {
@@ -44,7 +43,7 @@ export function exchangeQuoteFromPilot(
     // Vouchers the reader issued promise the reader's own service to whoever holds them next.
     input: {
       ...side(quote.inputToken, quote.input),
-      own: spent ? same(spent.account, wallet.account) : false,
+      own: spent ? compareAddresses(spent.account, wallet.account) : false,
     },
     output: side(quote.outputToken, quote.netOutput),
     gross: quote.grossOutput,
@@ -53,8 +52,9 @@ export function exchangeQuoteFromPilot(
     minimum: quote.minimumOutput,
     deadline: Number(quote.deadline),
     held:
-      wallet.holdings.find((holding) => same(holding.issuer.asset.token, quote.inputToken))
-        ?.available ?? 0n,
+      wallet.holdings.find((holding) =>
+        compareAddresses(holding.issuer.asset.token, quote.inputToken)
+      )?.available ?? 0n,
     available: pilot.exchange.inventory,
   };
 }

@@ -1,3 +1,4 @@
+import { compareAddresses } from "@green-goods/shared/utils/blockchain/address";
 import {
   SERVICE_ISSUER_ROUTES,
   type ServiceIssuerAsset,
@@ -28,8 +29,6 @@ export function catalogAssets(
   );
 }
 
-const same = (left: string, right: string) => left.toLowerCase() === right.toLowerCase();
-
 /** The first exchange pool of the route that lists the asset, where its standing is read. */
 export function listingPoolId({ route, asset }: CatalogAsset): string | undefined {
   return route.pools.find((pool) => pool.listings.some((listing) => listing.assetId === asset.id))
@@ -53,7 +52,7 @@ export function ownDrafts(
   records: readonly ServiceIssuerDeskRecord[],
   member: Address | undefined
 ): ServiceIssuerDeskRecord[] {
-  return member ? records.filter(({ draft }) => same(draft.member, member)) : [];
+  return member ? records.filter(({ draft }) => compareAddresses(draft.member, member)) : [];
 }
 
 /** The member's own services: the individual assets whose reserve is their account. */
@@ -62,7 +61,9 @@ export function ownServiceAssets(
   member: Address | undefined
 ): CatalogAsset[] {
   return member
-    ? assets.filter(({ asset }) => asset.kind === "individual" && same(asset.ownerReserve, member))
+    ? assets.filter(
+        ({ asset }) => asset.kind === "individual" && compareAddresses(asset.ownerReserve, member)
+      )
     : [];
 }
 
@@ -88,7 +89,8 @@ export function heldVoucherRows(
     const { chainId, token } = holding.issuer.asset;
     const listed =
       assets.find(
-        (entry) => same(entry.asset.token.address, token) && listingPoolId(entry) !== undefined
+        (entry) =>
+          compareAddresses(entry.asset.token.address, token) && listingPoolId(entry) !== undefined
       ) ?? null;
     return { key: `holding:${chainId}:${token.toLowerCase()}`, holding, listed };
   });
