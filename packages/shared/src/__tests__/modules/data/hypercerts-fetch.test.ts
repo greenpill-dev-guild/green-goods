@@ -101,36 +101,36 @@ describe("getGardenHypercerts read failures", () => {
 });
 
 describe("getHypercertMetadataFromIpfs", () => {
+  const CID = "bafybeigdyrzt5sfp7udm7hu76uh7y26nf3efuylqabf3oclgtqy55fbzdi";
+  const certificate = {
+    name: "Document title",
+    description: "Document description",
+    image: "https://example.com/certificate.png",
+    hypercert: { work_scope: { value: ["Agroforestry", "Waste"] } },
+  };
+
   afterEach(() => {
     vi.unstubAllGlobals();
   });
 
   it("reads the title, description, picture and work scope a certificate's document states", async () => {
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async () =>
-        Response.json({
-          name: "Document title",
-          description: "Document description",
-          image: "https://example.com/certificate.png",
-          hypercert: { work_scope: { value: ["Agroforestry", "Waste"] } },
-        })
-      )
-    );
+    const fetchDocument = vi.fn(async (_url: string) => Response.json(certificate));
+    vi.stubGlobal("fetch", fetchDocument);
 
-    await expect(getHypercertMetadataFromIpfs("ipfs://bafy-metadata")).resolves.toEqual({
+    await expect(getHypercertMetadataFromIpfs(`ipfs://${CID}`)).resolves.toEqual({
       title: "Document title",
       description: "Document description",
       imageUri: "https://example.com/certificate.png",
       workScopes: ["Agroforestry", "Waste"],
     });
+    expect(fetchDocument.mock.calls[0]?.[0]).toMatch(new RegExp(`^https://.+/ipfs/${CID}$`));
   });
 
-  it("adds nothing when the document cannot be read", async () => {
+  it("takes nothing from a gateway's error answer, even one that carries a document", async () => {
     vi.stubGlobal(
       "fetch",
-      vi.fn(async () => new Response(null, { status: 504 }))
+      vi.fn(async () => Response.json(certificate, { status: 504 }))
     );
-    await expect(getHypercertMetadataFromIpfs("ipfs://bafy-metadata")).resolves.toEqual({});
+    await expect(getHypercertMetadataFromIpfs(`ipfs://${CID}`)).resolves.toEqual({});
   });
 });

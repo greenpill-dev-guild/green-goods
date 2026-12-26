@@ -63,7 +63,7 @@ describe("@green-goods/shared/public-contracts", () => {
 
   it("keeps amount limits out of the reasons a funding route is unavailable", () => {
     expectTypeOf<
-      Extract<PublicFundingAvailabilityReasonCode, "amount_below_min" | "amount_above_max">
+      Extract<"amount_below_min" | "amount_above_max", PublicFundingAvailabilityReasonCode>
     >().toBeNever();
   });
 

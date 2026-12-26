@@ -482,11 +482,10 @@ describe("commitment pooling public read boundary", () => {
 
     const configurations = await getSettlementConfigurations(42161);
 
-    expect(mocks.query).toHaveBeenCalledWith(
-      expect.any(String),
-      { chainId: 42161 },
-      "getSettlementConfigurations"
-    );
+    const [document, variables, operation] = mocks.query.mock.calls[0];
+    expect(document).toContain("where: { chainId: { _eq: $chainId } }");
+    expect(document).toContain("gardenerDeliveryEnabled");
+    expect([variables, operation]).toEqual([{ chainId: 42161 }, "getSettlementConfigurations"]);
     expect(
       configurations.map((row) => [row.chainId, row.role, row.gardenerDeliveryEnabled])
     ).toEqual([
@@ -498,8 +497,16 @@ describe("commitment pooling public read boundary", () => {
   });
 
   it("fails a settlement configuration read the indexer fails, rather than repeat the one before it", async () => {
-    mocks.query.mockResolvedValueOnce({ data: { SettlementConfiguration: [] } });
-    await expect(getSettlementConfigurations(42161)).resolves.toEqual([]);
+    mocks.query.mockResolvedValueOnce({
+      data: {
+        SettlementConfiguration: [
+          { chainId: 42161, role: "SOURCE", gardenerDeliveryEnabled: true },
+        ],
+      },
+    });
+    await expect(getSettlementConfigurations(42161)).resolves.toMatchObject([
+      { role: "SOURCE", gardenerDeliveryEnabled: true },
+    ]);
 
     mocks.query.mockResolvedValueOnce({ error: new Error("indexer unavailable") });
     await expect(getSettlementConfigurations(42161)).rejects.toThrow("indexer unavailable");
