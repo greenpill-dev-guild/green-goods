@@ -31,6 +31,8 @@ export function useHypercertListings(gardenAddress?: Address): UseHypercertListi
     },
     enabled: Boolean(gardenAddress),
     staleTime: STALE_TIME_MEDIUM,
+    // A saved list cannot say that its last refresh failed, so it is checked again when it opens.
+    refetchOnMount: "always",
   });
 
   return {
