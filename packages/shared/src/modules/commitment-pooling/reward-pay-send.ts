@@ -48,7 +48,8 @@ import type { Address } from "../../types/domain";
 import { ERC20_ALLOWANCE_ABI } from "../../utils/blockchain/abis/erc20";
 import { isZeroAddress } from "../../utils/blockchain/address";
 import type { TransactionSender } from "../transactions/types";
-import { isSponsorshipRefusedError, mayStillLand } from "../../utils/errors/tx-error-classifier";
+import { isSponsorshipRefusedError } from "../../utils/errors/sponsorship-refusal";
+import { mayStillLand } from "../../utils/errors/tx-error-classifier";
 import { missOfSend } from "./creation-send";
 import {
   REWARD_PAYER_ABI,
