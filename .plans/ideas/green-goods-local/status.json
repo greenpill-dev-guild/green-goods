@@ -10,7 +10,7 @@
     "overall_status": "idea",
     "priority": "p2",
     "created_at": "2026-10-11T10:02:56.686Z",
-    "updated_at": "2026-12-26T06:01:21Z"
+    "updated_at": "2026-12-26T06:23:34Z"
   },
   "links": {
     "brief": "brief.md",
@@ -721,7 +721,7 @@
       "lane": "system",
       "status": "status_reconciled",
       "branch": null,
-      "note": "Recorded D95: a person who passes a pool's limit on open commitments because their promises have different home computers is a clash, shown on every device that holds both records and settled by a steward. Each home still says yes on what it knows. No work lane, tracker or product gate changed."
+      "note": "Recorded D95: a person who passes a pool's limit on open commitments because their promises have different home computers is a clash, shown on every device that holds both records and settled by a steward. Each home still says yes on what it knows. The text of gate E45 changed. No work lane, tracker or gate status changed."
     },
     {
       "timestamp": "2026-12-26T06:01:21Z",
@@ -729,7 +729,15 @@
       "lane": "system",
       "status": "status_reconciled",
       "branch": null,
-      "note": "Brought step F5 and gate E36 into line with D95: the commitment limit holds within one home, and an overshoot across homes is a clash. No work lane, tracker or product gate changed."
+      "note": "Brought step F5 and gate E36 into line with D95: the commitment limit holds within one home, and an overshoot across homes is a clash. The text of gate E36 changed. No work lane, tracker or gate status changed."
+    },
+    {
+      "timestamp": "2026-12-26T06:23:34Z",
+      "actor": "claude",
+      "lane": "system",
+      "status": "status_reconciled",
+      "branch": null,
+      "note": "Corrected 17 text points from two reviews of this plan, and six more found by a second search. The text of gates E16, E21, E29, E30, E32, E36 and E45 changed, and D95's row now cites D79 and says when a commitment counts. No ruling changed. No work lane, tracker or gate status changed."
     }
   ]
 }

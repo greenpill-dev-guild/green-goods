@@ -118,7 +118,7 @@ Certified's [Group Service](https://docs.hypercerts.org/reference/services/certi
 | Assessment | Its author, the revision, the baseline, method, outcome targets, selected Actions and reporting period, and the signature of the author's device. A new one is accepted when its signer can write one in the newest member list the device holds when it arrives, and one already accepted stays in place after its author leaves |
 | Watch topics | A steward's extra topics for the agent, signed by a steward's device |
 | Intention | The requester, the kind (claim, award, vault action or certificate), the amount, the purpose, the approver's signed decision, and its state: prepared, approved, settled or declined |
-| Share approval | The author, the revision's digest, the fields, the recipients, the purpose, the destination, the time. Bound to a digest of the exact content and signed by one of the author's devices |
+| Share approval | The author, the revision's digest, the garden it is shared into and the time. It covers the whole entry, with no picking of parts (D64). Bound to a digest of the exact content and signed by one of the author's devices |
 | Release approval | The steward, the projection's digest, the audience, the destination, the review decisions relied on. It names the garden's rule it was made under, and the author is not asked again (D91). Signed by a steward's device |
 | Review decision | The reviewer, the revision's digest, accept, reject or comment, the time |
 | Account association | The local member or community, the service and account, the garden and chain if relevant, the kind of proof, audience and purpose, expiry, when verified, consent and visibility |
@@ -135,6 +135,6 @@ These are proposed logical records, not package APIs or ontology additions. Use 
 5. An expired or revoked role observation authorizes no new outside write. Offline, keep captures and queue anything that depends on outside authority. Local and public revocation do not propagate to each other; reconciliation names the association and grants affected.
 6. Account changes, shared wallets, garden transfers and controller recovery never merge identities or widen recipients. Check associations and attribution again. Recovering a device never reuses a lost device's key.
 7. A public export may name the community as publisher without publishing any member's association. Public personal identity and public links between accounts each need their own informed consent.
-8. A synced passkey never enrols a device, and unlocking a vault grants no role in a community and no public authority.
+8. A synced passkey never enrolls a device, and unlocking a vault grants no role in a community and no public authority.
 
 E23 exercises several roles in several communities, mismatched service roles, exact versus effective garden role checks, forged associations, stale observations and refusal to publish by default.
