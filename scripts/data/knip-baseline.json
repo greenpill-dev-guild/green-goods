@@ -48,7 +48,6 @@
     "devDependencies": {
       "docs/package.json": ["@tinacms/cli"],
       "package.json": ["@google/design.md", "@lhci/cli", "turbo"],
-      "packages/admin/package.json": ["abitype"],
       "packages/contracts/package.json": ["solhint"],
       "packages/indexer/package.json": ["c8"]
     },
