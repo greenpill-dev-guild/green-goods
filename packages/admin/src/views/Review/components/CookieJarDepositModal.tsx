@@ -321,7 +321,6 @@ export function CookieJarDepositModal({
             </div>
           )}
 
-          {/* Amount */}
           <AdminTextField
             id="deposit-amount"
             label={formatMessage({ id: "app.cookieJar.amount", defaultMessage: "How much" })}
@@ -337,7 +336,6 @@ export function CookieJarDepositModal({
             inputProps={{ inputMode: "decimal" }}
           />
 
-          {/* Wallet balance */}
           <div className="space-y-1">
             <p className="type-meta text-text-soft">
               {formatMessage({
@@ -381,7 +379,6 @@ export function CookieJarDepositModal({
             </Alert>
           ) : null}
 
-          {/* Error feedback */}
           <TxInlineFeedback
             visible={showTxError}
             severity={depositTxError.view.severity}

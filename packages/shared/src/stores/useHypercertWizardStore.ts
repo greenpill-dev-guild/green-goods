@@ -92,7 +92,6 @@ function validateDraft(draft: unknown): HypercertDraft | null {
     return null;
   }
 
-  // Validate and normalize allowlist entries
   const normalizedAllowlist: AllowlistEntry[] = [];
   for (const entry of d.allowlist as unknown[]) {
     if (!entry || typeof entry !== "object") {

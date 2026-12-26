@@ -21,10 +21,6 @@ import { isZeroAddress, ZERO_ADDRESS } from "../../utils/blockchain/address";
 import { getNetworkContracts } from "../../utils/blockchain/contracts";
 import { logger } from "../app/logger";
 
-// =============================================================================
-// Helpers
-// =============================================================================
-
 /** Parse an order tuple returned by the adapter's orders() view function. */
 function parseOrderTuple(orderId: number, tuple: readonly unknown[]): RegisteredOrderView {
   return {
@@ -39,10 +35,6 @@ function parseOrderTuple(orderId: number, tuple: readonly unknown[]): Registered
     active: tuple[9] as boolean,
   };
 }
-
-// =============================================================================
-// On-Chain Order Queries
-// =============================================================================
 
 /**
  * Read registered orders from the HypercertMarketplaceAdapter contract.
@@ -133,10 +125,6 @@ export async function getRegisteredOrders(
   }
 }
 
-// =============================================================================
-// Event-Based Trade History
-// =============================================================================
-
 /**
  * Fetch FractionPurchased events from the adapter to build trade history.
  * Uses viem getLogs with the FractionPurchased event signature.
@@ -171,7 +159,6 @@ export async function getTradeHistory(
       return [];
     }
 
-    // Resolve block timestamps for each log
     const trades: FractionTrade[] = [];
     for (const log of logs) {
       let timestamp = 0;

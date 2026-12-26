@@ -43,8 +43,8 @@ export function VaultActionRouteDialog({ action, gardenAddress }: VaultActionRou
   } = useGardenVaults(vaultGardenAddress, {
     enabled: Boolean(action && vaultGardenAddress),
   });
-  // Closing a Deposit/Withdraw form returns to the endowment tab itself — never to the
-  // `/vault` route, which used to re-pop a duplicate jars-inspector dialog on close.
+  // Closing a Deposit/Withdraw form returns to the endowment tab itself, never to the
+  // `/vault` route.
   const closeTo = adminRoutes.communityEndowment({ gardenId: dialogGardenId });
   const handleClose = useCallback(() => navigate(closeTo), [closeTo, navigate]);
 

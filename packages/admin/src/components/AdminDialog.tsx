@@ -24,10 +24,6 @@ import { AdminDialogBody } from "./AdminDialogBody";
 import { AdminDialogHeader } from "./AdminDialogHeader";
 import { releaseStuckDialogArtifacts } from "./Layout/dialogCloseSafetyNet";
 
-// ============================================================================
-// Types
-// ============================================================================
-
 export interface AdminDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -153,10 +149,6 @@ const closeButtonClasses = cn(
   "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[rgb(var(--tone-focus-ring,var(--m3-primary)))]"
 );
 
-// ============================================================================
-// Component
-// ============================================================================
-
 /**
  * AdminDialog - M3 Basic Dialog, unified on the action-flow chrome
  *
@@ -261,7 +253,6 @@ export function AdminDialog({
   return (
     <Dialog.Root open={open} onOpenChange={handleOpenChange}>
       <Dialog.Portal>
-        {/* Scrim */}
         <Dialog.Overlay
           data-component="AdminDialog"
           data-slot="overlay"
@@ -276,7 +267,6 @@ export function AdminDialog({
           )}
         />
 
-        {/* Dialog panel */}
         <Dialog.Content
           data-component="AdminDialog"
           data-slot="surface"

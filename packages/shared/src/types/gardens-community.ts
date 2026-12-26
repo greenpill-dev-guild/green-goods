@@ -1,9 +1,5 @@
 import type { Address } from "./domain";
 
-// ============================================
-// Weight Schemes
-// ============================================
-
 /**
  * Configurable weight scheme for conviction voting power.
  * Selected at garden mint time and immutable thereafter.
@@ -38,10 +34,6 @@ export const WEIGHT_SCHEME_VALUES: Record<WeightScheme, WeightSchemeConfig> = {
   [WeightScheme.Power]: { community: 30_000, gardener: 90_000, steward: 810_000 },
 };
 
-// ============================================
-// Garden Community
-// ============================================
-
 /** On-chain state for a garden's Gardens V2 RegistryCommunity */
 export interface GardenCommunity {
   /** Garden address this community belongs to */
@@ -57,10 +49,6 @@ export interface GardenCommunity {
   /** Number of power sources registered in the unified registry (informational) */
   powerSourceCount?: number;
 }
-
-// ============================================
-// Signal Pools
-// ============================================
 
 /** Type of signal pool attached to a garden, in IGardensModule.PoolType's order */
 export enum PoolType {
@@ -81,10 +69,6 @@ export interface GardenSignalPool {
   /** RegistryCommunity address this pool is associated with */
   communityAddress: Address;
 }
-
-// ============================================
-// Yield Allocation
-// ============================================
 
 /** Three-way split configuration for yield allocation (in basis points, must sum to 10000) */
 export interface SplitConfig {
@@ -129,10 +113,6 @@ export interface YieldAllocation {
   /** Transaction hash */
   txHash: string;
 }
-
-// ============================================
-// Mutation Parameters
-// ============================================
 
 /** Parameters for triggering yield allocation */
 export interface AllocateYieldParams {

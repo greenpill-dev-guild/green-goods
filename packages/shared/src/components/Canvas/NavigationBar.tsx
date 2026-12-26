@@ -6,10 +6,6 @@ import { FabButton } from "./NavigationBarFab";
 import type { ViewAction } from "./viewActions.types";
 import { useCanvasMobileChromeHidden } from "./useCanvasMobileChromeHidden";
 
-// ----------------------------------------------------------------------------
-// Types
-// ----------------------------------------------------------------------------
-
 export interface ToolbarSlot {
   id: string;
   label: string;
@@ -40,9 +36,7 @@ export interface NavigationBarProps {
   fab?: FabConfig | null;
 }
 
-// ----------------------------------------------------------------------------
 // NavItem sub-component — icon + label inside a floating dock well
-// ----------------------------------------------------------------------------
 
 interface NavItemProps {
   slot: ToolbarSlot;
@@ -104,10 +98,6 @@ function NavItem({ slot, isActive, onNavigate, label, mobile = false }: NavItemP
     </button>
   );
 }
-
-// ----------------------------------------------------------------------------
-// NavigationBar
-// ----------------------------------------------------------------------------
 
 /**
  * Floating dock navigation bar.

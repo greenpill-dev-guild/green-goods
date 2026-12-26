@@ -80,7 +80,6 @@ export {
   createPublicClientForChain,
   getPimlicoApiKey,
   getPimlicoBundlerUrl,
-  getPimlicoPaymasterUrl,
 } from "./pimlico";
 // From react-query.ts
 export { GC_TIMES, queryClient, STALE_TIMES } from "./react-query";

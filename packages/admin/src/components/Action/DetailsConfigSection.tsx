@@ -65,7 +65,6 @@ export function DetailsConfigSection({ config, onChange }: DetailsConfigSectionP
 
   return (
     <div className="space-y-6">
-      {/* Section Settings */}
       <AdminTextField
         id="section-title"
         label={formatMessage({
@@ -109,7 +108,6 @@ export function DetailsConfigSection({ config, onChange }: DetailsConfigSectionP
         })}
       />
 
-      {/* Dynamic Form Inputs */}
       <div>
         <div className="flex items-center justify-between mb-3">
           <AdminCardTitle>

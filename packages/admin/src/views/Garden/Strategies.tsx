@@ -120,7 +120,6 @@ export default function GardenStrategiesView({ layout = "page" }: GardenStrategi
 
   const content = (
     <>
-      {/* Stats */}
       <section className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <div className="surface-inset">
           <p className="type-meta text-text-soft">
@@ -139,7 +138,6 @@ export default function GardenStrategiesView({ layout = "page" }: GardenStrategi
         <Alert variant="info">{formatMessage({ id: "app.conviction.notDeployed" })}</Alert>
       )}
 
-      {/* Strategy list */}
       <section className="surface-inset p-0">
         <div className="border-b border-stroke-soft p-4 sm:p-6">
           <h3 className="type-title-md font-semibold text-text-strong">
@@ -187,7 +185,6 @@ export default function GardenStrategiesView({ layout = "page" }: GardenStrategi
             </div>
           )}
 
-          {/* Add strategy form */}
           {canManage && (
             <AdminTextField
               label={formatMessage({ id: "app.conviction.strategyAddress" })}

@@ -19,10 +19,10 @@ import { gardenersKeys } from "../../config/query-keys/identity";
  * These hooks use React 19's Suspense integration with TanStack Query v5.
  * They will throw a promise while loading, which must be caught by a Suspense boundary.
  *
- * IMPORTANT: Only use these hooks inside a SuspenseBoundary component.
+ * IMPORTANT: Only use these hooks inside a React `Suspense` boundary.
  *
  * @example
- * import { SuspenseBoundary } from "@/components/Boundaries";
+ * import { Suspense } from "react";
  * import { useSuspenseGardens } from "@green-goods/shared/hooks";
  *
  * function GardenList() {
@@ -31,10 +31,9 @@ import { gardenersKeys } from "../../config/query-keys/identity";
  *   return <div>{gardens.map(g => <GardenCard key={g.id} {...g} />)}</div>;
  * }
  *
- * // Wrap with SuspenseBoundary
- * <SuspenseBoundary fallback={<GardenListSkeleton />}>
+ * <Suspense fallback={<GardenListSkeleton />}>
  *   <GardenList />
- * </SuspenseBoundary>
+ * </Suspense>
  */
 
 /**

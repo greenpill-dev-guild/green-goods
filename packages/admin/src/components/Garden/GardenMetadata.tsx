@@ -96,7 +96,6 @@ export const GardenMetadata: React.FC<GardenMetadataProps> = ({
         className
       )}
     >
-      {/* Garden Smart Account */}
       <div className="flex flex-col gap-2">
         <div className="flex items-center gap-2 type-label-sm text-text-soft">
           <RiWallet3Line className="h-3.5 w-3.5 flex-shrink-0" />
@@ -158,7 +157,6 @@ export const GardenMetadata: React.FC<GardenMetadataProps> = ({
         </div>
       </div>
 
-      {/* Garden NFT */}
       <div className="flex flex-col gap-2">
         <div className="flex items-center gap-2 type-label-sm text-text-soft">
           <RiNftLine className="h-3.5 w-3.5 flex-shrink-0" />
@@ -217,7 +215,6 @@ export const GardenMetadata: React.FC<GardenMetadataProps> = ({
         </div>
       </div>
 
-      {/* Quick Actions */}
       {(blockExplorer || openSeaUrl) && (
         <div className="flex flex-col gap-2">
           <div className="type-label-sm text-text-soft">

@@ -34,7 +34,6 @@ export const LIGHT_THEME_VARIABLES = {
   clusterBkg: '#f0fdf4',
   clusterBorder: '#bbf7d0',
   edgeLabelBackground: '#f5f5f5',
-  // Sequence diagrams
   actorBkg: '#dcfce7',
   actorBorder: '#16a34a',
   actorTextColor: '#14532d',
@@ -47,7 +46,6 @@ export const LIGHT_THEME_VARIABLES = {
   loopTextColor: '#14532d',
   activationBkgColor: '#dbeafe',
   activationBorderColor: '#1d4ed8',
-  // State diagrams
   stateBkg: '#dcfce7',
   stateLabelColor: '#14532d',
   transitionColor: '#16a34a',

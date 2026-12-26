@@ -32,7 +32,6 @@ export function InstructionsBuilder({ value, onChange }: InstructionsBuilderProp
 
   return (
     <div className="border border-stroke-soft rounded-lg bg-bg-white">
-      {/* Tab Navigation */}
       <AdminTabRail
         className="px-2"
         ariaLabel={formatMessage({
@@ -66,7 +65,6 @@ export function InstructionsBuilder({ value, onChange }: InstructionsBuilderProp
         ]}
       />
 
-      {/* Tab Content */}
       <div className="p-6">
         {activeTab === "media" && (
           <MediaConfigSection
@@ -90,7 +88,6 @@ export function InstructionsBuilder({ value, onChange }: InstructionsBuilderProp
         )}
       </div>
 
-      {/* JSON Preview */}
       <div className="border-t border-stroke-soft p-4 bg-bg-soft">
         <details>
           <summary className="type-body font-medium text-text-strong cursor-pointer mb-2">

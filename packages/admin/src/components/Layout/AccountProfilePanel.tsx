@@ -88,8 +88,7 @@ export function AccountProfilePanel({
             <SheetDivider />
 
             {/* Wallet — one address row: copy + explorer. Its heading reads like
-                every other sheet section's, with no leading icon (qa-session
-                2026-10-30 OBS-19). */}
+                every other sheet section's, with no leading icon. */}
             <section className="space-y-2">
               <h2 className="type-body font-semibold text-text-strong">
                 {formatMessage({ id: "app.account.wallet", defaultMessage: "Wallet" })}

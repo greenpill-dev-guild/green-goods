@@ -9,16 +9,13 @@
  * @module modules/marketplace
  */
 
-// Approvals
 export type { MarketplaceApprovalCall, MarketplaceApprovals } from "./approvals";
 export { buildApprovalTransactions, checkMarketplaceApprovals } from "./approvals";
-// Client
 export {
   getMarketplaceAddresses,
   getMarketplaceClient,
   isMarketplaceSupported,
   resetMarketplaceClients,
 } from "./client";
-// Signing
 export type { MakerAskOrder, ValidationResult } from "./signing";
 export { buildMakerAsk, signMakerAsk, validateOrder } from "./signing";

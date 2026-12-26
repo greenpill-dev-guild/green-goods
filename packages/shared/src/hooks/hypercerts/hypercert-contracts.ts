@@ -118,7 +118,6 @@ export async function resolveHypercertContracts(chainId: number): Promise<{
       args: [BigInt(chainId)],
     });
 
-    // Validate config response structure
     if (!isNetworkConfig(config)) {
       logger.warn("[hypercert-contracts] Invalid network config response, using fallback", {
         chainId,

@@ -572,7 +572,7 @@ function CampaignCookieJarInlineActions({
 
   return (
     <div className="mt-auto grid gap-4 border-t border-stroke-soft-200 pt-4">
-      {/* Success affordances (Afo decision: transient toast, not a receipt).
+      {/* Success affordances: a transient toast, not a receipt.
           Display-only — the mutations' own onSuccess callbacks keep owning the
           input resets. */}
       <TransactionSuccessAffordance

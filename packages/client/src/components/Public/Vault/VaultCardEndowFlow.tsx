@@ -873,7 +873,6 @@ function CardEndowProviderContent({
     [flowKey, isCurrentFlow, rememberPendingFundedRecovery]
   );
 
-  // ── Render helpers ─────────────────────────────────────────────────────────
   const canEditCheckout = !checkoutInputsLocked;
   const assetDisplay = getOctantVaultAssetDisplayPolicy(
     plan?.cardFunding.tokenSymbol ?? campaign.vault?.asset?.symbol
@@ -1171,7 +1170,6 @@ function CardEndowProviderContent({
     </div>
   );
 
-  // ── recover: email + OTP ───────────────────────────────────────────────────
   if (stage === "recover") {
     return (
       <CheckoutScreen
@@ -1326,7 +1324,6 @@ function CardEndowProviderContent({
     );
   }
 
-  // ── settle: Step 3 — vault deposit and proof ───────────────────────────────
   // Entered only after every payment proof gate passed. The ordered
   // approve -> deposit batch starts automatically; when batching is
   // unsupported or fails, the inline fallback button finishes the same
@@ -1368,7 +1365,6 @@ function CardEndowProviderContent({
     );
   }
 
-  // ── done: positive-share proof + funding proof ─────────────────────────────
   const depositTxUrl = getTxExplorerUrl(campaign.vault?.explorerLink, depositTxHash);
   return (
     <CheckoutScreen

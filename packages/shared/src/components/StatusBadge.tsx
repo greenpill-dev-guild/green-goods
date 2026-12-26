@@ -90,7 +90,6 @@ function getStatusConfig(status: WorkDisplayStatus, variant: "semantic" | "defau
   const iconClass = "w-3 h-3";
 
   if (variant === "semantic") {
-    // Admin-style semantic tokens
     switch (status) {
       case "approved":
         return {

@@ -194,7 +194,6 @@ export function formatTokenAmount(
     return negative ? `-${wholeText}` : wholeText;
   }
 
-  // Use locale-appropriate decimal separator
   const decimalSeparator = (0.1).toLocaleString(resolvedLocale).charAt(1);
   const formatted = `${wholeText}${decimalSeparator}${trimmed}`;
   return negative ? `-${formatted}` : formatted;

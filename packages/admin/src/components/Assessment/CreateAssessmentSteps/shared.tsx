@@ -134,11 +134,6 @@ const DOMAIN_GUIDANCE: Record<Domain, DomainGuidance> = {
   },
 };
 
-// ─── Helper Components ───────────────────────────────────
-
-// (LabeledField retired 2026-08-30 — assessment steps use the admin field
-// family: AdminTextField/AdminTextArea/AdminSelect/AdminFieldGroup.)
-
 export function Section({
   title,
   description,

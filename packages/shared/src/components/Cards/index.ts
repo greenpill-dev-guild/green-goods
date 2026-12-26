@@ -37,7 +37,6 @@ export {
 } from "./MediaCard";
 // PersonRow: one person in a list on both surfaces, an item row led by their avatar
 export { PersonRow, type PersonRowProps } from "./PersonRow";
-// WorkCard
 export {
   WorkCard,
   type WorkCardData,

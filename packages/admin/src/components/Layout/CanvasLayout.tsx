@@ -164,7 +164,6 @@ export function CanvasLayout() {
               })}
             </a>
 
-            {/* ── Body 1: Persistent Chrome — Top Axis (Z3) ── */}
             <div data-region="canvas-area-top" className="canvas-area-top">
               <StableAppBar
                 gardenChip={gardenChipNode}
@@ -176,7 +175,6 @@ export function CanvasLayout() {
               />
             </div>
 
-            {/* ── Body 2: MainSheet — Content Zone (Z2) ── */}
             <MainSheet>
               <main
                 id="main-content"
@@ -184,8 +182,8 @@ export function CanvasLayout() {
                 tabIndex={-1}
                 className="main-scroll-area mx-auto h-full w-full overflow-y-auto pt-2 sm:pt-3"
                 style={{
-                  // Handoff sheet-system.css: floating NavigationBar at bottom: 20px
-                  // with 56px height ⇒ ~100px clearance to keep last content row visible.
+                  // Bottom clearance keeps the last content row above the floating
+                  // NavigationBar.
                   maxWidth: "var(--admin-main-max-width, 1400px)",
                   paddingInline: "var(--admin-main-inline-gutter, 1.25rem)",
                   paddingBottom: isDesktop
@@ -201,7 +199,6 @@ export function CanvasLayout() {
               </main>
             </MainSheet>
 
-            {/* ── Body 3: Persistent Chrome — Navigation Bar (Z3) ── */}
             {/* Nav slots are role-based, not garden-based. Render as soon as auth is
              resolved; slots fade in/out as role permissions resolve via FAIL_OPEN
              defaults in useEffectiveToolbarPermissions. */}
@@ -247,9 +244,8 @@ export function CanvasLayout() {
             </AdminSideSheet>
 
             {/* Persistent left-inspector dialog — content declared by views via
-                useLeftSheetConfig. Renders directly as an AdminDialog (the
-                left/bottom canvas sheets are retired), reading the descriptor's
-                own size + workspace tone. */}
+                useLeftSheetConfig. Renders directly as an AdminDialog, reading
+                the descriptor's own size + workspace tone. */}
             <LeftInspectorDialog fallbackTone={leftDialogTone} />
 
             <CommandPalette open={searchOpen} onOpenChange={setSearchOpen} />

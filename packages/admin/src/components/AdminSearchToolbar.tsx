@@ -4,10 +4,6 @@ import { type ReactNode } from "react";
 import { useIntl } from "react-intl";
 import { cn } from "@green-goods/shared/utils/styles/cn";
 
-// ============================================================================
-// Types
-// ============================================================================
-
 export interface AdminSearchToolbarProps {
   search: string;
   onSearchChange: (value: string) => void;
@@ -15,10 +11,6 @@ export interface AdminSearchToolbarProps {
   children?: ReactNode;
   className?: string;
 }
-
-// ============================================================================
-// Component
-// ============================================================================
 
 /**
  * AdminSearchToolbar — M3 Search Bar
@@ -73,7 +65,6 @@ export function AdminSearchToolbar({
           // canonical ring while the input has focus. Scoped with :has() to
           // the input only — the clear button brings its own ring.
           "has-[input:focus-visible]:ring-2 has-[input:focus-visible]:ring-[rgb(var(--tone-focus-ring,var(--m3-primary)))]",
-          // Layout
           "flex w-full items-center sm:flex-1"
         )}
       >
@@ -108,12 +99,9 @@ export function AdminSearchToolbar({
             className={cn(
               // 28dp circular control inside the 36dp pill, with the 44px finger box (DL-030).
               "mr-1 h-7 w-7 shrink-0 rounded-full",
-              // State layer
               "m3-state-layer admin-hit-target",
               "[--state-layer-color:var(--m3-on-surface-variant)]",
-              // Icon color
               "flex items-center justify-center text-[rgb(var(--m3-on-surface-variant))]",
-              // Focus ring
               "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[rgb(var(--tone-focus-ring,var(--m3-primary)))]"
             )}
           >

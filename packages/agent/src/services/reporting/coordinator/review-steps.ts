@@ -148,7 +148,7 @@ export function answerReviewPrompt(
       (plan.option?.value as "approve" | "reject" | undefined) ??
       decisionFromText(plan.text) ??
       read.decision;
-    if (!decision) return nextReviewStep(writer, review, account.address);
+    if (!decision) return nextReviewStep(writer, review);
     content = decide(content, decision);
   } else if (read.decision) {
     // A decision stated at a later question changes it: "Actually reject, the site is wrong."
@@ -160,7 +160,7 @@ export function answerReviewPrompt(
     // A level only answers the confidence question; beside a rejection it is left out.
     if (next) content = next;
     else if (prompt.kind === "review_confidence" && !read.decision)
-      return nextReviewStep(writer, review, account.address);
+      return nextReviewStep(writer, review);
   }
   // Feedback that opens with the other decision without stating it is a change of mind not
   // understood: the question is put again, and those words never become this decision's public
@@ -168,7 +168,7 @@ export function answerReviewPrompt(
   const other = content.decision === "approve" ? "reject" : "approve";
   if (prompt.kind === "review_feedback" && !read.decision && plan.text)
     if (content.decision && openingDecision(plan.text) === other)
-      return nextReviewStep(writer, review, account.address);
+      return nextReviewStep(writer, review);
   const feedback =
     prompt.kind === "review_feedback" && !read.decision && read.confidence === undefined
       ? (plan.text ?? "")
@@ -179,7 +179,7 @@ export function answerReviewPrompt(
       return writer.say("review.feedbackInvalid");
     if (next) content = next;
   }
-  applyReviewContent(writer, review, content, account.address);
+  applyReviewContent(writer, review, content);
 }
 
 /**
@@ -197,16 +197,15 @@ export function correctReview(writer: TurnWriter, review: ReviewRecord, text: st
   if (read.feedback !== undefined) content = withFeedback(content, read.feedback) ?? content;
   // Saying again what the summary shows makes no new revision: the summary is shown again.
   if (JSON.stringify(content) === JSON.stringify(review.content))
-    return nextReviewStep(writer, review, account.address);
-  applyReviewContent(writer, review, content, account.address);
+    return nextReviewStep(writer, review);
+  applyReviewContent(writer, review, content);
 }
 
 /** Commits changed decision content as the next revision, then asks the next question. */
 function applyReviewContent(
   writer: TurnWriter,
   review: ReviewRecord,
-  content: ReviewRecord["content"],
-  account: string
+  content: ReviewRecord["content"]
 ): void {
   const events =
     reviewRequirements(content).length === 0
@@ -217,7 +216,7 @@ function applyReviewContent(
     return writer.say(frozenReviewReply(writer, review));
   supersedeReviewOperation(writer, review.id);
   if (writer.ctx.prompt) resolvePrompt(writer.core, writer.ctx.prompt.id);
-  nextReviewStep(writer, next, account);
+  nextReviewStep(writer, next);
 }
 
 /**
@@ -257,8 +256,8 @@ export function handleReviewCommand(
       if (writer.ctx.prompt?.kind !== "review_feedback" || !account) return false;
       // Only an approval may go without feedback; a rejection must say why.
       const next = review.content.decision === "approve" ? withFeedback(review.content, "") : null;
-      if (next) applyReviewContent(writer, review, next, account.address);
-      else nextReviewStep(writer, review, account.address);
+      if (next) applyReviewContent(writer, review, next);
+      else nextReviewStep(writer, review);
       return true;
     }
     // A confirmed decision whose signing link and pages have all closed gets a fresh link.
@@ -285,7 +284,7 @@ export function handleReviewCommand(
       if (!account || !ANSWERING.has(reviewState(review))) return false;
       if (command.kind === "new") writer.say("review.resumeFirst");
       if (command.kind === "status" || !isReviewPrompt(writer.ctx.prompt?.kind))
-        nextReviewStep(writer, review, account.address);
+        nextReviewStep(writer, review);
       return true;
     }
     default:
@@ -320,7 +319,7 @@ function confirmReview(
     prompt.subjectId === review.id &&
     prompt.subjectRevision === review.revision;
   if (!current || !prompt || !account || !binding) {
-    if (account) nextReviewStep(writer, review, account.address);
+    if (account) nextReviewStep(writer, review);
     return;
   }
   if (!fromButton && token !== prompt.token)
@@ -336,7 +335,7 @@ function confirmReview(
   const { refused } = commitReview(core, review, [
     { type: "CONFIRMED", revision: review.revision },
   ]);
-  if (refused.length > 0) return nextReviewStep(writer, review, account.address);
+  if (refused.length > 0) return nextReviewStep(writer, review);
   const confirmationId = recordConfirmation(core, {
     subject: { reviewIntentId: review.id },
     revision: review.revision,
@@ -364,7 +363,7 @@ function editReview(writer: TurnWriter, review: ReviewRecord): void {
   if (!EDITABLE.has(reviewState(review)) || !account)
     return writer.say(frozenReviewReply(writer, review));
   const cleared = { ...review.content, decision: null, confidence: null, feedback: null };
-  applyReviewContent(writer, review, cleared, account.address);
+  applyReviewContent(writer, review, cleared);
 }
 
 function cancelReview(writer: TurnWriter, review: ReviewRecord): void {

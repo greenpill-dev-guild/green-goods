@@ -93,7 +93,6 @@ export function filterAttestationsByAssessment(
     if (start && createdOn < toUtcDay(start)) return false;
     if (end && createdOn > toUtcDay(end)) return false;
 
-    // Filter by domain
     if (actionDomain && attestation.domain && attestation.domain !== actionDomain) {
       return false;
     }

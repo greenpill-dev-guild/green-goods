@@ -21,14 +21,12 @@ export interface NetworkContracts {
   yieldSplitter: Address;
   gardensModule: Address;
   greenGoodsENS: Address;
-  // Hypercert marketplace integration
   hypercertExchange: Address;
   hypercertMinter: Address;
   transferManager: Address;
   marketplaceAdapter: Address;
   hypercertsModule: Address;
   strategyHypercertFractionOffer: Address;
-  // GreenWill
   greenWill: Address;
   commitmentPoolingModule: Address;
   commitmentRegistry: Address;
@@ -89,7 +87,6 @@ export interface CreateGardenParams {
   stewards: Address[];
 }
 
-// Contract deployment parameters
 export interface DeploymentParams {
   contractType: string;
   chainId: number;

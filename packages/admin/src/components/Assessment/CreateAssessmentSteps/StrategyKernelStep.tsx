@@ -219,7 +219,6 @@ export function StrategyKernelStep({
     return counts;
   }, [form.smartOutcomes]);
 
-  // Local validation errors
   const fieldErrors = useMemo(
     () => ({
       diagnosis:
@@ -241,7 +240,6 @@ export function StrategyKernelStep({
     [form.diagnosis, form.smartOutcomes, formatMessage]
   );
 
-  // Per-item outcome errors
   const outcomeErrors = form.smartOutcomes.map((o) => ({
     description:
       o.description.trim().length > 0
@@ -341,7 +339,6 @@ export function StrategyKernelStep({
         }
       />
 
-      {/* SMART Outcomes Repeater */}
       <Section
         title={formatMessage({
           id: "app.admin.assessment.strategyKernel.smartOutcomesTitle",
@@ -406,13 +403,11 @@ export function StrategyKernelStep({
           </div>
         </div>
 
-        {/* Array-level error */}
         {showValidation && fieldErrors.smartOutcomes && (
           <p className="type-meta text-error-dark">{fieldErrors.smartOutcomes}</p>
         )}
       </Section>
 
-      {/* Cynefin Phase Selector */}
       <Section
         title={formatMessage({
           id: "app.admin.assessment.strategyKernel.cynefinTitle",

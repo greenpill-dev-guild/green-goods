@@ -33,10 +33,6 @@ function scrollPublicRootToTop() {
   window.scrollTo({ top: 0, left: 0, behavior: "auto" });
 }
 
-function readPublicScrollPosition(): PublicScrollPosition {
-  return getDocumentScrollPosition();
-}
-
 function restorePublicScrollPosition(position: PublicScrollPosition) {
   window.scrollTo({ top: position.top, left: position.left, behavior: "auto" });
 }
@@ -106,10 +102,10 @@ function useLatestPublicScrollPositionRef() {
   useEffect(() => {
     const scrollTarget = window;
     const updateScrollPosition = () => {
-      scrollPositionRef.current = readPublicScrollPosition();
+      scrollPositionRef.current = getDocumentScrollPosition();
     };
     const captureInteractionScrollPosition = () => {
-      interactionScrollPositionRef.current = readPublicScrollPosition();
+      interactionScrollPositionRef.current = getDocumentScrollPosition();
     };
 
     updateScrollPosition();

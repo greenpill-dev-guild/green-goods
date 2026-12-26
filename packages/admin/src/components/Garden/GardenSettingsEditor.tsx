@@ -507,7 +507,6 @@ export const GardenSettingsEditor = forwardRef<
 
         <div className="border-t border-stroke-soft" />
 
-        {/* Open joining */}
         <FactList frame="inset">
           <FactRow
             labelId="garden-settings-open-joining-label"

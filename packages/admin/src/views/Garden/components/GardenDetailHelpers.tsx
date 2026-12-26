@@ -69,7 +69,7 @@ export function AlertRow({ severity, label, actionLabel, onAction }: AlertRowPro
       // label takes: the compact button's 40px block (28px plus the Hub's 6px
       // reserve each side) stays at the top, and the label's first 20px line
       // starts 10px down to share its centre, with the icon centred on that line
-      // too (qa-session 2026-10-30 OBS-07).
+      // too.
       className="flex items-start justify-between gap-3"
     >
       <div className="flex min-w-0 items-start gap-2">

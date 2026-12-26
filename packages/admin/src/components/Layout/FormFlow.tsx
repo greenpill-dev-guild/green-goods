@@ -119,7 +119,7 @@ export function FormFlow({
   }
 
   // Sheet layout: SheetBody (scrolls) + pinned SheetFooter so the actions
-  // stay reachable on long forms. Per handoff `sheet-system.css` anatomy.
+  // stay reachable on long forms.
   if (layout === "sheet") {
     return (
       <>

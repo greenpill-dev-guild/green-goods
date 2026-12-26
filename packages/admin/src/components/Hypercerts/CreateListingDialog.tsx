@@ -226,7 +226,6 @@ export function CreateListingDialog({
       >
         {configuring ? (
           <form id={formId} onSubmit={handleSubmit(onSubmit)} className="space-y-4">
-            {/* Price per unit */}
             <AdminTextField
               id="listing-price-per-unit"
               label={formatMessage({
@@ -263,7 +262,6 @@ export function CreateListingDialog({
               />
             </div>
 
-            {/* Duration */}
             <AdminSelect
               id="listing-duration"
               label={formatMessage({ id: "app.listing.duration", defaultMessage: "Duration" })}
@@ -279,7 +277,6 @@ export function CreateListingDialog({
               ))}
             </AdminSelect>
 
-            {/* Sell leftover toggle */}
             <AdminCheckbox
               ref={sellLeftoverRegistration.ref}
               name={sellLeftoverRegistration.name}

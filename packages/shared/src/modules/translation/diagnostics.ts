@@ -40,7 +40,6 @@ export async function runTranslationDiagnostics() {
     hasAIAPI: hasAI,
   });
 
-  // Check Legacy API
   if (hasLegacy) {
     const api = (self as unknown as ExperimentalTranslation).translation;
     if (api && api.canTranslate) {
@@ -103,7 +102,6 @@ export async function runTranslationDiagnostics() {
   const storedLocale = localStorage.getItem("gg-language");
   logger.info("[Translation Diagnostics] Current locale", { storedLocale });
 
-  // Return diagnostic info
   return {
     isSupported: browserTranslator.isSupported,
     hasAPI: "translation" in self,

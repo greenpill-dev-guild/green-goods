@@ -262,7 +262,6 @@ export function ProtocolRevenueExplorer() {
 
   return (
     <div className={styles.shell}>
-      {/* ─── Inline Summary Card (Glance Layer) ─── */}
       <section className={styles.inlineCard} aria-label="Revenue scenario summary">
         <div className={styles.inlineTop}>
           {renderPresetPills()}
@@ -325,7 +324,6 @@ export function ProtocolRevenueExplorer() {
         )}
       </section>
 
-      {/* ─── Full Explorer Dialog (Deep Dive / Z4 Layer) ─── */}
       <dialog ref={dialogRef} className={styles.dialog} aria-label="Protocol Revenue Explorer">
         <div className={styles.dialogShell}>
           <header className={styles.dialogToolbar}>
@@ -403,7 +401,6 @@ export function ProtocolRevenueExplorer() {
             </section>
 
             <aside className={styles.resultPane} aria-label="Scenario outputs">
-              {/* Summary panel */}
               <div className={styles.summaryPanel}>
                 <div className={styles.stageBadge}>{summary.stage.label}</div>
                 <h3 className={styles.summaryHeading}>
@@ -449,7 +446,6 @@ export function ProtocolRevenueExplorer() {
                 )}
               </div>
 
-              {/* Runway panel */}
               <div className={styles.panel}>
                 <h3 className={styles.panelTitle}>Runway & treasury</h3>
                 <div className={styles.runwayGrid}>
@@ -492,7 +488,6 @@ export function ProtocolRevenueExplorer() {
                 </div>
               </div>
 
-              {/* Preset comparison */}
               <div className={styles.panel}>
                 <h3 className={styles.panelTitle}>Preset comparison</h3>
                 <div className={styles.comparisonGrid}>
@@ -523,7 +518,6 @@ export function ProtocolRevenueExplorer() {
                 </div>
               </div>
 
-              {/* Projection chart */}
               <div className={styles.panel}>
                 <h3 className={styles.panelTitle}>Revenue projection</h3>
                 <div className={styles.projectionControls}>
@@ -595,7 +589,6 @@ export function ProtocolRevenueExplorer() {
                 </div>
               </div>
 
-              {/* Revenue mix */}
               <div className={styles.panel}>
                 <h3 className={styles.panelTitle}>Revenue mix</h3>
                 {renderMixBar()}
@@ -655,7 +648,6 @@ export function ProtocolRevenueExplorer() {
                 </div>
               )}
 
-              {/* Token upside */}
               {inputs.tokenSupply > 0 && inputs.revenueMultiple > 0 && (
                 <div className={styles.panel}>
                   <h3 className={styles.panelTitle}>Token upside by stage</h3>

@@ -2,10 +2,6 @@ import { logger } from "./logger";
 
 const IS_DEBUG = import.meta.env.VITE_POSTHOG_DEBUG === "true";
 
-// ============================================================================
-// BREADCRUMB TRAIL
-// ============================================================================
-
 export interface BreadcrumbEntry {
   /** When the action occurred */
   timestamp: number;

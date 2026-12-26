@@ -21,10 +21,6 @@ import type { useGardenDerivedState } from "../../garden/useGardenDerivedState";
 import { pushRouteItem } from "../../navigation/useCanvasSearchParams";
 import { resolveAdminWorkspaceSectionRoute } from "../navigation/workspaceNavigation";
 
-// ============================================================================
-// Types
-// ============================================================================
-
 export type ReviewPipelineStage = AdminReviewMode;
 export type SortDirection = "newest" | "oldest";
 export type ReviewWorkScope = AdminReviewWorkScope;
@@ -40,15 +36,7 @@ export {
   WORK_DETAIL_CONTENT_ID_PREFIX,
 } from "../navigation/sheetRegistry";
 
-// ============================================================================
-// Constants
-// ============================================================================
-
 export const REVIEW_STAGE_RAIL_ID = "review-stage";
-
-// ============================================================================
-// Header Stats — Review
-// ============================================================================
 
 export interface ReviewHeaderStatsInput {
   hasSelectedGarden: boolean;
@@ -85,10 +73,6 @@ export function buildReviewHeaderStats({
     },
   ];
 }
-
-// ============================================================================
-// Utility Functions
-// ============================================================================
 
 export function resolvePipelineStageFromPath(pathname: string): ReviewPipelineStage {
   if (pathname.startsWith("/review/assess")) return "assess";
@@ -129,10 +113,6 @@ export function buildSortOptions(formatMessage: FormatMessage): SortOption[] {
   ];
 }
 
-// ============================================================================
-// Stage Config
-// ============================================================================
-
 // Two queues, then two kinds of record: work to review, promises to confirm,
 // then the garden's assessments and its hypercerts (DL-082). The stage ids and
 // their /review routes predate the Assessments and Hypercerts labels and keep
@@ -165,10 +145,6 @@ export const PIPELINE_STAGE_CONFIG = [
     icon: RiMedalLine,
   },
 ] as const;
-
-// ============================================================================
-// Stage Label Helpers
-// ============================================================================
 
 type FormatMessage = (
   descriptor: { id: string; defaultMessage: string },
@@ -206,10 +182,6 @@ export function getSearchPlaceholder(
   return formatMessage(SEARCH_PLACEHOLDERS[stage]);
 }
 
-// ============================================================================
-// Route Helpers
-// ============================================================================
-
 export function resolveOpenSectionRoute(
   tab: "overview" | "impact" | "work" | "community",
   section: string,
@@ -226,9 +198,6 @@ export function resolveOpenSectionRoute(
   });
 }
 
-// ============================================================================
-// View Actions — Review
-// ============================================================================
 //
 // Stable trio: the same creation actions render on every stage, in the same
 // order, so button positions never shift as the steward moves between tabs.

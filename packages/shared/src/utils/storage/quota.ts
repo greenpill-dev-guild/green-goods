@@ -23,10 +23,6 @@ import {
   PERSIST_MAX_AGE,
 } from "../../config/query-persistence";
 
-// ============================================================================
-// TYPES
-// ============================================================================
-
 export interface StorageQuotaInfo {
   /** Used storage in bytes */
   used: number;
@@ -46,10 +42,6 @@ export interface StorageQuotaThresholds {
   /** Percentage threshold for "critical" storage warning (default: 90) */
   criticalThreshold: number;
 }
-
-// ============================================================================
-// CONSTANTS
-// ============================================================================
 
 /** Default threshold for "low storage" warning */
 export const DEFAULT_LOW_THRESHOLD = 80;
@@ -77,10 +69,6 @@ export interface RefetchableStorageCleanupResult {
   deletedCaches: string[];
   clearedPersistedQueries: boolean;
 }
-
-// ============================================================================
-// CORE FUNCTIONS
-// ============================================================================
 
 /**
  * Check if the Storage API is available in the current environment.
@@ -315,10 +303,6 @@ export function formatBytes(bytes: number): string {
 
   return `${value.toFixed(i > 0 ? 1 : 0)} ${units[i]}`;
 }
-
-// ============================================================================
-// ANALYTICS & TRACKING
-// ============================================================================
 
 /**
  * Track storage quota status for analytics.

@@ -96,7 +96,6 @@ export function AudioRecorder({
 
   return (
     <div className={cn("flex flex-col gap-2", className)}>
-      {/* Recording controls */}
       {state === "idle" && (
         <Button
           data-piece-control
@@ -121,14 +120,12 @@ export function AudioRecorder({
 
       {state === "recording" && (
         <div className="flex items-center gap-3">
-          {/* Amplitude indicator */}
           <div
             className="h-8 w-8 rounded-full bg-error-base transition-transform"
             style={{ transform: `scale(${0.6 + amplitude * 0.4})` }}
             aria-hidden="true"
           />
 
-          {/* Timer */}
           <span
             className="tabular-nums text-sm font-medium text-text-strong-950"
             aria-live="polite"
@@ -137,7 +134,6 @@ export function AudioRecorder({
           </span>
           <span className="text-xs text-text-soft-400">/ {formatTime(maxDuration)}</span>
 
-          {/* Remaining warning */}
           {remaining <= 30 && (
             <span className="text-xs text-warning-base" aria-live="polite">
               {remaining}s left
@@ -193,7 +189,6 @@ export function AudioRecorder({
         </div>
       )}
 
-      {/* Error message */}
       {error && (
         <p className="text-xs text-error-base" role="alert">
           {error}

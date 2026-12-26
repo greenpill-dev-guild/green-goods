@@ -1,4 +1,3 @@
-/* oxlint-disable no-console -- a CLI rig prints its own progress */
 // The webrtc item of the G0 rig: browser-only direct sync between separate headless Brave
 // processes on this machine, with no ICE servers. The rig carries each setup code from one page to
 // the other, standing in for a QR code shown on one screen and scanned by the other camera.

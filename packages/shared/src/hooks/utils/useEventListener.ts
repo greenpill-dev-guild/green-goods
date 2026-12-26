@@ -99,7 +99,6 @@ export function useEventListener<T extends EventTarget, K extends keyof EventMap
         ? { capture, once, passive, signal }
         : undefined;
 
-    // Add listener
     target.addEventListener(eventName, eventListener, listenerOptions);
 
     // Cleanup on unmount or when dependencies change

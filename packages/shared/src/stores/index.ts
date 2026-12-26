@@ -2,14 +2,12 @@
 
 export { useStaleGardenGuard } from "../hooks/admin-ui/useStaleGardenGuard";
 
-// Admin Store
 export type { AdminState, Garden, TransactionInfo, TransactionStatus } from "./useAdminStore";
 export {
   ADMIN_GARDEN_PREFERENCES_STORAGE_KEY,
   getAdminGardenScopeKey,
   useAdminStore,
 } from "./useAdminStore";
-// Create Assessment Store
 export type {
   CreateAssessmentFormState,
   CreateAssessmentStore,
@@ -39,7 +37,6 @@ export {
   commitmentProofDraftKey,
   useCommitmentProofDraftStore,
 } from "./useCommitmentProofDraftStore";
-// Create Garden Store
 export type {
   CreateGardenFormState,
   CreateGardenStep,
@@ -51,7 +48,7 @@ export {
   resetCreateGardenStore,
   useCreateGardenStore,
 } from "./useCreateGardenStore";
-// Garden State Store (per-garden UI state — Phase 2)
+// Garden State Store (per-garden UI state)
 export type {
   GardenState,
   GardenStateStore,
@@ -63,7 +60,6 @@ export {
   GARDEN_STATE_STORAGE_KEY,
   useGardenStateStore,
 } from "./useGardenStateStore";
-// Hypercert Wizard Store
 export type {
   HypercertWizardStore,
   MintingState,
@@ -74,7 +70,6 @@ export {
   isHypercertMintingInProgress,
   useHypercertWizardStore,
 } from "./useHypercertWizardStore";
-// Sheet Orchestrator Store
 export type {
   SheetOrchestratorState,
   ViewSheetState,
@@ -83,15 +78,12 @@ export {
   SHEET_STATE_STORAGE_KEY,
   useSheetOrchestratorStore,
 } from "./useSheetOrchestratorStore";
-// UI Store
 export {
   type UIState,
   useUIStore,
   type WorkDashboardPendingFilter,
   type WorkDashboardTab,
 } from "./useUIStore";
-// Work Flow Store
 export type { WorkDraftState, WorkFlowState } from "./useWorkFlowStore";
 export { useWorkFlowStore } from "./useWorkFlowStore";
-// Work Flow Types
 export { WorkTab } from "./workFlowTypes";

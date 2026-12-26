@@ -260,12 +260,11 @@ export interface VoucherBookingRowView {
 function voucherBookingRow(
   booking: VoucherBooking,
   intl: Intl,
-  now: number,
   nowMs: number
 ): VoucherBookingRowView {
   const { formatMessage } = intl;
   const { service, stage } = booking;
-  const act = voucherBookingAct(booking, now);
+  const act = voucherBookingAct(booking);
   if (
     stage.kind === "return-failed" ||
     stage.kind === "transfer-failed" ||
@@ -381,7 +380,7 @@ export function voucherOfferRow(
   nowMs: number
 ): (VoucherBookingRowView & { booking: VoucherBooking | null }) | null {
   const booking = vouchers.bookingFor(commitmentId);
-  if (booking) return { ...voucherBookingRow(booking, intl, vouchers.now, nowMs), booking };
+  if (booking) return { ...voucherBookingRow(booking, intl, nowMs), booking };
   const asks = vouchers.snapshot.asks.filter((ask) => ask.commitmentId === commitmentId);
   if (asks.length === 0) return null;
   const deposited = asks.some((ask) => selectVoucherAskStage(ask, vouchers.now) === "ready");

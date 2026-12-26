@@ -145,7 +145,6 @@ export function useInstallGuidance({
   isInstalling = false,
 }: InstallGuidanceOptions): InstallGuidance {
   return useMemo(() => {
-    // Desktop scenario
     if (!isMobile) {
       return {
         browserInfo: DESKTOP_BROWSER_INFO,
@@ -179,7 +178,6 @@ export function useInstallGuidance({
       };
     }
 
-    // Already installed
     if (installedAppEvidence.status === "installed") {
       return {
         browserInfo: detectMobileBrowser(platform),

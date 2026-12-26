@@ -37,19 +37,16 @@ export interface CategorizedError {
  * Known error message patterns and their categories
  */
 const ERROR_PATTERNS: Array<{ pattern: RegExp; category: ErrorCategory }> = [
-  // Network errors
   { pattern: /\b(network|fetch|timeout|connection|disconnected|offline)\b/i, category: "network" },
   { pattern: /failed to fetch|net::ERR/i, category: "network" },
 
-  // Auth errors
   { pattern: /unauthorized|unauthenticated|not authenticated/i, category: "auth" },
   { pattern: /session expired|login required|wallet not connected/i, category: "auth" },
 
-  // Permission errors
   { pattern: /forbidden|not allowed|permission denied|access denied/i, category: "permission" },
   { pattern: /not a gardener|not a member|not authorized/i, category: "permission" },
 
-  // Blockchain errors (wallet rejection moved here for consistency with blockchain-errors.ts)
+  // Blockchain errors, wallet rejection included, as in blockchain-errors.ts
   { pattern: /user rejected|user denied|user cancelled/i, category: "blockchain" },
   { pattern: /insufficient funds|insufficient balance|exceeds balance/i, category: "blockchain" },
   { pattern: /out of gas|execution reverted|transaction failed/i, category: "blockchain" },
@@ -63,7 +60,6 @@ const ERROR_PATTERNS: Array<{ pattern: RegExp; category: ErrorCategory }> = [
     category: "blockchain",
   },
 
-  // Storage errors
   { pattern: /\b(quota|storage|indexeddb|localStorage)\b/i, category: "storage" },
   { pattern: /ipfs|\b(media upload|upload failed)\b|\bcid\b/i, category: "storage" },
   { pattern: /not initialized.*initializeIpfs/i, category: "storage" },
@@ -126,7 +122,6 @@ export function categorizeError(error: unknown): CategorizedError {
     }
   }
 
-  // Default to unknown category
   return {
     message: message || "An unexpected error occurred",
     category: "unknown",

@@ -1,7 +1,7 @@
 /**
  * Relative-time formatting.
  *
- * Split out of `time.ts` so the locale-aware path has one home: `time.ts` owns
+ * Kept apart from `time.ts` so the locale-aware path has one home: `time.ts` owns
  * absolute formatting, parsing, and range helpers, this file owns "how long
  * ago".
  */

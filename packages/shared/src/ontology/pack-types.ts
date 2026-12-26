@@ -1,6 +1,6 @@
 /**
  * Types for the manifest as an ontology pack that local builds pin: which content it is, what moved
- * in it, and the words it retired but keeps readable. Split from types.ts, which keeps the
+ * in it, and the words it retired but keeps readable. Kept apart from types.ts, which holds the
  * code-backed ontology shapes.
  */
 

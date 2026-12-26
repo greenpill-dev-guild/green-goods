@@ -19,10 +19,6 @@ import { Link, type LinkProps } from "react-router-dom";
 
 type Tone = "default" | "dark";
 
-// ============================================================================
-// Text atoms
-// ============================================================================
-
 interface EditorialKickerProps {
   children: ReactNode;
   tone?: Tone;
@@ -145,10 +141,6 @@ export function EditorialNumeral({ children, tone = "default", className }: Edit
   );
 }
 
-// ============================================================================
-// Structural atoms
-// ============================================================================
-
 interface EditorialDividerProps {
   tone?: Tone;
   className?: string;
@@ -214,9 +206,7 @@ export function EditorialMetaRow({ items, tone = "default", className }: Editori
   );
 }
 
-// ============================================================================
 // Action atoms — buttons + links
-// ============================================================================
 
 // The primary and secondary atoms are the editorial dialect over the shared
 // Button (DL-024): shape, height, press morph, and hit area come from the
@@ -399,9 +389,7 @@ export function EditorialLinkArrow({
   );
 }
 
-// ============================================================================
 // Domain chip — filter affordance with optional domain ink
-// ============================================================================
 
 export type EditorialDomain = "all" | DomainTokenSlug;
 
@@ -452,9 +440,7 @@ export function EditorialDomainChip({
   );
 }
 
-// ============================================================================
 // Glossary tooltip — first-mention vocabulary primer
-// ============================================================================
 
 interface EditorialTermTooltipProps {
   /** The term itself, displayed inline with a dotted underline. */

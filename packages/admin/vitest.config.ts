@@ -48,7 +48,6 @@ export default defineConfig({
         find: "@walletconnect/utils",
         replacement: resolve(__dirname, "../shared/src/__mocks__/walletconnect-utils.ts"),
       },
-      // Shared package aliases
       {
         find: "@green-goods/shared/hooks",
         replacement: resolve(__dirname, "../shared/src/hooks"),

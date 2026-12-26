@@ -4,7 +4,7 @@
  * What the commitment inspector may offer, decided against the contract rather
  * than against the shape of the record: readiness for an ordinary submission
  * and for the steward override, who may raise or resolve a dispute, and the
- * full act table the panel renders from. Split out of `steward-selectors`,
+ * full act table the panel renders from. Kept apart from `steward-selectors`,
  * which is at its source-structure cap.
  *
  * @module modules/commitment-pooling/commitment-act-permissions

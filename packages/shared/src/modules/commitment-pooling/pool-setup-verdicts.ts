@@ -5,7 +5,7 @@
  * effect on chain, and which contract call it sends once its cycle id is
  * known. Every answer comes from the module's own reads, never from what the
  * app remembers sending, so a write that was mined but reported as failed is
- * recognised on retry. Split from the planning half, which is at its
+ * recognised on retry. Kept apart from the planning half, which is at its
  * source-structure cap.
  *
  * @module modules/commitment-pooling/pool-setup-verdicts

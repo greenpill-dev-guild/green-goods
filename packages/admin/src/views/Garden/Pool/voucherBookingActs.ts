@@ -21,9 +21,9 @@ const returnAuthorized = (range: { returnCeiling?: bigint; returnAuthorized?: bo
  * return is authorized yet, even at zero. Reported and ready, it waits on the member. A visit
  * sent with no report readable waits on the member too: its promise is frozen once it went for
  * confirmation, so evidence can't be added. Hub days are undated passes (ruled 5 December 2026),
- * so a started visit's report is due at once; `_now`, the chain's time, gates nothing here.
+ * so a started visit's report is due at once, whatever the chain's time.
  */
-export function voucherBookingAct(booking: VoucherBooking, _now: number): VoucherBookingAct | null {
+export function voucherBookingAct(booking: VoucherBooking): VoucherBookingAct | null {
   const { service, stage } = booking;
   if (
     stage.kind === "return-failed" ||

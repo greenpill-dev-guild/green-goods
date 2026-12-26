@@ -70,7 +70,6 @@ export const HATS_COOKIE_JAR_ERRORS: Record<string, ErrorInfo> = {
     actionKey: "app.errors.hatsJar.invalidOperationalLimits.action",
     recoverable: false,
   },
-  // PolicyNotReady(uint256 readyAt)
   "0xb667e963": {
     name: "PolicyNotReady",
     titleKey: REFUSED_TITLE_KEY,

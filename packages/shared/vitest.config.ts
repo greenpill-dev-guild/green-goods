@@ -41,7 +41,6 @@ const sharedReactRealPath = fs.realpathSync(sharedReactSymlinkPath);
 const sharedReactDomRealPath = fs.realpathSync(sharedReactDomSymlinkPath);
 
 export default defineConfig({
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   plugins: [react()],
   test: {
     environment: "happy-dom",

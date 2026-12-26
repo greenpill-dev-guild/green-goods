@@ -110,7 +110,7 @@ export function ToConfirmTab({
           ) : null}
           <div className="flex flex-col gap-(--gg-list-gap)">
             {/* Every row here waits on the reader, so what kind of ask it is leads its
-                details, where a second pill used to sit under the row. */}
+                details. */}
             {group.rows.map((row) => (
               <PromiseRow
                 key={row.commitment.id}

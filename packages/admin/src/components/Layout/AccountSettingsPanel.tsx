@@ -101,7 +101,6 @@ export function AccountSettingsPanel({
 
   return (
     <SheetBody {...accountPanelBodyProps(layout, className)}>
-      {/* Appearance */}
       <section className="space-y-3">
         <SettingsSectionHeader
           title={formatMessage({ id: "hub.settings.theme", defaultMessage: "Theme" })}
@@ -121,7 +120,6 @@ export function AccountSettingsPanel({
 
       <SheetDivider />
 
-      {/* Language */}
       <section className="space-y-3">
         <SettingsSectionHeader
           title={formatMessage({ id: "hub.settings.language", defaultMessage: "Language" })}
@@ -167,7 +165,6 @@ export function AccountSettingsPanel({
 
       <SheetDivider />
 
-      {/* About */}
       <section className="space-y-3">
         <SettingsSectionHeader
           title={formatMessage({ id: "hub.settings.about", defaultMessage: "About" })}

@@ -51,7 +51,6 @@ export function useEnsAvatar(
         return cached;
       }
 
-      // Fetch from ENS
       const avatarUrl = await resolveEnsAvatar(normalized, options);
 
       // Cache the result if found

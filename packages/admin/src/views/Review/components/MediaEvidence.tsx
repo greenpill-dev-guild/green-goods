@@ -48,7 +48,6 @@ export function MediaEvidence({
         {formatMessage({ id: "admin.work.mediaEvidence", defaultMessage: "Media Evidence" })}
       </h3>
 
-      {/* Photo grid */}
       {resolvedMedia.length > 0 ? (
         <EvidencePhotoGrid
           sources={resolvedMedia}

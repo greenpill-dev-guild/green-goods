@@ -170,7 +170,7 @@ export function PublicFundingCard({ open, garden, intent, onClose }: PublicFundi
     activeMutation.reset();
   }, [open, activeMutation]);
 
-  // Escape closes (mirrors PublicFundingMethodSelector behaviour).
+  // Escape closes the card, except while a payment is being submitted.
   useEffect(() => {
     if (!open) return;
     const handler = (event: KeyboardEvent) => {

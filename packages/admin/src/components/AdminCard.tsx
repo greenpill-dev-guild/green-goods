@@ -3,16 +3,11 @@ import { cn } from "@green-goods/shared/utils/styles/cn";
 import * as React from "react";
 import { tv, type VariantProps } from "tailwind-variants";
 
-// ============================================================================
-// Variant System
-// ============================================================================
-
 const adminCardVariants = tv({
   base: [
     // The one card surface (.gg-card in shared theme.css, F7): the card's fill,
     // a 1px edge, a faint shadow and the 24px corner, the installed app's card.
     "gg-card",
-    // Transition
     "transition-shadow duration-[var(--spring-spatial-fast-duration)] ease-[var(--spring-spatial-fast-easing)]",
   ],
   variants: {
@@ -53,10 +48,6 @@ const adminCardVariants = tv({
   },
 });
 
-// ============================================================================
-// Types
-// ============================================================================
-
 type AdminCardVariantProps = VariantProps<typeof adminCardVariants>;
 
 export interface AdminCardProps
@@ -70,10 +61,6 @@ export interface AdminCardProps
    */
   scrollable?: boolean;
 }
-
-// ============================================================================
-// Component
-// ============================================================================
 
 /**
  * AdminCard — the Hub's card, on the shared card surface (F7).
@@ -119,10 +106,6 @@ export function AdminCard({
 }
 
 AdminCard.displayName = "AdminCard";
-
-// ============================================================================
-// Slots
-// ============================================================================
 
 /**
  * Sectioned-card slots for surfaces migrating off the legacy shared `Card`

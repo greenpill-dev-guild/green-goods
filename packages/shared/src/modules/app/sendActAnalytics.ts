@@ -29,7 +29,6 @@ const SEND_ACT_ENDED = "send_act_ended";
 
 /** The acts that sign or send, by the name a PostHog breakdown reads. */
 type SendActName =
-  // Joining and claiming
   | "garden_join"
   | "commitment"
   | "greenwill_badge_claim"
@@ -76,7 +75,6 @@ type SendActName =
   | "pool_service_access"
   | "pool_service_issuer"
   | "pool_voucher_award"
-  // Conviction voting
   | "conviction";
 
 /**
