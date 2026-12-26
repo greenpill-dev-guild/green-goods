@@ -18,6 +18,7 @@ import {
 } from "../../services/beta-sponsorship";
 import { readLimitedJsonBody } from "../http/body";
 import { jsonNoStore } from "../http/responses";
+import { reportUnavailable } from "../http/unavailable";
 import { InMemoryPublicRateLimiter } from "../public-protection";
 
 const sponsorshipPath = "/api/beta/sponsorship";
@@ -135,7 +136,8 @@ export function registerBetaSponsorshipRoute(
             : {}),
         });
         if (!valid) return error(401, -32001, "Valid beta wallet proof required", request.id);
-      } catch {
+      } catch (cause) {
+        reportUnavailable("beta-sponsorship", "wallet_proof", cause);
         return error(503, -32004, "Beta wallet proof could not be verified", request.id);
       }
     }

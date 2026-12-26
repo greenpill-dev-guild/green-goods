@@ -91,4 +91,22 @@ describe("AddressDisplay", () => {
     });
     expect(container.querySelector(".text-success-dark")).toBeTruthy();
   });
+
+  it("does not claim a copy that failed", async () => {
+    const execCommand = vi.fn(() => false);
+    Object.defineProperty(document, "execCommand", {
+      configurable: true,
+      value: execCommand,
+    });
+
+    const user = userEvent.setup();
+    const { container } = renderAddressDisplay(<AddressDisplay address={TEST_ADDRESS} />);
+
+    await user.click(screen.getByTitle("Copy Address"));
+
+    await waitFor(() => {
+      expect(execCommand).toHaveBeenCalledWith("copy");
+    });
+    expect(container.querySelector(".text-success-dark")).toBeNull();
+  });
 });
