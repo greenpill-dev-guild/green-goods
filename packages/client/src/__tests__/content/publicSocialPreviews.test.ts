@@ -5,7 +5,6 @@ import {
   PUBLIC_SOCIAL_PREVIEW_ROUTE_KEYS,
   PUBLIC_SOCIAL_PREVIEW_ORIGIN,
   publicSocialPreviews,
-  resolvePublicSocialPreview,
 } from "../../content/publicSocialPreviews";
 import {
   renderSocialCardTextPaths,
@@ -99,13 +98,6 @@ describe("public social previews", () => {
         );
       }
     }
-  });
-
-  it("resolves dynamic public urls to their generic route previews", () => {
-    expect(resolvePublicSocialPreview("/gardens/decleanup").key).toBe("gardens");
-    expect(resolvePublicSocialPreview("/gardens/decleanup?ref=x").key).toBe("gardens");
-    expect(resolvePublicSocialPreview("/cookies?campaign=earth-week").key).toBe("cookies");
-    expect(resolvePublicSocialPreview("/unknown").key).toBe("home");
   });
 
   it("replaces social tags without duplicating them or dropping app markup", () => {

@@ -2,7 +2,6 @@ import type { Enum } from "envio";
 
 type Capital = Enum<"Capital">;
 type Domain = Enum<"Domain">;
-type WeightScheme = Enum<"WeightScheme">;
 
 /**
  * Maps numeric capital type values from the smart contract to Capital enum values.
@@ -31,16 +30,6 @@ export const DOMAIN_TYPE_MAP: Record<number, Domain> = {
 } as const;
 
 /**
- * Maps numeric weight scheme values from the GardensModule contract to WeightScheme enum values.
- * These values correspond to the WeightScheme enum in IGardensModule.
- */
-export const WEIGHT_SCHEME_MAP: Record<number, WeightScheme> = {
-  0: "LINEAR",
-  1: "EXPONENTIAL",
-  2: "POWER",
-} as const;
-
-/**
  * Garden role enum mapping (mirrors IHatsModule.GardenRole)
  */
 export const GARDEN_ROLE = {
@@ -53,14 +42,5 @@ export const GARDEN_ROLE = {
 } as const;
 
 export const ZERO_ADDRESS = "0x0000000000000000000000000000000000000000";
-
-/**
- * Maps NameType enum from the GreenGoodsENS contract.
- * 0 = Gardener, 1 = Garden
- */
-export const ENS_NAME_TYPE_MAP: Record<number, string> = {
-  0: "Gardener",
-  1: "Garden",
-} as const;
 
 export const DEFAULT_IPFS_GATEWAY = "https://greengoods.mypinata.cloud/ipfs/";

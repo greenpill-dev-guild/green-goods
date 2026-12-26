@@ -1,30 +1,13 @@
 import { describe, expect, it } from "vitest";
 import {
   APP_ROUTES,
-  PUBLIC_PWA_LAUNCH_URL,
-  PUBLIC_PWA_ORIGIN,
   PWA_APP_SCOPE,
   PWA_DEV_SERVICE_WORKER_SCRIPT,
   PWA_MANIFEST_ID,
-  createPwaLaunchUrl,
   createPwaRoutingConfig,
 } from "../../config/pwaRouting";
 
 describe("PWA routing manifest config", () => {
-  it("builds launch URLs from the provided origin", () => {
-    expect(createPwaLaunchUrl("https://staging.greengoods.app")).toBe(
-      "https://staging.greengoods.app/home/"
-    );
-    expect(createPwaLaunchUrl("https://www.greengoods.app")).toBe(
-      "https://www.greengoods.app/home/"
-    );
-  });
-
-  it("keeps the production launch URL as the fallback export", () => {
-    expect(PUBLIC_PWA_LAUNCH_URL).toBe(`${PUBLIC_PWA_ORIGIN}/home/`);
-    expect(PUBLIC_PWA_LAUNCH_URL).toBe("https://www.greengoods.app/home/");
-  });
-
   it("serves the dev service worker from the origin root, not relative to nested routes", () => {
     expect(PWA_DEV_SERVICE_WORKER_SCRIPT.startsWith("/")).toBe(true);
     expect(PWA_DEV_SERVICE_WORKER_SCRIPT).toBe("/dev-sw.js?dev-sw");

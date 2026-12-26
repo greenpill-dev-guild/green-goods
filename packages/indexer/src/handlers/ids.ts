@@ -28,10 +28,6 @@ export function getVaultEventId(
   return `${chainId}-${txHash}-${logIndex.toString()}`;
 }
 
-export function getGardenCommunityId(chainId: number, garden: string): string {
-  return `${chainId}-${normalizeAddress(garden)}`;
-}
-
 export function getKarmaSyncRecordId(
   chainId: number,
   txHash: string,
@@ -44,45 +40,12 @@ export function getKarmaProjectAccessId(chainId: number, garden: string, account
   return `${chainId}-${normalizeAddress(garden)}-${normalizeAddress(account)}`;
 }
 
-export function getGardenSignalPoolId(
-  chainId: number,
-  garden: string,
-  poolAddress: string
-): string {
-  return `${chainId}-${normalizeAddress(garden)}-${normalizeAddress(poolAddress)}`;
-}
-
 export function getYieldAllocationId(
   chainId: number,
   txHash: string,
   logIndex: bigint | number
 ): string {
   return `${chainId}-${txHash}-${logIndex.toString()}`;
-}
-
-export function getYieldAccumulationId(chainId: number, garden: string, asset: string): string {
-  return `${chainId}-${normalizeAddress(garden)}-${normalizeAddress(asset)}`;
-}
-
-export function getYieldFractionPurchaseId(
-  chainId: number,
-  txHash: string,
-  logIndex: bigint | number,
-  hypercertId: bigint
-): string {
-  return `${chainId}-${txHash}-${logIndex.toString()}-${hypercertId.toString()}`;
-}
-
-export function getYieldEventId(
-  chainId: number,
-  txHash: string,
-  logIndex: bigint | number
-): string {
-  return `${chainId}-${txHash}-${logIndex.toString()}`;
-}
-
-export function getCookieJarId(chainId: number, garden: string, asset: string): string {
-  return `${chainId}-${normalizeAddress(garden)}-${normalizeAddress(asset)}`;
 }
 
 export function getCampaignCookieJarId(chainId: number, jarAddress: string): string {
@@ -99,16 +62,4 @@ export function getGreenWillBadgeOwnershipId(
   owner: string
 ): string {
   return `${chainId}-${badgeId}-${normalizeAddress(owner)}`;
-}
-
-export function getMarketplaceOrderId(chainId: number, orderId: bigint): string {
-  return `${chainId}-${orderId.toString()}`;
-}
-
-export function getMarketplacePurchaseId(
-  chainId: number,
-  txHash: string,
-  logIndex: bigint | number
-): string {
-  return `${chainId}-${txHash}-${logIndex.toString()}`;
 }

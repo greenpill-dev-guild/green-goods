@@ -1,22 +1,14 @@
 import assert from "node:assert/strict";
 
 import {
-  getCookieJarId,
-  getGardenCommunityId,
   getKarmaProjectAccessId,
   getKarmaSyncRecordId,
-  getGardenSignalPoolId,
   getGardenVaultId,
   getGardenVaultIndexId,
-  getMarketplaceOrderId,
-  getMarketplacePurchaseId,
   getVaultAddressIndexId,
   getVaultDepositId,
   getVaultEventId,
-  getYieldAccumulationId,
   getYieldAllocationId,
-  getYieldEventId,
-  getYieldFractionPurchaseId,
 } from "../src/handlers/ids";
 
 describe("ID helpers", () => {
@@ -58,32 +50,6 @@ describe("ID helpers", () => {
     assert.equal(getYieldAllocationId(CHAIN, "0xTX", 3), `${CHAIN}-0xTX-3`);
   });
 
-  it("getYieldAccumulationId normalizes addresses", () => {
-    assert.equal(
-      getYieldAccumulationId(CHAIN, GARDEN, ASSET),
-      `${CHAIN}-${GARDEN.toLowerCase()}-${ASSET.toLowerCase()}`
-    );
-  });
-
-  it("getYieldFractionPurchaseId includes hypercertId", () => {
-    assert.equal(getYieldFractionPurchaseId(CHAIN, "0xTX", 1, 42n), `${CHAIN}-0xTX-1-42`);
-  });
-
-  it("getYieldEventId matches getVaultEventId format", () => {
-    assert.equal(getYieldEventId(CHAIN, "0xTX", 7), getVaultEventId(CHAIN, "0xTX", 7));
-  });
-
-  it("getCookieJarId normalizes addresses", () => {
-    assert.equal(
-      getCookieJarId(CHAIN, GARDEN, ASSET),
-      `${CHAIN}-${GARDEN.toLowerCase()}-${ASSET.toLowerCase()}`
-    );
-  });
-
-  it("getGardenCommunityId normalizes garden", () => {
-    assert.equal(getGardenCommunityId(CHAIN, GARDEN), `${CHAIN}-${GARDEN.toLowerCase()}`);
-  });
-
   it("getKarmaSyncRecordId is chain-aware and replay-safe", () => {
     assert.equal(getKarmaSyncRecordId(CHAIN, "0xTX", 9n), `${CHAIN}-0xTX-9`);
   });
@@ -93,20 +59,5 @@ describe("ID helpers", () => {
       getKarmaProjectAccessId(CHAIN, GARDEN, "0xACCOUNT"),
       `${CHAIN}-${GARDEN.toLowerCase()}-0xaccount`
     );
-  });
-
-  it("getGardenSignalPoolId normalizes addresses", () => {
-    assert.equal(
-      getGardenSignalPoolId(CHAIN, GARDEN, "0xPOOL"),
-      `${CHAIN}-${GARDEN.toLowerCase()}-0xpool`
-    );
-  });
-
-  it("getMarketplaceOrderId uses orderId", () => {
-    assert.equal(getMarketplaceOrderId(CHAIN, 42n), `${CHAIN}-42`);
-  });
-
-  it("getMarketplacePurchaseId uses txHash and logIndex", () => {
-    assert.equal(getMarketplacePurchaseId(CHAIN, "0xTX", 3), `${CHAIN}-0xTX-3`);
   });
 });

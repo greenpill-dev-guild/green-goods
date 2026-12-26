@@ -1,9 +1,7 @@
 import {
-  type CommitmentActInput,
   type CommitmentActKind,
   type CommitmentReadModel,
   type CommitmentSeat,
-  selectCommitmentActKind,
 } from "@green-goods/shared/commitment-pooling";
 
 export { canJoinTeam } from "@green-goods/shared/commitment-pooling";
@@ -74,18 +72,4 @@ export function addProofReach(
 ): "now" | "afterTakeUp" | "no" {
   if (act?.kind === "addProof") return "now";
   return seat === "provider" && takeUpOpen ? "afterTakeUp" : "no";
-}
-
-export function selectCommitmentAct(input: {
-  commitment: Pick<CommitmentReadModel, "derivedState" | "claimMode"> &
-    Partial<Pick<CommitmentReadModel, "direction">>;
-  seat: CommitmentSeat | null;
-  hasPendingJob?: boolean;
-  isCreator?: boolean;
-  isMember?: boolean;
-  /** The chain's clock and cycle ends: take-up is offered only until the promise is past due. */
-  clock?: CommitmentActInput["clock"];
-}): CommitmentAct | null {
-  const kind = selectCommitmentActKind(input);
-  return commitmentActForKind(kind);
 }
