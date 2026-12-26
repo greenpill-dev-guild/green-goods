@@ -66,7 +66,7 @@ Use the casual-term mapping above, narrow to the workspace directory, and cross-
 
 If Tier 1 + 2 do not narrow to a single candidate, ask in terms the user recognizes:
 
-> "On `/review`, is this the `AdminCard` in WorkSubmissions, or the `GardenCommunityCard` on the same view?"
+> "On `/review`, is this the `ReviewWorkCard` in the list, or the `CookieJarPayoutPanel` on the same view?"
 
 Never ask the user to formalize their report in the grammar. That is the agent's job.
 
