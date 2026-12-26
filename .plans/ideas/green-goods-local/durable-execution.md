@@ -2,7 +2,7 @@
 
 > **13 November boundary:** [community-sharing.md](community-sharing.md) adds vault unlock, key custody and device/audience isolation. Pi keeps references/receipts, never content keys or decrypted source packets, and protected work pauses on lock. The [G0 report](reports/2026-10-24-g0-feasibility.md) demonstrates in-memory recovery only; persistent tab-close recovery remains unproven. KOI is optional; capture and manual review do not require inference.
 >
-> **14 November decision (D14, D25 in [spec.md](spec.md#decision-log)):** Pi stays in the MVP and runs investigations on the laptop. It never gates saving, manual review or delivery, and the phone needs none of it. The Hub import and KOI exchange that appear below are next lanes.
+> **Pilot decision, 16 December (D58 to D61).** The extension must demonstrate real model processing and resumable Pi investigations. Journal capture and manual review still work independently. A phone runs supported tasks on its owner's own recordings directly, with no grant (D83, D88). Sending private work to another device is a later step, and it would follow the [processing grant](community-sharing.md#private-processing), including renewed authorization after a lock or restart. Hub research views are part of the pilot. Public history import and KOI exchange are later work.
 
 **Decision:** use Pi Durable as Grove's planned investigation runtime, selected 16 October 2026 and reaffirmed 14 November. Product integration and persistent browser recovery proof remain pending; G0 installed a bounded experimental package set. The extension stays local-first: the optional full node is unnecessary for local capture, inference, review or history.
 
@@ -43,7 +43,7 @@ Build `packages/extension/src/execution/` for the Pi composition, browser storag
 
 Use one active local investigation at a time in the spike and one runner owner for its storage. Graph tabs are clients, never independent Harness writers. Keep storage/runner scope isolated per garden; switching gardens stops and joins the current runner before opening the other store. Jobs pending in the first workspace resume when it is reopened. Bind workspace identity immutably at admission and recheck it on every command/read, even if Pi exposes multiple conversations.
 
-For P0, host the runner in the graph document or its dedicated worker, with the existing planned isolated model host. Closing that document pauses execution safely. Broader background operation may use an offscreen host only with a valid browser reason, packaged CSP and lifecycle proof; never invent a generic keepalive. The service worker persists capture/dispatch intent and reopens/resumes bounded work at supported wake points. A Pi timer or pending promise does not wake a terminated browser process. [Chrome lifecycle](https://developer.chrome.com/docs/extensions/develop/concepts/service-workers/lifecycle).
+For P0, host the runner in an extension-owned runtime page or its dedicated worker, separate from the Hub graph, with the existing planned isolated model host. Closing that document pauses execution safely. Broader background operation may use an offscreen host only with a valid browser reason, packaged CSP and lifecycle proof; never invent a generic keepalive. The service worker persists capture/dispatch intent and reopens/resumes bounded work at supported wake points. A Pi timer or pending promise does not wake a terminated browser process. [Chrome lifecycle](https://developer.chrome.com/docs/extensions/develop/concepts/service-workers/lifecycle).
 
 A future optional full node may use Pi's server adapters for permitted scheduled investigations. This is separate scope, with independent storage and authorization. Private local run state and source text are not uploaded as a shortcut to continuous execution.
 
@@ -84,7 +84,7 @@ Pi supplies **execution recovery**, while Dexie supplies authoritative source/re
 
 D26 to D30, D35 and D36 in [spec.md](spec.md#decision-log) give Pi its clearest work.
 
-**Passive capture.** As the person browses, a plain text match against the garden's focus, which is its current assessment and any extra topics a steward added (D43), runs in ordinary code on every page the agent may read. A page that matches is queued, and one bounded Pi phase asks the model whether it is relevant. Only a relevant page is saved, as a capture.
+**Passive capture, in a later release of the extension (D68, D80).** As the person browses, a plain text match against the garden's focus, which is its current assessment and any extra topics a steward added (D43), runs in ordinary code on every page the agent may read. A page that matches is queued, and one bounded Pi phase asks the model whether it is relevant. Only a relevant page is saved, as a capture.
 
 **Assessment.** Each item the agent brought in gets three bounded phases: why it was brought in, its source, author and date, and what to check before sharing. Each phase checkpoints, so a closed tab costs one phase, and the result is stored beside the item through an idempotent command.
 
