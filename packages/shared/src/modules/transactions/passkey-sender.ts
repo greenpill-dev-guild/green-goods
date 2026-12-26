@@ -8,7 +8,7 @@
  */
 
 import type { SmartAccountClient } from "permissionless";
-import { decodeFunctionData, encodeFunctionData, parseAbi, toEventSelector, type Hex } from "viem";
+import { decodeFunctionData, encodeFunctionData, parseAbi, type Hex } from "viem";
 import type { SmartAccountClientResolver } from "../../types/auth";
 import {
   assertSmartAccountClient,
@@ -17,6 +17,13 @@ import {
 } from "../auth/smartAccountClientResolver";
 import { getUserOperationHash } from "viem/account-abstraction";
 import { logger } from "../app/logger";
+import {
+  isReceiptOf,
+  operationSucceeded,
+  refusedByBundler,
+  UNANSWERED_SEND_WAIT_MS,
+  unansweredSend,
+} from "./confirmation";
 import { needsGasHeadroom, withGasHeadroom } from "./gas-headroom";
 import { assertLocalArbitrumForkSmartAccountsDisabled } from "./local-fork-safety";
 import { pendingReceiptError } from "./receipt-wait";
@@ -33,8 +40,6 @@ import {
   type TxResult,
 } from "./types";
 import { TX_RECEIPT_TIMEOUT_MS } from "../../utils/blockchain/polling";
-import { hasNetworkRefusal } from "../../utils/errors/network-refusal";
-import type { Address } from "../../types/domain";
 import {
   assertBatchCapabilityKnown,
   atomicBatchTxResult,
@@ -50,21 +55,6 @@ import { prepareBatch } from "./prepared-batch";
 import { assertBatchCalls, quoteUserOperation } from "./batch-budget";
 import { type AtomicBatchAction, isBatchEnabled } from "./batch-enablement";
 import type { SmartAccountProfileId } from "../auth/account-profile";
-
-const KERNEL_TRY_FAILURE = toEventSelector("TryExecuteUnsuccessful(uint256,bytes)");
-
-function kernelCallFailed(
-  logs: readonly { address: Address; topics: readonly Hex[] }[],
-  account: Address
-): boolean {
-  if (!Array.isArray(logs)) throw new Error("UserOperation receipt is missing scoped logs");
-  // These are the operation's own logs. The nested execution receipt also contains other UserOperations.
-  return logs.some(
-    (log) =>
-      log.address.toLowerCase() === account.toLowerCase() &&
-      log.topics[0]?.toLowerCase() === KERNEL_TRY_FAILURE.toLowerCase()
-  );
-}
 
 interface PasskeySenderDeps {
   resolveSmartAccountClient?: SmartAccountClientResolver | null;
@@ -177,31 +167,41 @@ export class PasskeySender implements TransactionSender {
       : undefined;
     assertSmartAccountClientResolverActive(this.deps.resolveSmartAccountClient);
     await options.assertOwnership?.();
-    const operationHash = await client.sendUserOperation({
-      account: this.reportingAccount(client, options),
-      calls: encoded,
-      ...(callGasLimit !== undefined ? { callGasLimit } : {}),
-    });
-    await options.onBroadcastReference?.({ kind: "user-operation", hash: operationHash, chainId });
+    // Set once the operation is signed and its intent recorded: from here it may reach the network.
+    let signed: BroadcastReference | undefined;
+    let operationHash: Hex;
+    // The bundler never answered the send, so only a receipt can say whether it took the operation.
+    let unanswered: ReturnType<typeof unansweredSend> | undefined;
+    try {
+      operationHash = await client.sendUserOperation({
+        account: this.reportingAccount(client, options, (reference) => (signed = reference)),
+        calls: encoded,
+        ...(callGasLimit !== undefined ? { callGasLimit } : {}),
+      });
+    } catch (error) {
+      if (!signed || refusedByBundler(error)) throw error;
+      operationHash = signed.hash;
+      unanswered = unansweredSend(signed, error);
+    }
+    const accepted = async () =>
+      options.onBroadcastReference?.({ kind: "user-operation", hash: operationHash, chainId });
+    if (!unanswered) await accepted();
     // The operation went out. A lost receipt leaves it pending with no transaction hash yet.
     // Keep the timeout type for callers that distinguish the receipt wait limit.
     const ownLimitMs = options.receiptWaitLimitMs ? TX_RECEIPT_TIMEOUT_MS : undefined;
     const receipt = await client
-      .waitForUserOperationReceipt({ hash: operationHash, timeout: TX_RECEIPT_TIMEOUT_MS })
+      .waitForUserOperationReceipt({
+        hash: operationHash,
+        timeout: unanswered ? UNANSWERED_SEND_WAIT_MS : TX_RECEIPT_TIMEOUT_MS,
+      })
       .catch((error: unknown) => {
-        throw pendingReceiptError(error, ownLimitMs);
+        throw unanswered ?? pendingReceiptError(error, ownLimitMs);
       });
-    if (
-      receipt.userOpHash.toLowerCase() !== operationHash.toLowerCase() ||
-      receipt.sender.toLowerCase() !== client.account!.address.toLowerCase()
-    ) {
-      throw new Error("UserOperation receipt does not match the submitted operation");
-    }
-    if (
-      receipt.success !== true ||
-      receipt.receipt.status !== "success" ||
-      kernelCallFailed(receipt.logs, client.account!.address)
-    )
+    if (!isReceiptOf(receipt, operationHash, client.account!.address))
+      throw unanswered ?? new Error("UserOperation receipt does not match the submitted operation");
+    // The receipt proves the bundler took it, landed or reverted.
+    if (unanswered) await accepted();
+    if (!operationSucceeded(receipt, client.account!.address))
       throw new TransactionRevertedError(operationHash, "UserOperation execution reverted");
     const hash = receipt.receipt.transactionHash;
     await options.onBroadcast?.(hash);
@@ -222,7 +222,11 @@ export class PasskeySender implements TransactionSender {
    * between an approved prompt and the network: a declined prompt or a refused
    * sponsorship throws before `onBeforeBroadcast` runs.
    */
-  private reportingAccount(client: SmartAccountClient, options: TransactionSendOptions) {
+  private reportingAccount(
+    client: SmartAccountClient,
+    options: TransactionSendOptions,
+    onSigned: (reference: BroadcastReference | undefined) => void
+  ) {
     const account = client.account!;
     const clientChainId = client.chain?.id;
     const signUserOperation: typeof account.signUserOperation = async (userOperation) => {
@@ -245,7 +249,7 @@ export class PasskeySender implements TransactionSender {
       assertSmartAccountClientResolverActive(this.deps.resolveSmartAccountClient);
       await options.assertOwnership?.();
       const chainId = userOperation.chainId ?? clientChainId;
-      await options.onBeforeBroadcast?.(
+      const reference: BroadcastReference | undefined =
         chainId === undefined
           ? undefined
           : {
@@ -262,8 +266,9 @@ export class PasskeySender implements TransactionSender {
                   signature,
                 } as Parameters<typeof getUserOperationHash>[0]["userOperation"],
               }),
-            }
-      );
+            };
+      await options.onBeforeBroadcast?.(reference);
+      onSigned(reference);
       return signature;
     };
     // The account's own methods read shared state through `this`, so every
@@ -284,14 +289,9 @@ export class PasskeySender implements TransactionSender {
       assertSmartAccountClient(client, chainId, this.client.account!.address);
       const receipt = await client.getUserOperationReceipt({ hash: reference.hash });
       if (!receipt) return { status: "unresolved" };
-      if (
-        receipt.userOpHash.toLowerCase() !== reference.hash.toLowerCase() ||
-        receipt.sender.toLowerCase() !== client.account!.address.toLowerCase()
-      )
+      if (!isReceiptOf(receipt, reference.hash, client.account!.address))
         return { status: "unresolved" };
-      return receipt.success &&
-        receipt.receipt.status === "success" &&
-        !kernelCallFailed(receipt.logs, client.account!.address)
+      return operationSucceeded(receipt, client.account!.address)
         ? { status: "confirmed", transactionHash: receipt.receipt.transactionHash }
         : { status: "reverted" };
     } catch {
@@ -428,7 +428,7 @@ export class PasskeySender implements TransactionSender {
       };
     } catch (error) {
       // A bundler that refused the signed batch never took it, as a single send's refusal says.
-      if (!reference || beforeBroadcastFailed || (!accepted && hasNetworkRefusal(error)))
+      if (!reference || beforeBroadcastFailed || (!accepted && refusedByBundler(error)))
         throw error instanceof BatchNotSubmittedError ? error : new BatchNotSubmittedError(error);
       return {
         status: error instanceof TransactionRevertedError ? "reverted" : "unresolved",

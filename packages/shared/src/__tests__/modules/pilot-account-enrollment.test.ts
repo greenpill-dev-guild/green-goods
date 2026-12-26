@@ -414,11 +414,15 @@ describe("pilot account enrollment", () => {
         throw new Error("RPC timeout");
       });
     else h.sent.mockReturnValueOnce(TRANSACTION);
-    await expect(h.enrollment.confirm(quote.operationHash)).rejects.toThrow();
+    h.wait.mockRejectedValueOnce(new Error("no receipt"));
+    await expect(h.enrollment.confirm(quote.operationHash)).rejects.toMatchObject({
+      pending: true,
+      cause: expect.any(TransactionConfirmationPendingError),
+    });
     expect(JSON.parse(h.records.get(`greengoods_pilot_proof:100:${NEW}`)!)).toMatchObject({
       hash: quote.operationHash,
     });
-    expect(h.wait).not.toHaveBeenCalled();
+    expect(h.wait).toHaveBeenCalledWith(expect.objectContaining({ hash: quote.operationHash }));
     await expect(h.enrollment.confirm(quote.operationHash)).rejects.toThrow("Reconcile");
     expect(h.sign).toHaveBeenCalledTimes(1);
     expect(h.profileWrites).not.toHaveBeenCalled();
