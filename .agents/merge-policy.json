@@ -129,7 +129,6 @@
         "packages/shared/src/hooks/garden/useKarmaIntegration.ts",
         "packages/shared/src/hooks/garden/useLeaveGarden.ts",
         "packages/shared/src/hooks/garden/useStewardReadGrant.ts",
-        "packages/shared/src/hooks/garden/useOpenMinting.ts",
         "packages/shared/src/hooks/garden/useSetGardenDomains.ts",
         "packages/shared/src/hooks/garden/useUpdateGarden.ts",
         "packages/shared/src/hooks/gardener/useGardenerProfile.ts",
