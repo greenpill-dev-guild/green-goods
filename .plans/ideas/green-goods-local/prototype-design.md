@@ -67,7 +67,7 @@ Sigma draws with values, not classes, so the canvas reads its colors, sizes and 
 | Selected | The focus-ring color as a 2px ring at a 2px offset, the same as a focused control | Ring plus the inspector |
 | Peer-suggested | The proposed treatment plus the origin line in the inspector (`Suggested by another garden's node`) | Inspector text |
 
-Never meaning by color alone: every state above has a shape, a dash, a weight or a label. Labels sit on the canvas at `type-meta` and promote to `type-label-sm` for the selected neighborhood; unrelated edges fade to 40% ink on selection and return on deselect, on `--spring-effects`. Positions are deterministic at first placement and saved afterwards; a new node settles near its connected context once and stays. Camera and selection survive deltas, filters and the history comparison.
+Never meaning by color alone: every state above has a shape, a dash, a weight or a label. Labels sit on the canvas at `type-meta` and promote to `type-label-sm` for the selected neighborhood; unrelated edges fade to 40% ink on selection and return on deselect, on `--spring-effects`. Positions are deterministic at first placement and saved afterward; a new node settles near its connected context once and stays. Camera and selection survive deltas, filters and the history comparison.
 
 ## The workspace
 
