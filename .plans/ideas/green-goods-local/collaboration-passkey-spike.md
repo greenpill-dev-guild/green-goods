@@ -1,6 +1,6 @@
 # Grove: two-device collaboration and passkey comparison
 
-> **Scope, 16 December 2026.** See [the two-device pilot](spec.md#two-device-pilot) for the current roles of the journal PWA, browser extension and Green Goods Hub. The earlier research below remains a reference for its original scope. **25 December 2026:** no recovery code or recovery export exists any more (D71, D80). Where a step below uses one, read it as recovery from a second device.
+> **Scope, 16 December 2026.** See [the two-device pilot](spec.md#two-device-pilot) for the current roles of the journal PWA, browser extension and Green Goods Hub. The earlier research below remains a reference for its original scope. **25 December 2026:** no recovery code or recovery export exists any more (D71, D80). Where a step below uses one, read it as recovery from a second device. **26 December 2026:** every test runs in a QA environment on a computer (D97), so where a step below asks for a physical phone, read the Android emulator.
 
 **Accepted planning scope:** 13 November 2026. **State:** planned, unrun. This owns C0a/E24 and C5/E25 in [the delivery plan](plan.todo.md#community-sharing-delivery-order) and [acceptance gates](eval.md#community-sharing-gates). It adds no implementation, installation, account migration or deployment authorization. **14 November:** Pass A is an MVP gate, because the existing passkey unlocks the vault where its provider supports that (D19 in [spec.md](spec.md#decision-log)). Pass B is backlog research and gates nothing (R11).
 

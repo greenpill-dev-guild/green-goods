@@ -62,7 +62,7 @@ A garden may have several computers. Each scarce thing, such as a place at a wor
 
 ## First success
 
-At Tech and Sun, a gardener saves a voice note offline on a shared phone. One part describes a solar workshop. Another describes how comparing a battery to a phone power bank helped explain the lesson. The extension proposes a work record and a teaching practice, each linked to the gardener's words. The gardener can correct either one, and a reviewer can discard one (D50). The whole note stays on the phone until the gardener shares it, and sharing gives all of it to the garden (D64, D91).
+At Tech and Sun, a gardener saves a voice note offline on a shared phone. One part describes a solar workshop. Another describes how comparing a battery to a phone power bank helped explain the lesson. Once the gardener shares the note with the garden, the extension proposes a work record and a teaching practice, each linked to the gardener's words. The gardener can correct either one, and a reviewer can discard one (D50). The whole note stays on the phone until the gardener shares it, and sharing gives all of it to the garden (D64, D91).
 
 A learner offers one question about time to practice. A steward opens it in the Hub without seeing the journal. The gathering agrees to try afternoon reservations. A caretaker accepts a scheduling task. The learner gets the decision back and can say whether they got a turn. A named partner receives one approved report. The report distinguishes the trial from evidence that access improved.
 
