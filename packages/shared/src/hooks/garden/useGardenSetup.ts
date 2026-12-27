@@ -68,7 +68,7 @@ export type GardenSetupStepId =
  * not the person viewing), `team` only through the Green Goods team, `waiting` once the Green Goods
  * name fund can pay for it.
  */
-export type GardenSetupFix = "self" | "owner" | "team" | "waiting";
+type GardenSetupFix = "self" | "owner" | "team" | "waiting";
 
 export interface GardenSetupStep {
   id: GardenSetupStepId;
