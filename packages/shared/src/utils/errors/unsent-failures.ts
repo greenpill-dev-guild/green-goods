@@ -2,9 +2,9 @@
  * Failures the app raises itself before anything reaches the chain: the queue
  * already holds an earlier version of the act, the wallet is on another
  * network or has not answered, the phone is offline, a send that needs a
- * connection had none, or a jar review no longer matches the jar. Their words
- * are the app's own, never a contract's, so each names the translated copy its
- * reader should see.
+ * connection had none, a jar review no longer matches the jar, or a vault did
+ * not say how much can be withdrawn. Their words are the app's own, never a
+ * contract's, so each names the translated copy its reader should see.
  *
  * @module utils/errors/unsent-failures
  */
@@ -23,6 +23,24 @@ export class ConnectionNeededError extends Error {
   constructor() {
     super("connection-needed: nothing was sent");
     this.name = "ConnectionNeededError";
+  }
+}
+
+/**
+ * A vault withdrawal refused before the wallet was asked, because the vault did
+ * not answer how much can be withdrawn. Unlike a vault that answers 0, nothing
+ * is known to be wrong with the vault, so the person is told to try again.
+ */
+export const WITHDRAWAL_CHECK_FAILED_TITLE_KEY = "app.errors.vault.withdrawalUnchecked.title";
+export const WITHDRAWAL_CHECK_FAILED_MESSAGE_KEY = "app.errors.vault.withdrawalUnchecked.message";
+
+export class WithdrawalCheckFailedError extends Error {
+  constructor(options?: { cause?: unknown }) {
+    super(
+      "We couldn't check what you can withdraw. Nothing was sent. Try again in a moment.",
+      options
+    );
+    this.name = "WithdrawalCheckFailedError";
   }
 }
 
@@ -83,6 +101,18 @@ export function parseUnsentFailure(error: unknown, message: string): ParsedContr
     };
   }
   if (error instanceof JarReviewChangedError) return jarReviewChangedFailure(error);
+  if (error instanceof WithdrawalCheckFailedError) {
+    return {
+      raw: message,
+      name: "WithdrawalCheckFailed",
+      message: error.message,
+      titleKey: WITHDRAWAL_CHECK_FAILED_TITLE_KEY,
+      messageKey: WITHDRAWAL_CHECK_FAILED_MESSAGE_KEY,
+      isKnown: true,
+      recoverable: true,
+      suggestedAction: "retry",
+    };
+  }
   if (message.includes(QUEUE_IDENTITY_CONFLICT)) {
     return {
       raw: message,

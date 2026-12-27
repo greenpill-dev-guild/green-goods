@@ -22,6 +22,7 @@ import { useIntl } from "react-intl";
 import { recordedSendAct, type SendActContext } from "../../modules/app/sendActAnalytics";
 import { toastService } from "../../components/toast";
 import { getWagmiConfig } from "../../config/wallet-config";
+import { logger } from "../../modules/app/logger";
 import { vaultsKeys } from "../../config/query-keys/vault";
 import type { Address } from "../../types/domain";
 import { OCTANT_VAULT_ABI } from "../../utils/blockchain/abis/octant";
@@ -32,6 +33,7 @@ import {
 } from "../../utils/blockchain/octant-vault-redeem";
 import { DEFAULT_WITHDRAW_MAX_LOSS_BPS } from "../../utils/blockchain/vaults";
 import { createMutationErrorHandler } from "../../utils/errors/mutation-error-handler";
+import { WithdrawalCheckFailedError } from "../../utils/errors/unsent-failures";
 import { useUser } from "../auth/useUser";
 import { useTransactionSender } from "../blockchain/useTransactionSender";
 import { useSafeMutation } from "../utils/useSafeMutation";
@@ -47,12 +49,18 @@ function addressesEqual(a: string | null | undefined, b: string | null | undefin
   return Boolean(a && b && a.toLowerCase() === b.toLowerCase());
 }
 
+/**
+ * The redeemable shares at this slippage, from the first redeem shape the vault
+ * answers. A vault that answers 0 is not accepting withdrawals; a vault that
+ * answers none of the shapes was not read, which is a different failure.
+ */
 async function readMaxRedeemable(params: {
   chainId: number;
   vaultAddress: Address;
   owner: Address;
   maxLossBps: bigint;
 }): Promise<{ shares: bigint; variant: OctantVaultRedeemCallVariant }> {
+  let lastError: unknown;
   for (const shape of OCTANT_VAULT_REDEEM_CALL_SHAPES) {
     try {
       const result = await readContract(getWagmiConfig(), {
@@ -62,16 +70,21 @@ async function readMaxRedeemable(params: {
         args: shape.maxRedeemArgs(params.owner, params.maxLossBps),
         chainId: params.chainId,
       });
-      return {
-        shares: typeof result === "bigint" ? result : 0n,
-        variant: shape.variant,
-      };
-    } catch {
+      if (typeof result === "bigint") return { shares: result, variant: shape.variant };
+      lastError = { unexpectedResultType: typeof result };
+    } catch (error) {
       // Try the next Octant V2 / ERC-4626-compatible redeem shape.
+      lastError = error;
     }
   }
 
-  return { shares: 0n, variant: "multistrategy" };
+  logger.error("[useOctantVaultRedeem] maxRedeem read failed for every redeem shape", {
+    error: lastError,
+    chainId: params.chainId,
+    vaultAddress: params.vaultAddress,
+    owner: params.owner,
+  });
+  throw new WithdrawalCheckFailedError({ cause: lastError });
 }
 
 export interface OctantVaultRedeemParams {
@@ -104,6 +117,7 @@ export function useOctantVaultRedeem(options: VaultMutationOptions = {}) {
   const handleError = createMutationErrorHandler({
     source: "useOctantVaultRedeem",
     toastContext: "Octant Vault Redeem",
+    formatMessage,
   });
 
   const mutation = useMutation({

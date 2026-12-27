@@ -37,7 +37,11 @@ const position: OctantVaultPosition = {
   explorerLink: `https://etherscan.io/address/${VAULT}`,
 };
 
-function withWallet({ connected = true, positions = [position] as OctantVaultPosition[] } = {}) {
+function withWallet({
+  connected = true,
+  positions = [position] as OctantVaultPosition[],
+  isPartial = false,
+} = {}) {
   return () => {
     mocked(PublicWalletRuntimeProviders).mockImplementation(
       ({ children }: { children: ReactNode }) => <>{children}</>
@@ -56,6 +60,7 @@ function withWallet({ connected = true, positions = [position] as OctantVaultPos
     mocked(useOctantVaultPositions).mockReturnValue({
       positions,
       hasPositions: positions.length > 0,
+      isPartial,
       isLoading: false,
       isError: false,
       isFetching: false,
@@ -122,6 +127,43 @@ export const WithdrawForm: Story = {
     await userEvent.clear(amount);
     await userEvent.type(amount, "0.5");
     await expect(row.getByRole("button", { name: /^Withdraw .*0\.6 WETH/ })).toBeEnabled();
+  },
+};
+
+/** The vault did not answer for this deposit's value or withdrawable amount: shown as unread, never as 0. */
+export const UnreadAmounts: Story = {
+  beforeEach: withWallet({
+    positions: [
+      { ...position, positionValue: null, redeemableShares: null, estimatedRedeemAssets: null },
+    ],
+  }),
+  play: async () => {
+    const row = within((await panel()).getByTestId("vault-manage-position-greenpill-nyc"));
+    await expect(row.getAllByText("Unavailable")).toHaveLength(3);
+    await expect(row.getByText("Some amounts couldn't be read")).toBeVisible();
+    await expect(row.queryByText("Withdrawal unavailable right now")).toBeNull();
+    await expect(row.getByRole("button", { name: "Refresh" })).toBeVisible();
+  },
+};
+
+/** One vault could not be read: the rows that loaded stay, with a note that some may be missing. */
+export const PartialList: Story = {
+  beforeEach: withWallet({ isPartial: true }),
+  play: async () => {
+    const manage = await panel();
+    await expect(manage.getByText("Some endowments couldn't be read")).toBeVisible();
+    await expect(manage.getByTestId("vault-manage-position-greenpill-nyc")).toBeVisible();
+  },
+};
+
+/** Every vault that answered is empty, but one did not answer, so the panel never says there are none. */
+export const PartialListEmpty: Story = {
+  beforeEach: withWallet({ positions: [], isPartial: true }),
+  play: async () => {
+    const manage = await panel();
+    await expect(manage.getByText("Some endowments couldn't be read")).toBeVisible();
+    await expect(manage.queryByText("No endowments for this wallet yet")).toBeNull();
+    await expect(manage.getByRole("button", { name: "Refresh" })).toBeVisible();
   },
 };
 
