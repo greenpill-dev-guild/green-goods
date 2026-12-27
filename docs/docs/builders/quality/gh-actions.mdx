@@ -36,7 +36,7 @@ generated_from:
   - package.json
   - scripts/data/validation-policy.json
   - scripts/data/workflow-catalog.json
-source_digest: "sha256:5d3a43f34918f94c19c686fce321665d5db7a13e270394bca63cbcbcc77e91b5"
+source_digest: "sha256:0bb403a476d03785d28755e485aa1457191900ea3b478f363e7a3f06b155afee"
 source_of_truth:
   - .github/workflows/admin.yml
   - .github/workflows/agent.yml
@@ -376,5 +376,5 @@ The workflows call these root scripts, so running one locally reproduces that st
 | <CopyCommand command="bun run build" /> | `bun run --cwd packages/contracts build && bun run --cwd packages/shared build && bun run --cwd packages/indexer build && bun run --cwd packages/client build && bun run --cwd packages/admin build` |
 | <CopyCommand command="bun run check" /> | `node scripts/dev/ci-local.js` |
 | <CopyCommand command="bun run format" /> | `node scripts/dev/package-commands.mjs root format` |
-| <CopyCommand command="bun run lint" /> | `node scripts/quality/check-react-patterns.js && bun --bun run oxlint packages/client/src packages/admin/src packages/shared/src packages/indexer/src packages/indexer/test packages/agent/src packages/contracts/script tests --deny-warnings && bun --bun run oxlint -A all -W no-unused-vars --ignore-pattern scripts/lib/browser-minimum-gate.js scripts docs/src packages/client/scripts --deny-warnings && bun run --cwd packages/contracts lint --check` |
+| <CopyCommand command="bun run lint" /> | `node scripts/quality/check-react-patterns.js && bun --bun run oxlint packages/client/src packages/admin/src packages/shared/src packages/indexer/src packages/indexer/test packages/agent/src packages/contracts/script tests --deny-warnings && bun --bun run oxlint -A all -W no-unused-vars -D import/no-cycle --ignore-pattern scripts/lib/browser-minimum-gate.js scripts docs/src packages/client/scripts --deny-warnings && bun run --cwd packages/contracts lint --check` |
 | <CopyCommand command="bun run test" /> | `node scripts/dev/test.js` |

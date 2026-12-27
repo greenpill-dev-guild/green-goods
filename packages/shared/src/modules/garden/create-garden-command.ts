@@ -76,7 +76,7 @@ export interface CreateGardenPorts {
 }
 
 /** Who pays for the garden's name: the token's reserve, its creator, or nobody yet. */
-export type GardenNameFunding = "reserve" | "creator" | "later";
+type GardenNameFunding = "reserve" | "creator" | "later";
 
 export interface GardenCreationEstimate {
   gasEstimate: bigint;

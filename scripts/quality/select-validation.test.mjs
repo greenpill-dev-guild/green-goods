@@ -255,9 +255,10 @@ test("test-only shared changes stay in Shared and select the direct typecheck", 
     plan.checks.find((check) => check.id === "shared-test").command,
     "bun run test src/__tests__/components/StatusBadge.test.tsx",
   );
+  // A test skips the full rule set in the fast pass but is still held to the import-loop rule.
   assert.equal(
     plan.checks.find((check) => check.id === "lint").command,
-    `bunx @biomejs/biome lint --no-errors-on-unmatched '${changedPath}'`,
+    `bun --bun run oxlint -A all -D import/no-cycle '${changedPath}' --deny-warnings`,
   );
   assert.ok(!ids(plan).includes("client-test"));
   assert.ok(!ids(plan).includes("ontology"));
@@ -439,7 +440,7 @@ test("lane lint gives scripts the root lint's unused-binding pass, not the full 
 
   assert.equal(
     plan.checks.find((check) => check.id === "lint").command,
-    "bun --bun run oxlint -A all -W no-unused-vars 'scripts/quality/select-validation.mjs' --deny-warnings",
+    "bun --bun run oxlint -A all -W no-unused-vars -D import/no-cycle 'scripts/quality/select-validation.mjs' --deny-warnings",
   );
 });
 
@@ -451,7 +452,7 @@ test("push lint gives a changed .mts script the unused-binding pass", () => {
 
   assert.equal(
     plan.checks.find((check) => check.id === "lint").command,
-    "bun --bun run oxlint -A all -W no-unused-vars 'scripts/lib/env-parity.d.mts' --deny-warnings",
+    "bun --bun run oxlint -A all -W no-unused-vars -D import/no-cycle 'scripts/lib/env-parity.d.mts' --deny-warnings",
   );
 });
 
@@ -470,7 +471,7 @@ test("push lint runs both root lint passes on a mixed change and keeps the root 
   assert.equal(
     plan.checks.find((check) => check.id === "lint").command,
     "bun --bun run oxlint 'packages/client/src/components/Panel.tsx' --deny-warnings && " +
-      "bun --bun run oxlint -A all -W no-unused-vars 'docs/src/components/Hero.tsx' 'packages/client/scripts/check-bundle.mjs' --deny-warnings",
+      "bun --bun run oxlint -A all -W no-unused-vars -D import/no-cycle 'docs/src/components/Hero.tsx' 'packages/client/scripts/check-bundle.mjs' --deny-warnings",
   );
 });
 

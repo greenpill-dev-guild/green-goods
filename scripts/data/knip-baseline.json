@@ -19,7 +19,6 @@
       "packages/contracts/script/deploy/badge-locks.ts": ["default", "deployBadgeLocks"],
       "packages/contracts/script/deploy/badge-schemas.ts": ["default", "deployBadgeSchemas"],
       "packages/contracts/script/deploy/commitment-schemas.ts": ["deriveFrozenSchemaPlanInputs"],
-      "packages/shared/src/modules/work/wallet-submission/index.ts": ["WorkSubmissionError"],
       "tests/fixtures/anvil-fork.ts": ["normalizeForkAccounts"]
     },
     "files": {
@@ -31,41 +30,15 @@
       "packages/client/src/sw/shell.ts": ["ShellManifest"],
       "packages/client/vite/pwa-shell.ts": ["PwaShellAssetsManifest"],
       "packages/shared/src/config/query-persistence-legacy.ts": ["LegacySnapshotRecord"],
-      "packages/shared/src/hooks/assessment/useCreateAssessmentWorkflow.ts": [
-        "AssessmentDraftRecord"
-      ],
-      "packages/shared/src/hooks/garden/useCreateGardenWorkflow.ts": ["GardenDraft"],
-      "packages/shared/src/hooks/garden/useGardenSetup.ts": ["GardenSetupFix"],
       "packages/shared/src/hooks/vault/useOctantVaultProjectSupportMetric.ts": [
         "OctantVaultProjectSupportMetricUnavailableReason"
       ],
-      "packages/shared/src/hooks/work/useWorkSubmissionFlow.ts": ["UploadWorkOptions"],
       "packages/shared/src/modules/app/share-target.ts": ["ShareTargetFileEntry"],
       "packages/shared/src/modules/app/update-handover.ts": ["UpdateDeferralReason"],
-      "packages/shared/src/modules/commitment-pooling/creation-send.ts": ["CreationQueue"],
-      "packages/shared/src/modules/garden/campaign-jar-sync-batch.ts": ["CampaignJarSyncStep"],
-      "packages/shared/src/modules/garden/create-garden-command.ts": ["GardenNameFunding"],
       "packages/shared/src/modules/job-queue/db.ts": ["JobFilter"],
       "packages/shared/src/modules/job-queue/job-media-conversion.ts": ["MediaConversionMeta"],
       "packages/shared/src/modules/job-queue/ports.ts": ["StorageQuotaSnapshot"],
-      "packages/shared/src/modules/offline-content/scheduler.ts": ["OfflineMediaPort"],
-      "packages/shared/src/modules/transactions/act-phase.ts": ["ActPhaseReportEvent"],
-      "packages/shared/src/modules/transactions/batch-types.ts": ["BatchVerification"],
-      "packages/shared/src/modules/transactions/index.ts": [
-        "BroadcastConfirmation",
-        "BroadcastReference",
-        "TransactionSendOptions"
-      ],
-      "packages/shared/src/modules/work/send-with-checkpoint.ts": ["RecordSend"],
-      "packages/shared/src/modules/work/stranded-intent.ts": ["StrandedIntentDependencies"],
-      "packages/shared/src/modules/work/upload-kinds.ts": ["PreparedAs"],
-      "packages/shared/src/modules/work/upload-state.ts": ["QueuedUploadState"],
-      "packages/shared/src/modules/work/wallet-submission/index.ts": [
-        "OnProgressCallback",
-        "SubmissionPhase",
-        "WalletSubmissionStage"
-      ],
-      "packages/shared/src/modules/work/wallet-submission/types.ts": ["OnProgressCallback"]
+      "packages/shared/src/modules/offline-content/scheduler.ts": ["OfflineMediaPort"]
     }
   }
 }

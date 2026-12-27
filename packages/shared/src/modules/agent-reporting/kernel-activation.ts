@@ -18,7 +18,10 @@ import {
 } from "viem/account-abstraction";
 import { envelopeIssues, resolveReportingDeployment, type PublicationEnvelope } from "./envelope";
 import type { GrantPolicy } from "./grants";
-import { grantPermissionValidator, verifiedGrantPermissionValidator } from "./kernel-permissions";
+import {
+  grantPermissionValidator,
+  verifiedGrantPermissionValidator,
+} from "./grant-permission-validator";
 import { type OwnerAccount, passkeyOwnerValidator } from "./owner-validator";
 import { KERNEL_PERMISSION_ABI, permissionValidationId } from "./permission-management";
 
