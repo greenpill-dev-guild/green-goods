@@ -10,7 +10,7 @@
     "overall_status": "idea",
     "priority": "p2",
     "created_at": "2026-10-11T10:02:56.686Z",
-    "updated_at": "2026-12-27T07:07:35Z"
+    "updated_at": "2026-12-27T10:32:40Z"
   },
   "links": {
     "brief": "brief.md",
@@ -930,6 +930,14 @@
       "status": "status_reconciled",
       "branch": null,
       "note": "Upkeep after the closing rulings. Two more rulings of 27 December are recorded: the new visual base comes into the product as a lane alongside the slices (D141), with four tasks of its own, and certificates are left out of the first version (D142). Two questions are listed as not designed: deleting an account on signed records and in a garden the person owns (O29), and where a page kept by hand is stored and locked (O30). Wording points from the reviews are in: the four functions left out, the device floor, the rate's source, who is needed for a payment and for new Vouchers, and what D140 covers. Older lines that still disagree with a row are left, since the rows govern. Two readings in D115 are the plan's and were not put to the owner: members of a Public garden see a published share at once, and the sealing device decides when an Undo reaches it only after the wait. Not built or tested. No work lane, tracker or gate status changed."
+    },
+    {
+      "timestamp": "2026-12-27T10:32:40Z",
+      "actor": "claude",
+      "lane": "system",
+      "status": "status_reconciled",
+      "branch": null,
+      "note": "Recorded five answers the owner gave on the design side as D143 to D147. Only a steward makes a Request in the first version, and a member shares a need, so five functions are now left out. Local AI and Grove may repeat in a draft that something was approved, and it is checked like any other suggestion. Every steward and evaluator sees a draft assessment. The giver has one week to answer that a service on a member's Offer did not happen, after which the Vouchers set aside come back. A campaign's step can pay cash, handed over outside the app, and whether a garden with no chain can pay a reward in cash is an open question for the owner (O32). The week and cash were decided on the design side between 19 and 26 December and were missing here. How every device works out the week is listed as not designed (O31). A review before the commit found twelve points and then five smaller ones, all closed, among them that gate E45 let any answer settle a place. Readings that were not put to the owner are marked in the rows. Not built or tested. No work lane, tracker or gate status changed."
     }
   ]
 }
