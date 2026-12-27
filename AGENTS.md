@@ -20,6 +20,9 @@ implementation facts; the [ontology](.claude/context/ontology.md) owns shared do
 
 Service and script entrypoints are in [scripts/README.md](scripts/README.md). Execution plans
 live in `.plans/{ideas|backlog|active}/`; code, tests, and CI must not depend on `.plans/`.
+Green Goods v3 is the local garden build planned in
+[.plans/ideas/green-goods-local/spec.md](.plans/ideas/green-goods-local/spec.md). Read it before
+planning or building v3 work.
 
 ## Essential rules
 
