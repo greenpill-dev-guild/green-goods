@@ -10,7 +10,7 @@
     "overall_status": "idea",
     "priority": "p2",
     "created_at": "2026-10-11T10:02:56.686Z",
-    "updated_at": "2026-12-27T03:06:22Z"
+    "updated_at": "2026-12-27T04:55:44Z"
   },
   "links": {
     "brief": "brief.md",
@@ -857,7 +857,55 @@
       "lane": "system",
       "status": "status_reconciled",
       "branch": null,
-      "note": "Corrected D113 to D118 after a review, before they were published, and recorded three more rulings of 27 December. A correction ends the promise its approval had kept, as not kept (D115). Nobody new takes a place on an Offer during a pause (D114). One phone that cannot link is named and does not hold the release, which waits only if the phone that hosts the hotspot cannot link or no phone can (D118). Slice 4's stop rule and step C10 now follow D118. D65, step 15's neighbor on the three kinds of act and task 6.1 point to D115, and an Undo or a correction is a new statement that names the approval. Gate E34 keeps the cases slice 3 can run, and the cases on a kept promise and on a reward moved to E36 and E45. An Offer's places are for each day or in all. Pass lines that rest on the plan's readings say so. Two earlier notes in this history were reworded: the limit in D113 was settled from the design work, not ruled. No work lane, tracker or gate status changed."
+      "note": "Corrected D113 to D118 after a review, before they were published, and recorded three more rulings of 27 December. A correction ends the promise its approval had kept, as not kept (D115). Nobody new takes a place on an Offer during a pause (D114). One phone that cannot link is named and does not hold the release, which waits only if the phone that hosts the hotspot cannot link or no phone can (D118). Slice 4's stop rule and step C10 now follow D118. D65, the paragraph on the three kinds of act under scarce things offline and task 6.1 point to D115, and an Undo or a correction is a new statement that names the approval. Gate E34 keeps the cases slice 3 can run, and the cases on a kept promise and on a reward moved to E36 and E45. An Offer's places are for each day or in all. Two pass lines that rest on the plan's readings say so. One earlier note in this history was reworded in two places: the limit in D113 was settled from the design work, not ruled. No work lane, tracker or gate status changed."
+    },
+    {
+      "timestamp": "2026-12-27T03:06:44Z",
+      "actor": "claude",
+      "lane": "system",
+      "status": "status_reconciled",
+      "branch": null,
+      "note": "Recorded the owner's eight answers of 27 December, given in the design work, as D119 to D123 and one new open question. In an Onchain garden new Offers use the garden's Voucher, member-issued Vouchers that exist keep working until used, and no new member issuers are made. Exchange between pools is not in the first version. When a visit is cut short the giver gives back, a steward may prepare an Offer that opens on the member's own yes, and a booking never waits for its owner. Sending money to a person needs a connection, and a local-currency rate is fetched when connected. A person has a separate identity in each garden and links them by choice. A Voucher's value in local currency stays open. Tasks 6.7, 6.9 and 7.1 to 7.3, steps F5, F6 and F7 and gates E36, E37, E38 and E45 changed. The readings that follow are marked in the rows as the plan's and not ruled. Not built or tested. No work lane, tracker or gate status changed."
+    },
+    {
+      "timestamp": "2026-12-27T03:15:20Z",
+      "actor": "claude",
+      "lane": "system",
+      "status": "status_reconciled",
+      "branch": null,
+      "note": "Two writing passes by the architecture work, with no ruling of the owner's in them. Rules for how a record is written were added as R23 to R31, settled from three research reports that read their sources and ran nothing: P-256 device signing keys, each key naming its type and use, one fixed encoding, SHA-256 digests that name themselves, a salted digest for each field, proofs kept beside a record, the shape of a link record, the shapes of a badge kind and a completion, and one more reference proposed for the anchor. One open question was added, on an author's device proof. The older step text of the lane for local AI was brought into line with the rulings of 24 to 26 December: the garden's records and the knowledge view are in the Hub, the extension holds the model and its jobs, a shared entry is the source in place of a captured page, and a capable phone writes its own recordings down. Step ids are kept. The exits of S1 and S8 changed, and four more were reworded with the same meaning. Not built or tested. No work lane, tracker or gate status changed."
+    },
+    {
+      "timestamp": "2026-12-27T03:36:03Z",
+      "actor": "claude",
+      "lane": "system",
+      "status": "status_reconciled",
+      "branch": null,
+      "note": "Recorded the owner's rulings of 27 December on going public as D124 to D127, which with D94 answer the seven choices that were open under D81. Before a steward's yes a shared entry is seen by its author and the stewards, in every kind of garden. On approval the garden's account publishes at once and the author's own copy follows. A link lasts two weeks, and a small service that would lengthen it is tested first. A Public garden holds its own account on an email it controls, with roles for its stewards, and linking asks once for what Green Goods needs. Lessons and needs get record types of their own, and a claim is believed when the person and the garden both say so, which follows D94. Tasks 3.2 and step C2 and gate E17 changed for the first of these. Going public stays an outline, and no flow has been run. No work lane, tracker or gate status changed."
+    },
+    {
+      "timestamp": "2026-12-27T03:46:29Z",
+      "actor": "claude",
+      "lane": "system",
+      "status": "status_reconciled",
+      "branch": null,
+      "note": "Recorded the owner's identity round of 27 December as D128 to D130. The first release picks no identifier method, which confirms R2. An author's device proof leaves the garden only on her yes, which answers the open question on it. Showing an identity document is a way to take part and never a condition, only a count leaves the garden by default, and a garden can record such a check after the pilot, with a steward's look first. No gate changed. Step C0, the first credential's wait and the list of later lanes cite the new rows. Not built or tested. No work lane, tracker or gate status changed."
+    },
+    {
+      "timestamp": "2026-12-27T04:37:26Z",
+      "actor": "claude",
+      "lane": "system",
+      "status": "status_reconciled",
+      "branch": null,
+      "note": "Corrected D119 to D130 and R23 to R31 after two reviews, before they were published, and recorded five more rulings of 27 December. Every kind of shared entry passes a steward once before the garden sees it, a steward's own entries reach the garden at once except her work, and an evaluator sees an entry once it has passed (D124). Corrected work can be fixed, shared again and counted while its promise is still open, and only a promise already kept ends (D115). In a garden that is onchain now, today's screens for member-issued Vouchers and for exchange stay until the contract update (D119, D120). Gate E15 no longer asks two devices for the same signature, which the chosen key cannot give: it compares bytes and digests and checks signatures. An author's own copy goes public only where she chose to be named. An entry is released to the garden once its author's device holds the approval, so an Undo cannot follow a release. The record rules say what a proof's signature covers, where a salt may travel and how a completion is identified. The dependency row names the signing key, and the device floor now rests on the key that receives sealed files. The ten points left by the review of the pull request before this one are in. Four earlier notes in this history were reworded where they were wrong, among them the claim that rewritten steps kept their exits. Not built or tested. No work lane, tracker or gate status changed."
+    },
+    {
+      "timestamp": "2026-12-27T04:55:44Z",
+      "actor": "claude",
+      "lane": "system",
+      "status": "status_reconciled",
+      "branch": null,
+      "note": "Recorded two more rulings of 27 December and closed the two conflicts a second review found, before any of this was published. The garden sees approved work only once its author's phone has the approval. Where that phone stays silent, the approval stands and the work reaches the garden after the garden's wait, and at once where the author has left or their phone was removed from the member list (D115). The rows, tasks, steps and gates that said the garden sees work at the steward's step now say the same. Three steps were brought into line with the record rules: a second arrival of a record adds a new valid proof, issuing a credential again changes nothing, and the member list has no salted fields. The count of reworded notes in the entry before this one was corrected. Not built or tested. No work lane, tracker or gate status changed."
     }
   ]
 }
