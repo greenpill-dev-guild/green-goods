@@ -255,9 +255,10 @@ test("test-only shared changes stay in Shared and select the direct typecheck", 
     plan.checks.find((check) => check.id === "shared-test").command,
     "bun run test src/__tests__/components/StatusBadge.test.tsx",
   );
+  // A test skips the full rule set in the fast pass but is still held to the import-loop rule.
   assert.equal(
     plan.checks.find((check) => check.id === "lint").command,
-    `bunx @biomejs/biome lint --no-errors-on-unmatched '${changedPath}'`,
+    `bun --bun run oxlint -A all -D import/no-cycle '${changedPath}' --deny-warnings`,
   );
   assert.ok(!ids(plan).includes("client-test"));
   assert.ok(!ids(plan).includes("ontology"));
