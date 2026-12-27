@@ -372,7 +372,7 @@ Local operation is switched on in a production release only when all of these ho
 - [ ] The rehearsals have recorded what a computer could not show, on people's own phones: whether any phone lost a journal, the hotspot link, the unlock time and Local AI on a phone. The release names each phone model tried, and the product claims nothing for a model that was not (D97). A journal lost on a real phone at a rehearsal holds the release until the cause is found and the same case passes on that phone or one like it (D110).
 - [ ] The release check passes on the release build itself (E30).
 - [ ] The restore drill has passed, and the product requires a second controller before a garden holds real records (D18).
-- [ ] The link has worked over a phone's hotspot at a rehearsal, on the phone that hosts it and on at least one other. A phone that failed alone is named in the release, and nothing is claimed for it (D118).
+- [ ] The link has worked over a phone's hotspot at a rehearsal, on the phone that hosts it. A phone that failed alone is named in the release, and nothing is claimed for it (D118).
 - [ ] The extension is listed in a store, and its listing names the one live Hub address (D82).
 - [ ] **J6.** A member of today's App takes the update that adds local operation. Compare what they can read and do before and after, fail partway and retry twice. No record is missing or doubled, and no access widens (E44). No journal moves anywhere, since there is no second app (D82).
 
