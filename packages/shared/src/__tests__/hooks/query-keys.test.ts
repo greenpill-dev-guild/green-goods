@@ -183,12 +183,11 @@ describe("queryKeys", () => {
       TEST_GARDEN,
       TEST_CHAIN_ID,
     ]);
-    expect(queryKeys.greenWill.recentGrants(TEST_CHAIN_ID, 10)).toEqual([
+    expect(queryKeys.greenWill.definitions(TEST_CHAIN_ID)).toEqual([
       "greengoods",
       "greenWill",
-      "recentGrants",
+      "definitions",
       TEST_CHAIN_ID,
-      10,
     ]);
   });
 });

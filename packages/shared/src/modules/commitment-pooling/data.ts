@@ -8,7 +8,6 @@ export {
   getLinkedWorkUIDs,
   getViewerConfirmedCommitmentIds,
 } from "./data-commitments";
-export * from "./data-lineage";
 export * from "./data-public-pools";
 export * from "./data-pool-funding";
 export * from "./data-series";
@@ -47,13 +46,12 @@ export const getCommitmentCycleDetail = demoAware(
   defaultRepository.getCommitmentCycleDetail
 );
 // A promise's activity has fixtures only for the demo's withdrawn promises, so their pages can show
-// who withdrew them and why. Member history and the steward console reads have none; the console
-// is a steward surface, not one of the member screens `?mockPooling=1` stands in for.
+// who withdrew them and why. The steward console reads have none: the console is a steward
+// surface, not one of the member screens `?mockPooling=1` stands in for.
 export const getCommitmentActivity = demoAware(
   "getCommitmentActivity",
   defaultRepository.getCommitmentActivity
 );
-export const getPoolMemberHistory = defaultRepository.getPoolMemberHistory;
 export const getPoolClaimRequests = defaultRepository.getPoolClaimRequests;
 export { getMemberPendingClaimRequests, getOpenVoucherBookingIds } from "./data-member-bookings";
 export const getFallbackConfirmationCandidates =
