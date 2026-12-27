@@ -10,7 +10,7 @@
     "overall_status": "idea",
     "priority": "p2",
     "created_at": "2026-10-11T10:02:56.686Z",
-    "updated_at": "2026-12-27T06:10:44Z"
+    "updated_at": "2026-12-27T07:07:35Z"
   },
   "links": {
     "brief": "brief.md",
@@ -922,6 +922,14 @@
       "status": "status_reconciled",
       "branch": null,
       "note": "Closed two contradictions that a review found in the closing rulings, before they were published. A page kept by hand that nobody has shared never crosses the link, one its keeper shared is a garden record and does, and where a kept page is stored and locked is not designed yet (D131, D69). A reward that waits on funds is paid by the contract in an Onchain garden, and an intention made offline still waits for its confirmation (D136, D40). Two scene lines in slice 7 were brought into line with D137 and D139. Not built or tested. No work lane, tracker or gate status changed."
+    },
+    {
+      "timestamp": "2026-12-27T07:07:35Z",
+      "actor": "claude",
+      "lane": "system",
+      "status": "status_reconciled",
+      "branch": null,
+      "note": "Upkeep after the closing rulings. Two more rulings of 27 December are recorded: the new visual base comes into the product as a lane alongside the slices (D141), with four tasks of its own, and certificates are left out of the first version (D142). Two questions are listed as not designed: deleting an account on signed records and in a garden the person owns (O29), and where a page kept by hand is stored and locked (O30). Wording points from the reviews are in: the four functions left out, the device floor, the rate's source, who is needed for a payment and for new Vouchers, and what D140 covers. Older lines that still disagree with a row are left, since the rows govern. Two readings in D115 are the plan's and were not put to the owner: members of a Public garden see a published share at once, and the sealing device decides when an Undo reaches it only after the wait. Not built or tested. No work lane, tracker or gate status changed."
     }
   ]
 }
