@@ -10,7 +10,7 @@
     "overall_status": "idea",
     "priority": "p2",
     "created_at": "2026-10-11T10:02:56.686Z",
-    "updated_at": "2026-12-26T08:52:03Z"
+    "updated_at": "2026-12-27T00:27:33Z"
   },
   "links": {
     "brief": "brief.md",
@@ -778,6 +778,54 @@
       "status": "status_reconciled",
       "branch": null,
       "note": "Corrected the text for D95 to D101. The rehearsals and the release list now carry what a computer cannot show, the iPhone cases are listed with a pass line, and slice 1 and the Local AI lane no longer wait on a real phone. The text of gates E16, E26, E38 and E45 changed. No ruling changed. No work lane, tracker or gate status changed."
+    },
+    {
+      "timestamp": "2026-12-26T21:52:00Z",
+      "actor": "claude",
+      "lane": "system",
+      "status": "status_reconciled",
+      "branch": null,
+      "note": "Corrected three lines a review found. The list of where each experiment runs now points to all the iPhone cases, not EX-02 alone. The gates file no longer says a direct link cannot be shown in a simulator, since nobody has tried it. Rehearsal B asks one member to turn a passphrase on, so its time on a real phone is recorded. No ruling changed. No work lane, tracker or gate status changed."
+    },
+    {
+      "timestamp": "2026-12-26T21:59:41Z",
+      "actor": "claude",
+      "lane": "system",
+      "status": "status_reconciled",
+      "branch": null,
+      "note": "Recorded the owner's rulings of 26 December on promises as D102 to D108. A promise is four acts, and a steward's approval of the work keeps it. A Request names nobody else to check it, and a place on a member's Offer of a service is kept when the person served says so. One promise has many takers, an Offer is accepted once and counts once toward its maker's limit, and work is named or attached by its author. Voucher terms stand for a season, a member with no account has a kept promise brought up by a steward, and a pause stops new take-ups only. Task 6.7, step F5 and gate E36 now build and test these rules in place of today's separate confirmation, and the text of gate E45 changed. Two words were changed to US spelling where they stood. The contract update is not designed, measured or built, and nothing was run. No work lane, tracker or gate status changed."
+    },
+    {
+      "timestamp": "2026-12-26T22:56:43Z",
+      "actor": "claude",
+      "lane": "system",
+      "status": "status_reconciled",
+      "branch": null,
+      "note": "Recorded the owner's rulings of 26 December as D109 to D111. Turning Vouchers off takes effect at each home computer when the setting reaches it, and what a computer accepted before it heard stands. Vouchers a member earns before agreeing to the garden's terms are held until they agree. A journal lost on a real phone at a rehearsal holds the release. A kept promise brought up for a member with no account is signed by two stewards where a reward can be claimed on it. The text of gate E45 changed, and the release list now carries the rule for a lost journal. Not tested. No work lane, tracker or gate status changed."
+    },
+    {
+      "timestamp": "2026-12-26T23:47:19Z",
+      "actor": "claude",
+      "lane": "system",
+      "status": "status_reconciled",
+      "branch": null,
+      "note": "Recorded D112: at the door, one tap by the host or the maker keeps a booked day, a plate or a loan and moves its Voucher. The promise text was also brought into line with the design work: a Request is for one person, a team or everyone and has no places, and the owner chose that a Request names nobody else to check it, so D103 has no act of vouching. The text of gates E36 and E45 changed. Not built or tested. No work lane, tracker or gate status changed."
+    },
+    {
+      "timestamp": "2026-12-27T00:20:18Z",
+      "actor": "claude",
+      "lane": "system",
+      "status": "status_reconciled",
+      "branch": null,
+      "note": "Corrected the promise text after a review, before it was published. The order at the door now follows the design work: whoever gives the thing checks the person in, which keeps the place, and the person served is asked only where nobody did by the end of the day. D103 no longer calls a steward's standing in today's rule, since today's contract is narrower, and it bars standing in on one's own promise. D108 states what a pause stops today. Task 6.7 and what slice 6 waits for now say that a Request for everyone has no rule yet for a limit or a pause. The text of gates E36 and E45 changed. No ruling changed. No work lane, tracker or gate status changed."
+    },
+    {
+      "timestamp": "2026-12-27T00:27:33Z",
+      "actor": "claude",
+      "lane": "system",
+      "status": "status_reconciled",
+      "branch": null,
+      "note": "Corrected one contradiction a second review found, before the text was published. A steward who knows what happened may settle a place nobody checked in, at any time, and says how they know. That nobody has answered yet is never a reason by itself. D103, D112, tasks 6.6 and 6.7, step F5 and gates E36 and E45 now say this one way, and a steward does not settle a place on an Offer they give as a member. Slice 6 now waits for four rules that are not designed. No ruling changed. No work lane, tracker or gate status changed."
     }
   ]
 }
