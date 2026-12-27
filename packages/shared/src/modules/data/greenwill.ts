@@ -1,9 +1,5 @@
 import { DEFAULT_CHAIN_ID } from "../../config/default-chain";
-import type {
-  GreenWillBadgeDefinition,
-  GreenWillBadgeGrant,
-  GreenWillBadgeOwnership,
-} from "../../types/greenwill";
+import type { GreenWillBadgeDefinition, GreenWillBadgeOwnership } from "../../types/greenwill";
 import { normalizeAddress } from "../../utils/blockchain/address";
 import { toBigInt } from "../../utils/to-bigint";
 import { logger } from "../app/logger";
@@ -52,26 +48,6 @@ const GREENWILL_BADGE_OWNERSHIP_QUERY = /* GraphQL */ `
   }
 `;
 
-const GREENWILL_RECENT_GRANTS_QUERY = /* GraphQL */ `
-  query GreenWillRecentGrants($chainId: Int!, $limit: Int!) {
-    GreenWillBadgeGrant(
-      where: { chainId: { _eq: $chainId } }
-      order_by: { timestamp: desc }
-      limit: $limit
-    ) {
-      id
-      chainId
-      badgeId
-      owner
-      sourceRef
-      issuer
-      unlockTokenId
-      txHash
-      timestamp
-    }
-  }
-`;
-
 interface GreenWillBadgeDefinitionResponse {
   GreenWillBadgeDefinition?: Array<{
     id: string;
@@ -102,20 +78,6 @@ interface GreenWillBadgeOwnershipResponse {
     issuedAt: number | null;
     definitionId: string;
     lastGrantId: string;
-  }>;
-}
-
-interface GreenWillBadgeGrantResponse {
-  GreenWillBadgeGrant?: Array<{
-    id: string;
-    chainId: number;
-    badgeId: string;
-    owner: string;
-    sourceRef: string;
-    issuer: string;
-    unlockTokenId: number | string | bigint | null;
-    txHash: string;
-    timestamp: number | null;
   }>;
 }
 
@@ -168,22 +130,6 @@ function mapBadgeOwnership(
   };
 }
 
-function mapBadgeGrant(
-  grant: NonNullable<GreenWillBadgeGrantResponse["GreenWillBadgeGrant"]>[number]
-): GreenWillBadgeGrant {
-  return {
-    id: grant.id,
-    chainId: grant.chainId,
-    badgeId: normalizeHex(grant.badgeId),
-    owner: normalizeAddress(grant.owner) as GreenWillBadgeGrant["owner"],
-    sourceRef: normalizeHex(grant.sourceRef),
-    issuer: normalizeAddress(grant.issuer) as GreenWillBadgeGrant["issuer"],
-    unlockTokenId: toBigInt(grant.unlockTokenId),
-    txHash: normalizeHex(grant.txHash),
-    timestamp: grant.timestamp ?? 0,
-  };
-}
-
 export async function getGreenWillBadgeDefinitions(
   chainId: number = DEFAULT_CHAIN_ID
 ): Promise<GreenWillBadgeDefinition[]> {
@@ -225,26 +171,4 @@ export async function getGreenWillBadgesByOwner(
   }
 
   return (data?.GreenWillBadgeOwnership ?? []).map(mapBadgeOwnership);
-}
-
-export async function getGreenWillRecentGrants(
-  chainId: number = DEFAULT_CHAIN_ID,
-  limit = 20
-): Promise<GreenWillBadgeGrant[]> {
-  const { data, error } = await greenGoodsIndexer.query<GreenWillBadgeGrantResponse>(
-    GREENWILL_RECENT_GRANTS_QUERY,
-    { chainId, limit },
-    "getGreenWillRecentGrants"
-  );
-
-  if (error) {
-    logger.error("[getGreenWillRecentGrants] Indexer query failed", {
-      chainId,
-      limit,
-      error: error.message,
-    });
-    throw new Error(`Failed to load GreenWill recent grants: ${error.message}`);
-  }
-
-  return (data?.GreenWillBadgeGrant ?? []).map(mapBadgeGrant);
 }

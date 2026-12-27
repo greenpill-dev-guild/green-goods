@@ -219,7 +219,6 @@ export {
   useJoinGarden,
   usePendingJoinsVersion,
 } from "./garden/useJoinGarden";
-export { useOpenMinting, useSetOpenMinting } from "./garden/useOpenMinting";
 export { useSetGardenDomains } from "./garden/useSetGardenDomains";
 export {
   useSetMaxGardeners,
@@ -238,9 +237,7 @@ export {
   useClaimFirstWorkBadge,
   useClaimGenesisBadge,
 } from "./greenwill/useClaimGreenWillBadge";
-export { useGreenWillBadgeDefinitions } from "./greenwill/useGreenWillBadgeDefinitions";
 export { useGreenWillBadges } from "./greenwill/useGreenWillBadges";
-export { useGreenWillRecentGrants } from "./greenwill/useGreenWillRecentGrants";
 // HYPERCERTS
 // Hooks are grouped together with useHypercert* prefix for discoverability
 export type {
@@ -313,12 +310,6 @@ export type {
   PublicVaultSummaryAssetSymbol,
 } from "./public/usePublicVaultCatalogSummary";
 export { usePublicVaultCatalogSummary } from "./public/usePublicVaultCatalogSummary";
-export type { PublicVolume, PublicVolumeActiveGarden } from "./public/usePublicVolume";
-export {
-  SEASON_ONE_VOLUME_ID,
-  SEASON_ONE_WINDOW,
-  usePublicVolume,
-} from "./public/usePublicVolume";
 export type { ToolbarPermissions } from "./roles/useEffectiveToolbarPermissions";
 export { useEffectiveToolbarPermissions } from "./roles/useEffectiveToolbarPermissions";
 export type { UseGardenRolesResult } from "./roles/useGardenRoles";

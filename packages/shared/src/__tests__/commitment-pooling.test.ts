@@ -33,13 +33,11 @@ describe("commitment pooling identity", () => {
   });
 
   it("normalizes addresses in centralized query keys", () => {
-    expect(queryKeys.commitmentPooling.memberHistory(42161, 9n, ACCOUNT, ACCOUNT)).toEqual([
+    expect(queryKeys.commitmentPooling.pools(42161, ACCOUNT)).toEqual([
       "greengoods",
       "commitment-pooling",
       42161,
-      "member-history",
-      "9",
-      "0xabcdefabcdefabcdefabcdefabcdefabcdefabcd",
+      "pools",
       "0xabcdefabcdefabcdefabcdefabcdefabcdefabcd",
     ]);
   });

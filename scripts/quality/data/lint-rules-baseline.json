@@ -110,7 +110,7 @@
       "packages/shared/src/config/query-keys/identity.ts": 6,
       "packages/shared/src/config/query-keys/invalidation-finance.ts": 14,
       "packages/shared/src/config/query-keys/misc.ts": 1,
-      "packages/shared/src/config/query-keys/public.ts": 2,
+      "packages/shared/src/config/query-keys/public.ts": 1,
       "packages/shared/src/config/query-keys/tokens.ts": 1,
       "packages/shared/src/config/query-keys/vault.ts": 17,
       "packages/shared/src/config/query-keys/work.ts": 1,

@@ -99,7 +99,7 @@ export function strings(value: unknown): string[] {
     : [];
 }
 
-export function integers(value: unknown): bigint[] {
+function integers(value: unknown): bigint[] {
   return Array.isArray(value) ? value.map(integer) : [];
 }
 
