@@ -5,7 +5,7 @@
  * Tests useGardenCommunity and useGardenPools hooks after the subgraph refactor.
  * These hooks use a dual-path pattern:
  * - When communityAddress is provided (via options), uses subgraph (fast path)
- * - Otherwise falls back to RPC via fetchGardensModuleAddress + readContract
+ * - Otherwise falls back to RPC via readGardensModule + readContract
  *
  * useGardenCommunity additionally enriches subgraph results with on-chain
  * weightScheme via RPC (not available in subgraph).
@@ -31,6 +31,12 @@ const TEST_COMMUNITY = "0x7777777777777777777777777777777777777777";
 const TEST_GOODS_TOKEN = "0x9999999999999999999999999999999999999999";
 const TEST_POOL_1 = "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
 const TEST_POOL_2 = "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
+const FOUND_MODULE = { status: "found", address: TEST_GARDENS_MODULE } as const;
+const NO_MODULE = { status: "none" } as const;
+const UNREADABLE_MODULE = {
+  status: "unreadable",
+  error: new Error("HTTP request failed"),
+} as const;
 
 // Mock gardens subgraph data functions
 const mockGetGardenCommunity = vi.fn();
@@ -41,10 +47,13 @@ vi.mock("../../../modules/data/gardens", () => ({
   getGardenPoolsFromSubgraph: (...args: unknown[]) => mockGetGardenPools(...args),
 }));
 
-// Mock garden-modules utility (RPC fallback path)
-const mockFetchGardensModuleAddress = vi.fn();
+// Mock garden-modules utility (RPC fallback path). A garden reads as having no module unless a
+// test says otherwise.
+const mockReadGardensModule = vi.fn(
+  async (..._args: unknown[]): Promise<GardensModuleLookup> => NO_MODULE
+);
 vi.mock("../../../utils/blockchain/garden-modules", () => ({
-  fetchGardensModuleAddress: (...args: unknown[]) => mockFetchGardensModuleAddress(...args),
+  readGardensModule: (...args: unknown[]) => mockReadGardensModule(...args),
 }));
 
 // Mock readContract (RPC fallback + enrichment)
@@ -64,6 +73,7 @@ vi.mock("../../../config/wallet-config", () => ({
 import { useGardenCommunity } from "../../../hooks/conviction/useGardenCommunity";
 import { useGardenPools } from "../../../hooks/conviction/useGardenPools";
 import type { Address } from "../../../types/domain";
+import type { GardensModuleLookup } from "../../../utils/blockchain/garden-modules";
 import { PoolType, WeightScheme } from "../../../types/gardens-community";
 
 // useGardenCommunity — subgraph path
@@ -85,8 +95,8 @@ describe("useGardenCommunity — subgraph path", () => {
       weightScheme: WeightScheme.Linear,
       stakeAmount: 1000000000000000000n,
     });
-    // RPC enrichment: fetchGardensModuleAddress + readContract for weightScheme
-    mockFetchGardensModuleAddress.mockResolvedValueOnce(TEST_GARDENS_MODULE);
+    // RPC enrichment: readGardensModule + readContract for weightScheme
+    mockReadGardensModule.mockResolvedValueOnce(FOUND_MODULE);
     mockReadContract.mockResolvedValueOnce(1); // getGardenWeightScheme (Exponential)
 
     const { result } = renderHookWithQueryClient(
@@ -153,7 +163,7 @@ describe("useGardenCommunity — subgraph path", () => {
       weightScheme: WeightScheme.Linear,
       stakeAmount: 1000000000000000000n,
     });
-    mockFetchGardensModuleAddress.mockResolvedValueOnce(TEST_GARDENS_MODULE);
+    mockReadGardensModule.mockResolvedValueOnce(FOUND_MODULE);
     mockReadContract.mockResolvedValueOnce(0);
 
     const { result } = renderHookWithQueryClient(
@@ -188,6 +198,30 @@ describe("useGardenCommunity — subgraph path", () => {
     expect(result.current.community).toBeNull();
   });
 
+  it("keeps the subgraph's community when the module cannot be read for its weight scheme", async () => {
+    mockGetGardenCommunity.mockResolvedValueOnce({
+      gardenAddress: TEST_GARDEN.toLowerCase() as Address,
+      communityAddress: TEST_COMMUNITY as Address,
+      goodsTokenAddress: TEST_GOODS_TOKEN as Address,
+      weightScheme: WeightScheme.Linear,
+      stakeAmount: 1000000000000000000n,
+    });
+    mockReadGardensModule.mockResolvedValueOnce(UNREADABLE_MODULE);
+
+    const { result } = renderHookWithQueryClient(
+      () =>
+        useGardenCommunity(TEST_GARDEN as Address, {
+          communityAddress: TEST_COMMUNITY as Address,
+        }),
+      { queryClient }
+    );
+
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(result.current.community?.communityAddress).toBe(TEST_COMMUNITY);
+    expect(result.current.community?.weightScheme).toBe(WeightScheme.Linear);
+    expect(mockReadContract).not.toHaveBeenCalled();
+  });
+
   it("includes gardenAddress in returned community", async () => {
     mockGetGardenCommunity.mockResolvedValueOnce({
       gardenAddress: TEST_GARDEN.toLowerCase() as Address,
@@ -196,7 +230,7 @@ describe("useGardenCommunity — subgraph path", () => {
       weightScheme: WeightScheme.Linear,
       stakeAmount: 1000000000000000000n,
     });
-    mockFetchGardensModuleAddress.mockResolvedValueOnce(TEST_GARDENS_MODULE);
+    mockReadGardensModule.mockResolvedValueOnce(FOUND_MODULE);
     mockReadContract.mockResolvedValueOnce(1); // getGardenWeightScheme
 
     const { result } = renderHookWithQueryClient(
@@ -223,7 +257,7 @@ describe("useGardenCommunity — RPC fallback", () => {
   });
 
   it("assembles GardenCommunity from RPC when no communityAddress", async () => {
-    mockFetchGardensModuleAddress.mockResolvedValueOnce(TEST_GARDENS_MODULE);
+    mockReadGardensModule.mockResolvedValueOnce(FOUND_MODULE);
     mockReadContract
       .mockResolvedValueOnce(TEST_COMMUNITY) // getGardenCommunity
       .mockResolvedValueOnce(1) // getGardenWeightScheme (Exponential)
@@ -243,7 +277,7 @@ describe("useGardenCommunity — RPC fallback", () => {
   });
 
   it("returns null when no GardensModule is configured (RPC fallback)", async () => {
-    mockFetchGardensModuleAddress.mockResolvedValueOnce(null);
+    mockReadGardensModule.mockResolvedValueOnce(NO_MODULE);
 
     const { result } = renderHookWithQueryClient(() => useGardenCommunity(TEST_GARDEN as Address), {
       queryClient,
@@ -255,8 +289,21 @@ describe("useGardenCommunity — RPC fallback", () => {
     expect(mockReadContract).not.toHaveBeenCalled();
   });
 
+  it("fails, rather than read as no community, when the module cannot be read", async () => {
+    mockReadGardensModule.mockResolvedValueOnce(UNREADABLE_MODULE);
+
+    const { result } = renderHookWithQueryClient(() => useGardenCommunity(TEST_GARDEN as Address), {
+      queryClient,
+    });
+
+    await waitFor(() => expect(result.current.isError).toBe(true));
+    expect(result.current.error).toBe(UNREADABLE_MODULE.error);
+    expect(result.current.community).toBeNull();
+    expect(mockReadContract).not.toHaveBeenCalled();
+  });
+
   it("maps Linear weight scheme (0) correctly via RPC", async () => {
-    mockFetchGardensModuleAddress.mockResolvedValueOnce(TEST_GARDENS_MODULE);
+    mockReadGardensModule.mockResolvedValueOnce(FOUND_MODULE);
     mockReadContract
       .mockResolvedValueOnce(TEST_COMMUNITY)
       .mockResolvedValueOnce(0) // Linear
@@ -272,7 +319,7 @@ describe("useGardenCommunity — RPC fallback", () => {
   });
 
   it("maps Power weight scheme (2) correctly via RPC", async () => {
-    mockFetchGardensModuleAddress.mockResolvedValueOnce(TEST_GARDENS_MODULE);
+    mockReadGardensModule.mockResolvedValueOnce(FOUND_MODULE);
     mockReadContract
       .mockResolvedValueOnce(TEST_COMMUNITY)
       .mockResolvedValueOnce(2) // Power
@@ -289,7 +336,7 @@ describe("useGardenCommunity — RPC fallback", () => {
   });
 
   it("returns isError when RPC readContract rejects", async () => {
-    mockFetchGardensModuleAddress.mockResolvedValueOnce(TEST_GARDENS_MODULE);
+    mockReadGardensModule.mockResolvedValueOnce(FOUND_MODULE);
     mockReadContract.mockRejectedValueOnce(new Error("RPC error"));
 
     const { result } = renderHookWithQueryClient(() => useGardenCommunity(TEST_GARDEN as Address), {
@@ -344,6 +391,30 @@ describe("useGardenPools — subgraph path", () => {
     expect(result.current.pools[1].poolType).toBe(PoolType.HypercertSignal);
     expect(result.current.pools[0].gardenAddress).toBe(TEST_GARDEN.toLowerCase());
     expect(result.current.pools[0].communityAddress).toBe(TEST_COMMUNITY);
+  });
+
+  it("still lists the subgraph's pools when the module cannot be read", async () => {
+    mockReadGardensModule.mockResolvedValueOnce(UNREADABLE_MODULE);
+    mockGetGardenPools.mockResolvedValueOnce([
+      {
+        poolAddress: TEST_POOL_1,
+        poolType: PoolType.ActionSignal,
+        gardenAddress: TEST_GARDEN.toLowerCase(),
+        communityAddress: TEST_COMMUNITY,
+      },
+    ]);
+
+    const { result } = renderHookWithQueryClient(
+      () =>
+        useGardenPools(TEST_GARDEN as Address, {
+          communityAddress: TEST_COMMUNITY as Address,
+        }),
+      { queryClient }
+    );
+
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(result.current.pools.map((pool) => pool.poolAddress)).toEqual([TEST_POOL_1]);
+    expect(result.current.poolsUnread).toBe(false);
   });
 
   it("returns empty array when garden address is undefined", () => {
@@ -464,7 +535,7 @@ describe("useGardenPools — RPC fallback", () => {
   });
 
   it("returns pools via RPC when no communityAddress", async () => {
-    mockFetchGardensModuleAddress.mockResolvedValueOnce(TEST_GARDENS_MODULE);
+    mockReadGardensModule.mockResolvedValueOnce(FOUND_MODULE);
     mockReadContract
       .mockResolvedValueOnce(TEST_POOL_2) // gardenHypercertSignalPools
       .mockResolvedValueOnce([TEST_POOL_1, TEST_POOL_2]) // getGardenSignalPools
@@ -485,7 +556,7 @@ describe("useGardenPools — RPC fallback", () => {
   });
 
   it("returns empty when no GardensModule configured (RPC fallback)", async () => {
-    mockFetchGardensModuleAddress.mockResolvedValueOnce(null);
+    mockReadGardensModule.mockResolvedValueOnce(NO_MODULE);
 
     const { result } = renderHookWithQueryClient(() => useGardenPools(TEST_GARDEN as Address), {
       queryClient,
@@ -498,8 +569,22 @@ describe("useGardenPools — RPC fallback", () => {
     expect(result.current.poolsUnread).toBe(false);
   });
 
+  it("reads the pools as unknown, not empty, when the module cannot be read", async () => {
+    mockReadGardensModule.mockResolvedValueOnce(UNREADABLE_MODULE);
+
+    const { result } = renderHookWithQueryClient(() => useGardenPools(TEST_GARDEN as Address), {
+      queryClient,
+    });
+
+    await waitFor(() => expect(result.current.isError).toBe(true));
+    expect(result.current.pools).toEqual([]);
+    expect(result.current.poolsRead).toBe(false);
+    expect(result.current.poolsUnread).toBe(true);
+    expect(mockReadContract).not.toHaveBeenCalled();
+  });
+
   it("returns isError when RPC rejects", async () => {
-    mockFetchGardensModuleAddress.mockResolvedValueOnce(TEST_GARDENS_MODULE);
+    mockReadGardensModule.mockResolvedValueOnce(FOUND_MODULE);
     mockReadContract
       .mockResolvedValueOnce(TEST_POOL_2) // gardenHypercertSignalPools
       .mockRejectedValueOnce(new Error("RPC error"));
@@ -513,7 +598,7 @@ describe("useGardenPools — RPC fallback", () => {
   });
 
   it("fails rather than label every pool an action pool when the hypercert pool read fails", async () => {
-    mockFetchGardensModuleAddress.mockResolvedValueOnce(TEST_GARDENS_MODULE);
+    mockReadGardensModule.mockResolvedValueOnce(FOUND_MODULE);
     mockReadContract.mockRejectedValueOnce(new Error("RPC error")); // gardenHypercertSignalPools
 
     const { result } = renderHookWithQueryClient(() => useGardenPools(TEST_GARDEN as Address), {
@@ -529,7 +614,7 @@ describe("useGardenPools — RPC fallback", () => {
 
   it("normalizes garden address in RPC path", async () => {
     const mixedCase = "0xAbCdEf1234567890AbCdEf1234567890AbCdEf12";
-    mockFetchGardensModuleAddress.mockResolvedValueOnce(TEST_GARDENS_MODULE);
+    mockReadGardensModule.mockResolvedValueOnce(FOUND_MODULE);
     mockReadContract
       .mockResolvedValueOnce(TEST_POOL_1) // gardenHypercertSignalPools
       .mockResolvedValueOnce([TEST_POOL_1])
@@ -541,10 +626,7 @@ describe("useGardenPools — RPC fallback", () => {
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
 
-    expect(mockFetchGardensModuleAddress).toHaveBeenCalledWith(
-      mixedCase.toLowerCase(),
-      TEST_CHAIN_ID
-    );
+    expect(mockReadGardensModule).toHaveBeenCalledWith(mixedCase.toLowerCase(), TEST_CHAIN_ID);
     expect(result.current.pools[0].gardenAddress).toBe(mixedCase.toLowerCase());
   });
 });

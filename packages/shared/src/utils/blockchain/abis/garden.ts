@@ -1,7 +1,8 @@
 /**
  * Garden Account ABIs
  *
- * Minimal ABIs for Garden role checks, token binding, account execution, and module addresses.
+ * Minimal ABIs for Garden role checks, token binding, account execution, module addresses, and the
+ * garden token's name fund.
  */
 
 export const GARDEN_ACCOUNT_ROLE_ABI = [
@@ -128,5 +129,16 @@ export const GARDEN_TOKEN_MODULES_ABI = [
     stateMutability: "view",
     inputs: [],
     outputs: [{ name: "", type: "address" }],
+  },
+] as const;
+
+/** The ETH the garden token holds to pay for garden names. `GardenToken.json` does not list this read. */
+export const GARDEN_NAME_RESERVE_ABI = [
+  {
+    type: "function",
+    name: "gardenNameReserve",
+    stateMutability: "view",
+    inputs: [],
+    outputs: [{ name: "", type: "uint256" }],
   },
 ] as const;

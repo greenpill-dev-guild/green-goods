@@ -5,7 +5,7 @@
  * Tests mutation hooks (write operations) and error paths for query hooks.
  * Covers: useSetConvictionStrategies, useAllocateHypercertSupport,
  * useRegisterHypercert, useDeregisterHypercert, useSetDecay,
- * useSetPointsPerVoter, useSetRoleHatIds, plus error paths for
+ * useSetPointsPerVoter, useSetRoleHatIds, useCreateGardenPools, plus error paths for
  * the subgraph-backed query hooks.
  *
  * After the RPC → subgraph refactor:
@@ -97,6 +97,11 @@ vi.mock("../../../utils/blockchain/garden-hats", () => ({
   fetchHatsModuleAddress: (...args: unknown[]) => mockFetchHatsModuleAddress(...args),
 }));
 
+const mockReadGardensModule = vi.fn();
+vi.mock("../../../utils/blockchain/garden-modules", () => ({
+  readGardensModule: (...args: unknown[]) => mockReadGardensModule(...args),
+}));
+
 vi.mock("../../../hooks/blockchain/useContractTxSender", () => ({
   useContractTxSender:
     () => (request: { address: string; abi: unknown; functionName: string; args: unknown[] }) => {
@@ -140,6 +145,8 @@ const { useDeregisterHypercert } = await import("../../../hooks/conviction/useDe
 const { useSetDecay } = await import("../../../hooks/conviction/useSetDecay");
 const { useSetPointsPerVoter } = await import("../../../hooks/conviction/useSetPointsPerVoter");
 const { useSetRoleHatIds } = await import("../../../hooks/conviction/useSetRoleHatIds");
+const { useCreateGardenPools } = await import("../../../hooks/conviction/useCreateGardenPools");
+const { GardenUnreadableError } = await import("../../../utils/errors/unsent-failures");
 const { useMemberVotingPower } = await import("../../../hooks/conviction/useMemberVotingPower");
 const { useHypercertConviction } = await import("../../../hooks/conviction/useHypercertConviction");
 const { useRegisteredHypercerts } = await import(
@@ -869,5 +876,73 @@ describe("useDeregisterHypercert — error path", () => {
         metadata: expect.objectContaining({ poolAddress: TEST_POOL }),
       })
     );
+  });
+});
+
+describe("useCreateGardenPools", () => {
+  const TEST_GARDENS_MODULE = "0x6666666666666666666666666666666666666666";
+  let queryClient: QueryClient;
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockUser.authMode = "wallet";
+    mockUser.smartAccountClient = null;
+    queryClient = createTestQueryClient();
+  });
+
+  async function createPools() {
+    const { result } = renderHookWithProviders(() => useCreateGardenPools(TEST_GARDEN as Address), {
+      queryClient,
+    });
+    await act(async () => {
+      result.current.mutate();
+    });
+    await waitFor(() => expect(result.current.isPending).toBe(false));
+    return result;
+  }
+
+  it("asks the module the garden's token names to create the pools", async () => {
+    mockReadGardensModule.mockResolvedValueOnce({ status: "found", address: TEST_GARDENS_MODULE });
+    mockWriteContractAsync.mockResolvedValueOnce(MOCK_TX_HASH);
+
+    const result = await createPools();
+
+    expect(result.current.isSuccess).toBe(true);
+    expect(mockWriteContractAsync).toHaveBeenCalledWith(
+      expect.objectContaining({
+        address: TEST_GARDENS_MODULE,
+        functionName: "createGardenPools",
+        args: [TEST_GARDEN],
+      })
+    );
+  });
+
+  it("tells the person the garden could not be read, in their language, and sends nothing", async () => {
+    const offline = new Error("HTTP request failed");
+    mockReadGardensModule.mockResolvedValueOnce({ status: "unreadable", error: offline });
+
+    const result = await createPools();
+
+    expect(result.current.error).toBeInstanceOf(GardenUnreadableError);
+    expect(result.current.error?.cause).toBe(offline);
+    expect(mockWriteContractAsync).not.toHaveBeenCalled();
+    expect(mockErrorHandler).toHaveBeenCalledWith(
+      expect.any(GardenUnreadableError),
+      expect.objectContaining({ metadata: { gardenAddress: TEST_GARDEN } })
+    );
+    // The handler shows the error's translated copy only when it can format messages.
+    expect(mockCreateMutationErrorHandler).toHaveBeenCalledWith(
+      expect.objectContaining({ formatMessage: expect.any(Function) })
+    );
+  });
+
+  it("still reports a garden with no module as having none", async () => {
+    mockReadGardensModule.mockResolvedValueOnce({ status: "none" });
+
+    const result = await createPools();
+
+    expect(result.current.error?.message).toBe("GardensModule not found for this garden");
+    expect(result.current.error).not.toBeInstanceOf(GardenUnreadableError);
+    expect(mockWriteContractAsync).not.toHaveBeenCalled();
   });
 });

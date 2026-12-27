@@ -7,7 +7,7 @@ import type { Address } from "../../types/domain";
 import { type GardenCommunity, WeightScheme } from "../../types/gardens-community";
 import { GARDENS_MODULE_ABI } from "../../utils/blockchain/abis/conviction";
 import { normalizeAddress } from "../../utils/blockchain/address";
-import { fetchGardensModuleAddress } from "../../utils/blockchain/garden-modules";
+import { readGardensModule } from "../../utils/blockchain/garden-modules";
 import { useCurrentChain } from "../blockchain/useChainConfig";
 import { STALE_TIME_SLOW } from "../../config/query-keys/constants";
 import { communityKeys } from "../../config/query-keys/identity";
@@ -45,10 +45,11 @@ export function useGardenCommunity(
           // Enrich with on-chain data not available in subgraph
           // (weightScheme requires an RPC call)
           try {
-            const gardensModule = await fetchGardensModuleAddress(normalizedGarden, chainId);
-            if (gardensModule) {
+            const lookup = await readGardensModule(normalizedGarden, chainId);
+            if (lookup.status === "unreadable") throw lookup.error;
+            if (lookup.status === "found") {
               const weightSchemeRaw = await readContract(getWagmiConfig(), {
-                address: gardensModule,
+                address: lookup.address,
                 abi: GARDENS_MODULE_ABI,
                 functionName: "getGardenWeightScheme",
                 args: [normalizedGarden],
@@ -77,8 +78,11 @@ export function useGardenCommunity(
       }
 
       // Fallback: full RPC resolution when community address is not known
-      const gardensModule = await fetchGardensModuleAddress(normalizedGarden, chainId);
-      if (!gardensModule) return null;
+      const lookup = await readGardensModule(normalizedGarden, chainId);
+      // Without the module the community is unknown, not absent.
+      if (lookup.status === "unreadable") throw lookup.error;
+      if (lookup.status === "none") return null;
+      const gardensModule = lookup.address;
 
       const [resolvedCommunity, weightSchemeRaw, goodsTokenAddress, stakeAmount] =
         await Promise.all([

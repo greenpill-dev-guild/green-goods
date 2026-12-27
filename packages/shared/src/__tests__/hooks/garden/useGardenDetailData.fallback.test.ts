@@ -74,12 +74,14 @@ vi.mock("../../../hooks/conviction/useCreateGardenPools", () => ({
   useCreateGardenPools: () => ({ mutate: vi.fn(), isPending: false }),
 }));
 
+const communityRead = { isError: false, refetch: vi.fn() };
 vi.mock("../../../hooks/conviction/useGardenCommunity", () => ({
-  useGardenCommunity: () => ({ community: null, isLoading: false }),
+  useGardenCommunity: () => ({ community: null, isLoading: false, ...communityRead }),
 }));
 
+const poolsRead = { refetch: vi.fn() };
 vi.mock("../../../hooks/conviction/useGardenPools", () => ({
-  useGardenPools: () => ({ pools: [] }),
+  useGardenPools: () => ({ pools: [], ...poolsRead }),
 }));
 
 const mockUseYieldAllocations = vi.fn();
@@ -157,6 +159,7 @@ describe("useGardenDetailData eligible garden fallback", () => {
     mockUseWorks.mockReturnValue(defaultWorksResult());
     mockUseHypercerts.mockReturnValue({ hypercerts: [], isLoading: false });
     assessmentsRead.refetch = () => {};
+    communityRead.isError = false;
     assessmentsRead.isFetching = false;
     mockUseYieldAllocations.mockReturnValue({ allocations: [], isLoading: false });
     mockUseGardenPermissions.mockReturnValue({
@@ -254,6 +257,19 @@ describe("useGardenDetailData eligible garden fallback", () => {
     expect(result.current.assessmentsFetching).toBe(true);
     expect(result.current.refreshHypercerts).toBe(refetchHypercerts);
     expect(result.current.hypercertsFetching).toBe(true);
+  });
+
+  it("rereads the community with the pools when its read failed too", () => {
+    const { result } = renderHook(() => useGardenDetailData(recoveredGarden.id));
+    result.current.rereadPools();
+    expect(poolsRead.refetch).toHaveBeenCalledOnce();
+    expect(communityRead.refetch).not.toHaveBeenCalled();
+
+    // Both read the garden's GardensModule, and the pools' yield check waits on the community.
+    communityRead.isError = true;
+    const { result: failed } = renderHook(() => useGardenDetailData(recoveredGarden.id));
+    failed.current.rereadPools();
+    expect(communityRead.refetch).toHaveBeenCalledOnce();
   });
 
   // Review reads only what this hook hands it: a list whose next page stops
