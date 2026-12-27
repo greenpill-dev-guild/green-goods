@@ -91,7 +91,7 @@ For a small model trial, the [MiniLM INT8 file](https://huggingface.co/Xenova/al
 
 | Component | Role / where it runs | Decision |
 |---|---|---|
-| Access to all sites, with a block list | Lets the agent read pages as the person browses | A later release of the extension: its first release reads no web page and asks for no site access (D68, D80). A manifest change that needs its own review and a store justification (O12) |
+| Access to all sites, with a block list | Lets the agent read pages as the person browses | A later release of the extension: its first release reads no web page by itself and asks for no standing site access (D68, D80, D131). A manifest change that needs its own review and a store justification (O12) |
 | Plain text match, or [MiniSearch](https://lucaong.github.io/minisearch/) | First-stage relevance filter against the community's focus | MVP candidate (R16). No embedding model or vector store |
 | Bounded Coop capture adapter | Extract a permitted page snapshot; conservative deduplication | Adapt only after exact source license/compatibility check |
 | [Mozilla Readability](https://github.com/mozilla/readability) (`@mozilla/readability`) | Optional readable article extraction from a DOM copy | Compare against Coop extractor; choose one path. Render stored text as text, not imported HTML |

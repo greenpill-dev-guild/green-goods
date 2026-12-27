@@ -10,7 +10,7 @@
     "overall_status": "idea",
     "priority": "p2",
     "created_at": "2026-10-11T10:02:56.686Z",
-    "updated_at": "2026-12-27T04:55:44Z"
+    "updated_at": "2026-12-27T06:10:44Z"
   },
   "links": {
     "brief": "brief.md",
@@ -906,6 +906,22 @@
       "status": "status_reconciled",
       "branch": null,
       "note": "Recorded two more rulings of 27 December and closed the two conflicts a second review found, before any of this was published. The garden sees approved work only once its author's phone has the approval. Where that phone stays silent, the approval stands and the work reaches the garden after the garden's wait, and at once where the author has left or their phone was removed from the member list (D115). The rows, tasks, steps and gates that said the garden sees work at the steward's step now say the same. Three steps were brought into line with the record rules: a second arrival of a record adds a new valid proof, issuing a credential again changes nothing, and the member list has no salted fields. The count of reworded notes in the entry before this one was corrected. Not built or tested. No work lane, tracker or gate status changed."
+    },
+    {
+      "timestamp": "2026-12-27T05:56:10Z",
+      "actor": "claude",
+      "lane": "system",
+      "status": "status_reconciled",
+      "branch": null,
+      "note": "Recorded the closing rulings of 27 December as D131 to D140. A person can keep a web page by hand in the extension's first release, and it is theirs until they share it. The garden decides what goes public. Recovery stays a second device or a steward, with no written code. Deleting an account reaches every garden, and what a steward took in stays without her name. How sure is required on an approval and how it was checked is not. The rows also record who signs a payment and new Vouchers, the shared fund, and the end of open joining. No Coop code is reused, a Voucher shows no value in money, the rate comes from a Green Goods service, the device floor stays for the pilot, and the contract update is designed after the local version is built. The owner went through the plan's readings in D114 to D129 and accepted each as written. Three open questions are answered. Not built or tested. No work lane, tracker or gate status changed."
+    },
+    {
+      "timestamp": "2026-12-27T06:10:44Z",
+      "actor": "claude",
+      "lane": "system",
+      "status": "status_reconciled",
+      "branch": null,
+      "note": "Closed two contradictions that a review found in the closing rulings, before they were published. A page kept by hand that nobody has shared never crosses the link, one its keeper shared is a garden record and does, and where a kept page is stored and locked is not designed yet (D131, D69). A reward that waits on funds is paid by the contract in an Onchain garden, and an intention made offline still waits for its confirmation (D136, D40). Two scene lines in slice 7 were brought into line with D137 and D139. Not built or tested. No work lane, tracker or gate status changed."
     }
   ]
 }
