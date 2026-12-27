@@ -2,10 +2,10 @@
  * Failures the app raises itself before anything reaches the chain: the queue
  * already holds an earlier version of the act, the wallet is on another
  * network or has not answered, the phone is offline, a send that needs a
- * connection had none, a garden the act needs could not be read, or a jar
- * review no longer matches the jar. Their words
- * are the app's own, never a contract's, so each names the translated copy its
- * reader should see.
+ * connection had none, a garden the act needs could not be read, a jar review
+ * no longer matches the jar, or a vault did not say how much can be withdrawn.
+ * Their words are the app's own, never a contract's, so each names the
+ * translated copy its reader should see.
  *
  * @module utils/errors/unsent-failures
  */
@@ -35,6 +35,24 @@ export class GardenUnreadableError extends Error {
   constructor(options?: { cause?: unknown }) {
     super("garden-unreadable: nothing was sent", options);
     this.name = "GardenUnreadableError";
+  }
+}
+
+/**
+ * A vault withdrawal refused before the wallet was asked, because the vault did
+ * not answer how much can be withdrawn. Unlike a vault that answers 0, nothing
+ * is known to be wrong with the vault, so the person is told to try again.
+ */
+export const WITHDRAWAL_CHECK_FAILED_TITLE_KEY = "app.errors.vault.withdrawalUnchecked.title";
+export const WITHDRAWAL_CHECK_FAILED_MESSAGE_KEY = "app.errors.vault.withdrawalUnchecked.message";
+
+export class WithdrawalCheckFailedError extends Error {
+  constructor(options?: { cause?: unknown }) {
+    super(
+      "We couldn't check what you can withdraw. Nothing was sent. Try again in a moment.",
+      options
+    );
+    this.name = "WithdrawalCheckFailedError";
   }
 }
 
@@ -76,7 +94,7 @@ const QUEUE_IDENTITY_CONFLICT = "offline_job_identity_conflict:";
 /**
  * The queue's refusal, a send that needed a connection, an act refused because
  * the wallet has not answered or the garden could not be read, an out-of-date
- * jar review, or a wallet-network
+ * jar review, a vault withdrawal that could not be checked, or a wallet-network
  * failure, read before any single word in its message ("offline",
  * "connection", "rejected") is taken for something else. Null for every other
  * error.
@@ -108,6 +126,18 @@ export function parseUnsentFailure(error: unknown, message: string): ParsedContr
     };
   }
   if (error instanceof JarReviewChangedError) return jarReviewChangedFailure(error);
+  if (error instanceof WithdrawalCheckFailedError) {
+    return {
+      raw: message,
+      name: "WithdrawalCheckFailed",
+      message: error.message,
+      titleKey: WITHDRAWAL_CHECK_FAILED_TITLE_KEY,
+      messageKey: WITHDRAWAL_CHECK_FAILED_MESSAGE_KEY,
+      isKnown: true,
+      recoverable: true,
+      suggestedAction: "retry",
+    };
+  }
   if (message.includes(QUEUE_IDENTITY_CONFLICT)) {
     return {
       raw: message,

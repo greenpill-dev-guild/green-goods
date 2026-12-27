@@ -361,30 +361,28 @@ export function PositionsList({
 
   if (positions.isLoading) return <PositionsSkeleton />;
 
-  if (positions.isError) {
-    return (
-      <Alert
-        variant="error"
-        className="rounded-none bg-error-lighter/30 p-5"
-        title={formatMessage({
-          id: "public.vaults.manage.error.title",
-          defaultMessage: "We couldn't load your endowments",
-        })}
-      >
-        <p className="mt-3 text-sm leading-[1.6] text-text-sub-600">
-          {formatMessage({
-            id: "public.vaults.manage.error.body",
-            defaultMessage: "Refresh and try again.",
-          })}
-        </p>
-        <EditorialGhostButton className="mt-5" onClick={() => void positions.refetch()}>
-          {formatMessage({ id: "public.vaults.manage.error.retry", defaultMessage: "Refresh" })}
-        </EditorialGhostButton>
-      </Alert>
-    );
-  }
+  // A failed read never reads as no endowments: every vault failing is an error, and
+  // some failing means the list may be missing a deposit (public.vaults.manage.partial.*).
+  const notice = positions.isError ? "error" : positions.isPartial ? "partial" : null;
+  const tint = notice === "error" ? "bg-error-lighter/30" : "bg-warning-lighter/30";
+  const noticeAlert = notice ? (
+    <Alert
+      variant={notice === "error" ? "error" : "warning"}
+      className={cn("rounded-none p-5", tint)}
+      title={formatMessage({ id: `public.vaults.manage.${notice}.title` })}
+    >
+      <p className="mt-3 text-sm leading-[1.6] text-text-sub-600">
+        {formatMessage({ id: `public.vaults.manage.${notice}.body` })}
+      </p>
+      <EditorialGhostButton className="mt-5" onClick={() => void positions.refetch()}>
+        {formatMessage({ id: "public.vaults.manage.error.retry", defaultMessage: "Refresh" })}
+      </EditorialGhostButton>
+    </Alert>
+  ) : null;
 
-  if (!positions.hasPositions) {
+  if (positions.isError) return noticeAlert;
+
+  if (!positions.hasPositions && !noticeAlert) {
     return (
       <div className="rounded-none border border-stroke-soft-200 bg-bg-white-0 p-5">
         {beforeList}
@@ -410,6 +408,7 @@ export function PositionsList({
   return (
     <div className="space-y-4">
       {beforeList}
+      {noticeAlert}
       {ownerLabel ? (
         <p className="font-mono text-[10.5px] font-medium uppercase tracking-[0.18em] text-text-soft-400">
           {ownerLabel}
@@ -473,6 +472,7 @@ function ConnectedVaultPositionRow({
         await onRefresh();
       }}
       onResetError={redeem.reset}
+      onRefresh={onRefresh}
     />
   );
 }
@@ -492,6 +492,7 @@ export function VaultPositionRowView({
   errorNode,
   onRedeem,
   onResetError,
+  onRefresh,
   disabledReason,
 }: {
   position: OctantVaultPosition;
@@ -500,6 +501,8 @@ export function VaultPositionRowView({
   errorNode?: React.ReactNode;
   onRedeem: (shares: bigint) => Promise<void>;
   onResetError?: () => void;
+  /** Reads the positions again; offered when an amount could not be read. */
+  onRefresh?: () => Promise<unknown>;
   /** When set, the redeem control is replaced by this node (e.g. restore session). */
   disabledReason?: React.ReactNode;
 }) {
@@ -531,15 +534,28 @@ export function VaultPositionRowView({
     `${formatTokenAmount(value, assetDecimals, 4, undefined, true)} ${symbol}`;
   const displayShares = (value: bigint) =>
     `${formatTokenAmount(value, shareDecimals, 4, undefined, true)} shares`;
-  const redeemableShares = position.redeemableShares;
+  // null means the amount was not read; only a vault that answered 0 has nothing to withdraw.
+  const redeemableUnread = position.redeemableShares === null;
+  const amountsUnread = redeemableUnread || position.positionValue === null;
+  const redeemableShares = position.redeemableShares ?? 0n;
   const unavailableProceedsLabel = formatMessage({
     id: "public.vaults.manage.position.estimatedProceedsUnavailable",
     defaultMessage: "Unavailable",
   });
-  const redemptionUnavailable = position.shares > 0n && redeemableShares <= 0n;
+  const redemptionUnavailable = !redeemableUnread && position.shares > 0n && redeemableShares <= 0n;
   const redemptionPreviewUnavailable =
     redeemableShares > 0n && position.estimatedRedeemAssets === null;
-  const redeemControlUnavailable = redemptionUnavailable || redemptionPreviewUnavailable;
+  const redeemControlUnavailable =
+    redeemableUnread || redemptionUnavailable || redemptionPreviewUnavailable;
+  // One note per row (public.vaults.manage.redeem.<note>Title and <note>Body): an amount
+  // that was not read, a vault that answered 0, or a return estimate that was not read.
+  const rowNote = amountsUnread
+    ? "unread"
+    : redemptionUnavailable
+      ? "unavailable"
+      : redemptionPreviewUnavailable
+        ? "previewUnavailable"
+        : null;
   const estimateRedeemAssets = (shares: bigint): bigint | null => {
     if (redemptionPreviewUnavailable) return null;
     if (
@@ -624,7 +640,9 @@ export function VaultPositionRowView({
                 {": "}
               </dt>
               <dd className="inline font-semibold text-text-strong-950">
-                {displayAssets(position.positionValue)}
+                {position.positionValue === null
+                  ? unavailableProceedsLabel
+                  : displayAssets(position.positionValue)}
               </dd>
             </div>
             <div>
@@ -635,7 +653,9 @@ export function VaultPositionRowView({
                 })}
                 {": "}
               </dt>
-              <dd className="inline text-text-sub-600">{displayShares(redeemableShares)}</dd>
+              <dd className="inline text-text-sub-600">
+                {redeemableUnread ? unavailableProceedsLabel : displayShares(redeemableShares)}
+              </dd>
             </div>
             <div>
               <dt className="inline">
@@ -763,44 +783,22 @@ export function VaultPositionRowView({
 
       {disabledReason ? <div className="mt-3">{disabledReason}</div> : null}
 
-      {redemptionUnavailable ? (
+      {rowNote ? (
         <Alert
           variant="warning"
           className="mt-3 rounded-none bg-warning-lighter/30 p-3"
-          title={formatMessage({
-            id: "public.vaults.manage.redeem.unavailableTitle",
-            defaultMessage: "Withdrawal unavailable right now",
-          })}
+          title={formatMessage({ id: `public.vaults.manage.redeem.${rowNote}Title` })}
         >
           <p className="mt-1 text-xs leading-[1.5] text-text-sub-600">
-            {formatMessage({
-              id: "public.vaults.manage.redeem.unavailableBody",
-              defaultMessage:
-                "This endowment is visible, but nothing can be withdrawn right now. Try again later or leave it in place.",
-            })}
+            {formatMessage({ id: `public.vaults.manage.redeem.${rowNote}Body` })}
           </p>
+          {amountsUnread && onRefresh ? (
+            <EditorialGhostButton size="sm" className="mt-3" onClick={() => void onRefresh()}>
+              {formatMessage({ id: "public.vaults.manage.error.retry", defaultMessage: "Refresh" })}
+            </EditorialGhostButton>
+          ) : null}
         </Alert>
       ) : null}
-
-      {redemptionPreviewUnavailable ? (
-        <Alert
-          variant="warning"
-          className="mt-3 rounded-none bg-warning-lighter/30 p-3"
-          title={formatMessage({
-            id: "public.vaults.manage.redeem.previewUnavailableTitle",
-            defaultMessage: "Estimated return unavailable",
-          })}
-        >
-          <p className="mt-1 text-xs leading-[1.5] text-text-sub-600">
-            {formatMessage({
-              id: "public.vaults.manage.redeem.previewUnavailableBody",
-              defaultMessage:
-                "We can see an amount you can withdraw, but the return estimate is unavailable. Refresh before withdrawing.",
-            })}
-          </p>
-        </Alert>
-      ) : null}
-
       {expanded && !disabledReason && !redeemControlUnavailable ? (
         <div
           id={regionId}

@@ -1,5 +1,10 @@
 import type { ParsedContractError } from "./contract-errors";
 import { extractErrorMessage } from "./extract-message";
+import {
+  WITHDRAWAL_CHECK_FAILED_MESSAGE_KEY,
+  WITHDRAWAL_CHECK_FAILED_TITLE_KEY,
+  WithdrawalCheckFailedError,
+} from "./unsent-failures";
 import { wrongWalletNetwork } from "./wallet-network-refusal";
 
 // An act refused because the wallet has not answered, already asked to reconnect (PRD-1499).
@@ -192,6 +197,18 @@ export function classifyTxError(error: unknown): TxErrorView {
       severity: "warning",
       titleKey: "app.txFeedback.unconfirmed.title",
       messageKey: "app.txFeedback.unconfirmed.message",
+      rawMessage: "",
+    };
+  }
+
+  // The vault did not answer before anything was sent. No raw text, so the person reads the
+  // translated copy rather than the English message.
+  if (error instanceof WithdrawalCheckFailedError) {
+    return {
+      kind: "rpc",
+      severity: "error",
+      titleKey: WITHDRAWAL_CHECK_FAILED_TITLE_KEY,
+      messageKey: WITHDRAWAL_CHECK_FAILED_MESSAGE_KEY,
       rawMessage: "",
     };
   }
