@@ -58,7 +58,7 @@ These are audiences, not a ladder toward publication. A community can share a su
 
 Three limits belong beside that requirement wherever it is stated:
 
-- **The publisher of the client code is trusted.** The extension is packaged code. The local builds of the app and the Hub are served from the web each time they update, so whoever serves it could ship code that reads an unlocked vault. Green Goods is that publisher and is trusted. An update waits for a person's yes (D76). At the main addresses usage measurement stays on, with every journal and garden screen blocked from screen recording and capture, and each release checks that no such screen is recorded and no error report carries an entry's words (D84). O8 asks what else constrains updates, and no sensitive record is admitted until the owner answers it.
+- **The publisher of the client code is trusted.** The extension is packaged code. The local builds of the app and the Hub are served from the web each time they update, so whoever serves it could ship code that reads an unlocked vault. Green Goods is that publisher and is trusted. An update waits for a person's yes (D76). At the main addresses usage measurement stays on, with every journal and garden screen blocked from screen recording and capture, and each release checks that no such screen is recorded and no error report carries an entry's words (D84). The owner answered O8 on 27 December: nothing more limits an update (D117). So nothing may tell a garden that an update cannot read its records.
 - **An unlocked or compromised device exposes what it can decrypt** and can sign as its owner until it is removed.
 - **Removal cannot make anyone forget.** A recipient keeps what it already received.
 
