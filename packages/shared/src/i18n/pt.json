@@ -2347,6 +2347,8 @@
   "app.errors.connectionNeeded.title": "Conexão necessária",
   "app.errors.contract.selfAttestation.action": "Peça a outro responsável do jardim para aprovar ou rejeitar este trabalho",
   "app.errors.contract.selfAttestation.message": "Você não pode revisar seu próprio trabalho enviado",
+  "app.errors.gardenUnreadable.message": "Nada foi enviado. Não conseguimos ler este jardim. Tente novamente em instantes.",
+  "app.errors.gardenUnreadable.title": "Não foi possível ler este jardim",
   "app.errors.hatsJar.refused.title": "Nada mudou no fundo",
   "app.errors.hatsJar.outOfDate.title": "Esta revisão está desatualizada",
   "app.errors.hatsJar.outOfDate.action": "Feche a revisão e abra de novo com os dados atuais",

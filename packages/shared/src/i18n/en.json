@@ -2347,6 +2347,8 @@
   "app.errors.connectionNeeded.title": "Connection needed",
   "app.errors.contract.selfAttestation.action": "Ask another garden steward to approve or reject this work",
   "app.errors.contract.selfAttestation.message": "You cannot review your own work submission",
+  "app.errors.gardenUnreadable.message": "Nothing was sent. We couldn't read this garden. Try again in a moment.",
+  "app.errors.gardenUnreadable.title": "Couldn't read this garden",
   "app.errors.hatsJar.refused.title": "Nothing changed in the jar",
   "app.errors.hatsJar.outOfDate.title": "This review is out of date",
   "app.errors.hatsJar.outOfDate.action": "Close the review and open it again with the current details",
