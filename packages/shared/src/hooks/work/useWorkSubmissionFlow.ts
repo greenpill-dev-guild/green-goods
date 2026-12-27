@@ -56,7 +56,7 @@ export interface WorkSelectionValue {
   setSelectedDomain: (domain: Domain | null) => void;
 }
 
-export interface UploadWorkOptions {
+interface UploadWorkOptions {
   /**
    * Runs once the work has passed every check and before it is admitted to the queue; false
    * keeps it out. Submit takes an Open ask up here (decision 18), so the take-up, which cannot

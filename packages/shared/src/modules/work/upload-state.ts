@@ -27,7 +27,7 @@ export type UploadPreparation =
   | { status: "photo-needs-attention"; photo?: string; video?: true; checkedAt: string }
   | { status: "blocked"; reason: string; checkedAt: string };
 
-export type QueuedUploadState =
+type QueuedUploadState =
   /** Sent: its receipt, or the check for a lost answer, settles it. */
   | "sent"
   /** Sent and reverted: the person tries it again by hand. */

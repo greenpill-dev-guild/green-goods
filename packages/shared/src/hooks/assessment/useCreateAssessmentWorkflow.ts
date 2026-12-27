@@ -44,7 +44,6 @@ import { reconcileAssessmentRecovery } from "./assessmentRecovery";
 import { useAssessmentDraft } from "./useAssessmentDraft";
 
 export type { AssessmentWorkflowParams, CreateAssessmentForm } from "../../types/domain";
-export type { AssessmentDraftRecord } from "./useAssessmentDraft";
 
 export interface UseCreateAssessmentWorkflowOptions {
   /** Garden address for draft persistence. When provided, enables IndexedDB draft auto-save. */
