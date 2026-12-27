@@ -148,6 +148,7 @@
         "packages/shared/src/modules/agent-reporting/browser-grant-activation.ts",
         "packages/shared/src/modules/agent-reporting/ceremony-send.ts",
         "packages/shared/src/modules/agent-reporting/garden-join.ts",
+        "packages/shared/src/modules/agent-reporting/grant-permission-validator.ts",
         "packages/shared/src/modules/agent-reporting/kernel-activation.ts",
         "packages/shared/src/modules/agent-reporting/kernel-executor.ts",
         "packages/shared/src/modules/agent-reporting/kernel-permissions.ts",

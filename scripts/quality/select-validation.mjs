@@ -1127,7 +1127,8 @@ function materializeCheck(check, environment, mandatory, testPaths, context) {
       "packages/contracts/script/",
     ];
     // The root `lint` script runs a second Oxlint pass over these folders with every rule off
-    // except unused bindings; changed files there take that same pass, not the full rule set.
+    // except unused bindings and import loops; changed files there take that same pass, not the
+    // full rule set.
     const unusedBindingPrefixes = ["scripts/", "docs/src/", "packages/client/scripts/"];
     const unusedBindingIgnored = new Set(["scripts/lib/browser-minimum-gate.js"]);
     const isLintableExtension = (path) =>
@@ -1148,7 +1149,7 @@ function materializeCheck(check, environment, mandatory, testPaths, context) {
       sourcePaths.length > 0 &&
         `bun --bun run oxlint ${sourcePaths.map(shellQuote).join(" ")} --deny-warnings`,
       unusedBindingPaths.length > 0 &&
-        `bun --bun run oxlint -A all -W no-unused-vars ${unusedBindingPaths.map(shellQuote).join(" ")} --deny-warnings`,
+        `bun --bun run oxlint -A all -W no-unused-vars -D import/no-cycle ${unusedBindingPaths.map(shellQuote).join(" ")} --deny-warnings`,
     ].filter(Boolean);
     command =
       oxlintCommands.length > 0

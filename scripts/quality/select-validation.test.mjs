@@ -439,7 +439,7 @@ test("lane lint gives scripts the root lint's unused-binding pass, not the full 
 
   assert.equal(
     plan.checks.find((check) => check.id === "lint").command,
-    "bun --bun run oxlint -A all -W no-unused-vars 'scripts/quality/select-validation.mjs' --deny-warnings",
+    "bun --bun run oxlint -A all -W no-unused-vars -D import/no-cycle 'scripts/quality/select-validation.mjs' --deny-warnings",
   );
 });
 
@@ -451,7 +451,7 @@ test("push lint gives a changed .mts script the unused-binding pass", () => {
 
   assert.equal(
     plan.checks.find((check) => check.id === "lint").command,
-    "bun --bun run oxlint -A all -W no-unused-vars 'scripts/lib/env-parity.d.mts' --deny-warnings",
+    "bun --bun run oxlint -A all -W no-unused-vars -D import/no-cycle 'scripts/lib/env-parity.d.mts' --deny-warnings",
   );
 });
 
@@ -470,7 +470,7 @@ test("push lint runs both root lint passes on a mixed change and keeps the root 
   assert.equal(
     plan.checks.find((check) => check.id === "lint").command,
     "bun --bun run oxlint 'packages/client/src/components/Panel.tsx' --deny-warnings && " +
-      "bun --bun run oxlint -A all -W no-unused-vars 'docs/src/components/Hero.tsx' 'packages/client/scripts/check-bundle.mjs' --deny-warnings",
+      "bun --bun run oxlint -A all -W no-unused-vars -D import/no-cycle 'docs/src/components/Hero.tsx' 'packages/client/scripts/check-bundle.mjs' --deny-warnings",
   );
 });
 

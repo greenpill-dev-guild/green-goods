@@ -2057,6 +2057,7 @@
       "id": "reporting-permission-payloads",
       "note": "These data-only builders define the owner's Kernel permission install and independent revoke calls. Their authorization payloads are critical even though they do not themselves invoke a signing or sending primitive.",
       "exact": [
+        "packages/shared/src/modules/agent-reporting/grant-permission-validator.ts",
         "packages/shared/src/modules/agent-reporting/kernel-permissions.ts",
         "packages/shared/src/modules/agent-reporting/permission-management.ts"
       ],
