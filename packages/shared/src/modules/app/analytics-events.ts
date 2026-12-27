@@ -162,7 +162,12 @@ export const trackAuthPasskeyLoginFailed = createTracker<AuthPasskeyTelemetry>(
 
 // Wallet sign-in trackers live in authWalletConnectAnalytics, beside the restore ones.
 
-export const trackAuthSessionRestored = createTracker<AuthPasskeyTelemetry>(
+type AuthSessionRestoreTelemetry = AuthPasskeyTelemetry & {
+  /** An email sign-in's restore says so. A passkey restore, which this event first described, sends none. */
+  authMode?: Extract<AuthMode, "openfort">;
+};
+
+export const trackAuthSessionRestored = createTracker<AuthSessionRestoreTelemetry>(
   ANALYTICS_EVENTS.AUTH_SESSION_RESTORED
 );
 

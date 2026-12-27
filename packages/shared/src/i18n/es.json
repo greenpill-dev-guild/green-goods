@@ -2349,6 +2349,8 @@
   "app.errors.vault.withdrawalUnchecked.title": "No pudimos revisar los retiros",
   "app.errors.contract.selfAttestation.action": "Pide a otro responsable del jardín que apruebe o rechace este trabajo",
   "app.errors.contract.selfAttestation.message": "No puedes revisar tu propio trabajo enviado",
+  "app.errors.gardenUnreadable.message": "No se envió nada. No pudimos leer este jardín. Vuelve a intentarlo en un momento.",
+  "app.errors.gardenUnreadable.title": "No se pudo leer este jardín",
   "app.errors.hatsJar.refused.title": "No cambió nada en el fondo",
   "app.errors.hatsJar.outOfDate.title": "Esta revisión está desactualizada",
   "app.errors.hatsJar.outOfDate.action": "Cierra la revisión y ábrela de nuevo con los datos actuales",

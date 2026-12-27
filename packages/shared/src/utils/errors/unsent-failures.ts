@@ -2,9 +2,10 @@
  * Failures the app raises itself before anything reaches the chain: the queue
  * already holds an earlier version of the act, the wallet is on another
  * network or has not answered, the phone is offline, a send that needs a
- * connection had none, a jar review no longer matches the jar, or a vault did
- * not say how much can be withdrawn. Their words are the app's own, never a
- * contract's, so each names the translated copy its reader should see.
+ * connection had none, a garden the act needs could not be read, a jar review
+ * no longer matches the jar, or a vault did not say how much can be withdrawn.
+ * Their words are the app's own, never a contract's, so each names the
+ * translated copy its reader should see.
  *
  * @module utils/errors/unsent-failures
  */
@@ -23,6 +24,17 @@ export class ConnectionNeededError extends Error {
   constructor() {
     super("connection-needed: nothing was sent");
     this.name = "ConnectionNeededError";
+  }
+}
+
+/**
+ * An act refused before it started because what it needs from the garden could not be read from
+ * the chain. The garden may be fine: the read never got an answer, so trying again may work.
+ */
+export class GardenUnreadableError extends Error {
+  constructor(options?: { cause?: unknown }) {
+    super("garden-unreadable: nothing was sent", options);
+    this.name = "GardenUnreadableError";
   }
 }
 
@@ -81,7 +93,8 @@ const QUEUE_IDENTITY_CONFLICT = "offline_job_identity_conflict:";
 
 /**
  * The queue's refusal, a send that needed a connection, an act refused because
- * the wallet has not answered, an out-of-date jar review, or a wallet-network
+ * the wallet has not answered or the garden could not be read, an out-of-date
+ * jar review, a vault withdrawal that could not be checked, or a wallet-network
  * failure, read before any single word in its message ("offline",
  * "connection", "rejected") is taken for something else. Null for every other
  * error.
@@ -98,6 +111,18 @@ export function parseUnsentFailure(error: unknown, message: string): ParsedContr
       isKnown: true,
       recoverable: true,
       suggestedAction: "check-wallet",
+    };
+  }
+  if (error instanceof GardenUnreadableError) {
+    return {
+      raw: message,
+      name: "GardenUnreadable",
+      message: "Nothing was sent. We couldn't read this garden. Try again in a moment.",
+      titleKey: "app.errors.gardenUnreadable.title",
+      messageKey: "app.errors.gardenUnreadable.message",
+      isKnown: true,
+      recoverable: true,
+      suggestedAction: "retry",
     };
   }
   if (error instanceof JarReviewChangedError) return jarReviewChangedFailure(error);

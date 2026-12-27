@@ -8,7 +8,7 @@ import type { Address } from "../../types/domain";
 import type { GardenSignalPool } from "../../types/gardens-community";
 import { GARDENS_MODULE_ABI } from "../../utils/blockchain/abis/conviction";
 import { normalizeAddress } from "../../utils/blockchain/address";
-import { fetchGardensModuleAddress } from "../../utils/blockchain/garden-modules";
+import { readGardensModule } from "../../utils/blockchain/garden-modules";
 import { annotateGardenSignalPools } from "../../utils/blockchain/garden-yield-wiring";
 import { useCurrentChain } from "../blockchain/useChainConfig";
 
@@ -54,15 +54,18 @@ export function useGardenPools(gardenAddress?: Address, options: UseGardenPoolsO
     queryFn: async (): Promise<GardenSignalPool[]> => {
       if (!normalizedGarden) return [];
       const garden = normalizedGarden;
-      const gardensModule = await fetchGardensModuleAddress(garden, chainId);
+      const lookup = await readGardensModule(garden, chainId);
+      const gardensModule = lookup.status === "found" ? lookup.address : undefined;
       const typedHypercertPool = await readTypedHypercertPool(gardensModule, garden, chainId);
 
-      // Fast path: use subgraph when community address is known
+      // Fast path: the subgraph lists the pools without the module, so an unreadable module
+      // still leaves the list readable here.
       if (communityAddress) {
         return getGardenPoolsFromSubgraph(communityAddress, garden, chainId, typedHypercertPool);
       }
 
-      // Fallback: RPC resolution
+      // Fallback: RPC resolution. Without the module the pools are unknown, not absent.
+      if (lookup.status === "unreadable") throw lookup.error;
       if (!gardensModule) return [];
 
       const [poolAddresses, resolvedCommunity] = await Promise.all([

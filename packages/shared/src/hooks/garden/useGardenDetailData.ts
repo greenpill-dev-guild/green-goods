@@ -104,7 +104,12 @@ export function useGardenDetailData(id: string | undefined) {
     { enabled: Boolean(id) && canManage }
   );
 
-  const { community, isLoading: communityLoading } = useGardenCommunity(id as Address | undefined, {
+  const {
+    community,
+    isLoading: communityLoading,
+    isError: communityUnread,
+    refetch: refetchCommunity,
+  } = useGardenCommunity(id as Address | undefined, {
     enabled: Boolean(id),
   });
   const {
@@ -239,7 +244,12 @@ export function useGardenDetailData(id: string | undefined) {
     pools,
     poolsRead,
     poolsUnread,
-    rereadPools: () => void refetchPools(),
+    // Both read the garden's GardensModule, so a failed read usually fails the two together, and
+    // the community is what lets the pools' yield check run.
+    rereadPools: () => {
+      void refetchPools();
+      if (communityUnread) void refetchCommunity();
+    },
     createPools,
     isCreatingPools,
     gardenVaults,
