@@ -1,0 +1,237 @@
+{
+  "version": 2,
+  "feature": {
+    "slug": "ontology-in-use",
+    "title": "Ontology in use: rules, briefs and local AI",
+    "kind": "feature",
+    "stage": "ideas"
+  },
+  "workflow": {
+    "overall_status": "idea",
+    "priority": "p2",
+    "created_at": "2026-12-25T00:00:00.000Z",
+    "updated_at": "2026-12-28T00:13:17.000Z"
+  },
+  "links": {
+    "brief": "brief.md",
+    "spec": "spec.md",
+    "plan": "plan.todo.md",
+    "eval": "eval.md"
+  },
+  "linear": {
+    "parentIssue": "PRD-1816",
+    "project": "P-PRD-40",
+    "initiative": null,
+    "syncDirection": "plans_to_linear_visibility",
+    "lastSyncedAt": null,
+    "lanes": {}
+  },
+  "taxonomy": {
+    "initiative": "agent-platform",
+    "tracks": ["shared"],
+    "work_types": ["research"],
+    "surfaces": ["packages/shared"],
+    "depends_on_features": ["atproto-ontology-pack-mapping", "green-goods-local"]
+  },
+  "notes": [
+    "Planning only. The maintainer settled U1 to U9 on 2026-12-25 and, after the test, U10 to U14 on 2026-12-27. That sets the direction and authorizes no step.",
+    "The automatic brief is parked. It comes back only if real v3 work still breaks a rule despite the signpost in AGENTS.md.",
+    "The agreed answers to the test questions stay outside this repository, so agents under test cannot read them.",
+    "U6 replaces the 2026-12-11 decision to have five team views.",
+    "Green Goods v3 (the green-goods-local hub) owns what AI may do in the App and Hub. This hub supplies ontology slices only.",
+    "v3 rules and wider definitions for local gardens join the ontology when their code lands, as U11 here and OP10 in atproto-ontology-pack-mapping decided.",
+    "Lanes stay n/a while this is an idea. Expected on promotion: state_api, then both QA passes; contracts only if a rule lacks a test; no ui.",
+    "The seven v3 points found open on 2026-12-25 are settled, and the v3 plan on develop holds every answer the test needs except one part of question 9, which the maintainer confirmed directly. See eval.md."
+  ],
+  "lanes": {
+    "ui": {
+      "owner": "claude",
+      "status": "n/a",
+      "branch": null,
+      "depends_on": [],
+      "handoff": "handoffs/claude-ui.md",
+      "tdd": {
+        "mode": "not_applicable",
+        "status": "pending",
+        "red": {
+          "command": "",
+          "evidence": ""
+        },
+        "green": {
+          "command": "",
+          "evidence": ""
+        },
+        "note": "Planning only; no behavior changes until the hub is promoted."
+      },
+      "skill_tags": ["ui", "frontend-design", "react"]
+    },
+    "state_api": {
+      "owner": "codex",
+      "status": "n/a",
+      "branch": null,
+      "depends_on": [],
+      "handoff": "handoffs/codex-state-api.md",
+      "tdd": {
+        "mode": "not_applicable",
+        "status": "pending",
+        "red": {
+          "command": "",
+          "evidence": ""
+        },
+        "green": {
+          "command": "",
+          "evidence": ""
+        },
+        "note": "Planning only; no behavior changes until the hub is promoted."
+      },
+      "skill_tags": ["react", "tanstack-query", "data-layer"]
+    },
+    "contracts": {
+      "owner": "codex",
+      "status": "n/a",
+      "branch": null,
+      "depends_on": [],
+      "handoff": "handoffs/codex-contracts.md",
+      "tdd": {
+        "mode": "not_applicable",
+        "status": "pending",
+        "red": {
+          "command": "",
+          "evidence": ""
+        },
+        "green": {
+          "command": "",
+          "evidence": ""
+        },
+        "note": "Planning only; no behavior changes until the hub is promoted."
+      },
+      "skill_tags": ["contracts"]
+    },
+    "qa_pass_1": {
+      "owner": "claude",
+      "status": "n/a",
+      "ready_when_dependencies_met": true,
+      "manual_blocked": false,
+      "branch": null,
+      "depends_on": ["ui", "state_api", "contracts"],
+      "handoff": "handoffs/claude-qa-pass-1.md",
+      "skill_tags": ["testing", "review"]
+    },
+    "qa_pass_2": {
+      "owner": "codex",
+      "status": "n/a",
+      "ready_when_dependencies_met": true,
+      "manual_blocked": false,
+      "branch": null,
+      "depends_on": ["qa_pass_1"],
+      "handoff": "handoffs/codex-qa-pass-2.md",
+      "skill_tags": ["testing", "review"]
+    }
+  },
+  "history": [
+    {
+      "timestamp": "2026-12-25T00:00:00.000Z",
+      "actor": "claude",
+      "lane": "system",
+      "status": "created",
+      "branch": null,
+      "note": "Created from a read of the ontology, the contracts and the related plans. No decision is accepted."
+    },
+    {
+      "timestamp": "2026-12-26T05:52:20.000Z",
+      "actor": "claude",
+      "lane": "system",
+      "status": "decisions_accepted",
+      "branch": null,
+      "note": "The maintainer settled U1 to U9 one at a time. The test now covers the whole flow, the results pick the first step, and v3 owns AI behavior. No step is authorized."
+    },
+    {
+      "timestamp": "2026-12-26T06:24:26.000Z",
+      "actor": "claude",
+      "lane": "system",
+      "status": "questions_agreed",
+      "branch": null,
+      "note": "The maintainer agreed 20 test questions rewritten for Green Goods v3 and amended U2. Checking them found seven points v3 has not settled. No step is authorized."
+    },
+    {
+      "timestamp": "2026-12-27T10:19:15.000Z",
+      "actor": "claude",
+      "lane": "system",
+      "status": "v3_points_settled",
+      "branch": null,
+      "note": "The seven open v3 points are settled: four by rulings now on develop, three by the maintainer on 2026-12-27. All 20 questions were rechecked against D58 to D142. Four answers still have to reach the v3 plan. No step is authorized."
+    },
+    {
+      "timestamp": "2026-12-27T10:58:39.000Z",
+      "actor": "claude",
+      "lane": "system",
+      "status": "question_reworded",
+      "branch": null,
+      "note": "The maintainer agreed new wording for question 12, so all 20 questions are agreed. The four missing answers are in the v3 plan's open pull request as D143 to D147. No step is authorized."
+    },
+    {
+      "timestamp": "2026-12-27T11:11:26.000Z",
+      "actor": "claude",
+      "lane": "system",
+      "status": "answers_agreed",
+      "branch": null,
+      "note": "The maintainer confirmed sourced answers to 16 of the 20 questions. They are kept in the private tooling repository. The other four wait for v3 rulings D143 to D147 to reach develop."
+    },
+    {
+      "timestamp": "2026-12-27T11:13:07.000Z",
+      "actor": "claude",
+      "lane": "system",
+      "status": "v3_rulings_merged",
+      "branch": null,
+      "note": "v3 rulings D143 to D147 are on develop, so all 20 questions can be asked fairly. Four answers still need the maintainer's confirmation."
+    },
+    {
+      "timestamp": "2026-12-27T11:22:50.000Z",
+      "actor": "claude",
+      "lane": "system",
+      "status": "step_1_1_done",
+      "branch": null,
+      "note": "The maintainer confirmed the answers to all 20 questions. Step 1.1 is done. Step 1.2, recording today's results, waits for its own go-ahead."
+    },
+    {
+      "timestamp": "2026-12-27T11:29:06.000Z",
+      "actor": "claude",
+      "lane": "system",
+      "status": "trial_done",
+      "branch": null,
+      "note": "Step 1.2 trial: four questions, twice each, all eight right without a brief. Direct questions may be too easy to show a gain, so the maintainer decides how the full test should run."
+    },
+    {
+      "timestamp": "2026-12-27T20:09:40.000Z",
+      "actor": "claude",
+      "lane": "system",
+      "status": "design_tasks_done",
+      "branch": null,
+      "note": "Four design tasks, twice each, without a brief: two plans followed the v3 rule and six broke it. Most agents never found the v3 plan, because nothing in the repository says which hub is v3."
+    },
+    {
+      "timestamp": "2026-12-27T21:17:39.000Z",
+      "actor": "claude",
+      "lane": "system",
+      "status": "signpost_tested",
+      "branch": null,
+      "note": "One line saying where v3 is planned took the design tasks from two right of eight to eight of eight, in a test copy only. Whether the automatic brief is still worth building is the maintainer's decision."
+    },
+    {
+      "timestamp": "2026-12-27T21:39:19.000Z",
+      "actor": "claude",
+      "lane": "system",
+      "status": "signpost_merged",
+      "branch": null,
+      "note": "The signpost to the v3 plan is in AGENTS.md on develop. Which later steps are still worth building waits for the maintainer."
+    },
+    {
+      "timestamp": "2026-12-28T00:13:17.000Z",
+      "actor": "claude",
+      "lane": "system",
+      "status": "plan_rethought",
+      "branch": null,
+      "note": "The maintainer settled U10 to U14 one at a time. The brief is parked, v3 rules join when their code lands, slices wait for v3, the owners step is dropped and the test is kept for later. Nine steps remain. No step is authorized."
+    }
+  ]
+}
