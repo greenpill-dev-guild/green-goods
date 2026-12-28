@@ -7,6 +7,9 @@ export const PUBLIC_SOCIAL_PREVIEW_ROUTE_KEYS = [
   "actions",
   "gardens",
   "cookies",
+  "glossary",
+  "strategy",
+  "contact",
 ] as const;
 
 export type PublicSocialPreviewRouteKey = (typeof PUBLIC_SOCIAL_PREVIEW_ROUTE_KEYS)[number];
@@ -168,5 +171,56 @@ export const publicSocialPreviews = {
     ],
     heroImagePath: "/images/hero-cookie.webp",
     socialImageAlt: "Green Goods Cookie Jars route social preview",
+  }),
+  glossary: definePreview("glossary", {
+    path: "/glossary",
+    title: "Glossary | Green Goods",
+    description:
+      "Plain-language definitions for the words you'll meet here. Click any term to read the canonical entry in the docs glossary.",
+    cardTitle: "A field vocabulary",
+    cardTitleAccent: "vocabulary",
+    cardTitleLines: ["A field", "vocabulary"],
+    cardLede:
+      "Plain-language definitions for the words you'll meet here. Click any term to read the canonical entry in the docs glossary.",
+    cardLedeLines: [
+      "Plain-language definitions for the words you'll",
+      "meet here. Click any term to read the canonical",
+      "entry in the docs glossary.",
+    ],
+    heroImagePath: "/images/hero-home.webp",
+    socialImageAlt: "Green Goods Glossary route social preview",
+  }),
+  strategy: definePreview("strategy", {
+    path: "/strategy",
+    title: "Strategy | Green Goods",
+    description:
+      "Our direction for October through December 2026: make Green Goods easier to use, support real delivery, and grow from what communities teach us.",
+    cardTitle: "Growing with care",
+    cardTitleLines: ["Growing", "with care"],
+    cardLede:
+      "Our direction for October through December 2026: make Green Goods easier to use, support real delivery, and grow from what communities teach us.",
+    cardLedeLines: [
+      "Our direction for October through December 2026:",
+      "make Green Goods easier to use, support real",
+      "delivery, and grow from what communities teach us.",
+    ],
+    heroImagePath: "/images/hero-home.webp",
+    socialImageAlt: "Green Goods Strategy route social preview",
+  }),
+  contact: definePreview("contact", {
+    path: "/contact",
+    title: "Contact | Green Goods",
+    description:
+      "Questions, partnership ideas, or help with your information: reach the people tending Green Goods.",
+    cardTitle: "A person to talk to",
+    cardTitleLines: ["A person to", "talk to"],
+    cardLede:
+      "Questions, partnership ideas, or help with your information: reach the people tending Green Goods.",
+    cardLedeLines: [
+      "Questions, partnership ideas, or help with your",
+      "information: reach the people tending Green Goods.",
+    ],
+    heroImagePath: "/images/hero-home.webp",
+    socialImageAlt: "Green Goods Contact route social preview",
   }),
 } as const satisfies Record<PublicSocialPreviewRouteKey, PublicSocialPreview>;

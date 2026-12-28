@@ -26,6 +26,9 @@ describe("client Vercel public social shell routing", () => {
       { source: "/gardens", destination: "/gardens/index.html" },
       { source: "/gardens/:path*", destination: "/gardens/index.html" },
       { source: "/cookies", destination: "/cookies/index.html" },
+      { source: "/glossary", destination: "/glossary/index.html" },
+      { source: "/strategy", destination: "/strategy/index.html" },
+      { source: "/contact", destination: "/contact/index.html" },
       {
         source: "/api/messaging/:path*",
         destination: "https://agent.greengoods.app/messaging/:path*",
@@ -92,9 +95,14 @@ describe("client Vercel public social shell routing", () => {
     });
   });
 
-  it("serves the cookie jar editorial shell without route-level browser caching", () => {
+  it.each([
+    "/cookies",
+    "/glossary",
+    "/strategy",
+    "/contact",
+  ])("serves the %s editorial shell without route-level browser caching", (source) => {
     expect(vercelConfig.headers).toContainEqual({
-      source: "/cookies",
+      source,
       headers: [noStoreHeader],
     });
   });

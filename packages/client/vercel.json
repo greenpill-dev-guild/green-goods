@@ -137,6 +137,24 @@
       ]
     },
     {
+      "source": "/strategy",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-cache, no-store, must-revalidate"
+        }
+      ]
+    },
+    {
+      "source": "/contact",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-cache, no-store, must-revalidate"
+        }
+      ]
+    },
+    {
       "source": "/login",
       "headers": [
         {
@@ -303,6 +321,18 @@
     {
       "source": "/cookies",
       "destination": "/cookies/index.html"
+    },
+    {
+      "source": "/glossary",
+      "destination": "/glossary/index.html"
+    },
+    {
+      "source": "/strategy",
+      "destination": "/strategy/index.html"
+    },
+    {
+      "source": "/contact",
+      "destination": "/contact/index.html"
     },
     {
       "source": "/api/messaging/:path*",

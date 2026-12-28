@@ -35,6 +35,9 @@ describe("public social previews", () => {
       "actions",
       "gardens",
       "cookies",
+      "glossary",
+      "strategy",
+      "contact",
     ]);
     expect(Object.keys(publicSocialPreviews)).toEqual([...PUBLIC_SOCIAL_PREVIEW_ROUTE_KEYS]);
   });
@@ -131,6 +134,31 @@ describe("public social previews", () => {
     expect(result).toContain(`content="${publicSocialPreviews.fund.socialImageUrl}"`);
     expect(result).toContain('<div id="root"></div>');
     expect(result).toContain('<script type="module" src="/src/main.tsx"></script>');
+  });
+
+  it.each([
+    "glossary",
+    "strategy",
+    "contact",
+  ] as const)("renders distinct route metadata in the %s static shell", (key) => {
+    const preview = publicSocialPreviews[key];
+    const baseHtml = renderPublicSocialPreviewHtml(
+      '<!doctype html><html><head></head><body><div id="root"></div></body></html>',
+      publicSocialPreviews.home
+    );
+    const result = renderPublicSocialPreviewHtml(baseHtml, preview);
+
+    expect(result).toContain(`<title>${preview.title}</title>`);
+    expect(result).toContain(`<meta name="description" content="${preview.description}" />`);
+    expect(result).toContain(`<link rel="canonical" href="${preview.canonicalUrl}" />`);
+    expect(result).toContain(`<meta property="og:title" content="${preview.title}" />`);
+    expect(result).toContain(`<meta property="og:description" content="${preview.description}" />`);
+    expect(result).toContain(`<meta property="og:url" content="${preview.canonicalUrl}" />`);
+    expect(result).toContain(`<meta property="og:image" content="${preview.socialImageUrl}" />`);
+    expect(result).toContain(`<meta name="twitter:title" content="${preview.title}" />`);
+    expect(result).toContain(
+      `<meta name="twitter:description" content="${preview.description}" />`
+    );
   });
 
   it("renders social card text as font-derived paths instead of host font lookups", () => {
