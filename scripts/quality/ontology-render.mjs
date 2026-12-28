@@ -379,8 +379,8 @@ export function renderOntologyMdx(ontology, projections) {
   lines.push("");
   lines.push("## Entities");
   lines.push("");
-  lines.push("| Entity | Semantic status | Availability | Capability | Surfaces | Definition | Layers |");
-  lines.push("|---|---|---|---|---|---|---|");
+  lines.push("| Entity | Semantic status | Availability | Checked | Capability | Surfaces | Definition | Layers |");
+  lines.push("|---|---|---|---|---|---|---|---|");
   for (const entity of ontology.entities) {
     const capability = capabilityByRef.get(`entity:${entity.id}`);
     const layers = [];
@@ -390,7 +390,7 @@ export function renderOntologyMdx(ontology, projections) {
     if (entity.layers?.docs) layers.push("docs");
     if (entity.spec_source) layers.push("spec");
     lines.push(
-      `| <TermAnchor id="${entity.id}" />**${esc(entity.display)}** | ${esc(entity.semantic_status)} | ${esc(capability.availability)} | ${esc(`${capability.implementation} · ${capability.deployment} · ${capability.activation} · ${capability.integration}`)} | ${esc(entity.surfaces.join(" · "))} | ${esc(entity.definition)} | ${esc(layers.join(" · "))} |`
+      `| <TermAnchor id="${entity.id}" />**${esc(entity.display)}** | ${esc(entity.semantic_status)} | ${esc(capability.availability)} | ${esc(capability.verified_at)} | ${esc(`${capability.implementation} · ${capability.deployment} · ${capability.activation} · ${capability.integration}`)} | ${esc(entity.surfaces.join(" · "))} | ${esc(entity.definition)} | ${esc(layers.join(" · "))} |`
     );
   }
   lines.push("");

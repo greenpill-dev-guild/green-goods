@@ -10,7 +10,7 @@
     "overall_status": "idea",
     "priority": "p2",
     "created_at": "2026-12-25T00:00:00.000Z",
-    "updated_at": "2026-12-28T00:13:17.000Z"
+    "updated_at": "2026-12-28T03:31:08.000Z"
   },
   "links": {
     "brief": "brief.md",
@@ -40,7 +40,7 @@
     "U6 replaces the 2026-12-11 decision to have five team views.",
     "Green Goods v3 (the green-goods-local hub) owns what AI may do in the App and Hub. This hub supplies ontology slices only.",
     "v3 rules and wider definitions for local gardens join the ontology when their code lands, as U11 here and OP10 in atproto-ontology-pack-mapping decided.",
-    "Lanes stay n/a while this is an idea. Expected on promotion: state_api, then both QA passes; contracts only if a rule lacks a test; no ui.",
+    "Lanes stay n/a while this is an idea. Expected on promotion: contracts for the missing evaluator test in step 3 and any others step 4 finds, state_api, then both QA passes; no ui.",
     "The seven v3 points found open on 2026-12-25 are settled, and the v3 plan on develop holds every answer the test needs except one part of question 9, which the maintainer confirmed directly. See eval.md."
   ],
   "lanes": {
@@ -232,6 +232,14 @@
       "status": "plan_rethought",
       "branch": null,
       "note": "The maintainer settled U10 to U14 one at a time. The brief is parked, v3 rules join when their code lands, slices wait for v3, the owners step is dropped and the test is kept for later. Nine steps remain. No step is authorized."
+    },
+    {
+      "timestamp": "2026-12-28T03:31:08.000Z",
+      "actor": "claude",
+      "lane": "system",
+      "status": "step_1_done",
+      "branch": null,
+      "note": "Step 1 is done: the 20 August items are re-checked, the drift check lists evidence over 90 days old, and each page that shows a claim's status shows its date. The other eight steps still wait for the maintainer's go-ahead."
     }
   ]
 }

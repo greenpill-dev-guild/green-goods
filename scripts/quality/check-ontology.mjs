@@ -861,6 +861,12 @@ export async function checkBuiltStatusLinks(terms, buildDir) {
   return errors;
 }
 
+// 2026-02-30 has the right shape, but no such day: it parses as 2 March, so compare the round trip.
+function isCalendarDate(value) {
+  const time = /^\d{4}-\d{2}-\d{2}$/.test(value) ? Date.parse(value) : Number.NaN;
+  return !Number.isNaN(time) && new Date(time).toISOString().slice(0, 10) === value;
+}
+
 export function checkProjectionIntegrity(ontology, projections, fileExists, root = REPO_ROOT) {
   const errors = [];
   const entityRefs = new Set(ontology.entities.map((entity) => `entity:${entity.id}`));
@@ -964,7 +970,7 @@ export function checkProjectionIntegrity(ontology, projections, fileExists, root
     if (capability.availability === "deployed-not-available" && capability.deployment !== "deployed") {
       errors.push(`capability ${capability.ref}: deployed-not-available requires deployed`);
     }
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(capability.verified_at)) {
+    if (!isCalendarDate(capability.verified_at)) {
       errors.push(`capability ${capability.ref}: verified_at must be YYYY-MM-DD`);
     }
     if (!capability.evidence?.length) errors.push(`capability ${capability.ref}: evidence is required`);
@@ -993,7 +999,7 @@ export function checkProjectionIntegrity(ontology, projections, fileExists, root
       if (chain.availability === "deployed-not-available" && chain.deployment !== "deployed") {
         errors.push(`${label}: deployed-not-available requires deployed`);
       }
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(chain.verified_at)) {
+      if (!isCalendarDate(chain.verified_at)) {
         errors.push(`${label}: verified_at must be YYYY-MM-DD`);
       }
       if (!chain.evidence?.length) errors.push(`${label}: evidence is required`);
@@ -1038,7 +1044,7 @@ export function checkProjectionIntegrity(ontology, projections, fileExists, root
         }
       }
     }
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(claim.verified_at)) {
+    if (!isCalendarDate(claim.verified_at)) {
       errors.push(`marketing claim ${claim.id}: verified_at must be YYYY-MM-DD`);
     }
     for (const ref of claim.term_refs ?? []) {
@@ -3017,6 +3023,38 @@ export function generateOntologyArtifacts(root, ontology, projections, verifyDoc
   }
 }
 
+const EVIDENCE_MAX_AGE_DAYS = 90;
+const DAY_MS = 86_400_000;
+
+// Every dated claim nobody has checked in `EVIDENCE_MAX_AGE_DAYS`, oldest first. A date in the future
+// is listed too, because a wrong year would otherwise hide a claim until that year came round. One day
+// ahead is fine: `today` is UTC, and someone further east may already be on tomorrow.
+export function listOldEvidence(projections, today) {
+  const records = [
+    ...projections.capabilities.flatMap(({ ref, verified_at, chains = {} }) => [
+      { name: ref, verified_at },
+      ...Object.entries(chains).map(([id, chain]) => ({ name: `${ref} on chain ${id}`, verified_at: chain.verified_at })),
+    ]),
+    ...projections.marketing_claims.map(({ id, verified_at }) => ({ name: `claim:${id}`, verified_at })),
+  ];
+  return records
+    .map((record) => ({ ...record, ageDays: Math.round((Date.parse(today) - Date.parse(record.verified_at)) / DAY_MS) }))
+    .filter(({ ageDays }) => ageDays > EVIDENCE_MAX_AGE_DAYS || ageDays < -1)
+    .sort((a, b) => b.ageDays - a.ageDays);
+}
+
+export function describeOldEvidence(old) {
+  if (old.length === 0) return `ontology-evidence: every record was checked in the last ${EVIDENCE_MAX_AGE_DAYS} days.`;
+  return [
+    `ontology-evidence: ${old.length} record(s) need a fresh check, oldest first.`,
+    ...old.map(({ name, verified_at, ageDays }) =>
+      ageDays < 0
+        ? `- ${name}: dated ${verified_at}, which has not happened yet`
+        : `- ${name}: last checked ${verified_at}, ${ageDays} days ago`
+    ),
+  ].join("\n");
+}
+
 async function main() {
   const generateMode = process.argv.includes("--generate");
 
@@ -3083,6 +3121,12 @@ async function main() {
     console.error("check-ontology: sidecar integrity failed:\n");
     for (const error of integrityErrors) console.error(`- ${error}`);
     process.exit(2);
+  }
+
+  // Always exits 0: a check that fails because a date passed stops people who changed nothing.
+  if (process.argv.includes("--old-evidence")) {
+    console.log(describeOldEvidence(listOldEvidence(projections, new Date().toISOString().slice(0, 10))));
+    return;
   }
 
   if (process.argv.includes("--built-guides")) {

@@ -60,6 +60,23 @@ that its contents still support a claim.
 4. If temporary drift is intentional, add one bounded baseline entry with an owner, expiry, and
    concrete burn-down direction.
 
+## Old evidence
+
+Every capability and safe claim carries `verified_at`, the day someone last checked it. The agent manifest
+holds every date, and each generated page that shows a status or a claim shows its date beside it.
+
+`node scripts/quality/drift-check.mjs --scope ontology` lists each one nobody has checked in 90 days,
+and any dated in the future.
+The list is advisory: age alone never fails a run. To re-check one:
+
+1. Read the claim, its evidence files and today's code. Where it says something is live, look at the live
+   thing too, with read-only contract calls and the public site.
+2. If it still holds, set `verified_at` to today and reword any note that has aged.
+3. If it changed, bring the maintainer what changed and the wording you propose before you edit the claim.
+4. Follow the [change protocol](#change-protocol). A new date is a patch raise.
+
+Never move a date without checking. An old date is honest, and a wrong one hides the problem for 90 days.
+
 ## The pack version
 
 The agent manifest is also the ontology pack: the vocabulary a local build on a garden's own devices

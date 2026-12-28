@@ -9,6 +9,7 @@ import {
   parseArgs,
   scopes,
 } from "./drift-check.mjs";
+import { describeOldEvidence, listOldEvidence } from "./check-ontology.mjs";
 
 const fixedNow = () => new Date("2026-05-12T00:00:00.000Z");
 const cleanGit = { available: true, dirty: false, entries: [] };
@@ -124,4 +125,27 @@ test("infraExitCode maps to a distinct error status instead of fail", () => {
 
   const drift = checkResultFromOutput(check, { exitCode: 1, stderr: "unlisted drift" });
   assert.equal(drift.status, "fail");
+});
+
+test("old ontology evidence is listed in full and never fails the drift check", () => {
+  const marketing_claims = Array.from({ length: 34 }, (_, index) => ({ id: `claim-${index}`, verified_at: "2026-02-01" }));
+  const today = fixedNow().toISOString().slice(0, 10);
+  const reportWith = (evidence) =>
+    buildReport({
+      scope: "ontology",
+      git: cleanGit,
+      now: fixedNow,
+      run: (check) => checkResultFromOutput(check, check.id === "ontology-evidence" ? evidence : { stdout: "ok" }),
+    });
+
+  const report = reportWith({ stdout: describeOldEvidence(listOldEvidence({ capabilities: [], marketing_claims }, today)) });
+  assert.equal(report.ok, true);
+  assert.equal(report.findings.length, 1);
+  assert.equal(report.findings[0].status, "warn");
+  // The usual 16-line tail would drop the count and the oldest records.
+  assert.match(report.findings[0].output_tail, /^ontology-evidence: 34 record\(s\)/);
+  assert.match(report.findings[0].output_tail, /claim-33: last checked 2026-02-01, 100 days ago$/);
+
+  // Only the age is advisory: a list that could not be made is still a failure.
+  assert.equal(reportWith({ exitCode: 2, stderr: "missing projections" }).ok, false);
 });
