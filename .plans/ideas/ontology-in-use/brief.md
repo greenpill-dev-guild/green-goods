@@ -24,8 +24,8 @@ at the moment they need them.
   Two opened the ontology before their first edit. The sample is small and leaves out Codex.
 - **It is too large for a small model.** The manifest is about 88 KB with whitespace removed. Eight core
   concepts, with only their definitions and relationships, fit in about 4 KB.
-- **Upkeep is thin.** 20 of 34 dated evidence checks are from August 2026, the 29 entities and personas
-  have no owner, and no rule names a test.
+- **Upkeep is thin.** Until step 1, 20 of 34 dated evidence checks were from August 2026, and five of them
+  were out of date. The 29 entities and personas have no owner, and no rule names a test.
 - **Engineering has no view.** The five team views leave it out.
 
 ## What the test changed

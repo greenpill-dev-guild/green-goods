@@ -49,8 +49,11 @@ import {
   splitTableRow,
   sourceContainsSymbol,
   titleCase,
+  describeOldEvidence,
+  listOldEvidence,
 } from "./check-ontology.mjs";
 import { expectedWorkflowNames } from "./ci-gate.mjs";
+import { scopes } from "./drift-check.mjs";
 import {
   escapeMdxTableCode,
   renderAgentManifest,
@@ -2879,4 +2882,54 @@ test("today's manifest readers see the same file apart from the pack, and the me
   const { pack: _pack, ...before } = ontology;
   assert.deepEqual(rest, JSON.parse(renderAgentManifest(before, packProjections)));
   assert.deepEqual([rest.version, rest.verified_at], [1, ontology.meta.last_verified]);
+});
+
+test("evidence nobody has checked in 90 days is listed oldest first, and nothing else is", () => {
+  const today = "2026-12-27";
+  const projections = {
+    capabilities: [
+      { ref: "entity:garden", verified_at: "2026-09-28" }, // 90 days: still current
+      {
+        ref: "entity:pool",
+        verified_at: today,
+        chains: { 42161: { verified_at: "2026-09-27" }, 11155111: { verified_at: today } }, // 91 days
+      },
+    ],
+    marketing_claims: [
+      { id: "funding", verified_at: "2026-08-15" },
+      { id: "further-east", verified_at: "2026-12-28" }, // already tomorrow there
+      { id: "typo", verified_at: "2027-12-27" }, // a wrong year would hide the claim for good
+    ],
+  };
+  const old = listOldEvidence(projections, today);
+  assert.deepEqual(old.map(({ name, ageDays }) => [name, ageDays]), [
+    ["claim:funding", 134],
+    ["entity:pool on chain 42161", 91],
+    ["claim:typo", -365],
+  ]);
+  assert.equal(
+    describeOldEvidence(old),
+    [
+      "ontology-evidence: 3 record(s) need a fresh check, oldest first.",
+      "- claim:funding: last checked 2026-08-15, 134 days ago",
+      "- entity:pool on chain 42161: last checked 2026-09-27, 91 days ago",
+      "- claim:typo: dated 2027-12-27, which has not happened yet",
+    ].join("\n")
+  );
+  assert.equal(describeOldEvidence([]), "ontology-evidence: every record was checked in the last 90 days.");
+});
+
+test("the drift check's evidence command reaches the list, not the ordinary gate", () => {
+  // The gate ignores a flag it does not know and passes, so a broken link would read as nothing old.
+  const { command } = scopes.ontology.find((check) => check.id === "ontology-evidence");
+  assert.match(execFileSync(command[0], command.slice(1), { encoding: "utf8" }), /^ontology-evidence: /m);
+});
+
+test("an evidence date must be a day that exists", () => {
+  for (const verified_at of ["2026-13-01", "2026-02-30"]) {
+    const projections = structuredClone(miniProjections);
+    projections.capabilities[0].verified_at = verified_at;
+    const errors = checkProjectionIntegrity(miniOntology, projections, () => true);
+    assert.ok(errors.includes("capability entity:garden: verified_at must be YYYY-MM-DD"), verified_at);
+  }
 });

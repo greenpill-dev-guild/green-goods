@@ -2,13 +2,14 @@
 
 **Feature Slug**: `ontology-in-use`
 **Stage**: `ideas`
-**Status**: `IDEA` (rethought after the test, no build step started)
+**Status**: `IDEA` (rethought after the test, step 1 of 9 done)
 **Created**: `2026-12-25`
 **Last Updated**: `2026-12-27`
 
 The [spec](spec.md#1-decisions) owns the decisions (U1 to U14) and the design. The
 [evaluation](eval.md) owns the test results and the checks (AC-1 to AC-10). Each step is sized for one
-session and one pull request, and starts only on the maintainer's go-ahead.
+session and one pull request, plus a separate one for any missing contract test. It starts only on the
+maintainer's go-ahead.
 
 ## Done
 
@@ -24,7 +25,7 @@ session and one pull request, and starts only on the maintainer's go-ahead.
 
 | Step | Work | Needs | Proof |
 |---|---|---|---|
-| 1 | **Re-check old evidence.** An agent re-checks the 20 items last checked in August. It updates the date when nothing changed, and brings any changed claim to the maintainer. `node scripts/quality/drift-check.mjs --scope ontology` then lists evidence older than 90 days, and the weekly `/audit drift` run includes that scope. First list the places that show a claim, then show its date there. **Due before 1 February 2027**, a date the maintainer set | U7 | AC-2 |
+| 1 | **Done, 27 December 2026. Re-check old evidence.** Of the 20 items last checked in August, 15 held and five changed. The maintainer approved the new wording. `node scripts/quality/drift-check.mjs --scope ontology` now lists evidence older than 90 days, the audit skill says to run it weekly, and every page that shows a claim's status shows when it was checked | U7 | AC-2 |
 | 2 | **Let a rule name its test.** Add `tested_by` and "where it applies" to rules. The gate fails when a named test does not exist. Add the files it now reads to the paths that start the ontology workflow | U11 | AC-4 |
 | 3 | **Fix the four rules already checked.** Correct the wording, add `garden-role-inclusion`, replace line numbers with symbols and name the tests. The [spec](spec.md#four-rules-checked-so-far) lists each change. No test yet shows that a real garden account refuses an evaluator as a gardener, so that contract test comes first, in its own pull request | 2 | AC-3 |
 | 4 | **Check the other 14 live rules** against the contracts, the same way. A missing contract test again gets its own pull request first | 2 | AC-3 |
@@ -35,7 +36,7 @@ session and one pull request, and starts only on the maintainer's go-ahead.
 | 9 | **Ask one question per function.** Use the six in the [spec](spec.md#4-what-each-function-gets). Each answer cites its records or names the gap | 7, 8 | AC-7 |
 
 ```text
-1             first, because it has a date
+1             done
 2 → 3 → 4     today's rules
 5, 6          on their own, at any time
 7, 8 → 9      the teams
@@ -96,3 +97,4 @@ pass bar in the evaluation still applies.
 - [x] File one Linear issue and record it in `status.json`
 - [ ] Re-read the ontology gate and the pack plan, since both change often
 - [ ] Set the `state_api` lane to test-first and write its first failing test
+- [ ] Set the `contracts` lane too, since step 3 needs a contract test

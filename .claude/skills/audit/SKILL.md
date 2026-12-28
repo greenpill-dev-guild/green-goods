@@ -68,6 +68,10 @@ These are mandatory:
 2. Report numbered findings with category, severity, evidence, and recommended route. Treat `WARN` output as a finding; include working-tree context if the checker reports a dirty tree.
 3. Stop for human scope lock before fixing anything.
 
+Run `/audit drift ontology` weekly too. Its `ontology-evidence` finding lists claims nobody has checked in
+90 days. It is advisory: report the list. Re-checking is separate work, outside this read-only audit, and
+follows [Old evidence](../../context/ontology.md#old-evidence).
+
 Run `/audit drift plans` weekly. Beyond the checker's output, list **closeout candidates**: active
 hubs whose implementation PR has merged, whose Linear parent is `Done`, or whose lanes stayed
 `ready` or `in_progress` after the merge, plus hubs untouched for 14+ days
