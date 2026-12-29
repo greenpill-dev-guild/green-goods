@@ -18,6 +18,7 @@ export interface ActionInput {
   key: string;
   type: string;
   options?: string[];
+  multiple?: boolean;
 }
 
 /** A number an action's reports add up to, read from one or more of its inputs. */
@@ -50,10 +51,11 @@ export interface ActionConfig {
 const RATIO_UNITS = new Set(["%"]);
 
 /**
- * What is wrong with an action's metric outputs. One input read alone by outputs in different
- * units means the same number counts as each unit, unless every such pair is split by a
- * condition on the same select input with no option in common: a 20 kWh battery would
- * otherwise add 20 kW of solar. A condition has to name a select input and its options.
+ * What is wrong with an action's metric outputs. One input read alone by two outputs means the
+ * same number counts twice, whether in different units or the same unit, unless every such pair
+ * is split by a condition on the same single-select input with no option in common: a 20 kWh
+ * battery would otherwise add 20 kW of solar, and a 100 kg landfill trip would add 100 kg of
+ * verified diversion. A condition has to name a select input and at least one of its options.
  */
 export function metricOutputProblems(action: ActionConfig): string[] {
   const outputs = action.metricOutputs ?? [];
@@ -66,6 +68,10 @@ export function metricOutputProblems(action: ActionConfig): string[] {
         problems.push(`${output.key}: its condition names "${inputKey}", which is not a select input`);
         continue;
       }
+      if (values.length === 0) {
+        problems.push(`${output.key}: its condition on "${inputKey}" names no options`);
+        continue;
+      }
       for (const value of values) {
         if (!input.options?.includes(value)) {
           problems.push(`${output.key}: "${value}" is not an option of "${inputKey}"`);
@@ -73,13 +79,22 @@ export function metricOutputProblems(action: ActionConfig): string[] {
       }
     }
   }
+  const singleSelectKeys = new Set(
+    inputs.filter((input) => input.type === "select" && !input.multiple).map((input) => input.key),
+  );
   const readAlone = outputs.filter((output) => output.derivedFrom.length === 1 && !RATIO_UNITS.has(output.unit));
   for (const [index, left] of readAlone.entries()) {
     for (const right of readAlone.slice(index + 1)) {
-      if (left.derivedFrom[0] !== right.derivedFrom[0] || left.unit === right.unit) continue;
-      const split = Object.keys(left.when ?? {}).some((inputKey) => {
+      if (left.derivedFrom[0] !== right.derivedFrom[0]) continue;
+      const split = Object.entries(left.when ?? {}).some(([inputKey, leftValues]) => {
+        if (!singleSelectKeys.has(inputKey)) return false;
         const other = right.when?.[inputKey];
-        return other !== undefined && left.when![inputKey].every((value) => !other.includes(value));
+        return (
+          leftValues.length > 0 &&
+          other !== undefined &&
+          other.length > 0 &&
+          leftValues.every((value) => !other.includes(value))
+        );
       });
       if (!split) {
         problems.push(
