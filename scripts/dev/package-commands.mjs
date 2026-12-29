@@ -229,7 +229,7 @@ export function resolvePackageCommand(pkg, action, args = []) {
           }
           if (scope !== "unit" && (paths.length === 0 || sqlitePaths.length > 0)) {
             if (flags.length || values.maxWorkers || values.watch || values.ui) throw new Error("SQLite selection does not accept Vitest options; choose --scope unit for those options");
-            add("bun", ["--bun", "run", "vitest", "run"], { ...env, AGENT_SQLITE_INTEGRATION: "true" });
+            add("bun", ["--bun", "run", "vitest", "run", ...sqlitePaths], { ...env, AGENT_SQLITE_INTEGRATION: "true" });
           }
         }
       } else {

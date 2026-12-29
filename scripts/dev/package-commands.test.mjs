@@ -82,11 +82,24 @@ test("agent default and explicit paths preserve Node and SQLite lanes", () => {
   assert.equal(all.steps.length, 2);
   assert.equal(all.steps[0].executable, "node");
   assert.equal(all.steps[1].executable, "bun");
+  assert.deepEqual(all.steps[1].args, ["--bun", "run", "vitest", "run"]);
   assert.equal(all.steps[1].env.AGENT_SQLITE_INTEGRATION, "true");
-  const sqlite = resolve("agent", "test", ["src/__tests__/storage.sqlite.test.ts"]);
+  assert.deepEqual(resolve("agent", "test", ["--scope", "sqlite"]).steps, [all.steps[1]]);
+
+  const storage = "src/__tests__/storage.sqlite.test.ts";
+  const reportFlow = "src/__tests__/reporting/report-flow.sqlite.test.ts";
+  const sqlite = resolve("agent", "test", [storage]);
   assert.equal(sqlite.steps.length, 1);
-  assert.deepEqual(sqlite.steps[0], all.steps[1]);
-  assert.deepEqual(resolve("agent", "test", ["src/__tests__/reporting/report-flow.sqlite.test.ts"]).steps, [all.steps[1]]);
+  assert.deepEqual(sqlite.steps[0], { ...all.steps[1], args: ["--bun", "run", "vitest", "run", storage] });
+  assert.deepEqual(resolve("agent", "test", ["--scope", "sqlite", storage, reportFlow]).steps, [
+    { ...all.steps[1], args: ["--bun", "run", "vitest", "run", storage, reportFlow] },
+  ]);
+
+  const mixed = resolve("agent", "test", ["src/__tests__/handlers.test.ts", reportFlow]);
+  assert.equal(mixed.steps.length, 2);
+  assert.deepEqual(mixed.steps[0].args.slice(1), ["vitest", "run", "src/__tests__/handlers.test.ts"]);
+  assert.deepEqual(mixed.steps[1].args, ["--bun", "run", "vitest", "run", reportFlow]);
+
   assert.equal(resolve("agent", "test", ["--scope", "unit", "--coverage"]).steps[0].args[0], "scripts/run-coverage.mjs");
 });
 
