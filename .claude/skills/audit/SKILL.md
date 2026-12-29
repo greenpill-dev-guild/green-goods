@@ -132,8 +132,8 @@ Run checks on CHANGED packages and capture output for later parts.
 ### Build & Lint
 
 ```bash
-bun run --filter '@green-goods/admin' build
-bun run --filter '@green-goods/client' build
+bun run --filter '@green-goods/hub' build
+bun run --filter '@green-goods/app' build
 bun run --filter '@green-goods/agent' typecheck
 bun lint
 bash .claude/scripts/validate-hook-location.sh
@@ -155,8 +155,8 @@ Report: HIGH/CRITICAL CVEs as findings, deps 2+ major behind as LOW, deprecated/
 
 ```bash
 bun run --filter '@green-goods/shared' test -- --coverage --reporter=json
-bun run --filter '@green-goods/client' test -- --coverage --reporter=json
-bun run --filter '@green-goods/admin' test -- --coverage --reporter=json
+bun run --filter '@green-goods/app' test -- --coverage --reporter=json
+bun run --filter '@green-goods/hub' test -- --coverage --reporter=json
 bun run --filter '@green-goods/agent' test -- --coverage --reporter=json
 ```
 
@@ -177,7 +177,7 @@ For each file in CHANGED packages, check:
 
 1. **Deprecations** -- outdated patterns, old APIs
 2. **Unfinished work** -- TODO comments with staleness
-3. **Architectural violations** (per the nearest AGENTS.md): hooks in client/admin, package .env files, hardcoded addresses, undeclared `shared/src/**` internal imports
+3. **Architectural violations** (per the nearest AGENTS.md): hooks in app/hub, package .env files, hardcoded addresses, undeclared `shared/src/**` internal imports
 4. **Type problems** -- `any`, `unknown`, type assertions
 5. **Code smells** -- long functions, deep nesting
 6. **Bare catch blocks** -- classify each:
@@ -245,10 +245,10 @@ God objects: include coverage %. Zero-coverage god objects report one severity h
 ### Green Goods Violations
 
 ```bash
-grep -rn "^export.*use[A-Z]" packages/client packages/admin    # Hooks outside shared
+grep -rn "^export.*use[A-Z]" packages/app packages/hub    # Hooks outside shared
 find packages -name ".env*" -not -path "*/node_modules/*"       # Package .env files
 grep -rn "0x[a-fA-F0-9]\{40\}" packages/ --include="*.ts" | grep -v __tests__  # Hardcoded addresses
-grep -rn "@green-goods/shared/src" packages/client packages/admin packages/agent packages/indexer --include="*.ts*"  # Undeclared shared internals
+grep -rn "@green-goods/shared/src" packages/app packages/hub packages/agent packages/indexer --include="*.ts*"  # Undeclared shared internals
 ```
 
 Cap the anti-patterns table at **top 10 by severity**. Do not create a local
@@ -309,7 +309,7 @@ bash .claude/scripts/check-drift.sh
 
 Checks: hook/utility/type references in skills vs actual shared exports, dev port assignments, core commands in package.json, `env.schema` key variables.
 
-**Manual check**: Provider order -- compare actual provider nesting in client/admin against documented order (MEDIUM if drifted).
+**Manual check**: Provider order -- compare actual provider nesting in app/hub against documented order (MEDIUM if drifted).
 
 ---
 

@@ -47,7 +47,7 @@ test("policy globs read as the check selector reads them", () => {
   // A double star before a slash spans zero folders too, so the root manifest is a manifest.
   assert.ok(globRegex("**/package.json").test("package.json") && globRegex("**/package.json").test("packages/a/package.json"));
   assert.equal(policyTier(".github/workflows/release.yml", policy), "critical");
-  assert.equal(policyTier(".github/workflows/admin.yml", policy), "sensitive");
+  assert.equal(policyTier(".github/workflows/hub.yml", policy), "sensitive");
   assert.equal(policyTier("docs/a.md", policy), "routine");
   assert.equal(policyTier("docs/a.md", { tiers: { routine: { paths: ["packages/**"] } } }), "critical");
   assert.equal(highestTier("routine", "sensitive"), "sensitive");
@@ -57,7 +57,7 @@ test("policy globs read as the check selector reads them", () => {
 test("the highest of the selector, the policy and the gate's own list sets the tier", () => {
   assert.deepEqual(change({ paths: ["docs/a.md"] }), { tier: "routine", reasons: [] });
   assert.deepEqual(change({ paths: ["docs/a.md"], selectorRisk: "sensitive" }).tier, "sensitive");
-  assert.deepEqual(change({ paths: [".github/workflows/admin.yml"] }), { tier: "sensitive", reasons: ["sensitive path .github/workflows/admin.yml"] });
+  assert.deepEqual(change({ paths: [".github/workflows/hub.yml"] }), { tier: "sensitive", reasons: ["sensitive path .github/workflows/hub.yml"] });
   assert.equal(change({ paths: ["docs/a.md"], selectorRisk: "critical" }).tier, "critical");
   assert.equal(change({ paths: ["docs/a.md"], selectorRisk: undefined }).tier, "critical");
   for (const gateFile of GATE_CRITICAL_PATHS) assert.equal(change({ paths: [gateFile] }).tier, "critical", gateFile);
@@ -245,13 +245,13 @@ test("the repository's merge policy reads as intended: release workflows critica
   const repositoryPolicy = loadMergePolicy();
   assert.equal(policyTier(".github/workflows/release.yml", repositoryPolicy), "critical");
   assert.equal(policyTier("package.json", repositoryPolicy), "sensitive");
-  assert.equal(policyTier("packages/admin/package.json", repositoryPolicy), "sensitive");
+  assert.equal(policyTier("packages/hub/package.json", repositoryPolicy), "sensitive");
   assert.equal(policyTier("docs/docs/index.mdx", repositoryPolicy), "routine");
   // Build configuration that changes compiled contracts is critical; other lockfiles and tool config are sensitive.
   for (const path of ["packages/contracts/foundry.toml", "packages/contracts/remappings.txt", ".gitmodules"]) assert.equal(policyTier(path, repositoryPolicy), "critical", path);
   // So are the production Agent's deploy and the other build and deploy inputs.
-  const sensitive = ["packages/contracts/foundry.lock", "bunfig.toml", "packages/agent/bunfig.toml", "turbo.json", "packages/client/vitest.config.ts", ".oxlintrc.json"];
-  sensitive.push("fly.toml", "packages/agent/Dockerfile", "packages/client/vercel.json", "packages/shared/tsconfig.json", "env.schema", ".husky/pre-push", "scripts/ops/vercel-ignore.mjs");
+  const sensitive = ["packages/contracts/foundry.lock", "bunfig.toml", "packages/agent/bunfig.toml", "turbo.json", "packages/app/vitest.config.ts", ".oxlintrc.json"];
+  sensitive.push("fly.toml", "packages/agent/Dockerfile", "packages/app/vercel.json", "packages/shared/tsconfig.json", "env.schema", ".husky/pre-push", "scripts/ops/vercel-ignore.mjs");
   for (const path of sensitive) {
     assert.equal(policyTier(path, repositoryPolicy), "sensitive", path);
   }
@@ -479,7 +479,7 @@ test("evaluate reads every classification input: the merge base, Shared mutation
     // A changed Shared file that reaches a signing primitive makes the selector's risk critical.
     assert.equal((await decideFiles([{ filename: "packages/shared/src/utils/pay.ts", status: "added" }]))[0], "selector risk critical");
     // A path the selector refuses is critical, and its message is kept.
-    const refused = await decideFiles([{ filename: "packages/client/src/routes/[gardenId].test.tsx", status: "added" }]);
+    const refused = await decideFiles([{ filename: "packages/app/src/routes/[gardenId].test.tsx", status: "added" }]);
     assert.equal(refused[0], "selector risk unknown");
     assert.ok(refused.some((reason) => reason.startsWith("selector error: ")), refused.join("; "));
     const many = Array.from({ length: 3000 }, (_, index) => ({ filename: `docs/f${index}.md`, status: "modified" }));

@@ -57,7 +57,7 @@ Narrow candidates by:
 ### Tier 2: Static grep (authenticated Brave access unavailable, or page not open)
 
 ```bash
-grep -rn 'data-component="Admin<X>"' packages/admin/src/views/<workspace>/
+grep -rn 'data-component="Admin<X>"' packages/hub/src/views/<workspace>/
 ```
 
 Use the casual-term mapping above, narrow to the workspace directory, and cross-reference with the user's description (position, adjacent labels, route).

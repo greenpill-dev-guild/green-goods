@@ -57,8 +57,8 @@ export function copyCommand(command) {
 // docs. Throws when a manifest joins or leaves so the order is a decision, not an accident.
 export const COMMAND_MANIFEST_ORDER = [
   "package.json",
-  "packages/client/package.json",
-  "packages/admin/package.json",
+  "packages/app/package.json",
+  "packages/hub/package.json",
   "packages/agent/package.json",
   "packages/shared/package.json",
   "packages/indexer/package.json",

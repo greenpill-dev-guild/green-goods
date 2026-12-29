@@ -77,8 +77,8 @@ BANNED_PATTERN="\\b(${ALTS})\\b"
 # here because shell glob expansion is friendlier than parsing JSON twice.
 I18N_GLOBS=(
   "packages/shared/src/i18n/*.json"
-  "packages/client/src/i18n/*.json"
-  "packages/admin/src/i18n/*.json"
+  "packages/app/src/i18n/*.json"
+  "packages/hub/src/i18n/*.json"
 )
 
 FOUND_FILES=()

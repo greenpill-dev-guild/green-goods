@@ -115,7 +115,7 @@ test("ROLL-002 Use only the reviewed exchange pool and reconcile output delivery
 test("ROLL-003 Reconcile one Safe award to the recipient (isolated service)", () => {
   verify(agent, "src/__tests__/voucher-awards.test.ts", "ROLL-003");
   verify(
-    "packages/admin",
+    "packages/hub",
     "src/__tests__/views/VoucherAwards.test.tsx",
     "reviews the exact award before preparing"
   );

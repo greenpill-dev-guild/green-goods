@@ -20,10 +20,10 @@ import {
 } from "./test-lease.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
-const PACKAGES = ["root", "admin", "client", "shared", "agent", "indexer"];
+const PACKAGES = ["root", "hub", "app", "shared", "agent", "indexer"];
 const NODE_CLI = resolve(ROOT, "scripts/dev/node-cli.js");
 
-// The Hub checkpoint is a maintained selection within the ordinary admin suite.
+// The Hub checkpoint is a maintained selection within the ordinary hub suite.
 export const ADMIN_HUB_TESTS = [
   "src/__tests__/routing/command-palette-routes.test.tsx",
   "src/__tests__/routing/public-garden-redirect.test.ts",
@@ -105,10 +105,10 @@ export function packageCommandHelp(pkg, action) {
   if (pkg === "indexer" && action === "docker") return `${prefix} <up|logs|down> [--detach]\nUp builds the package image; logs follows the indexer service; down preserves the database volume.\n`;
   if (action === "typecheck") return `${prefix} [--scope source|tests|full]\nDefault: source. Full preserves every package TypeScript project.\n`;
   if (action === "format") return `${prefix} [--check] [paths...]\nDefault: write formatting; --check never writes.\n`;
-  const scopes = { admin: "all", client: "all", shared: "default|all-configured|live", agent: "all|unit|sqlite", indexer: "full|handlers|contract-events" };
-  return `${prefix} [paths...] [--scope ${scopes[pkg]}]${pkg === "admin" ? " [--suite hub]" : ""}${pkg === "shared" ? " [--shard 1/2|2/2] [--mergeReports]" : ""}\n` +
+  const scopes = { hub: "all", app: "all", shared: "default|all-configured|live", agent: "all|unit|sqlite", indexer: "full|handlers|contract-events" };
+  return `${prefix} [paths...] [--scope ${scopes[pkg]}]${pkg === "hub" ? " [--suite hub]" : ""}${pkg === "shared" ? " [--shard 1/2|2/2] [--mergeReports]" : ""}\n` +
     (pkg === "indexer" ? "--coverage --scope handlers [--reporter text --reporter json]; --grep <pattern>\n" :
-      `--watch${["admin", "agent"].includes(pkg) ? " | --ui" : ""}; --coverage; --testNamePattern <pattern>; --project <name>; --reporter <name>\n`) +
+      `--watch${["hub", "agent"].includes(pkg) ? " | --ui" : ""}; --coverage; --testNamePattern <pattern>; --project <name>; --reporter <name>\n`) +
     (pkg === "shared" ? "Coverage requires --scope all-configured. A coverage --shard writes a blob report and leaves the floors to --mergeReports, which checks them over every shard. Live selects the two maintained RPC tests.\n" : "") +
     (pkg === "agent" ? "Coverage requires --scope unit and uses the existing Node 22+ coverage runner. Default all runs Node units and Bun SQLite.\n" : "") +
     "--explain [--json] resolves commands without starting tools or loading environment files.\n";
@@ -144,13 +144,13 @@ export function resolvePackageCommand(pkg, action, args = []) {
   } else if (action === "typecheck") {
     if (paths.length) throw new Error("typecheck does not accept positional arguments");
     const scope = oneOf(values.scope ?? "source", ["source", "tests", "full"], "typecheck scope");
-    if (["admin", "client"].includes(pkg)) {
-      const projectPrefix = pkg === "admin" ? "packages/admin/" : "";
-      const stepCwd = pkg === "admin" ? ROOT : cwd;
+    if (["hub", "app"].includes(pkg)) {
+      const projectPrefix = pkg === "hub" ? "packages/hub/" : "";
+      const stepCwd = pkg === "hub" ? ROOT : cwd;
       node(scope === "full" ? ["tsc", "-b", `${projectPrefix}tsconfig.json`] :
         ["tsc", "--noEmit", "-p", `${projectPrefix}tsconfig.${scope === "source" ? "app" : "test"}.json`], {}, stepCwd);
-      // The client's service worker is its own TypeScript project (WebWorker library).
-      if (pkg === "client" && scope === "source") node(["tsc", "--noEmit", "-p", "tsconfig.sw.json"], {}, stepCwd);
+      // The app's service worker is its own TypeScript project (WebWorker library).
+      if (pkg === "app" && scope === "source") node(["tsc", "--noEmit", "-p", "tsconfig.sw.json"], {}, stepCwd);
     } else {
       if (scope !== "tests") node(["tsc", "--noEmit", "-p", "tsconfig.json", ...(pkg === "shared" ? ["--composite", "false", "--incremental", "false"] : [])]);
       if (scope !== "source") node(["tsc", "--noEmit", "-p", "tsconfig.test.json"]);
@@ -159,9 +159,9 @@ export function resolvePackageCommand(pkg, action, args = []) {
     if (Number(Boolean(values.watch)) + Number(Boolean(values.ui)) + Number(Boolean(values.coverage)) > 1) {
       throw new Error("Choose only one of --watch, --ui, or --coverage");
     }
-    if (values.suite && (pkg !== "admin" || values.suite !== "hub")) throw new Error("Only admin --suite hub is supported");
+    if (values.suite && (pkg !== "hub" || values.suite !== "hub")) throw new Error("Only hub --suite hub is supported");
     if (values.suite && paths.length) throw new Error("A named suite cannot be combined with test paths");
-    if (values.ui && !["admin", "agent"].includes(pkg)) throw new Error(`--ui is not supported for ${pkg}`);
+    if (values.ui && !["hub", "agent"].includes(pkg)) throw new Error(`--ui is not supported for ${pkg}`);
     for (const name of ["maxWorkers", "testTimeout"]) {
       if (values[name] !== undefined && !/^[1-9]\d*$/.test(values[name])) throw new Error(`--${name} requires a positive integer`);
     }

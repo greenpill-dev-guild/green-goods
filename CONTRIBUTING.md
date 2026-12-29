@@ -21,8 +21,8 @@ Both modes use live Arbitrum; transaction confirmations can affect production.
 
 Green Goods runs a **staging → production** flow:
 
-- **`develop`** is the integration/staging branch. Open your PRs here. A merge to `develop` deploys the Agent straight to production. It also deploys the QA app to production and the website, app and admin to staging for validation, unless Vercel's ignore step finds that nothing a site is built from changed since its last deployment.
-- **`main`** is production for the website, app and admin. Maintainers promote `develop → main` once changes are validated on staging.
+- **`develop`** is the integration/staging branch. Open your PRs here. A merge to `develop` deploys the Agent straight to production. It also deploys the QA app to production and the website, app and hub to staging for validation, unless Vercel's ignore step finds that nothing a site is built from changed since its last deployment.
+- **`main`** is production for the website, app and hub. Maintainers promote `develop → main` once changes are validated on staging.
 - **`alpha`** serves work in progress at `alpha.greengoods.app` (App) and `alpha.hub.greengoods.app` (Hub) for a few testers before it reaches beta. It runs against the same chain, indexer and Agent as beta, so its writes are real. Its pages send no PostHog analytics, though events the shared Agent records for its requests still count. It is also where v3, the [local garden build](.plans/ideas/green-goods-local/plan.todo.md), is built: a v3 pull request names `alpha` as its base, never `develop`, so beta users see nothing until the build is stable. The build then returns to `develop` all at once. See [Working on `alpha`](#working-on-alpha).
 
 Only `main`, `develop` and `alpha` create Vercel deployments for the App and the Hub: the `git.deploymentEnabled` rule in their `vercel.json` turns every other branch off, which keeps preview builds from running for each feature branch.
@@ -67,7 +67,7 @@ Start with the focused behavior test and add the selected package checks. Before
 ordinary push, use the targeted ready-for-CI gate:
 
 ```bash
-node scripts/dev/ci-local.js --intent push --reuse-passing-receipts --test-path client:src/example.test.tsx
+node scripts/dev/ci-local.js --intent push --reuse-passing-receipts --test-path app:src/example.test.tsx
 ```
 
 Replace the example with the package and test that prove your change. CI owns broad

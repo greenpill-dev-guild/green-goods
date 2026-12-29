@@ -663,9 +663,9 @@ test("summary filters hubs by initiative and track", () =>
     const yieldStatus = readStatus(root, "active", "yield-hub");
     yieldStatus.taxonomy = {
       initiative: "yield-to-impact",
-      tracks: ["shared", "admin"],
+      tracks: ["shared", "hub"],
       work_types: ["implementation", "qa"],
-      surfaces: ["packages/shared", "packages/admin"],
+      surfaces: ["packages/shared", "packages/hub"],
       depends_on_features: [],
     };
     writeStatus(root, "active", "yield-hub", yieldStatus);
@@ -832,9 +832,9 @@ test("linear-sync manifest keeps backlog hubs parent-only", () =>
     const status = readStatus(root, "backlog", "linear-fixture");
     status.taxonomy = {
       initiative: "yield-to-impact",
-      tracks: ["client", "shared"],
+      tracks: ["app", "shared"],
       work_types: ["implementation", "qa"],
-      surfaces: ["packages/client", "packages/shared"],
+      surfaces: ["packages/app", "packages/shared"],
       depends_on_features: [],
     };
     status.lanes.contracts.status = "n/a";
@@ -866,9 +866,9 @@ test("linear-sync manifest creates actionable lane issues for active hubs", () =
     const status = readStatus(root, "active", "active-linear-fixture");
     status.taxonomy = {
       initiative: "yield-to-impact",
-      tracks: ["client", "shared"],
+      tracks: ["app", "shared"],
       work_types: ["implementation", "qa"],
-      surfaces: ["packages/client", "packages/shared"],
+      surfaces: ["packages/app", "packages/shared"],
       depends_on_features: [],
     };
     status.lanes.contracts.status = "n/a";
@@ -1115,9 +1115,9 @@ test("linear-sync chooses package labels by lane for cross-package plans", () =>
     const status = readStatus(root, "active", "lane-label-fixture");
     status.taxonomy = {
       initiative: "agent-platform",
-      tracks: ["agent", "client", "contracts", "shared"],
+      tracks: ["agent", "app", "contracts", "shared"],
       work_types: ["implementation", "qa"],
-      surfaces: ["packages/agent", "packages/client", "packages/contracts", "packages/shared"],
+      surfaces: ["packages/agent", "packages/app", "packages/contracts", "packages/shared"],
       depends_on_features: [],
     };
     writeStatus(root, "active", "lane-label-fixture", status);
@@ -1183,9 +1183,9 @@ test("linear-sync labels docs-owned state lanes as docs work", () =>
     const status = readStatus(root, "active", "docs-lane-fixture");
     status.taxonomy = {
       initiative: "public-experience",
-      tracks: ["docs", "admin", "client"],
+      tracks: ["docs", "hub", "app"],
       work_types: ["maintenance", "review"],
-      surfaces: ["docs", "packages/admin", "packages/client"],
+      surfaces: ["docs", "packages/hub", "packages/app"],
       depends_on_features: [],
     };
     status.lanes.ui.status = "n/a";

@@ -223,19 +223,19 @@
       "capture_note": "The shared control scale and card shells in Storybook; every app field and card starts here. Open in Storybook."
     },
     {
-      "page": "docs/docs/builders/packages/client.mdx",
+      "page": "docs/docs/builders/packages/app.mdx",
       "images": ["/img/builders/site-home.webp"],
       "capture_note": "The public shell: site header, editorial pages, public data only.",
       "status": "historical"
     },
     {
-      "page": "docs/docs/builders/packages/client.mdx",
+      "page": "docs/docs/builders/packages/app.mdx",
       "images": ["/img/builders/client-work-dashboard.webp"],
       "capture_note": "The app shell: bottom navigation, offline capture, the gardener's own work.",
       "status": "historical"
     },
     {
-      "page": "docs/docs/builders/packages/admin.mdx",
+      "page": "docs/docs/builders/packages/hub.mdx",
       "images": ["/img/builders/admin-hub-work.webp"],
       "capture_note": "Review on its Work tab with the Approved scope: AppBar, workspace canvas, and the navigation dock.",
       "recorded_at": "2026-11-14",
@@ -256,7 +256,7 @@
       "framing": "The full 1280 by 800 viewport at 1.5625x device pixels, light theme; no UI compositing"
     },
     {
-      "page": "docs/docs/builders/packages/admin.mdx",
+      "page": "docs/docs/builders/packages/hub.mdx",
       "images": ["/img/builders/admin-actions-registry.webp"],
       "capture_note": "The Actions workspace: the registry a steward maintains for the garden.",
       "recorded_at": "2026-10-25",

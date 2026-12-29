@@ -2,7 +2,7 @@
 
 `@green-goods/shared` is the shared platform package for Green Goods. It owns the cross-app
 hooks, providers, stores, modules, types, i18n catalogs, and Storybook-backed UI foundations
-used by `client`, `admin`, and `agent`.
+used by `app`, `hub`, and `agent`.
 
 ## Import Policy
 

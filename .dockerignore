@@ -10,12 +10,12 @@
 !patches/**
 
 !packages/
-!packages/admin/
-!packages/admin/package.json
+!packages/hub/
+!packages/hub/package.json
 !packages/agent/
 !packages/agent/**
-!packages/client/
-!packages/client/package.json
+!packages/app/
+!packages/app/package.json
 !packages/contracts/
 !packages/contracts/package.json
 !packages/contracts/abis/

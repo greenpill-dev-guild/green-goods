@@ -468,9 +468,9 @@
   ],
   "taxonomy": {
     "initiative": "agent-platform",
-    "tracks": ["agent", "shared", "client"],
+    "tracks": ["agent", "shared", "app"],
     "work_types": ["implementation", "qa"],
-    "surfaces": ["packages/agent", "packages/shared", "packages/client"],
+    "surfaces": ["packages/agent", "packages/shared", "packages/app"],
     "depends_on_features": []
   },
   "linear": {

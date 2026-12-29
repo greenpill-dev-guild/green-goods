@@ -93,13 +93,13 @@ test("warning patterns inspect full output, not just the displayed tail", () => 
 test("dirty git context is included in reports", () => {
   const git = collectGitContext({
     env: {
-      DRIFT_CHECK_FAKE_GIT_STATUS: " M packages/client/src/App.tsx\n?? tmp.txt",
+      DRIFT_CHECK_FAKE_GIT_STATUS: " M packages/app/src/App.tsx\n?? tmp.txt",
     },
   });
 
   assert.equal(git.available, true);
   assert.equal(git.dirty, true);
-  assert.deepEqual(git.entries, [" M packages/client/src/App.tsx", "?? tmp.txt"]);
+  assert.deepEqual(git.entries, [" M packages/app/src/App.tsx", "?? tmp.txt"]);
 });
 
 test("cleanup is a supported scope", () => {

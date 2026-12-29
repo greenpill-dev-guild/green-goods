@@ -234,7 +234,7 @@ test("does not treat an unrelated move as a retirement notice", () => {
 
 test("finds source comments pointing at a deleted design guide", () => {
   const failures = scanDeletedSurfaceReferences(
-    [{ path: "packages/admin/src/index.css", text: "/* Follow spatial.md for layers. */" }],
+    [{ path: "packages/hub/src/index.css", text: "/* Follow spatial.md for layers. */" }],
     [".claude/skills/design/spatial.md"],
   );
   assert.equal(failures.length, 1);
@@ -480,7 +480,7 @@ test("the root, the docs site and app pages are sources; plans, settings and gen
 
 test("a file's own name vouches for it, and settings and this checker's fixtures never do", () => {
   const files = {
-    "packages/admin/src/__tests__/AdminDialogStandard.guard.test.ts": "",
+    "packages/hub/src/__tests__/AdminDialogStandard.guard.test.ts": "",
     "packages/a/src/b.ts": "const realName = 1;",
     ".claude/settings.json": "Use `staleHelper()`.",
     "scripts/quality/check-guidance-links.test.mjs": "fixtureOnlyName",

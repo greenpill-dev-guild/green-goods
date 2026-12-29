@@ -71,14 +71,14 @@
 /packages/shared/src/modules/work/wallet-submission/ @greenpill-dev-guild/engineering-leads
 /packages/shared/src/utils/blockchain/ @greenpill-dev-guild/engineering-leads
 /packages/shared/src/config/passkeyServer.ts @greenpill-dev-guild/engineering-leads
-/packages/client/src/views/Home/WalletSheet/ @greenpill-dev-guild/engineering-leads
-/packages/client/src/routes/WalletRuntimeProviders.tsx @greenpill-dev-guild/engineering-leads
+/packages/app/src/views/Home/WalletSheet/ @greenpill-dev-guild/engineering-leads
+/packages/app/src/routes/WalletRuntimeProviders.tsx @greenpill-dev-guild/engineering-leads
 
 # Deploy configuration: the Agent on Fly (it deploys on every push to develop), the
 # branches the App and Hub deploy from, and the step that decides which Vercel sites build.
 /fly.toml @greenpill-dev-guild/engineering-leads
-/packages/client/vercel.json @greenpill-dev-guild/engineering-leads
-/packages/admin/vercel.json @greenpill-dev-guild/engineering-leads
+/packages/app/vercel.json @greenpill-dev-guild/engineering-leads
+/packages/hub/vercel.json @greenpill-dev-guild/engineering-leads
 /scripts/ops/vercel-ignore.mjs @greenpill-dev-guild/engineering-leads
 
 # Agent policy shared by Claude and Codex, including the merge tiers Forge merges by.

@@ -78,7 +78,7 @@ export async function requestAccountLink(request: APIRequestContext): Promise<st
   const sent = await replyIn(request, chat, (reply) => reply.link !== null);
   const link = sent.link?.url ?? "";
   // The driver serves one origin and refuses a page on any other.
-  expect(new URL(link).origin, "the link opens on the client under test").toBe(TEST_URLS.client);
+  expect(new URL(link).origin, "the link opens on the client under test").toBe(TEST_URLS.app);
   return link;
 }
 
@@ -229,7 +229,7 @@ export async function standInBehindAccountStep(page: Page) {
   await page.route("**/*", async (route) => {
     const request = route.request();
     const url = new URL(request.url());
-    if (url.origin === TEST_URLS.client) {
+    if (url.origin === TEST_URLS.app) {
       // The page opens its link with this call: once per mount of the app.
       if (request.method() === "POST" && url.pathname === "/api/messaging/challenges") {
         linkOpenings += 1;

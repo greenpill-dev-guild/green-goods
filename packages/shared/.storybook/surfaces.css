@@ -13,15 +13,15 @@
  * / `?presentation=website`) and updated with DL-029 / DL-030. The Design
  * System foundation stories pin these numbers, so a product change shows up
  * here as a failing parity check instead of silent drift. Sources:
- *   - admin:   packages/admin/src/index.css (`@theme` radius aliases, the
+ *   - admin:   packages/hub/src/index.css (`@theme` radius aliases, the
  *              type roles' Hub values, the Plus Jakarta Sans body font,
  *              the Tier 1a colour aliases)
- *   - client:  packages/client/index.html (Plus Jakarta Sans / Inter /
- *              Fraunces), packages/client/src/index.css and
- *              packages/client/src/styles/typography.css
- * Never import packages/admin/src/index.css wholesale: its document-level
+ *   - client:  packages/app/index.html (Plus Jakarta Sans / Inter /
+ *              Fraunces), packages/app/src/index.css and
+ *              packages/app/src/styles/typography.css
+ * Never import packages/hub/src/index.css wholesale: its document-level
  * shell resets would leak into every story. Its layout and surface classes live
- * in packages/admin/src/styles/admin-layout.css, which storybook.css imports,
+ * in packages/hub/src/styles/admin-layout.css, which storybook.css imports,
  * so a class-scoped admin layout rule belongs there rather than here.
  * ============================================================================ */
 

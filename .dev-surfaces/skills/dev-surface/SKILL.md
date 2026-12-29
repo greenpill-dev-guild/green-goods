@@ -102,7 +102,7 @@ For cross-repo orchestration from anywhere, use the global workbench:
 
 ```sh
 dev launch green-goods
-dev launch green-goods:client
+dev launch green-goods:app
 dev launch green-goods:prod
 dev launch green-goods:prod-mirror
 dev status green-goods:prod

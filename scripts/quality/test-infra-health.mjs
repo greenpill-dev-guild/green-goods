@@ -772,7 +772,7 @@ export async function collect({ github, root, now = new Date(), log = () => {} }
 
   const leftOut = [
     "Local push-gate budget drift: gate receipts live on developer machines, not in the API.",
-    "Coverage headroom: no CI artifact carries measured coverage against the floors except Coverage Nightly's contract summary, a zip this script does not unpack without a new dependency. Client and Admin apply their floors inside their test jobs, and Shared's shard artifacts hold raw Vitest blobs, not a summary.",
+    "Coverage headroom: no CI artifact carries measured coverage against the floors except Coverage Nightly's contract summary, a zip this script does not unpack without a new dependency. App and Hub apply their floors inside their test jobs, and Shared's shard artifacts hold raw Vitest blobs, not a summary.",
     "Runner time and setup share for the week before: one call per run would double the job reads.",
     "Queue time on its own: job records carry it (`created_at` to `started_at`), but the report does not split it out yet. Feedback time includes it; runner minutes do not.",
   ];

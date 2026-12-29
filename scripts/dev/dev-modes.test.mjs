@@ -11,7 +11,7 @@ test("root dev forwards modes and services without adding a second local argumen
   const manifest = JSON.parse(readFileSync(new URL("../../package.json", import.meta.url)));
   assert.equal(manifest.scripts.dev, "node scripts/dev/stack.js");
   assert.equal(parseArgs(["node", "stack.js", "--", "fork"]).group, "fork");
-  assert.deepEqual(parseArgs(["node", "stack.js", "client", "admin"]).names, ["client", "admin"]);
+  assert.deepEqual(parseArgs(["node", "stack.js", "app", "hub"]).names, ["app", "hub"]);
   assert.equal(parseArgs(["node", "stack.js", "status"]).mode, "status");
   assert.equal(parseArgs(["node", "stack.js", "stop"]).mode, "stop");
   assert.equal(parseArgs(["node", "stack.js", "bad-mode"]).mode, "error");
@@ -37,7 +37,7 @@ test("health and smoke select the same six supported launch modes", () => {
 
 test("mode selection preserves the hosted, local-live, and fork boundaries", () => {
   for (const mode of Object.keys(groups)) {
-    const { env } = applyGroupEnvironment({ name: "client" }, mode);
+    const { env } = applyGroupEnvironment({ name: "app" }, mode);
     assert.equal(env.VITE_CHAIN_ID, "42161");
     assert.equal(env.VITE_DEV_CHAIN_MODE, mode === "fork" ? "arbitrum_fork" : "");
     assert.equal(env.VITE_API_BASE_URL, ["prod", "prod-mirror"].includes(mode) ? "https://agent.greengoods.app" : "http://127.0.0.1:3005");

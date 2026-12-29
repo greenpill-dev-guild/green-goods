@@ -122,9 +122,9 @@ test("dependency-installing workflow jobs use shared JS setup", () => {
   }
 
   const expectedUsers = [
-    "admin.yml",
+    "hub.yml",
     "agent.yml",
-    "client.yml",
+    "app.yml",
     "contracts-nightly.yml",
     "contracts.yml",
     "coverage-nightly.yml",
@@ -259,8 +259,8 @@ test("the parity job runs for every file its suites read or import", () => {
     // Files it reads by a literal path; a directory it walks is source, not configuration.
     ...[...suite.matchAll(/\bread\("([^"]+)"\)/g)].map(([, path]) => path).filter((path) => statSync(join(root, path)).isFile()),
     // Files it reads in a loop over packages.
-    ...["admin", "agent", "client", "shared"].map((name) => `packages/${name}/vitest.config.ts`),
-    ...["admin", "client"].flatMap((name) => [`packages/${name}/package.json`, `packages/${name}/tsconfig.json`]),
+    ...["hub", "agent", "app", "shared"].map((name) => `packages/${name}/vitest.config.ts`),
+    ...["hub", "app"].flatMap((name) => [`packages/${name}/package.json`, `packages/${name}/tsconfig.json`]),
   ]);
   const missing = [...inputs].filter((path) => !classifySupplyChainChanges([path]).parity).sort();
   assert.deepEqual(missing, [], "add these to parityExact in classify-supply-chain-changes.mjs");
@@ -349,7 +349,7 @@ test("QA runtime and catalog changes reach the existing required behavioral job"
   for (const event of ["push", "pull_request"]) {
     assert.ok(workflowEventBlock(source, event).includes('"packages/qa/**"'));
     assert.ok(workflowEventBlock(source, event).includes('"scripts/agents/**"'));
-    assert.ok(workflowEventBlock(read(".github/workflows/client.yml"), event).includes('"packages/agent/src/**"'));
+    assert.ok(workflowEventBlock(read(".github/workflows/app.yml"), event).includes('"packages/agent/src/**"'));
   }
 });
 
@@ -359,7 +359,7 @@ test("pre-push forwards focused proof paths and gate arguments without shell exp
   // exported for a real push must not reach the hook under test.
   const cases = [
     { paths: "", gateArgs: "" },
-    { paths: "client:src/views/example.test.tsx shared:src/**/example.test.ts", gateArgs: "" },
+    { paths: "app:src/views/example.test.tsx shared:src/**/example.test.ts", gateArgs: "" },
     { paths: "", gateArgs: "--check ontology" },
     { paths: "docs:scripts/llms.test.mjs", gateArgs: "--check ontology --check docs-generated" },
   ];
@@ -449,7 +449,7 @@ test("local, CI, and container runtime pins match the validation toolchain", () 
 });
 
 test("raw Solidity source does not fan out to mocked consumer workflows", () => {
-  for (const file of ["admin.yml", "client.yml", "indexer.yml"]) {
+  for (const file of ["hub.yml", "app.yml", "indexer.yml"]) {
     const source = read(`.github/workflows/${file}`);
     assert.doesNotMatch(source, /packages\/contracts\/src\/\*\*/);
     assert.match(source, /packages\/contracts\/abis\/\*\*/);
@@ -459,9 +459,9 @@ test("raw Solidity source does not fan out to mocked consumer workflows", () => 
 
 test("lockfile changes run package validation and Supply Chain Guardrails", () => {
   for (const file of [
-    "admin.yml",
+    "hub.yml",
     "agent.yml",
-    "client.yml",
+    "app.yml",
     "contracts.yml",
     "docs.yml",
     "indexer.yml",
@@ -493,8 +493,8 @@ test("lockfile changes run package validation and Supply Chain Guardrails", () =
 test("owning workflows enforce strict test and story typechecks", () => {
   for (const [file, packageName] of [
     ["shared.yml", "shared"],
-    ["admin.yml", "admin"],
-    ["client.yml", "client"],
+    ["hub.yml", "hub"],
+    ["app.yml", "app"],
   ]) {
     const source = read(`.github/workflows/${file}`);
     assert.match(
@@ -505,16 +505,16 @@ test("owning workflows enforce strict test and story typechecks", () => {
   }
 });
 
-test("client and admin production builds follow their full consumer project graphs", () => {
-  for (const packageName of ["client", "admin"]) {
+test("app and hub production builds follow their full consumer project graphs", () => {
+  for (const packageName of ["app", "hub"]) {
     const packageJson = JSON.parse(read(`packages/${packageName}/package.json`));
     const solution = JSON.parse(read(`packages/${packageName}/tsconfig.json`));
     const references = solution.references.map(({ path }) => path);
 
-    // The client also builds its service worker, which needs the worker library.
+    // The app also builds its service worker, which needs the worker library.
     assert.deepEqual(
       references,
-      packageName === "client"
+      packageName === "app"
         ? [
             "./tsconfig.app.json",
             "./tsconfig.node.json",
@@ -525,15 +525,15 @@ test("client and admin production builds follow their full consumer project grap
     );
     const full = resolvePackageCommand(packageName, "typecheck", ["--scope", "full"]);
     assert.equal(full.steps.length, 1);
-    assert.deepEqual(full.steps[0].args.slice(1), ["tsc", "-b", packageName === "admin" ? "packages/admin/tsconfig.json" : "tsconfig.json"]);
-    assert.equal(full.steps[0].cwd, packageName === "admin" ? root : join(root, "packages/client"));
+    assert.deepEqual(full.steps[0].args.slice(1), ["tsc", "-b", packageName === "hub" ? "packages/hub/tsconfig.json" : "tsconfig.json"]);
+    assert.equal(full.steps[0].cwd, packageName === "hub" ? root : join(root, "packages/app"));
     assert.match(packageJson.scripts.build, /tsc -b(?:\s|$)/);
     assert.doesNotMatch(packageJson.scripts.build, /tsc --noEmit/);
   }
 });
 
 test("consumer workflows exclude Shared tests and stories", () => {
-  for (const file of ["admin.yml", "agent.yml", "client.yml"]) {
+  for (const file of ["hub.yml", "agent.yml", "app.yml"]) {
     const outer = read(`.github/workflows/${file}`).split("permissions:", 1)[0];
     for (const pattern of [
       "!packages/shared/**/__tests__/**",
@@ -628,9 +628,9 @@ test("test churn summary is informational in the existing Supply Chain workflow"
 
 test("CI coverage drops HTML generation without weakening local reports or thresholds", () => {
   const configs = {
-    "packages/admin/vitest.config.ts": [47, 44, 53, 51],
+    "packages/hub/vitest.config.ts": [47, 44, 53, 51],
     "packages/agent/vitest.config.ts": [37, 45, 46, 44],
-    "packages/client/vitest.config.ts": [56, 62, 64, 63],
+    "packages/app/vitest.config.ts": [56, 62, 64, 63],
     "packages/shared/vitest.config.ts": [52, 59, 62, 61],
   };
 
@@ -678,15 +678,15 @@ test("Shared critical, Cookie Jar, and image-compression coverage globs preserve
   });
 });
 
-test("Client critical coverage globs preserve measured aggregate floors", () => {
-  assert.deepEqual(coverageGlobFloors("client"), {
+test("App critical coverage globs preserve measured aggregate floors", () => {
+  assert.deepEqual(coverageGlobFloors("app"), {
     "src/views/Home/WalletSheet/**": [67, 60, 75, 74],
     "src/views/Profile/**": [78, 88, 86, 85],
   });
 });
 
-test("Admin critical coverage globs preserve measured aggregate floors", () => {
-  assert.deepEqual(coverageGlobFloors("admin"), {
+test("Hub critical coverage globs preserve measured aggregate floors", () => {
+  assert.deepEqual(coverageGlobFloors("hub"), {
     "src/components/Vault/**": [59, 50, 65, 63],
     "src/views/Garden/Pool/**": [65, 68, 75, 73],
   });
@@ -695,8 +695,8 @@ test("Admin critical coverage globs preserve measured aggregate floors", () => {
 test("consumer Vitest configs share the local resource-aware worker policy", () => {
   for (const file of [
     "packages/shared/vitest.config.ts",
-    "packages/client/vitest.config.ts",
-    "packages/admin/vitest.config.ts",
+    "packages/app/vitest.config.ts",
+    "packages/hub/vitest.config.ts",
   ]) {
     const source = read(file);
     assert.match(
@@ -715,8 +715,8 @@ test("consumer Vitest configs share the local resource-aware worker policy", () 
 test("consumer Vitest projects separate Node and DOM without project coverage", () => {
   for (const [file, projectCount] of [
     ["packages/shared/vitest.config.ts", 3],
-    ["packages/client/vitest.config.ts", 2],
-    ["packages/admin/vitest.config.ts", 2],
+    ["packages/app/vitest.config.ts", 2],
+    ["packages/hub/vitest.config.ts", 2],
   ]) {
     const source = read(file);
     assert.equal(source.match(/\bprojects\s*:/g)?.length, 1, `${file} must declare projects once`);
@@ -897,7 +897,7 @@ test("test quality fails a new small test file unless it gives a reason", () => 
     "packages/shared/src/__tests__/tiny.test.ts": 'it("one", f); it("two", f);',
     "packages/shared/src/__tests__/reasoned.test.ts":
       '// TEST-QUALITY: allow-small-test-file - the only DOM-free proof of this contract\nit("one", f);',
-    "packages/admin/src/__tests__/four.test.tsx": 'it.each([1, 2, 3, 4])("n", f);',
+    "packages/hub/src/__tests__/four.test.tsx": 'it.each([1, 2, 3, 4])("n", f);',
     "packages/shared/src/__tests__/helper.ts": 'it("not a test file", f);',
   };
   assert.deepEqual(smallNewTestFiles(Object.keys(sources), (file) => sources[file]), [
@@ -1004,8 +1004,8 @@ test("test quality refuses new cases whose every assertion is a class name, unle
   const expected = [1, 10, 17, 22, 28, 37, 40, 48, 51, 59];
   assert.deepEqual(classOnlyCases(source), expected);
   assert.deepEqual(
-    classOnlyNewTestCases(["packages/client/src/__tests__/Chip.test.tsx", "packages/client/src/Chip.tsx"], () => source),
-    expected.map((line) => ({ file: "packages/client/src/__tests__/Chip.test.tsx", line })),
+    classOnlyNewTestCases(["packages/app/src/__tests__/Chip.test.tsx", "packages/app/src/Chip.tsx"], () => source),
+    expected.map((line) => ({ file: "packages/app/src/__tests__/Chip.test.tsx", line })),
   );
 });
 
@@ -1046,16 +1046,16 @@ test("test quality finds real mocks of the cn helper, wrapped or not, but not te
     testFilesIn([
       "packages/indexer/test/garden.test.ts",
       "scripts/quality/check-regrowth.test.mjs",
-      "tests/specs/client.smoke.spec.ts",
-      "packages/client/src/__tests__/views/Home.test.tsx",
+      "tests/specs/app.smoke.spec.ts",
+      "packages/app/src/__tests__/views/Home.test.tsx",
       "packages/contracts/test/unit/Garden.t.sol",
-      "packages/client/src/views/Home.tsx",
+      "packages/app/src/views/Home.tsx",
     ]),
     [
-      "packages/client/src/__tests__/views/Home.test.tsx",
+      "packages/app/src/__tests__/views/Home.test.tsx",
       "packages/indexer/test/garden.test.ts",
       "scripts/quality/check-regrowth.test.mjs",
-      "tests/specs/client.smoke.spec.ts",
+      "tests/specs/app.smoke.spec.ts",
     ],
   );
 });
@@ -1168,7 +1168,7 @@ test("test quality lets a conditional skip pass only when a runner runs it or it
 
 test("test quality gives a diagnostic spec an expiry date that has not passed", () => {
   assert.equal(isDiagnosticSpec("tests/specs/ios-bottom-gap.diagnostic.spec.ts"), true);
-  assert.equal(isDiagnosticSpec("tests/specs/client.smoke.spec.ts"), false);
+  assert.equal(isDiagnosticSpec("tests/specs/app.smoke.spec.ts"), false);
   const spec = (header) => `${header}\nimport { test } from "@playwright/test";\n`;
   const dated = spec("// EXPIRES: 2026-12-31 - measures the iOS bottom gap until the sheet fix lands");
   assert.equal(diagnosticExpiryProblem(dated, "2026-12-12"), undefined);
@@ -1262,7 +1262,7 @@ test("test quality only flags added local query setup in package tests", () => {
 });
 
 test("test quality allows nearby reasoned query setup in new files", () => {
-  const file = "packages/client/src/__tests__/example.test.tsx";
+  const file = "packages/app/src/__tests__/example.test.tsx";
   const source = [
     "// TEST-QUALITY: allow-local-query-setup - custom retry is the subject",
     "const client = new QueryClient();",
@@ -1278,23 +1278,23 @@ test("test quality allows nearby reasoned query setup in new files", () => {
   assert.deepEqual(newQuerySetupFromSource(source, "packages/agent/src/example.test.ts"), []);
 });
 
-test("Client CI keeps staged modules isolated", () => {
-  const source = read(".github/workflows/client.yml");
+test("App CI keeps staged modules isolated", () => {
+  const source = read(".github/workflows/app.yml");
   for (const event of ["push", "pull_request"]) {
     const trigger = workflowEventBlock(source, event);
     assert.match(trigger, /scripts\/quality\/check-staged-modules\.mjs/);
     assert.match(trigger, /scripts\/quality\/check-staged-modules\.test\.mjs/);
   }
-  assert.match(source, /name: Check staged client modules\n\s+run: bun run check --only staged-modules/);
+  assert.match(source, /name: Check staged app modules\n\s+run: bun run check --only staged-modules/);
 });
 
-test("Client, Admin and Shared PRs hold their coverage floors; the nightly holds only the contract floors", () => {
+test("App, Hub and Shared PRs hold their coverage floors; the nightly holds only the contract floors", () => {
   const testJob = (file) => {
     const source = read(`.github/workflows/${file}`);
     return source.slice(source.indexOf("  test:"), source.indexOf("  lint-", source.indexOf("  test:")));
   };
   // A whole suite in one job can hold the package's floors on every pull request.
-  for (const file of ["client.yml", "admin.yml"]) {
+  for (const file of ["app.yml", "hub.yml"]) {
     assert.match(testJob(file), /run:\s*bun run test --coverage(?:\s|$)/, `${file} Test must hold its coverage floors`);
   }
   // Shared's shards collect coverage over every configured test; the merge holds the floors.
@@ -1308,7 +1308,7 @@ test("Client, Admin and Shared PRs hold their coverage floors; the nightly holds
   assert.match(source, /workflow_dispatch:\s*\{\}/);
   assert.match(source, /fail-fast:\s*false/);
   // A package lane here would share one red run with the contract floors again.
-  assert.doesNotMatch(source, /working-directory: packages\/(?:shared|client|admin)\b/);
+  assert.doesNotMatch(source, /working-directory: packages\/(?:shared|app|hub)\b/);
   assert.doesNotMatch(source, /bun run test \$\{\{ matrix\.args \}\}/);
   assert.match(source, /uses:\s*\.\/\.github\/actions\/setup-js/);
 });
@@ -1373,7 +1373,7 @@ test("scheduled quality lanes stay off pull requests and keep their approved sha
 
   // Desktop keeps its results; mobile adds the pinned profile for the same two apps.
   const lighthouse = read(".github/workflows/lighthouse-weekly.yml");
-  assert.deepEqual([...lighthouse.matchAll(/^\s+app: (\w+)\n\s+profile: (\w+)$/gm)].map(([, app, profile]) => `${app} ${profile}`), ["client desktop", "admin desktop", "client mobile", "admin mobile"]);
+  assert.deepEqual([...lighthouse.matchAll(/^\s+app: (\w+)\n\s+profile: (\w+)$/gm)].map(([, app, profile]) => `${app} ${profile}`), ["app desktop", "hub desktop", "app mobile", "hub mobile"]);
   assert.match(lighthouse, /run: bun run browser lighthouse --app \$\{\{ matrix\.app \}\} --profile \$\{\{ matrix\.profile \}\} \$\{CPU_SLOWDOWN:\+--cpu-slowdown "\$CPU_SLOWDOWN"\}\n/);
   // The slowdown reaches the shell through the environment, never as an expression in the script.
   assert.match(lighthouse, /CPU_SLOWDOWN: \$\{\{ matrix\.profile == 'mobile' && inputs\.cpu_slowdown_multiplier \|\| '' \}\}/);
@@ -1383,16 +1383,16 @@ test("scheduled quality lanes stay off pull requests and keep their approved sha
   // Both mobile configs extend one pinned profile and name their routes' presentation outright:
   // on localhost a phone's user agent would otherwise open the App where the Website was meant.
   const mobile = (app) => JSON.parse(read(`packages/${app}/.lighthouserc.mobile.json`)).ci;
-  for (const app of ["client", "admin"]) assert.equal(mobile(app).extends, "../../scripts/data/lighthouse-mobile-profile.json");
-  assert.deepEqual(mobile("client").collect.url.map((url) => new URL(url).search), ["?presentation=website", "?presentation=pwa"]);
-  assert.deepEqual(mobile("admin").collect.url, ["http://localhost:4173/"]);
+  for (const app of ["app", "hub"]) assert.equal(mobile(app).extends, "../../scripts/data/lighthouse-mobile-profile.json");
+  assert.deepEqual(mobile("app").collect.url.map((url) => new URL(url).search), ["?presentation=website", "?presentation=pwa"]);
+  assert.deepEqual(mobile("hub").collect.url, ["http://localhost:4173/"]);
   const profile = JSON.parse(read("scripts/data/lighthouse-mobile-profile.json")).ci.collect;
   assert.equal(profile.numberOfRuns, 3);
   assert.deepEqual([profile.settings.formFactor, profile.settings.throttlingMethod, profile.settings.throttling.cpuSlowdownMultiplier], ["mobile", "simulate", 4]);
   // The report finds a route's line by app and requested path, so every mobile URL needs one,
   // measured on the profile the configs run.
   const baseline = JSON.parse(read("scripts/data/lighthouse-mobile-baseline.json"));
-  const routes = ["client", "admin"].flatMap((app) => mobile(app).collect.url.map((url) => `${app} ${new URL(url).pathname}${new URL(url).search}`));
+  const routes = ["app", "hub"].flatMap((app) => mobile(app).collect.url.map((url) => `${app} ${new URL(url).pathname}${new URL(url).search}`));
   assert.deepEqual(Object.keys(baseline.routes).sort(), routes.sort());
   const { throttling } = profile.settings;
   assert.deepEqual(baseline.settings, { formFactor: profile.settings.formFactor, throttlingMethod: profile.settings.throttlingMethod, cpuSlowdownMultiplier: throttling.cpuSlowdownMultiplier, rttMs: throttling.rttMs, throughputKbps: throttling.throughputKbps });
@@ -1406,8 +1406,8 @@ test("scheduled quality lanes stay off pull requests and keep their approved sha
   assert.match(health, /fetch-depth: 0\n\s+persist-credentials: false\n/);
 });
 
-test("Client and Admin builds hold their bundle budget in Lint And Build", () => {
-  for (const app of ["client", "admin"]) {
+test("App and Hub builds hold their bundle budget in Lint And Build", () => {
+  for (const app of ["app", "hub"]) {
     const source = read(`.github/workflows/${app}.yml`);
     const job = source.slice(source.indexOf("  lint-build:"), source.indexOf("\n  sourcemaps:"));
     const build = job.indexOf(`- name: Build ${app}`);
@@ -1481,7 +1481,7 @@ test("contracts realism remains equivalent without unrelated tool setup", () => 
 });
 
 test("repository formatting runs once, early in the broad guardrail", () => {
-  for (const file of ["admin.yml", "agent.yml", "client.yml", "shared.yml"]) {
+  for (const file of ["hub.yml", "agent.yml", "app.yml", "shared.yml"]) {
     assert.doesNotMatch(
       read(`.github/workflows/${file}`),
       /bun run format --check/,
@@ -1541,7 +1541,7 @@ fi
     workspaces: ["packages/*", "docs"],
     scripts: { test: rootScripts.test, build: rootScripts.build, "test:agent-tools": 'echo tools >> "$CALL_LOG"' },
   }));
-  for (const name of ["contracts", "shared", "indexer", "client", "admin", "agent", "docs"]) {
+  for (const name of ["contracts", "shared", "indexer", "app", "hub", "agent", "docs"]) {
     const directory = join(fixture, name === "docs" ? "docs" : `packages/${name}`);
     mkdirSync(directory, { recursive: true });
     writeFileSync(join(directory, "package.json"), JSON.stringify({
@@ -1571,7 +1571,7 @@ fi
 test("root aggregate build retains dependency order without package forwarding aliases", () => {
   const result = aggregateFixture("build");
   assert.equal(result.status, 0, result.stderr);
-  assert.deepEqual(result.calls, ["contracts", "shared", "indexer", "client", "admin"]);
+  assert.deepEqual(result.calls, ["contracts", "shared", "indexer", "app", "hub"]);
 });
 
 test("root aggregate tests retain every package and parallel-stage boundaries", () => {
@@ -1580,14 +1580,14 @@ test("root aggregate tests retain every package and parallel-stage boundaries", 
   assert.deepEqual(result.calls.slice(0, 2), ["tools", "contracts"]);
   assert.deepEqual(result.calls.slice(2, 4).sort(), ["docs", "shared"]);
   assert.equal(result.calls[4], "indexer");
-  assert.deepEqual(result.calls.slice(5).sort(), ["admin", "agent", "client"]);
+  assert.deepEqual(result.calls.slice(5).sort(), ["agent", "app", "hub"]);
 });
 
 test("root aggregate tests stop before downstream stages when a parallel member fails", () => {
   const result = aggregateFixture("test", "shared");
   assert.notEqual(result.status, 0);
   assert.ok(result.calls.includes("shared"), `${result.stderr}\n${JSON.stringify(result.calls)}`);
-  for (const downstream of ["indexer", "client", "admin", "agent"]) {
+  for (const downstream of ["indexer", "app", "hub", "agent"]) {
     assert.ok(!result.calls.includes(downstream), `${downstream} must not run after a failing stage`);
   }
 });
