@@ -149,24 +149,25 @@ const LINEAR_LANE_SYNC_MODES = new Set(["lane_issues", "parent_only"]);
 const DEFAULT_LINEAR_LANE_SYNC_MODE = "lane_issues";
 const LINEAR_STATE_SYNC_MODES = new Set(["stage_derived", "preserve_existing"]);
 const DEFAULT_LINEAR_STATE_SYNC_MODE = "stage_derived";
-const LINEAR_BASE_LABELS = ["protocol:green-goods", "source:plans"];
-const LINEAR_PARENT_ACTIVITY_LABEL = "activity:architecture";
+const LINEAR_BASE_LABELS = ["green-goods", "plans"];
+const LINEAR_PARENT_ACTIVITY_LABEL = "architecture";
 const LINEAR_LANE_SKIP_STATUSES = new Set(["n/a", "skipped", "passed", "completed"]);
 const EXECUTION_SUB_LANE_NAME = /^[a-z][a-z0-9_]*$/;
 const EXECUTION_SUB_LANE_OWNERS = new Set(["codex", "claude", "human"]);
-// Linear's own label names. They keep `client` and `admin`: `package:app` is another product's label.
+// Bare child names Linear resolves directly (never `group:name` shorthand).
+// Keep `client` and `admin`: `app` under `package` is another product's label.
 const EXECUTION_SUB_LANE_PACKAGE_LABELS = {
-  contracts: "package:contracts",
-  settlement: "package:contracts",
-  indexer: "package:indexer",
-  state_api: "package:shared",
-  ui_app: "package:client",
-  ui_hub: "package:admin",
-  editorial: "package:docs",
-  docs: "package:docs",
-  docs_guides: "package:docs",
-  walkthrough_videos: "package:docs",
-  community: "package:client",
+  contracts: "contracts",
+  settlement: "contracts",
+  indexer: "indexer",
+  state_api: "shared",
+  ui_app: "client",
+  ui_hub: "admin",
+  editorial: "docs",
+  docs: "docs",
+  docs_guides: "docs",
+  walkthrough_videos: "docs",
+  community: "client",
 };
 // Human titles for mirrored lane issues. Linear titles are read by teammates
 // scanning a board, so a lane mirror is titled by the work it covers, never by
@@ -189,15 +190,15 @@ const LANE_TITLE_PHRASES = {
   release_ops: "Run release ops for",
 };
 const TRACK_TO_PACKAGE_LABEL = {
-  hub: "package:admin",
-  agent: "package:agent",
-  app: "package:client",
-  "app-browser": "package:client",
-  "app-pwa": "package:client",
-  contracts: "package:contracts",
-  docs: "package:docs",
-  indexer: "package:indexer",
-  shared: "package:shared",
+  hub: "admin",
+  agent: "agent",
+  app: "client",
+  "app-browser": "client",
+  "app-pwa": "client",
+  contracts: "contracts",
+  docs: "docs",
+  indexer: "indexer",
+  shared: "shared",
 };
 const LANE_PACKAGE_TRACK_PRIORITIES = {
   ui: ["hub", "app-browser", "app-pwa", "app"],
@@ -813,27 +814,17 @@ function isResearchOnly(status) {
 }
 
 function linearLabelsForStatus(status, activityLabel, laneName = null) {
-  // package:* is a code-surface tag; omit it on research-only plans (Research team) —
-  // they describe a research question, not work inside a code package.
+  // Package labels mark code surfaces; omit them on research-only plans (Research team),
+  // which describe a research question rather than work inside a code package.
   const packageLabels = isResearchOnly(status)
     ? []
     : packageLabelsForTracks(status.taxonomy?.tracks, laneName);
   return uniqueSorted([...LINEAR_BASE_LABELS, activityLabel, ...packageLabels]);
 }
 
-function linearLabelsForExecutionSubLane(status, laneName, lane) {
+function linearLabelsForExecutionSubLane(status, laneName) {
   const packageLabel = isResearchOnly(status) ? null : EXECUTION_SUB_LANE_PACKAGE_LABELS[laneName];
-  const agentLabel = lane.status === "ready" && (lane.owner === "codex" || lane.owner === "claude")
-    ? `ai:${lane.owner}`
-    : null;
-  return uniqueSorted([...LINEAR_BASE_LABELS, "activity:build", packageLabel, agentLabel]);
-}
-
-function linearLabelsForCanonicalLane(status, activityLabel, laneName, lane) {
-  const agentLabel = lane.status === "ready" && (lane.owner === "codex" || lane.owner === "claude")
-    ? `ai:${lane.owner}`
-    : null;
-  return uniqueSorted([...linearLabelsForStatus(status, activityLabel, laneName), agentLabel]);
+  return uniqueSorted([...LINEAR_BASE_LABELS, "build", packageLabel]);
 }
 
 function linearPriorityForStatus(status) {
@@ -1068,7 +1059,7 @@ function buildExecutionSubLaneLinearRecord(status, laneName, lane, project, team
     team,
     state: linearStateForLane(status, lane),
     priority,
-    labels: linearLabelsForExecutionSubLane(status, laneName, lane),
+    labels: linearLabelsForExecutionSubLane(status, laneName),
     project,
     description: buildLinearExecutionSubLaneDescription(status, lane),
     handoff: lane.handoff,
@@ -1106,13 +1097,29 @@ function linearLaneIsActionable(status, laneName) {
   return false;
 }
 
+// Linear workflow progression for open states through Done. Closed terminal
+// states (`Done`, `Canceled`, `Duplicate`) never appear in `advanceStateFrom`,
+// so applying a floor never moves an issue backward or reopens closed scope.
+const LINEAR_STATE_ORDER = ["Triage", "Backlog", "Todo", "In Progress", "In Review", "Done"];
+
+function linearAdvanceStateFrom(stateFloor) {
+  const floorIndex = LINEAR_STATE_ORDER.indexOf(stateFloor);
+  return floorIndex > 0 ? LINEAR_STATE_ORDER.slice(0, floorIndex) : [];
+}
+
+// Record fields sent only when creating a new mirror; updates preserve the
+// live Linear title and description so hand-written prose is never overwritten.
+const CREATE_ONLY_LINEAR_RECORD_FIELDS = new Set(["title", "description"]);
+
 // Record fields the hub may leave unrecorded (null).
 const OPTIONAL_LINEAR_RECORD_FIELDS = new Set(["parentId", "parentRef", "project", "milestone", "dueDate"]);
 
-// An update record leaves out an optional field the hub does not record, so
-// the applier keeps its current Linear value; a null would read as "clear it"
-// and could strip a parent, milestone, due date, or project set in Linear. A
-// create record keeps the null: the new issue starts without that field.
+// An update record preserves hand-written titles and descriptions, leaves out
+// any optional field the hub does not record, and expresses its state as a
+// forward-only floor (`stateFloor` + `advanceStateFrom`) so applying it never
+// overwrites prose, clears Linear-side fields, or moves Done/advanced issues
+// backward. A create record keeps `title`, `description`, `state`, and nulls:
+// the new issue starts with those initial values.
 // Reconciled mirrors retain their complete historical record independently of
 // local certification. A preserve record is read-only, not an issue update.
 function buildLinearSyncRecord(record, stateSyncMode = DEFAULT_LINEAR_STATE_SYNC_MODE) {
@@ -1128,10 +1135,22 @@ function buildLinearSyncRecord(record, stateSyncMode = DEFAULT_LINEAR_STATE_SYNC
     };
   }
 
-  return Object.fromEntries(
-    Object.entries(record).filter(([field, value]) =>
-      value !== null || !OPTIONAL_LINEAR_RECORD_FIELDS.has(field)),
-  );
+  const entries = [];
+  for (const [field, value] of Object.entries(record)) {
+    if (CREATE_ONLY_LINEAR_RECORD_FIELDS.has(field)) {
+      continue;
+    }
+    if (value === null && OPTIONAL_LINEAR_RECORD_FIELDS.has(field)) {
+      continue;
+    }
+    if (field === "state") {
+      entries.push(["stateFloor", value]);
+      entries.push(["advanceStateFrom", linearAdvanceStateFrom(value)]);
+      continue;
+    }
+    entries.push([field, value]);
+  }
+  return Object.fromEntries(entries);
 }
 
 function buildLinearSyncManifest(status) {
@@ -1195,11 +1214,10 @@ function buildLinearSyncManifest(status) {
           team,
           state: linearStateForLane(normalized, lane),
           priority,
-          labels: linearLabelsForCanonicalLane(
+          labels: linearLabelsForStatus(
             normalized,
-            laneName === "qa_pass_1" || laneName === "qa_pass_2" ? "activity:qa" : "activity:build",
+            laneName === "qa_pass_1" || laneName === "qa_pass_2" ? "qa" : "build",
             laneName,
-            lane,
           ),
           project,
           description: buildLinearLaneDescription(normalized, lane),
@@ -2851,7 +2869,12 @@ function printLinearSyncManifest(manifest, asJson) {
   console.log(`${manifest.feature.slug} | ${manifest.parent.action} parent | ${manifest.lanes.length} lane issue(s)`);
   console.log(`team=${manifest.routing.team} project=${manifest.routing.project || "unprojected"}`);
   for (const lane of manifest.lanes) {
-    console.log(`${lane.lane} | ${lane.action} | ${lane.issue || "new"} | ${lane.title || "existing mirror (read-only)"}`);
+    const detail =
+      lane.title ||
+      (lane.action === "preserve"
+        ? "existing mirror (read-only)"
+        : `stateFloor=${lane.stateFloor}`);
+    console.log(`${lane.lane} | ${lane.action} | ${lane.issue || "new"} | ${detail}`);
   }
 
   if (manifest.warnings.length > 0) {
