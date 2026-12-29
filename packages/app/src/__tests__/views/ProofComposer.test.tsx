@@ -8,7 +8,7 @@
  */
 
 import { proofComposerControllerFixture } from "@green-goods/shared/__tests__/test-utils/controller-fixtures";
-import type { ProofComposerController } from "@green-goods/shared/hooks/client-ui/commitment/proof-controller.types";
+import type { ProofComposerController } from "@green-goods/shared/hooks/app-ui/commitment/proof-controller.types";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes, useLocation, useNavigate } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -35,7 +35,7 @@ vi.mock("@green-goods/shared/config/default-chain", async (importOriginal) => {
 });
 
 vi.mock(
-  "@green-goods/shared/hooks/client-ui/commitment/useProofComposerController",
+  "@green-goods/shared/hooks/app-ui/commitment/useProofComposerController",
   async (importOriginal) => {
     return {
       ...(await importOriginal()),

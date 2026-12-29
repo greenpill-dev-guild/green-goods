@@ -1,6 +1,6 @@
 import type { Address } from "@green-goods/shared/types/domain";
 import { FactList, FactRow } from "@green-goods/shared/components/Cards/FactRow";
-import type { CommitmentSettlementController } from "@green-goods/shared/hooks/admin-ui/pool/controller.types";
+import type { CommitmentSettlementController } from "@green-goods/shared/hooks/hub-ui/pool/controller.types";
 import type { ReactNode } from "react";
 import { useIntl } from "react-intl";
 import { formatGdollar, readinessReasonMessage, shortAddress } from "../poolFundingPresentation";

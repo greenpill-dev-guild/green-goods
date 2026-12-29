@@ -31,7 +31,7 @@ vi.mock("@green-goods/shared/hooks/commitment-pooling/useCommitmentPooling", () 
     return { pools: mocks.pools };
   },
 }));
-vi.mock("@green-goods/shared/hooks/client-ui/pool/useGardenPoolController", () => ({
+vi.mock("@green-goods/shared/hooks/app-ui/pool/useGardenPoolController", () => ({
   usePoolAccess: (pool: unknown) => {
     mocks.accessRead(pool);
     return { canCreate: mocks.canCreate, stewardsPool: false };

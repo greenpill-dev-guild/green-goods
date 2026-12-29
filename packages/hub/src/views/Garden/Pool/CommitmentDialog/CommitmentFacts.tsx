@@ -1,6 +1,6 @@
 import { FactList, FactRow } from "@green-goods/shared/components/Cards/FactRow";
 import { AddressDisplay } from "@green-goods/shared/components/AddressDisplay";
-import type { CommitmentDialogController } from "@green-goods/shared/hooks/admin-ui/pool/controller.types";
+import type { CommitmentDialogController } from "@green-goods/shared/hooks/hub-ui/pool/controller.types";
 import type { CommitmentReadModel } from "@green-goods/shared/modules/commitment-pooling/types-core";
 import { useActionsByUID } from "@green-goods/shared/hooks/action/useAction";
 import { findActionByUID } from "@green-goods/shared/utils/action/parsers";

@@ -5,7 +5,7 @@ import type { ComponentType } from "react";
 import { IntlProvider } from "react-intl";
 import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 import { STORYBOOK_NOW_SECONDS } from "../../../../../shared/.storybook/fixtures";
-import { VOUCHER_START_IDLE } from "@green-goods/shared/hooks/admin-ui/pool/usePoolConsoleController";
+import { VOUCHER_START_IDLE } from "@green-goods/shared/hooks/hub-ui/pool/usePoolConsoleController";
 import { VoucherAcceptDialog, VoucherApproveDialog } from "./VoucherAskDialogs";
 import {
   STORY_GREEN_GOODS_SAFE,

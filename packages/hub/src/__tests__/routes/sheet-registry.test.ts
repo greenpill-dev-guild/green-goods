@@ -10,7 +10,7 @@ import {
   toActionEditContentId,
   toCertificationContentId,
   toWorkDetailContentId,
-} from "@green-goods/shared/hooks/admin-ui/navigation/sheetRegistry";
+} from "@green-goods/shared/hooks/hub-ui/navigation/sheetRegistry";
 
 describe("admin sheet registry", () => {
   it("registers global right sheet content", () => {

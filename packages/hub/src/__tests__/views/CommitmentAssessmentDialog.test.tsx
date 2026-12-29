@@ -1,6 +1,6 @@
 /** @vitest-environment happy-dom */
 
-import type { CommitmentDialogController } from "@green-goods/shared/hooks/admin-ui/pool/controller.types";
+import type { CommitmentDialogController } from "@green-goods/shared/hooks/hub-ui/pool/controller.types";
 import { commitmentDialogControllerFixture } from "@green-goods/shared/__tests__/test-utils/controller-fixtures";
 import { describe, expect, it, vi } from "vitest";
 import { CommitmentAssessmentDialog } from "@/views/Garden/Pool/CommitmentDialog/CommitmentAssessmentDialog";

@@ -1,7 +1,7 @@
 import { Alert } from "@green-goods/shared/components/Alert";
 import { FactList, FactRow } from "@green-goods/shared/components/Cards/FactRow";
-import type { TxActPhase } from "@green-goods/shared/hooks/admin-ui/pool/controller.types";
-import type { VoucherStartProgress } from "@green-goods/shared/hooks/admin-ui/pool/usePoolConsoleController";
+import type { TxActPhase } from "@green-goods/shared/hooks/hub-ui/pool/controller.types";
+import type { VoucherStartProgress } from "@green-goods/shared/hooks/hub-ui/pool/usePoolConsoleController";
 import {
   type IssuerSafeThreshold,
   type StandingApprovalTerms,

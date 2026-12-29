@@ -7,7 +7,7 @@ import {
   resolveReviewRouteSelection,
   resolveReviewRouteSheet,
   resolveReviewRouteState,
-} from "@green-goods/shared/hooks/admin-ui/review/review.workbenchModel";
+} from "@green-goods/shared/hooks/hub-ui/review/review.workbenchModel";
 import { describe, expect, it } from "vitest";
 
 describe("review.workbenchModel", () => {

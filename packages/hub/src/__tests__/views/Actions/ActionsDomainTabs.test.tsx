@@ -9,7 +9,7 @@ const mocks = vi.hoisted(() => ({ domain: undefined as number | undefined }));
 
 const ACTIONS = [{ domain: 0 }, { domain: 0 }, { domain: 1 }, { domain: 3 }, { domain: null }];
 
-vi.mock("@green-goods/shared/hooks/admin-ui/actions/useActionsController", () => ({
+vi.mock("@green-goods/shared/hooks/hub-ui/actions/useActionsController", () => ({
   useActionsController: () => ({
     actions: ACTIONS,
     canManageActions: false,

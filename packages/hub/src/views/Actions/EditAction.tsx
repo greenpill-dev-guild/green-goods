@@ -2,7 +2,7 @@ import { Alert } from "@green-goods/shared/components/Alert";
 import { Button } from "@green-goods/shared/components/Button";
 import { TxHoldFeedback } from "@green-goods/shared/components/feedback/TxInlineFeedback";
 import { EmptyState } from "@green-goods/shared/components/ListPrimitives";
-import { useActionEditorController } from "@green-goods/shared/hooks/admin-ui/actions/useActionEditorController";
+import { useActionEditorController } from "@green-goods/shared/hooks/hub-ui/actions/useActionEditorController";
 import { fromDateTimeLocalValue, toDateTimeLocalValue } from "@green-goods/shared/utils/time";
 import { RiLoader4Line, RiSearchLine } from "@remixicon/react";
 import { useIntl } from "react-intl";

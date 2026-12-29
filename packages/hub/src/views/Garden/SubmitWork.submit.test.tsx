@@ -207,10 +207,10 @@ vi.mock("@green-goods/shared/components/Toast/toast.service", () => ({
   },
 }));
 
-vi.mock("@green-goods/shared/hooks/admin-ui/garden/useSubmitWorkController", async () => {
+vi.mock("@green-goods/shared/hooks/hub-ui/garden/useSubmitWorkController", async () => {
   const submitWorkController = await vi.importActual<
-    typeof import("@green-goods/shared/hooks/admin-ui/garden/useSubmitWorkController")
-  >("@green-goods/shared/hooks/admin-ui/garden/useSubmitWorkController");
+    typeof import("@green-goods/shared/hooks/hub-ui/garden/useSubmitWorkController")
+  >("@green-goods/shared/hooks/hub-ui/garden/useSubmitWorkController");
   return {
     getMinRequiredWorkImages: submitWorkController.getMinRequiredWorkImages,
     useSubmitWorkController: submitWorkController.useSubmitWorkController,

@@ -3,7 +3,7 @@ import { ConfirmDialog } from "@green-goods/shared/components/Dialog/ConfirmDial
 import { NativeSelect } from "@green-goods/shared/components/Form/ControlPrimitives";
 import { DEFAULT_CHAIN_ID } from "@green-goods/shared/config/default-chain";
 import { useActions } from "@green-goods/shared/hooks/blockchain/useBaseLists";
-import { usePendingProof } from "@green-goods/shared/hooks/client-ui/commitment/usePendingProof";
+import { usePendingProof } from "@green-goods/shared/hooks/app-ui/commitment/usePendingProof";
 import { useCommitmentJobs } from "@green-goods/shared/hooks/commitment-pooling/useCommitmentJobs";
 import { useLinkedWorkUIDs } from "@green-goods/shared/hooks/commitment-pooling/useCommitmentPooling";
 import { useCommitmentQueueState } from "@green-goods/shared/hooks/commitment-pooling/useCommitmentQueueState";

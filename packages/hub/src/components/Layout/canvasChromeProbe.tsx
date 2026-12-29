@@ -4,7 +4,7 @@ import type {
   ToolbarSlot,
 } from "@green-goods/shared/components/Canvas/NavigationBar";
 import { NavigationBar } from "@/components/Shell";
-import { useCanvasChromeProbe } from "@green-goods/shared/hooks/admin-ui/useCanvasChromeProbe";
+import { useCanvasChromeProbe } from "@green-goods/shared/hooks/hub-ui/useCanvasChromeProbe";
 import { memo, useMemo } from "react";
 
 const StableNavigationBar = memo(NavigationBar);

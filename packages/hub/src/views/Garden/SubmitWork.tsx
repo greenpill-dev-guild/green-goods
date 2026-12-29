@@ -1,5 +1,5 @@
-import type { SubmitWorkAuthSnapshot } from "@green-goods/shared/hooks/admin-ui/garden/useSubmitWorkController";
-import { useDirtyClose } from "@green-goods/shared/hooks/admin-ui/useDirtyClose";
+import type { SubmitWorkAuthSnapshot } from "@green-goods/shared/hooks/hub-ui/garden/useSubmitWorkController";
+import { useDirtyClose } from "@green-goods/shared/hooks/hub-ui/useDirtyClose";
 import { useUser } from "@green-goods/shared/hooks/auth/useUser";
 import { useRouteItemClose } from "@green-goods/shared/hooks/navigation/useCanvasSearchParams";
 import { useAuthState } from "@green-goods/shared/providers/Auth";

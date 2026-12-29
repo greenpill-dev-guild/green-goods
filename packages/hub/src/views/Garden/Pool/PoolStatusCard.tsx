@@ -9,7 +9,7 @@ import { Alert } from "@green-goods/shared/components/Alert";
 import { Button } from "@green-goods/shared/components/Button";
 import { FactList, FactRow } from "@green-goods/shared/components/Cards/FactRow";
 import { StatusBadge } from "@green-goods/shared/components/StatusBadge";
-import type { PoolConsoleController } from "@green-goods/shared/hooks/admin-ui/pool/controller.types";
+import type { PoolConsoleController } from "@green-goods/shared/hooks/hub-ui/pool/controller.types";
 import { useGoodDollarPrice } from "@green-goods/shared/hooks/blockchain/useGoodDollarPrice";
 import { goodDollarWeiToUsdCents } from "@green-goods/shared/modules/wallet/good-dollar-price";
 import type { Address } from "@green-goods/shared/types/domain";

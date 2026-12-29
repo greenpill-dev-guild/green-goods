@@ -3,7 +3,7 @@
 import type {
   PoolFundingControllerView,
   ProtocolFundingOperationsController,
-} from "@green-goods/shared/hooks/admin-ui/pool/controller.types";
+} from "@green-goods/shared/hooks/hub-ui/pool/controller.types";
 import type { HexString } from "@green-goods/shared/modules/commitment-pooling/types-core";
 import type { Address } from "@green-goods/shared/types/domain";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -51,7 +51,7 @@ vi.mock("@green-goods/shared/hooks/commitment-pooling/useCommitmentPooling", () 
   useCommitmentPools: () => ({ pools: mocks.pools }),
 }));
 
-vi.mock("@green-goods/shared/hooks/admin-ui/pool/useProtocolFundingOperationsController", () => ({
+vi.mock("@green-goods/shared/hooks/hub-ui/pool/useProtocolFundingOperationsController", () => ({
   useProtocolFundingOperationsController: () => mocks.operations,
 }));
 

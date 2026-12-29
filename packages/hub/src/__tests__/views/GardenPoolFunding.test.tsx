@@ -1,6 +1,6 @@
 /** @vitest-environment happy-dom */
 
-import type { PoolFundingControllerView } from "@green-goods/shared/hooks/admin-ui/pool/controller.types";
+import type { PoolFundingControllerView } from "@green-goods/shared/hooks/hub-ui/pool/controller.types";
 import type {
   PoolFundingSnapshot,
   PoolFundingState,

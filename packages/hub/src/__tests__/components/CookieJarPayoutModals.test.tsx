@@ -62,7 +62,7 @@ vi.mock("@green-goods/shared/hooks/cookie-jar/useCookieJarDeposit", async () => 
 });
 
 // The dialog's route hold needs a data router; CommunitySheetDescriptor.test proves it.
-vi.mock("@green-goods/shared/hooks/admin-ui/useDirtyClose", () => ({
+vi.mock("@green-goods/shared/hooks/hub-ui/useDirtyClose", () => ({
   useDirtyClose: () => ({
     onOpenChange: () => undefined,
     confirmOpen: false,

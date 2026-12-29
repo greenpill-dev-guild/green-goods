@@ -14,7 +14,7 @@ import { WorkProvider } from "@green-goods/shared/providers/Work";
 import {
   useDashboardNavigation,
   useDashboardRestoration,
-} from "@green-goods/shared/hooks/client-ui/useDashboardNavigation";
+} from "@green-goods/shared/hooks/app-ui/useDashboardNavigation";
 import { cn } from "@green-goods/shared/utils/styles/cn";
 import { lazy, Suspense, useEffect, useLayoutEffect } from "react";
 import { Outlet, useLocation } from "react-router-dom";

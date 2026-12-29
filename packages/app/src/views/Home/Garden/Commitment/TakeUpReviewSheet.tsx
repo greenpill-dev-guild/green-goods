@@ -1,5 +1,5 @@
 import { DialogShell } from "@green-goods/shared/components/Dialog/DialogShell";
-import type { useGardenCommitmentController } from "@green-goods/shared/hooks/client-ui/commitment/useGardenCommitmentController";
+import type { useGardenCommitmentController } from "@green-goods/shared/hooks/app-ui/commitment/useGardenCommitmentController";
 import type { Address } from "@green-goods/shared/types/domain";
 import { useIntl } from "react-intl";
 import { CommitmentIdentity, type CommitmentIdentityProps } from "./CommitmentIdentity";

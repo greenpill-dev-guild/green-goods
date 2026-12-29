@@ -1,7 +1,7 @@
 import type { SheetActionsProps } from "@green-goods/shared/components/Dialog/SheetActions";
 import { Button } from "@green-goods/shared/components/Button";
-import type { useGardenWorkspaceController } from "@green-goods/shared/hooks/admin-ui/garden/useGardenWorkspaceController";
-import { useDirtyClose } from "@green-goods/shared/hooks/admin-ui/useDirtyClose";
+import type { useGardenWorkspaceController } from "@green-goods/shared/hooks/hub-ui/garden/useGardenWorkspaceController";
+import { useDirtyClose } from "@green-goods/shared/hooks/hub-ui/useDirtyClose";
 import type { Address } from "@green-goods/shared/types/domain";
 import { cn } from "@green-goods/shared/utils/styles/cn";
 import { RiArrowGoBackLine, RiCloseLine, RiImageLine } from "@remixicon/react";

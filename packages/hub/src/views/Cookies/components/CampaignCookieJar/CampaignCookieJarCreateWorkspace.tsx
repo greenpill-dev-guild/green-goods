@@ -16,7 +16,7 @@ import {
   getDefaultCampaignCookieJarPayoutAsset,
   normalizeCampaignAddress,
 } from "@green-goods/shared/utils/cookie-jar-campaign";
-import { useDirtyClose } from "@green-goods/shared/hooks/admin-ui/useDirtyClose";
+import { useDirtyClose } from "@green-goods/shared/hooks/hub-ui/useDirtyClose";
 import { useStepFocus } from "@green-goods/shared/hooks/utils/useStepFocus";
 import { useTxErrorMessages } from "@green-goods/shared/hooks/utils/useTxErrorMessages";
 import type { Address } from "@green-goods/shared/types/domain";

@@ -1,6 +1,6 @@
 import { Alert } from "@green-goods/shared/components/Alert";
 import type { SheetActionsProps } from "@green-goods/shared/components/Dialog/SheetActions";
-import type { GroupTakeUpState } from "@green-goods/shared/hooks/client-ui/pool/usePromiseGroupController";
+import type { GroupTakeUpState } from "@green-goods/shared/hooks/app-ui/pool/usePromiseGroupController";
 import { RiCoinsLine } from "@remixicon/react";
 import { useIntl } from "react-intl";
 

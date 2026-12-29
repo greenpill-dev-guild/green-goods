@@ -1,4 +1,4 @@
-import type { PendingProof } from "@green-goods/shared/hooks/client-ui/commitment/usePendingProof";
+import type { PendingProof } from "@green-goods/shared/hooks/app-ui/commitment/usePendingProof";
 import messages from "@green-goods/shared/i18n/en.json";
 import type { Work } from "@green-goods/shared/types/domain";
 import { createIntl } from "react-intl";

@@ -8,8 +8,8 @@ import { SETTLEMENT_ENABLED } from "@green-goods/shared/config/app";
 import type {
   CommitmentDialogController,
   CommitmentSettlementController,
-} from "@green-goods/shared/hooks/admin-ui/pool/controller.types";
-import { useCommitmentSettlementController } from "@green-goods/shared/hooks/admin-ui/pool/useCommitmentSettlementController";
+} from "@green-goods/shared/hooks/hub-ui/pool/controller.types";
+import { useCommitmentSettlementController } from "@green-goods/shared/hooks/hub-ui/pool/useCommitmentSettlementController";
 import type { SettlementNextAction } from "@green-goods/shared/modules/commitment-pooling/settlement-workflow";
 import type { CommitmentReadModel } from "@green-goods/shared/modules/commitment-pooling/types-core";
 import { SEND_STAGE_WORDS } from "@green-goods/shared/modules/transactions/send-stage";

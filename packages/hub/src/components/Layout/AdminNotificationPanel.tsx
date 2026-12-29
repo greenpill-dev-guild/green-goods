@@ -8,7 +8,7 @@ import {
 import {
   type AdminWorkspaceSectionTab,
   resolveAdminWorkspaceSectionRoute,
-} from "@green-goods/shared/hooks/admin-ui/navigation/workspaceNavigation";
+} from "@green-goods/shared/hooks/hub-ui/navigation/workspaceNavigation";
 import { useLocalizedEventTime } from "@green-goods/shared/hooks/app/useLocalizedRelativeTime";
 import { useAdminGardenWorkspaceSelection } from "@green-goods/shared/hooks/garden/useAdminGardenWorkspaceSelection";
 import { useGardenDerivedState } from "@green-goods/shared/hooks/garden/useGardenDerivedState";

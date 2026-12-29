@@ -1,7 +1,7 @@
 import { WalletCancellationRecovery } from "@/components/WalletCancellationRecovery";
 import { ErrorBoundary } from "@green-goods/shared/components/ErrorBoundary/ErrorBoundary";
-import { useCreateActionController } from "@green-goods/shared/hooks/admin-ui/actions/useCreateActionController";
-import { useDirtyClose } from "@green-goods/shared/hooks/admin-ui/useDirtyClose";
+import { useCreateActionController } from "@green-goods/shared/hooks/hub-ui/actions/useCreateActionController";
+import { useDirtyClose } from "@green-goods/shared/hooks/hub-ui/useDirtyClose";
 import { useStepFocus } from "@green-goods/shared/hooks/utils/useStepFocus";
 import type { ReactNode } from "react";
 import { useIntl } from "react-intl";

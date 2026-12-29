@@ -1,6 +1,6 @@
 import type { ItemRowTone } from "@green-goods/shared/components/Cards/ItemRow/ItemRow";
-import type { VoucherConsoleView } from "@green-goods/shared/hooks/admin-ui/pool/controller.types";
-import { claimRowKey } from "@green-goods/shared/hooks/admin-ui/pool/useWaitingForApproval";
+import type { VoucherConsoleView } from "@green-goods/shared/hooks/hub-ui/pool/controller.types";
+import { claimRowKey } from "@green-goods/shared/hooks/hub-ui/pool/useWaitingForApproval";
 import type { VoucherBooking } from "@green-goods/shared/modules/commitment-pooling/pool-console";
 import type { PoolClaimRequestRow } from "@green-goods/shared/modules/commitment-pooling/types-core";
 import type { IntlShape } from "react-intl";

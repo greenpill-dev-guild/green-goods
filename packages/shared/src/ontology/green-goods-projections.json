@@ -1355,7 +1355,7 @@
       "guide": "/community/steward-guide/end-a-season",
       "source_of_truth": [
         "packages/contracts/src/lib/CommitmentPooling/CyclesLib.sol",
-        "packages/shared/src/hooks/admin-ui/hypercerts/types.ts",
+        "packages/shared/src/hooks/hub-ui/hypercerts/types.ts",
         "packages/shared/src/hooks/hypercerts/useMintHypercert.ts"
       ]
     },

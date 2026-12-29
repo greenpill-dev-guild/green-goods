@@ -11,7 +11,7 @@ import type {
   PoolFundingControllerView,
   ProtocolFundingOperationsController,
   SettlementOperationsController,
-} from "@green-goods/shared/hooks/admin-ui/pool/controller.types";
+} from "@green-goods/shared/hooks/hub-ui/pool/controller.types";
 import type { OntologyChainCapability } from "@green-goods/shared/ontology/types";
 import type { CommitmentSettlementChainState } from "@green-goods/shared/modules/commitment-pooling/data-settlement-chain";
 import {

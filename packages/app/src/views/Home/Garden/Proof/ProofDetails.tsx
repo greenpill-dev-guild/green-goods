@@ -3,7 +3,7 @@ import { AddressDisplay } from "@green-goods/shared/components/AddressDisplay";
 import { Button } from "@green-goods/shared/components/Button";
 import { Textarea, TextInput } from "@green-goods/shared/components/Form/ControlPrimitives";
 import { IconButton } from "@green-goods/shared/components/IconButton";
-import type { ProofRosterMember } from "@green-goods/shared/hooks/client-ui/commitment/proof-controller.types";
+import type { ProofRosterMember } from "@green-goods/shared/hooks/app-ui/commitment/proof-controller.types";
 import { cn } from "@green-goods/shared/utils/styles/cn";
 import { formatAddress } from "@green-goods/shared/utils/app/text";
 import { MAX_EVIDENCE_LINKS } from "@green-goods/shared/commitment-pooling";

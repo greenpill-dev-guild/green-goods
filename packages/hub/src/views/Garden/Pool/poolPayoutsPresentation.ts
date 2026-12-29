@@ -1,4 +1,4 @@
-import type { PoolConsoleController } from "@green-goods/shared/hooks/admin-ui/pool/controller.types";
+import type { PoolConsoleController } from "@green-goods/shared/hooks/hub-ui/pool/controller.types";
 import { parseAndFormatError } from "@green-goods/shared/utils/errors/contract-errors";
 import type { IntlShape } from "react-intl";
 import { blockerMessage } from "./CommitmentDialog/commitmentSettlementPresentation";

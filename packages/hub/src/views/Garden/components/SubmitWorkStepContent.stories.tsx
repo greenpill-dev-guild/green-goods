@@ -1,4 +1,4 @@
-import type { SubmitWorkController } from "@green-goods/shared/hooks/admin-ui/garden/useSubmitWorkController";
+import type { SubmitWorkController } from "@green-goods/shared/hooks/hub-ui/garden/useSubmitWorkController";
 import { type Action, Capital, Domain } from "@green-goods/shared/types/domain";
 import type { Meta, StoryObj } from "@storybook/react";
 import { useState } from "react";

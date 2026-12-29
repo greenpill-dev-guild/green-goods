@@ -7,7 +7,7 @@ import { createMemoryRouter, RouterProvider, matchRoutes } from "react-router-do
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { FabProvider, useFabConfigValue } from "@green-goods/shared/components/Canvas/FabContext";
 import { useViewActions } from "@green-goods/shared/components/Canvas/useViewActions";
-import { buildReviewViewActions } from "@green-goods/shared/hooks/admin-ui/review/review.utils";
+import { buildReviewViewActions } from "@green-goods/shared/hooks/hub-ui/review/review.utils";
 import { getAdminWorkspaceForPath } from "@green-goods/shared/utils/navigation/admin-routes";
 import { getNetworkConfig } from "@green-goods/shared/config/blockchain";
 import { getCurrentChain } from "@green-goods/shared/hooks/blockchain/useChainConfig";

@@ -1,7 +1,7 @@
 import { Alert } from "@green-goods/shared/components/Alert";
 import { Button } from "@green-goods/shared/components/Button";
 import { FactList, FactRow } from "@green-goods/shared/components/Cards/FactRow";
-import type { SeedTrayRow } from "@green-goods/shared/hooks/admin-ui/pool/useSeedTray";
+import type { SeedTrayRow } from "@green-goods/shared/hooks/hub-ui/pool/useSeedTray";
 import type { CommitmentComposerValues } from "@green-goods/shared/hooks/commitment-pooling/useCommitmentComposerForm";
 import { formatCommitmentUnits } from "@green-goods/shared/i18n/commitmentUnits";
 import type { GoodDollarPriceState } from "@green-goods/shared/modules/wallet/good-dollar-price";

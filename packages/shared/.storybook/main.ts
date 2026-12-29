@@ -59,7 +59,7 @@ function packageScopedAliasPlugin(
 const config: StorybookConfig = {
   stories: [
     // Storybook-owned Design System review pages. They live beside the config
-    // (not in a package `src`) because they compose admin, client, and shared
+    // (not in a package `src`) because they compose hub, app, and shared
     // primitives side by side, which no single package may import.
     "./design-system/**/*.stories.@(ts|tsx)",
     "../src/**/*.stories.@(ts|tsx)",

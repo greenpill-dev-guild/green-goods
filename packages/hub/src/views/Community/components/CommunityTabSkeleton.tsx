@@ -1,4 +1,4 @@
-import type { CommunityWorkspace } from "@green-goods/shared/hooks/admin-ui/community/useCommunityWorkspaceController";
+import type { CommunityWorkspace } from "@green-goods/shared/hooks/hub-ui/community/useCommunityWorkspaceController";
 import { useIntl } from "react-intl";
 import { AdminCard } from "@/components/AdminCard";
 import {

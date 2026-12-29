@@ -1,13 +1,13 @@
 import { arbitrum } from "viem/chains";
 import { gardenRewardPayment, matchedUsdcLegs } from "@green-goods/shared/commitment-pooling";
-import { usePoolConsoleController } from "@green-goods/shared/hooks/admin-ui/pool/usePoolConsoleController";
+import { usePoolConsoleController } from "@green-goods/shared/hooks/hub-ui/pool/usePoolConsoleController";
 import {
   type SeedCopyBuilder,
   selectSeedSetCapacity,
   useSeedTray,
   useSeedTrayRoom,
-} from "@green-goods/shared/hooks/admin-ui/pool/useSeedTray";
-import { useDirtyClose } from "@green-goods/shared/hooks/admin-ui/useDirtyClose";
+} from "@green-goods/shared/hooks/hub-ui/pool/useSeedTray";
+import { useDirtyClose } from "@green-goods/shared/hooks/hub-ui/useDirtyClose";
 import { useActions, useGardens } from "@green-goods/shared/hooks/blockchain/useBaseLists";
 import { useGoodDollarPrice } from "@green-goods/shared/hooks/blockchain/useGoodDollarPrice";
 import {

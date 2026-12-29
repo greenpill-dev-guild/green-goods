@@ -1,5 +1,5 @@
 import { queryKeys } from "@green-goods/shared/config/query-keys/registry";
-import type { CommitmentDialogController } from "@green-goods/shared/hooks/admin-ui/pool/controller.types";
+import type { CommitmentDialogController } from "@green-goods/shared/hooks/hub-ui/pool/controller.types";
 import { type Action, Domain } from "@green-goods/shared/types/domain";
 import { withSeededQueryClient } from "../../../../../../shared/.storybook/decorators";
 import type { Meta, StoryObj } from "@storybook/react";

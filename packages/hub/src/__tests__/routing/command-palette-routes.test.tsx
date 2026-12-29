@@ -11,7 +11,7 @@ import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { act, renderWithProviders, screen, fireEvent, waitFor } from "../test-utils";
 import userEvent from "@testing-library/user-event";
-import { OPEN_ACCOUNT_SHEET_EVENT } from "@green-goods/shared/hooks/admin-ui/layout/accountSheet.events";
+import { OPEN_ACCOUNT_SHEET_EVENT } from "@green-goods/shared/hooks/hub-ui/layout/accountSheet.events";
 
 const mockNavigate = vi.fn();
 const mockSetSelectedGarden = vi.fn();

@@ -3,7 +3,7 @@ import {
   useCommitmentMetadata,
 } from "@green-goods/shared/commitment-pooling";
 import { GardenTab } from "@green-goods/shared/hooks/garden/useGardenTabs";
-import { useGardenPoolController } from "@green-goods/shared/hooks/client-ui/pool/useGardenPoolController";
+import { useGardenPoolController } from "@green-goods/shared/hooks/app-ui/pool/useGardenPoolController";
 import { useElementHeight } from "@green-goods/shared/hooks/utils/useElementHeight";
 import { RiCalendarEventFill, RiMapPin2Fill } from "@remixicon/react";
 import type { Meta, StoryObj } from "@storybook/react";

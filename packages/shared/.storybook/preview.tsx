@@ -35,12 +35,12 @@ sb.mock(import("../src/hooks/app/useOnlineStatus.ts"), { spy: true });
 // The voucher journeys drive the real pool console from seeded reads; these leaves carry its
 // acts. (usePoolConsoleController.ts itself re-exports a type inline, which the module mock turns
 // into a runtime export that does not exist, so it is never mocked.)
-sb.mock(import("../src/hooks/admin-ui/pool/useVoucherConsole.ts"), { spy: true });
-sb.mock(import("../src/hooks/admin-ui/pool/useVoucherStart.ts"), { spy: true });
+sb.mock(import("../src/hooks/hub-ui/pool/useVoucherConsole.ts"), { spy: true });
+sb.mock(import("../src/hooks/hub-ui/pool/useVoucherStart.ts"), { spy: true });
 sb.mock(import("../src/hooks/commitment-pooling/useCommitmentMutations.ts"), { spy: true });
 sb.mock(import("../src/hooks/commitment-pooling/useExpiryClock.ts"), { spy: true });
-sb.mock(import("../src/hooks/admin-ui/pool/useProtocolFundingOperationsController.ts"), { spy: true });
-sb.mock(import("../src/hooks/admin-ui/pool/useSettlementOperationsController.ts"), { spy: true });
+sb.mock(import("../src/hooks/hub-ui/pool/useProtocolFundingOperationsController.ts"), { spy: true });
+sb.mock(import("../src/hooks/hub-ui/pool/useSettlementOperationsController.ts"), { spy: true });
 sb.mock(import("../src/hooks/auth/usePrimaryAddress.ts"), { spy: true });
 sb.mock(import("../src/hooks/auth/useUser.ts"), { spy: true });
 sb.mock(import("../src/hooks/blockchain/useEthUsdPrice.ts"), { spy: true });
@@ -54,22 +54,22 @@ sb.mock(import("../src/hooks/blockchain/useChainConfig.ts"), { spy: true });
 sb.mock(import("../src/hooks/blockchain/useEnsName.ts"), { spy: true });
 sb.mock(import("../src/hooks/blockchain/useSendToken.ts"), { spy: true });
 sb.mock(import("../src/hooks/blockchain/useSendableTokens.ts"), { spy: true });
-sb.mock(import("../src/hooks/client-ui/commitment/useGardenCommitmentController.ts"), {
+sb.mock(import("../src/hooks/app-ui/commitment/useGardenCommitmentController.ts"), {
   spy: true,
 });
-sb.mock(import("../src/hooks/client-ui/commitment/usePendingProof.ts"), { spy: true });
-sb.mock(import("../src/hooks/client-ui/commitment/useProofComposerController.ts"), {
+sb.mock(import("../src/hooks/app-ui/commitment/usePendingProof.ts"), { spy: true });
+sb.mock(import("../src/hooks/app-ui/commitment/useProofComposerController.ts"), {
   spy: true,
 });
-sb.mock(import("../src/hooks/client-ui/pool/useGardenPoolController.ts"), { spy: true });
-sb.mock(import("../src/hooks/client-ui/work/useWorkSubmissionFlowController.ts"), {
+sb.mock(import("../src/hooks/app-ui/pool/useGardenPoolController.ts"), { spy: true });
+sb.mock(import("../src/hooks/app-ui/work/useWorkSubmissionFlowController.ts"), {
   spy: true,
 });
-sb.mock(import("../src/hooks/client-ui/work/useWorkDetailController.ts"), { spy: true });
+sb.mock(import("../src/hooks/app-ui/work/useWorkDetailController.ts"), { spy: true });
 sb.mock(import("../src/hooks/work/useQueuedWorkActions.ts"), { spy: true });
 sb.mock(import("../src/hooks/work/useReviewBatch.ts"), { spy: true });
 sb.mock(import("../src/hooks/work/useWorkUploads.ts"), { spy: true });
-sb.mock(import("../src/hooks/client-ui/wallet/useSendFlowController.ts"), { spy: true });
+sb.mock(import("../src/hooks/app-ui/wallet/useSendFlowController.ts"), { spy: true });
 sb.mock(import("../src/hooks/commitment-pooling/useCommitmentCycleNames.ts"), { spy: true });
 sb.mock(import("../src/hooks/commitment-pooling/useCommitmentJobs.ts"), { spy: true });
 sb.mock(import("../src/hooks/commitment-pooling/useCommitmentMetadata.ts"), { spy: true });

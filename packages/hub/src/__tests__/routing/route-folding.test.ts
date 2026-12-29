@@ -1,7 +1,7 @@
 // Source checks here protect architecture; route resolution is exercised in runtime-navigation.test.tsx.
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { resolveAdminIndexRedirect } from "@green-goods/shared/hooks/admin-ui/navigation/workspaceNavigation";
+import { resolveAdminIndexRedirect } from "@green-goods/shared/hooks/hub-ui/navigation/workspaceNavigation";
 import { describe, expect, it } from "vitest";
 
 const srcDir = resolve(__dirname, "../../");
@@ -12,16 +12,16 @@ const reviewSheetDescriptorPath = resolve(
 );
 const sheetRegistryPath = resolve(
   srcDir,
-  "../../shared/src/hooks/admin-ui/navigation/sheetRegistry.ts"
+  "../../shared/src/hooks/hub-ui/navigation/sheetRegistry.ts"
 );
 const canvasLayoutPath = resolve(srcDir, "components/Layout/CanvasLayout.tsx");
 const canvasControllerPath = resolve(
   srcDir,
-  "../../shared/src/hooks/admin-ui/layout/useCanvasShellController.ts"
+  "../../shared/src/hooks/hub-ui/layout/useCanvasShellController.ts"
 );
 const rightSheetDescriptorPath = resolve(
   srcDir,
-  "../../shared/src/hooks/admin-ui/layout/useAdminRightSheetDescriptor.tsx"
+  "../../shared/src/hooks/hub-ui/layout/useAdminRightSheetDescriptor.tsx"
 );
 const sharedAdminRoutesPath = resolve(srcDir, "../../shared/src/utils/navigation/admin-routes.ts");
 const readSource = (path: string) => readFileSync(path, "utf-8");

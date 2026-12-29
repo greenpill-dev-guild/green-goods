@@ -1,6 +1,6 @@
 import { Button } from "@green-goods/shared/components/Button";
 import { ConfirmDialog } from "@green-goods/shared/components/Dialog/ConfirmDialog";
-import type { useWorkDetailController } from "@green-goods/shared/hooks/client-ui/work/useWorkDetailController";
+import type { useWorkDetailController } from "@green-goods/shared/hooks/app-ui/work/useWorkDetailController";
 import type { ItemPreparation } from "@green-goods/shared/hooks/work/useWorkUploads";
 import { SEND_STAGE_WORDS } from "@green-goods/shared/modules/transactions/send-stage";
 import type { Work } from "@green-goods/shared/types/domain";

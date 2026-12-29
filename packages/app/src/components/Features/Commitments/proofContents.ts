@@ -1,4 +1,4 @@
-import type { ProofContents } from "@green-goods/shared/hooks/client-ui/commitment/controller.types";
+import type { ProofContents } from "@green-goods/shared/hooks/app-ui/commitment/controller.types";
 import type { IntlShape } from "react-intl";
 
 /**

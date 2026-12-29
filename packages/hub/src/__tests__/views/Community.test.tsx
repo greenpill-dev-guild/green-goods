@@ -1,4 +1,4 @@
-import type { CommunityWorkspace } from "@green-goods/shared/hooks/admin-ui/community/useCommunityWorkspaceController";
+import type { CommunityWorkspace } from "@green-goods/shared/hooks/hub-ui/community/useCommunityWorkspaceController";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { MemoryRouter } from "react-router-dom";
 import { fireEvent, renderWithProviders, screen, within } from "../test-utils";
@@ -12,7 +12,7 @@ const mocks = vi.hoisted(() => ({
   identity: vi.fn(),
 }));
 
-vi.mock("@green-goods/shared/hooks/admin-ui/community/useCommunityWorkspaceController", () => ({
+vi.mock("@green-goods/shared/hooks/hub-ui/community/useCommunityWorkspaceController", () => ({
   useCommunityWorkspaceController: () => mocks.workspace,
 }));
 vi.mock("@green-goods/shared/hooks/commitment-pooling/useProtocolPool", () => ({

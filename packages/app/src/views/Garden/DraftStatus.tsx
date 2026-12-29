@@ -1,7 +1,7 @@
 import { Button } from "@green-goods/shared/components/Button";
 import { WORK_DOCUMENT_ACCEPT } from "@green-goods/shared/modules/work/media-processing";
 import { useIntl } from "react-intl";
-import type { useWorkSubmissionFlowController } from "@green-goods/shared/hooks/client-ui/work/useWorkSubmissionFlowController";
+import type { useWorkSubmissionFlowController } from "@green-goods/shared/hooks/app-ui/work/useWorkSubmissionFlowController";
 
 /**
  * The draft's own news. Loading and saving pass in a moment, so they are said

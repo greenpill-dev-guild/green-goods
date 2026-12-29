@@ -5,7 +5,7 @@ import {
 } from "@green-goods/shared/commitment-pooling";
 import { DEFAULT_CHAIN_ID } from "@green-goods/shared/config/default-chain";
 import { formatCommitmentUnits } from "@green-goods/shared/i18n/commitmentUnits";
-import { useResolvedWorkDetail } from "@green-goods/shared/hooks/admin-ui/garden/useResolvedWorkDetail";
+import { useResolvedWorkDetail } from "@green-goods/shared/hooks/hub-ui/garden/useResolvedWorkDetail";
 import { trackWorkApprovalPresentationFailed } from "@green-goods/shared/modules/app/analytics-events";
 import { logger } from "@green-goods/shared/modules/app/logger";
 import type { Work, WorkDisplayStatus } from "@green-goods/shared/types/domain";

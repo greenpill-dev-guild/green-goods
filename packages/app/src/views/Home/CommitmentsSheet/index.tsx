@@ -1,7 +1,7 @@
 import { restoreDashboardScroll } from "@/components/Navigation/restoreDashboardScroll";
 import { DEFAULT_CHAIN_ID } from "@green-goods/shared/config/default-chain";
 import { useGardens } from "@green-goods/shared/hooks/blockchain/useBaseLists";
-import { usePoolCycleRail } from "@green-goods/shared/hooks/client-ui/pool/useGardenPoolController";
+import { usePoolCycleRail } from "@green-goods/shared/hooks/app-ui/pool/useGardenPoolController";
 import { useCommitmentJobs } from "@green-goods/shared/hooks/commitment-pooling/useCommitmentJobs";
 import { usePrimaryAddress } from "@green-goods/shared/hooks/auth/usePrimaryAddress";
 import { useActiveGarden } from "@green-goods/shared/hooks/garden/useActiveGarden";
@@ -15,11 +15,11 @@ import {
   useServiceAccessReads,
   useWaitingTakeUps,
 } from "@green-goods/shared/commitment-pooling";
-import { usePastDuePromises } from "@green-goods/shared/hooks/client-ui/pool/usePromiseGroups";
+import { usePastDuePromises } from "@green-goods/shared/hooks/app-ui/pool/usePromiseGroups";
 import { RiArchiveLine, RiPulseLine, RiShieldCheckLine } from "@remixicon/react";
 import React, { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useIntl } from "react-intl";
-import { useDashboardNavigation } from "@green-goods/shared/hooks/client-ui/useDashboardNavigation";
+import { useDashboardNavigation } from "@green-goods/shared/hooks/app-ui/useDashboardNavigation";
 import {
   useUIStore,
   type CommitmentsDashboardReturnState,

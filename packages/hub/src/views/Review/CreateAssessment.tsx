@@ -1,8 +1,8 @@
 import { WalletCancellationRecovery } from "@/components/WalletCancellationRecovery";
 import { EmptyState } from "@green-goods/shared/components/ListPrimitives";
 import { ErrorBoundary } from "@green-goods/shared/components/ErrorBoundary/ErrorBoundary";
-import { useCreateAssessmentController } from "@green-goods/shared/hooks/admin-ui/review/useCreateAssessmentController";
-import { useDirtyClose } from "@green-goods/shared/hooks/admin-ui/useDirtyClose";
+import { useCreateAssessmentController } from "@green-goods/shared/hooks/hub-ui/review/useCreateAssessmentController";
+import { useDirtyClose } from "@green-goods/shared/hooks/hub-ui/useDirtyClose";
 import { useStepFocus } from "@green-goods/shared/hooks/utils/useStepFocus";
 import { RiLockLine, RiSearchLine } from "@remixicon/react";
 import type { ReactNode } from "react";

@@ -1,12 +1,12 @@
 import { AddressDisplay } from "@green-goods/shared/components/AddressDisplay";
 import { Button } from "@green-goods/shared/components/Button";
 import { StatusBadge } from "@green-goods/shared/components/StatusBadge";
-import type { CommitmentDialogController } from "@green-goods/shared/hooks/admin-ui/pool/controller.types";
+import type { CommitmentDialogController } from "@green-goods/shared/hooks/hub-ui/pool/controller.types";
 import {
   askState,
   isStillWaiting,
   type WaitingRowState,
-} from "@green-goods/shared/hooks/admin-ui/pool/useWaitingForApproval";
+} from "@green-goods/shared/hooks/hub-ui/pool/useWaitingForApproval";
 import type {
   CommitmentClaimRequestRecord,
   CommitmentContributorRecord,

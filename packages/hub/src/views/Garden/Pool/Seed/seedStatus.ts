@@ -8,7 +8,7 @@ import type { FormatMessage } from "@/components/formatMessage";
 import type {
   CreationSendMode,
   SeedCopyProgress,
-} from "@green-goods/shared/hooks/admin-ui/pool/useSeedTray";
+} from "@green-goods/shared/hooks/hub-ui/pool/useSeedTray";
 import type { FlowStatusTone } from "@/components/Layout/FlowStatusRow";
 import { creationPass } from "./creationPass";
 

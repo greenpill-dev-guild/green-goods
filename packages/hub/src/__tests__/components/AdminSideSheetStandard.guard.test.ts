@@ -106,7 +106,7 @@ describe("AdminSideSheet scope standard", () => {
         "shared",
         "src",
         "hooks",
-        "admin-ui",
+        "hub-ui",
         "navigation",
         "sheetRegistry.ts"
       ),

@@ -5,8 +5,8 @@
  */
 
 import type { FormatMessage } from "@/components/formatMessage";
-import type { RewardEditProgress } from "@green-goods/shared/hooks/admin-ui/pool/useEditReward";
-import type { CreationSendMode } from "@green-goods/shared/hooks/admin-ui/pool/useSeedTray";
+import type { RewardEditProgress } from "@green-goods/shared/hooks/hub-ui/pool/useEditReward";
+import type { CreationSendMode } from "@green-goods/shared/hooks/hub-ui/pool/useSeedTray";
 import type { FlowStatusTone } from "@/components/Layout/FlowStatusRow";
 
 export type EditRewardPhase =

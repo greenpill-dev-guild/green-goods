@@ -1,5 +1,5 @@
 import { Button } from "@green-goods/shared/components/Button";
-import type { ReviewOlderRecords } from "@green-goods/shared/hooks/admin-ui/review/review.workbenchModel";
+import type { ReviewOlderRecords } from "@green-goods/shared/hooks/hub-ui/review/review.workbenchModel";
 
 interface ReviewShowOlderButtonProps {
   older: ReviewOlderRecords;

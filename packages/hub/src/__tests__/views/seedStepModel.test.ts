@@ -1,5 +1,5 @@
 import { cycleFixture } from "@green-goods/shared/__tests__/test-utils/commitment-pooling-fixtures";
-import type { SeedCopyProgress } from "@green-goods/shared/hooks/admin-ui/pool/useSeedTray";
+import type { SeedCopyProgress } from "@green-goods/shared/hooks/hub-ui/pool/useSeedTray";
 import {
   COMMITMENT_COMPOSER_DEFAULTS,
   COMMITMENT_COMPOSER_ERROR_IDS,

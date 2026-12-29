@@ -1,4 +1,4 @@
-import type { WorkViewingMode } from "@green-goods/shared/hooks/client-ui/work/useWorkDetailController";
+import type { WorkViewingMode } from "@green-goods/shared/hooks/app-ui/work/useWorkDetailController";
 import type { WorkMetadataStatus } from "@green-goods/shared/hooks/work/useWorkMetadata";
 import { useOnlineStatus } from "@green-goods/shared/hooks/app/useOnlineStatus";
 import { useAddressDisplayName } from "@green-goods/shared/hooks/ens/useAddressDisplayName";

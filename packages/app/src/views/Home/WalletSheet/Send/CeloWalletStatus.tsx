@@ -1,4 +1,4 @@
-import type { useCeloWallet } from "@green-goods/shared/hooks/client-ui/wallet/useCeloWallet";
+import type { useCeloWallet } from "@green-goods/shared/hooks/app-ui/wallet/useCeloWallet";
 import { RiErrorWarningLine } from "@remixicon/react";
 import { useIntl } from "react-intl";
 

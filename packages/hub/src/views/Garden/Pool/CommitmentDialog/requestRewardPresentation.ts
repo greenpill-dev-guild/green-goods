@@ -3,7 +3,7 @@ import type {
   RequestRewardAct,
   RequestRewardBlock,
   RequestVoucherReward,
-} from "@green-goods/shared/hooks/admin-ui/pool/controller.types";
+} from "@green-goods/shared/hooks/hub-ui/pool/controller.types";
 import type { IntlShape } from "react-intl";
 import { shortAddress } from "../poolPresentation";
 

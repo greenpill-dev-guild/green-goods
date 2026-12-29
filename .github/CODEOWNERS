@@ -61,9 +61,9 @@
 
 # Auth, passkeys, wallets, transactions and batching
 /packages/shared/src/hooks/auth/ @greenpill-dev-guild/engineering-leads
-/packages/shared/src/hooks/admin-ui/auth/ @greenpill-dev-guild/engineering-leads
-/packages/shared/src/hooks/client-ui/auth/ @greenpill-dev-guild/engineering-leads
-/packages/shared/src/hooks/client-ui/wallet/ @greenpill-dev-guild/engineering-leads
+/packages/shared/src/hooks/hub-ui/auth/ @greenpill-dev-guild/engineering-leads
+/packages/shared/src/hooks/app-ui/auth/ @greenpill-dev-guild/engineering-leads
+/packages/shared/src/hooks/app-ui/wallet/ @greenpill-dev-guild/engineering-leads
 /packages/shared/src/hooks/blockchain/ @greenpill-dev-guild/engineering-leads
 /packages/shared/src/modules/auth/ @greenpill-dev-guild/engineering-leads
 /packages/shared/src/modules/wallet/ @greenpill-dev-guild/engineering-leads

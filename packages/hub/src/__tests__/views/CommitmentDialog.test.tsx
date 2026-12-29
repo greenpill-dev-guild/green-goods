@@ -2,7 +2,7 @@
  * @vitest-environment happy-dom
  */
 
-import type { CommitmentDialogController } from "@green-goods/shared/hooks/admin-ui/pool/controller.types";
+import type { CommitmentDialogController } from "@green-goods/shared/hooks/hub-ui/pool/controller.types";
 import {
   availableCapability,
   claimFixture,
@@ -41,7 +41,7 @@ const mocks = vi.hoisted(() => ({
   toastError: vi.fn(),
 }));
 
-vi.mock("@green-goods/shared/hooks/admin-ui/pool/useCommitmentDialogController", () => ({
+vi.mock("@green-goods/shared/hooks/hub-ui/pool/useCommitmentDialogController", () => ({
   useCommitmentDialogController: () => mocks.controller!,
   // A request's TSV reward section has its own coverage; these records show none.
   useRequestVoucherReward: () => null,
@@ -49,10 +49,10 @@ vi.mock("@green-goods/shared/hooks/admin-ui/pool/useCommitmentDialogController",
 
 // A promise's voucher outcomes come from the member's service read, proven where it is built.
 vi.mock(
-  "@green-goods/shared/hooks/admin-ui/pool/usePoolConsoleController",
+  "@green-goods/shared/hooks/hub-ui/pool/usePoolConsoleController",
   async (importOriginal) => ({
     ...(await importOriginal<
-      typeof import("@green-goods/shared/hooks/admin-ui/pool/usePoolConsoleController")
+      typeof import("@green-goods/shared/hooks/hub-ui/pool/usePoolConsoleController")
     >()),
     useCommitmentVoucherOutcomes: () => mocks.voucherOutcomes,
   })

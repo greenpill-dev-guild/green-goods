@@ -356,7 +356,7 @@ test("main promotion retains the existing cap only for unchanged accepted develo
 
 test("enforces capability direction across relative paths, aliases and import syntax", () => {
   const cases = [
-    ["stores/transitions/assessment.ts", 'import { step } from "../../hooks/admin-ui/hypercerts/wizardTransitions";'],
+    ["stores/transitions/assessment.ts", 'import { step } from "../../hooks/hub-ui/hypercerts/wizardTransitions";'],
     ["stores/transitions/assessment.ts", 'import type { ButtonProps } from "@shared/components/Button";'],
     ["stores/transitions/assessment.ts", 'export { state } from "../../types/../providers/Auth";'],
     ["stores/transitions/assessment.ts", 'const load = () => import("@green-goods/shared/hooks/app/useOnlineStatus");'],
@@ -409,8 +409,8 @@ test("allows capability consumers, pure state dependencies and comments describi
     "packages/shared/src/modules/auth/surface.tsx": 'const hint = <span>Signing</span>;',
     "packages/shared/src/modules/wallet/send.ts": 'import { ABI } from "../../utils/blockchain/abis/goodDollar";',
     "packages/shared/src/modules/profile-avatar/publisher.ts": 'import { sign } from "../auth/account-message-signer";',
-    "packages/shared/src/hooks/client-ui/wallet/useCeloWallet.ts": 'import { settlement } from "../../../modules/commitment-pooling/funding";',
-    "packages/shared/src/hooks/admin-ui/review/useAssessment.ts": 'import { select } from "../../../stores/transitions/assessment";',
+    "packages/shared/src/hooks/app-ui/wallet/useCeloWallet.ts": 'import { settlement } from "../../../modules/commitment-pooling/funding";',
+    "packages/shared/src/hooks/hub-ui/review/useAssessment.ts": 'import { select } from "../../../stores/transitions/assessment";',
   };
   const root = fixture(files);
   try {

@@ -3,8 +3,8 @@ import { WorkUploadConsentDialog } from "@green-goods/shared/components/Dialog/W
 import {
   type SubmissionStage,
   useSubmissionFlowController,
-} from "@green-goods/shared/hooks/client-ui/submission/useSubmissionFlowController";
-import { useWorkSubmissionFlowController } from "@green-goods/shared/hooks/client-ui/work/useWorkSubmissionFlowController";
+} from "@green-goods/shared/hooks/app-ui/submission/useSubmissionFlowController";
+import { useWorkSubmissionFlowController } from "@green-goods/shared/hooks/app-ui/work/useWorkSubmissionFlowController";
 import { SEND_STAGE_WORDS } from "@green-goods/shared/modules/transactions/send-stage";
 import type { Address } from "@green-goods/shared/types/domain";
 import { RiErrorWarningLine, RiRefreshLine } from "@remixicon/react";

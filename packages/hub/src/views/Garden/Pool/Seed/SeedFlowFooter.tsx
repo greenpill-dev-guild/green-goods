@@ -2,7 +2,7 @@ import { SheetActions } from "@green-goods/shared/components/Dialog/SheetActions
 import {
   CREATION_BUNDLE_SIZE,
   type CreationSendMode,
-} from "@green-goods/shared/hooks/admin-ui/pool/useSeedTray";
+} from "@green-goods/shared/hooks/hub-ui/pool/useSeedTray";
 import { useIntl } from "react-intl";
 import type { SeedStatusView } from "./seedStatus";
 

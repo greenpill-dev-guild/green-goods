@@ -2390,7 +2390,7 @@ test("signing, sending, queue and session hooks stay critical", () => {
     "packages/shared/src/modules/transactions/batch-hold.ts",
     "packages/shared/src/modules/garden/members-batch.ts",
     "packages/shared/src/modules/garden/settings-batch.ts",
-    "packages/shared/src/hooks/client-ui/auth/useLoginScreenController.ts",
+    "packages/shared/src/hooks/app-ui/auth/useLoginScreenController.ts",
   ]) {
     const plan = selectValidation({ intent: "push", changedPaths: [changedPath] });
     assert.equal(plan.risk, "critical", changedPath);

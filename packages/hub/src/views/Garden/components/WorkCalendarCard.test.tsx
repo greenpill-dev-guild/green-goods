@@ -2,7 +2,7 @@
  * @vitest-environment happy-dom
  */
 
-import type { GardenWorkCalendar } from "@green-goods/shared/hooks/admin-ui/garden/useGardenWorkspaceController";
+import type { GardenWorkCalendar } from "@green-goods/shared/hooks/hub-ui/garden/useGardenWorkspaceController";
 import type { ActivityFilter, GardenActivityEvent } from "@green-goods/shared/types/garden-detail";
 import enMessages from "@green-goods/shared/i18n/en";
 import { fireEvent, render, screen, within } from "@testing-library/react";

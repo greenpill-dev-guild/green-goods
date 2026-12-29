@@ -1,6 +1,6 @@
 import { AddressDisplay } from "@green-goods/shared/components/AddressDisplay";
 import { useCommitmentReason } from "@green-goods/shared/hooks/commitment-pooling/useCommitmentReason";
-import type { CommitmentDialogController } from "@green-goods/shared/hooks/admin-ui/pool/controller.types";
+import type { CommitmentDialogController } from "@green-goods/shared/hooks/hub-ui/pool/controller.types";
 import { useIntl } from "react-intl";
 import { AdminCardTitle } from "@/components/AdminCard";
 import { EventTime } from "../EventTime";

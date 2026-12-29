@@ -11,7 +11,7 @@ const editor = vi.hoisted(() => ({
   moveOn: vi.fn(),
 }));
 
-vi.mock("@green-goods/shared/hooks/admin-ui/actions/useActionEditorController", () => ({
+vi.mock("@green-goods/shared/hooks/hub-ui/actions/useActionEditorController", () => ({
   useActionEditorController: () => ({
     action: { id: "42161-7", title: "Plant the August beds" },
     actionDetailHref: "/actions/42161-7",

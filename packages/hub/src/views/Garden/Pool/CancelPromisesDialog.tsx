@@ -1,6 +1,6 @@
 import { Button } from "@green-goods/shared/components/Button";
 import { StatusBadge } from "@green-goods/shared/components/StatusBadge";
-import { useCancelCommitments } from "@green-goods/shared/hooks/admin-ui/pool/usePoolConsoleController";
+import { useCancelCommitments } from "@green-goods/shared/hooks/hub-ui/pool/usePoolConsoleController";
 import { MAX_REASON } from "@green-goods/shared/modules/commitment-pooling/reasons";
 import type { CommitmentReadModel } from "@green-goods/shared/modules/commitment-pooling/types-core";
 import type { Address } from "@green-goods/shared/types/domain";

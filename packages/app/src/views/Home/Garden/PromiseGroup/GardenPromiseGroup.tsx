@@ -5,7 +5,7 @@ import { useGoodDollarPrice } from "@green-goods/shared/hooks/blockchain/useGood
 import {
   type PromiseGroupController,
   usePromiseGroupController,
-} from "@green-goods/shared/hooks/client-ui/pool/usePromiseGroupController";
+} from "@green-goods/shared/hooks/app-ui/pool/usePromiseGroupController";
 import { formatCommitmentUnits } from "@green-goods/shared/i18n/commitmentUnits";
 import { getNetworkContracts } from "@green-goods/shared/utils/blockchain/contracts";
 import { useEffect, useMemo, useState } from "react";

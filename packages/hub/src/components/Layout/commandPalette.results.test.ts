@@ -1,5 +1,5 @@
-import { buildCommandPaletteResults } from "@green-goods/shared/hooks/admin-ui/layout/commandPalette.results";
-import { groupCommandPaletteResults } from "@green-goods/shared/hooks/admin-ui/layout/useCommandPaletteData";
+import { buildCommandPaletteResults } from "@green-goods/shared/hooks/hub-ui/layout/commandPalette.results";
+import { groupCommandPaletteResults } from "@green-goods/shared/hooks/hub-ui/layout/useCommandPaletteData";
 import {
   type Action,
   Domain,

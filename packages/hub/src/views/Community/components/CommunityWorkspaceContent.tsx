@@ -1,6 +1,6 @@
 import { ErrorBoundary } from "@green-goods/shared/components/ErrorBoundary/ErrorBoundary";
 import { GOVERNANCE_ENABLED } from "@green-goods/shared/config/app";
-import type { CommunityWorkspace } from "@green-goods/shared/hooks/admin-ui/community/useCommunityWorkspaceController";
+import type { CommunityWorkspace } from "@green-goods/shared/hooks/hub-ui/community/useCommunityWorkspaceController";
 import type { Address } from "@green-goods/shared/types/domain";
 import { useIntl } from "react-intl";
 import {

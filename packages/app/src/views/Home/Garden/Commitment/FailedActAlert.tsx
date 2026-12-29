@@ -1,7 +1,7 @@
 import { Alert } from "@green-goods/shared/components/Alert";
 import { Button } from "@green-goods/shared/components/Button";
 import { WorkUploadConsentDialog } from "@green-goods/shared/components/Dialog/WorkUploadConsentDialog";
-import { usePendingProofConsent } from "@green-goods/shared/hooks/client-ui/commitment/usePendingProof";
+import { usePendingProofConsent } from "@green-goods/shared/hooks/app-ui/commitment/usePendingProof";
 import { jobQueue } from "@green-goods/shared/modules/job-queue/default-instance";
 import { useJobQueue } from "@green-goods/shared/providers/JobQueue";
 import { RiDeleteBinLine, RiRefreshLine } from "@remixicon/react";

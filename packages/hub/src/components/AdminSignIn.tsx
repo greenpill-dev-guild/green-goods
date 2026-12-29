@@ -3,7 +3,7 @@ import {
   type AdminLoginController,
   type AdminLoginMode,
   useAdminLoginController,
-} from "@green-goods/shared/hooks/admin-ui/auth/useAdminLoginController";
+} from "@green-goods/shared/hooks/hub-ui/auth/useAdminLoginController";
 import { RiKey2Line } from "@remixicon/react";
 import { useEffect, useId, useRef, useState } from "react";
 import { useIntl } from "react-intl";

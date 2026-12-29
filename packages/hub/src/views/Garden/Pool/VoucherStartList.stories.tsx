@@ -1,4 +1,4 @@
-import { VOUCHER_START_IDLE } from "@green-goods/shared/hooks/admin-ui/pool/usePoolConsoleController";
+import { VOUCHER_START_IDLE } from "@green-goods/shared/hooks/hub-ui/pool/usePoolConsoleController";
 import type { Meta, StoryObj } from "@storybook/react";
 import { expect, within } from "storybook/test";
 import { withAdminPrimitiveFrame } from "../../../../../shared/.storybook/decorators";

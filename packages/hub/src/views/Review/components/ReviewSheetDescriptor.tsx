@@ -1,6 +1,6 @@
 import { Alert } from "@green-goods/shared/components/Alert";
 import { SheetBody } from "@green-goods/shared/components/Canvas/SheetBody";
-import { resolveReviewSheetSelection } from "@green-goods/shared/hooks/admin-ui/review/review.workbenchModel";
+import { resolveReviewSheetSelection } from "@green-goods/shared/hooks/hub-ui/review/review.workbenchModel";
 import type { Work } from "@green-goods/shared/types/domain";
 import {
   type AdminReviewRouteContext,

@@ -1,4 +1,4 @@
-import type { VoucherAcceptAndStartOutcome } from "@green-goods/shared/hooks/admin-ui/pool/controller.types";
+import type { VoucherAcceptAndStartOutcome } from "@green-goods/shared/hooks/hub-ui/pool/controller.types";
 import { VOUCHER_START_FALLBACK_SECONDS } from "@green-goods/shared/modules/commitment-pooling/pool-console";
 import type { IntlShape } from "react-intl";
 

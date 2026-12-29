@@ -1,7 +1,7 @@
 // Command Surface: the way into a new promise from Home (DL-181).
 import { DEFAULT_CHAIN_ID } from "@green-goods/shared/config/default-chain";
-import { usePoolAccess } from "@green-goods/shared/hooks/client-ui/pool/useGardenPoolController";
-import { useDashboardNavigation } from "@green-goods/shared/hooks/client-ui/useDashboardNavigation";
+import { usePoolAccess } from "@green-goods/shared/hooks/app-ui/pool/useGardenPoolController";
+import { useDashboardNavigation } from "@green-goods/shared/hooks/app-ui/useDashboardNavigation";
 import { useCommitmentPools } from "@green-goods/shared/hooks/commitment-pooling/useCommitmentPooling";
 import type { Address } from "@green-goods/shared/types/domain";
 import { useContext } from "react";

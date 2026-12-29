@@ -1,5 +1,5 @@
 import { Button } from "@green-goods/shared/components/Button";
-import type { AdminLoginController } from "@green-goods/shared/hooks/admin-ui/auth/useAdminLoginController";
+import type { AdminLoginController } from "@green-goods/shared/hooks/hub-ui/auth/useAdminLoginController";
 import { RiMailLine } from "@remixicon/react";
 import { useId } from "react";
 import { useIntl } from "react-intl";

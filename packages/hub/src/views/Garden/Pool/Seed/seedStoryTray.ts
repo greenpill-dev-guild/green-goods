@@ -1,7 +1,7 @@
 import type {
   SeedCopyProgress,
   SeedTrayRow,
-} from "@green-goods/shared/hooks/admin-ui/pool/useSeedTray";
+} from "@green-goods/shared/hooks/hub-ui/pool/useSeedTray";
 import { COMMITMENT_COMPOSER_DEFAULTS } from "@green-goods/shared/hooks/commitment-pooling/useCommitmentComposerForm";
 
 const row = (clientCommitmentId: string, values: Partial<SeedTrayRow["values"]>): SeedTrayRow => ({

@@ -1,4 +1,4 @@
-import type { PendingProof } from "@green-goods/shared/hooks/client-ui/commitment/usePendingProof";
+import type { PendingProof } from "@green-goods/shared/hooks/app-ui/commitment/usePendingProof";
 import type { DraftWithImages } from "@green-goods/shared/hooks/work/useDrafts";
 import type { WorkUploads } from "@green-goods/shared/hooks/work/useWorkUploads";
 import type { Work } from "@green-goods/shared/types/domain";

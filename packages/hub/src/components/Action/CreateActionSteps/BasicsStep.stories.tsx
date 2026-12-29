@@ -1,5 +1,5 @@
 import type { CreateActionFormData } from "@green-goods/shared/hooks/action/useActionForm";
-import { createActionResolver } from "@green-goods/shared/hooks/admin-ui/actions/createAction.utils";
+import { createActionResolver } from "@green-goods/shared/hooks/hub-ui/actions/createAction.utils";
 import type { Meta, StoryObj } from "@storybook/react";
 import { useEffect } from "react";
 import { useForm } from "react-hook-form";

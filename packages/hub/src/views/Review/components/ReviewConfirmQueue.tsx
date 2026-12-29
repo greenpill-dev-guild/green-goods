@@ -6,8 +6,8 @@ import { StatusBadge } from "@green-goods/shared/components/StatusBadge";
 import type {
   ConfirmQueueEligibility,
   ConfirmQueueRow,
-} from "@green-goods/shared/hooks/admin-ui/pool/controller.types";
-import { useReviewConfirmQueueController } from "@green-goods/shared/hooks/admin-ui/pool/useReviewConfirmQueueController";
+} from "@green-goods/shared/hooks/hub-ui/pool/controller.types";
+import { useReviewConfirmQueueController } from "@green-goods/shared/hooks/hub-ui/pool/useReviewConfirmQueueController";
 import type { CommitmentsToConfirm } from "@green-goods/shared/hooks/commitment-pooling/useCommitmentsToConfirm";
 import type { Address } from "@green-goods/shared/types/domain";
 import { RiErrorWarningLine, RiShakeHandsLine } from "@remixicon/react";

@@ -14,8 +14,8 @@ import { Button } from "@green-goods/shared/components/Button";
 import { usePrimaryAddress } from "@green-goods/shared/hooks/auth/usePrimaryAddress";
 import { useActions, useGardens } from "@green-goods/shared/hooks/blockchain/useBaseLists";
 import { useEnsName } from "@green-goods/shared/hooks/blockchain/useEnsName";
-import { useGardenCommitmentController } from "@green-goods/shared/hooks/client-ui/commitment/useGardenCommitmentController";
-import { useGardenPoolController } from "@green-goods/shared/hooks/client-ui/pool/useGardenPoolController";
+import { useGardenCommitmentController } from "@green-goods/shared/hooks/app-ui/commitment/useGardenCommitmentController";
+import { useGardenPoolController } from "@green-goods/shared/hooks/app-ui/pool/useGardenPoolController";
 import {
   useCommitmentActivity,
   useCommitmentCycle,

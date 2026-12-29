@@ -2,7 +2,7 @@ import { DEFAULT_CHAIN_ID } from "@green-goods/shared/config/default-chain";
 import {
   buildCommunityViewActions,
   resolveCommunityMode,
-} from "@green-goods/shared/hooks/admin-ui/community/community.utils";
+} from "@green-goods/shared/hooks/hub-ui/community/community.utils";
 import type { Address } from "@green-goods/shared/types/domain";
 import { getCampaignCookieJarPayoutAsset } from "@green-goods/shared/utils/cookie-jar-campaign";
 import { createMemoryRouter, RouterProvider, useLocation, useNavigate } from "react-router-dom";

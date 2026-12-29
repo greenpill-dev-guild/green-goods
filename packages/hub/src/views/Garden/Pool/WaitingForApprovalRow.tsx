@@ -4,7 +4,7 @@ import { StatusBadge } from "@green-goods/shared/components/StatusBadge";
 import {
   isStillWaiting,
   type WaitingRow,
-} from "@green-goods/shared/hooks/admin-ui/pool/useWaitingForApproval";
+} from "@green-goods/shared/hooks/hub-ui/pool/useWaitingForApproval";
 import { useLocalizedRelativeTime } from "@green-goods/shared/hooks/app/useLocalizedRelativeTime";
 import { cn } from "@green-goods/shared/utils/styles/cn";
 import { RiCheckLine, RiLoader4Line } from "@remixicon/react";

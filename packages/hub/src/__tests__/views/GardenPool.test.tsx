@@ -6,7 +6,7 @@ import type {
   PoolConsoleActs,
   PoolConsoleController,
   VoucherConsoleView,
-} from "@green-goods/shared/hooks/admin-ui/pool/controller.types";
+} from "@green-goods/shared/hooks/hub-ui/pool/controller.types";
 import {
   commitmentFixture,
   cycleFixture,
@@ -28,7 +28,7 @@ const GARDEN = "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" as const;
 const CLAIMANT = "0x2222222222222222222222222222222222222222" as const;
 
 type GardenWorkspaceModule =
-  typeof import("@green-goods/shared/hooks/admin-ui/garden/useGardenWorkspaceController");
+  typeof import("@green-goods/shared/hooks/hub-ui/garden/useGardenWorkspaceController");
 
 const mocks = vi.hoisted(() => ({
   controller: null as PoolConsoleController | null,
@@ -37,12 +37,12 @@ const mocks = vi.hoisted(() => ({
   navigate: vi.fn(),
 }));
 
-vi.mock("@green-goods/shared/hooks/admin-ui/garden/useGardenWorkspaceController", () => ({
+vi.mock("@green-goods/shared/hooks/hub-ui/garden/useGardenWorkspaceController", () => ({
   useGardenWorkspaceController: (() =>
     mocks.gardenController!) as unknown as GardenWorkspaceModule["useGardenWorkspaceController"],
 }));
 
-vi.mock("@green-goods/shared/hooks/admin-ui/pool/usePoolConsoleController", async () => {
+vi.mock("@green-goods/shared/hooks/hub-ui/pool/usePoolConsoleController", async () => {
   const { voucherConsoleViewFixture } = await import(
     "@green-goods/shared/__tests__/test-utils/controller-fixtures"
   );

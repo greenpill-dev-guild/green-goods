@@ -2,7 +2,7 @@ import type { Address } from "@green-goods/shared/types/domain";
 import { Button } from "@green-goods/shared/components/Button";
 import { StatusBadge } from "@green-goods/shared/components/StatusBadge";
 import { toastService } from "@green-goods/shared/components/Toast/toast.service";
-import type { CommitmentSettlementController } from "@green-goods/shared/hooks/admin-ui/pool/controller.types";
+import type { CommitmentSettlementController } from "@green-goods/shared/hooks/hub-ui/pool/controller.types";
 import type { SettlementDisbursementView } from "@green-goods/shared/modules/commitment-pooling/settlement-workflow";
 import { type ReactNode, useState } from "react";
 import { useIntl } from "react-intl";

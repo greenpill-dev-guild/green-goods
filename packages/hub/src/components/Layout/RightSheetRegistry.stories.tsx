@@ -3,14 +3,14 @@ import { NotificationPanel } from "@green-goods/shared/components/Canvas/Notific
 import {
   toAccountSheetContentId,
   useAdminRightSheetDescriptor,
-} from "@green-goods/shared/hooks/admin-ui/layout/useAdminRightSheetDescriptor";
+} from "@green-goods/shared/hooks/hub-ui/layout/useAdminRightSheetDescriptor";
 import {
   type AdminRightSheetContentId,
   isRightSheetContentId,
   NOTIFICATIONS_SHEET_CONTENT_ID,
   PROFILE_SHEET_CONTENT_ID,
   SETTINGS_SHEET_CONTENT_ID,
-} from "@green-goods/shared/hooks/admin-ui/navigation/sheetRegistry";
+} from "@green-goods/shared/hooks/hub-ui/navigation/sheetRegistry";
 import type { Meta, StoryObj } from "@storybook/react";
 import { useCallback, useState } from "react";
 import { expect, userEvent, waitFor, within } from "storybook/test";

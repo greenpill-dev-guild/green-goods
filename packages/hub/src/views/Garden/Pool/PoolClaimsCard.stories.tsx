@@ -1,5 +1,5 @@
 import { DEFAULT_CHAIN_ID } from "@green-goods/shared/config/default-chain";
-import { claimRowKey } from "@green-goods/shared/hooks/admin-ui/pool/useWaitingForApproval";
+import { claimRowKey } from "@green-goods/shared/hooks/hub-ui/pool/useWaitingForApproval";
 import ptMessages from "@green-goods/shared/i18n/pt.json";
 import type { PoolClaimRequestRow } from "@green-goods/shared/modules/commitment-pooling/types-core";
 import type { Meta, StoryObj } from "@storybook/react";

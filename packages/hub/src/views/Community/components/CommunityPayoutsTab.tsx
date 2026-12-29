@@ -1,6 +1,6 @@
 import { Button } from "@green-goods/shared/components/Button";
-import { selectAllocationSplits } from "@green-goods/shared/hooks/admin-ui/community/community.utils";
-import type { CommunityWorkspace } from "@green-goods/shared/hooks/admin-ui/community/useCommunityWorkspaceController";
+import { selectAllocationSplits } from "@green-goods/shared/hooks/hub-ui/community/community.utils";
+import type { CommunityWorkspace } from "@green-goods/shared/hooks/hub-ui/community/useCommunityWorkspaceController";
 import { useIsProtocolGarden } from "@green-goods/shared/hooks/commitment-pooling/useProtocolPool";
 import { useRole } from "@green-goods/shared/hooks/gardener/useRole";
 import type { Address } from "@green-goods/shared/types/domain";

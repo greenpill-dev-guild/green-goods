@@ -24,8 +24,8 @@ import type {
 import type {
   GardenCommitmentActs,
   GardenCommitmentController,
-} from "@green-goods/shared/hooks/client-ui/commitment/controller.types";
-import { useDashboardNavigation } from "@green-goods/shared/hooks/client-ui/useDashboardNavigation";
+} from "@green-goods/shared/hooks/app-ui/commitment/controller.types";
+import { useDashboardNavigation } from "@green-goods/shared/hooks/app-ui/useDashboardNavigation";
 import type { Action, Work } from "@green-goods/shared/types/domain";
 import userEvent from "@testing-library/user-event";
 import { act, fireEvent } from "@testing-library/react";
@@ -88,7 +88,7 @@ vi.mock("@green-goods/shared/config/default-chain", async (importOriginal) => {
 });
 
 vi.mock(
-  "@green-goods/shared/hooks/client-ui/commitment/useGardenCommitmentController",
+  "@green-goods/shared/hooks/app-ui/commitment/useGardenCommitmentController",
   async (importOriginal) => {
     return {
       ...(await importOriginal()),

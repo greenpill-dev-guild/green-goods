@@ -20,7 +20,7 @@ violated half of these. Validators check structure; this contract is what "desig
   A left-aligned action cluster anywhere is a defect. (Jakob's Law; Refactoring UI alignment.)
 - **A view declares ONE stable action set, identical across its tabs.** The set never changes
   with the active tab; availability is expressed by disabling, not by removing. Proof:
-  [garden.utils.ts](../../../packages/shared/src/hooks/admin-ui/garden/garden.utils.ts),
+  [garden.utils.ts](../../../packages/shared/src/hooks/hub-ui/garden/garden.utils.ts),
   where `buildGardenViewActions` reads the active view only for the exception below;
   `AdminViewActions.tsx:15`: "ONE fixed primary action … stable across tabs." (NN/g consistency;
   recognition over recall.) One exception (DL-200): on the Garden workspace's Promises tab, Seed
@@ -32,7 +32,7 @@ violated half of these. Validators check structure; this contract is what "desig
 - **A review surface renders its action set outlined.** Review, the `/review` workspace, exists to
   review work, so its trio (Submit Work, Create Assessment, Create Hypercert) fills no button
   above the queue. The declared primary still sorts rightmost and fills the FAB (DL-043). Proof:
-  [review.utils.ts](../../../packages/shared/src/hooks/admin-ui/review/review.utils.ts),
+  [review.utils.ts](../../../packages/shared/src/hooks/hub-ui/review/review.utils.ts),
   where `buildReviewViewActions` declares every action `secondary` and keeps Submit Work `primary`.
 - **Tab-specific actions live in the tab's content**, end-aligned in the section they act on:
   a section-header trailing act, a right-rail quick-actions card, or a row's one trailing act.
@@ -242,7 +242,7 @@ Four shells, one job each ([AdminDialog.tsx](../../../packages/hub/src/component
   gardens already owned or stewarded by the account; a pasted link to one says why it cannot
   be requested (DL-139). Proof:
   [AccountProfilePanel.tsx](../../../packages/hub/src/components/Layout/AccountProfilePanel.tsx)
-  and [useStewardAccessRequestController.ts](../../../packages/shared/src/hooks/admin-ui/layout/useStewardAccessRequestController.ts).
+  and [useStewardAccessRequestController.ts](../../../packages/shared/src/hooks/hub-ui/layout/useStewardAccessRequestController.ts).
 - **Work age is metadata, never an alarm (DL-044).** A waiting card shows a neutral Pending chip
   with its age ("submitted 6 months ago"), and the Review header counts work waiting over a week in
   plain ink. A garden's health turns Critical only when work has waited 7 days or more *and* no

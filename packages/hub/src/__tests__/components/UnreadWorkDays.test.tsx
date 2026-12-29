@@ -5,7 +5,7 @@
 import type {
   GardenWorkCalendar,
   WorkCalendarDay,
-} from "@green-goods/shared/hooks/admin-ui/garden/useGardenWorkspaceController";
+} from "@green-goods/shared/hooks/hub-ui/garden/useGardenWorkspaceController";
 import type { Work } from "@green-goods/shared/types/domain";
 import { fireEvent, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";

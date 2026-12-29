@@ -1,5 +1,5 @@
 import { DEFAULT_CHAIN_ID } from "@green-goods/shared/config/default-chain";
-import type { CreationSendMode } from "@green-goods/shared/hooks/admin-ui/pool/useSeedTray";
+import type { CreationSendMode } from "@green-goods/shared/hooks/hub-ui/pool/useSeedTray";
 import { COMMITMENT_COMPOSER_DEFAULTS } from "@green-goods/shared/hooks/commitment-pooling/useCommitmentComposerForm";
 import type { Action } from "@green-goods/shared/types/domain";
 import type { Meta, StoryObj } from "@storybook/react";

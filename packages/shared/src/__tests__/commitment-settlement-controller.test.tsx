@@ -3,7 +3,7 @@
 import { act, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { useCommitmentSettlementController } from "../hooks/admin-ui/pool/useCommitmentSettlementController";
+import { useCommitmentSettlementController } from "../hooks/hub-ui/pool/useCommitmentSettlementController";
 import type { CommitmentSettlementChainState } from "../modules/commitment-pooling/data-settlement-chain";
 import type { PoolFundingSnapshot } from "../modules/commitment-pooling/pool-funding";
 import { hashRecognitionSnapshot } from "../modules/commitment-pooling/settlement";

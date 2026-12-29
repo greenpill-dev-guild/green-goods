@@ -49,7 +49,7 @@ keep queue subscriptions in shared hooks instead of adding polling or a second s
 
 Keep work submission behind the shared flow controller and mutation:
 
-- [`useWorkSubmissionFlowController`](../../packages/shared/src/hooks/client-ui/work/useWorkSubmissionFlowController.ts)
+- [`useWorkSubmissionFlowController`](../../packages/shared/src/hooks/app-ui/work/useWorkSubmissionFlowController.ts)
   owns the app flow, draft retirement, and dependent commitment-link recovery.
 - [`useWorkMutation`](../../packages/shared/src/hooks/work/useWorkMutation.ts) captures the
   submitting identity and delegates to the

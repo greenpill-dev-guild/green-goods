@@ -13,12 +13,12 @@
  * into G$ at the price read for that Create, and what holds Create back.
  */
 
-import type { PoolConsoleController } from "@green-goods/shared/hooks/admin-ui/pool/controller.types";
+import type { PoolConsoleController } from "@green-goods/shared/hooks/hub-ui/pool/controller.types";
 import type {
   SeedCopyProgress,
   SeedTrayController,
   SeedTrayRow,
-} from "@green-goods/shared/hooks/admin-ui/pool/useSeedTray";
+} from "@green-goods/shared/hooks/hub-ui/pool/useSeedTray";
 import type { GoodDollarPriceState } from "@green-goods/shared/modules/wallet/good-dollar-price";
 import {
   cycleFixture,
@@ -51,7 +51,7 @@ const CREATE_PRICE = 100_000_000_000_000n;
 
 type ActionsModule = typeof import("@green-goods/shared/hooks/blockchain/useBaseLists");
 type PoolingModule = typeof import("@green-goods/shared/commitment-pooling");
-type TrayModule = typeof import("@green-goods/shared/hooks/admin-ui/pool/useSeedTray");
+type TrayModule = typeof import("@green-goods/shared/hooks/hub-ui/pool/useSeedTray");
 /** What the dialog's builder made of one copy. */
 type BuiltCopy = ReturnType<Parameters<TrayModule["useSeedTray"]>[0]["buildCopy"]>;
 
@@ -85,7 +85,7 @@ const mocks = vi.hoisted(() => ({
 
 // The stand-in tray: one row in the form plus the kept ones, each copy built
 // once at Create through the dialog's builder, as the real tray does.
-vi.mock("@green-goods/shared/hooks/admin-ui/pool/useSeedTray", async (importOriginal) => {
+vi.mock("@green-goods/shared/hooks/hub-ui/pool/useSeedTray", async (importOriginal) => {
   const actual = await importOriginal<TrayModule>();
   const react = await import("react");
   const { commitmentComposerSchema } = await import(
@@ -189,7 +189,7 @@ vi.mock("@green-goods/shared/hooks/commitment-pooling/useComposeAgainValues", ()
   useComposeAgainValues: () => mocks.again,
 }));
 
-vi.mock("@green-goods/shared/hooks/admin-ui/pool/usePoolConsoleController", () => ({
+vi.mock("@green-goods/shared/hooks/hub-ui/pool/usePoolConsoleController", () => ({
   usePoolConsoleController: () => mocks.console!,
 }));
 

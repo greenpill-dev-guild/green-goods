@@ -1,4 +1,4 @@
-import type { ActionsRouteState } from "@green-goods/shared/hooks/admin-ui/actions/actions.workspaceModel";
+import type { ActionsRouteState } from "@green-goods/shared/hooks/hub-ui/actions/actions.workspaceModel";
 import type { Action } from "@green-goods/shared/types/domain";
 import { localizeAction } from "@green-goods/shared/utils/action/translations";
 import { adminRoutes } from "@green-goods/shared/utils/navigation/admin-routes";

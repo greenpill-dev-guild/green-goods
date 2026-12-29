@@ -3,8 +3,8 @@ import { FactList, FactRow } from "@green-goods/shared/components/Cards/FactRow"
 import { EmptyState } from "@green-goods/shared/components/ListPrimitives";
 import { StatusBadge } from "@green-goods/shared/components/StatusBadge";
 import { DOMAIN_CONFIG } from "@green-goods/shared/config/domain";
-import { ACTION_CAPITAL_LABEL_IDS } from "@green-goods/shared/hooks/admin-ui/actions/actions.utils";
-import { deriveActionDetailModel } from "@green-goods/shared/hooks/admin-ui/actions/actions.workspaceModel";
+import { ACTION_CAPITAL_LABEL_IDS } from "@green-goods/shared/hooks/hub-ui/actions/actions.utils";
+import { deriveActionDetailModel } from "@green-goods/shared/hooks/hub-ui/actions/actions.workspaceModel";
 import type { Action } from "@green-goods/shared/types/domain";
 import { formatDateTime } from "@green-goods/shared/utils/time";
 import { RiEditLine, RiFileListLine, RiImageLine, RiSearchLine } from "@remixicon/react";

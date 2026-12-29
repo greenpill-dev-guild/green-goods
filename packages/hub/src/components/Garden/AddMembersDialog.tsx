@@ -1,4 +1,4 @@
-import { useDirtyClose } from "@green-goods/shared/hooks/admin-ui/useDirtyClose";
+import { useDirtyClose } from "@green-goods/shared/hooks/hub-ui/useDirtyClose";
 import {
   useMemberEmailAccount,
   useMemberEmailEntryAvailable,

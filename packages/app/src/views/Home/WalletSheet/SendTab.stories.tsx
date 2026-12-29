@@ -8,7 +8,7 @@ import {
   useSendableTokens,
 } from "@green-goods/shared/hooks/blockchain/useSendableTokens";
 import { useSendToken } from "@green-goods/shared/hooks/blockchain/useSendToken";
-import { useSendFlowController } from "@green-goods/shared/hooks/client-ui/wallet/useSendFlowController";
+import { useSendFlowController } from "@green-goods/shared/hooks/app-ui/wallet/useSendFlowController";
 import {
   type SelectedRecipient,
   type SendStep,

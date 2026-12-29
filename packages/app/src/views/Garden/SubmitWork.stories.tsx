@@ -1,5 +1,5 @@
 import { useActions, useGardens } from "@green-goods/shared/hooks/blockchain/useBaseLists";
-import { useWorkSubmissionFlowController } from "@green-goods/shared/hooks/client-ui/work/useWorkSubmissionFlowController";
+import { useWorkSubmissionFlowController } from "@green-goods/shared/hooks/app-ui/work/useWorkSubmissionFlowController";
 import {
   useCommitment,
   useCommitmentCycle,

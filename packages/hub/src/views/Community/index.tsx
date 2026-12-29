@@ -1,6 +1,6 @@
 import { MetaStrip } from "@green-goods/shared/components/Canvas/MetaStrip";
-import { buildCommunityHeaderStats } from "@green-goods/shared/hooks/admin-ui/community/community.utils";
-import { useCommunityWorkspaceController } from "@green-goods/shared/hooks/admin-ui/community/useCommunityWorkspaceController";
+import { buildCommunityHeaderStats } from "@green-goods/shared/hooks/hub-ui/community/community.utils";
+import { useCommunityWorkspaceController } from "@green-goods/shared/hooks/hub-ui/community/useCommunityWorkspaceController";
 import { useIsProtocolGarden } from "@green-goods/shared/hooks/commitment-pooling/useProtocolPool";
 import { DEFAULT_CHAIN_ID } from "@green-goods/shared/config/default-chain";
 import { ZERO_ADDRESS } from "@green-goods/shared/utils/blockchain/address";

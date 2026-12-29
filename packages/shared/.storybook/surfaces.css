@@ -1,7 +1,7 @@
 /* ============================================================================
  * SURFACE PARITY (Storybook-only)
  *
- * One Storybook build serves shared, admin, and client stories, so each
+ * One Storybook build serves shared, hub, and app stories, so each
  * surface's tokens must load only where that surface's stories render. The
  * `withSurface` decorator (decorators.tsx) stamps `data-surface="app|website|admin"`
  * on <html>, so dialogs and sheets that portal out of a story still match; a

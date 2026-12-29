@@ -147,7 +147,7 @@ export const withAdminStoryIsolation: Decorator = (Story, context) => {
 };
 
 /**
- * Surface parity. One Storybook build serves shared, admin, and client stories,
+ * Surface parity. One Storybook build serves shared, hub, and app stories,
  * so each surface's tokens must load only for that surface's stories. The
  * surface is stamped on <html> as `data-surface` (so dialogs and sheets that
  * portal out of the story still match) and the CSS in `surfaces.css` keys off

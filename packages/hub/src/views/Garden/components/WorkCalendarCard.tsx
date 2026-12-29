@@ -6,7 +6,7 @@
 import { Alert } from "@green-goods/shared/components/Alert";
 import { Button } from "@green-goods/shared/components/Button";
 import { IconButton } from "@green-goods/shared/components/IconButton";
-import type { GardenWorkCalendar } from "@green-goods/shared/hooks/admin-ui/garden/useGardenWorkspaceController";
+import type { GardenWorkCalendar } from "@green-goods/shared/hooks/hub-ui/garden/useGardenWorkspaceController";
 import type { ActivityFilter, GardenActivityEvent } from "@green-goods/shared/types/garden-detail";
 import {
   RiArrowLeftSLine,

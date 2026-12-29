@@ -1,5 +1,5 @@
 import { Button } from "@green-goods/shared/components/Button";
-import type { TxActPhase } from "@green-goods/shared/hooks/admin-ui/pool/controller.types";
+import type { TxActPhase } from "@green-goods/shared/hooks/hub-ui/pool/controller.types";
 import { SEND_STAGE_WORDS } from "@green-goods/shared/modules/transactions/send-stage";
 import { cn } from "@green-goods/shared/utils/styles/cn";
 import { type IntlShape, useIntl } from "react-intl";

@@ -58,7 +58,7 @@ vi.mock("@/components/Shell", async (importOriginal) => ({
   ),
 }));
 
-vi.mock("@green-goods/shared/hooks/admin-ui/useAdminAccessState", () => ({
+vi.mock("@green-goods/shared/hooks/hub-ui/useAdminAccessState", () => ({
   useAdminAccessState: () => {
     const auth = mockAuthState.current;
     const eligible = mockEligibleAdminGardens.current;
@@ -90,7 +90,7 @@ vi.mock("@green-goods/shared/hooks/auth/usePrimaryAddress", () => ({
   usePrimaryAddress: () => mockAuthState.current.eoaAddress,
 }));
 
-vi.mock("@green-goods/shared/hooks/admin-ui/auth/useAdminLoginController", () => ({
+vi.mock("@green-goods/shared/hooks/hub-ui/auth/useAdminLoginController", () => ({
   useAdminLoginController: () => ({
     mode: "entry",
     changeMode: vi.fn(),

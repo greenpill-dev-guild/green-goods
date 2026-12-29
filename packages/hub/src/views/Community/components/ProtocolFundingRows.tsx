@@ -3,7 +3,7 @@ import { StatusBadge } from "@green-goods/shared/components/StatusBadge";
 import type {
   ProtocolFundingOperationsController,
   ProtocolFundingRow,
-} from "@green-goods/shared/hooks/admin-ui/pool/controller.types";
+} from "@green-goods/shared/hooks/hub-ui/pool/controller.types";
 import type {
   PoolFundingTransferBlock,
   PoolFundingTransferLimit,

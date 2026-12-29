@@ -5,7 +5,7 @@ import type {
   GroupAvailability,
   GroupTakeUpBar,
   GroupTakeUpCounts,
-} from "@green-goods/shared/hooks/client-ui/pool/usePromiseGroupController";
+} from "@green-goods/shared/hooks/app-ui/pool/usePromiseGroupController";
 import { formatCommitmentUnits } from "@green-goods/shared/i18n/commitmentUnits";
 import { RiHandHeartLine, RiRefreshLine, RiSeedlingLine, RiTimeLine } from "@remixicon/react";
 import { type ReactNode, useId } from "react";

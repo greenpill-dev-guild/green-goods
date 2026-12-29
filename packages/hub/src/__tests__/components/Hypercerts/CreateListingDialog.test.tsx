@@ -22,7 +22,7 @@ vi.mock("@green-goods/shared/components/Alert", () => ({
     createElement("div", { role: "alert" }, children),
 }));
 
-vi.mock("@green-goods/shared/hooks/admin-ui/useDirtyClose", async () => {
+vi.mock("@green-goods/shared/hooks/hub-ui/useDirtyClose", async () => {
   const { useState } = await import("react");
   return {
     // Faithful state-mode reimplementation of useDirtyClose minus the

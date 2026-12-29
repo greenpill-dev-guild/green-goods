@@ -7,8 +7,8 @@ import {
   commitmentFixture,
 } from "@green-goods/shared/__tests__/test-utils/commitment-pooling-fixtures";
 import { commitmentDialogControllerFixture } from "@green-goods/shared/__tests__/test-utils/controller-fixtures";
-import type { TxActPhase } from "@green-goods/shared/hooks/admin-ui/pool/controller.types";
-import { claimRowKey } from "@green-goods/shared/hooks/admin-ui/pool/useWaitingForApproval";
+import type { TxActPhase } from "@green-goods/shared/hooks/hub-ui/pool/controller.types";
+import { claimRowKey } from "@green-goods/shared/hooks/hub-ui/pool/useWaitingForApproval";
 import { describe, expect, it, vi } from "vitest";
 import { CommitmentClaims } from "@/views/Garden/Pool/CommitmentDialog/CommitmentClaims";
 import { cleanup, renderWithProviders, screen, userEvent, within } from "../test-utils";

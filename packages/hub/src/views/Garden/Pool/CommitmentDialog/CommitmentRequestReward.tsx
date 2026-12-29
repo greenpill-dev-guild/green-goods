@@ -8,8 +8,8 @@ import type {
   RequestRewardAct,
   RequestRewardAvailability,
   RequestVoucherReward,
-} from "@green-goods/shared/hooks/admin-ui/pool/controller.types";
-import { useRequestVoucherReward } from "@green-goods/shared/hooks/admin-ui/pool/useCommitmentDialogController";
+} from "@green-goods/shared/hooks/hub-ui/pool/controller.types";
+import { useRequestVoucherReward } from "@green-goods/shared/hooks/hub-ui/pool/useCommitmentDialogController";
 import type { Address } from "@green-goods/shared/types/domain";
 import type { ReactNode } from "react";
 import { useIntl } from "react-intl";

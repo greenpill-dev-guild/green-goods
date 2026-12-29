@@ -4,17 +4,17 @@ import {
   restoreEditActionDraft,
   serializeCreateActionDraft,
   serializeEditActionDraft,
-} from "@green-goods/shared/hooks/admin-ui/actions/actionDrafts";
-import { getActionsListSearch } from "@green-goods/shared/hooks/admin-ui/actions/actions.utils";
+} from "@green-goods/shared/hooks/hub-ui/actions/actionDrafts";
+import { getActionsListSearch } from "@green-goods/shared/hooks/hub-ui/actions/actions.utils";
 import {
   deriveActionDetailModel,
   resolveActionsRouteState,
-} from "@green-goods/shared/hooks/admin-ui/actions/actions.workspaceModel";
+} from "@green-goods/shared/hooks/hub-ui/actions/actions.workspaceModel";
 import {
   ACTION_CREATE_CONTENT_ID,
   toActionDetailContentId,
   toActionEditContentId,
-} from "@green-goods/shared/hooks/admin-ui/navigation/sheetRegistry";
+} from "@green-goods/shared/hooks/hub-ui/navigation/sheetRegistry";
 import { type Action, Domain } from "@green-goods/shared/types/domain";
 import { defaultTemplate } from "@green-goods/shared/utils/action/templates";
 import { describe, expect, it } from "vitest";

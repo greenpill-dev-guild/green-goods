@@ -3,7 +3,7 @@
  * the one payment that pays them, and where that payment stands for the steward reading it.
  */
 
-import type { PoolConsoleController } from "@green-goods/shared/hooks/admin-ui/pool/controller.types";
+import type { PoolConsoleController } from "@green-goods/shared/hooks/hub-ui/pool/controller.types";
 import type { Address } from "@green-goods/shared/types/domain";
 import { fn } from "storybook/test";
 import { storyPoolConsole } from "./poolStoryControllers";

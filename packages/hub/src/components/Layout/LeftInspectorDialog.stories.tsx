@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react";
-import { resolveReviewSheetSelection } from "@green-goods/shared/hooks/admin-ui/review/review.workbenchModel";
+import { resolveReviewSheetSelection } from "@green-goods/shared/hooks/hub-ui/review/review.workbenchModel";
 import { useMemo, useState } from "react";
 import { expect, fn, userEvent, waitFor, within } from "storybook/test";
 import { withAdminPrimitiveFrame } from "../../../../shared/.storybook/decorators";

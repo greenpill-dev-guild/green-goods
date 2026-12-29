@@ -3,7 +3,7 @@ import type {
   GardenWorkCalendar,
   WorkCalendarDay,
   WorkCalendarStatus,
-} from "@green-goods/shared/hooks/admin-ui/garden/useGardenWorkspaceController";
+} from "@green-goods/shared/hooks/hub-ui/garden/useGardenWorkspaceController";
 import type { Address } from "@green-goods/shared/types/domain";
 import type { ActivityFilter, GardenActivityEvent } from "@green-goods/shared/types/garden-detail";
 import { adminRoutes } from "@green-goods/shared/utils/navigation/admin-routes";

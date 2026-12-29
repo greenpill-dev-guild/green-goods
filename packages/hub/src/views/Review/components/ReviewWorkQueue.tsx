@@ -6,11 +6,11 @@ import type { MediaCardLayout } from "@green-goods/shared/components/Cards/Media
 import { WorkCard } from "@green-goods/shared/components/Cards/WorkCard/WorkCard";
 import { TxHoldFeedback } from "@green-goods/shared/components/feedback/TxInlineFeedback";
 import { EmptyState } from "@green-goods/shared/components/ListPrimitives";
-import type { ReviewWorkScope } from "@green-goods/shared/hooks/admin-ui/review/review.utils";
+import type { ReviewWorkScope } from "@green-goods/shared/hooks/hub-ui/review/review.utils";
 import type {
   ReviewActionSummary,
   ReviewOlderRecords,
-} from "@green-goods/shared/hooks/admin-ui/review/review.workbenchModel";
+} from "@green-goods/shared/hooks/hub-ui/review/review.workbenchModel";
 import { useAddressDisplayName } from "@green-goods/shared/hooks/ens/useAddressDisplayName";
 import { useMediaQuery } from "@green-goods/shared/hooks/ui/useMediaQuery";
 import type { ReviewBatch } from "@green-goods/shared/hooks/work/useWorkApproval";

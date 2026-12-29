@@ -1,4 +1,4 @@
-import { useAdminAccessState } from "@green-goods/shared/hooks/admin-ui/useAdminAccessState";
+import { useAdminAccessState } from "@green-goods/shared/hooks/hub-ui/useAdminAccessState";
 import { ensureBaseLists } from "@green-goods/shared/hooks/blockchain/prefetch";
 import { useStewardReadGrant } from "@green-goods/shared/hooks/garden/useGardenJoinRequests";
 import { useRole } from "@green-goods/shared/hooks/gardener/useRole";

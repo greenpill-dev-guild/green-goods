@@ -1,7 +1,7 @@
 import { SETTLEMENT_ENABLED } from "@green-goods/shared/config/app";
-import type { DisputeResolutionKey } from "@green-goods/shared/hooks/admin-ui/pool/controller.types";
-import { useCommitmentDialogController } from "@green-goods/shared/hooks/admin-ui/pool/useCommitmentDialogController";
-import { useCommitmentVoucherOutcomes } from "@green-goods/shared/hooks/admin-ui/pool/usePoolConsoleController";
+import type { DisputeResolutionKey } from "@green-goods/shared/hooks/hub-ui/pool/controller.types";
+import { useCommitmentDialogController } from "@green-goods/shared/hooks/hub-ui/pool/useCommitmentDialogController";
+import { useCommitmentVoucherOutcomes } from "@green-goods/shared/hooks/hub-ui/pool/usePoolConsoleController";
 import { useSettlementAccount } from "@green-goods/shared/hooks/commitment-pooling/useSettlementQueries";
 import { rewardCentsAsSet } from "@green-goods/shared/modules/commitment-pooling/metadata";
 import type { Address } from "@green-goods/shared/types/domain";

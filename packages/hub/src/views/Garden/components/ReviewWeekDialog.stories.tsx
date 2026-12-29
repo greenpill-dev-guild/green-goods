@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react";
 import type {
   GardenReviewHealth,
   ReviewHealthWeek,
-} from "@green-goods/shared/hooks/admin-ui/garden/useGardenWorkspaceController";
+} from "@green-goods/shared/hooks/hub-ui/garden/useGardenWorkspaceController";
 import type { Work } from "@green-goods/shared/types/domain";
 import { expect, fn, screen, within } from "storybook/test";
 import { withAdminIdentity, withRouter } from "../../../../../shared/.storybook/decorators";

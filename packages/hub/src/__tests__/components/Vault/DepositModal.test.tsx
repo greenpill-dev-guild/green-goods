@@ -24,7 +24,7 @@ const QUIET_PLAN = {
 const depositError: { current: Error | null } = { current: null };
 
 // The dialog's in-flight route hold needs a data router; CommunitySheetDescriptor.test proves it.
-vi.mock("@green-goods/shared/hooks/admin-ui/useDirtyClose", () => ({
+vi.mock("@green-goods/shared/hooks/hub-ui/useDirtyClose", () => ({
   useDirtyClose: () => ({
     onOpenChange: () => undefined,
     confirmOpen: false,

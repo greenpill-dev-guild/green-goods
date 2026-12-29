@@ -2,7 +2,7 @@
  * @vitest-environment happy-dom
  */
 
-import type { ReviewOlderRecords } from "@green-goods/shared/hooks/admin-ui/review/review.workbenchModel";
+import type { ReviewOlderRecords } from "@green-goods/shared/hooks/hub-ui/review/review.workbenchModel";
 import type { Address, Work } from "@green-goods/shared/types/domain";
 import { fireEvent, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";

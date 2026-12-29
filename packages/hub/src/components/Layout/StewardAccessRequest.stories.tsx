@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react";
 import { DEFAULT_CHAIN_ID } from "@green-goods/shared/config/default-chain";
 import { queryKeys } from "@green-goods/shared/config/query-keys/registry";
 import esMessages from "@green-goods/shared/i18n/es.json";
-import type { StewardAccessRequestController } from "@green-goods/shared/hooks/admin-ui/layout/useStewardAccessRequestController";
+import type { StewardAccessRequestController } from "@green-goods/shared/hooks/hub-ui/layout/useStewardAccessRequestController";
 import type { GardenJoinRequestSelfRecord } from "@green-goods/shared/public-contracts/join-requests";
 import type { Garden } from "@green-goods/shared/types/domain";
 import { useState } from "react";

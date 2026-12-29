@@ -7,7 +7,7 @@ import { Alert } from "@green-goods/shared/components/Alert";
 import { Button } from "@green-goods/shared/components/Button";
 import { FactList, FactRow } from "@green-goods/shared/components/Cards/FactRow";
 import { EmptyState } from "@green-goods/shared/components/ListPrimitives";
-import type { CommunityWorkspace } from "@green-goods/shared/hooks/admin-ui/community/useCommunityWorkspaceController";
+import type { CommunityWorkspace } from "@green-goods/shared/hooks/hub-ui/community/useCommunityWorkspaceController";
 import { useGardenMemberEmails } from "@green-goods/shared/hooks/garden/useGardenJoinRequests";
 import { useRemoveMemberRoles } from "@green-goods/shared/hooks/garden/useGardenOperations";
 import { useMediaQuery } from "@green-goods/shared/hooks/ui/useMediaQuery";

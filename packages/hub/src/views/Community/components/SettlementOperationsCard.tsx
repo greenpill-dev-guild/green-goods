@@ -5,8 +5,8 @@ import { FactList, FactRow } from "@green-goods/shared/components/Cards/FactRow"
 import { StatusBadge } from "@green-goods/shared/components/StatusBadge";
 import { toastService } from "@green-goods/shared/components/Toast/toast.service";
 import { SETTLEMENT_ENABLED } from "@green-goods/shared/config/app";
-import type { SettlementOperationsController } from "@green-goods/shared/hooks/admin-ui/pool/controller.types";
-import { useSettlementOperationsController } from "@green-goods/shared/hooks/admin-ui/pool/useSettlementOperationsController";
+import type { SettlementOperationsController } from "@green-goods/shared/hooks/hub-ui/pool/controller.types";
+import { useSettlementOperationsController } from "@green-goods/shared/hooks/hub-ui/pool/useSettlementOperationsController";
 import { useState } from "react";
 import { type IntlShape, useIntl } from "react-intl";
 import { AdminCard, AdminCardTitle } from "@/components/AdminCard";

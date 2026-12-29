@@ -1,8 +1,8 @@
 import type {
   GroupAvailability,
   GroupTakeUpCounts,
-} from "@green-goods/shared/hooks/client-ui/pool/usePromiseGroupController";
-import type { TakeUpGroupEntry } from "@green-goods/shared/hooks/client-ui/pool/usePromiseGroups";
+} from "@green-goods/shared/hooks/app-ui/pool/usePromiseGroupController";
+import type { TakeUpGroupEntry } from "@green-goods/shared/hooks/app-ui/pool/usePromiseGroups";
 import { CommitmentRow } from "@green-goods/shared/components/Cards/CommitmentRow/CommitmentRow";
 import { formatCommitmentUnits } from "@green-goods/shared/i18n/commitmentUnits";
 import { type IntlShape, useIntl } from "react-intl";

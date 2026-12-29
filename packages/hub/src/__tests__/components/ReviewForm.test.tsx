@@ -41,7 +41,7 @@ const {
   mockToastError: vi.fn(),
 }));
 
-vi.mock("@green-goods/shared/hooks/admin-ui/useAdminUploadPolicy", () => ({
+vi.mock("@green-goods/shared/hooks/hub-ui/useAdminUploadPolicy", () => ({
   useAdminUploadPolicy: () => async () => true,
 }));
 

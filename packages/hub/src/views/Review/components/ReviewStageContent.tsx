@@ -1,12 +1,12 @@
 import type {
   ReviewPipelineStage,
   ReviewWorkScope,
-} from "@green-goods/shared/hooks/admin-ui/review/review.utils";
+} from "@green-goods/shared/hooks/hub-ui/review/review.utils";
 import {
   type ReviewActionSummary,
   type ReviewOlderRecords,
   selectReviewStageContent,
-} from "@green-goods/shared/hooks/admin-ui/review/review.workbenchModel";
+} from "@green-goods/shared/hooks/hub-ui/review/review.workbenchModel";
 import type { Address, Work } from "@green-goods/shared/types/domain";
 import type { CommitmentsToConfirm } from "@green-goods/shared/hooks/commitment-pooling/useCommitmentsToConfirm";
 import type { ReviewBatch } from "@green-goods/shared/hooks/work/useWorkApproval";

@@ -125,7 +125,7 @@ vi.mock("@green-goods/shared/stores/workFlowTypes", () => ({
   },
 }));
 
-vi.mock("@green-goods/shared/hooks/client-ui/work/useWorkSubmissionFlowController", () => ({
+vi.mock("@green-goods/shared/hooks/app-ui/work/useWorkSubmissionFlowController", () => ({
   useWorkSubmissionFlowController: () => ({
     ...mockForm,
     ...mockSelection,

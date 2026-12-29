@@ -9,7 +9,7 @@ import {
   countSeedCopies,
   type CreationSendMode,
   type SeedCopyProgress,
-} from "@green-goods/shared/hooks/admin-ui/pool/useSeedTray";
+} from "@green-goods/shared/hooks/hub-ui/pool/useSeedTray";
 
 export type CreationPassState =
   | { phase: "ready" }

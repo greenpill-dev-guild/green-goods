@@ -10,8 +10,8 @@ import {
   DOMAIN_FILTER_OPTIONS,
   getActionLifecycleState,
   getWorkbenchTone,
-} from "@green-goods/shared/hooks/admin-ui/actions/actions.utils";
-import { useActionsController } from "@green-goods/shared/hooks/admin-ui/actions/useActionsController";
+} from "@green-goods/shared/hooks/hub-ui/actions/actions.utils";
+import { useActionsController } from "@green-goods/shared/hooks/hub-ui/actions/useActionsController";
 import { useMediaQuery } from "@green-goods/shared/hooks/ui/useMediaQuery";
 import { localizeAction } from "@green-goods/shared/utils/action/translations";
 import { RiFileListLine } from "@remixicon/react";

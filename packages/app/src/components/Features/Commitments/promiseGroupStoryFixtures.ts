@@ -10,7 +10,7 @@ import {
   commitmentNeedsSeat,
   type InboxCommitment,
 } from "@green-goods/shared/commitment-pooling";
-import type { TakeUpGroupEntry } from "@green-goods/shared/hooks/client-ui/pool/usePromiseGroups";
+import type { TakeUpGroupEntry } from "@green-goods/shared/hooks/app-ui/pool/usePromiseGroups";
 import { groupCommitmentsForDisplay } from "@green-goods/shared/modules/commitment-pooling/display-groups";
 import type { Address } from "@green-goods/shared/types/domain";
 

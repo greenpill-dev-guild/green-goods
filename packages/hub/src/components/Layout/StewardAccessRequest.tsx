@@ -8,7 +8,7 @@ import { StatusBadge } from "@green-goods/shared/components/StatusBadge";
 import {
   type StewardAccessRequestController,
   useStewardAccessRequestController,
-} from "@green-goods/shared/hooks/admin-ui/layout/useStewardAccessRequestController";
+} from "@green-goods/shared/hooks/hub-ui/layout/useStewardAccessRequestController";
 import { gardenJoinRequestErrorMessage } from "@green-goods/shared/modules/garden-join-requests";
 import { GARDEN_JOIN_REQUEST_NOTE_MAX_LENGTH } from "@green-goods/shared/public-contracts/join-requests";
 import { RiErrorWarningLine, RiLoader4Line, RiSeedlingLine } from "@remixicon/react";

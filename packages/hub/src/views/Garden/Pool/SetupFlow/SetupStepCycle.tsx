@@ -1,5 +1,5 @@
 import { Alert } from "@green-goods/shared/components/Alert";
-import type { PoolConsoleController } from "@green-goods/shared/hooks/admin-ui/pool/controller.types";
+import type { PoolConsoleController } from "@green-goods/shared/hooks/hub-ui/pool/controller.types";
 import { CYCLE_NAME_MAX_LENGTH } from "@green-goods/shared/modules/commitment-pooling/cycle-metadata";
 import { useIntl } from "react-intl";
 import { AdminTextField } from "@/components/AdminTextField";

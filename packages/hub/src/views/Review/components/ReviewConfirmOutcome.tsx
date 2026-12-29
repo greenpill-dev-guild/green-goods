@@ -1,5 +1,5 @@
 import { StatusBadge } from "@green-goods/shared/components/StatusBadge";
-import type { ConfirmQueueRow } from "@green-goods/shared/hooks/admin-ui/pool/controller.types";
+import type { ConfirmQueueRow } from "@green-goods/shared/hooks/hub-ui/pool/controller.types";
 import { SEND_STAGE_WORDS } from "@green-goods/shared/modules/transactions/send-stage";
 import { RiCheckLine } from "@remixicon/react";
 import { useIntl } from "react-intl";

@@ -2,7 +2,7 @@ import type {
   ItemRowDetail,
   ItemRowTone,
 } from "@green-goods/shared/components/Cards/ItemRow/ItemRow";
-import type { VoucherConsoleView } from "@green-goods/shared/hooks/admin-ui/pool/controller.types";
+import type { VoucherConsoleView } from "@green-goods/shared/hooks/hub-ui/pool/controller.types";
 import {
   type IssuerSafeThreshold,
   selectVoucherAskStage,

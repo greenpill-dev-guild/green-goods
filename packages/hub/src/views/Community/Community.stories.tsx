@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react";
 import { expect, mocked, userEvent, waitFor, within } from "storybook/test";
-import { useSettlementOperationsController } from "@green-goods/shared/hooks/admin-ui/pool/useSettlementOperationsController";
-import { useProtocolFundingOperationsController } from "@green-goods/shared/hooks/admin-ui/pool/useProtocolFundingOperationsController";
+import { useSettlementOperationsController } from "@green-goods/shared/hooks/hub-ui/pool/useSettlementOperationsController";
+import { useProtocolFundingOperationsController } from "@green-goods/shared/hooks/hub-ui/pool/useProtocolFundingOperationsController";
 import {
   STORYBOOK_ADMIN_SHELL_SEEDS,
   STORYBOOK_ADMIN_VAULTS,

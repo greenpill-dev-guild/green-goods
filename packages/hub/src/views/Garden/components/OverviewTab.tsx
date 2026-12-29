@@ -5,7 +5,7 @@ import { useAddressDisplayName } from "@green-goods/shared/hooks/ens/useAddressD
 import { Fragment, type ReactNode, useState } from "react";
 import { EmptyState } from "@green-goods/shared/components/ListPrimitives";
 import { useActionsByUID } from "@green-goods/shared/hooks/action/useAction";
-import type { AdminWorkspaceSectionTab } from "@green-goods/shared/hooks/admin-ui/navigation/workspaceNavigation";
+import type { AdminWorkspaceSectionTab } from "@green-goods/shared/hooks/hub-ui/navigation/workspaceNavigation";
 import { useLocalizedEventTime } from "@green-goods/shared/hooks/app/useLocalizedRelativeTime";
 import type { KarmaIntegrationController } from "@green-goods/shared/hooks/garden/useKarmaIntegration";
 import { useMediaQuery } from "@green-goods/shared/hooks/ui/useMediaQuery";

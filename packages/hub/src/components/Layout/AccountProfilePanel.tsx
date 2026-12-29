@@ -6,7 +6,7 @@ import { DEFAULT_CHAIN_ID } from "@green-goods/shared/config/default-chain";
 import {
   type AccountProfileController,
   useAccountProfileController,
-} from "@green-goods/shared/hooks/admin-ui/layout/useAccountProfileController";
+} from "@green-goods/shared/hooks/hub-ui/layout/useAccountProfileController";
 import { getBlockExplorerAddressUrl } from "@green-goods/shared/utils/eas/explorers";
 import { cn } from "@green-goods/shared/utils/styles/cn";
 import { RiExternalLinkLine, RiLogoutBoxLine, RiSeedlingLine } from "@remixicon/react";

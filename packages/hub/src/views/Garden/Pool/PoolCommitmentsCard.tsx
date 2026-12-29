@@ -5,7 +5,7 @@ import { EmptyState } from "@green-goods/shared/components/ListPrimitives";
 import type {
   PoolConsoleController,
   VoucherConsoleView,
-} from "@green-goods/shared/hooks/admin-ui/pool/controller.types";
+} from "@green-goods/shared/hooks/hub-ui/pool/controller.types";
 import { useMediaQuery } from "@green-goods/shared/hooks/ui/useMediaQuery";
 import type {
   IssuerSafeThreshold,

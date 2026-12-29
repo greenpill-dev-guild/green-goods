@@ -1,6 +1,6 @@
 import type { SheetActionsProps } from "@green-goods/shared/components/Dialog/SheetActions";
 import { useGardens } from "@green-goods/shared/hooks/blockchain/useBaseLists";
-import { useEditConfirmers } from "@green-goods/shared/hooks/admin-ui/pool/usePoolConsoleController";
+import { useEditConfirmers } from "@green-goods/shared/hooks/hub-ui/pool/usePoolConsoleController";
 import {
   type ConfirmerEditCopy,
   type ConfirmerRule,
