@@ -4,12 +4,15 @@ import type { Address } from "../../types/domain";
 import type { GardenVault } from "../../types/vaults";
 import { AAVE_V3_POOL_ABI, rayToApr, rayToApy } from "../../utils/blockchain/aave";
 import { OCTANT_MODULE_ABI, OCTANT_VAULT_ABI } from "../../utils/blockchain/abis/octant";
+import { YIELD_SPLITTER_ABI } from "../../utils/blockchain/abis/yield";
 import { isZeroAddress } from "../../utils/blockchain/address";
 import { getRpcUrl } from "../../utils/blockchain/chain-registry";
 import { getNetworkContracts } from "../../utils/blockchain/contracts";
 import { AAVE_V3_POOL } from "../../utils/blockchain/vaults";
 
 export interface PublicVaultYield {
+  valueByVault: Record<string, bigint | undefined>;
+  heldByVault: Record<string, bigint | undefined>;
   yieldByVault: Record<string, bigint | undefined>;
   ratesByAsset: Record<string, { apr: number; apy: number } | undefined>;
 }
@@ -21,6 +24,7 @@ const STRATEGY_ACCOUNTING_ABI = parseAbi([
 
 interface VaultAccounting {
   key: string;
+  recordedAssets: bigint;
   totalDebt: bigint;
   readDebt: bigint;
   assets: bigint;
@@ -33,12 +37,17 @@ export async function readPublicVaultYield(
   chainId: number,
   signal?: AbortSignal
 ): Promise<PublicVaultYield> {
-  const result: PublicVaultYield = { yieldByVault: {}, ratesByAsset: {} };
+  const result: PublicVaultYield = {
+    valueByVault: {},
+    heldByVault: {},
+    yieldByVault: {},
+    ratesByAsset: {},
+  };
   if (vaults.length === 0) return result;
   if (vaults.some((vault) => vault.chainId !== chainId)) {
     throw new Error("Public vault yield requires vaults from one chain");
   }
-  const moduleAddress = getNetworkContracts(chainId).octantModule;
+  const { octantModule: moduleAddress, yieldSplitter } = getNetworkContracts(chainId);
   if (isZeroAddress(moduleAddress)) throw new Error("Octant module unavailable");
 
   const client = createPublicClient({
@@ -64,22 +73,60 @@ export async function readPublicVaultYield(
             functionName: "get_default_queue",
           },
           { address: vault.vaultAddress, abi: OCTANT_VAULT_ABI, functionName: "totalDebt" },
+          { address: vault.vaultAddress, abi: OCTANT_VAULT_ABI, functionName: "totalAssets" },
+          {
+            address: yieldSplitter,
+            abi: YIELD_SPLITTER_ABI,
+            functionName: "gardenShares",
+            args: [vault.garden, vault.vaultAddress],
+          },
+          {
+            address: vault.vaultAddress,
+            abi: OCTANT_VAULT_ABI,
+            functionName: "balanceOf",
+            args: [yieldSplitter],
+          },
         ] as const
     ),
   });
 
   const calls: ContractFunctionParameters[] = [];
+  const resolverOffsets = new Map<string, number>();
   const accounting: VaultAccounting[] = [];
   const positions: { vault: VaultAccounting; strategy: Address; offset: number }[] = [];
   for (const [index, vault] of vaults.entries()) {
-    const current = headers[index * 3];
-    const queue = headers[index * 3 + 1];
-    const debt = headers[index * 3 + 2];
+    const key = vault.vaultAddress.toLowerCase();
+    const [current, queue, debt, recorded, registered, held] = headers.slice(
+      index * 6,
+      index * 6 + 6
+    );
+    // The resolver's shares are already included in totalAssets. Value them separately
+    // for disclosure only, and never attribute unregistered shares to this garden.
+    if (
+      registered?.status === "success" &&
+      typeof registered.result === "bigint" &&
+      held?.status === "success" &&
+      typeof held.result === "bigint" &&
+      registered.result <= held.result
+    ) {
+      if (registered.result === 0n) result.heldByVault[key] = 0n;
+      else {
+        resolverOffsets.set(key, calls.length);
+        calls.push({
+          address: vault.vaultAddress,
+          abi: OCTANT_VAULT_ABI,
+          functionName: "convertToAssets",
+          args: [registered.result],
+        });
+      }
+    }
+    if (recorded?.status !== "success" || typeof recorded.result !== "bigint") continue;
     if (current?.status !== "success" || typeof current.result !== "string") continue;
     if (queue?.status !== "success" || !Array.isArray(queue.result)) continue;
     if (debt?.status !== "success" || typeof debt.result !== "bigint") continue;
     const entry: VaultAccounting = {
-      key: vault.vaultAddress.toLowerCase(),
+      key,
+      recordedAssets: recorded.result,
       totalDebt: debt.result,
       readDebt: 0n,
       assets: 0n,
@@ -128,6 +175,11 @@ export async function readPublicVaultYield(
     }
   }
   const reads = calls.length ? await client.multicall({ blockNumber, contracts: calls }) : [];
+  for (const [key, offset] of resolverOffsets) {
+    const value = reads[offset];
+    if (value?.status === "success" && typeof value.result === "bigint")
+      result.heldByVault[key] = value.result;
+  }
   const conversions: ContractFunctionParameters[] = [];
   const conversionOwners: VaultAccounting[] = [];
   for (const { vault, strategy, offset } of positions) {
@@ -171,8 +223,12 @@ export async function readPublicVaultYield(
     // A custom queue can omit a funded strategy. Withhold a partial total rather than
     // silently reporting zero or subtracting debt whose assets were never measured.
     if (!vault.complete || vault.readDebt !== vault.totalDebt) continue;
-    result.yieldByVault[vault.key] =
-      vault.assets > vault.totalDebt ? vault.assets - vault.totalDebt : 0n;
+    if (vault.totalDebt > vault.recordedAssets) continue;
+    // Replace booked debt with the marked strategy positions. Losses reduce value
+    // even though there is no positive yield to harvest.
+    const change = vault.assets - vault.totalDebt;
+    result.valueByVault[vault.key] = vault.recordedAssets + change;
+    result.yieldByVault[vault.key] = change > 0n ? change : 0n;
   }
   for (const [key, offset] of rateOffsets) {
     const read = reads[offset];

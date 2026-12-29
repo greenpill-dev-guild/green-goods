@@ -183,20 +183,37 @@ function GardenVaultMetrics({
   // A Garden without Vaults leaves the line out; a failed read says so instead of vanishing.
   if (assets.length === 0 && !unavailable) return null;
 
-  const items = assets
-    .filter((asset) => asset.currentValue > 0n)
-    .map((asset) => ({ label: formatGardenVaultAmount(asset) }));
-  const accruedLabels = assets
-    .filter((asset) => (asset.accruedYield ?? 0n) > 0n)
-    .map((asset) => formatGardenVaultAmount(asset, asset.accruedYield ?? 0n));
-  if (accruedLabels.length > 0) {
+  const items = assets.flatMap((asset) => {
+    if (asset.currentValue === undefined) {
+      return [
+        {
+          label: formatMessage(
+            {
+              id: "public.fund.gardenBalanceUnavailable",
+              defaultMessage: "{asset} balance unavailable",
+            },
+            { asset: asset.symbol }
+          ),
+        },
+      ];
+    }
+    return asset.currentValue > 0n
+      ? [{ label: formatGardenVaultAmount(asset, asset.currentValue) }]
+      : [];
+  });
+  const yields = assets.flatMap((asset) =>
+    asset.accruingYield !== undefined && asset.accruingYield > 0n
+      ? [formatGardenVaultAmount(asset, asset.accruingYield)]
+      : []
+  );
+  if (yields.length > 0) {
     items.push({
       label: formatMessage(
         {
           id: "public.fund.gardenAccruedYield",
-          defaultMessage: "Yield accrued {assets}",
+          defaultMessage: "Yield awaiting harvest {assets}",
         },
-        { assets: accruedLabels.join(" / ") }
+        { assets: yields.join(" / ") }
       ),
     });
   }
@@ -222,9 +239,6 @@ function GardenVaultMetrics({
   );
 }
 
-function formatGardenVaultAmount(
-  asset: PublicVaultSummaryAsset,
-  value = asset.currentValue
-): string {
+function formatGardenVaultAmount(asset: PublicVaultSummaryAsset, value: bigint): string {
   return `${formatTokenAmount(value, asset.decimals, 4, undefined, true)} ${asset.symbol}`;
 }
