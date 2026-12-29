@@ -2,7 +2,7 @@
 
 **25 December 2026.** Start with the [two-device pilot](spec.md#two-device-pilot). The [sharing contract](community-sharing.md#private-processing) owns private sessions. [D64 to D84](spec.md#decision-log) govern, and the sequences below were brought into line with them for a local garden. Two are marked as later: reading pages in the extension, and publication. The broader release sequences include capabilities outside the first test. Nothing drawn here has run on a device.
 
-**26 December 2026.** Since D91 a thing is private until its author shares it into the garden. After that the garden decides what leaves it: stewards decide now, under a written rule a vote can replace. The author still chooses whether her name appears and can take her words back until they are public. Public and Onchain are separate additions to a Local garden (D90).
+**26 December 2026.** Since D91 a thing is private until its author shares it into the garden. After that the garden decides what leaves it: stewards decide now, under a written rule a vote can replace. The author still chooses whether her name appears and can take her words back until they are public, or, for work, until a steward approves it (D156). Public and Onchain are separate additions to a Local garden (D90).
 
 ## From a shared phone to the Hub
 
@@ -51,7 +51,7 @@ flowchart TB
   end
   PRev -->|"The author shares<br/>the whole entry<br/>with the garden"| File["Signed, encrypted file"]
   File --> Recv
-  File -.->|"Later lane: ciphertext only"| Box[("Hosted mailbox<br/>Solid preferred")]
+  File -.->|"Later lane: ciphertext only"| Box[("Hosted mailbox<br/>a private Space")]
   Box -.-> Recv
   CRev -->|"A steward approves a new projection<br/>for the garden"| PSum
   CRev -.->|"Later lane: a steward approves<br/>before any upload"| Rel
@@ -179,7 +179,7 @@ sequenceDiagram
   participant R as Reviewer's device
   A->>A: Choose revision, fields, recipients, purpose and destination
   A->>M: Are the recipients current members and is the list fresh
-  M-->>A: Yes, or sharing pauses when the list is older than the garden's limit, thirty days by default
+  M-->>A: Yes, or sharing pauses when the list is older than thirty days
   A->>A: Record the author's share approval
   A->>A: Sign the manifest, encrypt under a fresh key, wrap the key to each recipient device
   A->>F: Export the file
@@ -285,7 +285,7 @@ sequenceDiagram
   S->>S: Sign member list version n+1 without the device
   Note over A: Still holds version n
   A-->>X: A file shared now is still wrapped to the removed device
-  Note over A,X: The garden's limit, thirty days by default, bounds this window
+  Note over A,X: The limit of thirty days bounds this window
   S-->>A: Any file that carries version n+1
   A->>A: Adopt version n+1
   A->>A: A file prepared earlier is rebuilt without the device
