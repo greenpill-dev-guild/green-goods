@@ -1,42 +1,43 @@
 #!/usr/bin/env node
 
 /**
- * Run JS dev CLIs under real system Node, even when invoked from `bun run`.
+ * Run JS dev CLIs under real system Node aligned with `.mise.toml`, even when
+ * invoked from `bun run` or a plain terminal with a different Node/Bun ahead on
+ * PATH.
  *
  * Bun injects a temporary `node` shim into child process PATH. That is useful
- * for many package scripts, but Vite HTTPS dev servers currently fail HMR WSS
- * handshakes when the Vite CLI is forced through Bun. This wrapper re-execs
- * itself under a non-Bun Node and then launches the requested local CLI.
+ * for many package scripts, but Vite HTTPS dev servers and several Node-only
+ * tools fail when forced through Bun or an unsupported Node major (such as Node
+ * 24). This wrapper re-execs itself under the repository's pinned Node (falling
+ * back to the `package.json` engines range), puts the pinned Bun and Foundry
+ * directories first on PATH when installed in mise, and fails with an explicit
+ * version message when the required runtime is missing.
  */
 
-import { accessSync, constants, realpathSync } from "node:fs";
+import { accessSync, constants, existsSync, realpathSync } from "node:fs";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import {
+  assertPinnedBun,
+  isAcceptedNodeVersion,
+  majorVersion,
+  readEnginesNodeFloor,
+  readPinnedBunVersion,
+  readPinnedNodeVersion,
   reexecUnderCompatibleNodeIfNeeded,
-  reexecUnderSystemNodeIfNeeded,
+  withPinnedToolchainEnv,
 } from "../lib/dev-shared.js";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const projectRoot = path.resolve(__dirname, "../..");
-
-reexecUnderSystemNodeIfNeeded({
-  scriptPath: __filename,
-  sentinel: "GREEN_GOODS_NODE_CLI_REEXEC",
-  cwd: process.cwd(),
-});
+const CALLER_BUN_ENV = "GREEN_GOODS_NODE_CLI_CALLER_BUN";
 
 function usage(exitCode = 0) {
   const stream = exitCode === 0 ? process.stdout : process.stderr;
   stream.write("Usage: node scripts/dev/node-cli.js <cli-or-path> [...args]\n");
   process.exit(exitCode);
-}
-
-function isSupportedNodeVersion(version) {
-  const [major, minor] = version.split(".").map((value) => Number.parseInt(value, 10));
-  return (major === 22 && minor >= 12) || (major === 20 && minor >= 19);
 }
 
 function executableExists(candidate) {
@@ -48,20 +49,40 @@ function executableExists(candidate) {
   }
 }
 
-function assertCompatibleNode() {
-  if (process.versions.bun) {
-    process.stderr.write(
-      "node-cli.js is still running under Bun. Install Node 20.19+ or 22.12+ on PATH and retry.\n"
+export function formatProbeDiagnostics(probeFailures = []) {
+  if (probeFailures.length === 0) return "";
+  const lines = probeFailures.map((failure) => `  - ${failure.candidate}: ${failure.detail}`);
+  return `\nNode probe failures:\n${lines.join("\n")}`;
+}
+
+export function formatUnsupportedNodeMessage({
+  bunRuntime = "",
+  nodeVersion = "",
+  pinnedNode,
+  minimumNode,
+  probeFailures = [],
+}) {
+  const pinnedMajor = majorVersion(pinnedNode);
+  const rangeText = pinnedMajor !== null
+    ? `>=${minimumNode} <${pinnedMajor + 1}`
+    : `>=${minimumNode}`;
+  const diagnostics = formatProbeDiagnostics(probeFailures);
+
+  if (bunRuntime) {
+    return (
+      `node-cli.js is still running under Bun ${bunRuntime}. ` +
+      `This repository pins Node ${pinnedNode} in .mise.toml (package.json engines: ${rangeText}). ` +
+      `Run \`mise install\` or wrap the command with \`mise exec -- <command>\`.` +
+      `${diagnostics}\n`
     );
-    process.exit(1);
   }
 
-  if (!isSupportedNodeVersion(process.versions.node)) {
-    process.stderr.write(
-      `Node ${process.versions.node} is not supported by Vite 7. Use Node 20.19+ or 22.12+.\n`
-    );
-    process.exit(1);
-  }
+  return (
+    `Node ${nodeVersion} is not supported. ` +
+    `This repository pins Node ${pinnedNode} in .mise.toml (package.json engines: ${rangeText}). ` +
+    `Run \`mise install\` or wrap the command with \`mise exec -- <command>\`.` +
+    `${diagnostics}\n`
+  );
 }
 
 function resolveLocalCli(command) {
@@ -82,41 +103,102 @@ function resolveLocalCli(command) {
   return command;
 }
 
-function nodeFirstPath() {
-  const nodeDir = path.dirname(process.execPath);
-  const entries = (process.env.PATH || "")
-    .split(path.delimiter)
-    .filter(Boolean)
-    .filter((entry) => !entry.includes("bun-node"));
-  return [nodeDir, ...entries].join(path.delimiter);
+function runDirect() {
+  const [command, ...args] = process.argv.slice(2);
+  if (!command || command === "--help" || command === "-h") usage(command ? 0 : 1);
+
+  const pinnedNode = readPinnedNodeVersion(projectRoot);
+  const minimumNode = readEnginesNodeFloor(projectRoot);
+  const pinnedBun = readPinnedBunVersion(projectRoot);
+  const isAccepted = (version) =>
+    isAcceptedNodeVersion(version, { pinned: pinnedNode, minimum: minimumNode });
+
+  const callerBun = process.versions.bun || process.env[CALLER_BUN_ENV] || "";
+  const extraEnv = callerBun && callerBun !== pinnedBun ? { [CALLER_BUN_ENV]: callerBun } : {};
+  const probeFailures = [];
+  const recordFailure = (failure) => {
+    if (!probeFailures.some((entry) => entry.candidate === failure.candidate && entry.detail === failure.detail)) {
+      probeFailures.push(failure);
+    }
+  };
+
+  // Prefer the exact `.mise.toml` Node pin first (one direct re-exec, never
+  // bouncing through Node 24), then fall back to any Node in the accepted
+  // `package.json` engines range.
+  reexecUnderCompatibleNodeIfNeeded({
+    scriptPath: __filename,
+    sentinel: "GREEN_GOODS_NODE_CLI_REEXEC",
+    cwd: process.cwd(),
+    isSupported: (version) => version === pinnedNode,
+    onProbeFailure: recordFailure,
+    extraEnv,
+  });
+
+  if (process.versions.bun || !isAccepted(process.versions.node || "")) {
+    reexecUnderCompatibleNodeIfNeeded({
+      scriptPath: __filename,
+      sentinel: "GREEN_GOODS_NODE_CLI_COMPAT_REEXEC",
+      cwd: process.cwd(),
+      isSupported: isAccepted,
+      onProbeFailure: recordFailure,
+      extraEnv,
+    });
+  }
+
+  if (process.versions.bun || !isAccepted(process.versions.node || "")) {
+    process.stderr.write(
+      formatUnsupportedNodeMessage({
+        bunRuntime: process.versions.bun || "",
+        nodeVersion: process.versions.node || "",
+        pinnedNode,
+        minimumNode,
+        probeFailures,
+      }),
+    );
+    process.exit(1);
+  }
+
+  const childEnv = withPinnedToolchainEnv({
+    cwd: projectRoot,
+    env: process.env,
+    node: process.execPath,
+    stripBunNodeShims: true,
+  });
+  delete childEnv[CALLER_BUN_ENV];
+
+  const invokedFromWrongBun = Boolean(callerBun && callerBun !== pinnedBun);
+  if (command === "bun" || invokedFromWrongBun) {
+    const bunCheck = assertPinnedBun({
+      cwd: projectRoot,
+      env: childEnv,
+      required: command === "bun",
+    });
+    if (!bunCheck.ok) {
+      process.stderr.write(`${bunCheck.message}\n`);
+      process.exit(1);
+    }
+  }
+
+  const cliPath = resolveLocalCli(command);
+  const result = spawnSync(cliPath, args, {
+    cwd: process.cwd(),
+    env: childEnv,
+    stdio: "inherit",
+  });
+
+  if (result.error) {
+    process.stderr.write(`${result.error.message}\n`);
+    process.exit(1);
+  }
+
+  process.exit(result.status ?? (result.signal ? 1 : 0));
 }
 
-const [command, ...args] = process.argv.slice(2);
-if (!command || command === "--help" || command === "-h") usage(command ? 0 : 1);
+const isDirectRun =
+  Boolean(process.argv[1]) &&
+  existsSync(process.argv[1]) &&
+  realpathSync(process.argv[1]) === realpathSync(__filename);
 
-reexecUnderCompatibleNodeIfNeeded({
-  scriptPath: __filename,
-  sentinel: "GREEN_GOODS_NODE_CLI_COMPAT_REEXEC",
-  cwd: process.cwd(),
-  isSupported: isSupportedNodeVersion,
-});
-assertCompatibleNode();
-
-const cliPath = resolveLocalCli(command);
-const result = spawnSync(cliPath, args, {
-  cwd: process.cwd(),
-  env: {
-    ...process.env,
-    NODE: process.execPath,
-    npm_node_execpath: process.execPath,
-    PATH: nodeFirstPath(),
-  },
-  stdio: "inherit",
-});
-
-if (result.error) {
-  process.stderr.write(`${result.error.message}\n`);
-  process.exit(1);
+if (isDirectRun) {
+  runDirect();
 }
-
-process.exit(result.status ?? (result.signal ? 1 : 0));

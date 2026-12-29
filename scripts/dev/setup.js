@@ -21,10 +21,11 @@ import {
   commandExists,
   dependencyReadiness,
   commandVersion,
+  inspectPinnedBun,
   inspectPinnedNode,
   inspectPinnedSubmodules,
-  majorVersion,
   readEnginesNodeFloor,
+  readPinnedBunVersion,
   readPinnedNodeVersion,
   resolveSubmoduleSetupAction,
 } from "../lib/dev-shared.js";
@@ -32,6 +33,7 @@ import {
 const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const requiredFoundryVersion = readPinnedFoundryVersion(projectRoot);
 const requiredNodeVersion = readPinnedNodeVersion(projectRoot);
+const requiredBunVersion = readPinnedBunVersion(projectRoot);
 const minimumNodeVersion = readEnginesNodeFloor(projectRoot);
 
 const validProfiles = new Set(["host", "isolated", "cloud"]);
@@ -349,19 +351,24 @@ function checkNodeVersion() {
   return node.state !== "mismatched";
 }
 
-function checkVersion(cmd, minVersion, name) {
-  const version = commandVersion(cmd);
-  if (!version) {
-    log.error(`${name} not found`);
-    return false;
+function checkBunVersion() {
+  const bun = inspectPinnedBun({ pinned: requiredBunVersion });
+  if (bun.state === "matched") {
+    log.success(`Bun ${bun.detail}`);
+    return "matched";
   }
-  const major = majorVersion(version);
-  if (major !== null && major >= minVersion) {
-    log.success(`${name} ${version.split("\n")[0]}`);
-    return true;
+  if (bun.state === "mismatched") {
+    log.error(`Bun ${bun.detail}`);
+    console.log(`${c.dim}Fix: ${bun.fix}${c.reset}`);
+    return "mismatched";
   }
-  log.error(`${name} version ${minVersion}+ required`);
-  return false;
+  if (bun.path) {
+    log.warning(`Bun ${bun.detail}`);
+    console.log(`${c.dim}Fix: ${bun.fix}${c.reset}`);
+    return "unknown";
+  }
+  log.error("Bun not found");
+  return "missing";
 }
 
 function checkDocker() {
@@ -484,17 +491,19 @@ console.log(`\n${c.green}🌱 Green Goods Setup${c.reset}${c.dim} (${options.pro
 
 log.info("Checking dependencies...\n");
 const hasNode = checkNodeVersion();
-let hasBun = checkVersion("bun", 1, "bun");
+const bunStatus = checkBunVersion();
+let hasBun = bunStatus !== "missing";
 const hasGit = checkCommand("git", "Git");
 const hasDocker = isHost ? checkDocker() : false;
 const hasForge = checkFoundryVersion();
 
 console.log("");
 
-if (!hasNode || !hasGit) {
+if (!hasNode || bunStatus === "mismatched" || !hasGit) {
   log.error("Missing required dependencies. Install them and try again.\n");
   console.log(`${c.dim}Required:${c.reset}
   • Node.js ${minimumNodeVersion} or later in the same major (.mise.toml pins ${requiredNodeVersion}): mise install, or https://nodejs.org
+  • Bun ${requiredBunVersion} (.mise.toml pin): mise install, or mise exec -- <command>
   • Git: https://git-scm.com\n`);
   process.exit(1);
 }

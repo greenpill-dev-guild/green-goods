@@ -5,14 +5,16 @@ import { spawnSync } from "node:child_process";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { dependencyReadiness, fixtureGitEnvironment, readEnginesNodeFloor, readPinnedNodeVersion } from "../lib/dev-shared.js";
+import { dependencyReadiness, fixtureGitEnvironment, readEnginesNodeFloor, readPinnedBunVersion, readPinnedNodeVersion } from "../lib/dev-shared.js";
 import { createBaselineEnv } from "../lib/setup-env.mjs";
+import { formatUnsupportedNodeMessage } from "./node-cli.js";
 import { applyGroupEnvironment } from "./stack.js";
 
 const projectRoot = fileURLToPath(new URL("../..", import.meta.url));
 const bun = spawnSync("command -v bun", { shell: true, encoding: "utf8" }).stdout.trim();
 const setupArguments = ["--profile", "isolated", "--install", "skip", "--env-mode", "skip"];
 const pinnedNode = readPinnedNodeVersion(projectRoot);
+const pinnedBun = readPinnedBunVersion(projectRoot);
 // The lowest Node the repository accepts. Using it rather than the pin proves
 // the gate opens across the whole engines range, not just on one exact version.
 const lowestAcceptedNode = readEnginesNodeFloor(projectRoot);
@@ -223,4 +225,98 @@ test("Codex installs in the dev machine when there is one, after Git's own write
   assert.deepEqual(run(" abc packages/one (v1)\n"), setupOnly);
   // Fetching would reset the second one, which someone checked out on purpose. Setup refuses that state.
   for (const state of ["+", "U"]) assert.deepEqual(run(`-abc packages/one\n${state}def packages/two (v2)\n`), setupOnly);
+});
+
+test("setup and doctor fail with the pinned Bun version when PATH resolves a mismatched Bun", (t) => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), "gg-bun-pin-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  writeStub(path.join(dir, "bun"), "echo 1.4.2");
+
+  const env = {
+    ...process.env,
+    MISE_DATA_DIR: path.join(dir, "absent-mise"),
+    PATH: `${dir}${path.delimiter}${process.env.PATH}`,
+  };
+
+  const setup = spawnSync(process.execPath, ["scripts/dev/setup.js", ...setupArguments], {
+    cwd: projectRoot,
+    encoding: "utf8",
+    env,
+  });
+  assert.equal(setup.status, 1, setup.stdout);
+  assert.match(setup.stdout, /Bun 1\.4\.2/);
+  assert.match(setup.stdout, new RegExp(`\\.mise\\.toml pins ${pinnedBun.replaceAll(".", "\\.")}`));
+
+  const workspace = doctorWorkspace(t);
+  const doctor = spawnSync(process.execPath, ["scripts/dev/doctor.js", "--profile", "web", "--json"], {
+    cwd: workspace,
+    encoding: "utf8",
+    env,
+  });
+  assert.ifError(doctor.error);
+  const bunCheck = JSON.parse(doctor.stdout).results.find((entry) => entry.check === "tool:bun");
+  assert.equal(bunCheck.level, "fail");
+  assert.match(bunCheck.detail, /1\.4\.2/);
+  assert.match(bunCheck.detail, new RegExp(`\\.mise\\.toml pins ${pinnedBun.replaceAll(".", "\\.")}`));
+  assert.match(bunCheck.fix, /mise install|mise exec --/);
+});
+
+test("node-cli prepends pinned mise Bun on PATH and refuses mismatched Bun when pinned install is absent", (t) => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), "gg-node-cli-toolchain-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+
+  const staleBin = path.join(dir, "stale-bin");
+  writeStub(path.join(staleBin, "bun"), "echo 1.4.2");
+
+  // With the pinned Bun installed in MISE_DATA_DIR, node-cli puts it ahead of stale Bun on PATH.
+  const miseData = path.join(dir, "mise");
+  const pinnedBunBin = path.join(miseData, "installs/bun", pinnedBun, "bin/bun");
+  writeStub(pinnedBunBin, `echo ${pinnedBun}`);
+
+  const resolved = spawnSync(
+    process.execPath,
+    ["scripts/dev/node-cli.js", "bun", "--version"],
+    {
+      cwd: projectRoot,
+      encoding: "utf8",
+      env: {
+        ...process.env,
+        MISE_DATA_DIR: miseData,
+        PATH: `${staleBin}${path.delimiter}${path.dirname(process.execPath)}${path.delimiter}/usr/bin${path.delimiter}/bin`,
+      },
+    },
+  );
+  assert.equal(resolved.status, 0, resolved.stderr);
+  assert.equal(resolved.stdout.trim(), pinnedBun);
+
+  // Without the pinned Bun in MISE_DATA_DIR, invoking bun through node-cli fails naming .mise.toml.
+  const refused = spawnSync(
+    process.execPath,
+    ["scripts/dev/node-cli.js", "bun", "--version"],
+    {
+      cwd: projectRoot,
+      encoding: "utf8",
+      env: {
+        ...process.env,
+        MISE_DATA_DIR: path.join(dir, "absent-mise"),
+        PATH: `${staleBin}${path.delimiter}${path.dirname(process.execPath)}${path.delimiter}/usr/bin${path.delimiter}/bin`,
+      },
+    },
+  );
+  assert.equal(refused.status, 1);
+  assert.match(refused.stderr, /Bun 1\.4\.2 does not match \.mise\.toml/);
+  assert.match(refused.stderr, new RegExp(pinnedBun.replaceAll(".", "\\.")));
+  assert.match(refused.stderr, /mise install|mise exec --/);
+
+  // Unsupported Node message names .mise.toml, engines range, mise exec --, and real probe failures.
+  const nodeFailure = formatUnsupportedNodeMessage({
+    nodeVersion: "24.20.0",
+    pinnedNode,
+    minimumNode: lowestAcceptedNode,
+    probeFailures: [{ candidate: "/mise/shims/node", kind: "error", detail: "exited with status 1 (untrusted)" }],
+  });
+  assert.match(nodeFailure, /Node 24\.20\.0 is not supported/);
+  assert.match(nodeFailure, new RegExp(`\\.mise\\.toml.*>=${lowestAcceptedNode.replaceAll(".", "\\.")}`));
+  assert.match(nodeFailure, /mise exec --/);
+  assert.match(nodeFailure, /\/mise\/shims\/node: exited with status 1 \(untrusted\)/);
 });

@@ -23,9 +23,11 @@ import {
   findInheritedFixtureIdentity,
   findSharedGitSettingChanges,
   inspectPinnedSubmodules,
+  readPinnedMiseTools,
   readSharedGitSettings,
   reexecUnderCompatibleNodeIfNeeded,
   reexecUnderSystemNodeIfNeeded,
+  withPinnedToolchainEnv,
 } from "../lib/dev-shared.js";
 import {
   acquireTestLease,
@@ -365,6 +367,13 @@ export function capabilityRecoveryHint(capability, contractSubmoduleState) {
   }
   if (capability === "manual-attestation-invalid") {
     return 'The supplied --attest text is not usable evidence; state the engine and session, the date as YYYY-MM-DD, and what you observed.';
+  }
+  if (capability === "toolchain.node" || capability === "toolchain.bun" || capability === "toolchain.foundry") {
+    const tool = capability.slice("toolchain.".length);
+    const label = tool === "node" ? "Node" : tool === "bun" ? "Bun" : "Foundry";
+    const pinned = readPinnedMiseTools(projectRoot)[tool];
+    const versionNote = pinned ? `${label} ${pinned}` : label;
+    return `Install ${versionNote} from .mise.toml with \`mise install\`, or wrap the command with \`mise exec -- <command>\`.`;
   }
   if (capability === "arbitrumFork") {
     return "Start the local fork with `bun run --cwd packages/contracts dev:arbitrum-fork`.";
@@ -1446,6 +1455,10 @@ if (isDirectRun) {
     cwd: projectRoot,
     isSupported: (version) => isPinnedCiNodeVersion(version, pinnedNode),
   });
+  Object.assign(
+    process.env,
+    withPinnedToolchainEnv({ cwd: projectRoot, env: process.env, node: process.execPath }),
+  );
   main().catch((error) => {
     console.error(`${colors.red}${error.message}${colors.reset}`);
     process.exitCode = 1;

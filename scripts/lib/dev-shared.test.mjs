@@ -7,7 +7,9 @@ import test from "node:test";
 import * as devShared from "./dev-shared.js";
 
 import {
+  NODE_PROBE_TIMEOUTS_MS,
   REPOSITORY_LOCAL_GIT_VARIABLES,
+  assertPinnedBun,
   clearRepositoryLocalGitVariables,
   findCompatibleNode,
   findInheritedFixtureIdentity,
@@ -15,15 +17,19 @@ import {
   fixtureGitEnvironment,
   dockerEnvironment,
   assertDockerReady,
+  inspectPinnedBun,
   inspectPinnedNode,
   parseSubmoduleStatus,
+  probeNodeVersionDetails,
   profileRequiresContractSubmodules,
   readEnginesNodeFloor,
+  readPinnedBunVersion,
   readPinnedNodeVersion,
   readSharedGitSettings,
   reexecUnderCompatibleNodeIfNeeded,
   resolveSubmoduleSetupAction,
   resolveVitestMaxWorkers,
+  withPinnedToolchainEnv,
 } from "./dev-shared.js";
 
 const GIBIBYTE = 1024 ** 3;
@@ -708,4 +714,175 @@ test("a Git lookup failure is diagnostic rather than an empty healthy inventory"
     assert.equal(rows[0].state, "git-error");
     assert.equal(rows[0].level, "warn");
   }
+});
+
+test("Node probe retries on ETIMEDOUT under load and stops immediately on real failures", () => {
+  const seenTimeouts = [];
+  let attempt = 0;
+  const recovered = probeNodeVersionDetails("/mise/node", {
+    spawn(_candidate, _args, options) {
+      seenTimeouts.push(options.timeout);
+      attempt += 1;
+      if (attempt === 1) {
+        return { error: Object.assign(new Error("spawnSync ETIMEDOUT"), { code: "ETIMEDOUT" }), status: null, stdout: "", stderr: "" };
+      }
+      return { error: null, status: 0, stdout: "22.23.4\n", stderr: "" };
+    },
+  });
+  assert.equal(recovered.ok, true);
+  assert.equal(recovered.version, "22.23.4");
+  assert.equal(recovered.attempts, 2);
+  assert.deepEqual(seenTimeouts, [...NODE_PROBE_TIMEOUTS_MS]);
+  assert.ok(NODE_PROBE_TIMEOUTS_MS[0] > 2_000, "initial probe timeout must exceed the legacy 2s limit");
+
+  // Repeated timeouts stop after bounded attempts and report the timeout.
+  let timeoutCalls = 0;
+  const exhausted = probeNodeVersionDetails("/hung/node", {
+    timeoutsMs: [3_000, 6_000],
+    spawn() {
+      timeoutCalls += 1;
+      return { error: Object.assign(new Error("timed out"), { code: "ETIMEDOUT" }), status: null, stdout: "", stderr: "" };
+    },
+  });
+  assert.equal(exhausted.ok, false);
+  assert.equal(exhausted.attempts, 2);
+  assert.equal(timeoutCalls, 2);
+  assert.equal(exhausted.failure.kind, "timeout");
+  assert.match(exhausted.failure.detail, /6000ms/);
+
+  // Real failures (non-zero exit, ENOENT, empty stdout) must not retry or be masked.
+  for (const [label, result, expectedDetail] of [
+    ["non-zero exit", { error: null, status: 1, stdout: "", stderr: "mise ERROR untrusted config\nmore" }, /status 1 \(mise ERROR untrusted config\)/],
+    ["missing binary", { error: Object.assign(new Error("spawn ENOENT"), { code: "ENOENT" }), status: null, stdout: "", stderr: "" }, /ENOENT/],
+    ["empty stdout", { error: null, status: 0, stdout: "   \n", stderr: "" }, /without printing a version/],
+  ]) {
+    let calls = 0;
+    const failed = probeNodeVersionDetails("/broken/node", {
+      spawn() {
+        calls += 1;
+        return result;
+      },
+    });
+    assert.equal(failed.ok, false, label);
+    assert.equal(failed.attempts, 1, `${label} must not retry`);
+    assert.equal(calls, 1, `${label} must stop on first failure`);
+    assert.match(failed.failure.detail, expectedDetail, label);
+  }
+});
+
+test("pinned mise Node install is tried before mise shims and PATH when present on disk", (t) => {
+  const root = mkdtempSync(path.join(tmpdir(), "pinned-node-first-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const miseData = path.join(root, "mise");
+  const pinnedInstall = path.join(miseData, "installs/node/22.23.4/bin/node");
+  const shim = path.join(miseData, "shims/node");
+  const pathNode = path.join(root, "homebrew/node");
+  for (const file of [pinnedInstall, shim, pathNode]) {
+    mkdirSync(path.dirname(file), { recursive: true });
+    writeFileSync(file, "#!/bin/sh\necho 22.23.4\n");
+    chmodSync(file, 0o755);
+  }
+  writeFileSync(path.join(root, ".mise.toml"), '[tools]\nnode = "22.23.4"\nbun = "1.4.4"\n');
+
+  const probed = [];
+  const selected = findCompatibleNode({
+    cwd: root,
+    env: { MISE_DATA_DIR: miseData, PATH: path.dirname(pathNode) },
+    isSupported: (version) => version === "22.23.4",
+    probe(candidate) {
+      probed.push(candidate);
+      return candidate === pinnedInstall ? "22.23.4" : "24.20.0";
+    },
+  });
+  assert.equal(selected, pinnedInstall);
+  assert.deepEqual(probed, [pinnedInstall]);
+});
+
+test("pinned Bun reading, inspection, assertion, and toolchain PATH preserve .mise.toml pins", (t) => {
+  const directory = mkdtempSync(path.join(tmpdir(), "pinned-bun-version-"));
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  const write = (tools) => writeFileSync(path.join(directory, ".mise.toml"), tools);
+
+  write('[tools]\nnode = "22.23.4"\nbun = "1.4.4"\nfoundry = "1.7.1"\n');
+  assert.equal(readPinnedBunVersion(directory), "1.4.4");
+  write('[tools]\nbun = "v1.4.4"\n');
+  assert.equal(readPinnedBunVersion(directory), "1.4.4");
+  for (const floating of ['[tools]\nbun = "1"\n', '[tools]\nbun = "latest"\n', '[tools]\nnode = "22.23.4"\n']) {
+    write(floating);
+    assert.throws(() => readPinnedBunVersion(directory), /exact x\.y\.z/);
+  }
+
+  write('[tools]\nnode = "22.23.4"\nbun = "1.4.4"\nfoundry = "1.7.1"\n');
+  const versions = {
+    "/mise/installs/bun/1.4.4/bin/bun": "1.4.4",
+    "/home/.bun/bin/bun": "1.4.2",
+    "/broken/bun": "",
+  };
+  const exists = (candidate) => candidate in versions;
+  const probe = (candidate) => versions[candidate] ?? "";
+
+  const mismatched = inspectPinnedBun({
+    pinned: "1.4.4",
+    env: { MISE_DATA_DIR: "/mise", PATH: "/home/.bun/bin" },
+    exists,
+    probe,
+  });
+  assert.equal(mismatched.state, "mismatched");
+  assert.match(mismatched.detail, /1\.4\.2 at \/home\/\.bun\/bin\/bun; \.mise\.toml pins 1\.4\.4\./);
+  assert.match(mismatched.fix, /\/mise\/installs\/bun\/1\.4\.4\/bin/);
+
+  const absentMise = assertPinnedBun({
+    cwd: directory,
+    env: { MISE_DATA_DIR: "/missing-mise", PATH: "/home/.bun/bin" },
+    required: true,
+    exists,
+    probe,
+  });
+  assert.equal(absentMise.ok, false);
+  assert.match(absentMise.message, /Bun 1\.4\.2 does not match \.mise\.toml \(pins Bun 1\.4\.4\)/);
+  assert.match(absentMise.message, /mise install|mise exec --/);
+
+  // Optional Bun check skips cleanly in Node-only environments without Bun on PATH.
+  assert.equal(
+    assertPinnedBun({ cwd: directory, env: { MISE_DATA_DIR: "/missing-mise", PATH: "" }, required: false, exists, probe }).ok,
+    true,
+  );
+  assert.equal(
+    assertPinnedBun({ cwd: directory, env: { MISE_DATA_DIR: "/missing-mise", PATH: "" }, required: true, exists, probe }).ok,
+    false,
+  );
+
+  // withPinnedToolchainEnv puts pinned mise installs ahead of stale PATH entries,
+  // and keeps dev-machine/bin ahead when preserveDevMachineFirst is set.
+  const miseFiles = new Set([
+    "/mise/installs/bun/1.4.4/bin/bun",
+    "/mise/installs/node/22.23.4/bin/node",
+    "/mise/installs/foundry/1.7.1/forge",
+  ]);
+  const plainEnv = withPinnedToolchainEnv({
+    cwd: directory,
+    env: { MISE_DATA_DIR: "/mise", PATH: "/home/.bun/bin:/tmp/bun-node-123:/opt/homebrew/bin" },
+    stripBunNodeShims: true,
+    exists: (file) => miseFiles.has(file),
+  });
+  assert.deepEqual(plainEnv.PATH.split(path.delimiter), [
+    "/mise/installs/bun/1.4.4/bin",
+    "/mise/installs/foundry/1.7.1",
+    "/mise/installs/node/22.23.4/bin",
+    "/home/.bun/bin",
+    "/opt/homebrew/bin",
+  ]);
+
+  const devMachineEnv = withPinnedToolchainEnv({
+    cwd: directory,
+    env: { MISE_DATA_DIR: "/mise", PATH: "/home/.local/share/dev-machine/bin:/home/.bun/bin" },
+    preserveDevMachineFirst: true,
+    exists: (file) => miseFiles.has(file),
+  });
+  assert.deepEqual(devMachineEnv.PATH.split(path.delimiter).slice(0, 4), [
+    "/home/.local/share/dev-machine/bin",
+    "/mise/installs/bun/1.4.4/bin",
+    "/mise/installs/foundry/1.7.1",
+    "/mise/installs/node/22.23.4/bin",
+  ]);
 });
