@@ -243,22 +243,19 @@ vi.mock("@green-goods/shared/hooks/app/useOnlineStatus", async (importOriginal) 
   };
 });
 
-vi.mock(
-  "@green-goods/shared/hooks/client-ui/pool/useGardenPoolController",
-  async (importOriginal) => {
-    return {
-      ...(await importOriginal()),
-      useGardenPoolController: (...args: unknown[]) => mockUseGardenPoolController(...args),
-    };
-  }
-);
+vi.mock("@green-goods/shared/hooks/app-ui/pool/useGardenPoolController", async (importOriginal) => {
+  return {
+    ...(await importOriginal()),
+    useGardenPoolController: (...args: unknown[]) => mockUseGardenPoolController(...args),
+  };
+});
 
 // The list's folding is proven in Shared (group-browsing); here each row stays
 // its own entry unless a case hands the tab a group.
 const mockUsePoolPromiseEntries = vi.fn();
-vi.mock("@green-goods/shared/hooks/client-ui/pool/usePromiseGroups", async (importOriginal) => ({
+vi.mock("@green-goods/shared/hooks/app-ui/pool/usePromiseGroups", async (importOriginal) => ({
   ...(await importOriginal<
-    typeof import("@green-goods/shared/hooks/client-ui/pool/usePromiseGroups")
+    typeof import("@green-goods/shared/hooks/app-ui/pool/usePromiseGroups")
   >()),
   usePoolPromiseEntries: (input: unknown) => mockUsePoolPromiseEntries(input),
 }));

@@ -1,5 +1,5 @@
 import { DOMAIN_OPTIONS } from "../gardenSettingsDraft";
-import { useAdminUploadPolicy } from "@green-goods/shared/hooks/admin-ui/useAdminUploadPolicy";
+import { useAdminUploadPolicy } from "@green-goods/shared/hooks/hub-ui/useAdminUploadPolicy";
 import { FileUploadField } from "@green-goods/shared/components/FileUploadField";
 import { IconButton } from "@green-goods/shared/components/IconButton";
 import { toastService } from "@green-goods/shared/components/Toast/toast.service";

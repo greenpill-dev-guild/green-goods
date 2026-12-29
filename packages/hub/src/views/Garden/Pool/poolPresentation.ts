@@ -4,7 +4,7 @@ import type { PendingCommitmentCreation } from "@green-goods/shared/hooks/commit
 import type {
   ConfirmQueueEligibility,
   TxActPhase,
-} from "@green-goods/shared/hooks/admin-ui/pool/controller.types";
+} from "@green-goods/shared/hooks/hub-ui/pool/controller.types";
 import { cycleStanding } from "@green-goods/shared/commitment-pooling";
 import type { CycleMetadataNameResolution } from "@green-goods/shared/modules/commitment-pooling/cycle-metadata";
 import type { PoolConsoleStatus } from "@green-goods/shared/modules/commitment-pooling/pool-console";

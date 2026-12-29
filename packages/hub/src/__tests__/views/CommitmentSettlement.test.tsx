@@ -2,7 +2,7 @@
  * @vitest-environment happy-dom
  */
 
-import type { CommitmentSettlementController } from "@green-goods/shared/hooks/admin-ui/pool/controller.types";
+import type { CommitmentSettlementController } from "@green-goods/shared/hooks/hub-ui/pool/controller.types";
 import {
   commitmentSettlementControllerFixture,
   settlementChainStateFixture,

@@ -5,7 +5,7 @@ import { DialogShell } from "@green-goods/shared/components/Dialog/DialogShell";
 import { IconButton } from "@green-goods/shared/components/IconButton";
 import type { SendableTokenBalance } from "@green-goods/shared/hooks/blockchain/useSendableTokens";
 import type { useSendToken } from "@green-goods/shared/hooks/blockchain/useSendToken";
-import { useSendFlowController } from "@green-goods/shared/hooks/client-ui/wallet/useSendFlowController";
+import { useSendFlowController } from "@green-goods/shared/hooks/app-ui/wallet/useSendFlowController";
 import type { Address } from "@green-goods/shared/types/domain";
 import { formatAddress } from "@green-goods/shared/utils/app/text";
 import { formatTokenAmount } from "@green-goods/shared/utils/blockchain/vaults";

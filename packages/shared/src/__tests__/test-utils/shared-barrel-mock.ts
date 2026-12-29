@@ -6,7 +6,7 @@
  * 2. Only overrides hooks with configurable vi.fn() wrappers
  * 3. Prevents mock drift — new exports auto-inherit, new hooks fail loudly
  *
- * Usage in consumer tests (admin/client):
+ * Usage in consumer tests (hub/app):
  * ```typescript
  * import { createSharedBarrelMock } from "@green-goods/shared/testing";
  *

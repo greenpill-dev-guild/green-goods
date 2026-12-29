@@ -3,12 +3,12 @@ import { toastService } from "@green-goods/shared/components/Toast/toast.service
 import type {
   PoolConsoleController,
   VoucherConsoleView,
-} from "@green-goods/shared/hooks/admin-ui/pool/controller.types";
+} from "@green-goods/shared/hooks/hub-ui/pool/controller.types";
 import { useEnsNames } from "@green-goods/shared/hooks/blockchain/useEnsName";
 import { useGoodDollarPrice } from "@green-goods/shared/hooks/blockchain/useGoodDollarPrice";
 import { useCommitmentActivity } from "@green-goods/shared/hooks/commitment-pooling/useCommitmentPooling";
 import { useSettlementAccount } from "@green-goods/shared/hooks/commitment-pooling/useSettlementQueries";
-import { useSeedTrayRoom } from "@green-goods/shared/hooks/admin-ui/pool/useSeedTray";
+import { useSeedTrayRoom } from "@green-goods/shared/hooks/hub-ui/pool/useSeedTray";
 import {
   displayBucketOf,
   selectConfirmerEdit,

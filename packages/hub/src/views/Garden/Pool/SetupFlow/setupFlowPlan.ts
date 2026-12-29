@@ -1,4 +1,4 @@
-import type { PoolConsoleController } from "@green-goods/shared/hooks/admin-ui/pool/controller.types";
+import type { PoolConsoleController } from "@green-goods/shared/hooks/hub-ui/pool/controller.types";
 import { pinCycleMetadata } from "@green-goods/shared/modules/commitment-pooling/cycle-metadata";
 import {
   isPoolDocumentPinError,

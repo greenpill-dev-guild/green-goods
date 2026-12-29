@@ -1,5 +1,5 @@
-import type { PoolConsoleController } from "@green-goods/shared/hooks/admin-ui/pool/controller.types";
-import { useDirtyClose } from "@green-goods/shared/hooks/admin-ui/useDirtyClose";
+import type { PoolConsoleController } from "@green-goods/shared/hooks/hub-ui/pool/controller.types";
+import { useDirtyClose } from "@green-goods/shared/hooks/hub-ui/useDirtyClose";
 import { useStepFocus } from "@green-goods/shared/hooks/utils/useStepFocus";
 import { logger } from "@green-goods/shared/modules/app/logger";
 import { useCommitmentPoolSetupSequence } from "@green-goods/shared/hooks/commitment-pooling/useCommitmentPoolSetupSequence";

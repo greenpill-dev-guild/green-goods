@@ -3,8 +3,8 @@ import { MetaStrip } from "@green-goods/shared/components/Canvas/MetaStrip";
 import {
   buildReviewHeaderStats,
   REVIEW_STAGE_RAIL_ID,
-} from "@green-goods/shared/hooks/admin-ui/review/review.utils";
-import { useReviewWorkbenchController } from "@green-goods/shared/hooks/admin-ui/review/useReviewWorkbenchController";
+} from "@green-goods/shared/hooks/hub-ui/review/review.utils";
+import { useReviewWorkbenchController } from "@green-goods/shared/hooks/hub-ui/review/useReviewWorkbenchController";
 import { useMediaQuery } from "@green-goods/shared/hooks/ui/useMediaQuery";
 import { Button } from "@green-goods/shared/components/Button";
 import { adminRoutes } from "@green-goods/shared/utils/navigation/admin-routes";

@@ -7,7 +7,7 @@ owner: docs
 last_verified: 2026-10-15
 feature_status: Live
 source_of_truth:
-  - packages/shared/src/hooks/client-ui/work/useWorkSubmissionFlowController.ts
+  - packages/shared/src/hooks/app-ui/work/useWorkSubmissionFlowController.ts
   - packages/shared/src/modules/job-queue
   - packages/shared/src/modules/job-queue/work-executor.ts
   - packages/shared/src/utils/eas/encoders.ts
@@ -49,7 +49,7 @@ and every stage names the code that owns it.
 
 A gardener documents work in the [Green Goods App](../packages/app): pick the action, capture the
 media, review before submitting. The flow controller behind those screens lives in
-`packages/shared/src/hooks/client-ui/work/useWorkSubmissionFlowController.ts`. Nothing here
+`packages/shared/src/hooks/app-ui/work/useWorkSubmissionFlowController.ts`. Nothing here
 requires connectivity; photos, notes, and the chosen action all stay on the device.
 
 <div className="gg-shot-row">

@@ -8,7 +8,7 @@ import { createMemoryRouter, MemoryRouter, RouterProvider } from "react-router-d
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { act, renderWithProviders, screen, waitFor } from "../test-utils";
 import userEvent from "@testing-library/user-event";
-import type { AdminAccessState } from "@green-goods/shared/hooks/admin-ui/useAdminAccessState";
+import type { AdminAccessState } from "@green-goods/shared/hooks/hub-ui/useAdminAccessState";
 import type { EligibleAdminGardensResult } from "@green-goods/shared/hooks/garden/useEligibleAdminGardens";
 import { useSheetOrchestratorStore } from "@green-goods/shared/stores/useSheetOrchestratorStore";
 import type { Address, Garden } from "@green-goods/shared/types/domain";
@@ -297,7 +297,7 @@ vi.mock("@green-goods/shared/components/Canvas/NotificationPanel", () => ({
   },
 }));
 
-vi.mock("@green-goods/shared/hooks/admin-ui/useAdminAccessState", () => ({
+vi.mock("@green-goods/shared/hooks/hub-ui/useAdminAccessState", () => ({
   useAdminAccessState: () => mockAdminAccessState.current,
 }));
 
@@ -310,7 +310,7 @@ vi.mock("@green-goods/shared/hooks/auth/usePrimaryAddress", () => ({
   usePrimaryAddress: () => mockAuthState.current.eoaAddress,
 }));
 
-vi.mock("@green-goods/shared/hooks/admin-ui/auth/useAdminLoginController", () => ({
+vi.mock("@green-goods/shared/hooks/hub-ui/auth/useAdminLoginController", () => ({
   useAdminLoginController: () => ({
     mode: "entry",
     changeMode: vi.fn(),

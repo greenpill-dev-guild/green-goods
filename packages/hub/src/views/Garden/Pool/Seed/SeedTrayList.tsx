@@ -1,5 +1,5 @@
 import { Button } from "@green-goods/shared/components/Button";
-import type { SeedTrayRow } from "@green-goods/shared/hooks/admin-ui/pool/useSeedTray";
+import type { SeedTrayRow } from "@green-goods/shared/hooks/hub-ui/pool/useSeedTray";
 import { useIntl } from "react-intl";
 import { directionEdgeClass } from "../poolPresentation";
 

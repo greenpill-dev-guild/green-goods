@@ -1,5 +1,5 @@
 import { Button } from "@green-goods/shared/components/Button";
-import type { CommitmentDialogController } from "@green-goods/shared/hooks/admin-ui/pool/controller.types";
+import type { CommitmentDialogController } from "@green-goods/shared/hooks/hub-ui/pool/controller.types";
 import {
   RiCheckboxCircleLine,
   RiErrorWarningLine,

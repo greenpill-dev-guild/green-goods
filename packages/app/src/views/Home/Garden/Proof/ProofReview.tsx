@@ -3,7 +3,7 @@ import { AddressDisplay } from "@green-goods/shared/components/AddressDisplay";
 import { Alert } from "@green-goods/shared/components/Alert";
 import { AudioPlayer } from "@green-goods/shared/components/Audio/AudioPlayer";
 import { Switch } from "@green-goods/shared/components/Form/ControlPrimitives";
-import type { ProofRosterMember } from "@green-goods/shared/hooks/client-ui/commitment/proof-controller.types";
+import type { ProofRosterMember } from "@green-goods/shared/hooks/app-ui/commitment/proof-controller.types";
 import { mediaResourceManager } from "@green-goods/shared/modules/job-queue/media-resource-manager";
 import {
   getWorkMediaId,

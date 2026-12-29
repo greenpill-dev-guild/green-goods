@@ -1,7 +1,7 @@
 import {
   buildReviewViewActions,
   resolvePipelineStageFromPath,
-} from "@green-goods/shared/hooks/admin-ui/review/review.utils";
+} from "@green-goods/shared/hooks/hub-ui/review/review.utils";
 import { parseReviewFlowItem } from "@green-goods/shared/utils/navigation/admin-routes";
 import { useLocation, useNavigate } from "react-router-dom";
 import { AdminViewActions } from "@/components/AdminViewActions";

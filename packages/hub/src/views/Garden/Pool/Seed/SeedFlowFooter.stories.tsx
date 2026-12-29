@@ -1,5 +1,5 @@
 import { SheetFooter } from "@green-goods/shared/components/Canvas/SheetFooter";
-import type { CreationSendMode } from "@green-goods/shared/hooks/admin-ui/pool/useSeedTray";
+import type { CreationSendMode } from "@green-goods/shared/hooks/hub-ui/pool/useSeedTray";
 import type { Meta, StoryObj } from "@storybook/react";
 import { useIntl } from "react-intl";
 import { SeedFlowFooter } from "./SeedFlowFooter";

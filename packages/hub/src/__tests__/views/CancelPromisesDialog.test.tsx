@@ -22,7 +22,7 @@ const mocks = vi.hoisted(() => ({
     | null,
 }));
 
-vi.mock("@green-goods/shared/hooks/admin-ui/pool/usePoolConsoleController", () => ({
+vi.mock("@green-goods/shared/hooks/hub-ui/pool/usePoolConsoleController", () => ({
   useCancelCommitments: () => ({
     mode: mocks.mode,
     isSending: mocks.isSending,

@@ -2,7 +2,7 @@ import { Button } from "@green-goods/shared/components/Button";
 import { EmptyStateShell } from "@green-goods/shared/components/Canvas/EmptyStateShell";
 import { ItemRow, ItemRowSkeleton } from "@green-goods/shared/components/Cards/ItemRow/ItemRow";
 import { EmptyState } from "@green-goods/shared/components/ListPrimitives";
-import type { ReviewOlderRecords } from "@green-goods/shared/hooks/admin-ui/review/review.workbenchModel";
+import type { ReviewOlderRecords } from "@green-goods/shared/hooks/hub-ui/review/review.workbenchModel";
 import type { EASGardenAssessment } from "@green-goods/shared/types/eas-responses";
 import type { HypercertRecord } from "@green-goods/shared/types/hypercerts";
 import { formatReportingPeriod, normalizeTimestamp } from "@green-goods/shared/utils/time";

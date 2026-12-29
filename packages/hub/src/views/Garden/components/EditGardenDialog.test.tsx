@@ -1,5 +1,5 @@
-import { useGardenWorkspaceController } from "@green-goods/shared/hooks/admin-ui/garden/useGardenWorkspaceController";
-import { useDirtyClose } from "@green-goods/shared/hooks/admin-ui/useDirtyClose";
+import { useGardenWorkspaceController } from "@green-goods/shared/hooks/hub-ui/garden/useGardenWorkspaceController";
+import { useDirtyClose } from "@green-goods/shared/hooks/hub-ui/useDirtyClose";
 import { createMemoryRouter, RouterProvider, useLocation, useNavigate } from "react-router-dom";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";

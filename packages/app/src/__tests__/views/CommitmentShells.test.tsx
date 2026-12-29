@@ -6,7 +6,7 @@
  *
  * @vitest-environment happy-dom
  */
-import type { SubmissionFlowController } from "@green-goods/shared/hooks/client-ui/submission/useSubmissionFlowController";
+import type { SubmissionFlowController } from "@green-goods/shared/hooks/app-ui/submission/useSubmissionFlowController";
 import type { ReactElement, ReactNode } from "react";
 import { describe, expect, it } from "vitest";
 

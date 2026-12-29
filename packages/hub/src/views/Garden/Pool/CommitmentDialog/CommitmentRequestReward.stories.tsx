@@ -2,7 +2,7 @@ import type {
   RequestRewardAct,
   RequestRewardAvailability,
   RequestVoucherReward,
-} from "@green-goods/shared/hooks/admin-ui/pool/controller.types";
+} from "@green-goods/shared/hooks/hub-ui/pool/controller.types";
 import type { Address } from "@green-goods/shared/types/domain";
 import type { Meta, StoryObj } from "@storybook/react";
 import { expect, fn, userEvent, within } from "storybook/test";

@@ -10,7 +10,7 @@ import {
   useCommitmentMetadataFor,
   useRewardShares,
 } from "@green-goods/shared/commitment-pooling";
-import type { CommitmentSettlementController } from "@green-goods/shared/hooks/admin-ui/pool/controller.types";
+import type { CommitmentSettlementController } from "@green-goods/shared/hooks/hub-ui/pool/controller.types";
 import type { CommitmentReadModel } from "@green-goods/shared/modules/commitment-pooling/types-core";
 import type { Address } from "@green-goods/shared/types/domain";
 import { type ComponentProps, useState } from "react";

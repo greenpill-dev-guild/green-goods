@@ -1,4 +1,4 @@
-import { useGardenWorkspaceController } from "@green-goods/shared/hooks/admin-ui/garden/useGardenWorkspaceController";
+import { useGardenWorkspaceController } from "@green-goods/shared/hooks/hub-ui/garden/useGardenWorkspaceController";
 import enMessages from "@green-goods/shared/i18n/en";
 import { createTestQueryClient } from "@green-goods/shared/testing/query-client";
 import { QueryClientProvider } from "@tanstack/react-query";
@@ -28,7 +28,7 @@ const { mockCanManageGarden, mockReviewQueue, settingsEditorProbe } = vi.hoisted
   },
 }));
 
-vi.mock("@green-goods/shared/hooks/admin-ui/garden/useGardenWorkspaceController", async () => {
+vi.mock("@green-goods/shared/hooks/hub-ui/garden/useGardenWorkspaceController", async () => {
   const Router = await import("react-router-dom");
   return {
     useGardenWorkspaceController: () => {
@@ -203,7 +203,7 @@ vi.mock("@green-goods/shared/providers/Auth", () => ({
   useAuthState: () => ({ isAuthenticated: true, authMode: "wallet" }),
 }));
 
-vi.mock("@green-goods/shared/hooks/admin-ui/community/useJoinRequestsWaiting", () => ({
+vi.mock("@green-goods/shared/hooks/hub-ui/community/useJoinRequestsWaiting", () => ({
   useJoinRequestsWaiting: () => ({
     joinRequestsWaiting: 0,
     noteJoinRequestsRead: vi.fn(),

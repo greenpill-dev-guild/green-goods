@@ -1,5 +1,5 @@
 import { FactList, FactRow } from "@green-goods/shared/components/Cards/FactRow";
-import type { PoolConsoleController } from "@green-goods/shared/hooks/admin-ui/pool/controller.types";
+import type { PoolConsoleController } from "@green-goods/shared/hooks/hub-ui/pool/controller.types";
 import { getBlockExplorer } from "@green-goods/shared/utils/blockchain/chain-registry";
 import { formatTokenAmount } from "@green-goods/shared/utils/blockchain/vaults";
 import { useState } from "react";

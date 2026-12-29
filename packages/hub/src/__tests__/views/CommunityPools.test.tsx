@@ -110,7 +110,7 @@ vi.mock("@green-goods/shared/hooks/commitment-pooling/useProtocolPool", async (i
 
 // The operations card reads the settlement module through its own controller;
 // this surface only needs to know it renders nothing for an ordinary steward.
-vi.mock("@green-goods/shared/hooks/admin-ui/pool/useSettlementOperationsController", () => ({
+vi.mock("@green-goods/shared/hooks/hub-ui/pool/useSettlementOperationsController", () => ({
   useSettlementOperationsController: () => ({
     chainId: 42161,
     viewer: VIEWER,

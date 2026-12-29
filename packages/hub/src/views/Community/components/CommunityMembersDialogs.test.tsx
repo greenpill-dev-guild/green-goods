@@ -1,7 +1,7 @@
 import {
   buildCommunityViewActions,
   resolveCommunityMode,
-} from "@green-goods/shared/hooks/admin-ui/community/community.utils";
+} from "@green-goods/shared/hooks/hub-ui/community/community.utils";
 import type { useAddMembersBatch } from "@green-goods/shared/hooks/garden/useGardenOperations";
 import type { Address, GardenMemberHistory } from "@green-goods/shared/types/domain";
 import type { GardenRole } from "@green-goods/shared/utils/blockchain/garden-roles";

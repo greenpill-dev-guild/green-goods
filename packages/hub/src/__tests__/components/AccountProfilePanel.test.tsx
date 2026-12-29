@@ -3,7 +3,7 @@
  */
 
 import userEvent from "@testing-library/user-event";
-import type { AccountProfileController } from "@green-goods/shared/hooks/admin-ui/layout/useAccountProfileController";
+import type { AccountProfileController } from "@green-goods/shared/hooks/hub-ui/layout/useAccountProfileController";
 import type { Address, Garden } from "@green-goods/shared/types/domain";
 import { describe, expect, it, vi } from "vitest";
 import { AccountProfilePanel } from "@/components/Layout/AccountProfilePanel";

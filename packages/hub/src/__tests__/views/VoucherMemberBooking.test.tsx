@@ -15,7 +15,7 @@ import {
 import type { Address } from "@green-goods/shared/types/domain";
 import { createIntl } from "react-intl";
 import { describe, expect, it, vi } from "vitest";
-import { VOUCHER_START_IDLE } from "@green-goods/shared/hooks/admin-ui/pool/usePoolConsoleController";
+import { VOUCHER_START_IDLE } from "@green-goods/shared/hooks/hub-ui/pool/usePoolConsoleController";
 import { VoucherAcceptDialog } from "@/views/Garden/Pool/VoucherAskDialogs";
 import { voucherAskDetail } from "@/views/Garden/Pool/voucherPresentation";
 import { fireEvent, renderWithProviders, screen, waitFor, within } from "../test-utils";

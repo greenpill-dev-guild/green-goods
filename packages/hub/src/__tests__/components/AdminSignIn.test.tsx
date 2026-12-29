@@ -1,5 +1,5 @@
 /** @vitest-environment happy-dom */
-import type { AdminLoginController } from "@green-goods/shared/hooks/admin-ui/auth/useAdminLoginController";
+import type { AdminLoginController } from "@green-goods/shared/hooks/hub-ui/auth/useAdminLoginController";
 import { act, fireEvent } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";

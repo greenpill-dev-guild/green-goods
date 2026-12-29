@@ -4,7 +4,7 @@ import { FactList, FactRow } from "@green-goods/shared/components/Cards/FactRow"
 import { DialogShell } from "@green-goods/shared/components/Dialog/DialogShell";
 import type { SendableTokenBalance } from "@green-goods/shared/hooks/blockchain/useSendableTokens";
 import type { useSendToken } from "@green-goods/shared/hooks/blockchain/useSendToken";
-import { useSendFlowController } from "@green-goods/shared/hooks/client-ui/wallet/useSendFlowController";
+import { useSendFlowController } from "@green-goods/shared/hooks/app-ui/wallet/useSendFlowController";
 import { SEND_STAGE_WORDS } from "@green-goods/shared/modules/transactions/send-stage";
 import type { Address } from "@green-goods/shared/types/domain";
 import { formatTokenAmount } from "@green-goods/shared/utils/blockchain/vaults";

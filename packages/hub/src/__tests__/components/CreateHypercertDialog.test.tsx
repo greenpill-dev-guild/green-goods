@@ -33,7 +33,7 @@ const attestationsState = vi.hoisted(() => ({
   hasError: false,
   attestations: [] as unknown[],
 }));
-vi.mock("@green-goods/shared/hooks/admin-ui/useAdminUploadPolicy", () => ({
+vi.mock("@green-goods/shared/hooks/hub-ui/useAdminUploadPolicy", () => ({
   useAdminUploadPolicy: () => async () => true,
 }));
 

@@ -2,7 +2,7 @@ import { useIssuerSafeThreshold } from "@green-goods/shared/commitment-pooling";
 import {
   usePoolConsoleController,
   useVoucherConsole,
-} from "@green-goods/shared/hooks/admin-ui/pool/usePoolConsoleController";
+} from "@green-goods/shared/hooks/hub-ui/pool/usePoolConsoleController";
 import { useMediaQuery } from "@green-goods/shared/hooks/ui/useMediaQuery";
 import type { Address } from "@green-goods/shared/types/domain";
 import { adminRoutes } from "@green-goods/shared/utils/navigation/admin-routes";

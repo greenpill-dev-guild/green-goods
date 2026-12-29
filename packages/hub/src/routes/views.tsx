@@ -4,7 +4,7 @@ import { SkeletonGrid } from "@green-goods/shared/components/Skeleton";
 import {
   type AdminIndexRedirectKind,
   resolveAdminIndexRedirect,
-} from "@green-goods/shared/hooks/admin-ui/navigation/workspaceNavigation";
+} from "@green-goods/shared/hooks/hub-ui/navigation/workspaceNavigation";
 import { useCurrentChain } from "@green-goods/shared/hooks/blockchain/useChainConfig";
 import type { UserRole } from "@green-goods/shared/hooks/gardener/useRole";
 import {

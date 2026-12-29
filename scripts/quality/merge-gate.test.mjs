@@ -165,7 +165,7 @@ test("each tier waits for its own proof at the head, and a pending description a
   });
   assert.equal(decide({ tier: "sensitive", reasons: [], markers: { ...none, reviewed: true }, headSha: HEAD }).state, "success");
   // A long first reason is shortened; the count of the others and what the status waits for stay.
-  const long = "critical path packages/shared/src/hooks/admin-ui/pool/useProtocolFundingOperationsController.ts";
+  const long = "critical path packages/shared/src/hooks/hub-ui/pool/useProtocolFundingOperationsController.ts";
   const critical = decide({ tier: "critical", reasons: [long, "symlink b"], markers: none, headSha: HEAD });
   assert.ok(critical.description.length <= 140, critical.description);
   assert.ok(critical.description.endsWith(` and 1 more). Waits for reviewed and full-gate markers naming ${HEAD}.`), critical.description);

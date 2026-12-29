@@ -12,7 +12,7 @@
  * 5. Connect prompt — unauthenticated
  */
 
-import { useAdminAccessState } from "@green-goods/shared/hooks/admin-ui/useAdminAccessState";
+import { useAdminAccessState } from "@green-goods/shared/hooks/hub-ui/useAdminAccessState";
 import { adminRoutes } from "@green-goods/shared/utils/navigation/admin-routes";
 import { Navigate } from "react-router-dom";
 import { AdminAccessStateRenderer } from "@/components/Layout/AdminAccessStateRenderer";

@@ -1,6 +1,6 @@
 import { ActionPicker } from "@green-goods/shared/components/Cards/ActionPicker";
 import { ItemRow } from "@green-goods/shared/components/Cards/ItemRow/ItemRow";
-import type { useWorkSubmissionFlowController } from "@green-goods/shared/hooks/client-ui/work/useWorkSubmissionFlowController";
+import type { useWorkSubmissionFlowController } from "@green-goods/shared/hooks/app-ui/work/useWorkSubmissionFlowController";
 import { formatCommitmentUnits } from "@green-goods/shared/i18n/commitmentUnits";
 import type { Action } from "@green-goods/shared/types/domain";
 import { parseActionUID } from "@green-goods/shared/utils/action/parsers";

@@ -1,6 +1,6 @@
 import { Button } from "@green-goods/shared/components/Button";
 import { EmptyState } from "@green-goods/shared/components/ListPrimitives";
-import type { ProofComposerStatus } from "@green-goods/shared/hooks/client-ui/commitment/proof-controller.types";
+import type { ProofComposerStatus } from "@green-goods/shared/hooks/app-ui/commitment/proof-controller.types";
 import {
   RiCheckboxCircleLine,
   RiErrorWarningLine,

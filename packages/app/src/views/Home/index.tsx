@@ -6,7 +6,7 @@ import { scrollAppToTop } from "@green-goods/shared/hooks/app/useScrollToTop";
 import { useAuthState } from "@green-goods/shared/hooks/auth/useAuth";
 import { usePrimaryAddress } from "@green-goods/shared/hooks/auth/usePrimaryAddress";
 import { useGardens } from "@green-goods/shared/hooks/blockchain/useBaseLists";
-import { useDashboardNavigation } from "@green-goods/shared/hooks/client-ui/useDashboardNavigation";
+import { useDashboardNavigation } from "@green-goods/shared/hooks/app-ui/useDashboardNavigation";
 import { useActiveGarden } from "@green-goods/shared/hooks/garden/useActiveGarden";
 import { useAwaitingJoinRequests } from "@green-goods/shared/hooks/garden/useAwaitingJoinRequests";
 import { useExitPresence } from "@green-goods/shared/hooks/utils/useExitPresence";

@@ -1,4 +1,4 @@
-import type { useLoginScreenController } from "@green-goods/shared/hooks/client-ui/auth/useLoginScreenController";
+import type { useLoginScreenController } from "@green-goods/shared/hooks/app-ui/auth/useLoginScreenController";
 import type { ReactNode } from "react";
 
 import { Splash } from "@/components/Layout/Splash";

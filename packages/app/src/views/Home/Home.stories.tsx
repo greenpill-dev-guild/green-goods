@@ -16,7 +16,7 @@ import {
 } from "@green-goods/shared/hooks/blockchain/useBaseLists";
 import { useConvictionStrategies } from "@green-goods/shared/hooks/conviction/useConvictionStrategies";
 import { useActiveGarden } from "@green-goods/shared/hooks/garden/useActiveGarden";
-import { usePoolAccess } from "@green-goods/shared/hooks/client-ui/pool/useGardenPoolController";
+import { usePoolAccess } from "@green-goods/shared/hooks/app-ui/pool/useGardenPoolController";
 import {
   useGardenOpenCycles,
   useGardenOpenPromises,

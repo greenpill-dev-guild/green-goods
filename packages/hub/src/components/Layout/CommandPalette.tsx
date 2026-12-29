@@ -1,6 +1,6 @@
 import { DEFAULT_CHAIN_ID } from "@green-goods/shared/config/default-chain";
-import type { SearchResult } from "@green-goods/shared/hooks/admin-ui/layout/commandPalette.results";
-import { useCommandPaletteController } from "@green-goods/shared/hooks/admin-ui/layout/useCommandPaletteController";
+import type { SearchResult } from "@green-goods/shared/hooks/hub-ui/layout/commandPalette.results";
+import { useCommandPaletteController } from "@green-goods/shared/hooks/hub-ui/layout/useCommandPaletteController";
 import { useAllAssessments } from "@green-goods/shared/hooks/assessment/useAllAssessments";
 import { useActions } from "@green-goods/shared/hooks/blockchain/useBaseLists";
 import { useAdminGardenContext } from "@green-goods/shared/hooks/garden/useAdminGardenContext";

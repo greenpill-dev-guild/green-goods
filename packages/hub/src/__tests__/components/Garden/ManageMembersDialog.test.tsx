@@ -54,7 +54,7 @@ vi.mock("@green-goods/shared/hooks/profile/useProfileAvatar", () => ({
   useResolvedProfileAvatar: () => ({ avatarUri: undefined }),
 }));
 
-vi.mock("@green-goods/shared/hooks/admin-ui/useDirtyClose", async () => {
+vi.mock("@green-goods/shared/hooks/hub-ui/useDirtyClose", async () => {
   const { useState } = await import("react");
   return {
     // State mode of useDirtyClose without the router-bound blocker (no data router here).

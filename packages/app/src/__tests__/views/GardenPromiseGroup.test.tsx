@@ -11,7 +11,7 @@
  */
 
 import userEvent from "@testing-library/user-event";
-import type { PromiseGroupController } from "@green-goods/shared/hooks/client-ui/pool/usePromiseGroupController";
+import type { PromiseGroupController } from "@green-goods/shared/hooks/app-ui/pool/usePromiseGroupController";
 import type { Address } from "@green-goods/shared/types/domain";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -24,7 +24,7 @@ const HER_GARDEN = "0x5555555555555555555555555555555555555555" as Address;
 const SHE_STEWARDS = "0x6666666666666666666666666666666666666666" as Address;
 
 const mockController = vi.fn();
-vi.mock("@green-goods/shared/hooks/client-ui/pool/usePromiseGroupController", () => ({
+vi.mock("@green-goods/shared/hooks/app-ui/pool/usePromiseGroupController", () => ({
   usePromiseGroupController: (input: unknown) => mockController(input),
 }));
 

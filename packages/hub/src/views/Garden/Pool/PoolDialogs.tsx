@@ -1,5 +1,5 @@
 import { toastService } from "@green-goods/shared/components/Toast/toast.service";
-import type { PoolConsoleController } from "@green-goods/shared/hooks/admin-ui/pool/controller.types";
+import type { PoolConsoleController } from "@green-goods/shared/hooks/hub-ui/pool/controller.types";
 import { isCancelableCommitment } from "@green-goods/shared/modules/commitment-pooling/pool-console";
 import type { Dispatch, SetStateAction } from "react";
 import { useIntl } from "react-intl";

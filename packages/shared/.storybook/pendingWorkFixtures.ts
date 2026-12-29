@@ -4,7 +4,7 @@
  * ready to upload, drafts, anything being checked and work waiting for review.
  * Nothing here is a real account, garden or record.
  */
-import type { PendingProof } from "../src/hooks/client-ui/commitment/usePendingProof";
+import type { PendingProof } from "../src/hooks/app-ui/commitment/usePendingProof";
 import type { DraftWithImages } from "../src/hooks/work/useDrafts";
 import type { Action, Work } from "../src/types/domain";
 import {

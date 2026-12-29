@@ -1,4 +1,4 @@
-import type { ReviewActionSummary } from "@green-goods/shared/hooks/admin-ui/review/review.workbenchModel";
+import type { ReviewActionSummary } from "@green-goods/shared/hooks/hub-ui/review/review.workbenchModel";
 import { useEnsName } from "@green-goods/shared/hooks/blockchain/useEnsName";
 import { useGreenGoodsEnsName } from "@green-goods/shared/hooks/ens/useGreenGoodsEnsName";
 import type { ReviewBatch, StagedReview } from "@green-goods/shared/hooks/work/useWorkApproval";

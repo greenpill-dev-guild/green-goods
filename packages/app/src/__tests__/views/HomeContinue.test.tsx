@@ -3,7 +3,7 @@
  * order Your Work › Pending lists it (DL-061), at most three rows, with Open Your Work.
  */
 
-import type { PendingProof } from "@green-goods/shared/hooks/client-ui/commitment/usePendingProof";
+import type { PendingProof } from "@green-goods/shared/hooks/app-ui/commitment/usePendingProof";
 import type { DraftWithImages } from "@green-goods/shared/hooks/work/useDrafts";
 import type { YourWorkOnPhone } from "@green-goods/shared/hooks/work/useYourWorkOnPhone";
 import en from "@green-goods/shared/i18n/en.json";

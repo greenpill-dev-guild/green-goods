@@ -10,16 +10,16 @@ import { MetaStrip, type MetaStripItem } from "@green-goods/shared/components/Ca
 import {
   buildCommunityHeaderStats,
   buildCommunityViewActions,
-} from "@green-goods/shared/hooks/admin-ui/community/community.utils";
+} from "@green-goods/shared/hooks/hub-ui/community/community.utils";
 import {
   buildGardenHeaderStats,
   buildGardenViewActions,
-} from "@green-goods/shared/hooks/admin-ui/garden/garden.utils";
+} from "@green-goods/shared/hooks/hub-ui/garden/garden.utils";
 import {
   buildReviewViewActions,
   REVIEW_STAGE_RAIL_ID,
   PIPELINE_STAGE_CONFIG,
-} from "@green-goods/shared/hooks/admin-ui/review/review.utils";
+} from "@green-goods/shared/hooks/hub-ui/review/review.utils";
 import { useMediaQuery } from "@green-goods/shared/hooks/ui/useMediaQuery";
 import type { AssetAmount } from "@green-goods/shared/utils/blockchain/vaults";
 import type { ReactNode } from "react";

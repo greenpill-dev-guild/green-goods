@@ -1,5 +1,5 @@
 import { Alert } from "@green-goods/shared/components/Alert";
-import { useDirtyClose } from "@green-goods/shared/hooks/admin-ui/useDirtyClose";
+import { useDirtyClose } from "@green-goods/shared/hooks/hub-ui/useDirtyClose";
 import {
   type ListingStep,
   useCreateListing,

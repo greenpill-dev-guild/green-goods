@@ -1,4 +1,4 @@
-import { useAdminUploadPolicy } from "@green-goods/shared/hooks/admin-ui/useAdminUploadPolicy";
+import { useAdminUploadPolicy } from "@green-goods/shared/hooks/hub-ui/useAdminUploadPolicy";
 import { Button } from "@green-goods/shared/components/Button";
 import { FileUploadField } from "@green-goods/shared/components/FileUploadField";
 import { toastService } from "@green-goods/shared/components/Toast/toast.service";

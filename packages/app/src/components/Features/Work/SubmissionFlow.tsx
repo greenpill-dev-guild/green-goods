@@ -1,7 +1,7 @@
 import type {
   SubmissionFlowController,
   SubmissionStage,
-} from "@green-goods/shared/hooks/client-ui/submission/useSubmissionFlowController";
+} from "@green-goods/shared/hooks/app-ui/submission/useSubmissionFlowController";
 import { formatCommitmentUnits } from "@green-goods/shared/i18n/commitmentUnits";
 import { cn } from "@green-goods/shared/utils/styles/cn";
 import type { FormEvent, ReactNode } from "react";

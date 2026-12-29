@@ -4,7 +4,7 @@ import { FileUploadField } from "@green-goods/shared/components/FileUploadField"
 import {
   getMinRequiredWorkImages,
   type SubmitWorkController,
-} from "@green-goods/shared/hooks/admin-ui/garden/useSubmitWorkController";
+} from "@green-goods/shared/hooks/hub-ui/garden/useSubmitWorkController";
 import { DOMAIN_LABELS } from "@green-goods/shared/utils/domain";
 import { useIntl } from "react-intl";
 import { AdminTabRail } from "@/components/AdminTabRail";

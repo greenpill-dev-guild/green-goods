@@ -1,5 +1,5 @@
 import type { useSendToken } from "@green-goods/shared/hooks/blockchain/useSendToken";
-import type { useSendFlowController } from "@green-goods/shared/hooks/client-ui/wallet/useSendFlowController";
+import type { useSendFlowController } from "@green-goods/shared/hooks/app-ui/wallet/useSendFlowController";
 import { logger } from "@green-goods/shared/modules/app/logger";
 import type { Address } from "@green-goods/shared/types/domain";
 import { mayStillLand } from "@green-goods/shared/utils/errors/tx-error-classifier";

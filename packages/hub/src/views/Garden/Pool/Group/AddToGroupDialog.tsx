@@ -3,7 +3,7 @@ import { FactList, FactRow } from "@green-goods/shared/components/Cards/FactRow"
 import {
   type GroupToAddTo,
   useAddToGroup,
-} from "@green-goods/shared/hooks/admin-ui/pool/useAddToGroup";
+} from "@green-goods/shared/hooks/hub-ui/pool/useAddToGroup";
 import { MAX_COMMITMENT_SET_SIZE } from "@green-goods/shared/hooks/commitment-pooling/useCommitmentComposerForm";
 import type { Address } from "@green-goods/shared/types/domain";
 import { useEffect, useId, useState } from "react";

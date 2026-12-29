@@ -8,7 +8,7 @@ import {
   dateOfDay,
   type GardenWorkCalendar,
   type WorkCalendarDay,
-} from "@green-goods/shared/hooks/admin-ui/garden/useGardenWorkspaceController";
+} from "@green-goods/shared/hooks/hub-ui/garden/useGardenWorkspaceController";
 import { useMediaQuery } from "@green-goods/shared/hooks/ui/useMediaQuery";
 import { cn } from "@green-goods/shared/utils/styles/cn";
 import { type KeyboardEvent, useRef, useState } from "react";

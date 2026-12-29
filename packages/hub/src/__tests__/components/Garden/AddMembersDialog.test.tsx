@@ -21,7 +21,7 @@ import { parseAndFormatError } from "@green-goods/shared/utils/errors/contract-e
 import { GardenJoinRequestTransportError } from "@green-goods/shared/modules/garden-join-requests";
 import { renderWithProviders as render } from "../../test-utils";
 
-vi.mock("@green-goods/shared/hooks/admin-ui/useDirtyClose", async () => {
+vi.mock("@green-goods/shared/hooks/hub-ui/useDirtyClose", async () => {
   const { useState } = await import("react");
   return {
     // Faithful state-mode reimplementation of useDirtyClose minus the

@@ -2,7 +2,7 @@ import { Button } from "@green-goods/shared/components/Button";
 import { ItemRow } from "@green-goods/shared/components/Cards/ItemRow/ItemRow";
 import { EmptyState } from "@green-goods/shared/components/ListPrimitives";
 import { useActionsByUID } from "@green-goods/shared/hooks/action/useAction";
-import { dateOfDay } from "@green-goods/shared/hooks/admin-ui/garden/useGardenWorkspaceController";
+import { dateOfDay } from "@green-goods/shared/hooks/hub-ui/garden/useGardenWorkspaceController";
 import { useAddressDisplayName } from "@green-goods/shared/hooks/ens/useAddressDisplayName";
 import { useMediaQuery } from "@green-goods/shared/hooks/ui/useMediaQuery";
 import { resolveIPFSUrl } from "@green-goods/shared/modules/data/ipfs/resolve";

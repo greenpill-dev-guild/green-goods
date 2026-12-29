@@ -1,6 +1,6 @@
 import { EmptyState } from "@green-goods/shared/components/ListPrimitives";
-import { useCreateHypercertController } from "@green-goods/shared/hooks/admin-ui/review/useCreateHypercertController";
-import { useDirtyClose } from "@green-goods/shared/hooks/admin-ui/useDirtyClose";
+import { useCreateHypercertController } from "@green-goods/shared/hooks/hub-ui/review/useCreateHypercertController";
+import { useDirtyClose } from "@green-goods/shared/hooks/hub-ui/useDirtyClose";
 import {
   isHypercertMintingInProgress,
   useHypercertWizardStore,

@@ -3,12 +3,12 @@ import { toastService } from "@green-goods/shared/components/Toast/toast.service
 import type {
   PoolConsoleController,
   VoucherConsoleView,
-} from "@green-goods/shared/hooks/admin-ui/pool/controller.types";
+} from "@green-goods/shared/hooks/hub-ui/pool/controller.types";
 import {
   isStillWaiting,
   useWaitingForApproval,
   type WaitingRow,
-} from "@green-goods/shared/hooks/admin-ui/pool/useWaitingForApproval";
+} from "@green-goods/shared/hooks/hub-ui/pool/useWaitingForApproval";
 import { useMediaQuery } from "@green-goods/shared/hooks/ui/useMediaQuery";
 import {
   type IssuerSafeThreshold,

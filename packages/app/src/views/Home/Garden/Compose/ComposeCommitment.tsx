@@ -3,7 +3,7 @@ import {
   type ComposerBeat,
   type ComposerBlockedReason,
   selectBeatValidity,
-} from "@green-goods/shared/hooks/client-ui/commitment/composerBeats";
+} from "@green-goods/shared/hooks/app-ui/commitment/composerBeats";
 import { Button } from "@green-goods/shared/components/Button";
 import { DEFAULT_CHAIN_ID } from "@green-goods/shared/config/default-chain";
 import {
@@ -12,8 +12,8 @@ import {
   COMMITMENT_UNIT_LABEL_MAX_LENGTH,
 } from "@green-goods/shared/modules/commitment-pooling/metadata";
 import { DialogShell } from "@green-goods/shared/components/Dialog/DialogShell";
-import { useCommitmentComposerController } from "@green-goods/shared/hooks/client-ui/commitment/useCommitmentComposerController";
-import { useDashboardNavigation } from "@green-goods/shared/hooks/client-ui/useDashboardNavigation";
+import { useCommitmentComposerController } from "@green-goods/shared/hooks/app-ui/commitment/useCommitmentComposerController";
+import { useDashboardNavigation } from "@green-goods/shared/hooks/app-ui/useDashboardNavigation";
 import { useCallback, useRef, useState } from "react";
 import { useIntl } from "react-intl";
 import { Navigate, useNavigate, useParams, useSearchParams } from "react-router-dom";

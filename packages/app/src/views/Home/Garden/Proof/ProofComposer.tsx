@@ -5,12 +5,12 @@ import { WorkUploadConsentDialog } from "@green-goods/shared/components/Dialog/W
 import { toastService } from "@green-goods/shared/components/Toast/toast.service";
 import { DEFAULT_CHAIN_ID } from "@green-goods/shared/config/default-chain";
 import { useGardens } from "@green-goods/shared/hooks/blockchain/useBaseLists";
-import { useProofComposerController } from "@green-goods/shared/hooks/client-ui/commitment/useProofComposerController";
+import { useProofComposerController } from "@green-goods/shared/hooks/app-ui/commitment/useProofComposerController";
 import {
   type SubmissionStage,
   useSubmissionFlowController,
-} from "@green-goods/shared/hooks/client-ui/submission/useSubmissionFlowController";
-import { useDashboardNavigation } from "@green-goods/shared/hooks/client-ui/useDashboardNavigation";
+} from "@green-goods/shared/hooks/app-ui/submission/useSubmissionFlowController";
+import { useDashboardNavigation } from "@green-goods/shared/hooks/app-ui/useDashboardNavigation";
 import { formatCommitmentUnits } from "@green-goods/shared/i18n/commitmentUnits";
 import {
   isHeicFile,

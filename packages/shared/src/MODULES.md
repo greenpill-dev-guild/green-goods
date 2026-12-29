@@ -69,14 +69,13 @@ The folder inventory is checked against the source tree; avoid hand-maintained f
 | Folder | Purpose |
 | --- | --- |
 | `action/` | Action CRUD, filtering, and form schema |
-| `admin-ui/` | Admin shell and workspace state helpers |
 | `agent-reporting/` | Chat reporting ceremonies: account proof, pairing, exact publication and recovery |
 | `analytics/` | PostHog identity and page-view tracking |
 | `app/` | Browser navigation, install guidance, theme, offline, toasts, and service worker |
+| `app-ui/` | App view controllers that compose shared readers, selectors, and mutations |
 | `assessment/` | Assessment drafts, forms, and workflow orchestration |
 | `auth/` | Auth context, primary address, and user profile |
 | `blockchain/` | Chain config, base lists, ENS, deployment registry, and transaction sender |
-| `client-ui/` | Client view controllers that compose shared readers, selectors, and mutations |
 | `commitment-pooling/` | Pooling, settlement, voucher, and contributor hooks |
 | `conviction/` | Conviction strategies, pools, signals, and member power |
 | `cookie-jar/` | Cookie jar reads and admin/user mutations |
@@ -84,6 +83,7 @@ The folder inventory is checked against the source tree; avoid hand-maintained f
 | `garden/` | Garden CRUD, permissions, tabs, domains, and joining |
 | `gardener/` | Gardener profile and role resolution |
 | `greenwill/` | GreenWill reads and mutations |
+| `hub-ui/` | Hub shell and workspace state helpers |
 | `hypercerts/` | Minting, listings, attestations, allowlists, and contracts |
 | `navigation/` | URL synchronization and canvas search params |
 | `offline/` | Content preparation lifecycle, coverage and local media availability |

@@ -3,7 +3,7 @@
  * seconds it says to open the wallet and offers Cancel, and an act that may still land, or that
  * the steward stopped waiting for, never reads as failed.
  */
-import type { TxActPhase } from "@green-goods/shared/hooks/admin-ui/pool/controller.types";
+import type { TxActPhase } from "@green-goods/shared/hooks/hub-ui/pool/controller.types";
 import { describe, expect, it, vi } from "vitest";
 import { ActPhaseLine } from "@/components/ActPhaseLine";
 import { render, screen, userEvent } from "../test-utils";

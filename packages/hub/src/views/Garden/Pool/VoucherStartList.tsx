@@ -1,8 +1,8 @@
-import type { TxActPhase } from "@green-goods/shared/hooks/admin-ui/pool/controller.types";
+import type { TxActPhase } from "@green-goods/shared/hooks/hub-ui/pool/controller.types";
 import type {
   VoucherStartProgress,
   VoucherStartStepStatus,
-} from "@green-goods/shared/hooks/admin-ui/pool/usePoolConsoleController";
+} from "@green-goods/shared/hooks/hub-ui/pool/usePoolConsoleController";
 import { SEND_STAGE_WORDS } from "@green-goods/shared/modules/transactions/send-stage";
 import { type IntlShape, useIntl } from "react-intl";
 import { formatEther } from "viem";

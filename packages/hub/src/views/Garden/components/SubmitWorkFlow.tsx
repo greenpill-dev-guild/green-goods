@@ -5,7 +5,7 @@ import {
   getMinRequiredWorkImages,
   type SubmitWorkAuthSnapshot,
   useSubmitWorkController,
-} from "@green-goods/shared/hooks/admin-ui/garden/useSubmitWorkController";
+} from "@green-goods/shared/hooks/hub-ui/garden/useSubmitWorkController";
 import { adminRoutes } from "@green-goods/shared/utils/navigation/admin-routes";
 import { RiLockLine, RiSearchLine, RiSeedlingLine, RiUploadCloudLine } from "@remixicon/react";
 import { useIntl } from "react-intl";

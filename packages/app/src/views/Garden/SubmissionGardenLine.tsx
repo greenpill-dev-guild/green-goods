@@ -1,6 +1,6 @@
 import { GardenBannerFallback } from "@green-goods/shared/components/Display/GardenBannerFallback";
 import { ImageWithFallback } from "@green-goods/shared/components/Display/ImageWithFallback";
-import type { SubmissionKind } from "@green-goods/shared/hooks/client-ui/submission/useSubmissionFlowController";
+import type { SubmissionKind } from "@green-goods/shared/hooks/app-ui/submission/useSubmissionFlowController";
 import type { Garden } from "@green-goods/shared/types/domain";
 import { useIntl } from "react-intl";
 

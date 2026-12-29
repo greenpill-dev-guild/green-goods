@@ -7,7 +7,7 @@
  */
 import { EmptyStateShell } from "@green-goods/shared/components/Canvas/EmptyStateShell";
 import { EmptyState } from "@green-goods/shared/components/ListPrimitives";
-import { buildReviewHeaderStats } from "@green-goods/shared/hooks/admin-ui/review/review.utils";
+import { buildReviewHeaderStats } from "@green-goods/shared/hooks/hub-ui/review/review.utils";
 import { useMediaQuery } from "@green-goods/shared/hooks/ui/useMediaQuery";
 import { RiCheckboxCircleLine } from "@remixicon/react";
 import { useMemo, useState } from "react";

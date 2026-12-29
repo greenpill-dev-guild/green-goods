@@ -35,7 +35,7 @@ vi.mock("@green-goods/shared/hooks/auth/useUser", () => ({
   useUser: (...args: unknown[]) => mockUseUser(...args),
 }));
 
-vi.mock("@green-goods/shared/hooks/client-ui/work/useWorkDetailController", () => ({
+vi.mock("@green-goods/shared/hooks/app-ui/work/useWorkDetailController", () => ({
   useWorkDetailController: () => mockUseWorkDetailController(),
 }));
 

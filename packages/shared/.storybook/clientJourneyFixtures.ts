@@ -20,9 +20,9 @@ import type {
   InboxCommitment,
 } from "../src/commitment-pooling";
 import { commitmentPoolingKeys } from "../src/config/query-keys/commitment-pooling";
-import type { GardenCommitmentController } from "../src/hooks/client-ui/commitment/controller.types";
-import type { ProofComposerController } from "../src/hooks/client-ui/commitment/proof-controller.types";
-import type { useGardenPoolController } from "../src/hooks/client-ui/pool/useGardenPoolController";
+import type { GardenCommitmentController } from "../src/hooks/app-ui/commitment/controller.types";
+import type { ProofComposerController } from "../src/hooks/app-ui/commitment/proof-controller.types";
+import type { useGardenPoolController } from "../src/hooks/app-ui/pool/useGardenPoolController";
 import type { CommitmentEvidenceDocumentV1 } from "../src/modules/commitment-pooling/evidence";
 import type { Address, Garden } from "../src/types/domain";
 import FENCE_BEFORE from "./fixture-art/documentation-fence-before.jpg?url";

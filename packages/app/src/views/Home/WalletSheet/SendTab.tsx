@@ -14,8 +14,8 @@ import {
 import { useEnsName } from "@green-goods/shared/hooks/blockchain/useEnsName";
 import { useSendableTokens } from "@green-goods/shared/hooks/blockchain/useSendableTokens";
 import { useSendToken } from "@green-goods/shared/hooks/blockchain/useSendToken";
-import { useCeloWallet } from "@green-goods/shared/hooks/client-ui/wallet/useCeloWallet";
-import { useSendFlowController } from "@green-goods/shared/hooks/client-ui/wallet/useSendFlowController";
+import { useCeloWallet } from "@green-goods/shared/hooks/app-ui/wallet/useCeloWallet";
+import { useSendFlowController } from "@green-goods/shared/hooks/app-ui/wallet/useSendFlowController";
 import { SEND_STAGE_WORDS } from "@green-goods/shared/modules/transactions/send-stage";
 import type { WalletMode } from "@green-goods/shared/modules/wallet/send-flow";
 import type { Address } from "@green-goods/shared/types/domain";

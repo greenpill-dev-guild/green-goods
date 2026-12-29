@@ -1,7 +1,7 @@
 import { FabProvider } from "@green-goods/shared/components/Canvas/FabContext";
 import { GardenChip } from "@green-goods/shared/components/Canvas/GardenChip";
 import { RefreshActionProvider } from "@green-goods/shared/components/Canvas/RefreshActionContext";
-import { useCanvasShellController } from "@green-goods/shared/hooks/admin-ui/layout/useCanvasShellController";
+import { useCanvasShellController } from "@green-goods/shared/hooks/hub-ui/layout/useCanvasShellController";
 import { useWalletNetworkAlignment } from "@green-goods/shared/hooks/blockchain/useWalletNetworkAlignment";
 import { memo, type ReactNode, useCallback, useMemo, useState } from "react";
 import { useIntl } from "react-intl";

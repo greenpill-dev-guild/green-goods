@@ -13,7 +13,7 @@ import { queryKeys } from "@green-goods/shared/config/query-keys/registry";
 import { buildCommitmentMetadata } from "@green-goods/shared/modules/commitment-pooling/metadata";
 import { useEnsName } from "@green-goods/shared/hooks/blockchain/useEnsName";
 import { useGreenGoodsEnsName } from "@green-goods/shared/hooks/ens/useGreenGoodsEnsName";
-import type { VoucherConsoleView } from "@green-goods/shared/hooks/admin-ui/pool/controller.types";
+import type { VoucherConsoleView } from "@green-goods/shared/hooks/hub-ui/pool/controller.types";
 import {
   type IssuerSafeThreshold,
   UNAVAILABLE_VOUCHER_CONSOLE,

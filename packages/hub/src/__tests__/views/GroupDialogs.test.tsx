@@ -13,9 +13,9 @@
  * were asked and answer as scripted.
  */
 
-import type { AddToGroupOutcome } from "@green-goods/shared/hooks/admin-ui/pool/useAddToGroup";
-import type { ConfirmerEditProgress } from "@green-goods/shared/hooks/admin-ui/pool/usePoolConsoleController";
-import type { RewardEditProgress } from "@green-goods/shared/hooks/admin-ui/pool/useEditReward";
+import type { AddToGroupOutcome } from "@green-goods/shared/hooks/hub-ui/pool/useAddToGroup";
+import type { ConfirmerEditProgress } from "@green-goods/shared/hooks/hub-ui/pool/usePoolConsoleController";
+import type { RewardEditProgress } from "@green-goods/shared/hooks/hub-ui/pool/useEditReward";
 import { buildCommitmentMetadata } from "@green-goods/shared/modules/commitment-pooling/metadata";
 import type { GoodDollarPriceState } from "@green-goods/shared/modules/wallet/good-dollar-price";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -31,10 +31,10 @@ const STEWARD = "0x1111111111111111111111111111111111111111" as const;
 const SHOWN_PRICE = 128_647_930_734_508n;
 const CHANGE_PRICE = 100_000_000_000_000n;
 
-type EditRewardModule = typeof import("@green-goods/shared/hooks/admin-ui/pool/useEditReward");
-type AddModule = typeof import("@green-goods/shared/hooks/admin-ui/pool/useAddToGroup");
+type EditRewardModule = typeof import("@green-goods/shared/hooks/hub-ui/pool/useEditReward");
+type AddModule = typeof import("@green-goods/shared/hooks/hub-ui/pool/useAddToGroup");
 type ConsoleModule =
-  typeof import("@green-goods/shared/hooks/admin-ui/pool/usePoolConsoleController");
+  typeof import("@green-goods/shared/hooks/hub-ui/pool/usePoolConsoleController");
 
 const mocks = vi.hoisted(() => ({
   price: { status: "ready", price: 0n, readAt: 0 } as GoodDollarPriceState,
@@ -58,7 +58,7 @@ const mocks = vi.hoisted(() => ({
   }>,
 }));
 
-vi.mock("@green-goods/shared/hooks/admin-ui/pool/useEditReward", async () => {
+vi.mock("@green-goods/shared/hooks/hub-ui/pool/useEditReward", async () => {
   const react = await import("react");
   const useEditReward: EditRewardModule["useEditReward"] = () => {
     const [copies, setCopies] = react.useState<RewardEditProgress[] | null>(null);
@@ -83,7 +83,7 @@ vi.mock("@green-goods/shared/hooks/admin-ui/pool/useEditReward", async () => {
   return { useEditReward };
 });
 
-vi.mock("@green-goods/shared/hooks/admin-ui/pool/useAddToGroup", async () => {
+vi.mock("@green-goods/shared/hooks/hub-ui/pool/useAddToGroup", async () => {
   const react = await import("react");
   const useAddToGroup: AddModule["useAddToGroup"] = () => ({
     mode: "bundle",
@@ -101,7 +101,7 @@ vi.mock("@green-goods/shared/hooks/admin-ui/pool/useAddToGroup", async () => {
   return { useAddToGroup };
 });
 
-vi.mock("@green-goods/shared/hooks/admin-ui/pool/usePoolConsoleController", async () => {
+vi.mock("@green-goods/shared/hooks/hub-ui/pool/usePoolConsoleController", async () => {
   const react = await import("react");
   const useEditConfirmers: ConsoleModule["useEditConfirmers"] = () => {
     const [copies, setCopies] = react.useState<ConfirmerEditProgress[] | null>(null);

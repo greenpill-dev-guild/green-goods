@@ -6,9 +6,9 @@
  */
 
 import type { FormatMessage } from "@/components/formatMessage";
-import type { ConfirmerEditProgress } from "@green-goods/shared/hooks/admin-ui/pool/usePoolConsoleController";
+import type { ConfirmerEditProgress } from "@green-goods/shared/hooks/hub-ui/pool/usePoolConsoleController";
 import type { confirmerRuleError } from "@green-goods/shared/modules/commitment-pooling/pool-console";
-import type { CreationSendMode } from "@green-goods/shared/hooks/admin-ui/pool/useSeedTray";
+import type { CreationSendMode } from "@green-goods/shared/hooks/hub-ui/pool/useSeedTray";
 import type { ReactNode } from "react";
 import type { FlowStatusTone } from "@/components/Layout/FlowStatusRow";
 import { copiesInRequest, type EditRewardPhase } from "./editRewardStatus";

@@ -1,4 +1,4 @@
-import type { AdminLoginController } from "@green-goods/shared/hooks/admin-ui/auth/useAdminLoginController";
+import type { AdminLoginController } from "@green-goods/shared/hooks/hub-ui/auth/useAdminLoginController";
 import type { Meta, StoryObj } from "@storybook/react";
 import { fn } from "storybook/test";
 import { withAdminIdentity } from "../../../shared/.storybook/decorators";

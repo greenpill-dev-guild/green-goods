@@ -2,7 +2,7 @@ import { Alert } from "@green-goods/shared/components/Alert";
 import { Button } from "@green-goods/shared/components/Button";
 import { ActionPicker } from "@green-goods/shared/components/Cards/ActionPicker";
 import { ItemRow } from "@green-goods/shared/components/Cards/ItemRow/ItemRow";
-import type { useWorkSubmissionFlowController } from "@green-goods/shared/hooks/client-ui/work/useWorkSubmissionFlowController";
+import type { useWorkSubmissionFlowController } from "@green-goods/shared/hooks/app-ui/work/useWorkSubmissionFlowController";
 import type { Domain } from "@green-goods/shared/types/domain";
 import { parseActionUID } from "@green-goods/shared/utils/action/parsers";
 import { localizeAction } from "@green-goods/shared/utils/action/translations";

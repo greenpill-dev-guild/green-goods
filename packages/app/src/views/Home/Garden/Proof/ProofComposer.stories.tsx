@@ -1,6 +1,6 @@
 import { useActions, useGardens } from "@green-goods/shared/hooks/blockchain/useBaseLists";
 import { useEnsName } from "@green-goods/shared/hooks/blockchain/useEnsName";
-import { useProofComposerController } from "@green-goods/shared/hooks/client-ui/commitment/useProofComposerController";
+import { useProofComposerController } from "@green-goods/shared/hooks/app-ui/commitment/useProofComposerController";
 import { useCommitmentCycle } from "@green-goods/shared/hooks/commitment-pooling/useCommitmentPooling";
 import { useGreenGoodsEnsName } from "@green-goods/shared/hooks/ens/useGreenGoodsEnsName";
 import es from "@green-goods/shared/i18n/es";

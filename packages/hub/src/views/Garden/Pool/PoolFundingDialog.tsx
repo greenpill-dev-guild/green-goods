@@ -1,5 +1,5 @@
 import { FactList, FactRow } from "@green-goods/shared/components/Cards/FactRow";
-import type { PoolFundingControllerView } from "@green-goods/shared/hooks/admin-ui/pool/controller.types";
+import type { PoolFundingControllerView } from "@green-goods/shared/hooks/hub-ui/pool/controller.types";
 import { getBlockExplorer } from "@green-goods/shared/utils/blockchain/chain-registry";
 import { RiExternalLinkLine, RiFundsLine } from "@remixicon/react";
 import type { RefObject } from "react";

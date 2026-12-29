@@ -6,7 +6,7 @@
 import type {
   WorkCalendarStatus,
   WorkStatusCounts,
-} from "@green-goods/shared/hooks/admin-ui/garden/useGardenWorkspaceController";
+} from "@green-goods/shared/hooks/hub-ui/garden/useGardenWorkspaceController";
 import { cn } from "@green-goods/shared/utils/styles/cn";
 import {
   RiCheckLine,

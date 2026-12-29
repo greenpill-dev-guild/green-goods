@@ -5,7 +5,7 @@
 import type {
   ConfirmQueueRow,
   ReviewConfirmQueueController,
-} from "@green-goods/shared/hooks/admin-ui/pool/controller.types";
+} from "@green-goods/shared/hooks/hub-ui/pool/controller.types";
 import {
   commitmentFixture,
   toConfirmFixture,
@@ -26,7 +26,7 @@ const mocks = vi.hoisted(() => ({
   queue: null as ReviewConfirmQueueController | null,
 }));
 
-vi.mock("@green-goods/shared/hooks/admin-ui/pool/useReviewConfirmQueueController", () => ({
+vi.mock("@green-goods/shared/hooks/hub-ui/pool/useReviewConfirmQueueController", () => ({
   useReviewConfirmQueueController: () => mocks.queue!,
 }));
 

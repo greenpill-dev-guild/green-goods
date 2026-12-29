@@ -1,6 +1,6 @@
 /* Storybook CSS Entry Point
  * Configures Tailwind CSS v4 and imports all necessary styles
- * to match the client/admin app styling.
+ * to match the app/hub app styling.
  */
 
 @import "tailwindcss";

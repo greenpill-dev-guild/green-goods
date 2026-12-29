@@ -6,7 +6,7 @@ import type {
 import {
   useHeldCopiesOf,
   usePromiseGroupOf,
-} from "@green-goods/shared/hooks/client-ui/pool/usePromiseGroups";
+} from "@green-goods/shared/hooks/app-ui/pool/usePromiseGroups";
 import type { Address } from "@green-goods/shared/types/domain";
 import { RiStackLine } from "@remixicon/react";
 import { useIntl } from "react-intl";

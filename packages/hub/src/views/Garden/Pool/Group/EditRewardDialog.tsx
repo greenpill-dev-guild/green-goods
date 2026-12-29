@@ -1,5 +1,5 @@
 import type { SheetActionsProps } from "@green-goods/shared/components/Dialog/SheetActions";
-import { useEditReward } from "@green-goods/shared/hooks/admin-ui/pool/useEditReward";
+import { useEditReward } from "@green-goods/shared/hooks/hub-ui/pool/useEditReward";
 import { useGoodDollarPrice } from "@green-goods/shared/hooks/blockchain/useGoodDollarPrice";
 import {
   goodDollarWeiToUsdCents,

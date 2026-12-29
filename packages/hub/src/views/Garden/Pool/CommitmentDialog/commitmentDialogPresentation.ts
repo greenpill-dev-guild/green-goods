@@ -1,5 +1,5 @@
 import type { FormatMessage } from "@/components/formatMessage";
-import type { CommitmentDialogController } from "@green-goods/shared/hooks/admin-ui/pool/controller.types";
+import type { CommitmentDialogController } from "@green-goods/shared/hooks/hub-ui/pool/controller.types";
 import type { Address } from "@green-goods/shared/types/domain";
 import type {
   CommitmentEventRecord,

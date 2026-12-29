@@ -72,7 +72,7 @@ vi.mock("@green-goods/shared/hooks/gardener/useRole", () => ({
   useRole: () => ({ isProtocolTeam: true, loading: false }),
 }));
 // The route blocker needs a data router; closing is not what these cases test.
-vi.mock("@green-goods/shared/hooks/admin-ui/useDirtyClose", () => ({
+vi.mock("@green-goods/shared/hooks/hub-ui/useDirtyClose", () => ({
   useDirtyClose: ({ onClose }: { onClose: () => void }) => ({
     onOpenChange: (open: boolean) => {
       if (!open) onClose();

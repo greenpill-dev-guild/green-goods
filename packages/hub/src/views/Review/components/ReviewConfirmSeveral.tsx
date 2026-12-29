@@ -4,7 +4,7 @@ import { toastService } from "@green-goods/shared/components/Toast/toast.service
 import type {
   ConfirmQueueRow,
   ReviewConfirmQueueController,
-} from "@green-goods/shared/hooks/admin-ui/pool/controller.types";
+} from "@green-goods/shared/hooks/hub-ui/pool/controller.types";
 import { logger } from "@green-goods/shared/modules/app/logger";
 import { useState } from "react";
 import { useIntl } from "react-intl";

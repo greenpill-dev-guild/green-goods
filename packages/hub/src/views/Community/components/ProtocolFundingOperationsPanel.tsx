@@ -1,5 +1,5 @@
 import { SETTLEMENT_ENABLED } from "@green-goods/shared/config/app";
-import { useProtocolFundingOperationsController } from "@green-goods/shared/hooks/admin-ui/pool/useProtocolFundingOperationsController";
+import { useProtocolFundingOperationsController } from "@green-goods/shared/hooks/hub-ui/pool/useProtocolFundingOperationsController";
 import { useGardens } from "@green-goods/shared/hooks/blockchain/useBaseLists";
 import { useCommitmentPools } from "@green-goods/shared/hooks/commitment-pooling/useCommitmentPooling";
 import type { Address } from "@green-goods/shared/types/domain";

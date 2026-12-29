@@ -19,9 +19,9 @@ import {
 import type {
   PoolConsoleController,
   VoucherConsoleView,
-} from "@green-goods/shared/hooks/admin-ui/pool/controller.types";
+} from "@green-goods/shared/hooks/hub-ui/pool/controller.types";
 import { toastService } from "@green-goods/shared/components/Toast/toast.service";
-import { claimRowKey } from "@green-goods/shared/hooks/admin-ui/pool/useWaitingForApproval";
+import { claimRowKey } from "@green-goods/shared/hooks/hub-ui/pool/useWaitingForApproval";
 import type {
   IssuerSafeThreshold,
   VoucherAsk,

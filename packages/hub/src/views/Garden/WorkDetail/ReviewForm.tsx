@@ -1,4 +1,4 @@
-import { useAdminUploadPolicy } from "@green-goods/shared/hooks/admin-ui/useAdminUploadPolicy";
+import { useAdminUploadPolicy } from "@green-goods/shared/hooks/hub-ui/useAdminUploadPolicy";
 import { AudioRecorder } from "@green-goods/shared/components/Audio/AudioRecorder";
 import { Button } from "@green-goods/shared/components/Button";
 import { ErrorBoundary } from "@green-goods/shared/components/ErrorBoundary/ErrorBoundary";

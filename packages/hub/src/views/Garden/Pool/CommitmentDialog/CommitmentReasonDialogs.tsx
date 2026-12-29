@@ -1,4 +1,4 @@
-import type { CommitmentDialogController } from "@green-goods/shared/hooks/admin-ui/pool/controller.types";
+import type { CommitmentDialogController } from "@green-goods/shared/hooks/hub-ui/pool/controller.types";
 import { type ReactNode, useState } from "react";
 import { Alert } from "@green-goods/shared/components/Alert";
 import { useIntl } from "react-intl";

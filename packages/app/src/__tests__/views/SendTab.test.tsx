@@ -6,7 +6,7 @@
 import { getTestQueryClient } from "@green-goods/shared/__tests__/test-utils/query-client";
 import { getStablecoinSendableTokens } from "@green-goods/shared/config/tokens";
 import type { SendableTokenBalance } from "@green-goods/shared/hooks/blockchain/useSendableTokens";
-import type { useCeloWallet } from "@green-goods/shared/hooks/client-ui/wallet/useCeloWallet";
+import type { useCeloWallet } from "@green-goods/shared/hooks/app-ui/wallet/useCeloWallet";
 import { waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -216,7 +216,7 @@ vi.mock("@green-goods/shared/hooks/blockchain/useSendToken", async (importOrigin
   };
 });
 
-vi.mock("@green-goods/shared/hooks/client-ui/wallet/useCeloWallet", async (importOriginal) => ({
+vi.mock("@green-goods/shared/hooks/app-ui/wallet/useCeloWallet", async (importOriginal) => ({
   ...(await importOriginal()),
   useCeloWallet: () => mockCeloState,
 }));

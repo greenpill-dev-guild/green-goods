@@ -15,7 +15,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 const controller = vi.hoisted(() => ({ current: {} as Record<string, unknown> }));
 
-vi.mock("@green-goods/shared/hooks/client-ui/auth/useLoginScreenController", () => ({
+vi.mock("@green-goods/shared/hooks/app-ui/auth/useLoginScreenController", () => ({
   useLoginScreenController: () => controller.current,
 }));
 

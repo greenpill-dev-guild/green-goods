@@ -1,4 +1,4 @@
-import { AdminUploadPolicyContext } from "@green-goods/shared/hooks/admin-ui/useAdminUploadPolicy";
+import { AdminUploadPolicyContext } from "@green-goods/shared/hooks/hub-ui/useAdminUploadPolicy";
 import { toastService } from "@green-goods/shared/components/Toast/toast.service";
 import enMessages from "@green-goods/shared/i18n/en";
 import { UnpublishableImageError } from "@green-goods/shared/modules/data/ipfs/upload";

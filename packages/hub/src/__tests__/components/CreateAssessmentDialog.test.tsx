@@ -36,7 +36,7 @@ const createAssessmentControllerOverride = vi.hoisted(() => ({
 }));
 
 type Controller = ReturnType<
-  typeof import("@green-goods/shared/hooks/admin-ui/review/useCreateAssessmentController").useCreateAssessmentController
+  typeof import("@green-goods/shared/hooks/hub-ui/review/useCreateAssessmentController").useCreateAssessmentController
 >;
 
 const accountState = vi.hoisted(() => ({
@@ -55,11 +55,11 @@ vi.mock("wagmi", () => ({
 }));
 
 vi.mock(
-  "@green-goods/shared/hooks/admin-ui/review/useCreateAssessmentController",
+  "@green-goods/shared/hooks/hub-ui/review/useCreateAssessmentController",
   async (importOriginal) => {
     const actual =
       await importOriginal<
-        typeof import("@green-goods/shared/hooks/admin-ui/review/useCreateAssessmentController")
+        typeof import("@green-goods/shared/hooks/hub-ui/review/useCreateAssessmentController")
       >();
     return {
       ...actual,

@@ -8,7 +8,7 @@ import { EmptyState } from "@green-goods/shared/components/ListPrimitives";
 import type {
   GardenReviewHealth,
   ReviewHealthWeek,
-} from "@green-goods/shared/hooks/admin-ui/garden/useGardenWorkspaceController";
+} from "@green-goods/shared/hooks/hub-ui/garden/useGardenWorkspaceController";
 import { useAddressDisplayName } from "@green-goods/shared/hooks/ens/useAddressDisplayName";
 import { resolveIPFSUrl } from "@green-goods/shared/modules/data/ipfs/resolve";
 import type { Work } from "@green-goods/shared/types/domain";

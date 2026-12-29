@@ -1,8 +1,8 @@
 import { Alert } from "@green-goods/shared/components/Alert";
 import { ErrorBoundary } from "@green-goods/shared/components/ErrorBoundary/ErrorBoundary";
 import { toastService } from "@green-goods/shared/components/Toast/toast.service";
-import type { HypercertWizardProps } from "@green-goods/shared/hooks/admin-ui/hypercerts/types";
-import { useWizardData } from "@green-goods/shared/hooks/admin-ui/hypercerts/useWizardData";
+import type { HypercertWizardProps } from "@green-goods/shared/hooks/hub-ui/hypercerts/types";
+import { useWizardData } from "@green-goods/shared/hooks/hub-ui/hypercerts/useWizardData";
 import { useStepFocus } from "@green-goods/shared/hooks/utils/useStepFocus";
 import { useTxErrorMessages } from "@green-goods/shared/hooks/utils/useTxErrorMessages";
 import { TOTAL_UNITS } from "@green-goods/shared/lib/hypercerts/constants";

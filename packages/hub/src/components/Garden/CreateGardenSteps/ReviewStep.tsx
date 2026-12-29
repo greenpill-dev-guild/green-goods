@@ -1,7 +1,7 @@
 import { DOMAIN_LABELS } from "@green-goods/shared/utils/domain";
 import { Alert } from "@green-goods/shared/components/Alert";
 import { FactList, FactRow } from "@green-goods/shared/components/Cards/FactRow";
-import type { useCreateGardenController } from "@green-goods/shared/hooks/admin-ui/garden/useCreateGardenController";
+import type { useCreateGardenController } from "@green-goods/shared/hooks/hub-ui/garden/useCreateGardenController";
 import { useCreateGardenStore } from "@green-goods/shared/stores/useCreateGardenStore";
 import { DOMAIN_COLORS } from "@green-goods/shared/types/domain";
 import { useIntl } from "react-intl";

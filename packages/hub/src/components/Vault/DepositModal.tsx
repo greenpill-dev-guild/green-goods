@@ -4,7 +4,7 @@ import {
   TxInlineFeedback,
 } from "@green-goods/shared/components/feedback/TxInlineFeedback";
 import { AssetSelector } from "@green-goods/shared/components/Vault/AssetSelector";
-import { useDirtyClose } from "@green-goods/shared/hooks/admin-ui/useDirtyClose";
+import { useDirtyClose } from "@green-goods/shared/hooks/hub-ui/useDirtyClose";
 import { useUser } from "@green-goods/shared/hooks/auth/useUser";
 import { useErc20Balance } from "@green-goods/shared/hooks/blockchain/useErc20Balance";
 import { useDebouncedValue } from "@green-goods/shared/hooks/utils/useDebouncedValue";

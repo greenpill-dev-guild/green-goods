@@ -1,6 +1,6 @@
 import { CommitmentRow } from "@green-goods/shared/components/Cards/CommitmentRow/CommitmentRow";
 import { IconButton } from "@green-goods/shared/components/IconButton";
-import type { PoolConsoleController } from "@green-goods/shared/hooks/admin-ui/pool/controller.types";
+import type { PoolConsoleController } from "@green-goods/shared/hooks/hub-ui/pool/controller.types";
 import { RiDeleteBinLine, RiRefreshLine, RiSendPlaneLine } from "@remixicon/react";
 import { useState } from "react";
 import { useIntl } from "react-intl";

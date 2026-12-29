@@ -9,7 +9,7 @@ import {
   useVoucherConsole,
   useVoucherStart,
   type VoucherStartProgress,
-} from "@green-goods/shared/hooks/admin-ui/pool/usePoolConsoleController";
+} from "@green-goods/shared/hooks/hub-ui/pool/usePoolConsoleController";
 import type {
   IssuerSafeThreshold,
   VoucherAsk,

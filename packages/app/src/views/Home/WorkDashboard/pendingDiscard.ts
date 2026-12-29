@@ -2,7 +2,7 @@ import { toastService } from "@green-goods/shared/components/Toast/toast.service
 import {
   discardPendingProof,
   type PendingProof,
-} from "@green-goods/shared/hooks/client-ui/commitment/usePendingProof";
+} from "@green-goods/shared/hooks/app-ui/commitment/usePendingProof";
 import { logger } from "@green-goods/shared/modules/app/logger";
 import type { IntlShape } from "react-intl";
 import type { PendingRow } from "./buildPendingRows";

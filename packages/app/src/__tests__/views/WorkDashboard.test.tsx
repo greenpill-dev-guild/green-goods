@@ -1,4 +1,4 @@
-import type { PendingProof } from "@green-goods/shared/hooks/client-ui/commitment/usePendingProof";
+import type { PendingProof } from "@green-goods/shared/hooks/app-ui/commitment/usePendingProof";
 import en from "@green-goods/shared/i18n/en.json";
 import type { WorkDashboardReturnState } from "@green-goods/shared/stores/useUIStore";
 import type { Work } from "@green-goods/shared/types/domain";
@@ -199,7 +199,7 @@ vi.mock("@green-goods/shared/hooks/garden/useActiveGarden", () => ({
   }),
 }));
 
-vi.mock("@green-goods/shared/hooks/client-ui/commitment/usePendingProof", () => ({
+vi.mock("@green-goods/shared/hooks/app-ui/commitment/usePendingProof", () => ({
   usePendingProof: () => ({ items: mockProofs, isUnavailable: mockQueueUnreadable }),
   discardPendingProof: vi.fn(async () => true),
 }));

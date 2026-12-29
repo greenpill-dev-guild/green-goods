@@ -1,7 +1,7 @@
 import type { SheetActionsProps } from "@green-goods/shared/components/Dialog/SheetActions";
 import { Alert } from "@green-goods/shared/components/Alert";
-import type { PoolConsoleController } from "@green-goods/shared/hooks/admin-ui/pool/controller.types";
-import { useDirtyClose } from "@green-goods/shared/hooks/admin-ui/useDirtyClose";
+import type { PoolConsoleController } from "@green-goods/shared/hooks/hub-ui/pool/controller.types";
+import { useDirtyClose } from "@green-goods/shared/hooks/hub-ui/useDirtyClose";
 import {
   type PoolSetupStepState,
   useCommitmentPoolSetupSequence,

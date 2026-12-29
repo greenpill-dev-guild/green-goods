@@ -1,6 +1,6 @@
 import { useActionsByUID } from "@green-goods/shared/hooks/action/useAction";
-import { useJoinRequestsWaiting } from "@green-goods/shared/hooks/admin-ui/community/useJoinRequestsWaiting";
-import type { useGardenWorkspaceController } from "@green-goods/shared/hooks/admin-ui/garden/useGardenWorkspaceController";
+import { useJoinRequestsWaiting } from "@green-goods/shared/hooks/hub-ui/community/useJoinRequestsWaiting";
+import type { useGardenWorkspaceController } from "@green-goods/shared/hooks/hub-ui/garden/useGardenWorkspaceController";
 import { useCommitmentCycleNames } from "@green-goods/shared/hooks/commitment-pooling/useCommitmentCycleNames";
 import {
   useCommitmentCycle,

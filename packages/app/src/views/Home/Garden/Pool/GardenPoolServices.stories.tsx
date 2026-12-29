@@ -2,7 +2,7 @@ import {
   type ServiceOfferLine,
   useServiceOfferLines,
 } from "@green-goods/shared/commitment-pooling";
-import { useGardenPoolController } from "@green-goods/shared/hooks/client-ui/pool/useGardenPoolController";
+import { useGardenPoolController } from "@green-goods/shared/hooks/app-ui/pool/useGardenPoolController";
 import enMessages from "@green-goods/shared/i18n/en";
 import esMessages from "@green-goods/shared/i18n/es";
 import ptMessages from "@green-goods/shared/i18n/pt";

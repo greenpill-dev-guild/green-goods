@@ -6,11 +6,11 @@ import {
   type GardenPoolDirection,
   type GardenPoolLiveness,
   useGardenPoolController,
-} from "@green-goods/shared/hooks/client-ui/pool/useGardenPoolController";
+} from "@green-goods/shared/hooks/app-ui/pool/useGardenPoolController";
 import {
   usePastDuePromises,
   usePoolPromiseEntries,
-} from "@green-goods/shared/hooks/client-ui/pool/usePromiseGroups";
+} from "@green-goods/shared/hooks/app-ui/pool/usePromiseGroups";
 import {
   type CommitmentCycleRecord,
   type CommitmentPoolRecord,

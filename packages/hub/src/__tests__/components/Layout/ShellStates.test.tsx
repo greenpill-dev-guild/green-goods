@@ -26,7 +26,7 @@ const account = vi.hoisted(() => ({
   signOut: vi.fn(),
 }));
 
-vi.mock("@green-goods/shared/hooks/admin-ui/layout/useAccountProfileController", () => ({
+vi.mock("@green-goods/shared/hooks/hub-ui/layout/useAccountProfileController", () => ({
   useAccountProfileController: () => ({
     authMethodLabel: "Passkey",
     avatarFallback: "99",

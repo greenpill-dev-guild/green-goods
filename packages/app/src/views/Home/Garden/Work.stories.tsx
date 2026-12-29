@@ -1,5 +1,5 @@
 import { useUser } from "@green-goods/shared/hooks/auth/useUser";
-import { useWorkDetailController } from "@green-goods/shared/hooks/client-ui/work/useWorkDetailController";
+import { useWorkDetailController } from "@green-goods/shared/hooks/app-ui/work/useWorkDetailController";
 import { useQueuedWorkActions } from "@green-goods/shared/hooks/work/useQueuedWorkActions";
 import { useWorkUploads } from "@green-goods/shared/hooks/work/useWorkUploads";
 import { Confidence } from "@green-goods/shared/types/domain";

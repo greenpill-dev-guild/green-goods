@@ -2,7 +2,7 @@ import {
   buildCommunityViewActions,
   communitySectionForMode,
   resolveCommunityMode,
-} from "@green-goods/shared/hooks/admin-ui/community/community.utils";
+} from "@green-goods/shared/hooks/hub-ui/community/community.utils";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 const GARDEN = "0x1111111111111111111111111111111111111111";

@@ -11,7 +11,7 @@ import { SkeletonText } from "@green-goods/shared/components/Skeleton";
 import type {
   GardenReviewHealth,
   ReviewHealthWeek,
-} from "@green-goods/shared/hooks/admin-ui/garden/useGardenWorkspaceController";
+} from "@green-goods/shared/hooks/hub-ui/garden/useGardenWorkspaceController";
 import { adminRoutes } from "@green-goods/shared/utils/navigation/admin-routes";
 import { cn } from "@green-goods/shared/utils/styles/cn";
 import { useIntl } from "react-intl";

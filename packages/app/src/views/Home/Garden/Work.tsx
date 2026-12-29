@@ -5,7 +5,7 @@ import { SheetHeading } from "@green-goods/shared/components/Dialog/SheetHeading
 import { ConfidenceSelector } from "@green-goods/shared/components/Form/ConfidenceSelector";
 import { Textarea } from "@green-goods/shared/components/Form/ControlPrimitives";
 import { EmptyState } from "@green-goods/shared/components/ListPrimitives";
-import { useWorkDetailController } from "@green-goods/shared/hooks/client-ui/work/useWorkDetailController";
+import { useWorkDetailController } from "@green-goods/shared/hooks/app-ui/work/useWorkDetailController";
 import { useQueuedWorkActions } from "@green-goods/shared/hooks/work/useQueuedWorkActions";
 import { useWorkUploads } from "@green-goods/shared/hooks/work/useWorkUploads";
 import { cn } from "@green-goods/shared/utils/styles/cn";

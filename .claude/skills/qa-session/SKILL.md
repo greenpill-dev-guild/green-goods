@@ -79,7 +79,7 @@ Run before the user starts walking. Print the checklist results compactly; stop 
    available, `lsof -nP -iTCP:3001 -sTCP:LISTEN` (then the pid's cwd) is a secondary
    cross-check that the listener really serves THIS repo root.
    **Never `EnterWorktree` during a session**; fixes land in this checkout.
-2. **Stack.** `bun run dev -- prod` (docs, admin, client, storybook against real Arbitrum, hosted
+2. **Stack.** `bun run dev -- prod` (docs, hub, app, storybook against real Arbitrum, hosted
    indexer, production agent) if not already up. It refuses to start unless the shell sets
    `VITE_ENVIO_INDEXER_URL` to the hosted indexer URL; the root `.env` is not read for it. Use
    `bun run dev -- prod-mirror` when the session needs a local indexer. Check health with the mode

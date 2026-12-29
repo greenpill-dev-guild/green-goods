@@ -1,7 +1,7 @@
 import { CELO_G_DOLLAR_TOKEN } from "@green-goods/shared/config/tokens";
 import type { SendableTokenBalance } from "@green-goods/shared/hooks/blockchain/useSendableTokens";
 import type { useSendToken } from "@green-goods/shared/hooks/blockchain/useSendToken";
-import { useSendFlowController } from "@green-goods/shared/hooks/client-ui/wallet/useSendFlowController";
+import { useSendFlowController } from "@green-goods/shared/hooks/app-ui/wallet/useSendFlowController";
 import { type SendStep, validateSendAmount } from "@green-goods/shared/modules/wallet/send-flow";
 import type { Address } from "@green-goods/shared/types/domain";
 import type { Meta, StoryObj } from "@storybook/react";

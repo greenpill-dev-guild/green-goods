@@ -1,6 +1,6 @@
 import { Button } from "@green-goods/shared/components/Button";
 import { queryKeys } from "@green-goods/shared/config/query-keys/registry";
-import type { AdminAccessState } from "@green-goods/shared/hooks/admin-ui/useAdminAccessState";
+import type { AdminAccessState } from "@green-goods/shared/hooks/hub-ui/useAdminAccessState";
 import { useCurrentChain } from "@green-goods/shared/hooks/blockchain/useChainConfig";
 import { adminRoutes } from "@green-goods/shared/utils/navigation/admin-routes";
 import { useQueryClient } from "@tanstack/react-query";

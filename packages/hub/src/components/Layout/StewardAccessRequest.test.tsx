@@ -1,6 +1,6 @@
 import { fireEvent, renderWithProviders, screen } from "@/__tests__/test-utils";
 import { describe, expect, it, vi } from "vitest";
-import type { StewardAccessRequestController } from "@green-goods/shared/hooks/admin-ui/layout/useStewardAccessRequestController";
+import type { StewardAccessRequestController } from "@green-goods/shared/hooks/hub-ui/layout/useStewardAccessRequestController";
 import type { Garden } from "@green-goods/shared/types/domain";
 import type { GardenJoinRequestSelfRecord } from "@green-goods/shared/public-contracts/join-requests";
 import { StewardAccessRequest } from "./StewardAccessRequest";

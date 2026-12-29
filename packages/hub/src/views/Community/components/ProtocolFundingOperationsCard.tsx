@@ -6,7 +6,7 @@ import { CELO_G_DOLLAR_TOKEN } from "@green-goods/shared/config/tokens";
 import type {
   ProtocolFundingOperationsController,
   ProtocolFundingRow,
-} from "@green-goods/shared/hooks/admin-ui/pool/controller.types";
+} from "@green-goods/shared/hooks/hub-ui/pool/controller.types";
 import {
   selectExceededTransferLimit,
   selectTransferLimitsRead,

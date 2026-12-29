@@ -6,7 +6,7 @@
  */
 
 import type { CreateActionFormData } from "@green-goods/shared/hooks/action/useActionForm";
-import { createActionDefaultValues } from "@green-goods/shared/hooks/admin-ui/actions/createAction.utils";
+import { createActionDefaultValues } from "@green-goods/shared/hooks/hub-ui/actions/createAction.utils";
 import { default as enMessages } from "@green-goods/shared/i18n/en.json";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -51,7 +51,7 @@ vi.mock("@green-goods/shared/components/ErrorBoundary/ErrorBoundary", () => ({
   ErrorBoundary: ({ children }: { children: React.ReactNode }) => children,
 }));
 
-vi.mock("@green-goods/shared/hooks/admin-ui/actions/useCreateActionController", () => ({
+vi.mock("@green-goods/shared/hooks/hub-ui/actions/useCreateActionController", () => ({
   useCreateActionController: () => ({
     currentStep: controllerState.currentStep,
     domainOptions: [],
@@ -85,7 +85,7 @@ vi.mock("@green-goods/shared/hooks/admin-ui/actions/useCreateActionController", 
   }),
 }));
 
-vi.mock("@green-goods/shared/hooks/admin-ui/useDirtyClose", () => ({
+vi.mock("@green-goods/shared/hooks/hub-ui/useDirtyClose", () => ({
   useDirtyClose: () => ({
     onOpenChange: vi.fn(),
     confirmOpen: false,

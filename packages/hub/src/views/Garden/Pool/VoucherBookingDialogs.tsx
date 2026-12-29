@@ -1,6 +1,6 @@
 import { Alert } from "@green-goods/shared/components/Alert";
 import { FactList, FactRow } from "@green-goods/shared/components/Cards/FactRow";
-import type { VoucherConsoleView } from "@green-goods/shared/hooks/admin-ui/pool/controller.types";
+import type { VoucherConsoleView } from "@green-goods/shared/hooks/hub-ui/pool/controller.types";
 import type {
   IssuerSafeThreshold,
   VoucherBooking,

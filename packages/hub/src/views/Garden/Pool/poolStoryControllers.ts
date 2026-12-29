@@ -5,12 +5,12 @@
  */
 
 import { DEFAULT_CHAIN_ID } from "@green-goods/shared/config/default-chain";
-import { VOUCHER_START_IDLE } from "@green-goods/shared/hooks/admin-ui/pool/usePoolConsoleController";
+import { VOUCHER_START_IDLE } from "@green-goods/shared/hooks/hub-ui/pool/usePoolConsoleController";
 import type {
   CommitmentDialogController,
   PoolFundingControllerView,
   PoolConsoleController,
-} from "@green-goods/shared/hooks/admin-ui/pool/controller.types";
+} from "@green-goods/shared/hooks/hub-ui/pool/controller.types";
 import type { OntologyChainCapability } from "@green-goods/shared/ontology/types";
 import { selectPromiseKeptRate } from "@green-goods/shared/modules/commitment-pooling/disclosure";
 import { selectPoolConsoleModel } from "@green-goods/shared/modules/commitment-pooling/pool-console";

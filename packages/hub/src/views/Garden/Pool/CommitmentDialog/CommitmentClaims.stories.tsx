@@ -1,6 +1,6 @@
 import { DEFAULT_CHAIN_ID } from "@green-goods/shared/config/default-chain";
-import type { TxActPhase } from "@green-goods/shared/hooks/admin-ui/pool/controller.types";
-import { claimRowKey } from "@green-goods/shared/hooks/admin-ui/pool/useWaitingForApproval";
+import type { TxActPhase } from "@green-goods/shared/hooks/hub-ui/pool/controller.types";
+import { claimRowKey } from "@green-goods/shared/hooks/hub-ui/pool/useWaitingForApproval";
 import type { Meta, StoryObj } from "@storybook/react";
 import { expect, fn, userEvent, within } from "storybook/test";
 import { STORYBOOK_ADMIN_SHELL_SEEDS } from "../../../../../../shared/.storybook/adminFixtures";

@@ -283,7 +283,7 @@ settlement release turns them on, they stay with the release operators.
 Seven packages serve that loop. The [Monorepo Map](./packages) lists each one with what it owns
 and where it runs in production; the shape to remember is the arrow.
 
-Dependencies point one way: `contracts → indexer → shared → client / admin / agent`. Contracts
+Dependencies point one way: `contracts → indexer → shared → app / hub / agent`. Contracts
 emit the events the indexer projects into read models, shared wraps both for the apps, and nothing
 points back. The agent is the one exception on the read side: its reporting services
 (`packages/agent/src/services/reporting/`) query the indexer directly rather than through shared,

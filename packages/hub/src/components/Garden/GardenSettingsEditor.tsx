@@ -1,4 +1,4 @@
-import { useAdminUploadPolicy } from "@green-goods/shared/hooks/admin-ui/useAdminUploadPolicy";
+import { useAdminUploadPolicy } from "@green-goods/shared/hooks/hub-ui/useAdminUploadPolicy";
 import { FactList, FactRow } from "@green-goods/shared/components/Cards/FactRow";
 import { FileUploadField } from "@green-goods/shared/components/FileUploadField";
 import { Switch } from "@green-goods/shared/components/Form/ControlPrimitives";
