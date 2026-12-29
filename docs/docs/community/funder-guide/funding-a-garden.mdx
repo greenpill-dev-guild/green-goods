@@ -5,7 +5,7 @@ slug: /community/funder-guide/funding-a-garden
 description: "How an endowment works, what it risks, and how to make one once deposits reopen. New endowment deposits are paused for now."
 audience: funder
 owner: docs
-last_verified: "2026-10-13"
+last_verified: "2026-12-29"
 feature_status: Live
 goal: "Walk a funder through one endowment from the public Fund page, with a plain account of where the money sits and what is not guaranteed."
 difficulty: "standard"
@@ -16,6 +16,9 @@ persona_context: "Funders who want to support a garden over time without giving 
 source_of_truth:
   - packages/shared/src/config/app.ts
   - packages/app/src/views/Public/Fund.tsx
+  - packages/app/src/views/Public/Vaults.tsx
+  - packages/app/src/views/Public/VaultsWalletSurface.tsx
+  - packages/app/src/views/Public/VaultsCampaignCard.tsx
   - packages/app/src/components/Public/PublicGardenRow.tsx
   - packages/app/src/components/Public/PublicFundingCard.tsx
   - packages/app/src/components/Public/PublicEndowmentPanel.tsx
@@ -117,6 +120,14 @@ Your deposit is in place, and it is yours.
 
 - **The garden's side.** Earnings can build up over time. A steward or owner collects them from the endowment. Once collected, anyone can trigger their distribution when its conditions are met, so the garden does not control payout timing exclusively. The Green Goods Hub offers both steps together. A deposit does not itself trigger a payout, and future earnings are not guaranteed.
 - **Your side.** You can check your deposit, and take some or all of it out, from **Manage Endowments**. See [Remove an Endowment](/community/funder-guide/withdraw-from-a-vault).
+
+## Campaign vaults
+
+Green Goods also lists public goods campaigns backed by Octant vaults on Ethereum at [greengoods.app/vaults](https://greengoods.app/vaults). These campaign vaults are separate from per-garden endowments on Arbitrum.
+
+1. Open [greengoods.app/vaults](https://greengoods.app/vaults) and tap **View Campaign Vaults**.
+2. Browse the listed campaigns. While new endowment deposits are paused, the page shows **New deposits paused** and hides the **Endow** button. Once deposits reopen, open campaigns show **Endow**, while campaigns marked **Preview** stay closed until setup finishes.
+3. To check or withdraw an existing campaign endowment, tap **Manage Endowments** at the top of the campaign list. See [Remove an Endowment](/community/funder-guide/withdraw-from-a-vault#campaign-vaults).
 
 ## If something goes wrong
 
