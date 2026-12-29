@@ -170,24 +170,3 @@ export const publicSocialPreviews = {
     socialImageAlt: "Green Goods Cookie Jars route social preview",
   }),
 } as const satisfies Record<PublicSocialPreviewRouteKey, PublicSocialPreview>;
-
-function normalizePathname(pathname: string): string {
-  const pathOnly = pathname.split(/[?#]/, 1)[0] || "/";
-  const normalized = pathOnly.replace(/\/+$/, "");
-  return normalized || "/";
-}
-
-export function resolvePublicSocialPreview(pathname: string): PublicSocialPreview {
-  const normalized = normalizePathname(pathname);
-
-  if (normalized === "/") return publicSocialPreviews.home;
-  if (normalized === "/fund") return publicSocialPreviews.fund;
-  if (normalized === "/impact") return publicSocialPreviews.impact;
-  if (normalized === "/actions") return publicSocialPreviews.actions;
-  if (normalized === "/cookies") return publicSocialPreviews.cookies;
-  if (normalized === "/gardens" || normalized.startsWith("/gardens/")) {
-    return publicSocialPreviews.gardens;
-  }
-
-  return publicSocialPreviews.home;
-}

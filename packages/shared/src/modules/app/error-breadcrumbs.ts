@@ -41,10 +41,3 @@ export function addBreadcrumb(action: string, data?: Record<string, unknown>): v
 export function getBreadcrumbs(): BreadcrumbEntry[] {
   return [...breadcrumbs];
 }
-
-/**
- * Clear all breadcrumbs (e.g., on logout).
- */
-export function clearBreadcrumbs(): void {
-  breadcrumbs.length = 0;
-}

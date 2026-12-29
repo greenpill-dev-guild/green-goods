@@ -2,11 +2,11 @@
  * Yield Hook Tests
  * @vitest-environment happy-dom
  *
- * Tests useAllocateYield mutation and useYieldAllocations query hooks.
+ * Tests the useYieldAllocations query hook.
  */
 
 import type { QueryClient } from "@tanstack/react-query";
-import { act, waitFor } from "@testing-library/react";
+import { waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createTestQueryClient } from "../../test-utils/query-client";
 import { renderHookWithProviders } from "../../test-utils/render-helpers";
@@ -14,56 +14,13 @@ import { renderHookWithProviders } from "../../test-utils/render-helpers";
 const TEST_CHAIN_ID = 11155111;
 const TEST_GARDEN = "0x3333333333333333333333333333333333333333";
 const TEST_ASSET = "0x4444444444444444444444444444444444444444";
-const TEST_VAULT = "0x2222222222222222222222222222222222222222";
-const TEST_YIELD_SPLITTER = "0x5555555555555555555555555555555555555555";
-const MOCK_TX_HASH = "0xabcdef1234567890abcdef1234567890abcdef1234567890abcdef1234567890" as const;
-
-const mockWriteContractAsync = vi.fn();
-const mockCreateMutationErrorHandler = vi.fn();
-const mockErrorHandler = vi.fn();
-
-const toastService = {
-  loading: vi.fn(() => "toast-id"),
-  dismiss: vi.fn(),
-  success: vi.fn(),
-  error: vi.fn(),
-};
 
 vi.mock("../../../hooks/blockchain/useChainConfig", () => ({
   useCurrentChain: () => TEST_CHAIN_ID,
 }));
 
-vi.mock("../../../components/toast", () => ({
-  toastService,
-}));
-
-vi.mock("../../../utils/errors/mutation-error-handler", () => ({
-  createMutationErrorHandler: (...args: unknown[]) => {
-    mockCreateMutationErrorHandler(...args);
-    return mockErrorHandler;
-  },
-}));
-
-vi.mock("../../../hooks/blockchain/useContractTxSender", () => ({
-  useContractTxSender:
-    () => (request: { address: string; abi: unknown; functionName: string; args: unknown[] }) => {
-      return mockWriteContractAsync({
-        address: request.address,
-        abi: request.abi,
-        functionName: request.functionName,
-        args: request.args,
-      });
-    },
-}));
-
 vi.mock("../../../utils/blockchain/address", () => ({
   normalizeAddress: (addr: string) => addr.toLowerCase(),
-}));
-
-vi.mock("../../../utils/blockchain/contracts", () => ({
-  getNetworkContracts: () => ({
-    yieldSplitter: TEST_YIELD_SPLITTER,
-  }),
 }));
 
 // Mock the indexer client for useYieldAllocations
@@ -83,113 +40,9 @@ vi.mock("../../../modules/app/logger", () => ({
 }));
 
 // Dynamic imports after mocks
-const { useAllocateYield } = await import("../../../hooks/yield/useAllocateYield");
 const { useYieldAllocations } = await import("../../../hooks/yield/useYieldAllocations");
 
 import type { Address } from "../../../types/domain";
-
-describe("useAllocateYield", () => {
-  let queryClient: QueryClient;
-
-  beforeEach(() => {
-    vi.clearAllMocks();
-    queryClient = createTestQueryClient();
-  });
-
-  it("sends splitYield tx to YieldSplitter", async () => {
-    mockWriteContractAsync.mockResolvedValueOnce(MOCK_TX_HASH);
-
-    const { result } = renderHookWithProviders(() => useAllocateYield(), { queryClient });
-
-    await act(async () => {
-      result.current.mutate({
-        gardenAddress: TEST_GARDEN as Address,
-        assetAddress: TEST_ASSET as Address,
-        vaultAddress: TEST_VAULT as Address,
-      });
-    });
-
-    await waitFor(() => expect(result.current.isSuccess).toBe(true));
-
-    expect(mockWriteContractAsync).toHaveBeenCalledWith(
-      expect.objectContaining({
-        address: TEST_YIELD_SPLITTER,
-        functionName: "splitYield",
-        args: [TEST_GARDEN, TEST_ASSET, TEST_VAULT],
-      })
-    );
-  });
-
-  it("shows toast lifecycle on success", async () => {
-    mockWriteContractAsync.mockResolvedValueOnce(MOCK_TX_HASH);
-
-    const { result } = renderHookWithProviders(() => useAllocateYield(), { queryClient });
-
-    await act(async () => {
-      result.current.mutate({
-        gardenAddress: TEST_GARDEN as Address,
-        assetAddress: TEST_ASSET as Address,
-        vaultAddress: TEST_VAULT as Address,
-      });
-    });
-
-    await waitFor(() => expect(result.current.isSuccess).toBe(true));
-
-    expect(toastService.loading).toHaveBeenCalled();
-    expect(toastService.dismiss).toHaveBeenCalledWith("toast-id");
-    expect(toastService.success).toHaveBeenCalled();
-  });
-
-  it("invalidates yield queries on success", async () => {
-    mockWriteContractAsync.mockResolvedValueOnce(MOCK_TX_HASH);
-    const invalidateSpy = vi.spyOn(queryClient, "invalidateQueries");
-
-    const { result } = renderHookWithProviders(() => useAllocateYield(), { queryClient });
-
-    await act(async () => {
-      result.current.mutate({
-        gardenAddress: TEST_GARDEN as Address,
-        assetAddress: TEST_ASSET as Address,
-        vaultAddress: TEST_VAULT as Address,
-      });
-    });
-
-    await waitFor(() => expect(result.current.isSuccess).toBe(true));
-
-    expect(invalidateSpy).toHaveBeenCalledWith(
-      expect.objectContaining({
-        queryKey: expect.arrayContaining(["greengoods", "yield", "allocations"]),
-      })
-    );
-  });
-
-  it("calls error handler on tx failure", async () => {
-    mockWriteContractAsync.mockRejectedValueOnce(new Error("user rejected"));
-
-    const { result } = renderHookWithProviders(() => useAllocateYield(), { queryClient });
-
-    await act(async () => {
-      result.current.mutate({
-        gardenAddress: TEST_GARDEN as Address,
-        assetAddress: TEST_ASSET as Address,
-        vaultAddress: TEST_VAULT as Address,
-      });
-    });
-
-    await waitFor(() => expect(result.current.isError).toBe(true));
-
-    expect(toastService.dismiss).toHaveBeenCalledWith("toast-id");
-    expect(mockErrorHandler).toHaveBeenCalledWith(
-      expect.any(Error),
-      expect.objectContaining({
-        metadata: expect.objectContaining({
-          gardenAddress: TEST_GARDEN,
-          assetAddress: TEST_ASSET,
-        }),
-      })
-    );
-  });
-});
 
 describe("useYieldAllocations", () => {
   let queryClient: QueryClient;
@@ -373,46 +226,6 @@ describe("useYieldAllocations", () => {
       expect.any(String),
       expect.objectContaining({ limit: 5 }),
       "YieldAllocations"
-    );
-  });
-});
-
-describe("useAllocateYield — additional coverage", () => {
-  let queryClient: QueryClient;
-
-  beforeEach(() => {
-    vi.clearAllMocks();
-    queryClient = createTestQueryClient();
-  });
-
-  it("normalizes addresses in onSuccess for cache invalidation", async () => {
-    const mixedCaseGarden = "0xAbCdEf1234567890AbCdEf1234567890AbCdEf12";
-    const mixedCaseAsset = "0x9876543210aBcDeF9876543210aBcDeF98765432";
-    mockWriteContractAsync.mockResolvedValueOnce(MOCK_TX_HASH);
-    const invalidateSpy = vi.spyOn(queryClient, "invalidateQueries");
-
-    const { result } = renderHookWithProviders(() => useAllocateYield(), { queryClient });
-
-    await act(async () => {
-      result.current.mutate({
-        gardenAddress: mixedCaseGarden as Address,
-        assetAddress: mixedCaseAsset as Address,
-        vaultAddress: TEST_VAULT as Address,
-      });
-    });
-
-    await waitFor(() => expect(result.current.isSuccess).toBe(true));
-
-    // Invalidation should use normalized (lowercase) addresses
-    expect(invalidateSpy).toHaveBeenCalledWith(
-      expect.objectContaining({
-        queryKey: expect.arrayContaining([
-          "greengoods",
-          "yield",
-          "allocations",
-          mixedCaseGarden.toLowerCase(),
-        ]),
-      })
     );
   });
 });

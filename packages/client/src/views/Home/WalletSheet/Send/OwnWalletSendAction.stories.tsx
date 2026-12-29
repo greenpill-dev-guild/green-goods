@@ -38,6 +38,16 @@ function sendEnding(confirmation?: "pending"): SendMutation {
   } as unknown as SendMutation;
 }
 
+/** Green Goods' gas sponsor turned the send down, so nothing went out. */
+const feeNotCovered = {
+  isPending: false,
+  notice: "fee-not-covered",
+  cancelWalletWait: fn(),
+  mutate: fn<SendMutation["mutate"]>((input, callbacks) =>
+    callbacks?.onError?.(new Error("Refused"), input, undefined, {} as never)
+  ),
+} as unknown as SendMutation;
+
 function atStep({
   step,
   amountInput = "",
@@ -137,7 +147,7 @@ export const OwnAccountRefused: Story = {
   play: async () => {
     await open();
     await userEvent.type(await screen.findByLabelText("Your wallet address"), ACCOUNT);
-    await expect(await screen.findByText(/This is your Green Goods account/)).toBeVisible();
+    await expect(await screen.findByText(/This is your Green Goods address/)).toBeVisible();
     await expect(screen.getByRole("button", { name: "Continue" })).toBeDisabled();
   },
 };
@@ -186,6 +196,18 @@ export const Sent: Story = {
     await open();
     await userEvent.click(await screen.findByRole("button", { name: "Send G$" }));
     await expect(await screen.findByText("1,000 G$ sent")).toBeVisible();
+  },
+};
+
+export const FeeNotCovered: Story = {
+  args: { sendMutation: feeNotCovered },
+  beforeEach: atStep({ step: "review", amountInput: "1000" }),
+  play: async () => {
+    await open();
+    await userEvent.click(await screen.findByRole("button", { name: "Send G$" }));
+    const reason = await screen.findByText(/Nothing was sent, and your balance hasn't changed/);
+    reason.scrollIntoView({ block: "center" });
+    await expect(reason).toBeVisible();
   },
 };
 

@@ -7,6 +7,7 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createElement, Fragment, useEffect } from "react";
+import enMessages from "@green-goods/shared/i18n/en.json";
 import { IntlProvider } from "react-intl";
 import { MemoryRouter, useLocation } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -48,6 +49,7 @@ function emptyPositions() {
   return {
     positions: [] as OctantVaultPosition[],
     hasPositions: false,
+    isPartial: false,
     isLoading: false,
     isError: false,
     isFetching: false,
@@ -246,10 +248,8 @@ vi.mock("@/components/Public/PublicWalletRuntimeProviders", async () => {
   };
 });
 
-const intlMessages = {
-  "app.common.close": "Close",
-  "app.treasury.invalidAmount": "Enter a valid amount.",
-};
+// The real English catalog, so the panel shows the copy a person reads.
+const intlMessages = enMessages as Record<string, string>;
 
 function renderPage(path = "/vaults") {
   return render(
@@ -625,6 +625,59 @@ describe("/vaults?manage=positions", () => {
     expect(within(row).getByText(/^Estimated return/)).toBeInTheDocument();
     expect(within(row).getByText("Unavailable")).toBeInTheDocument();
     expect(within(row).queryByRole("button", { name: "Withdraw" })).toBeNull();
+  });
+
+  it("shows unread amounts as unavailable, never as 0 or as a closed vault, and offers refresh", async () => {
+    const user = userEvent.setup();
+    mocks.authMode = "wallet";
+    mocks.primaryAddress = CONNECTED;
+    const unread = {
+      ...emptyPositions(),
+      positions: [
+        makePosition({ positionValue: null, redeemableShares: null, estimatedRedeemAssets: null }),
+      ],
+      hasPositions: true,
+    };
+    mocks.positionsByOwner[CONNECTED.toLowerCase()] = unread;
+
+    renderPage("/vaults?manage=positions");
+
+    const row = screen.getByTestId("vault-manage-position-greenpill-nyc");
+    expect(within(row).getAllByText("Unavailable")).toHaveLength(3);
+    expect(within(row).queryByText(/0 WETH|0 shares/)).toBeNull();
+    expect(within(row).getByText("Some amounts couldn't be read")).toBeInTheDocument();
+    expect(within(row).queryByText("Withdrawal unavailable right now")).toBeNull();
+    expect(within(row).queryByRole("button", { name: "Withdraw" })).toBeNull();
+    await user.click(within(row).getByRole("button", { name: "Refresh" }));
+    expect(unread.refetch).toHaveBeenCalledTimes(1);
+  });
+
+  // The vault that failed may hold the only deposit, so a partial list never says there are none.
+  it.each([
+    { label: "with rows", positions: [makePosition()] },
+    { label: "with no rows", positions: [] as OctantVaultPosition[] },
+  ])("says some vaults could not be read on a partial list $label", async ({ positions }) => {
+    const user = userEvent.setup();
+    mocks.authMode = "wallet";
+    mocks.primaryAddress = CONNECTED;
+    const partial = {
+      ...emptyPositions(),
+      positions,
+      hasPositions: positions.length > 0,
+      isPartial: true,
+    };
+    mocks.positionsByOwner[CONNECTED.toLowerCase()] = partial;
+
+    renderPage("/vaults?manage=positions");
+
+    const panel = screen.getByTestId("vault-manage-positions-panel");
+    expect(within(panel).getByText("Some endowments couldn't be read")).toBeInTheDocument();
+    expect(within(panel).queryByText("No endowments for this wallet yet")).toBeNull();
+    expect(within(panel).queryAllByTestId("vault-manage-position-greenpill-nyc")).toHaveLength(
+      positions.length
+    );
+    await user.click(within(panel).getByRole("button", { name: "Refresh" }));
+    expect(partial.refetch).toHaveBeenCalledTimes(1);
   });
 
   it("blocks redemption when estimated WETH proceeds cannot be previewed", () => {

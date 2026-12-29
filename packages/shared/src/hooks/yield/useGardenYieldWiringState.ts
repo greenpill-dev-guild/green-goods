@@ -9,7 +9,7 @@ import { GARDENS_MODULE_ABI } from "../../utils/blockchain/abis/conviction";
 import { YIELD_RESOLVER_ABI } from "../../utils/blockchain/abis/yield";
 import { isZeroAddress, normalizeAddress } from "../../utils/blockchain/address";
 import { getNetworkContracts } from "../../utils/blockchain/contracts";
-import { fetchGardensModuleAddress } from "../../utils/blockchain/garden-modules";
+import { readGardensModule } from "../../utils/blockchain/garden-modules";
 import {
   deriveGardenYieldWiringState,
   type GardenYieldWiringState,
@@ -32,8 +32,9 @@ async function readGardenYieldWiringState(
   const configuredYieldResolver = getNetworkContracts(chainId).yieldSplitter;
 
   try {
-    const gardensModule = await fetchGardensModuleAddress(normalizedGarden, chainId);
-    if (!gardensModule) {
+    const lookup = await readGardensModule(normalizedGarden, chainId);
+    if (lookup.status === "unreadable") throw lookup.error;
+    if (lookup.status === "none") {
       return deriveGardenYieldWiringState({
         readStatus: "unavailable",
         gardenAddress: normalizedGarden,
@@ -41,6 +42,7 @@ async function readGardenYieldWiringState(
         readErrorMessage: "GardensModule unavailable",
       });
     }
+    const gardensModule = lookup.address;
 
     const [typedHypercertPool, moduleYieldResolver] = await Promise.all([
       readContract(getWagmiConfig(), {

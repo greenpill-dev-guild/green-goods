@@ -46,7 +46,7 @@ export function RecipientPicker({
   const [query, setQuery] = useState("");
   const [showScanner, setShowScanner] = useState(false);
   const [browseGardenId, setBrowseGardenId] = useState<string | null>(null);
-  const [recipientRejected, setRecipientRejected] = useState(false);
+  const [rejectedPick, setRejectedPick] = useState<Address | null>(null);
 
   const trimmed = query.trim();
   const queryIsAddress = isAddress(trimmed);
@@ -64,10 +64,10 @@ export function RecipientPicker({
     !gDollarOnly || directory.byAddress.has(address.toLowerCase());
   const selectRecipient = (recipient: SelectedRecipient) => {
     if (!canSelect(recipient.address)) {
-      setRecipientRejected(true);
+      setRejectedPick(recipient.address);
       return;
     }
-    setRecipientRejected(false);
+    setRejectedPick(null);
     onSelect(recipient);
   };
 
@@ -91,6 +91,7 @@ export function RecipientPicker({
     : ((resolvedEns as Address | undefined) ?? null);
   const showResolveFailed = looksLikeEns && !ensResolving && !resolvedEns;
   const manualAddressRejected = Boolean(manualAddress && !canSelect(manualAddress));
+  const rejectedAddress = manualAddressRejected ? manualAddress : rejectedPick;
   const eligibleRecents = recents.filter((recent) => canSelect(recent.address));
   const showInvalid =
     trimmed.length > 0 && !queryIsAddress && !looksLikeEns && searchResults.length === 0;
@@ -123,7 +124,10 @@ export function RecipientPicker({
         <TextInput
           type="text"
           value={query}
-          onChange={(event) => setQuery(event.target.value)}
+          onChange={(event) => {
+            setQuery(event.target.value);
+            setRejectedPick(null);
+          }}
           placeholder={formatMessage({ id: "app.send.recipient.searchPlaceholder" })}
           aria-label={formatMessage({ id: "app.send.recipient.searchPlaceholder" })}
         />
@@ -151,9 +155,14 @@ export function RecipientPicker({
           }
         />
       ) : null}
-      {manualAddressRejected || recipientRejected ? (
+      {rejectedAddress ? (
         <p className="text-xs text-warning-dark" role="alert">
-          {formatMessage({ id: "app.send.recipient.gardenerOnly" })}
+          {formatMessage({
+            id:
+              rejectedAddress.toLowerCase() === primaryAddress?.toLowerCase()
+                ? "app.send.recipient.ownAddress"
+                : "app.send.recipient.gardenerOnly",
+          })}
         </p>
       ) : null}
       {ensResolving ? (

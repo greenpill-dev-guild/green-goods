@@ -19,7 +19,6 @@ vi.mock("@/components/Layout/StewardAccessRequest", () => ({
 
 const {
   mockUseGardenUrlSync,
-  mockUseStaleGardenGuard,
   mockEnsureBaseLists,
   mockCommitmentCompletionRefresh,
   mockSetUrlGarden,
@@ -33,7 +32,6 @@ const {
   mockRouteLeftSheetConfig,
 } = vi.hoisted(() => ({
   mockUseGardenUrlSync: vi.fn(),
-  mockUseStaleGardenGuard: vi.fn(),
   mockEnsureBaseLists: vi.fn(),
   mockCommitmentCompletionRefresh: vi.fn(),
   mockSetUrlGarden: vi.fn(),
@@ -477,7 +475,6 @@ vi.mock("@green-goods/shared/stores/useAdminStore", () => ({
       selectedGarden: null,
       setSelectedGarden: mockSetSelectedGarden,
     }),
-  useStaleGardenGuard: mockUseStaleGardenGuard,
 }));
 
 vi.mock("@green-goods/shared/utils/relativeTime", async (importOriginal) => {
@@ -612,7 +609,6 @@ describe("CanvasLayout", () => {
     );
 
     expect(mockUseGardenUrlSync).toHaveBeenCalled();
-    expect(mockUseStaleGardenGuard).not.toHaveBeenCalled();
     expect(screen.getByText("Actions")).toBeInTheDocument();
     expect(screen.getByTestId("active-path")).toHaveTextContent("/actions");
   });

@@ -29,6 +29,7 @@ import { AmountStep } from "./Send/AmountStep";
 import { BalanceView } from "./Send/BalanceView";
 import { CeloWalletStatus } from "./Send/CeloWalletStatus";
 import { GoodDollarFeeSummary } from "./Send/GoodDollarFeeSummary";
+import { sendFailure } from "./Send/guidedSend";
 import { OwnWalletSendAction } from "./Send/OwnWalletSendAction";
 import { isTechAndSunGardener } from "./Send/ownWallet";
 import { ReceiveView } from "./Send/ReceiveView";
@@ -154,13 +155,16 @@ export const SendTab: React.FC<SendTabProps> = ({ resetNonce }) => {
       case "wallet-slow":
         return formatMessage(SEND_STAGE_WORDS.wallet.detail);
       default:
-        return formatMessage({
-          id: isSending
-            ? selectedToken?.chainId === 42220
-              ? "app.celoWallet.sendPending"
-              : "app.send.sending"
-            : "app.celoWallet.sendFailed",
-        });
+        return formatMessage(
+          isSending
+            ? {
+                id:
+                  selectedToken?.chainId === 42220
+                    ? "app.celoWallet.sendPending"
+                    : "app.send.sending",
+              }
+            : sendFailure(sendMutation.notice)
+        );
     }
   };
   React.useEffect(() => {

@@ -48,12 +48,6 @@ export function isImmersiveAppRoute(pathname: string): boolean {
 
 export const PUBLIC_PWA_ORIGIN = "https://www.greengoods.app";
 
-export function createPwaLaunchUrl(origin: string): string {
-  return new URL(PWA_APP_ENTRY_PATH, origin).toString();
-}
-
-export const PUBLIC_PWA_LAUNCH_URL = createPwaLaunchUrl(PUBLIC_PWA_ORIGIN);
-
 export interface PwaRoutingConfig {
   assetBasePath: "/" | "./";
   manifestId: typeof PWA_MANIFEST_ID;

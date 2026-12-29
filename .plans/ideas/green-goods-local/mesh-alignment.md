@@ -53,7 +53,7 @@ Extend E1/E5/E11/E14 with these examples during implementation. Keep source righ
 
 ## Sequence and completion boundary
 
-1. Follow the [MVP order](plan.todo.md#mvp-order): device durability, passkey unlock, the vault and file format, identity and the member list, recovery, then the whole loop on a phone and a computer. This is feasibility on synthetic records, not a community evidence pilot or a replacement for the Mesh phase gates.
+1. Follow the [MVP order](plan.todo.md#mvp-order): device durability, a journal behind a number code on one phone, the vault and file format, identity and the member list, the whole loop on a phone and a computer, then recovery and passkey unlock. This is feasibility on synthetic records, not a community evidence pilot or a replacement for the Mesh phase gates.
 2. Alongside it, build the computer workspace on synthetic records and prove P0, which the G0 spike left owed.
 3. Implement the minimal S2 profile and authority fields against accepted definitions. Record any remaining mapping gaps before claiming Mesh conformance.
 4. Admit real sensitive evidence only when the loop's gates have passed, a second controller exists, and the applicable privacy, metric, review and correction requirements are satisfied. The Hub import, KOI exchange and both named gardens follow as next lanes.

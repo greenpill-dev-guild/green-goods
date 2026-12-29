@@ -2,8 +2,6 @@
 import { describe, it, expect } from "vitest";
 import {
   generateMerkleTree,
-  generateProof,
-  verifyProof,
 } from "../../../lib/hypercerts/merkle";
 import type { AllowlistEntry } from "../../../types/hypercerts";
 
@@ -105,233 +103,37 @@ describe("generateMerkleTree", () => {
     expect(result.leaves[1].address).toBe(VALID_ADDRESS_1);
     expect(result.leaves[2].address).toBe(VALID_ADDRESS_2);
   });
-});
 
-describe("generateProof", () => {
-  it("generates proof for entry in tree", () => {
+  it("holds every entry at its checksummed address and its units", () => {
     const entries = [
-      createEntry(VALID_ADDRESS_1, 500n),
-      createEntry(VALID_ADDRESS_2, 300n),
-      createEntry(VALID_ADDRESS_3, 200n),
-    ];
-    const tree = generateMerkleTree(entries);
-    const proof = generateProof(tree, entries[0]);
-
-    expect(Array.isArray(proof)).toBe(true);
-    expect(proof.length).toBeGreaterThan(0);
-    proof.forEach((p) => {
-      expect(p).toMatch(/^0x[a-fA-F0-9]{64}$/);
-    });
-  });
-
-  it("generates different proofs for different entries", () => {
-    const entries = [
-      createEntry(VALID_ADDRESS_1, 500n),
-      createEntry(VALID_ADDRESS_2, 300n),
-    ];
-    const tree = generateMerkleTree(entries);
-
-    const proof1 = generateProof(tree, entries[0]);
-    const proof2 = generateProof(tree, entries[1]);
-
-    expect(proof1).not.toEqual(proof2);
-  });
-
-  it("normalizes address when generating proof", () => {
-    const entries = [createEntry(CHECKSUM_ADDRESS, 1000n)];
-    const tree = generateMerkleTree(entries);
-
-    const lowercaseEntry = createEntry(
-      CHECKSUM_ADDRESS.toLowerCase() as `0x${string}`,
-      1000n
-    );
-    const proof = generateProof(tree, lowercaseEntry);
-
-    expect(Array.isArray(proof)).toBe(true);
-  });
-
-  it("returns empty proof for single-entry tree", () => {
-    const entries = [createEntry(VALID_ADDRESS_1, 1000n)];
-    const tree = generateMerkleTree(entries);
-    const proof = generateProof(tree, entries[0]);
-
-    // Single entry tree may have empty or minimal proof
-    expect(Array.isArray(proof)).toBe(true);
-  });
-});
-
-describe("verifyProof", () => {
-  it("returns true for valid proof", () => {
-    const entries = [
-      createEntry(VALID_ADDRESS_1, 500n),
-      createEntry(VALID_ADDRESS_2, 300n),
-      createEntry(VALID_ADDRESS_3, 200n),
-    ];
-    const tree = generateMerkleTree(entries);
-    const proof = generateProof(tree, entries[0]);
-
-    const isValid = verifyProof({
-      root: tree.root,
-      entry: entries[0],
-      proof,
-    });
-
-    expect(isValid).toBe(true);
-  });
-
-  it("returns false for wrong address", () => {
-    const entries = [
-      createEntry(VALID_ADDRESS_1, 500n),
-      createEntry(VALID_ADDRESS_2, 500n),
-    ];
-    const tree = generateMerkleTree(entries);
-    const proof = generateProof(tree, entries[0]);
-
-    const isValid = verifyProof({
-      root: tree.root,
-      entry: createEntry(VALID_ADDRESS_3, 500n), // Wrong address
-      proof,
-    });
-
-    expect(isValid).toBe(false);
-  });
-
-  it("returns false for wrong units", () => {
-    const entries = [
-      createEntry(VALID_ADDRESS_1, 500n),
-      createEntry(VALID_ADDRESS_2, 500n),
-    ];
-    const tree = generateMerkleTree(entries);
-    const proof = generateProof(tree, entries[0]);
-
-    const isValid = verifyProof({
-      root: tree.root,
-      entry: createEntry(VALID_ADDRESS_1, 600n), // Wrong units
-      proof,
-    });
-
-    expect(isValid).toBe(false);
-  });
-
-  it("returns false for wrong root", () => {
-    const entries = [createEntry(VALID_ADDRESS_1, 500n)];
-    const tree = generateMerkleTree(entries);
-    const proof = generateProof(tree, entries[0]);
-
-    const fakeRoot =
-      "0x0000000000000000000000000000000000000000000000000000000000000000" as `0x${string}`;
-
-    const isValid = verifyProof({
-      root: fakeRoot,
-      entry: entries[0],
-      proof,
-    });
-
-    expect(isValid).toBe(false);
-  });
-
-  it("returns false for tampered proof", () => {
-    const entries = [
-      createEntry(VALID_ADDRESS_1, 500n),
-      createEntry(VALID_ADDRESS_2, 500n),
-    ];
-    const tree = generateMerkleTree(entries);
-    const proof = generateProof(tree, entries[0]);
-
-    const tamperedProof = [
-      ...proof.slice(0, -1),
-      "0x0000000000000000000000000000000000000000000000000000000000000000" as `0x${string}`,
-    ];
-
-    const isValid = verifyProof({
-      root: tree.root,
-      entry: entries[0],
-      proof: tamperedProof,
-    });
-
-    expect(isValid).toBe(false);
-  });
-
-  it("validates with case-insensitive address matching", () => {
-    const entries = [createEntry(CHECKSUM_ADDRESS, 1000n)];
-    const tree = generateMerkleTree(entries);
-    const proof = generateProof(tree, entries[0]);
-
-    // Verify with lowercase address
-    const isValid = verifyProof({
-      root: tree.root,
-      entry: createEntry(
-        CHECKSUM_ADDRESS.toLowerCase() as `0x${string}`,
-        1000n
-      ),
-      proof,
-    });
-
-    expect(isValid).toBe(true);
-  });
-
-  it("validates all entries in a tree", () => {
-    const entries = [
-      createEntry(VALID_ADDRESS_1, 100n),
+      createEntry(CHECKSUM_ADDRESS.toLowerCase() as `0x${string}`, 100n),
       createEntry(VALID_ADDRESS_2, 200n),
       createEntry(VALID_ADDRESS_3, 300n),
     ];
-    const tree = generateMerkleTree(entries);
+    const { tree, root } = generateMerkleTree(entries);
 
-    for (const entry of entries) {
-      const proof = generateProof(tree, entry);
-      const isValid = verifyProof({
-        root: tree.root,
-        entry,
-        proof,
-      });
-      expect(isValid).toBe(true);
+    expect(root).toBe(tree.root);
+    for (const [address, units] of [
+      [CHECKSUM_ADDRESS, 100n],
+      [VALID_ADDRESS_2, 200n],
+      [VALID_ADDRESS_3, 300n],
+    ] as const) {
+      expect(tree.verify([address, units], tree.getProof([address, units]))).toBe(true);
     }
-  });
-});
-
-describe("Merkle Tree Integration", () => {
-  it("complete flow: generate tree, create proofs, verify all", () => {
-    const entries = [
-      createEntry(VALID_ADDRESS_1, 50_000_000n),
-      createEntry(VALID_ADDRESS_2, 30_000_000n),
-      createEntry(VALID_ADDRESS_3, 20_000_000n),
-    ];
-
-    const tree = generateMerkleTree(entries);
-    expect(tree.root).toBeDefined();
-
-    // Generate and verify proofs for all entries
-    const proofsAndResults = entries.map((entry) => {
-      const proof = generateProof(tree, entry);
-      const isValid = verifyProof({ root: tree.root, entry, proof });
-      return { entry, proof, isValid };
-    });
-
-    proofsAndResults.forEach(({ isValid }) => {
-      expect(isValid).toBe(true);
-    });
+    expect(() => tree.getProof([VALID_ADDRESS_2, 201n])).toThrow();
   });
 
-  it("handles large allowlist", () => {
+  it("holds every entry of a long allowlist", () => {
     const entries = Array.from({ length: 100 }, (_, i) =>
-      createEntry(
-        `0x${String(i + 1).padStart(40, "0")}` as `0x${string}`,
-        BigInt(1000 * (i + 1))
-      )
+      createEntry(`0x${String(i + 1).padStart(40, "0")}` as `0x${string}`, BigInt(1000 * (i + 1)))
     );
+    const { tree, leaves } = generateMerkleTree(entries);
 
-    const tree = generateMerkleTree(entries);
-    expect(tree.leaves).toHaveLength(100);
-
-    const randomIndex = 50;
-    const proof = generateProof(tree, entries[randomIndex]);
-    const isValid = verifyProof({
-      root: tree.root,
-      entry: entries[randomIndex],
-      proof,
-    });
-
-    expect(isValid).toBe(true);
+    expect(leaves).toHaveLength(100);
+    expect(
+      entries.every(({ address, units }) =>
+        tree.verify([address, units], tree.getProof([address, units]))
+      )
+    ).toBe(true);
   });
 });

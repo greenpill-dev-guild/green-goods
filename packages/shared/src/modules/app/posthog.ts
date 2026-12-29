@@ -15,7 +15,7 @@ import type { CaptureResult } from "posthog-js";
 import { logger } from "./logger";
 import { getTelemetryEnvironment, getTelemetrySegmentation } from "./telemetry-context";
 import { createAnonymousTelemetryIdentity } from "./telemetryIdentity";
-import { getTelemetrySink, isTelemetryReady } from "./telemetry-sink";
+import { getTelemetrySink } from "./telemetry-sink";
 
 const IS_DEV = import.meta.env.DEV;
 const IS_DEBUG = import.meta.env.VITE_POSTHOG_DEBUG === "true";
@@ -269,22 +269,6 @@ export function enrichEventProperties(
 }
 
 /**
- * Identify a user by their primary address.
- *
- * Call this when a user logs in. The distinctId should be their wallet address
- * (wallet mode) or smart account address (passkey mode).
- */
-export function identify(distinctId: string) {
-  if (IS_DEBUG) {
-    logger.info(`[PostHog] identify: ${distinctId}`);
-  }
-  // Before the transport connects the stand-in holds it, so events from before sign-in join the
-  // person once it does.
-  if (IS_DEV) return;
-  getTelemetrySink().identify?.(distinctId);
-}
-
-/**
  * Identify a user with person properties.
  *
  * This is the preferred method - sets identity + properties in one call.
@@ -335,19 +319,6 @@ export function reset() {
   registerGlobalProperties();
 }
 
-/**
- * Get the current distinct ID.
- */
-export function getDistinctId(): string {
-  if (IS_DEV) {
-    return "dev-user-id";
-  }
-  if (!isTelemetryReady()) {
-    return "not-initialized";
-  }
-  return getTelemetrySink().getDistinctId?.() ?? "not-initialized";
-}
-
 // OFFLINE / SYNC TRACKING
 
 const OFFLINE_START_KEY = "gg_offline_start_time";
@@ -358,29 +329,6 @@ const OFFLINE_START_KEY = "gg_offline_start_time";
 export function trackOfflineEvent(event: string, properties: Record<string, unknown> = {}) {
   track(`offline_${event}`, {
     ...properties,
-  });
-}
-
-/**
- * Track sync performance with timing metrics.
- */
-export function trackSyncPerformance(
-  operation: string,
-  startTime: number,
-  success: boolean,
-  details: Record<string, unknown> = {}
-) {
-  const duration = Date.now() - startTime;
-
-  track(`sync_${operation}`, {
-    ...details,
-    success,
-    duration_ms: duration,
-    network_type:
-      (navigator as { connection?: { effectiveType?: string } }).connection?.effectiveType ||
-      "unknown",
-    connection_downlink:
-      (navigator as { connection?: { downlink?: number } }).connection?.downlink ?? null,
   });
 }
 

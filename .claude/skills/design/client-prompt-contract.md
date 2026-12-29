@@ -98,7 +98,7 @@ AI design tools MUST map generated output to these existing exports. Do not inve
 |--------|-----------|
 | Dialogs | `DialogShell` (default: mobile bottom-sheet + desktop centered, solid) |
 | Cards / status | `ItemRow`, `MediaCard`, `FactList` and `FactRow` (the facts about one thing, `components/Cards/FactRow`, with DL-109's code change), `PersonRow` (a person in a list, `components/Cards/PersonRow/PersonRow`, with DL-112's code change), `StatusBadge`, `Alert` |
-| Feedback | `EmptyState` (the state block), `Skeleton`, `Spinner`, `HydrationFallback` |
+| Feedback | `EmptyState` (the state block), `Skeleton`, `Spinner` |
 | Input | `FileUploadField`, `DatePicker`, form components |
 | Surfaces | `Surface` at its four solid levels: ground, raised, floating and overlay |
 | Identity | `AddressDisplay`, `DomainBadge` |

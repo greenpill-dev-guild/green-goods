@@ -237,7 +237,7 @@ test("a clean checkpoint is an explicit no-op", () => {
 });
 
 test("test-only shared changes stay in Shared and select the direct typecheck", () => {
-  const changedPath = "packages/shared/src/__tests__/components/FormWizard.test.tsx";
+  const changedPath = "packages/shared/src/__tests__/components/StatusBadge.test.tsx";
   const plan = selectValidation({
     intent: "checkpoint",
     checkpointScope: "lane",
@@ -253,11 +253,12 @@ test("test-only shared changes stay in Shared and select the direct typecheck", 
   ]);
   assert.equal(
     plan.checks.find((check) => check.id === "shared-test").command,
-    "bun run test src/__tests__/components/FormWizard.test.tsx",
+    "bun run test src/__tests__/components/StatusBadge.test.tsx",
   );
+  // A test skips the full rule set in the fast pass but is still held to the import-loop rule.
   assert.equal(
     plan.checks.find((check) => check.id === "lint").command,
-    `bunx @biomejs/biome lint --no-errors-on-unmatched '${changedPath}'`,
+    `bun --bun run oxlint -A all -D import/no-cycle '${changedPath}' --deny-warnings`,
   );
   assert.ok(!ids(plan).includes("client-test"));
   assert.ok(!ids(plan).includes("ontology"));
@@ -439,7 +440,7 @@ test("lane lint gives scripts the root lint's unused-binding pass, not the full 
 
   assert.equal(
     plan.checks.find((check) => check.id === "lint").command,
-    "bun --bun run oxlint -A all -W no-unused-vars 'scripts/quality/select-validation.mjs' --deny-warnings",
+    "bun --bun run oxlint -A all -W no-unused-vars -D import/no-cycle 'scripts/quality/select-validation.mjs' --deny-warnings",
   );
 });
 
@@ -451,7 +452,7 @@ test("push lint gives a changed .mts script the unused-binding pass", () => {
 
   assert.equal(
     plan.checks.find((check) => check.id === "lint").command,
-    "bun --bun run oxlint -A all -W no-unused-vars 'scripts/lib/env-parity.d.mts' --deny-warnings",
+    "bun --bun run oxlint -A all -W no-unused-vars -D import/no-cycle 'scripts/lib/env-parity.d.mts' --deny-warnings",
   );
 });
 
@@ -470,7 +471,7 @@ test("push lint runs both root lint passes on a mixed change and keeps the root 
   assert.equal(
     plan.checks.find((check) => check.id === "lint").command,
     "bun --bun run oxlint 'packages/client/src/components/Panel.tsx' --deny-warnings && " +
-      "bun --bun run oxlint -A all -W no-unused-vars 'docs/src/components/Hero.tsx' 'packages/client/scripts/check-bundle.mjs' --deny-warnings",
+      "bun --bun run oxlint -A all -W no-unused-vars -D import/no-cycle 'docs/src/components/Hero.tsx' 'packages/client/scripts/check-bundle.mjs' --deny-warnings",
   );
 });
 
@@ -640,7 +641,6 @@ test("browser proof is selected for the authenticated surface class only", () =>
     "packages/shared/src/modules/wallet/send-flow.ts",
     "packages/shared/src/modules/transactions/passkey-sender.ts",
     "packages/shared/src/modules/job-queue/index.ts",
-    "packages/shared/src/modules/work/passkey-submission.ts",
     "packages/shared/src/modules/work/wallet-submission/submit-work.ts",
     "packages/shared/src/modules/offline-content/index.ts",
     "packages/shared/src/modules/profile-avatar/index.ts",
@@ -1399,7 +1399,7 @@ test("push requires focused client proof while ship retains the full local surfa
 test("push keeps test-only proof focused while strict intents preserve owning gates", () => {
   for (const [changedPath, surface] of [
     ["packages/admin/src/__tests__/components/CanvasLayout.test.tsx", "admin"],
-    ["packages/shared/src/__tests__/components/FormWizard.test.tsx", "shared"],
+    ["packages/shared/src/__tests__/components/StatusBadge.test.tsx", "shared"],
   ]) {
     const push = selectValidation({ intent: "push", changedPaths: [changedPath] });
     assert.deepEqual(ids(push), [

@@ -3,7 +3,6 @@
  * @vitest-environment happy-dom
  *
  * Tests the work fetching hook in online-only mode plus the jobToWork pure function.
- * Offline mode tests are lighter since the merge logic (useMerged) is tested separately.
  */
 
 import type { QueryClient } from "@tanstack/react-query";

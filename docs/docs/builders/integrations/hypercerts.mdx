@@ -13,7 +13,6 @@ source_of_truth:
   - packages/contracts/src/lib/CommitmentPooling/RecognitionLib.sol
   - packages/shared/src/modules/data/hypercerts-fetch.ts
   - packages/shared/src/modules/data/hypercerts-metadata.ts
-  - packages/shared/src/modules/data/hypercerts-repository.ts
   - packages/shared/src/modules/data/hypercerts-attestations.ts
   - packages/shared/src/modules/commitment-pooling/pool-lifecycle.ts
   - packages/shared/src/hooks/hypercerts
@@ -101,7 +100,7 @@ application's constraint, not the contract's.
 | Layer | Source |
 |---|---|
 | Module | `packages/contracts/src/modules/Hypercerts.sol` |
-| Data access | `packages/shared/src/modules/data/hypercerts*.ts` (fetch, metadata, repository, attestations) |
+| Data access | `packages/shared/src/modules/data/hypercerts*.ts` (fetch, metadata, attestations) |
 | Hooks | `packages/shared/src/hooks/hypercerts` |
 | Commitment certificate read model | `packages/indexer/src/handlers/hypercert-allocations.ts` and the `Hypercert.bundleKind` field in `packages/indexer/schema.graphql` |
 

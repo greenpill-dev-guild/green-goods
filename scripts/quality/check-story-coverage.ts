@@ -122,7 +122,6 @@ const NON_VISUAL_ADMIN_VIEWS = new Set<string>([
   // story.
   "Actions/CreateAction.tsx",
   "Actions/EditAction.tsx",
-  "Actions/GreenWillPanel.tsx",
   "Actions/index.tsx",
   "Community/index.tsx",
   "Garden/CreateGarden.tsx",
@@ -192,10 +191,6 @@ const AUDITED_HARNESS_ONLY_STORIES = new Map<string, string>([
 	    "admin/components/Vault/GardenSupporters.tsx",
 	    "ranked supporter data terminates in wagmi contract reads that are not seedable in Storybook",
 	  ],
-  [
-    "admin/components/Vault/ImpactFunders.tsx",
-    "protocol-wide supporter data terminates in wagmi contract reads that are not seedable in Storybook",
-  ],
   [
     "admin/components/Vault/PositionCard.tsx",
     "real card reads several vault, balance, and transaction hooks; visual state matrix is fixture-driven",

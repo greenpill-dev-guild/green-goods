@@ -340,5 +340,4 @@ export function createVaultRepository(reader: GraphQLReader) {
   };
 }
 
-export type VaultRepository = ReturnType<typeof createVaultRepository>;
 export const vaultRepository = createVaultRepository(greenGoodsIndexer);

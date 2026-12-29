@@ -21,26 +21,22 @@ const mockPermissions = vi.hoisted(() => ({
   },
 }));
 
-const {
-  mockUseGardenUrlSync,
-  mockUseStaleGardenGuard,
-  mockSetSelectedGarden,
-  mockEligibleAdminGardens,
-} = vi.hoisted(() => ({
-  mockUseGardenUrlSync: vi.fn(),
-  mockUseStaleGardenGuard: vi.fn(),
-  mockSetSelectedGarden: vi.fn(),
-  mockEligibleAdminGardens: {
-    current: {
-      eligibleGardens: [{ id: "garden-1", name: "Garden One", location: "Quito" }],
-      resolvedDefaultGarden: { id: "garden-1", name: "Garden One", location: "Quito" },
-      persistedGardenId: null,
-      scopeKey: "0x123:10",
-      canCreateGarden: true,
-      isLoaded: true,
+const { mockUseGardenUrlSync, mockSetSelectedGarden, mockEligibleAdminGardens } = vi.hoisted(
+  () => ({
+    mockUseGardenUrlSync: vi.fn(),
+    mockSetSelectedGarden: vi.fn(),
+    mockEligibleAdminGardens: {
+      current: {
+        eligibleGardens: [{ id: "garden-1", name: "Garden One", location: "Quito" }],
+        resolvedDefaultGarden: { id: "garden-1", name: "Garden One", location: "Quito" },
+        persistedGardenId: null,
+        scopeKey: "0x123:10",
+        canCreateGarden: true,
+        isLoaded: true,
+      },
     },
-  },
-}));
+  })
+);
 
 vi.mock("@/components/Shell", () => ({
   NavigationBar: ({
@@ -135,7 +131,6 @@ vi.mock("@green-goods/shared/stores/useAdminStore", () => ({
       selectedGarden: null,
       setSelectedGarden: mockSetSelectedGarden,
     }),
-  useStaleGardenGuard: mockUseStaleGardenGuard,
 }));
 
 vi.mock("@green-goods/shared/hooks/profile/useProfileAvatar", () => ({

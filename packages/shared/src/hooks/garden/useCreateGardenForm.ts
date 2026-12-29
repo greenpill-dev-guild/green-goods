@@ -24,5 +24,3 @@ export function useCreateGardenForm() {
     defaultValues: createDefaultGardenForm(),
   });
 }
-
-export type UseCreateGardenFormReturn = ReturnType<typeof useCreateGardenForm>;

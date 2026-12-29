@@ -10,7 +10,7 @@
     "overall_status": "idea",
     "priority": "p2",
     "created_at": "2026-10-11T10:02:56.686Z",
-    "updated_at": "2026-12-26T06:01:21Z"
+    "updated_at": "2026-12-27T10:32:40Z"
   },
   "links": {
     "brief": "brief.md",
@@ -721,7 +721,7 @@
       "lane": "system",
       "status": "status_reconciled",
       "branch": null,
-      "note": "Recorded D95: a person who passes a pool's limit on open commitments because their promises have different home computers is a clash, shown on every device that holds both records and settled by a steward. Each home still says yes on what it knows. No work lane, tracker or product gate changed."
+      "note": "Recorded D95: a person who passes a pool's limit on open commitments because their promises have different home computers is a clash, shown on every device that holds both records and settled by a steward. Each home still says yes on what it knows. The text of gate E45 changed. No work lane, tracker or gate status changed."
     },
     {
       "timestamp": "2026-12-26T06:01:21Z",
@@ -729,7 +729,215 @@
       "lane": "system",
       "status": "status_reconciled",
       "branch": null,
-      "note": "Brought step F5 and gate E36 into line with D95: the commitment limit holds within one home, and an overshoot across homes is a clash. No work lane, tracker or product gate changed."
+      "note": "Brought step F5 and gate E36 into line with D95: the commitment limit holds within one home, and an overshoot across homes is a clash. The text of gate E36 changed. No work lane, tracker or gate status changed."
+    },
+    {
+      "timestamp": "2026-12-26T06:23:34Z",
+      "actor": "claude",
+      "lane": "system",
+      "status": "status_reconciled",
+      "branch": null,
+      "note": "Corrected 17 text points from two reviews of this plan, and six more found by a second search. The text of gates E16, E21, E29, E30, E32, E36 and E45 changed, and D95's row now cites D79 and says when a commitment counts. No ruling changed. No work lane, tracker or gate status changed."
+    },
+    {
+      "timestamp": "2026-12-26T07:11:12Z",
+      "actor": "claude",
+      "lane": "system",
+      "status": "status_reconciled",
+      "branch": null,
+      "note": "Corrected 12 text points from reviews of the last corrections. Gate E17 now says what each approval signs. A quoted person's own yes is now tested where a partner report first leaves the garden, in gates E17 and E35 as well as E21. The text of gates E16, E29, E30, E31, E36 and E45 changed, and D95's row says when a Request counts and names both ways a garden with one computer can meet the limit clash. No ruling changed. No work lane, tracker or gate status changed."
+    },
+    {
+      "timestamp": "2026-12-26T07:16:43Z",
+      "actor": "claude",
+      "lane": "system",
+      "status": "status_reconciled",
+      "branch": null,
+      "note": "Recorded the owner's rulings of 26 December as D96 to D99. The Vouchers book is switched on and each garden can turn Vouchers off. All testing runs in a QA environment on a computer, with an Android emulator in place of a phone. The pilot starts with the whole garden. Local gardens are offered on iPhones once the iPhone cases pass in a simulator. The text of gates E26, E29 and E45 changed. Nothing has been run in the emulator or the simulator. No work lane, tracker or gate status changed."
+    },
+    {
+      "timestamp": "2026-12-26T07:50:48Z",
+      "actor": "claude",
+      "lane": "system",
+      "status": "status_reconciled",
+      "branch": null,
+      "note": "Recorded D100: Vouchers a member holds are kept and paused when their garden turns Vouchers off, guidance for stewards reaches each of them as a notice in a release, and a member's own offer through the garden takes Vouchers, replacing the second sentence of D74. The text of gate E45 changed. Not tested. No work lane, tracker or gate status changed."
+    },
+    {
+      "timestamp": "2026-12-26T08:02:17Z",
+      "actor": "claude",
+      "lane": "system",
+      "status": "status_reconciled",
+      "branch": null,
+      "note": "Recorded D101: the QA environment lives on a QA computer, where automated QA already runs. The Android emulator and the iPhone simulator are to be installed there, offline cases come first, and test identities for the Public level follow. Nothing has been installed or run. No work lane, tracker or gate status changed."
+    },
+    {
+      "timestamp": "2026-12-26T08:52:03Z",
+      "actor": "claude",
+      "lane": "system",
+      "status": "status_reconciled",
+      "branch": null,
+      "note": "Corrected the text for D95 to D101. The rehearsals and the release list now carry what a computer cannot show, the iPhone cases are listed with a pass line, and slice 1 and the Local AI lane no longer wait on a real phone. The text of gates E16, E26, E38 and E45 changed. No ruling changed. No work lane, tracker or gate status changed."
+    },
+    {
+      "timestamp": "2026-12-26T21:52:00Z",
+      "actor": "claude",
+      "lane": "system",
+      "status": "status_reconciled",
+      "branch": null,
+      "note": "Corrected three lines a review found. The list of where each experiment runs now points to all the iPhone cases, not EX-02 alone. The gates file no longer says a direct link cannot be shown in a simulator, since nobody has tried it. Rehearsal B asks one member to turn a passphrase on, so its time on a real phone is recorded. No ruling changed. No work lane, tracker or gate status changed."
+    },
+    {
+      "timestamp": "2026-12-26T21:59:41Z",
+      "actor": "claude",
+      "lane": "system",
+      "status": "status_reconciled",
+      "branch": null,
+      "note": "Recorded the owner's rulings of 26 December on promises as D102 to D108. A promise is four acts, and a steward's approval of the work keeps it. A Request names nobody else to check it, and a place on a member's Offer of a service is kept when the person served says so. One promise has many takers, an Offer is accepted once and counts once toward its maker's limit, and work is named or attached by its author. Voucher terms stand for a season, a member with no account has a kept promise brought up by a steward, and a pause stops new take-ups only. Task 6.7, step F5 and gate E36 now build and test these rules in place of today's separate confirmation, and the text of gate E45 changed. Two words were changed to US spelling where they stood. The contract update is not designed, measured or built, and nothing was run. No work lane, tracker or gate status changed."
+    },
+    {
+      "timestamp": "2026-12-26T22:56:43Z",
+      "actor": "claude",
+      "lane": "system",
+      "status": "status_reconciled",
+      "branch": null,
+      "note": "Recorded the owner's rulings of 26 December as D109 to D111. Turning Vouchers off takes effect at each home computer when the setting reaches it, and what a computer accepted before it heard stands. Vouchers a member earns before agreeing to the garden's terms are held until they agree. A journal lost on a real phone at a rehearsal holds the release. A kept promise brought up for a member with no account is signed by two stewards where a reward can be claimed on it. The text of gate E45 changed, and the release list now carries the rule for a lost journal. Not tested. No work lane, tracker or gate status changed."
+    },
+    {
+      "timestamp": "2026-12-26T23:47:19Z",
+      "actor": "claude",
+      "lane": "system",
+      "status": "status_reconciled",
+      "branch": null,
+      "note": "Recorded D112: at the door, one tap by the host or the maker keeps a booked day, a plate or a loan and moves its Voucher. The promise text was also brought into line with the design work: a Request is for one person, a team or everyone and has no places, and the owner chose that a Request names nobody else to check it, so D103 has no act of vouching. The text of gates E36 and E45 changed. Not built or tested. No work lane, tracker or gate status changed."
+    },
+    {
+      "timestamp": "2026-12-27T00:20:18Z",
+      "actor": "claude",
+      "lane": "system",
+      "status": "status_reconciled",
+      "branch": null,
+      "note": "Corrected the promise text after a review, before it was published. The order at the door now follows the design work: whoever gives the thing checks the person in, which keeps the place, and the person served is asked only where nobody did by the end of the day. D103 no longer calls a steward's standing in today's rule, since today's contract is narrower, and it bars standing in on one's own promise. D108 states what a pause stops today. Task 6.7 and what slice 6 waits for now say that a Request for everyone has no rule yet for a limit or a pause. The text of gates E36 and E45 changed. No ruling changed. No work lane, tracker or gate status changed."
+    },
+    {
+      "timestamp": "2026-12-27T00:27:33Z",
+      "actor": "claude",
+      "lane": "system",
+      "status": "status_reconciled",
+      "branch": null,
+      "note": "Corrected one contradiction a second review found, before the text was published. A steward who knows what happened may settle a place nobody checked in, at any time, and says how they know. That nobody has answered yet is never a reason by itself. D103, D112, tasks 6.6 and 6.7, step F5 and gates E36 and E45 now say this one way, and a steward does not settle a place on an Offer they give as a member. Slice 6 now waits for four rules that are not designed. No ruling changed. No work lane, tracker or gate status changed."
+    },
+    {
+      "timestamp": "2026-12-27T00:37:13Z",
+      "actor": "claude",
+      "lane": "system",
+      "status": "status_reconciled",
+      "branch": null,
+      "note": "Tightened five lines a review left for this update. A steward does not settle their own place, which no longer reads as barring a steward who attended the garden's workshop from settling someone else's. Task 6.6 now states the rule for a steward settling a missed check-in, step 15 of the specification names it, gate E36 gains a case for a steward's own place, and D103's cost says the giver's reward waits for the person served or a steward. No ruling changed. No work lane, tracker or gate status changed."
+    },
+    {
+      "timestamp": "2026-12-27T02:13:24Z",
+      "actor": "claude",
+      "lane": "system",
+      "status": "status_reconciled",
+      "branch": null,
+      "note": "Recorded as D113 to D116 what slice 6 waited for: the owner's rulings of 27 December, and one point settled from the design work and not put to him, that a Request for everyone counts toward nobody's limit and its own cap for each person bounds it. Work on one done while its pool is paused waits and is reviewed when the pool is resumed. A steward can undo an approval until it has reached its author's phone, and after that corrects it with a reason while a reward already given stays. On a loan the hand-over moves the Voucher, and every place on an Offer has a day. Tasks 3.5, 6.6 and 6.7, steps F3 and F5 and gates E34, E36 and E45 changed, and slice 6 now waits for the clash screen and four screens the design work has not drawn. The plan's own readings are marked in the rows as not ruled. Not built or tested. No work lane, tracker or gate status changed."
+    },
+    {
+      "timestamp": "2026-12-27T02:49:14Z",
+      "actor": "claude",
+      "lane": "system",
+      "status": "status_reconciled",
+      "branch": null,
+      "note": "Recorded four more rulings of 27 December. A take-up made while a pool is paused waits, as work on a Request for everyone does (D114). Everyone, on a Request for everyone, is whoever is a member when the work is done (D113). Nothing more limits a code update than the rules already in the plan, which answers O8 (D117). The link over a phone's hotspot must work on people's own phones at a rehearsal before going live (D118). The go-live list, rehearsal B, tasks 6.7, steps F5 and C7's exit and gate E36 changed, and two readings in D113 and D114 are now rulings. Not built or tested. No work lane, tracker or gate status changed."
+    },
+    {
+      "timestamp": "2026-12-27T03:06:22Z",
+      "actor": "claude",
+      "lane": "system",
+      "status": "status_reconciled",
+      "branch": null,
+      "note": "Corrected D113 to D118 after a review, before they were published, and recorded three more rulings of 27 December. A correction ends the promise its approval had kept, as not kept (D115). Nobody new takes a place on an Offer during a pause (D114). One phone that cannot link is named and does not hold the release, which waits only if the phone that hosts the hotspot cannot link or no phone can (D118). Slice 4's stop rule and step C10 now follow D118. D65, the paragraph on the three kinds of act under scarce things offline and task 6.1 point to D115, and an Undo or a correction is a new statement that names the approval. Gate E34 keeps the cases slice 3 can run, and the cases on a kept promise and on a reward moved to E36 and E45. An Offer's places are for each day or in all. Two pass lines that rest on the plan's readings say so. One earlier note in this history was reworded in two places: the limit in D113 was settled from the design work, not ruled. No work lane, tracker or gate status changed."
+    },
+    {
+      "timestamp": "2026-12-27T03:06:44Z",
+      "actor": "claude",
+      "lane": "system",
+      "status": "status_reconciled",
+      "branch": null,
+      "note": "Recorded the owner's eight answers of 27 December, given in the design work, as D119 to D123 and one new open question. In an Onchain garden new Offers use the garden's Voucher, member-issued Vouchers that exist keep working until used, and no new member issuers are made. Exchange between pools is not in the first version. When a visit is cut short the giver gives back, a steward may prepare an Offer that opens on the member's own yes, and a booking never waits for its owner. Sending money to a person needs a connection, and a local-currency rate is fetched when connected. A person has a separate identity in each garden and links them by choice. A Voucher's value in local currency stays open. Tasks 6.7, 6.9 and 7.1 to 7.3, steps F5, F6 and F7 and gates E36, E37, E38 and E45 changed. The readings that follow are marked in the rows as the plan's and not ruled. Not built or tested. No work lane, tracker or gate status changed."
+    },
+    {
+      "timestamp": "2026-12-27T03:15:20Z",
+      "actor": "claude",
+      "lane": "system",
+      "status": "status_reconciled",
+      "branch": null,
+      "note": "Two writing passes by the architecture work, with no ruling of the owner's in them. Rules for how a record is written were added as R23 to R31, settled from three research reports that read their sources and ran nothing: P-256 device signing keys, each key naming its type and use, one fixed encoding, SHA-256 digests that name themselves, a salted digest for each field, proofs kept beside a record, the shape of a link record, the shapes of a badge kind and a completion, and one more reference proposed for the anchor. One open question was added, on an author's device proof. The older step text of the lane for local AI was brought into line with the rulings of 24 to 26 December: the garden's records and the knowledge view are in the Hub, the extension holds the model and its jobs, a shared entry is the source in place of a captured page, and a capable phone writes its own recordings down. Step ids are kept. The exits of S1 and S8 changed, and four more were reworded with the same meaning. Not built or tested. No work lane, tracker or gate status changed."
+    },
+    {
+      "timestamp": "2026-12-27T03:36:03Z",
+      "actor": "claude",
+      "lane": "system",
+      "status": "status_reconciled",
+      "branch": null,
+      "note": "Recorded the owner's rulings of 27 December on going public as D124 to D127, which with D94 answer the seven choices that were open under D81. Before a steward's yes a shared entry is seen by its author and the stewards, in every kind of garden. On approval the garden's account publishes at once and the author's own copy follows. A link lasts two weeks, and a small service that would lengthen it is tested first. A Public garden holds its own account on an email it controls, with roles for its stewards, and linking asks once for what Green Goods needs. Lessons and needs get record types of their own, and a claim is believed when the person and the garden both say so, which follows D94. Tasks 3.2 and step C2 and gate E17 changed for the first of these. Going public stays an outline, and no flow has been run. No work lane, tracker or gate status changed."
+    },
+    {
+      "timestamp": "2026-12-27T03:46:29Z",
+      "actor": "claude",
+      "lane": "system",
+      "status": "status_reconciled",
+      "branch": null,
+      "note": "Recorded the owner's identity round of 27 December as D128 to D130. The first release picks no identifier method, which confirms R2. An author's device proof leaves the garden only on her yes, which answers the open question on it. Showing an identity document is a way to take part and never a condition, only a count leaves the garden by default, and a garden can record such a check after the pilot, with a steward's look first. No gate changed. Step C0, the first credential's wait and the list of later lanes cite the new rows. Not built or tested. No work lane, tracker or gate status changed."
+    },
+    {
+      "timestamp": "2026-12-27T04:37:26Z",
+      "actor": "claude",
+      "lane": "system",
+      "status": "status_reconciled",
+      "branch": null,
+      "note": "Corrected D119 to D130 and R23 to R31 after two reviews, before they were published, and recorded five more rulings of 27 December. Every kind of shared entry passes a steward once before the garden sees it, a steward's own entries reach the garden at once except her work, and an evaluator sees an entry once it has passed (D124). Corrected work can be fixed, shared again and counted while its promise is still open, and only a promise already kept ends (D115). In a garden that is onchain now, today's screens for member-issued Vouchers and for exchange stay until the contract update (D119, D120). Gate E15 no longer asks two devices for the same signature, which the chosen key cannot give: it compares bytes and digests and checks signatures. An author's own copy goes public only where she chose to be named. An entry is released to the garden once its author's device holds the approval, so an Undo cannot follow a release. The record rules say what a proof's signature covers, where a salt may travel and how a completion is identified. The dependency row names the signing key, and the device floor now rests on the key that receives sealed files. The ten points left by the review of the pull request before this one are in. Four earlier notes in this history were reworded where they were wrong, among them the claim that rewritten steps kept their exits. Not built or tested. No work lane, tracker or gate status changed."
+    },
+    {
+      "timestamp": "2026-12-27T04:55:44Z",
+      "actor": "claude",
+      "lane": "system",
+      "status": "status_reconciled",
+      "branch": null,
+      "note": "Recorded two more rulings of 27 December and closed the two conflicts a second review found, before any of this was published. The garden sees approved work only once its author's phone has the approval. Where that phone stays silent, the approval stands and the work reaches the garden after the garden's wait, and at once where the author has left or their phone was removed from the member list (D115). The rows, tasks, steps and gates that said the garden sees work at the steward's step now say the same. Three steps were brought into line with the record rules: a second arrival of a record adds a new valid proof, issuing a credential again changes nothing, and the member list has no salted fields. The count of reworded notes in the entry before this one was corrected. Not built or tested. No work lane, tracker or gate status changed."
+    },
+    {
+      "timestamp": "2026-12-27T05:56:10Z",
+      "actor": "claude",
+      "lane": "system",
+      "status": "status_reconciled",
+      "branch": null,
+      "note": "Recorded the closing rulings of 27 December as D131 to D140. A person can keep a web page by hand in the extension's first release, and it is theirs until they share it. The garden decides what goes public. Recovery stays a second device or a steward, with no written code. Deleting an account reaches every garden, and what a steward took in stays without her name. How sure is required on an approval and how it was checked is not. The rows also record who signs a payment and new Vouchers, the shared fund, and the end of open joining. No Coop code is reused, a Voucher shows no value in money, the rate comes from a Green Goods service, the device floor stays for the pilot, and the contract update is designed after the local version is built. The owner went through the plan's readings in D114 to D129 and accepted each as written. Three open questions are answered. Not built or tested. No work lane, tracker or gate status changed."
+    },
+    {
+      "timestamp": "2026-12-27T06:10:44Z",
+      "actor": "claude",
+      "lane": "system",
+      "status": "status_reconciled",
+      "branch": null,
+      "note": "Closed two contradictions that a review found in the closing rulings, before they were published. A page kept by hand that nobody has shared never crosses the link, one its keeper shared is a garden record and does, and where a kept page is stored and locked is not designed yet (D131, D69). A reward that waits on funds is paid by the contract in an Onchain garden, and an intention made offline still waits for its confirmation (D136, D40). Two scene lines in slice 7 were brought into line with D137 and D139. Not built or tested. No work lane, tracker or gate status changed."
+    },
+    {
+      "timestamp": "2026-12-27T07:07:35Z",
+      "actor": "claude",
+      "lane": "system",
+      "status": "status_reconciled",
+      "branch": null,
+      "note": "Upkeep after the closing rulings. Two more rulings of 27 December are recorded: the new visual base comes into the product as a lane alongside the slices (D141), with four tasks of its own, and certificates are left out of the first version (D142). Two questions are listed as not designed: deleting an account on signed records and in a garden the person owns (O29), and where a page kept by hand is stored and locked (O30). Wording points from the reviews are in: the four functions left out, the device floor, the rate's source, who is needed for a payment and for new Vouchers, and what D140 covers. Older lines that still disagree with a row are left, since the rows govern. Two readings in D115 are the plan's and were not put to the owner: members of a Public garden see a published share at once, and the sealing device decides when an Undo reaches it only after the wait. Not built or tested. No work lane, tracker or gate status changed."
+    },
+    {
+      "timestamp": "2026-12-27T10:32:40Z",
+      "actor": "claude",
+      "lane": "system",
+      "status": "status_reconciled",
+      "branch": null,
+      "note": "Recorded five answers the owner gave on the design side as D143 to D147. Only a steward makes a Request in the first version, and a member shares a need, so five functions are now left out. Local AI and Grove may repeat in a draft that something was approved, and it is checked like any other suggestion. Every steward and evaluator sees a draft assessment. The giver has one week to answer that a service on a member's Offer did not happen, after which the Vouchers set aside come back. A campaign's step can pay cash, handed over outside the app, in any garden, with or without a chain, which the owner answered here on 27 December. Two questions on cash are open for him: a Request outside a campaign, and the steward's second act (O32). The week and cash were decided on the design side between 19 and 26 December and were missing here. How every device works out the week is listed as not designed, and an answer that arrives late is his to rule (O31). Two agent reviews found points to fix before the merge, and all were closed, among them that gate E45 let any answer settle a place. Readings that were not put to the owner are marked in the rows. Not built or tested. No work lane, tracker or gate status changed."
     }
   ]
 }

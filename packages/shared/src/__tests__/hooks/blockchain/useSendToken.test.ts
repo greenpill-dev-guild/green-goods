@@ -5,6 +5,7 @@
 
 import type { QueryClient } from "@tanstack/react-query";
 import { act, waitFor } from "@testing-library/react";
+import { RpcRequestError } from "viem";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { tokensKeys } from "../../../config/query-keys/tokens";
 import type { AuthMode } from "../../../types/auth";
@@ -24,7 +25,6 @@ const mockReadContract = vi.fn();
 const mockAddRecent = vi.fn();
 const mockWaitForReceipt = vi.fn();
 const mockClientForChain = vi.fn();
-const mockDelivery = vi.fn();
 const mockHandleError = vi.fn();
 let mockPrimaryAddress: string | null = ACCOUNT;
 const mockSender = { sendContractCall: mockSendContractCall };
@@ -54,9 +54,6 @@ vi.mock("../../../config/pimlico", () => ({
       waitForTransactionReceipt: (...args: unknown[]) => mockWaitForReceipt(...args),
     };
   },
-}));
-vi.mock("../../../modules/commitment-pooling/data-settlement", () => ({
-  getGardenerDeliveryEnabled: () => mockDelivery(),
 }));
 vi.mock("../../../components/toast", () => ({
   toastService: {
@@ -132,7 +129,6 @@ describe("hooks/blockchain/useSendToken", () => {
     mockReadContract.mockImplementation(({ functionName }: { functionName: string }) =>
       Promise.resolve(functionName === "getFees" ? [10n, true] : 1000n)
     );
-    mockDelivery.mockResolvedValue(true);
     mockWaitForReceipt.mockResolvedValue({ status: "success" });
     Object.defineProperty(navigator, "onLine", { configurable: true, value: true });
   });
@@ -376,7 +372,6 @@ describe("Celo send safety", () => {
     mockReadContract.mockImplementation(({ functionName }: { functionName: string }) =>
       Promise.resolve(functionName === "getFees" ? [10n, true] : 1000n)
     );
-    mockDelivery.mockResolvedValue(true);
     mockWaitForReceipt.mockResolvedValue({ status: "success" });
     Object.defineProperty(navigator, "onLine", { configurable: true, value: true });
   });
@@ -385,7 +380,10 @@ describe("Celo send safety", () => {
   it("reads, sends, confirms and invalidates only the selected Celo chain", async () => {
     const { result } = renderSendToken();
     const invalidate = vi.spyOn(queryClient, "invalidateQueries");
-    await result.current.mutateAsync(input);
+    await expect(result.current.mutateAsync(input)).resolves.toMatchObject({
+      account: ACCOUNT.toLowerCase(),
+    });
+    expect(mockSendContractCall).toHaveBeenCalledOnce();
     expect(mockClientForChain.mock.calls.every(([chain]) => chain === 42220)).toBe(true);
     expect(mockSendContractCall).toHaveBeenCalledWith(
       expect.objectContaining({ chainId: 42220 }),
@@ -443,16 +441,6 @@ describe("Celo send safety", () => {
       result.current.mutateAsync({ ...input, reviewedFee: { ...reviewedFee, fee: 9n } })
     ).rejects.toThrow(/fee/i);
     expect(mockSendContractCall).not.toHaveBeenCalled();
-  });
-
-  it.each([null, false])("does not gate G$ sends on settlement delivery %s", async (enabled) => {
-    mockDelivery.mockResolvedValue(enabled);
-    const { result } = renderSendToken();
-    await expect(result.current.mutateAsync(input)).resolves.toMatchObject({
-      account: ACCOUNT.toLowerCase(),
-    });
-    expect(mockDelivery).not.toHaveBeenCalled();
-    expect(mockSendContractCall).toHaveBeenCalledOnce();
   });
 
   it.each(["getFees", "balanceOf"])("blocks a failed %s read", async (failedRead) => {
@@ -536,7 +524,6 @@ describe("Celo send safety", () => {
     await expect(
       result.current.mutateAsync({ token, to: RECIPIENT, amount: 100n })
     ).resolves.toMatchObject({ account: ACCOUNT.toLowerCase() });
-    expect(mockDelivery).not.toHaveBeenCalled();
     expect(mockSendContractCall).toHaveBeenCalledWith(
       expect.objectContaining({ chainId: 42220 }),
       expect.objectContaining({ signal: expect.any(AbortSignal) })
@@ -728,6 +715,24 @@ describe("Celo send safety", () => {
         title: "app.sendStage.safeSigners",
         message: "app.sendStage.safeSigners.detail",
       });
+  });
+
+  it("says when Green Goods' gas sponsor refused the send, and still counts it failed", async () => {
+    mockSendContractCall.mockRejectedValueOnce(
+      new RpcRequestError({
+        body: { jsonrpc: "2.0", id: 1, method: "pm_getPaymasterStubData", params: [] },
+        error: { code: -32602, message: "sponsorshipPolicy is not for this chain" },
+        url: "https://paymaster.example/rpc",
+      })
+    );
+    const { result } = renderSendToken();
+    await act(async () => {
+      await result.current.mutateAsync(SEND_PARAMS).catch(() => undefined);
+    });
+
+    await waitFor(() => expect(result.current.notice).toBe("fee-not-covered"));
+    expect(result.current.isError).toBe(true);
+    expect(mockHandleError).toHaveBeenCalledOnce();
   });
 
   it("turns slow while a wallet's network switch waits, before the send is asked", async () => {

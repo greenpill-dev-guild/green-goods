@@ -134,64 +134,6 @@ export function getAuthActor() {
 export const authActor = typeof window !== "undefined" ? getAuthActor() : null;
 
 // ============================================================================
-// HELPER SELECTORS
-// ============================================================================
-
-/**
- * Selectors for use with `useSelector` from @xstate/react
- *
- * Usage:
- * ```ts
- * const isAuthenticated = useSelector(authActor, authSelectors.isAuthenticated);
- * const address = useSelector(authActor, authSelectors.activeAddress);
- * ```
- */
-export const authSelectors = {
-  // State checks
-  isInitializing: (snapshot: AuthSnapshot) => snapshot.matches("initializing"),
-  isAuthenticated: (snapshot: AuthSnapshot) => snapshot.matches("authenticated"),
-  isPasskeyAuth: (snapshot: AuthSnapshot) => snapshot.matches({ authenticated: "passkey" }),
-  isWalletAuth: (snapshot: AuthSnapshot) => snapshot.matches({ authenticated: "wallet" }),
-  isAuthenticating: (snapshot: AuthSnapshot) =>
-    snapshot.matches("registering") || snapshot.matches("authenticating"),
-  isError: (snapshot: AuthSnapshot) => snapshot.matches("error"),
-
-  // Context values
-  smartAccountAddress: (snapshot: AuthSnapshot) => snapshot.context.smartAccountAddress,
-  walletAddress: (snapshot: AuthSnapshot) => snapshot.context.walletAddress,
-  userName: (snapshot: AuthSnapshot) => snapshot.context.userName,
-  error: (snapshot: AuthSnapshot) => snapshot.context.error,
-
-  // Computed - respects auth mode (single source of truth)
-  activeAddress: (snapshot: AuthSnapshot) => {
-    if (
-      snapshot.matches({ authenticated: "passkey" }) ||
-      snapshot.matches({ authenticated: "openfort" })
-    ) {
-      return snapshot.context.smartAccountAddress;
-    }
-    if (snapshot.matches({ authenticated: "wallet" })) {
-      return snapshot.context.walletAddress;
-    }
-    return null;
-  },
-
-  // Auth mode derived from state
-  authMode: (snapshot: AuthSnapshot) => {
-    if (snapshot.matches({ authenticated: "passkey" })) {
-      return "passkey" as const;
-    }
-    if (snapshot.matches({ authenticated: "openfort" })) {
-      return "openfort" as const;
-    }
-    if (snapshot.matches({ authenticated: "wallet" })) {
-      return "wallet" as const;
-    }
-    return null;
-  },
-};
-
-// ============================================================================
 // TYPES
 // ============================================================================
 

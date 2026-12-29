@@ -2,7 +2,7 @@
 title: Endow a Garden
 sidebar_label: Endow a Garden
 slug: /community/funder-guide/funding-a-garden
-description: "Make a deposit that stays yours while its earnings support a garden, and understand the risks before you do."
+description: "How an endowment works, what it risks, and how to make one once deposits reopen. New endowment deposits are paused for now."
 audience: funder
 owner: docs
 last_verified: "2026-10-13"
@@ -14,6 +14,7 @@ prereqs: "A crypto wallet with DAI or WETH on the Arbitrum network, and a little
 next_steps: "/community/funder-guide/withdraw-from-a-vault"
 persona_context: "Funders who want to support a garden over time without giving the money away."
 source_of_truth:
+  - packages/shared/src/config/app.ts
   - packages/client/src/views/Public/Fund.tsx
   - packages/client/src/components/Public/PublicGardenRow.tsx
   - packages/client/src/components/Public/PublicFundingCard.tsx
@@ -34,6 +35,14 @@ keywords:
 ---
 
 # Endow a Garden
+
+<Callout kind="warning" title="New endowment deposits are paused">
+
+You can't make an endowment or add to one right now, in any garden, while Green Goods updates its endowment vaults. To support a garden today, [donate to its shared fund](/community/funder-guide/donating-to-a-garden).
+
+If you already have an endowment, you can still review it and [withdraw what's available](/community/funder-guide/withdraw-from-a-vault).
+
+</Callout>
 
 An endowment is a deposit, not a gift. The deposit belongs to your wallet, and you can request a withdrawal. It is used to earn support for the garden; neither earnings nor the amount you can withdraw is guaranteed. It is a way to support a garden for as long as you leave the deposit in place.
 
@@ -59,6 +68,8 @@ If any of that is not acceptable, [donate](/community/funder-guide/donating-to-a
 - **Use a wallet you will keep.** Your endowment belongs to the wallet that made it. You need the same wallet to take it back out.
 
 ## Steps
+
+These steps are for when new deposits reopen. Until then, the Fund page has no **Endow** button.
 
 ### 1. Choose the garden
 
@@ -111,7 +122,7 @@ Your deposit is in place, and it is yours.
 
 ### Payment options will not load
 
-For **We couldn't load payment options for this garden**, close the window and try again. If deposits are paused, choose another garden or ask the garden's steward.
+For **We couldn't load payment options for this garden**, close the window and try again. If the Fund page says **New endowment deposits are paused**, no garden can take one until they reopen. After that, a single garden can still be paused: choose another, or ask the garden's steward.
 
 ### Your wallet cancels or the transaction fails
 

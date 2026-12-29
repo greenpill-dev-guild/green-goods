@@ -610,7 +610,7 @@ fi
 # admin-only shared chrome: admin has no viewport-fit=cover, so its insets are 0.
 # ----------------------------------------------------------------------------
 RAW_SAFE_AREA_BOTTOM_PATTERN='env\([[:space:]]*safe-area-inset-bottom'
-SAFE_AREA_BOTTOM_EXEMPT_REGEX='^(packages/shared/src/styles/theme\.css|packages/shared/src/components/Canvas/|packages/shared/src/components/Form/FormWizard\.tsx)'
+SAFE_AREA_BOTTOM_EXEMPT_REGEX='^(packages/shared/src/styles/theme\.css|packages/shared/src/components/Canvas/)'
 
 collect_raw_safe_area_bottom_hits() {
   grep -RInE --include='*.ts' --include='*.tsx' --include='*.css' \

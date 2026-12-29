@@ -66,7 +66,7 @@ export function extractWorkMetadata(metadata: string | undefined): {
   }
 }
 
-export function parseMetadataPayload(payload: unknown): Partial<HypercertRecord> {
+function parseMetadataPayload(payload: unknown): Partial<HypercertRecord> {
   if (!isRecord(payload)) return {};
 
   const title = getString(payload.name);

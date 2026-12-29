@@ -222,6 +222,22 @@ const UNAVAILABLE_NOTES = [
   ["deployed-not-available", "Deployed, not switched on yet."],
 ];
 
+const LONG_DATE = new Intl.DateTimeFormat("en-US", { dateStyle: "long", timeZone: "UTC" });
+
+// A status is only as good as its last check, so the page says when that was.
+function withCheckedDate(note, verifiedAt) {
+  return `${note.replace(/\.$/, "")} (checked ${LONG_DATE.format(new Date(verifiedAt))}).`;
+}
+
+// The note for the furthest-away status among some capabilities, dated by its oldest check.
+export function unavailableNote(capabilities) {
+  for (const [status, note] of UNAVAILABLE_NOTES) {
+    const [oldest] = capabilities.filter((item) => item?.availability === status).map((item) => item.verified_at).sort();
+    if (oldest) return withCheckedDate(note, oldest);
+  }
+  return null;
+}
+
 const COUNT_WORDS = ["no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"];
 
 /**
@@ -236,7 +252,7 @@ export function renderPersonas({ root, sources, digest }) {
   const surfaceNames = new Map(SURFACES.map(([id, name]) => [id, name]));
   const conceptByRef = new Map(projections.human_concepts.map((item) => [item.ref, item]));
   const journeyByRef = new Map(projections.persona_journeys.map((item) => [item.ref, item]));
-  const availabilityByRef = new Map(projections.capabilities.map((item) => [item.ref, item.availability]));
+  const capabilityByRef = new Map(projections.capabilities.map((item) => [item.ref, item]));
   const personas = ontology.personas.map((persona) => {
     const ref = `persona:${persona.id}`;
     const concept = conceptByRef.get(ref);
@@ -276,8 +292,7 @@ export function renderPersonas({ root, sources, digest }) {
     if (concept.not_confused_with.length) body += `- **Not the same as:** ${concept.not_confused_with.map(esc).join(", ")}.\n`;
     body += "\n| When | What they do | Where |\n|---|---|---|\n";
     for (const engagement of journey.engagements) {
-      const statuses = (engagement.term_refs ?? []).map((ref) => availabilityByRef.get(ref));
-      const note = UNAVAILABLE_NOTES.find(([status]) => statuses.includes(status))?.[1];
+      const note = unavailableNote((engagement.term_refs ?? []).map((ref) => capabilityByRef.get(ref)));
       const guide = engagement.guide ? ` [Guide](${engagement.guide}).` : "";
       const where = names(SURFACES.filter(([id]) => engagement.where.includes(id))) || "None";
       body += `| ${esc(engagement.when)} | ${esc(sentence(engagement.what))}${note ? ` *${note}*` : ""}${guide} | ${where} |\n`;
@@ -854,7 +869,7 @@ export function glossaryEverydayEntries(ontology, projections, selection = GLOSS
     ...ontology.personas.map((persona) => [`persona:${persona.id}`, persona]),
   ]);
   const conceptByRef = new Map(projections.human_concepts.map((concept) => [concept.ref, concept]));
-  const availabilityByRef = new Map((projections.capabilities ?? []).map((item) => [item.ref, item.availability]));
+  const capabilityByRef = new Map((projections.capabilities ?? []).map((item) => [item.ref, item]));
   return selection.map(({ ref, heading, alsoCalled, guide, availabilityNote }) => {
     const term = terms.get(ref);
     if (!term) throw new Error(`Glossary everyday term ${ref} is not a canonical entity or persona`);
@@ -885,7 +900,9 @@ export function glossaryEverydayEntries(ontology, projections, selection = GLOSS
         ...(title === term.display ? [] : [term.display]),
         ...aliases.filter((alias) => alias.toLowerCase() !== title.toLowerCase()),
       ],
-      availabilityNote: availabilityNote ?? UNAVAILABLE_NOTES.find(([status]) => status === availabilityByRef.get(ref))?.[1] ?? null,
+      availabilityNote: availabilityNote
+        ? withCheckedDate(availabilityNote, capabilityByRef.get(ref).verified_at)
+        : unavailableNote([capabilityByRef.get(ref)]),
       guide,
     };
   });

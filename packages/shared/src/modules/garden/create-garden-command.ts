@@ -1,6 +1,7 @@
 import { encodeFunctionData, formatEther, parseEventLogs } from "viem";
 import { getWagmiConfig } from "../../config/wallet-config";
 import type { CreateGardenParams } from "../../types/contracts";
+import { GARDEN_NAME_RESERVE_ABI } from "../../utils/blockchain/abis/garden";
 import { isZeroAddress } from "../../utils/blockchain/address";
 import {
   createClients,
@@ -76,7 +77,7 @@ export interface CreateGardenPorts {
 }
 
 /** Who pays for the garden's name: the token's reserve, its creator, or nobody yet. */
-export type GardenNameFunding = "reserve" | "creator" | "later";
+type GardenNameFunding = "reserve" | "creator" | "later";
 
 export interface GardenCreationEstimate {
   gasEstimate: bigint;
@@ -273,11 +274,11 @@ export function createDefaultCreateGardenPorts(input: {
       gardenNameReserve: async ({ gardenToken, chainId }) => {
         try {
           const { publicClient } = createClients(chainId);
-          return (await publicClient.readContract({
+          return await publicClient.readContract({
             address: gardenToken,
-            abi: GardenTokenABI,
+            abi: GARDEN_NAME_RESERVE_ABI,
             functionName: "gardenNameReserve",
-          })) as bigint;
+          });
         } catch (error) {
           // A token from before the reserve has nothing to pay with, and neither does an RPC failure.
           logger.warn("Garden name reserve read failed, treating it as empty", {

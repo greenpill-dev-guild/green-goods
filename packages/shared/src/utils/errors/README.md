@@ -154,24 +154,20 @@ const workMutation = useMutation({
 ### Garden Join Hook
 
 ```typescript
-// packages/shared/src/hooks/garden/useAutoJoinRootGarden.ts
+// packages/shared/src/hooks/garden/useJoinGarden.ts
 
-import { parseAndFormatError, isAlreadyGardenerError } from "../../utils/errors";
+import { isAlreadyGardenerError } from "../../utils/errors/contract-errors";
 
 const joinGarden = async () => {
   try {
-    await client.sendTransaction({...});
+    await sendJoin();
   } catch (error) {
     // Treat "already a member" as success
     if (isAlreadyGardenerError(error)) {
-      console.log("User already in garden");
-      setOnboarded(true);
-      return;
+      return "already-member";
     }
-    
-    // Show parsed error to user
-    const { title, message } = parseAndFormatError(error);
-    toast.error({ title, message });
+
+    // The caller shows the parsed error
     throw error;
   }
 };

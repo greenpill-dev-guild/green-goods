@@ -14,6 +14,7 @@ prereqs: "The wallet you endowed from, with a little ETH on the Arbitrum network
 next_steps: "/community/funder-guide/"
 persona_context: "Funders taking their deposit back out of a garden's endowment."
 source_of_truth:
+  - packages/shared/src/config/app.ts
   - packages/client/src/components/Public/PublicEndowmentPanel.tsx
   - packages/client/src/views/Public/Fund.tsx
   - packages/shared/src/hooks/public/usePublicEndowmentPositions.ts
@@ -41,6 +42,7 @@ Take some or all of your endowment back out. There is no lock-in and no notice p
 
 - **Use the wallet you endowed from.** An endowment belongs to the wallet that made it.
 - **Keep a little ETH on the Arbitrum network** for the fee.
+- **Know that you can't put it back for now.** New endowment deposits are paused, so money you take out can't go back in until they reopen.
 - **Check the amount carefully.** There is no second screen to review it. The button sends the withdrawal.
 
 ## Steps
@@ -86,7 +88,7 @@ Check the withdrawal amount against <InlineLabel>Available now</InlineLabel>.
 
 ## What happens next
 
-Nothing else is needed. Whatever you leave in remains deposited and may earn support for the garden; earnings are not guaranteed. You can deposit again whenever you like, from [Endow a Garden](/community/funder-guide/funding-a-garden).
+Nothing else is needed. Whatever you leave in remains deposited and may earn support for the garden; earnings are not guaranteed. You can deposit again once [new deposits reopen](/community/funder-guide/funding-a-garden).
 
 ## If something goes wrong
 

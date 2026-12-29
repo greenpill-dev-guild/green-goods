@@ -7,10 +7,7 @@ export {
   // Admin: action events
   trackAdminActionCreateStarted,
   trackAdminActionCreateSuccess,
-  trackAdminDeployFailed,
   // Admin: deployment events
-  trackAdminDeployStarted,
-  trackAdminDeploySuccess,
   trackAdminGardenCreateFailed,
   // Admin: garden events
   trackAdminGardenCreateStarted,
@@ -29,7 +26,6 @@ export {
   trackAuthPasskeyRegisterStarted,
   trackAuthPasskeyRegisterSuccess,
   trackAuthSessionRestored,
-  trackAuthSwitchMethod,
   trackGardenJoinAlreadyMember,
   trackGardenJoinFailed,
   trackGardenJoinStarted,
@@ -53,7 +49,6 @@ export {
 export {
   addBreadcrumb,
   type BreadcrumbEntry,
-  clearBreadcrumbs,
   type ErrorCategory,
   type ErrorContext,
   type ErrorSeverity,
@@ -64,39 +59,29 @@ export {
   trackError,
   // React Error Boundary helper
   trackErrorBoundary,
-  trackErrorRecovery,
-  trackErrorRetry,
-  trackFatalError,
   trackGraphQLError,
   trackNetworkError,
   trackStorageError,
-  trackSyncError,
   trackUploadBatchProgress,
   trackUploadError,
   trackUploadSuccess,
-  trackWarning,
   type UploadErrorCategory,
   type UploadErrorContext,
 } from "./app/error-tracking";
 export type { LogContext, Logger } from "./app/logger";
 export { createLogger, logger } from "./app/logger";
 export {
-  getDistinctId,
-  identify,
   identifyWithProperties,
   reset,
   track,
   trackAppLifecycle,
   trackOfflineEvent,
-  trackSyncPerformance,
 } from "./app/posthog";
 // APP / SERVICE WORKER
 export { serviceWorkerManager } from "./app/service-worker";
 export {
   type AuthMode,
-  clearAllAuth,
   clearAuthMode,
-  clearStoredRpId,
   clearStoredUsername,
   clearStoredSmartAccountAddress,
   // Signed-out sentinel (explicit sign-out durability)
@@ -105,7 +90,6 @@ export {
   getStoredSmartAccountAddress,
   getStoredUsername,
   hasSignedOutSentinel,
-  hasStoredUsername,
   // RP ID (Android passkey compatibility)
   RP_ID_STORAGE_KEY,
   SIGNED_OUT_STORAGE_KEY,
@@ -159,19 +143,10 @@ export {
 } from "./data/greengoods";
 export {
   type AssessmentMetadataPrefill,
-  checkAttestationsBundled,
-  createHypercertRepository,
   domainToActionDomain,
   filterAttestationsByAssessment,
   getGardenHypercerts,
   getHypercertById,
-  type HypercertDocuments,
-  type HypercertEas,
-  type HypercertIndexer,
-  type HypercertRepository,
-  hypercertRepository,
-  type HypercertRepositoryDependencies,
-  type HypercertSdk,
   prefillMetadataFromAssessment,
 } from "./data/hypercerts";
 export {
@@ -201,7 +176,6 @@ export {
   getAllGardenVaults,
   getGardenVaults,
   type RepositoryResult,
-  type VaultRepository,
   vaultRepository,
   getVaultDeposits,
   getVaultEvents,
@@ -338,12 +312,8 @@ export {
   buildMakerAsk,
   checkMarketplaceApprovals,
   type MarketplaceApprovalCall,
-  getMarketplaceAddresses,
-  getMarketplaceClient,
-  isMarketplaceSupported,
   type MakerAskOrder,
   type MarketplaceApprovals,
-  resetMarketplaceClients,
   signMakerAsk,
   type ValidationResult,
   validateOrder,
@@ -395,21 +365,8 @@ export {
   PasskeySender,
   WalletSender,
 } from "./transactions";
-// WORK / PASSKEY SUBMISSION
-export type {
-  PasskeyApprovalSubmissionParams,
-  PasskeyWorkSubmissionParams,
-} from "./work/passkey-submission";
-export {
-  submitApprovalWithPasskey,
-  submitWorkWithPasskey,
-} from "./work/passkey-submission";
 // WORK / WALLET SUBMISSION
 export type { WalletSubmissionOptions } from "./work/wallet-submission";
 export { submitWorkDirectly } from "./work/wallet-submission";
 // WORK / WORK SUBMISSION
-export {
-  getSubmissionStatusText,
-  validateApprovalDraft,
-  validateWorkSubmissionContext,
-} from "./work/work-submission";
+export { validateWorkSubmissionContext } from "./work/work-submission";

@@ -140,9 +140,6 @@ export interface HypercertAttestation {
   feedback?: string | null;
 }
 
-// Alias to match spec naming for GraphQL work approval nodes
-export type WorkApprovalNode = HypercertAttestation;
-
 // Hypercert Metadata (Hypercerts standard + Green Goods extensions)
 
 export interface ScopeDefinition {
@@ -249,28 +246,6 @@ export interface HypercertRecord {
 }
 
 // Marketplace Types (HypercertMarketplaceAdapter + HypercertsModule)
-
-export type ListingStatus = "active" | "expired" | "cancelled" | "filled";
-
-/** A signed maker ask order registered in the marketplace adapter */
-export interface HypercertListing {
-  orderId: number;
-  hypercertId: bigint;
-  fractionId: bigint;
-  seller: Address;
-  currency: Address;
-  pricePerUnit: bigint;
-  minUnitAmount: bigint;
-  maxUnitAmount: bigint;
-  minUnitsToKeep: bigint;
-  sellLeftover: boolean;
-  startTime: number;
-  endTime: number;
-  status: ListingStatus;
-  signature: Hex;
-  orderNonce: bigint;
-  createdAt: number;
-}
 
 /** Parameters for creating a new listing via HypercertsModule.listForYield() */
 export interface CreateListingParams {

@@ -20,7 +20,6 @@ vi.mock("wagmi", () => ({
 vi.mock("../../../utils/blockchain/vaults", () => ({
   ZERO_ADDRESS: "0x0000000000000000000000000000000000000000",
   DEFAULT_WITHDRAW_MAX_LOSS_BPS: 100n,
-  VAULT_MAX_BPS: 10000n,
 }));
 
 import { useVaultPreview } from "../../../hooks/vault/useVaultPreview";

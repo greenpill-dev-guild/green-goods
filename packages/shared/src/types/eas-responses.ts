@@ -23,10 +23,6 @@ export interface EASAttestationRaw {
   schemaId?: string;
 }
 
-export interface EASAttestationsResponse {
-  attestations: EASAttestationRaw[];
-}
-
 export interface EASDecodedField {
   name: string;
   value: {

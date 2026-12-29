@@ -3,16 +3,16 @@
   "margin": 0.05,
   "apps": {
     "client": {
-      "jsBytes": 18344390,
-      "jsGzipBytes": 5429327,
-      "cssBytes": 261129,
-      "cssGzipBytes": 41906
+      "jsBytes": 15030989,
+      "jsGzipBytes": 4385792,
+      "cssBytes": 251510,
+      "cssGzipBytes": 40678
     },
     "admin": {
-      "jsBytes": 20868387,
-      "jsGzipBytes": 5723694,
-      "cssBytes": 259662,
-      "cssGzipBytes": 43003
+      "jsBytes": 17786675,
+      "jsGzipBytes": 4859802,
+      "cssBytes": 246960,
+      "cssGzipBytes": 41307
     }
   }
 }

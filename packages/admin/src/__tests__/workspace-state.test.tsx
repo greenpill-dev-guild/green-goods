@@ -12,29 +12,25 @@ import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { renderWithProviders, screen } from "./test-utils";
 
-const {
-  mockUseGardenUrlSync,
-  mockUseStaleGardenGuard,
-  mockSetSelectedGarden,
-  mockEligibleAdminGardens,
-} = vi.hoisted(() => ({
-  mockUseGardenUrlSync: vi.fn(),
-  mockUseStaleGardenGuard: vi.fn(),
-  mockSetSelectedGarden: vi.fn(),
-  mockEligibleAdminGardens: {
-    current: {
-      eligibleGardens: [
-        { id: "garden-x", name: "Garden X", location: "Quito" },
-        { id: "garden-y", name: "Garden Y", location: "Bogota" },
-      ],
-      resolvedDefaultGarden: { id: "garden-x", name: "Garden X", location: "Quito" },
-      persistedGardenId: null,
-      scopeKey: "0x123:10",
-      canCreateGarden: true,
-      isLoaded: true,
+const { mockUseGardenUrlSync, mockSetSelectedGarden, mockEligibleAdminGardens } = vi.hoisted(
+  () => ({
+    mockUseGardenUrlSync: vi.fn(),
+    mockSetSelectedGarden: vi.fn(),
+    mockEligibleAdminGardens: {
+      current: {
+        eligibleGardens: [
+          { id: "garden-x", name: "Garden X", location: "Quito" },
+          { id: "garden-y", name: "Garden Y", location: "Bogota" },
+        ],
+        resolvedDefaultGarden: { id: "garden-x", name: "Garden X", location: "Quito" },
+        persistedGardenId: null,
+        scopeKey: "0x123:10",
+        canCreateGarden: true,
+        isLoaded: true,
+      },
     },
-  },
-}));
+  })
+);
 
 vi.mock("@/components/Shell", () => ({
   NavigationBar: ({
@@ -136,7 +132,6 @@ vi.mock("@green-goods/shared/stores/useAdminStore", () => ({
       selectedGarden: null,
       setSelectedGarden: mockSetSelectedGarden,
     }),
-  useStaleGardenGuard: mockUseStaleGardenGuard,
 }));
 
 vi.mock("@green-goods/shared/hooks/profile/useProfileAvatar", () => ({

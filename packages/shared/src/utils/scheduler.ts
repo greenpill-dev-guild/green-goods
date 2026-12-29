@@ -11,8 +11,6 @@
  * @see https://developer.mozilla.org/en-US/docs/Web/API/Scheduler
  */
 
-import { releaseWakeLock, requestWakeLock } from "./app/wake-lock";
-
 /**
  * Task priority levels (matches W3C Prioritized Task Scheduling spec)
  *
@@ -47,13 +45,6 @@ function createDeferred<T>(): Deferred<T> {
 function getScheduler(): Scheduler | undefined {
   if (typeof window === "undefined") return undefined;
   return window.scheduler;
-}
-
-/**
- * Check if native scheduler is available
- */
-export function isSchedulerSupported(): boolean {
-  return typeof getScheduler()?.postTask === "function";
 }
 
 /**
@@ -139,135 +130,4 @@ export async function yieldToMain(): Promise<void> {
   const { promise, resolve } = createDeferred<void>();
   setTimeout(resolve, 0);
   return promise;
-}
-
-/**
- * Process items in batches, yielding between batches
- *
- * Perfect for processing large arrays without blocking UI.
- * Each batch is scheduled as a background task that yields to user input.
- *
- * @param items - Array of items to process
- * @param processor - Async function to process each item
- * @param options - Batch processing options
- * @returns Array of processed results
- *
- * @example
- * ```typescript
- * const results = await processBatched(
- *   jobs,
- *   async (job) => await syncJob(job),
- *   {
- *     batchSize: 3,
- *     priority: 'background',
- *     onProgress: (done, total) => console.log(`${done}/${total}`)
- *   }
- * );
- * ```
- */
-export async function processBatched<T, R>(
-  items: T[],
-  processor: (item: T, index: number) => Promise<R>,
-  options: {
-    /** Number of items per batch before yielding (default: 5) */
-    batchSize?: number;
-    /** Task priority (default: background) */
-    priority?: TaskPriority;
-    /** AbortSignal for cancellation */
-    signal?: AbortSignal;
-    /** Progress callback */
-    onProgress?: (processed: number, total: number) => void;
-    /** Keep screen awake during processing (default: false) */
-    keepAwake?: boolean;
-  } = {}
-): Promise<R[]> {
-  const { batchSize = 5, priority = "background", signal, onProgress, keepAwake = false } = options;
-  const results: R[] = [];
-
-  // Acquire wake lock if requested to prevent screen sleep during long operations
-  const wakeLock = keepAwake ? await requestWakeLock() : null;
-
-  try {
-    for (let i = 0; i < items.length; i++) {
-      // Check for abort before each item
-      if (signal?.aborted) {
-        throw new DOMException("Aborted", "AbortError");
-      }
-
-      const result = await scheduleTask(() => processor(items[i], i), { priority, signal });
-      results.push(result);
-
-      // Yield after each batch to allow UI updates and user input
-      if ((i + 1) % batchSize === 0 && i + 1 < items.length) {
-        await yieldToMain();
-        onProgress?.(i + 1, items.length);
-      }
-    }
-
-    onProgress?.(items.length, items.length);
-    return results;
-  } finally {
-    if (wakeLock) {
-      await releaseWakeLock();
-    }
-  }
-}
-
-/**
- * Run a function with idle priority
- *
- * Uses requestIdleCallback when available, falls back to setTimeout.
- * Best for truly non-essential work that can wait for idle time.
- *
- * @param callback - Function to run when idle
- * @param timeout - Maximum wait time in ms before forcing execution
- * @returns Promise resolving to callback result
- */
-export async function runWhenIdle<T>(callback: () => T | Promise<T>, timeout = 5000): Promise<T> {
-  const { promise, resolve, reject } = createDeferred<T>();
-
-  const run = async () => {
-    try {
-      resolve(await callback());
-    } catch (error) {
-      reject(error as Error);
-    }
-  };
-
-  if (typeof requestIdleCallback !== "undefined") {
-    requestIdleCallback(() => run(), { timeout });
-  } else {
-    // Fallback for Safari (no requestIdleCallback)
-    setTimeout(run, 1);
-  }
-
-  return promise;
-}
-
-/**
- * Debounce with scheduler-aware timing
- *
- * Creates a debounced function that schedules execution as a background task.
- * Useful for search inputs or resize handlers.
- *
- * @param fn - Function to debounce
- * @param delayMs - Debounce delay in milliseconds
- * @returns Debounced function
- */
-export function debounceWithScheduler<T extends (...args: Parameters<T>) => ReturnType<T>>(
-  fn: T,
-  delayMs: number
-): (...args: Parameters<T>) => void {
-  let timeoutId: ReturnType<typeof setTimeout> | null = null;
-
-  return (...args: Parameters<T>) => {
-    if (timeoutId) {
-      clearTimeout(timeoutId);
-    }
-
-    timeoutId = setTimeout(() => {
-      scheduleTask(() => fn(...args), { priority: "user-visible" });
-      timeoutId = null;
-    }, delayMs);
-  };
 }

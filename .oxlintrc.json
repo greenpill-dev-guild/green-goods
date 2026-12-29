@@ -1,6 +1,6 @@
 {
   "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["react", "typescript", "jsx-a11y"],
+  "plugins": ["react", "typescript", "jsx-a11y", "import"],
   "env": {
     "browser": true,
     "es2021": true,
@@ -51,7 +51,13 @@
     "prefer-const": "error",
     "no-var": "error",
     "eqeqeq": "error",
-    "no-duplicate-imports": "error"
+    "no-duplicate-imports": "error",
+    // Runtime import loops make module order decide which bindings exist at load time. The
+    // reporting permission modules held the last one; this keeps new ones out.
+    "import/no-cycle": "error",
+    // The import plugin turns these two on by default; this change adds only the cycle rule.
+    "import/default": "off",
+    "import/namespace": "off"
   },
   "overrides": [
     {

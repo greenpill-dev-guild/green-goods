@@ -71,11 +71,6 @@ export function parseIPFSReference(value: string): ParsedIpfsReference | null {
   return parseIpfsPath(trimmed);
 }
 
-export function canonicalizeIPFSIdentifier(value: string): string {
-  const parsed = parseIPFSReference(value);
-  return parsed?.canonicalId ?? value.trim();
-}
-
 /**
  * Returns deduplicated list of IPFS gateway base URLs, including
  * configured Pinata gateways and hardcoded fallbacks.

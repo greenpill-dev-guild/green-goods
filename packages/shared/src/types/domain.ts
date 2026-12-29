@@ -251,27 +251,6 @@ export interface GardenAssessment {
   createdAt: number;
 }
 
-export interface AssessmentDraft {
-  title: string;
-  description: string;
-
-  diagnosis: string;
-  smartOutcomes: SmartOutcome[];
-  cynefinPhase: CynefinPhase;
-
-  domain: Domain;
-  selectedActionUIDs: string[];
-
-  reportingPeriod: { start: number; end: number };
-
-  sdgTargets: number[];
-
-  // Attachments (File objects for upload, not yet stored on IPFS)
-  attachments: File[];
-
-  location: string;
-}
-
 /** Minimal action data for display in cards and lists */
 export interface ActionCard {
   id: string;
@@ -549,10 +528,3 @@ export interface AssessmentWorkflowParams {
 
 /** @deprecated Use AssessmentWorkflowParams instead */
 export type CreateAssessmentForm = AssessmentWorkflowParams;
-
-export interface Link<T> {
-  title: string;
-  Icon: T;
-  link: string;
-  action?: () => void;
-}

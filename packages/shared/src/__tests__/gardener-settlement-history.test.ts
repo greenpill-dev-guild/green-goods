@@ -36,7 +36,8 @@ function setup(state: string | null, execution: Record<string, unknown> | null =
               chainId: 42161,
               disbursementId: "4",
               state,
-              executionKey: "0xabc",
+              // The two indexes may spell the key differently; the join must not care.
+              executionKey: "0xABC",
               dispatchedAt: 100,
               confirmedAt: state === "CONFIRMED" ? 120 : null,
               updatedAt: 120,

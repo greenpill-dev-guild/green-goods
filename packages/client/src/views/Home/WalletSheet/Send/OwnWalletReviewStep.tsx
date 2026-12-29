@@ -15,7 +15,7 @@ export function OwnWalletReviewStep({
   feeQuote,
   isSending,
   confirming,
-  failed,
+  failure,
   children,
 }: {
   to: Address;
@@ -24,7 +24,8 @@ export function OwnWalletReviewStep({
   feeQuote: GoodDollarFeeQuote | undefined;
   isSending: boolean;
   confirming: boolean;
-  failed: boolean;
+  /** Why the last send failed, if it did. */
+  failure: string | null;
   /** What holds the send, such as a changed token fee. */
   children: ReactNode;
 }) {
@@ -75,9 +76,7 @@ export function OwnWalletReviewStep({
           )}
         </p>
       ) : null}
-      {failed && !isSending ? (
-        <Alert variant="warning">{formatMessage({ id: "app.celoWallet.sendFailed" })}</Alert>
-      ) : null}
+      {failure && !isSending ? <Alert variant="warning">{failure}</Alert> : null}
     </div>
   );
 }

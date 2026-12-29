@@ -1,5 +1,3 @@
-import { AppBar } from "@green-goods/shared/components/Canvas/AppBar";
-import { MainSheet } from "@green-goods/shared/components/Canvas/MainSheet";
 import { DEFAULT_CHAIN_ID } from "@green-goods/shared/config/default-chain";
 import { queryKeys } from "@green-goods/shared/config/query-keys/registry";
 import type { Address } from "@green-goods/shared/types/domain";
@@ -19,6 +17,7 @@ import { expect, fn, userEvent, within } from "storybook/test";
 import { CanvasGardenAccessState } from "@/components/Layout/CanvasGardenAccessState";
 import { CanvasIndexerErrorState } from "@/components/Layout/CanvasIndexerErrorState";
 import { SeedlingIllustration } from "@/components/Layout/SeedlingIllustration";
+import { AppBar, MainSheet } from "@/components/Shell";
 import {
   STORYBOOK_ADMIN_SHELL_SEEDS,
   STORYBOOK_STEWARD_ADDRESS,

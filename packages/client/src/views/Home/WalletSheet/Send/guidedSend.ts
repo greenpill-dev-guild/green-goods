@@ -47,6 +47,13 @@ export function saveAddress(purpose: string, account: Address, address: Address)
   }
 }
 
+/** Why a send failed, as its screen says it. Trying again helps only when the fee was covered. */
+export function sendFailure(notice: ReturnType<typeof useSendToken>["notice"]) {
+  return {
+    id: notice === "fee-not-covered" ? "app.send.feeNotCovered" : "app.celoWallet.sendFailed",
+  };
+}
+
 type SendMutation = Parameters<typeof useSendFlowController>[0]["sendMutation"];
 
 /** Follows one guided send to its end. A send that may still land is pending, never failed. */

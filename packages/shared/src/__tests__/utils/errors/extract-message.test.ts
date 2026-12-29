@@ -1,16 +1,12 @@
 /**
- * extractErrorMessage & extractErrorMessageOr Tests
+ * extractErrorMessage Tests
  *
  * Tests message extraction from all supported input types:
  * string, Error, object with message, primitives, null/undefined.
  */
 
 import { describe, expect, it } from "vitest";
-import {
-  extractErrorMessage,
-  extractErrorMessageOr,
-  withoutQuotedRequest,
-} from "../../../utils/errors/extract-message";
+import { extractErrorMessage, withoutQuotedRequest } from "../../../utils/errors/extract-message";
 import { passkeyServerRefusal } from "../../test-utils/passkey-server-refusal";
 
 describe("extractErrorMessage", () => {
@@ -96,37 +92,6 @@ describe("extractErrorMessage", () => {
     it("stringifies bigint", () => {
       expect(extractErrorMessage(BigInt(999))).toBe("999");
     });
-  });
-});
-
-describe("extractErrorMessageOr", () => {
-  it("returns extracted message when non-empty", () => {
-    expect(extractErrorMessageOr(new Error("Msg"), "Default")).toBe("Msg");
-  });
-
-  it("returns extracted string when non-empty", () => {
-    expect(extractErrorMessageOr("Hello", "Default")).toBe("Hello");
-  });
-
-  it("does not use fallback for null (stringified to 'null' which is non-empty)", () => {
-    // String(null) = "null" — a non-empty string, so fallback is not used
-    expect(extractErrorMessageOr(null, "Unknown error")).toBe("null");
-  });
-
-  it("returns fallback for empty string", () => {
-    expect(extractErrorMessageOr("", "Default message")).toBe("Default message");
-  });
-
-  it("returns fallback for whitespace-only string", () => {
-    expect(extractErrorMessageOr("   ", "Fallback")).toBe("Fallback");
-  });
-
-  it("returns fallback for Error with empty message", () => {
-    expect(extractErrorMessageOr(new Error(""), "Fallback")).toBe("Fallback");
-  });
-
-  it("does not use fallback when message has content", () => {
-    expect(extractErrorMessageOr({ message: "content" }, "Fallback")).toBe("content");
   });
 });
 

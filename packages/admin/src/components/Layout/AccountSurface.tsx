@@ -5,12 +5,6 @@ import { useIntl } from "react-intl";
 import { AccountProfilePanelContainer } from "./AccountProfilePanel";
 import { AccountSettingsPanel } from "./AccountSettingsPanel";
 
-interface AccountSurfaceProps {
-  activeTab: AccountSheetTab;
-  onTabChange: (tab: AccountSheetTab) => void;
-  className?: string;
-}
-
 const ACCOUNT_TABS: AccountSheetTab[] = ["profile", "settings"];
 
 interface AccountTabListProps {
@@ -63,15 +57,6 @@ export function AccountTabPanels({ activeTab, className }: AccountTabPanelsProps
       ) : (
         <AccountProfilePanelContainer layout="page" />
       )}
-    </div>
-  );
-}
-
-export function AccountSurface({ activeTab, onTabChange, className }: AccountSurfaceProps) {
-  return (
-    <div className={cn("flex flex-col gap-4 p-4 sm:p-5", className)}>
-      <AccountTabList activeTab={activeTab} onTabChange={onTabChange} />
-      <AccountTabPanels activeTab={activeTab} />
     </div>
   );
 }
