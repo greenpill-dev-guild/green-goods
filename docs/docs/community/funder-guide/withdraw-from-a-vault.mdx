@@ -5,7 +5,7 @@ slug: /community/funder-guide/withdraw-from-a-vault
 description: "Take some or all of your endowment back out of a garden, from the public Fund page."
 audience: funder
 owner: docs
-last_verified: "2026-10-13"
+last_verified: "2026-12-29"
 feature_status: Live
 goal: "Walk a funder through withdrawing part or all of an endowment, and explain what the amounts on screen mean."
 difficulty: "quickstart"
@@ -17,6 +17,9 @@ source_of_truth:
   - packages/shared/src/config/app.ts
   - packages/app/src/components/Public/PublicEndowmentPanel.tsx
   - packages/app/src/views/Public/Fund.tsx
+  - packages/app/src/views/Public/Vaults.tsx
+  - packages/app/src/views/Public/VaultsWalletSurface.tsx
+  - packages/app/src/components/Public/Vault/VaultManagePositionsPanel.tsx
   - packages/shared/src/hooks/public/usePublicEndowmentPositions.ts
   - packages/shared/src/hooks/vault/useVaultWithdraw.ts
   - packages/shared/src/hooks/vault/useVaultPreview.ts
@@ -89,6 +92,18 @@ Check the withdrawal amount against <InlineLabel>Available now</InlineLabel>.
 ## What happens next
 
 Nothing else is needed. Whatever you leave in remains deposited and may earn support for the garden; earnings are not guaranteed. You can deposit again once [new deposits reopen](/community/funder-guide/funding-a-garden).
+
+## Campaign vaults
+
+If you endowed a public goods campaign on Ethereum through [greengoods.app/vaults](https://greengoods.app/vaults) rather than a garden on Arbitrum, withdraw from the **Vaults** page instead.
+
+1. Open [greengoods.app/vaults](https://greengoods.app/vaults) and tap **View Campaign Vaults**.
+2. Tap **Manage Endowments** at the top of the campaign list.
+3. Tap **Connect Wallet** and connect the wallet you endowed with.
+4. Find the campaign, check **Current value**, **Withdrawable now**, and **Estimated return**, then tap **Withdraw**.
+5. Enter the **Amount to withdraw** (or tap **Max**), then tap **Withdraw** and confirm in your wallet.
+
+Keep a little ETH on Ethereum for the network fee.
 
 ## If something goes wrong
 

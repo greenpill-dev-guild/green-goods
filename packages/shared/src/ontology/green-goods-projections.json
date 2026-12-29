@@ -917,7 +917,7 @@
         },
         {
           "when": "After doing the work",
-          "what": "Pick the action, add photos and details, and submit. A submission made offline waits in a queue and uploads when the connection returns.",
+          "what": "Pick the action, add photos and details, and submit. A submission made offline stays on the phone until you reconnect, open Your Work, and tap Upload all.",
           "where": ["client"],
           "term_refs": ["entity:work"],
           "guide": "/community/gardener-guide/uploading-your-work",

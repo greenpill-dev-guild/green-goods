@@ -5,7 +5,7 @@ slug: /community/gardener-guide/track-status-and-attestations
 description: "Follow a submission from your phone to your steward's decision: what each status means, what approval brings, and what to do when work comes back."
 audience: gardener
 owner: docs
-last_verified: "2026-11-04"
+last_verified: "2026-12-29"
 feature_status: Live
 image: /img/social/track-status-and-attestations.webp
 goal: "Let a gardener read any status in Your Work, act on a rejection, and understand what approval does and does not bring."
@@ -24,7 +24,9 @@ source_of_truth:
   - packages/app/src/views/Home/Garden/Commitment/ServicePromise.tsx
   - packages/shared/src/modules/commitment-pooling/service-access-wallet.ts
   - packages/app/src/views/Home/WorkDashboard/PendingTab.tsx
+  - packages/app/src/views/Home/WorkDashboard/ToReviewTab.tsx
   - packages/app/src/views/Home/WorkDashboard/CompletedTab.tsx
+  - packages/app/src/views/Home/WorkDashboard/WorkDashboardShell.tsx
   - packages/app/src/views/Home/WorkDashboard/buildPendingRows.ts
   - packages/app/src/views/Home/Garden/WorkViewSection.tsx
   - packages/app/src/views/Home/WalletSheet/CookieJarTab.tsx
@@ -66,7 +68,7 @@ keywords:
 1. Open **Home** and check the garden named at the top. Tap its name to choose another in **Your Gardens** if needed.
 2. Tap the **Your Work** button at the top. It shows a number while anything is still on your phone.
 
-There are two tabs. **Pending** holds everything that is not decided yet. **Completed** holds work a steward has reviewed.
+**Pending** holds your own work that is not decided yet. **Completed** holds work a steward has reviewed. If you are a steward or owner who can review work in the selected garden, a **To Review** tab also appears between them with submissions waiting for your review.
 
 ### 2. Read the status
 
@@ -93,7 +95,7 @@ These labels describe the work record. Queued photos and details may already hav
 
 The **Completed** tab starts on the last month. If you are looking for something older, change the time filter to **Year**.
 
-If you also review other people's work, choose **My work** in the Completed filter to see the decisions on your own submissions.
+Use the filter next to the time range to narrow the list: **All** shows everything, **My work** shows decisions on your own submissions, and **You reviewed** shows decisions you recorded on other people's work.
 
 ## How you know it worked
 
