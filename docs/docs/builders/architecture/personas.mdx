@@ -9,7 +9,7 @@ generator: scripts/docs/generate.mjs
 generated_from:
   - packages/shared/src/ontology/green-goods-ontology.json
   - packages/shared/src/ontology/green-goods-projections.json
-source_digest: "sha256:09ac38b485a067687bfca13242adbcc0ceb806531a805caf550f41af99dd127f"
+source_digest: "sha256:f07226be173eb09f211bc5503c49dfbc55af50d474a0a2c2707ec28e15cdc874"
 source_of_truth:
   - packages/shared/src/ontology/green-goods-ontology.json
   - packages/shared/src/ontology/green-goods-projections.json
@@ -59,13 +59,13 @@ Gardeners are the people in the field: planting, cleaning, teaching, repairing. 
 <details>
 <summary>Where this lives in the code</summary>
 
-- **Getting started**: `packages/client/src/views/Login`
-- **Joining a garden**: `packages/client/src/components/Features/Garden/JoinGardenButton.tsx`, `packages/client/src/components/Features/Garden/GardenJoinRequestDialog.tsx`
-- **After doing the work**: `packages/client/src/views/Garden`, `packages/shared/src/modules/job-queue`
-- **When messaging is easier**: `packages/agent/src/platforms/telegram-reporting.ts`, `packages/agent/src/services/reporting/coordinator/report-message.ts`, `packages/agent/src/services/reporting/authority.ts`, `packages/client/src/views/Public/AgentReporting/CeremonyView.tsx`
-- **While a steward reviews**: `packages/client/src/views/Home/WorkDashboard`
-- **When the garden pays an allowance**: `packages/client/src/views/Home/WalletSheet/CookieJarTab.tsx`
-- **When neighbors make promises**: `packages/client/src/views/Home/CommitmentsSheet`, `packages/client/src/views/Garden/Start.tsx`
+- **Getting started**: `packages/app/src/views/Login`
+- **Joining a garden**: `packages/app/src/components/Features/Garden/JoinGardenButton.tsx`, `packages/app/src/components/Features/Garden/GardenJoinRequestDialog.tsx`
+- **After doing the work**: `packages/app/src/views/Garden`, `packages/shared/src/modules/job-queue`
+- **When messaging is easier**: `packages/agent/src/platforms/telegram-reporting.ts`, `packages/agent/src/services/reporting/coordinator/report-message.ts`, `packages/agent/src/services/reporting/authority.ts`, `packages/app/src/views/Public/AgentReporting/CeremonyView.tsx`
+- **While a steward reviews**: `packages/app/src/views/Home/WorkDashboard`
+- **When the garden pays an allowance**: `packages/app/src/views/Home/WalletSheet/CookieJarTab.tsx`
+- **When neighbors make promises**: `packages/app/src/views/Home/CommitmentsSheet`, `packages/app/src/views/Garden/Start.tsx`
 
 </details>
 
@@ -93,15 +93,15 @@ Stewards run a garden day to day. They are usually a chapter lead or a program m
 <details>
 <summary>Where this lives in the code</summary>
 
-- **Starting a garden**: `packages/admin/src/views/Garden/CreateGarden.tsx`
-- **Before work starts**: `packages/admin/src/views/Actions`
-- **Before a reporting period**: `packages/admin/src/views/Review/CreateAssessment.tsx`
-- **As work comes in**: `packages/admin/src/views/Review`, `packages/client/src/views/Home/WorkDashboard`
-- **When messaging is easier**: `packages/agent/src/services/reporting/review-jobs.ts`, `packages/agent/src/services/reporting/coordinator/review-steps.ts`, `packages/client/src/views/Public/AgentReporting/CeremonyView.tsx`
-- **As people join**: `packages/admin/src/views/Community/components/CommunityJoinRequests.tsx`, `packages/admin/src/components/Garden/ManageMembersDialog.tsx`, `packages/admin/src/components/Garden/GardenSettingsEditor.tsx`, `packages/client/src/components/Features/Garden/GardenJoinRequestsQueue.tsx`
-- **When money arrives**: `packages/admin/src/views/Garden/Vault.tsx`, `packages/admin/src/components/Vault/PositionCard.tsx`, `packages/admin/src/views/Community/components/CommunityPayoutsTab.tsx`, `packages/admin/src/views/Cookies`
-- **When neighbors make promises**: `packages/admin/src/views/Garden/Pool`
-- **At the end of a period**: `packages/admin/src/views/Review/CreateHypercert.tsx`
+- **Starting a garden**: `packages/hub/src/views/Garden/CreateGarden.tsx`
+- **Before work starts**: `packages/hub/src/views/Actions`
+- **Before a reporting period**: `packages/hub/src/views/Review/CreateAssessment.tsx`
+- **As work comes in**: `packages/hub/src/views/Review`, `packages/app/src/views/Home/WorkDashboard`
+- **When messaging is easier**: `packages/agent/src/services/reporting/review-jobs.ts`, `packages/agent/src/services/reporting/coordinator/review-steps.ts`, `packages/app/src/views/Public/AgentReporting/CeremonyView.tsx`
+- **As people join**: `packages/hub/src/views/Community/components/CommunityJoinRequests.tsx`, `packages/hub/src/components/Garden/ManageMembersDialog.tsx`, `packages/hub/src/components/Garden/GardenSettingsEditor.tsx`, `packages/app/src/components/Features/Garden/GardenJoinRequestsQueue.tsx`
+- **When money arrives**: `packages/hub/src/views/Garden/Vault.tsx`, `packages/hub/src/components/Vault/PositionCard.tsx`, `packages/hub/src/views/Community/components/CommunityPayoutsTab.tsx`, `packages/hub/src/views/Cookies`
+- **When neighbors make promises**: `packages/hub/src/views/Garden/Pool`
+- **At the end of a period**: `packages/hub/src/views/Review/CreateHypercert.tsx`
 
 </details>
 
@@ -122,8 +122,8 @@ Evaluators bring the method. They are people with domain expertise, such as an a
 <details>
 <summary>Where this lives in the code</summary>
 
-- **Before a reporting period**: `packages/admin/src/views/Review/CreateAssessment.tsx`
-- **As evidence builds**: `packages/admin/src/views/Review`, `packages/client/src/views/Public/GardenDetail.tsx`
+- **Before a reporting period**: `packages/hub/src/views/Review/CreateAssessment.tsx`
+- **As evidence builds**: `packages/hub/src/views/Review`, `packages/app/src/views/Public/GardenDetail.tsx`
 
 </details>
 
@@ -147,11 +147,11 @@ Funders are the people and organizations who support a garden: individuals and d
 <details>
 <summary>Where this lives in the code</summary>
 
-- **Deciding where to give**: `packages/client/src/views/Public/Gardens.tsx`, `packages/client/src/views/Public/Impact.tsx`
-- **Giving directly**: `packages/client/src/views/Public/Fund.tsx`
-- **Giving for the long term**: `packages/client/src/views/Public/Fund.tsx`, `packages/client/src/components/Sheets/EndowmentSheet`
-- **Any time afterwards**: `packages/client/src/components/Public/Vault/VaultManagePositionsPanel.tsx`, `packages/client/src/components/Sheets/EndowmentSheet`
-- **Through a grant or partnership**: `packages/client/src/components/Public/PublicGetInTouch.tsx`
+- **Deciding where to give**: `packages/app/src/views/Public/Gardens.tsx`, `packages/app/src/views/Public/Impact.tsx`
+- **Giving directly**: `packages/app/src/views/Public/Fund.tsx`
+- **Giving for the long term**: `packages/app/src/views/Public/Fund.tsx`, `packages/app/src/components/Sheets/EndowmentSheet`
+- **Any time afterwards**: `packages/app/src/components/Public/Vault/VaultManagePositionsPanel.tsx`, `packages/app/src/components/Sheets/EndowmentSheet`
+- **Through a grant or partnership**: `packages/app/src/components/Public/PublicGetInTouch.tsx`
 
 </details>
 
@@ -173,8 +173,8 @@ Community members live with the results. They are residents and neighbors who ma
 <details>
 <summary>Where this lives in the code</summary>
 
-- **Any time**: `packages/client/src/views/Public/GardenDetail.tsx`
-- **When a garden asks what to back**: `packages/client/src/components/Sheets/ConvictionSheet.tsx`
+- **Any time**: `packages/app/src/views/Public/GardenDetail.tsx`
+- **When a garden asks what to back**: `packages/app/src/components/Sheets/ConvictionSheet.tsx`
 
 </details>
 

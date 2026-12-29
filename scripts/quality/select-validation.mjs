@@ -97,11 +97,11 @@ function normalizePaths(paths = []) {
   return [...new Set(paths.filter(Boolean).map(normalizePath))].sort();
 }
 
-const packageSurfaces = ["contracts", "shared", "indexer", "client", "admin", "agent"];
+const packageSurfaces = ["contracts", "shared", "indexer", "app", "hub", "agent"];
 const allSurfaces = [...packageSurfaces, "docs"];
 const TURBO_TEST_INTENTS = new Set(["checkpoint", "readiness", "push", "ship", "merge"]);
 const TURBO_PACKAGES = new Map(
-  ["shared", "client", "admin", "agent", "indexer", "docs"].map((surface) => [
+  ["shared", "app", "hub", "agent", "indexer", "docs"].map((surface) => [
     `${surface}-test`,
     {
       binary: surface === "docs" ? "../node_modules/.bin/turbo" : "../../node_modules/.bin/turbo",
@@ -341,8 +341,8 @@ function addSurfaceChecks(select, surface, { includeBuilds, intent }) {
     contracts: ["contracts-build", "contracts-test"],
     shared: ["shared-typecheck", "shared-test"],
     indexer: ["indexer-test"],
-    client: ["client-test"],
-    admin: ["admin-test"],
+    app: ["app-test"],
+    hub: ["hub-test"],
     agent: ["agent-typecheck", "agent-test"],
     docs:
       intent === "qa"
@@ -352,8 +352,8 @@ function addSurfaceChecks(select, surface, { includeBuilds, intent }) {
   const builds = {
     shared: "shared-build",
     indexer: "indexer-build",
-    client: "client-build",
-    admin: "admin-build",
+    app: "app-build",
+    hub: "hub-build",
     agent: "agent-build",
   };
 
@@ -364,8 +364,8 @@ function addSurfaceChecks(select, surface, { includeBuilds, intent }) {
 function addValidationOnlyChecks(select, surface, paths, { includeTypecheck = true } = {}) {
   const testTypechecks = {
     shared: "shared-test-typecheck",
-    client: "client-test-typecheck",
-    admin: "admin-test-typecheck",
+    app: "app-test-typecheck",
+    hub: "hub-test-typecheck",
     agent: "agent-test-typecheck",
   };
   if (includeTypecheck && testTypechecks[surface]) {
@@ -394,7 +394,7 @@ function needsOwnerCompileProof(paths, surface) {
     if (owningSurface(path) !== surface) return false;
     if (classifyChangedPath(path) === "public-source") return true;
     if (path === `packages/${surface}/package.json`) return true;
-    if (["client", "admin"].includes(surface) && isUiBuildImpact([path], surface)) return true;
+    if (["app", "hub"].includes(surface) && isUiBuildImpact([path], surface)) return true;
     return (
       path.startsWith(`packages/${surface}/src/`) &&
       /(^|\/)(index|main|router|routes|config)(\.[^/]+)?$/i.test(path)
@@ -411,15 +411,15 @@ const FOCUSED_PUSH_SUITE_SECONDS = 30;
 // with nothing emitted), so it stands in there. Contracts has no standalone typecheck check.
 const SURFACE_TYPECHECKS = {
   shared: "shared-typecheck",
-  client: "client-typecheck",
-  admin: "admin-typecheck",
+  app: "app-typecheck",
+  hub: "hub-typecheck",
   agent: "agent-typecheck",
   indexer: "indexer-build",
 };
 const SURFACE_TEST_TYPECHECKS = {
   shared: "shared-test-typecheck",
-  client: "client-test-typecheck",
-  admin: "admin-test-typecheck",
+  app: "app-test-typecheck",
+  hub: "hub-test-typecheck",
   agent: "agent-test-typecheck",
 };
 
@@ -430,16 +430,16 @@ const SURFACE_TEST_TYPECHECKS = {
 // typecheck. A critical contracts change keeps all of these local: its full gate is unchanged.
 const CI_OWNED_ON_PUSH = {
   "shared-build": null,
-  "client-build": "Client",
-  "admin-build": "Admin",
+  "app-build": "App",
+  "hub-build": "Hub",
   "agent-build": "Agent",
   "storybook-build": "Design",
-  "browser-passkey": "Client",
-  "browser-work-exploration": "Client",
-  "browser-pwa-preview": "Client",
+  "browser-passkey": "App",
+  "browser-work-exploration": "App",
+  "browser-pwa-preview": "App",
   "shared-test": "Shared",
-  "client-test": "Client",
-  "admin-test": "Admin",
+  "app-test": "App",
+  "hub-test": "Hub",
   "agent-test": "Agent",
   "indexer-test": "Indexer",
   "docs-test": "Docs",
@@ -720,8 +720,8 @@ export function selectValidation(input = {}, options = {}) {
         const builds = {
           shared: "shared-build",
           indexer: "indexer-build",
-          client: "client-build",
-          admin: "admin-build",
+          app: "app-build",
+          hub: "hub-build",
           agent: "agent-build",
         };
         if (typechecks[surface]) select(typechecks[surface], `push-owner-compile:${surface}`);
@@ -789,7 +789,7 @@ export function selectValidation(input = {}, options = {}) {
       }
       if (
         intent === "qa" &&
-        ["client", "admin"].includes(surface) &&
+        ["app", "hub"].includes(surface) &&
         isUiBuildImpact(changedPaths, surface)
       ) {
         select(`${surface}-build`, `qa-build-impact:${surface}`);
@@ -813,8 +813,8 @@ export function selectValidation(input = {}, options = {}) {
     }
     for (const [surface, id] of [
       ["shared", "shared-test-typecheck"],
-      ["client", "client-test-typecheck"],
-      ["admin", "admin-test-typecheck"],
+      ["app", "app-test-typecheck"],
+      ["hub", "hub-test-typecheck"],
       ["agent", "agent-test-typecheck"],
     ]) {
       if (surfaces.has(surface)) select(id, `strict-intent:${surface}:test-types`);
@@ -822,9 +822,9 @@ export function selectValidation(input = {}, options = {}) {
   }
   if (
     !evidenceOnly &&
-    changedPaths.some((path) => path.startsWith("packages/client/src/"))
+    changedPaths.some((path) => path.startsWith("packages/app/src/"))
   ) {
-    select("staged-modules", "client:staged-boundary");
+    select("staged-modules", "app:staged-boundary");
   }
   for (const rule of policy.conditionalRules ?? []) {
     if (evidenceOnly && rule.runInEvidence !== true) continue;
@@ -1119,8 +1119,8 @@ function materializeCheck(check, environment, mandatory, testPaths, context) {
   }
   if (check.id === "lint" && (context.intent === "qa" || laneCheckpoint || fastPush)) {
     const lintablePrefixes = [
-      "packages/client/src/",
-      "packages/admin/src/",
+      "packages/app/src/",
+      "packages/hub/src/",
       "packages/shared/src/",
       "packages/indexer/src/",
       "packages/agent/src/",
@@ -1129,7 +1129,7 @@ function materializeCheck(check, environment, mandatory, testPaths, context) {
     // The root `lint` script runs a second Oxlint pass over these folders with every rule off
     // except unused bindings and import loops; changed files there take that same pass, not the
     // full rule set.
-    const unusedBindingPrefixes = ["scripts/", "docs/src/", "packages/client/scripts/"];
+    const unusedBindingPrefixes = ["scripts/", "docs/src/", "packages/app/scripts/"];
     const unusedBindingIgnored = new Set(["scripts/lib/browser-minimum-gate.js"]);
     const isLintableExtension = (path) =>
       [".js", ".jsx", ".mjs", ".cjs", ".ts", ".tsx", ".mts", ".cts"].some((extension) =>

@@ -9,7 +9,7 @@
  * It also supports local/manual uploads through the root sourcemaps scripts.
  *
  * Usage: node scripts/ops/upload-sourcemaps.js [options]
- *   --app <client|admin|both>  Which app to upload (default: both)
+ *   --app <app|hub|both>  Which app to upload (default: both)
  *   --deploy                   Deploy-build mode; infer provider env/SHA and skip build
  *   --skip-build               Skip build step (use existing dist)
  *   --dry-run                  Show what would be done without uploading
@@ -21,8 +21,8 @@
  *
  * Required for source-map uploads:
  *   POSTHOG_CLI_TOKEN          API token with error-tracking:write scope
- *   POSTHOG_CLIENT_ENV_ID      PostHog environment ID for client uploads
- *   POSTHOG_ADMIN_ENV_ID       PostHog environment ID for admin uploads
+ *   POSTHOG_CLIENT_ENV_ID      PostHog environment ID for app uploads
+ *   POSTHOG_ADMIN_ENV_ID       PostHog environment ID for hub uploads
  * @see https://posthog.com/docs/error-tracking/upload-source-maps/cli
  */
 
@@ -48,26 +48,26 @@ const colors = {
 
 // App-specific PostHog upload configuration
 const appConfigs = {
-  client: {
-    title: "Client",
-    buildDirectory: "packages/client",
-    dist: "packages/client/dist",
+  app: {
+    title: "App",
+    buildDirectory: "packages/app",
+    dist: "packages/app/dist",
     project: "green-goods-client",
     envIdEnv: "POSTHOG_CLIENT_ENV_ID",
-    packageJson: "packages/client/package.json",
+    packageJson: "packages/app/package.json",
   },
-  admin: {
-    title: "Admin",
-    buildDirectory: "packages/admin",
-    dist: "packages/admin/dist",
+  hub: {
+    title: "Hub",
+    buildDirectory: "packages/hub",
+    dist: "packages/hub/dist",
     project: "green-goods-admin",
     envIdEnv: "POSTHOG_ADMIN_ENV_ID",
-    packageJson: "packages/admin/package.json",
+    packageJson: "packages/hub/package.json",
   },
 };
 
 const config = {
-  apps: ["client", "admin"],
+  apps: ["app", "hub"],
   deploy: false,
   skipBuild: false,
   dryRun: false,
@@ -289,7 +289,7 @@ function showHelp() {
   console.log("Upload source maps to PostHog for error tracking.");
   console.log("");
   console.log("Options:");
-  console.log("  --app <app>        Which app to upload: client, admin, or both (default: both)");
+  console.log("  --app <app>        Which app to upload: app, hub, or both (default: both)");
   console.log("  --deploy           Deploy-build mode; infer provider env/SHA and skip build");
   console.log("  --skip-build       Skip build step, use existing dist folder");
   console.log("  --dry-run          Show what would be done without actually uploading");
@@ -301,11 +301,11 @@ function showHelp() {
   console.log("");
   console.log("Environment variables:");
   console.log("  POSTHOG_CLI_TOKEN       Required for source-map uploads");
-  console.log("  POSTHOG_CLIENT_ENV_ID   Required for client source-map uploads");
-  console.log("  POSTHOG_ADMIN_ENV_ID    Required for admin source-map uploads");
+  console.log("  POSTHOG_CLIENT_ENV_ID   Required for app source-map uploads");
+  console.log("  POSTHOG_ADMIN_ENV_ID    Required for hub source-map uploads");
   console.log("");
   console.log("Examples:");
-  console.log("  node scripts/ops/upload-sourcemaps.js --app client            # Upload client only");
+  console.log("  node scripts/ops/upload-sourcemaps.js --app app            # Upload app only");
   console.log("  node scripts/ops/upload-sourcemaps.js                         # Upload both apps");
   console.log("  node scripts/ops/upload-sourcemaps.js --skip-build            # Use existing build");
   console.log("  node scripts/ops/upload-sourcemaps.js --dry-run               # Test without uploading");
@@ -331,11 +331,11 @@ for (let i = 0; i < args.length; i++) {
       }
       const app = args[++i];
       if (app === "both") {
-        config.apps = ["client", "admin"];
-      } else if (app === "client" || app === "admin") {
+        config.apps = ["app", "hub"];
+      } else if (app === "app" || app === "hub") {
         config.apps = [app];
       } else {
-        printError(`Invalid app: ${app}. Must be client, admin, or both`);
+        printError(`Invalid app: ${app}. Must be app, hub, or both`);
         process.exit(1);
       }
       break;

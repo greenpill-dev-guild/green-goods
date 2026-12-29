@@ -21,8 +21,8 @@ const filterPath = join(repo, "scripts/design/filter-comment-hits.mjs");
 
 function fixture(source, run, extension = "tsx") {
   const root = mkdtempSync(join(tmpdir(), "design-token-usage-"));
-  const path = `packages/admin/src/Fixture.${extension}`;
-  mkdirSync(join(root, "packages/admin/src"), { recursive: true });
+  const path = `packages/hub/src/Fixture.${extension}`;
+  mkdirSync(join(root, "packages/hub/src"), { recursive: true });
   writeFileSync(join(root, path), source);
   try { return run(root, path); } finally { rmSync(root, { recursive: true, force: true }); }
 }
@@ -142,7 +142,7 @@ const sourceCollectors = [
 test("every source collector accepts a complete scan with no matches", () => {
   fixture("const ok = 1;\n", root => {
     mkdirSync(join(root, "packages/shared/src/components/Canvas"), { recursive: true });
-    mkdirSync(join(root, "packages/client/src"), { recursive: true });
+    mkdirSync(join(root, "packages/app/src"), { recursive: true });
     for (const name of sourceCollectors) {
       const result = collect(root, `collect_optional_hits ${name}`);
       assert.equal(result.status, 0, `${name}: ${result.stderr}`);
@@ -154,9 +154,9 @@ test("every source collector accepts a complete scan with no matches", () => {
 test("source read errors survive later no-match filters in every collector", () => {
   fixture("const ok = 1;\n", root => {
     mkdirSync(join(root, "packages/shared/src/components/Canvas"), { recursive: true });
-    mkdirSync(join(root, "packages/client/src"), { recursive: true });
-    const unreadable = join(root, "packages/admin/src/Unreadable.tsx");
-    const unreadableClient = join(root, "packages/client/src/Unreadable.tsx");
+    mkdirSync(join(root, "packages/app/src"), { recursive: true });
+    const unreadable = join(root, "packages/hub/src/Unreadable.tsx");
+    const unreadableClient = join(root, "packages/app/src/Unreadable.tsx");
     writeFileSync(unreadable, "const ok = 1;\n");
     writeFileSync(unreadableClient, "const ok = 1;\n");
     chmodSync(unreadable, 0);
@@ -178,7 +178,7 @@ test("source read errors survive later no-match filters in every collector", () 
 test("Node import failures cannot become no-match results in any collector", () => {
   fixture("const ok = 1;\n", root => {
     mkdirSync(join(root, "packages/shared/src/components/Canvas"), { recursive: true });
-    mkdirSync(join(root, "packages/client/src"), { recursive: true });
+    mkdirSync(join(root, "packages/app/src"), { recursive: true });
     const scanner = join(root, "broken-filter.mjs");
     writeFileSync(scanner, 'import "./missing-filter-dependency.mjs";\n');
     for (const name of sourceCollectors) {
@@ -202,10 +202,10 @@ test("status 1 from normalization or sorting remains a collection failure", () =
 
 test("installed-app bottom chrome must pad by the safe-area token, not the raw inset", () => {
   filesFixture({
-    "packages/client/src/Bar.tsx": 'const bar = <div className="pb-[calc(0.75rem+env(safe-area-inset-bottom))]" />;\n',
-    "packages/client/src/Token.tsx": 'const bar = <div className="pb-[calc(0.75rem+var(--safe-area-bottom))]" />;\n',
-    "packages/client/src/Note.tsx": "// Bars used to pad by env(safe-area-inset-bottom).\nconst ok = 1;\n",
-    "packages/client/src/bar.css": ".bar { padding-bottom: env(safe-area-inset-bottom, 0px); }\n",
+    "packages/app/src/Bar.tsx": 'const bar = <div className="pb-[calc(0.75rem+env(safe-area-inset-bottom))]" />;\n',
+    "packages/app/src/Token.tsx": 'const bar = <div className="pb-[calc(0.75rem+var(--safe-area-bottom))]" />;\n',
+    "packages/app/src/Note.tsx": "// Bars used to pad by env(safe-area-inset-bottom).\nconst ok = 1;\n",
+    "packages/app/src/bar.css": ".bar { padding-bottom: env(safe-area-inset-bottom, 0px); }\n",
     "packages/shared/src/components/Dialog/Sheet.tsx": 'const style = { paddingBottom: "env(safe-area-inset-bottom)" };\n',
   }, (root) => {
     const result = collect(root, "collect_optional_hits collect_raw_safe_area_bottom_hits");
@@ -213,8 +213,8 @@ test("installed-app bottom chrome must pad by the safe-area token, not the raw i
     // Each row is the file, then the matched line with its whitespace collapsed.
     const files = result.stdout.trim().split("\n").map((row) => row.split(" ")[0]);
     assert.deepEqual(files, [
-      "packages/client/src/Bar.tsx",
-      "packages/client/src/bar.css",
+      "packages/app/src/Bar.tsx",
+      "packages/app/src/bar.css",
       "packages/shared/src/components/Dialog/Sheet.tsx",
     ]);
   });
@@ -225,8 +225,8 @@ test("the token's definition, admin-only shared chrome and tests keep the raw in
   filesFixture({
     "packages/shared/src/styles/theme.css": ":root { --safe-area-bottom: env(safe-area-inset-bottom, 0px); }\n",
     "packages/shared/src/components/Canvas/NavigationBar.tsx": raw,
-    "packages/client/src/__tests__/Bar.test.tsx": raw,
-    "packages/admin/src/Shell.tsx": raw,
+    "packages/app/src/__tests__/Bar.test.tsx": raw,
+    "packages/hub/src/Shell.tsx": raw,
   }, (root) => {
     const result = collect(root, "collect_optional_hits collect_raw_safe_area_bottom_hits");
     assert.equal(result.status, 0, result.stderr);

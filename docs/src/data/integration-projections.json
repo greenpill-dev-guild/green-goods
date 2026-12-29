@@ -1,7 +1,7 @@
 {
   "$generated": "GENERATED FILE: do not edit. Run `node scripts/docs/generate.mjs` or `node scripts/docs/generate.mjs --scope integration`.",
   "generator": "scripts/docs/generate.mjs",
-  "digest": "sha256:2d84fe2734b12fbaf7668417c6c71ffe248ac2fcb6dc41418f2eb8c0b19079b9",
+  "digest": "sha256:7051ca7e6bcff68f2377d57808d52c3549e674f1f84f5433c2fcb7c0f1a7deab",
   "integrations": {
     "cookie-jar": {
       "display": "Cookie Jar",

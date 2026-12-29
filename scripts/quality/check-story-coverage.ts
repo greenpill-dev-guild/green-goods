@@ -8,16 +8,16 @@
  *      pieces. Type-only files and the `NON_VISUAL_SHARED_COMPONENTS` set
  *      are excluded.
  *
- *   2. `packages/admin/src/components/**` + `packages/admin/src/views/**`
- *      — admin `Admin*` primitives, the canvas shell, and all workflow
- *      components. Every admin `.tsx` under those trees defaults to
+ *   2. `packages/hub/src/components/**` + `packages/hub/src/views/**`
+ *      — hub `Admin*` primitives, the canvas shell, and all workflow
+ *      components. Every hub `.tsx` under those trees defaults to
  *      "needs a story"; add paths to `NON_VISUAL_ADMIN_COMPONENTS` /
  *      `NON_VISUAL_ADMIN_VIEWS` with an inline comment explaining *why*
  *      a file is excluded (helpers, hooks, route-level glue with no
  *      reviewable "state catalog" of its own, etc.).
  *
- *   3. Curated client dialect surfaces — PWA chrome/status and public browser
- *      chrome/route frames. Client still has legacy component stories outside
+ *   3. Curated app dialect surfaces — PWA chrome/status and public browser
+ *      chrome/route frames. App still has legacy component stories outside
  *      this contract; the files in `REQUIRED_CLIENT_STORIES` are the protected
  *      design-system surfaces that must not regress silently.
  *
@@ -46,11 +46,11 @@ const REPO_ROOT = join(import.meta.dir, "..", "..");
 
 const COMPONENTS_DIR = join(REPO_ROOT, "packages", "shared", "src", "components");
 
-const ADMIN_COMPONENTS_DIR = join(REPO_ROOT, "packages", "admin", "src", "components");
+const ADMIN_COMPONENTS_DIR = join(REPO_ROOT, "packages", "hub", "src", "components");
 
-const ADMIN_VIEWS_DIR = join(REPO_ROOT, "packages", "admin", "src", "views");
+const ADMIN_VIEWS_DIR = join(REPO_ROOT, "packages", "hub", "src", "views");
 
-const CLIENT_SRC_DIR = join(REPO_ROOT, "packages", "client", "src");
+const CLIENT_SRC_DIR = join(REPO_ROOT, "packages", "app", "src");
 
 const REQUIRED_CLIENT_STORIES = [
   {
@@ -76,9 +76,9 @@ const REQUIRED_CLIENT_STORIES = [
 ] as const;
 
 /**
- * Admin files that intentionally do NOT require a sibling story.
+ * Hub files that intentionally do NOT require a sibling story.
  * Every entry should explain *why* — this is the audit trail for the
- * admin coverage contract.
+ * hub coverage contract.
  */
 const NON_VISUAL_ADMIN_COMPONENTS = new Set<string>([
   // Internal helpers for the Assessment wizard step set (Section,
@@ -108,7 +108,7 @@ const NON_VISUAL_ADMIN_COMPONENTS = new Set<string>([
 ]);
 
 /**
- * Admin view files that intentionally do NOT require a sibling story.
+ * Hub view files that intentionally do NOT require a sibling story.
  * Views are route-level surfaces; we prefer smaller workflow stories for
  * the components they compose. Entries here are route shells, helper
  * modules, and non-visual descriptors — NOT exported visual components
@@ -137,7 +137,7 @@ const NON_VISUAL_ADMIN_VIEWS = new Set<string>([
   "NotFound.tsx",
   "Profile/index.tsx",
 
-  // Storybook-only helper that wraps real admin canvas routes with a
+  // Storybook-only helper that wraps real hub canvas routes with a
   // HydrateFallback so lazy route stories do not render blank under CI load.
   "storybookCanvasHarness.tsx",
 
@@ -180,43 +180,43 @@ const NON_VISUAL_SHARED_COMPONENTS = new Set<string>([]);
  */
 const AUDITED_HARNESS_ONLY_STORIES = new Map<string, string>([
   [
-    "admin/components/Garden/GardenDomainEditor.tsx",
+    "hub/components/Garden/GardenDomainEditor.tsx",
     "wallet-bound wagmi read/write hooks; visual dialog states are explicit fixtures",
   ],
   [
-    "admin/components/Hypercerts/HypercertWizard/index.tsx",
+    "hub/components/Hypercerts/HypercertWizard/index.tsx",
     "full wizard depends on useWizardData, draft persistence, attestations, and mint mutations",
   ],
 	  [
-	    "admin/components/Vault/GardenSupporters.tsx",
+	    "hub/components/Vault/GardenSupporters.tsx",
 	    "ranked supporter data terminates in wagmi contract reads that are not seedable in Storybook",
 	  ],
   [
-    "admin/components/Vault/PositionCard.tsx",
+    "hub/components/Vault/PositionCard.tsx",
     "real card reads several vault, balance, and transaction hooks; visual state matrix is fixture-driven",
   ],
   [
-    "admin/components/Vault/VaultContractDetails.tsx",
+    "hub/components/Vault/VaultContractDetails.tsx",
     "self-fetches garden vaults via useGardenVaults and resolves addresses through EnsAddressText; wagmi/ENS reads are not seedable in Storybook, so the harness renders the row layout from plain props",
   ],
   [
-    "admin/views/Review/components/CookieJarDepositModal.tsx",
+    "hub/views/Review/components/CookieJarDepositModal.tsx",
     "real modal reads wallet balances and garden cookie jars before mutating deposit flows",
   ],
   [
-    "admin/views/Review/components/CookieJarManageModal.tsx",
+    "hub/views/Review/components/CookieJarManageModal.tsx",
     "real modal wires cookie-jar reads plus pause, resume, edit, and emergency-withdraw mutations",
   ],
   [
-    "admin/views/Review/components/CookieJarPayoutPanel.tsx",
+    "hub/views/Review/components/CookieJarPayoutPanel.tsx",
     "real panel is gated by garden cookie-jar wagmi reads",
   ],
   [
-    "admin/views/Review/components/CookieJarWithdrawModal.tsx",
+    "hub/views/Review/components/CookieJarWithdrawModal.tsx",
     "real modal reads garden cookie jars and mutates withdraw flows through wagmi hooks",
   ],
   [
-    "admin/views/Community/components/GovernancePanel.tsx",
+    "hub/views/Community/components/GovernancePanel.tsx",
     "tier-5 conviction panel terminates in indexer + wagmi reads (proposals, weight allocations) that are not seedable in Storybook",
   ],
 ]);
@@ -435,7 +435,7 @@ async function collectAdminComponents(): Promise<Target[]> {
     out.push({
       cwd: ADMIN_COMPONENTS_DIR,
       relativePath: match,
-      label: `admin/components/${match}`,
+      label: `hub/components/${match}`,
     });
   }
   return out;
@@ -457,7 +457,7 @@ async function collectAdminViews(): Promise<Target[]> {
     out.push({
       cwd: ADMIN_VIEWS_DIR,
       relativePath: match,
-      label: `admin/views/${match}`,
+      label: `hub/views/${match}`,
     });
   }
   return out;
@@ -467,11 +467,11 @@ function verifyExclusionsExist() {
   const missing: string[] = [];
   for (const rel of NON_VISUAL_ADMIN_COMPONENTS) {
     const abs = join(ADMIN_COMPONENTS_DIR, "..", rel);
-    if (!existsSync(abs)) missing.push(`admin/${rel}`);
+    if (!existsSync(abs)) missing.push(`hub/${rel}`);
   }
   for (const rel of NON_VISUAL_ADMIN_VIEWS) {
     const abs = join(ADMIN_VIEWS_DIR, rel);
-    if (!existsSync(abs)) missing.push(`admin/views/${rel}`);
+    if (!existsSync(abs)) missing.push(`hub/views/${rel}`);
   }
   if (missing.length > 0) {
     console.error(
@@ -486,11 +486,11 @@ function verifyRequiredClientStories() {
   const missing: string[] = [];
   for (const story of REQUIRED_CLIENT_STORIES) {
     const abs = join(CLIENT_SRC_DIR, story.path);
-    if (!existsSync(abs)) missing.push(`client/${story.path} — ${story.reason}`);
+    if (!existsSync(abs)) missing.push(`app/${story.path} — ${story.reason}`);
   }
   if (missing.length > 0) {
     console.error(
-      "Required client design-system stories are missing. Add the story or update REQUIRED_CLIENT_STORIES with an audited reason:",
+      "Required app design-system stories are missing. Add the story or update REQUIRED_CLIENT_STORIES with an audited reason:",
     );
     for (const m of missing) console.error(`  - ${m}`);
     process.exit(1);
@@ -557,9 +557,9 @@ async function main() {
 
   console.log("\n--- Required Storybook Contract ---\n");
   console.log(`${count}/${total} required Storybook surfaces have stories (${percentage}%)\n`);
-  console.log("Client dialect stories:");
+  console.log("App dialect stories:");
   for (const story of REQUIRED_CLIENT_STORIES) {
-    console.log(`  + client/${story.path} — ${story.reason}`);
+    console.log(`  + app/${story.path} — ${story.reason}`);
   }
   console.log();
 

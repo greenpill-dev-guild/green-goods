@@ -44,9 +44,9 @@
       "agentic:verify": "bun run --cwd packages/shared build-storybook",
       "browser-proof:routes": "bun run browser routes",
       "lighthouse": "bun run browser lighthouse",
-      "lighthouse:client": "bun run browser lighthouse --app client",
-      "lighthouse:admin": "bun run browser lighthouse --app admin",
-      "lighthouse:collect": "bun run browser lighthouse --app client --action collect",
+      "lighthouse:client": "bun run browser lighthouse --app app",
+      "lighthouse:admin": "bun run browser lighthouse --app hub",
+      "lighthouse:collect": "bun run browser lighthouse --app app --action collect",
       "qa:workbook": "bun run qa workbook",
       "qa:pull": "bun run qa pull",
       "qa:status": "bun run qa status",
@@ -90,23 +90,23 @@
       "test:live": "bun run --cwd packages/shared test --scope live",
       "storybook:prepare-design-assets": "(cd packages/shared && node .storybook/prepare-design-assets.mjs)"
     },
-    "packages/admin/package.json": {
-      "typecheck:source": "bun run --cwd packages/admin typecheck --scope source",
-      "typecheck:tests": "bun run --cwd packages/admin typecheck --scope tests",
-      "typecheck:full": "bun run --cwd packages/admin typecheck --scope full",
-      "format:check": "bun run --cwd packages/admin format --check",
-      "test:coverage": "bun run --cwd packages/admin test --coverage",
-      "test:watch": "bun run --cwd packages/admin test --watch",
-      "test:ui": "bun run --cwd packages/admin test --ui",
-      "test:hub": "bun run --cwd packages/admin test --suite hub"
+    "packages/hub/package.json": {
+      "typecheck:source": "bun run --cwd packages/hub typecheck --scope source",
+      "typecheck:tests": "bun run --cwd packages/hub typecheck --scope tests",
+      "typecheck:full": "bun run --cwd packages/hub typecheck --scope full",
+      "format:check": "bun run --cwd packages/hub format --check",
+      "test:coverage": "bun run --cwd packages/hub test --coverage",
+      "test:watch": "bun run --cwd packages/hub test --watch",
+      "test:ui": "bun run --cwd packages/hub test --ui",
+      "test:hub": "bun run --cwd packages/hub test --suite hub"
     },
-    "packages/client/package.json": {
-      "typecheck:source": "bun run --cwd packages/client typecheck --scope source",
-      "typecheck:tests": "bun run --cwd packages/client typecheck --scope tests",
-      "typecheck:full": "bun run --cwd packages/client typecheck --scope full",
-      "format:check": "bun run --cwd packages/client format --check",
-      "coverage": "bun run --cwd packages/client test --coverage",
-      "test:watch": "bun run --cwd packages/client test --watch"
+    "packages/app/package.json": {
+      "typecheck:source": "bun run --cwd packages/app typecheck --scope source",
+      "typecheck:tests": "bun run --cwd packages/app typecheck --scope tests",
+      "typecheck:full": "bun run --cwd packages/app typecheck --scope full",
+      "format:check": "bun run --cwd packages/app format --check",
+      "coverage": "bun run --cwd packages/app test --coverage",
+      "test:watch": "bun run --cwd packages/app test --watch"
     },
     "packages/agent/package.json": {
       "typecheck:source": "bun run --cwd packages/agent typecheck --scope source",
@@ -203,14 +203,14 @@
       "test:shard": "bun run --cwd packages/contracts test:shard",
       "contracts": "bun run --cwd packages/contracts contracts"
     },
-    "packages/admin/package.json": {
-      "predev": "bun run --cwd packages/admin predev",
-      "dev": "bun run --cwd packages/admin dev",
-      "test": "bun run --cwd packages/admin test",
-      "format": "bun run --cwd packages/admin format",
-      "lint": "bun run --cwd packages/admin lint",
-      "build": "bun run --cwd packages/admin build",
-      "preview": "bun run --cwd packages/admin preview"
+    "packages/hub/package.json": {
+      "predev": "bun run --cwd packages/hub predev",
+      "dev": "bun run --cwd packages/hub dev",
+      "test": "bun run --cwd packages/hub test",
+      "format": "bun run --cwd packages/hub format",
+      "lint": "bun run --cwd packages/hub lint",
+      "build": "bun run --cwd packages/hub build",
+      "preview": "bun run --cwd packages/hub preview"
     },
     "packages/qa/package.json": {
       "build": "bun run --cwd packages/qa build"
@@ -239,15 +239,15 @@
       "test:stories:ci": "bun run --cwd packages/shared test:stories:ci",
       "chromatic": "bun run --cwd packages/shared chromatic"
     },
-    "packages/client/package.json": {
-      "predev": "bun run --cwd packages/client predev",
-      "dev": "bun run --cwd packages/client dev",
-      "test": "bun run --cwd packages/client test",
-      "format": "bun run --cwd packages/client format",
-      "lint": "bun run --cwd packages/client lint",
-      "build": "bun run --cwd packages/client build",
-      "check:pwa-precache": "bun run --cwd packages/client check:pwa-precache",
-      "preview": "bun run --cwd packages/client preview"
+    "packages/app/package.json": {
+      "predev": "bun run --cwd packages/app predev",
+      "dev": "bun run --cwd packages/app dev",
+      "test": "bun run --cwd packages/app test",
+      "format": "bun run --cwd packages/app format",
+      "lint": "bun run --cwd packages/app lint",
+      "build": "bun run --cwd packages/app build",
+      "check:pwa-precache": "bun run --cwd packages/app check:pwa-precache",
+      "preview": "bun run --cwd packages/app preview"
     },
     "packages/indexer/package.json": {
       "clean": "bun run --cwd packages/indexer clean",

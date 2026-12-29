@@ -4,7 +4,7 @@
  * Non-mutating web stack smoke check.
  *
  * Run after `bun run dev -- web` is starting or already running. The script first
- * runs the web doctor, then verifies that client/admin/docs/storybook respond locally.
+ * runs the web doctor, then verifies that app/hub/docs/storybook respond locally.
  */
 
 import { spawnSync } from "node:child_process";
@@ -24,13 +24,13 @@ reexecUnderSystemNodeIfNeeded({
 
 const services = [
   {
-    name: "client",
+    name: "app",
     port: 3001,
     urls: ["https://localhost:3001", "http://localhost:3001"],
     hmr: "vite",
   },
   {
-    name: "admin",
+    name: "hub",
     port: 3002,
     urls: ["https://localhost:3002", "http://localhost:3002"],
     hmr: "vite",

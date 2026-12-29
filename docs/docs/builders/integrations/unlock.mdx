@@ -16,7 +16,7 @@ source_of_truth:
   - packages/indexer/src/handlers/greenWill.ts
   - packages/shared/src/modules/data/greenwill.ts
   - packages/shared/src/hooks/greenwill
-  - packages/client/src/views/Profile/Badges.tsx
+  - packages/app/src/views/Profile/Badges.tsx
 keywords:
   - unlock protocol
   - greenwill
@@ -66,7 +66,7 @@ directly, for the cases a rule cannot express.
 | Indexer handlers | `packages/indexer/src/handlers/greenWill.ts` |
 | Data access | `packages/shared/src/modules/data/greenwill.ts` |
 | Hooks | `packages/shared/src/hooks/greenwill` |
-| Surface | `packages/client/src/views/Profile/Badges.tsx` |
+| Surface | `packages/app/src/views/Profile/Badges.tsx` |
 
 The locks are Unlock's own `PublicLock` contracts (version 15), created through the Unlock factory
 with lifetime, non-transferable keys. When a claim passes, the registry calls the lock's

@@ -14,8 +14,8 @@ function sourceContains(root: string, pattern: RegExp): boolean {
 }
 
 describe("pool member disclosure", () => {
-  it("keeps raw PoolMemberHistory out of client and admin source", () => {
-    for (const packageName of ["client", "admin"]) {
+  it("keeps raw PoolMemberHistory out of app and hub source", () => {
+    for (const packageName of ["app", "hub"]) {
       const root = resolve(process.cwd(), `../${packageName}/src`);
       expect(sourceContains(root, /\bPoolMemberHistory\b|\bpoolMemberHistories?\b/)).toBe(false);
     }

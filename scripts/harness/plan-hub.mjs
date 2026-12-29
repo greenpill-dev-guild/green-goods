@@ -110,11 +110,11 @@ const VALID_TAXONOMY_INITIATIVES = new Set([
   "yield-to-impact",
 ]);
 const VALID_TAXONOMY_TRACKS = new Set([
-  "admin",
+  "hub",
   "agent",
-  "client",
-  "client-browser",
-  "client-pwa",
+  "app",
+  "app-browser",
+  "app-pwa",
   "contracts",
   "docs",
   "indexer",
@@ -154,13 +154,14 @@ const LINEAR_PARENT_ACTIVITY_LABEL = "activity:architecture";
 const LINEAR_LANE_SKIP_STATUSES = new Set(["n/a", "skipped", "passed", "completed"]);
 const EXECUTION_SUB_LANE_NAME = /^[a-z][a-z0-9_]*$/;
 const EXECUTION_SUB_LANE_OWNERS = new Set(["codex", "claude", "human"]);
+// Linear's own label names. They keep `client` and `admin`: `package:app` is another product's label.
 const EXECUTION_SUB_LANE_PACKAGE_LABELS = {
   contracts: "package:contracts",
   settlement: "package:contracts",
   indexer: "package:indexer",
   state_api: "package:shared",
-  ui_client: "package:client",
-  ui_admin: "package:admin",
+  ui_app: "package:client",
+  ui_hub: "package:admin",
   editorial: "package:docs",
   docs: "package:docs",
   docs_guides: "package:docs",
@@ -173,8 +174,8 @@ const EXECUTION_SUB_LANE_PACKAGE_LABELS = {
 // here fall back to "<Lane Name> for <Feature>", which still reads as a phrase.
 const LANE_TITLE_PHRASES = {
   ui: "Build the interface for",
-  ui_admin: "Build the admin interface for",
-  ui_client: "Build the client interface for",
+  ui_hub: "Build the hub interface for",
+  ui_app: "Build the app interface for",
   state_api: "Build the data and API layer for",
   contracts: "Build the contracts for",
   indexer: "Build the indexer for",
@@ -188,19 +189,19 @@ const LANE_TITLE_PHRASES = {
   release_ops: "Run release ops for",
 };
 const TRACK_TO_PACKAGE_LABEL = {
-  admin: "package:admin",
+  hub: "package:admin",
   agent: "package:agent",
-  client: "package:client",
-  "client-browser": "package:client",
-  "client-pwa": "package:client",
+  app: "package:client",
+  "app-browser": "package:client",
+  "app-pwa": "package:client",
   contracts: "package:contracts",
   docs: "package:docs",
   indexer: "package:indexer",
   shared: "package:shared",
 };
 const LANE_PACKAGE_TRACK_PRIORITIES = {
-  ui: ["admin", "client-browser", "client-pwa", "client"],
-  state_api: ["shared", "indexer", "agent", "contracts", "docs", "admin", "client-browser", "client-pwa", "client"],
+  ui: ["hub", "app-browser", "app-pwa", "app"],
+  state_api: ["shared", "indexer", "agent", "contracts", "docs", "hub", "app-browser", "app-pwa", "app"],
   contracts: ["contracts"],
 };
 

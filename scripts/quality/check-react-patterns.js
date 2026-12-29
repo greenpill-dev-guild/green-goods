@@ -17,10 +17,10 @@
  *  - Rule 14  whole reads of `import.meta.env` (typescript Rule 14)
  *  - Rule 13  raw Tailwind palette colors (frontend-design Rule 13)
  *  - Rule 16  inline alert-style divs that should use shared <Alert /> (frontend Rule 16)
- *  - Rule 19  client buttons and controls outside the shared family (frontend Rule 19)
+ *  - Rule 19  app buttons and controls outside the shared family (frontend Rule 19)
  *  - Architecture: declared internal-package direction and package-level cycles
  *  - Architecture: shared export targets and consumer imports
- *  - Architecture: exported client/admin hooks stay in shared unless explicitly local
+ *  - Architecture: exported app/hub hooks stay in shared unless explicitly local
  *
  * Modes:
  *   --report           emit JSON for blocking and heuristic advisory rules
@@ -47,8 +47,8 @@ const PACKAGE_DEPENDENCY_POLICY = {
   contracts: [],
   shared: ["contracts"],
   indexer: [],
-  client: ["shared"],
-  admin: ["shared"],
+  app: ["shared"],
+  hub: ["shared"],
   agent: ["shared"],
   // Internal QA tooling, deliberately dependency-free: it reads the test
   // catalog from disk at build time rather than importing a package, so it can
@@ -63,7 +63,7 @@ const PACKAGE_DEPENDENCY_POLICY = {
 // This channel is an admin-shell implementation detail: its hooks coordinate
 // components inside one package and are not reusable domain/application hooks.
 const LOCAL_EXPORTED_HOOK_EXCEPTIONS = new Set([
-  "packages/admin/src/components/Layout/leftSheetChannel.tsx",
+  "packages/hub/src/components/Layout/leftSheetChannel.tsx",
 ]);
 
 // Regex heuristics stay available in --report mode for cleanup analysis without
@@ -72,7 +72,7 @@ const BLOCKING_RULES = new Set([
   "rule-6-zustand-whole-state",
   "rule-11-undeclared-shared-import",
   "rule-14-whole-env-read",
-  "rule-19-client-shared-controls",
+  "rule-19-app-shared-controls",
 ]);
 
 // Rules whose existing hits are debt: counts per rule and file may go down, never up. A new hit
@@ -94,31 +94,31 @@ const SCOPES = {
   "rule-1-raw-timer": [
     "packages/shared/src",
     "packages/shared/src/lib",
-    "packages/client/src",
-    "packages/admin/src",
+    "packages/app/src",
+    "packages/hub/src",
   ],
   "rule-2-raw-addeventlistener": [
     "packages/shared/src",
     "packages/shared/src/lib",
-    "packages/client/src",
-    "packages/admin/src",
+    "packages/app/src",
+    "packages/hub/src",
   ],
   "rule-5-address-as-string": [
     "packages/shared/src",
     "packages/shared/src/lib",
-    "packages/client/src",
-    "packages/admin/src",
+    "packages/app/src",
+    "packages/hub/src",
   ],
   "rule-6-zustand-whole-state": [
     "packages/shared/src",
-    "packages/client/src",
-    "packages/admin/src",
+    "packages/app/src",
+    "packages/hub/src",
   ],
   // Rule 11 only checks consumers of the barrel — internal `packages/shared/src/`
   // legitimately uses relative imports per the rule's own exception clause.
   "rule-11-undeclared-shared-import": [
-    "packages/admin/src",
-    "packages/client/src",
+    "packages/hub/src",
+    "packages/app/src",
     "packages/agent/src",
     "packages/indexer/src",
   ],
@@ -126,13 +126,13 @@ const SCOPES = {
   "rule-14-whole-env-read": [
     "packages/shared/src",
     "packages/shared/src/lib",
-    "packages/client/src",
-    "packages/admin/src",
+    "packages/app/src",
+    "packages/hub/src",
   ],
-  "rule-13-raw-tailwind-color": ["packages/admin/src", "packages/client/src"],
-  "rule-16-inline-alert-div": ["packages/admin/src", "packages/client/src"],
-  // Admin keeps its field family and raw-button sweep (frontend-design Rules 15 and 18).
-  "rule-19-client-shared-controls": ["packages/client/src"],
+  "rule-13-raw-tailwind-color": ["packages/hub/src", "packages/app/src"],
+  "rule-16-inline-alert-div": ["packages/hub/src", "packages/app/src"],
+  // Hub keeps its field family and raw-button sweep (frontend-design Rules 15 and 18).
+  "rule-19-app-shared-controls": ["packages/app/src"],
 };
 
 
@@ -140,7 +140,7 @@ const SCOPES = {
 // These ARE the utility hooks the rules ask consumers to use.
 const RULE_1_FILE_ALLOWLIST = new Set(["packages/shared/src/hooks/utils/useTimeout.ts"]);
 const RULE_2_FILE_ALLOWLIST = new Set(["packages/shared/src/hooks/utils/useEventListener.ts"]);
-const RULE_2_EXCLUDED_PREFIXES = ["packages/client/src/sw/"];
+const RULE_2_EXCLUDED_PREFIXES = ["packages/app/src/sw/"];
 
 const sharedPackage = JSON.parse(readFileSync(sharedPackagePath, "utf8"));
 const DECLARED_SHARED_IMPORTS = new Set(
@@ -472,7 +472,7 @@ function gatherArchitectureHits() {
   const hits = findPackageArchitectureViolations(records);
   hits.push(...findSharedExportTargetViolations(sharedPackage.exports));
 
-  for (const file of listFiles(["packages/client/src", "packages/admin/src"])) {
+  for (const file of listFiles(["packages/app/src", "packages/hub/src"])) {
     if (LOCAL_EXPORTED_HOOK_EXCEPTIONS.has(file)) continue;
     for (const hook of extractExportedHookNames(readFile(file))) {
       hits.push({
@@ -731,7 +731,7 @@ function scanRule16(files) {
   return hits;
 }
 
-// Rule 19: client buttons and controls come from the shared family (DL-025).
+// Rule 19: app buttons and controls come from the shared family (DL-025).
 // A raw element declares why it is raw; the shared family never carries a shape or
 // height class; a link never dresses up as a button; radii stay on the scale.
 const RULE_19_RAW_BUTTON_ROLES = new Set(["tab", "switch", "radio"]);
@@ -868,7 +868,7 @@ export function scanRule19Source(file, source) {
   const lineAt = (index) => code.slice(0, index).split("\n").length;
   const hit = (line, reason) =>
     hits.push({
-      rule: "rule-19-client-shared-controls",
+      rule: "rule-19-app-shared-controls",
       file,
       line,
       snippet: `${reason}: ${(sourceLines[line - 1] ?? "").trim().slice(0, 160)}`,
@@ -914,7 +914,7 @@ export function scanRule19Source(file, source) {
   });
 
   for (const match of code.matchAll(RULE_19_RETIRED_BUTTON_IMPORT)) {
-    hit(lineAt(match.index), "imports the retired client Button; use the shared Button");
+    hit(lineAt(match.index), "imports the retired app Button; use the shared Button");
   }
 
   return hits;
@@ -956,7 +956,7 @@ const RULE_SCANNERS = {
   "rule-14-whole-env-read": scanRule14,
   "rule-13-raw-tailwind-color": scanRule13,
   "rule-16-inline-alert-div": scanRule16,
-  "rule-19-client-shared-controls": scanRule19,
+  "rule-19-app-shared-controls": scanRule19,
 };
 
 const BASELINE_RELATIVE_PATH = relative(repoRoot, baselinePath);
@@ -1243,7 +1243,7 @@ export function main(argv = process.argv.slice(2)) {
     console.error(
       "\nRemediation: use a declared shared export, keep internal package dependencies within the explicit direction policy, move reusable exported hooks to shared, or document a narrow intentional exception in this checker.",
     );
-    if (allHits.some((hit) => hit.rule === "rule-19-client-shared-controls")) {
+    if (allHits.some((hit) => hit.rule === "rule-19-app-shared-controls")) {
       console.error(
         "Rule 19: use Button, IconButton, Chip, or a shared field primitive. A raw <button> that " +
           "is a card, row, scrim, photo, trigger, FAB, or tab declares it with data-pressable " +

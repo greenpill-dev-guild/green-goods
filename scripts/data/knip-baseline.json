@@ -3,7 +3,7 @@
   "note": "Shrink-only: knip's findings per kind and file. Entries may be removed, never added; record removals with `node scripts/quality/check-knip-baseline.mjs --baseline-shrink`.",
   "findings": {
     "duplicates": {
-      "packages/admin/src/__tests__/test-utils.tsx": ["render = renderWithProviders"],
+      "packages/hub/src/__tests__/test-utils.tsx": ["render = renderWithProviders"],
       "packages/contracts/script/deploy/badge-locks.ts": ["default = deployBadgeLocks"],
       "packages/contracts/script/deploy/badge-schemas.ts": ["default = deployBadgeSchemas"],
       "packages/shared/src/__tests__/test-utils/render-helpers.tsx": [
@@ -14,8 +14,8 @@
       ]
     },
     "exports": {
-      "packages/client/src/config/index.ts": ["clientIpfsInitialization"],
-      "packages/client/src/config/ipfs.ts": ["clientIpfsInitialization"],
+      "packages/app/src/config/index.ts": ["clientIpfsInitialization"],
+      "packages/app/src/config/ipfs.ts": ["clientIpfsInitialization"],
       "packages/contracts/script/deploy/badge-locks.ts": ["default", "deployBadgeLocks"],
       "packages/contracts/script/deploy/badge-schemas.ts": ["default", "deployBadgeSchemas"],
       "packages/contracts/script/deploy/commitment-schemas.ts": ["deriveFrozenSchemaPlanInputs"],
@@ -27,8 +27,8 @@
       ]
     },
     "types": {
-      "packages/client/src/sw/shell.ts": ["ShellManifest"],
-      "packages/client/vite/pwa-shell.ts": ["PwaShellAssetsManifest"],
+      "packages/app/src/sw/shell.ts": ["ShellManifest"],
+      "packages/app/vite/pwa-shell.ts": ["PwaShellAssetsManifest"],
       "packages/shared/src/config/query-persistence-legacy.ts": ["LegacySnapshotRecord"],
       "packages/shared/src/hooks/vault/useOctantVaultProjectSupportMetric.ts": [
         "OctantVaultProjectSupportMetricUnavailableReason"

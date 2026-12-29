@@ -1,12 +1,12 @@
 #!/usr/bin/env bun
-// The control CLI behind the verify-green-goods skill: launch the client or admin dev server in
+// The control CLI behind the verify-green-goods skill: launch the app or hub dev server in
 // Vite's test mode on ports of its own, check it, drive it in Chromium with the strict Playwright
 // mock backend and the dev mock-auth seam, and tear down only what it started. Evidence goes to
 // .cache/verify/<run>/ and survives cleanup.
 //
-//   bun scripts/dev/verify-control.ts launch client|admin [--run <id>]
+//   bun scripts/dev/verify-control.ts launch app|hub [--run <id>]
 //   bun scripts/dev/verify-control.ts doctor [--run <id>]
-//   bun scripts/dev/verify-control.ts drive client|admin --feature <id> [--run <id>] [--role user|steward|deployer|disconnected]
+//   bun scripts/dev/verify-control.ts drive app|hub --feature <id> [--run <id>] [--role user|steward|deployer|disconnected]
 //       [--width 375|1280] --step <step> [--step <step> ...]
 //   bun scripts/dev/verify-control.ts cleanup [--run <id>]
 //
@@ -28,8 +28,8 @@ const verifyRoot = path.join(repoRoot, ".cache/verify");
 // Ports apart from the dev defaults (3001, 3002) and Playwright's, so a run never drives or kills
 // a server someone else started.
 const APPS = {
-  client: { cwd: "packages/client", port: 3101 },
-  admin: { cwd: "packages/admin", port: 3102 },
+  app: { cwd: "packages/app", port: 3101 },
+  hub: { cwd: "packages/hub", port: 3102 },
 } as const;
 type App = keyof typeof APPS;
 const ROLES = ["user", "steward", "deployer", "disconnected"] as const;
@@ -210,7 +210,7 @@ function telemetryBlanks(): Record<string, string> {
 
 async function launch(argv: string[]) {
   const app = argv[1] as App;
-  if (!(app in APPS)) fail("launch needs client or admin");
+  if (!(app in APPS)) fail("launch needs app or hub");
   const { run, dir } = runDir(argv);
   const existing = readState(dir, app);
   if (existing && owned(existing)) fail(`${app} is already running for run ${run}${existing.url ? ` at ${existing.url}` : ""}; run cleanup first`);
@@ -248,7 +248,7 @@ async function launch(argv: string[]) {
         VITE_PASSKEY_SERVER_ENABLED: "false",
         VITE_ENABLE_SW_DEV: "false",
         REPORTING_AGENT_URL: "",
-        // A closed port: the client's /api/messaging proxy must not reach a local reporting driver.
+        // A closed port: the app's /api/messaging proxy must not reach a local reporting driver.
         REPORTING_DRIVER_URL: "http://127.0.0.1:9",
       },
     },
@@ -331,7 +331,7 @@ async function doctor(argv: string[]) {
 
 async function drive(argv: string[]) {
   const app = argv[1] as App;
-  if (!(app in APPS)) fail("drive needs client or admin");
+  if (!(app in APPS)) fail("drive needs app or hub");
   const { dir } = runDir(argv);
   const state = readState(dir, app);
   if (!state) fail(`${app} is not running for this run; launch it first`);
@@ -340,7 +340,7 @@ async function drive(argv: string[]) {
   const url = state.url;
   const feature = option(argv, "--feature");
   if (!feature || !NAME.test(feature)) fail("drive needs --feature <id> naming the feature map entry");
-  const role = (option(argv, "--role") ?? (app === "admin" ? "steward" : "user")) as Role;
+  const role = (option(argv, "--role") ?? (app === "hub" ? "steward" : "user")) as Role;
   if (!ROLES.includes(role)) fail(`--role must be one of ${ROLES.join(", ")}`);
   const width = Number(option(argv, "--width") ?? 1280);
   if (!Number.isInteger(width) || width < 320 || width > 2560) fail("--width must be a whole number of pixels from 320 to 2560");
@@ -372,7 +372,7 @@ async function drive(argv: string[]) {
   process.on("unhandledRejection", onUnhandled);
 
   // The helpers read their base URLs when loaded, so point them at this run's server first.
-  process.env[app === "client" ? "TEST_CLIENT_URL" : "TEST_ADMIN_URL"] = url;
+  process.env[app === "app" ? "TEST_CLIENT_URL" : "TEST_ADMIN_URL"] = url;
   const { chromium } = await import("@playwright/test");
   const { setupAuthenticatedClient, seedAcceptedUploadTerms, AdminTestHelper } = await import("../../tests/helpers/test-utils");
   const { mockSepoliaRpc } = await import("../../tests/helpers/mock-backend");
@@ -388,12 +388,12 @@ async function drive(argv: string[]) {
     // them). Page routes from the fixtures take precedence; anything they leave falls through here.
     await context.route(/^https?:\/\/(localhost|127\.0\.0\.1):300[56]\//, (route) => route.abort("blockedbyclient"));
     await context.route(/\/api\/(graphql|messaging)(\/|\?|$)/, (route) => route.abort("blockedbyclient"));
-    // The client fixtures answer EAS; the Hub has none, so it never reaches the live service.
+    // The app fixtures answer EAS; the Hub has none, so it never reaches the live service.
     await context.route("https://sepolia.easscan.org/**", (route) => route.abort("blockedbyclient"));
     const page = await context.newPage();
     page.on("console", (message) => message.type() === "error" && consoleErrors.push(message.text()));
     let helper: { waitForPageLoad(): Promise<void>; backend?: { assertSatisfied(): void } };
-    if (app === "client") {
+    if (app === "app") {
       helper = await setupAuthenticatedClient(page, role);
     } else {
       // The Hub smoke spec's own route mocks are local to it; the shared RPC mock covers chain

@@ -44,7 +44,7 @@ The five uses, mapped to Grove's chrome:
 
 One atmospheric allowance, as in the Hub: the faint top-of-canvas wash from `--tone-surface-tint-color` fading by 320px. Everything else is ink and stone. The 1 to 3 percent accent rule holds on the canvas as it does on a page: green is the flower, the graph is the garden.
 
-Implementation note for G1: the tone roles live today in the Hub's own token file (`packages/admin/src/styles/admin-m3-tokens.css`), which the extension must not import. Lift the garden tone roles into Shared's `theme.css` under the same `[data-tone="garden"]` selector so the Hub and Grove read one source; until that lands, Grove declares the same role names from the Shared green ramp and the decision log records the interim.
+Implementation note for G1: the tone roles live today in the Hub's own token file (`packages/hub/src/styles/admin-m3-tokens.css`), which the extension must not import. Lift the garden tone roles into Shared's `theme.css` under the same `[data-tone="garden"]` selector so the Hub and Grove read one source; until that lands, Grove declares the same role names from the Shared green ramp and the decision log records the interim.
 
 ## Reading the canvas
 

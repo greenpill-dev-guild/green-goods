@@ -86,6 +86,6 @@ const apiBaseUrl = import.meta.env.VITE_API_BASE_URL;
 export function isEnabled(env: FeatureEnv = { PROD: import.meta.env.PROD }) { ... }
 ```
 
-`bun run check --only react-patterns` enforces this rule (`rule-14-whole-env-read`) in shared, client, and admin source. Keys read through the shared `ENV` object are listed in `packages/shared/src/lib/env.ts`.
+`bun run check --only react-patterns` enforces this rule (`rule-14-whole-env-read`) in shared, app, and hub source. Keys read through the shared `ENV` object are listed in `packages/shared/src/lib/env.ts`.
 
 > Error-utility surface: [.claude/context/shared.md](../context/shared.md) § Error Utilities; test conventions: [.claude/context/testing.md](../context/testing.md).

@@ -71,7 +71,7 @@ flowchart LR
 ```
 
 Follow the arrows once and you have the system. A gardener documents work in the
-[Green Goods App](./packages/client), offline if needed. The shared [job queue](./packages/shared)
+[Green Goods App](./packages/app), offline if needed. The shared [job queue](./packages/shared)
 keeps it on the device until the gardener is back online and taps Upload all. The submission then
 lands in the [contracts](./packages/contracts) as an [EAS](./integrations/eas) attestation,
 checked by a resolver at the moment it's written.
@@ -85,7 +85,7 @@ From there, apps read the data three ways:
 - **Current values**, like someone's roles in a garden or a vault's yield status, come from the
   contracts directly.
 
-The App uses all three to show gardeners their status, the [Green Goods Hub](./packages/admin)
+The App uses all three to show gardeners their status, the [Green Goods Hub](./packages/hub)
 is where a steward reviews and approves, and the [agent](./packages/agent) serves bots and the
 public API. An approval travels the same road as the work it approves.
 

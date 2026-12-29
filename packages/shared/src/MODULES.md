@@ -13,7 +13,7 @@ i18n catalogs, and Storybook-backed UI primitives.
 
 1. Consume Shared through declared `package.json#exports`; never import `shared/src/**` from
    another package.
-2. Client and admin use declared leaf entrypoints. The source-structure checker rejects the root
+2. App and hub use declared leaf entrypoints. The source-structure checker rejects the root
    barrel and broad family barrels in their source, tests, and stories. Shared production code
    also avoids its own high-fanout barrels.
 3. Choose the narrowest declared entrypoint that supplies the needed capability. A broad export
@@ -205,7 +205,7 @@ export.
 
 | Group | Purpose |
 | --- | --- |
-| `components/` | Shared UI primitives consumed by client and admin |
+| `components/` | Shared UI primitives consumed by app and hub |
 | `commitment-pooling/` | Public entry files; implementation stays in `modules/commitment-pooling/` and `hooks/commitment-pooling/` |
 | `profile-avatar/` | Public entry files; implementation stays in `modules/profile-avatar/`, `hooks/profile/`, and `public-contracts/` |
 | `i18n/` | Translation catalogs (`en`, `es`, `pt`) |

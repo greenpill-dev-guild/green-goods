@@ -465,10 +465,10 @@ The same model assets can serve different sessions. Keep private requests, brows
 | The App and the Hub working locally, tested at the alpha addresses and live at the main ones (D82) | Every current screen working locally; work reports and promises through those screens or free-form; personal review, pairing, share and receive |
 | `packages/extension/entrypoints/` | Event coordinator, the extension-owned runtime page that holds the link to phones and the models, model isolation and the local bridge (C9). Scoped web capture in a later release (D68) |
 | `packages/extension/src/knowledge/` | The carried copy and, in a later release, ingestion of what the agent brings in and entity resolution. Under D66 the garden's revision store, query execution and review transitions sit with the Hub page, in the shared core |
-| Hub in `packages/admin` | The garden's records and decisions, and the research list, graph, source inspector, gathering and review views over them |
+| Hub in `packages/hub` | The garden's records and decisions, and the research list, graph, source inspector, gathering and review views over them |
 | `packages/extension/src/runtime/` | Browser capture and local inference lifecycle |
 | `packages/extension/src/execution/` | Pi composition, browser storage, versioned investigation phases, scoped admission and command adapter |
-| Next lane: `packages/shared/src/modules/garden-knowledge/`, `packages/shared/src/hooks/knowledge/`, `packages/admin/src/views/Garden/components/` | Hub transport schemas, snapshot mapping, Hub hooks, the connect action and the same-device digest |
+| Next lane: `packages/shared/src/modules/garden-knowledge/`, `packages/shared/src/hooks/knowledge/`, `packages/hub/src/views/Garden/components/` | Hub transport schemas, snapshot mapping, Hub hooks, the connect action and the same-device digest |
 | Next lane: `packages/extension/src/koi/` | Browser protocol adapter, independent node identity, peer policy and resumable exchange |
 
 Names are proposed paths, not claims that files exist. Shared never imports Extension. Domain transitions remain independent of React, Sigma and Chrome APIs. New Shared imports use declared package exports; existing internal readers are called inside Shared. Add a narrow ontology leaf export if bundling the existing root API pulls unrelated modules. Do not deep-import Shared `src` from Extension. All React hooks remain in Shared under repository policy.

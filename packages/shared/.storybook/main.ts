@@ -63,8 +63,8 @@ const config: StorybookConfig = {
     // primitives side by side, which no single package may import.
     "./design-system/**/*.stories.@(ts|tsx)",
     "../src/**/*.stories.@(ts|tsx)",
-    "../../../packages/admin/src/**/*.stories.@(ts|tsx)",
-    "../../../packages/client/src/**/*.stories.@(ts|tsx)",
+    "../../../packages/hub/src/**/*.stories.@(ts|tsx)",
+    "../../../packages/app/src/**/*.stories.@(ts|tsx)",
   ],
   addons,
   // Ordinary previews need mocks before eager provider imports. Vitest owns its
@@ -98,8 +98,8 @@ const config: StorybookConfig = {
     reactDocgen: "react-docgen",
   },
   viteFinal: async (config) => {
-    const adminSrc = resolve(__dirname, "../../admin/src");
-    const clientSrc = resolve(__dirname, "../../client/src");
+    const adminSrc = resolve(__dirname, "../../hub/src");
+    const clientSrc = resolve(__dirname, "../../app/src");
     const sharedSrc = resolve(__dirname, "../src");
     const contractsDir = resolve(__dirname, "../../contracts");
 
