@@ -51,7 +51,7 @@ flowchart TB
   end
   PRev -->|"The author shares<br/>the whole entry<br/>with the garden"| File["Signed, encrypted file"]
   File --> Recv
-  File -.->|"Later lane: ciphertext only"| Box[("Hosted mailbox<br/>Solid preferred")]
+  File -.->|"Later lane: ciphertext only"| Box[("Hosted mailbox<br/>a private Space")]
   Box -.-> Recv
   CRev -->|"A steward approves a new projection<br/>for the garden"| PSum
   CRev -.->|"Later lane: a steward approves<br/>before any upload"| Rel
@@ -179,7 +179,7 @@ sequenceDiagram
   participant R as Reviewer's device
   A->>A: Choose revision, fields, recipients, purpose and destination
   A->>M: Are the recipients current members and is the list fresh
-  M-->>A: Yes, or sharing pauses when the list is older than the garden's limit, thirty days by default
+  M-->>A: Yes, or sharing pauses when the list is older than thirty days
   A->>A: Record the author's share approval
   A->>A: Sign the manifest, encrypt under a fresh key, wrap the key to each recipient device
   A->>F: Export the file
@@ -285,7 +285,7 @@ sequenceDiagram
   S->>S: Sign member list version n+1 without the device
   Note over A: Still holds version n
   A-->>X: A file shared now is still wrapped to the removed device
-  Note over A,X: The garden's limit, thirty days by default, bounds this window
+  Note over A,X: The limit of thirty days bounds this window
   S-->>A: Any file that carries version n+1
   A->>A: Adopt version n+1
   A->>A: A file prepared earlier is rebuilt without the device
