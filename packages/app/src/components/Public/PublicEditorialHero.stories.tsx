@@ -53,7 +53,7 @@ const NextSection = ({
   <section
     className={
       afterBanner
-        ? "bg-bg-weak-50 px-6 pt-32 pb-16 sm:px-10 sm:pt-36 md:pb-20"
+        ? "bg-bg-weak-50 px-6 pt-32 pb-16 sm:px-10 sm:pt-36 md:pt-40 md:pb-20"
         : "bg-bg-weak-50 px-6 py-16 sm:px-10 md:py-20"
     }
   >
@@ -176,6 +176,7 @@ export const Gardens: Story = {
   render: () => (
     <>
       <PublicEditorialHero
+        variant="banner"
         imageSrc={HERO_IMG}
         imageFallbackSrc={HERO_FALLBACK}
         imageAlt=""
@@ -195,7 +196,7 @@ export const Gardens: Story = {
           </>
         }
       />
-      <NextSection>Browse the living archive.</NextSection>
+      <NextSection afterBanner>Browse the living archive.</NextSection>
     </>
   ),
 };
@@ -204,6 +205,7 @@ export const Impact: Story = {
   render: () => (
     <>
       <PublicEditorialHero
+        variant="banner"
         imageSrc={HERO_IMG}
         imageFallbackSrc={HERO_FALLBACK}
         imageAlt=""
@@ -216,7 +218,7 @@ export const Impact: Story = {
         lede="Green Goods turns documented regenerative work into public evidence through Assessments and, when ready, Impact Certificates."
         photoCredit="Vol. 01 — A living public record"
       />
-      <NextSection>The evidence pipeline.</NextSection>
+      <NextSection afterBanner>The evidence pipeline.</NextSection>
     </>
   ),
 };
@@ -225,6 +227,7 @@ export const Fund: Story = {
   render: () => (
     <>
       <PublicEditorialHero
+        variant="banner"
         imageSrc={HERO_IMG}
         imageFallbackSrc={HERO_FALLBACK}
         imageAlt=""
@@ -239,7 +242,7 @@ export const Fund: Story = {
         lede="Direct support reaches a Garden's Cookie Jar. Quiet endowment places support into a Vault designed so yield helps the Garden over time."
         disclaimer="Funding supports the garden directly. It is not tax-deductible, charitable, or nonprofit-backed unless separately configured."
       />
-      <NextSection>Donate or Endow — both are first-class.</NextSection>
+      <NextSection afterBanner>Donate or Endow: both are first-class.</NextSection>
     </>
   ),
 };
@@ -248,6 +251,7 @@ export const Actions: Story = {
   render: () => (
     <>
       <PublicEditorialHero
+        variant="banner"
         imageSrc={HERO_IMG}
         imageFallbackSrc={HERO_FALLBACK}
         imageAlt=""
@@ -259,7 +263,7 @@ export const Actions: Story = {
         )}
         lede="Actions are the templates Gardens use to document work across solar, agroforestry, education, and waste."
       />
-      <NextSection>The four domains.</NextSection>
+      <NextSection afterBanner>The four domains.</NextSection>
     </>
   ),
 };
