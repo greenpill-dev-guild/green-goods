@@ -21,9 +21,9 @@
   },
   "taxonomy": {
     "initiative": "environmental-data",
-    "tracks": ["admin", "shared"],
+    "tracks": ["hub", "shared"],
     "work_types": ["research"],
-    "surfaces": ["packages/admin", "packages/shared"],
+    "surfaces": ["packages/hub", "packages/shared"],
     "depends_on_features": []
   },
   "notes": [

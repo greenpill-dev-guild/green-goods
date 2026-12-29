@@ -1,0 +1,62 @@
+import type { AccountSheetTab } from "@green-goods/shared/hooks/hub-ui/layout/accountSheet.events";
+import { cn } from "@green-goods/shared/utils/styles/cn";
+import { AdminTabRail } from "@/components/AdminTabRail";
+import { useIntl } from "react-intl";
+import { AccountProfilePanelContainer } from "./AccountProfilePanel";
+import { AccountSettingsPanel } from "./AccountSettingsPanel";
+
+const ACCOUNT_TABS: AccountSheetTab[] = ["profile", "settings"];
+
+interface AccountTabListProps {
+  activeTab: AccountSheetTab;
+  onTabChange: (tab: AccountSheetTab) => void;
+  className?: string;
+}
+
+interface AccountTabPanelsProps {
+  activeTab: AccountSheetTab;
+  className?: string;
+}
+
+export function AccountTabList({ activeTab, onTabChange, className }: AccountTabListProps) {
+  const { formatMessage } = useIntl();
+
+  return (
+    <AdminTabRail
+      ariaLabel={formatMessage({
+        id: "hub.topBar.userProfile",
+        defaultMessage: "User profile",
+      })}
+      activeId={activeTab}
+      onChange={(nextTab) => onTabChange(nextTab as AccountSheetTab)}
+      idBase="account"
+      tabs={ACCOUNT_TABS.map((tab) => ({
+        id: tab,
+        // The identity tab takes the name of the Profile nav item that opens
+        // it and of the desktop Profile sheet that holds the same content (D8).
+        label:
+          tab === "settings"
+            ? formatMessage({ id: "hub.settings.title", defaultMessage: "Settings" })
+            : formatMessage({ id: "hub.nav.profile", defaultMessage: "Profile" }),
+      }))}
+      className={cn("w-full", className)}
+    />
+  );
+}
+
+export function AccountTabPanels({ activeTab, className }: AccountTabPanelsProps) {
+  return (
+    <div
+      id="account-panel"
+      role="tabpanel"
+      aria-labelledby={`account-tab-${activeTab}`}
+      className={cn("flex flex-col gap-4", className)}
+    >
+      {activeTab === "settings" ? (
+        <AccountSettingsPanel layout="page" />
+      ) : (
+        <AccountProfilePanelContainer layout="page" />
+      )}
+    </div>
+  );
+}

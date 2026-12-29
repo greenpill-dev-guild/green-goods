@@ -4,8 +4,8 @@ import type {
   CommitmentDialogController,
   ReviewConfirmQueueController,
   PoolConsoleController,
-} from "../../hooks/admin-ui/pool";
-import type { ProofComposerController } from "../../hooks/client-ui/commitment";
+} from "../../hooks/hub-ui/pool";
+import type { ProofComposerController } from "../../hooks/app-ui/commitment";
 import {
   commitmentDialogControllerFixture,
   gardenCommitmentControllerFixture,

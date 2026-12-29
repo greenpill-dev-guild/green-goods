@@ -28,7 +28,7 @@ test.describe("Performance Tests", () => {
     test("client app loads within acceptable time", async ({ page }) => {
       const startTime = Date.now();
 
-      await page.goto(TEST_URLS.client);
+      await page.goto(TEST_URLS.app);
       await page.waitForLoadState("domcontentloaded");
 
       const loadTime = Date.now() - startTime;
@@ -50,7 +50,7 @@ test.describe("Performance Tests", () => {
     test("admin app loads within acceptable time", async ({ page }) => {
       const startTime = Date.now();
 
-      await page.goto(TEST_URLS.admin);
+      await page.goto(TEST_URLS.hub);
       await page.waitForLoadState("domcontentloaded");
 
       const loadTime = Date.now() - startTime;
@@ -67,7 +67,7 @@ test.describe("Performance Tests", () => {
         failedRequests.push(`${request.failure()?.errorText}: ${request.url()}`);
       });
 
-      await page.goto(TEST_URLS.client);
+      await page.goto(TEST_URLS.app);
       await page.waitForLoadState("domcontentloaded");
       await page.waitForTimeout(2000);
 
@@ -86,7 +86,7 @@ test.describe("Performance Tests", () => {
     });
 
     test("bundles are appropriately sized", async ({ request }) => {
-      const response = await request.get(TEST_URLS.client);
+      const response = await request.get(TEST_URLS.app);
       const html = await response.text();
 
       const scriptMatches = html.matchAll(/<script[^>]+src=["']([^"']+)["']/g);
@@ -95,7 +95,7 @@ test.describe("Performance Tests", () => {
       const bundles: { url: string; size: number }[] = [];
 
       for (const match of scriptMatches) {
-        const url = new URL(match[1], TEST_URLS.client).toString();
+        const url = new URL(match[1], TEST_URLS.app).toString();
         try {
           const response = await request.get(url);
           const size = (await response.body()).length;
@@ -106,7 +106,7 @@ test.describe("Performance Tests", () => {
       }
 
       for (const match of styleMatches) {
-        const url = new URL(match[1], TEST_URLS.client).toString();
+        const url = new URL(match[1], TEST_URLS.app).toString();
         try {
           const response = await request.get(url);
           const size = (await response.body()).length;
@@ -127,7 +127,7 @@ test.describe("Performance Tests", () => {
 
   test.describe("Memory Usage", () => {
     test("no memory leaks during navigation", async ({ page }) => {
-      await page.goto(TEST_URLS.client);
+      await page.goto(TEST_URLS.app);
       await page.waitForLoadState("domcontentloaded");
 
       const initialMemory = await page.evaluate(() => {
@@ -135,9 +135,9 @@ test.describe("Performance Tests", () => {
       });
 
       for (let i = 0; i < 5; i++) {
-        await page.goto(`${TEST_URLS.client}/home/login?presentation=pwa`);
+        await page.goto(`${TEST_URLS.app}/home/login?presentation=pwa`);
         await page.waitForLoadState("domcontentloaded");
-        await page.goto(TEST_URLS.client);
+        await page.goto(TEST_URLS.app);
         await page.waitForLoadState("domcontentloaded");
       }
 

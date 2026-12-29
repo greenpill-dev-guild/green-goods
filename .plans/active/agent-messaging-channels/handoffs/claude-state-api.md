@@ -67,7 +67,7 @@ the image's working directory instead of the Agent's volume, so a deploy would h
 ## Validation
 
 Selector: `node scripts/dev/ci-local.js --plan --intent push --base 8457b8aa2f82b4de41bd8de1551d7d9f5a36da8e`
-selects the critical push plan (critical overrides on shared-test, client-test, admin-test and
+selects the critical push plan (critical overrides on shared-test, app-test, hub-test and
 agent-test). The contracts checks need the contract submodules, initialized in this worktree with
 `git submodule update --init --recursive`. Focused runs during the work:
 

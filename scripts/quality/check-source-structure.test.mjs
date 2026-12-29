@@ -40,7 +40,7 @@ function ids(violations) {
 }
 
 test("rejects misplaced package-root source", () => {
-  const path = "packages/client/src/orphan.ts";
+  const path = "packages/app/src/orphan.ts";
   const root = fixture({ [path]: "export const orphan = true;\n" });
   try {
     assert(ids(audit(root, [path])).some((id) => id.startsWith(`placement:${path}`)));
@@ -49,8 +49,8 @@ test("rejects misplaced package-root source", () => {
   }
 });
 
-test("allows the selected client WebMCP root module", () => {
-  const path = "packages/client/src/webmcp.ts";
+test("allows the selected app WebMCP root module", () => {
+  const path = "packages/app/src/webmcp.ts";
   const root = fixture({ [path]: "export const webmcp = true;\n" });
   try {
     assert(!ids(audit(root, [path])).some((id) => id.startsWith(`placement:${path}`)));
@@ -59,8 +59,8 @@ test("allows the selected client WebMCP root module", () => {
   }
 });
 
-test("rejects a component whose client filename is not PascalCase", () => {
-  const path = "packages/client/src/components/goodCard.tsx";
+test("rejects a component whose app filename is not PascalCase", () => {
+  const path = "packages/app/src/components/goodCard.tsx";
   const root = fixture({ [path]: "export function GoodCard() { return null; }\n" });
   try {
     assert(ids(audit(root, [path])).some((id) => id.startsWith(`naming:${path}`)));
@@ -70,8 +70,8 @@ test("rejects a component whose client filename is not PascalCase", () => {
 });
 
 test("checks first-party lib folders like other source, and leaves vendored code out", () => {
-  const lib = "packages/admin/src/lib/feature.ts";
-  const vendored = "packages/admin/src/vendor/feature.ts";
+  const lib = "packages/hub/src/lib/feature.ts";
+  const vendored = "packages/hub/src/vendor/feature.ts";
   const source = "export function useFeature() { return true; }\n";
   const root = fixture({ [lib]: source, [vendored]: source });
   try {
@@ -84,7 +84,7 @@ test("checks first-party lib folders like other source, and leaves vendored code
 });
 
 test("rejects hook definitions outside shared", () => {
-  const path = "packages/admin/src/components/feature.ts";
+  const path = "packages/hub/src/components/feature.ts";
   const root = fixture({ [path]: "export function useFeature() { return true; }\n" });
   try {
     assert(ids(audit(root, [path])).includes(`hook-location:${path}:useFeature`));
@@ -94,7 +94,7 @@ test("rejects hook definitions outside shared", () => {
 });
 
 test("rejects private and undeclared shared imports", () => {
-  const path = "packages/client/src/App.tsx";
+  const path = "packages/app/src/App.tsx";
   const root = fixture({
     [path]: [
       'import "@green-goods/shared/components";',
@@ -115,7 +115,7 @@ test("rejects private and undeclared shared imports", () => {
 });
 
 test("rejects an unused named export in a changed implementation file", () => {
-  const path = "packages/client/src/components/helpers.ts";
+  const path = "packages/app/src/components/helpers.ts";
   const root = fixture({ [path]: "export const unusedHelper = true;\n" });
   try {
     assert(ids(audit(root, [path])).includes(`dead-export:${path}:unusedHelper`));
@@ -125,8 +125,8 @@ test("rejects an unused named export in a changed implementation file", () => {
 });
 
 test("accepts a value export consumed only by a direct test", () => {
-  const implementation = "packages/client/src/components/helper.ts";
-  const directTest = "packages/client/src/__tests__/helper.test.ts";
+  const implementation = "packages/app/src/components/helper.ts";
+  const directTest = "packages/app/src/__tests__/helper.test.ts";
   const files = {
     [implementation]: "export const testedHelper = true;\n",
     [directTest]: 'import { testedHelper } from "../components/helper";\nvoid testedHelper;\n',
@@ -145,7 +145,7 @@ test("accepts a value export consumed only by a direct test", () => {
 });
 
 test("skips naming and dead-export checks for a marked staged module", () => {
-  const path = "packages/client/src/components/staged-card.tsx";
+  const path = "packages/app/src/components/staged-card.tsx";
   const root = fixture({
     [path]: `${STAGED_MARKER}export function StagedCard() { return null; }\n`,
   });
@@ -163,9 +163,9 @@ test("skips naming and dead-export checks for a marked staged module", () => {
 
 test("skips barrels, tests, and stories as dead-export subjects", () => {
   const files = {
-    "packages/client/src/components/index.ts": "export const barrelOnly = true;\n",
-    "packages/client/src/components/helper.test.ts": "export const testOnly = true;\n",
-    "packages/client/src/components/Helper.stories.tsx": "export const StoryOnly = () => null;\n",
+    "packages/app/src/components/index.ts": "export const barrelOnly = true;\n",
+    "packages/app/src/components/helper.test.ts": "export const testOnly = true;\n",
+    "packages/app/src/components/Helper.stories.tsx": "export const StoryOnly = () => null;\n",
   };
   const root = fixture(files);
   try {
@@ -179,7 +179,7 @@ test("skips barrels, tests, and stories as dead-export subjects", () => {
 });
 
 test("requires an exact baseline that shrinks when a violation disappears", () => {
-  const path = "packages/client/src/orphan.ts";
+  const path = "packages/app/src/orphan.ts";
   const root = fixture({ [path]: "export const orphan = true;\n" });
   try {
     const violation = audit(root, [path]).find((finding) => finding.rule === "placement");
@@ -199,12 +199,24 @@ test("requires an exact baseline that shrinks when a violation disappears", () =
 });
 
 test("rejects growth after the initial structure baseline is established", () => {
-  const original = new Set(["placement:packages/client/src/orphan.ts:root-file"]);
-  const grown = new Set([...original, "naming:packages/client/src/bad-name.ts:no-hyphens"]);
+  const original = new Set(["placement:packages/app/src/orphan.ts:root-file"]);
+  const grown = new Set([...original, "naming:packages/app/src/bad-name.ts:no-hyphens"]);
   assert.deepEqual(findStructureBaselineGrowth(grown, original), [
-    "naming:packages/client/src/bad-name.ts:no-hyphens",
+    "naming:packages/app/src/bad-name.ts:no-hyphens",
   ]);
   assert.deepEqual(findStructureBaselineGrowth(grown, null), []);
+});
+
+test("a moved file keeps its baseline entry, and only that entry", () => {
+  const before = new Set(["hook-location:packages/client/src/routes/Root.tsx:useScrub"]);
+  const after = "hook-location:packages/app/src/routes/Root.tsx:useScrub";
+  const moved = new Map([["packages/app/src/routes/Root.tsx", "packages/client/src/routes/Root.tsx"]]);
+  assert.deepEqual(findStructureBaselineGrowth(new Set([after]), before, moved), []);
+  assert.deepEqual(findStructureBaselineGrowth(new Set([after]), before), [after]);
+  // Debt the old path never had, and an entry kept at both paths, are still growth.
+  const extra = "hook-location:packages/app/src/routes/Root.tsx:useOther";
+  assert.deepEqual(findStructureBaselineGrowth(new Set([after, extra]), before, moved), [extra]);
+  assert.deepEqual(findStructureBaselineGrowth(new Set([...before, after]), before, moved), [after]);
 });
 
 test("a run with no base judges committed work against origin/develop", (t) => {
@@ -344,7 +356,7 @@ test("main promotion retains the existing cap only for unchanged accepted develo
 
 test("enforces capability direction across relative paths, aliases and import syntax", () => {
   const cases = [
-    ["stores/transitions/assessment.ts", 'import { step } from "../../hooks/admin-ui/hypercerts/wizardTransitions";'],
+    ["stores/transitions/assessment.ts", 'import { step } from "../../hooks/hub-ui/hypercerts/wizardTransitions";'],
     ["stores/transitions/assessment.ts", 'import type { ButtonProps } from "@shared/components/Button";'],
     ["stores/transitions/assessment.ts", 'export { state } from "../../types/../providers/Auth";'],
     ["stores/transitions/assessment.ts", 'const load = () => import("@green-goods/shared/hooks/app/useOnlineStatus");'],
@@ -397,8 +409,8 @@ test("allows capability consumers, pure state dependencies and comments describi
     "packages/shared/src/modules/auth/surface.tsx": 'const hint = <span>Signing</span>;',
     "packages/shared/src/modules/wallet/send.ts": 'import { ABI } from "../../utils/blockchain/abis/goodDollar";',
     "packages/shared/src/modules/profile-avatar/publisher.ts": 'import { sign } from "../auth/account-message-signer";',
-    "packages/shared/src/hooks/client-ui/wallet/useCeloWallet.ts": 'import { settlement } from "../../../modules/commitment-pooling/funding";',
-    "packages/shared/src/hooks/admin-ui/review/useAssessment.ts": 'import { select } from "../../../stores/transitions/assessment";',
+    "packages/shared/src/hooks/app-ui/wallet/useCeloWallet.ts": 'import { settlement } from "../../../modules/commitment-pooling/funding";',
+    "packages/shared/src/hooks/hub-ui/review/useAssessment.ts": 'import { select } from "../../../stores/transitions/assessment";',
   };
   const root = fixture(files);
   try {
@@ -410,10 +422,10 @@ test("allows capability consumers, pure state dependencies and comments describi
 
 test("rejects imports that bypass the import seams, in tests and mocks too", () => {
   const files = {
-    "packages/admin/src/__tests__/root.test.tsx": 'vi.mock("@green-goods/shared", () => ({}));',
-    "packages/client/src/views/Garden.tsx": 'import { useGarden } from "@green-goods/shared/hooks";',
-    "packages/admin/src/__tests__/undeclared.test.tsx": 'vi.mock("@green-goods/shared/hooks/garden/useMissing");',
-    "packages/client/src/views/Deep.stories.tsx": 'import { cn } from "../../../shared/src/utils/styles/cn";',
+    "packages/hub/src/__tests__/root.test.tsx": 'vi.mock("@green-goods/shared", () => ({}));',
+    "packages/app/src/views/Garden.tsx": 'import { useGarden } from "@green-goods/shared/hooks";',
+    "packages/hub/src/__tests__/undeclared.test.tsx": 'vi.mock("@green-goods/shared/hooks/garden/useMissing");',
+    "packages/app/src/views/Deep.stories.tsx": 'import { cn } from "../../../shared/src/utils/styles/cn";',
     "packages/shared/src/components/Form/Wizard.tsx": 'import { useTimeout } from "../../hooks";',
     "packages/shared/src/modules/data/pools.ts": 'import { queryKeys } from "../../config/query-keys/registry";',
     "packages/shared/src/utils/app/chain.ts": 'import { DEFAULT_CHAIN_ID } from "../../config/blockchain";',
@@ -425,10 +437,10 @@ test("rejects imports that bypass the import seams, in tests and mocks too", () 
       .filter((finding) => finding.rule === "import-seam")
       .map((finding) => finding.id);
     assert.deepEqual(seams, [
-      "import-seam:packages/admin/src/__tests__/root.test.tsx:shared-root",
-      "import-seam:packages/admin/src/__tests__/undeclared.test.tsx:undeclared:@green-goods/shared/hooks/garden/useMissing",
-      "import-seam:packages/client/src/views/Deep.stories.tsx:deep-relative",
-      "import-seam:packages/client/src/views/Garden.tsx:broad-barrel",
+      "import-seam:packages/app/src/views/Deep.stories.tsx:deep-relative",
+      "import-seam:packages/app/src/views/Garden.tsx:broad-barrel",
+      "import-seam:packages/hub/src/__tests__/root.test.tsx:shared-root",
+      "import-seam:packages/hub/src/__tests__/undeclared.test.tsx:undeclared:@green-goods/shared/hooks/garden/useMissing",
       "import-seam:packages/shared/src/components/Form/Wizard.tsx:internal-barrel",
       "import-seam:packages/shared/src/modules/data/pools.ts:query-key-registry",
       "import-seam:packages/shared/src/stores/useSelf.ts:shared-root",
@@ -498,12 +510,12 @@ test("keeps request handling out of the Agent entry file", () => {
 
 test("accepts leaf imports, and leaves Shared's own barrels, tests and commented examples alone", () => {
   const files = {
-    "packages/admin/src/__tests__/leaf.test.tsx": [
+    "packages/hub/src/__tests__/leaf.test.tsx": [
       'import { renderHook } from "@testing-library/react";',
       'vi.mock("@green-goods/shared/hooks/auth/useAuth");',
       '// vi.mock("@green-goods/shared");',
     ].join("\n"),
-    "packages/client/src/views/Leaf.tsx": 'import { useAuth } from "@green-goods/shared/hooks/auth/useAuth";',
+    "packages/app/src/views/Leaf.tsx": 'import { useAuth } from "@green-goods/shared/hooks/auth/useAuth";',
     "packages/shared/src/components/Form/Wizard.tsx": 'import { useTimeout } from "../../hooks/utils/useTimeout";',
     "packages/shared/src/hooks/index.ts": 'export * from "../utils";',
     "packages/shared/src/__tests__/hooks.test.ts": 'import { useTimeout } from "../hooks";',

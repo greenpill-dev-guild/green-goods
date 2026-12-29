@@ -58,8 +58,8 @@ const profileLabels = {
 };
 
 const serviceByPort = {
-  3001: "client",
-  3002: "admin",
+  3001: "app",
+  3002: "hub",
   3003: "docs",
   3004: "storybook",
   3005: "agent",
@@ -588,7 +588,7 @@ function checkEnv() {
     }
   }
 
-  // VITE_CHAIN_ID drives chain selection at build time. Without it, the client
+  // VITE_CHAIN_ID drives chain selection at build time. Without it, the app
   // falls back to FALLBACK_CHAIN_ID (currently 42161 / Arbitrum mainnet) — a
   // chain-id semantic change that's easy to miss in CI / local dev.
   if (options.profile === "prod" || options.profile === "prod-mirror") {
@@ -603,7 +603,7 @@ function checkEnv() {
     add(
       "pass",
       options.fork ? "Local Arbitrum fork selected" : "Local stack targets live Arbitrum One",
-      options.fork ? "Disposable wallet transactions stay in Anvil; passkeys are blocked. The indexer mirrors live networks, not fork-only writes." : "bun run dev clears fork mode, selects chain 42161, and routes the client/admin to the local agent and local live indexer. Confirmed transactions write to production Arbitrum.",
+      options.fork ? "Disposable wallet transactions stay in Anvil; passkeys are blocked. The indexer mirrors live networks, not fork-only writes." : "bun run dev clears fork mode, selects chain 42161, and routes the app/hub to the local agent and local live indexer. Confirmed transactions write to production Arbitrum.",
       "",
       { check: "env:chain-id" }
     );
@@ -618,7 +618,7 @@ function checkEnv() {
     if (!chainId.trim()) {
       add(
         "warn",
-        "VITE_CHAIN_ID is unset; client will use fallback (42161 / Arbitrum)",
+        "VITE_CHAIN_ID is unset; app will use fallback (42161 / Arbitrum)",
         "Falling through to FALLBACK_CHAIN_ID means production-chain bytes leak into local dev.",
         "Set VITE_CHAIN_ID in root .env (42161 for Arbitrum, 11155111 for Sepolia testnet).",
         { check: "env:chain-id" }
@@ -635,7 +635,7 @@ function checkEnv() {
       add(
         "warn",
         `VITE_CHAIN_ID is "${chainId.trim()}" — not a known chain`,
-        "Client will fall back to FALLBACK_CHAIN_ID at runtime.",
+        "App will fall back to FALLBACK_CHAIN_ID at runtime.",
         "Set VITE_CHAIN_ID to one of: 42161 (Arbitrum), 11155111 (Sepolia), 42220 (Celo).",
         { check: "env:chain-id" }
       );

@@ -1,6 +1,6 @@
 export type * from "./ontology/types";
 export * from "./ontology/query";
-export * from "./hooks/client-ui";
+export * from "./hooks/app-ui";
 export * from "./hooks/garden/useKarmaIntegration";
 // COMPONENTS =================================================================
 export type {
@@ -197,27 +197,27 @@ export {
   SUPPORTED_CHAINS,
   type SupportedChainId,
 } from "./config/index";
-export * from "./hooks/admin-ui/actions";
-export * from "./hooks/admin-ui/community/community.utils";
-export * from "./hooks/admin-ui/community/useCommunityWorkspaceController";
-export * from "./hooks/admin-ui/garden";
+export * from "./hooks/hub-ui/actions";
+export * from "./hooks/hub-ui/community/community.utils";
+export * from "./hooks/hub-ui/community/useCommunityWorkspaceController";
+export * from "./hooks/hub-ui/garden";
 export * from "./modules/wallet/barcode-scanner";
 export * from "./modules/wallet/send-flow";
 export * from "./modules/work/submission-flow";
-export * from "./hooks/admin-ui/review/review.filters";
-export * from "./hooks/admin-ui/review/review.utils";
-export * from "./hooks/admin-ui/review/review.workbenchModel";
-export * from "./hooks/admin-ui/review/useCreateAssessmentController";
-export * from "./hooks/admin-ui/review/useCreateHypercertController";
-export * from "./hooks/admin-ui/review/useReviewWorkbenchController";
-export * from "./hooks/admin-ui/pool";
-export * from "./hooks/admin-ui/hypercerts";
-export * from "./hooks/admin-ui/layout";
-export * from "./hooks/admin-ui/navigation/sheetRegistry";
-export * from "./hooks/admin-ui/navigation/workspaceNavigation";
-export * from "./hooks/admin-ui/navigation/workspaceViews";
-export * from "./hooks/admin-ui/useAdminAccessState";
-export * from "./hooks/admin-ui/useDirtyClose";
+export * from "./hooks/hub-ui/review/review.filters";
+export * from "./hooks/hub-ui/review/review.utils";
+export * from "./hooks/hub-ui/review/review.workbenchModel";
+export * from "./hooks/hub-ui/review/useCreateAssessmentController";
+export * from "./hooks/hub-ui/review/useCreateHypercertController";
+export * from "./hooks/hub-ui/review/useReviewWorkbenchController";
+export * from "./hooks/hub-ui/pool";
+export * from "./hooks/hub-ui/hypercerts";
+export * from "./hooks/hub-ui/layout";
+export * from "./hooks/hub-ui/navigation/sheetRegistry";
+export * from "./hooks/hub-ui/navigation/workspaceNavigation";
+export * from "./hooks/hub-ui/navigation/workspaceViews";
+export * from "./hooks/hub-ui/useAdminAccessState";
+export * from "./hooks/hub-ui/useDirtyClose";
 export type {
   ActionFiltersState,
   ActionSortOrder,

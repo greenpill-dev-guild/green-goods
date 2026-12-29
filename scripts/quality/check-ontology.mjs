@@ -37,7 +37,7 @@ const QA_CATALOG_PATH = "scripts/data/qa-test-catalog.json";
 const GLOSSARY_PATH = "docs/docs/reference/glossary.generated.mdx";
 const GENERATED_REFERENCE_PATH = "docs/docs/reference/ontology.generated.mdx";
 const GENERATED_CLAIMS_PATH = "docs/claims.generated.md";
-const CLIENT_GLOSSARY_PATH = "packages/client/src/views/Public/Glossary.tsx";
+const CLIENT_GLOSSARY_PATH = "packages/app/src/views/Public/Glossary.tsx";
 // Files the checker reads whatever the sidecar says. A change to any of them must start the
 // Ontology workflow and select the local ontology check.
 export const CHECKER_INPUT_PATHS = [

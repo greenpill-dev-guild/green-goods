@@ -114,10 +114,10 @@ test("the scan reads the chat copy and every authored page and design guide, and
     write(`${DOCS_ROOT}/guide/clean.mdx`, "Authored prose, clean.\n");
     write("DESIGN.md", "# Root guide, clean\n");
     write("docs/DESIGN.md", "# Docs — Design Brief\n");
-    write("packages/client/DESIGN.browser.md", "Guide prose — fails.\n");
+    write("packages/app/DESIGN.browser.md", "Guide prose — fails.\n");
     write(`${DESIGN_SKILL}/surfaces.md`, "```\ncode — kept\n```\nSkill prose — fails.\n");
     write(`${DESIGN_SKILL}/patterns/example.md`, "Nested guide prose — fails.\n");
-    write("packages/client/README.md", "Not a design guide — ignored.\n");
+    write("packages/app/README.md", "Not a design guide — ignored.\n");
     write(".claude/rules/frontend-design.md", "Rules, not a design guide — ignored.\n");
 
     const { failures, chatFiles, pages, skipped, guides } = scanRepository(root);
@@ -130,7 +130,7 @@ test("the scan reads the chat copy and every authored page and design guide, and
         `${DESIGN_SKILL}/patterns/example.md:1`,
         `${DESIGN_SKILL}/surfaces.md:4`,
         "docs/DESIGN.md:1",
-        "packages/client/DESIGN.browser.md:1",
+        "packages/app/DESIGN.browser.md:1",
       ],
     );
     assert.equal(chatFiles, new Set(CHAT_COPY.map(({ file }) => file)).size);

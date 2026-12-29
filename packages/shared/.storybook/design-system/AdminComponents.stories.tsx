@@ -14,22 +14,22 @@ import { FactList, FactRow } from "../../src/components/Cards/FactRow";
 import { Switch } from "../../src/components/Form/ControlPrimitives";
 import { Button } from "../../src/components/Button";
 import { IconButton } from "../../src/components/IconButton";
-import { AdminCheckbox } from "../../../admin/src/components/AdminCheckbox";
-import { AdminChoiceGroup } from "../../../admin/src/components/AdminChoiceGroup";
-import { AdminDialog } from "../../../admin/src/components/AdminDialog";
-import { AdminFilterChip } from "../../../admin/src/components/AdminFilterChip";
-import { AdminInlineField } from "../../../admin/src/components/AdminInlineField";
-import { AdminSearchToolbar } from "../../../admin/src/components/AdminSearchToolbar";
-import { AdminSelectableCard } from "../../../admin/src/components/AdminSelectableCard";
-import { AdminSideSheet } from "../../../admin/src/components/AdminSideSheet";
-import { AdminSortSelect } from "../../../admin/src/components/AdminSortSelect";
-import { AdminTabRail } from "../../../admin/src/components/AdminTabRail";
+import { AdminCheckbox } from "../../../hub/src/components/AdminCheckbox";
+import { AdminChoiceGroup } from "../../../hub/src/components/AdminChoiceGroup";
+import { AdminDialog } from "../../../hub/src/components/AdminDialog";
+import { AdminFilterChip } from "../../../hub/src/components/AdminFilterChip";
+import { AdminInlineField } from "../../../hub/src/components/AdminInlineField";
+import { AdminSearchToolbar } from "../../../hub/src/components/AdminSearchToolbar";
+import { AdminSelectableCard } from "../../../hub/src/components/AdminSelectableCard";
+import { AdminSideSheet } from "../../../hub/src/components/AdminSideSheet";
+import { AdminSortSelect } from "../../../hub/src/components/AdminSortSelect";
+import { AdminTabRail } from "../../../hub/src/components/AdminTabRail";
 import {
   AdminSelect,
   AdminTextArea,
   AdminTextField,
-} from "../../../admin/src/components/AdminTextField";
-import { AppBar } from "../../../admin/src/components/Shell/AppBar";
+} from "../../../hub/src/components/AdminTextField";
+import { AppBar } from "../../../hub/src/components/Shell/AppBar";
 import { measureElement, Page, Row, Section, Specimen, StoryLink } from "./measure";
 import { ADMIN, ADMIN_SIZES, type AdminSize, STORY_LINKS } from "./rules";
 

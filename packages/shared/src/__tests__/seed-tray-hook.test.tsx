@@ -14,7 +14,7 @@
 import { act, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { useSeedTray, type SeedCopyTerms } from "../hooks/admin-ui/pool/useSeedTray";
+import { useSeedTray, type SeedCopyTerms } from "../hooks/hub-ui/pool/useSeedTray";
 import {
   applyLateComposerDefaults,
   type CommitmentComposerValues,

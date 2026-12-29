@@ -15,7 +15,7 @@ cd "$REPO_ROOT"
 CANONICAL_DESIGN="DESIGN.md"
 GENERATED_CSS="packages/shared/src/styles/design-md.generated.css"
 IMPL="packages/shared/src/styles/theme.css"
-ADMIN_M3_TOKENS="packages/admin/src/styles/admin-m3-tokens.css"
+ADMIN_M3_TOKENS="packages/hub/src/styles/admin-m3-tokens.css"
 USAGE_BASELINE="scripts/data/design-token-usage-baseline.tsv"
 BASELINE_EXPIRY_MAX_DAYS=250
 
@@ -32,7 +32,7 @@ if [[ ! -f "$IMPL" ]]; then
   exit 2
 fi
 if [[ ! -f "$ADMIN_M3_TOKENS" ]]; then
-  echo "❌ Admin M3 token source not found: $ADMIN_M3_TOKENS"
+  echo "❌ Hub M3 token source not found: $ADMIN_M3_TOKENS"
   exit 2
 fi
 
@@ -114,14 +114,14 @@ if [[ ${#MISSING_GENERATED[@]} -gt 0 ]]; then
   exit 1
 fi
 
-# Admin M3 semantic variables must be defined before component code can consume
+# Hub M3 semantic variables must be defined before component code can consume
 # them. Otherwise Tailwind arbitrary values such as `bg-[rgb(var(--m3-...))]`
-# silently drop in the browser and can produce dark-on-dark admin surfaces.
+# silently drop in the browser and can produce dark-on-dark hub surfaces.
 collect_m3_var_usages() {
   grep -RohE --include='*.ts' --include='*.tsx' --include='*.css' \
     --exclude-dir=node_modules --exclude-dir=dist --exclude-dir=build \
     --exclude-dir=storybook-static --exclude-dir=coverage \
-    'var\(--m3-[A-Za-z0-9_-]+' packages/admin/src packages/shared/src 2>/dev/null \
+    'var\(--m3-[A-Za-z0-9_-]+' packages/hub/src packages/shared/src 2>/dev/null \
     | sed -E 's/var\((--m3-[A-Za-z0-9_-]+)/\1/' \
     | sort -u
 }
@@ -129,8 +129,8 @@ collect_m3_var_usages() {
 M3_DEFINITION_FILES=(
   "$IMPL"
   "$ADMIN_M3_TOKENS"
-  "packages/admin/src/index.css"
-  "packages/admin/src/styles/admin-m3-components.css"
+  "packages/hub/src/index.css"
+  "packages/hub/src/styles/admin-m3-components.css"
 )
 
 MISSING_M3_DEFS=()
@@ -149,10 +149,10 @@ while IFS= read -r token; do
 done < <(collect_m3_var_usages)
 
 if [[ ${#MISSING_M3_DEFS[@]} -gt 0 ]]; then
-  echo "❌ Admin M3 variables are used but not defined:"
+  echo "❌ Hub M3 variables are used but not defined:"
   printf '  %s\n' "${MISSING_M3_DEFS[@]}"
   echo
-  echo "Define admin M3 roles in $ADMIN_M3_TOKENS or remove the undefined usage."
+  echo "Define hub M3 roles in $ADMIN_M3_TOKENS or remove the undefined usage."
   exit 1
 fi
 
@@ -170,7 +170,7 @@ fi
 # Allowlist: token projection/definition files plus tests, where issue references
 # such as "#312" are not design values. Story and app style files are scanned;
 # existing intentional literals must be captured line-by-line in the baseline.
-USAGE_ALLOWLIST_REGEX='(packages/shared/src/styles/theme\.css|packages/shared/src/styles/design-md\.generated\.css|packages/admin/src/index\.css|packages/admin/src/styles/admin-m3-tokens\.css|packages/admin/src/styles/admin-m3-components\.css|packages/admin/src/styles/admin-layout\.css|\.test\.tsx?|packages/client/vite\.config\.ts)'
+USAGE_ALLOWLIST_REGEX='(packages/shared/src/styles/theme\.css|packages/shared/src/styles/design-md\.generated\.css|packages/hub/src/index\.css|packages/hub/src/styles/admin-m3-tokens\.css|packages/hub/src/styles/admin-m3-components\.css|packages/hub/src/styles/admin-layout\.css|\.test\.tsx?|packages/app/vite\.config\.ts)'
 
 TW_PALETTE_FAMILIES='(gray|slate|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose|black|white)'
 TW_COLOR_UTILITY='(accent|bg|border(-[trblxy])?|caret|decoration|divide|fill|from|outline|placeholder|ring|shadow|stroke|text|to|via)'
@@ -286,10 +286,10 @@ collect_usage_hits() {
 
 # ----------------------------------------------------------------------------
 # Hub invariant sweep (Hub M3 1a
-# packages/admin/DESIGN.md § Invariants; audited 2026-08-29, PRD-644 round 2)
+# packages/hub/DESIGN.md § Invariants; audited 2026-08-29, PRD-644 round 2)
 #
 # Four invariants the raw-literal pattern cannot see because they ride semantic
-# aliases or bare utilities, found broken at scale by the 2026-08-29 admin
+# aliases or bare utilities, found broken at scale by the 2026-08-29 hub
 # audit (design-system-alignment-review hub, closed 2026-09-27; see .plans/ARCHIVE.md):
 #   1. Shadows — the single elevation ladder (--m3-elevation-0/1/2 plus
 #      --admin-chrome-shadow) is the only depth source; bare Tailwind
@@ -301,7 +301,7 @@ collect_usage_hits() {
 #      dark mode and miss the 3:1 non-text threshold there.
 #   4. State text — text/icons take -dark steps; text-*-base only renders
 #      safely via an unlayered index.css backstop nothing else protects.
-# Scope is packages/admin/src only: the client PWA legitimately uses lift/press
+# Scope is packages/hub/src only: the app PWA legitimately uses lift/press
 # card physics and its own shadows — these are Hub rules. Hits merge into
 # the same audited baseline (expiry + stale detection) as the raw sweep.
 # ----------------------------------------------------------------------------
@@ -316,7 +316,7 @@ collect_admin_invariant_hits() {
     --exclude='*.test.tsx' --exclude='*.test.ts' \
     --exclude-dir=__tests__ --exclude-dir=node_modules --exclude-dir=dist \
     --exclude-dir=build --exclude-dir=storybook-static --exclude-dir=coverage \
-    "$ADMIN_INVARIANT_PATTERN" packages/admin/src 2>/dev/null \
+    "$ADMIN_INVARIANT_PATTERN" packages/hub/src 2>/dev/null \
     | grep -Ev "$USAGE_ALLOWLIST_REGEX" \
     | node scripts/design/filter-comment-hits.mjs "$ADMIN_INVARIANT_PATTERN" \
     | sed -E 's#^([^:]+):[0-9]+:[[:space:]]*#\1	#' \
@@ -326,7 +326,7 @@ collect_admin_invariant_hits() {
 }
 
 # ----------------------------------------------------------------------------
-# Admin wrapper-adoption sweep (DL-011/012 adoption program, 2026-08-30 audit)
+# Hub wrapper-adoption sweep (DL-011/012 adoption program, 2026-08-30 audit)
 #
 # The Hub control surface is the 21-wrapper Admin* family. Three bypass
 # classes were found at scale by the post-DL-011/012 adoption audit
@@ -343,7 +343,7 @@ collect_admin_invariant_hits() {
 #   3. Legacy shared Card renders (the retired shared `Card`) — Hub cards
 #      are AdminCard, which renders the shared card surface `.gg-card` (DL-102,
 #      DL-118); the pattern matches a `<Card` render, never that class.
-# Scope is packages/admin/src production code only; tests and stories are
+# Scope is packages/hub/src production code only; tests and stories are
 # exercise scaffolding, not adoption surface. The wrapper implementations
 # themselves (components/Admin*.tsx) and the shell chrome (components/Shell —
 # DL-011 exempt) legitimately render raw elements and are excluded.
@@ -358,7 +358,7 @@ collect_admin_wrapper_bypass_hits() {
     --exclude-dir=__tests__ --exclude-dir=node_modules --exclude-dir=dist \
     --exclude-dir=build --exclude-dir=storybook-static --exclude-dir=coverage \
     --exclude-dir=Shell \
-    "$ADMIN_WRAPPER_BYPASS_PATTERN" packages/admin/src 2>/dev/null \
+    "$ADMIN_WRAPPER_BYPASS_PATTERN" packages/hub/src 2>/dev/null \
     | node scripts/design/filter-comment-hits.mjs "$ADMIN_WRAPPER_BYPASS_PATTERN" \
     | sed -E 's#^([^:]+):[0-9]+:[[:space:]]*#\1	#' \
     | sed -E 's#[[:space:]]+# #g; s#[[:space:]]+$##' \
@@ -367,13 +367,13 @@ collect_admin_wrapper_bypass_hits() {
 }
 
 # ----------------------------------------------------------------------------
-# Admin type-scale and view-colour sweep (steward-cockpit-ux D32, 2026-09-25)
+# Hub type-scale and view-colour sweep (steward-cockpit-ux D32, 2026-09-25)
 #
 # Two drifts the raw-literal pattern cannot see, burned down to zero by the
 # D32 migration and ratcheted here through the same audited baseline:
-#   1. Type sizes — admin text takes its size from the type roles (type-title-lg,
+#   1. Type sizes — hub text takes its size from the type roles (type-title-lg,
 #      type-title-md, type-title-sm, type-body, type-label, type-label-sm,
-#      type-meta, type-meta-sm, and type-field for field text; packages/admin/DESIGN.md
+#      type-meta, type-meta-sm, and type-field for field text; packages/hub/DESIGN.md
 #      § Typography). A raw text-xs … text-9xl utility or an arbitrary size is
 #      a value outside the roles (root DESIGN.md Interface Principle 13), and
 #      any other font-size utility is outside them: the retired names (the
@@ -395,14 +395,14 @@ collect_admin_wrapper_bypass_hits() {
 # label-xl/xs and doc sizes.
 ADMIN_RAW_TYPE_SIZE_PATTERN="(^|[^[:alnum:]_-])${TW_VARIANT_PREFIX}(text-((xs|sm|base|lg|xl|[2-9]xl)|\[([0-9.]+(px|rem|em)|length:[^]]+)\])|text-(display|headline|title|body|label|paragraph|subheading)-(2xs|xs|sm|md|lg|xl)|text-title-h[1-6]|text-doc-(label|paragraph)|(label|body)-(md|sm|xs)|subheading-(2xs|xs|sm))${TW_CLASS_BOUNDARY}"
 ADMIN_VIEW_M3_COLOUR_PATTERN='rgb\(var\(--m3-'
-ADMIN_M3_COLOUR_OWNERS_REGEX='^packages/admin/src/(components/Admin[^/]*|components/CharacterCounter|components/Shell/.*|components/Layout/ActionFlowShell)\.tsx:'
+ADMIN_M3_COLOUR_OWNERS_REGEX='^packages/hub/src/(components/Admin[^/]*|components/CharacterCounter|components/Shell/.*|components/Layout/ActionFlowShell)\.tsx:'
 
 collect_admin_raw_type_size_hits() {
   grep -RInE --include='*.ts' --include='*.tsx' \
     --exclude='*.test.tsx' --exclude='*.test.ts' \
     --exclude-dir=__tests__ --exclude-dir=node_modules --exclude-dir=dist \
     --exclude-dir=build --exclude-dir=storybook-static --exclude-dir=coverage \
-    "$ADMIN_RAW_TYPE_SIZE_PATTERN" packages/admin/src 2>/dev/null \
+    "$ADMIN_RAW_TYPE_SIZE_PATTERN" packages/hub/src 2>/dev/null \
     | node scripts/design/filter-comment-hits.mjs "$ADMIN_RAW_TYPE_SIZE_PATTERN" \
     | sed -E 's#^([^:]+):[0-9]+:[[:space:]]*#\1	#' \
     | sed -E 's#[[:space:]]+# #g; s#[[:space:]]+$##' \
@@ -415,7 +415,7 @@ collect_admin_view_m3_colour_hits() {
     --exclude='*.test.tsx' --exclude='*.test.ts' \
     --exclude-dir=__tests__ --exclude-dir=node_modules --exclude-dir=dist \
     --exclude-dir=build --exclude-dir=storybook-static --exclude-dir=coverage \
-    "$ADMIN_VIEW_M3_COLOUR_PATTERN" packages/admin/src 2>/dev/null \
+    "$ADMIN_VIEW_M3_COLOUR_PATTERN" packages/hub/src 2>/dev/null \
     | grep -Ev "$ADMIN_M3_COLOUR_OWNERS_REGEX" \
     | node scripts/design/filter-comment-hits.mjs "$ADMIN_VIEW_M3_COLOUR_PATTERN" \
     | sed -E 's#^([^:]+):[0-9]+:[[:space:]]*#\1	#' \
@@ -494,7 +494,7 @@ if [[ -n "$NEW_USAGE" ]]; then
   echo "$NEW_USAGE" | sed 's/^/  /'
   echo
   echo "Use Warm Earth tokens instead: --spring-*, --color-*, --radius-*, --color-material-*, --blur-material-*, and semantic utility aliases."
-  echo "For packages/admin hits, the Hub invariants also apply: text size via the type-* roles (never a raw text-* size, a retired label-*, body-*, text-title-*, text-body-* or text-label-* name, or another shared-scale size such as text-paragraph-* or text-title-h*), depth via --m3-elevation-0/1/2 (never bare shadow-*), hover/press via elevation or the 8% ink layer (never scale/translate), focus rings via --tone-focus-ring only, and state text via text-*-dark (never text-*-base)."
+  echo "For packages/hub hits, the Hub invariants also apply: text size via the type-* roles (never a raw text-* size, a retired label-*, body-*, text-title-*, text-body-* or text-label-* name, or another shared-scale size such as text-paragraph-* or text-title-h*), depth via --m3-elevation-0/1/2 (never bare shadow-*), hover/press via elevation or the 8% ink layer (never scale/translate), focus rings via --tone-focus-ring only, and state text via text-*-dark (never text-*-base)."
   echo "For packages/shared hits, text size comes from the type-* roles too: never a retired label-*, body-*, subheading-*, text-title-*, text-body-* or text-label-* name, or a shared-scale size such as text-paragraph-* or text-title-h*."
   echo "If this is intentional legacy debt, migrate it or add an audited baseline entry in $USAGE_BASELINE."
   exit 1
@@ -506,7 +506,7 @@ if [[ -n "$STALE_BASELINE" ]]; then
   exit 1
 fi
 
-ADMIN_CHROME_ALLOWLIST_REGEX='(packages/admin/src/index\.css|packages/admin/src/styles/admin-m3-components\.css|packages/admin/src/styles/admin-m3-tokens\.css|packages/admin/src/styles/admin-layout\.css)'
+ADMIN_CHROME_ALLOWLIST_REGEX='(packages/hub/src/index\.css|packages/hub/src/styles/admin-m3-components\.css|packages/hub/src/styles/admin-m3-tokens\.css|packages/hub/src/styles/admin-layout\.css)'
 ADMIN_CHROME_PATTERN='glass-(ground|raised|floating|overlay|surface)|backdrop-blur|backdrop-filter|linear-gradient\('
 
 collect_admin_chrome_violations() {
@@ -515,7 +515,7 @@ collect_admin_chrome_violations() {
     --exclude='*.test.tsx' --exclude='*.test.ts' \
     --exclude-dir=node_modules --exclude-dir=dist --exclude-dir=build \
     --exclude-dir=storybook-static --exclude-dir=.next --exclude-dir=coverage \
-    "$ADMIN_CHROME_PATTERN" packages/admin/src 2>/dev/null \
+    "$ADMIN_CHROME_PATTERN" packages/hub/src 2>/dev/null \
     | grep -Ev "$ADMIN_CHROME_ALLOWLIST_REGEX" \
     | node scripts/design/filter-comment-hits.mjs "$ADMIN_CHROME_PATTERN" \
     | sed -E 's#^([^:]+):[0-9]+:[[:space:]]*#\1	#' \
@@ -526,10 +526,10 @@ collect_admin_chrome_violations() {
 
 if ! ADMIN_CHROME_VIOLATIONS="$(collect_optional_hits collect_admin_chrome_violations)"; then exit 2; fi
 if [[ -n "$ADMIN_CHROME_VIOLATIONS" ]]; then
-  echo "❌ Admin Controlled Chrome violation found:"
+  echo "❌ Hub Controlled Chrome violation found:"
   echo "$ADMIN_CHROME_VIOLATIONS" | sed 's/^/  /'
   echo
-  echo "Admin glass/backdrop blur and decorative gradients must stay in the approved chrome contract: Navigation/FAB chrome only via packages/admin/src/index.css, admin-m3-tokens.css, admin-m3-components.css, or admin-layout.css; the AppBar root stays transparent and dialogs/side sheets stay solid."
+  echo "Hub glass/backdrop blur and decorative gradients must stay in the approved chrome contract: Navigation/FAB chrome only via packages/hub/src/index.css, admin-m3-tokens.css, admin-m3-components.css, or admin-layout.css; the AppBar root stays transparent and dialogs/side sheets stay solid."
   echo "Route cards, forms, tables, records, and dense content must use solid semantic surfaces."
   exit 1
 fi
@@ -537,9 +537,9 @@ fi
 # ----------------------------------------------------------------------------
 # Retired Hub buttons (DL-119)
 #
-# Admin views render the shared Button and IconButton directly. AdminButton and
+# Hub views render the shared Button and IconButton directly. AdminButton and
 # AdminIconButton, the adapters DL-115 put in front of them, are gone: this sweep
-# fails if either name returns anywhere in admin or shared code, stories and tests
+# fails if either name returns anywhere in hub or shared code, stories and tests
 # included, or if the adapter's file comes back.
 # ----------------------------------------------------------------------------
 RETIRED_ADMIN_BUTTON_PATTERN='(^|[^[:alnum:]_])Admin(Icon)?Button([^[:alnum:]_]|$)'
@@ -548,30 +548,30 @@ collect_retired_admin_button_hits() {
   grep -RInE --include='*.ts' --include='*.tsx' --include='*.css' \
     --exclude-dir=node_modules --exclude-dir=dist --exclude-dir=build \
     --exclude-dir=storybook-static --exclude-dir=coverage \
-    "$RETIRED_ADMIN_BUTTON_PATTERN" packages/admin/src packages/shared/src packages/shared/.storybook 2>/dev/null
+    "$RETIRED_ADMIN_BUTTON_PATTERN" packages/hub/src packages/shared/src packages/shared/.storybook 2>/dev/null
 }
 
 if ! RETIRED_ADMIN_BUTTON_HITS="$(collect_optional_hits collect_retired_admin_button_hits)"; then exit 2; fi
-if [[ -e packages/admin/src/components/AdminButton.tsx ]]; then
-  RETIRED_ADMIN_BUTTON_HITS="packages/admin/src/components/AdminButton.tsx (the file)${RETIRED_ADMIN_BUTTON_HITS:+$'\n'}${RETIRED_ADMIN_BUTTON_HITS}"
+if [[ -e packages/hub/src/components/AdminButton.tsx ]]; then
+  RETIRED_ADMIN_BUTTON_HITS="packages/hub/src/components/AdminButton.tsx (the file)${RETIRED_ADMIN_BUTTON_HITS:+$'\n'}${RETIRED_ADMIN_BUTTON_HITS}"
 fi
 if [[ -n "$RETIRED_ADMIN_BUTTON_HITS" ]]; then
   echo "❌ AdminButton and AdminIconButton are retired (DL-119):"
   echo "$RETIRED_ADMIN_BUTTON_HITS" | sed 's/^/  /'
   echo
-  echo "Admin views render the shared Button (emphasis primary / secondary / tertiary, tone danger, size compact / sm / lg) and IconButton directly; the Hub's tokens in packages/admin/src/index.css set their look."
+  echo "Hub views render the shared Button (emphasis primary / secondary / tertiary, tone danger, size compact / sm / lg) and IconButton directly; the Hub's tokens in packages/hub/src/index.css set their look."
   exit 1
 fi
 
 # ----------------------------------------------------------------------------
-# Admin focus-ring role guard
+# Hub focus-ring role guard
 #
 # `--tone-focus-ring` is the focus indicator role. In light mode it resolves to
 # the deep action step; in dark mode it flips to the bright on-surface accent.
 # Old direct focus rings (`--tone-action`, `--tone-primary`, `--tone-tint`, or
 # `--m3-primary`) can look fine in light mode but miss the 3:1 non-text focus
 # threshold in dark mode. The guard covers admin-owned UI plus shared Canvas
-# chrome that admin consumes.
+# chrome that hub consumes.
 # ----------------------------------------------------------------------------
 LEGACY_ADMIN_FOCUS_RING_PATTERN='focus-visible:ring-\[rgb\(var\(--(m3-primary|tone-action|tone-tint|tone-primary)|--tw-ring-color:[[:space:]]*rgb\(var\(--(m3-primary|tone-action|tone-tint|tone-primary)'
 
@@ -579,7 +579,7 @@ collect_admin_focus_ring_violations() {
   grep -RInE --include='*.ts' --include='*.tsx' --include='*.css' \
     --exclude-dir=node_modules --exclude-dir=dist --exclude-dir=build \
     --exclude-dir=storybook-static --exclude-dir=.next --exclude-dir=coverage \
-    "$LEGACY_ADMIN_FOCUS_RING_PATTERN" packages/admin/src packages/shared/src/components/Canvas 2>/dev/null \
+    "$LEGACY_ADMIN_FOCUS_RING_PATTERN" packages/hub/src packages/shared/src/components/Canvas 2>/dev/null \
     | node scripts/design/filter-comment-hits.mjs "$LEGACY_ADMIN_FOCUS_RING_PATTERN" \
     | sed -E 's#^([^:]+):[0-9]+:[[:space:]]*#\1	#' \
     | sed -E 's#[[:space:]]+# #g; s#[[:space:]]+$##' \
@@ -589,7 +589,7 @@ collect_admin_focus_ring_violations() {
 
 if ! ADMIN_FOCUS_RING_VIOLATIONS="$(collect_optional_hits collect_admin_focus_ring_violations)"; then exit 2; fi
 if [[ -n "$ADMIN_FOCUS_RING_VIOLATIONS" ]]; then
-  echo "❌ Admin focus-ring token violation found:"
+  echo "❌ Hub focus-ring token violation found:"
   echo "$ADMIN_FOCUS_RING_VIOLATIONS" | sed 's/^/  /'
   echo
   echo "Admin-facing focus indicators must use --tone-focus-ring, with a fallback only as the second var() argument."
@@ -604,10 +604,10 @@ fi
 # Screen app can lay out on a viewport one status bar short of the screen, with
 # a blank band below that nothing the page draws reaches. --safe-area-bottom
 # (shared theme.css, Safe Areas) is the inset minus whatever that band already
-# covers, so every bottom bar, sheet and spacer in the client and the PWA sheet
+# covers, so every bottom bar, sheet and spacer in the app and the PWA sheet
 # surfaces pads by it. A raw env(safe-area-inset-bottom) brings back the double
 # padding that made bars float. The token's definition is exempt, and so is
-# admin-only shared chrome: admin has no viewport-fit=cover, so its insets are 0.
+# admin-only shared chrome: hub has no viewport-fit=cover, so its insets are 0.
 # ----------------------------------------------------------------------------
 RAW_SAFE_AREA_BOTTOM_PATTERN='env\([[:space:]]*safe-area-inset-bottom'
 SAFE_AREA_BOTTOM_EXEMPT_REGEX='^(packages/shared/src/styles/theme\.css|packages/shared/src/components/Canvas/)'
@@ -617,7 +617,7 @@ collect_raw_safe_area_bottom_hits() {
     --exclude='*.test.tsx' --exclude='*.test.ts' \
     --exclude-dir=__tests__ --exclude-dir=node_modules --exclude-dir=dist \
     --exclude-dir=build --exclude-dir=storybook-static --exclude-dir=coverage \
-    "$RAW_SAFE_AREA_BOTTOM_PATTERN" packages/client/src packages/shared/src 2>/dev/null \
+    "$RAW_SAFE_AREA_BOTTOM_PATTERN" packages/app/src packages/shared/src 2>/dev/null \
     | grep -Ev "$SAFE_AREA_BOTTOM_EXEMPT_REGEX" \
     | node scripts/design/filter-comment-hits.mjs "$RAW_SAFE_AREA_BOTTOM_PATTERN" \
     | sed -E 's#^([^:]+):[0-9]+:[[:space:]]*#\1	#' \
@@ -639,7 +639,7 @@ fi
 # ----------------------------------------------------------------------------
 # Action-flow modality guard
 #
-# Full-surface admin create/commit flows (Submit Work, Create Assessment, Create
+# Full-surface hub create/commit flows (Submit Work, Create Assessment, Create
 # Hypercert) render as a centered AdminDialog (size="lg" variant="flow") with a
 # scrim — a bottom-sheet on mobile. The retired `size="fullscreen"` was a Radix
 # modal whose scale-transition revealed the scrim at the viewport edge ("things
@@ -649,7 +649,7 @@ fi
 FULLSCREEN_DIALOG_HITS="$(grep -RInE 'size=("fullscreen"|\{[[:space:]]*"fullscreen")' \
   --include='*.ts' --include='*.tsx' \
   --exclude-dir=node_modules --exclude-dir=dist --exclude-dir=build \
-  packages/admin/src 2>/dev/null || true)"
+  packages/hub/src 2>/dev/null || true)"
 if [[ -n "$FULLSCREEN_DIALOG_HITS" ]]; then
   echo "❌ Retired AdminDialog size=\"fullscreen\" found:"
   echo "$FULLSCREEN_DIALOG_HITS" | sed 's/^/  /'
@@ -664,7 +664,7 @@ fi
 # Two regressions shipped silently before this guard existed:
 #   1. The tone-derived M3 roles (--m3-primary etc.) were declared ONLY at
 #      :root, so var(--tone-primary) substituted above the [data-tone] element
-#      and locked to the green fallback — "everything admin rendered green"
+#      and locked to the green fallback — "everything hub rendered green"
 #      while only the canvas + filled button (which read --tone-action directly)
 #      picked up the workspace hue. The fix re-declares them at .admin-m3 scope
 #      (the same element that sets --tone-primary).
@@ -672,8 +672,8 @@ fi
 #      the mid --tone-primary step fails AA as text on white (green-600 ≈ 2.85).
 # A passing story is not proof the tint reaches the DOM — these checks are.
 # ----------------------------------------------------------------------------
-ADMIN_TONE_CSS="packages/admin/src/styles/admin-m3-tokens.css"
-ADMIN_INDEX_CSS="packages/admin/src/index.css"
+ADMIN_TONE_CSS="packages/hub/src/styles/admin-m3-tokens.css"
+ADMIN_INDEX_CSS="packages/hub/src/index.css"
 
 # (1) --m3-primary must be re-declared inside a `.admin-m3` rule, not only :root.
 if ! awk '
@@ -701,7 +701,7 @@ fi
 # ----------------------------------------------------------------------------
 # Dark-mode parity guard
 #
-# Admin dark mode is a deliberate palette, not a light inversion. Two regressions
+# Hub dark mode is a deliberate palette, not a light inversion. Two regressions
 # this guard prevents:
 #   1. A workspace tone shipping LIGHT-only (no [data-theme="dark"] block) so it
 #      silently falls back to inverted/green in dark.
@@ -762,13 +762,13 @@ fi
 
 # The Tailwind-named .shadow-xs..2xl override block — a second ladder wearing
 # Tailwind's own class names, invisible to the --elevation-N guard above — was
-# deleted 2026-08-29 (admin audit, PRD-644 round 2). Fail if any shadow-*
+# deleted 2026-08-29 (hub audit, PRD-644 round 2). Fail if any shadow-*
 # class definition reappears in admin-owned CSS.
 SHADOW_CLASS_REDEFINITION="$(grep -RnE '^[[:space:]]*(\[[^]]+\][[:space:]]*)*\.shadow-(xs|sm|md|lg|xl|2xl|elevation)' \
-  "$ADMIN_INDEX_CSS" "$ADMIN_M3_TOKENS" packages/admin/src/styles/admin-m3-components.css \
-  packages/admin/src/styles/admin-layout.css 2>/dev/null || true)"
+  "$ADMIN_INDEX_CSS" "$ADMIN_M3_TOKENS" packages/hub/src/styles/admin-m3-components.css \
+  packages/hub/src/styles/admin-layout.css 2>/dev/null || true)"
 if [[ -n "$SHADOW_CLASS_REDEFINITION" ]]; then
-  echo "❌ Parallel shadow ladder reintroduced — .shadow-* class definitions found in admin CSS:"
+  echo "❌ Parallel shadow ladder reintroduced — .shadow-* class definitions found in hub CSS:"
   echo "$SHADOW_CLASS_REDEFINITION" | sed 's/^/  /'
   echo "   Depth in the Hub is shadow-[var(--m3-elevation-0/1/2)] plus --admin-chrome-shadow on floating nav/FAB chrome; do not redefine Tailwind shadow utility classes."
   exit 1
@@ -781,15 +781,15 @@ echo "✅ check-design-tokens: ${#EXPECTED_TOKENS[@]} runtime tokens present in 
 echo "✅ dark-mode parity guard: ${DARK_TONE_BLOCKS}/5 dark tone blocks; elevation levels 1–2 have dark overrides (single ladder)."
 echo "✅ workspace tone propagation guard: --m3-primary re-declared at .admin-m3 scope; ${TONE_ACCENT_COUNT} --tone-on-surface-accent roles present."
 echo "✅ DesignMD radius outputs present in $GENERATED_CSS."
-echo "✅ admin M3 variable usages resolve to defined tokens."
+echo "✅ hub M3 variable usages resolve to defined tokens."
 echo "✅ no new raw cubic-bezier, duration, color, radius literals, or primitive palette utilities outside token-definition or audited baseline files."
-echo "✅ retired Hub button sweep passed: no AdminButton or AdminIconButton in admin or shared code, stories or tests (DL-119)."
-echo "✅ admin Controlled Chrome guard passed: glass/blur/gradients stay in approved shell CSS."
+echo "✅ retired Hub button sweep passed: no AdminButton or AdminIconButton in hub or shared code, stories or tests (DL-119)."
+echo "✅ hub Controlled Chrome guard passed: glass/blur/gradients stay in approved shell CSS."
 echo "✅ Hub invariant sweep passed: off-ladder shadows, hover/press transforms, alias focus rings, and text-*-base stay within the audited baseline."
-echo "✅ admin wrapper-adoption sweep passed: shared field primitives, raw <button> elements, and legacy Card renders stay within the audited baseline."
-echo "✅ admin type-scale and view-colour sweep passed: no raw text sizes, and raw --m3-* colours stay in the Admin* primitives, the shell, and ActionFlowShell (D32)."
+echo "✅ hub wrapper-adoption sweep passed: shared field primitives, raw <button> elements, and legacy Card renders stay within the audited baseline."
+echo "✅ hub type-scale and view-colour sweep passed: no raw text sizes, and raw --m3-* colours stay in the Admin* primitives, the shell, and ActionFlowShell (D32)."
 echo "✅ shared type-name sweep passed: packages/shared uses the type-* roles, with no retired Material, named, or shared-scale type names."
-echo "✅ admin focus-ring guard passed: focus indicators use --tone-focus-ring."
+echo "✅ hub focus-ring guard passed: focus indicators use --tone-focus-ring."
 echo "✅ action-flow modality guard passed: no retired AdminDialog size=\"fullscreen\" usage."
-echo "✅ installed-app safe-area guard passed: client and PWA bottom chrome pads by var(--safe-area-bottom)."
+echo "✅ installed-app safe-area guard passed: app and PWA bottom chrome pads by var(--safe-area-bottom)."
 echo "✅ token_version declared in design skill (${DESIGN_VER})."

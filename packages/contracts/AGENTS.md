@@ -429,7 +429,7 @@ For new contract work, deployment artifacts move through phases:
 - Missing deploy command or unsafe dry-run for the target module
 - Bad required network config, manager defaults, or deployer wallet inputs
 - No artifact persistence path for newly deployed addresses/schema UIDs
-- No dependent config update path when shared, client, admin, or indexer reads need the address
+- No dependent config update path when shared, app, hub, or indexer reads need the address
 - Deployer wallet unfunded
 
 ### Post-Broadcast Red Flags (Block Go-Live)

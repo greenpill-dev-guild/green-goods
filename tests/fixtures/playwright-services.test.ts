@@ -15,11 +15,11 @@ describe("Playwright service selection", () => {
         "node",
         "playwright",
         "test",
-        "--project=client-ci",
+        "--project=app-ci",
         "--project",
-        "admin-ci",
+        "hub-ci",
       ])
-    ).toEqual(["client-ci", "admin-ci"]);
+    ).toEqual(["app-ci", "hub-ci"]);
   });
 
   it.each([
@@ -39,34 +39,34 @@ describe("Playwright service selection", () => {
   });
 
   it("starts only the app required by an exact project selection", () => {
-    expect(resolvePlaywrightApps({ argv: ["--project=client-ci"] })).toEqual({
-      admin: false,
-      client: true,
+    expect(resolvePlaywrightApps({ argv: ["--project=app-ci"] })).toEqual({
+      hub: false,
+      app: true,
     });
-    expect(resolvePlaywrightApps({ argv: ["--project", "admin-ci"] })).toEqual({
-      admin: true,
-      client: false,
+    expect(resolvePlaywrightApps({ argv: ["--project", "hub-ci"] })).toEqual({
+      hub: true,
+      app: false,
     });
   });
 
   it("unions multi-project app requirements", () => {
-    expect(resolvePlaywrightApps({ argv: ["--project=client-ci", "--project=admin-ci"] })).toEqual({
-      admin: true,
-      client: true,
+    expect(resolvePlaywrightApps({ argv: ["--project=app-ci", "--project=hub-ci"] })).toEqual({
+      hub: true,
+      app: true,
     });
   });
 
   it("uses PLAYWRIGHT_APP only without CLI projects and keeps unknown selectors safe", () => {
-    expect(resolvePlaywrightApps({ argv: [], playwrightApp: "client" })).toEqual({
-      admin: false,
-      client: true,
+    expect(resolvePlaywrightApps({ argv: [], playwrightApp: "app" })).toEqual({
+      hub: false,
+      app: true,
     });
     expect(
       resolvePlaywrightApps({
         argv: ["--project=client-*"],
-        playwrightApp: "client",
+        playwrightApp: "app",
       })
-    ).toEqual({ admin: true, client: true });
+    ).toEqual({ hub: true, app: true });
   });
 
   it("keeps the indexer explicit in CI and honors skip overrides", () => {
@@ -95,7 +95,7 @@ describe("Playwright test server ownership", () => {
     "false",
   ])("pins the test profile with CI=%s and refuses external servers", async (ci) => {
     vi.stubEnv("CI", ci);
-    vi.stubEnv("PLAYWRIGHT_APP", "client");
+    vi.stubEnv("PLAYWRIGHT_APP", "app");
     vi.stubEnv("SKIP_WEBSERVER", "false");
     vi.stubEnv("SKIP_INDEXER", "true");
     vi.stubEnv("APP_ENV", "development");
@@ -105,7 +105,7 @@ describe("Playwright test server ownership", () => {
     expect(servers).toHaveLength(1);
     expect(servers[0]).toMatchObject({
       command: "bun ../../scripts/dev/node-cli.js vite --mode test",
-      cwd: "./packages/client",
+      cwd: "./packages/app",
       reuseExistingServer: false,
       env: { APP_ENV: "test", NODE_ENV: "test", VITE_CHAIN_ID: "11155111" },
     });
@@ -119,7 +119,7 @@ describe("production preview profile", () => {
   });
   it("builds fresh production assets with no dev auth or worker and owns its port", async () => {
     vi.stubEnv("PLAYWRIGHT_PWA_PREVIEW", "true");
-    vi.stubEnv("PLAYWRIGHT_APP", "client");
+    vi.stubEnv("PLAYWRIGHT_APP", "app");
     vi.stubEnv("SKIP_WEBSERVER", "false");
     vi.stubEnv("SKIP_INDEXER", "true");
     const { default: config } = await import("../../playwright.config");
@@ -155,7 +155,7 @@ describe("passkey project", () => {
   it.each([
     "passkey-mock",
     "passkey-*",
-  ])("owns a reporting driver on the Client's origin for --project=%s", async (selection) => {
+  ])("owns a reporting driver on the App's origin for --project=%s", async (selection) => {
     process.argv = ["node", "playwright", "test", `--project=${selection}`];
     vi.stubEnv("CI", "true");
     vi.stubEnv("SKIP_WEBSERVER", "false");
@@ -167,8 +167,8 @@ describe("passkey project", () => {
     expect(config.workers).toBe(2);
     const servers = [config.webServer].flat();
     const driver = servers.find((server) => server?.cwd === "./packages/agent");
-    const client = servers.find((server) => server?.cwd === "./packages/client");
-    // A wildcard is an unfamiliar selector to the app resolver, so the Admin starts as well.
+    const client = servers.find((server) => server?.cwd === "./packages/app");
+    // A wildcard is an unfamiliar selector to the app resolver, so the Hub starts as well.
     expect(servers).toHaveLength(selection === "passkey-mock" ? 2 : 3);
     expect(client?.url).toBe("http://localhost:3001");
     expect(driver).toMatchObject({
@@ -185,7 +185,7 @@ describe("passkey project", () => {
       },
     });
     expect(client).toMatchObject({
-      cwd: "./packages/client",
+      cwd: "./packages/app",
       // An empty Agent address keeps a root .env from putting a running Agent behind the test.
       env: { VITE_PASSKEY_SERVER_ENABLED: "true", REPORTING_AGENT_URL: "", REPORTING_DRIVER_URL },
     });
@@ -218,12 +218,12 @@ describe("caller-managed fork profile", () => {
     expect(config.projects?.some((project) => project.name === "anvil-fork")).toBe(true);
   });
   it("still rejects an unselected fork in the runner", async () => {
-    process.argv = ["node", "playwright", "test", "--project=client-ci"];
+    process.argv = ["node", "playwright", "test", "--project=app-ci"];
     vi.stubEnv("RUN_FORK_TESTS", "true");
     await expect(import("../../playwright.config")).rejects.toThrow(/fork.*separately/i);
   });
   it("rejects mixing fork and owned Sepolia projects", async () => {
-    process.argv = ["node", "playwright", "test", "--project=anvil-fork", "--project=client-ci"];
+    process.argv = ["node", "playwright", "test", "--project=anvil-fork", "--project=app-ci"];
     vi.stubEnv("RUN_FORK_TESTS", "true");
     await expect(import("../../playwright.config")).rejects.toThrow(/fork.*separately/i);
   });

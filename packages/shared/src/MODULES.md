@@ -13,7 +13,7 @@ i18n catalogs, and Storybook-backed UI primitives.
 
 1. Consume Shared through declared `package.json#exports`; never import `shared/src/**` from
    another package.
-2. Client and admin use declared leaf entrypoints. The source-structure checker rejects the root
+2. App and hub use declared leaf entrypoints. The source-structure checker rejects the root
    barrel and broad family barrels in their source, tests, and stories. Shared production code
    also avoids its own high-fanout barrels.
 3. Choose the narrowest declared entrypoint that supplies the needed capability. A broad export
@@ -69,14 +69,13 @@ The folder inventory is checked against the source tree; avoid hand-maintained f
 | Folder | Purpose |
 | --- | --- |
 | `action/` | Action CRUD, filtering, and form schema |
-| `admin-ui/` | Admin shell and workspace state helpers |
 | `agent-reporting/` | Chat reporting ceremonies: account proof, pairing, exact publication and recovery |
 | `analytics/` | PostHog identity and page-view tracking |
 | `app/` | Browser navigation, install guidance, theme, offline, toasts, and service worker |
+| `app-ui/` | App view controllers that compose shared readers, selectors, and mutations |
 | `assessment/` | Assessment drafts, forms, and workflow orchestration |
 | `auth/` | Auth context, primary address, and user profile |
 | `blockchain/` | Chain config, base lists, ENS, deployment registry, and transaction sender |
-| `client-ui/` | Client view controllers that compose shared readers, selectors, and mutations |
 | `commitment-pooling/` | Pooling, settlement, voucher, and contributor hooks |
 | `conviction/` | Conviction strategies, pools, signals, and member power |
 | `cookie-jar/` | Cookie jar reads and admin/user mutations |
@@ -84,6 +83,7 @@ The folder inventory is checked against the source tree; avoid hand-maintained f
 | `garden/` | Garden CRUD, permissions, tabs, domains, and joining |
 | `gardener/` | Gardener profile and role resolution |
 | `greenwill/` | GreenWill reads and mutations |
+| `hub-ui/` | Hub shell and workspace state helpers |
 | `hypercerts/` | Minting, listings, attestations, allowlists, and contracts |
 | `navigation/` | URL synchronization and canvas search params |
 | `offline/` | Content preparation lifecycle, coverage and local media availability |
@@ -205,7 +205,7 @@ export.
 
 | Group | Purpose |
 | --- | --- |
-| `components/` | Shared UI primitives consumed by client and admin |
+| `components/` | Shared UI primitives consumed by app and hub |
 | `commitment-pooling/` | Public entry files; implementation stays in `modules/commitment-pooling/` and `hooks/commitment-pooling/` |
 | `profile-avatar/` | Public entry files; implementation stays in `modules/profile-avatar/`, `hooks/profile/`, and `public-contracts/` |
 | `i18n/` | Translation catalogs (`en`, `es`, `pt`) |

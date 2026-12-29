@@ -6,7 +6,7 @@ import { ContractFunctionRevertedError, encodeErrorResult, type Abi } from "viem
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { queryKeys } from "../config/query-keys";
-import { useCommitmentDialogController } from "../hooks/admin-ui/pool/useCommitmentDialogController";
+import { useCommitmentDialogController } from "../hooks/hub-ui/pool/useCommitmentDialogController";
 import {
   type CommitmentMutationInput,
   useCommitmentMutation,

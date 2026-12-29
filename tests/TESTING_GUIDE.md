@@ -18,7 +18,7 @@ bun run browser e2e --preset ui
 ### `scripts/dev/test-e2e.js`
 
 1. Starts the PM2 web fallback with `bun run dev -- web` in background
-2. ✅ Waits for services (client:3001, admin:3002)
+2. ✅ Waits for services (app:3001, hub:3002)
 3. ✅ Runs Playwright tests
 4. ✅ Auto-cleanup on exit/interrupt
 
@@ -26,12 +26,12 @@ bun run browser e2e --preset ui
 
 | File | Coverage |
 |------|----------|
-| `client.smoke.spec.ts` | Deterministic mock-auth content and disconnected-session behavior with legacy wallet storage |
-| `admin.smoke.spec.ts` | Hub mock-auth smoke |
-| `client.session-navigation.ci.spec.ts` | Mock-auth reload/logout, mobile navigation, garden return and browser history |
-| `client.offline-work-submission.ci.spec.ts` | Offline submission and recovery |
-| `client.work-approval.ci.spec.ts` | Work approval CI journey |
-| `client.work-submission.ci.spec.ts` | Required work details validation |
+| `app.smoke.spec.ts` | Deterministic mock-auth content and disconnected-session behavior with legacy wallet storage |
+| `hub.smoke.spec.ts` | Hub mock-auth smoke |
+| `app.session-navigation.ci.spec.ts` | Mock-auth reload/logout, mobile navigation, garden return and browser history |
+| `app.offline-work-submission.ci.spec.ts` | Offline submission and recovery |
+| `app.work-approval.ci.spec.ts` | Work approval CI journey |
+| `app.work-submission.ci.spec.ts` | Required work details validation |
 
 Runner counts depend on the selected project. The retired always-skipped manual
 work/offline specs supplied no active proof; use the maintained CI journeys.
@@ -55,8 +55,8 @@ Uses Chrome DevTools Protocol (CDP) with key settings:
 
 ### Qualified ceremonies
 
-The passkey preset owns virtual authenticators in `client.passkey.spec.ts` and
-`client.reporting-account.passkey.spec.ts`. It exercises strict rejection/reload
+The passkey preset owns virtual authenticators in `app.passkey.spec.ts` and
+`app.reporting-account.passkey.spec.ts`. It exercises strict rejection/reload
 and reporting account recovery against local substitutes. It does not prove a
 successful chain transaction, real-device biometrics or the hosted provider.
 See [the runner contract](README.md#projects-and-focused-runs) for current cases

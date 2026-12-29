@@ -307,9 +307,9 @@ const commandFloor = {
 const critical = { claude: "notice", codex: "notice" };
 const pathFloor = {
   // .env.example, not .env.local: the secret-file rule would block a .env.local by itself.
-  "package-env": { file: "packages/client/.env.example", claude: "block", codex: "block" },
-  "client-hooks": { file: "packages/client/src/hooks/useThing.ts", claude: "block", codex: "block" },
-  "admin-hooks": { file: "packages/admin/src/hooks/useThing.ts", claude: "block", codex: "block" },
+  "package-env": { file: "packages/app/.env.example", claude: "block", codex: "block" },
+  "app-hooks": { file: "packages/app/src/hooks/useThing.ts", claude: "block", codex: "block" },
+  "hub-hooks": { file: "packages/hub/src/hooks/useThing.ts", claude: "block", codex: "block" },
   "critical-contracts": { file: "packages/contracts/src/Garden.sol", ...critical },
   "critical-auth-provider": { file: "packages/shared/src/providers/Auth.tsx", ...critical },
   "critical-job-queue-provider": { file: "packages/shared/src/providers/JobQueue.tsx", ...critical },
@@ -319,15 +319,15 @@ const pathFloor = {
   "critical-work-hooks": { file: "packages/shared/src/hooks/work/useThing.ts", ...critical },
   "critical-vault-hooks": { file: "packages/shared/src/hooks/vault/useThing.ts", ...critical },
   "critical-blockchain-hooks": { file: "packages/shared/src/hooks/blockchain/useThing.ts", ...critical },
-  "config-manifests": { file: "packages/client/package.json", codex: "notice" },
+  "config-manifests": { file: "packages/app/package.json", codex: "notice" },
   "config-lockfile": { file: "bun.lock", codex: "notice" },
-  "config-workflows": { file: ".github/workflows/client.yml", codex: "notice" },
+  "config-workflows": { file: ".github/workflows/app.yml", codex: "notice" },
   "config-codex": { file: ".codex/hooks.json", codex: "notice" },
   "config-claude": { file: ".claude/settings.json", codex: "notice" },
   "config-agents": { file: ".agents/policy.json", codex: "notice" },
 };
 // Files no path rule may name, so an over-broad glob fails here.
-const ordinaryFiles = ["README.md", "docs/docs/index.mdx", "packages/client/src/views/Home.tsx", "packages/shared/src/utils/format.ts"];
+const ordinaryFiles = ["README.md", "docs/docs/index.mdx", "packages/app/src/views/Home.tsx", "packages/shared/src/utils/format.ts"];
 // The floor's counterpart of each policy action: Claude's hook only warns where the guard asks.
 const floorKind = {
   block: { claude: "block", codex: "block" },

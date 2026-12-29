@@ -26,10 +26,10 @@ with a map of its `src` folders, its commands, and the conventions that actually
 ```mermaid
 flowchart TB
   accTitle: Protocol data across packages
-  accDescr: Contracts emit events to Indexer. Shared wraps protocol data for Client, Admin and Agent. The text below explains Agent's direct reporting queries and the independent QA app.
+  accDescr: Contracts emit events to Indexer. Shared wraps protocol data for App, Hub and Agent. The text below explains Agent's direct reporting queries and the independent QA app.
   contracts["Contracts · protocol"] --> indexer["Indexer · event read models"]
   indexer --> shared["Shared · data, state and UI"]
-  shared --> apps["Client · Green Goods Website and App<br/>Admin · Green Goods Hub<br/>Agent · messages and API"]
+  shared --> apps["App · Green Goods Website and App<br/>Hub · Green Goods Hub<br/>Agent · messages and API"]
 ```
 
 ## The packages
@@ -41,10 +41,10 @@ flowchart TB
 | [`shared`](/builders/packages/shared) | Cross-app hooks, providers, stores, protocol modules, domain types, translations, UI foundations | Inside every app bundle | A hook, provider, store, shared UI primitive, or translation |
 | [`agent`](/builders/packages/agent) | Messaging bots and the public HTTP API | A hosted service | Bots, webhooks, or the public HTTP API |
 | [`qa`](/builders/packages/qa) | The team's two-writer QA checklist app | [qa.greengoods.app](https://qa.greengoods.app) | The QA checklist app |
-| [`admin`](/builders/packages/admin) | The Green Goods Hub, where stewards run their gardens | [admin.greengoods.app](https://admin.greengoods.app) | The Green Goods Hub |
-| [`client`](/builders/packages/client) | The Green Goods Website and the installed, offline-first Green Goods App | [greengoods.app](https://greengoods.app) | The Website or the App |
+| [`hub`](/builders/packages/hub) | The Green Goods Hub, where stewards run their gardens | [admin.greengoods.app](https://admin.greengoods.app) | The Green Goods Hub |
+| [`app`](/builders/packages/app) | The Green Goods Website and the installed, offline-first Green Goods App | [greengoods.app](https://greengoods.app) | The Website or the App |
 
-Dependencies point one way: `contracts → indexer → shared → client / admin / agent`. Contracts
+Dependencies point one way: `contracts → indexer → shared → app / hub / agent`. Contracts
 emit the events the indexer projects into read models, shared wraps both for the apps, and nothing
 points back. The agent is the one exception on the read side: its reporting services
 (`packages/agent/src/services/reporting/`) query the indexer directly rather than through shared,
@@ -57,14 +57,14 @@ from the repo root rather than inside one package.
 
 The Green Goods App, Website and Hub support Chrome and Edge 111, Safari 16.4 on macOS and iOS, and
 Firefox 128, and anything newer. In phone terms that is Android 7 or newer with Chrome updated, and
-iPhone 8 or newer. Code in `client`, `admin` and `shared` may use any feature these browsers have.
+iPhone 8 or newer. Code in `app`, `hub` and `shared` may use any feature these browsers have.
 A feature that arrived later needs a fallback, or it must only decorate.
 
 Two files own the line:
 
 - [`scripts/lib/browser-support.mjs`](https://github.com/greenpill-dev-guild/green-goods/blob/develop/scripts/lib/browser-support.mjs)
   names it as `SUPPORTED_BROWSER_TARGETS`. Both Vite configs build JavaScript and CSS for that
-  list, and so does the client's service worker build.
+  list, and so does the app's service worker build.
 - [`scripts/lib/browser-minimum-gate.js`](https://github.com/greenpill-dev-guild/green-goods/blob/develop/scripts/lib/browser-minimum-gate.js)
   checks the same line in the browser. It runs before the app's bundle, with one feature check per
   engine's minimum and no user-agent reading. Below the line, the App, the Hub and the reporting
@@ -76,7 +76,7 @@ Two files own the line:
   request's IP address, as it does for the apps' own analytics.
 
 Moving the minimum means changing both files in the same pull request. The gate is plain ES5,
-because it runs on the browsers it turns away; `packages/client/src/__tests__/browserMinimumGate.test.ts`
+because it runs on the browsers it turns away; `packages/app/src/__tests__/browserMinimumGate.test.ts`
 fails on newer syntax, and the `browser-minimum` Playwright specs check the screen in Chromium with
 the minimum's features taken away.
 
