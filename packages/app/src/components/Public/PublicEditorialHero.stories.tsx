@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react";
 import type { ReactNode } from "react";
 import { MemoryRouter } from "react-router-dom";
 import { expect, waitFor } from "storybook/test";
+import { FIXTURE_IMAGE_BANNER } from "../../../../shared/.storybook/fixtures";
 import {
   EditorialGhostButton,
   EditorialPrimaryLink,
@@ -26,8 +27,7 @@ import { PublicEditorialHero } from "./PublicEditorialHero";
  * each story is just visual context.
  */
 
-const HERO_IMG =
-  "https://images.unsplash.com/photo-1500382017468-9049fed747ef?auto=format&fit=crop&w=2200&q=80";
+const HERO_IMG = FIXTURE_IMAGE_BANNER;
 const HERO_FALLBACK = "/images/no-image-placeholder.png";
 
 /**
