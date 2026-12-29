@@ -2,7 +2,7 @@
 
 **25 December 2026.** Start with the [two-device pilot](spec.md#two-device-pilot). The [sharing contract](community-sharing.md#private-processing) owns private sessions. [D64 to D84](spec.md#decision-log) govern, and the sequences below were brought into line with them for a local garden. Two are marked as later: reading pages in the extension, and publication. The broader release sequences include capabilities outside the first test. Nothing drawn here has run on a device.
 
-**26 December 2026.** Since D91 a thing is private until its author shares it into the garden. After that the garden decides what leaves it: stewards decide now, under a written rule a vote can replace. The author still chooses whether her name appears and can take her words back until they are public. Public and Onchain are separate additions to a Local garden (D90).
+**26 December 2026.** Since D91 a thing is private until its author shares it into the garden. After that the garden decides what leaves it: stewards decide now, under a written rule a vote can replace. The author still chooses whether her name appears and can take her words back until they are public, or, for work, until a steward approves it (D156). Public and Onchain are separate additions to a Local garden (D90).
 
 ## From a shared phone to the Hub
 

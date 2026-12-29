@@ -1,6 +1,6 @@
 # Grove: acceptance and planning evidence
 
-**Status:** Product gates pending. **Updated:** 2026-12-29, to follow D64 to D174.
+**Status:** Product gates pending. **Updated:** 2026-12-29, to follow D64 to D175.
 **Scope:** [architecture](spec.md) and [implementation sequence](plan.todo.md).
 
 ## Two-device pilot
