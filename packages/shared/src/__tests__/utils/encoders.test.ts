@@ -77,11 +77,6 @@ vi.mock("../../config/blockchain", () => ({
   getEASConfig: mocks.getEASConfig,
 }));
 
-vi.mock("../../modules/data/ipfs", () => ({
-  uploadFileToIPFS: vi.fn(),
-  uploadJSONToIPFS: vi.fn(),
-}));
-
 vi.mock("../../modules/app/error-tracking", () => ({
   trackUploadBatchProgress: vi.fn(),
   trackUploadError: vi.fn(),

@@ -42,7 +42,7 @@ test("an indexer's stale source block cannot hide its lag behind live Arbitrum",
 
 
 test("live smoke refuses legacy fork processes even with a healthy public RPC", () => {
-  const services = { 3001: "client", 3002: "admin", 3005: "agent" };
+  const services = { 3001: "app", 3002: "hub", 3005: "agent" };
   for (const profile of ["local", "fork", "local-live"]) {
     const result = checkStackProfiles({
       fork: false,

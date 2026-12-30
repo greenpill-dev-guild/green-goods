@@ -62,7 +62,7 @@ function labels(
     ? Object.fromEntries(
         values
           .filter((value) => map[value] !== undefined)
-          .map((value) => [value, label(map[value] as string)])
+          .map((value) => [value, label(map[value])])
       )
     : undefined;
 }
@@ -253,7 +253,7 @@ export async function interpretTurn(
     interpreter,
     view.request,
     timeoutMs,
-    modelMeter(core)
+    modelMeter(core, ctx.binding?.participantId ?? null)
   );
   if (!proposal) return null;
   // Every reading is a proposal, checked against the snapshot it answers before anything is done.

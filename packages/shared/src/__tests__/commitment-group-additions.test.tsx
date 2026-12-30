@@ -12,8 +12,8 @@
 import { act, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { type GroupToAddTo, useAddToGroup } from "../hooks/admin-ui/pool/useAddToGroup";
-import { useFinishCreating } from "../hooks/admin-ui/pool/useFinishCreating";
+import { type GroupToAddTo, useAddToGroup } from "../hooks/hub-ui/pool/useAddToGroup";
+import { useFinishCreating } from "../hooks/hub-ui/pool/useFinishCreating";
 import type { CreationCopy, CreationSendInput } from "../modules/commitment-pooling/creation-send";
 import {
   canAddToGroup,

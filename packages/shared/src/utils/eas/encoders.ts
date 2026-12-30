@@ -117,9 +117,10 @@ export async function encodeWorkData(
   options: EncodeWorkDataOptions = {}
 ) {
   assertWorkUploadConsent(data.uploadConsent, options.uploaderAddress);
-  const { gardenAddress, authMode, attemptId } = options;
+  const { gardenAddress, authMode, attemptId, uploadBatchId: batchId } = options;
   const uploadTracking = { gardenAddress, authMode, attemptId };
   const checkpoint = options.checkpoint ?? { submittedAt: new Date().toISOString(), files: {} };
+  checkpoint.expectedFiles = data.media.length + (data.audioNotes?.length ?? 0);
   let checkpointWrite: Promise<void> = Promise.resolve();
   const persistCheckpoint = () => {
     checkpointWrite = checkpointWrite
@@ -152,8 +153,6 @@ export async function encodeWorkData(
   // Calculate total size for tracking
   const totalFiles = data.media.length;
   const totalSizeBytes = data.media.reduce((sum, file) => sum + (file?.size || 0), 0);
-
-  const batchId = options.uploadBatchId;
 
   // Track batch upload started
   trackUploadBatchProgress({
@@ -390,7 +389,7 @@ export async function encodeWorkData(
     const metadata =
       checkpoint.metadata?.contentHash === metadataHash
         ? { cid: checkpoint.metadata.cid }
-        : await uploadJSONToIPFS(metadataPayload as Record<string, unknown>, {
+        : await uploadJSONToIPFS(metadataPayload, {
             source: "encodeWorkData",
             ...uploadTracking,
             metadataType,

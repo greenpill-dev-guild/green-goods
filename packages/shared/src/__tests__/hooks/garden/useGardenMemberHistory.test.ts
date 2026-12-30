@@ -8,8 +8,8 @@ import { renderHookWithQueryClient } from "../../test-utils/query-client-render"
 import { createTestQueryClient } from "../../test-utils/query-client";
 
 vi.mock("../../../modules/data/garden-member-history", () => ({ getGardenMemberHistory: vi.fn() }));
-const garden = "0x1111111111111111111111111111111111111111";
-const account = "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+const garden = "0x1111111111111111111111111111111111111111" as const;
+const account = "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" as const;
 
 describe("useGardenMemberHistory", () => {
   it("does not request chain-wide history without a garden or account", () => {

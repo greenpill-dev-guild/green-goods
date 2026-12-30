@@ -20,11 +20,7 @@ import {
   rowsByIds,
   WORK_ATTRIBUTION_FIELDS,
 } from "./data-commitment-mappers";
-export {
-  mapClaim,
-  mapCommitmentsWithCycleState,
-  rowsByIds,
-} from "./data-commitment-mappers";
+export { mapClaim, rowsByIds } from "./data-commitment-mappers";
 import { getCommitmentId } from "./ids";
 import type {
   CommitmentClaimRequestRecord,

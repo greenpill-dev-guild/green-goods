@@ -5,7 +5,7 @@
 **Updated**: 2026-07-27
 **Companions**: `spec.md`, `diagrams.md`, `journeys.md`, `research-plan.md`.
 
-These frames define information hierarchy, states, and recovery. They do not define visual styling. The member frames belong to the planned independent `packages/community` PWA at `community.greengoods.app` and `http://localhost:3010`, after the shared-foundation gate. Admin Need frames W9–W11 belong to the fifth `/community/needs` mode; W12 is the separately gated `/community/members` Manage Members state. Funder frames extend existing `packages/client` public garden, impact, and funding surfaces.
+These frames define information hierarchy, states, and recovery. They do not define visual styling. The member frames belong to the planned independent `packages/community` PWA at `community.greengoods.app` and `http://localhost:3010`, after the shared-foundation gate. Admin Need frames W9–W11 belong to the fifth `/community/needs` mode; W12 is the separately gated `/community/members` Manage Members state. Funder frames extend existing `packages/app` public garden, impact, and funding surfaces.
 
 Implementation uses Warm Earth tokens, semantic landmarks and headings, persistent visible labels, logical focus order, visible focus, at least 44px touch targets, text plus icon/shape for state, AA contrast, one polite status announcer, limited assertive announcements, and reduced-motion behavior. Every string and state ships in en/es/pt.
 

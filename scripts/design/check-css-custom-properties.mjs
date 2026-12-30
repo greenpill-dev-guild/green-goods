@@ -4,8 +4,8 @@ import { extname, join, relative, resolve } from "node:path";
 import process from "node:process";
 
 const DEFAULT_SCAN_ROOTS = [
-  "packages/admin/src",
-  "packages/client/src",
+  "packages/hub/src",
+  "packages/app/src",
   "packages/shared/src",
   "packages/shared/.storybook",
 ];
@@ -63,7 +63,7 @@ function usage() {
     "Usage:",
     "  node scripts/design/check-css-custom-properties.mjs [--root <repo>] [--baseline <path>]",
     "",
-    "Scans admin/client/shared CSS, TS, and TSX files for var(--*) references",
+    "Scans hub/app/shared CSS, TS, and TSX files for var(--*) references",
     "that have no fallback and no matching custom-property definition.",
   ].join("\n");
 }

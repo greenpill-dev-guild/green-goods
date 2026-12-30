@@ -37,7 +37,7 @@ const DEFAULT_MAX_INDEXER_LAG_BLOCKS = 2_000;
 
 const services = [
   {
-    name: "client-pwa",
+    name: "app-pwa",
     port: 3001,
     urls: ["https://localhost:3001/?presentation=pwa", "http://localhost:3001/?presentation=pwa"],
   },
@@ -50,7 +50,7 @@ const services = [
     ],
   },
   {
-    name: "admin",
+    name: "hub",
     port: 3002,
     urls: ["https://localhost:3002", "http://localhost:3002"],
   },
@@ -537,7 +537,7 @@ function printText(payload) {
 
 export function checkStackProfiles({ inspect = inspectSurface, fork = options.fork } = {}) {
   const profile = fork ? "fork" : "local-live";
-  const mismatched = [[3001, "client"], [3002, "admin"], [3005, "agent"]]
+  const mismatched = [[3001, "app"], [3002, "hub"], [3005, "agent"]]
     .filter(([port, service]) => inspect({ port, portLive: true }).claim?.compatibilityKey !== `${service}:${profile}`)
     .map(([, service]) => service);
   return {
@@ -546,7 +546,7 @@ export function checkStackProfiles({ inspect = inspectSurface, fork = options.fo
     ready: mismatched.length === 0,
     detail: mismatched.length
       ? `Cannot verify ${profile} configuration for ${mismatched.join(", ")}. Stop the old owning launcher and restart with bun run dev${fork ? ":fork" : ""}.`
-      : `Client, admin, and agent were launched with the ${profile} profile.`,
+      : `App, hub, and agent were launched with the ${profile} profile.`,
   };
 }
 

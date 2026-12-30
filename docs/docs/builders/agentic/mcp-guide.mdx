@@ -11,7 +11,7 @@ generated_from:
   - AGENTS.md
   - scripts/data/agent-connectors.json
   - scripts/mcp/brave-devtools.mjs
-source_digest: "sha256:51e67c936cb22b9bd9be7be78e08e4e6f3fe20fd9ceba30c90d138939b00c696"
+source_digest: "sha256:0673a583c912c3820e82967ff22662c4dd3e5339721c180a5521fd08b7887497"
 source_of_truth:
   - .mcp.json
   - AGENTS.md
@@ -39,7 +39,7 @@ Projected from the checked-in MCP configuration, `.mcp.json`.
 
 | Server | Command | Arguments | Scope | Surfaces |
 |---|---|---|---|---|
-| brave-devtools | `node` | `scripts/mcp/brave-devtools.mjs` | local-browser-debugging | client, admin, docs, storybook |
+| brave-devtools | `node` | `scripts/mcp/brave-devtools.mjs` | local-browser-debugging | app, hub, docs, storybook |
 
 ### Safety boundary {#safety-boundary}
 
@@ -56,7 +56,7 @@ These are not in `.mcp.json`, and they stay out of it. Each person connects them
 | Service | What agents use it for | Rules |
 |---|---|---|
 | Linear | The durable backlog. Agents read issues and projects, file and update issues under the routing contract, and post review comments and status updates. | [.claude/context/linear-routing-rules.md](https://github.com/greenpill-dev-guild/green-goods/blob/develop/.claude/context/linear-routing-rules.md) |
-| PostHog | Product telemetry, read-only, across three projects: App, Admin, and Agent. Agents use it to check a bug report against real usage and to answer health and growth questions, choosing the project before every query. | [.claude/context/posthog-questions.md](https://github.com/greenpill-dev-guild/green-goods/blob/develop/.claude/context/posthog-questions.md) |
-| Vercel | Deployments of the client and admin apps: which commit is live, when a deploy landed, and the preview for a pull request. | [.claude/skills/qa-triage/references/intake.md](https://github.com/greenpill-dev-guild/green-goods/blob/develop/.claude/skills/qa-triage/references/intake.md) |
+| PostHog | Product telemetry, read-only, across three projects: App, Hub, and Agent. Agents use it to check a bug report against real usage and to answer health and growth questions, choosing the project before every query. | [.claude/context/posthog-questions.md](https://github.com/greenpill-dev-guild/green-goods/blob/develop/.claude/context/posthog-questions.md) |
+| Vercel | Deployments of the app and hub apps: which commit is live, when a deploy landed, and the preview for a pull request. | [.claude/skills/qa-triage/references/intake.md](https://github.com/greenpill-dev-guild/green-goods/blob/develop/.claude/skills/qa-triage/references/intake.md) |
 | GitHub | Pull requests, review threads, commit ranges, and releases. The gh CLI covers the same ground when no connector is present. | [.claude/skills/ship-change/SKILL.md](https://github.com/greenpill-dev-guild/green-goods/blob/develop/.claude/skills/ship-change/SKILL.md) |
 | Google Drive | The Gemini notes of team calls that QA triage reads, and the QA Sheet it records findings in. | [.claude/skills/qa-triage/references/intake.md](https://github.com/greenpill-dev-guild/green-goods/blob/develop/.claude/skills/qa-triage/references/intake.md) |

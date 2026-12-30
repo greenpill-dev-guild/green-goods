@@ -1,19 +1,13 @@
 import { z } from "zod";
 import { CynefinPhase, Domain } from "../../types/domain";
 
-// ---------------------------------------------------------------------------
-// Smart outcome sub-schema
-// ---------------------------------------------------------------------------
-
 const smartOutcomeSchema = z.object({
   description: z.string().trim().min(1, "Description is required"),
   metric: z.string().trim().min(1, "Select a metric"),
   target: z.number().min(0, "Target must be positive"),
 });
 
-// ---------------------------------------------------------------------------
 // Assessment creation schema (static English messages — never shown to users)
-// ---------------------------------------------------------------------------
 
 export const createAssessmentFormSchema = z
   .object({
@@ -92,9 +86,7 @@ export const createAssessmentFormSchema = z
     });
   });
 
-// ---------------------------------------------------------------------------
 // Types — inferred from the schema's inner z.object (before superRefine)
-// ---------------------------------------------------------------------------
 
 // Base schema without superRefine for clean type inference
 const baseAssessmentSchema = z.object({
@@ -117,9 +109,7 @@ export type CreateAssessmentFormInput = z.input<typeof baseAssessmentSchema>;
 export type CreateAssessmentFormOutput = z.output<typeof baseAssessmentSchema>;
 export type CreateAssessmentFormData = CreateAssessmentFormInput;
 
-// ---------------------------------------------------------------------------
 // Per-step field maps for wizard trigger() validation
-// ---------------------------------------------------------------------------
 
 /**
  * Fields validated on each wizard step.
@@ -132,10 +122,6 @@ export const assessmentStepFields = {
 } satisfies Record<string, readonly (keyof CreateAssessmentFormData)[]>;
 
 export type AssessmentStepId = keyof typeof assessmentStepFields;
-
-// ---------------------------------------------------------------------------
-// Default values
-// ---------------------------------------------------------------------------
 
 export function createDefaultAssessmentForm(): CreateAssessmentFormInput {
   return {

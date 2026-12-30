@@ -210,9 +210,10 @@ Actions define on-chain deployable work items with UI configurations.
 ### Metric Outputs
 
 `metricOutputs` names the numbers an action's reports add up to. Each output reads one or more
-inputs (`derivedFrom`) and has one unit. When one input means a different quantity depending on a
-select input, as the Infrastructure Milestone's value is kW for solar, kWh for a battery and Mbps
-for internet, each output names the options it counts with `when`:
+inputs (`derivedFrom`, an array of input keys or `[]` for report counts) and has one unit. When one
+input means a different quantity or category depending on a select input, as the Infrastructure
+Milestone's value is kW for solar, kWh for a battery and Mbps for internet, each output names the
+options it counts with `when`:
 
 ```json
 {
@@ -224,10 +225,16 @@ for internet, each output names the options it counts with `when`:
 }
 ```
 
-The deploy validator refuses two outputs in different units that read the same single input,
-unless a `when` on the same select input keeps their options apart. A percentage (`%`) may read the
-same number as a count. `script/utils/validation.test.ts` holds every action in this file to that
-rule.
+Each `when` entry must name a `select` input declared in `uiConfig.details.inputs` and map it to a
+non-empty array of that input's real `options`.
+
+The deploy validator refuses any two non-ratio outputs that read the same single input (whether
+their units differ or match), unless a `when` on the same single-select input (`multiple` unset or
+`false`) keeps their option lists disjoint and non-empty. Choose the select input that names the
+unit or quantity being measured (for example `milestoneType`, not an unrelated select such as
+`measurementMethod`): the validator checks disjointness on the schema, not whether the chosen field
+actually determines the unit. A percentage (`%`) may read the same number as a count.
+`script/utils/validation.test.ts` holds every action in this file to these rules.
 
 ## Adding a New Action Type
 
@@ -356,14 +363,14 @@ The deployment will:
 
 ## Validation
 
-Before committing changes:
+Before committing changes (from `packages/contracts`):
 
 ```bash
 # Validate JSON structure
 node -e "JSON.parse(require('fs').readFileSync('config/actions.json', 'utf8'))"
 
-# Check each metric output counts one unit
-bun run --cwd packages/contracts test --suite script script/utils/validation.test.ts
+# Validate action configs and metric output conditions
+bun run test --suite script script/utils/validation.test.ts
 
 # Test template matching
 node -e "

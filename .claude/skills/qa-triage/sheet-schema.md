@@ -137,11 +137,11 @@ The skill's surface vocabulary matches the Sheet's `Surface` column values, plus
 
 | Vocabulary | Source surface | Test tab | PostHog project |
 |---|---|---|---|
-| `Green Goods Website` | Client editorial (`packages/client` in website mode) | `Green Goods Website` | App `163591` |
+| `Green Goods Website` | Client editorial (`packages/app` in website mode) | `Green Goods Website` | App `163591` |
 | `Green Goods App` | Client app (merged surface; desktop shell or device-unspecified) | — route by prefix; merged tab pending | App `163591` |
 | `Green Goods App iOS` | Installed PWA on iOS | `Green Goods App iOS` | App `163591` |
 | `Green Goods App Android` | Installed PWA on Android | `Green Goods App Android` | App `163591` |
-| `Green Goods Hub` | The Hub (`packages/admin`) | `Green Goods Hub` | Admin `262122` |
+| `Green Goods Hub` | The Hub (`packages/hub`) | `Green Goods Hub` | Admin `262122` |
 | `Cross Surface` | Multi-surface / cross-cutting | `Cross Surface` | App + Admin (per-surface) |
 | `Docs` | Docusaurus (`docs/`) | — (no test tab) | none |
 

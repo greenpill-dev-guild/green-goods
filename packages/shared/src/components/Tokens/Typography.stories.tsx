@@ -14,10 +14,6 @@ import { useWindowEvent } from "../../hooks/utils/useEventListener";
  * rendered, so the page cannot drift from the tokens.
  */
 
-/* -------------------------------------------------------------------------- */
-/*  Data                                                                       */
-/* -------------------------------------------------------------------------- */
-
 type TypeRole = {
   className: string;
   job: string;
@@ -71,10 +67,6 @@ const roles: TypeRole[] = [
     sampleText: "36 seedlings",
   },
 ];
-
-/* -------------------------------------------------------------------------- */
-/*  Rendering helpers                                                          */
-/* -------------------------------------------------------------------------- */
 
 /**
  * Size / line height · weight · tracking, as the browser rendered them. It reads
@@ -138,10 +130,6 @@ function RoleTable() {
   );
 }
 
-/* -------------------------------------------------------------------------- */
-/*  Meta                                                                       */
-/* -------------------------------------------------------------------------- */
-
 const meta: Meta = {
   title: "Shared/Tokens/Typography",
   tags: ["autodocs"],
@@ -156,10 +144,6 @@ const meta: Meta = {
 };
 export default meta;
 type Story = StoryObj;
-
-/* -------------------------------------------------------------------------- */
-/*  Stories                                                                     */
-/* -------------------------------------------------------------------------- */
 
 /** Every role on the installed app and the Hub, with the rendered values. */
 export const Default: Story = {

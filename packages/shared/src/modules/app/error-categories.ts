@@ -65,7 +65,7 @@ export function getNetworkContext(): NetworkInfo {
  * Milliseconds since the page was loaded.
  * Useful for identifying errors that happen during startup vs. steady state.
  */
-export function getTimeSincePageLoad(): number {
+function getTimeSincePageLoad(): number {
   return Date.now() - PAGE_LOAD_TIME;
 }
 
@@ -353,23 +353,6 @@ export function trackError(error: unknown, context: ErrorContext = {}): void {
 // ============================================================================
 
 /**
- * Track a fatal error (app-crashing errors).
- */
-export function trackFatalError(
-  error: unknown,
-  context: Omit<ErrorContext, "severity"> = {}
-): void {
-  trackError(error, { ...context, severity: "fatal" });
-}
-
-/**
- * Track a warning (non-critical errors that should be monitored).
- */
-export function trackWarning(error: unknown, context: Omit<ErrorContext, "severity"> = {}): void {
-  trackError(error, { ...context, severity: "warning" });
-}
-
-/**
  * Track a contract/transaction error.
  */
 export function trackContractError(
@@ -410,13 +393,6 @@ export function trackGraphQLError(
   context: Omit<ErrorContext, "category"> = {}
 ): void {
   trackError(error, { ...context, category: "graphql" });
-}
-
-/**
- * Track a sync/offline error.
- */
-export function trackSyncError(error: unknown, context: Omit<ErrorContext, "category"> = {}): void {
-  trackError(error, { ...context, category: "sync" });
 }
 
 /**

@@ -6,10 +6,6 @@ import { logger } from "../../modules/app/logger";
 import type { Address } from "../../types/domain";
 import type { AssessmentWorkflowParams } from "../../workflows/createAssessment";
 
-// ---------------------------------------------------------------------------
-// Types
-// ---------------------------------------------------------------------------
-
 export interface AssessmentDraftRecord extends AssessmentWorkflowParams {
   /** Composite key: `assessment_draft_${gardenId}_${stewardAddress}` */
   id: string;
@@ -45,10 +41,6 @@ interface UseAssessmentDraftOptions {
   autoSaveIntervalMs?: number;
 }
 
-// ---------------------------------------------------------------------------
-// Helpers
-// ---------------------------------------------------------------------------
-
 function buildDraftKey(gardenId?: string, stewardAddress?: string, chainId?: number) {
   if (!gardenId || !stewardAddress) return null;
   return `assessment_draft_${gardenId}_${stewardAddress}${chainId === undefined ? "" : `_${chainId}`}`;
@@ -67,10 +59,6 @@ function hasMeaningfulProgress(params: AssessmentWorkflowParams): boolean {
     (params.location?.trim().length ?? 0) > 0
   );
 }
-
-// ---------------------------------------------------------------------------
-// Hook
-// ---------------------------------------------------------------------------
 
 export function useAssessmentDraft(
   gardenId?: string,
@@ -256,7 +244,6 @@ export function useAssessmentDraft(
     }
   }, [draftKey]);
 
-  // Periodic safety-net saves
   useEffect(() => {
     if (!enabled || !draftKey) return;
 

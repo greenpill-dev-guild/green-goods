@@ -1,13 +1,13 @@
 ---
 paths:
   - "packages/shared/**/*.{ts,tsx}"
-  - "packages/client/**/*.{ts,tsx}"
-  - "packages/admin/**/*.{ts,tsx}"
+  - "packages/app/**/*.{ts,tsx}"
+  - "packages/hub/**/*.{ts,tsx}"
 ---
 
 # React Patterns
 
-Rules for React code in shared, client, and admin packages. Consumer packages use the declared
+Rules for React code in shared, app, and hub packages. Consumer packages use the declared
 `@green-goods/shared/*` leaf exports for these utility hooks.
 
 ## Rule 1: Timer Cleanup in Hooks
@@ -127,14 +127,14 @@ const value = useMemo(() => ({ data, isLoading, actions }), [data, isLoading, ac
 
 The entry files are the source of truth; current shape:
 
-**Admin** (`packages/admin/src/components/Boot/AdminRoot.tsx`):
+**Admin** (`packages/hub/src/components/Boot/AdminRoot.tsx`):
 ```
 QueryPersistenceProvider > ErrorBoundary > WalletProvider
   > AuthGate (DevAuthProvider when dev `?mockAuth=`, else AuthProvider)
   > AppProvider > RouterProvider
 ```
 
-**Client** (`packages/client/src/bootstrapPublic.tsx` / `bootstrapPwa.tsx` + `PublicApp.tsx` / `PwaApp.tsx`):
+**Client** (`packages/app/src/bootstrapPublic.tsx` / `bootstrapPwa.tsx` + `PublicApp.tsx` / `PwaApp.tsx`):
 ```
 PublicRecoveryViews | AppRecoveryViews > HelmetProvider > AppErrorBoundary > AppProvider > App
   > QueryPersistenceProvider (installed app only) > AppErrorBoundary > RouterProvider

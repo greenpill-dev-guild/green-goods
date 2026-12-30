@@ -152,7 +152,7 @@ export function useMarketplaceApprovals(): UseMarketplaceApprovalsResult {
     sends: readonly ApprovalSend[],
     budget: BatchBudget
   ): Promise<HeldOrSent> => {
-    const record: Extract<MarketplacePendingSubmission, { kind: "approval" }> = {
+    const record: MarketplacePendingSubmission = {
       kind: "approval",
       steps: sends.map(({ step }) => step),
     };

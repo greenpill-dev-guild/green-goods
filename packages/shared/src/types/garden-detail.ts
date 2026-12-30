@@ -11,13 +11,6 @@ export interface TabBadgeState {
   count?: number;
 }
 
-export interface TabAction {
-  key: string;
-  label: string;
-  to?: string;
-  onSelect?: () => void;
-}
-
 export interface GardenActivityEvent {
   actorAddress?: Address;
   photo?: string;

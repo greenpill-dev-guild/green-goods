@@ -10,8 +10,6 @@ import { describe, expect, it } from "vitest";
 import { readContractQueryKey, readContractsQueryKey } from "wagmi/query";
 import {
   DEFAULT_RETRY_COUNT,
-  DEFAULT_RETRY_DELAY,
-  INDEXER_LAG_FOLLOWUP_MS,
   INDEXER_LAG_SCHEDULE_MS,
   queryInvalidation,
   queryKeys,
@@ -53,8 +51,6 @@ describe("query key constants", () => {
 
   it("keeps retry and indexer lag defaults stable", () => {
     expect(DEFAULT_RETRY_COUNT).toBe(3);
-    expect(DEFAULT_RETRY_DELAY).toBe(1_000);
-    expect(INDEXER_LAG_FOLLOWUP_MS).toBe(2_000);
     expect(INDEXER_LAG_SCHEDULE_MS).toEqual([2_000, 5_000, 15_000]);
   });
 });
@@ -76,7 +72,6 @@ describe("queryKeys", () => {
       queryKeys.conviction.all,
       queryKeys.community.all,
       queryKeys.yield.all,
-      queryKeys.platform.all,
       queryKeys.actions.all,
       queryKeys.assessments.all,
       queryKeys.gardeners.all,
@@ -188,12 +183,11 @@ describe("queryKeys", () => {
       TEST_GARDEN,
       TEST_CHAIN_ID,
     ]);
-    expect(queryKeys.greenWill.recentGrants(TEST_CHAIN_ID, 10)).toEqual([
+    expect(queryKeys.greenWill.definitions(TEST_CHAIN_ID)).toEqual([
       "greengoods",
       "greenWill",
-      "recentGrants",
+      "definitions",
       TEST_CHAIN_ID,
-      10,
     ]);
   });
 });

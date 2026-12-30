@@ -16,12 +16,12 @@ Design philosophy and visual direction for building spatial-ready, AI-driven int
 ## Route to another skill when…
 
 - You need an at-a-glance map of this skill stack (which file owns which question) → [ARCHITECTURE.md](./ARCHITECTURE.md).
-- You are doing **any admin-console UI work** (shipped console, admin prototypes, AI-generated admin design) → [admin-ux-brief.md](./admin-ux-brief.md) (the canonical brief + authoritative external references) and [interaction-patterns.md](./interaction-patterns.md) (the codified contract: action placement/alignment, dialog taxonomy and shell continuity, flow anatomy, layout, row/status anatomy, component parity, with each rule cited to shipped code). Both are MANDATORY reading before an admin design round.
+- You are doing **any admin-console UI work** (shipped console, admin prototypes, AI-generated admin design) → [hub-ux-brief.md](./hub-ux-brief.md) (the canonical brief + authoritative external references) and [interaction-patterns.md](./interaction-patterns.md) (the codified contract: action placement/alignment, dialog taxonomy and shell continuity, flow anatomy, layout, row/status anatomy, component parity, with each rule cited to shipped code). Both are MANDATORY reading before an admin design round.
 - You need implementation detail (Tailwind tokens, Radix composition, a11y checks, Storybook, i18n) → [implementation.md](./implementation.md).
 - You are about to feed a design to an AI tool or coding agent → [ai-ui-brief.md](./ai-ui-brief.md) + § Working with AI Design Tools below + the matching prompt contract.
 - You are writing or reviewing **copy** (strings, docs prose, release notes, announcements) → the [brand voice guidelines](../../../docs/docs/reference/brand-voice.mdx) (also reachable as `.claude/brand-voice-guidelines.md`); the prompt contracts below keep only the surface dialect and prompt vocabulary.
 - You need the **admin** AI prompt contract (stable core, vocabulary, never-use list) → [prompt-contract.md](./prompt-contract.md).
-- You need the **client** AI prompt contract → [client-prompt-contract.md](./client-prompt-contract.md).
+- You need the **client** AI prompt contract → [app-prompt-contract.md](./app-prompt-contract.md).
 - You need to **report a UI defect** on an admin surface (grammar, component identifiers, browser workflow) → [defect-grammar.md](./defect-grammar.md).
 - You need the **locked design decisions** (the `DL-NNN` ledger, its graduation ladder, or where a decision was codified) → [decision-log.md](./decision-log.md).
 - You are doing a **design-system alignment review** (full-repo, or stack-only when the target is just the `design/` skill stack) → [system-alignment-review.md](./system-alignment-review.md).
@@ -39,10 +39,10 @@ This skill's frontmatter `token_version` reflects the current Warm Earth token s
 | **Skill Map** | where does X live, skill stack, routing, architecture overview | [ARCHITECTURE.md](./ARCHITECTURE.md) |
 | **Design Language** | Warm Earth language, shape system, motion tokens, color direction, components, hero moments | [language.md](./language.md) |
 | **AI UI Brief** | reusable prompt contract, external reference role map, saved UI/CSS build brief | [ai-ui-brief.md](./ai-ui-brief.md) |
-| **Admin UX Brief** | admin usability brief, NN/g heuristics, GOV.UK patterns, USWDS, Laws of UX, Refactoring UI, responsive requirements | [admin-ux-brief.md](./admin-ux-brief.md) |
+| **Admin UX Brief** | admin usability brief, NN/g heuristics, GOV.UK patterns, USWDS, Laws of UX, Refactoring UI, responsive requirements | [hub-ux-brief.md](./hub-ux-brief.md) |
 | **Interaction Patterns** | action placement, alignment, right-aligned actions, stable view actions, dialog taxonomy, shell continuity, flow anatomy, two-column rail, row anatomy, state matrix, component parity | [interaction-patterns.md](./interaction-patterns.md) |
 | **Admin Prompt Contract** | admin stable core, banned terms, workspace vocabulary for AI design tools | [prompt-contract.md](./prompt-contract.md) |
-| **Client Prompt Contract** | client stable core, banned terms, PWA shell vocabulary | [client-prompt-contract.md](./client-prompt-contract.md) |
+| **Client Prompt Contract** | client stable core, banned terms, PWA shell vocabulary | [app-prompt-contract.md](./app-prompt-contract.md) |
 | **Defect Grammar** | "this looks broken", describe UI bug, component identifier lookup, defect types, browser inspect workflow | [defect-grammar.md](./defect-grammar.md) |
 | **Decision Log** | locked decision, DL-NNN, design ruling, "what did we decide about", decision ledger, codification | [decision-log.md](./decision-log.md) |
 | **Design Philosophy** | design direction, paradigm, adaptive surface, spatial, vision, progressive immersion | This file |
@@ -126,7 +126,7 @@ Then enforce it: every element speaks the same material language.
 
 ### Hub Carve-Out
 
-For `packages/admin` and steward dashboards, do not treat the Warm Earth language as permission to make the Hub theatrical. The Hub inherits warmth and concentric geometry from the design language, but expresses them through restraint: solid surfaces, quiet workspace tint, utility copy. See [prompt-contract.md](./prompt-contract.md) for the stable admin brief.
+For `packages/hub` and steward dashboards, do not treat the Warm Earth language as permission to make the Hub theatrical. The Hub inherits warmth and concentric geometry from the design language, but expresses them through restraint: solid surfaces, quiet workspace tint, utility copy. See [prompt-contract.md](./prompt-contract.md) for the stable admin brief.
 
 - Default to **Command Surface** with restrained material, strong typography, and calm workspace hierarchy.
 - Use subtle atmosphere and tint, not decorative spectacle.
@@ -139,7 +139,7 @@ For `packages/admin` and steward dashboards, do not treat the Warm Earth languag
 
 The platforms come and go. The contract is platform-agnostic and saved in [ai-ui-brief.md](./ai-ui-brief.md):
 
-1. **Feed the right context**: [ai-ui-brief.md](./ai-ui-brief.md) + root `DESIGN.md` + the matching surface DESIGN.md (`packages/admin/DESIGN.md`, `packages/client/DESIGN.pwa.md`, `packages/client/DESIGN.browser.md`, or `docs/DESIGN.md`) + the matching prompt contract when one exists (`prompt-contract.md` admin / `client-prompt-contract.md` client).
+1. **Feed the right context**: [ai-ui-brief.md](./ai-ui-brief.md) + root `DESIGN.md` + the matching surface DESIGN.md (`packages/hub/DESIGN.md`, `packages/app/DESIGN.pwa.md`, `packages/app/DESIGN.browser.md`, or `docs/DESIGN.md`) + the matching prompt contract when one exists (`prompt-contract.md` admin / `app-prompt-contract.md` client).
 2. **One screen per pass**: quality degrades when multiple screens get bundled into a single prompt.
 3. **Screenshot is the source of truth**: generated HTML is reference only. Map output back to existing components; never accept generic React.
 4. **Use the canonical palette**: `Admin*` wrappers (admin) or `@green-goods/shared` primitives (client). Flag missing primitives instead of inventing component names.
@@ -244,7 +244,7 @@ This maps to Green Goods' offline-first architecture: the offline state (service
 
 - [implementation.md](./implementation.md): implementation tooling (dialogs, component runbook, Storybook, i18n, view transitions)
 - `.claude/context/shared.md`: Hooks, stores, error utilities behind the components
-- `.claude/context/client.md`: Offline-first patterns, sync state as ambient UI indicators
+- `.claude/context/app.md`: Offline-first patterns, sync state as ambient UI indicators
 - `review`: boundary/coherence judgment when surface decomposition is in question
 
 ---

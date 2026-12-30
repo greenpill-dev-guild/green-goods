@@ -1,3 +1,4 @@
+import type { Address } from "../../types/domain";
 import { getEASConfig } from "../../config/blockchain";
 import type {
   EASAttestationRaw,
@@ -174,7 +175,7 @@ export const getWorks = async (
  * shows recent work reads `getGardenerWorkPage` instead.
  */
 export const getWorksByGardener = async (
-  gardenerAddress?: string,
+  gardenerAddress?: Address,
   chainId?: number | string,
   reader: GraphQLReader = createEasClient(chainId)
 ): Promise<EASWork[]> => {

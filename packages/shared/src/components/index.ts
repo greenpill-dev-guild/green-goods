@@ -9,9 +9,6 @@
  * that are used across both client and admin packages.
  */
 
-// Progress Components
-export type { SubmissionProgressState, SubmissionStage } from "../hooks/work/useSubmissionProgress";
-// Audio Components
 export {
   AudioPlayer,
   type AudioPlayerProps,
@@ -24,7 +21,6 @@ export {
   type AddressDisplayProps,
 } from "./AddressDisplay";
 export { Alert, type AlertProps, type AlertVariant } from "./Alert";
-// Badge Component
 export { Badge, type BadgeProps, type BadgeVariantProps, badgeVariants } from "./Badge";
 export {
   Button,
@@ -36,7 +32,6 @@ export {
 export { Chip, type ChipProps } from "./Chip";
 export { GardenMembershipDates } from "./GardenMembershipDates";
 export { IconButton, type IconButtonProps } from "./IconButton";
-// Card Components
 export {
   ActionPicker,
   type ActionPickerLayout,
@@ -59,7 +54,6 @@ export {
 // Surface Component (the solid surface primitive at four levels, DL-108)
 export { Surface, surfaceVariants } from "./Surface";
 export type { SurfaceProps, SurfaceVariantProps } from "./Surface";
-// Feedback Components
 export type {
   TxHoldFeedbackProps,
   TxInlineFeedbackProps,
@@ -73,8 +67,6 @@ export type {
 export { TransactionSuccessAffordance } from "./feedback/TransactionSuccessAffordance";
 // Canvas Components (Navigation + MainSheet + sheet-slot primitives)
 export {
-  MainSheet,
-  type MainSheetProps,
   EmptyStateShell,
   MetaStrip,
   type MetaStripItem,
@@ -97,7 +89,6 @@ export {
   type ToolbarSlot,
   GardenChip,
   type GardenChipProps,
-  NavigationBar,
   type NavigationBarProps,
   type FabAction,
   type FabConfig,
@@ -110,31 +101,23 @@ export {
   type SheetBodyProps,
   SheetDivider,
   type SheetDividerProps,
-  SheetErrorBoundary,
-  type SheetErrorBoundaryProps,
   SheetFooter,
   type SheetFooterProps,
   DISMISS_VELOCITY_THRESHOLD,
-  CHOREOGRAPHY_STAGGER_MS,
-  AppBar,
-  type AppBarProps,
   type UseCanvasResponsiveFabOptions,
   useCanvasMobileChromeHidden,
 } from "./Canvas";
-// DatePicker Components
 export {
   DatePicker,
   type DatePickerProps,
   DateRangePicker,
   type DateRangePickerProps,
 } from "./DatePicker";
-// Dialog Components
 export { ConfirmDialog, type ConfirmDialogProps } from "./Dialog";
 export { DialogShell, type DialogShellProps } from "./Dialog";
 export { PwaSheet, type PwaSheetProps } from "./Dialog";
 export { type SheetAction, SheetActions, type SheetActionsProps } from "./Dialog";
 export { ImagePreviewDialog, type ImagePreviewDialogProps } from "./Dialog";
-// Display Components
 export {
   ActionBannerFallback,
   type ActionBannerFallbackProps,
@@ -144,7 +127,6 @@ export {
   type GardenBannerFallbackProps,
 } from "./Display";
 export { ImageWithFallback, type ImageWithFallbackProps } from "./Display";
-// Error Boundary
 export { ErrorBoundary, type ErrorBoundaryProps } from "./ErrorBoundary";
 export {
   FileUploadField,
@@ -153,13 +135,8 @@ export {
 // Confidence & Verification Selectors
 export type { ConfidenceSelectorProps } from "./Form/ConfidenceSelector";
 export { ConfidenceSelector } from "./Form/ConfidenceSelector";
-export type {
-  CheckboxGroupOption,
-  CheckboxGroupProps,
-  FormCheckboxProps,
-} from "./Form/FormCheckbox";
-export { CheckboxGroup, FormCheckbox } from "./Form/FormCheckbox";
-// Form Components
+export type { FormCheckboxProps } from "./Form/FormCheckbox";
+export { FormCheckbox } from "./Form/FormCheckbox";
 export type { FormFieldWrapperProps } from "./Form/FormFieldWrapper";
 export type { FormFieldProps } from "./Form/FormFieldWrapper";
 export { FormField, FormFieldWrapper } from "./Form/FormFieldWrapper";
@@ -174,19 +151,9 @@ export type {
   TextInputProps,
 } from "./Form/ControlPrimitives";
 export { NativeSelect, Switch, Textarea, TextInput } from "./Form/ControlPrimitives";
-export type { FormLayoutProps } from "./Form/FormLayout";
-export { FormLayout } from "./Form/FormLayout";
 export type { FormTextareaProps } from "./Form/FormTextarea";
 export { FormTextarea } from "./Form/FormTextarea";
-export {
-  FormWizard,
-  type FormWizardProps,
-} from "./Form/FormWizard";
-export type { MethodSelectorProps } from "./Form/MethodSelector";
-export { MethodSelector } from "./Form/MethodSelector";
 export type { Step } from "./Form/StepIndicator";
-export { StepIndicator } from "./Form/StepIndicator";
-// Select Components
 export type { FormSelectOption, FormSelectProps } from "./Form/Select";
 export { EmptyState, type EmptyStateProps } from "./ListPrimitives";
 export {
@@ -202,14 +169,8 @@ export {
   SelectTrigger,
   SelectValue,
 } from "./Form/Select";
-// Utility Components
-export type { HydrationFallbackProps } from "./HydrationFallback";
-export { HydrationFallback } from "./HydrationFallback";
-export { ENSProgressTimeline } from "./Progress/ENSProgressTimeline";
-export { SubmissionProgress } from "./Progress/SubmissionProgress";
-// Spinner
-export type { CenteredSpinnerProps, SpinnerProps } from "./Spinner";
-export { CenteredSpinner, Spinner } from "./Spinner";
+export type { SpinnerProps } from "./Spinner";
+export { Spinner } from "./Spinner";
 export type {
   SkeletonCardProps,
   SkeletonGridProps,
@@ -220,11 +181,9 @@ export {
   SkeletonGrid,
   SkeletonText,
 } from "./Skeleton";
-// Domain Badge
 export { DomainBadge } from "./DomainBadge";
-// Status Badge
 export type { StatusBadgeProps } from "./StatusBadge";
-export { getStatusColors, StatusBadge } from "./StatusBadge";
+export { StatusBadge } from "./StatusBadge";
 // Conviction Voting Components (Tier 3 of admin design handoff)
 export {
   ConvictionMeter,
@@ -240,9 +199,7 @@ export {
   createApprovalToasts,
   createQueueToasts,
   createUpdateToasts,
-  createValidationToasts,
   createWalletProgressToasts,
-  createWorkToasts,
   showWalletProgress,
   toastMessageIds,
   toastMessageIdsUpdate,
@@ -250,18 +207,14 @@ export {
   walletProgressToasts,
   workToasts,
 } from "./Toast/presets";
-// Toast Components
 export type { ToastViewportProps, ToastViewportVariant } from "./Toast/ToastViewport";
 export { ToastViewport } from "./Toast/ToastViewport";
 export type {
   ToastAction,
   ToastDescriptor,
-  ToastHandle,
   ToastStatus,
   ToastTranslator,
 } from "./Toast/toast.service";
 export { setToastTranslator, toastService } from "./Toast/toast.service";
-export { TranslationBadge } from "./TranslationBadge";
-// Vault Components
 export type { AssetSelectorProps } from "./Vault/AssetSelector";
 export { AssetSelector } from "./Vault/AssetSelector";

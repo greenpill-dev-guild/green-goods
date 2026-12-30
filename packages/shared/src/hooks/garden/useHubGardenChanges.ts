@@ -50,11 +50,7 @@ export function useHubGardenChanges(garden: Garden | undefined) {
   // Answering join requests, changing roles and reviewing work all follow Garden management.
   const canManage = garden ? permissions.canManageGarden(garden) : false;
   // A pool's steward is its garden's steward or owner, and either may decide its promises.
-  const rolesRead = useGardenRoles(
-    gardenId as Address | undefined,
-    (account ?? undefined) as Address | undefined,
-    chainId
-  );
+  const rolesRead = useGardenRoles(gardenId as Address | undefined, account ?? undefined, chainId);
   const canDecidePromises = isPoolSteward(rolesRead.roles);
 
   const joinRequestRead = useJoinRequestCount(gardenId ?? "", {
