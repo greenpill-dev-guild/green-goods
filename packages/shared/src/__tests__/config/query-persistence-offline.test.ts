@@ -335,7 +335,13 @@ describe("reading cache entries", () => {
       state: {
         dataUpdatedAt: 1000,
         data: {
-          pages: [{ works: [row(1, 200), row(2, 200)], nextCursor: row(2, 200) }],
+          pages: [
+            {
+              works: [row(1, 200), row(2, 200), row(3, 100)],
+              nextCursor: null,
+              fromSavedList: true,
+            },
+          ],
           pageParams: [null],
         },
       },

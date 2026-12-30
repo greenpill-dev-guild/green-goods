@@ -77,17 +77,18 @@ function withPersonalPages<T extends StoredQuery>(query: T): T {
     return query;
   const saved = query.state.data as Array<{ id: string; createdAt: number }>;
   const rows = [...saved].sort(compareGardenerWork);
-  const works = rows.slice(0, limit);
-  const last = works.at(-1);
-  const nextCursor =
-    last && rows.length > limit ? { createdAt: last.createdAt, id: last.id } : null;
   const queryKey = worksKeys.mine(
     userAddress,
     chainId,
     typeof timeFilter === "string" ? timeFilter : undefined,
     limit
   );
-  const data = { pages: [{ works, nextCursor }], pageParams: [null] };
+  // This snapshot predates server-side visibility filtering. Only the hook
+  // can count the first visible page. The next online read replaces it.
+  const data = {
+    pages: [{ works: rows, nextCursor: null, fromSavedList: true }],
+    pageParams: [null],
+  };
   return { ...query, queryKey, queryHash: hashKey(queryKey), state: { ...query.state, data } };
 }
 

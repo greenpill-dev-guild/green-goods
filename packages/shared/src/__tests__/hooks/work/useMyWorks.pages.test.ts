@@ -133,6 +133,7 @@ vi.mock("../../../hooks/auth/useUser", () => ({
 }));
 
 import { worksKeys } from "../../../config/query-keys/work";
+import { restoreDurableWorkQuery } from "../../../config/query-persistence-work";
 import { useGardenApprovals } from "../../../hooks/work/useAggregatedApprovals";
 import { useMyWorks, type UseMyWorksOptions } from "../../../hooks/work/useMyWorks";
 import { getWorksByGardener } from "../../../modules/data/eas";
@@ -224,6 +225,31 @@ describe("the first page", () => {
     expect(list.current().hasOlder).toBe(expected.older);
     expect(list.ids()).toEqual((await wholeHistory()).slice(0, 50));
     expect(readsOf("getWorksByGardener")).toHaveLength(expected.wholeRequests);
+  });
+
+  it("fills the visible first page offline when a legacy snapshot includes a hidden row", async () => {
+    eas.rows = history(52);
+    const saved = await getWorksByGardener(OWNER, CHAIN);
+    const legacy = restoreDurableWorkQuery({
+      queryKey: ["greengoods", "works", "mine", OWNER, CHAIN, false, null, 50],
+      queryHash: "legacy",
+      state: { data: saved, dataUpdatedAt: Date.now() },
+    } as unknown as Parameters<typeof restoreDurableWorkQuery>[0]);
+    client.setQueryData(legacy.queryKey, legacy.state.data);
+    seams.excluded = [uid(1)];
+    client.setQueryData(worksKeys.visibility(CHAIN), {
+      chainId: CHAIN,
+      excludedWorkUIDs: seams.excluded,
+      excludedApprovalUIDs: [],
+    });
+    onlineManager.setOnline(false);
+    const list = mount();
+    await list.ready();
+    expect(list.ids()).toHaveLength(50);
+    expect(list.ids()).toContain(uid(51));
+    expect(list.ids()).not.toContain(uid(1));
+    expect(list.ids()).not.toContain(uid(52));
+    expect(pageReads()).toHaveLength(0);
   });
 
   it("leaves excluded work out before the page is counted", async () => {

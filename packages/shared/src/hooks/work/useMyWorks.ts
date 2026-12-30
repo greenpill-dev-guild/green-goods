@@ -131,7 +131,8 @@ export function useMyWorks(options: UseMyWorksOptions = {}) {
     [online.data]
   );
   /** Where the read stopped; null once the whole record was read. Undefined before any read. */
-  const readThrough = online.data?.pages.at(-1)?.nextCursor;
+  const lastPage = online.data?.pages.at(-1);
+  const readThrough = lastPage && "fromSavedList" in lastPage ? undefined : lastPage?.nextCursor;
   const localKey = worksKeys.offline("mine", chainId, activeAddress);
   useEffect(() => {
     if (!activeAddress || !indexed?.length) return;

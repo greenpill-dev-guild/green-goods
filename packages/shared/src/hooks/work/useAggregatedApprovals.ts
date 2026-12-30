@@ -10,6 +10,7 @@ import { DEFAULT_RETRY_COUNT, STALE_TIME_MEDIUM } from "../../config/query-keys/
 import { approvalsKeys } from "../../config/query-keys/work";
 import { getWorkApprovals } from "../../modules/data/eas";
 import type { EASWorkApproval } from "../../types/eas-responses";
+import type { Address } from "../../types/domain";
 
 /**
  * Fetch work approvals for multiple recipients, de-duplicate by approval ID,
@@ -42,7 +43,7 @@ export async function fetchApprovalsByRecipients(recipients: string[]) {
 }
 
 interface GardenApprovals {
-  account: string;
+  account: Address;
   gardens: string[];
   approvals: EASWorkApproval[];
 }
@@ -52,7 +53,7 @@ interface GardenApprovals {
  * which starts a new read; the last one answered stands in until then, so the list on screen does
  * not empty. `isRead` says which gardens the approvals given cover.
  */
-export function useGardenApprovals(account: string | undefined, gardens: string[]) {
+export function useGardenApprovals(account: Address | undefined, gardens: string[]) {
   const query = useQuery({
     queryKey: approvalsKeys.byMyWorkGardens(account, gardens),
     queryFn: () => fetchApprovalsByRecipients(gardens),
