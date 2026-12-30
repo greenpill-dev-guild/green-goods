@@ -13,7 +13,7 @@ import {
 import { formatUserOperationRequest, getUserOperationHash } from "viem/account-abstraction";
 import type { GrantPolicy } from "./grants";
 import type { PublicationEnvelope } from "./envelope";
-import { grantPermissionValidator } from "./kernel-permissions";
+import { grantPermissionValidator } from "./grant-permission-validator";
 import { createPermissionReader } from "./permission-management";
 
 /** Prepares and signs one installed permission; no sudo plugin/portable owner-enable signature. */

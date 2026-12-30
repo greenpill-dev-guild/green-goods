@@ -74,7 +74,7 @@ function associatedData(context: string): Buffer {
 
 export function createReportingKeyring(keys: string): ReportingKeyring {
   const versions = parseKeys(keys);
-  const current = versions[0] as KeyVersion;
+  const current = versions[0];
   const encryption = new Map(versions.map((entry) => [entry.version, entry.encryption]));
   const lookups = new Map(versions.map((entry) => [entry.version, entry.lookup]));
 

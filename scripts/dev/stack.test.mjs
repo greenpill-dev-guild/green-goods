@@ -10,22 +10,22 @@ import { fileURLToPath } from "node:url";
 
 const checkout = fileURLToPath(new URL("../..", import.meta.url));
 const orphanClaim = {
-  port: 3001, service: "client", compatibilityKey: "client:local-live", ownerId: "old-qa", ownerPid: 101,
+  port: 3001, service: "app", compatibilityKey: "app:local-live", ownerId: "old-qa", ownerPid: 101,
 };
 const orphanProcess = {
-  name: "client", pid: 202,
+  name: "app", pid: 202,
   pm2_env: { GREEN_GOODS_DEV_OWNER: "old-qa", pm_cwd: checkout },
 };
 
 test("a dead launcher can recover its still-running PM2 service", () => {
-  assert.deepEqual(findOrphanedApps([{ name: "client" }], { 3001: orphanClaim },
-    [orphanProcess], () => false), [{ name: "client", ownerId: "old-qa", ports: [3001] }]);
+  assert.deepEqual(findOrphanedApps([{ name: "app" }], { 3001: orphanClaim },
+    [orphanProcess], () => false), [{ name: "app", ownerId: "old-qa", ports: [3001] }]);
 });
 
 test("recovery leaves live launchers and unverified listeners untouched", () => {
-  assert.deepEqual(findOrphanedApps([{ name: "client" }], { 3001: orphanClaim },
+  assert.deepEqual(findOrphanedApps([{ name: "app" }], { 3001: orphanClaim },
     [orphanProcess], () => true), []);
-  assert.deepEqual(findOrphanedApps([{ name: "client" }], { 3001: orphanClaim },
+  assert.deepEqual(findOrphanedApps([{ name: "app" }], { 3001: orphanClaim },
     [], () => false), []);
 });
 
@@ -44,7 +44,7 @@ test("recovery refuses mismatched PM2 owners, checkouts, and duplicate names", (
     [{ ...orphanProcess, pm2_env: { ...orphanProcess.pm2_env, pm_cwd: "/another/checkout" } }],
     [orphanProcess, orphanProcess],
   ]) {
-    assert.throws(() => findOrphanedApps([{ name: "client" }], { 3001: orphanClaim },
+    assert.throws(() => findOrphanedApps([{ name: "app" }], { 3001: orphanClaim },
       processes, () => false), /Cannot verify/);
   }
 });
@@ -61,8 +61,8 @@ test("indexer recovery requires consistent ownership across its present claims",
 
 test("default launch starts local app services and keeps extras opt-in", () => {
   const parse = (...args) => parseArgs(["node", "stack.js", ...args]);
-  assert.deepEqual(parse().names, ["admin", "client", "agent", "indexer"]);
-  assert.deepEqual(parse("fork").names, ["anvil-arbitrum", "admin", "client", "agent", "indexer"]);
+  assert.deepEqual(parse().names, ["hub", "app", "agent", "indexer"]);
+  assert.deepEqual(parse("fork").names, ["anvil-arbitrum", "hub", "app", "agent", "indexer"]);
   assert.ok(!parse("full").names.includes("anvil-arbitrum"));
   assert.equal(parse().group, "local");
   assert.ok(parse("full").names.includes("storybook"));
@@ -89,7 +89,7 @@ async function ecosystemApps(environment) {
   }
 }
 
-test("repository-managed client polling defaults on and honors an explicit override", async () => {
+test("repository-managed app polling defaults on and honors an explicit override", async () => {
   const fixture = await mkdtemp(path.join(tmpdir(), "green-goods-ecosystem-"));
   const configPath = path.join(fixture, "ecosystem.config.cjs");
   await copyFile(fileURLToPath(new URL("../../ecosystem.config.cjs", import.meta.url)), configPath);
@@ -101,7 +101,7 @@ test("repository-managed client polling defaults on and honors an explicit overr
       [
         "-e",
         `const config = require(${JSON.stringify(configPath)}); ` +
-          `process.stdout.write(config.apps.find((app) => app.name === "client").env.VITE_USE_POLLING);`,
+          `process.stdout.write(config.apps.find((app) => app.name === "app").env.VITE_USE_POLLING);`,
       ],
       { encoding: "utf8", env: environment }
     );
@@ -125,7 +125,7 @@ test("disabled local Vite connections replace inherited values with non-local se
     [
       "-e",
       `const config = require(${JSON.stringify(configPath)}); ` +
-        `process.stdout.write(JSON.stringify(config.apps.find((app) => app.name === "client").env));`,
+        `process.stdout.write(JSON.stringify(config.apps.find((app) => app.name === "app").env));`,
     ],
     {
       encoding: "utf8",
@@ -166,7 +166,7 @@ test("disabling the local agent ignores a loopback agent URL from the root env f
       [
         "-e",
         `const config = require(${JSON.stringify(configPath)}); ` +
-          `process.stdout.write(config.apps.find((app) => app.name === "client").env.VITE_API_BASE_URL);`,
+          `process.stdout.write(config.apps.find((app) => app.name === "app").env.VITE_API_BASE_URL);`,
       ],
       { encoding: "utf8", env: { VITE_DISABLE_LOCAL_AGENT: "true" } }
     );
@@ -239,7 +239,7 @@ test("a smoke process that cannot start never reports QA readiness", async () =>
 
 test("live profiles preserve the configured indexer while overriding stale fork settings", () => {
   for (const group of ["local", "full", "web", ""]) {
-    for (const name of ["client", "admin", "agent"]) {
+    for (const name of ["app", "hub", "agent"]) {
       const { env } = applyGroupEnvironment({ name, env: {
         VITE_DEV_CHAIN_MODE: "arbitrum_fork", VITE_CHAIN_ID: "31337",
         VITE_LOCAL_FORK_RPC_URL: "http://127.0.0.1:3009", VITE_ENABLE_ANVIL_WALLETS: "true",
@@ -261,7 +261,7 @@ test("disabled local Vite connections survive the final stack profile merge", ()
   for (const group of ["local", "fork", "full", "web", "prod", "prod-mirror", ""]) {
     const { env } = applyGroupEnvironment(
       {
-        name: "client",
+        name: "app",
         env: {
           VITE_DISABLE_LOCAL_CHAIN: "true",
           VITE_DISABLE_LOCAL_AGENT: "true",
@@ -284,13 +284,13 @@ test("disabled local Vite connections survive the final stack profile merge", ()
 
 test("fork keeps its local indexer even when a hosted indexer is configured", () => {
   const { env } = applyGroupEnvironment(
-    { name: "client", env: { VITE_ENVIO_INDEXER_URL: "https://hosted.example/v1/graphql" } },
+    { name: "app", env: { VITE_ENVIO_INDEXER_URL: "https://hosted.example/v1/graphql" } },
     "fork"
   );
   assert.equal(env.VITE_ENVIO_INDEXER_URL, "http://localhost:3006/v1/graphql");
 });
 
-const launchClient = (env, group = "local") => [applyGroupEnvironment({ name: "client", env }, group)];
+const launchClient = (env, group = "local") => [applyGroupEnvironment({ name: "app", env }, group)];
 
 test("the startup notice reports the connections the apps received", () => {
   const configured = process.env.VITE_ENVIO_INDEXER_URL;
@@ -353,14 +353,14 @@ test("custom connections skip the startup smoke instead of certifying other serv
 
 test("reuse is refused when a live service was started with different connections", () => {
   const [requested] = launchClient({ VITE_ENVIO_INDEXER_URL: "https://hosted.example/v1/graphql" });
-  const running = (env) => [{ name: "client", pm2_env: { ...requested.env, ...env } }];
+  const running = (env) => [{ name: "app", pm2_env: { ...requested.env, ...env } }];
   assert.deepEqual(reuseMismatches([requested], running({})), []);
   assert.deepEqual(
     reuseMismatches([requested], running({
       VITE_ENVIO_INDEXER_URL: "http://localhost:3006/v1/graphql",
       VITE_API_BASE_URL: "https://agent.greengoods.app",
     })),
-    ["client (VITE_ENVIO_INDEXER_URL, VITE_API_BASE_URL)"]
+    ["app (VITE_ENVIO_INDEXER_URL, VITE_API_BASE_URL)"]
   );
   // Without a running process to compare, reuse is left to the lease contract.
   assert.deepEqual(reuseMismatches([requested], []), []);
@@ -378,14 +378,14 @@ test("reuse is refused when the network or service worker switch differs", async
   assert.deepEqual(await request({ GREEN_GOODS_DEV_LAN: "TRUE" }), closed);
   assert.deepEqual(reuseMismatches(open, running(open)), []);
   assert.deepEqual(reuseMismatches(open, running(closed)), [
-    "admin (GREEN_GOODS_DEV_LAN)",
-    "client (GREEN_GOODS_DEV_LAN)",
+    "hub (GREEN_GOODS_DEV_LAN)",
+    "app (GREEN_GOODS_DEV_LAN)",
   ]);
   assert.deepEqual(reuseMismatches(closed, running(open)), [
-    "admin (GREEN_GOODS_DEV_LAN)",
-    "client (GREEN_GOODS_DEV_LAN)",
+    "hub (GREEN_GOODS_DEV_LAN)",
+    "app (GREEN_GOODS_DEV_LAN)",
   ]);
-  assert.deepEqual(reuseMismatches(pwa, running(closed)), ["client (VITE_ENABLE_SW_DEV)"]);
+  assert.deepEqual(reuseMismatches(pwa, running(closed)), ["app (VITE_ENABLE_SW_DEV)"]);
   // A server started before the launcher recorded the switch was started with it off.
   assert.deepEqual(reuseMismatches(closed, running(closed, { GREEN_GOODS_DEV_LAN: undefined })), []);
 });
@@ -397,17 +397,17 @@ test("the network and service worker switches do not skip the startup smoke", as
 });
 
 test("fork must be explicit and cannot reuse live or legacy local services", () => {
-  const { env } = applyGroupEnvironment({ name: "client" }, "fork");
+  const { env } = applyGroupEnvironment({ name: "app" }, "fork");
   assert.equal(env.VITE_DEV_CHAIN_MODE, "arbitrum_fork");
   assert.equal(env.VITE_LOCAL_FORK_RPC_URL, "http://127.0.0.1:3009");
   assert.equal(env.VITE_ENABLE_ANVIL_WALLETS, "true");
-  assert.notEqual(compatibilityKey("local", "client"), "client:local");
-  assert.notEqual(compatibilityKey("local", "client"), compatibilityKey("fork", "client"));
+  assert.notEqual(compatibilityKey("local", "app"), "app:local");
+  assert.notEqual(compatibilityKey("local", "app"), compatibilityKey("fork", "app"));
 });
 
 test("optional hosted profiles retain their agent and indexer routing", () => {
-  const hosted = applyGroupEnvironment({ name: "client" }, "prod").env;
-  const mirror = applyGroupEnvironment({ name: "client" }, "prod-mirror").env;
+  const hosted = applyGroupEnvironment({ name: "app" }, "prod").env;
+  const mirror = applyGroupEnvironment({ name: "app" }, "prod-mirror").env;
   assert.equal(hosted.VITE_API_BASE_URL, "https://agent.greengoods.app");
   assert.equal(mirror.VITE_API_BASE_URL, hosted.VITE_API_BASE_URL);
   assert.equal(mirror.VITE_ENVIO_INDEXER_URL, "http://localhost:3006/v1/graphql");
@@ -427,7 +427,7 @@ test("fork startup explicitly requests fork-only smoke checks", async () => {
 
 
 test("restarting live dev recovers the old fork stack, including Anvil", () => {
-  const ports = { admin: [3002], client: [3001], agent: [3005], indexer: [3006, 3007, 3008], "anvil-arbitrum": [3009] };
+  const ports = { hub: [3002], app: [3001], agent: [3005], indexer: [3006, 3007, 3008], "anvil-arbitrum": [3009] };
   const apps = Object.keys(ports).map(name => ({ name }));
   const claims = Object.fromEntries(apps.flatMap(({ name }) => ports[name].map(port => [port, {
     ...orphanClaim, port, service: name, compatibilityKey: `${name}:local`,

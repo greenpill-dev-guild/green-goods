@@ -21,6 +21,8 @@ import {
 } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 import { mainnet } from "viem/chains";
+import { loggableErrorName } from "./loggable-error";
+import { loggers } from "./logger";
 import {
   createPasskeyAddressDeriver,
   createSqlitePasskeyDirectoryStore,
@@ -59,7 +61,11 @@ async function isRegistrationEnabled(projectToken: string): Promise<boolean> {
       flag?.enabled === true &&
       (flag.variant === null || flag.variant === undefined)
     );
-  } catch {
+  } catch (error) {
+    loggers.api.warn(
+      { errorName: loggableErrorName(error) },
+      "ENS registration flag could not be read; registration stays off"
+    );
     return false;
   }
 }

@@ -1,15 +1,9 @@
 import type { Enum } from "envio";
 
-import {
-  CAPITAL_TYPE_MAP,
-  DOMAIN_TYPE_MAP,
-  ENS_NAME_TYPE_MAP,
-  WEIGHT_SCHEME_MAP,
-} from "./constants";
+import { CAPITAL_TYPE_MAP, DOMAIN_TYPE_MAP } from "./constants";
 
 type Capital = Enum<"Capital">;
 type Domain = Enum<"Domain">;
-type WeightScheme = Enum<"WeightScheme">;
 
 export function mapDomainType(value: bigint): Domain {
   return DOMAIN_TYPE_MAP[Number(value)] ?? "UNKNOWN";
@@ -26,12 +20,4 @@ export function expandDomainMask(mask: number): Domain[] {
 
 export function mapCapitalType(value: bigint): Capital {
   return CAPITAL_TYPE_MAP[Number(value)] ?? "UNKNOWN";
-}
-
-export function mapWeightScheme(value: bigint): WeightScheme {
-  return WEIGHT_SCHEME_MAP[Number(value)] ?? "LINEAR";
-}
-
-export function mapENSNameType(value: bigint): string {
-  return ENS_NAME_TYPE_MAP[Number(value)] ?? "Gardener";
 }

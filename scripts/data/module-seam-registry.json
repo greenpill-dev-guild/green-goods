@@ -75,8 +75,8 @@
       "publicSpecifier": "@green-goods/shared/commitment-pooling",
       "interfaceSummary": "Provides the declared stable domain surface for commitment pooling reads, commands, controllers, selectors, and types without exposing Shared internals.",
       "dependencyCategory": "true-external",
-      "compositionRoots": ["packages/client/src/views/Home/Garden/GardenPage.tsx"],
-      "directConsumers": ["packages/client/src/views/Home/Garden/WorkFulfills.tsx"],
+      "compositionRoots": ["packages/app/src/views/Home/Garden/GardenPage.tsx"],
+      "directConsumers": ["packages/app/src/views/Home/Garden/WorkFulfills.tsx"],
       "proof": {
         "direct": ["packages/shared/src/__tests__/commitment-pooling.test.ts"],
         "conformance": ["packages/shared/src/__tests__/commitment-pooling-read-repository.test.ts"],

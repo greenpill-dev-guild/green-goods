@@ -2,11 +2,7 @@ import type { Commitment, CommitmentFunding, CommitmentPayoutPlan } from "envio"
 
 import { createCommitment } from "./commitment-pool-factories";
 import { poolingEntityId } from "./commitment-pool-projections";
-
-type EntityStore<T extends { readonly id: string }> = {
-  get(id: string): Promise<T | undefined>;
-  set(entity: T): void;
-};
+import type { EntityStore } from "./types";
 
 export type FundingReconciliationContext = {
   Commitment: EntityStore<Commitment>;

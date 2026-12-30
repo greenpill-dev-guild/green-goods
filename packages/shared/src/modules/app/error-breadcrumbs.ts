@@ -2,10 +2,6 @@ import { logger } from "./logger";
 
 const IS_DEBUG = import.meta.env.VITE_POSTHOG_DEBUG === "true";
 
-// ============================================================================
-// BREADCRUMB TRAIL
-// ============================================================================
-
 export interface BreadcrumbEntry {
   /** When the action occurred */
   timestamp: number;
@@ -44,11 +40,4 @@ export function addBreadcrumb(action: string, data?: Record<string, unknown>): v
  */
 export function getBreadcrumbs(): BreadcrumbEntry[] {
   return [...breadcrumbs];
-}
-
-/**
- * Clear all breadcrumbs (e.g., on logout).
- */
-export function clearBreadcrumbs(): void {
-  breadcrumbs.length = 0;
 }

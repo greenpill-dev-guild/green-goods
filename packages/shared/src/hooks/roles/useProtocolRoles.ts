@@ -46,7 +46,7 @@ async function readProtocolRoles(account: Address, chainId: number) {
       hatId === 0n
         ? false
         : readContract(config, {
-            address: hats as Address,
+            address: hats,
             abi: WEARER_ABI,
             functionName: "isWearerOfHat",
             args: [account, BigInt(hatId)],

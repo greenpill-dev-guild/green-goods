@@ -36,7 +36,7 @@ export function useConvictionStrategies(
   let resolvedOptions: UseConvictionStrategiesOptions;
 
   if (typeof communityAddressOrOptions === "string") {
-    communityAddress = communityAddressOrOptions as Address;
+    communityAddress = communityAddressOrOptions;
     resolvedOptions = options;
   } else {
     communityAddress = undefined;
@@ -77,6 +77,6 @@ export function useConvictionStrategies(
 
   return {
     ...query,
-    strategies: (query.data ?? []) as Address[],
+    strategies: query.data ?? [],
   };
 }

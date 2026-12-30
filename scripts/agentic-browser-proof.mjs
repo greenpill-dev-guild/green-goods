@@ -43,15 +43,15 @@ function resolveWebMcpLaunch(mode = process.env.GREEN_GOODS_BROWSER_PROOF_WEBMCP
 
 const surfaces = [
   {
-    name: "client",
-    root: path.join(repoRoot, "packages/client/dist"),
+    name: "app",
+    root: path.join(repoRoot, "packages/app/dist"),
     publicRoot: true,
     spaFallback: true,
     routes: ["/", "/fund", "/impact", "/gardens", "/actions", "/cookies", "/vaults"],
   },
   {
-    name: "admin",
-    root: path.join(repoRoot, "packages/admin/dist"),
+    name: "hub",
+    root: path.join(repoRoot, "packages/hub/dist"),
     publicRoot: false,
     spaFallback: true,
     routes: ["/", "/review/work", "/actions", "/profile"],

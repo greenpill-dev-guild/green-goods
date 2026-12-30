@@ -15,10 +15,6 @@ const TEST_GARDEN = "0x2222222222222222222222222222222222222222";
 const mockGetGardenVaults = vi.fn();
 const mockGetAllGardenVaults = vi.fn();
 
-vi.mock("../../../config/blockchain", () => ({
-  DEFAULT_CHAIN_ID: 11155111,
-}));
-
 vi.mock("../../../config/default-chain", () => ({
   DEFAULT_CHAIN_ID: 11155111,
 }));

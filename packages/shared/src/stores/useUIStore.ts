@@ -81,7 +81,6 @@ export type UIState = {
   /** Invalidates history snapshots when the signed-in identity changes; never persisted. */
   dashboardNavigationId: string;
   commitmentsSheetReturnState?: CommitmentsDashboardReturnState;
-  // Work dashboard/modal controls
   isWorkDashboardOpen: boolean;
   /** Tab the dashboard should open to (consumed once on mount); undefined = default tab. */
   workDashboardInitialTab?: WorkDashboardTab;
@@ -166,7 +165,6 @@ export type UIState = {
   /** True while at least one sheet or dialog is registered as open. */
   isAnySheetOpen: () => boolean;
 
-  // Sidebar controls (admin)
   sidebarOpen: boolean;
   setSidebarOpen: (open: boolean) => void;
   toggleSidebar: () => void;

@@ -9,10 +9,6 @@ import { waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { renderHookWithQueryClient } from "../../test-utils/query-client-render";
 
-// ============================================================================
-// MOCKS
-// ============================================================================
-
 const mockReadContract = vi.fn();
 
 const ENS_ADDRESS = "0xENSContract000000000000000000000000000001";
@@ -50,20 +46,12 @@ vi.mock("../../../utils/blockchain/contracts", () => ({
   })),
 }));
 
-vi.mock("../../../config/blockchain", () => ({
-  DEFAULT_CHAIN_ID: 11155111,
-}));
-
 vi.mock("../../../config/default-chain", () => ({
   DEFAULT_CHAIN_ID: 11155111,
 }));
 
 // Import after mocks
 import { useProtocolMemberStatus } from "../../../hooks/ens/useProtocolMemberStatus";
-
-// ============================================================================
-// TESTS
-// ============================================================================
 
 describe("useProtocolMemberStatus", () => {
   beforeEach(() => {
@@ -73,10 +61,6 @@ describe("useProtocolMemberStatus", () => {
   afterEach(() => {
     vi.restoreAllMocks();
   });
-
-  // --------------------------------------------------------------------------
-  // Disabled conditions
-  // --------------------------------------------------------------------------
 
   describe("disabled conditions", () => {
     it("does not fetch when address is undefined", () => {
@@ -98,16 +82,11 @@ describe("useProtocolMemberStatus", () => {
 
       expect(result.current.fetchStatus).toBe("idle");
 
-      // Restore mock
       (getNetworkContracts as ReturnType<typeof vi.fn>).mockReturnValue({
         greenGoodsENS: ENS_ADDRESS,
       });
     });
   });
-
-  // --------------------------------------------------------------------------
-  // Membership checks
-  // --------------------------------------------------------------------------
 
   describe("membership checks", () => {
     it("returns true when user wears the protocol hat", async () => {

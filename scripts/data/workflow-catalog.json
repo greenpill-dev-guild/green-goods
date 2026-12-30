@@ -1,9 +1,9 @@
 {
   "purpose": "Reader-facing purpose and use case for every GitHub Actions workflow. The docs generator renders this with the triggers and jobs it reads from the workflow files; a workflow file without an entry, or an entry without a file, fails the generator tests.",
   "workflows": {
-    ".github/workflows/admin.yml": {
-      "purpose": "Builds and tests the Green Goods Hub when admin code, the shared code it imports, or the shared test support changes.",
-      "useCase": "A change under packages/admin or the shared UI and hooks it depends on.",
+    ".github/workflows/hub.yml": {
+      "purpose": "Builds and tests the Green Goods Hub when hub code, the shared code it imports, or the shared test support changes.",
+      "useCase": "A change under packages/hub or the shared UI and hooks it depends on.",
       "required": false
     },
     ".github/workflows/agent.yml": {
@@ -26,9 +26,9 @@
       "useCase": "Every pull request on any base branch. Branch protection points here instead of at the per-package workflows.",
       "required": true
     },
-    ".github/workflows/client.yml": {
-      "purpose": "Builds, tests, and runs the client Playwright project for the Green Goods Website and App.",
-      "useCase": "Client views, routes, service worker, PWA packaging, or the shared UI they render.",
+    ".github/workflows/app.yml": {
+      "purpose": "Builds, tests, and runs the app Playwright project for the Green Goods Website and App.",
+      "useCase": "App views, routes, service worker, PWA packaging, or the shared UI they render.",
       "required": false
     },
     ".github/workflows/codeql-cache-prune.yml": {
@@ -52,7 +52,7 @@
       "required": false
     },
     ".github/workflows/coverage-nightly.yml": {
-      "purpose": "Enforces the measured contract coverage floors. Shared, Client and Admin pull requests hold their own floors, so a contract floor miss here cannot hide a package floor miss.",
+      "purpose": "Enforces the measured contract coverage floors. Shared, App and Hub pull requests hold their own floors, so a contract floor miss here cannot hide a package floor miss.",
       "useCase": "Nightly at 08:43 UTC and after every push to main.",
       "required": false
     },
@@ -67,7 +67,7 @@
       "required": false
     },
     ".github/workflows/deploy-smoke.yml": {
-      "purpose": "Read-only checks of what is deployed, from scripts/dev/smoke-prod.js in public mode: the agent's /health and its browser-origin allowlist, the hosted indexer and its lag behind Arbitrum, the Arbitrum RPC and contract bytecode, and that the Client, Admin and Docs sites respond. It never writes, signs or sends a transaction. A failure is a red run, and GitHub's notification is the alert.",
+      "purpose": "Read-only checks of what is deployed, from scripts/dev/smoke-prod.js in public mode: the agent's /health and its browser-origin allowlist, the hosted indexer and its lag behind Arbitrum, the Arbitrum RPC and contract bytecode, and that the App, Hub and Docs sites respond. It never writes, signs or sends a transaction. A failure is a red run, and GitHub's notification is the alert.",
       "useCase": "Every six hours, or on demand after a deploy.",
       "required": false
     },
@@ -87,7 +87,7 @@
       "required": false
     },
     ".github/workflows/lighthouse-weekly.yml": {
-      "purpose": "Audits the Client and Admin production builds with Lighthouse on two profiles. Desktop uses the same configuration as the manual lighthouse operation in the Client and Admin workflows. Mobile loads the Website, the signed-out App and the signed-out Hub cold, three runs each, on a pinned phone profile. Every run with its commit, browser, CPU and network settings, and each route's median and range beside the measured baseline, go to the job summary and the artifacts. A slow median only warns.",
+      "purpose": "Audits the App and Hub production builds with Lighthouse on two profiles. Desktop uses the same configuration as the manual lighthouse operation in the App and Hub workflows. Mobile loads the Website, the signed-out App and the signed-out Hub cold, three runs each, on a pinned phone profile. Every run with its commit, browser, CPU and network settings, and each route's median and range beside the measured baseline, go to the job summary and the artifacts. A slow median only warns.",
       "useCase": "Weekly on develop, Mondays at 07:23 UTC, or on demand; a dispatch can add a controlled CPU slowdown to check that the mobile warnings fire.",
       "required": false
     },
@@ -127,7 +127,7 @@
       "required": false
     },
     ".github/workflows/webkit-nightly.yml": {
-      "purpose": "Runs the Client smoke spec and the two offline specs on Playwright WebKit through the mobile-safari project. Pull requests run Chromium only, so this is the lane that catches Safari-engine breaks; a failure is a red run, never a merge blocker.",
+      "purpose": "Runs the App smoke spec and the two offline specs on Playwright WebKit through the mobile-safari project. Pull requests run Chromium only, so this is the lane that catches Safari-engine breaks; a failure is a red run, never a merge blocker.",
       "useCase": "Nightly at 06:17 UTC, or on demand after a change to offline, service worker or storage code.",
       "required": false
     }

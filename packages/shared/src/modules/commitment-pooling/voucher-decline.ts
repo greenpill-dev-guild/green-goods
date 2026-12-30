@@ -4,7 +4,7 @@ import type { ContractCall } from "../transactions/types";
 import { serviceLiveCall } from "./service-access-live-commands";
 import type { ServiceAccessSnapshot } from "./service-access-types";
 import type { ServiceVoucherSetup, VoucherSetupAction } from "./service-access-voucher-types";
-import { context, same, type Dependencies } from "./voucher-console-live-context";
+import { context, type Dependencies } from "./voucher-console-live-context";
 
 /**
  * After a steward declines a voucher booking, the vouchers go back through the source's own abort
@@ -35,7 +35,7 @@ export function selectVoucherDecline(
     if (row.source.acceptedEver !== null) return { kind: "done" };
     const pending =
       s.consent?.state === "pending" &&
-      same(s.consent.claimHash, a.claimHash) &&
+      s.consent.claimHash.toLowerCase() === a.claimHash.toLowerCase() &&
       s.consent.requestNonce === a.requestNonce;
     const pastDeadline =
       row.source.timestamp !== null && row.source.timestamp > a.acceptanceDeadline;

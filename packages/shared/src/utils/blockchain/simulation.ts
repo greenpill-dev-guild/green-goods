@@ -93,7 +93,6 @@ export async function simulateTransaction(
       result,
     };
   } catch (error) {
-    // Parse the contract error
     const parsed = parseContractError(error);
 
     return {
@@ -125,12 +124,11 @@ export async function simulateJoinGarden(
   abi?: Abi,
   chainId?: number
 ): Promise<SimulationResult> {
-  // Import GardenAccountABI dynamically to avoid circular deps
   const { GardenAccountABI } = await import("./contracts");
 
   return simulateTransaction(
     gardenAddress,
-    abi || (GardenAccountABI as Abi),
+    abi || GardenAccountABI,
     "joinGarden",
     [],
     userAddress,

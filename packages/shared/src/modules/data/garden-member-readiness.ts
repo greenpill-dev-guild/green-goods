@@ -75,7 +75,7 @@ async function readOne(
   signal?: AbortSignal
 ): Promise<GardenMemberReadiness> {
   const config = getEASConfig(scope.chainId);
-  // Hidden work is read too: it was still sent (Afo, 23 Nov 2026), though it is never approved here.
+  // Hidden work is read too: it was still sent, though it is never approved here.
   const where = {
     schemaId: { equals: config.WORK.uid },
     recipient: { equals: easStoredAddress(scope.garden) },

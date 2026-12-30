@@ -5,7 +5,7 @@ slug: /community/funder-guide/donating-to-a-garden
 description: "Give directly to a garden's shared fund from the public Fund page, and know where the money goes after you send it."
 audience: funder
 owner: docs
-last_verified: "2026-10-13"
+last_verified: "2026-12-29"
 feature_status: Live
 goal: "Walk a funder through one donation from the public Fund page, with an honest account of what happens to it."
 difficulty: "quickstart"
@@ -14,10 +14,11 @@ prereqs: "A crypto wallet with DAI or WETH on the Arbitrum network, and a little
 next_steps: "/community/funder-guide/funding-a-garden"
 persona_context: "Funders giving direct support to a garden whose work they have read."
 source_of_truth:
-  - packages/client/src/views/Public/Fund.tsx
-  - packages/client/src/components/Public/PublicGardenRow.tsx
-  - packages/client/src/components/Public/PublicFundingCard.tsx
-  - packages/client/src/views/Public/GardenDetail.tsx
+  - packages/shared/src/config/app.ts
+  - packages/app/src/views/Public/Fund.tsx
+  - packages/app/src/components/Public/PublicGardenRow.tsx
+  - packages/app/src/components/Public/PublicFundingCard.tsx
+  - packages/app/src/views/Public/GardenDetail.tsx
   - packages/shared/src/hooks/cookie-jar/useCookieJarDeposit.ts
   - packages/shared/src/hooks/cookie-jar/useGardenCookieJars.ts
   - packages/contracts/src/modules/CookieJar.sol
@@ -48,8 +49,8 @@ A donation is a gift to one garden. It goes into that garden's shared fund, wher
 1. Open [greengoods.app/fund](https://greengoods.app/fund).
 2. Under **Find a Garden to support**, find the garden.
 3. Tap **Donate** on its row. A window opens titled **Donate to**, with the garden's name.
-4. Enter the **Amount**, in dollars.
-5. Under **Payment currency**, choose the token to pay with, usually **DAI** or **WETH**. If you choose WETH, the window shows roughly how much WETH that is at the current price.
+4. Enter the **Amount**, in dollars by default.
+5. Under **Payment currency**, choose the token to pay with, usually **DAI** or **WETH**. When you choose **WETH**, a **USD** / **WETH** toggle appears beside **Amount** so you can enter dollars or WETH directly. Check the `$` or `WETH` unit beside the box. In USD mode, the window shows roughly how much WETH that is at the current price; in WETH mode, it shows the dollar estimate when the live price is available.
 
 <GuideImage src="/img/screenshots/guide-donate-form.webp" alt="Donate to Riverside Commons Garden shows a 50 dollar amount, DAI and WETH choices, and Donate 50 dollars in DAI." loading="lazy" width="480" height="549" className="gg-figure" maxWidth="480px">
 
@@ -89,7 +90,7 @@ The money is now in the garden's shared fund. From here, the garden acts.
 |---|---|
 | **This garden has no donation fund configured yet** | This garden cannot take donations here yet. Choose another garden, or contact the garden |
 | **We couldn't load payment options for this garden** | A temporary problem. Close the window and try again |
-| **The live ETH price isn't reaching us on this network** | The page cannot price WETH right now. Choose **DAI**, or try later |
+| **The live ETH price isn't reaching us on this network** | The page cannot convert dollars to WETH right now. Switch the amount unit to **WETH** to enter a WETH amount directly, choose **DAI**, or try later |
 | **Enter an amount** on the button | Type an amount first |
 | **Transaction canceled** | You closed the wallet's confirmation. Nothing was sent |
 | **Transaction failed** | Read the message under it. The usual causes are not enough of the token, or not enough ETH for the fee |
@@ -106,8 +107,8 @@ A donation through Green Goods supports the garden directly. Green Goods does no
 ## Next step
 
 <NextBestAction
-  title="Endow a garden"
-  why="If you would rather keep your deposit and give the garden its earnings over time, look at an endowment."
-  actionLabel="Endow a Garden"
+  title="Learn how an endowment works"
+  why="An endowment is a deposit you can withdraw, though you can get back less than you put in. Its earnings support the garden. New endowment deposits are paused for now."
+  actionLabel="How an endowment works"
   actionHref="/community/funder-guide/funding-a-garden"
 />

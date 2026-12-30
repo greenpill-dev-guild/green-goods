@@ -1,6 +1,7 @@
 import EscrowABI from "@green-goods/contracts/abis/GnosisVoucherEscrow.json";
 import { type Abi, encodeFunctionData, type Hex } from "viem";
 import type { Address } from "../../types/domain";
+import { compareAddresses } from "../../utils/blockchain/address";
 import { logger } from "../app/logger";
 import type { ContractCall } from "../transactions/types";
 import {
@@ -25,7 +26,6 @@ import {
   discoveryCurrent,
   issuerFor,
   readInBatches,
-  same,
 } from "./voucher-console-live-context";
 import {
   prepareVoucherAllowanceTransaction,
@@ -54,7 +54,7 @@ export async function readLiveVoucherConsole(
   }
   if (!ctx) return UNAVAILABLE_VOUCHER_CONSOLE;
   const { route, reader, chain } = ctx;
-  const asset = route.assets.find((a) => a.garden && same(a.garden, input.garden));
+  const asset = route.assets.find((a) => a.garden && compareAddresses(a.garden, input.garden));
   const snapshot: VoucherConsoleSnapshot = {
     evidence: "onchain",
     status: "observed",
@@ -120,9 +120,9 @@ export async function readLiveVoucherConsole(
         row.id !== `${input.chainId}-${route.source.address.toLowerCase()}-${setupId}` ||
         row.chainId !== input.chainId ||
         row.authorizationSeen !== true ||
-        !same(serviceAddress(row.moduleAddress), route.source.address) ||
-        !same(serviceAddress(row.coreModule), route.core.address) ||
-        !same(serviceAddress(row.providerGarden), input.garden) ||
+        !compareAddresses(serviceAddress(row.moduleAddress), route.source.address) ||
+        !compareAddresses(serviceAddress(row.coreModule), route.core.address) ||
+        !compareAddresses(serviceAddress(row.providerGarden), input.garden) ||
         typeof row.commitmentId !== "string" ||
         !/^(0|[1-9]\d*)$/.test(row.commitmentId)
       )
@@ -147,8 +147,8 @@ export async function readLiveVoucherConsole(
         source.offer &&
         voucher &&
         asset &&
-        same(voucher.asset.token, asset.token) &&
-        same(voucher.issuer, asset.issuer)
+        compareAddresses(voucher.asset.token, asset.token) &&
+        compareAddresses(voucher.issuer, asset.issuer)
       )
         offers.set(commitmentId, {
           revision: source.offer.revision,
@@ -353,7 +353,7 @@ export async function prepareVoucherSafeFile(
   const a = setup.authorization;
   const d = setup.destination;
   if (
-    !same(issuer.safe, candidate.issuer.safe) ||
+    !compareAddresses(issuer.safe, candidate.issuer.safe) ||
     issuer.chainId !== candidate.issuer.chainId ||
     !d ||
     d.evidence !== "onchain"

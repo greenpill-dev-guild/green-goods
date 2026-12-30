@@ -58,8 +58,9 @@ function channelSubject(core: ReportingCore, participantId: string, conversation
 
 function draftSubject(core: ReportingCore, loaded: DraftRecord): OperationSubject {
   let draft = loaded;
-  const writer = (prefix: string) =>
+  const writer = (prefix: string, requireActive = false) =>
     participantWriter(core, {
+      requireActive,
       participantId: draft.participantId,
       conversationId: draft.conversationId,
       dedupePrefix: prefix,
@@ -96,7 +97,7 @@ function draftSubject(core: ReportingCore, loaded: DraftRecord): OperationSubjec
         participantAction: reason === "rejected_before_send" || reason === "preparation_failed",
       });
       invalidateConfirmation(core, { draftId: draft.id });
-      const out = writer(prefix);
+      const out = writer(prefix, true);
       if (!out) return;
       out.say(
         reason === "reverted"

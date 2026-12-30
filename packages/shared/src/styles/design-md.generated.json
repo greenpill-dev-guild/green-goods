@@ -118,7 +118,7 @@
     {
       "designToken": "rounded.*",
       "implementation": "--gg-radius-* only; no shared Tailwind rounded-* override",
-      "purpose": "Canonical radius outputs without changing existing client rounded utilities."
+      "purpose": "Canonical radius outputs without changing existing app rounded utilities."
     }
   ],
   "pwaProtection": {

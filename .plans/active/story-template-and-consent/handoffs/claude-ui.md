@@ -18,7 +18,7 @@ On 20 December 2026 Pacific time (21 December UTC), the maintainer approved the 
 section and asked for Spanish and Portuguese and a PR into `develop`. The step 5a speaker checks
 stay open. PRD-1783 stays In Review.
 
-The [privacy page](../../../../packages/client/src/views/Public/Privacy.tsx)
+The [privacy page](../../../../packages/app/src/views/Public/Privacy.tsx)
 now tells readers how to take back their yes in English, Spanish and Portuguese. We stop using
 their part that day and remove it from what we published within 7 days. Other deletion requests
 keep their 30-day window.
@@ -29,7 +29,7 @@ Working copy based on `2db998bb7350c92ece43396a6ca6acb52c5ca688`, 21 December 20
 These checks cover the approved English wording and the revised Spanish and Portuguese.
 The UI lane remains open for the deferred reads of the step 5a guide.
 
-- 06:53 UTC, `bun run --cwd packages/client test -- src/__tests__/views/PublicInformation.test.tsx`
+- 06:53 UTC, `bun run --cwd packages/app test -- src/__tests__/views/PublicInformation.test.tsx`
   passed all 14 tests, including separate deadlines and the contact address in each language.
 - 06:55 UTC, `bun run --cwd packages/shared test -- src/__tests__/i18n/locale-coverage.test.ts`
   passed all 18 catalog tests.

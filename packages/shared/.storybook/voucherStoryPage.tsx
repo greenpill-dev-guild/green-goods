@@ -6,8 +6,8 @@ import { fn, mocked } from "storybook/test";
 import { usePrimaryAddress } from "../src/hooks/auth/usePrimaryAddress";
 import { useActions, useGardens } from "../src/hooks/blockchain/useBaseLists";
 import { useEnsName } from "../src/hooks/blockchain/useEnsName";
-import type { GardenCommitmentController } from "../src/hooks/client-ui/commitment/controller.types";
-import { useGardenCommitmentController } from "../src/hooks/client-ui/commitment/useGardenCommitmentController";
+import type { GardenCommitmentController } from "../src/hooks/app-ui/commitment/controller.types";
+import { useGardenCommitmentController } from "../src/hooks/app-ui/commitment/useGardenCommitmentController";
 import {
   useCommitmentActivity,
   useCommitmentCycle,

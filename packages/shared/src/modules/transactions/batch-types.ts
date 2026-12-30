@@ -137,7 +137,7 @@ export interface BatchRecord {
   updatedAt: number;
 }
 
-export interface BatchVerification extends BatchScope {
+interface BatchVerification extends BatchScope {
   itemIds: readonly string[];
   receipts: readonly BatchReceipt[];
 }
