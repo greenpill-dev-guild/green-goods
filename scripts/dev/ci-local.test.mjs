@@ -107,6 +107,9 @@ test("ci-local detects the Arbitrum fork from an RPC override or port probe", as
 });
 
 test("environment blockers name their recovery commands", () => {
+  assert.match(capabilityRecoveryHint("toolchain.node"), /\.mise\.toml.*mise install.*mise exec --/);
+  assert.match(capabilityRecoveryHint("toolchain.bun"), /\.mise\.toml.*mise install.*mise exec --/);
+  assert.match(capabilityRecoveryHint("toolchain.foundry"), /\.mise\.toml.*mise install.*mise exec --/);
   assert.match(capabilityRecoveryHint("arbitrumFork"), /bun run --cwd packages\/contracts dev:arbitrum-fork/);
   assert.match(
     capabilityRecoveryHint("contractSubmodules", "uninitialized"),

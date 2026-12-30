@@ -1,5 +1,7 @@
 #!/usr/bin/env node
-import { isDirectRun, parseOptions, runCommands } from '../lib/command-runner.mjs';
+import { existsSync } from 'node:fs';
+import path from 'node:path';
+import { isDirectRun, parseOptions, REPO_ROOT, runCommands } from '../lib/command-runner.mjs';
 
 export function resolveTests(argv) {
   const options = parseOptions(argv, { flags: ['--cache', '--force', '--help', '-h'] });
@@ -18,6 +20,22 @@ if (isDirectRun(import.meta.url)) {
   try {
     const plan = resolveTests(process.argv.slice(2));
     if (plan.help) console.log(plan.help);
-    else process.exitCode = await runCommands(plan);
+    else {
+      let env = process.env;
+      const sharedHelper = new URL('../lib/dev-shared.js', import.meta.url);
+      if (existsSync(path.join(REPO_ROOT, '.mise.toml')) && existsSync(sharedHelper)) {
+        const { assertPinnedBun, withPinnedToolchainEnv } = await import(sharedHelper.href);
+        env = withPinnedToolchainEnv({ cwd: REPO_ROOT, env: process.env });
+        const requiresBun = plan.some((step) => step.command === 'bun');
+        if (requiresBun) {
+          const bunCheck = assertPinnedBun({ cwd: REPO_ROOT, env, required: true });
+          if (!bunCheck.ok) {
+            console.error(bunCheck.message);
+            process.exitCode = 1;
+          }
+        }
+      }
+      if (!process.exitCode) process.exitCode = await runCommands(plan, { env });
+    }
   } catch (error) { console.error(error.message); process.exitCode = 1; }
 }

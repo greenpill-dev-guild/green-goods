@@ -475,6 +475,7 @@ workflow does not merge PRs or change required checks.
 | Script | Caller | Purpose |
 |---|---|---|
 | `command-policy.mjs` | Claude Bash hook and `.codex/hooks/pre_tool_policy.sh` | Inspect ordinary shell commands without executing input; share command matching while preserving Claude production warnings and Codex blocks |
+| `session-toolchain.mjs` | Claude `SessionStart` hook in `.claude/settings.json` | Prepend pinned Node, Bun, and Foundry installs from `.mise.toml` to `CLAUDE_ENV_FILE` so Claude Code Bash shells resolve the repository's pinned toolchain, and warn when a pinned runtime is missing |
 | `agent-hooks.test.mjs` | `bun run check --only review-guardrails-test` | Synthetic hook events and command fixtures covering advisory lifecycle events, harmless quoted data, restricted commands, harness registration, and the floor enforcer for every `.agents/policy.json` rule |
 | `plan-hub.mjs` | `plan` skill | Manage `.plans/{ideas,backlog,active,archive}/` queue, lane status, TDD gates, taxonomy summaries, and root-layout validation. `linear.stateSyncMode: preserve_existing` emits read-only preserve actions for existing mirrors; new issues keep stage-derived create fields. |
 | `plan-hub.test.mjs` | `node --test scripts/harness/plan-hub.test.mjs` | Black-box fixture checks for plan-hub schema, taxonomy, summaries, and TDD proof gates |
