@@ -6,7 +6,7 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
-import { DEFAULT_RETRY_COUNT, STALE_TIME_MEDIUM } from "../../config/query-keys/constants";
+import { STALE_TIME_MEDIUM } from "../../config/query-keys/constants";
 import { approvalsKeys } from "../../config/query-keys/work";
 import { getWorkApprovals } from "../../modules/data/eas";
 import type { EASWorkApproval } from "../../types/eas-responses";
@@ -59,7 +59,6 @@ export function useGardenApprovals(account: Address | undefined, gardens: string
     queryFn: () => fetchApprovalsByRecipients(gardens),
     enabled: !!account && gardens.length > 0,
     staleTime: STALE_TIME_MEDIUM,
-    retry: DEFAULT_RETRY_COUNT,
   });
   const [held, setHeld] = useState<GardenApprovals>();
   const { data } = query;
