@@ -2,7 +2,7 @@
  * Settlement eligibility
  *
  * Whether a commitment can carry a G$ payout plan at all, and which shape the
- * settlement module will give it. Split from the workflow selectors so each
+ * settlement module will give it. Kept apart from the workflow selectors so each
  * module stays within the source-structure ceiling.
  *
  * @module modules/commitment-pooling/settlement-eligibility

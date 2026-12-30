@@ -13,7 +13,7 @@ The last checkpoint ran the staged-module and ontology checks, including 103 ont
 
 ## Restart in order
 
-- [ ] **Recover the draft.** Compare the current source and any remaining worktree changes with the [measurement design](spec.md). Look for `pwa-timing.ts`, `pwaPerformance.ts`, the PostHog registry entries and `tests/specs/client.responsiveness.ci.spec.ts`. Preserve unrelated edits. When work resumes, use the existing PRD-1040 record and the [Plan Hub commands](../../README.md).
+- [ ] **Recover the draft.** Compare the current source and any remaining worktree changes with the [measurement design](spec.md). Look for `pwa-timing.ts`, `pwaPerformance.ts`, the PostHog registry entries and `tests/specs/app.responsiveness.ci.spec.ts`. Preserve unrelated edits. When work resumes, use the existing PRD-1040 record and the [Plan Hub commands](../../README.md).
 - [ ] **Prepare the worktree.** Check the dev machine at the intended checkout. With dependency approval, run `bun install --frozen-lockfile`, the repo’s `bun run postinstall` if lifecycle scripts were skipped, and `bun run --cwd packages/indexer codegen`. Verify the workspace Playwright CLI and matching Chromium. Avoid a cached global runner.
 - [ ] **Verify Shared first.** Exercise the recorder, privacy filter, autosave, media and queue paths. Add missing coverage for failure, cancellation and offline recovery. Keep transaction and retry behavior unchanged.
 - [ ] **Verify the Client.** Check listener cleanup, sampling, phase arithmetic and local-only trace capture. Replace or validate the malformed one-pixel warm-up PNG before relying on browser decoding. Confirm the offline path has already loaded the compressor.

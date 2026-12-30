@@ -9,6 +9,7 @@ import {
 } from "../modules/commitment-pooling/data";
 
 import { groupCommitmentsForDisplay } from "../modules/commitment-pooling/display-groups";
+import { mapSettlementConfiguration } from "../modules/commitment-pooling/data-settlement-mappers";
 import { isRewardPaid } from "../modules/commitment-pooling/settlement-eligibility";
 
 const mocks = vi.hoisted(() => ({ query: vi.fn() }));
@@ -465,5 +466,16 @@ describe("commitment pooling public read boundary", () => {
       },
     });
     await expect(getCommitments({ chainId: 42161 })).resolves.toEqual([]);
+  });
+
+  it.each([
+    { indexed: { gardenerDeliveryEnabled: true }, read: true },
+    { indexed: { gardenerDeliveryEnabled: false }, read: false },
+    { indexed: { gardenerDeliveryEnabled: null }, read: null },
+    { indexed: {}, read: null },
+  ])("reads an indexed delivery flag $indexed as $read, never an unknown one as off", (row) => {
+    expect(
+      mapSettlementConfiguration({ chainId: 42161, role: "SOURCE", ...row.indexed })
+    ).toMatchObject({ chainId: 42161, role: "SOURCE", gardenerDeliveryEnabled: row.read });
   });
 });

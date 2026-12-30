@@ -10,9 +10,9 @@ WORKDIR /app
 # changes"); add a new workspace to both install stages and to the root .dockerignore.
 COPY package.json bun.lock ./
 COPY patches ./patches
-COPY packages/admin/package.json ./packages/admin/package.json
+COPY packages/hub/package.json ./packages/hub/package.json
 COPY packages/agent ./packages/agent
-COPY packages/client/package.json ./packages/client/package.json
+COPY packages/app/package.json ./packages/app/package.json
 COPY packages/shared ./packages/shared
 COPY packages/contracts/package.json ./packages/contracts/package.json
 COPY packages/contracts/deployments ./packages/contracts/deployments
@@ -38,9 +38,9 @@ WORKDIR /app
 
 COPY package.json bun.lock ./
 COPY patches ./patches
-COPY packages/admin/package.json ./packages/admin/package.json
+COPY packages/hub/package.json ./packages/hub/package.json
 COPY packages/agent/package.json ./packages/agent/package.json
-COPY packages/client/package.json ./packages/client/package.json
+COPY packages/app/package.json ./packages/app/package.json
 COPY packages/shared ./packages/shared
 COPY packages/contracts/package.json ./packages/contracts/package.json
 COPY packages/contracts/deployments ./packages/contracts/deployments

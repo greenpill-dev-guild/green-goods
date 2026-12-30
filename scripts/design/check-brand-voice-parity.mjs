@@ -35,7 +35,7 @@ export const LINK = ".claude/brand-voice-guidelines.md";
 export const LINK_TARGET = "../docs/docs/reference/brand-voice.mdx";
 const DESIGN = "DESIGN.md";
 const ADMIN_CONTRACT = ".claude/skills/design/prompt-contract.md";
-const CLIENT_CONTRACT = ".claude/skills/design/client-prompt-contract.md";
+const CLIENT_CONTRACT = ".claude/skills/design/app-prompt-contract.md";
 const LEDGER = ".claude/skills/design/decision-log.md";
 const VOCABULARY = "scripts/data/banned-vocabulary.json";
 const WHY_WE_BUILD = "docs/docs/community/why-we-build.mdx";
@@ -43,15 +43,15 @@ const WELCOME = "docs/docs/community/welcome.mdx";
 const EN = "packages/shared/src/i18n/en.json";
 const APP_CONFIG = "packages/shared/src/config/app.ts";
 const DOCS_CONFIG = "docs/docusaurus.config.ts";
-const CLIENT_HTML = "packages/client/index.html";
-const SOCIAL_PREVIEWS = "packages/client/src/content/publicSocialPreviews.ts";
+const CLIENT_HTML = "packages/app/index.html";
+const SOCIAL_PREVIEWS = "packages/app/src/content/publicSocialPreviews.ts";
 
 /** Section 10's source names and the file each one means. */
 const MODEL_LINE_SOURCES = {
   "2.0 announcement": "docs/releases/2.0.0/announcement.md",
   "2.0 release notes": "docs/releases/2.0.0/release-notes.md",
   "Admin copy voice": ADMIN_CONTRACT,
-  "Browser design guide": "packages/client/DESIGN.browser.md",
+  "Browser design guide": "packages/app/DESIGN.browser.md",
   "Client prompt contract": CLIENT_CONTRACT,
   "DESIGN.md tone spectrum": DESIGN,
   "How It Works": "docs/docs/community/how-it-works.mdx",

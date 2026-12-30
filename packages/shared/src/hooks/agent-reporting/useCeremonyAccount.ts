@@ -14,7 +14,7 @@ import {
 import { useAuthActions, useAuthState } from "../../providers/Auth";
 import type { Address } from "../../types/domain";
 import { getPrimaryAddress } from "../auth/usePrimaryAddress";
-import { getFriendlyLoginErrorMessage } from "../client-ui/auth/login-screen-messages";
+import { getFriendlyLoginErrorMessage } from "../app-ui/auth/login-screen-messages";
 import { type AccountFailure, accountFailureReason } from "./account-failure";
 
 /**

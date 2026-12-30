@@ -33,17 +33,7 @@ export function getBlockExplorerTxUrl(chainId: number, txHash: string): string {
   return `${baseUrl}/tx/${txHash}`;
 }
 
-export function openBlockExplorerTx(chainId: number, txHash: string): void {
-  const url = getBlockExplorerTxUrl(chainId, txHash);
-  window.open(url, "_blank", "noopener,noreferrer");
-}
-
 export function getBlockExplorerAddressUrl(chainId: number, address: string): string {
   const baseUrl = getBlockExplorer(chainId);
   return `${baseUrl}/address/${address}`;
-}
-
-export function getBlockExplorerTokenUrl(chainId: number, tokenAddress: string): string {
-  const baseUrl = getBlockExplorer(chainId);
-  return `${baseUrl}/token/${tokenAddress}`;
 }

@@ -5,7 +5,7 @@ slug: /community/gardener-guide/joining-a-garden
 description: "Find the garden you work with and join it, ask to join, or get a steward to add you, so you can start submitting work."
 audience: gardener
 owner: docs
-last_verified: "2026-11-04"
+last_verified: "2026-12-29"
 feature_status: Live
 goal: "Get a signed-in gardener into the right garden by the path that garden offers."
 difficulty: "quickstart"
@@ -14,22 +14,22 @@ prereqs: "The app installed, an account, a connection, and the name of the garde
 next_steps: "/community/gardener-guide/uploading-your-work"
 persona_context: "New gardeners joining the community they already work with, usually after a steward invites them."
 source_of_truth:
-  - packages/client/src/views/Home/index.tsx
-  - packages/client/src/views/Home/Explore/index.tsx
-  - packages/client/src/content/publicCuration.ts
-  - packages/client/src/views/Home/GardenFilters/index.tsx
-  - packages/client/src/views/Home/Garden/index.tsx
-  - packages/client/src/views/Home/Garden/GardenPage.tsx
-  - packages/client/src/components/Features/Garden/JoinGardenButton.tsx
-  - packages/client/src/components/Features/Garden/JoinGardenConfirmDialog.tsx
-  - packages/client/src/components/Features/Garden/GardenJoinRequestDialog.tsx
-  - packages/client/src/components/Features/Garden/GardenJoinRequestStatus.tsx
-  - packages/client/src/views/Profile/AccountInfo.tsx
-  - packages/client/src/views/Profile/GardensList.tsx
+  - packages/app/src/views/Home/index.tsx
+  - packages/app/src/views/Home/Explore/index.tsx
+  - packages/app/src/content/publicCuration.ts
+  - packages/app/src/views/Home/GardenFilters/index.tsx
+  - packages/app/src/views/Home/Garden/index.tsx
+  - packages/app/src/views/Home/Garden/GardenPage.tsx
+  - packages/app/src/components/Features/Garden/JoinGardenButton.tsx
+  - packages/app/src/components/Features/Garden/JoinGardenConfirmDialog.tsx
+  - packages/app/src/components/Features/Garden/GardenJoinRequestDialog.tsx
+  - packages/app/src/components/Features/Garden/GardenJoinRequestStatus.tsx
+  - packages/app/src/views/Profile/AccountInfo.tsx
+  - packages/app/src/views/Profile/GardensList.tsx
   - packages/shared/src/hooks/garden/useJoinGarden.ts
   - packages/shared/src/hooks/garden/useMyGardens.ts
   - packages/shared/src/hooks/garden/useLeaveGarden.ts
-  - packages/client/src/components/Features/Garden/LeaveGardenAction.tsx
+  - packages/app/src/components/Features/Garden/LeaveGardenAction.tsx
   - packages/agent/src/config.ts
   - packages/shared/src/i18n/en.json
 keywords:
@@ -92,8 +92,9 @@ Check the garden’s name before choosing <InlineLabel>Join</InlineLabel>.
 **If you see Ask to Join.** A steward approves each person.
 
 1. Tap **Ask to Join**.
-2. Add a short note saying who you are. It is optional, and it helps the steward recognize you.
-3. Tap **Ask to Join** at the bottom of the sheet, then confirm when your phone asks. There is no fee.
+2. If your account does not already have a saved name, enter a **Display name** so the steward knows who is asking. **Ask to Join** stays gray until you enter one. If your account already has a name, the sheet shows **Asking as** with that name instead.
+3. Add a short **Note (optional)** saying who you are. It helps the steward recognize you.
+4. Tap **Ask to Join** at the bottom of the sheet, then confirm when your phone asks. There is no fee.
 
 **If you see neither.** Ask a steward to add you.
 

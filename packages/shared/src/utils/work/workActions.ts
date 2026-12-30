@@ -50,9 +50,18 @@ export function downloadWorkData(work: WorkData): void {
   URL.revokeObjectURL(url);
 }
 
-/**
- * Downloads work media files as a zip or individually
- */
+function saveMedia(url: string, filename: string): void {
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  document.body.appendChild(link);
+  try {
+    link.click();
+  } finally {
+    link.remove();
+  }
+}
+
 export async function downloadWorkMedia(work: WorkData): Promise<void> {
   if (!work.media || work.media.length === 0) return;
 
@@ -82,12 +91,7 @@ export async function downloadWorkMedia(work: WorkData): Promise<void> {
         })
       );
       for (const [index, url] of urls.entries()) {
-        const link = document.createElement("a");
-        link.href = url;
-        link.download = `work-${work.id}-media-${index + 1}`;
-        document.body.appendChild(link);
-        link.click();
-        link.remove();
+        saveMedia(url, `work-${work.id}-media-${index + 1}`);
       }
     } finally {
       setTimeout(() => mediaResourceManager.cleanupUrls(owner), 1_000);
@@ -95,31 +99,50 @@ export async function downloadWorkMedia(work: WorkData): Promise<void> {
     return;
   }
 
-  // For single file, download directly
-  if (work.media.length === 1) {
-    const url = work.media[0];
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = `work-${work.id}-media`;
-    link.target = "_blank";
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    return;
+  // Browsers can ignore download on cross-origin links. Fetch one original at a
+  // time so a large submission does not need every file in memory at once.
+  const failures: unknown[] = [];
+  for (const [index, source] of work.media.entries()) {
+    const suffix = work.media.length === 1 ? "" : `-${index + 1}`;
+    const filename = `work-${work.id}-media${suffix}`;
+    try {
+      if (/^(blob:|data:)/.test(source)) saveMedia(source, filename);
+      else await saveRemoteMedia(source, filename);
+    } catch (error) {
+      failures.push(error);
+    }
+    if (index + 1 < work.media.length) await new Promise((resolve) => setTimeout(resolve, 500));
   }
+  if (failures.length) throw new AggregateError(failures, "Work media download failed");
+}
 
-  // For multiple files, download each one
-  for (let i = 0; i < work.media.length; i++) {
-    const url = work.media[i];
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = `work-${work.id}-media-${i + 1}`;
-    link.target = "_blank";
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    // Small delay between downloads
-    await new Promise((resolve) => setTimeout(resolve, 500));
+async function saveRemoteMedia(source: string, filename: string): Promise<void> {
+  const response = await fetch(resolveIPFSUrl(source), { signal: AbortSignal.timeout(90_000) });
+  if (!response.ok) throw new Error("Media request failed", { cause: "http" });
+  const type = response.headers.get("content-type")?.split(";")[0].trim().toLowerCase();
+  // Work media contains photos and videos. Text documents live separately in the metadata.
+  if (
+    type &&
+    [
+      "text/html",
+      "application/xhtml+xml",
+      "text/plain",
+      "application/json",
+      "application/problem+json",
+    ].includes(type)
+  )
+    throw new Error("Gateway returned an error document", { cause: "document" });
+  const blob = await response.blob();
+  if (!blob.size) throw new Error("Empty media file", { cause: "empty" });
+  const owner = `work-download-${crypto.randomUUID()}`;
+  try {
+    const url = mediaResourceManager.createUrl(
+      new File([blob], filename, { type: blob.type }),
+      owner
+    );
+    saveMedia(url, filename);
+  } finally {
+    setTimeout(() => mediaResourceManager.cleanupUrls(owner), 1_000);
   }
 }
 

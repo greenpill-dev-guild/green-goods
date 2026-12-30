@@ -19,10 +19,6 @@ describe("useTimeout", () => {
     vi.useRealTimers();
   });
 
-  // ------------------------------------------
-  // Basic set/clear
-  // ------------------------------------------
-
   describe("set", () => {
     it("executes callback after specified delay", () => {
       const callback = vi.fn();
@@ -113,10 +109,6 @@ describe("useTimeout", () => {
     });
   });
 
-  // ------------------------------------------
-  // isPending
-  // ------------------------------------------
-
   describe("isPending", () => {
     it("returns false when no timeout is scheduled", () => {
       const { result } = renderHook(() => useTimeout());
@@ -162,10 +154,6 @@ describe("useTimeout", () => {
     });
   });
 
-  // ------------------------------------------
-  // Unmount cleanup
-  // ------------------------------------------
-
   describe("unmount cleanup", () => {
     it("clears timeout on unmount", () => {
       const callback = vi.fn();
@@ -183,10 +171,6 @@ describe("useTimeout", () => {
     });
   });
 });
-
-// ============================================
-// useDelayedInvalidation
-// ============================================
 
 describe("useDelayedInvalidation", () => {
   beforeEach(() => {

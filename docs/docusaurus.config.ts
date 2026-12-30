@@ -343,16 +343,16 @@ const config: Config = {
           {from: ['/developers/reference/agent-mcp-guide'], to: '/builders/agentic/mcp-guide'},
           {from: ['/developers/reference/docs-frontmatter-contract'], to: '/builders/how-to-contribute'},
           {
-            from: ['/builders/deployments/admin-deploy'],
-            to: '/builders/packages/admin',
+            from: ['/builders/deployments/admin-deploy', '/builders/packages/admin'],
+            to: '/builders/packages/hub',
           },
           {
             from: ['/builders/deployments/agent-deploy'],
             to: '/builders/packages/agent',
           },
           {
-            from: ['/builders/deployments/client-deploy'],
-            to: '/builders/packages/client',
+            from: ['/builders/deployments/client-deploy', '/builders/packages/client'],
+            to: '/builders/packages/app',
           },
           {
             from: ['/builders/deployments/contracts-deploy'],

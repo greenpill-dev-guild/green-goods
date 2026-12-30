@@ -41,7 +41,7 @@ export function createPasskeyDisplayNames(
     let failures = 0;
     for (const [index, outcome] of outcomes.entries()) {
       if (outcome.status === "rejected") {
-        const record = records[index]!;
+        const record = records[index];
         failedRecords.set(record.rowId, record);
         failures += 1;
       } else if (outcome.value) {
@@ -68,7 +68,7 @@ export function createPasskeyDisplayNames(
       if (records.length === 0) return;
 
       const failures = await indexRecords(records);
-      cursor = records[records.length - 1]!.rowId;
+      cursor = records[records.length - 1].rowId;
       if (failures > 0) {
         // Derivation errors may contain RPC URLs or credential identifiers.
         loggers.api.warn({ failures }, "Passkey display-name derivation deferred");

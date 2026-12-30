@@ -28,19 +28,3 @@ export const creditKeys = {
   settlementRelationship: (chainId: number, disbursementId: bigint | string | number) =>
     [...creditKeys.all(chainId), "settlement-relationship", String(disbursementId)] as const,
 } as const;
-
-export function creditInvalidationKeys(input: {
-  chainId: number;
-  loanId?: bigint;
-  poolId?: bigint;
-  borrower?: Address;
-  viewer?: Address;
-}) {
-  const keys: ReadonlyArray<unknown>[] = [creditKeys.all(input.chainId)];
-  if (input.loanId !== undefined) keys.push(creditKeys.loanPrefix(input.chainId, input.loanId));
-  if (input.poolId !== undefined) keys.push(creditKeys.poolStats(input.chainId, input.poolId));
-  if (input.poolId !== undefined && input.borrower && input.viewer) {
-    keys.push(creditKeys.subjectLoans(input.chainId, input.poolId, input.borrower, input.viewer));
-  }
-  return keys;
-}

@@ -1,5 +1,5 @@
 // Lane B: creating and editing an action in the Hub's /actions workspace. /actions is open only to
-// the protocol team (a wearer of the Team Hat, packages/admin/src/routes/RequireProtocolTeam.tsx),
+// the protocol team (a wearer of the Team Hat, packages/hub/src/routes/RequireProtocolTeam.tsx),
 // not to garden stewards or deployers. The previews read the refusal the QA steward gets; the
 // writes run only with a Team Hat identity and Afo's approval for the action's uploads and its one
 // ActionRegistry call (create), or its field updates (edit).

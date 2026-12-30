@@ -1,6 +1,7 @@
 import type { PublicationEnvelope } from "@green-goods/shared/modules/agent-reporting";
 import type { Hex } from "viem";
-import { type AttemptRecord, latestAttempt, SAFE_SIGNERS } from "./attempts";
+import { SAFE_SIGNERS } from "./attempt-reasons";
+import { type AttemptRecord, latestAttempt } from "./attempts";
 import type { ReportingCopyKey } from "./copy";
 import type { ClaimedJob } from "./jobs";
 import { participantWriter } from "./notify";
@@ -205,7 +206,8 @@ export function announceStillConfirming(
 ): void {
   // On the check's last pass the stop speaks instead; both at once would contradict each other.
   if (job.attempts >= job.maxAttempts) return;
-  if (!sentSilently(latestAttempt(core, operation.id))) return;
+  const attempt = latestAttempt(core, operation.id);
+  if (!sentSilently(attempt)) return;
   // Once the chat has said the transaction is confirmed, "still being confirmed" would undercut it.
   if (minedTransaction(core, operation)) return;
   const started = core.db
@@ -218,7 +220,14 @@ export function announceStillConfirming(
     participantId: subject.participantId,
     conversationId: subject.conversationId,
     dedupePrefix: `confirming:${operation.id}:${operation.attemptVersion}`,
-  })?.say(subject.kind === "review" ? "review.stillConfirming" : "publish.stillConfirming");
+    requireActive: attempt?.reasonCode === "authority_lost",
+  })?.say(
+    attempt?.reasonCode === "authority_lost"
+      ? "grant.checking"
+      : subject.kind === "review"
+        ? "review.stillConfirming"
+        : "publish.stillConfirming"
+  );
 }
 
 /**

@@ -344,7 +344,7 @@ Each garden can derive an accent palette from its visual identity. This is M3's 
 
 ### Dark Mode Palette (Admin)
 
-Dark mode is a **deliberate palette, not a light inversion**. Three rules carry it. The warm surface ladder is the Earth ramp in shared `theme.css`, and both surfaces build on it (DL-097): the Hub through its `--m3-*` roles in `admin-m3-tokens.css`, the installed app through `--bg-canvas` and the Warm Earth surface tokens. The tones and the elevation ladder stay in admin-scoped files (`packages/admin/src/index.css`, `admin-m3-tokens.css`), and the public website keeps its own dark ground. Toggle is `[data-theme="dark"]` on `<html>`.
+Dark mode is a **deliberate palette, not a light inversion**. Three rules carry it. The warm surface ladder is the Earth ramp in shared `theme.css`, and both surfaces build on it (DL-097): the Hub through its `--m3-*` roles in `admin-m3-tokens.css`, the installed app through `--bg-canvas` and the Warm Earth surface tokens. The tones and the elevation ladder stay in admin-scoped files (`packages/hub/src/index.css`, `admin-m3-tokens.css`), and the public website keeps its own dark ground. Toggle is `[data-theme="dark"]` on `<html>`.
 
 **1. Warm surface ladder (Warm Earth at low lightness).** Surfaces keep a constant warm hue (~65 OKLCH) with raised chroma so they read warm even when dark. Following the M3-dark convention, **higher elevation = lighter**: the card sits ten points of OKLCH lightness above the canvas (1.26:1), so separation comes from *tonal lift, not a drop shadow* (black shadows are invisible on near-black).
 
@@ -447,7 +447,7 @@ Contextual page-level actions: client/spatial vocabulary, not a shipped admin su
 
 ### Sheets
 
-> **Hub exception**: the Hub (`packages/admin`) has **retired workspace side sheets**: the shared sheet renderers are deleted and every workspace action and detail/inspection flow is a centered `AdminDialog` (full-viewport scrim; bottom-sheet on mobile). The one sanctioned side sheet is **`AdminSideSheet`**, reserved for the three global AppBar surfaces (Profile, Settings, Notifications): right-docked and solid on desktop, AdminDialog-identical bottom sheet on mobile. See [prompt-contract.md § Overlays](./prompt-contract.md). The sheet motion below applies to the **client PWA's own sheet patterns** (wallet drawer, `PwaSheet`, mobile detail flows); `SheetBody` / `SheetFooter` / `SheetDivider` survive as layout primitives *inside* an `AdminDialog` or `AdminSideSheet` body.
+> **Hub exception**: the Hub (`packages/hub`) has **retired workspace side sheets**: the shared sheet renderers are deleted and every workspace action and detail/inspection flow is a centered `AdminDialog` (full-viewport scrim; bottom-sheet on mobile). The one sanctioned side sheet is **`AdminSideSheet`**, reserved for the three global AppBar surfaces (Profile, Settings, Notifications): right-docked and solid on desktop, AdminDialog-identical bottom sheet on mobile. See [prompt-contract.md § Overlays](./prompt-contract.md). The sheet motion below applies to the **client PWA's own sheet patterns** (wallet drawer, `PwaSheet`, mobile detail flows); `SheetBody` / `SheetFooter` / `SheetDivider` survive as layout primitives *inside* an `AdminDialog` or `AdminSideSheet` body.
 
 Client detail surfaces that slide from the edge, anchored to their trigger (source-anchored interaction):
 

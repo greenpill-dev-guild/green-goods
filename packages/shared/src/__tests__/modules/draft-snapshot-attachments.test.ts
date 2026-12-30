@@ -240,6 +240,20 @@ describe("draft attachments across saves", () => {
     expect(await feedback()).toBe("mended");
   });
 
+  it.each([
+    { name: "renamed.jpg" },
+    { type: "image/png" },
+  ])("preserves the selected file metadata when a second tab changes %o", async (change) => {
+    const original = photo("a.jpg", 1);
+    await save({}, [original]);
+    const { id, contentHash, fileData } = await identifyWorkFile(original);
+    const replacement = restoreWorkFile({ ...fileData, ...change }, id, contentHash);
+    await save({}, [replacement]);
+    expect((await reload()).files[0]).toMatchObject(change);
+    await save({ feedback: "first tab" }, [original]);
+    expect((await reload()).files[0]).toMatchObject({ name: original.name, type: original.type });
+  });
+
   it("stops trusting the manifest once an earlier build has saved the draft", async () => {
     const [a, b] = [photo("a.jpg", 1), photo("b.jpg", 2)];
     await save({ feedback: "new build" }, [a, b]);

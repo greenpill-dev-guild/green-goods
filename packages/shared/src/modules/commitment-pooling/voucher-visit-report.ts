@@ -13,6 +13,7 @@
  * @module modules/commitment-pooling/voucher-visit-report
  */
 
+import { compareAddresses } from "../../utils/blockchain/address";
 import { isAddress } from "viem";
 import type { Address } from "../../types/domain";
 import { logger } from "../app/logger";
@@ -30,7 +31,6 @@ const HOURS_LABEL = "hours";
 const MAX_HOURS = 24;
 const MAX_NOTE = 2000;
 const EVIDENCE_LIMIT = 500;
-const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 
 /** A calendar day, `YYYY-MM-DD`, that exists. */
 export function isVisitDay(value: unknown): value is string {
@@ -68,8 +68,8 @@ export function parseVoucherVisitReport(raw: unknown): VoucherVisitReport | null
   return {
     visitedOn: visit.visitedOn,
     checkedIn: visit.checkedIn,
-    usableHours: visit.usableHours as number,
-    ofHours: visit.ofHours as number,
+    usableHours: visit.usableHours,
+    ofHours: visit.ofHours,
     photos,
     ...(note ? { note } : {}),
   };
@@ -114,7 +114,8 @@ export function voucherVisitHours(
     .flatMap((route) => route.assets)
     .find(
       (candidate) =>
-        same(candidate.token.address, booking.token) && same(candidate.ownerReserve, booking.issuer)
+        compareAddresses(candidate.token.address, booking.token) &&
+        compareAddresses(candidate.ownerReserve, booking.issuer)
     );
   if (asset?.service.unit !== VISIT_SERVICE_UNIT || booking.unitLabel.trim() !== HOURS_LABEL)
     return null;
@@ -186,7 +187,8 @@ function stewardedAt(changes: RoleChanges, account: Address, at: number): boolea
   const held = new Set<string>();
   const ms = at * 1000;
   for (const change of [...changes].reverse()) {
-    if (!same(change.account, account) || !POOL_STEWARD_ROLES.has(change.role)) continue;
+    if (!compareAddresses(change.account, account) || !POOL_STEWARD_ROLES.has(change.role))
+      continue;
     if (change.at > ms) break;
     if (change.kind === "revoked") held.delete(change.role);
     else if (change.at < ms) held.add(change.role);
@@ -274,8 +276,7 @@ export async function readVoucherVisitReports(
         commitmentId,
         type: row.eventType,
         cid: typeof row.data === "string" ? row.data : null,
-        actor:
-          typeof row.actor === "string" && isAddress(row.actor) ? (row.actor as Address) : null,
+        actor: typeof row.actor === "string" && isAddress(row.actor) ? row.actor : null,
         timestamp: row.timestamp,
         tx: row.txHash.toLowerCase(),
         logIndex: Number(String(row.id).split("-").at(-1)),
@@ -331,4 +332,4 @@ export async function readVoucherVisitReports(
 }
 
 const sameLead = (lead: Address | null | undefined, actor: Address) =>
-  lead !== null && lead !== undefined && same(lead, actor);
+  lead !== null && lead !== undefined && compareAddresses(lead, actor);

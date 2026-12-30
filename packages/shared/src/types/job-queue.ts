@@ -281,7 +281,8 @@ export interface DraftWorkLink {
 }
 
 /** What a save compares about a stored attachment, without the file itself. */
-export type DraftAttachmentSummary = Pick<DraftImage, "id" | "kind" | "order" | "contentHash">;
+export type DraftAttachmentSummary = Pick<DraftImage, "id" | "kind" | "order" | "contentHash"> &
+  Partial<Pick<SerializedFileData, "name" | "type">>;
 
 export interface WorkDraftRecord {
   kind?: "work";

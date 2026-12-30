@@ -56,7 +56,7 @@ State the frozen range, requirements, batch plan, and exclusions at the top of t
 
 Map packages and high-risk domains in dependency order:
 
-`contracts -> shared -> indexer -> client/admin/agent`
+`contracts -> shared -> indexer -> app/hub/agent`
 
 For each changed module, identify its owner, public specifier, direct consumers, composition root,
 side effects, state identity, and direct subject tests. Review declared exports in
@@ -111,7 +111,7 @@ isolation, broaden timeouts, or accept retry-based green runs as an architecture
 
 Trace each public boundary through at least one real composition root and every materially affected
 direct consumer. Verify default adapters, query-key identity, provider ordering, offline/retry/error
-paths, and indexer event or schema compatibility when those surfaces changed. For Admin and Client,
+paths, and indexer event or schema compatibility when those surfaces changed. For Hub and App,
 separate pure controllers or view models from rendered reachability; a directly tested controller
 does not prove its view actually uses it.
 

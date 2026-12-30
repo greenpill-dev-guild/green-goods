@@ -113,9 +113,9 @@ type Detail = ItemRowDetail | null | undefined;
 /** The line's details, most important first; missing entries collapse cleanly. */
 function detailLine(first: Detail, second: Detail, third?: Detail): ItemRowProps["details"] {
   const items = [first, second, third].filter((item): item is ItemRowDetail => Boolean(item));
-  if (items.length === 1) return [items[0]!];
-  if (items.length === 2) return [items[0]!, items[1]!];
-  if (items.length >= 3) return [items[0]!, items[1]!, items[2]!];
+  if (items.length === 1) return [items[0]];
+  if (items.length === 2) return [items[0], items[1]];
+  if (items.length >= 3) return [items[0], items[1], items[2]];
   return undefined;
 }
 

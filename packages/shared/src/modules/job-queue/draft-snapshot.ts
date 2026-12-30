@@ -26,8 +26,8 @@ export function markAttachmentStored(file: File, draftId: string): void {
   storedUnder.set(file, draftId);
 }
 
-function summarize({ id, kind, order, contentHash }: DraftImage): DraftAttachmentSummary {
-  return { id, kind, order, contentHash };
+function summarize({ id, kind, order, contentHash, fileData }: DraftImage): DraftAttachmentSummary {
+  return { id, kind, order, contentHash, name: fileData?.name, type: fileData?.type };
 }
 
 /**
@@ -215,6 +215,8 @@ export async function saveDraftSnapshot(
           stored &&
           inPlace.has(entry.id) &&
           stored.contentHash === entry.contentHash &&
+          stored.name === entry.fileData.name &&
+          stored.type === entry.fileData.type &&
           stored.kind === entry.kind &&
           stored.order === entry.order
         );

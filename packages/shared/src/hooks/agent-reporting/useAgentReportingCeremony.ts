@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import {
   readGrantActivationState,
   resumeGrantInstallation,
+  resumePendingReport,
   useGrantInstallation,
 } from "./useGrantInstallation";
 import { useCallback, useRef, useState } from "react";
@@ -28,6 +29,7 @@ import {
   ceremonyFailure,
   type CeremonyFailure,
   clearCeremony,
+  handleAccessLoadFailure,
   readCeremony,
   writeCeremony,
 } from "./ceremony-storage";
@@ -157,8 +159,13 @@ export function useAgentReportingCeremony(
   const openAccess = useCallback(
     async (challengeId: string) => {
       const access = await client.access(challengeId);
-      writeCeremony(requestId, { accessId: access.accessId });
-      await loadResource(access);
+      // An outcome still undelivered stays for the next load; the Agent refuses it if not its own.
+      const pendingReport = readCeremony(requestId)?.pendingReport;
+      writeCeremony(requestId, { accessId: access.accessId, pendingReport });
+      await loadResource(access).catch((error) => {
+        handleAccessLoadFailure(requestId, access.accessId, error);
+        throw error;
+      });
     },
     [client, loadResource, requestId]
   );
@@ -209,9 +216,7 @@ export function useAgentReportingCeremony(
     [openAccess, update]
   );
 
-  // A refreshed tab resumes its own session; nothing is requested for a link opened fresh. The page
-  // shows its start until the Agent answers, so `resuming` holds until the attempt ends, however
-  // it ends: every return, a fresh link's included, passes the `finally`.
+  // A refreshed tab resumes its own session. A fresh link makes no request.
   const [resuming, setResuming] = useState(() => Boolean(readCeremony(requestId)?.accessId));
   useAsyncEffect(
     async ({ isMounted }) => {
@@ -221,24 +226,19 @@ export function useAgentReportingCeremony(
         const access = await client.currentAccess();
         if (!isMounted()) return;
         if (access.accessId !== stored.accessId) return clearCeremony(requestId);
-        const pending = stored.pendingReport;
         const unresolvedGrant = await resumeGrantInstallation(client, requestId, stored);
         if (unresolvedGrant) {
           if (isMounted()) update({ access, purpose: access.scope.purpose, ...unresolvedGrant });
           return;
         }
-        if (pending) {
-          // Same idempotency key and body: a replay is safe, a conflict means it already landed.
-          await client
-            .reportOutcome(pending.operationId, pending.request)
-            .catch(() => undefined)
-            .finally(() => writeCeremony(requestId, { accessId: stored.accessId }));
-        }
+        await resumePendingReport(client, requestId, stored);
         if (isMounted()) await loadResource(access);
-      } catch {
+      } catch (error) {
         if (stored?.pendingGrant || stored?.pendingGrantActivation) {
           if (isMounted()) update({ stage: "grant_submitted", error: "outcome_unknown" });
-        } else clearCeremony(requestId);
+          return;
+        }
+        if (stored?.accessId) handleAccessLoadFailure(requestId, stored.accessId, error);
       } finally {
         if (isMounted()) setResuming(false);
       }

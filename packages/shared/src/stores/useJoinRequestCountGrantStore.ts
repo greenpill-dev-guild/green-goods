@@ -9,13 +9,8 @@ export const JOIN_REQUEST_COUNT_GRANTS_STORAGE_KEY = "green-goods:join-request-c
 type GrantsByScope = Record<string, Record<string, GardenJoinRequestCountGrant>>;
 type StewardGrantByScope = Record<string, GardenJoinRequestCountGrant>;
 
-/** The scope a grant belongs to, one chain and one account; none without an account. */
-export function joinRequestCountGrantScope(
-  chainId: number,
-  account: string | null | undefined
-): string | null {
-  return account ? `${chainId}:${account.toLowerCase()}` : null;
-}
+/** The scope a grant belongs to: one chain and one account. */
+export { accountScope as joinRequestCountGrantScope } from "../utils/account-scope";
 
 /** The scope's steward read grant, if one is kept and has not lapsed. */
 export function usableStewardGrant(

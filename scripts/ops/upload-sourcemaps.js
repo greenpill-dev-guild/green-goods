@@ -9,7 +9,7 @@
  * It also supports local/manual uploads through the root sourcemaps scripts.
  *
  * Usage: node scripts/ops/upload-sourcemaps.js [options]
- *   --app <client|admin|both>  Which app to upload (default: both)
+ *   --app <app|hub|both>  Which app to upload (default: both)
  *   --deploy                   Deploy-build mode; infer provider env/SHA and skip build
  *   --skip-build               Skip build step (use existing dist)
  *   --dry-run                  Show what would be done without uploading
@@ -21,8 +21,8 @@
  *
  * Required for source-map uploads:
  *   POSTHOG_CLI_TOKEN          API token with error-tracking:write scope
- *   POSTHOG_CLIENT_ENV_ID      PostHog environment ID for client uploads
- *   POSTHOG_ADMIN_ENV_ID       PostHog environment ID for admin uploads
+ *   POSTHOG_CLIENT_ENV_ID      PostHog environment ID for app uploads
+ *   POSTHOG_ADMIN_ENV_ID       PostHog environment ID for hub uploads
  * @see https://posthog.com/docs/error-tracking/upload-source-maps/cli
  */
 
@@ -32,13 +32,11 @@ import { readFile } from "node:fs/promises";
 import { dirname, resolve, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-// Get project root
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 const projectRoot = resolve(__dirname, "../..");
 const posthogCliBin = resolve(projectRoot, "node_modules/.bin/posthog-cli");
 
-// ANSI color codes
 const colors = {
   reset: "\x1b[0m",
   red: "\x1b[0;31m",
@@ -50,27 +48,26 @@ const colors = {
 
 // App-specific PostHog upload configuration
 const appConfigs = {
-  client: {
-    title: "Client",
-    buildDirectory: "packages/client",
-    dist: "packages/client/dist",
+  app: {
+    title: "App",
+    buildDirectory: "packages/app",
+    dist: "packages/app/dist",
     project: "green-goods-client",
     envIdEnv: "POSTHOG_CLIENT_ENV_ID",
-    packageJson: "packages/client/package.json",
+    packageJson: "packages/app/package.json",
   },
-  admin: {
-    title: "Admin",
-    buildDirectory: "packages/admin",
-    dist: "packages/admin/dist",
+  hub: {
+    title: "Hub",
+    buildDirectory: "packages/hub",
+    dist: "packages/hub/dist",
     project: "green-goods-admin",
     envIdEnv: "POSTHOG_ADMIN_ENV_ID",
-    packageJson: "packages/admin/package.json",
+    packageJson: "packages/hub/package.json",
   },
 };
 
-// Configuration
 const config = {
-  apps: ["client", "admin"],
+  apps: ["app", "hub"],
   deploy: false,
   skipBuild: false,
   dryRun: false,
@@ -79,10 +76,6 @@ const config = {
   version: null,
   env: "staging",
 };
-
-// ============================================================================
-// Helpers
-// ============================================================================
 
 function printHeader(message) {
   console.log("");
@@ -290,16 +283,13 @@ function checkPosthogCli() {
   return existsSync(posthogCliBin);
 }
 
-/**
- * Show help message
- */
 function showHelp() {
   console.log("Usage: node scripts/ops/upload-sourcemaps.js [options]");
   console.log("");
   console.log("Upload source maps to PostHog for error tracking.");
   console.log("");
   console.log("Options:");
-  console.log("  --app <app>        Which app to upload: client, admin, or both (default: both)");
+  console.log("  --app <app>        Which app to upload: app, hub, or both (default: both)");
   console.log("  --deploy           Deploy-build mode; infer provider env/SHA and skip build");
   console.log("  --skip-build       Skip build step, use existing dist folder");
   console.log("  --dry-run          Show what would be done without actually uploading");
@@ -311,11 +301,11 @@ function showHelp() {
   console.log("");
   console.log("Environment variables:");
   console.log("  POSTHOG_CLI_TOKEN       Required for source-map uploads");
-  console.log("  POSTHOG_CLIENT_ENV_ID   Required for client source-map uploads");
-  console.log("  POSTHOG_ADMIN_ENV_ID    Required for admin source-map uploads");
+  console.log("  POSTHOG_CLIENT_ENV_ID   Required for app source-map uploads");
+  console.log("  POSTHOG_ADMIN_ENV_ID    Required for hub source-map uploads");
   console.log("");
   console.log("Examples:");
-  console.log("  node scripts/ops/upload-sourcemaps.js --app client            # Upload client only");
+  console.log("  node scripts/ops/upload-sourcemaps.js --app app            # Upload app only");
   console.log("  node scripts/ops/upload-sourcemaps.js                         # Upload both apps");
   console.log("  node scripts/ops/upload-sourcemaps.js --skip-build            # Use existing build");
   console.log("  node scripts/ops/upload-sourcemaps.js --dry-run               # Test without uploading");
@@ -329,10 +319,6 @@ function showHelp() {
   process.exit(0);
 }
 
-// ============================================================================
-// Parse Arguments
-// ============================================================================
-
 const args = process.argv.slice(2);
 let envWasProvided = false;
 for (let i = 0; i < args.length; i++) {
@@ -345,11 +331,11 @@ for (let i = 0; i < args.length; i++) {
       }
       const app = args[++i];
       if (app === "both") {
-        config.apps = ["client", "admin"];
-      } else if (app === "client" || app === "admin") {
+        config.apps = ["app", "hub"];
+      } else if (app === "app" || app === "hub") {
         config.apps = [app];
       } else {
-        printError(`Invalid app: ${app}. Must be client, admin, or both`);
+        printError(`Invalid app: ${app}. Must be app, hub, or both`);
         process.exit(1);
       }
       break;
@@ -410,10 +396,6 @@ if (config.deploy) {
   }
 }
 
-// ============================================================================
-// Main
-// ============================================================================
-
 async function uploadSourceMapsForApp(appName) {
   const appConfig = appConfigs[appName];
 
@@ -425,7 +407,6 @@ async function uploadSourceMapsForApp(appName) {
     return false;
   }
 
-  // Get version
   const version = config.version || getGitSha();
   if (!version) {
     printError("Could not determine version. Use --version flag or ensure you're in a git repo");
@@ -514,7 +495,6 @@ async function uploadSourceMapsForApp(appName) {
 async function main() {
   printHeader("PostHog Source Map Upload");
 
-  // Show configuration
   console.log(`${colors.yellow}Configuration:${colors.reset}`);
   console.log(`  Apps: ${config.apps.join(", ")}`);
   console.log(`  Deploy Mode: ${config.deploy ? "Yes" : "No"}`);
@@ -560,7 +540,6 @@ async function main() {
     printSuccess("Pinned PostHog CLI found");
   }
 
-  // Build step
   if (!config.skipBuild) {
     printSection("Building Apps");
 
@@ -571,7 +550,6 @@ async function main() {
     await runCommand("bun run build", { cwd: resolve(projectRoot, "packages/shared") });
     printSuccess("Shared package built");
 
-    // Build each app
     for (const appName of config.apps) {
       const appConfig = appConfigs[appName];
       printInfo(`Building ${appConfig.title}...`);
@@ -602,7 +580,6 @@ async function main() {
     results.push({ app: appName, success });
   }
 
-  // Summary
   printHeader("Upload Summary");
 
   const successCount = results.filter((r) => r.success).length;

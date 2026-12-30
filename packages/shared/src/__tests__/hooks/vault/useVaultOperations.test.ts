@@ -113,7 +113,6 @@ const {
   useOctantVaultWalletEndow,
   useWrapEthToWeth,
   useVaultWithdraw,
-  useHarvest,
   useEmergencyPause,
   useEnableAutoAllocate,
 } = operationsModule;
@@ -959,7 +958,6 @@ describe("hooks/vault/useVaultOperations", () => {
   });
 
   it("runs single-step withdraw flow using withdraw", async () => {
-    // maxWithdraw pre-check
     mockReadContract.mockResolvedValueOnce(100n);
 
     const queryClient = trackedQueryClient();
@@ -1099,26 +1097,6 @@ describe("hooks/vault/useVaultOperations", () => {
     });
 
     expect(mockSendContractCall).not.toHaveBeenCalled();
-  });
-
-  it("calls OctantModule.harvest for harvest mutation", async () => {
-    const queryClient = trackedQueryClient();
-
-    const { result } = renderHookWithProviders(() => useHarvest(), { queryClient });
-
-    await act(async () => {
-      await result.current.mutateAsync({
-        gardenAddress: TEST_GARDEN as `0x${string}`,
-        assetAddress: TEST_ASSET as `0x${string}`,
-      });
-    });
-
-    expect(mockSendContractCall).toHaveBeenCalledWith(
-      expect.objectContaining({
-        address: TEST_OCTANT_MODULE,
-        functionName: "harvest",
-      })
-    );
   });
 
   it("calls OctantModule.emergencyPause for emergency mutation", async () => {

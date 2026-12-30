@@ -1,20 +1,20 @@
 #!/usr/bin/env node
 
 /**
- * PWA + admin device-testing tunnel(s).
+ * PWA + hub device-testing tunnel(s).
  *
  * Spawns one cloudflared quick-tunnel per port. Each tunnel's URL is written
  * to a deterministic file the matching Vite dev server exposes via
  * `/__dev/tunnel` so the in-page QR overlay can render it.
  *
  * URL files:
- *   port 3001 (client)  → .tunnel-url           (legacy filename, kept for back-compat)
- *   port 3002 (admin)   → .tunnel-url-admin
+ *   port 3001 (app)  → .tunnel-url           (legacy filename, kept for back-compat)
+ *   port 3002 (hub)   → .tunnel-url-hub
  *   any other port      → .tunnel-url-<port>
  *
  * Usage:
- *   node scripts/dev/tunnel.js                              # default: client (3001) + admin (3002)
- *   node scripts/dev/tunnel.js -- --port 3001               # client only
+ *   node scripts/dev/tunnel.js                              # default: app (3001) + hub (3002)
+ *   node scripts/dev/tunnel.js -- --port 3001               # app only
  *   node scripts/dev/tunnel.js -- --port 3001 --port 3002   # both, explicit
  *   node scripts/dev/tunnel.js -- --ports 3001,3002         # both, shorthand
  *
@@ -75,17 +75,15 @@ function parsePorts(argv) {
 
 function urlFileFor(port) {
   if (port === "3001") return resolve(ROOT, ".tunnel-url");
-  if (port === "3002") return resolve(ROOT, ".tunnel-url-admin");
+  if (port === "3002") return resolve(ROOT, ".tunnel-url-hub");
   return resolve(ROOT, `.tunnel-url-${port}`);
 }
 
 function labelFor(port) {
-  if (port === "3001") return "client";
-  if (port === "3002") return "admin";
+  if (port === "3001") return "app";
+  if (port === "3002") return "hub";
   return `port-${port}`;
 }
-
-// -- Preflight ---------------------------------------------------------------
 
 try {
   execSync("which cloudflared", { stdio: "ignore" });
@@ -110,8 +108,6 @@ async function waitForPort(targetPort, timeoutMs = 60_000) {
   }
   return false;
 }
-
-// -- Cleanup -----------------------------------------------------------------
 
 const urlFiles = ports.map((port) => urlFileFor(port));
 const tunnels = [];
@@ -141,8 +137,6 @@ for (const signal of ["exit", "SIGINT", "SIGTERM"]) {
     if (signal !== "exit") process.exit(0);
   });
 }
-
-// -- Spawn one tunnel per ready port -----------------------------------------
 
 async function startTunnel(port) {
   const ready = await waitForPort(port);

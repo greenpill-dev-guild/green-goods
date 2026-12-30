@@ -7,8 +7,8 @@ import { findSystemNode } from '../lib/dev-shared.js';
 // Use Playwright's CI server lifecycle, never the live-development PM2 profile.
 const testServers = { PLAYWRIGHT_PWA_PREVIEW: 'false', SKIP_WEBSERVER: 'false', SKIP_HEALTH_CHECK: 'false', SKIP_INDEXER: 'true' };
 const presets = {
-  all: { env: testServers, args: ['test', '--project=client-full', '--project=chromium', '--project=performance'] },
-  smoke: { env: testServers, args: ['test', 'tests/specs/client.smoke.spec.ts', 'tests/specs/admin.smoke.spec.ts', '--project=client-ci', '--project=admin-ci'] },
+  all: { env: testServers, args: ['test', '--project=app-full', '--project=chromium', '--project=performance'] },
+  smoke: { env: testServers, args: ['test', 'tests/specs/app.smoke.spec.ts', 'tests/specs/hub.smoke.spec.ts', '--project=app-ci', '--project=hub-ci'] },
   ui: { args: ['test', '--ui'], env: { SKIP_WEBSERVER: 'true', SKIP_HEALTH_CHECK: 'true' } },
   fork: { args: ['test', '--project=anvil-fork'], env: { RUN_FORK_TESTS: 'true', SKIP_WEBSERVER: 'true', SKIP_HEALTH_CHECK: 'true', SKIP_INDEXER: 'true' } },
   passkey: { env: testServers, args: ['test', '--project=passkey-mock'] },

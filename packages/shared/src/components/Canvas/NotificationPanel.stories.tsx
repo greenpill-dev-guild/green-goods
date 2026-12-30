@@ -78,8 +78,6 @@ const baseItem = (
   onSelect: fn(),
 });
 
-// --- core variants ---------------------------------------------------------
-
 /** Mixed-tone roster matching handoff defaults (submission / flag / certified / system). */
 export const Default: Story = {
   render: () => (
@@ -205,8 +203,6 @@ export const CriticalTone: Story = {
     </Frame>
   ),
 };
-
-// --- state variants --------------------------------------------------------
 
 /** Unread-only roster — every row carries the tone-tinted dot at the icon wrapper top-right. */
 export const WithUnreadDot: Story = {

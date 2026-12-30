@@ -47,12 +47,12 @@ const APP_CONFIG = "packages/shared/src/config/app.ts";
 const DOCS_CONFIG = "docs/docusaurus.config.ts";
 const WELCOME = "docs/docs/community/welcome.mdx";
 const WHY = "docs/docs/community/why-we-build.mdx";
-const HTML = "packages/client/index.html";
-const PREVIEWS = "packages/client/src/content/publicSocialPreviews.ts";
+const HTML = "packages/app/index.html";
+const PREVIEWS = "packages/app/src/content/publicSocialPreviews.ts";
 const EN = "packages/shared/src/i18n/en.json";
 const ES = "packages/shared/src/i18n/es.json";
 const ADMIN = ".claude/skills/design/prompt-contract.md";
-const CLIENT = ".claude/skills/design/client-prompt-contract.md";
+const CLIENT = ".claude/skills/design/app-prompt-contract.md";
 const HOW = "docs/docs/community/how-it-works.mdx";
 const LEDGER = ".claude/skills/design/decision-log.md";
 // One past the decision log's last row, so the planted citation has no row however far the log grows.
