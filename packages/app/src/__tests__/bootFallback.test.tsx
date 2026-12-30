@@ -110,6 +110,7 @@ function runPresentationDetector({
     "URL",
     inlineScript("boot-presentation-detector")
   )(windowLike, documentLike, navigator, URL);
+  new Function("document", inlineScript("boot-pwa-font"))(documentLike);
 
   const fontPreloads = [
     ...documentLike.head.querySelectorAll<HTMLLinkElement>('link[rel="preload"][as="font"]'),
@@ -329,7 +330,7 @@ describe("the installed app's face", () => {
 
   it("keeps Plus Jakarta Sans off the website's critical path", () => {
     expect(FACE_LINK).toContain("fonts/pwa.css");
-    // Only an installed display applies the face before the detector runs, so a
+    // Only an installed display matches the stylesheet by default, so a
     // browser tab neither waits for its stylesheet nor fetches its font files.
     expect(INSTALLED_FACE_MEDIA.split(",").map((query) => query.trim())).toEqual([
       "(display-mode: standalone)",
@@ -361,7 +362,7 @@ describe("presentation-specific boot fallback", () => {
     expect(INDEX_HTML.match(/<body>/g)).toHaveLength(1);
     expect(INDEX_HTML.match(/<\/body>/g)).toHaveLength(1);
     expect(INDEX_HTML).toContain('class="boot-editorial-logo"');
-    expect(INDEX_HTML).toContain('data-src="%BASE_URL%icon.png"');
+    expect(INDEX_HTML).toContain("data-boot-logo");
   });
 
   beforeEach(() => {
@@ -667,11 +668,11 @@ describe("presentation-specific boot fallback", () => {
   });
 
   it("does not request the App's boot logo in Website mode", () => {
-    // Static HTML holds data-src with no src or preload, so the parser never fetches icon.png.
+    // Static HTML has no src or preload, so the parser never fetches icon.png.
     expect(INDEX_HTML).not.toMatch(/<link[^>]+rel=["']preload["'][^>]+icon\.png/);
     document.body.innerHTML = bootMarkup();
     const staticLogo = document.querySelector("#boot-fallback-pwa img");
-    expect(staticLogo).toHaveAttribute("data-src", "%BASE_URL%icon.png");
+    expect(staticLogo).toHaveAttribute("data-boot-logo");
     expect(staticLogo).not.toHaveAttribute("src");
 
     // Head detection adds no icon.png preload on Website routes, including standalone public URLs.
@@ -693,7 +694,7 @@ describe("presentation-specific boot fallback", () => {
       bootPath: "/",
     });
     const logo = pwa.querySelector("img");
-    expect(logo).toHaveAttribute("data-src", "%BASE_URL%icon.png");
+    expect(logo).toHaveAttribute("data-boot-logo");
     expect(logo).not.toHaveAttribute("src");
 
     vi.advanceTimersByTime(4500);
@@ -702,6 +703,10 @@ describe("presentation-specific boot fallback", () => {
   });
 
   it("preloads the App's boot logo and sets src in App mode", () => {
+    expect(INDEX_HTML.indexOf('id="boot-presentation-detector"')).toBeLessThan(
+      INDEX_HTML.indexOf(FACE_LINK)
+    );
+    expect(INDEX_HTML.indexOf(FACE_LINK)).toBeLessThan(INDEX_HTML.indexOf('id="boot-pwa-font"'));
     const appCases: DetectOptions[] = [
       { href: "https://www.greengoods.app/home", displayMode: "standalone" },
       { href: "https://www.greengoods.app/home", displayMode: "window-controls-overlay" },

@@ -77,7 +77,6 @@
     <meta name="theme-color" content="%PWA_THEME_COLOR_LIGHT%" data-light="%PWA_THEME_COLOR_LIGHT%" data-dark="%PWA_THEME_COLOR_DARK%" data-app-light="%PWA_APP_THEME_COLOR_LIGHT%" data-app-dark="%PWA_APP_THEME_COLOR_DARK%" />
 
     <!-- Same variable typefaces, served locally; Latin covers English, Spanish and Portuguese, and the vietnamese subset the dot-below letters of Yoruba and Igbo names (ẹ, ọ, ị, ụ). -->
-    <link id="boot-pwa-face" href="%BASE_URL%fonts/pwa.css" rel="stylesheet" media="(display-mode: standalone), (display-mode: fullscreen), (display-mode: window-controls-overlay)" />
     <style id="local-fonts">
       @font-face {
         font-family: 'Inter';
@@ -432,8 +431,6 @@
 
         document.documentElement.dataset.bootPresentation = mode;
         if (mode === "pwa") {
-          var face = document.getElementById("boot-pwa-face");
-          if (face) face.media = "all";
           // The installed app paints its own ground, so the status bar takes the
           // app's tint for the theme boot-theme chose. Shared theme.ts keeps it
           // current after boot.
@@ -443,7 +440,7 @@
             themeColor.getAttribute("data-app-" + document.documentElement.dataset.theme);
           if (appColor) themeColor.content = appColor;
           // Discover the app's boot logo while the head is parsed, since its <img>
-          // carries data-src so website pages never download it.
+          // has no src so website pages never download it.
           var appLogo = document.createElement("link");
           appLogo.rel = "preload";
           appLogo.as = "image";
@@ -492,6 +489,13 @@
           }
         }
       })();
+    </script>
+    <!-- Discover the app logo before a matching stylesheet can block the detector. -->
+    <link id="boot-pwa-face" href="%BASE_URL%fonts/pwa.css" rel="stylesheet" media="(display-mode: standalone), (display-mode: fullscreen), (display-mode: window-controls-overlay)" />
+    <script id="boot-pwa-font">
+      if (document.documentElement.dataset.bootPresentation === "pwa") {
+        document.getElementById("boot-pwa-face").media = "all";
+      }
     </script>
     <style id="boot-fallback-styles">
       #boot-fallback[hidden],
@@ -1555,7 +1559,7 @@
           <div class="boot-pwa-logo-slot" data-boot-slot="logo">
             <img
               alt=""
-              data-src="%BASE_URL%icon.png"
+              data-boot-logo
               width="819"
               height="464"
             />
@@ -2260,13 +2264,10 @@
         if (heroReloadButton) heroReloadButton.addEventListener("click", reloadWithCacheBust);
         if (pwaReload) pwaReload.addEventListener("click", recoverPwa);
         if (presentation === "pwa") {
-          // The app scene's <img> starts with data-src so website pages never fetch
+          // The app scene's <img> starts without a src so website pages never fetch
           // it; set src here so the installed app shows the logo preloaded in <head>.
-          var pwaLogo = pwa && pwa.querySelector("img[data-src]");
-          var pwaLogoSrc = pwaLogo && pwaLogo.getAttribute("data-src");
-          if (pwaLogoSrc && !pwaLogo.getAttribute("src")) {
-            pwaLogo.setAttribute("src", pwaLogoSrc);
-          }
+          var pwaLogo = pwa && pwa.querySelector("img[data-boot-logo]");
+          if (pwaLogo) pwaLogo.src = "%BASE_URL%icon.png";
           window.addEventListener("resize", onRevealResize);
         }
 
