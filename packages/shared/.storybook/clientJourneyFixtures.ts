@@ -29,6 +29,7 @@ import FENCE_BEFORE from "./fixture-art/documentation-fence-before.jpg?url";
 import FENCE_BEFORE_DATA from "./fixture-art/documentation-fence-before.jpg?inline";
 import FENCE_AFTER from "./fixture-art/documentation-fence-after.jpg?url";
 import FENCE_AFTER_DATA from "./fixture-art/documentation-fence-after.jpg?inline";
+import { FIXTURE_IMAGE_BANNER } from "./fixtures";
 
 export const JOURNEY_GARDEN = "0x5eed000000000000000000000000000000000001" as Address;
 export const JOURNEY_VIEWER = "0x5eed0000000000000000000000000000000000a1" as Address; // Amara
@@ -328,7 +329,7 @@ export const JOURNEY_GARDEN_RECORD: Garden = {
   name: "Riverside Commons Garden",
   description: "",
   location: "Riverside District",
-  bannerImage: "",
+  bannerImage: FIXTURE_IMAGE_BANNER,
   createdAt: 1_710_374_400_000,
   gardeners: [JOURNEY_VIEWER, JOURNEY_HELPER],
   stewards: [JOURNEY_NEIGHBOUR],
