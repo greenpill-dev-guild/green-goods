@@ -99,6 +99,31 @@ describe("ceremony client", () => {
       message: "Ceremony request failed: network",
     });
   });
+  it("keeps the summary codes it knows and drops one a newer Agent added", async () => {
+    const resource = {
+      ok: true,
+      kind: "draft",
+      resourceId: "draft-1",
+      revision: 1,
+      state: "publishing",
+      gardenLabel: "TAS",
+      title: "Trees",
+      lines: [
+        { field: "activity", label: "Activity", value: "Tree planting" },
+        { field: "weather", label: "Weather", value: "Sunny", answer: "sunny" },
+        { label: "Species", value: "Baobab" },
+      ],
+      evidence: [],
+      summaryDigest: null,
+      operation: null,
+    };
+    const { client } = recorder([{ status: 200, body: resource }]);
+    expect((await client.draft("draft-1")).lines).toEqual([
+      { field: "activity", label: "Activity", value: "Tree planting" },
+      { label: "Weather", value: "Sunny" },
+      { label: "Species", value: "Baobab" },
+    ]);
+  });
   it("validates the signature-free activation wire before sending anything to the Agent", async () => {
     const { calls, client } = recorder([
       { status: 200, body: { ok: true, delegateSignature: "0xff1234" } },

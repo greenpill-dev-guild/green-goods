@@ -141,6 +141,50 @@ describe("ActionsGallery", () => {
     expect(screen.getByRole("img", { name: "Tree Planting" })).toBeInTheDocument();
   });
 
+  it("balances wrapped domain filters while preserving order, keyboard focus, and filtering", async () => {
+    const user = userEvent.setup();
+    renderView();
+
+    const nav = screen.getByRole("navigation", { name: "Filter actions by domain" });
+    const list = within(nav).getByRole("list");
+    expect(list).toHaveClass(
+      "flex",
+      "flex-wrap",
+      "supports-[flex-wrap:balance]:[flex-wrap:balance]"
+    );
+
+    const chips = within(list).getAllByRole("button");
+    expect(chips.map((chip) => chip.textContent)).toEqual([
+      "All2",
+      "Solar1",
+      "Agro1",
+      "Education0",
+      "Waste0",
+    ]);
+    expect(chips[0]).toHaveAttribute("aria-pressed", "true");
+
+    chips[0].focus();
+    await user.tab();
+    expect(chips[1]).toHaveFocus();
+    await user.keyboard("{Enter}");
+    expect(chips[1]).toHaveAttribute("aria-pressed", "true");
+    expect(chips[0]).toHaveAttribute("aria-pressed", "false");
+    expect(screen.getByText("Solar Panel Installation")).toBeInTheDocument();
+    expect(screen.queryByText("Tree Planting")).not.toBeInTheDocument();
+
+    await user.tab();
+    expect(chips[2]).toHaveFocus();
+    await user.keyboard(" ");
+    expect(chips[2]).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByText("Tree Planting")).toBeInTheDocument();
+    expect(screen.queryByText("Solar Panel Installation")).not.toBeInTheDocument();
+
+    await user.click(chips[0]);
+    expect(chips[0]).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByText("Tree Planting")).toBeInTheDocument();
+    expect(screen.getByText("Solar Panel Installation")).toBeInTheDocument();
+  });
+
   it.each(["{Enter}", " "])("opens an action by keyboard (%s) and returns focus", async (key) => {
     const user = userEvent.setup();
     renderView();

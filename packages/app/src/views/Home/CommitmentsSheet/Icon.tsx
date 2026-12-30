@@ -6,7 +6,10 @@ import { RiHandHeartLine } from "@remixicon/react";
 import React, { useState } from "react";
 import { useIntl } from "react-intl";
 import { pwaStatusStyles } from "@/components/Pwa/statusStyles";
-import { preloadCommitmentsSheet } from "../DeferredSurfaces";
+import { DeferredLauncher } from "../DeferredLauncher";
+import { CommitmentsSheetCount, preloadCommitmentsSheet } from "../DeferredSurfaces";
+
+const LAUNCHER_ID = "commitments-sheet-launcher";
 
 export interface CommitmentsSheetIconProps {
   onClick: () => void;
@@ -43,6 +46,7 @@ export const CommitmentsSheetIcon: React.FC<CommitmentsSheetIconProps> = ({
 
   return (
     <IconButton
+      id={LAUNCHER_ID}
       emphasis="secondary"
       size="compact"
       onClick={onClick}
@@ -64,3 +68,16 @@ export const CommitmentsSheetIcon: React.FC<CommitmentsSheetIconProps> = ({
     />
   );
 };
+
+/** Defer only the reads. Closing the sheet while the count loads must leave the same button focused. */
+export function PromisesLauncher({ onClick }: { onClick: () => void }) {
+  const [count, setCount] = useState(0);
+  return (
+    <>
+      <CommitmentsSheetIcon onClick={onClick} actCount={count} />
+      <DeferredLauncher placeholder={null}>
+        <CommitmentsSheetCount onCount={setCount} />
+      </DeferredLauncher>
+    </>
+  );
+}

@@ -357,7 +357,7 @@ export default function ActionsGallery() {
             })}
             className="mt-8"
           >
-            <ul className="flex flex-wrap gap-2">
+            <ul className="flex flex-wrap gap-2 supports-[flex-wrap:balance]:[flex-wrap:balance]">
               {DOMAINS.map((entry) => (
                 <li key={entry.id}>
                   <EditorialDomainChip

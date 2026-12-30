@@ -42,6 +42,8 @@ export const EN_REPORTING_COPY = {
     "You've stopped the assistant. I won't read new messages until you send START. Published reports stay public; unpublished drafts are being removed. Support: {support}",
   "consent.deleted":
     "Your unpublished drafts and files are being deleted. Published reports stay public on chain and IPFS and can't be removed. Support: {support}",
+  "consent.deletedPublished":
+    "Your private copy is being deleted. One report was already published and stays public: {link}.",
   help: "Green Goods reporting:\n• Describe your work and send photos to start a report.\n• NEW starts a new report, STATUS shows where you are, CANCEL cancels the current report.\n• GARDEN changes the garden for your report, and JOIN shows how to join another garden.\n• Stewards: send REVIEW to see work waiting for review.\n• CONNECT, or your account address on its own, links your Green Goods account: open the verification link I send and send the six-digit code alone in this chat. RECOVER reconnects an account after losing chat access.\n• ACCOUNT shows which account this chat uses, DISCONNECT unlinks it, and SWITCH links a different one.\n• LANGUAGE lets you choose English, Spanish or Portuguese.\n• STOP stops processing and START resumes it. DELETE removes unpublished data.{menu}\nSupport: {support}",
   "menu.commands": "\n• Tap Menu, next to where you type, for the main commands.",
   "menu.account": " To check this chat's account later, tap /account in the Menu.",
@@ -52,6 +54,10 @@ export const EN_REPORTING_COPY = {
   "language.pt": "Português",
   "intake.paused":
     "Reporting is paused for maintenance. Your message is saved and I'll reply when it resumes. Support: {support}",
+  "intake.limited":
+    "I couldn't process everything you sent. Wait a few minutes, then resend what I missed or tap the button again.",
+  "media.storageFull":
+    "There isn't room for this file. Try a smaller file. Canceling an unfinished report you no longer need frees up its private storage.",
   "media.photoAdded": "Photo added to your report.",
   "media.photosAdded": "{count} photos added to your report.",
   "media.stillAdding":
@@ -323,6 +329,10 @@ export const EN_REPORTING_COPY = {
   "publish.published": "Your report is published ✅",
   "grant.active":
     "Reporting in chat is on for {garden} until {until}. I'll still ask you to confirm each report.",
+  "grant.checking":
+    "I can't tell yet whether it was sent. I'm checking the chain and won't send it again. I'll tell you what I find.",
+  "link.mediaLimit":
+    "I can't link these chats yet. Together they have too many files waiting or stored.",
   "grant.unavailable":
     "I can't publish this one from chat: the reporting permission is paused, used up or has ended. Confirm again and I'll send you a page to sign it yourself.",
   "grant.paused":

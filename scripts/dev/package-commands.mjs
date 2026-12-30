@@ -7,7 +7,7 @@ import { resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 
-import { resolveVitestMaxWorkers } from "../lib/dev-shared.js";
+import { assertPinnedBun, resolveVitestMaxWorkers, withPinnedToolchainEnv } from "../lib/dev-shared.js";
 import {
   TEST_LEASE_TIMEOUT_EXIT_CODE,
   TestLeaseTimeoutError,
@@ -293,7 +293,18 @@ export async function executePackageCommand(plan, {
   awaitUnleasedRuns = waitForUnleasedVitestRuns,
   resources = { cpus: availableParallelism(), totalMemoryBytes: totalmem() },
   report = (line) => process.stderr.write(`${line}\n`),
+  verifyToolchain = spawnImpl === spawn,
 } = {}) {
+  const effectiveEnvironment = verifyToolchain
+    ? withPinnedToolchainEnv({ cwd: ROOT, env: environment })
+    : environment;
+  if (verifyToolchain && plan.steps.some((step) => step.executable === "bun")) {
+    const bunCheck = assertPinnedBun({ cwd: ROOT, env: effectiveEnvironment, required: true });
+    if (!bunCheck.ok) {
+      report(bunCheck.message);
+      return 1;
+    }
+  }
   let child;
   let cancelled;
   let lease = { env: {} };
@@ -311,7 +322,7 @@ export async function executePackageCommand(plan, {
   signals.on("exit", onExit);
   try {
     try {
-      lease = await takeTestLease(plan, { environment, leaseDirectory, acquire, awaitUnleasedRuns, resources, report, signal: interrupt.signal });
+      lease = await takeTestLease(plan, { environment: effectiveEnvironment, leaseDirectory, acquire, awaitUnleasedRuns, resources, report, signal: interrupt.signal });
     } catch (error) {
       if (!(error instanceof TestLeaseTimeoutError)) throw error;
       report(error.message);
@@ -320,7 +331,7 @@ export async function executePackageCommand(plan, {
     for (const step of plan.steps) {
       if (cancelled) break;
       const result = await new Promise((resolveResult, reject) => {
-        child = spawnImpl(step.executable, step.args, { cwd: step.cwd, env: { ...environment, ...lease.env, ...step.env }, stdio: "inherit", shell: false });
+        child = spawnImpl(step.executable, step.args, { cwd: step.cwd, env: { ...effectiveEnvironment, ...lease.env, ...step.env }, stdio: "inherit", shell: false });
         child.once("error", reject);
         child.once("close", (code, signal) => resolveResult({ code, signal }));
       });

@@ -7,8 +7,9 @@ import {
   type ResolvedSubmitWorkCommand,
   type SubmitWorkCommand,
 } from "../../modules/work/submit-work-command";
-import type { Action } from "../../types/domain";
+import { type Action, Domain } from "../../types/domain";
 import type { DraftWorkLink, Job, WorkDraftRecord, WorkJobPayload } from "../../types/job-queue";
+import { createMockAction } from "../test-utils/mock-factories";
 import { createMockTransactionSender } from "../test-utils/transaction-fakes";
 import { createJobQueueDependencies } from "../test-utils/job-queue-fakes";
 import { jobQueueDB } from "../../modules/job-queue/db";
@@ -487,6 +488,54 @@ describe("PWA durable submission boundary", () => {
     } finally {
       failure.mockRestore();
     }
+  });
+
+  it.each([
+    [Domain.SOLAR, { domain: Domain.SOLAR, actionSlug: "solar.cleaning" }],
+    // An unknown domain is never stored, so the work publishes the legacy metadata.
+    [null, {}],
+  ])("stores the chosen Action's domain and slug with the job: %s", async (domain, expected) => {
+    const { command, ports } = fixture();
+    command.actions = [
+      createMockAction({ id: "11155111-2", domain: Domain.WASTE, slug: "waste.cleanup" }),
+      createMockAction({ id: "11155111-1", domain, slug: "solar.cleaning" }),
+    ];
+    const { jobId } = await ports.queue.admit!(command as ResolvedSubmitWorkCommand);
+    const { domain: kept, actionSlug } = (await jobQueueDB.getJob(jobId))!
+      .payload as WorkJobPayload;
+    expect({
+      ...(kept === undefined ? {} : { domain: kept }),
+      ...(actionSlug === undefined ? {} : { actionSlug }),
+    }).toEqual(expected);
+    await jobQueueDB.deleteJob(jobId);
+  });
+
+  it.each([
+    ["stored before jobs kept them", false],
+    ["stored with them", true],
+  ])("sends a wallet work again with the domain and slug of its job, %s", async (_case, kept) => {
+    const { command, ports, send } = fixture();
+    const actions = [
+      createMockAction({ id: "11155111-1", domain: Domain.SOLAR, slug: "solar.cleaning" }),
+    ];
+    // Without its Action at admission a job is stored as an older version stored every job.
+    command.actions = kept ? actions : [];
+    const { jobId } = await ports.queue.admit!(command as ResolvedSubmitWorkCommand);
+    await jobQueueDB.amendJob(jobId, (job) => {
+      job.meta = { ...job.meta, requiresExplicitSend: true };
+    });
+
+    await submitWork({ ...command, actions }, ports).catch(() => undefined);
+
+    expect(send).toHaveBeenCalledWith(
+      expect.objectContaining({
+        storedActionFields: kept
+          ? { domain: Domain.SOLAR, actionSlug: "solar.cleaning" }
+          : { domain: undefined, actionSlug: undefined },
+      }),
+      undefined
+    );
+    await jobQueueDB.deleteJob(jobId);
   });
 
   it("admits concurrent retries as one Work and one dependent link", async () => {

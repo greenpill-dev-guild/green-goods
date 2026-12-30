@@ -12,6 +12,7 @@ import {
 export { isNetworkError } from "./work-confirmation";
 import { findActionByUID } from "../../utils/action/parsers";
 import { ConnectionNeededError } from "../../utils/errors/unsent-failures";
+import { workActionFields } from "../../utils/eas/work-metadata";
 import { resolveKnownWorkTitle, resolveWorkSubmissionTitle } from "../../utils/work/workTitles";
 import type { Action, Address, Work, WorkDraft, WorkUploadCheckpoint } from "../../types/domain";
 import type { JobQueueHandle, ProcessJobResult } from "../job-queue/ports";
@@ -58,6 +59,11 @@ export interface ResolvedSubmitWorkCommand extends SubmitWorkCommand {
   gardenAddress: Address;
   actionUID: number;
   userAddress: Address;
+  /**
+   * The domain and slug an admitted job was stored with. They decide its metadata, not today's
+   * actions list, so a job stored without them still publishes the metadata it already uploaded.
+   */
+  storedActionFields?: Pick<WorkJobPayload, "domain" | "actionSlug">;
 }
 
 export interface QueuedWorkSubmission {
@@ -350,9 +356,10 @@ export function createDefaultSubmitWorkPorts(
         const { title: draftTitle, ...draft } = input.draft;
         // Stored now, while the actions list is at hand. Work queued without a
         // title was sent as "Action N", and that placeholder went on-chain.
+        const action = findActionByUID(input.actions, input.actionUID);
         const title = resolveKnownWorkTitle({
           draftTitle,
-          actionTitle: findActionByUID(input.actions, input.actionUID)?.title,
+          actionTitle: action?.title,
           actionUID: input.actionUID,
         });
         const jobId = await jobQueue.addJob(
@@ -360,6 +367,7 @@ export function createDefaultSubmitWorkPorts(
           {
             ...draft,
             ...(title ? { title } : {}),
+            ...workActionFields(action),
             clientWorkId: input.clientWorkId,
             linkIntent: input.linkIntent,
             gardenAddress: input.gardenAddress,
@@ -442,6 +450,8 @@ export function createDefaultSubmitWorkPorts(
             assertOwnership: input.assertOwnership,
             userAddress: input.userAddress,
             clientWorkId: input.clientWorkId,
+            ...(input.storedActionFields ??
+              workActionFields(findActionByUID(input.actions, input.actionUID))),
             attemptId: input.attemptId,
             checkpoint: input.draft.uploadCheckpoint,
             onCheckpoint: input.onCheckpoint,

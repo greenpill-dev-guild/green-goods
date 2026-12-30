@@ -1,6 +1,6 @@
 import { webcrypto } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { WorkUploadCheckpoint, WorkDraft } from "../../types/domain";
+import { Domain, type WorkUploadCheckpoint, type WorkDraft } from "../../types/domain";
 const mocks = vi.hoisted(() => ({ file: vi.fn(), json: vi.fn() }));
 vi.mock("../../modules/data/ipfs/upload", () => ({
   uploadFileToIPFS: mocks.file,
@@ -98,6 +98,19 @@ describe("durable upload checkpoints", () => {
     expect(onEncoded).not.toHaveBeenCalled();
   });
 
+  it("publishes the newer metadata only for a work with its own identity", async () => {
+    const action = { domain: Domain.SOLAR, actionSlug: "solar.cleaning" };
+    await encodeWorkData(draft([]), 11155111, { ...action, clientWorkId: "sent" });
+    expect(mocks.json.mock.calls[0][0]).toMatchObject({
+      schemaVersion: "work_metadata_v2",
+      ...action,
+      clientWorkId: "sent",
+    });
+
+    await encodeWorkData(draft([]), 11155111, action);
+    expect(mocks.json.mock.calls[1][0]).not.toHaveProperty("schemaVersion");
+  });
+
   it("keeps documents out of the attestation's media and lists them in the metadata", async () => {
     const onEncoded = vi.fn();
     const certificate = new File(["%PDF-1.7"], "Install certificate.pdf", {
@@ -150,6 +163,38 @@ describe("durable upload checkpoints", () => {
     await encodeWorkData(draft(reloaded), 11155111, { checkpoint: saved });
     expect(mocks.file).not.toHaveBeenCalled();
     expect(mocks.json).not.toHaveBeenCalled();
+  });
+  it("records how many files to expect, audio included, before the first one uploads", async () => {
+    const saved: WorkUploadCheckpoint[] = [];
+    mocks.file.mockImplementation(async (file: File) => ({ cid: `cid-${file.name}` }));
+    const audio = new File(["note"], "note.webm", { type: "audio/webm" });
+    await encodeWorkData(draft([image("one"), image("two")], [audio]), 11155111, {
+      onCheckpoint: async (value) => {
+        saved.push(value);
+      },
+    });
+    expect(saved[0]).toMatchObject({ expectedFiles: 3, files: {} });
+    expect(saved.at(-1)?.expectedFiles).toBe(3);
+    expect(Object.keys(saved.at(-1)!.files)).toHaveLength(3);
+  });
+  it("resumes a checkpoint stored without the expected count, and records it", async () => {
+    let saved: WorkUploadCheckpoint | undefined;
+    const save = async (value: WorkUploadCheckpoint) => {
+      saved = value;
+    };
+    mocks.file.mockResolvedValue({ cid: "photo" });
+    await encodeWorkData(draft([image("photo")]), 11155111, { onCheckpoint: save });
+    const { expectedFiles: _expected, ...stored } = saved!;
+    mocks.file.mockClear();
+    mocks.json.mockClear();
+
+    await encodeWorkData(draft([image("photo")]), 11155111, {
+      checkpoint: stored,
+      onCheckpoint: save,
+    });
+    expect(mocks.file).not.toHaveBeenCalled();
+    expect(mocks.json).not.toHaveBeenCalled();
+    expect(saved).toEqual({ ...stored, expectedFiles: 1 });
   });
   it("never uploads a HEIC photo that has not converted, and waits instead of failing", async () => {
     const heic = new File(["heic"], "garden.heic", { type: "image/heic" });

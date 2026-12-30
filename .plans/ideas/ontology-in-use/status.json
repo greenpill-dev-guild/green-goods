@@ -10,7 +10,7 @@
     "overall_status": "idea",
     "priority": "p2",
     "created_at": "2026-12-25T00:00:00.000Z",
-    "updated_at": "2026-12-28T03:31:08.000Z"
+    "updated_at": "2026-12-28T04:18:55.000Z"
   },
   "links": {
     "brief": "brief.md",
@@ -72,17 +72,17 @@
       "depends_on": [],
       "handoff": "handoffs/codex-state-api.md",
       "tdd": {
-        "mode": "not_applicable",
-        "status": "pending",
+        "mode": "required",
+        "status": "green_recorded",
         "red": {
-          "command": "",
-          "evidence": ""
+          "command": "node --test scripts/quality/check-ontology.test.mjs",
+          "evidence": "Step 1: the suite could not load, with no export named describeOldEvidence. Step 2: the same, with no export named checkRuleTests. Both before the code existed."
         },
         "green": {
-          "command": "",
-          "evidence": ""
+          "command": "node --test scripts/quality/check-ontology.test.mjs",
+          "evidence": "Step 1: 146 passed at 0869740d5. Step 2: 150 passed."
         },
-        "note": "Planning only; no behavior changes until the hub is promoted."
+        "note": "Covers steps 1 and 2. The lane stays n/a while this is an idea."
       },
       "skill_tags": ["react", "tanstack-query", "data-layer"]
     },
@@ -240,6 +240,22 @@
       "status": "step_1_done",
       "branch": null,
       "note": "Step 1 is done: the 20 August items are re-checked, the drift check lists evidence over 90 days old, and each page that shows a claim's status shows its date. The other eight steps still wait for the maintainer's go-ahead."
+    },
+    {
+      "timestamp": "2026-12-28T04:18:41.643Z",
+      "actor": "claude",
+      "lane": "state_api",
+      "status": "tdd_recorded",
+      "branch": null,
+      "note": "Recorded RED/GREEN TDD proof"
+    },
+    {
+      "timestamp": "2026-12-28T04:18:55.000Z",
+      "actor": "claude",
+      "lane": "system",
+      "status": "step_2_done",
+      "branch": null,
+      "note": "Step 2 is done: a rule can name the test that proves it, and the gate fails when it cannot find that test. One rule uses it, with no rule reworded. The other seven steps still wait for the maintainer's go-ahead."
     }
   ]
 }

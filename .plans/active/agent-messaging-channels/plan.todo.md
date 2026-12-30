@@ -1,6 +1,6 @@
 # Messaging integration delivery proposal
 
-**Last Updated**: `2026-12-15`
+**Last Updated**: `2026-12-25`
 > **2 October implementation scope:** the user authorized conflict resolution across PRs
 > #864/#934/#949, Telegram-first remote readiness, enabled reporting defaults, pinned live
 > models and root environment setup, Office conversion, completion of bounded Kernel
@@ -148,6 +148,50 @@ thresholds approved on 22 November:
 - p95 latency rose from 1.5 s to 2.2 s. Both runs were on a loaded machine, so the cause is not
   known; 6 of 204 pipeline messages took longer than 2.5 s.
 - The full figures for all five readers are in pull request #2096, which added this section.
+
+## Technical brief diagram validation (2026-12-25)
+
+All 22 Mermaid diagrams in [technical-brief.md](technical-brief.md) parse, and none needed a fix.
+This covers the brief as of commit `3aa46461dba93aded527264da023d7c52a886c6a` (6 October 2026). The
+change that adds this record edits only the brief's "Final document review" paragraph, so the
+diagrams and their line numbers are the same.
+
+The [26 September validation](reports/2026-09-26-final-brief-validation.md) parsed 21 diagrams. The
+owner-revocation sequence in section 9.3 was added after it, and the brief was edited again on 4 and
+6 October. That report stays as the record of the earlier review.
+
+- Parser: mermaid 11.12.2, the copy the docs site resolves through `@docusaurus/theme-mermaid`, under
+  jsdom 31.0.0.
+- Command: `node .plans/active/agent-messaging-channels/operations/parse-brief-diagrams.mjs`. It exits
+  non-zero if any diagram fails.
+
+| # | Line | Section | Type | Result |
+|---|---|---|---|---|
+| 1 | 108 | 3. System architecture | `flowchart-v2` | Pass |
+| 2 | 279 | 4.4 Media interpretation lifecycle | `sequence` | Pass |
+| 3 | 318 | 5.1 Reporting machine | `stateDiagram` | Pass |
+| 4 | 362 | 5.2 Review machine | `stateDiagram` | Pass |
+| 5 | 398 | 5.3 Identity and permission machines | `stateDiagram` | Pass |
+| 6 | 420 | 5.4 Jev decision tree | `flowchart-v2` | Pass |
+| 7 | 460 | 6.1 Identity and garden context | `er` | Pass |
+| 8 | 564 | 6.2 Drafts, evidence and execution | `er` | Pass |
+| 9 | 847 | 7.4 Client authentication and application-access machine | `stateDiagram` | Pass |
+| 10 | 868 | 7.5 Client exact-signing and receipt machine | `stateDiagram` | Pass |
+| 11 | 896 | 7.5a Client Kernel permission machine | `stateDiagram` | Pass |
+| 12 | 931 | 7.6 Client recovery machine | `stateDiagram` | Pass |
+| 13 | 982 | 8.1 Link a WhatsApp participant to an existing account | `sequence` | Pass |
+| 14 | 1013 | 8.2 Report and correct work in a DM | `sequence` | Pass |
+| 15 | 1054 | 8.3 Publish with an EOA or explicit sign-once choice | `sequence` | Pass |
+| 16 | 1087 | 8.3a Kernel permission at first submission, then chat-only reporting | `sequence` | Pass |
+| 17 | 1130 | 8.4 Steward approval or rejection | `sequence` | Pass |
+| 18 | 1181 | 8.5 Grant browser access, then authorize an exact action | `sequence` | Pass |
+| 19 | 1202 | 8.6 Relink after losing access to WhatsApp | `sequence` | Pass |
+| 20 | 1229 | 8.7 Future group binding or change | `sequence` | Pass |
+| 21 | 1312 | 9.3 Owner revocation without the Agent | `sequence` | Pass |
+| 22 | 1535 | 14. Future only: normal passkey login, optional wallet in Profile | `flowchart-v2` | Pass |
+
+Not rechecked: the generated HTML, the wireframes and browser layout. Parsing proves the syntax
+only, not that a diagram renders legibly or matches the implementation.
 
 ## Current build sequence
 

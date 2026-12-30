@@ -1,10 +1,14 @@
-import type { PublicationEnvelope } from "@green-goods/shared/modules/agent-reporting";
+import type {
+  PublicationEnvelope,
+  WorkEnvelope,
+} from "@green-goods/shared/modules/agent-reporting";
 import { getEASExplorerUrl } from "@green-goods/shared/utils/eas/explorers";
 import { activeConsentId, hasPublicationConsent } from "./consent";
 import { invalidateConfirmation } from "./confirmations";
 import { commitLifecycle, lifecycleState } from "./coordinator/draft-commit";
 import { askConfirmation } from "./coordinator/prompting";
-import { DraftContentUnavailableError, type DraftRecord, loadDraft } from "./drafts";
+import { deletionRequested, endDeletedReport, enqueueDeletedPurge } from "./deletion";
+import { type DraftRecord, loadReadableDraft } from "./drafts";
 import { enqueueJob } from "./jobs";
 import { participantWriter } from "./notify";
 import type { OperationRecord } from "./operations";
@@ -29,6 +33,8 @@ type ReopenReason =
   | "grant_unavailable";
 
 export interface OperationSubject {
+  /** After DELETE only a verified public receipt may notify the person. */
+  deletionRequested?: true;
   kind: "draft" | "review";
   id: string;
   participantId: string;
@@ -58,8 +64,9 @@ function channelSubject(core: ReportingCore, participantId: string, conversation
 
 function draftSubject(core: ReportingCore, loaded: DraftRecord): OperationSubject {
   let draft = loaded;
-  const writer = (prefix: string) =>
+  const writer = (prefix: string, requireActive = false) =>
     participantWriter(core, {
+      requireActive,
       participantId: draft.participantId,
       conversationId: draft.conversationId,
       dedupePrefix: prefix,
@@ -96,7 +103,7 @@ function draftSubject(core: ReportingCore, loaded: DraftRecord): OperationSubjec
         participantAction: reason === "rejected_before_send" || reason === "preparation_failed",
       });
       invalidateConfirmation(core, { draftId: draft.id });
-      const out = writer(prefix);
+      const out = writer(prefix, true);
       if (!out) return;
       out.say(
         reason === "reverted"
@@ -111,23 +118,7 @@ function draftSubject(core: ReportingCore, loaded: DraftRecord): OperationSubjec
     },
     recorded(verified, envelope, prefix) {
       if (envelope.kind !== "work") return;
-      core.db
-        .query(
-          `INSERT OR IGNORE INTO work_records
-             (chain_id, work_uid, draft_id, garden_address, action_uid, attester, transaction_hash, published_revision, observed_at)
-           VALUES ($chain, $uid, $draft, $garden, $action, $attester, $tx, $revision, $now)`
-        )
-        .run({
-          chain: envelope.chainId,
-          uid: verified.uid,
-          draft: draft.id,
-          garden: envelope.gardenAddress,
-          action: envelope.fields.actionUID,
-          attester: envelope.accountAddress,
-          tx: verified.transactionHash,
-          revision: envelope.revision,
-          now: core.clock.now(),
-        });
+      keepWorkRecord(core, draft.id, verified, envelope);
       draft = commitLifecycle(core, draft, [{ type: "RECEIPT_VERIFIED" }], {
         participantAction: false,
       }).draft;
@@ -146,6 +137,74 @@ function draftSubject(core: ReportingCore, loaded: DraftRecord): OperationSubjec
         dedupeKey: `purge:published:${draft.id}`,
         payload: { scope: "draft" },
       });
+    },
+  };
+}
+
+/** The receipt of a published report; it holds only what the chain already shows. */
+function keepWorkRecord(
+  core: ReportingCore,
+  draftId: string,
+  verified: { uid: string; transactionHash: string },
+  envelope: WorkEnvelope
+): void {
+  core.db
+    .query(
+      `INSERT OR IGNORE INTO work_records
+         (chain_id, work_uid, draft_id, garden_address, action_uid, attester, transaction_hash, published_revision, observed_at)
+       VALUES ($chain, $uid, $draft, $garden, $action, $attester, $tx, $revision, $now)`
+    )
+    .run({
+      chain: envelope.chainId,
+      uid: verified.uid,
+      draft: draftId,
+      garden: envelope.gardenAddress,
+      action: envelope.fields.actionUID,
+      attester: envelope.accountAddress,
+      tx: verified.transactionHash,
+      revision: envelope.revision,
+      now: core.clock.now(),
+    });
+}
+
+/**
+ * A report whose person sent DELETE while it was being sent. Its send runs to its outcome, and no
+ * outcome reopens it: the private copy goes, and only a publication is told, with its public link.
+ * It still answers after that copy is gone, for a replayed check that finds a late publication.
+ */
+function deletedDraftSubject(core: ReportingCore, draftId: string): OperationSubject {
+  const row = core.db
+    .query("SELECT participant_id, conversation_id, revision FROM work_drafts WHERE id = $id")
+    .get({ id: draftId }) as { participant_id: string; conversation_id: string; revision: number };
+  const advance = (event: SubjectEvent, participantAction: boolean) => {
+    const draft = loadReadableDraft(core, draftId);
+    if (draft) commitLifecycle(core, draft, [{ type: event }], { participantAction });
+  };
+  return {
+    kind: "draft",
+    id: draftId,
+    participantId: row.participant_id,
+    conversationId: row.conversation_id,
+    revision: row.revision,
+    deletionRequested: true,
+    awaitingOwner: false,
+    requiresOperator: false,
+    consented: () => false,
+    advance,
+    reopen: () => endDeletedReport(core, draftId),
+    recorded(verified, envelope, prefix) {
+      if (envelope.kind !== "work") return;
+      keepWorkRecord(core, draftId, verified, envelope);
+      advance("RECEIPT_VERIFIED", false);
+      const out = participantWriter(core, {
+        participantId: row.participant_id,
+        conversationId: row.conversation_id,
+        dedupePrefix: prefix,
+      });
+      out?.say("consent.deletedPublished", {
+        link: getEASExplorerUrl(envelope.chainId, verified.uid),
+      });
+      enqueueDeletedPurge(core, draftId);
     },
   };
 }
@@ -214,11 +273,8 @@ export function operationSubject(
     return review ? reviewSubject(core, review) : null;
   }
   if (!operation.draftId) return null;
-  try {
-    const draft = loadDraft(core, operation.draftId);
-    return draft ? draftSubject(core, draft) : null;
-  } catch (error) {
-    if (error instanceof DraftContentUnavailableError) return null;
-    throw error;
-  }
+  if (deletionRequested(core, operation.draftId))
+    return deletedDraftSubject(core, operation.draftId);
+  const draft = loadReadableDraft(core, operation.draftId);
+  return draft ? draftSubject(core, draft) : null;
 }

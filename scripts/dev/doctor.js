@@ -30,11 +30,13 @@ import {
   commandVersion,
   inspectPersonalSkills,
   inspectWorktreeHooks,
+  inspectPinnedBun,
   inspectPinnedNode,
   inspectPinnedSubmodules,
   majorVersion,
   profileRequiresContractSubmodules,
   readEnginesNodeFloor,
+  readPinnedBunVersion,
   readPinnedNodeVersion,
 } from "../lib/dev-shared.js";
 import { secretSyncReadiness } from "../lib/env-schema.mjs";
@@ -45,6 +47,7 @@ const __dirname = path.dirname(__filename);
 const projectRoot = path.resolve(__dirname, "../..");
 const requiredFoundryVersion = readPinnedFoundryVersion(projectRoot);
 const requiredNodeVersion = readPinnedNodeVersion(projectRoot);
+const requiredBunVersion = readPinnedBunVersion(projectRoot);
 const minimumNodeVersion = readEnginesNodeFloor(projectRoot);
 
 
@@ -79,10 +82,9 @@ const profilePorts = { ...modePorts, contracts: [], upload: modePorts.web.filter
 
 const dockerEnv = dockerEnvironment();
 
-// Node is checked against the `.mise.toml` pin by checkPinnedNode, not by a
-// floor of its own.
+// Node and Bun are checked against the `.mise.toml` pins by checkPinnedNode
+// and checkPinnedBun, not by floors of their own.
 const requiredTools = [
-  { cmd: "bun", label: "Bun", minMajor: 1 },
   { cmd: "git", label: "Git" },
 ];
 
@@ -246,8 +248,26 @@ function checkPinnedNode() {
   add(nodeLevels[node.state], nodeTitles[node.state], node.detail, node.fix, { check: "tool:node" });
 }
 
+function checkPinnedBun() {
+  const bun = inspectPinnedBun({ pinned: requiredBunVersion });
+  if (bun.state === "matched") {
+    add("pass", "Bun matches the repository pin", bun.detail, "", { check: "tool:bun" });
+    return;
+  }
+  if (bun.state === "mismatched") {
+    add("fail", "Bun does not match the repository pin", bun.detail, bun.fix, { check: "tool:bun" });
+    return;
+  }
+  if (bun.path) {
+    add("warn", "Bun version could not be read", bun.detail, bun.fix, { check: "tool:bun" });
+    return;
+  }
+  add("fail", "Bun not found", bun.detail, bun.fix, { check: "tool:bun" });
+}
+
 function checkTools() {
   checkPinnedNode();
+  checkPinnedBun();
 
   for (const tool of requiredTools) {
     if (!commandExists(tool.cmd)) {

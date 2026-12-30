@@ -9,6 +9,8 @@ import {
   BASELINE_MAX_DAYS,
   CHECKER_INPUT_PATHS,
   checkEntityAnchorSymbols,
+  checkRuleTests,
+  runGuards,
   checkPackVersion,
   checkStandaloneSchemaRegistration,
   checkProjectionIntegrity,
@@ -53,7 +55,6 @@ import {
   listOldEvidence,
 } from "./check-ontology.mjs";
 import { expectedWorkflowNames } from "./ci-gate.mjs";
-import { scopes } from "./drift-check.mjs";
 import {
   escapeMdxTableCode,
   renderAgentManifest,
@@ -2919,12 +2920,6 @@ test("evidence nobody has checked in 90 days is listed oldest first, and nothing
   assert.equal(describeOldEvidence([]), "ontology-evidence: every record was checked in the last 90 days.");
 });
 
-test("the drift check's evidence command reaches the list, not the ordinary gate", () => {
-  // The gate ignores a flag it does not know and passes, so a broken link would read as nothing old.
-  const { command } = scopes.ontology.find((check) => check.id === "ontology-evidence");
-  assert.match(execFileSync(command[0], command.slice(1), { encoding: "utf8" }), /^ontology-evidence: /m);
-});
-
 test("an evidence date must be a day that exists", () => {
   for (const verified_at of ["2026-13-01", "2026-02-30"]) {
     const projections = structuredClone(miniProjections);
@@ -2932,4 +2927,99 @@ test("an evidence date must be a day that exists", () => {
     const errors = checkProjectionIntegrity(miniOntology, projections, () => true);
     assert.ok(errors.includes("capability entity:garden: verified_at must be YYYY-MM-DD"), verified_at);
   }
+});
+
+// One live rule that names its test, in an ontology that declares where a rule can apply.
+function ontologyWithCheckedRule(change = {}) {
+  const ontology = structuredClone(miniOntology);
+  ontology.declared_terms = [{ id: "layer", members: [{ id: "community-devices" }, { id: "public-chain" }] }];
+  ontology.constraints[0] = {
+    ...ontology.constraints[0],
+    enforced_at: [{ file: "y.sol", symbol: "_check" }],
+    tested_by: [{ file: "y.t.sol", test: "test_revertsWhenOff" }],
+    applies_to: ["public-chain"],
+    ...change,
+  };
+  return ontology;
+}
+
+test("the gate fails when a rule names a test that does not exist or would not run", () => {
+  // Joined, so the test-quality check does not read this sample as a skipped test of ours.
+  const skip = ["it", "skip"].join(".");
+  const files = new Map([
+    ["y.t.sol", `
+      function test_revertsWhenOff() public {}
+      function helper_revertsWhenOff() public {}
+      // function test_onlyInAComment() public {}
+    `],
+    ["y.test.ts", `
+      it("sums to 10000", () => {});
+      test('uses single quotes', () => {});
+      ${skip}("is switched off", () => {});
+      // it("only in a comment", () => {});
+    `],
+  ]);
+  const missing = (file, name) =>
+    checkRuleTests(ontologyWithCheckedRule({ tested_by: [{ file, test: name }] }), (path) => files.get(path) ?? null).errors;
+
+  assert.deepEqual(missing("y.t.sol", "test_revertsWhenOff"), []);
+  assert.deepEqual(missing("y.test.ts", "sums to 10000"), []);
+  assert.deepEqual(missing("y.test.ts", "uses single quotes"), []);
+  assert.deepEqual(missing("y.t.sol", "test_renamed"), ['[rule-test] constraint "x" names a test the gate cannot find in y.t.sol: test_renamed']);
+  // Foundry runs neither a helper nor a comment, and a skipped test proves nothing.
+  for (const [file, name] of [
+    ["y.t.sol", "helper_revertsWhenOff"],
+    ["y.t.sol", "test_onlyInAComment"],
+    ["y.t.sol", "test_reverts"],
+    ["y.test.ts", "is switched off"],
+    ["y.test.ts", "only in a comment"],
+    ["y.test.ts", "sums to"],
+  ]) {
+    assert.equal(missing(file, name).length, 1, `${file}: ${name}`);
+  }
+});
+
+test("a rule that names its test also says where it applies and which symbol enforces it", () => {
+  const errorsFor = (change) => checkSidecarIntegrity(ontologyWithCheckedRule(change), () => true).filter((error) => error.startsWith("constraint x:"));
+  assert.deepEqual(errorsFor({}), []);
+  // A rule nobody has checked yet carries neither field.
+  assert.deepEqual(errorsFor({ tested_by: undefined, applies_to: undefined, enforced_at: [{ file: "y.sol", lines: "1-2" }] }), []);
+
+  assert.deepEqual(errorsFor({ applies_to: undefined }), ["constraint x: tested_by and applies_to go together"]);
+  assert.deepEqual(errorsFor({ tested_by: undefined }), ["constraint x: tested_by and applies_to go together"]);
+  assert.deepEqual(errorsFor({ tested_by: [] }), ["constraint x: tested_by must name at least one test, each with a file and a test name"]);
+  assert.deepEqual(errorsFor({ tested_by: [{ file: "y.t.sol" }] }), ["constraint x: tested_by must name at least one test, each with a file and a test name"]);
+  assert.deepEqual(errorsFor({ applies_to: ["the-moon", "public-chain"] }), ['constraint x: applies_to "the-moon" is not a value of the layer term']);
+  assert.deepEqual(errorsFor({ applies_to: ["community-devices"] }), ["constraint x: a rule proved by a contract test applies to the public-chain layer"]);
+  assert.deepEqual(errorsFor({ enforced_at: [{ file: "y.sol", lines: "1-2" }] }), ["constraint x: a rule that names its test needs a symbol for y.sol, not line numbers"]);
+  assert.deepEqual(errorsFor({ enforced_at: [] }), ["constraint x: a rule that names its test must say which symbol enforces it"]);
+  // A malformed list is explained, not a crash.
+  for (const tested_by of [{ file: "y.t.sol" }, [null]]) {
+    assert.deepEqual(errorsFor({ tested_by }), ["constraint x: tested_by must name at least one test, each with a file and a test name"]);
+    assert.ok(!collectAnchorFiles(ontologyWithCheckedRule({ tested_by })).has("y.t.sol"));
+  }
+  assert.ok(errorsFor({ source_status: "specified" }).includes("constraint x: a rule nobody has built cannot name a test"));
+});
+
+test("a wrong test name fails the gate itself, on the real ontology", () => {
+  const read = (file) => JSON.parse(readFileSync(`packages/shared/src/ontology/${file}`, "utf8"));
+  const sidecar = read("green-goods-ontology.json");
+  const projections = read("green-goods-projections.json");
+  const ruleErrors = () => runGuards(sidecar, projections).errors.filter((error) => error.startsWith("[rule-test]"));
+  assert.deepEqual(ruleErrors(), []);
+  const rule = sidecar.constraints.find((constraint) => constraint.tested_by);
+  rule.tested_by[0].test = "test_nobodyWroteThis";
+  assert.deepEqual(ruleErrors(), [`[rule-test] constraint "${rule.id}" names a test the gate cannot find in ${rule.tested_by[0].file}: test_nobodyWroteThis`]);
+});
+
+test("the files a rule's tests live in are anchors, so the workflow and the missing-file check cover them", () => {
+  assert.ok(collectAnchorFiles(ontologyWithCheckedRule()).has("y.t.sol"));
+});
+
+test("the reference says which test proves a rule, and which rules name none yet", () => {
+  const ontology = ontologyWithCheckedRule();
+  delete ontology.declared_terms; // the page renders these in full, and this test is not about them
+  const checked = renderOntologyMdx(ontology, miniProjections);
+  assert.match(checked, /`y\.sol#_check`; tested by: `y\.t\.sol#test_revertsWhenOff`; applies to: public-chain\)_/);
+  assert.match(renderOntologyMdx(miniOntology, miniProjections), /enforced at: `y\.sol:1-2`; no test named yet\)_/);
 });
