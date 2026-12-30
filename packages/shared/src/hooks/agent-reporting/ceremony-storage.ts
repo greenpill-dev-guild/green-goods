@@ -64,6 +64,17 @@ export function clearCeremony(requestId: string): void {
   }
 }
 
+/** Keep an undelivered report through transient failures, but never past its access session. */
+export function handleAccessLoadFailure(requestId: string, accessId: string, error: unknown): void {
+  const current = readCeremony(requestId);
+  if (current?.accessId !== accessId) return;
+  if (
+    !current.pendingReport ||
+    (error instanceof CeremonyError && error.code === "access_required")
+  )
+    clearCeremony(requestId);
+}
+
 /** Failures the ceremony pages explain, in the person's terms rather than API codes. */
 export type CeremonyFailure =
   | "expired"
@@ -103,5 +114,25 @@ export function ceremonyFailure(error: unknown): CeremonyFailure {
       return "outcome_unknown";
     default:
       return "unknown";
+  }
+}
+
+/**
+ * Whether the Agent read a reported outcome and will never take it, however often it is sent.
+ * Any other failure (no connection, a dependency down, a rate limit, an ended session, a reply
+ * that is not the Agent's) says nothing about the outcome, so it is worth sending again.
+ */
+export function refusesOutcomeForGood(error: unknown): boolean {
+  if (!(error instanceof CeremonyError)) return false;
+  switch (error.code) {
+    case "conflict":
+    case "forbidden":
+    case "invalid_request":
+    case "stale_revision":
+    case "unavailable":
+    case "unsupported_scope":
+      return true;
+    default:
+      return false;
   }
 }
