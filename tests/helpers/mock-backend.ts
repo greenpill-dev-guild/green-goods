@@ -454,7 +454,11 @@ export async function mockClientBackend(page: Page, options: MockClientBackendOp
     address.toLowerCase()
   );
 
-  function matches(row: MockAttestation, where: Record<string, any>): boolean {
+  function matches(
+    row: MockAttestation,
+    where: Record<string, any>,
+    gardenerPage = false
+  ): boolean {
     return Object.entries(where)
       .map(([field, filter]) => {
         if (field === "revoked") {
@@ -466,12 +470,21 @@ export async function mockClientBackend(page: Page, options: MockClientBackendOp
             filter && typeof filter === "object" && Object.keys(filter).length === 1,
             "timeCreated filter"
           );
+          if (gardenerPage) {
+            const [operator, stamp] = Object.entries(filter)[0];
+            check(typeof stamp === "number" && Number.isFinite(stamp), "timeCreated value");
+            if (operator === "gte") return row.timeCreated >= stamp;
+            if (operator === "lt") return row.timeCreated < stamp;
+            if (operator === "equals") return row.timeCreated === stamp;
+          }
           check(typeof filter.gt === "number", "timeCreated operator");
           return row.timeCreated > filter.gt;
         }
         if (field === "OR") {
           check(Array.isArray(filter), "OR filter");
-          return filter.map((part: Record<string, any>) => matches(row, part)).some(Boolean);
+          return filter
+            .map((part: Record<string, any>) => matches(row, part, gardenerPage))
+            .some(Boolean);
         }
         check(
           ["schemaId", "recipient", "attester", "id", "decodedDataJson"].includes(field),
@@ -482,6 +495,19 @@ export async function mockClientBackend(page: Page, options: MockClientBackendOp
           `EAS ${field} filter`
         );
         const [operator, value] = Object.entries(filter)[0];
+        if (gardenerPage && field === "id") {
+          if (operator === "gt") {
+            check(typeof value === "string", "EAS id cursor");
+            return row.id.toLowerCase() > value.toLowerCase();
+          }
+          if (operator === "notIn") {
+            check(
+              Array.isArray(value) && value.every((v) => typeof v === "string"),
+              "EAS excluded ids"
+            );
+            return !value.some((v) => v.toLowerCase() === row.id.toLowerCase());
+          }
+        }
         check(["equals", "in", "contains"].includes(operator), `EAS ${field} operator`);
         const values = operator === "in" ? value : [value];
         check(
@@ -715,6 +741,7 @@ export async function mockClientBackend(page: Page, options: MockClientBackendOp
           [
             "Attestations",
             "WorkListPage",
+            "GardenerWorkPage",
             "WorkApprovalsForWork",
             "WorkApprovalsForWorks",
             "Assessments",
@@ -732,10 +759,30 @@ export async function mockClientBackend(page: Page, options: MockClientBackendOp
           timeCreated: 0,
           decodedDataJson: "",
         };
-        matches(control, v.where);
+        const gardenerPage = name === "GardenerWorkPage";
+        if (gardenerPage) {
+          check(
+            v.where.schemaId.equals === deployment.schemas.workSchemaUID &&
+              typeof v.where.attester?.equals === "string" &&
+              v.where.revoked?.equals === false,
+            "GardenerWorkPage scope"
+          );
+          check(
+            Number.isInteger(v.take) && v.take > 0 && v.skip === undefined,
+            "GardenerWorkPage pagination"
+          );
+        }
+        matches(control, v.where, gardenerPage);
         check(v.take === undefined || (Number.isInteger(v.take) && v.take > 0), `${name} take`);
         check(v.skip === undefined || (Number.isInteger(v.skip) && v.skip >= 0), `${name} skip`);
-        const rows = (options.attestations ?? []).filter((row) => matches(row, v.where));
+        const rows = (options.attestations ?? []).filter((row) =>
+          matches(row, v.where, gardenerPage)
+        );
+        if (gardenerPage)
+          rows.sort(
+            (a, b) =>
+              b.timeCreated - a.timeCreated || a.id.toLowerCase().localeCompare(b.id.toLowerCase())
+          );
         data = {
           attestations: rows.slice(
             v.skip ?? 0,

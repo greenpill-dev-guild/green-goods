@@ -203,6 +203,41 @@ describe("browser backend contract", () => {
       mock.request({ query, variables: { ...variables, unexpected: true } })
     ).rejects.toThrow(/variables/);
   });
+  it("serves a gardener page in cursor order after time and exclusion filters", async () => {
+    const mock = transport();
+    const row = (id: string, timeCreated: number) => ({
+      id,
+      timeCreated,
+      schemaId: deployment.schemas.workSchemaUID,
+      attester: MOCK_CLIENT_GARDEN.id,
+      recipient: MOCK_CLIENT_GARDEN.id,
+      decodedDataJson: "[]",
+    });
+    await mockClientBackend(mock.page, {
+      attestations: [row("d", 1), row("c", 3), row("b", 2), row("e", 3), row("a", 3)],
+    });
+    const query =
+      "query GardenerWorkPage($where: AttestationWhereInput, $take: Int!) { attestations(where:$where, take:$take, orderBy:[{timeCreated:desc},{id:asc}]) { id } }";
+    const where = {
+      schemaId: { equals: deployment.schemas.workSchemaUID },
+      attester: { equals: MOCK_CLIENT_GARDEN.id },
+      revoked: { equals: false },
+      timeCreated: { gte: 2 },
+      id: { notIn: ["c"] },
+    };
+    const read = (filter: object, take: number) =>
+      mock.request({ query, variables: { where: filter, take } }, "eas");
+    expect((await read(where, 2)).data.attestations).toEqual([row("a", 3), row("e", 3)]);
+    const cursor = {
+      OR: [{ timeCreated: { lt: 3 } }, { timeCreated: { equals: 3 }, id: { gt: "a" } }],
+    };
+    expect((await read({ ...where, ...cursor }, 3)).data.attestations).toEqual([
+      row("e", 3),
+      row("b", 2),
+    ]);
+    await expect(read({ ...where, id: { lt: "a" } }, 2)).rejects.toThrow(/operator/);
+  });
+
   it("rejects an EAS query for the wrong schema or recipient, even with empty results", async () => {
     const mock = transport();
     await mockClientBackend(mock.page);

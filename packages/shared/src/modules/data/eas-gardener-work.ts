@@ -16,7 +16,7 @@ import { EASFetchError, easStoredAddress, validatedAttestations } from "./eas-re
 import { easGraphQL } from "./graphql";
 import { createEasClient, type GraphQLReader } from "./graphql-client";
 
-export interface GardenerWorkPage {
+interface GardenerWorkPage {
   works: EASWork[];
   /** The last row this page read, which the next page starts after; null at the end. */
   nextCursor: GardenerWorkCursor | null;
