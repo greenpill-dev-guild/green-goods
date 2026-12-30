@@ -51,6 +51,8 @@ export const ES_REPORTING_COPY: Record<ReportingCopyKey, string> = {
   "intake.paused":
     "Los reportes están en pausa por mantenimiento. Tu mensaje está guardado y responderé cuando se reanuden. Soporte: {support}",
   "intake.limited": "No pude recibir todo. Espera unos minutos y vuelve a enviar lo que falta.",
+  "media.storageFull":
+    "No hay espacio para este archivo. Prueba con uno más pequeño. Si cancelas un reporte sin terminar que ya no necesitas, liberarás el espacio que ocupan sus archivos privados.",
   "media.photoAdded": "Foto agregada a tu reporte.",
   "media.photosAdded": "{count} fotos agregadas a tu reporte.",
   "media.stillAdding":

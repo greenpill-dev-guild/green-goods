@@ -48,7 +48,7 @@ export type Limitation =
   | "media.documentsOff"
   | "media.fetchFailed"
   | "media.failed"
-  | "intake.limited";
+  | "media.storageFull";
 
 export interface ProcessedAsset {
   id: string;
@@ -232,7 +232,7 @@ function commitInTransaction(
   const batch = batchOf(core, asset);
   if (result.limitation) {
     // Files over a person's limits are often many at once: the chat is told once per window.
-    if (result.limitation !== "intake.limited" || !toldOfLimit(core, asset.conversationId))
+    if (result.limitation !== "media.storageFull" || !toldOfLimit(core, asset.conversationId))
       writer.say(result.limitation);
     if (!editable) return done;
     // A report that can still change is never left with nothing asked. When the file that could

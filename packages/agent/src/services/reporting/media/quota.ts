@@ -42,7 +42,7 @@ export function toldOfLimit(core: ReportingCore, conversationId: string): boolea
     core.db
       .query(
         `SELECT 1 FROM delivery_outbox WHERE conversation_id = $conversation
-           AND reply_kind = 'intake.limited' AND created_at > $since LIMIT 1`
+           AND reply_kind IN ('intake.limited','media.storageFull') AND created_at > $since LIMIT 1`
       )
       .get({
         conversation: conversationId,

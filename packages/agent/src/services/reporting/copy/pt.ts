@@ -53,6 +53,8 @@ export const PT_REPORTING_COPY: Record<ReportingCopyKey, string> = {
     "Os relatos estão pausados para manutenção. Sua mensagem foi guardada e vou responder quando voltarem. Suporte: {support}",
   "intake.limited":
     "Não consegui receber tudo. Aguarde alguns minutos e envie de novo o que faltou.",
+  "media.storageFull":
+    "Não há espaço para este arquivo. Tente um arquivo menor. Cancelar um relato inacabado que você não precisa mais guardar libera o espaço dos arquivos privados.",
   "media.photoAdded": "Foto adicionada ao seu relato.",
   "media.photosAdded": "{count} fotos adicionadas ao seu relato.",
   "media.stillAdding":

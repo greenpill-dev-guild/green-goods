@@ -239,6 +239,8 @@ describe("limits", () => {
 });
 
 describe("limits per person", () => {
+  const STORAGE =
+    "There isn't room for this file. Try a smaller file. Canceling an unfinished report you no longer need frees up its private storage.";
   const NOTICE = "I couldn't take everything. Wait a few minutes, then send what's missing again.";
   let fetched: string[];
 
@@ -369,7 +371,8 @@ describe("limits per person", () => {
     expect(MAX_STORED_BYTES).toBe(100 * 1024 * 1024);
     storedBytes(MAX_STORED_BYTES - 5_000);
     fetched = [];
-    expect(await sendPhotos(["over"], 5_001)).toEqual([NOTICE]);
+    expect(await sendPhotos(["over"], 5_001)).toEqual([STORAGE]);
+    expect(await sendPhotos(["still-over"], 5_001)).toEqual([]);
     expect(fetched).toEqual([]);
     expect(assets().at(-1)).toEqual({ state: "unsupported", stored: 0 });
 
@@ -391,7 +394,7 @@ describe("limits per person", () => {
     await sendPhotos(["kept"]);
     storedBytes(MAX_STORED_BYTES - MAX_FILE_BYTES + 1);
     fetched = [];
-    expect(await sendPhotos(["unsized"])).toEqual([NOTICE]);
+    expect(await sendPhotos(["unsized"])).toEqual([STORAGE]);
     expect(fetched).toEqual([]);
   });
 
@@ -399,7 +402,7 @@ describe("limits per person", () => {
     await plantingDraft();
     await sendPhotos(["kept"]);
     storedBytes(MAX_STORED_BYTES - 10);
-    expect(await sendPhotos(["larger"], 10)).toEqual([NOTICE]);
+    expect(await sendPhotos(["larger"], 10)).toEqual([STORAGE]);
     expect(assets().at(-1)).toEqual({ state: "unsupported", stored: 0 });
   });
 

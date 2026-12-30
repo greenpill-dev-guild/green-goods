@@ -81,7 +81,7 @@ async function loadOriginal(
   if ((reference.declaredSize ?? 0) > MAX_FILE_BYTES) return "media.tooLarge";
   // A file whose size the provider leaves out is taken for the largest one allowed.
   if (overStoredBytes(core, asset.participant_id, reference.declaredSize ?? MAX_FILE_BYTES))
-    return "intake.limited";
+    return "media.storageFull";
   const realm = (
     core.db
       .query("SELECT provider_realm FROM conversations WHERE id = $id")
@@ -93,7 +93,7 @@ async function loadOriginal(
   });
   if (bytes.byteLength > MAX_FILE_BYTES) return "media.tooLarge";
   // The declared size is only the provider's word, so what arrived is held to the cap too.
-  if (overStoredBytes(core, asset.participant_id, bytes.byteLength)) return "intake.limited";
+  if (overStoredBytes(core, asset.participant_id, bytes.byteLength)) return "media.storageFull";
   const stored = await deps.media.put(bytes, `private:${asset.id}`);
   // A channel can be paired, or a different file can land, while storage is busy.
   const kept = inTransaction(core.db, () => {
@@ -110,7 +110,7 @@ async function loadOriginal(
   });
   if (!kept) {
     await deps.media.delete(stored.key);
-    return kept === null ? null : "intake.limited";
+    return kept === null ? null : "media.storageFull";
   }
   return bytes;
 }

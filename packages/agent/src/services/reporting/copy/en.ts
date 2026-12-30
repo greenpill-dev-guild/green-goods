@@ -54,6 +54,8 @@ export const EN_REPORTING_COPY = {
     "Reporting is paused for maintenance. Your message is saved and I'll reply when it resumes. Support: {support}",
   "intake.limited":
     "I couldn't take everything. Wait a few minutes, then send what's missing again.",
+  "media.storageFull":
+    "There isn't room for this file. Try a smaller file. Canceling an unfinished report you no longer need frees up its private storage.",
   "media.photoAdded": "Photo added to your report.",
   "media.photosAdded": "{count} photos added to your report.",
   "media.stillAdding":
