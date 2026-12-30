@@ -76,6 +76,7 @@ const FORBIDDEN_REPORTING_MODULES = [
 // its wallet providers load first, then the gate, then Home when signed in, or Login once the gate
 // has sent a signed-out visitor there.
 const PWA_RUNTIME_SOURCES = [
+  "src/routes/Root.tsx",
   "src/routes/PwaRuntime.tsx",
   "src/routes/WalletRuntimeProviders.tsx",
   "src/routes/SessionGate.tsx",

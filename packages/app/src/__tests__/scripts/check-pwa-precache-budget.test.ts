@@ -21,6 +21,7 @@ interface FixtureOptions {
   withoutReportingPages?: boolean;
   /** Modules in a chunk the session gate imports, which every installed start loads. */
   sessionGateImports?: string[];
+  rootImports?: string[];
   /** Modules in a chunk the sign-in screen imports, which signed-out starts load. */
   loginImports?: string[];
   /** Modules in a chunk the signed-in app shell imports, which signed-out starts never load. */
@@ -47,6 +48,7 @@ const REPORTING_PAGE_CHUNKS = {
 const REPORTING_PAGE_IMPORT = "assets/chunk-Lq9vZ4Hd.js";
 // The installed app's startup path, each module a lazy route of its own as in real builds.
 const STARTUP_MODULE_CHUNKS = {
+  "src/routes/Root.tsx": "assets/chunk-Ro4tPw8Q.js",
   "src/routes/PwaRuntime.tsx": "assets/chunk-Rt4mPw8Q.js",
   "src/routes/WalletRuntimeProviders.tsx": "assets/chunk-Wv2kLp9S.js",
   "src/routes/SessionGate.tsx": "assets/chunk-Gs6nTq3X.js",
@@ -154,6 +156,7 @@ function createFixture(options: FixtureOptions = {}) {
   }
 
   const startupImports: Record<string, { file: string; modules?: string[] }> = {
+    "src/routes/Root.tsx": { file: "assets/chunk-Ro9xDt2V.js", modules: options.rootImports },
     "src/routes/SessionGate.tsx": {
       file: SESSION_GATE_IMPORT,
       modules: options.sessionGateImports,
@@ -424,17 +427,18 @@ describe("PWA build budgets", () => {
   });
 
   const appBarAndLoginModules = [
-    "packages/client/src/components/Layout/AppBar.tsx",
+    "packages/app/src/components/Layout/AppBar.tsx",
     "packages/shared/src/providers/JobQueue.tsx",
-    "packages/client/src/components/Layout/Splash.tsx",
+    "packages/app/src/components/Layout/Splash.tsx",
   ];
   it.each([
     ["sign-in", { loginImports: appBarAndLoginModules }],
+    ["the root route", { rootImports: appBarAndLoginModules }],
     ["the session gate", { sessionGateImports: appBarAndLoginModules }],
   ])("fails a build whose signed-out startup reaches the app bar through %s", (_, options) => {
     const output = runFailure(createFixture(options), {});
     expect(output).toContain("app bar code in the signed-out startup bundle");
-    expect(output).toContain("packages/client/src/components/Layout/AppBar.tsx");
+    expect(output).toContain("packages/app/src/components/Layout/AppBar.tsx");
     expect(output).toContain("packages/shared/src/providers/JobQueue.tsx");
     expect(output).not.toContain("Splash.tsx");
   });
