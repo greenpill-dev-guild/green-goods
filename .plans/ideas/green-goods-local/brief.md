@@ -1,10 +1,10 @@
 # Green Goods, fully local, with Grove
 
-**Slug:** `green-goods-local` · **Stage:** ideas · **Updated:** 2026-12-25
+**Slug:** `green-goods-local` · **Stage:** ideas · **Updated:** 2026-12-30
 
 **Coordinate locally. Govern together. Share by context. Publish by choice.**
 
-**Linear:** [Grove — Garden Knowledge](https://linear.app/green-goods/project/grove-garden-knowledge-8582c2970974), a focused project within [Community Evidence Mesh](https://linear.app/green-goods/initiative/community-evidence-mesh-f7bdee530343). [RESR-131](https://linear.app/green-goods/issue/RESR-131/green-goods-works-fully-locally-with-grove) is the Backlog parent ([RESR-103](https://linear.app/green-goods/issue/RESR-103/grove-by-green-goods-roadmap) delivered the research brief and is Done); this hub owns the implementation checkpoints. Its five undated project milestones still mirror the earlier A0–A4 sequence and have not been reconciled with the order below.
+**Linear:** [Grove — Garden Knowledge](https://linear.app/green-goods/project/grove-garden-knowledge-8582c2970974), a focused project within [Community Evidence Mesh](https://linear.app/green-goods/initiative/community-evidence-mesh-f7bdee530343). The two research issues that tracked this plan are finished and closed: [RESR-103](https://linear.app/green-goods/issue/RESR-103/grove-by-green-goods-roadmap) delivered the research brief, and [RESR-131](https://linear.app/green-goods/issue/RESR-131/green-goods-works-fully-locally-with-grove) the plan. No single issue tracks the build: Product issues are created from this plan as each slice is worked (D193). This hub owns the implementation checkpoints. The project's five undated milestones still mirror the earlier A0–A4 sequence and have not been reconciled with the order below.
 
 **Grove is the local knowledge and intelligence layer of Green Goods.** The [first pilot](spec.md#two-device-pilot) must work with one phone and one computer. After setup, turn off internet access. The journal runs as an installed web app on the phone. Green Goods Hub on the computer holds the garden's records and keys, and stewards use it to investigate questions, hold gatherings, review reports and decide. The browser extension runs local AI, holds the link to phones and keeps a carried copy, so phones keep syncing while the Hub is closed (D66, D80).
 
@@ -12,7 +12,7 @@ People can save a private note before joining a garden. A capable phone can also
 
 The two browsers connect directly over a reachable local network using WebRTC. A phone is paired once, and they exchange setup codes without a signaling server. A signed, encrypted file also works when a direct connection fails. No extra computer, native helper, hosted service, account, wallet or chain is required for the pilot. Optional infrastructure can improve availability later.
 
-The [full local release](spec.md#mvp-contract) extends the pilot to the existing Green Goods functions. Local operation ships inside today's Green Goods App and Hub at their main addresses, so there is no second app to move to. It is built and tested at the alpha addresses, which hold no journal anyone needs to keep (D82). Publishing and financial settlement remain separate decisions, and going public is an outline for now (D81).
+The [full local release](spec.md#mvp-contract) extends the pilot to the existing Green Goods functions, except the five the owner left out, certificates and open joining among them ([task 7.1](plan.todo.md#slice-7-todays-other-functions)). Local operation ships inside today's Green Goods App and Hub at their main addresses, so there is no second app to move to. It is built and tested at the alpha addresses, which hold no journal anyone needs to keep (D82). Publishing and financial settlement remain separate decisions, and going public is an outline for now (D81).
 
 A garden may have several computers. Each scarce thing, such as a place at a workshop or a Voucher book, has a home on the computer it was made on, and [one simple rule](spec.md#scarce-things-offline) covers a yes, a lost home and a double promise (D79).
 

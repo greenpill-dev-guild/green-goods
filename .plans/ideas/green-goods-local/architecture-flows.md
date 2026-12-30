@@ -17,7 +17,7 @@ sequenceDiagram
     P->>E: Verify session and eligibility on both devices
     P->>E: Shared entry, whole and signed
     E-->>P: Acknowledge committed copy
-    opt Hub closed
+    opt Hub closed or locked
         E->>E: Keep the sealed entry until the Hub opens
     end
     E->>H: Hand over the shared entry
@@ -29,7 +29,7 @@ sequenceDiagram
     H-->>P: Decision and permitted recap
 ```
 
-Nothing unshared leaves the phone (D72), so the earlier walkthrough of private processing and pickup is out of the pilot. Messages between the Hub and a phone travel by way of the link the extension holds. With the Hub closed, the extension keeps what arrives and decisions wait (D66). A restart loses no acknowledged entry. When local networking fails, retain the original and offer the signed, encrypted file path. See [pairing and reconnection](community-sharing.md#pairing-and-reconnection).
+Nothing unshared leaves the phone (D72), so the earlier walkthrough of private processing and pickup is out of the pilot. Messages between the Hub and a phone travel by way of the link the extension holds. With the Hub closed or locked, the extension keeps what arrives and decisions wait (D66, D188). A restart loses no acknowledged entry. When local networking fails, retain the original and offer the signed, encrypted file path. See [pairing and reconnection](community-sharing.md#pairing-and-reconnection).
 
 ## Four audiences
 
@@ -41,7 +41,7 @@ flowchart TB
     Vault --> PRev["Personal review<br/>by hand. In Grove the agent assesses and structures"]
   end
   subgraph COMMUNITY["COMMUNITY · members"]
-    Recv["Verify sender, member list and recipients<br/>decrypt and store"] --> CRev["Review together<br/>decisions and corrections"]
+    Recv["Verify sender, member list and recipients<br/>decrypt and store"] --> CRev["A steward's step first<br/>then the garden reads and corrects"]
   end
   subgraph PARTNER["PARTNER COMMUNITY"]
     PSum["Read a minimized summary<br/>no private history"]
@@ -66,8 +66,8 @@ Local means one person's own phone and computer; community means the devices of 
 | 1. Start locally | Start a garden locally, bring an existing garden local with one connected read, or accept a verified invitation | Same | No wallet or provider login to start. Each device gets its own keys. Nobody keeps a written recovery code: a second device is the way back, for a member and for the garden (D71, D80). A second person is named before real data (D18). A steward defines Actions and writes the assessment, which gives the agent its focus |
 | 2. Capture | Report work or make a promise, through the existing screen or free-form in the member's own words with photos | Save a guide, page excerpt, lesson or note | Saved first, with source, time and consent. No model, network or unlock is needed to save. In a later release of Grove, the agent also brings in pages that fit the garden's focus as the person browses (D68, D80) |
 | 3. Review personally | Check date, attribution and evidence; keep planned, reported and recorded apart. On a computer, check the agent's structured version against the words it came from | Correct a summary, inspect sources, add a connection | By hand on any device. In Grove, each item the agent brought in comes with its assessment; the person decides and can discard. No attestation is created |
-| 4. Share with the garden | Share the whole entry (D64) | Share a lesson, a need or a resource as a record of its own | The author shares an exact revision, once. The file is encrypted before it leaves, and the original stays in her journal |
-| 5. Review together | A steward or reviewer checks the evidence and accepts, rejects or corrects. On a computer the agent proposes the structured version if the report arrived free-form | Members discuss and correct a lesson | Each reviewer's decision is recorded with their identity and the revision. Reading gives no authority to release |
+| 4. Share with the garden | Share the whole entry (D64) | Share a lesson, a need or a resource as a record of its own | The author shares an exact revision, once. Until a steward's step only the author and the stewards see it (D124). The file is encrypted before it leaves, and the original stays in her journal |
+| 5. Review | A steward checks the evidence and approves it or sends it back with feedback, before the garden sees it. On a computer the agent proposes the structured version if the report arrived free-form | A steward takes a lesson in or sends it back, and acknowledges a need. After that members discuss and correct it | Each reviewer's decision is recorded with their identity and the revision. Reading gives no authority to release |
 | 6. Share an outcome | Send a report to a named funder or partner | Send a useful summary to a partner community | A steward approves a new, minimized projection for the garden, under its written rule (D91). The author is not asked again, and her name appears only by her choice |
 | 7. Publish by choice | Publish the work report, its approval or the promise to the chain | Release a public learning resource | Later lane. A steward approves before the first upload. Existing Work and WorkApproval rules apply to what is published |
 
@@ -102,7 +102,7 @@ A save is acknowledged only after its transaction commits. Inference is optional
 
 ### Passive capture and assessment on the computer
 
-This sequence belongs to a later release of the extension. Its first release reads no web page, including one kept by hand (D68, D80).
+This sequence belongs to a later release of the extension. Its first release reads no web page by itself (D68, D80). A page kept by hand is separate and is in the first release (D131).
 
 ```mermaid
 sequenceDiagram
@@ -177,7 +177,7 @@ sequenceDiagram
   participant M as Member list held by the author
   participant F as Encrypted file
   participant R as Reviewer's device
-  A->>A: Choose revision, fields, recipients, purpose and destination
+  A->>A: Choose the entry. The whole of it is shared with the garden, in one exact revision
   A->>M: Are the recipients current members and is the list fresh
   M-->>A: Yes, or sharing pauses when the list is older than thirty days
   A->>A: Record the author's share approval
@@ -187,11 +187,11 @@ sequenceDiagram
   R->>R: Check signature, sender in the list, named as recipient, not a duplicate
   R->>R: Decrypt and store
   R-->>A: Signed receipt for the stored file
-  R->>R: Record a review decision or a correction
+  R->>R: A steward records a decision, and only then does the garden see the entry
   Note over A,R: Stored, received, reviewed and released are four separate states
 ```
 
-Show delivery as **saved locally → exported → received by device**. Show review and release separately. A receipt means a device stored the file, not that anyone read or accepted it. Changed content or recipients need a new approval.
+Show delivery as **saved locally → exported → received by device**. Show review and release separately. A receipt means a device stored the file, not that anyone read or accepted it. Changed content is a new share by its author. After that the garden decides who else receives it, and the author is not asked again (D91). In this diagram the reviewer is a steward: until that step nobody else in the garden sees the entry (D124).
 
 ### Correction and partner summary
 
@@ -228,6 +228,7 @@ sequenceDiagram
   S->>S: Approve or reject, with feedback. Never their own work
   S->>F: The signed decision
   F->>G: The gardener sees approved or rejected, with the feedback
+  Note over S,G: The garden sees the work once her phone has the approval, or after the garden's wait
   S->>S: Build the report from approved work and the assessment's targets
   S->>F: Release approval, then export for the funder
   F->>P: The funder reads the report and nothing under it
@@ -264,16 +265,17 @@ sequenceDiagram
   participant S as Steward, offline
   participant C as Chain, when a device connects
   G->>G: Prepare a cookie-jar claim as a signed intention
-  G->>S: Share it by encrypted file
-  S->>S: Check today's rules and limits, then approve
+  opt An act that today's rules leave to a steward
+    G->>S: Share it by encrypted file
+    S->>S: Check today's rules and limits, then approve
+  end
   Note over G,S: Nothing has moved. Every screen says so
-  S->>C: A device connects and the right person confirms
-  C-->>S: Settled once, or declined
-  S->>G: The result returns by file
+  Note over G,C: Later a device connects, and the right person confirms
+  C-->>G: Settled once, or declined
   Note over G,C: Balances shown offline are last-known, with their date
 ```
 
-The same holds for a voucher award, a vault action and a certificate (D40). F7 designs the intention and who may confirm each kind.
+A claim inside the weekly limit needs no steward (D137), and it asks its claimant once, on its page (D177). A voucher award, a vault action and a support allocation are prepared the same way, under today's rules on who approves each (D40). Certificates are left out of the first version (D142). F7 designs the intention and who may confirm each kind.
 
 ### Removing a device
 
@@ -359,7 +361,7 @@ sequenceDiagram
 
 This sequence is why the release approval sits before the hand-over and not before the signature. The upload behavior is current code, read on 14 November; the local steps are proposed.
 
-Between a local garden and the chain sits the Public kind of garden (D81). There a share of a kind the garden has made public uploads at once into the garden's private Space on AT Protocol, and turns public when a steward approves it. Everything else stays on the garden's devices. A gardener shares under her own Certified identity, or through the hub, which passes the record on for her to claim. This is ruled in outline and untested, and it has no sequence here yet.
+Between a local garden and the chain sits the Public kind of garden (D81). There a share of a kind the garden has made public uploads at once into the garden's private Space on AT Protocol. When a steward approves it, the garden's account publishes it at once as a second, new record, naming its author only if she chose to be named. If she has linked a Certified identity as well, her own copy follows under her own name (D125). If she has not, she can claim the garden's record later (D127). Everything else stays on the garden's devices. This is ruled in outline and untested, and it has no sequence here yet.
 
 ### Proposed: from approved work to a claim
 
@@ -390,7 +392,7 @@ flowchart LR
   Coop -.-> Shared
 ```
 
-This project adds local garden identity and shared evidence before the existing public boundary. Existing draft queues, public IPFS uploads and onchain identity are not an encrypted shared layer. Coop provides patterns that were read from source, not an implementation that has been shown to keep a host blind, and its code cannot be copied until its license is settled. No application or contract behavior changes in this plan revision.
+This project adds local garden identity and shared evidence before the existing public boundary. Existing draft queues, public IPFS uploads and onchain identity are not an encrypted shared layer. Coop provides patterns that were read from source, not an implementation that has been shown to keep a host blind, and none of its code is copied (D139). No application or contract behavior changes in this plan revision.
 
 ## The computer workspace
 
@@ -433,7 +435,7 @@ The internal loop asks what was done, what is known, what is missing and what to
 
 Example: a garden records a composting activity. A steward wants a more useful record of the method used. They capture a public playbook; Grove suggests a relationship to the Action and exposes its quote. The steward accepts the link and sees it in the Hub. Later work can cite the method and report what happened. A future, separately reviewed case study could contribute the lesson back to the Commons. Neither reading the playbook nor accepting the link proves an ecological outcome.
 
-The extension's first release reads no web page, so “find” there means the notes, recordings and files people add themselves. What the agent brings in as the person browses follows in a later release (D68, D80). Lookup in a pinned resource pack arrives after the MVP with S10, and a selected KOI resource collection with the KOI lane. Garden context stays local. Unattended web search, background crawling and publishing a Commons contribution are later capabilities.
+The extension's first release reads no web page by itself, so “find” there means the notes, recordings and files people add themselves, and pages they keep by hand (D131). What the agent brings in as the person browses follows in a later release (D68, D80). Lookup in a pinned resource pack arrives after the MVP with S10, and a selected KOI resource collection with the KOI lane. Garden context stays local. Unattended web search, background crawling and publishing a Commons contribution are later capabilities.
 
 ## Internal and external ingestion
 
