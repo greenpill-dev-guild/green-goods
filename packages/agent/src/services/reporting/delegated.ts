@@ -290,6 +290,12 @@ async function signReserved(
   subject: OperationSubject
 ): Promise<JobOutcome> {
   const { core } = deps;
+  // A restarted worker may submit as soon as it sees signed bytes. Make the scan
+  // boundary durable in that same write, or retry before requesting a signature.
+  const block = await deps.chain.blockNumber(current.chainId).catch(() => null);
+  if (block === null)
+    return { status: "retry", errorCode: "dependency_unavailable", delayMs: 30_000 };
+  if (!ownsJob(core, job) || attemptById(core, reserved)?.state !== "reserved") return done;
   let signed: { userOperationHash: Hex; signedOperation: string };
   try {
     const savedNonce = core.db
@@ -323,17 +329,13 @@ async function signReserved(
       userOperationHash: signed.userOperationHash,
       signedOperation: core.keyring.seal(signed.signedOperation, signedContext(reserved)),
     });
-    return true;
-  });
-  if (!recorded) return done;
-  const block = await deps.chain.blockNumber(current.chainId).catch(() => null);
-  if (!ownsJob(core, job)) return done;
-  if (block !== null) {
     core.db
       .query(
         "UPDATE execution_attempts SET from_block = COALESCE(from_block, $block) WHERE id = $id"
       )
       .run({ id: reserved, block: Number(block) });
-  }
+    return true;
+  });
+  if (!recorded) return done;
   return submitSigned(deps, job, reserved);
 }

@@ -540,6 +540,28 @@ describe("Kernel reporting grant", () => {
     expect(budget()).toMatchObject({ submissions_reserved: 0, gas_reserved: 0 });
   });
 
+  it("keeps the reservation retryable when the reconciliation block is unavailable", async () => {
+    await establishGrant();
+    const blockNumber = harness.chain.blockNumber.bind(harness.chain);
+    harness.chain.blockNumber = async () => {
+      if (latest().attempt.state === "reserved" || latest().attempt.state === "signed")
+        throw new Error("Block number unavailable");
+      return blockNumber();
+    };
+    await nextReport();
+    expect(latest().attempt.state).toBe("reserved");
+    expect(harness.sender.submitted).toBe(1);
+    harness.chain.blockNumber = blockNumber;
+    harness.clock.advance(30_001);
+    await harness.drain();
+    expect(latest().operation.state).toBe("published");
+    expect(
+      one<{ from_block: number | null }>(
+        "SELECT from_block FROM execution_attempts ORDER BY rowid DESC LIMIT 1"
+      ).from_block
+    ).not.toBeNull();
+  });
+
   it("leaves signing to the worker that reclaimed the lease", async () => {
     await establishGrant();
     const sign = harness.sender.sign.bind(harness.sender);
