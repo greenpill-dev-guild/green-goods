@@ -270,10 +270,13 @@ test.describe("evaluator", () => {
   test("ADM-196 The evaluator can read assessments and hypercerts", async ({ qa }) => {
     const hub = await signedInReview(qa);
     await go(hub, "/review");
-    await expect(hub.getByRole("tablist").or(hub.getByTestId("unauthorized")).first()).toBeVisible({
-      timeout: 30_000,
-    });
-    if (await hub.getByTestId("unauthorized").isVisible())
+    // Without a role in any garden the Hub shows its no-access page in place of Review.
+    const noAccess = hub
+      .getByTestId("unauthorized")
+      .or(hub.getByTestId("canvas-no-garden-access"))
+      .first();
+    await expect(hub.getByRole("tablist").or(noAccess).first()).toBeVisible({ timeout: 30_000 });
+    if (await noAccess.isVisible())
       blocked("The evaluator needs access to a QA garden with an assessment.");
     await expect(hub).toHaveURL(/\/review\/assess(?:[?#]|$)/);
     await expect(hub.getByRole("tab", { name: /^Work\b/ })).toHaveCount(0);

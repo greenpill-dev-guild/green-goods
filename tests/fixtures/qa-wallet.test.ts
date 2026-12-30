@@ -7,7 +7,7 @@ import { SEND_METHODS } from "./qa-cdp";
 import {
   answerSiwe,
   installQaWallet,
-  isOpenfortSignIn,
+  isSignInRequest,
   publicRpcUrl,
   QA_WALLET_RDNS,
   qaWalletConfig,
@@ -373,15 +373,19 @@ describe("the QA wallet's sign-in signature", () => {
     expect(signed).toEqual(["app.example.test"]);
   });
 
-  it("lets through only Openfort's two SIWE sign-in requests", () => {
-    expect(isOpenfortSignIn("POST", "https://api.openfort.io/iam/v2/auth/siwe/nonce")).toBe(true);
-    expect(isOpenfortSignIn("post", "https://api.openfort.io/iam/v2/auth/siwe/verify")).toBe(true);
-    expect(isOpenfortSignIn("PUT", "https://api.openfort.io/iam/v2/auth/siwe/nonce")).toBe(false);
-    expect(isOpenfortSignIn("POST", "https://api.openfort.io/iam/v2/auth/siwe/link")).toBe(false);
-    expect(isOpenfortSignIn("POST", "https://api.openfort.io/iam/v2/auth/siwe/nonce?x=1")).toBe(
+  it("lets through only the requests a wallet sign-in sends", () => {
+    expect(isSignInRequest("POST", "https://api.openfort.io/iam/v2/auth/siwe/nonce")).toBe(true);
+    expect(isSignInRequest("post", "https://api.openfort.io/iam/v2/auth/siwe/verify")).toBe(true);
+    expect(isSignInRequest("PUT", "https://api.openfort.io/iam/v2/auth/siwe/nonce")).toBe(false);
+    expect(isSignInRequest("POST", "https://api.openfort.io/iam/v2/auth/siwe/link")).toBe(false);
+    expect(isSignInRequest("POST", "https://api.openfort.io/iam/v2/auth/siwe/nonce?x=1")).toBe(
       false
     );
-    expect(isOpenfortSignIn("POST", "https://evil.example/iam/v2/auth/siwe/nonce")).toBe(false);
-    expect(isOpenfortSignIn("POST", "https://api.openfort.io/v1/transaction_intents")).toBe(false);
+    expect(isSignInRequest("POST", "https://evil.example/iam/v2/auth/siwe/nonce")).toBe(false);
+    expect(isSignInRequest("POST", "https://api.openfort.io/v1/transaction_intents")).toBe(false);
+    const grant = "https://agent.greengoods.app/public/join-requests/steward-grant";
+    expect(isSignInRequest("POST", grant)).toBe(true);
+    expect(isSignInRequest("DELETE", grant)).toBe(false);
+    expect(isSignInRequest("POST", `${grant}/resolve`)).toBe(false);
   });
 });

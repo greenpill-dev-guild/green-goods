@@ -1,10 +1,6 @@
 import type { Address, Hex } from "viem";
 import { Capital } from "./domain";
 
-// =============================================================================
-// Domain enums
-// =============================================================================
-
 export type ActionDomain = "solar" | "waste" | "agroforestry" | "education";
 
 /** Canonical list of all action domains */
@@ -69,10 +65,6 @@ export function capitalTypeToCapital(capitalType: CapitalType): Capital {
   return CAPITAL_BY_CAPITAL_TYPE[capitalType];
 }
 
-// =============================================================================
-// Metrics
-// =============================================================================
-
 export interface MetricValue {
   value: number;
   unit: string;
@@ -95,10 +87,6 @@ export interface OutcomeMetrics {
   predefined: Record<string, PredefinedMetric>;
   custom: Record<string, CustomMetric>;
 }
-
-// =============================================================================
-// Allowlist & Attestations
-// =============================================================================
 
 export interface AllowlistEntry {
   /** Ethereum address of the recipient */
@@ -152,12 +140,7 @@ export interface HypercertAttestation {
   feedback?: string | null;
 }
 
-// Alias to match spec naming for GraphQL work approval nodes
-export type WorkApprovalNode = HypercertAttestation;
-
-// =============================================================================
 // Hypercert Metadata (Hypercerts standard + Green Goods extensions)
-// =============================================================================
 
 export interface ScopeDefinition {
   name: string;
@@ -206,10 +189,6 @@ export interface HypercertMetadata {
   hidden_properties?: GreenGoodsExtension;
 }
 
-// =============================================================================
-// Draft persistence
-// =============================================================================
-
 export interface HypercertDraft {
   id: string;
   gardenId: string;
@@ -232,10 +211,6 @@ export interface HypercertDraft {
   createdAt: number;
   updatedAt: number;
 }
-
-// =============================================================================
-// Hypercert records (indexer)
-// =============================================================================
 
 export type HypercertStatus = "active" | "claimed" | "sold" | "unknown";
 
@@ -270,31 +245,7 @@ export interface HypercertRecord {
   allowlistEntries?: HypercertAllowlistClaim[];
 }
 
-// =============================================================================
 // Marketplace Types (HypercertMarketplaceAdapter + HypercertsModule)
-// =============================================================================
-
-export type ListingStatus = "active" | "expired" | "cancelled" | "filled";
-
-/** A signed maker ask order registered in the marketplace adapter */
-export interface HypercertListing {
-  orderId: number;
-  hypercertId: bigint;
-  fractionId: bigint;
-  seller: Address;
-  currency: Address;
-  pricePerUnit: bigint;
-  minUnitAmount: bigint;
-  maxUnitAmount: bigint;
-  minUnitsToKeep: bigint;
-  sellLeftover: boolean;
-  startTime: number;
-  endTime: number;
-  status: ListingStatus;
-  signature: Hex;
-  orderNonce: bigint;
-  createdAt: number;
-}
 
 /** Parameters for creating a new listing via HypercertsModule.listForYield() */
 export interface CreateListingParams {

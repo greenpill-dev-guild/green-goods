@@ -46,7 +46,7 @@ while IFS= read -r file; do
     block 'Package-level .env files are not allowed in Green Goods; use the root env schema/example pattern.'
   fi
 
-  if printf '%s' "$file" | grep -qE '(^|/)packages/(client|admin)/src/hooks/'; then
+  if printf '%s' "$file" | grep -qE '(^|/)packages/(app|hub)/src/hooks/'; then
     block 'All hooks must be in packages/shared/src/hooks/.'
   fi
 

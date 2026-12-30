@@ -221,7 +221,7 @@ export function validateFundingIntentProofRequest(
     receiverAddress: candidate.receiverAddress,
     receiverCustody: "user_owned_recovered_wallet",
     amount: amount.toString(),
-    transactionHash: candidate.transactionHash as `0x${string}`,
+    transactionHash: candidate.transactionHash,
     shareBalance: shareBalance.toString(),
     payerEmail: candidate.payerEmail,
     locale,

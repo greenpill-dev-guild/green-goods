@@ -20,15 +20,16 @@ import type {
   InboxCommitment,
 } from "../src/commitment-pooling";
 import { commitmentPoolingKeys } from "../src/config/query-keys/commitment-pooling";
-import type { GardenCommitmentController } from "../src/hooks/client-ui/commitment/controller.types";
-import type { ProofComposerController } from "../src/hooks/client-ui/commitment/proof-controller.types";
-import type { useGardenPoolController } from "../src/hooks/client-ui/pool/useGardenPoolController";
+import type { GardenCommitmentController } from "../src/hooks/app-ui/commitment/controller.types";
+import type { ProofComposerController } from "../src/hooks/app-ui/commitment/proof-controller.types";
+import type { useGardenPoolController } from "../src/hooks/app-ui/pool/useGardenPoolController";
 import type { CommitmentEvidenceDocumentV1 } from "../src/modules/commitment-pooling/evidence";
 import type { Address, Garden } from "../src/types/domain";
 import FENCE_BEFORE from "./fixture-art/documentation-fence-before.jpg?url";
 import FENCE_BEFORE_DATA from "./fixture-art/documentation-fence-before.jpg?inline";
 import FENCE_AFTER from "./fixture-art/documentation-fence-after.jpg?url";
 import FENCE_AFTER_DATA from "./fixture-art/documentation-fence-after.jpg?inline";
+import { FIXTURE_IMAGE_BANNER } from "./fixtures";
 
 export const JOURNEY_GARDEN = "0x5eed000000000000000000000000000000000001" as Address;
 export const JOURNEY_VIEWER = "0x5eed0000000000000000000000000000000000a1" as Address; // Amara
@@ -150,7 +151,7 @@ export const SEED_SWAP = cycle({
   commitmentsFulfilled: 0n,
   commitmentsDue: 2n,
 });
-export const SUMMER_2026 = cycle({
+const SUMMER_2026 = cycle({
   id: "42161-2",
   cycleId: 2n,
   state: "RECONCILED",
@@ -328,7 +329,7 @@ export const JOURNEY_GARDEN_RECORD: Garden = {
   name: "Riverside Commons Garden",
   description: "",
   location: "Riverside District",
-  bannerImage: "",
+  bannerImage: FIXTURE_IMAGE_BANNER,
   createdAt: 1_710_374_400_000,
   gardeners: [JOURNEY_VIEWER, JOURNEY_HELPER],
   stewards: [JOURNEY_NEIGHBOUR],

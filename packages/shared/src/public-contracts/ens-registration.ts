@@ -1,7 +1,8 @@
 import { type Address, type Hex, isAddress, isHex, parseAbi, size } from "viem";
 
+export { ENS_REGISTRATION_FLAG } from "./ens-registration-flag";
+
 export const ENS_NAME_REGISTRATION_METHOD = "pks_getEnsRegistration";
-export const ENS_REGISTRATION_FLAG = "profile-ens-registration";
 
 export const memberNameRegistrarAbi = parseAbi([
   "function importOpen() view returns (bool)",

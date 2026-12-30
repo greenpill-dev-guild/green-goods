@@ -43,7 +43,7 @@ describe("dev mock-auth role resolution", () => {
   });
 
   it("ignores the mock seam entirely on non-loopback hosts (LAN exposure guard)", () => {
-    // Vite binds host:true, so a LAN device could otherwise get production-backed
+    // A dev server opened to other devices could otherwise give them production-backed
     // views via ?mockAuth= with no credentials. Only loopback may use the seam.
     setHostname("192.168.1.20");
     setSearch("mockAuth=deployer");

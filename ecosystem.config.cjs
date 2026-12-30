@@ -39,6 +39,9 @@ function envFlag(key) {
 }
 
 const viteEnableSwDev = envValue("VITE_ENABLE_SW_DEV", "false");
+// Named here so the launcher can compare it before reusing a running server. Only the exact value
+// opens the servers, as in the Vite configs.
+const devLan = String(envValue("GREEN_GOODS_DEV_LAN") === "true");
 const localAgentApiBaseUrl = "http://127.0.0.1:3005";
 const localIndexerUrl = "http://localhost:3006/v1/graphql";
 const hostedAgentApiBaseUrl = "https://agent.greengoods.app";
@@ -144,12 +147,13 @@ module.exports = {
       treekill: true,
     },
     {
-      name: "admin",
+      name: "hub",
       script: "sh",
-      args: '-c "cd packages/admin && bun run dev"',
+      args: '-c "cd packages/hub && bun run dev"',
       cwd: ".",
       env: {
         NODE_ENV: "development",
+        GREEN_GOODS_DEV_LAN: devLan,
         ...localViteControlEnv,
         ...localViteChainEnv,
         ...localViteIndexerEnv,
@@ -164,12 +168,13 @@ module.exports = {
       treekill: true,
     },
     {
-      name: "client",
+      name: "app",
       script: "sh",
-      args: '-c "cd packages/client && bun run dev"',
+      args: '-c "cd packages/app && bun run dev"',
       cwd: ".",
       env: {
         NODE_ENV: "development",
+        GREEN_GOODS_DEV_LAN: devLan,
         VITE_ENABLE_SW_DEV: viteEnableSwDev,
         VITE_USE_POLLING: envValue("VITE_USE_POLLING", "true"),
         ...localViteControlEnv,
@@ -243,7 +248,7 @@ module.exports = {
     {
       name: "tunnel",
       script: "node",
-      // Opt-in: tunnel both client (3001) and admin (3002). Standalone
+      // Opt-in: tunnel both app (3001) and hub (3002). Standalone
       // `node scripts/dev/tunnel.js -- --port 3001` still works for single-port use.
       args: "scripts/dev/tunnel.js --port 3001 --port 3002",
       cwd: ".",

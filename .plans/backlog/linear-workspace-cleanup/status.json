@@ -10,7 +10,7 @@
     "overall_status": "backlog",
     "priority": "p1",
     "created_at": "2026-12-18T17:50:38Z",
-    "updated_at": "2026-12-24T01:28:00Z"
+    "updated_at": "2026-12-24T09:45:42Z"
   },
   "links": {
     "brief": "brief.md",
@@ -208,6 +208,20 @@
       "lane": "system",
       "status": "review_pending",
       "note": "Recorded the 2027 structure: four initiatives (Green Goods, Fully Local; Strong Roots; Share the Harvest; Grow Support), three new projects, Protocol Custody and Garden Governance closed into Protocol Refactor & Audit Readiness, three projects renamed, and 33 issues that had no project placed. The 2026 initiatives close after the December 31 readings, on the maintainer's confirmation."
+    },
+    {
+      "at": "2026-12-24T09:15:43Z",
+      "actor": "claude",
+      "lane": "system",
+      "status": "review_pending",
+      "note": "Recorded the decisions taken after the 2027 structure on 23 December: Cosmo-Local Integration closed after its three pilot issues went Done and its five other open issues moved, Certified & AT Protocol Integration targets March 31, 2027, and 13 of the 15 deferred cycle placements are applied. GROW-39 and GROW-103 wait for Growth's cycles."
+    },
+    {
+      "at": "2026-12-24T09:45:42Z",
+      "actor": "claude",
+      "lane": "system",
+      "status": "review_pending",
+      "note": "Applied the merge review's corrections: Protocol Refactor & Audit Readiness held 10 issues then and 13 now, the January 31 pilot date is still named in three places, and three Linear cards that contradicted the decisions were corrected."
     }
   ]
 }

@@ -108,7 +108,7 @@ export interface OctantVaultCardEndowFallbackFundingStep {
   tokenSymbol: string;
   tokenDecimals: number;
   amount: string;
-  receiverAddress: `0x${string}`; // (abitype's Register widens Address to string in client)
+  receiverAddress: `0x${string}`;
 }
 
 export interface OctantVaultCardEndowFallbackReceiptExpectation {

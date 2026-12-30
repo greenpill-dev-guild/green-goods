@@ -1,7 +1,7 @@
 import type { ReportingCatalog } from "../catalog";
 import { readControl } from "../controls";
 import { inTransaction } from "../database";
-import type { ClaimedJob } from "../jobs";
+import { type ClaimedJob, enqueueJob } from "../jobs";
 import type { PrivateMediaStore } from "../media-store";
 import { modelMeter, modelProcessingOn } from "../model-spend";
 import type { OpenAIConfig } from "../openai-responses";
@@ -9,11 +9,13 @@ import type { ReportingCore } from "../runtime";
 import type { InboundMediaFetcher, InboundMediaReference } from "../transport";
 import type { JobOutcome } from "../worker";
 import type { AudioTools } from "./audio";
-import { applyProcessedAsset, type Limitation, safeDraft } from "./commit";
+import { applyProcessedAsset, giveUpOnAsset, type Limitation } from "./commit";
+import { loadReadableDraft } from "../drafts";
 import { type DetectedType, detectType } from "./detect";
 import type { DocumentTools } from "./documents";
 import { extractFromMedia, type MediaExtraction, type MediaSource } from "./extract";
 import { ImageRejectedError, sanitizeImage } from "./image";
+import { MAX_FILE_BYTES, overStoredBytes } from "./quota";
 import { LocalToolError } from "./subprocess";
 import { readCsv, readWorkbook } from "./tables";
 import { hearVoiceNote } from "./voice";
@@ -23,7 +25,8 @@ import { hearVoiceNote } from "./voice";
  * bytes, keeps the original private, adds sanitized photos as candidate evidence and, when model
  * processing is on, proposes field values with exact sources. Each step records its result on the
  * asset so a retry resumes rather than repeats; draft changes commit only on the current revision.
- * Unsupported, encrypted or oversized files get a clear limitation and never cost the draft.
+ * Unsupported, encrypted or oversized files get a clear limitation and never cost the draft. A file
+ * over its sender's limits (quota.ts) is refused before it is downloaded.
  */
 export interface MediaDeps {
   core: ReportingCore;
@@ -49,7 +52,6 @@ interface AssetRow {
   state: string;
 }
 
-const MAX_BYTES = 10 * 1024 * 1024;
 const TERMINAL = new Set(["ready", "failed", "unsupported", "deleted", "needs_clarification"]);
 const done: JobOutcome = { status: "done" };
 
@@ -60,7 +62,10 @@ function setAsset(core: ReportingCore, id: string, fields: Record<string, string
     .run({ ...fields, id, now: core.clock.now() });
 }
 
-async function loadOriginal(deps: MediaDeps, asset: AssetRow): Promise<Uint8Array | Limitation> {
+async function loadOriginal(
+  deps: MediaDeps,
+  asset: AssetRow & { participant_id: string }
+): Promise<Uint8Array | Limitation | null> {
   const { core } = deps;
   if (asset.private_object_ciphertext) {
     const key = core.keyring.open(
@@ -73,26 +78,50 @@ async function loadOriginal(deps: MediaDeps, asset: AssetRow): Promise<Uint8Arra
   const reference = JSON.parse(
     core.keyring.open(asset.provider_ref_ciphertext, `media_assets.provider_ref:${asset.id}`)
   ) as InboundMediaReference & { providerRealm?: string };
-  if ((reference.declaredSize ?? 0) > MAX_BYTES) return "media.tooLarge";
+  if ((reference.declaredSize ?? 0) > MAX_FILE_BYTES) return "media.tooLarge";
+  // A file whose size the provider leaves out is taken for the largest one allowed.
+  if (overStoredBytes(core, asset.participant_id, reference.declaredSize ?? MAX_FILE_BYTES))
+    return "media.storageFull";
   const realm = (
     core.db
       .query("SELECT provider_realm FROM conversations WHERE id = $id")
       .get({ id: asset.conversation_id }) as { provider_realm: string }
   ).provider_realm;
   const { bytes } = await deps.fetcher.fetch(realm, reference, {
-    maxBytes: MAX_BYTES,
+    maxBytes: MAX_FILE_BYTES,
     timeoutMs: 30_000,
   });
-  if (bytes.byteLength > MAX_BYTES) return "media.tooLarge";
+  if (bytes.byteLength > MAX_FILE_BYTES) return "media.tooLarge";
+  // The declared size is only the provider's word, so what arrived is held to the cap too.
+  if (overStoredBytes(core, asset.participant_id, bytes.byteLength)) return "media.storageFull";
   const stored = await deps.media.put(bytes, `private:${asset.id}`);
-  inTransaction(core.db, () =>
+  // A channel can be paired, or a different file can land, while storage is busy.
+  const kept = inTransaction(core.db, () => {
+    const current = openAsset(core, asset.id);
+    const stale = !current || !!current.private_object_ciphertext;
+    if (stale || overStoredBytes(core, current.participant_id, stored.size)) {
+      // No asset will own this object. Let the cleanup worker retry a failed deletion,
+      // even if the participant or draft was purged while the write was in flight.
+      enqueueJob(core, {
+        kind: "purge_private_content",
+        subjectId: asset.id,
+        dedupeKey: `discard:${asset.id}:${core.ids.id()}`,
+        payload: {
+          scope: "discarded_media",
+          object: core.keyring.seal(stored.key, `discarded_media:${asset.id}`),
+        },
+      });
+      return stale ? null : false;
+    }
     setAsset(core, asset.id, {
       private_object_ciphertext: core.keyring.seal(stored.key, `media_assets.private:${asset.id}`),
       source_digest: stored.digest,
       source_size: stored.size,
       state: "inspecting",
-    })
-  );
+    });
+    return true;
+  });
+  if (!kept) return kept === null ? null : "media.storageFull";
   return bytes;
 }
 
@@ -117,6 +146,7 @@ function limitationFor(core: ReportingCore, detected: DetectedType): Limitation 
 /** Prepares bounded Office/PDF content while keeping spreadsheet values anchored to native cells. */
 async function sourceFor(
   deps: MediaDeps,
+  participantId: string,
   detected: DetectedType,
   bytes: Uint8Array,
   warnings: string[]
@@ -131,7 +161,7 @@ async function sourceFor(
     if (excluded.hiddenSheets.length || excluded.hiddenRows || excluded.hiddenColumns)
       warnings.push("hidden_content_excluded");
     warnings.push(...read.table.warnings);
-    if (detected.kind === "xlsx" && deps.openai && modelProcessingOn(deps.core)) {
+    if (detected.kind === "xlsx" && deps.openai && modelProcessingOn(deps.core, participantId)) {
       // PDF charts can reveal values from hidden cells even when those cells are not printed.
       // Keep native visible-cell reading whenever hidden content exists or documents are paused.
       if (
@@ -190,14 +220,63 @@ async function sourceFor(
   };
 }
 
-export async function processMedia(deps: MediaDeps, job: ClaimedJob): Promise<JobOutcome> {
-  const { core } = deps;
+/** The asset a media job is for while it can still be processed: not settled, and on a report. */
+function openAsset(
+  core: ReportingCore,
+  id: string
+): (AssetRow & { draft_id: string; participant_id: string }) | null {
   const asset = core.db
     .query("SELECT * FROM media_assets WHERE id = $id")
-    .get({ id: job.subjectId }) as AssetRow | null;
-  if (!asset || TERMINAL.has(asset.state) || !asset.draft_id || !asset.participant_id) return done;
+    .get({ id }) as AssetRow | null;
+  if (!asset || TERMINAL.has(asset.state)) return null;
+  const { draft_id, participant_id } = asset;
+  return draft_id && participant_id ? { ...asset, draft_id, participant_id } : null;
+}
 
-  let bytes: Uint8Array | Limitation;
+function processedAsset(core: ReportingCore, asset: NonNullable<ReturnType<typeof openAsset>>) {
+  const cause = core.db
+    .query("SELECT inbox_event_id FROM source_entries WHERE id = $id")
+    .get({ id: asset.source_entry_id }) as { inbox_event_id: string };
+  return {
+    id: asset.id,
+    conversationId: asset.conversation_id,
+    participantId: asset.participant_id,
+    draftId: asset.draft_id,
+    sourceEntryId: asset.source_entry_id,
+    sourceEventId: cause.inbox_event_id,
+  };
+}
+
+/**
+ * Processes one file. Whatever keeps failing, the sender hears of it: once the job's last attempt
+ * is spent the file is settled as one that could not be used, so it is answered and the files
+ * sent after it are not left waiting for it.
+ */
+export async function processMedia(deps: MediaDeps, job: ClaimedJob): Promise<JobOutcome> {
+  const { core } = deps;
+  let outcome: JobOutcome;
+  try {
+    outcome = await processOpenAsset(deps, job);
+  } catch (error) {
+    const errorCode = error instanceof Error ? error.name : "media_failed";
+    outcome = { status: "retry", errorCode, delayMs: 30_000 };
+  }
+  if (outcome.status === "done") return outcome;
+  return {
+    ...outcome,
+    onParked: () => {
+      const asset = openAsset(core, job.subjectId);
+      if (asset) giveUpOnAsset(core, processedAsset(core, asset));
+    },
+  };
+}
+
+async function processOpenAsset(deps: MediaDeps, job: ClaimedJob): Promise<JobOutcome> {
+  const { core } = deps;
+  let asset = openAsset(core, job.subjectId);
+  if (!asset) return done;
+
+  let bytes: Uint8Array | Limitation | null;
   try {
     bytes = await loadOriginal(deps, asset);
   } catch {
@@ -205,6 +284,9 @@ export async function processMedia(deps: MediaDeps, job: ClaimedJob): Promise<Jo
       return { status: "retry", errorCode: "media_fetch", delayMs: 20_000 };
     bytes = "media.fetchFailed";
   }
+  if (bytes === null) return done;
+  asset = openAsset(core, job.subjectId);
+  if (!asset) return done;
   const detected = typeof bytes === "string" ? null : detectType(bytes);
   const warnings: string[] = [];
   let limitation: Limitation | null =
@@ -277,7 +359,7 @@ export async function processMedia(deps: MediaDeps, job: ClaimedJob): Promise<Jo
           source = { kind: "transcript", text: heard.text };
         }
       } else {
-        const prepared = await sourceFor(deps, detected, bytes, warnings);
+        const prepared = await sourceFor(deps, asset.participant_id, detected, bytes, warnings);
         if (typeof prepared === "string") limitation = prepared;
         else source = prepared;
         inTransaction(core.db, () =>
@@ -295,10 +377,10 @@ export async function processMedia(deps: MediaDeps, job: ClaimedJob): Promise<Jo
     }
   }
 
-  const modelOn = Boolean(deps.openai) && modelProcessingOn(core);
+  const modelOn = Boolean(deps.openai) && modelProcessingOn(core, asset.participant_id);
   let extraction: MediaExtraction | null = null;
   if (!limitation && source && modelOn && deps.openai) {
-    const draft = safeDraft(core, asset.draft_id);
+    const draft = loadReadableDraft(core, asset.draft_id);
     const inputs = draft?.snapshot?.definition.inputs ?? [];
     try {
       extraction = await extractFromMedia(
@@ -310,27 +392,17 @@ export async function processMedia(deps: MediaDeps, job: ClaimedJob): Promise<Jo
           inputs,
         },
         AbortSignal.timeout(45_000),
-        modelMeter(core)
+        modelMeter(core, asset.participant_id)
       );
     } catch {
       // A transcript is used in full even when no details could be proposed from it.
       if (source.kind !== "transcript") warnings.push("extraction_unavailable");
     }
   }
-  const cause = core.db
-    .query("SELECT inbox_event_id FROM source_entries WHERE id = $id")
-    .get({ id: asset.source_entry_id }) as { inbox_event_id: string };
   return applyProcessedAsset(
     core,
     async (garden) => (garden ? deps.catalog.eligibleActions(garden, core.clock.now()) : null),
-    {
-      id: asset.id,
-      conversationId: asset.conversation_id,
-      participantId: asset.participant_id,
-      draftId: asset.draft_id,
-      sourceEntryId: asset.source_entry_id,
-      sourceEventId: cause.inbox_event_id,
-    },
+    processedAsset(core, asset),
     { limitation, evidence, extraction, transcript, warnings }
   );
 }

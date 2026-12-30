@@ -1,7 +1,7 @@
 // Injected funding receipts for the deployed read suites. A scenario's `extensions.receipt` part
 // names one funding intent, its receipt token and the public receipt the agent would return for it.
 // The website reads a receipt with GET <agent>/public/funding-intents/<id>, the token in the
-// X-GG-Receipt-Token header (packages/client/src/components/Public/PublicFundingReceipt.tsx), and
+// X-GG-Receipt-Token header (packages/app/src/components/Public/PublicFundingReceipt.tsx), and
 // that request alone is answered here, in the agent's own shape. Any other intent, or the named
 // intent without its token, goes to the real agent unchanged.
 import type { Route } from "@playwright/test";

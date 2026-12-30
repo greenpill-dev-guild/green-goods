@@ -33,7 +33,6 @@ export {
   getOctantVaultCampaigns,
 } from "./copy";
 export type {
-  OctantVaultAssetDisplayPolicy,
   OctantVaultCampaignCopy,
   OctantVaultCampaignCopyField,
   OctantVaultCampaignCopyMessageIds,

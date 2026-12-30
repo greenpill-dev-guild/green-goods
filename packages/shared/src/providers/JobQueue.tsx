@@ -7,6 +7,7 @@ import { useAuth } from "../hooks/auth/useAuth";
 import { usePrimaryAddress } from "../hooks/auth/usePrimaryAddress";
 import { useTransactionSender } from "../hooks/blockchain/useTransactionSender";
 import { useCommitmentCompletionRefresh } from "../hooks/commitment-pooling/useCommitmentCompletionRefresh";
+import { useStoppedActToast } from "../hooks/commitment-pooling/useStoppedActToast";
 import { queryInvalidation } from "../config/query-keys/invalidation";
 import { refreshApprovalReads } from "../modules/work/approval-read-refresh";
 import { draftsKeys, queueKeys } from "../config/query-keys/misc";
@@ -19,7 +20,6 @@ import { sendsWithProof } from "../modules/commitment-pooling/proof-and-send";
 import { jobQueue } from "../modules/job-queue/default-instance";
 import type { JobQueueHandle } from "../modules/job-queue/ports";
 import { gaveUpAfter, JOB_DISCARDED } from "../modules/job-queue/queue-policy";
-import { isTakeUpOf } from "../modules/job-queue/take-up-hold";
 import { logger } from "../modules/app/logger";
 import { deleteDraftOfQueuedWork } from "../modules/work/draft-lifecycle";
 import { scheduleUploadPreparation } from "../modules/work/upload-preparation";
@@ -93,8 +93,6 @@ interface Work {
   [key: string]: unknown;
 }
 
-const SOURCE_WORK_TERMINAL = "identity_conflict:source-work-terminal";
-
 const JobQueueProviderInner: React.FC<JobQueueProviderProps> = ({
   children,
   queue = jobQueue,
@@ -106,6 +104,7 @@ const JobQueueProviderInner: React.FC<JobQueueProviderProps> = ({
   // a fresh one on every render would resubscribe the queue on every render.
   const queueToasts = React.useMemo(() => createQueueToasts(formatMessage), [formatMessage]);
   const { authMode } = useAuth();
+  const autoSends = isSmartAccountAuthMode(authMode) || authMode === "embedded";
   const sender = useTransactionSender();
 
   // Use single source of truth for primary address
@@ -119,6 +118,12 @@ const JobQueueProviderInner: React.FC<JobQueueProviderProps> = ({
     onOpenGardenSwitcher,
     onOpenYourWork
   );
+  const toastStoppedAct = useStoppedActToast({
+    account: currentUserAddress,
+    autoSends,
+    queue,
+    queueToasts,
+  });
 
   const [stats, setStats] = useState<QueueStats>(EMPTY_QUEUE_STATS);
   const [isProcessing, setIsProcessing] = useState(false);
@@ -267,22 +272,7 @@ const JobQueueProviderInner: React.FC<JobQueueProviderProps> = ({
       } else if (event.job.kind === "approval") {
         toastFailure({ kind: "approval", detail: event.error, job: event.job });
       } else if (event.error !== JOB_DISCARDED && gaveUpAfter(event.error, event.job)) {
-        void nameFailedChainStage(event.job, event.error);
-      }
-    };
-
-    // A take-up or a link that gave up names its stage (decision 18). A take-up says so only
-    // while a work waits on it; a link stopped because its work went away is no failure of its own.
-    const nameFailedChainStage = async (job: Job, error: string | undefined) => {
-      if (job.kind === "workLink" && error !== SOURCE_WORK_TERMINAL) queueToasts.linkFailed();
-      if (job.kind !== "claim" || !currentUserAddress) return;
-      try {
-        const works = await queue.getJobs(currentUserAddress, { kind: "work", synced: false });
-        if (works.some((work) => isTakeUpOf(job, work))) queueToasts.takeUpFailed();
-      } catch (readError) {
-        logger.warn("[JobQueueProvider] Could not read the work behind a failed take-up", {
-          error: readError,
-        });
+        void toastStoppedAct(event.job, event.error);
       }
     };
 
@@ -342,12 +332,11 @@ const JobQueueProviderInner: React.FC<JobQueueProviderProps> = ({
       unsubscribe();
       unsubscribeSyncCompleted();
     };
-  }, [currentUserAddress, queue, queueToasts, refreshStats, toastFailure]);
+  }, [currentUserAddress, queue, queueToasts, refreshStats, toastFailure, toastStoppedAct]);
 
   useEffect(() => {
     if (!sender || !currentUserAddress || typeof window === "undefined") return;
     const abortController = new AbortController();
-    const autoSends = isSmartAccountAuthMode(authMode) || authMode === "embedded";
     const canAutoFlush = () =>
       autoSends && !abortController.signal.aborted && document.visibilityState !== "hidden";
 
@@ -424,7 +413,7 @@ const JobQueueProviderInner: React.FC<JobQueueProviderProps> = ({
       unsubscribeLocalSync();
       unsubscribeBackgroundSync();
     };
-  }, [sender, authMode, currentUserAddress, queue, queueToasts, refreshStats]);
+  }, [sender, autoSends, currentUserAddress, queue, queueToasts, refreshStats]);
 
   // Sent work and decisions are confirmed here; nothing is sent from this pass.
   useQueueConfirmationSync({ queue, sender, userAddress: currentUserAddress, refreshStats });

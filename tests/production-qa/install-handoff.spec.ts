@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { expect, signInApp, skipTermsWhenAsked, test } from "./qa-test";
+import { chooseQaGardenWhenAsked, expect, signInApp, skipTermsWhenAsked, test } from "./qa-test";
 
 const websiteNav = (page: Page) => page.getByRole("navigation", { name: "Main navigation" });
 
@@ -47,6 +47,8 @@ test("XPLAT-005 Website install guidance, installed start URL and return to the 
   await expect(websiteNav(app)).toHaveCount(0);
   await skipTermsWhenAsked(app);
   await signInApp(app);
+  // The App's own navigation stays out of reach until a garden is entered.
+  await chooseQaGardenWhenAsked(app);
   const appNav = app.getByTestId("authenticated-nav");
   await expect(appNav).toBeVisible();
   await site.bringToFront();

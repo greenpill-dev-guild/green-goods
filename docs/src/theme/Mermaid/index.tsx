@@ -31,7 +31,6 @@ function MermaidRenderResult({renderResult}: {renderResult: RenderResult}): Reac
     <div
       ref={ref}
       className={`${MermaidContainerClassName} ${styles.container}`}
-      // eslint-disable-next-line react/no-danger
       dangerouslySetInnerHTML={{__html: renderResult.svg}}
     />
   );

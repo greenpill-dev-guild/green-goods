@@ -172,9 +172,13 @@ export function pickAppWindow<T>(
  * build from before that change, or a wallet SDK with its own error reporting, as Openfort's has.
  * Such a report is an envelope the request guard cannot read as one JSON document, so it would
  * count as a write and fail the case. It is answered here instead.
+ *
+ * Cloudflare, which serves greengoods.app and its subdomains, adds its own page-speed beacon to the
+ * pages it returns. The beacon posts to the page's own host at /cdn-cgi/rum, so only that exact path
+ * on our hosts is answered here; every other request to those hosts still meets the guard.
  */
 export const KEPT_LOCAL =
-  /^https:\/\/([a-z0-9-]+\.)*(posthog\.com|sentry\.io|cca-lite\.coinbase\.com|pulse\.walletconnect\.org)\//i;
+  /^https:\/\/(([a-z0-9-]+\.)*(posthog\.com|sentry\.io|cca-lite\.coinbase\.com|pulse\.walletconnect\.org)\/|([a-z0-9-]+\.)*greengoods\.app\/cdn-cgi\/rum(\?|$))/i;
 
 /**
  * JSON-RPC methods that sign or send, lower case. The QA wallet refuses each of them; the request
@@ -306,6 +310,18 @@ export function writeReason(request: RequestFacts): string | null {
     }
   }
   return `POST ${host}`;
+}
+
+/**
+ * The Hub's read of the emails a garden's stewards may see: a POST that returns real people's
+ * addresses, and lets the service drop lapsed links as it answers. A run needs neither, so the
+ * harness answers it with no emails and the request never leaves the browser.
+ */
+export function isMemberEmailRead(request: RequestFacts): boolean {
+  return (
+    request.method.toUpperCase() === "POST" &&
+    request.url === "https://agent.greengoods.app/public/member-emails/read"
+  );
 }
 
 /** "Aqua" for a logged-in desktop session, "Background" over SSH or launchd, else unknown. */

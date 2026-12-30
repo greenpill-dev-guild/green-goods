@@ -1,7 +1,5 @@
 // Client initialization & status
 export {
-  type IpfsConfig,
-  type IpfsInitStatus,
   initializeIpfs,
   initializeIpfsFromEnv,
   getIpfsInitStatus,
@@ -22,14 +20,11 @@ export { createGatewayChain, type IpfsGateway, type IpfsReadOptions } from "./ga
 
 // Resolution, parsing, fetching
 export {
-  canonicalizeIPFSIdentifier,
   getFileByHash,
-  type GetFileByHashOptions,
   getIPFSFallbackGateways,
   getJsonByHash,
   parseIPFSReference,
   resolveAvatarUrl,
   resolveImageUrl,
   resolveIPFSUrl,
-  tryParseJson,
 } from "./resolve";

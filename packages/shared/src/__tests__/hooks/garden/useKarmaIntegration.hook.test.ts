@@ -56,9 +56,6 @@ vi.mock("../../../hooks/auth/useUser", () => ({
 vi.mock("../../../modules/transactions/batch-enablement", () => ({
   isBatchEnabled: (query: { action: string }) => mocks.listed && query.action === "karma-reconcile",
 }));
-vi.mock("../../../hooks/blockchain/useChainConfig", () => ({
-  useCurrentChain: () => 42161,
-}));
 vi.mock("../../../hooks/blockchain/useTransactionSender", () => ({
   useTransactionSender: () => mocks.sender,
 }));

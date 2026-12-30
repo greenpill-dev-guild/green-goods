@@ -21,20 +21,19 @@ proof; the current CI specs exercise those journeys.
 ```
 tests/
 ├── specs/                    # Test specifications
-│   ├── admin.smoke.spec.ts   # Admin basic functionality
-│   ├── admin.auth.spec.ts    # Admin authentication flows
-│   ├── client.smoke.spec.ts  # Client basic functionality  
-│   ├── client.session-navigation.ci.spec.ts  # Mock-auth sessions and navigation
-│   ├── client.offline-work-submission.ci.spec.ts  # Offline upload/recovery
-│   ├── client.work-submission.ci.spec.ts  # Required work details validation
-│   ├── client.work-approval.ci.spec.ts    # Work approval
-│   ├── client.passkey.spec.ts  # Qualified WebAuthn rejection
-│   ├── client.reporting-account.passkey.spec.ts  # Qualified account recovery
-│   ├── client.pwa-preview.spec.ts  # Production worker/cache proof
+│   ├── hub.smoke.spec.ts   # Hub basic functionality
+│   ├── hub.auth.spec.ts    # Hub authentication flows
+│   ├── app.smoke.spec.ts  # App basic functionality  
+│   ├── app.session-navigation.ci.spec.ts  # Mock-auth sessions and navigation
+│   ├── app.offline-work-submission.ci.spec.ts  # Offline upload/recovery
+│   ├── app.work-submission.ci.spec.ts  # Required work details validation
+│   ├── app.work-approval.ci.spec.ts    # Work approval
+│   ├── app.passkey.spec.ts  # Qualified WebAuthn rejection
+│   ├── app.reporting-account.passkey.spec.ts  # Qualified account recovery
+│   ├── app.pwa-preview.spec.ts  # Production worker/cache proof
 │   └── performance.spec.ts   # Performance metrics
 ├── helpers/
-│   ├── test-utils.ts        # Test helpers and utilities
-│   └── test-config.ts       # Shared visibility deadlines
+│   └── test-utils.ts        # Test helpers and utilities
 ├── global-setup.ts          # Global test setup
 └── global-teardown.ts       # Global test cleanup
 ```
@@ -47,7 +46,7 @@ tests/
 bun run browser e2e --preset all
 
 # Run specific test file
-bun x playwright test --project=client-ci client.session-navigation.ci.spec.ts
+bun x playwright test --project=app-ci app.session-navigation.ci.spec.ts
 
 # Run in headed mode for debugging
 bun exec playwright test --headed
@@ -75,7 +74,7 @@ bun exec playwright show-report
 await page.waitForTimeout(1000);
 
 // Good
-await expect(element).toBeVisible({ timeout: TIMEOUTS.elementVisible });
+await expect(element).toBeVisible({ timeout: 10_000 });
 ```
 
 ### 2. WebAuthn Not Working

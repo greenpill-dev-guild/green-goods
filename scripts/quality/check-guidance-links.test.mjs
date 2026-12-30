@@ -96,6 +96,17 @@ test("finds consumers of a deleted slash command", () => {
   assert.match(failures[0], /deleted surface -> \/status/);
 });
 
+test("a retired skill's path matches its whole folder name, not a longer one", () => {
+  const deleted = [".claude/skills/ship/SKILL.md"];
+  const scan = (text) => scanDeletedSurfaceReferences([{ path: "docs/guide.md", text }], deleted);
+  assert.deepEqual(scan("Read .claude/skills/ship-change/SKILL.md first."), []);
+  for (const stale of ["See .claude/skills/ship/SKILL.md.", "See skills/ship.", "See `skills/ship`"]) {
+    assert.equal(scan(stale).length, 1, stale);
+  }
+  // Claude Code's own /ship is still a command people type, so naming it is not a stale reference.
+  assert.deepEqual(scan("Claude Code's built-in `/ship` is typed by a person."), []);
+});
+
 test("finds source consumers of a deleted slash command", () => {
   const failures = scanDeletedSurfaceReferences(
     [{ path: "scripts/agents/qa-sheet-append.ts", text: "// Resume with /qa-triage." }],
@@ -223,7 +234,7 @@ test("does not treat an unrelated move as a retirement notice", () => {
 
 test("finds source comments pointing at a deleted design guide", () => {
   const failures = scanDeletedSurfaceReferences(
-    [{ path: "packages/admin/src/index.css", text: "/* Follow spatial.md for layers. */" }],
+    [{ path: "packages/hub/src/index.css", text: "/* Follow spatial.md for layers. */" }],
     [".claude/skills/design/spatial.md"],
   );
   assert.equal(failures.length, 1);
@@ -469,7 +480,7 @@ test("the root, the docs site and app pages are sources; plans, settings and gen
 
 test("a file's own name vouches for it, and settings and this checker's fixtures never do", () => {
   const files = {
-    "packages/admin/src/__tests__/AdminDialogStandard.guard.test.ts": "",
+    "packages/hub/src/__tests__/AdminDialogStandard.guard.test.ts": "",
     "packages/a/src/b.ts": "const realName = 1;",
     ".claude/settings.json": "Use `staleHelper()`.",
     "scripts/quality/check-guidance-links.test.mjs": "fixtureOnlyName",

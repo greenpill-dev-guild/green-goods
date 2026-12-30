@@ -108,10 +108,9 @@ test("QA-GUIDE-RECOVERY DOCS-016 open Pending and inspect the pictured upload qu
 test("QA-GUIDE-TRACKING DOCS-017 follow a reviewed Work record from Home to its decision", async ({
   qa,
 }) => {
-  const { guide, app, sheet } = await openWork(qa, "track-status-and-attestations");
-  await checkTabImage(guide, sheet, "client-work-pending-rich.png", "pending");
+  // This guide no longer pictures Your Work, so only its steps are walked.
+  const { app, sheet } = await openWork(qa, "track-status-and-attestations");
   await sheet.getByTestId("tab-completed").click();
-  await checkTabImage(guide, sheet, "client-work-completed-rich.png", "completed");
   const period = sheet.getByRole("combobox", { name: "Time period" });
   await expect(period).toHaveValue("month");
   await sheet

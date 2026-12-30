@@ -231,12 +231,11 @@ describe("handleJoin", () => {
       content: { type: "command", name: "join", args: [] },
     });
 
-    const user = createMockUser();
     const deps: JoinDeps = {
       isValidAddress: (addr: string) => /^0x[a-fA-F0-9]{40}$/.test(addr),
     };
 
-    const result = await handleJoin(message, user, deps);
+    const result = await handleJoin(message, deps);
 
     expect(result.response.text).toContain("Usage");
   });
@@ -246,12 +245,11 @@ describe("handleJoin", () => {
       content: { type: "command", name: "join", args: ["invalid-address"] },
     });
 
-    const user = createMockUser();
     const deps: JoinDeps = {
       isValidAddress: (addr: string) => /^0x[a-fA-F0-9]{40}$/.test(addr),
     };
 
-    const result = await handleJoin(message, user, deps);
+    const result = await handleJoin(message, deps);
 
     expect(result.response.text).toContain("Invalid address format");
   });
@@ -261,14 +259,13 @@ describe("handleJoin", () => {
     const message = createMockMessage({
       content: { type: "command", name: "join", args: ["0x" + "3".repeat(40)] },
     });
-    const user = createMockUser();
     const deps: JoinDeps = {
       isValidAddress: () => true,
     };
 
     vi.spyOn(blockchain, "getGardenInfo").mockRejectedValueOnce(internalError);
 
-    const result = await handleJoin(message, user, deps);
+    const result = await handleJoin(message, deps);
 
     expect(result.response.text).toContain("An unexpected error occurred. Please try again.");
     expect(result.response.text).not.toContain("join-secret");
@@ -287,7 +284,6 @@ describe("handleJoin", () => {
     const message = createMockMessage({
       content: { type: "command", name: "join", args: [gardenAddress] },
     });
-    const user = createMockUser();
     const deps: JoinDeps = {
       isValidAddress: () => true,
     };
@@ -298,7 +294,7 @@ describe("handleJoin", () => {
     });
     const updateUser = vi.spyOn(db, "updateUser");
 
-    const result = await handleJoin(message, user, deps);
+    const result = await handleJoin(message, deps);
 
     expect(result.response.text).toContain("Garden not found");
     expect(updateUser).not.toHaveBeenCalled();
@@ -567,11 +563,7 @@ describe("handleCancelSubmission", () => {
       content: { type: "callback", data: "cancel_submission" },
     });
 
-    const deps: SubmitDeps = {
-      generateId: () => "test-id",
-    };
-
-    const result = await handleCancelSubmission(message, deps);
+    const result = await handleCancelSubmission(message);
 
     expect(result.response.text).toContain("canceled");
     expect(result.clearSession).toBe(true);

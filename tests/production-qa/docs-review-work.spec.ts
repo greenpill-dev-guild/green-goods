@@ -10,6 +10,7 @@ import type { Locator, Page } from "@playwright/test";
 import { go } from "./hub-review";
 import {
   blocked,
+  chooseQaGardenWhenAsked,
   expect,
   profile,
   signInApp,
@@ -51,17 +52,7 @@ async function reviewable(hub: Page, cards: Locator): Promise<Locator> {
 /** Your Work's To Review, opened from Home, with its row for the QA garden. */
 async function toReview(app: Page): Promise<void> {
   const button = app.getByTestId("work-dashboard-button");
-  // A steward of more than one garden first picks the garden Home opens in.
-  const choose = app.getByRole("heading", { level: 1, name: "Choose a Garden" });
-  await expect(button.or(choose).first(), "Home settles").toBeVisible({ timeout: 45_000 });
-  if (await choose.isVisible()) {
-    if (!profile.gardenName) blocked("Needs the named QA garden to choose it.");
-    const name = profile.gardenName.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-    await app
-      .getByRole("region", { name: "Your Gardens" })
-      .getByRole("button", { name: new RegExp(`^${name}\\b`) })
-      .click();
-  }
+  await chooseQaGardenWhenAsked(app);
   await expect(button, "Home's Your Work button").toBeEnabled({ timeout: 45_000 });
   await button.click();
   const sheet = app.getByRole("dialog", { name: "Your Work" });
@@ -167,9 +158,10 @@ test.describe("Review Work, walked as the steward", () => {
     // The garden's Work tab lists the same work; open Pending submissions until one is not your own.
     if (!profile.gardenAddress) blocked("Needs the designated QA garden.");
     const gardenPage = new URL(`/home/${profile.gardenAddress}`, app.url()).href;
+    // Home stays mounted, hidden, behind the garden page, and it has Work cards too.
     const pending = app
       .locator('[data-component="WorkCard"]')
-      .filter({ has: app.getByText("Pending", { exact: true }) });
+      .filter({ has: app.getByText("Pending", { exact: true }), visible: true });
     const bar = app.getByTestId("work-approval-action-bar");
     const ownWork = app.getByText(/^(Independent review required|Needs another steward)$/);
     let opened = false;

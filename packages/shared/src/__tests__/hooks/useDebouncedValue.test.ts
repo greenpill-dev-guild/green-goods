@@ -68,7 +68,6 @@ describe("useDebouncedValue", () => {
     // Still "a" because 200ms < 300ms from last change
     expect(result.current).toBe("a");
 
-    // Advance remaining 100ms
     act(() => {
       vi.advanceTimersByTime(100);
     });

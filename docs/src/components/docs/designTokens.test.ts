@@ -35,8 +35,8 @@ describe("design token page data", () => {
   });
 
   test("type samples and locally hosted client faces cover every token's weight", () => {
-    const clientHtml = readFileSync(new URL("../../../../packages/client/index.html", import.meta.url), "utf8");
-    const installedFonts = readFileSync(new URL("../../../../packages/client/public/fonts/pwa.css", import.meta.url), "utf8");
+    const clientHtml = readFileSync(new URL("../../../../packages/app/index.html", import.meta.url), "utf8");
+    const installedFonts = readFileSync(new URL("../../../../packages/app/public/fonts/pwa.css", import.meta.url), "utf8");
     const localFaces = [...`${clientHtml}\n${installedFonts}`.matchAll(/@font-face\s*\{([^}]+)\}/g)].map(([, face]) => face);
     for (const [name, token] of Object.entries(tokens.typography)) {
       // A css2 request spells a family's spaces as plus signs.

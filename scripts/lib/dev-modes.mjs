@@ -1,14 +1,31 @@
 // Shared launch membership and diagnostic routing. No environment or process I/O.
 export const groups = {
-  local: ["admin", "client", "agent", "indexer"],
-  fork: ["anvil-arbitrum", "admin", "client", "agent", "indexer"],
-  web: ["docs", "admin", "client", "storybook", "browser"],
-  full: ["docs", "admin", "client", "agent", "indexer", "storybook", "browser"],
-  prod: ["docs", "admin", "client", "storybook", "browser"],
-  "prod-mirror": ["docs", "admin", "client", "indexer", "storybook", "browser"],
+  local: ["hub", "app", "agent", "indexer"],
+  fork: ["anvil-arbitrum", "hub", "app", "agent", "indexer"],
+  web: ["docs", "hub", "app", "storybook", "browser"],
+  full: ["docs", "hub", "app", "agent", "indexer", "storybook", "browser"],
+  prod: ["docs", "hub", "app", "storybook", "browser"],
+  "prod-mirror": ["docs", "hub", "app", "indexer", "storybook", "browser"],
 };
 
 const modes = Object.keys(groups);
+
+/**
+ * The hosted indexer the prod mode reads, or "" when the environment names none. The launcher and
+ * the health check share this rule: the URL is a team setting, taken only from the command's own
+ * environment, and there is no built-in or published deployment.
+ */
+export function hostedIndexerUrl(env) {
+  const url = env.VITE_ENVIO_INDEXER_URL?.trim() ?? "";
+  return /^https?:\/\//.test(url) && !/\/\/(localhost|127\.0\.0\.1)[:/]/.test(url) ? url : "";
+}
+
+export const hostedIndexerRequired = {
+  title: "The prod mode needs VITE_ENVIO_INDEXER_URL set to the hosted indexer URL",
+  detail:
+    "It is for team members who have that URL. The command reads it from the shell, not from the root .env.",
+  fix: "Without team access, run `bun run dev -- web`. For indexed data such as gardens, run your own indexer with `bun run dev -- prod-mirror`; it needs Docker and your own Envio API token.",
+};
 const profiles = new Set(["web", "full", "contracts", "upload", "prod", "prod-mirror"]);
 
 export function parseHealthArgs(argv) {

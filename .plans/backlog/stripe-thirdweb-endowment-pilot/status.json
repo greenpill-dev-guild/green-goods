@@ -33,12 +33,12 @@
   },
   "taxonomy": {
     "initiative": "yield-to-impact",
-    "tracks": ["agent", "shared", "client"],
+    "tracks": ["agent", "shared", "app"],
     "work_types": ["research", "implementation", "qa"],
     "surfaces": [
       "packages/agent/src/api/funding",
       "packages/shared/src/modules/vault-crowdfunding",
-      "packages/client/src/components/Public/Vault"
+      "packages/app/src/components/Public/Vault"
     ],
     "depends_on_features": []
   },

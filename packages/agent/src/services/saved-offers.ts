@@ -178,7 +178,6 @@ export function createSqliteSavedOfferStore(cipher: SavedOfferCipher): SavedOffe
 
 export {
   MemorySavedOffersSessionStore,
-  type SavedOffersOwnerSession,
   type SavedOffersSessionStore,
 } from "./saved-offers-sessions";
 

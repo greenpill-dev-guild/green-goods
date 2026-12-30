@@ -112,12 +112,7 @@ export function useGardenNotifications(gardenId: string): GardenNotifications {
   // (`canManageGarden`, from the garden's record) and the claim panel's decision, a live chain
   // read of the pool's garden (`stewardsPoolGarden`: the steward or owner hat).
   const canReviewWork = mine ? permissions.canManageGarden(mine.garden) : false;
-  const stewardRead = useHasRole(
-    gardenId as Address,
-    (account ?? undefined) as Address | undefined,
-    "steward",
-    chainId
-  );
+  const stewardRead = useHasRole(gardenId as Address, account ?? undefined, "steward", chainId);
   const canDecideTakeUps = stewardRead.hasRole;
   // Gardeners answers requests to join for the work page's stewards and owners, and lists no
   // other kind. Their count is read only with the grant a signed check of that queue left here.
@@ -153,7 +148,7 @@ export function useGardenNotifications(gardenId: string): GardenNotifications {
   // shared with it and the read never grows with the pool's history. It waits for the pool id,
   // since only the rows of the garden's pool count.
   const commitmentsRead = useCommitments(
-    { chainId, account: (account ?? undefined) as Address | undefined },
+    { chainId, account: account ?? undefined },
     { enabled: poolId !== undefined && Boolean(account) }
   );
   // Without a pool id this read would cover every take-up request on the chain.

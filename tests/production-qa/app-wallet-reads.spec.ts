@@ -1,6 +1,7 @@
 import type { Route } from "@playwright/test";
 import {
   blocked,
+  chooseQaGardenWhenAsked,
   expect,
   identityAddress,
   profile,
@@ -17,6 +18,7 @@ async function wallet(qa: QaCase, failBalance?: (route: Route) => Promise<void>)
   if (failBalance) await app.route("**/*", failBalance);
   await skipTermsWhenAsked(app);
   await signInApp(app);
+  await chooseQaGardenWhenAsked(app);
   await app.getByRole("button", { name: "Your Wallet", exact: true }).click();
   const sheet = app.getByRole("dialog");
   await sheet.getByText("Tokens", { exact: true }).click();
@@ -83,9 +85,11 @@ test("PWA-070 Balances, unavailable amounts and the Receive address stay honest 
     ).toBeVisible();
     await expect(empty).toHaveCount(0);
   } finally {
+    // Balances stay fresh for five seconds and outlive a reload, so the read on reconnect must fail
+    // too: a good one there would leave the reloaded sheet with nothing to read again.
+    fail = true;
     await app.context().setOffline(false);
   }
-  fail = true;
   await app.reload();
   await app.getByRole("button", { name: "Your Wallet", exact: true }).click();
   await sheet.getByText("Tokens", { exact: true }).click();

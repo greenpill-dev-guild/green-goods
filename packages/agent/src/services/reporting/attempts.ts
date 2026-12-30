@@ -1,3 +1,4 @@
+import { SAFE_SIGNERS } from "./attempt-reasons";
 import { readControl } from "./controls";
 import type { OperationRecord } from "./operations";
 import { recordReportStage } from "./report-records";
@@ -209,8 +210,21 @@ export function updateAttempt(
     });
 }
 
-/** The reason a sent owner attempt gives while it waits for a Safe's signers (PRD-1568). */
-export const SAFE_SIGNERS = "safe_signers";
+/**
+ * Stamps a signed attempt just before its bytes go to the network, so a crash during the hand-off
+ * can never read as one that sent nothing. False when the attempt is no longer signed: its send
+ * was cancelled meanwhile and must not go out.
+ */
+export function markHandedOff(core: ReportingCore, attemptId: string): boolean {
+  return (
+    core.db
+      .query(
+        `UPDATE execution_attempts SET submitted_at = COALESCE(submitted_at, $now), updated_at = $now
+         WHERE id = $id AND state = 'signed'`
+      )
+      .run({ id: attemptId, now: core.clock.now() }).changes === 1
+  );
+}
 
 /**
  * The wallet answered with a Safe proposal. The attempt counts as sent, so no second one can be

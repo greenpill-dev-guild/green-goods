@@ -27,7 +27,7 @@ export interface CampaignJarSync {
   metadata: { factoryAddress: Address; value: string } | null;
 }
 
-export type CampaignJarSyncStep = "grant" | "revoke" | "metadata";
+type CampaignJarSyncStep = "grant" | "revoke" | "metadata";
 
 const allowlistCall = (jarAddress: Address, functionName: string, users: readonly Address[]) => ({
   address: jarAddress,

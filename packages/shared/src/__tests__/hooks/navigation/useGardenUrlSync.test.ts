@@ -14,8 +14,6 @@ import { createTestQueryClient } from "../../test-utils/query-client";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { IntlProvider } from "react-intl";
 
-// ── Mocks ──────────────────────────────────────────────────────────────────
-
 const mockSetSelectedGarden = vi.fn();
 const mockSetPersistedGardenId = vi.fn();
 const mockSelectedGardenId = { current: null as string | null };
@@ -52,8 +50,6 @@ vi.mock("../../../hooks/garden/useEligibleAdminGardens", () => ({
 
 import { useGardenUrlSync } from "../../../hooks/navigation/useGardenUrlSync";
 
-// ── Helpers ────────────────────────────────────────────────────────────────
-
 function LocationRecorder() {
   const location = useLocation();
   mockLocationSearch.current = location.search;
@@ -79,8 +75,6 @@ function createRouterWrapper(initialEntries: string[]) {
     );
   };
 }
-
-// ── Tests ──────────────────────────────────────────────────────────────────
 
 describe("useGardenUrlSync", () => {
   beforeEach(() => {

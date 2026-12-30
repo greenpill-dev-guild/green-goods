@@ -20,6 +20,7 @@ export const JOB_KINDS = [
   "execute_delegated",
   "watch_owner_attempt",
   "watch_signing_link",
+  "remind_evidence",
   "review_list",
   "review_open",
   "review_authority",
@@ -124,7 +125,17 @@ export function claimJob(
   });
 }
 
-/** True when the caller still owns the job; use inside any transaction that records its effect. */
+/** Recheck ownership after asynchronous work, before recording an effect or handing off a send. */
+export function ownsJob(core: ReportingCore, job: ClaimedJob): boolean {
+  return Boolean(
+    core.db
+      .query(
+        "SELECT 1 FROM processing_jobs WHERE id = $id AND state = 'leased' AND lease_holder = $holder AND fence = $fence"
+      )
+      .get({ id: job.id, holder: job.holder, fence: job.fence })
+  );
+}
+
 export function completeJob(core: ReportingCore, job: ClaimedJob): boolean {
   return (
     core.db

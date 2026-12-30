@@ -1,5 +1,10 @@
 #!/usr/bin/env node
-import { groups, smokeInvocation } from "../lib/dev-modes.mjs";
+import {
+  groups,
+  hostedIndexerRequired,
+  hostedIndexerUrl,
+  smokeInvocation,
+} from "../lib/dev-modes.mjs";
 
 /**
  * Start or stop PM2-backed development stacks.
@@ -7,10 +12,10 @@ import { groups, smokeInvocation } from "../lib/dev-modes.mjs";
  * Usage:
  *   node scripts/dev/stack.js                 # default: local app services
  *   node scripts/dev/stack.js full            # local services + docs, Storybook, browser
- *   node scripts/dev/stack.js web             # client, admin, docs, storybook, browser
+ *   node scripts/dev/stack.js web             # app, hub, docs, storybook, browser
  *   node scripts/dev/stack.js status          # inspect port/service ownership
  *   node scripts/dev/stack.js stop            # stop services owned by GREEN_GOODS_DEV_OWNER
- *   node scripts/dev/stack.js client admin    # custom subset (any app name from ecosystem.config.cjs)
+ *   node scripts/dev/stack.js app hub    # custom subset (any app name from ecosystem.config.cjs)
  */
 
 import net from "node:net";
@@ -37,14 +42,6 @@ const pm2 = require("pm2");
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const projectRoot = path.resolve(__dirname, "../..");
-/**
- * The prod profile reads the hosted indexer from the environment; there is no built-in deployment.
- * Empty when the environment names none, and `main` refuses to launch the profile then.
- */
-function hostedIndexerUrl() {
-  const url = process.env.VITE_ENVIO_INDEXER_URL?.trim() ?? "";
-  return /^https?:\/\//.test(url) && !/\/\/(localhost|127\.0\.0\.1)[:/]/.test(url) ? url : "";
-}
 const PRODUCTION_AGENT_URL = "https://agent.greengoods.app";
 const LOCAL_INDEXER_URL = "http://localhost:3006/v1/graphql";
 const ARBITRUM_PUBLIC_RPC_URL = "https://arb1.arbitrum.io/rpc";
@@ -57,7 +54,11 @@ const CONNECTION_KEYS = [
   "VITE_ENVIO_INDEXER_URL",
   "VITE_API_BASE_URL",
 ];
-const BROWSER_APPS = ["client", "admin", "docs"];
+// Settings that decide who can reach a browser app's server and whether it serves the PWA. They
+// limit reuse like the connection settings do, but stay out of CONNECTION_KEYS because they do not
+// change what the startup smoke checks.
+const SERVER_KEYS = ["GREEN_GOODS_DEV_LAN", "VITE_ENABLE_SW_DEV"];
+const BROWSER_APPS = ["app", "hub", "docs"];
 
 
 
@@ -67,8 +68,8 @@ const validNames = new Set([...Object.values(groups).flat(), "tunnel"]);
 // browser) finish their work without listening on a deterministic port.
 const portsByApp = {
   "anvil-arbitrum": [3009],
-  client: [3001],
-  admin: [3002],
+  app: [3001],
+  hub: [3002],
   docs: [3003],
   storybook: [3004],
   agent: [3005],
@@ -125,6 +126,7 @@ function usage(stream = process.stdout) {
       `Apps: ${[...validNames].join(", ")}`,
       "",
       "Set GREEN_GOODS_DEV_OWNER to a stable agent/session ID when detached stop authority is needed.",
+      "Set GREEN_GOODS_DEV_LAN=true to open the app and hub servers to the local network.",
       "",
     ].join("\n")
   );
@@ -447,20 +449,24 @@ async function claimApps(apps, group, ownerId) {
 }
 
 /**
- * Name reused services whose running process was started with different connection
- * settings. Compatibility keys cover only the profile, so without this check a
- * second session would silently test the first session's chain, indexer, or agent.
+ * Name reused services whose running process was started with different settings.
+ * Compatibility keys cover only the profile, so without this check a second session
+ * would silently test the first session's chain, indexer, or agent, or get a server
+ * that is open to the network, or closed to it, against its own request.
  */
-export function connectionMismatches(reusedApps, processes) {
+export function reuseMismatches(reusedApps, processes) {
   return reusedApps.flatMap((app) => {
     const running = processes
       .filter((entry) => entry.name === app.name)
       .map((entry) => entry.pm2_env || {});
-    const keys = CONNECTION_KEYS.filter(
-      (key) =>
-        app.env?.[key] !== undefined &&
-        running.some((env) => `${env[key] ?? ""}` !== `${app.env[key]}`)
-    );
+    const differs = (key, unset) =>
+      app.env?.[key] !== undefined &&
+      running.some((env) => `${env[key] || unset}` !== `${app.env[key]}`);
+    const keys = [
+      ...CONNECTION_KEYS.filter((key) => differs(key, "")),
+      // A server started without a switch has it off.
+      ...SERVER_KEYS.filter((key) => differs(key, "false")),
+    ];
     return keys.length > 0 ? [`${app.name} (${keys.join(", ")})`] : [];
   });
 }
@@ -525,7 +531,7 @@ function productionProfileEnv(group) {
     VITE_LOCAL_FORK_RPC_URL: fork ? "http://127.0.0.1:3009" : "",
     ARBITRUM_RPC_URL: fork ? "http://127.0.0.1:3009" : ARBITRUM_PUBLIC_RPC_URL,
     VITE_ENABLE_ANVIL_WALLETS: String(fork),
-    VITE_ENVIO_INDEXER_URL: group === "prod" ? hostedIndexerUrl() : LOCAL_INDEXER_URL,
+    VITE_ENVIO_INDEXER_URL: group === "prod" ? hostedIndexerUrl(process.env) : LOCAL_INDEXER_URL,
     VITE_API_BASE_URL: hostedAgent ? PRODUCTION_AGENT_URL : "http://127.0.0.1:3005",
   };
 }
@@ -602,18 +608,24 @@ export function productionModeNotice(group, connections = launchConnections([], 
 
   const { VITE_CHAIN_ID: chainId, VITE_ENVIO_INDEXER_URL: indexerUrl } = connections.env;
   const arbitrum = chainId === "42161";
+  const withoutIndexer = group === "web" && indexerUrl === LOCAL_INDEXER_URL;
   const indexerMode =
     group === "prod"
       ? "hosted production indexer"
-      : indexerUrl === LOCAL_INDEXER_URL
-        ? "local live-indexer mirror on localhost:3006"
-        : `configured indexer at ${urlOrigin(indexerUrl)}`;
+      : withoutIndexer
+        ? "not started by this mode"
+        : indexerUrl === LOCAL_INDEXER_URL
+          ? "local live-indexer mirror on localhost:3006"
+          : `configured indexer at ${urlOrigin(indexerUrl)}`;
 
   return [
     "",
     `[stack] ${arbitrum ? "Production-backed Green Goods" : "Green Goods"} dev mode is active.`,
     `[stack] Chain: ${arbitrum ? "Arbitrum One (42161)" : `chain ${chainId}`}; indexer: ${indexerMode}.`,
     `[stack] Agent API: ${urlOrigin(connections.env.VITE_API_BASE_URL)}.`,
+    ...(withoutIndexer
+      ? ["[stack] Gardens and other indexed data load only while an indexer runs on localhost:3006."]
+      : []),
     `[stack] Connected wallet transactions are real ${arbitrum ? "Arbitrum" : "onchain"} writes and can spend funds.`,
     "[stack] The automatic smoke is read-only and never submits transactions.",
     "",
@@ -742,8 +754,10 @@ async function main() {
   }
 
   const group = parsed.mode === "group" ? parsed.group : "";
-  if (group === "prod" && !hostedIndexerUrl()) {
-    console.error("[stack] The prod profile needs VITE_ENVIO_INDEXER_URL set to the hosted indexer URL.");
+  if (group === "prod" && !hostedIndexerUrl(process.env)) {
+    console.error(`[stack] ${hostedIndexerRequired.title}.`);
+    console.error(`[stack] ${hostedIndexerRequired.detail}`);
+    console.error(`[stack] ${hostedIndexerRequired.fix}`);
     process.exit(1);
   }
   const apps = allApps
@@ -765,10 +779,10 @@ async function main() {
     const claims = await claimApps(apps, group, ownerId);
     try {
       const running = claims.reusedApps.length > 0 ? await listPm2Apps() : [];
-      const mismatched = connectionMismatches(claims.reusedApps, running);
+      const mismatched = reuseMismatches(claims.reusedApps, running);
       if (mismatched.length > 0) {
         throw new Error(
-          `Refusing to reuse live services started with different connection settings: ${mismatched.join("; ")}. Launch with the owning session's settings, or stop those services from that session first.`
+          `Refusing to reuse live services started with different settings: ${mismatched.join("; ")}. Launch with the owning session's settings, or stop those services from that session first.`
         );
       }
     } catch (error) {

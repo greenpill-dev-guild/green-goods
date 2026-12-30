@@ -20,7 +20,7 @@ function futureDate() {
 function createFixture() {
   const root = mkdtempSync(join(tmpdir(), "css-custom-properties-"));
   mkdirSync(join(root, "packages", "shared", "src", "styles"), { recursive: true });
-  mkdirSync(join(root, "packages", "client", "src"), { recursive: true });
+  mkdirSync(join(root, "packages", "app", "src"), { recursive: true });
   return root;
 }
 
@@ -48,7 +48,7 @@ test("fails undefined custom properties without fallbacks", () =>
       ":root { --defined-token: 1rem; }\n",
     );
     writeFileSync(
-      join(root, "packages", "client", "src", "index.css"),
+      join(root, "packages", "app", "src", "index.css"),
       ".ok { margin: var(--defined-token); }\n.bad { color: var(--missing-token); }\n",
     );
 
@@ -56,7 +56,7 @@ test("fails undefined custom properties without fallbacks", () =>
 
     assert.notEqual(result.status, 0);
     assert.match(result.stdout, /--missing-token/);
-    assert.match(result.stdout, /packages\/client\/src\/index\.css:2/);
+    assert.match(result.stdout, /packages\/app\/src\/index\.css:2/);
   }));
 
 test("allows fallbacks, external runtime variables, and audited baseline entries", () =>
@@ -67,7 +67,7 @@ test("allows fallbacks, external runtime variables, and audited baseline entries
       ":root { --defined-token: 1rem; }\n",
     );
     writeFileSync(
-      join(root, "packages", "client", "src", "index.css"),
+      join(root, "packages", "app", "src", "index.css"),
       [
         ".ok { margin: var(--defined-token); }",
         ".fallback { color: var(--missing-with-fallback, #fff); }",
@@ -80,7 +80,7 @@ test("allows fallbacks, external runtime variables, and audited baseline entries
       join(root, "scripts", "data", "css-custom-property-baseline.tsv"),
       [
         "# variable\tpath\tcategory\towner\texpires\tnote",
-        `--legacy-token\tpackages/client/src/index.css\tlegacy-runtime\tcodex\t${futureDate()}\tFixture legacy debt covered by baseline.`,
+        `--legacy-token\tpackages/app/src/index.css\tlegacy-runtime\tcodex\t${futureDate()}\tFixture legacy debt covered by baseline.`,
         "",
       ].join("\n"),
     );
@@ -98,14 +98,14 @@ test("fails stale baseline entries", () =>
       ":root { --defined-token: 1rem; }\n",
     );
     writeFileSync(
-      join(root, "packages", "client", "src", "index.css"),
+      join(root, "packages", "app", "src", "index.css"),
       ".ok { margin: var(--defined-token); }\n",
     );
     writeFileSync(
       join(root, "scripts", "data", "css-custom-property-baseline.tsv"),
       [
         "# variable\tpath\tcategory\towner\texpires\tnote",
-        `--fixed-token\tpackages/client/src/index.css\tlegacy-runtime\tcodex\t${futureDate()}\tThis baseline entry should now be removed.`,
+        `--fixed-token\tpackages/app/src/index.css\tlegacy-runtime\tcodex\t${futureDate()}\tThis baseline entry should now be removed.`,
         "",
       ].join("\n"),
     );

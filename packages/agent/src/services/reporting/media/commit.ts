@@ -16,8 +16,8 @@ import { keepProfileRules } from "../coordinator/profile-rules";
 import { keepAcceptedPhotos, takeSoleGarden, type Working } from "../coordinator/report-work";
 import { createLogger } from "../../logger";
 import { inTransaction } from "../database";
-import { DraftContentUnavailableError, type DraftRecord, loadDraft } from "../drafts";
-import { acknowledgeFiles } from "../media-intake";
+import { type DraftRecord, loadReadableDraft } from "../drafts";
+import { acknowledgeFiles, FILE_AWAITED } from "../media-intake";
 import { participantWriter } from "../notify";
 import { activeAccount } from "../participants";
 import { openPrompt } from "../prompts";
@@ -25,6 +25,7 @@ import { findGarden, gardenScope, soleGarden } from "../gardens";
 import type { ReportingCore } from "../runtime";
 import type { JobOutcome } from "../worker";
 import type { MediaExtraction } from "./extract";
+import { toldOfLimit } from "./quota";
 
 /**
  * Applies one processed asset to its draft: the sanitized photo as candidate evidence and any
@@ -45,7 +46,9 @@ export type Limitation =
   | "media.voiceEmpty"
   | "media.voiceFailed"
   | "media.documentsOff"
-  | "media.fetchFailed";
+  | "media.fetchFailed"
+  | "media.failed"
+  | "media.storageFull";
 
 export interface ProcessedAsset {
   id: string;
@@ -74,22 +77,13 @@ function clip(text: string): string {
   return text.length > 600 ? `${text.slice(0, 600)}…` : text;
 }
 
-export function safeDraft(core: ReportingCore, draftId: string) {
-  try {
-    return loadDraft(core, draftId);
-  } catch (error) {
-    if (error instanceof DraftContentUnavailableError) return null;
-    throw error;
-  }
-}
-
 export async function applyProcessedAsset(
   core: ReportingCore,
   catalogFor: (garden: CatalogView["garden"]) => Promise<CatalogView["result"]>,
   asset: ProcessedAsset,
   result: ProcessingResult
 ): Promise<JobOutcome> {
-  const garden = safeDraft(core, asset.draftId)?.content.garden;
+  const garden = loadReadableDraft(core, asset.draftId)?.content.garden;
   // A report with no garden yet takes its chat's only one below, so that garden's activities are
   // the ones to read. A file can be processed well after the turn that brought it, so the
   // account's gardens are read again first.
@@ -115,6 +109,30 @@ export async function applyProcessedAsset(
       return { status: "retry", errorCode: "stale_revision", delayMs: 1_000 };
     throw error;
   }
+}
+
+/**
+ * Settles a file whose processing ran out of attempts, inside the write that parks its job. It is
+ * said and the batch it came in is answered, as for any file that could not be used. Nothing can
+ * be fetched here, so a report whose next question is its activity offers to read them again.
+ */
+export function giveUpOnAsset(core: ReportingCore, asset: ProcessedAsset): void {
+  const garden = findGarden(
+    core.gardens,
+    loadReadableDraft(core, asset.draftId)?.content.garden?.address
+  );
+  commitInTransaction(
+    core,
+    asset,
+    {
+      limitation: "media.failed",
+      evidence: null,
+      extraction: null,
+      transcript: null,
+      warnings: [],
+    },
+    { garden, result: null }
+  );
 }
 
 function changesFrom(asset: ProcessedAsset, result: ProcessingResult): FieldChange[] {
@@ -174,9 +192,10 @@ function batchOf(core: ReportingCore, asset: ProcessedAsset): { pending: number;
   return core.db
     .query(
       `SELECT
-         count(*) FILTER (WHERE state IN ('received','quarantined','inspecting','converting','extracting')) AS pending,
-         count(*) FILTER (WHERE state = 'ready') AS used
-       FROM media_assets WHERE draft_id = $draft AND id <> $id AND acknowledged_at IS NULL`
+         count(*) FILTER (WHERE ${FILE_AWAITED}) AS pending,
+         count(*) FILTER (WHERE a.state = 'ready') AS used
+       FROM media_assets a
+       WHERE a.draft_id = $draft AND a.id <> $id AND a.acknowledged_at IS NULL`
     )
     .get({ draft: asset.draftId, id: asset.id }) as { pending: number; used: number };
 }
@@ -187,7 +206,7 @@ function commitInTransaction(
   result: ProcessingResult,
   catalog: CatalogView
 ): JobOutcome {
-  const draft = safeDraft(core, asset.draftId);
+  const draft = loadReadableDraft(core, asset.draftId);
   core.db
     .query(
       "UPDATE media_assets SET state = $state, processing_manifest = $manifest, updated_at = $now WHERE id = $id"
@@ -212,7 +231,9 @@ function commitInTransaction(
   const editable = EDITABLE_STATES.has(lifecycleState(draft));
   const batch = batchOf(core, asset);
   if (result.limitation) {
-    writer.say(result.limitation);
+    // Files over a person's limits are often many at once: the chat is told once per window.
+    if (result.limitation !== "media.storageFull" || !toldOfLimit(core, asset.conversationId))
+      writer.say(result.limitation);
     if (!editable) return done;
     // A report that can still change is never left with nothing asked. When the file that could
     // not be used was all it had to go on, its next step is put as it is after one that could.

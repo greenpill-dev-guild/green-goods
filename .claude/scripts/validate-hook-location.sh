@@ -5,7 +5,7 @@
 echo "🌿 Checking that all hooks dwell in the shared garden..."
 
 # Find any use*.ts or use*.tsx files outside shared package (excluding tests and node_modules)
-HOOKS_IN_WRONG_PLACE=$(find packages/client/src packages/admin/src \
+HOOKS_IN_WRONG_PLACE=$(find packages/app/src packages/hub/src \
   -type f \( -name "use*.ts" -o -name "use*.tsx" \) \
   ! -path "*/__tests__/*" \
   ! -path "*/node_modules/*" \

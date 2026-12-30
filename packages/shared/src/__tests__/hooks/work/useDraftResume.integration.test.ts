@@ -43,7 +43,7 @@ import { renderHookWithQueryClient } from "../../test-utils/query-client-render"
 import { uploadConsent } from "../../test-utils/upload-policy";
 
 const ACCOUNT = "0x1111111111111111111111111111111111111111";
-const GARDEN = "0x5eed000000000000000000000000000000000001";
+const GARDEN = "0x5eed000000000000000000000000000000000001" as const;
 const CHAIN = 11155111;
 const PROMISE = {
   commitmentId: "12",
@@ -671,6 +671,47 @@ describe("Start Fresh on a saved work draft", () => {
     expect(await draftDB.getActiveDraft(ACCOUNT, CHAIN)).toBeNull();
     expect(useWorkFlowStore.getState().activeDraftId).toBeNull();
     expect(await draftDB.getImagesForDraft("old")).toHaveLength(1);
+  });
+});
+
+describe("a draft discarded from Your Work", () => {
+  // The draft to reopen is remembered on the device, and in memory once a visit has loaded it.
+  it.each([
+    { when: "before this session opened it", resumedFirst: false },
+    { when: "after it was resumed and left", resumedFirst: true },
+  ])("is neither offered nor listed when discarded $when", async ({ resumedFirst }) => {
+    const photo = new File(["fence-bytes"], "fence.jpg", { type: "image/jpeg" });
+    const other = { gardenAddress: GARDEN, actionUID: 5, feedback: "reset the fence posts" };
+    const kept = await draftDB.saveSnapshot(ACCOUNT, CHAIN, "other", other, [photo], []);
+    await saveDraftWithPhoto();
+    if (resumedFirst) {
+      const visit = openWizard("draftId=old");
+      await waitFor(() => expect(visit.result.current.isResumingFromUrl).toBe(false));
+      expect(useWorkFlowStore.getState().feedback).toBe("mulched the east beds");
+      visit.unmount();
+    }
+
+    const yourWork = renderInApp(() => useDrafts());
+    const listed = () => yourWork.result.current.drafts.map((draft) => draft.id).sort();
+    await waitFor(() => expect(listed()).toEqual(["old", "other"]));
+    await act(() => yourWork.result.current.deleteDraft("old"));
+    await waitFor(() => expect(listed()).toEqual(["other"]));
+
+    const next = openWizard();
+    await waitFor(() => expect(next.result.current.isResumingFromUrl).toBe(false));
+    expect(next.result.current.showDraftSheet).toBe(false);
+    expect(useWorkFlowStore.getState()).toMatchObject({
+      activeDraftId: null,
+      feedback: "",
+      images: [],
+    });
+    // Leaving the empty flow must not write the discarded draft back.
+    next.unmount();
+    await queueDraftWrite(async () => undefined);
+    expect(await draftDB.getDraftsForUser(ACCOUNT, CHAIN)).toEqual([kept]);
+    expect(await draftDB.getImagesForDraft("old")).toEqual([]);
+    const [keptPhoto] = await draftDB.getImagesForDraft("other");
+    expect(await keptPhoto.file.text()).toBe("fence-bytes");
   });
 });
 

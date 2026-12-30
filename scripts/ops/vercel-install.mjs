@@ -19,7 +19,7 @@
  * as they did before.
  *
  * Runs from the repository root. Callers: `installCommand` in docs/vercel.json and
- * packages/{admin,client,qa,shared}/vercel.json.
+ * packages/{hub,app,qa,shared}/vercel.json.
  *
  *   node scripts/ops/vercel-install.mjs [--filter <workspace>]
  */

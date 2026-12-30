@@ -8,18 +8,18 @@
     },
     "posthog": {
       "display": "PostHog",
-      "purpose": "Product telemetry, read-only, across three projects: App, Admin, and Agent. Agents use it to check a bug report against real usage and to answer health and growth questions, choosing the project before every query.",
+      "purpose": "Product telemetry, read-only, across three projects: App, Hub, and Agent. Agents use it to check a bug report against real usage and to answer health and growth questions, choosing the project before every query.",
       "rules": ".claude/context/posthog-questions.md"
     },
     "vercel": {
       "display": "Vercel",
-      "purpose": "Deployments of the client and admin apps: which commit is live, when a deploy landed, and the preview for a pull request.",
+      "purpose": "Deployments of the app and hub apps: which commit is live, when a deploy landed, and the preview for a pull request.",
       "rules": ".claude/skills/qa-triage/references/intake.md"
     },
     "github": {
       "display": "GitHub",
       "purpose": "Pull requests, review threads, commit ranges, and releases. The gh CLI covers the same ground when no connector is present.",
-      "rules": ".claude/skills/ship/SKILL.md"
+      "rules": ".claude/skills/ship-change/SKILL.md"
     },
     "google-drive": {
       "display": "Google Drive",

@@ -58,17 +58,17 @@ const componentRoots = [
   },
   {
     root: "Client/Public",
-    source: "packages/client/src",
+    source: "packages/app/src",
     use: "Browser website shell, route frames, and public navigation states.",
   },
   {
     root: "Client/PWA",
-    source: "packages/client/src",
+    source: "packages/app/src",
     use: "Installed field-tool shell, status, and protected route states.",
   },
   {
     root: "Admin/Primitives",
-    source: "packages/admin/src/components/Admin*.tsx",
+    source: "packages/hub/src/components/Admin*.tsx",
     use: "Steward Hub primitives, kept separate from the browser dialect.",
   },
 ];

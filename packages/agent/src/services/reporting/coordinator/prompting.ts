@@ -10,6 +10,7 @@ import {
 import type { Address, WorkInput } from "@green-goods/shared/types/domain";
 import { type CatalogResult, orderActions } from "../catalog";
 import type { DraftRecord } from "../drafts";
+import { watchEvidenceWait } from "../evidence-wait";
 import { findGarden, type GardenDirectory, isUnlisted, type ReportingGarden } from "../gardens";
 import { filesInProgress } from "../media-intake";
 import { questionId } from "../dialogue-proposal";
@@ -218,6 +219,7 @@ function askRequirement(
           writer.text("report.askEvidence", { count: requirement.minimum - requirement.have })
         )
       );
+      watchEvidenceWait(writer.core, draft.id);
       return;
     case "evidence_limit":
       writer.say("report.evidenceLimit", { maximum: requirement.maximum });
@@ -413,7 +415,7 @@ function nextRequirement(
   profile: QuestionProfile | null,
   prefer: readonly string[]
 ): ReportRequirement {
-  const first = requirements[0] as ReportRequirement;
+  const first = requirements[0];
   // Among the report's own field questions, the one a validated proposal would put next goes
   // first. A contradiction, the garden and the activity always come before any of them, and a
   // field that waits on another still waits.

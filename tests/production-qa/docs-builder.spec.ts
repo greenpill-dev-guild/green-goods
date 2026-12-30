@@ -13,6 +13,26 @@ interface CaseRow {
   status?: string;
 }
 
+async function readPublic(url: string): Promise<string> {
+  const response = await fetch(url, { signal: AbortSignal.timeout(20_000) });
+  if (!response.ok) throw new Error(`${url} answered ${response.status}.`);
+  return response.text();
+}
+
+/** Each workflow file on main, by name, with the address of its public source. */
+async function publishedWorkflows(): Promise<Map<string, string>> {
+  const entries = JSON.parse(
+    await readPublic(
+      "https://api.github.com/repos/greenpill-dev-guild/green-goods/contents/.github/workflows?ref=main"
+    )
+  ) as { name: string; download_url: string }[];
+  return new Map(
+    entries
+      .filter((entry) => /\.ya?ml$/.test(entry.name))
+      .map((entry) => [entry.name, entry.download_url])
+  );
+}
+
 test("DOCS-028 Quality docs describe QA runs and match the deployed QA catalog", async ({ qa }) => {
   const page = await qa.browser.context.newPage();
   await page.goto(docs + "/builders/quality/product-experience-qa");
@@ -84,10 +104,9 @@ test("DOCS-032 Deployment environments, explorer URLs and CI workflow names matc
   await expect(
     article.getByRole("heading", { name: "CI & GitHub Actions", exact: true })
   ).toBeVisible();
-  const workflows = new URL(".github/workflows/", root);
-  const files = readdirSync(workflows)
-    .filter((name) => /\.ya?ml$/.test(name))
-    .sort();
+  // The docs site publishes from main, so its page is held to main's workflows, not this checkout's.
+  const workflows = await publishedWorkflows();
+  const files = [...workflows.keys()].sort();
   const listed = await article.locator('a[href*="/.github/workflows/"]').evaluateAll((links) =>
     links
       .filter((link) => link.textContent?.startsWith(".github/workflows/"))
@@ -105,8 +124,9 @@ test("DOCS-032 Deployment environments, explorer URLs and CI workflow names matc
     .soft(listed.map((row) => row.file).sort(), "workflow inventory in the published page")
     .toEqual(files);
   for (const row of listed) {
-    if (!row.file || !files.includes(row.file)) continue;
-    const yaml = readFileSync(new URL(row.file, workflows), "utf8");
+    const source = row.file && workflows.get(row.file);
+    if (!source) continue;
+    const yaml = await readPublic(source);
     const name = /^name:\s*(.+)$/m.exec(yaml)?.[1].trim();
     expect.soft(row.name, row.file + " heading").toBe(name);
   }

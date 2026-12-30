@@ -2,7 +2,7 @@
 // WebMCP tools, and can it run one? The result is written to a data attribute on <html> so the
 // page, the other world and the CDP rig can all read it.
 
-export interface ToolSummary {
+interface ToolSummary {
   name: string;
   description?: string;
   annotations?: Record<string, unknown> | null;

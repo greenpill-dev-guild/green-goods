@@ -22,7 +22,7 @@ import type { CommitmentCreationPayload, DeclaredConsiderationInput } from "./jo
 import type { CommitmentMetadataV1 } from "./metadata";
 
 /** The creation terms of one copy, as `getCommitment` returns them. */
-export interface GroupTemplateTerms {
+interface GroupTemplateTerms {
   poolId: bigint;
   cycleId: bigint;
   commitmentSeriesId: bigint;

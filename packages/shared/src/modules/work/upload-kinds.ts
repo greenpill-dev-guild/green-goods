@@ -72,7 +72,7 @@ export interface UploadKindContext {
 }
 
 /** What preparation found, short of the chain refusing the job, which is thrown. */
-export type PreparedAs = Exclude<UploadPreparation["status"], "blocked">;
+type PreparedAs = Exclude<UploadPreparation["status"], "blocked">;
 
 export interface UploadKind<Payload> {
   /** Check the job and stage what its send needs. Nothing is signed or sent. */
@@ -92,6 +92,7 @@ export function mergeUploadProgress(
   return {
     ...(stored ?? { submittedAt: progress.submittedAt }),
     files: { ...stored?.files, ...progress.files },
+    ...(progress.expectedFiles !== undefined ? { expectedFiles: progress.expectedFiles } : {}),
     ...(progress.metadata ? { metadata: progress.metadata } : {}),
     ...(progress.published ? { published: progress.published } : {}),
   };

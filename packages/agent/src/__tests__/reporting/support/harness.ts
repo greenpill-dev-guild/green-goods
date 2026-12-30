@@ -9,6 +9,7 @@ import { InMemoryPublicRateLimiter } from "../../../api/public-protection";
 import { resolveAuthority } from "../../../services/reporting/authority";
 import type { AccountProofVerifier } from "../../../services/reporting/browser-access";
 import { watchOwnerAttempt } from "../../../services/reporting/owner-attempt-watch";
+import { remindEvidence } from "../../../services/reporting/evidence-wait";
 import { watchSigningLinkJob } from "../../../services/reporting/signing-links";
 import { createFilesystemMediaStore } from "../../../services/reporting/media-store";
 import { processMedia } from "../../../services/reporting/media/process";
@@ -247,6 +248,7 @@ export class Harness {
           ),
         watch_owner_attempt: async (job) => watchOwnerAttempt(this.core, job),
         watch_signing_link: async (job) => watchSigningLinkJob(this.core, job),
+        remind_evidence: async (job) => remindEvidence(this.core, job),
         review_list: (job) => listPendingReviews(this.reviewDeps(), job),
         reconcile_grant: (job) =>
           reconcileGrant({ core: this.core, chain: this.chain, ...this.grantDeps() }, job),
@@ -365,7 +367,10 @@ export function summaryToken(texts: readonly string[]): string {
 
 /** Records far more than a day's model spend cap, so model processing stays off until 00:00 UTC. */
 export function spendDailyModelCap(core: ReportingCore): void {
-  modelMeter(core)({
+  modelMeter(
+    core,
+    null
+  )({
     provider: "openai",
     model: "gpt-4.1-mini-2025-04-14",
     purpose: "extraction",

@@ -1,5 +1,14 @@
 import type { Locator, Page, Route } from "@playwright/test";
-import { blocked, expect, profile, signInApp, skipTermsWhenAsked, test } from "./qa-test";
+import {
+  blocked,
+  chooseQaGardenWhenAsked,
+  expect,
+  openWorkActions,
+  profile,
+  signInApp,
+  skipTermsWhenAsked,
+  test,
+} from "./qa-test";
 
 const section = (app: Page, name: string) => app.locator('[data-component="' + name + '"]:visible');
 const workRead = (route: Route, garden: string) => {
@@ -28,6 +37,7 @@ for (const role of ["gardener", "steward"] as const) {
         if (!garden || !profile.gardenName)
           blocked("Needs a named, active QA garden for this identity.");
         const home = new URL("/home", app.url());
+        await chooseQaGardenWhenAsked(app);
         const chip = app.locator('[data-component="GardenChip"]:visible').first();
         await expect(chip).toContainText(profile.gardenName);
         const cycle = section(app, "HighlightsCarousel");
@@ -107,13 +117,7 @@ for (const role of ["gardener", "steward"] as const) {
         const draft = "QA journal draft";
         await app.goto(new URL("/home/garden", home).href);
         const desired = app.getByRole("option", { name: /Learning Reflection/i }).first();
-        const actions = app.getByRole("option").first();
-        // A member with promises in progress is first asked which promise the work is for. The
-        // draft is Work on its own, so take that row to reach the actions.
-        const onItsOwn = app.getByRole("button", { name: /^Log Work on Its Own\b/ });
-        await expect(actions.or(onItsOwn).first()).toBeVisible({ timeout: 45_000 });
-        if (await onItsOwn.isVisible()) await onItsOwn.click();
-        await expect(actions).toBeVisible({ timeout: 45_000 });
+        await openWorkActions(app);
         if (!(await desired.isVisible()))
           blocked("Needs the Learning Reflection action for a device-local Work draft.");
         await desired.click();

@@ -7,8 +7,9 @@ import { reportingDigest } from "./canonical";
  *
  * Application rules are stronger than the resolver's range checks, so they live here and are
  * enforced by both the command boundary and the restricted executor: approvals carry an explicit
- * LOW–HIGH confidence, rejections carry NONE, the method is HUMAN (using a messaging agent to
- * submit never makes a review an AGENT verification), and a steward never reviews their own work.
+ * LOW–HIGH confidence, rejections carry NONE, and the method is HUMAN (using a messaging agent to
+ * submit never makes a review an AGENT verification). The Agent's review jobs refuse a steward's
+ * own work, where the steward's account is known.
  */
 export interface ReviewContent {
   version: 1;
@@ -24,7 +25,6 @@ export interface ReviewContent {
 }
 
 export type ReviewRequirement = "decision" | "confidence" | "feedback";
-export type ReviewIssue = "self_review" | "approval_confidence" | "rejection_confidence";
 
 export const MAX_REVIEW_FEEDBACK_LENGTH = 2_000;
 
@@ -58,27 +58,6 @@ export function reviewRequirements(content: ReviewContent): ReviewRequirement[] 
     requirements.push("feedback");
   }
   return requirements;
-}
-
-export function reviewIssues(content: ReviewContent, steward: Address): ReviewIssue[] {
-  const issues: ReviewIssue[] = [];
-  if (content.gardenerAddress.toLowerCase() === steward.toLowerCase()) issues.push("self_review");
-  if (
-    content.decision === "approve" &&
-    (content.confidence === null ||
-      content.confidence < Confidence.LOW ||
-      content.confidence > Confidence.HIGH)
-  ) {
-    issues.push("approval_confidence");
-  }
-  if (
-    content.decision === "reject" &&
-    content.confidence !== null &&
-    content.confidence !== Confidence.NONE
-  ) {
-    issues.push("rejection_confidence");
-  }
-  return issues;
 }
 
 /** Sets the decision; a rejection's confidence is always NONE. */

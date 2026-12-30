@@ -17,7 +17,7 @@ type Bytes = Uint8Array<ArrayBuffer>;
 type Part = Bytes | string | readonly number[];
 
 /** What a recorder writes into a video. Each is text a test can look for in published bytes. */
-export const RECORDER_DETAILS = {
+const RECORDER_DETAILS = {
   location: "+52.3740+004.8897",
   make: "Google",
   model: "Pixel 8",
@@ -141,10 +141,6 @@ export function legacySoundMp4(): Bytes {
 export function videoFile(bytes: Bytes, name: string, type: string) {
   return new File([bytes], name, { type, lastModified: 1_760_000_000_000 });
 }
-
-// ---------------------------------------------------------------------------
-// MP4 and QuickTime
-// ---------------------------------------------------------------------------
 
 const RECORDED_AT = 0xe5d1_6ab0;
 const PICTURE = ["frame one ", "frame two "];
@@ -499,10 +495,6 @@ function full(type: string, version: number, flags: number, ...parts: Part[]): B
   return box(type, [version, (flags >> 16) & 0xff, (flags >> 8) & 0xff, flags & 0xff], ...parts);
 }
 
-// ---------------------------------------------------------------------------
-// WebM
-// ---------------------------------------------------------------------------
-
 const UNKNOWN_SIZE = [0x01, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff];
 
 /**
@@ -606,10 +598,6 @@ function sizeField(value: number, length = 1): number[] {
   }
   return field;
 }
-
-// ---------------------------------------------------------------------------
-// Bytes
-// ---------------------------------------------------------------------------
 
 function concat(...parts: Part[]): Bytes {
   const arrays = parts.map((part) =>

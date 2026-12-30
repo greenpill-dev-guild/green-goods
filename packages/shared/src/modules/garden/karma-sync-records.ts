@@ -9,6 +9,7 @@
  * @module modules/garden/karma-sync-records
  */
 
+import { compareAddresses } from "../../utils/blockchain/address";
 import { getTransactionReceipt } from "@wagmi/core";
 import { type Abi, type Hex, type Log, parseEventLogs } from "viem";
 import { getWagmiConfig } from "../../config/wallet-config";
@@ -103,11 +104,11 @@ interface SyncRecord {
   reason: string;
 }
 
-const same = (left: string, right: string) => left.toLowerCase() === right.toLowerCase();
-
 function syncRecords(logs: readonly Log[], module: Address, garden: Address): SyncRecord[] {
   return parseEventLogs({ abi: KARMA_MODULE_ABI, eventName: "KarmaSyncRecorded", logs: [...logs] })
-    .filter((log) => same(log.address, module) && same(log.args.garden, garden))
+    .filter(
+      (log) => compareAddresses(log.address, module) && compareAddresses(log.args.garden, garden)
+    )
     .map(({ args }) => ({
       account: args.account,
       operation: args.operation,
@@ -121,7 +122,8 @@ function recordedCall(callId: string, records: readonly SyncRecord[]): RecordedC
   const account = accountOf(callId);
   const steps = (operation: number) =>
     records.filter(
-      (record) => record.operation === operation && same(record.account, account ?? NO_ACCOUNT)
+      (record) =>
+        record.operation === operation && compareAddresses(record.account, account ?? NO_ACCOUNT)
     );
   const failure = (found: readonly SyncRecord[]) => found.find((r) => r.outcome === FAILED);
   const result = (found: readonly SyncRecord[], noProject = false): RecordedCall => {
