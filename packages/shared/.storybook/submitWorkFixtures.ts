@@ -8,7 +8,7 @@ import {
   claimFixture,
   commitmentFixture,
 } from "../src/__tests__/test-utils/commitment-pooling-fixtures";
-import type { useWorkSubmissionFlowController } from "../src/hooks/client-ui/work/useWorkSubmissionFlowController";
+import type { useWorkSubmissionFlowController } from "../src/hooks/app-ui/work/useWorkSubmissionFlowController";
 import { takeUpAsk } from "../src/hooks/commitment-pooling/useTakeUpChoices";
 import { oneTapAsks, viewerTakeUps } from "../src/modules/garden/journal";
 import type {

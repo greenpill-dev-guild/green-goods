@@ -4,10 +4,12 @@ sidebar_label: Testing Guide
 slug: /builders/testing
 audience: developer
 owner: docs
-last_verified: 2026-10-11
+last_verified: 2026-12-29
 feature_status: Live
 source_of_truth:
   - CONTRIBUTING.md
+  - .github/workflows/app.yml
+  - .github/workflows/hub.yml
   - package.json
   - playwright.config.ts
   - scripts/data/validation-policy.json
@@ -41,8 +43,8 @@ flowchart LR
 | Runner | What it proves | Where it lives | Learn it |
 |---|---|---|---|
 | Storybook | Shared UI states, variants, and interactions in isolation | Stories beside shared components; live at [design.greengoods.app](https://design.greengoods.app) | [storybook.js.org/docs](https://storybook.js.org/docs) |
-| Vitest | Unit and component behavior in `shared`, `client`, `admin`, and `agent`, plus the contracts package's script tests | `src/__tests__/` in each package | [vitest.dev](https://vitest.dev) |
-| Playwright | End-to-end flows and authentication across client and admin | `tests/` at the root, projects in `playwright.config.ts` | [playwright.dev](https://playwright.dev) |
+| Vitest | Unit and component behavior in `shared`, `app`, `hub`, and `agent`, plus the contracts package's script tests | `src/__tests__/` in each package | [vitest.dev](https://vitest.dev) |
+| Playwright | End-to-end flows and authentication across app and hub | `tests/` at the root, projects in `playwright.config.ts` | [playwright.dev](https://playwright.dev) |
 | Mocha | Indexer handlers and contract events | `packages/indexer/test/` | [mochajs.org](https://mochajs.org) |
 | Foundry (forge) | Contract behavior, invariants, gas, and upgrade safety | `packages/contracts/test/` and its subfolders | [getfoundry.sh](https://getfoundry.sh) |
 | Node test runner | The docs generators and audits, the search index, the ontology checks, and the validation selector, all with Node's built-in `node --test` | `scripts/docs/*.test.mjs`, `docs/scripts/*.test.mjs`, and `scripts/quality/*.test.mjs` | [nodejs.org/api/test](https://nodejs.org/api/test.html) |
@@ -68,28 +70,41 @@ copy any single line on its own.
 
 | Surface | Everyday proof | When you need more |
 |---|---|---|
-| Client | <CopyCommand command="bun run --cwd packages/client test" /> | <CopyCommand command="bun run --cwd packages/client build" /> when routes, rendering, or PWA packaging change |
-| Admin | <CopyCommand command="bun run --cwd packages/admin test" /> | <CopyCommand command="bun run --cwd packages/admin test --coverage" /> for the fuller pass |
+| App | <CopyCommand command="bun run --cwd packages/app test" /> | <CopyCommand command="bun run --cwd packages/app build" /> when routes, rendering, or PWA packaging change |
+| Hub | <CopyCommand command="bun run --cwd packages/hub test" /> | <CopyCommand command="bun run --cwd packages/hub test --coverage" /> for the fuller pass |
 | Agent | <CopyCommand command="bun run --cwd packages/agent test" /> and <CopyCommand command="bun run --cwd packages/agent typecheck" /> | Both, whenever a response shape changes |
 | Shared | <CopyCommand command="bun run --cwd packages/shared test" /> and <CopyCommand command="bun run --cwd packages/shared typecheck" /> | <CopyCommand command="bun run --cwd packages/shared check:stories" /> when UI foundations move |
 | Indexer | <CopyCommand command="bun run --cwd packages/indexer check:indexing-boundary" /> and <CopyCommand command="bun run --cwd packages/indexer test" /> | <CopyCommand command="bun run --cwd packages/indexer codegen" /> first after schema or config changes, then <CopyCommand command="bun run --cwd packages/indexer build" /> |
 | Contracts | <CopyCommand command="bun run --cwd packages/contracts test --suite solidity --profile match test/E2EWorkflow.t.sol" /> for one behavior (swap in your test file) | <CopyCommand command="bun run --cwd packages/contracts test" /> for the package, <CopyCommand command="bun run --cwd packages/contracts test:audit full" /> for the audit suite |
 | Docs | <CopyCommand command="bun run --cwd docs test" /> for the site scripts and components, and <CopyCommand command="bun run check -- --intent qa --only docs-authority" /> for the generators, the Mermaid diagram parser, the audits, and the generated-page drift check | <CopyCommand command="bun run --cwd docs build" /> when pages, generators, or the site config change; it runs the search-index check too |
 
-For end-to-end work, run the CI-parity Playwright project that matches your surface. This is the
-exact command CI runs:
+For end-to-end work, run the CI-parity Playwright project that matches your surface with the
+same environment settings the `Playwright App CI` and `Playwright Hub CI` jobs set
+(`.github/workflows/app.yml` and `.github/workflows/hub.yml`):
 
 ```bash
-PLAYWRIGHT_APP=client APP_ENV=test bunx playwright test --project=client-ci
+CI=true \
+SKIP_INDEXER=true \
+VITE_CHAIN_ID=11155111 \
+VITE_WALLETCONNECT_PROJECT_ID=test \
+VITE_PIMLICO_API_KEY=test \
+VITE_ENVIO_INDEXER_URL=http://localhost:3006/v1/graphql \
+VITE_PINATA_GATEWAY_URL=https://greengoods.mypinata.cloud \
+VITE_PINATA_API_URL=https://api.pinata.cloud \
+PLAYWRIGHT_APP=app \
+APP_ENV=test \
+bunx playwright test --project=app-ci
 ```
 
-Use `admin-ci` for admin work. `bun run browser e2e --preset smoke` boots a local web stack and
-runs the client and admin smoke specs in one go, and `bun run browser e2e --help` lists the deeper
-presets.
+Swap `PLAYWRIGHT_APP=hub` and `--project=hub-ci` for hub work. `CI=true` runs Vite on HTTP
+instead of mkcert HTTPS and enables CI retry and worker settings; `SKIP_INDEXER=true` skips
+starting the local Envio indexer because the CI specs intercept GraphQL routes. For a faster
+local smoke loop, `bun run browser e2e --preset smoke` boots a local web stack and runs the
+app and hub smoke specs in one go, and `bun run browser e2e --help` lists the deeper presets.
 
 ## Manual QA
 
-- Tour authenticated client surfaces without a wallet:
+- Tour authenticated app surfaces without a wallet:
   [https://localhost:3001/?mockAuth=steward&presentation=pwa](https://localhost:3001/?mockAuth=steward&presentation=pwa)
   from [Getting Started](/builders/getting-started).
 - Check shared UI in Storybook, locally on port 3004 or live at
@@ -109,11 +124,11 @@ presets.
 CI Gate aggregates every workflow your change triggers; the
 [GitHub Actions page](/builders/quality/gh-actions) is the generated inventory of them. The local
 equivalent of the gate is exactly what the pre-push hook runs. You can invoke it yourself, naming
-the test that proves your change. This example uses a client test; swap in your own package and
+the test that proves your change. This example uses an app test; swap in your own package and
 test file:
 
 ```bash
-bun run check -- --intent push --reuse-passing-receipts --test-path client:src/__tests__/bootFallback.test.tsx
+bun run check -- --intent push --reuse-passing-receipts --test-path app:src/__tests__/bootFallback.test.tsx
 ```
 
 If a CI check fails that didn't run locally, the selector chose differently under CI conditions;
@@ -124,7 +139,7 @@ the failing workflow's log names the command to reproduce.
 Put the test where its surface keeps them and copy the house style from a neighbor:
 
 - A shared unit test: `packages/shared/src/__tests__/ontology/query.test.ts`.
-- A client component test: `packages/client/src/__tests__/bootFallback.test.tsx`.
+- An app component test: `packages/app/src/__tests__/bootFallback.test.tsx`.
 - A contract test: `packages/contracts/test/E2EWorkflow.t.sol`.
 - An end-to-end spec: any file under `tests/specs/`, wired through `playwright.config.ts`.
 

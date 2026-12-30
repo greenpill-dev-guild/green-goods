@@ -31,7 +31,7 @@ function validateCommandArguments(cwd, name, words, policy = {}) {
   } else if (cwd === "packages/contracts") {
     const actions = { build: "build", test: "test", "test:fork": "fork", "test:audit": "audit", format: "format", lint: "lint", clean: "clean" };
     if (actions[name]) resolveContractPackage(actions[name], args, {});
-  } else if (/^packages\/(admin|client|shared|agent|indexer)$/.test(cwd)) {
+  } else if (/^packages\/(hub|app|shared|agent|indexer)$/.test(cwd)) {
     const pkg = cwd.split("/")[1];
     if (["test", "typecheck", "format"].includes(name) || pkg === "indexer" && ["dev", "docker"].includes(name)) resolvePackage(pkg, name, args);
   }

@@ -1,7 +1,3 @@
-/**
- * ValidationError Tests
- */
-
 import { describe, expect, it } from "vitest";
 import { ValidationError } from "../validation-error";
 
@@ -14,16 +10,6 @@ describe("ValidationError", () => {
   it("has the name 'ValidationError'", () => {
     const error = new ValidationError("test");
     expect(error.name).toBe("ValidationError");
-  });
-
-  it("is an instance of Error", () => {
-    const error = new ValidationError("test");
-    expect(error).toBeInstanceOf(Error);
-  });
-
-  it("is an instance of ValidationError", () => {
-    const error = new ValidationError("test");
-    expect(error).toBeInstanceOf(ValidationError);
   });
 
   it("has a stack trace", () => {

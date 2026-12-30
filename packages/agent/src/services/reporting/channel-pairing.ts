@@ -5,7 +5,7 @@ import {
   hashSecret,
   requestById,
 } from "./continuations";
-import { activeAccount, attachProvisionalChannel } from "./participants";
+import { activeAccount, attachProvisionalChannel, canCombineMedia } from "./participants";
 import type { ReportingCore } from "./runtime";
 
 const MAX_PAIRING_ATTEMPTS = 5;
@@ -66,6 +66,7 @@ export function accountAwaitingPair(
 export type PairingResult =
   | { status: "paired"; request: ContinuationRequest; accountBindingId: string; account: string }
   | { status: "no_match" }
+  | { status: "media_limit" }
   | { status: "account_taken" };
 
 /**
@@ -104,6 +105,8 @@ export function pairFromChat(
   if (currentAccount && currentAccount.address !== match.verified_account)
     return { status: "account_taken" };
   if (taken && taken.participant_id !== participantId) {
+    if (!canCombineMedia(core, participantId, taken.participant_id))
+      return { status: "media_limit" };
     if (
       !attachProvisionalChannel(core, {
         participantId,

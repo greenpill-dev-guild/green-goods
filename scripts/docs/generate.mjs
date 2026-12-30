@@ -50,9 +50,9 @@ const PUBLIC_ROUTE_CONTRACTS = [
   "packages/shared/src/public-contracts/voucher-awards.ts",
 ];
 const PACKAGE_MANIFESTS = [
-  "packages/admin/package.json",
+  "packages/hub/package.json",
   "packages/agent/package.json",
-  "packages/client/package.json",
+  "packages/app/package.json",
   "packages/contracts/package.json",
   "packages/indexer/package.json",
   "packages/shared/package.json",
@@ -153,7 +153,7 @@ export function createProjections(root = REPO_ROOT) {
       },
     },
     { scope: "workflow", output: "docs/docs/builders/quality/gh-actions.mdx", sources: ["package.json", "scripts/data/workflow-catalog.json", "scripts/data/validation-policy.json", ...workflows], render: renderGitHubActions },
-    { scope: "qa", output: "docs/docs/builders/quality/test-cases.mdx", sources: ["package.json", "scripts/data/qa-test-catalog.json", "scripts/data/validation-policy.json", "playwright.config.ts", "packages/client/vitest.config.ts", "packages/admin/vitest.config.ts", "packages/shared/vitest.config.ts", "packages/agent/vitest.config.ts"], render: renderQaCatalog },
+    { scope: "qa", output: "docs/docs/builders/quality/test-cases.mdx", sources: ["package.json", "scripts/data/qa-test-catalog.json", "scripts/data/validation-policy.json", "playwright.config.ts", "packages/app/vitest.config.ts", "packages/hub/vitest.config.ts", "packages/shared/vitest.config.ts", "packages/agent/vitest.config.ts"], render: renderQaCatalog },
     { scope: "agentic", output: "docs/docs/builders/agentic/task-routing.mdx", sources: [TASK_ROUTING, ...routedSkillSources, "scripts/quality/task-routing-contract.mjs"], render: renderTaskRouting },
     { scope: "agentic", output: "docs/docs/builders/agentic/skills.mdx", sources: skillCatalogSources(root), render: renderSkills },
     { scope: "agentic", output: "docs/src/data/onboarding.json", sources: ["ONBOARDING.md"], render: renderOnboardingData },

@@ -45,13 +45,11 @@ export function useTheme() {
       setIsDark(systemIsDark);
     };
 
-    // Modern browsers
     if (mediaQuery.addEventListener) {
       mediaQuery.addEventListener("change", handleChange);
       return () => mediaQuery.removeEventListener("change", handleChange);
     }
 
-    // Legacy browsers
     if (mediaQuery.addListener) {
       mediaQuery.addListener(handleChange);
       return () => mediaQuery.removeListener?.(handleChange);

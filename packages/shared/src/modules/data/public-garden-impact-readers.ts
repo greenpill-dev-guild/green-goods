@@ -67,7 +67,7 @@ function defaultChainReader(chainId: number, signal?: AbortSignal): PublicGarden
   return createPublicClient({
     chain: getChain(chainId),
     transport: http(getRpcUrl(chainId), { fetchOptions: { signal } }),
-  }) as unknown as PublicGardenImpactChainReader;
+  });
 }
 
 function toDomain(value: unknown): PublicGardenImpactDomain | null {

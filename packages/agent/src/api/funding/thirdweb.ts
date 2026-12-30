@@ -14,6 +14,7 @@ import { loggers } from "../../services/logger";
 import { getFundingSourceRoute } from "./records";
 import type { FundingRouteContext } from "./routes";
 import { parseBaseUnitAmount } from "./validation";
+import { isRecord, stringValue } from "./values";
 
 export { normalizeThirdwebEvent } from "./thirdweb-events";
 
@@ -46,14 +47,6 @@ export interface ThirdwebCheckoutClientConfig {
   secretKey?: string;
   apiBaseUrl?: string;
   fetch?: typeof fetch;
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null;
-}
-
-function stringValue(value: unknown): string | undefined {
-  return typeof value === "string" && value.trim().length > 0 ? value : undefined;
 }
 
 function getNestedString(record: Record<string, unknown>, key: string): string | undefined {

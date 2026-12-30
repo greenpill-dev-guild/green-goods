@@ -23,6 +23,7 @@ import {
   tombstoneSavedOffer,
 } from "../services/db/saved-offers";
 import { initSchema } from "../services/db/schema";
+import { logger } from "../services/logger";
 
 const ORIGIN = "https://greengoods.app";
 const CHAIN_ID = 42161;
@@ -459,6 +460,22 @@ describe("saved offers public API", () => {
     );
     expect(neverExisted.status).toBe(404);
     expect((await neverExisted.json()).errorCode).toBe("not_found");
+  });
+
+  it("answers unavailable and records the error's name when the store fails", async () => {
+    const logged = vi.spyOn(logger, "error").mockImplementation(() => undefined);
+    const { app, store } = createApp();
+    const { token } = (await (await authenticate(app)).session.json()) as { token: string };
+    vi.spyOn(store, "list").mockRejectedValueOnce(new Error("disk full"));
+
+    const response = await app.request("/public/saved-offers", { headers: authHeaders(token) });
+
+    expect(response.status).toBe(503);
+    expect(logged).toHaveBeenCalledWith(
+      { operation: "record_list", errorName: "Error" },
+      "Saved Offers operation unavailable"
+    );
+    logged.mockRestore();
   });
 
   it("rejects noncanonical, conflicting, and oversized payloads", async () => {

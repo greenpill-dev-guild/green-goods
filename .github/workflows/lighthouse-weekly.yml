@@ -1,8 +1,8 @@
 name: Lighthouse Weekly
 
-# Once a week, Lighthouse audits the Client and Admin production builds from develop on two
-# profiles. Desktop keeps the configuration of the manual `lighthouse` operation in client.yml
-# and admin.yml. Mobile loads the Website, the signed-out App and the signed-out Hub cold on the
+# Once a week, Lighthouse audits the App and Hub production builds from develop on two
+# profiles. Desktop keeps the configuration of the manual `lighthouse` operation in app.yml
+# and hub.yml. Mobile loads the Website, the signed-out App and the signed-out Hub cold on the
 # pinned profile in scripts/data/lighthouse-mobile-profile.json, three runs per route.
 # scripts/quality/lighthouse-report.mjs writes every run with its commit, browser, CPU and network
 # settings to the job summary and the artifacts, with each route's median and range for LCP, total
@@ -38,17 +38,17 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - name: Client
-            app: client
+          - name: App
+            app: app
             profile: desktop
-          - name: Admin
-            app: admin
+          - name: Hub
+            app: hub
             profile: desktop
-          - name: Client mobile
-            app: client
+          - name: App mobile
+            app: app
             profile: mobile
-          - name: Admin mobile
-            app: admin
+          - name: Hub mobile
+            app: hub
             profile: mobile
     steps:
       - name: Checkout

@@ -14,16 +14,16 @@ prereqs: "The installed app, the account you used to record the work, and a conn
 next_steps: "/community/gardener-guide/track-status-and-attestations"
 persona_context: "Gardeners who recorded work with a weak or missing signal and need to get it to their steward."
 source_of_truth:
-  - packages/client/src/components/Features/Commitments/QueuedActRow.tsx
-  - packages/client/src/views/Home/Garden/Commitment/CommitmentTeam.tsx
-  - packages/client/src/views/Home/Garden/Commitment/CommitmentActionBar.tsx
-  - packages/client/src/views/Home/WorkDashboard/PendingTab.tsx
-  - packages/client/src/views/Home/WorkDashboard/buildPendingRows.ts
-  - packages/client/src/views/Home/WorkDashboard/uploadActions.tsx
-  - packages/client/src/components/Cards/Work/queuedWorkCopy.ts
-  - packages/client/src/components/Cards/Work/workUploadGroup.ts
-  - packages/client/src/views/Home/Garden/WorkStatusNotice.tsx
-  - packages/client/src/views/Home/Garden/WorkUploadFooter.tsx
+  - packages/app/src/components/Features/Commitments/QueuedActRow.tsx
+  - packages/app/src/views/Home/Garden/Commitment/CommitmentTeam.tsx
+  - packages/app/src/views/Home/Garden/Commitment/CommitmentActionBar.tsx
+  - packages/app/src/views/Home/WorkDashboard/PendingTab.tsx
+  - packages/app/src/views/Home/WorkDashboard/buildPendingRows.ts
+  - packages/app/src/views/Home/WorkDashboard/uploadActions.tsx
+  - packages/app/src/components/Cards/Work/queuedWorkCopy.ts
+  - packages/app/src/components/Cards/Work/workUploadGroup.ts
+  - packages/app/src/views/Home/Garden/WorkStatusNotice.tsx
+  - packages/app/src/views/Home/Garden/WorkUploadFooter.tsx
   - packages/shared/src/modules/work/upload-queued-work.ts
   - packages/shared/src/modules/work/upload-preparation.ts
   - packages/shared/src/modules/work/prepare-queued-work.ts
@@ -36,7 +36,7 @@ source_of_truth:
   - packages/shared/src/hooks/work/useQueuedWorkActions.ts
   - packages/shared/src/hooks/work/useUploadPolicy.ts
   - packages/shared/src/hooks/work/useWorkUploads.ts
-  - packages/shared/src/hooks/client-ui/work/useWorkDetailController.ts
+  - packages/shared/src/hooks/app-ui/work/useWorkDetailController.ts
   - packages/shared/src/providers/JobQueue.tsx
   - packages/shared/src/providers/Auth.tsx
   - packages/shared/src/i18n/en.json

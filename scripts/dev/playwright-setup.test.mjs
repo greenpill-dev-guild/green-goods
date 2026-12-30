@@ -156,7 +156,7 @@ test("timeout and retry budgets remain inside every caller's action deadline", (
   assert.ok(restoreBound > 0, "the cache restore needs a segment timeout");
   const worstCase = restoreBound + repairBound + 2 * (attempts * (seconds(install.env.ATTEMPT_TIMEOUT) + seconds(install.env.KILL_GRACE)) + (attempts - 1) * seconds(install.env.RETRY_BACKOFF));
   const callers = [];
-  for (const file of ["design.yml", "admin.yml", "client.yml", "webkit-nightly.yml"]) {
+  for (const file of ["design.yml", "hub.yml", "app.yml", "webkit-nightly.yml"]) {
     const workflow = load(readFileSync(join(root, ".github/workflows", file), "utf8"));
     for (const [name, job] of Object.entries(workflow.jobs)) {
       for (const step of job.steps ?? []) {
@@ -167,13 +167,13 @@ test("timeout and retry budgets remain inside every caller's action deadline", (
     }
   }
   // Every caller is named, so a new one shows up here; Design runs this test when design.yml,
-  // admin.yml or client.yml changes. The WebKit lane calls the action twice: global setup
+  // hub.yml or app.yml changes. The WebKit lane calls the action twice: global setup
   // launches Chromium before its WebKit project runs.
   assert.deepEqual(callers.sort(), [
-    "admin.yml:e2e",
-    "client.yml:browser-presets",
-    "client.yml:e2e",
+    "app.yml:browser-presets",
+    "app.yml:e2e",
     "design.yml:storybook",
+    "hub.yml:e2e",
     "webkit-nightly.yml:webkit",
     "webkit-nightly.yml:webkit",
   ]);
@@ -228,7 +228,7 @@ test("Storybook produces and retains its own PWA audit even when a check fails",
   const steps = workflow.jobs.storybook.steps;
   const generation = steps.findIndex(step => step.run === "node scripts/design/md-generate.mjs --check");
   const probe = steps.findIndex(step => step.id === "pwa_audit_file");
-  const upload = steps.findIndex(step => step.with?.name === "client-pwa-token-audit");
+  const upload = steps.findIndex(step => step.with?.name === "app-pwa-token-audit");
   const tokenCheck = steps.findIndex(step => step.run === "bun run check --only design-tokens");
   assert.ok(generation >= 0 && probe > generation && upload > probe && tokenCheck > upload);
   assert.match(steps[probe].if, /always\(\)/);
@@ -236,7 +236,7 @@ test("Storybook produces and retains its own PWA audit even when a check fails",
   assert.match(steps[upload].if, /always\(\)/);
   assert.match(steps[upload].if, /!cancelled\(\)/);
   assert.match(steps[upload].if, /steps\.pwa_audit_file\.outputs\.present == 'true'/);
-  assert.equal(steps[upload].with.path, "output/design/client-pwa-token-audit.md");
+  assert.equal(steps[upload].with.path, "output/design/app-pwa-token-audit.md");
   assert.equal(steps[upload].with["if-no-files-found"], "error");
   assert.equal(steps.find(step => step.with?.name === "storybook-static").with.path, "packages/shared/storybook-static");
   const fixture = mkdtempSync(join(tmpdir(), "pwa-audit-probe-"));
@@ -244,7 +244,7 @@ test("Storybook produces and retains its own PWA audit even when a check fails",
     for (const present of [false, true]) {
       if (present) {
         mkdirSync(join(fixture, "output/design"), { recursive: true });
-        writeFileSync(join(fixture, "output/design/client-pwa-token-audit.md"), "audit");
+        writeFileSync(join(fixture, "output/design/app-pwa-token-audit.md"), "audit");
       }
       const output = join(fixture, String(present));
       writeFileSync(output, "");

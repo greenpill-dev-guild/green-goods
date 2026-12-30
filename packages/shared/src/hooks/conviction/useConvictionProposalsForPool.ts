@@ -137,10 +137,6 @@ export function useConvictionProposalsForPool(
   };
 }
 
-// ----------------------------------------------------------------------------
-// Helpers
-// ----------------------------------------------------------------------------
-
 /**
  * Conservative defaults — produces sensible numbers in solo gardens but
  * inflates conviction percent in multi-member ones (denominator =
@@ -172,15 +168,15 @@ function shortHex(value: bigint): string {
 }
 
 /**
- * Approximate count of distinct supporters for a hypercert. Cleanup B2 tracked
- * this as deferred; investigation 2026-05-04 confirmed no source exists yet:
+ * Approximate count of distinct supporters for a hypercert. No source for the
+ * real count exists yet:
  * - HYPERCERT_SIGNAL_POOL_ABI's `getConvictionWeights()` returns the *aggregate*
  *   weight per hypercert (sum across all voters), not a per-voter breakdown.
  *   `getVoterAllocations(voter)` is per-voter but requires enumeration.
  * - Envio schema does not index VoterAllocation events.
  * Returns 1-or-0 until either a new contract view (e.g.,
- * `getHypercertSupporters(id)`) or an indexer entity (e.g., `Allocation`)
- * lands. See cleanup B2 in handoffs/claude-cleanup.md.
+ * a list of a hypercert's supporters) or an indexer entity for allocations
+ * lands.
  */
 function countSupporters(weight: bigint, _poolConfig: ConvictionPoolConfig): number {
   return weight > 0n ? 1 : 0;

@@ -30,7 +30,12 @@ export function operatorSnapshot(core: ReportingCore): OperatorSnapshot {
   return {
     controls,
     modelSpend: modelSpend(core),
-    inbox: countBy(core, "SELECT state AS key, count(*) AS n FROM inbox_events GROUP BY state"),
+    // Messages shed over a person's limits are parked as dead, but need no investigation.
+    inbox: countBy(
+      core,
+      `SELECT CASE WHEN state = 'dead' AND shed_reason IS NOT NULL THEN 'shed' ELSE state END AS key,
+              count(*) AS n FROM inbox_events GROUP BY 1`
+    ),
     jobs: countBy(
       core,
       "SELECT kind || ':' || state AS key, count(*) AS n FROM processing_jobs GROUP BY kind, state"

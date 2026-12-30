@@ -35,8 +35,8 @@ function recorder({ failure = -1, signalHost, signalAt = -1 } = {}) {
 
 test('all browser presets preserve project, environment, and startup selection', () => {
   const expected = {
-    all: { args: ['test', '--project=client-full', '--project=chromium', '--project=performance'], env: { PLAYWRIGHT_PWA_PREVIEW: 'false', SKIP_WEBSERVER: 'false', SKIP_HEALTH_CHECK: 'false', SKIP_INDEXER: 'true' } },
-    smoke: { args: ['test', 'tests/specs/client.smoke.spec.ts', 'tests/specs/admin.smoke.spec.ts', '--project=client-ci', '--project=admin-ci'], env: { PLAYWRIGHT_PWA_PREVIEW: 'false', SKIP_WEBSERVER: 'false', SKIP_HEALTH_CHECK: 'false', SKIP_INDEXER: 'true' } },
+    all: { args: ['test', '--project=app-full', '--project=chromium', '--project=performance'], env: { PLAYWRIGHT_PWA_PREVIEW: 'false', SKIP_WEBSERVER: 'false', SKIP_HEALTH_CHECK: 'false', SKIP_INDEXER: 'true' } },
+    smoke: { args: ['test', 'tests/specs/app.smoke.spec.ts', 'tests/specs/hub.smoke.spec.ts', '--project=app-ci', '--project=hub-ci'], env: { PLAYWRIGHT_PWA_PREVIEW: 'false', SKIP_WEBSERVER: 'false', SKIP_HEALTH_CHECK: 'false', SKIP_INDEXER: 'true' } },
     ui: { args: ['test', '--ui'], env: { SKIP_WEBSERVER: 'true', SKIP_HEALTH_CHECK: 'true' } },
     fork: { args: ['test', '--project=anvil-fork'], env: { RUN_FORK_TESTS: 'true', SKIP_WEBSERVER: 'true', SKIP_HEALTH_CHECK: 'true', SKIP_INDEXER: 'true' } },
   };
@@ -60,28 +60,28 @@ test('a failing first browser routes step prevents builds and browser proof', as
 test('browser routes build all original surfaces in order before proof', () => {
   assert.deepEqual(resolveBrowser(['routes']).map(({ args }) => args), [
     ['scripts/browser-evidence-label.mjs'],
-    ['run', '--cwd', 'packages/client', 'build'], ['run', '--cwd', 'packages/admin', 'build'], ['run', '--cwd', 'docs', 'build'],
+    ['run', '--cwd', 'packages/app', 'build'], ['run', '--cwd', 'packages/hub', 'build'], ['run', '--cwd', 'docs', 'build'],
     ['scripts/agentic-browser-proof.mjs'],
   ]);
 });
 
-test('Lighthouse runs client then admin, builds each, and keeps collection client-only', () => {
+test('Lighthouse runs app then hub, builds each, and keeps collection client-only', () => {
   const plan = resolveBrowser(['lighthouse']);
-  assert.deepEqual(plan.filter((entry) => entry.command === 'bun').map(({ args }) => args), [['run', '--cwd', 'packages/client', 'build'], ['run', '--cwd', 'packages/admin', 'build']]);
+  assert.deepEqual(plan.filter((entry) => entry.command === 'bun').map(({ args }) => args), [['run', '--cwd', 'packages/app', 'build'], ['run', '--cwd', 'packages/hub', 'build']]);
   assert.deepEqual(plan.filter((entry) => entry.command === 'node').map((entry) => entry.args.at(-1)), ['autorun', 'autorun']);
-  assert.ok(plan[1].cwd.endsWith('packages/client'));
-  assert.ok(plan[3].cwd.endsWith('packages/admin'));
-  const collect = resolveBrowser(['lighthouse', '--app', 'client', '--action', 'collect']);
+  assert.ok(plan[1].cwd.endsWith('packages/app'));
+  assert.ok(plan[3].cwd.endsWith('packages/hub'));
+  const collect = resolveBrowser(['lighthouse', '--app', 'app', '--action', 'collect']);
   assert.equal(collect[1].args.at(-1), 'collect');
-  for (const app of ['admin', 'all']) assert.throws(() => resolveBrowser(['lighthouse', '--app', app, '--action', 'collect']), /client only/);
+  for (const app of ['hub', 'all']) assert.throws(() => resolveBrowser(['lighthouse', '--app', app, '--action', 'collect']), /app only/);
 });
 
 test('Lighthouse mobile collects on the pinned profile, with a controlled slowdown only where asked', () => {
-  const mobile = resolveBrowser(['lighthouse', '--app', 'admin', '--profile', 'mobile']);
+  const mobile = resolveBrowser(['lighthouse', '--app', 'hub', '--profile', 'mobile']);
   assert.deepEqual(mobile.map(({ command }) => command), ['bun', 'node']);
   assert.deepEqual(mobile[1].args.slice(1), ['collect', '--config=.lighthouserc.mobile.json']);
-  assert.ok(mobile[1].cwd.endsWith('packages/admin'));
-  const slowed = resolveBrowser(['lighthouse', '--app', 'client', '--profile', 'mobile', '--cpu-slowdown', '8']);
+  assert.ok(mobile[1].cwd.endsWith('packages/hub'));
+  const slowed = resolveBrowser(['lighthouse', '--app', 'app', '--profile', 'mobile', '--cpu-slowdown', '8']);
   assert.deepEqual(slowed[1].args.slice(1), ['collect', '--config=.lighthouserc.mobile.json', '--settings.throttling.cpuSlowdownMultiplier=8']);
   // A leading zero would record "04", which reads as other settings than the profile's 4.
   assert.equal(resolveBrowser(['lighthouse', '--profile', 'mobile', '--cpu-slowdown', '04'])[3].args.at(-1), '--settings.throttling.cpuSlowdownMultiplier=4');
@@ -98,7 +98,7 @@ test('test runner preserves ordered stages and Turbo scope', () => {
     ['run', '--cwd', 'packages/contracts', 'test'],
     ['run', '--parallel', '--filter', '@green-goods/shared', '--filter', '@green-goods/docs', 'test'],
     ['run', '--cwd', 'packages/indexer', 'test'],
-    ['run', '--parallel', '--filter', '@green-goods/client', '--filter', '@green-goods/admin', '--filter', '@green-goods/agent', 'test'],
+    ['run', '--parallel', '--filter', '@green-goods/app', '--filter', '@green-goods/hub', '--filter', '@green-goods/agent', 'test'],
   ]);
   assert.deepEqual(resolveTests(['--cache'])[0].args, ['./node_modules/.bin/turbo', 'run', 'test', '--concurrency=2']);
   assert.deepEqual(resolveTests(['--cache', '--force'])[0].args, ['./node_modules/.bin/turbo', 'run', 'test', '--force', '--concurrency=2']);
@@ -115,7 +115,7 @@ test('QA commands retain handler selection and options without importing handler
 test('help and malformed arguments resolve before any executor is created', () => {
   for (const resolve of [resolveBrowser, resolveQa, resolveTests, resolveE2e]) assert.ok(resolve(['--help']).help);
   for (const command of ['workbook', 'pull', 'status', 'report']) assert.ok(resolveQa([command, '--help']).help);
-  for (const args of [['e2e', '--preset', 'unknown'], ['e2e', '--preset'], ['routes', '--surprise'], ['lighthouse', '--app', 'client', '--app', 'admin'], ['lighthouse', '--action', 'unknown']]) assert.throws(() => resolveBrowser(args));
+  for (const args of [['e2e', '--preset', 'unknown'], ['e2e', '--preset'], ['routes', '--surprise'], ['lighthouse', '--app', 'app', '--app', 'hub'], ['lighthouse', '--action', 'unknown']]) assert.throws(() => resolveBrowser(args));
   for (const args of [['status', '--stale-days', '0'], ['pull', '--run', 'all'], ['report'], ['pull', '--out'], ['workbook', '--unsafe']]) assert.throws(() => resolveQa(args));
   assert.throws(() => resolveTests(['unknown']));
 });
@@ -166,7 +166,7 @@ test('deterministic presets delegate startup and cleanup to Playwright without l
 });
 
 test('E2E rejects unknown flags and preset overrides before startup', () => {
-  for (const rest of [['--typo'], ['--project', 'admin-ci'], ['--config=other.ts'], ['--browser', 'webkit'], ['--ui'], ['--grep'], ['--grep', '['], ['--workers', '0'], ['--shard', '3/2'], ['--trace', 'everything']]) {
+  for (const rest of [['--typo'], ['--project', 'hub-ci'], ['--config=other.ts'], ['--browser', 'webkit'], ['--ui'], ['--grep'], ['--grep', '['], ['--workers', '0'], ['--shard', '3/2'], ['--trace', 'everything']]) {
     assert.throws(() => resolveE2e(['--preset', 'all', '--', ...rest]));
   }
   assert.equal(resolveE2e(['--', '--list']).stack, false);

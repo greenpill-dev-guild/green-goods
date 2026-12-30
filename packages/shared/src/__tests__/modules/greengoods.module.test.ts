@@ -26,7 +26,6 @@ const { mockQuery, mockResolveIPFSUrl, mockGetFileByHash } = vi.hoisted(() => ({
   })),
 }));
 
-// Mock config
 vi.mock("../../config/blockchain", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../../config/blockchain")>()),
   DEFAULT_CHAIN_ID: 11155111,
@@ -36,13 +35,11 @@ vi.mock("../../config/default-chain", () => ({
   DEFAULT_CHAIN_ID: 11155111,
 }));
 
-// Mock IPFS
 vi.mock("../../modules/data/ipfs", () => ({
   resolveIPFSUrl: mockResolveIPFSUrl,
   getFileByHash: mockGetFileByHash,
 }));
 
-// Mock graphql
 vi.mock("../../modules/data/graphql", () => ({
   greenGoodsGraphQL: vi.fn((query) => query),
 }));

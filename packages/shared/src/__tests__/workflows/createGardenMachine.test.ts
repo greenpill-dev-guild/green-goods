@@ -10,31 +10,7 @@ import { createActor, fromPromise } from "xstate";
 import { TransactionRevertedError, type TxResult } from "../../modules/transactions/types";
 
 import { type CreateGardenFormStatus, createGardenMachine } from "../../workflows/createGarden";
-
-// ============================================
-// Test Helpers
-// ============================================
-
-/** Custom waitFor without DOM dependency */
-async function waitFor(
-  callback: () => void | Promise<void>,
-  options: { timeout?: number } = {}
-): Promise<void> {
-  const { timeout = 5000 } = options;
-  const start = Date.now();
-
-  while (true) {
-    try {
-      await callback();
-      return;
-    } catch {
-      if (Date.now() - start >= timeout) {
-        throw new Error(`waitFor timed out after ${timeout}ms`);
-      }
-      await Promise.resolve();
-    }
-  }
-}
+import { waitFor } from "../test-utils/wait-for";
 
 function makeFormStatus(overrides: Partial<CreateGardenFormStatus> = {}): CreateGardenFormStatus {
   return {
@@ -63,15 +39,7 @@ function createRejectingActor(error: Error | string) {
   );
 }
 
-// ============================================
-// Tests
-// ============================================
-
 describe("workflows/createGardenMachine", () => {
-  // ------------------------------------------
-  // Initial state
-  // ------------------------------------------
-
   describe("initial state", () => {
     it("starts in idle state", () => {
       const actor = createActor(createGardenMachine);
@@ -86,9 +54,7 @@ describe("workflows/createGardenMachine", () => {
     });
   });
 
-  // ------------------------------------------
   // idle -> collecting
-  // ------------------------------------------
 
   describe("idle -> collecting", () => {
     it("transitions to collecting on OPEN", () => {
@@ -129,9 +95,7 @@ describe("workflows/createGardenMachine", () => {
     });
   });
 
-  // ------------------------------------------
   // collecting: navigation guards
-  // ------------------------------------------
 
   describe("collecting navigation", () => {
     it("allows NEXT when canProceed is true", () => {
@@ -280,10 +244,6 @@ describe("workflows/createGardenMachine", () => {
     });
   });
 
-  // ------------------------------------------
-  // review state
-  // ------------------------------------------
-
   describe("review state", () => {
     function goToReview() {
       const actor = createActor(createGardenMachine);
@@ -363,10 +323,6 @@ describe("workflows/createGardenMachine", () => {
       actor.stop();
     });
   });
-
-  // ------------------------------------------
-  // submitting state
-  // ------------------------------------------
 
   describe("submitting state", () => {
     function goToSubmitting(actorOverride?: ReturnType<typeof createResolvingActor>) {
@@ -485,10 +441,6 @@ describe("workflows/createGardenMachine", () => {
     });
   });
 
-  // ------------------------------------------
-  // success state
-  // ------------------------------------------
-
   describe("success state", () => {
     async function goToSuccess() {
       const machine = createGardenMachine.provide({
@@ -538,9 +490,7 @@ describe("workflows/createGardenMachine", () => {
     });
   });
 
-  // ------------------------------------------
   // error state & retry
-  // ------------------------------------------
 
   describe("error state", () => {
     async function goToError() {
@@ -677,10 +627,6 @@ describe("workflows/createGardenMachine", () => {
       actor.stop();
     });
   });
-
-  // ------------------------------------------
-  // Error message extraction
-  // ------------------------------------------
 
   describe("error message extraction", () => {
     it("extracts message from Error objects", async () => {

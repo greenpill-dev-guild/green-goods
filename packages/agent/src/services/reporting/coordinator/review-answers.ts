@@ -201,16 +201,16 @@ export function readReviewAnswer(text: string, asked: Asked): ReviewReading {
       read.push(part.span);
     });
   const reading: ReviewReading = {};
-  if (decisions.size === 1) reading.decision = [...decisions][0] as "approve" | "reject";
+  if (decisions.size === 1) reading.decision = [...decisions][0];
   // A level on its own ("High.") is a confidence when that was asked, or beside a decision.
   if (!takenBack && (asked === "confidence" || reading.decision))
     bareAt.forEach((level, index) => {
       if (level === undefined) return;
       levels.add(level);
-      read.push((parts[index] as Part).span);
+      read.push(parts[index].span);
     });
   // Two different levels settle neither.
-  if (levels.size === 1) reading.confidence = [...levels][0] as Confidence;
+  if (levels.size === 1) reading.confidence = [...levels][0];
   const feedback = without(text, read);
   // What is left is feedback when feedback was asked, or when it comes with a decision.
   if (feedback && (asked === "feedback" || reading.decision)) reading.feedback = feedback;

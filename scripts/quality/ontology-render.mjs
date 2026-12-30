@@ -32,6 +32,11 @@ export function escapeMdxProse(value) {
 
 const prose = escapeMdxProse;
 
+function ruleProof({ tested_by: tests, applies_to: appliesTo }) {
+  if (!tests) return "no test named yet";
+  return `tested by: ${tests.map(({ file, test }) => `\`${file}#${test}\``).join(", ")}; applies to: ${appliesTo.join(", ")}`;
+}
+
 function anchorList(anchors) {
   return anchors
     .map((a) => {
@@ -379,8 +384,8 @@ export function renderOntologyMdx(ontology, projections) {
   lines.push("");
   lines.push("## Entities");
   lines.push("");
-  lines.push("| Entity | Semantic status | Availability | Capability | Surfaces | Definition | Layers |");
-  lines.push("|---|---|---|---|---|---|---|");
+  lines.push("| Entity | Semantic status | Availability | Checked | Capability | Surfaces | Definition | Layers |");
+  lines.push("|---|---|---|---|---|---|---|---|");
   for (const entity of ontology.entities) {
     const capability = capabilityByRef.get(`entity:${entity.id}`);
     const layers = [];
@@ -390,7 +395,7 @@ export function renderOntologyMdx(ontology, projections) {
     if (entity.layers?.docs) layers.push("docs");
     if (entity.spec_source) layers.push("spec");
     lines.push(
-      `| <TermAnchor id="${entity.id}" />**${esc(entity.display)}** | ${esc(entity.semantic_status)} | ${esc(capability.availability)} | ${esc(`${capability.implementation} · ${capability.deployment} · ${capability.activation} · ${capability.integration}`)} | ${esc(entity.surfaces.join(" · "))} | ${esc(entity.definition)} | ${esc(layers.join(" · "))} |`
+      `| <TermAnchor id="${entity.id}" />**${esc(entity.display)}** | ${esc(entity.semantic_status)} | ${esc(capability.availability)} | ${esc(capability.verified_at)} | ${esc(`${capability.implementation} · ${capability.deployment} · ${capability.activation} · ${capability.integration}`)} | ${esc(entity.surfaces.join(" · "))} | ${esc(entity.definition)} | ${esc(layers.join(" · "))} |`
     );
   }
   lines.push("");
@@ -492,14 +497,14 @@ export function renderOntologyMdx(ontology, projections) {
   lines.push("## Constraints");
   lines.push("");
   lines.push(
-    "Cross-layer invariants and where they are enforced. This catalog is documentation-grade: the drift gate verifies the anchors exist, not the semantics — the contracts and their tests own the semantics."
+    "Cross-layer invariants and where they are enforced. This catalog is documentation-grade: the drift gate verifies that the anchors and the named tests exist, not the semantics — the contracts and their tests own the semantics. A rule with no test named yet has not been confirmed against the code."
   );
   lines.push("");
   for (const constraint of ontology.constraints) {
     const evidence =
       constraint.source_status === "specified" && constraint.planned_anchor
         ? `specified in \`${constraint.spec_source}\`; watches \`${constraint.planned_anchor.file}#${constraint.planned_anchor.symbol}\``
-        : `enforced at: ${anchorList(constraint.enforced_at)}`;
+        : `enforced at: ${anchorList(constraint.enforced_at)}; ${ruleProof(constraint)}`;
     lines.push(
       `- **\`${constraint.id}\`** · ${constraint.kind} · ${constraint.source_status} — ${prose(constraint.statement)} _(${evidence})_`
     );

@@ -7,7 +7,7 @@ import * as blockchain from "../services/blockchain";
 import * as db from "../services/db";
 import { classifyError } from "../services/errors";
 import { loggers } from "../services/logger";
-import type { CommandContent, HandlerResult, InboundMessage, User } from "../types";
+import type { CommandContent, HandlerResult, InboundMessage } from "../types";
 import { formatAddress } from "./utils";
 
 const log = loggers.handlers;
@@ -16,11 +16,7 @@ export interface JoinDeps {
   isValidAddress: (address: string) => boolean;
 }
 
-export async function handleJoin(
-  message: InboundMessage,
-  user: User,
-  deps: JoinDeps
-): Promise<HandlerResult> {
+export async function handleJoin(message: InboundMessage, deps: JoinDeps): Promise<HandlerResult> {
   const { platform, sender, content } = message;
   const { isValidAddress } = deps;
 

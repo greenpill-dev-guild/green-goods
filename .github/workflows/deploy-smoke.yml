@@ -3,7 +3,7 @@ name: Deploy Smoke
 # Every six hours, the read-only production checks from scripts/dev/smoke-prod.js
 # run against what is deployed: the agent's /health and its browser-origin
 # allowlist, the hosted indexer and its lag behind Arbitrum, the Arbitrum RPC
-# and contract bytecode, and that the Client, Admin and Docs sites respond.
+# and contract bytecode, and that the App, Hub and Docs sites respond.
 # Nothing here writes, signs or sends a transaction. A failure is a red run,
 # and GitHub's own notification is the alert.
 on:

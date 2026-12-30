@@ -31,6 +31,6 @@ export function useHypercertConviction(
 
   return {
     ...query,
-    weights: (query.data ?? []) as ConvictionWeight[],
+    weights: query.data ?? [],
   };
 }

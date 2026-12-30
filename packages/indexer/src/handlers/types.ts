@@ -1,6 +1,13 @@
 import type { Enum } from "envio";
 
 type Domain = Enum<"Domain">;
+export type HypercertStatus = Enum<"HypercertStatus">;
+
+/** The reads and writes a projection needs from one entity table. */
+export type EntityStore<T extends { readonly id: string }> = {
+  get(id: string): Promise<T | undefined>;
+  set(entity: T): void;
+};
 
 export type GardenDomainsEntity = {
   readonly id: string;

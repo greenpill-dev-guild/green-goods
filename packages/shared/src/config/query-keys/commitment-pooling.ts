@@ -238,32 +238,6 @@ export const commitmentPoolingKeys = {
     [...commitmentPoolingKeys.all(chainId), "series-list", stableFilters(filters)] as const,
   series: (chainId: number, seriesId: bigint | string | number) =>
     [...commitmentPoolingKeys.all(chainId), "series", String(seriesId)] as const,
-  need: (chainId: number, needUID: string) =>
-    [...commitmentPoolingKeys.all(chainId), "need", needUID.toLowerCase()] as const,
-  exchange: (
-    chainId: number,
-    poolId: bigint | string | number,
-    commitmentIdA: bigint | string | number,
-    commitmentIdB: bigint | string | number
-  ) =>
-    [
-      ...commitmentPoolingKeys.all(chainId),
-      "exchange",
-      String(poolId),
-      String(commitmentIdA),
-      String(commitmentIdB),
-    ] as const,
-  hypercertBundle: (chainId: number, hypercertId: bigint | string | number) =>
-    [...commitmentPoolingKeys.all(chainId), "hypercert-bundle", String(hypercertId)] as const,
-  funding: (chainId: number, commitmentId: bigint | string | number, funder?: Address | string) =>
-    [
-      ...commitmentPoolingKeys.all(chainId),
-      "funding",
-      String(commitmentId),
-      normalizeAddress(funder),
-    ] as const,
-  settlementConfiguration: (chainId: number) =>
-    [...commitmentPoolingKeys.all(chainId), "settlement-configuration"] as const,
   gardenerDelivery: (sourceChainId: number, destinationChainId: number) =>
     [...commitmentPoolingKeys.all(sourceChainId), "gardener-delivery", destinationChainId] as const,
   gardenerSettlementHistory: (chainId: number, account: Address | string) =>
@@ -280,15 +254,6 @@ export const commitmentPoolingKeys = {
     ] as const,
   poolFunding: (chainId: number, garden: Address | string) =>
     [...commitmentPoolingKeys.all(chainId), "pool-funding", normalizeAddress(garden)] as const,
-  settlementSubject: (chainId: number, isBatch: boolean, subjectId: bigint | string | number) =>
-    [
-      ...commitmentPoolingKeys.all(chainId),
-      "settlement-subject",
-      isBatch ? "batch" : "disbursement",
-      String(subjectId),
-    ] as const,
-  payoutPlan: (chainId: number, payoutPlanId: bigint | string | number) =>
-    [...commitmentPoolingKeys.all(chainId), "payout-plan", String(payoutPlanId)] as const,
   /**
    * The settlement module's own answer for one commitment: its plan, the
    * frozen rows, the queued children and the delivery gate, read from the
@@ -419,21 +384,6 @@ export const commitmentPoolingKeys = {
   /** Owner, pause flag and gardener-delivery gate of the settlement module. */
   settlementOperations: (chainId: number) =>
     [...commitmentPoolingKeys.all(chainId), "settlement-operations"] as const,
-  memberHistory: (
-    chainId: number,
-    poolId: bigint | string | number,
-    account: Address | string,
-    viewer?: Address | string
-  ) =>
-    [
-      ...commitmentPoolingKeys.all(chainId),
-      "member-history",
-      String(poolId),
-      normalizeAddress(account),
-      normalizeAddress(viewer),
-    ] as const,
-  participationSummary: (chainId: number, poolId: bigint | string | number) =>
-    [...commitmentPoolingKeys.all(chainId), "participation-summary", String(poolId)] as const,
   activity: (chainId: number, filters: CommitmentFilters = {}) =>
     [...commitmentPoolingKeys.all(chainId), "activity", stableFilters(filters)] as const,
 } as const;

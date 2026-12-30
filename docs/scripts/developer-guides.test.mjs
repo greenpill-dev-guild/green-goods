@@ -31,23 +31,23 @@ test("command admission rejects restored variants and permits documented excepti
 function fixture(t, markdown) {
   const root = mkdtempSync(path.join(tmpdir(), "gg-guide-"));
   t.after(() => rmSync(root, { recursive: true, force: true }));
-  mkdirSync(path.join(root, "packages/client"), { recursive: true });
+  mkdirSync(path.join(root, "packages/app"), { recursive: true });
   mkdirSync(path.join(root, "scripts/data"), { recursive: true });
   writeFileSync(path.join(root, "README.md"), markdown);
   writeFileSync(path.join(root, "package.json"), JSON.stringify({ scripts: { dev: "launcher", "dev:health": "health", check: "selector" } }));
-  writeFileSync(path.join(root, "packages/client/package.json"), JSON.stringify({ scripts: { test: "runner" } }));
+  writeFileSync(path.join(root, "packages/app/package.json"), JSON.stringify({ scripts: { test: "runner" } }));
   writeFileSync(path.join(root, "scripts/data/validation-policy.json"), JSON.stringify({ intentOrder: ["qa", "push"] }));
   return root;
 }
 
 test("accepts a concise guide and commands in explicit package cwd", async (t) => {
-  const root = fixture(t, '# Green Goods\n[Tests](packages/client/README.md#focused-tests)\n```bash\nbun run --cwd packages/client test src/a.test.ts\nbun run check --plan -- --intent qa\n```\n');
-  writeFileSync(path.join(root, "packages/client/README.md"), "# Client\n## Focused tests\n");
+  const root = fixture(t, '# Green Goods\n[Tests](packages/app/README.md#focused-tests)\n```bash\nbun run --cwd packages/app test src/a.test.ts\nbun run check --plan -- --intent qa\n```\n');
+  writeFileSync(path.join(root, "packages/app/README.md"), "# Client\n## Focused tests\n");
   assert.deepEqual(await auditDeveloperGuides(root), []);
 });
 
 test("rejects a removed alias and a command in the wrong working directory", async (t) => {
-  const root = fixture(t, '`bun run dev:fork`\n```bash\ncd packages/client\nbun run dev\n```\n');
+  const root = fixture(t, '`bun run dev:fork`\n```bash\ncd packages/app\nbun run dev\n```\n');
   const issues = await auditDeveloperGuides(root);
   assert.equal(issues.filter((issue) => /Unknown documented command/.test(issue.message)).length, 2);
 });
@@ -89,13 +89,13 @@ test("checks removed aliases selected through workflow matrix values", async (t)
       matrix:
         include:
           - script: test
-            package: client
+            package: app
           - script: test:retired
-            package: client
+            package: app
     steps:
       - run: bun run \${{ matrix.script }}
 `);
-  assert.deepEqual(await auditWorkflowCommands(root), [{ filePath: ".github/workflows/tests.yml", message: "Unknown workflow command test:retired in packages/client" }]);
+  assert.deepEqual(await auditWorkflowCommands(root), [{ filePath: ".github/workflows/tests.yml", message: "Unknown workflow command test:retired in packages/app" }]);
 });
 
 test("workflow commands honor explicit package cwd and distinguish shell arguments", async (t) => {
@@ -105,7 +105,7 @@ test("workflow commands honor explicit package cwd and distinguish shell argumen
   writeFileSync(path.join(root, ".github/workflows/tests.yml"), `jobs:
   tests:
     steps:
-      - run: bun run --cwd packages/client test src/a.test.ts
+      - run: bun run --cwd packages/app test src/a.test.ts
       - run: bun run test
 `);
   assert.deepEqual(await auditWorkflowCommands(root), [{ filePath: ".github/workflows/tests.yml", message: "Unknown workflow command test in root" }]);
@@ -133,7 +133,7 @@ test("retired caller audit catches source argv and aliases without matching file
     { scope: "contracts", name: "deploy" }, { scope: "root", name: "contracts:old" },
   ] }));
   writeFileSync(path.join(root, "caller.mjs"), "// bun deploy.ts core\n// bun run contracts:old\nconst args = ['run', '--cwd', 'packages/contracts', 'deploy'];\n");
-  writeFileSync(path.join(root, "policy.json"), JSON.stringify({ command: "bun run contracts:old", other: "bun run --cwd packages/client nonexistent" }));
+  writeFileSync(path.join(root, "policy.json"), JSON.stringify({ command: "bun run contracts:old", other: "bun run --cwd packages/app nonexistent" }));
   mkdirSync(path.join(root, "packages/contracts/config/releases"), { recursive: true });
   writeFileSync(path.join(root, "packages/contracts/config/releases/execution-2026-09-13.json"), JSON.stringify({ command: "bun run contracts:old" }));
   const issues = await auditRetiredCommandCallers(root, [
@@ -175,8 +175,8 @@ test("retired caller audit leaves a name another package still defines alone", a
   writeFileSync(path.join(root, "scripts/data/command-migration.json"), JSON.stringify({
     replacements: { "packages/shared/package.json": { lint: "bun run check --only lint" } },
   }));
-  // packages/client still defines lint, so a bare caller is not provably dead.
-  writeFileSync(path.join(root, "packages/client/package.json"), JSON.stringify({ scripts: { lint: "oxlint" } }));
+  // packages/app still defines lint, so a bare caller is not provably dead.
+  writeFileSync(path.join(root, "packages/app/package.json"), JSON.stringify({ scripts: { lint: "oxlint" } }));
   writeFileSync(path.join(root, "runner.mjs"), "spawnSync('bun', ['run', 'lint']);\n");
   assert.deepEqual(await auditRetiredCommandCallers(root, ["runner.mjs"]), []);
 });
@@ -194,9 +194,9 @@ test("retired caller audit includes the repository-wide replacement ledger", asy
 });
 
 test("audits the command inside a CopyCommand tag as if it were written in backticks", async (t) => {
-  const ok = fixture(t, '| Client | <CopyCommand command="bun run --cwd packages/client test" /> |\n');
+  const ok = fixture(t, '| Client | <CopyCommand command="bun run --cwd packages/app test" /> |\n');
   assert.deepEqual(await auditDeveloperGuides(ok, ["README.md"]), []);
-  const bad = fixture(t, '| Client | <CopyCommand command="bun run --cwd packages/client nope" /> |\n');
+  const bad = fixture(t, '| Client | <CopyCommand command="bun run --cwd packages/app nope" /> |\n');
   const issues = await auditDeveloperGuides(bad, ["README.md"]);
   assert.ok(issues.some((item) => item.message.includes("Unknown documented command nope")), JSON.stringify(issues));
 });

@@ -23,7 +23,7 @@ function withBuild(budget, assertions) {
     const err = [];
     const summary = join(root, "summary.md");
     const call = (...extra) =>
-      run(["--app", "client", "--dist", "dist", "--budget", "budget.json", ...extra], {
+      run(["--app", "app", "--dist", "dist", "--budget", "budget.json", ...extra], {
         root,
         env: { GITHUB_STEP_SUMMARY: summary },
         log: (line) => out.push(line),
@@ -50,15 +50,15 @@ test("totals count shipped JavaScript and CSS, never source maps or HTML", () =>
 
 test("growth inside the margin passes; growth past it fails and names the total", () => {
   const smaller = { ...exact, jsBytes: Math.ceil(exact.jsBytes / 1.04) };
-  withBuild({ margin: 0.05, apps: { client: smaller } }, ({ call, err, summary }) => {
+  withBuild({ margin: 0.05, apps: { app: smaller } }, ({ call, err, summary }) => {
     assert.equal(call(), 0, err.join("\n"));
     assert.match(readFileSync(summary, "utf8"), /\| jsBytes \| .* \| ok \|/);
   });
   const muchSmaller = { ...exact, cssGzipBytes: Math.floor(exact.cssGzipBytes / 1.2) };
-  withBuild({ margin: 0.05, apps: { client: muchSmaller } }, ({ call, err, out }) => {
+  withBuild({ margin: 0.05, apps: { app: muchSmaller } }, ({ call, err, out }) => {
     assert.equal(call(), 1);
     assert.match(out.join("\n"), /\| cssGzipBytes \| .* \| over \|/);
-    assert.match(err.join("\n"), /client bundle budget exceeded: cssGzipBytes/);
+    assert.match(err.join("\n"), /app bundle budget exceeded: cssGzipBytes/);
   });
 });
 
@@ -71,22 +71,22 @@ test("a missing budget fails, a roomy one asks to come down, and --write records
     ["cssBytes", false, false],
     ["cssGzipBytes", false, false],
   ]);
-  withBuild({ margin: 0.05, apps: { admin: { jsBytes: 1 } } }, ({ root, call }) => {
+  withBuild({ margin: 0.05, apps: { hub: { jsBytes: 1 } } }, ({ root, call }) => {
     assert.equal(call("--write"), 0);
     const saved = JSON.parse(readFileSync(join(root, "budget.json"), "utf8"));
-    assert.deepEqual(saved, { margin: 0.05, apps: { admin: { jsBytes: 1 }, client: exact } });
+    assert.deepEqual(saved, { margin: 0.05, apps: { hub: { jsBytes: 1 }, app: exact } });
   });
 });
 
 test("bad input stops before measuring", () => {
-  assert.throws(() => parseArgs([]), /--app must be one of client, admin/);
+  assert.throws(() => parseArgs([]), /--app must be one of app, hub/);
   assert.throws(() => parseArgs(["--app", "docs"]), /--app must be one of/);
-  assert.throws(() => parseArgs(["--app", "client", "--dist"]), /--dist needs a value/);
-  assert.throws(() => parseArgs(["--app", "client", "--fast"]), /Unknown argument: --fast/);
-  assert.equal(parseArgs(["--app", "admin"]).dist, "packages/admin/dist");
-  withBuild({ margin: 0.05, apps: { client: exact } }, ({ root, err }) => {
+  assert.throws(() => parseArgs(["--app", "app", "--dist"]), /--dist needs a value/);
+  assert.throws(() => parseArgs(["--app", "app", "--fast"]), /Unknown argument: --fast/);
+  assert.equal(parseArgs(["--app", "hub"]).dist, "packages/hub/dist");
+  withBuild({ margin: 0.05, apps: { app: exact } }, ({ root, err }) => {
     rmSync(join(root, "dist"), { recursive: true });
-    assert.equal(run(["--app", "client", "--dist", "dist", "--budget", "budget.json"], { root, env: {}, log: () => {}, error: (line) => err.push(line) }), 2);
+    assert.equal(run(["--app", "app", "--dist", "dist", "--budget", "budget.json"], { root, env: {}, log: () => {}, error: (line) => err.push(line) }), 2);
     assert.match(err.join("\n"), /No build output at/);
   });
 });

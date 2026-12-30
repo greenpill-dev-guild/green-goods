@@ -37,8 +37,8 @@ function packageScopedAliasPlugin(adminSrc: string, clientSrc: string): Plugin {
   };
 }
 
-const adminSrc = resolve(__dirname, "../admin/src");
-const clientSrc = resolve(__dirname, "../client/src");
+const adminSrc = resolve(__dirname, "../hub/src");
+const clientSrc = resolve(__dirname, "../app/src");
 const sharedSrc = resolve(__dirname, "src");
 const contractsDir = resolve(__dirname, "../contracts");
 const storybookTestPath = resolve(__dirname, "node_modules/storybook/dist/test/index.js");
@@ -46,7 +46,6 @@ const storybookBrowserOptimizerIncludes = [
   "@ethereum-attestation-service/eas-sdk",
   "@hookform/resolvers/zod",
   "@hypercerts-org/contracts",
-  "@hypercerts-org/marketplace-sdk",
   "@hypercerts-org/sdk",
   "@radix-ui/react-dialog",
   "@radix-ui/react-popover",
@@ -59,7 +58,6 @@ const storybookBrowserOptimizerIncludes = [
   "browser-image-compression",
   "clsx",
   "embla-carousel-react",
-  "ethers",
   "gql.tada",
   "graphql-request",
   "idb",
