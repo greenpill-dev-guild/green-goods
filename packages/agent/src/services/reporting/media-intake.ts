@@ -139,6 +139,27 @@ export function filesWaiting(core: ReportingCore, participantId: string): number
   return row.waiting;
 }
 
+/** A turn transfers these slots to media_assets when it consumes its inbox event. */
+export function inboxFilesWaiting(
+  core: ReportingCore,
+  participantId: string | null,
+  subjectId: string | null
+): number {
+  const row = core.db
+    .query(
+      `SELECT COALESCE(SUM(waiting_files), 0) AS waiting FROM inbox_events
+     WHERE waiting_files > 0 AND state IN ('pending','quarantined')
+       AND (expires_at IS NULL OR expires_at > $now)
+       AND (channel_subject_id = $subject OR channel_subject_id IN (
+         SELECT channel_subject_id FROM channel_bindings WHERE participant_id = $participant
+           AND status IN ('provisional','active','suspended')))`
+    )
+    .get({ participant: participantId, subject: subjectId, now: core.clock.now() }) as {
+    waiting: number;
+  };
+  return row.waiting;
+}
+
 export function recordMediaIntake(
   core: ReportingCore,
   input: {

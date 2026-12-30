@@ -1,5 +1,5 @@
 import type { Address } from "@green-goods/shared/types/domain";
-import { filesWaiting } from "./media-intake";
+import { filesWaiting, inboxFilesWaiting } from "./media-intake";
 import { MAX_FILES_WAITING, overStoredBytes, storedBytes } from "./media/quota";
 import type { ReportingCore } from "./runtime";
 
@@ -153,6 +153,15 @@ export function subjectChannel(core: ReportingCore, subjectId: string): string |
   return row?.provider_realm.split(":")[0] ?? null;
 }
 
+/** Pairing and recovery check the same limits before changing either identity. */
+export function canCombineMedia(core: ReportingCore, incoming: string, owner: string): boolean {
+  const waiting = (id: string) => filesWaiting(core, id) + inboxFilesWaiting(core, id, null);
+  return (
+    !overStoredBytes(core, owner, storedBytes(core, incoming)) &&
+    waiting(incoming) + waiting(owner) <= MAX_FILES_WAITING
+  );
+}
+
 /**
  * After wallet proof and same-chat pairing, attach a new channel to the wallet's existing person.
  * Only a provisional person with this one channel and no signing history can be consolidated.
@@ -220,12 +229,7 @@ export function attachProvisionalChannel(
     WHERE p.participant_id = $provisional AND c.participant_id = $canonical AND p.lifecycle = 'open' AND c.lifecycle = 'open'`)
     .get({ provisional: participantId, canonical: canonicalParticipantId });
   if (collision) return false;
-  if (overStoredBytes(core, canonicalParticipantId, storedBytes(core, participantId))) return false;
-  if (
-    filesWaiting(core, participantId) + filesWaiting(core, canonicalParticipantId) >
-    MAX_FILES_WAITING
-  )
-    return false;
+  if (!canCombineMedia(core, participantId, canonicalParticipantId)) return false;
   const params = {
     provisional: participantId,
     canonical: canonicalParticipantId,

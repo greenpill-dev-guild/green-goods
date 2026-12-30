@@ -201,4 +201,14 @@ export const REPORTING_MIGRATIONS: readonly ReportingMigration[] = [
     columns: [{ table: "participants", column: "locale_chosen_at", definition: "INTEGER" }],
     statements: [],
   },
+  {
+    version: 13,
+    name: "pending media reservations",
+    columns: [
+      { table: "inbox_events", column: "waiting_files", definition: "INTEGER NOT NULL DEFAULT 0" },
+    ],
+    statements: [
+      "CREATE INDEX IF NOT EXISTS inbox_waiting_files ON inbox_events(channel_subject_id, state) WHERE waiting_files > 0",
+    ],
+  },
 ];

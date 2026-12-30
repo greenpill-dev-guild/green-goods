@@ -328,10 +328,16 @@ describe("limits per person", () => {
 
   it("counts the queue at arrival even when it drains before the next turn", async () => {
     await plantingDraft();
-    const allowed = names("in-flight", MAX_FILES_WAITING);
+    const allowed = names("in-flight", MAX_FILES_WAITING - 1);
     const fetch = vi.mocked(FixtureMediaFetcher.prototype.fetch);
     const original = fetch.getMockImplementation()!;
     fetch.mockImplementationOnce(async function (this: FixtureMediaFetcher, ...args) {
+      harness.mediaFiles.set("last-slot", await shadedPhoto(18));
+      await harness.post(
+        harness.message(ADA, {
+          media: [{ providerMediaId: "last-slot", declaredMime: "image/jpeg" }],
+        })
+      );
       await harness.post(
         harness.message(ADA, {
           media: [{ providerMediaId: "late", declaredMime: "image/jpeg" }],
@@ -340,7 +346,7 @@ describe("limits per person", () => {
       return original.apply(this, args);
     });
     await sendPhotos(allowed);
-    expect(fetched).toEqual(allowed);
+    expect(fetched).toEqual([...allowed, "last-slot"]);
     expect(assets().at(-1)).toEqual({ state: "unsupported", stored: 0 });
     expect(notices()).toBe(1);
   });

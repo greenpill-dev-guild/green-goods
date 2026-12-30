@@ -178,6 +178,6 @@ export function handleReportMessage(
     return;
   }
   finish(writer, draft, work, external, ctx.draft ? "message" : "story", {
-    ask: queued === 0,
+    ask: plan.media.length === 0 || (queued === 0 && ctx.prompt?.kind !== "voice_consent"),
   });
 }

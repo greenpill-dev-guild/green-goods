@@ -4,7 +4,7 @@ import { readControl } from "./controls";
 import { isPauseControl } from "./coordinator/commands";
 import { inTransaction } from "./database";
 import { findChannelSubject, resolveChannelSubject, resolveConversation } from "./identity-store";
-import { filesWaiting } from "./media-intake";
+import { filesWaiting, inboxFilesWaiting } from "./media-intake";
 import { MAX_FILES_WAITING } from "./media/quota";
 import { bindingForSubject } from "./participants";
 import type { ReportingCore } from "./runtime";
@@ -56,6 +56,7 @@ export function acceptInboundEvent(
     let state: InboxEventRow["state"] = "pending";
     let expiresAt: number | null = null;
     let stored = event;
+    let waitingFiles = 0;
 
     if (event.kind === "message") {
       const provisionalExpiry = now + core.settings.preConsentRetentionMs;
@@ -73,12 +74,15 @@ export function acceptInboundEvent(
       ).id;
       if (event.media?.length) {
         const binding = bindingForSubject(core, subjectId);
-        const waiting = binding ? filesWaiting(core, binding.participantId) : 0;
+        const waiting =
+          (binding ? filesWaiting(core, binding.participantId) : 0) +
+          inboxFilesWaiting(core, binding?.participantId ?? null, subjectId);
+        waitingFiles = Math.min(event.media.length, Math.max(0, MAX_FILES_WAITING - waiting));
         stored = {
           ...event,
           media: event.media.map((file, index) => ({
             ...file,
-            waitingLimitReached: waiting + index >= MAX_FILES_WAITING,
+            waitingLimitReached: index >= waitingFiles,
           })),
         };
       }
@@ -92,10 +96,10 @@ export function acceptInboundEvent(
       .query(
         `INSERT INTO inbox_events
            (id, provider_realm, event_id, kind, arrival_seq, conversation_id, channel_subject_id,
-            payload_ciphertext, state, received_at, expires_at)
+            payload_ciphertext, state, received_at, expires_at, waiting_files)
          VALUES ($id, $realm, $event, $kind,
            (SELECT COALESCE(MAX(arrival_seq), 0) + 1 FROM inbox_events),
-           $conversation, $subject, $payload, $state, $now, $expires)`
+           $conversation, $subject, $payload, $state, $now, $expires, $waitingFiles)`
       )
       .run({
         id,
@@ -105,6 +109,7 @@ export function acceptInboundEvent(
         conversation: conversationId,
         subject: subjectId,
         payload: core.keyring.seal(JSON.stringify(stored), payloadContext(id)),
+        waitingFiles,
         state,
         now,
         expires: expiresAt,
