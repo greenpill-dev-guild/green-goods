@@ -753,6 +753,7 @@ export function reexecUnderCompatibleNodeIfNeeded({
   scriptPath,
   sentinel,
   cwd,
+  configRoot = cwd,
   isSupported = isSupportedSystemNode,
   spawn = spawnSync,
   exit = (code) => process.exit(code),
@@ -768,7 +769,7 @@ export function reexecUnderCompatibleNodeIfNeeded({
   const compatibleNode = findCompatibleNode({
     isSupported,
     candidates,
-    cwd,
+    cwd: configRoot,
     probe,
     exists,
     onProbeFailure,
@@ -776,7 +777,7 @@ export function reexecUnderCompatibleNodeIfNeeded({
   if (!compatibleNode) return false;
   const result = spawn(compatibleNode, [scriptPath, ...process.argv.slice(2)], {
     cwd,
-    env: reexecEnvironment(compatibleNode, cwd, sentinel, extraEnv),
+    env: reexecEnvironment(compatibleNode, configRoot, sentinel, extraEnv),
     stdio: "inherit",
   });
   if (result.error) return false;
@@ -795,13 +796,20 @@ export function reexecUnderCompatibleNodeIfNeeded({
  *   - sentinel:  env-var name to set on re-exec (e.g. "GREEN_GOODS_E2E_NODE_REEXEC")
  *   - cwd:       working directory for the spawned child (usually the project root)
  */
-export function reexecUnderSystemNodeIfNeeded({ scriptPath, sentinel, cwd, onProbeFailure, extraEnv }) {
+export function reexecUnderSystemNodeIfNeeded({
+  scriptPath,
+  sentinel,
+  cwd,
+  configRoot = cwd,
+  onProbeFailure,
+  extraEnv,
+}) {
   if (!process.versions.bun || process.env[sentinel] === "1") return;
-  const systemNode = findSystemNode({ cwd, onProbeFailure });
+  const systemNode = findSystemNode({ cwd: configRoot, onProbeFailure });
   if (!systemNode) return;
   const result = spawnSync(systemNode, [scriptPath, ...process.argv.slice(2)], {
     cwd,
-    env: reexecEnvironment(systemNode, cwd, sentinel, extraEnv),
+    env: reexecEnvironment(systemNode, configRoot, sentinel, extraEnv),
     stdio: "inherit",
   });
   if (result.error) return;

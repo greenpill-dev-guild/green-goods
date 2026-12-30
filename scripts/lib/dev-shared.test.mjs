@@ -886,3 +886,69 @@ test("pinned Bun reading, inspection, assertion, and toolchain PATH preserve .mi
     "/mise/installs/node/22.23.4/bin",
   ]);
 });
+
+test("reexecUnderCompatibleNodeIfNeeded reads .mise.toml from configRoot while preserving caller cwd", (t) => {
+  const root = mkdtempSync(path.join(tmpdir(), "reexec-config-root-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const repoRoot = path.join(root, "repo");
+  const packageCwd = path.join(repoRoot, "packages/contracts");
+  const externalCwd = path.join(root, "outside");
+  const miseData = path.join(root, "mise");
+  const pinnedNode = path.join(miseData, "installs/node/22.23.4/bin/node");
+  const pinnedBun = path.join(miseData, "installs/bun/1.4.4/bin/bun");
+  const pinnedForge = path.join(miseData, "installs/foundry/1.7.1/forge");
+  const shimNode = path.join(miseData, "shims/node");
+  for (const directory of [packageCwd, externalCwd]) {
+    mkdirSync(directory, { recursive: true });
+  }
+  for (const executable of [pinnedNode, pinnedBun, pinnedForge, shimNode]) {
+    mkdirSync(path.dirname(executable), { recursive: true });
+    writeFileSync(executable, "#!/bin/sh\necho 22.23.4\n");
+    chmodSync(executable, 0o755);
+  }
+  writeFileSync(
+    path.join(repoRoot, ".mise.toml"),
+    '[tools]\nnode = "22.23.4"\nbun = "1.4.4"\nfoundry = "1.7.1"\n',
+  );
+
+  const originalMiseData = process.env.MISE_DATA_DIR;
+  process.env.MISE_DATA_DIR = miseData;
+  try {
+    for (const callerCwd of [packageCwd, externalCwd]) {
+      const probed = [];
+      let child;
+      let exitCode;
+      const reexecuted = reexecUnderCompatibleNodeIfNeeded({
+        scriptPath: path.join(repoRoot, "scripts/dev/node-cli.js"),
+        sentinel: "GREEN_GOODS_TEST_CONFIG_ROOT_REEXEC",
+        cwd: callerCwd,
+        configRoot: repoRoot,
+        isSupported: (version) => version === "fixture-pinned-22",
+        probe(candidate) {
+          probed.push(candidate);
+          return candidate === pinnedNode ? "fixture-pinned-22" : "24.20.0";
+        },
+        spawn(command, args, options) {
+          child = { command, args, options };
+          return { status: 0 };
+        },
+        exit(code) {
+          exitCode = code;
+        },
+      });
+      assert.equal(reexecuted, true, callerCwd);
+      assert.deepEqual(probed, [pinnedNode], callerCwd);
+      assert.equal(child.command, pinnedNode, callerCwd);
+      assert.equal(child.options.cwd, callerCwd, callerCwd);
+      assert.deepEqual(child.options.env.PATH.split(path.delimiter).slice(0, 3), [
+        path.dirname(pinnedBun),
+        path.dirname(pinnedForge),
+        path.dirname(pinnedNode),
+      ], callerCwd);
+      assert.equal(exitCode, 0, callerCwd);
+    }
+  } finally {
+    if (originalMiseData === undefined) delete process.env.MISE_DATA_DIR;
+    else process.env.MISE_DATA_DIR = originalMiseData;
+  }
+});
