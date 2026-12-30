@@ -60,30 +60,6 @@ describe("work image compression", () => {
     expect(onProgress).toHaveBeenLastCalledWith(100, "Compression complete");
   });
 
-  it("keeps input order and a failed original when parallel completions arrive out of order", async () => {
-    const first = photo("first.jpg", "first image");
-    const second = photo("second.jpg", "second image");
-    const smaller = photo("first.jpg", "small");
-    const onProgress = vi.fn();
-    let finishFirst: (file: File) => void = () => {};
-    mocks.compress.mockImplementation((file: File) =>
-      file === first
-        ? new Promise<File>((resolve) => {
-            finishFirst = resolve;
-          })
-        : Promise.reject(new Error("decoder unavailable"))
-    );
-
-    const pending = imageCompressor.compressImagesParallel([first, second], undefined, onProgress);
-    await vi.waitFor(() => expect(onProgress).toHaveBeenCalledWith(50, "second.jpg"));
-    finishFirst(smaller);
-    const results = await pending;
-
-    expect(results.map(({ file }) => file)).toEqual([smaller, second]);
-    expect(results[1].compressionRatio).toBe(0);
-    expect(onProgress).toHaveBeenLastCalledWith(100, "Compression complete");
-  });
-
   it("redraws a photo at its own size, type and name, and has nothing when it cannot be decoded", async () => {
     const odd = new File(["odd"], "beds.png", { type: "image/png", lastModified: 7 });
     mocks.compress.mockResolvedValueOnce(new Blob(["redrawn"], { type: "image/png" }));

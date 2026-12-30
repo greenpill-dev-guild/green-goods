@@ -12,11 +12,12 @@
 
 import type { TypedDocumentNode } from "@graphql-typed-document-node/core";
 import type { RequestDocument } from "graphql-request";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { logger } from "../../../modules/app/logger";
 import type { GraphQLReader } from "../../../modules/data/graphql-client";
 
 import { getGardenHypercerts } from "../../../modules/data/hypercerts-fetch";
+import { getHypercertMetadataFromIpfs } from "../../../modules/data/hypercerts-metadata";
 
 describe("getGardenHypercerts query contract (PRD-559 regression)", () => {
   const queryMock = vi.fn();
@@ -96,5 +97,40 @@ describe("getGardenHypercerts read failures", () => {
     ).resolves.toEqual([]);
 
     logged.mockRestore();
+  });
+});
+
+describe("getHypercertMetadataFromIpfs", () => {
+  const CID = "bafybeigdyrzt5sfp7udm7hu76uh7y26nf3efuylqabf3oclgtqy55fbzdi";
+  const certificate = {
+    name: "Document title",
+    description: "Document description",
+    image: "https://example.com/certificate.png",
+    hypercert: { work_scope: { value: ["Agroforestry", "Waste"] } },
+  };
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("reads the title, description, picture and work scope a certificate's document states", async () => {
+    const fetchDocument = vi.fn(async (_url: string) => Response.json(certificate));
+    vi.stubGlobal("fetch", fetchDocument);
+
+    await expect(getHypercertMetadataFromIpfs(`ipfs://${CID}`)).resolves.toEqual({
+      title: "Document title",
+      description: "Document description",
+      imageUri: "https://example.com/certificate.png",
+      workScopes: ["Agroforestry", "Waste"],
+    });
+    expect(fetchDocument.mock.calls[0]?.[0]).toMatch(new RegExp(`^https://.+/ipfs/${CID}$`));
+  });
+
+  it("takes nothing from a gateway's error answer, even one that carries a document", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => Response.json(certificate, { status: 504 }))
+    );
+    await expect(getHypercertMetadataFromIpfs(`ipfs://${CID}`)).resolves.toEqual({});
   });
 });

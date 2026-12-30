@@ -79,7 +79,7 @@ echo ""
 echo "== Port Assignments =="
 
 extract_stack_port() {
-  # Values are arrays (client: [3001], indexer: [3006, 3007, 3008]); the
+  # Values are arrays (app: [3001], indexer: [3006, 3007, 3008]); the
   # canonical port for cross-checks is the first element.
   local app="$1"
   awk -v app="$app" '
@@ -144,18 +144,18 @@ else
   drift "portsByApp declaration not found in scripts/dev/stack.js — the stack renamed its port map; update extract_stack_port in check-drift.sh"
 fi
 
-for app in client admin docs storybook agent indexer; do
+for app in app hub docs storybook agent indexer; do
   check_required_port "$app"
 done
 
 # Cross-check package-local launchers match scripts/dev/stack.js.
-CLIENT_VITE_PORT=$(grep -o 'port: [0-9]*' packages/client/vite.config.ts 2>/dev/null | grep -o '[0-9]*' || echo "")
-ADMIN_VITE_PORT=$(grep -o 'port: [0-9]*' packages/admin/vite.config.ts 2>/dev/null | grep -o '[0-9]*' || echo "")
+CLIENT_VITE_PORT=$(grep -o 'port: [0-9]*' packages/app/vite.config.ts 2>/dev/null | grep -o '[0-9]*' || echo "")
+ADMIN_VITE_PORT=$(grep -o 'port: [0-9]*' packages/hub/vite.config.ts 2>/dev/null | grep -o '[0-9]*' || echo "")
 DOCS_PACKAGE_PORT=$(extract_check_port docs/package.json docs)
 STORYBOOK_PACKAGE_PORT=$(extract_check_port packages/shared/package.json storybook)
 
-check_port_match "client" "$(extract_stack_port client)" "$CLIENT_VITE_PORT" "packages/client/vite.config.ts"
-check_port_match "admin" "$(extract_stack_port admin)" "$ADMIN_VITE_PORT" "packages/admin/vite.config.ts"
+check_port_match "app" "$(extract_stack_port app)" "$CLIENT_VITE_PORT" "packages/app/vite.config.ts"
+check_port_match "hub" "$(extract_stack_port hub)" "$ADMIN_VITE_PORT" "packages/hub/vite.config.ts"
 check_port_match "docs" "$(extract_stack_port docs)" "$DOCS_PACKAGE_PORT" "docs/package.json"
 check_port_match "storybook" "$(extract_stack_port storybook)" "$STORYBOOK_PACKAGE_PORT" "packages/shared/package.json"
 

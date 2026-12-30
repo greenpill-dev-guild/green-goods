@@ -5,10 +5,6 @@ import { cn } from "../../utils/styles/cn";
 import { GardenBannerFallback } from "../Display/GardenBannerFallback";
 import { ImageWithFallback } from "../Display/ImageWithFallback";
 
-// ----------------------------------------------------------------------------
-// Types
-// ----------------------------------------------------------------------------
-
 /** A garden the chip names. With `bannerImage`, its avatar is the garden's banner (DL-124). */
 export interface GardenChipGarden {
   id: string;
@@ -34,10 +30,6 @@ export interface GardenChipProps {
   /** The label while no garden is chosen; the Hub's "Select Garden" when left out. */
   emptyLabel?: string;
 }
-
-// ----------------------------------------------------------------------------
-// GardenChip
-// ----------------------------------------------------------------------------
 
 // The Hub's menu arrives with the chip's first press. The installed app opens its own
 // switcher (`onOpen`) and never asks for it, so the popover and its positioning stay out of the

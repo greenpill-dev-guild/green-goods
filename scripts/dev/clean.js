@@ -118,7 +118,7 @@ function cleanupTargets() {
     ".parcel-cache",
     ".turbo",
     ".tunnel-url",
-    ".tunnel-url-admin",
+    ".tunnel-url-hub",
     "coverage",
     "debug-storybook.log",
     "dist",

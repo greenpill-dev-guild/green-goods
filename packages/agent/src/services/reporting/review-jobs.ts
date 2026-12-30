@@ -145,7 +145,7 @@ export async function openReview(deps: ReviewJobDeps, job: ClaimedJob): Promise<
       chainId: garden.chainId,
       work,
     });
-    nextReviewStep(out, review, account.address);
+    nextReviewStep(out, review);
   });
   return done;
 }
@@ -304,7 +304,12 @@ export function reopenReview(
   const review = loadReview(core, reviewId);
   if (!review) return;
   const account = activeAccount(core, review.participantId, core.settings.chainId);
-  const out = writerFor(core, review.participantId, review.conversationId, prefix);
+  const out = participantWriter(core, {
+    participantId: review.participantId,
+    conversationId: review.conversationId,
+    dedupePrefix: prefix,
+    requireActive: true,
+  });
   const { review: refreshed } = commitReview(
     core,
     review,
@@ -313,5 +318,5 @@ export function reopenReview(
   );
   if (!out || !account) return;
   out.say(reason);
-  askReviewConfirmation(out, refreshed, account.address);
+  askReviewConfirmation(out, refreshed);
 }

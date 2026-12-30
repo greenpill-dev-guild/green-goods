@@ -15,10 +15,6 @@ import { getPrimaryAddress } from "../../../hooks/auth/usePrimaryAddress";
 const SMART_ACCOUNT = "0xSmartAccount1234567890123456789012345678" as `0x${string}`;
 const WALLET_ADDRESS = "0xWalletAddress1234567890123456789012345678" as `0x${string}`;
 
-// ============================================
-// getPrimaryAddress (pure function)
-// ============================================
-
 describe("getPrimaryAddress", () => {
   describe("passkey mode", () => {
     it("returns smartAccountAddress when in passkey mode", () => {

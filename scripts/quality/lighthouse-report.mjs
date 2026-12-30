@@ -6,7 +6,7 @@
 // shift beside the measured baseline. A median past its warning line, or a run with no LCP
 // sample, prints a GitHub warning; the exit code stays 0, because the lane is advisory.
 //
-//   node scripts/quality/lighthouse-report.mjs --app client --profile mobile [--summary <file>]
+//   node scripts/quality/lighthouse-report.mjs --app app --profile mobile [--summary <file>]
 //   node scripts/quality/lighthouse-report.mjs baseline <cold-runs.json>... [--out <file>]
 //
 // `baseline` turns the run records of repeated measurements into the baseline and its warning
@@ -35,11 +35,11 @@ const CATEGORIES = ["performance", "accessibility", "best-practices", "seo"];
 const SETTINGS = ["formFactor", "throttlingMethod", "cpuSlowdownMultiplier", "rttMs", "throughputKbps"];
 
 const LABELS = {
-  "client /": "Website",
-  "client /?presentation=website": "Website",
-  "client /login": "Legacy login link",
-  "client /home/login?presentation=pwa": "App, signed out",
-  "admin /": "Hub, signed out",
+  "app /": "Website",
+  "app /?presentation=website": "Website",
+  "app /login": "Legacy login link",
+  "app /home/login?presentation=pwa": "App, signed out",
+  "hub /": "Hub, signed out",
 };
 
 const routeOf = (url) => {
@@ -300,7 +300,7 @@ export function main(argv = process.argv.slice(2), { log = console.log } = {}) {
     return 0;
   }
   const options = parseArgs(argv);
-  if (!["client", "admin"].includes(options.app)) throw new Error("--app must be client or admin");
+  if (!["app", "hub"].includes(options.app)) throw new Error("--app must be app or hub");
   if (!["desktop", "mobile"].includes(options.profile)) throw new Error("--profile must be desktop or mobile");
   if (options.files.length) throw new Error(`Unexpected argument: ${options.files[0]}`);
   const dir = resolve(options.dir ?? join(ROOT, `packages/${options.app}/.lighthouseci`));
@@ -309,7 +309,7 @@ export function main(argv = process.argv.slice(2), { log = console.log } = {}) {
   const baselinePath = baselineFile && join(ROOT, baselineFile);
   const baseline = baselinePath && existsSync(baselinePath) ? JSON.parse(readFileSync(baselinePath, "utf8")) : null;
   const comparison = compareRuns(runs, baseline, { app: options.app });
-  const title = `Lighthouse ${options.app === "client" ? "Client" : "Admin"}, ${options.profile}`;
+  const title = `Lighthouse ${options.app === "app" ? "App" : "Hub"}, ${options.profile}`;
   const markdown = renderMarkdown({ title, profile: options.profile, runs, baseline, comparison });
   if (runs.length) writeFileSync(join(dir, "cold-runs.json"), `${JSON.stringify({ app: options.app, profile: options.profile, runs }, null, 2)}\n`);
   if (options.summary) appendFileSync(options.summary, markdown);

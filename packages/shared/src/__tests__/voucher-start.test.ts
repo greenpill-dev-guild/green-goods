@@ -2,7 +2,6 @@ import { describe, expect, it, vi } from "vitest";
 import { createServiceRehearsalSnapshot } from "../modules/commitment-pooling/demo/demo-service-access-fixtures";
 import { serviceLiveCall } from "../modules/commitment-pooling/service-access-live-commands";
 import type { ServiceLiveRoute } from "../modules/commitment-pooling/service-access-live-config";
-import type { ServiceAccessKey } from "../modules/commitment-pooling/service-access-types";
 import {
   runVoucherStart,
   selectVoucherStart,
@@ -12,13 +11,8 @@ import {
   voucherStartFallbackDue,
 } from "../modules/commitment-pooling/voucher-start";
 import type { ContractCall, TxResult } from "../modules/transactions/types";
+import { key } from "./test-utils/service-access-key";
 
-const key: ServiceAccessKey = {
-  sourceChainId: 42161,
-  coreModule: "0x0000000000000000000000000000000000000100",
-  commitmentId: 1024n,
-  buyer: "0x0000000000000000000000000000000000000200",
-};
 const STEWARD = "0x0000000000000000000000000000000000000777";
 const route = {
   sourceChainId: 42161,

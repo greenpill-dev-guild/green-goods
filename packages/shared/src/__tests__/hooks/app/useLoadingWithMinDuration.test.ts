@@ -149,14 +149,12 @@ describe("hooks/app/useLoadingWithMinDuration", () => {
     it("resets all timer state", () => {
       const { result } = renderHook(() => useLoadingWithMinDuration(true, false, { maxMs: 1000 }));
 
-      // Trigger timeout
       act(() => {
         vi.advanceTimersByTime(1000);
       });
 
       expect(result.current.timedOut).toBe(true);
 
-      // Reset
       act(() => {
         result.current.reset();
       });

@@ -1,3 +1,4 @@
+import type { Address } from "../../types/domain";
 import { readWorkVisibility } from "../work/work-visibility";
 import { getEASConfig } from "../../config/blockchain";
 import type { PublicGardenImpactSource } from "../../public-contracts/garden-impact";
@@ -102,7 +103,7 @@ async function readAttestations(input: {
   );
 }
 
-function addressFilter(address: string): { in: string[] } {
+function addressFilter(address: Address): { in: string[] } {
   return { in: [...new Set([address, address.toLowerCase()])] };
 }
 

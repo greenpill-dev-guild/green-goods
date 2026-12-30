@@ -6,8 +6,9 @@ import { toastService } from "../../components/toast";
 import type { Address } from "../../types/domain";
 import { GARDENS_MODULE_ABI } from "../../utils/blockchain/abis/conviction";
 import { normalizeAddress } from "../../utils/blockchain/address";
-import { fetchGardensModuleAddress } from "../../utils/blockchain/garden-modules";
+import { readGardensModule } from "../../utils/blockchain/garden-modules";
 import { createMutationErrorHandler } from "../../utils/errors/mutation-error-handler";
+import { GardenUnreadableError } from "../../utils/errors/unsent-failures";
 import { useCurrentChain } from "../blockchain/useChainConfig";
 import { useContractTxSender } from "../blockchain/useContractTxSender";
 import { INDEXER_LAG_SCHEDULE_MS } from "../../config/query-keys/constants";
@@ -40,6 +41,7 @@ export function useCreateGardenPools(gardenAddress?: Address) {
   const handleError = createMutationErrorHandler({
     source: "useCreateGardenPools",
     toastContext: "pool creation",
+    formatMessage,
   });
 
   const normalizedGarden = gardenAddress ? normalizeAddress(gardenAddress) : undefined;
@@ -66,13 +68,14 @@ export function useCreateGardenPools(gardenAddress?: Address) {
         throw new Error("Garden address is required");
       }
 
-      const gardensModule = await fetchGardensModuleAddress(normalizedGarden as Address, chainId);
-      if (!gardensModule) {
+      const lookup = await readGardensModule(normalizedGarden as Address, chainId);
+      if (lookup.status === "unreadable") throw new GardenUnreadableError({ cause: lookup.error });
+      if (lookup.status === "none") {
         throw new Error("GardensModule not found for this garden");
       }
 
       return sendContractTx({
-        address: gardensModule,
+        address: lookup.address,
         abi: GARDENS_MODULE_ABI,
         functionName: "createGardenPools",
         args: [normalizedGarden],

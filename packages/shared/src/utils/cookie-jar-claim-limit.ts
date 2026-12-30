@@ -51,7 +51,10 @@ export function claimsToEmptyJar(balance: bigint, limit: bigint): bigint {
   return (balance + limit - 1n) / limit;
 }
 
-type FormatMessage = (descriptor: { id: string }, values?: Record<string, any>) => string;
+type FormatMessage = (
+  descriptor: { id: string },
+  values?: Record<string, string | number>
+) => string;
 
 /** A jar's cooldown as how often one gardener can claim: "once a day", "once every 12 hours". */
 export function formatClaimCadence(formatMessage: FormatMessage, cooldownSeconds: bigint): string {

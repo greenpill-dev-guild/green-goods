@@ -1,14 +1,13 @@
 import { indexer, type SettlementSubjectState } from "envio";
 
 import {
-  applySubjectStateToDisbursement,
+  applySubjectState,
   disbursementId,
   settlementBatchId,
   settlementCommandIndexId,
   settlementMessageId,
   settlementSubjectId,
 } from "./settlement-projections";
-import { applySubjectStateToBatch } from "./settlement-batches";
 import { sourceConfig } from "./settlement-source-configuration";
 import { normalizeAddress } from "./shared";
 
@@ -125,17 +124,17 @@ async function recordCommand(
       settlementBatchId(event.chainId, event.params.subjectId)
     );
     if (batch) {
-      context.SettlementBatch.set(applySubjectStateToBatch(batch, subject));
+      context.SettlementBatch.set(applySubjectState(batch, subject));
       for (const childEntityId of batch.disbursementEntityIds) {
         const child = await context.Disbursement.get(childEntityId);
-        if (child) context.Disbursement.set(applySubjectStateToDisbursement(child, subject));
+        if (child) context.Disbursement.set(applySubjectState(child, subject));
       }
     }
   } else {
     const child = await context.Disbursement.get(
       disbursementId(event.chainId, event.params.subjectId)
     );
-    if (child) context.Disbursement.set(applySubjectStateToDisbursement(child, subject));
+    if (child) context.Disbursement.set(applySubjectState(child, subject));
   }
 }
 

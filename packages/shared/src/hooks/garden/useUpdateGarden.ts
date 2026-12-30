@@ -166,20 +166,6 @@ export function useUpdateGardenBannerImage() {
 }
 
 /**
- * Update a garden's metadata. Requires the steward role.
- * Calls `updateMetadata(string)` on the GardenAccount contract.
- */
-export function useUpdateGardenMetadata() {
-  return useGardenStringMutation(
-    "updateMetadata",
-    "useUpdateGardenMetadata",
-    "update garden metadata",
-    "app.garden.update.metadata.loading",
-    "app.garden.update.metadata.success"
-  );
-}
-
-/**
  * Toggle a garden's open joining setting. Requires the steward role.
  * Calls `setOpenJoining(bool)` on the GardenAccount contract.
  */

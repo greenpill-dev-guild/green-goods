@@ -123,7 +123,6 @@ export async function pollQueriesAfterTransaction(config: PollConfig): Promise<v
       await new Promise((resolve) => setTimeout(resolve, delay));
     }
 
-    // Invalidate and refetch all queries
     await Promise.all(
       queryKeys.map((key) =>
         queryClient.invalidateQueries({
@@ -150,7 +149,6 @@ export async function pollQueriesAfterTransaction(config: PollConfig): Promise<v
     // Fire callback if provided
     onAttempt?.(attempt + 1, delay);
 
-    // Early exit if data changed
     if (dataChanged) {
       debugLog("[Polling] Early exit: new data detected", {
         totalAttempts: attempt + 1,
@@ -163,29 +161,5 @@ export async function pollQueriesAfterTransaction(config: PollConfig): Promise<v
 
   debugLog("[Polling] Post-transaction polling completed (max attempts reached)", {
     totalAttempts: maxAttempts,
-  });
-}
-
-/**
- * Simplified polling for single query key
- *
- * @param queryKey - Single query key to poll
- * @param options - Optional polling configuration
- *
- * @example
- * ```typescript
- * await pollQueryAfterTransaction(
- *   queryKeys.works.online(gardenAddress, chainId),
- *   { maxAttempts: 2 }
- * );
- * ```
- */
-export async function pollQueryAfterTransaction(
-  queryKey: unknown[],
-  options?: Omit<PollConfig, "queryKeys">
-): Promise<void> {
-  return pollQueriesAfterTransaction({
-    ...options,
-    queryKeys: [queryKey],
   });
 }

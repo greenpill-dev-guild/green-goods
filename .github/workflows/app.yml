@@ -1,0 +1,376 @@
+name: App
+
+on:
+  push:
+    branches: [main, develop]
+    paths:
+      - "package.json"
+      - "scripts/dev/package-commands.mjs"
+      - "scripts/dev/browser.js"
+      - "scripts/dev/test-e2e.js"
+      - "scripts/dev/node-cli.js"
+      - "scripts/lib/command-runner.mjs"
+      - "scripts/lib/dev-shared.js"
+      - "bun.lock"
+      - "biome.json"
+      - "env.schema"
+      - "playwright.config.ts"
+      - "tests/**"
+      - "packages/app/**"
+      # The passkey browser ceremony composes the Agent reporting driver and runtime.
+      - "packages/agent/src/**"
+      - "packages/shared/**"
+      - "!packages/shared/**/__tests__/**"
+      - "!packages/shared/**/*.test.*"
+      - "!packages/shared/**/*.spec.*"
+      - "!packages/shared/**/*.stories.*"
+      - "!packages/shared/.storybook/**"
+      # Test support these tests import: @green-goods/shared/testing and the base setup.
+      - "packages/shared/src/__tests__/test-utils/**"
+      - "packages/shared/src/__tests__/setupTests.base.ts"
+      - "packages/shared/src/__tests__/setupTests.core.ts"
+      - "packages/contracts/abis/**"
+      - "packages/contracts/deployments/**"
+      - "scripts/ops/upload-sourcemaps.js"
+      - "scripts/lib/env-schema.mjs"
+      - "scripts/lib/env-schema.test.mjs"
+      - "scripts/lib/env-parity.mjs"
+      - "scripts/lib/env-parity.d.mts"
+      # The Vite config and the browser minimum gate test read these build scripts.
+      - "scripts/lib/browser-support.mjs"
+      - "scripts/lib/browser-minimum-gate.js"
+      - "scripts/lib/telemetry-build.ts"
+      - "scripts/lib/vite-tunnel-hmr.js"
+      - "scripts/ops/staging-posthog-sourcemaps.ts"
+      - "scripts/dev/env-check.js"
+      - "scripts/quality/check-source-structure.js"
+      - "scripts/quality/check-staged-modules.mjs"
+      - "scripts/quality/check-staged-modules.test.mjs"
+      - "scripts/quality/check-bundle-budget.mjs"
+      - "scripts/quality/check-bundle-budget.test.mjs"
+      - "scripts/data/bundle-budget.json"
+      - ".github/actions/setup-js/action.yml"
+      - ".github/actions/setup-playwright/action.yml"
+      - ".github/workflows/app.yml"
+  pull_request:
+    paths:
+      - "package.json"
+      - "scripts/dev/package-commands.mjs"
+      - "scripts/dev/browser.js"
+      - "scripts/dev/test-e2e.js"
+      - "scripts/dev/node-cli.js"
+      - "scripts/lib/command-runner.mjs"
+      - "scripts/lib/dev-shared.js"
+      - "bun.lock"
+      - "biome.json"
+      - "env.schema"
+      - "playwright.config.ts"
+      - "tests/**"
+      - "packages/app/**"
+      - "packages/agent/src/**"
+      - "packages/shared/**"
+      - "!packages/shared/**/__tests__/**"
+      - "!packages/shared/**/*.test.*"
+      - "!packages/shared/**/*.spec.*"
+      - "!packages/shared/**/*.stories.*"
+      - "!packages/shared/.storybook/**"
+      # Test support these tests import: @green-goods/shared/testing and the base setup.
+      - "packages/shared/src/__tests__/test-utils/**"
+      - "packages/shared/src/__tests__/setupTests.base.ts"
+      - "packages/shared/src/__tests__/setupTests.core.ts"
+      - "packages/contracts/abis/**"
+      - "packages/contracts/deployments/**"
+      - "scripts/ops/upload-sourcemaps.js"
+      - "scripts/lib/env-schema.mjs"
+      - "scripts/lib/env-schema.test.mjs"
+      - "scripts/lib/env-parity.mjs"
+      - "scripts/lib/env-parity.d.mts"
+      # The Vite config and the browser minimum gate test read these build scripts.
+      - "scripts/lib/browser-support.mjs"
+      - "scripts/lib/browser-minimum-gate.js"
+      - "scripts/lib/telemetry-build.ts"
+      - "scripts/lib/vite-tunnel-hmr.js"
+      - "scripts/ops/staging-posthog-sourcemaps.ts"
+      - "scripts/dev/env-check.js"
+      - "scripts/quality/check-source-structure.js"
+      - "scripts/quality/check-staged-modules.mjs"
+      - "scripts/quality/check-staged-modules.test.mjs"
+      - "scripts/quality/check-bundle-budget.mjs"
+      - "scripts/quality/check-bundle-budget.test.mjs"
+      - "scripts/data/bundle-budget.json"
+      - ".github/actions/setup-js/action.yml"
+      - ".github/actions/setup-playwright/action.yml"
+      - ".github/workflows/app.yml"
+  workflow_dispatch:
+    inputs:
+      operation:
+        description: "App operation to run"
+        required: true
+        type: choice
+        options:
+          - ci
+          - lighthouse
+          - all
+        default: ci
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Test
+    if: github.event_name != 'workflow_dispatch' || inputs.operation == 'ci' || inputs.operation == 'all'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+
+      - name: Setup JavaScript toolchain and dependencies
+        uses: ./.github/actions/setup-js
+
+      # With coverage, the floors in vitest.config.ts hold on every pull request, not only nightly.
+      - name: Run app tests
+        working-directory: packages/app
+        run: bun run test --coverage
+        env:
+          CI: true
+
+  lint-build:
+    name: Lint And Build
+    if: github.event_name != 'workflow_dispatch' || inputs.operation == 'ci' || inputs.operation == 'all'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+
+      - name: Setup JavaScript toolchain and dependencies
+        uses: ./.github/actions/setup-js
+
+      - name: Run env schema parser tests
+        run: bun run check --only env-schema-test
+
+      - name: Check source structure
+        env:
+          SOURCE_STRUCTURE_BASE_REF: ${{ github.event_name == 'pull_request' && (github.base_ref == 'main' && startsWith(github.head_ref, 'release/') && 'origin/develop' || format('origin/{0}', github.base_ref)) || github.event.before }}
+        run: node scripts/quality/check-source-structure.js
+
+      - name: Check test quality
+        run: bun run check --only test-quality
+
+      - name: Check staged app modules
+        run: bun run check --only staged-modules
+
+      - name: Run app lint
+        working-directory: packages/app
+        run: bun run lint
+
+      - name: Typecheck app tests and stories
+        working-directory: packages/app
+        run: bun run typecheck --scope tests
+
+      - name: Build app
+        working-directory: packages/app
+        run: bun run build
+        env:
+          VITE_USE_HASH_ROUTER: "false"
+          VITE_CHAIN_ID: "11155111"
+          VITE_WALLETCONNECT_PROJECT_ID: ${{ secrets.VITE_WALLETCONNECT_PROJECT_ID || 'test' }}
+          VITE_PIMLICO_API_KEY: ${{ secrets.VITE_PIMLICO_API_KEY || 'test' }}
+          VITE_ENVIO_INDEXER_URL: ${{ secrets.VITE_ENVIO_INDEXER_URL || 'http://localhost:3006/v1/graphql' }}
+          VITE_PINATA_GATEWAY_URL: ${{ vars.VITE_PINATA_GATEWAY_URL || 'https://greengoods.mypinata.cloud' }}
+          VITE_PINATA_API_URL: ${{ vars.VITE_PINATA_API_URL || 'https://api.pinata.cloud' }}
+
+      # Whole-app JavaScript and CSS totals against scripts/data/bundle-budget.json.
+      - name: Test the bundle budget check
+        run: node --test scripts/quality/check-bundle-budget.test.mjs
+
+      - name: Check the bundle budget
+        run: node scripts/quality/check-bundle-budget.mjs --app app
+
+  sourcemaps:
+    name: Upload App Source Maps
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: lint-build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+
+      - name: Setup JavaScript toolchain and dependencies
+        uses: ./.github/actions/setup-js
+
+      - name: Run env schema parser tests
+        run: bun run check --only env-schema-test
+
+      - name: Check app source map environment
+        run: bun run env:check --profile sourcemaps-app --env-source process
+        env:
+          CI: true
+          POSTHOG_CLI_TOKEN: ${{ secrets.POSTHOG_CLI_TOKEN }}
+          POSTHOG_CLIENT_ENV_ID: ${{ secrets.POSTHOG_CLIENT_ENV_ID }}
+          VITE_USE_HASH_ROUTER: "false"
+          VITE_CHAIN_ID: "42161"
+          VITE_WALLETCONNECT_PROJECT_ID: ${{ secrets.VITE_WALLETCONNECT_PROJECT_ID || 'test' }}
+          VITE_PIMLICO_API_KEY: ${{ secrets.VITE_PIMLICO_API_KEY || 'test' }}
+          VITE_ENVIO_INDEXER_URL: ${{ secrets.VITE_ENVIO_INDEXER_URL || 'http://localhost:3006/v1/graphql' }}
+          VITE_PINATA_GATEWAY_URL: ${{ vars.VITE_PINATA_GATEWAY_URL || 'https://greengoods.mypinata.cloud' }}
+          VITE_PINATA_API_URL: ${{ vars.VITE_PINATA_API_URL || 'https://api.pinata.cloud' }}
+
+      - name: Upload app source maps
+        run: node scripts/ops/upload-sourcemaps.js --app app --env production --version "${{ github.sha }}"
+        env:
+          CI: true
+          POSTHOG_CLI_TOKEN: ${{ secrets.POSTHOG_CLI_TOKEN }}
+          POSTHOG_CLIENT_ENV_ID: ${{ secrets.POSTHOG_CLIENT_ENV_ID }}
+          VITE_USE_HASH_ROUTER: "false"
+          VITE_CHAIN_ID: "42161"
+          VITE_WALLETCONNECT_PROJECT_ID: ${{ secrets.VITE_WALLETCONNECT_PROJECT_ID || 'test' }}
+          VITE_PIMLICO_API_KEY: ${{ secrets.VITE_PIMLICO_API_KEY || 'test' }}
+          VITE_ENVIO_INDEXER_URL: ${{ secrets.VITE_ENVIO_INDEXER_URL || 'http://localhost:3006/v1/graphql' }}
+          VITE_PINATA_GATEWAY_URL: ${{ vars.VITE_PINATA_GATEWAY_URL || 'https://greengoods.mypinata.cloud' }}
+          VITE_PINATA_API_URL: ${{ vars.VITE_PINATA_API_URL || 'https://api.pinata.cloud' }}
+
+  e2e:
+    name: Playwright App CI
+    if: github.event_name != 'workflow_dispatch' || inputs.operation == 'ci' || inputs.operation == 'all'
+    # Playwright 1.60 cannot install Chromium on Ubuntu 26.04.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+
+      - name: Setup JavaScript toolchain and dependencies
+        uses: ./.github/actions/setup-js
+
+      - name: Generate indexer types
+        working-directory: packages/indexer
+        run: bun run codegen
+
+      - name: Install Playwright Chromium
+        timeout-minutes: 15
+        uses: ./.github/actions/setup-playwright
+
+      - name: Run app Playwright project
+        run: PLAYWRIGHT_APP=app APP_ENV=test bunx playwright test --project=app-ci
+        env:
+          CI: true
+          SKIP_INDEXER: "true"
+          VITE_CHAIN_ID: "11155111"
+          VITE_WALLETCONNECT_PROJECT_ID: ${{ secrets.VITE_WALLETCONNECT_PROJECT_ID || 'test' }}
+          VITE_PIMLICO_API_KEY: ${{ secrets.VITE_PIMLICO_API_KEY || 'test' }}
+          VITE_ENVIO_INDEXER_URL: ${{ secrets.VITE_ENVIO_INDEXER_URL || 'http://localhost:3006/v1/graphql' }}
+          VITE_PINATA_GATEWAY_URL: ${{ vars.VITE_PINATA_GATEWAY_URL || 'https://greengoods.mypinata.cloud' }}
+          VITE_PINATA_API_URL: ${{ vars.VITE_PINATA_API_URL || 'https://api.pinata.cloud' }}
+
+      - name: Report skipped Playwright tests
+        if: always()
+        run: >-
+          node -e 'const fs = require("node:fs"); const path = "tests/test-results/results.json"; if (!fs.existsSync(path)) { console.log("::notice::Playwright results.json was not produced"); process.exit(0); } const results = JSON.parse(fs.readFileSync(path, "utf8")); console.log(`::notice::${results.stats?.skipped ?? 0} Playwright tests skipped`);'
+
+      - name: Upload Playwright report
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: app-playwright-report
+          path: tests/playwright-report/
+          retention-days: 14
+
+      - name: Upload test results
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: app-playwright-results
+          path: tests/test-results/
+          retention-days: 14
+
+  # The qualified browser proof: each preset boots its own servers, so running them beside
+  # app-ci rather than after it shortens the workflow. CI Gate requires every preset job by name.
+  browser-presets:
+    name: Browser Preset (${{ matrix.preset }})
+    if: github.event_name != 'workflow_dispatch' || inputs.operation == 'ci' || inputs.operation == 'all'
+    # Playwright 1.60 cannot install Chromium on Ubuntu 26.04.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - preset: passkey
+            args: ""
+          - preset: explore
+            args: "--seed 17"
+          - preset: pwa-preview
+            args: ""
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+
+      - name: Setup JavaScript toolchain and dependencies
+        uses: ./.github/actions/setup-js
+
+      - name: Generate indexer types
+        working-directory: packages/indexer
+        run: bun run codegen
+
+      - name: Install Playwright Chromium
+        timeout-minutes: 15
+        uses: ./.github/actions/setup-playwright
+
+      - name: Run the ${{ matrix.preset }} preset
+        run: PLAYWRIGHT_JSON_OUTPUT_FILE=tests/test-results/${{ matrix.preset }}/results.json bun run browser e2e --preset ${{ matrix.preset }} ${{ matrix.args }} -- --output=tests/test-results/${{ matrix.preset }}/artifacts
+        env:
+          VITE_CHAIN_ID: "11155111"
+          VITE_WALLETCONNECT_PROJECT_ID: ${{ secrets.VITE_WALLETCONNECT_PROJECT_ID || 'test' }}
+          VITE_PIMLICO_API_KEY: ${{ secrets.VITE_PIMLICO_API_KEY || 'test' }}
+          VITE_ENVIO_INDEXER_URL: "http://localhost:3006/v1/graphql"
+          VITE_PINATA_GATEWAY_URL: "https://greengoods.mypinata.cloud"
+          VITE_PINATA_API_URL: "https://api.pinata.cloud"
+
+      - name: Upload the preset's results
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: app-preset-${{ matrix.preset }}-results
+          path: tests/test-results/${{ matrix.preset }}/
+          retention-days: 14
+
+  lighthouse:
+    name: Lighthouse App Advisory
+    if: github.event_name == 'workflow_dispatch' && (inputs.operation == 'lighthouse' || inputs.operation == 'all')
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    continue-on-error: true
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+
+      - name: Setup JavaScript toolchain and dependencies
+        uses: ./.github/actions/setup-js
+
+      - name: Run Lighthouse advisory
+        run: bun run browser lighthouse --app app
+        env:
+          VITE_CHAIN_ID: "11155111"
+          VITE_WALLETCONNECT_PROJECT_ID: ${{ secrets.VITE_WALLETCONNECT_PROJECT_ID || 'test' }}
+          VITE_PIMLICO_API_KEY: ${{ secrets.VITE_PIMLICO_API_KEY || 'test' }}
+          VITE_ENVIO_INDEXER_URL: ${{ secrets.VITE_ENVIO_INDEXER_URL || 'http://localhost:3006/v1/graphql' }}
+          VITE_PINATA_GATEWAY_URL: ${{ vars.VITE_PINATA_GATEWAY_URL || 'https://greengoods.mypinata.cloud' }}
+          VITE_PINATA_API_URL: ${{ vars.VITE_PINATA_API_URL || 'https://api.pinata.cloud' }}
+          LHCI_GITHUB_APP_TOKEN: ${{ secrets.LHCI_GITHUB_APP_TOKEN }}
+
+      - name: Upload Lighthouse results
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: lighthouse-app-results
+          path: packages/app/.lighthouseci/
+          retention-days: 30

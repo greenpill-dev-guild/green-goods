@@ -14,11 +14,11 @@
           "note": "Arbitrum deployment includes the Garden token, account, and module."
         },
         {
-          "file": "packages/client/src/views/Public/GardenDetail.tsx",
+          "file": "packages/app/src/views/Public/GardenDetail.tsx",
           "note": "The client exposes a public garden surface."
         }
       ],
-      "verified_at": "2026-08-15"
+      "verified_at": "2026-12-27"
     },
     {
       "ref": "entity:action",
@@ -33,11 +33,11 @@
           "note": "Arbitrum deployment includes the Action registry."
         },
         {
-          "file": "packages/client/src/views/Public/Actions.tsx",
+          "file": "packages/app/src/views/Public/Actions.tsx",
           "note": "The client exposes public Action records."
         }
       ],
-      "verified_at": "2026-08-15"
+      "verified_at": "2026-12-27"
     },
     {
       "ref": "entity:work",
@@ -52,11 +52,11 @@
           "note": "Work submission creates its EAS attestation before review."
         },
         {
-          "file": "packages/client/src/views/Home/Garden/Work.tsx",
+          "file": "packages/app/src/views/Home/Garden/Work.tsx",
           "note": "Gardeners have a product surface for Work."
         }
       ],
-      "verified_at": "2026-08-15"
+      "verified_at": "2026-12-27"
     },
     {
       "ref": "entity:work-approval",
@@ -72,10 +72,10 @@
         },
         {
           "file": "packages/shared/src/hooks/work/useWorkApproval.ts",
-          "note": "The approval mutation is shipped in the shared hook every review surface calls."
+          "note": "A single review in the App or the Hub sends through this shared hook. Reviewing several at once in the Hub sends through useBatchWorkApproval."
         }
       ],
-      "verified_at": "2026-08-22"
+      "verified_at": "2026-12-27"
     },
     {
       "ref": "entity:assessment",
@@ -90,26 +90,34 @@
           "note": "Assessment resolver accepts Evaluator or Steward attestations."
         },
         {
-          "file": "packages/client/src/views/Home/Garden/Assessment.tsx",
-          "note": "The client exposes the Garden Assessment flow."
+          "file": "packages/app/src/views/Home/Garden/Assessment.tsx",
+          "note": "The App shows a garden's assessments. Stewards and evaluators write them in the Hub."
         }
       ],
-      "verified_at": "2026-08-15"
+      "verified_at": "2026-12-27"
     },
     {
       "ref": "entity:hypercert",
       "implementation": "implemented",
       "deployment": "deployed",
-      "activation": "inactive",
+      "activation": "active",
       "integration": "partial",
       "availability": "in-build",
       "evidence": [
         {
           "file": "packages/contracts/deployments/42161-latest.json",
-          "note": "Hypercert module and minting contracts are deployed; product activation remains deployment/indexing dependent."
+          "note": "On 2026-12-27 the Hypercerts module on Arbitrum was unpaused and pointed at the recorded minter and marketplace adapter."
+        },
+        {
+          "file": "packages/hub/src/views/Review/CreateHypercert.tsx",
+          "note": "Production release v2.1.3 ships the form for minting a certificate in the Hub, for a garden's stewards and owners, with no feature switch."
+        },
+        {
+          "file": "packages/app/src/views/Public/Impact.tsx",
+          "note": "The public record listed no certificates on 2026-12-27. No Green Goods screen lets a contributor collect a share or a supporter buy one."
         }
       ],
-      "verified_at": "2026-08-15"
+      "verified_at": "2026-12-27"
     },
     {
       "ref": "entity:vault",
@@ -121,14 +129,18 @@
       "evidence": [
         {
           "file": "packages/contracts/deployments/42161-latest.json",
-          "note": "Octant factory and module are present in the Arbitrum deployment."
+          "note": "On 2026-12-27 the Octant module on Arbitrum pointed at the recorded factory and supported WETH and DAI."
         },
         {
-          "file": "packages/client/src/views/Public/Vaults.tsx",
-          "note": "The public client exposes active Vault flows."
+          "file": "packages/shared/src/config/app.ts",
+          "note": "New deposits are paused in the App, the Hub and the Website: ENDOWMENT_DEPOSITS_ENABLED is false, in production since v2.1.0."
+        },
+        {
+          "file": "packages/app/src/views/Public/Fund.tsx",
+          "note": "On 2026-12-27 the public Fund page showed the existing endowments, said new deposits are paused, and said depositors can review their endowments and withdraw what's available. It showed no yield routed to gardens yet."
         }
       ],
-      "verified_at": "2026-08-15"
+      "verified_at": "2026-12-27"
     },
     {
       "ref": "entity:cookie-jar",
@@ -143,11 +155,11 @@
           "note": "Cookie Jar factory and module are present in the Arbitrum deployment."
         },
         {
-          "file": "packages/client/src/views/Public/Cookies.tsx",
-          "note": "The public client exposes active Cookie Jar records."
+          "file": "packages/app/src/views/Public/Cookies.tsx",
+          "note": "The public Cookie Jars page is for shared campaign jars. It listed one on 2026-12-27, marked open. A garden's own jar takes donations through the public Fund page."
         }
       ],
-      "verified_at": "2026-08-15"
+      "verified_at": "2026-12-27"
     },
     {
       "ref": "entity:attestation",
@@ -162,7 +174,7 @@
           "note": "Registered Green Goods EAS schema definitions."
         }
       ],
-      "verified_at": "2026-08-15"
+      "verified_at": "2026-12-27"
     },
     {
       "ref": "entity:hat",
@@ -177,11 +189,11 @@
           "note": "Hats module is present in the Arbitrum deployment."
         },
         {
-          "file": "packages/client/src/components/Public/PublicWhoTendsAGarden.tsx",
+          "file": "packages/app/src/components/Public/PublicWhoTendsAGarden.tsx",
           "note": "The public client explains active garden roles."
         }
       ],
-      "verified_at": "2026-08-15"
+      "verified_at": "2026-12-27"
     },
     {
       "ref": "entity:season",
@@ -196,7 +208,7 @@
           "note": "A season is a pool's Season-type cycle (CycleType.Season); the deployed module keeps at most one open per pool through openSeasonCycleId. In the release 2.0 Green Goods Hub, pool setup starts a season, and End Season and Archive Season close it."
         },
         {
-          "file": "packages/client/src/views/Public/GardenDetail.tsx",
+          "file": "packages/app/src/views/Public/GardenDetail.tsx",
           "note": "The public garden page shows the open season with its name, its end date (\"Runs through\"), and per-unit progress, and lists finished seasons with their start and end dates; the client's Promises tab lists seasons and campaigns. On 2026-10-19 the production indexer returned three open season cycles on Arbitrum, each recorded as its pool's open season."
         }
       ],
@@ -215,7 +227,7 @@
           "note": "Community Needs contract, state/API, and UI lanes remain blocked."
         }
       ],
-      "verified_at": "2026-08-15"
+      "verified_at": "2026-12-27"
     },
     {
       "ref": "entity:commitment-pool",
@@ -281,7 +293,7 @@
           "note": "Cycle struct and lifecycle interface are implemented in the deployed pooling boundary. In the release 2.0 Green Goods Hub, pool setup opens a season, and End Season and Archive Season close it."
         },
         {
-          "file": "packages/client/src/views/Public/GardenDetail.tsx",
+          "file": "packages/app/src/views/Public/GardenDetail.tsx",
           "note": "The public garden page shows a pool's open season with per-unit progress. On 2026-10-18 the production indexer returned three open season cycles on Arbitrum, and the production page for one of their gardens showed its season."
         }
       ],
@@ -311,15 +323,19 @@
       "implementation": "implemented",
       "deployment": "deployed",
       "activation": "active",
-      "integration": "not-integrated",
-      "availability": "deployed-not-available",
+      "integration": "integrated",
+      "availability": "available",
       "evidence": [
         {
           "file": "packages/indexer/src/handlers/commitment-pool-registry.ts",
           "note": "The live indexer handler maintains per-pool lead-provider exposure from commitment unit events."
+        },
+        {
+          "file": "packages/hub/src/views/Garden/Pool/Seed/index.tsx",
+          "note": "The Hub uses the count to tell a steward who is seeding a pool how many more offers they have room for. The App uses it to hold back a request once a member is at the pool's limit. Both have been in production since v2.0.0."
         }
       ],
-      "verified_at": "2026-08-16"
+      "verified_at": "2026-12-27"
     },
     {
       "ref": "entity:commitment-unit-summary",
@@ -334,7 +350,7 @@
           "note": "The live indexer handler maintains exact-label commitment unit summaries for pools and cycles."
         },
         {
-          "file": "packages/client/src/views/Public/GardenDetail.tsx",
+          "file": "packages/app/src/views/Public/GardenDetail.tsx",
           "note": "The public garden page lists these per-unit totals for a pool and its open season; the production page showed them on 2026-10-18."
         }
       ],
@@ -353,7 +369,7 @@
           "note": "The live indexer handler maintains per-cycle lifecycle summaries for commitment series."
         }
       ],
-      "verified_at": "2026-08-16"
+      "verified_at": "2026-12-27"
     },
     {
       "ref": "entity:commitment",
@@ -368,7 +384,7 @@
           "note": "Release 2.0 (production v2.0.1) sends promise acts through the job queue: create, take up, attach evidence, and link work. The Green Goods App offers them on a garden's Promises tab, and the Green Goods Hub seeds and confirms promises. Settlement was off in that release and is on in the app after it."
         },
         {
-          "file": "packages/client/src/views/Public/GardenDetail.tsx",
+          "file": "packages/app/src/views/Public/GardenDetail.tsx",
           "note": "On 2026-10-18 the production public page for a garden with an open pool listed its promises and said neighbors can offer and take them up now."
         },
         {
@@ -761,7 +777,7 @@
         }
       ],
       "safe_wording": "Communities can organize people and records around a shared garden.",
-      "verified_at": "2026-08-15"
+      "verified_at": "2026-12-27"
     },
     {
       "id": "field-evidence",
@@ -776,7 +792,7 @@
         }
       ],
       "safe_wording": "Gardeners can document work in the field and sync it when connectivity returns.",
-      "verified_at": "2026-08-15"
+      "verified_at": "2026-12-27"
     },
     {
       "id": "steward-review",
@@ -791,7 +807,7 @@
         }
       ],
       "safe_wording": "Stewards review work and record an approval or rejection separately.",
-      "verified_at": "2026-08-15"
+      "verified_at": "2026-12-27"
     },
     {
       "id": "assessment-rigor",
@@ -806,37 +822,45 @@
         }
       ],
       "safe_wording": "Assessments make the baseline, plan, and evidence standard explicit.",
-      "verified_at": "2026-08-15"
+      "verified_at": "2026-12-27"
     },
     {
       "id": "durable-funding",
-      "claim": "Gardens can receive direct operational support and longer-term vault deposits.",
+      "claim": "Gardens can receive direct support today, and existing long-term vault deposits stay in place while new ones are paused.",
       "audience": ["funder", "steward"],
       "maturity": "available",
       "term_refs": ["entity:vault", "entity:cookie-jar"],
       "evidence": [
         {
-          "file": "packages/contracts/deployments/42161-latest.json",
-          "note": "Vault and Cookie Jar modules are deployed."
+          "file": "packages/app/src/views/Public/Fund.tsx",
+          "note": "On 2026-12-27 the public Fund page offered Donate for its gardens, said new endowment deposits are paused, and said depositors can withdraw what's available. It showed no yield routed to gardens yet."
+        },
+        {
+          "file": "packages/shared/src/config/app.ts",
+          "note": "ENDOWMENT_DEPOSITS_ENABLED is false. Reopening deposits changes this claim."
         }
       ],
-      "safe_wording": "Support can meet near-term needs or remain deposited so yield supports work over time.",
-      "verified_at": "2026-08-15"
+      "safe_wording": "Supporters can donate to a garden's shared fund today. New endowment deposits are paused while the vaults are updated. Existing depositors can still withdraw what's available.",
+      "verified_at": "2026-12-27"
     },
     {
       "id": "impact-certificates",
-      "claim": "Approved work can become portable impact certificates.",
+      "claim": "Stewards can bundle approved work into an impact certificate, but nobody can collect a share or buy one in Green Goods yet.",
       "audience": ["funder", "steward", "gardener"],
       "maturity": "in-build",
       "term_refs": ["entity:hypercert", "entity:work"],
       "evidence": [
         {
-          "file": "packages/contracts/deployments/42161-latest.json",
-          "note": "Hypercert contracts are deployed, while activation and indexing remain environment-dependent."
+          "file": "packages/hub/src/views/Review/CreateHypercert.tsx",
+          "note": "Production release v2.1.3 ships the form for minting a certificate in the Hub, for a garden's stewards and owners."
+        },
+        {
+          "file": "packages/app/src/views/Public/Impact.tsx",
+          "note": "The public record listed no certificates on 2026-12-27. No Green Goods screen lets a contributor collect a share or a supporter buy one."
         }
       ],
-      "safe_wording": "Green Goods is building the activation path that turns approved work into portable impact certificates.",
-      "verified_at": "2026-08-15"
+      "safe_wording": "Stewards can bundle approved work into an impact certificate. Collecting a share or buying one isn't available in Green Goods yet.",
+      "verified_at": "2026-12-27"
     },
     {
       "id": "commitment-pooling",
@@ -846,7 +870,7 @@
       "term_refs": ["entity:commitment-pool", "entity:commitment"],
       "evidence": [
         {
-          "file": "packages/client/src/views/Public/GardenDetail.tsx",
+          "file": "packages/app/src/views/Public/GardenDetail.tsx",
           "note": "Release 2.0 (production v2.0.1) offers promise acts in the Green Goods App and the Green Goods Hub, and the public garden page lists a pool's promises. On 2026-10-18 the production indexer returned 18 registered Arbitrum pools and 42 promises, and the pooling and settlement contracts were unpaused. G$ settlement is on in the app after release 2.0, and gardenerDeliveryEnabled() read true on 2026-10-30."
         }
       ],
@@ -866,7 +890,7 @@
         }
       ],
       "safe_wording": "Community Needs is a planned layer, not a feature people can use today.",
-      "verified_at": "2026-08-15"
+      "verified_at": "2026-12-27"
     }
   ],
   "persona_journeys": [
@@ -879,7 +903,7 @@
           "what": "Install the app and sign in with a passkey. No wallet or seed phrase is needed.",
           "where": ["client"],
           "guide": "/community/gardener-guide/installing-and-updating",
-          "code": ["packages/client/src/views/Login"]
+          "code": ["packages/app/src/views/Login"]
         },
         {
           "when": "Joining a garden",
@@ -887,17 +911,17 @@
           "where": ["client"],
           "guide": "/community/gardener-guide/joining-a-garden",
           "code": [
-            "packages/client/src/components/Features/Garden/JoinGardenButton.tsx",
-            "packages/client/src/components/Features/Garden/GardenJoinRequestDialog.tsx"
+            "packages/app/src/components/Features/Garden/JoinGardenButton.tsx",
+            "packages/app/src/components/Features/Garden/GardenJoinRequestDialog.tsx"
           ]
         },
         {
           "when": "After doing the work",
-          "what": "Pick the action, add photos and details, and submit. A submission made offline waits in a queue and uploads when the connection returns.",
+          "what": "Pick the action, add photos and details, and submit. A submission made offline stays on the phone until you reconnect, open Your Work, and tap Upload all.",
           "where": ["client"],
           "term_refs": ["entity:work"],
           "guide": "/community/gardener-guide/uploading-your-work",
-          "code": ["packages/client/src/views/Garden", "packages/shared/src/modules/job-queue"]
+          "code": ["packages/app/src/views/Garden", "packages/shared/src/modules/job-queue"]
         },
         {
           "when": "When messaging is easier",
@@ -909,7 +933,7 @@
             "packages/agent/src/platforms/telegram-reporting.ts",
             "packages/agent/src/services/reporting/coordinator/report-message.ts",
             "packages/agent/src/services/reporting/authority.ts",
-            "packages/client/src/views/Public/AgentReporting/CeremonyView.tsx"
+            "packages/app/src/views/Public/AgentReporting/CeremonyView.tsx"
           ]
         },
         {
@@ -918,14 +942,14 @@
           "where": ["client"],
           "term_refs": ["entity:work-approval"],
           "guide": "/community/gardener-guide/track-status-and-attestations",
-          "code": ["packages/client/src/views/Home/WorkDashboard"]
+          "code": ["packages/app/src/views/Home/WorkDashboard"]
         },
         {
           "when": "When the garden pays an allowance",
           "what": "Claim from the garden's cookie jar, up to its cap.",
           "where": ["client"],
           "term_refs": ["entity:cookie-jar"],
-          "code": ["packages/client/src/views/Home/WalletSheet/CookieJarTab.tsx"]
+          "code": ["packages/app/src/views/Home/WalletSheet/CookieJarTab.tsx"]
         },
         {
           "when": "When neighbors make promises",
@@ -933,8 +957,8 @@
           "where": ["client"],
           "term_refs": ["entity:commitment"],
           "code": [
-            "packages/client/src/views/Home/CommitmentsSheet",
-            "packages/client/src/views/Garden/Start.tsx"
+            "packages/app/src/views/Home/CommitmentsSheet",
+            "packages/app/src/views/Garden/Start.tsx"
           ]
         }
       ]
@@ -949,7 +973,7 @@
           "where": ["admin"],
           "term_refs": ["entity:garden"],
           "guide": "/community/steward-guide/creating-a-garden",
-          "code": ["packages/admin/src/views/Garden/CreateGarden.tsx"]
+          "code": ["packages/hub/src/views/Garden/CreateGarden.tsx"]
         },
         {
           "when": "Before work starts",
@@ -957,7 +981,7 @@
           "where": ["admin"],
           "term_refs": ["entity:action"],
           "guide": "/community/steward-guide/managing-actions",
-          "code": ["packages/admin/src/views/Actions"]
+          "code": ["packages/hub/src/views/Actions"]
         },
         {
           "when": "Before a reporting period",
@@ -965,7 +989,7 @@
           "where": ["admin"],
           "term_refs": ["entity:assessment"],
           "guide": "/community/evaluator-guide/making-an-assessment",
-          "code": ["packages/admin/src/views/Review/CreateAssessment.tsx"]
+          "code": ["packages/hub/src/views/Review/CreateAssessment.tsx"]
         },
         {
           "when": "As work comes in",
@@ -973,10 +997,7 @@
           "where": ["admin", "client"],
           "term_refs": ["entity:work-approval"],
           "guide": "/community/steward-guide/reviewing-work",
-          "code": [
-            "packages/admin/src/views/Review",
-            "packages/client/src/views/Home/WorkDashboard"
-          ]
+          "code": ["packages/hub/src/views/Review", "packages/app/src/views/Home/WorkDashboard"]
         },
         {
           "when": "When messaging is easier",
@@ -987,7 +1008,7 @@
           "code": [
             "packages/agent/src/services/reporting/review-jobs.ts",
             "packages/agent/src/services/reporting/coordinator/review-steps.ts",
-            "packages/client/src/views/Public/AgentReporting/CeremonyView.tsx"
+            "packages/app/src/views/Public/AgentReporting/CeremonyView.tsx"
           ]
         },
         {
@@ -996,23 +1017,23 @@
           "where": ["admin", "client"],
           "term_refs": ["entity:hat"],
           "code": [
-            "packages/admin/src/views/Community/components/CommunityJoinRequests.tsx",
-            "packages/admin/src/components/Garden/ManageMembersDialog.tsx",
-            "packages/admin/src/components/Garden/GardenSettingsEditor.tsx",
-            "packages/client/src/components/Features/Garden/GardenJoinRequestsQueue.tsx"
+            "packages/hub/src/views/Community/components/CommunityJoinRequests.tsx",
+            "packages/hub/src/components/Garden/ManageMembersDialog.tsx",
+            "packages/hub/src/components/Garden/GardenSettingsEditor.tsx",
+            "packages/app/src/components/Features/Garden/GardenJoinRequestsQueue.tsx"
           ]
         },
         {
           "when": "When money arrives",
-          "what": "Follow the garden's vaults and what they have paid out, deposit or withdraw, and harvest yield so it is distributed. The garden's own vaults and jar are created when the garden is minted, not set up here; the Hub's cookie jar screens create campaign jars, which are a separate thing.",
+          "what": "Follow the garden's vaults and what they have paid out, withdraw, and harvest yield so it is distributed. New deposits are paused while the vaults are updated. The garden's own vaults and jar are created when the garden is minted, not set up here; the Hub's cookie jar screens create campaign jars, which are a separate thing.",
           "where": ["admin"],
           "term_refs": ["entity:vault", "entity:cookie-jar"],
           "guide": "/community/steward-guide/funding-and-governance",
           "code": [
-            "packages/admin/src/views/Garden/Vault.tsx",
-            "packages/admin/src/components/Vault/PositionCard.tsx",
-            "packages/admin/src/views/Community/components/CommunityPayoutsTab.tsx",
-            "packages/admin/src/views/Cookies"
+            "packages/hub/src/views/Garden/Vault.tsx",
+            "packages/hub/src/components/Vault/PositionCard.tsx",
+            "packages/hub/src/views/Community/components/CommunityPayoutsTab.tsx",
+            "packages/hub/src/views/Cookies"
           ]
         },
         {
@@ -1021,7 +1042,7 @@
           "where": ["admin"],
           "term_refs": ["entity:commitment-pool"],
           "guide": "/community/steward-guide/open-a-pool",
-          "code": ["packages/admin/src/views/Garden/Pool"]
+          "code": ["packages/hub/src/views/Garden/Pool"]
         },
         {
           "when": "At the end of a period",
@@ -1029,7 +1050,7 @@
           "where": ["admin"],
           "term_refs": ["entity:hypercert"],
           "guide": "/community/steward-guide/creating-impact-certificates",
-          "code": ["packages/admin/src/views/Review/CreateHypercert.tsx"]
+          "code": ["packages/hub/src/views/Review/CreateHypercert.tsx"]
         }
       ]
     },
@@ -1043,7 +1064,7 @@
           "where": ["admin"],
           "term_refs": ["entity:assessment"],
           "guide": "/community/evaluator-guide/making-an-assessment",
-          "code": ["packages/admin/src/views/Review/CreateAssessment.tsx"]
+          "code": ["packages/hub/src/views/Review/CreateAssessment.tsx"]
         },
         {
           "when": "As evidence builds",
@@ -1051,8 +1072,8 @@
           "where": ["admin", "public"],
           "term_refs": ["entity:work"],
           "code": [
-            "packages/admin/src/views/Review",
-            "packages/client/src/views/Public/GardenDetail.tsx"
+            "packages/hub/src/views/Review",
+            "packages/app/src/views/Public/GardenDetail.tsx"
           ]
         }
       ]
@@ -1067,8 +1088,8 @@
           "where": ["public"],
           "term_refs": ["entity:garden"],
           "code": [
-            "packages/client/src/views/Public/Gardens.tsx",
-            "packages/client/src/views/Public/Impact.tsx"
+            "packages/app/src/views/Public/Gardens.tsx",
+            "packages/app/src/views/Public/Impact.tsx"
           ]
         },
         {
@@ -1077,17 +1098,17 @@
           "where": ["public"],
           "term_refs": ["entity:cookie-jar"],
           "guide": "/community/funder-guide/donating-to-a-garden",
-          "code": ["packages/client/src/views/Public/Fund.tsx"]
+          "code": ["packages/app/src/views/Public/Fund.tsx"]
         },
         {
           "when": "Giving for the long term",
-          "what": "Endow a garden: deposit into its vault, keep a position they can withdraw, and let the yield support the work.",
+          "what": "Endow a garden: deposit into its vault, keep a position they can withdraw, and let the yield support the work. New deposits are paused while the vaults are updated.",
           "where": ["public", "client"],
           "term_refs": ["entity:vault"],
           "guide": "/community/funder-guide/funding-a-garden",
           "code": [
-            "packages/client/src/views/Public/Fund.tsx",
-            "packages/client/src/components/Sheets/EndowmentSheet"
+            "packages/app/src/views/Public/Fund.tsx",
+            "packages/app/src/components/Sheets/EndowmentSheet"
           ]
         },
         {
@@ -1097,8 +1118,8 @@
           "term_refs": ["entity:vault"],
           "guide": "/community/funder-guide/withdraw-from-a-vault",
           "code": [
-            "packages/client/src/components/Public/Vault/VaultManagePositionsPanel.tsx",
-            "packages/client/src/components/Sheets/EndowmentSheet"
+            "packages/app/src/components/Public/Vault/VaultManagePositionsPanel.tsx",
+            "packages/app/src/components/Sheets/EndowmentSheet"
           ]
         },
         {
@@ -1106,7 +1127,7 @@
           "what": "Talk with Green Goods about a garden's work and funding needs, then follow its approved work on the Green Goods Website. The grant itself is arranged outside the app.",
           "where": ["public"],
           "term_refs": ["entity:garden"],
-          "code": ["packages/client/src/components/Public/PublicGetInTouch.tsx"]
+          "code": ["packages/app/src/components/Public/PublicGetInTouch.tsx"]
         }
       ]
     },
@@ -1119,14 +1140,14 @@
           "what": "Read what a garden has done: its work, its field notes and its impact.",
           "where": ["public"],
           "term_refs": ["entity:garden"],
-          "code": ["packages/client/src/views/Public/GardenDetail.tsx"]
+          "code": ["packages/app/src/views/Public/GardenDetail.tsx"]
         },
         {
           "when": "When a garden asks what to back",
           "what": "Signal support for the impact certificates that matter most to them, in a garden that has governance turned on.",
           "where": ["client"],
           "term_refs": ["entity:hypercert"],
-          "code": ["packages/client/src/components/Sheets/ConvictionSheet.tsx"]
+          "code": ["packages/app/src/components/Sheets/ConvictionSheet.tsx"]
         },
         {
           "when": "When something is missing",
@@ -1181,7 +1202,7 @@
       "guide": "/community/steward-guide/review-promises",
       "source_of_truth": [
         "packages/contracts/src/lib/CommitmentPooling/ClaimsLib.sol",
-        "packages/admin/src/views/Garden/Pool/CommitmentDialog/CommitmentClaims.tsx"
+        "packages/hub/src/views/Garden/Pool/CommitmentDialog/CommitmentClaims.tsx"
       ]
     },
     {
@@ -1310,8 +1331,8 @@
         "packages/contracts/src/lib/CommitmentPooling/CreditLib.sol",
         "packages/contracts/src/lib/CommitmentPooling/TerminalLib.sol",
         "packages/contracts/test/unit/CommitmentPoolingTerminal.t.sol",
-        "packages/client/src/views/Home/Garden/Commitment/CommitmentIdentity.tsx",
-        "packages/client/src/views/Home/Garden/Commitment/ConfirmOutcome.tsx"
+        "packages/app/src/views/Home/Garden/Commitment/CommitmentIdentity.tsx",
+        "packages/app/src/views/Home/Garden/Commitment/ConfirmOutcome.tsx"
       ]
     },
     {
@@ -1322,7 +1343,7 @@
       "example": "If your receipt says Support on its way, delivery is still pending. If a garden took up the request, check with its steward about the receiving garden's Safe.",
       "guide": "/community/gardener-guide/keep-a-promise",
       "source_of_truth": [
-        "packages/client/src/views/Home/WalletSheet/Send/WalletSupportHistory.tsx",
+        "packages/app/src/views/Home/WalletSheet/Send/WalletSupportHistory.tsx",
         "docs/docs/community/gardener-guide/keep-a-promise.mdx"
       ]
     },
@@ -1334,7 +1355,7 @@
       "guide": "/community/steward-guide/end-a-season",
       "source_of_truth": [
         "packages/contracts/src/lib/CommitmentPooling/CyclesLib.sol",
-        "packages/shared/src/hooks/admin-ui/hypercerts/types.ts",
+        "packages/shared/src/hooks/hub-ui/hypercerts/types.ts",
         "packages/shared/src/hooks/hypercerts/useMintHypercert.ts"
       ]
     },
@@ -1345,7 +1366,7 @@
       "example": "Measure soil organic matter twice a year, aiming to move from 1% to 2%.",
       "guide": "/community/evaluator-guide/making-an-assessment",
       "source_of_truth": [
-        "packages/admin/src/components/Assessment/CreateAssessmentSteps/StrategyKernelStep.tsx"
+        "packages/hub/src/components/Assessment/CreateAssessmentSteps/StrategyKernelStep.tsx"
       ]
     },
     {
@@ -1362,7 +1383,7 @@
       "meaning": "Your account address identifies your membership and records. A passkey account and a separately connected wallet are different accounts.",
       "example": "Changing sign-in methods can show a different garden list.",
       "guide": "/community/gardener-guide/installing-and-updating",
-      "source_of_truth": ["packages/client/src/views/Login/index.tsx"]
+      "source_of_truth": ["packages/app/src/views/Login/index.tsx"]
     },
     {
       "id": "passkey",
@@ -1379,7 +1400,7 @@
       "example": "Record in the field, then send from the same account and phone.",
       "guide": "/community/gardener-guide/installing-and-updating",
       "source_of_truth": [
-        "packages/client/src/routes/presentationMode.ts",
+        "packages/app/src/routes/presentationMode.ts",
         "packages/shared/src/modules/job-queue/db.ts",
         "packages/shared/src/modules/job-queue/db-schema.ts",
         "packages/shared/src/modules/job-queue/draft-connection.ts",
@@ -1401,7 +1422,7 @@
       "meaning": "A Draft is unfinished recording. To upload is saved work waiting to be sent. Sending or checking is not proof of arrival. In review waits for a steward. Approved and Rejected are recorded review decisions.",
       "example": "A work item can be Approved while a related promise still waits for counted work or confirmation.",
       "guide": "/community/gardener-guide/track-status-and-attestations",
-      "source_of_truth": ["packages/client/src/views/Home/WorkDashboard/PendingTab.tsx"]
+      "source_of_truth": ["packages/app/src/views/Home/WorkDashboard/PendingTab.tsx"]
     },
     {
       "id": "donation",
@@ -1417,7 +1438,7 @@
       "meaning": "Shares represent a deposit's portion of the endowment. Earnings support its configured destinations, rather than a return for the depositor. The amount available to withdraw can be lower than the deposit.",
       "example": "Endowed is a historical deposit total; Available is the number used when considering a withdrawal.",
       "guide": "/community/funder-guide/withdraw-from-a-vault",
-      "source_of_truth": ["packages/client/src/components/Public/PublicEndowmentPanel.tsx"]
+      "source_of_truth": ["packages/app/src/components/Public/PublicEndowmentPanel.tsx"]
     },
     {
       "id": "claim",

@@ -15,6 +15,11 @@
  * estimated WETH proceeds. Only **active** positions (shares > 0) are returned; the surface
  * shows current holdings, not historical activity.
  *
+ * A read that fails is never reported as 0. An unread value or redeemable amount
+ * is `null`, and a vault whose balance could not be read makes the list
+ * `isPartial`, so the surface can say what it could not read instead of showing
+ * a held deposit as empty.
+ *
  * The `maxLoss` used here is the canonical {@link DEFAULT_WITHDRAW_MAX_LOSS_BPS}
  * (1%), the SAME value the connected-wallet and card-wallet redeem paths pass to
  * redeem pre-check — so the "redeemable" shares shown are the shares those paths
@@ -52,10 +57,13 @@ export interface OctantVaultPosition {
   shares: bigint;
   /** Vault share decimals. Octant/Yearn V3 tokenized strategies use 18. */
   shareDecimals: number;
-  /** Current value of those shares in asset base units (`convertToAssets`). */
-  positionValue: bigint;
-  /** Redeemable shares now (`maxRedeem` at the 1% default maxLoss where supported). */
-  redeemableShares: bigint;
+  /** Current value of those shares in asset base units (`convertToAssets`), or null when it could not be read. */
+  positionValue: bigint | null;
+  /**
+   * Redeemable shares now (`maxRedeem` at the 1% default maxLoss where supported), or null
+   * when no redeem shape answered. 0 means the vault answered that nothing can be withdrawn.
+   */
+  redeemableShares: bigint | null;
   /** Estimated returned assets for `redeemableShares` (`convertToAssets`), or null when preview is unavailable. */
   estimatedRedeemAssets: bigint | null;
   explorerLink?: string;
@@ -67,7 +75,7 @@ async function readRedeemableShares(
   publicClient: OctantReadContractClient,
   vault: ReadableVault,
   owner: Address
-): Promise<bigint> {
+): Promise<bigint | null> {
   let lastError: unknown;
 
   for (const shape of OCTANT_VAULT_REDEEM_CALL_SHAPES) {
@@ -78,7 +86,8 @@ async function readRedeemableShares(
         functionName: "maxRedeem",
         args: shape.maxRedeemArgs(owner, DEFAULT_WITHDRAW_MAX_LOSS_BPS),
       });
-      return typeof result === "bigint" ? result : 0n;
+      if (typeof result === "bigint") return result;
+      lastError = { unexpectedResultType: typeof result };
     } catch (error) {
       lastError = error;
     }
@@ -90,12 +99,14 @@ async function readRedeemableShares(
     vaultAddress: vault.vaultAddress,
     owner,
   });
-  return 0n;
+  return null;
 }
 
 export interface UseOctantVaultPositionsResult {
   positions: OctantVaultPosition[];
   hasPositions: boolean;
+  /** Some vaults could not be read, so `positions` may be missing a deposit the owner holds. */
+  isPartial: boolean;
   isLoading: boolean;
   isError: boolean;
   isFetching: boolean;
@@ -161,9 +172,9 @@ async function readVaultPosition(
   const shares = typeof sharesResult === "bigint" ? sharesResult : 0n;
   if (shares <= 0n) return null;
 
-  // Secondary reads are nice-to-have: flaky conversion / maxRedeem reads must not
-  // hide a position the owner provably holds. Fall back to 0 (redeem stays
-  // unavailable, value shows as unavailable) rather than dropping the row.
+  // A flaky conversion or maxRedeem read must not hide a position the owner
+  // provably holds. An unread amount is null (the surface shows it as
+  // unavailable), never 0, and the row stays.
   const [valueResult, redeemableSharesResult] = await Promise.all([
     publicClient
       .readContract({
@@ -179,13 +190,13 @@ async function readVaultPosition(
           vaultAddress: vault.vaultAddress,
           owner,
         });
-        return 0n;
+        return null;
       }),
     readRedeemableShares(publicClient, vault, owner),
   ]);
-  const redeemableShares = typeof redeemableSharesResult === "bigint" ? redeemableSharesResult : 0n;
-  let estimatedRedeemAssets: bigint | null = 0n;
-  if (redeemableShares > 0n) {
+  const redeemableShares = redeemableSharesResult;
+  let estimatedRedeemAssets: bigint | null = redeemableShares === null ? null : 0n;
+  if (redeemableShares !== null && redeemableShares > 0n) {
     const estimatedRedeemAssetsResult = await publicClient
       .readContract({
         address: vault.vaultAddress,
@@ -209,7 +220,7 @@ async function readVaultPosition(
     assetDecimals: vault.assetDecimals,
     shareDecimals: vault.shareDecimals,
     shares,
-    positionValue: typeof valueResult === "bigint" ? valueResult : 0n,
+    positionValue: typeof valueResult === "bigint" ? valueResult : null,
     redeemableShares,
     estimatedRedeemAssets,
   };
@@ -245,7 +256,7 @@ export function useOctantVaultPositions(
     enabled,
     staleTime: STALE_TIME_FAST,
     queryFn: async () => {
-      if (!owner) return [] as OctantVaultPosition[];
+      if (!owner) return { positions: [] as OctantVaultPosition[], isPartial: false };
 
       const settled = await Promise.allSettled(
         readableVaults.map((vault) => readVaultPosition(vault, owner))
@@ -253,28 +264,37 @@ export function useOctantVaultPositions(
 
       const positions: OctantVaultPosition[] = [];
       let failures = 0;
-      for (const result of settled) {
+      settled.forEach((result, index) => {
         if (result.status === "fulfilled") {
           if (result.value) positions.push(result.value);
-        } else {
-          failures += 1;
+          return;
         }
-      }
+        failures += 1;
+        const vault = readableVaults[index];
+        logger.error("[useOctantVaultPositions] position read failed", {
+          error: result.reason,
+          chainId: vault?.chainId,
+          vaultAddress: vault?.vaultAddress,
+          owner,
+        });
+      });
 
       // Total failure (every vault read threw) is an honest error so the surface
-      // shows a retry state. A partial failure still renders what loaded.
+      // shows a retry state. A partial failure renders what loaded and says the
+      // list may be missing some.
       if (failures > 0 && failures === readableVaults.length) {
         throw new Error("Octant vault positions could not be read");
       }
 
-      return positions;
+      return { positions, isPartial: failures > 0 };
     },
   });
 
-  const positions = query.data ?? [];
+  const positions = query.data?.positions ?? [];
   return {
     positions,
     hasPositions: positions.length > 0,
+    isPartial: query.data?.isPartial ?? false,
     isLoading: query.isLoading,
     isError: query.isError,
     isFetching: query.isFetching,

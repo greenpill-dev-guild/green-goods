@@ -86,7 +86,6 @@ function patchUint8arrays() {
     return;
   }
 
-  // Patch TypeScript source
   const tsBasesPath = path.join(uint8arraysPath, "src", "util", "bases.ts");
   if (fs.existsSync(tsBasesPath)) {
     let content = fs.readFileSync(tsBasesPath, "utf8");
@@ -100,7 +99,6 @@ function patchUint8arrays() {
     }
   }
 
-  // Patch JavaScript dist
   const jsBasesPath = path.join(uint8arraysPath, "dist", "src", "util", "bases.js");
   if (fs.existsSync(jsBasesPath)) {
     let content = fs.readFileSync(jsBasesPath, "utf8");
@@ -409,7 +407,6 @@ function copyDirSync(src, dest) {
   }
 }
 
-// Main execution
 function main() {
   console.log("🔧 Applying multiformats compatibility fixes...");
 
@@ -434,5 +431,4 @@ function main() {
   }
 }
 
-// Run the fix
 main();

@@ -1,7 +1,7 @@
-type PlaywrightApp = "admin" | "client";
+type PlaywrightApp = "hub" | "app";
 
 /**
- * Where the passkey project runs the Agent's loopback reporting driver, beside the Client that
+ * Where the passkey project runs the Agent's loopback reporting driver, beside the App that
  * proxies `/api/messaging` to it. The port stays clear of 3001 to 3013, which the dev stack and
  * the contracts dual-chain test hold, and of 8787, where a hand-started driver listens.
  */
@@ -9,16 +9,16 @@ export const REPORTING_DRIVER_PORT = 3016;
 export const REPORTING_DRIVER_URL = `http://127.0.0.1:${REPORTING_DRIVER_PORT}`;
 
 const PROJECT_APPS: Readonly<Record<string, readonly PlaywrightApp[]>> = {
-  "admin-ci": ["admin"],
-  "anvil-fork": ["client"],
-  "client-ci": ["client"],
-  "client-full": ["client"],
-  chromium: ["admin"],
-  "mobile-safari": ["client"],
-  "work-exploration": ["client"],
-  "pwa-preview": ["client"],
-  "passkey-mock": ["client"],
-  performance: ["client"],
+  "hub-ci": ["hub"],
+  "anvil-fork": ["app"],
+  "app-ci": ["app"],
+  "app-full": ["app"],
+  chromium: ["hub"],
+  "mobile-safari": ["app"],
+  "work-exploration": ["app"],
+  "pwa-preview": ["app"],
+  "passkey-mock": ["app"],
+  performance: ["app"],
 };
 
 export function selectedProjectNames(argv: readonly string[]): string[] {
@@ -68,7 +68,7 @@ export function selectsProject(selectors: readonly string[], project: string): b
 
 export function resolvePlaywrightApps(
   options: { argv?: readonly string[]; playwrightApp?: string } = {}
-): { admin: boolean; client: boolean } {
+): { hub: boolean; app: boolean } {
   const selectedProjects = selectedProjectNames(options.argv ?? process.argv);
 
   if (selectedProjects.length > 0) {
@@ -78,17 +78,17 @@ export function resolvePlaywrightApps(
       if (!projectApps) {
         // Playwright accepts project-name globs. An unfamiliar selector must stay
         // conservative so a targeted run never omits a service it may require.
-        return { admin: true, client: true };
+        return { hub: true, app: true };
       }
       projectApps.forEach((app) => apps.add(app));
     }
-    return { admin: apps.has("admin"), client: apps.has("client") };
+    return { hub: apps.has("hub"), app: apps.has("app") };
   }
 
   const explicitApp = options.playwrightApp?.toLowerCase();
-  if (explicitApp === "admin") return { admin: true, client: false };
-  if (explicitApp === "client") return { admin: false, client: true };
-  return { admin: true, client: true };
+  if (explicitApp === "hub") return { hub: true, app: false };
+  if (explicitApp === "app") return { hub: false, app: true };
+  return { hub: true, app: true };
 }
 
 export function shouldUsePlaywrightIndexer(env: NodeJS.ProcessEnv = process.env): boolean {

@@ -55,7 +55,7 @@ export type { ThirdwebCheckoutClient };
 const runningServers = new WeakMap<AgentServer, ReturnType<typeof Bun.serve>>();
 
 /** Create and configure the Hono server. */
-export function createServer(deps: ServerDeps, _config?: Partial<ServerConfig>): AgentServer {
+export function createServer(deps: ServerDeps): AgentServer {
   const app = new Hono() as AgentServer;
   if (deps.betaSponsorship) registerBetaSponsorshipRoute(app, deps.betaSponsorship);
   app.onError((err, c) => {

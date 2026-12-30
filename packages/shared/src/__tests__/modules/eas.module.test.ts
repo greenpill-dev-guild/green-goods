@@ -15,10 +15,6 @@ const mockEASConfig = {
   WORK: { uid: "0xWorkSchemaUID" },
   WORK_APPROVAL: { uid: "0xApprovalSchemaUID" },
 };
-vi.mock("../../config", () => ({
-  getEASConfig: vi.fn(() => mockEASConfig),
-  DEFAULT_CHAIN_ID: 11155111,
-}));
 vi.mock("../../config/blockchain", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../../config/blockchain")>()),
   getEASConfig: vi.fn(() => mockEASConfig),
@@ -29,13 +25,6 @@ vi.mock("../../config/default-chain", () => ({
   DEFAULT_CHAIN_ID: 11155111,
 }));
 
-// Mock IPFS
-vi.mock("../../modules/data/ipfs", () => ({
-  resolveIPFSUrl: vi.fn((cid) => `https://ipfs.io/ipfs/${cid}`),
-  getFileByHash: vi.fn(async () => ({ data: new Blob(["x"]) })),
-}));
-
-// Mock graphql
 vi.mock("../../modules/data/graphql", () => ({
   easGraphQL: vi.fn((query) => query),
 }));
@@ -342,7 +331,7 @@ describe("modules/data/eas", () => {
     // EAS stores addresses checksummed and compares filters exactly, so a
     // lowercase address reads zero rows instead of failing.
     const stored = "0xA0Cf798816D4b9b9866b5330EEa46a18382f251e";
-    const lowercase = stored.toLowerCase();
+    const lowercase = stored.toLowerCase() as `0x${string}`;
 
     it.each([
       ["getWorkListPage", () => getWorkListPage(lowercase, { chainId: 11155111 }, reader)],

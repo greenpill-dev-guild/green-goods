@@ -172,8 +172,6 @@ export function useWorkForm(inputs?: WorkInput[]) {
   };
 }
 
-export type UseWorkFormReturn = ReturnType<typeof useWorkForm>;
-
 export function useWorkLocation(
   control: Control<WorkFormData>,
   setValue?: UseFormSetValue<WorkFormData>

@@ -60,9 +60,7 @@ export const GardenBannerFallback: React.FC<GardenBannerFallbackProps> = React.m
 
     return (
       <div className={cn("absolute inset-0", className)}>
-        {/* Base gradient */}
         <div className="absolute inset-0" style={{ background: gradient }} />
-        {/* Dot-grid texture overlay */}
         <div
           className="absolute inset-0"
           style={{

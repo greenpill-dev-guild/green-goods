@@ -137,11 +137,7 @@ export async function resolveAuthority(deps: AuthorityDeps, job: ClaimedJob): Pr
           },
           () => out.text("link.joinCommunityQuestion"),
           {
-            url: accountLink(
-              out,
-              out.target.binding as NonNullable<typeof out.target.binding>,
-              account.address
-            ),
+            url: accountLink(out, out.target.binding, account.address),
             label: out.text("link.joinCommunityLabel"),
           }
         );

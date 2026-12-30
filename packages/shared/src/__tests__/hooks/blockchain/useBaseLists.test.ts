@@ -13,10 +13,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createMockAction, createMockGarden } from "../../test-utils/mock-factories";
 import { renderHookWithQueryClient } from "../../test-utils/query-client-render";
 
-// ============================================
-// Mocks
-// ============================================
-
 const mockGetActions = vi.fn();
 const mockGetGardens = vi.fn();
 const mockGetGardeners = vi.fn();
@@ -25,10 +21,6 @@ vi.mock("../../../modules/data/greengoods", () => ({
   getActions: (...args: unknown[]) => mockGetActions(...args),
   getGardens: (...args: unknown[]) => mockGetGardens(...args),
   getGardeners: (...args: unknown[]) => mockGetGardeners(...args),
-}));
-
-vi.mock("../../../config/blockchain", () => ({
-  DEFAULT_CHAIN_ID: 11155111,
 }));
 
 vi.mock("../../../modules/data/graphql-client", () => ({
@@ -40,10 +32,6 @@ vi.mock("../../../config/default-chain", () => ({
   DEFAULT_CHAIN_ID: 11155111,
 }));
 
-vi.mock("wagmi", () => ({
-  useWriteContract: () => ({ writeContractAsync: vi.fn() }),
-}));
-
 vi.mock("../../../config/wallet-config", () => ({
   getWagmiConfig: () => ({}),
 }));
@@ -51,10 +39,6 @@ vi.mock("../../../config/wallet-config", () => ({
 import { GARDENS_HIDDEN_EVERYWHERE } from "../../../config/garden-visibility";
 import { useActions, useGardeners, useGardens } from "../../../hooks/blockchain/useBaseLists";
 import { Capital } from "../../../types/domain";
-
-// ============================================
-// Test helpers
-// ============================================
 
 function createQueryClient() {
   return new QueryClient({
@@ -70,10 +54,6 @@ function createQueryClient() {
   });
 }
 
-// ============================================
-// Tests
-// ============================================
-
 describe("useBaseLists", () => {
   let queryClient: QueryClient;
 
@@ -86,10 +66,6 @@ describe("useBaseLists", () => {
     onlineManager.setOnline(true);
     queryClient.clear();
   });
-
-  // ------------------------------------------
-  // useActions
-  // ------------------------------------------
 
   describe("useActions", () => {
     it("fetches and returns actions", async () => {
@@ -162,7 +138,6 @@ describe("useBaseLists", () => {
       expect(result.current.data).toBeUndefined();
       expect(result.current.isPending).toBe(true);
 
-      // Resolve the fetch
       resolvePromise!([createMockAction()]);
       await waitFor(() => {
         expect(result.current.isSuccess).toBe(true);
@@ -193,10 +168,6 @@ describe("useBaseLists", () => {
       expect(result.current.error?.message).toBe("GraphQL error");
     });
   });
-
-  // ------------------------------------------
-  // useGardens
-  // ------------------------------------------
 
   describe("useGardens", () => {
     it("fetches and returns gardens", async () => {
@@ -319,10 +290,6 @@ describe("useBaseLists", () => {
       });
     });
   });
-
-  // ------------------------------------------
-  // useGardeners
-  // ------------------------------------------
 
   describe("useGardeners", () => {
     it("fetches and returns gardeners", async () => {

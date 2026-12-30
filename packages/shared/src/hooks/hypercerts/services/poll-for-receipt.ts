@@ -7,7 +7,6 @@
  * @module hooks/hypercerts/services/poll-for-receipt
  */
 
-import type { Hex } from "viem";
 import { fromPromise } from "xstate";
 
 import { createPublicClientForChain } from "../../../config/pimlico";
@@ -45,7 +44,7 @@ export function createPollForReceiptActor(deps: MintServiceDeps) {
         "Transaction confirmation"
       );
 
-      const txHash = receipt.receipt.transactionHash as Hex;
+      const txHash = receipt.receipt.transactionHash;
       const hypercertId = extractHypercertIdFromLogs(
         receipt.logs.filter(
           (log) => log.address.toLowerCase() === contracts.hypercertMinter.toLowerCase()

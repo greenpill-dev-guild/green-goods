@@ -36,37 +36,3 @@ export const Spinner: React.FC<SpinnerProps> = ({ size = "md", className, label 
     </>
   );
 };
-
-export interface CenteredSpinnerProps extends SpinnerProps {
-  /** Full screen or container-based centering */
-  fullScreen?: boolean;
-  /** Optional message below spinner */
-  message?: string;
-}
-
-/**
- * Centered spinner with optional message
- *
- * @example
- * <CenteredSpinner fullScreen label="Loading" message="Loading your data..." />
- */
-export const CenteredSpinner: React.FC<CenteredSpinnerProps> = ({
-  fullScreen = false,
-  message,
-  ...spinnerProps
-}) => {
-  return (
-    <div
-      className={cn(
-        "flex flex-col items-center justify-center gap-3",
-        fullScreen ? "min-h-screen bg-bg-white-0" : "min-h-[200px]"
-      )}
-      role="status"
-      aria-live="polite"
-      aria-busy="true"
-    >
-      <Spinner {...spinnerProps} />
-      {message && <p className="text-sm text-text-sub-600">{message}</p>}
-    </div>
-  );
-};
