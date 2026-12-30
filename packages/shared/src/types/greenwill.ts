@@ -2,7 +2,6 @@ import type { Address } from "./domain";
 
 export type GreenWillBadgeId = `0x${string}`;
 export type GreenWillSourceRef = `0x${string}`;
-export type GreenWillBadgeSlug = "genesis" | "first-work" | "first-support";
 
 export const GREENWILL_BADGE_IDS = {
   GENESIS: "0x019f6193080fa2ce1eb4082321d3fc1563ca3ee6f96dc5b2092d4bd08cc1b2cb",
@@ -38,18 +37,6 @@ export interface GreenWillBadgeOwnership {
   issuedAt: number;
   definitionId: string;
   lastGrantId: string;
-}
-
-export interface GreenWillBadgeGrant {
-  id: string;
-  chainId: number;
-  badgeId: GreenWillBadgeId;
-  owner: Address;
-  sourceRef: GreenWillSourceRef;
-  issuer: Address;
-  unlockTokenId: bigint;
-  txHash: `0x${string}`;
-  timestamp: number;
 }
 
 export interface GreenWillBadgeView extends GreenWillBadgeDefinition {

@@ -29,7 +29,6 @@ const FIRST_SUPPORT_BADGE_ID = keccak256(stringToHex("FIRST_SUPPORT"));
 
 const mockGetGreenWillBadgeDefinitions = vi.fn();
 const mockGetGreenWillBadgesByOwner = vi.fn();
-const mockGetGreenWillRecentGrants = vi.fn();
 const mockSendContractCall = vi.fn();
 const mockSimulateContract = vi.fn();
 const mockToast = vi.hoisted(() => ({
@@ -65,10 +64,6 @@ function contractRefusal(errorName?: string) {
   return new BaseError('The contract function "claimBadge" reverted.', { cause: revert });
 }
 
-vi.mock("../../../config/blockchain", () => ({
-  DEFAULT_CHAIN_ID: 42161,
-}));
-
 vi.mock("../../../config/default-chain", () => ({
   DEFAULT_CHAIN_ID: 42161,
 }));
@@ -76,7 +71,6 @@ vi.mock("../../../config/default-chain", () => ({
 vi.mock("../../../modules/data/greenwill", () => ({
   getGreenWillBadgeDefinitions: (...args: unknown[]) => mockGetGreenWillBadgeDefinitions(...args),
   getGreenWillBadgesByOwner: (...args: unknown[]) => mockGetGreenWillBadgesByOwner(...args),
-  getGreenWillRecentGrants: (...args: unknown[]) => mockGetGreenWillRecentGrants(...args),
 }));
 
 const mockAccount = vi.hoisted(() => ({ primaryAddress: "" as string }));
@@ -115,9 +109,7 @@ import {
   useClaimFirstSupportBadge,
   useClaimFirstWorkBadge,
   useClaimGenesisBadge,
-  useGreenWillBadgeDefinitions,
   useGreenWillBadges,
-  useGreenWillRecentGrants,
 } from "../../../hooks/greenwill";
 
 describe("hooks/greenwill", () => {
@@ -126,34 +118,6 @@ describe("hooks/greenwill", () => {
     vi.useRealTimers();
     mockAccount.primaryAddress = TEST_USER;
     mockSimulateContract.mockResolvedValue({ result: undefined });
-  });
-
-  it("loads badge definitions with the default chain", async () => {
-    mockGetGreenWillBadgeDefinitions.mockResolvedValueOnce([
-      {
-        id: "42161:genesis",
-        chainId: TEST_CHAIN_ID,
-        badgeId: GENESIS_BADGE_ID,
-        slug: "genesis",
-        metadataURI: "ipfs://genesis",
-        validator: TEST_GREENWILL,
-        authorizedIssuer: TEST_GREENWILL,
-        unlockLock: TEST_GREENWILL,
-        claimable: true,
-        active: true,
-        holderCount: 1,
-        grantCount: 1,
-        updatedAt: 1,
-      },
-    ]);
-
-    const { result } = renderHookWithQueryClient(() => useGreenWillBadgeDefinitions());
-
-    await waitFor(() => expect(result.current.isSuccess).toBe(true));
-
-    expect(mockGetGreenWillBadgeDefinitions).toHaveBeenCalledWith(TEST_CHAIN_ID);
-    expect(result.current.badgeDefinitions).toHaveLength(1);
-    expect(result.current.badgeDefinitions[0]?.slug).toBe("genesis");
   });
 
   it("combines definitions and ownership into earned and claimable badge lists", async () => {
@@ -233,29 +197,6 @@ describe("hooks/greenwill", () => {
       "first-support",
     ]);
     expect(result.current.badges.find((badge) => badge.slug === "genesis")?.owned).toBe(true);
-  });
-
-  it("loads recent grants", async () => {
-    mockGetGreenWillRecentGrants.mockResolvedValueOnce([
-      {
-        id: "grant-1",
-        chainId: TEST_CHAIN_ID,
-        badgeId: GENESIS_BADGE_ID,
-        owner: TEST_USER.toLowerCase(),
-        sourceRef: "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
-        issuer: TEST_GREENWILL,
-        unlockTokenId: 1n,
-        txHash: "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-        timestamp: 1710000020,
-      },
-    ]);
-
-    const { result } = renderHookWithQueryClient(() => useGreenWillRecentGrants({ limit: 5 }));
-
-    await waitFor(() => expect(result.current.isSuccess).toBe(true));
-
-    expect(mockGetGreenWillRecentGrants).toHaveBeenCalledWith(TEST_CHAIN_ID, 5);
-    expect(result.current.grants).toHaveLength(1);
   });
 
   it("claims the genesis badge through the registry", async () => {

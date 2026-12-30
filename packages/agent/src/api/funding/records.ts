@@ -40,7 +40,7 @@ export function buildFundingReceiptUrl(
   intentId: string,
   receiptToken: string
 ): FundingReceiptUrl {
-  return `${sourceRoute}?intent=${intentId}#receiptToken=${receiptToken}` as FundingReceiptUrl;
+  return `${sourceRoute}?intent=${intentId}#receiptToken=${receiptToken}`;
 }
 
 export function createFundingIntentRecord(input: {

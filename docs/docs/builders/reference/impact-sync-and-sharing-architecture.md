@@ -9,8 +9,8 @@ feature_status: Planned
 source_of_truth:
   - packages/shared/src/ontology/green-goods-ontology.json
   - packages/shared/src/utils/app/clipboard.ts
-  - packages/client/src/views/Home/Garden/shareGarden.ts
-  - packages/client/src/views/Public/WorkDetail.tsx
+  - packages/app/src/views/Home/Garden/shareGarden.ts
+  - packages/app/src/views/Public/WorkDetail.tsx
   - packages/shared/src/modules/work/work-visibility.ts
   - packages/agent/src/services/db.ts
 ---
@@ -459,7 +459,7 @@ flowchart TD
 
 Public pages require crawlable server/static HTML, canonical HTTPS URLs, per-snapshot Open Graph
 and X metadata, accessible text and stable public images. The existing public work detail page
-(`packages/client/src/views/Public/WorkDetail.tsx`) already serves a curated reader view.
+(`packages/app/src/views/Public/WorkDetail.tsx`) already serves a curated reader view.
 Apply Shared’s visibility policy on each source's recorded chain before approval. If the chain
 is missing or unsupported, block publication. The existing work detail route reads live data on
 the default chain. Give each approved snapshot version its own canonical URL. The rendering route

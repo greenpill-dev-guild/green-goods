@@ -12,9 +12,7 @@
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-// ============================================
 // Mocks (must be before imports)
-// ============================================
 
 const mockGetGardenAssessments = vi.fn();
 vi.mock("../../../modules/data/eas", () => ({
@@ -50,15 +48,9 @@ vi.mock("../../../config/query-keys/garden", () => ({
   },
 }));
 
-// ============================================
 // Import after mocks
-// ============================================
 
 import { useGardenAssessments } from "../../../hooks/assessment/useGardenAssessments";
-
-// ============================================
-// Tests
-// ============================================
 
 describe("useGardenAssessments", () => {
   const GARDEN_ADDRESS = "0x1234567890123456789012345678901234567890";

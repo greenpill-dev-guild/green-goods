@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Shared tests import test-utils leaf modules, not the barrel. The barrel re-exports every
 // fixture, fake and Testing Library, so each test file that imports it loads all of them; measured
-// over the 55 files that did, leaf imports cut their summed import time by 27–29%. Admin and Client
+// over the 55 files that did, leaf imports cut their summed import time by 27–29%. Hub and App
 // keep `@green-goods/shared/testing`, and the barrel's own tests inside test-utils/ may import it.
 import { existsSync, globSync, readFileSync, realpathSync } from "node:fs";
 import path from "node:path";

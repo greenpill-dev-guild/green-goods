@@ -1,10 +1,9 @@
 /**
  * Install action dispatcher for public install CTAs.
  *
- * Public install CTAs render `data-install-action` from `useInstallGuidance`
- * and previously navigated to `#install`, which scrolled to a section that
- * carried the same anchor — a dead-end loop. This helper turns the action
- * type into a real handler so each CTA actually does something.
+ * Public install CTAs render `data-install-action` from `useInstallGuidance`.
+ * This helper turns the action type into a real handler: a link to `#install`
+ * is a dead end for a CTA that already sits in that section.
  *
  * The handler is a plain function, not a hook, so callers can pass deps
  * once at the top of the component and reuse the result without extra

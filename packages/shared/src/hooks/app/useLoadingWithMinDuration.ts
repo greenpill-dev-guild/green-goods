@@ -67,7 +67,6 @@ export function useLoadingWithMinDuration(
     if (isLoading && !timedOut && !hasData) {
       maxTimerRef.current = setTimeout(() => setTimedOut(true), maxMs);
     }
-    // Clear timeout if loading completes or data arrives
     if (!isLoading || hasData) {
       clearTimeout(maxTimerRef.current);
       if (!isLoading) setTimedOut(false);

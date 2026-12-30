@@ -27,7 +27,7 @@ on the Agent's existing bot. Decisions and the way back to WhatsApp:
   runs its Telegram runtime; `startReporting` reports its channels.
 - `packages/agent/src/index.ts`: reporting starts before the bot; polling starts after the HTTP
   server, because Telegraf's polling `launch()` settles only when polling stops.
-- `packages/client/vite.config.ts`: `REPORTING_AGENT_URL` points the dev proxy at a running Agent.
+- `packages/app/vite.config.ts`: `REPORTING_AGENT_URL` points the dev proxy at a running Agent.
 
 ## What remains
 

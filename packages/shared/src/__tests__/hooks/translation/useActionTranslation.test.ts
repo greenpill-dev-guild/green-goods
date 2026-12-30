@@ -10,13 +10,7 @@
  */
 
 import { renderHook } from "@testing-library/react";
-import React from "react";
-import { IntlProvider } from "react-intl";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-
-// ============================================
-// Mocks
-// ============================================
 
 vi.mock("../../../modules/app/logger", () => ({
   logger: {
@@ -27,23 +21,11 @@ vi.mock("../../../modules/app/logger", () => ({
   },
 }));
 
-// ============================================
 // Import after mocks
-// ============================================
 
 import { useActionTranslation } from "../../../hooks/translation/useActionTranslation";
 import type { Action } from "../../../types/domain";
-
-// ============================================
-// Test Helpers
-// ============================================
-
-/** `locale` is the language on screen, which is what react-intl reports to the hook. */
-function createWrapper(locale: "en" | "es" | "pt" = "en") {
-  return function Wrapper({ children }: { children: React.ReactNode }) {
-    return React.createElement(IntlProvider, { locale }, children);
-  };
-}
+import { createWrapper } from "../../test-utils/intl-wrapper";
 
 function createAction(overrides: Partial<Action> = {}): Action {
   return {
@@ -65,10 +47,6 @@ function createAction(overrides: Partial<Action> = {}): Action {
     ...overrides,
   } as Action;
 }
-
-// ============================================
-// Tests
-// ============================================
 
 describe("useActionTranslation", () => {
   beforeEach(() => {

@@ -39,7 +39,7 @@ Path A, and a clear check at each step so you know it worked.
 
 <figure className="gg-figure">
      <img src="/img/builders/site-home.webp" alt="The Green Goods home page, with the headline From good intentions to green outcomes and an Explore Gardens button over a photo of a garden at sunset" loading="lazy" width="2000" height="1250" />
-     <figcaption>The client opens on the public website; the installed app has its own interface.</figcaption>
+     <figcaption>The app opens on the public website; the installed app has its own interface.</figcaption>
    </figure>
 
 Green Goods is a [Bun](https://bun.sh) monorepo with seven packages spanning a React PWA, Solidity
@@ -94,7 +94,7 @@ confirm is a real production transaction, so don't confirm one while you're expl
    bun run dev:health -- web
    ```
 
-4. Start the client, admin, docs, and Storybook:
+4. Start the app, hub, docs, and Storybook:
 
    ```bash
    bun run dev -- web
@@ -105,14 +105,14 @@ confirm is a real production transaction, so don't confirm one while you're expl
 
    | Surface | URL |
    |---|---|
-   | Client (Green Goods Website + App) | [https://localhost:3001](https://localhost:3001) |
-   | Admin (Green Goods Hub) | [https://localhost:3002](https://localhost:3002) |
+   | App (Green Goods Website + App) | [https://localhost:3001](https://localhost:3001) |
+   | Hub (Green Goods Hub) | [https://localhost:3002](https://localhost:3002) |
    | Docs (this site) | [http://localhost:3003](http://localhost:3003) |
    | Storybook | [http://localhost:3004](http://localhost:3004) |
 
 
 
-   The client and admin run over HTTPS with a local certificate from
+   The app and hub run over HTTPS with a local certificate from
    [mkcert](https://github.com/FiloSottile/mkcert). The first time, you may be asked for your
    password so your machine can trust that certificate.
 
@@ -125,7 +125,7 @@ confirm is a real production transaction, so don't confirm one while you're expl
    Without an indexer, expect messages where garden data would be: "This public record is
    temporarily unavailable" on the website, "Couldn't load your gardens" in the App, and "Can't load
    garden access" in the Hub. Your setup is fine; [add indexed data](#add-indexed-data) to go
-   further. The [Admin package guide](./packages/admin) shows the Hub's Review workspace with data.
+   further. The [Hub package guide](./packages/hub) shows the Hub's Review workspace with data.
 
 6. Confirm the services respond. Run this smoke check in a second terminal. It submits no
    transactions:
@@ -163,8 +163,8 @@ views show an error message instead. There is no public hosted indexer to connec
 
 ## Path B: run the connected local stack
 
-The team stack runs the agent API and the Envio indexer on your machine, next to the client and
-admin, so you can change them and see the result end to end.
+The team stack runs the agent API and the Envio indexer on your machine, next to the app and
+hub, so you can change them and see the result end to end.
 
 1. Start OrbStack or Docker Desktop. The local indexer runs in containers.
 
@@ -190,7 +190,7 @@ admin, so you can change them and see the result end to end.
    bun run dev
    ```
 
-   The default mode, `local`, brings up the client and admin, the agent on port 3005, and the
+   The default mode, `local`, brings up the app and hub, the agent on port 3005, and the
    indexer: GraphQL on 3006, the indexer itself on 3007, and Postgres on 3008.
 
 5. **Checkpoint**: verify the stack in one command.
@@ -211,7 +211,7 @@ Each mode takes the same name in all three commands, for example `bun run dev --
 `bun run dev:health -- full` and `bun run dev:smoke -- full`:
 
 - **`full`** adds this docs site and Storybook to the default stack, and opens a browser tab.
-- **`web`** is Path A: only the browser surfaces (client, admin, docs, Storybook) against the live
+- **`web`** is Path A: only the browser surfaces (app, hub, docs, Storybook) against the live
   chain. Indexed data and agent features work only if a local indexer and agent already run.
 - **`prod`** starts the same browser surfaces against the hosted agent and indexer. It is for team
   members: it needs `VITE_ENVIO_INDEXER_URL` set in the command's environment to the hosted
@@ -223,7 +223,7 @@ Each mode takes the same name in all three commands, for example `bun run dev --
   Arbitrum: it syncs from Envio's hosted HyperSync source, which never sees a local fork, so
   indexed views won't show what you do on the fork. Restarting Anvil resets the fork, and
   passkeys don't work there.
-- **Service names** start a narrower set: `bun run dev -- client admin` starts just those two,
+- **Service names** start a narrower set: `bun run dev -- app hub` starts just those two,
   without the agent or indexer behind them.
 
 [ONBOARDING.md](https://github.com/greenpill-dev-guild/green-goods/blob/develop/ONBOARDING.md#development-modes)
@@ -281,9 +281,9 @@ uploads, or transactions work; each of those needs its own credentials and its o
   which launcher owns it. Reuse a compatible service, and never stop a listener you didn't start.
 - **The health check flags something.** Fix exactly what it names, then rerun it with the same
   mode.
-- **The client or admin stops with an `mkcert` error.** The local certificate couldn't be installed,
+- **The app or hub stops with an `mkcert` error.** The local certificate couldn't be installed,
   which is common in containers. Start with `SKIP_MKCERT=true bun run dev -- web` and open the
-  client and admin at `http://localhost:3001` and `http://localhost:3002`.
+  app and hub at `http://localhost:3001` and `http://localhost:3002`.
 - **Path B fails early.** Make sure OrbStack or Docker Desktop is actually running; the local
   indexer needs it.
 - **You need to stop or reset.** `Ctrl-C` stops the services a launcher started. `bun run dev -- stop`

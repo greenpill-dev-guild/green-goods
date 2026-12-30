@@ -1,6 +1,5 @@
 // Providers — EXPLICIT EXPORTS for tree-shaking
 
-// App Provider
 export type {
   AppDataProps,
   InstallState,
@@ -35,17 +34,12 @@ export {
   DevAuthProvider,
 } from "./DevAuthProvider";
 
-// Job Queue Provider
 export { JobQueueProvider, useJobQueue, useQueueStats } from "./JobQueue";
 
-// Work Provider
-export type { WorkDataProps, WorkFormValue, WorkSelectionValue } from "./Work";
+export type { WorkFormValue, WorkSelectionValue } from "./Work";
 export {
   useWorkFormContext,
   useWorkSelection,
   WorkProvider,
   WorkTab,
 } from "./Work";
-// Compatibility exports
-// Prefer useWorkSelection/useWorkFormContext in new code.
-export { useWork } from "./Work";

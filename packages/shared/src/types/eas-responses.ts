@@ -13,10 +13,6 @@
 
 import type { Address } from "./domain";
 
-// ============================================
-// Raw Attestation Types
-// ============================================
-
 export interface EASAttestationRaw {
   id: string;
   attester: Address;
@@ -27,10 +23,6 @@ export interface EASAttestationRaw {
   schemaId?: string;
 }
 
-export interface EASAttestationsResponse {
-  attestations: EASAttestationRaw[];
-}
-
 export interface EASDecodedField {
   name: string;
   value: {
@@ -38,10 +30,6 @@ export interface EASDecodedField {
     hex?: string;
   };
 }
-
-// ============================================
-// Parsed Attestation Types
-// ============================================
 
 export interface EASGardenAssessment {
   id: string;

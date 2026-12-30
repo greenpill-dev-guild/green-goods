@@ -115,12 +115,10 @@ export function detectMobileBrowser(
     };
   }
 
-  // iOS browser detection
   if (platform === "ios") {
     // On iOS, only Safari supports true PWA installation
     // All other browsers use WebKit but can't install PWAs
 
-    // Chrome on iOS
     if (/CriOS/i.test(ua)) {
       return {
         browser: "chrome",
@@ -131,7 +129,6 @@ export function detectMobileBrowser(
       };
     }
 
-    // Firefox on iOS
     if (/FxiOS/i.test(ua)) {
       return {
         browser: "firefox",
@@ -142,7 +139,6 @@ export function detectMobileBrowser(
       };
     }
 
-    // Edge on iOS
     if (/EdgiOS/i.test(ua)) {
       return {
         browser: "edge",
@@ -153,7 +149,6 @@ export function detectMobileBrowser(
       };
     }
 
-    // Opera on iOS
     if (/OPiOS/i.test(ua) || /OPT\//i.test(ua)) {
       return {
         browser: "opera",
@@ -164,7 +159,6 @@ export function detectMobileBrowser(
       };
     }
 
-    // Brave on iOS
     if (/Brave/i.test(ua) || isBraveBrand) {
       return {
         browser: "brave",
@@ -175,7 +169,6 @@ export function detectMobileBrowser(
       };
     }
 
-    // DuckDuckGo on iOS
     if (/DuckDuckGo/i.test(ua)) {
       return {
         browser: "duckduckgo",
@@ -260,7 +253,6 @@ export function detectMobileBrowser(
       };
     }
 
-    // Firefox on Android
     if (/Firefox/i.test(ua)) {
       return {
         browser: "firefox",
@@ -271,7 +263,6 @@ export function detectMobileBrowser(
       };
     }
 
-    // DuckDuckGo on Android
     if (/DuckDuckGo/i.test(ua)) {
       return {
         browser: "duckduckgo",

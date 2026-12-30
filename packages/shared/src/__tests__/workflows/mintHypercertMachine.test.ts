@@ -9,27 +9,6 @@ import type { Address, Hex } from "viem";
 import { describe, expect, it } from "vitest";
 import { createActor, fromPromise } from "xstate";
 
-// Custom waitFor that doesn't require DOM (for pure XState tests)
-async function waitFor(
-  callback: () => void | Promise<void>,
-  options: { timeout?: number } = {}
-): Promise<void> {
-  const { timeout = 5000 } = options;
-  const start = Date.now();
-
-  while (true) {
-    try {
-      await callback();
-      return;
-    } catch {
-      if (Date.now() - start >= timeout) {
-        throw new Error(`waitFor timed out after ${timeout}ms`);
-      }
-      await Promise.resolve();
-    }
-  }
-}
-
 import { TOTAL_UNITS } from "../../lib/hypercerts/constants";
 import {
   type MintHypercertInput,
@@ -37,10 +16,7 @@ import {
   type MintHypercertSigningInput,
   mintHypercertMachine,
 } from "../../workflows/mintHypercert";
-
-// ============================================
-// Test Fixtures
-// ============================================
+import { waitFor } from "../test-utils/wait-for";
 
 const MOCK_GARDEN_ADDRESS = "0xGarden12345678901234567890123456789012345" as Address;
 const MOCK_METADATA_CID = "QmTestMetadata123456789";
@@ -112,21 +88,15 @@ function createHangingActor<T, TInput = MintHypercertInput>() {
   return fromPromise<T, TInput>(() => new Promise<T>(() => {}));
 }
 
-// Helper to create a resolving actor
 function createResolvingActor<T, TInput = MintHypercertInput>(value: T) {
   return fromPromise<T, TInput>(() => Promise.resolve(value));
 }
 
-// Helper to create a rejecting actor
 function createRejectingActor<TOutput, TInput = MintHypercertInput>(error: Error | string) {
   return fromPromise<TOutput, TInput>(() =>
     Promise.reject(typeof error === "string" ? new Error(error) : error)
   );
 }
-
-// ============================================
-// Machine State Tests
-// ============================================
 
 describe("workflows/mintHypercertMachine", () => {
   describe("Initial State", () => {
@@ -232,7 +202,6 @@ describe("workflows/mintHypercertMachine", () => {
         expect(actor.getSnapshot().value).toBe("confirmed");
       });
 
-      // Verify state progression
       expect(stateHistory).toContain("idle");
       expect(stateHistory).toContain("uploadingMetadata");
       expect(stateHistory).toContain("uploadingAllowlist");
@@ -458,7 +427,6 @@ describe("workflows/mintHypercertMachine", () => {
       // Retry - this increments retryCount to 1
       actor.send({ type: "RETRY" });
 
-      // Should succeed now
       await waitFor(() => {
         expect(actor.getSnapshot().value).toBe("confirmed");
       });

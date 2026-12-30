@@ -422,6 +422,29 @@ describe("explicit passkey batching", () => {
       sender.submitAtomicBatch(calls, { batchBudget: passkeyBudget })
     ).resolves.toMatchObject({ status: "unresolved" });
   });
+  it("asks for the receipt of a batch the bundler never answered, and accepts what it shows", async () => {
+    const { sender, client, calls } = passkey();
+    const answer = client.sendUserOperation.getMockImplementation()!;
+    const lost = new Error("The request took too long to respond.");
+    client.sendUserOperation.mockImplementation(async (parameters) => {
+      await answer(parameters);
+      throw lost;
+    });
+    const onBroadcastReference = vi.fn();
+    const options = { batchBudget: passkeyBudget, onBroadcastReference };
+
+    client.waitForUserOperationReceipt.mockRejectedValueOnce(new Error("no receipt"));
+    await expect(sender.submitAtomicBatch(calls, options)).resolves.toMatchObject({
+      status: "unresolved",
+      reference: { kind: "user-operation" },
+    });
+    expect(onBroadcastReference).not.toHaveBeenCalled();
+
+    await expect(sender.submitAtomicBatch(calls, options)).resolves.toMatchObject({
+      status: "confirmed",
+    });
+    expect(onBroadcastReference).toHaveBeenCalledOnce();
+  });
   it("sends all calls in one UserOperation", async () => {
     const { sender, client, calls } = passkey();
     expect(

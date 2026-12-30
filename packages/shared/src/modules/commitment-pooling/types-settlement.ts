@@ -1,6 +1,5 @@
 import type { Address } from "../../types/domain";
 import type { HexString } from "./types-core";
-import type { CommitmentSettlementFlow, DisbursementKind } from "./types-vocabulary";
 import type { SettlementDeliveryState } from "./settlement";
 
 export interface GardenerSettlementReceipt {
@@ -81,92 +80,6 @@ export interface SettlementSubjectRecord {
   updatedAt: number;
 }
 
-export interface SettlementMessageRecord {
-  id: string;
-  chainId: number;
-  messageId: HexString;
-  executionKey: HexString;
-  direction: "COMMAND" | "ACKNOWLEDGMENT";
-  status: string;
-  isBatch: boolean;
-  subjectId: bigint;
-  attempt: number | null;
-  destinationPeer: Address | null;
-  destinationGasLimit: number | null;
-  protocolVersion: number;
-  commandPayloadHash: HexString | null;
-  sourceChainId: number;
-  destinationChainId: number;
-  fee: bigint | null;
-  reserveFunded: boolean | null;
-  failureCode: number | null;
-  txHash: HexString;
-  createdAt: number;
-  updatedAt: number;
-}
-
-export interface SettlementExecutionRecord {
-  id: string;
-  chainId: number;
-  sourceChainId: number;
-  executionKey: HexString;
-  commandMessageId: HexString;
-  acknowledgmentReceiver: Address;
-  protocolVersion: number;
-  executorGarden: Address;
-  isBatch: boolean;
-  settlementId: bigint;
-  attempt: number;
-  status: string;
-  failureCode: number;
-  txHash: HexString;
-  acknowledgmentMessageId: HexString | null;
-  acknowledgmentSent: boolean;
-  acknowledgmentDeferralCode: string;
-  createdAt: number;
-  updatedAt: number;
-}
-
-export interface SettlementSubjectDetail {
-  subject: SettlementSubjectRecord;
-  command: SettlementMessageRecord | null;
-  acknowledgment: SettlementMessageRecord | null;
-  execution: SettlementExecutionRecord | null;
-}
-
-export interface CommitmentPayoutPlanRecord {
-  id: string;
-  chainId: number;
-  payoutPlanId: bigint;
-  commitmentId: bigint;
-  payerGarden: Address;
-  payerGardenId: string;
-  providerGarden: Address;
-  providerGardenId: string;
-  settlementFlow: keyof typeof CommitmentSettlementFlow;
-  payoutKind: keyof typeof DisbursementKind;
-  declaredAmount: bigint;
-  gardenRetainedAmount: bigint;
-  contributorPayoutTotal: bigint;
-  beneficiaryGarden: Address | null;
-  beneficiaryRecipient: Address | null;
-  beneficiaryAmount: bigint;
-  beneficiaryDisbursementId: bigint | null;
-  recognitionSnapshotHash: HexString;
-  paymentSnapshotHash: HexString;
-  paymentSnapshotVersion: number;
-  finalized: boolean;
-  status: string;
-  payablePayoutCount: number;
-  preparedPayoutCount: number;
-  confirmedPayoutCount: number;
-  failedPayoutCount: number;
-  cancelledPayoutCount: number;
-  createdAt: number;
-  finalizedAt: number | null;
-  updatedAt: number;
-}
-
 export interface ContributorPayoutRecord {
   id: string;
   chainId: number;
@@ -184,12 +97,6 @@ export interface ContributorPayoutRecord {
   editedBy: Address;
   createdAt: number;
   updatedAt: number;
-}
-
-export interface CommitmentPayoutPlanDetail {
-  plan: CommitmentPayoutPlanRecord;
-  contributorPayouts: ContributorPayoutRecord[];
-  disbursements: SettlementSubjectRecord[];
 }
 
 export interface SettlementAccountRecord {

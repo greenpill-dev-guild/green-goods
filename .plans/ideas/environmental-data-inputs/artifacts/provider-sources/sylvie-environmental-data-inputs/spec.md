@@ -17,7 +17,7 @@ Integrate Sylvie as an environmental/reforestation data input for Green Goods op
 - `packages/agent/src/partners/sylvie.ts` normalizes Sylvie responses into a partner verification result.
 - `packages/agent/src/services/attestationWriter.ts` writes Green Goods trusted-attester EAS attestations.
 - `packages/shared/src/hooks/useWorkAttestations.ts` queries EAS directly for admin display.
-- `packages/admin` renders advisory verification badges in the work review flow.
+- `packages/hub` renders advisory verification badges in the work review flow.
 
 ## Constraints
 

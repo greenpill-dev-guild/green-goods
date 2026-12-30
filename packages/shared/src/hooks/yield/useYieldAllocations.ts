@@ -103,7 +103,7 @@ export function useYieldAllocations(
     placeholderData: [],
   });
 
-  const allocations = (query.data ?? []) as YieldAllocation[];
+  const allocations = query.data ?? [];
   return {
     ...query,
     allocations,

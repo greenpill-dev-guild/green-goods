@@ -8,7 +8,6 @@
 import { Confidence, VerificationMethod, type WorkApprovalDraft } from "@green-goods/shared/types";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-// Mock dependencies
 vi.mock("../../config/blockchain", () => ({
   getEASConfig: vi.fn(() => ({
     EAS_CONTRACT: "0xEASContract",

@@ -137,14 +137,6 @@ export interface DirectoryMember {
   sharedGardens: RecipientGardenMembership[];
 }
 
-/** A garden row for the "browse all gardens" drill-down list. */
-export interface RecipientGardenSummary {
-  gardenId: string;
-  gardenName: string;
-  memberCount: number;
-  isMine: boolean;
-}
-
 export interface RecipientDirectory {
   /** Gardens the current user is a member of — members shown inline. */
   myGardens: RecipientGardenGroup[];

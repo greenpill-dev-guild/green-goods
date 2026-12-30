@@ -9,10 +9,6 @@
 import { describe, expect, it } from "vitest";
 import { categorizeError } from "../../../utils/errors/categorize-error";
 
-// ============================================
-// Network errors
-// ============================================
-
 describe("categorizeError", () => {
   describe("network category", () => {
     const networkMessages = [
@@ -30,10 +26,6 @@ describe("categorizeError", () => {
     });
   });
 
-  // ------------------------------------------
-  // Auth errors
-  // ------------------------------------------
-
   describe("auth category", () => {
     const authMessages = [
       "Unauthorized access",
@@ -47,10 +39,6 @@ describe("categorizeError", () => {
       expect(categorizeError(new Error(msg)).category).toBe("auth");
     });
   });
-
-  // ------------------------------------------
-  // Permission errors
-  // ------------------------------------------
 
   describe("permission category", () => {
     const permissionMessages = [
@@ -67,10 +55,6 @@ describe("categorizeError", () => {
       expect(categorizeError(new Error(msg)).category).toBe("permission");
     });
   });
-
-  // ------------------------------------------
-  // Blockchain errors
-  // ------------------------------------------
 
   describe("blockchain category", () => {
     const blockchainMessages = [
@@ -105,10 +89,6 @@ describe("categorizeError", () => {
     });
   });
 
-  // ------------------------------------------
-  // Storage errors
-  // ------------------------------------------
-
   describe("storage category", () => {
     const storageMessages = [
       "Exceeded storage quota",
@@ -125,10 +105,6 @@ describe("categorizeError", () => {
       expect(categorizeError(new Error(msg)).category).toBe("storage");
     });
   });
-
-  // ------------------------------------------
-  // Validation errors
-  // ------------------------------------------
 
   describe("validation category", () => {
     const validationMessages = [
@@ -149,10 +125,6 @@ describe("categorizeError", () => {
       expect(categorizeError(new Error(msg)).category).toBe("validation");
     });
   });
-
-  // ------------------------------------------
-  // Unknown / fallback
-  // ------------------------------------------
 
   describe("unknown category", () => {
     it("categorizes unrecognized errors as unknown", () => {
@@ -177,10 +149,6 @@ describe("categorizeError", () => {
       expect(result.message).toBe("An unexpected error occurred");
     });
   });
-
-  // ------------------------------------------
-  // Metadata extraction
-  // ------------------------------------------
 
   describe("metadata extraction", () => {
     it("extracts Error name as metadata", () => {
@@ -213,10 +181,6 @@ describe("categorizeError", () => {
     });
   });
 
-  // ------------------------------------------
-  // Input type handling
-  // ------------------------------------------
-
   describe("input type handling", () => {
     it("accepts string input directly", () => {
       const result = categorizeError("User rejected the request");
@@ -240,10 +204,6 @@ describe("categorizeError", () => {
       expect(result.message).toBe("42");
     });
   });
-
-  // ------------------------------------------
-  // Priority / ordering
-  // ------------------------------------------
 
   describe("pattern priority", () => {
     it("matches earlier patterns first (network before blockchain for 'timeout')", () => {
