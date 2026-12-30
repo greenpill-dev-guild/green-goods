@@ -26,6 +26,8 @@ const MENU_HINTS: Partial<Record<ReportingCopyKey, ReportingCopyKey>> = {
 };
 
 export interface ReplyTarget {
+  /** Require this binding and identity epoch to remain active through delivery. */
+  requireActive?: boolean;
   conversationId: string;
   subjectId: string;
   binding: ParticipantBinding | null;
@@ -154,7 +156,7 @@ export class ConversationWriter {
       operationId: operationId ?? null,
       dedupeKey: `${this.target.dedupePrefix}:${index}:${kind}`,
       replyKind: kind,
-      audience: "conversation",
+      audience: this.target.requireActive ? "bound_participant" : "conversation",
       message: menu ? { ...message, menu } : message,
     });
   }

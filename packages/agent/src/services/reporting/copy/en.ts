@@ -323,6 +323,8 @@ export const EN_REPORTING_COPY = {
   "publish.published": "Your report is published ✅",
   "grant.active":
     "Reporting in chat is on for {garden} until {until}. I'll still ask you to confirm each report.",
+  "grant.checking":
+    "I can't tell yet whether it was sent. I'm checking the chain and won't send it again. I'll tell you what I find.",
   "grant.unavailable":
     "I can't publish this one from chat: the reporting permission is paused, used up or has ended. Confirm again and I'll send you a page to sign it yourself.",
   "grant.paused":
