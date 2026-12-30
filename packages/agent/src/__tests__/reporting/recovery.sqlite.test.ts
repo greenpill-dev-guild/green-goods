@@ -59,6 +59,20 @@ async function startRecovery(person: Person = NEW_PHONE): Promise<TestBrowser> {
 }
 
 describe("recovery", () => {
+  it("purges refused messages before the recovered account loses its old chat", async () => {
+    await linkedOwnerWithDraft();
+    for (let i = 0; i < 11; i++) await harness.post(harness.message(ADA, { text: "status" }));
+    const retained = () =>
+      one<{ n: number }>(
+        "SELECT COUNT(*) AS n FROM inbox_events WHERE shed_reason IS NOT NULL AND payload_ciphertext IS NOT NULL"
+      ).n;
+    expect(retained()).toBeGreaterThan(0);
+    await harness.drain();
+    const browser = await startRecovery();
+    await finishRecovery(browser);
+    expect(retained()).toBe(0);
+  });
+
   it("moves the account and its unfinished report to the new chat and closes the old one", async () => {
     await linkedOwnerWithDraft();
     const participant = one<{ participant_id: string }>(
