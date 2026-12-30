@@ -167,7 +167,7 @@ sequenceDiagram
   Note over Ph,H: With no link, the same records travel as an encrypted file a person carries across
 ```
 
-The app, the extension and the Hub page each have their own storage. Records cross by the direct link, which for the pilot is built in the extension only (D66, D80), or by an encrypted file a person carries across (D21). The extension keeps receiving while the Hub is closed, and decisions wait for the Hub. The link needs a shared local network. Pairing, reconnecting and a phone acting as the hotspot have not run on any device (D70, O23, O25).
+The app, the extension and the Hub page each have their own storage. Records cross by the direct link, which for the pilot is built in the extension only (D66, D80), or by an encrypted file a person carries across (D21). The extension keeps receiving while the Hub is closed or locked, and decisions wait for the Hub. The link needs a shared local network. Pairing, reconnecting and a phone acting as the hotspot have not run on any device (D70, O23, O25).
 
 ### Share and recipient review
 
@@ -275,7 +275,7 @@ sequenceDiagram
   Note over G,C: Balances shown offline are last-known, with their date
 ```
 
-A claim inside the weekly limit needs no steward (D137), and it asks its claimant once, on its page (D177). A voucher award, a vault action and a support allocation are prepared the same way, under today's rules on who approves each (D40). Certificates are left out of the first version (D142). F7 designs the intention and who may confirm each kind.
+A claim inside the weekly limit needs no steward (D137), and it asks its claimant once when it is made, on its page (D177). A voucher award, a vault action and a support allocation are prepared the same way, under today's rules on who approves each (D40). Certificates are left out of the first version (D142). F7 designs the intention and who may confirm each kind.
 
 ### Removing a device
 
@@ -368,7 +368,7 @@ Between a local garden and the chain sits the Public kind of garden (D81). There
 Added on 20 November as a proposal (R20, R21). It is not decided and has no checkpoint.
 
 1. On the steward's device, an approved work report is written as a claim in the shape Regen Network's claims engine uses: who did what, where and when, with each piece of evidence listed by its fingerprint. The steward's decision is attached as a separate record, and the claim's identifier is worked out from its content. No model is involved, and a capture alone is not a claim.
-2. The garden can check the claim on the device against the rules it will be judged by, such as what an Action requires. A small model may point to evidence that is missing, and a person decides what to do about it. For a report or a certificate, a steward selects the approved claims for one period as a claim set.
+2. The garden can check the claim on the device against the rules it will be judged by, such as what an Action requires. A small model may point to evidence that is missing, and a person decides what to do about it. For a report, a steward selects the approved claims for one period as a claim set.
 3. A steward releases a claim set to a named reviewer outside the garden, as a partner summary is sent: a new projection under a release approval. The reviewer signs their own findings. The garden's approval travels as community review, never as verification.
 
 A claim service that holds claims, and a public timestamp for a claim, would be later destinations with their own approvals (O22, C6). What a claim is among the garden's records is open (O21).
