@@ -17,7 +17,13 @@ import type { ReportingChain } from "./chain";
 import { confirmationById } from "./confirmations";
 import { readControl } from "./controls";
 import { inTransaction } from "./database";
-import { grantById, grantUsability, type GrantRecord, liveGrant } from "./grants-store";
+import {
+  grantById,
+  grantUsability,
+  type GrantRecord,
+  liveGrant,
+  releaseGrantBudget,
+} from "./grants-store";
 import { type ClaimedJob, ownsJob } from "./jobs";
 import { type OperationSubject, operationSubject } from "./operation-subjects";
 import { type OperationRecord, operationById, setOperationState } from "./operations";
@@ -114,12 +120,7 @@ function releaseReservation(
     const attempt = attemptById(core, attemptId);
     if (attempt?.state !== "reserved") return;
     updateAttempt(core, attempt.id, { state: "preparation_failed", reasonCode: reason });
-    core.db
-      .query(
-        `UPDATE execution_grants SET submissions_reserved = submissions_reserved - 1, gas_reserved = gas_reserved - $gas,
-           version = version + 1 WHERE id = $id AND submissions_reserved > 0`
-      )
-      .run({ id: attempt.grantId, gas: attempt.gasReserved });
+    releaseGrantBudget(core, attempt);
     setOperationState(core, attempt.operationId, "failed", { failureCode: reason });
     subject?.reopen(reopenAs, attempt.expectedAccount, `delegated:${attempt.id}`);
   });

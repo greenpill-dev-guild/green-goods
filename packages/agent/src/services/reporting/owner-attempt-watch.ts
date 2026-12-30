@@ -30,6 +30,7 @@ export function watchOwnerAttempt(core: ReportingCore, job: ClaimedJob): JobOutc
     const subject = operationSubject(core, operation);
     if (!subject) return { status: "done" };
     subject.advance("OUTCOME_UNCERTAIN", false);
+    if (subject.deletionRequested) return { status: "done" };
     participantWriter(core, {
       participantId: subject.participantId,
       conversationId: subject.conversationId,
