@@ -485,14 +485,13 @@ console.log(`\n${c.green}🌱 Green Goods Setup${c.reset}${c.dim} (${options.pro
 log.info("Checking dependencies...\n");
 const hasNode = checkNodeVersion();
 const bunStatus = checkBunVersion();
-let hasBun = bunStatus !== "missing";
 const hasGit = checkCommand("git", "Git");
 const hasDocker = isHost ? checkDocker() : false;
 const hasForge = checkFoundryVersion();
 
 console.log("");
 
-if (!hasNode || bunStatus === "mismatched" || !hasGit) {
+if (!hasNode || bunStatus === "mismatched" || bunStatus === "unknown" || !hasGit) {
   log.error("Missing required dependencies. Install them and try again.\n");
   console.log(`${c.dim}Required:${c.reset}
   • Node.js ${minimumNodeVersion} or later in the same major (.mise.toml pins ${requiredNodeVersion}): mise install, or https://nodejs.org
@@ -503,14 +502,13 @@ if (!hasNode || bunStatus === "mismatched" || !hasGit) {
 
 ensurePinnedSubmodules();
 
-if (!hasBun) {
+if (bunStatus === "missing") {
   if (isCloud) {
     log.error("Bun missing in cloud environment — expected to be provided by the runtime image.\n");
     process.exit(1);
   }
   log.warning("Bun not found. Attempting to install...\n");
-  hasBun = installBun();
-  if (!hasBun) {
+  if (!installBun()) {
     log.error(`Bun ${requiredBunVersion} is required. Run mise install and retry.\n`);
     console.log(`${c.dim}Install: https://bun.sh${c.reset}\n`);
     process.exit(1);

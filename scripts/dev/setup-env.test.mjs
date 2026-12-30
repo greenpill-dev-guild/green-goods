@@ -248,6 +248,23 @@ test("setup requests the pinned Bun and verifies the installed executable before
   }
 });
 
+test("an unreadable Bun stops setup before dependency installation or bootstrap", (t) => {
+  const bin = nodeOnPath(t, pinnedNode);
+  writeStub(path.join(bin, "git"), "exit 0");
+  writeStub(path.join(bin, "bun"), "exit 1");
+  for (const profile of ["isolated", "cloud"]) {
+    const result = spawnSync(process.execPath, ["scripts/dev/setup.js", ...setupArguments, "--profile", profile], {
+      cwd: projectRoot,
+      encoding: "utf8",
+      env: { HOME: bin, PATH: bin },
+    });
+    assert.equal(result.status, 1, result.stdout);
+    assert.match(result.stdout, /answered no version/);
+    assert.ok(result.stdout.includes(pinnedBun));
+    assert.doesNotMatch(result.stdout, /Bun missing|Attempting to install|Installing dependencies|Setup complete/);
+  }
+});
+
 test("setup and doctor fail with the pinned Bun version when PATH resolves a mismatched Bun", (t) => {
   const dir = mkdtempSync(path.join(os.tmpdir(), "gg-bun-pin-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
@@ -280,6 +297,11 @@ test("setup and doctor fail with the pinned Bun version when PATH resolves a mis
   assert.match(bunCheck.detail, /1\.4\.2/);
   assert.match(bunCheck.detail, new RegExp(`\\.mise\\.toml pins ${pinnedBun.replaceAll(".", "\\.")}`));
   assert.match(bunCheck.fix, /mise install|mise exec --/);
+});
+
+test("the indexer image includes the root toolchain pins read by node-cli during codegen", () => {
+  const rules = readFileSync(path.join(projectRoot, ".dockerignore"), "utf8").split(/\r?\n/);
+  assert.ok(rules.includes("!.mise.toml"));
 });
 
 test("node-cli prepends pinned mise Bun on PATH and refuses mismatched Bun when pinned install is absent", (t) => {
