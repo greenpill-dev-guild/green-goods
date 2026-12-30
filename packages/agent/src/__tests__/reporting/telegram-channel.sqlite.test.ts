@@ -685,9 +685,9 @@ describe("Telegram reporting on the existing bot", () => {
       harness.core.db.query("SELECT count(*) AS n FROM inbox_events WHERE state = 'dead'").get()
     ).toEqual({ n: 2 });
     await drainThroughTelegram();
-    expect(sentTexts().filter((text) => text.startsWith("I've saved what you sent."))).toHaveLength(
-      1
-    );
+    expect(
+      sentTexts().filter((text) => text.startsWith("I couldn't process everything you sent."))
+    ).toHaveLength(1);
     expect(legacy.direct).not.toHaveBeenCalled();
 
     // Pressed again once the waiting messages were read, it is taken.

@@ -22,7 +22,8 @@ afterEach(() => {
   harness.close();
 });
 
-const NOTICE = "I've saved what you sent. Give me a few minutes before sending more.";
+const NOTICE =
+  "I couldn't process everything you sent. Wait a few minutes, then resend what I missed or tap the button again.";
 const DAY = 24 * 60 * 60 * 1000;
 
 async function send(person: Person, fields: Partial<InboundMessageEvent>): Promise<string> {
@@ -137,8 +138,14 @@ describe("message limits per person", () => {
   });
 
   it.each([
-    ["es", "Guardé lo que enviaste. Dame unos minutos antes de enviar más."],
-    ["pt-BR", "Guardei o que você enviou. Me dê alguns minutos antes de enviar mais."],
+    [
+      "es",
+      "No pude procesar todo lo que enviaste. Espera unos minutos y vuelve a enviar lo que faltó o pulsa el botón de nuevo.",
+    ],
+    [
+      "pt-BR",
+      "Não consegui processar tudo o que você enviou. Aguarde alguns minutos e envie de novo o que faltou ou toque no botão novamente.",
+    ],
   ])("tells a newcomer in %s, and still takes their answer to the notice", async (locale, text) => {
     const newcomer = { ...ADA, locale };
     expect(await sendMany(newcomer, 11)).toEqual([...accepted(10), "shed"]);
