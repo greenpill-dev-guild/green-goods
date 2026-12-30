@@ -7,6 +7,7 @@ import {
   requestById,
 } from "./continuations";
 import type { TurnWriter } from "./coordinator/writer";
+import { purgeShedEvents } from "./inbox";
 import { conversationRealm, participantWriter } from "./notify";
 import { activeAccount, attachProvisionalChannel, audit, bindingForSubject } from "./participants";
 import { destinationAvailable, recoverySources } from "./recovery-channels";
@@ -278,6 +279,9 @@ export function applyRecovery(core: ReportingCore, challenge: BrowserChallenge):
       .run({ participant: participantId, subject, now });
   // The old chat is no longer this owner's; it would start over with a fresh notice.
   for (const subject of sources.subjects) {
+    // The replaced binding now selects only its own inbox. A later DELETE in the new
+    // chat cannot reach these refused messages, which have no draft to purge.
+    purgeShedEvents(core, subject);
     withdrawConsent(core, subject, ["processing", "voice"], "relinked");
   }
   if (

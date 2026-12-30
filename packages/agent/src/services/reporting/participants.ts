@@ -1,4 +1,5 @@
 import type { Address } from "@green-goods/shared/types/domain";
+import { transferModelShare } from "./model-spend";
 import type { ReportingCore } from "./runtime";
 
 /**
@@ -218,6 +219,7 @@ export function attachProvisionalChannel(
     WHERE p.participant_id = $provisional AND c.participant_id = $canonical AND p.lifecycle = 'open' AND c.lifecycle = 'open'`)
     .get({ provisional: participantId, canonical: canonicalParticipantId });
   if (collision) return false;
+  transferModelShare(core, participantId, canonicalParticipantId);
   const params = {
     provisional: participantId,
     canonical: canonicalParticipantId,

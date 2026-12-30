@@ -418,7 +418,8 @@ export function createTelegramReporting(
         });
       }
       if (outcome.status === "channel_closed") return next();
-      if (ctx.callbackQuery) await settleButtonPress(ctx);
+      // A shed press was not acted on, so its buttons stay for the person to press again.
+      if (ctx.callbackQuery) await settleButtonPress(ctx, outcome.status === "shed");
     },
     ownsError: (error) => error instanceof TelegramIntakeError,
   };
@@ -428,10 +429,12 @@ export function createTelegramReporting(
  * Stops the pressed button's spinner and takes the message's choices off, keeping a link or copy
  * button on it, as retiring a replaced question does. The reply follows from the outbox.
  */
-async function settleButtonPress(ctx: Context): Promise<void> {
+async function settleButtonPress(ctx: Context, keepChoices: boolean): Promise<void> {
   const results = await Promise.allSettled([
     ctx.answerCbQuery(),
-    ctx.editMessageReplyMarkup(withoutChoices(ctx.callbackQuery?.message)),
+    ...(keepChoices
+      ? []
+      : [ctx.editMessageReplyMarkup(withoutChoices(ctx.callbackQuery?.message))]),
   ]);
   for (const result of results) {
     if (result.status === "fulfilled") continue;
