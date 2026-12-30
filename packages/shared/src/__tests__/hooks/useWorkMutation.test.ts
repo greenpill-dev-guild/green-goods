@@ -37,7 +37,6 @@ vi.mock("../../hooks/work/useUploadPolicy", () => ({
     prompt: null,
   }),
 }));
-// Mock modules
 vi.mock("../../modules/job-queue/default-instance", () => ({
   jobQueue: {
     addJob: async (
@@ -114,7 +113,6 @@ vi.mock("../../config/default-chain", () => ({
 
 vi.mock("../../utils/action/parsers", () => ({
   findActionByUID: vi.fn(() => ({ title: "Test Action" })),
-  getActionTitle: vi.fn(() => "Test Action"),
 }));
 
 vi.mock("../../utils/debug", () => ({

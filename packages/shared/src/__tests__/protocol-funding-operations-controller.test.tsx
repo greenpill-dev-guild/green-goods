@@ -3,7 +3,7 @@
 import { act, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { useProtocolFundingOperationsController } from "../hooks/admin-ui/pool/useProtocolFundingOperationsController";
+import { useProtocolFundingOperationsController } from "../hooks/hub-ui/pool/useProtocolFundingOperationsController";
 import type {
   PoolFundingDisbursement,
   PoolFundingSnapshot,

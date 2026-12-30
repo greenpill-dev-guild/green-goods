@@ -3,7 +3,7 @@
 import { act, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { commitmentPoolingKeys } from "../config/query-keys/commitment-pooling";
-import { useVoucherConsole } from "../hooks/admin-ui/pool/useVoucherConsole";
+import { useVoucherConsole } from "../hooks/hub-ui/pool/useVoucherConsole";
 import {
   UNAVAILABLE_VOUCHER_CONSOLE,
   type VoucherBooking,

@@ -59,16 +59,16 @@
   },
   "taxonomy": {
     "initiative": "protocol-readiness",
-    "tracks": ["contracts", "indexer", "shared", "agent", "admin", "client", "docs", "ops"],
+    "tracks": ["contracts", "indexer", "shared", "agent", "hub", "app", "docs", "ops"],
     "work_types": ["implementation", "ops", "qa", "research"],
     "surfaces": [
       "packages/contracts",
       "packages/indexer",
       "packages/shared",
       "packages/agent",
-      "packages/admin",
+      "packages/hub",
       "packages/community",
-      "packages/client",
+      "packages/app",
       "docs/docs"
     ],
     "depends_on_features": []
@@ -255,13 +255,13 @@
       "linear_issues": ["PRD-691"],
       "acceptance": "Independent Community PWA at community.greengoods.app, served locally on port 3010, with Needs/Create/Profile, Support/Do not support/Clear signal states, separate counts without a net score, isolated app identity and service-worker scope, complete queue/recovery states, and en/es/pt accessibility proof. Membership queue remains excluded until its manual gate clears."
     },
-    "ui_admin": {
+    "ui_hub": {
       "machine_lane": "ui",
       "owner": "claude",
       "status": "blocked",
-      "branch": "claude/ui-admin/community-interface",
+      "branch": "claude/ui-hub/community-interface",
       "depends_on": ["state_api"],
-      "handoff": "handoffs/claude-ui-admin.md",
+      "handoff": "handoffs/claude-ui-hub.md",
       "linear_issues": ["PRD-691"],
       "acceptance": "The fifth Admin /community/needs route mode owns triage, separate support/non-support counts, week-horizon alerts grouped first, then support-descending/recency-descending/alphabetical ordering for Month+ items without a net score, moderation/reopen, the selected-Need inspector, gathering, seed-from-Need, and Need lineage/export. Existing /community/coordination retains pool/cycle operations, and membership remains in /community/members with its queue excluded until the manual decision gate clears."
     },
@@ -280,7 +280,7 @@
       "owner": "claude",
       "status": "blocked",
       "branch": "claude/docs/community-interface",
-      "depends_on": ["ui_community", "ui_admin", "funder_lens"],
+      "depends_on": ["ui_community", "ui_hub", "funder_lens"],
       "handoff": "handoffs/claude-docs.md",
       "linear_issues": ["PRD-691"],
       "acceptance": "Community guide, operator triage guide, glossary anchors, docs build, vocab lint, and screenshot readiness once surfaces exist."
@@ -292,7 +292,7 @@
       "ready_when_dependencies_met": true,
       "manual_blocked": false,
       "branch": "claude/qa-dogfood/community-interface",
-      "depends_on": ["ui_community", "ui_admin", "funder_lens", "state_api", "ops_paymaster"],
+      "depends_on": ["ui_community", "ui_hub", "funder_lens", "state_api", "ops_paymaster"],
       "handoff": "handoffs/qa-dogfood-readout.md",
       "linear_issues": ["PRD-691"],
       "acceptance": "TAS pilot run, PostHog metrics readiness, offline proof, authenticated Brave admin proof, and real-device PWA loop."

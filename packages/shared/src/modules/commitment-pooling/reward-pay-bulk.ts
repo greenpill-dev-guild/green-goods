@@ -221,7 +221,7 @@ export async function readUsdcPayoutEntry(input: {
   );
   const owed = rewardSharesOwed(
     partShares.map((share, index) => {
-      const who = paid[index] as Address;
+      const who = paid[index];
       return { share, recipient: share.recipient, paidBy: isZeroAddress(who) ? null : who };
     }),
     input.safe

@@ -2,7 +2,7 @@
  * How many join requests wait in a garden, read with the count grant a signed check left in this
  * browser (PRD-1381). Home draws a row and a bell event from it, so what matters is when it reads
  * nothing at all and when its answer stands for "something may be missing". The grant's keeping
- * and the badge's fallback are the admin hook's (admin-ui/useJoinRequestsWaiting.test.ts).
+ * and the badge's fallback are the admin hook's (hub-ui/useJoinRequestsWaiting.test.ts).
  *
  * @vitest-environment happy-dom
  */

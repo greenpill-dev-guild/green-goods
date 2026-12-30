@@ -52,7 +52,7 @@ export function createGardenRoleChainReader(options: {
   return {
     async isGreenGoodsGarden(garden) {
       if (provenGardens.has(garden)) return true;
-      const reader = client as unknown as Parameters<typeof isGreenGoodsGardenAccount>[0];
+      const reader = client;
       const proven = await isGreenGoodsGardenAccount(reader, options.chain.id, garden);
       if (proven) {
         if (provenGardens.size >= PROVEN_GARDENS_MAX) provenGardens.clear();

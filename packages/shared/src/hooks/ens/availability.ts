@@ -94,10 +94,10 @@ export async function isSlugAvailableAcrossChains({
   if (!l1ReceiverAddress) return false;
 
   const l1Client = l1ChainId === chainId ? publicClient : createENSL1Client(l1ChainId);
-  return (await l1Client.readContract({
+  return await l1Client.readContract({
     address: l1ReceiverAddress,
     abi: ENS_RECEIVER_AVAILABILITY_ABI,
     functionName: "available",
     args: [slug],
-  })) as boolean;
+  });
 }

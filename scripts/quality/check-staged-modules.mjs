@@ -5,13 +5,13 @@ import { dirname, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 export const STAGED_MODULES = [
-  "packages/client/src/components/Public/Vault/VaultCardEndowFlow.stories.tsx",
-  "packages/client/src/components/Public/Vault/VaultCardEndowFlow.tsx",
-  "packages/client/src/components/Public/Vault/VaultCardPaymentPanel.stories.tsx",
-  "packages/client/src/components/Public/Vault/VaultCardPaymentPanel.tsx",
-  "packages/client/src/components/Public/Vault/VaultCardWalletManage.stories.tsx",
-  "packages/client/src/components/Public/Vault/VaultCardWalletManage.tsx",
-  "packages/client/src/components/Public/Vault/vaultCardWalletManageCalls.ts",
+  "packages/app/src/components/Public/Vault/VaultCardEndowFlow.stories.tsx",
+  "packages/app/src/components/Public/Vault/VaultCardEndowFlow.tsx",
+  "packages/app/src/components/Public/Vault/VaultCardPaymentPanel.stories.tsx",
+  "packages/app/src/components/Public/Vault/VaultCardPaymentPanel.tsx",
+  "packages/app/src/components/Public/Vault/VaultCardWalletManage.stories.tsx",
+  "packages/app/src/components/Public/Vault/VaultCardWalletManage.tsx",
+  "packages/app/src/components/Public/Vault/vaultCardWalletManageCalls.ts",
 ];
 
 export const STAGED_MARKER = "Staged — not yet wired into the live checkout.";
@@ -28,7 +28,7 @@ function sourceFiles(directory) {
 
 function resolveImport(root, importer, specifier) {
   const base = specifier.startsWith("@/")
-    ? resolve(root, "packages/client/src", specifier.slice(2))
+    ? resolve(root, "packages/app/src", specifier.slice(2))
     : specifier.startsWith(".")
       ? resolve(dirname(importer), specifier)
       : null;
@@ -61,7 +61,7 @@ export function auditStagedModules(root) {
     }
   }
 
-  for (const importer of sourceFiles(resolve(root, "packages/client/src"))) {
+  for (const importer of sourceFiles(resolve(root, "packages/app/src"))) {
     if (stagedAbsolute.has(importer)) continue;
     for (const specifier of importSpecifiers(readFileSync(importer, "utf8"))) {
       const imported = resolveImport(root, importer, specifier);

@@ -10,8 +10,8 @@ const isCI = process.env.CI === "true";
 const protocol = isCI ? "http" : "https";
 
 export const TEST_URLS = {
-  client: process.env.TEST_CLIENT_URL ?? `${protocol}://localhost:3001`,
-  admin: process.env.TEST_ADMIN_URL ?? `${protocol}://localhost:3002`,
+  app: process.env.TEST_CLIENT_URL ?? `${protocol}://localhost:3001`,
+  hub: process.env.TEST_ADMIN_URL ?? `${protocol}://localhost:3002`,
   indexer: process.env.TEST_INDEXER_URL ?? "http://localhost:3006/v1/graphql",
 };
 
@@ -166,7 +166,7 @@ export async function setupAuthenticatedClient(
 ) {
   const helper = new ClientTestHelper(page);
   if (role !== "disconnected" && options.uploadTerms !== "fresh") {
-    await seedAcceptedUploadTerms(page.context(), TEST_URLS.client, [
+    await seedAcceptedUploadTerms(page.context(), TEST_URLS.app, [
       role === "operator" ? "steward" : role,
     ]);
   }
@@ -193,7 +193,7 @@ export class AdminTestHelper {
   }
 
   buildMockAuthPath(path: string, role: AdminMockRole = "steward") {
-    const url = new URL(path, TEST_URLS.admin);
+    const url = new URL(path, TEST_URLS.hub);
     url.searchParams.set("mockAuth", role);
     return `${url.pathname}${url.search}`;
   }

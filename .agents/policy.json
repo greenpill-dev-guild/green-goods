@@ -52,14 +52,14 @@
       "message": "Package-level .env files are not allowed. Use the root .env only."
     },
     {
-      "id": "client-hooks",
-      "glob": "packages/client/src/hooks/**",
+      "id": "app-hooks",
+      "glob": "packages/app/src/hooks/**",
       "action": "block",
       "message": "All hooks must be in packages/shared/src/hooks/."
     },
     {
-      "id": "admin-hooks",
-      "glob": "packages/admin/src/hooks/**",
+      "id": "hub-hooks",
+      "glob": "packages/hub/src/hooks/**",
       "action": "block",
       "message": "All hooks must be in packages/shared/src/hooks/."
     },
@@ -159,7 +159,7 @@
       "^node scripts/dev/ci-local\\.js\\b",
       "^node scripts/quality/[\\w.-]+\\.m?js\\b",
       "^bash scripts/(quality|contracts)/check-[\\w.-]+\\.sh\\b",
-      "^bun run (contracts|indexer|agent|client|admin|shared|docs|qa) (test|build|lint|typecheck|check)[\\w:-]*\\b",
+      "^bun run (contracts|indexer|agent|app|hub|shared|docs|qa) (test|build|lint|typecheck|check)[\\w:-]*\\b",
       "^bun run --cwd \\S+ (test|build|lint|typecheck)\\b"
     ]
   }

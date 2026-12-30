@@ -75,7 +75,6 @@ describe("usePageView", () => {
       wrapper: createWrapper(["/home"]),
     });
 
-    // Clear initial pageview
     vi.clearAllMocks();
 
     // Navigate to a new page
@@ -102,7 +101,6 @@ describe("usePageView", () => {
       }
     );
 
-    // Clear initial pageview
     vi.clearAllMocks();
 
     // Navigate to excluded path
@@ -147,7 +145,6 @@ describe("usePageView", () => {
       "page_view",
       expect.objectContaining({
         path: "/callback",
-        // URLSearchParams encodes brackets
         search: "?token=%5BREDACTED%5D&state=%5BREDACTED%5D&code=%5BREDACTED%5D",
       })
     );
@@ -201,7 +198,6 @@ describe("usePageView", () => {
       wrapper: createWrapper(["/home"]),
     });
 
-    // Clear initial
     vi.clearAllMocks();
 
     // Navigate to same path (shouldn't happen in practice, but test the guard)
@@ -218,7 +214,6 @@ describe("usePageView", () => {
       wrapper: createWrapper(["/home"]),
     });
 
-    // Clear initial
     vi.clearAllMocks();
 
     // Navigate through multiple pages

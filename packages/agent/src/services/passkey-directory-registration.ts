@@ -2,6 +2,7 @@
  * Reading a passkey registration as the app's passkey client sends it, and the key it carries.
  */
 
+import { isRecord } from "./is-record";
 import type { RegistrationResponseJSON } from "@simplewebauthn/server";
 import { cose, decodeCredentialPublicKey } from "@simplewebauthn/server/helpers";
 
@@ -77,8 +78,4 @@ function isTransport(value: unknown): boolean {
 
 function toBase64Url(value: string): string {
   return value.replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
 }

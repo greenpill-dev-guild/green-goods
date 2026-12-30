@@ -1,5 +1,5 @@
 import { agentReportingKeys } from "./agent-reporting";
-import { actionsKeys, assessmentsKeys, batchKeys, gardensKeys, platformKeys } from "./garden";
+import { actionsKeys, assessmentsKeys, batchKeys, gardensKeys } from "./garden";
 import { commitmentPoolingKeys } from "./commitment-pooling";
 import { creditKeys } from "./credit";
 import { greenWillKeys } from "./greenwill";
@@ -36,7 +36,6 @@ export const queryKeys = {
   conviction: convictionKeys,
   community: communityKeys,
   yield: yieldKeys,
-  platform: platformKeys,
   public: publicKeys,
   actions: actionsKeys,
   assessments: assessmentsKeys,

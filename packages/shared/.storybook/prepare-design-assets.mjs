@@ -18,7 +18,7 @@ const legacyOutputDir = resolve(storybookDir, "public/design");
 const publicUrl = "https://design.greengoods.app";
 // A folder published by pattern, not file by file. scripts/ops/vercel-ignore.mjs
 // lists it as a Storybook build input and its test reads this line.
-const publicSiteImageDirectory = "packages/client/public/images/";
+const publicSiteImageDirectory = "packages/app/public/images/";
 /** Client images that are not hero photographs, by the role each plays in a story. */
 const clientImageRoles = {
   "no-image-placeholder.png": "Public site image fallback",
@@ -33,17 +33,17 @@ const files = [
     role: "Canonical Warm Earth DesignMD source",
   },
   {
-    from: "packages/client/DESIGN.browser.md",
+    from: "packages/app/DESIGN.browser.md",
     to: "DESIGN.browser.md",
     role: "Public browser dialect overlay",
   },
   {
-    from: "packages/client/DESIGN.pwa.md",
+    from: "packages/app/DESIGN.pwa.md",
     to: "DESIGN.pwa.md",
     role: "Installed PWA dialect overlay",
   },
   {
-    from: "packages/admin/DESIGN.md",
+    from: "packages/hub/DESIGN.md",
     to: "DESIGN.admin.md",
     role: "Admin dialect overlay",
   },
@@ -71,7 +71,7 @@ const files = [
 
 const assetFiles = [
   {
-    from: "packages/client/public/icon.png",
+    from: "packages/app/public/icon.png",
     to: "icon.png",
     role: "Client header mark",
   },
@@ -81,7 +81,7 @@ const assetFiles = [
     role: "Storybook chrome logo",
   },
   {
-    from: "packages/admin/public/hub-icon-192.png",
+    from: "packages/hub/public/hub-icon-192.png",
     to: "hub-icon-192.png",
     role: "Hub app icon, drawn on the Hub's sign-in",
   },
@@ -120,7 +120,7 @@ function publicSiteImages() {
  * a story, and so is a path to a file the folder does not have.
  */
 function assertClientImagesShip(assets) {
-  const sourceDir = resolve(repoRoot, "packages/client/src");
+  const sourceDir = resolve(repoRoot, "packages/app/src");
   const imageDir = resolve(repoRoot, publicSiteImageDirectory);
   const shipped = new Set(assets.map((asset) => asset.to));
   const missing = new Set();
@@ -238,17 +238,17 @@ const manifest = {
     },
     {
       storyPrefix: "Client/Public",
-      importSurface: "packages/client/src",
+      importSurface: "packages/app/src",
       purpose: "Public browser shell, route frames, and navigation states.",
     },
     {
       storyPrefix: "Client/PWA",
-      importSurface: "packages/client/src",
+      importSurface: "packages/app/src",
       purpose: "Installed PWA shell and mobile field-tool states.",
     },
     {
       storyPrefix: "Admin/Primitives",
-      importSurface: "packages/admin/src/components/Admin*.tsx",
+      importSurface: "packages/hub/src/components/Admin*.tsx",
       purpose: "Admin Material 3 wrapper primitives.",
     },
   ],

@@ -265,7 +265,7 @@ export function createRewardSafeTopUpChain(
       const client = createPublicClientForChain(chainId);
       try {
         const receipt = await client.getTransactionReceipt({ hash });
-        const confirmedHash = (receipt.transactionHash ?? hash) as Hex;
+        const confirmedHash = receipt.transactionHash ?? hash;
         return receipt.status === "success"
           ? { status: "confirmed", transactionHash: confirmedHash }
           : { status: "reverted", transactionHash: confirmedHash };

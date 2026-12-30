@@ -22,9 +22,9 @@
 ## Exact commands
 
 ```sh
-bun run --filter @green-goods/client test
-bun run --filter @green-goods/client test -- src/__tests__/funding-attribution.test.tsx
-bun run --filter @green-goods/client build
+bun run --filter @green-goods/app test
+bun run --filter @green-goods/app test -- src/__tests__/funding-attribution.test.tsx
+bun run --filter @green-goods/app build
 bun run lint:vocab
 bun run agentic:check
 ```

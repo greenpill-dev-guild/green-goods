@@ -8,6 +8,7 @@ import type { Address } from "../../types/domain";
 import type { EASWorkListRow } from "../../types/eas-responses";
 import { compareAddresses } from "../../utils/blockchain/address";
 import type { GardenRole } from "../../utils/blockchain/garden-roles";
+import type { PromiseDecisionRecord } from "../commitment-pooling/data-activity";
 import type { JoinRequestsRead } from "./notifications";
 
 /** A member's role changing: their first role (a join), a later one, or one taken away. */
@@ -21,14 +22,7 @@ interface GardenRoleChange {
 }
 
 /** A steward's decision on a promise, from the pool's event log. */
-export interface PromiseDecision {
-  id: string;
-  commitmentId: bigint;
-  decision: "confirmed" | "canceled";
-  by: Address;
-  /** Seconds. */
-  at: number;
-}
+export type PromiseDecision = PromiseDecisionRecord;
 
 export type HubGardenChange =
   | { kind: "joinRequested"; id: string; at: number; waiting: number }
