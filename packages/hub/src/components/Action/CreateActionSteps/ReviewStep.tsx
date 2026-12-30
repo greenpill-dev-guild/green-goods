@@ -22,7 +22,8 @@ interface ReviewStepProps {
  * The footer's primary sends from here, and the row says how it went.
  */
 export function ReviewStep({ form, domainOptions, status }: ReviewStepProps) {
-  const { formatMessage } = useIntl();
+  const { formatMessage, locale } = useIntl();
+  const dates = new Intl.DateTimeFormat(locale, { timeZone: "UTC" });
   const data = form.getValues();
   const selectedDomainLabel =
     domainOptions.find((option) => option.value === data.domain)?.label ?? data.domain;
@@ -70,7 +71,7 @@ export function ReviewStep({ form, domainOptions, status }: ReviewStepProps) {
           })}
         </h3>
         <p className="text-text-sub">
-          {data.startTime.toLocaleDateString()} - {data.endTime.toLocaleDateString()}
+          {dates.format(data.startTime)} - {dates.format(data.endTime)}
         </p>
       </div>
       <div>

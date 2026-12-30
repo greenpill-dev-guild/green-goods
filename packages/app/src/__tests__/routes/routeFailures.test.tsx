@@ -71,7 +71,8 @@ function standIn(
 ): RouteObject[] {
   return routes.map((route) => {
     const {
-      lazy,
+      lazy: routeLazy,
+      Component,
       loader: _loader,
       children,
       ...rest
@@ -79,16 +80,17 @@ function standIn(
       lazy?: unknown;
       loader?: unknown;
     };
+    const screen = screens[route.id ?? ""] ?? (children ? layout(route.id ?? "layout") : Page);
     return {
       ...rest,
-      ...(lazy
+      ...(Component
+        ? { Component: failing(route) ? lazy(() => Promise.reject(error)) : screen }
+        : {}),
+      ...(routeLazy
         ? {
             lazy: failing(route)
               ? () => Promise.reject(error)
-              : async () => ({
-                  Component:
-                    screens[route.id ?? ""] ?? (children ? layout(route.id ?? "layout") : Page),
-                }),
+              : async () => ({ Component: screen }),
           }
         : {}),
       ...(children ? { children: standIn(children, failing, error, screens) } : {}),

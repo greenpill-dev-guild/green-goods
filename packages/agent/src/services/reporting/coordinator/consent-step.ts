@@ -1,4 +1,5 @@
 import { grantConsent, withdrawConsent } from "../consent";
+import { deleteOpenReports } from "../deletion";
 import { forgetGoal } from "../dialogue-goal";
 import { enqueueJob } from "../jobs";
 import { purgeShedEvents, readInboxPayload, releaseQuarantine } from "../inbox";
@@ -107,8 +108,13 @@ export function withdrawProcessing(writer: TurnWriter, mode: "stop" | "delete"):
   purgeShedEvents(core, ctx.subjectId);
   closeConversationPrompt(core, ctx.conversationId);
   forgetGoal(core, ctx.conversationId);
+  if (mode === "delete") {
+    // Sent after STOP, it also covers what was held unread since.
+    purgeQuarantined(writer);
+    if (ctx.binding) deleteOpenReports(core, ctx.binding.participantId);
+  }
   const cancelled =
-    ctx.draft && EDITABLE_STATES.has(lifecycleState(ctx.draft))
+    mode === "stop" && ctx.draft && EDITABLE_STATES.has(lifecycleState(ctx.draft))
       ? commitLifecycle(core, ctx.draft, [{ type: "CANCEL" }], { participantAction: true }).refused
           .length === 0
       : false;
@@ -121,7 +127,8 @@ export function withdrawProcessing(writer: TurnWriter, mode: "stop" | "delete"):
          WHERE participant_id = $participant AND state = 'active'`
       )
       .run({ participant: ctx.binding.participantId, now: core.clock.now() });
-    // STOP removes the cancelled report's private content; DELETE removes all unpublished content.
+    // STOP removes the cancelled report's private content; DELETE removes all private content, a
+    // report already being sent as soon as its outcome is known.
     if (mode === "delete") {
       enqueueJob(core, {
         kind: "purge_private_content",

@@ -15,6 +15,7 @@ interface BasicsStepProps {
 
 export function BasicsStep({ form, domainOptions }: BasicsStepProps) {
   const { formatMessage } = useIntl();
+  const endError = form.formState.errors.endTime?.message;
 
   return (
     <div className="space-y-4">
@@ -88,7 +89,14 @@ export function BasicsStep({ form, domainOptions }: BasicsStepProps) {
           id: "app.admin.actions.create.endDateLabel",
           defaultMessage: "End date",
         })}
-        error={form.formState.errors.endTime?.message}
+        error={
+          endError === "app.admin.actions.create.endDateOrder"
+            ? formatMessage({
+                id: "app.admin.actions.create.endDateOrder",
+                defaultMessage: "Choose the start date or a later date.",
+              })
+            : endError
+        }
         reserveMessage
         {...form.register("endTime", { valueAsDate: true })}
       />
