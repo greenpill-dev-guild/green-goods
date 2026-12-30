@@ -40,7 +40,7 @@ import { ANVIL_TIMEOUTS, FORK_CONFIG, TEST_ACCOUNTS } from "./anvil-config";
 /**
  * Deployment artifact structure from packages/contracts/deployments/
  */
-export interface DeploymentArtifact {
+interface DeploymentArtifact {
   accountProxy: `0x${string}`;
   actionRegistry: `0x${string}`;
   assessmentResolver: `0x${string}`;
@@ -414,6 +414,3 @@ export async function revertToSnapshot(
   await testClient.revert({ id: snapshotId });
   console.log(`⏪ Reverted to snapshot: ${snapshotId}`);
 }
-
-export { parseEther } from "viem";
-export { ANVIL_TIMEOUTS, FORK_CONFIG, TEST_ACCOUNTS } from "./anvil-config";

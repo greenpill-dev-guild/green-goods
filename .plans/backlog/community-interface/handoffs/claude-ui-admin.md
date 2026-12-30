@@ -23,9 +23,9 @@
 ## Exact commands
 
 ```sh
-bun run --filter @green-goods/admin test
-bun run --filter @green-goods/admin test -- src/__tests__/views/CommunityEvaluatorExport.test.tsx
-bun run --filter @green-goods/admin build
+bun run --filter @green-goods/hub test
+bun run --filter @green-goods/hub test -- src/__tests__/views/CommunityEvaluatorExport.test.tsx
+bun run --filter @green-goods/hub build
 bun run lint:vocab
 bun run agentic:check
 ```

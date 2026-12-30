@@ -32,9 +32,9 @@
     "initiative": "engineering-quality",
     "tracks": [
       "shared",
-      "client-pwa",
-      "client-browser",
-      "admin",
+      "app-pwa",
+      "app-browser",
+      "hub",
       "agent",
       "contracts",
       "indexer",
@@ -44,8 +44,8 @@
     "work_types": ["hardening", "observability", "qa", "review", "ops"],
     "surfaces": [
       "packages/shared",
-      "packages/client",
-      "packages/admin",
+      "packages/app",
+      "packages/hub",
       "packages/agent",
       "packages/contracts",
       "packages/indexer",

@@ -32,7 +32,7 @@ graph TD
 
 ### Qualified passkey project - Virtual WebAuthn
 
-`client.passkey.spec.ts` and `client.reporting-account.passkey.spec.ts` own their
+`app.passkey.spec.ts` and `app.reporting-account.passkey.spec.ts` own their
 CDP authenticators and strict local network substitutes. These Chromium-only
 ceremonies cover rejection/reload and reporting account recovery; they stop short
 of a chain-backed successful transaction. Default CI/mobile smoke uses
@@ -138,7 +138,7 @@ Test continues with authenticated context
 - Storage may not persist in some Safari configurations
 - No transaction signing (use mocked viem client if needed)
 
-### Admin Desktop - Dev Mock Auth
+### Hub Desktop - Dev Mock Auth
 
 Hub tests should use the app's dev-only auth seam instead of wallet storage injection:
 
@@ -154,7 +154,7 @@ await page.goto("/review");
 ```
 
 **Why this is better than wallet storage injection**
-- Uses the real admin auth seam (`AuthGate` + `DevAuthProvider`) instead of wagmi-localStorage internals
+- Uses the real hub auth seam (`AuthGate` + `DevAuthProvider`) instead of wagmi-localStorage internals
 - Survives reloads because mock role is persisted in `sessionStorage`
 - Verifies the actual Hub routes (`/review`, `/garden`, `/community`, `/actions`)
 - Avoids false negatives from wallet connector bootstrapping
@@ -170,13 +170,13 @@ flowchart TD
 
   subgraph WebServer["2. WebServer if not SKIP_WEBSERVER"]
     HC --> IDX[Start indexer<br/>port 8080]
-    HC --> CLI[Start client<br/>port 3001]
-    HC --> ADM[Start admin<br/>port 3002]
+    HC --> CLI[Start app<br/>port 3001]
+    HC --> ADM[Start hub<br/>port 3002]
   end
 
   subgraph Execution["3. Test Execution parallel"]
-    IDX & CLI & ADM --> CS[client.smoke.spec.ts]
-    IDX & CLI & ADM --> AS[admin.smoke.spec.ts]
+    IDX & CLI & ADM --> CS[app.smoke.spec.ts]
+    IDX & CLI & ADM --> AS[hub.smoke.spec.ts]
     CS --> CH1[Chromium: mockAuth]
     CS --> MS[mobile-safari: wallet]
     AS --> CH2[Chromium: mockAuth]
@@ -432,8 +432,8 @@ T+0s    global-setup.ts runs
 
 T+5s    webServer starts (parallel)
         ├─ bun run dev -- indexer -> port 3006 ready
-        ├─ bun run --cwd packages/client dev -> port 3001 ready (60-120s)
-        └─ bun run --cwd packages/admin dev  -> port 3002 ready (60-120s)
+        ├─ bun run --cwd packages/app dev -> port 3001 ready (60-120s)
+        └─ bun run --cwd packages/hub dev  -> port 3002 ready (60-120s)
 
 T+60s   Tests begin (after webServer ready)
         ├─ Chromium tests (parallel workers)
@@ -484,7 +484,7 @@ Total:  ~90-120s for full suite
 
 ```typescript
 webServer: [{
-  command: "bun run --cwd packages/client dev",
+  command: "bun run --cwd packages/app dev",
   port: 3001,
   timeout: 120000,  // 2 minutes for Vite cold start
   reuseExistingServer: !process.env.CI,  // Reuse local dev server

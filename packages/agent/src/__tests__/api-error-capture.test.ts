@@ -17,10 +17,11 @@ import { createServer } from "../api/server";
 
 describe("API error capture", () => {
   it("reports the matched route pattern, not the id in the path", async () => {
-    const app = createServer(
-      { isAIReady: () => true, botApiToken: "test-bearer-token", chatMessageSweepIntervalMs: 0 },
-      { logger: false }
-    );
+    const app = createServer({
+      isAIReady: () => true,
+      botApiToken: "test-bearer-token",
+      chatMessageSweepIntervalMs: 0,
+    });
     app.get("/test-only/records/:id", () => {
       throw new Error("record lookup failed");
     });

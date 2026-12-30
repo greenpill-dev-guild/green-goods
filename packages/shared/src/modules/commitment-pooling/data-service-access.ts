@@ -6,7 +6,7 @@ import type { ServiceAccessKey, ServiceAccessSnapshot } from "./service-access-t
 type Row = Record<string, unknown>;
 
 /** These observations are deliberately incomplete: emitted events omit full service terms. */
-export interface ServiceOfferObservation {
+interface ServiceOfferObservation {
   id: string;
   revision: bigint;
   termsHash: Hex;
@@ -15,7 +15,7 @@ export interface ServiceOfferObservation {
   blockNumber: bigint;
 }
 
-export interface ServiceClaimObservation {
+interface ServiceClaimObservation {
   id: string;
   claimHash: Hex;
   revision: bigint | null;

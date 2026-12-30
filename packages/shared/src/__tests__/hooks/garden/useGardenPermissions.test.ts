@@ -15,9 +15,7 @@
 import { renderHook } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-// ============================================
 // Mocks (must be before imports)
-// ============================================
 
 const mockProtocolRoles = vi.hoisted(() => ({ team: false }));
 vi.mock("../../../hooks/roles/useProtocolRoles", () => ({
@@ -28,16 +26,10 @@ vi.mock("../../../hooks/auth/usePrimaryAddress", () => ({
   usePrimaryAddress: () => mockPrimaryAddress(),
 }));
 
-// ============================================
 // Import after mocks
-// ============================================
 
 import { useGardenPermissions } from "../../../hooks/garden/useGardenPermissions";
 import type { Garden } from "../../../types/domain";
-
-// ============================================
-// Test Helpers
-// ============================================
 
 const USER_ADDRESS = "0x1111111111111111111111111111111111111111";
 const OTHER_ADDRESS = "0x2222222222222222222222222222222222222222";
@@ -65,10 +57,6 @@ function createGarden(overrides: Partial<Garden> = {}): Garden {
   } as Garden;
 }
 
-// ============================================
-// Tests
-// ============================================
-
 describe("useGardenPermissions", () => {
   it("lets Team manage Stewards without granting garden or general role management", () => {
     mockProtocolRoles.team = true;
@@ -85,9 +73,7 @@ describe("useGardenPermissions", () => {
     mockPrimaryAddress.mockReturnValue(USER_ADDRESS);
   });
 
-  // ------------------------------------------
   // Wallet mode (wagmi address)
-  // ------------------------------------------
 
   describe("wallet mode", () => {
     it("isStewardOfGarden returns true when user is steward", () => {
@@ -119,9 +105,7 @@ describe("useGardenPermissions", () => {
     });
   });
 
-  // ------------------------------------------
   // Passkey mode (smart account address)
-  // ------------------------------------------
 
   describe("passkey mode", () => {
     it("uses smart account address for passkey users", () => {
@@ -134,9 +118,7 @@ describe("useGardenPermissions", () => {
     });
   });
 
-  // ------------------------------------------
   // canManageGarden (owner OR steward)
-  // ------------------------------------------
 
   describe("canManageGarden", () => {
     it("returns true for owners", () => {
@@ -168,9 +150,7 @@ describe("useGardenPermissions", () => {
     });
   });
 
-  // ------------------------------------------
   // canReviewGarden (manage + evaluator)
-  // ------------------------------------------
 
   describe("canReviewGarden", () => {
     it("returns true for evaluators", () => {
@@ -195,10 +175,6 @@ describe("useGardenPermissions", () => {
     });
   });
 
-  // ------------------------------------------
-  // canViewGarden
-  // ------------------------------------------
-
   describe("canViewGarden", () => {
     it("returns true for everyone", () => {
       const garden = createGarden();
@@ -216,10 +192,6 @@ describe("useGardenPermissions", () => {
       expect(result.current.canViewGarden(garden)).toBe(true);
     });
   });
-
-  // ------------------------------------------
-  // canAddMembers / canRemoveMembers
-  // ------------------------------------------
 
   describe("member management", () => {
     it("canAddMembers returns true for owners", () => {
@@ -244,9 +216,7 @@ describe("useGardenPermissions", () => {
     });
   });
 
-  // ------------------------------------------
   // No user connected
-  // ------------------------------------------
 
   describe("no user connected", () => {
     it("all role checks return false", () => {

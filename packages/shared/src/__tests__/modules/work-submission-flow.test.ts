@@ -5,7 +5,6 @@ import type {
   WorkLinkChoice,
 } from "../../modules/commitment-pooling/work-link-intent";
 import {
-  adjacentWorkSubmissionTab,
   answerStartStep,
   canProceedWithWorkSubmission,
   gardenActionDomains,
@@ -46,12 +45,6 @@ const base = {
 };
 
 describe("work submission flow", () => {
-  it("owns tab order and boundary behavior", () => {
-    expect(adjacentWorkSubmissionTab(WorkTab.Intro, "previous")).toBe(WorkTab.Intro);
-    expect(adjacentWorkSubmissionTab(WorkTab.Intro, "next")).toBe(WorkTab.Media);
-    expect(adjacentWorkSubmissionTab(WorkTab.Review, "next")).toBe(WorkTab.Review);
-  });
-
   it("evaluates each tab's progress gate", () => {
     expect(canProceedWithWorkSubmission({ ...base, tab: WorkTab.Intro })).toBe(true);
     expect(canProceedWithWorkSubmission({ ...base, tab: WorkTab.Media, imageCount: 0 })).toBe(

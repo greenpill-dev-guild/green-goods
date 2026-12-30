@@ -44,40 +44,6 @@ export type PublicFundingAvailability = PublicFundingAvailabilityKeyInput & {
   proofReference?: string;
 };
 
-export const PUBLIC_FUNDING_AVAILABILITY_REASON_SEMANTICS = {
-  no_destination: {
-    allowedStates: ["hidden", "disabled"],
-    requiredParams: ["destinationType"],
-  },
-  proof_pending: {
-    allowedStates: ["hidden", "comingSoon"],
-    requiredParams: ["provider", "requiredProof"],
-  },
-  provider_unavailable: {
-    allowedStates: ["hidden", "disabled"],
-    requiredParams: ["provider"],
-  },
-  chain_unsupported: {
-    allowedStates: ["hidden", "disabled"],
-    requiredParams: ["chainId"],
-  },
-  token_unsupported: {
-    allowedStates: ["hidden", "disabled"],
-    requiredParams: ["token", "chainId"],
-  },
-  config_missing: {
-    allowedStates: ["hidden", "disabled"],
-    requiredParams: ["missingConfig"],
-  },
-  disabled: {
-    allowedStates: ["disabled"],
-    requiredParams: [],
-  },
-} as const satisfies Record<
-  PublicFundingAvailabilityReasonCode,
-  { allowedStates: readonly PublicFundingAvailabilityState[]; requiredParams: readonly string[] }
->;
-
 export type ProviderProofState = "hidden" | "comingSoon" | "live";
 export type ProviderProofEntry = PublicFundingAvailabilityKeyInput & {
   state: ProviderProofState;

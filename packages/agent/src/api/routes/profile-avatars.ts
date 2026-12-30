@@ -18,6 +18,7 @@ import {
   publicBrowserCorsResponse,
 } from "../http/public";
 import { safeError } from "../http/responses";
+import { reportUnavailable } from "../http/unavailable";
 import type { ApiRouteContext } from "../http/route-context";
 import type { ProfileAvatarStore } from "../../services/profile-avatars";
 
@@ -52,8 +53,8 @@ async function handleRead(
   try {
     const record = await readRecord(ctx, target.chainId, target.address);
     return publicBrowserCorsResponse(c, ctx.deps, { ok: true, record });
-  } catch {
-    return storageUnavailable(c, ctx);
+  } catch (error) {
+    return storageUnavailable(c, ctx, "record_read", error);
   }
 }
 
@@ -93,8 +94,8 @@ async function handleBatchRead(
       addresses.map((address) => readRecord(ctx, chain.chainId, address))
     );
     return publicBrowserCorsResponse(c, ctx.deps, { ok: true, records });
-  } catch {
-    return storageUnavailable(c, ctx);
+  } catch (error) {
+    return storageUnavailable(c, ctx, "batch_read", error);
   }
 }
 
@@ -115,7 +116,13 @@ async function readRecord(
   );
 }
 
-function storageUnavailable(c: Context, ctx: ProfileAvatarRouteContext) {
+function storageUnavailable(
+  c: Context,
+  ctx: ProfileAvatarRouteContext,
+  stage: string,
+  error: unknown
+) {
+  reportUnavailable("profile-avatars", stage, error);
   return publicBrowserCorsResponse(
     c,
     ctx.deps,
@@ -209,7 +216,8 @@ async function handleMutation(
         ? { factory: validation.value.factory, factoryData: validation.value.factoryData }
         : {}),
     });
-  } catch {
+  } catch (error) {
+    reportUnavailable("profile-avatars", "signature_verify", error);
     return publicBrowserCorsResponse(
       c,
       ctx.deps,
@@ -246,8 +254,8 @@ async function handleMutation(
       );
     }
     return publicBrowserCorsResponse(c, ctx.deps, { ok: true, record: result.record });
-  } catch {
-    return storageUnavailable(c, ctx);
+  } catch (error) {
+    return storageUnavailable(c, ctx, "record_write", error);
   }
 }
 
@@ -307,7 +315,7 @@ async function readExistingVersion(
   try {
     const existing = await ctx.profileAvatarStore.get(chainId, address);
     return { ok: true, version: existing?.version ?? 0 };
-  } catch {
-    return { ok: false, response: storageUnavailable(c, ctx) };
+  } catch (error) {
+    return { ok: false, response: storageUnavailable(c, ctx, "version_read", error) };
   }
 }

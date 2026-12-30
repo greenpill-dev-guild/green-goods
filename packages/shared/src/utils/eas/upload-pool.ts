@@ -1,20 +1,31 @@
-/**
- * Determines upload concurrency based on connection quality.
- * Uses Network Information API when available, falls back to full concurrency.
- */
-export function getUploadConcurrency(fileCount: number): number {
-  if (typeof navigator === "undefined") return fileCount;
-  const conn = (navigator as unknown as { connection?: { effectiveType?: string } }).connection;
-  if (!conn?.effectiveType) return fileCount;
-  switch (conn.effectiveType) {
+import { networkInformation } from "../app/network-information";
+
+const UNKNOWN_CONNECTION_LIMIT = 3;
+
+function connectionConcurrencyLimit(): number {
+  const conn = networkInformation();
+  if (conn?.saveData) return 1;
+  switch (conn?.effectiveType) {
     case "slow-2g":
     case "2g":
       return 1;
     case "3g":
       return 2;
+    case "4g":
+      return Number.POSITIVE_INFINITY;
     default:
-      return fileCount;
+      return UNKNOWN_CONNECTION_LIMIT;
   }
+}
+
+/**
+ * Determines upload concurrency based on connection quality.
+ * Uses the Network Information API when available; caps unknown connections
+ * at 3 and Data Saver at 1.
+ */
+export function getUploadConcurrency(fileCount: number): number {
+  const limit = connectionConcurrencyLimit();
+  return Math.min(fileCount, limit);
 }
 
 /**

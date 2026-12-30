@@ -70,7 +70,6 @@ export interface AuthActionsValue {
   retry: () => void;
   dismissError: () => void;
 
-  // Session management
   clearPasskey: () => void;
   disconnectWallet: () => Promise<void>;
 }

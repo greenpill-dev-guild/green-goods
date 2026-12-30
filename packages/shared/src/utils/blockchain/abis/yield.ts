@@ -193,28 +193,3 @@ export const YIELD_SPLITTER_ABI = [
 ] as const;
 
 export const YIELD_RESOLVER_ABI = YIELD_SPLITTER_ABI;
-
-export const JUICEBOX_ABI = [
-  {
-    type: "function",
-    name: "pay",
-    stateMutability: "payable",
-    inputs: [
-      { name: "projectId", type: "uint256" },
-      { name: "token", type: "address" },
-      { name: "amount", type: "uint256" },
-      { name: "beneficiary", type: "address" },
-      { name: "minReturnedTokens", type: "uint256" },
-      { name: "memo", type: "string" },
-      { name: "metadata", type: "bytes" },
-    ],
-    outputs: [{ name: "", type: "uint256" }],
-  },
-  {
-    type: "function",
-    name: "tokenOf",
-    stateMutability: "view",
-    inputs: [{ name: "projectId", type: "uint256" }],
-    outputs: [{ name: "", type: "address" }],
-  },
-] as const;

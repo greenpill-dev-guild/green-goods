@@ -19,8 +19,10 @@
  *     keeps artifacts that an earlier command, such as an upgrade simulation, compiled
  *     alongside a different set of files. Via-IR output for an unchanged contract can depend
  *     on that set (KarmaGAPModule did, 2026-09-19), so a reused artifact can fail the frozen
- *     creation-code hashes with no source change. When the full job drifts, the separate
- *     karma-release output preserves the reviewed job for the same current inputs.
+ *     creation-code hashes with no source change. KarmaGAPModule is always compiled in
+ *     isolation (its own source graph and production compiler settings) into
+ *     `.generated/foundry/out/karma-release` so unrelated contracts under `src/` never
+ *     shift its pinned bytecode hash.
  *   - The one exception is `GG_RELEASE_GAS_GATE_BUILD=cached` (release-gas-build-mode.ts). CI sets
  *     it only for a pull request into develop whose production and frozen Karma artifacts it
  *     restored under one exact key over the build inputs. The fixture proofs still run.
@@ -28,7 +30,7 @@
 
 import * as fs from "node:fs";
 import { resolve } from "node:path";
-import { buildFrozenKarmaArtifact } from "./karma-release-artifact";
+import { buildFrozenKarmaArtifact, ISOLATED_KARMA_BUILD_ARGS } from "./karma-release-artifact";
 import { releaseGasBuildMode } from "./release-gas-build-mode";
 import { loadKarmaUpgradePin } from "./release-manifest";
 
@@ -163,9 +165,10 @@ async function main() {
   if (run.code !== 0) fail(`release gas boundary proof failed with exit code ${run.code}`);
   log("release gas boundary proven against the production artifact");
   if (buildMode === "fresh") {
+    log("building the isolated KarmaGAPModule release artifact from its own source graph");
     await buildFrozenKarmaArtifact(loadKarmaUpgradePin().expectedImplementationCreationCodeHash, async (cwd, env) => {
-      const build = await runForge(["build", "--skip", "test", "--skip", "script"], false, { cwd, env });
-      if (build.code !== 0) throw new Error(`Frozen Karma build failed with exit code ${build.code}`);
+      const build = await runForge([...ISOLATED_KARMA_BUILD_ARGS], false, { cwd, env });
+      if (build.code !== 0) throw new Error(`Isolated Karma build failed with exit code ${build.code}`);
     });
   }
 }

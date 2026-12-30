@@ -21,10 +21,6 @@ const posthogMocks = vi.hoisted(() => ({
   track: vi.fn(),
 }));
 
-vi.mock("posthog-js/react", () => ({
-  PostHogProvider: ({ children }: { children: React.ReactNode }) => children,
-}));
-
 vi.mock("../../components/toast", () => ({
   toastService: {
     success: toastMocks.success,

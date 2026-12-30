@@ -58,6 +58,13 @@ const ACTIVATION_ATTEMPTS: readonly string[] = [
   "DROP TABLE activation_outcomes_backup",
 ];
 
+const INTAKE_COLUMNS = [
+  { table: "inbox_events", column: "shed_reason", definition: "TEXT" },
+  { table: "model_calls", column: "person_key", definition: "TEXT" },
+];
+const INTAKE_INDEX = `CREATE INDEX IF NOT EXISTS inbox_events_subject
+  ON inbox_events(channel_subject_id, received_at)`;
+
 /** Append-only. Each migration runs in one IMMEDIATE transaction with its `user_version` bump. */
 export const REPORTING_MIGRATIONS: readonly ReportingMigration[] = [
   {
@@ -200,5 +207,37 @@ export const REPORTING_MIGRATIONS: readonly ReportingMigration[] = [
     // is for everyone who chose one before this column existed.
     columns: [{ table: "participants", column: "locale_chosen_at", definition: "INTEGER" }],
     statements: [],
+  },
+  {
+    version: 13,
+    name: "limits per person",
+    // Which message limit a shed message met; its state is `dead`, since the state list's CHECK
+    // cannot change in place. And whose model call each was, as a daily hash (model-spend.ts).
+    columns: INTAKE_COLUMNS,
+    statements: [
+      INTAKE_INDEX,
+      `CREATE INDEX IF NOT EXISTS delivery_outbox_limited
+        ON delivery_outbox(conversation_id, created_at) WHERE reply_kind = 'intake.limited'`,
+    ],
+  },
+  {
+    version: 14,
+    name: "pending media reservations",
+    columns: [
+      // A branch build used version 13 for waiting_files instead of the intake columns.
+      ...INTAKE_COLUMNS,
+      { table: "inbox_events", column: "waiting_files", definition: "INTEGER" },
+    ],
+    statements: [
+      INTAKE_INDEX,
+      "DROP INDEX IF EXISTS delivery_outbox_limited",
+      `CREATE INDEX delivery_outbox_limited ON delivery_outbox(conversation_id, created_at)
+        WHERE reply_kind IN ('intake.limited','media.storageFull')`,
+      // Older envelopes are sealed and may lack consent. Hold the ten slots until the
+      // message drains or expires, without opening it or replacing a known count.
+      `UPDATE inbox_events SET waiting_files = 10 WHERE waiting_files IS NULL
+        AND kind = 'message' AND state IN ('pending','quarantined') AND payload_ciphertext IS NOT NULL`,
+      "CREATE INDEX IF NOT EXISTS inbox_waiting_files ON inbox_events(channel_subject_id, state) WHERE waiting_files > 0",
+    ],
   },
 ];

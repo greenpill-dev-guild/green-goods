@@ -1,6 +1,6 @@
 # Green Goods E2E Tests
 
-The root Playwright suite covers the client PWA and Hub. The source of truth is
+The root Playwright suite covers the app PWA and Hub. The source of truth is
 [`playwright.config.ts`](../playwright.config.ts); the root scripts in [`package.json`](../package.json)
 are the supported entrypoints. `scripts/dev/test-e2e.js` owns E2E preset dispatch and qualification.
 
@@ -10,14 +10,14 @@ are the supported entrypoints. `scripts/dev/test-e2e.js` owns E2E preset dispatc
 # Starts owned test servers, runs the selected desktop projects, then cleans up
 bun run browser e2e --preset all
 
-# Client and admin smoke projects only
+# App and hub smoke projects only
 bun run browser e2e --preset smoke
 
 # Playwright UI against services you have already started
 bun run browser e2e --preset ui
 ```
 
-`bun run browser e2e --preset all` and `--preset smoke` use Playwright-owned Client/Admin
+`bun run browser e2e --preset all` and `--preset smoke` use Playwright-owned App/Hub
 servers with the CI test profile (`APP_ENV=test`, `NODE_ENV=test`, Sepolia). Playwright refuses
 occupied app ports and cleans up only its own server process groups, including after failure or
 cancellation. These presets do not start the live PM2 stack or local indexer. Use `--preset ui`
@@ -29,7 +29,7 @@ when you deliberately want interactive checks against services you already start
 tests/
   fixtures/                 # Anvil, contract, and Playwright service helpers
   helpers/                  # Shared browser helpers and test configuration
-  specs/                    # Client, admin, fork, passkey, and diagnostic specs
+  specs/                    # App, hub, fork, passkey, and diagnostic specs
   global-setup.ts           # Optional health checks and environment setup
   global-teardown.ts        # Test cleanup
 ```
@@ -39,29 +39,28 @@ Useful references:
 - `tests/fixtures/playwright-services.ts` controls which app servers and indexer are required.
 - `tests/fixtures/anvil-fork.ts` owns the local fork lifecycle.
 - `tests/fixtures/contract-helpers.ts` loads deployment artifacts for browser tests.
-- `tests/helpers/test-utils.ts` exports `ClientTestHelper` and `AdminTestHelper`.
-- `tests/helpers/test-config.ts` owns shared visibility deadlines; `test-utils.ts` owns app/indexer URLs.
+- `tests/helpers/test-utils.ts` exports `ClientTestHelper` and `AdminTestHelper`, and owns app/indexer URLs.
 - `tests/helpers/reporting-ceremony.ts` stands in for the chat, the passkey directory, the hosted
   passkey server and the chain behind the reporting ceremony's Account step.
-- `tests/specs/client.passkey.spec.ts` owns its strict rejection server substitute and virtual
+- `tests/specs/app.passkey.spec.ts` owns its strict rejection server substitute and virtual
   authenticator; the reporting ceremony owns its own fixture.
 
 ## Projects and focused runs
 
 The config keeps CI lanes and optional manual projects separate:
 
-- `client-ci` runs deterministic smoke, mock-auth session, navigation and CI specs.
-- `admin-ci` runs deterministic authentication, smoke and production-flow specs.
-- `client-full`, `chromium`, and `performance` are the default desktop wrapper projects.
+- `app-ci` runs deterministic smoke, mock-auth session, navigation and CI specs.
+- `hub-ci` runs deterministic authentication, smoke and production-flow specs.
+- `app-full`, `chromium`, and `performance` are the default desktop wrapper projects.
 - `mobile-safari` is an explicit device project, run on WebKit.
 - `anvil-fork` and `passkey-mock` are explicit integration projects.
 
 Use Bun to launch the checked-in Playwright CLI:
 
 ```bash
-bun x playwright test --project=client-ci
-bun x playwright test --project=admin-ci
-bun x playwright test tests/specs/client.session-navigation.ci.spec.ts
+bun x playwright test --project=app-ci
+bun x playwright test --project=hub-ci
+bun x playwright test tests/specs/app.session-navigation.ci.spec.ts
 
 bun run browser e2e --preset fork
 bun run browser e2e --preset passkey
@@ -90,14 +89,14 @@ and, for exploration, the seed, role, viewport, data and attempted action sequen
 
 The passkey cases use a real Chromium virtual authenticator and run one at a time. A dependency
 the dev server has not pre-bundled is found when a route first asks for it, and the server then
-reloads every open page, which breaks a case running beside it. The Client's `optimizeDeps` list
+reloads every open page, which breaks a case running beside it. The App's `optimizeDeps` list
 covers today's dependencies; the one-at-a-time rule covers the next one that is missed. One requires a server rejection to leave the user signed out after reload. Two walk the chat link's Account step
 (`/agent/reporting/:link`) against the Agent's loopback reporting driver. A newcomer on a phone
 that last saw another account gets past a taken name and a closed prompt, and the page returns to
 the step by itself once the account exists. Someone with an account gets back in after a closed
 prompt, then from a browser that has forgotten the account, by its name and at the same address.
 The passkey directory, the hosted passkey server and the one chain read are local stand-ins, fonts
-and vendor telemetry get empty substitutes, and any other request that leaves the Client fails the
+and vendor telemetry get empty substitutes, and any other request that leaves the App fails the
 case. Both journeys stop at Sign to Continue, because the driver verifies wallet signatures only.
 None of this proves real-device biometrics, a synced passkey, a working remote passkey directory or
 server, an account on a chain, or font fidelity.
@@ -118,16 +117,16 @@ The named browser checks in `scripts/data/validation-policy.json` select these p
 changes. Missing pinned Chromium is reported as blocked. Existing critical gates and authenticated
 browser-proof requirements still apply. Source, fixtures, profile, environment, toolchain and seed
 changes invalidate existing runner receipts. CI runs qualified checks in the existing required
-Client browser job and retains their reports with its test artifacts.
+App browser job and retains their reports with its test artifacts.
 
-The `fork` preset preserves a caller-managed Client surface and starts no app or indexer
+The `fork` preset preserves a caller-managed App surface and starts no app or indexer
 servers. The fork fixture owns Anvil on chain 31337. Run that project separately from
-owned Sepolia test-server projects; mixed profiles are rejected. Its legacy Client smoke
+owned Sepolia test-server projects; mixed profiles are rejected. Its legacy App smoke
 cases do not prove browser-to-fork-to-indexer integration or authenticated-session behavior.
 
 ## Authentication
 
-- Client CI, navigation and deterministic mobile smoke use `setupAuthenticatedClient` with dev
+- App CI, navigation and deterministic mobile smoke use `setupAuthenticatedClient` with dev
   mock auth and the mocked backend. The legacy-wallet smoke case verifies that an explicitly
   disconnected mock session stays signed out despite stored wallet data. It does not prove real
   connector restoration. The `passkey-mock` project owns real
@@ -141,16 +140,16 @@ cases do not prove browser-to-fork-to-indexer integration or authenticated-sessi
 
 ## Servers and environment
 
-When Playwright owns server startup, `PLAYWRIGHT_APP=client` selects the client, `admin` selects the
-admin, and an unset value selects both. The indexer starts on port 3006 only when the selected specs
+When Playwright owns server startup, `PLAYWRIGHT_APP=app` selects the app, `hub` selects the
+hub, and an unset value selects both. The indexer starts on port 3006 only when the selected specs
 need it; `SKIP_INDEXER=true` disables it. `SKIP_WEBSERVER=true` tells Playwright to reuse externally
 managed services.
 
 The `passkey-mock` project also starts the Agent's loopback reporting driver on port 3016
-(`packages/agent/src/__tests__/reporting/driver`) and points the Client's `/api/messaging` proxy at
-it. The driver serves the Client's origin only, and the test profile ignores a
+(`packages/agent/src/__tests__/reporting/driver`) and points the App's `/api/messaging` proxy at
+it. The driver serves the App's origin only, and the test profile ignores a
 `REPORTING_AGENT_URL` from the root `.env`, so a running Agent is never behind a test. Agent source
-changes also select the passkey browser check and start the Client workflow. This includes the
+changes also select the passkey browser check and start the App workflow. This includes the
 driver's transitive runtime and API dependencies, so an Agent-only change gets browser integration
 proof on its own pull request.
 
@@ -162,22 +161,22 @@ chain, garden, schema and pagination inputs. Unsupported operations and RPC call
 route handler. Empty results are declared responses, not a catch-all success. A scenario can list
 required requests, inject a read outage with `setUnavailable`, and call `assertSatisfied()` after
 its UI outcome. Exact `rpcReads` permit preparation simulations; transaction sends remain
-unsupported. The approval and Admin production-flow specs use this fixture. Older standalone
-Admin smoke mocks are separate and are not covered by this contract.
+unsupported. The approval and Hub production-flow specs use this fixture. Older standalone
+Hub smoke mocks are separate and are not covered by this contract.
 
-Client startup warms the PWA login graph before the first test's interaction budget, matching
-the existing Admin boot warm-up. A failed warm-up does not waive a spec's readiness assertions.
+App startup warms the PWA login graph before the first test's interaction budget, matching
+the existing Hub boot warm-up. A failed warm-up does not waive a spec's readiness assertions.
 
 ## Cold-load performance
 
 Two checks cover how fast a page first loads. Neither measures warm in-app interactions.
 
-The `performance` project's Client load test reads paint and layout-shift entries through
+The `performance` project's App load test reads paint and layout-shift entries through
 `tests/helpers/load-metrics.ts`. Its observers replay the entries recorded since navigation
 started, so a paint that lands before the test reads the page still counts, and a Chromium page
 with no Largest Contentful Paint (LCP) sample fails instead of passing with zero. Run it with
 `bun x playwright test tests/specs/performance.spec.ts --project=performance -g "load metrics|client app loads"`.
-The project starts only the Client, so the spec's Hub and indexer cases need those services
+The project starts only the App, so the spec's Hub and indexer cases need those services
 running too. No CI lane runs this project yet.
 
 Lighthouse Weekly audits the production builds every Monday on two profiles. Desktop keeps the
@@ -187,11 +186,11 @@ screen and simulated slow 4G (150 ms round trip, 1.6 Mbps, CPU slowed 4x).
 
 | Route | Path |
 | --- | --- |
-| Website | Client `/?presentation=website` |
-| App, signed out | Client `/home/login?presentation=pwa` |
-| Hub, signed out | Admin `/` |
+| Website | App `/?presentation=website` |
+| App, signed out | App `/home/login?presentation=pwa` |
+| Hub, signed out | Hub `/` |
 
-The Client routes name their presentation because on localhost a phone's user agent opens the App.
+The App routes name their presentation because on localhost a phone's user agent opens the App.
 
 `scripts/quality/lighthouse-report.mjs` writes each job's summary and a `cold-runs.json` artifact.
 They list every run with its commit, Chrome version, benchmark index, CPU and network settings,
@@ -209,8 +208,8 @@ gh workflow run lighthouse-weekly.yml --repo greenpill-dev-guild/green-goods --r
 gh run download <run-id> --repo greenpill-dev-guild/green-goods --pattern 'lighthouse-*-mobile-weekly' --dir /tmp/lighthouse-runs/<run-id>
 ```
 
-Locally, `bun run browser lighthouse --app client --profile mobile` builds and collects, and
-`node scripts/quality/lighthouse-report.mjs --app client --profile mobile` prints the comparison.
+Locally, `bun run browser lighthouse --app app --profile mobile` builds and collects, and
+`node scripts/quality/lighthouse-report.mjs --app app --profile mobile` prints the comparison.
 A local machine is not the runner the baseline came from, so compare local runs with each other.
 
 ### Reset the baseline

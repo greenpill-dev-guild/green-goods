@@ -7,6 +7,8 @@
  * `whatsapp:<phone-number-id>`), so identical user IDs from different senders never collide.
  */
 export interface InboundMediaReference {
+  /** Set by durable intake before earlier downloads can finish. */
+  waitingLimitReached?: boolean;
   providerMediaId: string;
   declaredMime?: string;
   declaredName?: string;
@@ -36,7 +38,7 @@ export interface InboundMessageEvent {
   locale?: string;
 }
 
-export type DeliveryStatus = "sent" | "delivered" | "read" | "failed";
+type DeliveryStatus = "sent" | "delivered" | "read" | "failed";
 
 export interface InboundStatusEvent {
   kind: "delivery_status";
@@ -50,7 +52,7 @@ export interface InboundStatusEvent {
 
 export type NormalizedInboundEvent = InboundMessageEvent | InboundStatusEvent;
 
-export interface OutboundChoice {
+interface OutboundChoice {
   id: string;
   label: string;
 }

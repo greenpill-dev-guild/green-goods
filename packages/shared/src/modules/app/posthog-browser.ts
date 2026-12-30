@@ -11,7 +11,7 @@ import { getTelemetrySegmentation } from "./telemetry-context";
 import { redactTelemetryString } from "./telemetry-redaction";
 import { registerTelemetrySink, type UncaughtErrorSource } from "./telemetry-sink";
 import { setEnsRegistrationEnabled } from "../ens/registration-rollout";
-import { ENS_REGISTRATION_FLAG } from "../../public-contracts/ens-registration";
+import { ENS_REGISTRATION_FLAG } from "../../public-contracts/ens-registration-flag";
 
 const POSTHOG_API_HOST = "https://us.i.posthog.com";
 const EXTENSION_TAB_ERROR = /^No tab with id: \d+\.$/;

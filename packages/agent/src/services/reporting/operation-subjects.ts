@@ -19,13 +19,9 @@ import { WORK_UPLOAD_POLICY_VERSION } from "@green-goods/shared/modules/work/upl
  * outcomes and reconciliation are shared; each subject keeps its own lifecycle, consent rule,
  * required role and reply. Both lifecycles name the execution events identically.
  */
-export type SubjectEvent =
-  | "ATTEMPT_RESERVED"
-  | "BROADCAST"
-  | "OUTCOME_UNCERTAIN"
-  | "RECEIPT_VERIFIED";
+type SubjectEvent = "ATTEMPT_RESERVED" | "BROADCAST" | "OUTCOME_UNCERTAIN" | "RECEIPT_VERIFIED";
 
-export type ReopenReason =
+type ReopenReason =
   | "rejected_before_send"
   | "preparation_failed"
   | "reverted"
@@ -62,8 +58,9 @@ function channelSubject(core: ReportingCore, participantId: string, conversation
 
 function draftSubject(core: ReportingCore, loaded: DraftRecord): OperationSubject {
   let draft = loaded;
-  const writer = (prefix: string) =>
+  const writer = (prefix: string, requireActive = false) =>
     participantWriter(core, {
+      requireActive,
       participantId: draft.participantId,
       conversationId: draft.conversationId,
       dedupePrefix: prefix,
@@ -100,7 +97,7 @@ function draftSubject(core: ReportingCore, loaded: DraftRecord): OperationSubjec
         participantAction: reason === "rejected_before_send" || reason === "preparation_failed",
       });
       invalidateConfirmation(core, { draftId: draft.id });
-      const out = writer(prefix);
+      const out = writer(prefix, true);
       if (!out) return;
       out.say(
         reason === "reverted"

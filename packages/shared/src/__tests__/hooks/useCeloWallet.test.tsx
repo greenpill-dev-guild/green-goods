@@ -3,7 +3,7 @@ import { act, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { tokensKeys } from "../../config/query-keys/tokens";
 import { CELO_G_DOLLAR_TOKEN } from "../../config/tokens";
-import { useCeloWallet } from "../../hooks/client-ui/wallet/useCeloWallet";
+import { useCeloWallet } from "../../hooks/app-ui/wallet/useCeloWallet";
 import { createTestQueryClient } from "../test-utils/query-client";
 import { renderHookWithProviders } from "../test-utils/render-helpers";
 

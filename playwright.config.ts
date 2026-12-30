@@ -16,8 +16,8 @@ const protocol = isCI ? "http" : "https";
 // Environment configuration
 const environments = {
   local: {
-    client: `${protocol}://localhost:3001`,
-    admin: `${protocol}://localhost:3002`,
+    app: `${protocol}://localhost:3001`,
+    hub: `${protocol}://localhost:3002`,
     indexer: "http://localhost:3006/v1/graphql",
     chain: "sepolia",
   },
@@ -44,8 +44,8 @@ if (
 }
 
 const selectedApps = resolvePlaywrightApps({ playwrightApp: process.env.PLAYWRIGHT_APP });
-const shouldStartClient = selectedApps.client;
-const shouldStartAdmin = selectedApps.admin;
+const shouldStartClient = selectedApps.app;
+const shouldStartAdmin = selectedApps.hub;
 
 // CI smoke / production-flows tests mock indexer GraphQL calls via Playwright
 // route interception, so the live envio indexer (which needs Docker) is not
@@ -66,7 +66,7 @@ const webServers: NonNullable<PlaywrightTestConfig["webServer"]> = [
         },
       ]),
   // Reporting driver (Agent): the real ceremony API over fixture ports, for the passkey project's
-  // account-step spec. The Client proxies /api/messaging to it, so it serves the Client's origin
+  // account-step spec. The App proxies /api/messaging to it, so it serves the App's origin
   // and refuses any other.
   ...(passkeyProject
     ? [
@@ -83,12 +83,12 @@ const webServers: NonNullable<PlaywrightTestConfig["webServer"]> = [
             APP_ENV: "test",
             NODE_ENV: "test",
             REPORTING_DRIVER_PORT: String(REPORTING_DRIVER_PORT),
-            REPORTING_DRIVER_ORIGIN: currentEnv.client,
+            REPORTING_DRIVER_ORIGIN: currentEnv.app,
           },
         },
       ]
     : []),
-  // Client (PWA) — `url` (not `port`) so Playwright waits for an actual HTTP
+  // App (PWA) — `url` (not `port`) so Playwright waits for an actual HTTP
   // 200 before running tests; Vite binds the TCP socket before the HTTP route
   // handler is ready, which causes flaky page.goto timeouts in CI.
   // Local and CI runs own their servers and refuse occupied ports. Never reuse
@@ -101,7 +101,7 @@ const webServers: NonNullable<PlaywrightTestConfig["webServer"]> = [
           command: productionPreview
             ? "bun run build && bun ../../scripts/dev/node-cli.js vite preview --host 127.0.0.1 --port 3001 --strictPort"
             : "bun ../../scripts/dev/node-cli.js vite --mode test",
-          cwd: "./packages/client",
+          cwd: "./packages/app",
           url: `${protocol}://localhost:3001`,
           reuseExistingServer: false,
           timeout: productionPreview ? 240000 : 120000,
@@ -114,7 +114,7 @@ const webServers: NonNullable<PlaywrightTestConfig["webServer"]> = [
             GG_ENABLE_SOURCEMAPS: "false",
             VITE_USE_HASH_ROUTER: "false",
             VITE_API_BASE_URL: "http://localhost:3005",
-            // CI exercises the installed-app/offline contract, so the client
+            // CI exercises the installed-app/offline contract, so the app
             // test server must expose vite-plugin-pwa's development worker.
             VITE_ENABLE_SW_DEV: String(!productionPreview),
             VITE_PASSKEY_SERVER_ENABLED: String(productionPreview || passkeyProject),
@@ -126,12 +126,12 @@ const webServers: NonNullable<PlaywrightTestConfig["webServer"]> = [
         },
       ]
     : []),
-  // Admin (Dashboard)
+  // Hub (Dashboard)
   ...(shouldStartAdmin
     ? [
         {
           command: "bun ../../scripts/dev/node-cli.js vite --mode test",
-          cwd: "./packages/admin",
+          cwd: "./packages/hub",
           url: `${protocol}://localhost:3002`,
           reuseExistingServer: false,
           timeout: 120000,
@@ -166,8 +166,8 @@ export default defineConfig({
   ],
 
   use: {
-    // Default to client URL (individual tests override via test.use)
-    baseURL: currentEnv.client,
+    // Default to app URL (individual tests override via test.use)
+    baseURL: currentEnv.app,
 
     // Accept self-signed certificates from mkcert
     ignoreHTTPSErrors: true,
@@ -191,29 +191,29 @@ export default defineConfig({
   // Browser matrix - streamlined for reliable CI testing
   // Mobile projects disabled by default - enable with --project flag for cross-browser testing
   projects: [
-    // Client CI - smoke plus critical client flows owned by the client lane
+    // App CI - smoke plus critical app flows owned by the app lane
     {
-      name: "client-ci",
-      testMatch: [/client\.smoke\.spec\.ts$/, /client\..*\.ci\.spec\.ts$/],
+      name: "app-ci",
+      testMatch: [/(?:^|\/)app\.smoke\.spec\.ts$/, /(?:^|\/)app\..*\.ci\.spec\.ts$/],
       use: { ...devices["Desktop Chrome"] },
     },
 
-    // Admin CI - deterministic auth, smoke, and production-flow checks owned by the admin lane
+    // Hub CI - deterministic auth, smoke, and production-flow checks owned by the hub lane
     {
-      name: "admin-ci",
+      name: "hub-ci",
       testMatch: [
-        /admin\.auth\.spec\.ts$/,
-        /admin\.smoke\.spec\.ts$/,
-        /admin\.production-flows\.ci\.spec\.ts$/,
-        /admin\.browser-minimum\.ci\.spec\.ts$/,
+        /(?:^|\/)hub\.auth\.spec\.ts$/,
+        /(?:^|\/)hub\.smoke\.spec\.ts$/,
+        /(?:^|\/)hub\.production-flows\.ci\.spec\.ts$/,
+        /(?:^|\/)hub\.browser-minimum\.ci\.spec\.ts$/,
       ],
       use: { ...devices["Desktop Chrome"] },
     },
 
-    // Desktop Chrome - admin tests only
+    // Desktop Chrome - hub tests only
     {
       name: "chromium",
-      testMatch: /admin.*\.spec\.ts/,
+      testMatch: /(?:^|\/)hub\.[^/]*\.spec\.ts$/,
       use: { ...devices["Desktop Chrome"] },
     },
 
@@ -228,11 +228,11 @@ export default defineConfig({
     // OPTIONAL PROJECTS - Run with: npx playwright test --project=<name>
     // ========================================================================
 
-    // Full client test suite (includes auth, navigation, etc.)
+    // Full app test suite (includes auth, navigation, etc.)
     // Many tests require real infrastructure and will be skipped
     {
-      name: "client-full",
-      testMatch: /client.*\.spec\.ts/,
+      name: "app-full",
+      testMatch: /(?:^|\/)app\.[^/]*\.spec\.ts$/,
       testIgnore: [/\.passkey\.spec\.ts$/, /\.exploration\.spec\.ts$/, /\.pwa-preview\.spec\.ts$/],
       use: { ...devices["Desktop Chrome"] },
     },
@@ -243,9 +243,9 @@ export default defineConfig({
     {
       name: "mobile-safari",
       testMatch: [
-        /client\.smoke\.spec\.ts$/,
-        /client\.offline-work-submission\.ci\.spec\.ts$/,
-        /client\.offline-sync\.ci\.spec\.ts$/,
+        /(?:^|\/)app\.smoke\.spec\.ts$/,
+        /(?:^|\/)app\.offline-work-submission\.ci\.spec\.ts$/,
+        /(?:^|\/)app\.offline-sync\.ci\.spec\.ts$/,
       ],
       use: {
         ...devices["iPhone 13 Pro"],
@@ -282,7 +282,7 @@ export default defineConfig({
     // The passkey cases share one dev server and run one at a time, whatever --workers says. A
     // dependency the server has not pre-bundled is found when a route first asks for it; the
     // server then re-bundles and reloads every open page, so a case beside that load loses its
-    // page mid-step. The Client's optimizeDeps list covers today's dependencies. This limit
+    // page mid-step. The App's optimizeDeps list covers today's dependencies. This limit
     // covers the next one added to Shared and not to that list.
     {
       name: "passkey-mock",
@@ -293,7 +293,7 @@ export default defineConfig({
   ],
 
   // WebServer configuration - starts services if not running
-  // Anvil is owned by the fork fixture; its legacy Client smoke cases require
+  // Anvil is owned by the fork fixture; its legacy App smoke cases require
   // a caller-managed surface. Never silently replace it with the Sepolia profile.
   webServer: callerManagedFork || envFlag("SKIP_WEBSERVER") ? undefined : webServers,
 

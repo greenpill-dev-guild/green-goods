@@ -69,6 +69,11 @@ export interface BatchExecution {
    * land, as a single send's `ReceiptWaitLimitError` says.
    */
   waitLimitMs?: number;
+  /**
+   * On an unresolved batch, the wallet's own word that it was never included and will not be
+   * retried (EIP-5792 status 400 to 499, with no receipt).
+   */
+  neverIncluded?: true;
 }
 
 export type BatchSendOptions = TransactionSendOptions;
@@ -132,7 +137,7 @@ export interface BatchRecord {
   updatedAt: number;
 }
 
-export interface BatchVerification extends BatchScope {
+interface BatchVerification extends BatchScope {
   itemIds: readonly string[];
   receipts: readonly BatchReceipt[];
 }

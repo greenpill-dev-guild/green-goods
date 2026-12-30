@@ -13,10 +13,6 @@ import {
 } from "../../modules/garden/filters";
 import { Domain, type Garden } from "../../types";
 
-// ============================================
-// Test Helpers
-// ============================================
-
 const USER_ADDRESS = "0x1111111111111111111111111111111111111111";
 const OTHER_ADDRESS = "0x2222222222222222222222222222222222222222";
 const STRANGER_ADDRESS = "0x3333333333333333333333333333333333333333";
@@ -48,10 +44,6 @@ function defaultFilters(overrides: Partial<GardenFiltersState> = {}): GardenFilt
     ...overrides,
   };
 }
-
-// ============================================
-// Tests
-// ============================================
 
 describe("filterGardens", () => {
   describe("member-only test gardens", () => {
@@ -145,9 +137,7 @@ describe("filterGardens", () => {
     });
   });
 
-  // ------------------------------------------
   // Scope: all
-  // ------------------------------------------
 
   describe("scope: all", () => {
     it("returns all gardens when scope is all", () => {
@@ -168,9 +158,7 @@ describe("filterGardens", () => {
     });
   });
 
-  // ------------------------------------------
   // Scope: mine
-  // ------------------------------------------
 
   describe("scope: mine", () => {
     it("filters to user's gardens only", () => {
@@ -229,9 +217,7 @@ describe("filterGardens", () => {
     });
   });
 
-  // ------------------------------------------
   // Scope: open
-  // ------------------------------------------
 
   describe("scope: open", () => {
     const openJoined = createGarden({
@@ -262,10 +248,6 @@ describe("filterGardens", () => {
       expect(allScope.openGardensCount).toBe(2);
     });
   });
-
-  // ------------------------------------------
-  // Sort
-  // ------------------------------------------
 
   describe("sort", () => {
     it("sorts by name alphabetically", () => {
@@ -317,10 +299,6 @@ describe("filterGardens", () => {
     });
   });
 
-  // ------------------------------------------
-  // myGardensCount
-  // ------------------------------------------
-
   describe("myGardensCount", () => {
     it("counts gardens where user is member", () => {
       const gardens = [
@@ -362,10 +340,6 @@ describe("filterGardens", () => {
     });
   });
 
-  // ------------------------------------------
-  // Filter state
-  // ------------------------------------------
-
   describe("filter state", () => {
     it("isFilterActive false with default filters", () => {
       const result = filterGardens([], defaultFilters(), null);
@@ -396,9 +370,7 @@ describe("filterGardens", () => {
     });
   });
 
-  // ------------------------------------------
   // Combined filter + sort
-  // ------------------------------------------
 
   describe("combined filter and sort", () => {
     it("filters to mine then sorts by name", () => {
@@ -428,9 +400,7 @@ describe("filterGardens", () => {
     });
   });
 
-  // ------------------------------------------
   // Domains (DL-028 round: Filter Gardens at full)
-  // ------------------------------------------
 
   describe("domains", () => {
     const solar = createGarden({ id: "solar", name: "Sun", domainMask: 1 << Domain.SOLAR });

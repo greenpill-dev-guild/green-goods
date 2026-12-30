@@ -24,13 +24,13 @@
         "$TURBO_DEFAULT$",
         "../../scripts/dev/node-cli.js",
         "../../scripts/lib/dev-shared.js",
-        "../client/src/**",
-        "../admin/src/**",
+        "../app/src/**",
+        "../hub/src/**",
         "../contracts/abis/**",
         "../contracts/deployments/**"
       ]
     },
-    "@green-goods/client#test": {
+    "@green-goods/app#test": {
       "outputs": [],
       "env": ["VITE_*"],
       "inputs": [
@@ -46,7 +46,7 @@
         "../contracts/deployments/**"
       ]
     },
-    "@green-goods/admin#test": {
+    "@green-goods/hub#test": {
       "outputs": [],
       "env": ["VITE_*"],
       "inputs": [

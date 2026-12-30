@@ -9,7 +9,7 @@
  * so it is ES5: no let, const, arrow functions, template strings or newer built-ins. A test parses
  * it to hold that line.
  *
- * Options: `surface` is "hub" or "client"; `logo` is the image the screen shows; `minimum` names
+ * Options: `surface` is "hub" or "app"; `logo` is the image the screen shows; `minimum` names
  * the line in force (SUPPORTED_BROWSER_TARGETS); `telemetry` is `{ host, key }` for the surface's
  * PostHog project, or null to send nothing.
  */
@@ -69,7 +69,7 @@ function browserMinimumGate(window, options) {
   render(language, surface);
   report(language, surface);
 
-  // The Hub is gated everywhere. In the client, the boot presentation detector (index.html) has
+  // The Hub is gated everywhere. In the app, the boot presentation detector (index.html) has
   // already classified the page: the installed App and the reporting pages are gated, and the
   // website stays open.
   function surfaceOf(name) {

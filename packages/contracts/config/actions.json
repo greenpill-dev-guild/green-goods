@@ -1890,13 +1890,15 @@
           "key": "verifiedDiversionKg",
           "unit": "kg",
           "aggregation": "sum",
-          "derivedFrom": ["amountTransferredKg"]
+          "derivedFrom": ["amountTransferredKg"],
+          "when": { "disposition": ["Recycled", "Composted"] }
         },
         {
           "key": "disposalKg",
           "unit": "kg",
           "aggregation": "sum",
-          "derivedFrom": ["amountTransferredKg"]
+          "derivedFrom": ["amountTransferredKg"],
+          "when": { "disposition": ["Landfilled", "Incinerated", "Hazardous disposal"] }
         }
       ]
     },
@@ -1971,13 +1973,15 @@
           "key": "compostProduced",
           "unit": "kg",
           "aggregation": "sum",
-          "derivedFrom": ["outputKg"]
+          "derivedFrom": ["outputKg"],
+          "when": { "batchType": ["Compost"] }
         },
         {
           "key": "upcycleOutput",
           "unit": "kg",
           "aggregation": "sum",
-          "derivedFrom": ["outputKg"]
+          "derivedFrom": ["outputKg"],
+          "when": { "batchType": ["Upcycled product", "Biochar", "Mulch"] }
         }
       ]
     },

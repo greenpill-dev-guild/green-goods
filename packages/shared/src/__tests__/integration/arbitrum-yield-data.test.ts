@@ -17,8 +17,6 @@ import { createPublicClient, http, type Address, formatUnits, parseAbi } from "v
 import { arbitrum } from "viem/chains";
 import { describe, it, expect, beforeAll } from "vitest";
 
-// ── Arbitrum addresses (from deployment artifacts + vaults.ts) ──────────
-
 const OCTANT_MODULE = "0x70b25a2bAAA4f2Ae477bab315a87A03cfe89CEe9" as Address;
 const YIELD_SPLITTER = "0x90896C86108528abB600Da3C48a1aa054958bDeb" as Address;
 
@@ -46,8 +44,6 @@ const YIELD_SPLITTER_ABI = parseAbi([
   "function minAllocationAmount() view returns (uint256)",
 ]);
 
-// ── Test setup ──────────────────────────────────────────────────────────
-
 const rpcUrl = process.env.ARBITRUM_RPC_URL || process.env.ARBITRUM_RPC;
 const runLiveRpcTests = process.env.RUN_LIVE_RPC_TESTS === "true" && Boolean(rpcUrl);
 
@@ -60,9 +56,7 @@ describeIf("Arbitrum on-chain yield data (live RPC)", () => {
     transport: http(rpcUrl),
   });
 
-  // ═══════════════════════════════════════════════════════════════════════
   // 2. OctantModule — vault registry and strategy attachments
-  // ═══════════════════════════════════════════════════════════════════════
 
   describe("OctantModule vault registry", () => {
     let supportedAssets: readonly Address[];
@@ -104,9 +98,7 @@ describeIf("Arbitrum on-chain yield data (live RPC)", () => {
     });
   });
 
-  // ═══════════════════════════════════════════════════════════════════════
   // 3. YieldSplitter — protocol-level config
-  // ═══════════════════════════════════════════════════════════════════════
 
   describe("YieldSplitter protocol config", () => {
     it("reads minYieldThreshold", async () => {
@@ -130,9 +122,7 @@ describeIf("Arbitrum on-chain yield data (live RPC)", () => {
     });
   });
 
-  // ═══════════════════════════════════════════════════════════════════════
   // 4. Full data matrix — every queryable data point for a known garden
-  // ═══════════════════════════════════════════════════════════════════════
 
   describe("Per-garden yield data (first garden with a WETH vault)", () => {
     // We'll find a garden dynamically from the indexer data by reading vault events

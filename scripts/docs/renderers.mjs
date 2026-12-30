@@ -57,8 +57,8 @@ export function copyCommand(command) {
 // docs. Throws when a manifest joins or leaves so the order is a decision, not an accident.
 export const COMMAND_MANIFEST_ORDER = [
   "package.json",
-  "packages/client/package.json",
-  "packages/admin/package.json",
+  "packages/app/package.json",
+  "packages/hub/package.json",
   "packages/agent/package.json",
   "packages/shared/package.json",
   "packages/indexer/package.json",
@@ -222,6 +222,25 @@ const UNAVAILABLE_NOTES = [
   ["deployed-not-available", "Deployed, not switched on yet."],
 ];
 
+const LONG_DATE = new Intl.DateTimeFormat("en-US", { dateStyle: "long", timeZone: "UTC" });
+
+// A status is only as good as its last check, so the page says when that was.
+function withCheckedDate(note, verifiedAt) {
+  return `${note.replace(/\.$/, "")} (checked ${LONG_DATE.format(new Date(verifiedAt))}).`;
+}
+
+// A note that speaks for several records is only as fresh as the one checked longest ago.
+const oldestCheck = (capabilities) => capabilities.map((item) => item.verified_at).sort()[0];
+
+// The note for the furthest-away status among some capabilities, dated by its oldest check.
+export function unavailableNote(capabilities) {
+  for (const [status, note] of UNAVAILABLE_NOTES) {
+    const matching = capabilities.filter((item) => item?.availability === status);
+    if (matching.length) return withCheckedDate(note, oldestCheck(matching));
+  }
+  return null;
+}
+
 const COUNT_WORDS = ["no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"];
 
 /**
@@ -236,7 +255,7 @@ export function renderPersonas({ root, sources, digest }) {
   const surfaceNames = new Map(SURFACES.map(([id, name]) => [id, name]));
   const conceptByRef = new Map(projections.human_concepts.map((item) => [item.ref, item]));
   const journeyByRef = new Map(projections.persona_journeys.map((item) => [item.ref, item]));
-  const availabilityByRef = new Map(projections.capabilities.map((item) => [item.ref, item.availability]));
+  const capabilityByRef = new Map(projections.capabilities.map((item) => [item.ref, item]));
   const personas = ontology.personas.map((persona) => {
     const ref = `persona:${persona.id}`;
     const concept = conceptByRef.get(ref);
@@ -276,8 +295,7 @@ export function renderPersonas({ root, sources, digest }) {
     if (concept.not_confused_with.length) body += `- **Not the same as:** ${concept.not_confused_with.map(esc).join(", ")}.\n`;
     body += "\n| When | What they do | Where |\n|---|---|---|\n";
     for (const engagement of journey.engagements) {
-      const statuses = (engagement.term_refs ?? []).map((ref) => availabilityByRef.get(ref));
-      const note = UNAVAILABLE_NOTES.find(([status]) => statuses.includes(status))?.[1];
+      const note = unavailableNote((engagement.term_refs ?? []).map((ref) => capabilityByRef.get(ref)));
       const guide = engagement.guide ? ` [Guide](${engagement.guide}).` : "";
       const where = names(SURFACES.filter(([id]) => engagement.where.includes(id))) || "None";
       body += `| ${esc(engagement.when)} | ${esc(sentence(engagement.what))}${note ? ` *${note}*` : ""}${guide} | ${where} |\n`;
@@ -731,6 +749,8 @@ function skillFrontmatterDescription(root, source) {
 
 // The labeled README paragraphs a catalog entry shows, in reading order.
 const SKILL_README_FIELDS = ["When to use it", "What you get", "How to invoke"];
+// Anchors a renamed skill was published under, kept so saved links still reach its section.
+const SKILL_LEGACY_ANCHORS = { "ship-change": ["ship"] };
 
 /** A skill README's lead paragraph is its purpose; `**Label:** text` paragraphs are its fields. */
 function readSkillReadme(root, source) {
@@ -780,6 +800,7 @@ export function renderSkills({ root, sources, digest }) {
   }
   body += "\n";
   for (const skill of skills) {
+    for (const id of SKILL_LEGACY_ANCHORS[skill.name] ?? []) body += `<a id="${id}"></a>\n\n`;
     body += `## ${skill.name} {#${skill.name}}\n\n${skill.purpose}\n\n`;
     const fieldLines = SKILL_README_FIELDS.filter((label) => skill.fields[label]).map((label) => `- **${label}:** ${skill.fields[label]}`);
     if (fieldLines.length) body += `${fieldLines.join("\n")}\n\n`;
@@ -797,7 +818,7 @@ export function renderSkills({ root, sources, digest }) {
 const GLOSSARY_EVERYDAY = [
   { ref: "entity:commitment-pool", guide: ["Open a Pool", "/community/steward-guide/open-a-pool"] },
   { ref: "entity:season", guide: ["Open a Pool", "/community/steward-guide/open-a-pool"] },
-  { ref: "entity:commitment-contributor", heading: "Contributor", availabilityNote: "Team membership, contributions and contributor payouts are available; payouts need the garden's settlement account to be active.", guide: ["Keep a Promise", "/community/gardener-guide/keep-a-promise"] },
+  { ref: "entity:commitment-contributor", heading: "Contributor", availabilityNote: "Team membership, contributions and contributor payouts are available; payouts need the garden's settlement account to be active.", noteCovers: ["entity:commitment-payout-plan"], guide: ["Keep a Promise", "/community/gardener-guide/keep-a-promise"] },
   { ref: "entity:garden", guide: ["How It Works", "/community/how-it-works"] },
   { ref: "entity:action", guide: ["Manage Actions", "/community/steward-guide/managing-actions"] },
   // Every surface calls a commitment a promise; the word stays only in the feature's name. Offer
@@ -851,8 +872,8 @@ export function glossaryEverydayEntries(ontology, projections, selection = GLOSS
     ...ontology.personas.map((persona) => [`persona:${persona.id}`, persona]),
   ]);
   const conceptByRef = new Map(projections.human_concepts.map((concept) => [concept.ref, concept]));
-  const availabilityByRef = new Map((projections.capabilities ?? []).map((item) => [item.ref, item.availability]));
-  return selection.map(({ ref, heading, alsoCalled, guide, availabilityNote }) => {
+  const capabilityByRef = new Map((projections.capabilities ?? []).map((item) => [item.ref, item]));
+  return selection.map(({ ref, heading, alsoCalled, guide, availabilityNote, noteCovers = [] }) => {
     const term = terms.get(ref);
     if (!term) throw new Error(`Glossary everyday term ${ref} is not a canonical entity or persona`);
     const concept = conceptByRef.get(ref);
@@ -882,7 +903,9 @@ export function glossaryEverydayEntries(ontology, projections, selection = GLOSS
         ...(title === term.display ? [] : [term.display]),
         ...aliases.filter((alias) => alias.toLowerCase() !== title.toLowerCase()),
       ],
-      availabilityNote: availabilityNote ?? UNAVAILABLE_NOTES.find(([status]) => status === availabilityByRef.get(ref))?.[1] ?? null,
+      availabilityNote: availabilityNote
+        ? withCheckedDate(availabilityNote, oldestCheck([ref, ...noteCovers].map((item) => capabilityByRef.get(item))))
+        : unavailableNote([capabilityByRef.get(ref)]),
       guide,
     };
   });

@@ -29,7 +29,7 @@ import {
 
 const run = (overrides = {}) => ({
   id: 1,
-  name: "Client",
+  name: "App",
   event: "pull_request",
   head_branch: "feature/x",
   status: "completed",
@@ -78,10 +78,10 @@ test("feedback time reads finished pull request runs of each named workflow only
     run({ updated_at: "2026-12-10T10:10:00Z", conclusion: "failure" }),
     run({ updated_at: "2026-12-10T11:00:00Z", conclusion: "cancelled" }),
     run({ updated_at: "2026-12-10T11:00:00Z", event: "push", head_branch: "develop" }),
-    run({ name: "Admin", updated_at: "2026-12-10T10:01:00Z" }),
+    run({ name: "Hub", updated_at: "2026-12-10T10:01:00Z" }),
   ];
-  assert.deepEqual(feedbackTimes(runs, ["Client", "Docs"]), [
-    { name: "Client", n: 3, p50: 4, p90: 10 },
+  assert.deepEqual(feedbackTimes(runs, ["App", "Docs"]), [
+    { name: "App", n: 3, p50: 4, p90: 10 },
     { name: "Docs", n: 0, p50: null, p90: null },
   ]);
 });
@@ -102,12 +102,12 @@ test("the flake signal counts green reruns of pull request and push runs", () =>
   assert.equal(signal.share, 3 / 5);
   assert.deepEqual(signal.byWorkflow, [
     ["CI Gate", 2],
-    ["Client", 1],
+    ["App", 1],
   ]);
   assert.equal(flakeSignal([]).share, null);
 });
 
-const workflowSource = `name: "Client"
+const workflowSource = `name: "App"
 
 on:
   schedule:
@@ -144,7 +144,7 @@ jobs:
 
 test("a workflow file gives its name, crons and steps", () => {
   const workflow = parseWorkflow(workflowSource);
-  assert.equal(workflow.name, "Client");
+  assert.equal(workflow.name, "App");
   assert.equal(workflow.callsReusable, false);
   assert.equal(parseWorkflow("name: Caller\njobs:\n  call:\n    uses: ./.github/workflows/contracts.yml\n").callsReusable, true);
   assert.deepEqual(workflow.crons, ["17 6 * * *"]);
@@ -194,27 +194,27 @@ test("the sample is spread evenly and the call budget split by run count", () =>
 
   const counts = new Map([
     ["Merge Gate", 900],
-    ["Client", 90],
+    ["App", 90],
     ["Lighthouse Weekly", 1],
   ]);
   assert.deepEqual([...allocateSample(counts, 1000)], [...counts]);
   assert.deepEqual([...allocateSample(counts, 100)], [
     ["Merge Gate", 90],
-    ["Client", 9],
+    ["App", 9],
     ["Lighthouse Weekly", 1],
   ]);
 });
 
 test("runner minutes are measured when every run was read and estimated from a sample otherwise", () => {
   const time = runnerTime([
-    { name: "Client", runs: 2, timings: [{ total: 600, setup: 60 }, { total: 1200, setup: 60 }] },
-    { name: "Admin", runs: 10, timings: [{ total: 120, setup: 60 }, { total: 240, setup: 0 }] },
+    { name: "App", runs: 2, timings: [{ total: 600, setup: 60 }, { total: 1200, setup: 60 }] },
+    { name: "Hub", runs: 10, timings: [{ total: 120, setup: 60 }, { total: 240, setup: 0 }] },
     { name: "CodeQL", runs: 3, timings: [] },
   ]);
   // Equal minutes sort by name.
   assert.deepEqual(time.rows, [
-    { name: "Admin", runs: 10, read: 2, measured: false, minutes: 30, setupShare: 60 / 360 },
-    { name: "Client", runs: 2, read: 2, measured: true, minutes: 30, setupShare: 120 / 1800 },
+    { name: "App", runs: 2, read: 2, measured: true, minutes: 30, setupShare: 120 / 1800 },
+    { name: "Hub", runs: 10, read: 2, measured: false, minutes: 30, setupShare: 60 / 360 },
     { name: "CodeQL", runs: 3, read: 0, measured: false, minutes: null, setupShare: null },
   ]);
   assert.equal(time.total, 60);
@@ -264,12 +264,12 @@ test("a lane's streak counts failures since its last pass, passing over cancelle
 test("suite shape counts test and story files", () => {
   assert.deepEqual(
     suiteShape([
-      "packages/client/src/__tests__/a.test.tsx",
+      "packages/app/src/__tests__/a.test.tsx",
       "packages/shared/src/b.spec.ts",
       "scripts/quality/c.test.mjs",
       "packages/contracts/test/unit/D.t.sol",
       "packages/shared/src/components/E.stories.tsx",
-      "packages/client/src/F.tsx",
+      "packages/app/src/F.tsx",
       "packages/contracts/src/G.sol",
     ]),
     { tests: 4, stories: 1 },
@@ -320,7 +320,7 @@ test("needs a look lists only what crosses a threshold", () => {
   ];
   const feedback = [
     { name: "CI Gate", p90: 10.1, previousP90: 8 },
-    { name: "Client", p90: 10, previousP90: 8 },
+    { name: "App", p90: 10, previousP90: 8 },
     { name: "Docs", p90: 3, previousP90: null },
   ];
   const baselines = [
@@ -343,14 +343,14 @@ test("the report renders every section and lists what it leaves out", () => {
   const markdown = renderReport({
     window: { start: "2026-12-06T00:00:00.000Z", end: "2026-12-13T00:00:00.000Z", defaultBranch: "develop", repo: "owner/repo", head: "0123456789abcdef" },
     gate: { name: "CI Gate", n: 3, p50: 5, p90: 8, previousP90: 7, previousN: 2 },
-    feedback: [{ name: "Client", n: 2, p50: 4, p90: 6, previousP90: null, previousN: 0 }],
+    feedback: [{ name: "App", n: 2, p50: 4, p90: 6, previousP90: null, previousN: 0 }],
     flake,
     previousFlake: flake,
     lanes: [
       { name: "Slither Weekly", crons: ["41 5 * * 2"], registered: true, status: { last: "success", lastAt: "2026-12-09T05:41:00Z", streak: 0, lastPassAt: "2026-12-09T05:41:00Z", passFound: true, read: 1 } },
       { name: "New Weekly", crons: ["29 4 * * 1"], registered: false, status: { last: null, lastAt: null, streak: 0, lastPassAt: null, passFound: false, read: 0 } },
     ],
-    runner: runnerTime([{ name: "Client", runs: 2, timings: [{ total: 600, setup: 60 }, { total: 600, setup: 60 }] }]),
+    runner: runnerTime([{ name: "App", runs: 2, timings: [{ total: 600, setup: 60 }, { total: 600, setup: 60 }] }]),
     suite: { current: { tests: 10, stories: 2 }, previous: null, previousRef: null },
     baselines: [{ path: "scripts/data/knip-baseline.json", unit: "findings", current: 5, previous: 5 }],
     churn: { pulls: 30, testAdded: 38, sourceAdded: 100, ratio: 0.38 },
@@ -364,7 +364,7 @@ test("the report renders every section and lists what it leaves out", () => {
   }
   assert.match(markdown, /Nothing crossed a threshold this week\./);
   assert.match(markdown, /\| CI Gate \| 3 \| 5\.0 min \| 8\.0 min \| 7\.0 min \(2\) \| \+14% \|/);
-  assert.match(markdown, /\| Client \| 2 \| 2 \| 20 \| 10\.0% \|/);
+  assert.match(markdown, /\| App \| 2 \| 2 \| 20 \| 10\.0% \|/);
   assert.match(markdown, /0\.38 \(38 test \/ 100 source\)/);
   assert.match(markdown, /\| New Weekly \| `29 4 \* \* 1` \| not on GitHub yet \| 0 \| n\/a \|/);
   assert.match(markdown, /_12 API calls, 3 s\._/);

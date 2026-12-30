@@ -42,7 +42,7 @@ export { DEV_MOCK_AUTH_ADDRESSES };
  * Freeze wall-clock time inside the Storybook preview iframe so fixture
  * timestamps align with components that still call `Date.now()` or
  * `new Date()` (e.g. `ActiveListingsTable` activity checks,
- * `formatRelativeTime`). Applied once at module load — the preview
+ * `getRelativeTimeParts`). Applied once at module load — the preview
  * iframe is an isolated realm, so this does NOT leak to the Storybook
  * manager UI or anything outside Storybook.
  *
@@ -147,7 +147,7 @@ export const withAdminStoryIsolation: Decorator = (Story, context) => {
 };
 
 /**
- * Surface parity. One Storybook build serves shared, admin, and client stories,
+ * Surface parity. One Storybook build serves shared, hub, and app stories,
  * so each surface's tokens must load only for that surface's stories. The
  * surface is stamped on <html> as `data-surface` (so dialogs and sheets that
  * portal out of the story still match) and the CSS in `surfaces.css` keys off
@@ -163,9 +163,9 @@ export const withAdminStoryIsolation: Decorator = (Story, context) => {
  * keeps a single surface root: a root nested by a story decorator would be
  * overwritten by this outer one, whose layout effect runs after its child's.
  */
-export type StorySurface = "app" | "website" | "admin";
+type StorySurface = "app" | "website" | "admin";
 
-export function surfaceForTitle(title: string): StorySurface {
+function surfaceForTitle(title: string): StorySurface {
   if (/^(Admin\/|Design System\/Admin)/.test(title)) return "admin";
   if (/^(Client\/Public\/|Public\/|Design System\/Website)/.test(title)) return "website";
   return "app";

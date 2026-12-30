@@ -4,9 +4,9 @@
   "baselineCounts": {
     "package.json": 215,
     "docs/package.json": 14,
-    "packages/admin/package.json": 15,
+    "packages/hub/package.json": 15,
     "packages/agent/package.json": 17,
-    "packages/client/package.json": 14,
+    "packages/app/package.json": 14,
     "packages/contracts/package.json": 230,
     "packages/indexer/package.json": 22,
     "packages/qa/package.json": 1,
@@ -3111,18 +3111,18 @@
     {
       "scope": "root",
       "name": "test:client",
-      "replacement": "bun run --cwd packages/client test",
+      "replacement": "bun run --cwd packages/app test",
       "original": {
-        "command": "cd packages/client && bun run test",
+        "command": "cd packages/app && bun run test",
         "cwd": "."
       }
     },
     {
       "scope": "root",
       "name": "test:admin",
-      "replacement": "bun run --cwd packages/admin test",
+      "replacement": "bun run --cwd packages/hub test",
       "original": {
-        "command": "cd packages/admin && bun run test",
+        "command": "cd packages/hub && bun run test",
         "cwd": "."
       }
     },
@@ -3201,18 +3201,18 @@
     {
       "scope": "root",
       "name": "build:client",
-      "replacement": "bun run --cwd packages/client build",
+      "replacement": "bun run --cwd packages/app build",
       "original": {
-        "command": "cd packages/client && bun run build",
+        "command": "cd packages/app && bun run build",
         "cwd": "."
       }
     },
     {
       "scope": "root",
       "name": "build:admin",
-      "replacement": "bun run --cwd packages/admin build",
+      "replacement": "bun run --cwd packages/hub build",
       "original": {
-        "command": "cd packages/admin && bun run build",
+        "command": "cd packages/hub && bun run build",
         "cwd": "."
       }
     },

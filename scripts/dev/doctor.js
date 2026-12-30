@@ -7,7 +7,12 @@
  * install dependencies, start services, write .env, or print secret values.
  */
 
-import { groups, parseHealthArgs } from "../lib/dev-modes.mjs";
+import {
+  groups,
+  hostedIndexerRequired,
+  hostedIndexerUrl,
+  parseHealthArgs,
+} from "../lib/dev-modes.mjs";
 import fs from "node:fs";
 import net from "node:net";
 import path from "node:path";
@@ -25,11 +30,13 @@ import {
   commandVersion,
   inspectPersonalSkills,
   inspectWorktreeHooks,
+  inspectPinnedBun,
   inspectPinnedNode,
   inspectPinnedSubmodules,
   majorVersion,
   profileRequiresContractSubmodules,
   readEnginesNodeFloor,
+  readPinnedBunVersion,
   readPinnedNodeVersion,
 } from "../lib/dev-shared.js";
 import { secretSyncReadiness } from "../lib/env-schema.mjs";
@@ -40,6 +47,7 @@ const __dirname = path.dirname(__filename);
 const projectRoot = path.resolve(__dirname, "../..");
 const requiredFoundryVersion = readPinnedFoundryVersion(projectRoot);
 const requiredNodeVersion = readPinnedNodeVersion(projectRoot);
+const requiredBunVersion = readPinnedBunVersion(projectRoot);
 const minimumNodeVersion = readEnginesNodeFloor(projectRoot);
 
 
@@ -53,8 +61,8 @@ const profileLabels = {
 };
 
 const serviceByPort = {
-  3001: "client",
-  3002: "admin",
+  3001: "app",
+  3002: "hub",
   3003: "docs",
   3004: "storybook",
   3005: "agent",
@@ -74,10 +82,9 @@ const profilePorts = { ...modePorts, contracts: [], upload: modePorts.web.filter
 
 const dockerEnv = dockerEnvironment();
 
-// Node is checked against the `.mise.toml` pin by checkPinnedNode, not by a
-// floor of its own.
+// Node and Bun are checked against the `.mise.toml` pins by checkPinnedNode
+// and checkPinnedBun, not by floors of their own.
 const requiredTools = [
-  { cmd: "bun", label: "Bun", minMajor: 1 },
   { cmd: "git", label: "Git" },
 ];
 
@@ -241,8 +248,26 @@ function checkPinnedNode() {
   add(nodeLevels[node.state], nodeTitles[node.state], node.detail, node.fix, { check: "tool:node" });
 }
 
+function checkPinnedBun() {
+  const bun = inspectPinnedBun({ pinned: requiredBunVersion });
+  if (bun.state === "matched") {
+    add("pass", "Bun matches the repository pin", bun.detail, "", { check: "tool:bun" });
+    return;
+  }
+  if (bun.state === "mismatched") {
+    add("fail", "Bun does not match the repository pin", bun.detail, bun.fix, { check: "tool:bun" });
+    return;
+  }
+  if (bun.path) {
+    add("warn", "Bun version could not be read", bun.detail, bun.fix, { check: "tool:bun" });
+    return;
+  }
+  add("fail", "Bun not found", bun.detail, bun.fix, { check: "tool:bun" });
+}
+
 function checkTools() {
   checkPinnedNode();
+  checkPinnedBun();
 
   for (const tool of requiredTools) {
     if (!commandExists(tool.cmd)) {
@@ -488,8 +513,8 @@ function checkEnv() {
       add(
         "fail",
         "Envio API token missing for live-indexer mirror",
-        "The local mirror can start without it, but live Arbitrum catch-up may stall or lag beyond the smoke threshold.",
-        "Set ENVIO_API_TOKEN in root .env, or give it a 1Password reference in env.schema and run `bun run env:sync`.",
+        "Envio rejects indexing requests that carry no token, so the local mirror stays empty without one.",
+        "Create your own token at https://envio.dev/app/api-tokens and set ENVIO_API_TOKEN in root .env.",
         { check: "env:envio-api-token" }
       );
     }
@@ -541,13 +566,19 @@ function checkEnv() {
   }
 
   if (options.profile === "prod") {
-    add(
-      "pass",
-      "Hosted production indexer selected by stack overlay",
-      "VITE_ENVIO_INDEXER_URL from the environment (the hosted indexer)",
-      "",
-      { check: "env:indexer-url" }
-    );
+    if (hostedIndexerUrl(process.env)) {
+      add(
+        "pass",
+        "Hosted indexer URL configured",
+        "VITE_ENVIO_INDEXER_URL was detected in the environment but not printed.",
+        "",
+        { check: "env:indexer-url" }
+      );
+    } else {
+      add("fail", hostedIndexerRequired.title, hostedIndexerRequired.detail, hostedIndexerRequired.fix, {
+        check: "env:indexer-url",
+      });
+    }
   } else if (options.profile === "prod-mirror") {
     add(
       "pass",
@@ -577,7 +608,7 @@ function checkEnv() {
     }
   }
 
-  // VITE_CHAIN_ID drives chain selection at build time. Without it, the client
+  // VITE_CHAIN_ID drives chain selection at build time. Without it, the app
   // falls back to FALLBACK_CHAIN_ID (currently 42161 / Arbitrum mainnet) — a
   // chain-id semantic change that's easy to miss in CI / local dev.
   if (options.profile === "prod" || options.profile === "prod-mirror") {
@@ -592,7 +623,7 @@ function checkEnv() {
     add(
       "pass",
       options.fork ? "Local Arbitrum fork selected" : "Local stack targets live Arbitrum One",
-      options.fork ? "Disposable wallet transactions stay in Anvil; passkeys are blocked. The indexer mirrors live networks, not fork-only writes." : "bun run dev clears fork mode, selects chain 42161, and routes the client/admin to the local agent and local live indexer. Confirmed transactions write to production Arbitrum.",
+      options.fork ? "Disposable wallet transactions stay in Anvil; passkeys are blocked. The indexer mirrors live networks, not fork-only writes." : "bun run dev clears fork mode, selects chain 42161, and routes the app/hub to the local agent and local live indexer. Confirmed transactions write to production Arbitrum.",
       "",
       { check: "env:chain-id" }
     );
@@ -607,7 +638,7 @@ function checkEnv() {
     if (!chainId.trim()) {
       add(
         "warn",
-        "VITE_CHAIN_ID is unset; client will use fallback (42161 / Arbitrum)",
+        "VITE_CHAIN_ID is unset; app will use fallback (42161 / Arbitrum)",
         "Falling through to FALLBACK_CHAIN_ID means production-chain bytes leak into local dev.",
         "Set VITE_CHAIN_ID in root .env (42161 for Arbitrum, 11155111 for Sepolia testnet).",
         { check: "env:chain-id" }
@@ -624,7 +655,7 @@ function checkEnv() {
       add(
         "warn",
         `VITE_CHAIN_ID is "${chainId.trim()}" — not a known chain`,
-        "Client will fall back to FALLBACK_CHAIN_ID at runtime.",
+        "App will fall back to FALLBACK_CHAIN_ID at runtime.",
         "Set VITE_CHAIN_ID to one of: 42161 (Arbitrum), 11155111 (Sepolia), 42220 (Celo).",
         { check: "env:chain-id" }
       );
@@ -810,8 +841,8 @@ function printText() {
   console.log("- Full-stack/indexer: frontend QA plus Docker and Envio v3 generated types.");
   console.log("- Contracts: frontend QA plus Foundry.");
   console.log("- Upload-capable QA: frontend QA plus VITE_API_BASE_URL and PINATA_JWT.");
-  console.log("- Production-backed local dev: frontend QA against Arbitrum 42161 and production APIs.");
-  console.log("- Production local mirror: production-backed local dev plus Docker and Envio v3 generated types.");
+  console.log("- Production-backed local dev (team): frontend QA against Arbitrum 42161 and production APIs, plus the hosted indexer URL.");
+  console.log("- Production local mirror: frontend QA plus Docker, Envio v3 generated types and your own ENVIO_API_TOKEN.");
 
   console.log("\nSecret policy");
   console.log("- `.env` is materialized from `env.schema` via `bun run env:sync` (runs `op inject`).");
@@ -823,10 +854,10 @@ function printText() {
   console.log("- Isolated worktree/container setup: npm run setup -- --profile isolated");
   console.log("- Doctor profile: bun run dev:health -- --profile web");
   console.log("- Full local environment: bun run dev");
-  console.log("- Production-backed local environment: bun run dev -- prod");
+  console.log("- Production-backed local environment (team, needs the hosted indexer URL): bun run dev -- prod");
   console.log("- Production local indexer mirror: bun run dev -- prod-mirror");
   console.log("- Production smoke: bun run dev:smoke -- prod");
-  console.log("- PM2 fallback frontend stack: bun run dev -- web");
+  console.log("- Frontend stack without credentials: bun run dev -- web");
   console.log("- Web smoke: bun run dev:smoke -- web");
   console.log("- Clean current checkout artifacts: bun run dev:clean");
   console.log("- Stop repo-owned services: bun run dev -- stop");

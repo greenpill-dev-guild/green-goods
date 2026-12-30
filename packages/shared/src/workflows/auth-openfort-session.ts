@@ -11,6 +11,7 @@ import type { SmartAccountClient } from "permissionless";
 import type { Hex } from "viem";
 import { fromPromise } from "xstate";
 import { createPublicClientForChain } from "../config/pimlico";
+import { trackAuthSessionRestored } from "../modules/app/analytics-events";
 import { logger } from "../modules/app/logger";
 import {
   clearStoredOpenfortAccount,
@@ -34,6 +35,7 @@ import { guardSessionCommit } from "../modules/auth/sessionSignOut";
 import { createSmartAccountClientResolver } from "../modules/auth/smartAccountClientResolver";
 import { createSponsoredSmartAccountClient } from "../modules/auth/sponsored-smart-account-client";
 import type { OpenfortSignInMethod, SmartAccountClientResolver } from "../types/auth";
+import { classifyAuthErrorReason } from "./auth-passkey-errors";
 
 export interface OpenfortSessionResult {
   smartAccountClient: SmartAccountClient;
@@ -59,6 +61,8 @@ export interface OpenfortSessionDeps {
     chainId: number,
     knownAddress?: Hex
   ) => Promise<{ client: SmartAccountClient; address: Hex }>;
+  /** Records a reload that could not reopen the account; the default sends it to analytics. */
+  trackRestore?: typeof trackAuthSessionRestored;
 }
 
 /** When this device's email sign-in started; removed once that sign-in ends either way. */
@@ -75,6 +79,7 @@ export function createOpenfortSessionServices(deps: OpenfortSessionDeps = {}) {
   const wallet = deps.wallet ?? defaultOpenfortWallet;
   const storage = deps.storage;
   const store = (): SessionStorage => storage ?? localStorage;
+  const trackRestore = deps.trackRestore ?? trackAuthSessionRestored;
 
   const buildSmartAccount: NonNullable<OpenfortSessionDeps["buildSmartAccount"]> =
     deps.buildSmartAccount ??
@@ -240,6 +245,14 @@ export function createOpenfortSessionServices(deps: OpenfortSessionDeps = {}) {
         return session;
       } catch (error) {
         logger.error("[Auth] Failed to restore email session", { error });
+        // The logger reaches only this browser's console. The event carries no email, address or
+        // error text: only which sign-in it was and what kind of failure.
+        trackRestore({
+          source: "restore",
+          outcome: "failed",
+          reason: classifyAuthErrorReason(error),
+          authMode: "openfort",
+        });
         return null;
       }
     }

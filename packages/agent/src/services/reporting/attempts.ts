@@ -1,3 +1,4 @@
+import { SAFE_SIGNERS } from "./attempt-reasons";
 import { readControl } from "./controls";
 import type { OperationRecord } from "./operations";
 import { recordReportStage } from "./report-records";
@@ -208,9 +209,6 @@ export function updateAttempt(
       now,
     });
 }
-
-/** The reason a sent owner attempt gives while it waits for a Safe's signers (PRD-1568). */
-export const SAFE_SIGNERS = "safe_signers";
 
 /**
  * The wallet answered with a Safe proposal. The attempt counts as sent, so no second one can be

@@ -9,7 +9,7 @@ feature_status: Live
 source_of_truth:
   - packages/shared/src/config/passkeyServer.ts
   - packages/shared/src/hooks/auth
-  - packages/client/src/routes/WalletRuntimeProviders.tsx
+  - packages/app/src/routes/WalletRuntimeProviders.tsx
   - packages/agent/src/api/routes/passkey-directory.ts
   - packages/agent/src/api/public-protection.ts
   - packages/agent/src/services/passkey-directory.ts
@@ -52,7 +52,7 @@ flowchart LR
 |---|---|
 | Passkey server selection | `packages/shared/src/config/passkeyServer.ts` |
 | Auth hooks and providers | `packages/shared/src/hooks/auth` |
-| Runtime wiring and the dev bypass | `packages/client/src/routes/WalletRuntimeProviders.tsx` |
+| Runtime wiring and the dev bypass | `packages/app/src/routes/WalletRuntimeProviders.tsx` |
 
 Authentication branches through the shared auth APIs everywhere; no surface implements its own
 sign-in. One behavior worth knowing: signing in is not the same as joining a garden, and the two
@@ -86,12 +86,12 @@ filter, not the list.
 ## Working with it locally
 
 You rarely need a real passkey ceremony in development. The dev-only bypass from
-[Getting Started](../getting-started#path-a-run-against-hosted-services)
+[Getting Started](../getting-started#path-a-run-the-browser-apps)
 (`?mockAuth=steward&presentation=pwa`) signs you in as a test identity. The Playwright passkey
-project (`tests/specs/client.passkey.spec.ts`) drives a virtual authenticator and expects its
+project (`tests/specs/app.passkey.spec.ts`) drives a virtual authenticator and expects its
 strict server substitute to reject the credential, leaving the user signed out after reload.
 The reporting-account passkey specs exercise recovery against local substitutes and stop before
-signing. `tests/specs/client.session-navigation.ci.spec.ts` checks mock-auth sessions and navigation;
+signing. `tests/specs/app.session-navigation.ci.spec.ts` checks mock-auth sessions and navigation;
 it does not prove a wallet or passkey ceremony. Real-device biometrics, remote passkey services,
 account creation on a chain and sponsored transactions still need authenticated device QA.
 
