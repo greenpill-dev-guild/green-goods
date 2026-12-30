@@ -30,6 +30,6 @@ export function useRegisteredHypercerts(
 
   return {
     ...query,
-    hypercertIds: (query.data ?? []) as bigint[],
+    hypercertIds: query.data ?? [],
   };
 }

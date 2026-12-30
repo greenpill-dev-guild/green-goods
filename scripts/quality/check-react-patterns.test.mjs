@@ -21,7 +21,7 @@ import {
 } from "./check-react-patterns.js";
 
 const rule19Lines = (source) =>
-  scanRule19Source("packages/client/src/Example.tsx", source).map((hit) => hit.line);
+  scanRule19Source("packages/app/src/Example.tsx", source).map((hit) => hit.line);
 
 test("rule 14 flags whole reads of import.meta.env and allows reads by key", () => {
   const source = [
@@ -80,11 +80,11 @@ test("detects allowed source imports missing from production dependencies", () =
       sourceImports: [],
     },
     {
-      directory: "client",
-      manifest: { name: "@green-goods/client" },
+      directory: "app",
+      manifest: { name: "@green-goods/app" },
       sourceImports: [
         {
-          file: "packages/client/src/example.ts",
+          file: "packages/app/src/example.ts",
           line: 1,
           importPath: "@green-goods/shared",
           target: "shared",
@@ -153,13 +153,13 @@ test("rule 19 flags a raw button unless it declares a known role or pressable ki
     '<button type="button" role="menuitem">Menu item</button>',
   ].join("\n");
 
-  const hits = scanRule19Source("packages/client/src/Example.tsx", source);
+  const hits = scanRule19Source("packages/app/src/Example.tsx", source);
   assert.deepEqual(
     hits.map((hit) => hit.line),
     [1, 4, 5, 6],
   );
-  assert.ok(hits.every((hit) => hit.rule === "rule-19-client-shared-controls"));
-  assert.ok(hits.every((hit) => hit.file === "packages/client/src/Example.tsx"));
+  assert.ok(hits.every((hit) => hit.rule === "rule-19-app-shared-controls"));
+  assert.ok(hits.every((hit) => hit.file === "packages/app/src/Example.tsx"));
 });
 
 test("rule 19 reads a multi-line tag past arrow functions, spreads, and strings holding >", () => {
@@ -199,7 +199,7 @@ test("rule 19 allows raw inputs only for native choice, file, hidden, and range 
     "<select value={unit} onChange={onUnit}>",
   ].join("\n");
 
-  const hits = scanRule19Source("packages/client/src/Example.tsx", source);
+  const hits = scanRule19Source("packages/app/src/Example.tsx", source);
   assert.deepEqual(
     hits.map((hit) => hit.line),
     [4, 5, 6, 7],
@@ -230,7 +230,7 @@ test("rule 19 keeps shape, height, and vertical padding classes off the shared f
     '<Button asChild className="-ml-3 min-w-0"><Link to="/">Home</Link></Button>',
   ].join("\n");
 
-  const hits = scanRule19Source("packages/client/src/Example.tsx", source);
+  const hits = scanRule19Source("packages/app/src/Example.tsx", source);
   assert.deepEqual(
     hits.map((hit) => hit.line),
     [2, 3, 4, 5],
@@ -257,7 +257,7 @@ test("rule 19 flags off-scale radii and ignores commented-out code and URLs", ()
   assert.equal(stripped.split("\n")[5], source.split("\n")[5]);
 });
 
-test("rule 19 flags every import of the retired client Button", () => {
+test("rule 19 flags every import of the retired app Button", () => {
   const source = [
     'import { Button } from "@/components/Actions";',
     'import { Button as Legacy } from "../../components/Actions/Button";',

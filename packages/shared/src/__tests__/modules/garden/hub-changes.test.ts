@@ -2,13 +2,14 @@ import { describe, expect, it, vi } from "vitest";
 import { getPromiseDecisions } from "../../../modules/commitment-pooling/data-activity";
 import type { GraphQLReader } from "../../../modules/data/graphql-client";
 import { deriveHubGardenChanges } from "../../../modules/garden/hub-changes";
+import type { Address } from "../../../types/domain";
 import type { EASWorkListRow } from "../../../types/eas-responses";
 
 const me = "0x1111111111111111111111111111111111111111";
 const other = "0x2222222222222222222222222222222222222222";
 const gardener = "0x3333333333333333333333333333333333333333";
 
-const decided = (id: string, by: string, approved: boolean, at: number): EASWorkListRow => ({
+const decided = (id: string, by: Address, approved: boolean, at: number): EASWorkListRow => ({
   id,
   title: id,
   actionUID: 1,

@@ -19,19 +19,19 @@ export function resolveBrowser(argv) {
   }
   if (command === 'routes') {
     const options = parseOptions(args, { flags: ['--help', '-h'] });
-    if (options['--help'] || options['-h']) return { help: 'Usage: bun run browser routes\nPrints the clean-room evidence label, builds client/admin/docs, then runs route proof.' };
+    if (options['--help'] || options['-h']) return { help: 'Usage: bun run browser routes\nPrints the clean-room evidence label, builds app/hub/docs, then runs route proof.' };
     return [
       { command: 'bun', args: ['scripts/browser-evidence-label.mjs'] },
-      ...['packages/client', 'packages/admin', 'docs'].map((cwd) => ({ command: 'bun', args: ['run', '--cwd', cwd, 'build'] })),
+      ...['packages/app', 'packages/hub', 'docs'].map((cwd) => ({ command: 'bun', args: ['run', '--cwd', cwd, 'build'] })),
       { command: 'bun', args: ['scripts/agentic-browser-proof.mjs'] },
     ];
   }
   if (command === 'lighthouse') {
     const options = parseOptions(args, { flags: ['--help', '-h'], values: ['--app', '--action', '--profile', '--cpu-slowdown'] });
-    if (options['--help'] || options['-h']) return { help: 'Usage: bun run browser lighthouse [--app client|admin|all] [--profile desktop|mobile] [--action autorun|collect] [--cpu-slowdown <multiplier>]\nDefaults: all, desktop, autorun. collect supports client only on desktop.\nmobile collects three cold runs per route on the pinned profile; scripts/quality/lighthouse-report.mjs compares them with the baseline.\n--cpu-slowdown replaces the mobile profile\'s CPU multiplier, a controlled slowdown for checking that the report warns.' };
+    if (options['--help'] || options['-h']) return { help: 'Usage: bun run browser lighthouse [--app app|hub|all] [--profile desktop|mobile] [--action autorun|collect] [--cpu-slowdown <multiplier>]\nDefaults: all, desktop, autorun. collect supports app only on desktop.\nmobile collects three cold runs per route on the pinned profile; scripts/quality/lighthouse-report.mjs compares them with the baseline.\n--cpu-slowdown replaces the mobile profile\'s CPU multiplier, a controlled slowdown for checking that the report warns.' };
     const app = options['--app'] || 'all';
     const profile = options['--profile'] || 'desktop';
-    if (!['client', 'admin', 'all'].includes(app)) throw new Error('Unknown Lighthouse app');
+    if (!['app', 'hub', 'all'].includes(app)) throw new Error('Unknown Lighthouse app');
     if (!['desktop', 'mobile'].includes(profile)) throw new Error('Unknown Lighthouse profile');
     const action = options['--action'] || (profile === 'mobile' ? 'collect' : 'autorun');
     if (!['autorun', 'collect'].includes(action)) throw new Error('Unknown Lighthouse action');
@@ -41,13 +41,13 @@ export function resolveBrowser(argv) {
       if (action !== 'collect') throw new Error('The mobile Lighthouse profile supports collect only');
       if (slowdown !== undefined && !(/^\d+(\.\d+)?$/.test(slowdown) && Number(slowdown) >= 1 && Number(slowdown) <= 20)) throw new Error('--cpu-slowdown takes a multiplier from 1 to 20');
     } else {
-      if (action === 'collect' && app !== 'client') throw new Error('Lighthouse collect supports --app client only');
+      if (action === 'collect' && app !== 'app') throw new Error('Lighthouse collect supports --app app only');
       if (slowdown !== undefined) throw new Error('--cpu-slowdown applies to the mobile profile only');
     }
     const lhciArgs = profile === 'mobile'
       ? [action, '--config=.lighthouserc.mobile.json', ...(slowdown === undefined ? [] : [`--settings.throttling.cpuSlowdownMultiplier=${Number(slowdown)}`])]
       : [action];
-    return (app === 'all' ? ['client', 'admin'] : [app]).flatMap((surface) => [
+    return (app === 'all' ? ['app', 'hub'] : [app]).flatMap((surface) => [
       { command: 'bun', args: ['run', '--cwd', `packages/${surface}`, 'build'] },
       { command: 'node', args: [path.join(REPO_ROOT, 'node_modules/@lhci/cli/src/cli.js'), ...lhciArgs], cwd: path.join(REPO_ROOT, `packages/${surface}`) },
     ]);

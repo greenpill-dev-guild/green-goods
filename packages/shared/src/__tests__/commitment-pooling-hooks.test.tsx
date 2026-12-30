@@ -6,7 +6,7 @@ import { ContractFunctionRevertedError, encodeErrorResult, type Abi } from "viem
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { queryKeys } from "../config/query-keys";
-import { useCommitmentDialogController } from "../hooks/admin-ui/pool/useCommitmentDialogController";
+import { useCommitmentDialogController } from "../hooks/hub-ui/pool/useCommitmentDialogController";
 import {
   type CommitmentMutationInput,
   useCommitmentMutation,
@@ -17,17 +17,10 @@ import {
   useCommitmentClaimRequests,
   useCommitmentCycle,
   useCommitmentCycles,
-  useCommitmentExchange,
-  useCommitmentFunding,
-  useCommitmentHypercertBundle,
   useCommitmentPool,
   useCommitmentPools,
   useCommitmentSeries,
-  useCommitmentSeriesDetail,
   useCommitments,
-  useNeedCommitments,
-  usePoolMemberHistory,
-  usePoolParticipationSummary,
 } from "../hooks/commitment-pooling/useCommitmentPooling";
 import { useCommitmentPoolingAvailability } from "../hooks/commitment-pooling/useCommitmentPoolingAvailability";
 import { createTestQueryClient } from "./test-utils/query-client";
@@ -60,13 +53,7 @@ const mocks = await vi.hoisted(async () => ({
   getCommitmentDetail: vi.fn(),
   getCommitmentClaimRequests: vi.fn(),
   getCommitmentSeries: vi.fn(),
-  getCommitmentSeriesDetail: vi.fn(),
-  getNeedCommitments: vi.fn(),
-  getCommitmentExchange: vi.fn(),
-  getCommitmentHypercertBundle: vi.fn(),
-  getCommitmentFunding: vi.fn(),
   getCommitmentActivity: vi.fn(),
-  getPoolMemberHistory: vi.fn(),
   getViewerConfirmedCommitmentIds: vi.fn(),
   simulateMarkReady: vi.fn(),
   viewer: "0x2222222222222222222222222222222222222222" as string | null,
@@ -98,13 +85,7 @@ vi.mock("../modules/commitment-pooling/data", () => ({
   getCommitmentDetail: mocks.getCommitmentDetail,
   getCommitmentClaimRequests: mocks.getCommitmentClaimRequests,
   getCommitmentSeries: mocks.getCommitmentSeries,
-  getCommitmentSeriesDetail: mocks.getCommitmentSeriesDetail,
-  getNeedCommitments: mocks.getNeedCommitments,
-  getCommitmentExchange: mocks.getCommitmentExchange,
-  getCommitmentHypercertBundle: mocks.getCommitmentHypercertBundle,
-  getCommitmentFunding: mocks.getCommitmentFunding,
   getCommitmentActivity: mocks.getCommitmentActivity,
-  getPoolMemberHistory: mocks.getPoolMemberHistory,
   getViewerConfirmedCommitmentIds: mocks.getViewerConfirmedCommitmentIds,
 }));
 
@@ -211,13 +192,7 @@ describe("commitment pooling query hooks", () => {
     mocks.getCommitmentDetail.mockResolvedValue({ commitment: { id: "commitment" } });
     mocks.getCommitmentClaimRequests.mockResolvedValue([{ id: "claim" }]);
     mocks.getCommitmentSeries.mockResolvedValue([{ id: "series" }]);
-    mocks.getCommitmentSeriesDetail.mockResolvedValue({ series: { id: "series" } });
-    mocks.getNeedCommitments.mockResolvedValue({ needUID: "0xneed" });
-    mocks.getCommitmentExchange.mockResolvedValue({ id: "exchange" });
-    mocks.getCommitmentHypercertBundle.mockResolvedValue({ id: "bundle" });
-    mocks.getCommitmentFunding.mockResolvedValue([{ id: "funding" }]);
     mocks.getCommitmentActivity.mockResolvedValue([{ id: "event" }]);
-    mocks.getPoolMemberHistory.mockResolvedValue({ id: "history" });
   });
 
   it("derives availability from the chain capability ledger", () => {
@@ -308,42 +283,6 @@ describe("commitment pooling query hooks", () => {
       expected: [{ id: "series" }],
     },
     {
-      name: "series detail",
-      useHook: () => useCommitmentSeriesDetail({ chainId: 42161, seriesId: 12n }),
-      select: (value: Record<string, unknown>) => value.series,
-      expected: { id: "series" },
-    },
-    {
-      name: "need lineage",
-      useHook: () => useNeedCommitments({ chainId: 42161, needUID: "0xneed" }),
-      select: (value: Record<string, unknown>) => value.lineage,
-      expected: { needUID: "0xneed" },
-    },
-    {
-      name: "exchange",
-      useHook: () =>
-        useCommitmentExchange({
-          chainId: 42161,
-          poolId: 9n,
-          commitmentIdA: 11n,
-          commitmentIdB: 12n,
-        }),
-      select: (value: Record<string, unknown>) => value.exchange,
-      expected: { id: "exchange" },
-    },
-    {
-      name: "Hypercert bundle",
-      useHook: () => useCommitmentHypercertBundle({ chainId: 42161, hypercertId: 13n }),
-      select: (value: Record<string, unknown>) => value.bundle,
-      expected: { id: "bundle" },
-    },
-    {
-      name: "funding",
-      useHook: () => useCommitmentFunding({ chainId: 42161, commitmentId: 11n, funder: ACCOUNT }),
-      select: (value: Record<string, unknown>) => value.funding,
-      expected: [{ id: "funding" }],
-    },
-    {
       name: "activity",
       useHook: () => useCommitmentActivity({ chainId: 42161, poolId: 9n, limit: 20 }),
       select: (value: Record<string, unknown>) => value.events,
@@ -367,77 +306,6 @@ describe("commitment pooling query hooks", () => {
     await waitFor(() => expect(result.current.isError).toBe(true));
     expect(result.current.error).toBe(error);
     expect(result.current.commitments).toEqual([]);
-  });
-
-  it("keeps blank Need identities disabled", async () => {
-    const { result } = renderHookWithProviders(() =>
-      useNeedCommitments({ chainId: 42161, needUID: "" })
-    );
-    await waitFor(() => expect(result.current.fetchStatus).toBe("idle"));
-    expect(mocks.getNeedCommitments).not.toHaveBeenCalled();
-  });
-
-  it("derives an aggregate-only pool participation summary", async () => {
-    const { result } = renderHookWithProviders(() =>
-      usePoolParticipationSummary({ chainId: 42161, poolId: 9n })
-    );
-    await waitFor(() => expect(result.current.isSuccess).toBe(true));
-    expect(result.current.summary).toEqual({
-      commitmentsAccepted: 5n,
-      commitmentsFulfilled: 3n,
-      commitmentsCancelled: 1n,
-      commitmentsExpired: 1n,
-      promiseKeptRate: { fulfilled: 3n, due: 4n },
-    });
-    expect(result.current.summary).not.toHaveProperty("account");
-  });
-
-  it("returns unauthenticated member history without querying private rows", async () => {
-    const { result } = renderHookWithProviders(() =>
-      usePoolMemberHistory({ chainId: 42161, poolId: 9n, account: ACCOUNT })
-    );
-    await waitFor(() => expect(result.current.isLoading).toBe(false));
-    expect(result.current.disclosure).toEqual({ status: "unauthenticated" });
-    expect(mocks.getPoolMemberHistory).not.toHaveBeenCalled();
-  });
-
-  it("allows self and current stewards to read member history but hides it from former stewards", async () => {
-    const self = renderHookWithProviders(() =>
-      usePoolMemberHistory({
-        chainId: 42161,
-        poolId: 9n,
-        account: ACCOUNT,
-        viewer: ACCOUNT.toUpperCase() as typeof ACCOUNT,
-      })
-    );
-    await waitFor(() => expect(self.result.current.disclosure.status).toBe("visible"));
-    self.unmount();
-
-    mocks.roles.mockReturnValue({ roles: ["steward"], isLoading: false, error: null });
-    const steward = renderHookWithProviders(() =>
-      usePoolMemberHistory({
-        chainId: 42161,
-        poolId: 9n,
-        account: ACCOUNT,
-        viewer: VIEWER,
-      })
-    );
-    await waitFor(() => expect(steward.result.current.disclosure.status).toBe("visible"));
-    steward.unmount();
-
-    mocks.roles.mockReturnValue({ roles: [], isLoading: false, error: null });
-    mocks.getPoolMemberHistory.mockClear();
-    const formerSteward = renderHookWithProviders(() =>
-      usePoolMemberHistory({
-        chainId: 42161,
-        poolId: 9n,
-        account: ACCOUNT,
-        viewer: VIEWER,
-      })
-    );
-    await waitFor(() => expect(formerSteward.result.current.isLoading).toBe(false));
-    expect(formerSteward.result.current.disclosure).toEqual({ status: "hidden" });
-    expect(mocks.getPoolMemberHistory).not.toHaveBeenCalled();
   });
 });
 

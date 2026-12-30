@@ -40,6 +40,16 @@ const config: KnipConfig = {
         // import. Consumed by tsc, never by a runtime import.
         "scripts/lib/env-parity.d.mts",
       ],
+      ignoreFiles: [
+        // Types for browser-support.mjs, which both Vite configs and the client's
+        // browserMinimumGate test import. Consumed by tsc, never by a runtime import.
+        "scripts/lib/browser-support.d.mts",
+      ],
+      // Programs from outside npm, each checked for before use: forge (Foundry, in
+      // check-foundry-version.mjs), anvil (Foundry, in tests/fixtures/anvil-fork.ts), op (the
+      // 1Password CLI, in env-sync.js), cloudflared (in tunnel.js), jq (the hook tests' optional
+      // filter) and mise (the toolchain manager brave-devtools.mjs asks for node).
+      ignoreBinaries: ["forge", "anvil", "op", "cloudflared", "jq", "mise"],
       ignoreDependencies: [
         // PM2 runtime dependency
         "pm2",
@@ -50,13 +60,22 @@ const config: KnipConfig = {
         "modern-web-guidance",
         "oxlint",
         "wait-port",
-        // Imported by packages/client/vite.config.ts but declared here, so the
+        // Imported by packages/app/vite.config.ts but declared here, so the
         // importer and the declaration sit in different workspaces.
         "vite-plugin-mkcert",
         // Pinned for version alignment with the tools that resolve them:
         // graphql arrives through gql.tada, lighthouse through @lhci/cli.
         "graphql",
         "lighthouse",
+        // Run by path, never imported: scripts/dev/browser.js runs node_modules/@lhci/cli/src/cli.js
+        // and scripts/dev/test.js runs node_modules/.bin/turbo for `bun run test --cache`.
+        "@lhci/cli",
+        "turbo",
+        // Its `design.md lint` binary is a command in scripts/data/validation-policy.json.
+        "@google/design.md",
+        // scripts/docs/mermaid-parse.test.mjs resolves the docs site's own copy through
+        // @docusaurus/theme-mermaid on purpose, so the parse matches the published page.
+        "mermaid",
       ],
     },
     "packages/shared": {
@@ -85,9 +104,14 @@ const config: KnipConfig = {
         "fixtures/grove-c0b/{fixture,offline}.js",
       ],
     },
-    "packages/client": {
-      // VitePWA bundles the worker from src/sw/sw.ts; no import graph reaches it.
-      entry: ["src/main.tsx", "src/sw/sw.ts"],
+    "packages/app": {
+      // VitePWA bundles the worker from src/sw/sw.ts; no import graph reaches it. The
+      // check:pwa-precache script runs the precache budget by path in every client build.
+      entry: ["src/main.tsx", "src/sw/sw.ts", "scripts/check-pwa-precache-budget.mjs"],
+      ignoreFiles: [
+        // Compile-only address contract: tsconfig.app.json includes it, runtime code never imports it.
+        "src/config/address.typecheck.ts",
+      ],
       ignore: [
         // Staged card on-ramp for vault crowdfunding — deliberately not wired
         // into the live (wallet-only) checkout until card funding ships. Each
@@ -106,8 +130,12 @@ const config: KnipConfig = {
         "storybook",
       ],
     },
-    "packages/admin": {
+    "packages/hub": {
       entry: ["src/main.tsx"],
+      ignoreFiles: [
+        // Compile-only address contract: tsconfig.app.json includes it, runtime code never imports it.
+        "src/components/Hypercerts/address.typecheck.ts",
+      ],
       ignoreDependencies: [
         // Declared in packages/shared, resolved here through workspace hoisting
         "@storybook/react",
@@ -131,7 +159,10 @@ const config: KnipConfig = {
       entry: ["build.mjs", "dev.mjs", "api/*.ts"],
     },
     "packages/agent": {
-      entry: ["src/index.ts"],
+      // scripts/dev/package-commands.mjs runs scripts/run-coverage.mjs by path for `test --coverage`.
+      entry: ["src/index.ts", "scripts/run-coverage.mjs"],
+      // The audio test runs the real ffmpeg and ffprobe only where they are installed.
+      ignoreBinaries: ["ffmpeg"],
       ignore: [
         // Types for chat-copy.mjs, which the copy tests import. Consumed by tsc, never by a
         // runtime import.
@@ -151,6 +182,8 @@ const config: KnipConfig = {
       ignoreDependencies: [
         // Envio runtime provides these
         "generated",
+        // scripts/dev/package-commands.mjs runs it for `test --coverage`; .c8rc.json configures it.
+        "c8",
       ],
     },
     "packages/contracts": {
@@ -163,6 +196,45 @@ const config: KnipConfig = {
         "script/deploy/conviction-sync.ts",
         "script/deploy/steward-safe-execution.ts",
         "script/deploy/voucher-golive-endpoints.ts",
+        "script/deploy/clc-release.ts",
+        "script/deploy/hats-delegation-release.ts",
+        "script/deploy/live-pilot-package.ts",
+        "script/deploy/single-attestation-policy.ts",
+        "script/deploy/source-upgrade-release.ts",
+        "script/deploy/steward-safe-release.ts",
+        "script/settlement/dual-chain-courier.ts",
+        "script/cli/open-minting.mjs",
+        "script/cli/read-cache.mjs",
+        // Its settlement table runs these as `script/deploy/${handler}.ts`.
+        "script/deploy/garden-account-relay.ts",
+        "script/deploy/garden-roles.ts",
+        "script/deploy/garden-routes.ts",
+        "script/deploy/garden-safe-owners.ts",
+        // script/utils/package-commands.mjs passes every script/cli/*.node-check.mjs to `node --test`.
+        "script/cli/*.node-check.mjs",
+      ],
+      ignoreFiles: [
+        // Types for the .mjs files beside them, which TypeScript scripts and tests import
+        // (cli/execute.mjs, cli/operations.mjs, utils/fork-shards.mjs, utils/package-commands.mjs).
+        // Consumed by tsc, never by a runtime import.
+        "script/cli/execute.d.mts",
+        "script/cli/operations.d.mts",
+        "script/utils/fork-shards.d.mts",
+        "script/utils/package-commands.d.mts",
+      ],
+      // Foundry's programs, installed by foundryup rather than npm. dual-chain-courier.ts respawns
+      // itself as `bun <its own path> worker`, and knip reads that subcommand as a program.
+      ignoreBinaries: ["forge", "cast", "anvil", "worker"],
+      // Scripts named relative to the package root, where they exist: spawned as `bun script/...`,
+      // or asserted as such a command by operations.node-check.mjs. knip resolves the path from the
+      // calling file's folder instead.
+      ignoreUnresolved: [
+        "script/deploy.ts",
+        "script/deploy/live-pilot-package.ts",
+        "script/release-verify.ts",
+        "script/upgrade.ts",
+        "script/utils/build-target.ts",
+        "script/utils/envio-integration.ts",
       ],
       ignoreDependencies: [
         // Consumed by Solidity through remappings.txt, which TS analysis
@@ -171,14 +243,28 @@ const config: KnipConfig = {
         "@ethereum-attestation-service/eas-contracts",
         "@openzeppelin/contracts-5.0.2",
         "@openzeppelin/contracts-upgradeable",
+        // Run by path (node_modules/solhint/solhint.js) from check-solhint-baseline.mjs and
+        // script/utils/package-commands.mjs.
+        "solhint",
       ],
     },
     docs: {
-      // Docusaurus site — skip TS analysis
-      entry: ["src/**/*.{ts,tsx}"],
+      // Docusaurus site: skip TS analysis. docs/vercel.json's buildCommand runs
+      // scripts/vercel-build.mjs, and the tinacms CLI loads tina/config.ts by convention.
+      entry: ["src/**/*.{ts,tsx}", "scripts/vercel-build.mjs", "tina/config.ts"],
       ignoreDependencies: [
         // Re-exported by @docusaurus/preset-classic, not declared directly
         "@docusaurus/plugin-content-docs",
+        // Their binaries run through scripts/dev/node-cli.js in this package's scripts
+        // (`docusaurus start|build`, `tinacms dev|build`), which knip cannot follow.
+        "@docusaurus/core",
+        "@tinacms/cli",
+        // Loaded by @docusaurus/core because docusaurus.config.ts turns on future.v4.fasterByDefault.
+        "@docusaurus/faster",
+        // A theme alias @docusaurus/core provides to src/theme, not a package.
+        "@docusaurus/ErrorBoundary",
+        // tina/collections.test.ts resolves the copy @tinacms/graphql uses, on purpose.
+        "@tinacms/mdx",
       ],
     },
   },

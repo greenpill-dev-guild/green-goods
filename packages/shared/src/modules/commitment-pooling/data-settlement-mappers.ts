@@ -1,12 +1,9 @@
 import type { Address } from "../../types/domain";
 import type {
-  CommitmentPayoutPlanRecord,
   ContributorPayoutRecord,
   SettlementAccountRecord,
   SettlementConfigurationRecord,
-  SettlementExecutionRecord,
   SettlementGardenRouteRecord,
-  SettlementMessageRecord,
   SettlementSubjectRecord,
 } from "./types";
 import {
@@ -88,94 +85,6 @@ export function mapSettlementSubject(row: RawRow, isBatch: boolean): SettlementS
     recipient: address(row.recipient),
     token: address(row.token),
     amount: optionalInteger(row.amount),
-    updatedAt: number(row.updatedAt),
-  };
-}
-
-export function mapSettlementMessage(row: RawRow): SettlementMessageRecord {
-  return {
-    id: String(row.id),
-    chainId: number(row.chainId),
-    messageId: String(row.messageId).toLowerCase() as `0x${string}`,
-    executionKey: String(row.executionKey).toLowerCase() as `0x${string}`,
-    direction: row.direction as "COMMAND" | "ACKNOWLEDGMENT",
-    status: String(row.status),
-    isBatch: row.isBatch === true,
-    subjectId: integer(row.subjectId),
-    attempt: optionalNumber(row.attempt),
-    destinationPeer: address(row.destinationPeer),
-    destinationGasLimit: optionalNumber(row.destinationGasLimit),
-    protocolVersion: number(row.protocolVersion),
-    commandPayloadHash: hexString(row.commandPayloadHash),
-    sourceChainId: number(row.sourceChainId),
-    destinationChainId: number(row.destinationChainId),
-    fee: optionalInteger(row.fee),
-    reserveFunded:
-      row.reserveFunded === null || row.reserveFunded === undefined
-        ? null
-        : row.reserveFunded === true,
-    failureCode: optionalNumber(row.failureCode),
-    txHash: String(row.txHash).toLowerCase() as `0x${string}`,
-    createdAt: number(row.createdAt),
-    updatedAt: number(row.updatedAt),
-  };
-}
-
-export function mapSettlementExecution(row: RawRow): SettlementExecutionRecord {
-  return {
-    id: String(row.id),
-    chainId: number(row.chainId),
-    sourceChainId: number(row.sourceChainId),
-    executionKey: String(row.executionKey).toLowerCase() as `0x${string}`,
-    commandMessageId: String(row.commandMessageId).toLowerCase() as `0x${string}`,
-    acknowledgmentReceiver: address(row.acknowledgmentReceiver)!,
-    protocolVersion: number(row.protocolVersion),
-    executorGarden: address(row.executorGarden)!,
-    isBatch: row.isBatch === true,
-    settlementId: integer(row.settlementId),
-    attempt: number(row.attempt),
-    status: String(row.status),
-    failureCode: number(row.failureCode),
-    txHash: String(row.txHash).toLowerCase() as `0x${string}`,
-    acknowledgmentMessageId: hexString(row.acknowledgmentMessageId),
-    acknowledgmentSent: row.acknowledgmentSent === true,
-    acknowledgmentDeferralCode: String(row.acknowledgmentDeferralCode),
-    createdAt: number(row.createdAt),
-    updatedAt: number(row.updatedAt),
-  };
-}
-
-export function mapCommitmentPayoutPlan(row: RawRow): CommitmentPayoutPlanRecord {
-  return {
-    id: String(row.id),
-    chainId: number(row.chainId),
-    payoutPlanId: integer(row.payoutPlanId),
-    commitmentId: integer(row.commitmentId),
-    payerGarden: address(row.payerGarden)!,
-    payerGardenId: String(row.payerGardenId),
-    providerGarden: address(row.providerGarden)!,
-    providerGardenId: String(row.providerGardenId),
-    settlementFlow: String(row.settlementFlow) as CommitmentPayoutPlanRecord["settlementFlow"],
-    payoutKind: String(row.payoutKind) as CommitmentPayoutPlanRecord["payoutKind"],
-    declaredAmount: integer(row.declaredAmount),
-    gardenRetainedAmount: integer(row.gardenRetainedAmount),
-    contributorPayoutTotal: integer(row.contributorPayoutTotal),
-    beneficiaryGarden: address(row.beneficiaryGarden),
-    beneficiaryRecipient: address(row.beneficiaryRecipient),
-    beneficiaryAmount: integer(row.beneficiaryAmount),
-    beneficiaryDisbursementId: optionalInteger(row.beneficiaryDisbursementId),
-    recognitionSnapshotHash: String(row.recognitionSnapshotHash).toLowerCase() as `0x${string}`,
-    paymentSnapshotHash: String(row.paymentSnapshotHash).toLowerCase() as `0x${string}`,
-    paymentSnapshotVersion: number(row.paymentSnapshotVersion),
-    finalized: row.finalized === true,
-    status: String(row.status),
-    payablePayoutCount: number(row.payablePayoutCount),
-    preparedPayoutCount: number(row.preparedPayoutCount),
-    confirmedPayoutCount: number(row.confirmedPayoutCount),
-    failedPayoutCount: number(row.failedPayoutCount),
-    cancelledPayoutCount: number(row.cancelledPayoutCount),
-    createdAt: number(row.createdAt),
-    finalizedAt: optionalNumber(row.finalizedAt),
     updatedAt: number(row.updatedAt),
   };
 }

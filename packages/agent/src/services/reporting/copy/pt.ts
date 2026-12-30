@@ -329,6 +329,8 @@ export const PT_REPORTING_COPY: Record<ReportingCopyKey, string> = {
   "publish.published": "Seu relato foi publicado ✅",
   "grant.active":
     "Os relatos pelo chat estão ativos para {garden} até {until}. Ainda vou pedir que você confirme cada relato.",
+  "grant.checking":
+    "Ainda não sei se o envio foi feito. Estou verificando na rede e não vou enviar de novo. Aviso quando souber mais.",
   "grant.unavailable":
     "Não posso publicar isto pelo chat: a permissão de relato está pausada, esgotada ou terminou. Confirme de novo e eu envio uma página para você assinar.",
   "grant.paused":

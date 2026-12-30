@@ -17,10 +17,6 @@ export {
   gardenNameFits,
 } from "../../modules/garden/create-form";
 
-// ---------------------------------------------------------------------------
-// Hook
-// ---------------------------------------------------------------------------
-
 export function useCreateGardenForm() {
   return useForm<CreateGardenFormInput, unknown, CreateGardenFormOutput>({
     resolver: zodResolver(createGardenSchema),
@@ -28,5 +24,3 @@ export function useCreateGardenForm() {
     defaultValues: createDefaultGardenForm(),
   });
 }
-
-export type UseCreateGardenFormReturn = ReturnType<typeof useCreateGardenForm>;

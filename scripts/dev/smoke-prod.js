@@ -5,8 +5,8 @@
  *
  * This validates local browser surfaces plus production agent, Arbitrum, and
  * indexer connectivity. It never submits transactions or calls mutating RPC
- * methods. `--mode public` swaps the local surfaces for the deployed Client,
- * Admin and Docs sites and probes nothing on this machine; the Deploy Smoke
+ * methods. `--mode public` swaps the local surfaces for the deployed App,
+ * Hub and Docs sites and probes nothing on this machine; the Deploy Smoke
  * workflow runs it every six hours.
  */
 
@@ -44,8 +44,8 @@ const PRODUCTION_AGENT_BROWSER_ORIGINS = [
 const PRODUCTION_AGENT_REFUSED_ORIGIN = "https://not-allowed.example.com";
 // The deployed surfaces `--mode public` checks instead of the local dev servers.
 const PUBLIC_SURFACES = [
-  { name: "client", url: "https://greengoods.app" },
-  { name: "admin", url: "https://admin.greengoods.app" },
+  { name: "app", url: "https://greengoods.app" },
+  { name: "hub", url: "https://admin.greengoods.app" },
   { name: "docs", url: "https://docs.greengoods.app" },
 ];
 const PUBLIC_SURFACE_TIMEOUT_MS = 15_000;
@@ -56,12 +56,12 @@ const DEFAULT_TIMEOUT_MS = 120_000;
 
 const services = [
   {
-    name: "client",
+    name: "app",
     port: 3001,
     urls: ["https://localhost:3001", "http://localhost:3001"],
   },
   {
-    name: "admin",
+    name: "hub",
     port: 3002,
     urls: ["https://localhost:3002", "http://localhost:3002"],
   },
@@ -86,7 +86,7 @@ function usage(exitCode = 0) {
       "Modes:",
       "  prod    local browser apps + hosted production indexer",
       "  mirror  local browser apps + local indexer mirror on localhost:3006",
-      "  public  deployed Client, Admin and Docs + hosted production indexer; no local probes",
+      "  public  deployed App, Hub and Docs + hosted production indexer; no local probes",
       "",
       "Options:",
       `  --timeout <seconds>                Maximum time to wait for local browser surfaces (default: ${DEFAULT_TIMEOUT_MS / 1000})`,

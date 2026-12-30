@@ -2,7 +2,7 @@
 title: Funder Guide
 sidebar_label: Funder Guide
 slug: /community/funder-guide/
-description: "Support a garden with a donation or an endowment, take an endowment back out, and know exactly what Green Goods does and does not promise about your money."
+description: "Donate to a garden, learn how endowments work, take an endowment back out, and know exactly what Green Goods does and does not promise about your money. New endowment deposits are paused for now."
 audience: funder
 owner: docs
 last_verified: "2026-10-13"
@@ -15,10 +15,10 @@ next_steps: "/community/funder-guide/donating-to-a-garden"
 persona_context: "People and organizations who want to support a garden's work directly."
 source_of_truth:
   - packages/shared/src/config/app.ts
-  - packages/client/src/views/Public/Fund.tsx
-  - packages/client/src/components/Public/PublicGardenRow.tsx
-  - packages/client/src/components/Public/PublicFundingCard.tsx
-  - packages/client/src/components/Public/PublicEndowmentPanel.tsx
+  - packages/app/src/views/Public/Fund.tsx
+  - packages/app/src/components/Public/PublicGardenRow.tsx
+  - packages/app/src/components/Public/PublicFundingCard.tsx
+  - packages/app/src/components/Public/PublicEndowmentPanel.tsx
   - packages/shared/src/hooks/public/usePublicGardens.ts
   - packages/contracts/src/modules/CookieJar.sol
   - packages/contracts/src/modules/Octant.sol
@@ -41,6 +41,12 @@ You can support a garden in two ways. Both go straight to that garden, with no m
 
 ## Choose how to give
 
+<Callout kind="warning" title="New endowment deposits are paused">
+
+You can donate today. You can't make an endowment or add to one, in any garden, while Green Goods updates its endowment vaults. If you already have one, you can still [withdraw what's available](/community/funder-guide/withdraw-from-a-vault).
+
+</Callout>
+
 | | Donate | Endow |
 |---|---|---|
 | **In one line** | A gift the garden can use now | A deposit that stays yours, whose earnings go to the garden |
@@ -50,7 +56,7 @@ You can support a garden in two ways. Both go straight to that garden, with no m
 | **Best for** | Near-term needs: supplies, transport, thanking gardeners | Long-term support that keeps working |
 
 - [Donate to a Garden](/community/funder-guide/donating-to-a-garden)
-- [Endow a Garden](/community/funder-guide/funding-a-garden)
+- [Endow a Garden](/community/funder-guide/funding-a-garden): how it works and what it risks, for when deposits reopen
 - [Remove an Endowment](/community/funder-guide/withdraw-from-a-vault)
 
 ## Supporting a specific promise
@@ -88,6 +94,6 @@ Only give what you are comfortable giving on those terms.
   actionLabel="Donate to a Garden"
   actionHref="/community/funder-guide/donating-to-a-garden"
   alternatives={[
-    { label: "Endow a Garden", href: "/community/funder-guide/funding-a-garden" }
+    { label: "How an endowment works", href: "/community/funder-guide/funding-a-garden" }
   ]}
 />

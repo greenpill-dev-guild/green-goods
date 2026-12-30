@@ -39,30 +39,33 @@ describe("GET /api/messages", () => {
   });
 
   it("requires Bearer auth", async () => {
-    const app = createServer(
-      { isAIReady: () => true, botApiToken: BEARER, chatMessageSweepIntervalMs: 0 },
-      { logger: false }
-    );
+    const app = createServer({
+      isAIReady: () => true,
+      botApiToken: BEARER,
+      chatMessageSweepIntervalMs: 0,
+    });
 
     const response = await app.request("/api/messages?chat_id=-100");
     expect(response.status).toBe(401);
   });
 
   it("returns all captures when chat_id is omitted (agent-side allowlist scopes capture already)", async () => {
-    const app = createServer(
-      { isAIReady: () => true, botApiToken: BEARER, chatMessageSweepIntervalMs: 0 },
-      { logger: false }
-    );
+    const app = createServer({
+      isAIReady: () => true,
+      botApiToken: BEARER,
+      chatMessageSweepIntervalMs: 0,
+    });
 
     const response = await app.request("/api/messages", { headers: authHeaders() });
     expect(response.status).toBe(200);
   });
 
   it("rejects invalid status values", async () => {
-    const app = createServer(
-      { isAIReady: () => true, botApiToken: BEARER, chatMessageSweepIntervalMs: 0 },
-      { logger: false }
-    );
+    const app = createServer({
+      isAIReady: () => true,
+      botApiToken: BEARER,
+      chatMessageSweepIntervalMs: 0,
+    });
 
     const response = await app.request("/api/messages?chat_id=-100&status=responded", {
       headers: authHeaders(),
@@ -98,10 +101,11 @@ describe("GET /api/messages", () => {
     });
     await updateChatMessageStatus(triagedId, "triaged");
 
-    const app = createServer(
-      { isAIReady: () => true, botApiToken: BEARER, chatMessageSweepIntervalMs: 0 },
-      { logger: false }
-    );
+    const app = createServer({
+      isAIReady: () => true,
+      botApiToken: BEARER,
+      chatMessageSweepIntervalMs: 0,
+    });
 
     const response = await app.request("/api/messages?inferred_type=bug&status=all", {
       headers: authHeaders(),
@@ -114,10 +118,11 @@ describe("GET /api/messages", () => {
   });
 
   it("rejects invalid inferred_type values", async () => {
-    const app = createServer(
-      { isAIReady: () => true, botApiToken: BEARER, chatMessageSweepIntervalMs: 0 },
-      { logger: false }
-    );
+    const app = createServer({
+      isAIReady: () => true,
+      botApiToken: BEARER,
+      chatMessageSweepIntervalMs: 0,
+    });
 
     const response = await app.request("/api/messages?chat_id=-100&inferred_type=feature_request", {
       headers: authHeaders(),
@@ -151,10 +156,11 @@ describe("GET /api/messages", () => {
       ]
     );
 
-    const app = createServer(
-      { isAIReady: () => true, botApiToken: BEARER, chatMessageSweepIntervalMs: 0 },
-      { logger: false }
-    );
+    const app = createServer({
+      isAIReady: () => true,
+      botApiToken: BEARER,
+      chatMessageSweepIntervalMs: 0,
+    });
 
     const response = await app.request(
       "/api/messages?chat_id=-1002847752257&thread_id=311&inferred_type=bug",
@@ -178,10 +184,11 @@ describe("GET /api/messages", () => {
 
 describe("PATCH /api/messages/:id", () => {
   it("rejects unknown statuses", async () => {
-    const app = createServer(
-      { isAIReady: () => true, botApiToken: BEARER, chatMessageSweepIntervalMs: 0 },
-      { logger: false }
-    );
+    const app = createServer({
+      isAIReady: () => true,
+      botApiToken: BEARER,
+      chatMessageSweepIntervalMs: 0,
+    });
 
     const response = await app.request("/api/messages/some-id", {
       method: "PATCH",
@@ -192,10 +199,11 @@ describe("PATCH /api/messages/:id", () => {
   });
 
   it("returns 404 for unknown ids", async () => {
-    const app = createServer(
-      { isAIReady: () => true, botApiToken: BEARER, chatMessageSweepIntervalMs: 0 },
-      { logger: false }
-    );
+    const app = createServer({
+      isAIReady: () => true,
+      botApiToken: BEARER,
+      chatMessageSweepIntervalMs: 0,
+    });
 
     const response = await app.request("/api/messages/does-not-exist", {
       method: "PATCH",
@@ -220,10 +228,11 @@ describe("PATCH /api/messages/:id", () => {
       postedAt: seed,
     });
 
-    const app = createServer(
-      { isAIReady: () => true, botApiToken: BEARER, chatMessageSweepIntervalMs: 0 },
-      { logger: false }
-    );
+    const app = createServer({
+      isAIReady: () => true,
+      botApiToken: BEARER,
+      chatMessageSweepIntervalMs: 0,
+    });
 
     const response = await app.request(`/api/messages/${id}`, {
       method: "PATCH",
@@ -256,10 +265,11 @@ describe("PATCH /api/messages/:id", () => {
       postedAt: seed,
     });
 
-    const app = createServer(
-      { isAIReady: () => true, botApiToken: BEARER, chatMessageSweepIntervalMs: 0 },
-      { logger: false }
-    );
+    const app = createServer({
+      isAIReady: () => true,
+      botApiToken: BEARER,
+      chatMessageSweepIntervalMs: 0,
+    });
 
     const first = await app.request(`/api/messages/${id}`, {
       method: "PATCH",
@@ -279,10 +289,11 @@ describe("PATCH /api/messages/:id", () => {
 
 describe("GET /api/messages/:id/attachments/:ordinal", () => {
   it("returns 503 when telegramBot is not configured", async () => {
-    const app = createServer(
-      { isAIReady: () => true, botApiToken: BEARER, chatMessageSweepIntervalMs: 0 },
-      { logger: false }
-    );
+    const app = createServer({
+      isAIReady: () => true,
+      botApiToken: BEARER,
+      chatMessageSweepIntervalMs: 0,
+    });
 
     const response = await app.request("/api/messages/anything/attachments/0", {
       headers: authHeaders(),
@@ -292,15 +303,12 @@ describe("GET /api/messages/:id/attachments/:ordinal", () => {
 
   it("returns 400 for non-numeric ordinals", async () => {
     const stubBot = { telegram: { getFileLink: vi.fn() } } as unknown as Telegraf;
-    const app = createServer(
-      {
-        isAIReady: () => true,
-        botApiToken: BEARER,
-        telegramBot: stubBot,
-        chatMessageSweepIntervalMs: 0,
-      },
-      { logger: false }
-    );
+    const app = createServer({
+      isAIReady: () => true,
+      botApiToken: BEARER,
+      telegramBot: stubBot,
+      chatMessageSweepIntervalMs: 0,
+    });
 
     const response = await app.request("/api/messages/anything/attachments/abc", {
       headers: authHeaders(),
@@ -310,15 +318,12 @@ describe("GET /api/messages/:id/attachments/:ordinal", () => {
 
   it("returns 404 for missing attachments", async () => {
     const stubBot = { telegram: { getFileLink: vi.fn() } } as unknown as Telegraf;
-    const app = createServer(
-      {
-        isAIReady: () => true,
-        botApiToken: BEARER,
-        telegramBot: stubBot,
-        chatMessageSweepIntervalMs: 0,
-      },
-      { logger: false }
-    );
+    const app = createServer({
+      isAIReady: () => true,
+      botApiToken: BEARER,
+      telegramBot: stubBot,
+      chatMessageSweepIntervalMs: 0,
+    });
 
     const response = await app.request("/api/messages/missing/attachments/0", {
       headers: authHeaders(),
@@ -367,15 +372,12 @@ describe("GET /api/messages/:id/attachments/:ordinal", () => {
       },
     } as unknown as Telegraf;
 
-    const app = createServer(
-      {
-        isAIReady: () => true,
-        botApiToken: BEARER,
-        telegramBot: stubBot,
-        chatMessageSweepIntervalMs: 0,
-      },
-      { logger: false }
-    );
+    const app = createServer({
+      isAIReady: () => true,
+      botApiToken: BEARER,
+      telegramBot: stubBot,
+      chatMessageSweepIntervalMs: 0,
+    });
 
     const response = await app.request(`/api/messages/${id}/attachments/0`, {
       headers: authHeaders(),
@@ -422,15 +424,12 @@ describe("GET /api/messages/:id/attachments/:ordinal", () => {
           .mockResolvedValue(new URL("https://api.telegram.org/file/bot123/photos/test.jpg")),
       },
     } as unknown as Telegraf;
-    const app = createServer(
-      {
-        isAIReady: () => true,
-        botApiToken: BEARER,
-        telegramBot: stubBot,
-        chatMessageSweepIntervalMs: 0,
-      },
-      { logger: false }
-    );
+    const app = createServer({
+      isAIReady: () => true,
+      botApiToken: BEARER,
+      telegramBot: stubBot,
+      chatMessageSweepIntervalMs: 0,
+    });
 
     const response = await app.request(`/api/messages/${id}/attachments/0`, {
       headers: authHeaders(),
@@ -475,15 +474,12 @@ describe("GET /api/messages/:id/attachments/:ordinal", () => {
           .mockResolvedValue(new URL("https://api.telegram.org/file/bot123/videos/big.mp4")),
       },
     } as unknown as Telegraf;
-    const app = createServer(
-      {
-        isAIReady: () => true,
-        botApiToken: BEARER,
-        telegramBot: stubBot,
-        chatMessageSweepIntervalMs: 0,
-      },
-      { logger: false }
-    );
+    const app = createServer({
+      isAIReady: () => true,
+      botApiToken: BEARER,
+      telegramBot: stubBot,
+      chatMessageSweepIntervalMs: 0,
+    });
 
     const response = await app.request(`/api/messages/${id}/attachments/0`, {
       headers: authHeaders(),
@@ -535,15 +531,12 @@ describe("GET /api/messages/:id/attachments/:ordinal", () => {
       },
     } as unknown as Telegraf;
 
-    const app = createServer(
-      {
-        isAIReady: () => true,
-        botApiToken: BEARER,
-        telegramBot: stubBot,
-        chatMessageSweepIntervalMs: 0,
-      },
-      { logger: false }
-    );
+    const app = createServer({
+      isAIReady: () => true,
+      botApiToken: BEARER,
+      telegramBot: stubBot,
+      chatMessageSweepIntervalMs: 0,
+    });
 
     const response = await app.request(`/api/messages/${id}/attachments/0`, {
       headers: authHeaders(),

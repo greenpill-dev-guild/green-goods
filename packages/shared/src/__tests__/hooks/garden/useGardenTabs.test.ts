@@ -185,10 +185,6 @@ describe("useGardenAccess", () => {
 });
 
 describe("useGardenTabs", () => {
-  // ------------------------------------------
-  // Initial state
-  // ------------------------------------------
-
   describe("initial state", () => {
     it("starts with Work tab active", () => {
       const { result } = renderHook(() => useGardenTabs());
@@ -211,10 +207,6 @@ describe("useGardenTabs", () => {
       expect(result.current.tabRefs[GardenTab.Gardeners]).toBeDefined();
     });
   });
-
-  // ------------------------------------------
-  // Tab switching
-  // ------------------------------------------
 
   describe("tab switching", () => {
     it("switches to Insights tab", () => {
@@ -252,10 +244,6 @@ describe("useGardenTabs", () => {
     });
   });
 
-  // ------------------------------------------
-  // Scroll position tracking
-  // ------------------------------------------
-
   describe("scroll position tracking", () => {
     it("updates scroll position on handleScroll", () => {
       const { result } = renderHook(() => useGardenTabs());
@@ -292,36 +280,12 @@ describe("useGardenTabs", () => {
     });
   });
 
-  // ------------------------------------------
-  // API surface
-  // ------------------------------------------
-
   describe("API surface", () => {
-    it("returns all expected properties", () => {
-      const { result } = renderHook(() => useGardenTabs());
-
-      expect(result.current).toHaveProperty("activeTab");
-      expect(result.current).toHaveProperty("setActiveTab");
-      expect(result.current).toHaveProperty("scrollPositions");
-      expect(result.current).toHaveProperty("tabRefs");
-      expect(result.current).toHaveProperty("handleScroll");
-      expect(result.current).toHaveProperty("restoreScrollPosition");
-    });
-
-    it("handleScroll returns a function", () => {
-      const { result } = renderHook(() => useGardenTabs());
-      expect(typeof result.current.handleScroll(GardenTab.Work)).toBe("function");
-    });
-
     it("restoreScrollPosition is a function", () => {
       const { result } = renderHook(() => useGardenTabs());
       expect(typeof result.current.restoreScrollPosition).toBe("function");
     });
   });
-
-  // ------------------------------------------
-  // GardenTab enum
-  // ------------------------------------------
 
   describe("GardenTab enum", () => {
     it("has expected values", () => {

@@ -70,19 +70,19 @@ export function createRewardPayChain(chainId: number): RewardPayChain {
     args: unknown[];
   }) => readContract(getWagmiConfig(), { ...request, chainId }) as Promise<T>;
   const safeRead = <T>(safe: Address, functionName: string, args: unknown[] = []) =>
-    read<T>({ address: safe, abi: REWARD_SAFE_ABI as unknown as Abi, functionName, args });
+    read<T>({ address: safe, abi: REWARD_SAFE_ABI, functionName, args });
   return {
     balance: (token, owner) =>
       read<bigint>({
         address: token,
-        abi: ERC20_BALANCE_ABI as unknown as Abi,
+        abi: ERC20_BALANCE_ABI,
         functionName: "balanceOf",
         args: [owner],
       }),
     paidBy: (payer, shareId) =>
       read<Address>({
         address: payer,
-        abi: REWARD_PAYER_ABI as unknown as Abi,
+        abi: REWARD_PAYER_ABI,
         functionName: "paidBy",
         args: [shareId],
       }),
@@ -111,7 +111,7 @@ export function createRewardPayChain(chainId: number): RewardPayChain {
       (await safeRead<bigint>(safe, "approvedHashes", [owner, hash])) !== 0n,
     gateState: async (gate, accounts) => {
       const gateRead = <T>(functionName: string, args: unknown[] = []) =>
-        read<T>({ address: gate, abi: REWARD_SAFE_GATE_ABI as unknown as Abi, functionName, args });
+        read<T>({ address: gate, abi: REWARD_SAFE_GATE_ABI, functionName, args });
       const [safe, valid] = await Promise.all([
         gateRead<Address>("safe"),
         Promise.all(accounts.map((account) => gateRead<boolean>("isValidSigner", [account]))),
@@ -121,13 +121,13 @@ export function createRewardPayChain(chainId: number): RewardPayChain {
     wearsHat: async (gate, account, hat) => {
       const hats = await read<Address>({
         address: gate,
-        abi: REWARD_SAFE_GATE_ABI as unknown as Abi,
+        abi: REWARD_SAFE_GATE_ABI,
         functionName: "HATS",
         args: [],
       });
       return read<boolean>({
         address: hats,
-        abi: HATS_WEARER_ABI as unknown as Abi,
+        abi: HATS_WEARER_ABI,
         functionName: "isWearerOfHat",
         args: [account, hat],
       });

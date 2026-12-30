@@ -24,15 +24,15 @@ Root `DESIGN.md` front matter is the canonical DesignMD token source. Surface `D
 | Artifact | Role |
 |----------|------|
 | Root `DESIGN.md` | Canonical Warm Earth DesignMD front matter + creative brief |
-| `packages/admin/DESIGN.md` | Restrained steward workspace: the shared language at a denser setting, its own dials, Plus Jakarta Sans |
-| `packages/client/DESIGN.pwa.md` | Installed PWA field tool, Plus Jakarta Sans, bottom AppBar |
-| `packages/client/DESIGN.browser.md` | Public browser site, editorial browser treatment |
+| `packages/hub/DESIGN.md` | Restrained steward workspace: the shared language at a denser setting, its own dials, Plus Jakarta Sans |
+| `packages/app/DESIGN.pwa.md` | Installed PWA field tool, Plus Jakarta Sans, bottom AppBar |
+| `packages/app/DESIGN.browser.md` | Public browser site, editorial browser treatment |
 | `docs/DESIGN.md` | Docusaurus documentation dialect, Manrope/Bricolage/IBM Plex Mono |
 | `design/language.md` | Implementation guide: shape, motion, color, material, hero moments |
 | `design/ai-ui-brief.md` | Reusable AI UI/CSS build brief and external reference role map |
 | `packages/shared/src/styles/design-md.generated.css` | Generated DesignMD CSS projection |
 | `packages/shared/src/styles/theme.css` | Runtime consumer: springs, materials, blur, colors |
-| `packages/client/src/styles/typography.css` | Client type scale utilities |
+| `packages/app/src/styles/typography.css` | Client type scale utilities |
 
 ---
 
@@ -43,11 +43,11 @@ Root `DESIGN.md` front matter is the canonical DesignMD token source. Surface `D
 | DesignMD color/radius values | Root `DESIGN.md` front matter |
 | Runtime spring/material usage | `design/language.md` and `packages/shared/src/styles/theme.css` |
 | Reusable UI/CSS prompt for agents | `design/ai-ui-brief.md` |
-| Prompt vocabulary for any AI design tool | `design/prompt-contract.md` (admin) or `client-prompt-contract.md` (client) |
+| Prompt vocabulary for any AI design tool | `design/prompt-contract.md` (admin) or `app-prompt-contract.md` (client) |
 | How to feed an AI design tool the right context | `design/SKILL.md § Working with AI Design Tools` |
 | Decision: which paradigm for this surface? | `design/SKILL.md § Paradigm Selection` |
 | Decision: which component / primitive? | `design/implementation.md § New Component Runbook` (10 steps) |
-| Surface-specific brief | `packages/admin/DESIGN.md`, `packages/client/DESIGN.pwa.md`, `packages/client/DESIGN.browser.md`, `docs/DESIGN.md` |
+| Surface-specific brief | `packages/hub/DESIGN.md`, `packages/app/DESIGN.pwa.md`, `packages/app/DESIGN.browser.md`, `docs/DESIGN.md` |
 | Locked design decisions (DL-NNN ledger, graduation ladder) | `design/decision-log.md` (append-only; `qa-session` close gate and design rounds append here) |
 | PR review (per-change, 4 lenses) | `design/review-checklist.md`: Regenerative → Spatial → Ecosystem → Compliance |
 | Design-system alignment (full repo, or stack-only self-audit) | `design/system-alignment-review.md`: DesignMD files, Warm Earth, `theme.css`, Storybook, admin, client PWA/browser, docs, agentic guidance, Claude + Codex instructions; § Stack-only mode for `design/` infrastructure alone |
@@ -82,9 +82,9 @@ bun run check --only vocabulary            # lint-enforced banned terms in i18n 
 
 AI design tools should map output to these exports. Full palette lives in the prompt contracts; here's the quick locator.
 
-**Admin** (`packages/admin/src/components/`):
+**Admin** (`packages/hub/src/components/`):
 - Layout shell: `CanvasLayout`, `AppBar` (admin top context bar), `MainSheet`, `NavigationBar`, `FabButton` (the old side-sheet renderers are deleted: every workspace overlay is a centered `AdminDialog`; the three global AppBar surfaces render in `AdminSideSheet`)
-- Admin wrappers (the `packages/admin/src/components/Admin*.tsx` exports are the roster of record; `AdminConfirmDialog` lives in `AdminDialog.tsx`, `AdminSelect`/`AdminTextArea` in `AdminTextField.tsx`, and `AdminLoadingScreen` and `AdminSignIn` are screens, not wrappers): `AdminCard`, `AdminCheckbox`, `AdminChoiceGroup`, `AdminConfirmDialog`, `AdminDialog`, `AdminDialogHeader`, `AdminFieldGroup`, `AdminFilterChip`, `AdminInlineField`, `AdminInputChip`, `AdminLinearProgress`, `AdminListRow`, `AdminReasonDialog`, `AdminSearchToolbar`, `AdminSelect`, `AdminSelectableCard`, `AdminSideSheet`, `AdminSortSelect`, `AdminTabRail`, `AdminTextArea`, `AdminTextField`, `AdminTooltip`, `AdminUploadConsentDialog`, `AdminViewActions` (`AdminBadge`/`AdminFab`/`AdminListItem` deleted 2026-08-29; `AdminSettingRow`, `AdminButton` and `AdminIconButton` retired for the shared `FactRow`, `Button` and `IconButton`)
+- Admin wrappers (the `packages/hub/src/components/Admin*.tsx` exports are the roster of record; `AdminConfirmDialog` lives in `AdminDialog.tsx`, `AdminSelect`/`AdminTextArea` in `AdminTextField.tsx`, and `AdminLoadingScreen` and `AdminSignIn` are screens, not wrappers): `AdminCard`, `AdminCheckbox`, `AdminChoiceGroup`, `AdminConfirmDialog`, `AdminDialog`, `AdminDialogHeader`, `AdminFieldGroup`, `AdminFilterChip`, `AdminInlineField`, `AdminInputChip`, `AdminLinearProgress`, `AdminListRow`, `AdminReasonDialog`, `AdminSearchToolbar`, `AdminSelect`, `AdminSelectableCard`, `AdminSideSheet`, `AdminSortSelect`, `AdminTabRail`, `AdminTextArea`, `AdminTextField`, `AdminTooltip`, `AdminUploadConsentDialog`, `AdminViewActions` (`AdminBadge`/`AdminFab`/`AdminListItem` deleted 2026-08-29; `AdminSettingRow`, `AdminButton` and `AdminIconButton` retired for the shared `FactRow`, `Button` and `IconButton`)
 
 **Client / shared** (`packages/shared/src/components/`, exported from `@green-goods/shared`):
 - Shell: presentation-mode loaders, `PublicShell` (browser), `PwaRuntime` / `AppShell` (installed PWA), `SiteHeader` (browser), `AppBar` (installed PWA)
@@ -93,7 +93,7 @@ AI design tools should map output to these exports. Full palette lives in the pr
 - Pickers: `ActionPicker` and `GardenPicker` (with DL-111's code change)
 - Primitives: `Button`, `Skeleton`, `Spinner`, `FileUploadField`, `ListPrimitives`, `Surface`, `AddressDisplay`, `DomainBadge`
 
-Full palettes with file paths live in `prompt-contract.md` and `client-prompt-contract.md`.
+Full palettes with file paths live in `prompt-contract.md` and `app-prompt-contract.md`.
 
 ---
 
@@ -119,6 +119,6 @@ The filesystem is the registry: `design/SKILL.md` frontmatter (`name`, `descript
 - [review-checklist.md](./review-checklist.md): 4-lens PR review (per-change)
 - [system-alignment-review.md](./system-alignment-review.md): Design-system alignment review, full-repo, plus § Stack-only mode for the `design/` stack itself
 - [prompt-contract.md](./prompt-contract.md): Admin AI prompt vocabulary + palette
-- [client-prompt-contract.md](./client-prompt-contract.md): Client AI prompt vocabulary + palette
-- Root `DESIGN.md`, `packages/admin/DESIGN.md`, `packages/client/DESIGN.pwa.md`, `packages/client/DESIGN.browser.md`, `docs/DESIGN.md`: DesignMD source and dialect briefs
+- [app-prompt-contract.md](./app-prompt-contract.md): Client AI prompt vocabulary + palette
+- Root `DESIGN.md`, `packages/hub/DESIGN.md`, `packages/app/DESIGN.pwa.md`, `packages/app/DESIGN.browser.md`, `docs/DESIGN.md`: DesignMD source and dialect briefs
 - [implementation.md](./implementation.md): implementation guidance + component runbook

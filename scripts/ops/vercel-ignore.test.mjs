@@ -43,7 +43,7 @@ test("paths no site is built from rebuild nothing", () => {
     "tests/e2e/login.spec.ts",
     ".claude/skills/plan/SKILL.md",
     ".plans/active/feature/plan.md",
-    ".github/workflows/client.yml",
+    ".github/workflows/app.yml",
     "AGENTS.md",
     "scripts/quality/check-ontology.mjs",
     "packages/agent/src/index.ts",
@@ -56,21 +56,21 @@ test("paths no site is built from rebuild nothing", () => {
 
 test("each site rebuilds for what it ships and nothing else", () => {
   const expected = {
-    "packages/admin/src/views/Garden/index.tsx": ["admin", "design"],
-    "packages/client/src/views/Home/index.tsx": ["client", "design"],
-    "packages/admin/vercel.json": ["admin"],
-    "packages/shared/src/hooks/useWork.ts": ["client", "admin", "design"],
+    "packages/hub/src/views/Garden/index.tsx": ["hub", "design"],
+    "packages/app/src/views/Home/index.tsx": ["app", "design"],
+    "packages/hub/vercel.json": ["hub"],
+    "packages/shared/src/hooks/useWork.ts": ["app", "hub", "design"],
     "packages/shared/src/hooks/useWork.test.ts": [],
     "packages/shared/src/components/Button/Button.stories.tsx": ["design"],
     "packages/shared/.storybook/main.ts": ["design"],
     "packages/shared/AGENTS.md": ["design"],
-    "packages/contracts/deployments/42161-latest.json": ["client", "admin", "design"],
-    "scripts/ops/staging-posthog-sourcemaps.ts": ["client", "admin"],
-    "scripts/ops/upload-sourcemaps.js": ["client", "admin"],
+    "packages/contracts/deployments/42161-latest.json": ["app", "hub", "design"],
+    "scripts/ops/staging-posthog-sourcemaps.ts": ["app", "hub"],
+    "scripts/ops/upload-sourcemaps.js": ["app", "hub"],
     "docs/docs/intro.mdx": ["docs"],
     "scripts/data/qa-test-catalog.json": ["qa"],
-    "bun.lock": ["client", "admin", "design", "docs", "qa"],
-    "scripts/ops/vercel-ignore.mjs": ["client", "admin", "design", "docs", "qa"],
+    "bun.lock": ["app", "hub", "design", "docs", "qa"],
+    "scripts/ops/vercel-ignore.mjs": ["app", "hub", "design", "docs", "qa"],
   };
   for (const [path, sites] of Object.entries(expected)) {
     assert.deepEqual(sitesBuiltFor(path), sites, path);
@@ -142,8 +142,8 @@ test("a changed file whose name is not plain ASCII still matches its site", () =
 
 test("every site's vercel.json calls this step with a site it knows", () => {
   const roots = {
-    client: "packages/client",
-    admin: "packages/admin",
+    app: "packages/app",
+    hub: "packages/hub",
     design: "packages/shared",
     docs: "docs",
     qa: "packages/qa",
@@ -162,8 +162,8 @@ test("every site's vercel.json calls this step with a site it knows", () => {
 // frozen install on every deploy (28 Nov 2026: image 1.3.14, pin 1.4.4).
 test("every site installs through vercel-install.mjs, with the Bun the repository pins", () => {
   const roots = {
-    client: "packages/client",
-    admin: "packages/admin",
+    app: "packages/app",
+    hub: "packages/hub",
     design: "packages/shared",
     docs: "docs",
     qa: "packages/qa",
@@ -213,7 +213,7 @@ test("the install step needs an exact Bun pin", () => {
 // Preview builds stay off to hold build cost down; alpha is the one preview branch that builds.
 // Vercel reads this rule from the branch being pushed, so it guards every branch cut after it.
 test("the App and the Hub build only main, develop and alpha", () => {
-  for (const root of ["packages/client", "packages/admin"]) {
+  for (const root of ["packages/app", "packages/hub"]) {
     const { git } = JSON.parse(read(`${root}/vercel.json`));
     assert.deepEqual(
       git?.deploymentEnabled,
@@ -224,7 +224,7 @@ test("the App and the Hub build only main, develop and alpha", () => {
 });
 
 test("alpha's first deployment builds even when nothing it is built from differs from develop", () => {
-  const alpha = { ...compared, site: "client", ref: "alpha", changed: ["docs/docs/intro.mdx"] };
+  const alpha = { ...compared, site: "app", ref: "alpha", changed: ["docs/docs/intro.mdx"] };
   assert.equal(decide(alpha).build, true);
   // Later pushes compare with alpha's own last deployment, like any other branch.
   assert.equal(decide({ ...alpha, previous: "ccccccc" }).build, false);

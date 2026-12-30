@@ -162,7 +162,7 @@ normal push; the PR body records its live status. The feature hub remains active
 GitHub CI at `bd3162c28148ae4e712e955fb0de2dc49ab8fcee` caught the new Client logo
 read missing from the design deployment input list. The existing regression test reproduced it:
 `node --test scripts/ops/vercel-ignore.test.mjs` failed with
-`design reads packages/client/public/icon.png`. The build-input list now includes that exact file;
+`design reads packages/app/public/icon.png`. The build-input list now includes that exact file;
 the same test passes. This source follow-up is outside the earlier receipt's evidence-only reuse.
 The normal pre-push gate validates the new complete head; the PR body records that head and its
 current GitHub CI status. No fixture, workflow requirement or skip rule was weakened.

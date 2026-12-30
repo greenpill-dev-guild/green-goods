@@ -1,7 +1,7 @@
 import type { Commitment, CommitmentCycle, CommitmentPool } from "envio";
 import { keccak256, stringToBytes } from "viem";
 
-import { normalizeAddress } from "./shared";
+import { normalizeAddress } from "./addresses";
 
 export function poolingEntityId(chainId: number, rawId: bigint): string {
   return `${chainId}-${rawId}`;
@@ -204,13 +204,3 @@ export function commitmentState(value: bigint): Commitment["state"] {
   }
   return state;
 }
-
-export {
-  createCommitment,
-  createContributor,
-  createCycle,
-  createPool,
-  createRequirement,
-  createSeries,
-  createWorkAttribution,
-} from "./commitment-pool-factories";

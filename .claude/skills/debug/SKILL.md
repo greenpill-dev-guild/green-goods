@@ -63,7 +63,7 @@ A slice is one filed finding from a QA pass. One slice is one branch and one PR,
 5. **Branch only on the user's explicit go**, asked once per slice: propose a branch named for this slice's work from a fresh base, never reusing the previous slice's branch. A standing "work through them all" covers taking slices, not branch actions.
 6. **Repair to the slice's "Done when"** and stop there.
 7. **Validate** with the check plan for the touched paths (`## checks` **Selector**) plus the slice's named validation command, never an invented fixed suite.
-8. **Ship** through the `ship` skill: one slice per PR, the PR referencing its issue.
+8. **Ship** through the `ship-change` skill: one slice per PR, the PR referencing its issue.
 9. **Hand back**: issue to in review with the PR linked; after the merge, run the tracker closeout. It reaches done only when the re-verification **Slices** names passes.
 10. **Next slice or stop** is the user's call at each boundary. When the last open slice lands, close the parent against its "Done when", or say what still holds it open.
 

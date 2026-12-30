@@ -39,20 +39,16 @@ export function useCanvasMobileChromeHidden() {
     updateEditableFocus();
   }, [updateEditableFocus]);
 
-  useEventListener(viewport, "resize" as never, updateKeyboardState);
-  useEventListener(
-    typeof window !== "undefined" ? window : null,
-    "resize" as never,
-    updateKeyboardState
-  );
+  useEventListener(viewport, "resize", updateKeyboardState);
+  useEventListener(typeof window !== "undefined" ? window : null, "resize", updateKeyboardState);
   useEventListener(
     typeof document !== "undefined" ? document : null,
-    "focusin" as never,
+    "focusin",
     updateEditableFocus
   );
   useEventListener(
     typeof document !== "undefined" ? document : null,
-    "focusout" as never,
+    "focusout",
     updateEditableFocus
   );
 

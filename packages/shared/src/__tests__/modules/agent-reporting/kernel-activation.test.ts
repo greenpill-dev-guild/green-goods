@@ -12,9 +12,9 @@ import type { GrantPolicy } from "../../../modules/agent-reporting/grants";
 import { signGrantedKernelActivation } from "../../../modules/agent-reporting/kernel-activation";
 
 const stubs = vi.hoisted(() => ({ sign: vi.fn(async () => "0xff1234"), verified: vi.fn() }));
-vi.mock("../../../modules/agent-reporting/kernel-permissions", async (original) => {
+vi.mock("../../../modules/agent-reporting/grant-permission-validator", async (original) => {
   const real =
-    await original<typeof import("../../../modules/agent-reporting/kernel-permissions")>();
+    await original<typeof import("../../../modules/agent-reporting/grant-permission-validator")>();
   return {
     ...real,
     verifiedGrantPermissionValidator: stubs.verified,
