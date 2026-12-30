@@ -26,15 +26,16 @@ function getBootLocale(): Locale {
   return tag === "es" || tag === "pt" ? tag : "en";
 }
 
-function importPwaLocaleCatalogue(locale: Locale) {
-  switch (locale) {
-    case "es":
-      return import("@green-goods/shared/i18n/es.json");
-    case "pt":
-      return import("@green-goods/shared/i18n/pt.json");
-    default:
-      return import("@green-goods/shared/i18n/en.json");
-  }
+async function warmPwaLocale(locale: Locale) {
+  if (locale === "en") return import("@green-goods/shared/i18n/en.json");
+  // These two catalogues may be absent offline. A failed module evaluation
+  // would stick for the entire page, even if connectivity returns before use.
+  const asset = document.querySelector<HTMLMetaElement>(
+    `meta[name="pwa-locale-${locale}"]`
+  )?.content;
+  if (!asset || !/^assets\/[\w.-]+\.js$/.test(asset)) return;
+  const base = new URL(import.meta.env.BASE_URL, window.location.href);
+  await fetch(new URL(asset, base));
 }
 
 const defaultBootstrapLoaders: ClientBootstrapLoaders = {
@@ -44,7 +45,7 @@ const defaultBootstrapLoaders: ClientBootstrapLoaders = {
   loadPublicShell: () => import("../routes/PublicShell"),
   loadPublicHome: () => import("../views/Public/Home"),
   loadPublicLocale: importPublicLocaleCatalogue,
-  loadPwaLocale: importPwaLocaleCatalogue,
+  loadPwaLocale: warmPwaLocale,
 };
 
 function warmModules(loaders: Array<() => Promise<unknown>>) {
@@ -69,7 +70,10 @@ export function loadClientBootstrap(
       const locale = getBootLocale();
       // Start the root route and the visitor's locale catalogue alongside the
       // bootstrap. The router and AppProvider still own rendering and recovery.
-      warmModules([() => loaders.loadRootRoute(), () => loaders.loadPwaLocale(locale)]);
+      const warmups = [() => loaders.loadRootRoute()];
+      if (locale === "en" || navigator.onLine !== false)
+        warmups.push(() => loaders.loadPwaLocale(locale));
+      warmModules(warmups);
     }
     return bootstrap;
   }

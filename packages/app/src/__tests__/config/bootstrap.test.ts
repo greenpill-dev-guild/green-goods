@@ -47,6 +47,9 @@ describe("client bootstrap selection", () => {
 
   afterEach(async () => {
     await vi.dynamicImportSettled();
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
     document.documentElement.lang = "";
     setLocation("/");
   });
@@ -85,9 +88,11 @@ describe("client bootstrap selection", () => {
     expect(loaders.loadPwaLocale).not.toHaveBeenCalled();
   });
 
-  it("warms root route and visitor locale without homepage routes off /", async () => {
+  it.each([false, true])("omits homepage routes off / with hash routing %s", async (hash) => {
+    vi.stubEnv("VITE_USE_HASH_ROUTER", String(hash));
     document.documentElement.lang = "pt-BR";
-    setLocation("/gardens");
+    if (hash) setLocation("/", "#/gardens");
+    else setLocation("/gardens");
     const loaders = createMockLoaders();
 
     await expect(loadClientBootstrap("public", loaders)).resolves.toEqual({
@@ -133,6 +138,33 @@ describe("client bootstrap selection", () => {
     expect(loaders.loadPublicLocale).not.toHaveBeenCalled();
     expect(loaders.loadPublicShell).not.toHaveBeenCalled();
     expect(loaders.loadPublicHome).not.toHaveBeenCalled();
+  });
+
+  it("leaves deferred catalogues untouched while the device is offline", async () => {
+    vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+    document.documentElement.lang = "es";
+    const loaders = createMockLoaders();
+    await loadClientBootstrap("pwa", loaders);
+    expect(loaders.loadRootRoute).toHaveBeenCalledOnce();
+    expect(loaders.loadPwaLocale).not.toHaveBeenCalled();
+  });
+
+  it("fetches a deferred catalogue without evaluating a failed module", async () => {
+    document.documentElement.lang = "pt";
+    const meta = document.createElement("meta");
+    meta.name = "pwa-locale-pt";
+    meta.content = "assets/pt-test.js";
+    document.head.appendChild(meta);
+    const fetchAsset = vi.fn().mockResolvedValue(new Response('throw new Error("offline")'));
+    vi.stubGlobal("fetch", fetchAsset);
+    try {
+      await loadClientBootstrap("pwa");
+      expect(fetchAsset).toHaveBeenCalledWith(
+        new URL("assets/pt-test.js", new URL(import.meta.env.BASE_URL, window.location.href))
+      );
+    } finally {
+      meta.remove();
+    }
   });
 
   it("swallows warm-up failures without failing public or PWA bootstrap", async () => {
