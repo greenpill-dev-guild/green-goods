@@ -3,6 +3,7 @@
 !package.json
 !bun.lock
 !bunfig.toml
+!.mise.toml
 
 # `bun install --frozen-lockfile` resolves package.json#patchedDependencies from here,
 # so the patch files must stay in the build context or the image install fails.
