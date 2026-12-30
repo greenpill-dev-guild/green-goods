@@ -120,8 +120,18 @@ async function saveRemoteMedia(source: string, filename: string): Promise<void> 
   const response = await fetch(resolveIPFSUrl(source), { signal: AbortSignal.timeout(90_000) });
   if (!response.ok) throw new Error(response.statusText || String(response.status));
   const type = response.headers.get("content-type")?.split(";")[0].trim().toLowerCase();
-  if (type === "text/html" || type === "application/xhtml+xml")
-    throw new Error("Gateway returned a web page");
+  // Work media contains photos and videos. Text documents live separately in the metadata.
+  if (
+    type &&
+    [
+      "text/html",
+      "application/xhtml+xml",
+      "text/plain",
+      "application/json",
+      "application/problem+json",
+    ].includes(type)
+  )
+    throw new Error("Gateway returned an error document");
   const blob = await response.blob();
   if (!blob.size) throw new Error("Empty media file");
   const owner = `work-download-${crypto.randomUUID()}`;

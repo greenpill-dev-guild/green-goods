@@ -95,13 +95,18 @@ it("rejects a failed gateway response without navigating to it", async () => {
   expect(clicked).toEqual([]);
 });
 
-it("rejects a gateway error page returned with a successful status", async () => {
+it.each([
+  "text/html; charset=utf-8",
+  "text/plain",
+  "application/json",
+  "application/problem+json",
+])("rejects a gateway error returned as %s with a successful status", async (type) => {
   media.online = true;
   vi.stubGlobal(
     "fetch",
     async () =>
-      new Response("<html>Not found</html>", {
-        headers: { "Content-Type": "text/html; charset=utf-8" },
+      new Response("Not found", {
+        headers: { "Content-Type": type },
       })
   );
   await expect(downloadWorkMedia(work)).rejects.toThrow();
@@ -134,7 +139,7 @@ it("still saves later attachments when an earlier gateway response is empty", as
   const request = vi
     .fn()
     .mockResolvedValueOnce(new Response(""))
-    .mockResolvedValueOnce(new Response("photo"));
+    .mockResolvedValueOnce(new Response("photo", { headers: { "Content-Type": "image/jpeg" } }));
   vi.stubGlobal("fetch", request);
   const result = expect(
     downloadWorkMedia({ ...work, media: [...work.media, "https://gateway.test/next"] })
@@ -149,7 +154,9 @@ it("still saves later attachments when an earlier gateway response is empty", as
 
 it("downloads local and remote attachments in order without fetching the local URL", async () => {
   media.online = true;
-  const request = vi.fn(async () => new Response("photo"));
+  const request = vi.fn(
+    async () => new Response("photo", { headers: { "Content-Type": "application/octet-stream" } })
+  );
   vi.stubGlobal("fetch", request);
   const pending = downloadWorkMedia({ ...work, media: ["blob:local", ...work.media] });
   await vi.advanceTimersByTimeAsync(500);
