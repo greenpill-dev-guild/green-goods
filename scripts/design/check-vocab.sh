@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # check-vocab.sh
 # Enforces the Lens 1 (Regenerative) banned-vocabulary rule on user-facing strings,
-# US spelling in English copy (DESIGN.md § Voice & Copy), and Brazilian Portuguese in the pt catalog.
+# US spelling in English copy (DESIGN.md § Voice & Copy), Brazilian Portuguese in
+# the pt catalog, and accented endings in Spanish and Portuguese copy.
 #
 # Source of truth: scripts/data/banned-vocabulary.json (.linter_enforced, .renamed_terms, .us_spelling, .pt_brazilian)
 # Human-readable projection: docs/docs/reference/glossary.generated.mdx § Language policy
@@ -77,8 +78,8 @@ BANNED_PATTERN="\\b(${ALTS})\\b"
 # here because shell glob expansion is friendlier than parsing JSON twice.
 I18N_GLOBS=(
   "packages/shared/src/i18n/*.json"
-  "packages/client/src/i18n/*.json"
-  "packages/admin/src/i18n/*.json"
+  "packages/app/src/i18n/*.json"
+  "packages/hub/src/i18n/*.json"
 )
 
 FOUND_FILES=()
@@ -365,4 +366,109 @@ if [[ -n "$PT_HITS" ]]; then
   exit 1
 fi
 
-echo "✅ check-vocab: no banned, renamed, untranslated, UK-spelled, or European Portuguese vocabulary in ${#FOUND_FILES[@]} i18n file(s)."
+# ---------------------------------------------------------------------------
+# Missing accents in Spanish and Portuguese copy: words ending in -cao, -coes,
+# -sao, -soes, -cion, or -sion almost always lost their diacritics (for example
+# "acao" -> "ação", "acoes" -> "ações", "provisao" -> "provisão",
+# "transaccion" -> "transacción", "sesion" -> "sesión").
+# Walks parsed values (nested QA locales included), reads ICU branch text while
+# skipping ICU argument references, URLs, inline code, and plain ASCII slug
+# examples (such as "dominio.nome_acao" or "dominio.nombre_accion").
+# ---------------------------------------------------------------------------
+if command -v python3 >/dev/null 2>&1; then
+  ACCENT_HITS="$(python3 - <<'PYEOF'
+import glob, json, re
+
+CHOICE = re.compile(r"\{\s*\w+\s*,\s*(?:select|plural|selectordinal)\s*,")
+
+
+def branch_text(message):
+    """Keep each select/plural branch's text and drop the keys that choose it."""
+    out, i = [], 0
+    while (choice := CHOICE.search(message, i)) is not None:
+        out.append(message[i:choice.start()])
+        depth, branches, j = 1, [], choice.end()
+        while j < len(message) and depth:
+            character = message[j]
+            depth += {"{": 1, "}": -1}.get(character, 0)
+            if (character == "{" and depth == 2) or (character == "}" and depth == 1):
+                branches.append(" ")
+            elif depth >= 2:
+                branches.append(character)
+            j += 1
+        out.append(" " + branch_text("".join(branches)) + " ")
+        i = j
+    return "".join(out) + message[i:]
+
+
+def strings(node, key=""):
+    """Every string in a parsed locale file, keyed by its dotted path."""
+    if isinstance(node, str):
+        yield key, node
+    elif isinstance(node, dict):
+        for name, child in node.items():
+            yield from strings(child, f"{key}.{name}" if key else name)
+    elif isinstance(node, list):
+        for index, child in enumerate(node):
+            yield from strings(child, f"{key}.{index}")
+
+
+# ICU arguments, URLs, inline code, and lowercase ASCII slugs (dominio.nome_acao,
+# dominio.nombre_accion, nome_acao) are not accented prose.
+SKIP = re.compile(
+    r"\{\s*\w+\s*(?:,[^}]*)?\}"
+    r"|https?://\S+"
+    r"|`[^`]*`"
+    r"|(?<!\w)(?:[a-z][a-z0-9_]*(?:\.[a-z][a-z0-9_]*)+|[a-z][a-z0-9]*_[a-z0-9_]+)(?!\w)"
+)
+MISSING_ACCENT = re.compile(
+    r"(?<!\w)[^\W\d_]*(?:[cç]ao|[cç]oes|sao|soes|cion|sion)(?!\w)",
+    re.I,
+)
+ALLOWED_WORDS = {
+    "es": {"cacao"},
+    "pt": set(),
+}
+GLOBS = [
+    ("es", "packages/shared/src/i18n/es.json"),
+    ("es", "packages/app/src/i18n/es.json"),
+    ("es", "packages/hub/src/i18n/es.json"),
+    ("es", "packages/qa/locales/es.json"),
+    ("pt", "packages/shared/src/i18n/pt.json"),
+    ("pt", "packages/app/src/i18n/pt.json"),
+    ("pt", "packages/hub/src/i18n/pt.json"),
+    ("pt", "packages/qa/locales/pt.json"),
+]
+
+hits = []
+for locale, spec in GLOBS:
+    allowed = ALLOWED_WORDS[locale]
+    for path in sorted(glob.glob(spec)):
+        for key, value in strings(json.load(open(path))):
+            prose = SKIP.sub(" ", branch_text(value))
+            found = [
+                match.group(0)
+                for match in MISSING_ACCENT.finditer(prose)
+                if match.group(0).lower() not in allowed
+            ]
+            if found:
+                hits.append(f"{path}: {key}: {', '.join(found)}")
+print("\n".join(hits))
+PYEOF
+)"
+else
+  echo "⚠️  check-vocab: skipping Spanish/Portuguese missing-accent check (python3 not available)"
+  ACCENT_HITS=""
+fi
+
+if [[ -n "$ACCENT_HITS" ]]; then
+  echo "❌ Missing accent found in Spanish or Portuguese copy:"
+  echo "$ACCENT_HITS"
+  echo
+  echo "Spanish and Portuguese words ending in -cao, -coes, -sao, -soes, -cion, or -sion"
+  echo "need their accents (-ção, -ções, -são, -sões, -ción, -sión). Plain ASCII slug"
+  echo "examples (such as dominio.nome_acao) are exempt."
+  exit 1
+fi
+
+echo "✅ check-vocab: no banned, renamed, untranslated, UK-spelled, European Portuguese, or missing-accent vocabulary in ${#FOUND_FILES[@]} i18n file(s)."

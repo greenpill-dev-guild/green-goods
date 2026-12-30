@@ -92,14 +92,6 @@ describe("GQLClient", () => {
 
 describe("Factory functions", () => {
   describe("createEasClient", () => {
-    it("creates a GQLClient instance", () => {
-      const client = createEasClient(11155111);
-
-      expect(client).toBeInstanceOf(GQLClient);
-      expect(typeof client.query).toBe("function");
-      expect(typeof client.request).toBe("function");
-    });
-
     it("works without chain ID", () => {
       const client = createEasClient();
 

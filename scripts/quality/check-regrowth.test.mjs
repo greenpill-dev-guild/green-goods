@@ -28,7 +28,7 @@ test("new markdown is allowed in its homes, guidance folders and conventional na
     "docs/routines/health-watch.md",
     "docs/README.md",
     "packages/agent/README.md",
-    "packages/client/DESIGN.md",
+    "packages/app/DESIGN.md",
     ".claude/skills/review/SKILL.md",
     ".claude/context/testing.md",
     ".claude/skills/qa-triage/references/unattended-report.md",

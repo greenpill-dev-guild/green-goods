@@ -10,10 +10,6 @@
 import { renderHook } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-// ============================================
-// Mocks
-// ============================================
-
 const mockCalculateDistribution = vi.fn();
 
 vi.mock("../../../lib/hypercerts", () => ({
@@ -23,10 +19,6 @@ vi.mock("../../../lib/hypercerts", () => ({
 import { useHypercertAllowlist } from "../../../hooks/hypercerts/useHypercertAllowlist";
 import type { ContributorWeight, DistributionMode } from "../../../lib/hypercerts";
 import type { AllowlistEntry } from "../../../types/hypercerts";
-
-// ============================================
-// Test Suite
-// ============================================
 
 describe("useHypercertAllowlist", () => {
   const mockOnChange = vi.fn();

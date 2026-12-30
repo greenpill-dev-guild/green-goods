@@ -18,10 +18,6 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { useAssessmentDraft } from "../../../hooks/assessment/useAssessmentDraft";
 import type { AssessmentWorkflowParams } from "../../../types/domain";
 
-// ============================================
-// Test Helpers
-// ============================================
-
 const GARDEN_ID = "0x1111111111111111111111111111111111111111";
 const OPERATOR_ADDR = "0x2222222222222222222222222222222222222222";
 
@@ -62,10 +58,6 @@ function emptyParams(): AssessmentWorkflowParams {
   };
 }
 
-// ============================================
-// Tests
-// ============================================
-
 describe("useAssessmentDraft", () => {
   beforeEach(async () => {
     await idbClear();
@@ -74,10 +66,6 @@ describe("useAssessmentDraft", () => {
   afterEach(async () => {
     await idbClear();
   });
-
-  // ------------------------------------------
-  // Draft key generation
-  // ------------------------------------------
 
   describe("draftKey", () => {
     it("returns correct composite key when both params provided", () => {
@@ -98,10 +86,6 @@ describe("useAssessmentDraft", () => {
       expect(result.current.draftKey).toBeNull();
     });
   });
-
-  // ------------------------------------------
-  // Save and load
-  // ------------------------------------------
 
   describe("saveDraft", () => {
     it("saves draft to IDB and updates lastSavedAt", async () => {
@@ -198,10 +182,6 @@ describe("useAssessmentDraft", () => {
     });
   });
 
-  // ------------------------------------------
-  // Peek
-  // ------------------------------------------
-
   describe("peekDraft", () => {
     it("reads draft without setting loading state", async () => {
       const key = `assessment_draft_${GARDEN_ID}_${OPERATOR_ADDR}`;
@@ -239,10 +219,6 @@ describe("useAssessmentDraft", () => {
     });
   });
 
-  // ------------------------------------------
-  // Clear
-  // ------------------------------------------
-
   describe("clearDraft", () => {
     it("removes draft from IDB and resets lastSavedAt", async () => {
       const { result } = renderHook(() => useAssessmentDraft(GARDEN_ID, OPERATOR_ADDR));
@@ -264,10 +240,6 @@ describe("useAssessmentDraft", () => {
       expect(stored).toBeUndefined();
     });
   });
-
-  // ------------------------------------------
-  // Meaningful progress detection
-  // ------------------------------------------
 
   describe("meaningful progress", () => {
     it("detects title as meaningful", async () => {

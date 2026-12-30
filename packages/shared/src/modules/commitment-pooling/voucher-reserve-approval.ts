@@ -6,12 +6,12 @@
  * @module modules/commitment-pooling/voucher-reserve-approval
  */
 
+import { compareAddresses } from "../../utils/blockchain/address";
 import { getPublicClient } from "@wagmi/core";
 import { decodeFunctionData, erc20Abi, type Hex, parseAbi, parseAbiItem } from "viem";
 import { getWagmiConfig } from "../../config/wallet-config";
 import type { Address } from "../../types/domain";
 
-const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 const APPROVAL = parseAbiItem(
   "event Approval(address indexed owner, address indexed spender, uint256 value)"
 );
@@ -24,7 +24,9 @@ const SAFE_EXEC = parseAbi([
 function approvedAmount(data: Hex, spender: Address): bigint | null {
   try {
     const call = decodeFunctionData({ abi: erc20Abi, data });
-    return call.functionName === "approve" && same(call.args[0], spender) ? call.args[1] : null;
+    return call.functionName === "approve" && compareAddresses(call.args[0], spender)
+      ? call.args[1]
+      : null;
   } catch {
     return null;
   }
@@ -41,11 +43,13 @@ function safeApproveIn(
   tx: { to: Address | null; input: Hex },
   input: { token: Address; owner: Address; spender: Address }
 ): bigint | null {
-  if (tx.to && same(tx.to, input.token)) return approvedAmount(tx.input, input.spender);
-  if (!tx.to || !same(tx.to, input.owner)) return null;
+  if (tx.to && compareAddresses(tx.to, input.token)) return approvedAmount(tx.input, input.spender);
+  if (!tx.to || !compareAddresses(tx.to, input.owner)) return null;
   try {
     const [to, , data, operation] = decodeFunctionData({ abi: SAFE_EXEC, data: tx.input }).args;
-    return same(to, input.token) && operation === 0 ? approvedAmount(data, input.spender) : null;
+    return compareAddresses(to, input.token) && operation === 0
+      ? approvedAmount(data, input.spender)
+      : null;
   } catch {
     return null;
   }
@@ -57,11 +61,11 @@ function isSpend(
   input: { token: Address; owner: Address; spender: Address }
 ): boolean {
   if (!tx.to) return false;
-  if (same(tx.to, input.spender)) return true;
-  if (!same(tx.to, input.token)) return false;
+  if (compareAddresses(tx.to, input.spender)) return true;
+  if (!compareAddresses(tx.to, input.token)) return false;
   try {
     const call = decodeFunctionData({ abi: erc20Abi, data: tx.input });
-    return call.functionName === "transferFrom" && same(call.args[0], input.owner);
+    return call.functionName === "transferFrom" && compareAddresses(call.args[0], input.owner);
   } catch {
     return false;
   }

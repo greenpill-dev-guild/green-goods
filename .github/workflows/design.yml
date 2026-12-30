@@ -17,14 +17,14 @@ on:
       - "package.json"
       - ".claude/skills/design/**"
       - "docs/DESIGN*.md"
-      - "docs/docs/builders/packages/admin.mdx"
+      - "docs/docs/builders/packages/hub.mdx"
       - "docs/docs/builders/testing/index.mdx"
       - "docs/src/css/custom.css"
       - "scripts/data/banned-vocabulary.json"
-      - "packages/admin/AGENTS.md"
+      - "packages/hub/AGENTS.md"
       - "packages/*/DESIGN*.md"
-      - "packages/admin/src/**"
-      - "packages/client/src/**"
+      - "packages/hub/src/**"
+      - "packages/app/src/**"
       - "packages/shared/AGENTS.md"
       - "packages/shared/package.json"
       - "packages/shared/.storybook/**"
@@ -35,12 +35,12 @@ on:
       - "packages/shared/src/utils/styles/**"
       - "packages/shared/src/hooks/ui/**"
       - "packages/shared/src/hooks/app/useTheme.ts"
-      - "!packages/admin/src/**/__tests__/**"
-      - "!packages/admin/src/**/*.test.*"
-      - "!packages/admin/src/**/*.spec.*"
-      - "!packages/client/src/**/__tests__/**"
-      - "!packages/client/src/**/*.test.*"
-      - "!packages/client/src/**/*.spec.*"
+      - "!packages/hub/src/**/__tests__/**"
+      - "!packages/hub/src/**/*.test.*"
+      - "!packages/hub/src/**/*.spec.*"
+      - "!packages/app/src/**/__tests__/**"
+      - "!packages/app/src/**/*.test.*"
+      - "!packages/app/src/**/*.spec.*"
       - "!packages/shared/src/**/__tests__/**"
       - "!packages/shared/src/**/*.test.*"
       - "!packages/shared/src/**/*.spec.*"
@@ -57,8 +57,8 @@ on:
       - ".github/actions/setup-playwright/action.yml"
       - "scripts/dev/playwright-setup.test.mjs"
       # The setup test reads every workflow that calls the setup-playwright action.
-      - ".github/workflows/admin.yml"
-      - ".github/workflows/client.yml"
+      - ".github/workflows/hub.yml"
+      - ".github/workflows/app.yml"
       - ".claude/brand-voice-guidelines.md"
       - "README.md"
       - "docs/docs/community/how-it-works.mdx"
@@ -68,7 +68,7 @@ on:
       - "docs/docusaurus.config.ts"
       - "docs/releases/2.0.0/announcement.md"
       - "docs/releases/2.0.0/release-notes.md"
-      - "packages/client/index.html"
+      - "packages/app/index.html"
       - "packages/shared/src/config/app.ts"
       - "scripts/quality/check-guidance-links.mjs"
       - ".github/workflows/design.yml"
@@ -80,14 +80,14 @@ on:
       - "package.json"
       - ".claude/skills/design/**"
       - "docs/DESIGN*.md"
-      - "docs/docs/builders/packages/admin.mdx"
+      - "docs/docs/builders/packages/hub.mdx"
       - "docs/docs/builders/testing/index.mdx"
       - "docs/src/css/custom.css"
       - "scripts/data/banned-vocabulary.json"
-      - "packages/admin/AGENTS.md"
+      - "packages/hub/AGENTS.md"
       - "packages/*/DESIGN*.md"
-      - "packages/admin/src/**"
-      - "packages/client/src/**"
+      - "packages/hub/src/**"
+      - "packages/app/src/**"
       - "packages/shared/AGENTS.md"
       - "packages/shared/package.json"
       - "packages/shared/.storybook/**"
@@ -98,12 +98,12 @@ on:
       - "packages/shared/src/utils/styles/**"
       - "packages/shared/src/hooks/ui/**"
       - "packages/shared/src/hooks/app/useTheme.ts"
-      - "!packages/admin/src/**/__tests__/**"
-      - "!packages/admin/src/**/*.test.*"
-      - "!packages/admin/src/**/*.spec.*"
-      - "!packages/client/src/**/__tests__/**"
-      - "!packages/client/src/**/*.test.*"
-      - "!packages/client/src/**/*.spec.*"
+      - "!packages/hub/src/**/__tests__/**"
+      - "!packages/hub/src/**/*.test.*"
+      - "!packages/hub/src/**/*.spec.*"
+      - "!packages/app/src/**/__tests__/**"
+      - "!packages/app/src/**/*.test.*"
+      - "!packages/app/src/**/*.spec.*"
       - "!packages/shared/src/**/__tests__/**"
       - "!packages/shared/src/**/*.test.*"
       - "!packages/shared/src/**/*.spec.*"
@@ -120,8 +120,8 @@ on:
       - ".github/actions/setup-playwright/action.yml"
       - "scripts/dev/playwright-setup.test.mjs"
       # The setup test reads every workflow that calls the setup-playwright action.
-      - ".github/workflows/admin.yml"
-      - ".github/workflows/client.yml"
+      - ".github/workflows/hub.yml"
+      - ".github/workflows/app.yml"
       - ".claude/brand-voice-guidelines.md"
       - "README.md"
       - "docs/docs/community/how-it-works.mdx"
@@ -131,7 +131,7 @@ on:
       - "docs/docusaurus.config.ts"
       - "docs/releases/2.0.0/announcement.md"
       - "docs/releases/2.0.0/release-notes.md"
-      - "packages/client/index.html"
+      - "packages/app/index.html"
       - "packages/shared/src/config/app.ts"
       - "scripts/quality/check-guidance-links.mjs"
       - ".github/workflows/design.yml"
@@ -203,24 +203,24 @@ jobs:
         env:
           STORY_A11Y_BASELINE_BASE_REF: ${{ github.event_name == 'pull_request' && (github.base_ref == 'main' && startsWith(github.head_ref, 'release/') && 'origin/develop' || format('origin/{0}', github.base_ref)) || (github.event.before != '0000000000000000000000000000000000000000' && github.event.before || '') }}
 
-      - name: Produce client PWA token audit
+      - name: Produce app PWA token audit
         run: node scripts/design/md-generate.mjs --check
 
-      - name: Locate client PWA token audit
+      - name: Locate app PWA token audit
         id: pwa_audit_file
         if: ${{ always() && !cancelled() }}
         shell: bash
         run: |
-          if [ -f output/design/client-pwa-token-audit.md ]; then
+          if [ -f output/design/app-pwa-token-audit.md ]; then
             echo "present=true" >> "$GITHUB_OUTPUT"
           fi
 
-      - name: Upload client PWA token audit
+      - name: Upload app PWA token audit
         if: ${{ always() && !cancelled() && steps.pwa_audit_file.outputs.present == 'true' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: client-pwa-token-audit
-          path: output/design/client-pwa-token-audit.md
+          name: app-pwa-token-audit
+          path: output/design/app-pwa-token-audit.md
           if-no-files-found: error
 
       - name: Check runtime design tokens

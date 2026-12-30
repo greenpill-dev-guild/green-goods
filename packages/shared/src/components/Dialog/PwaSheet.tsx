@@ -385,7 +385,7 @@ export function PwaSheet({
           style={{ backgroundColor: "var(--color-scrim)" }}
         />
       </div>
-      {/* eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions, jsx-a11y/no-static-element-interactions -- dialog surface (role is a prop, so the linter cannot see it); handlers only stop propagation, Escape is handled on document */}
+      {/* eslint-disable-next-line jsx-a11y/no-static-element-interactions -- dialog surface (role is a prop, so the linter cannot see it); handlers only stop propagation, Escape is handled on document */}
       <div
         ref={dialogRef}
         role={role}

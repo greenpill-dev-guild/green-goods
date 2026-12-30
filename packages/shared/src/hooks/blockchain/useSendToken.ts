@@ -38,6 +38,7 @@ import type { Address } from "../../types/domain";
 import { ERC20_BALANCE_ABI, ERC20_TRANSFER_ABI } from "../../utils/blockchain/abis/erc20";
 import { TX_RECEIPT_TIMEOUT_MS } from "../../utils/blockchain/polling";
 import { createMutationErrorHandler } from "../../utils/errors/mutation-error-handler";
+import { isSponsorshipRefusedError } from "../../utils/errors/sponsorship-refusal";
 import { isUnconfirmedTxError, mayStillLand } from "../../utils/errors/tx-error-classifier";
 import { useUser } from "../auth/useUser";
 import { useSafeMutation } from "../utils/useSafeMutation";
@@ -62,8 +63,9 @@ export interface SendTokenParams {
  * Where the send stands, beyond sending or failed. While it runs: the wallet is asked to
  * approve it, has not answered for a while (offer Cancel), or the network has it and it is
  * confirming. Once it settles: the person stopped waiting for the wallet, the send went out and
- * is still confirming, or the wallet answered with a Safe proposal. The words are PRD-1552's
- * send stages (`SEND_STAGE_WORDS`).
+ * is still confirming, the wallet answered with a Safe proposal, or Green Goods' gas sponsor
+ * turned the send down before it went out. The words are PRD-1552's send stages
+ * (`SEND_STAGE_WORDS`), except the last, which is a failure.
  */
 export type TokenSendNotice =
   | "wallet"
@@ -71,7 +73,8 @@ export type TokenSendNotice =
   | "confirming"
   | "stopped"
   | "still-confirming"
-  | "safe-signers";
+  | "safe-signers"
+  | "fee-not-covered";
 
 /**
  * The notice a settled send leaves, from how it ended. A send the person stopped waiting for
@@ -85,6 +88,7 @@ function settledNotice(
   if (error instanceof WalletAnswerAbandonedError)
     return answeredLate ? "still-confirming" : "stopped";
   if (error && isUnconfirmedTxError(error)) return "still-confirming";
+  if (error && isSponsorshipRefusedError(error)) return "fee-not-covered";
   return data?.awaiting === "safe-signers" ? "safe-signers" : null;
 }
 
@@ -103,6 +107,9 @@ export function useSendToken() {
   const handleError = createMutationErrorHandler({
     source: "useSendToken",
     toastContext: "token send",
+    formatMessage,
+    getFallbackTitle: () => formatMessage({ id: "app.txFeedback.failed.title" }),
+    getFallbackMessage: () => formatMessage({ id: "app.celoWallet.sendFailed" }),
   });
   const sentRef = useRef<{ account: string; chainId: number } | null>(null);
   // One send at a time: its way to stop waiting on the wallet, and whether that wait is slow.

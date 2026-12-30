@@ -1,7 +1,7 @@
 {
   "$generated": "GENERATED FILE: do not edit. Run `node scripts/docs/generate.mjs` or `node scripts/docs/generate.mjs --scope design`.",
   "generator": "scripts/docs/generate.mjs",
-  "digest": "sha256:448f465cfc2727d28bdf9457fd11cf5dfe01eb28ea5766c926092f44e5b6c5b6",
+  "digest": "sha256:36454d42b5e9d15cbb50fe3c4e95a431922632fbebd585186682f823861f993a",
   "source": "docs/src/components/docs/protocolRevenueModel.ts",
   "sections": [
     {

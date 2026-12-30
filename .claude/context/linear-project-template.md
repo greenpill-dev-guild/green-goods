@@ -173,7 +173,7 @@ Whichever model you pick, every area below needs a home — a live issue **or** 
 dispatchable lane. An area covered by *neither* is the real gap:
 
 `contracts` · `EAS schemas + resolvers` · `indexer` · `shared` (types, hooks, offline jobs) ·
-`client` · `admin` · `editorial / public` · `docs` · `QA` · **`release ops`** ·
+`app` · `hub` · `editorial / public` · `docs` · `QA` · **`release ops`** ·
 `settlement / external rails`
 
 The last two are the ones that habitually have no owner. Release ops (broadcast, schema

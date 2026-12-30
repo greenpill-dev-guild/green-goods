@@ -96,6 +96,14 @@ const PERSISTENT_RETIRED_PATHS = [
   // Renamed to ship-change in December 2026: Claude Code's built-in /ship hides a skill named ship.
   ".claude/skills/ship/README.md",
   ".claude/skills/ship/SKILL.md",
+  // Renamed with the packages: admin became hub and client became app.
+  ".claude/context/admin.md",
+  ".claude/context/client.md",
+  ".claude/skills/design/admin-ux-brief.md",
+  ".claude/skills/design/client-prompt-contract.md",
+  ".claude/skills/verify-green-goods/features/admin-hub-shell.md",
+  ".claude/skills/verify-green-goods/features/client-explore-gardens.md",
+  ".claude/skills/verify-green-goods/features/client-sign-in-gate.md",
 ];
 // Slash commands Claude Code itself provides. A retired skill of the same name leaves the command
 // in use, so only the skill's folder path counts as a stale reference.

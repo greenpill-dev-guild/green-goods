@@ -7,11 +7,11 @@
   },
   "surfaces": [
     {
-      "id": "client",
+      "id": "app",
       "name": "client PWA + editorial website",
       "kind": "ui",
       "ports": [3001],
-      "command": ["bun", "run", "dev", "--", "client"],
+      "command": ["bun", "run", "dev", "--", "app"],
       "env": {
         "VITE_DEV_CHAIN_MODE": "",
         "VITE_CHAIN_ID": "42161",
@@ -32,11 +32,11 @@
       ]
     },
     {
-      "id": "admin",
+      "id": "hub",
       "name": "admin UI",
       "kind": "ui",
       "ports": [3002],
-      "command": ["bun", "run", "dev", "--", "admin"],
+      "command": ["bun", "run", "dev", "--", "hub"],
       "env": {
         "VITE_DEV_CHAIN_MODE": "",
         "VITE_CHAIN_ID": "42161",

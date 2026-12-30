@@ -216,8 +216,8 @@ function validateRootGuide() {
   for (const relPath of [
     "packages/contracts/AGENTS.md",
     "packages/shared/AGENTS.md",
-    "packages/client/AGENTS.md",
-    "packages/admin/AGENTS.md",
+    "packages/app/AGENTS.md",
+    "packages/hub/AGENTS.md",
     "packages/agent/AGENTS.md",
     "packages/indexer/AGENTS.md",
     "packages/qa/AGENTS.md",
@@ -270,7 +270,7 @@ function validateGuideDuplication() {
 }
 
 function validatePackageGuides() {
-  const surfaces = ["admin", "agent", "client", "contracts", "indexer", "shared", "qa"]
+  const surfaces = ["hub", "agent", "app", "contracts", "indexer", "shared", "qa"]
     .map((name) => `packages/${name}`);
   surfaces.push("docs");
 
@@ -341,15 +341,15 @@ function validateGuideReferences() {
     {
       relPath: "AGENTS.md",
       requiredTerms: [
-        "packages/admin/AGENTS.md",
+        "packages/hub/AGENTS.md",
         ".claude/skills/design/implementation.md",
         ".claude/skills/design/system-alignment-review.md",
       ],
     },
     {
-      relPath: "packages/admin/AGENTS.md",
+      relPath: "packages/hub/AGENTS.md",
       requiredTerms: [
-        "packages/admin/DESIGN.md",
+        "packages/hub/DESIGN.md",
         "CanvasLayout",
         "AppBar",
         "NavigationBar",
@@ -374,7 +374,7 @@ function validateGuideReferences() {
     {
       relPath: "packages/shared/AGENTS.md",
       requiredTerms: [
-        "packages/admin/DESIGN.md",
+        "packages/hub/DESIGN.md",
         "Storybook",
         "AppBar",
         "NavigationBar",
@@ -462,14 +462,14 @@ function validateRepoDerivedGuidanceFacts() {
     );
   }
 
-  const adminGuide = read("packages/admin/AGENTS.md");
-  const adminVitest = read("packages/admin/vitest.config.ts");
+  const adminGuide = read("packages/hub/AGENTS.md");
+  const adminVitest = read("packages/hub/vitest.config.ts");
   if (
     // Match the exclude list however the formatter lays it out: one line or one item per line.
     !/exclude:\s*\[\s*"\*\*\/node_modules\/\*\*"/.test(adminVitest) ||
-    /default admin Vitest run excludes `src\/__tests__\/views/.test(adminGuide)
+    /default hub Vitest run excludes `src\/__tests__\/views/.test(adminGuide)
   ) {
-    fail("packages/admin/AGENTS.md: default Vitest discovery guidance drifted from vitest.config.ts");
+    fail("packages/hub/AGENTS.md: default Vitest discovery guidance drifted from vitest.config.ts");
   }
 
   const testsReadme = read("tests/README.md");
@@ -478,7 +478,7 @@ function validateRepoDerivedGuidanceFacts() {
     "tests/fixtures/anvil-fork.ts",
     "tests/fixtures/contract-helpers.ts",
     "tests/helpers/test-utils.ts",
-    "tests/specs/client.passkey.spec.ts",
+    "tests/specs/app.passkey.spec.ts",
     "scripts/dev/test-e2e.js",
   ]) {
     if (!exists(relPath) || !testsReadme.includes(relPath)) {

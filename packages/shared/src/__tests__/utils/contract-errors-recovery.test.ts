@@ -35,6 +35,7 @@ import { JarReviewChangedError } from "../../utils/errors/hats-cookie-jar-errors
 import { classifyTxError, isCancelledTxError } from "../../utils/errors/tx-error-classifier";
 import {
   ConnectionNeededError,
+  GardenUnreadableError,
   WalletReconnectRequiredError,
 } from "../../utils/errors/unsent-failures";
 import { VOUCHER_ENTITLEMENT_ERRORS } from "../../utils/errors/voucher-entitlement-errors";
@@ -374,6 +375,22 @@ describe("contract error recovery fields", () => {
       expect(message).toBe("Nothing was sent. Check your connection, then try again.");
     });
 
+    it("reads a garden that could not be read as nothing sent, to try again", () => {
+      const { message, parsed } = parseAndFormatError(
+        new GardenUnreadableError({ cause: new Error("HTTP request failed") })
+      );
+      expect(parsed).toMatchObject({
+        name: "GardenUnreadable",
+        titleKey: "app.errors.gardenUnreadable.title",
+        messageKey: "app.errors.gardenUnreadable.message",
+        recoverable: true,
+        suggestedAction: "retry",
+      });
+      expect(message).toBe(
+        "Nothing was sent. We couldn't read this garden. Try again in a moment."
+      );
+    });
+
     it("names copy that exists in every language, and falls back to the same English", () => {
       const declinedSwitch = new WalletChainMismatchError({
         targetChainId: ARBITRUM,
@@ -386,6 +403,7 @@ describe("contract error recovery fields", () => {
         parseContractError("You are offline"),
         parseContractError(new ConnectionNeededError()),
         parseContractError(new WalletReconnectRequiredError(false)),
+        parseContractError(new GardenUnreadableError()),
       ];
       for (const parsed of parsedErrors) {
         for (const key of [parsed.titleKey, parsed.messageKey]) {

@@ -30,11 +30,13 @@ import {
   commandVersion,
   inspectPersonalSkills,
   inspectWorktreeHooks,
+  inspectPinnedBun,
   inspectPinnedNode,
   inspectPinnedSubmodules,
   majorVersion,
   profileRequiresContractSubmodules,
   readEnginesNodeFloor,
+  readPinnedBunVersion,
   readPinnedNodeVersion,
 } from "../lib/dev-shared.js";
 import { secretSyncReadiness } from "../lib/env-schema.mjs";
@@ -45,6 +47,7 @@ const __dirname = path.dirname(__filename);
 const projectRoot = path.resolve(__dirname, "../..");
 const requiredFoundryVersion = readPinnedFoundryVersion(projectRoot);
 const requiredNodeVersion = readPinnedNodeVersion(projectRoot);
+const requiredBunVersion = readPinnedBunVersion(projectRoot);
 const minimumNodeVersion = readEnginesNodeFloor(projectRoot);
 
 
@@ -58,8 +61,8 @@ const profileLabels = {
 };
 
 const serviceByPort = {
-  3001: "client",
-  3002: "admin",
+  3001: "app",
+  3002: "hub",
   3003: "docs",
   3004: "storybook",
   3005: "agent",
@@ -79,10 +82,9 @@ const profilePorts = { ...modePorts, contracts: [], upload: modePorts.web.filter
 
 const dockerEnv = dockerEnvironment();
 
-// Node is checked against the `.mise.toml` pin by checkPinnedNode, not by a
-// floor of its own.
+// Node and Bun are checked against the `.mise.toml` pins by checkPinnedNode
+// and checkPinnedBun, not by floors of their own.
 const requiredTools = [
-  { cmd: "bun", label: "Bun", minMajor: 1 },
   { cmd: "git", label: "Git" },
 ];
 
@@ -246,8 +248,26 @@ function checkPinnedNode() {
   add(nodeLevels[node.state], nodeTitles[node.state], node.detail, node.fix, { check: "tool:node" });
 }
 
+function checkPinnedBun() {
+  const bun = inspectPinnedBun({ pinned: requiredBunVersion });
+  if (bun.state === "matched") {
+    add("pass", "Bun matches the repository pin", bun.detail, "", { check: "tool:bun" });
+    return;
+  }
+  if (bun.state === "mismatched") {
+    add("fail", "Bun does not match the repository pin", bun.detail, bun.fix, { check: "tool:bun" });
+    return;
+  }
+  if (bun.path) {
+    add("warn", "Bun version could not be read", bun.detail, bun.fix, { check: "tool:bun" });
+    return;
+  }
+  add("fail", "Bun not found", bun.detail, bun.fix, { check: "tool:bun" });
+}
+
 function checkTools() {
   checkPinnedNode();
+  checkPinnedBun();
 
   for (const tool of requiredTools) {
     if (!commandExists(tool.cmd)) {
@@ -588,7 +608,7 @@ function checkEnv() {
     }
   }
 
-  // VITE_CHAIN_ID drives chain selection at build time. Without it, the client
+  // VITE_CHAIN_ID drives chain selection at build time. Without it, the app
   // falls back to FALLBACK_CHAIN_ID (currently 42161 / Arbitrum mainnet) — a
   // chain-id semantic change that's easy to miss in CI / local dev.
   if (options.profile === "prod" || options.profile === "prod-mirror") {
@@ -603,7 +623,7 @@ function checkEnv() {
     add(
       "pass",
       options.fork ? "Local Arbitrum fork selected" : "Local stack targets live Arbitrum One",
-      options.fork ? "Disposable wallet transactions stay in Anvil; passkeys are blocked. The indexer mirrors live networks, not fork-only writes." : "bun run dev clears fork mode, selects chain 42161, and routes the client/admin to the local agent and local live indexer. Confirmed transactions write to production Arbitrum.",
+      options.fork ? "Disposable wallet transactions stay in Anvil; passkeys are blocked. The indexer mirrors live networks, not fork-only writes." : "bun run dev clears fork mode, selects chain 42161, and routes the app/hub to the local agent and local live indexer. Confirmed transactions write to production Arbitrum.",
       "",
       { check: "env:chain-id" }
     );
@@ -618,7 +638,7 @@ function checkEnv() {
     if (!chainId.trim()) {
       add(
         "warn",
-        "VITE_CHAIN_ID is unset; client will use fallback (42161 / Arbitrum)",
+        "VITE_CHAIN_ID is unset; app will use fallback (42161 / Arbitrum)",
         "Falling through to FALLBACK_CHAIN_ID means production-chain bytes leak into local dev.",
         "Set VITE_CHAIN_ID in root .env (42161 for Arbitrum, 11155111 for Sepolia testnet).",
         { check: "env:chain-id" }
@@ -635,7 +655,7 @@ function checkEnv() {
       add(
         "warn",
         `VITE_CHAIN_ID is "${chainId.trim()}" — not a known chain`,
-        "Client will fall back to FALLBACK_CHAIN_ID at runtime.",
+        "App will fall back to FALLBACK_CHAIN_ID at runtime.",
         "Set VITE_CHAIN_ID to one of: 42161 (Arbitrum), 11155111 (Sepolia), 42220 (Celo).",
         { check: "env:chain-id" }
       );

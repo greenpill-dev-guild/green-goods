@@ -32,9 +32,7 @@ describe("hooks/navigation/useSheetOrchestrator", () => {
     vi.useRealTimers();
   });
 
-  // =========================================================================
   // openSheet / closeSheet passthrough
-  // =========================================================================
 
   it("openSheet updates store state", () => {
     const { result } = renderHook(() => useSheetOrchestrator());
@@ -60,10 +58,6 @@ describe("hooks/navigation/useSheetOrchestrator", () => {
     expect(result.current.activeSheet).toBeNull();
     expect(result.current.activeContentId).toBeNull();
   });
-
-  // =========================================================================
-  // onNavigateAway
-  // =========================================================================
 
   it("onNavigateAway saves state, closes sheet, and waits for the motion token", async () => {
     const { result } = renderHook(() => useSheetOrchestrator());
@@ -149,12 +143,7 @@ describe("hooks/navigation/useSheetOrchestrator", () => {
     });
   });
 
-  // =========================================================================
-  // onNavigateArrive
-  // =========================================================================
-
   it("onNavigateArrive returns saved state without auto-opening", () => {
-    // Pre-populate saved state
     act(() => {
       useSheetOrchestratorStore.getState().openSheet("right", "work-detail");
     });

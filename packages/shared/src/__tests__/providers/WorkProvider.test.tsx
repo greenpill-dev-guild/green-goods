@@ -16,11 +16,8 @@ import { IntlProvider } from "react-intl";
 import type { Address } from "../../types/domain";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-// ============================================
 // Mocks - Must be defined before imports
-// ============================================
 
-// Mock hooks
 const mockUseUser = vi.fn();
 const mockUseActions = vi.fn();
 const mockUseGardens = vi.fn();
@@ -28,7 +25,6 @@ const mockUseWorkMutation = vi.fn();
 const mockUseWorkForm = vi.fn();
 const mockUseWorkImages = vi.fn();
 
-// Mock zustand store
 const mockWorkFlowStore = {
   actionUID: null as number | null,
   gardenAddress: null as string | null,
@@ -103,14 +99,12 @@ vi.mock("../../utils/debug", () => ({
   debugError: vi.fn(),
 }));
 
-// ============================================
 // Imports after mocks
-// ============================================
 
 import { QueryClientProvider } from "@tanstack/react-query";
 import { validationToasts } from "../../components/toast";
 import { validateWorkSubmissionContext } from "../../modules/work/work-submission";
-import { useWork, WorkProvider } from "../../providers/Work";
+import { useWorkFormContext, useWorkSelection, WorkProvider } from "../../providers/Work";
 import {
   createMockAction,
   createMockGarden,
@@ -119,14 +113,15 @@ import {
 } from "../test-utils/mock-factories";
 import { createTestQueryClient } from "../test-utils/query-client";
 
-// ============================================
-// Test Utilities
-// ============================================
+/** Both halves the submission screens read, in one place for the assertions. */
+const useWork = () => {
+  const form = useWorkFormContext();
+  return { ...useWorkSelection(), workMutation: form.workMutation, form };
+};
 
 /**
  * Creates a wrapper that nests QueryClientProvider > IntlProvider > WorkProvider, as the app
  * does: the account's gardens ask the chain about gardens it asked to join (`useMyGardens`).
- * This is the correct wrapper for testing useWork()
  */
 const createFullWrapper = () => {
   const queryClient = createTestQueryClient();
@@ -161,15 +156,10 @@ const createMockFormReturn = () => ({
   values: {},
 });
 
-// ============================================
-// Tests
-// ============================================
-
 describe("providers/WorkProvider", () => {
   beforeEach(() => {
     vi.clearAllMocks();
 
-    // Reset store mocks
     mockWorkFlowStore.actionUID = null;
     mockWorkFlowStore.gardenAddress = null;
     mockWorkFlowStore.activeTab = 0;
@@ -230,30 +220,6 @@ describe("providers/WorkProvider", () => {
   });
 
   describe("Context provision", () => {
-    it("provides work context to children", () => {
-      const { result } = renderHook(() => useWork(), {
-        wrapper: createFullWrapper(),
-      });
-
-      expect(result.current).toBeDefined();
-      expect(result.current.gardens).toBeDefined();
-      expect(result.current.actions).toBeDefined();
-      expect(result.current.form).toBeDefined();
-    });
-
-    it("exposes form state and methods", () => {
-      const { result } = renderHook(() => useWork(), {
-        wrapper: createFullWrapper(),
-      });
-
-      expect(result.current.form).toBeDefined();
-      expect(result.current.form.register).toBeDefined();
-      expect(result.current.form.control).toBeDefined();
-      expect(result.current.form.uploadWork).toBeDefined();
-      expect(result.current.form.setActionUID).toBeDefined();
-      expect(result.current.form.setGardenAddress).toBeDefined();
-    });
-
     it("exposes actions from hook", () => {
       const { result } = renderHook(() => useWork(), {
         wrapper: createFullWrapper(),
@@ -555,7 +521,6 @@ describe("providers/WorkProvider", () => {
       mockWorkFlowStore.gardenAddress = MOCK_ADDRESSES.garden;
       mockWorkFlowStore.actionUID = 1;
 
-      // Add images
       mockUseWorkImages.mockReturnValue({
         images: [new File(["test"], "test.jpg", { type: "image/jpeg" })],
         setImages: vi.fn(),

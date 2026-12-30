@@ -1,14 +1,6 @@
 // Hooks — EXPLICIT EXPORTS for tree-shaking ==================================
-// QUERY KEYS
-// ============================================================================
-export type { QueryKey, QueueQueryKey, WorksQueryKey } from "../config/query-keys";
-// ============================================================================
-// STORAGE
-// ============================================================================
 export {
   DEFAULT_RETRY_COUNT,
-  DEFAULT_RETRY_DELAY,
-  creditInvalidationKeys,
   INDEXER_LAG_SCHEDULE_MS,
   queryInvalidation,
   queryKeys,
@@ -17,12 +9,8 @@ export {
   STALE_TIME_RARE,
   STALE_TIME_SLOW,
 } from "../config/query-keys";
-export { scheduleProgressiveInvalidation } from "../config/query-keys/schedule";
 export type { CreateActionFormData } from "./action/useActionForm";
 export { createActionSchema } from "./action/useActionForm";
-// ============================================================================
-// ACTION
-// ============================================================================
 export type { ActionOperationResult } from "./action/useActionOperations";
 export { useActionOperations } from "./action/useActionOperations";
 export type {
@@ -31,28 +19,17 @@ export type {
   UseFilteredActionsResult,
 } from "./action/useFilteredActions";
 export { useFilteredActions } from "./action/useFilteredActions";
-export type { AdminAccessState } from "./admin-ui/useAdminAccessState";
-export { useAdminAccessState } from "./admin-ui/useAdminAccessState";
-// ============================================================================
-// ANALYTICS
-// ============================================================================
+export type { AdminAccessState } from "./hub-ui/useAdminAccessState";
+export { useAdminAccessState } from "./hub-ui/useAdminAccessState";
 export type { UseAnalyticsIdentityOptions } from "./analytics/useAnalyticsIdentity";
 export { useAnalyticsIdentity } from "./analytics/useAnalyticsIdentity";
 export type { UsePageViewOptions } from "./analytics/usePageView";
 export { usePageView } from "./analytics/usePageView";
 export type { ArrivalState } from "./app/useArrivalState";
 export { useArrivalState } from "./app/useArrivalState";
-// ============================================================================
-// APP
-// ============================================================================
 export { useBrowserNavigation } from "./app/useBrowserNavigation";
-// ============================================================================
-// UI
-// ============================================================================
 export type { CarouselContextProps, CarouselProps } from "./app/useCarousel";
 export { CarouselContext, useCarousel } from "./app/useCarousel";
-export type { DebugModeState } from "./app/useDebugMode";
-export { useDebugMode } from "./app/useDebugMode";
 export type {
   InstallAction,
   InstallGuidance,
@@ -67,7 +44,6 @@ export type {
 } from "./app/useLoadingWithMinDuration";
 export { useLoadingWithMinDuration } from "./app/useLoadingWithMinDuration";
 export { useLocalizedRelativeTime } from "./app/useLocalizedRelativeTime";
-export { useMerged } from "./app/useMerged";
 export { type NavigateToTopOptions, useNavigateToTop } from "./app/useNavigateToTop";
 export { useOffline } from "./app/useOffline";
 export { usePublicInstallHandler } from "./app/usePublicInstallHandler";
@@ -91,7 +67,6 @@ export { useAssessmentDraft } from "./assessment/useAssessmentDraft";
 export type {
   AssessmentStepId,
   CreateAssessmentFormData,
-  UseCreateAssessmentFormReturn,
 } from "./assessment/useCreateAssessmentForm";
 export {
   assessmentStepFields,
@@ -102,15 +77,9 @@ export {
 // Compatibility type aliases
 // Prefer AssessmentWorkflowParams from @green-goods/shared/types in new code.
 export type { CreateAssessmentForm } from "./assessment/useCreateAssessmentWorkflow";
-// ============================================================================
-// ASSESSMENT
-// ============================================================================
 export { useCreateAssessmentWorkflow } from "./assessment/useCreateAssessmentWorkflow";
 export { useGardenAssessments } from "./assessment/useGardenAssessments";
 export * from "./commitment-pooling";
-// ============================================================================
-// AUTH
-// ============================================================================
 export type { AuthActionsValue, AuthContextType, AuthMode, AuthStateValue } from "./auth/useAuth";
 // Prefer useAuthState/useAuthActions in new code.
 export { useAuth, useAuthActions, useAuthContext, useAuthState } from "./auth/useAuth";
@@ -118,21 +87,14 @@ export { getPrimaryAddress, usePrimaryAddress } from "./auth/usePrimaryAddress";
 export { useUser } from "./auth/useUser";
 export type { WalletConnectDismissGuard } from "./auth/useWalletModalOpen";
 export { useWalletConnectDismissGuard, useWalletModalOpen } from "./auth/useWalletModalOpen";
-// ============================================================================
-// BLOCKCHAIN
-// ============================================================================
 export { ensureBaseLists } from "./blockchain/prefetch";
 export { useActions, useGardeners, useGardens } from "./blockchain/useBaseLists";
 export {
   // Pure functions (preferred for non-React contexts)
   getCurrentChain,
-  getEASConfigForChain,
   getNetworkConfigForChain,
   // Hook wrappers (for React component consistency)
-  useChainConfig,
   useCurrentChain,
-  useEASConfig,
-  useNetworkConfig,
 } from "./blockchain/useChainConfig";
 export type {
   DeploymentAllowlistResult,
@@ -163,17 +125,8 @@ export type {
 export { useSendableTokens } from "./blockchain/useSendableTokens";
 export type { SendTokenParams } from "./blockchain/useSendToken";
 export { useSendToken } from "./blockchain/useSendToken";
-// Suspense-enabled hooks (for use with SuspenseBoundary)
-export {
-  useSuspenseActions,
-  useSuspenseGardeners,
-  useSuspenseGardens,
-} from "./blockchain/useSuspenseBaseLists";
 export { useTransactionSender } from "./blockchain/useTransactionSender";
 export { useAllocateHypercertSupport } from "./conviction/useAllocateHypercertSupport";
-// ============================================================================
-// CONVICTION VOTING
-// ============================================================================
 export { useConvictionProposalsForPool } from "./conviction/useConvictionProposalsForPool";
 export { useConvictionStrategies } from "./conviction/useConvictionStrategies";
 export { useConvictionWeightAllocator } from "./conviction/useConvictionWeightAllocator";
@@ -205,21 +158,12 @@ export {
 export { useCookieJarDeposit } from "./cookie-jar/useCookieJarDeposit";
 export { useCookieJarFactoryAddress } from "./cookie-jar/useCookieJarFactoryAddress";
 export { useCookieJarWithdraw } from "./cookie-jar/useCookieJarWithdraw";
-// ============================================================================
-// COOKIE JAR
-// ============================================================================
 export { useGardenCookieJars } from "./cookie-jar/useGardenCookieJars";
-export { useUserCookieJars } from "./cookie-jar/useUserCookieJars";
-// ============================================================================
 // ENS (Subdomain registration via CCIP)
-// ============================================================================
 export { useENSRegistrationStatus } from "./ens/useENSRegistrationStatus";
 export { useGreenGoodsEnsName } from "./ens/useGreenGoodsEnsName";
 export { useProtocolMemberStatus } from "./ens/useProtocolMemberStatus";
 export { useSlugAvailability } from "./ens/useSlugAvailability";
-// ============================================================================
-// GARDEN
-// ============================================================================
 export type {
   GardenOperationConfig,
   GardenOperationResult,
@@ -237,11 +181,9 @@ export type {
   AdminGardenWorkspaceSelection,
 } from "./garden/useAdminGardenWorkspaceSelection";
 export { useAdminGardenWorkspaceSelection } from "./garden/useAdminGardenWorkspaceSelection";
-export { checkMembership, useAutoJoinRootGarden } from "./garden/useAutoJoinRootGarden";
 export type {
   CreateGardenFormData,
   GardenStepId,
-  UseCreateGardenFormReturn,
 } from "./garden/useCreateGardenForm";
 export {
   createDefaultGardenForm,
@@ -266,8 +208,6 @@ export { useGardenDetailData } from "./garden/useGardenDetailData";
 export { useGardenDomains } from "./garden/useGardenDomains";
 export type { GardenDraft, UseGardenDraftResult } from "./garden/useGardenDraft";
 export { useGardenDraft } from "./garden/useGardenDraft";
-export type { GardenInvite } from "./garden/useGardenInvites";
-export { useGardenInvites } from "./garden/useGardenInvites";
 export { useGardenOperations } from "./garden/useGardenOperations";
 export type { GardenPermissions } from "./garden/useGardenPermissions";
 export { useGardenPermissions } from "./garden/useGardenPermissions";
@@ -279,7 +219,6 @@ export {
   useJoinGarden,
   usePendingJoinsVersion,
 } from "./garden/useJoinGarden";
-export { useOpenMinting, useSetOpenMinting } from "./garden/useOpenMinting";
 export { useSetGardenDomains } from "./garden/useSetGardenDomains";
 export {
   useSetMaxGardeners,
@@ -287,39 +226,26 @@ export {
   useUpdateGardenBannerImage,
   useUpdateGardenDescription,
   useUpdateGardenLocation,
-  useUpdateGardenMetadata,
   useUpdateGardenName,
 } from "./garden/useUpdateGarden";
-// ============================================================================
-// GARDENER
-// ============================================================================
 export type { GardenerProfile } from "./gardener/useGardenerProfile";
 export { useGardenerProfile } from "./gardener/useGardenerProfile";
 export type { RoleInfo, UserRole } from "./gardener/useRole";
 export { useRole } from "./gardener/useRole";
-// ============================================================================
-// GREENWILL
-// ============================================================================
 export {
   useClaimFirstSupportBadge,
   useClaimFirstWorkBadge,
   useClaimGenesisBadge,
 } from "./greenwill/useClaimGreenWillBadge";
-export { useGreenWillBadgeDefinitions } from "./greenwill/useGreenWillBadgeDefinitions";
 export { useGreenWillBadges } from "./greenwill/useGreenWillBadges";
-export { useGreenWillRecentGrants } from "./greenwill/useGreenWillRecentGrants";
-// ============================================================================
 // HYPERCERTS
 // Hooks are grouped together with useHypercert* prefix for discoverability
-// ============================================================================
 export type {
   AttestationFilters,
   UseAttestationsResult,
 } from "./hypercerts/useAttestations";
 // Re-export with consistent naming (useHypercertAttestations instead of useAttestations)
 export { useAttestations as useHypercertAttestations } from "./hypercerts/useAttestations";
-export type { BatchProgress, UseBatchListForYieldResult } from "./hypercerts/useBatchListForYield";
-export { useBatchListForYield } from "./hypercerts/useBatchListForYield";
 export type { UseCancelListingResult } from "./hypercerts/useCancelListing";
 export { useCancelListing } from "./hypercerts/useCancelListing";
 export { useCreateHypercertWorkflow } from "./hypercerts/useCreateHypercertWorkflow";
@@ -329,7 +255,6 @@ export { useHypercertAllowlist } from "./hypercerts/useHypercertAllowlist";
 export { useHypercertContributorWeights } from "./hypercerts/useHypercertContributorWeights";
 export type { UseHypercertDraftResult } from "./hypercerts/useHypercertDraft";
 export { useHypercertDraft } from "./hypercerts/useHypercertDraft";
-// Marketplace hooks
 export type { UseHypercertListingsResult } from "./hypercerts/useHypercertListings";
 export { useHypercertListings } from "./hypercerts/useHypercertListings";
 export type {
@@ -345,9 +270,6 @@ export type { UseMintHypercertResult } from "./hypercerts/useMintHypercert";
 export { useMintHypercert } from "./hypercerts/useMintHypercert";
 export type { UseTradeHistoryResult } from "./hypercerts/useTradeHistory";
 export { useTradeHistory } from "./hypercerts/useTradeHistory";
-// ============================================================================
-// NAVIGATION
-// ============================================================================
 export type { CanvasSearchParamsResult } from "./navigation/useCanvasSearchParams";
 export { useCanvasSearchParams } from "./navigation/useCanvasSearchParams";
 export type { GardenUrlSyncResult } from "./navigation/useGardenUrlSync";
@@ -365,11 +287,6 @@ export {
   buildPublicEndowmentPortfolio,
   usePublicEndowmentPositions,
 } from "./public/usePublicEndowmentPositions";
-export type {
-  PublicFieldNotesPage,
-  UsePublicFieldNotesOptions,
-} from "./public/usePublicFieldNotes";
-export { usePublicFieldNotes } from "./public/usePublicFieldNotes";
 // PUBLIC READ-SIDE (Living Archive journal)
 export type {
   PublicFieldNote,
@@ -393,26 +310,12 @@ export type {
   PublicVaultSummaryAssetSymbol,
 } from "./public/usePublicVaultCatalogSummary";
 export { usePublicVaultCatalogSummary } from "./public/usePublicVaultCatalogSummary";
-export type { PublicVolume, PublicVolumeActiveGarden } from "./public/usePublicVolume";
-export {
-  SEASON_ONE_VOLUME_ID,
-  SEASON_ONE_WINDOW,
-  usePublicVolume,
-} from "./public/usePublicVolume";
-// ============================================================================
-// ROLES
-// ============================================================================
 export type { ToolbarPermissions } from "./roles/useEffectiveToolbarPermissions";
 export { useEffectiveToolbarPermissions } from "./roles/useEffectiveToolbarPermissions";
 export type { UseGardenRolesResult } from "./roles/useGardenRoles";
 export { useGardenRoles } from "./roles/useGardenRoles";
 export type { UseHasRoleResult } from "./roles/useHasRole";
 export { useHasRole } from "./roles/useHasRole";
-export type { RolePermissions } from "./roles/useRolePermissions";
-export { useRolePermissions } from "./roles/useRolePermissions";
-// ============================================================================
-// TRANSLATION
-// ============================================================================
 export { useActionTranslation } from "./translation/useActionTranslation";
 export { useGardenTranslation } from "./translation/useGardenTranslation";
 export { useTranslation } from "./translation/useTranslation";
@@ -424,11 +327,8 @@ export type {
   UseFormWizardStepValidationResult,
 } from "./ui/useFormWizardStepValidation";
 export { useFormWizardStepValidation } from "./ui/useFormWizardStepValidation";
-// ============================================================================
 // UI (General-purpose UI utilities)
-// ============================================================================
 export { useInViewReveal } from "./ui/useInViewReveal";
-export { useIsDarkMode } from "./ui/useIsDarkMode";
 export { useMediaQuery } from "./ui/useMediaQuery";
 export { useContainerQuery } from "./useContainerQuery";
 export { useSheetWidth } from "./useSheetWidth";
@@ -447,9 +347,7 @@ export type {
 export { useCopyToClipboard } from "./utils/useCopyToClipboard";
 export { useDebouncedValue } from "./utils/useDebouncedValue";
 export { useDocumentEvent, useEventListener, useWindowEvent } from "./utils/useEventListener";
-// ============================================================================
 // UTILS (Low-level hooks for common patterns)
-// ============================================================================
 export { useFocusTrap } from "./utils/useFocusTrap";
 export { useMutationLock } from "./utils/useMutationLock";
 export { useSafeMutation } from "./utils/useSafeMutation";
@@ -457,12 +355,8 @@ export { useStepFocus } from "./utils/useStepFocus";
 export { useDelayedInvalidation, useProgressiveInvalidation, useTimeout } from "./utils/useTimeout";
 export type { TxErrorMessages } from "./utils/useTxErrorMessages";
 export { useTxErrorMessages } from "./utils/useTxErrorMessages";
-// ============================================================================
-// VAULT / TREASURY
-// ============================================================================
 export { useAllVaultDeposits } from "./vault/useAllVaultDeposits";
 export { useBatchConvertToAssets } from "./vault/useBatchConvertToAssets";
-export type { UseDepositFormResult } from "./vault/useDepositForm";
 export { useDepositForm } from "./vault/useDepositForm";
 export { useFunderLeaderboard } from "./vault/useFunderLeaderboard";
 export { useGardenVaults } from "./vault/useGardenVaults";
@@ -507,7 +401,6 @@ export { useVaultEvents } from "./vault/useVaultEvents";
 export {
   useEmergencyPause,
   useEnableAutoAllocate,
-  useHarvest,
   useOctantVaultWalletEndow,
   useVaultDeposit,
   useVaultWithdraw,
@@ -522,27 +415,14 @@ export {
 } from "./vault/vault-helpers";
 export { fetchApprovalsByRecipients } from "./work/useAggregatedApprovals";
 export { useBatchWorkApproval } from "./work/useBatchWorkApproval";
-export type { UseCrossGardenQueueResult } from "./work/useCrossGardenQueue";
-export { useCrossGardenQueue } from "./work/useCrossGardenQueue";
 export { useDraftAutoSave } from "./work/useDraftAutoSave";
 export { useDraftResume } from "./work/useDraftResume";
-export type { DraftWithImages, UseDraftsReturn } from "./work/useDrafts";
+export type { DraftWithImages } from "./work/useDrafts";
 export { useDrafts } from "./work/useDrafts";
 export { useMyOnlineWorks, useMyWorks } from "./work/useMyWorks";
 export { type NeedsReviewState, useNeedsReview } from "./work/useNeedsReview";
-export type { PlatformStats } from "./work/usePlatformStats";
-export { usePlatformStats } from "./work/usePlatformStats";
 export { useReviewerGardenIds } from "./work/useReviewerGardenIds";
-export type {
-  SubmissionProgressState,
-  SubmissionStage,
-  UseSubmissionProgressReturn,
-} from "./work/useSubmissionProgress";
-export { useSubmissionProgress } from "./work/useSubmissionProgress";
 export { useWorkApproval } from "./work/useWorkApproval";
-// ============================================================================
-// WORK
-// ============================================================================
 export type {
   UseWorkApprovalActionsParams,
   UseWorkApprovalActionsResult,
@@ -557,11 +437,8 @@ export type { UseWorkMetadataResult, WorkMetadataStatus } from "./work/useWorkMe
 export { useWorkMetadata } from "./work/useWorkMetadata";
 export type { UseWorkMutationOptions } from "./work/useWorkMutation";
 export { useWorkMutation } from "./work/useWorkMutation";
-export type { UseWorkMutationWithProgressReturn } from "./work/useWorkMutationWithProgress";
-export { useWorkMutationWithProgress } from "./work/useWorkMutationWithProgress";
 export type { UseWorksOptions } from "./work/useWorks";
 export { jobToWork, usePendingWorksCount, useWorks } from "./work/useWorks";
-export { useAllocateYield } from "./yield/useAllocateYield";
 export {
   type GardenYieldSummary,
   useGardenYieldSummary,
