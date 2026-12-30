@@ -27,6 +27,7 @@ import type { TransactionSender } from "../../modules/transactions/types";
 import { isCancelledTxError } from "../../utils/errors/tx-error-classifier";
 import {
   readCeremony,
+  refusesOutcomeForGood,
   writeCeremony,
   type CeremonyFailure,
   type StoredCeremony,
@@ -68,6 +69,24 @@ export async function resumeGrantInstallation(
       ? grantInstallationState(requestId, grant)
       : { grant, stage: "grant_submitted" as CeremonyStage, error: "outcome_unknown" as const };
   }
+}
+
+/**
+ * Sends again an outcome this tab could not deliver. The checkpoint lets go of it only once the
+ * Agent acknowledged it or refused it for good; after any other failure the next load tries again.
+ */
+export async function resumePendingReport(
+  client: CeremonyClient,
+  requestId: string,
+  stored: StoredCeremony
+): Promise<void> {
+  const pending = stored.pendingReport;
+  if (!pending) return;
+  // Same idempotency key and body: a replay is safe, a conflict means it already landed.
+  const settled = await client
+    .reportOutcome(pending.operationId, pending.request)
+    .then(() => true, refusesOutcomeForGood);
+  if (settled) writeCeremony(requestId, { accessId: stored.accessId });
 }
 
 /** Clear uncertainty only for this exact policy once the Agent reports a reconciled state. */

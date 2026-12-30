@@ -295,7 +295,7 @@ export function autoFill(
   const sameGarden =
     external.catalog.garden?.address.toLowerCase() === work.content.garden?.address.toLowerCase();
   if (work.content.actionUID === null && sameGarden && result?.ok && result.actions.length === 1) {
-    adoptAction(work, result.actions[0] as ActionDefinitionSnapshot, systemFact(sourceEntryId));
+    adoptAction(work, result.actions[0], systemFact(sourceEntryId));
   }
 }
 

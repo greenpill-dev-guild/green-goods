@@ -60,7 +60,7 @@ export function getStablecoinSendableTokens(chainId: number): SendableToken[] {
     label: asset.label,
     // Unsupported assets carry no address; the zero placeholder is never used
     // for a read/transfer because `supported` gates those paths.
-    address: (asset.address ?? "0x0000000000000000000000000000000000000000") as Address,
+    address: asset.address ?? "0x0000000000000000000000000000000000000000",
     decimals: asset.decimals,
     confersGovernance: false,
     supported: asset.supported,

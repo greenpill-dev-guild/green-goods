@@ -55,14 +55,14 @@ Sub-decisions: Need/NeedSignal revocable (self-retraction/clear only); NeedStatu
 | Pimlico sponsorship policy for need/signal/testimony writes | `ops_paymaster` | [PRD-687](https://linear.app/greenpill-dev-guild/issue/PRD-687) | [PRD-689](https://linear.app/greenpill-dev-guild/issue/PRD-689) | ⏳ |
 | Shared substrate: job kinds, needs hooks + derivation join, voice dictation & transcription | `state_api` | [PRD-687](https://linear.app/greenpill-dev-guild/issue/PRD-687) | [PRD-690](https://linear.app/greenpill-dev-guild/issue/PRD-690) | ⏳ |
 | Shared foundations: runtime/auth/passkey/offline/install/update/error/shell extraction and client migration proof | `shared_foundation` | [PRD-682 (historical, canceled)](https://linear.app/greenpill-dev-guild/issue/PRD-682) | none | MANUALLY BLOCKED on a new accepted tracker, authorization, reviewer, and RED characterization targets |
-| Admin: need triage, moderation, gathering view; locally implemented membership queue with production collection still gated | `ui_admin` | [PRD-691](https://linear.app/greenpill-dev-guild/issue/PRD-691) | none (parent tracker) | join queue local ✅ / production gate |
+| Admin: need triage, moderation, gathering view; locally implemented membership queue with production collection still gated | `ui_hub` | [PRD-691](https://linear.app/greenpill-dev-guild/issue/PRD-691) | none (parent tracker) | join queue local ✅ / production gate |
 | Funder lens: global needs gallery + donate/endowment embed + FundingAttribution | `funder_lens` | [PRD-691](https://linear.app/greenpill-dev-guild/issue/PRD-691) | [PRD-692](https://linear.app/greenpill-dev-guild/issue/PRD-692) | ⏳ |
 | Docs: community guide + operator triage guide + glossary entries | `docs` | [PRD-691](https://linear.app/greenpill-dev-guild/issue/PRD-691) | [PRD-693](https://linear.app/greenpill-dev-guild/issue/PRD-693) | ⏳ |
 | QA/dogfood: TAS pilot run, PostHog metrics readiness, offline proof | `qa_dogfood` | [PRD-691](https://linear.app/greenpill-dev-guild/issue/PRD-691) | [PRD-694](https://linear.app/greenpill-dev-guild/issue/PRD-694) | ⏳ |
 | Hardening (parked): on-chain eligibility module | `hardening` | [PRD-695](https://linear.app/greenpill-dev-guild/issue/PRD-695) | none | 🅿️ |
 | Hardening (parked): deeper on-chain funding attribution | `hardening` | [PRD-696](https://linear.app/greenpill-dev-guild/issue/PRD-696) | none | 🅿️ |
 
-Commitment Pooling amendment history (2026-07-04): historical PRD-672 added `needUID`, historical PRD-673 persisted it, and historical PRD-679 added Hypercert lineage. Historical PRD-682 covered the independent Community PWA prerequisite; it was canceled as superseded on 2026-09-11 and cannot dispatch work. Canceled PRD-683 is traceability for the operator-seeding scope now owned by PRD-691 and `handoffs/claude-ui-admin.md`; none of the historical children are dispatch targets.
+Commitment Pooling amendment history (2026-07-04): historical PRD-672 added `needUID`, historical PRD-673 persisted it, and historical PRD-679 added Hypercert lineage. Historical PRD-682 covered the independent Community PWA prerequisite; it was canceled as superseded on 2026-09-11 and cannot dispatch work. Canceled PRD-683 is traceability for the operator-seeding scope now owned by PRD-691 and `handoffs/claude-ui-hub.md`; none of the historical children are dispatch targets.
 
 ## Tracks and Sequencing
 
@@ -123,11 +123,11 @@ Agent eligibility mirrors the CP convention: contracts / indexer / shared-founda
 ### Ops / Paymaster (human owner; Claude support only after dispatch): PRD-687 (historical label PRD-689)
 - [ ] Pimlico policy extension + caps + burst test; checklist in `handoffs/ops-paymaster.md`
 
-### UI Admin (`claude/ui-admin/community-interface`): PRD-691 (canceled PRD-683 is historical only)
+### UI Admin (`claude/ui-hub/community-interface`): PRD-691 (canceled PRD-683 is historical only)
 - [ ] Admin tasks only; fifth `/community/needs` route mode owns triage, moderation, selected-Need inspector, gathering, seed-from-Need, and Need lineage/export; `/community/coordination` retains pool/cycle operations; separate support/non-support counts, no net score, AdminDialog anatomy, Storybook, `cockpit.community.*` i18n
 - [x] Local join-request implementation authorized on 2026-08-27 with controller, processor, key owner, incident owner, and 30-day lifecycle defaults recorded
 - [ ] Do not activate production join-request collection until the encryption secret is installed, a backup operator is named, recovery is rehearsed, and authenticated Brave proof is recorded
-- [ ] Write `handoffs/claude-ui-admin.md`
+- [ ] Write `handoffs/claude-ui-hub.md`
 
 ### Funder Lens (`claude/funder-lens/community-interface`): PRD-691 (historical label PRD-692)
 - [ ] Client public views only; editorial guardrails; `public.needs.*` i18n; route decision recorded (CP decision #21)

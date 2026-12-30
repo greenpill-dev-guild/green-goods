@@ -17,8 +17,6 @@ import { renderHookWithQueryClient } from "../../test-utils/query-client-render"
 const TEST_CHAIN_ID = 11155111;
 const TEST_GARDEN = "0x3333333333333333333333333333333333333333";
 
-// --- Mocks ---
-
 const mockGetGardenYieldAllocations = vi.fn();
 
 vi.mock("../../../modules/data/yield-allocations", () => ({

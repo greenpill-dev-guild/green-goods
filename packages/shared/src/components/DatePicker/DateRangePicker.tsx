@@ -48,9 +48,6 @@ export interface DateRangePickerProps {
   numberOfMonths?: 1 | 2;
 }
 
-/**
- * Default date formatter
- */
 function defaultFormatDate(date: Date): string {
   return date.toLocaleDateString(undefined, {
     year: "numeric",

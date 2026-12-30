@@ -54,8 +54,8 @@ test("claims a free surface", (t) => {
   const result = claimSurface({
     leasePath,
     port: 3001,
-    service: "client",
-    compatibilityKey: "client:local",
+    service: "app",
+    compatibilityKey: "app:local",
     ownerId: "agent-a",
     ownerPid: 101,
     portLive: false,
@@ -66,8 +66,8 @@ test("claims a free surface", (t) => {
   assert.equal(result.status, "claimed");
   assert.deepEqual(readLeaseStore(leasePath).claims["3001"], {
     port: 3001,
-    service: "client",
-    compatibilityKey: "client:local",
+    service: "app",
+    compatibilityKey: "app:local",
     ownerId: "agent-a",
     ownerPid: 101,
     createdAt: 1_000,
@@ -79,8 +79,8 @@ test("reuses a compatible live surface without taking ownership", (t) => {
   claimSurface({
     leasePath,
     port: 3001,
-    service: "client",
-    compatibilityKey: "client:local",
+    service: "app",
+    compatibilityKey: "app:local",
     ownerId: "agent-a",
     ownerPid: 101,
     portLive: false,
@@ -91,8 +91,8 @@ test("reuses a compatible live surface without taking ownership", (t) => {
   const result = claimSurface({
     leasePath,
     port: 3001,
-    service: "client",
-    compatibilityKey: "client:local",
+    service: "app",
+    compatibilityKey: "app:local",
     ownerId: "agent-b",
     ownerPid: 202,
     portLive: true,
@@ -110,8 +110,8 @@ test("rejects an incompatible live claim", (t) => {
   claimSurface({
     leasePath,
     port: 3001,
-    service: "client",
-    compatibilityKey: "client:local",
+    service: "app",
+    compatibilityKey: "app:local",
     ownerId: "agent-a",
     ownerPid: 101,
     portLive: false,
@@ -122,8 +122,8 @@ test("rejects an incompatible live claim", (t) => {
   const result = claimSurface({
     leasePath,
     port: 3001,
-    service: "client",
-    compatibilityKey: "client:prod",
+    service: "app",
+    compatibilityKey: "app:prod",
     ownerId: "agent-b",
     ownerPid: 202,
     portLive: true,
@@ -133,7 +133,7 @@ test("rejects an incompatible live claim", (t) => {
 
   assert.equal(result.status, "conflict");
   assert.equal(result.reason, "incompatible-claim");
-  assert.equal(readLeaseStore(leasePath).claims["3001"].compatibilityKey, "client:local");
+  assert.equal(readLeaseStore(leasePath).claims["3001"].compatibilityKey, "app:local");
 });
 
 test("replaces a stale claim only when its owner and listener are both gone", (t) => {
@@ -141,8 +141,8 @@ test("replaces a stale claim only when its owner and listener are both gone", (t
   claimSurface({
     leasePath,
     port: 3001,
-    service: "client",
-    compatibilityKey: "client:local",
+    service: "app",
+    compatibilityKey: "app:local",
     ownerId: "agent-a",
     ownerPid: 101,
     portLive: false,
@@ -153,8 +153,8 @@ test("replaces a stale claim only when its owner and listener are both gone", (t
   const result = claimSurface({
     leasePath,
     port: 3001,
-    service: "client",
-    compatibilityKey: "client:local",
+    service: "app",
+    compatibilityKey: "app:local",
     ownerId: "agent-b",
     ownerPid: 202,
     portLive: false,
@@ -181,8 +181,8 @@ test("keeps a stale-owner claim when its listener is still live", (t) => {
   claimSurface({
     leasePath,
     port: 3001,
-    service: "client",
-    compatibilityKey: "client:local",
+    service: "app",
+    compatibilityKey: "app:local",
     ownerId: "agent-a",
     ownerPid: 101,
     portLive: false,
@@ -193,8 +193,8 @@ test("keeps a stale-owner claim when its listener is still live", (t) => {
   const result = claimSurface({
     leasePath,
     port: 3001,
-    service: "client",
-    compatibilityKey: "client:local",
+    service: "app",
+    compatibilityKey: "app:local",
     ownerId: "agent-b",
     ownerPid: 202,
     portLive: true,
@@ -212,8 +212,8 @@ test("wrong owner cannot release a claim", (t) => {
   claimSurface({
     leasePath,
     port: 3001,
-    service: "client",
-    compatibilityKey: "client:local",
+    service: "app",
+    compatibilityKey: "app:local",
     ownerId: "agent-a",
     ownerPid: 101,
     portLive: false,

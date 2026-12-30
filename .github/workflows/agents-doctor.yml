@@ -30,7 +30,7 @@ jobs:
   agents-doctor:
     # Pinned like every action here; doctor-ref matches, so the workflow and the doctor script it
     # runs come from the same guild commit.
-    uses: greenpill-dev-guild/.github/.github/workflows/agents-doctor.yml@d5bab15ee152be8fe289257826b28655090e4d05
+    uses: greenpill-dev-guild/.github/.github/workflows/agents-doctor.yml@330812b469c9539fd027a0991b99d4a34251e574
     with:
       mode: ci
-      doctor-ref: d5bab15ee152be8fe289257826b28655090e4d05
+      doctor-ref: 330812b469c9539fd027a0991b99d4a34251e574

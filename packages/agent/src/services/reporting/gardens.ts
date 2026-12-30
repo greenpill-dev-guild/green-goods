@@ -73,7 +73,7 @@ export function gardensIn(scope: GardenScope): readonly ReportingGarden[] {
 /** The garden a report takes without asking: the only one its chat could choose. */
 export function soleGarden(scope: GardenScope): ReportingGarden | null {
   const gardens = gardensIn(scope);
-  return gardens.length === 1 ? (gardens[0] as ReportingGarden) : null;
+  return gardens.length === 1 ? gardens[0] : null;
 }
 
 export function findGarden(

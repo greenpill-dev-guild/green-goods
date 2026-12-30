@@ -354,7 +354,7 @@ boundary follows the existing profile-avatar pattern but is private and encrypte
 - `packages/agent` owns the Hono routes, wallet-signature verification, short-lived sessions, and
   encrypted compare-and-swap store. Its persistence key is
   `(chainId, normalizedOwnerAddress, savedOfferId)`.
-- `packages/client` consumes the shared adapter and may cache decrypted owner-visible records in
+- `packages/app` consumes the shared adapter and may cache decrypted owner-visible records in
   IndexedDB. A local-only record is an **unsaved draft** and may not display Saved or Synced.
 
 The client represents persistence truth explicitly:

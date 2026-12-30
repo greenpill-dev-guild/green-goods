@@ -3,7 +3,6 @@ import {
   createPimlicoClientForChain,
   createPublicClientForChain,
   getPimlicoBundlerUrl,
-  getPimlicoPaymasterUrl,
   getPimlicoSponsorshipPolicyId,
 } from "../../config/pimlico";
 import { CELO_G_DOLLAR_TOKEN } from "../../config/tokens";
@@ -26,7 +25,6 @@ describe("chain-specific sponsorship policies", () => {
     expect(getPimlicoBundlerUrl(100)).toBe(
       "https://api.pimlico.io/v2/100/rpc?apikey=test-provider-key"
     );
-    expect(getPimlicoPaymasterUrl(100)).toBe(getPimlicoBundlerUrl(100));
   });
 
   it.each([

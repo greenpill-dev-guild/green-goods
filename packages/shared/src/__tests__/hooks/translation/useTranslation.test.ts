@@ -11,13 +11,7 @@
  */
 
 import { renderHook, waitFor } from "@testing-library/react";
-import React from "react";
-import { IntlProvider } from "react-intl";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-
-// ============================================
-// Test port
-// ============================================
 
 const mockTranslate = vi.fn();
 const mockIsSupported = vi.fn().mockReturnValue(true);
@@ -31,12 +25,11 @@ vi.mock("../../../modules/app/logger", () => ({
   },
 }));
 
-// ============================================
 // Import after mocks
-// ============================================
 
 import { useTranslation } from "../../../hooks/translation/useTranslation";
 import type { Translator } from "../../../modules/translation/browser-translator";
+import { createWrapper } from "../../test-utils/intl-wrapper";
 
 const translator: Translator = {
   get isSupported() {
@@ -47,21 +40,6 @@ const translator: Translator = {
     Promise.all(texts.map((text) => mockTranslate(text, target, source))),
 };
 
-// ============================================
-// Test Wrapper
-// ============================================
-
-/** `locale` is the language on screen, which is what react-intl reports to the hook. */
-function createWrapper(locale: "en" | "es" | "pt") {
-  return function Wrapper({ children }: { children: React.ReactNode }) {
-    return React.createElement(IntlProvider, { locale }, children);
-  };
-}
-
-// ============================================
-// Tests
-// ============================================
-
 describe("useTranslation", () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -69,9 +47,7 @@ describe("useTranslation", () => {
     mockTranslate.mockImplementation(async (text: string) => `translated:${text}`);
   });
 
-  // ------------------------------------------
   // Same locale (no translation needed)
-  // ------------------------------------------
 
   describe("same locale as source", () => {
     it("returns original content when locale matches sourceLang", () => {
@@ -93,9 +69,7 @@ describe("useTranslation", () => {
     });
   });
 
-  // ------------------------------------------
   // Translation needed (different locale)
-  // ------------------------------------------
 
   describe("different locale triggers translation", () => {
     it("translates string content to target locale", async () => {
@@ -156,12 +130,10 @@ describe("useTranslation", () => {
         wrapper: createWrapper("es"),
       });
 
-      // Should be translating
       await waitFor(() => {
         expect(result.current.isTranslating).toBe(true);
       });
 
-      // Resolve translation
       resolveTranslation!("Hola");
 
       await waitFor(() => {
@@ -169,10 +141,6 @@ describe("useTranslation", () => {
       });
     });
   });
-
-  // ------------------------------------------
-  // Null/undefined content
-  // ------------------------------------------
 
   describe("null/undefined content", () => {
     it("returns null for null content", () => {
@@ -195,10 +163,6 @@ describe("useTranslation", () => {
     });
   });
 
-  // ------------------------------------------
-  // Unsupported browser API
-  // ------------------------------------------
-
   describe("unsupported translation API", () => {
     it("returns original content when API not supported", () => {
       mockIsSupported.mockReturnValue(false);
@@ -212,10 +176,6 @@ describe("useTranslation", () => {
       expect(mockTranslate).not.toHaveBeenCalled();
     });
   });
-
-  // ------------------------------------------
-  // Error handling
-  // ------------------------------------------
 
   describe("error handling", () => {
     it("falls back to original content on translation error", async () => {

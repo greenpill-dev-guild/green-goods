@@ -8,15 +8,13 @@ generated: true
 generator: scripts/docs/generate.mjs
 generated_from:
   - docs/docs/community/gardener-guide/keep-a-promise.mdx
-  - packages/admin/src/components/Assessment/CreateAssessmentSteps/StrategyKernelStep.tsx
-  - packages/admin/src/views/Garden/Pool/CommitmentDialog/CommitmentClaims.tsx
-  - packages/client/src/components/Public/PublicEndowmentPanel.tsx
-  - packages/client/src/routes/presentationMode.ts
-  - packages/client/src/views/Home/Garden/Commitment/CommitmentIdentity.tsx
-  - packages/client/src/views/Home/Garden/Commitment/ConfirmOutcome.tsx
-  - packages/client/src/views/Home/WalletSheet/Send/WalletSupportHistory.tsx
-  - packages/client/src/views/Home/WorkDashboard/PendingTab.tsx
-  - packages/client/src/views/Login/index.tsx
+  - packages/app/src/components/Public/PublicEndowmentPanel.tsx
+  - packages/app/src/routes/presentationMode.ts
+  - packages/app/src/views/Home/Garden/Commitment/CommitmentIdentity.tsx
+  - packages/app/src/views/Home/Garden/Commitment/ConfirmOutcome.tsx
+  - packages/app/src/views/Home/WalletSheet/Send/WalletSupportHistory.tsx
+  - packages/app/src/views/Home/WorkDashboard/PendingTab.tsx
+  - packages/app/src/views/Login/index.tsx
   - packages/contracts/src/lib/CommitmentPooling/ClaimsLib.sol
   - packages/contracts/src/lib/CommitmentPooling/ConfirmLib.sol
   - packages/contracts/src/lib/CommitmentPooling/CreditLib.sol
@@ -27,8 +25,10 @@ generated_from:
   - packages/contracts/src/modules/CookieJar.sol
   - packages/contracts/src/resolvers/WorkApproval.sol
   - packages/contracts/test/unit/CommitmentPoolingTerminal.t.sol
-  - packages/shared/src/hooks/admin-ui/hypercerts/types.ts
+  - packages/hub/src/components/Assessment/CreateAssessmentSteps/StrategyKernelStep.tsx
+  - packages/hub/src/views/Garden/Pool/CommitmentDialog/CommitmentClaims.tsx
   - packages/shared/src/hooks/garden/useGardenPermissions.ts
+  - packages/shared/src/hooks/hub-ui/hypercerts/types.ts
   - packages/shared/src/hooks/hypercerts/useMintHypercert.ts
   - packages/shared/src/i18n/en.json
   - packages/shared/src/modules/assessment/create-assessment-command.ts
@@ -43,18 +43,16 @@ generated_from:
   - packages/shared/src/ontology/green-goods-projections.json
   - packages/shared/src/workflows/auth-passkey-adapters.ts
   - scripts/quality/ontology-render.mjs
-source_digest: "sha256:784d73185248935951cb6ae4050a86af9cbee821567be2fd30755a7b9f3322b2"
+source_digest: "sha256:3c987106be87f5974d0deb3aff2e9cb4c5af2e94e60278ea6853c2a9b2b51721"
 source_of_truth:
   - docs/docs/community/gardener-guide/keep-a-promise.mdx
-  - packages/admin/src/components/Assessment/CreateAssessmentSteps/StrategyKernelStep.tsx
-  - packages/admin/src/views/Garden/Pool/CommitmentDialog/CommitmentClaims.tsx
-  - packages/client/src/components/Public/PublicEndowmentPanel.tsx
-  - packages/client/src/routes/presentationMode.ts
-  - packages/client/src/views/Home/Garden/Commitment/CommitmentIdentity.tsx
-  - packages/client/src/views/Home/Garden/Commitment/ConfirmOutcome.tsx
-  - packages/client/src/views/Home/WalletSheet/Send/WalletSupportHistory.tsx
-  - packages/client/src/views/Home/WorkDashboard/PendingTab.tsx
-  - packages/client/src/views/Login/index.tsx
+  - packages/app/src/components/Public/PublicEndowmentPanel.tsx
+  - packages/app/src/routes/presentationMode.ts
+  - packages/app/src/views/Home/Garden/Commitment/CommitmentIdentity.tsx
+  - packages/app/src/views/Home/Garden/Commitment/ConfirmOutcome.tsx
+  - packages/app/src/views/Home/WalletSheet/Send/WalletSupportHistory.tsx
+  - packages/app/src/views/Home/WorkDashboard/PendingTab.tsx
+  - packages/app/src/views/Login/index.tsx
   - packages/contracts/src/lib/CommitmentPooling/ClaimsLib.sol
   - packages/contracts/src/lib/CommitmentPooling/ConfirmLib.sol
   - packages/contracts/src/lib/CommitmentPooling/CreditLib.sol
@@ -65,8 +63,10 @@ source_of_truth:
   - packages/contracts/src/modules/CookieJar.sol
   - packages/contracts/src/resolvers/WorkApproval.sol
   - packages/contracts/test/unit/CommitmentPoolingTerminal.t.sol
-  - packages/shared/src/hooks/admin-ui/hypercerts/types.ts
+  - packages/hub/src/components/Assessment/CreateAssessmentSteps/StrategyKernelStep.tsx
+  - packages/hub/src/views/Garden/Pool/CommitmentDialog/CommitmentClaims.tsx
   - packages/shared/src/hooks/garden/useGardenPermissions.ts
+  - packages/shared/src/hooks/hub-ui/hypercerts/types.ts
   - packages/shared/src/hooks/hypercerts/useMintHypercert.ts
   - packages/shared/src/i18n/en.json
   - packages/shared/src/modules/assessment/create-assessment-command.ts
@@ -121,7 +121,7 @@ The words you will meet in Green Goods, in plain language. Each entry says what 
 - **For example:** Two gardeners contribute approved work to a promise. Another eligible person confirms it.
 - **Also called:** Commitment Contributor.
 - **Not the same as:** lead provider, confirmer.
-- **Availability:** Team membership, contributions and contributor payouts are available; payouts need the garden's settlement account to be active.
+- **Availability:** Team membership, contributions and contributor payouts are available; payouts need the garden's settlement account to be active (checked October 30, 2026).
 - **Read more:** [Keep a Promise](/community/gardener-guide/keep-a-promise).
 
 ### Garden {#garden}
@@ -189,7 +189,7 @@ The words you will meet in Green Goods, in plain language. Each entry says what 
 - **For example:** A certificate bundling a season of approved work.
 - **Also called:** Hypercert, certificate.
 - **Not the same as:** Attestation, Work Approval.
-- **Availability:** Still being built.
+- **Availability:** Still being built (checked December 27, 2026).
 - **Read more:** [Mint Impact Certificate](/community/steward-guide/creating-impact-certificates).
 
 ### Vault {#vault}
@@ -216,7 +216,7 @@ The words you will meet in Green Goods, in plain language. Each entry says what 
 
 - **For example:** A gardener uses a Tech and Sun voucher for an available hub day. A career call may require a different voucher.
 - **Not the same as:** Cash, Service capacity.
-- **Availability:** Still being built.
+- **Availability:** Still being built (checked November 8, 2026).
 - **Read more:** [Voucher reference](/reference/ontology#service-voucher).
 
 ### Voucher Exchange Pool {#voucher-exchange-pool}
@@ -225,7 +225,7 @@ The words you will meet in Green Goods, in plain language. Each entry says what 
 
 - **For example:** Tech and Sun can list a designer’s voucher locally. The Green Goods pool reviews its own list before offering exchanges for career calls or subscriptions.
 - **Not the same as:** Commitment Pool, Signal Pool.
-- **Availability:** Still being built.
+- **Availability:** Still being built (checked November 8, 2026).
 - **Read more:** [Exchange pool reference](/reference/ontology#voucher-exchange-pool).
 
 ### Voucher Award {#voucher-award}
@@ -234,7 +234,7 @@ The words you will meet in Green Goods, in plain language. Each entry says what 
 
 - **For example:** A steward prepares five hub vouchers for someone who helped before vouchers were available. The record shows them as sent only after the transfer is confirmed.
 - **Not the same as:** Work Approval, A draft payment.
-- **Availability:** Still being built.
+- **Availability:** Still being built (checked November 8, 2026).
 - **Read more:** [Award reference](/reference/ontology#voucher-award).
 
 ### Gardener {#gardener}

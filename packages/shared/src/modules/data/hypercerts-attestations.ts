@@ -1,4 +1,3 @@
-import type { Address } from "viem";
 import { DEFAULT_CHAIN_ID } from "../../config/default-chain";
 import type { EASWork } from "../../types/eas-responses";
 import type { ActionDomain, HypercertAttestation } from "../../types/hypercerts";
@@ -7,11 +6,6 @@ import { getWorkApprovalsByUIDs, getWorksByUIDs } from "./eas";
 import { getActionDomains } from "./greengoods";
 import { domainToActionDomain } from "./hypercerts-filters";
 import { extractWorkMetadata } from "./hypercerts-metadata";
-import { getGardenHypercerts } from "./hypercerts-fetch";
-
-// =============================================================================
-// Work Domains
-// =============================================================================
 
 /**
  * The domain of each work's action, keyed by action UID. A work attestation names its action but
@@ -44,10 +38,6 @@ export async function getWorkActionDomains(
   return workDomains;
 }
 
-// =============================================================================
-// EAS Attestation Fetching
-// =============================================================================
-
 /**
  * Fetches specific attestations by their UIDs.
  *
@@ -70,11 +60,9 @@ export async function getAttestationsByUIDs(uids: string[]): Promise<HypercertAt
     const workUIDs = approvedApprovals.map((a) => a.workUID);
     const works = await getWorksByUIDs(workUIDs);
 
-    // Create lookup map
     const worksByUID = new Map(works.map((w) => [w.id, w]));
     const workDomains = await getWorkActionDomains(works, DEFAULT_CHAIN_ID);
 
-    // Build attestations
     const attestations: HypercertAttestation[] = [];
     for (const approval of approvedApprovals) {
       const work = worksByUID.get(approval.workUID);
@@ -90,13 +78,13 @@ export async function getAttestationsByUIDs(uids: string[]): Promise<HypercertAt
         actionType: metadata.actionType,
         domain: workDomains.get(work.actionUID),
         workScope: metadata.workScope ?? [],
-        gardenerAddress: work.gardenerAddress as Address,
+        gardenerAddress: work.gardenerAddress,
         gardenerName: null, // ENS lookup would need separate query
         mediaUrls: work.media ?? [],
         metrics: metadata.metrics ?? null,
         createdAt: work.createdAt,
         approvedAt: approval.createdAt,
-        approvedBy: approval.stewardAddress as Address,
+        approvedBy: approval.stewardAddress,
         feedback: approval.feedback || null,
       });
     }
@@ -113,51 +101,4 @@ export async function getAttestationsByUIDs(uids: string[]): Promise<HypercertAt
     });
     return [];
   }
-}
-
-// =============================================================================
-// Bundle Checking
-// =============================================================================
-
-export interface BundledAttestationInfo {
-  uid: string;
-  hypercertId: string;
-  hypercertTitle?: string | null;
-}
-
-/**
- * Checks if any of the given attestation UIDs are already bundled in a hypercert.
- *
- * This uses the Hypercert entity's attestationUIDs list (indexer data) and
- * requires a gardenId to scope the query efficiently.
- */
-export async function checkAttestationsBundled(
-  uids: string[],
-  gardenId: string,
-  chainId: number,
-  limit = 200
-): Promise<BundledAttestationInfo[]> {
-  if (!uids.length || !gardenId) return [];
-
-  const hypercerts = await getGardenHypercerts(gardenId, chainId, undefined, limit);
-  if (!hypercerts.length) return [];
-
-  const uidSet = new Set(uids);
-  const bundledByUid = new Map<string, BundledAttestationInfo>();
-
-  for (const hypercert of hypercerts) {
-    const attestationUIDs = hypercert.attestationUIDs ?? [];
-    if (!attestationUIDs.length) continue;
-
-    for (const uid of attestationUIDs) {
-      if (!uidSet.has(uid) || bundledByUid.has(uid)) continue;
-      bundledByUid.set(uid, {
-        uid,
-        hypercertId: hypercert.id,
-        hypercertTitle: hypercert.title ?? null,
-      });
-    }
-  }
-
-  return Array.from(bundledByUid.values());
 }

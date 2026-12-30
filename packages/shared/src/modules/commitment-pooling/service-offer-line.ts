@@ -12,6 +12,7 @@
  * @module modules/commitment-pooling/service-offer-line
  */
 
+import { compareAddresses } from "../../utils/blockchain/address";
 import type { ServiceAccessSnapshot } from "./service-access-types";
 import type {
   VoucherIssuer,
@@ -39,12 +40,11 @@ export interface ServiceOfferLine {
     | { kind: "setup" };
 }
 
-const same = (left: string, right: string) => left.toLowerCase() === right.toLowerCase();
 /** One account can issue several vouchers: an issuer's token is its account, chain and token. */
 const sameIssuerToken = (left: VoucherIssuer, right: VoucherIssuer) =>
-  same(left.account, right.account) &&
+  compareAddresses(left.account, right.account) &&
   left.asset.chainId === right.asset.chainId &&
-  same(left.asset.token, right.asset.token);
+  compareAddresses(left.asset.token, right.asset.token);
 
 function offerBooking(
   standing: VoucherIssuerStanding,
@@ -65,7 +65,9 @@ export function serviceOfferLine(
   const voucher = snapshot?.mode === "voucher" ? snapshot.offer?.voucher : null;
   if (!voucher || !wallet || wallet.evidence === "unavailable") return null;
   const issuer = wallet.issuers.find(
-    (each) => same(each.account, voucher.issuer) && same(each.asset.token, voucher.asset.token)
+    (each) =>
+      compareAddresses(each.account, voucher.issuer) &&
+      compareAddresses(each.asset.token, voucher.asset.token)
   );
   const decimals = voucher.asset.decimals ?? issuer?.asset.decimals ?? null;
   if (!issuer || decimals === null) return null;

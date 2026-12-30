@@ -83,7 +83,7 @@ interface DerivedStateInput {
   activityFilter: ActivityFilter;
   section: string | undefined;
   canAccessCommunity?: boolean;
-  formatMessage: (descriptor: { id: string }, values?: Record<string, any>) => string;
+  formatMessage: (descriptor: { id: string }, values?: Record<string, string | number>) => string;
   openSection: (tab: GardenDetailTab, section: string, itemId?: string) => void;
 }
 

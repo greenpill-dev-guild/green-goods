@@ -145,19 +145,6 @@ export function promiseRewardLegsOf(
   return { legs, incomplete };
 }
 
-/**
- * The reward's dollars as set, when every part was set in dollars; null when any
- * part reads only in its token, so a total never mixes set and estimated dollars.
- */
-export function rewardCentsAsSetTotal(reward: Pick<PromiseRewardLegs, "legs">): bigint | null {
-  let total = 0n;
-  for (const leg of reward.legs) {
-    if (leg.usdCentsAsSet === null) return null;
-    total += leg.usdCentsAsSet;
-  }
-  return reward.legs.length > 0 ? total : null;
-}
-
 /** Native USDC has six decimal places. Never round a steward's stated reward. */
 export function parseUsdcRewardAmount(text: string): bigint | null {
   const value = text.trim();

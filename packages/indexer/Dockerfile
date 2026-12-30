@@ -27,9 +27,9 @@ WORKDIR /app
 
 COPY package.json bun.lock bunfig.toml ./
 COPY patches ./patches
-COPY packages/admin/package.json ./packages/admin/package.json
+COPY packages/hub/package.json ./packages/hub/package.json
 COPY packages/agent/package.json ./packages/agent/package.json
-COPY packages/client/package.json ./packages/client/package.json
+COPY packages/app/package.json ./packages/app/package.json
 COPY packages/contracts/package.json ./packages/contracts/package.json
 COPY packages/extension/package.json ./packages/extension/package.json
 COPY packages/indexer/package.json ./packages/indexer/package.json

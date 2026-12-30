@@ -174,8 +174,7 @@ const customStyles: StylesConfig = {
  *   isMulti
  * />
  */
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-const FormSelectComponent = forwardRef<HTMLSelectElement, FormSelectProps<any>>(
+const FormSelectComponent = forwardRef<HTMLSelectElement, FormSelectProps<FieldValues>>(
   ({ name, label, options, placeholder, control, error, isMulti = true, required }, _ref) => {
     const normalizedOptions = Array.isArray(options) ? options : [];
 

@@ -91,7 +91,7 @@ function qaExtractionFixture(t, { exitCode = 0, missingSchema = false } = {}) {
   const bin = path.join(directory, "bin");
   const scratchRoot = path.join(directory, "scratch");
   for (const folder of [run, bin, scratchRoot, path.join(directory, ".claude/scripts")]) mkdirSync(folder, { recursive: true });
-  writeFileSync(path.join(directory, "source.md"), "The admin queue stays Pending after approval.\n");
+  writeFileSync(path.join(directory, "source.md"), "The hub queue stays Pending after approval.\n");
   symlinkSync(path.join(directory, "source.md"), path.join(run, "notes.md"));
   if (!missingSchema) writeFileSync(path.join(run, "schema.json"), '{"type":"object"}\n');
   const reference = readFileSync(new URL("../../.claude/skills/qa-triage/codex-prompt.md", import.meta.url), "utf8");

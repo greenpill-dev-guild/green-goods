@@ -8,14 +8,14 @@ test("summarizes source/test line churn and added/deleted files without a quota"
     "5\t0\tpackages/shared/src/hooks/useExample.ts",
     "2\t1\tpackages/shared/src/hooks/useAnother.ts",
     "3\t4\tpackages/shared/src/hooks/useAnother.test.ts",
-    "0\t7\tpackages/client/src/__tests__/old.test.tsx",
+    "0\t7\tpackages/app/src/__tests__/old.test.tsx",
     "9\t0\tdocs/docs/intro.md",
   ].join("\0") + "\0";
   const nameStatus = [
     "A", "packages/shared/src/hooks/useExample.ts",
     "M", "packages/shared/src/hooks/useAnother.ts",
     "M", "packages/shared/src/hooks/useAnother.test.ts",
-    "D", "packages/client/src/__tests__/old.test.tsx",
+    "D", "packages/app/src/__tests__/old.test.tsx",
     "A", "docs/docs/intro.md",
   ].join("\0") + "\0";
 
@@ -29,8 +29,8 @@ test("summarizes source/test line churn and added/deleted files without a quota"
 
 test("zero-source and binary changes produce an honest unavailable ratio", () => {
   const result = summarizeTestChurn(
-    "2\t0\tpackages/admin/src/views/Page.test.tsx\0-\t-\tpackages/shared/src/logo.png\0",
-    "A\0packages/admin/src/views/Page.test.tsx\0A\0packages/shared/src/logo.png\0",
+    "2\t0\tpackages/hub/src/views/Page.test.tsx\0-\t-\tpackages/shared/src/logo.png\0",
+    "A\0packages/hub/src/views/Page.test.tsx\0A\0packages/shared/src/logo.png\0",
   );
   assert.deepEqual(result.source, { added: 0, deleted: 0, filesAdded: 0, filesDeleted: 0 });
   assert.deepEqual(result.test, { added: 2, deleted: 0, filesAdded: 1, filesDeleted: 0 });
