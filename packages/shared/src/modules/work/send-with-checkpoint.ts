@@ -39,9 +39,7 @@ import {
 } from "./work-confirmation";
 
 /** Applies a change to the send record of every job the call carries, and persists it. */
-export type RecordSend = (
-  next: (current: SendCheckpoint) => SendCheckpoint | undefined
-) => Promise<void>;
+type RecordSend = (next: (current: SendCheckpoint) => SendCheckpoint | undefined) => Promise<void>;
 
 export interface CheckpointedSend {
   sender: TransactionSender;

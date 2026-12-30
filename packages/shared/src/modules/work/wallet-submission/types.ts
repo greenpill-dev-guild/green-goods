@@ -12,7 +12,7 @@ export type WalletSubmissionStage =
   | "syncing"
   | "complete";
 
-export type OnProgressCallback = (stage: WalletSubmissionStage, message: string) => void;
+type OnProgressCallback = (stage: WalletSubmissionStage, message: string) => void;
 
 export interface WalletSubmissionOptions {
   userAddress?: import("../../../types/domain").Address;
@@ -44,7 +44,7 @@ export interface ApprovalSubmissionOptions extends WalletSubmissionOptions {
  * Submission phase where the error occurred.
  * Used by error handlers to determine category and user message.
  */
-export type SubmissionPhase = "upload" | "transaction" | "sync";
+type SubmissionPhase = "upload" | "transaction" | "sync";
 
 /**
  * Typed error that preserves the phase where submission failed.

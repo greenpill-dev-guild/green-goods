@@ -8,14 +8,14 @@ import test from "node:test";
 
 const repo = resolve(import.meta.dirname, "../..");
 const script = join(repo, "scripts/design/md-generate.mjs");
-const auditPath = "output/design/client-pwa-token-audit.md";
+const auditPath = "output/design/app-pwa-token-audit.md";
 
 function fixture(source, work) {
   const root = mkdtempSync(join(tmpdir(), "design-md-audit-"));
-  mkdirSync(join(root, "packages/client/src"), { recursive: true });
+  mkdirSync(join(root, "packages/app/src"), { recursive: true });
   mkdirSync(join(root, "packages/shared/src/styles"), { recursive: true });
   writeFileSync(join(root, "DESIGN.md"), readFileSync(join(repo, "DESIGN.md")));
-  writeFileSync(join(root, "packages/client/src/Fixture.tsx"), source);
+  writeFileSync(join(root, "packages/app/src/Fixture.tsx"), source);
   const run = (...args) => spawnSync(process.execPath, [script, ...args], { cwd: root, encoding: "utf8" });
   try { work(root, run); } finally { rmSync(root, { recursive: true, force: true }); }
 }

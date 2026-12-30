@@ -18,7 +18,7 @@ import { sumRange, type TableExtract, tableText } from "./tables";
  * from the named range. Nothing proposed here is trusted until Shared's report rules accept it
  * and the gardener confirms the summary.
  */
-export interface MediaFact {
+interface MediaFact {
   field: ReportField;
   value: unknown;
   kind: FactKind;

@@ -11,7 +11,7 @@ function reportVercelParityFailure(detail, env, logger, previewRemediation) {
 }
 
 function profileForApp(app) {
-  if (app !== "client" && app !== "admin") {
+  if (app !== "app" && app !== "hub") {
     throw new Error(`Unsupported env-parity app: ${app}`);
   }
   return `production-${app}`;

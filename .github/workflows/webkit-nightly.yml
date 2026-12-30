@@ -1,6 +1,6 @@
 name: WebKit Nightly
 
-# Safari's engine runs the Client smoke spec and the two offline specs once a
+# Safari's engine runs the App smoke spec and the two offline specs once a
 # night, through the mobile-safari Playwright project. Pull requests run
 # Chromium only, so a failure here is a red run to look into, never a merge
 # blocker: CI Gate does not wait for this workflow.
@@ -18,7 +18,7 @@ concurrency:
 
 jobs:
   webkit:
-    name: Playwright Client WebKit
+    name: Playwright App WebKit
     # Playwright 1.60 cannot install its browsers on Ubuntu 26.04.
     runs-on: ubuntu-24.04
     timeout-minutes: 30
@@ -44,8 +44,8 @@ jobs:
         with:
           browser: webkit
 
-      - name: Run the client specs on WebKit
-        run: PLAYWRIGHT_APP=client APP_ENV=test bunx playwright test --project=mobile-safari
+      - name: Run the app specs on WebKit
+        run: PLAYWRIGHT_APP=app APP_ENV=test bunx playwright test --project=mobile-safari
         env:
           CI: true
           SKIP_INDEXER: "true"

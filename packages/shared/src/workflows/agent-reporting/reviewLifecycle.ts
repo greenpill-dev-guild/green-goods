@@ -162,5 +162,3 @@ export const agentReviewLifecycle = setup({
     cancelled: { type: "final" },
   },
 });
-
-export type AgentReviewLifecycle = typeof agentReviewLifecycle;

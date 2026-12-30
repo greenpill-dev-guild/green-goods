@@ -8,9 +8,9 @@
       "port": 3004
     },
     {
-      "name": "admin",
+      "name": "hub",
       "runtimeExecutable": "bun",
-      "runtimeArgs": ["run", "--filter", "@green-goods/admin", "dev"],
+      "runtimeArgs": ["run", "--filter", "@green-goods/hub", "dev"],
       "port": 3002
     },
     {
@@ -40,11 +40,11 @@
       "port": 4620
     },
     {
-      "name": "client-http-3011",
+      "name": "app-http-3011",
       "runtimeExecutable": "bash",
       "runtimeArgs": [
         "-c",
-        "SKIP_MKCERT=true VITE_ENABLE_SW_DEV=true VITE_CHAIN_ID=11155111 exec bun run --filter @green-goods/client dev -- --port 3011 --strictPort"
+        "SKIP_MKCERT=true VITE_ENABLE_SW_DEV=true VITE_CHAIN_ID=11155111 exec bun run --filter @green-goods/app dev -- --port 3011 --strictPort"
       ],
       "port": 3011
     }

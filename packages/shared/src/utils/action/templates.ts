@@ -67,14 +67,12 @@ export const defaultTemplate: ActionInstructionConfig = {
 export const instructionTemplates: Record<string, ActionInstructionConfig> = {
   default: defaultTemplate,
 
-  // Solar (5)
   "solar.site_setup": solarSiteSetup,
   "solar.install_milestone": solarInstallMilestone,
   "solar.service_session": solarServiceSession,
   "solar.energy_uptime_check": solarEnergyUptimeCheck,
   "solar.node_ops": solarNodeOps,
 
-  // Agro (6)
   "agro.site_species_plan": agroSiteSpeciesPlan,
   "agro.planting_event": agroPlantingEvent,
   "agro.survival_check": agroSurvivalCheck,
@@ -82,7 +80,6 @@ export const instructionTemplates: Record<string, ActionInstructionConfig> = {
   "agro.learning_reflection": agroLearningReflection,
   "agro.harvest_yield": agroHarvestYield,
 
-  // Edu (5)
   "edu.publish_session": eduPublishSession,
   "edu.deliver_session": eduDeliverSession,
   "edu.verify_attendance": eduVerifyAttendance,

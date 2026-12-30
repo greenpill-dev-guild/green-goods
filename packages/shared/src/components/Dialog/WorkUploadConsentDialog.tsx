@@ -1,6 +1,6 @@
 import { type ReactNode, useCallback, useId } from "react";
 import { useIntl } from "react-intl";
-import { AdminUploadPolicyContext } from "../../hooks/admin-ui/useAdminUploadPolicy";
+import { AdminUploadPolicyContext } from "../../hooks/hub-ui/useAdminUploadPolicy";
 import { usePrimaryAddress } from "../../hooks/auth/usePrimaryAddress";
 import { useUploadPolicy, type UploadPolicyPrompt } from "../../hooks/work/useUploadPolicy";
 import { UploadPolicyCancelledError } from "../../modules/work/upload-policy";

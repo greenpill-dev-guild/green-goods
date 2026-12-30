@@ -63,7 +63,7 @@ async function warmAdminBoot(page: Page, adminUrl: string): Promise<void> {
  * Global setup for E2E tests
  *
  * - Sets environment variables for test configuration
- * - Performs health checks on services (client, admin, indexer)
+ * - Performs health checks on services (app, hub, indexer)
  * - Boots the selected app graphs once before the first spec's interaction budget
  * - Can be extended to set up virtual WebAuthn authenticator state
  */

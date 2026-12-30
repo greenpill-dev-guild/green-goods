@@ -36,7 +36,7 @@ export interface InboundMessageEvent {
   locale?: string;
 }
 
-export type DeliveryStatus = "sent" | "delivered" | "read" | "failed";
+type DeliveryStatus = "sent" | "delivered" | "read" | "failed";
 
 export interface InboundStatusEvent {
   kind: "delivery_status";
@@ -50,7 +50,7 @@ export interface InboundStatusEvent {
 
 export type NormalizedInboundEvent = InboundMessageEvent | InboundStatusEvent;
 
-export interface OutboundChoice {
+interface OutboundChoice {
   id: string;
   label: string;
 }

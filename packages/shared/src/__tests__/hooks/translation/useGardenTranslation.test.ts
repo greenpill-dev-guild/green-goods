@@ -10,13 +10,7 @@
  */
 
 import { renderHook } from "@testing-library/react";
-import React from "react";
-import { IntlProvider } from "react-intl";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-
-// ============================================
-// Mocks
-// ============================================
 
 vi.mock("../../../modules/app/logger", () => ({
   logger: {
@@ -27,30 +21,18 @@ vi.mock("../../../modules/app/logger", () => ({
   },
 }));
 
-// ============================================
 // Import after mocks
-// ============================================
 
 import { useGardenTranslation } from "../../../hooks/translation/useGardenTranslation";
 import type { Translator } from "../../../modules/translation/browser-translator";
 import type { Garden } from "../../../types/domain";
+import { createWrapper } from "../../test-utils/intl-wrapper";
 
 const unsupportedTranslator: Translator = {
   isSupported: false,
   translate: vi.fn(),
   translateBatch: vi.fn(),
 };
-
-// ============================================
-// Test Helpers
-// ============================================
-
-/** `locale` is the language on screen, which is what react-intl reports to the hook. */
-function createWrapper(locale: "en" | "es" | "pt" = "en") {
-  return function Wrapper({ children }: { children: React.ReactNode }) {
-    return React.createElement(IntlProvider, { locale }, children);
-  };
-}
 
 function createGarden(overrides: Partial<Garden> = {}): Garden {
   return {
@@ -73,10 +55,6 @@ function createGarden(overrides: Partial<Garden> = {}): Garden {
     ...overrides,
   } as Garden;
 }
-
-// ============================================
-// Tests
-// ============================================
 
 describe("useGardenTranslation", () => {
   beforeEach(() => {

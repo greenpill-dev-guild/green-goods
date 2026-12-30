@@ -40,6 +40,7 @@ import {
   assignTaskGroups,
   copyCommand,
   glossaryEverydayEntries,
+  unavailableNote,
   integrationNetworkRecords,
   mutationBoundaryLabel,
   orderCommandManifests,
@@ -708,7 +709,7 @@ test("personas page gives each persona a section, its journey, and the surfaces 
     }
   }
   // One that relies on a term people cannot use yet says so, and names no surface it does not have.
-  assert.match(rendered, /Name a community need[^|]*\*Planned, not built yet\.\* \| None \|/);
+  assert.match(rendered, /Name a community need[^|]*\*Planned, not built yet \(checked [A-Z][a-z]+ \d{1,2}, \d{4}\)\.\* \| None \|/);
 });
 
 test("glossary leads with plain entries for the everyday terms and keeps every anchor people link to", () => {
@@ -731,7 +732,7 @@ test("glossary leads with plain entries for the everyday terms and keeps every a
   assert.match(everyday.text, /### Promise \{#promise\}/);
   assert.match(rendered, /### Campaign \{#campaign\}/);
   assert.match(rendered, /### Confirmer \{#confirmer\}/);
-  // The anchors packages/client/src/views/Public/Glossary.tsx deep-links land on plain entries.
+  // The anchors packages/app/src/views/Public/Glossary.tsx deep-links land on plain entries.
   const appAnchors = ["action", "assessment", "cookie-jar", "evaluator", "garden", "gardener", "impact-certificate", "steward", "vault", "work"];
   for (const anchor of appAnchors) {
     assert.match(everyday.text, new RegExp(`^### .+ \\{#${anchor}\\}$`, "m"), anchor);
@@ -774,13 +775,24 @@ test("glossary leads with plain entries for the everyday terms and keeps every a
   for (const id of published) assert.ok(parseGlossaryAnchors(rendered).has(id), `published anchor lost: ${id}`);
 });
 
+test("a note about several concepts takes the furthest status and its oldest check", () => {
+  const note = unavailableNote([
+    { availability: "in-build", verified_at: "2026-08-15" },
+    { availability: "planned", verified_at: "2026-12-27" },
+    { availability: "planned", verified_at: "2026-10-18" },
+    undefined, // a persona has no capability record
+  ]);
+  assert.equal(note, "Planned, not built yet (checked October 18, 2026).");
+  assert.equal(unavailableNote([{ availability: "available", verified_at: "2026-08-15" }]), null);
+});
+
 test("an everyday glossary entry needs a plain-language record and a name the ontology knows", () => {
   const ontology = {
     entities: [{ id: "garden", display: "Garden", definition: "Formal.", semantic_status: "canonical" }],
     personas: [],
   };
   const projections = {
-    capabilities: [{ ref: "entity:garden", availability: "in-build" }],
+    capabilities: [{ ref: "entity:garden", availability: "in-build", verified_at: "2026-12-27" }],
     human_concepts: [
       { ref: "entity:garden", plain_name: "A community", why_it_matters: "Why.", example: "An example.", aliases: ["community garden"], not_confused_with: ["a wallet"] },
     ],
@@ -791,7 +803,15 @@ test("an everyday glossary entry needs a plain-language record and a name the on
   // The canonical id stays reachable when the heading is an alias.
   assert.deepEqual(entry.aliasAnchors, ["garden"]);
   assert.deepEqual(entry.alsoCalled, ["Garden"]);
-  assert.equal(entry.availabilityNote, "Still being built.");
+  assert.equal(entry.availabilityNote, "Still being built (checked December 27, 2026).");
+  const [noted] = glossaryEverydayEntries(ontology, projections, [{ ref: "entity:garden", availabilityNote: "Open to some gardens.", guide: ["Join", "/join"] }]);
+  assert.equal(noted.availabilityNote, "Open to some gardens (checked December 27, 2026).");
+  // A note that also speaks for another record is only as fresh as the older of the two.
+  const covering = { ...projections, capabilities: [...projections.capabilities, { ref: "entity:pool", availability: "available", verified_at: "2026-10-30" }] };
+  const [shared] = glossaryEverydayEntries(ontology, covering, [
+    { ref: "entity:garden", availabilityNote: "Open to some gardens.", noteCovers: ["entity:pool"], guide: ["Join", "/join"] },
+  ]);
+  assert.equal(shared.availabilityNote, "Open to some gardens (checked October 30, 2026).");
   assert.throws(
     () => glossaryEverydayEntries(ontology, projections, [{ ref: "entity:vault", guide: ["Endow", "/endow"] }]),
     /entity:vault is not a canonical entity or persona/,
@@ -899,6 +919,11 @@ test("skills catalog prefers a skill README and falls back to the SKILL.md descr
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
+});
+
+test("skills catalog keeps the anchor a renamed skill was published under", () => {
+  const rendered = readFileSync(path.join(REPO_ROOT, "docs/docs/builders/agentic/skills.mdx"), "utf8");
+  assert.match(rendered, /<a id="ship"><\/a>\n\n## ship-change \{#ship-change\}/);
 });
 
 test("skills catalog projects every repository skill", () => {
@@ -1042,8 +1067,8 @@ test("command inventory reads root first, then packages in contributor order, th
   const headings = [...rendered.matchAll(/^## (.+?) \(\d+\)$/gm)].map((match) => match[1]);
   assert.deepEqual(headings, [
     "Repository root",
-    "packages/client",
-    "packages/admin",
+    "packages/app",
+    "packages/hub",
     "packages/agent",
     "packages/shared",
     "packages/indexer",

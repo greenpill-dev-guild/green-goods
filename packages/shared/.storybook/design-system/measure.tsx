@@ -7,8 +7,6 @@
  */
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 
-export type SurfaceId = "app" | "website" | "admin";
-
 export interface Measurement {
   height: number;
   width: number;
@@ -194,7 +192,7 @@ export function gradeMeasurement(m: Measurement, expect: Expectation): Check[] {
   return checks;
 }
 
-export function describeMeasurement(m: Measurement): string {
+function describeMeasurement(m: Measurement): string {
   const type = `${m.labelFontSize}px/${m.labelFontWeight} ${m.labelFontFamily || "inherited"}`;
   const hit = m.hitHeight > m.height ? ` · hit ${m.hitHeight}px (${m.hitSource})` : "";
   return `${m.height} × ${m.width}px · ${m.corner} · ${type}${hit}`;
@@ -204,7 +202,7 @@ export function describeMeasurement(m: Measurement): string {
  * Re-measures a DOM element after mount, once the web fonts settle, on resize,
  * and when the root theme or surface attribute changes.
  */
-export function useLiveMeasurement<T extends HTMLElement>(
+function useLiveMeasurement<T extends HTMLElement>(
   target: () => T | null
 ): Measurement | null {
   const [measurement, setMeasurement] = useState<Measurement | null>(null);
@@ -334,7 +332,7 @@ export function stateLayer(element: Element) {
 const DEFAULT_TARGET =
   'button, a[href], input, select, textarea, [role="tab"], [role="switch"], [role="button"]';
 
-export interface SpecimenTarget {
+interface SpecimenTarget {
   /** Row label when a specimen measures more than one element. */
   name?: string;
   /** CSS selector for the element to measure. */
@@ -347,7 +345,7 @@ export interface SpecimenTarget {
 }
 
 /** Grades a set of measurements: a check passes only when every element passes. */
-export function gradeMany(measurements: Measurement[], expect: Expectation): Check[] {
+function gradeMany(measurements: Measurement[], expect: Expectation): Check[] {
   const per = measurements.map((m) => gradeMeasurement(m, expect));
   if (!per.length) return [];
   return per[0].map((check, index) => {
@@ -362,7 +360,7 @@ export function gradeMany(measurements: Measurement[], expect: Expectation): Che
   });
 }
 
-export function describeMany(measurements: Measurement[]): string {
+function describeMany(measurements: Measurement[]): string {
   const uniq = (values: Array<string | number>) => [...new Set(values.map(String))].join(" / ");
   const hits = measurements.filter((m) => m.hitHeight > m.height);
   return `${measurements.length} measured · ${uniq(measurements.map((m) => m.height))}px · ${uniq(
@@ -373,7 +371,7 @@ export function describeMany(measurements: Measurement[]): string {
 }
 
 /** Live measurements of every element matching a selector. */
-export function useLiveMeasurements(targets: () => HTMLElement[]): Measurement[] {
+function useLiveMeasurements(targets: () => HTMLElement[]): Measurement[] {
   const [measurements, setMeasurements] = useState<Measurement[]>([]);
   const targetsRef = useRef(targets);
   targetsRef.current = targets;

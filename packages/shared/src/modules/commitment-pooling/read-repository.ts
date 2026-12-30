@@ -1,5 +1,5 @@
 import type { GraphQLReader } from "../data/graphql-client";
-import { getCommitmentActivity, getPoolMemberHistory } from "./data-activity";
+import { getCommitmentActivity } from "./data-activity";
 import {
   getCommitmentClaimRequests,
   getCommitmentDetail,
@@ -58,14 +58,5 @@ export function createCommitmentPoolingReadRepository(reader: GraphQLReader) {
     ) => getCommitmentCycleDetail(chainId, cycleId, reader),
     getCommitmentActivity: (input: Parameters<typeof getCommitmentActivity>[0]) =>
       getCommitmentActivity(input, reader),
-    getPoolMemberHistory: (
-      chainId: Parameters<typeof getPoolMemberHistory>[0],
-      poolId: Parameters<typeof getPoolMemberHistory>[1],
-      account: Parameters<typeof getPoolMemberHistory>[2]
-    ) => getPoolMemberHistory(chainId, poolId, account, reader),
   };
 }
-
-export type CommitmentPoolingReadRepository = ReturnType<
-  typeof createCommitmentPoolingReadRepository
->;

@@ -139,6 +139,14 @@ describe("EmbeddedSender", () => {
       });
     });
 
+    it("keeps the hash of a transaction whose receipt could not be read", async () => {
+      vi.mocked(mockDeps.waitForTransactionReceipt).mockRejectedValueOnce(new Error("rpc down"));
+      await expect(sender.sendContractCall(TEST_CALL)).rejects.toMatchObject({
+        name: "TransactionConfirmationPendingError",
+        submission: { hash: MOCK_TX_HASH, confirmation: "pending" },
+      });
+    });
+
     it("accepts repricing and returns the included replacement hash", async () => {
       const transactionHash = `0x${"b".repeat(64)}` as const;
       vi.mocked(mockDeps.waitForTransactionReceipt).mockImplementationOnce(

@@ -1,3 +1,4 @@
+import { isNonEmptyString, isRecord } from "../type-guards";
 import type {
   Action,
   ActionContentLocale,
@@ -25,14 +26,6 @@ type TranslateText = (
   targetLocale: ActionTranslationLocale,
   sourceLocale: ActionContentLocale
 ) => Promise<string | null>;
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-function isNonEmptyString(value: unknown): value is string {
-  return typeof value === "string" && value.trim().length > 0;
-}
 
 function stableStringify(value: unknown): string {
   if (Array.isArray(value)) {

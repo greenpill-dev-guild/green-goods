@@ -10,8 +10,8 @@
 import { act, renderHook } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { useClaimDecisions, useClaimDecisionVisit } from "../hooks/admin-ui/pool/useClaimDecisions";
-import { useWaitingForApproval } from "../hooks/admin-ui/pool/useWaitingForApproval";
+import { useClaimDecisions, useClaimDecisionVisit } from "../hooks/hub-ui/pool/useClaimDecisions";
+import { useWaitingForApproval } from "../hooks/hub-ui/pool/useWaitingForApproval";
 import {
   askState,
   type ClaimDecisions,

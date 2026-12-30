@@ -1,13 +1,4 @@
-import {
-  COMMITMENT_EVIDENCE_VERSION,
-  getCommitmentCounterIndexId,
-  getCommitmentEvidenceAttributionId,
-  getCommitmentEvidenceAttributionIndexId,
-  getCommitmentProviderExposureId,
-  getCommitmentWorkAttributionId,
-} from "@green-goods/shared/commitment-pooling";
-import { LIFECYCLE_TABS } from "@green-goods/shared/hooks/admin-ui/actions/actions.utils";
-import { useErc20MetadataMany } from "@green-goods/shared/hooks/blockchain/useErc20Metadata";
+import { COMMITMENT_EVIDENCE_VERSION } from "@green-goods/shared/commitment-pooling";
 import {
   PUBLIC_PROMISE_KEPT_MIN_DISTINCT_PROVIDERS,
   PUBLIC_PROMISE_KEPT_MIN_DUE,
@@ -24,23 +15,10 @@ import { normalizeAddressLike } from "@green-goods/shared/public-contracts/core"
 import { describe, expect, it } from "vitest";
 
 describe("declared Shared consumer subpaths", () => {
-  it("keeps the existing chain-aware attribution ID constructors available", () => {
-    const account = "0xABC";
-    expect(getCommitmentWorkAttributionId(42161, "0xDEF")).toBe("42161-0xdef");
-    expect(getCommitmentEvidenceAttributionId(42220, 7n, "0xDEF", account)).toBe(
-      "42220-7-0xdef-0xabc"
-    );
-    expect(getCommitmentEvidenceAttributionIndexId(42161, 7n)).toBe("42161-7");
-    expect(getCommitmentCounterIndexId(42220, 7n)).toBe("42220-7");
-    expect(getCommitmentProviderExposureId(42161, 3n, account)).toBe("42161-3-0xabc");
-  });
-
-  it("preserves consumer access to version, disclosure and lifecycle policy", () => {
+  it("preserves consumer access to version and disclosure policy", () => {
     expect(COMMITMENT_EVIDENCE_VERSION).toBe(1);
     expect(PUBLIC_PROMISE_KEPT_MIN_DUE).toBe(5n);
     expect(PUBLIC_PROMISE_KEPT_MIN_DISTINCT_PROVIDERS).toBe(3n);
-    expect(LIFECYCLE_TABS.map((tab) => tab.id)).toEqual(["all", "active", "upcoming", "completed"]);
-    expect(typeof useErc20MetadataMany).toBe("function");
   });
 
   it("lets a declared-subpath consumer construct the existing localized campaign copy", () => {

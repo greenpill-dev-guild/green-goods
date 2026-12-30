@@ -17,7 +17,7 @@ import {
   serializeErc6492Signature,
 } from "viem";
 
-export type AccountSignatureVerificationInput = {
+type AccountSignatureVerificationInput = {
   chainId: number;
   address: Address;
   message: string;
