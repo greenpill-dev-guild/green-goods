@@ -105,7 +105,7 @@ export const createActionSchema = z
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         path: ["endTime"],
-        message: "Choose the start date or a later date.",
+        message: "app.admin.actions.create.endDateOrder",
       });
     }
     const expectedPrefix = DOMAIN_SLUG_PREFIX[data.domain];

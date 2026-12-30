@@ -828,6 +828,7 @@
   "app.admin.actions.create.createAnother": "Create Another",
   "app.admin.actions.create.domainLabel": "Domain",
   "app.admin.actions.create.endDateLabel": "End date",
+  "app.admin.actions.create.endDateOrder": "Choose the start date or a later date.",
   "app.admin.actions.create.mediaLabel": "Media (images)",
   "app.admin.actions.create.reviewCapitals": "Capitals",
   "app.admin.actions.create.reviewCapitalsCount": "{count} selected",
