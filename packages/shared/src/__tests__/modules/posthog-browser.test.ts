@@ -1,4 +1,5 @@
 import { existsSync, readFileSync, statSync } from "node:fs";
+import { createRequire } from "node:module";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import type { CaptureResult } from "posthog-js";
@@ -180,6 +181,10 @@ function runtimeImportSpecifiers(source: string): string[] {
 }
 
 function resolveLocalModule(fromFile: string, specifier: string): string | null {
+  if (specifier === "@green-goods/shared" || specifier.startsWith("@green-goods/shared/")) {
+    // Follow the package's exports and fail the guard on an unresolvable self-reference.
+    return createRequire(fromFile).resolve(specifier);
+  }
   let base: string;
   if (specifier.startsWith(".")) {
     base = path.resolve(path.dirname(fromFile), specifier);
@@ -785,6 +790,17 @@ describe("initializePostHog", () => {
       "garden_viewed",
       expect.objectContaining({ garden_address: "0x1" }),
       { timestamp: expect.any(Date), uuid: expect.any(String), skip_client_rate_limiting: true }
+    );
+  });
+
+  it("walks Shared package exports when checking runtime imports", () => {
+    const file = resolveLocalModule(
+      fileURLToPath(import.meta.url),
+      "@green-goods/shared/public-contracts/ens-registration"
+    );
+    expect(file).toBe(path.join(sharedSrcDir, "public-contracts/ens-registration.ts"));
+    expect(collectRuntimeImportGraph(file!).externalSpecifiers).toContainEqual(
+      expect.objectContaining({ specifier: "viem" })
     );
   });
 
