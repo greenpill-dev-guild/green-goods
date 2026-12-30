@@ -239,7 +239,7 @@ describe("limits", () => {
 });
 
 describe("limits per person", () => {
-  const NOTICE = "I've saved what you sent. Give me a few minutes before sending more.";
+  const NOTICE = "I couldn't take everything. Wait a few minutes, then send what's missing again.";
   let fetched: string[];
 
   beforeEach(() => {
@@ -301,6 +301,11 @@ describe("limits per person", () => {
     const replies = await sendPhotos([...allowed, "over-1", "over-2"]);
     expect(MAX_FILES_WAITING).toBe(10);
     expect(fetched).toEqual(allowed);
+    expect(
+      harness.core.db
+        .query("SELECT COUNT(*) AS n FROM processing_jobs WHERE kind = 'process_media'")
+        .get()
+    ).toEqual({ n: MAX_FILES_WAITING });
     expect(assets().map((asset) => asset.state)).toEqual([
       ...allowed.map(() => "ready"),
       "unsupported",
@@ -319,6 +324,25 @@ describe("limits per person", () => {
     await sendPhotos(names("third", MAX_FILES_WAITING + 1));
     expect(fetched).toHaveLength(3 * MAX_FILES_WAITING);
     expect(notices()).toBe(2);
+  });
+
+  it("counts the queue at arrival even when it drains before the next turn", async () => {
+    await plantingDraft();
+    const allowed = names("in-flight", MAX_FILES_WAITING);
+    const fetch = vi.mocked(FixtureMediaFetcher.prototype.fetch);
+    const original = fetch.getMockImplementation()!;
+    fetch.mockImplementationOnce(async function (this: FixtureMediaFetcher, ...args) {
+      await harness.post(
+        harness.message(ADA, {
+          media: [{ providerMediaId: "late", declaredMime: "image/jpeg" }],
+        })
+      );
+      return original.apply(this, args);
+    });
+    await sendPhotos(allowed);
+    expect(fetched).toEqual(allowed);
+    expect(assets().at(-1)).toEqual({ state: "unsupported", stored: 0 });
+    expect(notices()).toBe(1);
   });
 
   it("counts files whose download is being retried as waiting", async () => {

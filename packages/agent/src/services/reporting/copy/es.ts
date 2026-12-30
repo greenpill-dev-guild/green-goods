@@ -50,7 +50,7 @@ export const ES_REPORTING_COPY: Record<ReportingCopyKey, string> = {
   "language.pt": "Português",
   "intake.paused":
     "Los reportes están en pausa por mantenimiento. Tu mensaje está guardado y responderé cuando se reanuden. Soporte: {support}",
-  "intake.limited": "Guardé lo que enviaste. Dame unos minutos antes de enviar más.",
+  "intake.limited": "No pude recibir todo. Espera unos minutos y vuelve a enviar lo que falta.",
   "media.photoAdded": "Foto agregada a tu reporte.",
   "media.photosAdded": "{count} fotos agregadas a tu reporte.",
   "media.stillAdding":

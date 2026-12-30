@@ -1,4 +1,6 @@
 import type { Address } from "@green-goods/shared/types/domain";
+import { filesWaiting } from "./media-intake";
+import { MAX_FILES_WAITING, overStoredBytes, storedBytes } from "./media/quota";
 import type { ReportingCore } from "./runtime";
 
 /**
@@ -218,6 +220,12 @@ export function attachProvisionalChannel(
     WHERE p.participant_id = $provisional AND c.participant_id = $canonical AND p.lifecycle = 'open' AND c.lifecycle = 'open'`)
     .get({ provisional: participantId, canonical: canonicalParticipantId });
   if (collision) return false;
+  if (overStoredBytes(core, canonicalParticipantId, storedBytes(core, participantId))) return false;
+  if (
+    filesWaiting(core, participantId) + filesWaiting(core, canonicalParticipantId) >
+    MAX_FILES_WAITING
+  )
+    return false;
   const params = {
     provisional: participantId,
     canonical: canonicalParticipantId,

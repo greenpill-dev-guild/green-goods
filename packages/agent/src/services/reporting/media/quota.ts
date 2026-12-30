@@ -1,4 +1,3 @@
-import type { ClaimedJob } from "../jobs";
 import type { ReportingCore } from "../runtime";
 
 /**
@@ -18,26 +17,23 @@ export const MAX_STORED_BYTES = 100 * 1024 * 1024;
 /** How often a chat is told it is over a limit. */
 export const LIMIT_NOTICE_WINDOW_MS = 10 * 60 * 1000;
 
-/** Whether a file arrived with its sender's allowance of waiting files already taken. */
-export function overWaitingFiles(job: ClaimedJob): boolean {
-  // A job without the count was queued before files were counted, or requeues a held voice note.
-  const { waitingAhead } = job.payload;
-  return typeof waitingAhead === "number" && waitingAhead >= MAX_FILES_WAITING;
-}
-
-/** Whether storing this many more bytes would take a person past what is kept for them. */
-export function overStoredBytes(
-  core: ReportingCore,
-  participantId: string,
-  additional: number
-): boolean {
+/** Original bytes currently retained for this participant across linked chats. */
+export function storedBytes(core: ReportingCore, participantId: string): number {
   const row = core.db
     .query(
       `SELECT COALESCE(SUM(source_size), 0) AS stored FROM media_assets
        WHERE participant_id = $participant AND private_object_ciphertext IS NOT NULL`
     )
     .get({ participant: participantId }) as { stored: number };
-  return row.stored + additional > MAX_STORED_BYTES;
+  return row.stored;
+}
+
+export function overStoredBytes(
+  core: ReportingCore,
+  participantId: string,
+  additional: number
+): boolean {
+  return storedBytes(core, participantId) + additional > MAX_STORED_BYTES;
 }
 
 /** Whether a chat was already told, within the window, that it is over a limit. */

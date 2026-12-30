@@ -15,7 +15,7 @@ import { type DetectedType, detectType } from "./detect";
 import type { DocumentTools } from "./documents";
 import { extractFromMedia, type MediaExtraction, type MediaSource } from "./extract";
 import { ImageRejectedError, sanitizeImage } from "./image";
-import { MAX_FILE_BYTES, overStoredBytes, overWaitingFiles } from "./quota";
+import { MAX_FILE_BYTES, overStoredBytes } from "./quota";
 import { LocalToolError } from "./subprocess";
 import { readCsv, readWorkbook } from "./tables";
 import { hearVoiceNote } from "./voice";
@@ -64,9 +64,8 @@ function setAsset(core: ReportingCore, id: string, fields: Record<string, string
 
 async function loadOriginal(
   deps: MediaDeps,
-  asset: AssetRow & { participant_id: string },
-  job: ClaimedJob
-): Promise<Uint8Array | Limitation> {
+  asset: AssetRow & { participant_id: string }
+): Promise<Uint8Array | Limitation | null> {
   const { core } = deps;
   if (asset.private_object_ciphertext) {
     const key = core.keyring.open(
@@ -76,7 +75,6 @@ async function loadOriginal(
     return deps.media.get(key, `private:${asset.id}`);
   }
   if (!asset.provider_ref_ciphertext) return "media.fetchFailed";
-  if (overWaitingFiles(job)) return "intake.limited";
   const reference = JSON.parse(
     core.keyring.open(asset.provider_ref_ciphertext, `media_assets.provider_ref:${asset.id}`)
   ) as InboundMediaReference & { providerRealm?: string };
@@ -97,14 +95,23 @@ async function loadOriginal(
   // The declared size is only the provider's word, so what arrived is held to the cap too.
   if (overStoredBytes(core, asset.participant_id, bytes.byteLength)) return "intake.limited";
   const stored = await deps.media.put(bytes, `private:${asset.id}`);
-  inTransaction(core.db, () =>
+  // A channel can be paired, or a different file can land, while storage is busy.
+  const kept = inTransaction(core.db, () => {
+    const current = openAsset(core, asset.id);
+    if (!current || current.private_object_ciphertext) return null;
+    if (overStoredBytes(core, current.participant_id, stored.size)) return false;
     setAsset(core, asset.id, {
       private_object_ciphertext: core.keyring.seal(stored.key, `media_assets.private:${asset.id}`),
       source_digest: stored.digest,
       source_size: stored.size,
       state: "inspecting",
-    })
-  );
+    });
+    return true;
+  });
+  if (!kept) {
+    await deps.media.delete(stored.key);
+    return kept === null ? null : "intake.limited";
+  }
   return bytes;
 }
 
@@ -255,17 +262,20 @@ export async function processMedia(deps: MediaDeps, job: ClaimedJob): Promise<Jo
 
 async function processOpenAsset(deps: MediaDeps, job: ClaimedJob): Promise<JobOutcome> {
   const { core } = deps;
-  const asset = openAsset(core, job.subjectId);
+  let asset = openAsset(core, job.subjectId);
   if (!asset) return done;
 
-  let bytes: Uint8Array | Limitation;
+  let bytes: Uint8Array | Limitation | null;
   try {
-    bytes = await loadOriginal(deps, asset, job);
+    bytes = await loadOriginal(deps, asset);
   } catch {
     if (job.attempts < job.maxAttempts)
       return { status: "retry", errorCode: "media_fetch", delayMs: 20_000 };
     bytes = "media.fetchFailed";
   }
+  if (bytes === null) return done;
+  asset = openAsset(core, job.subjectId);
+  if (!asset) return done;
   const detected = typeof bytes === "string" ? null : detectType(bytes);
   const warnings: string[] = [];
   let limitation: Limitation | null =

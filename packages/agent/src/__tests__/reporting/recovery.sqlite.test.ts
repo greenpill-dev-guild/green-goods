@@ -222,6 +222,24 @@ async function finishRecovery(browser: TestBrowser) {
 }
 
 describe("one account with independent Telegram and WhatsApp channels", () => {
+  it("refuses to combine channels whose originals would exceed the participant limit", async () => {
+    await linkChannel(WHATSAPP);
+    const { proof } = await proveNewChannel(TELEGRAM);
+    harness.core.db.exec(`
+      INSERT INTO media_assets
+        (id, conversation_id, participant_id, source_entry_id, ordinal, asset_kind, state,
+         private_object_ciphertext, source_size, created_at, updated_at)
+      SELECT 'file-' || participant_id, conversation_id, participant_id, id, 0, 'image',
+        'ready', 'kept', 60 * 1024 * 1024, 0, 0 FROM source_entries GROUP BY participant_id
+    `);
+    expect(one("SELECT COUNT(*) AS n FROM media_assets")).toEqual({ n: 2 });
+    await harness.say(TELEGRAM, `PAIR ${proof.body.pairingCode}`);
+    expect(one("SELECT COUNT(DISTINCT participant_id) AS n FROM channel_bindings")).toEqual({
+      n: 2,
+    });
+    expect(one("SELECT COUNT(DISTINCT participant_id) AS n FROM media_assets")).toEqual({ n: 2 });
+  });
+
   it("refuses a second proven account after another pairing established the participant", async () => {
     const first = await proveNewChannel(WHATSAPP);
     const binding = one<{

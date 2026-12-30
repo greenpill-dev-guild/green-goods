@@ -2,6 +2,7 @@ import { applyReportChanges, emptyReport } from "@green-goods/shared/modules/age
 import { createDraft, type DraftRecord } from "../drafts";
 import { gardenScope } from "../gardens";
 import { recordMediaIntake } from "../media-intake";
+import { toldOfLimit } from "../media/quota";
 import { closeConversationPrompt } from "../prompts";
 import { requestConnection, welcome } from "./account-steps";
 import { isGreeting } from "./commands";
@@ -108,15 +109,19 @@ export function handleReportMessage(
       sourceEventId: ctx.event.id,
     });
   }
+  let queued = 0;
   if (plan.media.length > 0) {
-    recordMediaIntake(core, {
+    queued = recordMediaIntake(core, {
       conversationId: ctx.conversationId,
       participantId: binding.participantId,
       draftId: draft.id,
       sourceEntryId,
       media: plan.media,
     });
-    draft = reopenForFiles(writer, draft);
+    if (queued < plan.media.length && !toldOfLimit(core, ctx.conversationId))
+      writer.say("intake.limited");
+    if (queued) draft = reopenForFiles(writer, draft);
+    else if (!text) return;
   }
 
   const work: Working = { content: draft.content, snapshot: draft.snapshot, changed: false };
@@ -173,6 +178,6 @@ export function handleReportMessage(
     return;
   }
   finish(writer, draft, work, external, ctx.draft ? "message" : "story", {
-    ask: plan.media.length === 0,
+    ask: queued === 0,
   });
 }

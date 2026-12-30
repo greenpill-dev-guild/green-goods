@@ -4,6 +4,9 @@ import { readControl } from "./controls";
 import { isPauseControl } from "./coordinator/commands";
 import { inTransaction } from "./database";
 import { findChannelSubject, resolveChannelSubject, resolveConversation } from "./identity-store";
+import { filesWaiting } from "./media-intake";
+import { MAX_FILES_WAITING } from "./media/quota";
+import { bindingForSubject } from "./participants";
 import type { ReportingCore } from "./runtime";
 import type { InboundMessageEvent, NormalizedInboundEvent } from "./transport";
 
@@ -52,6 +55,7 @@ export function acceptInboundEvent(
     let subjectId: string | null = null;
     let state: InboxEventRow["state"] = "pending";
     let expiresAt: number | null = null;
+    let stored = event;
 
     if (event.kind === "message") {
       const provisionalExpiry = now + core.settings.preConsentRetentionMs;
@@ -67,6 +71,17 @@ export function acceptInboundEvent(
         event.chat,
         provisionalExpiry
       ).id;
+      if (event.media?.length) {
+        const binding = bindingForSubject(core, subjectId);
+        const waiting = binding ? filesWaiting(core, binding.participantId) : 0;
+        stored = {
+          ...event,
+          media: event.media.map((file, index) => ({
+            ...file,
+            waitingLimitReached: waiting + index >= MAX_FILES_WAITING,
+          })),
+        };
+      }
       if (!activeConsentId(core, subjectId, "processing", core.settings.noticeVersion)) {
         state = "quarantined";
         expiresAt = provisionalExpiry;
@@ -89,7 +104,7 @@ export function acceptInboundEvent(
         kind: event.kind,
         conversation: conversationId,
         subject: subjectId,
-        payload: core.keyring.seal(JSON.stringify(event), payloadContext(id)),
+        payload: core.keyring.seal(JSON.stringify(stored), payloadContext(id)),
         state,
         now,
         expires: expiresAt,

@@ -1,6 +1,7 @@
 import type { ConversationWriter } from "./coordinator/writer";
 import type { DraftRecord } from "./drafts";
 import { enqueueJob } from "./jobs";
+import { MAX_FILES_WAITING } from "./media/quota";
 import type { ReportingCore } from "./runtime";
 import type { InboundMediaReference } from "./transport";
 
@@ -128,7 +129,7 @@ export function settleFileBatch(
 }
 
 /** How many of a person's files, across every chat linked to them, are still to be processed. */
-function filesWaiting(core: ReportingCore, participantId: string): number {
+export function filesWaiting(core: ReportingCore, participantId: string): number {
   const row = core.db
     .query(
       `SELECT count(*) AS waiting FROM media_assets a
@@ -147,18 +148,20 @@ export function recordMediaIntake(
     sourceEntryId: string;
     media: readonly InboundMediaReference[];
   }
-): string[] {
+): number {
   const now = core.clock.now();
-  return input.media.map((reference, ordinal) => {
+  let queued = 0;
+  const waiting = filesWaiting(core, input.participantId);
+  for (const [ordinal, reference] of input.media.entries()) {
     const id = core.ids.id();
-    // Counted as the file arrives: its job runs after the ones ahead of it have settled.
-    const waitingAhead = filesWaiting(core, input.participantId);
-    core.db
+    // Files in earlier messages may have joined the queue since intake.
+    const refused = reference.waitingLimitReached || waiting + queued >= MAX_FILES_WAITING;
+    const inserted = core.db
       .query(
         `INSERT OR IGNORE INTO media_assets
            (id, conversation_id, participant_id, draft_id, source_entry_id, ordinal, provider_ref_ciphertext,
-            declared_mime, asset_kind, state, created_at, updated_at)
-         VALUES ($id, $conversation, $participant, $draft, $source, $ordinal, $ref, $mime, $kind, 'received', $now, $now)`
+            declared_mime, asset_kind, state, acknowledged_at, created_at, updated_at)
+         VALUES ($id, $conversation, $participant, $draft, $source, $ordinal, $ref, $mime, $kind, $state, $ack, $now, $now)`
       )
       .run({
         id,
@@ -170,14 +173,17 @@ export function recordMediaIntake(
         ref: core.keyring.seal(JSON.stringify(reference), `media_assets.provider_ref:${id}`),
         mime: reference.declaredMime ?? null,
         kind: declaredAssetKind(reference.declaredMime),
+        state: refused ? "unsupported" : "received",
+        ack: refused ? now : null,
         now,
       });
+    if (refused || !inserted.changes) continue;
     enqueueJob(core, {
       kind: "process_media",
       subjectId: id,
       dedupeKey: `media:${input.sourceEntryId}:${ordinal}`,
-      payload: { waitingAhead },
     });
-    return id;
-  });
+    queued++;
+  }
+  return queued;
 }
