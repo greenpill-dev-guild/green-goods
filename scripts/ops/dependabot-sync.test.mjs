@@ -11,8 +11,8 @@ const rootManifest = { name: "fixture", overrides: { hono: "4.13.7", vite: "8.2.
 const manifests = () => ({
   "package.json": structuredClone(rootManifest),
   "packages/agent/package.json": { dependencies: { hono: "4.13.7" } },
-  "packages/client/package.json": { devDependencies: { vite: "8.2.1" } },
-  "packages/admin/package.json": { devDependencies: { vite: "8.2.1" } },
+  "packages/app/package.json": { devDependencies: { vite: "8.2.1" } },
+  "packages/hub/package.json": { devDependencies: { vite: "8.2.1" } },
 });
 const upgrade = (before, file, section, name, value) => {
   const after = structuredClone(before);
@@ -32,28 +32,28 @@ test("an Agent Hono upgrade updates the root override", () => {
 
 test("a Vite upgrade aligns root and sibling pins while preserving independent lines and range prefixes", () => {
   const before = manifests();
-  before["packages/admin/package.json"].devDependencies.vite = "~8.2.1";
+  before["packages/hub/package.json"].devDependencies.vite = "~8.2.1";
   before["docs/package.json"] = { devDependencies: { vite: "^7.3.0" } };
-  const { manifests: result } = alignPins(before, upgrade(before, "packages/client/package.json", "devDependencies", "vite", "8.2.4"));
+  const { manifests: result } = alignPins(before, upgrade(before, "packages/app/package.json", "devDependencies", "vite", "8.2.4"));
   assert.equal(result["package.json"].overrides.vite, "8.2.4");
   assert.equal(result["package.json"].devDependencies.vite, "8.2.4");
-  assert.equal(result["packages/admin/package.json"].devDependencies.vite, "~8.2.4");
+  assert.equal(result["packages/hub/package.json"].devDependencies.vite, "~8.2.4");
   assert.equal(result["docs/package.json"].devDependencies.vite, "^7.3.0");
 });
 
 test("conflicting upgrades and root-pin downgrades fail instead of choosing a version", () => {
   const before = manifests();
-  const after = upgrade(before, "packages/client/package.json", "devDependencies", "vite", "8.2.4");
-  after["packages/admin/package.json"].devDependencies.vite = "8.2.5";
+  const after = upgrade(before, "packages/app/package.json", "devDependencies", "vite", "8.2.4");
+  after["packages/hub/package.json"].devDependencies.vite = "8.2.5";
   assert.throws(() => alignPins(before, after), /Conflicting/);
   before["package.json"].overrides.vite = "8.2.6";
-  assert.throws(() => alignPins(before, upgrade(before, "packages/client/package.json", "devDependencies", "vite", "8.2.4")), /downgrade/);
+  assert.throws(() => alignPins(before, upgrade(before, "packages/app/package.json", "devDependencies", "vite", "8.2.4")), /downgrade/);
 });
 
 test("workspace upgrades preserve independent root direct pins without a global override", () => {
   for (const [rootVersion, file, previous, next] of [
     ["8.2.4", "docs/package.json", "7.3.0", "7.3.1"],
-    ["7.3.0", "packages/client/package.json", "8.2.1", "8.2.4"],
+    ["7.3.0", "packages/app/package.json", "8.2.1", "8.2.4"],
   ]) {
     const before = manifests();
     delete before["package.json"].overrides.vite;

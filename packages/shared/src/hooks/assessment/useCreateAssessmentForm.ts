@@ -15,10 +15,6 @@ export {
   assessmentStepFields,
 } from "../../modules/assessment/create-form";
 
-// ---------------------------------------------------------------------------
-// Hook
-// ---------------------------------------------------------------------------
-
 export function useCreateAssessmentForm() {
   return useForm<CreateAssessmentFormInput, unknown, CreateAssessmentFormOutput>({
     resolver: zodResolver(createAssessmentFormSchema),
@@ -26,5 +22,3 @@ export function useCreateAssessmentForm() {
     defaultValues: createDefaultAssessmentForm(),
   });
 }
-
-export type UseCreateAssessmentFormReturn = ReturnType<typeof useCreateAssessmentForm>;

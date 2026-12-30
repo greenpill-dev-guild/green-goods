@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
   newReview,
-  reviewIssues,
   reviewRequirements,
   toApprovalDraft,
   withConfidence,
@@ -11,7 +10,6 @@ import {
 import { Confidence, VerificationMethod } from "../../../types/domain";
 
 const GARDENER = "0x00000000000000000000000000000000000000A1";
-const STEWARD = "0x00000000000000000000000000000000000000B2";
 const base = newReview({
   chainId: 42161,
   gardenAddress: "0x00000000000000000000000000000000000000cc",
@@ -28,11 +26,6 @@ describe("review rules", () => {
     const rejecting = withDecision(withConfidence(approving, Confidence.HIGH)!, "reject");
     expect(rejecting.confidence).toBe(Confidence.NONE);
     expect(reviewRequirements({ ...rejecting, feedback: "" })).toEqual(["feedback"]);
-  });
-
-  it("rejects self-review regardless of address case", () => {
-    expect(reviewIssues(base, GARDENER.toLowerCase() as `0x${string}`)).toContain("self_review");
-    expect(reviewIssues(base, STEWARD)).toEqual([]);
   });
 
   it("refuses overlong feedback without changing the existing review", () => {

@@ -11,7 +11,6 @@ export function useWorkImages() {
   const setImages = createDispatchAdapter(() => useWorkFlowStore.getState().images, update);
   return { images, setImages };
 }
-export type UseWorkImagesReturn = ReturnType<typeof useWorkImages>;
 
 export function useWorkPreviewUrls(files: File[]): string[] {
   const owner = useId();

@@ -11,8 +11,8 @@ implementation facts; the [ontology](.claude/context/ontology.md) owns shared do
 |---|---|---|
 | Contracts | Solidity, deployment and upgrade wrappers, Foundry tests | [packages/contracts/AGENTS.md](packages/contracts/AGENTS.md) |
 | Shared | Hooks, providers, stores, domain modules, i18n, UI foundations | [packages/shared/AGENTS.md](packages/shared/AGENTS.md) |
-| Client | Green Goods Website and the installed Green Goods App | [packages/client/AGENTS.md](packages/client/AGENTS.md) |
-| Admin | Green Goods Hub, the steward surface | [packages/admin/AGENTS.md](packages/admin/AGENTS.md) |
+| App | Green Goods Website and the installed Green Goods App | [packages/app/AGENTS.md](packages/app/AGENTS.md) |
+| Hub | Green Goods Hub, the steward surface | [packages/hub/AGENTS.md](packages/hub/AGENTS.md) |
 | Agent | Messaging and webhook runtime | [packages/agent/AGENTS.md](packages/agent/AGENTS.md) |
 | Indexer | Envio event indexing | [packages/indexer/AGENTS.md](packages/indexer/AGENTS.md) |
 | QA | Private QA recording application | [packages/qa/AGENTS.md](packages/qa/AGENTS.md) |
@@ -20,6 +20,9 @@ implementation facts; the [ontology](.claude/context/ontology.md) owns shared do
 
 Service and script entrypoints are in [scripts/README.md](scripts/README.md). Execution plans
 live in `.plans/{ideas|backlog|active}/`; code, tests, and CI must not depend on `.plans/`.
+Green Goods v3 is the local garden build planned in
+[.plans/ideas/green-goods-local/spec.md](.plans/ideas/green-goods-local/spec.md). Read it before
+planning or building v3 work.
 
 ## Essential rules
 
@@ -57,13 +60,13 @@ row whose enforcer is only the shared guards has no floor.
 | Mainnet deploys and live broadcasts need out-of-band confirmation | the shared guards ask, the Claude hook warns and the Codex hook blocks a broadcast or Safe signature whose last `--network` or `-n` is live, a contracts broadcast not pinned to a test network, and the release operator | `.agents/policy.json` `mainnet-*`, `production-broadcast`, `vercel-prod`, `fly-deploy` |
 | No env files under `packages/*` | file-tool edits to a `.env` or `.env.*` file in `packages/*` are blocked, and the shared guards also block them anywhere else except `.env.example`; shell writes such as `cp` or a `>` redirect pass | `.agents/policy.json` `package-env`, `~/.agents/guards` `secret-edit`, `.claude/settings.json`, `.codex/hooks/edit_policy.sh` |
 | No secrets in Git | push protection for the secret patterns GitHub supports; the shared guards block reading a `.env` or `.env.*` file other than `.env.example` with Read, Grep or most shell programs, and the repository hooks block common readers such as `cat`, `grep` or `sed` | GitHub secret scanning, `~/.agents/guards` `secret-read`, `scripts/harness/command-policy.mjs` |
-| React hooks live in `packages/shared/src/hooks` | file-tool edits to app hook folders are blocked in both harnesses; exported hooks defined in Client or Admin fail lint | `.agents/policy.json` `client-hooks`, `admin-hooks`, `check-react-patterns.js` |
-| Admin, Client, Agent and Indexer consume Shared through its declared exports | lint | `check-react-patterns.js` rule 11 |
-| No new raw timers (in React modules), raw listeners or address strings in Shared, Client and Admin | shrink-only lint baseline | `check-react-patterns.js`, `scripts/quality/data/lint-rules-baseline.json` |
+| React hooks live in `packages/shared/src/hooks` | file-tool edits to app hook folders are blocked in both harnesses; exported hooks defined in App or Hub fail lint | `.agents/policy.json` `app-hooks`, `hub-hooks`, `check-react-patterns.js` |
+| Hub, App, Agent and Indexer consume Shared through its declared exports | lint | `check-react-patterns.js` rule 11 |
+| No new raw timers (in React modules), raw listeners or address strings in Shared, App and Hub | shrink-only lint baseline | `check-react-patterns.js`, `scripts/quality/data/lint-rules-baseline.json` |
 | Shared imports `DEFAULT_CHAIN_ID` from `config/default-chain`, not `config/blockchain` | structure check | `check-source-structure.js` |
 | Package boundaries, placement and file size | structure check in each package workflow; the extension has no workflow, and QA has neither a workflow nor `src` | `check-source-structure.js` |
 | The structure and React-pattern debt baselines only shrink | growth against the base fails | `check-source-structure.js`, `check-react-patterns.js` |
-| The shared `logger`, not `console`, in Client, Admin, Shared and Agent `src` | lint with warnings denied, the logger module and test files aside | `.oxlintrc.json` `no-console` |
+| The shared `logger`, not `console`, in App, Hub, Shared and Agent `src` | lint with warnings denied, the logger module and test files aside | `.oxlintrc.json` `no-console` |
 | Lockfile and release-age gate | frozen installs; a minimum release age when versions are resolved | `.github/actions/setup-js`, `bunfig.toml` |
 | Report changes to sensitive surfaces | the shared guards print a notice on file-tool edits to manifests, the lockfile, workflows, `.agents`, `.claude` and `.codex`, and critical paths | `.agents/policy.json` `config-*`, `critical-*` |
 | An answer, audit or review request does not authorize edits | on a turn whose prompt the shared guards read as a question, review, audit, plan or discussion, they block file-tool edits, commits, pushes, `gh` pull request and issue writes, `sed -i`, redirects and file commands into the repository, and MCP writes such as `save_issue`; a script that writes for itself passes | `~/.agents/guards` `read-only-turn` |
@@ -80,9 +83,9 @@ row whose enforcer is only the shared guards has no floor.
 | Contract source, tests, scripts, deployments and config; workflows; the root and `packages/*` guides; `CLAUDE.md`; `.claude` except the design decision log (`.claude/skills/design/decision-log.md`), which design and QA sessions append to without a lead review; `.codex`; and root env files have code owners | review requests | `.github/CODEOWNERS` |
 | Local guides exist and name commands that exist; the skills link and `CLAUDE.md` as an import stay intact | guidance check | `check-codex-docs.js` |
 | Plan hubs live in `.plans/{ideas,backlog,active}` | plan hub validation in CI checks the layout inside `.plans`; a hub-shaped folder elsewhere is never found | `scripts/harness/plan-hub.mjs validate` |
-| A release that touches authenticated surfaces needs an attestation | when the selector's `browser-proof` paths changed (they also catch public-only routes such as `packages/client/src/routes/PublicShell.tsx`), the release gate exits blocked unless an attestation names `authenticated Brave`, carries a `YYYY-MM-DD` date and adds 12 or more characters, which filler can supply; other intents leave `browser-proof` advisory | `scripts/data/validation-policy.json`, `scripts/dev/ci-local.js` `validateAttestation` |
+| A release that touches authenticated surfaces needs an attestation | when the selector's `browser-proof` paths changed (they also catch public-only routes such as `packages/app/src/routes/PublicShell.tsx`), the release gate exits blocked unless an attestation names `authenticated Brave`, carries a `YYYY-MM-DD` date and adds 12 or more characters, which filler can supply; other intents leave `browser-proof` advisory | `scripts/data/validation-policy.json`, `scripts/dev/ci-local.js` `validateAttestation` |
 | Brave only for the DevTools MCP wrapper | a local launch refuses other browsers; a remote endpoint is not checked | `scripts/mcp/brave-devtools.mjs` |
-| WebMCP exposes only public-safe tools | pinned tools and routes | `packages/client/src/__tests__/webmcp.test.ts` |
+| WebMCP exposes only public-safe tools | pinned tools and routes | `packages/app/src/__tests__/webmcp.test.ts` |
 | Linear is the backlog | GitHub Issues are off; issues saved through a `save_issue` MCP tool are shape-checked | repository settings, the `lint-linear-issue.sh` hook |
 
 Review alone holds the rest: reading the nearest `AGENTS.md`, inspecting `git status` before
@@ -97,7 +100,7 @@ option value, a notice for edits to `AGENTS.md`, choosing the default chain thro
 contracts files, `docs/AGENTS.md` and package env files, Linear writes through other paths, the
 logger in QA, the extension and `docs/src`, `context.log` rather than `console` in the indexer,
 Shared's declared exports in contracts tooling, raw timers outside React modules and the three
-ratcheted patterns outside Shared, Client and Admin, the structure of an extension-only change in
+ratcheted patterns outside Shared, App and Hub, the structure of an extension-only change in
 CI, QA's source layout, staging a folder or another session's files by name, `git revert`, `rm`
 and file-tool overwrites of another session's work, `--force-with-lease` to other branches, a
 branch change in a later turn of a session that asked for one earlier, files a script writes for
@@ -186,7 +189,7 @@ before PR approval; local proof alone does not establish merge readiness.
   and builds on the current head; for contracts, the full local gate, consumer suites and builds
   included.
 - **Sensitive:** Agent runtime, indexer lifecycle/retry behavior, plan evidence, validation or
-  migration tooling, admin workflow state, client journeys, and read-only Shared hooks that left
+  migration tooling, hub workflow state, app journeys, and read-only Shared hooks that left
   the critical tier. Inspect failure and recovery.
 - **Routine:** documentation, stories, cleanup, and test-only refactors without runtime changes,
   unless the changed guidance or command introduces sensitive consumer risk.
@@ -206,7 +209,7 @@ here instead of restating them.
    `scripts/data/validation-policy.json` selects the manual `browser-proof` check for exactly these
    paths. Every other surface accepts labeled mock-auth localhost, Storybook, or CI Playwright
    rendered proof; do not report that evidence as authenticated. A change to rendered UI (`.tsx`
-   or `.css` in Client, Admin, or Shared's components and styles) selects the manual
+   or `.css` in App, Hub, or Shared's components and styles) selects the manual
    `rendered-proof` check: captures at 375 and 1280 wide, labeled per rule 1.
 3. **Brave specifically is required only for WebMCP, the browser-extension path, and installed-PWA
    behavior.** For rendered DOM and CSS proof any Chromium engine is equivalent when labeled.
@@ -232,7 +235,7 @@ checks, label its output as such, and never for authenticated-class proof. It ca
 `chrome-devtools-mcp` package because that is the protocol package name, but the executable must
 be Brave; it rejects Google Chrome, Chrome for Testing, Chromium, and Edge paths. Native WebMCP
 discovery requires a Brave build that exposes `document.modelContext`. WebMCP v1 covers only
-public-safe client/browser routes via `packages/client/src/webmcp.ts`; do not expose secrets,
+public-safe client/browser routes via `packages/app/src/webmcp.ts`; do not expose secrets,
 private data, hidden admin actions, onchain writes, destructive operations, or background-only
 actions as WebMCP tools.
 
@@ -252,7 +255,7 @@ actions as WebMCP tools.
 | PostHog queries | [Surface selection and privacy](.claude/context/posthog-questions.md); select the project before every query |
 | Contract deployment or upgrade review | [Contracts guide](packages/contracts/AGENTS.md#phase-aware-artifact-review); distinguish pending broadcast from post-broadcast blockers |
 | Plans, team coordination, or hub closeout | `plan`; use its closeout procedure and preserve the owning hub's execution truth |
-| Commit, push, PR, or release | `ship` and the [validation pipeline](.claude/context/validation-pipeline.md) |
+| Commit, push, PR, or release | `ship-change` and the [validation pipeline](.claude/context/validation-pipeline.md) |
 | Claude-specific browser tools or Codex dispatch | [Claude harness notes](.claude/context/claude-code.md) |
 
 ## Linear Workspace
@@ -283,7 +286,7 @@ or owning handoff; unknown timing and human attention stay unknown.
 ## Shared skills and harness configuration
 
 Edit shared skills in `.claude/skills`; `.agents/skills` is its symlinked Codex discovery path. Do
-not replace the symlink with a second copy. The review, debug, plan, ship and research skills come
+not replace the symlink with a second copy. The review, debug, plan, ship-change and research skills come
 from the shared agent kit (dev-surfaces `agents/kit/skills`): change their method there first, and
 keep Green Goods specifics in `.agents/adapter.md`, which they read. Project-specific settings and
 hooks live in `.claude/settings.json` and `.codex/`; they enforce tool behavior beyond prose

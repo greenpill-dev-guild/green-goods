@@ -1,9 +1,9 @@
 import type { CommitmentCycle, CommitmentPool } from "envio";
 
+import { createCycle } from "./commitment-pool-factories";
 import {
   commitmentCycleType,
   commitmentPoolType,
-  createCycle,
   cycleAllocationUnset,
   cursorWins,
   poolingEntityId,

@@ -10,8 +10,8 @@
   },
   "pack": {
     "id": "green-goods",
-    "version": "2.2.0",
-    "released_at": "2026-12-19"
+    "version": "2.2.3",
+    "released_at": "2026-12-28"
   },
   "meaning_changes": [
     {
@@ -607,7 +607,7 @@
         ],
         "docs": "docs/docs/reference/glossary.generated.mdx"
       },
-      "note": "Represented by a Season-type commitment cycle of the garden's pool (CycleType.Season, cycleType SEASON in the indexer and Shared), in any state; at most one is open per pool. Not the same as Season One or Season Two, the network-wide program periods that span gardens. Season One appears in the product only as an editorial window, the public archive's Vol. I (SEASON_ONE_WINDOW in usePublicVolume), not as a commitment cycle; Season Two has no product representation yet.",
+      "note": "Represented by a Season-type commitment cycle of the garden's pool (CycleType.Season, cycleType SEASON in the indexer and Shared), in any state; at most one is open per pool. Not the same as Season One or Season Two, the network-wide program periods that span gardens. Neither has a product representation yet.",
       "relationships": [
         {
           "to": "commitment-cycle",
@@ -5113,6 +5113,13 @@
           "symbol": "SelfAttestation"
         }
       ],
+      "tested_by": [
+        {
+          "file": "packages/contracts/test/unit/WorkApprovalResolver.t.sol",
+          "test": "test_revert_SelfAttestation_OperatorApprovesOwnWork"
+        }
+      ],
+      "applies_to": ["public-chain"],
       "holes": [],
       "source_status": "implemented"
     },

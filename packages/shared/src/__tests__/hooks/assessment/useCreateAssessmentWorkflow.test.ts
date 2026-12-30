@@ -65,16 +65,11 @@ const mocks = vi.hoisted(() => ({
   waitForAttestation: vi.fn(),
   schemaConstructor: vi.fn(),
   schemaEncode: vi.fn(),
-  browserProviderConstructor: vi.fn(),
-  getSigner: vi.fn(),
   scheduleIndexerRefetch: vi.fn(),
   cancelIndexerRefetch: vi.fn(),
   progressiveCallback: undefined as undefined | (() => void),
 }));
 
-vi.mock("../../../providers/Auth", () => ({
-  useAuthState: () => ({ authMode: mocks.authMode }),
-}));
 vi.mock("../../../hooks/auth/usePrimaryAddress", () => ({
   usePrimaryAddress: () =>
     mocks.authMode === "passkey" ? mocks.primaryAddress : mocks.walletAddress,
@@ -173,20 +168,6 @@ vi.mock("../../../hooks/utils/useTimeout", () => ({
       start: mocks.scheduleIndexerRefetch,
       cancel: mocks.cancelIndexerRefetch,
     };
-  },
-}));
-
-vi.mock("ethers", () => ({
-  ethers: {
-    BrowserProvider: class BrowserProvider {
-      constructor(transport: unknown) {
-        mocks.browserProviderConstructor(transport);
-      }
-
-      getSigner(address: string) {
-        return mocks.getSigner(address);
-      }
-    },
   },
 }));
 
@@ -321,7 +302,6 @@ describe("useCreateAssessmentWorkflow", () => {
       .mockResolvedValueOnce({ cid: "bafy-config" });
     mocks.ensureChain.mockResolvedValue(undefined);
     mocks.readyWalletClient.mockImplementation(async () => mocks.walletClient);
-    mocks.getSigner.mockResolvedValue({ address: OPERATOR_ADDRESS });
     mocks.schemaEncode.mockReturnValue("0xencoded-assessment");
     mocks.waitForAttestation.mockResolvedValue(ATTESTATION_UID);
     mocks.easAttest.mockResolvedValue({ wait: mocks.waitForAttestation });

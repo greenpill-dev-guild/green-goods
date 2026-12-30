@@ -9,8 +9,8 @@ source_of_truth:
   - LICENSE
   - package.json
   - packages/shared/package.json
-  - packages/client/package.json
-  - packages/admin/package.json
+  - packages/app/package.json
+  - packages/hub/package.json
   - packages/agent/package.json
   - packages/agent/src/services/db/core.ts
   - packages/indexer/package.json

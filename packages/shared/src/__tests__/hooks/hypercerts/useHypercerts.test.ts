@@ -19,10 +19,6 @@ vi.mock("../../../modules/work/work-visibility", async (original) => ({
   readWorkVisibility: classification.read,
 }));
 
-// ============================================
-// Mocks
-// ============================================
-
 const mockGetGardenHypercerts = vi.fn();
 const mockGetHypercertById = vi.fn();
 const mockGetHypercertFromSdkApi = vi.fn();
@@ -67,10 +63,6 @@ import {
   createMockHypercertRecord,
   MOCK_ADDRESSES,
 } from "../../test-utils/mock-factories";
-
-// ============================================
-// Test Suite
-// ============================================
 
 describe("useHypercerts", () => {
   let queryClient: QueryClient;
@@ -147,10 +139,6 @@ describe("useHypercerts", () => {
     expect(result.current.isLoading).toBe(false);
   });
 
-  // ============================================
-  // Default state
-  // ============================================
-
   describe("default state", () => {
     it("returns empty arrays and null when no params", () => {
       const { result } = renderHookWithQueryClient(() => useHypercerts(), {
@@ -164,9 +152,7 @@ describe("useHypercerts", () => {
     });
   });
 
-  // ============================================
   // List mode (gardenId, no hypercertId)
-  // ============================================
 
   describe("list mode", () => {
     it("fetches hypercerts for a garden", async () => {
@@ -280,10 +266,6 @@ describe("useHypercerts", () => {
     });
   });
 
-  // ============================================
-  // Older hypercerts (PRD-1086)
-  // ============================================
-
   describe("older hypercerts", () => {
     /** A garden with 120 hypercerts, newest first, read the way the indexer limits a list. */
     const minted = Array.from({ length: 120 }, (_, index) =>
@@ -379,10 +361,6 @@ describe("useHypercerts", () => {
     });
   });
 
-  // ============================================
-  // Detail mode (hypercertId)
-  // ============================================
-
   describe("detail mode", () => {
     it("fetches a single hypercert by ID with Envio fallback", async () => {
       const record = createMockHypercertRecord({ id: "hc-detail" });
@@ -457,9 +435,7 @@ describe("useHypercerts", () => {
     });
   });
 
-  // ============================================
   // Optimistic data & sync status
-  // ============================================
 
   describe("optimistic data", () => {
     const optimisticData: OptimisticHypercertData = {
@@ -529,10 +505,6 @@ describe("useHypercerts", () => {
       expect(result.current.hypercert?.title).toBe("Real Indexed Cert");
     });
   });
-
-  // ============================================
-  // refetch
-  // ============================================
 
   describe("refetch", () => {
     it("provides a refetch function", async () => {

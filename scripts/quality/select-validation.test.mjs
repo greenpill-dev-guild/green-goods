@@ -214,7 +214,7 @@ test("scoped format tolerates paths Biome does not handle", () => {
   for (const changedPath of [
     "docs/docs/reference/glossary.generated.mdx",
     "packages/contracts/src/Garden.sol",
-    ".github/workflows/client.yml",
+    ".github/workflows/app.yml",
   ]) {
     for (const intent of ["diagnose", "review", "qa"]) {
       const plan = selectValidation({ intent, changedPaths: [changedPath] });
@@ -237,7 +237,7 @@ test("a clean checkpoint is an explicit no-op", () => {
 });
 
 test("test-only shared changes stay in Shared and select the direct typecheck", () => {
-  const changedPath = "packages/shared/src/__tests__/components/FormWizard.test.tsx";
+  const changedPath = "packages/shared/src/__tests__/components/StatusBadge.test.tsx";
   const plan = selectValidation({
     intent: "checkpoint",
     checkpointScope: "lane",
@@ -253,13 +253,14 @@ test("test-only shared changes stay in Shared and select the direct typecheck", 
   ]);
   assert.equal(
     plan.checks.find((check) => check.id === "shared-test").command,
-    "bun run test src/__tests__/components/FormWizard.test.tsx",
+    "bun run test src/__tests__/components/StatusBadge.test.tsx",
   );
+  // A test skips the full rule set in the fast pass but is still held to the import-loop rule.
   assert.equal(
     plan.checks.find((check) => check.id === "lint").command,
-    `bunx @biomejs/biome lint --no-errors-on-unmatched '${changedPath}'`,
+    `bun --bun run oxlint -A all -D import/no-cycle '${changedPath}' --deny-warnings`,
   );
-  assert.ok(!ids(plan).includes("client-test"));
+  assert.ok(!ids(plan).includes("app-test"));
   assert.ok(!ids(plan).includes("ontology"));
   assert.deepEqual(
     selectExpectedWorkflows({ changedPaths: [changedPath], intent: "merge", ci: true }),
@@ -268,17 +269,17 @@ test("test-only shared changes stay in Shared and select the direct typecheck", 
 });
 
 test("story-only changes select story typing and quality without runtime or browser proof", () => {
-  const changedPath = "packages/admin/src/components/Layout/AccountSurface.stories.tsx";
+  const changedPath = "packages/hub/src/components/Layout/AccountSurface.stories.tsx";
   const plan = selectValidation({ intent: "qa", changedPaths: [changedPath] });
 
-  assert.deepEqual(plan.surfaces, ["admin"]);
-  assert.deepEqual(plan.changes, [{ path: changedPath, kind: "story", surface: "admin" }]);
-  assert.deepEqual(ids(plan), ["format", "lint", "admin-test-typecheck", "story-quality"]);
-  assert.ok(!ids(plan).includes("admin-test"));
+  assert.deepEqual(plan.surfaces, ["hub"]);
+  assert.deepEqual(plan.changes, [{ path: changedPath, kind: "story", surface: "hub" }]);
+  assert.deepEqual(ids(plan), ["format", "lint", "hub-test-typecheck", "story-quality"]);
+  assert.ok(!ids(plan).includes("hub-test"));
   assert.ok(!ids(plan).includes("browser-proof"));
   assert.deepEqual(
     selectExpectedWorkflows({ changedPaths: [changedPath], intent: "merge", ci: true }),
-    ["Admin", "Design", "Supply Chain Guardrails"],
+    ["Design", "Hub", "Supply Chain Guardrails"],
   );
 });
 
@@ -303,12 +304,12 @@ test("Storybook configuration changes select a static build", () => {
 });
 
 test("workspace package manifests stay on their owning surfaces", () => {
-  const changedPaths = ["packages/admin/package.json", "packages/client/package.json"];
+  const changedPaths = ["packages/hub/package.json", "packages/app/package.json"];
   const plan = selectValidation({ intent: "checkpoint", changedPaths });
 
-  assert.deepEqual(plan.surfaces, ["client", "admin"]);
-  assert.ok(ids(plan).includes("admin-test"));
-  assert.ok(ids(plan).includes("client-test"));
+  assert.deepEqual(plan.surfaces, ["app", "hub"]);
+  assert.ok(ids(plan).includes("hub-test"));
+  assert.ok(ids(plan).includes("app-test"));
   for (const unrelated of [
     "contracts-build",
     "contracts-test",
@@ -320,7 +321,7 @@ test("workspace package manifests stay on their owning surfaces", () => {
   }
   assert.deepEqual(
     selectExpectedWorkflows({ changedPaths, intent: "merge", ci: true }),
-    ["Admin", "Client", "Docs", "Supply Chain Guardrails"],
+    ["App", "Docs", "Hub", "Supply Chain Guardrails"],
   );
 });
 
@@ -331,8 +332,8 @@ test("a lockfile-only change retains package validation and dependency integrity
     "contracts",
     "shared",
     "indexer",
-    "client",
-    "admin",
+    "app",
+    "hub",
     "agent",
     "docs",
   ]);
@@ -342,8 +343,8 @@ test("a lockfile-only change retains package validation and dependency integrity
     "contracts-test",
     "shared-test",
     "indexer-test",
-    "client-test",
-    "admin-test",
+    "app-test",
+    "hub-test",
     "agent-test",
     "docs-build",
     "supply-chain",
@@ -353,11 +354,11 @@ test("a lockfile-only change retains package validation and dependency integrity
   assert.deepEqual(
     selectExpectedWorkflows({ changedPaths: ["bun.lock"], intent: "merge", ci: true }),
     [
-      "Admin",
       "Agent",
-      "Client",
+      "App",
       "Contracts",
       "Docs",
+      "Hub",
       "Indexer",
       "Shared",
       "Supply Chain Guardrails",
@@ -365,10 +366,10 @@ test("a lockfile-only change retains package validation and dependency integrity
   );
 });
 
-test("client changes select the staged Card Endow boundary", () => {
+test("app changes select the staged Card Endow boundary", () => {
   const plan = selectValidation({
     intent: "qa",
-    changedPaths: ["packages/client/src/views/Public/Vaults.tsx"],
+    changedPaths: ["packages/app/src/views/Public/Vaults.tsx"],
   });
 
   assert.ok(ids(plan).includes("staged-modules"));
@@ -403,18 +404,18 @@ test("lane checkpoint scopes format and lint to explicitly supplied paths", () =
   const plan = selectValidation({
     intent: "checkpoint",
     checkpointScope: "lane",
-    changedPaths: ["packages/client/src/components/Panel.tsx"],
+    changedPaths: ["packages/app/src/components/Panel.tsx"],
   });
 
   assert.equal(plan.requestedCheckpointScope, "lane");
   assert.equal(plan.checkpointScope, "lane");
   assert.equal(
     plan.checks.find((check) => check.id === "format").command,
-    "bunx @biomejs/biome format --no-errors-on-unmatched 'packages/client/src/components/Panel.tsx'",
+    "bunx @biomejs/biome format --no-errors-on-unmatched 'packages/app/src/components/Panel.tsx'",
   );
   assert.equal(
     plan.checks.find((check) => check.id === "lint").command,
-    "bun --bun run oxlint 'packages/client/src/components/Panel.tsx' --deny-warnings",
+    "bun --bun run oxlint 'packages/app/src/components/Panel.tsx' --deny-warnings",
   );
 });
 
@@ -422,7 +423,7 @@ test("workspace checkpoint keeps repository-wide format and lint commands", () =
   const plan = selectValidation({
     intent: "checkpoint",
     checkpointScope: "workspace",
-    changedPaths: ["packages/client/src/components/Panel.tsx"],
+    changedPaths: ["packages/app/src/components/Panel.tsx"],
   });
 
   assert.equal(plan.checkpointScope, "workspace");
@@ -439,7 +440,7 @@ test("lane lint gives scripts the root lint's unused-binding pass, not the full 
 
   assert.equal(
     plan.checks.find((check) => check.id === "lint").command,
-    "bun --bun run oxlint -A all -W no-unused-vars 'scripts/quality/select-validation.mjs' --deny-warnings",
+    "bun --bun run oxlint -A all -W no-unused-vars -D import/no-cycle 'scripts/quality/select-validation.mjs' --deny-warnings",
   );
 });
 
@@ -451,7 +452,7 @@ test("push lint gives a changed .mts script the unused-binding pass", () => {
 
   assert.equal(
     plan.checks.find((check) => check.id === "lint").command,
-    "bun --bun run oxlint -A all -W no-unused-vars 'scripts/lib/env-parity.d.mts' --deny-warnings",
+    "bun --bun run oxlint -A all -W no-unused-vars -D import/no-cycle 'scripts/lib/env-parity.d.mts' --deny-warnings",
   );
 });
 
@@ -459,9 +460,9 @@ test("push lint runs both root lint passes on a mixed change and keeps the root 
   const plan = selectValidation({
     intent: "push",
     changedPaths: [
-      "packages/client/src/components/Panel.tsx",
+      "packages/app/src/components/Panel.tsx",
       "docs/src/components/Hero.tsx",
-      "packages/client/scripts/check-bundle.mjs",
+      "packages/app/scripts/check-bundle.mjs",
       "scripts/lib/browser-minimum-gate.js",
       "scripts/README.md",
     ],
@@ -469,8 +470,8 @@ test("push lint runs both root lint passes on a mixed change and keeps the root 
 
   assert.equal(
     plan.checks.find((check) => check.id === "lint").command,
-    "bun --bun run oxlint 'packages/client/src/components/Panel.tsx' --deny-warnings && " +
-      "bun --bun run oxlint -A all -W no-unused-vars 'docs/src/components/Hero.tsx' 'packages/client/scripts/check-bundle.mjs' --deny-warnings",
+    "bun --bun run oxlint 'packages/app/src/components/Panel.tsx' --deny-warnings && " +
+      "bun --bun run oxlint -A all -W no-unused-vars -D import/no-cycle 'docs/src/components/Hero.tsx' 'packages/app/scripts/check-bundle.mjs' --deny-warnings",
   );
 });
 
@@ -494,26 +495,26 @@ test("validation tooling paths escalate to sensitive risk", () => {
 test("work inspection adds qualified browser proof without forcing a package build", () => {
   const plan = selectValidation({
     intent: "qa",
-    changedPaths: ["packages/client/src/views/Home/Garden/Work.tsx"],
-    testPaths: { client: ["src/views/Home/Garden/Work.test.tsx"] },
+    changedPaths: ["packages/app/src/views/Home/Garden/Work.tsx"],
+    testPaths: { app: ["src/views/Home/Garden/Work.test.tsx"] },
   });
 
   assert.deepEqual(ids(plan), [
     "format",
     "lint",
-    "client-test",
+    "app-test",
     "staged-modules",
     "ontology",
     "rendered-proof",
     "browser-work-exploration",
   ]);
   assert.equal(
-    plan.checks.find((check) => check.id === "client-test").command,
+    plan.checks.find((check) => check.id === "app-test").command,
     "bun run test src/views/Home/Garden/Work.test.tsx",
   );
   assert.equal(
     plan.checks.find((check) => check.id === "lint").command,
-    "bun --bun run oxlint 'packages/client/src/views/Home/Garden/Work.tsx' --deny-warnings",
+    "bun --bun run oxlint 'packages/app/src/views/Home/Garden/Work.tsx' --deny-warnings",
   );
   assert.equal(plan.budget.targetSeconds, 90);
   // The qualified browser journey adds a measured cost; QA warns without dropping proof.
@@ -537,7 +538,7 @@ test("QA app UI changes require rendered browser proof for readiness", () => {
 });
 
 test("a rendered UI change asks for labeled captures, advisory, and never at release", () => {
-  const view = "packages/client/src/views/Home/Garden/GardenPage.tsx";
+  const view = "packages/app/src/views/Home/Garden/GardenPage.tsx";
   for (const intent of ["qa", "push", "merge"]) {
     const plan = selectValidation({ intent, changedPaths: [view] });
     const proof = plan.checks.find((check) => check.id === "rendered-proof");
@@ -546,9 +547,9 @@ test("a rendered UI change asks for labeled captures, advisory, and never at rel
   }
   assert.ok(!ids(selectValidation({ intent: "release", changedPaths: [view] })).includes("rendered-proof"));
   for (const path of [
-    "packages/client/src/views/Home/Garden/__tests__/GardenPage.test.tsx",
+    "packages/app/src/views/Home/Garden/__tests__/GardenPage.test.tsx",
     "packages/shared/src/components/Button/Button.stories.tsx",
-    "packages/admin/src/views/storybookCanvasHarness.tsx",
+    "packages/hub/src/views/storybookCanvasHarness.tsx",
     "packages/shared/src/hooks/auth/useAuthContext.ts",
   ]) {
     assert.ok(!ids(selectValidation({ intent: "push", changedPaths: [path] })).includes("rendered-proof"), path);
@@ -556,10 +557,10 @@ test("a rendered UI change asks for labeled captures, advisory, and never at rel
 });
 
 test("browser proof is advisory in every intent and never blocks a plan", () => {
-  const changedPath = "packages/client/src/routes/SessionGate.tsx";
+  const changedPath = "packages/app/src/routes/SessionGate.tsx";
   const input = {
     changedPaths: [changedPath],
-    testPaths: { client: ["src/__tests__/routes/SessionGate.test.tsx"] },
+    testPaths: { app: ["src/__tests__/routes/SessionGate.test.tsx"] },
     environment: { capabilities: { dependencies: true, authenticatedBrave: false } },
   };
   const push = selectValidation({ intent: "push", ...input });
@@ -620,10 +621,10 @@ test("browser proof is advisory in every intent and never blocks a plan", () => 
 
 test("browser proof is selected for the authenticated surface class only", () => {
   for (const ordinaryUiPath of [
-    "packages/client/src/components/Panel.tsx",
-    "packages/client/src/views/Home/Garden/Work.tsx",
-    "packages/client/src/index.css",
-    "packages/admin/src/views/Garden/SubmitWork.tsx",
+    "packages/app/src/components/Panel.tsx",
+    "packages/app/src/views/Home/Garden/Work.tsx",
+    "packages/app/src/index.css",
+    "packages/hub/src/views/Garden/SubmitWork.tsx",
     "packages/shared/src/components/Button/Button.tsx",
   ]) {
     const plan = selectValidation({ intent: "readiness", changedPaths: [ordinaryUiPath] });
@@ -640,7 +641,6 @@ test("browser proof is selected for the authenticated surface class only", () =>
     "packages/shared/src/modules/wallet/send-flow.ts",
     "packages/shared/src/modules/transactions/passkey-sender.ts",
     "packages/shared/src/modules/job-queue/index.ts",
-    "packages/shared/src/modules/work/passkey-submission.ts",
     "packages/shared/src/modules/work/wallet-submission/submit-work.ts",
     "packages/shared/src/modules/offline-content/index.ts",
     "packages/shared/src/modules/profile-avatar/index.ts",
@@ -649,18 +649,18 @@ test("browser proof is selected for the authenticated surface class only", () =>
     "packages/shared/src/hooks/profile/index.ts",
     "packages/shared/src/hooks/app/useOffline.ts",
     "packages/shared/src/workflows/auth-passkey-adapters.ts",
-    "packages/client/src/routes/WalletRuntimeProviders.tsx",
-    "packages/client/src/sw/sw.ts",
-    "packages/client/src/views/Login/Login.tsx",
-    "packages/client/src/views/Profile/InstallCta.tsx",
-    "packages/client/src/views/Home/WalletSheet/index.tsx",
-    "packages/client/src/components/Pwa/sheetStyles.ts",
-    "packages/client/src/config/pwaManifest.ts",
-    "packages/client/src/PwaApp.tsx",
-    "packages/client/src/bootstrapPwa.tsx",
-    "packages/client/src/main.tsx",
-    "packages/client/src/router.tsx",
-    "packages/client/src/App.tsx",
+    "packages/app/src/routes/WalletRuntimeProviders.tsx",
+    "packages/app/src/sw/sw.ts",
+    "packages/app/src/views/Login/Login.tsx",
+    "packages/app/src/views/Profile/InstallCta.tsx",
+    "packages/app/src/views/Home/WalletSheet/index.tsx",
+    "packages/app/src/components/Pwa/sheetStyles.ts",
+    "packages/app/src/config/pwaManifest.ts",
+    "packages/app/src/PwaApp.tsx",
+    "packages/app/src/bootstrapPwa.tsx",
+    "packages/app/src/main.tsx",
+    "packages/app/src/router.tsx",
+    "packages/app/src/App.tsx",
   ]) {
     const plan = selectValidation({ intent: "readiness", changedPaths: [authenticatedPath] });
     const browserProof = plan.checks.find((check) => check.id === "browser-proof");
@@ -669,9 +669,9 @@ test("browser proof is selected for the authenticated surface class only", () =>
     assert.equal(browserProof.state, "advisory");
   }
   for (const validationOnlyPath of [
-    "packages/client/src/__tests__/routes/SessionGate.test.tsx",
+    "packages/app/src/__tests__/routes/SessionGate.test.tsx",
     "packages/shared/src/modules/work/__tests__/submit.test.ts",
-    "packages/client/src/views/Profile/Profile.stories.tsx",
+    "packages/app/src/views/Profile/Profile.stories.tsx",
   ]) {
     const plan = selectValidation({ intent: "readiness", changedPaths: [validationOnlyPath] });
     assert.ok(!ids(plan).includes("browser-proof"), validationOnlyPath);
@@ -680,17 +680,17 @@ test("browser proof is selected for the authenticated surface class only", () =>
 
 test("a focused push plan runs even when its static estimate exceeds the budget", () => {
   const changedPaths = [
-    "packages/client/src/components/Panel.tsx",
+    "packages/app/src/components/Panel.tsx",
     "packages/shared/src/components/Button/Button.tsx",
-    "packages/admin/src/components/AdminCard.tsx",
+    "packages/hub/src/components/AdminCard.tsx",
   ];
   const focused = selectValidation({
     intent: "push",
     changedPaths,
     testPaths: {
-      client: ["src/components/Panel.test.tsx"],
+      app: ["src/components/Panel.test.tsx"],
       shared: ["src/components/Button/Button.test.tsx"],
-      admin: ["src/components/AdminCard.test.tsx"],
+      hub: ["src/components/AdminCard.test.tsx"],
     },
   });
   assert.equal(focused.budget.enforced, true);
@@ -705,8 +705,8 @@ test("a focused push plan runs even when its static estimate exceeds the budget"
     intent: "push",
     changedPaths,
     testPaths: {
-      client: ["src/components/Panel.test.tsx"],
-      admin: ["src/components/AdminCard.test.tsx"],
+      app: ["src/components/Panel.test.tsx"],
+      hub: ["src/components/AdminCard.test.tsx"],
     },
     checkIds: ["shared-test"],
   });
@@ -724,11 +724,11 @@ test("QA recording and run changes select their behavioral suite", () => {
   }
 });
 
-test("Agent-only browser dependencies select passkey proof and the Client workflow", () => {
+test("Agent-only browser dependencies select passkey proof and the App workflow", () => {
   for (const changedPath of ["packages/agent/src/api/routes/messaging.ts", "packages/agent/src/runtime/reporting.ts", "packages/agent/src/services/reporting/browser-access.ts", "packages/agent/src/__tests__/reporting/driver/server.ts"]) {
     const plan = selectValidation({ intent: "qa", changedPaths: [changedPath] });
     assert.ok(ids(plan).includes("browser-passkey"), changedPath);
-    assert.ok(selectExpectedWorkflows({ changedPaths: [changedPath] }).includes("Client"), changedPath);
+    assert.ok(selectExpectedWorkflows({ changedPaths: [changedPath] }).includes("App"), changedPath);
   }
 });
 
@@ -767,11 +767,11 @@ test("QA catalog changes require catalog tests and rendered browser proof", () =
 test("routing changes add the package build in QA", () => {
   const plan = selectValidation({
     intent: "qa",
-    changedPaths: ["packages/client/src/router.tsx"],
-    testPaths: { client: ["src/router.test.tsx"] },
+    changedPaths: ["packages/app/src/router.tsx"],
+    testPaths: { app: ["src/router.test.tsx"] },
   });
 
-  assert.ok(ids(plan).includes("client-build"));
+  assert.ok(ids(plan).includes("app-build"));
   assert.ok(ids(plan).includes("lint"));
 });
 
@@ -803,8 +803,8 @@ test("routine push uses focused owner proof inside the hard 90-second limit", ()
   for (const broadCheck of [
     "shared-typecheck",
     "shared-build",
-    "client-test",
-    "admin-test",
+    "app-test",
+    "hub-test",
     "agent-test",
     "ontology",
   ]) {
@@ -868,10 +868,10 @@ test("critical push keeps mandatory checks uncapped", () => {
     "shared-typecheck",
     "shared-test-typecheck",
     "shared-test",
-    "client-typecheck",
-    "client-test-typecheck",
-    "admin-typecheck",
-    "admin-test-typecheck",
+    "app-typecheck",
+    "app-test-typecheck",
+    "hub-typecheck",
+    "hub-test-typecheck",
     "agent-typecheck",
     "agent-test-typecheck",
   ]) {
@@ -879,12 +879,12 @@ test("critical push keeps mandatory checks uncapped", () => {
   }
   // CI's consumer workflows own the whole suites and production builds (D15, 2026-10-25).
   for (const checkId of [
-    "client-test",
-    "admin-test",
+    "app-test",
+    "hub-test",
     "agent-test",
     "shared-build",
-    "client-build",
-    "admin-build",
+    "app-build",
+    "hub-build",
     "agent-build",
   ]) {
     assert.equal(plan.checks.find((check) => check.id === checkId), undefined, checkId);
@@ -901,7 +901,7 @@ test("narrow Shared utilities keep consumer CI but skip unrelated Design and Ont
       intent: "merge",
       ci: true,
     }),
-    ["Admin", "Agent", "Client", "Shared", "Supply Chain Guardrails"],
+    ["Agent", "App", "Hub", "Shared", "Supply Chain Guardrails"],
   );
 });
 
@@ -944,13 +944,13 @@ test("a contract artifact keeps D15's critical-qa shape in QA; only a push expan
   const changedPaths = ["packages/contracts/deployments/11155111-latest.json"];
   const qa = ids(selectValidation({ intent: "qa", changedPaths, mutationPaths: [] }));
   // Consumers prove themselves with typechecks in QA, as on develop before D16; no whole suites.
-  for (const id of ["client-typecheck", "admin-typecheck", "client-test-typecheck", "admin-test-typecheck"]) {
+  for (const id of ["app-typecheck", "hub-typecheck", "app-test-typecheck", "hub-test-typecheck"]) {
     assert.ok(qa.includes(id), id);
   }
-  for (const id of ["client-test", "admin-test", "shared-test", "client-build"]) assert.ok(!qa.includes(id), id);
+  for (const id of ["app-test", "hub-test", "shared-test", "app-build"]) assert.ok(!qa.includes(id), id);
   // The push keeps the whole pre-D15 gate: consumer suites and builds run locally.
   const push = ids(selectValidation({ intent: "push", changedPaths, mutationPaths: [] }));
-  for (const id of ["client-test", "admin-test", "client-build"]) assert.ok(push.includes(id), id);
+  for (const id of ["app-test", "hub-test", "app-build"]) assert.ok(push.includes(id), id);
 });
 
 test("focused Solidity tests use the contracts match-path wrapper", () => {
@@ -1005,8 +1005,8 @@ test("mutation-rich shared hooks retain the critical override", () => {
     assert.ok(plan.checks.find((check) => check.id === "shared-test")?.mandatory, changedPath);
     // The override mandates the consumers' typechecks; a consumer suite runs only when the author
     // names one of its tests, and CI owns running them whole (D15, 2026-10-25).
-    assert.ok(plan.checks.find((check) => check.id === "client-typecheck")?.mandatory, changedPath);
-    assert.equal(plan.checks.find((check) => check.id === "client-test"), undefined, changedPath);
+    assert.ok(plan.checks.find((check) => check.id === "app-typecheck")?.mandatory, changedPath);
+    assert.equal(plan.checks.find((check) => check.id === "app-test"), undefined, changedPath);
   }
 });
 
@@ -1021,13 +1021,13 @@ test("shared public API changes include direct consumers", () => {
     "lint",
     "shared-typecheck",
     "shared-test",
-    "client-test",
-    "admin-test",
+    "app-test",
+    "hub-test",
     "agent-typecheck",
     "agent-test",
     "source-structure",
   ]);
-  for (const surface of ["shared", "client", "admin", "agent"]) {
+  for (const surface of ["shared", "app", "hub", "agent"]) {
     assert.equal(
       plan.checks.find((check) => check.id === `${surface}-test`)?.command,
       turboTestCommand(surface),
@@ -1054,8 +1054,8 @@ test("declared shared subpath barrels classify as public source", () => {
 
 test("eligible local package tests route through Turbo with package-relative binaries", () => {
   for (const [intent, changedPaths, expectedSurfaces] of [
-    ["checkpoint", ["packages/client/src/components/Panel.tsx"], ["client"]],
-    ["readiness", ["docs/README.md"], ["shared", "client", "admin", "agent", "indexer", "docs"]],
+    ["checkpoint", ["packages/app/src/components/Panel.tsx"], ["app"]],
+    ["readiness", ["docs/README.md"], ["shared", "app", "hub", "agent", "indexer", "docs"]],
     ["ship", ["packages/agent/src/index.ts"], ["agent"]],
     ["merge", ["packages/indexer/src/EventHandlers.ts"], ["indexer"]],
   ]) {
@@ -1078,23 +1078,23 @@ test("eligible local package tests route through Turbo with package-relative bin
 test("focused, CI, and release package tests keep their package scripts", () => {
   const focused = selectValidation({
     intent: "checkpoint",
-    changedPaths: ["packages/client/src/components/Panel.tsx"],
-    testPaths: { client: ["src/components/Panel.test.tsx"] },
+    changedPaths: ["packages/app/src/components/Panel.tsx"],
+    testPaths: { app: ["src/components/Panel.test.tsx"] },
   });
   assert.equal(
-    focused.checks.find((check) => check.id === "client-test")?.command,
+    focused.checks.find((check) => check.id === "app-test")?.command,
     "bun run test src/components/Panel.test.tsx",
   );
 
   const ci = selectValidation({
     intent: "merge",
     ci: true,
-    changedPaths: ["packages/admin/src/views/Garden/SubmitWork.tsx"],
+    changedPaths: ["packages/hub/src/views/Garden/SubmitWork.tsx"],
   });
-  assert.equal(ci.checks.find((check) => check.id === "admin-test")?.command, "bun run test");
+  assert.equal(ci.checks.find((check) => check.id === "hub-test")?.command, "bun run test");
 
   const release = selectValidation({ intent: "release", changedPaths: ["docs/README.md"] });
-  for (const surface of ["shared", "client", "admin", "agent", "indexer", "contracts", "docs"]) {
+  for (const surface of ["shared", "app", "hub", "agent", "indexer", "contracts", "docs"]) {
     assert.equal(
       release.checks.find((check) => check.id === `${surface}-test`)?.command,
       "bun run test",
@@ -1107,16 +1107,16 @@ test("Turbo consumer inputs ignore shared specs without hiding shared test utili
   const turbo = JSON.parse(readFileSync(new URL("../../turbo.json", import.meta.url), "utf8"));
   const sharedInputs = turbo.tasks["@green-goods/shared#test"].inputs;
   assert.ok(!sharedInputs.includes("../contracts/.generated/**"));
-  assert.ok(sharedInputs.includes("../client/src/**"));
-  assert.ok(sharedInputs.includes("../admin/src/**"));
+  assert.ok(sharedInputs.includes("../app/src/**"));
+  assert.ok(sharedInputs.includes("../hub/src/**"));
 
-  for (const surface of ["shared", "client", "admin", "agent", "indexer"]) {
+  for (const surface of ["shared", "app", "hub", "agent", "indexer"]) {
     const inputs = turbo.tasks[`@green-goods/${surface}#test`].inputs;
     assert.ok(inputs.includes("../../scripts/dev/node-cli.js"), `${surface}:node-cli`);
     assert.ok(inputs.includes("../../scripts/lib/dev-shared.js"), `${surface}:dev-shared`);
   }
 
-  for (const surface of ["client", "admin", "agent"]) {
+  for (const surface of ["app", "hub", "agent"]) {
     const inputs = turbo.tasks[`@green-goods/${surface}#test`].inputs;
     assert.ok(inputs.includes("../shared/src/**"), surface);
     assert.ok(inputs.includes("!../shared/src/**/*.test.*"), surface);
@@ -1337,8 +1337,8 @@ test("ship scopes docs-only work to the exact impacted strict surface", () => {
   assert.ok(plan.checks.every((check) => check.mandatory));
 });
 
-test("push requires focused client proof while ship retains the full local surface", () => {
-  const changedPath = "packages/client/src/components/Panel.tsx";
+test("push requires focused app proof while ship retains the full local surface", () => {
+  const changedPath = "packages/app/src/components/Panel.tsx";
   const push = selectValidation({
     intent: "push",
     checkpointScope: "lane",
@@ -1358,13 +1358,13 @@ test("push requires focused client proof while ship retains the full local surfa
   const focusedPush = selectValidation({
     intent: "push",
     changedPaths: [changedPath],
-    testPaths: { client: ["src/components/Panel.test.tsx"] },
+    testPaths: { app: ["src/components/Panel.test.tsx"] },
   });
   assert.equal(focusedPush.status, "ready");
   assert.deepEqual(ids(focusedPush), [
     "format",
     "lint",
-    "client-test",
+    "app-test",
     "docs-authority",
     "staged-modules",
     "source-structure",
@@ -1380,9 +1380,9 @@ test("push requires focused client proof while ship retains the full local surfa
   const shipExpected = [
     "format",
     "lint",
-    "client-test-typecheck",
-    "client-test",
-    "client-build",
+    "app-test-typecheck",
+    "app-test",
+    "app-build",
     "staged-modules",
     "source-structure",
     "design-guardrails",
@@ -1398,8 +1398,8 @@ test("push requires focused client proof while ship retains the full local surfa
 
 test("push keeps test-only proof focused while strict intents preserve owning gates", () => {
   for (const [changedPath, surface] of [
-    ["packages/admin/src/__tests__/components/CanvasLayout.test.tsx", "admin"],
-    ["packages/shared/src/__tests__/components/FormWizard.test.tsx", "shared"],
+    ["packages/hub/src/__tests__/components/CanvasLayout.test.tsx", "hub"],
+    ["packages/shared/src/__tests__/components/StatusBadge.test.tsx", "shared"],
   ]) {
     const push = selectValidation({ intent: "push", changedPaths: [changedPath] });
     assert.deepEqual(ids(push), [
@@ -1443,19 +1443,19 @@ test("push keeps test-only proof focused while strict intents preserve owning ga
   }
 });
 
-test("scoped admin ship selects exactly the accepted nine checks", () => {
+test("scoped hub ship selects exactly the accepted nine checks", () => {
   const plan = selectValidation({
     intent: "ship",
-    changedPaths: ["packages/admin/src/views/Garden/SubmitWork.tsx"],
+    changedPaths: ["packages/hub/src/views/Garden/SubmitWork.tsx"],
   });
 
-  assert.deepEqual(plan.surfaces, ["admin"]);
+  assert.deepEqual(plan.surfaces, ["hub"]);
   assert.deepEqual(ids(plan), [
     "format",
     "lint",
-    "admin-test-typecheck",
-    "admin-test",
-    "admin-build",
+    "hub-test-typecheck",
+    "hub-test",
+    "hub-build",
     "source-structure",
     "design-guardrails",
     "rendered-proof",
@@ -1481,7 +1481,7 @@ test("critical Work path packages/shared/src/modules/work/submit.ts retains its 
 
     assert.equal(plan.risk, "critical", changedPath);
     assert.equal(plan.status, "ready", changedPath);
-    assert.deepEqual(plan.surfaces, ["shared", "client", "admin", "agent"], changedPath);
+    assert.deepEqual(plan.surfaces, ["shared", "app", "hub", "agent"], changedPath);
     // Providers shape the authenticated session and work submission and its metadata strip are
     // the offline upload path, so they carry the advisory browser-proof reminder; the work hook
     // does not.
@@ -1505,10 +1505,10 @@ test("critical Work path packages/shared/src/modules/work/submit.ts retains its 
         "shared-typecheck",
         "shared-test-typecheck",
         "shared-test",
-        "client-typecheck",
-        "client-test-typecheck",
-        "admin-typecheck",
-        "admin-test-typecheck",
+        "app-typecheck",
+        "app-test-typecheck",
+        "hub-typecheck",
+        "hub-test-typecheck",
         "agent-typecheck",
         "agent-test-typecheck",
         "docs-authority",
@@ -1521,8 +1521,8 @@ test("critical Work path packages/shared/src/modules/work/submit.ts retains its 
     for (const checkId of [
       "shared-typecheck",
       "shared-test",
-      "client-typecheck",
-      "admin-typecheck",
+      "app-typecheck",
+      "hub-typecheck",
       "agent-typecheck",
     ]) {
       assert.equal(
@@ -1546,7 +1546,7 @@ test("contract artifacts select contract strict checks and impacted consumers", 
     changedPaths: ["packages/contracts/abis/GardenAccount.json"],
   });
 
-  assert.deepEqual(plan.surfaces, ["contracts", "shared", "indexer", "client", "admin"]);
+  assert.deepEqual(plan.surfaces, ["contracts", "shared", "indexer", "app", "hub"]);
   assert.deepEqual(ids(plan), [
     "format",
     "lint",
@@ -1555,12 +1555,12 @@ test("contract artifacts select contract strict checks and impacted consumers", 
     "shared-test-typecheck",
     "shared-test",
     "shared-build",
-    "client-test-typecheck",
-    "client-test",
-    "client-build",
-    "admin-test-typecheck",
-    "admin-test",
-    "admin-build",
+    "app-test-typecheck",
+    "app-test",
+    "app-build",
+    "hub-test-typecheck",
+    "hub-test",
+    "hub-build",
     "indexer-test",
     "indexer-build",
     "indexer-contract-events",
@@ -1573,15 +1573,15 @@ test("contract artifacts select contract strict checks and impacted consumers", 
 });
 
 test("local merge and merge --ci select identical checks while preserving CI package scripts", () => {
-  const changedPaths = ["packages/admin/src/views/Garden/SubmitWork.tsx"];
+  const changedPaths = ["packages/hub/src/views/Garden/SubmitWork.tsx"];
   const local = selectValidation({ intent: "merge", changedPaths });
   const ci = selectValidation({ intent: "merge", ci: true, changedPaths });
   const emptyCi = selectValidation({ intent: "merge", ci: true, changedPaths: [] });
   const expected = [
     "format",
     "lint",
-    "admin-test",
-    "admin-build",
+    "hub-test",
+    "hub-build",
     "source-structure",
     "design-guardrails",
     "rendered-proof",
@@ -1594,13 +1594,13 @@ test("local merge and merge --ci select identical checks while preserving CI pac
   assert.equal(local.checks.find((check) => check.id === "format").command, "bunx @biomejs/biome format .");
   assert.equal(ci.checks.find((check) => check.id === "format").command, "bunx @biomejs/biome format .");
   assert.equal(
-    local.checks.find((check) => check.id === "admin-test").command,
-    turboTestCommand("admin", "merge"),
+    local.checks.find((check) => check.id === "hub-test").command,
+    turboTestCommand("hub", "merge"),
   );
-  assert.equal(ci.checks.find((check) => check.id === "admin-test").command, "bun run test");
+  assert.equal(ci.checks.find((check) => check.id === "hub-test").command, "bun run test");
   assert.deepEqual(
-    local.checks.filter((check) => !["format", "admin-test"].includes(check.id)),
-    ci.checks.filter((check) => !["format", "admin-test"].includes(check.id)),
+    local.checks.filter((check) => !["format", "hub-test"].includes(check.id)),
+    ci.checks.filter((check) => !["format", "hub-test"].includes(check.id)),
   );
   assert.ok(local.checks.every((check) => check.mandatory));
   assert.ok(ci.checks.every((check) => check.mandatory));
@@ -1610,8 +1610,8 @@ test("local merge and merge --ci select identical checks while preserving CI pac
 
 test("strict test typechecks follow only impacted typed surfaces", () => {
   for (const [changedPath, expected] of [
-    ["packages/client/src/components/Panel.tsx", ["client-test-typecheck"]],
-    ["packages/admin/src/views/Garden/SubmitWork.tsx", ["admin-test-typecheck"]],
+    ["packages/app/src/components/Panel.tsx", ["app-test-typecheck"]],
+    ["packages/hub/src/views/Garden/SubmitWork.tsx", ["hub-test-typecheck"]],
     ["packages/agent/src/index.ts", ["agent-test-typecheck"]],
     ["docs/README.md", []],
   ]) {
@@ -1633,12 +1633,12 @@ test("readiness and release remain full scope while empty ship falls back to ful
     "shared-test-typecheck",
     "shared-test",
     "shared-build",
-    "client-test-typecheck",
-    "client-test",
-    "client-build",
-    "admin-test-typecheck",
-    "admin-test",
-    "admin-build",
+    "app-test-typecheck",
+    "app-test",
+    "app-build",
+    "hub-test-typecheck",
+    "hub-test",
+    "hub-build",
     "agent-typecheck",
     "agent-test-typecheck",
     "agent-test",
@@ -1656,8 +1656,8 @@ test("readiness and release remain full scope while empty ship falls back to ful
     "contracts",
     "shared",
     "indexer",
-    "client",
-    "admin",
+    "app",
+    "hub",
     "agent",
     "docs",
   ];
@@ -1669,7 +1669,7 @@ test("readiness and release remain full scope while empty ship falls back to ful
     assert.deepEqual(ids(plan).filter((id) => id !== "seam-fingerprints"), fullStrictChecks, intent);
     assert.equal(ids(plan).includes("seam-fingerprints"), intent === "release", intent);
     assert.ok(plan.checks.every((check) => check.mandatory), intent);
-    for (const surface of ["shared", "client", "admin", "agent", "indexer", "contracts", "docs"]) {
+    for (const surface of ["shared", "app", "hub", "agent", "indexer", "contracts", "docs"]) {
       const expected =
         intent === "readiness" && surface !== "contracts"
           ? turboTestCommand(surface, intent)
@@ -1695,7 +1695,7 @@ test("readiness and release remain full scope while empty ship falls back to ful
       "bunx @biomejs/biome format .",
       intent,
     );
-    for (const surface of ["shared", "client", "admin", "agent", "indexer", "docs"]) {
+    for (const surface of ["shared", "app", "hub", "agent", "indexer", "docs"]) {
       assert.equal(
         plan.checks.find((check) => check.id === `${surface}-test`)?.command,
         turboTestCommand(surface, intent),
@@ -1709,7 +1709,7 @@ test("readiness and release remain full scope while empty ship falls back to ful
 
 test("ordinary source checkpoints do not invent the full supply-chain suite", () => {
   for (const changedPath of [
-    "packages/client/src/components/Panel.tsx",
+    "packages/app/src/components/Panel.tsx",
     "packages/shared/src/components/Button.tsx",
   ]) {
     const plan = selectValidation({ intent: "checkpoint", changedPaths: [changedPath] });
@@ -1748,12 +1748,12 @@ test("receipt inputs fingerprint the materialized Turbo command", () => {
     intent: "checkpoint",
     base: "base-sha",
     head: "head-sha",
-    changedPaths: ["packages/client/src/components/Panel.tsx"],
+    changedPaths: ["packages/app/src/components/Panel.tsx"],
   });
-  const clientTest = plan.checks.find((check) => check.id === "client-test");
+  const clientTest = plan.checks.find((check) => check.id === "app-test");
   const receipt = buildReceiptInputs(plan, clientTest);
 
-  assert.equal(receipt.command, turboTestCommand("client"));
+  assert.equal(receipt.command, turboTestCommand("app"));
   assert.match(receipt.fingerprint, /^[a-f0-9]{64}$/);
 });
 
@@ -1822,19 +1822,19 @@ test("git inputs include dirty and untracked paths and fingerprint their content
   t.after(() => rmSync(directory, { recursive: true, force: true }));
   const git = fixtureGit(directory);
   git("init");
-  mkdirSync(join(directory, "packages/client/src"), { recursive: true });
-  writeFileSync(join(directory, "packages/client/src/app.ts"), "export const value = 1;\n");
+  mkdirSync(join(directory, "packages/app/src"), { recursive: true });
+  writeFileSync(join(directory, "packages/app/src/app.ts"), "export const value = 1;\n");
   git("add", ".");
   git("commit", "-m", "test: seed fixture");
 
   const clean = resolveGitInputs({ changedPaths: [], base: "HEAD", head: "HEAD" }, { cwd: directory });
   assert.deepEqual(clean.changedPaths, []);
 
-  writeFileSync(join(directory, "packages/client/src/app.ts"), "export const value = 2;\n");
+  writeFileSync(join(directory, "packages/app/src/app.ts"), "export const value = 2;\n");
   mkdirSync(join(directory, "docs"));
   writeFileSync(join(directory, "docs/new.md"), "new\n");
   const dirty = resolveGitInputs({ changedPaths: [], base: "HEAD", head: "HEAD" }, { cwd: directory });
-  assert.deepEqual(dirty.changedPaths, ["docs/new.md", "packages/client/src/app.ts"]);
+  assert.deepEqual(dirty.changedPaths, ["docs/new.md", "packages/app/src/app.ts"]);
   assert.notEqual(dirty.workingCopyFingerprint, clean.workingCopyFingerprint);
 
   writeFileSync(join(directory, "docs/new.md"), "changed again\n");
@@ -1844,12 +1844,12 @@ test("git inputs include dirty and untracked paths and fingerprint their content
   );
   assert.notEqual(changedAgain.workingCopyFingerprint, dirty.workingCopyFingerprint);
 
-  writeFileSync(join(directory, "packages/client/src/app.ts"), "export const value = 2;\n   \n");
+  writeFileSync(join(directory, "packages/app/src/app.ts"), "export const value = 2;\n   \n");
   const trailingWhitespace = resolveGitInputs(
     { changedPaths: [], base: "HEAD", head: "HEAD" },
     { cwd: directory },
   );
-  writeFileSync(join(directory, "packages/client/src/app.ts"), "export const value = 2;\n      \n");
+  writeFileSync(join(directory, "packages/app/src/app.ts"), "export const value = 2;\n      \n");
   const changedTrailingWhitespace = resolveGitInputs(
     { changedPaths: [], base: "HEAD", head: "HEAD" },
     { cwd: directory },
@@ -1897,8 +1897,8 @@ test("git inputs fingerprint committed patches larger than Node's default buffer
   t.after(() => rmSync(directory, { recursive: true, force: true }));
   const git = fixtureGit(directory);
   git("init");
-  mkdirSync(join(directory, "packages/client/src"), { recursive: true });
-  const sourcePath = join(directory, "packages/client/src/large-fixture.ts");
+  mkdirSync(join(directory, "packages/app/src"), { recursive: true });
+  const sourcePath = join(directory, "packages/app/src/large-fixture.ts");
   writeFileSync(sourcePath, "export const baseline = true;\n");
   git("add", ".");
   git("commit", "-m", "test: seed large diff fixture");
@@ -1911,7 +1911,7 @@ test("git inputs fingerprint committed patches larger than Node's default buffer
     { changedPaths: [], base: "HEAD~1", head: "HEAD" },
     { cwd: directory },
   );
-  assert.deepEqual(inputs.changedPaths, ["packages/client/src/large-fixture.ts"]);
+  assert.deepEqual(inputs.changedPaths, ["packages/app/src/large-fixture.ts"]);
   assert.match(inputs.workingCopyFingerprint, /^[a-f0-9]{64}$/);
 });
 
@@ -1995,9 +1995,9 @@ test("lane fingerprint ignores an unrelated dirty plan while workspace fingerpri
   t.after(() => rmSync(directory, { recursive: true, force: true }));
   const git = fixtureGit(directory);
   git("init");
-  mkdirSync(join(directory, "packages/client/src"), { recursive: true });
+  mkdirSync(join(directory, "packages/app/src"), { recursive: true });
   mkdirSync(join(directory, ".plans/active/unrelated"), { recursive: true });
-  const sourcePath = join(directory, "packages/client/src/app.ts");
+  const sourcePath = join(directory, "packages/app/src/app.ts");
   const planPath = join(directory, ".plans/active/unrelated/plan.todo.md");
   writeFileSync(sourcePath, "export const value = 1;\n");
   writeFileSync(planPath, "# Baseline plan\n");
@@ -2010,10 +2010,10 @@ test("lane fingerprint ignores an unrelated dirty plan while workspace fingerpri
     base: "HEAD",
     head: "HEAD",
     checkpointScope: "lane",
-    changedPaths: ["packages/client/src/app.ts"],
+    changedPaths: ["packages/app/src/app.ts"],
   };
   const lane = resolveGitInputs(options, { cwd: directory });
-  assert.deepEqual(lane.changedPaths, ["packages/client/src/app.ts"]);
+  assert.deepEqual(lane.changedPaths, ["packages/app/src/app.ts"]);
 
   writeFileSync(planPath, "# Unrelated dirty plan changed again\n");
   const laneAfterPlanChange = resolveGitInputs(options, { cwd: directory });
@@ -2051,9 +2051,9 @@ test("workflow mapping follows observable contract artifacts", () => {
       ci: true,
     }),
     [
-      "Admin",
-      "Client",
+      "App",
       "Contracts",
+      "Hub",
       "Indexer",
       "Shared",
       "Supply Chain Guardrails",
@@ -2131,7 +2131,7 @@ test("CI Gate expects exactly the workflows whose path filters start", () => {
       }
     }
     // A path CI Gate expects that does not start the workflow leaves the gate waiting until it times out.
-    // A prefix that names a file stem (packages/client/DESIGN) is probed like the filter that shares it.
+    // A prefix that names a file stem (packages/app/DESIGN) is probed like the filter that shares it.
     const prefixProbe = (prefix) => {
       const shared = prefix.endsWith("/")
         ? undefined
@@ -2186,10 +2186,10 @@ test("every package DESIGN file starts Docs, whose audit reads its spelling", ()
   assert.deepEqual(unrouted, []);
 });
 
-test("Shared test support that Client and Admin tests import reaches their suites and workflows", () => {
+test("Shared test support that App and Hub tests import reaches their suites and workflows", () => {
   const consumerWorkflows = (changedPath) =>
     selectExpectedWorkflows({ changedPaths: [changedPath], intent: "merge", ci: true }).filter((name) =>
-      ["Admin", "Agent", "Client"].includes(name),
+      ["Agent", "App", "Hub"].includes(name),
     );
   for (const changedPath of [
     "packages/shared/src/__tests__/test-utils/render-helpers.tsx",
@@ -2199,19 +2199,19 @@ test("Shared test support that Client and Admin tests import reaches their suite
     const checkpoint = ids(selectValidation({ intent: "checkpoint", changedPaths: [changedPath] }));
     for (const checkId of [
       "shared-test",
-      "client-test-typecheck",
-      "client-test",
-      "admin-test-typecheck",
-      "admin-test",
+      "app-test-typecheck",
+      "app-test",
+      "hub-test-typecheck",
+      "hub-test",
     ]) {
       assert.ok(checkpoint.includes(checkId), `${changedPath}: ${checkId}`);
     }
     assert.ok(!checkpoint.includes("agent-test"), changedPath);
-    assert.deepEqual(consumerWorkflows(changedPath), ["Admin", "Client"], changedPath);
+    assert.deepEqual(consumerWorkflows(changedPath), ["App", "Hub"], changedPath);
   }
   // Shared's own tests stay Shared's.
   const ownTest = "packages/shared/src/__tests__/hooks/app/useTheme.test.ts";
-  assert.ok(!ids(selectValidation({ intent: "checkpoint", changedPaths: [ownTest] })).includes("client-test"));
+  assert.ok(!ids(selectValidation({ intent: "checkpoint", changedPaths: [ownTest] })).includes("app-test"));
   assert.deepEqual(consumerWorkflows(ownTest), []);
 });
 
@@ -2236,11 +2236,11 @@ test("local ontology routing stays in parity with the Ontology workflow matcher"
 test("workflow mapping includes global formatting ownership for ordinary source", () => {
   assert.deepEqual(
     selectExpectedWorkflows({
-      changedPaths: ["packages/client/src/views/Home/Garden/Work.tsx"],
+      changedPaths: ["packages/app/src/views/Home/Garden/Work.tsx"],
       intent: "merge",
       ci: true,
     }),
-    ["Client", "Design", "Ontology", "Supply Chain Guardrails"],
+    ["App", "Design", "Ontology", "Supply Chain Guardrails"],
   );
   assert.deepEqual(
     selectExpectedWorkflows({
@@ -2248,7 +2248,7 @@ test("workflow mapping includes global formatting ownership for ordinary source"
       intent: "merge",
       ci: true,
     }),
-    ["Admin", "Agent", "Client", "Shared", "Supply Chain Guardrails"],
+    ["Agent", "App", "Hub", "Shared", "Supply Chain Guardrails"],
   );
   assert.deepEqual(
     selectExpectedWorkflows({
@@ -2278,12 +2278,12 @@ test("shared JS setup changes select every dependent workflow", () => {
       ci: true,
     }),
     [
-      "Admin",
       "Agent",
-      "Client",
+      "App",
       "Contracts",
       "Design",
       "Docs",
+      "Hub",
       "Indexer",
       "Shared",
       "Supply Chain Guardrails",
@@ -2293,19 +2293,19 @@ test("shared JS setup changes select every dependent workflow", () => {
 
 test("workflow mapping preserves exact live and intended trigger parity", () => {
   const cases = [
-    ["scripts/ops/upload-sourcemaps.js", ["Admin", "Client", "Supply Chain Guardrails"]],
-    ["scripts/lib/env-schema.mjs", ["Admin", "Client", "Supply Chain Guardrails"]],
-    ["scripts/lib/env-schema.test.mjs", ["Admin", "Client", "Supply Chain Guardrails"]],
-    ["scripts/lib/env-parity.mjs", ["Admin", "Client", "Supply Chain Guardrails"]],
-    ["scripts/lib/env-parity.d.mts", ["Admin", "Client", "Supply Chain Guardrails"]],
-    ["scripts/dev/env-check.js", ["Admin", "Client", "Supply Chain Guardrails"]],
+    ["scripts/ops/upload-sourcemaps.js", ["App", "Hub", "Supply Chain Guardrails"]],
+    ["scripts/lib/env-schema.mjs", ["App", "Hub", "Supply Chain Guardrails"]],
+    ["scripts/lib/env-schema.test.mjs", ["App", "Hub", "Supply Chain Guardrails"]],
+    ["scripts/lib/env-parity.mjs", ["App", "Hub", "Supply Chain Guardrails"]],
+    ["scripts/lib/env-parity.d.mts", ["App", "Hub", "Supply Chain Guardrails"]],
+    ["scripts/dev/env-check.js", ["App", "Hub", "Supply Chain Guardrails"]],
     [
       "scripts/quality/check-source-structure.js",
-      ["Admin", "Agent", "Client", "Contracts", "Indexer", "Shared", "Supply Chain Guardrails"],
+      ["Agent", "App", "Contracts", "Hub", "Indexer", "Shared", "Supply Chain Guardrails"],
     ],
     ["scripts/lib/git-guardrails.mjs", ["Contracts", "Supply Chain Guardrails"]],
     ["docs/docs/builders/testing/index.mdx", ["Design", "Docs", "Supply Chain Guardrails"]],
-    ["packages/client/DESIGN-pwa.md", ["Client", "Design", "Supply Chain Guardrails"]],
+    ["packages/app/DESIGN-pwa.md", ["App", "Design", "Supply Chain Guardrails"]],
     [
       "packages/shared/.storybook/preview.ts",
       ["Design", "Shared", "Supply Chain Guardrails"],
@@ -2314,7 +2314,7 @@ test("workflow mapping preserves exact live and intended trigger parity", () => 
     ["scripts/quality/check-story-quality.ts", ["Design", "Supply Chain Guardrails"]],
     ["vercel.json", ["Design", "Supply Chain Guardrails"]],
     ["packages/contracts/config/schemas.json", ["Contracts", "Docs", "Ontology", "Supply Chain Guardrails"]],
-    ["packages/client/src/views/Home/Garden/Assessment.tsx", ["Client", "Design", "Ontology", "Supply Chain Guardrails"]],
+    ["packages/app/src/views/Home/Garden/Assessment.tsx", ["App", "Design", "Ontology", "Supply Chain Guardrails"]],
     ["packages/indexer/schema.graphql", ["Docs", "Indexer", "Ontology"]],
     [
       "packages/indexer/src/handlers/commitment-pool-claims.ts",
@@ -2329,7 +2329,7 @@ test("workflow mapping preserves exact live and intended trigger parity", () => 
     ["bunfig.toml", ["Supply Chain Guardrails"]],
     [".npmrc", ["Supply Chain Guardrails"]],
     [".mise.toml", ["Supply Chain Guardrails"]],
-    ["biome.json", ["Admin", "Agent", "Client", "Shared", "Supply Chain Guardrails"]],
+    ["biome.json", ["Agent", "App", "Hub", "Shared", "Supply Chain Guardrails"]],
   ];
 
   for (const [changedPath, expected] of cases) {
@@ -2372,10 +2372,10 @@ test("read-only Shared hooks are sensitive and keep direct proof, Shared types a
       testPaths: { shared: ["src/__tests__/hooks/placeholder.test.ts"] },
     });
     assert.equal(focused.status, "ready", changedPath);
-    for (const id of ["shared-test", "shared-typecheck", "client-typecheck", "admin-typecheck"]) {
+    for (const id of ["shared-test", "shared-typecheck", "app-typecheck", "hub-typecheck"]) {
       assert.ok(ids(focused).includes(id), `${changedPath}: ${id}`);
     }
-    assert.ok(!ids(focused).includes("client-test"), changedPath);
+    assert.ok(!ids(focused).includes("app-test"), changedPath);
   }
 });
 
@@ -2390,7 +2390,7 @@ test("signing, sending, queue and session hooks stay critical", () => {
     "packages/shared/src/modules/transactions/batch-hold.ts",
     "packages/shared/src/modules/garden/members-batch.ts",
     "packages/shared/src/modules/garden/settings-batch.ts",
-    "packages/shared/src/hooks/client-ui/auth/useLoginScreenController.ts",
+    "packages/shared/src/hooks/app-ui/auth/useLoginScreenController.ts",
   ]) {
     const plan = selectValidation({ intent: "push", changedPaths: [changedPath] });
     assert.equal(plan.risk, "critical", changedPath);
@@ -2416,15 +2416,15 @@ test("live service submission paths retain mandatory critical proof without cont
     for (const id of [
       "shared-typecheck",
       "shared-test",
-      "client-typecheck",
-      "admin-typecheck",
+      "app-typecheck",
+      "hub-typecheck",
       "agent-typecheck",
     ]) {
       const check = plan.checks.find((entry) => entry.id === id);
       assert.ok(check?.mandatory, `${changedPath}: ${id}`);
       assert.ok(check.selectedBy.includes("critical-override"), `${changedPath}: ${id}`);
     }
-    assert.ok(!plan.checks.some((entry) => entry.id === "client-test"), `${changedPath}: client-test`);
+    assert.ok(!plan.checks.some((entry) => entry.id === "app-test"), `${changedPath}: app-test`);
   }
 });
 
@@ -2818,7 +2818,7 @@ test("measured budgets keep routine and sensitive push decisions", () => {
     ],
     // A deleted test leaves its suite unfocused: name the surviving proof. A push runs no whole
     // suite (D16), so a cheap one no longer stands in for it.
-    [{ changedPaths: ["packages/admin/src/__tests__/components/AdminDialog.test.tsx"], deletedPaths: ["packages/admin/src/__tests__/components/AdminDialog.test.tsx"] }, "routine", "needs-focus"],
+    [{ changedPaths: ["packages/hub/src/__tests__/components/AdminDialog.test.tsx"], deletedPaths: ["packages/hub/src/__tests__/components/AdminDialog.test.tsx"] }, "routine", "needs-focus"],
     [{ changedPaths: ["packages/agent/src/__tests__/analytics.test.ts"], deletedPaths: ["packages/agent/src/__tests__/analytics.test.ts"] }, "sensitive", "needs-focus"],
     [{ changedPaths: ["docs/scripts/docs-audit.test.mjs"] }, "routine", "ready"],
     [{ changedPaths: ["packages/agent/src/services/analytics.ts"] }, "sensitive", "needs-focus"],
@@ -2873,7 +2873,7 @@ test("only a test file becomes a focused run; helpers and notes under a test dir
   // A dearer suite asks for the test that exercises the helper, whatever the runner.
   for (const [path, surface, proof] of [
     ["packages/shared/src/__tests__/test-utils/query-client.ts", "shared", "src/__tests__/hooks/garden/useFilteredGardens.test.ts"],
-    ["packages/client/src/__tests__/test-utils.tsx", "client", "src/__tests__/routes/SessionGate.test.tsx"],
+    ["packages/app/src/__tests__/test-utils.tsx", "app", "src/__tests__/routes/SessionGate.test.tsx"],
     ["packages/contracts/test/helpers/DeploymentBase.sol", "contracts", "test/unit/Garden.t.sol"],
     ["packages/indexer/test/helpers/events.ts", "indexer", "test/garden.test.ts"],
   ]) {
@@ -2905,7 +2905,7 @@ test("the push gate routes test quality and generated or audited docs to the pat
     "packages/contracts/test/unit/CreditRegistry.t.sol",
     "packages/indexer/test/credit-registry.test.ts",
     "scripts/quality/select-validation.test.mjs",
-    "tests/specs/admin.smoke.spec.ts",
+    "tests/specs/hub.smoke.spec.ts",
     // test-quality checks which project each Shared test file lands in.
     "packages/shared/vitest.config.ts",
     "scripts/lib/vitest-shared-graph.mjs",
@@ -3083,8 +3083,8 @@ test("every dated plan report selects immutable-plan-reports in the push gate", 
 test("qualified browser checks follow their sources, block on missing Chromium and retain critical overrides", () => {
   for (const [id, changedPath] of [
     ['browser-passkey', 'packages/shared/src/workflows/authServices.ts'],
-    ['browser-work-exploration', 'packages/client/src/views/Home/Garden/Work.tsx'],
-    ['browser-pwa-preview', 'packages/client/src/sw/sw.ts'],
+    ['browser-work-exploration', 'packages/app/src/views/Home/Garden/Work.tsx'],
+    ['browser-pwa-preview', 'packages/app/src/sw/sw.ts'],
   ]) {
     const plan = selectValidation({ intent: 'qa', changedPaths: [changedPath], environment: { capabilities: { playwrightChromium: false } } });
     const check = plan.checks.find(item => item.id === id);
@@ -3095,14 +3095,14 @@ test("qualified browser checks follow their sources, block on missing Chromium a
   }
 });
 
-test("browser entrypoint and lifecycle edits trigger the required Client workflow", () => {
+test("browser entrypoint and lifecycle edits trigger the required App workflow", () => {
   for (const changedPath of ["scripts/dev/browser.js", "scripts/dev/test-e2e.js", "scripts/dev/node-cli.js", "scripts/lib/command-runner.mjs", "scripts/lib/dev-shared.js"]) {
-    assert.ok(selectExpectedWorkflows({ intent: "merge", ci: true, changedPaths: [changedPath] }).includes("Client"), changedPath);
+    assert.ok(selectExpectedWorkflows({ intent: "merge", ci: true, changedPaths: [changedPath] }).includes("App"), changedPath);
   }
 });
 
 test("browser proof fingerprints change with fixture, profile, toolchain and replay seed", () => {
-  const plan = selectValidation({ intent: 'qa', changedPaths: ['tests/specs/client.exploration.spec.ts'], workingCopyFingerprint: 'source-and-fixture-a' });
+  const plan = selectValidation({ intent: 'qa', changedPaths: ['tests/specs/app.exploration.spec.ts'], workingCopyFingerprint: 'source-and-fixture-a' });
   const check = plan.checks.find(item => item.id === 'browser-work-exploration');
   assert.ok(check);
   const original = buildReceiptInputs(plan, check, { environment: 'seed-17' }).fingerprint;
@@ -3133,19 +3133,19 @@ test("a Shared critical push keeps owner proof focused and adds consumer typeche
     });
     assert.equal(plan.status, "ready", changedPath);
     assert.equal(plan.budget.hardLimitSeconds, null, changedPath);
-    assert.deepEqual(plan.surfaces, ["shared", "client", "admin", "agent"], changedPath);
+    assert.deepEqual(plan.surfaces, ["shared", "app", "hub", "agent"], changedPath);
     const owner = plan.checks.find((check) => check.id === "shared-test");
     assert.ok(owner.mandatory, changedPath);
     assert.deepEqual(owner.focusedPaths, [sharedTest], changedPath);
     assert.equal(owner.command, `bun run test ${sharedTest}`, changedPath);
-    for (const surface of ["client", "admin", "agent"]) {
+    for (const surface of ["app", "hub", "agent"]) {
       const check = plan.checks.find((candidate) => candidate.id === `${surface}-typecheck`);
       assert.ok(check?.mandatory, `${changedPath} ${surface}-typecheck`);
       assert.ok(check.selectedBy.includes(`critical-consumer-types:${surface}`), `${changedPath} ${surface}`);
       assert.ok(plan.checks.find((candidate) => candidate.id === `${surface}-test-typecheck`)?.mandatory, `${changedPath} ${surface}-test-typecheck`);
     }
     // CI's consumer workflows own the whole suites and production builds.
-    for (const id of ["client-test", "admin-test", "agent-test", "shared-build", "client-build", "admin-build", "agent-build"]) {
+    for (const id of ["app-test", "hub-test", "agent-test", "shared-build", "app-build", "hub-build", "agent-build"]) {
       assert.ok(!ids(plan).includes(id), `${changedPath} selects ${id}`);
     }
   }
@@ -3155,13 +3155,13 @@ test("a Shared critical push keeps owner proof focused and adds consumer typeche
   const withConsumer = selectValidation({
     intent: "push",
     changedPaths: ["packages/shared/src/hooks/work/useDraftAutoSave.ts"],
-    testPaths: { shared: [sharedTest], client: [clientTest] },
+    testPaths: { shared: [sharedTest], app: [clientTest] },
   });
-  const consumerSuite = withConsumer.checks.find((check) => check.id === "client-test");
+  const consumerSuite = withConsumer.checks.find((check) => check.id === "app-test");
   assert.ok(consumerSuite?.mandatory);
   assert.deepEqual(consumerSuite.focusedPaths, [clientTest]);
   assert.equal(consumerSuite.command, `bun run test ${clientTest}`);
-  assert.ok(!ids(withConsumer).includes("admin-test"));
+  assert.ok(!ids(withConsumer).includes("hub-test"));
 });
 
 test("the contracts override keeps its complete local gate on a critical push", () => {
@@ -3199,35 +3199,35 @@ test("a critical qa run focuses the owner's suite and mandates consumer typechec
   assert.ok(owner.mandatory);
   assert.deepEqual(owner.focusedPaths, [sharedTest]);
   for (const id of [
-    "client-typecheck",
-    "client-test-typecheck",
-    "admin-typecheck",
-    "admin-test-typecheck",
+    "app-typecheck",
+    "app-test-typecheck",
+    "hub-typecheck",
+    "hub-test-typecheck",
     "agent-typecheck",
     "agent-test-typecheck",
   ]) {
     assert.ok(qa.checks.find((check) => check.id === id)?.mandatory, id);
   }
   // Consumer suites leave the critical qa plan unless the author names one of their tests.
-  for (const id of ["client-test", "admin-test", "agent-test"]) {
+  for (const id of ["app-test", "hub-test", "agent-test"]) {
     assert.equal(qa.checks.find((check) => check.id === id), undefined, id);
   }
   const clientTest = "src/__tests__/views/SubmitWork.test.tsx";
   const focusedConsumer = selectValidation({
     intent: "qa",
     changedPaths,
-    testPaths: { shared: [sharedTest], client: [clientTest] },
+    testPaths: { shared: [sharedTest], app: [clientTest] },
   });
-  const consumerSuite = focusedConsumer.checks.find((check) => check.id === "client-test");
+  const consumerSuite = focusedConsumer.checks.find((check) => check.id === "app-test");
   assert.deepEqual(consumerSuite?.focusedPaths, [clientTest]);
-  assert.ok(consumerSuite.selectedBy.includes("focused-test:client"));
-  assert.equal(focusedConsumer.checks.find((check) => check.id === "admin-test"), undefined);
+  assert.ok(consumerSuite.selectedBy.includes("focused-test:app"));
+  assert.equal(focusedConsumer.checks.find((check) => check.id === "hub-test"), undefined);
 
   // The cross-package checkpoint keeps the complete override: its mandatory suites run whole.
   const checkpoint = selectValidation({ intent: "checkpoint", changedPaths, testPaths: { shared: [sharedTest] } });
   assert.equal(checkpoint.risk, "critical");
   assert.deepEqual(checkpoint.checks.find((check) => check.id === "shared-test").focusedPaths, []);
-  assert.ok(checkpoint.checks.find((check) => check.id === "client-test")?.mandatory);
+  assert.ok(checkpoint.checks.find((check) => check.id === "app-test")?.mandatory);
 });
 
 test("a critical barrel change still names its test and gets no owner build", () => {
@@ -3274,10 +3274,10 @@ test("a noncritical contracts file beside a critical Shared change keeps the Sha
   assert.equal(plan.risk, "critical");
   assert.equal(plan.status, "ready");
   assert.equal(plan.budget.hardLimitSeconds, null);
-  for (const id of ["abi-artifacts", "contracts-build", "contracts-test", "contracts-verify-fast", "client-test", "client-build", "admin-test", "admin-build", "agent-test", "agent-build", "shared-build"]) {
+  for (const id of ["abi-artifacts", "contracts-build", "contracts-test", "contracts-verify-fast", "app-test", "app-build", "hub-test", "hub-build", "agent-test", "agent-build", "shared-build"]) {
     assert.ok(!ids(plan).includes(id), `${id} must not join a Shared critical push`);
   }
-  assert.ok(plan.checks.find((check) => check.id === "client-typecheck")?.mandatory);
+  assert.ok(plan.checks.find((check) => check.id === "app-typecheck")?.mandatory);
   assert.deepEqual(plan.checks.find((check) => check.id === "shared-test").focusedPaths, [sharedTest]);
 
   // A matched contract override keeps the full local gate it had before D15: the contracts gate
@@ -3292,10 +3292,10 @@ test("a noncritical contracts file beside a critical Shared change keeps the Sha
   });
   assert.equal(contracts.status, "ready");
   assert.deepEqual(contracts.ciOwned, []);
-  for (const id of ["abi-artifacts", "contracts-build", "contracts-test", "contracts-verify-fast", "client-test", "admin-test", "agent-test", "client-build", "admin-build", "agent-build"]) {
+  for (const id of ["abi-artifacts", "contracts-build", "contracts-test", "contracts-verify-fast", "app-test", "hub-test", "agent-test", "app-build", "hub-build", "agent-build"]) {
     assert.ok(contracts.checks.find((check) => check.id === id)?.mandatory, id);
   }
-  for (const id of ["contracts-test", "shared-test", "client-test"]) {
+  for (const id of ["contracts-test", "shared-test", "app-test"]) {
     assert.deepEqual(contracts.checks.find((check) => check.id === id).focusedPaths, [], id);
   }
 });
@@ -3305,11 +3305,11 @@ test("a critical push skips the CI-owned design and supply-chain conditionals li
     intent: "push",
     changedPaths: [
       "packages/shared/src/hooks/garden/useGardenJoinRequests.ts",
-      "packages/client/src/views/Garden/GardenPage.tsx",
+      "packages/app/src/views/Garden/GardenPage.tsx",
     ],
     testPaths: {
       shared: ["src/__tests__/hooks/garden/useGardenJoinRequests.test.ts"],
-      client: ["src/__tests__/views/GardenPage.test.tsx"],
+      app: ["src/__tests__/views/GardenPage.test.tsx"],
     },
   });
   assert.equal(plan.risk, "critical");
@@ -3317,24 +3317,24 @@ test("a critical push skips the CI-owned design and supply-chain conditionals li
   assert.ok(!ids(plan).includes("design-guardrails"));
   assert.ok(!ids(plan).includes("supply-chain"));
   assert.ok(ids(plan).includes("staged-modules"));
-  assert.deepEqual(plan.checks.find((check) => check.id === "client-test").focusedPaths, ["src/__tests__/views/GardenPage.test.tsx"]);
+  assert.deepEqual(plan.checks.find((check) => check.id === "app-test").focusedPaths, ["src/__tests__/views/GardenPage.test.tsx"]);
 });
 
 test("a manual critical risk makes every owner a critical owner with a typecheck and no build", () => {
-  const changedPaths = ["packages/client/src/components/Panel.tsx"];
+  const changedPaths = ["packages/app/src/components/Panel.tsx"];
   const unfocused = selectValidation({ intent: "push", risk: "critical", changedPaths });
   assert.equal(unfocused.risk, "critical");
   assert.equal(unfocused.status, "needs-focus");
 
   const clientTest = "src/__tests__/components/Panel.test.tsx";
-  const plan = selectValidation({ intent: "push", risk: "critical", changedPaths, testPaths: { client: [clientTest] } });
+  const plan = selectValidation({ intent: "push", risk: "critical", changedPaths, testPaths: { app: [clientTest] } });
   assert.equal(plan.status, "ready");
   assert.equal(plan.budget.hardLimitSeconds, null);
-  const typecheck = plan.checks.find((check) => check.id === "client-typecheck");
+  const typecheck = plan.checks.find((check) => check.id === "app-typecheck");
   assert.ok(typecheck?.mandatory);
-  assert.ok(typecheck.selectedBy.includes("critical-owner-types:client"));
-  assert.deepEqual(plan.checks.find((check) => check.id === "client-test").focusedPaths, [clientTest]);
-  assert.ok(!ids(plan).includes("client-build"));
+  assert.ok(typecheck.selectedBy.includes("critical-owner-types:app"));
+  assert.deepEqual(plan.checks.find((check) => check.id === "app-test").focusedPaths, [clientTest]);
+  assert.ok(!ids(plan).includes("app-build"));
   assert.ok(!ids(plan).includes("contracts-test"));
 });
 
@@ -3355,7 +3355,7 @@ test("an explicit --check never exempts a critical owner from naming its test", 
   const manual = selectValidation({
     intent: "push",
     risk: "critical",
-    changedPaths: ["packages/client/src/components/Panel.tsx"],
+    changedPaths: ["packages/app/src/components/Panel.tsx"],
     checkIds: ["ontology"],
   });
   assert.equal(manual.status, "needs-focus");
@@ -3389,14 +3389,14 @@ test("a critical scripts/contracts change keeps the whole contracts suite despit
 test("a critical scripts/contracts path keeps the full local gate for everything beside it", () => {
   const plan = selectValidation({
     intent: "push",
-    changedPaths: ["scripts/contracts/deploy.mjs", "packages/client/src/main.tsx"],
+    changedPaths: ["scripts/contracts/deploy.mjs", "packages/app/src/main.tsx"],
   });
   assert.equal(plan.risk, "critical");
   assert.equal(plan.status, "ready");
-  // A critical contracts change keeps its pre-D15 gate: the client entry point is built and its
+  // A critical contracts change keeps its pre-D15 gate: the app entry point is built and its
   // suite runs whole, locally, and nothing is left to CI.
-  assert.ok(plan.checks.find((check) => check.id === "client-build")?.selectedBy.includes("surface:client:build"));
-  assert.deepEqual(plan.checks.find((check) => check.id === "client-test")?.focusedPaths, []);
+  assert.ok(plan.checks.find((check) => check.id === "app-build")?.selectedBy.includes("surface:app:build"));
+  assert.deepEqual(plan.checks.find((check) => check.id === "app-test")?.focusedPaths, []);
   assert.deepEqual(plan.ciOwned, []);
   for (const id of ["abi-artifacts", "contracts-build", "contracts-test", "contracts-verify-fast"]) {
     assert.ok(plan.checks.find((check) => check.id === id)?.mandatory, id);
@@ -3418,17 +3418,17 @@ test("an explicit critical risk keeps the critical Shared shape in qa, test type
   for (const id of [
     "shared-typecheck",
     "shared-test-typecheck",
-    "client-typecheck",
-    "client-test-typecheck",
-    "admin-typecheck",
-    "admin-test-typecheck",
+    "app-typecheck",
+    "app-test-typecheck",
+    "hub-typecheck",
+    "hub-test-typecheck",
     "agent-typecheck",
     "agent-test-typecheck",
   ]) {
     assert.ok(ids(plan).includes(id), id);
   }
   assert.deepEqual(plan.checks.find((check) => check.id === "shared-test").focusedPaths, [sharedTest]);
-  for (const id of ["client-test", "admin-test", "agent-test"]) assert.ok(!ids(plan).includes(id), id);
+  for (const id of ["app-test", "hub-test", "agent-test"]) assert.ok(!ids(plan).includes(id), id);
 });
 
 test("an explicit critical risk on a contracts path brings the complete contracts gate", () => {
@@ -3452,17 +3452,17 @@ test("the policy names each Shared override completely; checkpoint and the stric
   const policy = loadPolicy();
   for (const id of [SHARED_CRITICAL_RULE_ID, "reporting-permission-payloads"]) {
     const rule = policy.criticalOverrides.find((entry) => entry.id === id);
-    assert.deepEqual(rule.checks, ["shared-typecheck", "shared-test", "client-test", "admin-test", "agent-test"], id);
+    assert.deepEqual(rule.checks, ["shared-typecheck", "shared-test", "app-test", "hub-test", "agent-test"], id);
   }
   const changedPaths = ["packages/shared/src/providers/Auth.tsx"];
   const checkpoint = selectValidation({ intent: "checkpoint", changedPaths, mutationPaths: [] });
   assert.deepEqual(
     checkpoint.checks.map((check) => `${check.id}${check.mandatory ? "*" : ""}`),
-    ["format", "lint", "shared-typecheck*", "shared-test*", "client-test*", "admin-test*", "agent-typecheck", "agent-test*", "source-structure", "browser-proof", "browser-passkey"],
+    ["format", "lint", "shared-typecheck*", "shared-test*", "app-test*", "hub-test*", "agent-typecheck", "agent-test*", "source-structure", "browser-proof", "browser-passkey"],
   );
   for (const intent of ["readiness", "ship", "merge", "release"]) {
     const plan = selectValidation({ intent, changedPaths, mutationPaths: [] });
-    for (const id of ["client-typecheck", "admin-typecheck"]) {
+    for (const id of ["app-typecheck", "hub-typecheck"]) {
       assert.ok(!ids(plan).includes(id), `${intent} must not gain ${id} from the critical override`);
     }
   }
@@ -3497,8 +3497,8 @@ test("needs-focus remediation offers --check only when no critical owner needs f
 // browser presets and whole package suites.
 const CI_OWNED_CHECKS = new Set([
   "shared-build",
-  "client-build",
-  "admin-build",
+  "app-build",
+  "hub-build",
   "agent-build",
   "storybook-build",
   "browser-passkey",
@@ -3506,7 +3506,7 @@ const CI_OWNED_CHECKS = new Set([
   "browser-pwa-preview",
   "docs-build",
 ]);
-const PACKAGE_SUITES = new Set(["shared-test", "client-test", "admin-test", "agent-test", "indexer-test", "docs-test"]);
+const PACKAGE_SUITES = new Set(["shared-test", "app-test", "hub-test", "agent-test", "indexer-test", "docs-test"]);
 
 function policyRulePaths() {
   const policy = loadPolicy();
@@ -3515,7 +3515,7 @@ function policyRulePaths() {
     for (const path of rule.exact ?? []) paths.add(path);
     for (const prefix of rule.prefixes ?? []) paths.add(prefix.endsWith("/") ? `${prefix}example.ts` : prefix);
   }
-  for (const surface of ["shared", "client", "admin", "agent", "indexer"]) {
+  for (const surface of ["shared", "app", "hub", "agent", "indexer"]) {
     for (const path of ["src/index.ts", "src/main.tsx", "src/routes/index.tsx", "package.json", "vite.config.ts", "src/__tests__/helpers/example.ts"]) {
       paths.add(`packages/${surface}/${path}`);
     }
@@ -3543,13 +3543,13 @@ test("a push leaves a check to CI only when the workflow that runs it is expecte
       const workflowRuns = (name) => workflows.includes(name);
       if (CI_OWNED_CHECKS.has(check.id)) {
         // A CI-owned check that a push keeps must lack its workflow for this path.
-        const expected = { "storybook-build": "Design", "docs-build": "Docs" }[check.id] ?? (check.id.startsWith("browser-") ? "Client" : check.id.replace(/-build$/, "").replace(/^./, (c) => c.toUpperCase()));
+        const expected = { "storybook-build": "Design", "docs-build": "Docs" }[check.id] ?? (check.id.startsWith("browser-") ? "App" : check.id.replace(/-build$/, "").replace(/^./, (c) => c.toUpperCase()));
         assert.ok(!workflowRuns(expected), `${path}: ${check.id} stays local although ${expected} runs`);
       }
       if (PACKAGE_SUITES.has(check.id) && check.focusedPaths.length === 0) {
         // A whole suite stays on a push only while the plan asks for its test, or where its
         // workflow does not run for the path.
-        const workflow = { "shared-test": "Shared", "client-test": "Client", "admin-test": "Admin", "agent-test": "Agent", "indexer-test": "Indexer", "docs-test": "Docs" }[check.id];
+        const workflow = { "shared-test": "Shared", "app-test": "App", "hub-test": "Hub", "agent-test": "Agent", "indexer-test": "Indexer", "docs-test": "Docs" }[check.id];
         assert.ok(plan.status === "needs-focus" || !workflowRuns(workflow), `${path}: ${check.id} runs whole on push`);
       }
     }
@@ -3557,28 +3557,28 @@ test("a push leaves a check to CI only when the workflow that runs it is expecte
   assert.ok(left > 20, `the push leaves work to CI for many policy paths, got ${left}`);
 });
 
-test("a push delegates the Agent reporting driver's browser proof to the now-required Client workflow", () => {
+test("a push delegates the Agent reporting driver's browser proof to the now-required App workflow", () => {
   const driver = "packages/agent/src/__tests__/reporting/driver/server.ts";
   const plan = selectValidation({
     intent: "push",
     changedPaths: [driver],
     testPaths: { agent: ["src/__tests__/reporting/driver.test.ts"] },
   });
-  assert.ok(selectExpectedWorkflows({ changedPaths: [driver], intent: "merge", ci: true }).includes("Client"));
+  assert.ok(selectExpectedWorkflows({ changedPaths: [driver], intent: "merge", ci: true }).includes("App"));
   assert.ok(!ids(plan).includes("browser-passkey"));
-  assert.ok(plan.ciOwned.some((entry) => entry.id === "browser-passkey" && entry.workflow === "Client"));
+  assert.ok(plan.ciOwned.some((entry) => entry.id === "browser-passkey" && entry.workflow === "App"));
 });
 
 test("a push replaces builds with typechecks, leaves presets and Storybook to CI, and keeps explicit checks", () => {
   const entry = selectValidation({
     intent: "push",
-    changedPaths: ["packages/client/src/main.tsx"],
-    testPaths: { client: ["src/__tests__/main.test.tsx"] },
+    changedPaths: ["packages/app/src/main.tsx"],
+    testPaths: { app: ["src/__tests__/main.test.tsx"] },
   });
-  assert.ok(entry.checks.find((check) => check.id === "client-typecheck")?.selectedBy.includes("push-owner-compile:client"));
+  assert.ok(entry.checks.find((check) => check.id === "app-typecheck")?.selectedBy.includes("push-owner-compile:app"));
   assert.deepEqual(
     entry.ciOwned.map((owned) => `${owned.id}:${owned.workflow}`).sort(),
-    ["browser-pwa-preview:Client", "client-build:Client"],
+    ["app-build:App", "browser-pwa-preview:App"],
   );
 
   const storybook = selectValidation({ intent: "push", changedPaths: ["packages/shared/.storybook/preview.tsx"] });
@@ -3604,15 +3604,15 @@ test("a push replaces builds with typechecks, leaves presets and Storybook to CI
 
   // Checkpoint and the strict intents keep their builds.
   for (const intent of ["checkpoint", "ship"]) {
-    const strict = selectValidation({ intent, changedPaths: ["packages/client/src/main.tsx"] });
-    assert.ok(ids(strict).includes("client-build") || intent === "checkpoint", intent);
+    const strict = selectValidation({ intent, changedPaths: ["packages/app/src/main.tsx"] });
+    assert.ok(ids(strict).includes("app-build") || intent === "checkpoint", intent);
     assert.deepEqual(strict.ciOwned, [], intent);
   }
 });
 
 test("react-patterns runs on push for the source and manifests it reads, never for tests or docs", () => {
   // Every manifest the architecture walk reads, and every package source it scans for imports.
-  for (const path of ["packages/admin/src/views/Review/index.tsx", "packages/agent/src/services/analytics.ts", "packages/extension/src/graph/canvas.ts", "packages/shared/package.json", "packages/contracts/package.json", "packages/qa/package.json", "packages/extension/package.json", "scripts/quality/check-react-patterns.js"]) {
+  for (const path of ["packages/hub/src/views/Review/index.tsx", "packages/agent/src/services/analytics.ts", "packages/extension/src/graph/canvas.ts", "packages/shared/package.json", "packages/contracts/package.json", "packages/qa/package.json", "packages/extension/package.json", "scripts/quality/check-react-patterns.js"]) {
     const plan = selectValidation({ intent: "push", changedPaths: [path], mutationPaths: [] });
     assert.ok(plan.checks.find((check) => check.id === "react-patterns")?.selectedBy.includes("conditional:react-patterns"), path);
   }
@@ -3620,7 +3620,7 @@ test("react-patterns runs on push for the source and manifests it reads, never f
     assert.ok(!ids(selectValidation({ intent: "push", changedPaths: [path], mutationPaths: [] })).includes("react-patterns"), path);
   }
   // Only the push selects it from this rule.
-  assert.ok(!ids(selectValidation({ intent: "qa", changedPaths: ["packages/admin/src/views/Review/index.tsx"] })).includes("react-patterns"));
+  assert.ok(!ids(selectValidation({ intent: "qa", changedPaths: ["packages/hub/src/views/Review/index.tsx"] })).includes("react-patterns"));
 });
 
 test("the Indexer keeps its typecheck, its build, as owner and consumer proof on a critical push", () => {

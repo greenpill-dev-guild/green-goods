@@ -72,7 +72,7 @@ export interface UploadKindContext {
 }
 
 /** What preparation found, short of the chain refusing the job, which is thrown. */
-export type PreparedAs = Exclude<UploadPreparation["status"], "blocked">;
+type PreparedAs = Exclude<UploadPreparation["status"], "blocked">;
 
 export interface UploadKind<Payload> {
   /** Check the job and stage what its send needs. Nothing is signed or sent. */

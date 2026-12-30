@@ -24,8 +24,8 @@
 ```sh
 bun run --filter @green-goods/shared test -- src/__tests__/providers/JobQueueProvider.test.tsx src/__tests__/providers/Auth.wallet-login.test.tsx src/__tests__/workflows/authMachine.test.ts
 bun run --filter @green-goods/shared typecheck
-bun run --filter @green-goods/client test
-bun run --filter @green-goods/client build
+bun run --filter @green-goods/app test
+bun run --filter @green-goods/app build
 ```
 
 ## Out of scope

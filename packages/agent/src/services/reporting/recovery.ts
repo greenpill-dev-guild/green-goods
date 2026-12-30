@@ -165,7 +165,7 @@ export function verifyRecoveryProof(
     });
   suspendOldAccess(core, owner.participant_id, sources.subjects);
   participantWriter(core, {
-    participantId: request.participantId as string,
+    participantId: request.participantId,
     conversationId: recovery.new_conversation_id,
     dedupePrefix: `recovery:${recovery.id}`,
   })?.say("recovery.code", { code });

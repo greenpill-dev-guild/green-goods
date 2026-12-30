@@ -20,7 +20,7 @@ export function useGardenAccountSigner(
   gardenAddress?: Address,
   options: { enabled?: boolean } = {}
 ) {
-  const primaryAddress = usePrimaryAddress() as Address | null;
+  const primaryAddress = usePrimaryAddress();
   const enabled = (options.enabled ?? true) && Boolean(gardenAddress);
 
   const { data, isLoading } = useReadContracts({
@@ -42,7 +42,7 @@ export function useGardenAccountSigner(
     query: { enabled, staleTime: STALE_TIME_MEDIUM },
   });
 
-  const owner = data?.[0]?.status === "success" ? (data[0].result as Address) : undefined;
+  const owner = data?.[0]?.status === "success" ? data[0].result : undefined;
   const signerAnswer = data?.[1];
 
   return {

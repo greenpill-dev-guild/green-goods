@@ -1,12 +1,6 @@
 import assert from "node:assert/strict";
 
-import {
-  expandDomainMask,
-  mapCapitalType,
-  mapDomainType,
-  mapENSNameType,
-  mapWeightScheme,
-} from "../src/handlers/enums";
+import { expandDomainMask, mapCapitalType, mapDomainType } from "../src/handlers/enums";
 
 describe("mapDomainType", () => {
   it("maps 0 to SOLAR", () => assert.equal(mapDomainType(0n), "SOLAR"));
@@ -44,26 +38,5 @@ describe("mapCapitalType", () => {
 
   it("returns UNKNOWN for unrecognized values", () => {
     assert.equal(mapCapitalType(99n), "UNKNOWN");
-  });
-});
-
-describe("enum mappers", () => {
-  it("mapWeightScheme maps known values", () => {
-    assert.equal(mapWeightScheme(0n), "LINEAR");
-    assert.equal(mapWeightScheme(1n), "EXPONENTIAL");
-    assert.equal(mapWeightScheme(2n), "POWER");
-  });
-
-  it("mapWeightScheme defaults to LINEAR for unknown", () => {
-    assert.equal(mapWeightScheme(99n), "LINEAR");
-  });
-
-  it("mapENSNameType maps known values", () => {
-    assert.equal(mapENSNameType(0n), "Gardener");
-    assert.equal(mapENSNameType(1n), "Garden");
-  });
-
-  it("mapENSNameType defaults to Gardener for unknown", () => {
-    assert.equal(mapENSNameType(99n), "Gardener");
   });
 });

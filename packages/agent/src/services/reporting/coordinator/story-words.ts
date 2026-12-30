@@ -246,5 +246,5 @@ export function namesTheCount(stated: string, fieldWords: readonly string[]): bo
         .map(singular)
     )
   );
-  return own.has(wordKey(said[0] as string));
+  return own.has(wordKey(said[0]));
 }

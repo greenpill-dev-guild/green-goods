@@ -182,7 +182,7 @@ The API harness is the first deliverable. Its minimum Shared/Agent work below is
 | Runtime configuration and Meta intake | Opus; root `.env.schema`, Agent `src/config.ts`, webhook registrar/normalizer, inbox store and deployment settings | Configuration/schema validation, missing-key and paused-intake refusal, bounded event persistence before acknowledgement; restart-safe fenced processing and atomic reply intents |
 | Content processing | Opus; Agent OpenAI/Jev adapters and isolated conversion worker | Consented/synthetic PDF/DOCX/photo/XLSX/CSV evaluation, coverage/provenance, bounded failure/cleanup and exact code arithmetic. Add dependencies only after approval |
 | Public ceremony | Opus; Shared `modules/agent-reporting/` client transport/machines and `useAgentReportingCeremony` / `useAgentReportingRecovery` hooks; Client route IDs, `router.tsx`, presentation loaders, PublicShell, SiteHeader, its story and ceremony views | Platform-neutral routes under the canonical public shell with a focused header variant, existing-account proof, prepared-envelope validation, private cache isolation and explicit owner-send only. Both route trees, direct-open/refresh and unchanged public/PWA navigation have proof. These replace the old intake/composer-hydration hook boundary |
-| Deployment privacy | Opus; `packages/client/vercel.json`, Agent response middleware and provider/deployment log configuration | Deployed proxy/cookie/header/Origin checks and synthetic canary log inspection from brief section 11.4; existing-passkey origin/build configuration proven on the demonstrated path |
+| Deployment privacy | Opus; `packages/app/vercel.json`, Agent response middleware and provider/deployment log configuration | Deployed proxy/cookie/header/Origin checks and synthetic canary log inspection from brief section 11.4; existing-passkey origin/build configuration proven on the demonstrated path |
 | Execution and outcomes | Opus; Shared scoped sender/checkpoint store and Agent operation/reconciliation/outbox stores | Durable no-hash failures and hashes, lost POST/reload/reauthentication, atomic idempotent outcome/outbox transaction, uncertain-send refusal, receipt matching and provider delivery-status handling |
 | Kernel grant adapter | Opus; Shared owner-approval/revocation adapter, Client static `/agent/reporting/permissions` mode and independently served module configuration, plus Agent restricted executor/custody integration | Same existing account, separate bounded reporting/review grants, policy/gas limits, expiry and failed/uncertain attempts. Section 9.3 must prove owner revocation without Agent/proxy/database or Agent-funded transport, descriptor recovery and rejection of old/new delegated operations and stale enable authorizations. Delegation remains disabled until this passes; owner signing does not count as delegation proof |
 | Relinking, cleanup and operating controls | Opus; owning Agent stores/workers and Shared dispatch guards | New-channel proof/epoch fencing, consent withdrawal before dispatch, receipt-gated private-file cleanup, publication pause after preparation/queueing, continued receipt reconciliation and support rehearsal |
@@ -481,7 +481,7 @@ bump `PRAGMA user_version`.
 
 - [ ] **9. Add the draft review port.** `package:shared`. New
   `src/modules/whatsapp-drafts/transport.ts`, new
-  `src/hooks/client-ui/work/useWhatsAppDraftReview.ts`, edit `src/hooks/client-ui/work/index.ts`.
+  `src/hooks/app-ui/work/useWhatsAppDraftReview.ts`, edit `src/hooks/app-ui/work/index.ts`.
   No new route, no migration. Model the transport on
   `src/modules/garden-join-requests/transport.ts:117-154`.
   **This is a review port, not an intake port, and the difference is the point.** The draft arrives
@@ -496,8 +496,8 @@ bump `PRAGMA user_version`.
   publish — and no path in the hook can mutate one.*
   `bun run --cwd packages/shared test -- useWhatsAppDraftReview` — PRD-947
 - [ ] **10. Wire the link into a read-only review route.** `package:shared`, `package:client`. Edit
-  `src/hooks/client-ui/work/useWorkSubmissionFlowController.ts`, edit
-  `packages/client/vercel.json` for the response headers,
+  `src/hooks/app-ui/work/useWorkSubmissionFlowController.ts`, edit
+  `packages/app/vercel.json` for the response headers,
   and the agent's request-logging configuration for redaction — **a shared hook can set neither an
   edge header nor a proxy log's redaction**, so naming only hooks would let a builder finish this
   step with `?wa=` still reaching edge logs and leaving in a referrer. Proof includes a deployed
@@ -522,12 +522,12 @@ bump `PRAGMA user_version`.
   and the locator appears in no request log and is sent in no referrer.*
   `bun run --cwd packages/shared test -- useWorkSubmissionFlowController` — PRD-947
 - [ ] **11. First-run passkey from the link.** `package:shared`. Edit
-  `src/hooks/client-ui/auth/useLoginScreenController.ts`, edit the install-guidance surface, edit
-  `src/hooks/client-ui/work/useWhatsAppDraftIntake.ts`, edit
-  `packages/client/src/views/Login/index.tsx` — `package:client` is touched here too. No new route,
+  `src/hooks/app-ui/auth/useLoginScreenController.ts`, edit the install-guidance surface, edit
+  `src/hooks/app-ui/work/useWhatsAppDraftIntake.ts`, edit
+  `packages/app/src/views/Login/index.tsx` — `package:client` is touched here too. No new route,
   no migration. "Use my existing account" comes first, "Create a passkey" second — **and that
   ordering is rendered in the client view, not in the shared hook**
-  (`packages/client/src/views/Login/index.tsx:176-209`), where a device with no stored credential
+  (`packages/app/src/views/Login/index.tsx:176-209`), where a device with no stored credential
   currently makes "Create Account" primary and wallet sign-in secondary. A shared-hook test cannot
   see that mismatch, so this step carries an interaction test on the view itself. The in-app-browser block already exists
   (`useLoginScreenController.ts:83-95` with `utils/app/browser.ts:64-84`, which matches WhatsApp at
@@ -549,9 +549,9 @@ bump `PRAGMA user_version`.
   *Proves part of `ID-01`: a new gardener creates a passkey with no other account step, and
   WhatsApp's in-app browser is refused with a handoff that preserves the draft. Publication is
   step 12. `ID-03` is proven by the QA pass 1 EOA case, not by this step's hook tests.*
-  `bun run --cwd packages/shared test -- useLoginScreenController locale-coverage && bun run --cwd packages/client test -- src/__tests__/views/Login.test.tsx` plus authenticated Brave proof — PRD-947
+  `bun run --cwd packages/shared test -- useLoginScreenController locale-coverage && bun run --cwd packages/app test -- src/__tests__/views/Login.test.tsx` plus authenticated Brave proof — PRD-947
 - [ ] **12. Admit the new account before it publishes.** `package:shared`. Edit
-  `src/hooks/client-ui/work/useWhatsAppDraftIntake.ts`, reuse
+  `src/hooks/app-ui/work/useWhatsAppDraftIntake.ts`, reuse
   `src/modules/garden/join-garden-command.ts:35-88`. No new route, no migration.
   **`WorkResolver.onAttest` reverts `NotGardenMember` for a non-member attester**
   (`packages/contracts/src/resolvers/Work.sol:19-20,106-110`), and a passkey account created during
@@ -736,14 +736,14 @@ bump `PRAGMA user_version`.
 
 - [ ] **15. Strip location metadata before publication.** `package:shared`. Edit
   `src/modules/work/media-processing.ts`, edit `src/modules/work/heic-conversion.ts`, edit
-  `src/hooks/client-ui/work/useWhatsAppDraftIntake.ts`. No new route, no migration.
+  `src/hooks/app-ui/work/useWhatsAppDraftIntake.ts`. No new route, no migration.
   **The video refusal is scoped to WhatsApp intake, not applied repository-wide.**
   `normalizeWorkMediaFiles` and `prepareMediaForUpload` are shared by ordinary work submission
   (`modules/work/submission-flow.ts:45`), admin submission
-  (`hooks/admin-ui/garden/useSubmitWorkMediaController.ts:62`), draft autosave
+  (`hooks/hub-ui/garden/useSubmitWorkMediaController.ts:62`), draft autosave
   (`hooks/work/useDraftAutoSave.ts:216`), the PWA share target
-  (`hooks/client-ui/work/useShareTargetIntake.ts:95`) and the commitment proof composer
-  (`hooks/client-ui/commitment/useProofComposerController.ts:159`) — all of which accept video
+  (`hooks/app-ui/work/useShareTargetIntake.ts:95`) and the commitment proof composer
+  (`hooks/app-ui/commitment/useProofComposerController.ts:159`) — all of which accept video
   today. A blanket refusal in the shared helper would silently remove video from every one of them.
   Add a source-scoped policy option instead, default permissive, and set it only at the WhatsApp
   intake boundary. The stripping itself is safe to apply everywhere; only the refusal is scoped. Today there is no dedicated strip step: compression re-encodes only files over about

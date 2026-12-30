@@ -23,7 +23,7 @@ import type {
   VoucherIssuer,
   VoucherWalletSnapshot,
 } from "../src/modules/commitment-pooling/service-access-wallet-types";
-import type { GardenCommitmentController } from "../src/hooks/client-ui/commitment/controller.types";
+import type { GardenCommitmentController } from "../src/hooks/app-ui/commitment/controller.types";
 import type { Address, Garden } from "../src/types/domain";
 import { VOUCHER_STORY_ISSUERS, VOUCHER_STORY_SCOPE, vouchers } from "./voucherPilotFixtures";
 

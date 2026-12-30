@@ -19,8 +19,8 @@ const canonicalMarkers = [
 ];
 const pointerFiles = [
   'ONBOARDING.md',
-  'packages/admin/AGENTS.md',
-  'packages/client/AGENTS.md',
+  'packages/hub/AGENTS.md',
+  'packages/app/AGENTS.md',
   'packages/shared/AGENTS.md',
 ];
 // Older Claude installations need the compatibility import; AGENTS-only repositories do not.

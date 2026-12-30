@@ -226,7 +226,7 @@ If scope or a consequential product decision is missing, report the gap instead 
 Comment back only within the authorized dispatch workflow. Implement the assigned unit without
 pulling in sibling lanes; the owning hub retains dependencies and execution order.
 
-For defects, follow [the QA fix posture](qa.md#fix-posture). For publication, use `ship` and
+For defects, follow [the QA fix posture](qa.md#fix-posture). For publication, use `ship-change` and
 [the validation pipeline](validation-pipeline.md). Link the issue in the PR body with
 `Fixes PRD-NNN` for completed work, `Refs PRD-NNN` for partial work, or `Relates to PRD-NNN`
 for context. [After a merge](#after-a-merge) says what each line does to the issue and what

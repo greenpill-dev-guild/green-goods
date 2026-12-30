@@ -31,7 +31,7 @@
   },
   "taxonomy": {
     "initiative": "protocol-readiness",
-    "tracks": ["client-pwa", "shared", "docs"],
+    "tracks": ["app-pwa", "shared", "docs"],
     "work_types": ["research", "review"],
     "surfaces": [],
     "depends_on_features": []
@@ -70,7 +70,7 @@
         },
         "note": "Research-only idea; no UI behavior is authorized until one corridor and route pass the evaluation gates."
       },
-      "skill_tags": ["ui", "research", "client-pwa"]
+      "skill_tags": ["ui", "research", "app-pwa"]
     },
     "state_api": {
       "owner": "codex",

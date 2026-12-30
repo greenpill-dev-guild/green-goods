@@ -95,7 +95,7 @@ When agent values conflict, resolve in this order (highest priority first):
    - **This means**: never store private keys in plaintext — use `crypto.prepareKeyForStorage()` (AES-256-GCM)
 
 2. **Offline-first functionality over real-time accuracy**
-   - Client PWA must work without internet
+   - App PWA must work without internet
    - Stale data with offline access > fresh data requiring connectivity
    - **This means**: all write operations go through the job queue, never directly to contracts from UI
    - **This means**: show cached data with staleness indicators, not loading spinners that block on network
@@ -159,8 +159,8 @@ Choose review depth from the surface, not from how small the diff feels.
   - `.claude/scripts/**` dispatch or environment-boundary tooling
   - Plan Hub state, validation evidence, and `scripts/harness/plan-hub.mjs`
   - migration, validation, and repository-policy tooling outside the contract package
-  - admin workflow state surfaces
-  - client journey views
+  - hub workflow state surfaces
+  - app journey views
   - Required behavior: verify failure and recovery states explicitly, keep the blast radius tight, and run targeted validation before claiming the change is safe.
 
 - **`routine`**

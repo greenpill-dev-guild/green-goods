@@ -1,6 +1,4 @@
 import type { Address } from "../../types/domain";
-import { greenGoodsIndexer } from "../data/graphql-client";
-import { getCommitmentSeriesId } from "./ids";
 import type { CommitmentSeriesCycleSummaryRecord, CommitmentSeriesRecord } from "./types";
 import { SERIES_FIELDS, type RawRow, integer, mapSeries, number, queryRows } from "./data-core";
 
@@ -32,38 +30,6 @@ export async function getCommitmentSeries(input: {
   return (await queryRows(query, variables, "CommitmentSeries", "getCommitmentSeries")).map(
     mapSeries
   );
-}
-
-export async function getCommitmentSeriesDetail(
-  chainId: number,
-  seriesId: bigint
-): Promise<{
-  series: CommitmentSeriesRecord;
-  cycleSummaries: CommitmentSeriesCycleSummaryRecord[];
-} | null> {
-  const id = getCommitmentSeriesId(chainId, seriesId);
-  const query = `query CommitmentSeriesDetail($id: String!, $chainId: Int!, $seriesId: numeric!) {
-    CommitmentSeries(where: { id: { _eq: $id }, creationSeen: { _eq: true } }, limit: 1) { ${SERIES_FIELDS} }
-    CommitmentSeriesCycleSummary(where: { chainId: { _eq: $chainId }, seriesId: { _eq: $seriesId } }, order_by: { cycleId: desc }) {
-      id chainId seriesId seriesEntityId cycleId cycleEntityId poolId poolEntityId instanceCount
-      offeredCount acceptedCount readyCount fulfilledCount cancelledCount expiredCount disputedCount updatedAt
-    }
-  }`;
-  const result = await greenGoodsIndexer.query<Record<string, RawRow[]>>(
-    query,
-    { id, chainId, seriesId: seriesId.toString() },
-    "getCommitmentSeriesDetail"
-  );
-  if (result.error) throw result.error;
-  const series = result.data?.CommitmentSeries?.[0];
-  return series
-    ? {
-        series: mapSeries(series),
-        cycleSummaries: (result.data?.CommitmentSeriesCycleSummary ?? []).map(
-          mapSeriesCycleSummary
-        ),
-      }
-    : null;
 }
 
 export function mapSeriesCycleSummary(row: RawRow): CommitmentSeriesCycleSummaryRecord {

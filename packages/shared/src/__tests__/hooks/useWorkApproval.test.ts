@@ -20,7 +20,6 @@ import { createElement, type ReactNode } from "react";
 import { IntlProvider } from "react-intl";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-// Mock modules
 const mockUseUser = vi.fn();
 const queueProcessJob = vi.fn();
 

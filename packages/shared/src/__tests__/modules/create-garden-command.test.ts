@@ -1,3 +1,4 @@
+import { encodeFunctionData, type Abi } from "viem";
 import { describe, expect, it, vi, beforeEach } from "vitest";
 import {
   createDefaultCreateGardenPorts,
@@ -179,11 +180,21 @@ describe("garden writes through the shared account sender", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mocks.simulate.mockResolvedValue({ success: true });
-    mocks.readContract.mockImplementation(async ({ functionName }: { functionName: string }) =>
-      functionName === "gardenNameReserve" ? 0n : 5n
-    );
+    answerReads({ gardenNameReserve: 0n, getRegistrationFee: 5n });
     mocks.waitReceipt.mockResolvedValue({ status: "success" });
   });
+  /**
+   * Answers each read as the chain would, after encoding it the way viem's `readContract` does
+   * first, so a function missing from the ABI a port passes fails here as it does in the app.
+   */
+  function answerReads(answers: Record<string, bigint>) {
+    mocks.readContract.mockImplementation(
+      async ({ abi, functionName, args }: { abi: Abi; functionName: string; args?: unknown[] }) => {
+        encodeFunctionData({ abi, functionName, args });
+        return answers[functionName];
+      }
+    );
+  }
   function adapter(authMode: "wallet" | "passkey") {
     const sender: TransactionSender = {
       authMode,
@@ -228,6 +239,26 @@ describe("garden writes through the shared account sender", () => {
       expect.objectContaining({ assertOwnership: expect.any(Function) })
     );
     expect(mocks.waitReceipt).not.toHaveBeenCalled(); // The shared sender has already confirmed it.
+  });
+  it("lets a name reserve that covers the fee pay for the name, so the creator sends nothing", async () => {
+    const { sender, ports } = adapter("wallet");
+    answerReads({ gardenNameReserve: 5n, getRegistrationFee: 5n });
+
+    await createGarden(command, ports);
+
+    expect(mocks.simulate).toHaveBeenCalledWith(
+      gardenToken,
+      expect.any(Array),
+      "mintGarden",
+      [command.params],
+      accountAddress,
+      command.chainId,
+      0n
+    );
+    expect(sender.sendContractCall).toHaveBeenCalledWith(
+      expect.objectContaining({ functionName: "mintGarden", value: 0n }),
+      expect.anything()
+    );
   });
   it("sends the mint with enough gas over the estimate for its last cross-chain step", async () => {
     const { sender, ports } = adapter("wallet");

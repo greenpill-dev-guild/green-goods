@@ -62,9 +62,7 @@ export const ActionBannerFallback: React.FC<ActionBannerFallbackProps> = React.m
 
     return (
       <div className={cn("absolute inset-0", className)}>
-        {/* Base gradient */}
         <div className="absolute inset-0" style={{ background: gradient }} />
-        {/* Dot-grid texture overlay */}
         <div
           className="absolute inset-0"
           style={{
@@ -72,7 +70,6 @@ export const ActionBannerFallback: React.FC<ActionBannerFallbackProps> = React.m
             backgroundSize: DOT_SIZE,
           }}
         />
-        {/* Domain icon */}
         <div className="absolute inset-0 flex items-center justify-center">
           <Icon className="w-10 h-10 text-white/30" />
         </div>

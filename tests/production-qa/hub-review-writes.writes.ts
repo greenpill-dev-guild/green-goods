@@ -101,7 +101,7 @@ async function openJobWork(hub: Page, garden: string) {
 
 /**
  * Reopens a rejected Work and reads its Review Summary: the decision and the reason the gardener
- * reads (ReviewSummary in packages/admin/src/views/Garden/WorkDetail/helpers.tsx). The Hub closes a
+ * reads (ReviewSummary in packages/hub/src/views/Garden/WorkDetail/helpers.tsx). The Hub closes a
  * Work's detail once a review is sent, and the summary shows once the indexer has the decision, so
  * the Work is opened again until it does.
  */

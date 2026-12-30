@@ -361,7 +361,7 @@ All sources below were checked on 9 October 2026 UTC. Prices/stock are mutable. 
 | H51 | [Brave deviations](https://github.com/brave/brave-browser/wiki/Deviations-from-Chromium-%28features-we-disable-or-remove%29) | Documented Serial restriction; page is non-exhaustive, installed Serial/Bluetooth behavior untested |
 | H52 | [DigiKey expansion board](https://www.digikey.com/en/products/detail/seeed-technology-co-ltd/103030356/13572081) | Exact-part US-dollar price/stock signal, shipping/tariff qualification; no delivered quote |
 | H53 | [Manufacturer change notice](https://files.seeedstudio.com/wiki/Seeeduino-XIAO-Expansion-Board/document/PCN-103030356.pdf) | 19 November 2025 PMIC substitution under the same SKU; vendor says functional compatibility retained |
-| H54 | [PWA config](../../../packages/client/vite.config.ts), [shell cache](../../../packages/client/src/sw/shell.ts), [asset verification](../../../packages/client/src/sw/shellAssets.ts), [worker](../../../packages/client/src/sw/worker.ts) | `VitePWA`, `PwaShell`, `populateShellAssets` and `installGreenGoodsWorker` inspected at 06a31db; targeted Client/Shared searches found no installer references; offline firmware readiness absent/unproved |
+| H54 | [PWA config](../../../packages/app/vite.config.ts), [shell cache](../../../packages/app/src/sw/shell.ts), [asset verification](../../../packages/app/src/sw/shellAssets.ts), [worker](../../../packages/app/src/sw/worker.ts) | `VitePWA`, `PwaShell`, `populateShellAssets` and `installGreenGoodsWorker` inspected at 06a31db; targeted Client/Shared searches found no installer references; offline firmware readiness absent/unproved |
 
 ## Evidence and quality review
 

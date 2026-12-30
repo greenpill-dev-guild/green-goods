@@ -14,9 +14,7 @@ import {
 
 describe("stores/useGardenStateStore", () => {
   beforeEach(() => {
-    // Reset store state
     useGardenStateStore.setState({ gardenStates: {} });
-    // Clear sessionStorage
     sessionStorage.clear();
   });
 
@@ -49,7 +47,6 @@ describe("stores/useGardenStateStore", () => {
   });
 
   it("survives sessionStorage round-trip (write, clear store, recreate)", () => {
-    // Write state
     useGardenStateStore.getState().setGardenState("garden-persist", {
       activeTab: "garden",
       selectedItem: "item-42",
@@ -179,7 +176,6 @@ describe("stores/useGardenStateStore", () => {
   it("clearGardenState resets to defaults", () => {
     const store = useGardenStateStore.getState();
 
-    // Set non-default state
     store.setGardenState("garden-clear", {
       activeTab: "actions",
       filter: "test-filter",
@@ -188,7 +184,6 @@ describe("stores/useGardenStateStore", () => {
       sheetOpen: true,
     });
 
-    // Clear it
     store.clearGardenState("garden-clear");
 
     // Should return defaults (key removed from map)

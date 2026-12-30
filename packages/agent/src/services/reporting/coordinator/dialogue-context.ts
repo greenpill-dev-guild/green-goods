@@ -62,7 +62,7 @@ function labels(
     ? Object.fromEntries(
         values
           .filter((value) => map[value] !== undefined)
-          .map((value) => [value, label(map[value] as string)])
+          .map((value) => [value, label(map[value])])
       )
     : undefined;
 }
