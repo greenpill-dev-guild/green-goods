@@ -8,6 +8,7 @@ import { UnpublishableImageError, uploadFileToIPFS } from "../../../modules/data
 import { useSheetOrchestratorStore } from "../../../stores/useSheetOrchestratorStore";
 import { Domain } from "../../../types/domain";
 import { buildActionInstructionsV2 } from "../../../utils/action/translations";
+import { endOfPickedActionDate } from "../../../utils/action/window";
 import { getNetworkContracts } from "../../../utils/blockchain/contracts";
 import { parseContractError } from "../../../utils/errors/contract-errors";
 import { adminRoutes } from "../../../utils/navigation/admin-routes";
@@ -272,7 +273,7 @@ export function useCreateActionController() {
         slug: actionSlug,
         domain: actionDomain,
         startTime: Math.floor(data.startTime.getTime() / 1000),
-        endTime: Math.floor(data.endTime.getTime() / 1000),
+        endTime: endOfPickedActionDate(data.endTime),
         capitals: data.capitals,
         media: mediaCIDs,
         instructions: instructionsUpload.cid,
