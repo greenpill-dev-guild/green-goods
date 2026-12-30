@@ -119,7 +119,7 @@ Update:
 - `docs/docusaurus.config.ts`: the edit URL, the navbar link and the redirect targets.
 - `scripts/docs/renderers.mjs` and `scripts/quality/ontology-render.mjs`, then regenerate the
   generated docs and the ontology page.
-- `packages/client/src/components/Public/PublicFooter.tsx` and its test.
+- `packages/app/src/components/Public/PublicFooter.tsx` and its test.
 - `README.md` and `docs/docs/builders/getting-started.mdx`: the clone URL and `cd platform`.
 - Builder docs pages that link to the repository.
 - Routine specs in `docs/routines/` that build repository URLs or clone the repository, plus the
@@ -132,7 +132,7 @@ Update:
 - Fallbacks and fixtures: `scripts/ops/prune-codeql-caches.mjs`,
   `packages/shared/.storybook/prepare-design-assets.mjs`, `scripts/quality/ci-gate.test.mjs` and
   `docs/scripts/docs-audit.test.mjs`.
-- Remove `packages/client/.npmrc`; nothing uses its registry scope.
+- Remove `packages/app/.npmrc`; nothing uses its registry scope.
 - `.dev-surfaces/surfaces.json`: the root path.
 - The indexer runbooks' Envio project link, after step 14.
 

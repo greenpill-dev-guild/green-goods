@@ -2,7 +2,7 @@
 name: qa-session
 user-invocable: true
 description: Run a live, paired, role-choreographed, or transcript-based Green Goods product-experience QA walk. Capture stable OBS records, triage bounded fix-now work, revalidate in the serving checkout, hand deferred findings to qa-triage with exact Test IDs, and lock user-approved design decisions at close. Fires on "QA session", "QA walk/walkthrough", "I'll walk the flows and call out issues", "fix live while I test", "we're QAing together", or a dictated-walk transcript. Not for meeting-notes triage (qa-triage), a single reported bug (debug), or diff review (review).
-argument-hint: "[<transcript-path>] [--surface admin|pwa|website|docs|all] [--cases <IDs|area>] [--paired] [--journey <id>] [--part <lane>]"
+argument-hint: "[<transcript-path>] [--surface hub|pwa|website|docs|all] [--cases <IDs|area>] [--paired] [--journey <id>] [--part <lane>]"
 ---
 
 # QA Session Skill
@@ -37,7 +37,7 @@ duplicate them:
 |---------|--------|
 | `/qa-session` | Live copilot mode: run pre-flight, then capture dictated observations as they arrive |
 | `/qa-session <transcript-path>` | Batch mode: ingest a recorded dictation transcript of a completed walk |
-| `/qa-session --surface admin` | Scope the session (and the printed walk checklist) to one surface; aliases `admin\|pwa\|website\|docs\|all` (catalog v2 merged the installed-PWA tabs; scope device rows with `--cases PWA-IOS-…`/`PWA-AND-…` instead) |
+| `/qa-session --surface hub` | Scope the session (and the printed walk checklist) to one surface; aliases `admin\|pwa\|website\|docs\|all` (catalog v2 merged the installed-PWA tabs; scope device rows with `--cases PWA-IOS-…`/`PWA-AND-…` instead) |
 | `/qa-session --cases ADM-012,ADM-013` | Scope to specific catalog Test IDs or an `Area` name |
 | `/qa-session --paired` | Two testers walking different surfaces at once, each with their own agent; section-scoped handoffs (§ Paired sessions) |
 | `/qa-session --journey service-relay --part protocol-review` | Role-choreographed pairing: follow one guided journey and one Act/Verify lane across surfaces (§ Paired sessions) |
@@ -79,7 +79,7 @@ Run before the user starts walking. Print the checklist results compactly; stop 
    available, `lsof -nP -iTCP:3001 -sTCP:LISTEN` (then the pid's cwd) is a secondary
    cross-check that the listener really serves THIS repo root.
    **Never `EnterWorktree` during a session**; fixes land in this checkout.
-2. **Stack.** `bun run dev -- prod` (docs, admin, client, storybook against real Arbitrum, hosted
+2. **Stack.** `bun run dev -- prod` (docs, hub, app, storybook against real Arbitrum, hosted
    indexer, production agent) if not already up. It refuses to start unless the shell sets
    `VITE_ENVIO_INDEXER_URL` to the hosted indexer URL; the root `.env` is not read for it. Use
    `bun run dev -- prod-mirror` when the session needs a local indexer. Check health with the mode

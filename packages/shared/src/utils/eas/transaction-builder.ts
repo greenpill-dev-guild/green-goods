@@ -124,9 +124,7 @@ interface MultiAttestationRequest {
   }>;
 }
 
-// ============================================================================
 // ContractCall Builders (for use with TransactionSender)
-// ============================================================================
 
 /**
  * Build a ContractCall for a work attestation via TransactionSender.

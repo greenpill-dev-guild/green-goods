@@ -62,13 +62,13 @@ export function AddressDisplay({
 
   const handleCopy = async (e: React.MouseEvent) => {
     e.stopPropagation();
-    try {
-      await copyToClipboard(address);
-      setCopied(true);
-      scheduleCopyReset(() => setCopied(false), 2000);
-    } catch (err) {
-      logger.error("Failed to copy address", { error: err });
+    if (!(await copyToClipboard(address))) {
+      setCopied(false);
+      logger.error("Failed to copy address");
+      return;
     }
+    setCopied(true);
+    scheduleCopyReset(() => setCopied(false), 2000);
   };
 
   const fullName = preferredName ? `${preferredName} · ${address}` : address;

@@ -39,7 +39,6 @@ export const useGardenTabs = () => {
     [GardenTab.Gardeners]: gardenersRef,
   }).current;
 
-  // Save scroll position on scroll event for the active tab
   const handleScroll = useCallback(
     (tab: GardenTab) => (event: React.UIEvent<HTMLUListElement, UIEvent>) => {
       setScrollPositions((prev) => ({
@@ -50,7 +49,6 @@ export const useGardenTabs = () => {
     []
   );
 
-  // Restore scroll position when switching tabs
   const restoreScrollPosition = useCallback(() => {
     const currentRef = tabRefs[activeTab].current;
     if (currentRef) {
@@ -99,7 +97,7 @@ const NO_DEPOSITS: Array<{ shares: bigint }> = [];
  */
 export function useGardenAccess(garden: Garden): GardenAccess {
   const { primaryAddress } = useUser();
-  const gardenAddress = isAddress(garden.id) ? (garden.id as Address) : undefined;
+  const gardenAddress = isAddress(garden.id) ? garden.id : undefined;
   const { vaults = NO_VAULTS } = useGardenVaults(garden.id as Address, {
     enabled: Boolean(garden.id),
   });

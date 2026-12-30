@@ -1,18 +1,18 @@
 # Green Goods verification map
 
-The maintained source for verifying user-facing behavior of the Green Goods App (client PWA) and
-the Green Goods Hub (admin). Read this index before driving the app, then follow the matching
+The maintained source for verifying user-facing behavior of the Green Goods App (the PWA) and
+the Green Goods Hub. Read this index before driving the app, then follow the matching
 feature file as the recipe.
 
 ## Baseline preconditions
 
 - Dependencies, Playwright's Chromium (`bun x playwright install chromium`) and `lsof` are installed;
   nothing else is needed (no `.env`, indexer, chain or agent).
-- `bun scripts/dev/verify-control.ts launch client --run <run-id>` (and `launch admin` for the Hub)
+- `bun scripts/dev/verify-control.ts launch app --run <run-id>` (and `launch hub` for the Hub)
   reported ready, and `doctor --run <run-id>` prints `ok` at the current HEAD.
-- The client signs in as `user` (`0x1234…7890`) unless a recipe names another `--role`; the Hub as
+- The app signs in as `user` (`0x1234…7890`) unless a recipe names another `--role`; the Hub as
   `steward` (`0x04D6…2503`).
-- Client data comes from `tests/helpers/mock-backend.ts`: one garden, `Test Community Garden`
+- App data comes from `tests/helpers/mock-backend.ts`: one garden, `Test Community Garden`
   (`0x1234567890abcdef1234567890abcdef12345678`, Nairobi), and one action. Nothing else exists.
 - Never drive a server this run did not launch.
 
@@ -20,7 +20,7 @@ feature file as the recipe.
 
 - Start every recipe from a fresh `drive` call: each call is a new browser page with fresh fixtures.
 - Find elements by ARIA role and accessible name as they appear in a `snapshot` step.
-- Client paths carry `?presentation=pwa` for the installed-app shell.
+- App paths carry `?presentation=pwa` for the installed-app shell.
 - After a navigation, wait with `expect-hidden` or a new-page-only `expect` before capturing.
 - Run each recipe at `--width 375` and `--width 1280`.
 
@@ -40,14 +40,14 @@ verify-control`, and `Gotchas`.
 
 ## Features
 
-- [Explore gardens](./client-explore-gardens.md): the signed-in Explore list and opening a garden.
+- [Explore gardens](./app-explore-gardens.md): the signed-in Explore list and opening a garden.
   Proved end to end on 21 Nov 2026.
-- [Sign-in gate](./client-sign-in-gate.md): a signed-out visitor sent to sign in. Proved.
-- [Hub shell](./admin-hub-shell.md): the Hub's chrome for a steward. Renders; garden data blocked
+- [Sign-in gate](./app-sign-in-gate.md): a signed-out visitor sent to sign in. Proved.
+- [Hub shell](./hub-shell.md): the Hub's chrome for a steward. Renders; garden data blocked
   until the Hub fixture is shared.
 
 Not mapped yet, with Playwright specs that already cover them under fixtures: work submission
-(`tests/specs/client.work-submission.ci.spec.ts`), work approval
-(`client.work-approval.ci.spec.ts`), session navigation (`client.session-navigation.ci.spec.ts`),
-offline work and sync (`client.offline-*.ci.spec.ts`), and the Hub's production flows
-(`admin.production-flows.ci.spec.ts`). Map each from its spec's fixture before relying on it.
+(`tests/specs/app.work-submission.ci.spec.ts`), work approval
+(`app.work-approval.ci.spec.ts`), session navigation (`app.session-navigation.ci.spec.ts`),
+offline work and sync (`app.offline-*.ci.spec.ts`), and the Hub's production flows
+(`hub.production-flows.ci.spec.ts`). Map each from its spec's fixture before relying on it.

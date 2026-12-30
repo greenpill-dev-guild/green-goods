@@ -6,22 +6,16 @@ import {
   type PublicCommitmentImpactRecord,
   type PublicCommitmentImpactResponseV1,
 } from "@green-goods/shared/public-contracts";
-import type { Context, Hono } from "hono";
+import type { Hono } from "hono";
 import { checkRateLimit } from "../http/public";
-import { jsonNoStore, safeError } from "../http/responses";
+import { jsonNoStore, safeError, setPublicReadCors } from "../http/responses";
+import { reportUnavailable } from "../http/unavailable";
 import type { ServerDeps } from "../http/server.types";
 
 interface CacheEntry {
   expiresAt: number;
   pending?: Promise<PublicCommitmentImpactResponseV1>;
   value?: PublicCommitmentImpactResponseV1;
-}
-
-function setCors(c: Context): void {
-  c.header("Access-Control-Allow-Origin", "*");
-  c.header("Access-Control-Allow-Methods", "GET, OPTIONS");
-  c.header("Access-Control-Allow-Headers", "Content-Type");
-  c.header("Access-Control-Max-Age", "600");
 }
 
 function defaultLoader(chainId: number): Promise<PublicCommitmentImpactRecord> {
@@ -57,11 +51,11 @@ export function registerPublicCommitmentImpactRoutes(app: Hono, ctx: { deps: Ser
   }
 
   app.options(PUBLIC_AGENT_ROUTES.commitmentImpact, (c) => {
-    setCors(c);
+    setPublicReadCors(c);
     return c.body(null, 204);
   });
   app.get(PUBLIC_AGENT_ROUTES.commitmentImpact, async (c) => {
-    setCors(c);
+    setPublicReadCors(c);
     const rawChainId = c.req.param("chainId") ?? "";
     const chainId = Number(rawChainId);
     if (!/^[1-9]\d*$/.test(rawChainId) || !isPublicCommitmentImpactChainSupported(chainId)) {
@@ -78,7 +72,8 @@ export function registerPublicCommitmentImpactRoutes(app: Hono, ctx: { deps: Ser
       return c.json(value, 200, {
         "Cache-Control": value.partialData ? "no-store" : "public, max-age=60, s-maxage=300",
       });
-    } catch {
+    } catch (error) {
+      reportUnavailable("commitment-impact", "snapshot", error);
       return jsonNoStore(
         c,
         safeError("provider_unavailable", "Commitment impact is unavailable right now."),

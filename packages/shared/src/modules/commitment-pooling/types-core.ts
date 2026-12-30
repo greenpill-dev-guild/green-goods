@@ -168,27 +168,6 @@ export interface CommitmentReadModel {
   metadataCID?: string | null;
 }
 
-export interface PoolMemberHistory {
-  id: string;
-  chainId: number;
-  poolId: bigint;
-  account: Address;
-  leadAccepted: number;
-  leadFulfilled: number;
-  leadCancelled: number;
-  leadExpired: number;
-  contributorFulfilled: number;
-  receivedFulfilled: number;
-  confirmationsGiven: number;
-  disputesRaised: number;
-  updatedAt: number;
-}
-
-export type PoolMemberHistoryDisclosure =
-  | { status: "visible"; history: PoolMemberHistory }
-  | { status: "hidden" }
-  | { status: "unauthenticated" };
-
 export type CommitmentPoolingAvailability =
   | { status: "available"; capability: OntologyChainCapability }
   | {

@@ -1,3 +1,4 @@
+import { isRecord } from "../../services/is-record";
 import {
   normalizePasskeyName,
   PASSKEY_DISPLAY_NAMES_METHOD,
@@ -180,8 +181,4 @@ function userNameOf(context: unknown): unknown {
 
 function profileVersionOf(context: unknown): unknown {
   return isRecord(context) ? context.accountProfileVersion : undefined;
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
 }

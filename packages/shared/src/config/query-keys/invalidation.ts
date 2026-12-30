@@ -17,7 +17,7 @@ export const queryInvalidation = {
 
   invalidateOfflineState: () => queryKeys.offline.all,
 
-  onJobAdded: (gardenId: string, chainId: number, userAddress?: string) => {
+  onJobAdded: (gardenId: string, chainId: number, userAddress?: Address) => {
     const keys: Array<
       | ReturnType<typeof queryKeys.queue.stats>
       | ReturnType<typeof queryKeys.queue.pendingCount>
@@ -38,7 +38,7 @@ export const queryInvalidation = {
     return keys;
   },
 
-  onJobCompleted: (gardenId: string, chainId: number, userAddress?: string) => {
+  onJobCompleted: (gardenId: string, chainId: number, userAddress?: Address) => {
     const keys: Array<
       | ReturnType<typeof queryKeys.queue.stats>
       | ReturnType<typeof queryKeys.queue.pendingCount>
@@ -88,7 +88,7 @@ export const queryInvalidation = {
     queryKeys.gardens.karmaSlug(gardenId, chainId),
   ],
 
-  invalidateDrafts: (userAddress: string, chainId: number) => [
+  invalidateDrafts: (userAddress: Address, chainId: number) => [
     queryKeys.drafts.all,
     queryKeys.drafts.list(userAddress, chainId),
   ],
@@ -104,14 +104,14 @@ export const queryInvalidation = {
     queryKeys.hypercerts.attestations(gardenId),
   ],
 
-  invalidateMarketplace: (gardenAddress?: string, chainId?: number) => {
+  invalidateMarketplace: (gardenAddress?: Address, chainId?: number) => {
     if (gardenAddress && chainId) {
       return [queryKeys.marketplace.orders(gardenAddress, chainId), queryKeys.marketplace.all];
     }
     return [queryKeys.marketplace.all];
   },
 
-  onMarketplaceListingChanged: (gardenAddress: string, chainId: number) => [
+  onMarketplaceListingChanged: (gardenAddress: Address, chainId: number) => [
     queryKeys.marketplace.orders(gardenAddress, chainId),
     queryKeys.marketplace.all,
   ],
@@ -133,14 +133,14 @@ export const queryInvalidation = {
     return [queryKeys.gardenerProfile.all];
   },
 
-  invalidateEns: (address?: string) => {
+  invalidateEns: (address?: Address) => {
     if (address) {
       return [queryKeys.ens.name(address), queryKeys.ens.avatar(address)];
     }
     return [queryKeys.ens.all];
   },
 
-  invalidateEnsRegistration: (slug?: string, address?: string) => {
+  invalidateEnsRegistration: (slug?: string, address?: Address) => {
     const keys: Array<
       | typeof queryKeys.ens.all
       | ReturnType<typeof queryKeys.ens.registrationStatus>
@@ -157,7 +157,7 @@ export const queryInvalidation = {
     return keys.length > 0 ? keys : [queryKeys.ens.all];
   },
 
-  invalidateAssessments: (gardenAddress?: string, chainId?: number) => {
+  invalidateAssessments: (gardenAddress?: Address, chainId?: number) => {
     if (gardenAddress && chainId) {
       return [
         queryKeys.assessments.byGardenBase(gardenAddress, chainId),

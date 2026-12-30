@@ -40,7 +40,7 @@ Canonical authorities, ordered by precedence:
 4. `packages/shared/src/styles/design-md.generated.{css,json}`: generated artifacts from root DesignMD.
 5. `.claude/skills/design/language.md`: implementation guide projected from root DesignMD.
 6. `.claude/skills/design/ai-ui-brief.md`: reusable AI UI/CSS build brief and reference role map.
-7. `.claude/skills/design/prompt-contract.md` / `client-prompt-contract.md`: AI-tool vocabulary.
+7. `.claude/skills/design/prompt-contract.md` / `app-prompt-contract.md`: AI-tool vocabulary.
 
 If prose disagrees with a higher-precedence source, the prose is the drift, not the source.
 
@@ -48,13 +48,13 @@ If prose disagrees with a higher-precedence source, the prose is the drift, not 
 
 **In scope:**
 
-1. **DesignMD sources**: root `DESIGN.md` front matter vs surface dialects (`packages/admin/DESIGN.md`, `packages/client/DESIGN.md`, `packages/client/DESIGN.pwa.md`, `packages/client/DESIGN.browser.md`, `docs/DESIGN.md`).
+1. **DesignMD sources**: root `DESIGN.md` front matter vs surface dialects (`packages/hub/DESIGN.md`, `packages/app/DESIGN.md`, `packages/app/DESIGN.pwa.md`, `packages/app/DESIGN.browser.md`, `docs/DESIGN.md`).
 2. **Warm Earth design language**: `.claude/skills/design/language.md`, `ai-ui-brief.md`, `surfaces.md`, prompt contracts.
-3. **Runtime tokens**: `packages/shared/src/styles/theme.css`, `design-md.generated.css`, `design-md.generated.json`, `packages/client/src/styles/*.css`.
+3. **Runtime tokens**: `packages/shared/src/styles/theme.css`, `design-md.generated.css`, `design-md.generated.json`, `packages/app/src/styles/*.css`.
 4. **Storybook**: `packages/shared/.storybook/**`, `packages/shared/src/components/Tokens/**`, cross-package story coverage.
-5. **Admin surface**: `packages/admin/DESIGN.md`, `packages/admin/AGENTS.md`, `Admin*` wrappers, `docs/docs/builders/packages/admin.mdx`.
-6. **Client PWA surface**: `packages/client/DESIGN.pwa.md`, `packages/client/AGENTS.md`, presentation-mode loaders, installed-PWA shell, `PwaRuntime` / `AppShell`, bottom `AppBar`.
-7. **Client public browser surface**: `packages/client/DESIGN.browser.md`, landing/browser views, `SiteHeader`.
+5. **Admin surface**: `packages/hub/DESIGN.md`, `packages/hub/AGENTS.md`, `Admin*` wrappers, `docs/docs/builders/packages/hub.mdx`.
+6. **Client PWA surface**: `packages/app/DESIGN.pwa.md`, `packages/app/AGENTS.md`, presentation-mode loaders, installed-PWA shell, `PwaRuntime` / `AppShell`, bottom `AppBar`.
+7. **Client public browser surface**: `packages/app/DESIGN.browser.md`, landing/browser views, `SiteHeader`.
 8. **Docs UI**: `docs/DESIGN.md`, `docs/src/**`, Docusaurus identity, role accents.
 9. **Agentic design-development guidance**: `.claude/skills/design/**`, prompt contracts, defect grammar.
 10. **Claude and Codex repo instructions**: `AGENTS.md`, local guides under `packages/` and `docs/`, and the optional `CLAUDE.md` compatibility import. Verify routing to the canonical design sources.
@@ -154,10 +154,10 @@ If nothing in Section 1 meets all constraints, say so. "Design system is aligned
 - [language.md](./language.md): implementation guide projected from root DesignMD
 - [ai-ui-brief.md](./ai-ui-brief.md): reusable AI UI/CSS build brief and reference role map
 - [review-checklist.md](./review-checklist.md): PR-level 4-lens review (different scope)
-- [prompt-contract.md](./prompt-contract.md), [client-prompt-contract.md](./client-prompt-contract.md): AI-tool vocabulary
-- Root `DESIGN.md`, `packages/admin/DESIGN.md`, `packages/client/DESIGN.md`, `packages/client/DESIGN.pwa.md`, `packages/client/DESIGN.browser.md`, `docs/DESIGN.md`: DesignMD sources
+- [prompt-contract.md](./prompt-contract.md), [app-prompt-contract.md](./app-prompt-contract.md): AI-tool vocabulary
+- Root `DESIGN.md`, `packages/hub/DESIGN.md`, `packages/app/DESIGN.md`, `packages/app/DESIGN.pwa.md`, `packages/app/DESIGN.browser.md`, `docs/DESIGN.md`: DesignMD sources
 - `packages/shared/src/styles/theme.css`, `design-md.generated.css`, `design-md.generated.json`: runtime projections
 - `scripts/design/check-tokens.sh`, `scripts/design/check-vocab.sh`, `scripts/design/md-generate.mjs`: validators and generator
 - `packages/shared/.storybook/**`, `packages/shared/src/components/Tokens/**`: Storybook surface for the design system
-- `docs/docs/builders/packages/admin.mdx`, `docs/docs/builders/testing/index.mdx`: live UI and Storybook contracts
+- `docs/docs/builders/packages/hub.mdx`, `docs/docs/builders/testing/index.mdx`: live UI and Storybook contracts
 - `AGENTS.md`, local guides, and the optional `CLAUDE.md` compatibility import: canonical design-source routing

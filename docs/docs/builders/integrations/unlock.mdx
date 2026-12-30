@@ -16,8 +16,7 @@ source_of_truth:
   - packages/indexer/src/handlers/greenWill.ts
   - packages/shared/src/modules/data/greenwill.ts
   - packages/shared/src/hooks/greenwill
-  - packages/client/src/views/Profile/Badges.tsx
-  - packages/admin/src/views/Actions/GreenWillPanel.tsx
+  - packages/app/src/views/Profile/Badges.tsx
 keywords:
   - unlock protocol
   - greenwill
@@ -34,9 +33,8 @@ holds the badge itself, as a non-transferable key in a lock. The split is delibe
 lives in Green Goods, and the credential lives in a standard any wallet or explorer can read.
 
 Three badges exist today, each with its own lock on Arbitrum One: Genesis, First Work, and First
-Support. A gardener or funder claims them from their profile in the Green Goods App, and stewards can
-read the registry's definitions, grants, and holders from the Actions workspace in the Green Goods
-Hub.
+Support. A gardener or funder claims them from their profile in the Green Goods App. The registry's
+definitions, grants, and holders are indexed, but no screen in the Green Goods Hub shows them.
 
 ## How it flows
 
@@ -50,7 +48,7 @@ flowchart LR
   rule -->|passes| lock["Unlock lock<br/>(one per badge)"]
   lock -->|non-transferable key| person
   registry --> indexer[("Envio indexer")]
-  indexer --> apps["Client profile, admin registry panel"]
+  indexer --> apps["Client profile"]
 ```
 
 The three rule kinds read three other parts of the protocol: a [hat](./hats) proves membership, a
@@ -68,7 +66,7 @@ directly, for the cases a rule cannot express.
 | Indexer handlers | `packages/indexer/src/handlers/greenWill.ts` |
 | Data access | `packages/shared/src/modules/data/greenwill.ts` |
 | Hooks | `packages/shared/src/hooks/greenwill` |
-| Surfaces | `packages/client/src/views/Profile/Badges.tsx` and `packages/admin/src/views/Actions/GreenWillPanel.tsx` |
+| Surface | `packages/app/src/views/Profile/Badges.tsx` |
 
 The locks are Unlock's own `PublicLock` contracts (version 15), created through the Unlock factory
 with lifetime, non-transferable keys. When a claim passes, the registry calls the lock's

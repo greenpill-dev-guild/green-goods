@@ -1,7 +1,7 @@
 /**
  * The contract between the page and its service worker: the messages the
  * page posts, the replies the worker sends, and the cache names both sides
- * read. The worker itself is built from `packages/client/src/sw`; the page
+ * read. The worker itself is built from `packages/app/src/sw`; the page
  * side lives in this package so every app talks to the worker the same way.
  *
  * @module modules/app/service-worker-protocol

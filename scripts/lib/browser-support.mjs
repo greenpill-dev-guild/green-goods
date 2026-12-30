@@ -7,8 +7,8 @@ import { fileURLToPath } from "node:url";
  * dashboard support: Chrome and Edge 111, Firefox 128, and Safari 16.4 on macOS
  * and iOS. Tailwind CSS v4 builds its CSS for the same line.
  *
- * The client and admin Vite configs pass this list as `build.target`; the CSS
- * target follows it, and so does the client's service worker build. Naming it
+ * The app and hub Vite configs pass this list as `build.target`; the CSS
+ * target follows it, and so does the app's service worker build. Naming it
  * here keeps a toolchain upgrade from moving the line without a change in review.
  * The runtime checks in browser-minimum-gate.js draw the same line in the browser.
  */
@@ -45,7 +45,7 @@ export function browserMinimumGateScript({ surface, logo, posthogKey }) {
 
 /**
  * Puts the gate first in <body>, ahead of the app's deferred module bundle, in development and
- * in builds. `surface` is "hub" (every Hub page) or "client" (the installed App and the reporting
+ * in builds. `surface` is "hub" (every Hub page) or "app" (the installed App and the reporting
  * pages; the website stays open). `posthogKey` is the surface's own PostHog project key.
  */
 export function browserMinimumGatePlugin(options) {

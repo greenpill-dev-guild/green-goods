@@ -7,27 +7,15 @@ import {
   getCommitmentCycleDetail,
   getCommitmentCycles,
   getCommitmentDetail,
-  getCommitmentExchange,
-  getCommitmentFunding,
-  getCommitmentHypercertBundle,
   getCommitmentPoolDetail,
   getCommitmentPools,
   getCommitmentSeries,
-  getCommitmentSeriesDetail,
   getCommitments,
   getCommitmentWorkAttributionsByWork,
   getLinkedWorkUIDs,
-  getNeedCommitments,
-  getPoolMemberHistory,
 } from "../../modules/commitment-pooling/data";
-import {
-  resolvePoolMemberHistoryDisclosure,
-  selectPoolParticipationSummary,
-  selectPromiseKeptRate,
-} from "../../modules/commitment-pooling/disclosure";
-import { isPoolSteward } from "../../modules/commitment-pooling/steward-selectors";
+import { selectPromiseKeptRate } from "../../modules/commitment-pooling/disclosure";
 import type { Address } from "../../types/domain";
-import { useGardenRoles } from "../roles/useGardenRoles";
 import { useCommitmentPoolingAvailability } from "./useCommitmentPoolingAvailability";
 import { type ReviewRefreshMode, reviewRefreshOptions } from "./review-refresh";
 
@@ -226,76 +214,6 @@ export function useCommitmentSeries(input: {
   return { ...query, series: query.data ?? [], availability };
 }
 
-export function useCommitmentSeriesDetail(input: { chainId: number; seriesId: bigint }) {
-  const availability = useCommitmentPoolingAvailability(input);
-  const query = useQuery({
-    queryKey: commitmentPoolingKeys.series(input.chainId, input.seriesId),
-    queryFn: () => getCommitmentSeriesDetail(input.chainId, input.seriesId),
-    enabled: availability.status === "available",
-    staleTime: STALE_TIME_MEDIUM,
-  });
-  return { ...query, series: query.data?.series ?? null, detail: query.data ?? null, availability };
-}
-
-export function useNeedCommitments(input: { chainId: number; needUID: string }) {
-  const availability = useCommitmentPoolingAvailability(input);
-  const query = useQuery({
-    queryKey: commitmentPoolingKeys.need(input.chainId, input.needUID),
-    queryFn: () => getNeedCommitments(input.chainId, input.needUID),
-    enabled: availability.status === "available" && input.needUID.length > 0,
-    staleTime: STALE_TIME_MEDIUM,
-  });
-  return { ...query, lineage: query.data ?? null, availability };
-}
-
-export function useCommitmentExchange(input: {
-  chainId: number;
-  poolId: bigint;
-  commitmentIdA: bigint;
-  commitmentIdB: bigint;
-}) {
-  const availability = useCommitmentPoolingAvailability(input);
-  const query = useQuery({
-    queryKey: commitmentPoolingKeys.exchange(
-      input.chainId,
-      input.poolId,
-      input.commitmentIdA,
-      input.commitmentIdB
-    ),
-    queryFn: () =>
-      getCommitmentExchange(input.chainId, input.poolId, input.commitmentIdA, input.commitmentIdB),
-    enabled: availability.status === "available",
-    staleTime: STALE_TIME_MEDIUM,
-  });
-  return { ...query, exchange: query.data ?? null, availability };
-}
-
-export function useCommitmentHypercertBundle(input: { chainId: number; hypercertId: bigint }) {
-  const availability = useCommitmentPoolingAvailability(input);
-  const query = useQuery({
-    queryKey: commitmentPoolingKeys.hypercertBundle(input.chainId, input.hypercertId),
-    queryFn: () => getCommitmentHypercertBundle(input.chainId, input.hypercertId),
-    enabled: availability.status === "available",
-    staleTime: STALE_TIME_MEDIUM,
-  });
-  return { ...query, bundle: query.data ?? null, availability };
-}
-
-export function useCommitmentFunding(input: {
-  chainId: number;
-  commitmentId: bigint;
-  funder?: Address;
-}) {
-  const availability = useCommitmentPoolingAvailability(input);
-  const query = useQuery({
-    queryKey: commitmentPoolingKeys.funding(input.chainId, input.commitmentId, input.funder),
-    queryFn: () => getCommitmentFunding(input.chainId, input.commitmentId, input.funder),
-    enabled: availability.status === "available",
-    staleTime: STALE_TIME_MEDIUM,
-  });
-  return { ...query, funding: query.data ?? [], availability };
-}
-
 export function useCommitmentActivity(
   input: {
     chainId: number;
@@ -316,62 +234,4 @@ export function useCommitmentActivity(
     ...reviewRefreshOptions(options.refreshWhileOpen === true),
   });
   return { ...query, events: query.data ?? [], availability };
-}
-
-export function usePoolParticipationSummary(input: { chainId: number; poolId: bigint }) {
-  const poolQuery = useCommitmentPool(input);
-  return {
-    ...poolQuery,
-    summary: poolQuery.pool
-      ? selectPoolParticipationSummary({
-          commitmentsAccepted: poolQuery.pool.commitmentsAccepted,
-          commitmentsFulfilled: poolQuery.pool.commitmentsFulfilled,
-          commitmentsDue: poolQuery.pool.commitmentsDue,
-          commitmentsCancelled: poolQuery.pool.commitmentsCancelled,
-          commitmentsExpired: poolQuery.pool.commitmentsExpired,
-        })
-      : null,
-  };
-}
-
-export function usePoolMemberHistory(input: {
-  chainId: number;
-  poolId: bigint;
-  account: Address;
-  viewer?: Address;
-}) {
-  const poolQuery = useCommitmentPool({ chainId: input.chainId, poolId: input.poolId });
-  const self = input.viewer?.toLowerCase() === input.account.toLowerCase();
-  const roleQuery = useGardenRoles(
-    !self ? poolQuery.pool?.garden : undefined,
-    !self ? input.viewer : undefined,
-    input.chainId
-  );
-  const isCurrentSteward = isPoolSteward(roleQuery.roles);
-  const canRead = Boolean(input.viewer && (self || isCurrentSteward));
-  const query = useQuery({
-    queryKey: commitmentPoolingKeys.memberHistory(
-      input.chainId,
-      input.poolId,
-      input.account,
-      input.viewer
-    ),
-    queryFn: () => getPoolMemberHistory(input.chainId, input.poolId, input.account),
-    enabled: poolQuery.availability.status === "available" && canRead,
-    staleTime: STALE_TIME_MEDIUM,
-  });
-  const disclosure = !input.viewer
-    ? ({ status: "unauthenticated" } as const)
-    : resolvePoolMemberHistoryDisclosure({
-        viewer: input.viewer,
-        account: input.account,
-        history: query.data,
-        isCurrentSteward,
-      });
-  return {
-    ...query,
-    disclosure,
-    isLoading: poolQuery.isLoading || roleQuery.isLoading || query.isLoading,
-    availability: poolQuery.availability,
-  };
 }

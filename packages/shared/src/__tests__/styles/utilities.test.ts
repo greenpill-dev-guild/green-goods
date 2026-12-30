@@ -8,10 +8,10 @@ const themePath = resolve(__dirname, "../../styles/theme.css");
 const themeContent = readFileSync(themePath, "utf-8");
 
 // Also read consumer files to verify deduplication
-const clientUtilitiesPath = resolve(__dirname, "../../../../client/src/styles/utilities.css");
+const clientUtilitiesPath = resolve(__dirname, "../../../../app/src/styles/utilities.css");
 const clientUtilities = readFileSync(clientUtilitiesPath, "utf-8");
 
-const adminIndexPath = resolve(__dirname, "../../../../admin/src/index.css");
+const adminIndexPath = resolve(__dirname, "../../../../hub/src/index.css");
 const adminIndex = readFileSync(adminIndexPath, "utf-8");
 
 describe("shared utilities.css", () => {
@@ -336,7 +336,7 @@ describe("SheetActions layout contract (DL-016)", () => {
 describe("supported browser floor", () => {
   const packagesRoot = resolve(__dirname, "../../../..");
   const sourceFiles = (extension: RegExp) =>
-    ["shared", "client", "admin"].flatMap((pkg) => {
+    ["shared", "app", "hub"].flatMap((pkg) => {
       const root = resolve(packagesRoot, pkg, "src");
       return (readdirSync(root, { recursive: true }) as string[])
         .filter((file) => extension.test(file) && !/__(tests|mocks)__/.test(file))

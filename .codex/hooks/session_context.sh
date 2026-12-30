@@ -22,7 +22,7 @@ PLANS="$(active_plans)"
 
 CONTEXT="Green Goods Codex context:
 - Use bun wrappers: \`bun run test\`, not raw \`bun test\`; use bun wrappers for forge.
-- React hooks belong in packages/shared/src/hooks, not client/admin.
+- React hooks belong in packages/shared/src/hooks, not app/hub.
 - Root env pattern only; do not create or read package-level secret env files.
 - Critical surfaces: packages/contracts/src, shared auth/job queue/work providers, and mutation hooks.
 - For UI-visible changes, include browser or screenshot proof before final handoff."

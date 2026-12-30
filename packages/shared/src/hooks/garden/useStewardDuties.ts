@@ -56,7 +56,7 @@ export interface StewardDuties {
 
 export function useStewardDuties(garden: Garden): StewardDuties {
   const chainId = DEFAULT_CHAIN_ID;
-  const account = usePrimaryAddress() as Address | null;
+  const account = usePrimaryAddress();
   const { user } = useUser();
   // The work page approves, and the To confirm tab lists a garden, for its stewards and owners.
   const managesGarden = useGardenPermissions().canManageGarden(garden);
