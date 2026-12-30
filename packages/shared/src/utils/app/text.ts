@@ -49,11 +49,6 @@ export const formatAddress = (
   return `${startSlice}...${endSlice}`;
 };
 
-/** Truncates a string and appends an ellipsis when it exceeds the provided length. */
-export function truncate(str: string, n: number) {
-  return str.length > n ? `${str.slice(0, n - 1)}...` : str;
-}
-
 /** Ensures the first character of a string is capitalized. */
 export const capitalize = (s: string): string =>
   (s && String(s[0]).toUpperCase() + String(s).slice(1)) || "";

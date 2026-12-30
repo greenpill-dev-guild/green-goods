@@ -5,7 +5,7 @@ slug: /community/steward-guide/managing-actions
 description: "Make sure your gardeners can find the right kinds of work to record: how actions reach a garden, how to change what yours shows, and how to ask for a new one."
 audience: steward
 owner: docs
-last_verified: "2026-10-13"
+last_verified: "2026-12-29"
 feature_status: Live
 goal: "Let a steward control which actions their gardeners see, know when an action closes, and know who to ask for a change."
 difficulty: "standard"
@@ -14,16 +14,18 @@ prereqs: "Steward or owner access to the garden."
 next_steps: "/community/evaluator-guide/making-an-assessment"
 persona_context: "Stewards making sure gardeners can record the work the garden actually does."
 source_of_truth:
-  - packages/admin/src/views/Actions/index.tsx
-  - packages/admin/src/views/Actions/CreateAction.tsx
-  - packages/admin/src/views/Actions/EditAction.tsx
-  - packages/admin/src/routes/views.tsx
-  - packages/admin/src/components/Garden/GardenSettingsEditor.tsx
-  - packages/client/src/views/Garden/Start.tsx
-  - packages/client/src/views/Public/Actions.tsx
-  - packages/shared/src/hooks/admin-ui/actions/useActionsController.ts
-  - packages/shared/src/hooks/admin-ui/actions/useCreateActionController.ts
-  - packages/shared/src/hooks/admin-ui/actions/actions.utils.ts
+  - packages/hub/src/views/Actions/index.tsx
+  - packages/hub/src/views/Actions/CreateAction.tsx
+  - packages/hub/src/views/Actions/EditAction.tsx
+  - packages/hub/src/components/Action/CreateActionSteps/InstructionsStep.tsx
+  - packages/hub/src/components/Action/ActionTranslationEditor.tsx
+  - packages/hub/src/routes/views.tsx
+  - packages/hub/src/components/Garden/GardenSettingsEditor.tsx
+  - packages/app/src/views/Garden/Start.tsx
+  - packages/app/src/views/Public/Actions.tsx
+  - packages/shared/src/hooks/hub-ui/actions/useActionsController.ts
+  - packages/shared/src/hooks/hub-ui/actions/useCreateActionController.ts
+  - packages/shared/src/hooks/hub-ui/actions/actions.utils.ts
   - packages/contracts/src/registries/Action.sol
   - packages/contracts/src/resolvers/Work.sol
   - packages/contracts/src/resolvers/WorkApproval.sol
@@ -115,10 +117,10 @@ This part is for the Green Goods team: the owners and stewards of the Green Good
 1. Open **Actions** and tap **Create Action**.
 2. **Basics:** enter the **Title**, the **Slug**, the **Domain**, the **Start date**, and the **End date**.
 3. **Capitals & Media:** choose the **Forms of capital** the work builds, and add example images if you have them.
-4. **Instructions:** set the questions gardeners answer, how many photos the action needs, and what the review screen shows. You can start from a template.
+4. **Instructions:** set the questions gardeners answer, how many photos the action needs, and what the review screen shows. You can start from a template. Under **Translations**, add Spanish and Portuguese copy by hand or with **Generate Draft**, then choose **Mark Reviewed** once checked. English stays canonical, and any missing, draft, or stale translation falls back to English.
 5. **Review:** read it through, tap **Create Action**, and confirm once.
 
-A finished action reads **Action registered**. To change one later, open it from the **Actions** list and tap **Edit**.
+A finished action reads **Action registered**. To change one later, open it from the **Actions** list and tap **Edit**. Update its title or dates, tap **Edit Instructions** to change its form or photo rules, or update its **Translations**, then tap **Save Changes** and confirm.
 
 Write instructions the way a gardener would read them on a phone, in the field: one short title, exactly what the photo should show, and only the questions a reviewer needs answered.
 

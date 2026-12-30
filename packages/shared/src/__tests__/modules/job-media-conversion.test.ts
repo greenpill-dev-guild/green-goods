@@ -80,6 +80,23 @@ describe("converting a queued job's HEIC photos", () => {
     ]);
   });
 
+  it("publishes ordered descriptors after converting a legacy job with no manifest", async () => {
+    const photo = new File(["converted"], "b.jpg", { type: "image/jpeg" });
+    conversion.convertHeicPhoto.mockResolvedValue({ status: "converted", file: photo });
+    const job = await queueWork([new File(["notes"], "a.txt", { type: "text/plain" }), heic()]);
+    await jobQueueDB.amendJob(job.id, (row) => {
+      delete row.attachments;
+    });
+    const legacy = (await jobQueueDB.getJob(job.id))!;
+    expect(legacy.attachments).toBeUndefined();
+    await expect(convertQueuedHeicMedia(legacy)).resolves.toEqual({ status: "ready" });
+    const images = await jobQueueDB.getImagesForJob(job.id);
+    expect((await jobQueueDB.getJob(job.id))?.attachments).toEqual([
+      { id: images[0].id, name: "a.txt", type: "text/plain" },
+      { id: images[1].id, name: "b.jpg", type: "image/jpeg" },
+    ]);
+  });
+
   it("leaves a job with no waiting photo untouched", async () => {
     const job = await queueWork([new File(["jpeg-bytes"], "a.jpg", { type: "image/jpeg" })]);
 

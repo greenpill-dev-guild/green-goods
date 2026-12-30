@@ -107,6 +107,9 @@ test("ci-local detects the Arbitrum fork from an RPC override or port probe", as
 });
 
 test("environment blockers name their recovery commands", () => {
+  assert.match(capabilityRecoveryHint("toolchain.node"), /\.mise\.toml.*mise install.*mise exec --/);
+  assert.match(capabilityRecoveryHint("toolchain.bun"), /\.mise\.toml.*mise install.*mise exec --/);
+  assert.match(capabilityRecoveryHint("toolchain.foundry"), /\.mise\.toml.*mise install.*mise exec --/);
   assert.match(capabilityRecoveryHint("arbitrumFork"), /bun run --cwd packages\/contracts dev:arbitrum-fork/);
   assert.match(
     capabilityRecoveryHint("contractSubmodules", "uninitialized"),
@@ -156,7 +159,7 @@ function plan(checks, status = "ready") {
   };
 }
 
-for (const suite of ["shared-test", "client-test", "admin-test", "agent-test", "indexer-test"]) {
+for (const suite of ["shared-test", "app-test", "hub-test", "agent-test", "indexer-test"]) {
   test(`${suite} lease timeout is blocked before dependent checks run`, async () => {
     const input = plan([suite, "format"]);
     const calls = [];
@@ -184,7 +187,7 @@ test("summary does not label another command's exit 75 as a test lease timeout",
 });
 
 test("summary retains an earlier failed check when a later suite cannot acquire its lease", async () => {
-  const input = plan(["lint", "admin-test", "format"]);
+  const input = plan(["lint", "hub-test", "format"]);
   const execution = await executePlan(input, { failFast: false,
     runCheck: async (check) => ({ ok: check.id === "format", exitCode: check.id === "lint" ? 7 : check.id === "format" ? 0 : 75 }),
   });
@@ -201,7 +204,7 @@ test("summary retains an earlier failed check when a later suite cannot acquire 
 test("summary preserves first failure, exact focused scope, skips and unrun checks without raw logs", () => {
   const input = plan(["first", "second", "third"]);
   input.testPaths = { shared: ["src/a test.ts"] };
-  input.skipped = [{ id: "client-test" }];
+  input.skipped = [{ id: "app-test" }];
   const execution = { status: "failed", results: [
     { id: "first", ok: false, exitCode: 7, output: "private-token", details: ["private-token"] },
     { id: "second", ok: true, exitCode: 0 },
@@ -210,7 +213,7 @@ test("summary preserves first failure, exact focused scope, skips and unrun chec
   assert.deepEqual(summary.firstFailure, { id: "first", exitCode: 7 });
   assert.deepEqual(summary.scope.testPaths, input.testPaths);
   assert.deepEqual(summary.scope.selectedChecks, ["first", "second", "third"]);
-  assert.deepEqual(summary.skipped, ["client-test"]);
+  assert.deepEqual(summary.skipped, ["app-test"]);
   assert.deepEqual(summary.notRun, ["third"]);
   assert.equal(summary.passed.length, 1);
   assert.match(summary.nextCommand, /--plan --intent 'checkpoint'/);
@@ -252,7 +255,7 @@ test("summary keeps manual proof pending after an automated failure", async () =
 });
 
 test("summary separates budget exhaustion, cancellation and unavailable capabilities", () => {
-  const input = plan(["shared-test", "admin-test"]);
+  const input = plan(["shared-test", "hub-test"]);
   for (const status of ["budget-exceeded", "cancelled"]) {
     const summary = ciLocal.summarizeExecution(input, {
       status, results: [{ id: "shared-test", ok: false, cancelled: true, exitCode: 130 }], blocked: [],
@@ -260,7 +263,7 @@ test("summary separates budget exhaustion, cancellation and unavailable capabili
     assert.equal(summary.category, status);
     assert.equal(summary.firstFailure, null);
     assert.deepEqual(summary.interrupted, ["shared-test"]);
-    assert.deepEqual(summary.notRun, ["admin-test"]);
+    assert.deepEqual(summary.notRun, ["hub-test"]);
     if (status === "cancelled") assert.equal(summary.nextCommand, null);
   }
   const blocked = ciLocal.summarizeExecution(input, {
@@ -530,7 +533,7 @@ test("local push plan keeps the advisory browser obligation after compatibility 
     "--intent",
     "push",
     "--test-path",
-    "client:src/__tests__/routes/SessionGate.test.tsx",
+    "app:src/__tests__/routes/SessionGate.test.tsx",
   ]);
   const localPlan = buildLocalValidationPlan(
     options,
@@ -538,7 +541,7 @@ test("local push plan keeps the advisory browser obligation after compatibility 
       base: "base",
       head: "head",
       workingCopyFingerprint: "working-copy",
-      changedPaths: ["packages/client/src/routes/SessionGate.tsx"],
+      changedPaths: ["packages/app/src/routes/SessionGate.tsx"],
       deletedPaths: [],
     },
     { profile: "test", toolchain: {}, capabilities: { dependencies: true, authenticatedBrave: false } },
@@ -673,7 +676,7 @@ test("a toolchain mismatch never blocks a plan holding only the advisory proof",
     base: "base",
     head: "head",
     workingCopyFingerprint: "working-copy",
-    changedPaths: ["packages/client/src/sw/sw.ts"],
+    changedPaths: ["packages/app/src/sw/sw.ts"],
     deletedPaths: [],
   };
   const offPin = { node: "24.20.0", bun: "1.4.2" };
@@ -1059,7 +1062,7 @@ test("a receipt covers the git-ignored root .env files that builds and tests rea
   const receiptStore = new Map();
   let runs = 0;
   const run = (ignoredConfiguration) =>
-    executePlan(plan(["client-build"]), {
+    executePlan(plan(["app-build"]), {
       reusePassingReceipts: true,
       receiptStore,
       environment: {},
@@ -1149,16 +1152,16 @@ test("legacy and selector arguments remain parseable", () => {
     "--skip-contracts",
     "--plan-json",
     "--test-path",
-    "client:src/foo.test.tsx",
+    "app:src/foo.test.tsx",
     "--changed",
-    "packages/client/src/foo.tsx",
+    "packages/app/src/foo.tsx",
   ]);
 
   assert.equal(parsed.intent, "checkpoint");
   assert.equal(parsed.checkpointScope, "lane");
   assert.equal(parsed.skipContracts, true);
   assert.equal(parsed.planJson, true);
-  assert.deepEqual(parsed.testPaths.client, ["src/foo.test.tsx"]);
+  assert.deepEqual(parsed.testPaths.app, ["src/foo.test.tsx"]);
 });
 
 test("ci-local rejects a lane checkpoint without explicit changed paths", () => {
@@ -1181,7 +1184,7 @@ test("ci-local keeps deleted and moved paths out of the scoped format and lint c
       changedPaths: [
         ".plans/active/example/plan.todo.md",
         ".plans/backlog/example/plan.todo.md",
-        "packages/client/src/components/Panel.tsx",
+        "packages/app/src/components/Panel.tsx",
       ],
       deletedPaths: [".plans/backlog/example/plan.todo.md"],
     },
@@ -1203,7 +1206,7 @@ test("ci-local passes explicit lane checkpoint scope into the selector", () => {
     "--checkpoint-scope",
     "lane",
     "--changed",
-    "packages/client/src/components/Panel.tsx",
+    "packages/app/src/components/Panel.tsx",
   ]);
   const localPlan = buildLocalValidationPlan(
     options,
@@ -1219,11 +1222,11 @@ test("ci-local passes explicit lane checkpoint scope into the selector", () => {
   assert.equal(localPlan.checkpointScope, "lane");
   assert.equal(
     localPlan.checks.find((check) => check.id === "format").command,
-    "bunx @biomejs/biome format --no-errors-on-unmatched 'packages/client/src/components/Panel.tsx'",
+    "bunx @biomejs/biome format --no-errors-on-unmatched 'packages/app/src/components/Panel.tsx'",
   );
   assert.equal(
     localPlan.checks.find((check) => check.id === "lint").command,
-    "bun --bun run oxlint 'packages/client/src/components/Panel.tsx' --deny-warnings",
+    "bun --bun run oxlint 'packages/app/src/components/Panel.tsx' --deny-warnings",
   );
 });
 
@@ -1333,13 +1336,13 @@ test("the push gate judges a moved file at its new path as a modified file", asy
 });
 
 test("package suites in a real plan run one at a time, leaving worker sizing to the test lease", async () => {
-  // A checkpoint on a Shared utility selects Shared, Client, Admin and Agent suites back to back.
+  // A checkpoint on a Shared utility selects Shared, App, Hub and Agent suites back to back.
   const input = selectValidation({
     intent: "checkpoint",
     changedPaths: ["packages/shared/src/utils/time.ts"],
   });
   const suites = input.checks.filter((check) => check.id.endsWith("-test")).map((check) => check.id);
-  assert.deepEqual(suites, ["shared-test", "client-test", "admin-test", "agent-test"]);
+  assert.deepEqual(suites, ["shared-test", "app-test", "hub-test", "agent-test"]);
 
   const state = { active: 0, peak: 0, order: [], options: [] };
   const result = await executePlan(input, {

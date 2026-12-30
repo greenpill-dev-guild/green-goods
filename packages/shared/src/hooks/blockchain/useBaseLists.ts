@@ -23,7 +23,7 @@ import { gardenersKeys } from "../../config/query-keys/identity";
  * The admin app uses QueryPersistenceProvider which restores the cache asynchronously.
  * Reading from cache during the isRestoring phase returns undefined (cache is empty),
  * which creates a false "pending" → "success with []" transition that propagates
- * downstream and disables dependent queries (e.g. usePlatformStats).
+ * downstream and disables dependent queries.
  * QueryPersistenceProvider handles cache restoration — no manual seeding needed.
  *
  * @param getQueryKey - Function to get the query key

@@ -142,10 +142,6 @@ export function videoFile(bytes: Bytes, name: string, type: string) {
   return new File([bytes], name, { type, lastModified: 1_760_000_000_000 });
 }
 
-// ---------------------------------------------------------------------------
-// MP4 and QuickTime
-// ---------------------------------------------------------------------------
-
 const RECORDED_AT = 0xe5d1_6ab0;
 const PICTURE = ["frame one ", "frame two "];
 const SOUND = "sound ";
@@ -499,10 +495,6 @@ function full(type: string, version: number, flags: number, ...parts: Part[]): B
   return box(type, [version, (flags >> 16) & 0xff, (flags >> 8) & 0xff, flags & 0xff], ...parts);
 }
 
-// ---------------------------------------------------------------------------
-// WebM
-// ---------------------------------------------------------------------------
-
 const UNKNOWN_SIZE = [0x01, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff];
 
 /**
@@ -606,10 +598,6 @@ function sizeField(value: number, length = 1): number[] {
   }
   return field;
 }
-
-// ---------------------------------------------------------------------------
-// Bytes
-// ---------------------------------------------------------------------------
 
 function concat(...parts: Part[]): Bytes {
   const arrays = parts.map((part) =>

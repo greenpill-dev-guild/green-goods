@@ -1,4 +1,4 @@
-import { bindingForSubject, subjectChannel } from "./participants";
+import { bindingForSubject, canCombineMedia, subjectChannel } from "./participants";
 import type { ReportingCore } from "./runtime";
 
 /** Only this provider's old conversations move; another linked channel keeps its own drafts. */
@@ -41,6 +41,7 @@ export function destinationAvailable(
   const target = bindingForSubject(core, newSubject);
   if (!target || target.bindingStatus !== "provisional" || target.participantId === participantId)
     return false;
+  if (!canCombineMedia(core, target.participantId, participantId)) return false;
   if (
     core.db
       .query("SELECT 1 FROM account_bindings WHERE participant_id = $participant")

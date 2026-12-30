@@ -9,6 +9,8 @@ import {
   BASELINE_MAX_DAYS,
   CHECKER_INPUT_PATHS,
   checkEntityAnchorSymbols,
+  checkRuleTests,
+  runGuards,
   checkPackVersion,
   checkStandaloneSchemaRegistration,
   checkProjectionIntegrity,
@@ -49,6 +51,8 @@ import {
   splitTableRow,
   sourceContainsSymbol,
   titleCase,
+  describeOldEvidence,
+  listOldEvidence,
 } from "./check-ontology.mjs";
 import { expectedWorkflowNames } from "./ci-gate.mjs";
 import {
@@ -58,10 +62,6 @@ import {
   renderMarketingClaimsMdx,
   renderOntologyMdx,
 } from "./ontology-render.mjs";
-
-// ---------------------------------------------------------------------------
-// Extractors
-// ---------------------------------------------------------------------------
 
 test("parseSolidityEnum handles trailing member comments and a blank line before the brace", () => {
   const source = `
@@ -294,10 +294,6 @@ export interface EnhancedWorkApproval extends WorkApproval {
   ]);
 });
 
-// ---------------------------------------------------------------------------
-// Docs parsers
-// ---------------------------------------------------------------------------
-
 test("parseGlossaryTable strips bold names and captures definitions", () => {
   const source = `
 ## Domain Entities
@@ -499,9 +495,7 @@ test("titleCase converts SCREAMING members", () => {
   assert.equal(titleCase("SOCIAL"), "Social");
 });
 
-// ---------------------------------------------------------------------------
 // Comparison + baseline
-// ---------------------------------------------------------------------------
 
 test("compareMembers reports missing, unexpected, order, and value diffs", () => {
   assert.deepEqual(compareMembers(["a", "b"], ["a", "b"], { ordered: true }), []);
@@ -603,10 +597,6 @@ test("reconcileBaseline warns inside the 30-day expiry window", () => {
   assert.equal(result.warnings.length, 1);
   assert.match(result.warnings[0], /expires in \d+ day/);
 });
-
-// ---------------------------------------------------------------------------
-// Renderers
-// ---------------------------------------------------------------------------
 
 test("escapeMdxTableCode escapes every MDX-breaking character", () => {
   assert.equal(escapeMdxTableCode("a & b | c < d > e ` f { g }"), "a &amp; b \\| c &lt; d &gt; e &#96; f &#123; g &#125;");
@@ -2169,9 +2159,7 @@ test("the ontology gate and its extractors load without installing packages", (t
   `], { cwd: root, timeout: 10_000 });
 });
 
-// ---------------------------------------------------------------------------
 // Pack version: the manifest's content version, measured against develop's own history.
-// ---------------------------------------------------------------------------
 
 const SIDECAR = "packages/shared/src/ontology/green-goods-ontology.json";
 const PROJECTIONS = "packages/shared/src/ontology/green-goods-projections.json";
@@ -2895,4 +2883,143 @@ test("today's manifest readers see the same file apart from the pack, and the me
   const { pack: _pack, ...before } = ontology;
   assert.deepEqual(rest, JSON.parse(renderAgentManifest(before, packProjections)));
   assert.deepEqual([rest.version, rest.verified_at], [1, ontology.meta.last_verified]);
+});
+
+test("evidence nobody has checked in 90 days is listed oldest first, and nothing else is", () => {
+  const today = "2026-12-27";
+  const projections = {
+    capabilities: [
+      { ref: "entity:garden", verified_at: "2026-09-28" }, // 90 days: still current
+      {
+        ref: "entity:pool",
+        verified_at: today,
+        chains: { 42161: { verified_at: "2026-09-27" }, 11155111: { verified_at: today } }, // 91 days
+      },
+    ],
+    marketing_claims: [
+      { id: "funding", verified_at: "2026-08-15" },
+      { id: "further-east", verified_at: "2026-12-28" }, // already tomorrow there
+      { id: "typo", verified_at: "2027-12-27" }, // a wrong year would hide the claim for good
+    ],
+  };
+  const old = listOldEvidence(projections, today);
+  assert.deepEqual(old.map(({ name, ageDays }) => [name, ageDays]), [
+    ["claim:funding", 134],
+    ["entity:pool on chain 42161", 91],
+    ["claim:typo", -365],
+  ]);
+  assert.equal(
+    describeOldEvidence(old),
+    [
+      "ontology-evidence: 3 record(s) need a fresh check, oldest first.",
+      "- claim:funding: last checked 2026-08-15, 134 days ago",
+      "- entity:pool on chain 42161: last checked 2026-09-27, 91 days ago",
+      "- claim:typo: dated 2027-12-27, which has not happened yet",
+    ].join("\n")
+  );
+  assert.equal(describeOldEvidence([]), "ontology-evidence: every record was checked in the last 90 days.");
+});
+
+test("an evidence date must be a day that exists", () => {
+  for (const verified_at of ["2026-13-01", "2026-02-30"]) {
+    const projections = structuredClone(miniProjections);
+    projections.capabilities[0].verified_at = verified_at;
+    const errors = checkProjectionIntegrity(miniOntology, projections, () => true);
+    assert.ok(errors.includes("capability entity:garden: verified_at must be YYYY-MM-DD"), verified_at);
+  }
+});
+
+// One live rule that names its test, in an ontology that declares where a rule can apply.
+function ontologyWithCheckedRule(change = {}) {
+  const ontology = structuredClone(miniOntology);
+  ontology.declared_terms = [{ id: "layer", members: [{ id: "community-devices" }, { id: "public-chain" }] }];
+  ontology.constraints[0] = {
+    ...ontology.constraints[0],
+    enforced_at: [{ file: "y.sol", symbol: "_check" }],
+    tested_by: [{ file: "y.t.sol", test: "test_revertsWhenOff" }],
+    applies_to: ["public-chain"],
+    ...change,
+  };
+  return ontology;
+}
+
+test("the gate fails when a rule names a test that does not exist or would not run", () => {
+  // Joined, so the test-quality check does not read this sample as a skipped test of ours.
+  const skip = ["it", "skip"].join(".");
+  const files = new Map([
+    ["y.t.sol", `
+      function test_revertsWhenOff() public {}
+      function helper_revertsWhenOff() public {}
+      // function test_onlyInAComment() public {}
+    `],
+    ["y.test.ts", `
+      it("sums to 10000", () => {});
+      test('uses single quotes', () => {});
+      ${skip}("is switched off", () => {});
+      // it("only in a comment", () => {});
+    `],
+  ]);
+  const missing = (file, name) =>
+    checkRuleTests(ontologyWithCheckedRule({ tested_by: [{ file, test: name }] }), (path) => files.get(path) ?? null).errors;
+
+  assert.deepEqual(missing("y.t.sol", "test_revertsWhenOff"), []);
+  assert.deepEqual(missing("y.test.ts", "sums to 10000"), []);
+  assert.deepEqual(missing("y.test.ts", "uses single quotes"), []);
+  assert.deepEqual(missing("y.t.sol", "test_renamed"), ['[rule-test] constraint "x" names a test the gate cannot find in y.t.sol: test_renamed']);
+  // Foundry runs neither a helper nor a comment, and a skipped test proves nothing.
+  for (const [file, name] of [
+    ["y.t.sol", "helper_revertsWhenOff"],
+    ["y.t.sol", "test_onlyInAComment"],
+    ["y.t.sol", "test_reverts"],
+    ["y.test.ts", "is switched off"],
+    ["y.test.ts", "only in a comment"],
+    ["y.test.ts", "sums to"],
+  ]) {
+    assert.equal(missing(file, name).length, 1, `${file}: ${name}`);
+  }
+});
+
+test("a rule that names its test also says where it applies and which symbol enforces it", () => {
+  const errorsFor = (change) => checkSidecarIntegrity(ontologyWithCheckedRule(change), () => true).filter((error) => error.startsWith("constraint x:"));
+  assert.deepEqual(errorsFor({}), []);
+  // A rule nobody has checked yet carries neither field.
+  assert.deepEqual(errorsFor({ tested_by: undefined, applies_to: undefined, enforced_at: [{ file: "y.sol", lines: "1-2" }] }), []);
+
+  assert.deepEqual(errorsFor({ applies_to: undefined }), ["constraint x: tested_by and applies_to go together"]);
+  assert.deepEqual(errorsFor({ tested_by: undefined }), ["constraint x: tested_by and applies_to go together"]);
+  assert.deepEqual(errorsFor({ tested_by: [] }), ["constraint x: tested_by must name at least one test, each with a file and a test name"]);
+  assert.deepEqual(errorsFor({ tested_by: [{ file: "y.t.sol" }] }), ["constraint x: tested_by must name at least one test, each with a file and a test name"]);
+  assert.deepEqual(errorsFor({ applies_to: ["the-moon", "public-chain"] }), ['constraint x: applies_to "the-moon" is not a value of the layer term']);
+  assert.deepEqual(errorsFor({ applies_to: ["community-devices"] }), ["constraint x: a rule proved by a contract test applies to the public-chain layer"]);
+  assert.deepEqual(errorsFor({ enforced_at: [{ file: "y.sol", lines: "1-2" }] }), ["constraint x: a rule that names its test needs a symbol for y.sol, not line numbers"]);
+  assert.deepEqual(errorsFor({ enforced_at: [] }), ["constraint x: a rule that names its test must say which symbol enforces it"]);
+  // A malformed list is explained, not a crash.
+  for (const tested_by of [{ file: "y.t.sol" }, [null]]) {
+    assert.deepEqual(errorsFor({ tested_by }), ["constraint x: tested_by must name at least one test, each with a file and a test name"]);
+    assert.ok(!collectAnchorFiles(ontologyWithCheckedRule({ tested_by })).has("y.t.sol"));
+  }
+  assert.ok(errorsFor({ source_status: "specified" }).includes("constraint x: a rule nobody has built cannot name a test"));
+});
+
+test("a wrong test name fails the gate itself, on the real ontology", () => {
+  const read = (file) => JSON.parse(readFileSync(`packages/shared/src/ontology/${file}`, "utf8"));
+  const sidecar = read("green-goods-ontology.json");
+  const projections = read("green-goods-projections.json");
+  const ruleErrors = () => runGuards(sidecar, projections).errors.filter((error) => error.startsWith("[rule-test]"));
+  assert.deepEqual(ruleErrors(), []);
+  const rule = sidecar.constraints.find((constraint) => constraint.tested_by);
+  rule.tested_by[0].test = "test_nobodyWroteThis";
+  assert.deepEqual(ruleErrors(), [`[rule-test] constraint "${rule.id}" names a test the gate cannot find in ${rule.tested_by[0].file}: test_nobodyWroteThis`]);
+});
+
+test("the files a rule's tests live in are anchors, so the workflow and the missing-file check cover them", () => {
+  assert.ok(collectAnchorFiles(ontologyWithCheckedRule()).has("y.t.sol"));
+});
+
+test("the reference says which test proves a rule, and which rules name none yet", () => {
+  const ontology = ontologyWithCheckedRule();
+  delete ontology.declared_terms; // the page renders these in full, and this test is not about them
+  const checked = renderOntologyMdx(ontology, miniProjections);
+  assert.match(checked, /`y\.sol#_check`; tested by: `y\.t\.sol#test_revertsWhenOff`; applies to: public-chain\)_/);
+  assert.match(renderOntologyMdx(miniOntology, miniProjections), /enforced at: `y\.sol:1-2`; no test named yet\)_/);
 });

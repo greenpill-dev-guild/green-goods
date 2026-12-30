@@ -30,9 +30,9 @@
   },
   "taxonomy": {
     "initiative": "engineering-quality",
-    "tracks": ["shared", "client-pwa"],
+    "tracks": ["shared", "app-pwa"],
     "work_types": ["observability", "qa"],
-    "surfaces": ["shared", "client"],
+    "surfaces": ["shared", "app"],
     "depends_on_features": []
   },
   "notes": [

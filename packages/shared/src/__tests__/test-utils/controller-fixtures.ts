@@ -6,13 +6,13 @@ import type {
   PoolConsoleActs,
   PoolConsoleController,
   VoucherConsoleView,
-} from "../../hooks/admin-ui/pool";
-import { VOUCHER_START_IDLE } from "../../hooks/admin-ui/pool/useVoucherStart";
+} from "../../hooks/hub-ui/pool";
+import { VOUCHER_START_IDLE } from "../../hooks/hub-ui/pool/useVoucherStart";
 import type {
   GardenCommitmentActs,
   GardenCommitmentController,
   ProofComposerController,
-} from "../../hooks/client-ui/commitment";
+} from "../../hooks/app-ui/commitment";
 import type { CommitmentsToConfirm } from "../../hooks/commitment-pooling/useCommitmentsToConfirm";
 import {
   DEMO_CHAIN_ID,
@@ -26,7 +26,7 @@ import { bundleWentWrong } from "../../modules/commitment-pooling/confirm-progre
 import { selectPromiseKeptRate } from "../../modules/commitment-pooling/disclosure";
 import { selectCommitmentActPermissions } from "../../modules/commitment-pooling/commitment-act-permissions";
 import { selectPoolConsoleModel } from "../../modules/commitment-pooling/pool-console";
-import { selectProofReadiness } from "../../hooks/client-ui/commitment/proofReadiness";
+import { selectProofReadiness } from "../../hooks/app-ui/commitment/proofReadiness";
 import {
   selectCommitmentSeat,
   selectConfirmationEligibility,
@@ -601,12 +601,10 @@ export function commitmentDialogControllerFixture(
   };
 }
 
-// ── Settlement ──────────────────────────────────────────────────────────────
-
 import type {
   CommitmentSettlementController,
   SettlementOperationsController,
-} from "../../hooks/admin-ui/pool/controller.types";
+} from "../../hooks/hub-ui/pool/controller.types";
 import type { CommitmentSettlementChainState } from "../../modules/commitment-pooling/data-settlement-chain";
 import {
   selectSettlementEligibility,

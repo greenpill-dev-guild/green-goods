@@ -19,8 +19,8 @@ import {
 } from "./check-knip-baseline.mjs";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
-const CARD = "packages/client/src/components/Card.tsx";
-const BADGE = "packages/client/src/components/Badge.tsx";
+const CARD = "packages/app/src/components/Card.tsx";
+const BADGE = "packages/app/src/components/Badge.tsx";
 
 test("knip's JSON report becomes findings by kind and file, after any lines configuration files printed", () => {
   const report = {
@@ -32,12 +32,12 @@ test("knip's JSON report becomes findings by kind and file, after any lines conf
         types: [],
         duplicates: [[{ name: "Card", line: 4 }, { name: "default", line: 20 }]],
       },
-      { file: "packages/client/package.json", dependencies: [{ name: "left-pad", line: 12 }] },
+      { file: "packages/app/package.json", dependencies: [{ name: "left-pad", line: 12 }] },
     ],
   };
   const { findings, places } = parseKnipReport(`[vite-watch] checkout=/x\n${JSON.stringify(report)}\n`);
   assert.deepEqual(findings, {
-    dependencies: { "packages/client/package.json": ["left-pad"] },
+    dependencies: { "packages/app/package.json": ["left-pad"] },
     duplicates: { [CARD]: ["Card = default"] },
     exports: { [CARD]: ["a", "b"] },
   });
@@ -94,13 +94,13 @@ test("a change's renames come from git, and the base's baseline from its base", 
     };
     git("init", "-q");
     write(CARD, "export const a = 1;\n");
-    write("packages/client/src/Same.ts", "export {};\n");
+    write("packages/app/src/Same.ts", "export {};\n");
     write(BASELINE_PATH, formatBaseline({ exports: { [CARD]: ["a"] } }));
     git("add", "--", "packages", "scripts");
     git("commit", "-q", "-m", "base");
     const base = git("rev-parse", "HEAD");
     git("mv", CARD, BADGE);
-    write("packages/client/src/New.ts", "export {};\n");
+    write("packages/app/src/New.ts", "export {};\n");
     assert.deepEqual([...renamesSince(root, base)], [[BADGE, CARD]]);
     const context = baseContext(["--base", base], { root });
     assert.deepEqual([...context.renames], [[BADGE, CARD]]);

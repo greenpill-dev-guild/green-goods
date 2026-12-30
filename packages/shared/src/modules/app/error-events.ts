@@ -14,50 +14,6 @@ import { appCodeRecovery } from "./cache-recovery";
 
 const IS_DEBUG = import.meta.env.VITE_POSTHOG_DEBUG === "true";
 
-// ============================================================================
-// ERROR RECOVERY TRACKING
-// ============================================================================
-
-/**
- * Track when a user retries after an error.
- */
-export function trackErrorRetry(originalError: unknown, context: ErrorContext = {}): void {
-  const normalizedError =
-    originalError instanceof Error
-      ? originalError
-      : new Error(typeof originalError === "string" ? originalError : String(originalError));
-
-  track("error_retry_attempted", {
-    error_message: normalizedError.message,
-    error_category: context.category,
-    source: context.source,
-    garden_address: context.gardenAddress,
-    auth_mode: context.authMode,
-  });
-}
-
-/**
- * Track when a user successfully recovers from an error.
- */
-export function trackErrorRecovery(originalError: unknown, context: ErrorContext = {}): void {
-  const normalizedError =
-    originalError instanceof Error
-      ? originalError
-      : new Error(typeof originalError === "string" ? originalError : String(originalError));
-
-  track("error_recovery_success", {
-    error_message: normalizedError.message,
-    error_category: context.category,
-    source: context.source,
-    garden_address: context.gardenAddress,
-    auth_mode: context.authMode,
-  });
-}
-
-// ============================================================================
-// GLOBAL ERROR HANDLERS
-// ============================================================================
-
 let globalHandlersInitialized = false;
 let cleanupGlobalHandlers: (() => void) | null = null;
 
@@ -77,7 +33,6 @@ export function initGlobalErrorHandlers(): () => void {
     return () => {};
   }
 
-  // Handle uncaught errors
   const handleError = (event: ErrorEvent) => {
     // Ignore errors from browser extensions or cross-origin scripts
     if (!event.filename || event.filename.includes("extension://")) return;
@@ -94,7 +49,6 @@ export function initGlobalErrorHandlers(): () => void {
     });
   };
 
-  // Handle unhandled promise rejections
   const handleUnhandledRejection = (event: PromiseRejectionEvent) => {
     const error = event.reason instanceof Error ? event.reason : new Error(String(event.reason));
 
@@ -136,7 +90,6 @@ export function initGlobalErrorHandlers(): () => void {
     logger.info("[ErrorTracking] Global error handlers initialized");
   }
 
-  // Return cleanup function
   cleanupGlobalHandlers = () => {
     window.removeEventListener("vite:preloadError", handlePreloadError);
     window.removeEventListener("error", handleError);
@@ -151,10 +104,6 @@ export function initGlobalErrorHandlers(): () => void {
 
   return cleanupGlobalHandlers;
 }
-
-// ============================================================================
-// UPLOAD ERROR TRACKING
-// ============================================================================
 
 export type UploadErrorCategory = "ipfs_init" | "file_upload" | "json_upload" | "encoding";
 
@@ -299,9 +248,7 @@ export function trackUploadBatchProgress(context: {
   });
 }
 
-// ============================================================================
 // REACT ERROR BOUNDARY HELPER
-// ============================================================================
 
 /**
  * Track an error caught by a React Error Boundary.

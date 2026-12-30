@@ -293,7 +293,7 @@ Confirmations inbox and testimony history live in Profile (uiux-spec §8 grammar
 
 ## 10. Funder lens (client public views, editorial system)
 
-These are **two separate responsive applications**, not one surface with device-selected lenses. The independent Community PWA owns member Needs/Create/Profile on `community.greengoods.app`. Existing `packages/client` public-browser routes own public/funder discovery and work on mobile and desktop without importing Community routes, manifest, service worker, navigation, telemetry identity, or app copy.
+These are **two separate responsive applications**, not one surface with device-selected lenses. The independent Community PWA owns member Needs/Create/Profile on `community.greengoods.app`. Existing `packages/app` public-browser routes own public/funder discovery and work on mobile and desktop without importing Community routes, manifest, service worker, navigation, telemetry identity, or app copy.
 
 - **Exact client route ownership (closed)**: `/gardens` owns cross-garden Need discovery; `/gardens/:id` owns a garden's Need list and Need detail/dialog; `/impact` owns read-only Need→promise→work→proof lineage; `/fund?garden=<slug>&need=<uid>` owns both direct-donation and endowment entry with Need context. No `/needs`, `/community`, or other new client public route may be introduced by this feature.
 - **Gallery**: the `/gardens` and `/gardens/:id` sections show needs across/all within a garden with domain/horizon/garden filters and garden context. **Never ranked by funding** (unglamorous needs must not starve); default order recency + status.
@@ -326,7 +326,7 @@ Every string ships en+es+pt through the shared four-part coverage gate; families
 
 ## 14. Shared-foundation gate and package wiring
 
-Before scaffolding Community, extract only generic foundations into `@green-goods/shared`: runtime/chain providers, auth/passkey state and callbacks, offline indicator/queue status, install/update prompts, route-error boundary, and adaptive shell slots. `packages/client` migrates to those exports with behavior-preserving tests first; no Community implementation starts until client build/auth/offline tests pass. Hooks remain under `packages/shared/src/hooks`.
+Before scaffolding Community, extract only generic foundations into `@green-goods/shared`: runtime/chain providers, auth/passkey state and callbacks, offline indicator/queue status, install/update prompts, route-error boundary, and adaptive shell slots. `packages/app` migrates to those exports with behavior-preserving tests first; no Community implementation starts until client build/auth/offline tests pass. Hooks remain under `packages/shared/src/hooks`.
 
 Community then owns port **3010**, production host `community.greengoods.app`, a non-overlapping manifest identity and service-worker scope, Needs/Create/Profile routes, navigation items, telemetry identity, and copy. Planned wiring covers root build/lint tasks, `ecosystem.config.cjs`, `scripts/dev/stack.js`, formatting includes, a Community CI workflow and required gate, hosting rewrites/headers, CSP/connect-src for EAS/Envio/IPFS/Pimlico, and smoke tests proving client and Community service workers cannot control each other's origin. No package is scaffolded during planning.
 
@@ -361,6 +361,6 @@ On-chain eligibility module (gardener-signed EIP-712 invites, per-inviter caps/r
 | EAS read path | `packages/shared/src/modules/data/eas.ts`; `arbitrum.easscan.org/graphql` |
 | Paymaster policy | `packages/shared/src/workflows/authServices.ts` (`VITE_PIMLICO_SPONSORSHIP_POLICY_ID`) |
 | Audio primitives | `packages/shared/src/components/Audio/{AudioRecorder,AudioPlayer}.tsx`; `packages/shared/src/hooks/utils/useAudioRecording.ts` |
-| Client tabs + login reuse | `packages/client/src/components/Layout/AppBar.tsx:35-59`; `packages/client/src/views/Login/` |
+| Client tabs + login reuse | `packages/app/src/components/Layout/AppBar.tsx:35-59`; `packages/app/src/views/Login/` |
 | Indexer boundary | `packages/indexer/config.yaml`; corrections-log (Envio never indexes EAS) |
 | UX and research artifacts | `diagrams.md`; `wireframes.md`; `journeys.md`; `research-plan.md` |

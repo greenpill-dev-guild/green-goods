@@ -44,7 +44,7 @@ The five uses, mapped to Grove's chrome:
 
 One atmospheric allowance, as in the Hub: the faint top-of-canvas wash from `--tone-surface-tint-color` fading by 320px. Everything else is ink and stone. The 1 to 3 percent accent rule holds on the canvas as it does on a page: green is the flower, the graph is the garden.
 
-Implementation note for G1: the tone roles live today in the Hub's own token file (`packages/admin/src/styles/admin-m3-tokens.css`), which the extension must not import. Lift the garden tone roles into Shared's `theme.css` under the same `[data-tone="garden"]` selector so the Hub and Grove read one source; until that lands, Grove declares the same role names from the Shared green ramp and the decision log records the interim.
+Implementation note for G1: the tone roles live today in the Hub's own token file (`packages/hub/src/styles/admin-m3-tokens.css`), which the extension must not import. Lift the garden tone roles into Shared's `theme.css` under the same `[data-tone="garden"]` selector so the Hub and Grove read one source; until that lands, Grove declares the same role names from the Shared green ramp and the decision log records the interim.
 
 ## Reading the canvas
 
@@ -67,7 +67,7 @@ Sigma draws with values, not classes, so the canvas reads its colors, sizes and 
 | Selected | The focus-ring color as a 2px ring at a 2px offset, the same as a focused control | Ring plus the inspector |
 | Peer-suggested | The proposed treatment plus the origin line in the inspector (`Suggested by another garden's node`) | Inspector text |
 
-Never meaning by color alone: every state above has a shape, a dash, a weight or a label. Labels sit on the canvas at `type-meta` and promote to `type-label-sm` for the selected neighborhood; unrelated edges fade to 40% ink on selection and return on deselect, on `--spring-effects`. Positions are deterministic at first placement and saved afterwards; a new node settles near its connected context once and stays. Camera and selection survive deltas, filters and the history comparison.
+Never meaning by color alone: every state above has a shape, a dash, a weight or a label. Labels sit on the canvas at `type-meta` and promote to `type-label-sm` for the selected neighborhood; unrelated edges fade to 40% ink on selection and return on deselect, on `--spring-effects`. Positions are deterministic at first placement and saved afterward; a new node settles near its connected context once and stays. Camera and selection survive deltas, filters and the history comparison.
 
 ## The workspace
 

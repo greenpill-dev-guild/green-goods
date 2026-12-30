@@ -22,7 +22,7 @@ import type { Address, Work } from "../../types/domain";
 import { extractClientWorkId } from "../../utils/work/deduplication";
 import { usePrimaryAddress } from "../auth/usePrimaryAddress";
 import { useUser } from "../auth/useUser";
-import { type PendingProof, usePendingProof } from "../client-ui/commitment/usePendingProof";
+import { type PendingProof, usePendingProof } from "../app-ui/commitment/usePendingProof";
 import { useCommitmentQueueState } from "../commitment-pooling/useCommitmentQueueState";
 import { useActiveGarden } from "../garden/useActiveGarden";
 import { type DraftWithImages, useDrafts } from "./useDrafts";

@@ -7,6 +7,8 @@
  * `whatsapp:<phone-number-id>`), so identical user IDs from different senders never collide.
  */
 export interface InboundMediaReference {
+  /** Set by durable intake before earlier downloads can finish. */
+  waitingLimitReached?: boolean;
   providerMediaId: string;
   declaredMime?: string;
   declaredName?: string;

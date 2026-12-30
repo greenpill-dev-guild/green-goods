@@ -7,35 +7,18 @@
  */
 
 import React, { useContext } from "react";
-import type { Control, UseFormRegister, UseFormSetValue } from "react-hook-form";
-import type { WorkFormData } from "../hooks/work/useWorkForm";
 import {
   useWorkSubmissionFlow,
-  type WorkDataProps,
   type WorkFormValue,
   type WorkSelectionValue,
 } from "../hooks/work/useWorkSubmissionFlow";
 import { WorkTab } from "../stores/workFlowTypes";
 
 export { WorkTab };
-export type { WorkDataProps, WorkFormValue, WorkSelectionValue };
+export type { WorkFormValue, WorkSelectionValue };
 
 const WorkSelectionContext = React.createContext<WorkSelectionValue | null>(null);
 const WorkFormContext = React.createContext<WorkFormValue | null>(null);
-const WorkContext = React.createContext<WorkDataProps>({
-  form: {
-    register: () => ({}) as ReturnType<UseFormRegister<WorkFormData>>,
-    setValue: (() => {}) as UseFormSetValue<WorkFormData>,
-    control: {} as Control<WorkFormData>,
-    actionUID: null,
-    setActionUID: () => {},
-    uploadWork: async () => {},
-    gardenAddress: null,
-    setGardenAddress: () => {},
-    reset: () => {},
-    validationErrors: [],
-  },
-} as unknown as WorkDataProps);
 
 export function useWorkSelection(): WorkSelectionValue {
   const context = useContext(WorkSelectionContext);
@@ -49,17 +32,12 @@ export function useWorkFormContext(): WorkFormValue {
   return context;
 }
 
-/** @deprecated Prefer useWorkSelection or useWorkFormContext to limit re-renders. */
-export const useWork = () => useContext(WorkContext);
-
 export const WorkProvider = ({ children }: { children: React.ReactNode }) => {
-  const { selectionValue, formValue, legacyValue } = useWorkSubmissionFlow();
+  const { selectionValue, formValue } = useWorkSubmissionFlow();
 
   return (
     <WorkSelectionContext.Provider value={selectionValue}>
-      <WorkFormContext.Provider value={formValue}>
-        <WorkContext.Provider value={legacyValue}>{children}</WorkContext.Provider>
-      </WorkFormContext.Provider>
+      <WorkFormContext.Provider value={formValue}>{children}</WorkFormContext.Provider>
     </WorkSelectionContext.Provider>
   );
 };

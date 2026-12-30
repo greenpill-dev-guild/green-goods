@@ -48,9 +48,7 @@ export function marketplaceApprovalBudget(rail: BatchRail, chainId: number): Bat
   return APPROVAL_BUDGETS[chainId]?.[rail] ?? null;
 }
 
-// ---------------------------------------------------------------------------
 // ERC1155 isApprovedForAll / setApprovalForAll ABI fragments
-// ---------------------------------------------------------------------------
 
 const ERC1155_APPROVAL_ABI = [
   {
@@ -75,20 +73,12 @@ const ERC1155_APPROVAL_ABI = [
   },
 ] as const;
 
-// ---------------------------------------------------------------------------
-// Types
-// ---------------------------------------------------------------------------
-
 export interface MarketplaceApprovals {
   exchangeApproved: boolean;
   minterApproved: boolean;
 }
 
 export type MarketplaceApprovalCall = Omit<ContractCall, "account" | "chainId">;
-
-// ---------------------------------------------------------------------------
-// Check approvals
-// ---------------------------------------------------------------------------
 
 /**
  * Check if operator has the two required one-time approvals:
@@ -122,7 +112,7 @@ export async function checkMarketplaceApprovals(
       abi: TRANSFER_MANAGER_ABI,
       functionName: "hasUserApprovedOperator",
       args: [operator, exchangeAddress],
-    }) as Promise<boolean>,
+    }),
 
     // 2. Has the user approved the TransferManager on the Minter?
     publicClient.readContract({
@@ -130,7 +120,7 @@ export async function checkMarketplaceApprovals(
       abi: ERC1155_APPROVAL_ABI,
       functionName: "isApprovedForAll",
       args: [operator, transferManagerAddress],
-    }) as Promise<boolean>,
+    }),
   ]);
 
   log.debug("Marketplace approval status", {
@@ -142,10 +132,6 @@ export async function checkMarketplaceApprovals(
 
   return { exchangeApproved, minterApproved };
 }
-
-// ---------------------------------------------------------------------------
-// Build approval transactions
-// ---------------------------------------------------------------------------
 
 /**
  * Build the approval transactions for missing approvals.

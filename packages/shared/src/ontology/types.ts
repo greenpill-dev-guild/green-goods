@@ -247,6 +247,10 @@ export interface OntologyConstraint {
   planned_anchor?: OntologyPlannedAnchor;
   statement: string;
   enforced_at: OntologyAnchor[];
+  /** Tests that prove the rule, by Foundry function or exact title. Absent until it is confirmed. */
+  tested_by?: { file: string; test: string }[];
+  /** Values of the declared term `layer`: where the rule holds. Present whenever `tested_by` is. */
+  applies_to?: string[];
   holes: ConstraintHole[];
 }
 

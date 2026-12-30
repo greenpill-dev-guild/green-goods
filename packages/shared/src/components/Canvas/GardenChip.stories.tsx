@@ -7,10 +7,6 @@ import esMessages from "../../i18n/es.json";
 import ptMessages from "../../i18n/pt.json";
 import { GardenChip } from "./GardenChip";
 
-// ---------------------------------------------------------------------------
-// Shared mock data
-// ---------------------------------------------------------------------------
-
 // Both surfaces pass the selected garden's banner (DL-124); an empty one draws the
 // garden's fallback tile.
 const singleGarden = [{ id: "g1", name: "Jardim Botafogo", bannerImage: FIXTURE_IMAGE_BANNER }];
@@ -29,10 +25,6 @@ const longNameGarden = [
   },
   { id: "g2", name: "Jardim Botafogo", bannerImage: FIXTURE_IMAGE_BANNER },
 ];
-
-// ---------------------------------------------------------------------------
-// Meta
-// ---------------------------------------------------------------------------
 
 const meta = {
   title: "Shared/Canvas/GardenChip",
@@ -98,10 +90,6 @@ const meta = {
 
 export default meta;
 type Story = StoryObj<typeof meta>;
-
-// ---------------------------------------------------------------------------
-// Stories
-// ---------------------------------------------------------------------------
 
 /** Single garden — static label, no dropdown. */
 export const SingleGarden: Story = {
@@ -234,9 +222,7 @@ export const StateCatalog: Story = {
   ),
 };
 
-// ---------------------------------------------------------------------------
 // The app's density beside the Hub's
-// ---------------------------------------------------------------------------
 
 const LOCALES = ["en", "es", "pt"] as const;
 const catalogs = { en: enMessages, es: esMessages, pt: ptMessages };

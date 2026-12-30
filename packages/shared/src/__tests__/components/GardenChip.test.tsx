@@ -12,7 +12,6 @@ import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-// Mock react-intl
 vi.mock("react-intl", () => ({
   useIntl: () => ({
     formatMessage: ({ id }: { id: string }) => {
@@ -44,9 +43,7 @@ describe("GardenChip", () => {
     cleanup();
   });
 
-  // --------------------------------------------------------------------------
   // Single garden (static label, D47)
-  // --------------------------------------------------------------------------
 
   it("renders a static label when only 1 garden", () => {
     render(<GardenChip gardens={[GARDEN_A]} selectedGarden={GARDEN_A} onSelectGarden={() => {}} />);
@@ -64,10 +61,6 @@ describe("GardenChip", () => {
     // No button = no dropdown trigger
     expect(screen.queryByRole("button")).toBeNull();
   });
-
-  // --------------------------------------------------------------------------
-  // Multiple gardens (dropdown)
-  // --------------------------------------------------------------------------
 
   it("renders a button trigger when multiple gardens", () => {
     render(
@@ -208,9 +201,7 @@ describe("GardenChip", () => {
     expect(onCreateGarden).not.toHaveBeenCalled();
   });
 
-  // --------------------------------------------------------------------------
   // The garden's banner as the avatar (DL-124) and the app's switcher callback
-  // --------------------------------------------------------------------------
 
   const avatarOf = () =>
     document.querySelector<HTMLElement>("[data-component='GardenChip'] [data-slot='avatar']");

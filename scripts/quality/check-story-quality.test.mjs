@@ -1,10 +1,11 @@
 /** @direct-test-command ./check-story-quality.ts */
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import test from "node:test";
+import { fixtureGitEnvironment } from "../lib/dev-shared.js";
 
 const checker = resolve(import.meta.dirname, "check-story-quality.ts");
 const PREVIEW =
@@ -41,13 +42,13 @@ function story(name, parameters) {
   return `const meta = { title: "Fixture" };\nexport default meta;\nexport const ${name} = {\n  parameters: ${parameters},\n};\n`;
 }
 
-const TS_STORY = "packages/admin/src/components/Probe.stories.ts";
-const TSX_STORY = "packages/client/src/components/Probe.stories.tsx";
+const TS_STORY = "packages/hub/src/components/Probe.stories.ts";
+const TSX_STORY = "packages/app/src/components/Probe.stories.tsx";
 
 test("an unlisted opt-out in a .stories.ts file fails", () => {
   const result = check({ [TS_STORY]: story("Plain", '{ a11y: { test: "todo" } }') });
   assert.equal(result.status, 1, result.output);
-  assert.match(result.output, /\[a11y-todo-baseline\] packages\/admin\/src\/components\/Probe\.stories\.ts::Plain skips axe failures/);
+  assert.match(result.output, /\[a11y-todo-baseline\] packages\/hub\/src\/components\/Probe\.stories\.ts::Plain skips axe failures/);
 });
 
 test("quoted keys, template literals, disable and manual mode all count as opt-outs", () => {
@@ -200,4 +201,40 @@ test("an excluded selector counts as a scope with its reason and ledger entry", 
   const unlisted = check({ [TSX_STORY]: story("Scoped", exclude) });
   assert.equal(unlisted.status, 1, unlisted.output);
   assert.match(unlisted.output, /\[a11y-scope-unlisted\] .*::Scoped exclude:#__OPENFORT__/);
+});
+
+test("a moved story keeps its baseline entry, and a second story there is still growth", (t) => {
+  const root = mkdtempSync(join(tmpdir(), "story-quality-move-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const old = "packages/client/src/components/Probe.stories.tsx";
+  const todo = '{ a11y: { test: "todo" } }';
+  const list = (...stories) => writeFileSync(join(root, "scripts/data/storybook-a11y-todo-baseline.json"), JSON.stringify({ stories }));
+  for (const folder of ["packages/shared/.storybook", "packages/client/src/components", "scripts/data"]) mkdirSync(join(root, folder), { recursive: true });
+  writeFileSync(join(root, "packages/shared/.storybook/preview.tsx"), PREVIEW);
+  writeFileSync(join(root, "scripts/data/storybook-a11y-scoped-rules.json"), JSON.stringify({ scopes: [PREVIEW_SCOPE] }));
+  writeFileSync(join(root, old), story("Plain", todo));
+  list(`${old}::Plain`);
+  const { STORY_A11Y_BASELINE_BASE_REF: _base, ...environment } = fixtureGitEnvironment();
+  const git = (...args) => assert.equal(spawnSync("git", args, { cwd: root, env: environment }).status, 0, args.join(" "));
+  const run = () => {
+    const result = spawnSync("bun", ["run", checker], { encoding: "utf8", env: { ...environment, STORY_QUALITY_ROOT: root } });
+    return { status: result.status, output: `${result.stdout}${result.stderr}` };
+  };
+  git("init");
+  git("add", ".");
+  git("commit", "-m", "seed the base");
+  git("update-ref", "refs/remotes/origin/develop", "HEAD");
+  renameSync(join(root, "packages/client"), join(root, "packages/app"));
+  list(`${TSX_STORY}::Plain`);
+  git("add", ".");
+  const moved = run();
+  assert.equal(moved.status, 0, moved.output);
+
+  writeFileSync(join(root, TSX_STORY), `${story("Plain", todo)}export const Second = {\n  parameters: ${todo},\n};\n`);
+  list(`${TSX_STORY}::Plain`, `${TSX_STORY}::Second`);
+  git("add", ".");
+  const grown = run();
+  assert.equal(grown.status, 1, grown.output);
+  assert.match(grown.output, /a11y-todo-baseline-growth\][^\n]*Probe\.stories\.tsx::Second/);
+  assert.doesNotMatch(grown.output, /baseline-growth\][^\n]*::Plain/);
 });

@@ -7,15 +7,15 @@ import { selectExpectedWorkflows } from "./select-validation.mjs";
 const requiredJobs = new Map([
   ["Shared", ["Test (1/2)", "Test (2/2)"]],
   [
-    "Client",
+    "App",
     [
-      "Playwright Client CI",
+      "Playwright App CI",
       "Browser Preset (passkey)",
       "Browser Preset (explore)",
       "Browser Preset (pwa-preview)",
     ],
   ],
-  ["Admin", ["Playwright Admin CI"]],
+  ["Hub", ["Playwright Hub CI"]],
   ["Dependabot Sync", ["Synchronized dependency files"]],
 ]);
 

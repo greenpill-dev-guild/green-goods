@@ -265,6 +265,30 @@ describe("email sign-in", () => {
     await expect(run(restoreOpenfort, { chainId: CHAIN_ID })).resolves.toBeNull();
   });
 
+  it("records a reload that cannot reopen the account, with nothing that says whose it was", async () => {
+    await run(services(fakeWallet()).authenticateOpenfort, signIn);
+    setAuthMode("openfort");
+    const trackRestore = vi.fn();
+    const { restoreOpenfort } = createOpenfortSessionServices({
+      wallet: fakeWallet(),
+      buildSmartAccount: async () => {
+        throw new Error(`Bundler timeout for gardener@example.com at ${ACCOUNT}`);
+      },
+      trackRestore,
+    });
+
+    await expect(run(restoreOpenfort, { chainId: CHAIN_ID })).resolves.toBeNull();
+
+    expect(trackRestore).toHaveBeenCalledExactlyOnceWith({
+      source: "restore",
+      outcome: "failed",
+      reason: "server_unavailable",
+      authMode: "openfort",
+    });
+    // Signed out as before: the record stays for the next reload to try again.
+    expect(getStoredOpenfortAccount()).toMatchObject({ smartAccountAddress: ACCOUNT });
+  });
+
   /** A sign-in whose code is never answered: the page closed, or it is still in flight. */
   function startSignIn() {
     let acceptCode = () => {};

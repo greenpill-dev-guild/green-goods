@@ -1,6 +1,6 @@
 name: Coverage Nightly
 
-# Shared, Client and Admin pull requests hold their own coverage floors, Shared's
+# Shared, App and Hub pull requests hold their own coverage floors, Shared's
 # through the merged shard reports in shared.yml. This lane holds only the
 # contract floors, nightly and after every push to main, so a contract floor
 # miss cannot hide a package floor miss behind the same red run.

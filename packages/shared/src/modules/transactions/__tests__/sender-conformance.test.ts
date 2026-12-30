@@ -20,6 +20,7 @@ import { EmbeddedSender } from "../embedded-sender";
 import { PasskeySender } from "../passkey-sender";
 import {
   ReceiptWaitLimitError,
+  TransactionConfirmationPendingError,
   type TransactionSender,
   WalletAnswerAbandonedError,
 } from "../types";
@@ -670,12 +671,17 @@ const laws: ConformanceLaw<SenderCase>[] = [
     },
   },
   {
+    // A passkey's operation is signed before the transport has it, so a failure there leaves it
+    // unconfirmed, with the failure as its cause.
     name: "propagates transport failures",
-    verify: async ({ make }) => {
-      const { sender } = make({ transportFailure: new Error("sender transport failed") });
-      await expect(sender.sendContractCall(createMockContractCall())).rejects.toThrow(
-        "sender transport failed"
-      );
+    verify: async ({ make, expectations }) => {
+      const failure = new Error("sender transport failed");
+      const { sender } = make({ transportFailure: failure, receiptNeverComes: true });
+      const sent = sender.sendContractCall(createMockContractCall());
+      if (expectations.authMode === "passkey") {
+        await expect(sent).rejects.toBeInstanceOf(TransactionConfirmationPendingError);
+        await expect(sent).rejects.toMatchObject({ cause: failure });
+      } else await expect(sent).rejects.toThrow("sender transport failed");
     },
   },
 ];

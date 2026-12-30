@@ -63,13 +63,18 @@ async function replaceStoredPhoto(jobId: string, rowId: string, file: File): Pro
     });
     // The job's record describes the photo a list may now show.
     const { name, type } = identity.fileData;
-    const attachments = (await db.jobs.get(jobId))?.attachments;
-    if (attachments)
-      await db.jobs.update(jobId, {
-        attachments: attachments.map((entry) =>
-          entry.id === rowId ? { id: rowId, name, type } : entry
-        ),
-      });
+    const job = await db.jobs.get(jobId);
+    if (!job) return;
+    // Backfill older jobs once. Without a descriptor change, a row that was
+    // visible during conversion keeps showing no preview until it remounts.
+    const attachments = job.attachments
+      ? job.attachments.map((entry) => (entry.id === rowId ? { id: rowId, name, type } : entry))
+      : (await jobQueueDB.getImagesForJob(jobId)).map(({ id, file }) => ({
+          id,
+          name: file.name,
+          type: file.type,
+        }));
+    await db.jobs.update(jobId, { attachments });
   });
 }
 

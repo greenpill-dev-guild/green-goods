@@ -1,8 +1,8 @@
 ---
 name: verify-green-goods
 user-invocable: true
-description: Drive the Green Goods App (client PWA) or the Green Goods Hub (admin) the way a user does and capture labeled proof, from a checkout with dependencies installed and no live services. Launches Vite in test mode on its own ports, drives Chromium with the strict Playwright mock backend and the dev mock-auth seam, and keeps ARIA snapshots, screenshots at 375 and 1280 wide, and a transcript under .cache/verify/. Use to prove a UI change or a mapped feature works, or when asked to verify, demo, or show a flow in the app. Not for authenticated-class proof (wallet, passkey, installed PWA), which needs authenticated Brave.
-argument-hint: "[client|admin] [<feature-id>] [--run <id>]"
+description: Drive the Green Goods App (the PWA) or the Green Goods Hub the way a user does and capture labeled proof, from a checkout with dependencies installed and no live services. Launches Vite in test mode on its own ports, drives Chromium with the strict Playwright mock backend and the dev mock-auth seam, and keeps ARIA snapshots, screenshots at 375 and 1280 wide, and a transcript under .cache/verify/. Use to prove a UI change or a mapped feature works, or when asked to verify, demo, or show a flow in the app. Not for authenticated-class proof (wallet, passkey, installed PWA), which needs authenticated Brave.
+argument-hint: "[app|hub] [<feature-id>] [--run <id>]"
 ---
 
 # verify-green-goods
@@ -25,13 +25,13 @@ off, and the browser answers indexer, EAS and RPC reads from fixtures. The serve
 never reads or writes a developer's running services.
 
 ```bash
-bun scripts/dev/verify-control.ts launch client --run <run-id>
-bun scripts/dev/verify-control.ts launch admin --run <run-id>
+bun scripts/dev/verify-control.ts launch app --run <run-id>
+bun scripts/dev/verify-control.ts launch hub --run <run-id>
 ```
 
-- The client listens on port 3101 and the Hub on 3102, apart from the dev defaults (3001, 3002), so a
+- The app listens on port 3101 and the Hub on 3102, apart from the dev defaults (3001, 3002), so a
   run never drives a server someone else started. Launch refuses a port that already serves an app.
-- Ready means the page answers with the app's HTML (`verify-control: client ready at https://localhost:3101`),
+- Ready means the page answers with the app's HTML (`verify-control: app ready at https://localhost:3101`),
   usually 10 to 40 seconds on a cold Vite cache. Locally Vite serves HTTPS with mkcert; in CI it
   serves HTTP. The helper records whichever answered.
 - Server output goes to `.cache/verify/<run-id>/<app>.server.log`.
@@ -52,10 +52,10 @@ server predates your change: clean up and launch again. `drive` refuses a server
 ## Drive
 
 One `drive` call is one browser page: it installs the fixtures, signs in through the dev mock-auth seam
-(a session flag set before the page loads; `user` for the client, `steward` for the Hub, or `--role`), then runs each `--step` in order.
+(a session flag set before the page loads; `user` for the app, `steward` for the Hub, or `--role`), then runs each `--step` in order.
 
 ```bash
-bun scripts/dev/verify-control.ts drive client --run <run-id> --feature <feature-id> --width 375 \
+bun scripts/dev/verify-control.ts drive app --run <run-id> --feature <feature-id> --width 375 \
   --step "goto:/home/explore?presentation=pwa" \
   --step "expect:heading:Test Community Garden" \
   --step "click:heading:Test Community Garden" \
@@ -70,8 +70,8 @@ bun scripts/dev/verify-control.ts drive client --run <run-id> --feature <feature
   Read the names from a `snapshot` step first.
 - After a navigation, wait for the old page to leave (`expect-hidden`) or for something only the new
   page has, before capturing: the URL changes before the new route renders.
-- Add `?presentation=pwa` to client paths to get the installed-app shell on a desktop browser.
-- The client fixtures (`tests/helpers/mock-backend.ts`) answer one garden, one action and the
+- Add `?presentation=pwa` to app paths to get the installed-app shell on a desktop browser.
+- The app fixtures (`tests/helpers/mock-backend.ts`) answer one garden, one action and the
   attestations a scenario names; any other indexer, EAS or RPC request fails the drive with a
   `FAIL unhandled:` or `FAIL fixture:` line naming it. Nothing checks that a journey made the reads it should, so
   prove the result on the page. A journey that needs other data needs a fixture change,
@@ -108,8 +108,8 @@ the evidence is still in `.cache/verify/<run-id>/`.
 
 ## Gotchas
 
-- The Hub has no shared fixture yet: its indexer mocks live inside `tests/specs/admin.smoke.spec.ts`,
-  so `drive admin` installs only the shared RPC mock and indexer reads fail in the page. Hub
+- The Hub has no shared fixture yet: its indexer mocks live inside `tests/specs/hub.smoke.spec.ts`,
+  so `drive hub` installs only the shared RPC mock and indexer reads fail in the page. Hub
   features in the map say so until that fixture moves to `tests/helpers`.
 - The first `drive` after a launch can fail its first `goto` with a 30-second timeout while Vite
   compiles the app; the failure screenshot then shows the page fully rendered. Drive once more
@@ -119,6 +119,6 @@ the evidence is still in `.cache/verify/<run-id>/`.
   name contains one; everything after that is the value.
 - `expect-hidden` also passes when the element never existed, so a misspelled name passes too. Copy
   the name from a `snapshot` of the page before the navigation.
-- Client runs log console 403s (avatars), a 400, and `net::ERR_BLOCKED_BY_CLIENT` for the Agent and
+- App runs log console 403s (avatars), a 400, and `net::ERR_BLOCKED_BY_CLIENT` for the Agent and
   other requests blocked on purpose. They do not change the journeys mapped today.
 - `bun test` is never the command; the helper runs with `bun scripts/dev/verify-control.ts`.

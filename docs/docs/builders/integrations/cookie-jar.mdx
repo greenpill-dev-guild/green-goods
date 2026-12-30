@@ -85,7 +85,7 @@ instead.
 | Module | `packages/contracts/src/modules/CookieJar.sol` |
 | Factory interface | `packages/contracts/src/interfaces/ICookieJarFactory.sol` |
 | Mint-time call | `packages/contracts/src/tokens/Garden.sol`, through `notifyCookieJar` in `packages/contracts/src/lib/GardenHooks.sol`, which skips a missing module and catches a failed call |
-| Garden jar reads | `packages/shared/src/hooks/cookie-jar/useGardenCookieJars.ts`, `useAccessibleCookieJars.ts`, and `useUserCookieJars.ts`, which call `CookieJarModule.getGardenJars` |
+| Garden jar reads | `packages/shared/src/hooks/cookie-jar/useGardenCookieJars.ts` and `useAccessibleCookieJars.ts`, which call `CookieJarModule.getGardenJars` |
 | Garden jar writes | `useCookieJarDeposit.ts`, `useCookieJarWithdraw.ts`, and `useCookieJarAdmin.ts` in the same folder |
 | Campaign jar reads | `packages/shared/src/modules/data/campaign-cookie-jars.ts` (indexed `CampaignCookieJar` records from trusted creators) with `useCampaignCookieJar.ts` and `useCampaignCookieJarCampaigns.ts` |
 

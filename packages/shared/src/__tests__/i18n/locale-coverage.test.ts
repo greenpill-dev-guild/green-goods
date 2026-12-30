@@ -25,8 +25,8 @@ type SourceMessageRef = {
 const repoRoot = path.resolve(process.cwd(), "../..");
 const sourceRoots = [
   path.join(repoRoot, "packages/shared/src"),
-  path.join(repoRoot, "packages/client/src"),
-  path.join(repoRoot, "packages/admin/src"),
+  path.join(repoRoot, "packages/app/src"),
+  path.join(repoRoot, "packages/hub/src"),
 ];
 const knownDynamicMessageIds = [
   ...["approved", "rejected", "pending", "syncing", "uploading", "sync_failed", "offline"].map(
@@ -559,7 +559,7 @@ describe("i18n locale coverage", () => {
         intl.formatMessage({ id: "app.fixture.computed", defaultMessage: computedLabel });
         const element = <FormattedMessage id="app.fixture.component" defaultMessage="Component" />;
       `;
-      const file = path.join(repoRoot, "packages/client/src/Fixture.tsx");
+      const file = path.join(repoRoot, "packages/app/src/Fixture.tsx");
       const pairs = collectMessageRefsFromSource(fixture, file)
         .map((ref) => [ref.id, ref.defaultMessage])
         .sort(([a], [b]) => String(a).localeCompare(String(b)));

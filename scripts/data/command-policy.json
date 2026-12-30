@@ -113,7 +113,7 @@
       "test:shard",
       "contracts"
     ],
-    "packages/admin/package.json": [
+    "packages/hub/package.json": [
       "predev",
       "dev",
       "test",
@@ -150,7 +150,7 @@
       "test:stories:ci",
       "chromatic"
     ],
-    "packages/client/package.json": [
+    "packages/app/package.json": [
       "predev",
       "dev",
       "test",

@@ -1,9 +1,15 @@
 import { channelControl, channelOfRealm } from "./channels";
 import { activeConsentId } from "./consent";
 import { readControl } from "./controls";
-import { isPauseControl } from "./coordinator/commands";
+import { isPauseControl, passesIntakeLimits } from "./coordinator/commands";
+import { ConversationWriter } from "./coordinator/writer";
 import { inTransaction } from "./database";
 import { findChannelSubject, resolveChannelSubject, resolveConversation } from "./identity-store";
+import { filesWaiting, inboxFilesWaiting } from "./media-intake";
+import { MAX_FILES_WAITING, toldOfLimit } from "./media/quota";
+import { INTAKE_WINDOW_MS, MAX_MESSAGES_PER_WINDOW, MAX_MESSAGES_WAITING } from "./limits";
+import { bindingForSubject } from "./participants";
+import { openPrompt, replyIdFor } from "./prompts";
 import type { ReportingCore } from "./runtime";
 import type { InboundMessageEvent, NormalizedInboundEvent } from "./transport";
 
@@ -14,9 +20,14 @@ import type { InboundMessageEvent, NormalizedInboundEvent } from "./transport";
  *
  * A sender without processing consent is stored quarantined: only the consent exchange reads it,
  * and it expires with the pre-consent window if consent never arrives.
+ *
+ * The same transaction counts the sender's messages against the limits in limits.ts. One over a
+ * limit is stored shed: parked as `dead` with the limit it met in `shed_reason`, so no turn reads
+ * it. The provider is acknowledged all the same.
  */
 export type IntakeResult =
   | { status: "accepted"; inboxEventId: string; conversationId: string | null }
+  | { status: "shed"; inboxEventId: string }
   | { status: "duplicate"; inboxEventId: string };
 
 export interface InboxEventRow {
@@ -32,6 +43,9 @@ export interface InboxEventRow {
   received_at: number;
 }
 
+/** The message limit a shed message met. */
+type ShedReason = "rate" | "waiting";
+
 function payloadContext(inboxEventId: string): string {
   return `inbox_events.payload:${inboxEventId}`;
 }
@@ -42,8 +56,15 @@ export function acceptInboundEvent(
 ): IntakeResult {
   return inTransaction(core.db, () => {
     const existing = core.db
-      .query("SELECT id FROM inbox_events WHERE provider_realm = $realm AND event_id = $event")
-      .get({ realm: event.providerRealm, event: event.eventId }) as { id: string } | null;
+      .query(
+        "SELECT id, shed_reason FROM inbox_events WHERE provider_realm = $realm AND event_id = $event"
+      )
+      .get({ realm: event.providerRealm, event: event.eventId }) as {
+      id: string;
+      shed_reason: string | null;
+    } | null;
+    // A lost acknowledgement must not turn a refused callback into a completed choice.
+    if (existing?.shed_reason) return { status: "shed" as const, inboxEventId: existing.id };
     if (existing) return { status: "duplicate" as const, inboxEventId: existing.id };
 
     const now = core.clock.now();
@@ -52,6 +73,9 @@ export function acceptInboundEvent(
     let subjectId: string | null = null;
     let state: InboxEventRow["state"] = "pending";
     let expiresAt: number | null = null;
+    let stored = event;
+    let waitingFiles = 0;
+    let shed: ShedReason | null = null;
 
     if (event.kind === "message") {
       const provisionalExpiry = now + core.settings.preConsentRetentionMs;
@@ -67,9 +91,33 @@ export function acceptInboundEvent(
         event.chat,
         provisionalExpiry
       ).id;
+      if (event.media?.length) {
+        const binding = bindingForSubject(core, subjectId);
+        const waiting =
+          (binding ? filesWaiting(core, binding.participantId) : 0) +
+          inboxFilesWaiting(core, binding?.participantId ?? null, subjectId);
+        waitingFiles = Math.min(event.media.length, Math.max(0, MAX_FILES_WAITING - waiting));
+        stored = {
+          ...event,
+          media: event.media.map((file, index) => ({
+            ...file,
+            waitingLimitReached: index >= waitingFiles,
+          })),
+        };
+      }
       if (!activeConsentId(core, subjectId, "processing", core.settings.noticeVersion)) {
         state = "quarantined";
         expiresAt = provisionalExpiry;
+      }
+      shed =
+        passesIntakeLimits(event) || cancelsConfirmation(core, conversationId, event.replyId)
+          ? null
+          : limitReached(core, subjectId);
+      if (shed) {
+        state = "dead";
+        // No report will ever carry a shed message to its purge, so it expires on its own.
+        expiresAt ??= now + core.settings.inactiveDraftRetentionMs;
+        sayLimitReached(core, { id, conversationId, subjectId, locale: event.locale });
       }
     }
 
@@ -77,10 +125,10 @@ export function acceptInboundEvent(
       .query(
         `INSERT INTO inbox_events
            (id, provider_realm, event_id, kind, arrival_seq, conversation_id, channel_subject_id,
-            payload_ciphertext, state, received_at, expires_at)
+            payload_ciphertext, state, shed_reason, received_at, expires_at, waiting_files)
          VALUES ($id, $realm, $event, $kind,
            (SELECT COALESCE(MAX(arrival_seq), 0) + 1 FROM inbox_events),
-           $conversation, $subject, $payload, $state, $now, $expires)`
+           $conversation, $subject, $payload, $state, $shed, $now, $expires, $waitingFiles)`
       )
       .run({
         id,
@@ -89,11 +137,14 @@ export function acceptInboundEvent(
         kind: event.kind,
         conversation: conversationId,
         subject: subjectId,
-        payload: core.keyring.seal(JSON.stringify(event), payloadContext(id)),
+        payload: core.keyring.seal(JSON.stringify(stored), payloadContext(id)),
+        waitingFiles: shed ? 0 : waitingFiles,
         state,
+        shed,
         now,
         expires: expiresAt,
       });
+    if (shed) return { status: "shed" as const, inboxEventId: id };
     return { status: "accepted" as const, inboxEventId: id, conversationId };
   });
 }
@@ -122,6 +173,20 @@ export function acceptChannelEvent(
   return acceptInboundEvent(core, event);
 }
 
+function cancelsConfirmation(
+  core: ReportingCore,
+  conversationId: string,
+  replyId?: string
+): boolean {
+  if (!replyId?.endsWith(":cancel")) return false;
+  const prompt = openPrompt(core, conversationId);
+  if (!prompt || (prompt.kind !== "confirm_report" && prompt.kind !== "confirm_review"))
+    return false;
+  return prompt.options.some(
+    (option) => option.value === "cancel" && replyIdFor(prompt, option) === replyId
+  );
+}
+
 function knownSender(core: ReportingCore, event: InboundMessageEvent): boolean {
   return findChannelSubject(core, event.providerRealm, event.sender.externalSubjectId) !== null;
 }
@@ -144,6 +209,59 @@ export function readInboxPayload<T extends NormalizedInboundEvent = InboundMessa
 const CANDIDATE_EVENTS = `
   kind = 'message' AND (state = 'pending' OR (state = 'quarantined' AND next_attempt_at <= $now
     AND (expires_at IS NULL OR expires_at > $now)))`;
+
+/** The channel subject `$subject` and every other one now linked to the same person. */
+const PERSON_SUBJECTS = `
+  SELECT $subject UNION SELECT other.channel_subject_id
+  FROM channel_bindings mine JOIN channel_bindings other ON other.participant_id = mine.participant_id
+  WHERE mine.channel_subject_id = $subject AND mine.status IN ('provisional','active','suspended')
+    AND other.status IN ('provisional','active','suspended')`;
+
+/** The limit this person's next message would go over, read before that message is stored. */
+function limitReached(core: ReportingCore, subjectId: string): ShedReason | null {
+  const now = core.clock.now();
+  const count = (where: string, params: Record<string, number>) =>
+    (
+      core.db
+        .query(
+          `SELECT count(*) AS n FROM inbox_events
+           WHERE channel_subject_id IN (${PERSON_SUBJECTS}) AND ${where}`
+        )
+        .get({ subject: subjectId, ...params }) as { n: number }
+    ).n;
+  const recent = count("kind = 'message' AND shed_reason IS NULL AND received_at > $since", {
+    since: now - INTAKE_WINDOW_MS,
+  });
+  if (recent >= MAX_MESSAGES_PER_WINDOW) return "rate";
+  return count(CANDIDATE_EVENTS, { now }) >= MAX_MESSAGES_WAITING ? "waiting" : null;
+}
+
+/** Tells a chat its message was shed, unless it was told within the window. */
+function sayLimitReached(
+  core: ReportingCore,
+  shed: { id: string; conversationId: string; subjectId: string; locale?: string }
+): void {
+  if (toldOfLimit(core, shed.conversationId)) return;
+  const binding = bindingForSubject(core, shed.subjectId);
+  new ConversationWriter(core, {
+    conversationId: shed.conversationId,
+    subjectId: shed.subjectId,
+    binding,
+    locale: binding?.locale ?? shed.locale ?? "en",
+    dedupePrefix: shed.id,
+  }).say("intake.limited");
+}
+
+/** Removes what a person's shed messages said: they withdrew, and no report's purge covers these. */
+export function purgeShedEvents(core: ReportingCore, subjectId: string): void {
+  core.db
+    .query(
+      `UPDATE inbox_events SET payload_ciphertext = NULL, state = 'expired'
+       WHERE channel_subject_id IN (${PERSON_SUBJECTS}) AND state = 'dead'
+         AND shed_reason IS NOT NULL`
+    )
+    .run({ subject: subjectId });
+}
 
 /** Conversations whose next event is due, oldest arrival first. */
 export function conversationsWithWork(core: ReportingCore, limit = 20): string[] {

@@ -99,12 +99,11 @@ export {
   ReportNotReadyError,
   reportSummaryDigest,
 } from "./report-summary";
-export type { ReviewContent, ReviewIssue, ReviewRequirement, ReviewSummary } from "./review";
+export type { ReviewContent, ReviewRequirement, ReviewSummary } from "./review";
 export {
   MAX_REVIEW_FEEDBACK_LENGTH,
   newReview,
   reviewContentDigest,
-  reviewIssues,
   reviewRequirements,
   reviewSummaryDigest,
   toApprovalDraft,

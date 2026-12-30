@@ -367,7 +367,10 @@ export function summaryToken(texts: readonly string[]): string {
 
 /** Records far more than a day's model spend cap, so model processing stays off until 00:00 UTC. */
 export function spendDailyModelCap(core: ReportingCore): void {
-  modelMeter(core)({
+  modelMeter(
+    core,
+    null
+  )({
     provider: "openai",
     model: "gpt-4.1-mini-2025-04-14",
     purpose: "extraction",

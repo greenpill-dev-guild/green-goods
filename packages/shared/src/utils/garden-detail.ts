@@ -1,5 +1,4 @@
 import type {
-  GardenDetailTab,
   GardenRange,
   GardenReviewQueue,
   TabBadgeSeverity,
@@ -10,13 +9,6 @@ import { ALL_DOMAINS, DOMAIN_LABELS } from "./domain";
 
 export function toMs(timestamp: number): number {
   return timestamp < 1e12 ? timestamp * 1000 : timestamp;
-}
-
-export function parseGardenDetailTab(tab: string | null): GardenDetailTab {
-  if (tab === "overview" || tab === "impact" || tab === "work" || tab === "community") {
-    return tab;
-  }
-  return "overview";
 }
 
 export function parseGardenRange(range: string | null): GardenRange {

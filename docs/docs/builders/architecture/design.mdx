@@ -9,9 +9,9 @@ feature_status: Live
 source_of_truth:
   - DESIGN.md
   - docs/DESIGN.md
-  - packages/admin/DESIGN.md
-  - packages/client/DESIGN.pwa.md
-  - packages/client/DESIGN.browser.md
+  - packages/hub/DESIGN.md
+  - packages/app/DESIGN.pwa.md
+  - packages/app/DESIGN.browser.md
   - .claude/skills/design/SKILL.md
   - docs/src/data/design-tokens.json
 keywords:
@@ -120,7 +120,7 @@ catalog shows one primitive carrying every emphasis and size from the same token
 The dialects share tokens and terminology without pretending every audience has the same needs.
 Each has its own DesignMD file, and the hard rule between them is the chrome: a bottom app bar
 means the installed app, a site header means the website, and the nav dock with its FAB means the
-Hub. Never mix them. The [client](../packages/client) and [admin](../packages/admin) package
+Hub. Never mix them. The [client](../packages/app) and [admin](../packages/hub) package
 pages describe the shells that enforce the split.
 
 ### The Green Goods App: a field journal {#pwa}
@@ -131,7 +131,7 @@ Garden, and Profile, Plus Jakarta Sans only (a tool, not a magazine), the 16px f
 (it tightens to 12px while pressed), and warm offline states rather than red ones. Sheets carry most of the work: every bottom sheet names
 one of four heights and shares one header, one action bar, and one loading anatomy, so a gardener
 never relearns a screen. Its rules live in
-[`packages/client/DESIGN.pwa.md`](https://github.com/greenpill-dev-guild/green-goods/blob/develop/packages/client/DESIGN.pwa.md).
+[`packages/app/DESIGN.pwa.md`](https://github.com/greenpill-dev-guild/green-goods/blob/develop/packages/app/DESIGN.pwa.md).
 
 <div className="gg-figure-grid">
   <figure className="gg-figure">
@@ -153,7 +153,7 @@ capsule buttons on square cards and panels, generous photography, and editorial 
 warm walnut in dark mode rather than cold gray. The home page and the four navigation pages
 (Gardens, Impact, Fund, Actions) open on a three-line hero title at every width, and the accent
 green is reserved for the install and support calls to action. Its rules live in
-[`packages/client/DESIGN.browser.md`](https://github.com/greenpill-dev-guild/green-goods/blob/develop/packages/client/DESIGN.browser.md).
+[`packages/app/DESIGN.browser.md`](https://github.com/greenpill-dev-guild/green-goods/blob/develop/packages/app/DESIGN.browser.md).
 
 <div className="gg-figure-grid">
     <figure className="gg-figure">
@@ -184,7 +184,7 @@ inline filters, the Standard motion scheme, and its navigation; its Material-nam
 their names. The nav dock (the `NavigationBar` and the FAB) is the only translucent surface,
 everything else stays solid, and each workspace washes the top of the canvas with its tone. Its
 rules live in
-[`packages/admin/DESIGN.md`](https://github.com/greenpill-dev-guild/green-goods/blob/develop/packages/admin/DESIGN.md).
+[`packages/hub/DESIGN.md`](https://github.com/greenpill-dev-guild/green-goods/blob/develop/packages/hub/DESIGN.md).
 
 <div className="gg-figure-grid">
   <figure className="gg-figure">
@@ -292,6 +292,6 @@ These principles synthesize several traditions rather than claiming a new formal
 ## Next steps
 
 - [Architecture](../architecture) for the system these surfaces sit on.
-- [Client](../packages/client) and [Admin](../packages/admin) for the shells that enforce the
+- [Client](../packages/app) and [Admin](../packages/hub) for the shells that enforce the
   dialects.
 - [Anatomy of a Work Submission](./anatomy) to see the field-journal surface doing its job.

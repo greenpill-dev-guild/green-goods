@@ -2,8 +2,6 @@
  * Centralized Chain Registry
  *
  * Single source of truth for chain configurations across the application.
- * Consolidates chain ID mappings that were previously duplicated in
- * contracts.ts, explorers.ts, and other files.
  *
  * @module utils/blockchain/chain-registry
  */
@@ -33,7 +31,6 @@ const DEFAULT_PUBLIC_RPC_URL = "https://ethereum-sepolia.publicnode.com";
  * Chain registry mapping chain IDs to their configurations
  */
 export const CHAIN_REGISTRY: Record<number, ChainConfig> = {
-  // Mainnet chains
   1: {
     name: "mainnet",
     easName: "mainnet",
@@ -75,7 +72,6 @@ export const CHAIN_REGISTRY: Record<number, ChainConfig> = {
     rpcTemplate: "https://polygon-mainnet.g.alchemy.com/v2/{ALCHEMY_KEY}",
     publicRpcUrl: "https://polygon-rpc.com",
   },
-  // Testnet chains
   11155111: {
     name: "sepolia",
     easName: "sepolia",
@@ -83,7 +79,6 @@ export const CHAIN_REGISTRY: Record<number, ChainConfig> = {
     rpcTemplate: "https://eth-sepolia.g.alchemy.com/v2/{ALCHEMY_KEY}",
     publicRpcUrl: "https://ethereum-sepolia.publicnode.com",
   },
-  // Local development
   31337: {
     name: "localhost",
     easName: "localhost",
@@ -147,14 +142,4 @@ export function getRpcUrl(chainId: number, alchemyKey?: string, env?: LocalForkE
   }
 
   return template.replace("{ALCHEMY_KEY}", normalizedKey!);
-}
-
-/**
- * Check if a chain ID is supported
- *
- * @param chainId - The chain ID to check
- * @returns True if the chain ID is in the registry
- */
-export function isChainSupported(chainId: number): boolean {
-  return chainId in CHAIN_REGISTRY;
 }

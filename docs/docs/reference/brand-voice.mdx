@@ -9,7 +9,7 @@ feature_status: Live
 source_of_truth:
   - DESIGN.md
   - .claude/skills/design/prompt-contract.md
-  - .claude/skills/design/client-prompt-contract.md
+  - .claude/skills/design/app-prompt-contract.md
   - .claude/skills/design/decision-log.md
   - .claude/context/product.md
   - packages/shared/src/ontology/green-goods-ontology.json
@@ -30,7 +30,7 @@ source_of_truth:
   - docs/docs/reference/faq.mdx
   - docs/releases/2.0.0/announcement.md
   - docs/releases/2.0.0/release-notes.md
-  - packages/client/DESIGN.browser.md
+  - packages/app/DESIGN.browser.md
 description: "How Green Goods sounds: the voice, tone by context, the three dialects, terminology, writing rules, claims discipline, and the checks that keep copy consistent."
 keywords:
   - brand voice
@@ -128,9 +128,9 @@ Five product personas carry fixed meanings in the ontology. One more audience ap
 
 | Dialect | Surface | Speaks | Register |
 |---|---|---|---|
-| Hub | The Green Goods Hub, the steward workspace at admin.greengoods.app (`packages/admin`; its design dialect is the Hub dialect) | About the work, to the steward | Utility: status language, task framing, counts and states |
+| Hub | The Green Goods Hub, the steward workspace at admin.greengoods.app (`packages/hub`; its design dialect is the Hub dialect) | About the work, to the steward | Utility: status language, task framing, counts and states |
 | Website | The Green Goods Website, read in a browser at greengoods.app | To visitors and funders, about the gardens | Editorial: place-first, evocative headlines, numbers that breathe |
-| App | The Green Goods App, the installed garden journal (`packages/client`) | To the community, about the work | Warm and narrative; keeps drafts on the phone they were written on; never blames |
+| App | The Green Goods App, the installed garden journal (`packages/app`) | To the community, about the work | Warm and narrative; keeps drafts on the phone they were written on; never blames |
 | Community app (future) | A surface for community members to name needs, witness work, and confirm promises | To the neighborhood, about the place | Not yet defined. It inherits the voice and the community-member tone row; its dialect gets written when the surface is designed |
 
 Section 5 has the patterns for each dialect and says which dialect other surfaces borrow.
@@ -170,7 +170,7 @@ Tone shifts by context while the voice stays constant.
 - Empty states are terse: "No items in queue", not "Get started by adding…".
 - Outcome is the change the garden wants to see, one sentence about people or land. Metric is what is counted. Target is how much by the period's end. Define each once, above the form.
 - Don't say: "Welcome back!" / "Let's review some great work" / "You're crushing it".
-- Hero-moment, gallery, and celebration language stays out of the Hub. The live list is `prompt_vocabulary_admin_banned` in `scripts/data/banned-vocabulary.json`.
+- Hero-moment, gallery, and celebration language stays out of the Hub. The live list is `prompt_vocabulary_hub_banned` in `scripts/data/banned-vocabulary.json`.
 
 ### Website (editorial)
 - Headlines are evocative and magazine-weight; subheads bridge feeling and information.
@@ -189,7 +189,7 @@ Tone shifts by context while the voice stays constant.
 - A draft stays on the phone it was written on while the app and its data remain, and copy says so when it matters (keep the app installed, do not clear its data). Never promise more than that.
 - Say: "Let's see what's grown in your garden." / "Your work is in good hands." / "Go do more of what matters."
 - Don't say: "Processing submission..." / "Review queued." / "1 of 12 pending." / "Submit another?"
-- The Hub's operator language, dashboard and KPI terms included, stays out of the app. The live list is `prompt_vocabulary_client_banned` in `scripts/data/banned-vocabulary.json`.
+- The Hub's operator language, dashboard and KPI terms included, stays out of the app. The live list is `prompt_vocabulary_app_banned` in `scripts/data/banned-vocabulary.json`.
 
 ### Community app (future)
 - Not yet designed. When it is, its dialect is written here before its first strings ship, using the community-member row in section 2.
@@ -452,7 +452,7 @@ This page is the entry point for voice. It restates only what a writer needs to 
 | Guidance | Owns | This page's relationship |
 |---|---|---|
 | `DESIGN.md` § Voice & Copy | The voice core: statement, pillars, tone spectrum, terminology table, writing checklist, and the dated casing, spelling, and punctuation rules | Restated here in sections 3, 4, 6, and 9 so a writer has one place to read; DESIGN.md wins on any divergence |
-| Design skill (`.claude/skills/design/`: `language.md`, `prompt-contract.md`, `client-prompt-contract.md`, `decision-log.md`, `review-checklist.md`) | Surface dialects for AI design tools, materials, motion, prompt vocabulary, dated decisions | Section 5 summarizes the copy half of each dialect; visual and prompt rules stay there; copy decisions still get a decision-log row |
+| Design skill (`.claude/skills/design/`: `language.md`, `prompt-contract.md`, `app-prompt-contract.md`, `decision-log.md`, `review-checklist.md`) | Surface dialects for AI design tools, materials, motion, prompt vocabulary, dated decisions | Section 5 summarizes the copy half of each dialect; visual and prompt rules stay there; copy decisions still get a decision-log row |
 | Ontology, generated glossary, `banned-vocabulary.json` | Terms, personas, domains, enforced vocabulary | Section 6 is a reading of them; the files are machine-checked and win on any divergence |
 | Docs guide (`docs/AGENTS.md`) | Docs page conventions | Both docs registers, community and builder, are written out in section 5, which owns them |
 | `.claude/context/product.md` | Persona tone rows and the audience priority rule | A row describes how a persona arrives and the tone that fits, never what the product promises; the claims ledger and section 8 outrank it |
@@ -468,7 +468,7 @@ This page is the entry point for voice. It restates only what a writer needs to 
 | Source | Owns |
 |---|---|
 | `DESIGN.md` § Voice & Copy | Core voice, pillars, tone spectrum, terminology table, writing checklist, casing, spelling, and punctuation rules |
-| `.claude/skills/design/prompt-contract.md` and `client-prompt-contract.md` | Admin and app dialects, say and don't-say pairs, prompt vocabulary |
+| `.claude/skills/design/prompt-contract.md` and `app-prompt-contract.md` | Admin and app dialects, say and don't-say pairs, prompt vocabulary |
 | `packages/shared/src/ontology/green-goods-ontology.json` | Entities, personas, domains, allowed surfaces |
 | `docs/docs/reference/glossary.generated.mdx` | Plain-language definitions (generated) |
 | `scripts/data/banned-vocabulary.json` | Banned terms, retired terms, US spelling list, locked locale terms, prompt vocabulary |

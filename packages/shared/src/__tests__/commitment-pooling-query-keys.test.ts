@@ -21,18 +21,9 @@ describe("commitment pooling query keys", () => {
       queryKeys.commitmentPooling.claims(42161, 11n, "PENDING"),
       queryKeys.commitmentPooling.seriesList(42161, { holder: ACCOUNT }),
       queryKeys.commitmentPooling.series(42161, 12n),
-      queryKeys.commitmentPooling.need(42161, "0xABCD"),
-      queryKeys.commitmentPooling.exchange(42161, 9n, 11n, 12n),
-      queryKeys.commitmentPooling.hypercertBundle(42161, 13n),
-      queryKeys.commitmentPooling.funding(42161, 11n, ACCOUNT),
-      queryKeys.commitmentPooling.settlementConfiguration(42161),
       queryKeys.commitmentPooling.gardenerDelivery(42161, 42220),
       queryKeys.commitmentPooling.gardenerSettlementHistory(42161, ACCOUNT),
       queryKeys.commitmentPooling.settlementAccount(42161, ACCOUNT),
-      queryKeys.commitmentPooling.settlementSubject(42161, false, 14n),
-      queryKeys.commitmentPooling.payoutPlan(42161, 15n),
-      queryKeys.commitmentPooling.memberHistory(42161, 9n, ACCOUNT, OTHER),
-      queryKeys.commitmentPooling.participationSummary(42161, 9n),
       queryKeys.commitmentPooling.activity(42161, { commitmentId: 11n }),
     ];
 
@@ -57,25 +48,20 @@ describe("commitment pooling query keys", () => {
     );
   });
 
-  it("does not collide distinct entities, filters, viewers, or settlement subject kinds", () => {
+  it("does not collide distinct entities, filters or accounts", () => {
     const keys = [
       queryKeys.commitmentPooling.pool(42161, 9n),
       queryKeys.commitmentPooling.pool(42161, 10n),
       queryKeys.commitmentPooling.commitments(42161, { poolId: 9n }),
       queryKeys.commitmentPooling.commitments(42161, { poolId: 10n }),
-      queryKeys.commitmentPooling.memberHistory(42161, 9n, ACCOUNT, ACCOUNT),
-      queryKeys.commitmentPooling.memberHistory(42161, 9n, ACCOUNT, OTHER),
-      queryKeys.commitmentPooling.settlementSubject(42161, false, 9n),
-      queryKeys.commitmentPooling.settlementSubject(42161, true, 9n),
+      queryKeys.commitmentPooling.settlementAccount(42161, ACCOUNT),
+      queryKeys.commitmentPooling.settlementAccount(42161, OTHER),
     ];
 
     expect(new Set(keys.map((key) => JSON.stringify(key))).size).toBe(keys.length);
   });
 
   it("normalizes exact identity fields without normalizing unrelated identifiers", () => {
-    expect(queryKeys.commitmentPooling.need(42161, "0xABCD")).toEqual(
-      queryKeys.commitmentPooling.need(42161, "0xabcd")
-    );
     expect(queryKeys.commitmentPooling.pools(42161, ACCOUNT)).toEqual(
       queryKeys.commitmentPooling.pools(42161, ACCOUNT.toLowerCase())
     );

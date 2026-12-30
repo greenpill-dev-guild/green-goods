@@ -304,7 +304,7 @@ export async function getActions(
               : [],
             media: resolvedMedia,
             description: actionConfig.description,
-            inputs: actionConfig.uiConfig.details.inputs as WorkInput[],
+            inputs: actionConfig.uiConfig.details.inputs,
             mediaInfo: actionConfig.uiConfig.media,
             details: actionConfig.uiConfig.details,
             review: actionConfig.uiConfig.review,

@@ -14,12 +14,10 @@ function createSilentWavDataUrl(): string {
   const buffer = new ArrayBuffer(44 + dataSize);
   const view = new DataView(buffer);
 
-  // RIFF header
   writeString(view, 0, "RIFF");
   view.setUint32(4, 36 + dataSize, true);
   writeString(view, 8, "WAVE");
 
-  // fmt chunk
   writeString(view, 12, "fmt ");
   view.setUint32(16, 16, true); // chunk size
   view.setUint16(20, 1, true); // PCM
@@ -29,7 +27,6 @@ function createSilentWavDataUrl(): string {
   view.setUint16(32, 2, true); // block align
   view.setUint16(34, 16, true); // bits per sample
 
-  // data chunk
   writeString(view, 36, "data");
   view.setUint32(40, dataSize, true);
   // Samples are all zeros (silence)
@@ -173,7 +170,6 @@ export const Interactive: Story = {
     const deleteButton = canvas.getByRole("button", { name: "Delete audio" });
     expect(deleteButton).toBeInTheDocument();
 
-    // Click delete
     await userEvent.click(deleteButton);
     expect(args.onDelete).toHaveBeenCalled();
   },

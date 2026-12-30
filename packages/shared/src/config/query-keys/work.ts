@@ -1,4 +1,6 @@
 /** Some callers hold a garden from a ref that can still be empty at runtime. */
+import type { Address } from "../../types/domain";
+
 function gardenSegment(gardenId: string): string {
   return typeof gardenId === "string" ? gardenId.toLowerCase() : gardenId;
 }
@@ -23,7 +25,7 @@ export const worksKeys = {
       timeFilter,
       limit,
     ] as const,
-  mineByUser: (userAddress: string) => ["greengoods", "works", "mine", userAddress] as const,
+  mineByUser: (userAddress: Address) => ["greengoods", "works", "mine", userAddress] as const,
   // Garden addresses arrive checksummed from the gardens list and lowercase from
   // indexed work rows; one spelling keeps a garden on one cached read.
   online: (gardenId: string, chainId: number) =>
@@ -69,21 +71,21 @@ export const worksKeys = {
   metadata: (raw: string) => ["greengoods", "works", "metadata", raw] as const,
   merged: (gardenId: string, chainId: number) =>
     ["greengoods", "works", "merged", gardenSegment(gardenId), chainId] as const,
-  approvals: (userAddress?: string, chainId?: number) =>
+  approvals: (userAddress?: Address, chainId?: number) =>
     ["greengoods", "works", "approvals", userAddress, chainId] as const,
 } as const;
 
 export const workApprovalsKeys = {
   all: ["greengoods", "workApprovals"] as const,
-  byAttester: (attesterAddress?: string, chainId?: number) =>
+  byAttester: (attesterAddress?: Address, chainId?: number) =>
     ["greengoods", "workApprovals", "byAttester", attesterAddress, chainId] as const,
-  offline: (attesterAddress?: string) =>
+  offline: (attesterAddress?: Address) =>
     ["greengoods", "workApprovals", "offline", attesterAddress] as const,
 } as const;
 
 export const approvalsKeys = {
   all: ["greengoods", "approvals"] as const,
-  byMyWorkGardens: (userAddress: string | undefined, gardenIds: string[]) =>
+  byMyWorkGardens: (userAddress: Address | undefined, gardenIds: string[]) =>
     [
       "greengoods",
       "approvals",

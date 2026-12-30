@@ -89,7 +89,7 @@ vi.mock("../../../hooks/work/useDrafts", () => ({
     refetchDrafts: mocks.refetchDrafts,
   }),
 }));
-vi.mock("../../../hooks/client-ui/commitment/usePendingProof", () => ({
+vi.mock("../../../hooks/app-ui/commitment/usePendingProof", () => ({
   usePendingProof: () => ({ items: mocks.proofs, isUnavailable: mocks.queueUnavailable }),
 }));
 vi.mock("../../../hooks/work/useWorkUploads", () => ({
