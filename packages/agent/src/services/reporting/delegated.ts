@@ -142,6 +142,15 @@ function reservedRefusal(
   return grant && grantOriginMatches(core, grant, subject) ? null : "channel_changed";
 }
 
+async function hasRequiredRole(deps: DelegatedDeps, current: OperationRecord, grant: GrantRecord) {
+  const roles = await deps.chain.gardenRoles(
+    current.chainId,
+    current.gardenAddress,
+    grant.policy.account
+  );
+  return current.kind === "review" ? roles.operator : roles.gardener || roles.operator;
+}
+
 /** Resumes an attempt a restart left reserved: signs it, or releases it if its grant is lost. */
 async function resumeReserved(
   deps: DelegatedDeps,
@@ -166,12 +175,50 @@ async function resumeReserved(
       "grant_unavailable"
     );
   }
+  try {
+    const allowed = await hasRequiredRole(deps, current, grant);
+    if (!ownsJob(core, job)) return done;
+    if (!allowed)
+      return releaseReservation(
+        core,
+        attempt.id,
+        subject,
+        "delegated_role_missing",
+        "grant_unavailable"
+      );
+  } catch {
+    return { status: "retry", errorCode: "dependency_unavailable", delayMs: 30_000 };
+  }
   // No bytes can leave the signer until signed state/ciphertext/hash are durable. A crashed
   // reservation therefore resumes the same attempt and persisted nonce, without another budget.
   return signReserved(deps, job, current, attempt.id, grant, subject);
 }
 
 export async function executeDelegated(deps: DelegatedDeps, job: ClaimedJob): Promise<JobOutcome> {
+  const result = await executeAttempt(deps, job);
+  if (result.status !== "retry") return result;
+  return {
+    ...result,
+    // The worker runs this only after successfully parking its own claim. Signed
+    // bytes may have left the process and their budget must stay reserved.
+    onParked: () => {
+      result.onParked?.();
+      const { core } = deps;
+      const attempt = latestAttempt(core, job.subjectId);
+      if (attempt?.state !== "reserved" || attempt.mode !== "delegated") return;
+      const operation = operationById(core, job.subjectId);
+      releaseReservation(
+        core,
+        attempt.id,
+        operation ? operationSubject(core, operation) : null,
+        result.errorCode,
+        "preparation_failed"
+      );
+    },
+  };
+}
+
+async function executeAttempt(deps: DelegatedDeps, job: ClaimedJob): Promise<JobOutcome> {
   const { core } = deps;
   const current = operationById(core, job.subjectId);
   if (!current || current.authorizationMode !== "delegated" || !current.envelope) return done;
@@ -214,13 +261,9 @@ export async function executeDelegated(deps: DelegatedDeps, job: ClaimedJob): Pr
       : null);
   if (refusal) return returnToOwner(core, current, subject, refusal);
   try {
-    const roles = await deps.chain.gardenRoles(
-      current.chainId,
-      current.gardenAddress,
-      grant.policy.account
-    );
+    const allowed = await hasRequiredRole(deps, current, grant);
     if (!ownsJob(core, job)) return done;
-    if (!(current.kind === "review" ? roles.operator : roles.gardener || roles.operator)) {
+    if (!allowed) {
       return returnToOwner(core, current, subject, "role_missing");
     }
   } catch {
@@ -296,6 +339,7 @@ async function signReserved(
   if (block === null)
     return { status: "retry", errorCode: "dependency_unavailable", delayMs: 30_000 };
   if (!ownsJob(core, job) || attemptById(core, reserved)?.state !== "reserved") return done;
+  if (!readControl(core, "publication").enabled) return PAUSED;
   let signed: { userOperationHash: Hex; signedOperation: string };
   try {
     const savedNonce = core.db

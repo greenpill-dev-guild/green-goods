@@ -462,6 +462,11 @@ describe("Kernel reporting grant", () => {
 
   // The permission's checks, each failing in one way while an attempt waits for its restart.
   const LOST_PERMISSION: Array<[string, string, () => void]> = [
+    [
+      "lost the garden role",
+      "role_missing",
+      () => harness.chain.grantRole(TAS.address, KERNEL, {}),
+    ],
     ["is paused", "not_active", run("UPDATE execution_grants SET state = 'paused'")],
     ["has expired", "expired", () => harness.clock.advance(25 * 60 * 60_000)],
     [
@@ -514,6 +519,46 @@ describe("Kernel reporting grant", () => {
     if (refusal === "channel_changed" || refusal === "epoch_changed")
       expect(harness.transport.texts().slice(before).join("\n")).not.toMatch(/CONFIRM \d{4}/);
     expect(harness.sender.signed).toBe(1);
+    expect(harness.sender.submitted).toBe(1);
+  });
+
+  it.each([
+    "pause",
+    "roles",
+    "block",
+  ])("releases an unsigned reservation on the final retry after a %s interruption", async (cause) => {
+    await establishGrant();
+    await crashDuring("sign");
+    harness.core.db.exec(
+      "UPDATE processing_jobs SET max_attempts = attempts + 1 WHERE kind = 'execute_delegated'"
+    );
+    if (cause === "pause")
+      setControl(harness.core, "publication", false, { actor: "operator", reason: "hold" });
+    const offline = async (): Promise<never> => {
+      throw new Error("RPC unavailable");
+    };
+    if (cause === "roles") harness.chain.gardenRoles = offline;
+    if (cause === "block") harness.chain.blockNumber = offline;
+    await harness.drain();
+    expect(latest()).toMatchObject({
+      attempt: { state: "preparation_failed" },
+      operation: { state: "failed" },
+    });
+    expect(budget()).toMatchObject({ submissions_reserved: 0, gas_reserved: 0 });
+    expect(harness.sender.signed).toBe(1);
+    expect(harness.sender.submitted).toBe(1);
+  });
+
+  it("retains a signed attempt even when the pause exhausts its retries", async () => {
+    await establishGrant();
+    await signedAndHeld();
+    harness.core.db.exec(
+      "UPDATE processing_jobs SET max_attempts = attempts + 1 WHERE kind = 'execute_delegated'"
+    );
+    setControl(harness.core, "publication", false, { actor: "operator", reason: "hold" });
+    await harness.drain();
+    expect(latest().attempt.state).toBe("signed");
+    expect(budget().submissions_reserved).toBe(1);
     expect(harness.sender.submitted).toBe(1);
   });
 
