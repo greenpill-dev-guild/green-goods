@@ -1,7 +1,7 @@
 import type { ReportingCatalog } from "../catalog";
 import { readControl } from "../controls";
 import { inTransaction } from "../database";
-import type { ClaimedJob } from "../jobs";
+import { type ClaimedJob, enqueueJob } from "../jobs";
 import type { PrivateMediaStore } from "../media-store";
 import { modelMeter, modelProcessingOn } from "../model-spend";
 import type { OpenAIConfig } from "../openai-responses";
@@ -98,8 +98,21 @@ async function loadOriginal(
   // A channel can be paired, or a different file can land, while storage is busy.
   const kept = inTransaction(core.db, () => {
     const current = openAsset(core, asset.id);
-    if (!current || current.private_object_ciphertext) return null;
-    if (overStoredBytes(core, current.participant_id, stored.size)) return false;
+    const stale = !current || !!current.private_object_ciphertext;
+    if (stale || overStoredBytes(core, current.participant_id, stored.size)) {
+      // No asset will own this object. Let the cleanup worker retry a failed deletion,
+      // even if the participant or draft was purged while the write was in flight.
+      enqueueJob(core, {
+        kind: "purge_private_content",
+        subjectId: asset.id,
+        dedupeKey: `discard:${asset.id}:${core.ids.id()}`,
+        payload: {
+          scope: "discarded_media",
+          object: core.keyring.seal(stored.key, `discarded_media:${asset.id}`),
+        },
+      });
+      return stale ? null : false;
+    }
     setAsset(core, asset.id, {
       private_object_ciphertext: core.keyring.seal(stored.key, `media_assets.private:${asset.id}`),
       source_digest: stored.digest,
@@ -108,10 +121,7 @@ async function loadOriginal(
     });
     return true;
   });
-  if (!kept) {
-    await deps.media.delete(stored.key);
-    return kept === null ? null : "media.storageFull";
-  }
+  if (!kept) return kept === null ? null : "media.storageFull";
   return bytes;
 }
 

@@ -409,6 +409,29 @@ describe("limits per person", () => {
     expect(assets().at(-1)).toEqual({ state: "unsupported", stored: 0 });
   });
 
+  it("retries cleanup when another file fills the quota during a write", async () => {
+    await plantingDraft();
+    await sendPhotos(["first"]);
+    const store = harness.media();
+    vi.spyOn(harness, "media").mockReturnValue(store);
+    const put = store.put.bind(store);
+    let discarded = "";
+    vi.spyOn(store, "put").mockImplementationOnce(async (bytes, context) => {
+      const saved = await put(bytes, context);
+      discarded = saved.key;
+      storedBytes(MAX_STORED_BYTES);
+      return saved;
+    });
+    const remove = vi.spyOn(store, "delete").mockRejectedValueOnce(new Error("busy"));
+    expect(await sendPhotos(["late"])).toContain(STORAGE);
+    expect(discarded).not.toBe("");
+    expect(remove).toHaveBeenCalledWith(discarded);
+    expect(assets().at(-1)).toEqual({ state: "unsupported", stored: 0 });
+    harness.clock.advance(60_000);
+    await harness.drain();
+    expect(remove.mock.calls).toEqual([[discarded], [discarded]]);
+  });
+
   it("frees a person's share once their private files are deleted", async () => {
     await plantingDraft();
     await sendPhotos(["kept"]);
