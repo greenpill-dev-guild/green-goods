@@ -237,10 +237,8 @@ describe("one account with independent Telegram and WhatsApp channels", () => {
       actor: "test",
       reason: "account pairing",
     });
-    modelMeter(
-      harness.core,
-      incoming
-    )({
+    const provisionalMeter = modelMeter(harness.core, incoming);
+    provisionalMeter({
       provider: "openai",
       model: "gpt-4.1-mini-2025-04-14",
       purpose: "extraction",
@@ -250,6 +248,15 @@ describe("one account with independent Telegram and WhatsApp channels", () => {
     expect(modelProcessingOn(harness.core, owner)).toBe(true);
     await harness.say(TELEGRAM, `PAIR ${proof.body.pairingCode}`);
     expect(modelProcessingOn(harness.core, owner)).toBe(false);
+    expect(modelProcessingOn(harness.core, incoming)).toBe(false);
+    expect(() =>
+      provisionalMeter({
+        provider: "openai",
+        model: "gpt-4.1-mini-2025-04-14",
+        purpose: "extraction",
+        reserve: {},
+      })
+    ).toThrow();
   });
 
   it("refuses a second proven account after another pairing established the participant", async () => {

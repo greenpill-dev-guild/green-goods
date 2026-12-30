@@ -186,14 +186,21 @@ export function transferModelShare(
     });
 }
 
-function shareSpent(core: ReportingCore, day: string, person: string | null): boolean {
-  if (person === null) return false;
+function shareUnavailable(core: ReportingCore, day: string, participantId: string | null): boolean {
+  if (participantId === null) return false;
+  // A turn that started before pairing may still hold the retired participant's meter.
+  if (
+    core.db
+      .query("SELECT 1 FROM participants WHERE id = $id AND status = 'deleted'")
+      .get({ id: participantId })
+  )
+    return true;
   const row = core.db
     .query(
       `SELECT COALESCE(SUM(cost_micro_usd), 0) AS spent FROM model_calls
        WHERE day = $day AND person_key = $person`
     )
-    .get({ day, person }) as { spent: number };
+    .get({ day, person: personKey(core, day, participantId) }) as { spent: number };
   return row.spent >= PERSON_CAP_MICRO_USD;
 }
 
@@ -229,7 +236,7 @@ export function modelMeter(core: ReportingCore, participantId: string | null): M
     writeAndWatch(core, day, (spent) => {
       // Model processing is off for the rest of the day, for everyone or for this person: refused
       // before anything is recorded.
-      if (spent >= DAILY_CAP_MICRO_USD || shareSpent(core, day, person))
+      if (spent >= DAILY_CAP_MICRO_USD || shareUnavailable(core, day, participantId))
         throw new InterpretationUnavailableError("disabled");
       core.db
         .query(
@@ -312,6 +319,6 @@ export function modelProcessingOn(core: ReportingCore, participantId: string | n
   return (
     readControl(core, "model_processing").enabled &&
     spentOn(core, day) < DAILY_CAP_MICRO_USD &&
-    !shareSpent(core, day, participantId === null ? null : personKey(core, day, participantId))
+    !shareUnavailable(core, day, participantId)
   );
 }
