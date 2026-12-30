@@ -81,7 +81,7 @@ vi.mock("../../views/Home/WalletSheet/Icon", () => ({
   WalletSheetIcon: () => createElement("button", { type: "button" }, "Wallet"),
 }));
 vi.mock("../../views/Home/CommitmentsSheet/Icon", () => ({
-  CommitmentsSheetIcon: () => createElement("button", { type: "button" }, "Promises"),
+  PromisesLauncher: () => createElement("button", { type: "button" }, "Promises"),
 }));
 vi.mock("../../views/Home/WorkDashboard/Icon", () => ({
   WorkDashboardIcon: () =>
@@ -114,7 +114,7 @@ vi.mock("../../views/Home/CommitmentsSheet", () => ({ CommitmentsSheet: () => nu
 // The Promises launcher loads once Home is idle, reading the inbox through the query cache; a
 // test that renders after its chunk resolved would draw the real one without a query client.
 vi.mock("../../views/Home/CommitmentsSheet/Launcher", () => ({
-  CommitmentsSheetLauncher: () => createElement("button", { type: "button" }, "Promises"),
+  CommitmentsSheetCount: () => null,
 }));
 // The wallet sheet shows only what Home hands it: whether it's open and the tab it starts on.
 vi.mock("../../views/Home/WalletSheet", () => ({
