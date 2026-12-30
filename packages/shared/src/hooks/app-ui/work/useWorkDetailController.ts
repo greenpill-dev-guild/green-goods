@@ -341,13 +341,16 @@ export function useWorkDetailController() {
     if (!data) return;
     try {
       await downloadWorkMedia(data);
-    } catch (error) {
+    } catch {
       toastService.error({
         title: intl.formatMessage({
           id: "app.home.work.downloadMediaFailed",
           defaultMessage: "Failed to download media",
         }),
-        message: error instanceof Error ? error.message : "Unknown error",
+        message: intl.formatMessage({
+          id: "app.home.work.loadError.description",
+          defaultMessage: "Check your connection and try again.",
+        }),
         context: "work media download",
       });
     }

@@ -101,28 +101,35 @@ export async function downloadWorkMedia(work: WorkData): Promise<void> {
 
   // Browsers can ignore download on cross-origin links. Fetch one original at a
   // time so a large submission does not need every file in memory at once.
+  const failures: unknown[] = [];
   for (const [index, source] of work.media.entries()) {
     const suffix = work.media.length === 1 ? "" : `-${index + 1}`;
     const filename = `work-${work.id}-media${suffix}`;
-    if (/^(blob:|data:)/.test(source)) {
-      saveMedia(source, filename);
-    } else {
-      const response = await fetch(resolveIPFSUrl(source));
-      if (!response.ok) throw new Error(response.statusText || String(response.status));
-      const blob = await response.blob();
-      if (!blob.size) throw new Error("Empty media file");
-      const owner = `work-download-${crypto.randomUUID()}`;
-      const url = mediaResourceManager.createUrl(
-        new File([blob], filename, { type: blob.type }),
-        owner
-      );
-      try {
-        saveMedia(url, filename);
-      } finally {
-        setTimeout(() => mediaResourceManager.cleanupUrls(owner), 1_000);
-      }
+    try {
+      if (/^(blob:|data:)/.test(source)) saveMedia(source, filename);
+      else await saveRemoteMedia(source, filename);
+    } catch (error) {
+      failures.push(error);
     }
     if (index + 1 < work.media.length) await new Promise((resolve) => setTimeout(resolve, 500));
+  }
+  if (failures.length) throw new AggregateError(failures, "Work media download failed");
+}
+
+async function saveRemoteMedia(source: string, filename: string): Promise<void> {
+  const response = await fetch(resolveIPFSUrl(source));
+  if (!response.ok) throw new Error(response.statusText || String(response.status));
+  const blob = await response.blob();
+  if (!blob.size) throw new Error("Empty media file");
+  const owner = `work-download-${crypto.randomUUID()}`;
+  try {
+    const url = mediaResourceManager.createUrl(
+      new File([blob], filename, { type: blob.type }),
+      owner
+    );
+    saveMedia(url, filename);
+  } finally {
+    setTimeout(() => mediaResourceManager.cleanupUrls(owner), 1_000);
   }
 }
 

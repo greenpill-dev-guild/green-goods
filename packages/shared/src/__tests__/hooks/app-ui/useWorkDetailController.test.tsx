@@ -146,6 +146,8 @@ vi.mock("../../../hooks/work/useWorks", () => ({
 }));
 
 import { useWorkDetailController } from "../../../hooks/app-ui/work/useWorkDetailController";
+import { toastService } from "../../../components/Toast/toast.service";
+import { downloadWorkMedia } from "../../../utils/work/workActions";
 import { SEND_STAGE_WORDS } from "../../../modules/transactions/send-stage";
 import { useUIStore } from "../../../stores/useUIStore";
 import { createMockAction } from "../../test-utils/mock-factories";
@@ -255,6 +257,15 @@ describe("useWorkDetailController", () => {
     mocks.decisionOverlay = undefined;
     mocks.queuedLoading = false;
     mocks.online = true;
+  });
+
+  it("shows localized recovery guidance instead of the gateway error", async () => {
+    vi.mocked(downloadWorkMedia).mockRejectedValueOnce(new Error("Empty media file"));
+    const { result } = renderHook(() => useWorkDetailController(), { wrapper: RouterWrapper });
+    await act(() => result.current.downloadMedia());
+    expect(toastService.error).toHaveBeenCalledWith(
+      expect.objectContaining({ message: "Check your connection and try again." })
+    );
   });
 
   it("withholds excluded direct work and distinguishes unknown offline classification", () => {

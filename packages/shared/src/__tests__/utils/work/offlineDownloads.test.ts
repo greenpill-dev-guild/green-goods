@@ -95,6 +95,24 @@ it("rejects a failed gateway response without navigating to it", async () => {
   expect(clicked).toEqual([]);
 });
 
+it("still saves later attachments when an earlier gateway response is empty", async () => {
+  media.online = true;
+  const request = vi
+    .fn()
+    .mockResolvedValueOnce(new Response(""))
+    .mockResolvedValueOnce(new Response("photo"));
+  vi.stubGlobal("fetch", request);
+  const result = expect(
+    downloadWorkMedia({ ...work, media: [...work.media, "https://gateway.test/next"] })
+  ).rejects.toThrow();
+  await vi.advanceTimersByTimeAsync(500);
+  await result;
+  expect(request).toHaveBeenCalledTimes(2);
+  expect(clicked).toEqual(["blob:verified-original"]);
+  await vi.advanceTimersByTimeAsync(1_000);
+  expect(media.cleanupUrls).toHaveBeenCalledTimes(1);
+});
+
 it("downloads local and remote attachments in order without fetching the local URL", async () => {
   media.online = true;
   const request = vi.fn(async () => new Response("photo"));
