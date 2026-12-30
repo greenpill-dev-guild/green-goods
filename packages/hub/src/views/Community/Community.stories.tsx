@@ -20,6 +20,7 @@ import {
 } from "../Garden/Pool/poolStorySettlement";
 import {
   ADMIN_ROUTE_STORY_QUERY_OPTIONS,
+  createAdminRouteStoryLoader,
   StorybookAdminCanvasRoute,
 } from "../storybookCanvasHarness";
 import type { QueryKey } from "@tanstack/react-query";
@@ -50,6 +51,7 @@ const meta: Meta<typeof CommunityCanvasStory> = {
   title: "Admin/Workspaces/Community",
   component: CommunityCanvasStory,
   tags: ["autodocs"],
+  loaders: [createAdminRouteStoryLoader("/community/endowment")],
   parameters: {
     layout: "fullscreen",
     docs: {
