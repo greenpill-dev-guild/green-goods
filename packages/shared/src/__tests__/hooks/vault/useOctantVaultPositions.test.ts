@@ -8,6 +8,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { OctantVaultCampaignManifest } from "../../../modules/vault-crowdfunding";
 import type { Address } from "../../../types/domain";
 import { renderHookWithQueryClient } from "../../test-utils/query-client-render";
+import { logger } from "../../../modules/app/logger";
 
 const mockReadContract = vi.fn();
 
@@ -97,6 +98,7 @@ describe("hooks/vault/useOctantVaultPositions", () => {
     expect(position.estimatedRedeemAssets).toBe(480n);
     expect(position.assetSymbol).toBe("WETH");
     expect(position.chainId).toBe(1);
+    expect(result.current.isPartial).toBe(false);
 
     // Multistrategy vaults are read at the 1% default maxLoss so displayed
     // shares match what the redeem paths will accept.
@@ -173,6 +175,60 @@ describe("hooks/vault/useOctantVaultPositions", () => {
     });
   });
 
+  // A value or amount the vault did not give is unread (null), never 0, and the row stays.
+  it.each([
+    {
+      failing: "convertToAssets" as const,
+      expected: { positionValue: null, redeemableShares: 400n, estimatedRedeemAssets: null },
+    },
+    {
+      failing: "maxRedeem" as const,
+      expected: { positionValue: 600n, redeemableShares: null, estimatedRedeemAssets: null },
+    },
+  ])("keeps the row with an unread value when $failing fails", async ({ failing, expected }) => {
+    const loggerError = vi.spyOn(logger, "error").mockImplementation(() => {});
+    mockReadContract.mockImplementation(
+      (call: { address: string; functionName: string; args?: readonly unknown[] }) => {
+        if (call.address.toLowerCase() === VAULT_B.toLowerCase()) return Promise.resolve(0n);
+        if (call.functionName === failing) return Promise.reject(new Error(`${failing} rpc error`));
+        if (call.functionName === "balanceOf") return Promise.resolve(500n);
+        if (call.functionName === "maxRedeem") return Promise.resolve(400n);
+        if (call.functionName === "convertToAssets") return Promise.resolve(600n);
+        return Promise.resolve(0n);
+      }
+    );
+
+    const { result } = renderHookWithQueryClient(() =>
+      useOctantVaultPositions(OWNER, { campaigns: CAMPAIGNS })
+    );
+
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+    expect(result.current.positions).toHaveLength(1);
+    expect(result.current.positions[0]).toMatchObject({ shares: 500n, ...expected });
+    expect(loggerError).toHaveBeenCalledWith(
+      expect.stringContaining(`${failing} read failed`),
+      expect.objectContaining({ vaultAddress: VAULT_A })
+    );
+    loggerError.mockRestore();
+  });
+
+  it("keeps a real 0 from the vault as 0, not unread", async () => {
+    mockReads({
+      [VAULT_A.toLowerCase()]: { shares: 500n, value: 0n, redeemableShares: 0n, redeemAssets: 0n },
+    });
+
+    const { result } = renderHookWithQueryClient(() =>
+      useOctantVaultPositions(OWNER, { campaigns: CAMPAIGNS })
+    );
+
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+    expect(result.current.positions[0]).toMatchObject({
+      positionValue: 0n,
+      redeemableShares: 0n,
+      estimatedRedeemAssets: 0n,
+    });
+  });
+
   it("is disabled and reads nothing without an owner", async () => {
     mockReads({});
     const { result } = renderHookWithQueryClient(() =>
@@ -196,24 +252,39 @@ describe("hooks/vault/useOctantVaultPositions", () => {
     expect(result.current.hasPositions).toBe(false);
   });
 
-  it("renders surviving positions when only some vault reads fail", async () => {
-    mockReadContract.mockImplementation((call: { address: string; functionName: string }) => {
-      if (call.address.toLowerCase() === VAULT_B.toLowerCase()) {
-        return Promise.reject(new Error("vault B rpc error"));
-      }
-      if (call.functionName === "balanceOf") return Promise.resolve(500n);
-      if (call.functionName === "convertToAssets") return Promise.resolve(600n);
-      if (call.functionName === "maxRedeem") return Promise.resolve(550n);
-      return Promise.resolve(0n);
+  // One vault's read fails while the other answers: the list says it is partial, so the surface
+  // never claims there are no positions when the unread vault may hold the deposit.
+  const partialCases = [
+    { otherShares: 500n, expectedVaults: [VAULT_A] },
+    { otherShares: 0n, expectedVaults: [] as Address[] },
+  ];
+  for (const { otherShares, expectedVaults } of partialCases) {
+    it(`flags a partial list when one vault fails and the other holds ${otherShares}`, async () => {
+      const loggerError = vi.spyOn(logger, "error").mockImplementation(() => {});
+      mockReadContract.mockImplementation((call: { address: string; functionName: string }) => {
+        if (call.address.toLowerCase() === VAULT_B.toLowerCase()) {
+          return Promise.reject(new Error("vault B rpc error"));
+        }
+        if (call.functionName === "balanceOf") return Promise.resolve(otherShares);
+        if (call.functionName === "convertToAssets") return Promise.resolve(600n);
+        if (call.functionName === "maxRedeem") return Promise.resolve(550n);
+        return Promise.resolve(0n);
+      });
+
+      const { result } = renderHookWithQueryClient(() =>
+        useOctantVaultPositions(OWNER, { campaigns: CAMPAIGNS })
+      );
+
+      await waitFor(() => expect(result.current.isLoading).toBe(false));
+      expect(result.current.isError).toBe(false);
+      expect(result.current.isPartial).toBe(true);
+      const vaults = result.current.positions.map((position) => position.vaultAddress);
+      expect(vaults).toEqual(expectedVaults);
+      expect(loggerError).toHaveBeenCalledWith(
+        expect.stringContaining("position read failed"),
+        expect.objectContaining({ vaultAddress: VAULT_B })
+      );
+      loggerError.mockRestore();
     });
-
-    const { result } = renderHookWithQueryClient(() =>
-      useOctantVaultPositions(OWNER, { campaigns: CAMPAIGNS })
-    );
-
-    await waitFor(() => expect(result.current.isLoading).toBe(false));
-    expect(result.current.isError).toBe(false);
-    expect(result.current.positions).toHaveLength(1);
-    expect(result.current.positions[0].vaultAddress).toBe(VAULT_A);
-  });
+  }
 });

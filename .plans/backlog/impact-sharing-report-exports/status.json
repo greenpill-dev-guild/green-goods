@@ -30,9 +30,9 @@
   },
   "taxonomy": {
     "initiative": "public-experience",
-    "tracks": ["client", "shared", "agent"],
+    "tracks": ["app", "shared", "agent"],
     "work_types": ["implementation"],
-    "surfaces": ["packages/shared", "packages/client", "packages/admin", "packages/agent", "docs"],
+    "surfaces": ["packages/shared", "packages/app", "packages/hub", "packages/agent", "docs"],
     "depends_on_features": []
   },
   "notes": [

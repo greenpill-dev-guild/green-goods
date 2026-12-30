@@ -32,8 +32,6 @@ import { useMutationLock } from "../utils/useMutationLock";
 import { useProgressiveInvalidation } from "../utils/useTimeout";
 import { useGardenDraft } from "./useGardenDraft";
 
-export type { GardenDraft } from "./useGardenDraft";
-
 /**
  * Get current form status from the store for passing to machine events
  */

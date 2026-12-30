@@ -3,7 +3,7 @@
 import { act, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { useSettlementOperationsController } from "../hooks/admin-ui/pool/useSettlementOperationsController";
+import { useSettlementOperationsController } from "../hooks/hub-ui/pool/useSettlementOperationsController";
 import type { Address } from "../types/domain";
 import { renderHookWithProviders } from "./test-utils/render-helpers";
 

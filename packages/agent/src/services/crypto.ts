@@ -215,7 +215,7 @@ export function prepareKeyForStorage(privateKey: string): string {
  */
 export function generateSecurePrivateKey(): `0x${string}` {
   const randomBytes = crypto.randomBytes(32);
-  return `0x${randomBytes.toString("hex")}` as `0x${string}`;
+  return `0x${randomBytes.toString("hex")}`;
 }
 
 /**

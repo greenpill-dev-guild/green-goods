@@ -9,10 +9,6 @@ import { describe, expect, it } from "vitest";
 import { type CreateActionFormData, createActionSchema } from "../../../hooks/action/useActionForm";
 import { Domain } from "../../../types/domain";
 
-// ============================================
-// Helper
-// ============================================
-
 function createValidFormData(
   overrides: Partial<CreateActionFormData> = {}
 ): Record<string, unknown> {
@@ -60,10 +56,6 @@ function createValidFormData(
     ...overrides,
   };
 }
-
-// ============================================
-// Test Suite
-// ============================================
 
 describe("createActionSchema", () => {
   describe("valid data", () => {

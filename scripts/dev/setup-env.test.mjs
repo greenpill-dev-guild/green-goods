@@ -1,18 +1,20 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { chmodSync, copyFileSync, mkdirSync, mkdtempSync, readFileSync, symlinkSync, writeFileSync, rmSync } from "node:fs";
+import { chmodSync, copyFileSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, symlinkSync, writeFileSync, rmSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { dependencyReadiness, readEnginesNodeFloor, readPinnedNodeVersion } from "../lib/dev-shared.js";
+import { dependencyReadiness, fixtureGitEnvironment, readEnginesNodeFloor, readPinnedBunVersion, readPinnedNodeVersion } from "../lib/dev-shared.js";
 import { createBaselineEnv } from "../lib/setup-env.mjs";
+import { formatUnsupportedNodeMessage } from "./node-cli.js";
 import { applyGroupEnvironment } from "./stack.js";
 
 const projectRoot = fileURLToPath(new URL("../..", import.meta.url));
 const bun = spawnSync("command -v bun", { shell: true, encoding: "utf8" }).stdout.trim();
 const setupArguments = ["--profile", "isolated", "--install", "skip", "--env-mode", "skip"];
 const pinnedNode = readPinnedNodeVersion(projectRoot);
+const pinnedBun = readPinnedBunVersion(projectRoot);
 // The lowest Node the repository accepts. Using it rather than the pin proves
 // the gate opens across the whole engines range, not just on one exact version.
 const lowestAcceptedNode = readEnginesNodeFloor(projectRoot);
@@ -28,6 +30,12 @@ function nodeOnPath(t, version) {
   writeFileSync(executable, `#!/bin/sh\necho ${version}\n`);
   chmodSync(executable, 0o755);
   return directory;
+}
+
+/** An executable shell script at `file`, with its folder. */
+function writeStub(file, body) {
+  mkdirSync(path.dirname(file), { recursive: true });
+  writeFileSync(file, `#!/bin/sh\n${body}\n`, { mode: 0o755 });
 }
 
 // This test concerns tool detection, not the developer's environment. Execute the unchanged
@@ -123,4 +131,235 @@ test("the doctor reports the Node on PATH against the pin, not Bun's emulated ve
   const matched = nodeCheck(runUnderBun(t, "doctor.js", ["--profile", "web", "--json"], lowestAcceptedNode));
   assert.equal(matched.level, "pass");
   assert.equal(matched.fix, "");
+});
+
+test("the doctor passes the prod indexer check only when the launcher would start", (t) => {
+  const run = (script, args, cwd, url) => {
+    const env = { ...process.env, VITE_DISABLE_LOCAL_INDEXER: "" };
+    delete env.VITE_ENVIO_INDEXER_URL;
+    if (url !== undefined) env.VITE_ENVIO_INDEXER_URL = url;
+    return spawnSync(process.execPath, [`scripts/dev/${script}`, ...args], { cwd, encoding: "utf8", env });
+  };
+  const workspace = doctorWorkspace(t);
+  const hosted = "https://indexer.example/v1/graphql?key=private";
+  // The launcher ignores the root .env for this value, so the doctor must not count it either.
+  writeFileSync(path.join(workspace, ".env"), `VITE_ENVIO_INDEXER_URL=${hosted}\n`);
+  const indexerCheck = (url) => {
+    const { stdout, stderr } = run("doctor.js", ["prod", "--json"], workspace, url);
+    assert.ok(stdout.trim(), stderr || "doctor produced no JSON");
+    assert.doesNotMatch(stdout, /key=private/);
+    return JSON.parse(stdout).results.find((entry) => entry.check === "env:indexer-url");
+  };
+
+  for (const url of [undefined, "", "http://localhost:3006/v1/graphql", "http://127.0.0.1:3006/v1/graphql"]) {
+    const launch = run("stack.js", ["prod"], projectRoot, url);
+    assert.equal(launch.status, 1, launch.stdout);
+    assert.doesNotMatch(launch.stdout, /Started Green Goods/);
+
+    const check = indexerCheck(url);
+    assert.equal(check.level, "fail");
+    for (const text of [check.title, check.fix]) assert.ok(launch.stderr.includes(text), launch.stderr);
+    // A newcomer gets a mode that needs no team access.
+    assert.match(check.fix, /bun run dev -- web/);
+    assert.match(check.fix, /bun run dev -- prod-mirror/);
+  }
+
+  assert.equal(indexerCheck(hosted).level, "pass");
+});
+
+test("installing dependencies replaces a hook path only when it is husky's own or gone", (t) => {
+  const { prepare } = JSON.parse(readFileSync(path.join(projectRoot, "package.json"), "utf8")).scripts;
+  const root = realpathSync(mkdtempSync(path.join(os.tmpdir(), "gg-prepare-")));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const machineHooks = path.join(root, "machine hooks");
+  mkdirSync(machineHooks);
+  mkdirSync(path.join(root, ".husky/_"), { recursive: true });
+  writeStub(path.join(root, "bin/husky"), "git config core.hooksPath .husky/_; echo installed");
+  // A hooks folder in someone's own Git settings is not a choice about this repository.
+  writeFileSync(path.join(root, "gitconfig"), `[core]\n\thooksPath = ${machineHooks}\n`);
+  const env = {
+    ...fixtureGitEnvironment(),
+    GIT_CONFIG_GLOBAL: path.join(root, "gitconfig"),
+    PATH: `${path.join(root, "bin")}:${process.env.PATH}`,
+  };
+  const git = (...args) => spawnSync("git", args, { cwd: root, encoding: "utf8", env }).stdout.trim();
+  git("init", "-q");
+
+  const afterInstall = (hookPath) => {
+    if (hookPath) git("config", "core.hooksPath", hookPath);
+    const { status, stdout, stderr } = spawnSync("sh", ["-c", prepare], { cwd: root, encoding: "utf8", env });
+    assert.equal(status, 0, stderr);
+    return [stdout.trim(), git("config", "--local", "core.hooksPath")];
+  };
+  const installed = ["installed", ".husky/_"];
+  assert.deepEqual(afterInstall(), installed, "a fresh clone");
+  for (const hookPath of [".husky/_", path.join(root, ".husky/_"), path.join(root, "deleted")]) {
+    assert.deepEqual(afterInstall(hookPath), installed, hookPath);
+  }
+  assert.deepEqual(afterInstall(machineHooks), ["", machineHooks]);
+});
+
+test("Codex installs in the dev machine when there is one, after Git's own writes", (t) => {
+  const environment = readFileSync(path.join(projectRoot, ".codex/environments/environment.toml"), "utf8");
+  const setup = environment.match(/\[setup\]\nscript = '''\n([\s\S]*?)'''/)[1];
+  const home = mkdtempSync(path.join(os.tmpdir(), "gg-codex-setup-"));
+  t.after(() => rmSync(home, { recursive: true, force: true }));
+  writeStub(path.join(home, "git/git"), 'case "$*" in "submodule status"*) cat "$HOME/status" ;; *) echo "git $*" ;; esac');
+  const run = (submoduleStatus) => {
+    writeFileSync(path.join(home, "status"), submoduleStatus);
+    const env = { HOME: home, PATH: `${path.join(home, "git")}:/usr/bin:/bin` };
+    const { status, stdout, stderr } = spawnSync("bash", ["-c", setup], { cwd: home, encoding: "utf8", env });
+    assert.equal(status, 0, stderr);
+    return stdout.trim().split("\n");
+  };
+  const missing = "-abc packages/one\n-abc packages/two\n";
+  const fetched = "git submodule update --init --recursive";
+
+  writeStub(path.join(home, ".local/share/mise/shims/npm"), 'echo "host npm $*"');
+  writeStub(path.join(home, ".bun/bin/bun"), "echo host bun");
+  assert.deepEqual(run(missing), [fetched, "host npm run setup -- --profile isolated"]);
+
+  writeStub(path.join(home, ".local/share/dev-machine/bin/npm"), 'echo "machine npm $*"');
+  const setupOnly = ["machine npm run setup -- --profile isolated"];
+  assert.deepEqual(run(missing), [fetched, ...setupOnly]);
+  assert.deepEqual(run(" abc packages/one (v1)\n"), setupOnly);
+  // Fetching would reset the second one, which someone checked out on purpose. Setup refuses that state.
+  for (const state of ["+", "U"]) assert.deepEqual(run(`-abc packages/one\n${state}def packages/two (v2)\n`), setupOnly);
+});
+
+test("setup requests the pinned Bun and verifies the installed executable before continuing", (t) => {
+  const home = mkdtempSync(path.join(os.tmpdir(), "gg-bootstrap-bun-"));
+  t.after(() => rmSync(home, { recursive: true, force: true }));
+  const bin = path.join(home, "bin");
+  writeStub(path.join(bin, "git"), "exit 0");
+  writeStub(path.join(bin, "curl"), "exit 0");
+  writeStub(path.join(bin, "bash"), 'echo "$*" > "$HOME/installer-args"');
+
+  for (const version of [foreignNode, pinnedBun]) {
+    writeStub(path.join(home, ".bun/bin/bun"), `echo ${version}`);
+    const result = spawnSync(process.execPath, ["scripts/dev/setup.js", ...setupArguments], {
+      cwd: projectRoot,
+      encoding: "utf8",
+      env: { HOME: home, PATH: bin },
+    });
+    assert.equal(result.status, version === pinnedBun ? 0 : 1, result.stdout + result.stderr);
+    assert.equal(readFileSync(path.join(home, "installer-args"), "utf8").trim(), `-s bun-v${pinnedBun}`);
+    assert.equal(result.stdout.includes("Setup complete!"), version === pinnedBun);
+  }
+});
+
+test("an unreadable Bun stops setup before dependency installation or bootstrap", (t) => {
+  const bin = nodeOnPath(t, pinnedNode);
+  writeStub(path.join(bin, "git"), "exit 0");
+  writeStub(path.join(bin, "bun"), "exit 1");
+  for (const profile of ["isolated", "cloud"]) {
+    const result = spawnSync(process.execPath, ["scripts/dev/setup.js", ...setupArguments, "--profile", profile], {
+      cwd: projectRoot,
+      encoding: "utf8",
+      env: { HOME: bin, PATH: bin },
+    });
+    assert.equal(result.status, 1, result.stdout);
+    assert.match(result.stdout, /answered no version/);
+    assert.ok(result.stdout.includes(pinnedBun));
+    assert.doesNotMatch(result.stdout, /Bun missing|Attempting to install|Installing dependencies|Setup complete/);
+  }
+});
+
+test("setup and doctor fail with the pinned Bun version when PATH resolves a mismatched Bun", (t) => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), "gg-bun-pin-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  writeStub(path.join(dir, "bun"), "echo 1.4.2");
+
+  const env = {
+    ...process.env,
+    MISE_DATA_DIR: path.join(dir, "absent-mise"),
+    PATH: `${dir}${path.delimiter}${process.env.PATH}`,
+  };
+
+  const setup = spawnSync(process.execPath, ["scripts/dev/setup.js", ...setupArguments], {
+    cwd: projectRoot,
+    encoding: "utf8",
+    env,
+  });
+  assert.equal(setup.status, 1, setup.stdout);
+  assert.match(setup.stdout, /Bun 1\.4\.2/);
+  assert.match(setup.stdout, new RegExp(`\\.mise\\.toml pins ${pinnedBun.replaceAll(".", "\\.")}`));
+
+  const workspace = doctorWorkspace(t);
+  const doctor = spawnSync(process.execPath, ["scripts/dev/doctor.js", "--profile", "web", "--json"], {
+    cwd: workspace,
+    encoding: "utf8",
+    env,
+  });
+  assert.ifError(doctor.error);
+  const bunCheck = JSON.parse(doctor.stdout).results.find((entry) => entry.check === "tool:bun");
+  assert.equal(bunCheck.level, "fail");
+  assert.match(bunCheck.detail, /1\.4\.2/);
+  assert.match(bunCheck.detail, new RegExp(`\\.mise\\.toml pins ${pinnedBun.replaceAll(".", "\\.")}`));
+  assert.match(bunCheck.fix, /mise install|mise exec --/);
+});
+
+test("the indexer image includes the root toolchain pins read by node-cli during codegen", () => {
+  const rules = readFileSync(path.join(projectRoot, ".dockerignore"), "utf8").split(/\r?\n/);
+  assert.ok(rules.includes("!.mise.toml"));
+});
+
+test("node-cli prepends pinned mise Bun on PATH and refuses mismatched Bun when pinned install is absent", (t) => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), "gg-node-cli-toolchain-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+
+  const staleBin = path.join(dir, "stale-bin");
+  writeStub(path.join(staleBin, "bun"), "echo 1.4.2");
+
+  // With the pinned Bun installed in MISE_DATA_DIR, node-cli puts it ahead of stale Bun on PATH.
+  const miseData = path.join(dir, "mise");
+  const pinnedBunBin = path.join(miseData, "installs/bun", pinnedBun, "bin/bun");
+  writeStub(pinnedBunBin, `echo ${pinnedBun}`);
+
+  const resolved = spawnSync(
+    process.execPath,
+    ["scripts/dev/node-cli.js", "bun", "--version"],
+    {
+      cwd: projectRoot,
+      encoding: "utf8",
+      env: {
+        ...process.env,
+        MISE_DATA_DIR: miseData,
+        PATH: `${staleBin}${path.delimiter}${path.dirname(process.execPath)}${path.delimiter}/usr/bin${path.delimiter}/bin`,
+      },
+    },
+  );
+  assert.equal(resolved.status, 0, resolved.stderr);
+  assert.equal(resolved.stdout.trim(), pinnedBun);
+
+  // Without the pinned Bun in MISE_DATA_DIR, invoking bun through node-cli fails naming .mise.toml.
+  const refused = spawnSync(
+    process.execPath,
+    ["scripts/dev/node-cli.js", "bun", "--version"],
+    {
+      cwd: projectRoot,
+      encoding: "utf8",
+      env: {
+        ...process.env,
+        MISE_DATA_DIR: path.join(dir, "absent-mise"),
+        PATH: `${staleBin}${path.delimiter}${path.dirname(process.execPath)}${path.delimiter}/usr/bin${path.delimiter}/bin`,
+      },
+    },
+  );
+  assert.equal(refused.status, 1);
+  assert.match(refused.stderr, /Bun 1\.4\.2 does not match \.mise\.toml/);
+  assert.match(refused.stderr, new RegExp(pinnedBun.replaceAll(".", "\\.")));
+  assert.match(refused.stderr, /mise install|mise exec --/);
+
+  // Unsupported Node message names .mise.toml, engines range, mise exec --, and real probe failures.
+  const nodeFailure = formatUnsupportedNodeMessage({
+    nodeVersion: "24.20.0",
+    pinnedNode,
+    minimumNode: lowestAcceptedNode,
+    probeFailures: [{ candidate: "/mise/shims/node", kind: "error", detail: "exited with status 1 (untrusted)" }],
+  });
+  assert.match(nodeFailure, /Node 24\.20\.0 is not supported/);
+  assert.match(nodeFailure, new RegExp(`\\.mise\\.toml.*>=${lowestAcceptedNode.replaceAll(".", "\\.")}`));
+  assert.match(nodeFailure, /mise exec --/);
+  assert.match(nodeFailure, /\/mise\/shims\/node: exited with status 1 \(untrusted\)/);
 });

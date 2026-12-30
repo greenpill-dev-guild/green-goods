@@ -89,7 +89,9 @@ Test traffic is left out in PostHog itself: each project's test account filter (
 "Filter out internal and test users", on by default) drops the test gardens by address
 (`gardenAddress`, `garden_address`, `gardenId`, `garden_id`), internal emails, localhost, and the
 `development`, `test`, `staging`, `preview` and `testnet` environments. Keep that list in PostHog;
-no deployment variable lists test accounts or gardens. A HogQL block reads the filter only through
+no deployment variable lists test accounts or gardens. Beta sends `environment: staging`, so the filter
+also hides the pilot gardeners who use beta: an alert or question that must see them names its hosts
+(`$host`) and leaves the test gardens out itself. A HogQL block reads the filter only through
 the query tools' test-account switch, so a block run as raw SQL leaves the test gardens out itself
 with a `garden_address` condition. Until December 2026 events also carried `is_test_account` and
 `is_test_garden`, which always said `unknown` because no deployment listed its test traffic.
@@ -190,7 +192,7 @@ Events from before that change have none of these. Read App acts in the App proj
 | `attempt_id`, `schema_version` | One id per press, shared by the act's start and its ending, so a question joins them without matching on time. An explicit retry is a new press with a new id. `schema_version` is `1` (PRD-1561). |
 | `outcome` (ended only) | `confirmed` landed. `confirming` went out and may still land: a receipt wait past its limit, a send on record without a receipt, a Safe proposal, a wallet answer the person stopped waiting for, or a wallet join, which returns once it is broadcast. `queued` was kept on this device. `cancelled` was declined in the wallet. `failed` is anything else. `partial` is an act of several copies whose copies ended differently. |
 | `copies_<outcome>` (ended only) | For an act of several copies, how many copies ended each way. |
-| `parsed_error_family`, `duration_ms` (ended only) | The parsed error family of an act that did not land, never its message, and how long the act took. |
+| `parsed_error_family`, `duration_ms` (ended only) | The parsed error family of an act that did not land, never its message, and how long the act took. `NetworkFeeNotCovered` means Green Goods' gas sponsor (Pimlico) refused the send, usually a policy or key fault on our side that can stop everyone on that site. A sponsor that was busy or never answered is not counted here. |
 
 The events carry no address, hash, amount, or text a person typed. A question that counts failed
 sends reads `outcome = 'failed'` only: a `confirming` send may still land. Three `failed` endings
@@ -790,7 +792,7 @@ Public-safe-default. Aggregates only — never names a single user.
 
 ### `actions.template-creation-rate`
 
-> 🚫 **BLOCKED (2026-05-24)** — do not consume. Its required event `admin_action_create_success` is defined at `packages/shared/src/modules/app/analytics-events.ts:111` but has **no tracker factory and no call site** (the entire `admin_action_*` constant family is orphaned), so it has never fired and the HogQL returns zero forever. Consumers (e.g. `growth-pulse`) must **not** run this question or fire an "action template stall" threshold from it. Unblock by either wiring `trackAdminActionCreateSuccess` (a `createTracker` factory) + calling it in `packages/admin/src/views/Actions/CreateAction.tsx`, **or** repointing the signal at the Envio indexer `Action` entity (`createdAt`), the on-chain source of truth. `growth-pulse` uses the indexer substitute as of 2026-W21.
+> 🚫 **BLOCKED (2026-05-24)** — do not consume. Its required event `admin_action_create_success` is defined at `packages/shared/src/modules/app/analytics-events.ts:111` but has **no tracker factory and no call site** (the entire `admin_action_*` constant family is orphaned), so it has never fired and the HogQL returns zero forever. Consumers (e.g. `growth-pulse`) must **not** run this question or fire an "action template stall" threshold from it. Unblock by either wiring `trackAdminActionCreateSuccess` (a `createTracker` factory) + calling it in `packages/hub/src/views/Actions/CreateAction.tsx`, **or** repointing the signal at the Envio indexer `Action` entity (`createdAt`), the on-chain source of truth. `growth-pulse` uses the indexer substitute as of 2026-W21.
 
 - **Lens**: growth-bd
 - **Default privacy**: public-safe

@@ -24,10 +24,10 @@ const DECLARATION_ONLY_INTERFACE_MAX_LINES = 1200;
 const STRUCTURE_BASELINE_PATH = "scripts/data/source-structure-baseline.json";
 
 const ALLOWED_TOP_LEVEL_DIRECTORIES = {
-  admin: new Set(["components", "routes", "styles", "views"]),
+  hub: new Set(["components", "routes", "styles", "views"]),
   agent: new Set(["api", "handlers", "platforms", "runtime", "services"]),
   // `sw` is the service worker's own source, bundled separately from the app.
-  client: new Set(["components", "config", "content", "routes", "styles", "sw", "views"]),
+  app: new Set(["components", "config", "content", "routes", "styles", "sw", "views"]),
   contracts: new Set([
     "accounts",
     "interfaces",
@@ -69,9 +69,9 @@ const ALLOWED_TOP_LEVEL_DIRECTORIES = {
 };
 
 const ALLOWED_ROOT_SOURCE_FILES = {
-  admin: new Set(["App.tsx", "main.tsx", "router.tsx"]),
+  hub: new Set(["App.tsx", "main.tsx", "router.tsx"]),
   agent: new Set(["config.ts", "i18n.ts", "index.ts", "types.ts"]),
-  client: new Set([
+  app: new Set([
     "App.tsx",
     "PublicApp.tsx",
     "PwaApp.tsx",
@@ -119,23 +119,23 @@ function isDeclarationOnlySolidityInterface(filePath) {
 // listed (the previous list covered 32 of 63, so 31 oversized files had no ceiling
 // at all and would have tripped the blanket cap on first touch).
 export const FROZEN_ALLOWLIST = {
-  "packages/admin/src/components/Action/ActionTranslationEditor.tsx": 746,
-  "packages/admin/src/components/Garden/GardenSettingsEditor.tsx": 626,
+  "packages/hub/src/components/Action/ActionTranslationEditor.tsx": 746,
+  "packages/hub/src/components/Garden/GardenSettingsEditor.tsx": 626,
   "packages/agent/src/platforms/telegram.ts": 552,
   "packages/agent/src/services/blockchain.ts": 604,
-  "packages/client/src/components/Sheets/ConvictionSheet.tsx": 569,
-  "packages/client/src/components/Public/PublicCookieJarCard.tsx": 756,
-  "packages/client/src/components/Public/PublicEndowmentPanel.tsx": 719,
-  "packages/client/src/components/Public/PublicFundingCard.tsx": 1010,
-  "packages/client/src/components/Public/Vault/VaultCardEndowFlow.tsx": 1503,
-  "packages/client/src/components/Public/Vault/VaultCardPaymentPanel.tsx": 705,
-  "packages/client/src/components/Public/Vault/VaultCardWalletManage.tsx": 688,
-  "packages/client/src/components/Public/Vault/VaultCheckoutDialog.tsx": 1171,
-  "packages/client/src/components/Public/Vault/VaultManagePositionsPanel.tsx": 923,
-  "packages/client/src/components/Public/atoms/EditorialAtoms.tsx": 538,
-  "packages/client/src/views/Garden/Media.tsx": 720,
-  "packages/client/src/views/Public/Fund.tsx": 775,
-  "packages/client/src/views/Public/Impact.tsx": 627,
+  "packages/app/src/components/Sheets/ConvictionSheet.tsx": 569,
+  "packages/app/src/components/Public/PublicCookieJarCard.tsx": 756,
+  "packages/app/src/components/Public/PublicEndowmentPanel.tsx": 719,
+  "packages/app/src/components/Public/PublicFundingCard.tsx": 1010,
+  "packages/app/src/components/Public/Vault/VaultCardEndowFlow.tsx": 1503,
+  "packages/app/src/components/Public/Vault/VaultCardPaymentPanel.tsx": 705,
+  "packages/app/src/components/Public/Vault/VaultCardWalletManage.tsx": 688,
+  "packages/app/src/components/Public/Vault/VaultCheckoutDialog.tsx": 1171,
+  "packages/app/src/components/Public/Vault/VaultManagePositionsPanel.tsx": 923,
+  "packages/app/src/components/Public/atoms/EditorialAtoms.tsx": 538,
+  "packages/app/src/views/Garden/Media.tsx": 720,
+  "packages/app/src/views/Public/Fund.tsx": 775,
+  "packages/app/src/views/Public/Impact.tsx": 627,
   "packages/contracts/src/lib/Settlement/LifecycleLib.sol": 699,
   "packages/contracts/src/lib/Settlement/PlanLib.sol": 908,
   "packages/contracts/src/modules/Gardens.sol": 914,
@@ -461,11 +461,11 @@ function isMarkedStagedModule(root, filePath, stagedModulePaths) {
 }
 
 function namingViolation(root, filePath) {
-  if (!filePath.startsWith("packages/client/src/")) return null;
+  if (!filePath.startsWith("packages/app/src/")) return null;
   const sourceParts = packageSourceParts(filePath);
   if (
     sourceParts?.parts.length === 1 &&
-    ALLOWED_ROOT_SOURCE_FILES.client.has(sourceParts.parts[0])
+    ALLOWED_ROOT_SOURCE_FILES.app.has(sourceParts.parts[0])
   ) {
     return null;
   }
@@ -478,7 +478,7 @@ function namingViolation(root, filePath) {
       rule: "naming",
       path: filePath,
       baselineEligible: true,
-      message: `${filePath}: client source filenames cannot contain hyphens`,
+      message: `${filePath}: app source filenames cannot contain hyphens`,
     };
   }
 
@@ -502,9 +502,9 @@ function namingViolation(root, filePath) {
   };
 }
 
-// Import seams keep a test from loading whole subtrees it never uses: Admin and Client reach Shared
+// Import seams keep a test from loading whole subtrees it never uses: Hub and App reach Shared
 // only through declared leaves, and Shared reaches its own modules through leaves rather than
-// high-fanout barrels. They cover every Admin and Client file, tests and stories included, and
+// high-fanout barrels. They cover every Hub and App file, tests and stories included, and
 // Shared's production files other than the barrels themselves.
 const EXACT_SHARED_ROOT =
   /(?:from\s+|import\s*\(|import\s+|vi\.(?:mock|importActual)\s*\()\s*["']@green-goods\/shared["']/;
@@ -609,7 +609,7 @@ function importSeamViolations(root, filePaths, sharedExportKeys) {
     });
   for (const filePath of filePaths) {
     if (!/\.(?:ts|tsx)$/.test(filePath) || !existsSync(resolve(root, filePath))) continue;
-    const consumer = /^packages\/(?:admin|client)\/src\//.test(filePath);
+    const consumer = /^packages\/(?:hub|app)\/src\//.test(filePath);
     const shared = filePath.startsWith("packages/shared/src/") && !isSharedBarrelOrTestFile(filePath);
     if (!consumer && !shared) continue;
     const source = withoutComments(readSource(root, filePath));
@@ -781,9 +781,21 @@ export function reconcileStructureBaseline(violations, baselineIds) {
   };
 }
 
-export function findStructureBaselineGrowth(baselineIds, previousBaselineIds) {
+// `movedFrom` maps a new path to its old one, so a moved file keeps the debt it already had. The old
+// entry has to leave the baseline in the same change: one known violation never becomes two.
+export function findStructureBaselineGrowth(baselineIds, previousBaselineIds, movedFrom = new Map()) {
   if (previousBaselineIds === null) return [];
-  return [...baselineIds].filter((baselineId) => !previousBaselineIds.has(baselineId)).sort();
+  const beforeMove = (baselineId) => {
+    const [rule, path, ...rest] = baselineId.split(":");
+    return movedFrom.has(path) ? [rule, movedFrom.get(path), ...rest].join(":") : baselineId;
+  };
+  return [...baselineIds]
+    .filter((baselineId) => {
+      const original = beforeMove(baselineId);
+      const moved = original !== baselineId && !baselineIds.has(original);
+      return !previousBaselineIds.has(baselineId) && !(moved && previousBaselineIds.has(original));
+    })
+    .sort();
 }
 
 function isDisallowedJavaScriptSourceFile(filePath) {
@@ -1006,6 +1018,7 @@ function run() {
   const grownBaselineIds = findStructureBaselineGrowth(
     baselineIds,
     loadPreviousStructureBaseline(base),
+    movedFrom,
   );
   if (newViolations.length > 0 || staleBaselineIds.length > 0 || grownBaselineIds.length > 0) {
     printPolicyFailure(newViolations, staleBaselineIds, grownBaselineIds);

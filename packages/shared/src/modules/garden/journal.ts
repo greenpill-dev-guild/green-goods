@@ -85,7 +85,7 @@ export interface GardenWorkRead {
 }
 
 /** The garden's own works, newest first: everything but work still on this phone. */
-export function gardenActivity(works: readonly Work[]): Work[] {
+function gardenActivity(works: readonly Work[]): Work[] {
   return works
     .filter((work) => !ON_THIS_PHONE.has(work.status))
     .sort((left, right) => right.createdAt - left.createdAt);
@@ -180,7 +180,7 @@ export function poolSectionState<T>(read: PoolSectionRead<T>): JournalSectionSta
 }
 
 /** A Take Part row: the Pool tab's row shape, so the rows are its `PromiseRow`s. */
-export interface TakePartRow {
+interface TakePartRow {
   commitment: CommitmentReadModel;
   seat: CommitmentSeat | null;
   needsYou: boolean;

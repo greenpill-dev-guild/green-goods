@@ -1,7 +1,7 @@
 # Admin Interaction Patterns: the codified contract (2026-08-16)
 
 The interaction-design layer of the admin console, written down. Every rule cites the shipped
-code that proves it and the external principle behind it (sources: [admin-ux-brief.md](./admin-ux-brief.md)).
+code that proves it and the external principle behind it (sources: [hub-ux-brief.md](./hub-ux-brief.md)).
 The shipped console is the binding ground truth: when a prototype, AI-generated design, or new
 view disagrees with a rule here, the rule wins; when this file disagrees with shipped code, fix
 one of them in the same change, and never let them drift silently.
@@ -16,11 +16,11 @@ violated half of these. Validators check structure; this contract is what "desig
   container. Proof: `PageHeader.tsx` `route-header-actions` (`justify-end`); `AdminDialog.tsx`'s
   footer, which draws the shared `SheetActions` bar (end-aligned from 640px in Shared's
   `utilities.css`); in-content clusters
-  `flex items-center justify-end gap-2` ([GardenWorkspaceContent.tsx:195](../../../packages/admin/src/views/Garden/components/GardenWorkspaceContent.tsx)).
+  `flex items-center justify-end gap-2` ([GardenWorkspaceContent.tsx:195](../../../packages/hub/src/views/Garden/components/GardenWorkspaceContent.tsx)).
   A left-aligned action cluster anywhere is a defect. (Jakob's Law; Refactoring UI alignment.)
 - **A view declares ONE stable action set, identical across its tabs.** The set never changes
   with the active tab; availability is expressed by disabling, not by removing. Proof:
-  [garden.utils.ts](../../../packages/shared/src/hooks/admin-ui/garden/garden.utils.ts),
+  [garden.utils.ts](../../../packages/shared/src/hooks/hub-ui/garden/garden.utils.ts),
   where `buildGardenViewActions` reads the active view only for the exception below;
   `AdminViewActions.tsx:15`: "ONE fixed primary action … stable across tabs." (NN/g consistency;
   recognition over recall.) One exception (DL-200): on the Garden workspace's Promises tab, Seed
@@ -32,7 +32,7 @@ violated half of these. Validators check structure; this contract is what "desig
 - **A review surface renders its action set outlined.** Review, the `/review` workspace, exists to
   review work, so its trio (Submit Work, Create Assessment, Create Hypercert) fills no button
   above the queue. The declared primary still sorts rightmost and fills the FAB (DL-043). Proof:
-  [review.utils.ts](../../../packages/shared/src/hooks/admin-ui/review/review.utils.ts),
+  [review.utils.ts](../../../packages/shared/src/hooks/hub-ui/review/review.utils.ts),
   where `buildReviewViewActions` declares every action `secondary` and keeps Submit Work `primary`.
 - **Tab-specific actions live in the tab's content**, end-aligned in the section they act on:
   a section-header trailing act, a right-rail quick-actions card, or a row's one trailing act.
@@ -43,19 +43,19 @@ violated half of these. Validators check structure; this contract is what "desig
 - **Empty-state Create repeats a hidden header action only.** Review's Assessments and
   Hypercerts keep their Create button below 1024px, where the FAB carries the route actions,
   and hide it from 1024px, where the header trio is visible (DL-138). Proof:
-  [ReviewRecordLists.tsx](../../../packages/admin/src/views/Review/components/ReviewRecordLists.tsx).
+  [ReviewRecordLists.tsx](../../../packages/hub/src/views/Review/components/ReviewRecordLists.tsx).
 - **The FAB always shows a plus.** Closed, every FAB shows "+" in the workspace tone it already
   wears, whether it fires one act or opens a dial: the tone says which tab this is, so the glyph
   stays one landmark across all of them. A dial swaps the plus for a close icon while open, and
   its rows say what each act does, each with its own icon and label (DL-078, which replaces
   DL-050's primary-action icon). Proof:
-  [FabButton.tsx](../../../packages/admin/src/components/Shell/FabButton.tsx), where `FabIcon` is
+  [FabButton.tsx](../../../packages/hub/src/components/Shell/FabButton.tsx), where `FabIcon` is
   `RiAddLine` unless a dial is open. (NN/g consistency and standards.)
 - **A button beside a field sits in the field's own row.** A button that acts on what a field
   holds (Add, Max, Remove, Use) goes in the field's `action` slot: centered on the control at both
   field heights, at its own size, with the message line under both. A button that acts on a list
   (Select Visible, Clear) sits with the list's count, not beside its search field (DL-188). Proof:
-  [AdminTextField.tsx](../../../packages/admin/src/components/AdminTextField.tsx), where `action`
+  [AdminTextField.tsx](../../../packages/hub/src/components/AdminTextField.tsx), where `action`
   renders in the control's row; `.claude/rules/frontend-design.md` Rule 15 has the example.
 - **A dialog's or flow's footer actions are the shared action bar.** `SheetActions` draws them:
   40px buttons 8px apart, the main action on top when they stack below 640px and rightmost from
@@ -69,8 +69,8 @@ violated half of these. Validators check structure; this contract is what "desig
 
 ## 2. Dialog taxonomy and continuity
 
-Four shells, one job each ([AdminDialog.tsx](../../../packages/admin/src/components/AdminDialog.tsx),
-[AdminSideSheet.tsx](../../../packages/admin/src/components/AdminSideSheet.tsx)):
+Four shells, one job each ([AdminDialog.tsx](../../../packages/hub/src/components/AdminDialog.tsx),
+[AdminSideSheet.tsx](../../../packages/hub/src/components/AdminSideSheet.tsx)):
 
 | Shell | Use | Never |
 |---|---|---|
@@ -92,7 +92,7 @@ Four shells, one job each ([AdminDialog.tsx](../../../packages/admin/src/compone
   (`AdminDialog` remembers it; a caller's `finalFocusRef` names another), and a confirm opened
   from a dialog hands it back one level at a time. A confirm that is sending stays focusable
   but ignores activation (`SheetActions`' loading action), so a second press never sends
-  twice. Proof: [AdminDialog.test.tsx](../../../packages/admin/src/__tests__/components/AdminDialog.test.tsx)
+  twice. Proof: [AdminDialog.test.tsx](../../../packages/hub/src/__tests__/components/AdminDialog.test.tsx)
   and the dialog stories' play functions. (WAI-ARIA dialog pattern; NN/g user control.)
 - **A route-header action that opens a dialog opens it over the current tab (DL-140).** The press
   adds the dialog's route item to the tab the steward is on and never changes the tab underneath.
@@ -106,9 +106,9 @@ Four shells, one job each ([AdminDialog.tsx](../../../packages/admin/src/compone
   Assessment and Create Hypercert, whose old paths now redirect to their items. Proof:
   `buildCommunityViewActions`, `buildGardenViewActions` and `buildReviewViewActions` hand each press
   the active tab; [useRouteItemClose](../../../packages/shared/src/hooks/navigation/useCanvasSearchParams.ts)
-  owns the close; [CommunitySheetDescriptor.test.tsx](../../../packages/admin/src/views/Community/components/CommunitySheetDescriptor.test.tsx),
-  [CommunityMembersDialogs.test.tsx](../../../packages/admin/src/views/Community/components/CommunityMembersDialogs.test.tsx)
-  and [EditGardenDialog.test.tsx](../../../packages/admin/src/views/Garden/components/EditGardenDialog.test.tsx)
+  owns the close; [CommunitySheetDescriptor.test.tsx](../../../packages/hub/src/views/Community/components/CommunitySheetDescriptor.test.tsx),
+  [CommunityMembersDialogs.test.tsx](../../../packages/hub/src/views/Community/components/CommunityMembersDialogs.test.tsx)
+  and [EditGardenDialog.test.tsx](../../../packages/hub/src/views/Garden/components/EditGardenDialog.test.tsx)
   walk every tab. (NN/g user control; Jakob's Law: a dialog sits over the page it was opened from.)
 - **Action labels are specific**: "Pause pool", "Cancel season", "Approve work", never "OK",
   "Confirm", "Submit". Confirmations name consequences before the act (ecosystem cascade rule).
@@ -119,7 +119,7 @@ Four shells, one job each ([AdminDialog.tsx](../../../packages/admin/src/compone
   (danger) with a required reason, starting from any text already typed in Feedback, and the
   reason is sent as the review feedback the gardener reads; approval keeps its optional feedback.
   A failed rejection keeps the dialog open with the words intact. Proof:
-  [ReviewForm.tsx](../../../packages/admin/src/views/Garden/WorkDetail/ReviewForm.tsx). The app's
+  [ReviewForm.tsx](../../../packages/hub/src/views/Garden/WorkDetail/ReviewForm.tsx). The app's
   review sheet already required feedback to reject; the console now matches it. (NN/g error
   prevention; the decision reaches a person, so it carries its reason.)
 
@@ -156,7 +156,7 @@ Four shells, one job each ([AdminDialog.tsx](../../../packages/admin/src/compone
 - **On phones, a tab's alert card leads.** Below the 1024px desktop split the rail stacks after the main column,
   except the Attention Needed card, which leads above it, so the steward's next task is the first
   thing on screen (DL-051, amending DL-008's collapse order for that one card). Proof:
-  [OverviewTab.tsx](../../../packages/admin/src/views/Garden/components/OverviewTab.tsx),
+  [OverviewTab.tsx](../../../packages/hub/src/views/Garden/components/OverviewTab.tsx),
   where `isStacked` places `GardenAlertsCard` by `useMediaQuery`, so the rail keeps its landmark.
 - **Group by proximity, not by boxes.** Cards contain one coherent subject each; don't wrap
   every list in nested containers. Information density is a feature on operational screens:
@@ -164,11 +164,11 @@ Four shells, one job each ([AdminDialog.tsx](../../../packages/admin/src/compone
 - **Garden Health keeps its own height.** The Health tab stacks Garden Health and the three-row
   Activity Feed in the main column; Attention Needed and Karma Integration stay in the rail.
   The phone alert-first rule still applies. A tab's lone directory card still fills the canvas
-  (DL-143). Proof: [OverviewTab.tsx](../../../packages/admin/src/views/Garden/components/OverviewTab.tsx).
+  (DL-143). Proof: [OverviewTab.tsx](../../../packages/hub/src/views/Garden/components/OverviewTab.tsx).
 - **The Members rail carries role counts.** Its Members card shows counts per role and the
   missing-coverage warning. The directory has no subtitle; its role chips have no counts and
   omit empty roles, and become a select on a narrow card (DL-141). Proof:
-  [CommunityMembersTab.tsx](../../../packages/admin/src/views/Community/components/CommunityMembersTab.tsx).
+  [CommunityMembersTab.tsx](../../../packages/hub/src/views/Community/components/CommunityMembersTab.tsx).
 - No accidental horizontal page overflow at any supported viewport; wide tables scroll inside
   their own container deliberately.
 
@@ -241,8 +241,8 @@ Four shells, one job each ([AdminDialog.tsx](../../../packages/admin/src/compone
   another garden and names the act "Request Access to Another Garden". The picker excludes
   gardens already owned or stewarded by the account; a pasted link to one says why it cannot
   be requested (DL-139). Proof:
-  [AccountProfilePanel.tsx](../../../packages/admin/src/components/Layout/AccountProfilePanel.tsx)
-  and [useStewardAccessRequestController.ts](../../../packages/shared/src/hooks/admin-ui/layout/useStewardAccessRequestController.ts).
+  [AccountProfilePanel.tsx](../../../packages/hub/src/components/Layout/AccountProfilePanel.tsx)
+  and [useStewardAccessRequestController.ts](../../../packages/shared/src/hooks/hub-ui/layout/useStewardAccessRequestController.ts).
 - **Work age is metadata, never an alarm (DL-044).** A waiting card shows a neutral Pending chip
   with its age ("submitted 6 months ago"), and the Review header counts work waiting over a week in
   plain ink. A garden's health turns Critical only when work has waited 7 days or more *and* no

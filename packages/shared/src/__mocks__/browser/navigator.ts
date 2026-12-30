@@ -10,7 +10,6 @@ const noopAsync = async () => void 0;
 const noop = () => undefined;
 
 if (typeof navigator !== "undefined") {
-  // Setup clipboard API
   if (!("clipboard" in navigator)) {
     Object.defineProperty(navigator, "clipboard", {
       configurable: true,
@@ -22,7 +21,6 @@ if (typeof navigator !== "undefined") {
     });
   }
 
-  // Setup languages
   if (!("languages" in navigator)) {
     Object.defineProperty(navigator, "languages", {
       configurable: true,
@@ -31,7 +29,6 @@ if (typeof navigator !== "undefined") {
     });
   }
 
-  // Setup permissions API
   if (!("permissions" in navigator)) {
     Object.defineProperty(navigator, "permissions", {
       configurable: true,
@@ -42,7 +39,6 @@ if (typeof navigator !== "undefined") {
     });
   }
 
-  // Setup serviceWorker API
   if (!("serviceWorker" in navigator)) {
     Object.defineProperty(navigator, "serviceWorker", {
       configurable: true,
@@ -62,7 +58,6 @@ if (typeof navigator !== "undefined") {
     });
   }
 
-  // Setup onLine status
   if (!("onLine" in navigator)) {
     Object.defineProperty(navigator, "onLine", {
       configurable: true,
@@ -72,7 +67,6 @@ if (typeof navigator !== "undefined") {
     });
   }
 
-  // Setup geolocation API
   if (!("geolocation" in navigator)) {
     Object.defineProperty(navigator, "geolocation", {
       configurable: true,
@@ -85,7 +79,6 @@ if (typeof navigator !== "undefined") {
     });
   }
 
-  // Setup storage API
   if (!("storage" in navigator)) {
     Object.defineProperty(navigator, "storage", {
       configurable: true,

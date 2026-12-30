@@ -23,7 +23,7 @@
     "throughputKbps": 1638.4
   },
   "routes": {
-    "admin /": {
+    "hub /": {
       "label": "Hub, signed out",
       "runs": 9,
       "dispatches": 3,
@@ -49,7 +49,7 @@
         "warnAbove": 0.02
       }
     },
-    "client /?presentation=website": {
+    "app /?presentation=website": {
       "label": "Website",
       "runs": 9,
       "dispatches": 3,
@@ -75,7 +75,7 @@
         "warnAbove": 0.02
       }
     },
-    "client /home/login?presentation=pwa": {
+    "app /home/login?presentation=pwa": {
       "label": "App, signed out",
       "runs": 9,
       "dispatches": 3,

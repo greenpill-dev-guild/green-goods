@@ -19,10 +19,10 @@ import {
 import type { VoucherAwardRecord } from "@green-goods/shared/public-contracts";
 import { createVoucherAwardChain } from "../services/voucher-awards-chain";
 
-const reserve = "0x1111111111111111111111111111111111111111";
-const token = "0x2222222222222222222222222222222222222222";
-const recipient = "0x3333333333333333333333333333333333333333";
-const implementation = "0x5555555555555555555555555555555555555555";
+const reserve = "0x1111111111111111111111111111111111111111" as const;
+const token = "0x2222222222222222222222222222222222222222" as const;
+const recipient = "0x3333333333333333333333333333333333333333" as const;
+const implementation = "0x5555555555555555555555555555555555555555" as const;
 const hash = `0x${"ab".repeat(32)}` as const;
 function fixture() {
   const owner = privateKeyToAccount(generatePrivateKey());

@@ -22,10 +22,6 @@ vi.mock("../../config/pimlico", () => ({
   })),
 }));
 
-vi.mock("../../config/blockchain", () => ({
-  DEFAULT_CHAIN_ID: 11155111,
-}));
-
 vi.mock("../../config/default-chain", () => ({
   DEFAULT_CHAIN_ID: 11155111,
 }));
@@ -51,10 +47,6 @@ describe("ENS read failures", () => {
     await expect(read()).rejects.toThrow("RPC unavailable");
   });
 });
-
-// ============================================================================
-// VALIDATE SLUG
-// ============================================================================
 
 describe("validateSlug", () => {
   describe("valid slugs", () => {
@@ -172,10 +164,6 @@ describe("validateSlug", () => {
     });
   });
 });
-
-// ============================================================================
-// SUGGEST SLUG
-// ============================================================================
 
 describe("suggestSlug", () => {
   it("lowercases and replaces spaces with hyphens", () => {

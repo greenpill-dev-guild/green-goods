@@ -4,14 +4,14 @@ Loaded when writing, wiring, or diagnosing tests (Vitest unit/integration; Playw
 
 ## Test-utils barrel — `@green-goods/shared/testing`
 
-Alias → `packages/shared/src/__tests__/test-utils/`. Admin and Client import test helpers from
+Alias → `packages/shared/src/__tests__/test-utils/`. Hub and App import test helpers from
 the declared leaf subpaths (`@green-goods/shared/testing/query-client`), never the bare
-`@green-goods/shared/testing` barrel, which `check-source-structure` refuses in every Admin and
-Client file, tests and stories included, and never deep paths. Shared tests import the leaf module instead
+`@green-goods/shared/testing` barrel, which `check-source-structure` refuses in every Hub and
+App file, tests and stories included, and never deep paths. Shared tests import the leaf module instead
 (`test-utils/render-helpers`, `query-client`, `query-client-render`, `mock-factories`,
 `transaction-fakes`, …). The barrel loads every fixture into each file that
-imports it, so `test-quality` rejects it in Shared tests. Because Admin and Client tests import
-these helpers and `setupTests.base.ts`, a change to them selects the Admin and Client suites in
+imports it, so `test-quality` rejects it in Shared tests. Because Hub and App tests import
+these helpers and `setupTests.base.ts`, a change to them selects the Hub and App suites in
 checkpoint plans and starts their CI workflows (`sharedConsumerTestSupport` in the validation
 policy).
 
@@ -24,7 +24,7 @@ policy).
 
 ## Repo-tuned Vitest config (per-package `vitest.config.ts`)
 
-- Shared, client, and admin use inherited `node` and `dom` projects: DOM-free `.test.ts`
+- Shared, app, and hub use inherited `node` and `dom` projects: DOM-free `.test.ts`
   suites run in Node, while `.test.tsx` and documented DOM exceptions run in a DOM: happy-dom
   in all three. Keep coverage at the root config, never inside a project.
 - A DOM test that depends on jsdom behavior pins it with `@vitest-environment jsdom` and a
@@ -44,22 +44,22 @@ policy).
 - `globals: true`, `pool: "threads"`, `isolate: true` (except Shared's shared graph), `testTimeout: 10000`.
 - React deduped + aliased to the workspace-root runtime so hooks share one dispatcher — never add a second React instance.
 - Heavy SDKs alias-mocked to skip dep chains: EAS SDK → `src/__mocks__/eas-sdk.ts`, WalletConnect utils → `src/__mocks__/walletconnect-utils.ts`.
-- `server.deps.inline`: Shared and Admin inline `zod`, `wagmi` and `multiformats`; Client inlines `zod` and leaves the web3 libraries to Node. Keep `viem` external everywhere: inlining it measured slower in all three packages (the numbers are in each config).
-- Setup files: shared/client `setupTests.ts`, admin/agent `setup.ts` — all extend `packages/shared/src/__tests__/setupTests.base.ts`. Shared's Node projects load only its Node-safe core (`setupTests.node.ts`), without Testing Library or jest-dom.
+- `server.deps.inline`: Shared and Hub inline `zod`, `wagmi` and `multiformats`; App inlines `zod` and leaves the web3 libraries to Node. Keep `viem` external everywhere: inlining it measured slower in all three packages (the numbers are in each config).
+- Setup files: shared/app `setupTests.ts`, hub/agent `setup.ts` — all extend `packages/shared/src/__tests__/setupTests.base.ts`. Shared's Node projects load only its Node-safe core (`setupTests.node.ts`), without Testing Library or jest-dom.
 - `agent` package differs: `node` env, lower thresholds (37/45/46/44, two points under measured),
   and `fileParallelism: false` only for the SQLite lane, which owns one on-disk database at a time.
 
 ## GG mock / DOM conventions (`setupTests.base.ts` + per-package setup)
 
 - Strict `fetch`: any unmocked call throws ("Mock this endpoint explicitly") — mock via `mockFetch` or the test's own module mock.
-- Test wallet choices through the Openfort provider or its wallet modal context. Admin mocks react-hot-toast.
-- DOM polyfills so Radix / floating-ui primitives render: `HTMLDialogElement.showModal/close`, `matchMedia`, `ResizeObserver`, `IntersectionObserver`, `scrollIntoView` (admin); `fake-indexeddb/auto` for IndexedDB. Drive dialogs/menus with `fireEvent` (neither test DOM does layout or pointer hit-testing). These live in setup — don't re-stub per test.
+- Test wallet choices through the Openfort provider or its wallet modal context. Hub mocks react-hot-toast.
+- DOM polyfills so Radix / floating-ui primitives render: `HTMLDialogElement.showModal/close`, `matchMedia`, `ResizeObserver`, `IntersectionObserver`, `scrollIntoView` (hub); `fake-indexeddb/auto` for IndexedDB. Drive dialogs/menus with `fireEvent` (neither test DOM does layout or pointer hit-testing). These live in setup — don't re-stub per test.
 
 ## Coverage
 
-Enforced global thresholds live in each `vitest.config.ts` (branches/functions/lines/statements): **shared** 52/59/62/61 · **client** 56/62/64/63 · **admin** 47/44/53/51. Client and Admin pull request Test jobs run `bun run test --coverage`, so their floors fail the pull request. Shared's two PR shards run `bun run test --scope all-configured --coverage --shard <n>/2`: a shard sees part of the suite, so it writes a Vitest blob report with the floors switched off, and Shared's Coverage Floors job merges both with `--mergeReports` and checks every floor. `.github/workflows/coverage-nightly.yml` now holds only the contract floors. Local coverage commands still generate `coverage/index.html`; CI omits HTML.
+Enforced global thresholds live in each `vitest.config.ts` (branches/functions/lines/statements): **shared** 52/59/62/61 · **app** 56/62/64/63 · **hub** 47/44/53/51. App and Hub pull request Test jobs run `bun run test --coverage`, so their floors fail the pull request. Shared's two PR shards run `bun run test --scope all-configured --coverage --shard <n>/2`: a shard sees part of the suite, so it writes a Vitest blob report with the floors switched off, and Shared's Coverage Floors job merges both with `--mergeReports` and checks every floor. `.github/workflows/coverage-nightly.yml` now holds only the contract floors. Local coverage commands still generate `coverage/index.html`; CI omits HTML.
 
-The September 22 two-point ratchet is closed (Afo, 2026-09-28): the global floors above stay as they are, and eleven measured critical-path floors replace the ratchet. Seven are in Shared (`modules/work`, `modules/job-queue`, `hooks/auth`, `hooks/vault`, and three exact files), two in Client, two in Admin; `scripts/quality/workflow-performance-parity.test.mjs` pins them with the global floors. Raise a floor only from measured coverage, with the matching parity array in the same change. Policy targets remain critical paths ≥80% and auth/crypto 100%. Contracts use Foundry, not Vitest — see `.claude/context/contracts.md` and `docs/docs/builders/testing/index.mdx`.
+The September 22 two-point ratchet is closed (Afo, 2026-09-28): the global floors above stay as they are, and eleven measured critical-path floors replace the ratchet. Seven are in Shared (`modules/work`, `modules/job-queue`, `hooks/auth`, `hooks/vault`, and three exact files), two in App, two in Hub; `scripts/quality/workflow-performance-parity.test.mjs` pins them with the global floors. Raise a floor only from measured coverage, with the matching parity array in the same change. Policy targets remain critical paths ≥80% and auth/crypto 100%. Contracts use Foundry, not Vitest — see `.claude/context/contracts.md` and `docs/docs/builders/testing/index.mdx`.
 
 ## Test budget
 
@@ -141,8 +141,8 @@ ahead. `test-quality` fails a diagnostic spec with no such line or a later date,
 once the date passes: delete it, or renew the date with the reason it is still needed. No project
 is set aside for diagnostic specs: one named after its app falls in that app's full project, so it
 also runs in a full run. Run it alone by path through that project, as in
-`bunx playwright test tests/specs/client.<topic>.diagnostic.spec.ts --project=client-full`, or
-`--project=chromium` for an `admin.<topic>.diagnostic.spec.ts`. Every
+`bunx playwright test tests/specs/app.<topic>.diagnostic.spec.ts --project=app-full`, or
+`--project=chromium` for a `hub.<topic>.diagnostic.spec.ts`. Every
 project in `playwright.config.ts` needs a caller, a preset in `scripts/dev/test-e2e.js` or a
 workflow step that passes `--project=<name>`, and a commented-out one does not count;
 `workflow-performance-parity.test.mjs` fails a project nothing runs.
@@ -172,7 +172,7 @@ shrink when a violation is fixed, while every new or stale entry fails the check
 - Mutation hooks: assert the error path at both hook level (`isError` + handler/`logger.error` called) and component level (error toast surfaced). Errors are never swallowed.
 - Hook cleanup: verify timers cleared, listeners removed, `isMounted` guards on unmount — i.e. `.claude/rules/react-patterns.md` Rules 1-3.
 - Offline: `fake-indexeddb/auto` + `navigator.onLine` spy; assert job-queue jobs transition pending → completed.
-- E2E (Playwright): critical journeys only, client PWA + admin with platform-specific auth (passkey / wallet-injection / mock-auth). Scope, helpers, runner: `tests/README.md`. Config + fixtures: `docs/docs/builders/testing/index.mdx`.
+- E2E (Playwright): critical journeys only, app PWA + hub with platform-specific auth (passkey / wallet-injection / mock-auth). Scope, helpers, runner: `tests/README.md`. Config + fixtures: `docs/docs/builders/testing/index.mdx`.
 
 ## Risk-triggered state and invariant matrix
 
@@ -200,9 +200,9 @@ invariants live in `.claude/context/contracts.md`.
 
 ## CI authentication seam
 
-Set up auth **before navigation**: `setupAuthenticatedClient` for client CI and the spec-local `setupAuthenticatedAdmin` pattern for admin CI. Both use the dev `mockAuth` seam read by `AuthGate` and `DevAuthProvider`; the client setup also installs the schema-correct `mock-backend` fixtures for the indexer, EAS, and RPC boundaries. Treat these helpers and fixtures as the canonical CI auth boundary.
+Set up auth **before navigation**: `setupAuthenticatedClient` for app CI and the spec-local `setupAuthenticatedAdmin` pattern for hub CI. Both use the dev `mockAuth` seam read by `AuthGate` and `DevAuthProvider`; the app setup also installs the schema-correct `mock-backend` fixtures for the indexer, EAS, and RPC boundaries. Treat these helpers and fixtures as the canonical CI auth boundary.
 
-Do not use `injectWalletAuth` for CI authentication — it is a legacy wallet-storage fallback that depends on wagmi accepting a real connector and is unreliable in headless CI. Keep it only for its narrow platform/auth-path coverage. Matching Playwright CI projects: `PLAYWRIGHT_APP=client APP_ENV=test bunx playwright test --project=client-ci` / `PLAYWRIGHT_APP=admin … --project=admin-ci`.
+Do not use `injectWalletAuth` for CI authentication — it is a legacy wallet-storage fallback that depends on wagmi accepting a real connector and is unreliable in headless CI. Keep it only for its narrow platform/auth-path coverage. Matching Playwright CI projects: `PLAYWRIGHT_APP=app APP_ENV=test bunx playwright test --project=app-ci` / `PLAYWRIGHT_APP=hub … --project=hub-ci`.
 
 ## QA-speed proof substitutes
 

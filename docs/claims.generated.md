@@ -7,7 +7,7 @@ generated: true
 generator: scripts/quality/check-ontology.mjs
 generated_from:
   - packages/shared/src/ontology/green-goods-projections.json
-source_digest: "sha256:9b9bc63f189f8d80a8c0757fda922edad4a93ae8b76b6280f2f283f752affe21"
+source_digest: "sha256:a766fada62d8b63deb218538d2296202106b4a1c52c8a94f81bc2867708eb994"
 source_of_truth:
   - packages/shared/src/ontology/green-goods-projections.json
 ---
@@ -26,7 +26,7 @@ This ledger separates what people can use now from deployed protocol capability,
 
 **Audience:** community · steward · funder
 
-**Evidence:** `packages/contracts/deployments/42161-latest.json` — Garden and Hats modules are deployed on Arbitrum. (verified 2026-08-15)
+**Evidence:** `packages/contracts/deployments/42161-latest.json` — Garden and Hats modules are deployed on Arbitrum. (verified 2026-12-27)
 
 ### Gardeners can document work in the field and sync it when connectivity returns.
 
@@ -34,7 +34,7 @@ This ledger separates what people can use now from deployed protocol capability,
 
 **Audience:** gardener · steward · funder
 
-**Evidence:** `packages/shared/src/modules/job-queue` — Offline-first submission queue is the runtime write boundary. (verified 2026-08-15)
+**Evidence:** `packages/shared/src/modules/job-queue` — Offline-first submission queue is the runtime write boundary. (verified 2026-12-27)
 
 ### Stewards review work and record an approval or rejection separately.
 
@@ -42,7 +42,7 @@ This ledger separates what people can use now from deployed protocol capability,
 
 **Audience:** steward · funder · evaluator
 
-**Evidence:** `packages/contracts/src/resolvers/WorkApproval.sol` — Work Approval is steward-only and separate from Work submission. (verified 2026-08-15)
+**Evidence:** `packages/contracts/src/resolvers/WorkApproval.sol` — Work Approval is steward-only and separate from Work submission. (verified 2026-12-27)
 
 ### Assessments make the baseline, plan, and evidence standard explicit.
 
@@ -50,15 +50,15 @@ This ledger separates what people can use now from deployed protocol capability,
 
 **Audience:** steward · evaluator · funder
 
-**Evidence:** `packages/contracts/src/resolvers/Assessment.sol` — Assessment authorizes both Evaluator and Steward roles. (verified 2026-08-15)
+**Evidence:** `packages/contracts/src/resolvers/Assessment.sol` — Assessment authorizes both Evaluator and Steward roles. (verified 2026-12-27)
 
-### Support can meet near-term needs or remain deposited so yield supports work over time.
+### Supporters can donate to a garden's shared fund today. New endowment deposits are paused while the vaults are updated. Existing depositors can still withdraw what's available.
 
-**Internal claim:** Gardens can receive direct operational support and longer-term vault deposits.
+**Internal claim:** Gardens can receive direct support today, and existing long-term vault deposits stay in place while new ones are paused.
 
 **Audience:** funder · steward
 
-**Evidence:** `packages/contracts/deployments/42161-latest.json` — Vault and Cookie Jar modules are deployed. (verified 2026-08-15)
+**Evidence:** `packages/app/src/views/Public/Fund.tsx` — On 2026-12-27 the public Fund page offered Donate for its gardens, said new endowment deposits are paused, and said depositors can withdraw what's available. It showed no yield routed to gardens yet.<br />`packages/shared/src/config/app.ts` — ENDOWMENT_DEPOSITS_ENABLED is false. Reopening deposits changes this claim. (verified 2026-12-27)
 
 ### Gardens can run a commitment pool: members make, take up, and confirm promises, and where the garden's settlement account is active, a promise can carry a G$ reward, paid on Celo after it's kept. No member payout has been sent yet.
 
@@ -66,17 +66,17 @@ This ledger separates what people can use now from deployed protocol capability,
 
 **Audience:** steward · community · partner
 
-**Evidence:** `packages/client/src/views/Public/GardenDetail.tsx` — Release 2.0 (production v2.0.1) offers promise acts in the Green Goods App and the Green Goods Hub, and the public garden page lists a pool's promises. On 2026-10-18 the production indexer returned 18 registered Arbitrum pools and 42 promises, and the pooling and settlement contracts were unpaused. G$ settlement is on in the app after release 2.0, and gardenerDeliveryEnabled() read true on 2026-10-30. (verified 2026-10-30)
+**Evidence:** `packages/app/src/views/Public/GardenDetail.tsx` — Release 2.0 (production v2.0.1) offers promise acts in the Green Goods App and the Green Goods Hub, and the public garden page lists a pool's promises. On 2026-10-18 the production indexer returned 18 registered Arbitrum pools and 42 promises, and the pooling and settlement contracts were unpaused. G$ settlement is on in the app after release 2.0, and gardenerDeliveryEnabled() read true on 2026-10-30. (verified 2026-10-30)
 
 ## in-build
 
-### Green Goods is building the activation path that turns approved work into portable impact certificates.
+### Stewards can bundle approved work into an impact certificate. Collecting a share or buying one isn't available in Green Goods yet.
 
-**Internal claim:** Approved work can become portable impact certificates.
+**Internal claim:** Stewards can bundle approved work into an impact certificate, but nobody can collect a share or buy one in Green Goods yet.
 
 **Audience:** funder · steward · gardener
 
-**Evidence:** `packages/contracts/deployments/42161-latest.json` — Hypercert contracts are deployed, while activation and indexing remain environment-dependent. (verified 2026-08-15)
+**Evidence:** `packages/hub/src/views/Review/CreateHypercert.tsx` — Production release v2.1.3 ships the form for minting a certificate in the Hub, for a garden's stewards and owners.<br />`packages/app/src/views/Public/Impact.tsx` — The public record listed no certificates on 2026-12-27. No Green Goods screen lets a contributor collect a share or a supporter buy one. (verified 2026-12-27)
 
 ## planned
 
@@ -86,4 +86,4 @@ This ledger separates what people can use now from deployed protocol capability,
 
 **Audience:** community · steward · funder
 
-**Evidence:** `.plans/backlog/community-interface/status.json` — Community Needs remains planned with blocked implementation lanes. (verified 2026-08-15)
+**Evidence:** `.plans/backlog/community-interface/status.json` — Community Needs remains planned with blocked implementation lanes. (verified 2026-12-27)

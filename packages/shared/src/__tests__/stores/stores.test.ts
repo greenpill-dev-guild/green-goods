@@ -18,10 +18,6 @@ import { useUIStore } from "../../stores/useUIStore";
 import { useWorkFlowStore } from "../../stores/useWorkFlowStore";
 import { WorkTab } from "../../stores/workFlowTypes";
 
-// ============================================================================
-// useWorkFlowStore Tests
-// ============================================================================
-
 describe("stores/useWorkFlowStore", () => {
   beforeEach(() => {
     // Reset store state before each test
@@ -186,7 +182,6 @@ describe("stores/useWorkFlowStore", () => {
     it("resets all state to defaults and revokes URLs", () => {
       const { result } = renderHook(() => useWorkFlowStore());
 
-      // Set some state
       act(() => {
         result.current.setActiveTab(WorkTab.Review);
         result.current.setGardenAddress("0x123");
@@ -196,7 +191,6 @@ describe("stores/useWorkFlowStore", () => {
         result.current.registerImageUrl("blob:test-url");
       });
 
-      // Reset
       act(() => {
         result.current.reset();
       });
@@ -212,10 +206,6 @@ describe("stores/useWorkFlowStore", () => {
     });
   });
 });
-
-// ============================================================================
-// useUIStore Tests
-// ============================================================================
 
 describe("stores/useUIStore", () => {
   beforeEach(() => {
@@ -347,10 +337,6 @@ describe("stores/useUIStore", () => {
     });
   });
 });
-
-// ============================================================================
-// useAdminStore Tests
-// ============================================================================
 
 describe("stores/useAdminStore", () => {
   beforeEach(() => {

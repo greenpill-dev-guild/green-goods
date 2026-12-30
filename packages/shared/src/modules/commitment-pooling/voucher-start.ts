@@ -8,6 +8,7 @@
  * @module modules/commitment-pooling/voucher-start
  */
 
+import { compareAddresses } from "../../utils/blockchain/address";
 import type { Hex } from "viem";
 import { mayStillLand } from "../../utils/errors/tx-error-classifier";
 import { logger } from "../app/logger";
@@ -60,8 +61,6 @@ export type VoucherStartState =
   | { kind: "notAccepted" }
   | { kind: "unavailable" };
 
-const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
-
 /**
  * The next send of a booking's start, by the same rules the member's own Start the Booking
  * follows (`voucherSetupAvailableActions`, `selectVoucherSetupAction`), with no signer check:
@@ -77,9 +76,9 @@ export function selectVoucherStart(
     s.capabilities.reasons.includes("offline") ||
     !row.complete ||
     a.sourceChainId !== s.key.sourceChainId ||
-    !same(a.coreModule, s.key.coreModule) ||
+    !compareAddresses(a.coreModule, s.key.coreModule) ||
     a.commitmentId !== s.key.commitmentId ||
-    !same(a.buyer, s.key.buyer)
+    !compareAddresses(a.buyer, s.key.buyer)
   )
     return { kind: "unavailable" };
   const bound = {

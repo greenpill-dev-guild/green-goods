@@ -84,6 +84,3 @@ export const ANVIL_TIMEOUTS = {
   /** Polling interval when waiting for Anvil */
   pollInterval: 500,
 } as const;
-
-export type TestAccountName = keyof typeof TEST_ACCOUNTS;
-export type TestAccount = (typeof TEST_ACCOUNTS)[TestAccountName];

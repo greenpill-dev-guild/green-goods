@@ -77,7 +77,7 @@ function membershipIn(
   return chain.isLoading || chain.isError || !gardensKnown ? null : false;
 }
 
-export interface ClaimGardenOption {
+interface ClaimGardenOption {
   address: Address;
   name: string;
 }
@@ -125,7 +125,7 @@ export function useCommitmentViewerRoles(input: {
   pool: Pick<CommitmentPoolRecord, "garden"> | null | undefined;
 }): CommitmentViewerRoles {
   const { chainId, viewer, routeGarden, commitment, pool } = input;
-  const who = (viewer ?? undefined) as Address | undefined;
+  const who = viewer ?? undefined;
   const route = routeGarden as Address | undefined;
 
   const { hasRole: wearsStewardHat } = useHasRole(route, who, "steward", chainId);
