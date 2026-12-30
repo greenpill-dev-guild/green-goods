@@ -227,6 +227,11 @@ describe("browser backend contract", () => {
     };
     const read = (filter: object, take: number) =>
       mock.request({ query, variables: { where: filter, take } }, "eas");
+    for (const changed of [query.replace("id:asc", "id:desc"), query.replace(",{id:asc}", "")]) {
+      await expect(
+        mock.request({ query: changed, variables: { where, take: 2 } }, "eas")
+      ).rejects.toThrow(/orderBy/);
+    }
     expect((await read(where, 2)).data.attestations).toEqual([row("a", 3), row("e", 3)]);
     const cursor = {
       OR: [{ timeCreated: { lt: 3 } }, { timeCreated: { equals: 3 }, id: { gt: "a" } }],

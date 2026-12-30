@@ -38,6 +38,7 @@ const seams = vi.hoisted(() => ({
   completions: [] as unknown[],
   jobs: [] as unknown[],
   excluded: [] as string[],
+  beforeVisibility: async () => {},
   retire: vi.fn(async (..._args: unknown[]) => {}),
 }));
 
@@ -66,6 +67,9 @@ vi.mock("../../../modules/data/graphql-client", () => ({
       operation: string
     ) => {
       await eas.before(operation);
+      if (operation === "getGardenerWorkPage") {
+        expect(document.replace(/\s/g, "")).toContain("orderBy:[{timeCreated:desc},{id:asc}]");
+      }
       const newestFirst = document.includes("timeCreated: desc");
       const attestations = (eas.rows as Row[])
         .filter((row) => matches(row, where))
@@ -100,11 +104,14 @@ vi.mock("../../../config/default-chain", () => ({ DEFAULT_CHAIN_ID: 11155111 }))
 vi.mock("../../../modules/work/work-visibility", async (original) => ({
   ...(await original<typeof import("../../../modules/work/work-visibility")>()),
   hasWorkVisibilityExclusions: () => seams.excluded.length > 0,
-  readWorkVisibility: async (chainId: number) => ({
-    chainId,
-    excludedWorkUIDs: seams.excluded,
-    excludedApprovalUIDs: [],
-  }),
+  readWorkVisibility: async (chainId: number) => {
+    await seams.beforeVisibility();
+    return {
+      chainId,
+      excludedWorkUIDs: seams.excluded,
+      excludedApprovalUIDs: [],
+    };
+  },
 }));
 vi.mock("../../../modules/job-queue/work-completions", () => ({
   retireWorkCompletionSnapshots: seams.retire,
@@ -204,6 +211,7 @@ beforeEach(() => {
   seams.completions = [];
   seams.jobs = [];
   seams.excluded = [];
+  seams.beforeVisibility = async () => {};
 });
 afterEach(() => {
   cleanup();
@@ -265,6 +273,45 @@ describe("the first page", () => {
 });
 
 describe("older pages", () => {
+  it("refills a badge's single work when a later visibility read excludes it", async () => {
+    eas.rows = history(3);
+    const list = mount({ limit: 1 });
+    await waitFor(() => expect(list.ids()).toEqual([uid(1)]));
+    seams.excluded = [uid(1)];
+    act(() =>
+      client.setQueryData(worksKeys.visibility(CHAIN), {
+        chainId: CHAIN,
+        excludedWorkUIDs: seams.excluded,
+        excludedApprovalUIDs: [],
+      })
+    );
+    await waitFor(() => expect(list.ids()).toEqual([uid(2)]));
+    expect(pageReads()).toHaveLength(2);
+  });
+
+  it("queues an older page behind a refresh still waiting for visibility", async () => {
+    eas.rows = history(110);
+    const list = mount();
+    await list.ready();
+    let release = () => {};
+    const waiting = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    seams.beforeVisibility = () => waiting;
+    const refresh = list.current().refetch();
+    const older = list.current().loadOlder();
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    const during = pageReads().length;
+    release();
+    await act(async () => {
+      await Promise.all([refresh, older]);
+    });
+    expect(during).toBe(1);
+    await waitFor(() => expect(list.ids()).toHaveLength(100));
+  });
+
   it.each([
     51, 100, 101, 170,
   ])("walk a %s-record history to the same list as the whole read, ties included", async (size) => {

@@ -1,5 +1,5 @@
 import type { BrowserContext, Page, Route } from "@playwright/test";
-import { Kind, parse } from "graphql";
+import { Kind, parse, valueFromASTUntyped } from "graphql";
 import {
   decodeFunctionData,
   encodeAbiParameters,
@@ -433,6 +433,15 @@ function operation(route: Route) {
   check(!body.operationName || body.operationName === name, "operationName does not match query");
   const fields = definition.selectionSet.selections.map((field) => {
     check(field.kind === Kind.FIELD, "top-level fragments are not supported by this fixture");
+    if (name === "GardenerWorkPage") {
+      const order = field.arguments?.find((arg) => arg.name.value === "orderBy");
+      check(
+        order &&
+          JSON.stringify(valueFromASTUntyped(order.value, body.variables)) ===
+            JSON.stringify([{ timeCreated: "desc" }, { id: "asc" }]),
+        "GardenerWorkPage orderBy"
+      );
+    }
     return field.name.value;
   });
   return { name, fields, variables: body.variables ?? {} };

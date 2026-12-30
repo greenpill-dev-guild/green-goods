@@ -7,7 +7,7 @@
  */
 
 import { useInfiniteQuery, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useMemo, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useRef, useSyncExternalStore } from "react";
 import { DEFAULT_CHAIN_ID } from "../../config/default-chain";
 import { worksKeys } from "../../config/query-keys/work";
 import { getGardenerWorkPage, getWorksByUIDs } from "../../modules/data/eas";
@@ -130,6 +130,46 @@ export function useMyWorks(options: UseMyWorksOptions = {}) {
     () => online.data && deduplicateById(online.data.pages.flatMap((page) => page.works)),
     [online.data]
   );
+  const refresh = async () => {
+    if (isOnline) await visibility.refetch();
+    if (includeOffline) await local.refetch();
+    return isOnline ? online.refetch() : online;
+  };
+  const refreshing = useRef<ReturnType<typeof refresh> | null>(null);
+  // The first page may have used a cached exclusion list. Refill once for a
+  // newer snapshot that hides a loaded row, including a one-item badge read.
+  const lastRefill = useRef<string | null>(null);
+  const { isFetching, refetch: reloadPages } = online;
+  const snapshot = visibility.snapshot;
+  useEffect(() => {
+    if (!activeAddress || !isOnline || !snapshot || !indexed || isFetching || refreshing.current)
+      return;
+    if (!indexed.some((work) => !isVisible(work.id))) {
+      lastRefill.current = null;
+      return;
+    }
+    const key = JSON.stringify([
+      activeAddress,
+      chainId,
+      timeFilter,
+      limit,
+      snapshot.excludedWorkUIDs,
+    ]);
+    if (lastRefill.current === key) return;
+    lastRefill.current = key;
+    void reloadPages({ cancelRefetch: false });
+  }, [
+    activeAddress,
+    chainId,
+    timeFilter,
+    limit,
+    isOnline,
+    isFetching,
+    reloadPages,
+    indexed,
+    isVisible,
+    snapshot,
+  ]);
   /** Where the read stopped; null once the whole record was read. Undefined before any read. */
   const lastPage = online.data?.pages.at(-1);
   const readThrough = lastPage && "fromSavedList" in lastPage ? undefined : lastPage?.nextCursor;
@@ -317,8 +357,11 @@ export function useMyWorks(options: UseMyWorksOptions = {}) {
   const hasRows = works.length > 0;
   const loadOlder = async (): Promise<boolean> => {
     if (!isOnline || !online.hasNextPage) return true;
-    // A refresh under way finishes first: asking for a page would cancel it.
-    if (online.isFetching && !online.isFetchingNextPage) {
+    // Wait for the prerequisite visibility and queue reads too. A later
+    // refetch would otherwise cancel the page while reporting success.
+    if (refreshing.current) {
+      if ((await refreshing.current).isError) return false;
+    } else if (online.isFetching && !online.isFetchingNextPage) {
       await online.refetch({ cancelRefetch: false });
     }
     return !(await online.fetchNextPage({ cancelRefetch: false })).isError;
@@ -352,10 +395,11 @@ export function useMyWorks(options: UseMyWorksOptions = {}) {
     /** Read the next older page; does nothing offline. Resolves false when the read failed. */
     loadOlder,
     refreshWarning: (online.isError || visibility.isError) && hasRows,
-    refetch: async () => {
-      if (isOnline) await visibility.refetch();
-      if (includeOffline) await local.refetch();
-      return isOnline ? online.refetch() : online;
+    refetch: () => {
+      refreshing.current ??= refresh().finally(() => {
+        refreshing.current = null;
+      });
+      return refreshing.current;
     },
   };
 }
