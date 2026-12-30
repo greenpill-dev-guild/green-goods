@@ -5,7 +5,7 @@ import { readControl } from "./controls";
 import { inTransaction } from "./database";
 import type { DelegatedDeps, DelegatedSender } from "./delegated";
 import { grantById, type GrantRecord } from "./grants-store";
-import { enqueueJob } from "./jobs";
+import { type ClaimedJob, enqueueJob, ownsJob } from "./jobs";
 import { participantWriter } from "./notify";
 import { type OperationSubject, operationSubject } from "./operation-subjects";
 import { operationById, setOperationState } from "./operations";
@@ -51,14 +51,14 @@ export function grantOriginMatches(
  */
 function checkInsteadOfSending(
   core: ReportingCore,
-  operationId: string,
+  job: ClaimedJob,
   attemptId: string
 ): JobOutcome {
   inTransaction(core.db, () => {
     // Another worker may have sent it, or started its check, during the reads before this.
-    if (attemptById(core, attemptId)?.state !== "signed") return;
+    if (!ownsJob(core, job) || attemptById(core, attemptId)?.state !== "signed") return;
     updateAttempt(core, attemptId, { state: "uncertain", reasonCode: "authority_lost" });
-    awaitChain(core, operationId, attemptId, "OUTCOME_UNCERTAIN");
+    awaitChain(core, job.subjectId, attemptId, "OUTCOME_UNCERTAIN");
   });
   return done;
 }
@@ -83,10 +83,11 @@ function awaitChain(
 
 export async function submitSigned(
   deps: DelegatedDeps,
-  operationId: string,
+  job: ClaimedJob,
   attemptId: string
 ): Promise<JobOutcome> {
   const { core } = deps;
+  const operationId = job.subjectId;
   const attempt = attemptById(core, attemptId);
   const grant = attempt?.grantId ? grantById(core, attempt.grantId) : null;
   const operation = operationById(core, operationId);
@@ -103,7 +104,7 @@ export async function submitSigned(
     grant.identityEpoch !== participantEpoch(core, subject.participantId) ||
     !grantOriginMatches(core, grant, subject)
   ) {
-    return checkInsteadOfSending(core, operationId, attemptId);
+    return checkInsteadOfSending(core, job, attemptId);
   }
   try {
     if (
@@ -114,17 +115,17 @@ export async function submitSigned(
         grant.permissionId as Hex
       ))
     )
-      return checkInsteadOfSending(core, operationId, attemptId);
+      return checkInsteadOfSending(core, job, attemptId);
     const confirmation = operation ? confirmationById(core, operation.confirmationId) : null;
     if (!confirmation || !subject.consented(confirmation.summaryDigest))
-      return checkInsteadOfSending(core, operationId, attemptId);
+      return checkInsteadOfSending(core, job, attemptId);
     const roles = await deps.chain.gardenRoles(
       grant.chainId,
       grant.gardenAddress,
       grant.policy.account
     );
     if (!(grant.purpose === "review" ? roles.operator : roles.gardener || roles.operator))
-      return checkInsteadOfSending(core, operationId, attemptId);
+      return checkInsteadOfSending(core, job, attemptId);
   } catch {
     return { status: "retry", errorCode: "dependency_unavailable", delayMs: 30_000 };
   }
@@ -153,8 +154,9 @@ export async function submitSigned(
     !grantOriginMatches(core, refreshedGrant, refreshedSubject) ||
     !refreshedSubject.consented(refreshedConfirmation.summaryDigest)
   ) {
-    return checkInsteadOfSending(core, operationId, attemptId);
+    return checkInsteadOfSending(core, job, attemptId);
   }
+  if (!ownsJob(core, job) || attemptById(core, attemptId)?.state !== "signed") return done;
   let result: Awaited<ReturnType<DelegatedSender["submit"]>>;
   try {
     result = await deps.sender.submit(signed);
@@ -162,6 +164,7 @@ export async function submitSigned(
     result = { accepted: false, retryable: false, errorCode: "submit_unknown" };
   }
   inTransaction(core.db, () => {
+    if (!ownsJob(core, job) || attemptById(core, attemptId)?.state !== "signed") return;
     updateAttempt(core, attemptId, {
       state: result.accepted ? "broadcast" : "uncertain",
       ...(result.accepted ? {} : { reasonCode: result.errorCode ?? "submit_failed" }),

@@ -494,6 +494,7 @@ describe("Kernel reporting grant", () => {
     expect(held.submissions_reserved).toBe(1);
     expect(held.gas_reserved).toBeGreaterThan(0);
 
+    const before = harness.transport.sent.length;
     lose();
     await harness.drain();
 
@@ -510,6 +511,8 @@ describe("Kernel reporting grant", () => {
       "SELECT draft_id FROM execution_operations ORDER BY rowid DESC LIMIT 1"
     );
     expect(loadDraft(harness.core, draftId)?.lifecycle.value).toBe("review");
+    if (refusal === "channel_changed" || refusal === "epoch_changed")
+      expect(harness.transport.texts().slice(before).join("\n")).not.toMatch(/CONFIRM \d{4}/);
     expect(harness.sender.signed).toBe(1);
     expect(harness.sender.submitted).toBe(1);
   });
@@ -535,6 +538,41 @@ describe("Kernel reporting grant", () => {
     );
     await harness.drain();
     expect(budget()).toMatchObject({ submissions_reserved: 0, gas_reserved: 0 });
+  });
+
+  it("leaves signing to the worker that reclaimed the lease", async () => {
+    await establishGrant();
+    const sign = harness.sender.sign.bind(harness.sender);
+    harness.sender.sign = async (...args) => {
+      const signed = await sign(...args);
+      harness.sender.sign = sign;
+      harness.core.db.exec(
+        "UPDATE processing_jobs SET fence = fence + 1, lease_holder = 'replacement' WHERE kind = 'execute_delegated' AND state = 'leased'"
+      );
+      return signed;
+    };
+    await nextReport();
+    expect(latest().attempt.state).toBe("reserved");
+    expect(harness.sender.submitted).toBe(1);
+    harness.clock.advance(60_001);
+    await harness.drain();
+    expect(harness.sender.submitted).toBe(2);
+    expect(latest().operation.state).toBe("published");
+  });
+
+  it("does not undo chain confirmation when a late bundler reply arrives", async () => {
+    await establishGrant();
+    harness.sender.submit = async () => {
+      harness.core.db.exec(
+        "UPDATE execution_attempts SET state = 'confirmed' WHERE state = 'signed'; UPDATE execution_operations SET state = 'published' WHERE state = 'sending'"
+      );
+      return { accepted: true, retryable: false };
+    };
+    await nextReport();
+    expect(latest()).toMatchObject({
+      attempt: { state: "confirmed" },
+      operation: { state: "published" },
+    });
   });
 
   it("discards a signature that returns after its reservation was released", async () => {
@@ -633,5 +671,11 @@ describe("Kernel reporting grant", () => {
     });
     expect(budget()).toMatchObject({ submissions_reserved: 1, submissions_consumed: 1 });
     expect(harness.sender.submitted).toBe(1);
+    const before = harness.transport.sent.length;
+    harness.clock.advance(120_001);
+    await harness.drain();
+    const notices = harness.transport.texts().slice(before);
+    expect(notices).not.toContain(STILL_CONFIRMING);
+    expect(notices.join(" ")).toContain("whether it was sent");
   });
 });

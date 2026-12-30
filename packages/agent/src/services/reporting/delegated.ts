@@ -18,7 +18,7 @@ import { confirmationById } from "./confirmations";
 import { readControl } from "./controls";
 import { inTransaction } from "./database";
 import { grantById, grantUsability, type GrantRecord, liveGrant } from "./grants-store";
-import { type ClaimedJob } from "./jobs";
+import { type ClaimedJob, ownsJob } from "./jobs";
 import { type OperationSubject, operationSubject } from "./operation-subjects";
 import { type OperationRecord, operationById, setOperationState } from "./operations";
 import { audit, participantEpoch } from "./participants";
@@ -145,6 +145,7 @@ function reservedRefusal(
 /** Resumes an attempt a restart left reserved: signs it, or releases it if its grant is lost. */
 async function resumeReserved(
   deps: DelegatedDeps,
+  job: ClaimedJob,
   current: OperationRecord,
   attempt: AttemptRecord,
   grantId: string
@@ -167,7 +168,7 @@ async function resumeReserved(
   }
   // No bytes can leave the signer until signed state/ciphertext/hash are durable. A crashed
   // reservation therefore resumes the same attempt and persisted nonce, without another budget.
-  return signReserved(deps, current, attempt.id, grant, subject);
+  return signReserved(deps, job, current, attempt.id, grant, subject);
 }
 
 export async function executeDelegated(deps: DelegatedDeps, job: ClaimedJob): Promise<JobOutcome> {
@@ -177,9 +178,9 @@ export async function executeDelegated(deps: DelegatedDeps, job: ClaimedJob): Pr
 
   // A restart may reconcile old bytes; sending them still requires current authority.
   const previous = latestAttempt(core, current.id);
-  if (previous?.state === "signed") return submitSigned(deps, current.id, previous.id);
+  if (previous?.state === "signed") return submitSigned(deps, job, previous.id);
   if (previous?.state === "reserved" && previous.grantId)
-    return resumeReserved(deps, current, previous, previous.grantId);
+    return resumeReserved(deps, job, current, previous, previous.grantId);
   if (current.state !== "prepared") return done;
 
   const envelope = current.envelope;
@@ -218,6 +219,7 @@ export async function executeDelegated(deps: DelegatedDeps, job: ClaimedJob): Pr
       current.gardenAddress,
       grant.policy.account
     );
+    if (!ownsJob(core, job)) return done;
     if (!(current.kind === "review" ? roles.operator : roles.gardener || roles.operator)) {
       return returnToOwner(core, current, subject, "role_missing");
     }
@@ -276,11 +278,12 @@ export async function executeDelegated(deps: DelegatedDeps, job: ClaimedJob): Pr
   if (reservation.kind === "skipped") return done;
   const reserved = reservation.attemptId;
 
-  return signReserved(deps, current, reserved, grant, subject);
+  return signReserved(deps, job, current, reserved, grant, subject);
 }
 
 async function signReserved(
   deps: DelegatedDeps,
+  job: ClaimedJob,
   current: OperationRecord,
   reserved: string,
   grant: GrantRecord,
@@ -297,6 +300,7 @@ async function signReserved(
       envelope: current.envelope as PublicationEnvelope,
       ...(savedNonce.nonce_ref ? { nonceRef: savedNonce.nonce_ref } : {}),
       onPrepared: async (nonce) => {
+        if (!ownsJob(core, job)) throw new Error("Signing job was reclaimed");
         const changed = core.db
           .query(
             "UPDATE execution_attempts SET nonce_ref = $nonce WHERE id = $id AND state = 'reserved' AND (nonce_ref IS NULL OR nonce_ref = $nonce)"
@@ -307,12 +311,13 @@ async function signReserved(
     });
   } catch {
     // Nothing left the executor: the reservation is released and the report waits for the owner.
+    if (!ownsJob(core, job)) return done;
     return releaseReservation(core, reserved, subject, "signing_failed", "preparation_failed");
   }
   const recorded = inTransaction(core.db, () => {
     // Another worker may have taken over an expired lease and signed or released the attempt.
     // These bytes were never sent, so they are dropped.
-    if (attemptById(core, reserved)?.state !== "reserved") return false;
+    if (!ownsJob(core, job) || attemptById(core, reserved)?.state !== "reserved") return false;
     updateAttempt(core, reserved, {
       state: "signed",
       userOperationHash: signed.userOperationHash,
@@ -322,6 +327,7 @@ async function signReserved(
   });
   if (!recorded) return done;
   const block = await deps.chain.blockNumber(current.chainId).catch(() => null);
+  if (!ownsJob(core, job)) return done;
   if (block !== null) {
     core.db
       .query(
@@ -329,5 +335,5 @@ async function signReserved(
       )
       .run({ id: reserved, block: Number(block) });
   }
-  return submitSigned(deps, current.id, (attemptById(core, reserved) ?? { id: reserved }).id);
+  return submitSigned(deps, job, reserved);
 }
