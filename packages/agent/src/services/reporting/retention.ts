@@ -1,6 +1,6 @@
 import { commitLifecycle } from "./coordinator/draft-commit";
 import { inTransaction } from "./database";
-import { deletionRequested } from "./deletion";
+import { deletionRequested, eraseUnpublishedEnvelopes } from "./deletion";
 import { loadReadableDraft } from "./drafts";
 import { type ClaimedJob, enqueueJob } from "./jobs";
 import type { PrivateMediaStore } from "./media-store";
@@ -114,26 +114,6 @@ async function purgeDraft(deps: RetentionDeps, draftId: string): Promise<void> {
       .run({ draft: draftId, now });
     audit(core, "draft_content_purged", { kind: "draft", id: draftId });
   });
-}
-
-/** Prepared reports and their signed bytes, for closed reports whose sends published nothing. */
-function eraseUnpublishedEnvelopes(
-  core: ReportingCore,
-  scope: "d.id" | "d.participant_id",
-  id: string
-): void {
-  const ended = `SELECT o.id FROM execution_operations o JOIN work_drafts d ON d.id = o.draft_id
-    WHERE ${scope} = $id AND d.lifecycle <> 'open' AND o.state NOT IN ('sending','reconciling','published')`;
-  core.db
-    .query(
-      `UPDATE execution_attempts SET signed_operation_ciphertext = NULL WHERE operation_id IN (${ended})`
-    )
-    .run({ id });
-  core.db
-    .query(
-      `UPDATE execution_operations SET prepared_envelope_ciphertext = NULL WHERE id IN (${ended})`
-    )
-    .run({ id });
 }
 
 async function purgeParticipant(deps: RetentionDeps, participantId: string): Promise<void> {

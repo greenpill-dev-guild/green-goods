@@ -37,6 +37,26 @@ function closeReport(core: ReportingCore, draft: DraftRecord, participantAction:
   invalidateConfirmation(core, { draftId: draft.id });
 }
 
+/** Prepared reports and their signed bytes, for closed reports whose sends published nothing. */
+export function eraseUnpublishedEnvelopes(
+  core: ReportingCore,
+  scope: "d.id" | "d.participant_id",
+  id: string
+): void {
+  const ended = `SELECT o.id FROM execution_operations o JOIN work_drafts d ON d.id = o.draft_id
+    WHERE ${scope} = $id AND d.lifecycle <> 'open' AND o.state NOT IN ('sending','reconciling','published')`;
+  core.db
+    .query(
+      `UPDATE execution_attempts SET signed_operation_ciphertext = NULL WHERE operation_id IN (${ended})`
+    )
+    .run({ id });
+  core.db
+    .query(
+      `UPDATE execution_operations SET prepared_envelope_ciphertext = NULL WHERE id IN (${ended})`
+    )
+    .run({ id });
+}
+
 export function enqueueDeletedPurge(core: ReportingCore, draftId: string): void {
   enqueueJob(core, {
     kind: "purge_private_content",
@@ -53,7 +73,12 @@ export function enqueueDeletedPurge(core: ReportingCore, draftId: string): void 
 export function endDeletedReport(core: ReportingCore, draftId: string | null): void {
   if (!draftId || !deletionRequested(core, draftId)) return;
   const draft = loadReadableDraft(core, draftId);
-  if (!draft) return;
+  if (!draft) {
+    // A replay can prove a revert after the original purge ran. Only now
+    // can we remove the envelope reserved for reconciliation.
+    eraseUnpublishedEnvelopes(core, "d.id", draftId);
+    return;
+  }
   closeReport(core, draft, false);
   enqueueDeletedPurge(core, draftId);
 }
@@ -123,6 +148,18 @@ function reconcileHandedOff(core: ReportingCore, draft: DraftRecord, attempt: At
  * participant's own cleanup job; one still being sent is purged when its outcome is known.
  */
 export function deleteOpenReports(core: ReportingCore, participantId: string): void {
+  // Progress can be held while delivery is paused. Keep receipts for public
+  // work and the deletion acknowledgement, but retire obsolete progress.
+  core.db
+    .query(
+      `UPDATE delivery_outbox SET state = 'suppressed', payload_ciphertext = NULL,
+       updated_at = $now, last_error_code = 'deletion_requested'
+     WHERE participant_id = $participant AND state IN ('pending', 'retry_wait')
+       AND reply_kind IN ('publish.unknown', 'publish.uncertain', 'publish.stillConfirming',
+         'publish.confirmed', 'publish.unconfirmed', 'publish.attestationUnread',
+         'publish.publishedChecking', 'publish.safeSigners', 'publish.reverted')`
+    )
+    .run({ participant: participantId, now: core.clock.now() });
   const open = core.db
     .query("SELECT id FROM work_drafts WHERE participant_id = $participant AND lifecycle = 'open'")
     .all({ participant: participantId }) as Array<{ id: string }>;

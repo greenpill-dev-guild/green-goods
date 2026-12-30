@@ -542,9 +542,32 @@ describe("DELETE while a report is being sent (PRD-1089)", () => {
     expect(newest()).toMatchObject({ ...ERASED, operation: "failed", envelope: 0 });
   });
 
-  it("purges when the check stops without an answer, and still links a publication found later", async () => {
-    const { send } = await ownerSend();
-    send();
+  it("suppresses progress already waiting for delivery at DELETE", async () => {
+    const { send, report } = await ownerSend();
+    await report({ kind: "broadcast", transactionHash: send(true) });
+    await harness.drain();
+    setControl(harness.core, "outbound_messages", false, { actor: "operator", reason: "hold" });
+    harness.clock.advance(125_000);
+    await harness.drain();
+    const progress = () =>
+      one(
+        "SELECT state, payload_ciphertext IS NOT NULL AS kept FROM delivery_outbox WHERE reply_kind = 'publish.stillConfirming'"
+      );
+    expect(progress()).toEqual({ state: "pending", kept: 1 });
+    await harness.say(ADA, "DELETE");
+    setControl(harness.core, "outbound_messages", true, { actor: "operator", reason: "resume" });
+    await harness.drain();
+    expect(progress()).toEqual({ state: "suppressed", kept: 0 });
+  });
+
+  it.each([
+    true,
+    false,
+  ])("settles a replay after purging the draft (reverted: %s)", async (reverted) => {
+    const { send, report } = await ownerSend();
+    const transactionHash = send(reverted);
+    // A revert is conclusive only when the wallet supplied the transaction hash.
+    if (reverted) await report({ kind: "broadcast", transactionHash });
     await harness.say(ADA, "DELETE");
     const afterDeletion = harness.transport.sent.length;
     harness.clock.advance(harness.core.settings.walletResponseWindowMs);
@@ -563,6 +586,11 @@ describe("DELETE while a report is being sent (PRD-1089)", () => {
     );
     expect(replayFailedJob(harness.core, id)).toBe(true);
     await harness.drain();
+    if (reverted) {
+      expect(newest()).toMatchObject({ ...ERASED, operation: "failed", envelope: 0 });
+      expect(harness.transport.texts().slice(afterDeletion)).toEqual([]);
+      return;
+    }
     expect(newest()).toMatchObject({ ...ERASED, operation: "published" });
     expect(harness.transport.texts().at(-1)).toMatch(PUBLISHED_LINK);
   });
