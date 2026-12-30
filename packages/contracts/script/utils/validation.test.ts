@@ -229,6 +229,20 @@ describe("metric outputs", () => {
       'installedCapacityKw (kW) and batteryCapacityKwh (kWh) both read "milestoneValue" with no condition that keeps them apart',
     ]);
 
+    const malformedOptions = withOutputs(milestone, [
+      {
+        key: "capacity",
+        unit: "kW",
+        aggregation: "sum",
+        derivedFrom: ["milestoneValue"],
+        when: { milestoneType: [{ toString: null }, ["Solar kW installed"]] },
+      } as unknown as ActionMetricOutput,
+    ]);
+    expect(metricOutputProblems(malformedOptions)).toEqual([
+      'capacity: option 0 on "milestoneType" must be a string',
+      'capacity: option 1 on "milestoneType" must be a string',
+    ]);
+
     const nonObjectWhen = withOutputs(milestone, [
       {
         key: "installedCapacityKw",
@@ -250,8 +264,10 @@ describe("metric outputs", () => {
   });
 
   it("pins the exact category splits for waste.transfer_receipt and waste.upcycle_batch", () => {
-    const conditionsByKey = (action: ActionConfig) =>
-      Object.fromEntries((action.metricOutputs ?? []).map((output) => [output.key, output.when]));
+    const conditionsByKey = (action: ActionConfig) => {
+      expect(metricOutputProblems(action)).toEqual([]);
+      return Object.fromEntries((action.metricOutputs ?? []).map((output) => [output.key, output.when]));
+    };
 
     expect(conditionsByKey(transferReceipt)).toEqual({
       verifiedDiversionKg: { disposition: ["Recycled", "Composted"] },

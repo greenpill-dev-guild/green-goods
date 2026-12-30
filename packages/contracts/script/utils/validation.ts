@@ -113,9 +113,11 @@ export function metricOutputProblems(action: ActionConfig): string[] {
             continue;
           }
           const options = Array.isArray(input.options) ? input.options : [];
-          for (const value of values) {
-            if (typeof value !== "string" || !options.includes(value)) {
-              problems.push(`${label}: "${String(value)}" is not an option of "${inputKey}"`);
+          for (const [optionIndex, value] of values.entries()) {
+            if (typeof value !== "string") {
+              problems.push(`${label}: option ${optionIndex} on "${inputKey}" must be a string`);
+            } else if (!options.includes(value)) {
+              problems.push(`${label}: "${value}" is not an option of "${inputKey}"`);
             }
           }
         }
