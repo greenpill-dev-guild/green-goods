@@ -79,10 +79,17 @@ async function preloadAdminCanvasRoute(initialPath: string): Promise<void> {
   await Promise.all(Array.from(lazyLoaders, resolveLazyRoute));
 }
 
+function readStoryInitialPath(args: unknown): string | undefined {
+  if (typeof args !== "object" || args === null || !("initialPath" in args)) {
+    return undefined;
+  }
+  const value = (args as { initialPath?: unknown }).initialPath;
+  return typeof value === "string" ? value : undefined;
+}
+
 export function createAdminRouteStoryLoader(defaultInitialPath: string) {
-  return async ({ args }: { args: Record<string, unknown> }) => {
-    const initialPath =
-      typeof args.initialPath === "string" ? args.initialPath : defaultInitialPath;
+  return async ({ args }: { args?: unknown }) => {
+    const initialPath = readStoryInitialPath(args) ?? defaultInitialPath;
     await preloadAdminCanvasRoute(initialPath);
     return {};
   };
