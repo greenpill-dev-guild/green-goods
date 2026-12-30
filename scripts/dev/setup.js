@@ -180,26 +180,19 @@ function checkCommand(cmd, name) {
 }
 
 function installBun() {
-  log.info("Installing bun...\n");
-  const isWindows = process.platform === "win32";
-
+  log.info(`Installing Bun ${requiredBunVersion}...`);
   try {
-    if (isWindows) {
-      execSync('powershell -c "irm bun.sh/install.ps1 | iex"', {
+    if (process.platform === "win32") {
+      execSync(`powershell -c "& ([scriptblock]::Create((irm https://bun.com/install.ps1))) -Version ${requiredBunVersion}"`, {
         stdio: "inherit",
       });
     } else {
-      execSync("curl -fsSL https://bun.sh/install | bash", { stdio: "inherit" });
+      execSync(`curl -fsSL https://bun.com/install | bash -s bun-v${requiredBunVersion}`, { stdio: "inherit" });
     }
 
-    // Add to PATH for current session
-    const bunBin = isWindows
-      ? `${process.env.USERPROFILE || ""}\\.bun\\bin`
-      : `${process.env.HOME}/.bun/bin`;
-    process.env.PATH = `${bunBin}:${process.env.PATH}`;
-
-    log.success("Bun installed successfully\n");
-    return true;
+    const bunBin = path.join(process.env.BUN_INSTALL || path.join(os.homedir(), ".bun"), "bin");
+    process.env.PATH = `${bunBin}${path.delimiter}${process.env.PATH}`;
+    return checkBunVersion() === "matched";
   } catch {
     log.error("Failed to install bun automatically");
     console.log(`${c.dim}Install manually: https://bun.sh${c.reset}\n`);
@@ -518,7 +511,7 @@ if (!hasBun) {
   log.warning("Bun not found. Attempting to install...\n");
   hasBun = installBun();
   if (!hasBun) {
-    log.error("Bun installation failed. Please install manually.\n");
+    log.error(`Bun ${requiredBunVersion} is required. Run mise install and retry.\n`);
     console.log(`${c.dim}Install: https://bun.sh${c.reset}\n`);
     process.exit(1);
   }

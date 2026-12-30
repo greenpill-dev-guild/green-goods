@@ -227,6 +227,27 @@ test("Codex installs in the dev machine when there is one, after Git's own write
   for (const state of ["+", "U"]) assert.deepEqual(run(`-abc packages/one\n${state}def packages/two (v2)\n`), setupOnly);
 });
 
+test("setup requests the pinned Bun and verifies the installed executable before continuing", (t) => {
+  const home = mkdtempSync(path.join(os.tmpdir(), "gg-bootstrap-bun-"));
+  t.after(() => rmSync(home, { recursive: true, force: true }));
+  const bin = path.join(home, "bin");
+  writeStub(path.join(bin, "git"), "exit 0");
+  writeStub(path.join(bin, "curl"), "exit 0");
+  writeStub(path.join(bin, "bash"), 'echo "$*" > "$HOME/installer-args"');
+
+  for (const version of [foreignNode, pinnedBun]) {
+    writeStub(path.join(home, ".bun/bin/bun"), `echo ${version}`);
+    const result = spawnSync(process.execPath, ["scripts/dev/setup.js", ...setupArguments], {
+      cwd: projectRoot,
+      encoding: "utf8",
+      env: { HOME: home, PATH: bin },
+    });
+    assert.equal(result.status, version === pinnedBun ? 0 : 1, result.stdout + result.stderr);
+    assert.equal(readFileSync(path.join(home, "installer-args"), "utf8").trim(), `-s bun-v${pinnedBun}`);
+    assert.equal(result.stdout.includes("Setup complete!"), version === pinnedBun);
+  }
+});
+
 test("setup and doctor fail with the pinned Bun version when PATH resolves a mismatched Bun", (t) => {
   const dir = mkdtempSync(path.join(os.tmpdir(), "gg-bun-pin-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
