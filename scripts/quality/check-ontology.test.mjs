@@ -2957,7 +2957,13 @@ test("the gate fails when a rule names a test that does not exist or would not r
       test('uses single quotes', () => {});
       ${skip}("is switched off", () => {});
       // it("only in a comment", () => {});
+      it('doesn\\'t approve its own work', () => {});
+      const page = <p>It's fine</p>; // reads as an opening quote, and must not hide the next test
+      it("comes after an apostrophe", () => {});
+      const fixture = 'it("only in a sample", () => {});';
+      it("runs a sample: test('nested in a title')", () => {});
     `],
+    ["sample.t.sol", 'string constant SAMPLE = "function test_onlyInASample() public {}";'],
   ]);
   const missing = (file, name) =>
     checkRuleTests(ontologyWithCheckedRule({ tested_by: [{ file, test: name }] }), (path) => files.get(path) ?? null).errors;
@@ -2965,6 +2971,9 @@ test("the gate fails when a rule names a test that does not exist or would not r
   assert.deepEqual(missing("y.t.sol", "test_revertsWhenOff"), []);
   assert.deepEqual(missing("y.test.ts", "sums to 10000"), []);
   assert.deepEqual(missing("y.test.ts", "uses single quotes"), []);
+  // A title is compared as the runner reports it, not as the source spells it.
+  assert.deepEqual(missing("y.test.ts", "doesn't approve its own work"), []);
+  assert.deepEqual(missing("y.test.ts", "comes after an apostrophe"), []);
   assert.deepEqual(missing("y.t.sol", "test_renamed"), ['[rule-test] constraint "x" names a test the gate cannot find in y.t.sol: test_renamed']);
   // Foundry runs neither a helper nor a comment, and a skipped test proves nothing.
   for (const [file, name] of [
@@ -2974,6 +2983,11 @@ test("the gate fails when a rule names a test that does not exist or would not r
     ["y.test.ts", "is switched off"],
     ["y.test.ts", "only in a comment"],
     ["y.test.ts", "sums to"],
+    ["y.test.ts", "doesn\\'t approve its own work"],
+    // Text that only looks like a test is a sample.
+    ["y.test.ts", "only in a sample"],
+    ["y.test.ts", "nested in a title"],
+    ["sample.t.sol", "test_onlyInASample"],
   ]) {
     assert.equal(missing(file, name).length, 1, `${file}: ${name}`);
   }

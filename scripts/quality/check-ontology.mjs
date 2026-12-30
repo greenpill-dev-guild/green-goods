@@ -145,11 +145,17 @@ export function sourceContainsSymbol(source, symbol) {
 // Whether the file has a test of this name: a Foundry test function, or a plain `it` or `test` with this
 // exact title. `it.skip` does not match, because a skipped test proves nothing. A test skipped another way,
 // or run only with a flag or an RPC, still matches: the source alone does not show that.
+//
+// A real test starts its own line, so a sample quoted inside other code does not count. One laid out over
+// several lines still does. Blanking strings first would catch that too, but an apostrophe in JSX text or a
+// regex reads as an opening quote, and that hid hundreds of real tests.
 function hasTest(file, source, name) {
   const code = stripCode(source);
-  const escaped = escapeRegExp(name);
-  if (file.endsWith(".sol")) return /^(?:test|invariant)/.test(name) && new RegExp(`\\bfunction\\s+${escaped}\\s*\\(`).test(code);
-  return new RegExp(`(?<![\\w$.])(?:it|test)\\(\\s*(["'\`])${escaped}\\1`).test(code);
+  if (file.endsWith(".sol")) {
+    return /^(?:test|invariant)/.test(name) && new RegExp(`^[ \\t]*function\\s+${escapeRegExp(name)}\\s*\\(`, "m").test(code);
+  }
+  const titles = code.matchAll(/^[ \t]*(?:it|test)\(\s*(["'`])((?:\\.|(?!\1)[^\\])*)\1/gm);
+  return [...titles].some(([, , title]) => title.replace(/\\(["'`\\])/g, "$1") === name);
 }
 
 function maskNonCode(source, { lineComment = "//", preserveStrings = false } = {}) {
