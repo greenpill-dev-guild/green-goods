@@ -90,7 +90,22 @@ export function endDeletedReport(core: ReportingCore, draftId: string | null): v
  * its own may already have done so without the page saying so.
  */
 function neverSubmitted(core: ReportingCore, attempt: AttemptRecord): boolean {
-  if (attempt.mode === "activation") return attempt.state === "wallet_pending";
+  if (attempt.mode === "activation") {
+    // The owner watch also runs before the Agent adds its signature. A
+    // missing callback alone cannot have sent this dual-signature operation.
+    return (
+      attempt.state === "wallet_pending" ||
+      (attempt.state === "uncertain" &&
+        attempt.reasonCode === "callback_missing" &&
+        !attempt.userOperationHash &&
+        !attempt.transactionHash &&
+        core.db
+          .query(
+            "SELECT 1 FROM execution_attempts WHERE id = $id AND signed_operation_ciphertext IS NULL"
+          )
+          .get({ id: attempt.id }) !== null)
+    );
+  }
   if (attempt.mode !== "delegated") return false;
   if (attempt.state === "reserved") return true;
   return (
@@ -148,16 +163,15 @@ function reconcileHandedOff(core: ReportingCore, draft: DraftRecord, attempt: At
  * participant's own cleanup job; one still being sent is purged when its outcome is known.
  */
 export function deleteOpenReports(core: ReportingCore, participantId: string): void {
-  // Progress can be held while delivery is paused. Keep receipts for public
-  // work and the deletion acknowledgement, but retire obsolete progress.
+  // Paused delivery can leave summaries and prompts queued beyond the purge.
+  // Only public receipts and consent acknowledgements should still go out.
   core.db
     .query(
       `UPDATE delivery_outbox SET state = 'suppressed', payload_ciphertext = NULL,
        updated_at = $now, last_error_code = 'deletion_requested'
      WHERE participant_id = $participant AND state IN ('pending', 'retry_wait')
-       AND reply_kind IN ('publish.unknown', 'publish.uncertain', 'publish.stillConfirming',
-         'publish.confirmed', 'publish.unconfirmed', 'publish.attestationUnread',
-         'publish.publishedChecking', 'publish.safeSigners', 'publish.reverted')`
+       AND reply_kind NOT IN ('publish.published', 'review.recorded', 'consent.deletedPublished',
+         'consent.deleted', 'consent.stopped', 'consent.declined')`
     )
     .run({ participant: participantId, now: core.clock.now() });
   const open = core.db
@@ -191,7 +205,10 @@ function deleteOpenReport(core: ReportingCore, draft: DraftRecord): void {
       continue;
     }
     if (unresolved) cancelAttempt(core, attempt);
-    if (["created", "preparing", "preparation_failed", "prepared", "sending"].includes(state))
+    if (
+      (unresolved && state === "reconciling") ||
+      ["created", "preparing", "preparation_failed", "prepared", "sending"].includes(state)
+    )
       setOperationState(core, id, "cancelled", { failureCode: "deletion_requested" });
   }
   closeReport(core, draft, true);

@@ -460,12 +460,20 @@ describe("DELETE while a report is being sent (PRD-1089)", () => {
     expect(budget()).toMatchObject({ submissions_reserved: 0, submissions_consumed: 2 });
   });
 
-  it("ends a first report's permission that the Agent had not yet signed", async () => {
+  it.each([
+    false,
+    true,
+  ])("ends an unsigned activation on DELETE (wallet timed out: %s)", async (timedOut) => {
     allowKernel();
     await confirmedKernelReport(harness);
     await harness.press(ADA, "Allow reporting in chat");
     const { browser, path, signatureBody } = await prepareActivation(harness);
     expect(budget()).toMatchObject({ submissions_reserved: 1 });
+    if (timedOut) {
+      harness.clock.advance(harness.core.settings.walletResponseWindowMs);
+      await harness.drain();
+      expect(newest()).toMatchObject({ attempt: "uncertain", operation: "reconciling" });
+    }
     await harness.say(ADA, "DELETE");
 
     expect(newest()).toEqual({
@@ -483,9 +491,18 @@ describe("DELETE while a report is being sent (PRD-1089)", () => {
   });
 
   it.each([
-    ["en", "Deleted. One report was already published and stays public: "],
-    ["es", "Eliminado. Un reporte ya se había publicado y sigue siendo público: "],
-    ["pt", "Apagado. Um relato já tinha sido publicado e continua público: "],
+    [
+      "en",
+      "Your private copy is being deleted. One report was already published and stays public: ",
+    ],
+    [
+      "es",
+      "Tu copia privada se está eliminando. Un reporte ya se había publicado y sigue siendo público: ",
+    ],
+    [
+      "pt",
+      "Sua cópia privada está sendo apagada. Um relato já tinha sido publicado e continua público: ",
+    ],
   ])("lets a submitted send land, then purges it and links it once (%s)", async (locale, text) => {
     const { send, report } = await ownerSend();
     await report({ kind: "broadcast", transactionHash: send() });
@@ -540,6 +557,34 @@ describe("DELETE while a report is being sent (PRD-1089)", () => {
     await report({ kind: "rejected_before_send", reason: "user_rejected" });
     await harness.drain();
     expect(newest()).toMatchObject({ ...ERASED, operation: "failed", envelope: 0 });
+  });
+
+  it.each([
+    "pending",
+    "retry_wait",
+  ])("clears a %s report prompt and keeps the public receipt", async (state) => {
+    await confirmLinkAndPublish(harness);
+    const db = harness.core.db;
+    setControl(harness.core, "outbound_messages", false, { actor: "operator", reason: "hold" });
+    const row = one<{ id: string }>(
+      "SELECT id FROM delivery_outbox WHERE reply_kind = 'prompt:confirm_report' AND payload_ciphertext IS NOT NULL ORDER BY rowid DESC LIMIT 1"
+    );
+    db.query("UPDATE delivery_outbox SET state=$state WHERE id=$id").run({ state, id: row.id });
+    const receipt = one<{ id: string }>(
+      "SELECT id FROM delivery_outbox WHERE participant_id IS NOT NULL AND payload_ciphertext IS NOT NULL AND reply_kind <> 'prompt:confirm_report' ORDER BY rowid DESC LIMIT 1"
+    );
+    db.query(
+      "UPDATE delivery_outbox SET state='pending',reply_kind='publish.published' WHERE id=$id"
+    ).run({ id: receipt.id });
+    await harness.say(ADA, "DELETE");
+    const snapshot = (id: string) =>
+      db
+        .query(
+          "SELECT state, payload_ciphertext IS NOT NULL AS kept FROM delivery_outbox WHERE id=$id"
+        )
+        .get({ id });
+    expect(snapshot(row.id)).toEqual({ state: "suppressed", kept: 0 });
+    expect(snapshot(receipt.id)).toEqual({ state: "pending", kept: 1 });
   });
 
   it("suppresses progress already waiting for delivery at DELETE", async () => {
