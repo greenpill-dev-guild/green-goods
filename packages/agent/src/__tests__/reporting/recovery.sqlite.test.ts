@@ -238,6 +238,42 @@ async function finishRecovery(browser: TestBrowser) {
 }
 
 describe("one account with independent Telegram and WhatsApp channels", () => {
+  function fillBothChannels() {
+    harness.core.db.exec(`
+      INSERT INTO media_assets
+        (id, conversation_id, participant_id, source_entry_id, ordinal, asset_kind, state,
+         private_object_ciphertext, source_size, created_at, updated_at)
+      SELECT 'file-' || participant_id, conversation_id, participant_id, id, 0, 'image',
+        'ready', 'kept', 60 * 1024 * 1024, 0, 0 FROM source_entries WHERE participant_id IS NOT NULL GROUP BY participant_id
+    `);
+    expect(one("SELECT COUNT(*) AS n FROM media_assets")).toEqual({ n: 2 });
+  }
+
+  it("checks combined media limits before suspending the original chat for recovery", async () => {
+    await linkChannel(WHATSAPP);
+    const replacement = { ...WHATSAPP, subjectId: "+2340000000077", chatId: "wa-ada-new" };
+    const browser = await startRecovery(replacement);
+    await harness.say(replacement, "Today I planted twelve seedlings");
+    await harness.say(replacement, "CANCEL");
+    fillBothChannels();
+    expect((await browser.prove(adaAccount)).status).toBe(409);
+    expect(one("SELECT COUNT(*) AS n FROM channel_bindings WHERE status = 'suspended'")).toEqual({
+      n: 0,
+    });
+  });
+
+  it("refuses to combine channels whose originals would exceed the participant limit", async () => {
+    await linkChannel(WHATSAPP);
+    const { proof } = await proveNewChannel(TELEGRAM);
+    fillBothChannels();
+    const replies = await harness.say(TELEGRAM, `PAIR ${proof.body.pairingCode}`);
+    expect(replies.join(" ")).not.toContain("RECOVER");
+    expect(one("SELECT COUNT(DISTINCT participant_id) AS n FROM channel_bindings")).toEqual({
+      n: 2,
+    });
+    expect(one("SELECT COUNT(DISTINCT participant_id) AS n FROM media_assets")).toEqual({ n: 2 });
+  });
+
   it("carries today's model spend into the linked participant", async () => {
     await linkChannel(WHATSAPP);
     const owner = one<{ participant_id: string }>(

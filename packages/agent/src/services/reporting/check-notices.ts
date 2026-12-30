@@ -3,6 +3,7 @@ import type { Hex } from "viem";
 import { SAFE_SIGNERS } from "./attempt-reasons";
 import { type AttemptRecord, latestAttempt } from "./attempts";
 import type { ReportingCopyKey } from "./copy";
+import { endDeletedReport } from "./deletion";
 import type { ClaimedJob } from "./jobs";
 import { participantWriter } from "./notify";
 import { operationSubject } from "./operation-subjects";
@@ -29,7 +30,7 @@ export function announceConfirmed(
   transactionHash: Hex
 ): void {
   const subject = operationSubject(core, operation);
-  if (!subject) return;
+  if (!subject || subject.deletionRequested) return;
   const out = participantWriter(core, {
     participantId: subject.participantId,
     conversationId: subject.conversationId,
@@ -151,8 +152,10 @@ export function stopChecking(core: ReportingCore, operationId: string, reason: s
     { kind: "operation", id: operation.id },
     { reason: stopped, lastError: reason, attemptVersion }
   );
+  // No outcome is coming now, so a report its person asked to delete stops waiting for one.
+  endDeletedReport(core, operation.draftId);
   const subject = operationSubject(core, operation);
-  if (!subject) return;
+  if (!subject || subject.deletionRequested) return;
   const out = participantWriter(core, {
     participantId: subject.participantId,
     conversationId: subject.conversationId,
@@ -215,7 +218,7 @@ export function announceStillConfirming(
     .get({ id: job.id }) as { created_at: number } | null;
   if (!started || core.clock.now() - started.created_at < STILL_CONFIRMING_AFTER_MS) return;
   const subject = operationSubject(core, operation);
-  if (!subject) return;
+  if (!subject || subject.deletionRequested) return;
   participantWriter(core, {
     participantId: subject.participantId,
     conversationId: subject.conversationId,
@@ -237,7 +240,7 @@ export function announceStillConfirming(
  */
 export function announcePublishedChecking(core: ReportingCore, operation: OperationRecord): void {
   const subject = operationSubject(core, operation);
-  if (!subject) return;
+  if (!subject || subject.deletionRequested) return;
   participantWriter(core, {
     participantId: subject.participantId,
     conversationId: subject.conversationId,

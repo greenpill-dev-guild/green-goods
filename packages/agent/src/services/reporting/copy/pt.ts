@@ -40,6 +40,8 @@ export const PT_REPORTING_COPY: Record<ReportingCopyKey, string> = {
     "Você parou o assistente. Não vou ler mensagens novas até você enviar START. Os relatos publicados continuam públicos; os rascunhos não publicados estão sendo apagados. Suporte: {support}",
   "consent.deleted":
     "Seus rascunhos e arquivos não publicados estão sendo apagados. Os relatos publicados continuam públicos na blockchain e no IPFS e não podem ser removidos. Suporte: {support}",
+  "consent.deletedPublished":
+    "Sua cópia privada está sendo apagada. Um relato já tinha sido publicado e continua público: {link}.",
   help: "Relatos do Green Goods:\n• Descreva seu trabalho e envie fotos para começar um relato.\n• NEW começa um relato novo, STATUS mostra onde você está, CANCEL cancela o relato atual.\n• GARDEN troca o jardim do seu relato, e JOIN mostra como entrar em outro jardim.\n• Responsáveis: enviem REVIEW para ver trabalhos aguardando revisão.\n• CONNECT, ou o endereço da sua conta sozinho, vincula sua conta Green Goods: abra o link de verificação que envio e envie só o código de seis dígitos neste chat. RECOVER reconecta uma conta após perder o acesso ao chat.\n• ACCOUNT mostra qual conta este chat usa, DISCONNECT a desvincula e SWITCH vincula outra.\n• LANGUAGE permite escolher inglês, espanhol ou português.\n• STOP para o processamento e START o retoma. DELETE apaga os dados não publicados.{menu}\nSuporte: {support}",
   "menu.commands":
     "\n• Toque em Menu, ao lado de onde você digita, para ver os comandos principais.",
@@ -53,6 +55,8 @@ export const PT_REPORTING_COPY: Record<ReportingCopyKey, string> = {
     "Os relatos estão pausados para manutenção. Sua mensagem foi guardada e vou responder quando voltarem. Suporte: {support}",
   "intake.limited":
     "Não consegui processar tudo o que você enviou. Aguarde alguns minutos e envie de novo o que faltou ou toque no botão novamente.",
+  "media.storageFull":
+    "Não há espaço para este arquivo. Tente um arquivo menor. Cancelar um relato inacabado que você não precisa mais guardar libera o espaço dos arquivos privados.",
   "media.photoAdded": "Foto adicionada ao seu relato.",
   "media.photosAdded": "{count} fotos adicionadas ao seu relato.",
   "media.stillAdding":
@@ -333,6 +337,8 @@ export const PT_REPORTING_COPY: Record<ReportingCopyKey, string> = {
     "Os relatos pelo chat estão ativos para {garden} até {until}. Ainda vou pedir que você confirme cada relato.",
   "grant.checking":
     "Ainda não sei se o envio foi feito. Estou verificando na rede e não vou enviar de novo. Aviso quando souber mais.",
+  "link.mediaLimit":
+    "Ainda não consigo vincular essas conversas. Juntas, elas têm muitos arquivos na fila ou salvos.",
   "grant.unavailable":
     "Não posso publicar isto pelo chat: a permissão de relato está pausada, esgotada ou terminou. Confirme de novo e eu envio uma página para você assinar.",
   "grant.paused":

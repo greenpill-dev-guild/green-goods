@@ -1,5 +1,5 @@
 import type { Hex } from "viem";
-import { attemptById, updateAttempt } from "./attempts";
+import { attemptById, markHandedOff, updateAttempt } from "./attempts";
 import { confirmationById } from "./confirmations";
 import { readControl } from "./controls";
 import { inTransaction } from "./database";
@@ -156,7 +156,7 @@ export async function submitSigned(
   ) {
     return checkInsteadOfSending(core, job, attemptId);
   }
-  if (!ownsJob(core, job) || attemptById(core, attemptId)?.state !== "signed") return done;
+  if (!ownsJob(core, job) || !markHandedOff(core, attemptId)) return done;
   let result: Awaited<ReturnType<DelegatedSender["submit"]>>;
   try {
     result = await deps.sender.submit(signed);

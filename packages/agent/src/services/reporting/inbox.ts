@@ -5,6 +5,8 @@ import { isPauseControl, passesIntakeLimits } from "./coordinator/commands";
 import { ConversationWriter } from "./coordinator/writer";
 import { inTransaction } from "./database";
 import { findChannelSubject, resolveChannelSubject, resolveConversation } from "./identity-store";
+import { filesWaiting, inboxFilesWaiting } from "./media-intake";
+import { MAX_FILES_WAITING, toldOfLimit } from "./media/quota";
 import { INTAKE_WINDOW_MS, MAX_MESSAGES_PER_WINDOW, MAX_MESSAGES_WAITING } from "./limits";
 import { bindingForSubject } from "./participants";
 import { openPrompt, replyIdFor } from "./prompts";
@@ -71,6 +73,8 @@ export function acceptInboundEvent(
     let subjectId: string | null = null;
     let state: InboxEventRow["state"] = "pending";
     let expiresAt: number | null = null;
+    let stored = event;
+    let waitingFiles = 0;
     let shed: ShedReason | null = null;
 
     if (event.kind === "message") {
@@ -87,6 +91,20 @@ export function acceptInboundEvent(
         event.chat,
         provisionalExpiry
       ).id;
+      if (event.media?.length) {
+        const binding = bindingForSubject(core, subjectId);
+        const waiting =
+          (binding ? filesWaiting(core, binding.participantId) : 0) +
+          inboxFilesWaiting(core, binding?.participantId ?? null, subjectId);
+        waitingFiles = Math.min(event.media.length, Math.max(0, MAX_FILES_WAITING - waiting));
+        stored = {
+          ...event,
+          media: event.media.map((file, index) => ({
+            ...file,
+            waitingLimitReached: index >= waitingFiles,
+          })),
+        };
+      }
       if (!activeConsentId(core, subjectId, "processing", core.settings.noticeVersion)) {
         state = "quarantined";
         expiresAt = provisionalExpiry;
@@ -107,10 +125,10 @@ export function acceptInboundEvent(
       .query(
         `INSERT INTO inbox_events
            (id, provider_realm, event_id, kind, arrival_seq, conversation_id, channel_subject_id,
-            payload_ciphertext, state, shed_reason, received_at, expires_at)
+            payload_ciphertext, state, shed_reason, received_at, expires_at, waiting_files)
          VALUES ($id, $realm, $event, $kind,
            (SELECT COALESCE(MAX(arrival_seq), 0) + 1 FROM inbox_events),
-           $conversation, $subject, $payload, $state, $shed, $now, $expires)`
+           $conversation, $subject, $payload, $state, $shed, $now, $expires, $waitingFiles)`
       )
       .run({
         id,
@@ -119,7 +137,8 @@ export function acceptInboundEvent(
         kind: event.kind,
         conversation: conversationId,
         subject: subjectId,
-        payload: core.keyring.seal(JSON.stringify(event), payloadContext(id)),
+        payload: core.keyring.seal(JSON.stringify(stored), payloadContext(id)),
+        waitingFiles: shed ? 0 : waitingFiles,
         state,
         shed,
         now,
@@ -222,13 +241,7 @@ function sayLimitReached(
   core: ReportingCore,
   shed: { id: string; conversationId: string; subjectId: string; locale?: string }
 ): void {
-  const told = core.db
-    .query(
-      `SELECT 1 FROM delivery_outbox WHERE conversation_id = $conversation
-         AND reply_kind = 'intake.limited' AND created_at > $since LIMIT 1`
-    )
-    .get({ conversation: shed.conversationId, since: core.clock.now() - INTAKE_WINDOW_MS });
-  if (told) return;
+  if (toldOfLimit(core, shed.conversationId)) return;
   const binding = bindingForSubject(core, shed.subjectId);
   new ConversationWriter(core, {
     conversationId: shed.conversationId,

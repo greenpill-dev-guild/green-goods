@@ -13,6 +13,18 @@ type ActionWindow = Pick<ActionCard, "startTime" | "endTime">;
 /** The longest delay setTimeout honours; browsers run a longer one at once. */
 const LONGEST_TIMER_DELAY_MS = 2_147_483_647;
 
+/**
+ * The endTime to register, in Unix seconds, for an end date picked in a native
+ * date input (that day's UTC midnight): the last second of that whole day.
+ * The day ends on the clock of the steward creating the action, because no
+ * garden stores a time zone. For the UTC clock, use Date.UTC(...) in `nextDay`.
+ */
+export function endOfPickedActionDate(picked: Date): number {
+  const [year, month, day] = [picked.getUTCFullYear(), picked.getUTCMonth(), picked.getUTCDate()];
+  const nextDay = new Date(year, month, day + 1).getTime();
+  return nextDay / 1000 - 1;
+}
+
 /** Whether the action takes Work at `now`. */
 export function isActionOpen(action: ActionWindow, now: number): boolean {
   return now >= action.startTime && now <= action.endTime;
