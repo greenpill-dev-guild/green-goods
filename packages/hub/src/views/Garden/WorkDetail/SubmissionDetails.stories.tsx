@@ -64,6 +64,11 @@ type Story = StoryObj<typeof SubmissionDetails>;
 
 export const WithMetadata: Story = {};
 
+export const PortugueseSubmissionDate: Story = {
+  globals: { locale: "pt" },
+  args: { work: { ...BASE_WORK, createdAt: Date.UTC(2026, 5, 9, 14, 35) } },
+};
+
 export const WithoutMetadata: Story = {
   args: {
     metadata: null,

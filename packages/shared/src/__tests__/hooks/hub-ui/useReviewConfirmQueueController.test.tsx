@@ -289,9 +289,9 @@ describe("useReviewConfirmQueueController", () => {
     });
     const full = confirmationInput();
     const { result, rerender } = renderHook(
-      ({ toConfirm }) =>
-        useReviewConfirmQueueController({ chainId: DEMO_CHAIN_ID, toConfirm, search: "" }),
-      { initialProps: { toConfirm: full } }
+      ({ toConfirm, garden }) =>
+        useReviewConfirmQueueController({ chainId: DEMO_CHAIN_ID, toConfirm, garden, search: "" }),
+      { initialProps: { toConfirm: full, garden: "first" } }
     );
 
     await act(async () => {
@@ -299,9 +299,19 @@ describe("useReviewConfirmQueueController", () => {
     });
     expect(result.current.rows[0]?.state.status).toBe(status);
 
+    rerender({
+      garden: "other",
+      toConfirm: toConfirmFixture({ groups: [], fallback: [], disputed: [], own: [], count: 0 }),
+    });
+    expect(result.current.rows).toHaveLength(0);
+    rerender({ garden: "first", toConfirm: full });
+    expect(result.current.rows[0]?.state.status).toBe(status);
     // Once the read no longer lists it, a send still on its way has landed after all; one made
     // here keeps saying so, and one only queued here keeps saying that.
-    rerender({ toConfirm: toConfirmFixture({ ...full, groups: [], fallback: [] }) });
+    rerender({
+      garden: "first",
+      toConfirm: toConfirmFixture({ ...full, groups: [], fallback: [] }),
+    });
     const settled = status === "safe-signers" || status === "still-confirming" ? "gone" : status;
     expect(result.current.rows[0]?.state.status).toBe(settled);
   });
@@ -423,8 +433,10 @@ describe("useReviewConfirmQueueController", () => {
       await held;
       return [row(first!, "confirmed"), row(second!, "confirmed")];
     });
-    const { result } = renderHook(() =>
-      useReviewConfirmQueueController({ chainId: DEMO_CHAIN_ID, toConfirm, search: "" })
+    const { result, rerender } = renderHook(
+      ({ garden }) =>
+        useReviewConfirmQueueController({ chainId: DEMO_CHAIN_ID, garden, toConfirm, search: "" }),
+      { initialProps: { garden: "first" } }
     );
     await waitFor(() => expect(result.current.signaturesFor(2)).toBe(2));
     const statusOf = (id: bigint) =>
@@ -438,6 +450,10 @@ describe("useReviewConfirmQueueController", () => {
     await waitFor(() => expect(result.current.severalProgress).toEqual({ step: 2, total: 2 }));
     expect(statusOf(1001n)).toBe("confirmed");
     expect(statusOf(1004n)).toBe("waiting");
+    rerender({ garden: "other" });
+    expect(result.current.isConfirmingSeveral).toBe(true);
+    expect(result.current.severalProgress).toEqual({ step: 2, total: 2 });
+    rerender({ garden: "first" });
     await act(async () => {
       release();
       await run;

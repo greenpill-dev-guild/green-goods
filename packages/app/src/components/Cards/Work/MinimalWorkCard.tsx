@@ -1,6 +1,7 @@
 import type { ItemRowTone } from "@green-goods/shared/components/Cards/ItemRow/ItemRow";
 import { WorkCard as SharedWorkCard } from "@green-goods/shared/components/Cards/WorkCard/WorkCard";
 import { useAddressDisplayName } from "@green-goods/shared/hooks/ens/useAddressDisplayName";
+import { useQueuedWorkThumbnail } from "@green-goods/shared/hooks/work/useQueuedWorkMedia";
 import { SEND_STAGE_WORDS } from "@green-goods/shared/modules/transactions/send-stage";
 import type { Work } from "@green-goods/shared/types/domain";
 import { toWorkDisplayTitle } from "@green-goods/shared/utils/work/workTitles";
@@ -75,8 +76,10 @@ export const MinimalWorkCard: React.FC<MinimalWorkCardProps> = ({
   // A send under way says its stage, which the queue reports however it started (PRD-1552).
   if (queuedState.sendStage)
     labels.status.uploading = formatMessage(SEND_STAGE_WORDS[queuedState.sendStage].label);
-  const mediaPreview = work.media.length > 0 ? work.media : undefined;
-  const mediaCount = Array.isArray(work.media) ? work.media.length : 0;
+  // Queued work carries no media of its own; its one photo is read as the row nears the screen.
+  const queued = useQueuedWorkThumbnail(work);
+  const mediaPreview = work.media.length > 0 ? work.media : queued.url ? [queued.url] : undefined;
+  const mediaCount = work.media.length || queued.count;
   // The action names the work when it is known. A generated name gives way to the work's own
   // title, and the shared card drops timestamps and says untitled when nothing real is left.
   const title = toWorkDisplayTitle(actionTitle, "") || work.title;
@@ -84,6 +87,7 @@ export const MinimalWorkCard: React.FC<MinimalWorkCardProps> = ({
 
   return (
     <SharedWorkCard
+      rowRef={queued.ref}
       className={`${confirmed ? "work-confirmed-shimmer " : ""}${className ?? ""}`.trim()}
       onClick={onClick}
       work={{

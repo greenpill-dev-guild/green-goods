@@ -24,7 +24,7 @@ export function SubmissionDetails({
   metadata,
   promiseUnits,
 }: SubmissionDetailsProps) {
-  const { formatMessage } = useIntl();
+  const { formatMessage, locale } = useIntl();
 
   return (
     <section className="surface-inset sm:p-6">
@@ -77,7 +77,11 @@ export function SubmissionDetails({
           icon={<RiTimeLine className="h-4 w-4" />}
           label={formatMessage({ id: "app.work.detail.submitted" })}
           // Explicit, so the fallback without Temporal also drops seconds.
-          value={formatDateTime(work.createdAt, { dateStyle: "medium", timeStyle: "short" })}
+          value={formatDateTime(work.createdAt, {
+            locale,
+            dateStyle: "medium",
+            timeStyle: "short",
+          })}
         />
 
         {/* Metadata details (v2) */}

@@ -1,3 +1,4 @@
+import { useQueuedWorkThumbnail } from "@green-goods/shared/hooks/work/useQueuedWorkMedia";
 import { useWorkPreviewUrls } from "@green-goods/shared/hooks/work/useWorkImages";
 import { useMemo } from "react";
 import { useIntl } from "react-intl";
@@ -21,7 +22,6 @@ export function PendingRowCard({
   /** Offered only where throwing the row away is safe; the list confirms first. */
   onDiscard?: () => void;
 }) {
-  const intl = useIntl();
   if (row.type === "draft") {
     return (
       <DraftCard
@@ -33,10 +33,26 @@ export function PendingRowCard({
     );
   }
   if (row.type === "proof") return <ProofCard row={row} onOpen={onOpen} onDiscard={onDiscard} />;
+  return <WorkRowCard row={row} onOpen={onOpen} onDiscard={onDiscard} />;
+}
+
+/** Work and reviews: a queued work's photo is read from the queue as its row nears the screen. */
+function WorkRowCard({
+  row,
+  onOpen,
+  onDiscard,
+}: {
+  row: Exclude<PendingRow | ToReviewRow, { type: "draft" | "proof" }>;
+  onOpen: () => void;
+  onDiscard?: () => void;
+}) {
+  const intl = useIntl();
+  const queued = useQueuedWorkThumbnail(row.work);
   return (
     <PendingCard
       {...row.card}
-      thumbnailUrl={row.work.media[0] ?? null}
+      thumbnailUrl={row.work.media[0] ?? queued.url}
+      thumbnailRef={queued.ref}
       onOpen={onOpen}
       onDiscard={onDiscard}
       discardLabel={intl.formatMessage(

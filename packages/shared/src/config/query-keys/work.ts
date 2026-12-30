@@ -8,12 +8,12 @@ function gardenSegment(gardenId: string): string {
 export const worksKeys = {
   all: ["greengoods", "works"] as const,
   visibility: (chainId: number) => ["greengoods", "works", "visibility", chainId] as const,
+  /** The personal list's pages, newest first (`useMyWorks`). */
   mine: (
-    userAddress?: string,
-    chainId?: number,
-    includeOffline?: boolean,
-    timeFilter?: string,
-    limit?: number
+    userAddress: string | undefined,
+    chainId: number,
+    timeFilter: string | undefined,
+    pageSize: number
   ) =>
     [
       "greengoods",
@@ -21,9 +21,9 @@ export const worksKeys = {
       "mine",
       userAddress,
       chainId,
-      includeOffline,
-      timeFilter,
-      limit,
+      "pages",
+      timeFilter ?? null,
+      pageSize,
     ] as const,
   mineByUser: (userAddress: Address) => ["greengoods", "works", "mine", userAddress] as const,
   // Garden addresses arrive checksummed from the gardens list and lowercase from

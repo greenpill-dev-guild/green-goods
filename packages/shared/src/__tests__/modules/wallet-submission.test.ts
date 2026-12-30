@@ -119,7 +119,7 @@ import { encodeEventTopics, type WalletClient } from "viem";
 import { waitForReceipt } from "../../modules/transactions/receipt-wait";
 import { worksKeys } from "../../config/query-keys/work";
 import { queryClient } from "../../config/react-query";
-import type { WorkApprovalDraft, WorkDraft } from "../../types/domain";
+import { Domain, type WorkApprovalDraft, type WorkDraft } from "../../types/domain";
 import type { EASWork } from "../../types/eas-responses";
 import { EASABI } from "../../utils/blockchain/contracts";
 import * as polling from "../../utils/blockchain/polling";
@@ -204,7 +204,12 @@ describe("wallet-submission", () => {
         "Test Action",
         mockChainId,
         mockImages,
-        { attemptId: "submit-attempt-1" }
+        {
+          attemptId: "submit-attempt-1",
+          clientWorkId: "client-1",
+          domain: Domain.SOLAR,
+          actionSlug: "solar.cleaning",
+        }
       );
 
       // Verify
@@ -232,6 +237,9 @@ describe("wallet-submission", () => {
           gardenAddress: "0xGardenAddress",
           // Each upload's signing request names the Submit's attempt (PRD-1601).
           attemptId: "submit-attempt-1",
+          clientWorkId: "client-1",
+          domain: Domain.SOLAR,
+          actionSlug: "solar.cleaning",
         })
       );
       expect(mockWalletClient.sendTransaction).toHaveBeenCalledWith(

@@ -102,6 +102,9 @@ describe("GardensGallery", () => {
 
   it("renders Garden cards with names and gardener / entry counts", () => {
     renderView();
+    expect(mockUsePublicGardens).toHaveBeenCalledWith(undefined, {
+      includeEditorialListings: true,
+    });
     expect(screen.getAllByText("Solar Community Garden").length).toBeGreaterThanOrEqual(1);
     expect(screen.getAllByText("Urban Composting Hub").length).toBeGreaterThanOrEqual(1);
     expect(screen.getAllByText("2 gardeners").length).toBeGreaterThanOrEqual(1);
