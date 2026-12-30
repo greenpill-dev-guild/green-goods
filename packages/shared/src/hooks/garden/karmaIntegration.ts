@@ -203,7 +203,7 @@ export function uniqueKarmaReconciliationAccounts(
     new Set(
       accounts
         .filter((account) => isValidAddressFormat(account) && !isZeroAddress(account))
-        .map((account) => normalizeAddress(account) as Address)
+        .map((account) => normalizeAddress(account))
     )
   );
 }

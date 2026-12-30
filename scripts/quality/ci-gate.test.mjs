@@ -66,12 +66,12 @@ const gateOptions = {
 
 test("package changes require every package and supply-chain workflow", () => {
   assert.deepEqual(expectedWorkflowNames(["package.json"]), [
-    "Admin",
     "Agent",
-    "Client",
+    "App",
     "Contracts",
     "Design",
     "Docs",
+    "Hub",
     "Indexer",
     "Shared",
     "Supply Chain Guardrails",
@@ -81,7 +81,7 @@ test("package changes require every package and supply-chain workflow", () => {
 test("guidance-consumer source changes also require supply-chain guardrails", () => {
   assert.deepEqual(expectedWorkflowNames(["packages/agent/src/index.ts"]), [
     "Agent",
-    "Client",
+    "App",
     "Supply Chain Guardrails",
   ]);
 });
@@ -100,18 +100,18 @@ test("raw contract source stays on contract and global guardrail workflows", () 
 
 test("ABI and deployment artifacts fan out to actual contract consumers", () => {
   assert.deepEqual(expectedWorkflowNames(["packages/contracts/abis/GardenAccount.json"]), [
-    "Admin",
-    "Client",
+    "App",
     "Contracts",
+    "Hub",
     "Indexer",
     "Shared",
     "Supply Chain Guardrails",
   ]);
   assert.deepEqual(expectedWorkflowNames(["packages/contracts/deployments/42161-latest.json"]), [
-    "Admin",
-    "Client",
+    "App",
     "Contracts",
     "Docs",
+    "Hub",
     "Indexer",
     "Ontology",
     "Shared",
@@ -128,10 +128,10 @@ test("contract naming helper changes require contracts CI", () => {
 
 test("ontology-scoped changes require the ontology workflow", () => {
   assert.deepEqual(expectedWorkflowNames(["packages/shared/src/ontology/green-goods-ontology.json"]), [
-    "Admin",
     "Agent",
-    "Client",
+    "App",
     "Docs",
+    "Hub",
     "Ontology",
     "Shared",
     "Supply Chain Guardrails",
@@ -181,16 +181,16 @@ test("docs-only changes require docs and guidance-consumer checks", () => {
 });
 
 test("ordinary source keeps global formatting ownership and live package routing", () => {
-  assert.deepEqual(expectedWorkflowNames(["packages/client/src/views/Home/Garden/Work.tsx"]), [
-    "Client",
+  assert.deepEqual(expectedWorkflowNames(["packages/app/src/views/Home/Garden/Work.tsx"]), [
+    "App",
     "Design",
     "Ontology",
     "Supply Chain Guardrails",
   ]);
   assert.deepEqual(expectedWorkflowNames(["packages/shared/src/index.ts"]), [
-    "Admin",
     "Agent",
-    "Client",
+    "App",
+    "Hub",
     "Shared",
     "Supply Chain Guardrails",
   ]);
@@ -204,25 +204,25 @@ test("workflow changes require their workflow and supply-chain checks", () => {
 });
 
 test("package and toolchain changes match every live workflow trigger", () => {
-  assert.deepEqual(expectedWorkflowNames(["packages/client/package.json"]), [
-    "Client",
+  assert.deepEqual(expectedWorkflowNames(["packages/app/package.json"]), [
+    "App",
     "Docs",
     "Supply Chain Guardrails",
   ]);
   assert.deepEqual(expectedWorkflowNames(["biome.json"]), [
-    "Admin",
     "Agent",
-    "Client",
+    "App",
+    "Hub",
     "Shared",
     "Supply Chain Guardrails",
   ]);
   assert.deepEqual(expectedWorkflowNames([".github/actions/setup-js/action.yml"]), [
-    "Admin",
     "Agent",
-    "Client",
+    "App",
     "Contracts",
     "Design",
     "Docs",
+    "Hub",
     "Indexer",
     "Shared",
     "Supply Chain Guardrails",
@@ -231,8 +231,8 @@ test("package and toolchain changes match every live workflow trigger", () => {
 
 test("specialized workflow inputs stay synchronized with live path filters", () => {
   assert.deepEqual(expectedWorkflowNames(["scripts/ops/upload-sourcemaps.js"]), [
-    "Admin",
-    "Client",
+    "App",
+    "Hub",
     "Supply Chain Guardrails",
   ]);
   assert.deepEqual(expectedWorkflowNames(["vercel.json"]), [
@@ -258,10 +258,10 @@ test("test-quality wrapper changes require the supply-chain workflow that runs i
 
 test("source-structure changes require every workflow that runs the check", () => {
   assert.deepEqual(expectedWorkflowNames(["scripts/quality/check-source-structure.js"]), [
-    "Admin",
     "Agent",
-    "Client",
+    "App",
     "Contracts",
+    "Hub",
     "Indexer",
     "Shared",
     "Supply Chain Guardrails",
@@ -283,7 +283,7 @@ test("CI Gate pins Node and runs every standard-library validation fixture", () 
 const dependabotContext = { repository: gateOptions.repository, pullRequest: { user: { login: "dependabot[bot]" }, head: { repo: { full_name: gateOptions.repository } } } };
 
 test("same-repository Dependabot PRs require sync independently of changed paths", () => {
-  for (const files of [["package.json"], ["bun.lock"], [".github/workflows/client.yml"], ["docs/generated.mdx"], ["unrecognized.txt"]]) {
+  for (const files of [["package.json"], ["bun.lock"], [".github/workflows/app.yml"], ["docs/generated.mdx"], ["unrecognized.txt"]]) {
     assert(expectedWorkflowNames(files, dependabotContext).includes("Dependabot Sync"));
     assert(!expectedWorkflowNames(files).includes("Dependabot Sync"));
     assert(!expectedWorkflowNames(files, { ...dependabotContext, pullRequest: { ...dependabotContext.pullRequest, head: { repo: { full_name: "fork/example" } } } }).includes("Dependabot Sync"));
@@ -378,19 +378,19 @@ test("Shared requires both successful shard jobs even when its workflow reports 
   );
 });
 
-// client-ci and each browser preset run as separate jobs, so each one is required. The presets are
-// read from client.yml's matrix, so a preset added there without a required job name fails here.
-const clientWorkflow = readFileSync(resolve(import.meta.dirname, "../../.github/workflows/client.yml"), "utf8");
+// app-ci and each browser preset run as separate jobs, so each one is required. The presets are
+// read from app.yml's matrix, so a preset added there without a required job name fails here.
+const clientWorkflow = readFileSync(resolve(import.meta.dirname, "../../.github/workflows/app.yml"), "utf8");
 const presetJob = clientWorkflow.slice(clientWorkflow.indexOf("\n  browser-presets:\n"));
 const presets = [
   ...presetJob.slice(0, presetJob.indexOf("\n    steps:\n")).matchAll(/^\s+- preset: ([\w-]+)$/gm),
 ].map(([, preset]) => preset);
 const browserJobs = [
-  ["Client", ["Playwright Client CI", ...presets.map((preset) => `Browser Preset (${preset})`)]],
-  ["Admin", ["Playwright Admin CI"]],
+  ["App", ["Playwright App CI", ...presets.map((preset) => `Browser Preset (${preset})`)]],
+  ["Hub", ["Playwright Hub CI"]],
 ];
 
-test("CI Gate requires a job for every Client browser preset", () => {
+test("CI Gate requires a job for every App browser preset", () => {
   assert.deepEqual(presets, ["passkey", "explore", "pwa-preview"]);
   assert.match(presetJob, /^\s+name: Browser Preset \(\$\{\{ matrix\.preset \}\}\)$/m);
 });
@@ -485,7 +485,7 @@ test("every Shared critical override path fans out to the consumer workflows CI 
   assert.ok(samples.length > 100, "the Shared critical override lists its paths");
   for (const path of samples) {
     const workflows = expectedWorkflowNames([path]);
-    for (const name of ["Shared", "Client", "Admin", "Agent"]) {
+    for (const name of ["Shared", "App", "Hub", "Agent"]) {
       assert.ok(workflows.includes(name), `${path} must trigger ${name}`);
     }
   }

@@ -16,10 +16,6 @@ import { createMockFile, MOCK_ADDRESSES } from "../../test-utils/mock-factories"
 import { createTestQueryClient } from "../../test-utils/query-client";
 import { renderHookWithQueryClient } from "../../test-utils/query-client-render";
 
-// ============================================
-// Mocks
-// ============================================
-
 vi.mock("../../../modules/job-queue/draft-db", () => ({
   draftDB: {
     getDraftsForUser: vi.fn(),
@@ -63,10 +59,6 @@ import { computeFirstIncompleteStep as firstIncompleteStep } from "../../../modu
 // Cast to access mock methods
 const mockDraftDB = draftDB as unknown as Record<string, ReturnType<typeof vi.fn>>;
 
-// ============================================
-// Test helpers
-// ============================================
-
 const TEST_CHAIN_ID = 11155111;
 
 function createMockDraftRecord(overrides?: Partial<WorkDraftRecord>): WorkDraftRecord {
@@ -84,10 +76,6 @@ function createMockDraftRecord(overrides?: Partial<WorkDraftRecord>): WorkDraftR
     ...overrides,
   };
 }
-
-// ============================================
-// Tests
-// ============================================
 
 describe("useDrafts", () => {
   let queryClient: QueryClient;
@@ -112,9 +100,7 @@ describe("useDrafts", () => {
     mockDraftDB.setImagesForDraft.mockResolvedValue(undefined);
   });
 
-  // ------------------------------------------
   // Query: Listing drafts
-  // ------------------------------------------
 
   describe("listing drafts", () => {
     it("returns empty array when no drafts exist", async () => {
@@ -204,9 +190,7 @@ describe("useDrafts", () => {
     });
   });
 
-  // ------------------------------------------
   // Mutation: Create draft
-  // ------------------------------------------
 
   describe("creating drafts", () => {
     it("creates a draft and sets it as active", async () => {
@@ -252,9 +236,7 @@ describe("useDrafts", () => {
     });
   });
 
-  // ------------------------------------------
   // Mutation: Update draft
-  // ------------------------------------------
 
   describe("updating drafts", () => {
     it("updates a draft with new data", async () => {
@@ -277,9 +259,7 @@ describe("useDrafts", () => {
     });
   });
 
-  // ------------------------------------------
   // Mutation: Delete draft
-  // ------------------------------------------
 
   describe("deleting drafts", () => {
     it("deletes a draft from the database", async () => {
@@ -303,7 +283,6 @@ describe("useDrafts", () => {
 
       await waitFor(() => expect(result.current.isLoading).toBe(false));
 
-      // Set active draft
       act(() => {
         result.current.setActiveDraftId("draft-1");
       });
@@ -318,9 +297,7 @@ describe("useDrafts", () => {
     });
   });
 
-  // ------------------------------------------
   // Mutation: Image management
-  // ------------------------------------------
 
   describe("image management", () => {
     it("adds an image to a draft", async () => {
@@ -370,9 +347,7 @@ describe("useDrafts", () => {
     });
   });
 
-  // ------------------------------------------
   // High-level: createOrGetDraft
-  // ------------------------------------------
 
   describe("resumeDraft", () => {
     it("loads draft data into WorkFlowStore and returns target tab", async () => {
@@ -499,9 +474,7 @@ describe("useDrafts", () => {
     });
   });
 
-  // ------------------------------------------
   // High-level: clearActiveDraft
-  // ------------------------------------------
 
   describe("clearActiveDraft", () => {
     it("deletes the active draft", async () => {
@@ -537,9 +510,7 @@ describe("useDrafts", () => {
     });
   });
 
-  // ------------------------------------------
   // High-level: getActiveDraft
-  // ------------------------------------------
 
   describe("getActiveDraft", () => {
     it("returns null when no active draft", async () => {
@@ -584,10 +555,6 @@ describe("useDrafts", () => {
       expect(activeDraft.thumbnailUrl).toBe("blob:url");
     });
   });
-
-  // ------------------------------------------
-  // Mutation states
-  // ------------------------------------------
 
   describe("mutation states", () => {
     it("exposes creating, updating, and deleting states", async () => {

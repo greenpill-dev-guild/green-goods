@@ -110,11 +110,7 @@ export function useENSRegistrationStatus(slug: string | undefined) {
             });
 
             // Viem returns struct as object: { owner, nameType, registeredAt }
-            const registration = result as unknown as {
-              owner: Address;
-              nameType: number;
-              registeredAt: bigint;
-            };
+            const registration = result;
 
             receiverChecked = true;
             const receiverRegisteredAfterRelease =

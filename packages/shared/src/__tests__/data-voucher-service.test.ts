@@ -12,17 +12,11 @@ import {
 } from "../modules/commitment-pooling/data-earned-voucher";
 import { createServiceAccessReadRepository } from "../modules/commitment-pooling/service-access-read-repository";
 import type { GraphQLReader } from "../modules/data/graphql-client";
-import type { ServiceAccessKey } from "../modules/commitment-pooling/service-access-types";
 import type { NetworkContracts } from "../types/contracts";
+import { key } from "./test-utils/service-access-key";
 
 const EMPTY = `0x${"0".repeat(64)}` as const,
   HASH = `0x${"e".repeat(64)}` as const;
-const key: ServiceAccessKey = {
-  sourceChainId: 42161,
-  coreModule: "0x0000000000000000000000000000000000000100",
-  commitmentId: 1024n,
-  buyer: "0x0000000000000000000000000000000000000200",
-};
 const reader = (data: unknown) => ({ query: vi.fn().mockResolvedValue({ data }) }) as GraphQLReader;
 function destination() {
   const s = createServiceRehearsalSnapshot(key),

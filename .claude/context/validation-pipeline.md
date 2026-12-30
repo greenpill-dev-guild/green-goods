@@ -163,9 +163,9 @@ Conditional additions when the change touches the relevant surface:
 - Frontend, UI, CSS, accessibility, or web-design changes: retrieve current guidance with
   `DISABLE_TELEMETRY=1 bun --bun modern-web-guidance search "agentic frontend CSS accessibility browser validation DevTools MCP" && DISABLE_TELEMETRY=1 bun --bun modern-web-guidance retrieve accessibility`, then run `bun run check --only agentic-readiness`
 - Changed E2E specs or CI auth paths (`AuthGate`, `DevAuthProvider`, CI auth helpers): run the
-  matching Playwright CI project — client: `PLAYWRIGHT_APP=client APP_ENV=test bunx playwright
-  test --project=client-ci`; admin: `PLAYWRIGHT_APP=admin APP_ENV=test bunx playwright test
-  --project=admin-ci`
+  matching Playwright CI project — app: `PLAYWRIGHT_APP=app APP_ENV=test bunx playwright
+  test --project=app-ci`; hub: `PLAYWRIGHT_APP=hub APP_ENV=test bunx playwright test
+  --project=hub-ci`
 - Agent runtime changes: `bun run --cwd packages/agent build`
 - Docs runtime, navigation, or build configuration changes: `bun run --cwd docs build`
 
@@ -176,7 +176,7 @@ It retains the existing 500-line cap; changed or newly authored files retain the
 and frozen ceilings and shrinking debt baselines remain binding. A diverged develop ref or a
 different comparison base cannot supply this classification.
 
-The root `bun run build` covers Contracts, Shared, Indexer, Client, and Admin. It does not build
+The root `bun run build` covers Contracts, Shared, Indexer, App, and Hub. It does not build
 Agent or Docs; the conditional commands above close those scopes.
 
 Visible UI additionally needs rendered proof labeled per `AGENTS.md § Browser Evidence`. Surfaces
@@ -205,12 +205,12 @@ fingerprints; `docs-generated` for every input of `scripts/docs/generate.mjs` an
 `docs-authority` for any script, configuration or guide outside Plan Hubs; and
 `immutable-plan-reports` for Plan Hub reports, over the plan's own commits and working tree, because
 CI rejects any edit, deletion or rename of a dated report. Ordinary Shared
-implementation changes do not run complete Client, Admin, or Agent suites locally; those remain CI
+implementation changes do not run complete App, Hub, or Agent suites locally; those remain CI
 responsibilities.
 
 Production builds, the Storybook build, the browser presets (`browser-passkey`,
 `browser-work-exploration`, `browser-pwa-preview`) and whole package suites belong to PR CI. A
-push leaves each to the workflow that runs it (Client, Admin, Agent, Design, Shared, Indexer or
+push leaves each to the workflow that runs it (App, Hub, Agent, Design, Shared, Indexer or
 Docs) when that workflow is expected for the change, and the plan lists it as left to CI; where the
 workflow does not run for the path, the check stays local. A push runs no suite whole, so a changed
 test helper or a deleted test names the test that still proves it, however cheap its suite. An
@@ -220,7 +220,7 @@ local gate, builds and whole suites included.
 A critical Shared push (`AGENTS.md § Change Criticality`) keeps that shape. Its mandatory, uncapped
 override is the owner's typecheck and focused suite plus every consumer's source and test typecheck;
 a consumer suite runs only when `--test-path` names one of its tests, and the consumer suites and
-production builds stay with CI's Shared, Client, Admin and Agent workflows, which must be green on
+production builds stay with CI's Shared, App, Hub and Agent workflows, which must be green on
 the current head. The critical owner names a test even for a barrel change, since its mandatory
 suite runs focused rather than whole, and format and lint stay scoped to the changed paths as in
 every push. A critical qa run keeps the same consumer rule. An explicit `--risk critical` with no
@@ -237,7 +237,7 @@ toolchain, or environment drift invalidates it.
 
 When direct proof needs explicit paths, pass the same whitespace-separated `surface:path` entries
 to the hook through `GREEN_GOODS_PUSH_TEST_PATHS`, for example:
-`GREEN_GOODS_PUSH_TEST_PATHS="client:src/__tests__/views/PublicGardenDetail.test.tsx shared:src/__tests__/i18n/locale-coverage.test.ts" git push origin <branch>`.
+`GREEN_GOODS_PUSH_TEST_PATHS="app:src/__tests__/views/PublicGardenDetail.test.tsx shared:src/__tests__/i18n/locale-coverage.test.ts" git push origin <branch>`.
 The hook forwards each entry as `--test-path` and retains every selected gate, so a manual run
 given the same entries as `--test-path` flags leaves receipts the hook can reuse.
 

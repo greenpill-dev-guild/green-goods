@@ -2,7 +2,7 @@ name: CI Gate
 
 # Single required-status aggregator for branch protection.
 #
-# Why this exists: the per-package workflows (client / admin / shared / agent /
+# Why this exists: the per-package workflows (app / hub / shared / agent /
 # contracts / indexer / design / docs / supply-chain) are path-filtered, so each
 # only runs when its package changes. That means they cannot be set as
 # branch-protection required checks directly — an unrelated PR would block

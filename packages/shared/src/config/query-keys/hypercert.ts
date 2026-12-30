@@ -1,3 +1,4 @@
+import type { Address } from "../../types/domain";
 import type { AttestationFilters } from "../../types/hypercerts";
 import { serializeAttestationFilters } from "./constants";
 
@@ -17,13 +18,13 @@ export const hypercertsKeys = {
   window: (gardenId?: string, chainId?: number) =>
     ["greengoods", "hypercerts", "window", gardenId, chainId] as const,
   detail: (hypercertId?: string) => ["greengoods", "hypercerts", "detail", hypercertId] as const,
-  drafts: (gardenId?: string, stewardAddress?: string) =>
+  drafts: (gardenId?: string, stewardAddress?: Address) =>
     ["greengoods", "hypercerts", "drafts", gardenId, stewardAddress] as const,
 } as const;
 
 export const marketplaceKeys = {
   all: ["greengoods", "marketplace"] as const,
-  orders: (gardenAddress: string, chainId: number) =>
+  orders: (gardenAddress: Address, chainId: number) =>
     ["greengoods", "marketplace", "orders", gardenAddress, chainId] as const,
   activeOrder: (hypercertId: string, currency: string, chainId: number) =>
     ["greengoods", "marketplace", "active-order", hypercertId, currency, chainId] as const,

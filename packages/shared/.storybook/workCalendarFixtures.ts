@@ -3,8 +3,8 @@
  * and long gaps, as a small garden's month looks, laid out on Storybook's frozen clock.
  */
 import { fn } from "storybook/test";
-import type { GardenWorkCalendar } from "../src/hooks/admin-ui/garden/useGardenWorkCalendar";
-import { buildWorkCalendar, workCalendarStatus } from "../src/hooks/admin-ui/garden/workCalendar";
+import type { GardenWorkCalendar } from "../src/hooks/hub-ui/garden/useGardenWorkCalendar";
+import { buildWorkCalendar, workCalendarStatus } from "../src/hooks/hub-ui/garden/workCalendar";
 import type { Work } from "../src/types/domain";
 import { STORYBOOK_PRIMARY_ADMIN_GARDEN } from "./adminFixtures";
 import { daysAgo } from "./fixtures";

@@ -23,7 +23,7 @@ export const STORYBOOK_NOW_SECONDS = 1_768_521_600; // 2026-01-16T00:00:00.000Z
 
 /**
  * Subtract `hoursAgo` from the fixed Storybook clock. Returns a Unix
- * timestamp in seconds so domain helpers (`formatRelativeTime`,
+ * timestamp in seconds so domain helpers (`getRelativeTimeParts`,
  * `formatDate`) can consume it directly.
  */
 export function hoursAgo(hoursAgo: number): number {

@@ -1,6 +1,5 @@
 // Dependency-light public route contracts: no UI frameworks, browser globals, or package-root imports.
 
-import { derivePublicGardenSlug } from "./garden-slug";
 import {
   buildPublicFundingAvailabilityKey,
   type ProviderProofEntry,
@@ -217,78 +216,3 @@ export const PUBLIC_PROVIDER_PROOF_ENTRIES: readonly ProviderProofEntry[] = [
 export const publicProviderProofRegistry = createProviderProofRegistry(
   PUBLIC_PROVIDER_PROOF_ENTRIES
 );
-
-export type PublicGardenLookupItem = {
-  id: string;
-  address?: string;
-  name?: string;
-  location?: string;
-};
-
-export type FundGardenResolution =
-  | { status: "normal" }
-  | {
-      status: "matched";
-      matchType: "exact" | "slug";
-      garden: PublicGardenLookupItem;
-      spotlightGardenId: string;
-    }
-  | {
-      status: "fallback";
-      reason: "not_found" | "ambiguous_slug";
-      messageId: "public.fund.garden.notFound" | "public.fund.garden.ambiguous";
-      query: string;
-    };
-
-export function resolveFundGardenReference(
-  reference: string | undefined,
-  gardens: readonly PublicGardenLookupItem[]
-): FundGardenResolution {
-  const query = reference?.trim().toLowerCase() ?? "";
-  if (!query) return { status: "normal" };
-
-  const exact = gardens.find((garden) => {
-    const id = garden.id.trim().toLowerCase();
-    const address = garden.address?.trim().toLowerCase();
-    return id === query || address === query;
-  });
-  if (exact) {
-    return {
-      status: "matched",
-      matchType: "exact",
-      garden: exact,
-      spotlightGardenId: exact.id,
-    };
-  }
-
-  const slugMatches = gardens.filter((garden) => {
-    const key = garden.address ?? garden.id;
-    return derivePublicGardenSlug(garden.name, key) === query;
-  });
-
-  if (slugMatches.length === 1) {
-    const garden = slugMatches[0];
-    return {
-      status: "matched",
-      matchType: "slug",
-      garden,
-      spotlightGardenId: garden.id,
-    };
-  }
-
-  if (slugMatches.length > 1) {
-    return {
-      status: "fallback",
-      reason: "ambiguous_slug",
-      messageId: "public.fund.garden.ambiguous",
-      query,
-    };
-  }
-
-  return {
-    status: "fallback",
-    reason: "not_found",
-    messageId: "public.fund.garden.notFound",
-    query,
-  };
-}

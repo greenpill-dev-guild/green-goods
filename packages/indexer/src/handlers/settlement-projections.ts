@@ -2,6 +2,7 @@ import type {
   CommitmentPayoutPlan,
   CommitmentFunding,
   Disbursement,
+  SettlementBatch,
   SettlementConfiguration,
   SettlementExecution,
   SettlementSubjectState,
@@ -149,10 +150,11 @@ export function payoutStatus(plan: PayoutStatusFacts): CommitmentPayoutPlan["sta
   return "PENDING";
 }
 
-export function applySubjectStateToDisbursement(
-  entity: Disbursement,
+/** A disbursement and its batch carry the same delivery state, so one rule moves both. */
+export function applySubjectState<Entity extends Disbursement | SettlementBatch>(
+  entity: Entity,
   subject: SettlementSubjectState
-): Disbursement {
+): Entity {
   return {
     ...entity,
     state: subject.state,

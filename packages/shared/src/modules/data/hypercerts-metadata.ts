@@ -1,3 +1,4 @@
+import { isRecord } from "../../utils/type-guards";
 import type { GardenAssessment } from "../../types/domain";
 import type { EASGardenAssessment } from "../../types/eas-responses";
 import type {
@@ -9,14 +10,6 @@ import type {
 import { logger } from "../app/logger";
 import { resolveIPFSUrl } from "./ipfs/resolve";
 import { domainToActionDomain } from "./hypercerts-filters";
-
-// =============================================================================
-// Helpers
-// =============================================================================
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return Boolean(value && typeof value === "object" && !Array.isArray(value));
-}
 
 function getString(value: unknown): string | undefined {
   return typeof value === "string" ? value : undefined;
@@ -41,10 +34,6 @@ export function normalizeHypercertStatus(status?: string | null): HypercertStatu
   }
 }
 
-// =============================================================================
-// Work Metadata Extraction
-// =============================================================================
-
 /** A work's domain is not read here: it is its action's (see `getWorkActionDomains`). */
 export function extractWorkMetadata(metadata: string | undefined): {
   actionType?: ActionType;
@@ -62,7 +51,7 @@ export function extractWorkMetadata(metadata: string | undefined): {
     const scopeCandidate = parsed.workScope ?? parsed.workScopes ?? parsed.work_scope;
     const workScope =
       Array.isArray(scopeCandidate) && scopeCandidate.every((item) => typeof item === "string")
-        ? (scopeCandidate as string[])
+        ? scopeCandidate
         : typeof scopeCandidate === "string"
           ? [scopeCandidate]
           : undefined;
@@ -77,11 +66,7 @@ export function extractWorkMetadata(metadata: string | undefined): {
   }
 }
 
-// =============================================================================
-// IPFS Metadata
-// =============================================================================
-
-export function parseMetadataPayload(payload: unknown): Partial<HypercertRecord> {
+function parseMetadataPayload(payload: unknown): Partial<HypercertRecord> {
   if (!isRecord(payload)) return {};
 
   const title = getString(payload.name);
@@ -127,10 +112,6 @@ export async function getHypercertMetadataFromIpfs(
     return {};
   }
 }
-
-// =============================================================================
-// Assessment Metadata Prefill
-// =============================================================================
 
 /**
  * Metadata fields that can be prefilled from an assessment.

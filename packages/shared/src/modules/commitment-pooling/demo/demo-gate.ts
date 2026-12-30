@@ -23,7 +23,7 @@ export function demoAware<N extends DemoReadName>(name: N, real: DemoReads[N]): 
     const reader: unknown = isDemoPoolingActive() ? (await import("./demo-reads"))[name] : real;
     return (reader as (...inner: unknown[]) => Promise<unknown>)(...args);
   };
-  return wrapped as unknown as DemoReads[N];
+  return wrapped as DemoReads[N];
 }
 
 /**

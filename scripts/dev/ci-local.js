@@ -23,9 +23,11 @@ import {
   findInheritedFixtureIdentity,
   findSharedGitSettingChanges,
   inspectPinnedSubmodules,
+  readPinnedMiseTools,
   readSharedGitSettings,
   reexecUnderCompatibleNodeIfNeeded,
   reexecUnderSystemNodeIfNeeded,
+  withPinnedToolchainEnv,
 } from "../lib/dev-shared.js";
 import {
   acquireTestLease,
@@ -140,7 +142,7 @@ export function parseArguments(argv) {
         break;
       case "--lighthouse":
         options.lighthouse = true;
-        options.checkIds.push("lighthouse-client", "lighthouse-admin");
+        options.checkIds.push("lighthouse-app", "lighthouse-hub");
         break;
       case "--no-fail-fast":
         options.failFast = false;
@@ -365,6 +367,13 @@ export function capabilityRecoveryHint(capability, contractSubmoduleState) {
   }
   if (capability === "manual-attestation-invalid") {
     return 'The supplied --attest text is not usable evidence; state the engine and session, the date as YYYY-MM-DD, and what you observed.';
+  }
+  if (capability === "toolchain.node" || capability === "toolchain.bun" || capability === "toolchain.foundry") {
+    const tool = capability.slice("toolchain.".length);
+    const label = tool === "node" ? "Node" : tool === "bun" ? "Bun" : "Foundry";
+    const pinned = readPinnedMiseTools(projectRoot)[tool];
+    const versionNote = pinned ? `${label} ${pinned}` : label;
+    return `Install ${versionNote} from .mise.toml with \`mise install\`, or wrap the command with \`mise exec -- <command>\`.`;
   }
   if (capability === "arbitrumFork") {
     return "Start the local fork with `bun run --cwd packages/contracts dev:arbitrum-fork`.";
@@ -644,7 +653,7 @@ function envForCheck(check, baseEnvironment = {}, planBase = null) {
       VITE_RPC_URL_11155111: ciEnv.VITE_RPC_URL_11155111,
     };
   }
-  if (["client-build", "admin-build"].includes(check.id)) return { ...common, ...ciEnv };
+  if (["app-build", "hub-build"].includes(check.id)) return { ...common, ...ciEnv };
   return common;
 }
 
@@ -1055,7 +1064,7 @@ export async function executePlan(plan, options = {}) {
     const result = await runCheck(check, { signal, environment });
     // These package wrappers reserve EX_TEMPFAIL for a lease wait that expires before tests run.
     const leaseTimedOut = !result.ok && !result.cancelled && result.exitCode === TEST_LEASE_TIMEOUT_EXIT_CODE &&
-      ["shared-test", "client-test", "admin-test", "agent-test", "indexer-test"].includes(check.id);
+      ["shared-test", "app-test", "hub-test", "agent-test", "indexer-test"].includes(check.id);
     const evidence = { id: check.id, ...result, ...(leaseTimedOut ? { blocked: true } : {}), receiptInputs };
     results.push(evidence);
     options.onCheckComplete?.(check, evidence);
@@ -1446,6 +1455,10 @@ if (isDirectRun) {
     cwd: projectRoot,
     isSupported: (version) => isPinnedCiNodeVersion(version, pinnedNode),
   });
+  Object.assign(
+    process.env,
+    withPinnedToolchainEnv({ cwd: projectRoot, env: process.env, node: process.execPath }),
+  );
   main().catch((error) => {
     console.error(`${colors.red}${error.message}${colors.reset}`);
     process.exitCode = 1;

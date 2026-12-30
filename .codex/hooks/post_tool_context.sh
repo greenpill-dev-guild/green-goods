@@ -29,7 +29,7 @@ while IFS= read -r file; do
   [ -n "$file" ] || continue
 
   if printf '%s' "$file" | grep -qE '\.(tsx|css|scss)$' &&
-    printf '%s' "$file" | grep -qE '^(packages/client|packages/admin|packages/shared/src/(components|hooks|modules))/'; then
+    printf '%s' "$file" | grep -qE '^(packages/app|packages/hub|packages/shared/src/(components|hooks|modules))/'; then
     CONTEXT="${CONTEXT}- UI/layout-impacting file changed (${file}); before finishing, include browser or screenshot proof if behavior/layout could be visible.\n"
   fi
 

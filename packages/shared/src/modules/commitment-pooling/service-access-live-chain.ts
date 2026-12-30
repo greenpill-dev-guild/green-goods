@@ -1,3 +1,4 @@
+import { compareAddresses } from "../../utils/blockchain/address";
 import EscrowABI from "@green-goods/contracts/abis/GnosisVoucherEscrow.json";
 import SourceABI from "@green-goods/contracts/abis/VoucherRedemptionModule.json";
 import { getPublicClient } from "@wagmi/core";
@@ -22,7 +23,6 @@ import {
 
 export { type ServiceLiveChain, verifyServiceLiveRoute } from "./service-access-live-route";
 
-const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 const RETURN_AUTHORIZED = parseAbiItem(
   "event RedemptionReturnAuthorized(bytes32 indexed redemptionId, address indexed issuer, uint256 cumulativeReturnCeiling)"
 );
@@ -79,15 +79,17 @@ export async function hydrateLiveVoucherSnapshot(
   );
   for (const row of s.voucherSetups) {
     const a = row.authorization;
-    const asset = route.assets.find((v) => same(v.token, a.token) && same(v.issuer, a.issuer));
+    const asset = route.assets.find(
+      (v) => compareAddresses(v.token, a.token) && compareAddresses(v.issuer, a.issuer)
+    );
     if (
       !asset ||
-      !same(a.sourceModule, route.source.address) ||
-      !same(a.destinationEscrow, route.destination.address) ||
+      !compareAddresses(a.sourceModule, route.source.address) ||
+      !compareAddresses(a.destinationEscrow, route.destination.address) ||
       a.destinationChainId !== 100 ||
       // The live member adapter signs both chains as the source buyer. Distinct holders
       // require a separately reviewed actor/session path; rehearsal support does not enable it.
-      !same(a.buyer, a.holder)
+      !compareAddresses(a.buyer, a.holder)
     )
       throw new Error("Voucher authorization is outside the reviewed pilot route");
     row.asset = {

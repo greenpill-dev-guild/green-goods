@@ -351,7 +351,7 @@ test.describe("ADM-203 requester A reads the decline and asks again", () => {
     expect(declined.canAskAgain).toBe(true);
     // A decline that can be asked again keeps the review open: an info line carries the outcome
     // and the steward's reason, and Send Request stays the way to ask again
-    // (packages/admin/src/components/Layout/StewardAccessRequest.tsx, the declined Alert).
+    // (packages/hub/src/components/Layout/StewardAccessRequest.tsx, the declined Alert).
     // An info Alert is a status region (packages/shared/src/components/Alert.tsx).
     const outcome = dialog.getByRole("status").filter({
       hasText: "This request was declined. You can ask again when the garden allows a new request.",

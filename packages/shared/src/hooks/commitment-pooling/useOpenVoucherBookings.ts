@@ -29,7 +29,7 @@ export function useOpenVoucherBookings({
   viewer: Address | null | undefined;
 }): ReadonlySet<string> {
   const availability = useCommitmentPoolingAvailability({ chainId });
-  const coreModule = getNetworkContracts(chainId).commitmentPoolingModule as Address;
+  const coreModule = getNetworkContracts(chainId).commitmentPoolingModule;
   const account = viewer ?? ZERO_ADDRESS;
   const query = useQuery({
     queryKey: commitmentPoolingKeys.openVoucherBookings(chainId, coreModule, account),

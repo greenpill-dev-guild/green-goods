@@ -1,6 +1,6 @@
 # Grove prototype architecture: packages, dependencies, modules, types
 
-> **13 November scope update:** preserve this as the earlier graph/runtime package design. [spec.md](spec.md) and [community-sharing.md](community-sharing.md) now govern community identity, encrypted storage, phone pairing and optional adapters. The [G0 report](reports/2026-10-24-g0-feasibility.md) records the experiment actually built; proposed paths below are not all implemented. **14 November:** the capture, investigation and review parts describe the MVP's laptop workspace lane; the Hub connection, KOI exchange and agent tools are next lanes ([decision log](spec.md#decision-log)).
+> **13 November scope update:** preserve this as the earlier graph/runtime package design. [spec.md](spec.md) and [community-sharing.md](community-sharing.md) now govern community identity, encrypted storage, phone pairing and optional adapters. The [G0 report](reports/2026-10-24-g0-feasibility.md) records the experiment actually built; proposed paths below are not all implemented. **14 November:** the capture, investigation and review parts describe the MVP's computer workspace lane; the Hub connection, KOI exchange and agent tools are next lanes ([decision log](spec.md#decision-log)).
 
 **Status:** earlier prototype architecture; disposable G0 evidence exists, product integration unbuilt. **Updated:** 24 October 2026.
 **Companion to:** [prototype.md](prototype.md), which owns what we build and why. This document owns how: the packages, their dependencies, where code runs, the module layers, the types that cross module boundaries, the UI components and the data flows. Names below are proposals until G0 and G1 land them; every type is grounded in a source named next to it.
@@ -12,8 +12,8 @@ One new package, two existing packages touched, one development-only fixture.
 | Package | State | Role in the prototype | Depends on |
 |---|---|---|---|
 | `packages/extension` | New. WXT (MV3), React 19, TypeScript. Brand: Grove | The whole extension: graph tab, Grove memory, Pi investigations, Gemma worker, KOI node, WebMCP bridge and tools, the external agent API | `@green-goods/shared` through declared exports only; the third-party packages in section 3 |
-| `packages/shared` | Existing. Three new files | `src/modules/garden-knowledge/contracts.ts` (the `GardenSnapshotV1` type and Zod schema, through the existing `./modules` entry), `src/modules/garden-knowledge/snapshot.ts` (the builder on the Hub's readers) and `src/hooks/admin-ui/garden/useGardenWebMcpTool.ts` (registration while signed in, garden selected and allowed) | Nothing new. Shared never imports the extension |
-| `packages/admin` | Existing. One new component, one composition call | `src/components/Garden/GardenWebMcpSetting.tsx`, the consent setting; `views/Garden/components/GardenWorkspaceContent.tsx` composes the Shared hook. `AGENTS.md` and the MCP guide gain the WebMCP v2 rule for read-only Hub tools | Shared, as today |
+| `packages/shared` | Existing. Three new files | `src/modules/garden-knowledge/contracts.ts` (the `GardenSnapshotV1` type and Zod schema, through the existing `./modules` entry), `src/modules/garden-knowledge/snapshot.ts` (the builder on the Hub's readers) and `src/hooks/hub-ui/garden/useGardenWebMcpTool.ts` (registration while signed in, garden selected and allowed) | Nothing new. Shared never imports the extension |
+| `packages/hub` | Existing. One new component, one composition call | `src/components/Garden/GardenWebMcpSetting.tsx`, the consent setting; `views/Garden/components/GardenWorkspaceContent.tsx` composes the Shared hook. `AGENTS.md` and the MCP guide gain the WebMCP v2 rule for read-only Hub tools | Shared, as today |
 | `packages/extension/peer/` | New, development only, Python | A koi-net 2.1.2 full node configured as the community node for D5. Outside the TypeScript project and the extension bundle; run with `uv` | koi-net, rid-lib |
 
 Untouched: client, agent, indexer, contracts, qa. The client's own WebMCP fix is a separate pull request. The extension registers with the repo like any package: the `packages/*` workspace glob picks it up, turbo and the source-structure policy learn its root files, and its tests run through the Bun test wrapper.
@@ -21,7 +21,7 @@ Untouched: client, agent, indexer, contracts, qa. The client's own WebMCP fix is
 ```mermaid
 flowchart LR
   EXT["packages/extension"] -->|"declared exports only"| SH["packages/shared"]
-  AD["packages/admin"] --> SH
+  AD["packages/hub"] --> SH
   EXT -.->|"runtime only: WebMCP tool on the Hub page,<br/>or the same protocol records directly"| AD
   EXT <-.->|"HTTPS, signed envelopes"| PEER["extension/peer (koi-net, Python)"]
 ```
@@ -131,7 +131,7 @@ flowchart TB
 | `src/connect/webmcp-source.ts` | Snapshot through the bridge's call of the Hub's tool | `WebMcpGardenSource` | messaging to the bridge, zod schema from Shared | Rejects a snapshot that fails the schema |
 | `src/connect/direct-source.ts` | Snapshot built from Shared's `getGarden`, the action reader, `readWorkList` and `readApprovedWorks`, through `buildGardenSnapshot` | `DirectGardenSource` | `@green-goods/shared/modules`, react-query | Produces the same snapshot as the Hub's tool for one fixture |
 | `src/capture/extract.ts` | Readable text, title, canonical URL, content digest from a document | `extractSource` | readability, Web Crypto | Same page twice yields one digest; forms and scripts stripped |
-| `src/model/gemma-client.ts` | Worker lifecycle, progress, one request at a time, cancellation, timeouts | `GemmaClient` | the worker protocol types | Cancelled request resolves as cancelled; a second request queues |
+| `src/model/gemma-client.ts` | Worker lifecycle, progress, one request at a time, cancellation, timeouts | `GemmaClient` | the worker protocol types | Canceled request resolves as canceled; a second request queues |
 | `src/model/prompt.ts` | The packet-to-prompt rendering and the JSON output contract | `renderPrompt`, `parseProposals` | zod | Malformed output yields an empty, flagged result |
 | `src/execution/harness.ts` | Opens `IndexedDbStorage` under a Web Lock, builds the Pi `Harness`, installs the task registry, exposes `resume()` and task watches | `openGroveHarness` | pi-durable | Opens without a model provider; a second opener waits on the lock |
 | `src/execution/investigation.task.ts` | The `grove.investigation` task: five phases with checkpoints | `InvestigationTask` | harness types, packet, validate, commands, model client | Each interruption boundary of D3 |

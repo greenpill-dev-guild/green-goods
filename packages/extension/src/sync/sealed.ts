@@ -13,7 +13,7 @@ const own = (bytes: Uint8Array): Uint8Array<ArrayBuffer> => new Uint8Array(bytes
 
 export async function createDeviceKeys(): Promise<CryptoKeyPair> {
   // The private key is not extractable; only the public half leaves the device.
-  return (await crypto.subtle.generateKey(ECDH, false, ["deriveBits"])) as CryptoKeyPair;
+  return (await crypto.subtle.generateKey(ECDH, false, ["deriveBits"]));
 }
 
 export async function exportPublicKey(key: CryptoKey): Promise<string> {
@@ -41,7 +41,7 @@ async function contentKey(privateKey: CryptoKey, publicKey: CryptoKey, salt: Uin
 
 export async function seal(plaintext: Uint8Array, recipientPublicKeyHex: string): Promise<Uint8Array> {
   const recipient = await importPublicKey(recipientPublicKeyHex);
-  const ephemeral = (await crypto.subtle.generateKey(ECDH, true, ["deriveBits"])) as CryptoKeyPair;
+  const ephemeral = (await crypto.subtle.generateKey(ECDH, true, ["deriveBits"]));
   const ephemeralRaw = new Uint8Array(await crypto.subtle.exportKey("raw", ephemeral.publicKey));
   const key = await contentKey(ephemeral.privateKey, recipient, ephemeralRaw);
   const iv = crypto.getRandomValues(new Uint8Array(12));

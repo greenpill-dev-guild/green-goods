@@ -18,31 +18,9 @@ import {
 import { LegacyPasskeyRetryError } from "../../workflows/auth-passkey-errors";
 import { createMockP256Credential, MOCK_ADDRESSES } from "../test-utils/mock-factories";
 import { flushPromises } from "../test-utils/render-helpers";
+import { createMockLocalStorage } from "../test-utils/local-storage";
 
-// ============================================================================
 // MOCK SETUP (before imports that use localStorage)
-// ============================================================================
-
-// Create localStorage mock
-const createMockLocalStorage = () => {
-  let store: Record<string, string> = {};
-  return {
-    getItem: vi.fn((key: string) => store[key] ?? null),
-    setItem: vi.fn((key: string, value: string) => {
-      store[key] = value;
-    }),
-    removeItem: vi.fn((key: string) => {
-      delete store[key];
-    }),
-    clear: vi.fn(() => {
-      store = {};
-    }),
-    key: vi.fn((i: number) => Object.keys(store)[i] ?? null),
-    get length() {
-      return Object.keys(store).length;
-    },
-  };
-};
 
 // Setup global mocks before imports
 const mockLocalStorage = createMockLocalStorage();
@@ -51,10 +29,6 @@ Object.defineProperty(global, "localStorage", {
   writable: true,
   configurable: true,
 });
-
-// ============================================================================
-// TEST HELPERS
-// ============================================================================
 
 const MOCK_CHAIN_ID = 11155111;
 const MOCK_USERNAME = "testuser";
@@ -112,10 +86,6 @@ async function startAndSettle(
   await flushPromises();
   return actor;
 }
-
-// ============================================================================
-// TESTS
-// ============================================================================
 
 describe("workflows/authMachine", () => {
   it.each([
@@ -190,10 +160,6 @@ describe("workflows/authMachine", () => {
   afterEach(() => {
     vi.restoreAllMocks();
   });
-
-  // ==========================================================================
-  // INITIALIZATION TESTS
-  // ==========================================================================
 
   describe("initializing state", () => {
     it("cancels initialization on sign-out and ignores a late restored passkey", async () => {
@@ -280,9 +246,7 @@ describe("workflows/authMachine", () => {
     });
   });
 
-  // ==========================================================================
   // REGISTRATION TESTS (New User Flow)
-  // ==========================================================================
 
   describe("registering state", () => {
     it("transitions from unauthenticated to registering on LOGIN_PASSKEY_NEW", async () => {
@@ -292,7 +256,6 @@ describe("workflows/authMachine", () => {
       // Should be unauthenticated initially
       expect(actor.getSnapshot().matches("unauthenticated")).toBe(true);
 
-      // Send registration event
       actor.send({ type: "LOGIN_PASSKEY_NEW", userName: MOCK_USERNAME });
 
       // Wait for registration to complete
@@ -353,9 +316,7 @@ describe("workflows/authMachine", () => {
     });
   });
 
-  // ==========================================================================
   // AUTHENTICATION TESTS (Existing User Flow)
-  // ==========================================================================
 
   describe("authenticating state", () => {
     it("transitions from unauthenticated to authenticating on LOGIN_PASSKEY_EXISTING", async () => {
@@ -400,10 +361,6 @@ describe("workflows/authMachine", () => {
       expect(snapshot.context.error?.message).toBe("No passkey found");
     });
   });
-
-  // ==========================================================================
-  // WALLET CONNECTION TESTS
-  // ==========================================================================
 
   describe("wallet_connecting state", () => {
     it("transitions from unauthenticated to wallet_connecting on LOGIN_WALLET", async () => {
@@ -518,10 +475,6 @@ describe("workflows/authMachine", () => {
     });
   });
 
-  // ==========================================================================
-  // AUTHENTICATED STATE TESTS
-  // ==========================================================================
-
   describe("authenticated.passkey state", () => {
     it("transitions to unauthenticated on SIGN_OUT", async () => {
       const mockSession = createMockPasskeySessionResult();
@@ -559,7 +512,6 @@ describe("workflows/authMachine", () => {
 
       expect(actor.getSnapshot().matches({ authenticated: "wallet" })).toBe(true);
 
-      // Disconnect
       actor.send({ type: "EXTERNAL_WALLET_DISCONNECTED", connectionType: "wallet" });
 
       expect(actor.getSnapshot().matches({ restoring: "wallet" })).toBe(true);
@@ -639,7 +591,6 @@ describe("workflows/authMachine", () => {
       // First, enter wallet_connecting state
       actor.send({ type: "LOGIN_WALLET" });
 
-      // Then connect wallet
       actor.send({
         type: "EXTERNAL_WALLET_CONNECTED",
         address: MOCK_ADDRESSES.gardener as `0x${string}`,
@@ -647,7 +598,6 @@ describe("workflows/authMachine", () => {
 
       expect(actor.getSnapshot().matches({ authenticated: "wallet" })).toBe(true);
 
-      // Switch to passkey
       actor.send({ type: "LOGIN_PASSKEY_NEW", userName: MOCK_USERNAME });
       await flushPromises();
 
@@ -656,10 +606,6 @@ describe("workflows/authMachine", () => {
       expect(snapshot.context.walletAddress).toBeNull();
     });
   });
-
-  // ==========================================================================
-  // ERROR STATE TESTS
-  // ==========================================================================
 
   describe("error state", () => {
     it("allows retry up to 3 times", async () => {
@@ -672,19 +618,16 @@ describe("workflows/authMachine", () => {
       });
       const actor = await startAndSettle(machine);
 
-      // First attempt
       actor.send({ type: "LOGIN_PASSKEY_EXISTING", userName: MOCK_USERNAME });
       await flushPromises();
 
       expect(actor.getSnapshot().matches("error")).toBe(true);
       expect(actor.getSnapshot().context.retryCount).toBe(1);
 
-      // Retry 1
       actor.send({ type: "RETRY" });
       await flushPromises();
       expect(actor.getSnapshot().context.retryCount).toBe(2);
 
-      // Retry 2
       actor.send({ type: "RETRY" });
       await flushPromises();
       expect(actor.getSnapshot().context.retryCount).toBe(3);
@@ -708,7 +651,6 @@ describe("workflows/authMachine", () => {
 
       expect(actor.getSnapshot().matches("error")).toBe(true);
 
-      // Switch to wallet
       actor.send({ type: "LOGIN_WALLET" });
 
       expect(actor.getSnapshot().matches("wallet_connecting")).toBe(true);
@@ -777,10 +719,6 @@ describe("workflows/authMachine", () => {
     });
   });
 
-  // ==========================================================================
-  // CONTEXT MANAGEMENT TESTS
-  // ==========================================================================
-
   describe("context management", () => {
     it("clears all auth state on sign out", async () => {
       const mockSession = createMockPasskeySessionResult();
@@ -822,7 +760,6 @@ describe("workflows/authMachine", () => {
       });
       const actor = await startAndSettle(machine);
 
-      // Create error
       actor.send({ type: "LOGIN_PASSKEY_EXISTING", userName: MOCK_USERNAME });
       await flushPromises();
       expect(actor.getSnapshot().context.error).not.toBeNull();
@@ -834,10 +771,6 @@ describe("workflows/authMachine", () => {
       expect(actor.getSnapshot().context.error).toBeNull();
     });
   });
-
-  // ==========================================================================
-  // EMBEDDED WALLET TESTS
-  // ==========================================================================
 
   describe("authenticated.embedded state", () => {
     it("transitions from unauthenticated to authenticated.embedded on LOGIN_EMBEDDED", async () => {
@@ -860,14 +793,12 @@ describe("workflows/authMachine", () => {
       const machine = createTestMachine();
       const actor = await startAndSettle(machine);
 
-      // Enter embedded state
       actor.send({
         type: "LOGIN_EMBEDDED",
         address: MOCK_ADDRESSES.gardener as `0x${string}`,
       });
       expect(actor.getSnapshot().matches({ authenticated: "embedded" })).toBe(true);
 
-      // Sign out
       actor.send({ type: "SIGN_OUT" });
 
       const snapshot = actor.getSnapshot();
@@ -885,14 +816,12 @@ describe("workflows/authMachine", () => {
         address: MOCK_ADDRESSES.steward as `0x${string}`,
       });
 
-      // Enter embedded state
       actor.send({
         type: "LOGIN_EMBEDDED",
         address: MOCK_ADDRESSES.gardener as `0x${string}`,
       });
       expect(actor.getSnapshot().matches({ authenticated: "embedded" })).toBe(true);
 
-      // Switch to wallet
       actor.send({ type: "SWITCH_TO_WALLET" });
 
       const snapshot = actor.getSnapshot();
@@ -922,7 +851,6 @@ describe("workflows/authMachine", () => {
       const machine = createTestMachine();
       const actor = await startAndSettle(machine);
 
-      // Enter embedded state
       actor.send({
         type: "LOGIN_EMBEDDED",
         address: MOCK_ADDRESSES.gardener as `0x${string}`,
@@ -945,13 +873,11 @@ describe("workflows/authMachine", () => {
       const machine = createTestMachine();
       const actor = await startAndSettle(machine);
 
-      // Enter embedded state
       actor.send({
         type: "LOGIN_EMBEDDED",
         address: MOCK_ADDRESSES.gardener as `0x${string}`,
       });
 
-      // Connect external wallet
       actor.send({
         type: "EXTERNAL_WALLET_CONNECTED",
         address: MOCK_ADDRESSES.steward as `0x${string}`,
@@ -977,7 +903,6 @@ describe("workflows/authMachine", () => {
         address: MOCK_ADDRESSES.gardener as `0x${string}`,
       });
 
-      // Disconnect external wallet
       actor.send({ type: "EXTERNAL_WALLET_DISCONNECTED" });
 
       const snapshot = actor.getSnapshot();
@@ -1008,12 +933,10 @@ describe("workflows/authMachine", () => {
       });
       const actor = await startAndSettle(machine);
 
-      // Create error state
       actor.send({ type: "LOGIN_PASSKEY_NEW", userName: MOCK_USERNAME });
       await flushPromises();
       expect(actor.getSnapshot().matches("error")).toBe(true);
 
-      // Login with embedded
       actor.send({
         type: "LOGIN_EMBEDDED",
         address: MOCK_ADDRESSES.gardener as `0x${string}`,
