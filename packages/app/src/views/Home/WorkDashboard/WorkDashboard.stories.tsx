@@ -297,7 +297,7 @@ function DashboardFrame({
           items={items}
           isLoading={false}
           isFetching={isFetching}
-          hasError={false}
+          hasError={hasError}
           onWorkClick={fn()}
           onRefresh={fn()}
           isOffline={isOffline}
@@ -738,6 +738,15 @@ export const Completed: Story = {
 
 export const CompletedWithOlderWork: Story = {
   args: { tab: "completed", items: COMPLETED_WORKS, hasOlder: true },
+};
+
+export const CompletedWithPartialError: Story = {
+  args: {
+    tab: "completed",
+    items: COMPLETED_WORKS,
+    completedFilter: "myWorkReviewed",
+    hasError: true,
+  },
 };
 
 export const CompletedEmpty: Story = {

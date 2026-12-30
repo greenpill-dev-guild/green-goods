@@ -62,21 +62,27 @@ export const WorkListTab: React.FC<WorkListTabProps> = ({
   olderWork,
 }) => {
   const intl = useIntl();
-  // The body already explains a failed load, so the status line stays quiet then.
+  // Keep earlier rows and their refresh action if a later read failed.
+  const failed = hasError && items.length === 0;
   const statusText =
-    isLoading || hasError
+    isLoading || failed
       ? null
       : isOffline && savedAt
         ? intl.formatMessage(
             { id: "app.offline.savedAt", defaultMessage: "Offline · {when}" },
             { when: formatSavedAt(intl, savedAt) }
           )
-        : items.length > 0 && !uncounted
-          ? intl.formatMessage(messages.itemCount, { count: items.length })
-          : null;
+        : hasError && !isOffline
+          ? intl.formatMessage({
+              id: "app.workDashboard.refreshFailed",
+              defaultMessage: "Couldn't refresh. Try again.",
+            })
+          : items.length > 0 && !uncounted
+            ? intl.formatMessage(messages.itemCount, { count: items.length })
+            : null;
   // Offline there is nothing to refresh, so neither the header nor the error state offers it.
   const canRefresh = Boolean(onRefresh) && !isOffline;
-  const showRefresh = canRefresh && !isLoading && !hasError;
+  const showRefresh = canRefresh && !isLoading && !failed;
 
   return (
     <div className="min-h-full flex flex-col">
@@ -98,7 +104,7 @@ export const WorkListTab: React.FC<WorkListTabProps> = ({
             icon={<RiLoader4Line className="animate-spin motion-reduce:animate-none" />}
             title={intl.formatMessage(messages.loading)}
           />
-        ) : hasError ? (
+        ) : failed ? (
           <EmptyState
             className="flex-1"
             placement="sheet"

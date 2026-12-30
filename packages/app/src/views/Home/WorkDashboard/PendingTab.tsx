@@ -195,7 +195,12 @@ export const PendingTab: React.FC<PendingTabProps> = ({
             { id: "app.offline.savedAt", defaultMessage: "Offline · {when}" },
             { when: formatSavedAt(intl, savedAt) }
           )
-        : intl.formatMessage({ id: COUNT_LABELS[pendingFilter] }, { count: shown.length });
+        : behind.failed.includes("myWork") && !isOffline
+          ? intl.formatMessage({
+              id: "app.workDashboard.refreshFailed",
+              defaultMessage: "Couldn't refresh. Try again.",
+            })
+          : intl.formatMessage({ id: COUNT_LABELS[pendingFilter] }, { count: shown.length });
   const showRefresh = !isOffline && !(isLoading || failed);
   const showUpload =
     !isOffline && uploadAction && (pendingFilter === "all" || pendingFilter === "upload");

@@ -359,9 +359,13 @@ export const WorkDashboard: React.FC<WorkDashboardProps> = ({ className, onClose
     (isLoadingReviewerGardens || needsReview.isLoading) && toReview.length === 0;
   const hasToReviewError = needsReview.isError && toReview.length === 0;
   // My pending submissions and my reviewed work both come from my works joined to approvals.
+  // A previous page can still have approvals while the read for a new garden failed.
+  const missingApprovals =
+    isErrorMyApprovals &&
+    (allApprovals === undefined || myWorkGardenIds.some((garden) => !approvalsRead(garden)));
   const myWorkState = {
     isLoading: isLoadingMyWorks || isLoadingMyApprovals,
-    isError: isErrorMyWorks || (isErrorMyApprovals && allApprovals === undefined),
+    isError: isErrorMyWorks || missingApprovals,
   };
 
   const reviewHistoryState = { isLoading, isError: hasError };
@@ -374,7 +378,8 @@ export const WorkDashboard: React.FC<WorkDashboardProps> = ({ className, onClose
   const isLoadingCompleted =
     completedSources.some((source) => source.isLoading) && filteredCompleted.length === 0;
   const hasCompletedError =
-    completedSources.some((source) => source.isError) && filteredCompleted.length === 0;
+    (completedSources.some((source) => source.isError) && filteredCompleted.length === 0) ||
+    (completedFilter !== "reviewedByYou" && missingApprovals && allApprovals !== undefined);
   // Only the review history carries its own error text; the other reads use the tab's default.
   const completedErrorMessage = completedFilter === "reviewedByYou" ? errorMessage : undefined;
 

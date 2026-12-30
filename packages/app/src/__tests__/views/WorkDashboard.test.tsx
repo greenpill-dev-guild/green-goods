@@ -64,6 +64,7 @@ let mockWorkApprovalsState = {
 };
 let mockMyApprovalsRefetch = vi.fn(ok);
 let mockMyApprovalsQueryState: {
+  unreadGarden?: string;
   data:
     | Array<{
         workUID: string;
@@ -146,7 +147,9 @@ vi.mock("@green-goods/shared/config/query-keys/constants", async (importOriginal
 vi.mock("@green-goods/shared/hooks/work/useAggregatedApprovals", () => ({
   useGardenApprovals: () => ({
     ...mockMyApprovalsQueryState,
-    isRead: () => mockMyApprovalsQueryState.data !== undefined,
+    isRead: (garden: string) =>
+      mockMyApprovalsQueryState.data !== undefined &&
+      garden !== mockMyApprovalsQueryState.unreadGarden,
     refetch: mockMyApprovalsRefetch,
   }),
 }));
@@ -476,6 +479,44 @@ describe("WorkDashboard", () => {
         loadOlder,
       });
     const sent = () => work({ id: "0xsent", title: "Sent work", gardenerAddress: "0xabc" });
+
+    it.each([
+      true,
+      false,
+    ])("shows an older garden's approvals error with earlier results: %s", async (earlier) => {
+      const gardenAddress = "0x00000000000000000000000000000000000000a2";
+      const unknown = work({
+        id: "0xlast",
+        title: "Last garden",
+        gardenerAddress: "0xabc",
+        gardenAddress,
+      });
+      mockUseMyWorks.mockReturnValue({
+        data: earlier ? [sent(), unknown] : [unknown],
+        isLoading: false,
+        isError: false,
+        refetch: vi.fn(ok),
+        hasOlder: false,
+      });
+      mockMyApprovalsQueryState = {
+        ...mockMyApprovalsQueryState,
+        data: [],
+        isError: true,
+        isSuccess: false,
+        unreadGarden: gardenAddress,
+      };
+      renderDashboard();
+      expect(screen.queryByText("Last garden")).not.toBeInTheDocument();
+      expect(showOlder()).not.toBeInTheDocument();
+      if (earlier) {
+        expect(screen.getByText("Sent work")).toBeInTheDocument();
+        expect(screen.getByText("Couldn't refresh. Try again.")).toBeInTheDocument();
+      } else {
+        expect(screen.getByText("Unable to load work")).toBeInTheDocument();
+      }
+      fireEvent.click(screen.getByRole("button", { name: earlier ? "Refresh" : "Retry" }));
+      await waitFor(() => expect(mockMyApprovalsRefetch).toHaveBeenCalledOnce());
+    });
 
     it("is offered under Pending's sent work and read on request", async () => {
       withOlder([sent()]);
