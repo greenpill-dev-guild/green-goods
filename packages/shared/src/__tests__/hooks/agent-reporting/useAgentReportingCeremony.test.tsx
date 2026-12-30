@@ -889,6 +889,17 @@ describe("reporting ceremony page", () => {
     expect(readCeremony("request-0123456789abcdef")?.pendingReport).toEqual(pending);
   });
 
+  it("drops the pending report if reopened access ends before the draft loads", async () => {
+    await leaveUndeliveredOutcome();
+    agent.offline = true;
+    const { result } = await reload();
+    agent.offline = false;
+    agent.accessEnded = true;
+    await act(() => result.current.start());
+    expect(result.current.error).toBe("expired");
+    expect(readCeremony("request-0123456789abcdef")).toBeNull();
+  });
+
   it("lets go of an undelivered outcome with the session that could deliver it", async () => {
     await leaveUndeliveredOutcome();
     agent.accessEnded = true;

@@ -218,6 +218,7 @@ export class FakeAgent {
       return ok({ ok: true, grant: this.grant });
     }
     if (method === "GET" && path === "/drafts/d-1") {
+      if (this.accessEnded) return refuse("access_required", 401);
       return ok({
         ok: true,
         kind: "draft",

@@ -64,6 +64,17 @@ export function clearCeremony(requestId: string): void {
   }
 }
 
+/** Keep an undelivered report through transient failures, but never past its access session. */
+export function handleAccessLoadFailure(requestId: string, accessId: string, error: unknown): void {
+  const current = readCeremony(requestId);
+  if (current?.accessId !== accessId) return;
+  if (
+    !current.pendingReport ||
+    (error instanceof CeremonyError && error.code === "access_required")
+  )
+    clearCeremony(requestId);
+}
+
 /** Failures the ceremony pages explain, in the person's terms rather than API codes. */
 export type CeremonyFailure =
   | "expired"

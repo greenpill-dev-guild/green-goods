@@ -29,6 +29,7 @@ import {
   ceremonyFailure,
   type CeremonyFailure,
   clearCeremony,
+  handleAccessLoadFailure,
   readCeremony,
   writeCeremony,
 } from "./ceremony-storage";
@@ -161,7 +162,10 @@ export function useAgentReportingCeremony(
       // An outcome still undelivered stays for the next load; the Agent refuses it if not its own.
       const pendingReport = readCeremony(requestId)?.pendingReport;
       writeCeremony(requestId, { accessId: access.accessId, pendingReport });
-      await loadResource(access);
+      await loadResource(access).catch((error) => {
+        handleAccessLoadFailure(requestId, access.accessId, error);
+        throw error;
+      });
     },
     [client, loadResource, requestId]
   );
@@ -212,9 +216,7 @@ export function useAgentReportingCeremony(
     [openAccess, update]
   );
 
-  // A refreshed tab resumes its own session; nothing is requested for a link opened fresh. The page
-  // shows its start until the Agent answers, so `resuming` holds until the attempt ends, however
-  // it ends: every return, a fresh link's included, passes the `finally`.
+  // A refreshed tab resumes its own session. A fresh link makes no request.
   const [resuming, setResuming] = useState(() => Boolean(readCeremony(requestId)?.accessId));
   useAsyncEffect(
     async ({ isMounted }) => {
@@ -236,9 +238,7 @@ export function useAgentReportingCeremony(
           if (isMounted()) update({ stage: "grant_submitted", error: "outcome_unknown" });
           return;
         }
-        // An undelivered outcome outlives a failed load, unless the session to send it has ended.
-        const ended = error instanceof CeremonyError && error.code === "access_required";
-        if (ended || !readCeremony(requestId)?.pendingReport) clearCeremony(requestId);
+        if (stored?.accessId) handleAccessLoadFailure(requestId, stored.accessId, error);
       } finally {
         if (isMounted()) setResuming(false);
       }
