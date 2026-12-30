@@ -10,7 +10,7 @@
     "overall_status": "idea",
     "priority": "p2",
     "created_at": "2026-10-11T10:02:56.686Z",
-    "updated_at": "2026-12-30T02:55:08Z"
+    "updated_at": "2026-12-30T04:12:16Z"
   },
   "links": {
     "brief": "brief.md",
@@ -954,6 +954,14 @@
       "status": "status_reconciled",
       "branch": null,
       "note": "Recorded the owner's rulings of 30 December as D176 to D193: his twenty answers on three reviews of the design, and his rule that Product issues are created from the plan as each slice is worked. RESR-131 is closed as finished research, so this hub records no parent issue and no single issue tracks the build. The sync tool proposes a new parent while none is recorded, and D193 rules that out. The points earlier reviews left for the plan's upkeep were checked one by one: most are fixed in the text, and those that need a decision are open questions. O36 to O42 are new. What a bell, a steward's phone and the name on a waiting card need is listed as not yet planned. Readings that were not put to the owner are marked. Not built or tested. No work lane or gate status changed, and nothing in Linear was changed."
+    },
+    {
+      "timestamp": "2026-12-30T04:12:16Z",
+      "actor": "claude",
+      "lane": "system",
+      "status": "status_reconciled",
+      "branch": null,
+      "note": "Recorded the owner's answers to the plan's open questions as D194 to D204, given on 30 December, and one of 29 December that the last update missed: an admin merges the build's single return past the merge gate. O32, O34, O36 to O40 and O42 are answered. His parts of O29 and O31 are answered, and the rest of both is design. Drawing the left-out screens again and deleting an account are listed as not yet planned. Readings that were not put to the owner are marked. Not built or tested. No work lane, tracker or gate status changed."
     }
   ]
 }
