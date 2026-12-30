@@ -50,6 +50,14 @@ export interface ActionConfig {
 /** A share of something else, not a second measure of the number it reads. */
 const RATIO_UNITS = new Set(["%"]);
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function isStringArray(value: unknown): value is string[] {
+  return Array.isArray(value) && value.every((item) => typeof item === "string");
+}
+
 /**
  * What is wrong with an action's metric outputs. One input read alone by two outputs means the
  * same number counts twice, whether in different units or the same unit, unless every such pair
@@ -58,47 +66,89 @@ const RATIO_UNITS = new Set(["%"]);
  * verified diversion. A condition has to name a select input and at least one of its options.
  */
 export function metricOutputProblems(action: ActionConfig): string[] {
-  const outputs = action.metricOutputs ?? [];
-  const inputs = action.uiConfig?.details?.inputs ?? [];
+  if (action.metricOutputs !== undefined && !Array.isArray(action.metricOutputs)) {
+    return ["metricOutputs must be an array"];
+  }
+  const outputs: unknown[] = action.metricOutputs ?? [];
+  const rawInputs: unknown = action.uiConfig?.details?.inputs;
+  const inputs: ActionInput[] = Array.isArray(rawInputs) ? rawInputs : [];
   const problems: string[] = [];
-  for (const output of outputs) {
-    for (const [inputKey, values] of Object.entries(output.when ?? {})) {
-      const input = inputs.find((candidate) => candidate.key === inputKey);
-      if (input?.type !== "select") {
-        problems.push(`${output.key}: its condition names "${inputKey}", which is not a select input`);
-        continue;
-      }
-      if (values.length === 0) {
-        problems.push(`${output.key}: its condition on "${inputKey}" names no options`);
-        continue;
-      }
-      for (const value of values) {
-        if (!input.options?.includes(value)) {
-          problems.push(`${output.key}: "${value}" is not an option of "${inputKey}"`);
+  const readAlone: { label: string; unit: string; input: string; when: Record<string, unknown> }[] = [];
+
+  for (const [index, output] of outputs.entries()) {
+    if (!isRecord(output)) {
+      problems.push(`metricOutputs[${index}]: output must be an object`);
+      continue;
+    }
+    const label = typeof output.key === "string" && output.key.length > 0 ? output.key : `metricOutputs[${index}]`;
+    const unit = typeof output.unit === "string" ? output.unit : "";
+
+    let singleInput: string | undefined;
+    if (output.derivedFrom === undefined) {
+      problems.push(`${label}: missing derivedFrom`);
+    } else if (!isStringArray(output.derivedFrom)) {
+      problems.push(`${label}: derivedFrom must be an array of input keys`);
+    } else if (output.derivedFrom.length === 1 && !RATIO_UNITS.has(unit)) {
+      singleInput = output.derivedFrom[0];
+    }
+
+    let validWhen: Record<string, unknown> = {};
+    if (output.when !== undefined) {
+      if (!isRecord(output.when)) {
+        problems.push(`${label}: its condition must be an object mapping select inputs to option arrays`);
+      } else {
+        validWhen = output.when;
+        for (const [inputKey, values] of Object.entries(output.when)) {
+          const input = inputs.find((candidate) => candidate?.key === inputKey);
+          if (input?.type !== "select") {
+            problems.push(`${label}: its condition names "${inputKey}", which is not a select input`);
+            continue;
+          }
+          if (!Array.isArray(values)) {
+            problems.push(`${label}: its condition on "${inputKey}" must be an array of options`);
+            continue;
+          }
+          if (values.length === 0) {
+            problems.push(`${label}: its condition on "${inputKey}" names no options`);
+            continue;
+          }
+          const options = Array.isArray(input.options) ? input.options : [];
+          for (const [optionIndex, value] of values.entries()) {
+            if (typeof value !== "string") {
+              problems.push(`${label}: option ${optionIndex} on "${inputKey}" must be a string`);
+            } else if (!options.includes(value)) {
+              problems.push(`${label}: "${value}" is not an option of "${inputKey}"`);
+            }
+          }
         }
       }
     }
+
+    if (singleInput !== undefined) {
+      readAlone.push({ label, unit, input: singleInput, when: validWhen });
+    }
   }
+
   const singleSelectKeys = new Set(
-    inputs.filter((input) => input.type === "select" && !input.multiple).map((input) => input.key),
+    inputs.filter((input) => input?.type === "select" && !input.multiple).map((input) => input.key),
   );
-  const readAlone = outputs.filter((output) => output.derivedFrom.length === 1 && !RATIO_UNITS.has(output.unit));
   for (const [index, left] of readAlone.entries()) {
     for (const right of readAlone.slice(index + 1)) {
-      if (left.derivedFrom[0] !== right.derivedFrom[0]) continue;
-      const split = Object.entries(left.when ?? {}).some(([inputKey, leftValues]) => {
+      if (left.input !== right.input) continue;
+      const split = Object.entries(left.when).some(([inputKey, leftValues]) => {
         if (!singleSelectKeys.has(inputKey)) return false;
-        const other = right.when?.[inputKey];
+        const other = right.when[inputKey];
         return (
+          isStringArray(leftValues) &&
           leftValues.length > 0 &&
-          other !== undefined &&
+          isStringArray(other) &&
           other.length > 0 &&
           leftValues.every((value) => !other.includes(value))
         );
       });
       if (!split) {
         problems.push(
-          `${left.key} (${left.unit}) and ${right.key} (${right.unit}) both read "${left.derivedFrom[0]}" ` +
+          `${left.label} (${left.unit}) and ${right.label} (${right.unit}) both read "${left.input}" ` +
             "with no condition that keeps them apart",
         );
       }
