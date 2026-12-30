@@ -12,6 +12,7 @@ import {
 } from "../../../../shared/.storybook/decorators";
 import {
   ADMIN_ROUTE_STORY_QUERY_OPTIONS,
+  createAdminRouteStoryLoader,
   StorybookAdminCanvasRoute,
 } from "../storybookCanvasHarness";
 import {
@@ -31,6 +32,7 @@ const meta: Meta<typeof ReviewCanvasStory> = {
   title: "Admin/Workspaces/Review",
   component: ReviewCanvasStory,
   tags: ["autodocs"],
+  loaders: [createAdminRouteStoryLoader("/review/work")],
   parameters: {
     layout: "fullscreen",
     docs: {

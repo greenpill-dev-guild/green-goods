@@ -14,6 +14,7 @@ import {
 } from "../../../../shared/.storybook/decorators";
 import {
   ADMIN_ROUTE_STORY_QUERY_OPTIONS,
+  createAdminRouteStoryLoader,
   StorybookAdminCanvasRoute,
 } from "../storybookCanvasHarness";
 
@@ -31,6 +32,7 @@ const meta: Meta<typeof RouteBackedActionsInspectorStory> = {
   title: "Admin/Workspaces/ActionsSheetDescriptor",
   component: RouteBackedActionsInspectorStory,
   tags: ["autodocs"],
+  loaders: [createAdminRouteStoryLoader("/actions")],
   parameters: {
     layout: "fullscreen",
     docs: {
