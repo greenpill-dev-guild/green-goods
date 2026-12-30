@@ -1,7 +1,7 @@
 /**
  * What the Agent records about reports in PostHog, without their content (PRD-1508): each stage a
  * report's publication or decision moves through, and a regular count of the ones stuck in a stage
- * that should pass. A stalled report used to show only in the Agent's own database.
+ * that should pass. Without them a stalled report shows only in the Agent's own database.
  *
  * @module services/reporting/report-records
  */

@@ -78,7 +78,7 @@ describe("modules/job-queue/db", () => {
   });
 
   describe("Add and Send admission", () => {
-    const owner = "0x1111111111111111111111111111111111111111";
+    const owner = "0x1111111111111111111111111111111111111111" as const;
     const chainId = 42161;
     const proof = {
       commitmentId: 9n,

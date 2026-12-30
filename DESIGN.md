@@ -170,9 +170,9 @@ components:
 
 > Creative brief for AI design tools and coding agents. Pair this file with `.claude/skills/design/ai-ui-brief.md` plus a surface-specific DESIGN.md to produce on-brand output.
 >
-> **Usage:** pair this root file with a dialect file: `packages/admin/DESIGN.md`, `packages/client/DESIGN.pwa.md`, `packages/client/DESIGN.browser.md`, or `docs/DESIGN.md`.
+> **Usage:** pair this root file with a dialect file: `packages/hub/DESIGN.md`, `packages/app/DESIGN.pwa.md`, `packages/app/DESIGN.browser.md`, or `docs/DESIGN.md`.
 >
-> **Token contract lives in** the YAML front matter above. The root `DESIGN.md` front matter is the canonical DesignMD source; dialect files such as `packages/admin/DESIGN.md`, `packages/client/DESIGN.pwa.md`, `packages/client/DESIGN.browser.md`, and `docs/DESIGN.md` extend it. Generated artifacts and runtime documentation should be regenerated from this source. `packages/shared/src/styles/theme.css` is the runtime projection that consumes generated DesignMD tokens; it is not the source of truth.
+> **Token contract lives in** the YAML front matter above. The root `DESIGN.md` front matter is the canonical DesignMD source; dialect files such as `packages/hub/DESIGN.md`, `packages/app/DESIGN.pwa.md`, `packages/app/DESIGN.browser.md`, and `docs/DESIGN.md` extend it. Generated artifacts and runtime documentation should be regenerated from this source. `packages/shared/src/styles/theme.css` is the runtime projection that consumes generated DesignMD tokens; it is not the source of truth.
 
 ## Relationship to Codebase
 
@@ -346,7 +346,7 @@ Before shipping copy:
 - [ ] Would it make sense to someone who's never heard of web3?
 - [ ] Is it shorter than your first draft?
 
-The full guideline (audiences, the three dialects, claims discipline, the pre-ship checklist, localization) is the docs page [Brand voice guidelines](docs/docs/reference/brand-voice.mdx), also reachable as `.claude/brand-voice-guidelines.md`; this section stays the voice core it restates. Surface-specific copy patterns (browser editorial, PWA gardener-facing, admin utility) live in the matching prompt contracts: [`.claude/skills/design/prompt-contract.md`](.claude/skills/design/prompt-contract.md) (admin) and [`.claude/skills/design/client-prompt-contract.md`](.claude/skills/design/client-prompt-contract.md) (client).
+The full guideline (audiences, the three dialects, claims discipline, the pre-ship checklist, localization) is the docs page [Brand voice guidelines](docs/docs/reference/brand-voice.mdx), also reachable as `.claude/brand-voice-guidelines.md`; this section stays the voice core it restates. Surface-specific copy patterns (browser editorial, PWA gardener-facing, admin utility) live in the matching prompt contracts: [`.claude/skills/design/prompt-contract.md`](.claude/skills/design/prompt-contract.md) (admin) and [`.claude/skills/design/app-prompt-contract.md`](.claude/skills/design/app-prompt-contract.md) (client).
 
 ## Quick Token Reference
 

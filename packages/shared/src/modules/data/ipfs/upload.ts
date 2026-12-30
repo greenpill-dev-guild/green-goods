@@ -17,10 +17,6 @@ import {
 } from "./client";
 import { uploadFileWithPinata, verifyPinataGatewayAvailability } from "./pinata";
 
-// ============================================================================
-// TYPES
-// ============================================================================
-
 /**
  * Context for tracking individual file uploads within a batch.
  * Pass this to get detailed tracking for each file in a multi-file upload.
@@ -66,10 +62,6 @@ export interface IpfsPinner {
   pinFile(file: File, context?: FileUploadContext): Promise<{ cid: string }>;
   pinJson(json: Record<string, unknown>, context?: JsonUploadContext): Promise<{ cid: string }>;
 }
-
-// ============================================================================
-// SHARED UPLOAD HANDLER
-// ============================================================================
 
 /**
  * Common upload handler that wraps Pinata-backed IPFS uploads with error tracking.
@@ -159,9 +151,7 @@ async function executeUpload<TContext extends { source?: string; gardenAddress?:
   }
 }
 
-// ============================================================================
 // WHAT MAY BE PINNED
-// ============================================================================
 
 /**
  * An image neither the byte-level rewrite nor a canvas could read, so it was
@@ -216,10 +206,6 @@ async function publishableFile(file: File, context: FileUploadContext): Promise<
   });
   throw refusal;
 }
-
-// ============================================================================
-// PUBLIC UPLOAD FUNCTIONS
-// ============================================================================
 
 /**
  * Uploads a file to IPFS using Pinata with comprehensive error tracking. An

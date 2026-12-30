@@ -75,7 +75,6 @@ export function GardenChipMenu({
           data-component="GardenChip"
           data-slot="menu"
         >
-          {/* Garden list */}
           {gardens.map((garden) => (
             <GardenDropdownItem
               key={garden.id}
@@ -103,7 +102,7 @@ export function GardenChipMenu({
                   // Menu row on the Hub roles (tone-aware with shared fallbacks
                   // — this popover only ever renders inside the admin shell):
                   // accent from the workspace, ink hover layer, the canonical
-                  // focus-ring role. Previously client-green + raw primary ring.
+                  // focus-ring role.
                   "flex w-full items-center gap-2 rounded-lg px-3 py-2 type-label",
                   "[color:rgb(var(--tone-on-surface-accent,var(--primary-on-surface)))]",
                   "hover:bg-[rgb(var(--m3-on-surface,var(--text-strong-950))/0.08)]",
@@ -124,10 +123,6 @@ export function GardenChipMenu({
     </Popover.Root>
   );
 }
-
-// ----------------------------------------------------------------------------
-// Dropdown item sub-component
-// ----------------------------------------------------------------------------
 
 interface GardenDropdownItemProps {
   label: string;

@@ -1,10 +1,9 @@
 /**
  * The garden screen's paged work read.
  *
- * Reading a garden used to mean every work attestation it ever had, plus a
- * second query for every approval on the chain, joined in memory. This is the
- * bounded replacement: one page of the newest works, and the approvals for
- * exactly those works. It lives beside `eas.ts` rather than inside it because
+ * One page of the newest works, and the approvals for exactly those works,
+ * rather than every work attestation a garden ever had joined in memory with
+ * every approval on the chain. It lives beside `eas.ts` rather than inside it because
  * it is the only read shaped by what one screen shows at a time.
  *
  * @module modules/data/eas-work-list

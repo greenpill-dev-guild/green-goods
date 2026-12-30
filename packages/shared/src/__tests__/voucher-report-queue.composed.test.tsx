@@ -11,7 +11,7 @@
 
 import "fake-indexeddb/auto";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { useVoucherConsole } from "../hooks/admin-ui/pool/useVoucherConsole";
+import { useVoucherConsole } from "../hooks/hub-ui/pool/useVoucherConsole";
 import {
   UNAVAILABLE_VOUCHER_CONSOLE,
   type VoucherBooking,

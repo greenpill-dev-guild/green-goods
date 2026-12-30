@@ -29,7 +29,7 @@ import type { Address } from "../../types/domain";
 import { CommitmentPoolingModuleABI } from "../../utils/blockchain/contracts";
 import type { BatchBudget } from "../transactions/batch-types";
 import type { ContractCall, TransactionSender } from "../transactions/types";
-import { type CopyEditProgress, type CopyEditStatus, sendCopyEdits } from "./copy-edit-send";
+import { type CopyEditProgress, sendCopyEdits } from "./copy-edit-send";
 import { type CreationSendMode, copiesSendMode } from "./creation-send";
 import { CONSIDERATION_RAIL_ORDINAL, type DeclaredConsiderationInput } from "./job-types";
 
@@ -70,8 +70,6 @@ export function rewardEditSendMode(
   return copiesSendMode(sender, chainId, "reward-edits", rewardEditBudget(chainId));
 }
 
-/** Where one copy of a reward edit stands; the same shape every term edit reports. */
-export type RewardEditStatus = CopyEditStatus;
 export type RewardEditProgress = CopyEditProgress;
 
 /** A reward in G$ on the Celo settlement rail, or no reward at all for zero. */

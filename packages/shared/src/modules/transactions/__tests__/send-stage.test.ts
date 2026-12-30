@@ -2,12 +2,12 @@ import { describe, expect, it, vi } from "vitest";
 import en from "../../../i18n/en.json";
 import es from "../../../i18n/es.json";
 import pt from "../../../i18n/pt.json";
-import { SEND_STAGE_WORDS, type SendStage, withSendStageReports } from "../send-stage";
+import { SEND_STAGE_WORDS, withSendStageReports } from "../send-stage";
 
 // TEST-QUALITY: allow-small-test-file - the one set of stage words, pinned against each catalog the App, the Hub and the bot read, and when a send says them
 
 const CATALOGS = { en, es, pt } as Record<string, Record<string, string>>;
-const STAGES: SendStage[] = ["wallet", "confirming", "still-confirming", "safe-signers"];
+const STAGES = ["wallet", "confirming", "still-confirming", "safe-signers"] as const;
 const messages = STAGES.flatMap((stage) => {
   const { label, detail, stopped } = SEND_STAGE_WORDS[stage];
   return [label, detail, stopped].filter((message) => message !== undefined);

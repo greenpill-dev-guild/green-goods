@@ -4,6 +4,7 @@ import { getTransactionScopeKey, type TxResult } from "../modules/transactions/t
 import { persist } from "zustand/middleware";
 
 import {
+  createDefaultGardenForm,
   createGardenSchema,
   type GardenStepId,
   gardenStepFields,
@@ -100,20 +101,7 @@ const defaultSteps: CreateGardenStep[] = [
   { id: "review", title: "Review and Create", description: "Confirm your setup" },
 ];
 
-export function createEmptyGardenForm(): CreateGardenFormState {
-  return {
-    name: "",
-    slug: "",
-    description: "",
-    location: "",
-    bannerImage: "",
-    metadata: "",
-    openJoining: false,
-    domains: [],
-    gardeners: [],
-    stewards: [],
-  };
-}
+export const createEmptyGardenForm: () => CreateGardenFormState = createDefaultGardenForm;
 
 /**
  * Sanitizes and normalizes an Ethereum address.

@@ -27,7 +27,7 @@ loads `agent-manifest.generated.json`.
 
 `bun run check --only ontology` performs exact checks for declared Solidity, GraphQL, and TypeScript
 vocabularies; EAS schema shapes; mappings; formal definitions and public glossary links; stable source symbols; generated
-artifacts; the pack version and the words it retired; every term's publication value; record types named in the
+artifacts; the tests that rules name; the pack version and the words it retired; every term's publication value; record types named in the
 Hypercerts lexicon; and the bidirectional drift baseline. It validates state-machine
 structure, planned implementation arrival, and evidence-file presence.
 
@@ -59,6 +59,41 @@ that its contents still support a claim.
    changed, raise `pack.version` as the next section says, then regenerate.
 4. If temporary drift is intentional, add one bounded baseline entry with an owner, expiry, and
    concrete burn-down direction.
+
+## Rules and their tests
+
+A live rule in `constraints` is confirmed once it names the test that proves it. Compare the rule with the
+code first, then give it:
+
+- `tested_by`: the file, and the Foundry function or the exact title of a plain `it` or `test`. The gate
+  fails when it can't find that test, or finds it only as `it.skip`. It does not find an `it.each` title.
+  Never name a test that needs a flag or an RPC to run: the gate can't tell, so it would pass unproven.
+- `applies_to`: values of the `layer` term. A rule proved by a contract test applies to `public-chain`.
+- A `symbol` for each place that enforces it. Line numbers move, and nothing notices.
+
+A rule about who may act needs a test on the real garden account. The resolver unit tests use a stand-in
+garden where one role never brings another's permissions, so they refuse people a real garden lets through.
+
+List the test's file in the Ontology workflow and in `scripts/data/validation-policy.json`, so a change to
+it starts the check. A fixture test names any file you miss. A rule with neither field shows as "no test
+named yet".
+
+## Old evidence
+
+Every capability and safe claim carries `verified_at`, the day someone last checked it. The agent manifest
+holds every date, and each generated page that shows a status or a claim shows its date beside it.
+
+`node scripts/quality/drift-check.mjs --scope ontology` lists each one nobody has checked in 90 days,
+and any dated in the future.
+The list is advisory: age alone never fails a run. To re-check one:
+
+1. Read the claim, its evidence files and today's code. Where it says something is live, look at the live
+   thing too, with read-only contract calls and the public site.
+2. If it still holds, set `verified_at` to today and reword any note that has aged.
+3. If it changed, bring the maintainer what changed and the wording you propose before you edit the claim.
+4. Follow the [change protocol](#change-protocol). A new date is a patch raise.
+
+Never move a date without checking. An old date is honest, and a wrong one hides the problem for 90 days.
 
 ## The pack version
 

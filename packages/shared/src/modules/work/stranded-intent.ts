@@ -88,7 +88,7 @@ export type StrandedDecisionLookup = (
   } & LookupWindow
 ) => Promise<LookupResult>;
 
-export interface StrandedIntentDependencies<Lookup, Payload> {
+interface StrandedIntentDependencies<Lookup, Payload> {
   now: () => number;
   lookUp: Lookup;
   persist: (job: Job<Payload>) => Promise<void>;

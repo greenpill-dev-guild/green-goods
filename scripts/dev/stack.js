@@ -12,10 +12,10 @@ import {
  * Usage:
  *   node scripts/dev/stack.js                 # default: local app services
  *   node scripts/dev/stack.js full            # local services + docs, Storybook, browser
- *   node scripts/dev/stack.js web             # client, admin, docs, storybook, browser
+ *   node scripts/dev/stack.js web             # app, hub, docs, storybook, browser
  *   node scripts/dev/stack.js status          # inspect port/service ownership
  *   node scripts/dev/stack.js stop            # stop services owned by GREEN_GOODS_DEV_OWNER
- *   node scripts/dev/stack.js client admin    # custom subset (any app name from ecosystem.config.cjs)
+ *   node scripts/dev/stack.js app hub    # custom subset (any app name from ecosystem.config.cjs)
  */
 
 import net from "node:net";
@@ -58,7 +58,7 @@ const CONNECTION_KEYS = [
 // limit reuse like the connection settings do, but stay out of CONNECTION_KEYS because they do not
 // change what the startup smoke checks.
 const SERVER_KEYS = ["GREEN_GOODS_DEV_LAN", "VITE_ENABLE_SW_DEV"];
-const BROWSER_APPS = ["client", "admin", "docs"];
+const BROWSER_APPS = ["app", "hub", "docs"];
 
 
 
@@ -68,8 +68,8 @@ const validNames = new Set([...Object.values(groups).flat(), "tunnel"]);
 // browser) finish their work without listening on a deterministic port.
 const portsByApp = {
   "anvil-arbitrum": [3009],
-  client: [3001],
-  admin: [3002],
+  app: [3001],
+  hub: [3002],
   docs: [3003],
   storybook: [3004],
   agent: [3005],
@@ -126,7 +126,7 @@ function usage(stream = process.stdout) {
       `Apps: ${[...validNames].join(", ")}`,
       "",
       "Set GREEN_GOODS_DEV_OWNER to a stable agent/session ID when detached stop authority is needed.",
-      "Set GREEN_GOODS_DEV_LAN=true to open the client and admin servers to the local network.",
+      "Set GREEN_GOODS_DEV_LAN=true to open the app and hub servers to the local network.",
       "",
     ].join("\n")
   );

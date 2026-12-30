@@ -71,8 +71,8 @@ No tag, GitHub Release or community publication is claimed by this guide.
 | Source | Role |
 |---|---|
 | [Shared chain configuration](../../../packages/shared/src/config/blockchain.ts) | Runtime protocol-read fallback |
-| [Client Vite configuration](../../../packages/client/vite.config.ts) | Client build fallback |
-| [Admin Vite configuration](../../../packages/admin/vite.config.ts) | Admin build fallback |
+| [Client Vite configuration](../../../packages/app/vite.config.ts) | Client build fallback |
+| [Admin Vite configuration](../../../packages/hub/vite.config.ts) | Admin build fallback |
 | [IPFS repinning](../../../scripts/ops/ipfs-repin.ts) | Operational read fallback |
 | [Production smoke](../../../scripts/dev/smoke-prod.js) | Smoke-check endpoint |
 | [Service coordinator](../../../scripts/dev/stack.js) | Production-backed local service endpoint |

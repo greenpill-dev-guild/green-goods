@@ -34,12 +34,12 @@
   },
   "taxonomy": {
     "initiative": "engineering-quality",
-    "tracks": ["shared", "docs", "client"],
+    "tracks": ["shared", "docs", "app"],
     "work_types": ["research", "implementation"],
     "surfaces": [
       "packages/shared/src/ontology",
       "packages/shared/src/i18n",
-      "packages/client/src/views/Public/Privacy.tsx",
+      "packages/app/src/views/Public/Privacy.tsx",
       "docs/docs/reference",
       "docs/docs/community/steward-guide"
     ],

@@ -15,6 +15,7 @@ import { gardensKeys } from "../../config/query-keys/garden";
 import type { Address } from "../../types/domain";
 import { GARDENS_MODULE_ABI } from "../../utils/blockchain/abis/conviction";
 import { COOKIE_JAR_MODULE_ABI } from "../../utils/blockchain/abis/cookie-jar";
+import { GARDEN_NAME_RESERVE_ABI } from "../../utils/blockchain/abis/garden";
 import { OCTANT_MODULE_ABI } from "../../utils/blockchain/abis/octant";
 import { isUnansweredContractRead } from "../../utils/blockchain/contract-reads";
 import {
@@ -68,7 +69,7 @@ export type GardenSetupStepId =
  * not the person viewing), `team` only through the Green Goods team, `waiting` once the Green Goods
  * name fund can pay for it.
  */
-export type GardenSetupFix = "self" | "owner" | "team" | "waiting";
+type GardenSetupFix = "self" | "owner" | "team" | "waiting";
 
 export interface GardenSetupStep {
   id: GardenSetupStepId;
@@ -148,7 +149,7 @@ async function readGardenSetup(garden: Address, chainId: number): Promise<Garden
       [garden]
     ),
     // A token from before the reserve has no such read, and so nothing to pay a name with.
-    read<bigint>(contracts.gardenToken, GardenTokenABI, "gardenNameReserve", []),
+    read<bigint>(contracts.gardenToken, GARDEN_NAME_RESERVE_ABI, "gardenNameReserve", []),
     read<readonly [bigint, Address, bigint]>(garden, CROSS_CHAIN_SETUP_ABI, "token", []),
     read<bigint>(contracts.gardenToken, CROSS_CHAIN_SETUP_ABI, "firstUpgradeableTokenId", []),
     read<Address>(contracts.gardenToken, CROSS_CHAIN_SETUP_ABI, "stewardSafeBootstrap", []),

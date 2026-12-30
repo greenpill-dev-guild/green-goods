@@ -3,9 +3,9 @@ audience: community
 owner: docs
 status: prepared
 source_of_truth:
-  - packages/client/index.html
-  - packages/client/src/content/publicSocialPreviews.ts
-  - packages/admin/index.html
+  - packages/app/index.html
+  - packages/app/src/content/publicSocialPreviews.ts
+  - packages/hub/index.html
   - docs/docusaurus.config.ts
   - docs/releases/2.0.0/announcement.md
 ---
@@ -28,15 +28,15 @@ The Admin Open Graph description still says "operators". Use the visible role na
 > A workspace for Garden Stewards to coordinate promises, review documented work, and manage Garden access.
 
 These proposed HTML changes are not implemented by this documentation update. The owning
-files are `packages/client/index.html` and `packages/admin/index.html`. A release message can
+files are `packages/app/index.html` and `packages/hub/index.html`. A release message can
 use a cleared image attachment while the metadata correction is reviewed separately.
 
 ## Images
 
 | Surface | Current asset | Recommendation |
 |---|---|---|
-| Public Client | `packages/client/public/social-home-hero.png`, 1200 by 630 | The current public hero can remain as evergreen branding. Create a separate 2.0 announcement card with "Promises, work, and review" and "Built with pilot communities". Keep the headline legible at small sizes; omit navigation and app-install controls from the new card. |
-| Admin | `packages/admin/public/social-image.webp` | Replace before sharing an Admin link as release media. The current image says "operators", "Certify" and "needs", and shows an older fixture workspace. Use a cleared current Hub view, Steward wording and included review capabilities. |
+| Public Client | `packages/app/public/social-home-hero.png`, 1200 by 630 | The current public hero can remain as evergreen branding. Create a separate 2.0 announcement card with "Promises, work, and review" and "Built with pilot communities". Keep the headline legible at small sizes; omit navigation and app-install controls from the new card. |
+| Admin | `packages/hub/public/social-image.webp` | Replace before sharing an Admin link as release media. The current image says "operators", "Certify" and "needs", and shows an older fixture workspace. Use a cleared current Hub view, Steward wording and included review capabilities. |
 | Docs | `docs/static/img/green-goods-social-card.webp` | Replace before sharing a Docs link as release media. The current image contains the old "Operator Guide" and older claims. Use a simple Docs title card or a current cleared Docs view. |
 
 No new image generation or replacement is claimed. The six request screenshots in
@@ -46,11 +46,11 @@ The Garden Promises and steward Hub still need candidate screenshots cleared for
 
 **Update, November 8, 2026.** The table above records the October 13 review. The separate
 announcement card now exists as the [pilot release card](media/README.md#pilot-release-card). On
-October 23 the Admin and Docs images were replaced by `packages/admin/public/social-card.webp` and
+October 23 the Admin and Docs images were replaced by `packages/hub/public/social-card.webp` and
 `docs/static/img/social/green-goods-docs.webp`, and the public home card became
-`packages/client/public/social-home.png`. The Admin description is now in
-`packages/admin/index.html`. The website's preview copy comes from
-`packages/client/src/content/publicSocialPreviews.ts`, which uses the brand voice descriptor rather
+`packages/app/public/social-home.png`. The Admin description is now in
+`packages/hub/index.html`. The website's preview copy comes from
+`packages/app/src/content/publicSocialPreviews.ts`, which uses the brand voice descriptor rather
 than the pilot sentence proposed above.
 
 ## Before announcement

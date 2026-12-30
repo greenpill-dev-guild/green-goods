@@ -365,30 +365,3 @@ export async function createPasskey(userName: string): Promise<P256Credential> {
 
   return credential;
 }
-
-// ============================================================================
-// AVAILABILITY CHECK
-// ============================================================================
-
-/**
- * Check if passkeys are available on this device/browser.
- * Uses the Web Authentication API availability check.
- */
-export async function isPasskeyAvailable(): Promise<boolean> {
-  try {
-    // Check if WebAuthn is supported
-    if (!window.PublicKeyCredential) {
-      return false;
-    }
-
-    // Check if platform authenticator (biometric/device) is available
-    if (typeof PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable === "function") {
-      return await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable();
-    }
-
-    // Fallback: assume available if WebAuthn exists
-    return true;
-  } catch {
-    return false;
-  }
-}

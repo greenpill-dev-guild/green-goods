@@ -15,27 +15,27 @@ next_steps: "/community/steward-guide/"
 persona_context: "Stewards looking after a garden's money and explaining it to their community."
 source_of_truth:
   - packages/shared/src/config/app.ts
-  - packages/admin/src/views/Community/index.tsx
-  - packages/admin/src/views/Community/components/CommunityEndowmentTab.tsx
-  - packages/admin/src/views/Community/components/CommunityPayoutsTab.tsx
-  - packages/admin/src/views/Garden/Vault.tsx
-  - packages/admin/src/components/Vault/PositionCard.tsx
-  - packages/admin/src/components/Vault/HarvestOutcomeAlerts.tsx
-  - packages/admin/src/views/Review/components/CookieJarPayoutPanel.tsx
-  - packages/admin/src/views/Review/components/CookieJarPayoutCard.tsx
-  - packages/admin/src/views/Review/components/CookieJarDepositModal.tsx
-  - packages/admin/src/views/Review/components/CookieJarWithdrawModal.tsx
+  - packages/hub/src/views/Community/index.tsx
+  - packages/hub/src/views/Community/components/CommunityEndowmentTab.tsx
+  - packages/hub/src/views/Community/components/CommunityPayoutsTab.tsx
+  - packages/hub/src/views/Garden/Vault.tsx
+  - packages/hub/src/components/Vault/PositionCard.tsx
+  - packages/hub/src/components/Vault/HarvestOutcomeAlerts.tsx
+  - packages/hub/src/views/Review/components/CookieJarPayoutPanel.tsx
+  - packages/hub/src/views/Review/components/CookieJarPayoutCard.tsx
+  - packages/hub/src/views/Review/components/CookieJarDepositModal.tsx
+  - packages/hub/src/views/Review/components/CookieJarWithdrawModal.tsx
   - packages/shared/src/hooks/cookie-jar/useCookieJarAdmin.ts
-  - packages/admin/src/views/Garden/Pool/PoolFundingSection.tsx
-  - packages/admin/src/views/Garden/Pool/PoolFundingDialog.tsx
-  - packages/client/src/views/Home/WalletSheet/Send/WalletSupportHistory.tsx
+  - packages/hub/src/views/Garden/Pool/PoolFundingSection.tsx
+  - packages/hub/src/views/Garden/Pool/PoolFundingDialog.tsx
+  - packages/app/src/views/Home/WalletSheet/Send/WalletSupportHistory.tsx
   - packages/contracts/deployments/42220-settlement-safes.json
   - packages/contracts/deployments/100-pilot-downstream.json
   - packages/shared/src/modules/commitment-pooling/service-access-live-config.ts
   - packages/shared/src/modules/commitment-pooling/service-issuer-live-config.ts
   - packages/shared/src/modules/commitment-pooling/service-access-live.ts
   - packages/shared/src/hooks/commitment-pooling/useVoucherWallet.ts
-  - packages/shared/src/hooks/admin-ui/pool/useVoucherConsole.ts
+  - packages/shared/src/hooks/hub-ui/pool/useVoucherConsole.ts
   - packages/contracts/src/accounts/Garden.sol
   - packages/contracts/src/modules/Hats.sol
   - packages/contracts/src/resolvers/Work.sol
@@ -130,7 +130,7 @@ Open **Community** and choose the **Endowment** tab. There is one card for each 
 
 <GuideImage src="/img/screenshots/guide-garden-endowment.webp" alt="A DAI endowment card shows 250 DAI net deposited, 4 DAI accruing, three depositors and two harvests." loading="lazy" width="464" height="353" className="gg-figure" maxWidth="480px">
 
-Each token has its own balance and yield.
+Each token has its own balance and yield. This picture was taken before new endowment deposits were paused, so it still shows **Deposit**.
 
 </GuideImage>
 
@@ -158,7 +158,7 @@ Check the recorded distribution result, not only the submitted transaction.
 
 ### Deposit or withdraw your own money
 
-**Deposit** and **Withdraw** on the card work on your own deposit, the same way they do for any funder. You cannot withdraw anyone else's.
+New endowment deposits are paused in every garden for now, so the card has no **Deposit** button until they reopen. **Withdraw** works on your own deposit, the same way it does for any funder. You cannot withdraw anyone else's.
 
 ### Pause in an emergency
 

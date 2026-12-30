@@ -13,10 +13,6 @@ import { MOCK_ADDRESSES, MOCK_TX_HASH } from "../../test-utils/mock-factories";
 import { renderHookWithQueryClient } from "../../test-utils/query-client-render";
 import { MOCK_CONTRACT_ABI } from "../../test-utils/transaction-fakes";
 
-// ============================================
-// Mocks
-// ============================================
-
 const mockWriteContractAsync = vi.fn();
 const mockSendUserOperation = vi.fn();
 const mockWaitForTransactionReceipt = vi.fn().mockResolvedValue({ status: "success" });
@@ -42,7 +38,6 @@ let mockResolverAvailable = true;
 let mockAuthMode: "wallet" | "passkey" | "embedded" | null = "passkey";
 let mockSmartAccountRef: typeof mockSmartAccountClient | null = mockSmartAccountClient;
 
-// Mock useUser
 vi.mock("../../../hooks/auth/useUser", () => ({
   useUser: () => ({
     authMode: mockAuthMode,
@@ -57,7 +52,6 @@ vi.mock("../../../hooks/blockchain/useChainConfig", () => ({
   useCurrentChain: () => 42161,
 }));
 
-// Mock wagmi
 vi.mock("wagmi", () => ({
   useWriteContract: () => ({
     writeContractAsync: mockWriteContractAsync,
@@ -92,10 +86,6 @@ vi.mock("../../../config/wallet-config", () => ({
 
 import { useContractTxSender } from "../../../hooks/blockchain/useContractTxSender";
 
-// ============================================
-// Test helpers
-// ============================================
-
 // Use a valid 20-byte hex address for ABI encoding (viem validates address args)
 const VALID_RECIPIENT = "0x1111111111111111111111111111111111111111" as const;
 
@@ -105,10 +95,6 @@ const TEST_REQUEST = {
   functionName: "transfer",
   args: [VALID_RECIPIENT, 1000n] as readonly unknown[],
 };
-
-// ============================================
-// Tests
-// ============================================
 
 describe("useContractTxSender", () => {
   beforeEach(() => {
@@ -123,9 +109,7 @@ describe("useContractTxSender", () => {
   });
   afterEach(() => vi.unstubAllEnvs());
 
-  // ------------------------------------------
   // Passkey mode (smart account)
-  // ------------------------------------------
 
   describe("passkey mode", () => {
     beforeEach(() => {
@@ -196,9 +180,7 @@ describe("useContractTxSender", () => {
     });
   });
 
-  // ------------------------------------------
   // Wallet mode (wagmi writeContractAsync)
-  // ------------------------------------------
 
   describe("wallet mode", () => {
     beforeEach(() => {
@@ -284,9 +266,7 @@ describe("useContractTxSender", () => {
     });
   });
 
-  // ------------------------------------------
   // Edge cases: passkey auth but no smart account
-  // ------------------------------------------
 
   describe("passkey mode without smart account", () => {
     // The factory fails closed rather than reaching for wagmi: signing a passkey

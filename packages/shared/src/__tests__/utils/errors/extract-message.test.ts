@@ -1,27 +1,15 @@
 /**
- * extractErrorMessage & extractErrorMessageOr Tests
+ * extractErrorMessage Tests
  *
  * Tests message extraction from all supported input types:
  * string, Error, object with message, primitives, null/undefined.
  */
 
 import { describe, expect, it } from "vitest";
-import {
-  extractErrorMessage,
-  extractErrorMessageOr,
-  withoutQuotedRequest,
-} from "../../../utils/errors/extract-message";
+import { extractErrorMessage, withoutQuotedRequest } from "../../../utils/errors/extract-message";
 import { passkeyServerRefusal } from "../../test-utils/passkey-server-refusal";
 
-// ============================================
-// extractErrorMessage
-// ============================================
-
 describe("extractErrorMessage", () => {
-  // ------------------------------------------
-  // String inputs
-  // ------------------------------------------
-
   describe("string inputs", () => {
     it("returns string errors as-is", () => {
       expect(extractErrorMessage("Simple error")).toBe("Simple error");
@@ -35,10 +23,6 @@ describe("extractErrorMessage", () => {
       expect(extractErrorMessage("  leading and trailing  ")).toBe("  leading and trailing  ");
     });
   });
-
-  // ------------------------------------------
-  // Error instances
-  // ------------------------------------------
 
   describe("Error instances", () => {
     it("extracts message from Error objects", () => {
@@ -58,9 +42,7 @@ describe("extractErrorMessage", () => {
     });
   });
 
-  // ------------------------------------------
   // Object with message property
-  // ------------------------------------------
 
   describe("object with message property", () => {
     it("extracts message from plain object", () => {
@@ -80,9 +62,7 @@ describe("extractErrorMessage", () => {
     });
   });
 
-  // ------------------------------------------
   // Other values (String(value) fallback)
-  // ------------------------------------------
 
   describe("other values", () => {
     it("stringifies numbers", () => {
@@ -114,45 +94,6 @@ describe("extractErrorMessage", () => {
     });
   });
 });
-
-// ============================================
-// extractErrorMessageOr
-// ============================================
-
-describe("extractErrorMessageOr", () => {
-  it("returns extracted message when non-empty", () => {
-    expect(extractErrorMessageOr(new Error("Msg"), "Default")).toBe("Msg");
-  });
-
-  it("returns extracted string when non-empty", () => {
-    expect(extractErrorMessageOr("Hello", "Default")).toBe("Hello");
-  });
-
-  it("does not use fallback for null (stringified to 'null' which is non-empty)", () => {
-    // String(null) = "null" — a non-empty string, so fallback is not used
-    expect(extractErrorMessageOr(null, "Unknown error")).toBe("null");
-  });
-
-  it("returns fallback for empty string", () => {
-    expect(extractErrorMessageOr("", "Default message")).toBe("Default message");
-  });
-
-  it("returns fallback for whitespace-only string", () => {
-    expect(extractErrorMessageOr("   ", "Fallback")).toBe("Fallback");
-  });
-
-  it("returns fallback for Error with empty message", () => {
-    expect(extractErrorMessageOr(new Error(""), "Fallback")).toBe("Fallback");
-  });
-
-  it("does not use fallback when message has content", () => {
-    expect(extractErrorMessageOr({ message: "content" }, "Fallback")).toBe("content");
-  });
-});
-
-// ============================================
-// withoutQuotedRequest
-// ============================================
 
 describe("withoutQuotedRequest", () => {
   it("drops the address and the request a passkey server refusal quotes, and nothing else", async () => {

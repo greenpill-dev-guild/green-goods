@@ -8,7 +8,7 @@ import type { Address } from "../../types/domain";
 import type { GardenSignalPool } from "../../types/gardens-community";
 import { GARDENS_MODULE_ABI } from "../../utils/blockchain/abis/conviction";
 import { normalizeAddress } from "../../utils/blockchain/address";
-import { fetchGardensModuleAddress } from "../../utils/blockchain/garden-modules";
+import { readGardensModule } from "../../utils/blockchain/garden-modules";
 import { annotateGardenSignalPools } from "../../utils/blockchain/garden-yield-wiring";
 import { useCurrentChain } from "../blockchain/useChainConfig";
 
@@ -27,13 +27,13 @@ async function readTypedHypercertPool(
 
   // A failed read fails the query: without this address every pool, the
   // hypercert pool included, would be labeled an action pool.
-  return (await readContract(getWagmiConfig(), {
+  return await readContract(getWagmiConfig(), {
     address: gardensModule,
     abi: GARDENS_MODULE_ABI,
     functionName: "gardenHypercertSignalPools",
     args: [gardenAddress],
     chainId,
-  })) as Address;
+  });
 }
 
 /**
@@ -53,16 +53,19 @@ export function useGardenPools(gardenAddress?: Address, options: UseGardenPoolsO
     queryKey: communityKeys.pools(normalizedGarden ?? "", chainId),
     queryFn: async (): Promise<GardenSignalPool[]> => {
       if (!normalizedGarden) return [];
-      const garden = normalizedGarden as Address;
-      const gardensModule = await fetchGardensModuleAddress(garden, chainId);
+      const garden = normalizedGarden;
+      const lookup = await readGardensModule(garden, chainId);
+      const gardensModule = lookup.status === "found" ? lookup.address : undefined;
       const typedHypercertPool = await readTypedHypercertPool(gardensModule, garden, chainId);
 
-      // Fast path: use subgraph when community address is known
+      // Fast path: the subgraph lists the pools without the module, so an unreadable module
+      // still leaves the list readable here.
       if (communityAddress) {
         return getGardenPoolsFromSubgraph(communityAddress, garden, chainId, typedHypercertPool);
       }
 
-      // Fallback: RPC resolution
+      // Fallback: RPC resolution. Without the module the pools are unknown, not absent.
+      if (lookup.status === "unreadable") throw lookup.error;
       if (!gardensModule) return [];
 
       const [poolAddresses, resolvedCommunity] = await Promise.all([
@@ -88,7 +91,7 @@ export function useGardenPools(gardenAddress?: Address, options: UseGardenPoolsO
         poolAddresses: addresses,
         typedHypercertPoolAddress: typedHypercertPool,
         gardenAddress: garden,
-        communityAddress: resolvedCommunity as Address,
+        communityAddress: resolvedCommunity,
       });
     },
     enabled: enabled && Boolean(normalizedGarden),
@@ -97,7 +100,7 @@ export function useGardenPools(gardenAddress?: Address, options: UseGardenPoolsO
 
   return {
     ...query,
-    pools: (query.data ?? []) as GardenSignalPool[],
+    pools: query.data ?? [],
     /** The list has been read. Until it has, no pool may be shown as missing or offered for creation. */
     poolsRead: query.data !== undefined,
     /** The first read failed: the list is unknown, not empty. */

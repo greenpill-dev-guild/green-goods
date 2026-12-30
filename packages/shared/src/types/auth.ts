@@ -48,18 +48,3 @@ export type WalletRestoreState = "restoring" | "failed";
  * - 'connect_error': the wallet chooser reported a failed connection
  */
 export type WalletConnectFailure = "timeout" | "connect_error";
-
-/**
- * Base authentication context properties
- * All auth providers should include these core fields
- */
-export interface BaseAuthContext {
-  /** Whether the auth provider has finished initializing */
-  isReady: boolean;
-  /** Whether the user is currently authenticated */
-  isAuthenticated: boolean;
-  /** Whether an authentication action is in progress */
-  isAuthenticating?: boolean;
-  /** Current authentication mode */
-  authMode: AuthMode;
-}
