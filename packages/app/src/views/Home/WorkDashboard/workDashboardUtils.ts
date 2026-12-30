@@ -14,6 +14,11 @@ export function isOnThisDevice(work: Work): boolean {
   );
 }
 
+export const REFRESH_FAILED = {
+  id: "app.workDashboard.refreshFailed",
+  defaultMessage: "Couldn't refresh. Try again.",
+} as const;
+
 export function oldestTime(...times: Array<number | undefined>): number | undefined {
   const known = times.filter((time): time is number => typeof time === "number" && time > 0);
   return known.length > 0 ? Math.min(...known) : undefined;

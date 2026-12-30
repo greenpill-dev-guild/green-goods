@@ -39,6 +39,7 @@ import {
   extractWorkGardenIds,
   isOnThisDevice,
   oldestTime,
+  REFRESH_FAILED,
   receivedApprovalsToWorks,
   resolveWorkNavigation,
 } from "./workDashboardUtils";
@@ -310,10 +311,7 @@ export const WorkDashboard: React.FC<WorkDashboardProps> = ({ className, onClose
   const reportReadFailure = () =>
     toastService.error({
       id: "work-dashboard-refresh",
-      message: intl.formatMessage({
-        id: "app.workDashboard.refreshFailed",
-        defaultMessage: "Couldn't refresh. Try again.",
-      }),
+      message: intl.formatMessage(REFRESH_FAILED),
       context: "workDashboard",
       suppressLogging: true,
     });
@@ -321,21 +319,17 @@ export const WorkDashboard: React.FC<WorkDashboardProps> = ({ className, onClose
   const handleRefresh = async () => {
     if (isRefreshing) return;
     setIsRefreshing(true);
-    const succeeded = (result: { status: string }) => result.status !== "error";
+    const succeeded = (read: Promise<{ status: string }>) =>
+      read.then(
+        (result) => result.status !== "error",
+        () => false
+      );
     const outcomes = await Promise.all([
       needsReview.refetch().catch(() => false),
       queuedDecisions.refetch().catch(() => false),
-      refetchMyWorks()
-        .then(succeeded)
-        .catch(() => false),
-      refetchApprovals()
-        .then(succeeded)
-        .catch(() => false),
-      myApprovalsEnabled
-        ? refetchMyApprovals()
-            .then(succeeded)
-            .catch(() => false)
-        : true,
+      succeeded(refetchMyWorks()),
+      succeeded(refetchApprovals()),
+      myApprovalsEnabled ? succeeded(refetchMyApprovals()) : true,
     ]);
     if (!mountedRef.current) return;
     setIsRefreshing(false);

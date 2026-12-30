@@ -1,3 +1,4 @@
+import { REFRESH_FAILED } from "./workDashboardUtils";
 import { Button } from "@green-goods/shared/components/Button";
 import { ConfirmDialog } from "@green-goods/shared/components/Dialog/ConfirmDialog";
 import { NativeSelect } from "@green-goods/shared/components/Form/ControlPrimitives";
@@ -196,10 +197,7 @@ export const PendingTab: React.FC<PendingTabProps> = ({
             { when: formatSavedAt(intl, savedAt) }
           )
         : behind.failed.includes("myWork") && !isOffline
-          ? intl.formatMessage({
-              id: "app.workDashboard.refreshFailed",
-              defaultMessage: "Couldn't refresh. Try again.",
-            })
+          ? intl.formatMessage(REFRESH_FAILED)
           : intl.formatMessage({ id: COUNT_LABELS[pendingFilter] }, { count: shown.length });
   const showRefresh = !isOffline && !(isLoading || failed);
   const showUpload =

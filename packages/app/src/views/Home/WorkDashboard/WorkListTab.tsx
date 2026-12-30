@@ -1,3 +1,4 @@
+import { REFRESH_FAILED } from "./workDashboardUtils";
 import { Button } from "@green-goods/shared/components/Button";
 import type { Work } from "@green-goods/shared/types/domain";
 import { RiErrorWarningLine, RiLoader4Line, RiRefreshLine } from "@remixicon/react";
@@ -73,10 +74,7 @@ export const WorkListTab: React.FC<WorkListTabProps> = ({
             { when: formatSavedAt(intl, savedAt) }
           )
         : hasError && !isOffline
-          ? intl.formatMessage({
-              id: "app.workDashboard.refreshFailed",
-              defaultMessage: "Couldn't refresh. Try again.",
-            })
+          ? intl.formatMessage(REFRESH_FAILED)
           : items.length > 0 && !uncounted
             ? intl.formatMessage(messages.itemCount, { count: items.length })
             : null;
