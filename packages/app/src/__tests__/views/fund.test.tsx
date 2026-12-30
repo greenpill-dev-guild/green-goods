@@ -459,6 +459,8 @@ describe("FundPage", () => {
       });
       const grid = screen.getByTestId("public-fund-garden-grid");
       const row = within(grid).getByRole("group", { name: `${dignity.name} funding options` });
+      expect(row).toHaveTextContent("0 approved submissions");
+      expect(row).not.toHaveTextContent(/Latest /);
       expect(row.parentElement).toBe(grid.firstElementChild);
       expect(row.parentElement).toHaveClass("ring-primary-action");
       await waitFor(() => expect(scroll.mock.contexts).toContain(row.parentElement));
