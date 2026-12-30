@@ -1,0 +1,146 @@
+.guideOutline {
+  margin: 0 0 0.75rem;
+}
+
+/* Match Docusaurus's desktop sidebar breakpoint (DocRoot/Layout/Sidebar). */
+@media (min-width: 997px) {
+  .guideOutline {
+    display: none;
+  }
+}
+
+@media print {
+  .guideOutline {
+    display: none;
+  }
+}
+
+.disclosure {
+  border: 1px solid var(--ifm-color-emphasis-200);
+  border-radius: var(--radius-md, 8px);
+  background: var(--ifm-background-surface-color);
+}
+
+.summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  min-height: 44px;
+  padding: 0.55rem 0.85rem;
+  list-style: none;
+  cursor: pointer;
+  color: var(--ifm-font-color-base);
+  font-size: 0.92rem;
+  font-weight: 700;
+  line-height: 1.35;
+  border-radius: var(--radius-md, 8px);
+}
+
+.summary::-webkit-details-marker {
+  display: none;
+}
+
+.summary:focus-visible {
+  outline: 2px solid var(--ifm-color-primary);
+  outline-offset: 2px;
+}
+
+.summaryTitle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-width: 0;
+}
+
+.summaryLabel {
+  overflow-wrap: anywhere;
+}
+
+.summaryMeta {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  flex: none;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--ifm-font-color-secondary);
+}
+
+.chevron {
+  width: 1.1rem;
+  height: 1.1rem;
+  flex: none;
+  transition: transform 150ms ease;
+}
+
+.disclosure[open] .chevron {
+  transform: rotate(180deg);
+}
+
+.list {
+  list-style: none;
+  margin: 0;
+  padding: 0.4rem;
+  border-top: 1px solid var(--ifm-color-emphasis-200);
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+}
+
+.nestedList {
+  list-style: none;
+  margin: 0.15rem 0 0;
+  padding: 0 0 0 0.85rem;
+  border-left: 1px solid var(--ifm-color-emphasis-200);
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+}
+
+.item {
+  margin: 0;
+}
+
+.link {
+  display: flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 0.45rem 0.65rem;
+  border-radius: var(--radius-md, 8px);
+  color: var(--ifm-font-color-base);
+  font-size: 0.9rem;
+  line-height: 1.35;
+  text-decoration: none;
+}
+
+@media (pointer: coarse) {
+  .link {
+    min-height: 44px;
+  }
+}
+
+.link:hover {
+  background: var(--ifm-color-emphasis-100);
+  color: var(--ifm-color-primary);
+  text-decoration: none;
+}
+
+.link:focus-visible {
+  outline: 2px solid var(--ifm-color-primary);
+  outline-offset: -2px;
+}
+
+.link[aria-current="page"] {
+  background: var(--ifm-menu-color-background-active);
+  color: var(--ifm-menu-color-active);
+  font-weight: 700;
+}
+
+.groupLabel {
+  display: block;
+  padding: 0.45rem 0.65rem 0.25rem;
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--ifm-font-color-secondary);
+}

@@ -1,24 +1,33 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { type ActionConfig, type ActionMetricOutput, metricOutputProblems } from "./validation";
+import { type ActionConfig, type ActionMetricOutput, ConfigValidator, metricOutputProblems } from "./validation";
 
 const ACTIONS = JSON.parse(readFileSync(path.join(__dirname, "../../config/actions.json"), "utf8")) as {
   actions: ActionConfig[];
 };
 
-const milestone = ACTIONS.actions.find((action) => action.slug === "solar.install_milestone")!;
+function findAction(slug: string): ActionConfig {
+  const action = ACTIONS.actions.find((candidate) => candidate.slug === slug);
+  if (!action) throw new Error(`Missing configured action "${slug}"`);
+  return action;
+}
+
+const milestone = findAction("solar.install_milestone");
+const transferReceipt = findAction("waste.transfer_receipt");
+const upcycleBatch = findAction("waste.upcycle_batch");
 
 function withOutputs(action: ActionConfig, metricOutputs: ActionMetricOutput[]): ActionConfig {
   return { ...action, metricOutputs };
 }
 
 describe("metric outputs", () => {
-  it("counts each number of every configured action in one unit", () => {
+  it("counts each number of every configured action once with disjoint conditions", () => {
     const problems = ACTIONS.actions.flatMap((action) =>
       metricOutputProblems(action).map((problem) => `${action.slug}: ${problem}`),
     );
     expect(problems).toEqual([]);
+    expect(new ConfigValidator().validateActionsConfig(ACTIONS)).toBe(true);
   });
 
   it("refuses one milestone number counted as kW, kWh and Mbps whatever its type", () => {
@@ -29,6 +38,115 @@ describe("metric outputs", () => {
     ]);
     expect(metricOutputProblems(unsplit)).toHaveLength(3);
     expect(metricOutputProblems(unsplit)[0]).toContain("installedCapacityKw (kW) and batteryCapacityKwh (kWh)");
+  });
+
+  it("refuses two outputs in the same unit that read one input with no splitting condition", () => {
+    const unsplitTransfer = withOutputs(transferReceipt, [
+      { key: "verifiedDiversionKg", unit: "kg", aggregation: "sum", derivedFrom: ["amountTransferredKg"] },
+      { key: "disposalKg", unit: "kg", aggregation: "sum", derivedFrom: ["amountTransferredKg"] },
+    ]);
+    expect(metricOutputProblems(unsplitTransfer)).toEqual([
+      'verifiedDiversionKg (kg) and disposalKg (kg) both read "amountTransferredKg" with no condition that keeps them apart',
+    ]);
+
+    const unsplitBatch = withOutputs(upcycleBatch, [
+      { key: "compostProduced", unit: "kg", aggregation: "sum", derivedFrom: ["outputKg"] },
+      { key: "upcycleOutput", unit: "kg", aggregation: "sum", derivedFrom: ["outputKg"] },
+    ]);
+    expect(metricOutputProblems(unsplitBatch)).toEqual([
+      'compostProduced (kg) and upcycleOutput (kg) both read "outputKg" with no condition that keeps them apart',
+    ]);
+  });
+
+  it("refuses same-unit outputs whose conditions overlap, omit one side, or name no options", () => {
+    const overlapping = withOutputs(transferReceipt, [
+      {
+        key: "verifiedDiversionKg",
+        unit: "kg",
+        aggregation: "sum",
+        derivedFrom: ["amountTransferredKg"],
+        when: { disposition: ["Recycled", "Mixed"] },
+      },
+      {
+        key: "disposalKg",
+        unit: "kg",
+        aggregation: "sum",
+        derivedFrom: ["amountTransferredKg"],
+        when: { disposition: ["Landfilled", "Mixed"] },
+      },
+    ]);
+    expect(metricOutputProblems(overlapping)).toHaveLength(1);
+
+    const halfConditioned = withOutputs(transferReceipt, [
+      {
+        key: "verifiedDiversionKg",
+        unit: "kg",
+        aggregation: "sum",
+        derivedFrom: ["amountTransferredKg"],
+        when: { disposition: ["Recycled", "Composted"] },
+      },
+      {
+        key: "disposalKg",
+        unit: "kg",
+        aggregation: "sum",
+        derivedFrom: ["amountTransferredKg"],
+      },
+    ]);
+    expect(metricOutputProblems(halfConditioned)).toHaveLength(1);
+
+    const emptyCondition = withOutputs(upcycleBatch, [
+      {
+        key: "compostProduced",
+        unit: "kg",
+        aggregation: "sum",
+        derivedFrom: ["outputKg"],
+        when: { batchType: [] },
+      },
+      {
+        key: "upcycleOutput",
+        unit: "kg",
+        aggregation: "sum",
+        derivedFrom: ["outputKg"],
+        when: { batchType: ["Upcycled product"] },
+      },
+    ]);
+    expect(metricOutputProblems(emptyCondition)).toEqual([
+      'compostProduced: its condition on "batchType" names no options',
+      'compostProduced (kg) and upcycleOutput (kg) both read "outputKg" with no condition that keeps them apart',
+    ]);
+  });
+
+  it("refuses a multi-select input as a splitting condition", () => {
+    const multiSelectAction: ActionConfig = {
+      ...upcycleBatch,
+      uiConfig: {
+        details: {
+          inputs: [
+            { key: "outputKg", type: "number" },
+            { key: "batchType", type: "select", multiple: true, options: ["Compost", "Upcycled product"] },
+          ],
+        },
+      },
+      metricOutputs: [
+        {
+          key: "compostProduced",
+          unit: "kg",
+          aggregation: "sum",
+          derivedFrom: ["outputKg"],
+          when: { batchType: ["Compost"] },
+        },
+        {
+          key: "upcycleOutput",
+          unit: "kg",
+          aggregation: "sum",
+          derivedFrom: ["outputKg"],
+          when: { batchType: ["Upcycled product"] },
+        },
+      ],
+    };
+    expect(metricOutputProblems(multiSelectAction)).toEqual([
+      'compostProduced (kg) and upcycleOutput (kg) both read "outputKg" with no condition that keeps them apart',
+    ]);
   });
 
   it("refuses a type condition that overlaps, or names no real option", () => {

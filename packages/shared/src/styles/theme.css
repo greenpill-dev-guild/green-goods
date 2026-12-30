@@ -562,7 +562,7 @@
   /* Type roles: the one set of type names for every surface (title, body,
      label and meta), applied through the `type-*` utilities at the end of this
      file. These are the installed app's values, equal to its shared scale; the
-     Hub sets its own density in packages/admin/src/index.css. Field text is
+     Hub sets its own density in packages/hub/src/index.css. Field text is
      a control size (DL-030), kept beside the roles so fields take it by name. */
   --gg-type-title-lg-size: 1.5rem;
   --gg-type-title-lg-line: 2rem;
@@ -608,7 +608,7 @@
   --gg-type-field-tracking: -0.011em;
   /* The card title (typography.card-title): every card's one-line title, item
    * rows and media cards. 15px at 500 here, the work row's weight; the Hub
-   * sets 13px at 600 in packages/admin/src/index.css. Its own role, so a
+   * sets 13px at 600 in packages/hub/src/index.css. Its own role, so a
    * surface that moves title-sm never moves a card title. */
   --gg-type-card-title-size: 0.9375rem;
   --gg-type-card-title-line: 1.25rem;
@@ -1525,7 +1525,7 @@
    * data-site="website"; the tokens sit on :root so dialogs and sheets that
    * portal out of the shell match the page. Icon buttons stay circles and chips
    * capsules on both. The Hub sets the same tokens, plus the block,
-   * inline, icon, and hit tokens read below, in packages/admin/src/index.css
+   * inline, icon, and hit tokens read below, in packages/hub/src/index.css
    * (DL-031). */
   :root {
     --gg-button-radius: var(--radius-lg);
@@ -2815,12 +2815,12 @@
  * ============================================================================ */
 @theme {
   /* Editorial serif for the public-browser dialect.
-   * Loaded via packages/client/index.html. Tailwind's `font-serif` utility
+   * Loaded via packages/app/index.html. Tailwind's `font-serif` utility
    * resolves to this stack. Body, nav and UI take each app's own face instead:
    * Inter on the website and Plus Jakarta Sans in the installed app (on :root,
    * client index.css) and the Hub (on body, admin index.css). To trial an
    * alternative serif, see the
-   * options table in packages/client/DESIGN.browser.md → Typography. */
+   * options table in packages/app/DESIGN.browser.md → Typography. */
   --font-serif: "Fraunces", ui-serif, Georgia, Cambria, "Times New Roman", Times, serif;
 
   /* Theme base colors - use semantic tokens for dark mode support.

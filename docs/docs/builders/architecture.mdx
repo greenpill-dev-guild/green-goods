@@ -71,7 +71,7 @@ flowchart LR
 ```
 
 Follow the arrows once and you have the system. A gardener documents work in the
-[Green Goods App](./packages/client), offline if needed. The shared [job queue](./packages/shared)
+[Green Goods App](./packages/app), offline if needed. The shared [job queue](./packages/shared)
 keeps it on the device until the gardener is back online and taps Upload all. The submission then
 lands in the [contracts](./packages/contracts) as an [EAS](./integrations/eas) attestation,
 checked by a resolver at the moment it's written.
@@ -85,7 +85,7 @@ From there, apps read the data three ways:
 - **Current values**, like someone's roles in a garden or a vault's yield status, come from the
   contracts directly.
 
-The App uses all three to show gardeners their status, the [Green Goods Hub](./packages/admin)
+The App uses all three to show gardeners their status, the [Green Goods Hub](./packages/hub)
 is where a steward reviews and approves, and the [agent](./packages/agent) serves bots and the
 public API. An approval travels the same road as the work it approves.
 
@@ -283,7 +283,7 @@ settlement release turns them on, they stay with the release operators.
 Seven packages serve that loop. The [Monorepo Map](./packages) lists each one with what it owns
 and where it runs in production; the shape to remember is the arrow.
 
-Dependencies point one way: `contracts → indexer → shared → client / admin / agent`. Contracts
+Dependencies point one way: `contracts → indexer → shared → app / hub / agent`. Contracts
 emit the events the indexer projects into read models, shared wraps both for the apps, and nothing
 points back. The agent is the one exception on the read side: its reporting services
 (`packages/agent/src/services/reporting/`) query the indexer directly rather than through shared,

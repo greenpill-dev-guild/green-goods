@@ -60,7 +60,7 @@ const config: KnipConfig = {
         "modern-web-guidance",
         "oxlint",
         "wait-port",
-        // Imported by packages/client/vite.config.ts but declared here, so the
+        // Imported by packages/app/vite.config.ts but declared here, so the
         // importer and the declaration sit in different workspaces.
         "vite-plugin-mkcert",
         // Pinned for version alignment with the tools that resolve them:
@@ -104,7 +104,7 @@ const config: KnipConfig = {
         "fixtures/grove-c0b/{fixture,offline}.js",
       ],
     },
-    "packages/client": {
+    "packages/app": {
       // VitePWA bundles the worker from src/sw/sw.ts; no import graph reaches it. The
       // check:pwa-precache script runs the precache budget by path in every client build.
       entry: ["src/main.tsx", "src/sw/sw.ts", "scripts/check-pwa-precache-budget.mjs"],
@@ -130,7 +130,7 @@ const config: KnipConfig = {
         "storybook",
       ],
     },
-    "packages/admin": {
+    "packages/hub": {
       entry: ["src/main.tsx"],
       ignoreFiles: [
         // Compile-only address contract: tsconfig.app.json includes it, runtime code never imports it.

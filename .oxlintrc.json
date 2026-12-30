@@ -90,7 +90,7 @@
       }
     },
     {
-      "files": ["packages/admin/src/components/Layout/CommandPalette.tsx"],
+      "files": ["packages/hub/src/components/Layout/CommandPalette.tsx"],
       "rules": {
         // oxlint's implicit-role table maps a bare <input type="text"> to
         // combobox, so it flags the explicit role="combobox" that the ARIA 1.2

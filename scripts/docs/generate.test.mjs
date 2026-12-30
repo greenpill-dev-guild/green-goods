@@ -732,7 +732,7 @@ test("glossary leads with plain entries for the everyday terms and keeps every a
   assert.match(everyday.text, /### Promise \{#promise\}/);
   assert.match(rendered, /### Campaign \{#campaign\}/);
   assert.match(rendered, /### Confirmer \{#confirmer\}/);
-  // The anchors packages/client/src/views/Public/Glossary.tsx deep-links land on plain entries.
+  // The anchors packages/app/src/views/Public/Glossary.tsx deep-links land on plain entries.
   const appAnchors = ["action", "assessment", "cookie-jar", "evaluator", "garden", "gardener", "impact-certificate", "steward", "vault", "work"];
   for (const anchor of appAnchors) {
     assert.match(everyday.text, new RegExp(`^### .+ \\{#${anchor}\\}$`, "m"), anchor);
@@ -1067,8 +1067,8 @@ test("command inventory reads root first, then packages in contributor order, th
   const headings = [...rendered.matchAll(/^## (.+?) \(\d+\)$/gm)].map((match) => match[1]);
   assert.deepEqual(headings, [
     "Repository root",
-    "packages/client",
-    "packages/admin",
+    "packages/app",
+    "packages/hub",
     "packages/agent",
     "packages/shared",
     "packages/indexer",

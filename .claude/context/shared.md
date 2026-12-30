@@ -40,7 +40,7 @@ packages/shared/src/
 
 ### Hook Architecture (MANDATORY)
 
-**ALL hooks live in shared. Client/admin have ZERO hook definitions.**
+**ALL hooks live in shared. App/hub have ZERO hook definitions.**
 
 ```typescript
 // ✅ Correct — import from shared
@@ -48,8 +48,8 @@ import { useAuth } from "@green-goods/shared/hooks/auth/useAuth";
 import { useWorks } from "@green-goods/shared/hooks/work/useWorks";
 import { useRole } from "@green-goods/shared/hooks/gardener/useRole";
 
-// ❌ Wrong — never create hooks in client/admin
-// packages/client/src/hooks/useLocalHook.ts
+// ❌ Wrong — never create hooks in app/hub
+// packages/app/src/hooks/useLocalHook.ts
 export function useLocalHook() { ... }  // DON'T DO THIS
 ```
 
@@ -102,16 +102,16 @@ hook before changing a key or its invalidation scope; preserve chain and account
 
 ### Provider Nesting Order (MANDATORY)
 
-Read the owning composition before changing provider order. Client public routes, the installed
-app, and admin have different boot paths:
+Read the owning composition before changing provider order. App public routes, the installed
+app, and hub have different boot paths:
 
 | Surface | Composition owners |
 |---|---|
-| Client entry selection | [`config/bootstrap.ts`](../../packages/client/src/config/bootstrap.ts) selects the public or PWA bootstrap |
-| Client public shell | [`bootstrapPublic.tsx`](../../packages/client/src/bootstrapPublic.tsx) owns recovery, Helmet, App and service-worker update providers; the public shell does not eagerly load wallet/auth providers |
-| Client installed app | [`bootstrapPwa.tsx`](../../packages/client/src/bootstrapPwa.tsx) owns the outer providers; [`PwaApp.tsx`](../../packages/client/src/PwaApp.tsx) adds query persistence; [`PwaRuntime.tsx`](../../packages/client/src/routes/PwaRuntime.tsx) loads the wallet runtime |
-| Client wallet/auth runtime | [`WalletRuntimeProviders.tsx`](../../packages/client/src/routes/WalletRuntimeProviders.tsx) mounts `WalletProvider` with its auth gate; authenticated [`AppShell.tsx`](../../packages/client/src/routes/AppShell.tsx) owns `JobQueueProvider` and `WorkProvider` |
-| Admin | [`AdminRoot.tsx`](../../packages/admin/src/components/Boot/AdminRoot.tsx) owns query persistence, the error boundary, WalletProvider and `AuthGate`; its lazy [`AdminWorkspace.tsx`](../../packages/admin/src/components/Boot/AdminWorkspace.tsx) owns `AppProvider` and the app |
+| App entry selection | [`config/bootstrap.ts`](../../packages/app/src/config/bootstrap.ts) selects the public or PWA bootstrap |
+| App public shell | [`bootstrapPublic.tsx`](../../packages/app/src/bootstrapPublic.tsx) owns recovery, Helmet, App and service-worker update providers; the public shell does not eagerly load wallet/auth providers |
+| Installed App | [`bootstrapPwa.tsx`](../../packages/app/src/bootstrapPwa.tsx) owns the outer providers; [`PwaApp.tsx`](../../packages/app/src/PwaApp.tsx) adds query persistence; [`PwaRuntime.tsx`](../../packages/app/src/routes/PwaRuntime.tsx) loads the wallet runtime |
+| App wallet/auth runtime | [`WalletRuntimeProviders.tsx`](../../packages/app/src/routes/WalletRuntimeProviders.tsx) mounts `WalletProvider` with its auth gate; authenticated [`AppShell.tsx`](../../packages/app/src/routes/AppShell.tsx) owns `JobQueueProvider` and `WorkProvider` |
+| Hub | [`AdminRoot.tsx`](../../packages/hub/src/components/Boot/AdminRoot.tsx) owns query persistence, the error boundary, WalletProvider and `AuthGate`; its lazy [`AdminWorkspace.tsx`](../../packages/hub/src/components/Boot/AdminWorkspace.tsx) owns `AppProvider` and the app |
 
 Auth consumers require the wallet/auth runtime, and work-flow consumers require their queue and
 work contexts. Preserve each surface's loading and recovery boundaries when moving providers;
@@ -132,7 +132,7 @@ work contexts. Preserve each surface's loading and recovery boundaries when movi
 Use the shared queue event bus to refresh work queries instead of polling. The
 [`useWorks`](../../packages/shared/src/hooks/work/useWorks.ts) implementation shows the current
 subscription, cleanup, and centralized-key invalidation. Queue subscriptions belong in the
-owning shared hook so client and admin consumers use the same refresh behavior.
+owning shared hook so app and hub consumers use the same refresh behavior.
 
 ### TypeScript Strictness
 
@@ -239,7 +239,7 @@ Beyond `parseContractError` / `createMutationErrorHandler` (the mutation error h
 
 ### React Compiler
 
-`client` and `admin` enable `babel-plugin-react-compiler` in `vite.config.ts`, so components/hooks in those apps are auto-memoized. `packages/shared` is compiled by each consuming app — so `.claude/rules/react-patterns.md` Rules 9/10 (manual `useMemo`, memoized context-provider values) still apply to shared hooks and providers.
+`app` and `hub` enable `babel-plugin-react-compiler` in `vite.config.ts`, so components/hooks in those apps are auto-memoized. `packages/shared` is compiled by each consuming app — so `.claude/rules/react-patterns.md` Rules 9/10 (manual `useMemo`, memoized context-provider values) still apply to shared hooks and providers.
 
 ### Contract ABIs
 
@@ -276,8 +276,8 @@ const { data: gardens } = useQuery({
 ### Never Create Stores Outside Shared
 
 ```typescript
-// ❌ Wrong — store in client/admin
-// packages/client/src/stores/useLocalStore.ts
+// ❌ Wrong — store in app/hub
+// packages/app/src/stores/useLocalStore.ts
 
 // ✅ Correct — store in shared
 // packages/shared/src/stores/useStore.ts
@@ -303,7 +303,7 @@ export { useNewHook } from "./domain/useNewHook";
 | Deep/internal imports from shared | Bypasses the declared public surface | Import only from paths declared in `packages/shared/package.json#exports`; never `@green-goods/shared/src/**` |
 | Using wallet chainId | Wallet may be on wrong chain | Use `useCurrentChain()` |
 | Polling for updates | Wastes resources, stale data | Use event-driven updates |
-| Creating hooks in client | Violates hook boundary | Move to shared |
+| Creating hooks in app | Violates hook boundary | Move to shared |
 | Ad-hoc query keys | Cache misses, stale data | Use `queryKeys` factory |
 
 ## Creating New Hooks

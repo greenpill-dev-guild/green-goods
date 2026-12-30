@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// Holds the Client's and Admin's total shipped JavaScript and CSS to a measured budget. The Client
-// and Admin `Lint And Build` jobs run it on the build they just made; it fails when any total grows
-// past its budget by more than the margin. It measures whole-app totals only: the Client's
+// Holds the App's and Hub's total shipped JavaScript and CSS to a measured budget. The App
+// and Hub `Lint And Build` jobs run it on the build they just made; it fails when any total grows
+// past its budget by more than the margin. It measures whole-app totals only: the App's
 // check:pwa-precache owns the per-entry, per-route and offline-shell ceilings and the modules each
 // startup path may load. Record a new measurement with `--write`, in the change that explains it.
 import { appendFileSync, existsSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
@@ -11,10 +11,10 @@ import { gzipSync } from "node:zlib";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 export const BUDGET_PATH = "scripts/data/bundle-budget.json";
-export const APPS = ["client", "admin"];
+export const APPS = ["app", "hub"];
 export const METRICS = ["jsBytes", "jsGzipBytes", "cssBytes", "cssGzipBytes"];
 const USAGE =
-  "Usage: node scripts/quality/check-bundle-budget.mjs --app client|admin [--dist <dir>] [--budget <path>] [--write]";
+  "Usage: node scripts/quality/check-bundle-budget.mjs --app app|hub [--dist <dir>] [--budget <path>] [--write]";
 
 export function parseArgs(argv) {
   const options = { budget: BUDGET_PATH, write: false };
@@ -88,7 +88,7 @@ function kib(bytes) {
 
 export function renderSummary(app, rows, margin) {
   const lines = [
-    `## ${app === "client" ? "Client" : "Admin"} bundle budget`,
+    `## ${app === "app" ? "App" : "Hub"} bundle budget`,
     "",
     `Fails when a total grows more than ${Math.round(margin * 100)}% past its budget in \`${BUDGET_PATH}\`.`,
     "",

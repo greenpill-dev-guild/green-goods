@@ -7,7 +7,7 @@ generated: true
 generator: scripts/quality/check-ontology.mjs
 generated_from:
   - packages/shared/src/ontology/green-goods-projections.json
-source_digest: "sha256:a9f6391ed121faf19fa304ec186ab5bbd16bc39c9fda177259f57cefdf3f8815"
+source_digest: "sha256:a766fada62d8b63deb218538d2296202106b4a1c52c8a94f81bc2867708eb994"
 source_of_truth:
   - packages/shared/src/ontology/green-goods-projections.json
 ---
@@ -58,7 +58,7 @@ This ledger separates what people can use now from deployed protocol capability,
 
 **Audience:** funder · steward
 
-**Evidence:** `packages/client/src/views/Public/Fund.tsx` — On 2026-12-27 the public Fund page offered Donate for its gardens, said new endowment deposits are paused, and said depositors can withdraw what's available. It showed no yield routed to gardens yet.<br />`packages/shared/src/config/app.ts` — ENDOWMENT_DEPOSITS_ENABLED is false. Reopening deposits changes this claim. (verified 2026-12-27)
+**Evidence:** `packages/app/src/views/Public/Fund.tsx` — On 2026-12-27 the public Fund page offered Donate for its gardens, said new endowment deposits are paused, and said depositors can withdraw what's available. It showed no yield routed to gardens yet.<br />`packages/shared/src/config/app.ts` — ENDOWMENT_DEPOSITS_ENABLED is false. Reopening deposits changes this claim. (verified 2026-12-27)
 
 ### Gardens can run a commitment pool: members make, take up, and confirm promises, and where the garden's settlement account is active, a promise can carry a G$ reward, paid on Celo after it's kept. No member payout has been sent yet.
 
@@ -66,7 +66,7 @@ This ledger separates what people can use now from deployed protocol capability,
 
 **Audience:** steward · community · partner
 
-**Evidence:** `packages/client/src/views/Public/GardenDetail.tsx` — Release 2.0 (production v2.0.1) offers promise acts in the Green Goods App and the Green Goods Hub, and the public garden page lists a pool's promises. On 2026-10-18 the production indexer returned 18 registered Arbitrum pools and 42 promises, and the pooling and settlement contracts were unpaused. G$ settlement is on in the app after release 2.0, and gardenerDeliveryEnabled() read true on 2026-10-30. (verified 2026-10-30)
+**Evidence:** `packages/app/src/views/Public/GardenDetail.tsx` — Release 2.0 (production v2.0.1) offers promise acts in the Green Goods App and the Green Goods Hub, and the public garden page lists a pool's promises. On 2026-10-18 the production indexer returned 18 registered Arbitrum pools and 42 promises, and the pooling and settlement contracts were unpaused. G$ settlement is on in the app after release 2.0, and gardenerDeliveryEnabled() read true on 2026-10-30. (verified 2026-10-30)
 
 ## in-build
 
@@ -76,7 +76,7 @@ This ledger separates what people can use now from deployed protocol capability,
 
 **Audience:** funder · steward · gardener
 
-**Evidence:** `packages/admin/src/views/Review/CreateHypercert.tsx` — Production release v2.1.3 ships the form for minting a certificate in the Hub, for a garden's stewards and owners.<br />`packages/client/src/views/Public/Impact.tsx` — The public record listed no certificates on 2026-12-27. No Green Goods screen lets a contributor collect a share or a supporter buy one. (verified 2026-12-27)
+**Evidence:** `packages/hub/src/views/Review/CreateHypercert.tsx` — Production release v2.1.3 ships the form for minting a certificate in the Hub, for a garden's stewards and owners.<br />`packages/app/src/views/Public/Impact.tsx` — The public record listed no certificates on 2026-12-27. No Green Goods screen lets a contributor collect a share or a supporter buy one. (verified 2026-12-27)
 
 ## planned
 

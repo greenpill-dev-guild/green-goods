@@ -20,7 +20,7 @@ Why: Prevents ID collisions in multi-chain deployments. Without chainId prefix, 
 
 **Documented exception — `Garden.id`.** `Garden.id` is the bare GardenAccount address, not a
 composite ID, and it still carries `chainId`. This is preserved deliberately for GraphQL
-compatibility with existing client/admin consumers. Do not migrate it to a composite ID as
+compatibility with existing app/hub consumers. Do not migrate it to a composite ID as
 "consistency cleanup" — that breaks the public query surface. Every other entity follows the
 composite rule.
 

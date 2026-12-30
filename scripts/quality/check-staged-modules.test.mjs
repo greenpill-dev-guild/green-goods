@@ -40,7 +40,7 @@ test("rejects a staged module without the required marker", () => {
 test("rejects a live source importer outside the staged set", () => {
   const root = fixture();
   try {
-    const live = join(root, "packages/client/src/live.ts");
+    const live = join(root, "packages/app/src/live.ts");
     mkdirSync(dirname(live), { recursive: true });
     writeFileSync(live, 'import "./components/Public/Vault/VaultCardEndowFlow";\n');
     assert.match(auditStagedModules(root).join("\n"), /live\.ts imports staged module/);
@@ -49,10 +49,10 @@ test("rejects a live source importer outside the staged set", () => {
   }
 });
 
-test("rejects a live source importer that reaches a staged module through the client alias", () => {
+test("rejects a live source importer that reaches a staged module through the app alias", () => {
   const root = fixture();
   try {
-    const live = join(root, "packages/client/src/live.ts");
+    const live = join(root, "packages/app/src/live.ts");
     mkdirSync(dirname(live), { recursive: true });
     writeFileSync(live, 'import "@/components/Public/Vault/VaultCardEndowFlow";\n');
     assert.match(auditStagedModules(root).join("\n"), /live\.ts imports staged module/);

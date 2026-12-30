@@ -140,7 +140,7 @@ export function parseArguments(argv) {
         break;
       case "--lighthouse":
         options.lighthouse = true;
-        options.checkIds.push("lighthouse-client", "lighthouse-admin");
+        options.checkIds.push("lighthouse-app", "lighthouse-hub");
         break;
       case "--no-fail-fast":
         options.failFast = false;
@@ -644,7 +644,7 @@ function envForCheck(check, baseEnvironment = {}, planBase = null) {
       VITE_RPC_URL_11155111: ciEnv.VITE_RPC_URL_11155111,
     };
   }
-  if (["client-build", "admin-build"].includes(check.id)) return { ...common, ...ciEnv };
+  if (["app-build", "hub-build"].includes(check.id)) return { ...common, ...ciEnv };
   return common;
 }
 
@@ -1055,7 +1055,7 @@ export async function executePlan(plan, options = {}) {
     const result = await runCheck(check, { signal, environment });
     // These package wrappers reserve EX_TEMPFAIL for a lease wait that expires before tests run.
     const leaseTimedOut = !result.ok && !result.cancelled && result.exitCode === TEST_LEASE_TIMEOUT_EXIT_CODE &&
-      ["shared-test", "client-test", "admin-test", "agent-test", "indexer-test"].includes(check.id);
+      ["shared-test", "app-test", "hub-test", "agent-test", "indexer-test"].includes(check.id);
     const evidence = { id: check.id, ...result, ...(leaseTimedOut ? { blocked: true } : {}), receiptInputs };
     results.push(evidence);
     options.onCheckComplete?.(check, evidence);

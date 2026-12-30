@@ -9,12 +9,12 @@ generator: scripts/docs/generate.mjs
 generated_from:
   - docs/package.json
   - package.json
-  - packages/admin/package.json
   - packages/agent/package.json
-  - packages/client/package.json
+  - packages/app/package.json
   - packages/contracts/package.json
   - packages/contracts/script/cli/operations.mjs
   - packages/contracts/script/utils/package-commands.mjs
+  - packages/hub/package.json
   - packages/indexer/package.json
   - packages/qa/package.json
   - packages/shared/package.json
@@ -24,16 +24,16 @@ generated_from:
   - scripts/dev/browser.js
   - scripts/dev/package-commands.mjs
   - scripts/dev/test.js
-source_digest: "sha256:aa2ded59fe3610756f2773ec41bd9c39b8f40cd10b964fba7c207eede4aebfea"
+source_digest: "sha256:66251b6b06b55aae7ffb81ee5b20a4d9e432df9220c5f30b6f7a817e6169d840"
 source_of_truth:
   - docs/package.json
   - package.json
-  - packages/admin/package.json
   - packages/agent/package.json
-  - packages/client/package.json
+  - packages/app/package.json
   - packages/contracts/package.json
   - packages/contracts/script/cli/operations.mjs
   - packages/contracts/script/utils/package-commands.mjs
+  - packages/hub/package.json
   - packages/indexer/package.json
   - packages/qa/package.json
   - packages/shared/package.json
@@ -75,32 +75,32 @@ Generated from package manifests and owning command definitions. Start with the 
 | setup | <CopyCommand command="bun run setup" /> |
 | test | <CopyCommand command="bun run test" /> |
 
-## packages/client (9)
+## packages/app (9)
 
 | Script | Invocation from repository root |
 |---|---|
-| build | <CopyCommand command="bun run --cwd packages/client build" /> |
-| check:pwa-precache | <CopyCommand command="bun run --cwd packages/client check:pwa-precache" /> |
-| dev | <CopyCommand command="bun run --cwd packages/client dev" /> |
-| format | <CopyCommand command="bun run --cwd packages/client format" /> |
-| lint | <CopyCommand command="bun run --cwd packages/client lint" /> |
-| predev | <CopyCommand command="bun run --cwd packages/client predev" /> |
-| preview | <CopyCommand command="bun run --cwd packages/client preview" /> |
-| test | <CopyCommand command="bun run --cwd packages/client test" /> |
-| typecheck | <CopyCommand command="bun run --cwd packages/client typecheck" /> |
+| build | <CopyCommand command="bun run --cwd packages/app build" /> |
+| check:pwa-precache | <CopyCommand command="bun run --cwd packages/app check:pwa-precache" /> |
+| dev | <CopyCommand command="bun run --cwd packages/app dev" /> |
+| format | <CopyCommand command="bun run --cwd packages/app format" /> |
+| lint | <CopyCommand command="bun run --cwd packages/app lint" /> |
+| predev | <CopyCommand command="bun run --cwd packages/app predev" /> |
+| preview | <CopyCommand command="bun run --cwd packages/app preview" /> |
+| test | <CopyCommand command="bun run --cwd packages/app test" /> |
+| typecheck | <CopyCommand command="bun run --cwd packages/app typecheck" /> |
 
-## packages/admin (8)
+## packages/hub (8)
 
 | Script | Invocation from repository root |
 |---|---|
-| build | <CopyCommand command="bun run --cwd packages/admin build" /> |
-| dev | <CopyCommand command="bun run --cwd packages/admin dev" /> |
-| format | <CopyCommand command="bun run --cwd packages/admin format" /> |
-| lint | <CopyCommand command="bun run --cwd packages/admin lint" /> |
-| predev | <CopyCommand command="bun run --cwd packages/admin predev" /> |
-| preview | <CopyCommand command="bun run --cwd packages/admin preview" /> |
-| test | <CopyCommand command="bun run --cwd packages/admin test" /> |
-| typecheck | <CopyCommand command="bun run --cwd packages/admin typecheck" /> |
+| build | <CopyCommand command="bun run --cwd packages/hub build" /> |
+| dev | <CopyCommand command="bun run --cwd packages/hub dev" /> |
+| format | <CopyCommand command="bun run --cwd packages/hub format" /> |
+| lint | <CopyCommand command="bun run --cwd packages/hub lint" /> |
+| predev | <CopyCommand command="bun run --cwd packages/hub predev" /> |
+| preview | <CopyCommand command="bun run --cwd packages/hub preview" /> |
+| test | <CopyCommand command="bun run --cwd packages/hub test" /> |
+| typecheck | <CopyCommand command="bun run --cwd packages/hub typecheck" /> |
 
 ## packages/agent (10)
 

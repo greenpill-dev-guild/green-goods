@@ -11,7 +11,7 @@ export function resolveTests(argv) {
     { command: 'bun', args: ['run', '--cwd', 'packages/contracts', 'test'] },
     { command: 'bun', args: ['run', '--parallel', '--filter', '@green-goods/shared', '--filter', '@green-goods/docs', 'test'] },
     { command: 'bun', args: ['run', '--cwd', 'packages/indexer', 'test'] },
-    { command: 'bun', args: ['run', '--parallel', '--filter', '@green-goods/client', '--filter', '@green-goods/admin', '--filter', '@green-goods/agent', 'test'] },
+    { command: 'bun', args: ['run', '--parallel', '--filter', '@green-goods/app', '--filter', '@green-goods/hub', '--filter', '@green-goods/agent', 'test'] },
   ];
 }
 if (isDirectRun(import.meta.url)) {

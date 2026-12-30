@@ -19,8 +19,8 @@ export type {
   UseFilteredActionsResult,
 } from "./action/useFilteredActions";
 export { useFilteredActions } from "./action/useFilteredActions";
-export type { AdminAccessState } from "./admin-ui/useAdminAccessState";
-export { useAdminAccessState } from "./admin-ui/useAdminAccessState";
+export type { AdminAccessState } from "./hub-ui/useAdminAccessState";
+export { useAdminAccessState } from "./hub-ui/useAdminAccessState";
 export type { UseAnalyticsIdentityOptions } from "./analytics/useAnalyticsIdentity";
 export { useAnalyticsIdentity } from "./analytics/useAnalyticsIdentity";
 export type { UsePageViewOptions } from "./analytics/usePageView";

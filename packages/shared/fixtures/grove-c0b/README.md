@@ -51,10 +51,10 @@ then open the extension's options page.
 ## Changing or removing it
 
 The six packaged files are byte-for-byte copies from the source revision, and
-`packages/client/src/__tests__/vite/grove-c0b-fixture.test.ts` pins their digests. Changing one gives
+`packages/app/src/__tests__/vite/grove-c0b-fixture.test.ts` pins their digests. Changing one gives
 a new package digest, so a storage test already running can no longer be compared with it.
 
 To remove the fixture, delete this folder, that test, the Hub cases in
-`packages/admin/src/__tests__/vite/production.test.ts`, the plugin lines in the two `vite.config.ts`
+`packages/hub/src/__tests__/vite/production.test.ts`, the plugin lines in the two `vite.config.ts`
 files and the entry in `knip.ts`. A browser that ran **Prepare offline page** keeps its own offline
 copy and its saved entries until someone clears that site's data.

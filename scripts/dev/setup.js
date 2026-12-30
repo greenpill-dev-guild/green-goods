@@ -553,7 +553,7 @@ if (isIsolated) {
   console.log(`${c.cyan}Next steps:${c.reset}
   1. Check frontend readiness: bun run dev:health -- web
   2. Run focused package tests or builds for the task at hand
-  3. Start the client, admin, docs, and Storybook: bun run dev -- web
+  3. Start the app, hub, docs, and Storybook: bun run dev -- web
      • With indexed data, using Docker and your own Envio API token: bun run dev -- prod-mirror
   4. Clean local artifacts when done: bun run dev:clean
 
@@ -571,7 +571,7 @@ ${c.dim}Isolated setup avoids host installs, secret resolution, Docker starts, b
   5. Select focused checks: bun run check --plan -- --intent qa
 
 ${c.dim}Individual packages:${c.reset}
-  • bun run dev -- client    - React PWA (port 3001)
+  • bun run dev -- app    - React PWA (port 3001)
   • bun run dev -- indexer   - Blockchain indexer GraphQL (port 3006)
   • bun run --cwd packages/contracts dev - Local blockchain (Anvil)
 `);

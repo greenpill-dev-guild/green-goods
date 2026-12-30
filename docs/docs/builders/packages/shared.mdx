@@ -25,7 +25,7 @@ keywords:
 
 `@green-goods/shared` is the single home for everything the apps have in common: hooks,
 providers, stores, protocol data modules, domain types, translations, and the Storybook-backed UI
-foundations. If logic could ever serve two surfaces, it lives here first; the client, admin, and
+foundations. If logic could ever serve two surfaces, it lives here first; the app, hub, and
 agent packages stay thin on purpose.
 
 <figure className="gg-figure">
@@ -76,7 +76,7 @@ rather than only inside this package.
 
 ## Conventions that will bite you
 
-- All reusable hooks live here. A hook created in `client` or `admin` is a bug by convention.
+- All reusable hooks live here. A hook created in `app` or `hub` is a bug by convention.
 - **Tailwind classes in shared ship in both apps.** Each app's `index.css` scans shared source
   (`@source "../../shared/src/**/*.{ts,tsx}"`, minus tests, mocks, and stories), so a utility
   written in a shared component is in both bundles. The trap is narrower: a class that appears
