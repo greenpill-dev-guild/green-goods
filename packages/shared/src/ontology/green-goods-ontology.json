@@ -5113,6 +5113,13 @@
           "symbol": "SelfAttestation"
         }
       ],
+      "tested_by": [
+        {
+          "file": "packages/contracts/test/unit/WorkApprovalResolver.t.sol",
+          "test": "test_revert_SelfAttestation_OperatorApprovesOwnWork"
+        }
+      ],
+      "applies_to": ["public-chain"],
       "holes": [],
       "source_status": "implemented"
     },

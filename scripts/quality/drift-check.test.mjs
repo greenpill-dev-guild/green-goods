@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import test from "node:test";
 
 import {
@@ -148,4 +149,10 @@ test("old ontology evidence is listed in full and never fails the drift check", 
 
   // Only the age is advisory: a list that could not be made is still a failure.
   assert.equal(reportWith({ exitCode: 2, stderr: "missing projections" }).ok, false);
+});
+
+test("the drift check's evidence command reaches the list, not the ordinary gate", () => {
+  // The gate ignores a flag it does not know and passes, so a broken link would read as nothing old.
+  const { command } = scopes.ontology.find((check) => check.id === "ontology-evidence");
+  assert.match(execFileSync(command[0], command.slice(1), { encoding: "utf8" }), /^ontology-evidence: /m);
 });

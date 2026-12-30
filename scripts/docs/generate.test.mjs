@@ -806,6 +806,12 @@ test("an everyday glossary entry needs a plain-language record and a name the on
   assert.equal(entry.availabilityNote, "Still being built (checked December 27, 2026).");
   const [noted] = glossaryEverydayEntries(ontology, projections, [{ ref: "entity:garden", availabilityNote: "Open to some gardens.", guide: ["Join", "/join"] }]);
   assert.equal(noted.availabilityNote, "Open to some gardens (checked December 27, 2026).");
+  // A note that also speaks for another record is only as fresh as the older of the two.
+  const covering = { ...projections, capabilities: [...projections.capabilities, { ref: "entity:pool", availability: "available", verified_at: "2026-10-30" }] };
+  const [shared] = glossaryEverydayEntries(ontology, covering, [
+    { ref: "entity:garden", availabilityNote: "Open to some gardens.", noteCovers: ["entity:pool"], guide: ["Join", "/join"] },
+  ]);
+  assert.equal(shared.availabilityNote, "Open to some gardens (checked October 30, 2026).");
   assert.throws(
     () => glossaryEverydayEntries(ontology, projections, [{ ref: "entity:vault", guide: ["Endow", "/endow"] }]),
     /entity:vault is not a canonical entity or persona/,
