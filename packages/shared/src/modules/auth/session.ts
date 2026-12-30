@@ -36,7 +36,6 @@ import {
   ACCOUNT_PROFILE_STORAGE_KEY,
   PROFILE_ACCOUNTS_STORAGE_KEY,
   asHexAddress,
-  clearStoredAccountProfiles,
 } from "./passkey-profile-storage";
 
 export {
@@ -139,11 +138,6 @@ export function clearStoredUsername(storage: SessionStorage = localStorage): voi
   storage.removeItem(USERNAME_STORAGE_KEY);
 }
 
-/** Check if there's a stored username (indicates existing account) */
-export function hasStoredUsername(storage: SessionStorage = localStorage): boolean {
-  return Boolean(storage.getItem(USERNAME_STORAGE_KEY));
-}
-
 // RP ID (for Android passkey compatibility)
 
 /** Store RP ID used during registration */
@@ -154,11 +148,6 @@ export function setStoredRpId(rpId: string, storage: SessionStorage = localStora
 /** Get the RP ID used for the active passkey credential. */
 export function getStoredRpId(storage: SessionStorage = localStorage): string | null {
   return storage.getItem(RP_ID_STORAGE_KEY);
-}
-
-/** Clear stored RP ID */
-export function clearStoredRpId(storage: SessionStorage = localStorage): void {
-  storage.removeItem(RP_ID_STORAGE_KEY);
 }
 
 // SMART ACCOUNT ADDRESS (account continuity)
@@ -261,11 +250,6 @@ export function setLastAccount(address: Hex, storage: SessionStorage = localStor
   storage.setItem(LAST_ACCOUNT_STORAGE_KEY, address.toLowerCase());
 }
 
-/** Store embedded wallet address in localStorage */
-export function setEmbeddedAddress(address: Address, storage: SessionStorage = localStorage): void {
-  storage.setItem(EMBEDDED_ADDRESS_KEY, address);
-}
-
 /** Get stored embedded wallet address */
 export function getEmbeddedAddress(storage: SessionStorage = localStorage): Address | null {
   return storage.getItem(EMBEDDED_ADDRESS_KEY) as Address | null;
@@ -274,43 +258,6 @@ export function getEmbeddedAddress(storage: SessionStorage = localStorage): Addr
 /** Clear stored embedded wallet address */
 export function clearEmbeddedAddress(storage: SessionStorage = localStorage): void {
   storage.removeItem(EMBEDDED_ADDRESS_KEY);
-}
-
-/**
- * Clear only the active auth session while preserving passkey recovery metadata.
- *
- * This is used for explicit logout-style boundaries where the app should not
- * silently restore a session, but the same-device credential cache should still
- * support the next user-initiated passkey login.
- */
-export function clearActiveSessionAuth(storage: SessionStorage = localStorage): void {
-  clearAuthMode(storage);
-  clearEmbeddedAddress(storage);
-  clearStoredWalletAddress(storage);
-  storage.removeItem(OPENFORT_ACCOUNT_STORAGE_KEY);
-  setSignedOutSentinel(storage);
-}
-
-// SIGN OUT
-
-/**
- * Clear all auth storage including credential, username, and RP ID.
- *
- * WARNING: This removes the credential permanently.
- * For regular logout, use clearAuthMode() instead to keep the credential.
- * Only use this for complete account deletion.
- */
-export function clearAllAuth(storage: SessionStorage = localStorage): void {
-  clearStoredAccountProfiles(storage);
-  storage.removeItem(AUTH_MODE_STORAGE_KEY);
-  storage.removeItem(USERNAME_STORAGE_KEY);
-  storage.removeItem(CREDENTIAL_STORAGE_KEY);
-  storage.removeItem(RP_ID_STORAGE_KEY);
-  storage.removeItem(SMART_ACCOUNT_ADDRESS_STORAGE_KEY);
-  storage.removeItem(EMBEDDED_ADDRESS_KEY);
-  storage.removeItem(WALLET_ADDRESS_STORAGE_KEY);
-  storage.removeItem(OPENFORT_ACCOUNT_STORAGE_KEY);
-  storage.removeItem(SIGNED_OUT_STORAGE_KEY);
 }
 
 // DEBUG UTILITIES

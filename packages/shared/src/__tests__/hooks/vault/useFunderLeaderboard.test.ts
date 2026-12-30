@@ -16,10 +16,6 @@ const mockUseVaultDeposits = vi.fn();
 const mockUseAllVaultDeposits = vi.fn();
 const mockUseBatchConvertToAssets = vi.fn();
 
-vi.mock("../../../hooks/blockchain/useChainConfig", () => ({
-  useCurrentChain: () => 11155111,
-}));
-
 vi.mock("../../../hooks/vault/useVaultDeposits", () => ({
   useVaultDeposits: (...args: unknown[]) => mockUseVaultDeposits(...args),
 }));

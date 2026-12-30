@@ -220,7 +220,7 @@ export function poolingCall(send: AskedSend) {
 
 /**
  * A Hub dialog by its name. Danger and warning confirmations are alertdialogs
- * (packages/admin/src/components/AdminDialog.tsx), the rest are dialogs.
+ * (packages/hub/src/components/AdminDialog.tsx), the rest are dialogs.
  */
 export function dialogNamed(page: Page, name: string | RegExp): Locator {
   return page.getByRole("dialog", { name }).or(page.getByRole("alertdialog", { name }));

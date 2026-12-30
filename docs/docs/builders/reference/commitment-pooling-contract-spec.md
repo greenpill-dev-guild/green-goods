@@ -4085,13 +4085,13 @@ Deliverables: domain types (`CommitmentPool`, `CommitmentCycle`, `Commitment`, a
 
 Acceptance: hooks exported from the barrel only; the six offline pool job kinds (`commitmentSeries`, `commitment`, `claim`, `evidence`, `workLink`, `confirmation`) run through the existing IndexedDB + XState machine with MAX_RETRIES parity, including explicit `clientSeriesId` dependency waiting that consumes no retry and sender-compatible contract-idempotent series recovery from `commitment-pooling-standing-commitments-spec.md` §6; `transfer` is an online-only settlement wallet action with no offline queue entry and no MAX_RETRIES replay (per `uiux-spec.md` §5.11 and `commitment-pooling-settlement-spec.md` §5); locale keys mirrored es/pt (repo i18n gate); `bun run --filter @green-goods/shared test` green.
 
-### `packages/admin`
+### `packages/hub`
 
 Deliverables (full flows in `uiux-spec.md`; contract touchpoints listed here): steward seeding console (createCommitment with confirmer rule + declared consideration + claim mode), cycle management across 5.2, claims queue (`acceptClaim`), analog capture (StewardCaptured via `onBehalfOf`, extending the `SubmitWork` on-behalf precedent), per-cycle assessment creation against the v3 schema, allocation preset picker at cycle open, dispute handling, `ConsiderationPaid` recording. Garden workspace + new Pools workspace per register #10.
 
 Acceptance: every module write goes through shared mutation hooks; no direct contract calls in views; admin remains restrained (no hero moments).
 
-### `packages/client`
+### `packages/app`
 
 Deliverables (full flows in `uiux-spec.md`): offer/request creation, browse/claim, work linkage through the existing MDR flow, evidence capture, counterparty confirmation, commitment + cycle views in the Garden tab; personal commitments + pending-confirmations panel on the Profile wallet surface; settlement consideration status + G$ send affordance per `commitment-pooling-settlement-spec.md`; Fulfilled and cycle-close hero moments (register #27, client only). The six August offline job kinds (`commitmentSeries`, `commitment`, `claim`, `evidence`, `workLink`, `confirmation`) cover field actions where applicable; G$ send remains an explicit online-only wallet action on Celo.
 

@@ -109,7 +109,7 @@ export interface CreationCopy {
   payload: Omit<CommitmentCreationPayload, "creationRequestKey">;
 }
 
-export type CreationQueue = Pick<
+type CreationQueue = Pick<
   JobQueueHandle,
   "addJob" | "processJob" | "discardJob" | "retryJob" | "getJobs"
 >;

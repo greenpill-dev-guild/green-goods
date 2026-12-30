@@ -45,7 +45,6 @@ export function usePageView(options: UsePageViewOptions) {
   useEffect(() => {
     const { pathname, search, hash } = location;
 
-    // Skip excluded paths
     if (excludePaths.some((excluded) => pathname.startsWith(excluded))) {
       return;
     }
@@ -62,7 +61,6 @@ export function usePageView(options: UsePageViewOptions) {
       return;
     }
 
-    // Track the pageview
     track("page_view", {
       app,
       path: pathname,
@@ -74,7 +72,6 @@ export function usePageView(options: UsePageViewOptions) {
       is_initial: isInitialRef.current,
     });
 
-    // Update refs
     isInitialRef.current = false;
     prevPathRef.current = pathname;
   }, [location, app, trackInitial, excludePaths]);

@@ -1,6 +1,6 @@
 export type * from "./ontology/types";
 export * from "./ontology/query";
-export * from "./hooks/client-ui";
+export * from "./hooks/app-ui";
 export * from "./hooks/garden/useKarmaIntegration";
 // COMPONENTS =================================================================
 export type {
@@ -8,7 +8,6 @@ export type {
   AddressDisplayProps,
   AlertProps,
   AlertVariant,
-  AppBarProps,
   AudioPlayerProps,
   AudioRecorderProps,
   BadgeProps,
@@ -31,26 +30,20 @@ export type {
   FormattedAmountState,
   FormFieldProps,
   FormInputProps,
-  FormLayoutProps,
   FormSelectOption,
   FormSelectProps,
   FormTextareaProps,
-  FormWizardProps,
   GardenBannerFallbackProps,
   GardenChipProps,
-  HydrationFallbackProps,
   ImagePreviewDialogProps,
   ImageWithFallbackProps,
-  MainSheetProps,
   MetaStripItem,
   MetaStripProps,
-  MethodSelectorProps,
   NativeSelectProps,
   NavigationBarProps,
   PwaSheetProps,
   SheetBodyProps,
   SheetDividerProps,
-  SheetErrorBoundaryProps,
   SheetFooterProps,
   SkeletonCardProps,
   SkeletonGridProps,
@@ -65,7 +58,6 @@ export type {
   TextInputProps,
   ToastAction,
   ToastDescriptor,
-  ToastHandle,
   ToastStatus,
   ToastTranslator,
   ToastViewportProps,
@@ -87,14 +79,12 @@ export {
   ActionBannerFallback,
   AddressDisplay,
   Alert,
-  AppBar,
   AssetSelector,
   AudioPlayer,
   AudioRecorder,
   Badge,
   Button,
   badgeVariants,
-  CHOREOGRAPHY_STAGGER_MS,
   ConfidenceSelector,
   ConfirmDialog,
   ConvictionMeter,
@@ -106,30 +96,22 @@ export {
   DomainBadge,
   EmptyState,
   EmptyStateShell,
-  ENSProgressTimeline,
   ErrorBoundary,
   FabProvider,
   FileUploadField,
   FormattedAmountInput,
   FormField,
   FormInput,
-  FormLayout,
   FormSelect,
   FormTextarea,
-  FormWizard,
   GardenBannerFallback,
   GardenCard as GardenCardComponent,
   type GardenCardProps,
   GardenChip,
-  getStatusColors,
-  HydrationFallback,
   ImagePreviewDialog,
   ImageWithFallback,
-  MainSheet,
   MetaStrip,
-  MethodSelector,
   NativeSelect,
-  NavigationBar,
   NotificationPanel,
   type NotificationPanelItem,
   type NotificationPanelProps,
@@ -150,14 +132,12 @@ export {
   SelectValue,
   SheetBody,
   SheetDivider,
-  SheetErrorBoundary,
   SheetFooter,
   SkeletonCard,
   SkeletonGrid,
   SkeletonText,
   Spinner,
   StatusBadge,
-  StepIndicator,
   Surface,
   Switch,
   surfaceVariants,
@@ -165,7 +145,6 @@ export {
   TextInput,
   ToastViewport,
   TransactionSuccessAffordance,
-  TranslationBadge,
   TxHoldFeedback,
   TxInlineFeedback,
   toastService,
@@ -184,15 +163,9 @@ export {
   WorkbenchCard,
   WorkCard as WorkCardComponent,
 } from "./components/index";
-// ============================================================================
-// CONFIG
-// ============================================================================
 export {
-  APP_DEFAULT_TITLE,
   APP_DESCRIPTION,
-  APP_ICON,
   APP_NAME,
-  APP_TITLE_TEMPLATE,
   APP_URL,
   buildSendableTokens,
   classifyPasskeyCeremonyContext,
@@ -214,11 +187,9 @@ export {
   isChainSupported,
   isGreenWillDeployed,
   isLocalArbitrumForkMode,
-  isPasskeyAvailable,
   isPasskeyServerEnabled,
   LOCAL_ARBITRUM_FORK_CHAIN_ID,
   normalizePasskeyAccountIdentifier,
-  ONBOARDED_STORAGE_KEY,
   PERSIST_MAX_AGE,
   queryClient,
   SDG_TARGETS,
@@ -226,51 +197,43 @@ export {
   SUPPORTED_CHAINS,
   type SupportedChainId,
 } from "./config/index";
-// ============================================================================
-// HOOKS
-// ============================================================================
-export * from "./hooks/admin-ui/actions";
-export * from "./hooks/admin-ui/community/community.utils";
-export * from "./hooks/admin-ui/community/useCommunityWorkspaceController";
-export * from "./hooks/admin-ui/garden";
+export * from "./hooks/hub-ui/actions";
+export * from "./hooks/hub-ui/community/community.utils";
+export * from "./hooks/hub-ui/community/useCommunityWorkspaceController";
+export * from "./hooks/hub-ui/garden";
 export * from "./modules/wallet/barcode-scanner";
 export * from "./modules/wallet/send-flow";
 export * from "./modules/work/submission-flow";
-export * from "./hooks/admin-ui/review/review.filters";
-export * from "./hooks/admin-ui/review/review.utils";
-export * from "./hooks/admin-ui/review/review.workbenchModel";
-export * from "./hooks/admin-ui/review/useCreateAssessmentController";
-export * from "./hooks/admin-ui/review/useCreateHypercertController";
-export * from "./hooks/admin-ui/review/useReviewWorkbenchController";
-export * from "./hooks/admin-ui/pool";
-export * from "./hooks/admin-ui/hypercerts";
-export * from "./hooks/admin-ui/layout";
-export * from "./hooks/admin-ui/navigation/sheetRegistry";
-export * from "./hooks/admin-ui/navigation/workspaceNavigation";
-export * from "./hooks/admin-ui/navigation/workspaceViews";
-export * from "./hooks/admin-ui/useAdminAccessState";
-export * from "./hooks/admin-ui/useDirtyClose";
+export * from "./hooks/hub-ui/review/review.filters";
+export * from "./hooks/hub-ui/review/review.utils";
+export * from "./hooks/hub-ui/review/review.workbenchModel";
+export * from "./hooks/hub-ui/review/useCreateAssessmentController";
+export * from "./hooks/hub-ui/review/useCreateHypercertController";
+export * from "./hooks/hub-ui/review/useReviewWorkbenchController";
+export * from "./hooks/hub-ui/pool";
+export * from "./hooks/hub-ui/hypercerts";
+export * from "./hooks/hub-ui/layout";
+export * from "./hooks/hub-ui/navigation/sheetRegistry";
+export * from "./hooks/hub-ui/navigation/workspaceNavigation";
+export * from "./hooks/hub-ui/navigation/workspaceViews";
+export * from "./hooks/hub-ui/useAdminAccessState";
+export * from "./hooks/hub-ui/useDirtyClose";
 export type {
   ActionFiltersState,
   ActionSortOrder,
   AdminGardenWorkspaceOption,
   AdminGardenWorkspaceSelection,
-  // Assessment hook types
   AssessmentDraftRecord,
   AssessmentStepId,
-  // Auth context types
   AuthActionsValue,
   AuthStateValue,
-  BatchProgress,
   CanvasSearchParamsResult,
   CarouselContextProps,
   CarouselProps,
   CreateActionFormData,
   CreateAssessmentForm,
   CreateAssessmentFormData,
-  // Garden hook types
   CreateGardenFormData,
-  DebugModeState,
   DeploymentAllowlistResult,
   DeploymentRegistryPermissions,
   DraftWithImages,
@@ -283,7 +246,6 @@ export type {
   GardenerProfile,
   GardenFilterScope,
   GardenFiltersState,
-  GardenInvite,
   GardenOperationConfig,
   GardenOperationResult,
   GardenPermissions,
@@ -294,7 +256,6 @@ export type {
   InstallScenario,
   ListingStep,
   ManualInstallStep,
-  PlatformStats,
   PublicEndowmentAssetTotal,
   PublicEndowmentGardenGroup,
   PublicEndowmentInput,
@@ -308,8 +269,6 @@ export type {
   PublicVaultSummary,
   PublicVaultSummaryAsset,
   PublicVaultSummaryAssetSymbol,
-  QueryKey,
-  QueueQueryKey,
   RecentRecipient,
   RoleInfo,
   SendableTokenBalance,
@@ -324,21 +283,15 @@ export type {
   UseAttestationsResult,
   UseAudioRecordingOptions,
   UseAudioRecordingReturn,
-  UseBatchListForYieldResult,
   UseCancelListingResult,
   UseCopyToClipboardOptions,
   UseCopyToClipboardReturn,
-  UseCreateAssessmentFormReturn,
-  UseCreateGardenFormReturn,
   UseCreateListingResult,
-  UseDepositFormResult,
-  UseDraftsReturn,
   UseFilteredActionsResult,
   UseFormWizardStepValidationOptions,
   UseFormWizardStepValidationResult,
   UseGardenDraftResult,
   UseHypercertDraftResult,
-  // Marketplace hook types
   UseHypercertListingsResult,
   UseHypercertsResult,
   UseMarketplaceApprovalsResult,
@@ -354,7 +307,6 @@ export type {
   WalletConnectDismissGuard,
   WorkFormData,
   WorkMetadataStatus,
-  WorksQueryKey,
 } from "./hooks/index";
 export {
   type ArrivalState,
@@ -362,16 +314,11 @@ export {
   assessmentStepFields,
   buildPublicEndowmentPortfolio,
   CarouselContext,
-  checkMembership,
-  // Action hooks
   createActionSchema,
   createAssessmentFormSchema,
   createDefaultAssessmentForm,
   createDefaultGardenForm,
-  creditInvalidationKeys,
-  // Garden hooks
   createGardenSchema,
-  // Query constants
   DEFAULT_RETRY_COUNT,
   DEPLOYMENT_REGISTRY_ABI,
   ensureBaseLists,
@@ -401,7 +348,6 @@ export {
   STALE_TIME_FAST,
   STALE_TIME_MEDIUM,
   STALE_TIME_SLOW,
-  scheduleProgressiveInvalidation,
   type UseOctantVaultHarvestableYieldOptions,
   type UseOctantVaultPositionsResult,
   type UseOctantVaultProjectSupportMetricOptions,
@@ -416,11 +362,9 @@ export {
   useAdminGardenWorkspaceSelection,
   useAllAssessments,
   useAllocateHypercertSupport,
-  useAllocateYield,
   useAllVaultDeposits,
   useAnalyticsIdentity,
   useArrivalState,
-  // Assessment hooks
   useAssessmentDraft,
   // Utility hooks (documented API patterns — keep even with low external usage)
   useAsyncEffect,
@@ -430,9 +374,7 @@ export {
   useAuth,
   useAuthActions,
   useAuthState,
-  useAutoJoinRootGarden,
   useBatchConvertToAssets,
-  useBatchListForYield,
   useBeforeUnloadWhilePending,
   useBrowserNavigation,
   useCampaignCookieJar,
@@ -443,7 +385,6 @@ export {
   useCancelListing,
   useCanvasSearchParams,
   useCarousel,
-  // GreenWill hooks
   useClaimFirstSupportBadge,
   useClaimFirstWorkBadge,
   useClaimGenesisBadge,
@@ -465,10 +406,8 @@ export {
   useCreateGardenWorkflow,
   useCreateHypercertWorkflow,
   useCreateListing,
-  useCrossGardenQueue,
   useCurrentChain,
   useDebouncedValue,
-  useDebugMode,
   useDelayedInvalidation,
   useDeploymentAllowlist,
   useDeploymentRegistry,
@@ -481,7 +420,6 @@ export {
   useEffectiveToolbarPermissions,
   useEligibleAdminGardens,
   useEmergencyPause,
-  // ENS registration hooks
   useENSRegistrationStatus,
   useEnableAutoAllocate,
   useEnsAddress,
@@ -497,7 +435,6 @@ export {
   useGardenAccountSigner,
   useGardenAssessments,
   useGardenCommunity,
-  // Cookie jar hooks
   useGardenCookieJars,
   useGardenDerivedState,
   useGardenDetailData,
@@ -505,7 +442,6 @@ export {
   useGardenDraft,
   useGardenerProfile,
   useGardeners,
-  useGardenInvites,
   useGardenOperations,
   useGardenPermissions,
   useGardenPools,
@@ -517,10 +453,7 @@ export {
   useGardenYieldSummary,
   useGardenYieldWiringState,
   useGreenGoodsEnsName,
-  useGreenWillBadgeDefinitions,
   useGreenWillBadges,
-  useGreenWillRecentGrants,
-  useHarvest,
   useHasRole,
   useHypercertAllowlist,
   // Hypercert hooks (grouped together, prefixed with useHypercert*)
@@ -528,13 +461,11 @@ export {
   useHypercertContributorWeights,
   useHypercertConviction,
   useHypercertDraft,
-  // Marketplace hooks
   useHypercertListings,
   useHypercerts,
   useInstallGuidance,
   useInViewReveal,
   useIsBraveBrowser,
-  useIsDarkMode,
   useJoinGarden,
   useLoadingWithMinDuration,
   useMarketplaceApprovals,
@@ -547,7 +478,6 @@ export {
   useMyWorks,
   useNavigateToTop,
   useNeedsReview,
-  useNetworkConfig,
   useOctantVaultHarvestableYield,
   useOctantVaultPositions,
   useOctantVaultProjectSupportMetric,
@@ -557,18 +487,15 @@ export {
   useOctantVaultWalletBalances,
   useOctantVaultWalletEndow,
   useOffline,
-  useOpenMinting,
   usePageView,
   usePendingJoinsVersion,
   usePendingWorksCount,
   usePendingYield,
-  usePlatformStats,
   usePrimaryAddress,
   useProgressiveInvalidation,
   useProtocolMemberStatus,
   useProtocolYieldSummary,
   usePublicEndowmentPositions,
-  usePublicFieldNotes,
   usePublicGardenDetail,
   usePublicGardens,
   usePublicImpactEvidence,
@@ -591,7 +518,6 @@ export {
   useSetGardenDomains,
   useSetMaxGardeners,
   useSetOpenJoining,
-  useSetOpenMinting,
   useSetPointsPerVoter,
   useSetRoleHatIds,
   useSheetOrchestrator,
@@ -609,11 +535,9 @@ export {
   useUpdateGardenBannerImage,
   useUpdateGardenDescription,
   useUpdateGardenLocation,
-  useUpdateGardenMetadata,
   useUpdateGardenName,
   useUrlFilters,
   useUser,
-  useUserCookieJars,
   useVaultDeposit,
   useVaultDeposits,
   useVaultEvents,
@@ -637,38 +561,25 @@ export {
   VaultDepositStageError,
   type VaultEndowLifecycleStep,
 } from "./hooks/index";
-// ============================================================================
-// I18N
-// ============================================================================
 export { en, es, pt } from "./i18n/index";
 export type { ContributorWeight, DistributionMode } from "./lib/hypercerts";
-// ============================================================================
-// HYPERCERTS LIB
-// ============================================================================
 export {
   buildContributorStats,
   buildContributorWeights,
   calculateDistribution,
   formatHypercertMetadata,
-  hypercertMetadataSchema,
   sumUnits,
   TOTAL_UNITS,
   TransferRestrictions,
 } from "./lib/hypercerts";
-// ============================================================================
-// MODULES
-// ============================================================================
 export type {
   BreadcrumbEntry,
-  // Transaction sender types
   ContractCall,
   ErrorCategory,
   ErrorContext,
-  // Error tracking types
   ErrorSeverity,
   FragmentOf,
   KnownOctantVaultCampaignSlug,
-  // Logger types
   LogContext,
   Logger,
   MediaRejectedReason,
@@ -746,23 +657,18 @@ export type {
   OctantVaultWalletEndowReceiver,
   OctantVaultYieldSource,
   OctantVaultYieldSourceKind,
-  PasskeyApprovalSubmissionParams,
-  PasskeyWorkSubmissionParams,
   ResultOf,
   SafeMediaMetadata,
   TransactionSender,
   TransactionSenderOptions,
   TxResult,
   VariablesOf,
-  // Wallet submission types
   WalletSubmissionOptions,
 } from "./modules/index";
 export {
   type AssessmentMetadataPrefill,
   browserTranslator,
-  clearAllAuth,
   createOctantVaultWalletEndowReceiver,
-  // Transaction senders
   createTransactionSender,
   EmbeddedSender,
   EVMAVERICKS_REQUIRED_MANIFEST_FIELDS,
@@ -771,7 +677,6 @@ export {
   GREENPILL_NYC_REQUIRED_MANIFEST_FIELDS,
   getAuthMode,
   getFileByHash,
-  // Data fetching functions
   getGardens,
   getIPFSFallbackGateways,
   getOctantVaultAssetDisplayPolicy,
@@ -798,7 +703,6 @@ export {
   isVideoFile,
   jobQueue,
   jobQueueEventBus,
-  // Logging
   logger,
   // Media resource manager (public API)
   mediaResourceManager,
@@ -821,24 +725,16 @@ export {
   serviceWorkerManager,
   submitApprovalBot,
   submitWorkBot,
-  // Wallet submission
   submitWorkDirectly,
   track,
   trackAdminActionCreateFailed,
-  // Admin action tracking
   trackAdminActionCreateStarted,
   trackAdminActionCreateSuccess,
-  trackAdminDeployFailed,
-  // Admin deploy tracking
-  trackAdminDeployStarted,
-  trackAdminDeploySuccess,
   trackAppLifecycle,
   trackAuthError,
-  // Error tracking
   trackError,
   trackErrorBoundary,
   trackOfflineEvent,
-  trackSyncError,
   updateUserProfile,
   uploadFileToIPFS,
   uploadJSONToIPFS,
@@ -853,9 +749,6 @@ export {
   validateOctantVaultShareOwnershipProof,
   WalletSender,
 } from "./modules/index";
-// ============================================================================
-// PROVIDERS
-// ============================================================================
 export type { Locale } from "./providers/index";
 export {
   AppProvider,
@@ -870,8 +763,6 @@ export {
   JobQueueProvider,
   useApp,
   useJobQueue,
-  // Compatibility hook - prefer useWorkSelection/useWorkFormContext in new code.
-  useWork,
   useWorkFormContext,
   useWorkSelection,
   WorkProvider,
@@ -882,7 +773,6 @@ export type {
   PublicImpactSlice,
 } from "./public-contracts";
 export { derivePublicGardenSlug, PUBLIC_IMPACT_RECORD_FETCH_CAP } from "./public-contracts";
-// STORES
 export {
   type AdminState,
   ALL_GARDENS_KEY,
@@ -907,7 +797,6 @@ export {
   useGardenStateStore,
   useHypercertWizardStore,
   useSheetOrchestratorStore,
-  useStaleGardenGuard,
   useUIStore,
   useWorkFlowStore,
   type ViewSheetState,
@@ -915,14 +804,10 @@ export {
   type WorkDashboardTab,
   WorkTab,
 } from "./stores/index";
-// ============================================================================
-// TYPES
-// ============================================================================
 export type {
   Action,
   ActionCard,
   ActionContentLocale,
-  // Hypercert types
   ActionDomain,
   ActionInstructionConfig,
   ActionInstructionConfigV2,
@@ -933,23 +818,17 @@ export type {
   ActionTranslationRecord,
   ActionTranslationStatus,
   ActionType,
-  // Garden detail types
   ActivityFilter,
-  // Domain types
   Address,
   AllocateHypercertSupportParams,
   AllocateYieldParams,
   AllowlistEntry,
   ApprovalJobPayload,
   AssessmentAttachment,
-  AssessmentDraft,
   AttestationFilters,
   AttestationRef,
-  // Auth types
   AuthMode,
-  BaseAuthContext,
   CachedWork,
-  // Cookie jar types
   CampaignCookieJar,
   CampaignCookieJarCampaign,
   CampaignCookieJarMetadata,
@@ -957,8 +836,6 @@ export type {
   CampaignCookieJarStewardPolicy,
   CampaignCookieJarStewardSource,
   CapitalType,
-  // Blockchain types
-  ChainId,
   ConvictionAllocations,
   ConvictionProposal,
   ConvictionProposalStatus,
@@ -971,18 +848,13 @@ export type {
   CookieJarWithdrawalType,
   CookieJarWithdrawParams,
   CreateCampaignCookieJarParams,
-  // Contract types
   CreateGardenParams,
   CreateListingParams,
   CustomMetric,
-  DeploymentConfig,
-  DeploymentParams,
   DepositParams,
   DeregisterHypercertParams,
   DuplicateCheckResult,
-  // EAS response types
   EASAttestationRaw,
-  EASAttestationsResponse,
   EASDecodedField,
   EASGardenAssessment,
   EASWork,
@@ -1004,33 +876,21 @@ export type {
   GardenSignalPool,
   GardenVault,
   GreenGoodsExtension,
-  HarvestParams,
   HypercertAllowlistClaim,
   HypercertAttestation,
   HypercertDraft,
   HypercertEntry,
-  HypercertListing,
   HypercertMetadata,
   HypercertRecord,
   HypercertSignal,
   HypercertStatus,
   IndexedCampaignCookieJar,
-  IndexerAction,
-  IndexerActionsResponse,
-  // Indexer response types
-  IndexerGarden,
-  IndexerGardener,
-  IndexerGardenersResponse,
-  IndexerGardensResponse,
-  // Job queue types
   Job,
   JobKind,
   JobKindMap,
   JobPayload,
   JobProcessor,
   JobQueueDBImage,
-  Link,
-  ListingStatus,
   MarketplaceContractAddresses,
   MarketplaceReadinessAvailable,
   MarketplaceReadinessField,
@@ -1041,7 +901,6 @@ export type {
   NetworkContracts,
   OfflineCapabilities,
   OfflineSettings,
-  // Offline types
   OfflineStatus,
   OutcomeMetrics,
   PredefinedMetric,
@@ -1053,7 +912,6 @@ export type {
   RegisterHypercertParams,
   RoleDirectoryEntry,
   ScopeDefinition,
-  // Conviction types
   SetConvictionStrategiesParams,
   SetDecayParams,
   SetPointsPerVoterParams,
@@ -1062,7 +920,6 @@ export type {
   SmartOutcome,
   SplitConfig,
   SyncMetrics,
-  TabAction,
   TabBadgeSeverity,
   TabBadgeState,
   TimeframeDefinition,
@@ -1071,7 +928,6 @@ export type {
   VaultEventType,
   VaultPreview,
   VoterAllocation,
-  // Gardens community types
   WeightSchemeConfig,
   WithdrawParams,
   Work,
@@ -1110,7 +966,6 @@ export type {
   RecipientDirectory,
   RecipientGardenGroup,
   RecipientGardenMembership,
-  RecipientGardenSummary,
   RecipientMember,
 } from "./utils/app/send-recipients";
 // Send-flow recipient aggregation (pure helpers)
@@ -1124,9 +979,6 @@ export type {
   CampaignCookieJarPayoutAsset,
   CampaignCookieJarPayoutAssetId,
 } from "./utils/cookie-jar-campaign";
-// ============================================================================
-// UTILITIES
-// ============================================================================
 export type {
   AdminCommunityRouteContext,
   AdminGardenRouteContext,
@@ -1136,7 +988,6 @@ export type {
   ClassValue,
   CompressionOptions,
   CompressionResult,
-  CompressionStats,
   FormatAddressOptions,
   FormatAddressVariant,
   GardenMemberLike,
@@ -1153,10 +1004,6 @@ export type {
   OctantVaultRedeemCallVariant,
   ParsedContractError,
   Platform,
-  PolymorphicComponent,
-  PolymorphicComponentProps,
-  PolymorphicComponentPropsWithRef,
-  PolymorphicRef,
   Resolved,
   ResolveEnsAddressOptions,
   ResolveEnsOptions,
@@ -1177,11 +1024,9 @@ export {
   ACTION_TRANSLATION_LOCALES,
   ADMIN_GARDEN_ID_PARAM,
   ADMIN_GARDEN_LEGACY_SHARE_PARAM,
-  ADMIN_GARDEN_SHARE_PARAM,
   ADMIN_WORKSPACE_ROOTS,
   adminRoutes,
   aggregateBadges,
-  // Work utilities
   aggregateCampaignCookieJarStewards,
   annotateGardenSignalPools,
   assertMarketplaceReady,
@@ -1195,11 +1040,9 @@ export {
   COOKIE_JAR_ABI,
   COOKIE_JAR_FACTORY_ABI,
   COOKIE_JAR_MODULE_ABI,
-  calculateCompressionRatio,
   capitalize,
   categorizeError,
   classifyTxError,
-  clearFormDraft,
   cn,
   compareAddresses,
   convertJobsToWorks,
@@ -1228,23 +1071,18 @@ export {
   extractErrorMessage,
   fetchOfflineWorks,
   filterByTimeRange,
-  // Action utilities
   findActionByUID,
   formatAddress,
-  // ABI exports
   formatApy,
   formatDate,
   formatDateTime,
   formatEnsNameForDisplay,
   formatErrorForToast,
-  formatFileSize,
   formatMarketplaceReadinessError,
-  formatRelativeTime,
   formatTimeSpent,
   formatTokenAmount,
   formatUsdCents,
   formatUsdPrice,
-  fromDateInputValue,
   fromDateTimeLocalValue,
   GARDEN_ACCOUNT_ROLE_ABI,
   GARDEN_ROLE_COLORS,
@@ -1253,13 +1091,10 @@ export {
   GardenAccountABI,
   GardenTokenABI,
   getActionSourceHash,
-  getActionTitle,
   getAdminWorkspaceForPath,
   getAdminWorkspaceRoot,
-  getBlockchainErrorI18nKey,
   getBlockExplorer,
   getBlockExplorerAddressUrl,
-  getBlockExplorerTokenUrl,
   getCampaignCookieJarPayoutAsset,
   getCampaignCookieJarPayoutAssets,
   getDefaultCampaignCookieJarPayoutAsset,
@@ -1275,7 +1110,6 @@ export {
   getRoleColorClasses,
   getRoleLabel,
   getSeverityRank,
-  getTag,
   getVaultAssetDecimals,
   getVaultAssetSymbol,
   HatsABI,
@@ -1290,7 +1124,6 @@ export {
   initTheme,
   instructionTemplates,
   isActionTranslationLocale,
-  // Address utilities
   isAddressInList,
   isAlreadyGardenerError,
   isCancelledTxError,
@@ -1299,9 +1132,7 @@ export {
   isUserAddress,
   isValidAddressFormat,
   isValidAttestationId,
-  isWalletRequestExpiredError,
   isZeroAddress,
-  loadFormDraft,
   localizeAction,
   MARKETPLACE_READINESS_REQUIRED_FIELDS,
   MAX_UINT256,
@@ -1310,7 +1141,6 @@ export {
   normalizeCampaignAddress,
   normalizeCampaignMetadataUrl,
   normalizeDecimalInput,
-  // Form normalizers
   normalizeTimeSpentMinutes,
   normalizeToFile,
   OCTANT_MODULE_ABI,
@@ -1325,20 +1155,16 @@ export {
   parseCampaignCookieJarFallbacks,
   parseCampaignCookieJarMetadata,
   parseContractError,
-  parseGardenDetailTab,
   parseGardenRange,
   parseUsdToCents,
   RANGE_TO_MS,
   RAY,
   rayToApy,
-  recursiveCloneChildren,
   resolveEnsAddress,
   resolveWorkSubmissionTitle,
-  saveFormDraft,
   shareWork,
   stripGeneratedWorkTitleTimestamp,
   suggestSlug,
-  toDateInputValue,
   toDateTimeLocalValue,
   toMs,
   toSafeDate,
@@ -1350,8 +1176,5 @@ export {
   ZERO_ADDRESS,
 } from "./utils/index";
 
-// ============================================================================
-// WORKFLOWS
-// ============================================================================
 export type { CreateGardenFormStatus } from "./workflows/index";
 export { createGardenMachine } from "./workflows/index";

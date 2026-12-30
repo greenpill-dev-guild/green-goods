@@ -320,8 +320,6 @@ export function useDrafts() {
   };
 }
 
-export type UseDraftsReturn = ReturnType<typeof useDrafts>;
-
 /** A mounted card loads one photo only while it is visible. */
 export function useDraftThumbnail(draft: WorkDraftRecord) {
   const ref = useRef<HTMLDivElement>(null);

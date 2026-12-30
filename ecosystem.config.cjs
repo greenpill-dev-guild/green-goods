@@ -147,9 +147,9 @@ module.exports = {
       treekill: true,
     },
     {
-      name: "admin",
+      name: "hub",
       script: "sh",
-      args: '-c "cd packages/admin && bun run dev"',
+      args: '-c "cd packages/hub && bun run dev"',
       cwd: ".",
       env: {
         NODE_ENV: "development",
@@ -168,9 +168,9 @@ module.exports = {
       treekill: true,
     },
     {
-      name: "client",
+      name: "app",
       script: "sh",
-      args: '-c "cd packages/client && bun run dev"',
+      args: '-c "cd packages/app && bun run dev"',
       cwd: ".",
       env: {
         NODE_ENV: "development",
@@ -248,7 +248,7 @@ module.exports = {
     {
       name: "tunnel",
       script: "node",
-      // Opt-in: tunnel both client (3001) and admin (3002). Standalone
+      // Opt-in: tunnel both app (3001) and hub (3002). Standalone
       // `node scripts/dev/tunnel.js -- --port 3001` still works for single-port use.
       args: "scripts/dev/tunnel.js --port 3001 --port 3002",
       cwd: ".",

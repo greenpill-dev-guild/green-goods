@@ -6,7 +6,12 @@
  */
 
 import { act, waitFor } from "@testing-library/react";
-import { ContractFunctionExecutionError, ContractFunctionZeroDataError } from "viem";
+import {
+  type Abi,
+  ContractFunctionExecutionError,
+  ContractFunctionZeroDataError,
+  encodeFunctionData,
+} from "viem";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { logger } from "../../../modules/app/logger";
 import { renderHookWithQueryClient } from "../../test-utils/query-client-render";
@@ -27,10 +32,9 @@ const mockSend = Object.assign(
   { authMode: "wallet" }
 );
 
-vi.mock("../../../utils/blockchain/contracts", () => ({
-  CommitmentPoolingModuleABI: [],
-  GardenTokenABI: [],
-  GreenGoodsENSABI: [],
+// The real ABIs, so a read the hook names in an ABI that lacks it fails here as it does in the app.
+vi.mock("../../../utils/blockchain/contracts", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../../utils/blockchain/contracts")>()),
   createClients: vi.fn(() => ({ publicClient: { readContract: mockReadContract } })),
   getNetworkContracts: vi.fn(() => ({
     gardenToken: TOKEN,
@@ -87,12 +91,16 @@ function chainAnswers(overrides: Record<string, unknown> = {}) {
     stewardObserver: SOMEONE,
     ...overrides,
   };
-  mockReadContract.mockImplementation(async ({ functionName }: { functionName: string }) => {
-    if (!(functionName in answers)) throw unsupported(functionName);
-    const answer = answers[functionName];
-    if (answer instanceof Error) throw answer;
-    return answer;
-  });
+  mockReadContract.mockImplementation(
+    async ({ abi, functionName, args }: { abi: Abi; functionName: string; args: unknown[] }) => {
+      // viem encodes the call before it reaches the chain, and throws for a function not in the ABI.
+      encodeFunctionData({ abi, functionName, args });
+      if (!(functionName in answers)) throw unsupported(functionName);
+      const answer = answers[functionName];
+      if (answer instanceof Error) throw answer;
+      return answer;
+    }
+  );
 }
 
 async function renderSetup(isOwner = false) {
@@ -171,6 +179,22 @@ describe("useGardenSetup", () => {
       2,
       expect.objectContaining({ address: POOLING, functionName: "registerPool", args: [GARDEN, 0] })
     );
+  });
+
+  it("lets anyone register a missing name once the name fund covers its fee, and waits until then", async () => {
+    chainAnswers({ ownerToSlug: "", gardenNameReserve: 1n, getRegistrationFee: 1n });
+    const funded = await readSteps();
+    expect(funded.steps.find((step) => step.id === "name")).toMatchObject({
+      status: "missing",
+      fix: "self",
+    });
+
+    chainAnswers({ ownerToSlug: "", gardenNameReserve: 0n, getRegistrationFee: 1n });
+    const unfunded = await readSteps();
+    expect(unfunded.steps.find((step) => step.id === "name")).toMatchObject({
+      status: "missing",
+      fix: "waiting",
+    });
   });
 
   it("waits for a Green Goods update, not the team, while no mint opens a settlement account", async () => {

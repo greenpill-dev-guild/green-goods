@@ -9,10 +9,6 @@
 import { act, renderHook } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-// ============================================
-// Mocks
-// ============================================
-
 let mockStoreState = {
   currentStep: 1,
   selectedAttestationIds: [] as string[],
@@ -65,10 +61,6 @@ vi.mock("../../../lib/hypercerts", () => ({
 
 import { useCreateHypercertWorkflow } from "../../../hooks/hypercerts/useCreateHypercertWorkflow";
 
-// ============================================
-// Test Suite
-// ============================================
-
 describe("useCreateHypercertWorkflow", () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -84,10 +76,6 @@ describe("useCreateHypercertWorkflow", () => {
       allowlist: [],
     };
   });
-
-  // ============================================
-  // Navigation
-  // ============================================
 
   describe("navigation", () => {
     it("exposes current step from store", () => {
@@ -121,9 +109,7 @@ describe("useCreateHypercertWorkflow", () => {
     });
   });
 
-  // ============================================
   // Step 1 Validation: Attestations
-  // ============================================
 
   describe("canProceed - step 1 (attestations)", () => {
     it("returns false when no attestations selected", () => {
@@ -143,9 +129,7 @@ describe("useCreateHypercertWorkflow", () => {
     });
   });
 
-  // ============================================
   // Step 2 Validation: Metadata
-  // ============================================
 
   describe("canProceed - step 2 (metadata)", () => {
     it("returns false when title is empty", () => {
@@ -218,9 +202,7 @@ describe("useCreateHypercertWorkflow", () => {
     });
   });
 
-  // ============================================
   // Step 3 Validation: Distribution
-  // ============================================
 
   describe("canProceed - step 3 (distribution)", () => {
     it("returns false when allowlist is empty", () => {
@@ -243,9 +225,7 @@ describe("useCreateHypercertWorkflow", () => {
     });
   });
 
-  // ============================================
   // Step 4: Preview & Mint
-  // ============================================
 
   describe("canProceed - step 4 (preview)", () => {
     it("always returns true for preview step", () => {
@@ -255,10 +235,6 @@ describe("useCreateHypercertWorkflow", () => {
       expect(result.current.canProceed()).toBe(true);
     });
   });
-
-  // ============================================
-  // Explicit step parameter
-  // ============================================
 
   describe("canProceed with explicit step", () => {
     it("validates a specific step regardless of currentStep", () => {

@@ -49,7 +49,7 @@ type ReportingButton = InlineKeyboardButton | { text: string; copy_text: { text:
  * runtime's own AbortSignal, which is what this passes.
  */
 type ApiSignal = NonNullable<Parameters<Telegram["callApi"]>[2]>["signal"];
-export const timeoutSignal = (ms: number) => AbortSignal.timeout(ms) as unknown as ApiSignal;
+export const timeoutSignal = (ms: number) => AbortSignal.timeout(ms) as ApiSignal;
 
 /**
  * A bot's realm is its numeric ID, the part of the token before the colon. The ID stays the same
@@ -334,7 +334,7 @@ export function createTelegramMediaFetcher(telegram: Telegram, realm: string): I
       const file = await telegram.callApi(
         "getFile",
         { file_id: media.providerMediaId },
-        { signal: signal as unknown as ApiSignal }
+        { signal: signal as ApiSignal }
       );
       const url = await telegram.getFileLink(file);
       // Only Telegram's own file host: a local Bot API server's file path or a redirect is refused.
@@ -418,7 +418,8 @@ export function createTelegramReporting(
         });
       }
       if (outcome.status === "channel_closed") return next();
-      if (ctx.callbackQuery) await settleButtonPress(ctx);
+      // A shed press was not acted on, so its buttons stay for the person to press again.
+      if (ctx.callbackQuery) await settleButtonPress(ctx, outcome.status === "shed");
     },
     ownsError: (error) => error instanceof TelegramIntakeError,
   };
@@ -428,10 +429,12 @@ export function createTelegramReporting(
  * Stops the pressed button's spinner and takes the message's choices off, keeping a link or copy
  * button on it, as retiring a replaced question does. The reply follows from the outbox.
  */
-async function settleButtonPress(ctx: Context): Promise<void> {
+async function settleButtonPress(ctx: Context, keepChoices: boolean): Promise<void> {
   const results = await Promise.allSettled([
     ctx.answerCbQuery(),
-    ctx.editMessageReplyMarkup(withoutChoices(ctx.callbackQuery?.message)),
+    ...(keepChoices
+      ? []
+      : [ctx.editMessageReplyMarkup(withoutChoices(ctx.callbackQuery?.message))]),
   ]);
   for (const result of results) {
     if (result.status === "fulfilled") continue;

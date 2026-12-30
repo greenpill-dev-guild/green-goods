@@ -137,8 +137,6 @@ export const DarkMode: Story = {
   ],
 };
 
-// ─── Interactive play() test variants ───────────────────────────────
-
 /**
  * Automated test: triggers a success toast and verifies it appears.
  */

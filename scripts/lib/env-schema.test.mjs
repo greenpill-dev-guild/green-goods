@@ -74,9 +74,9 @@ function envScriptSandbox(t, schemaText) {
 }
 
 const schema = [
-  "# @required-in dev, production-client",
+  "# @required-in dev, production-app",
   "APP_ENV=",
-  "VITE_API_BASE_URL= # @required-in sourcemaps-client",
+  "VITE_API_BASE_URL= # @required-in sourcemaps-app",
   "OPTIONAL_VALUE= # @optional",
   "DEFAULTED_VALUE=present",
   "PLAIN_VALUE=",
@@ -87,9 +87,9 @@ test("selects required schema keys from profile annotations", () => {
   const entries = parseSchemaText(schema);
 
   assert.deepEqual(requiredKeysForProfile(entries, "dev"), ["APP_ENV"]);
-  assert.deepEqual(requiredKeysForProfile(entries, "production-client"), ["APP_ENV"]);
-  assert.deepEqual(requiredKeysForProfile(entries, "sourcemaps-client"), ["VITE_API_BASE_URL"]);
-  assert.deepEqual(requiredKeysForProfile(entries, "production-admin"), []);
+  assert.deepEqual(requiredKeysForProfile(entries, "production-app"), ["APP_ENV"]);
+  assert.deepEqual(requiredKeysForProfile(entries, "sourcemaps-app"), ["VITE_API_BASE_URL"]);
+  assert.deepEqual(requiredKeysForProfile(entries, "production-hub"), []);
 });
 
 test("process env source bypasses a missing env file", () => {
@@ -158,7 +158,7 @@ test("the checked-in env.schema can be synced as written", () => {
 test("a production App build requires the Hub's address, which About This Garden opens", () => {
   // Beta shipped without it and the steward's Hub row disappeared with no warning (PRD-1526).
   const schema = parseSchema(checkedInSchemaPath);
-  for (const profile of ["production", "production-client"]) {
+  for (const profile of ["production", "production-app"]) {
     assert.ok(requiredKeysForProfile(schema, profile).includes("VITE_ADMIN_APP_URL"), profile);
   }
 });
@@ -247,7 +247,7 @@ test("env:sync refuses a schema it cannot inject before it touches .env or calls
 
 test("production App and Hub profiles accept builds without Sentry credentials", () => {
   const schema = parseSchema(checkedInSchemaPath);
-  for (const app of ["client", "admin"]) {
+  for (const app of ["app", "hub"]) {
     const required = requiredKeysForProfile(schema, `production-${app}`);
     const env = Object.fromEntries(
       required.filter((key) => !key.includes("SENTRY")).map((key) => [key, "configured"]),
@@ -264,13 +264,13 @@ test("production App and Hub profiles accept builds without Sentry credentials",
 test("enforces annotated keys for production and only warns for preview", () => {
   const root = mkdtempSync(join(tmpdir(), "env-parity-"));
   const schemaPath = join(root, "env.schema");
-  writeFileSync(schemaPath, "VITE_REQUIRED= # @required-in production-client\n");
+  writeFileSync(schemaPath, "VITE_REQUIRED= # @required-in production-app\n");
 
   try {
     assert.throws(
       () =>
         assertEnvParity({
-          app: "client",
+          app: "app",
           env: { VERCEL: "1", VERCEL_ENV: "production" },
           schemaPath,
           logger: { warn() {} },
@@ -280,7 +280,7 @@ test("enforces annotated keys for production and only warns for preview", () => 
 
     const warnings = [];
     const result = assertEnvParity({
-      app: "client",
+      app: "app",
       env: { VERCEL: "1", VERCEL_ENV: "preview" },
       schemaPath,
       logger: { warn: (message) => warnings.push(message) },
@@ -299,7 +299,7 @@ test("rejects missing or empty authentication keys on beta but allows local buil
   const keys = ["VITE_PIMLICO_API_KEY", "VITE_WALLETCONNECT_PROJECT_ID"];
   writeFileSync(
     schemaPath,
-    keys.map((key) => `${key}= # @required-in production-admin`).join("\n")
+    keys.map((key) => `${key}= # @required-in production-hub`).join("\n")
   );
   try {
     for (const key of keys) {
@@ -308,7 +308,7 @@ test("rejects missing or empty authentication keys on beta but allows local buil
         authEnv[key] = value;
         assert.throws(
           () => assertEnvParity({
-            app: "admin",
+            app: "hub",
             env: { ...authEnv, VERCEL: "1", VERCEL_ENV: "preview" },
             schemaPath,
           }),
@@ -316,9 +316,9 @@ test("rejects missing or empty authentication keys on beta but allows local buil
         );
       }
     }
-    assert.doesNotThrow(() => assertEnvParity({ app: "admin", env: {}, schemaPath }));
+    assert.doesNotThrow(() => assertEnvParity({ app: "hub", env: {}, schemaPath }));
     assert.doesNotThrow(() => assertEnvParity({
-      app: "admin",
+      app: "hub",
       env: {
         VERCEL: "1", VERCEL_ENV: "preview",
         VITE_PIMLICO_API_KEY: "configured", VITE_WALLETCONNECT_PROJECT_ID: "configured",
@@ -334,21 +334,21 @@ test("fails soft for an unreadable schema outside production Vercel", () => {
   const warnings = [];
 
   const result = assertEnvParity({
-    app: "client",
+    app: "app",
     env: {},
     schemaPath: process.cwd(),
     logger: { warn: (message) => warnings.push(message) },
   });
 
   assert.deepEqual(result, { checked: false, missing: [], empty: [] });
-  assert.match(warnings[0], /Unable to read .*skipping client schema validation/);
+  assert.match(warnings[0], /Unable to read .*skipping app schema validation/);
 });
 
 test("rejects an unreadable schema in a production Vercel build", () => {
   assert.throws(
     () =>
       assertEnvParity({
-        app: "client",
+        app: "app",
         env: { VERCEL: "1", VERCEL_ENV: "production" },
         schemaPath: process.cwd(),
         logger: { warn() {} },

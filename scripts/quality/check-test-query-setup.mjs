@@ -6,7 +6,7 @@ import { parseBaseArgs, resolveGitBase, runGit } from "../lib/git-guardrails.mjs
 
 const scriptPath = fileURLToPath(import.meta.url);
 const repoRoot = path.resolve(path.dirname(scriptPath), "../..");
-const testPath = /^packages\/(?:shared|client|admin)\/.*\.test\.[jt]sx?$/;
+const testPath = /^packages\/(?:shared|app|hub)\/.*\.test\.[jt]sx?$/;
 const duplicateSetup = /\b(?:function\s+createWrapper\s*\(|(?:const|let)\s+createWrapper\s*=|new\s+QueryClient\s*\()/;
 const allowance = /TEST-QUALITY:\s*allow-local-query-setup\s+-\s+\S/;
 
@@ -54,11 +54,12 @@ function main() {
   try {
     const args = parseBaseArgs(process.argv.slice(2));
     const base = resolveGitBase({ repoRoot, explicitBase: args.base });
-    const committed = base
-      ? runGit(repoRoot, ["diff", "--unified=0", "--no-color", `${base}...HEAD`, "--", "packages/shared", "packages/client", "packages/admin"]).stdout
-      : "";
-    const working = runGit(repoRoot, ["diff", "--unified=0", "--no-color", "HEAD", "--", "packages/shared", "packages/client", "packages/admin"]).stdout;
-    const untracked = runGit(repoRoot, ["ls-files", "--others", "--exclude-standard", "--", "packages/shared", "packages/client", "packages/admin"]).stdout
+    // No path limit: a limit hides the old side of a file moved between folders, and its every line
+    // then reads as added. `testPath` picks the test files out of the whole diff.
+    const diff = ["diff", "-M", "--unified=0", "--no-color"];
+    const committed = base ? runGit(repoRoot, [...diff, `${base}...HEAD`]).stdout : "";
+    const working = runGit(repoRoot, [...diff, "HEAD"]).stdout;
+    const untracked = runGit(repoRoot, ["ls-files", "--others", "--exclude-standard", "--", "packages/shared", "packages/app", "packages/hub"]).stdout
       .split(/\r?\n/)
       .filter((file) => testPath.test(file));
     const candidates = [

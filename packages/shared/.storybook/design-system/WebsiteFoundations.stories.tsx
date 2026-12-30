@@ -4,7 +4,7 @@ import {
   EditorialHeading,
   EditorialKicker,
   EditorialLede,
-} from "../../../client/src/components/Public/atoms/EditorialAtoms";
+} from "../../../app/src/components/Public/atoms/EditorialAtoms";
 import { Button } from "../../src/components/Button";
 import { Chip } from "../../src/components/Chip";
 import { TextInput } from "../../src/components/Form/ControlPrimitives";

@@ -32,7 +32,7 @@
     "initiative": "engineering-quality",
     "tracks": ["ops", "docs"],
     "work_types": ["ops", "research"],
-    "surfaces": [".github", "docs", "docs/routines", "scripts/docs", "packages/client"],
+    "surfaces": [".github", "docs", "docs/routines", "scripts/docs", "packages/app"],
     "depends_on_features": []
   },
   "notes": [

@@ -37,7 +37,7 @@ const QA_CATALOG_PATH = "scripts/data/qa-test-catalog.json";
 const GLOSSARY_PATH = "docs/docs/reference/glossary.generated.mdx";
 const GENERATED_REFERENCE_PATH = "docs/docs/reference/ontology.generated.mdx";
 const GENERATED_CLAIMS_PATH = "docs/claims.generated.md";
-const CLIENT_GLOSSARY_PATH = "packages/client/src/views/Public/Glossary.tsx";
+const CLIENT_GLOSSARY_PATH = "packages/app/src/views/Public/Glossary.tsx";
 // Files the checker reads whatever the sidecar says. A change to any of them must start the
 // Ontology workflow and select the local ontology check.
 export const CHECKER_INPUT_PATHS = [
@@ -104,9 +104,7 @@ const DECLARED_ROLE_MIRRORS = [
 export const BASELINE_MAX_DAYS = 250;
 export const BASELINE_WARN_DAYS = 30;
 
-// ---------------------------------------------------------------------------
 // Pure text extractors (unit-tested in check-ontology.test.mjs)
-// ---------------------------------------------------------------------------
 
 export function stripLineComments(text, marker) {
   return text
@@ -142,6 +140,16 @@ function escapeRegExp(value) {
 
 export function sourceContainsSymbol(source, symbol) {
   return new RegExp(`(?<![\\w$])${escapeRegExp(symbol)}(?![\\w$])`).test(stripCode(source));
+}
+
+// Whether the file has a test of this name: a Foundry test function, or a plain `it` or `test` with this
+// exact title. `it.skip` does not match, because a skipped test proves nothing. A test skipped another way,
+// or run only with a flag or an RPC, still matches: the source alone does not show that.
+function hasTest(file, source, name) {
+  const code = stripCode(source);
+  const escaped = escapeRegExp(name);
+  if (file.endsWith(".sol")) return /^(?:test|invariant)/.test(name) && new RegExp(`\\bfunction\\s+${escaped}\\s*\\(`).test(code);
+  return new RegExp(`(?<![\\w$.])(?:it|test)\\(\\s*(["'\`])${escaped}\\1`).test(code);
 }
 
 function maskNonCode(source, { lineComment = "//", preserveStrings = false } = {}) {
@@ -429,10 +437,6 @@ export function parseTsPropertyUnion(source, container, property) {
   return [...propertyMatch[1].matchAll(/["']([^"']+)["']/g)].map((m) => m[1]);
 }
 
-// ---------------------------------------------------------------------------
-// Docs (glossary) parsers
-// ---------------------------------------------------------------------------
-
 export function normalizeDocText(text) {
   return text
     .replace(/<TermAnchor id="[^"]+" \/>/g, "")
@@ -574,9 +578,7 @@ export function titleCase(screaming) {
   return screaming.charAt(0).toUpperCase() + screaming.slice(1).toLowerCase();
 }
 
-// ---------------------------------------------------------------------------
 // Comparison + baseline reconciliation (pure)
-// ---------------------------------------------------------------------------
 
 export function compareMembers(expected, actual, options = {}) {
   const diffs = [];
@@ -681,10 +683,6 @@ export function reconcileBaseline(findings, baseline, today) {
   return { errors, warnings, matched };
 }
 
-// ---------------------------------------------------------------------------
-// Guard runner (filesystem-aware)
-// ---------------------------------------------------------------------------
-
 function readRepoFile(relPath, fatal) {
   const abs = path.join(REPO_ROOT, relPath);
   if (!existsSync(abs)) {
@@ -722,6 +720,10 @@ export function collectAnchorFiles(ontology) {
   for (const constraint of ontology.constraints) {
     if (constraint.spec_source) files.add(constraint.spec_source);
     for (const anchor of constraint.enforced_at) files.add(anchor.file);
+    // checkRuleProof explains a malformed list, so this only has to survive one.
+    if (Array.isArray(constraint.tested_by)) {
+      for (const entry of constraint.tested_by) if (typeof entry?.file === "string") files.add(entry.file);
+    }
     for (const hole of constraint.holes) for (const anchor of hole.anchors) files.add(anchor.file);
   }
   for (const machine of ontology.state_machines) {
@@ -735,6 +737,53 @@ export function collectAnchorFiles(ontology) {
     if ((ontology.declared_terms ?? []).some((term) => term.id === mirror.term)) files.add(mirror.file);
   }
   return files;
+}
+
+// A rule can name the tests that prove it. Each one has to be there.
+export function checkRuleTests(ontology, sourceOf) {
+  const errors = [];
+  let checked = 0;
+  for (const constraint of ontology.constraints) {
+    for (const { file, test } of constraint.tested_by ?? []) {
+      checked += 1;
+      const source = sourceOf(file);
+      if (source !== null && !hasTest(file, source, test)) {
+        errors.push(`[rule-test] constraint "${constraint.id}" names a test the gate cannot find in ${file}: ${test}`);
+      }
+    }
+  }
+  return { errors, checked };
+}
+
+// A rule counts as checked once it names its test. It then also says where it applies, and points at
+// the symbol that enforces it, because nothing notices when line numbers move.
+function checkRuleProof(constraint, layers, errors) {
+  const { tested_by: tests, applies_to: appliesTo } = constraint;
+  if (tests === undefined && appliesTo === undefined) return;
+  const label = `constraint ${constraint.id}`;
+  if (constraint.source_status === "specified") errors.push(`${label}: a rule nobody has built cannot name a test`);
+  if (tests === undefined || appliesTo === undefined) {
+    errors.push(`${label}: tested_by and applies_to go together`);
+    return;
+  }
+  const isText = (value) => typeof value === "string" && value.trim() !== "";
+  if (!Array.isArray(tests) || !tests.length || !tests.every((entry) => isText(entry?.file) && isText(entry?.test))) {
+    errors.push(`${label}: tested_by must name at least one test, each with a file and a test name`);
+    return;
+  }
+  if (!Array.isArray(appliesTo) || !appliesTo.length) errors.push(`${label}: applies_to must name at least one layer`);
+  else {
+    for (const layer of appliesTo) {
+      if (!layers.has(layer)) errors.push(`${label}: applies_to "${layer}" is not a value of the layer term`);
+    }
+    if (tests.some(({ file }) => file.endsWith(".sol")) && !appliesTo.includes("public-chain")) {
+      errors.push(`${label}: a rule proved by a contract test applies to the public-chain layer`);
+    }
+  }
+  if (!constraint.enforced_at.length) errors.push(`${label}: a rule that names its test must say which symbol enforces it`);
+  for (const anchor of constraint.enforced_at) {
+    if (!anchor.symbol) errors.push(`${label}: a rule that names its test needs a symbol for ${anchor.file}, not line numbers`);
+  }
 }
 
 export function collectPlannedAnchors(ontology) {
@@ -873,6 +922,12 @@ export async function checkBuiltStatusLinks(terms, buildDir) {
   return errors;
 }
 
+// 2026-02-30 has the right shape, but no such day: it parses as 2 March, so compare the round trip.
+function isCalendarDate(value) {
+  const time = /^\d{4}-\d{2}-\d{2}$/.test(value) ? Date.parse(value) : Number.NaN;
+  return !Number.isNaN(time) && new Date(time).toISOString().slice(0, 10) === value;
+}
+
 export function checkProjectionIntegrity(ontology, projections, fileExists, root = REPO_ROOT) {
   const errors = [];
   const entityRefs = new Set(ontology.entities.map((entity) => `entity:${entity.id}`));
@@ -976,7 +1031,7 @@ export function checkProjectionIntegrity(ontology, projections, fileExists, root
     if (capability.availability === "deployed-not-available" && capability.deployment !== "deployed") {
       errors.push(`capability ${capability.ref}: deployed-not-available requires deployed`);
     }
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(capability.verified_at)) {
+    if (!isCalendarDate(capability.verified_at)) {
       errors.push(`capability ${capability.ref}: verified_at must be YYYY-MM-DD`);
     }
     if (!capability.evidence?.length) errors.push(`capability ${capability.ref}: evidence is required`);
@@ -1005,7 +1060,7 @@ export function checkProjectionIntegrity(ontology, projections, fileExists, root
       if (chain.availability === "deployed-not-available" && chain.deployment !== "deployed") {
         errors.push(`${label}: deployed-not-available requires deployed`);
       }
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(chain.verified_at)) {
+      if (!isCalendarDate(chain.verified_at)) {
         errors.push(`${label}: verified_at must be YYYY-MM-DD`);
       }
       if (!chain.evidence?.length) errors.push(`${label}: evidence is required`);
@@ -1050,7 +1105,7 @@ export function checkProjectionIntegrity(ontology, projections, fileExists, root
         }
       }
     }
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(claim.verified_at)) {
+    if (!isCalendarDate(claim.verified_at)) {
       errors.push(`marketing claim ${claim.id}: verified_at must be YYYY-MM-DD`);
     }
     for (const ref of claim.term_refs ?? []) {
@@ -1827,7 +1882,10 @@ export function checkSidecarIntegrity(ontology, fileExists) {
     }
   }
 
+  const layerTerm = (ontology.declared_terms ?? []).find((term) => term.id === "layer");
+  const layers = new Set((layerTerm?.members ?? []).map((member) => member.id));
   for (const constraint of ontology.constraints) {
+    checkRuleProof(constraint, layers, errors);
     if (constraint.source_status === "specified") {
       if (!constraint.spec_source) {
         errors.push(`constraint ${constraint.id}: specified source requires spec_source`);
@@ -2161,7 +2219,7 @@ export function checkDomainDocumentation(ontology, projections, glossary, refere
   return {fatal, findings, counts};
 }
 
-function runGuards(ontology, projections) {
+export function runGuards(ontology, projections) {
   // Aliases are the third way a glossary heading can resolve: `Impact Certificate`
   // is Hypercert, `Work Submission` is Work, `Garden Operator` is the Steward persona.
   const projectionAliases = (projections.human_concepts ?? []).flatMap((concept) =>
@@ -2473,6 +2531,9 @@ function runGuards(ontology, projections) {
   const entityAnchors = checkEntityAnchorSymbols(ontology, sourceOf);
   errors.push(...entityAnchors.errors);
   counts["anchor-symbols"] = anchorSymbolCount + entityAnchors.checked;
+  const ruleTests = checkRuleTests(ontology, sourceOf);
+  errors.push(...ruleTests.errors);
+  counts["rule-tests"] = ruleTests.checked;
 
   let arrivalWatched = 0;
   for (const { kind, id, anchor } of collectPlannedAnchors(ontology)) {
@@ -2551,10 +2612,8 @@ function checkGeneratedArtifacts(ontology, projections) {
   return { errors, rendered: first };
 }
 
-// ---------------------------------------------------------------------------
 // Pack version: the manifest is the ontology pack, and pack.version names its content.
 // The rules and their reasons are in .claude/context/ontology.md, "The pack version".
-// ---------------------------------------------------------------------------
 
 const PACK_FIELDS = ["id", "version", "released_at"];
 const PACK_VERSION = /^(0|[1-9]\d{0,5})\.(0|[1-9]\d{0,5})\.(0|[1-9]\d{0,5})$/;
@@ -2996,10 +3055,6 @@ export function checkPackVersion({ root, ontology, env = process.env }) {
   return result;
 }
 
-// ---------------------------------------------------------------------------
-// CLI
-// ---------------------------------------------------------------------------
-
 function buildDocs(root) {
   // Docusaurus compiles the generated MDX and data already on disk. Require
   // those inputs to match their owners before trusting the IDs in a fresh build.
@@ -3033,6 +3088,38 @@ export function generateOntologyArtifacts(root, ontology, projections, verifyDoc
     }
     throw error;
   }
+}
+
+const EVIDENCE_MAX_AGE_DAYS = 90;
+const DAY_MS = 86_400_000;
+
+// Every dated claim nobody has checked in `EVIDENCE_MAX_AGE_DAYS`, oldest first. A date in the future
+// is listed too, because a wrong year would otherwise hide a claim until that year came round. One day
+// ahead is fine: `today` is UTC, and someone further east may already be on tomorrow.
+export function listOldEvidence(projections, today) {
+  const records = [
+    ...projections.capabilities.flatMap(({ ref, verified_at, chains = {} }) => [
+      { name: ref, verified_at },
+      ...Object.entries(chains).map(([id, chain]) => ({ name: `${ref} on chain ${id}`, verified_at: chain.verified_at })),
+    ]),
+    ...projections.marketing_claims.map(({ id, verified_at }) => ({ name: `claim:${id}`, verified_at })),
+  ];
+  return records
+    .map((record) => ({ ...record, ageDays: Math.round((Date.parse(today) - Date.parse(record.verified_at)) / DAY_MS) }))
+    .filter(({ ageDays }) => ageDays > EVIDENCE_MAX_AGE_DAYS || ageDays < -1)
+    .sort((a, b) => b.ageDays - a.ageDays);
+}
+
+export function describeOldEvidence(old) {
+  if (old.length === 0) return `ontology-evidence: every record was checked in the last ${EVIDENCE_MAX_AGE_DAYS} days.`;
+  return [
+    `ontology-evidence: ${old.length} record(s) need a fresh check, oldest first.`,
+    ...old.map(({ name, verified_at, ageDays }) =>
+      ageDays < 0
+        ? `- ${name}: dated ${verified_at}, which has not happened yet`
+        : `- ${name}: last checked ${verified_at}, ${ageDays} days ago`
+    ),
+  ].join("\n");
 }
 
 async function main() {
@@ -3101,6 +3188,12 @@ async function main() {
     console.error("check-ontology: sidecar integrity failed:\n");
     for (const error of integrityErrors) console.error(`- ${error}`);
     process.exit(2);
+  }
+
+  // Always exits 0: a check that fails because a date passed stops people who changed nothing.
+  if (process.argv.includes("--old-evidence")) {
+    console.log(describeOldEvidence(listOldEvidence(projections, new Date().toISOString().slice(0, 10))));
+    return;
   }
 
   if (process.argv.includes("--built-guides")) {
@@ -3175,6 +3268,7 @@ async function main() {
   console.log("✅ docs-glossary: entity count, entities, personas, surfaces, capital ordering, and definitions locked");
   console.log(`✅ mappings: ${counts.mappings} mappings verified`);
   console.log(`✅ anchor-symbols: ${counts["anchor-symbols"]} stable implementation anchors verified`);
+  console.log(`✅ rule-tests: ${counts["rule-tests"]} test(s) named by rules found`);
   console.log(`✅ spec-arrival: ${counts["spec-arrival"]} planned anchors watched`);
   console.log(`✅ pattern-watch: ${counts["pattern-watch"]} watches evaluated`);
   console.log(`✅ docs-term-reference: ${counts["docs-term-reference"]} glossary term entries resolved`);

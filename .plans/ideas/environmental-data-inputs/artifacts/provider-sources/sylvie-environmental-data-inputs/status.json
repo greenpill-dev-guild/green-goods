@@ -32,7 +32,7 @@
       "branch": "claude/ui/sylvie-environmental-data-inputs",
       "depends_on": ["state_api"],
       "handoff": "handoffs/claude-ui.md",
-      "skill_tags": ["ui", "admin", "review"]
+      "skill_tags": ["ui", "hub", "review"]
     },
     "state_api": {
       "owner": "codex",

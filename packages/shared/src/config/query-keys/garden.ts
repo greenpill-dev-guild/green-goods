@@ -1,3 +1,5 @@
+import type { Address } from "../../types/domain";
+
 export const gardensKeys = {
   all: ["greengoods", "gardens"] as const,
   byChain: (chainId: number) => ["greengoods", "gardens", chainId] as const,
@@ -67,7 +69,7 @@ export const gardensKeys = {
       account?.toLowerCase(),
       chainId,
     ] as const,
-  creationEstimate: (accountAddress: string | undefined, chainId: number, form: string) =>
+  creationEstimate: (accountAddress: Address | undefined, chainId: number, form: string) =>
     ["greengoods", "gardens", "creationEstimate", accountAddress, chainId, form] as const,
   karmaStatus: (gardenId: string, chainId: number) =>
     ["greengoods", "gardens", "karma", "status", gardenId, chainId] as const,
@@ -135,9 +137,4 @@ export const assessmentsKeys = {
    * `all`: the content can never change, so a new assessment must not refetch it.
    */
   detail: (configCid: string) => ["greengoods", "assessmentDetail", configCid] as const,
-} as const;
-
-export const platformKeys = {
-  all: ["greengoods", "platform"] as const,
-  stats: (chainId: number) => ["greengoods", "platform", "stats", chainId] as const,
 } as const;

@@ -1,3 +1,4 @@
+import type { Address } from "../../types/domain";
 import { queryKeys } from "./registry";
 
 export const financeInvalidation = {
@@ -8,17 +9,17 @@ export const financeInvalidation = {
    */
   onchainReads: () => [["readContract"], ["readContracts"], ["balance"]],
 
-  invalidateCommunity: (gardenAddress: string, chainId: number) => [
+  invalidateCommunity: (gardenAddress: Address, chainId: number) => [
     queryKeys.community.garden(gardenAddress, chainId),
     queryKeys.community.pools(gardenAddress, chainId),
   ],
 
-  invalidateYield: (gardenAddress: string, chainId: number) => [
+  invalidateYield: (gardenAddress: Address, chainId: number) => [
     queryKeys.yield.allocationsBase(gardenAddress, chainId),
     queryKeys.yield.splitConfig(gardenAddress, chainId),
   ],
 
-  onCommunityCreated: (gardenAddress: string, chainId: number) => [
+  onCommunityCreated: (gardenAddress: Address, chainId: number) => [
     queryKeys.community.garden(gardenAddress, chainId),
     queryKeys.community.pools(gardenAddress, chainId),
     queryKeys.community.all,
@@ -31,7 +32,7 @@ export const financeInvalidation = {
     queryKeys.yield.all,
   ],
 
-  onSplitRatioUpdated: (gardenAddress: string, chainId: number) => [
+  onSplitRatioUpdated: (gardenAddress: Address, chainId: number) => [
     queryKeys.yield.splitConfig(gardenAddress, chainId),
   ],
 
@@ -121,7 +122,7 @@ export const financeInvalidation = {
     return [...keys, ...financeInvalidation.onchainReads()];
   },
 
-  onCookieJarDeposit: (gardenAddress: string, jarAddress: string, chainId: number) => [
+  onCookieJarDeposit: (gardenAddress: Address, jarAddress: string, chainId: number) => [
     queryKeys.cookieJar.byGarden(gardenAddress, chainId),
     queryKeys.cookieJar.jarDetail(jarAddress, chainId),
     queryKeys.cookieJar.campaign(jarAddress, undefined, chainId),
@@ -129,14 +130,14 @@ export const financeInvalidation = {
     ...financeInvalidation.onchainReads(),
   ],
 
-  onCookieJarAdminAction: (gardenAddress: string, jarAddress: string, chainId: number) =>
+  onCookieJarAdminAction: (gardenAddress: Address, jarAddress: Address, chainId: number) =>
     financeInvalidation.onCookieJarDeposit(gardenAddress, jarAddress, chainId),
 
   // A campaign jar is read the same way, plus its title and description from the factory, so a
   // deposit, claim, allowlist sync or metadata update refreshes the same read roots.
   onCampaignCookieJarChanged: (
     jarAddress: string,
-    userAddress: string | undefined,
+    userAddress: Address | undefined,
     chainId: number
   ) => [
     queryKeys.cookieJar.jarDetail(jarAddress, chainId),
