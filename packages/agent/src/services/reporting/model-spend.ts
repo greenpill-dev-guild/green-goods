@@ -170,6 +170,22 @@ function personKey(core: ReportingCore, day: string, participantId: string): str
   return core.keyring.lookup(currentLookupVersion, "model-spend", `${day}\u0000${participantId}`);
 }
 
+/** Move only today's share, including unsettled reservations, within the pairing transaction. */
+export function transferModelShare(
+  core: ReportingCore,
+  provisional: string,
+  canonical: string
+): void {
+  const day = utcDay(core.clock.now());
+  core.db
+    .query("UPDATE model_calls SET person_key = $target WHERE day = $day AND person_key = $source")
+    .run({
+      day,
+      source: personKey(core, day, provisional),
+      target: personKey(core, day, canonical),
+    });
+}
+
 function shareSpent(core: ReportingCore, day: string, person: string | null): boolean {
   if (person === null) return false;
   const row = core.db

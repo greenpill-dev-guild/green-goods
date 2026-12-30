@@ -7,6 +7,7 @@ import { inTransaction } from "./database";
 import { findChannelSubject, resolveChannelSubject, resolveConversation } from "./identity-store";
 import { INTAKE_WINDOW_MS, MAX_MESSAGES_PER_WINDOW, MAX_MESSAGES_WAITING } from "./limits";
 import { bindingForSubject } from "./participants";
+import { openPrompt, replyIdFor } from "./prompts";
 import type { ReportingCore } from "./runtime";
 import type { InboundMessageEvent, NormalizedInboundEvent } from "./transport";
 
@@ -53,8 +54,15 @@ export function acceptInboundEvent(
 ): IntakeResult {
   return inTransaction(core.db, () => {
     const existing = core.db
-      .query("SELECT id FROM inbox_events WHERE provider_realm = $realm AND event_id = $event")
-      .get({ realm: event.providerRealm, event: event.eventId }) as { id: string } | null;
+      .query(
+        "SELECT id, shed_reason FROM inbox_events WHERE provider_realm = $realm AND event_id = $event"
+      )
+      .get({ realm: event.providerRealm, event: event.eventId }) as {
+      id: string;
+      shed_reason: string | null;
+    } | null;
+    // A lost acknowledgement must not turn a refused callback into a completed choice.
+    if (existing?.shed_reason) return { status: "shed" as const, inboxEventId: existing.id };
     if (existing) return { status: "duplicate" as const, inboxEventId: existing.id };
 
     const now = core.clock.now();
@@ -83,7 +91,10 @@ export function acceptInboundEvent(
         state = "quarantined";
         expiresAt = provisionalExpiry;
       }
-      shed = passesIntakeLimits(event) ? null : limitReached(core, subjectId);
+      shed =
+        passesIntakeLimits(event) || cancelsConfirmation(core, conversationId, event.replyId)
+          ? null
+          : limitReached(core, subjectId);
       if (shed) {
         state = "dead";
         // No report will ever carry a shed message to its purge, so it expires on its own.
@@ -141,6 +152,20 @@ export function acceptChannelEvent(
       return { status: "channel_closed" };
   }
   return acceptInboundEvent(core, event);
+}
+
+function cancelsConfirmation(
+  core: ReportingCore,
+  conversationId: string,
+  replyId?: string
+): boolean {
+  if (!replyId?.endsWith(":cancel")) return false;
+  const prompt = openPrompt(core, conversationId);
+  if (!prompt || (prompt.kind !== "confirm_report" && prompt.kind !== "confirm_review"))
+    return false;
+  return prompt.options.some(
+    (option) => option.value === "cancel" && replyIdFor(prompt, option) === replyId
+  );
 }
 
 function knownSender(core: ReportingCore, event: InboundMessageEvent): boolean {

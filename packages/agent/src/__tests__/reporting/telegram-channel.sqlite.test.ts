@@ -674,8 +674,13 @@ describe("Telegram reporting on the existing bot", () => {
     for (let sent = 0; sent < 11; sent += 1)
       await telegraf.handleUpdate(direct({ text: `Weeded bed ${sent}` }));
     const before = api.calls.length;
-    await telegraf.handleUpdate(press("I agree"));
-    expect(api.calls.slice(before).map((call) => call.method)).toEqual(["answerCallbackQuery"]);
+    const callback = press("I agree");
+    await telegraf.handleUpdate(callback);
+    await telegraf.handleUpdate(callback);
+    expect(api.calls.slice(before).map((call) => call.method)).toEqual([
+      "answerCallbackQuery",
+      "answerCallbackQuery",
+    ]);
     expect(
       harness.core.db.query("SELECT count(*) AS n FROM inbox_events WHERE state = 'dead'").get()
     ).toEqual({ n: 2 });

@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { issueContinuation } from "../../services/reporting/continuations";
+import { setControl } from "../../services/reporting/controls";
+import { modelMeter, modelProcessingOn } from "../../services/reporting/model-spend";
 import { TestBrowser } from "./support/browser";
 import { adaAccount, bolaAccount, latestLink, reportUntilSummary } from "./support/flows";
 import { TAS } from "./support/fixtures";
@@ -222,6 +224,34 @@ async function finishRecovery(browser: TestBrowser) {
 }
 
 describe("one account with independent Telegram and WhatsApp channels", () => {
+  it("carries today's model spend into the linked participant", async () => {
+    await linkChannel(WHATSAPP);
+    const owner = one<{ participant_id: string }>(
+      "SELECT participant_id FROM account_bindings"
+    ).participant_id;
+    const { proof } = await proveNewChannel(TELEGRAM);
+    const incoming = one<{ id: string }>(
+      "SELECT id FROM participants WHERE status = 'provisional'"
+    ).id;
+    setControl(harness.core, "model_processing", true, {
+      actor: "test",
+      reason: "account pairing",
+    });
+    modelMeter(
+      harness.core,
+      incoming
+    )({
+      provider: "openai",
+      model: "gpt-4.1-mini-2025-04-14",
+      purpose: "extraction",
+      reserve: {},
+    })({ outcome: "answered", usage: { inputTokens: 1_250_000 } });
+    expect(modelProcessingOn(harness.core, incoming)).toBe(false);
+    expect(modelProcessingOn(harness.core, owner)).toBe(true);
+    await harness.say(TELEGRAM, `PAIR ${proof.body.pairingCode}`);
+    expect(modelProcessingOn(harness.core, owner)).toBe(false);
+  });
+
   it("refuses a second proven account after another pairing established the participant", async () => {
     const first = await proveNewChannel(WHATSAPP);
     const binding = one<{

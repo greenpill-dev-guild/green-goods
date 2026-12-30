@@ -5,6 +5,7 @@ import { operatorSnapshot } from "../../services/reporting/ops";
 import { scheduleRetentionSweep } from "../../services/reporting/retention";
 import type { InboundMessageEvent } from "../../services/reporting/transport";
 import { ADA, BOLA, Harness, type Person } from "./support/harness";
+import { reportUntilSummary } from "./support/flows";
 
 /**
  * How many messages one person may send, on real SQLite: 30 per ten minutes and 10 still waiting
@@ -107,6 +108,18 @@ describe("message limits per person", () => {
     expect(await send(ADA, { replyId: commandReplyId("help") })).toBe("accepted");
     expect(await send(ADA, { text: "status" })).toBe("shed");
     expect(await send(ADA, { text: "Please help me stop the weeds" })).toBe("shed");
+  });
+
+  it("takes the current confirmation's Cancel button at the limit, but not an unrelated prompt", async () => {
+    await reportUntilSummary(harness);
+    const cancel = harness.transport.sent
+      .flatMap(({ message }) => message.choices ?? [])
+      .reverse()
+      .find((choice) => choice.id.endsWith(":cancel"));
+    expect(cancel).toBeDefined();
+    await sendMany(ADA, 10);
+    expect(await send(ADA, { replyId: "p:stale:cancel" })).toBe("shed");
+    expect(await send(ADA, { replyId: cancel!.id })).toBe("accepted");
   });
 
   it("tells the chat once per window, however many messages are shed", async () => {
