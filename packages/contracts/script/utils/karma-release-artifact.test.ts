@@ -21,7 +21,7 @@ import {
   type KarmaCompilerArtifact,
   loadKarmaReleaseArtifact,
 } from "./karma-release-artifact";
-import { CONTRACTS_ROOT } from "./paths";
+import { CONTRACTS_ROOT, GENERATED_FOUNDRY_ROOT } from "./paths";
 import { loadKarmaUpgradePin } from "./release-manifest";
 
 const source = "Karma.sol";
@@ -123,45 +123,35 @@ it("strips Foundry overrides, rejects unrelated compiled inputs, and writes the 
   process.env.DAPP_SOLC = "should-not-leak";
   try {
     let seenEnv: NodeJS.ProcessEnv | undefined;
-    await buildFrozenKarmaArtifact(
-      expectedHash,
-      async (_cwd, env) => {
-        seenEnv = env;
-        const outFile = path.join(env.FOUNDRY_OUT!, "Karma.sol", "KarmaGAPModule.json");
-        mkdirSync(path.dirname(outFile), { recursive: true });
-        writeFileSync(outFile, JSON.stringify(isolated));
-        mkdirSync(env.FOUNDRY_CACHE_PATH!, { recursive: true });
-        writeFileSync(
-          path.join(env.FOUNDRY_CACHE_PATH!, "solidity-files-cache.json"),
-          JSON.stringify({ files: { [source]: {} } }),
-        );
-      },
-      { contractsRoot: root, productionOutDir: prodOut, artifactOutputPath: outputPath, tempRoot },
-    );
+    const buildWithCache = (cache?: object) =>
+      buildFrozenKarmaArtifact(
+        expectedHash,
+        async (_cwd, env) => {
+          seenEnv = env;
+          const outFile = path.join(env.FOUNDRY_OUT!, "Karma.sol", "KarmaGAPModule.json");
+          mkdirSync(path.dirname(outFile), { recursive: true });
+          writeFileSync(outFile, JSON.stringify(isolated));
+          if (!cache) return;
+          mkdirSync(env.FOUNDRY_CACHE_PATH!, { recursive: true });
+          writeFileSync(path.join(env.FOUNDRY_CACHE_PATH!, "solidity-files-cache.json"), JSON.stringify(cache));
+        },
+        { contractsRoot: root, productionOutDir: prodOut, artifactOutputPath: outputPath, tempRoot },
+      );
 
+    await expect(buildWithCache()).rejects.toThrow("Isolated Karma build cache missing");
+    await expect(buildWithCache({})).rejects.toThrow("missing inputs: Karma.sol");
+    await expect(buildWithCache({ files: {} })).rejects.toThrow("missing inputs: Karma.sol");
+    await expect(buildWithCache({ files: { [source]: {}, "src/Unrelated.sol": {} } })).rejects.toThrow(
+      "Isolated Karma build compiled unrelated inputs: src/Unrelated.sol",
+    );
+    expect(existsSync(outputPath)).toBe(false);
+
+    await buildWithCache({ files: { [source]: {} } });
     expect(seenEnv?.FOUNDRY_PROFILE).toBe("production");
     expect(seenEnv?.FOUNDRY_OUT).not.toBe("/should-not-leak");
     expect(seenEnv?.DAPP_SOLC).toBeUndefined();
     expect(existsSync(outputPath)).toBe(true);
     expect(JSON.parse(readFileSync(outputPath, "utf8"))).toEqual(isolated);
-
-    // If an unrelated source enters the isolated build cache, fail closed.
-    await expect(
-      buildFrozenKarmaArtifact(
-        expectedHash,
-        async (_cwd, env) => {
-          const outFile = path.join(env.FOUNDRY_OUT!, "Karma.sol", "KarmaGAPModule.json");
-          mkdirSync(path.dirname(outFile), { recursive: true });
-          writeFileSync(outFile, JSON.stringify(isolated));
-          mkdirSync(env.FOUNDRY_CACHE_PATH!, { recursive: true });
-          writeFileSync(
-            path.join(env.FOUNDRY_CACHE_PATH!, "solidity-files-cache.json"),
-            JSON.stringify({ files: { [source]: {}, "src/Unrelated.sol": {} } }),
-          );
-        },
-        { contractsRoot: root, productionOutDir: prodOut, artifactOutputPath: outputPath, tempRoot },
-      ),
-    ).rejects.toThrow("Isolated Karma build compiled unrelated inputs: src/Unrelated.sol");
   } finally {
     if (priorOut === undefined) delete process.env.FOUNDRY_OUT;
     else process.env.FOUNDRY_OUT = priorOut;
@@ -171,7 +161,9 @@ it("strips Foundry overrides, rejects unrelated compiled inputs, and writes the 
 });
 
 it("keeps the pinned Karma creation-code hash stable when an unrelated EIP-712 contract is added under src/", async () => {
-  const workspace = mkdtempSync(path.join(tmpdir(), "gg-karma-eip712-isolation-"));
+  // Keep the temporary contracts project under the checkout so mise shims see its toolchain.
+  mkdirSync(GENERATED_FOUNDRY_ROOT, { recursive: true });
+  const workspace = mkdtempSync(path.join(GENERATED_FOUNDRY_ROOT, "gg-karma-eip712-isolation-"));
   directories.push(workspace);
   const repoRoot = path.resolve(CONTRACTS_ROOT, "../..");
   const tmpContracts = path.join(workspace, "packages", "contracts");

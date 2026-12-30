@@ -72,10 +72,15 @@ export function assertKarmaCompilerInputs(
 }
 
 function assertIsolatedKarmaCacheInputs(cacheFile: string, isolated: KarmaCompilerArtifact): void {
-  if (!existsSync(cacheFile)) return;
+  if (!existsSync(cacheFile)) throw new Error("Isolated Karma build cache missing");
   const cache = JSON.parse(readFileSync(cacheFile, "utf8")) as { files?: Record<string, unknown> };
   const expectedSources = new Set(Object.keys(isolated.metadata?.sources ?? {}));
-  const unexpected = Object.keys(cache.files ?? {}).filter((source) => !expectedSources.has(source));
+  const compiled = new Set(Object.keys(cache?.files ?? {}));
+  const missing = [...expectedSources].filter((source) => !compiled.has(source));
+  if (missing.length > 0) {
+    throw new Error(`Isolated Karma build cache missing inputs: ${missing.sort().join(", ")}`);
+  }
+  const unexpected = [...compiled].filter((source) => !expectedSources.has(source));
   if (unexpected.length > 0) {
     throw new Error(`Isolated Karma build compiled unrelated inputs: ${unexpected.sort().join(", ")}`);
   }
