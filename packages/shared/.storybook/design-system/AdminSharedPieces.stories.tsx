@@ -3,7 +3,7 @@ import type { Meta, StoryObj } from "@storybook/react";
 import { useEffect, useState } from "react";
 import { expect, within } from "storybook/test";
 import { Button } from "../../src/components/Button";
-import { AdminSortSelect } from "../../../admin/src/components/AdminSortSelect";
+import { AdminSortSelect } from "../../../hub/src/components/AdminSortSelect";
 import { AddressDisplay } from "../../src/components/AddressDisplay";
 import { Alert } from "../../src/components/Alert";
 import { AudioRecorder } from "../../src/components/Audio/AudioRecorder";

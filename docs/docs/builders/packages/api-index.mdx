@@ -7,7 +7,6 @@ feature_status: Live
 generated: true
 generator: scripts/docs/generate.mjs
 generated_from:
-  - packages/admin/package.json
   - packages/agent/package.json
   - packages/agent/src/api/funding/routes.ts
   - packages/agent/src/api/routes/commitment-metadata-backup.ts
@@ -25,8 +24,9 @@ generated_from:
   - packages/agent/src/api/routes/upload-sign.ts
   - packages/agent/src/api/routes/voucher-awards.ts
   - packages/agent/src/api/server.ts
-  - packages/client/package.json
+  - packages/app/package.json
   - packages/contracts/package.json
+  - packages/hub/package.json
   - packages/indexer/package.json
   - packages/shared/package.json
   - packages/shared/src/modules/commitment-pooling/service-issuer-desk-protocol.ts
@@ -34,9 +34,8 @@ generated_from:
   - packages/shared/src/public-contracts/routes.ts
   - packages/shared/src/public-contracts/saved-offers/types.ts
   - packages/shared/src/public-contracts/voucher-awards.ts
-source_digest: "sha256:711f6159e681c54f1b06be804d93632d142e8eae0f6b748a22cce213edf08cf4"
+source_digest: "sha256:415e75141c4d8fa93bd6c6bd70d0f819b6fb77e1b100c3dbd901f54e6fe2b086"
 source_of_truth:
-  - packages/admin/package.json
   - packages/agent/package.json
   - packages/agent/src/api/funding/routes.ts
   - packages/agent/src/api/routes/commitment-metadata-backup.ts
@@ -54,8 +53,9 @@ source_of_truth:
   - packages/agent/src/api/routes/upload-sign.ts
   - packages/agent/src/api/routes/voucher-awards.ts
   - packages/agent/src/api/server.ts
-  - packages/client/package.json
+  - packages/app/package.json
   - packages/contracts/package.json
+  - packages/hub/package.json
   - packages/indexer/package.json
   - packages/shared/package.json
   - packages/shared/src/modules/commitment-pooling/service-issuer-desk-protocol.ts
@@ -121,7 +121,7 @@ The route constants are exported by these Shared files:
 
 ## Package exports
 
-555 export specifiers across 2 packages. A specifier is the import path; the target is the file it resolves to.
+542 export specifiers across 2 packages. A specifier is the import path; the target is the file it resolves to.
 
 ### @green-goods/contracts
 
@@ -132,14 +132,14 @@ The route constants are exported by these Shared files:
 
 ### @green-goods/shared
 
-553 specifiers. Open a group to see its specifiers.
+540 specifiers. Open a group to see its specifiers.
 
 | Group | Specifiers |
 |---|---|
 | `./__tests__` | 5 |
-| `./components` | 77 |
+| `./components` | 72 |
 | `./config` | 17 |
-| `./hooks` | 272 |
+| `./hooks` | 267 |
 | `./i18n` | 8 |
 | `./modules` | 63 |
 | `./providers` | 8 |
@@ -147,7 +147,7 @@ The route constants are exported by these Shared files:
 | `./stores` | 10 |
 | `./styles` | 4 |
 | `./types` | 10 |
-| `./utils` | 45 |
+| `./utils` | 42 |
 | Other entry points | 25 |
 
 <details>
@@ -164,9 +164,9 @@ The route constants are exported by these Shared files:
 </details>
 
 <details>
-<summary>`./components` (77)</summary>
+<summary>`./components` (72)</summary>
 
-**`./components`** (15)
+**`./components`** (14)
 
 | Specifier | Target |
 |---|---|
@@ -179,7 +179,6 @@ The route constants are exported by these Shared files:
 | `./components/FileUploadField` | `./src/components/FileUploadField.tsx` |
 | `./components/GardenContributionDate` | `./src/components/GardenContributionDate.tsx` |
 | `./components/GardenMembershipDates` | `./src/components/GardenMembershipDates.tsx` |
-| `./components/HydrationFallback` | `./src/components/HydrationFallback.tsx` |
 | `./components/IconButton` | `./src/components/IconButton.tsx` |
 | `./components/ListPrimitives` | `./src/components/ListPrimitives.tsx` |
 | `./components/Skeleton` | `./src/components/Skeleton.tsx` |
@@ -199,17 +198,15 @@ The route constants are exported by these Shared files:
 |---|---|
 | `./components/Badge/Badge` | `./src/components/Badge/Badge.tsx` |
 
-**`./components/Canvas`** (16)
+**`./components/Canvas`** (14)
 
 | Specifier | Target |
 |---|---|
-| `./components/Canvas/AppBar` | `./src/components/Canvas/AppBar.tsx` |
 | `./components/Canvas/EmptyStateShell` | `./src/components/Canvas/EmptyStateShell.tsx` |
 | `./components/Canvas/FabContext` | `./src/components/Canvas/FabContext.tsx` |
 | `./components/Canvas/GardenChip` | `./src/components/Canvas/GardenChip.tsx` |
-| `./components/Canvas/MainSheet` | `./src/components/Canvas/MainSheet.tsx` |
 | `./components/Canvas/MetaStrip` | `./src/components/Canvas/MetaStrip.tsx` |
-| `./components/Canvas/NavigationBar` | `./src/components/Canvas/NavigationBar.tsx` |
+| `./components/Canvas/NavigationBar` | `./src/components/Canvas/NavigationBar.ts` |
 | `./components/Canvas/NotificationPanel` | `./src/components/Canvas/NotificationPanel.tsx` |
 | `./components/Canvas/RefreshActionContext` | `./src/components/Canvas/RefreshActionContext.tsx` |
 | `./components/Canvas/SheetBody` | `./src/components/Canvas/SheetBody.tsx` |
@@ -293,14 +290,7 @@ The route constants are exported by these Shared files:
 | `./components/Form/FormTextarea` | `./src/components/Form/FormTextarea.tsx` |
 | `./components/Form/Select/FormSelect` | `./src/components/Form/Select/FormSelect.tsx` |
 | `./components/Form/Select/Select` | `./src/components/Form/Select/Select.tsx` |
-| `./components/Form/StepIndicator` | `./src/components/Form/StepIndicator.tsx` |
-
-**`./components/Progress`** (2)
-
-| Specifier | Target |
-|---|---|
-| `./components/Progress/ENSProgressTimeline` | `./src/components/Progress/ENSProgressTimeline.tsx` |
-| `./components/Progress/SubmissionProgress` | `./src/components/Progress/SubmissionProgress.tsx` |
+| `./components/Form/StepIndicator` | `./src/components/Form/StepIndicator.ts` |
 
 **`./components/Surface`** (1)
 
@@ -351,7 +341,7 @@ The route constants are exported by these Shared files:
 </details>
 
 <details>
-<summary>`./hooks` (272)</summary>
+<summary>`./hooks` (267)</summary>
 
 **`./hooks`** (2)
 
@@ -368,59 +358,6 @@ The route constants are exported by these Shared files:
 | `./hooks/action/useActionForm` | `./src/hooks/action/useActionForm.ts` |
 | `./hooks/action/useActionOperations` | `./src/hooks/action/useActionOperations.ts` |
 
-**`./hooks/admin-ui`** (48)
-
-| Specifier | Target |
-|---|---|
-| `./hooks/admin-ui/actions/actionDrafts` | `./src/hooks/admin-ui/actions/actionDrafts.ts` |
-| `./hooks/admin-ui/actions/actions.utils` | `./src/hooks/admin-ui/actions/actions.utils.ts` |
-| `./hooks/admin-ui/actions/actions.workspaceModel` | `./src/hooks/admin-ui/actions/actions.workspaceModel.ts` |
-| `./hooks/admin-ui/actions/createAction.utils` | `./src/hooks/admin-ui/actions/createAction.utils.ts` |
-| `./hooks/admin-ui/actions/useActionEditorController` | `./src/hooks/admin-ui/actions/useActionEditorController.ts` |
-| `./hooks/admin-ui/actions/useActionsController` | `./src/hooks/admin-ui/actions/useActionsController.ts` |
-| `./hooks/admin-ui/actions/useCreateActionController` | `./src/hooks/admin-ui/actions/useCreateActionController.ts` |
-| `./hooks/admin-ui/auth/useAdminLoginController` | `./src/hooks/admin-ui/auth/useAdminLoginController.ts` |
-| `./hooks/admin-ui/community/community.utils` | `./src/hooks/admin-ui/community/community.utils.ts` |
-| `./hooks/admin-ui/community/useCommunityWorkspaceController` | `./src/hooks/admin-ui/community/useCommunityWorkspaceController.ts` |
-| `./hooks/admin-ui/community/useJoinRequestsWaiting` | `./src/hooks/admin-ui/community/useJoinRequestsWaiting.ts` |
-| `./hooks/admin-ui/garden/garden.utils` | `./src/hooks/admin-ui/garden/garden.utils.ts` |
-| `./hooks/admin-ui/garden/useCreateGardenController` | `./src/hooks/admin-ui/garden/useCreateGardenController.ts` |
-| `./hooks/admin-ui/garden/useGardenWorkspaceController` | `./src/hooks/admin-ui/garden/useGardenWorkspaceController.ts` |
-| `./hooks/admin-ui/garden/useResolvedWorkDetail` | `./src/hooks/admin-ui/garden/useResolvedWorkDetail.ts` |
-| `./hooks/admin-ui/garden/useSubmitWorkController` | `./src/hooks/admin-ui/garden/useSubmitWorkController.ts` |
-| `./hooks/admin-ui/hypercerts/types` | `./src/hooks/admin-ui/hypercerts/types.ts` |
-| `./hooks/admin-ui/hypercerts/useWizardData` | `./src/hooks/admin-ui/hypercerts/useWizardData.ts` |
-| `./hooks/admin-ui/layout/accountSheet.events` | `./src/hooks/admin-ui/layout/accountSheet.events.ts` |
-| `./hooks/admin-ui/layout/commandPalette.results` | `./src/hooks/admin-ui/layout/commandPalette.results.ts` |
-| `./hooks/admin-ui/layout/useAccountProfileController` | `./src/hooks/admin-ui/layout/useAccountProfileController.ts` |
-| `./hooks/admin-ui/layout/useAdminRightSheetDescriptor` | `./src/hooks/admin-ui/layout/useAdminRightSheetDescriptor.tsx` |
-| `./hooks/admin-ui/layout/useCanvasShellController` | `./src/hooks/admin-ui/layout/useCanvasShellController.ts` |
-| `./hooks/admin-ui/layout/useCommandPaletteController` | `./src/hooks/admin-ui/layout/useCommandPaletteController.ts` |
-| `./hooks/admin-ui/layout/useCommandPaletteData` | `./src/hooks/admin-ui/layout/useCommandPaletteData.ts` |
-| `./hooks/admin-ui/layout/useStewardAccessRequestController` | `./src/hooks/admin-ui/layout/useStewardAccessRequestController.ts` |
-| `./hooks/admin-ui/navigation/sheetRegistry` | `./src/hooks/admin-ui/navigation/sheetRegistry.ts` |
-| `./hooks/admin-ui/navigation/workspaceNavigation` | `./src/hooks/admin-ui/navigation/workspaceNavigation.ts` |
-| `./hooks/admin-ui/pool/controller.types` | `./src/hooks/admin-ui/pool/controller.types.ts` |
-| `./hooks/admin-ui/pool/useAddToGroup` | `./src/hooks/admin-ui/pool/useAddToGroup.ts` |
-| `./hooks/admin-ui/pool/useCommitmentDialogController` | `./src/hooks/admin-ui/pool/useCommitmentDialogController.ts` |
-| `./hooks/admin-ui/pool/useCommitmentSettlementController` | `./src/hooks/admin-ui/pool/useCommitmentSettlementController.ts` |
-| `./hooks/admin-ui/pool/useEditReward` | `./src/hooks/admin-ui/pool/useEditReward.ts` |
-| `./hooks/admin-ui/pool/usePoolConsoleController` | `./src/hooks/admin-ui/pool/usePoolConsoleController.ts` |
-| `./hooks/admin-ui/pool/useProtocolFundingOperationsController` | `./src/hooks/admin-ui/pool/useProtocolFundingOperationsController.ts` |
-| `./hooks/admin-ui/pool/useReviewConfirmQueueController` | `./src/hooks/admin-ui/pool/useReviewConfirmQueueController.ts` |
-| `./hooks/admin-ui/pool/useSeedTray` | `./src/hooks/admin-ui/pool/useSeedTray.ts` |
-| `./hooks/admin-ui/pool/useSettlementOperationsController` | `./src/hooks/admin-ui/pool/useSettlementOperationsController.ts` |
-| `./hooks/admin-ui/pool/useWaitingForApproval` | `./src/hooks/admin-ui/pool/useWaitingForApproval.ts` |
-| `./hooks/admin-ui/review/review.utils` | `./src/hooks/admin-ui/review/review.utils.ts` |
-| `./hooks/admin-ui/review/review.workbenchModel` | `./src/hooks/admin-ui/review/review.workbenchModel.ts` |
-| `./hooks/admin-ui/review/useCreateAssessmentController` | `./src/hooks/admin-ui/review/useCreateAssessmentController.ts` |
-| `./hooks/admin-ui/review/useCreateHypercertController` | `./src/hooks/admin-ui/review/useCreateHypercertController.ts` |
-| `./hooks/admin-ui/review/useReviewWorkbenchController` | `./src/hooks/admin-ui/review/useReviewWorkbenchController.ts` |
-| `./hooks/admin-ui/useAdminAccessState` | `./src/hooks/admin-ui/useAdminAccessState.ts` |
-| `./hooks/admin-ui/useAdminUploadPolicy` | `./src/hooks/admin-ui/useAdminUploadPolicy.ts` |
-| `./hooks/admin-ui/useCanvasChromeProbe` | `./src/hooks/admin-ui/useCanvasChromeProbe.ts` |
-| `./hooks/admin-ui/useDirtyClose` | `./src/hooks/admin-ui/useDirtyClose.ts` |
-
 **`./hooks/agent-reporting`** (3)
 
 | Specifier | Target |
@@ -435,6 +372,29 @@ The route constants are exported by these Shared files:
 |---|---|
 | `./hooks/analytics/useAnalyticsIdentity` | `./src/hooks/analytics/useAnalyticsIdentity.ts` |
 | `./hooks/analytics/usePageView` | `./src/hooks/analytics/usePageView.ts` |
+
+**`./hooks/app-ui`** (18)
+
+| Specifier | Target |
+|---|---|
+| `./hooks/app-ui/auth/useLoginScreenController` | `./src/hooks/app-ui/auth/useLoginScreenController.ts` |
+| `./hooks/app-ui/commitment/composerBeats` | `./src/hooks/app-ui/commitment/composerBeats.ts` |
+| `./hooks/app-ui/commitment/controller.types` | `./src/hooks/app-ui/commitment/controller.types.ts` |
+| `./hooks/app-ui/commitment/proof-controller.types` | `./src/hooks/app-ui/commitment/proof-controller.types.ts` |
+| `./hooks/app-ui/commitment/proofReadiness` | `./src/hooks/app-ui/commitment/proofReadiness.ts` |
+| `./hooks/app-ui/commitment/useCommitmentComposerController` | `./src/hooks/app-ui/commitment/useCommitmentComposerController.ts` |
+| `./hooks/app-ui/commitment/useGardenCommitmentController` | `./src/hooks/app-ui/commitment/useGardenCommitmentController.ts` |
+| `./hooks/app-ui/commitment/usePendingProof` | `./src/hooks/app-ui/commitment/usePendingProof.ts` |
+| `./hooks/app-ui/commitment/useProofComposerController` | `./src/hooks/app-ui/commitment/useProofComposerController.ts` |
+| `./hooks/app-ui/pool/useGardenPoolController` | `./src/hooks/app-ui/pool/useGardenPoolController.ts` |
+| `./hooks/app-ui/pool/usePromiseGroupController` | `./src/hooks/app-ui/pool/usePromiseGroupController.ts` |
+| `./hooks/app-ui/pool/usePromiseGroups` | `./src/hooks/app-ui/pool/usePromiseGroups.ts` |
+| `./hooks/app-ui/submission/useSubmissionFlowController` | `./src/hooks/app-ui/submission/useSubmissionFlowController.ts` |
+| `./hooks/app-ui/useDashboardNavigation` | `./src/hooks/app-ui/useDashboardNavigation.ts` |
+| `./hooks/app-ui/wallet/useCeloWallet` | `./src/hooks/app-ui/wallet/useCeloWallet.ts` |
+| `./hooks/app-ui/wallet/useSendFlowController` | `./src/hooks/app-ui/wallet/useSendFlowController.ts` |
+| `./hooks/app-ui/work/useWorkDetailController` | `./src/hooks/app-ui/work/useWorkDetailController.ts` |
+| `./hooks/app-ui/work/useWorkSubmissionFlowController` | `./src/hooks/app-ui/work/useWorkSubmissionFlowController.ts` |
 
 **`./hooks/app`** (16)
 
@@ -473,7 +433,7 @@ The route constants are exported by these Shared files:
 | `./hooks/auth/useUser` | `./src/hooks/auth/useUser.ts` |
 | `./hooks/auth/useWalletModalOpen` | `./src/hooks/auth/useWalletModalOpen.ts` |
 
-**`./hooks/blockchain`** (14)
+**`./hooks/blockchain`** (13)
 
 | Specifier | Target |
 |---|---|
@@ -484,36 +444,12 @@ The route constants are exported by these Shared files:
 | `./hooks/blockchain/useEnsAvatar` | `./src/hooks/blockchain/useEnsAvatar.ts` |
 | `./hooks/blockchain/useEnsName` | `./src/hooks/blockchain/useEnsName.ts` |
 | `./hooks/blockchain/useErc20Balance` | `./src/hooks/blockchain/useErc20Balance.ts` |
-| `./hooks/blockchain/useErc20Metadata` | `./src/hooks/blockchain/useErc20Metadata.ts` |
 | `./hooks/blockchain/useEthUsdPrice` | `./src/hooks/blockchain/useEthUsdPrice.ts` |
 | `./hooks/blockchain/useGoodDollarPrice` | `./src/hooks/blockchain/useGoodDollarPrice.ts` |
 | `./hooks/blockchain/useRecentRecipients` | `./src/hooks/blockchain/useRecentRecipients.ts` |
 | `./hooks/blockchain/useSendableTokens` | `./src/hooks/blockchain/useSendableTokens.ts` |
 | `./hooks/blockchain/useSendToken` | `./src/hooks/blockchain/useSendToken.ts` |
 | `./hooks/blockchain/useWalletNetworkAlignment` | `./src/hooks/blockchain/useWalletNetworkAlignment.ts` |
-
-**`./hooks/client-ui`** (18)
-
-| Specifier | Target |
-|---|---|
-| `./hooks/client-ui/auth/useLoginScreenController` | `./src/hooks/client-ui/auth/useLoginScreenController.ts` |
-| `./hooks/client-ui/commitment/composerBeats` | `./src/hooks/client-ui/commitment/composerBeats.ts` |
-| `./hooks/client-ui/commitment/controller.types` | `./src/hooks/client-ui/commitment/controller.types.ts` |
-| `./hooks/client-ui/commitment/proof-controller.types` | `./src/hooks/client-ui/commitment/proof-controller.types.ts` |
-| `./hooks/client-ui/commitment/proofReadiness` | `./src/hooks/client-ui/commitment/proofReadiness.ts` |
-| `./hooks/client-ui/commitment/useCommitmentComposerController` | `./src/hooks/client-ui/commitment/useCommitmentComposerController.ts` |
-| `./hooks/client-ui/commitment/useGardenCommitmentController` | `./src/hooks/client-ui/commitment/useGardenCommitmentController.ts` |
-| `./hooks/client-ui/commitment/usePendingProof` | `./src/hooks/client-ui/commitment/usePendingProof.ts` |
-| `./hooks/client-ui/commitment/useProofComposerController` | `./src/hooks/client-ui/commitment/useProofComposerController.ts` |
-| `./hooks/client-ui/pool/useGardenPoolController` | `./src/hooks/client-ui/pool/useGardenPoolController.ts` |
-| `./hooks/client-ui/pool/usePromiseGroupController` | `./src/hooks/client-ui/pool/usePromiseGroupController.ts` |
-| `./hooks/client-ui/pool/usePromiseGroups` | `./src/hooks/client-ui/pool/usePromiseGroups.ts` |
-| `./hooks/client-ui/submission/useSubmissionFlowController` | `./src/hooks/client-ui/submission/useSubmissionFlowController.ts` |
-| `./hooks/client-ui/useDashboardNavigation` | `./src/hooks/client-ui/useDashboardNavigation.ts` |
-| `./hooks/client-ui/wallet/useCeloWallet` | `./src/hooks/client-ui/wallet/useCeloWallet.ts` |
-| `./hooks/client-ui/wallet/useSendFlowController` | `./src/hooks/client-ui/wallet/useSendFlowController.ts` |
-| `./hooks/client-ui/work/useWorkDetailController` | `./src/hooks/client-ui/work/useWorkDetailController.ts` |
-| `./hooks/client-ui/work/useWorkSubmissionFlowController` | `./src/hooks/client-ui/work/useWorkSubmissionFlowController.ts` |
 
 **`./hooks/commitment-pooling`** (15)
 
@@ -615,14 +551,65 @@ The route constants are exported by these Shared files:
 | `./hooks/gardener/useGardenerProfile` | `./src/hooks/gardener/useGardenerProfile.ts` |
 | `./hooks/gardener/useRole` | `./src/hooks/gardener/useRole.ts` |
 
-**`./hooks/greenwill`** (4)
+**`./hooks/greenwill`** (2)
 
 | Specifier | Target |
 |---|---|
 | `./hooks/greenwill/useClaimGreenWillBadge` | `./src/hooks/greenwill/useClaimGreenWillBadge.ts` |
-| `./hooks/greenwill/useGreenWillBadgeDefinitions` | `./src/hooks/greenwill/useGreenWillBadgeDefinitions.ts` |
 | `./hooks/greenwill/useGreenWillBadges` | `./src/hooks/greenwill/useGreenWillBadges.ts` |
-| `./hooks/greenwill/useGreenWillRecentGrants` | `./src/hooks/greenwill/useGreenWillRecentGrants.ts` |
+
+**`./hooks/hub-ui`** (48)
+
+| Specifier | Target |
+|---|---|
+| `./hooks/hub-ui/actions/actionDrafts` | `./src/hooks/hub-ui/actions/actionDrafts.ts` |
+| `./hooks/hub-ui/actions/actions.utils` | `./src/hooks/hub-ui/actions/actions.utils.ts` |
+| `./hooks/hub-ui/actions/actions.workspaceModel` | `./src/hooks/hub-ui/actions/actions.workspaceModel.ts` |
+| `./hooks/hub-ui/actions/createAction.utils` | `./src/hooks/hub-ui/actions/createAction.utils.ts` |
+| `./hooks/hub-ui/actions/useActionEditorController` | `./src/hooks/hub-ui/actions/useActionEditorController.ts` |
+| `./hooks/hub-ui/actions/useActionsController` | `./src/hooks/hub-ui/actions/useActionsController.ts` |
+| `./hooks/hub-ui/actions/useCreateActionController` | `./src/hooks/hub-ui/actions/useCreateActionController.ts` |
+| `./hooks/hub-ui/auth/useAdminLoginController` | `./src/hooks/hub-ui/auth/useAdminLoginController.ts` |
+| `./hooks/hub-ui/community/community.utils` | `./src/hooks/hub-ui/community/community.utils.ts` |
+| `./hooks/hub-ui/community/useCommunityWorkspaceController` | `./src/hooks/hub-ui/community/useCommunityWorkspaceController.ts` |
+| `./hooks/hub-ui/community/useJoinRequestsWaiting` | `./src/hooks/hub-ui/community/useJoinRequestsWaiting.ts` |
+| `./hooks/hub-ui/garden/garden.utils` | `./src/hooks/hub-ui/garden/garden.utils.ts` |
+| `./hooks/hub-ui/garden/useCreateGardenController` | `./src/hooks/hub-ui/garden/useCreateGardenController.ts` |
+| `./hooks/hub-ui/garden/useGardenWorkspaceController` | `./src/hooks/hub-ui/garden/useGardenWorkspaceController.ts` |
+| `./hooks/hub-ui/garden/useResolvedWorkDetail` | `./src/hooks/hub-ui/garden/useResolvedWorkDetail.ts` |
+| `./hooks/hub-ui/garden/useSubmitWorkController` | `./src/hooks/hub-ui/garden/useSubmitWorkController.ts` |
+| `./hooks/hub-ui/hypercerts/types` | `./src/hooks/hub-ui/hypercerts/types.ts` |
+| `./hooks/hub-ui/hypercerts/useWizardData` | `./src/hooks/hub-ui/hypercerts/useWizardData.ts` |
+| `./hooks/hub-ui/layout/accountSheet.events` | `./src/hooks/hub-ui/layout/accountSheet.events.ts` |
+| `./hooks/hub-ui/layout/commandPalette.results` | `./src/hooks/hub-ui/layout/commandPalette.results.ts` |
+| `./hooks/hub-ui/layout/useAccountProfileController` | `./src/hooks/hub-ui/layout/useAccountProfileController.ts` |
+| `./hooks/hub-ui/layout/useAdminRightSheetDescriptor` | `./src/hooks/hub-ui/layout/useAdminRightSheetDescriptor.tsx` |
+| `./hooks/hub-ui/layout/useCanvasShellController` | `./src/hooks/hub-ui/layout/useCanvasShellController.ts` |
+| `./hooks/hub-ui/layout/useCommandPaletteController` | `./src/hooks/hub-ui/layout/useCommandPaletteController.ts` |
+| `./hooks/hub-ui/layout/useCommandPaletteData` | `./src/hooks/hub-ui/layout/useCommandPaletteData.ts` |
+| `./hooks/hub-ui/layout/useStewardAccessRequestController` | `./src/hooks/hub-ui/layout/useStewardAccessRequestController.ts` |
+| `./hooks/hub-ui/navigation/sheetRegistry` | `./src/hooks/hub-ui/navigation/sheetRegistry.ts` |
+| `./hooks/hub-ui/navigation/workspaceNavigation` | `./src/hooks/hub-ui/navigation/workspaceNavigation.ts` |
+| `./hooks/hub-ui/pool/controller.types` | `./src/hooks/hub-ui/pool/controller.types.ts` |
+| `./hooks/hub-ui/pool/useAddToGroup` | `./src/hooks/hub-ui/pool/useAddToGroup.ts` |
+| `./hooks/hub-ui/pool/useCommitmentDialogController` | `./src/hooks/hub-ui/pool/useCommitmentDialogController.ts` |
+| `./hooks/hub-ui/pool/useCommitmentSettlementController` | `./src/hooks/hub-ui/pool/useCommitmentSettlementController.ts` |
+| `./hooks/hub-ui/pool/useEditReward` | `./src/hooks/hub-ui/pool/useEditReward.ts` |
+| `./hooks/hub-ui/pool/usePoolConsoleController` | `./src/hooks/hub-ui/pool/usePoolConsoleController.ts` |
+| `./hooks/hub-ui/pool/useProtocolFundingOperationsController` | `./src/hooks/hub-ui/pool/useProtocolFundingOperationsController.ts` |
+| `./hooks/hub-ui/pool/useReviewConfirmQueueController` | `./src/hooks/hub-ui/pool/useReviewConfirmQueueController.ts` |
+| `./hooks/hub-ui/pool/useSeedTray` | `./src/hooks/hub-ui/pool/useSeedTray.ts` |
+| `./hooks/hub-ui/pool/useSettlementOperationsController` | `./src/hooks/hub-ui/pool/useSettlementOperationsController.ts` |
+| `./hooks/hub-ui/pool/useWaitingForApproval` | `./src/hooks/hub-ui/pool/useWaitingForApproval.ts` |
+| `./hooks/hub-ui/review/review.utils` | `./src/hooks/hub-ui/review/review.utils.ts` |
+| `./hooks/hub-ui/review/review.workbenchModel` | `./src/hooks/hub-ui/review/review.workbenchModel.ts` |
+| `./hooks/hub-ui/review/useCreateAssessmentController` | `./src/hooks/hub-ui/review/useCreateAssessmentController.ts` |
+| `./hooks/hub-ui/review/useCreateHypercertController` | `./src/hooks/hub-ui/review/useCreateHypercertController.ts` |
+| `./hooks/hub-ui/review/useReviewWorkbenchController` | `./src/hooks/hub-ui/review/useReviewWorkbenchController.ts` |
+| `./hooks/hub-ui/useAdminAccessState` | `./src/hooks/hub-ui/useAdminAccessState.ts` |
+| `./hooks/hub-ui/useAdminUploadPolicy` | `./src/hooks/hub-ui/useAdminUploadPolicy.ts` |
+| `./hooks/hub-ui/useCanvasChromeProbe` | `./src/hooks/hub-ui/useCanvasChromeProbe.ts` |
+| `./hooks/hub-ui/useDirtyClose` | `./src/hooks/hub-ui/useDirtyClose.ts` |
 
 **`./hooks/hypercerts`** (7)
 
@@ -680,14 +667,13 @@ The route constants are exported by these Shared files:
 | `./hooks/roles/useGardenRoleHat` | `./src/hooks/roles/useGardenRoleHat.ts` |
 | `./hooks/roles/useHasRole` | `./src/hooks/roles/useHasRole.ts` |
 
-**`./hooks/ui`** (6)
+**`./hooks/ui`** (5)
 
 | Specifier | Target |
 |---|---|
 | `./hooks/ui/useDocumentScrollLock` | `./src/hooks/ui/useDocumentScrollLock.ts` |
 | `./hooks/ui/useFormWizardStepValidation` | `./src/hooks/ui/useFormWizardStepValidation.ts` |
 | `./hooks/ui/useInViewReveal` | `./src/hooks/ui/useInViewReveal.ts` |
-| `./hooks/ui/useIsDarkMode` | `./src/hooks/ui/useIsDarkMode.ts` |
 | `./hooks/ui/useMediaQuery` | `./src/hooks/ui/useMediaQuery.ts` |
 | `./hooks/ui/useSheetPresence` | `./src/hooks/ui/useSheetPresence.ts` |
 
@@ -708,7 +694,7 @@ The route constants are exported by these Shared files:
 | `./hooks/utils/useTimeout` | `./src/hooks/utils/useTimeout.ts` |
 | `./hooks/utils/useTxErrorMessages` | `./src/hooks/utils/useTxErrorMessages.ts` |
 
-**`./hooks/vault`** (21)
+**`./hooks/vault`** (20)
 
 | Specifier | Target |
 |---|---|
@@ -717,7 +703,6 @@ The route constants are exported by these Shared files:
 | `./hooks/vault/useEnableAutoAllocate` | `./src/hooks/vault/useEnableAutoAllocate.ts` |
 | `./hooks/vault/useFunderLeaderboard` | `./src/hooks/vault/useFunderLeaderboard.ts` |
 | `./hooks/vault/useGardenVaults` | `./src/hooks/vault/useGardenVaults.ts` |
-| `./hooks/vault/useHarvest` | `./src/hooks/vault/useHarvest.ts` |
 | `./hooks/vault/useMyVaultDeposits` | `./src/hooks/vault/useMyVaultDeposits.ts` |
 | `./hooks/vault/useOctantVaultHarvestableYield` | `./src/hooks/vault/useOctantVaultHarvestableYield.ts` |
 | `./hooks/vault/useOctantVaultPositions` | `./src/hooks/vault/useOctantVaultPositions.ts` |
@@ -1008,7 +993,7 @@ The route constants are exported by these Shared files:
 </details>
 
 <details>
-<summary>`./utils` (45)</summary>
+<summary>`./utils` (42)</summary>
 
 **`./utils`** (8)
 
@@ -1032,7 +1017,7 @@ The route constants are exported by these Shared files:
 | `./utils/action/translations` | `./src/utils/action/translations.ts` |
 | `./utils/action/window` | `./src/utils/action/window.ts` |
 
-**`./utils/app`** (7)
+**`./utils/app`** (6)
 
 | Specifier | Target |
 |---|---|
@@ -1040,7 +1025,6 @@ The route constants are exported by these Shared files:
 | `./utils/app/clipboard` | `./src/utils/app/clipboard.ts` |
 | `./utils/app/haptics` | `./src/utils/app/haptics.ts` |
 | `./utils/app/pwa` | `./src/utils/app/pwa.ts` |
-| `./utils/app/recursive-clone-children` | `./src/utils/app/recursive-clone-children.tsx` |
 | `./utils/app/send-recipients` | `./src/utils/app/send-recipients.ts` |
 | `./utils/app/text` | `./src/utils/app/text.ts` |
 
@@ -1068,11 +1052,10 @@ The route constants are exported by these Shared files:
 | `./utils/eas/explorers` | `./src/utils/eas/explorers.ts` |
 | `./utils/eas/work-metadata` | `./src/utils/eas/work-metadata.ts` |
 
-**`./utils/errors`** (4)
+**`./utils/errors`** (3)
 
 | Specifier | Target |
 |---|---|
-| `./utils/errors/blockchain-errors` | `./src/utils/errors/blockchain-errors.ts` |
 | `./utils/errors/contract-errors` | `./src/utils/errors/contract-errors.ts` |
 | `./utils/errors/extract-message` | `./src/utils/errors/extract-message.ts` |
 | `./utils/errors/tx-error-classifier` | `./src/utils/errors/tx-error-classifier.ts` |
@@ -1095,12 +1078,11 @@ The route constants are exported by these Shared files:
 |---|---|
 | `./utils/storage/quota` | `./src/utils/storage/quota.ts` |
 
-**`./utils/styles`** (3)
+**`./utils/styles`** (2)
 
 | Specifier | Target |
 |---|---|
 | `./utils/styles/cn` | `./src/utils/styles/cn.ts` |
-| `./utils/styles/polymorphic` | `./src/utils/styles/polymorphic.ts` |
 | `./utils/styles/theme` | `./src/utils/styles/theme.ts` |
 
 **`./utils/work`** (2)

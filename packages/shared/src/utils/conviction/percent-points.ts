@@ -55,7 +55,7 @@ export function allocationsToPercentMap(
 }
 
 /** Signed delta for a single hypercert in a save batch. */
-export interface ConvictionSignedDelta {
+interface ConvictionSignedDelta {
   hypercertId: bigint;
   /** Signed: positive adds support, negative removes it. */
   deltaSupport: bigint;

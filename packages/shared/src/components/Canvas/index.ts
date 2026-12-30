@@ -1,4 +1,3 @@
-export { MainSheet, type MainSheetProps } from "./MainSheet";
 export { EmptyStateShell } from "./EmptyStateShell";
 export { MetaStrip, type MetaStripItem, type MetaStripProps } from "./MetaStrip";
 export {
@@ -18,7 +17,6 @@ export {
 } from "./RefreshActionContext";
 export { GardenChip, type GardenChipProps } from "./GardenChip";
 export {
-  NavigationBar,
   type NavigationBarProps,
   type FabAction,
   type FabConfig,
@@ -33,8 +31,6 @@ export {
 } from "./NotificationPanel";
 export { SheetBody, type SheetBodyProps } from "./SheetBody";
 export { SheetDivider, type SheetDividerProps } from "./SheetDivider";
-export { SheetErrorBoundary, type SheetErrorBoundaryProps } from "./SheetErrorBoundary";
 export { SheetFooter, type SheetFooterProps } from "./SheetFooter";
-export { DISMISS_VELOCITY_THRESHOLD, CHOREOGRAPHY_STAGGER_MS } from "./springConfig";
-export { AppBar, type AppBarProps } from "./AppBar";
+export { DISMISS_VELOCITY_THRESHOLD } from "./springConfig";
 export { useCanvasMobileChromeHidden } from "./useCanvasMobileChromeHidden";

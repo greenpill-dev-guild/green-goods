@@ -231,7 +231,6 @@ export const Interactive: Story = {
     await expect(helper).toBeInTheDocument();
     await expect(helper).toHaveAttribute("id", "interactive-field-helper-text");
 
-    // Type in the input
     const input = canvas.getByPlaceholderText("Type here...");
     await userEvent.click(input);
     await userEvent.type(input, "Hello World");

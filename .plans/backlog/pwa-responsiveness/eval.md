@@ -11,10 +11,10 @@
 Run inside the Green Goods dev machine from the repository root. This command still needs a successful run.
 
 ```sh
-CI=true PLAYWRIGHT_APP=client APP_ENV=test SKIP_INDEXER=true VITE_CHAIN_ID=11155111 \
+CI=true PLAYWRIGHT_APP=app APP_ENV=test SKIP_INDEXER=true VITE_CHAIN_ID=11155111 \
   VITE_WALLETCONNECT_PROJECT_ID=test VITE_PIMLICO_API_KEY=test \
-  node node_modules/@playwright/test/cli.js test --project=client-ci \
-  tests/specs/client.responsiveness.ci.spec.ts --workers=1 --repeat-each=3 --retries=0
+  node node_modules/@playwright/test/cli.js test --project=app-ci \
+  tests/specs/app.responsiveness.ci.spec.ts --workers=1 --repeat-each=3 --retries=0
 ```
 
 ## Acceptance

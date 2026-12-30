@@ -3,7 +3,7 @@
 set -euo pipefail
 
 ports=(3001 3002 3003 3004)
-# Client opens twice on port 3001: ?presentation=pwa forces installed-PWA chrome
+# App opens twice on port 3001: ?presentation=pwa forces installed-PWA chrome
 # (bottom AppBar, /home entry), ?presentation=website forces the marketing site
 # (SiteHeader hamburger, / entry). The override is read on localhost only, then
 # cached in per-tab sessionStorage so each tab stays in its mode after redirects.

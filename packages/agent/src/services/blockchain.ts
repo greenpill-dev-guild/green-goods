@@ -247,10 +247,10 @@ class Blockchain {
 
       const isOp = await contract.read.isOperator([userAddress as Address]);
 
-      this.operatorCache.set(cacheKey, { data: isOp as boolean, timestamp: Date.now() });
+      this.operatorCache.set(cacheKey, { data: isOp, timestamp: Date.now() });
 
       return {
-        verified: isOp as boolean,
+        verified: isOp,
         reason: isOp ? undefined : "Address is not a steward for this garden",
       };
     } catch (error) {
@@ -285,10 +285,10 @@ class Blockchain {
 
       const isGard = await contract.read.isGardener([userAddress as Address]);
 
-      this.gardenerCache.set(cacheKey, { data: isGard as boolean, timestamp: Date.now() });
+      this.gardenerCache.set(cacheKey, { data: isGard, timestamp: Date.now() });
 
       return {
-        verified: isGard as boolean,
+        verified: isGard,
         reason: isGard ? undefined : "Address is not a gardener in this garden",
       };
     } catch (error) {
@@ -312,7 +312,7 @@ class Blockchain {
       });
 
       const name = await contract.read.name();
-      const info: GardenInfo = { exists: true, name: name as string, address: gardenAddress };
+      const info: GardenInfo = { exists: true, name: name, address: gardenAddress };
 
       this.gardenCache.set(gardenAddress, { data: info, timestamp: Date.now() });
       return info;
@@ -517,7 +517,7 @@ export async function confirmFundingTupleOnChain(
   rpcUrl: string
 ): Promise<FundingConfirmationResult> {
   const client = createPublicClient({ transport: http(rpcUrl) });
-  return confirmFundingTupleWithClient(client as unknown as FundingReceiptClient, txHash, expected);
+  return confirmFundingTupleWithClient(client, txHash, expected);
 }
 
 const ERC20_BALANCE_OF_ABI = [
@@ -583,8 +583,6 @@ export const submitApproval = (params: SubmitApprovalParams) =>
   getBlockchain().submitApproval(params);
 export const isOperator = (gardenAddress: string, userAddress: string) =>
   getBlockchain().isOperator(gardenAddress, userAddress);
-export const isGardener = (gardenAddress: string, userAddress: string) =>
-  getBlockchain().isGardener(gardenAddress, userAddress);
 export const getGardenInfo = (gardenAddress: string) =>
   getBlockchain().getGardenInfo(gardenAddress);
 export const getTransactionConfirmation = (txHash: Hex) =>
@@ -600,5 +598,4 @@ function safeParseBigInt(value: string): bigint {
     return 0n;
   }
 }
-export const getChainId = () => getBlockchain().getChainId();
 export const clearBlockchainCache = () => _blockchain?.clearCache();

@@ -1,46 +1,15 @@
 import type { Address } from "../../types/domain";
 import { greenGoodsIndexer, type GraphQLReader } from "../data/graphql-client";
-import type { CommitmentEventRecord, PoolMemberHistory } from "./types";
+import type { CommitmentEventRecord } from "./types";
 import {
   EVENT_FIELDS,
   address,
-  integer,
   number,
   optionalInteger,
   optionalNumber,
   queryRows,
   string,
 } from "./data-core";
-
-export async function getPoolMemberHistory(
-  chainId: number,
-  poolId: bigint,
-  accountValue: Address,
-  reader: GraphQLReader = greenGoodsIndexer
-): Promise<PoolMemberHistory | null> {
-  const id = `${chainId}-${poolId}-${accountValue.toLowerCase()}`;
-  const query = `query PoolMemberHistory($id: String!) { PoolMemberHistory(where: { id: { _eq: $id } }, limit: 1) { id chainId poolId account leadAccepted leadFulfilled leadCancelled leadExpired contributorFulfilled receivedFulfilled confirmationsGiven disputesRaised updatedAt } }`;
-  const row = (
-    await queryRows(query, { id }, "PoolMemberHistory", "getPoolMemberHistory", reader)
-  )[0];
-  return row
-    ? {
-        id: String(row.id),
-        chainId: number(row.chainId),
-        poolId: integer(row.poolId),
-        account: address(row.account)!,
-        leadAccepted: number(row.leadAccepted),
-        leadFulfilled: number(row.leadFulfilled),
-        leadCancelled: number(row.leadCancelled),
-        leadExpired: number(row.leadExpired),
-        contributorFulfilled: number(row.contributorFulfilled),
-        receivedFulfilled: number(row.receivedFulfilled),
-        confirmationsGiven: number(row.confirmationsGiven),
-        disputesRaised: number(row.disputesRaised),
-        updatedAt: number(row.updatedAt),
-      }
-    : null;
-}
 
 export async function getCommitmentActivity(
   input: {

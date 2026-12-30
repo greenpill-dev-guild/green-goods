@@ -14,7 +14,7 @@ vi.mock("permissionless", () => ({
   createSmartAccountClient: () => ({ prepareUserOperation: ports.prepare }),
 }));
 vi.mock("permissionless/clients/pimlico", () => ({ createPimlicoClient: () => ({}) }));
-vi.mock("../../../modules/agent-reporting/kernel-permissions", () => ({
+vi.mock("../../../modules/agent-reporting/grant-permission-validator", () => ({
   grantPermissionValidator: async () => ({ getIdentifier: () => "0x12345678" }),
 }));
 vi.mock("../../../modules/agent-reporting/permission-management", () => ({

@@ -45,5 +45,18 @@ export function walletBatchExecution(
     )
       status = "reverted";
   }
-  return { status, reference, receipts, sponsored: false };
+  const neverIncluded =
+    result.chainId === reference.chainId &&
+    result.status === "failure" &&
+    result.statusCode !== undefined &&
+    result.statusCode >= 400 &&
+    result.statusCode < 500 &&
+    !result.receipts?.length;
+  return {
+    status,
+    reference,
+    receipts,
+    sponsored: false,
+    ...(neverIncluded ? { neverIncluded } : {}),
+  };
 }

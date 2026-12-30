@@ -23,7 +23,7 @@ import type {
   JobQueueHandle,
   ProcessJobResult,
 } from "./ports";
-import { hasRecordedSend, matchingCommitmentJob } from "./queue-policy";
+import { admissionMeta, hasRecordedSend, matchingCommitmentJob } from "./queue-policy";
 import { createQueueReaders } from "./queue-readers";
 import { createJobRecovery } from "./job-recovery";
 import { claimScope } from "./take-up-hold";
@@ -230,10 +230,11 @@ export function createJobQueue(deps: JobQueueDependencies): JobQueueHandle {
       }
 
       deps.analytics.storageWarning(kind, await getCachedStorageQuota(), isOnline);
+      const storedMeta = { chainId, ...meta, ...admissionMeta(kind) };
       const jobId = await deps.store.addJob({
         kind,
         payload: persistedPayload,
-        meta: { chainId, ...meta },
+        meta: storedMeta,
         chainId,
         userAddress,
       });
@@ -241,7 +242,7 @@ export function createJobQueue(deps: JobQueueDependencies): JobQueueHandle {
         id: jobId,
         kind,
         payload: persistedPayload,
-        meta: { chainId, ...meta },
+        meta: storedMeta,
         chainId,
         userAddress,
         createdAt: deps.clock.now(),

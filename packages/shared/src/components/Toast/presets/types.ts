@@ -11,7 +11,6 @@ export type FormatMessageFn = (
  * Use these with react-intl's formatMessage.
  */
 export const toastMessageIds = {
-  // Wallet progress
   wallet: {
     validating: {
       title: "app.toast.wallet.validating.title",
@@ -47,7 +46,6 @@ export const toastMessageIds = {
       message: "app.toast.wallet.timeout.message",
     },
   },
-  // Work submission
   work: {
     submitting: {
       title: "app.toast.work.submitting.title",
@@ -65,7 +63,6 @@ export const toastMessageIds = {
       title: "app.toast.work.error.title",
     },
   },
-  // Approval
   approval: {
     submittingApproval: {
       title: "app.toast.approval.submittingApproval.title",
@@ -97,7 +94,6 @@ export const toastMessageIds = {
       message: "app.toast.approval.savedOffline.message",
     },
   },
-  // Queue
   queue: {
     workCompleted: {
       title: "app.toast.queue.workCompleted.title",
@@ -150,7 +146,6 @@ export const toastMessageIds = {
       message: "app.toast.queue.linkFailed.message",
     },
   },
-  // Validation
   validation: {
     formError: {
       title: "app.toast.validation.formError.title",

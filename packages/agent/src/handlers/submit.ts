@@ -262,10 +262,7 @@ export async function handleConfirmSubmission(
   }
 }
 
-export async function handleCancelSubmission(
-  message: InboundMessage,
-  _deps: SubmitDeps
-): Promise<HandlerResult> {
+export async function handleCancelSubmission(message: InboundMessage): Promise<HandlerResult> {
   const { platform, sender } = message;
   await db.clearSession(platform, sender.platformId);
 

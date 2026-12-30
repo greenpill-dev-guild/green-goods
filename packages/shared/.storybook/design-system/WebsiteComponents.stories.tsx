@@ -6,7 +6,7 @@ import {
   EditorialDomainChip,
   EditorialGhostButton,
   EditorialPrimaryButton,
-} from "../../../client/src/components/Public/atoms/EditorialAtoms";
+} from "../../../app/src/components/Public/atoms/EditorialAtoms";
 import {
   ButtonMatrix,
   ButtonStates,

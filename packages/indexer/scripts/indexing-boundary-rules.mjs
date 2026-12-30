@@ -1,4 +1,4 @@
-export const PINNED_POOLING_CONTRACTS_BY_CHAIN = new Map([
+const PINNED_POOLING_CONTRACTS_BY_CHAIN = new Map([
   [
     42161,
     new Map([

@@ -130,7 +130,7 @@ Show the candidate list (max 5, last 14 days) with title + modified date. Confir
    ## Extracted from <meeting-title> · <date>
 
    1. [bug] <one-line description>
-      Surface: <client-pwa | client-website | admin | docs | unknown>
+      Surface: <app-pwa | app-website | admin | docs | unknown>
       Verbatim: > "<exact quote from the notes>"
       Speaker: <name or "anonymous">
 
@@ -190,7 +190,7 @@ Surface only safe-summary fields in `cross-ref.md` (error hash, affected session
 
 For items where step 3a returned a match with a non-null `first_seen`, ask Vercel which deploy was live when the error first appeared:
 
-- List recent prod deploys via the Vercel MCP for each project (`client`, `admin`) with state `READY`, target `production`, finishedAt in `[first_seen - 24h, first_seen + 1h]`.
+- List recent prod deploys via the Vercel MCP for each project (`app`, `hub`) with state `READY`, target `production`, finishedAt in `[first_seen - 24h, first_seen + 1h]`.
 - Pick the most recent deploy whose `finishedAt` is **before** `first_seen` (the one that was live when the error started).
 - Fetch metadata: deploy URL, commit SHA, commit message (first line), deploy author, finishedAt, and the previous successful prod deploy's commit SHA.
 - Build diff URL: `https://github.com/greenpill-dev-guild/green-goods/compare/{prev_sha}...{current_sha}`.
@@ -231,9 +231,9 @@ Output: `cross-ref.md`, one block per item:
 ```markdown
 ### Item 1 — <one-line description>
 
-- Surface: client-pwa
+- Surface: app-pwa
 - PostHog: 12 sessions, 8 users (7d), hash `7f3a...`, first seen 2026-05-10
-- Deploy correlation: commit `abc1234` (Gui · 2h before first_seen) — packages/client work-submission · [diff](https://github.com/.../compare/...)
+- Deploy correlation: commit `abc1234` (Gui · 2h before first_seen) — packages/app work-submission · [diff](https://github.com/.../compare/...)
 - Linear scan: 1 related (PRD-1234), no duplicates
 - Tracker scan: not present
 - Disposition (proposed): new Issue, package:pwa, activity:build

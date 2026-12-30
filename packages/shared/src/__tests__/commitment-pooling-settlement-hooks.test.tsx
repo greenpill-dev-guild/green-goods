@@ -9,12 +9,7 @@ import {
   useSettlementMutation,
   useSettlementOperationsCapabilities,
 } from "../hooks/commitment-pooling/useSettlement";
-import {
-  useCommitmentPayoutPlan,
-  useSettlementAccount,
-  useSettlementConfigurations,
-  useSettlementSubject,
-} from "../hooks/commitment-pooling/useSettlementQueries";
+import { useSettlementAccount } from "../hooks/commitment-pooling/useSettlementQueries";
 import { createTestQueryClient } from "./test-utils/query-client";
 import { renderHookWithProviders } from "./test-utils/render-helpers";
 
@@ -42,10 +37,7 @@ const mocks = await vi.hoisted(async () => ({
   useReadContract: vi.fn(),
   ownerRead: { data: undefined, isLoading: false, error: null } as Record<string, unknown>,
   dispatcherRead: { data: undefined, isLoading: false, error: null } as Record<string, unknown>,
-  getSettlementConfigurations: vi.fn(),
   getSettlementAccount: vi.fn(),
-  getSettlementSubject: vi.fn(),
-  getCommitmentPayoutPlan: vi.fn(),
 }));
 
 // Exercise the future enabled lane explicitly; the production default is tested below.
@@ -61,10 +53,7 @@ vi.mock("../ontology/query", () => ({
 }));
 
 vi.mock("../modules/commitment-pooling/data", () => ({
-  getSettlementConfigurations: mocks.getSettlementConfigurations,
   getSettlementAccount: mocks.getSettlementAccount,
-  getSettlementSubject: mocks.getSettlementSubject,
-  getCommitmentPayoutPlan: mocks.getCommitmentPayoutPlan,
 }));
 
 vi.mock("../hooks/blockchain/useChainConfig", () => ({
@@ -113,136 +102,44 @@ function setAvailable() {
   };
 }
 
-function settlementSubject(overrides: Record<string, unknown> = {}) {
-  return {
-    subject: {
-      id: "42161-disbursement-4",
-      state: "DISPATCHED",
-      dispatchedAt: 1_000,
-      failureCode: null,
-      cancelledFromState: null,
-      ...overrides,
-    },
-    command: null,
-    acknowledgment: null,
-    execution: null,
-  };
-}
-
 describe("settlement query hooks", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     setAvailable();
-    mocks.getSettlementConfigurations.mockResolvedValue([{ id: "configuration" }]);
     mocks.getSettlementAccount.mockResolvedValue({ account: { id: "account" }, route: null });
-    mocks.getSettlementSubject.mockResolvedValue(settlementSubject());
-    mocks.getCommitmentPayoutPlan.mockResolvedValue({ plan: { id: "plan" } });
   });
 
-  it("returns configuration, account, subject, and payout-plan data", async () => {
-    const configurations = renderHookWithProviders(() =>
-      useSettlementConfigurations({ chainId: 42161 })
-    );
-    const account = renderHookWithProviders(() =>
-      useSettlementAccount({ chainId: 42161, garden: ACCOUNT })
-    );
-    const subject = renderHookWithProviders(() =>
-      useSettlementSubject({
-        chainId: 42161,
-        isBatch: false,
-        subjectId: 4n,
-        now: 1_000,
-        gardenerDeliveryEnabled: true,
-      })
-    );
-    const payoutPlan = renderHookWithProviders(() =>
-      useCommitmentPayoutPlan({ chainId: 42161, payoutPlanId: 5n })
-    );
-
-    await waitFor(() => expect(configurations.result.current.isSuccess).toBe(true));
-    await waitFor(() => expect(account.result.current.isSuccess).toBe(true));
-    await waitFor(() => expect(subject.result.current.isSuccess).toBe(true));
-    await waitFor(() => expect(payoutPlan.result.current.isSuccess).toBe(true));
-    expect(configurations.result.current.configurations).toEqual([{ id: "configuration" }]);
-    expect(account.result.current.detail).toEqual({ account: { id: "account" }, route: null });
-    expect(subject.result.current.delivery).toEqual({ status: "dispatched" });
-    expect(payoutPlan.result.current.payoutPlan).toEqual({ id: "plan" });
-  });
-
-  it("derives acknowledgment-pending and delayed delivery from indexed execution state", async () => {
-    mocks.getSettlementSubject.mockResolvedValueOnce({
-      ...settlementSubject(),
-      execution: { status: "SUCCESS", acknowledgmentSent: false },
-    });
-    const acknowledgment = renderHookWithProviders(() =>
-      useSettlementSubject({ chainId: 42161, isBatch: false, subjectId: 4n, now: 3_000 })
-    );
-    await waitFor(() => expect(acknowledgment.result.current.isSuccess).toBe(true));
-    expect(acknowledgment.result.current.delivery).toEqual({
-      status: "executed-acknowledgment-pending",
-    });
-    acknowledgment.unmount();
-
-    mocks.getSettlementSubject.mockResolvedValueOnce(settlementSubject());
-    const delayed = renderHookWithProviders(() =>
-      useSettlementSubject({
-        chainId: 42161,
-        isBatch: true,
-        subjectId: 5n,
-        now: 3_000,
-        delayAfterSeconds: 30,
-      })
-    );
-    await waitFor(() => expect(delayed.result.current.isSuccess).toBe(true));
-    expect(delayed.result.current.delivery).toEqual({ status: "delivery-delayed" });
-  });
-
-  it("preserves an indexed settlement failure code", async () => {
-    mocks.getSettlementSubject.mockResolvedValue(
-      settlementSubject({ state: "FAILED", failureCode: 7 })
-    );
+  it("returns the garden's settlement account and route", async () => {
     const { result } = renderHookWithProviders(() =>
-      useSettlementSubject({ chainId: 42161, isBatch: false, subjectId: 4n })
+      useSettlementAccount({ chainId: 42161, garden: ACCOUNT })
     );
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
-    expect(result.current.delivery).toEqual({ status: "failed", failureCode: 7 });
+    expect(mocks.getSettlementAccount).toHaveBeenCalledWith(42161, ACCOUNT);
+    expect(result.current.detail).toEqual({ account: { id: "account" }, route: null });
   });
 
-  it("keeps every settlement read disabled until pooling is available", async () => {
+  it("keeps the settlement read disabled until pooling is available", async () => {
     mocks.capability = undefined;
-    const configurations = renderHookWithProviders(() =>
-      useSettlementConfigurations({ chainId: 11155111 })
-    );
-    const account = renderHookWithProviders(() =>
+    const { result } = renderHookWithProviders(() =>
       useSettlementAccount({ chainId: 11155111, garden: ACCOUNT })
     );
-    const subject = renderHookWithProviders(() =>
-      useSettlementSubject({ chainId: 11155111, isBatch: false, subjectId: 4n })
-    );
-    const payoutPlan = renderHookWithProviders(() =>
-      useCommitmentPayoutPlan({ chainId: 11155111, payoutPlanId: 5n })
-    );
 
-    for (const hook of [configurations, account, subject, payoutPlan]) {
-      await waitFor(() => expect(hook.result.current.fetchStatus).toBe("idle"));
-      expect(hook.result.current.availability).toEqual({ status: "unknown-chain" });
-    }
-    expect(mocks.getSettlementConfigurations).not.toHaveBeenCalled();
+    await waitFor(() => expect(result.current.fetchStatus).toBe("idle"));
+    expect(result.current.availability).toEqual({ status: "unknown-chain" });
     expect(mocks.getSettlementAccount).not.toHaveBeenCalled();
-    expect(mocks.getSettlementSubject).not.toHaveBeenCalled();
-    expect(mocks.getCommitmentPayoutPlan).not.toHaveBeenCalled();
   });
 
   it("surfaces settlement indexer failures", async () => {
     const error = new Error("indexer unavailable");
-    mocks.getSettlementConfigurations.mockRejectedValue(error);
+    mocks.getSettlementAccount.mockRejectedValue(error);
     const { result } = renderHookWithProviders(() =>
-      useSettlementConfigurations({ chainId: 42161 })
+      useSettlementAccount({ chainId: 42161, garden: ACCOUNT })
     );
+
     await waitFor(() => expect(result.current.isError).toBe(true));
     expect(result.current.error).toBe(error);
-    expect(result.current.configurations).toEqual([]);
+    expect(result.current.detail).toBeNull();
   });
 });
 

@@ -40,10 +40,10 @@ import {
   createInMemoryJobQueueStore,
   createJobQueueDependencies,
 } from "./test-utils/job-queue-fakes";
+import { promptClosed, TX, wallet } from "./test-utils/commitment-senders";
 
 const STEWARD = "0x1111111111111111111111111111111111111111" as Address;
 const MODULE = "0x9999999999999999999999999999999999999999" as Address;
-const TX = `0x${"ab".repeat(32)}` as const;
 const DECLINED = () => new Error("User rejected the request.");
 
 /** What reached the chain: each creation id once, as the contract's creation key allows. */
@@ -59,38 +59,6 @@ function fakeChain() {
     },
   };
 }
-
-function wallet(
-  chain: ReturnType<typeof fakeChain>,
-  options: { bundles: boolean; refuse?: (calls: readonly ContractCall[]) => Error | null }
-) {
-  const answer = async (calls: readonly ContractCall[]) => {
-    const refusal = options.refuse?.(calls) ?? null;
-    if (refusal) throw refusal;
-    chain.land(calls);
-    return { hash: TX, sponsored: false };
-  };
-  return {
-    authMode: "wallet",
-    supportsBatching: false,
-    supportsSponsorship: false,
-    canSendAtomicBatch: vi.fn(async () => options.bundles),
-    sendAtomicBatch: vi.fn((calls: ContractCall[]) => answer(calls)),
-    // A wallet asks and broadcasts in one step, so it reaches the boundary just before asking.
-    sendContractCall: vi.fn(async (call: ContractCall, sendOptions?: TransactionSendOptions) => {
-      await sendOptions?.onBeforeBroadcast?.();
-      return answer([call]);
-    }),
-  } satisfies TransactionSender;
-}
-
-/** The prompt a passkey closes without answering, as the browser names it. */
-const promptClosed = () =>
-  Object.assign(new Error("Failed to request credential."), {
-    cause: Object.assign(new Error("The operation either timed out or was not allowed."), {
-      name: "NotAllowedError",
-    }),
-  });
 
 /**
  * A passkey asks for its signature before anything can go out, so a refusal of
@@ -442,6 +410,33 @@ describe("sending a set's creations", () => {
     expect(result.map((row) => row.miss)).toEqual(Array(4).fill("failed"));
     expect(seedSetLocked(result)).toBe(true);
     expect(await store.getJobs({ userAddress: STEWARD })).toHaveLength(4);
+  });
+
+  it.each([
+    "one by one",
+    "in one bundle",
+  ])("says a copy may exist when its send is on record without an answer, sent %s", async (how) => {
+    const { chain, store } = setUp();
+    const queue = createJobQueue(
+      createJobQueueDependencies({
+        store,
+        executors: {
+          execute: async () => ({ status: "waiting", reason: "awaiting-confirmation" }),
+        },
+      })
+    );
+    const result = await sendCreationCopies({
+      copies: setOf(2),
+      queue,
+      sender: wallet(chain, { bundles: how === "in one bundle" }),
+      owner: STEWARD,
+      chainId: 42161,
+    });
+
+    expect(result.map((row) => [row.status, row.status === "not-sent" && row.miss])).toEqual(
+      Array(2).fill(["not-sent", "failed"])
+    );
+    expect(await store.getJobs({ userAddress: STEWARD })).toHaveLength(2);
   });
 
   it("asks a passkey once per copy while creations aren't listed for it", async () => {

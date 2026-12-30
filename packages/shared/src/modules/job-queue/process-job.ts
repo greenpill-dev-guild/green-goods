@@ -283,8 +283,7 @@ export function createJobProcessor(deps: ProcessJobDependencies) {
         await context.assertOwnership?.();
         await sender.assertOwnership?.(address, chainId);
       };
-      // A send on record that outlasts its limit is confirmed from that record later. A
-      // creation keeps no record; its executor keeps the transaction the limit names instead.
+      // A send on record that outlasts its limit is confirmed from that record later.
       const receiptWaitLimitMs = deps.config.receiptWaitLimitMs;
       guardedSender.sendContractCall = async (call, options = {}) => {
         try {

@@ -1,8 +1,8 @@
 /**
  * The queue's send record, for commitment acts
  *
- * A take-up, a proof, a work link and a confirmation each send one call. Each
- * send is recorded the way work and decisions record theirs
+ * A promise, a take-up, a proof, a work link and a confirmation each send one
+ * call. Each send is recorded the way work and decisions record theirs
  * (`send-with-checkpoint`): an intent before the call can reach the network,
  * then its reference and transaction. A later run settles what is on record
  * instead of sending it again, and Discard reads the same record, so an act
@@ -11,6 +11,9 @@
  * once no tab, account or bundler may still send it, and, for a transaction on
  * record, once another took its nonce. A Safe's id never shows that, so such
  * an act completes only when it lands.
+ *
+ * A creation differs in one way: the chain keeps one per request key, so its
+ * executor asks for it there before settling the record (PRD-1796).
  *
  * @module modules/job-queue/commitment-send-record
  */
@@ -23,11 +26,14 @@ import {
   sendWithCheckpoint,
   settleRecordedSend,
 } from "../work/send-with-checkpoint";
+import { retainedBatchBroadcast } from "../work/batch-send-reference";
 import { StrandedSendReopened, settleStrandedCommitmentIntent } from "../work/stranded-intent";
 import {
   AwaitingWorkConfirmation,
   forgetWorkBroadcast,
+  retainedTransactionReplaced,
   retainedWorkBroadcast,
+  retainedWorkBroadcastReference,
 } from "../work/work-confirmation";
 import type { CommitmentChainReads } from "./commitment-chain-reads";
 import { createCommitmentLandedLookup } from "./commitment-landed-lookup";
@@ -36,7 +42,13 @@ import type {
   CommitmentQueueExecution,
   CommitmentQueueExecutorDeps,
 } from "./job-executors";
-import { sendCheckpointOf, writeSendCheckpoint } from "./queue-policy";
+import {
+  isCreation,
+  sendCheckpointOf,
+  waitsForExplicitSend,
+  withoutSubmission,
+  writeSendCheckpoint,
+} from "./queue-policy";
 import {
   holdingSend,
   observeTransactionNonce,
@@ -53,12 +65,25 @@ export function waitingForRecordedSend(error: unknown): CommitmentQueueExecution
   return undefined;
 }
 
-/** Drops an act's send record and the wait it caused, once a revert proves nothing landed. */
-async function clearActSendRecord(job: Job, store: CommitmentExecutorStore): Promise<void> {
+/** Drops an act's send record and the wait it caused, once nothing it sent can land. */
+export async function clearActSendRecord(job: Job, store: CommitmentExecutorStore): Promise<void> {
+  forgetWorkBroadcast(job.id);
   writeSendCheckpoint(job, undefined);
-  const { waitingReason: _waitingReason, ...meta } = job.meta ?? {};
+  const { waitingReason: _waitingReason, ...meta } = withoutSubmission(job.meta);
   job.meta = { ...meta, waitingForDependency: false };
   await store.updateJob(job);
+}
+
+/**
+ * Whether a wallet's failed creation left nothing to look for: the wallet named no transaction or
+ * bundle before it failed, or another transaction took the one it named. The wallet's own reason
+ * is what the person can act on, so the creation fails with it and can be sent again at once
+ * (the chain is asked for it first). A passkey names its operation before it can go out.
+ */
+function leftNothingToFind(job: Job, sender: TransactionSender): boolean {
+  if (!isCreation(job.kind) || sender.authMode === "passkey") return false;
+  const named = retainedWorkBroadcastReference(job.id) ?? retainedBatchBroadcast(job.id);
+  return !named || retainedTransactionReplaced(job.id);
 }
 
 /**
@@ -95,18 +120,21 @@ export async function sendRecordedAct(
       return result.hash;
     case "reverted":
       // Mined and reverted: nothing landed, so the act may be sent again.
-      forgetWorkBroadcast(jobId);
       await clearActSendRecord(job, store);
       throw result.error;
     case "not-sent":
       // Nothing reached the chain. A person who declined is not asked again
       // until they send it themselves: a background flush passes the act by.
-      if (result.cancelled) {
+      if (result.cancelled && waitsForExplicitSend(job.kind)) {
         job.meta = { ...job.meta, requiresExplicitSend: true };
         await store.updateJob(job);
       }
       throw result.error;
     case "may-have-sent":
+      if (leftNothingToFind(job, sender)) {
+        await clearActSendRecord(job, store);
+        throw result.error;
+      }
       throw new AwaitingWorkConfirmation(
         retainedWorkBroadcast(jobId) ?? sendCheckpointOf(job)?.transactionHash ?? "0x"
       );
@@ -152,6 +180,15 @@ export async function settleActSend(
         persist: (updated) => store.updateJob(updated),
       });
     });
+  // A bundle's lost answer is never settled by its absence: a wallet's own id may stand for a
+  // Safe's proposal still collecting signatures. A creation in a passkey's bundle can be, since
+  // the bundler answers for its operation and the chain for its request key.
+  const byOperation = sendCheckpointOf(job)?.batchReference?.kind === "user-operation";
+  const settleLostBundle = async (error: unknown): Promise<Hex> => {
+    if (!(isCreation(job.kind) && byOperation && error instanceof AwaitingWorkConfirmation))
+      throw error;
+    return settleStranded(job, chainId, "0x");
+  };
   try {
     const txHash = await settleRecordedSend({
       jobId,
@@ -162,7 +199,7 @@ export async function settleActSend(
       clear: () => clearActSendRecord(job, store),
       settleStranded: (pendingHash) => settleStranded(job, chainId, pendingHash),
       settleUnanswered: (transactionHash) => settleStranded(job, chainId, transactionHash),
-    });
+    }).catch(settleLostBundle);
     forgetWorkBroadcast(jobId);
     return { status: "complete", txHash };
   } catch (error) {

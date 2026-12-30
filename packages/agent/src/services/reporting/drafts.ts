@@ -102,6 +102,16 @@ export function loadDraft(core: ReportingCore, draftId: string): DraftRecord | n
   );
 }
 
+/** The draft, or null when it is gone or retention already removed its private content. */
+export function loadReadableDraft(core: ReportingCore, draftId: string): DraftRecord | null {
+  try {
+    return loadDraft(core, draftId);
+  } catch (error) {
+    if (error instanceof DraftContentUnavailableError) return null;
+    throw error;
+  }
+}
+
 export function openDraftFor(
   core: ReportingCore,
   participantId: string,

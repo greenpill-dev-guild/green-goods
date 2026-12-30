@@ -1,6 +1,6 @@
 import { createLogger } from "../logger";
 import { ConversationWriter } from "./coordinator/writer";
-import { bindingForSubject } from "./participants";
+import { bindingForSubject, participantEpoch } from "./participants";
 import type { ReportingCore } from "./runtime";
 
 const log = createLogger("reporting");
@@ -15,7 +15,12 @@ const PURPOSE = /^[a-z]+(?:-[a-z]+)*$/;
  */
 export function participantWriter(
   core: ReportingCore,
-  input: { participantId: string; conversationId: string; dedupePrefix: string }
+  input: {
+    participantId: string;
+    conversationId: string;
+    dedupePrefix: string;
+    requireActive?: boolean;
+  }
 ): ConversationWriter | null {
   const sender = core.db
     .query(
@@ -29,7 +34,14 @@ export function participantWriter(
   if (!binding) return noRecipient("no_binding", input.dedupePrefix);
   if (binding.participantId !== input.participantId)
     return noRecipient("binding_moved", input.dedupePrefix);
+  if (
+    input.requireActive &&
+    (binding.bindingStatus !== "active" ||
+      binding.identityEpoch !== participantEpoch(core, input.participantId))
+  )
+    return noRecipient("binding_moved", input.dedupePrefix);
   return new ConversationWriter(core, {
+    requireActive: input.requireActive,
     conversationId: input.conversationId,
     subjectId: sender.channel_subject_id,
     binding,

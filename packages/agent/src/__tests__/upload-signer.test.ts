@@ -50,24 +50,18 @@ describe("upload signing API", () => {
 
   it("allows Cookie Jar image uploads without granting access to other public routes", async () => {
     const origin = "https://cookies.greengoods.app";
-    const app = createServer(
-      {
-        isAIReady: () => true,
-        allowedOrigins: new Set([ORIGIN]),
-        uploadSigning: {
-          pinataJwt: "test-only",
-          fetch: vi
-            .fn<typeof fetch>()
-            .mockResolvedValue(
-              new Response(
-                JSON.stringify({ data: "https://uploads.pinata.test/v3/files/signed" }),
-                { status: 200 }
-              )
-            ),
-        },
+    const app = createServer({
+      isAIReady: () => true,
+      allowedOrigins: new Set([ORIGIN]),
+      uploadSigning: {
+        pinataJwt: "test-only",
+        fetch: vi.fn<typeof fetch>().mockResolvedValue(
+          new Response(JSON.stringify({ data: "https://uploads.pinata.test/v3/files/signed" }), {
+            status: 200,
+          })
+        ),
       },
-      { logger: false }
-    );
+    });
     const preflight = await app.request(PUBLIC_AGENT_ROUTES.uploadSign, {
       method: "OPTIONS",
       headers: { origin },
@@ -91,10 +85,7 @@ describe("upload signing API", () => {
     "http://127.0.0.1:3041",
     "http://localhost:3041",
   ])("allows %s for upload signing only in development", async (origin) => {
-    const app = createServer(
-      { isAIReady: () => true, allowedOrigins: new Set([ORIGIN]) },
-      { logger: false }
-    );
+    const app = createServer({ isAIReady: () => true, allowedOrigins: new Set([ORIGIN]) });
     vi.stubEnv("APP_ENV", "production");
     vi.stubEnv("NODE_ENV", "production");
     const preflight = () =>
@@ -112,23 +103,20 @@ describe("upload signing API", () => {
         status: 200,
       })
     );
-    const app = createServer(
-      {
-        isAIReady: () => true,
-        allowedOrigins: new Set([ORIGIN]),
-        publicRateLimiter: new InMemoryPublicRateLimiter(),
-        now: () => NOW,
-        uploadSigning: {
-          pinataJwt: "pinata-secret",
-          pinataUploadsApiBaseUrl: "https://uploads.pinata.test/v3",
-          ttlSeconds: 45,
-          maxFileSize: 1_000_000,
-          allowedMimeTypes: ["image/*", "application/json"],
-          fetch: fetchMock,
-        },
+    const app = createServer({
+      isAIReady: () => true,
+      allowedOrigins: new Set([ORIGIN]),
+      publicRateLimiter: new InMemoryPublicRateLimiter(),
+      now: () => NOW,
+      uploadSigning: {
+        pinataJwt: "pinata-secret",
+        pinataUploadsApiBaseUrl: "https://uploads.pinata.test/v3",
+        ttlSeconds: 45,
+        maxFileSize: 1_000_000,
+        allowedMimeTypes: ["image/*", "application/json"],
+        fetch: fetchMock,
       },
-      { logger: false }
-    );
+    });
 
     const response = await app.request(PUBLIC_AGENT_ROUTES.uploadSign, {
       method: "POST",
@@ -176,25 +164,22 @@ describe("upload signing API", () => {
         status: 200,
       })
     );
-    const app = createServer(
-      {
-        isAIReady: () => true,
-        allowedOrigins: resolveAllowedOrigins(undefined, {
-          includeDevelopmentDefaults: true,
-        }),
-        publicRateLimiter: new InMemoryPublicRateLimiter(),
-        now: () => NOW,
-        uploadSigning: {
-          pinataJwt: "pinata-secret",
-          pinataUploadsApiBaseUrl: "https://uploads.pinata.test/v3",
-          ttlSeconds: 45,
-          maxFileSize: 1_000_000,
-          allowedMimeTypes: ["image/*", "application/json"],
-          fetch: fetchMock,
-        },
+    const app = createServer({
+      isAIReady: () => true,
+      allowedOrigins: resolveAllowedOrigins(undefined, {
+        includeDevelopmentDefaults: true,
+      }),
+      publicRateLimiter: new InMemoryPublicRateLimiter(),
+      now: () => NOW,
+      uploadSigning: {
+        pinataJwt: "pinata-secret",
+        pinataUploadsApiBaseUrl: "https://uploads.pinata.test/v3",
+        ttlSeconds: 45,
+        maxFileSize: 1_000_000,
+        allowedMimeTypes: ["image/*", "application/json"],
+        fetch: fetchMock,
       },
-      { logger: false }
-    );
+    });
 
     const preflight = await app.request(PUBLIC_AGENT_ROUTES.uploadSign, {
       method: "OPTIONS",
@@ -257,20 +242,17 @@ describe("upload signing API", () => {
   });
   it("rejects invalid upload contract fields before signing", async () => {
     const fetchMock = vi.fn<typeof fetch>();
-    const app = createServer(
-      {
-        isAIReady: () => true,
-        allowedOrigins: new Set([ORIGIN]),
-        publicRateLimiter: new InMemoryPublicRateLimiter(),
-        uploadSigning: {
-          pinataJwt: "pinata-secret",
-          maxFileSize: 100,
-          allowedMimeTypes: ["application/json"],
-          fetch: fetchMock,
-        },
+    const app = createServer({
+      isAIReady: () => true,
+      allowedOrigins: new Set([ORIGIN]),
+      publicRateLimiter: new InMemoryPublicRateLimiter(),
+      uploadSigning: {
+        pinataJwt: "pinata-secret",
+        maxFileSize: 100,
+        allowedMimeTypes: ["application/json"],
+        fetch: fetchMock,
       },
-      { logger: false }
-    );
+    });
 
     for (const request of [
       validRequest({ mimeType: "text/html" }),
@@ -293,14 +275,11 @@ describe("upload signing API", () => {
 
   it("returns a generic unavailable error when Pinata signing is not configured", async () => {
     const fetchMock = vi.fn<typeof fetch>();
-    const app = createServer(
-      {
-        isAIReady: () => true,
-        allowedOrigins: new Set([ORIGIN]),
-        uploadSigning: { fetch: fetchMock },
-      },
-      { logger: false }
-    );
+    const app = createServer({
+      isAIReady: () => true,
+      allowedOrigins: new Set([ORIGIN]),
+      uploadSigning: { fetch: fetchMock },
+    });
 
     const response = await app.request(PUBLIC_AGENT_ROUTES.uploadSign, {
       method: "POST",
@@ -315,16 +294,13 @@ describe("upload signing API", () => {
 
   it("fails closed when the upload origin allowlist is not configured", async () => {
     const fetchMock = vi.fn<typeof fetch>();
-    const app = createServer(
-      {
-        isAIReady: () => true,
-        uploadSigning: {
-          pinataJwt: "pinata-secret",
-          fetch: fetchMock,
-        },
+    const app = createServer({
+      isAIReady: () => true,
+      uploadSigning: {
+        pinataJwt: "pinata-secret",
+        fetch: fetchMock,
       },
-      { logger: false }
-    );
+    });
 
     const response = await app.request(PUBLIC_AGENT_ROUTES.uploadSign, {
       method: "POST",
@@ -343,20 +319,17 @@ describe("upload signing API", () => {
         status: 200,
       })
     );
-    const app = createServer(
-      {
-        isAIReady: () => true,
-        allowedOrigins: new Set([ORIGIN]),
-        publicRateLimiter: new InMemoryPublicRateLimiter(),
-        uploadSigning: {
-          pinataJwt: "pinata-secret",
-          rateLimit: 1,
-          rateLimitWindowMs: 60_000,
-          fetch: fetchMock,
-        },
+    const app = createServer({
+      isAIReady: () => true,
+      allowedOrigins: new Set([ORIGIN]),
+      publicRateLimiter: new InMemoryPublicRateLimiter(),
+      uploadSigning: {
+        pinataJwt: "pinata-secret",
+        rateLimit: 1,
+        rateLimitWindowMs: 60_000,
+        fetch: fetchMock,
       },
-      { logger: false }
-    );
+    });
 
     const preflight = await app.request(PUBLIC_AGENT_ROUTES.uploadSign, {
       method: "OPTIONS",
@@ -398,15 +371,12 @@ describe("upload signing API", () => {
         status: 200,
       })
     );
-    const app = createServer(
-      {
-        isAIReady: () => true,
-        allowedOrigins: new Set([ORIGIN]),
-        publicRateLimiter: new InMemoryPublicRateLimiter(),
-        uploadSigning: { pinataJwt: "pinata-secret", rateLimit: 2, fetch: fetchMock },
-      },
-      { logger: false }
-    );
+    const app = createServer({
+      isAIReady: () => true,
+      allowedOrigins: new Set([ORIGIN]),
+      publicRateLimiter: new InMemoryPublicRateLimiter(),
+      uploadSigning: { pinataJwt: "pinata-secret", rateLimit: 2, fetch: fetchMock },
+    });
     const sign = (body: unknown, headers = jsonHeaders()) =>
       app.request(PUBLIC_AGENT_ROUTES.uploadSign, {
         method: "POST",
@@ -425,14 +395,11 @@ describe("upload signing API", () => {
     // past it records nothing.
     expect((await sign(validRequest({ size: -1 }))).status).toBe(429);
     expect((await sign(validRequest())).status).toBe(429);
-    const unconfigured = createServer(
-      {
-        isAIReady: () => true,
-        allowedOrigins: new Set([ORIGIN]),
-        uploadSigning: { fetch: fetchMock },
-      },
-      { logger: false }
-    );
+    const unconfigured = createServer({
+      isAIReady: () => true,
+      allowedOrigins: new Set([ORIGIN]),
+      uploadSigning: { fetch: fetchMock },
+    });
     const outage = await unconfigured.request(PUBLIC_AGENT_ROUTES.uploadSign, {
       method: "POST",
       headers: jsonHeaders(),

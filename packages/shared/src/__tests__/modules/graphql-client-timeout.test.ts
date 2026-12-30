@@ -73,7 +73,6 @@ describe("withTimeout", () => {
     const timeoutPromise = withTimeout(promise, 1000, "TestOp");
     expect(vi.getTimerCount()).toBe(1);
 
-    // Resolve before timeout
     resolver!("done");
 
     const result = await timeoutPromise;

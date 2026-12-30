@@ -663,9 +663,9 @@ test("summary filters hubs by initiative and track", () =>
     const yieldStatus = readStatus(root, "active", "yield-hub");
     yieldStatus.taxonomy = {
       initiative: "yield-to-impact",
-      tracks: ["shared", "admin"],
+      tracks: ["shared", "hub"],
       work_types: ["implementation", "qa"],
-      surfaces: ["packages/shared", "packages/admin"],
+      surfaces: ["packages/shared", "packages/hub"],
       depends_on_features: [],
     };
     writeStatus(root, "active", "yield-hub", yieldStatus);
@@ -832,9 +832,9 @@ test("linear-sync manifest keeps backlog hubs parent-only", () =>
     const status = readStatus(root, "backlog", "linear-fixture");
     status.taxonomy = {
       initiative: "yield-to-impact",
-      tracks: ["client", "shared"],
+      tracks: ["app", "shared"],
       work_types: ["implementation", "qa"],
-      surfaces: ["packages/client", "packages/shared"],
+      surfaces: ["packages/app", "packages/shared"],
       depends_on_features: [],
     };
     status.lanes.contracts.status = "n/a";
@@ -849,10 +849,10 @@ test("linear-sync manifest keeps backlog hubs parent-only", () =>
     assert.equal(manifest.parent.action, "create");
     assert.equal(manifest.parent.title, "Linear Fixture roadmap");
     assert.deepEqual(manifest.parent.labels, [
-      "activity:architecture",
-      "package:client",
-      "protocol:green-goods",
-      "source:plans",
+      "architecture",
+      "client",
+      "green-goods",
+      "plans",
     ]);
     assert.deepEqual(manifest.lanes, []);
     assert.match(manifest.warnings.join("\n"), /missing Linear parent issue/);
@@ -866,9 +866,9 @@ test("linear-sync manifest creates actionable lane issues for active hubs", () =
     const status = readStatus(root, "active", "active-linear-fixture");
     status.taxonomy = {
       initiative: "yield-to-impact",
-      tracks: ["client", "shared"],
+      tracks: ["app", "shared"],
       work_types: ["implementation", "qa"],
-      surfaces: ["packages/client", "packages/shared"],
+      surfaces: ["packages/app", "packages/shared"],
       depends_on_features: [],
     };
     status.lanes.contracts.status = "n/a";
@@ -890,18 +890,16 @@ test("linear-sync manifest creates actionable lane issues for active hubs", () =
       ],
     );
     assert.deepEqual(manifest.lanes[0].labels, [
-      "activity:build",
-      "ai:claude",
-      "package:client",
-      "protocol:green-goods",
-      "source:plans",
+      "build",
+      "client",
+      "green-goods",
+      "plans",
     ]);
     assert.deepEqual(manifest.lanes[1].labels, [
-      "activity:build",
-      "ai:codex",
-      "package:shared",
-      "protocol:green-goods",
-      "source:plans",
+      "build",
+      "green-goods",
+      "plans",
+      "shared",
     ]);
     for (const lane of manifest.lanes) {
       assert.equal(Object.hasOwn(lane, "branch"), false);
@@ -968,11 +966,14 @@ test("terminal implementation lanes and their active parent move to In Review", 
     const result = runPlanHub(root, ["linear-sync", "--feature", "review-linear-fixture", "--json"]);
     assert.equal(result.status, 0, result.stderr);
     const manifest = JSON.parse(result.stdout);
-    assert.equal(manifest.parent.state, "In Review");
+    assert.equal(Object.hasOwn(manifest.parent, "state"), false);
+    assert.equal(manifest.parent.stateFloor, "In Review");
+    assert.deepEqual(manifest.parent.advanceStateFrom, ["Triage", "Backlog", "Todo", "In Progress"]);
     assert.deepEqual(
-      manifest.lanes.map((lane) => [lane.lane, lane.issue, lane.state]),
-      [["state_api", "PRD-801", "In Review"]],
+      manifest.lanes.map((lane) => [lane.lane, lane.issue, lane.stateFloor, lane.advanceStateFrom]),
+      [["state_api", "PRD-801", "In Review", ["Triage", "Backlog", "Todo", "In Progress"]]],
     );
+    assert.equal(Object.hasOwn(manifest.lanes[0], "state"), false);
   }));
 
 // Existing mirrors can be Done/Canceled or research In Progress while local lanes
@@ -1115,9 +1116,9 @@ test("linear-sync chooses package labels by lane for cross-package plans", () =>
     const status = readStatus(root, "active", "lane-label-fixture");
     status.taxonomy = {
       initiative: "agent-platform",
-      tracks: ["agent", "client", "contracts", "shared"],
+      tracks: ["agent", "app", "contracts", "shared"],
       work_types: ["implementation", "qa"],
-      surfaces: ["packages/agent", "packages/client", "packages/contracts", "packages/shared"],
+      surfaces: ["packages/agent", "packages/app", "packages/contracts", "packages/shared"],
       depends_on_features: [],
     };
     writeStatus(root, "active", "lane-label-fixture", status);
@@ -1126,19 +1127,17 @@ test("linear-sync chooses package labels by lane for cross-package plans", () =>
     assert.equal(result.status, 0, result.stderr);
     const manifest = JSON.parse(result.stdout);
     assert.deepEqual(manifest.parent.labels, [
-      "activity:architecture",
-      "package:agent",
-      "protocol:green-goods",
-      "source:plans",
+      "agent",
+      "architecture",
+      "green-goods",
+      "plans",
     ]);
     assert.deepEqual(
-      Object.fromEntries(
-        manifest.lanes.map((lane) => [lane.lane, lane.labels.find((label) => label.startsWith("package:"))]),
-      ),
+      Object.fromEntries(manifest.lanes.map((lane) => [lane.lane, lane.labels])),
       {
-        ui: "package:client",
-        state_api: "package:shared",
-        contracts: "package:contracts",
+        ui: ["build", "client", "green-goods", "plans"],
+        state_api: ["build", "green-goods", "plans", "shared"],
+        contracts: ["build", "contracts", "green-goods", "plans"],
       },
     );
   }));
@@ -1171,9 +1170,10 @@ test("linear-sync omits package labels on research-only plans", () =>
     const result = runPlanHub(root, ["linear-sync", "--feature", "research-only-linear", "--json"]);
     assert.equal(result.status, 0, result.stderr);
     const manifest = JSON.parse(result.stdout);
-    assert.ok(
-      manifest.parent.labels.every((label) => !label.startsWith("package:")),
-      `research-only parent should carry no package: label, got: ${manifest.parent.labels.join(", ")}`,
+    assert.deepEqual(
+      manifest.parent.labels,
+      ["architecture", "green-goods", "plans"],
+      `research-only parent should carry no package label, got: ${manifest.parent.labels.join(", ")}`,
     );
   }));
 
@@ -1183,9 +1183,9 @@ test("linear-sync labels docs-owned state lanes as docs work", () =>
     const status = readStatus(root, "active", "docs-lane-fixture");
     status.taxonomy = {
       initiative: "public-experience",
-      tracks: ["docs", "admin", "client"],
+      tracks: ["docs", "hub", "app"],
       work_types: ["maintenance", "review"],
-      surfaces: ["docs", "packages/admin", "packages/client"],
+      surfaces: ["docs", "packages/hub", "packages/app"],
       depends_on_features: [],
     };
     status.lanes.ui.status = "n/a";
@@ -1210,7 +1210,7 @@ test("linear-sync labels docs-owned state lanes as docs work", () =>
     assert.equal(result.status, 0, result.stderr);
     const manifest = JSON.parse(result.stdout);
     assert.equal(manifest.lanes[0].lane, "state_api");
-    assert.equal(manifest.lanes[0].labels.find((label) => label.startsWith("package:")), "package:docs");
+    assert.deepEqual(manifest.lanes[0].labels, ["build", "docs", "green-goods", "plans"]);
   }));
 
 test("linear-sync excludes QA lanes until dependencies are done or manually blocked", () =>
@@ -1313,7 +1313,7 @@ test("parent-only lane sync suppresses active lane issue actions and warnings", 
     assert.equal(runPlanHub(root, ["scaffold", "parent-only-linear", "--stage", "active"]).status, 0);
     const status = readStatus(root, "active", "parent-only-linear");
     status.linear = {
-      parentIssue: "PRD-900",
+      parentIssue: null,
       syncDirection: "plans_to_linear_visibility",
       laneSyncMode: "parent_only",
       lastSyncedAt: "2026-07-06T00:00:00.000Z",
@@ -1321,19 +1321,33 @@ test("parent-only lane sync suppresses active lane issue actions and warnings", 
     status.lanes.ui.status = "in_progress";
     writeStatus(root, "active", "parent-only-linear", status);
 
-    const sync = runPlanHub(root, ["linear-sync", "--feature", "parent-only-linear", "--json"]);
-    assert.equal(sync.status, 0, sync.stderr);
-    const manifest = JSON.parse(sync.stdout);
-    assert.equal(manifest.parent.issue, "PRD-900");
-    assert.equal(manifest.parent.state, "In Progress");
-    assert.match(manifest.parent.description, /Lanes are not mirrored as child issues/);
-    // The parent record carries state and priority only — milestone, due date,
+    const createSync = runPlanHub(root, ["linear-sync", "--feature", "parent-only-linear", "--json"]);
+    assert.equal(createSync.status, 0, createSync.stderr);
+    const createManifest = JSON.parse(createSync.stdout);
+    assert.equal(createManifest.parent.action, "create");
+    assert.equal(createManifest.parent.state, "In Progress");
+    assert.match(createManifest.parent.description, /Lanes are not mirrored as child issues/);
+    // The parent record carries state and priority only; milestone, due date,
     // and blocker relations live on lane records, which parent_only never
     // creates. The body must not promise them here. Its Linear state is
     // stage-derived, so it must not claim to carry the overall status either.
-    assert.doesNotMatch(manifest.parent.description, /dates,? and dependencies live on this issue/);
-    assert.match(manifest.parent.description, /The plan hub owns the overall status/);
-    assert.doesNotMatch(manifest.parent.description, /This issue carries the overall status/);
+    assert.doesNotMatch(createManifest.parent.description, /dates,? and dependencies live on this issue/);
+    assert.match(createManifest.parent.description, /The plan hub owns the overall status/);
+    assert.doesNotMatch(createManifest.parent.description, /This issue carries the overall status/);
+
+    status.linear.parentIssue = "PRD-900";
+    writeStatus(root, "active", "parent-only-linear", status);
+
+    const sync = runPlanHub(root, ["linear-sync", "--feature", "parent-only-linear", "--json"]);
+    assert.equal(sync.status, 0, sync.stderr);
+    const manifest = JSON.parse(sync.stdout);
+    assert.equal(manifest.parent.action, "update");
+    assert.equal(manifest.parent.issue, "PRD-900");
+    assert.equal(Object.hasOwn(manifest.parent, "title"), false);
+    assert.equal(Object.hasOwn(manifest.parent, "description"), false);
+    assert.equal(Object.hasOwn(manifest.parent, "state"), false);
+    assert.equal(manifest.parent.stateFloor, "In Progress");
+    assert.deepEqual(manifest.parent.advanceStateFrom, ["Triage", "Backlog", "Todo"]);
     assert.equal(manifest.laneSyncMode, "parent_only");
     assert.deepEqual(manifest.lanes, []);
     assert.equal(manifest.warnings.some((warning) => warning.includes("Plan is missing Linear issue for lane")), false);
@@ -1418,11 +1432,17 @@ test("linear-sync uses execution sub-lanes without duplicating aggregate impleme
     assert.equal(manifest.lanes[0].issue, "PRD-1001");
     assert.equal(manifest.lanes[0].parentId, "PRD-1000");
     assert.equal(Object.hasOwn(manifest.lanes[0], "branch"), false);
+    assert.equal(Object.hasOwn(manifest.lanes[0], "title"), false);
+    assert.equal(Object.hasOwn(manifest.lanes[0], "description"), false);
+    assert.equal(Object.hasOwn(manifest.lanes[0], "state"), false);
+    assert.equal(manifest.lanes[0].stateFloor, "Todo");
+    assert.deepEqual(manifest.lanes[0].advanceStateFrom, ["Triage", "Backlog"]);
     assert.deepEqual(manifest.lanes[0].milestone, { key: "build", targetDate: "2026-07-31" });
     assert.equal(Object.hasOwn(manifest.lanes[0], "dueDate"), false);
-    assert.ok(manifest.lanes[0].labels.includes("ai:codex"));
+    assert.deepEqual(manifest.lanes[0].labels, ["build", "contracts", "green-goods", "plans"]);
     assert.equal(manifest.lanes[1].action, "create");
     assert.equal(manifest.lanes[1].title, "Settlement Evidence for Execution Linear");
+    assert.equal(manifest.lanes[1].state, "Todo");
     assert.equal(manifest.lanes[1].parentId, null);
     assert.equal(manifest.lanes[1].milestone, null);
     assert.equal(manifest.lanes[1].dueDate, "2026-09-30");
@@ -1432,7 +1452,7 @@ test("linear-sync uses execution sub-lanes without duplicating aggregate impleme
       manifest.lanes[1].description,
       /This lane is blocked: Definition inputs are not locked\./,
     );
-    assert.equal(manifest.lanes[1].labels.some((label) => label.startsWith("ai:")), false);
+    assert.deepEqual(manifest.lanes[1].labels, ["build", "green-goods", "plans"]);
     assert.equal(manifest.lanes.some((lane) => lane.lane === "ui" || lane.lane === "state_api"), false);
     assert.deepEqual(manifest.lanes[2].milestone, { key: "build", targetDate: "2026-07-31" });
     assert.deepEqual(manifest.schedule, {
@@ -1477,11 +1497,206 @@ test("linear-sync update records leave out fields the hub does not record", () =
     assert.equal(lane.action, "update");
     // A null would tell the applier to clear a parent, milestone, due date, or
     // project someone set in Linear; an absent field leaves that value alone.
-    for (const field of ["parentId", "parentRef", "milestone", "dueDate", "project"]) {
+    for (const field of ["title", "description", "state", "parentId", "parentRef", "milestone", "dueDate", "project"]) {
       assert.equal(Object.hasOwn(lane, field), false, `${field} is sent on an update`);
     }
     assert.equal(manifest.parent.action, "update");
+    assert.equal(Object.hasOwn(manifest.parent, "title"), false);
+    assert.equal(Object.hasOwn(manifest.parent, "description"), false);
+    assert.equal(Object.hasOwn(manifest.parent, "state"), false);
     assert.equal(Object.hasOwn(manifest.parent, "project"), false);
+  }));
+
+test("linear-sync omits title and description on updates while keeping them on creates", () =>
+  withFixture((root) => {
+    assert.equal(runPlanHub(root, ["scaffold", "update-prose-guard", "--stage", "active"]).status, 0);
+    const status = readStatus(root, "active", "update-prose-guard");
+    status.linear = {
+      parentIssue: "PRD-1600",
+      syncDirection: "plans_to_linear_visibility",
+      laneSyncMode: "lane_issues",
+      lastSyncedAt: "2026-09-27T00:00:00.000Z",
+      lanes: {
+        ui: { issue: "PRD-1601" },
+      },
+    };
+    status.lanes.contracts.status = "n/a";
+    status.lanes.contracts.tdd = {
+      mode: "not_applicable",
+      status: "pending",
+      red: { command: "", evidence: "" },
+      green: { command: "", evidence: "" },
+      note: "Fixture has no contracts lane.",
+    };
+    writeStatus(root, "active", "update-prose-guard", status);
+
+    const result = runPlanHub(root, ["linear-sync", "--feature", "update-prose-guard", "--json"]);
+    assert.equal(result.status, 0, result.stderr);
+    const manifest = JSON.parse(result.stdout);
+
+    assert.equal(manifest.parent.action, "update");
+    assert.equal(Object.hasOwn(manifest.parent, "title"), false);
+    assert.equal(Object.hasOwn(manifest.parent, "description"), false);
+
+    const updatedLane = manifest.lanes.find((record) => record.lane === "ui");
+    assert.equal(updatedLane.action, "update");
+    assert.equal(Object.hasOwn(updatedLane, "title"), false);
+    assert.equal(Object.hasOwn(updatedLane, "description"), false);
+
+    const createdLane = manifest.lanes.find((record) => record.lane === "state_api");
+    assert.equal(createdLane.action, "create");
+    assert.equal(createdLane.title, "Build the data and API layer for Update Prose Guard");
+    assert.match(createdLane.description, /Handoff: `\.plans\/active\/update-prose-guard\/handoffs\//);
+  }));
+
+test("linear-sync expresses update states as forward-only floors that never move Done issues backward", () =>
+  withFixture((root) => {
+    assert.equal(runPlanHub(root, ["scaffold", "backlog-floor", "--stage", "backlog"]).status, 0);
+    const backlogStatus = readStatus(root, "backlog", "backlog-floor");
+    backlogStatus.linear = {
+      parentIssue: "PRD-1700",
+      syncDirection: "plans_to_linear_visibility",
+      laneSyncMode: "parent_only",
+    };
+    writeStatus(root, "backlog", "backlog-floor", backlogStatus);
+
+    const backlogManifest = JSON.parse(
+      runPlanHub(root, ["linear-sync", "--feature", "backlog-floor", "--json"]).stdout,
+    );
+    assert.equal(Object.hasOwn(backlogManifest.parent, "state"), false);
+    assert.equal(backlogManifest.parent.stateFloor, "Backlog");
+    assert.deepEqual(backlogManifest.parent.advanceStateFrom, ["Triage"]);
+
+    assert.equal(runPlanHub(root, ["scaffold", "active-floors", "--stage", "active"]).status, 0);
+    recordEvalEvidence(root, "active", "active-floors");
+    const activeStatus = readStatus(root, "active", "active-floors");
+    activeStatus.linear = {
+      parentIssue: "PRD-1710",
+      syncDirection: "plans_to_linear_visibility",
+      laneSyncMode: "lane_issues",
+      lanes: {
+        ui: { issue: "PRD-1711" },
+        state_api: { issue: "PRD-1712" },
+        contracts: { issue: "PRD-1713" },
+      },
+    };
+    activeStatus.lanes.ui.status = "todo";
+    activeStatus.lanes.state_api.status = "in_progress";
+    activeStatus.lanes.contracts.status = "completed";
+    activeStatus.lanes.contracts.tdd = {
+      mode: "proof_limit",
+      status: "green_recorded",
+      red: { command: "", evidence: "" },
+      green: { command: "node --test scripts/harness/plan-hub.test.mjs", evidence: "fixture proof" },
+      note: "Fixture lane proof.",
+    };
+    writeStatus(root, "active", "active-floors", activeStatus);
+    writeValidationReceipt(root, "active", "active-floors", "contracts");
+
+    const activeResult = runPlanHub(root, ["linear-sync", "--feature", "active-floors", "--json"]);
+    assert.equal(activeResult.status, 0, activeResult.stderr);
+    const activeManifest = JSON.parse(activeResult.stdout);
+
+    const expectedFloors = {
+      parent: ["In Progress", ["Triage", "Backlog", "Todo"]],
+      ui: ["Todo", ["Triage", "Backlog"]],
+      state_api: ["In Progress", ["Triage", "Backlog", "Todo"]],
+      contracts: ["In Review", ["Triage", "Backlog", "Todo", "In Progress"]],
+    };
+    const records = [
+      ["parent", activeManifest.parent],
+      ...activeManifest.lanes.map((lane) => [lane.lane, lane]),
+    ];
+
+    for (const [name, record] of records) {
+      const [floor, advanceFrom] = expectedFloors[name];
+      assert.equal(record.action, "update");
+      assert.equal(Object.hasOwn(record, "state"), false, `${name} must not emit unconditional state`);
+      assert.equal(record.stateFloor, floor);
+      assert.deepEqual(record.advanceStateFrom, advanceFrom);
+      for (const protectedState of [floor, "Done", "Canceled", "Duplicate"]) {
+        assert.equal(
+          record.advanceStateFrom.includes(protectedState),
+          false,
+          `${name} floor ${floor} must not move ${protectedState} backward`,
+        );
+      }
+    }
+
+    const textResult = runPlanHub(root, ["linear-sync", "--feature", "active-floors"]);
+    assert.equal(textResult.status, 0, textResult.stderr);
+    assert.match(textResult.stdout, /contracts \| update \| PRD-1713 \| stateFloor=In Review/);
+    assert.doesNotMatch(textResult.stdout, /existing mirror \(read-only\)/);
+  }));
+
+test("linear-sync emits no ai:* labels and names every label with its bare Linear child name", () =>
+  withFixture((root) => {
+    assert.equal(runPlanHub(root, ["scaffold", "bare-labels", "--stage", "active"]).status, 0);
+    const status = readStatus(root, "active", "bare-labels");
+    status.taxonomy = {
+      initiative: "engineering-quality",
+      tracks: ["hub", "app", "shared", "contracts"],
+      work_types: ["implementation", "qa"],
+      surfaces: ["packages/hub", "packages/app", "packages/shared", "packages/contracts"],
+      depends_on_features: [],
+    };
+    status.linear = {
+      parentIssue: "PRD-1800",
+      syncDirection: "plans_to_linear_visibility",
+      laneSyncMode: "lane_issues",
+      lanes: {
+        qa_pass_1: { issue: "PRD-1803" },
+      },
+    };
+    status.lanes.qa_pass_1.manual_blocked = true;
+    status.execution_sub_lanes = {
+      ui_app: {
+        machine_lane: "ui",
+        owner: "claude",
+        status: "ready",
+        branch: "feature/bare-labels-app",
+        depends_on: [],
+        handoff: "handoffs/claude-ui.md",
+        linear: { sync: true, issue: "PRD-1801", parentIssue: "PRD-1800" },
+      },
+      ui_hub: {
+        machine_lane: "ui",
+        owner: "codex",
+        status: "ready",
+        branch: "feature/bare-labels-hub",
+        depends_on: [],
+        handoff: "handoffs/codex-state-api.md",
+        linear: { sync: true, issue: null, parentIssue: "PRD-1800" },
+      },
+    };
+    writeStatus(root, "active", "bare-labels", status);
+
+    const result = runPlanHub(root, ["linear-sync", "--feature", "bare-labels", "--json"]);
+    assert.equal(result.status, 0, result.stderr);
+    const manifest = JSON.parse(result.stdout);
+
+    const allRecords = [manifest.parent, ...manifest.lanes];
+    for (const record of allRecords) {
+      assert.ok(Array.isArray(record.labels) && record.labels.length > 0);
+      for (const label of record.labels) {
+        assert.equal(label.includes(":"), false, `label "${label}" must be a bare child name, not group:name`);
+        assert.equal(label === "claude" || label === "codex", false, `label "${label}" must not carry an agent tag`);
+      }
+    }
+
+    assert.deepEqual(manifest.parent.labels, ["admin", "architecture", "green-goods", "plans"]);
+    assert.deepEqual(
+      manifest.lanes.find((lane) => lane.lane === "ui_app").labels,
+      ["build", "client", "green-goods", "plans"],
+    );
+    assert.deepEqual(
+      manifest.lanes.find((lane) => lane.lane === "ui_hub").labels,
+      ["admin", "build", "green-goods", "plans"],
+    );
+    assert.deepEqual(
+      manifest.lanes.find((lane) => lane.lane === "qa_pass_1").labels,
+      ["admin", "green-goods", "plans", "qa"],
+    );
   }));
 
 test("execution and canonical lane scheduling metadata must reference valid project dates", () =>

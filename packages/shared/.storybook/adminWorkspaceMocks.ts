@@ -1,6 +1,6 @@
 import type { ReactElement } from "react";
 import { mocked } from "storybook/test";
-import App from "../../admin/src/App";
+import App from "../../hub/src/App";
 import { initializePostHog } from "../src/modules/app/posthog-browser";
 import { resetHookMocks } from "./moduleMocks";
 

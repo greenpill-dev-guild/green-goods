@@ -96,7 +96,7 @@ export function answeredGarden(
   if (key) return gardens.find((garden) => garden.key === key) ?? null;
   const name = text?.trim().toLowerCase();
   const named = name ? gardens.filter((garden) => garden.label.toLowerCase() === name) : [];
-  return named.length === 1 ? (named[0] as ReportingGarden) : null;
+  return named.length === 1 ? named[0] : null;
 }
 
 /** Whether a garden question showed gardens, and so has a choice among them to explain. */

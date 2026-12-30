@@ -127,7 +127,7 @@ Both local flows:       syncing → failed → retry → syncing
 On-chain: pending → approved | rejected
 ```
 
-The `useMerged` hook combines both sources: local jobs overlay on-chain data until the job reaches `synced` status and an on-chain attestation appears.
+The `useWorks` hook combines both sources: local jobs overlay on-chain data until the job reaches `synced` status and an on-chain attestation appears.
 
 ## Product Trade-Off Hierarchy
 

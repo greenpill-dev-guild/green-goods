@@ -2,7 +2,7 @@
  * The button and control rules of each surface, as expectations the specimens
  * grade against. Sources: language.md § Button Corners and Emphasis and
  * § Button System (DL-023, DL-026), DESIGN.browser.md § Buttons and Fields
- * (DL-024), packages/admin/DESIGN.md § Hub M3 1a Invariants (DL-011,
+ * (DL-024), packages/hub/DESIGN.md § Hub M3 1a Invariants (DL-011,
  * Rule 18), and frontend-design.md Rules 15, 18, 19.
  */
 import type { Expectation } from "./measure";
