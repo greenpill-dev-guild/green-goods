@@ -229,11 +229,14 @@ function withCheckedDate(note, verifiedAt) {
   return `${note.replace(/\.$/, "")} (checked ${LONG_DATE.format(new Date(verifiedAt))}).`;
 }
 
+// A note that speaks for several records is only as fresh as the one checked longest ago.
+const oldestCheck = (capabilities) => capabilities.map((item) => item.verified_at).sort()[0];
+
 // The note for the furthest-away status among some capabilities, dated by its oldest check.
 export function unavailableNote(capabilities) {
   for (const [status, note] of UNAVAILABLE_NOTES) {
-    const [oldest] = capabilities.filter((item) => item?.availability === status).map((item) => item.verified_at).sort();
-    if (oldest) return withCheckedDate(note, oldest);
+    const matching = capabilities.filter((item) => item?.availability === status);
+    if (matching.length) return withCheckedDate(note, oldestCheck(matching));
   }
   return null;
 }
@@ -815,7 +818,7 @@ export function renderSkills({ root, sources, digest }) {
 const GLOSSARY_EVERYDAY = [
   { ref: "entity:commitment-pool", guide: ["Open a Pool", "/community/steward-guide/open-a-pool"] },
   { ref: "entity:season", guide: ["Open a Pool", "/community/steward-guide/open-a-pool"] },
-  { ref: "entity:commitment-contributor", heading: "Contributor", availabilityNote: "Team membership, contributions and contributor payouts are available; payouts need the garden's settlement account to be active.", guide: ["Keep a Promise", "/community/gardener-guide/keep-a-promise"] },
+  { ref: "entity:commitment-contributor", heading: "Contributor", availabilityNote: "Team membership, contributions and contributor payouts are available; payouts need the garden's settlement account to be active.", noteCovers: ["entity:commitment-payout-plan"], guide: ["Keep a Promise", "/community/gardener-guide/keep-a-promise"] },
   { ref: "entity:garden", guide: ["How It Works", "/community/how-it-works"] },
   { ref: "entity:action", guide: ["Manage Actions", "/community/steward-guide/managing-actions"] },
   // Every surface calls a commitment a promise; the word stays only in the feature's name. Offer
@@ -870,7 +873,7 @@ export function glossaryEverydayEntries(ontology, projections, selection = GLOSS
   ]);
   const conceptByRef = new Map(projections.human_concepts.map((concept) => [concept.ref, concept]));
   const capabilityByRef = new Map((projections.capabilities ?? []).map((item) => [item.ref, item]));
-  return selection.map(({ ref, heading, alsoCalled, guide, availabilityNote }) => {
+  return selection.map(({ ref, heading, alsoCalled, guide, availabilityNote, noteCovers = [] }) => {
     const term = terms.get(ref);
     if (!term) throw new Error(`Glossary everyday term ${ref} is not a canonical entity or persona`);
     const concept = conceptByRef.get(ref);
@@ -901,7 +904,7 @@ export function glossaryEverydayEntries(ontology, projections, selection = GLOSS
         ...aliases.filter((alias) => alias.toLowerCase() !== title.toLowerCase()),
       ],
       availabilityNote: availabilityNote
-        ? withCheckedDate(availabilityNote, capabilityByRef.get(ref).verified_at)
+        ? withCheckedDate(availabilityNote, oldestCheck([ref, ...noteCovers].map((item) => capabilityByRef.get(item))))
         : unavailableNote([capabilityByRef.get(ref)]),
       guide,
     };

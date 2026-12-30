@@ -67,7 +67,7 @@ Sources: `packages/contracts/src/accounts/Garden.sol` (`_isOperatorOrOwner`, `_i
 
 Two traps for whoever builds this:
 
-- **The resolver unit tests use a stand-in garden** that gives each account one role. In
+- **The resolver unit tests use a stand-in garden** where one role never brings another's permissions. In
   `testV3DeltaRequiresEvaluator` a steward is refused. In a real garden the account counts a steward as
   an evaluator, so the same steward passes. A rule about who may act must also name a test that uses
   the real account. `packages/contracts/test/unit/GardenAccount.t.sol` has them for owners and stewards.

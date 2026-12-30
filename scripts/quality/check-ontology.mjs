@@ -142,6 +142,16 @@ export function sourceContainsSymbol(source, symbol) {
   return new RegExp(`(?<![\\w$])${escapeRegExp(symbol)}(?![\\w$])`).test(stripCode(source));
 }
 
+// Whether the file has a test of this name: a Foundry test function, or a plain `it` or `test` with this
+// exact title. `it.skip` does not match, because a skipped test proves nothing. A test skipped another way,
+// or run only with a flag or an RPC, still matches: the source alone does not show that.
+function hasTest(file, source, name) {
+  const code = stripCode(source);
+  const escaped = escapeRegExp(name);
+  if (file.endsWith(".sol")) return /^(?:test|invariant)/.test(name) && new RegExp(`\\bfunction\\s+${escaped}\\s*\\(`).test(code);
+  return new RegExp(`(?<![\\w$.])(?:it|test)\\(\\s*(["'\`])${escaped}\\1`).test(code);
+}
+
 function maskNonCode(source, { lineComment = "//", preserveStrings = false } = {}) {
   const masked = source.split("");
   for (let index = 0; index < source.length; index += 1) {
@@ -710,6 +720,10 @@ export function collectAnchorFiles(ontology) {
   for (const constraint of ontology.constraints) {
     if (constraint.spec_source) files.add(constraint.spec_source);
     for (const anchor of constraint.enforced_at) files.add(anchor.file);
+    // checkRuleProof explains a malformed list, so this only has to survive one.
+    if (Array.isArray(constraint.tested_by)) {
+      for (const entry of constraint.tested_by) if (typeof entry?.file === "string") files.add(entry.file);
+    }
     for (const hole of constraint.holes) for (const anchor of hole.anchors) files.add(anchor.file);
   }
   for (const machine of ontology.state_machines) {
@@ -723,6 +737,53 @@ export function collectAnchorFiles(ontology) {
     if ((ontology.declared_terms ?? []).some((term) => term.id === mirror.term)) files.add(mirror.file);
   }
   return files;
+}
+
+// A rule can name the tests that prove it. Each one has to be there.
+export function checkRuleTests(ontology, sourceOf) {
+  const errors = [];
+  let checked = 0;
+  for (const constraint of ontology.constraints) {
+    for (const { file, test } of constraint.tested_by ?? []) {
+      checked += 1;
+      const source = sourceOf(file);
+      if (source !== null && !hasTest(file, source, test)) {
+        errors.push(`[rule-test] constraint "${constraint.id}" names a test the gate cannot find in ${file}: ${test}`);
+      }
+    }
+  }
+  return { errors, checked };
+}
+
+// A rule counts as checked once it names its test. It then also says where it applies, and points at
+// the symbol that enforces it, because nothing notices when line numbers move.
+function checkRuleProof(constraint, layers, errors) {
+  const { tested_by: tests, applies_to: appliesTo } = constraint;
+  if (tests === undefined && appliesTo === undefined) return;
+  const label = `constraint ${constraint.id}`;
+  if (constraint.source_status === "specified") errors.push(`${label}: a rule nobody has built cannot name a test`);
+  if (tests === undefined || appliesTo === undefined) {
+    errors.push(`${label}: tested_by and applies_to go together`);
+    return;
+  }
+  const isText = (value) => typeof value === "string" && value.trim() !== "";
+  if (!Array.isArray(tests) || !tests.length || !tests.every((entry) => isText(entry?.file) && isText(entry?.test))) {
+    errors.push(`${label}: tested_by must name at least one test, each with a file and a test name`);
+    return;
+  }
+  if (!Array.isArray(appliesTo) || !appliesTo.length) errors.push(`${label}: applies_to must name at least one layer`);
+  else {
+    for (const layer of appliesTo) {
+      if (!layers.has(layer)) errors.push(`${label}: applies_to "${layer}" is not a value of the layer term`);
+    }
+    if (tests.some(({ file }) => file.endsWith(".sol")) && !appliesTo.includes("public-chain")) {
+      errors.push(`${label}: a rule proved by a contract test applies to the public-chain layer`);
+    }
+  }
+  if (!constraint.enforced_at.length) errors.push(`${label}: a rule that names its test must say which symbol enforces it`);
+  for (const anchor of constraint.enforced_at) {
+    if (!anchor.symbol) errors.push(`${label}: a rule that names its test needs a symbol for ${anchor.file}, not line numbers`);
+  }
 }
 
 export function collectPlannedAnchors(ontology) {
@@ -1821,7 +1882,10 @@ export function checkSidecarIntegrity(ontology, fileExists) {
     }
   }
 
+  const layerTerm = (ontology.declared_terms ?? []).find((term) => term.id === "layer");
+  const layers = new Set((layerTerm?.members ?? []).map((member) => member.id));
   for (const constraint of ontology.constraints) {
+    checkRuleProof(constraint, layers, errors);
     if (constraint.source_status === "specified") {
       if (!constraint.spec_source) {
         errors.push(`constraint ${constraint.id}: specified source requires spec_source`);
@@ -2155,7 +2219,7 @@ export function checkDomainDocumentation(ontology, projections, glossary, refere
   return {fatal, findings, counts};
 }
 
-function runGuards(ontology, projections) {
+export function runGuards(ontology, projections) {
   // Aliases are the third way a glossary heading can resolve: `Impact Certificate`
   // is Hypercert, `Work Submission` is Work, `Garden Operator` is the Steward persona.
   const projectionAliases = (projections.human_concepts ?? []).flatMap((concept) =>
@@ -2467,6 +2531,9 @@ function runGuards(ontology, projections) {
   const entityAnchors = checkEntityAnchorSymbols(ontology, sourceOf);
   errors.push(...entityAnchors.errors);
   counts["anchor-symbols"] = anchorSymbolCount + entityAnchors.checked;
+  const ruleTests = checkRuleTests(ontology, sourceOf);
+  errors.push(...ruleTests.errors);
+  counts["rule-tests"] = ruleTests.checked;
 
   let arrivalWatched = 0;
   for (const { kind, id, anchor } of collectPlannedAnchors(ontology)) {
@@ -3201,6 +3268,7 @@ async function main() {
   console.log("✅ docs-glossary: entity count, entities, personas, surfaces, capital ordering, and definitions locked");
   console.log(`✅ mappings: ${counts.mappings} mappings verified`);
   console.log(`✅ anchor-symbols: ${counts["anchor-symbols"]} stable implementation anchors verified`);
+  console.log(`✅ rule-tests: ${counts["rule-tests"]} test(s) named by rules found`);
   console.log(`✅ spec-arrival: ${counts["spec-arrival"]} planned anchors watched`);
   console.log(`✅ pattern-watch: ${counts["pattern-watch"]} watches evaluated`);
   console.log(`✅ docs-term-reference: ${counts["docs-term-reference"]} glossary term entries resolved`);

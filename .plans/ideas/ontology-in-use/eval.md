@@ -136,7 +136,7 @@ Evidence stays empty until the step that owns a check is built.
 | AC-1 | Done | All 20 questions have a confirmed answer and a source | `qa_pass_1` | All 20 confirmed, 27 December 2026 |
 | AC-2 | 1 | Each of the 20 old items has a new date or an approved change. A test with a fixed date shows the weekly check listing old evidence and never failing because of it. Each place that shows a claim's status shows when it was checked | `state_api` | 27 December 2026. 15 re-dated and five changed. Tests in `check-ontology.test.mjs`, `drift-check.test.mjs` and `generate.test.mjs` cover the list and the dates |
 | AC-3 | 3, 4 | Every live rule matches the contracts. It names the enforcing symbol, and a test that uses the real garden account where the rule depends on a role | `state_api` | |
-| AC-4 | 2 | The gate fails when a rule names a test that does not exist | `state_api` | |
+| AC-4 | 2 | The gate fails when a rule names a test that does not exist | `state_api` | 27 December 2026. Tests in `check-ontology.test.mjs` cover a renamed or commented-out Solidity test, a skipped or commented-out TypeScript test, and the whole gate failing on a wrong name |
 | AC-5 | 7 | The maintainer confirms the Engineering tags and its core question. The private checker passes | `state_api` | |
 | AC-6 | 8 | Private checker tests cover the `about` kind and end dates, including one that keeps private titles out of team answers | `state_api` | |
 | AC-7 | 9 | Each of the six questions gets an answer with cited records, or a named gap | `qa_pass_2` | |
