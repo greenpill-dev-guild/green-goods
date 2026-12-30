@@ -6,12 +6,9 @@ import { RiHandHeartLine } from "@remixicon/react";
 import React, { useState } from "react";
 import { useIntl } from "react-intl";
 import { pwaStatusStyles } from "@/components/Pwa/statusStyles";
-import { preloadCommitmentsSheet } from "../DeferredSurfaces";
+import { DeferredLauncher } from "../DeferredLauncher";
+import { CommitmentsSheetCount, preloadCommitmentsSheet } from "../DeferredSurfaces";
 
-/**
- * Home shows a placeholder launcher and later the counted one; both carry this id, so the sheet
- * hands focus back to whichever is on the page when it closes (PRD-1800).
- */
 const LAUNCHER_ID = "commitments-sheet-launcher";
 
 export interface CommitmentsSheetIconProps {
@@ -71,3 +68,16 @@ export const CommitmentsSheetIcon: React.FC<CommitmentsSheetIconProps> = ({
     />
   );
 };
+
+/** Defer only the reads. Closing the sheet while the count loads must leave the same button focused. */
+export function PromisesLauncher({ onClick }: { onClick: () => void }) {
+  const [count, setCount] = useState(0);
+  return (
+    <>
+      <CommitmentsSheetIcon onClick={onClick} actCount={count} />
+      <DeferredLauncher placeholder={null}>
+        <CommitmentsSheetCount onCount={setCount} />
+      </DeferredLauncher>
+    </>
+  );
+}

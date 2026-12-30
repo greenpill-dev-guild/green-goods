@@ -15,14 +15,14 @@ import {
   openSettledBookings,
   withBookingReads,
 } from "./grouping";
-import { CommitmentsSheetIcon } from "./Icon";
+import { useEffect } from "react";
 
 /**
  * The badge sums the sheet's tab counts, read in the same active garden (DL-129). The Live count
  * is the sheet's own: the same rows, with each booking read as its promise page reads it, so the
  * badge counts a booking exactly when its row says Needs you (PRD-1600, section 4).
  */
-export function CommitmentsSheetLauncher({ onClick }: { onClick: () => void }) {
+export function CommitmentsSheetCount({ onCount }: { onCount: (count: number) => void }) {
   const chainId = DEFAULT_CHAIN_ID;
   const viewer = usePrimaryAddress();
   const { gardenId, inScope } = useActiveGarden();
@@ -43,10 +43,7 @@ export function CommitmentsSheetLauncher({ onClick }: { onClick: () => void }) {
     bookingReads
   );
 
-  return (
-    <CommitmentsSheetIcon
-      onClick={onClick}
-      actCount={booked.liveActCount + booked.settledActCount + listedToConfirmCount(toConfirm)}
-    />
-  );
+  const count = booked.liveActCount + booked.settledActCount + listedToConfirmCount(toConfirm);
+  useEffect(() => onCount(count), [count, onCount]);
+  return null;
 }
