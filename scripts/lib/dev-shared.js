@@ -95,7 +95,7 @@ export function assertDockerReady(env = dockerEnvironment()) {
 function executableExists(candidate) {
   try {
     accessSync(candidate, constants.X_OK);
-    return true;
+    return statSync(candidate).isFile();
   } catch {
     return false;
   }
@@ -474,9 +474,10 @@ function firstNodeOnPath({ env, probe, exists }) {
 
 function firstBunOnPath({ env, probe, exists }) {
   const executable = bunExecutableName();
-  for (const entry of (env.PATH || "").split(path.delimiter)) {
-    if (!entry) continue;
-    const candidate = path.join(entry, executable);
+  // On POSIX an explicit empty slot means the working directory. An unset PATH has no slots.
+  for (const entry of env.PATH?.split(path.delimiter) ?? []) {
+    if (!entry && process.platform === "win32") continue;
+    const candidate = path.resolve(entry, executable);
     if (!exists(candidate)) continue;
     let version = "";
     try {

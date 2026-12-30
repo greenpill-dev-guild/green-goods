@@ -798,6 +798,26 @@ test("pinned mise Node install is tried before mise shims and PATH when present 
   assert.deepEqual(probed, [pinnedInstall]);
 });
 
+test("Bun lookup skips searchable directories and honors explicit empty POSIX PATH entries", (t) => {
+  const root = mkdtempSync(path.join(tmpdir(), "bun-path-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const bin = path.join(root, "bin");
+  mkdirSync(path.join(root, "bun"));
+  mkdirSync(bin);
+  const executable = path.join(bin, "bun");
+  writeFileSync(executable, "#!/bin/sh\necho 1.4.4\n", { mode: 0o755 });
+  const found = inspectPinnedBun({ pinned: "1.4.4", env: { PATH: [root, bin].join(path.delimiter) } });
+  assert.equal(found.path, executable);
+  assert.equal(found.state, "matched");
+
+  if (process.platform === "win32") return;
+  const local = path.resolve("bun");
+  const inspect = (env) =>
+    inspectPinnedBun({ pinned: "1.4.4", env, exists: (file) => file === local, probe: () => "1.4.4" });
+  assert.equal(inspect({ PATH: ":/missing" }).path, local);
+  assert.equal(inspect({}).path, "");
+});
+
 test("pinned Bun reading, inspection, assertion, and toolchain PATH preserve .mise.toml pins", (t) => {
   const directory = mkdtempSync(path.join(tmpdir(), "pinned-bun-version-"));
   t.after(() => rmSync(directory, { recursive: true, force: true }));
