@@ -12,8 +12,9 @@
 import { commitmentFixture } from "@green-goods/shared/__tests__/test-utils/commitment-pooling-fixtures";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, useNavigate } from "react-router-dom";
-import { beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, renderWithProviders, screen, waitFor, within } from "../test-utils";
+import { useState } from "react";
+import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
+import { act, fireEvent, renderWithProviders, screen, waitFor, within } from "../test-utils";
 import { useUIStore } from "@green-goods/shared/stores/useUIStore";
 
 /** Rows navigate into a commitment, so the sheet needs a router around it. */
@@ -219,8 +220,31 @@ vi.mock("@green-goods/shared/hooks/garden/useActiveGarden", () => ({
   }),
 }));
 
+const delayedCount = vi.hoisted(() => vi.fn<() => void>());
+vi.mock("../../views/Home/DeferredSurfaces", async (load) => ({
+  ...(await load<typeof import("../../views/Home/DeferredSurfaces")>()),
+  CommitmentsSheetCount: ({ onCount }: { onCount: (n: number) => void }) => {
+    delayedCount();
+    return <CommitmentsSheetCount onCount={onCount} />;
+  },
+}));
+
 const { CommitmentsSheet } = await import("../../views/Home/CommitmentsSheet");
-const { CommitmentsSheetLauncher } = await import("../../views/Home/CommitmentsSheet/Launcher");
+const { CommitmentsSheetCount } = await import("../../views/Home/CommitmentsSheet/Launcher");
+const { CommitmentsSheetIcon, PromisesLauncher } = await import(
+  "../../views/Home/CommitmentsSheet/Icon"
+);
+
+// The badge tests exercise the real count synchronously, without waiting for Home to go idle.
+function CommitmentsSheetLauncher({ onClick }: { onClick: () => void }) {
+  const [count, setCount] = useState(0);
+  return (
+    <>
+      <CommitmentsSheetIcon onClick={onClick} actCount={count} />
+      <CommitmentsSheetCount onCount={setCount} />
+    </>
+  );
+}
 
 describe("CommitmentsSheet", () => {
   beforeEach(() => {
@@ -1454,5 +1478,85 @@ describe("CommitmentsSheet", () => {
     expect(
       screen.getByText("Lapsed shows only to you and your stewards.", { exact: false })
     ).toBeInTheDocument();
+  });
+
+  // PRD-1800. The count can finish loading after the drawer closes.
+  describe("focus on closing, as Home mounts the launcher", () => {
+    function HomeLaunch() {
+      const [open, setOpen] = useState(false);
+      return (
+        <>
+          <PromisesLauncher onClick={() => setOpen(true)} />
+          <CommitmentsSheet isOpen={open} onClose={() => setOpen(false)} />
+        </>
+      );
+    }
+
+    it.each([
+      {
+        way: "Escape",
+        close: (user: ReturnType<typeof userEvent.setup>) => user.keyboard("{Escape}"),
+      },
+      {
+        way: "the close button",
+        close: (user: ReturnType<typeof userEvent.setup>) =>
+          user.click(screen.getByTestId("app-sheet-close")),
+      },
+      {
+        way: "the backdrop",
+        close: async () => {
+          const overlay = screen.getByTestId("app-sheet-overlay");
+          fireEvent.pointerDown(overlay);
+          fireEvent.click(overlay);
+        },
+      },
+    ])("returns focus to the launcher after $way", async ({ close }) => {
+      const user = userEvent.setup();
+      // Home goes idle only when this case says so.
+      let idle: IdleRequestCallback | undefined;
+      vi.stubGlobal("requestIdleCallback", (callback: IdleRequestCallback) => {
+        idle = callback;
+        return 1;
+      });
+      vi.stubGlobal("cancelIdleCallback", () => {});
+      onTestFinished(() => {
+        vi.unstubAllGlobals();
+      });
+      let release!: () => void;
+      let pending = true;
+      const waiting = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      delayedCount.mockImplementation(() => {
+        if (pending) throw waiting;
+      });
+      onTestFinished(() => {
+        delayedCount.mockReset();
+      });
+      render(<HomeLaunch />);
+      const placeholder = screen.getByTestId("commitments-sheet-button");
+      await waitFor(() => expect(placeholder).toBeEnabled());
+      placeholder.focus();
+      await user.keyboard("{Enter}");
+      expect(await screen.findByRole("dialog", { name: /promises/i })).toBeInTheDocument();
+
+      act(() => idle?.({ didTimeout: false, timeRemaining: () => 50 }));
+      expect(delayedCount).toHaveBeenCalled();
+      expect(screen.getByTestId("commitments-sheet-button")).toBe(placeholder);
+
+      await close(user);
+
+      await waitFor(() =>
+        expect(screen.queryByRole("dialog", { name: /promises/i })).not.toBeInTheDocument()
+      );
+      expect(placeholder).toHaveFocus();
+      await act(async () => {
+        pending = false;
+        release();
+        await waiting;
+      });
+      expect(screen.getByTestId("commitments-sheet-button")).toBe(placeholder);
+      expect(screen.getByTestId("commitments-sheet-button")).toHaveFocus();
+    });
   });
 });

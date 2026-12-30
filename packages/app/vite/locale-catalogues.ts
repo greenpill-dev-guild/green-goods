@@ -56,6 +56,20 @@ export function createLocaleCataloguesPlugin(): Plugin {
     buildStart() {
       references = undefined;
     },
+    // The installed shell may answer an offline miss with a throwing JavaScript
+    // module. Supply the built asset names so startup can fetch without evaluating.
+    transformIndexHtml(_html, {bundle}) {
+      const tags = [];
+      for (const chunk of Object.values(bundle ?? {})) {
+        if (chunk.type !== "chunk") continue;
+        for (const id of chunk.moduleIds) {
+          if (!catalogues.has(id)) continue;
+          const locale = id.match(/\/(es|pt)\.json$/)?.[1];
+          if (locale) tags.push({tag:"meta", attrs:{name:"pwa-locale-"+locale, content:chunk.fileName}});
+        }
+      }
+      return tags;
+    },
     resolveId(id) {
       if (id.startsWith(KEYS_PREFIX)) return `\0${id}`;
     },

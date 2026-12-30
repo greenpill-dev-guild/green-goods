@@ -58,6 +58,16 @@ function createValidFormData(
 }
 
 describe("createActionSchema", () => {
+  it("allows a single day and rejects reversed calendar dates before submission", () => {
+    const startTime = new Date("2026-06-10T15:00:00Z");
+    const parse = (day: string) =>
+      createActionSchema.safeParse(createValidFormData({ startTime, endTime: new Date(day) }));
+    expect(parse("2026-06-10").success).toBe(true);
+    const reversed = parse("2026-06-09");
+    expect(reversed.success).toBe(false);
+    if (!reversed.success) expect(reversed.error.issues[0]?.path).toEqual(["endTime"]);
+  });
+
   describe("valid data", () => {
     it("accepts a fully valid form", () => {
       const result = createActionSchema.safeParse(createValidFormData());

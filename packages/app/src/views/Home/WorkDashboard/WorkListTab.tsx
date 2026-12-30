@@ -1,3 +1,4 @@
+import { REFRESH_FAILED } from "./workDashboardUtils";
 import { Button } from "@green-goods/shared/components/Button";
 import type { Work } from "@green-goods/shared/types/domain";
 import { RiErrorWarningLine, RiLoader4Line, RiRefreshLine } from "@remixicon/react";
@@ -8,6 +9,7 @@ import { SheetListHeader } from "@/components/Sheets/SheetListHeader";
 import { formatSavedAt } from "@/components/Communication/Offline/formatSavedAt";
 import type { WorkCardPresentation } from "@/components/Cards/Work/MinimalWorkCard";
 import { EmptyState } from "@green-goods/shared/components/ListPrimitives";
+import { type OlderWork, ShowOlderWork } from "./ShowOlderWork";
 
 interface WorkListMessages {
   itemCount: { id: string; defaultMessage: string };
@@ -37,6 +39,8 @@ interface WorkListTabProps {
   isOffline?: boolean;
   /** When the rows on screen were last read, in milliseconds. */
   savedAt?: number;
+  /** Older work the list can still read; unset when it has it all. */
+  olderWork?: OlderWork;
 }
 
 export const WorkListTab: React.FC<WorkListTabProps> = ({
@@ -56,23 +60,27 @@ export const WorkListTab: React.FC<WorkListTabProps> = ({
   emptyIcon,
   isOffline = false,
   savedAt,
+  olderWork,
 }) => {
   const intl = useIntl();
-  // The body already explains a failed load, so the status line stays quiet then.
+  // Keep earlier rows and their refresh action if a later read failed.
+  const failed = hasError && items.length === 0;
   const statusText =
-    isLoading || hasError
+    isLoading || failed
       ? null
       : isOffline && savedAt
         ? intl.formatMessage(
             { id: "app.offline.savedAt", defaultMessage: "Offline · {when}" },
             { when: formatSavedAt(intl, savedAt) }
           )
-        : items.length > 0 && !uncounted
-          ? intl.formatMessage(messages.itemCount, { count: items.length })
-          : null;
+        : hasError && !isOffline
+          ? intl.formatMessage(REFRESH_FAILED)
+          : items.length > 0 && !uncounted
+            ? intl.formatMessage(messages.itemCount, { count: items.length })
+            : null;
   // Offline there is nothing to refresh, so neither the header nor the error state offers it.
   const canRefresh = Boolean(onRefresh) && !isOffline;
-  const showRefresh = canRefresh && !isLoading && !hasError;
+  const showRefresh = canRefresh && !isLoading && !failed;
 
   return (
     <div className="min-h-full flex flex-col">
@@ -94,7 +102,7 @@ export const WorkListTab: React.FC<WorkListTabProps> = ({
             icon={<RiLoader4Line className="animate-spin motion-reduce:animate-none" />}
             title={intl.formatMessage(messages.loading)}
           />
-        ) : hasError ? (
+        ) : failed ? (
           <EmptyState
             className="flex-1"
             placement="sheet"
@@ -141,6 +149,7 @@ export const WorkListTab: React.FC<WorkListTabProps> = ({
             icon={emptyIcon}
             title={intl.formatMessage(messages.emptyTitle)}
             description={intl.formatMessage(messages.emptyDescription)}
+            action={olderWork ? <ShowOlderWork {...olderWork} /> : null}
           />
         ) : (
           <ul className="animate-stagger-in flex flex-col gap-(--gg-list-gap)">
@@ -158,6 +167,11 @@ export const WorkListTab: React.FC<WorkListTabProps> = ({
                 )}
               </li>
             ))}
+            {olderWork ? (
+              <li className="flex justify-center">
+                <ShowOlderWork {...olderWork} />
+              </li>
+            ) : null}
           </ul>
         )}
       </div>

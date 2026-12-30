@@ -74,6 +74,11 @@ export const Default: Story = {
 };
 
 /** The desktop queue's card: the mosaic on the left, the text centered beside it. */
+export const SpanishSubmissionDate: Story = {
+  globals: { locale: "es" },
+  args: { ...Default.args, work: { ...BASE_WORK, createdAt: Date.UTC(2026, 5, 9, 14, 35) } },
+};
+
 export const Wide: Story = {
   args: { ...Default.args, layout: "wide", actionTitle: "Planting event" },
   decorators: [

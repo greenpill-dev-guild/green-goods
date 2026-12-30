@@ -66,7 +66,9 @@ let mockWorkApprovalsState = {
 let mockMyApprovalsRefetch = vi.fn(ok);
 /** Runs the approvals read for real, so its own retries and timing show. */
 let mockRunsApprovalsRead = false;
+const mockReadApprovals = vi.fn<() => Promise<never>>();
 let mockMyApprovalsQueryState: {
+  unreadGarden?: string;
   data:
     | Array<{
         workUID: string;
@@ -145,9 +147,22 @@ vi.mock("@green-goods/shared/config/query-keys/constants", async (importOriginal
   STALE_TIME_MEDIUM: 30_000,
 }));
 
-vi.mock("@green-goods/shared/hooks/work/useAggregatedApprovals", () => ({
-  fetchApprovalsByRecipients: vi.fn(async () => []),
-}));
+vi.mock("@green-goods/shared/hooks/work/useAggregatedApprovals", async (load) => {
+  const actual =
+    await load<typeof import("@green-goods/shared/hooks/work/useAggregatedApprovals")>();
+  return {
+    useGardenApprovals: (...args: Parameters<typeof actual.useGardenApprovals>) =>
+      mockRunsApprovalsRead
+        ? actual.useGardenApprovals(...args)
+        : {
+            ...mockMyApprovalsQueryState,
+            isRead: (garden: string) =>
+              mockMyApprovalsQueryState.data !== undefined &&
+              garden !== mockMyApprovalsQueryState.unreadGarden,
+            refetch: mockMyApprovalsRefetch,
+          },
+  };
+});
 
 vi.mock("@green-goods/shared/utils/time", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@green-goods/shared/utils/time")>()),
@@ -321,7 +336,7 @@ vi.mock("@tanstack/react-query", async (importOriginal) => {
     ...actual,
     useQuery: (options: Parameters<typeof actual.useQuery>[0]) =>
       mockRunsApprovalsRead
-        ? actual.useQuery(options)
+        ? actual.useQuery({ ...options, queryFn: mockReadApprovals })
         : { ...mockMyApprovalsQueryState, refetch: mockMyApprovalsRefetch },
     useQueryClient: () => ({ invalidateQueries: vi.fn() }),
   };
@@ -353,7 +368,7 @@ vi.mock("../../components/Cards", () => ({
 
 import { toastService } from "@green-goods/shared/components/Toast/toast.service";
 import { queryClient } from "@green-goods/shared/config/react-query";
-import { fetchApprovalsByRecipients } from "@green-goods/shared/hooks/work/useAggregatedApprovals";
+
 import { WorkDashboard } from "../../views/Home/WorkDashboard";
 
 function renderDashboard(onClose = vi.fn()) {
@@ -418,6 +433,7 @@ describe("WorkDashboard", () => {
     };
     mockMyApprovalsRefetch = vi.fn(ok);
     mockRunsApprovalsRead = false;
+    mockReadApprovals.mockReset();
     mockMyApprovalsQueryState = {
       data: [],
       isLoading: false,
@@ -470,6 +486,96 @@ describe("WorkDashboard", () => {
     expect(screen.getByText("Queued tree planting")).toBeInTheDocument();
     expect(mockUseMyWorks).toHaveBeenCalledWith({ includeOffline: true });
     expect(mockUseMyOnlineWorks).not.toHaveBeenCalled();
+  });
+
+  describe("older work of the member's own", () => {
+    const loadOlder = vi.fn(async () => true);
+    const showOlder = () => screen.queryByRole("button", { name: "Show older work" });
+    const withOlder = (data: Work[]) =>
+      mockUseMyWorks.mockReturnValue({
+        data,
+        isLoading: false,
+        isError: false,
+        refetch: vi.fn(ok),
+        hasOlder: true,
+        isLoadingOlder: false,
+        loadOlder,
+      });
+    const sent = () => work({ id: "0xsent", title: "Sent work", gardenerAddress: "0xabc" });
+
+    it.each([
+      true,
+      false,
+    ])("shows an older garden's approvals error with earlier results: %s", async (earlier) => {
+      const gardenAddress = "0x00000000000000000000000000000000000000a2";
+      const unknown = work({
+        id: "0xlast",
+        title: "Last garden",
+        gardenerAddress: "0xabc",
+        gardenAddress,
+      });
+      mockUseMyWorks.mockReturnValue({
+        data: earlier ? [sent(), unknown] : [unknown],
+        isLoading: false,
+        isError: false,
+        refetch: vi.fn(ok),
+        hasOlder: false,
+      });
+      mockMyApprovalsQueryState = {
+        ...mockMyApprovalsQueryState,
+        data: [],
+        isError: true,
+        isSuccess: false,
+        unreadGarden: gardenAddress,
+      };
+      renderDashboard();
+      expect(screen.queryByText("Last garden")).not.toBeInTheDocument();
+      expect(showOlder()).not.toBeInTheDocument();
+      if (earlier) {
+        expect(screen.getByText("Sent work")).toBeInTheDocument();
+        expect(screen.getByText("Couldn't refresh. Try again.")).toBeInTheDocument();
+      } else {
+        expect(screen.getByText("Unable to load work")).toBeInTheDocument();
+      }
+      fireEvent.click(screen.getByRole("button", { name: earlier ? "Refresh" : "Retry" }));
+      await waitFor(() => expect(mockMyApprovalsRefetch).toHaveBeenCalledOnce());
+    });
+
+    it("is offered under Pending's sent work and read on request", async () => {
+      withOlder([sent()]);
+      renderDashboard();
+      expect(screen.getByText("Sent work")).toBeInTheDocument();
+      fireEvent.click(showOlder()!);
+      await waitFor(() => expect(loadOlder).toHaveBeenCalledTimes(1));
+      expect(toastService.error).not.toHaveBeenCalled();
+    });
+
+    it("is offered where the page read left nothing pending, and says when it fails", async () => {
+      withOlder([]);
+      loadOlder.mockResolvedValueOnce(false);
+      renderDashboard();
+      fireEvent.click(showOlder()!);
+      await waitFor(() => expect(toastService.error).toHaveBeenCalledTimes(1));
+    });
+
+    it("is not offered offline, for work still on the phone, or for reviews you gave", () => {
+      withOlder([sent()]);
+      mockIsOnline = false;
+      const offline = renderDashboard();
+      expect(showOlder()).toBeNull();
+      offline.unmount();
+
+      mockIsOnline = true;
+      mockInitialPendingFilter = "upload";
+      renderDashboard();
+      expect(showOlder()).toBeNull();
+      fireEvent.click(screen.getByTestId("tab-completed"));
+      expect(showOlder()).toBeInTheDocument();
+      fireEvent.change(screen.getByLabelText("Completed work filter"), {
+        target: { value: "reviewedByYou" },
+      });
+      expect(showOlder()).toBeNull();
+    });
   });
 
   it("names the active garden and lists only its work, the rest waiting until the chip switches", () => {
@@ -1152,7 +1258,7 @@ describe("WorkDashboard", () => {
     mockRunsApprovalsRead = true;
     mockInitialPendingFilter = "review";
     // Each read runs out Shared's 12 s request timeout.
-    vi.mocked(fetchApprovalsByRecipients).mockImplementation(
+    mockReadApprovals.mockImplementation(
       () =>
         new Promise((_resolve, reject) => {
           const timeout = Object.assign(new Error("timed out"), { name: "TimeoutError" });
@@ -1167,7 +1273,7 @@ describe("WorkDashboard", () => {
     expect(screen.getByText("Loading your work...")).toBeInTheDocument();
     await act(() => vi.advanceTimersByTimeAsync(200));
     expect(screen.getByText("Unable to load work")).toBeInTheDocument();
-    expect(fetchApprovalsByRecipients).toHaveBeenCalledTimes(2);
+    expect(mockReadApprovals).toHaveBeenCalledTimes(2);
   });
 
   it("says the list could not load when this phone's queue can't be read, and reads it again offline", () => {

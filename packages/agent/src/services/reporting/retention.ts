@@ -1,5 +1,6 @@
 import { commitLifecycle } from "./coordinator/draft-commit";
 import { inTransaction } from "./database";
+import { deletionRequested, eraseUnpublishedEnvelopes } from "./deletion";
 import { loadReadableDraft } from "./drafts";
 import { type ClaimedJob, enqueueJob } from "./jobs";
 import type { PrivateMediaStore } from "./media-store";
@@ -11,11 +12,12 @@ import type { JobOutcome } from "./worker";
 /**
  * Durable, idempotent cleanup. A purge removes private content — source text, revision content,
  * provider payloads, sent message copies and private media objects — and keeps tombstones: IDs,
- * digests, consent and operation receipts. It never touches an operation's sealed envelope, so an
- * uncertain attempt can still be reconciled, and it never promises to remove public copies.
+ * digests, consent and operation receipts. It leaves an operation's sealed envelope, so an
+ * uncertain attempt can still be reconciled, except after DELETE, once the operation has ended
+ * without publishing. It never promises to remove public copies.
  *
  * Scopes: `draft` after publication, cancellation or expiry; `participant` for DELETE. The sweep
- * expires 24-hour pre-consent intake and drafts inactive for seven days of participant time.
+ * expires 24-hour pre-consent intake, messages shed over a limit, and drafts inactive for seven days of participant time.
  */
 export interface RetentionDeps {
   core: ReportingCore;
@@ -106,6 +108,7 @@ async function purgeDraft(deps: RetentionDeps, draftId: string): Promise<void> {
            AND created_at <= $until AND state NOT IN ('pending','dispatching','retry_wait')`
       )
       .run(params);
+    if (deletionRequested(core, draftId)) eraseUnpublishedEnvelopes(core, "d.id", draftId);
     core.db
       .query("UPDATE work_drafts SET content_deleted_at = $now WHERE id = $draft")
       .run({ draft: draftId, now });
@@ -115,22 +118,20 @@ async function purgeDraft(deps: RetentionDeps, draftId: string): Promise<void> {
 
 async function purgeParticipant(deps: RetentionDeps, participantId: string): Promise<void> {
   const { core } = deps;
+  // DELETE closed every open report in its own turn, except one already submitted: its outcome
+  // purges that one.
   const drafts = core.db
     .query(
       `SELECT id FROM work_drafts WHERE participant_id = $participant AND content_deleted_at IS NULL
-       AND (lifecycle <> 'open' OR ${EXPIRABLE})`
+       AND lifecycle <> 'open'`
     )
     .all({ participant: participantId }) as Array<{ id: string }>;
-  for (const draft of drafts) {
-    inTransaction(core.db, () => {
-      const loaded = loadReadableDraft(core, draft.id);
-      if (loaded) commitLifecycle(core, loaded, [{ type: "CANCEL" }], { participantAction: true });
-    });
-    await purgeDraft(deps, draft.id);
-  }
+  for (const draft of drafts) await purgeDraft(deps, draft.id);
   await deleteObjects(deps, "participant_id = $participant", { participant: participantId });
   inTransaction(core.db, () => {
     const now = core.clock.now();
+    // Reports that ended before DELETE kept their prepared copy; it goes now too.
+    eraseUnpublishedEnvelopes(core, "d.participant_id", participantId);
     core.db
       .query(
         `UPDATE source_entries SET content_ciphertext = NULL, deleted_at = COALESCE(deleted_at, $now)
@@ -153,7 +154,11 @@ export async function purgePrivateContent(
   deps: RetentionDeps,
   job: ClaimedJob
 ): Promise<JobOutcome> {
-  if (job.payload.scope === "participant") await purgeParticipant(deps, job.subjectId);
+  if (job.payload.scope === "discarded_media") {
+    const key = job.payload.object;
+    if (typeof key !== "string") throw new Error("Missing sealed media key");
+    await deps.media.delete(deps.core.keyring.open(key, `discarded_media:${job.subjectId}`));
+  } else if (job.payload.scope === "participant") await purgeParticipant(deps, job.subjectId);
   else await purgeDraft(deps, job.subjectId);
   return done;
 }
@@ -166,7 +171,8 @@ export async function sweepRetention(deps: RetentionDeps, _job: ClaimedJob): Pro
     core.db
       .query(
         `UPDATE inbox_events SET payload_ciphertext = NULL, state = 'expired'
-         WHERE state = 'quarantined' AND expires_at IS NOT NULL AND expires_at <= $now`
+         WHERE (state = 'quarantined' OR (state = 'dead' AND shed_reason IS NOT NULL))
+           AND expires_at IS NOT NULL AND expires_at <= $now`
       )
       .run({ now });
     core.db

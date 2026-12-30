@@ -1,10 +1,11 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useIntl } from "react-intl";
 import { useLocation, useNavigate, useOutletContext, useParams } from "react-router-dom";
 import { createQueueToasts } from "../../../components/Toast/presets/queue";
 import { toastService } from "../../../components/Toast/toast.service";
 import { logger } from "../../../modules/app/logger";
+import { trackError } from "../../../modules/app/error-categories";
 import { DEFAULT_CHAIN_ID } from "../../../config/default-chain";
 import { worksKeys } from "../../../config/query-keys/work";
 import { jobQueue } from "../../../modules/job-queue/default-instance";
@@ -336,20 +337,56 @@ export function useWorkDetailController() {
     }
   };
 
+  const downloading = useRef(false);
   const downloadMedia = async () => {
     const data = toWorkData();
-    if (!data) return;
+    if (!data || downloading.current) return;
+    downloading.current = true;
+    const notice = toastService.loading({
+      title: intl.formatMessage({
+        id: "app.home.work.downloadMedia",
+        defaultMessage: "Download Media",
+      }),
+      message: intl.formatMessage({
+        id: "app.offline.status.downloading",
+        defaultMessage: "Downloading",
+      }),
+      persistent: true,
+    });
     try {
       await downloadWorkMedia(data);
     } catch (error) {
+      // Browser exceptions can contain private media URLs. Report only known failure classes.
+      const failures: unknown[] = error instanceof AggregateError ? error.errors : [error];
+      const reasons = failures.map((failure) => {
+        if (failure instanceof TypeError) return "network";
+        if (!(failure instanceof Error)) return "unknown";
+        if (failure.name === "TimeoutError") return "timeout";
+        const { cause } = failure;
+        return cause === "empty" || cause === "document" || cause === "http" ? cause : "unknown";
+      });
+      const metadata = { failedFiles: failures.length, reasons };
+      logger.error("[WorkDetail] Media download failed", metadata);
+      trackError(new Error("Work media download failed"), {
+        source: "useWorkDetailController",
+        userAction: "downloadMedia",
+        recoverable: true,
+        metadata,
+      });
       toastService.error({
         title: intl.formatMessage({
           id: "app.home.work.downloadMediaFailed",
           defaultMessage: "Failed to download media",
         }),
-        message: error instanceof Error ? error.message : "Unknown error",
+        message: intl.formatMessage({
+          id: "app.home.work.loadError.description",
+          defaultMessage: "Check your connection and try again.",
+        }),
         context: "work media download",
       });
+    } finally {
+      downloading.current = false;
+      toastService.dismiss(notice);
     }
   };
   const downloadData = () => {

@@ -1,4 +1,6 @@
 import { DEFAULT_CHAIN_ID } from "@green-goods/shared/config/default-chain";
+import { Button } from "@green-goods/shared/components/Button";
+import { useState } from "react";
 import { queryKeys } from "@green-goods/shared/config/query-keys/registry";
 import { useCommitmentJobs } from "@green-goods/shared/hooks/commitment-pooling/useCommitmentJobs";
 import type { Meta, StoryObj } from "@storybook/react";
@@ -310,6 +312,30 @@ export const ConfirmedInPlace: Story = {
 
 export const Empty: Story = {
   args: { toConfirm: { ...STORY_TO_CONFIRM, groups: [], fallback: [], count: 0 } },
+};
+
+export const SwitchGarden: Story = {
+  args: { toConfirm: STORY_TO_CONFIRM },
+  render: function GardenVisit(args) {
+    const [empty, setEmpty] = useState(false);
+    return (
+      <>
+        <Button onClick={() => setEmpty((value) => !value)}>Switch garden</Button>
+        <ReviewConfirmQueue
+          {...args}
+          selectedGardenId={empty ? otherGarden.id : STORY_GARDEN}
+          toConfirm={empty ? Empty.args!.toConfirm! : args.toConfirm}
+        />
+      </>
+    );
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await canvas.findAllByRole("listitem", {}, ROWS);
+    await userEvent.click(canvas.getByRole("button", { name: "Switch garden" }));
+    await expect(await canvas.findByText("Nothing to confirm", {}, ROWS)).toBeVisible();
+    await expect(canvas.queryAllByRole("listitem")).toHaveLength(0);
+  },
 };
 
 export const Loading: Story = {

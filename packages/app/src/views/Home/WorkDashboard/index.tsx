@@ -1,13 +1,11 @@
 import { restoreDashboardScroll } from "@/components/Navigation/restoreDashboardScroll";
 import { toastService } from "@green-goods/shared/components/Toast/toast.service";
-import { STALE_TIME_MEDIUM } from "@green-goods/shared/config/query-keys/constants";
-import { queryKeys } from "@green-goods/shared/config/query-keys/registry";
 import { useOnlineStatus } from "@green-goods/shared/hooks/app/useOnlineStatus";
 import { usePrimaryAddress } from "@green-goods/shared/hooks/auth/usePrimaryAddress";
 import { useUser } from "@green-goods/shared/hooks/auth/useUser";
 import { useActiveGarden } from "@green-goods/shared/hooks/garden/useActiveGarden";
 import { useTimeout } from "@green-goods/shared/hooks/utils/useTimeout";
-import { fetchApprovalsByRecipients } from "@green-goods/shared/hooks/work/useAggregatedApprovals";
+import { useGardenApprovals } from "@green-goods/shared/hooks/work/useAggregatedApprovals";
 import { useMyWorks } from "@green-goods/shared/hooks/work/useMyWorks";
 import { useNeedsReview } from "@green-goods/shared/hooks/work/useNeedsReview";
 import { useReviewerGardenIds } from "@green-goods/shared/hooks/work/useReviewerGardenIds";
@@ -26,7 +24,6 @@ import {
 import type { Address, Work } from "@green-goods/shared/types/domain";
 import { isUserAddress as sharedIsUserAddress } from "@green-goods/shared/utils/blockchain/address";
 import { filterByTimeRange, type TimeFilter } from "@green-goods/shared/utils/time";
-import { useQuery } from "@tanstack/react-query";
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useIntl } from "react-intl";
 import { useDashboardNavigation } from "@green-goods/shared/hooks/app-ui/useDashboardNavigation";
@@ -42,6 +39,7 @@ import {
   extractWorkGardenIds,
   isOnThisDevice,
   oldestTime,
+  REFRESH_FAILED,
   receivedApprovalsToWorks,
   resolveWorkNavigation,
 } from "./workDashboardUtils";
@@ -140,6 +138,9 @@ export const WorkDashboard: React.FC<WorkDashboardProps> = ({ className, onClose
     isError: isErrorMyWorks,
     lastSuccessfulRefresh: myWorksUpdatedAt,
     refetch: refetchMyWorks,
+    hasOlder,
+    isLoadingOlder,
+    loadOlder,
   } = useMyWorks({ includeOffline: true });
 
   // Which works have you reviewed? The history, plus decisions made here that the
@@ -182,16 +183,12 @@ export const WorkDashboard: React.FC<WorkDashboardProps> = ({ className, onClose
   // Fetch approvals scoped to gardens where the user has submitted work.
   const {
     data: allApprovals,
+    isRead: approvalsRead,
     isLoading: isLoadingMyApprovals,
     isError: isErrorMyApprovals,
     dataUpdatedAt: myApprovalsUpdatedAt,
     refetch: refetchMyApprovals,
-  } = useQuery({
-    queryKey: queryKeys.approvals.byMyWorkGardens(activeAddress, myWorkGardenIds),
-    queryFn: () => fetchApprovalsByRecipients(myWorkGardenIds),
-    enabled: myApprovalsEnabled,
-    staleTime: STALE_TIME_MEDIUM,
-  });
+  } = useGardenApprovals(activeAddress, myWorkGardenIds);
 
   // Filter approvals to only those for the user's works
   const myReceivedApprovals = useMemo(
@@ -211,7 +208,7 @@ export const WorkDashboard: React.FC<WorkDashboardProps> = ({ className, onClose
     if (!isUserAddress(work.gardenerAddress) || !inGarden(work)) return false;
     if (work.status === "approved" || work.status === "rejected") return false;
     if (isOnThisDevice(work)) return true;
-    return allApprovals !== undefined && !reviewedForMe.has(work.id);
+    return approvalsRead(work.gardenAddress) && !reviewedForMe.has(work.id);
   });
 
   const completedMyWorkReviewed: Work[] = useMemo(
@@ -311,39 +308,40 @@ export const WorkDashboard: React.FC<WorkDashboardProps> = ({ className, onClose
     };
   }, []);
 
+  const reportReadFailure = () =>
+    toastService.error({
+      id: "work-dashboard-refresh",
+      message: intl.formatMessage(REFRESH_FAILED),
+      context: "workDashboard",
+      suppressLogging: true,
+    });
+
   const handleRefresh = async () => {
     if (isRefreshing) return;
     setIsRefreshing(true);
-    const succeeded = (result: { status: string }) => result.status !== "error";
+    const succeeded = (read: Promise<{ status: string }>) =>
+      read.then(
+        (result) => result.status !== "error",
+        () => false
+      );
     const outcomes = await Promise.all([
       needsReview.refetch().catch(() => false),
       queuedDecisions.refetch().catch(() => false),
-      refetchMyWorks()
-        .then(succeeded)
-        .catch(() => false),
-      refetchApprovals()
-        .then(succeeded)
-        .catch(() => false),
-      myApprovalsEnabled
-        ? refetchMyApprovals()
-            .then(succeeded)
-            .catch(() => false)
-        : true,
+      succeeded(refetchMyWorks()),
+      succeeded(refetchApprovals()),
+      myApprovalsEnabled ? succeeded(refetchMyApprovals()) : true,
     ]);
     if (!mountedRef.current) return;
     setIsRefreshing(false);
-    if (outcomes.includes(false)) {
-      toastService.error({
-        id: "work-dashboard-refresh",
-        message: intl.formatMessage({
-          id: "app.workDashboard.refreshFailed",
-          defaultMessage: "Couldn't refresh. Try again.",
-        }),
-        context: "workDashboard",
-        suppressLogging: true,
-      });
-    }
+    if (outcomes.includes(false)) reportReadFailure();
   };
+
+  // My own work is read a page at a time; the lists it fills offer the next one.
+  const showOlder = async () => {
+    if (!(await loadOlder()) && mountedRef.current) reportReadFailure();
+  };
+  const olderWork =
+    hasOlder && !isOffline ? { isLoading: isLoadingOlder, onShow: showOlder } : undefined;
 
   // Offline, the count line says when the oldest part of the list was saved.
   const pendingSavedAt = oldestTime(myWorksUpdatedAt, myApprovalsUpdatedAt);
@@ -355,9 +353,13 @@ export const WorkDashboard: React.FC<WorkDashboardProps> = ({ className, onClose
     (isLoadingReviewerGardens || needsReview.isLoading) && toReview.length === 0;
   const hasToReviewError = needsReview.isError && toReview.length === 0;
   // My pending submissions and my reviewed work both come from my works joined to approvals.
+  // A previous page can still have approvals while the read for a new garden failed.
+  const missingApprovals =
+    isErrorMyApprovals &&
+    (allApprovals === undefined || myWorkGardenIds.some((garden) => !approvalsRead(garden)));
   const myWorkState = {
     isLoading: isLoadingMyWorks || isLoadingMyApprovals,
-    isError: isErrorMyWorks || (isErrorMyApprovals && allApprovals === undefined),
+    isError: isErrorMyWorks || missingApprovals,
   };
 
   const reviewHistoryState = { isLoading, isError: hasError };
@@ -370,7 +372,8 @@ export const WorkDashboard: React.FC<WorkDashboardProps> = ({ className, onClose
   const isLoadingCompleted =
     completedSources.some((source) => source.isLoading) && filteredCompleted.length === 0;
   const hasCompletedError =
-    completedSources.some((source) => source.isError) && filteredCompleted.length === 0;
+    (completedSources.some((source) => source.isError) && filteredCompleted.length === 0) ||
+    (completedFilter !== "reviewedByYou" && missingApprovals && allApprovals !== undefined);
   // Only the review history carries its own error text; the other reads use the tab's default.
   const completedErrorMessage = completedFilter === "reviewedByYou" ? errorMessage : undefined;
 
@@ -429,6 +432,7 @@ export const WorkDashboard: React.FC<WorkDashboardProps> = ({ className, onClose
             onRefresh={handleRefresh}
             onOpenWork={handleWorkClick}
             onOpenPath={leaveFor}
+            olderWork={olderWork}
           />
         );
       case "toReview":
@@ -463,6 +467,7 @@ export const WorkDashboard: React.FC<WorkDashboardProps> = ({ className, onClose
             reviewedByYou={reviewedByYou}
             timeFilter={timeFilter}
             onTimeFilterChange={setTimeFilter}
+            olderWork={olderWork}
           />
         );
     }
