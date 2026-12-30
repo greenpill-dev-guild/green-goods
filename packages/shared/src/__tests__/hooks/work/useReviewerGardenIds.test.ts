@@ -25,6 +25,7 @@ vi.mock("../../../modules/data/greengoods", () => ({ getGardens: mocks.getGarden
 
 describe("useReviewerGardenIds", () => {
   afterEach(() => {
+    mocks.getGardens.mockReset();
     vi.useRealTimers();
     queryClient.clear();
   });
