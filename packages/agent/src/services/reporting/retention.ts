@@ -153,7 +153,11 @@ export async function purgePrivateContent(
   deps: RetentionDeps,
   job: ClaimedJob
 ): Promise<JobOutcome> {
-  if (job.payload.scope === "participant") await purgeParticipant(deps, job.subjectId);
+  if (job.payload.scope === "discarded_media") {
+    const key = job.payload.object;
+    if (typeof key !== "string") throw new Error("Missing sealed media key");
+    await deps.media.delete(deps.core.keyring.open(key, `discarded_media:${job.subjectId}`));
+  } else if (job.payload.scope === "participant") await purgeParticipant(deps, job.subjectId);
   else await purgeDraft(deps, job.subjectId);
   return done;
 }

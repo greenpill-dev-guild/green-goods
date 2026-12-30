@@ -1,6 +1,7 @@
 import type { ConversationWriter } from "./coordinator/writer";
 import type { DraftRecord } from "./drafts";
 import { enqueueJob } from "./jobs";
+import { MAX_FILES_WAITING } from "./media/quota";
 import type { ReportingCore } from "./runtime";
 import type { InboundMediaReference } from "./transport";
 
@@ -127,6 +128,38 @@ export function settleFileBatch(
   if (!waiting) acknowledgeFiles(core, writer, draft);
 }
 
+/** How many of a person's files, across every chat linked to them, are still to be processed. */
+export function filesWaiting(core: ReportingCore, participantId: string): number {
+  const row = core.db
+    .query(
+      `SELECT count(*) AS waiting FROM media_assets a
+       WHERE a.participant_id = $participant AND ${FILE_AWAITED}`
+    )
+    .get({ participant: participantId }) as { waiting: number };
+  return row.waiting;
+}
+
+/** A turn transfers these slots to media_assets when it consumes its inbox event. */
+export function inboxFilesWaiting(
+  core: ReportingCore,
+  participantId: string | null,
+  subjectId: string | null
+): number {
+  const row = core.db
+    .query(
+      `SELECT COALESCE(SUM(waiting_files), 0) AS waiting FROM inbox_events
+     WHERE waiting_files > 0 AND state IN ('pending','quarantined')
+       AND (expires_at IS NULL OR expires_at > $now)
+       AND (channel_subject_id = $subject OR channel_subject_id IN (
+         SELECT channel_subject_id FROM channel_bindings WHERE participant_id = $participant
+           AND status IN ('provisional','active','suspended')))`
+    )
+    .get({ participant: participantId, subject: subjectId, now: core.clock.now() }) as {
+    waiting: number;
+  };
+  return row.waiting;
+}
+
 export function recordMediaIntake(
   core: ReportingCore,
   input: {
@@ -136,16 +169,20 @@ export function recordMediaIntake(
     sourceEntryId: string;
     media: readonly InboundMediaReference[];
   }
-): string[] {
+): number {
   const now = core.clock.now();
-  return input.media.map((reference, ordinal) => {
+  let queued = 0;
+  const waiting = filesWaiting(core, input.participantId);
+  for (const [ordinal, reference] of input.media.entries()) {
     const id = core.ids.id();
-    core.db
+    // Files in earlier messages may have joined the queue since intake.
+    const refused = reference.waitingLimitReached || waiting + queued >= MAX_FILES_WAITING;
+    const inserted = core.db
       .query(
         `INSERT OR IGNORE INTO media_assets
            (id, conversation_id, participant_id, draft_id, source_entry_id, ordinal, provider_ref_ciphertext,
-            declared_mime, asset_kind, state, created_at, updated_at)
-         VALUES ($id, $conversation, $participant, $draft, $source, $ordinal, $ref, $mime, $kind, 'received', $now, $now)`
+            declared_mime, asset_kind, state, acknowledged_at, created_at, updated_at)
+         VALUES ($id, $conversation, $participant, $draft, $source, $ordinal, $ref, $mime, $kind, $state, $ack, $now, $now)`
       )
       .run({
         id,
@@ -157,13 +194,17 @@ export function recordMediaIntake(
         ref: core.keyring.seal(JSON.stringify(reference), `media_assets.provider_ref:${id}`),
         mime: reference.declaredMime ?? null,
         kind: declaredAssetKind(reference.declaredMime),
+        state: refused ? "unsupported" : "received",
+        ack: refused ? now : null,
         now,
       });
+    if (refused || !inserted.changes) continue;
     enqueueJob(core, {
       kind: "process_media",
       subjectId: id,
       dedupeKey: `media:${input.sourceEntryId}:${ordinal}`,
     });
-    return id;
-  });
+    queued++;
+  }
+  return queued;
 }

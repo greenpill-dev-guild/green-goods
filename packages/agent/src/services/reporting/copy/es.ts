@@ -52,6 +52,8 @@ export const ES_REPORTING_COPY: Record<ReportingCopyKey, string> = {
     "Los reportes están en pausa por mantenimiento. Tu mensaje está guardado y responderé cuando se reanuden. Soporte: {support}",
   "intake.limited":
     "No pude procesar todo lo que enviaste. Espera unos minutos y vuelve a enviar lo que faltó o pulsa el botón de nuevo.",
+  "media.storageFull":
+    "No hay espacio para este archivo. Prueba con uno más pequeño. Si cancelas un reporte sin terminar que ya no necesitas, liberarás el espacio que ocupan sus archivos privados.",
   "media.photoAdded": "Foto agregada a tu reporte.",
   "media.photosAdded": "{count} fotos agregadas a tu reporte.",
   "media.stillAdding":
@@ -330,6 +332,8 @@ export const ES_REPORTING_COPY: Record<ReportingCopyKey, string> = {
     "Los reportes desde el chat están activos para {garden} hasta {until}. Igual te pediré que confirmes cada reporte.",
   "grant.checking":
     "Aún no sé si se envió. Estoy revisando la cadena y no volveré a enviarlo. Te avisaré cuando sepa más.",
+  "link.mediaLimit":
+    "Aún no puedo vincular estos chats. Entre los dos tienen demasiados archivos en espera o guardados.",
   "grant.unavailable":
     "No puedo publicar esto desde el chat: el permiso de reporte está en pausa, se agotó o terminó. Confirma de nuevo y te enviaré una página para firmarlo tú.",
   "grant.paused": "El permiso de reportes está en pausa. Te pediré publicar con tu passkey.",
