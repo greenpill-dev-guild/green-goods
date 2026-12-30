@@ -189,4 +189,77 @@ describe("metric outputs", () => {
     ]);
     expect(metricOutputProblems(rated)).toEqual([]);
   });
+
+  it("reports malformed outputs instead of throwing a TypeError", () => {
+    const missingDerivedFrom = withOutputs(milestone, [
+      { key: "installedCapacityKw", unit: "kW", aggregation: "sum" } as unknown as ActionMetricOutput,
+    ]);
+    expect(metricOutputProblems(missingDerivedFrom)).toEqual(["installedCapacityKw: missing derivedFrom"]);
+
+    const stringDerivedFrom = withOutputs(milestone, [
+      {
+        key: "installedCapacityKw",
+        unit: "kW",
+        aggregation: "sum",
+        derivedFrom: "milestoneValue",
+      } as unknown as ActionMetricOutput,
+    ]);
+    expect(metricOutputProblems(stringDerivedFrom)).toEqual([
+      "installedCapacityKw: derivedFrom must be an array of input keys",
+    ]);
+
+    const stringWhenValue = withOutputs(milestone, [
+      {
+        key: "installedCapacityKw",
+        unit: "kW",
+        aggregation: "sum",
+        derivedFrom: ["milestoneValue"],
+        when: { milestoneType: "Solar kW installed" },
+      } as unknown as ActionMetricOutput,
+      {
+        key: "batteryCapacityKwh",
+        unit: "kWh",
+        aggregation: "sum",
+        derivedFrom: ["milestoneValue"],
+        when: { milestoneType: ["Battery kWh added"] },
+      },
+    ]);
+    expect(metricOutputProblems(stringWhenValue)).toEqual([
+      'installedCapacityKw: its condition on "milestoneType" must be an array of options',
+      'installedCapacityKw (kW) and batteryCapacityKwh (kWh) both read "milestoneValue" with no condition that keeps them apart',
+    ]);
+
+    const nonObjectWhen = withOutputs(milestone, [
+      {
+        key: "installedCapacityKw",
+        unit: "kW",
+        aggregation: "sum",
+        derivedFrom: ["milestoneValue"],
+        when: "Solar kW installed",
+      } as unknown as ActionMetricOutput,
+    ]);
+    expect(metricOutputProblems(nonObjectWhen)).toEqual([
+      "installedCapacityKw: its condition must be an object mapping select inputs to option arrays",
+    ]);
+
+    const nonArrayOutputs = {
+      ...milestone,
+      metricOutputs: "not-an-array" as unknown as ActionMetricOutput[],
+    };
+    expect(metricOutputProblems(nonArrayOutputs)).toEqual(["metricOutputs must be an array"]);
+  });
+
+  it("pins the exact category splits for waste.transfer_receipt and waste.upcycle_batch", () => {
+    const conditionsByKey = (action: ActionConfig) =>
+      Object.fromEntries((action.metricOutputs ?? []).map((output) => [output.key, output.when]));
+
+    expect(conditionsByKey(transferReceipt)).toEqual({
+      verifiedDiversionKg: { disposition: ["Recycled", "Composted"] },
+      disposalKg: { disposition: ["Landfilled", "Incinerated", "Hazardous disposal"] },
+    });
+    expect(conditionsByKey(upcycleBatch)).toEqual({
+      compostProduced: { batchType: ["Compost"] },
+      upcycleOutput: { batchType: ["Upcycled product", "Biochar", "Mulch"] },
+    });
+  });
 });
