@@ -1,6 +1,7 @@
 import type { Address } from "@green-goods/shared/types/domain";
 import { filesWaiting, inboxFilesWaiting } from "./media-intake";
 import { MAX_FILES_WAITING, overStoredBytes, storedBytes } from "./media/quota";
+import { transferModelShare } from "./model-spend";
 import type { ReportingCore } from "./runtime";
 
 /**
@@ -230,6 +231,7 @@ export function attachProvisionalChannel(
     .get({ provisional: participantId, canonical: canonicalParticipantId });
   if (collision) return false;
   if (!canCombineMedia(core, participantId, canonicalParticipantId)) return false;
+  transferModelShare(core, participantId, canonicalParticipantId);
   const params = {
     provisional: participantId,
     canonical: canonicalParticipantId,

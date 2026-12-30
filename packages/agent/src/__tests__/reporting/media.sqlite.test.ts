@@ -241,7 +241,8 @@ describe("limits", () => {
 describe("limits per person", () => {
   const STORAGE =
     "There isn't room for this file. Try a smaller file. Canceling an unfinished report you no longer need frees up its private storage.";
-  const NOTICE = "I couldn't take everything. Wait a few minutes, then send what's missing again.";
+  const NOTICE =
+    "I couldn't process everything you sent. Wait a few minutes, then resend what I missed or tap the button again.";
   let fetched: string[];
 
   beforeEach(() => {
@@ -260,16 +261,18 @@ describe("limits per person", () => {
     vi.restoreAllMocks();
   });
 
-  /** Sends each photo in a message of its own, all of them before the first is processed. */
+  /** Send pairs so the file limit is reached before the separate message limit. */
   async function sendPhotos(ids: string[], declaredSize?: number): Promise<string[]> {
     const before = harness.transport.sent.length;
-    for (const [shade, id] of ids.entries()) {
-      harness.mediaFiles.set(id, await shadedPhoto(shade));
-      const declared = declaredSize === undefined ? {} : { declaredSize };
+    for (const [shade, id] of ids.entries()) harness.mediaFiles.set(id, await shadedPhoto(shade));
+    const media = ids.map((providerMediaId) => ({
+      providerMediaId,
+      declaredMime: "image/jpeg",
+      ...(declaredSize === undefined ? {} : { declaredSize }),
+    }));
+    for (let offset = 0; offset < media.length; offset += 2) {
       const response = await harness.post(
-        harness.message(ADA, {
-          media: [{ providerMediaId: id, declaredMime: "image/jpeg", ...declared }],
-        })
+        harness.message(ADA, { media: media.slice(offset, offset + 2) })
       );
       expect(response.status).toBeLessThan(400);
     }

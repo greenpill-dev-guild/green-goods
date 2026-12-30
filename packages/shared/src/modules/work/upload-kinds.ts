@@ -92,6 +92,7 @@ export function mergeUploadProgress(
   return {
     ...(stored ?? { submittedAt: progress.submittedAt }),
     files: { ...stored?.files, ...progress.files },
+    ...(progress.expectedFiles !== undefined ? { expectedFiles: progress.expectedFiles } : {}),
     ...(progress.metadata ? { metadata: progress.metadata } : {}),
     ...(progress.published ? { published: progress.published } : {}),
   };

@@ -203,6 +203,22 @@ export const REPORTING_MIGRATIONS: readonly ReportingMigration[] = [
   },
   {
     version: 13,
+    name: "limits per person",
+    // Which message limit a shed message met; its state is `dead`, since the state list's CHECK
+    // cannot change in place. And whose model call each was, as a daily hash (model-spend.ts).
+    columns: [
+      { table: "inbox_events", column: "shed_reason", definition: "TEXT" },
+      { table: "model_calls", column: "person_key", definition: "TEXT" },
+    ],
+    statements: [
+      `CREATE INDEX IF NOT EXISTS inbox_events_subject
+        ON inbox_events(channel_subject_id, received_at)`,
+      `CREATE INDEX IF NOT EXISTS delivery_outbox_limited
+        ON delivery_outbox(conversation_id, created_at) WHERE reply_kind = 'intake.limited'`,
+    ],
+  },
+  {
+    version: 14,
     name: "pending media reservations",
     columns: [
       { table: "inbox_events", column: "waiting_files", definition: "INTEGER NOT NULL DEFAULT 0" },

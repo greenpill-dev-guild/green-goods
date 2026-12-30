@@ -253,7 +253,7 @@ export async function interpretTurn(
     interpreter,
     view.request,
     timeoutMs,
-    modelMeter(core)
+    modelMeter(core, ctx.binding?.participantId ?? null)
   );
   if (!proposal) return null;
   // Every reading is a proposal, checked against the snapshot it answers before anything is done.

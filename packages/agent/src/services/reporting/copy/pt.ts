@@ -52,7 +52,7 @@ export const PT_REPORTING_COPY: Record<ReportingCopyKey, string> = {
   "intake.paused":
     "Os relatos estão pausados para manutenção. Sua mensagem foi guardada e vou responder quando voltarem. Suporte: {support}",
   "intake.limited":
-    "Não consegui receber tudo. Aguarde alguns minutos e envie de novo o que faltou.",
+    "Não consegui processar tudo o que você enviou. Aguarde alguns minutos e envie de novo o que faltou ou toque no botão novamente.",
   "media.storageFull":
     "Não há espaço para este arquivo. Tente um arquivo menor. Cancelar um relato inacabado que você não precisa mais guardar libera o espaço dos arquivos privados.",
   "media.photoAdded": "Foto adicionada ao seu relato.",
@@ -333,6 +333,8 @@ export const PT_REPORTING_COPY: Record<ReportingCopyKey, string> = {
   "publish.published": "Seu relato foi publicado ✅",
   "grant.active":
     "Os relatos pelo chat estão ativos para {garden} até {until}. Ainda vou pedir que você confirme cada relato.",
+  "grant.checking":
+    "Ainda não sei se o envio foi feito. Estou verificando na rede e não vou enviar de novo. Aviso quando souber mais.",
   "link.mediaLimit":
     "Ainda não consigo vincular essas conversas. Juntas, elas têm muitos arquivos na fila ou salvos.",
   "grant.unavailable":

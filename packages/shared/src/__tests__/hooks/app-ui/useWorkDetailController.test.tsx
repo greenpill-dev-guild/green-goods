@@ -71,7 +71,13 @@ vi.mock("../../../config/query-keys/work", () => ({
 }));
 
 vi.mock("../../../components/Toast/toast.service", () => ({
-  toastService: { error: vi.fn(), info: vi.fn(), success: vi.fn() },
+  toastService: {
+    error: vi.fn(),
+    info: vi.fn(),
+    success: vi.fn(),
+    loading: vi.fn(() => "download"),
+    dismiss: vi.fn(),
+  },
 }));
 
 vi.mock("../../../hooks/blockchain/useBaseLists", () => ({
@@ -146,6 +152,10 @@ vi.mock("../../../hooks/work/useWorks", () => ({
 }));
 
 import { useWorkDetailController } from "../../../hooks/app-ui/work/useWorkDetailController";
+import { toastService } from "../../../components/Toast/toast.service";
+import { downloadWorkMedia } from "../../../utils/work/workActions";
+import { trackError } from "../../../modules/app/error-categories";
+vi.mock("../../../modules/app/error-categories", () => ({ trackError: vi.fn() }));
 import { SEND_STAGE_WORDS } from "../../../modules/transactions/send-stage";
 import { useUIStore } from "../../../stores/useUIStore";
 import { createMockAction } from "../../test-utils/mock-factories";
@@ -255,6 +265,42 @@ describe("useWorkDetailController", () => {
     mocks.decisionOverlay = undefined;
     mocks.queuedLoading = false;
     mocks.online = true;
+  });
+
+  it("shows one wait and ignores repeat taps until the batch finishes", async () => {
+    const pending = Promise.withResolvers<void>();
+    vi.mocked(downloadWorkMedia).mockReturnValueOnce(pending.promise);
+    const { result } = renderHook(() => useWorkDetailController(), { wrapper: RouterWrapper });
+    const first = result.current.downloadMedia();
+    const second = result.current.downloadMedia();
+    expect(downloadWorkMedia).toHaveBeenCalledTimes(1);
+    expect(toastService.loading).toHaveBeenCalledTimes(1);
+    pending.resolve();
+    await Promise.all([first, second]);
+    expect(toastService.dismiss).toHaveBeenCalledWith("download");
+    await result.current.downloadMedia();
+    expect(downloadWorkMedia).toHaveBeenCalledTimes(2);
+  });
+
+  it("shows localized recovery guidance instead of the gateway error", async () => {
+    vi.mocked(downloadWorkMedia).mockRejectedValueOnce(
+      new AggregateError([
+        new Error("Empty media file", { cause: "empty" }),
+        new TypeError("https://private.test/secret"),
+      ])
+    );
+    const { result } = renderHook(() => useWorkDetailController(), { wrapper: RouterWrapper });
+    await act(() => result.current.downloadMedia());
+    expect(toastService.error).toHaveBeenCalledWith(
+      expect.objectContaining({ message: "Check your connection and try again." })
+    );
+    expect(trackError).toHaveBeenCalledWith(
+      expect.any(Error),
+      expect.objectContaining({
+        metadata: { failedFiles: 2, reasons: ["empty", "network"] },
+      })
+    );
+    expect(JSON.stringify(vi.mocked(trackError).mock.calls)).not.toContain("private.test");
   });
 
   it("withholds excluded direct work and distinguishes unknown offline classification", () => {

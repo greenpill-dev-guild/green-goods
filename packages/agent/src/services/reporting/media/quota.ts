@@ -1,3 +1,4 @@
+import { INTAKE_WINDOW_MS } from "../limits";
 import type { ReportingCore } from "../runtime";
 
 /**
@@ -15,7 +16,7 @@ export const MAX_FILES_WAITING = 10;
 /** Originals kept for one person; deleting a report's private content frees its share. */
 export const MAX_STORED_BYTES = 100 * 1024 * 1024;
 /** How often a chat is told it is over a limit. */
-export const LIMIT_NOTICE_WINDOW_MS = 10 * 60 * 1000;
+export const LIMIT_NOTICE_WINDOW_MS = INTAKE_WINDOW_MS;
 
 /** Original bytes currently retained for this participant across linked chats. */
 export function storedBytes(core: ReportingCore, participantId: string): number {
