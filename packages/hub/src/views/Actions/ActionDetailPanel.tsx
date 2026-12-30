@@ -146,11 +146,11 @@ export function ActionDetailPanel({
             />
             <FactRow
               label={formatMessage({ id: "app.actions.detail.startTime" })}
-              value={formatDateTime(action.startTime)}
+              value={formatDateTime(action.startTime, { locale: intl.locale })}
             />
             <FactRow
               label={formatMessage({ id: "app.actions.detail.endTime" })}
-              value={formatDateTime(action.endTime)}
+              value={formatDateTime(action.endTime, { locale: intl.locale })}
             />
             <FactRow
               label={formatMessage({ id: "app.actions.detail.capitals" })}

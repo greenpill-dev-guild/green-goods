@@ -86,7 +86,7 @@ export default function HypercertDetail({
   hypercertId: providedHypercertId,
 }: HypercertDetailProps = {}) {
   const { hypercertId: routeHypercertId } = useParams<{ hypercertId: string }>();
-  const { formatMessage } = useIntl();
+  const { formatMessage, locale } = useIntl();
   const location = useLocation();
   const { selectedGarden } = useAdminGardenWorkspaceSelection();
   const { data: gardens = [] } = useGardens();
@@ -229,7 +229,7 @@ export default function HypercertDetail({
                   {formatMessage({ id: "app.hypercerts.detail.mintedOn" })}:
                 </span>{" "}
                 {hypercert.mintedAt
-                  ? formatDate(hypercert.mintedAt * 1000, { dateStyle: "medium" })
+                  ? formatDate(hypercert.mintedAt * 1000, { locale, dateStyle: "medium" })
                   : formatMessage({ id: "app.hypercerts.detail.dateUnknown" })}
               </div>
               <div>
@@ -309,7 +309,7 @@ export default function HypercertDetail({
                       <span>{claim.units.toLocaleString()}</span>
                       <span>
                         {claim.claimedAt
-                          ? formatDate(claim.claimedAt * 1000, { dateStyle: "medium" })
+                          ? formatDate(claim.claimedAt * 1000, { locale, dateStyle: "medium" })
                           : formatMessage({ id: "app.hypercerts.detail.dateUnknown" })}
                       </span>
                     </div>
@@ -373,7 +373,7 @@ function MarketplaceSection({
   listingDialogOpen: boolean;
   setListingDialogOpen: (open: boolean) => void;
 }) {
-  const { formatMessage } = useIntl();
+  const { formatMessage, locale } = useIntl();
   const { listings } = useHypercertListings(gardenAddress);
 
   // Find active listing for this hypercert
@@ -422,7 +422,7 @@ function MarketplaceSection({
                   <span className="font-medium text-text-strong">
                     {formatMessage({ id: "app.hypercerts.marketplace.expires" })}:
                   </span>{" "}
-                  {new Date(activeListing.endTime * 1000).toLocaleDateString(undefined, {
+                  {new Date(activeListing.endTime * 1000).toLocaleDateString(locale, {
                     month: "short",
                     day: "numeric",
                     year: "numeric",

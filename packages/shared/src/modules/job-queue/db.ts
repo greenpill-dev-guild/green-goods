@@ -1,5 +1,5 @@
 import { liveQuery, type Observable } from "dexie";
-import type { Job, QueueStats } from "../../types/job-queue";
+import type { Job, JobQueueDBImage, QueuedAttachment, QueueStats } from "../../types/job-queue";
 import { deserializeFile } from "../../utils/storage/file-serialization";
 import { createLogger } from "../app/logger";
 import { restoreWorkFile } from "../work/work-attachments";
@@ -20,6 +20,13 @@ export interface JobFilter {
   userAddress: string;
   kind?: string;
   synced?: boolean;
+}
+
+/** A stored row back as a File, from the serialized form or the legacy File one. */
+function storedImageFile(image: JobQueueDBImage): File {
+  return image.contentHash && image.fileData?.data
+    ? restoreWorkFile(image.fileData, image.attachmentId ?? image.id, image.contentHash)
+    : deserializeFile(image, `work-${image.jobId}`, image.id);
 }
 
 /**
@@ -110,6 +117,9 @@ class JobQueueStore {
   /**
    * Open before constructing the live query: a first open may run an upgrade,
    * which Dexie rejects inside a live query. Retry once, then surface failure.
+   *
+   * What `read` calls must take the open `this.db` without awaiting it: Dexie does
+   * not see a table read made after a native await, and the view would never re-emit.
    */
   private observe<T>(read: () => Promise<T>): Observable<T> {
     return {
@@ -171,7 +181,7 @@ class JobQueueStore {
   }
 
   async getJob(id: string): Promise<Job | undefined> {
-    const db = await this.init();
+    const db = this.db ?? (await this.init());
     return db.jobs.get(id);
   }
 
@@ -188,9 +198,19 @@ class JobQueueStore {
     });
   }
 
-  /** Replace a stored job with this one. */
+  /**
+   * Replace a stored job with this one. Its attachments stay as stored: a caller's copy may
+   * predate a photo's conversion.
+   */
   async updateJob(job: Job): Promise<void> {
-    await this.putStoredJob(job.id, () => ({ ...job, payload: serializeJobPayload(job) }));
+    await this.putStoredJob(job.id, (stored) => {
+      const { attachments: _stale, ...next } = job;
+      return {
+        ...next,
+        payload: serializeJobPayload(job),
+        ...(stored.attachments ? { attachments: stored.attachments } : {}),
+      };
+    });
   }
 
   /** Change part of a stored job in place, keeping the form storage gave it. */
@@ -227,19 +247,34 @@ class JobQueueStore {
   }
 
   async getImagesForJob(jobId: string): Promise<Array<{ id: string; file: File; url: string }>> {
-    const db = await this.init();
+    const db = this.db ?? (await this.init());
     const images = await db.job_images.where("jobId").equals(jobId).toArray();
-    // Back to File objects, from the serialized rows or the legacy File rows.
     return images
       .sort((a, b) => (a.order ?? a.createdAt) - (b.order ?? b.createdAt))
-      .map((img) => ({
-        id: img.id,
-        file:
-          img.contentHash && img.fileData?.data
-            ? restoreWorkFile(img.fileData, img.attachmentId ?? img.id, img.contentHash)
-            : deserializeFile(img, `work-${jobId}`, img.id),
-        url: "",
-      }));
+      .map((img) => ({ id: img.id, file: storedImageFile(img), url: "" }));
+  }
+
+  /** One of a job's files, by its row id, without reading the others. */
+  async getImageFile(id: string): Promise<File | null> {
+    const db = await this.init();
+    const image = await db.job_images.get(id);
+    return image ? storedImageFile(image) : null;
+  }
+
+  /** A job's files as a live view; it re-emits when one is replaced or removed. */
+  observeImagesForJob(jobId: string): Observable<Array<{ id: string; file: File; url: string }>> {
+    return this.observe(() => this.getImagesForJob(jobId));
+  }
+
+  /**
+   * What a job's record says of its files, as a live view that reads none of them: `null` when
+   * the job was queued by a build that did not record it, `[]` when the job is gone.
+   */
+  observeAttachments(jobId: string): Observable<QueuedAttachment[] | null> {
+    return this.observe(async () => {
+      const job = await this.getJob(jobId);
+      return job ? (job.attachments ?? null) : [];
+    });
   }
 
   async deleteJob(id: string, discardClaim?: { jobId: string; token: string }): Promise<void> {

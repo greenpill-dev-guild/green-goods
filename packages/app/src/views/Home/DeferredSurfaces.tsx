@@ -14,14 +14,13 @@ const loadCommitmentsSheet = () => import("./CommitmentsSheet");
 export const CommitmentsSheet = lazy(() =>
   loadCommitmentsSheet().then(({ CommitmentsSheet }) => ({ default: CommitmentsSheet }))
 );
-export const CommitmentsSheetLauncher = lazy(
-  (): Promise<{ default: ComponentType<{ onClick: () => void }> }> =>
+export const CommitmentsSheetCount = lazy(
+  (): Promise<{ default: ComponentType<{ onCount: (count: number) => void }> }> =>
     import("./CommitmentsSheet/Launcher")
-      .then(({ CommitmentsSheetLauncher }) => ({
-        default: CommitmentsSheetLauncher,
+      .then(({ CommitmentsSheetCount }) => ({
+        default: CommitmentsSheetCount,
       }))
-      // Ambient adjunct: if the launcher chunk cannot load (offline dev serving),
-      // hide it rather than failing the whole Home route.
+      // The button still opens the sheet if the count chunk cannot load.
       .catch(() => ({ default: () => null }))
 );
 export const NotificationsLauncher = lazy(
