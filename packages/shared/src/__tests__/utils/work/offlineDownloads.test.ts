@@ -138,12 +138,12 @@ it("still saves later attachments when an earlier gateway response is empty", as
   media.online = true;
   const request = vi
     .fn()
-    .mockResolvedValueOnce(new Response(""))
+    .mockResolvedValueOnce(new Response("", { headers: { "Content-Type": "image/jpeg" } }))
     .mockResolvedValueOnce(new Response("photo", { headers: { "Content-Type": "image/jpeg" } }));
   vi.stubGlobal("fetch", request);
   const result = expect(
     downloadWorkMedia({ ...work, media: [...work.media, "https://gateway.test/next"] })
-  ).rejects.toThrow();
+  ).rejects.toMatchObject({ errors: [expect.objectContaining({ message: "Empty media file" })] });
   await vi.advanceTimersByTimeAsync(500);
   await result;
   expect(request).toHaveBeenCalledTimes(2);

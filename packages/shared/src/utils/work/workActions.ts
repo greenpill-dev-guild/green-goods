@@ -118,7 +118,7 @@ export async function downloadWorkMedia(work: WorkData): Promise<void> {
 
 async function saveRemoteMedia(source: string, filename: string): Promise<void> {
   const response = await fetch(resolveIPFSUrl(source), { signal: AbortSignal.timeout(90_000) });
-  if (!response.ok) throw new Error(response.statusText || String(response.status));
+  if (!response.ok) throw new Error("Media request failed", { cause: "http" });
   const type = response.headers.get("content-type")?.split(";")[0].trim().toLowerCase();
   // Work media contains photos and videos. Text documents live separately in the metadata.
   if (
@@ -131,9 +131,9 @@ async function saveRemoteMedia(source: string, filename: string): Promise<void> 
       "application/problem+json",
     ].includes(type)
   )
-    throw new Error("Gateway returned an error document");
+    throw new Error("Gateway returned an error document", { cause: "document" });
   const blob = await response.blob();
-  if (!blob.size) throw new Error("Empty media file");
+  if (!blob.size) throw new Error("Empty media file", { cause: "empty" });
   const owner = `work-download-${crypto.randomUUID()}`;
   try {
     const url = mediaResourceManager.createUrl(
