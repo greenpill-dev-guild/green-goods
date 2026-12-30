@@ -1,5 +1,10 @@
 import { identifyWorkFile } from "../work/work-attachments";
-import type { Job, SerializedFileData, JobQueueDBImage } from "../../types/job-queue";
+import type {
+  Job,
+  JobQueueDBImage,
+  QueuedAttachment,
+  SerializedFileData,
+} from "../../types/job-queue";
 import { normalizeToFile } from "../../utils/app/normalizeToFile";
 import { buildFileMetadata, serializeFile } from "../../utils/storage/file-serialization";
 import { addBreadcrumb } from "../app/error-tracking";
@@ -76,6 +81,11 @@ export async function createJobMediaRows(
     });
   }
   return rows;
+}
+
+/** What a job's record says of its file rows, in their order. */
+export function describeAttachments(rows: JobQueueDBImage[]): QueuedAttachment[] {
+  return rows.map(({ id, fileData }) => ({ id, name: fileData.name, type: fileData.type }));
 }
 
 export function serializeJobPayload(job: Pick<Job, "kind" | "payload">): unknown {

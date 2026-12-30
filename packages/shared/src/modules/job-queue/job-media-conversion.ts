@@ -50,7 +50,7 @@ async function recordConversion(job: Job, conversion: MediaConversionMeta | unde
 async function replaceStoredPhoto(jobId: string, rowId: string, file: File): Promise<void> {
   const identity = await identifyWorkFile(file);
   const db = await jobQueueDB.init();
-  await db.transaction("rw", db.job_images, async () => {
+  await db.transaction("rw", db.job_images, db.jobs, async () => {
     const row = await db.job_images.get(rowId);
     // The job may have been discarded while the photo was decoding.
     if (!row || row.jobId !== jobId) return;
@@ -61,6 +61,20 @@ async function replaceStoredPhoto(jobId: string, rowId: string, file: File): Pro
       contentHash: identity.contentHash,
       fileData: identity.fileData,
     });
+    // The job's record describes the photo a list may now show.
+    const { name, type } = identity.fileData;
+    const job = await db.jobs.get(jobId);
+    if (!job) return;
+    // Backfill older jobs once. Without a descriptor change, a row that was
+    // visible during conversion keeps showing no preview until it remounts.
+    const attachments = job.attachments
+      ? job.attachments.map((entry) => (entry.id === rowId ? { id: rowId, name, type } : entry))
+      : (await jobQueueDB.getImagesForJob(jobId)).map(({ id, file }) => ({
+          id,
+          name: file.name,
+          type: file.type,
+        }));
+    await db.jobs.update(jobId, { attachments });
   });
 }
 
