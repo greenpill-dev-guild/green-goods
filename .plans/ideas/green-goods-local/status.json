@@ -10,7 +10,7 @@
     "overall_status": "idea",
     "priority": "p2",
     "created_at": "2026-10-11T10:02:56.686Z",
-    "updated_at": "2026-12-29T01:28:17Z"
+    "updated_at": "2026-12-30T02:55:08Z"
   },
   "links": {
     "brief": "brief.md",
@@ -20,7 +20,7 @@
     "prototype": "prototype.md"
   },
   "linear": {
-    "parentIssue": "RESR-131",
+    "parentIssue": null,
     "project": "P-RESR-36",
     "initiative": "a0a00795-ef64-46c4-ae9a-7a18bef9d760",
     "syncDirection": "plans_to_linear_visibility",
@@ -946,6 +946,14 @@
       "status": "status_reconciled",
       "branch": null,
       "note": "Recorded the owner's rulings of 27 to 29 December as D148 to D175. A garden is private or public on the base of its own devices, and what that needs beyond this plan is listed as not yet planned (O33). Eight rules the design work had guessed at are ruled, the Listen button and the step for Voucher terms are removed, and the earlier design decisions are answered. The build lands on alpha, never on develop, and returns all at once (O34). Readings that were not put to the owner are marked in the rows. Not built or tested. No work lane, tracker or gate status changed."
+    },
+    {
+      "timestamp": "2026-12-30T02:55:08Z",
+      "actor": "claude",
+      "lane": "system",
+      "status": "status_reconciled",
+      "branch": null,
+      "note": "Recorded the owner's rulings of 30 December as D176 to D193: his twenty answers on three reviews of the design, and his rule that Product issues are created from the plan as each slice is worked. RESR-131 is closed as finished research, so this hub records no parent issue and no single issue tracks the build. The sync tool proposes a new parent while none is recorded, and D193 rules that out. The points earlier reviews left for the plan's upkeep were checked one by one: most are fixed in the text, and those that need a decision are open questions. O36 to O42 are new. What a bell, a steward's phone and the name on a waiting card need is listed as not yet planned. Readings that were not put to the owner are marked. Not built or tested. No work lane or gate status changed, and nothing in Linear was changed."
     }
   ]
 }
