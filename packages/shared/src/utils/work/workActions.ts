@@ -117,8 +117,11 @@ export async function downloadWorkMedia(work: WorkData): Promise<void> {
 }
 
 async function saveRemoteMedia(source: string, filename: string): Promise<void> {
-  const response = await fetch(resolveIPFSUrl(source));
+  const response = await fetch(resolveIPFSUrl(source), { signal: AbortSignal.timeout(90_000) });
   if (!response.ok) throw new Error(response.statusText || String(response.status));
+  const type = response.headers.get("content-type")?.split(";")[0].trim().toLowerCase();
+  if (type === "text/html" || type === "application/xhtml+xml")
+    throw new Error("Gateway returned a web page");
   const blob = await response.blob();
   if (!blob.size) throw new Error("Empty media file");
   const owner = `work-download-${crypto.randomUUID()}`;

@@ -71,7 +71,13 @@ vi.mock("../../../config/query-keys/work", () => ({
 }));
 
 vi.mock("../../../components/Toast/toast.service", () => ({
-  toastService: { error: vi.fn(), info: vi.fn(), success: vi.fn() },
+  toastService: {
+    error: vi.fn(),
+    info: vi.fn(),
+    success: vi.fn(),
+    loading: vi.fn(() => "download"),
+    dismiss: vi.fn(),
+  },
 }));
 
 vi.mock("../../../hooks/blockchain/useBaseLists", () => ({
@@ -257,6 +263,21 @@ describe("useWorkDetailController", () => {
     mocks.decisionOverlay = undefined;
     mocks.queuedLoading = false;
     mocks.online = true;
+  });
+
+  it("shows one wait and ignores repeat taps until the batch finishes", async () => {
+    const pending = Promise.withResolvers<void>();
+    vi.mocked(downloadWorkMedia).mockReturnValueOnce(pending.promise);
+    const { result } = renderHook(() => useWorkDetailController(), { wrapper: RouterWrapper });
+    const first = result.current.downloadMedia();
+    const second = result.current.downloadMedia();
+    expect(downloadWorkMedia).toHaveBeenCalledTimes(1);
+    expect(toastService.loading).toHaveBeenCalledTimes(1);
+    pending.resolve();
+    await Promise.all([first, second]);
+    expect(toastService.dismiss).toHaveBeenCalledWith("download");
+    await result.current.downloadMedia();
+    expect(downloadWorkMedia).toHaveBeenCalledTimes(2);
   });
 
   it("shows localized recovery guidance instead of the gateway error", async () => {

@@ -79,7 +79,7 @@ it("saves cross-origin media from local bytes without opening another tab", asyn
   );
   vi.stubGlobal("fetch", request);
   await downloadWorkMedia(work);
-  expect(request).toHaveBeenCalledWith(work.media[0]);
+  expect(request).toHaveBeenCalledWith(work.media[0], { signal: expect.any(AbortSignal) });
   expect(clicked).toEqual(["blob:verified-original"]);
   const [file, owner] = media.createUrl.mock.calls[0];
   expect(file.type).toBe("image/jpeg");
@@ -93,6 +93,40 @@ it("rejects a failed gateway response without navigating to it", async () => {
   vi.stubGlobal("fetch", async () => new Response("unavailable", { status: 503 }));
   await expect(downloadWorkMedia(work)).rejects.toThrow();
   expect(clicked).toEqual([]);
+});
+
+it("rejects a gateway error page returned with a successful status", async () => {
+  media.online = true;
+  vi.stubGlobal(
+    "fetch",
+    async () =>
+      new Response("<html>Not found</html>", {
+        headers: { "Content-Type": "text/html; charset=utf-8" },
+      })
+  );
+  await expect(downloadWorkMedia(work)).rejects.toThrow();
+  expect(clicked).toEqual([]);
+});
+
+it("continues after an earlier request times out", async () => {
+  media.online = true;
+  const timeout = new AbortController();
+  vi.spyOn(AbortSignal, "timeout").mockReturnValueOnce(timeout.signal);
+  const request = vi.fn(
+    (_url: string, options: RequestInit) =>
+      new Promise((_resolve, reject) => {
+        if (options.signal) options.signal.onabort = () => reject(timeout.signal.reason);
+      })
+  );
+  vi.stubGlobal("fetch", request);
+  const result = expect(
+    downloadWorkMedia({ ...work, media: [...work.media, "blob:next"] })
+  ).rejects.toThrow();
+  expect(request).toHaveBeenCalledWith(work.media[0], { signal: timeout.signal });
+  timeout.abort();
+  await vi.advanceTimersByTimeAsync(500);
+  await result;
+  expect(clicked).toEqual(["blob:next"]);
 });
 
 it("still saves later attachments when an earlier gateway response is empty", async () => {
