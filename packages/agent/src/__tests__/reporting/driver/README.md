@@ -37,7 +37,7 @@ origin and proxy `/api/messaging` from the client dev server to the driver.
 
 The browser suite does this itself: `bun run browser e2e --preset passkey` starts the driver on
 port 3016 behind the Client test server and walks the Account step of a chat link
-(`tests/specs/client.reporting-account.passkey.spec.ts`). A change to the driver's ingress, outbox
+(`tests/specs/app.reporting-account.passkey.spec.ts`). A change to the driver's ingress, outbox
 or origin handling can break that run, which the Client workflow reports, not the Agent's.
 
 A deployed Agent runs its ceremonies on one Green Goods site, named by `AGENT_REPORTING_SITE`:

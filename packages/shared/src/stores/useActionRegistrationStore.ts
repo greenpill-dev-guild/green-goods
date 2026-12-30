@@ -9,7 +9,7 @@ export interface ActionRegistrationDetails {
   actionDomain: number;
 }
 
-export interface ActionRegistrationSubmission extends TxResult {
+interface ActionRegistrationSubmission extends TxResult {
   action?: ActionRegistrationDetails;
   successTracked?: boolean;
 }

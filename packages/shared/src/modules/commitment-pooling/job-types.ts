@@ -184,6 +184,8 @@ export interface CommitmentJob<K extends CommitmentJobKind = CommitmentJobKind> 
   moduleAddress: Address;
   userAddress: Address;
   submittedTxHash?: Hex;
+  /** The queue holds a send of it that may still land, so it is looked for and never sent again. */
+  sendOnRecord?: boolean;
 }
 
 /**

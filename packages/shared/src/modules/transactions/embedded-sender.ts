@@ -26,7 +26,7 @@ import type { Hex } from "viem";
 import type { Address } from "../../types/domain";
 import { TX_RECEIPT_TIMEOUT_MS } from "../../utils/blockchain/polling";
 import { type EstimateTransactionGas, walletGasLimit } from "./gas-headroom";
-import { waitForReceipt } from "./receipt-wait";
+import { pendingReceiptError, waitForReceipt } from "./receipt-wait";
 import { logger } from "../app/logger";
 import { DEFAULT_CHAIN_ID } from "../../config/default-chain";
 import type { WalletNetworkSwitchReason } from "../app/walletNetworkSwitchAnalytics";
@@ -37,7 +37,6 @@ import {
 } from "./chain-guard";
 import { assertLocalArbitrumForkWallet } from "./local-fork-safety";
 import {
-  asReceiptWaitLimit,
   TransactionReplacementError,
   assertTypedDataChain,
   TransactionRevertedError,
@@ -209,7 +208,13 @@ export class EmbeddedSender implements TransactionSender {
         },
       });
     } catch (error) {
-      throw asReceiptWaitLimit(error, limitMs, hash);
+      if (invalidReplacement) throw new TransactionReplacementError(invalidReplacement);
+      // The transaction is out: a read that failed keeps its hash, so it can still be confirmed.
+      throw pendingReceiptError(error, limitMs, {
+        hash: hash as Hex,
+        sponsored: false,
+        confirmation: "pending",
+      });
     }
     if (invalidReplacement) throw new TransactionReplacementError(invalidReplacement);
     if (receipt.status === "reverted") {

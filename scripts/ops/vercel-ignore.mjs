@@ -17,7 +17,7 @@
  * so it is dependency-free (node: builtins and git only).
  *
  * Callers: `ignoreCommand` in docs/vercel.json and
- * packages/{admin,client,qa,shared}/vercel.json.
+ * packages/{hub,app,qa,shared}/vercel.json.
  *
  * Ask what a site would do for the current checkout:
  *   VERCEL_GIT_COMMIT_REF=<branch> VERCEL_GIT_PREVIOUS_SHA=<sha> \
@@ -91,26 +91,26 @@ function app(name) {
  * directory, add it here; vercel-ignore.test.mjs checks the known ones.
  */
 export const SITES = {
-  client: app("client"),
-  admin: app("admin"),
-  // Storybook globs admin and client stories (packages/shared/.storybook/main.ts)
+  app: app("app"),
+  hub: app("hub"),
+  // Storybook globs hub and app stories (packages/shared/.storybook/main.ts)
   // and publishes the files listed in .storybook/prepare-design-assets.mjs.
   design: {
     inputs: [
       ...TOOLCHAIN,
       ...CONTRACT_ARTIFACTS,
       "packages/shared/",
-      "packages/admin/src/",
-      "packages/client/src/",
+      "packages/hub/src/",
+      "packages/app/src/",
       "DESIGN.md",
-      "packages/admin/DESIGN.md",
-      "packages/client/DESIGN.browser.md",
-      "packages/client/DESIGN.pwa.md",
+      "packages/hub/DESIGN.md",
+      "packages/app/DESIGN.browser.md",
+      "packages/app/DESIGN.pwa.md",
       "docs/DESIGN.md",
       "docs/static/img/green-goods-logo.png",
-      "packages/client/public/icon.png",
-      "packages/admin/public/hub-icon-192.png",
-      "packages/client/public/images/",
+      "packages/app/public/icon.png",
+      "packages/hub/public/hub-icon-192.png",
+      "packages/app/public/images/",
       "scripts/design/build-story-gallery.mjs",
     ],
     never: [TESTS],

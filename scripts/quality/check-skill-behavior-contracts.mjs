@@ -22,7 +22,7 @@ export const SOURCE_PATHS = [
   ".claude/skills/plan/brainstorm.md",
   ".claude/skills/research/SKILL.md",
   ".claude/skills/review/SKILL.md",
-  ".claude/skills/ship/SKILL.md",
+  ".claude/skills/ship-change/SKILL.md",
   ".agents/adapter.md",
 ];
 
@@ -436,20 +436,20 @@ const contracts = [
       "QA-speed language is excluded from Ship unless the user asks for a ship outcome.",
     requirements: [
       {
-        file: ".claude/skills/ship/SKILL.md",
+        file: ".claude/skills/ship-change/SKILL.md",
         section: "Requested stage",
         pattern:
           /^"QA mode", "quick fix", "get this to staging" and ordinary coding or validation requests never authorize publication\./m,
         marker: "QA-to-Ship anti-trigger",
       },
       {
-        file: ".claude/skills/ship/SKILL.md",
+        file: ".claude/skills/ship-change/SKILL.md",
         section: "Requested stage",
         pattern: /^\| Commit \| Prove the change, verify the local commit and stop\. \|$/m,
         marker: "commit-only request ends locally",
       },
       {
-        file: ".claude/skills/ship/SKILL.md",
+        file: ".claude/skills/ship-change/SKILL.md",
         section: "Requested stage",
         pattern: /^\| Readiness question, .*Checks only\. Leave working files, Git and external records unchanged\./m,
         marker: "readiness leaves the working tree and external records alone",

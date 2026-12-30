@@ -311,7 +311,6 @@ describe("hooks/work/useWorkForm", () => {
 
       const schema = buildWorkFormSchema(inputs);
 
-      // Valid repeater data
       const pass = schema.safeParse({
         feedback: "",
         timeSpentMinutes: 1,

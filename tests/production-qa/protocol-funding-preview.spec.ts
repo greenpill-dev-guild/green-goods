@@ -90,7 +90,7 @@ test("ADM-156 Review and cancel a queued protocol transfer to the QA garden", as
   await expect(dispatch).toBeEnabled();
   const before = await row.innerText();
   await dispatch.click();
-  // A warning confirmation is an alertdialog (packages/admin/src/components/AdminDialog.tsx).
+  // A warning confirmation is an alertdialog (packages/hub/src/components/AdminDialog.tsx).
   const review = hub.getByRole("alertdialog", { name: "Review Before Sending" });
   await expect(review).toContainText(
     `#${transfer.disbursementId} for ${amount} to ${gardenName} over CCIP to Celo`

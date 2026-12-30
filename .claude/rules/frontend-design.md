@@ -1,12 +1,12 @@
 ---
 paths:
-  - "packages/admin/**/*.{ts,tsx}"
-  - "packages/client/**/*.{ts,tsx}"
+  - "packages/hub/**/*.{ts,tsx}"
+  - "packages/app/**/*.{ts,tsx}"
 ---
 
 # Frontend Design Rules
 
-Rules for all frontend code in admin and client packages.
+Rules for all frontend code in hub and app packages.
 
 ## Rule 1: Header Consistency (admin canvas routes)
 
@@ -93,7 +93,7 @@ Entity references in lists (gardens, actions) include small thumbnails — 40px 
 
 ## Rule 9: Typography Utilities
 
-Text takes its size from the type scale, never from a raw Tailwind size (`text-xs` … `text-2xl`). That scale is the type roles: shared components use them on both surfaces (root `DESIGN.md` § Typography), and in admin each is at the Hub's density (`packages/admin/DESIGN.md` § Typography):
+Text takes its size from the type scale, never from a raw Tailwind size (`text-xs` … `text-2xl`). That scale is the type roles: shared components use them on both surfaces (root `DESIGN.md` § Typography), and in admin each is at the Hub's density (`packages/hub/DESIGN.md` § Typography):
 
 - `type-title-lg` 22/28 for dialog, sheet, and flow titles. The headline value in the shared `StatTile` also takes this role (DL-136) · `type-title-md` 16/24 for route headers, pinned flow step titles through `FlowStepHeader` (DL-219, superseding DL-063), card and section titles, and state titles (the state block, DL-106) · `type-title-sm` 14/20. Titles are weight 600.
 - `type-body` 14px body · `type-label` 14px labels (500), every button size · `type-label-sm` 12px label (500) · `type-meta` 12px meta and supporting text · `type-meta-sm` 11px for chips and the smallest supporting lines.
@@ -101,7 +101,7 @@ Text takes its size from the type scale, never from a raw Tailwind size (`text-x
 
 Card subtitles are `type-body` (14px). Headline numbers use `StatTile` (12px / 500 label, 22px / 600 value, optional 12px delta); lists of facts use `FactRow` at 12/14 (DL-136).
 
-The roles are Tailwind utilities, so a weight, leading, or tracking utility adjusts them (`type-body font-medium`) and responsive variants work (`type-meta sm:type-body`). The Material `text-title-*`, `text-body-*`, and `text-label-*` aliases and the `label-*`, `body-*`, and `subheading-*` classes are retired; `check:design-tokens` fails on them and on the shared theme's other sizes (`text-paragraph-*`, `text-title-h*`, and the like) anywhere in `packages/admin/src` and `packages/shared/src`, and on a raw size anywhere in `packages/admin/src`, stories included.
+The roles are Tailwind utilities, so a weight, leading, or tracking utility adjusts them (`type-body font-medium`) and responsive variants work (`type-meta sm:type-body`). The Material `text-title-*`, `text-body-*`, and `text-label-*` aliases and the `label-*`, `body-*`, and `subheading-*` classes are retired; `check:design-tokens` fails on them and on the shared theme's other sizes (`text-paragraph-*`, `text-title-h*`, and the like) anywhere in `packages/hub/src` and `packages/shared/src`, and on a raw size anywhere in `packages/hub/src`, stories included.
 
 Mind the role split: `type-label-sm text-text-soft` is the **eyebrow / metadata** token (card overlines, section meta); it is **not** a form-field label. A fact's label beside its value is the shared `FactRow`'s, on `type-label-sm` in the sub ink (DL-109). The title that labels a control goes through `FormField`, or a setting's `FactRow` (see Rule 15).
 
@@ -132,7 +132,7 @@ Status indicators must not rely on color alone. Use icons alongside color (WCAG 
 
 Never use raw Tailwind colors (`bg-neutral-*`, `text-gray-*`). Always use semantic tokens (`bg-bg-sub`, `text-text-strong`).
 
-In admin, views color through the Warm Earth aliases (`text-text-strong`, `text-text-sub`, `bg-bg-white`, `border-stroke-soft`, …). The M3 role tokens (`rgb(var(--m3-*))`) and `--admin-surface-*` belong inside the `Admin*` primitives (the field family included), the shell (`components/Shell`), and `ActionFlowShell`; `check:design-tokens` fails on a raw `--m3-*` color anywhere else in `packages/admin/src`, stories included. Workspace tone (`--tone-*`) keeps to Rule 18's budget.
+In admin, views color through the Warm Earth aliases (`text-text-strong`, `text-text-sub`, `bg-bg-white`, `border-stroke-soft`, …). The M3 role tokens (`rgb(var(--m3-*))`) and `--admin-surface-*` belong inside the `Admin*` primitives (the field family included), the shell (`components/Shell`), and `ActionFlowShell`; `check:design-tokens` fails on a raw `--m3-*` color anywhere else in `packages/hub/src`, stories included. Workspace tone (`--tone-*`) keeps to Rule 18's budget.
 
 ## Rule 14: Modal Mobile Safety
 
@@ -157,7 +157,7 @@ the same props for its page and sheet footers. Two paths stay open and are held 
 while a wallet-recovery footer still draws its own buttons), and a dialog's body can still pin a
 `SheetFooter` of its own. Move either onto the bar when you touch it.
 `AdminFieldActionAndFooter.guard` fails on a hand-stacked footer button (`w-full sm:w-auto`) in
-`packages/admin/src` and anchors the `actions` type.
+`packages/hub/src` and anchors the `actions` type.
 
 ```tsx
 // Good: the dialog draws the bar from its props
@@ -198,7 +198,7 @@ and the disabled fill are the shared control's. `AdminFieldGroup` keeps its grou
 Shared has no group field. The family hands the control only layout: room for its icons, the 32px
 inline axis, and, in `AdminSearchToolbar`'s pill, a box with no edge or fill of its own. Views
 render the `Admin*` wrappers, never the controls: a shared `FormField`/`TextInput`/`Textarea`/
-`NativeSelect` render in `packages/admin/src` outside the wrappers' own files fails the
+`NativeSelect` render in `packages/hub/src` outside the wrappers' own files fails the
 wrapper-adoption sweep in `check:design-tokens`. For an inline **setting row** (field title
 left, `Switch` or compact control right), use the shared `FactRow` with no value and the control as
 its `action`, in a `FactList` (DL-109): its label reads as a field title.
@@ -353,7 +353,7 @@ The six enforceable invariants of the Hub finish — treat violations as design 
 
 ## Rule 19: Client Buttons and Controls Come From the Shared Family
 
-In `packages/client`, every action is the shared `Button` (`emphasis` primary / secondary /
+In `packages/app`, every action is the shared `Button` (`emphasis` primary / secondary /
 tertiary), `IconButton`, or `Chip`, and every field a shared field primitive (`TextInput`,
 `Textarea`, `NativeSelect`, `Switch`, `FormattedAmountInput`, `DatePicker`, `FileUploadField`;
 DL-025, DL-031). The primitive owns the corner, one per surface for every emphasis (DL-026): the
@@ -370,7 +370,7 @@ an `<input>` of type `file`, `radio`, `checkbox`, `hidden`, or `range`. A link t
 button is `<Button asChild>`. Radii stay on the scale: no `rounded-sm`, `rounded-3xl`, or
 `rounded-4xl` in client source.
 
-`bun run check --only react-patterns` enforces this rule (`rule-19-client-shared-controls` in
+`bun run check --only react-patterns` enforces this rule (`rule-19-app-shared-controls` in
 `scripts/quality/check-react-patterns.js`) and fails on any hit; there is no baseline.
 
 ```tsx
@@ -399,4 +399,4 @@ Every rule in this file applies root `DESIGN.md` § Interface Principles (ground
 - A write that needs several signatures says how many up front, shows each one landing, and ends on a done state.
 - An organism that writes is handed its target explicitly and has one home; any other mount is a recorded decision.
 
-> Full surface context: [.claude/context/client.md](../context/client.md) / [.claude/context/admin.md](../context/admin.md); implementation runbook: [.claude/skills/design/implementation.md](../skills/design/implementation.md).
+> Full surface context: [.claude/context/app.md](../context/app.md) / [.claude/context/hub.md](../context/hub.md); implementation runbook: [.claude/skills/design/implementation.md](../skills/design/implementation.md).

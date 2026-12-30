@@ -3,12 +3,12 @@ import { PREDICATES, type Predicate } from "../graph/synthetic";
 // The one fixed investigation packet G0 feeds the model. The chunks are invented text written
 // for this spike. Chunk c3 is a distractor: it supports no connection to any target.
 
-export interface SourceChunk {
+interface SourceChunk {
   id: string;
   text: string;
 }
 
-export interface PacketTarget {
+interface PacketTarget {
   id: string;
   kind: "action" | "question" | "concept";
   label: string;

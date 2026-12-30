@@ -153,6 +153,38 @@ describe("operator controls", () => {
     core.db.close();
   });
 
+  it.each([
+    "intake",
+    "media",
+  ])("upgrades the %s version of schema 13 without opening messages", (variant) => {
+    const path = join(dir, "reporting.db");
+    const old = openReportingDatabase(path);
+    if (variant === "intake") {
+      old.exec(
+        "DROP INDEX inbox_waiting_files; ALTER TABLE inbox_events DROP COLUMN waiting_files"
+      );
+    } else {
+      old.exec(
+        "ALTER TABLE inbox_events DROP COLUMN shed_reason; ALTER TABLE model_calls DROP COLUMN person_key"
+      );
+    }
+    old.exec(`INSERT INTO inbox_events (id,provider_realm,event_id,kind,arrival_seq,payload_ciphertext,state,received_at)
+      VALUES ('a','chat','1','message',1,'sealed','quarantined',0),
+             ('b','chat','2','message',2,'sealed','pending',0)`);
+    if (variant === "media") old.exec("UPDATE inbox_events SET waiting_files = 2");
+    old.exec("PRAGMA user_version = 13");
+    old.close();
+    const db = openReportingDatabase(path);
+    try {
+      expect(db.query("SELECT person_key FROM model_calls").all()).toEqual([]);
+      expect(db.query("SELECT shed_reason, waiting_files FROM inbox_events").all()).toEqual(
+        Array(2).fill({ shed_reason: null, waiting_files: variant === "intake" ? 10 : 2 })
+      );
+    } finally {
+      db.close();
+    }
+  });
+
   it("upgrades a database that a branch build already gave a migration's column", () => {
     const adds = REPORTING_MIGRATIONS.findIndex((migration) =>
       migration.columns?.some(({ column }) => column === "acknowledged_at")

@@ -19,10 +19,6 @@ import { captureSendActs } from "../../test-utils/send-acts";
 const TEST_SMART_ACCOUNT = "0x1111111111111111111111111111111111111111" as `0x${string}`;
 const TEST_TX_HASH = "0xabcdef1234567890abcdef1234567890abcdef1234567890abcdef1234567890";
 
-// ============================================
-// Mocks
-// ============================================
-
 const mockSendTransaction = vi.fn().mockResolvedValue(TEST_TX_HASH);
 
 vi.mock("../../../hooks/auth/useAuth", () => ({
@@ -33,10 +29,6 @@ vi.mock("../../../hooks/auth/useAuth", () => ({
     },
     smartAccountAddress: TEST_SMART_ACCOUNT,
   }),
-}));
-
-vi.mock("../../../config/blockchain", () => ({
-  DEFAULT_CHAIN_ID: 11155111,
 }));
 
 vi.mock("../../../config/default-chain", () => ({
@@ -70,25 +62,7 @@ vi.mock("../../../utils/errors/contract-errors", () => ({
   }),
 }));
 
-vi.mock("../../../config/query-keys", () => ({
-  queryKeys: {
-    gardenerProfile: {
-      all: ["greengoods", "gardener-profile"],
-      byAddress: (address: string, chainId: number) => [
-        "greengoods",
-        "gardener-profile",
-        address,
-        chainId,
-      ],
-    },
-  },
-}));
-
 import { useGardenerProfile } from "../../../hooks/gardener/useGardenerProfile";
-
-// ============================================
-// Test Suite
-// ============================================
 
 describe("useGardenerProfile", () => {
   let queryClient: QueryClient;

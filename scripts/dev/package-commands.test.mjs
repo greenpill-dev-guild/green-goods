@@ -22,10 +22,10 @@ import {
 const clearMachine = async () => ({ status: "clear" });
 
 test("package test selections retain their actual scope", () => {
-  const admin = resolve("admin", "test", ["--suite", "hub"]);
+  const admin = resolve("hub", "test", ["--suite", "hub"]);
   assert.equal(ADMIN_HUB_TESTS.length, 13);
   for (const path of ADMIN_HUB_TESTS) {
-    assert.ok(existsSync(new URL(`../../packages/admin/${path}`, import.meta.url)), path);
+    assert.ok(existsSync(new URL(`../../packages/hub/${path}`, import.meta.url)), path);
   }
   assert.ok(ADMIN_HUB_TESTS.includes("src/__tests__/routes/IndexRoute.test.tsx"));
   assert.ok(ADMIN_HUB_TESTS.includes("src/__tests__/components/CanvasLayout.test.tsx"));
@@ -36,7 +36,7 @@ test("package test selections retain their actual scope", () => {
   const live = resolve("shared", "test", ["--scope", "live"]);
   assert.deepEqual(live.steps[0].args.slice(3), SHARED_LIVE_TESTS);
   assert.equal(live.steps[0].env.RUN_LIVE_RPC_TESTS, "true");
-  assert.deepEqual(resolve("client", "test", ["--coverage"]).steps[0].args.slice(1), ["vitest", "run", "--coverage"]);
+  assert.deepEqual(resolve("app", "test", ["--coverage"]).steps[0].args.slice(1), ["vitest", "run", "--coverage"]);
 });
 
 test("Shared CI shards forward through the test wrapper, and coverage shards defer the floors to the merge", () => {
@@ -70,8 +70,8 @@ test("Shared CI shards forward through the test wrapper, and coverage shards def
   ]) {
     assert.throws(() => resolve("shared", "test", args), undefined, args.join(" "));
   }
-  assert.throws(() => resolve("client", "test", ["--shard", "1/2"]));
-  for (const pkg of ["client", "admin", "agent", "indexer"]) {
+  assert.throws(() => resolve("app", "test", ["--shard", "1/2"]));
+  for (const pkg of ["app", "hub", "agent", "indexer"]) {
     assert.throws(() => resolve(pkg, "test", ["--mergeReports"]), /only for Shared/, pkg);
   }
   assert.throws(() => resolve("indexer", "test", ["--scope", "handlers", "--coverage", "--mergeReports"]), /only for Shared/);
@@ -82,11 +82,24 @@ test("agent default and explicit paths preserve Node and SQLite lanes", () => {
   assert.equal(all.steps.length, 2);
   assert.equal(all.steps[0].executable, "node");
   assert.equal(all.steps[1].executable, "bun");
+  assert.deepEqual(all.steps[1].args, ["--bun", "run", "vitest", "run"]);
   assert.equal(all.steps[1].env.AGENT_SQLITE_INTEGRATION, "true");
-  const sqlite = resolve("agent", "test", ["src/__tests__/storage.sqlite.test.ts"]);
+  assert.deepEqual(resolve("agent", "test", ["--scope", "sqlite"]).steps, [all.steps[1]]);
+
+  const storage = "src/__tests__/storage.sqlite.test.ts";
+  const reportFlow = "src/__tests__/reporting/report-flow.sqlite.test.ts";
+  const sqlite = resolve("agent", "test", [storage]);
   assert.equal(sqlite.steps.length, 1);
-  assert.deepEqual(sqlite.steps[0], all.steps[1]);
-  assert.deepEqual(resolve("agent", "test", ["src/__tests__/reporting/report-flow.sqlite.test.ts"]).steps, [all.steps[1]]);
+  assert.deepEqual(sqlite.steps[0], { ...all.steps[1], args: ["--bun", "run", "vitest", "run", storage] });
+  assert.deepEqual(resolve("agent", "test", ["--scope", "sqlite", storage, reportFlow]).steps, [
+    { ...all.steps[1], args: ["--bun", "run", "vitest", "run", storage, reportFlow] },
+  ]);
+
+  const mixed = resolve("agent", "test", ["src/__tests__/handlers.test.ts", reportFlow]);
+  assert.equal(mixed.steps.length, 2);
+  assert.deepEqual(mixed.steps[0].args.slice(1), ["vitest", "run", "src/__tests__/handlers.test.ts"]);
+  assert.deepEqual(mixed.steps[1].args, ["--bun", "run", "vitest", "run", reportFlow]);
+
   assert.equal(resolve("agent", "test", ["--scope", "unit", "--coverage"]).steps[0].args[0], "scripts/run-coverage.mjs");
 });
 
@@ -116,8 +129,8 @@ test("indexer development and Docker actions preserve exact process boundaries",
 });
 
 test("typecheck full keeps frontend solution projects and shared compiler flags", () => {
-  assert.ok(resolve("admin", "typecheck", ["--scope", "full"]).steps[0].args.includes("packages/admin/tsconfig.json"));
-  assert.ok(resolve("client", "typecheck", ["--scope", "full"]).steps[0].args.includes("-b"));
+  assert.ok(resolve("hub", "typecheck", ["--scope", "full"]).steps[0].args.includes("packages/hub/tsconfig.json"));
+  assert.ok(resolve("app", "typecheck", ["--scope", "full"]).steps[0].args.includes("-b"));
   const full = resolve("shared", "typecheck", ["--scope", "full"]);
   assert.equal(full.steps.length, 2);
   assert.ok(full.steps[0].args.includes("--composite"));
@@ -125,14 +138,14 @@ test("typecheck full keeps frontend solution projects and shared compiler flags"
 });
 
 test("format read/write selection preserves package roots", () => {
-  for (const pkg of ["root", "shared", "client", "admin", "agent"]) {
+  for (const pkg of ["root", "shared", "app", "hub", "agent"]) {
     assert.deepEqual(resolve(pkg, "format").steps[0].args, ["format", "--write", pkg === "agent" ? "src" : "."]);
     assert.deepEqual(resolve(pkg, "format", ["--check"]).steps[0].args, ["format", pkg === "agent" ? "src" : "."]);
   }
 });
 
 test("invalid scope and options fail before any subprocess", () => {
-  for (const [pkg, action, args] of [["shared", "test", ["--coverage"]], ["agent", "test", ["--coverage"]], ["indexer", "test", ["--coverage"]], ["indexer", "test", ["--scope", "handlers", "--shard", "1/2"]], ["client", "test", ["--ui"]], ["admin", "test", ["--suite", "hub", "extra.ts"]], ["admin", "test", ["--wat"]], ["shared", "typecheck", ["--scope", "none"]], ["client", "typecheck", ["--scope", "--help"]], ["root", "format", ["--check", "--check"]]]) assert.throws(() => resolve(pkg, action, args));
+  for (const [pkg, action, args] of [["shared", "test", ["--coverage"]], ["agent", "test", ["--coverage"]], ["indexer", "test", ["--coverage"]], ["indexer", "test", ["--scope", "handlers", "--shard", "1/2"]], ["app", "test", ["--ui"]], ["hub", "test", ["--suite", "hub", "extra.ts"]], ["hub", "test", ["--wat"]], ["shared", "typecheck", ["--scope", "none"]], ["app", "typecheck", ["--scope", "--help"]], ["root", "format", ["--check", "--check"]]]) assert.throws(() => resolve(pkg, action, args));
 });
 
 test("package executor stops after failure and preserves process boundaries", async () => {
@@ -147,10 +160,10 @@ test("package executor stops after failure and preserves process boundaries", as
 });
 
 test("package-wide test runs take the machine test lease; focused, watch and live runs do not", () => {
-  for (const [pkg, args] of [["shared", []], ["shared", ["--coverage", "--scope", "all-configured"]], ["shared", ["--shard", "1/2"]], ["client", []], ["admin", []], ["agent", []], ["indexer", []], ["shared", ["--project", "node"]]]) {
+  for (const [pkg, args] of [["shared", []], ["shared", ["--coverage", "--scope", "all-configured"]], ["shared", ["--shard", "1/2"]], ["app", []], ["hub", []], ["agent", []], ["indexer", []], ["shared", ["--project", "node"]]]) {
     assert.equal(resolve(pkg, "test", args).lease.required, true, `${pkg} ${args.join(" ")}`);
   }
-  for (const [pkg, args] of [["shared", ["src/utils/date.test.ts"]], ["shared", ["--watch"]], ["shared", ["--scope", "live"]], ["admin", ["--suite", "hub"]], ["admin", ["--ui"]], ["agent", ["src/__tests__/storage.sqlite.test.ts"]], ["indexer", ["--scope", "handlers", "test/garden.test.ts"]]]) {
+  for (const [pkg, args] of [["shared", ["src/utils/date.test.ts"]], ["shared", ["--watch"]], ["shared", ["--scope", "live"]], ["hub", ["--suite", "hub"]], ["hub", ["--ui"]], ["agent", ["src/__tests__/storage.sqlite.test.ts"]], ["indexer", ["--scope", "handlers", "test/garden.test.ts"]]]) {
     assert.equal(resolve(pkg, "test", args).lease.required, false, `${pkg} ${args.join(" ")}`);
   }
   assert.equal(resolve("shared", "typecheck").lease, null);
@@ -191,7 +204,7 @@ test("a second full run waits for the holder, names it, and starts once it is re
   let polls = 0;
   const second = await acquireTestLease({
     directory,
-    holder: holderRecord({ cwd: "/work/second", package: "client" }),
+    holder: holderRecord({ cwd: "/work/second", package: "app" }),
     timeoutMs: 60_000,
     report: (line) => lines.push(line),
     sleep: async () => {
@@ -221,7 +234,7 @@ test("extra slots let that many full runs proceed at once", async (t) => {
 test("a slot whose holder process is gone is recovered instead of waited on", async (t) => {
   const { directory } = leaseFixture(t);
   mkdirSync(directory, { recursive: true });
-  writeFileSync(join(directory, "slot-0.json"), JSON.stringify({ token: "old", pid: 4_000_000, cwd: "/work/crashed", package: "admin", startedAt: 1 }));
+  writeFileSync(join(directory, "slot-0.json"), JSON.stringify({ token: "old", pid: 4_000_000, cwd: "/work/crashed", package: "hub", startedAt: 1 }));
   const lease = await acquireTestLease({
     directory,
     holder: holderRecord(),
@@ -411,7 +424,7 @@ test("an interrupt releases the lease while the suite runs and while it waits", 
   assert.equal(existsSync(join(directory, "slot-0.json")), false);
 
   const holder = await acquireTestLease({ directory, holder: holderRecord({ cwd: "/work/other" }), timeoutMs: 1_000, report: () => {} });
-  const waiting = executePackageCommand(resolve("client", "test"), {
+  const waiting = executePackageCommand(resolve("app", "test"), {
     signals,
     environment: {},
     leaseDirectory: directory,
@@ -438,7 +451,7 @@ test("Turbo passes lease overrides and the local-gate marker through, and hashes
 });
 
 test("an explicit worker count reaches Vitest through VITEST_MAX_WORKERS, which project configs cannot override", () => {
-  for (const pkg of ["shared", "client", "admin"]) {
+  for (const pkg of ["shared", "app", "hub"]) {
     const step = resolve(pkg, "test", ["--maxWorkers", "1"]).steps[0];
     assert.equal(step.env.VITEST_MAX_WORKERS, "1", pkg);
     assert.equal(step.args.includes("--maxWorkers"), false, pkg);

@@ -309,9 +309,7 @@ export async function bytesOf(file: Blob): Promise<Bytes> {
   return new Uint8Array(await file.arrayBuffer());
 }
 
-// ---------------------------------------------------------------------------
 // EXIF: a TIFF structure, big-endian unless asked otherwise
-// ---------------------------------------------------------------------------
 
 type Directory = "ifd0" | "exif" | "gps";
 /** Text is ASCII, a number a SHORT, pairs RATIONALs, and `points` the offset of another directory. */
@@ -435,10 +433,6 @@ const IPTC_RESOURCE = concat(
   CAMERA_DETAILS.iptcCity
 );
 
-// ---------------------------------------------------------------------------
-// Containers
-// ---------------------------------------------------------------------------
-
 const SOI = [0xff, 0xd8];
 const EOI = [0xff, 0xd9];
 const APP1 = 0xe1;
@@ -500,10 +494,6 @@ function webp(...chunks: Piece[]): Bytes {
   new DataView(size.buffer).setUint32(0, body.length, true);
   return concat("RIFF", size, body);
 }
-
-// ---------------------------------------------------------------------------
-// Bytes
-// ---------------------------------------------------------------------------
 
 function concat(...pieces: Piece[]): Bytes {
   const arrays = pieces.map((piece) =>

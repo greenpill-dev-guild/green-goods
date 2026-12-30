@@ -1,6 +1,5 @@
 import { useReadContract } from "wagmi";
 import { STALE_TIME_RARE } from "../../config/query-keys/constants";
-import type { Address } from "../../types/domain";
 import { COOKIE_JAR_MODULE_ABI } from "../../utils/blockchain/abis/cookie-jar";
 import { getNetworkContracts } from "../../utils/blockchain/contracts";
 import { ZERO_ADDRESS } from "../../utils/blockchain/vaults";
@@ -17,7 +16,7 @@ export function useCookieJarFactoryAddress(options: { enabled?: boolean } = {}) 
 
   const query = useReadContract({
     chainId,
-    address: moduleAddress as Address,
+    address: moduleAddress,
     abi: COOKIE_JAR_MODULE_ABI,
     functionName: "cookieJarFactory",
     query: {
@@ -27,9 +26,9 @@ export function useCookieJarFactoryAddress(options: { enabled?: boolean } = {}) 
   });
 
   const factoryAddress = factoryConfigured
-    ? (configuredFactoryAddress as Address)
+    ? configuredFactoryAddress
     : typeof query.data === "string" && query.data.toLowerCase() !== ZERO_ADDRESS
-      ? (query.data as Address)
+      ? query.data
       : undefined;
 
   return {

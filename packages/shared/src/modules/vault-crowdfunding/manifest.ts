@@ -1,3 +1,4 @@
+import { isNonEmptyString as hasText } from "../../utils/type-guards";
 import type { Address } from "../../types/domain";
 import type { YieldSourceKind } from "../../utils/blockchain/yield-sources";
 import type { OctantVaultShareOwnershipProofInput } from "./card-endow";
@@ -130,9 +131,7 @@ export const EVMAVERICKS_REQUIRED_MANIFEST_FIELDS = [
   "campaignCopy",
 ] as const satisfies readonly OctantVaultManifestField[];
 
-export function hasText(value: unknown): value is string {
-  return typeof value === "string" && value.trim().length > 0;
-}
+export { hasText };
 
 export function hasAddress(value: unknown): value is Address {
   return typeof value === "string" && /^0x[a-fA-F0-9]{40}$/.test(value);

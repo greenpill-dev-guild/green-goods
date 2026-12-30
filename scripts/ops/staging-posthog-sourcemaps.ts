@@ -3,8 +3,8 @@ import { relative, resolve } from "node:path";
 import type { Plugin } from "vite";
 
 const projects = {
-  client: { env: "POSTHOG_CLIENT_ENV_ID", id: "163591" },
-  admin: { env: "POSTHOG_ADMIN_ENV_ID", id: "262122" },
+  app: { env: "POSTHOG_CLIENT_ENV_ID", id: "163591" },
+  hub: { env: "POSTHOG_ADMIN_ENV_ID", id: "262122" },
 } as const;
 
 export function stagingPostHogSourceMaps(
@@ -25,7 +25,7 @@ export function stagingPostHogSourceMaps(
   // Hub Staging still has the original differently cased secret name.
   const token =
     process.env.POSTHOG_CLI_TOKEN?.trim() ||
-    (app === "admin" ? process.env.POStHOG_CLI_TOKEN?.trim() : undefined);
+    (app === "hub" ? process.env.POStHOG_CLI_TOKEN?.trim() : undefined);
   if (!token) {
     console.warn("Staging PostHog source maps skipped: POSTHOG_CLI_TOKEN is missing");
     return;
@@ -34,9 +34,9 @@ export function stagingPostHogSourceMaps(
   const project = projects[app];
   const deployment = process.env.VERCEL_DEPLOYMENT_ID || process.env.VERCEL_URL || version;
   const shouldMap = (moduleIds: readonly string[]) =>
-    app === "admin" ||
+    app === "hub" ||
     moduleIds.some((id) =>
-      /^packages\/(client|shared|contracts)\/(?!node_modules\/)/.test(relative(root, id))
+      /^packages\/(app|shared|contracts)\/(?!node_modules\/)/.test(relative(root, id))
     );
 
   return {
@@ -53,14 +53,14 @@ export function stagingPostHogSourceMaps(
         // The installed App loads hundreds of dependency chunks during startup.
         // Map every chunk that contains Green Goods code while keeping the startup budget.
         const include =
-          app === "client"
+          app === "app"
             ? Object.values(bundle).flatMap((output) =>
                 output.type === "chunk" && shouldMap(output.moduleIds)
                   ? ["--include", "**/" + output.fileName]
                   : []
               )
             : [];
-        if (app === "client" && include.length === 0) {
+        if (app === "app" && include.length === 0) {
           this.error("No first-party App chunks found for the PostHog source maps");
         }
 

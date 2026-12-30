@@ -28,7 +28,6 @@ import GreenGoodsENSABIJson from "@green-goods/contracts/abis/GreenGoodsENS.json
 import ICommitmentPoolingModuleABIJson from "@green-goods/contracts/abis/ICommitmentPoolingModule.json";
 import ICommitmentRegistryABIJson from "@green-goods/contracts/abis/ICommitmentRegistry.json";
 import EASABIJson from "@green-goods/contracts/abis/MockEAS.json";
-// Import deployment configurations
 import deployment42161 from "@green-goods/contracts/deployments/42161-latest.json";
 import rewardSafes42161 from "@green-goods/contracts/deployments/42161-reward-safes.json";
 import deployment42220 from "@green-goods/contracts/deployments/42220-latest.json";
@@ -46,9 +45,6 @@ export const EASABI = EASABIJson as Abi;
 export const GreenGoodsENSABI = GreenGoodsENSABIJson as Abi;
 export const CommitmentPoolingModuleABI = ICommitmentPoolingModuleABIJson as Abi;
 export const CommitmentRegistryABI = ICommitmentRegistryABIJson as Abi;
-
-// Re-export ERC20_ALLOWANCE_ABI from abis barrel for backward compatibility
-export { ERC20_ALLOWANCE_ABI } from "./abis/erc20";
 
 type DeploymentJsonValue =
   | string
@@ -123,14 +119,12 @@ export function getNetworkContracts(chainId: number): NetworkContracts {
     yieldSplitter: asAddress(deployment.yieldSplitter),
     gardensModule: asAddress(deployment.gardensModule),
     greenGoodsENS: asAddress(deployment.greenGoodsENS),
-    // Hypercert marketplace integration
     hypercertExchange: asAddress(deployment.hypercertExchange),
     hypercertMinter: asAddress(deployment.hypercertMinter),
     transferManager: asAddress(deployment.transferManager),
     marketplaceAdapter: asAddress(deployment.marketplaceAdapter),
     hypercertsModule: asAddress(deployment.hypercertsModule),
     strategyHypercertFractionOffer: asAddress(deployment.strategyHypercertFractionOffer),
-    // GreenWill
     greenWill: asAddress(deployment.greenWill),
     commitmentPoolingModule: asAddress(deployment.commitmentPoolingModule),
     commitmentRegistry: asAddress(deployment.commitmentRegistry),

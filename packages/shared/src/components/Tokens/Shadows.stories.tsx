@@ -12,10 +12,6 @@ import React from "react";
  * Component-specific shadows for toggle switches, tooltips, and thumbs.
  */
 
-/* -------------------------------------------------------------------------- */
-/*  Data                                                                       */
-/* -------------------------------------------------------------------------- */
-
 type ShadowToken = {
   name: string;
   cssVar: string;
@@ -120,10 +116,6 @@ const allGroups = [
   { label: "Component Shadows", tokens: componentShadows },
 ];
 
-/* -------------------------------------------------------------------------- */
-/*  Rendering helpers                                                          */
-/* -------------------------------------------------------------------------- */
-
 function ShadowCard({ token }: { token: ShadowToken }) {
   return (
     <div className="flex flex-col gap-3">
@@ -159,10 +151,6 @@ function ShadowGroup({ label, tokens }: { label: string; tokens: ShadowToken[] }
   );
 }
 
-/* -------------------------------------------------------------------------- */
-/*  Meta                                                                       */
-/* -------------------------------------------------------------------------- */
-
 const meta: Meta = {
   title: "Shared/Tokens/Shadows",
   tags: ["autodocs"],
@@ -177,10 +165,6 @@ const meta: Meta = {
 };
 export default meta;
 type Story = StoryObj;
-
-/* -------------------------------------------------------------------------- */
-/*  Stories                                                                     */
-/* -------------------------------------------------------------------------- */
 
 /** All shadow tokens grouped by category. */
 export const Default: Story = {

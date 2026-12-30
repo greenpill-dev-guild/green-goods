@@ -1,4 +1,4 @@
-import type { GardenCommitmentController } from "../src/hooks/client-ui/commitment/controller.types";
+import type { GardenCommitmentController } from "../src/hooks/app-ui/commitment/controller.types";
 import type { ServiceAccessPilot } from "../src/modules/commitment-pooling/service-access-pilot-types";
 import type { ServiceAccessSnapshot } from "../src/modules/commitment-pooling/service-access-types";
 import {
@@ -15,7 +15,7 @@ import { vouchers } from "./voucherPilotFixtures";
  * from Teo's reserve under the allowance he approves for rewards. Its short state is that
  * allowance used up, unless the reserve itself runs short. Fictional, from the design lab.
  */
-export const MEMBER_REWARD_TITLE = "Design the impact website";
+const MEMBER_REWARD_TITLE = "Design the impact website";
 
 export function memberRewardStorySnapshot(
   state: RewardStoryState,

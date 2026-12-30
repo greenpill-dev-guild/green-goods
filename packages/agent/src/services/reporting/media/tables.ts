@@ -6,7 +6,7 @@ import ExcelJS from "exceljs";
  * cells keep their cached result but are marked, and totals are computed here from literal
  * numbers only, so a cached or model-reported total never becomes a report value by itself.
  */
-export interface TableCell {
+interface TableCell {
   sheet: string;
   ref: string;
   row: number;
@@ -213,18 +213,16 @@ export type RangeSum =
 export function sumRange(table: TableExtract, range: string): RangeSum {
   const match = /^(?:(.+)!)?([A-Z]{1,3})(\d{1,6}):([A-Z]{1,3})(\d{1,6})$/i.exec(range.trim());
   if (!match) return { ok: false, reason: "bad_range" };
-  const [, sheetName, fromCol, fromRow, toCol, toRow] = match as unknown as string[];
+  const [, sheetName, fromCol, fromRow, toCol, toRow] = match;
   const sheet = sheetName?.replace(/^'|'$/g, "") ?? table.sheets[0];
-  const [c1, c2] = [columnNumber(fromCol as string), columnNumber(toCol as string)].sort(
-    (a, b) => a - b
-  );
+  const [c1, c2] = [columnNumber(fromCol), columnNumber(toCol)].sort((a, b) => a - b);
   const [r1, r2] = [Number(fromRow), Number(toRow)].sort((a, b) => a - b);
   let total = 0;
   let counted = 0;
   const skipped: string[] = [];
   for (const cell of table.cells) {
-    if (cell.sheet !== sheet || cell.col < (c1 as number) || cell.col > (c2 as number)) continue;
-    if (cell.row < (r1 as number) || cell.row > (r2 as number)) continue;
+    if (cell.sheet !== sheet || cell.col < c1 || cell.col > c2) continue;
+    if (cell.row < r1 || cell.row > r2) continue;
     if (typeof cell.value === "number" && !cell.formula && Number.isFinite(cell.value)) {
       total += cell.value;
       counted += 1;

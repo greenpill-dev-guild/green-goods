@@ -52,18 +52,20 @@ missing; after that, use Bun for repository commands.
 
 ### Public contributors
 
-This path creates a non-secret root `.env` and uses hosted APIs for public browsing.
-It does not require shared team credentials or a local Docker indexer.
+This path creates a non-secret root `.env` and starts the app, hub, docs, and Storybook.
+It needs no shared team credentials and no Docker.
 
 ```bash
 npm run setup -- --profile isolated
-bun run dev:health -- prod
-bun run dev -- prod
+bun run dev:health -- web
+bun run dev -- web
 ```
 
-Open the client URL printed by the launcher. Authentication, uploads, and steward
-workflows may require additional credentials or roles; public browsing does not prove them.
-**This mode uses production APIs and live Arbitrum. Confirmed transactions are real.**
+Open the app URL printed by the launcher. Gardens and other indexed data do not load in
+this mode, because it starts no indexer. To see them, run your own with Docker and an Envio API
+token: follow [Indexed data without team access](ONBOARDING.md#indexed-data-without-team-access).
+Authentication, uploads, and steward workflows may require additional credentials or roles.
+**This mode uses live Arbitrum. Confirmed transactions are real.**
 
 ### Team members
 
@@ -88,7 +90,7 @@ Host setup installs dependencies and reports the environment steps; it does not 
 a secret-filled `.env`. `bun run env:sync` writes one from `env.schema`, resolving its 1Password
 references. Keep personal credentials in the root `.env` and shared references in `env.schema`.
 
-**Default development uses live Arbitrum**, with local client, admin, agent, and indexer
+**Default development uses live Arbitrum**, with local app, hub, agent, and indexer
 services. It does not start Anvil. Wallet and passkey confirmations can send real transactions.
 
 ## Everyday development
@@ -98,13 +100,13 @@ services. It does not start Anvil. Wallet and passkey confirmations can send rea
 | Start the default local services | `bun run dev` |
 | Include docs and Storybook | `bun run dev -- full` |
 | Use an explicit local fork | `bun run dev -- fork` |
-| Start selected services | `bun run dev -- client admin` |
-| Check prerequisites for a mode | `bun run dev:health -- prod` |
+| Start selected services | `bun run dev -- app hub` |
+| Check prerequisites for a mode | `bun run dev:health -- web` |
 | Check running services | `bun run dev:smoke` |
 | Inspect service ownership | `bun run dev -- status` |
 | Preview disposable-artifact cleanup | `bun run dev:clean -- --dry-run` |
 | Select checks for a change | `bun run check --plan -- --intent qa` |
-| Run a focused package test | `bun run --cwd packages/client test path/to/example.test.tsx` |
+| Run a focused package test | `bun run --cwd packages/app test path/to/example.test.tsx` |
 
 Keep the launcher terminal open. **Ctrl-C stops services that launch owns** and preserves
 indexed data. Detached stopping requires the same `GREEN_GOODS_DEV_OWNER` identity;

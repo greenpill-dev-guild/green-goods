@@ -8,7 +8,7 @@
 import { agentMessage } from "../i18n";
 
 /** User input that fails validation (e.g., invalid address, missing fields). */
-export class ValidationError extends Error {
+class ValidationError extends Error {
   override readonly name = "ValidationError";
   constructor(message: string) {
     super(message);
@@ -16,7 +16,7 @@ export class ValidationError extends Error {
 }
 
 /** Caller lacks permission for the requested operation. */
-export class AuthorizationError extends Error {
+class AuthorizationError extends Error {
   override readonly name = "AuthorizationError";
   constructor(message: string) {
     super(message);
@@ -24,7 +24,7 @@ export class AuthorizationError extends Error {
 }
 
 /** An external service (AI, IPFS, platform API) failed. */
-export class ExternalServiceError extends Error {
+class ExternalServiceError extends Error {
   override readonly name = "ExternalServiceError";
   readonly service: string;
 

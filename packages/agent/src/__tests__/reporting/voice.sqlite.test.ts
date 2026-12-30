@@ -51,6 +51,21 @@ function voiceConsents(): number {
 }
 
 describe("voice notes", () => {
+  it("preserves voice consent when a captioned photo exceeds the waiting limit", async () => {
+    voiceOn([]);
+    await sendVoice("first");
+    await harness.press(ADA, "I agree");
+    for (let i = 1; i < 10; i++) await sendVoice("note-" + i);
+    const question = () =>
+      harness.core.db.query("SELECT id, kind FROM conversation_prompts WHERE state = 'open'").get();
+    const current = question();
+    expect(current).toMatchObject({ kind: "voice_consent" });
+    await harness.say(ADA, "Planting by the north fence", {
+      media: [{ providerMediaId: "late-photo", declaredMime: "image/jpeg" }],
+    });
+    expect(question()).toEqual(current);
+  });
+
   it("asks separately before a recording leaves the Agent, then shows what it heard", async () => {
     const openai = voiceOn([SAID, "and watered them"]);
     await sendVoice("voice-1");

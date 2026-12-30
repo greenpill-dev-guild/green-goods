@@ -21,10 +21,11 @@ import {
   commandExists,
   dependencyReadiness,
   commandVersion,
+  inspectPinnedBun,
   inspectPinnedNode,
   inspectPinnedSubmodules,
-  majorVersion,
   readEnginesNodeFloor,
+  readPinnedBunVersion,
   readPinnedNodeVersion,
   resolveSubmoduleSetupAction,
 } from "../lib/dev-shared.js";
@@ -32,6 +33,7 @@ import {
 const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const requiredFoundryVersion = readPinnedFoundryVersion(projectRoot);
 const requiredNodeVersion = readPinnedNodeVersion(projectRoot);
+const requiredBunVersion = readPinnedBunVersion(projectRoot);
 const minimumNodeVersion = readEnginesNodeFloor(projectRoot);
 
 const validProfiles = new Set(["host", "isolated", "cloud"]);
@@ -155,7 +157,6 @@ const isHost = options.profile === "host";
 const isIsolated = options.profile === "isolated";
 const isCloud = options.profile === "cloud";
 
-// Simple color helpers
 const c = {
   reset: "\x1b[0m",
   green: "\x1b[32m",
@@ -179,26 +180,19 @@ function checkCommand(cmd, name) {
 }
 
 function installBun() {
-  log.info("Installing bun...\n");
-  const isWindows = process.platform === "win32";
-
+  log.info(`Installing Bun ${requiredBunVersion}...`);
   try {
-    if (isWindows) {
-      execSync('powershell -c "irm bun.sh/install.ps1 | iex"', {
+    if (process.platform === "win32") {
+      execSync(`powershell -c "& ([scriptblock]::Create((irm https://bun.com/install.ps1))) -Version ${requiredBunVersion}"`, {
         stdio: "inherit",
       });
     } else {
-      execSync("curl -fsSL https://bun.sh/install | bash", { stdio: "inherit" });
+      execSync(`curl -fsSL https://bun.com/install | bash -s bun-v${requiredBunVersion}`, { stdio: "inherit" });
     }
 
-    // Add to PATH for current session
-    const bunBin = isWindows
-      ? `${process.env.USERPROFILE || ""}\\.bun\\bin`
-      : `${process.env.HOME}/.bun/bin`;
-    process.env.PATH = `${bunBin}:${process.env.PATH}`;
-
-    log.success("Bun installed successfully\n");
-    return true;
+    const bunBin = path.join(process.env.BUN_INSTALL || path.join(os.homedir(), ".bun"), "bin");
+    process.env.PATH = `${bunBin}${path.delimiter}${process.env.PATH}`;
+    return checkBunVersion() === "matched";
   } catch {
     log.error("Failed to install bun automatically");
     console.log(`${c.dim}Install manually: https://bun.sh${c.reset}\n`);
@@ -350,19 +344,24 @@ function checkNodeVersion() {
   return node.state !== "mismatched";
 }
 
-function checkVersion(cmd, minVersion, name) {
-  const version = commandVersion(cmd);
-  if (!version) {
-    log.error(`${name} not found`);
-    return false;
+function checkBunVersion() {
+  const bun = inspectPinnedBun({ pinned: requiredBunVersion });
+  if (bun.state === "matched") {
+    log.success(`Bun ${bun.detail}`);
+    return "matched";
   }
-  const major = majorVersion(version);
-  if (major !== null && major >= minVersion) {
-    log.success(`${name} ${version.split("\n")[0]}`);
-    return true;
+  if (bun.state === "mismatched") {
+    log.error(`Bun ${bun.detail}`);
+    console.log(`${c.dim}Fix: ${bun.fix}${c.reset}`);
+    return "mismatched";
   }
-  log.error(`${name} version ${minVersion}+ required`);
-  return false;
+  if (bun.path) {
+    log.warning(`Bun ${bun.detail}`);
+    console.log(`${c.dim}Fix: ${bun.fix}${c.reset}`);
+    return "unknown";
+  }
+  log.error("Bun not found");
+  return "missing";
 }
 
 function checkDocker() {
@@ -483,35 +482,34 @@ function reportEnvState() {
 
 console.log(`\n${c.green}🌱 Green Goods Setup${c.reset}${c.dim} (${options.profile})${c.reset}\n`);
 
-// Check dependencies
 log.info("Checking dependencies...\n");
 const hasNode = checkNodeVersion();
-let hasBun = checkVersion("bun", 1, "bun");
+const bunStatus = checkBunVersion();
 const hasGit = checkCommand("git", "Git");
 const hasDocker = isHost ? checkDocker() : false;
 const hasForge = checkFoundryVersion();
 
 console.log("");
 
-if (!hasNode || !hasGit) {
+if (!hasNode || bunStatus === "mismatched" || bunStatus === "unknown" || !hasGit) {
   log.error("Missing required dependencies. Install them and try again.\n");
   console.log(`${c.dim}Required:${c.reset}
   • Node.js ${minimumNodeVersion} or later in the same major (.mise.toml pins ${requiredNodeVersion}): mise install, or https://nodejs.org
+  • Bun ${requiredBunVersion} (.mise.toml pin): mise install, or mise exec -- <command>
   • Git: https://git-scm.com\n`);
   process.exit(1);
 }
 
 ensurePinnedSubmodules();
 
-if (!hasBun) {
+if (bunStatus === "missing") {
   if (isCloud) {
     log.error("Bun missing in cloud environment — expected to be provided by the runtime image.\n");
     process.exit(1);
   }
   log.warning("Bun not found. Attempting to install...\n");
-  hasBun = installBun();
-  if (!hasBun) {
-    log.error("Bun installation failed. Please install manually.\n");
+  if (!installBun()) {
+    log.error(`Bun ${requiredBunVersion} is required. Run mise install and retry.\n`);
     console.log(`${c.dim}Install: https://bun.sh${c.reset}\n`);
     process.exit(1);
   }
@@ -550,13 +548,13 @@ if (shouldRunInstall()) {
 
 reportEnvState();
 
-// Next steps
 console.log(`${c.green}✓ Setup complete!${c.reset}\n`);
 if (isIsolated) {
   console.log(`${c.cyan}Next steps:${c.reset}
-  1. Check public browsing readiness: bun run dev:health -- prod
+  1. Check frontend readiness: bun run dev:health -- web
   2. Run focused package tests or builds for the task at hand
-  3. Start local browsers with hosted APIs: bun run dev -- prod
+  3. Start the app, hub, docs, and Storybook: bun run dev -- web
+     • With indexed data, using Docker and your own Envio API token: bun run dev -- prod-mirror
   4. Clean local artifacts when done: bun run dev:clean
 
 ${c.dim}Isolated setup avoids host installs, secret resolution, Docker starts, browser launches, and service stops.${c.reset}
@@ -573,7 +571,7 @@ ${c.dim}Isolated setup avoids host installs, secret resolution, Docker starts, b
   5. Select focused checks: bun run check --plan -- --intent qa
 
 ${c.dim}Individual packages:${c.reset}
-  • bun run dev -- client    - React PWA (port 3001)
+  • bun run dev -- app    - React PWA (port 3001)
   • bun run dev -- indexer   - Blockchain indexer GraphQL (port 3006)
   • bun run --cwd packages/contracts dev - Local blockchain (Anvil)
 `);

@@ -46,25 +46,6 @@ export function extractErrorMessage(error: unknown): string {
 }
 
 /**
- * Extract error message with optional fallback
- *
- * @param error - Any error value
- * @param fallback - Fallback message if extraction fails or results in empty string
- * @returns Extracted message or fallback
- *
- * @example
- * ```typescript
- * extractErrorMessageOr(null, "Unknown error")     // "Unknown error"
- * extractErrorMessageOr("", "Default message")     // "Default message"
- * extractErrorMessageOr(new Error("Msg"), "Def")   // "Msg"
- * ```
- */
-export function extractErrorMessageOr(error: unknown, fallback: string): string {
-  const message = extractErrorMessage(error);
-  return message.trim() || fallback;
-}
-
-/**
  * A viem request error quotes the request inside its message: a `URL:` line and a
  * `Request body:` line. Each runs to the next line feed. Other line separators can sit inside
  * the quoted body, so the match stops at a line feed only.

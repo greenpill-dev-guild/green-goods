@@ -1,6 +1,6 @@
 import type { ElementType, HTMLAttributes } from "react";
 
-export interface SheetHeadingProps extends HTMLAttributes<HTMLElement> {
+interface SheetHeadingProps extends HTMLAttributes<HTMLElement> {
   /**
    * The element to render. A heading level by default; `label` or `legend`
    * when the heading names a control or a group of controls.

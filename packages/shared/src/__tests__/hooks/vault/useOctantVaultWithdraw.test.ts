@@ -5,6 +5,9 @@
 
 import { act } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import en from "../../../i18n/en.json";
+import es from "../../../i18n/es.json";
+import pt from "../../../i18n/pt.json";
 import type { Address } from "../../../types/domain";
 import { createTestQueryClient } from "../../test-utils/query-client";
 import { renderHookWithProviders } from "../../test-utils/render-helpers";
@@ -63,6 +66,10 @@ vi.mock("../../../utils/errors/mutation-error-handler", () => ({
 }));
 
 const { useOctantVaultRedeem } = await import("../../../hooks/vault/useOctantVaultWithdraw");
+const { WithdrawalCheckFailedError } = await import("../../../utils/errors/unsent-failures");
+const { logger } = await import("../../../modules/app/logger");
+const { classifyTxError } = await import("../../../utils/errors/tx-error-classifier");
+const { parseContractError } = await import("../../../utils/errors/contract-errors");
 
 describe("hooks/vault/useOctantVaultRedeem", () => {
   beforeEach(() => {
@@ -201,6 +208,47 @@ describe("hooks/vault/useOctantVaultRedeem", () => {
       ).rejects.toThrow(message);
     });
     expect(mockSendContractCall).not.toHaveBeenCalled();
+  });
+
+  it("says withdrawals could not be checked, never unavailable, when no redeem shape answers", async () => {
+    // Each supported redeem shape is tried once, and none answers.
+    for (let shape = 0; shape < 3; shape++)
+      mockReadContract.mockRejectedValueOnce(new Error("rpc down"));
+    const loggerError = vi.spyOn(logger, "error").mockImplementation(() => {});
+    const { result } = renderHookWithProviders(() => useOctantVaultRedeem());
+
+    await act(async () => {
+      await expect(
+        result.current.mutateAsync({ chainId: OCTANT_CHAIN_ID, vaultAddress: VAULT, shares: 400n })
+      ).rejects.toBeInstanceOf(WithdrawalCheckFailedError);
+    });
+    expect(mockReadContract).toHaveBeenCalledTimes(3);
+    expect(mockSendContractCall).not.toHaveBeenCalled();
+    expect(loggerError).toHaveBeenCalledWith(
+      expect.stringContaining("maxRedeem read failed"),
+      expect.objectContaining({ vaultAddress: VAULT })
+    );
+    expect(mockErrorHandler).toHaveBeenCalledWith(
+      expect.any(WithdrawalCheckFailedError),
+      expect.anything()
+    );
+    loggerError.mockRestore();
+  });
+
+  // The form shows this error's translated copy, never the English message, and the toast path
+  // names the same keys.
+  it("gives an unchecked withdrawal copy that exists in every language", () => {
+    const error = new WithdrawalCheckFailedError({ cause: new Error("rpc down") });
+    const view = classifyTxError(error);
+    expect(view.rawMessage).toBe("");
+    const parsed = parseContractError(error);
+    expect(parsed).toMatchObject({ name: "WithdrawalCheckFailed", recoverable: true });
+    expect([parsed.titleKey, parsed.messageKey]).toEqual([view.titleKey, view.messageKey]);
+    for (const catalog of [en, es, pt] as Record<string, string>[]) {
+      expect(catalog[view.titleKey]).toEqual(expect.any(String));
+      expect(catalog[view.messageKey]).toEqual(expect.any(String));
+    }
+    expect((en as Record<string, string>)[view.messageKey]).toBe(error.message);
   });
 
   it("rejects a non-mainnet chain before any read", async () => {

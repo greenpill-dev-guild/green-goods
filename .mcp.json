@@ -10,7 +10,7 @@
     "brave-devtools": {
       "allowed": true,
       "scope": "local-browser-debugging",
-      "surfaces": ["client", "admin", "docs", "storybook"],
+      "surfaces": ["app", "hub", "docs", "storybook"],
       "notes": [
         "WebMCP proof through this wrapper is Brave-only (document.modelContext). Do not point it at Google Chrome, Chrome for Testing, Chromium, or Edge.",
         "The wrapper calls the upstream chrome-devtools-mcp package because that is the protocol package name; the browser executable must still be Brave.",

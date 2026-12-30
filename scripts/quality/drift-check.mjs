@@ -111,6 +111,19 @@ export const scopes = {
       // unparseable sidecar/baseline/anchor) — distinct from semantic drift.
       infraExitCode: 2,
     },
+    {
+      id: "ontology-evidence",
+      label: "Ontology evidence",
+      command: ["node", "scripts/quality/check-ontology.mjs", "--old-evidence"],
+      route: "re-check it (.claude/context/ontology.md#old-evidence)",
+      severity: "low",
+      infraExitCode: 2,
+      warningPattern: /^ontology-evidence: \d+ record/m,
+      // Old evidence is a list of work, not a fault in anyone's change, so it never fails the run.
+      advisory: true,
+      // One line for each record, so the usual tail would cut the list.
+      outputLines: Infinity,
+    },
   ],
 };
 
@@ -167,10 +180,10 @@ export function fullOutput(stdout, stderr) {
   return [stdout, stderr].filter(Boolean).join("\n").trim();
 }
 
-export function tailOutput(stdout, stderr) {
+export function tailOutput(stdout, stderr, lines = 16) {
   const output = fullOutput(stdout, stderr);
   if (!output) return "";
-  return output.split("\n").slice(-16).join("\n");
+  return output.split("\n").slice(-lines).join("\n");
 }
 
 export function checksForScope(scope) {
@@ -190,7 +203,7 @@ export function statusForCheck(check, exitCode, output) {
 
 export function checkResultFromOutput(check, { exitCode = 0, stdout = "", stderr = "", durationMs = 0 }) {
   const output = fullOutput(stdout, stderr);
-  const outputTail = tailOutput(stdout, stderr);
+  const outputTail = tailOutput(stdout, stderr, check.outputLines);
   const status = statusForCheck(check, exitCode, output);
 
   return {
@@ -212,6 +225,7 @@ export function checkResultFromOutput(check, { exitCode = 0, stdout = "", stderr
     duration_ms: durationMs,
     route: check.route,
     severity: check.severity,
+    advisory: status === "warn" && check.advisory === true,
   };
 }
 
@@ -271,6 +285,7 @@ export function findingFromCheck(check, index) {
     title: `${check.label} drift detected`,
     evidence: check.command,
     recommended_route: check.route,
+    advisory: check.advisory,
     summary: check.summary,
     output_tail: check.output_tail,
   };
@@ -281,7 +296,7 @@ export function buildReport({ scope = "all", run = runCheck, git = collectGitCon
   const findings = checks.filter((check) => check.status !== "pass").map(findingFromCheck);
 
   return {
-    ok: findings.length === 0,
+    ok: findings.every((finding) => finding.advisory),
     scope,
     generated_at: now().toISOString(),
     git,
@@ -321,7 +336,7 @@ export function printText(report) {
   console.log("## Findings");
   for (const finding of report.findings) {
     console.log(
-      `${finding.id}. [${finding.severity.toUpperCase()}] ${finding.category}: ${finding.title}`,
+      `${finding.id}. [${finding.severity.toUpperCase()}] ${finding.category}: ${finding.title}${finding.advisory ? " (advisory)" : ""}`,
     );
     console.log(`   Evidence: \`${finding.evidence}\``);
     console.log(`   Route: \`${finding.recommended_route}\``);

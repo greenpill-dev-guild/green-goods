@@ -64,7 +64,7 @@ export function SheetGrip({ testId, dragHandlers }: SheetGripProps) {
   );
 }
 
-export interface SheetHeaderProps {
+interface SheetHeaderProps {
   title: ReactNode;
   /** Id of the default title element, for the dialog's `aria-labelledby`. Ignored with `titleAs`. */
   titleId?: string;

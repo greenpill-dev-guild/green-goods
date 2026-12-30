@@ -15,7 +15,7 @@ export type DetectedType =
   | { kind: "video"; mime: string }
   | { kind: "unsupported"; reason: UnsupportedReason };
 
-export type UnsupportedReason =
+type UnsupportedReason =
   | "unknown_format"
   | "legacy_office"
   | "macro_enabled"

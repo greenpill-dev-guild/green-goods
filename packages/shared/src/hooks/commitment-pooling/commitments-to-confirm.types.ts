@@ -2,7 +2,7 @@
  * The shapes the confirmation queue is read in: a garden's own group, the
  * reader's own confirmations in their pools, the rows only a steward's
  * fallback can still confirm, and the disputed records of the reader's pools,
- * each with the pool it actually lives in. Split out of
+ * each with the pool it actually lives in. Kept apart from
  * `useCommitmentsToConfirm`, which is at its source-structure cap; the hook
  * re-exports every name.
  */

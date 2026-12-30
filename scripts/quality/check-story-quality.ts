@@ -3,8 +3,8 @@
  *
  * Keeps the design-system Storybook surface deterministic and agent-readable without
  * turning coverage into a broad visual-audit pass. Scope is intentionally
- * narrow: admin stories, shared Canvas stories consumed by admin shell work,
- * token contract stories, and curated client PWA/public shell stories.
+ * narrow: hub stories, shared Canvas stories consumed by hub shell work,
+ * token contract stories, and curated app PWA/public shell stories.
  *
  * Usage: bun run scripts/quality/check-story-quality.ts
  */
@@ -34,14 +34,14 @@ const A11Y_STORY_SCOPABLE_RULES = new Set(["heading-order", "landmark-unique"]);
 const A11Y_PREVIEW_SCOPABLE_RULES = new Set(["region"]);
 // Every extension Storybook loads stories from (packages/shared/.storybook/main.ts).
 const A11Y_STORY_GLOBS = [
-  "packages/admin/src/**/*.stories.{ts,tsx}",
-  "packages/client/src/**/*.stories.{ts,tsx}",
+  "packages/hub/src/**/*.stories.{ts,tsx}",
+  "packages/app/src/**/*.stories.{ts,tsx}",
   "packages/shared/src/**/*.stories.{ts,tsx}",
   "packages/shared/.storybook/**/*.stories.{ts,tsx}",
 ] as const;
 
 const TARGET_GLOBS = [
-  "packages/admin/src/**/*.stories.tsx",
+  "packages/hub/src/**/*.stories.tsx",
   "packages/shared/src/components/Canvas/**/*.stories.tsx",
 ] as const;
 
@@ -54,12 +54,12 @@ const TARGET_FILES = [
   "packages/shared/src/components/Dialog/PwaSheet.stories.tsx",
   "packages/shared/src/components/Tokens/Animations.stories.tsx",
   "packages/shared/src/components/Vault/AssetSelector.stories.tsx",
-  "packages/client/src/components/Layout/AppBar.stories.tsx",
-  "packages/client/src/components/Communication/Offline/OfflineIndicator.stories.tsx",
-  "packages/client/src/components/Sheets/AppSheet.stories.tsx",
-  "packages/client/src/components/Navigation/SiteHeader.stories.tsx",
-  "packages/client/src/views/PwaProtectedSurfaces.stories.tsx",
-  "packages/client/src/views/PublicBrowserSurfaces.stories.tsx",
+  "packages/app/src/components/Layout/AppBar.stories.tsx",
+  "packages/app/src/components/Communication/Offline/OfflineIndicator.stories.tsx",
+  "packages/app/src/components/Sheets/AppSheet.stories.tsx",
+  "packages/app/src/components/Navigation/SiteHeader.stories.tsx",
+  "packages/app/src/views/PwaProtectedSurfaces.stories.tsx",
+  "packages/app/src/views/PublicBrowserSurfaces.stories.tsx",
 ] as const;
 
 interface Finding {
@@ -729,8 +729,19 @@ function a11yListGrowth(
   // Before the list existed on the base branch there is nothing to grow from.
   if (shown.status !== 0) return [];
   const previous = new Set(read(shown.stdout));
+  // A moved story keeps its entry, as long as the entry for its old path left the list with it.
+  const listed = new Set(current);
+  const movedFrom = new Map<string, string>();
+  const renames = git("diff", "-M", "--diff-filter=R", "--name-status", "-z", ref).stdout.split("\0");
+  for (let index = 0; index + 2 < renames.length; index += 3) movedFrom.set(renames[index + 2], renames[index + 1]);
+  const kept = (key: string) => {
+    const [file, ...rest] = key.split("::");
+    const from = movedFrom.get(file);
+    const original = from && [from, ...rest].join("::");
+    return Boolean(original) && previous.has(original as string) && !listed.has(original as string);
+  };
   return current
-    .filter((key) => !previous.has(key))
+    .filter((key) => !previous.has(key) && !kept(key))
     .map((key) => ({
       file: path,
       line: 1,

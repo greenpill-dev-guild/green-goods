@@ -77,8 +77,28 @@ describe("modules/job-queue/db", () => {
     expect(after).toBeUndefined();
   });
 
+  it("keeps cached uploads but hides a stale total when edited work is requeued offline", async () => {
+    const files = { photo: { attachmentId: "photo", contentHash: "photo", cid: "cid-photo" } };
+    const checkpoint = { files, submittedAt: "2026-12-25", expectedFiles: 1 };
+    const id = await jobQueueDB.addJob({
+      kind: "work",
+      payload: {
+        media: [createMockFile("photo", "photo.jpg", "image/jpeg")],
+        audioNotes: [createMockFile("audio", "note.webm", "audio/webm")],
+        uploadCheckpoint: checkpoint,
+      },
+      chainId: 11155111,
+      userAddress: TEST_USER_ADDRESS,
+    } as Parameters<typeof jobQueueDB.addJob>[0]);
+    const job = await jobQueueDB.getJob(id);
+    await jobQueueDB.deleteJob(id);
+    expect(job?.payload).toMatchObject({ uploadCheckpoint: { files } });
+    expect(job?.payload).not.toHaveProperty("uploadCheckpoint.expectedFiles");
+    expect(checkpoint.expectedFiles).toBe(1);
+  });
+
   describe("Add and Send admission", () => {
-    const owner = "0x1111111111111111111111111111111111111111";
+    const owner = "0x1111111111111111111111111111111111111111" as const;
     const chainId = 42161;
     const proof = {
       commitmentId: 9n,

@@ -43,8 +43,8 @@ function subscribeSharedLock(key: string, listener: () => void) {
   }
   listeners.add(listener);
   return () => {
-    listeners!.delete(listener);
-    if (listeners!.size === 0) {
+    listeners.delete(listener);
+    if (listeners.size === 0) {
       sharedLockListeners.delete(key);
     }
   };
@@ -83,7 +83,6 @@ export function useMutationLock(key?: string) {
   const runWithLock = useCallback(
     <TResult>(fn: () => Promise<TResult>): Promise<TResult> => {
       if (key) {
-        // Shared lock path
         const lock = getSharedLock(key);
         if (lock.isSubmitting && lock.promise) {
           return lock.promise as Promise<TResult>;

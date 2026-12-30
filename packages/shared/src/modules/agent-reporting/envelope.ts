@@ -203,7 +203,7 @@ export function buildEnvelope<T extends UnsignedEnvelope>(
     gardenAddress: input.gardenAddress.toLowerCase() as Hex,
     easAddress: deployment.easAddress.toLowerCase() as Hex,
     schemaUID: schema.schemaUID,
-  } as unknown as UnsignedEnvelope;
+  } as UnsignedEnvelope;
   const encodedData = encodeSchemaData(schema.schema, schemaValues(unsigned));
   const call = attestCall(
     unsigned.easAddress,

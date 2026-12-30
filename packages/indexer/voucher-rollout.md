@@ -10,7 +10,8 @@ leave production running unchanged.
 - Project: [greenpill-dev-guild / green-goods](https://envio.dev/app/greenpill-dev-guild/green-goods).
 - Indexer Directory: `packages/indexer`; Config File: `config.yaml`.
 - Git Release Branch currently reads `main`; automatic deployment is disabled.
-- Public GraphQL endpoint: `https://indexer.hyperindex.xyz/0bf0e0f/v1/graphql`.
+- Hosted GraphQL endpoint: read it from the project above. Keep the address out of this
+  repository, because its queries use the team's credits.
 
 The current endpoint answers HTTP 200 but rejects `VoucherServiceSetup` as an unknown field.
 The candidate already contains the voucher schema, event handlers and deployed endpoint pins.

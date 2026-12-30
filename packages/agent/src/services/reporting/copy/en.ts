@@ -52,6 +52,10 @@ export const EN_REPORTING_COPY = {
   "language.pt": "Português",
   "intake.paused":
     "Reporting is paused for maintenance. Your message is saved and I'll reply when it resumes. Support: {support}",
+  "intake.limited":
+    "I couldn't process everything you sent. Wait a few minutes, then resend what I missed or tap the button again.",
+  "media.storageFull":
+    "There isn't room for this file. Try a smaller file. Canceling an unfinished report you no longer need frees up its private storage.",
   "media.photoAdded": "Photo added to your report.",
   "media.photosAdded": "{count} photos added to your report.",
   "media.stillAdding":
@@ -323,6 +327,10 @@ export const EN_REPORTING_COPY = {
   "publish.published": "Your report is published ✅",
   "grant.active":
     "Reporting in chat is on for {garden} until {until}. I'll still ask you to confirm each report.",
+  "grant.checking":
+    "I can't tell yet whether it was sent. I'm checking the chain and won't send it again. I'll tell you what I find.",
+  "link.mediaLimit":
+    "I can't link these chats yet. Together they have too many files waiting or stored.",
   "grant.unavailable":
     "I can't publish this one from chat: the reporting permission is paused, used up or has ended. Confirm again and I'll send you a page to sign it yourself.",
   "grant.paused":

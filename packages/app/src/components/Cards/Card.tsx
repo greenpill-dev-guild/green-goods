@@ -1,0 +1,59 @@
+import { cn } from "@green-goods/shared/utils/styles/cn";
+import * as React from "react";
+import { tv, type VariantProps } from "tailwind-variants";
+
+const cardVariants = tv({
+  // The one card surface (.gg-card in shared theme.css, F7): fill, edge, faint shadow, 24px.
+  base: "gg-card flex gap-0.5 justify-between p-1 px-4",
+  variants: {
+    variant: {
+      primary: "",
+      avatar: "",
+    },
+    mode: {
+      "no-outline": "border-0 shadow-none",
+      outline: "",
+      filled: "bg-card border-0 shadow-none",
+    },
+    size: {
+      large: "min-h-18",
+      small: "h-auto py-4",
+    },
+    shadow: {
+      "no-shadow": "shadow-none",
+      shadow: "shadow-md",
+    },
+    animating: {
+      default:
+        "active:brightness-102 transition-[background-color,filter,box-shadow,transform,scale] duration-[var(--spring-spatial-fast-duration)] ease-[var(--spring-spatial-fast-easing)]",
+      none: "",
+    },
+  },
+  defaultVariants: {
+    variant: "primary",
+    mode: "outline",
+    size: "large",
+    animating: "default",
+  },
+});
+
+type CardVariantProps = VariantProps<typeof cardVariants>;
+
+export type CardRootProps = React.HTMLAttributes<HTMLDivElement> &
+  CardVariantProps & {
+    asChild?: boolean;
+  };
+
+const Card = React.forwardRef<HTMLDivElement, CardRootProps>(
+  ({ className, variant, mode, size, ...props }, ref) => {
+    const classes = cardVariants({ variant, mode, size, class: className });
+    return <div ref={ref} className={cn(classes)} {...props} />;
+  }
+);
+Card.displayName = "Card";
+
+const FlexCard = React.forwardRef<HTMLDivElement, CardRootProps>(({ className, ...props }, ref) => (
+  <Card ref={ref} className={cn("flex flex-row items-center gap-3 grow", className)} {...props} />
+));
+
+export { Card, FlexCard };

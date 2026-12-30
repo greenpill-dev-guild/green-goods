@@ -30,9 +30,9 @@
   },
   "taxonomy": {
     "initiative": "protocol-readiness",
-    "tracks": ["agent", "admin", "shared"],
+    "tracks": ["agent", "hub", "shared"],
     "work_types": ["research", "implementation"],
-    "surfaces": ["packages/shared", "packages/admin", "packages/agent", "docs"],
+    "surfaces": ["packages/shared", "packages/hub", "packages/agent", "docs"],
     "depends_on_features": []
   },
   "notes": [
