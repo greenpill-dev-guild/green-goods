@@ -1,7 +1,7 @@
 import { type AttemptRecord, latestAttempt, updateAttempt } from "./attempts";
 import { invalidateConfirmation } from "./confirmations";
 import { commitLifecycle } from "./coordinator/draft-commit";
-import { DraftContentUnavailableError, type DraftRecord, loadDraft } from "./drafts";
+import { type DraftRecord, loadReadableDraft } from "./drafts";
 import { releaseGrantBudget } from "./grants-store";
 import { enqueueJob } from "./jobs";
 import { setOperationState } from "./operations";
@@ -21,16 +21,6 @@ export function deletionRequested(core: ReportingCore, draftId: string): boolean
       .query("SELECT 1 FROM work_drafts WHERE id = $id AND deletion_requested_at IS NOT NULL")
       .get({ id: draftId }) !== null
   );
-}
-
-/** The draft with its private content, or null once retention has removed that. */
-export function draftIfKept(core: ReportingCore, draftId: string): DraftRecord | null {
-  try {
-    return loadDraft(core, draftId);
-  } catch (error) {
-    if (error instanceof DraftContentUnavailableError) return null;
-    throw error;
-  }
 }
 
 /**
@@ -62,7 +52,7 @@ export function enqueueDeletedPurge(core: ReportingCore, draftId: string): void 
  */
 export function endDeletedReport(core: ReportingCore, draftId: string | null): void {
   if (!draftId || !deletionRequested(core, draftId)) return;
-  const draft = draftIfKept(core, draftId);
+  const draft = loadReadableDraft(core, draftId);
   if (!draft) return;
   closeReport(core, draft, false);
   enqueueDeletedPurge(core, draftId);
@@ -78,7 +68,11 @@ function neverSubmitted(core: ReportingCore, attempt: AttemptRecord): boolean {
   if (attempt.mode === "activation") return attempt.state === "wallet_pending";
   if (attempt.mode !== "delegated") return false;
   if (attempt.state === "reserved") return true;
-  return attempt.state === "signed" && !handedOff(core, attempt.id);
+  return (
+    attempt.state === "signed" &&
+    attempt.reasonCode !== "handoff_unknown" &&
+    !handedOff(core, attempt.id)
+  );
 }
 
 function handedOff(core: ReportingCore, attemptId: string): boolean {
@@ -138,7 +132,7 @@ export function deleteOpenReports(core: ReportingCore, participantId: string): v
         "UPDATE work_drafts SET deletion_requested_at = COALESCE(deletion_requested_at, $now) WHERE id = $id"
       )
       .run({ id, now: core.clock.now() });
-    const draft = draftIfKept(core, id);
+    const draft = loadReadableDraft(core, id);
     if (draft) deleteOpenReport(core, draft);
   }
 }

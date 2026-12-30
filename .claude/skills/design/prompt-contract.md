@@ -2,7 +2,7 @@
 
 Stable vocabulary and never-use list for prompting AI design tools or coding agents to generate admin UI that aligns with the Green Goods Hub.
 
-> **Companion**: The `client` surface uses a warmer, more expressive palette of vocabulary anchored in the root `DESIGN.md`. This file is Hub-specific: the steward workspace's framing.
+> **Companion**: The App uses a warmer, more expressive palette of vocabulary anchored in the root `DESIGN.md`. This file is Hub-specific: the steward workspace's framing.
 
 ## Stable Prompt Core
 
@@ -16,7 +16,7 @@ The Hub and the installed app speak one Warm Earth language. The Hub's strict Ma
 
 - **Shared with the app**: Plus Jakarta Sans with one set of type role names (DL-096); the linen canvas with white cards and one warm dark ladder (DL-097); the control-grade outline and one solid focus ring (DL-098); one count badge (DL-099); the app's equal-width tabs with the tinted active cell (DL-100); capsule chips with one selected fill (DL-101); one card surface and the shared item row (DL-102), which carries a jar's or a vault's amount in its right slot and opens the item's page in place (DL-113); the fact row, a label beside its value in divided rows (DL-109); the person row, led by the person's avatar with their highest role as its one chip and every name from the shared address display (DL-112); the app's bottom sheet on phones (DL-104); one field anatomy, the label above an outlined box and a two-line message line (DL-105), whose box is the shared control, as the filter chip is the shared chip (DL-116); the active-tab pill on the bottom bar (DL-107); solid surfaces (DL-108); one action picker of banner cards in a listbox (DL-111); every action button the shared Button and IconButton on the Hub's tiers, with DL-115's code change, while the three tonal choices keep the Hub's pill until phase 2 (DL-115); and beneath them concentric geometry, spring motion tokens, role hierarchy (canvas/ink/stone/green accent), 4 disclosure layers and 5 Z-layers. Each shared piece that follows arrives with its decision-log row.
 - **The Hub's own dials**: Standard motion scheme (never Expressive); translucency restricted to the Navigation/FAB **Controlled Chrome**: flat 85% surface + 12px blur + warm ambient shadow + 1px ink ring (rules in `admin-m3-tokens.css`), never "liquid glass", while every dialog and side-sheet surface is solid and `MainSheet` is transparent; transparent admin `AppBar` root over the workspace canvas; the reduced admin radius scale 4/8/12/16/9999 plus the shared card's 24px corner (DL-102), where every button is a pill and the FAB is a capsule at both sizes (DL-010); the compact control metric 28/32/36/40/44 (DL-011: buttons 28/32/40, fields 44, toolbar pills 36); inline filter chips and sort in the toolbar (DL-082); a tone per workspace on a fixed budget (§ Workspace Tone below); Title Case action labels in en (DL-012); no organic/hero shapes; no decorative color.
-- **What leaves with the rule**: each piece Material 3 used to justify gives way to the shared piece in its own change: the gray count chip, the underline tab rail, the 8px chip, elevation as a card's surface with the 12px card corner, the warm gray phone sheet and the filled field with an underline give way to the shared count badge, the app's equal-width tabs, capsule chips, the shared card, the app's bottom sheet and the outlined field (DL-099, DL-100, DL-101, DL-102, DL-104 and DL-105). Each lands in its own change, and until it does the component keeps its old anatomy, so check the component before relying on the new one; describe each piece as `packages/admin/DESIGN.md` does. The `--m3-*` token names stay as an internal layer.
+- **What leaves with the rule**: each piece Material 3 used to justify gives way to the shared piece in its own change: the gray count chip, the underline tab rail, the 8px chip, elevation as a card's surface with the 12px card corner, the warm gray phone sheet and the filled field with an underline give way to the shared count badge, the app's equal-width tabs, capsule chips, the shared card, the app's bottom sheet and the outlined field (DL-099, DL-100, DL-101, DL-102, DL-104 and DL-105). Each lands in its own change, and until it does the component keeps its old anatomy, so check the component before relying on the new one; describe each piece as `packages/hub/DESIGN.md` does. The `--m3-*` token names stay as an internal layer.
 - **Why**: stewards use both surfaces in one sitting. When the pieces they meet on both are the same, switching keeps one mental model, while density, pills, tones and navigation still say which surface they are on. Stewards scanning a queue need motion that aids, not entertains. The Hub inherits warmth; it does not perform it.
 
 If you would not ship a move on Linear, GitHub, or Stripe Dashboard, it does not belong in the Hub, regardless of what the Warm Earth language permits in client flows.
@@ -38,11 +38,11 @@ The canonical admin overlay is the centered **`AdminDialog`** (its own surface: 
 - **<640px**: identical presentation to AdminDialog's mobile bottom sheet: the shared sheet material, the grip and the shared `SheetHeader` with Close on the title's line and no permanent rule; the panel's `SheetBody` shows a hairline only while it scrolls (DL-104). On mobile only the notification bell opens it: Profile and Settings live in the Profile tab (`/profile`, tabs **Profile | Settings**; the page reads Profile like the desktop sheet).
 - **Global chrome tone**: these surfaces are account chrome, not workspace content, so they pass `tone="review"` (neutral steward accent), never the active garden's tint.
 - **Content contract**: panels own their body. Compose `SheetBody` (scrolling middle) and optionally `SheetFooter` (pinned bar) inside the sheet; the shell adds no padding, so panel and shell padding never stack.
-- **Scope is enforced**: only `CanvasLayout` may render `<AdminSideSheet`, and the right-sheet registry is locked to the three content ids (`packages/admin/src/__tests__/components/AdminSideSheetStandard.guard.test.ts`). Adding a fourth side-sheet surface is a design decision, not a code edit.
+- **Scope is enforced**: only `CanvasLayout` may render `<AdminSideSheet`, and the right-sheet registry is locked to the three content ids (`packages/hub/src/__tests__/components/AdminSideSheetStandard.guard.test.ts`). Adding a fourth side-sheet surface is a design decision, not a code edit.
 
 ### Dialog size & variant standard (shipped scale: do not invent tiers)
 
-`AdminDialog` has a **3-tier size scale** (DL-215). Size is a signal of what kind of action the dialog hosts, not a per-modal aesthetic choice (rationale comments live beside `sizeClasses` in `packages/admin/src/components/AdminDialog.tsx`):
+`AdminDialog` has a **3-tier size scale** (DL-215). Size is a signal of what kind of action the dialog hosts, not a per-modal aesthetic choice (rationale comments live beside `sizeClasses` in `packages/hub/src/components/AdminDialog.tsx`):
 
 | Size | Desktop width | Phone sheet tier (DL-014) | Hosts | Examples |
 |------|---------------|---------------------------|-------|----------|
@@ -53,7 +53,7 @@ The canonical admin overlay is the centered **`AdminDialog`** (its own surface: 
 - **Multi-step flows use `size="flow" variant="flow" className={ADMIN_FLOW_DIALOG_CLASS}`**: an 85dvh desktop card (1024px wide) and `full` (85dvh) phone bottom sheet whose class constant lives beside `AdminDialog` so flows cannot drift. `small` and `medium` fit content up to 85dvh on desktop before scrolling inside with header and actions pinned. Never re-derive those dimensions per flow.
 - **Variants:** `standard` (default) · `confirm` (use `AdminConfirmDialog`) · `palette` (command palette only, `medium` pinned 96px from top) · `flow` (multi-step action flows).
 - **Tone is required on workspace-owned dialogs.** The dialog portals to `<body>`, escaping the route's `[data-tone]` scope. Pass the workspace `tone` (`review`/`garden`/`community`/`actions`) or the accent falls back to the neutral `home` default.
-- **Never** pass an out-of-scale size (the legacy `sm`/`md`/`lg`/`xl`/`2xl` sizes were replaced by `small`/`medium`/`flow`) or an ad-hoc `max-w-*` override; the only sanctioned width override is `ADMIN_FLOW_DIALOG_CLASS`. Enforced by `packages/admin/src/__tests__/components/AdminDialogStandard.guard.test.ts`.
+- **Never** pass an out-of-scale size (the legacy `sm`/`md`/`lg`/`xl`/`2xl` sizes were replaced by `small`/`medium`/`flow`) or an ad-hoc `max-w-*` override; the only sanctioned width override is `ADMIN_FLOW_DIALOG_CLASS`. Enforced by `packages/hub/src/__tests__/components/AdminDialogStandard.guard.test.ts`.
 - **Mobile modal safety is built in** (viewport-capped width + bottom-sheet presentation at 375px), so consumers must not restate `max-w-[calc(100vw-2rem)]`-style guards from `.claude/rules/frontend-design.md` Rule 14; the base component owns it.
 
 ## Action Surfaces Confirm Before Discarding
@@ -98,7 +98,7 @@ Use these terms when describing admin UI:
 
 ## Never Use (in admin prompts)
 
-> **Machine policy**: the full admin-banned phrase list lives in [`scripts/data/banned-vocabulary.json`](../../../scripts/data/banned-vocabulary.json) (`prompt_vocabulary_admin_banned`). `bun run check --only vocabulary` reads the same file for lint-enforced cross-surface terms.
+> **Machine policy**: the full admin-banned phrase list lives in [`scripts/data/banned-vocabulary.json`](../../../scripts/data/banned-vocabulary.json) (`prompt_vocabulary_hub_banned`). `bun run check --only vocabulary` reads the same file for lint-enforced cross-surface terms.
 
 The categories below are contract-specific framing: *why* admin output should reject these patterns. The exact phrase set is the glossary's job:
 
@@ -171,7 +171,7 @@ The admin speaks **about the work, to the steward**. The client speaks **to the 
 
 AI design tools MUST map generated output to these existing exports. Do not invent component names. Flag missing primitives instead.
 
-**Layout shell**: `AppBar`, `MainSheet`, and `NavigationBar` (+ the FAB dock) live in the forked shell `packages/admin/src/components/Shell/` (styling in JSX); `packages/admin/src/components/Layout/` keeps `CanvasLayout`, `PageHeader`, `CanvasRouteFrame`, and the rest:
+**Layout shell**: `AppBar`, `MainSheet`, and `NavigationBar` (+ the FAB dock) live in the forked shell `packages/hub/src/components/Shell/` (styling in JSX); `packages/hub/src/components/Layout/` keeps `CanvasLayout`, `PageHeader`, `CanvasRouteFrame`, and the rest:
 
 | Component | Role |
 |-----------|------|
@@ -184,7 +184,7 @@ AI design tools MUST map generated output to these existing exports. Do not inve
 | `NavigationBar` | Bottom workspace tabs: Review, Garden, Community, Actions (+ mobile-only Profile tab); symbol-first; role-adaptive |
 | `FabButton` (`Shell/FabButton`) | Per-workspace primary action in the nav shell, a capsule at both sizes (`rounded-full`): 48px dock circle, 56px extended floating capsule with label (DL-010); integrated via `FabProvider` |
 
-**Admin wrappers** (exported from `packages/admin/src/components/Admin*.tsx`, where the filesystem is the roster of record; `AdminConfirmDialog` lives in `AdminDialog.tsx` and `AdminSelect`/`AdminTextArea` in `AdminTextField.tsx`; `AdminLoadingScreen` and `AdminSignIn` are screens, not wrappers):
+**Admin wrappers** (exported from `packages/hub/src/components/Admin*.tsx`, where the filesystem is the roster of record; `AdminConfirmDialog` lives in `AdminDialog.tsx` and `AdminSelect`/`AdminTextArea` in `AdminTextField.tsx`; `AdminLoadingScreen` and `AdminSignIn` are screens, not wrappers):
 
 `AdminCard` · `AdminCheckbox` · `AdminChoiceGroup` · `AdminConfirmDialog` · `AdminDialog` · `AdminDialogHeader` · `AdminFieldGroup` · `AdminFilterChip` · `AdminInlineField` · `AdminInputChip` · `AdminLinearProgress` · `AdminListRow` · `AdminReasonDialog` · `AdminSearchToolbar` · `AdminSelect` · `AdminSelectableCard` · `AdminSideSheet` · `AdminSortSelect` · `AdminTabRail` · `AdminTextArea` · `AdminTextField` · `AdminTooltip` · `AdminUploadConsentDialog` · `AdminViewActions`
 
@@ -212,7 +212,7 @@ All sit on the compact metric and the reduced admin shape scale, 4/8/12/16/9999 
 - [ai-ui-brief.md](./ai-ui-brief.md): Reusable AI UI/CSS build brief and external reference role map
 - [SKILL.md](./SKILL.md): Design philosophy, paradigms, admin carve-out
 - Root `DESIGN.md`: Canonical Warm Earth DesignMD tokens + creative brief
-- `packages/admin/DESIGN.md`: Admin-specific DesignMD dialect
+- `packages/hub/DESIGN.md`: Admin-specific DesignMD dialect
 
 ## Why This Contract Exists
 

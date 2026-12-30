@@ -1,11 +1,11 @@
 // Shared launch membership and diagnostic routing. No environment or process I/O.
 export const groups = {
-  local: ["admin", "client", "agent", "indexer"],
-  fork: ["anvil-arbitrum", "admin", "client", "agent", "indexer"],
-  web: ["docs", "admin", "client", "storybook", "browser"],
-  full: ["docs", "admin", "client", "agent", "indexer", "storybook", "browser"],
-  prod: ["docs", "admin", "client", "storybook", "browser"],
-  "prod-mirror": ["docs", "admin", "client", "indexer", "storybook", "browser"],
+  local: ["hub", "app", "agent", "indexer"],
+  fork: ["anvil-arbitrum", "hub", "app", "agent", "indexer"],
+  web: ["docs", "hub", "app", "storybook", "browser"],
+  full: ["docs", "hub", "app", "agent", "indexer", "storybook", "browser"],
+  prod: ["docs", "hub", "app", "storybook", "browser"],
+  "prod-mirror": ["docs", "hub", "app", "indexer", "storybook", "browser"],
 };
 
 const modes = Object.keys(groups);

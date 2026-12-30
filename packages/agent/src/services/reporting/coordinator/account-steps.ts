@@ -305,6 +305,7 @@ export function handlePairing(writer: TurnWriter, code: string, external: TurnEx
   });
   const result = pairFromChat(core, ctx.subjectId, ctx.binding.participantId, code);
   if (result.status === "no_match") return writer.say("link.pairFailed");
+  if (result.status === "media_limit") return writer.say("link.mediaLimit");
   if (result.status === "account_taken") return writer.say("link.accountTaken");
   ctx.binding = bindingForSubject(core, ctx.subjectId);
   if (!ctx.binding) throw new Error("Paired channel binding is missing");

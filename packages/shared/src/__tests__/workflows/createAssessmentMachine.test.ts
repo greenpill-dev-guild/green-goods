@@ -16,10 +16,6 @@ import {
   createAssessmentMachine,
 } from "../../workflows/createAssessment";
 
-// ============================================
-// Test Helpers
-// ============================================
-
 const TEST_GARDEN_ADDRESS = "0x1234567890123456789012345678901234567890" as Address;
 const TEST_GARDEN_ADDRESS_2 = "0xAbCdEf0123456789AbCdEf0123456789AbCdEf01" as Address;
 const BASE_TIMESTAMP = 1700000000000; // Fixed timestamp for tests
@@ -111,15 +107,7 @@ function createMachineWithFailureActor(errorMsg = "Transaction failed") {
   });
 }
 
-// ============================================
-// Tests
-// ============================================
-
 describe("workflows/createAssessmentMachine", () => {
-  // ------------------------------------------
-  // Initial state
-  // ------------------------------------------
-
   describe("initial state", () => {
     it("starts in idle state", () => {
       const actor = createActor(createAssessmentMachine);
@@ -135,9 +123,7 @@ describe("workflows/createAssessmentMachine", () => {
     });
   });
 
-  // ------------------------------------------
   // idle -> validating -> ready (valid params)
-  // ------------------------------------------
 
   describe("START with valid params", () => {
     it("transitions through validating to ready", () => {
@@ -204,9 +190,7 @@ describe("workflows/createAssessmentMachine", () => {
     });
   });
 
-  // ------------------------------------------
   // idle -> validating -> invalid (invalid params)
-  // ------------------------------------------
 
   describe("START with invalid params", () => {
     it("transitions to invalid with empty title", () => {
@@ -304,10 +288,6 @@ describe("workflows/createAssessmentMachine", () => {
     });
   });
 
-  // ------------------------------------------
-  // invalid state
-  // ------------------------------------------
-
   describe("invalid state", () => {
     it("allows re-START with corrected params to reach ready", () => {
       const actor = createActor(createAssessmentMachine);
@@ -340,10 +320,6 @@ describe("workflows/createAssessmentMachine", () => {
       actor.stop();
     });
   });
-
-  // ------------------------------------------
-  // ready state
-  // ------------------------------------------
 
   describe("ready state", () => {
     it("transitions to submitting on SUBMIT (with actor)", async () => {
@@ -394,9 +370,7 @@ describe("workflows/createAssessmentMachine", () => {
     });
   });
 
-  // ------------------------------------------
   // submitting state (invoked actor)
-  // ------------------------------------------
 
   describe("submitting state", () => {
     it("ignores CLOSE while submitting (in-flight tx cannot be cancelled)", () => {
@@ -464,10 +438,6 @@ describe("workflows/createAssessmentMachine", () => {
     });
   });
 
-  // ------------------------------------------
-  // success state
-  // ------------------------------------------
-
   describe("success state", () => {
     it("resets to idle on RESET", async () => {
       const machine = createMachineWithSuccessActor("0xHash");
@@ -493,9 +463,7 @@ describe("workflows/createAssessmentMachine", () => {
     });
   });
 
-  // ------------------------------------------
   // error state & retry
-  // ------------------------------------------
 
   describe("error state", () => {
     async function goToError() {
@@ -576,10 +544,6 @@ describe("workflows/createAssessmentMachine", () => {
       actor.stop();
     });
   });
-
-  // ------------------------------------------
-  // Full workflow
-  // ------------------------------------------
 
   describe("full workflow", () => {
     it("completes full happy path: idle -> ready -> submitting -> success -> idle", async () => {

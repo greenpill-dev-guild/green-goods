@@ -78,7 +78,7 @@ Hard boundary: Envio never indexes EAS or raw funding transfers. EAS does not be
 
 ```mermaid
 flowchart TD
-  EXISTING["Existing packages/client behavior"]
+  EXISTING["Existing packages/app behavior"]
   EXTRACT["Prerequisite shared-foundation lane<br/>runtime + chain providers<br/>auth/passkey + callbacks<br/>offline/install/update/error<br/>adaptive-shell slots"]
   PROVE["Behavior-preserving client<br/>build + auth + offline proof"]
   COMMUNITY["Then scaffold packages/community<br/>independent PWA"]
@@ -86,9 +86,9 @@ flowchart TD
   EXISTING --> EXTRACT --> PROVE --> COMMUNITY
 
   SHARED["@green-goods/shared<br/>generic foundations + hooks"]
-  CLIENT["packages/client<br/>existing public routes<br/>own nav / manifest / SW / telemetry / copy"]
+  CLIENT["packages/app<br/>existing public routes<br/>own nav / manifest / SW / telemetry / copy"]
   CPWA["packages/community<br/>Needs / Create / Profile<br/>own nav / manifest / SW / telemetry / copy"]
-  ADMIN["packages/admin<br/>/community/needs: triage / gathering / seed / lineage<br/>/community/coordination: pools / cycles"]
+  ADMIN["packages/hub<br/>/community/needs: triage / gathering / seed / lineage<br/>/community/coordination: pools / cycles"]
 
   EXTRACT --> SHARED
   SHARED --> CLIENT

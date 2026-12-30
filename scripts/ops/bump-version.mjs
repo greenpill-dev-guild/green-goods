@@ -28,9 +28,9 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 // The unified version set. Keep in sync if a new published package is added.
 const TARGET_FILES = [
   "package.json",
-  "packages/admin/package.json",
+  "packages/hub/package.json",
   "packages/agent/package.json",
-  "packages/client/package.json",
+  "packages/app/package.json",
   "packages/contracts/package.json",
   "packages/indexer/package.json",
   "packages/shared/package.json",

@@ -11,7 +11,7 @@ type ParityResult = {
 };
 
 export function assertEnvParity(options: {
-  app: "client" | "admin";
+  app: "app" | "hub";
   env?: Environment;
   schemaPath: string;
   logger?: WarningLogger;

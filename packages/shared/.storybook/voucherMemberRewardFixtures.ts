@@ -1,4 +1,4 @@
-import type { GardenCommitmentController } from "../src/hooks/client-ui/commitment/controller.types";
+import type { GardenCommitmentController } from "../src/hooks/app-ui/commitment/controller.types";
 import type { ServiceAccessPilot } from "../src/modules/commitment-pooling/service-access-pilot-types";
 import type { ServiceAccessSnapshot } from "../src/modules/commitment-pooling/service-access-types";
 import {

@@ -30,7 +30,7 @@ export function stripGeneratedWorkTitleTimestamp(
   return titleWithoutTimestamp;
 }
 
-/** What `getActionTitle` returned when the action was missing, before callers passed their own fallback. */
+/** What a missing action was titled before callers passed their own fallback. */
 const UNKNOWN_ACTION_TITLE = "Unknown Action";
 
 /** A title the app generated because it could not find the action's own. */

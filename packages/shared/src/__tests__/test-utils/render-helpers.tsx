@@ -11,10 +11,6 @@ import { IntlProvider } from "react-intl";
 import enMessages from "../../i18n/en.json";
 import { createTestQueryClient, getTestQueryClient } from "./query-client";
 
-// ============================================
-// Test Wrapper Components
-// ============================================
-
 interface WrapperProps {
   children: ReactNode;
 }
@@ -51,10 +47,6 @@ export function createIntlWrapper() {
   };
 }
 
-// ============================================
-// Enhanced renderHook
-// ============================================
-
 interface RenderHookWithProvidersOptions<TProps>
   extends Omit<RenderHookOptions<TProps>, "wrapper"> {
   queryClient?: QueryClient;
@@ -85,9 +77,7 @@ export async function flushPromises(turns = 2): Promise<void> {
   }
 }
 
-// ============================================
 // Mock Helper (Replaces vi.mocked)
-// ============================================
 
 /**
  * Mock method interface for vitest mock functions.
@@ -119,10 +109,6 @@ interface MockMethods<T> {
 export function mock<T>(fn: T): T & MockMethods<T> {
   return fn as T & MockMethods<T>;
 }
-
-// ============================================
-// Alternative Render Methods
-// ============================================
 
 // Suppress react-intl MissingTranslationError in tests — each one constructs
 // a full Error with stack trace, causing massive I/O overhead on stderr.

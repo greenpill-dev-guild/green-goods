@@ -61,7 +61,7 @@ header shares none of its behavior.
   recovery code at 375 px. The other stories (intro, connect, submitted, published, not sent,
   unavailable, recovery confirm, permissions) are defined but were not inspected one by one, and
   these checks predate the Help control.
-- **mock-auth localhost** (`client-http-3011`, `?mockAuth=deployer&presentation=website`) against the
+- **mock-auth localhost** (`app-http-3011`, `?mockAuth=deployer&presentation=website`) against the
   loopback driver on 2026-09-27: a real Agent-issued link rendered the intro with no API request;
   Continue produced one `POST /api/messaging/challenges` → 201 through the same-origin proxy and
   the connect stage; with no signer under mock auth, Sign to continue failed gracefully with no

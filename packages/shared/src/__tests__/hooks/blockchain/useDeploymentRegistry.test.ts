@@ -15,10 +15,6 @@ import { createTestQueryClient } from "../../test-utils/query-client";
 import { renderHookWithQueryClient } from "../../test-utils/query-client-render";
 import { captureSendActs } from "../../test-utils/send-acts";
 
-// ============================================
-// Mocks
-// ============================================
-
 const mockReadContract = vi.fn();
 
 // Mock viem's createPublicClient to return a client with a mockable readContract
@@ -61,7 +57,6 @@ vi.mock("../../../stores/useAdminStore", () => ({
     selector({ selectedChainId: mockSelectedChainId }),
 }));
 
-// Mock blockchain config
 vi.mock("../../../config/blockchain", () => ({
   DEFAULT_CHAIN_ID: 11155111,
   getNetworkConfig: () => ({
@@ -73,7 +68,6 @@ vi.mock("../../../config/default-chain", () => ({
   DEFAULT_CHAIN_ID: 11155111,
 }));
 
-// Mock network contracts
 const mockDeploymentRegistryAddress = "0xDeploymentRegistry1234567890123456789012";
 
 vi.mock("../../../utils/blockchain/contracts", () => ({
@@ -108,14 +102,12 @@ vi.mock("react-intl", () => ({
   useIntl: () => ({ formatMessage: ({ id }: { id: string }) => id }),
 }));
 
-// Mock address comparison
 vi.mock("../../../utils/blockchain/address", () => ({
   compareAddresses: (a: string, b: string) => a?.toLowerCase() === b?.toLowerCase(),
   isZeroAddress: (addr: string | undefined | null) =>
     !addr || addr.toLowerCase() === "0x0000000000000000000000000000000000000000",
 }));
 
-// Mock logger
 vi.mock("../../../modules/app/logger", () => ({
   logger: {
     debug: vi.fn(),
@@ -123,11 +115,6 @@ vi.mock("../../../modules/app/logger", () => ({
     info: vi.fn(),
     warn: vi.fn(),
   },
-}));
-
-// Mock wallet config
-vi.mock("../../../config/wallet-config", () => ({
-  getWagmiConfig: () => ({}),
 }));
 
 import {
@@ -139,10 +126,6 @@ import {
   TransactionRevertedError,
 } from "../../../modules/transactions/types";
 import { WalletWriteNotRetriedError } from "../../../utils/errors/wallet-network-refusal";
-
-// ============================================
-// Tests
-// ============================================
 
 describe("useDeploymentRegistry", () => {
   beforeEach(() => {
@@ -160,10 +143,6 @@ describe("useDeploymentRegistry", () => {
     };
     mockSelectedChainId = null;
   });
-
-  // ------------------------------------------
-  // Loading state
-  // ------------------------------------------
 
   describe("loading state", () => {
     it("starts in loading state", () => {
@@ -192,10 +171,6 @@ describe("useDeploymentRegistry", () => {
       expect(result.current.canDeploy).toBe(false);
     });
   });
-
-  // ------------------------------------------
-  // Owner check
-  // ------------------------------------------
 
   describe("owner permissions", () => {
     it("detects when user is the owner", async () => {
@@ -229,10 +204,6 @@ describe("useDeploymentRegistry", () => {
     });
   });
 
-  // ------------------------------------------
-  // Allowlist check
-  // ------------------------------------------
-
   describe("allowlist permissions", () => {
     it("detects when user is in the allowlist", async () => {
       mockReadContract
@@ -264,10 +235,6 @@ describe("useDeploymentRegistry", () => {
       expect(result.current.canDeploy).toBe(true);
     });
   });
-
-  // ------------------------------------------
-  // Error handling
-  // ------------------------------------------
 
   describe("error handling", () => {
     it("sets error state and returns all-false on RPC failure", async () => {
@@ -366,10 +333,6 @@ describe("useDeploymentRegistry", () => {
     });
   });
 
-  // ------------------------------------------
-  // Address priority
-  // ------------------------------------------
-
   describe("primary account permissions", () => {
     it.each([
       undefined,
@@ -411,9 +374,7 @@ describe("useDeploymentRegistry", () => {
     });
   });
 
-  // ------------------------------------------
   // Zero address registry (placed last because vi.spyOn overrides module mock)
-  // ------------------------------------------
 
   describe("unconfigured registry", () => {
     it("returns all-false when registry is zero address", async () => {

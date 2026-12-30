@@ -1,3 +1,4 @@
+import { compareAddresses } from "../../utils/blockchain/address";
 import type { Hex, PublicClient } from "viem";
 import { createPublicClientForChain } from "../../config/pimlico";
 import type { Address } from "../../types/domain";
@@ -41,14 +42,14 @@ export interface Dependencies {
   /** The reserve's sources beyond the route's own reads (PRD-1671). */
   reserve?: VoucherReserveSources;
 }
-export const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 export const issuerFor = (
   route: ServiceLiveRoute,
   setup: ServiceVoucherSetup
 ): Extract<VoucherIssuer, { kind: "collective" }> => {
   const asset = route.assets.find(
     (asset) =>
-      same(asset.token, setup.authorization.token) && same(asset.issuer, setup.authorization.issuer)
+      compareAddresses(asset.token, setup.authorization.token) &&
+      compareAddresses(asset.issuer, setup.authorization.issuer)
   );
   if (!asset) throw new Error("Booking issuer is outside the reviewed route");
   return {
@@ -81,11 +82,11 @@ export async function context(input: { chainId: number; garden: Address }, deps:
       snapshot.evidence !== "onchain" ||
       snapshot.mode !== "voucher" ||
       snapshot.key.commitmentId !== commitmentId ||
-      !same(snapshot.key.buyer, buyer) ||
-      !same(snapshot.key.coreModule, route.core.address) ||
+      !compareAddresses(snapshot.key.buyer, buyer) ||
+      !compareAddresses(snapshot.key.coreModule, route.core.address) ||
       snapshot.key.sourceChainId !== route.sourceChainId ||
       !snapshot.offer ||
-      !same(snapshot.offer.providerGarden, input.garden) ||
+      !compareAddresses(snapshot.offer.providerGarden, input.garden) ||
       snapshot.capabilities.reasons.includes("authoritative-read-failed")
     )
       throw new Error("Canonical voucher offer unavailable");
@@ -95,9 +96,9 @@ export async function context(input: { chainId: number; garden: Address }, deps:
     );
     if (
       !setup ||
-      !same(setup.authorization.providerGarden, input.garden) ||
+      !compareAddresses(setup.authorization.providerGarden, input.garden) ||
       setup.authorization.commitmentId !== commitmentId ||
-      !same(setup.authorization.buyer, buyer)
+      !compareAddresses(setup.authorization.buyer, buyer)
     )
       throw new Error("Canonical voucher setup unavailable");
     return { snapshot, setup };

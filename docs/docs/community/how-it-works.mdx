@@ -10,13 +10,13 @@ last_verified: "2026-10-12"
 feature_status: Live
 source_of_truth:
   - packages/shared/src/config/app.ts
-  - packages/client/src/views/Garden/index.tsx
-  - packages/client/src/views/Home/WorkDashboard/index.tsx
-  - packages/client/src/views/Public/GardenDetail.tsx
-  - packages/client/src/views/Public/Fund.tsx
-  - packages/client/src/views/Public/Actions.tsx
-  - packages/client/src/content/publicCuration.ts
-  - packages/admin/src/views/Review/index.tsx
+  - packages/app/src/views/Garden/index.tsx
+  - packages/app/src/views/Home/WorkDashboard/index.tsx
+  - packages/app/src/views/Public/GardenDetail.tsx
+  - packages/app/src/views/Public/Fund.tsx
+  - packages/app/src/views/Public/Actions.tsx
+  - packages/app/src/content/publicCuration.ts
+  - packages/hub/src/views/Review/index.tsx
   - packages/shared/src/providers/JobQueue.tsx
   - packages/shared/src/modules/app/locale-messages.ts
   - packages/contracts/src/resolvers/Work.sol
@@ -100,7 +100,7 @@ When a garden has a body of approved work that tells one story, a steward can bu
 
 ### 5. Fund
 
-Anyone can read a garden's approved work on its public page. A supporter who likes what they see can **donate** to the garden's shared fund, or **endow** it with a deposit whose earnings go to the garden. The garden uses that support to do more work, and the loop starts again.
+Anyone can read a garden's approved work on its public page. A supporter who likes what they see can **donate** to the garden's shared fund, or **endow** it with a deposit whose earnings go to the garden (new endowment deposits are paused for now). The garden uses that support to do more work, and the loop starts again.
 
 <AnchoredHeading level="2" id="impact-reporting-verification" text="What an approval is, and is not" />
 
@@ -137,7 +137,7 @@ The first two come from the gardener, with every piece of work. The last two are
 A garden can hold money in two ways.
 
 - **A shared fund.** Donations land here. Gardeners in the garden can claim from it, up to limits the garden sets, and each claim records what it is for.
-- **An endowment.** A supporter's deposit stays theirs and can be withdrawn. Its earnings go to the garden when a steward collects them.
+- **An endowment.** A supporter's deposit stays theirs and can be withdrawn. Its earnings go to the garden when a steward collects them. New endowment deposits are paused for now.
 
 Three things are worth saying plainly:
 

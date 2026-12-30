@@ -7,11 +7,11 @@ Reusable prompt contract for asking an AI agent or design tool to build strong G
 1. Start with this file when the request is UI, CSS, layout, animation, accessibility, or visual polish.
 2. Add the repo sources for the target surface:
    - Root `DESIGN.md`
-   - `packages/admin/DESIGN.md` for admin
-   - `packages/client/DESIGN.pwa.md` for installed PWA
-   - `packages/client/DESIGN.browser.md` for public browser
+   - `packages/hub/DESIGN.md` for admin
+   - `packages/app/DESIGN.pwa.md` for installed PWA
+   - `packages/app/DESIGN.browser.md` for public browser
    - `docs/DESIGN.md` for docs
-   - `prompt-contract.md` for admin or `client-prompt-contract.md` for client
+   - `prompt-contract.md` for admin or `app-prompt-contract.md` for client
 3. For implementation or review work, refresh repo Modern Web Guidance with `DISABLE_TELEMETRY=1 bun --bun modern-web-guidance search "agentic frontend CSS accessibility browser validation DevTools MCP" && DISABLE_TELEMETRY=1 bun --bun modern-web-guidance retrieve accessibility` before making browser-facing CSS decisions when tooling access allows.
 4. Ask for one screen or component per pass.
 5. Treat generated UI as a draft. Map it back to existing Green Goods primitives and prove it in Storybook or a real browser before shipping.

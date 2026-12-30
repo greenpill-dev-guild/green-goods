@@ -3,11 +3,11 @@ import type { Meta, StoryObj } from "@storybook/react";
 import { expect, within } from "storybook/test";
 import { Button } from "../../src/components/Button";
 import { IconButton } from "../../src/components/IconButton";
-import { AdminCard } from "../../../admin/src/components/AdminCard";
-import { AdminFilterChip } from "../../../admin/src/components/AdminFilterChip";
-import { AdminSortSelect } from "../../../admin/src/components/AdminSortSelect";
-import { AdminTabRail } from "../../../admin/src/components/AdminTabRail";
-import { AdminTextField } from "../../../admin/src/components/AdminTextField";
+import { AdminCard } from "../../../hub/src/components/AdminCard";
+import { AdminFilterChip } from "../../../hub/src/components/AdminFilterChip";
+import { AdminSortSelect } from "../../../hub/src/components/AdminSortSelect";
+import { AdminTabRail } from "../../../hub/src/components/AdminTabRail";
+import { AdminTextField } from "../../../hub/src/components/AdminTextField";
 import { Page, readToken, Section, Specimen, StoryLink, TokenTable } from "./measure";
 import { ADMIN, STORY_LINKS } from "./rules";
 

@@ -44,7 +44,6 @@ import { reconcileAssessmentRecovery } from "./assessmentRecovery";
 import { useAssessmentDraft } from "./useAssessmentDraft";
 
 export type { AssessmentWorkflowParams, CreateAssessmentForm } from "../../types/domain";
-export type { AssessmentDraftRecord } from "./useAssessmentDraft";
 
 export interface UseCreateAssessmentWorkflowOptions {
   /** Garden address for draft persistence. When provided, enables IndexedDB draft auto-save. */
@@ -415,7 +414,7 @@ export function useCreateAssessmentWorkflow(options: UseCreateAssessmentWorkflow
   const isSuccess = state.matches("success");
   const gardenId = state.context.assessmentParams?.gardenId ?? state.context.pendingGardenId;
   // Progressive re-invalidation covers EAS GraphQL indexer lag at 2s / 5s / 15s — matches
-  // the pattern used by vault mutations (useVaultDeposit, useHarvest, useEmergencyPause).
+  // the pattern used by vault mutations (useVaultDeposit, useEmergencyPause).
   const { start: scheduleIndexerRefetch } = useProgressiveInvalidation(
     useCallback(() => {
       if (!gardenId) return;

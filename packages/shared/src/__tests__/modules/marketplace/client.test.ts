@@ -1,154 +1,107 @@
 /**
- * Marketplace SDK Client Tests
+ * Marketplace order nonce tests
  *
- * Tests for the singleton HypercertExchangeClient wrapper.
+ * The exchange refuses a listing (`NoncesInvalid`) whose global nonce is not the seller's ask
+ * nonce, or whose order nonce was used before, so a wrong one gives a listing nobody can buy.
  *
  * @vitest-environment node
  */
 
-import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
-  getMarketplaceAddresses,
-  getMarketplaceClient,
-  isMarketplaceSupported,
-  resetMarketplaceClients,
-} from "../../../modules/marketplace/client";
+  createPublicClient,
+  custom,
+  decodeFunctionData,
+  encodeFunctionResult,
+  type Hex,
+  parseAbi,
+} from "viem";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { Address } from "../../../types/domain";
 
-// Mock ethers so JsonRpcProvider doesn't attempt real network calls in tests.
-// IMPORTANT: Must use `function` (not arrow) because `new JsonRpcProvider()` requires a constructor.
-vi.mock("ethers", () => ({
-  JsonRpcProvider: vi.fn().mockImplementation(function () {
-    return { getNetwork: vi.fn().mockResolvedValue({ chainId: 11155111n }) };
-  }),
-}));
+const ARBITRUM = 42161;
+const CELO = 42220;
+const EXCHANGE = "0xcE8fa09562f07c23B9C21b5d0A29a293F8a8BC83";
+const SIGNER: Address = "0xDeaDbeefdEAdbeefdEadbEEFdeadbeEFdEaDbeeF";
+const NOW = Date.UTC(2026, 11, 26, 12);
 
-// Mock the marketplace SDK module.
-// IMPORTANT: HypercertExchangeClient uses `new`, so mockImplementation must use
-// `function` (not arrow) to act as a valid constructor.
-vi.mock("@hypercerts-org/marketplace-sdk", () => {
-  const mockClient = {
-    chainId: 11155111,
-    addresses: {
-      EXCHANGE_V2: "0x1111111111111111111111111111111111111111",
-      TRANSFER_MANAGER_V2: "0x2222222222222222222222222222222222222222",
-      ORDER_VALIDATOR_V2: "0x3333333333333333333333333333333333333333",
-      MINTER: "0x4444444444444444444444444444444444444444",
-    },
-    currencies: {},
-    api: {},
-    getTypedDataDomain: vi.fn().mockReturnValue({
-      name: "LooksRareProtocol",
-      version: "2",
-      chainId: 11155111,
-      verifyingContract: "0x1111111111111111111111111111111111111111",
-    }),
-    createFractionalSaleMakerAsk: vi.fn(),
-    signMakerOrder: vi.fn(),
-  };
+// Written from the exchange's own source, not taken from the reader, so a wrong ABI there fails.
+const EXCHANGE_ABI = parseAbi([
+  "function userBidAskNonces(address user) view returns (uint256 bidNonce, uint256 askNonce)",
+]);
 
-  return {
-    HypercertExchangeClient: vi.fn().mockImplementation(function () {
-      return mockClient;
-    }),
-    ChainId: {
-      SEPOLIA: 11155111,
-      OPTIMISM: 10,
-      CELO: 42220,
-      ARBITRUM: 42161,
-      BASE_SEPOLIA: 84532,
-      ARBITRUM_SEPOLIA: 421614,
-      HARDHAT: 31337,
-    },
-    addressesByNetwork: {
-      11155111: {
-        EXCHANGE_V2: "0x1111111111111111111111111111111111111111",
-        TRANSFER_MANAGER_V2: "0x2222222222222222222222222222222222222222",
-        ORDER_VALIDATOR_V2: "0x3333333333333333333333333333333333333333",
-        MINTER: "0x4444444444444444444444444444444444444444",
-      },
-      42220: {
-        EXCHANGE_V2: "0x5555555555555555555555555555555555555555",
-        TRANSFER_MANAGER_V2: "0x6666666666666666666666666666666666666666",
-        ORDER_VALIDATOR_V2: "0x7777777777777777777777777777777777777777",
-        MINTER: "0x8888888888888888888888888888888888888888",
-      },
-    },
-    CollectionType: { ERC721: 0, ERC1155: 1, HYPERCERT: 2 },
-    QuoteType: { Bid: 0, Ask: 1 },
-    StrategyType: {
-      standard: 0,
-      hypercertFractionOffer: 1,
-      hypercertFractionOfferWithAllowlist: 2,
-    },
-  };
-});
+const request =
+  vi.fn<(call: { method: string; params: [{ to: Address; data: Hex }] }) => Promise<Hex>>();
+const publicClient = createPublicClient({ transport: custom({ request }, { retryCount: 0 }) });
 
-describe("marketplace/client", () => {
+/** The module as a fresh visit loads it: its order nonce counter has not started. */
+async function openVisit() {
+  vi.resetModules();
+  const { getOrderNonces } = await import("../../../modules/marketplace/client");
+  return (chainId = ARBITRUM) => getOrderNonces(SIGNER, chainId, publicClient);
+}
+
+describe("getOrderNonces", () => {
   beforeEach(() => {
-    resetMarketplaceClients();
+    vi.useFakeTimers({ toFake: ["Date"], now: NOW });
+    request.mockReset();
+    request.mockResolvedValue(
+      encodeFunctionResult({
+        abi: EXCHANGE_ABI,
+        functionName: "userBidAskNonces",
+        result: [3n, 7n],
+      })
+    );
+  });
+  afterEach(() => {
+    vi.useRealTimers();
   });
 
-  describe("isMarketplaceSupported", () => {
-    it("returns true for supported chains", () => {
-      expect(isMarketplaceSupported(11155111)).toBe(true);
-      expect(isMarketplaceSupported(42220)).toBe(true);
-    });
+  it("lists with the seller's ask nonce, read from the exchange", async () => {
+    const readNonces = await openVisit();
 
-    it("returns false for unsupported chains", () => {
-      expect(isMarketplaceSupported(999999)).toBe(false);
-    });
-  });
-
-  describe("getMarketplaceAddresses", () => {
-    it("returns addresses for supported chain", () => {
-      const addresses = getMarketplaceAddresses(11155111);
-      expect(addresses).toBeDefined();
-      expect(addresses?.EXCHANGE_V2).toBeDefined();
-      expect(addresses?.TRANSFER_MANAGER_V2).toBeDefined();
-      expect(addresses?.MINTER).toBeDefined();
-    });
-
-    it("returns null for unsupported chain", () => {
-      const addresses = getMarketplaceAddresses(999999);
-      expect(addresses).toBeNull();
-    });
-  });
-
-  describe("getMarketplaceClient", () => {
-    it("returns a client for supported chain", () => {
-      const client = getMarketplaceClient(11155111);
-      expect(client).not.toBeNull();
-    });
-
-    it("returns same instance for same chain (singleton)", () => {
-      const client1 = getMarketplaceClient(11155111);
-      const client2 = getMarketplaceClient(11155111);
-      expect(client1).toBe(client2);
-    });
-
-    it("returns null for unsupported chain", () => {
-      const client = getMarketplaceClient(999999);
-      expect(client).toBeNull();
-    });
-
-    it("returns different instances for different chains", () => {
-      const clientSepolia = getMarketplaceClient(11155111);
-      const clientCelo = getMarketplaceClient(42220);
-      // Both should exist but differ (or be same mock -- depends on mock)
-      expect(clientSepolia).not.toBeNull();
-      expect(clientCelo).not.toBeNull();
+    expect((await readNonces()).globalNonce).toBe(7n);
+    expect(request).toHaveBeenCalledOnce();
+    const [{ method, params }] = request.mock.calls[0];
+    expect(method).toBe("eth_call");
+    expect(params[0].to).toBe(EXCHANGE);
+    expect(decodeFunctionData({ abi: EXCHANGE_ABI, data: params[0].data })).toEqual({
+      functionName: "userBidAskNonces",
+      args: [SIGNER],
     });
   });
 
-  describe("resetMarketplaceClients", () => {
-    it("clears cached clients", () => {
-      const client1 = getMarketplaceClient(11155111);
-      resetMarketplaceClients();
-      const client2 = getMarketplaceClient(11155111);
-      // After reset, a new instance should be created (not the same reference)
-      // With mocking this is the same mock object, but the map entry was cleared
-      expect(client1).not.toBeNull();
-      expect(client2).not.toBeNull();
-    });
+  it("gives each listing of a visit its own order nonce, even when two start at once", async () => {
+    const readNonces = await openVisit();
+
+    const nonces = [await readNonces(), ...(await Promise.all([readNonces(), readNonces()]))];
+
+    expect(new Set(nonces.map(({ orderNonce }) => orderNonce)).size).toBe(3);
+  });
+
+  it("does not repeat an earlier visit's order nonces", async () => {
+    const earlier = await openVisit();
+    const used = [await earlier(), await earlier()].map(({ orderNonce }) => orderNonce);
+
+    vi.setSystemTime(NOW + 60_000);
+    const later = await openVisit();
+
+    expect(used).not.toContain((await later()).orderNonce);
+  });
+
+  it("fails when the exchange cannot be read, and reads again on the next try", async () => {
+    const readNonces = await openVisit();
+    request.mockRejectedValueOnce(new Error("RPC unavailable"));
+
+    await expect(readNonces()).rejects.toThrow("RPC unavailable");
+    expect((await readNonces()).globalNonce).toBe(7n);
+  });
+
+  it("refuses a chain with no marketplace before asking the network", async () => {
+    const readNonces = await openVisit();
+
+    await expect(readNonces(CELO)).rejects.toThrow(
+      `Marketplace configuration incomplete on chain ${CELO}`
+    );
+    expect(request).not.toHaveBeenCalled();
   });
 });

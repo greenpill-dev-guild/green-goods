@@ -2,7 +2,7 @@ import { grantConsent, withdrawConsent } from "../consent";
 import { deleteOpenReports } from "../deletion";
 import { forgetGoal } from "../dialogue-goal";
 import { enqueueJob } from "../jobs";
-import { readInboxPayload, releaseQuarantine } from "../inbox";
+import { purgeShedEvents, readInboxPayload, releaseQuarantine } from "../inbox";
 import { settleFileBatch } from "../media-intake";
 import { endRecognition } from "../recognition";
 import { forgetLastReports } from "../suggestions";
@@ -79,6 +79,7 @@ export function answerConsent(writer: TurnWriter, answer: "agree" | "decline"): 
   if (ctx.prompt?.kind === "processing_consent") resolvePrompt(core, ctx.prompt.id);
   if (answer === "decline") {
     purgeQuarantined(writer);
+    purgeShedEvents(core, ctx.subjectId);
     forgetGoal(core, ctx.conversationId);
     writer.say("consent.declined");
     audit(core, "consent_declined", { kind: "channel_subject", id: ctx.subjectId });
@@ -104,6 +105,7 @@ export function answerConsent(writer: TurnWriter, answer: "agree" | "decline"): 
 export function withdrawProcessing(writer: TurnWriter, mode: "stop" | "delete"): void {
   const { core, ctx } = writer;
   withdrawConsent(core, ctx.subjectId, ["processing", "voice"], `chat:${mode}`);
+  purgeShedEvents(core, ctx.subjectId);
   closeConversationPrompt(core, ctx.conversationId);
   forgetGoal(core, ctx.conversationId);
   if (mode === "delete") {

@@ -23,14 +23,11 @@ vi.mock("posthog-js", () => ({
 import { trackWorkApprovalPresentationFailed } from "../../modules/app/analytics-events";
 import { trackAuthWalletRestore } from "../../modules/app/authWalletRestoreAnalytics";
 import {
-  getDistinctId,
-  identify,
   identifyWithProperties,
   reset,
   track,
   trackAppLifecycle,
   trackOfflineEvent,
-  trackSyncPerformance,
 } from "../../modules/app/posthog";
 import { registerTelemetrySink } from "../../modules/app/telemetry-sink";
 
@@ -147,11 +144,6 @@ describe("modules/posthog", () => {
   });
 
   describe("identify", () => {
-    it("skips posthog.identify in dev mode", () => {
-      identify("user-1");
-      expect(mockIdentify).not.toHaveBeenCalled();
-    });
-
     it("skips posthog.identify with properties in dev mode", () => {
       identifyWithProperties("user-1", {
         auth_mode: "passkey",
@@ -171,24 +163,9 @@ describe("modules/posthog", () => {
     });
   });
 
-  describe("getDistinctId", () => {
-    it("returns dev-user-id in dev mode", () => {
-      const id = getDistinctId();
-      expect(id).toBe("dev-user-id");
-    });
-  });
-
   describe("trackOfflineEvent", () => {
     it("delegates to track with offline_ prefix without calling posthog", () => {
       trackOfflineEvent("connection_lost", { reason: "network" });
-      expect(mockCapture).not.toHaveBeenCalled();
-    });
-  });
-
-  describe("trackSyncPerformance", () => {
-    it("delegates to track with sync_ prefix without calling posthog", () => {
-      const startTime = Date.now() - 100;
-      trackSyncPerformance("work_upload", startTime, true, { itemCount: 5 });
       expect(mockCapture).not.toHaveBeenCalled();
     });
   });

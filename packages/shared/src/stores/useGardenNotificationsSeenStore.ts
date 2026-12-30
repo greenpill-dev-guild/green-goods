@@ -1,6 +1,5 @@
 import { create } from "zustand";
-import { createJSONStorage, persist, type StateStorage } from "zustand/middleware";
-import { logger } from "../modules/app/logger";
+import { createJSONStorage, persist } from "zustand/middleware";
 import {
   clearNotifications,
   type GardenNotificationsSeen,
@@ -10,6 +9,7 @@ import {
   noteJoinRequestsWaiting,
   type SeenNotification,
 } from "../modules/garden/notifications";
+import { createDeviceStorage } from "../utils/storage/device-storage";
 
 /** Where the installed app keeps which garden events this device has shown. */
 export const GARDEN_NOTIFICATIONS_SEEN_STORAGE_KEY = "green-goods:garden-notifications-seen";
@@ -27,36 +27,10 @@ interface GardenNotificationsSeenState {
   noteJoinRequests: (scope: string, waiting: number, now: number) => void;
 }
 
-/**
- * Local storage read at call time, so a refused write (a full quota, blocked storage) is logged
- * and the marks last for this session instead of breaking the sheet that made them.
- */
-const deviceStorage: StateStorage = {
-  getItem: (name) => {
-    try {
-      return localStorage.getItem(name);
-    } catch {
-      return null;
-    }
-  },
-  setItem: (name, value) => {
-    try {
-      localStorage.setItem(name, value);
-    } catch (error) {
-      logger.warn("Could not save which garden notifications were seen", {
-        source: "useGardenNotificationsSeenStore",
-        error,
-      });
-    }
-  },
-  removeItem: (name) => {
-    try {
-      localStorage.removeItem(name);
-    } catch {
-      // Storage that cannot be read holds nothing to remove.
-    }
-  },
-};
+const deviceStorage = createDeviceStorage(
+  "Could not save which garden notifications were seen",
+  "useGardenNotificationsSeenStore"
+);
 
 const isTime = (value: unknown): value is number =>
   typeof value === "number" && Number.isFinite(value);

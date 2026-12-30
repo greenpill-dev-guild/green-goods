@@ -135,10 +135,6 @@ vi.mock("../../../hooks/blockchain/useBaseLists", () => ({
   useGardens: () => ({ data: mockGardens }),
 }));
 
-vi.mock("../../../config/query-keys", () => ({
-  STALE_TIME_MEDIUM: 60_000,
-}));
-
 const { useAccessibleCookieJars } = await import(
   "../../../hooks/cookie-jar/useAccessibleCookieJars"
 );

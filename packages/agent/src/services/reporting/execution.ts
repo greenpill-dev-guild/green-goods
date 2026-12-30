@@ -261,11 +261,12 @@ export function recordOwnerOutcome(
         payload: SAFE_CHECK_PAYLOAD,
         maxAttempts: SAFE_CHECK_PASSES,
       });
-      participantWriter(core, {
-        participantId: subject.participantId,
-        conversationId: subject.conversationId,
-        dedupePrefix: `safe:${attempt.id}`,
-      })?.say(subject.kind === "review" ? "review.safeSigners" : "publish.safeSigners");
+      if (!subject.deletionRequested)
+        participantWriter(core, {
+          participantId: subject.participantId,
+          conversationId: subject.conversationId,
+          dedupePrefix: `safe:${attempt.id}`,
+        })?.say(subject.kind === "review" ? "review.safeSigners" : "publish.safeSigners");
       const response = {
         ok: true as const,
         operationState: "reconciling",
@@ -347,7 +348,7 @@ export function recordOwnerOutcome(
         dedupeKey: `reconcile:${attempt.id}`,
         maxAttempts: 40,
       });
-      if (outcome.kind === "uncertain")
+      if (outcome.kind === "uncertain" && !subject.deletionRequested)
         participantWriter(core, {
           participantId: subject.participantId,
           conversationId: subject.conversationId,

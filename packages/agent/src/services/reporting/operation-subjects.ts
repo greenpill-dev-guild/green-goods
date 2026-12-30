@@ -7,8 +7,8 @@ import { activeConsentId, hasPublicationConsent } from "./consent";
 import { invalidateConfirmation } from "./confirmations";
 import { commitLifecycle, lifecycleState } from "./coordinator/draft-commit";
 import { askConfirmation } from "./coordinator/prompting";
-import { deletionRequested, draftIfKept, endDeletedReport, enqueueDeletedPurge } from "./deletion";
-import { DraftContentUnavailableError, type DraftRecord, loadDraft } from "./drafts";
+import { deletionRequested, endDeletedReport, enqueueDeletedPurge } from "./deletion";
+import { type DraftRecord, loadReadableDraft } from "./drafts";
 import { enqueueJob } from "./jobs";
 import { participantWriter } from "./notify";
 import type { OperationRecord } from "./operations";
@@ -33,6 +33,8 @@ type ReopenReason =
   | "grant_unavailable";
 
 export interface OperationSubject {
+  /** After DELETE only a verified public receipt may notify the person. */
+  deletionRequested?: true;
   kind: "draft" | "review";
   id: string;
   participantId: string;
@@ -62,8 +64,9 @@ function channelSubject(core: ReportingCore, participantId: string, conversation
 
 function draftSubject(core: ReportingCore, loaded: DraftRecord): OperationSubject {
   let draft = loaded;
-  const writer = (prefix: string) =>
+  const writer = (prefix: string, requireActive = false) =>
     participantWriter(core, {
+      requireActive,
       participantId: draft.participantId,
       conversationId: draft.conversationId,
       dedupePrefix: prefix,
@@ -100,7 +103,7 @@ function draftSubject(core: ReportingCore, loaded: DraftRecord): OperationSubjec
         participantAction: reason === "rejected_before_send" || reason === "preparation_failed",
       });
       invalidateConfirmation(core, { draftId: draft.id });
-      const out = writer(prefix);
+      const out = writer(prefix, true);
       if (!out) return;
       out.say(
         reason === "reverted"
@@ -174,7 +177,7 @@ function deletedDraftSubject(core: ReportingCore, draftId: string): OperationSub
     .query("SELECT participant_id, conversation_id, revision FROM work_drafts WHERE id = $id")
     .get({ id: draftId }) as { participant_id: string; conversation_id: string; revision: number };
   const advance = (event: SubjectEvent, participantAction: boolean) => {
-    const draft = draftIfKept(core, draftId);
+    const draft = loadReadableDraft(core, draftId);
     if (draft) commitLifecycle(core, draft, [{ type: event }], { participantAction });
   };
   return {
@@ -183,6 +186,7 @@ function deletedDraftSubject(core: ReportingCore, draftId: string): OperationSub
     participantId: row.participant_id,
     conversationId: row.conversation_id,
     revision: row.revision,
+    deletionRequested: true,
     awaitingOwner: false,
     requiresOperator: false,
     consented: () => false,
@@ -271,11 +275,6 @@ export function operationSubject(
   if (!operation.draftId) return null;
   if (deletionRequested(core, operation.draftId))
     return deletedDraftSubject(core, operation.draftId);
-  try {
-    const draft = loadDraft(core, operation.draftId);
-    return draft ? draftSubject(core, draft) : null;
-  } catch (error) {
-    if (error instanceof DraftContentUnavailableError) return null;
-    throw error;
-  }
+  const draft = loadReadableDraft(core, operation.draftId);
+  return draft ? draftSubject(core, draft) : null;
 }

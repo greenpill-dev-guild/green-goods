@@ -4,32 +4,7 @@ import {
   buildContributorStats,
   deriveWorkTimeframe,
 } from "../../../lib/hypercerts/aggregation";
-import type { HypercertAttestation } from "../../../types/hypercerts";
-
-// ============================================
-// Test Helpers
-// ============================================
-
-function createMockAttestation(
-  overrides: Partial<HypercertAttestation> = {}
-): HypercertAttestation {
-  return {
-    id: `attestation-${Math.random().toString(36).slice(2)}`,
-    workUid: `work-${Math.random().toString(36).slice(2)}`,
-    gardenId: "garden-1",
-    title: "Test Work",
-    workScope: ["gardening"],
-    gardenerAddress: "0x0000000000000000000000000000000000000001",
-    mediaUrls: [],
-    createdAt: 1704067200, // 2024-01-01
-    approvedAt: 1704153600, // 2024-01-02
-    ...overrides,
-  };
-}
-
-// ============================================
-// aggregateOutcomeMetrics Tests
-// ============================================
+import { createMockAttestation } from "../../test-utils/hypercert-attestation";
 
 describe("aggregateOutcomeMetrics", () => {
   it("returns empty predefined and custom for empty attestations", () => {
@@ -177,10 +152,6 @@ describe("aggregateOutcomeMetrics", () => {
   });
 });
 
-// ============================================
-// buildContributorStats Tests
-// ============================================
-
 describe("buildContributorStats", () => {
   it("returns empty array for no attestations", () => {
     const result = buildContributorStats([]);
@@ -304,10 +275,6 @@ describe("buildContributorStats", () => {
     expect(result[0].label).toBe("Alice");
   });
 });
-
-// ============================================
-// deriveWorkTimeframe Tests
-// ============================================
 
 describe("deriveWorkTimeframe", () => {
   it("returns null for start and end with empty attestations", () => {

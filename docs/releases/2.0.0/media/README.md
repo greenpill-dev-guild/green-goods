@@ -16,7 +16,7 @@ pilot." Where the channel accepts alt text, use the alt text above, which carrie
 words.
 
 The card was drawn with the website's share-card renderer and fonts (`renderSocialCardTextPaths` in
-`packages/client/vite/social-preview.ts`).
+`packages/app/vite/social-preview.ts`).
 
 ## Steward access design references
 

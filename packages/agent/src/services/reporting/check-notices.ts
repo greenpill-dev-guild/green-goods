@@ -30,7 +30,7 @@ export function announceConfirmed(
   transactionHash: Hex
 ): void {
   const subject = operationSubject(core, operation);
-  if (!subject) return;
+  if (!subject || subject.deletionRequested) return;
   const out = participantWriter(core, {
     participantId: subject.participantId,
     conversationId: subject.conversationId,
@@ -155,7 +155,7 @@ export function stopChecking(core: ReportingCore, operationId: string, reason: s
   // No outcome is coming now, so a report its person asked to delete stops waiting for one.
   endDeletedReport(core, operation.draftId);
   const subject = operationSubject(core, operation);
-  if (!subject) return;
+  if (!subject || subject.deletionRequested) return;
   const out = participantWriter(core, {
     participantId: subject.participantId,
     conversationId: subject.conversationId,
@@ -209,7 +209,8 @@ export function announceStillConfirming(
 ): void {
   // On the check's last pass the stop speaks instead; both at once would contradict each other.
   if (job.attempts >= job.maxAttempts) return;
-  if (!sentSilently(latestAttempt(core, operation.id))) return;
+  const attempt = latestAttempt(core, operation.id);
+  if (!sentSilently(attempt)) return;
   // Once the chat has said the transaction is confirmed, "still being confirmed" would undercut it.
   if (minedTransaction(core, operation)) return;
   const started = core.db
@@ -217,12 +218,19 @@ export function announceStillConfirming(
     .get({ id: job.id }) as { created_at: number } | null;
   if (!started || core.clock.now() - started.created_at < STILL_CONFIRMING_AFTER_MS) return;
   const subject = operationSubject(core, operation);
-  if (!subject) return;
+  if (!subject || subject.deletionRequested) return;
   participantWriter(core, {
     participantId: subject.participantId,
     conversationId: subject.conversationId,
     dedupePrefix: `confirming:${operation.id}:${operation.attemptVersion}`,
-  })?.say(subject.kind === "review" ? "review.stillConfirming" : "publish.stillConfirming");
+    requireActive: attempt?.reasonCode === "authority_lost",
+  })?.say(
+    attempt?.reasonCode === "authority_lost"
+      ? "grant.checking"
+      : subject.kind === "review"
+        ? "review.stillConfirming"
+        : "publish.stillConfirming"
+  );
 }
 
 /**
@@ -232,7 +240,7 @@ export function announceStillConfirming(
  */
 export function announcePublishedChecking(core: ReportingCore, operation: OperationRecord): void {
   const subject = operationSubject(core, operation);
-  if (!subject) return;
+  if (!subject || subject.deletionRequested) return;
   participantWriter(core, {
     participantId: subject.participantId,
     conversationId: subject.conversationId,

@@ -1,3 +1,4 @@
+import { REPORTING_MIGRATIONS } from "../../services/reporting/schema";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { setControl } from "../../services/reporting/controls";
 import { DraftContentUnavailableError, loadDraft } from "../../services/reporting/drafts";
@@ -346,7 +347,7 @@ describe("DELETE while a report is being sent (PRD-1089)", () => {
     expect(replies).toHaveLength(1);
     expect(newest()).toEqual({ ...ERASED, operation: "cancelled", envelope: 0, attempt: null });
     expectNoPrivateChatCopy();
-    expect((await reserve(browser, view, envelope)).status).not.toBe(201);
+    expect((await reserve(browser, view, envelope)).status).toBe(409);
   });
 
   it("purges a submitted send that lands when DELETE comes after STOP", async () => {
@@ -425,7 +426,10 @@ describe("DELETE while a report is being sent (PRD-1089)", () => {
     expect(newest().operation).toBe("cancelled");
   });
 
-  it("waits for the outcome of a signed send that a crash cut off as it was submitted", async () => {
+  it.each([
+    false,
+    true,
+  ])("reconciles a crash during submission across upgrades (legacy: %s)", async (legacy) => {
     await signedButHeld();
     const { signed } = one<{ signed: string }>(
       "SELECT user_operation_hash AS signed FROM execution_attempts ORDER BY rowid DESC LIMIT 1"
@@ -441,9 +445,14 @@ describe("DELETE while a report is being sent (PRD-1089)", () => {
       data: operation?.envelope?.call.data ?? "0x",
       userOperationHash: signed as `0x${string}`,
     });
-    harness.core.db
-      .query("UPDATE execution_attempts SET submitted_at = $now WHERE state = 'signed'")
-      .run({ now: harness.clock.now() });
+    if (legacy) {
+      const migration = REPORTING_MIGRATIONS.find(({ version }) => version === 15)!;
+      for (const statement of migration.statements) harness.core.db.exec(statement);
+    } else {
+      harness.core.db
+        .query("UPDATE execution_attempts SET submitted_at = $now WHERE state = 'signed'")
+        .run({ now: harness.clock.now() });
+    }
     const replies = await harness.say(ADA, "DELETE");
 
     expect(newest()).toMatchObject({ lifecycle: "published", purged: 1, content: 0 });
@@ -511,6 +520,9 @@ describe("DELETE while a report is being sent (PRD-1089)", () => {
     await harness.press(ADA, "I agree");
 
     const before = harness.transport.sent.length;
+    harness.clock.advance(125_000);
+    await harness.drain();
+    expect(harness.transport.sent.length).toBe(before);
     await reveal();
     expect(newest()).toEqual({ ...ERASED, operation: "failed", envelope: 0, attempt: "reverted" });
     expectNoPrivateChatCopy();
@@ -534,12 +546,14 @@ describe("DELETE while a report is being sent (PRD-1089)", () => {
     const { send } = await ownerSend();
     send();
     await harness.say(ADA, "DELETE");
+    const afterDeletion = harness.transport.sent.length;
     harness.clock.advance(harness.core.settings.walletResponseWindowMs);
     await harness.drain();
     for (let pass = 0; pass < 40; pass += 1) {
       harness.clock.advance(30_000);
       await harness.drain();
     }
+    expect(harness.transport.texts().slice(afterDeletion)).toEqual([]);
     // No outcome is known, so the operation and its envelope stay for a replay to settle.
     expect(newest()).toMatchObject({ ...ERASED, operation: "reconciling", envelope: 1 });
 

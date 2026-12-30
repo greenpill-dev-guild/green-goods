@@ -6,7 +6,6 @@ import { ENV } from "../lib/env";
 import { getRpcUrl } from "../utils/blockchain/chain-registry";
 import { getChain, isChainSupported } from "./chains";
 
-// Pimlico API endpoints by chain
 const PIMLICO_API_ENDPOINTS = {
   1: "https://api.pimlico.io/v2/1/rpc", // Mainnet
   100: "https://api.pimlico.io/v2/100/rpc", // Gnosis pilot (provider acceptance needs live proof)
@@ -61,10 +60,6 @@ export function getPimlicoBundlerUrl(chainId: number): string {
     throw new Error(`Unsupported chain ID for Pimlico: ${chainId}`);
   }
   return `${endpoint}?apikey=${getPimlicoApiKey()}`;
-}
-
-export function getPimlicoPaymasterUrl(chainId: number): string {
-  return getPimlicoBundlerUrl(chainId);
 }
 
 /**

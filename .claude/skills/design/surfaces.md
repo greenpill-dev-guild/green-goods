@@ -20,7 +20,7 @@ Z0: Substrate    → The "world" behind the app, never directly styled
 
 Every layer is solid, and depth comes from shadow, the scrim, and stacking order rather than translucency; the Hub's nav dock is the one exception (§ Solid Surfaces, DL-108).
 
-Admin backs the Z-model with the single 2-level ladder (`--m3-elevation-0/1/2` in `packages/admin/src/styles/admin-m3-tokens.css`) plus the warm chrome shadow (`--admin-chrome-shadow`) for floating chrome at Z3. Dialogs sit at level 2 over their scrim; Z4 separation comes from the scrim, not a bigger shadow.
+Admin backs the Z-model with the single 2-level ladder (`--m3-elevation-0/1/2` in `packages/hub/src/styles/admin-m3-tokens.css`) plus the warm chrome shadow (`--admin-chrome-shadow`) for floating chrome at Z3. Dialogs sit at level 2 over their scrim; Z4 separation comes from the scrim, not a bigger shadow.
 
 ### Depth Without Vision
 
@@ -37,7 +37,7 @@ Visual depth cues (blur, shadow, scale) need non-visual equivalents:
 
 This section replaces § Material System. Every surface that carries content or controls is solid, in the installed app, the Hub, and the public website alike: cards, panels, sheets, dialogs, menus, popovers, and bars (DL-108). A surface takes an opaque fill (`var(--color-material-solid)` in Shared, the surface's own card token in each app, never a hardcoded `bg-white/65`), and its depth comes from its shadow tier and stacking order.
 
-- **One translucent piece**: the Hub's nav dock (the `NavigationBar` with its FAB), a flat 85% surface with a 12px blur, a warm ambient shadow, and a 1px ink ring (Controlled Chrome in `packages/admin/DESIGN.md`). Nothing else is translucent.
+- **One translucent piece**: the Hub's nav dock (the `NavigationBar` with its FAB), a flat 85% surface with a 12px blur, a warm ambient shadow, and a 1px ink ring (Controlled Chrome in `packages/hub/DESIGN.md`). Nothing else is translucent.
 - **The scrim is not a surface**: a dialog or sheet that interrupts the main flow dims the page behind it with the shared scrim. The scrim carries no content.
 - **Transparent chrome is not glass**: a chrome root with no fill and no blur at all (the Hub's `AppBar` root, `MainSheet` and route frame, and the website's `SiteHeader` over its hero) draws nothing behind its controls. Its controls sit on the page or carry their own solid fills.
 - **Glass in code is residue**: the translucent `--color-material-*` steps and `glass-surface` (Shared's `MainSheet`) stay in Shared only until nothing renders them. `glass-surface` is the last `glass-*` utility in product code: `WorkbenchCard` sits on the shared card surface, and `glass-raised` remains only in a story and a test. `Surface` draws all four of its levels solid. New UI never reaches for any of them. `--color-material-solid` stays the solid fill, and the dock reads its blur from `--blur-material-regular`.

@@ -6,7 +6,7 @@ import type { InstallGuidance } from "../../hooks/app/useInstallGuidance";
 import {
   getBrowserGuidanceLabel,
   getFriendlyLoginErrorMessage,
-} from "../../hooks/client-ui/auth/login-screen-messages";
+} from "../../hooks/app-ui/auth/login-screen-messages";
 import { PasskeyNotFoundError } from "../../workflows/auth-passkey-errors";
 import { passkeyServerRefusal } from "../test-utils/passkey-server-refusal";
 

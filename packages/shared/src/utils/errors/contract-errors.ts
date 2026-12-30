@@ -1,6 +1,7 @@
 import { COMMITMENT_POOLING_ERRORS } from "./commitment-confirmation-errors";
 import { extractErrorMessage } from "./extract-message";
 import { HATS_COOKIE_JAR_ERRORS } from "./hats-cookie-jar-errors";
+import { parseRefusedSponsorship } from "./sponsorship-refusal";
 import { parseUnconfirmedSend } from "./tx-error-classifier";
 import { offlineFailure, parseUnsentFailure } from "./unsent-failures";
 
@@ -142,9 +143,7 @@ const ERROR_SIGNATURES: Record<string, ErrorInfo> = {
     suggestedAction: "contact-support",
   },
 
-  // ============================================================================
   // ActionRegistry.sol errors
-  // ============================================================================
   "0x43133453": {
     name: "EndTimeBeforeStartTime",
     message: "Action end time cannot be before start time",
@@ -206,9 +205,7 @@ const ERROR_SIGNATURES: Record<string, ErrorInfo> = {
     recoverable: false,
   },
 
-  // ============================================================================
   // WorkApprovalResolver.sol errors
-  // ============================================================================
   "0x6beb8978": {
     name: "NotInWorkRegistry",
     message: "This work submission does not exist",
@@ -249,9 +246,7 @@ const ERROR_SIGNATURES: Record<string, ErrorInfo> = {
     recoverable: false,
   },
 
-  // ============================================================================
   // AssessmentResolver.sol errors
-  // ============================================================================
   "0xb5d73c9b": {
     name: "NotAuthorizedAttester",
     message: "You must be an evaluator or steward to submit assessments",
@@ -277,9 +272,7 @@ const ERROR_SIGNATURES: Record<string, ErrorInfo> = {
     recoverable: false,
   },
 
-  // ============================================================================
   // GreenGoodsENS.sol errors (ENS registration)
-  // ============================================================================
   "0xa18ea0b6": {
     name: "NameNotAvailable",
     message: "This name is already taken",
@@ -311,9 +304,7 @@ const ERROR_SIGNATURES: Record<string, ErrorInfo> = {
     suggestedAction: "contact-support",
   },
 
-  // ============================================================================
   // Karma.sol and TBA.sol errors
-  // ============================================================================
   "0x3cb9b437": {
     name: "KarmaGAPNotSupported",
     message: "Karma GAP is not supported",
@@ -328,9 +319,7 @@ const ERROR_SIGNATURES: Record<string, ErrorInfo> = {
   },
   ...COMMITMENT_POOLING_ERRORS,
   ...HATS_COOKIE_JAR_ERRORS,
-  // ============================================================================
   // Common ERC-721 / OpenZeppelin errors
-  // ============================================================================
   "0xceea21b6": {
     name: "ERC721NonexistentToken",
     message: "Garden token does not exist",
@@ -344,9 +333,6 @@ const ERROR_SIGNATURES: Record<string, ErrorInfo> = {
     suggestedAction: "contact-support",
   },
 
-  // ============================================================================
-  // Generic errors
-  // ============================================================================
   "0x": {
     name: "EmptyRevert",
     message: "Transaction reverted with no error message",
@@ -409,7 +395,6 @@ function extractErrorSignature(error: unknown): string | null {
     return hexMatch[0].toLowerCase();
   }
 
-  // Match "reverted with reason: <error>"
   const reasonMatch = errorStr.match(/reverted with reason: (\w+)/i);
   if (reasonMatch) {
     return reasonMatch[1];
@@ -448,27 +433,25 @@ export function parseContractError(error: unknown): ParsedContractError {
   const errorStr = extractErrorMessage(error);
   const signature = extractErrorSignature(error);
 
-  // Check if we have a known error
   if (signature && ERROR_SIGNATURES[signature]) {
     return parseKnownError(signature, ERROR_SIGNATURES[signature]);
   }
 
-  // Check if error string contains known error name
   for (const [_sig, errorInfo] of Object.entries(ERROR_SIGNATURES)) {
     if (errorStr.toLowerCase().includes(errorInfo.name.toLowerCase())) {
       return parseKnownError(signature ?? errorStr, errorInfo);
     }
   }
 
-  // ============================================================================
-  // Post-signature pattern checks (single source of truth — was previously
-  // split across user-messages.ts: formatUserError, formatWalletError, and
-  // USER_FRIENDLY_ERRORS. Order matters: the first matching pattern wins, so
-  // specific patterns precede generic ones.)
-  // ============================================================================
+  // Post-signature pattern checks. Order matters: the first matching pattern
+  // wins, so specific patterns precede generic ones.
 
-  // 0. The app's own readings: refused before sending, or sent and still confirming (PRD-1551).
-  const known = parseUnsentFailure(error, errorStr) ?? parseUnconfirmedSend(error, errorStr);
+  // 0. The app's own readings: refused before sending, sent and still confirming (PRD-1551), or
+  // turned down by the gas sponsor, whose error quotes a request that any later word could match.
+  const known =
+    parseUnsentFailure(error, errorStr) ??
+    parseUnconfirmedSend(error, errorStr) ??
+    parseRefusedSponsorship(error, errorStr);
   if (known) return known;
   const lowerStr = errorStr.toLowerCase();
   const hasWalletRequestExpiryCode = /\baa(?:22|32)\b[^\n\r]*(?:expired|not due)/i.test(errorStr);
@@ -757,14 +740,6 @@ export function isNotGardenMemberError(error: unknown): boolean {
 export function isAlreadyGardenerError(error: unknown): boolean {
   const parsed = parseContractError(error);
   return parsed.name === "AlreadyGardener";
-}
-
-/**
- * Check if an error is an expired wallet/account-abstraction request.
- */
-export function isWalletRequestExpiredError(error: unknown): boolean {
-  const parsed = parseContractError(error);
-  return parsed.name === "WalletRequestExpired";
 }
 
 /**

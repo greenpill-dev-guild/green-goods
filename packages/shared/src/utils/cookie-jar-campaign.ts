@@ -156,7 +156,7 @@ export function getCampaignCookieJarPayoutAsset(
 export function normalizeCampaignAddress(value: string): Address | null {
   const trimmed = value.trim();
   if (!isAddress(trimmed)) return null;
-  return getAddress(trimmed) as Address;
+  return getAddress(trimmed);
 }
 
 export function parseCampaignAddressList(input: string): {
@@ -377,9 +377,9 @@ export function parseCampaignCookieJarMetadata(
       ...(description ? { description } : {}),
       ...(image ? { image } : {}),
       ...(externalUrl ? { externalUrl } : {}),
-      sourceGardens: dedupeAddresses((parsed.sourceGardens ?? []) as Address[]),
+      sourceGardens: dedupeAddresses(parsed.sourceGardens ?? []),
       operatorPolicy: "one-operator-per-garden",
-      extraAllowlist: dedupeAddresses((parsed.extraAllowlist ?? []) as Address[]),
+      extraAllowlist: dedupeAddresses(parsed.extraAllowlist ?? []),
       chainId: Number(parsed.chainId ?? 0),
       createdAt: Number(parsed.createdAt ?? 0),
     };
