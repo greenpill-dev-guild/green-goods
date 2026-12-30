@@ -240,4 +240,18 @@ export const REPORTING_MIGRATIONS: readonly ReportingMigration[] = [
       "CREATE INDEX IF NOT EXISTS inbox_waiting_files ON inbox_events(channel_subject_id, state) WHERE waiting_files > 0",
     ],
   },
+  {
+    version: 15,
+    name: "a report its person asked to delete",
+    // When DELETE reached an open report. A send already under way finishes, and this is what makes
+    // its outcome purge the private copy instead of reopening the report.
+    columns: [{ table: "work_drafts", column: "deletion_requested_at", definition: "INTEGER" }],
+    // Earlier senders could crash after submitting without stamping the attempt.
+    // Record uncertainty without inventing a submission time or releasing its budget.
+    statements: [
+      `UPDATE execution_attempts SET reason_code = 'handoff_unknown'
+        WHERE state = 'signed' AND authorization_mode = 'delegated'
+          AND submitted_at IS NULL AND reason_code IS NULL`,
+    ],
+  },
 ];

@@ -64,6 +64,7 @@ let mockWorkApprovalsState = {
 };
 let mockMyApprovalsRefetch = vi.fn(ok);
 let mockMyApprovalsQueryState: {
+  unreadGarden?: string;
   data:
     | Array<{
         workUID: string;
@@ -144,7 +145,13 @@ vi.mock("@green-goods/shared/config/query-keys/constants", async (importOriginal
 }));
 
 vi.mock("@green-goods/shared/hooks/work/useAggregatedApprovals", () => ({
-  fetchApprovalsByRecipients: vi.fn(async () => []),
+  useGardenApprovals: () => ({
+    ...mockMyApprovalsQueryState,
+    isRead: (garden: string) =>
+      mockMyApprovalsQueryState.data !== undefined &&
+      garden !== mockMyApprovalsQueryState.unreadGarden,
+    refetch: mockMyApprovalsRefetch,
+  }),
 }));
 
 vi.mock("@green-goods/shared/utils/time", async (importOriginal) => ({
@@ -456,6 +463,96 @@ describe("WorkDashboard", () => {
     expect(screen.getByText("Queued tree planting")).toBeInTheDocument();
     expect(mockUseMyWorks).toHaveBeenCalledWith({ includeOffline: true });
     expect(mockUseMyOnlineWorks).not.toHaveBeenCalled();
+  });
+
+  describe("older work of the member's own", () => {
+    const loadOlder = vi.fn(async () => true);
+    const showOlder = () => screen.queryByRole("button", { name: "Show older work" });
+    const withOlder = (data: Work[]) =>
+      mockUseMyWorks.mockReturnValue({
+        data,
+        isLoading: false,
+        isError: false,
+        refetch: vi.fn(ok),
+        hasOlder: true,
+        isLoadingOlder: false,
+        loadOlder,
+      });
+    const sent = () => work({ id: "0xsent", title: "Sent work", gardenerAddress: "0xabc" });
+
+    it.each([
+      true,
+      false,
+    ])("shows an older garden's approvals error with earlier results: %s", async (earlier) => {
+      const gardenAddress = "0x00000000000000000000000000000000000000a2";
+      const unknown = work({
+        id: "0xlast",
+        title: "Last garden",
+        gardenerAddress: "0xabc",
+        gardenAddress,
+      });
+      mockUseMyWorks.mockReturnValue({
+        data: earlier ? [sent(), unknown] : [unknown],
+        isLoading: false,
+        isError: false,
+        refetch: vi.fn(ok),
+        hasOlder: false,
+      });
+      mockMyApprovalsQueryState = {
+        ...mockMyApprovalsQueryState,
+        data: [],
+        isError: true,
+        isSuccess: false,
+        unreadGarden: gardenAddress,
+      };
+      renderDashboard();
+      expect(screen.queryByText("Last garden")).not.toBeInTheDocument();
+      expect(showOlder()).not.toBeInTheDocument();
+      if (earlier) {
+        expect(screen.getByText("Sent work")).toBeInTheDocument();
+        expect(screen.getByText("Couldn't refresh. Try again.")).toBeInTheDocument();
+      } else {
+        expect(screen.getByText("Unable to load work")).toBeInTheDocument();
+      }
+      fireEvent.click(screen.getByRole("button", { name: earlier ? "Refresh" : "Retry" }));
+      await waitFor(() => expect(mockMyApprovalsRefetch).toHaveBeenCalledOnce());
+    });
+
+    it("is offered under Pending's sent work and read on request", async () => {
+      withOlder([sent()]);
+      renderDashboard();
+      expect(screen.getByText("Sent work")).toBeInTheDocument();
+      fireEvent.click(showOlder()!);
+      await waitFor(() => expect(loadOlder).toHaveBeenCalledTimes(1));
+      expect(toastService.error).not.toHaveBeenCalled();
+    });
+
+    it("is offered where the page read left nothing pending, and says when it fails", async () => {
+      withOlder([]);
+      loadOlder.mockResolvedValueOnce(false);
+      renderDashboard();
+      fireEvent.click(showOlder()!);
+      await waitFor(() => expect(toastService.error).toHaveBeenCalledTimes(1));
+    });
+
+    it("is not offered offline, for work still on the phone, or for reviews you gave", () => {
+      withOlder([sent()]);
+      mockIsOnline = false;
+      const offline = renderDashboard();
+      expect(showOlder()).toBeNull();
+      offline.unmount();
+
+      mockIsOnline = true;
+      mockInitialPendingFilter = "upload";
+      renderDashboard();
+      expect(showOlder()).toBeNull();
+      fireEvent.click(screen.getByTestId("tab-completed"));
+      expect(showOlder()).toBeInTheDocument();
+      fireEvent.change(screen.getByLabelText("Completed work filter"), {
+        target: { value: "reviewedByYou" },
+      });
+      expect(showOlder()).toBeNull();
+    });
   });
 
   it("names the active garden and lists only its work, the rest waiting until the chip switches", () => {

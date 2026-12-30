@@ -6,6 +6,7 @@ import { StatusBadge } from "@green-goods/shared/components/StatusBadge";
 import type {
   ConfirmQueueEligibility,
   ConfirmQueueRow,
+  ReviewConfirmQueueController,
 } from "@green-goods/shared/hooks/hub-ui/pool/controller.types";
 import { useReviewConfirmQueueController } from "@green-goods/shared/hooks/hub-ui/pool/useReviewConfirmQueueController";
 import type { CommitmentsToConfirm } from "@green-goods/shared/hooks/commitment-pooling/useCommitmentsToConfirm";
@@ -26,6 +27,7 @@ import { type ConfirmSeveralNotSent, ReviewConfirmSeveral } from "./ReviewConfir
 import { ReviewWorkbenchSkeletonRows } from "./ReviewWorkbenchSkeletonRows";
 
 export interface ReviewConfirmQueueProps {
+  selectedGardenId?: string;
   toConfirm: CommitmentsToConfirm;
   chainId: number;
   viewer?: Address;
@@ -50,17 +52,30 @@ export interface ReviewConfirmQueueProps {
  * and read-error casts never render as an empty queue, and the error cast
  * retries the confirmation reads rather than sending the steward elsewhere.
  */
-export function ReviewConfirmQueue({
+export function ReviewConfirmQueue(props: ReviewConfirmQueueProps) {
+  // A wallet request can outlive this garden visit. Keep the sending guard
+  // and per-garden outcomes mounted while resetting local selections and dialogs.
+  const garden = props.selectedGardenId?.toLowerCase();
+  const queue = useReviewConfirmQueueController({
+    chainId: props.chainId,
+    toConfirm: props.toConfirm,
+    search: props.normalizedSearch,
+    garden,
+  });
+  return <ReviewConfirmVisit key={garden} {...props} queue={queue} />;
+}
+
+function ReviewConfirmVisit({
+  queue,
   toConfirm,
   chainId,
   normalizedSearch,
   selectedCommitmentId,
   onOpenCommitment,
   onCloseCommitment,
-}: ReviewConfirmQueueProps) {
+}: ReviewConfirmQueueProps & { queue: ReviewConfirmQueueController }) {
   const intl = useIntl();
   const { formatMessage } = intl;
-  const queue = useReviewConfirmQueueController({ chainId, toConfirm, search: normalizedSearch });
   const [notYet, setNotYet] = useState<ConfirmQueueRow | null>(null);
   const [confirming, setConfirming] = useState<ConfirmQueueRow | null>(null);
   // Ticked promises, by id: a promise listed under two gardens is one tick and one confirmation.
