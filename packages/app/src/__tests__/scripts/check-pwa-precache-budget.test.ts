@@ -298,6 +298,10 @@ describe("PWA build budgets", () => {
       stdio: "pipe",
     });
     expect(output).toContain("PWA budgets OK");
+    // The signed-in shell and Home load separately from the signed-out Login path.
+    const sizes = /Home (\d+) bytes gzip, Login (\d+) bytes gzip/.exec(output);
+    expect(Number(sizes?.[2])).toBeGreaterThan(0);
+    expect(Number(sizes?.[1])).toBeGreaterThan(Number(sizes?.[2]));
   });
 
   it.each([

@@ -472,6 +472,7 @@ try {
       `public startup ${formatBytes(publicGzip)} gzip`,
       `installed entry ${formatBytes(pwaEntryGzip)} gzip`,
       `installed startup ${formatBytes(pwaStartupGzip)} gzip`,
+      `Home ${signedInGzip} bytes gzip, Login ${signedOutGzip} bytes gzip`,
       `${modulePreloads} module preloads`,
       `${lazyChunkFiles.length} opaque lazy chunks`,
       `offline shell ${formatBytes(shellRaw)} raw / ${formatBytes(shellGzip)} gzip`,
