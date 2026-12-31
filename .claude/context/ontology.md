@@ -66,7 +66,8 @@ A live rule in `constraints` is confirmed once it names the test that proves it.
 code first, then give it:
 
 - `tested_by`: the file, and the Foundry function or the exact title of a plain `it` or `test`. The gate
-  fails when it can't find that test, or finds it only as `it.skip`. It does not find an `it.each` title.
+  fails when it can't find that test, or finds it only as `it.skip`. It does not find an `it.each` title,
+  or a test that doesn't start its own line.
   Never name a test that needs a flag or an RPC to run: the gate can't tell, so it would pass unproven.
 - `applies_to`: values of the `layer` term. A rule proved by a contract test applies to `public-chain`.
 - A `symbol` for each place that enforces it. Line numbers move, and nothing notices.
