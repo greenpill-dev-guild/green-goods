@@ -13,7 +13,7 @@ import { useState, useEffect, useRef, useMemo, useCallback } from "react";
 import { stewardClaimStorage, type SurveyDraft, type ClaimRecovery } from "./stewardClaimStorage";
 import { useIntl } from "react-intl";
 import { type Address, type Hash, bytesToHex, isAddressEqual, isHash, parseUnits } from "viem";
-import { isCancelledTxError } from "@green-goods/shared/utils/errors/tx-error-classifier";
+import { isExplicitWalletRejection } from "@green-goods/shared/utils/errors/tx-error-classifier";
 import { StewardTransfer } from "./StewardTransfer";
 
 const baseUrl =
@@ -222,7 +222,7 @@ export function WeeklyStewardClaim({
           onError: async (error) => {
             // A wallet can broadcast before returning a hash. Keep the nonce
             // for receipt recovery unless the person rejected the prompt.
-            if (checkpoint.payment || (walletRequested && !isCancelledTxError(error))) {
+            if (checkpoint.payment || (walletRequested && !isExplicitWalletRejection(error))) {
               setPending(checkpoint);
               setStage("pending");
             } else {
@@ -275,7 +275,7 @@ export function WeeklyStewardClaim({
           />
         )
       )}
-      <StewardTransfer account={account} />
+      <StewardTransfer account={account} reconcile={claim.reconcile} />
     </div>
   );
 }

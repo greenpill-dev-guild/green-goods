@@ -60,6 +60,37 @@ async function claimTime(hash: Hash, jar: Address, account: Address, purpose: st
   let logs = receipt.logs;
   if (isAddressEqual(tx.to, jar)) {
     if (!isAddressEqual(tx.from, account) || tx.input !== withdrawal) return null;
+  } else if (isAddressEqual(tx.to, account)) {
+    // Safe proposals reconcile to the relayer's execution transaction. Accept
+    // only a successful direct CALL from that Safe to this exact jar.
+    try {
+      const execution = decodeFunctionData({
+        abi: parseAbi([
+          "function execTransaction(address,uint256,bytes,uint8,uint256,uint256,uint256,address,address,bytes)",
+        ]),
+        data: tx.input,
+      });
+      const [target, value, payload, operation] = execution.args;
+      if (!isAddressEqual(target, jar) || value !== 0n || operation !== 0 || payload !== withdrawal)
+        return null;
+      const success = [true, false]
+        .flatMap((indexed) =>
+          parseEventLogs({
+            abi: parseAbi([
+              indexed
+                ? "event ExecutionSuccess(bytes32 indexed txHash,uint256 payment)"
+                : "event ExecutionSuccess(bytes32 txHash,uint256 payment)",
+            ]),
+            eventName: "ExecutionSuccess",
+            logs: receipt.logs,
+          })
+        )
+        .filter((event) => isAddressEqual(event.address, account));
+      if (success.length !== 1) return null;
+      logs = logs.filter((log) => log.logIndex < success[0].logIndex);
+    } catch {
+      return null;
+    }
   } else {
     if (!isAddressEqual(tx.to, entryPoint07Address)) return null;
     try {

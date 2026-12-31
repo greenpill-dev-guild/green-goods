@@ -427,7 +427,7 @@ describe("CookiesPage", () => {
     mockUseCampaignCookieJar.mockReturnValue({
       ...data,
       ...state,
-      jar: { ...data.jar, metadata: null },
+      jar: { ...data.jar, withdrawalInterval: 0n, metadata: null },
     });
     renderPage();
     await screen.findByRole("article");
@@ -498,7 +498,7 @@ describe("CookiesPage", () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json({ ready: true })));
     mockClaimMutate.mockImplementationOnce((params, opts) => {
       params.onWalletRequest?.();
-      void opts.onError(new Error("Connection closed"));
+      void opts.onError(new DOMException("Connection closed", "AbortError"));
     });
     const scope = stewardClaimStorage(42161, TEST_JAR, TEST_WALLET);
     await scope.draft({
@@ -740,6 +740,30 @@ describe("CookiesPage", () => {
     expect(screen.getByText(/Confirming is taking longer/)).toBeVisible();
     expect(screen.queryByText("USDC sent on Arbitrum One.")).toBeNull();
   });
+  it("keeps the reviewed intent when a wallet connection closes and the page reloads", async () => {
+    weeklyJar();
+    const user = userEvent.setup();
+    const page = renderPage();
+    const expand = async () =>
+      user.click(await screen.findByText("Send USDC to a wallet or exchange"));
+    await expand();
+    await user.type(screen.getByLabelText("Arbitrum One deposit address"), TEST_TOKEN);
+    await user.click(screen.getByRole("button", { name: "Review" }));
+    await user.click(screen.getByRole("button", { name: "Confirm Send" }));
+    const [request, callbacks] = transfer.mock.calls[0];
+    await act(async () => {
+      await request.hold.record();
+      callbacks.onError?.(new DOMException("Connection closed", "AbortError"));
+    });
+    expect(await screen.findByText(/haven’t confirmed/)).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Confirm Send" })).toBeNull();
+    page.unmount();
+    renderPage();
+    await expand();
+    expect(await screen.findByText(/haven’t confirmed/)).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Review" })).toBeNull();
+    expect(transfer).toHaveBeenCalledTimes(1);
+  });
   it("requires a separate review before sending Arbitrum USDC outside Green Goods", async () => {
     weeklyJar();
     const user = userEvent.setup();
@@ -758,7 +782,8 @@ describe("CookiesPage", () => {
         token: expect.objectContaining({ chainId: 42161, symbol: "USDC" }),
         amount: 24_000_000n,
         to: TEST_TOKEN,
-      })
+      }),
+      expect.anything()
     );
   });
 

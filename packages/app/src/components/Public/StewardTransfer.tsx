@@ -10,15 +10,25 @@ import { useSendToken } from "@green-goods/shared/hooks/blockchain/useSendToken"
 import { useErc20Balance } from "@green-goods/shared/hooks/blockchain/useErc20Balance";
 import { SEND_STAGE_WORDS } from "@green-goods/shared/modules/transactions/send-stage";
 import { WEEKLY_STEWARD_PILOT } from "@green-goods/shared/public-contracts/steward-pilot";
-import { useState } from "react";
+import { useState, useEffect, useMemo } from "react";
+import type { useCampaignCookieJarWithdraw } from "@green-goods/shared/hooks/cookie-jar/useCampaignCookieJar";
+import { stewardTransferStorage, type TransferHold } from "./stewardClaimStorage";
 import { useIntl } from "react-intl";
 import { type Address, formatUnits, isAddress, isAddressEqual, zeroAddress } from "viem";
 
-export function StewardTransfer({ account }: { account: Address }) {
+const token = getStablecoinSendableTokens(WEEKLY_STEWARD_PILOT.chainId).find(
+  (asset) => asset.symbol === "USDC" && asset.supported
+);
+
+export function StewardTransfer({
+  account,
+  reconcile,
+}: {
+  account: Address;
+  reconcile?: ReturnType<typeof useCampaignCookieJarWithdraw>["reconcile"];
+}) {
   const { formatMessage: t } = useIntl();
-  const token = getStablecoinSendableTokens(WEEKLY_STEWARD_PILOT.chainId).find(
-    (asset) => asset.symbol === "USDC" && asset.supported
-  );
+
   const [address, setAddress] = useState("");
   const [amount, setAmount] = useState<string>(WEEKLY_STEWARD_PILOT.amount);
   const [review, setReview] = useState(false);
@@ -30,7 +40,60 @@ export function StewardTransfer({ account }: { account: Address }) {
     query: { enabled: Boolean(token) },
   });
   const { parsedAmount, formatErrorId } = useFormattedAmountInput(amount, token?.decimals ?? 6);
-  if (!token) return null;
+  const storage = useMemo(
+    () => token && stewardTransferStorage(token.chainId, token.address, account),
+    [account]
+  );
+  const [held, setHeld] = useState<TransferHold | null>();
+  const [failed, setFailed] = useState(false);
+  const [confirmed, setConfirmed] = useState(false);
+  const [checking, setChecking] = useState(false);
+  useEffect(() => {
+    let active = true;
+    storage
+      ?.read()
+      .then((value) => {
+        if (active) setHeld(value);
+      })
+      .catch(() => {
+        if (active) setFailed(true);
+      });
+    return () => {
+      active = false;
+    };
+  }, [storage]);
+  if (!token || !storage) return null;
+  async function checkHold() {
+    if (!held || !storage || checking) return;
+    setChecking(true);
+    try {
+      const latest = await storage.read();
+      if (!latest || latest.id !== held.id) {
+        setHeld(latest);
+        return;
+      }
+      setHeld(latest);
+      if (latest.reference) {
+        const result = await reconcile?.({
+          hash: latest.reference.hash,
+          broadcastReference: latest.reference,
+          sponsored: latest.reference.kind === "user-operation",
+          confirmation: "pending",
+        });
+        if (!result || result.status === "unresolved") return;
+        setConfirmed(result.status === "confirmed");
+      }
+      await storage.clear(held.id);
+      send.reset();
+      setReview(false);
+      setHeld(null);
+      void balance.refetch();
+    } catch {
+      setFailed(true);
+    } finally {
+      setChecking(false);
+    }
+  }
   const to =
     isAddress(address) &&
     ![account, zeroAddress, token.address].some((a) => isAddressEqual(address, a))
@@ -44,6 +107,45 @@ export function StewardTransfer({ account }: { account: Address }) {
       balance.data &&
       parsedAmount <= balance.data.value
   );
+  function transfer() {
+    if (!valid || !token || !storage || !to || !parsedAmount || held !== null || send.isPending)
+      return;
+    const intent = {
+      id: crypto.randomUUID(),
+      amount: formatUnits(parsedAmount, token.decimals),
+      to,
+    };
+    async function clear() {
+      await storage!.clear(intent.id);
+      setHeld((current) => (current?.id === intent.id ? null : current));
+    }
+    send.mutate(
+      {
+        token,
+        to,
+        amount: parsedAmount,
+        hold: {
+          record: async (reference) => {
+            try {
+              const submission = { ...intent, reference };
+              await storage.record(submission);
+              setHeld(submission);
+            } catch (error) {
+              setFailed(true);
+              throw error;
+            }
+          },
+          clear,
+        },
+      },
+      {
+        onSuccess: (result) => {
+          if (result.confirmation !== "pending" && !result.awaiting)
+            void clear().catch(() => setFailed(true));
+        },
+      }
+    );
+  }
   const notice = send.notice;
   const waiting =
     notice === "safe-signers" ||
@@ -57,13 +159,28 @@ export function StewardTransfer({ account }: { account: Address }) {
       </summary>
       <div className="mt-3 grid gap-3">
         <p>{t({ id: "public.cookies.network" })}</p>
-        {notice === "stopped" ? (
+        {failed ? (
+          <p role="alert">{t({ id: "public.cookies.storageError" })}</p>
+        ) : held && !send.isPending ? (
+          <>
+            <p role="status">{t({ id: "public.cookies.transferHold" }, { amount: held.amount })}</p>
+            <p className="break-all font-mono">{held.to}</p>
+            {notice === "stopped" && <p>{t(SEND_STAGE_WORDS.wallet.stopped)}</p>}
+            <Button loading={checking} onClick={() => void checkHold()}>
+              {t({
+                id: held.reference
+                  ? "public.cookies.checkTransfer"
+                  : "public.cookies.transferRejected",
+              })}
+            </Button>
+          </>
+        ) : notice === "stopped" ? (
           <p role="status">{t(SEND_STAGE_WORDS.wallet.stopped)}</p>
         ) : waiting ? (
           <p role="status">
             {t(SEND_STAGE_WORDS[notice === "safe-signers" ? notice : "still-confirming"].detail)}
           </p>
-        ) : send.isSuccess ? (
+        ) : send.isSuccess || confirmed ? (
           <p role="status">{t({ id: "public.cookies.sent" })}</p>
         ) : (
           <>
@@ -99,12 +216,7 @@ export function StewardTransfer({ account }: { account: Address }) {
                     }
                   )}
                 </p>
-                <Button
-                  disabled={!valid || send.isPending}
-                  onClick={() => {
-                    if (valid) send.mutate({ token, to, amount: parsedAmount });
-                  }}
-                >
+                <Button disabled={!valid || send.isPending || held !== null} onClick={transfer}>
                   {t({ id: "app.send.confirm.title" })}
                 </Button>
                 <Button

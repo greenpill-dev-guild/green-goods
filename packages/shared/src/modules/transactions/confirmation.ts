@@ -92,7 +92,10 @@ export function isCanonicalTransactionHash(hash: string): hash is Hex {
 export async function reconcileTransaction(
   sender: TransactionSender,
   submission: TxResult,
-  readReceipt: (hash: Hex) => Promise<{ status: "success" | "reverted"; transactionHash: Hex }>
+  readReceipt: (
+    hash: Hex,
+    onReplaced: (replacement: { reason: "cancelled" | "replaced" | "repriced" }) => void
+  ) => Promise<{ status: "success" | "reverted"; transactionHash: Hex }>
 ): Promise<BroadcastConfirmation> {
   try {
     const reference =
@@ -105,7 +108,11 @@ export async function reconcileTransaction(
     if (outcome && outcome.status !== "unresolved") return outcome;
     if (reference.kind === "user-operation" || !isCanonicalTransactionHash(submission.hash))
       return { status: "unresolved" };
-    const receipt = await readReceipt(submission.hash);
+    let invalidReplacement = false;
+    const receipt = await readReceipt(submission.hash, ({ reason }) => {
+      if (reason !== "repriced") invalidReplacement = true;
+    });
+    if (invalidReplacement) return { status: "reverted" };
     return receipt.status === "success"
       ? { status: "confirmed", transactionHash: receipt.transactionHash }
       : { status: "reverted" };

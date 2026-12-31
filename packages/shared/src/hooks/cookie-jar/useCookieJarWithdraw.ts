@@ -129,8 +129,8 @@ export function useCampaignCookieJarWithdraw(options: CookieJarMutationOptions =
   });
   const reconcile = async (payment: ClaimPayment) => {
     if (!sender || !primaryAddress) return { status: "unresolved" as const };
-    return reconcileTransaction(sender, payment, (hash) =>
-      waitForReceipt(getWagmiConfig(), { hash, chainId, timeout: 15000 })
+    return reconcileTransaction(sender, payment, (hash, onReplaced) =>
+      waitForReceipt(getWagmiConfig(), { hash, chainId, timeout: 15000, onReplaced })
     );
   };
   return { ...mutation, reconcile };

@@ -1,4 +1,3 @@
-import { WEEKLY_STEWARD_PILOT } from "@green-goods/shared/public-contracts/steward-pilot";
 import type {
   CampaignCookieJar,
   CampaignCookieJarMetadata,
@@ -18,10 +17,8 @@ export function campaignClaimMode(
     !pin &&
     jar &&
     !jar.metadata &&
-    jar.withdrawalType === "fixed" &&
-    !jar.oneTimeWithdrawal &&
-    jar.withdrawalInterval === WEEKLY_STEWARD_PILOT.interval &&
-    (metadataUnavailable || jar.rawMetadata)
+    (metadataUnavailable ||
+      (jar.rawMetadata && jar.withdrawalType === "fixed" && !jar.oneTimeWithdrawal))
   )
     return "unresolved";
   return "ordinary";

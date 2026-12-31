@@ -194,6 +194,43 @@ describe("weekly steward reflections", () => {
     rpc.waitForTransactionReceipt.mockResolvedValue(receipt(true, 1));
     expect((await submit()).status).toBe(200);
   });
+  it("binds a Safe execution to the exact jar, amount, purpose and successful call", async () => {
+    const reason = reflectionPurpose(reflection, jar, account);
+    const execution = (operation: number, purpose: string) => ({
+      to: account,
+      value: 0n,
+      input: encodeFunctionData({
+        abi: parseAbi([
+          "function execTransaction(address,uint256,bytes,uint8,uint256,uint256,uint256,address,address,bytes)",
+        ]),
+        functionName: "execTransaction",
+        args: [jar, 0n, withdraw(purpose), operation, 0n, 0n, 0n, zeroAddress, zeroAddress, "0x12"],
+      }),
+    });
+    rpc.getTransaction.mockResolvedValue(execution(0, reason));
+    expect((await submit()).status).toBe(400);
+    const success = {
+      address: account,
+      logIndex: 2,
+      topics: encodeEventTopics({
+        abi: parseAbi(["event ExecutionSuccess(bytes32 indexed txHash,uint256 payment)"]),
+        eventName: "ExecutionSuccess",
+        args: { txHash: zeroHash },
+      }),
+      data: toHex(0n, { size: 32 }),
+    };
+    rpc.waitForTransactionReceipt.mockResolvedValue({
+      transactionHash: txHash,
+      status: "success",
+      logs: [payment, success],
+    });
+    rpc.getTransaction.mockResolvedValue(execution(1, reason));
+    expect((await submit()).status).toBe(400);
+    rpc.getTransaction.mockResolvedValue(execution(0, "Some other withdrawal"));
+    expect((await submit()).status).toBe(400);
+    rpc.getTransaction.mockResolvedValue(execution(0, reason));
+    expect((await submit()).status).toBe(200);
+  });
   it("keeps one private data point for a confirmed payment, including zero progress", async () => {
     expect((await submit()).status).toBe(200);
     expect((await submit()).status).toBe(200);

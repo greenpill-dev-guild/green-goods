@@ -58,6 +58,43 @@ async function open<T>(scope: string) {
   return { data, bytes: plain.slice(end) };
 }
 
+export type TransferHold = {
+  id: string;
+  to: Address;
+  amount: string;
+  reference?: ClaimPayment["broadcastReference"];
+};
+
+// One reviewed transfer per account and token, including across tabs. A late
+// wallet reply may update its own hold, never remove a newer one.
+export function stewardTransferStorage(chain: number, token: Address, account: Address) {
+  const scope = ["transfer", chain, token.toLowerCase(), account.toLowerCase()].join(":");
+  return {
+    async read() {
+      return (await open<TransferHold>(scope))?.data ?? null;
+    },
+    async record(intent: TransferHold) {
+      const sealed = await seal(scope, intent.id, intent);
+      await update<Sealed>(
+        scope,
+        (current) => {
+          if (current && current.id !== intent.id)
+            throw new Error("Transfer awaiting confirmation");
+          return sealed;
+        },
+        store
+      );
+    },
+    async clear(id: string) {
+      await update<Sealed | undefined>(
+        scope,
+        (current) => (current?.id === id ? undefined : current),
+        store
+      );
+    },
+  };
+}
+
 export function stewardClaimStorage(chain: number, jar: Address, account: Address) {
   const scope = [chain, jar.toLowerCase(), account.toLowerCase()].join(":");
   const draftKey = "draft:" + scope;
