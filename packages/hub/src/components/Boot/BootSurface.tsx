@@ -183,7 +183,7 @@ export interface BootErrorBoundaryProps {
  * inside the query provider; this one catches a provider itself throwing
  * during the first render, which no inner boundary can see.
  */
-export class BootErrorBoundary extends Component<BootErrorBoundaryProps, { error: Error | null }> {
+class BootErrorBoundary extends Component<BootErrorBoundaryProps, { error: Error | null }> {
   state: { error: Error | null } = { error: null };
 
   static getDerivedStateFromError(error: Error) {
