@@ -17,6 +17,7 @@ import {
   QUERY_CACHE_SCHEMA_VERSION,
   restoreDurableWorkQuery,
 } from "../../config/query-persistence";
+import { createTestQueryClient } from "../test-utils/query-client";
 import { attachQueryPersistence } from "../../providers/QueryPersistence";
 import { GC_TIMES, queryClient } from "../../config/react-query";
 import { agentReportingKeys } from "../../config/query-keys/agent-reporting";
@@ -196,15 +197,14 @@ describe("reading cache entries", () => {
     const config = { dbName: "queue-views", storage };
     const key = commitmentPoolingKeys.queueState("member");
     const old = createQueryPersistence({ ...config, shouldPersistQuery: () => true });
-    const source = new QueryClient();
+    const source = createTestQueryClient();
     source.setQueryData(key, { jobs: ["already-sent"] });
     await old.persistQuery(source, key);
     expect(storage.length).toBe(1);
 
     const persistence = createQueryPersistence(config);
-    const fresh = new QueryClient({
-      defaultOptions: { queries: { persister: persistence.persister } },
-    });
+    const fresh = createTestQueryClient();
+    fresh.setQueryDefaults(key, { persister: persistence.persister });
     if (path === "restore") {
       await persistence.restore(fresh);
       expect(fresh.getQueryData(key)).toBeUndefined();
