@@ -732,6 +732,29 @@ describe("FundPage", () => {
     expect(card).not.toHaveTextContent("unavailable");
   });
 
+  it.each([
+    true,
+    false,
+  ])("distinguishes a pending garden balance from a failed read (loading: %s)", (isYieldLoading) => {
+    const summary = mockUsePublicVaultCatalogSummary();
+    const garden = mockGardens[0].address;
+    const row = summary.gardensByAddress[garden];
+    mockUsePublicVaultCatalogSummary.mockReturnValue({
+      ...summary,
+      isYieldLoading,
+      gardensByAddress: {
+        [garden]: {
+          ...row,
+          assets: [{ ...row.assets[0], currentValue: undefined, accruingYield: undefined }],
+        },
+      },
+    });
+    renderView();
+    const card = screen.getByRole("group", { name: "Solar Community Garden funding options" });
+    expect(card).toHaveTextContent(isYieldLoading ? "Loading..." : "DAI balance unavailable");
+    expect(card).not.toHaveTextContent(isYieldLoading ? "unavailable" : "Loading...");
+  });
+
   it("shows DAI, ETH, and yield awaiting harvest inside Garden cards", () => {
     renderView();
 

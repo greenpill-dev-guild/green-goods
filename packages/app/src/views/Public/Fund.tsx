@@ -594,6 +594,7 @@ function FundPageContent() {
                       garden={garden}
                       vaultSummary={getGardenVaultSummary(vaultSummary, garden)}
                       vaultsUnavailable={vaultsUnavailable}
+                      isYieldLoading={vaultSummary.isYieldLoading}
                       onSupport={handleSupport}
                     />
                   </div>
