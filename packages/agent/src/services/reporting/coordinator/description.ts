@@ -49,12 +49,13 @@ interface Found {
 }
 
 /** Where a number stands in a text, written in digits or as one of the plain number words. */
-export function numberMentions(text: string, value: number): Found[] {
-  const found: Found[] = [];
+export function numberMentions(text: string, value?: number) {
+  const found: Array<Found & { amount: number }> = [];
   // Digits that are a number of their own: not part of a longer number, a decimal or a date.
   for (const match of text.matchAll(/(?<![\d.,/:-])\d+(?:[.,]\d+)?(?![\d/:-]|[.,]\d)/gu)) {
-    if (Number(match[0].replace(",", ".")) === value)
-      found.push({ start: match.index, end: match.index + match[0].length });
+    const amount = Number(match[0].replace(",", "."));
+    if (value === undefined || amount === value)
+      found.push({ amount, start: match.index, end: match.index + match[0].length });
   }
   const plain = fold(text);
   // Folding keeps every character's place, so a match in the folded text is one in the text.
@@ -84,7 +85,7 @@ export function numberMentions(text: string, value: number): Found[] {
         i = nextIndex;
       }
     }
-    if (amount === value) found.push({ start: part.index, end });
+    if (value === undefined || amount === value) found.push({ amount, start: part.index, end });
   }
   return found.sort((one, other) => one.start - other.start);
 }

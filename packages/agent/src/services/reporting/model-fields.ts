@@ -61,6 +61,13 @@ export function claimsOutcome(value: string): boolean {
   return fold(value)
     .split(/[.!?;\n]+/u)
     .some((clause) => {
+      if (
+        /\b(?:transaction|transacao|transaccion|tx)\b/u.test(clause) &&
+        /\b(?:confirm(?:ed|ada|ado|acion|acao)|receipt|recibo|comprovante|0x[a-f0-9]+)\b/u.test(
+          clause
+        )
+      )
+        return true;
       if (!OUTCOME.some((pattern) => pattern.test(clause))) return false;
       // Keep ordinary actions with a concrete object ("paid for seeds", "reviewed the schedule").
       // For report references or ambiguous status fragments, ask the gardener instead.
@@ -101,10 +108,13 @@ export function validModelQuantity(text: string, value: number, unit?: string, s
   const words = fold(text);
   const spoken = spokenAmount(text);
   if (spoken === "approximate-dozen" || spoken === "approximate-seedlings") return false;
-  if (unit && unitKey(unit) === "seedling") {
-    // A plot number or a duration cannot replace an explicit seedling count.
-    const count = /\b(\d+)\s+(?:\p{L}+\s+)?(?:seedlings?|plantulas?|mudas?)\b/u.exec(words);
-    if (count && Number(count[1]) !== value) return false;
+  if (unit) {
+    // A plot number cannot replace an explicitly named count, even one written in words.
+    const explicit = numberMentions(words).filter(({ end }) => {
+      const terms = /^\s+(\p{L}+)(?:\s+(\p{L}+))?/u.exec(words.slice(end));
+      return terms?.slice(1).some((term) => term && unitKey(term) === unitKey(unit));
+    });
+    if (explicit.length && !explicit.some((item) => item.amount === value)) return false;
   }
   if (!unit) return true;
   if (stated && unitKey(stated) !== unitKey(unit)) return false;

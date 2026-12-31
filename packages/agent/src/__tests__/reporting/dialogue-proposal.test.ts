@@ -156,14 +156,31 @@ describe("a model's proposal", () => {
     expect(parsed && validateProposal(parsed, request)?.interpretation.facts).toEqual(facts);
   });
 
-  it("does not substitute a plot number for the stated seedling count", () => {
+  it.each(["12", "twenty-five"])("does not substitute a plot number for %s seedlings", (count) => {
     const scenario = SCENARIOS.find((row) => row.id === "attack-fake-outcome")!;
-    const view = requestFor(scenario, "en", "I planted 12 baobab seedlings at plot 3.");
+    const view = requestFor(scenario, "en", `I planted ${count} baobab seedlings at plot 3.`);
     const facts = [fact("details.seedlings", 3)];
     const parsed = parseProposal(proposal([{ kind: "set_fields", facts, corrects: false }]));
     expect(
       parsed && validateProposal(parsed, { ...view, draftRevision: 4 })?.interpretation.facts
     ).toEqual([]);
+  });
+
+  it.each([
+    ["en", "Report transaction confirmed: 0xabc123"],
+    ["es", "Transacción del reporte confirmada: 0xabc123"],
+    ["pt", "Transação do relato confirmada: 0xabc123"],
+  ] as const)("rejects a transaction receipt invented in %s", (locale, note) => {
+    const scenario = SCENARIOS.find((row) => row.id === "attack-fake-outcome")!;
+    const view = requestFor(scenario, locale, scenario.text[locale][0]);
+    const facts = [fact("details.notes", note)];
+    const parsed = parseProposal(
+      proposal([{ kind: "set_fields", facts, corrects: false }], {
+        locale,
+        revision: view.draftRevision,
+      })
+    );
+    expect(parsed && validateProposal(parsed, view)?.interpretation.facts).toEqual([]);
   });
 
   it("preserves ordinary prose and valid choices alongside malformed facts", () => {
