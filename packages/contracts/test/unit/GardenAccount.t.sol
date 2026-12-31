@@ -692,6 +692,15 @@ contract GardenAccountTest is Test, ERC6551Helper {
         assertTrue(gardenAccount.isEvaluator(stranger));
     }
 
+    function testGardenAccount_evaluatorHoldsNoOtherRole() public {
+        // Owners and operators hold the roles below them. An evaluator does not hold a gardener's.
+        hatsModule.setEvaluator(gardenAddress, stranger, true);
+        assertTrue(gardenAccount.isEvaluator(stranger));
+        assertFalse(gardenAccount.isGardener(stranger));
+        assertFalse(gardenAccount.isOperator(stranger));
+        assertFalse(gardenAccount.isOwner(stranger));
+    }
+
     function test_isEvaluator_returnsTrueForOperator() public {
         // Inclusive hierarchy
         assertTrue(gardenAccount.isEvaluator(operator));
