@@ -309,8 +309,8 @@ async function mountRuntime(
   if (lifetime?.aborted) return { status: "mounted", diagnostics, unmount: () => undefined };
   const [
     { createRoot },
-    { BootConnect, BootShell, BootErrorBoundary, BootRecovery },
-    { createElement, StrictMode },
+    { BootConnect, BootShell, renderWorkspace, BootRecovery },
+    { createElement },
   ] = runtime;
 
   // Reuse the HMR-preserved root only on the default container; a caller that
@@ -370,14 +370,10 @@ async function mountRuntime(
     // Check again before mounting: another tab may have saved a session during download.
     const connectWalletOnReady = connectRequested && !hasSessionRestoreEvidence();
     root.render(
-      createElement(
-        StrictMode,
-        null,
-        createElement(BootErrorBoundary, {
-          fallback: recovery,
-          onError: (error: Error) => recordFailure(diagnostics, "render", error),
-          children: createElement(RootComponent, { connectWalletOnReady, onWorkspaceReady }),
-        })
+      renderWorkspace(
+        createElement(RootComponent, { connectWalletOnReady, onWorkspaceReady }),
+        recovery,
+        (error) => recordFailure(diagnostics, "render", error)
       )
     );
     return mounted();

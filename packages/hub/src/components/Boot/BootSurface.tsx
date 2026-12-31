@@ -6,7 +6,7 @@ import {
   RiRefreshLine,
   RiWallet3Line,
 } from "@remixicon/react";
-import { Component, type ErrorInfo, type ReactNode } from "react";
+import { Component, type ErrorInfo, type ReactNode, StrictMode } from "react";
 import { AdminLoadingScreen } from "@/components/AdminLoadingScreen";
 import { ConnectPrompt } from "@/components/Layout/ConnectPrompt";
 import { SignInSlots } from "@/components/SignInSlots";
@@ -198,4 +198,19 @@ export class BootErrorBoundary extends Component<BootErrorBoundaryProps, { error
     if (this.state.error) return this.props.fallback(this.state.error);
     return this.props.children;
   }
+}
+
+/** The workspace and its boundary load together after the guest screen. */
+export function renderWorkspace(
+  content: ReactNode,
+  fallback: BootErrorBoundaryProps["fallback"],
+  onError: BootErrorBoundaryProps["onError"]
+) {
+  return (
+    <StrictMode>
+      <BootErrorBoundary fallback={fallback} onError={onError}>
+        {content}
+      </BootErrorBoundary>
+    </StrictMode>
+  );
 }
