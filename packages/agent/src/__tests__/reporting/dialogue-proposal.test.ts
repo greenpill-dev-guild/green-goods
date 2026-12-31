@@ -213,12 +213,15 @@ describe("a model's proposal", () => {
 
   it.each([
     "I worked for 2 hours before lunch and 1 hour after lunch.",
+    "I worked for 2 hours, took a 30 minute break, and worked for 1 hour.",
+    "Trabajé 2 horas, tomé 30 minutos de descanso y trabajé 1 hora.",
+    "Trabalhei 2 horas, fiz 30 minutos de pausa e trabalhei 1 hora.",
     "Trabajé dos horas antes del almuerzo y una hora después.",
     "Trabalhei duas horas de manhã e uma hora à tarde.",
   ])("validates all separately stated work intervals in %s", (text) => {
     const minutes = (value: number) =>
       acceptsModelFact({ field: "timeSpentMinutes", kind: "reported", value }, [], text);
-    expect([60, 120, 180].filter(minutes)).toEqual([180]);
+    expect([60, 120, 150, 180, 210].filter(minutes)).toEqual([180]);
   });
 
   it("does not add alternative durations", () => {
@@ -235,6 +238,7 @@ describe("a model's proposal", () => {
 
   it.each([
     "I worked for 2 hours and took a 30 minute break.",
+    "After a 30 minute break I worked for 2 hours.",
     "I spent 2 hours planting and the irrigation ran for 1 hour.",
   ])("does not add non-work time in %s", (text) => {
     expect(

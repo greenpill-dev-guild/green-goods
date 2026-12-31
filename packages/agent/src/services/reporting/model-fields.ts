@@ -183,29 +183,33 @@ function statedDuration(text: string, minutes: number) {
     if (!duration) continue;
     // Never accept one segment as the whole shift. Leave ambiguous alternatives
     // and breaks for the gardener instead of inferring time worked.
-    const after = tokens[duration.end]?.word ?? "";
+    const rest = /^(?:break|rest|pausa|descanso|intervalo)$/u;
+    const connector = ["de", "of"].includes(tokens[duration.end]?.word ?? "") ? 1 : 0;
+    const after = tokens[duration.end + connector]?.word ?? "";
     const separator = tokens.slice(previousEnd, i).map((token) => token.word);
+    const equipment =
+      /\b(?:irrigation|riego|irrigacao|machine|maquina|pump|bomba) (?:ran|worked|was on|funciono|funcionou)\b/u;
     if (
-      /^(?:break|rest|pausa|descanso|intervalo)$/u.test(after) ||
-      /\b(?:irrigation|riego|irrigacao|machine|maquina|pump|bomba) (?:ran|worked|was on|funciono|funcionou)\b/u.test(
-        separator.join(" ")
-      ) ||
-      /^(?:break|rest|pausa|descanso|intervalo)$/u.test(separator.at(-1) ?? "")
+      rest.test(after) ||
+      equipment.test(separator.join(" ")) ||
+      rest.test(separator.at(-1) ?? "")
     ) {
-      i = duration.end - 1;
+      // Consume both the interval and its label. A later shift starts after
+      // the break, but the time already worked still counts.
+      previousEnd = duration.end + (rest.test(after) ? 1 + connector : 0);
+      i = previousEnd - 1;
       continue;
     }
-    if (previousEnd) {
-      if (
-        !separator.some((word) =>
-          ["and", "plus", "then", "y", "mas", "e", "mais", "+"].includes(word)
-        ) ||
-        separator.some((word) =>
-          ["or", "o", "ou", "not", "no", "nao", "break", "rest", "pausa", "descanso"].includes(word)
-        )
-      )
-        return false;
-    }
+    if (
+      total > 0 &&
+      (!separator.some((word) =>
+        ["and", "plus", "then", "y", "mas", "e", "mais", "+"].includes(word)
+      ) ||
+        separator.some(
+          (word) => ["or", "o", "ou", "not", "no", "nao"].includes(word) || rest.test(word)
+        ))
+    )
+      return false;
     total += duration.minutes;
     previousEnd = duration.end;
     i = duration.end - 1;
