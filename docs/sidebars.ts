@@ -6,6 +6,7 @@ const sidebars: SidebarsConfig = {
   communitySidebar: [
     {type: 'doc', id: 'community/welcome', label: 'Welcome to Green Goods'},
     {type: 'doc', id: 'community/how-it-works', label: 'How It Works'},
+    {type: 'doc', id: 'community/public-metrics', label: 'Public Metrics'},
     {type: 'doc', id: 'community/why-we-build', label: 'Why We Build'},
     {
       type: 'category',

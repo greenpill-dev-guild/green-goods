@@ -24,6 +24,7 @@ import {
   EditorialDomainChip,
   EditorialHeading,
   EditorialMediaCardSkeleton,
+  EditorialLinkArrow,
   EditorialSelect,
   type EditorialSelectOption,
   editorialTitleTags,
@@ -91,10 +92,7 @@ function recordMatchesDomain(record: PublicImpactEvidenceRecord, filterId: strin
   return String(record.domain) === filterId;
 }
 
-/**
- * Visible cards per page in the evidence grid. 12 fills 4×3 desktop /
- * 6×2 tablet / 12×1 mobile uniformly.
- */
+// Fits both a four-column desktop grid and a two-column tablet grid.
 const LEDGER_PAGE_SIZE = 12;
 
 export default function ImpactPage() {
@@ -123,21 +121,9 @@ export default function ImpactPage() {
     return map;
   }, [gardens]);
 
-  // A read that settled without data is unknown, never zero: its markers
-  // render as unavailable, and "Not public yet" stays for a confirmed 0.
-  const statsUnavailable = !stats.isLoading && stats.data === undefined;
-  const counts = stats.data ?? {
-    gardenCount: 0,
-    contributorCount: 0,
-    fieldNoteCount: 0,
-    attestationCount: 0,
-  };
-
+  const counts = stats.data;
   const slice = evidence.data;
 
-  // Combine derived stats into one useMemo so the upstream `records` array
-  // doesn't trigger redundant recomputation across separate hooks (Rule 9 in
-  // .claude/rules/react-patterns.md: never chain useMemos on the same source).
   const { counted, filteredRecords, pageRecords, totalPages } = useMemo(() => {
     const records = slice?.records ?? [];
     const domainEntry = DOMAIN_FILTERS.find((d) => d.id === domainFilter);
@@ -235,8 +221,7 @@ export default function ImpactPage() {
     ledgerHeadingRef.current?.focus({ preventScroll: true });
   };
 
-  // § 01 proof markers: a confirmed zero reads "Not public yet", never a numeral. Impact
-  // Certificates join once one is public and every certificate read succeeded (an exact total).
+  // Reserve this phrase for a confirmed zero. Missing counts stay unavailable.
   const notPublicYet = formatMessage({
     id: "public.impact.proof.notPublicYet",
     defaultMessage: "Not public yet",
@@ -251,11 +236,9 @@ export default function ImpactPage() {
     label,
     note,
     loading: stats.isLoading,
-    unavailable: statsUnavailable || value === null,
+    unavailable: !stats.isLoading && value === null,
     ...(value !== null && value > 0 ? { value: formatNumber(value) } : { phrase: notPublicYet }),
   });
-  // The people and the work lead. The garden count is small beside them, so it closes the
-  // strip as a sentence instead of standing as a figure of its own.
   const proofMarkers: PublicProofMarker[] = [
     proofMarker(
       "members",
@@ -264,7 +247,7 @@ export default function ImpactPage() {
         id: "public.home.proof.contributorsNote",
         defaultMessage: "Gardeners and stewards, each counted once.",
       }),
-      counts.contributorCount
+      counts?.contributorCount ?? null
     ),
     proofMarker(
       "work",
@@ -273,7 +256,7 @@ export default function ImpactPage() {
         id: "public.home.proof.worksNote",
         defaultMessage: "Work reviewed by a garden's stewards.",
       }),
-      counts.fieldNoteCount
+      counts?.fieldNoteCount ?? null
     ),
     proofMarker(
       "assessments",
@@ -282,7 +265,7 @@ export default function ImpactPage() {
         id: "public.home.proof.assessmentsNote",
         defaultMessage: "Starting conditions, evidence standards, or progress.",
       }),
-      counts.attestationCount
+      counts?.attestationCount ?? null
     ),
   ];
   if (slice?.certificateCount) {
@@ -333,7 +316,7 @@ export default function ImpactPage() {
             </EditorialHeading>
           </header>
           <PublicProofMarkers markers={proofMarkers} />
-          {!stats.isLoading && !statsUnavailable && counts.gardenCount ? (
+          {!stats.isLoading && counts?.gardenCount ? (
             <p className="mt-10 border-t border-stroke-soft-200 pt-6 font-serif text-base italic leading-[1.55] text-text-sub-600 md:text-lg">
               {formatMessage(
                 {
@@ -345,6 +328,20 @@ export default function ImpactPage() {
               )}
             </p>
           ) : null}
+          <div className="mt-6 flex flex-wrap gap-x-8 gap-y-4">
+            <EditorialLinkArrow external to="https://docs.greengoods.app/community/public-metrics">
+              {formatMessage({
+                id: "public.impact.proof.method",
+                defaultMessage: "How we count and compare months",
+              })}
+            </EditorialLinkArrow>
+            <EditorialLinkArrow to="/fund">
+              {formatMessage({
+                id: "public.impact.proof.funding",
+                defaultMessage: "See endowment balances and yield",
+              })}
+            </EditorialLinkArrow>
+          </div>
         </div>
       </section>
 

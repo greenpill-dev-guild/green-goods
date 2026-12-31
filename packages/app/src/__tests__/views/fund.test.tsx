@@ -291,11 +291,11 @@ describe("FundPage", () => {
               decimals: 18,
               vaultCount: 1,
               depositorCount: 2,
-              netDeposited: 2_000_000_000_000_000_000_000n,
+
               accruingYield: 5_000_000_000_000_000_000n,
               currentValue: 2_005_000_000_000_000_000_000n,
               allocatedYield: 20_000_000_000_000_000_000n,
-              accruedYield: 25_000_000_000_000_000_000n,
+              heldYield: 10_000_000_000_000_000_000n,
               apr: 5.1,
               apy: undefined,
               isAprLoading: false,
@@ -308,11 +308,11 @@ describe("FundPage", () => {
               decimals: 18,
               vaultCount: 1,
               depositorCount: 3,
-              netDeposited: 1_200_000_000_000_000_000n,
+
               accruingYield: 50_000_000_000_000_000n,
               currentValue: 1_250_000_000_000_000_000n,
               allocatedYield: 100_000_000_000_000_000n,
-              accruedYield: 150_000_000_000_000_000n,
+              heldYield: 0n,
               apr: 2.5,
               apy: undefined,
               isAprLoading: false,
@@ -329,11 +329,11 @@ describe("FundPage", () => {
           decimals: 18,
           vaultCount: 1,
           depositorCount: 2,
-          netDeposited: 2_000_000_000_000_000_000_000n,
+
           accruingYield: 5_000_000_000_000_000_000n,
           currentValue: 2_005_000_000_000_000_000_000n,
           allocatedYield: 20_000_000_000_000_000_000n,
-          accruedYield: 25_000_000_000_000_000_000n,
+          heldYield: 10_000_000_000_000_000_000n,
           apr: 5.1,
           apy: undefined,
           isAprLoading: false,
@@ -346,11 +346,11 @@ describe("FundPage", () => {
           decimals: 18,
           vaultCount: 1,
           depositorCount: 3,
-          netDeposited: 1_200_000_000_000_000_000n,
+
           accruingYield: 50_000_000_000_000_000n,
           currentValue: 1_250_000_000_000_000_000n,
           allocatedYield: 100_000_000_000_000_000n,
-          accruedYield: 150_000_000_000_000_000n,
+          heldYield: 0n,
           apr: 2.5,
           apy: undefined,
           isAprLoading: false,
@@ -661,10 +661,11 @@ describe("FundPage", () => {
     expect(daiCard).toHaveTextContent("2,005 DAI");
     expect(daiCard).toHaveTextContent("APR");
     expect(daiCard).toHaveTextContent("5.10%");
-    expect(daiCard).toHaveTextContent("Yield ready for gardens");
+    expect(daiCard).toHaveTextContent("Yield awaiting harvest");
     expect(daiCard).toHaveTextContent("5 DAI");
-    expect(daiCard).toHaveTextContent("Routed to gardens");
+    expect(daiCard).toHaveTextContent("Yield allocated to date");
     expect(daiCard).toHaveTextContent("20 DAI");
+    expect(daiCard).toHaveTextContent("Harvested yield held in vaults10 DAI");
     expect(daiCard).toHaveTextContent("Vaults");
     expect(daiCard).toHaveTextContent("1 vault");
     expect(daiCard).toHaveTextContent("Funding positions");
@@ -675,9 +676,9 @@ describe("FundPage", () => {
     expect(ethCard).toHaveTextContent("1.25 ETH");
     expect(ethCard).toHaveTextContent("APR");
     expect(ethCard).toHaveTextContent("2.50%");
-    expect(ethCard).toHaveTextContent("Yield ready for gardens");
+    expect(ethCard).toHaveTextContent("Yield awaiting harvest");
     expect(ethCard).toHaveTextContent("0.05 ETH");
-    expect(ethCard).toHaveTextContent("Routed to gardens");
+    expect(ethCard).toHaveTextContent("Yield allocated to date");
     expect(ethCard).toHaveTextContent("0.1 ETH");
     expect(ethCard).toHaveTextContent("Vaults");
     expect(ethCard).toHaveTextContent("1 vault");
@@ -691,7 +692,13 @@ describe("FundPage", () => {
       ...defaultSummary,
       assets: defaultSummary.assets.map((asset: (typeof defaultSummary.assets)[number]) =>
         asset.symbol === "DAI"
-          ? { ...asset, accruingYield: undefined, apr: undefined, isAprError: true }
+          ? {
+              ...asset,
+              currentValue: undefined,
+              accruingYield: undefined,
+              apr: undefined,
+              isAprError: true,
+            }
           : asset
       ),
     });
@@ -699,13 +706,14 @@ describe("FundPage", () => {
     renderView();
 
     const daiCard = screen.getByText("DAI endowment balance").closest("article");
+    expect(daiCard).toHaveTextContent("Balance unavailable");
     expect(daiCard).toHaveTextContent("Live yield unavailable");
     expect(daiCard).toHaveTextContent("APR unavailable");
     expect(daiCard).not.toHaveTextContent("Yield ready 0 DAI");
     expect(screen.queryByText("Accruing now 0 DAI")).toBeNull();
   });
 
-  it("shows loading for both live metrics while keeping indexed balances visible", () => {
+  it("withholds balances while live values load", () => {
     const summary = mockUsePublicVaultCatalogSummary();
     mockUsePublicVaultCatalogSummary.mockReturnValue({
       ...summary,
@@ -719,19 +727,42 @@ describe("FundPage", () => {
     });
     renderView();
     const card = screen.getByText("DAI endowment balance").closest("article")!;
-    expect(within(card).getAllByText("Loading...")).toHaveLength(2);
-    expect(card).toHaveTextContent("2,005 DAI");
+    expect(within(card).getAllByText("Loading...")).toHaveLength(4);
+    expect(card).not.toHaveTextContent("2,005 DAI");
     expect(card).not.toHaveTextContent("unavailable");
   });
 
-  it("shows DAI, ETH, and yield accrued inside Garden cards", () => {
+  it.each([
+    true,
+    false,
+  ])("distinguishes a pending garden balance from a failed read (loading: %s)", (isYieldLoading) => {
+    const summary = mockUsePublicVaultCatalogSummary();
+    const garden = mockGardens[0].address;
+    const row = summary.gardensByAddress[garden];
+    mockUsePublicVaultCatalogSummary.mockReturnValue({
+      ...summary,
+      isYieldLoading,
+      gardensByAddress: {
+        [garden]: {
+          ...row,
+          assets: [{ ...row.assets[0], currentValue: undefined, accruingYield: undefined }],
+        },
+      },
+    });
+    renderView();
+    const card = screen.getByRole("group", { name: "Solar Community Garden funding options" });
+    expect(card).toHaveTextContent(isYieldLoading ? "Loading..." : "DAI balance unavailable");
+    expect(card).not.toHaveTextContent(isYieldLoading ? "unavailable" : "Loading...");
+  });
+
+  it("shows DAI, ETH, and yield awaiting harvest inside Garden cards", () => {
     renderView();
 
     const gardenCard = screen.getByRole("group", {
       name: "Solar Community Garden funding options",
     });
     const endowment = within(gardenCard).getByText("Endowment").parentElement as HTMLElement;
-    for (const figure of ["2,005 DAI", "1.25 ETH", "Yield accrued 25 DAI / 0.15 ETH"]) {
+    for (const figure of ["2,005 DAI", "1.25 ETH", "Yield awaiting harvest 5 DAI / 0.05 ETH"]) {
       expect(within(endowment).getByText(figure)).toBeVisible();
     }
   });
@@ -743,7 +774,7 @@ describe("FundPage", () => {
     const emptyAssets = summary.assets.map((asset: Record<string, unknown>) => ({
       ...asset,
       currentValue: 0n,
-      accruedYield: 0n,
+      accruingYield: 0n,
     }));
     mockUsePublicVaultCatalogSummary.mockReturnValue({
       ...summary,
@@ -762,7 +793,7 @@ describe("FundPage", () => {
     });
     const endowment = within(gardenCard).getByText("Endowment").parentElement as HTMLElement;
     expect(within(endowment).getByText("None yet")).toBeVisible();
-    expect(endowment).not.toHaveTextContent(/\b0 (DAI|ETH)\b|Yield accrued/);
+    expect(endowment).not.toHaveTextContent(/\b0 (DAI|ETH)\b|Yield awaiting harvest/);
   });
 
   it("keeps DAI and ETH endowment cards visible (empty state) when no indexed vaults exist", () => {
