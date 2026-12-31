@@ -65,6 +65,8 @@ describe("durable offline reads", () => {
     source.getQueryCache().build(source, { queryKey: gardensKeys.byChain(11155111) });
     source.setQueryData(["wallet", "secret"], "session");
     source.setQueryData(["greengoods", "queue"], [{ id: "job" }]);
+    source.setQueryData(commitmentPoolingKeys.queueState("member"), { jobs: [] });
+    source.setQueryData(commitmentPoolingKeys.queuedGroupCopies("member", 42161), []);
     // How far a steward paged a list belongs to that session's screen.
     source.setQueryData(worksKeys.window("garden", 11155111), 100);
     source.setQueryData(hypercertsKeys.window("garden", 11155111), 100);
@@ -186,6 +188,37 @@ describe("reading cache entries", () => {
     await expect(persistence.gc()).resolves.toBe(0);
     source.clear();
     restored.clear();
+  });
+
+  it.each(["restore", "fetch"])("ignores old commitment queue snapshots on %s", async (path) => {
+    vi.stubGlobal("indexedDB", undefined);
+    const storage = memoryStorage();
+    const config = { dbName: "queue-views", storage };
+    const key = commitmentPoolingKeys.queueState("member");
+    const old = createQueryPersistence({ ...config, shouldPersistQuery: () => true });
+    const source = new QueryClient();
+    source.setQueryData(key, { jobs: ["already-sent"] });
+    await old.persistQuery(source, key);
+    expect(storage.length).toBe(1);
+
+    const persistence = createQueryPersistence(config);
+    const fresh = new QueryClient({
+      defaultOptions: { queries: { persister: persistence.persister } },
+    });
+    if (path === "restore") {
+      await persistence.restore(fresh);
+      expect(fresh.getQueryData(key)).toBeUndefined();
+      expect(storage.length).toBe(0);
+    } else {
+      const current = await fresh.fetchQuery({
+        queryKey: key,
+        queryFn: async () => ({ jobs: [] }),
+        staleTime: Infinity,
+      });
+      expect(current).toEqual({ jobs: [] });
+    }
+    source.clear();
+    fresh.clear();
   });
 
   it("writes a settled fetch through the persister and restores it with its age", async () => {

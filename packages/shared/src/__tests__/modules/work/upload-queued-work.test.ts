@@ -265,6 +265,7 @@ describe("Upload all", () => {
 
     expect(sender.sendContractCall).toHaveBeenCalledOnce();
     const [call] = vi.mocked(sender.sendContractCall).mock.calls[0];
+    expect(call).toMatchObject({ account: USER, chainId: 42161 });
     expect(
       (call.args[0] as Array<{ schema: string; data: unknown[] }>).map((group) => [
         group.schema,
@@ -323,6 +324,54 @@ describe("Upload all", () => {
 
     await expect(upload(ports, sender)).resolves.toMatchObject({ status: "uploaded", sent: 1 });
     expect(sender.sendContractCall.mock.calls[0][0].functionName).toBe("attest");
+  });
+
+  it.each([
+    ["a completed job", { synced: true }],
+    ["another account", { userAddress: GARDEN }],
+    ["another chain", { chainId: 11155111 }],
+  ] as const)("skips %s found when re-reading under the claim", async (_case, change) => {
+    const queued = work();
+    const { ports, released } = harness([queued], {
+      getJob: async () => ({ ...queued, ...change }),
+    });
+    const sender = createMockTransactionSender();
+    await expect(upload(ports, sender)).resolves.toMatchObject({ status: "nothing-sent" });
+    expect(ports.attestation).not.toHaveBeenCalled();
+    expect(sender.sendContractCall).not.toHaveBeenCalled();
+    expect(released).toHaveBeenCalledOnce();
+  });
+
+  it("leaves another account's decision out of an embedded upload", async () => {
+    const own = decision();
+    const { ports } = harness([own, { ...decision(), userAddress: GARDEN }]);
+    const sender = createMockTransactionSender({ authMode: "embedded" });
+    await expect(upload(ports, sender)).resolves.toMatchObject({ status: "uploaded", sent: 1 });
+    expect(ports.processJob).toHaveBeenCalledOnce();
+    expect(vi.mocked(ports.processJob).mock.calls[0][0]).toBe(own.id);
+  });
+
+  it("stops before broadcast when the signing account changes during the prompt", async () => {
+    const queued = work();
+    const { ports, store, released } = harness([queued]);
+    const sender = createMockTransactionSender();
+    let switched = false;
+    const sent = vi.fn();
+    sender.assertOwnership = vi.fn(async () => {
+      if (switched) throw new Error("submission-ownership-changed");
+    });
+    sender.sendContractCall.mockImplementation(async (_call, options) => {
+      await options?.assertOwnership?.();
+      switched = true;
+      await options?.onBeforeBroadcast?.();
+      sent();
+      return { hash: TX, sponsored: true };
+    });
+    await expect(upload(ports, sender)).resolves.toMatchObject({ status: "failed", sent: 0 });
+    expect(sender.assertOwnership).toHaveBeenCalledWith(USER, 42161);
+    expect(sent).not.toHaveBeenCalled();
+    expect(queuedUploadStatus(store.get(queued.id)!)).toEqual({ state: "ready" });
+    expect(released).toHaveBeenCalledOnce();
   });
 
   it("leaves ready work on another chain out of the selected chain's send", async () => {

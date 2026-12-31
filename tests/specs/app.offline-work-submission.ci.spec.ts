@@ -166,6 +166,10 @@ test.describe("Offline Work Submission CI Tests", () => {
     // no media-upload service, so the work remains queued with the preparation action.
     await expect(page.getByTestId("upload-all")).toHaveText("Upload all");
     await attachScreenshot(page, "reconnect-review-uploads");
+    // Reconnection renders the button before background preparation finishes.
+    await expect
+      .poll(() => helper.backend.requests.has("rpc: offline work preparation"))
+      .toBe(true);
     helper.backend.assertSatisfied();
   });
 });

@@ -44,6 +44,7 @@ import {
 } from "../../modules/commitment-pooling/jobs";
 import type { Job } from "../../types/job-queue";
 import type { Address } from "../../types/domain";
+import { compareAddresses } from "../../utils/blockchain/address";
 import { parseContractError } from "../../utils/errors/contract-errors";
 import { classifyTxError } from "../../utils/errors/tx-error-classifier";
 
@@ -323,7 +324,12 @@ export function useCommitmentQueueState(viewer?: Address | null): CommitmentQueu
     enabled: Boolean(viewer),
     queryFn: async (): Promise<QueueRead> => {
       const all = await jobQueue.getJobs(viewer as string);
-      const jobs = all.filter((job) => COMMITMENT_JOB_KINDS.includes(job.kind as never));
+      const jobs = all.filter(
+        (job) =>
+          (job.chainId ?? DEFAULT_CHAIN_ID) === DEFAULT_CHAIN_ID &&
+          compareAddresses(job.userAddress, viewer) &&
+          COMMITMENT_JOB_KINDS.includes(job.kind as never)
+      );
       return { jobs, failedLinkRecordIds: await recordIdsOfFailedLinks(jobs, viewer as Address) };
     },
     // The queue is this phone's own storage, so no read of it waits for a connection: not a
@@ -397,7 +403,7 @@ export function useCommitmentQueueState(viewer?: Address | null): CommitmentQueu
         const refusal = failed ? creationRefusalOf(job.lastError) : null;
         pendingCreates.push({
           jobId: job.id,
-          chainId: job.chainId ?? 0,
+          chainId: job.chainId ?? DEFAULT_CHAIN_ID,
           poolId: String(payload.poolId ?? ""),
           direction: payload.direction === 1 ? "REQUEST" : "OFFER",
           title: payload.metadata?.title ?? null,

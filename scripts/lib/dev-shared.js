@@ -1220,14 +1220,32 @@ export async function waitForService({ urls, deadlineMs, perAttemptMs = 2500, ga
   return { ok: false, attempts: attempts.slice(-urls.length) };
 }
 
+// Older installs use the postinstall shim. Check the local ESM target directly:
+// Bun's CommonJS resolver can miss an import-only export, and a parent checkout
+// can otherwise mask a missing package. Never execute dependency code in setup.
+function hasMultiformatsBasics(root) {
+  const pkg = path.resolve(root, "node_modules/multiformats");
+  try {
+    if (existsSync(path.join(pkg, "basics.js"))) return statSync(path.join(pkg, "basics.js")).isFile();
+    const manifest = JSON.parse(readFileSync(path.join(pkg, "package.json"), "utf8"));
+    const entry = manifest.exports?.["./basics"];
+    const target = typeof entry === "string" ? entry : entry?.import ?? entry?.default;
+    if (typeof target !== "string" || !target.startsWith("./")) return false;
+    const file = realpathSync(path.join(pkg, target));
+    return file.startsWith(realpathSync(pkg) + path.sep) && statSync(file).isFile();
+  } catch {
+    return false;
+  }
+}
+
 /** Markers required by the existing setup workflow; never installs or repairs dependencies. */
 export function dependencyReadiness(root = process.cwd()) {
   const requiredPaths = [
     "node_modules/.bun",
     "node_modules/.bin/turbo",
     "node_modules/.bin/oxlint",
-    "node_modules/multiformats/basics.js",
   ];
   const missing = requiredPaths.filter((entry) => !existsSync(path.join(root, entry)));
+  if (!hasMultiformatsBasics(root)) missing.push("multiformats/basics");
   return { ready: missing.length === 0, missing };
 }

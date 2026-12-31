@@ -3,7 +3,13 @@ import { entryPoint07Abi, entryPoint07Address } from "viem/account-abstraction";
 import type { TxResult } from "../transactions/types";
 import { AdapterABI, BookingEventsABI, PoolABI } from "./service-issuer-abis";
 import type { ServiceIssuerChain } from "./service-issuer-chain";
-import { issuerAsset, issuerPool, issuerSame } from "./service-issuer-metadata";
+import {
+  issuerAllowanceAmount,
+  issuerAsset,
+  issuerExchangeAction,
+  issuerPool,
+  issuerSame,
+} from "./service-issuer-metadata";
 import type { ServiceIssuerReview, ServiceIssuerRoute } from "./service-issuer-types";
 
 type Log = NonNullable<Awaited<ReturnType<ServiceIssuerChain["receipt"]>>["logs"]>[number];
@@ -107,6 +113,7 @@ export async function verifyIssuerReceipt(
   if (review.action.kind === "exchange") return verifyExchange(logs, route, review);
   const asset = issuerAsset(route, review.actor.assetId, true);
   const action = review.action;
+  const allowance = issuerAllowanceAmount(action);
   let matched = false;
   for (const log of logs) {
     if (!log.topics[0]) continue;
@@ -123,18 +130,16 @@ export async function verifyIssuerReceipt(
         )
           matched = true;
         if (
-          ["approveReserve", "revokeReserve", "approveExchange", "revokeExchange"].includes(
-            action.kind
-          ) &&
+          allowance !== null &&
           event.eventName === "Approval" &&
           issuerSame(event.args.owner, review.actor.address) &&
           issuerSame(
             event.args.spender,
-            action.kind.includes("Exchange")
+            issuerExchangeAction(action)
               ? issuerPool(route, review.actor.poolId).deployment.address
               : route.adapter.address
           ) &&
-          event.args.value === ("amount" in action ? action.amount : 0n)
+          event.args.value === allowance
         )
           matched = true;
       }

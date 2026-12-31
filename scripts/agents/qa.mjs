@@ -3,6 +3,7 @@ import { parseRunSelector, RUN_SELECTOR_ERROR } from '../../packages/qa/runs.ts'
 import { isDirectRun, parseOptions, runCommands } from '../lib/command-runner.mjs';
 
 const commands = {
+  benchmark: { handler: 'agent-benchmark.ts', flags: ['--score', '--verify'], values: ['--brief'] },
   workbook: { handler: 'qa-workbook-build.ts', flags: ['--local'], values: ['--surface', '--cases', '--tag', '--out'] },
   pull: { handler: 'qa-state-pull.ts', flags: ['--force'], values: ['--slug', '--run', '--out'] },
   status: { handler: 'qa-status.ts', values: ['--stale-days', '--issues'] },
@@ -16,7 +17,7 @@ export function resolveQa(argv) {
     if (command === 'help' && args.length === 1) return resolveQa([args[0], '--help']);
     throw new Error('Unexpected arguments after help');
   }
-  if (!command || ['help', '--help', '-h'].includes(command)) return { help: 'Usage: bun run qa <workbook|pull|status|report> [options]\nUse <command> --help for options.' };
+  if (!command || ['help', '--help', '-h'].includes(command)) return { help: 'Usage: bun run qa <workbook|pull|status|report|benchmark> [options]\nUse <command> --help for options.' };
   const spec = commands[command];
   if (!spec) throw new Error(`Unknown QA command: ${command}`);
   const options = parseOptions(args, { flags: [...(spec.flags || []), '--help', '-h'], values: spec.values });

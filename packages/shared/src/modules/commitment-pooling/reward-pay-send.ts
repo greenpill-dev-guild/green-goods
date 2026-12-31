@@ -75,6 +75,7 @@ const DELEGATECALL = 1;
 
 /** Why a payment wasn't asked for, read before any signature. */
 type RewardPayRefusal =
+  | "invalid-intent"
   | "no-shares"
   | "mixed-tokens"
   /** A share is owed to the Safe itself, which the payer refuses. */
@@ -349,12 +350,15 @@ export async function sendRewardSharePayment(
      */
     verifySelection?: () => Promise<boolean>;
     /** The proposal the owner reviewed. A changed Safe nonce invalidates that review. */
-    expectedTransactionHash?: Hex;
+    expectedTransactionHash: Hex;
     /** Told as the payment moves. Report-only. */
     onStep?: (step: RewardPayStep) => void;
   } & RewardPaymentShares
 ): Promise<RewardPayOutcome> {
-  const { sender, chainId, safe, account } = input;
+  const { sender, chainId, safe, account, intent, expectedTransactionHash } = input;
+  if (intent !== "approve" && intent !== "pay") {
+    return { status: "refused-before-asking", refusal: "invalid-intent" };
+  }
   let read: RewardSafePaymentRead;
   try {
     read = await readRewardSafePayment({ ...input, viewer: account });
@@ -371,12 +375,12 @@ export async function sendRewardSharePayment(
     return { status: "refused-before-asking", refusal: "needs-sync" };
   }
   const { transaction, threshold, shareIds } = read;
-  if (input.expectedTransactionHash && transaction.hash !== input.expectedTransactionHash) {
+  if (!expectedTransactionHash || transaction.hash !== expectedTransactionHash) {
     return { status: "refused-before-asking", refusal: "approvals-changed" };
   }
   const others = read.approvedBy.filter((owner) => !same(owner, account));
   const completes = others.length + 1 >= threshold;
-  if (completes !== (input.intent === "pay")) {
+  if (intent !== (completes ? "pay" : "approve")) {
     return { status: "refused-before-asking", refusal: "approvals-changed" };
   }
   const step = (next: RewardPayStep) => {

@@ -22,11 +22,12 @@ import {
 } from "../../modules/work/upload-preparation";
 import type { UploadOutcome } from "../../modules/work/upload-queued-work";
 import {
-  isUploadJob,
+  isPendingUploadFor,
   type QueuedUploadStatus,
   queuedUploadStatus,
 } from "../../modules/work/upload-state";
 import { connectivityStore } from "../../stores/connectivity";
+import type { Address } from "../../types/domain";
 import type { ApprovalJobPayload, Job, WorkJobPayload } from "../../types/job-queue";
 import { wasAskedToReconnect } from "../../utils/errors/unsent-failures";
 import { useConnectivityStatus } from "../app/useOnlineStatus";
@@ -109,7 +110,12 @@ function uploadProgress(job: Job): UploadProgress | undefined {
   return { uploaded: Math.min(Object.keys(checkpoint.files).length, total), total };
 }
 
-function summarize(jobs: Job[], chainId: number, inScope?: GardenScopeFilter) {
+function summarize(
+  jobs: Job[],
+  userAddress: Address | null,
+  chainId: number,
+  inScope?: GardenScopeFilter
+) {
   const statuses = new Map<string, QueuedUploadStatus>();
   const progressByJobId = new Map<string, UploadProgress>();
   const waitingDecisionWorkIds = new Set<string>();
@@ -120,7 +126,7 @@ function summarize(jobs: Job[], chainId: number, inScope?: GardenScopeFilter) {
   let preparingCount = 0;
   let attentionCount = 0;
   for (const job of jobs) {
-    if (!isUploadJob(job) || (job.chainId ?? chainId) !== chainId) continue;
+    if (!isPendingUploadFor(job, userAddress, chainId)) continue;
     const status = queuedUploadStatus(job, { takeUp: takeUpOf(job, jobs) });
     statuses.set(job.id, status);
     if (job.kind === "work") {
@@ -186,8 +192,8 @@ export function useWorkUploads(options: { inScope?: GardenScopeFilter } = {}): W
     uploadPreparationStore.getSnapshot
   );
   const summary = useMemo(
-    () => summarize(live.data ?? [], chainId, inScope),
-    [live.data, chainId, inScope]
+    () => summarize(live.data ?? [], userAddress, chainId, inScope),
+    [live.data, userAddress, chainId, inScope]
   );
   const connectivity = useConnectivityStatus();
 
