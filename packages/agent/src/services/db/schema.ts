@@ -25,7 +25,8 @@ export function initSchema(db: Database): void {
   initMemberEmailSchema(db);
   // Earlier ten-point responses describe how a decision was made. Preserve
   // those records separately so they never count as weekly priorities.
-  db.transaction(() => {
+  db.run("BEGIN IMMEDIATE");
+  try {
     const legacy = db
       .query("SELECT 1 FROM pragma_table_info('steward_reflections') WHERE name='observing'")
       .get();
@@ -39,7 +40,11 @@ export function initSchema(db: Database): void {
       practical INTEGER NOT NULL, sharing INTEGER NOT NULL, progress INTEGER NOT NULL,
       PRIMARY KEY (jar, account, txHash)
     )`);
-  })();
+    db.run("COMMIT");
+  } catch (error) {
+    db.run("ROLLBACK");
+    throw error;
+  }
   db.run(`
     CREATE TABLE IF NOT EXISTS commitment_metadata_backups (
       cid TEXT PRIMARY KEY NOT NULL,
