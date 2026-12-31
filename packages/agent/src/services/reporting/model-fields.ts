@@ -145,14 +145,22 @@ export function validModelQuantity(
 function statedDuration(text: string, minutes: number) {
   const direct = parseDurationAnswer(text);
   if (direct.ok) return direct.minutes === minutes;
-  const tokens = tokenize(text);
-  if (tokens.some((_, index) => durationIn(tokens, index)?.minutes === minutes)) return true;
-  const named = (amount: number, unit: RegExp) =>
-    numberMentions(text, amount).some(({ end }) => unit.test(text.slice(end)));
-  return (
-    named(minutes, /^\s*(?:minutes?|minutos?|mins?)\b/iu) ||
-    named(minutes / 60, /^\s*(?:hours?|horas?|hrs?|h)\b/iu)
+  // Reuse the duration parser for spoken numbers and half hours. Keep the
+  // entire expression together so "dos horas y media" cannot become 120.
+  let normalized = text;
+  for (const { start, end, amount } of numberMentions(text).reverse()) {
+    normalized = normalized.slice(0, start) + String(amount) + normalized.slice(end);
+  }
+  const tokens = tokenize(
+    normalized.replace(/\b(\d+) and a half hours?\b/gu, "$1 hours and a half")
   );
+  for (let i = 0; i < tokens.length; i++) {
+    const duration = durationIn(tokens, i);
+    if (!duration) continue;
+    if (duration.minutes === minutes) return true;
+    i = duration.end - 1;
+  }
+  return false;
 }
 
 export function acceptsModelFact(

@@ -6,6 +6,7 @@ import {
 } from "@green-goods/shared/modules/agent-reporting";
 import {
   commitContentChange,
+  questionProfileOf,
   EDITABLE_STATES,
   lifecycleState,
   StaleDraftError,
@@ -21,6 +22,7 @@ import { acknowledgeFiles, FILE_AWAITED } from "../media-intake";
 import { acceptsModelFact, claimsOutcome } from "../model-fields";
 import { participantWriter } from "../notify";
 import { activeAccount } from "../participants";
+import { profiledInput } from "../questions";
 import { openPrompt } from "../prompts";
 import { findGarden, gardenScope, soleGarden } from "../gardens";
 import type { ReportingCore } from "../runtime";
@@ -137,11 +139,16 @@ export function giveUpOnAsset(core: ReportingCore, asset: ProcessedAsset): void 
 }
 
 function changesFrom(
+  core: ReportingCore,
   asset: ProcessedAsset,
   result: ProcessingResult,
   draft: DraftRecord
 ): FieldChange[] {
-  const inputs = draft.snapshot?.definition.inputs ?? [];
+  const profile = questionProfileOf(core, draft);
+  const inputs =
+    draft.snapshot?.definition.inputs.map((input) =>
+      profiledInput(profile, input, draft.content.details)
+    ) ?? [];
   const facts = (result.extraction?.facts ?? []).filter((fact) =>
     acceptsModelFact(fact, inputs, result.transcript?.text ?? null)
   );
@@ -283,7 +290,7 @@ function commitInTransaction(
   // A photo the report did not keep, a repeat or one past the limit, gives it nothing the model
   // read from it either.
   const keptOut = result.evidence !== null && !content.evidence.some((p) => p.assetId === asset.id);
-  let changes = keptOut ? [] : changesFrom(asset, result, draft);
+  let changes = keptOut ? [] : changesFrom(core, asset, result, draft);
   if (result.transcript && !content.feedback && !claimsOutcome(result.transcript.text)) {
     // The recording's words become the description, marked transcribed rather than typed.
     changes = [

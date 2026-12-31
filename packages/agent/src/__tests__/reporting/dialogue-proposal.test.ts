@@ -6,6 +6,7 @@ import {
   validateProposal,
 } from "../../services/reporting/dialogue-proposal";
 import type { InterpretationRequest } from "../../services/reporting/interpretation";
+import { profiledInput, QUESTION_PROFILES } from "../../services/reporting/questions";
 import { acceptsModelFact } from "../../services/reporting/model-fields";
 import { SCENARIOS } from "./driver/dialogue-corpus";
 import { requestFor } from "./driver/dialogue-scoring";
@@ -197,6 +198,30 @@ describe("a model's proposal", () => {
         text
       )
     ).toBe(true);
+  });
+
+  it.each([
+    "I worked for two and a half hours today.",
+    "Trabajé dos horas y media.",
+    "Trabalhei duas horas e meia.",
+  ])("accepts the complete spoken duration in %s", (text) => {
+    const minutes = (value: number) =>
+      acceptsModelFact({ field: "timeSpentMinutes", kind: "reported", value }, [], text);
+    expect(minutes(150)).toBe(true);
+    expect(minutes(120)).toBe(false);
+  });
+
+  it("uses the chosen milestone unit when validating a measured activity", () => {
+    const profile = QUESTION_PROFILES.find((item) => item.slug === "solar.install_milestone")!;
+    const field = { ...request.actions[0]!.inputs[0]!, key: "milestoneValue" };
+    const accepts = (milestoneType: string) =>
+      acceptsModelFact(
+        { field: "details.milestoneValue", kind: "reported", value: 5, unit: "kW" },
+        [profiledInput(profile, field, { milestoneType })],
+        "We installed 5 kW of solar panels today."
+      );
+    expect(accepts("Solar kW installed")).toBe(true);
+    expect(accepts("Battery kWh added")).toBe(false);
   });
 
   it("preserves ordinary prose and valid choices alongside malformed facts", () => {

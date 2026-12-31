@@ -4,6 +4,8 @@ import {
   type ReportField,
 } from "@green-goods/shared/modules/agent-reporting";
 import type { WorkInput } from "@green-goods/shared/types/domain";
+import { profiledInput } from "../questions";
+import { questionProfileOf } from "./draft-commit";
 import { pendingGoal } from "../dialogue-goal";
 import { validateProposal } from "../dialogue-proposal";
 import type { ReportingGarden } from "../gardens";
@@ -146,6 +148,7 @@ function dialogueView(
   }
 ): DialogueView {
   const content = ctx.draft?.content ?? null;
+  const profile = ctx.draft ? questionProfileOf(core, ctx.draft) : null;
   const offered = input.gardens.slice(0, MODEL_INPUT_POLICY.maxGardens);
   const gardenKeys = new Map(offered.map((garden, index) => [`g${index + 1}`, garden.key]));
   /** The identifier this turn gave a garden, or null for one it does not offer. */
@@ -211,7 +214,15 @@ function dialogueView(
     actions: activities.slice(0, MODEL_INPUT_POLICY.maxActivities).map((activity) => ({
       uid: activity.definition.actionUID,
       title: label(activity.definition.title),
-      inputs: activity.definition.inputs.filter((input) => namedField(input.key)).map(publicInput),
+      inputs: activity.definition.inputs
+        .filter((input) => namedField(input.key))
+        .map((input) =>
+          publicInput(
+            content?.actionUID === activity.definition.actionUID
+              ? profiledInput(profile, input, content.details)
+              : input
+          )
+        ),
     })),
     observations: [],
   });
