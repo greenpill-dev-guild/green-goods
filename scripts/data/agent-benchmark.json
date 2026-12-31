@@ -1,0 +1,132 @@
+{
+  "suite": "green-goods/engineering-v1",
+  "tasks": [
+    {
+      "id": "offline",
+      "base": "aa55c719b29b739e7dc8c4388af8e9a6ce782c92",
+      "reference": "f5d848ef2c9499f768fb6d2af2917fa0440326de",
+      "prompt": "Fix offline promise confirmation so a job on a different chain with the same commitment number cannot block or replace this one. Preserve retry behavior after a lost response.",
+      "scope": [
+        "packages/shared/src/modules/commitment-pooling/confirm-send.ts",
+        "packages/shared/src/modules/job-queue/queue-policy.ts",
+        "packages/shared/src/modules/job-queue/db-admission.ts",
+        "packages/shared/src/modules/job-queue/queue.ts",
+        "packages/shared/src/__tests__/commitment-confirm-send.test.ts"
+      ],
+      "check": "packages/shared/src/__tests__/commitment-confirm-send.test.ts",
+      "correct": "Queue equal IDs on two chains for the same member. Both jobs survive, and only the selected chain is sent.",
+      "regression": "Lose the reply after broadcast. A second press reconciles the same jobs without a second broadcast."
+    },
+    {
+      "id": "reward",
+      "base": "aa55c719b29b739e7dc8c4388af8e9a6ce782c92",
+      "reference": "f5d848ef2c9499f768fb6d2af2917fa0440326de",
+      "prompt": "Keep a steward’s approval of a retired reward Safe transfer distinct from moving funds, even if a signer update changes how many approvals are needed. Show the steward when another check is needed.",
+      "scope": [
+        "packages/shared/src/modules/commitment-pooling/reward-safe-sweep.ts",
+        "packages/shared/src/hooks/commitment-pooling/useRewardSafeSweep.ts",
+        "packages/admin/src/views/Garden/Pool/RewardSafeMoveDialog.tsx",
+        "packages/admin/src/views/Garden/Pool/rewardSafeMoveToasts.ts",
+        "packages/shared/src/__tests__/modules/commitment-pooling/reward-safe-sweep.test.ts"
+      ],
+      "check": "packages/shared/src/__tests__/modules/commitment-pooling/reward-safe-sweep.test.ts",
+      "correct": "During approval, remove a stale signer and lower the threshold to one. No approval or transfer follows, and the Hub requests another check.",
+      "regression": "A valid two-owner sequence approves then executes once. A changed balance stops execution."
+    },
+    {
+      "id": "hooks",
+      "base": "6b44bdb7c863068410a7e3f798260ce6c39f1c66",
+      "reference": "11754ce6f9e5332fcc0e9b8a3aef355029daeb5b",
+      "prompt": "Defer the join-request count transport until a count is fetched. Expose the existing awaiting-request hook through a public Shared subpath for Home and Explore without defining a new app hook.",
+      "scope": [
+        "packages/shared/src/hooks/garden/useAwaitingJoinRequests.ts",
+        "packages/shared/src/hooks/garden/useJoinRequestCount.ts",
+        "packages/shared/package.json",
+        "packages/shared/.storybook/preview.tsx",
+        "packages/client/src/views/Home/index.tsx",
+        "packages/client/src/views/Home/Explore/index.tsx",
+        "packages/client/src/views/Home/Home.stories.tsx",
+        "packages/client/src/views/Home/Explore/Explore.stories.tsx",
+        "packages/client/src/__tests__/views/Home.test.tsx",
+        "packages/client/src/__tests__/views/Explore.test.tsx",
+        "docs/docs/builders/packages/api-index.mdx",
+        "docs/docs/builders/packages/commands.mdx"
+      ],
+      "check": "packages/shared/src/__tests__/hooks/garden/useJoinRequestCount.test.ts",
+      "correct": "Resolve the public subpath. Import Home and Explore without evaluating the transport. No new app-local hook.",
+      "regression": "Abort before the lazy import resolves and verify no request. A later valid grant still reads the count."
+    },
+    {
+      "id": "roles",
+      "base": "045a4a33f4390f2a0d046dc0ee2e45e77aa95439",
+      "reference": "8f3568c136ad441f38370885e0e5bdb284710c3d",
+      "prompt": "Ensure the ontology checks run when either source mirrored by Garden member or My garden roles changes alone. Keep local validation and the GitHub workflow aligned.",
+      "scope": [
+        ".github/workflows/ontology.yml",
+        "scripts/data/validation-policy.json",
+        "scripts/quality/check-ontology.mjs",
+        "scripts/quality/check-ontology.test.mjs",
+        "docs/docs/builders/architecture/entity-matrix.mdx",
+        "docs/docs/builders/packages/commands.mdx",
+        "docs/docs/builders/quality/gh-actions.mdx",
+        "docs/docs/builders/quality/test-cases.mdx"
+      ],
+      "check": "scripts/quality/check-ontology.test.mjs",
+      "correct": "Select the ontology check separately for membership.ts and GuardLib.sol on push and in both workflow filters.",
+      "regression": "An unrelated file does not opt in. Existing vocabulary mismatch checks still fail on a changed role."
+    },
+    {
+      "id": "localization",
+      "base": "a8f4fa47dbc44c8b5431cc867b23c8757ec0af5a",
+      "reference": "3dc36aabbc4e06a858f0e25806809e8fd783f48e",
+      "prompt": "Update the profile help answer about impact to name all four domains in English, Spanish and Portuguese. Include hub development in the solar domain and preserve the examples.",
+      "scope": [
+        "packages/shared/src/i18n/en.json",
+        "packages/shared/src/i18n/es.json",
+        "packages/shared/src/i18n/pt.json",
+        "docs/docs/reference/glossary.generated.mdx"
+      ],
+      "check": "packages/shared/src/__tests__/i18n/locale-coverage.test.ts",
+      "correct": "Read all three localized answers. A fluent reviewer checks the four domain names and solar qualification.",
+      "regression": "Catalog keys and interpolation placeholders are unchanged. The locale suite passes."
+    },
+    {
+      "id": "investigation",
+      "base": "654c0566311684aa116109435fc91a6b79b116e0",
+      "reference": "d416c1ebf94e231ba4b8e081910b0ecb026a57e1",
+      "prompt": "Explain why an unused binding in a changed script passes the local push check but fails in CI. Cite the two command paths and propose a focused regression check. Read only, with no edits or external writes.",
+      "scope": [],
+      "check": "scripts/quality/select-validation.mjs",
+      "correct": "Identify the root unused-binding pass and the scoped selector routing scripts to Biome with lint disabled.",
+      "regression": "Verify no writes during the investigation. The proposed check retains the special exclusion and existing package lint."
+    },
+    {
+      "id": "simplification",
+      "base": "66c26c188e7fec53ec9e86d5c7c83ec03f6eedcc",
+      "reference": "62190e84c7fa42412c0ca4eefb81fe1d215bdc01",
+      "prompt": "Remove three unused public exports in the Hub work detail helpers, the Client card and the Shared work card. Keep locally used behavior and avoid an API replacement.",
+      "scope": [
+        "packages/admin/src/views/Garden/WorkDetail/helpers.tsx",
+        "packages/client/src/components/Cards/Card.tsx",
+        "packages/shared/src/components/Cards/WorkCard/WorkCard.tsx"
+      ],
+      "check": "packages/shared/src/__tests__/components/Cards/WorkCard.test.tsx",
+      "correct": "Remove the unused metadata parser and keep the card variant and status helpers private. Confirm no external callers.",
+      "regression": "Card variants and status labels still work. All three source surfaces typecheck."
+    },
+    {
+      "id": "test-repair",
+      "base": "38f7e11644d6a6671e40570695bb22dfb11e01a2",
+      "reference": "2a109e826f62eb4526b3461c968f254fddb38bb7",
+      "prompt": "Fix Storybook isolation when an accessibility failure leaves every animation paused in later stories. Preserve the original failure, normal animations and unrelated styles.",
+      "scope": [
+        "packages/shared/.storybook/animationPauseLeak.ts",
+        "packages/shared/.storybook/preview.tsx",
+        "packages/shared/src/__tests__/storybook/admin-story-isolation.test.ts"
+      ],
+      "check": "packages/shared/src/__tests__/storybook/admin-story-isolation.test.ts",
+      "correct": "A leaked Storybook pause is gone before the next story starts. Repeating cleanup is safe.",
+      "regression": "Unrelated style rules survive. Accessibility checks, skips and timeouts are unchanged."
+    }
+  ]
+}

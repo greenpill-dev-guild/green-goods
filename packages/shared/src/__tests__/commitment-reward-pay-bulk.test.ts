@@ -78,11 +78,12 @@ function setup(read: { balance?: bigint; paid?: readonly Hex[] } = {}) {
   });
   const sender = { sendContractCall } as unknown as TransactionSender;
   const base = { chain, chainId: 42161, payer: PAYER, safe: SAFE, gate: GATE, signerHat: 7n };
-  const pay = (parts: ReturnType<typeof part>[]) =>
-    sendRewardSharePayment({ ...base, sender, account: OWNER, intent: "pay", parts });
+  const payment = { ...base, sender, account: OWNER, intent: "pay" } as const;
+  const pay = (parts: ReturnType<typeof part>[], expectedTransactionHash = HASH) =>
+    sendRewardSharePayment({ ...payment, expectedTransactionHash, parts });
   const readPayment = (parts: ReturnType<typeof part>[]) =>
     readRewardSafePayment({ ...base, viewer: OWNER, parts });
-  return { chain, sendContractCall, pay, readPayment };
+  return { chain, sendContractCall, pay, readPayment, payment };
 }
 
 /** The shares `payAll` was built with, read back from the Safe transaction's MultiSend bytes. */
@@ -124,6 +125,29 @@ describe("paying several promises' shares in one Safe transaction", () => {
       status: "paid",
       shareIds: [...first.shown, ...second.shown].map(rewardPayerShareId),
     });
+  });
+
+  it("refuses an unreviewed batch and a new proposal for the same shares", async () => {
+    const { chain, sendContractCall, payment, pay, readPayment } = setup();
+    const parts = [first, second];
+    const changed = { status: "refused-before-asking", refusal: "approvals-changed" };
+    // @ts-expect-error A batch must identify the proposal that was reviewed.
+    await expect(sendRewardSharePayment({ ...payment, parts })).resolves.toEqual(changed);
+    const review = await readPayment(parts);
+    if (review.status !== "ready") throw new Error(review.refusal);
+    chain.safeTransactionHash.mockResolvedValueOnce(`0x${"ef".repeat(32)}`);
+    await expect(pay(parts, review.transaction.hash)).resolves.toEqual(changed);
+    expect(sendContractCall).not.toHaveBeenCalled();
+  });
+
+  it("refuses a reordered retry once the payer records the batch", async () => {
+    const { pay, sendContractCall } = setup();
+    expect(await pay([first, second])).toMatchObject({ status: "paid" });
+    expect(await pay([second, first])).toEqual({
+      status: "refused-before-asking",
+      refusal: "already-paid",
+    });
+    expect(sendContractCall).toHaveBeenCalledOnce();
   });
 
   it("asks for nothing when tokens are mixed, a share was paid since the read, or the Safe is short", async () => {

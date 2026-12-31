@@ -21,6 +21,7 @@ const IDLE: LiveQueryAnswer<never> = {
   isSuccess: false,
   isError: false,
 };
+const LOADING = { ...IDLE, isLoading: true };
 
 /**
  * Subscribe to a Dexie live query for as long as the component is mounted.
@@ -35,35 +36,39 @@ export function useLiveQuery<T>(
   const sourceRef = useRef(source);
   sourceRef.current = source;
   const [attempt, setAttempt] = useState(0);
-  const [state, setState] = useState<LiveQueryAnswer<T>>(() =>
-    key === null ? IDLE : { ...IDLE, isLoading: true }
-  );
+  const [read, setRead] = useState<{ key: string; answer: LiveQueryAnswer<T> } | null>(null);
 
   useEffect(() => {
     // `attempt` restarts the subscription; nothing else in it reads the counter.
     void attempt;
-    if (key === null) {
-      setState(IDLE);
-      return;
-    }
-    setState((previous) =>
-      previous.isLoading && previous.data === undefined ? previous : { ...IDLE, isLoading: true }
-    );
+    setRead(null);
+    if (key === null) return;
+    let active = true;
     const subscription = sourceRef.current().subscribe({
-      next: (data) =>
-        setState({ data, error: undefined, isLoading: false, isSuccess: true, isError: false }),
-      error: (error: unknown) =>
-        setState((previous) => ({
-          ...previous,
-          error,
-          isLoading: false,
-          isSuccess: false,
-          isError: true,
-        })),
+      next: (data) => {
+        if (active) setRead({ key, answer: { ...IDLE, data, isSuccess: true } });
+      },
+      error: (error: unknown) => {
+        if (!active) return;
+        setRead((previous) => ({
+          key,
+          answer: {
+            ...IDLE,
+            data: previous?.key === key ? previous.answer.data : undefined,
+            error,
+            isError: true,
+          },
+        }));
+      },
     });
-    return () => subscription.unsubscribe();
+    return () => {
+      active = false;
+      subscription.unsubscribe();
+    };
   }, [key, attempt]);
 
   const retry = useCallback(() => setAttempt((count) => count + 1), []);
-  return { ...state, retry };
+  // A new reader renders before the previous subscription's cleanup runs.
+  const answer = key === null ? IDLE : read?.key === key ? read.answer : LOADING;
+  return { ...answer, retry };
 }

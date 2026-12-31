@@ -34,6 +34,7 @@ export {
 
 /** One persisted query: its key, hash, full state and the schema it was written under. */
 export type StoredQuery = PersistedQuery;
+
 /** What a persistence policy may inspect: the key and the settled state. */
 export type PersistableQuery = Pick<Query, "queryKey" | "state">;
 
@@ -163,6 +164,7 @@ export function createQueryPersistence(options: CreateQueryPersistenceOptions): 
   /** Whether a stored entry still belongs in the cache, judged on the raw record. */
   const classify = (stored: StoredQuery, now: number): "keep" | "drop" => {
     if (!isCurrentBuster(stored) || !Array.isArray(stored.queryKey)) return "drop";
+    if (isCommitmentQueueView(stored.queryKey)) return "drop";
     if (stored.state?.data === undefined) return "drop";
     if (shouldRestoreQuery && !shouldRestoreQuery(stored)) return "drop";
     if (preserveQuery?.(stored.queryKey)) return "keep";
@@ -171,6 +173,7 @@ export function createQueryPersistence(options: CreateQueryPersistenceOptions): 
   };
 
   const persisterCore = experimental_createQueryPersister<StoredQuery>({
+    filters: { predicate: (query) => !isCommitmentQueueView(query.queryKey) },
     storage: {
       getItem: (key) => store.get(key),
       // The persister writes after every settled fetch without awaiting, and it
@@ -299,6 +302,11 @@ export function createQueryPersistence(options: CreateQueryPersistenceOptions): 
   };
 }
 
+// A cached view of the job store can outlive a completed send.
+function isCommitmentQueueView(key: QueryKey): boolean {
+  return key[1] === "commitment-pooling" && key[2] === "queue";
+}
+
 function hasFallbackInstructions(data: unknown): boolean {
   return (
     Array.isArray(data) &&
@@ -319,6 +327,7 @@ export function createShouldDehydrateQuery({
 
     const key = query.queryKey;
     if (!Array.isArray(key) || key[0] !== namespace) return false;
+    if (isCommitmentQueueView(key)) return false;
 
     // Pagination ownership is ephemeral UI state, not part of the reading cache.
     if ((key[1] === "works" || key[1] === "hypercerts") && key[2] === "window") return false;

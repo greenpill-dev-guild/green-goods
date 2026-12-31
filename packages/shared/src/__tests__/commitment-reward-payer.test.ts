@@ -295,6 +295,7 @@ describe("paying reward shares from the garden's Safe", () => {
         signerHat: HAT,
         account,
         intent,
+        expectedTransactionHash: HASH,
         partShares: shares,
         shown: shares,
         ...selection,
@@ -311,6 +312,19 @@ describe("paying reward shares from the garden's Safe", () => {
       });
     return { chain, sendContractCall, pay, sync };
   }
+
+  it("requires the reviewed hash even if the next step is still an approval", async () => {
+    const { pay, sendContractCall } = setup();
+    const changed = { status: "refused-before-asking", refusal: "approvals-changed" };
+    // @ts-expect-error A missing review must also fail at runtime.
+    await expect(pay("approve", OWNER, { expectedTransactionHash: undefined })).resolves.toEqual(
+      changed
+    );
+    await expect(pay("approve", OWNER, { expectedTransactionHash: "0xdead" })).resolves.toEqual(
+      changed
+    );
+    expect(sendContractCall).not.toHaveBeenCalled();
+  });
 
   it("checks the reviewed proposal and verified selection before asking for even one share", async () => {
     const { pay, sendContractCall } = setup({ threshold: 1n });
@@ -439,6 +453,16 @@ describe("paying reward shares from the garden's Safe", () => {
     await crowded.pay("pay");
     const crowdedArgs = crowded.sendContractCall.mock.calls[0]![0].args as readonly unknown[];
     expect(((crowdedArgs[9] as Hex).length - 2) / 2).toBe(130);
+  });
+
+  it("never turns a missing or unknown payment step into an approval", async () => {
+    const { pay, sendContractCall } = setup();
+    const refused = { status: "refused-before-asking", refusal: "invalid-intent" };
+    // @ts-expect-error Exercise a caller that omitted the step.
+    await expect(pay()).resolves.toEqual(refused);
+    // @ts-expect-error Move belongs to the retired Safe API.
+    await expect(pay("move")).resolves.toEqual(refused);
+    expect(sendContractCall).not.toHaveBeenCalled();
   });
 
   it("keeps to the step the owner pressed when the approvals moved under them", async () => {

@@ -134,6 +134,22 @@ describe("useWorkUploads", () => {
       unmount();
     }
   });
+  it("counts only pending items for the current account and chain", async () => {
+    const ready = { preparation: { status: "ready", checkedAt: CHECKED } };
+    const mine = queued("work", ready);
+    const other = queued("approval", ready, { workUID: WORK_UID });
+    mocks.jobs = [
+      mine,
+      { ...other, userAddress: "0x2222222222222222222222222222222222222222" },
+      { ...queued("work", ready), chainId: 11155111 },
+      { ...queued("work", ready), synced: true },
+    ];
+    const { result } = renderHookWithProviders(() => useWorkUploads());
+    await waitFor(() => expect(result.current.statusOf(mine.id)).toMatchObject({ state: "ready" }));
+    expect(result.current.readyCount).toBe(1);
+    expect(result.current.decisionFor(WORK_UID)).toBeUndefined();
+  });
+
   it("counts what is ready, still preparing, or needs attention, and the decisions still waiting", async () => {
     mocks.jobs = [
       queued("work", { preparation: { status: "ready", checkedAt: CHECKED } }),

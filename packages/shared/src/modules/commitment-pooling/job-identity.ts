@@ -18,6 +18,12 @@ import {
   type WorkLinkJobPayload,
 } from "./job-types";
 
+export function confirmationAction(payload: unknown) {
+  if (!payload || typeof payload !== "object" || !("action" in payload)) return null;
+  const { action } = payload;
+  return action === "submit" || action === "confirm" ? action : null;
+}
+
 export function commitmentJobIdentity(kind: string, payload: unknown): string | null {
   if (!payload || typeof payload !== "object") return null;
   const value = payload as Record<string, unknown>;
@@ -36,8 +42,10 @@ export function commitmentJobIdentity(kind: string, payload: unknown): string | 
       return `${kind}:${String(value.commitmentId)}:${
         typeof value.clientEvidenceId === "string" ? value.clientEvidenceId : String(value.cid)
       }`;
-    case "confirmation":
-      return `${kind}:${String(value.action)}:${String(value.commitmentId)}`;
+    case "confirmation": {
+      const action = confirmationAction(payload);
+      return action ? `${kind}:${action}:${String(value.commitmentId)}` : null;
+    }
     default:
       return null;
   }
@@ -199,6 +207,9 @@ export function prepareCommitmentJobPayload<K extends CommitmentJobKind>(input: 
   moduleAddress: Address;
   userAddress: Address;
 }): CommitmentJobPayloadMap[K] {
+  if (input.kind === "confirmation" && !confirmationAction(input.payload)) {
+    throw new Error("Invalid confirmation action");
+  }
   switch (input.kind) {
     case "commitmentSeries": {
       const payload = input.payload as CommitmentSeriesJobPayload;

@@ -2,6 +2,7 @@ import type { Hex } from "viem";
 import { SETTLEMENT_ENABLED } from "../../config/app";
 import { readCreationStanding } from "./creation-standing";
 import {
+  confirmationAction,
   hashCommitmentCreationPayload,
   hashSeriesCreationPayload,
   hashWorkLinkPayload,
@@ -25,6 +26,9 @@ export async function executeCommitmentJob<K extends CommitmentJobKind>(
   job: CommitmentJob<K>,
   dependencies: CommitmentJobExecutionDependencies
 ): Promise<CommitmentJobExecutionResult> {
+  if (job.kind === "confirmation" && !confirmationAction(job.payload)) {
+    return { status: "identity-conflict", reason: "invalid-confirmation-action" };
+  }
   if (job.kind === "commitmentSeries") {
     const payload = job.payload as CommitmentSeriesJobPayload;
     const existingId = await dependencies.readSeriesId(job.userAddress, payload.creationRequestKey);

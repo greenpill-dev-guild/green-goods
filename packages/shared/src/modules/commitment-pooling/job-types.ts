@@ -217,6 +217,7 @@ export type CommitmentJobExecutionResult =
       status: "identity-conflict";
       reason:
         | "series-payload-mismatch"
+        | "invalid-confirmation-action"
         | "commitment-payload-mismatch"
         | "work-link-payload-mismatch"
         | "work-identity-conflict"

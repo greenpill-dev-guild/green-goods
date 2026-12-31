@@ -34,6 +34,33 @@ import {
 
 const GIBIBYTE = 1024 ** 3;
 
+test("dependency readiness checks the local multiformats export without requiring a legacy shim", (t) => {
+  const root = mkdtempSync(path.join(tmpdir(), "gg-dependency-check-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const modules = path.join(root, "node_modules");
+  const pkg = path.join(modules, "multiformats");
+  mkdirSync(path.join(modules, ".bun"), { recursive: true });
+  mkdirSync(path.join(modules, ".bin"));
+  for (const tool of ["turbo", "oxlint"]) writeFileSync(path.join(modules, ".bin", tool), "");
+  assert.equal(devShared.dependencyReadiness(root).ready, false);
+  mkdirSync(path.join(pkg, "dist"), { recursive: true });
+  writeFileSync(path.join(pkg, "package.json"), JSON.stringify({
+    name: "multiformats", exports: { "./basics": { import: "./dist/basics.js" } },
+  }));
+  assert.equal(devShared.dependencyReadiness(root).ready, false);
+  writeFileSync(path.join(pkg, "dist/basics.js"), "throw new Error('must not execute');");
+  assert.deepEqual(devShared.dependencyReadiness(root), { ready: true, missing: [] });
+  const child = path.join(root, "nested");
+  mkdirSync(child);
+  mkdirSync(path.join(child, "node_modules"));
+  for (const item of [".bin", ".bun"]) symlinkSync(path.join(modules, item), path.join(child, "node_modules", item));
+  assert.equal(devShared.dependencyReadiness(child).ready, false);
+  rmSync(path.join(pkg, "dist/basics.js"));
+  assert.equal(devShared.dependencyReadiness(root).ready, false);
+  writeFileSync(path.join(pkg, "basics.js"), "export {};");
+  assert.equal(devShared.dependencyReadiness(root).ready, true);
+});
+
 test("personal skill readiness reports files and discovery symlinks without claiming loading", (t) => {
   const home = mkdtempSync(path.join(tmpdir(), "personal-skills-"));
   t.after(() => rmSync(home, { recursive: true, force: true }));

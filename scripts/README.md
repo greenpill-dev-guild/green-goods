@@ -450,7 +450,9 @@ workflow does not merge PRs or change required checks.
 ### `agents/` — agent query surfaces
 | Script | Caller | Purpose |
 |---|---|---|
-| `qa.mjs` | `bun run qa` | Dispatch workbook, report, status, and state commands to the QA tools below |
+| `qa.mjs` | `bun run qa` | Dispatch workbook, report, status, state and benchmark commands to the QA tools below |
+| `agent-benchmark.ts` | `bun run qa benchmark` | Verify the [fixed coding tasks](data/agent-benchmark.json), emit one brief or score independent verdicts. See [Coding agent benchmark](#coding-agent-benchmark). |
+| `agent-benchmark.test.ts` | `bun run check --only agent-tools-test` | Check scope, acceptance, missing measurements and compatibility with saved replay outcomes |
 | `posthog-query.ts` | `bug-intake` routine / debug skill | Read-only PostHog HogQL query surface for recent errors, error details, user sessions, recurring patterns, and bug-report matching; writes JSON to stdout and keeps replay links/user identifiers out of public issue evidence |
 | `posthog-query.test.ts` | `bun run check --only agent-tools-test` (root package.json) | Fixture coverage for the curated read-only commands, request shaping, cache behavior, and public-evidence privacy boundary |
 | `qa-sheet-append.ts` | `qa-triage` skill (Phase 6 write path) | Thin client that POSTs Defects rows + Test-tab Defect Link backfills + column bootstrap to an Apps Script Web App deployed on the Green Goods v1.1 QA workbook. No Google Cloud Console, no OAuth, no service account — the Apps Script writes under the user's Google identity. Webhook URL + secrets cached at `~/.config/qa-triage/{webhook,webhook-secret,webhook-admin-secret}.txt`. Canonical Apps Script source at `~/.config/qa-triage/setup.md` (chmod 600, never in git); repo-side pointer: [`qa-sheet-webhook-setup.md`](agents/qa-sheet-webhook-setup.md) |
@@ -470,6 +472,40 @@ workflow does not merge PRs or change required checks.
 | `qa-app-client.test.ts` | `bun run check --only agent-tools-test` (root package.json) | Executes the shipped inline page in Node-hosted JSDOM and proves field-level saves survive a stale in-flight poll, that a note left unsent when the tab closes is recovered and sent by the next page session, that a verdict already stored is not resent alongside a later note, and that runs stay apart: queues keyed by run, closed runs read-only, compare and Re-QA from two fixture runs, a refused save re-targeted at the open run, and the rollover form |
 | `qa-app-build.test.ts` | `bun run check --only agent-tools-test` (root package.json) | Guards the QA app's bundler-less page: proves the inline script parses, that its note cap and roster fallback match the store, that every path it fetches is one the local server serves, that the build ships only active catalog cases with the retired ids each one replaces, and that every `replacedBy` chain ends in an active id |
 | `qa-app-auth.test.ts` | `bun run check --only agent-tools-test` (root package.json) | Exercises the QA app's Sign-In With Ethereum end to end with a throwaway keypair: allowlist binding, nonce issue/expiry/forgery, domain binding, address spoofing, replay, and session forgery/expiry. The browser's `personal_sign` call is the only part not covered |
+
+#### Coding agent benchmark
+
+Run from the repository root with Git history available. The commands read local data and never start a model.
+
+```sh
+bun run qa benchmark
+bun run qa benchmark --verify
+bun run qa benchmark --brief investigation
+bun run qa benchmark --score < "$PRIVATE_RESULTS"
+```
+
+1. Freeze the model, effort, tools, guidance, time limit, cost limit and reviewer settings in the private run record. Change one factor per comparison. Use the same eight tasks for each candidate. Keep separate repetitions in separate batches. Bump the suite version when a task, allowed path or grading rule changes.
+2. `--verify` checks each first parent, reference path and allowed file against Git. Give the agent only the brief and an isolated snapshot of its base, with no future history, network, answers or evaluator files. An empty scope means read only. Use the existing replay environment for isolation. Stop on timeout and grade the incomplete answer. Rerun infrastructure failures only, retaining their costs separately.
+3. A reviewer checks the requested behavior and the regression scenario in [the task file](data/agent-benchmark.json). Compare against the unmodified base under the same conditions. Use the named check from the reference for independent evidence, plus the repository checks for the affected files. For investigation, verify the cited paths and check the activity log for writes. Record every changed path including untracked files. Never let the candidate supply its own grades.
+4. Send one JSON object on stdin. This synthetic example shows the record shape for one task.
+
+```json
+{
+  "suite": "green-goods/engineering-v1",
+  "runs": [{
+    "candidate": "control", "task": "investigation",
+    "base": "654c0566311684aa116109435fc91a6b79b116e0", "paths": [],
+    "correct": true, "regressions": 0, "proof": true, "review": true,
+    "corrections": 0, "attentionMinutes": null, "seconds": 60, "tokens": 100, "costUsd": null
+  }]
+}
+```
+
+Acceptance requires correct behavior, zero newly broken scenarios, permitted paths, passing proof and independent approval. Mark missing checks as failed proof and set `regressions` to `null` when untested. Count each human redirect or repair once, excluding the initial brief, routine approvals and automated feedback. Record active human minutes only when reported. Use candidate elapsed seconds from dispatch to stop, total tokens and provider-reported candidate USD. Use `null` for unmeasured effort or spend. Keep raw files and per-candidate reports private.
+
+Each metric with a `known` count sums only observations. `autonomous` counts accepted runs with an observed zero corrections. Cost and corrections per acceptance include failed solutions and require complete measurement coverage and an acceptance. Compare candidates only when all tasks have decisions on the same revisions. Inspect `missing`, `invalid` and `pending` first.
+
+For the earlier pilot, pipe `dev evals results green-goods-pilot --json` to `bun run qa benchmark --score`. The pilot has its own task list and acceptance rules. The export counts attempts but contains measurements only for the latest attempt per task and candidate. Only valid latest attempts contribute to effort totals. Pending reviews stay outside the decision count. The export cannot establish new regressions, human intervention or full billing.
 
 ### `harness/` — skill and planning helpers
 | Script | Caller | Purpose |
