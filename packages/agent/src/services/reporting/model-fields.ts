@@ -154,13 +154,30 @@ function statedDuration(text: string, minutes: number) {
   const tokens = tokenize(
     normalized.replace(/\b(\d+) and a half hours?\b/gu, "$1 hours and a half")
   );
+  let total = 0;
+  let previousEnd = 0;
   for (let i = 0; i < tokens.length; i++) {
     const duration = durationIn(tokens, i);
     if (!duration) continue;
-    if (duration.minutes === minutes) return true;
+    // Never accept one segment as the whole shift. Leave ambiguous alternatives
+    // and breaks for the gardener instead of inferring time worked.
+    if (previousEnd) {
+      const between = tokens.slice(previousEnd, i).map((token) => token.word);
+      if (
+        !between.some((word) =>
+          ["and", "plus", "then", "y", "mas", "e", "mais", "+"].includes(word)
+        ) ||
+        between.some((word) =>
+          ["or", "o", "ou", "not", "no", "nao", "break", "rest", "pausa", "descanso"].includes(word)
+        )
+      )
+        return false;
+    }
+    total += duration.minutes;
+    previousEnd = duration.end;
     i = duration.end - 1;
   }
-  return false;
+  return total === minutes;
 }
 
 export function acceptsModelFact(

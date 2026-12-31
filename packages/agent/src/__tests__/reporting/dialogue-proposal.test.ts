@@ -211,6 +211,28 @@ describe("a model's proposal", () => {
     expect(minutes(120)).toBe(false);
   });
 
+  it.each([
+    "I worked for 2 hours before lunch and 1 hour after lunch.",
+    "Trabajé dos horas antes del almuerzo y una hora después.",
+    "Trabalhei duas horas de manhã e uma hora à tarde.",
+  ])("validates all separately stated work intervals in %s", (text) => {
+    const minutes = (value: number) =>
+      acceptsModelFact({ field: "timeSpentMinutes", kind: "reported", value }, [], text);
+    expect([60, 120, 180].filter(minutes)).toEqual([180]);
+  });
+
+  it("does not add alternative durations", () => {
+    for (const value of [60, 120, 180]) {
+      expect(
+        acceptsModelFact(
+          { field: "timeSpentMinutes", kind: "reported", value },
+          [],
+          "I worked for 2 hours or 1 hour."
+        )
+      ).toBe(false);
+    }
+  });
+
   it("uses the chosen milestone unit when validating a measured activity", () => {
     const profile = QUESTION_PROFILES.find((item) => item.slug === "solar.install_milestone")!;
     const field = { ...request.actions[0]!.inputs[0]!, key: "milestoneValue" };
