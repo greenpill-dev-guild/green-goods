@@ -153,6 +153,7 @@ export function useRewardSafeSweep(input: {
         token: token.address as Address,
         account,
         expectedAmount: data.amount,
+        expectedTransactionHash: data.transaction.hash,
         intent,
         onStep: setStep,
       });

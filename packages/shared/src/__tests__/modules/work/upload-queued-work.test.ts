@@ -351,18 +351,33 @@ describe("Upload all", () => {
     expect(vi.mocked(ports.processJob).mock.calls[0][0]).toBe(own.id);
   });
 
-  it("stops before broadcast when the signing account changes during the prompt", async () => {
-    const queued = work();
-    const { ports, store, released } = harness([queued]);
-    const sender = createMockTransactionSender();
+  it.each([
+    "prompt",
+    "chain read",
+    "intent write",
+  ])("stops before broadcast when the account changes during the %s", async (phase) => {
     let switched = false;
+    const queued = work();
+    const { ports, store, released } = harness([queued], {
+      readChainHead: async () => {
+        if (phase === "chain read") switched = true;
+        return { number: 100n, timestamp: 1234 };
+      },
+    });
+    const sender = createMockTransactionSender();
+    const save = ports.save;
+    ports.save = async (...args) => {
+      const result = await save(...args);
+      if (phase === "intent write") switched = true;
+      return result;
+    };
     const sent = vi.fn();
     sender.assertOwnership = vi.fn(async () => {
       if (switched) throw new Error("submission-ownership-changed");
     });
     sender.sendContractCall.mockImplementation(async (_call, options) => {
       await options?.assertOwnership?.();
-      switched = true;
+      if (phase === "prompt") switched = true;
       await options?.onBeforeBroadcast?.();
       sent();
       return { hash: TX, sponsored: true };

@@ -194,6 +194,7 @@ export async function sendRewardSafeSweep(input: {
   account: Address;
   /** The amount the steward was shown; a different balance now asks them to read again. */
   expectedAmount: bigint;
+  expectedTransactionHash: Hex;
   /** Whether the steward pressed Approve or Move; if signers/threshold changed, refuse instead of silently switching. */
   intent: "approve" | "move";
   /** Told as the move goes. Report-only. */
@@ -231,6 +232,9 @@ export async function sendRewardSafeSweep(input: {
   if (rewardSafeSweepSeatedElsewhere(current, account)) {
     return { status: "refused-before-asking", refusal: "another-steward-seated" };
   }
+  if (current.transaction.hash !== input.expectedTransactionHash) {
+    return { status: "refused-before-asking", refusal: "approvals-changed" };
+  }
   if (rewardSafeSweepNeedsSync(current, account)) {
     step("updating-signers");
     const sync = await sendRewardSafeSync({
@@ -254,6 +258,9 @@ export async function sendRewardSafeSweep(input: {
       return { status: "refused-before-asking", refusal: "not-a-steward" };
     if (current.amount !== input.expectedAmount) {
       return { status: "refused-before-asking", refusal: "balance-changed" };
+    }
+    if (current.transaction.hash !== input.expectedTransactionHash) {
+      return { status: "refused-before-asking", refusal: "approvals-changed" };
     }
     if (rewardSafeSweepNeedsSync(current, account)) {
       return { status: "refused-before-asking", refusal: "needs-sync" };

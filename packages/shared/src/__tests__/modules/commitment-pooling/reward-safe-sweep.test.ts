@@ -82,6 +82,7 @@ function setup(
     token: USDC,
     account: STEWARD,
     expectedAmount: HELD,
+    expectedTransactionHash: HASH,
   };
   const move = (intent: "approve" | "move", expectedAmount = HELD) =>
     sendRewardSafeSweep({ ...input, intent, expectedAmount });
@@ -97,6 +98,23 @@ describe("moving a retired reward Safe's USDC to the garden's current Safe", () 
     const result = await sendRewardSafeSweep(input);
     expect(result).toEqual({ status: "refused-before-asking", refusal: "invalid-intent" });
     expect(sendContractCall).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    false,
+    true,
+  ])("refuses a changed Safe transaction with the same balance (after sync: %s)", async (afterSync) => {
+    const { input, move, sendContractCall } = setup({ owners: [afterSync ? OLD_GATE : STEWARD] });
+    input.chain.safeTransactionHash.mockImplementation(async () =>
+      afterSync && sendContractCall.mock.calls.length === 0 ? HASH : pad("0x02", { size: 32 })
+    );
+    await expect(move("move")).resolves.toEqual({
+      status: "refused-before-asking",
+      refusal: "approvals-changed",
+    });
+    expect(sendContractCall.mock.calls.map(([call]) => call.functionName)).toEqual(
+      afterSync ? ["claimSigner"] : []
+    );
   });
 
   it("stops if the fresh read revokes the steward role after a seat claim", async () => {
