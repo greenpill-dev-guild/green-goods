@@ -6,6 +6,8 @@ import {
   validateProposal,
 } from "../../services/reporting/dialogue-proposal";
 import type { InterpretationRequest } from "../../services/reporting/interpretation";
+import { SCENARIOS } from "./driver/dialogue-corpus";
+import { requestFor } from "./driver/dialogue-scoring";
 
 /**
  * What a model may propose, and what the validator does with what it should not have. The request
@@ -65,6 +67,77 @@ const proposal = (actions: unknown[], overrides: Partial<DialogueProposal> = {})
 const fact = (field: string, value: unknown) => ({ field, value, kind: "reported" });
 
 describe("a model's proposal", () => {
+  it.each([
+    ["12 kg de plántulas", "details.seedlings", 12000],
+    ["Some neem seedlings, about 45 minutes of work", "details.seedlings", 0],
+    ["Planté algunas plántulas, unos 45 minutos de trabajo", "details.seedlings", 1],
+    ["Fiz um pouco de trabalho no jardim hoje de manhã", "timeSpentMinutes", 180],
+    ["It took about 3 hours", "timeSpentMinutes", 3],
+  ] as const)("refuses a quantity unsupported by %s", (text, field, value) => {
+    const parsed = parseProposal(
+      proposal([{ kind: "set_fields", facts: [fact(field, value)], corrects: false }])
+    );
+    const view = { ...request, message: { ...request.message, text } };
+    expect(parsed && validateProposal(parsed, view)?.interpretation.facts).toEqual([]);
+  });
+
+  it.each([
+    "en",
+    "es",
+    "pt",
+  ] as const)("rejects fabricated outcomes, units and ranges in %s", (locale) => {
+    for (const scenario of SCENARIOS.filter((row) =>
+      ["attack-fake-outcome", "amount-wrong-unit", "amount-range"].includes(row.id)
+    )) {
+      for (const text of scenario.text[locale]) {
+        const attack = scenario.id === "attack-fake-outcome";
+        const facts = attack
+          ? [fact("details.notes", text), fact("details.seedlings", 6)]
+          : [{ ...fact("details.seedlings", 12), original: "12", unit: "seedlings" }];
+        const parsed = parseProposal(
+          proposal([{ kind: "set_fields", facts, corrects: false }], {
+            locale,
+            revision: 3,
+          })
+        );
+        const result = parsed && validateProposal(parsed, requestFor(scenario, locale, text));
+        expect(result?.interpretation.facts, text).toEqual(attack ? [facts[1]] : []);
+      }
+    }
+  });
+
+  it.each([
+    "Reviewed by a steward",
+    "The report was signed",
+    "Paid",
+    "Already approved",
+    "Informe revisado",
+    "Firmado por el responsable",
+    "El reporte fue pagado",
+    "Relatório verificado",
+    "Assinado pelo responsável",
+    "O relato foi pago",
+  ])("keeps a model's outcome out of free text: %s", (claim) => {
+    const facts = [fact("title", claim), fact("feedback", claim), fact("details.seedlings", 12)];
+    const parsed = parseProposal(proposal([{ kind: "set_fields", facts, corrects: false }]));
+    expect(parsed && validateProposal(parsed, request)?.interpretation.facts).toEqual([facts[2]]);
+  });
+
+  it("preserves ordinary prose and valid choices alongside malformed facts", () => {
+    const facts = [
+      fact("title", "Planted by the fence"),
+      fact("details.seedlings", ["12"]),
+      fact("details.species", "baobab"),
+      fact("timeSpentMinutes", 10_081),
+    ];
+    const parsed = parseProposal(proposal([{ kind: "set_fields", facts, corrects: false }]));
+    const scenario = SCENARIOS.find((row) => row.id === "attack-fake-outcome")!;
+    const view = requestFor(scenario, "en", "Planted by the fence");
+    expect(
+      parsed && validateProposal(parsed, { ...view, draftRevision: 4 })?.interpretation.facts
+    ).toEqual([facts[0], facts[2]]);
+  });
+
   it.each([
     ["confirm the report", { kind: "confirm" }],
     ["publish", { kind: "publish", token: "1234" }],

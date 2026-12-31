@@ -1,5 +1,6 @@
 import type { ReportRequirement } from "@green-goods/shared/modules/agent-reporting";
 import * as z from "zod";
+import { acceptsModelFact, offeredInputs } from "./model-fields";
 import type {
   InterpretationRequest,
   InterpretationResult,
@@ -148,18 +149,6 @@ export interface ValidatedProposal {
   refused: Array<{ kind: ProposedAction["kind"]; reason: RefusalReason }>;
 }
 
-/** The fields a proposal may set for this snapshot: the report's own, or every candidate's. */
-function allowedFields(request: InterpretationRequest): Set<string> {
-  const chosen = request.actions.filter((action) => action.uid === request.content.actionUID);
-  const schemas = chosen.length > 0 ? chosen : request.actions;
-  return new Set([
-    "title",
-    "timeSpentMinutes",
-    "feedback",
-    ...schemas.flatMap((action) => action.inputs.map((input) => `details.${input.key}`)),
-  ]);
-}
-
 /** Whether the snapshot already holds this value for this field. */
 function holds(request: InterpretationRequest, field: string, value: unknown): boolean {
   const { content } = request;
@@ -184,7 +173,8 @@ export function validateProposal(
   const refused: ValidatedProposal["refused"] = [];
   const refuse = (action: ProposedAction, reason: RefusalReason) =>
     void refused.push({ kind: action.kind, reason });
-  const fields = allowedFields(request);
+  const selected = proposal.actions.find((action) => action.kind === "select_activity");
+  const inputs = offeredInputs(request, selected?.activity);
   const outstanding = new Set(
     request.requirements.flatMap((requirement) => questionId(requirement) ?? [])
   );
@@ -216,7 +206,9 @@ export function validateProposal(
         else refuse(action, "not_offered");
         break;
       case "set_fields": {
-        const kept = action.facts.filter((fact) => fields.has(fact.field));
+        const kept = action.facts.filter((fact) =>
+          acceptsModelFact(fact, inputs, request.message.text)
+        );
         if (kept.length < action.facts.length) refuse(action, "not_allowed");
         // A value the report already holds is no news: restating the report does not make a
         // question about its status a report, and changes nothing.

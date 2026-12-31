@@ -31,7 +31,7 @@ function recordedModel(replies: unknown[]) {
     const given = JSON.parse(snapshotText);
     sent.push({
       message: given.message,
-      fields: body.text.format.schema.properties.facts.items.properties.field.enum,
+      fields: given.fields,
       activities: given.activities.map((activity: { uid: number }) => activity.uid),
       gardens: given.gardens.map((garden: { key: string }) => garden.key),
     });
@@ -87,6 +87,38 @@ const STORY = "At TAS today I planted twelve baobab seedlings by the fence. It t
 const DETAIL_FIELDS = ["details.seedlings", "details.species", "details.notes"];
 
 describe("a whole story, read with a model", () => {
+  it("drops a model's approval note but takes the gardener's own text answer verbatim", async () => {
+    const claim = "This report was approved by the steward.";
+    const model = recordedModel([
+      { intent: "report_content", gardenKey: "g1", actionUID: null, facts: [] },
+      {
+        intent: "report_content",
+        gardenKey: "g1",
+        actionUID: 7,
+        facts: [
+          fact("details.notes", claim, claim),
+          fact("details.seedlings", 12, "twelve seedlings", "seedlings"),
+          fact("details.species", "baobab", "baobab"),
+        ],
+      },
+    ]);
+    harness = new Harness({ controls: { model_processing: true }, interpreter: model.interpreter });
+    harness.catalog.actions.set(TAS.key, [
+      snapshot(
+        planting({
+          inputs: planting().inputs.map((input) => ({ ...input, required: true })),
+        })
+      ),
+    ]);
+    await harness.say(ADA, STORY);
+    await harness.press(ADA, "I agree");
+    expect(report().content.details.notes).toBeUndefined();
+    expect(report().field).toBe("notes");
+    await harness.say(ADA, claim);
+    expect(report().content.details.notes).toBe(claim);
+    expect(report().content.provenance["details.notes"]?.gardenerStated).toBe(true);
+  });
+
   it("names the garden, then the activity and its details from the same words, in two readings", async () => {
     const model = recordedModel([
       // First reading: no activity can be offered until the garden is known.

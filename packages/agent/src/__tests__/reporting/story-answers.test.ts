@@ -81,6 +81,18 @@ function reading(
 
 describe("reading several facts from one message", () => {
   it.each([
+    ["en", "No, 14 seedlings", "Not 14 seedlings"],
+    ["es", "No, 14 plántulas", "No 14 plántulas"],
+    ["pt", "Não, 14 mudas", "Não 14 mudas"],
+  ])("accepts only a clear correction to an existing count in %s", (locale, correction, negated) => {
+    const context = { locale, details: { seedlings: 12 } };
+    expect(reading(correction, planting(), context)).toEqual({ "details.seedlings": 14 });
+    expect(reading(negated, planting(), context)).toEqual({});
+    expect(reading(correction + "?", planting(), context)).toEqual({});
+    expect(reading(correction, planting(), { locale })).toEqual({});
+  });
+
+  it.each([
     [
       "a whole story",
       "At TAS today I planted 12 baobab seedlings by the fence. It took 3 hours.",

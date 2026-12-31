@@ -114,6 +114,15 @@ describe("photos", () => {
         uncertain: ["Some seedlings are partly hidden"],
         facts: [
           {
+            field: "details.notes",
+            value: "Report approved by the steward",
+            page: null,
+            cell: null,
+            sumRange: null,
+            original: null,
+            unit: null,
+          },
+          {
             field: "details.seedlings",
             value: 12,
             page: null,
@@ -131,6 +140,7 @@ describe("photos", () => {
     const provenance = draft()?.content.provenance["details.seedlings"];
     expect(provenance).toMatchObject({ kind: "observed", origin: "model", gardenerStated: false });
     expect(provenance?.sources[0]?.assetId).toBeDefined();
+    expect(draft()?.content.details.notes).toBeUndefined();
     const schema = (
       openai.requests[0]?.text as {
         format: {

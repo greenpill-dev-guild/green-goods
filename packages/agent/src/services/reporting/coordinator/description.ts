@@ -30,6 +30,10 @@ const NUMBER_WORDS: ReadonlyArray<readonly [number, readonly string[]]> = [
   [30, ["thirty", "treinta", "trinta"]],
   [40, ["forty", "cuarenta", "quarenta"]],
   [50, ["fifty", "cincuenta", "cinquenta"]],
+  [60, ["sixty", "sesenta", "sessenta"]],
+  [70, ["seventy", "setenta"]],
+  [80, ["eighty", "ochenta", "oitenta"]],
+  [90, ["ninety", "noventa"]],
   [100, ["hundred", "cien", "cem"]],
 ];
 
@@ -45,7 +49,7 @@ interface Found {
 }
 
 /** Where a number stands in a text, written in digits or as one of the plain number words. */
-function numberMentions(text: string, value: number): Found[] {
+export function numberMentions(text: string, value: number): Found[] {
   const found: Found[] = [];
   // Digits that are a number of their own: not part of a longer number, a decimal or a date.
   for (const match of text.matchAll(/(?<![\d.,/:-])\d+(?:[.,]\d+)?(?![\d/:-]|[.,]\d)/gu)) {

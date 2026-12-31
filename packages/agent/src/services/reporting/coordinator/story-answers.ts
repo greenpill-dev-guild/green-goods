@@ -115,6 +115,7 @@ export function readStory(text: string, context: StoryContext): StoryFact[] {
     const named = numbers.filter(
       (input) =>
         (input.unit && W.wordKey(input.unit) === token.word) ||
+        (input.unit === "seedlings" && ["plantula", "muda"].includes(token.word)) ||
         profiledWords(profile, input.key, locale, details).some(
           (alias) => W.wordKey(alias) === token.word
         ) ||
@@ -122,6 +123,23 @@ export function readStory(text: string, context: StoryContext): StoryFact[] {
     );
     return named.length === 1 ? named[0] : (named.find((input) => input === askedNumber) ?? null);
   };
+
+  // A comma separates a take-back from the new count. Without it, "no 12 seedlings" denies it.
+  const correction = /^(?:no|não|nao),\s*(\d+)\s+(\p{L}+)[.!]?$/iu.exec(text.trim());
+  if (correction) {
+    const input = nounOf(tokenize(correction[2]!)[0]);
+    const value = Number(correction[1]);
+    if (!input || typeof details[input.key] !== "number" || !Number.isSafeInteger(value)) return [];
+    const field = `details.${input.key}` as const;
+    return finalFacts({
+      read: new Map([[field, [{ field, value, original: text.trim(), unit: input.unit }]]]),
+      inputs,
+      profile,
+      details,
+      describedBy,
+      named: true,
+    });
+  }
 
   const names = choiceNames(choices);
   const choiceAt = (at: number, among?: readonly WorkInput[]) => choiceIn(names, tokens, at, among);
