@@ -735,7 +735,7 @@ async function composeSupportPromise(form: Locator, title: string, amount: strin
   await expect(form.getByTestId("seed-review")).toBeVisible();
 }
 
-test("ADM-130 Editing a tray promise keeps the other two and their answers", async ({ qa }) => {
+async function threeSupportPromises(qa: QaCase) {
   const hub = await openPool(qa);
   const form = await openSeedComposer(hub);
   await form.getByRole("radio", { name: /the pool (?:asks|requests)/i }).click();
@@ -747,8 +747,33 @@ test("ADM-130 Editing a tray promise keeps the other two and their answers", asy
   await composeSupportPromise(form, "QA third tray promise", "4");
 
   const tray = form.getByTestId("seed-tray");
-  const first = "QA first tray promise";
   await expect(tray.getByRole("listitem")).toHaveCount(2);
+  await expect(form.getByRole("button", { name: "Create 3 Promises", exact: true })).toBeEnabled();
+  return { hub, form, tray };
+}
+
+test("ADM-142 Removing a tray promise keeps the other row and the current review", async ({
+  qa,
+}) => {
+  const { hub, form, tray } = await threeSupportPromises(qa);
+  await tray.getByRole("button", { name: "Remove QA first tray promise", exact: true }).click();
+  const remaining = tray.getByRole("listitem");
+  await expect(remaining).toHaveCount(1);
+  await expect(remaining).toContainText("QA second tray promise");
+  await expect(remaining).toContainText("3 visits each");
+  await expect(remaining).toContainText("Open");
+  const review = form.getByTestId("seed-review");
+  await expect(review).not.toContainText("QA first tray promise");
+  await expect(review.getByText("QA third tray promise", { exact: true })).toBeVisible();
+  await expect(review.getByText("4 visits", { exact: true })).toBeVisible();
+  await expect(form.getByRole("button", { name: "Create 2 Promises", exact: true })).toBeEnabled();
+  await discard(hub, form);
+  expect(qa.writes).toHaveLength(0);
+});
+
+test("ADM-130 Editing a tray promise keeps the other two and their answers", async ({ qa }) => {
+  const { hub, form, tray } = await threeSupportPromises(qa);
+  const first = "QA first tray promise";
   await tray.getByRole("button", { name: "Edit " + first, exact: true }).click();
   const title = form.getByRole("textbox", { name: /^title/i });
   await expect(title).toHaveValue(first);

@@ -286,6 +286,115 @@ async function checkTrap(hub: Page, dialog: Locator) {
   }
 }
 
+test("ADM-097 Search groups pages, gardens and permitted actions and restores focus after a quick action", async ({
+  qa,
+}) => {
+  const hub = await openHub(qa);
+  const original = await selection(hub);
+  const search = hub.getByRole("button", { name: "Open Search", exact: true });
+  const palette = hub.getByRole("dialog", { name: "Command palette" });
+  const query = palette.getByRole("combobox", { name: "Search" });
+  const options = (name: string) =>
+    palette.getByRole("group", { name, exact: true }).getByRole("option");
+  async function openSearch() {
+    await search.focus();
+    await hub.keyboard.press("Control+k");
+    await expect(query).toBeFocused();
+  }
+
+  const canReadActions = await nav(hub)
+    .getByRole("button", { name: "Actions", exact: true })
+    .isVisible();
+  await openSearch();
+  await query.fill("Review");
+  await expect(options("Pages")).toHaveText(["Review"]);
+  await query.fill("");
+  await expect(options("Pages").getByText("Garden", { exact: true })).toBeVisible();
+  if (canReadActions) {
+    const action = options("Actions").first().locator("span").first();
+    await expect(action).toBeVisible({ timeout: 30_000 });
+    const title = await action.innerText();
+    await query.fill(title);
+    await expect(options("Pages")).toHaveCount(0);
+    await expect(options("Actions").first()).toContainText(title);
+    await query.fill("");
+  } else {
+    await expect(options("Actions")).toHaveCount(0);
+  }
+  await expect(options("Gardens").getByText(original.name, { exact: true })).toBeVisible();
+  const names = await options("Gardens").evaluateAll((items) =>
+    items.map((item) => item.querySelector("span")?.textContent?.trim())
+  );
+  const other = names.find((name) => name && name !== original.name);
+  await query.fill(other ?? original.name);
+  await expect(options("Pages").getByText("Review", { exact: true })).toHaveCount(0);
+  const destination = options("Gardens").getByText(other ?? original.name, { exact: true });
+  await destination.click();
+  await expect(palette).toBeHidden();
+  await expect(chip(hub)).toHaveText(other ?? original.name);
+  await expect(hub).toHaveURL(
+    (url) =>
+      url.pathname.startsWith("/garden") &&
+      Boolean(url.searchParams.get("gardenId")) &&
+      (!other || url.searchParams.get("gardenId")?.toLowerCase() !== original.id.toLowerCase())
+  );
+  await openSearch();
+  await query.fill("Pending Reviews");
+  await options("Quick Actions").getByText("Go to Pending Reviews", { exact: true }).click();
+  await expect(palette).toBeHidden();
+  await expect(hub).toHaveURL((url) => url.pathname === "/review/work");
+  await expect(search).toBeFocused();
+  if (!other || !canReadActions)
+    blocked(
+      "Full palette coverage needs a steward with two gardens and permission to read Actions."
+    );
+});
+
+test("ADM-102 Create and Edit name a missing title and a dirty edit asks before closing", async ({
+  qa,
+}) => {
+  const hub = await openHub(qa);
+  await visit(hub, "/actions");
+  const gate = hub.getByTestId("unauthorized");
+  const create = hub.getByRole("button", { name: /^Create (?:Your First )?Action$/ });
+  await expect(gate.or(create).first()).toBeVisible({ timeout: 45_000 });
+  if (await gate.isVisible()) {
+    await expect(gate).toContainText("You don't have permission to access this area.");
+    blocked("Needs the protocol team's Actions permission on the QA identity.");
+  }
+
+  await create.click();
+  const wizard = hub.getByRole("dialog", { name: "Create Action" });
+  const title = wizard.locator("#create-action-title");
+  await expect(title).toHaveValue("");
+  await wizard.getByRole("button", { name: "Next", exact: true }).click();
+  await expect(title).toHaveAttribute("aria-invalid", "true");
+  await expect(wizard.getByText("Title is required", { exact: true })).toBeVisible();
+  await wizard.getByRole("button", { name: "Cancel", exact: true }).click();
+  await expect(wizard).toBeHidden();
+
+  const first = hub
+    .locator('[data-component="ActionsWorkspace"] div[aria-label="Actions"] button')
+    .first();
+  if (await hub.getByRole("button", { name: "Create Your First Action" }).isVisible())
+    blocked("Needs an existing action to open in the editor.");
+  await first.click();
+  await hub.getByRole("button", { name: "Edit", exact: true }).click();
+  const edit = hub.getByRole("dialog").filter({ has: hub.locator("#action-title") });
+  const name = edit.locator("#action-title");
+  await expect(name).toHaveValue(/\S/);
+  await name.clear();
+  await expect(name).toHaveValue("");
+  await edit.getByRole("button", { name: "Save Changes", exact: true }).click();
+  await expect(name).toHaveAttribute("aria-invalid", "true");
+  await expect(edit.getByText("Title is required", { exact: true })).toBeVisible();
+  await hub.keyboard.press("Escape");
+  await expect(heading(hub, "Discard Changes?")).toBeVisible();
+  await hub.getByRole("button", { name: "Discard", exact: true }).click();
+  await expect(edit).toBeHidden();
+  expect(qa.writes).toHaveLength(0);
+});
+
 test("ADM-034 The command palette, profile dialog and assessment wizard trap and return keyboard focus", async ({
   qa,
 }) => {

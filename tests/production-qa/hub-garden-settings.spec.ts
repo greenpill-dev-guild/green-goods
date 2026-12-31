@@ -1,6 +1,63 @@
+import {
+  formatTokenAmount,
+  getVaultAssetDecimals,
+  getVaultAssetSymbol,
+} from "../../packages/shared/src/utils/blockchain/vaults";
+import { go, observeReads, signedInReview } from "./hub-review";
 import { blocked, expect, profile, signInHub, skipTermsWhenAsked, test } from "./qa-test";
 
 test.use({ identity: "steward" });
+
+test("ADM-180 Health, Community and the vault show each held asset separately", async ({ qa }) => {
+  if (!profile.gardenAddress || !profile.chainId) blocked("Needs a designated garden and chain.");
+  const hub = await signedInReview(qa);
+  const read = observeReads(hub);
+  await go(hub, "/garden/health");
+  const vaults = await read<{
+    id: string;
+    garden: string;
+    asset: string;
+    totalDeposited: string;
+    totalWithdrawn: string;
+  }>("GardenVaultsByGarden", "GardenVault");
+  // Reconcile the visible amounts with each vault's own deposits and withdrawals.
+  const net = new Map<string, bigint>();
+  for (const vault of vaults) {
+    if (vault.garden.toLowerCase() !== profile.gardenAddress) continue;
+    const asset = vault.asset.toLowerCase();
+    const balance = BigInt(vault.totalDeposited) - BigInt(vault.totalWithdrawn);
+    if (balance > 0n) net.set(asset, (net.get(asset) ?? 0n) + balance);
+  }
+  if (net.size < 2) blocked("Needs positive net deposits in two assets in the selected garden.");
+  const amounts = Array.from(net, ([asset, value]) => {
+    const decimals = getVaultAssetDecimals(asset, profile.chainId);
+    return (
+      formatTokenAmount(value, decimals, 4, "en") +
+      " " +
+      getVaultAssetSymbol(asset, profile.chainId)
+    );
+  });
+  const health = hub
+    .locator('[data-component="FactRow"]')
+    .filter({
+      has: hub.getByText("Endowments", { exact: true }),
+    })
+    .locator("dd");
+  await expect(health).toHaveText(amounts.join(" · "));
+  await go(hub, "/community/members");
+  const header = hub
+    .locator('[data-component="MetaStrip"]')
+    .getByText("endowment", { exact: true });
+  await expect(header.locator("..").locator("span").first()).toHaveText(amounts.join(" · "));
+  for (const path of ["/community/endowment", "/community/endowment/vault"]) {
+    await go(hub, path);
+    const locked = hub
+      .locator('[data-component="StatTile"]')
+      .filter({ hasText: "Total value locked" });
+    await expect(locked.locator(":scope > span > span > span")).toHaveText(amounts);
+  }
+  expect(qa.writes).toHaveLength(0);
+});
 
 test("ADM-051 Garden domains, wallet confirmation count and dirty-close decisions", async ({
   qa,
