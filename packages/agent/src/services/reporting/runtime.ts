@@ -68,6 +68,8 @@ export const DEFAULT_REPORTING_SETTINGS: Omit<ReportingSettings, "chainId" | "br
 
 /** The durable core every reporting component shares. */
 export interface ReportingCore {
+  /** Worker scheduling is independent of operator pauses and optional voice processing. */
+  readonly workerState?: "stopped" | "ready" | "draining";
   db: Database;
   keyring: ReportingKeyring;
   clock: ReportingClock;

@@ -110,7 +110,13 @@ export interface ReportingRuntime {
 export function createReportingRuntime(options: ReportingRuntimeOptions): ReportingRuntime {
   const { config } = options;
   const keyring = createReportingKeyring(config.keys);
+  const stopping = new AbortController();
+  let timer: ReturnType<typeof setInterval> | null = null;
   const core: ReportingCore = {
+    get workerState() {
+      if (timer !== null) return "ready";
+      return stopping.signal.aborted ? "draining" : "stopped";
+    },
     db: openReportingDatabase(config.dbPath),
     keyring,
     clock: systemClock,
@@ -206,8 +212,6 @@ export function createReportingRuntime(options: ReportingRuntimeOptions): Report
     report_stuck_count: (job) => countStuckReports(core, job),
     ...options.jobs?.(core),
   };
-  // Aborted by `stop()`: the pass in flight finishes the unit in hand and claims nothing more.
-  const stopping = new AbortController();
   const workerDeps = {
     core,
     catalog: options.catalog,
@@ -219,14 +223,15 @@ export function createReportingRuntime(options: ReportingRuntimeOptions): Report
     stopping: stopping.signal,
   };
 
-  let timer: ReturnType<typeof setInterval> | null = null;
   let running: Promise<TickSummary> | null = null;
   // Synchronous, so shutdown can call it before awaiting anything: no new pass starts, and the
   // pass in flight claims nothing after its current unit. The database stays open for routes.
   const quiesce = () => {
-    if (timer) clearInterval(timer);
+    if (stopping.signal.aborted) return;
+    if (timer !== null) clearInterval(timer);
     timer = null;
     stopping.abort();
+    log.info({ inFlight: running !== null }, "Reporting worker draining");
   };
   const tickOnce = async (): Promise<TickSummary> => {
     // One pass at a time: an overlapping interval waits for the pass already in flight.
@@ -260,7 +265,7 @@ export function createReportingRuntime(options: ReportingRuntimeOptions): Report
     },
     tickOnce,
     start() {
-      if (timer) return;
+      if (timer !== null || stopping.signal.aborted) return;
       timer = setInterval(() => {
         inTransaction(core.db, () => {
           scheduleRetentionSweep(core, RETENTION_SWEEP_MS);

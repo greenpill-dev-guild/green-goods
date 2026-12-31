@@ -9,6 +9,7 @@ import type { ReportingCore } from "./runtime";
  * day's model spend against its cap.
  */
 export interface OperatorSnapshot {
+  worker: NonNullable<ReportingCore["workerState"]>;
   controls: Record<string, { enabled: boolean; version: number }>;
   modelSpend: ModelSpend;
   inbox: Record<string, number>;
@@ -28,6 +29,7 @@ function countBy(core: ReportingCore, sql: string): Record<string, number> {
 export function operatorSnapshot(core: ReportingCore): OperatorSnapshot {
   const controls = Object.fromEntries(CONTROL_NAMES.map((name) => [name, readControl(core, name)]));
   return {
+    worker: core.workerState ?? "stopped",
     controls,
     modelSpend: modelSpend(core),
     // Messages shed over a person's limits are parked as dead, but need no investigation.
