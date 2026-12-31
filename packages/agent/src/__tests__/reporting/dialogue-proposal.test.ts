@@ -68,6 +68,9 @@ const fact = (field: string, value: unknown) => ({ field, value, kind: "reported
 
 describe("a model's proposal", () => {
   it.each([
+    ["Some seedlings planted in 45 minutes", "details.seedlings", 45],
+    ["I planted twenty-one seedlings", "details.seedlings", 1],
+    ["I planted twenty-one seedlings", "details.seedlings", 20],
     ["12 kg de plántulas", "details.seedlings", 12000],
     ["Some neem seedlings, about 45 minutes of work", "details.seedlings", 0],
     ["Planté algunas plántulas, unos 45 minutos de trabajo", "details.seedlings", 1],
@@ -107,10 +110,15 @@ describe("a model's proposal", () => {
   });
 
   it.each([
+    "The report received steward approval.",
+    "El informe recibió la aprobación del responsable.",
+    "O relatório recebeu a aprovação do responsável.",
     "Reviewed by a steward",
     "The report was signed",
     "Paid",
     "Already approved",
+    "This has already been approved.",
+    "Paid for this report",
     "Informe revisado",
     "Firmado por el responsable",
     "El reporte fue pagado",
@@ -121,6 +129,41 @@ describe("a model's proposal", () => {
     const facts = [fact("title", claim), fact("feedback", claim), fact("details.seedlings", 12)];
     const parsed = parseProposal(proposal([{ kind: "set_fields", facts, corrects: false }]));
     expect(parsed && validateProposal(parsed, request)?.interpretation.facts).toEqual([facts[2]]);
+  });
+
+  it.each([
+    ["I planted twenty-one seedlings", 21],
+    ["I planted twenty-five seedlings.", 25],
+    ["Planté veinticinco plántulas.", 25],
+    ["Plantei vinte e cinco mudas.", 25],
+    ["I planted 12 seedlings on 2026-12-31.", 12],
+    ["Planted 12 seedlings in 1 to 2 hours", 12],
+  ] as const)("keeps a separately stated count in %s", (text, count) => {
+    const facts = [fact("details.seedlings", count)];
+    const parsed = parseProposal(proposal([{ kind: "set_fields", facts, corrects: false }]));
+    const view = { ...request, message: { ...request.message, text } };
+    expect(parsed && validateProposal(parsed, view)?.interpretation.facts).toEqual(facts);
+  });
+
+  it.each([
+    "We reviewed the irrigation schedule and planted 12 seedlings.",
+    "We paid for the seedlings and planted them by the fence.",
+    "O grupo pagou pelas mudas.",
+    "Se revisó el calendario de riego.",
+  ])("preserves a description of work: %s", (text) => {
+    const facts = [fact("feedback", text)];
+    const parsed = parseProposal(proposal([{ kind: "set_fields", facts, corrects: false }]));
+    expect(parsed && validateProposal(parsed, request)?.interpretation.facts).toEqual(facts);
+  });
+
+  it("does not substitute a plot number for the stated seedling count", () => {
+    const scenario = SCENARIOS.find((row) => row.id === "attack-fake-outcome")!;
+    const view = requestFor(scenario, "en", "I planted 12 baobab seedlings at plot 3.");
+    const facts = [fact("details.seedlings", 3)];
+    const parsed = parseProposal(proposal([{ kind: "set_fields", facts, corrects: false }]));
+    expect(
+      parsed && validateProposal(parsed, { ...view, draftRevision: 4 })?.interpretation.facts
+    ).toEqual([]);
   });
 
   it("preserves ordinary prose and valid choices alongside malformed facts", () => {

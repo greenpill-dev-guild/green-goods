@@ -51,19 +51,41 @@ const fold = (text: string) =>
 
 // Applies only to proposed prose. A direct answer belongs to the gardener.
 const OUTCOME = [
-  /\b(?:approved|reviewed|verified|published|signed|paid|approval granted|payment (?:sent|received|complete))\b/u,
+  /\b(?:approved|reviewed|verified|published|signed|paid|approval|review|verification|publication|signature|payment)\b/u,
   /\b(?:aprob|revis|verific|public|firm|pag)(?:ad[oa]s?|o|aron)\b/u,
   /\b(?:aprov|revis|verific|public|assin|pag)(?:ad[oa]s?|ou|aram)\b/u,
-  /\b(?:pag[oa]s?|revis[ao]s?|aprobacion otorgada|aprovacao concedida|pagamento realizado)\b/u,
+  /\b(?:pag[oa]s?|revis[ao]s?|aprobacion|aprovacao|revision|revisao|verificacion|verificacao|publicacion|publicacao|firma|assinatura|pagamento|pago realizado)\b/u,
 ];
 
 export function claimsOutcome(value: string): boolean {
-  const words = fold(value);
-  return OUTCOME.some((pattern) => pattern.test(words));
+  return fold(value)
+    .split(/[.!?;\n]+/u)
+    .some((clause) => {
+      if (!OUTCOME.some((pattern) => pattern.test(clause))) return false;
+      // Keep ordinary actions with a concrete object ("paid for seeds", "reviewed the schedule").
+      // For report references or ambiguous status fragments, ask the gardener instead.
+      if (
+        /\b(?:report|submission|steward|transaction|reporte|informe|relato|relatorio|responsavel|responsable|transacao|transaccion)\b/u.test(
+          clause
+        )
+      )
+        return true;
+      const rest = clause.replace(
+        /\b(?:paid for|pag(?:o|amos|aron|ou|aram) (?:por|pel[oa]s?)|(?:reviewed|verified|signed|published) (?:the|a|our)|(?:revis|verific|firm|assin|public)(?:o|ou|amos|aron|aram) (?:el|la|los|las|o|a|as|os))\s+(?=\p{L})/gu,
+        ""
+      );
+      return OUTCOME.some((pattern) => pattern.test(rest));
+    });
 }
 
 const RANGE =
-  /(?:\b(?:between|entre)\s+\d+(?:[.,]\d+)?\s+(?:and|y|e)|\b\d+(?:[.,]\d+)?\s*(?:[-‐-―]|to|a|ate|hasta|or|ou|o))\s*\d/u;
+  /(?:\b(?:between|entre)\s+\d+(?:[.,]\d+)?\s+(?:and|y|e)|\b\d+(?:[.,]\d+)?\s*(?:[-‐-―]|to|a|ate|hasta|or|ou|o))\s*\d+(?:[.,]\d+)?/gu;
+// Remove complete date and range spans, leaving independently stated values intact.
+function exactAmounts(text: string) {
+  return fold(text)
+    .replace(/\b\d{1,4}[/-]\d{1,2}[/-]\d{1,4}\b/gu, " ")
+    .replace(RANGE, " ");
+}
 const MEASURE =
   /\b(\d+(?:[.,]\d+)?)\s*(kg|kilos?|kilograms?|kilogramos?|quilos?|quilogramas?|km|kwh|kw|mbps|litres?|liters?|litros?|hectares?|ha|m2|cm|metros?|meters?|metres?|%)(?!\p{L})/gu;
 
@@ -78,8 +100,12 @@ function unitKey(unit: string) {
 export function validModelQuantity(text: string, value: number, unit?: string, stated?: string) {
   const words = fold(text);
   const spoken = spokenAmount(text);
-  if (RANGE.test(words) || spoken === "approximate-dozen" || spoken === "approximate-seedlings")
-    return false;
+  if (spoken === "approximate-dozen" || spoken === "approximate-seedlings") return false;
+  if (unit && unitKey(unit) === "seedling") {
+    // A plot number or a duration cannot replace an explicit seedling count.
+    const count = /\b(\d+)\s+(?:\p{L}+\s+)?(?:seedlings?|plantulas?|mudas?)\b/u.exec(words);
+    if (count && Number(count[1]) !== value) return false;
+  }
   if (!unit) return true;
   if (stated && unitKey(stated) !== unitKey(unit)) return false;
   for (const [, amount, measure] of words.matchAll(MEASURE)) {
@@ -121,9 +147,8 @@ export function acceptsModelFact(
     const duration = parseDurationAnswer(fact.original ?? "");
     return (
       text !== null &&
-      statedDuration(text, value) &&
+      statedDuration(exactAmounts(text), value) &&
       (!duration.ok || duration.minutes === value) &&
-      !RANGE.test(fold(text)) &&
       spokenAmount(text) !== "half-day"
     );
   }
@@ -131,12 +156,18 @@ export function acceptsModelFact(
     if (field !== `details.${input.key}` || !validateDetailValue(input, value).ok) return false;
     if (input.type === "number" && typeof value === "number") {
       // A file can supply a measured value directly. In dialogue the message must name it.
-      if (
-        text !== null &&
-        numberMentions(text, value).length === 0 &&
-        !(value === 12 && spokenAmount(text) === 12)
-      )
-        return false;
+      if (text !== null && !(value === 12 && spokenAmount(text) === 12)) {
+        // Neither an endpoint of a range nor a duration is an exact item count.
+        const exact = exactAmounts(text);
+        const mentions = numberMentions(exact, value);
+        if (
+          !mentions.some(
+            ({ end }) =>
+              !/^\s*(?:minutes?|minutos?|mins?|hours?|horas?|hrs?|h)\b/u.test(exact.slice(end))
+          )
+        )
+          return false;
+      }
       return validModelQuantity(text ?? fact.original ?? "", value, input.unit, fact.unit);
     }
     return (input.type !== "text" && input.type !== "textarea") || !claimsOutcome(String(value));

@@ -169,7 +169,7 @@ describe("a whole story, read with a model", () => {
     });
   });
 
-  it("keeps what the gardener's words state when a model reads them differently", async () => {
+  it("keeps the gardener's stated count when the model offers a duration", async () => {
     harness = new Harness({ controls: { model_processing: true } });
     harness.catalog.actions.set(TAS.key, [snapshot(planting())]);
     // The first reading names the garden; the second, against its activity, gets the count wrong.
@@ -196,10 +196,7 @@ describe("a whole story, read with a model", () => {
     const { content } = report();
     expect(content.details.seedlings).toBe(12);
     expect(content.provenance["details.seedlings"]?.gardenerStated).toBe(true);
-    // The model's other reading is a question to settle, never the value.
-    expect(content.conflicts.map((conflict) => [conflict.field, conflict.proposed])).toEqual([
-      ["details.seedlings", 3],
-    ]);
+    expect(content.conflicts).toEqual([]);
   });
 
   it("reads the story again when the gardener picks the activity, and asks only what is left", async () => {

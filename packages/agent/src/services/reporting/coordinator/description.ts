@@ -56,15 +56,35 @@ export function numberMentions(text: string, value: number): Found[] {
     if (Number(match[0].replace(",", ".")) === value)
       found.push({ start: match.index, end: match.index + match[0].length });
   }
-  const words = NUMBER_WORDS.find(([number]) => number === value)?.[1] ?? [];
   const plain = fold(text);
   // Folding keeps every character's place, so a match in the folded text is one in the text.
   if (plain.length !== text.length) return found;
-  for (const word of words) {
-    for (const match of plain.matchAll(
-      new RegExp(`(?<![\\p{L}\\p{N}])${word}(?![\\p{L}\\p{N}])`, "gu")
-    ))
-      found.push({ start: match.index, end: match.index + word.length });
+  // Read a compound as a single amount. Neither word in "twenty-one" means a separate count.
+  const parts = [...plain.matchAll(/[\p{L}\p{N}]+/gu)];
+  const amountOf = (word: string) => NUMBER_WORDS.find(([, names]) => names.includes(word))?.[0];
+  for (let i = 0; i < parts.length; i++) {
+    const part = parts[i]!;
+    const fused = part[0].match(/^veinti(uno|una|dos|tres|cuatro|cinco|seis|siete|ocho|nueve)$/u);
+    let amount = fused ? 20 + amountOf(fused[1]!)! : amountOf(part[0]);
+    if (amount === undefined) continue;
+    let end = part.index + part[0].length;
+    const nextIndex = i + (/^(e|y)$/u.test(parts[i + 1]?.[0] ?? "") ? 2 : 1);
+    const next = parts[nextIndex];
+    if (
+      amount >= 20 &&
+      amount < 100 &&
+      amount % 10 === 0 &&
+      next &&
+      /^(?:-|\s+(?:[ey]\s+)?)$/u.test(plain.slice(end, next.index))
+    ) {
+      const digit = amountOf(next[0]);
+      if (digit && digit < 10) {
+        amount += digit;
+        end = next.index + next[0].length;
+        i = nextIndex;
+      }
+    }
+    if (amount === value) found.push({ start: part.index, end });
   }
   return found.sort((one, other) => one.start - other.start);
 }
