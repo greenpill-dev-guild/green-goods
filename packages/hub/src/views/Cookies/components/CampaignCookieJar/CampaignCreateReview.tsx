@@ -29,15 +29,17 @@ export function CampaignCreateReview({ status, outcome, ...props }: CampaignCrea
     normalizedJarOwner,
   } = props;
   const payout =
-    payoutLabel && claimSchedule === "recurring"
-      ? formatMessage(
-          {
-            id: "hub.community.cookies.recurringPayout",
-            defaultMessage: "Up to {amount} every 30 days",
-          },
-          { amount: payoutLabel }
-        )
-      : (payoutLabel ?? (tokenSymbol || "--"));
+    payoutLabel && claimSchedule === "weekly"
+      ? formatMessage({ id: "hub.community.cookies.weeklyPayout" }, { amount: payoutLabel })
+      : payoutLabel && claimSchedule === "recurring"
+        ? formatMessage(
+            {
+              id: "hub.community.cookies.recurringPayout",
+              defaultMessage: "Up to {amount} every 30 days",
+            },
+            { amount: payoutLabel }
+          )
+        : (payoutLabel ?? (tokenSymbol || "--"));
   return (
     <div className="space-y-4">
       <FlowStatusRow
@@ -94,6 +96,13 @@ export function CampaignCreateReview({ status, outcome, ...props }: CampaignCrea
             value={publicCampaignUrl}
           />
         </FactList>
+        {claimSchedule === "weekly" && (
+          <ul className="mt-3 space-y-1 break-all type-body-sm text-text-sub">
+            {aggregation.allowlist.map((address) => (
+              <li key={address}>{address}</li>
+            ))}
+          </ul>
+        )}
       </AdminCard>
     </div>
   );

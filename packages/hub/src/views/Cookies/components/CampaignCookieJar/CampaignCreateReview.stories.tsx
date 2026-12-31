@@ -166,6 +166,24 @@ type Story = StoryObj<ReviewStoryArgs>;
 /** Nothing sent yet: the row says what the primary will do. */
 export const Default: Story = {};
 
+export const WeeklyPilot: Story = {
+  render: function Render(args) {
+    const { formatMessage } = useIntl();
+    return (
+      <div className="mx-auto max-w-3xl p-6">
+        <CampaignCreateReview
+          {...campaignCookieJarCreateFormProps}
+          formatMessage={formatMessage}
+          claimSchedule="weekly"
+          payoutLabel="24 USDC"
+          tokenSymbol="USDC"
+          status={statusAt(args)}
+        />
+      </div>
+    );
+  },
+};
+
 export const RecurringWithoutTokenSymbol: Story = {
   render: function Render(args) {
     const { formatMessage } = useIntl();

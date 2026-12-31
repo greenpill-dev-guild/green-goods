@@ -5,9 +5,13 @@
  */
 
 import { MemoryRouter } from "react-router-dom";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { webcrypto } from "node:crypto";
+import { clear, createStore } from "idb-keyval";
+import { stewardClaimStorage } from "../../components/Public/stewardClaimStorage";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   act,
+  fireEvent,
   renderWithProviders as render,
   screen,
   userEvent,
@@ -20,8 +24,19 @@ const TEST_TOKEN = "0x2222222222222222222222222222222222222222" as const;
 const TEST_WALLET = "0x3333333333333333333333333333333333333333" as const;
 
 const mockLoginWithWallet = vi.fn();
+const loginWithPasskey = vi.fn();
+const reconcile = vi.fn();
+const cancelWalletWait = vi.fn();
+const sendState: Record<string, unknown> = {};
 const mockSignOut = vi.fn();
 const authMode = vi.hoisted(() => ({ current: "wallet" as "wallet" | "passkey" }));
+const transfer = vi.fn();
+vi.mock("@green-goods/shared/hooks/blockchain/useSendToken", () => ({
+  useSendToken: () => ({ mutate: transfer, cancelWalletWait, ...sendState }),
+}));
+vi.mock("@green-goods/shared/hooks/blockchain/useChainConfig", () => ({
+  useCurrentChain: () => 42161,
+}));
 const mockClaimMutate = vi.fn();
 const mockDepositMutate = vi.fn();
 const mockClaimReset = vi.fn();
@@ -76,7 +91,7 @@ vi.mock("@/components/Public/PublicWalletRuntimeProviders", () => ({
 }));
 
 vi.mock("@green-goods/shared/hooks/blockchain/useErc20Balance", () => ({
-  useErc20Balance: () => ({ data: { formatted: "42", symbol: "GOOD" } }),
+  useErc20Balance: () => ({ data: { formatted: "42", symbol: "GOOD", value: 42_000_000n } }),
 }));
 
 vi.mock("@green-goods/shared/components/Alert", async () => {
@@ -85,7 +100,8 @@ vi.mock("@green-goods/shared/components/Alert", async () => {
   };
 });
 
-vi.mock("@green-goods/shared/utils/errors/tx-error-classifier", () => ({
+vi.mock("@green-goods/shared/utils/errors/tx-error-classifier", async (original) => ({
+  ...(await original<typeof import("@green-goods/shared/utils/errors/tx-error-classifier")>()),
   classifyTxError: (error: Error | null) => ({
     kind: error?.message === "unconfirmed" ? "unconfirmed" : "failed",
     severity: "error",
@@ -137,8 +153,14 @@ vi.mock("@green-goods/shared/hooks/ui/useInViewReveal", async () => {
   };
 });
 
+const requestSignInCode = vi.fn();
+const loginWithCode = vi.fn();
 vi.mock("@green-goods/shared/hooks/auth/useAuth", () => ({
   useAuth: () => ({
+    requestSignInCode,
+    loginWithPasskey,
+    loginWithCode,
+    isAuthenticating: false,
     loginWithWallet: mockLoginWithWallet,
     signOut: mockSignOut,
     authMode: authMode.current,
@@ -154,6 +176,7 @@ vi.mock("@green-goods/shared/hooks/cookie-jar/useCampaignCookieJar", () => ({
     reset: mockDepositReset,
   }),
   useCampaignCookieJarWithdraw: () => ({
+    reconcile,
     mutate: mockClaimMutate,
     isPending: false,
     error: claimError,
@@ -192,7 +215,10 @@ function renderPage(path = `/cookies?jar=${TEST_JAR}`) {
 }
 
 describe("CookiesPage", () => {
-  beforeEach(() => {
+  beforeEach(async () => {
+    await clear(createStore("gg-weekly-claims-v3", "claims"));
+    vi.stubGlobal("crypto", webcrypto);
+    for (const key of Object.keys(sendState)) delete sendState[key];
     vi.clearAllMocks();
     vi.unstubAllEnvs();
     mockDepositPlan.mockReturnValue(QUIET_PLAN);
@@ -227,6 +253,32 @@ describe("CookiesPage", () => {
     });
     mockClaimMutate.mockImplementation((_params, options) => options?.onSuccess?.());
     mockDepositMutate.mockImplementation((_params, options) => options?.onSuccess?.());
+  });
+
+  it("asks for the existing username on a fresh passkey device", async () => {
+    mockUseUser.mockReturnValue({ primaryAddress: undefined });
+    renderPage();
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "Continue with Passkey" }));
+    await user.type(screen.getByLabelText("Username or ENS handle"), "steward");
+    await user.click(screen.getByRole("button", { name: "Continue with Passkey" }));
+    expect(loginWithPasskey).toHaveBeenCalledWith("steward");
+  });
+  it("signs in by email without sending a steward to a wallet", async () => {
+    vi.stubEnv("VITE_OPENFORT_SIGN_IN_ENABLED", "true");
+    vi.stubEnv("VITE_OPENFORT_PUBLISHABLE_KEY", "test");
+    vi.stubEnv("VITE_OPENFORT_SHIELD_PUBLISHABLE_KEY", "test");
+    mockUseUser.mockReturnValue({ primaryAddress: undefined });
+    const user = userEvent.setup();
+    renderPage();
+    await user.click(await screen.findByRole("button", { name: "Sign in with Email" }));
+    await user.type(screen.getByLabelText("Email"), "pilot@example.org");
+    await user.click(screen.getByRole("button", { name: "Send Code" }));
+    expect(requestSignInCode).toHaveBeenCalledWith("pilot@example.org");
+    await user.type(await screen.findByLabelText("Sign-in code"), "123456");
+    await user.click(screen.getByRole("button", { name: "Sign In" }));
+    expect(loginWithCode).toHaveBeenCalledWith("pilot@example.org", "123456");
+    expect(mockLoginWithWallet).not.toHaveBeenCalled();
   });
 
   it("offers contextual wallet actions inside each jar", async () => {
@@ -342,6 +394,372 @@ describe("CookiesPage", () => {
     ).toBeInTheDocument();
     expect(card.querySelectorAll("[data-skeleton-action]")).toHaveLength(2);
     expect(within(card).queryByRole("button")).toBeNull();
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  function weeklyJar() {
+    mockUseCampaignCookieJar.mockReturnValue({
+      jar: {
+        ...eligibleJar,
+        assetAddress: "0xaf88d065e77c8cC2239327C5EDb3A432268e5831",
+        decimals: 6,
+        symbol: "USDC",
+        fixedAmount: 24_000_000n,
+        withdrawalInterval: 604800n,
+        oneTimeWithdrawal: false,
+        metadata: { ...eligibleJar.metadata, operatorPolicy: "weekly-stewards" },
+      },
+      isLoading: false,
+      error: null,
+    });
+  }
+
+  it.each([
+    { isLoading: true },
+    { hasMetadataReadFailure: true },
+    { moduleConfigured: false },
+  ])("does not offer an ordinary claim with unresolved weekly metadata (%j)", async (state) => {
+    weeklyJar();
+    const data = mockUseCampaignCookieJar();
+    mockUseCampaignCookieJar.mockReturnValue({
+      ...data,
+      ...state,
+      jar: { ...data.jar, metadata: null },
+    });
+    renderPage();
+    await screen.findByRole("article");
+    expect(screen.queryByRole("button", { name: "Claim Cookie" })).toBeNull();
+  });
+
+  it("does not take over an unrelated direct-link fixed weekly jar", async () => {
+    weeklyJar();
+    const data = mockUseCampaignCookieJar();
+    mockUseCampaignCookieJar.mockReturnValue({ ...data, jar: { ...data.jar, metadata: null } });
+    renderPage();
+    expect(await screen.findByRole("button", { name: "Claim Cookie" })).toBeVisible();
+  });
+  it("explains a partly funded jar rather than promising an unavailable claim", async () => {
+    weeklyJar();
+    const data = mockUseCampaignCookieJar();
+    mockUseCampaignCookieJar.mockReturnValue({
+      ...data,
+      jar: { ...data.jar, balance: 16_000_000n, canClaimNow: false },
+    });
+    renderPage();
+    expect(await screen.findByText(/needs funds before claims/)).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Start claim" })).toBeNull();
+  });
+  it("reconciles a late operation and resends only the encrypted reflection after a reload", async () => {
+    weeklyJar();
+    const scope = stewardClaimStorage(42161, TEST_JAR, TEST_WALLET);
+    const reflection = {
+      nonce: "b".repeat(32),
+      story: "Private week",
+      communityNeeds: 10,
+      existingPlans: 10,
+      unexpectedChallenges: 10,
+      connecting: 10,
+      practical: 10,
+      sharing: 10,
+      progress: 3,
+    };
+    const hash = "0x1234" as const;
+    await scope.checkpoint({
+      reflection,
+      payment: {
+        hash,
+        sponsored: true,
+        confirmation: "pending",
+        broadcastReference: { kind: "user-operation", hash },
+      },
+    });
+    expect(await stewardClaimStorage(42161, TEST_JAR, TEST_TOKEN).readPayment()).toBeNull();
+    reconcile
+      .mockResolvedValueOnce({ status: "unresolved" })
+      .mockResolvedValueOnce({ status: "confirmed", transactionHash: "0x123" });
+    const post = vi.fn().mockResolvedValueOnce(Response.json({ ok: true }));
+    vi.stubGlobal("fetch", post);
+    const user = userEvent.setup();
+    renderPage();
+    await user.click(await screen.findByRole("button", { name: "Resume claim" }));
+    await user.click(await screen.findByRole("button", { name: "Retry" }));
+    expect(post).not.toHaveBeenCalled();
+    await user.click(await screen.findByRole("button", { name: "Retry" }));
+    expect(await screen.findByText(/Your reflection is saved/)).toBeVisible();
+    expect(mockClaimMutate).not.toHaveBeenCalled();
+    expect(JSON.parse(post.mock.calls[0][1].body)).toMatchObject({ txHash: "0x123", reflection });
+    expect(await scope.readPayment()).toBeNull();
+  });
+  it("retains the original nonce if a wallet loses its answer before returning a hash", async () => {
+    weeklyJar();
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json({ ready: true })));
+    mockClaimMutate.mockImplementationOnce((params, opts) => {
+      params.onWalletRequest?.();
+      void opts.onError(new Error("Connection closed"));
+    });
+    const scope = stewardClaimStorage(42161, TEST_JAR, TEST_WALLET);
+    await scope.draft({
+      step: 3,
+      mode: "text",
+      story: "Recovery",
+      recording: null,
+      priorities: [10, 10, 10],
+      topic: [10, 10, 10],
+      progress: 6,
+    });
+    const user = userEvent.setup();
+    renderPage();
+    await user.click(await screen.findByRole("button", { name: "Resume claim" }));
+    await user.click(await screen.findByRole("button", { name: "Claim 24 USDC" }));
+    expect(await screen.findByText(/transaction hash to recover/i)).toBeVisible();
+    expect(await scope.readPayment()).toMatchObject({
+      payment: null,
+      reflection: { story: "Recovery" },
+    });
+    expect(screen.queryByRole("button", { name: "Claim 24 USDC" })).toBeNull();
+  });
+  it("keeps the story private and retries only the reflection after a weekly payout", async () => {
+    weeklyJar();
+    mockClaimMutate.mockImplementationOnce(() => {});
+    const fetch = vi
+      .fn()
+      .mockResolvedValueOnce(Response.json({ ready: true }))
+      .mockResolvedValueOnce(new Response(null, { status: 503 }))
+      .mockResolvedValueOnce(Response.json({ ok: true }));
+    vi.stubGlobal("fetch", fetch);
+    const user = userEvent.setup();
+    renderPage();
+    const next = () => screen.getByRole("button", { name: "Next" });
+    await user.click(await screen.findByRole("button", { name: "Start claim" }));
+    expect(screen.getByRole("dialog", { name: /Weekly claim/ })).toBeVisible();
+    await user.click(await screen.findByRole("button", { name: "Type instead" }));
+    expect(next()).toBeDisabled();
+    await user.type(screen.getByRole("textbox", { name: "Your story" }), "The beans sprouted");
+    await user.click(next());
+    expect(next()).toBeDisabled();
+    expect(
+      screen.getByRole("heading", { name: "What guided your priorities this week?" })
+    ).toBeVisible();
+    await user.click(screen.getByRole("button", { name: "Community needs" }));
+    const triangle = screen.getByRole("button", { name: "Place a dot in the triangle" });
+    triangle.focus();
+    await user.keyboard("{ArrowRight}{ArrowRight}{ArrowRight}{ArrowRight}");
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("dialog")).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Resume claim" }));
+    expect(screen.getByText(/Community needs 87%/)).toBeInTheDocument();
+    await user.click(next());
+    expect(next()).toBeDisabled();
+    await user.click(screen.getByRole("button", { name: "Equal mix" }));
+    await user.click(screen.getByRole("button", { name: "Back" }));
+    expect(screen.getByText(/Community needs 87%/)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Equal mix" }));
+    await user.click(next());
+    expect(screen.getByRole("button", { name: "Equal mix" })).toHaveAttribute(
+      "aria-pressed",
+      "true"
+    );
+    await user.click(next());
+    const button = screen.getByRole("button", { name: "Claim 24 USDC" });
+    expect(button).toBeDisabled();
+    const slider = screen.getByRole("slider");
+    slider.focus();
+    expect(button).toBeDisabled();
+    await user.keyboard("{Enter}");
+    expect(button).toBeEnabled();
+    fireEvent.input(slider, { target: { value: "0" } });
+    await user.click(screen.getByRole("button", { name: "Close" }));
+    await user.click(screen.getByRole("button", { name: "Resume claim" }));
+    expect(screen.getByRole("slider")).toHaveValue("0");
+    expect(fetch).not.toHaveBeenCalled();
+    await user.click(screen.getByRole("button", { name: "Claim 24 USDC" }));
+    await waitFor(() => expect(mockClaimMutate).toHaveBeenCalledTimes(1));
+    const [request, options] = mockClaimMutate.mock.calls[0];
+    expect(request.purpose).toMatch(/^Steward v3 [a-f0-9]{64}$/);
+    expect(request.amount).toBe(24_000_000n);
+    act(() => options.onSuccess("0x123"));
+    await user.click(await screen.findByRole("button", { name: "Retry" }));
+    expect(await screen.findByText(/Your reflection is saved/)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Done" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Resume claim" })).toBeNull();
+    expect(mockClaimMutate).toHaveBeenCalledTimes(1);
+    expect(fetch.mock.calls[1][1].body).toEqual(fetch.mock.calls[2][1].body);
+    expect(JSON.parse(fetch.mock.calls[2][1].body).reflection).toMatchObject({
+      story: "The beans sprouted",
+      progress: 0,
+      communityNeeds: 10,
+      existingPlans: 10,
+      unexpectedChallenges: 10,
+      practical: 10,
+      connecting: 10,
+      sharing: 10,
+    });
+  });
+
+  it("offers a typed story if the steward declines the microphone", async () => {
+    weeklyJar();
+    const user = userEvent.setup();
+    vi.stubGlobal("MediaRecorder", class {});
+    const descriptor = Object.getOwnPropertyDescriptor(navigator, "mediaDevices");
+    Object.defineProperty(navigator, "mediaDevices", {
+      configurable: true,
+      value: { getUserMedia: vi.fn().mockRejectedValue(new Error("denied")) },
+    });
+    try {
+      renderPage();
+      await user.click(await screen.findByRole("button", { name: "Start claim" }));
+      await user.click(await screen.findByRole("button", { name: "Record my story" }));
+      expect(await screen.findByText(/Check your microphone/)).toBeInTheDocument();
+      await user.click(screen.getByRole("button", { name: "Type instead" }));
+      await user.type(
+        screen.getByRole("textbox", { name: "Your story" }),
+        "We met a new volunteer"
+      );
+      expect(screen.getByRole("button", { name: "Next" })).toBeEnabled();
+      expect(mockClaimMutate).not.toHaveBeenCalled();
+    } finally {
+      if (descriptor) Object.defineProperty(navigator, "mediaDevices", descriptor);
+      else Reflect.deleteProperty(navigator, "mediaDevices");
+    }
+  });
+
+  it("keeps a voice note local until a successful withdrawal and submits the recording once", async () => {
+    weeklyJar();
+    mockClaimMutate.mockImplementationOnce(() => {});
+    const fetch = vi
+      .fn()
+      .mockResolvedValueOnce(Response.json({ ready: true }))
+      .mockResolvedValueOnce(Response.json({ ok: true }));
+    vi.stubGlobal("fetch", fetch);
+    const stopTrack = vi.fn();
+    const descriptor = Object.getOwnPropertyDescriptor(navigator, "mediaDevices");
+    Object.defineProperty(navigator, "mediaDevices", {
+      configurable: true,
+      value: {
+        getUserMedia: vi.fn().mockResolvedValue({ getTracks: () => [{ stop: stopTrack }] }),
+      },
+    });
+    const bytes = Uint8Array.of(0, 0, 0, 24, 102, 116, 121, 112, 77, 52, 65, 32);
+    vi.stubGlobal(
+      "MediaRecorder",
+      class {
+        static isTypeSupported(type: string) {
+          return type === "audio/mp4";
+        }
+        state = "inactive";
+        ondataavailable?: (event: { data: Blob }) => void;
+        onstop?: () => void;
+        start() {
+          this.state = "recording";
+        }
+        stop() {
+          this.state = "inactive";
+          this.ondataavailable?.({ data: new Blob([bytes]) });
+          this.onstop?.();
+        }
+      }
+    );
+    try {
+      const user = userEvent.setup();
+      renderPage();
+      const click = async (name: string | RegExp) =>
+        user.click(await screen.findByRole("button", { name }));
+      await click("Start claim");
+      await click("Record my story");
+      await screen.findByRole("button", { name: /Stop recording/ });
+      await click("Close");
+      await click("Resume claim");
+      expect(await screen.findByRole("button", { name: "Discard recording" })).toBeVisible();
+      expect(stopTrack).toHaveBeenCalledTimes(1);
+      const scope = stewardClaimStorage(42161, TEST_JAR, TEST_WALLET);
+      await waitFor(async () => expect((await scope.readDraft())?.recording).toBeTruthy());
+      await click("Discard recording");
+      await waitFor(async () => expect(await scope.readDraft()).toBeNull());
+      await click("Record my story");
+      await click(/Stop recording/);
+      await screen.findByRole("button", { name: "Discard recording" });
+      await click("Next");
+      await click("Existing plans");
+      await click("Next");
+      await click("Documenting and sharing results");
+      await click("Close");
+      await click("Resume claim");
+      expect(
+        screen.getByRole("button", { name: "Documenting and sharing results" })
+      ).toHaveAttribute("aria-pressed", "true");
+      await click("Next");
+      fireEvent.input(screen.getByRole("slider"), { target: { value: "7" } });
+      expect(fetch).not.toHaveBeenCalled();
+      await click("Claim 24 USDC");
+      await waitFor(() => expect(mockClaimMutate).toHaveBeenCalledTimes(1));
+      expect(fetch).toHaveBeenCalledTimes(1);
+      expect(JSON.parse(fetch.mock.calls[0][1].body)).toEqual({ check: true, jar: TEST_JAR });
+      act(() => mockClaimMutate.mock.calls[0][1].onSuccess("0x123"));
+      expect(await screen.findByText(/Your reflection is saved/)).toBeVisible();
+      const form = fetch.mock.calls[1][1].body as FormData;
+      expect(JSON.parse(String(form.get("submission"))).reflection).toMatchObject({
+        audio: { mime: "audio/mp4" },
+        story: "",
+        existingPlans: 30,
+        sharing: 30,
+        progress: 7,
+      });
+      expect(new Uint8Array(await (form.get("audio") as File).arrayBuffer())).toEqual(bytes);
+      expect(fetch).toHaveBeenCalledTimes(2);
+    } finally {
+      if (descriptor) Object.defineProperty(navigator, "mediaDevices", descriptor);
+      else Reflect.deleteProperty(navigator, "mediaDevices");
+    }
+  });
+
+  it("holds a stopped wallet request even when the wallet could still approve it", async () => {
+    weeklyJar();
+    const user = userEvent.setup();
+    renderPage();
+    await user.click(await screen.findByText("Send USDC to a wallet or exchange"));
+    await user.type(screen.getByLabelText("Arbitrum One deposit address"), TEST_TOKEN);
+    await user.click(screen.getByRole("button", { name: "Review" }));
+    Object.assign(sendState, {
+      notice: "stopped",
+      error: Object.assign(new Error(), { name: "WalletAnswerAbandonedError" }),
+    });
+    await user.click(screen.getByRole("button", { name: "Back" }));
+    expect(await screen.findByText(/Stopped waiting/)).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Review" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Confirm Send" })).toBeNull();
+  });
+  it("does not say an unconfirmed transfer was sent", async () => {
+    weeklyJar();
+    Object.assign(sendState, { isSuccess: true, data: { confirmation: "pending" } });
+    renderPage();
+    await userEvent.setup().click(await screen.findByText("Send USDC to a wallet or exchange"));
+    expect(screen.getByText(/Confirming is taking longer/)).toBeVisible();
+    expect(screen.queryByText("USDC sent on Arbitrum One.")).toBeNull();
+  });
+  it("requires a separate review before sending Arbitrum USDC outside Green Goods", async () => {
+    weeklyJar();
+    const user = userEvent.setup();
+    renderPage();
+    await user.click(await screen.findByText("Send USDC to a wallet or exchange"));
+    const input = screen.getByLabelText("Arbitrum One deposit address");
+    await user.type(input, TEST_WALLET);
+    expect(screen.getByRole("button", { name: "Review" })).toBeDisabled();
+    await user.clear(input);
+    await user.type(input, TEST_TOKEN);
+    await user.click(screen.getByRole("button", { name: "Review" }));
+    expect(transfer).not.toHaveBeenCalled();
+    await user.click(screen.getByRole("button", { name: "Confirm Send" }));
+    expect(transfer).toHaveBeenCalledWith(
+      expect.objectContaining({
+        token: expect.objectContaining({ chainId: 42161, symbol: "USDC" }),
+        amount: 24_000_000n,
+        to: TEST_TOKEN,
+      })
+    );
   });
 
   it("claims a fixed cookie amount for an eligible wallet", async () => {

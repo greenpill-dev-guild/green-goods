@@ -55,6 +55,34 @@ const call = {
   chainId: 11155111,
 } as const;
 describe("broadcast checkpoint", () => {
+  it.each([
+    false,
+    true,
+  ])("distinguishes bundler refusal from a receipt RPC refusal (accepted=%s)", async (accepted) => {
+    const ref = { kind: "user-operation", hash } as const;
+    const clear = vi.fn();
+    const rejection = Object.assign(new Error("refused"), { code: -32500 });
+    const request = sendCheckpointedCall(
+      {
+        ...sender,
+        sendContractCall: async (_call, options) => {
+          await options?.onBeforeBroadcast?.(ref);
+          if (accepted) await options?.onBroadcastReference?.(ref);
+          throw rejection;
+        },
+      },
+      call,
+      vi.fn(),
+      clear
+    );
+    if (accepted) {
+      await expect(request).resolves.toMatchObject({ confirmation: "pending", hash });
+      expect(clear).not.toHaveBeenCalled();
+    } else {
+      await expect(request).rejects.toBe(rejection);
+      expect(clear).toHaveBeenCalledOnce();
+    }
+  });
   it("retains a lost broadcast response and restores its UserOperation reference", async () => {
     let persisted: TxResult | undefined;
     const reference = { kind: "user-operation", hash, chainId: call.chainId } as const;

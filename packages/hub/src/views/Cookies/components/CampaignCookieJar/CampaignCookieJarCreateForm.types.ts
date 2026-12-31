@@ -30,6 +30,7 @@ export interface CampaignCookieJarCreateFormProps {
   publicCampaignUrl: string;
   claimAmount: string;
   setClaimAmount: (value: string) => void;
+  weeklyAvailable?: boolean;
   claimSchedule: CampaignCookieJarClaimSchedule;
   setClaimSchedule: (value: CampaignCookieJarClaimSchedule) => void;
   tokenSymbol: string;

@@ -18,6 +18,7 @@ import {
   EditorialHeading,
   EditorialTitleAccent,
 } from "@/components/Public/atoms";
+import { CampaignSignIn } from "@/components/Public/CampaignSignIn";
 import { PublicCookieJarCard } from "@/components/Public/PublicCookieJarCard";
 import { classifyCookieJarStatus, type CookieJarStatus } from "@/components/Public/cookieJarStatus";
 import { PublicEditorialHero } from "@/components/Public/PublicEditorialHero";
@@ -268,8 +269,7 @@ function CookiesCampaignSurface() {
         })
     : formatMessage({
         id: "public.cookies.gridLedeDisconnected",
-        defaultMessage:
-          "Connect a wallet to see which jars you can claim from, or add funds to support a seasonal campaign.",
+        defaultMessage: "Use the same account you use for your garden.",
       });
 
   return (
@@ -321,10 +321,16 @@ function CookiesCampaignSurface() {
               <div className="mt-5">
                 <ConnectionStatusLine
                   primaryAddress={primaryAddress}
-                  onDisconnect={authMode === "wallet" ? () => void signOut() : undefined}
+                  onDisconnect={
+                    authMode === "wallet" || authMode === "openfort"
+                      ? () => void signOut()
+                      : undefined
+                  }
                 />
               </div>
-            ) : null}
+            ) : (
+              <CampaignSignIn />
+            )}
           </div>
 
           {summaryLine ? (
@@ -412,7 +418,7 @@ export default function CampaignJarSurface() {
         lede={formatMessage({
           id: "public.cookies.description",
           defaultMessage:
-            "Campaign jars hold funds for seasonal work, event rewards, and garden cohort budgets. Connect a wallet to claim from jars on your allowlist, or add funds to keep the jar full.",
+            "Campaign jars fund seasonal work and garden rewards. Sign in to check your claims or add funds.",
         })}
       />
 

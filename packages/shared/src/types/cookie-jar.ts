@@ -16,7 +16,7 @@ export interface CookieJar {
 
 export type CookieJarAccessType = "allowlist" | "erc721" | "erc1155" | "unknown";
 export type CookieJarWithdrawalType = "fixed" | "variable" | "unknown";
-export type CampaignCookieJarStewardPolicy = "one-operator-per-garden";
+export type CampaignCookieJarStewardPolicy = "one-operator-per-garden" | "weekly-stewards";
 
 export interface CampaignCookieJarMetadata {
   kind: "green-goods.campaign-cookie-jar";
@@ -87,6 +87,12 @@ export interface CampaignCookieJarCampaign {
   source: "indexed" | "fallback" | "direct";
 }
 
+export interface CampaignGardenStewardInput {
+  id: string;
+  name: string;
+  stewards?: readonly Address[];
+}
+
 export interface CampaignCookieJarStewardSource {
   gardenAddress: Address;
   gardenName: string;
@@ -104,6 +110,7 @@ export interface CampaignCookieJarStewardAggregation {
 }
 
 export interface CreateCampaignCookieJarParams {
+  operatorPolicy?: CampaignCookieJarStewardPolicy;
   factoryAddress: Address;
   title: string;
   slug: string;

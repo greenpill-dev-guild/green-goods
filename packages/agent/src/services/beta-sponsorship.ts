@@ -118,7 +118,7 @@ function isNonzeroAddress(value: unknown): value is Address {
   );
 }
 
-function decodeKernelCalls(data: Hex): Call[] {
+export function decodeKernelCalls(data: Hex): Call[] {
   const outer = decodeFunctionData({ abi: executionAbi, data });
   if (encodeFunctionData({ abi: executionAbi, ...outer }).toLowerCase() !== data.toLowerCase()) {
     return [];

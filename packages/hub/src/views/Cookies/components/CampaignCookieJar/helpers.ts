@@ -43,3 +43,15 @@ export function formatCampaignDate(seconds: number | undefined, locale: string):
     year: "numeric",
   }).format(seconds * 1000);
 }
+
+export function mergeGardenSelection(current: readonly string[], gardenIds: readonly string[]) {
+  const seen = new Set(current.map((id) => id.toLowerCase()));
+  const next = [...current];
+  for (const gardenId of gardenIds) {
+    const key = gardenId.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    next.push(gardenId);
+  }
+  return next;
+}

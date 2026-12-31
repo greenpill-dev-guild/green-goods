@@ -1,3 +1,4 @@
+import { saveStewardReflection, type ReflectionRecord } from "./steward-reflections";
 /**
  * Database Service (SQLite)
  *
@@ -318,6 +319,10 @@ class DB {
   }
 
   // Lifecycle and durable coordination stores.
+
+  saveStewardReflection(record: ReflectionRecord) {
+    return saveStewardReflection(this.db, record);
+  }
 
   saveCommitmentMetadataBackup(cid: string, bytes: Uint8Array): void {
     this.db.run(

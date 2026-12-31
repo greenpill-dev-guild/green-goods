@@ -1,3 +1,4 @@
+import { WeeklyStewardClaim } from "./WeeklyStewardClaim";
 import { Button } from "@green-goods/shared/components/Button";
 import { ImageWithFallback } from "@green-goods/shared/components/Display/ImageWithFallback";
 import {
@@ -37,7 +38,11 @@ import {
   EditorialStatSkeleton,
 } from "@/components/Public/atoms";
 import { ClaimEligibilityNote } from "@/components/Public/ClaimEligibilityNote";
-import { type CookieJarStatus, classifyCookieJarStatus } from "@/components/Public/cookieJarStatus";
+import {
+  type CookieJarStatus,
+  classifyCookieJarStatus,
+  campaignClaimMode,
+} from "@/components/Public/cookieJarStatus";
 const STRICT_PURPOSE_MIN_LENGTH = 27;
 const FALLBACK_CAMPAIGN_COOKIE_JAR_CLAIM_PURPOSE = "Green Goods campaign cookie claim";
 
@@ -127,8 +132,10 @@ export function PublicCookieJarCard({
   isHighlighted = false,
 }: PublicCookieJarCardProps) {
   const intl = useIntl();
+  const { primaryAddress: account } = useUser();
   const rootRef = useRef<HTMLElement>(null);
-  const { jar, isLoading, error, hasDetailReadFailure } = useCampaignCookieJar(campaign.address);
+  const { jar, isLoading, error, hasDetailReadFailure, hasMetadataReadFailure, moduleConfigured } =
+    useCampaignCookieJar(campaign.address);
   const status = classifyCookieJarStatus(jar, {
     hasError: Boolean(error),
     isConnected,
@@ -136,6 +143,11 @@ export function PublicCookieJarCard({
   });
 
   const metadata = jar?.metadata ?? campaign.metadata;
+  const mode = campaignClaimMode(
+    jar,
+    metadata,
+    isLoading || hasMetadataReadFailure || moduleConfigured === false
+  );
   const title = metadata?.title ?? campaign.title ?? campaign.label;
   const description = metadata?.description;
   const image = metadata?.image ? resolveIPFSUrl(metadata.image) : null;
@@ -384,8 +396,10 @@ export function PublicCookieJarCard({
         ) : null}
       </div>
 
-      {jar ? (
-        <CampaignCookieJarInlineActions jar={jar} />
+      {mode === "unresolved" ? (
+        <p role="status">{intl.formatMessage({ id: "public.cookies.unavailable" })}</p>
+      ) : jar ? (
+        <CampaignCookieJarInlineActions key={account} jar={jar} weekly={mode === "weekly"} />
       ) : isLoading ? (
         <EditorialCookieJarActionsSkeleton isConnected={isConnected} />
       ) : (
@@ -402,7 +416,9 @@ export function PublicCookieJarCard({
 
 function CampaignCookieJarInlineActions({
   jar,
+  weekly,
 }: {
+  weekly: boolean;
   jar: NonNullable<ReturnType<typeof useCampaignCookieJar>["jar"]>;
 }) {
   const { formatMessage, locale } = useIntl();
@@ -494,8 +510,8 @@ function CampaignCookieJarInlineActions({
   }, [depositAmount, depositMutationError, resetDepositMutation]);
 
   useEffect(() => {
-    if (claimMutationError) resetClaimMutation();
-  }, [claimAmount, claimMutationError, resetClaimMutation]);
+    if (claimMutationError && !weekly) resetClaimMutation();
+  }, [claimAmount, claimMutationError, resetClaimMutation, weekly]);
 
   const activeError = claimMutationError ?? depositMutationError;
   const txError = useTxErrorMessages(activeError);
@@ -548,17 +564,24 @@ function CampaignCookieJarInlineActions({
         <p className="text-sm leading-[1.5] text-text-sub-600">
           {formatMessage({
             id: "public.cookies.connectHint",
-            defaultMessage: "Connect a wallet to check claim access and add funds.",
+            defaultMessage:
+              "Sign in above or connect a wallet to check claim access and add funds.",
           })}
         </p>
-        <WalletConnectButton
-          emphasis="secondary"
-          className="w-full"
-          connectLabel={formatMessage({
-            id: "public.cookies.checkClaimAccess",
-            defaultMessage: "Check claim access",
-          })}
-        />
+        {weekly ? (
+          <a href="#campaign-sign-in" className="text-center font-medium underline">
+            {formatMessage({ id: "app.login" })}
+          </a>
+        ) : (
+          <WalletConnectButton
+            emphasis="secondary"
+            className="w-full"
+            connectLabel={formatMessage({
+              id: "public.cookies.checkClaimAccess",
+              defaultMessage: "Check claim access",
+            })}
+          />
+        )}
         <WalletConnectButton
           className="w-full"
           connectLabel={formatMessage({
@@ -613,41 +636,55 @@ function CampaignCookieJarInlineActions({
 
         <ClaimEligibilityNote jar={jar} nextClaimLabel={nextClaimLabel} />
 
-        {!fixedClaim ? (
-          <div>
-            <label htmlFor={claimId} className="text-sm font-medium text-text-strong-950">
-              {formatMessage({
-                id: "public.cookies.amountToClaim",
-                defaultMessage: "Amount to claim",
-              })}
-            </label>
-            <FormattedAmountInput
-              id={claimId}
-              value={claimAmount}
-              onValueChange={setClaimAmount}
-              error={claimErrorMessage}
-              errorClassName="mt-3 text-sm text-error-dark"
-              containerClassName="mt-2"
-              placeholder="0.00"
-            />
-          </div>
-        ) : claimErrorMessage ? (
-          <p role="alert" className="text-sm text-error-dark">
-            {claimErrorMessage}
-          </p>
-        ) : null}
+        {weekly ? (
+          <WeeklyStewardClaim
+            key={`${chainId}:${jar.jarAddress}:${primaryAddress}`}
+            jar={jar}
+            account={primaryAddress}
+            chainId={chainId}
+            claim={claimMutation}
+            claimError={claimMutationError ? txError.message || txError.title : undefined}
+            disabled={claimDisabled}
+          />
+        ) : (
+          <>
+            {!fixedClaim ? (
+              <div>
+                <label htmlFor={claimId} className="text-sm font-medium text-text-strong-950">
+                  {formatMessage({
+                    id: "public.cookies.amountToClaim",
+                    defaultMessage: "Amount to claim",
+                  })}
+                </label>
+                <FormattedAmountInput
+                  id={claimId}
+                  value={claimAmount}
+                  onValueChange={setClaimAmount}
+                  error={claimErrorMessage}
+                  errorClassName="mt-3 text-sm text-error-dark"
+                  containerClassName="mt-2"
+                  placeholder="0.00"
+                />
+              </div>
+            ) : claimErrorMessage ? (
+              <p role="alert" className="text-sm text-error-dark">
+                {claimErrorMessage}
+              </p>
+            ) : null}
 
-        <Button
-          onClick={handleClaim}
-          disabled={claimDisabled}
-          loading={claimMutation.isPending}
-          className="w-full"
-        >
-          {formatMessage({
-            id: "public.cookies.claimCookie",
-            defaultMessage: "Claim Cookie",
-          })}
-        </Button>
+            <Button
+              onClick={handleClaim}
+              disabled={claimDisabled}
+              loading={claimMutation.isPending}
+              className="w-full"
+            >
+              {formatMessage({
+                id: "public.cookies.claimCookie",
+                defaultMessage: "Claim Cookie",
+              })}
+            </Button>
+          </>
+        )}
       </div>
 
       <div className="grid gap-3 border-t border-stroke-soft-200 pt-4">

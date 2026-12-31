@@ -101,6 +101,33 @@ beforeEach(() => {
 });
 
 describe("CampaignCookieJarCreateWorkspace", () => {
+  it("previews the weekly pilot and pins the Safe, USDC and seven-day fixed payout", async () => {
+    renderWithProviders(<CampaignCookieJarCreateWorkspace onClose={vi.fn()} />);
+    fireEvent.change(screen.getByLabelText(/Campaign name/), { target: { value: "Pilot" } });
+    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    fireEvent.change(screen.getByLabelText("Claim schedule"), { target: { value: "weekly" } });
+    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    fireEvent.click(screen.getByText("Advanced", { selector: "summary" }));
+    fireEvent.change(await screen.findByLabelText("Extra allowlist addresses"), {
+      target: { value: OWNER },
+    });
+    expect(screen.getByText("24 USDC every 7 days")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Create Cookie Jar" }));
+    expect(createJar.mutate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        tokenAddress: "0xaf88d065e77c8cC2239327C5EDb3A432268e5831",
+        jarOwner: "0x1B9Ac97Ea62f69521A14cbe6F45eb24aD6612C19",
+        fixedAmount: 24_000_000n,
+        withdrawalInterval: 604800n,
+        withdrawalType: "fixed",
+        oneTimeWithdrawal: false,
+        operatorPolicy: "weekly-stewards",
+        allowlist: [OWNER],
+      }),
+      expect.anything()
+    );
+  });
   it("creates a recurring USDC jar for an explicit steward roster and Safe owner", async () => {
     const safe = "0x1B9Ac97Ea62f69521A14cbe6F45eb24aD6612C19";
     const steward = "0x2222222222222222222222222222222222222222";

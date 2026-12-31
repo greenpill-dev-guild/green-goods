@@ -96,10 +96,13 @@ vi.mock("../../../hooks/blockchain/useContractTxSender", () => ({
 }));
 vi.mock("../../../hooks/blockchain/useTransactionSender", () => ({
   useTransactionSender: () => ({
-    sendContractCall: async (call: unknown) => ({
-      hash: await mockSendContractTx(call),
-      sponsored: false,
-    }),
+    sendContractCall: async (
+      call: unknown,
+      options?: { onBroadcastReference?: (ref: unknown) => Promise<void> }
+    ) => {
+      await options?.onBroadcastReference?.({ kind: "transaction", hash: TX_HASH });
+      return { hash: await mockSendContractTx(call), sponsored: false };
+    },
   }),
 }));
 
@@ -114,6 +117,7 @@ vi.mock("../../../utils/errors/mutation-error-handler", () => ({
 import {
   useCampaignCookieJar,
   useCampaignCookieJarDeposit,
+  useCampaignCookieJarWithdraw,
   useCreateCampaignCookieJar,
 } from "../../../hooks/cookie-jar/useCampaignCookieJar";
 import { TransactionRevertedError } from "../../../modules/transactions/types";
@@ -251,6 +255,34 @@ describe("campaign cookie jar mutations", () => {
     vi.clearAllMocks();
     mockUserAddress.current = TEST_USER;
     mockSendContractTx.mockResolvedValue(TX_HASH);
+  });
+
+  it("retains the transaction reference when a campaign receipt times out instead of reporting success", async () => {
+    mockSendContractTx.mockRejectedValueOnce(new Error("receipt timed out"));
+    const checkpoint = vi.fn().mockResolvedValue(undefined);
+    const { result } = renderHookWithProviders(() => useCampaignCookieJarWithdraw());
+    await act(async () => {
+      await expect(
+        result.current.mutateAsync({
+          jarAddress: TEST_JAR,
+          amount: 24_000_000n,
+          purpose: "Weekly work",
+          checkpoint,
+        })
+      ).rejects.toThrow("transaction-confirmation-pending");
+    });
+    expect(checkpoint).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        confirmation: "pending",
+        broadcastReference: expect.objectContaining({
+          kind: "transaction",
+          hash: TX_HASH,
+          account: TEST_USER,
+          chainId: TEST_CHAIN_ID,
+        }),
+      })
+    );
+    expect(mockSendContractTx).toHaveBeenCalledTimes(1);
   });
 
   it("checks the allowance on the app chain, so a wallet on another network is not asked to approve again", async () => {

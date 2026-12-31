@@ -40,6 +40,7 @@ import { TX_RECEIPT_TIMEOUT_MS } from "../../utils/blockchain/polling";
 import { createMutationErrorHandler } from "../../utils/errors/mutation-error-handler";
 import { isSponsorshipRefusedError } from "../../utils/errors/sponsorship-refusal";
 import { isUnconfirmedTxError, mayStillLand } from "../../utils/errors/tx-error-classifier";
+import { requireConfirmed } from "../../modules/transactions/confirmation";
 import { useUser } from "../auth/useUser";
 import { useSafeMutation } from "../utils/useSafeMutation";
 import { useDelayedInvalidation, useTimeout } from "../utils/useTimeout";
@@ -285,6 +286,8 @@ export function useSendToken() {
           account: primaryAddress.toLowerCase(),
         };
       }
+      // A wallet can return an opaque tracking identifier before any receipt.
+      if (result.awaiting !== "safe-signers") requireConfirmed(result);
       return { ...result, account: primaryAddress.toLowerCase() };
     }),
     onMutate: () => ({

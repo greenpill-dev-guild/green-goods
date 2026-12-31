@@ -686,6 +686,16 @@ describe("Celo send safety", () => {
 
   it.each([
     [
+      "a wallet identifier without a receipt is still confirming",
+      () =>
+        mockSendContractCall.mockResolvedValueOnce({
+          hash: "0x1234",
+          sponsored: false,
+          confirmation: "pending",
+        }),
+      "still-confirming",
+    ],
+    [
       "still confirming when its receipt outlasts the limit",
       () => mockSendContractCall.mockRejectedValueOnce(new ReceiptWaitLimitError(120_000)),
       "still-confirming",

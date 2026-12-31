@@ -24,6 +24,7 @@ export async function sendCheckpointedCall(
 ): Promise<TxResult> {
   let pending: TxResult | undefined;
   let beforeCheckpointFailed = false;
+  let accepted = false;
   const record = async (reference: BroadcastReference) => {
     pending = {
       hash: reference.hash,
@@ -51,6 +52,7 @@ export async function sendCheckpointedCall(
         }
       },
       onBroadcastReference: async (reference) => {
+        accepted = true;
         await record(reference);
         await options.onBroadcastReference?.(reference);
       },
@@ -60,6 +62,10 @@ export async function sendCheckpointedCall(
     if (!pending) throw error;
     if (
       beforeCheckpointFailed ||
+      (!accepted &&
+        pending.broadcastReference?.kind === "user-operation" &&
+        !(error instanceof TransactionConfirmationPendingError) &&
+        refusedByBundler(error)) ||
       error instanceof TransactionRevertedError ||
       error instanceof TransactionReplacementError
     ) {

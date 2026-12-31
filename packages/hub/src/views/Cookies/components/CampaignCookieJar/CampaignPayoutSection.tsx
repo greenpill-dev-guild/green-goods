@@ -17,11 +17,13 @@ export function CampaignPayoutSection(props: CampaignCookieJarCreateFormProps) {
   return (
     <section>
       <div className="space-y-4">
-        <CampaignCookieJarAssetPicker
-          assets={payoutAssets}
-          selectedAssetId={selectedAssetId}
-          onSelect={setSelectedAssetId}
-        />
+        {claimSchedule !== "weekly" && (
+          <CampaignCookieJarAssetPicker
+            assets={payoutAssets}
+            selectedAssetId={selectedAssetId}
+            onSelect={setSelectedAssetId}
+          />
+        )}
         <AdminSelect
           id="campaign-cookie-jar-claim-schedule"
           label={formatMessage({
@@ -30,7 +32,13 @@ export function CampaignPayoutSection(props: CampaignCookieJarCreateFormProps) {
           })}
           value={claimSchedule}
           onChange={(event) =>
-            setClaimSchedule(event.target.value === "recurring" ? "recurring" : "one-time")
+            setClaimSchedule(
+              event.target.value === "weekly"
+                ? "weekly"
+                : event.target.value === "recurring"
+                  ? "recurring"
+                  : "one-time"
+            )
           }
         >
           <option value="one-time">
@@ -45,7 +53,18 @@ export function CampaignPayoutSection(props: CampaignCookieJarCreateFormProps) {
               defaultMessage: "Every 30 days",
             })}
           </option>
+          {props.weeklyAvailable &&
+            payoutAssets.some((asset) => asset.id === "usdc" && asset.supported) && (
+              <option value="weekly">
+                {formatMessage({ id: "hub.community.cookies.weekly" })}
+              </option>
+            )}
         </AdminSelect>
+        {claimSchedule === "weekly" && (
+          <p className="type-body-sm text-text-sub">
+            {formatMessage({ id: "hub.community.cookies.weeklyHint" })}
+          </p>
+        )}
         <div className="flex items-center gap-2">
           <AdminTextField
             id="campaign-cookie-jar-claim-amount"
@@ -64,7 +83,7 @@ export function CampaignPayoutSection(props: CampaignCookieJarCreateFormProps) {
             value={claimAmount}
             onChange={(event) => setClaimAmount(event.target.value)}
             placeholder="0.00"
-            inputProps={{ inputMode: "decimal" }}
+            inputProps={{ inputMode: "decimal", readOnly: claimSchedule === "weekly" }}
           />
           {/* mb-3 centres the unit on the field's box, whose middle sits 6px above the
               field's: the label above it is 24px, the message line under it 36px. */}

@@ -122,7 +122,6 @@
       "packages/shared/src/hooks/blockchain/useDeploymentRegistry.ts": 2,
       "packages/shared/src/hooks/app-ui/auth/useLoginScreenController.ts": 1,
       "packages/shared/src/hooks/app-ui/work/useWorkSubmissionPresentationModel.ts": 1,
-      "packages/shared/src/hooks/cookie-jar/useCampaignCookieJar.ts": 1,
       "packages/shared/src/hooks/cookie-jar/useCookieJarWithdraw.ts": 3,
       "packages/shared/src/hooks/cookie-jar/useGardenCookieJars.ts": 1,
       "packages/shared/src/hooks/garden/createGardenOperation.ts": 8,
