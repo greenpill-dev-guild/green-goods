@@ -94,35 +94,52 @@ function exactAmounts(text: string) {
     .replace(RANGE, " ");
 }
 const MEASURE =
-  /\b(\d+(?:[.,]\d+)?)\s*(kg|kilos?|kilograms?|kilogramos?|quilos?|quilogramas?|km|kwh|kw|mbps|litres?|liters?|litros?|hectares?|ha|m2|cm|metros?|meters?|metres?|%)(?!\p{L})/gu;
+  /^\s*(minutes?|minutos?|mins?|hours?|horas?|hrs?|h|kg|kilos?|kilograms?|kilogramos?|quilos?|quilogramas?|km|kwh|kw|mbps|litres?|liters?|litros?|hectares?|ha|m2|cm|metros?|meters?|metres?|%)(?![\p{L}\p{N}])/u;
 
 function unitKey(unit: string) {
   const word = fold(unit.trim()).replace(/s$/u, "");
   if (/^(?:kilo|kilogram|kilogramo|quilo|quilograma)$/u.test(word)) return "kg";
+  if (/^(?:h|hr|hora)$/u.test(word)) return "hour";
+  if (/^(?:min|minuto)$/u.test(word)) return "minute";
   if (/^(?:plantula|muda)$/u.test(word)) return "seedling";
   return word;
 }
 
 /** Check the message too: a model can quote one endpoint or leave out a conflicting unit. */
-export function validModelQuantity(text: string, value: number, unit?: string, stated?: string) {
-  const words = fold(text);
+export function validModelQuantity(
+  text: string,
+  value: number,
+  unit?: string,
+  stated?: string,
+  requireMention = false
+) {
+  const expected = unit && unitKey(unit);
+  if (expected && stated && unitKey(stated) !== expected) return false;
   const spoken = spokenAmount(text);
   if (spoken === "approximate-dozen" || spoken === "approximate-seedlings") return false;
-  if (unit) {
-    // A plot number cannot replace an explicitly named count, even one written in words.
-    const explicit = numberMentions(words).filter(({ end }) => {
-      const terms = /^\s+(\p{L}+)(?:\s+(\p{L}+))?/u.exec(words.slice(end));
-      return terms?.slice(1).some((term) => term && unitKey(term) === unitKey(unit));
-    });
-    if (explicit.length && !explicit.some((item) => item.amount === value)) return false;
+  const exact = exactAmounts(text);
+  let unqualified = false;
+  let named = false;
+  const mentions = numberMentions(exact);
+  for (const { end, amount } of mentions) {
+    const suffix = exact.slice(end);
+    const measure = MEASURE.exec(suffix)?.[1];
+    const terms = /^\s+(\p{L}+)(?:\s+(\p{L}+))?/u.exec(suffix);
+    // Match the unit beside this occurrence, including "12 baobab seedlings".
+    // A second 12 in "a 12 m2 bed" describes a different field.
+    if (
+      expected &&
+      (measure
+        ? unitKey(measure) === expected
+        : terms?.slice(1).some((term) => term && unitKey(term) === expected))
+    ) {
+      if (amount === value) return true;
+      named = true;
+    } else if (amount === value && !measure) unqualified = true;
   }
-  if (!unit) return true;
-  if (stated && unitKey(stated) !== unitKey(unit)) return false;
-  for (const [, amount, measure] of words.matchAll(MEASURE)) {
-    if (Number(amount!.replace(",", ".")) === value && unitKey(measure!) !== unitKey(unit))
-      return false;
-  }
-  return true;
+  if (named) return false;
+  if (!requireMention && !mentions.some((item) => item.amount === value)) return true;
+  return unqualified || (value === 12 && spoken === 12);
 }
 
 function statedDuration(text: string, minutes: number) {
@@ -166,19 +183,13 @@ export function acceptsModelFact(
     if (field !== `details.${input.key}` || !validateDetailValue(input, value).ok) return false;
     if (input.type === "number" && typeof value === "number") {
       // A file can supply a measured value directly. In dialogue the message must name it.
-      if (text !== null && !(value === 12 && spokenAmount(text) === 12)) {
-        // Neither an endpoint of a range nor a duration is an exact item count.
-        const exact = exactAmounts(text);
-        const mentions = numberMentions(exact, value);
-        if (
-          !mentions.some(
-            ({ end }) =>
-              !/^\s*(?:minutes?|minutos?|mins?|hours?|horas?|hrs?|h)\b/u.test(exact.slice(end))
-          )
-        )
-          return false;
-      }
-      return validModelQuantity(text ?? fact.original ?? "", value, input.unit, fact.unit);
+      return validModelQuantity(
+        text ?? fact.original ?? "",
+        value,
+        input.unit,
+        fact.unit,
+        text !== null
+      );
     }
     return (input.type !== "text" && input.type !== "textarea") || !claimsOutcome(String(value));
   });

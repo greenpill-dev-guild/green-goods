@@ -6,6 +6,7 @@ import {
   validateProposal,
 } from "../../services/reporting/dialogue-proposal";
 import type { InterpretationRequest } from "../../services/reporting/interpretation";
+import { acceptsModelFact } from "../../services/reporting/model-fields";
 import { SCENARIOS } from "./driver/dialogue-corpus";
 import { requestFor } from "./driver/dialogue-scoring";
 
@@ -181,6 +182,21 @@ describe("a model's proposal", () => {
       })
     );
     expect(parsed && validateProposal(parsed, view)?.interpretation.facts).toEqual([]);
+  });
+
+  it.each([
+    ["We kept the hub open for 3 hours today.", "hours", 3],
+    ["Mantuvimos el centro abierto 30 minutos.", "minutes", 30],
+    ["I planted 12 seedlings in a 12 m2 bed.", "seedlings", 12],
+  ] as const)("matches the unit next to each quantity in %s", (text, unit, value) => {
+    const input = { ...request.actions[0]!.inputs[0]!, unit };
+    expect(
+      acceptsModelFact(
+        { field: `details.${input.key}`, kind: "reported", value, unit },
+        [input],
+        text
+      )
+    ).toBe(true);
   });
 
   it("preserves ordinary prose and valid choices alongside malformed facts", () => {
