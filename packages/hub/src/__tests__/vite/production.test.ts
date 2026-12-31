@@ -47,6 +47,26 @@ describe("admin build runtime", () => {
   });
 });
 
+it("embeds only self-contained Hub boot styles and preserves the lazy workspace", async () => {
+  const config = await (adminConfig as (env: ConfigEnv) => Promise<UserConfig>)({
+    command: "build",
+    mode: "production",
+  });
+  const plugin = (config.plugins as Plugin[]).find((item) => item?.name === "hub-boot-styles");
+  const entry = '<link rel="stylesheet" crossorigin href="/assets/hub-xyz.css">';
+  const lazy = '<link rel="stylesheet" crossorigin href="/assets/workspace-xyz.css">';
+  const transform = plugin?.transformIndexHtml;
+  if (!transform || typeof transform !== "object" || !("handler" in transform))
+    throw new Error("missing boot styles");
+  const render = (source: string) =>
+    Reflect.apply(transform.handler, {}, [
+      entry + lazy,
+      { bundle: { "assets/hub-xyz.css": { type: "asset", source } } },
+    ]);
+  expect(render("body{color:green}")).toBe("<style data-hub-boot>body{color:green}</style>" + lazy);
+  expect(render("a{background:url(../image.png)}")).toBe(entry + lazy);
+});
+
 describe("admin dev server address", () => {
   it.each([
     [undefined, "127.0.0.1"],
