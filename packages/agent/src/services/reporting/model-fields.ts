@@ -36,7 +36,8 @@ export function proposedInputs(
   if (!profile) return inputs;
   const details = { ...held };
   for (const input of inputs) {
-    if (input.type !== "select" || details[input.key] != null) continue;
+    const current = details[input.key];
+    if (input.type !== "select" || (current !== undefined && current !== null)) continue;
     const choices = facts.filter((fact) => fact.field === `details.${input.key}`);
     const [choice] = choices;
     if (choices.length === 1 && choice && validateDetailValue(input, choice.value).ok)
