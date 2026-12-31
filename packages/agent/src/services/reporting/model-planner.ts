@@ -7,7 +7,6 @@ import {
 } from "./dialogue-proposal";
 import { type InterpretationRequest, InterpretationUnavailableError } from "./interpretation";
 import {
-  allowedFields,
   candidateSchemas,
   factsOutput,
   factsSchema,
@@ -15,6 +14,7 @@ import {
   READING_RULES,
   readingInput,
 } from "./model-extraction";
+import { modelFields } from "./model-fields";
 import type { ModelMeter } from "./model-spend";
 import { type OpenAIConfig, structuredResponse } from "./openai-responses";
 
@@ -51,7 +51,7 @@ export async function planWithOpenAI(
   signal: AbortSignal,
   meter?: ModelMeter
 ): Promise<DialogueProposal> {
-  const fields = allowedFields(request);
+  const fields = modelFields(request);
   const questions = request.requirements.flatMap((requirement) => questionId(requirement) ?? []);
   const candidates = candidateSchemas(request);
   const { model, output: raw } = await structuredResponse(

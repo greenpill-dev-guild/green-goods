@@ -7,7 +7,7 @@ import {
 } from "@green-goods/shared/modules/agent-reporting";
 import type { DraftRecord } from "../drafts";
 import type { InterpretationResult } from "../interpretation";
-import { profiledInput } from "../questions";
+import { proposedInputs, validModelQuantity } from "../model-fields";
 import { questionProfileOf } from "./draft-commit";
 import { pendingAmountClarifications } from "./prompting";
 import { isCountInput, spokenAmount } from "./story-words";
@@ -29,9 +29,6 @@ export const modelFact = (
   gardenerStated: false,
 });
 
-const sameUnit = (one: string, other: string) =>
-  one.trim().toLowerCase().replace(/s$/u, "") === other.trim().toLowerCase().replace(/s$/u, "");
-
 /**
  * Prepares the changes a model proposed. An amount stated in a unit other than its field's is left out:
  * the core does not convert, and the field is asked instead. `only` keeps a reading to the fields
@@ -49,20 +46,27 @@ export function modelChanges(
   // What a model reads is a proposal: one that disagrees with what the gardener stated becomes a
   // question, never the value.
   const profile = questionProfileOf(writer.core, draft, work.snapshot);
+  const inputs = proposedInputs(
+    work.snapshot?.definition.inputs ?? [],
+    result.facts,
+    profile,
+    work.content.details
+  );
   const spoken = spokenAmount(text ?? "");
   const prompt = writer.ctx.prompt;
   const pending = pendingAmountClarifications(writer.core, draft);
   const facts = result.facts.filter((fact) => {
     if (pending.has(fact.field)) return false;
     const key = fact.field.startsWith("details.") ? fact.field.slice("details.".length) : null;
-    const definition = key
-      ? work.snapshot?.definition.inputs.find((input) => input.key === key)
-      : null;
-    const input = definition ? profiledInput(profile, definition, work.content.details) : null;
-    if (input?.unit && fact.unit && !sameUnit(input.unit, fact.unit)) return false;
+    const input = key ? inputs.find((candidate) => candidate.key === key) : null;
     const original = fact.original?.trim() ?? "";
     const amount = spokenAmount(original);
     if (input?.type === "number") {
+      if (
+        typeof fact.value !== "number" ||
+        !validModelQuantity(text ?? original, fact.value, input.unit, fact.unit)
+      )
+        return false;
       const count = isCountInput(input, profile, work.content.details);
       if (
         [amount, spoken].some(

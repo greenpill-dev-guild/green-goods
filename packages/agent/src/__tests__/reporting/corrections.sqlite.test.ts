@@ -123,6 +123,18 @@ describe("a correction after the summary", () => {
     );
   });
 
+  it("takes a clear typed correction as the gardener's even with models enabled", async () => {
+    await summarized();
+    setControl(harness.core, "model_processing", true, { actor: "test", reason: "corrections" });
+    await harness.say(ADA, "No, 14 seedlings");
+    expect(report()).toMatchObject({
+      details: { seedlings: 14, species: "baobab" },
+      stated: true,
+      conflicts: [],
+      question: "confirm_report",
+    });
+  });
+
   it("asks about a model's correction instead of taking it, whatever words it quotes", async () => {
     await harness.say(ADA, "Today I planted twelve baobab seedlings by the fence");
     await harness.press(ADA, "I agree");
