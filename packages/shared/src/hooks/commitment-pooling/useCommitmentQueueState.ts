@@ -3,14 +3,8 @@
  *
  * What the offline queue currently holds for this member's commitments.
  *
- * Both of the things this replaces were local React state, and both were the
- * wrong shape for the same reason. A flag set when an act is queued never hears
- * that the act landed, so the screen stays suppressed for the component's
- * lifetime. A counter incremented on `job:failed` never resets, is lost on
- * unmount, and double-counts when two components subscribe.
- *
- * The queue already knows all of this and survives both remount and navigation,
- * so it is asked rather than mirrored.
+ * Read the durable queue directly. Local flags miss completed jobs, and
+ * event counters lose failures on remount or count one failure per subscriber.
  *
  * @module hooks/commitment-pooling/useCommitmentQueueState
  */
