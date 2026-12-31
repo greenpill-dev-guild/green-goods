@@ -216,7 +216,9 @@ export const WeeklyStewardClaimForm: Story = {
     const canvas = within(canvasElement);
     await userEvent.click(await canvas.findByRole("button", { name: "Start claim" }));
     const dialog = within(await screen.findByRole("dialog", { name: /Weekly claim/ }));
-    await expect(dialog.getByRole("button", { name: "Record my story" })).toBeVisible();
+    await waitFor(() =>
+      expect(dialog.getByRole("button", { name: "Record my story" })).toBeVisible()
+    );
     await expect(dialog.getByRole("button", { name: "Next" })).toBeDisabled();
     await expect(dialog.queryByRole("button", { name: "Claim 24 USDC" })).toBeNull();
   },
