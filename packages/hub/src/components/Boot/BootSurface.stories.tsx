@@ -31,6 +31,10 @@ export const Connect: Story = {
   render: () => <BootConnect onConnect={noop} onPasskey={noop} />,
 };
 
+export const OtherWays: Story = {
+  render: () => <BootConnect locale="pt" onConnect={noop} onPasskey={noop} onOtherWays={noop} />,
+};
+
 export const StartupFailed: Story = {
   args: {
     error: new DOMException(
