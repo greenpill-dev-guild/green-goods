@@ -2963,6 +2963,12 @@ test("the gate fails when a rule names a test that does not exist or would not r
       it("splits a\\\\b", () => {});
       const fixture = 'it("only in a sample", () => {});';
       it("runs a sample: test('nested in a title')", () => {});
+      it('can\\'t' + ' approve', () => {});
+      ${skip}("can't", () => {});
+      test(
+        "complete title" /* the full first argument */,
+        () => {}
+      );
     `],
     ["sample.t.sol", 'string constant SAMPLE = "function test_onlyInASample() public {}";'],
   ]);
@@ -2976,6 +2982,7 @@ test("the gate fails when a rule names a test that does not exist or would not r
   assert.deepEqual(missing("y.test.ts", "doesn't approve its own work"), []);
   assert.deepEqual(missing("y.test.ts", "splits a\\b"), []);
   assert.deepEqual(missing("y.test.ts", "comes after an apostrophe"), []);
+  assert.deepEqual(missing("y.test.ts", "complete title"), []);
   assert.deepEqual(missing("y.t.sol", "test_renamed"), ['[rule-test] constraint "x" names a test the gate cannot find in y.t.sol: test_renamed']);
   // Foundry runs neither a helper nor a comment, and a skipped test proves nothing.
   for (const [file, name] of [
@@ -2989,6 +2996,7 @@ test("the gate fails when a rule names a test that does not exist or would not r
     // Text that only looks like a test is a sample.
     ["y.test.ts", "only in a sample"],
     ["y.test.ts", "nested in a title"],
+    ["y.test.ts", "can't"],
     ["sample.t.sol", "test_onlyInASample"],
   ]) {
     assert.equal(missing(file, name).length, 1, `${file}: ${name}`);

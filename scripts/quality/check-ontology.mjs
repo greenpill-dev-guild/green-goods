@@ -154,7 +154,8 @@ function hasTest(file, source, name) {
   if (file.endsWith(".sol")) {
     return /^(?:test|invariant)/.test(name) && new RegExp(`^[ \\t]*function\\s+${escapeRegExp(name)}\\s*\\(`, "m").test(code);
   }
-  const titles = code.matchAll(/^[ \t]*(?:it|test)\(\s*(["'`])((?:\\.|(?!\1)[^\\])*)\1/gm);
+  // The literal must be the whole first argument. A prefix in a concatenation is not the title.
+  const titles = code.matchAll(/^[ \t]*(?:it|test)\(\s*(["'`])((?:\\.|(?!\1)[^\\])*)\1\s*,/gm);
   return [...titles].some(([, , title]) => title.replace(/\\(["'`\\])/g, "$1") === name);
 }
 
