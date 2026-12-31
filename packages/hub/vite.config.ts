@@ -27,6 +27,7 @@ import {
   type HubInstallBranding,
   resolveHubFlavor,
 } from "./vite/hub-manifest";
+import { guestPages } from "./vite/guest-pages";
 
 // Boot helpers and query persistence must not preload the wallet SDK. Keep the
 // existing coarse SDK groups: finer splits increase post-paint blocking in admin.
@@ -182,6 +183,7 @@ export default defineConfig(async ({ command, mode }): Promise<UserConfig> => {
   const plugins = [
     posthogSourceMaps,
     inlineBootStyles(),
+    ...(!isIPFSBuild ? [guestPages()] : []),
     devTunnelPlugin(),
     hubInstallPlugin(createHubInstallBranding(hubFlavor)),
     // Alpha builds alone carry the Grove storage fixture (PRD-1657).
