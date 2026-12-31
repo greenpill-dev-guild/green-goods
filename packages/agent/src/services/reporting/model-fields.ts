@@ -6,6 +6,7 @@ import {
 } from "@green-goods/shared/modules/agent-reporting";
 import type { WorkInput } from "@green-goods/shared/types/domain";
 import type { InterpretationRequest, ProposedFact } from "./interpretation";
+import { profiledInput, type QuestionProfile } from "./questions";
 import { spokenAmount } from "./coordinator/story-words";
 import { numberMentions } from "./coordinator/description";
 import { durationIn, tokenize } from "./coordinator/story-tokens";
@@ -22,6 +23,26 @@ export function offeredInputs(request: InterpretationRequest, proposed?: number 
         ? request.actions
         : [];
   return actions.flatMap((action) => action.inputs.filter((input) => input.type !== "repeater"));
+}
+
+/** Resolve dependent units only from a valid, unambiguous choice. A proposal
+ * cannot override a choice the gardener already made. Never mutate the draft. */
+export function proposedInputs(
+  inputs: readonly WorkInput[],
+  facts: readonly ProposedFact[],
+  profile: QuestionProfile | null,
+  held: Readonly<Record<string, unknown>>
+): readonly WorkInput[] {
+  if (!profile) return inputs;
+  const details = { ...held };
+  for (const input of inputs) {
+    if (input.type !== "select" || details[input.key] != null) continue;
+    const choices = facts.filter((fact) => fact.field === `details.${input.key}`);
+    const [choice] = choices;
+    if (choices.length === 1 && choice && validateDetailValue(input, choice.value).ok)
+      details[input.key] = choice.value;
+  }
+  return inputs.map((input) => profiledInput(profile, input, details));
 }
 
 type ValueShape = "number" | "string" | "array";
@@ -161,13 +182,24 @@ function statedDuration(text: string, minutes: number) {
     if (!duration) continue;
     // Never accept one segment as the whole shift. Leave ambiguous alternatives
     // and breaks for the gardener instead of inferring time worked.
+    const after = tokens[duration.end]?.word ?? "";
+    const separator = tokens.slice(previousEnd, i).map((token) => token.word);
+    if (
+      /^(?:break|rest|pausa|descanso|intervalo)$/u.test(after) ||
+      /\b(?:irrigation|riego|irrigacao|machine|maquina|pump|bomba) (?:ran|worked|was on|funciono|funcionou)\b/u.test(
+        separator.join(" ")
+      ) ||
+      /^(?:break|rest|pausa|descanso|intervalo)$/u.test(separator.at(-1) ?? "")
+    ) {
+      i = duration.end - 1;
+      continue;
+    }
     if (previousEnd) {
-      const between = tokens.slice(previousEnd, i).map((token) => token.word);
       if (
-        !between.some((word) =>
+        !separator.some((word) =>
           ["and", "plus", "then", "y", "mas", "e", "mais", "+"].includes(word)
         ) ||
-        between.some((word) =>
+        separator.some((word) =>
           ["or", "o", "ou", "not", "no", "nao", "break", "rest", "pausa", "descanso"].includes(word)
         )
       )

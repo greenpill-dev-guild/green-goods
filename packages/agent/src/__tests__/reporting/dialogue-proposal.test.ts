@@ -233,6 +233,47 @@ describe("a model's proposal", () => {
     }
   });
 
+  it.each([
+    "I worked for 2 hours and took a 30 minute break.",
+    "I spent 2 hours planting and the irrigation ran for 1 hour.",
+  ])("does not add non-work time in %s", (text) => {
+    expect(
+      [120, 150, 180].filter((value) =>
+        acceptsModelFact({ field: "timeSpentMinutes", kind: "reported", value }, [], text)
+      )
+    ).toEqual([120]);
+  });
+
+  it("counts work on the irrigation system as the person's time", () => {
+    expect(
+      acceptsModelFact(
+        { field: "timeSpentMinutes", kind: "reported", value: 120 },
+        [],
+        "I repaired the irrigation pump for two hours."
+      )
+    ).toBe(true);
+  });
+
+  it("checks an amount against a valid choice in the same message in either order", () => {
+    const scenario = SCENARIOS.find((row) => row.id === "milestone-type-and-value")!;
+    const view = requestFor(scenario, "en", scenario.text.en[0]);
+    const profile = QUESTION_PROFILES.find((row) => row.slug === "solar.install_milestone")!;
+    const amount = { ...fact("details.milestoneValue", 10), unit: "kWh" };
+    const choice = fact("details.milestoneType", "Battery kWh added");
+    const read = (facts: unknown[]) => {
+      const parsed = parseProposal(
+        proposal([{ kind: "set_fields", facts, corrects: false }], { revision: view.draftRevision })
+      );
+      return parsed && validateProposal(parsed, view, profile)?.interpretation.facts;
+    };
+    expect(read([amount, choice])).toEqual([amount, choice]);
+    expect(read([choice, amount])).toEqual([choice, amount]);
+    expect(read([fact("details.milestoneType", "Solar kW installed"), amount])).toEqual([
+      fact("details.milestoneType", "Solar kW installed"),
+    ]);
+    expect(read([fact("details.milestoneType", "unknown"), amount])).toEqual([]);
+  });
+
   it("uses the chosen milestone unit when validating a measured activity", () => {
     const profile = QUESTION_PROFILES.find((item) => item.slug === "solar.install_milestone")!;
     const field = { ...request.actions[0]!.inputs[0]!, key: "milestoneValue" };

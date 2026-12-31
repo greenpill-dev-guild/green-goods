@@ -1,6 +1,7 @@
 import type { ReportRequirement } from "@green-goods/shared/modules/agent-reporting";
 import * as z from "zod";
-import { acceptsModelFact, offeredInputs } from "./model-fields";
+import type { QuestionProfile } from "./questions";
+import { acceptsModelFact, offeredInputs, proposedInputs } from "./model-fields";
 import type {
   InterpretationRequest,
   InterpretationResult,
@@ -166,7 +167,8 @@ function holds(request: InterpretationRequest, field: string, value: unknown): b
  */
 export function validateProposal(
   proposal: DialogueProposal,
-  request: InterpretationRequest
+  request: InterpretationRequest,
+  profile: QuestionProfile | null = null
 ): ValidatedProposal | null {
   if (proposal.revision !== request.draftRevision || proposal.locale !== request.locale)
     return null;
@@ -206,8 +208,9 @@ export function validateProposal(
         else refuse(action, "not_offered");
         break;
       case "set_fields": {
+        const resolved = proposedInputs(inputs, action.facts, profile, request.content.details);
         const kept = action.facts.filter((fact) =>
-          acceptsModelFact(fact, inputs, request.message.text)
+          acceptsModelFact(fact, resolved, request.message.text)
         );
         if (kept.length < action.facts.length) refuse(action, "not_allowed");
         // A value the report already holds is no news: restating the report does not make a

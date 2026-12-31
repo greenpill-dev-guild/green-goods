@@ -7,8 +7,7 @@ import {
 } from "@green-goods/shared/modules/agent-reporting";
 import type { DraftRecord } from "../drafts";
 import type { InterpretationResult } from "../interpretation";
-import { validModelQuantity } from "../model-fields";
-import { profiledInput } from "../questions";
+import { proposedInputs, validModelQuantity } from "../model-fields";
 import { questionProfileOf } from "./draft-commit";
 import { pendingAmountClarifications } from "./prompting";
 import { isCountInput, spokenAmount } from "./story-words";
@@ -47,16 +46,19 @@ export function modelChanges(
   // What a model reads is a proposal: one that disagrees with what the gardener stated becomes a
   // question, never the value.
   const profile = questionProfileOf(writer.core, draft, work.snapshot);
+  const inputs = proposedInputs(
+    work.snapshot?.definition.inputs ?? [],
+    result.facts,
+    profile,
+    work.content.details
+  );
   const spoken = spokenAmount(text ?? "");
   const prompt = writer.ctx.prompt;
   const pending = pendingAmountClarifications(writer.core, draft);
   const facts = result.facts.filter((fact) => {
     if (pending.has(fact.field)) return false;
     const key = fact.field.startsWith("details.") ? fact.field.slice("details.".length) : null;
-    const definition = key
-      ? work.snapshot?.definition.inputs.find((input) => input.key === key)
-      : null;
-    const input = definition ? profiledInput(profile, definition, work.content.details) : null;
+    const input = key ? inputs.find((candidate) => candidate.key === key) : null;
     const original = fact.original?.trim() ?? "";
     const amount = spokenAmount(original);
     if (input?.type === "number") {

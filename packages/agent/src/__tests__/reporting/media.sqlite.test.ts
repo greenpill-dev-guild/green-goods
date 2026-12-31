@@ -509,7 +509,7 @@ describe("spreadsheets", () => {
             page: null,
             cell: null,
             sumRange: "Planting!B2:B5",
-            original: "Seedlings",
+            original: "5 seedlings",
             unit: "seedlings",
           },
         ],

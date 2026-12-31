@@ -19,10 +19,9 @@ import { createLogger } from "../../logger";
 import { inTransaction } from "../database";
 import { type DraftRecord, loadReadableDraft } from "../drafts";
 import { acknowledgeFiles, FILE_AWAITED } from "../media-intake";
-import { acceptsModelFact, claimsOutcome } from "../model-fields";
+import { acceptsModelFact, claimsOutcome, proposedInputs } from "../model-fields";
 import { participantWriter } from "../notify";
 import { activeAccount } from "../participants";
-import { profiledInput } from "../questions";
 import { openPrompt } from "../prompts";
 import { findGarden, gardenScope, soleGarden } from "../gardens";
 import type { ReportingCore } from "../runtime";
@@ -145,12 +144,20 @@ function changesFrom(
   draft: DraftRecord
 ): FieldChange[] {
   const profile = questionProfileOf(core, draft);
-  const inputs =
-    draft.snapshot?.definition.inputs.map((input) =>
-      profiledInput(profile, input, draft.content.details)
-    ) ?? [];
-  const facts = (result.extraction?.facts ?? []).filter((fact) =>
-    acceptsModelFact(fact, inputs, result.transcript?.text ?? null)
+  const extracted = result.extraction?.facts ?? [];
+  const inputs = proposedInputs(
+    draft.snapshot?.definition.inputs ?? [],
+    extracted,
+    profile,
+    draft.content.details
+  );
+  const facts = extracted.filter((fact) =>
+    // A computed total comes from verified cells, not the model's quotation of one row.
+    acceptsModelFact(
+      fact.kind === "computed" ? { ...fact, original: undefined } : fact,
+      inputs,
+      result.transcript?.text ?? null
+    )
   );
   return facts.map((fact) => ({
     field: fact.field,

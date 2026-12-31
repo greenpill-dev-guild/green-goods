@@ -30,6 +30,7 @@ import { earlierTurns, openQuestion } from "./dialogue-turns";
  * turns come only from this chat, this identity and this consent.
  */
 interface DialogueView {
+  profile: ReturnType<typeof questionProfileOf>;
   request: InterpretationRequest;
   /** A model's answer with its garden named as the directory names it. */
   resolve(result: InterpretationResult): InterpretationResult;
@@ -227,6 +228,7 @@ function dialogueView(
     observations: [],
   });
   return {
+    profile,
     request: snapshot as InterpretationRequest,
     resolve: (result) => ({
       ...result,
@@ -268,7 +270,7 @@ export async function interpretTurn(
   );
   if (!proposal) return null;
   // Every reading is a proposal, checked against the snapshot it answers before anything is done.
-  const validated = validateProposal(proposal, view.request);
+  const validated = validateProposal(proposal, view.request, view.profile);
   if (!validated || validated.refused.length > 0)
     log.warn(
       { refused: validated ? validated.refused : "another revision or language" },
