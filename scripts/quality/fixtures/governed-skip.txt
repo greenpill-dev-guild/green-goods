@@ -1,0 +1,3 @@
+// SKIP: #312 the upstream RPC is down
+// Owner: protocol / Expiry: 2026-12-31
+it.skip("reads the chain", () => {});
