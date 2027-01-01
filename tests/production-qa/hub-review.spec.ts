@@ -257,10 +257,15 @@ test("ADM-194 Hypercerts lists minted records in order and opens the selected re
   await expect(hub.locator(`a[href="https://app.hypercerts.org/hypercerts/${id}"]`)).toBeVisible({
     timeout: 30_000,
   });
-  const scopes = hub.getByRole("heading", { name: "Work scopes", exact: true });
-  await expect(scopes).toBeVisible();
-  await expect(scopes.locator("..").locator("p")).toHaveText(/\S/);
   expect(qa.writes).toHaveLength(0);
+  // A minted record may legitimately have no work scopes. That fixture
+  // cannot demonstrate the scope part of ADM-194, even if its record opens.
+  const scopes = hub.getByRole("heading", { name: "Work scopes", exact: true });
+  if (!(await scopes.isVisible()))
+    blocked(
+      "Scope coverage needs a minted record with verified work-scope metadata. Check the newest record in the selected garden."
+    );
+  await expect(scopes.locator("..").locator("p")).toHaveText(/\S/);
 });
 
 test("ADM-195 Empty record tabs explain the flows in English, Spanish and Portuguese", async ({
