@@ -80,6 +80,7 @@ describe("ActionPicker", () => {
     expect(screen.getByRole("listbox", { name: "Action" })).toBeInTheDocument();
     const cards = screen.getAllByRole("option");
     expect(cards).toHaveLength(3);
+    expect(cards[0].querySelector(".domain-cover-gradient")).not.toBeNull();
     expect(cards[0]).toHaveAccessibleName(
       /Agroforestry.*Plant native trees.*2 media items required/
     );
@@ -102,7 +103,7 @@ describe("ActionPicker", () => {
     const card = screen.getByRole("option");
     expect(card).toHaveAccessibleName(/^Mystery action/);
     // Never a known domain's gradient (the shared fallback would read an unknown domain as Agro).
-    expect(card.querySelector('[style*="linear-gradient"]')).toBeNull();
+    expect(card.querySelector(".domain-cover-gradient")).toBeNull();
   });
 
   it("keeps one tab stop, on the chosen card, or the first when nothing is chosen", () => {
