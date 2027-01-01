@@ -570,7 +570,10 @@ describe("CookiesPage", () => {
     expect((await scope.readDraft())?.story).toBe("Next week");
     expect(await scope.readPayment()).toBeNull();
   });
-  it("retains the original nonce if a wallet loses its answer before returning a hash", async () => {
+  it.each([
+    "paid",
+    "released",
+  ])("rechecks a lost wallet response after another tab has %s the reservation", async (change) => {
     weeklyJar();
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json({ ready: true })));
     mockClaimMutate.mockImplementationOnce((params, opts) => {
@@ -609,6 +612,14 @@ describe("CookiesPage", () => {
       expect(await scope.readPayment()).toMatchObject({ payment: null });
     } finally {
       failure.mockRestore();
+    }
+    if (change === "released") {
+      expect(await scope.releaseUnpaid(pending!.reflection.nonce)).toBe(true);
+      await user.click(release());
+      expect(await screen.findByRole("button", { name: "Claim 24 USDC" })).toBeEnabled();
+      expect(mockClaimMutate).toHaveBeenCalledTimes(1);
+      expect(await scope.readPayment()).toBeNull();
+      return;
     }
     const race = whileOpeningSnapshot(async () => {
       await scope.checkpoint({ ...pending!, payment: { hash: "0x123", sponsored: false } });

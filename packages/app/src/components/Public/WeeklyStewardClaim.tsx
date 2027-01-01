@@ -161,6 +161,12 @@ export function WeeklyStewardClaim({
     }
   }
 
+  async function refreshReservation() {
+    const latest = await storage.readPayment();
+    setPending(latest);
+    setStage(latest ? "pending" : "draft");
+  }
+
   async function recover(manualHash?: string) {
     if (!pending || stage === "saving" || releasing) return;
     setReleaseError(false);
@@ -172,9 +178,7 @@ export function WeeklyStewardClaim({
         return;
       }
       if (!payment) {
-        const latest = await storage.readPayment();
-        if (latest?.payment) setPending(latest);
-        setStage("pending");
+        await refreshReservation();
         return;
       }
       const outcome =
@@ -222,14 +226,10 @@ export function WeeklyStewardClaim({
     setReleasing(true);
     setReleaseError(false);
     try {
-      if (await storage.releaseUnpaid(pending.reflection.nonce)) {
-        setPending(null);
-        setStage("draft");
-        return;
-      }
-      const latest = await storage.readPayment();
-      if (latest) setPending(latest);
-      else setReleaseError(true);
+      // A second tab may already have released this nonce or recorded a payment.
+      // Read the committed result in either case. A failed read keeps the UI pending.
+      await storage.releaseUnpaid(pending.reflection.nonce);
+      await refreshReservation();
     } catch (error) {
       reportClaimError("release", error);
       setReleaseError(true);
