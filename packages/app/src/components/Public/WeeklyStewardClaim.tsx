@@ -12,9 +12,21 @@ import { getCampaignCookieJarPayoutAsset } from "@green-goods/shared/utils/cooki
 import { useState, useEffect, useRef, useMemo, useCallback } from "react";
 import { stewardClaimStorage, type SurveyDraft, type ClaimRecovery } from "./stewardClaimStorage";
 import { useIntl } from "react-intl";
-import { type Address, type Hash, bytesToHex, isAddressEqual, isHash, parseUnits } from "viem";
+import type { Address } from "@green-goods/shared/types/domain";
+import { logger } from "@green-goods/shared/modules/app/logger";
+import { trackError } from "@green-goods/shared/modules/app/error-categories";
+import { type Hash, bytesToHex, isAddressEqual, isHash, parseUnits } from "viem";
 import { isExplicitWalletRejection } from "@green-goods/shared/utils/errors/tx-error-classifier";
 import { StewardTransfer } from "./StewardTransfer";
+
+function reportClaimError(operation: string, error: unknown) {
+  // Never send the original exception. RPC errors may echo private request fields.
+  const source = "WeeklyStewardClaim." + operation;
+  const failure = new Error("Weekly claim " + operation + " failed");
+  if (error instanceof Error || error instanceof DOMException) failure.name = error.name;
+  logger.error(failure.message, { source, errorType: failure.name });
+  trackError(failure, { source, recoverable: true });
+}
 
 const baseUrl =
   import.meta.env.VITE_API_BASE_URL?.trim() ||
@@ -77,7 +89,10 @@ export function WeeklyStewardClaim({
   );
   const persistDraft = useCallback(
     (value: SurveyDraft) => {
-      void storage.draft(value).catch(() => setStorageError(true));
+      void storage.draft(value).catch((error) => {
+        reportClaimError("draft", error);
+        setStorageError(true);
+      });
     },
     [storage]
   );
@@ -94,7 +109,8 @@ export function WeeklyStewardClaim({
           );
         }
       })
-      .catch(() => {
+      .catch((error) => {
+        reportClaimError("restore", error);
         if (active) setStorageError(true);
       });
     return () => {
@@ -130,7 +146,8 @@ export function WeeklyStewardClaim({
       setPending(null);
       setDraft(null);
       setStage("saved");
-    } catch {
+    } catch (error) {
+      reportClaimError("save", error);
       setStage("retry");
     }
   }
@@ -182,7 +199,8 @@ export function WeeklyStewardClaim({
         jar: jar.jarAddress,
         txHash: outcome.transactionHash,
       });
-    } catch {
+    } catch (error) {
+      reportClaimError("recover", error);
       setStage("pending");
     }
   }
@@ -237,7 +255,10 @@ export function WeeklyStewardClaim({
               setPending(checkpoint);
               setStage("pending");
             } else {
-              await storage.clear(nonce, false).catch(() => setStorageError(true));
+              await storage.clear(nonce, false).catch((error) => {
+                reportClaimError("clear", error);
+                setStorageError(true);
+              });
             }
           },
           onSuccess: (txHash) => {
@@ -247,15 +268,18 @@ export function WeeklyStewardClaim({
           },
         }
       );
-    } catch {
-      if (!controller.signal.aborted) setStage("unavailable");
+    } catch (error) {
+      if (!controller.signal.aborted) {
+        reportClaimError("prepare", error);
+        setStage("unavailable");
+      }
     } finally {
       check.current = null;
     }
   }
 
   return (
-    <div className="grid gap-3 text-sm ph-no-capture">
+    <div className="grid gap-3 type-body ph-no-capture">
       {stage === "saved" && !open ? (
         <p role="status">{t({ id: "public.cookies.saved" })}</p>
       ) : (

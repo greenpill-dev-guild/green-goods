@@ -47,7 +47,7 @@ async function claimTime(hash: Hash, jar: Address, account: Address, purpose: st
     transport: http(resolveAgentRpcUrl(arbitrum.id)),
   });
   const receipt = await client.waitForTransactionReceipt({ hash, timeout: 15000 });
-  if (receipt.status !== "success" || receipt.transactionHash !== hash) return null;
+  if (receipt.status !== "success" || receipt.transactionHash.toLowerCase() !== hash) return null;
   const usdc = getCampaignCookieJarPayoutAsset(arbitrum.id, "usdc");
   if (!usdc?.address) return null;
   const currency = usdc.address;
@@ -222,7 +222,8 @@ export function registerStewardReflectionRoute(app: Hono, { deps }: ApiRouteCont
           return invalid();
       } else if (answers.audio) return invalid();
       const purpose = reflectionPurpose(answers, jar, account);
-      const claimedAt = await claimTime(txHash, jar, account, purpose);
+      const hash = txHash.toLowerCase() as Hash;
+      const claimedAt = await claimTime(hash, jar, account, purpose);
       if (!claimedAt) return invalid();
       stage = "storage";
       if (
@@ -233,7 +234,7 @@ export function registerStewardReflectionRoute(app: Hono, { deps }: ApiRouteCont
           purpose,
           jar: jar.toLowerCase() as Address,
           account: account.toLowerCase() as Address,
-          txHash: txHash.toLowerCase(),
+          txHash: hash,
         })
       )
         return invalid();

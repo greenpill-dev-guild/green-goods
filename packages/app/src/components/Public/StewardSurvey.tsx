@@ -167,7 +167,7 @@ export function StewardSurvey({
         description={
           !result ? (
             <span className="mt-2 grid gap-2">
-              <span className="text-xs font-medium text-primary-on-surface" aria-live="polite">
+              <span className="type-meta font-medium text-primary-on-surface" aria-live="polite">
                 {t(
                   { id: "app.common.stepProgress" },
                   { current: step + 1, total: steps.length, label: t({ id: steps[step].label }) }
@@ -194,7 +194,7 @@ export function StewardSurvey({
       >
         {result ? (
           <div className="grid gap-4">
-            <p role="status" className="text-base leading-relaxed">
+            <p role="status" className="type-body leading-relaxed">
               {t({ id: resultLabels[stage] })}
             </p>
             {retry && (
@@ -224,19 +224,19 @@ export function StewardSurvey({
             )}
           </div>
         ) : (
-          <fieldset disabled={busy} className="grid min-w-0 gap-4 text-sm text-text-sub-600">
+          <fieldset disabled={busy} className="grid min-w-0 gap-4 type-body text-text-sub-600">
             <legend className="sr-only">{t({ id: "public.cookies.week" })}</legend>
             <h3
               tabIndex={-1}
               ref={heading}
-              className="scroll-mt-24 text-lg font-semibold leading-snug text-text-strong-950 outline-none"
+              className="scroll-mt-24 type-title-md font-semibold leading-snug text-text-strong-950 outline-none"
             >
               {t({ id: steps[step].prompt })}
             </h3>
             {step === 0 && (
               <>
                 <p>{t({ id: "public.cookies.prompt" })}</p>
-                <p className="text-xs leading-relaxed text-text-sub-600">
+                <p className="type-meta leading-relaxed text-text-sub-600">
                   {t({ id: "public.cookies.privacy" })}
                 </p>
                 {voice ? (
@@ -250,7 +250,7 @@ export function StewardSurvey({
                   ) : (
                     <>
                       {open && <StoryRecorder onReady={setRecording} />}
-                      <p className="text-center text-xs text-text-sub-600">
+                      <p className="text-center type-meta text-text-sub-600">
                         {t({ id: "public.cookies.limit" }, { seconds: pilot.recordingSeconds })}
                       </p>
                     </>
@@ -309,7 +309,7 @@ export function StewardSurvey({
               <>
                 <p>{t({ id: "public.cookies.progressHint" })}</p>
                 <StewardProgress value={progress} onChange={setProgress} />
-                <p className="text-xs leading-relaxed text-text-sub-600">
+                <p className="type-meta leading-relaxed text-text-sub-600">
                   {t({ id: voice ? "public.cookies.sendVoice" : "public.cookies.sendText" })}
                 </p>
                 {stage === "unavailable" ? (

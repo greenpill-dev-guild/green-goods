@@ -94,7 +94,7 @@ export function CampaignSignIn() {
             }
           />
         </label>
-        <p className="text-sm">
+        <p className="type-body">
           {code
             ? t({ id: "app.login.code.sentInfo" }, { email: flow.email })
             : t({ id: "app.login.code.emailInfo" })}

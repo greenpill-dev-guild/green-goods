@@ -71,6 +71,7 @@ vi.mock("react-intl", () => ({
   useIntl: () => ({ formatMessage: ({ id }: { id: string }) => id }),
 }));
 
+const { mayStillLand } = await import("../../../utils/errors/tx-error-classifier");
 const { useSendToken } = await import("../../../hooks/blockchain/useSendToken");
 const { toastService } = await import("../../../components/toast");
 const {
@@ -78,6 +79,7 @@ const {
   TransactionReplacementError,
   TransactionRevertedError,
   WalletAnswerAbandonedError,
+  WalletRequestCancelledError,
 } = await import("../../../modules/transactions/types");
 
 const TOKEN = {
@@ -532,6 +534,7 @@ describe("Celo send safety", () => {
 
   it.each([
     "aborted",
+    "before-request",
     "rejected",
     "accepted",
     "cancelled",
@@ -540,11 +543,13 @@ describe("Celo send safety", () => {
     Object.assign(mockSender, { authMode: "wallet" });
     const hold = { record: vi.fn(), clear: vi.fn() };
     const error =
-      state === "cancelled" || state === "replaced"
-        ? new TransactionReplacementError(state)
-        : state === "aborted"
-          ? new DOMException("Lost response", "AbortError")
-          : Object.assign(new Error("Rejected"), { code: 4001 });
+      state === "before-request"
+        ? new WalletRequestCancelledError()
+        : state === "cancelled" || state === "replaced"
+          ? new TransactionReplacementError(state)
+          : state === "aborted"
+            ? new DOMException("Lost response", "AbortError")
+            : Object.assign(new Error("Rejected"), { code: 4001 });
     try {
       mockSendContractCall.mockImplementationOnce(async (_call, options) => {
         await options.onBeforeBroadcast();
@@ -554,9 +559,14 @@ describe("Celo send safety", () => {
       });
       const { result } = renderSendToken();
       await expect(result.current.mutateAsync({ ...input, hold })).rejects.toBe(error);
+      if (state === "before-request") {
+        await waitFor(() => expect(result.current.error).toBe(error));
+        expect(result.current.notice).toBeNull();
+        expect(mayStillLand(error)).toBe(false);
+      }
       expect(hold.record).toHaveBeenCalled();
       expect(hold.clear).toHaveBeenCalledTimes(
-        ["rejected", "cancelled", "replaced"].includes(state) ? 1 : 0
+        ["before-request", "rejected", "cancelled", "replaced"].includes(state) ? 1 : 0
       );
     } finally {
       Reflect.deleteProperty(mockSender, "authMode");

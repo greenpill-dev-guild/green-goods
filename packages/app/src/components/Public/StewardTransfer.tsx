@@ -16,7 +16,8 @@ import { useState, useEffect, useMemo } from "react";
 import type { useCampaignCookieJarWithdraw } from "@green-goods/shared/hooks/cookie-jar/useCampaignCookieJar";
 import { stewardTransferStorage, type TransferHold } from "./stewardClaimStorage";
 import { useIntl } from "react-intl";
-import { type Address, formatUnits, isAddress, isAddressEqual, zeroAddress } from "viem";
+import type { Address } from "@green-goods/shared/types/domain";
+import { formatUnits, isAddress, isAddressEqual, zeroAddress } from "viem";
 
 function reportHoldError(error: unknown, operation: string) {
   // Browser error messages can contain database keys. Keep only the type and operation.
@@ -172,7 +173,7 @@ export function StewardTransfer({
     mayStillLand(send.error) ||
     send.data?.confirmation === "pending";
   return (
-    <details className="mt-3 text-sm ph-no-capture">
+    <details className="mt-3 type-body ph-no-capture">
       <summary className="cursor-pointer font-medium text-text-strong-950">
         {t({ id: "public.cookies.transfer" })}
       </summary>

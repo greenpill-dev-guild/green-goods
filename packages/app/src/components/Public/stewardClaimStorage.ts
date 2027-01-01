@@ -4,7 +4,7 @@ import type {
   StewardReflection,
   StewardVoiceNote,
 } from "@green-goods/shared/public-contracts/steward-pilot";
-import type { Address } from "viem";
+import type { Address } from "@green-goods/shared/types/domain";
 import type { TrianglePoint } from "./StewardTriangle";
 
 export type SurveyDraft = {
@@ -117,7 +117,15 @@ export function stewardClaimStorage(chain: number, jar: Address, account: Addres
     async draft({ recording, ...fields }: SurveyDraft) {
       const revision = ++generation;
       // Invalidate an in-flight seal before deleting a discarded recording.
-      if (!recording && !fields.story && fields.step === 0 && fields.mode === "voice") {
+      if (
+        !recording &&
+        !fields.story &&
+        !fields.priorities &&
+        !fields.topic &&
+        fields.progress === null &&
+        fields.step === 0 &&
+        fields.mode === "voice"
+      ) {
         await del(draftKey, store);
         return;
       }

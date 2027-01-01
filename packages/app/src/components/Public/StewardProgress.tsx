@@ -48,7 +48,7 @@ export function StewardProgress({
           }
         }}
       />
-      <p className="text-center text-xs text-text-sub-600" id={hint} aria-live="polite">
+      <p className="text-center type-meta text-text-sub-600" id={hint} aria-live="polite">
         {value === null ? unanswered : t({ id: "public.cookies.progressSelected" })}
       </p>
     </div>

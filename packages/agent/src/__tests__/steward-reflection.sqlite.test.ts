@@ -151,6 +151,18 @@ describe("weekly steward reflections", () => {
     );
     expect(diagnostics.mock.calls[0][0].message).not.toContain(reflection.story);
   });
+  it("accepts uppercase receipt hashes and still rejects a different receipt", async () => {
+    const hash = toHex(0xab, { size: 32 });
+    const txHash = hash.replace("ab", "AB");
+    rpc.waitForTransactionReceipt.mockResolvedValueOnce({
+      transactionHash: hash,
+      status: "success",
+      logs: [payment],
+    });
+    expect((await submit({ txHash })).status).toBe(200);
+    expect(rpc.getTransaction).toHaveBeenCalledWith({ hash });
+    expect((await submit({ txHash })).status).toBe(400);
+  });
   it("allows ten stewards on one connection to check, submit and retry, while still rate limiting", async () => {
     const limiter = new InMemoryPublicRateLimiter();
     for (let i = 0; i < 10; i++) {

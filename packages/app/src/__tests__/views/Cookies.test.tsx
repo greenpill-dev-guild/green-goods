@@ -694,6 +694,22 @@ describe("CookiesPage", () => {
     }
   });
 
+  it("preserves other answers after discarding a recording, including zero progress", async () => {
+    const storage = stewardClaimStorage(42161, TEST_JAR, TEST_WALLET);
+    const draft = {
+      story: "",
+      mode: "voice",
+      recording: null,
+      step: 0,
+      priorities: [10, 10, 10],
+      topic: [10, 10, 10],
+      progress: 0,
+    } as const;
+    await storage.draft({ ...draft, priorities: [10, 10, 10], topic: [10, 10, 10] });
+    expect(await storage.readDraft()).toEqual(draft);
+    await storage.draft({ ...draft, priorities: null, topic: null });
+    expect((await storage.readDraft())?.progress).toBe(0);
+  });
   it("keeps a voice note local until a successful withdrawal and submits the recording once", async () => {
     weeklyJar();
     mockClaimMutate.mockImplementationOnce(() => {});

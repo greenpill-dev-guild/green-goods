@@ -36,6 +36,7 @@ import {
   TransactionReplacementError,
   TransactionRevertedError,
   WalletAnswerAbandonedError,
+  WalletRequestCancelledError,
 } from "../../modules/transactions/types";
 import type { Address } from "../../types/domain";
 import { ERC20_BALANCE_ABI, ERC20_TRANSFER_ABI } from "../../utils/blockchain/abis/erc20";
@@ -257,6 +258,7 @@ export function useSendToken() {
         );
       } catch (error) {
         if (
+          (!accepted && error instanceof WalletRequestCancelledError) ||
           error instanceof TransactionReplacementError ||
           error instanceof TransactionRevertedError ||
           (!accepted &&
