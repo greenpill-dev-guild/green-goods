@@ -1,3 +1,5 @@
+import { logger } from "@green-goods/shared/modules/app/logger";
+import { trackStorageError } from "@green-goods/shared/modules/app/error-categories";
 import { TextInput } from "@green-goods/shared/components/Form/ControlPrimitives";
 import { Button } from "@green-goods/shared/components/Button";
 import {
@@ -15,6 +17,15 @@ import type { useCampaignCookieJarWithdraw } from "@green-goods/shared/hooks/coo
 import { stewardTransferStorage, type TransferHold } from "./stewardClaimStorage";
 import { useIntl } from "react-intl";
 import { type Address, formatUnits, isAddress, isAddressEqual, zeroAddress } from "viem";
+
+function reportHoldError(error: unknown, operation: string) {
+  // Browser error messages can contain database keys. Keep only the type and operation.
+  const failure = new Error("Steward transfer " + operation + " failed");
+  if (error instanceof Error || error instanceof DOMException) failure.name = error.name;
+  const source = "StewardTransfer." + operation;
+  logger.error(failure.message, { source, errorType: failure.name });
+  trackStorageError(failure, { source });
+}
 
 const token = getStablecoinSendableTokens(WEEKLY_STEWARD_PILOT.chainId).find(
   (asset) => asset.symbol === "USDC" && asset.supported
@@ -55,7 +66,8 @@ export function StewardTransfer({
       .then((value) => {
         if (active) setHeld(value);
       })
-      .catch(() => {
+      .catch((error) => {
+        reportHoldError(error, "read");
         if (active) setFailed(true);
       });
     return () => {
@@ -88,7 +100,8 @@ export function StewardTransfer({
       setReview(false);
       setHeld(null);
       void balance.refetch();
-    } catch {
+    } catch (error) {
+      reportHoldError(error, "recover");
       setFailed(true);
     } finally {
       setChecking(false);
@@ -116,7 +129,13 @@ export function StewardTransfer({
       to,
     };
     async function clear() {
-      await storage!.clear(intent.id);
+      try {
+        await storage!.clear(intent.id);
+      } catch (error) {
+        reportHoldError(error, "clear");
+        setFailed(true);
+        return;
+      }
       setHeld((current) => (current?.id === intent.id ? null : current));
     }
     send.mutate(
@@ -131,6 +150,7 @@ export function StewardTransfer({
               await storage.record(submission);
               setHeld(submission);
             } catch (error) {
+              reportHoldError(error, "record");
               setFailed(true);
               throw error;
             }
@@ -140,8 +160,7 @@ export function StewardTransfer({
       },
       {
         onSuccess: (result) => {
-          if (result.confirmation !== "pending" && !result.awaiting)
-            void clear().catch(() => setFailed(true));
+          if (result.confirmation !== "pending" && !result.awaiting) void clear();
         },
       }
     );
@@ -174,6 +193,8 @@ export function StewardTransfer({
               })}
             </Button>
           </>
+        ) : notice === "wallet" || notice === "confirming" ? (
+          <p role="status">{t(SEND_STAGE_WORDS[notice].label)}</p>
         ) : notice === "stopped" ? (
           <p role="status">{t(SEND_STAGE_WORDS.wallet.stopped)}</p>
         ) : waiting ? (
@@ -248,6 +269,7 @@ export function StewardTransfer({
                   id={"send-" + account}
                   value={amount}
                   onValueChange={setAmount}
+                  error={formatErrorId ? t({ id: formatErrorId }) : undefined}
                 />
                 {parsedAmount && balance.data && parsedAmount > balance.data.value ? (
                   <p role="alert">{t({ id: "public.cookies.insufficient" })}</p>

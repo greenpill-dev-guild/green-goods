@@ -19,11 +19,13 @@ import {
   decodeFunctionData,
   encodeFunctionData,
   parseAbi,
-  type Address,
   type Hash,
 } from "viem";
 import { arbitrum } from "viem/chains";
 import { entryPoint07Address, entryPoint07Abi } from "viem/account-abstraction";
+import type { Address } from "@green-goods/shared/types/domain";
+import { captureAgentException } from "../../services/analytics";
+import { loggers } from "../../services/logger";
 import { decodeKernelCalls } from "../../services/beta-sponsorship";
 import { resolveAgentRpcUrl } from "../../services/agent-rpc";
 import { getDB } from "../../services/db";
@@ -212,6 +214,7 @@ export function registerStewardReflectionRoute(app: Hono, { deps }: ApiRouteCont
       !isHash(txHash)
     )
       return invalid();
+    let stage = "receipt";
     try {
       if (body.audioBytes) {
         const note = describeStewardAudio(body.audioBytes);
@@ -220,21 +223,34 @@ export function registerStewardReflectionRoute(app: Hono, { deps }: ApiRouteCont
       } else if (answers.audio) return invalid();
       const purpose = reflectionPurpose(answers, jar, account);
       const claimedAt = await claimTime(txHash, jar, account, purpose);
+      if (!claimedAt) return invalid();
+      stage = "storage";
       if (
-        !claimedAt ||
         !getDB().saveStewardReflection({
           ...answers,
           audioBytes: body.audioBytes,
           claimedAt,
           purpose,
-          jar: jar.toLowerCase(),
-          account: account.toLowerCase(),
+          jar: jar.toLowerCase() as Address,
+          account: account.toLowerCase() as Address,
           txHash: txHash.toLowerCase(),
         })
       )
         return invalid();
       return publicBrowserCorsResponse(c, deps, { ok: true });
-    } catch {
+    } catch (error) {
+      // RPC and SQLite messages can contain the request or bound values.
+      const source = "stewardReflection." + stage;
+      const failure = new Error("Weekly claim verification failed");
+      if (error instanceof Error) failure.name = error.name;
+      loggers.api.error({ source, errorType: failure.name }, failure.message);
+      captureAgentException(failure, {
+        source,
+        surface: "api",
+        route: PUBLIC_AGENT_ROUTES.stewardReflection,
+        method: "POST",
+        status: 503,
+      });
       return publicBrowserCorsResponse(
         c,
         deps,

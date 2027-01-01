@@ -17,8 +17,9 @@ export function campaignClaimMode(
     !pin &&
     jar &&
     !jar.metadata &&
-    (metadataUnavailable ||
-      (jar.rawMetadata && jar.withdrawalType === "fixed" && !jar.oneTimeWithdrawal))
+    jar.withdrawalType !== "variable" &&
+    !jar.oneTimeWithdrawal &&
+    (metadataUnavailable || jar.rawMetadata)
   )
     return "unresolved";
   return "ordinary";

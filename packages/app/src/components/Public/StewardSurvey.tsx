@@ -127,9 +127,10 @@ export function StewardSurvey({
       ? {
           label: t({ id: retry ? "app.common.retry" : "app.common.done" }),
           loading: busy,
-          disabled: retry && missingReference && !isHash(manualHash.trim()),
+          disabled:
+            retry && (missingReference || Boolean(manualHash.trim())) && !isHash(manualHash.trim()),
           onClick: retry
-            ? () => onRetry(missingReference ? manualHash.trim() : undefined)
+            ? () => onRetry(manualHash.trim() || undefined)
             : () => onOpenChange(false),
         }
       : last
@@ -196,7 +197,7 @@ export function StewardSurvey({
             <p role="status" className="text-base leading-relaxed">
               {t({ id: resultLabels[stage] })}
             </p>
-            {missingReference && retry && (
+            {retry && (
               <>
                 <label className="grid gap-2">
                   {t({ id: "public.cookies.recoverHash" })}
@@ -207,8 +208,15 @@ export function StewardSurvey({
                     placeholder="0x…"
                   />
                 </label>
-                {!disabled && (
-                  <Button type="button" emphasis="secondary" onClick={onUnsent}>
+                {missingReference && !disabled && (
+                  <Button
+                    type="button"
+                    emphasis="secondary"
+                    onClick={() => {
+                      setManualHash("");
+                      onUnsent();
+                    }}
+                  >
                     {t({ id: "public.cookies.unsent" })}
                   </Button>
                 )}

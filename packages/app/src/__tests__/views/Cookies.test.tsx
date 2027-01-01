@@ -434,6 +434,19 @@ describe("CookiesPage", () => {
     expect(screen.queryByRole("button", { name: "Claim Cookie" })).toBeNull();
   });
 
+  it.each([
+    { withdrawalType: "variable" },
+    { oneTimeWithdrawal: true },
+  ])("keeps ordinary jar actions when metadata fails (%j)", async (shape) => {
+    mockUseCampaignCookieJar.mockReturnValue({
+      jar: { ...eligibleJar, ...shape, metadata: null },
+      isLoading: false,
+      hasMetadataReadFailure: true,
+    });
+    renderPage();
+    expect(await screen.findByLabelText("Deposit amount")).toBeVisible();
+  });
+
   it("does not take over an unrelated direct-link fixed weekly jar", async () => {
     weeklyJar();
     const data = mockUseCampaignCookieJar();
@@ -452,7 +465,10 @@ describe("CookiesPage", () => {
     expect(await screen.findByText(/needs funds before claims/)).toBeVisible();
     expect(screen.queryByRole("button", { name: "Start claim" })).toBeNull();
   });
-  it("reconciles a late operation and resends only the encrypted reflection after a reload", async () => {
+  it.each([
+    "automatic",
+    "manual",
+  ])("recovers a replacement after a reload without a second claim (%s)", async (mode) => {
     weeklyJar();
     const scope = stewardClaimStorage(42161, TEST_JAR, TEST_WALLET);
     const reflection = {
@@ -467,6 +483,7 @@ describe("CookiesPage", () => {
       progress: 3,
     };
     const hash = "0x1234" as const;
+    await scope.checkpoint({ reflection, payment: null });
     await scope.checkpoint({
       reflection,
       payment: {
@@ -477,20 +494,70 @@ describe("CookiesPage", () => {
       },
     });
     expect(await stewardClaimStorage(42161, TEST_JAR, TEST_TOKEN).readPayment()).toBeNull();
+    const otherTab = stewardClaimStorage(42161, TEST_JAR, TEST_WALLET);
+    await scope.draft({
+      story: reflection.story,
+      step: 3,
+      mode: "text",
+      recording: null,
+      priorities: null,
+      topic: null,
+      progress: 3,
+    });
+    await otherTab.clear("a".repeat(32), true);
+    expect((await scope.readDraft())?.story).toBe(reflection.story);
+    expect((await scope.readPayment())?.payment?.hash).toBe(hash);
     reconcile
       .mockResolvedValueOnce({ status: "unresolved" })
       .mockResolvedValueOnce({ status: "confirmed", transactionHash: "0x123" });
-    const post = vi.fn().mockResolvedValueOnce(Response.json({ ok: true }));
+    const post = vi
+      .fn()
+      .mockResolvedValueOnce(Response.json({}, { status: 503 }))
+      .mockResolvedValueOnce(Response.json({ ok: true }));
     vi.stubGlobal("fetch", post);
     const user = userEvent.setup();
-    renderPage();
+    const page = renderPage();
     await user.click(await screen.findByRole("button", { name: "Resume claim" }));
     await user.click(await screen.findByRole("button", { name: "Retry" }));
     expect(post).not.toHaveBeenCalled();
+    const manual = "0x" + "1".repeat(64);
+    const recovery = await screen.findByLabelText(/transaction hash to recover/i);
+    expect(screen.queryByText(/Return to draft/)).toBeNull();
+    if (mode === "manual") await user.type(recovery, manual);
+    await user.click(await screen.findByRole("button", { name: "Retry" }));
+    await waitFor(() => expect(post).toHaveBeenCalledTimes(1));
+    if (mode === "automatic") {
+      expect((await scope.readPayment())?.payment).toEqual({ hash: "0x123", sponsored: true });
+      page.unmount();
+      renderPage();
+      await user.click(await screen.findByRole("button", { name: "Resume claim" }));
+    } else {
+      expect((await scope.readPayment())?.payment?.hash).toBe(hash);
+    }
     await user.click(await screen.findByRole("button", { name: "Retry" }));
     expect(await screen.findByText(/Your reflection is saved/)).toBeVisible();
     expect(mockClaimMutate).not.toHaveBeenCalled();
-    expect(JSON.parse(post.mock.calls[0][1].body)).toMatchObject({ txHash: "0x123", reflection });
+    expect(JSON.parse(post.mock.calls[1][1].body)).toMatchObject({
+      txHash: mode === "manual" ? manual : "0x123",
+      reflection,
+    });
+    expect(await scope.readPayment()).toBeNull();
+    expect(await scope.readDraft()).toBeNull();
+    // The other tab was still waiting for this same receipt during delivery.
+    await scope.draft({
+      story: "Next week",
+      step: 0,
+      mode: "text",
+      recording: null,
+      priorities: null,
+      topic: null,
+      progress: null,
+    });
+    await expect(
+      otherTab.checkpoint({ reflection, payment: { hash, sponsored: true } })
+    ).rejects.toThrow(/no longer active/i);
+    await otherTab.clear(reflection.nonce, true);
+    expect((await scope.readDraft())?.story).toBe("Next week");
     expect(await scope.readPayment()).toBeNull();
   });
   it("retains the original nonce if a wallet loses its answer before returning a hash", async () => {
@@ -716,6 +783,26 @@ describe("CookiesPage", () => {
     }
   });
 
+  it.each([
+    ["wallet", "Confirm in your wallet"],
+    ["confirming", "Confirming…"],
+  ])("shows the live %s step", async (notice, label) => {
+    weeklyJar();
+    Object.assign(sendState, { notice, isPending: true });
+    renderPage();
+    await userEvent.setup().click(await screen.findByText("Send USDC to a wallet or exchange"));
+    expect(screen.getByText(label)).toBeVisible();
+  });
+  it("explains excess precision for USDC", async () => {
+    weeklyJar();
+    const user = userEvent.setup();
+    renderPage();
+    await user.click(await screen.findByText("Send USDC to a wallet or exchange"));
+    const input = screen.getByDisplayValue("24");
+    await user.type(input, ".0000001");
+    expect(await screen.findByText("Too many decimal places")).toBeVisible();
+    expect(input).toHaveAttribute("aria-invalid", "true");
+  });
   it("holds a stopped wallet request even when the wallet could still approve it", async () => {
     weeklyJar();
     const user = userEvent.setup();
@@ -1018,6 +1105,17 @@ describe("CookiesPage", () => {
     expect(await screen.findByRole("alert")).toBeInTheDocument();
   });
 
+  it("shows a deposit failure even after a weekly claim error", async () => {
+    weeklyJar();
+    claimError = new Error("Stale claim");
+    depositError = new Error("Deposit declined");
+    renderPage();
+    expect(await screen.findByRole("alert")).toHaveTextContent("Deposit declined");
+    expect(mockDepositReset).not.toHaveBeenCalled();
+    fireEvent.change(screen.getByLabelText("Deposit amount"), { target: { value: "5" } });
+    expect(mockDepositReset).toHaveBeenCalledOnce();
+    expect(mockClaimReset).not.toHaveBeenCalled();
+  });
   it("surfaces failed transaction state inline", async () => {
     claimError = new Error("No cookies today");
 

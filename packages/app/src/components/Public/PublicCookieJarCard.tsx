@@ -433,9 +433,7 @@ function CampaignCookieJarInlineActions({
   const depositMutation = useCampaignCookieJarDeposit({ errorMode: "inline" });
   const claimMutation = useCampaignCookieJarWithdraw({ errorMode: "inline" });
   const depositMutationError = depositMutation.error;
-  const resetDepositMutation = depositMutation.reset;
   const claimMutationError = claimMutation.error;
-  const resetClaimMutation = claimMutation.reset;
 
   const fixedClaim = jar.withdrawalType === "fixed";
   const claimableAmount = getClaimableAmount(jar);
@@ -505,18 +503,12 @@ function CampaignCookieJarInlineActions({
     setClaimAmount(formatUnits(claimableAmount, decimals));
   }, [claimableAmount, decimals, fixedClaim, jar]);
 
-  useEffect(() => {
-    if (depositMutationError) resetDepositMutation();
-  }, [depositAmount, depositMutationError, resetDepositMutation]);
-
-  useEffect(() => {
-    if (claimMutationError && !weekly) resetClaimMutation();
-  }, [claimAmount, claimMutationError, resetClaimMutation, weekly]);
-
-  const activeError = claimMutationError ?? depositMutationError;
-  const txError = useTxErrorMessages(activeError);
+  const claimFeedback = useTxErrorMessages(claimMutationError);
+  const depositFeedback = useTxErrorMessages(depositMutationError);
+  const showClaimError = !weekly && Boolean(claimMutationError);
+  const txError = showClaimError ? claimFeedback : depositFeedback;
   const unknownDepositIsHeld =
-    !claimMutationError && plan.unconfirmedIsHeld && txError.view.kind === "unconfirmed";
+    plan.unconfirmedIsHeld && depositFeedback.view.kind === "unconfirmed";
 
   const nextClaimLabel = jar.nextClaimAt ? formatClaimWindow(jar.nextClaimAt, locale) : null;
 
@@ -643,7 +635,9 @@ function CampaignCookieJarInlineActions({
             account={primaryAddress}
             chainId={chainId}
             claim={claimMutation}
-            claimError={claimMutationError ? txError.message || txError.title : undefined}
+            claimError={
+              claimMutationError ? claimFeedback.message || claimFeedback.title : undefined
+            }
             disabled={claimDisabled}
           />
         ) : (
@@ -659,7 +653,10 @@ function CampaignCookieJarInlineActions({
                 <FormattedAmountInput
                   id={claimId}
                   value={claimAmount}
-                  onValueChange={setClaimAmount}
+                  onValueChange={(value) => {
+                    if (claimMutationError) claimMutation.reset();
+                    setClaimAmount(value);
+                  }}
                   error={claimErrorMessage}
                   errorClassName="mt-3 text-sm text-error-dark"
                   containerClassName="mt-2"
@@ -698,7 +695,10 @@ function CampaignCookieJarInlineActions({
           <FormattedAmountInput
             id={depositId}
             value={depositAmount}
-            onValueChange={setDepositAmount}
+            onValueChange={(value) => {
+              if (depositMutationError) depositMutation.reset();
+              setDepositAmount(value);
+            }}
             error={depositErrorMessage}
             errorClassName="mt-3 text-sm text-error-dark"
             containerClassName="mt-2"
@@ -742,7 +742,7 @@ function CampaignCookieJarInlineActions({
       </div>
 
       <TxInlineFeedback
-        visible={Boolean(activeError) && !unknownDepositIsHeld}
+        visible={showClaimError || (Boolean(depositMutationError) && !unknownDepositIsHeld)}
         severity={txError.view.severity}
         title={txError.title}
         message={txError.message}

@@ -164,6 +164,17 @@ export function WeeklyStewardClaim({
         setStage("pending");
         return;
       }
+      // A replacement or Safe execution may have a different hash. A failed
+      // upload must retry that receipt, even after a reload.
+      if (payment.confirmation === "pending") {
+        const confirmed = {
+          reflection,
+          file,
+          payment: { hash: outcome.transactionHash, sponsored: payment.sponsored },
+        };
+        await storage.checkpoint(confirmed);
+        setPending(confirmed);
+      }
       await save({
         reflection,
         file,

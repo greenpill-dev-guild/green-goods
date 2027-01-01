@@ -25,9 +25,14 @@ import { entryPoint07Address, entryPoint07Abi } from "viem/account-abstraction";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { InMemoryPublicRateLimiter } from "../api/public-protection";
 import { registerStewardReflectionRoute } from "../api/routes/steward-reflection";
-import { closeDB, initDB } from "../services/db";
+import { closeDB, getDB, initDB } from "../services/db";
 import { initSchema } from "../services/db/schema";
 
+const diagnostics = vi.hoisted(() => vi.fn());
+vi.mock("../services/analytics", async (original) => ({
+  ...(await original<typeof import("../services/analytics")>()),
+  captureAgentException: diagnostics,
+}));
 const rpc = vi.hoisted(() => ({
   waitForTransactionReceipt: vi.fn(),
   getTransaction: vi.fn(),
@@ -127,6 +132,25 @@ describe("weekly steward reflections", () => {
       body: submission,
     });
   }
+  it.each([
+    "receipt",
+    "storage",
+  ])("reports the %s stage without exposing the story", async (stage) => {
+    const failure = new Error(reflection.story);
+    if (stage === "receipt") rpc.waitForTransactionReceipt.mockRejectedValueOnce(failure);
+    else
+      vi.spyOn(getDB(), "saveStewardReflection").mockImplementationOnce(() => {
+        throw failure;
+      });
+    const response = await submit();
+    expect(response.status).toBe(503);
+    expect(await response.text()).not.toContain(reflection.story);
+    expect(diagnostics).toHaveBeenCalledWith(
+      expect.any(Error),
+      expect.objectContaining({ source: "stewardReflection." + stage, status: 503 })
+    );
+    expect(diagnostics.mock.calls[0][0].message).not.toContain(reflection.story);
+  });
   it("allows ten stewards on one connection to check, submit and retry, while still rate limiting", async () => {
     const limiter = new InMemoryPublicRateLimiter();
     for (let i = 0; i < 10; i++) {

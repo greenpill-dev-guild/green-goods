@@ -178,6 +178,7 @@ export const WeeklyPilot: Story = {
           payoutLabel="24 USDC"
           tokenSymbol="USDC"
           status={statusAt(args)}
+          outcome={outcomeAt(args)}
         />
       </div>
     );

@@ -1,4 +1,5 @@
-import { sha256, stringToBytes, type Address } from "viem";
+import { sha256, stringToBytes } from "viem";
+import type { Address } from "../types/domain";
 
 export const WEEKLY_STEWARD_PILOT = {
   chainId: 42161,
@@ -93,7 +94,7 @@ export function parseStewardReflection(input: unknown): StewardReflection | null
   };
 }
 
-export function reflectionPurpose(reflection: StewardReflection, jar: string, account: string) {
+export function reflectionPurpose(reflection: StewardReflection, jar: Address, account: Address) {
   const answers = parseStewardReflection(reflection);
   if (!answers) throw new Error("Invalid steward reflection");
   const input = JSON.stringify([jar.toLowerCase(), account.toLowerCase(), answers]);

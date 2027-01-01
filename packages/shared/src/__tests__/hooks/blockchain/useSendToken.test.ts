@@ -534,24 +534,30 @@ describe("Celo send safety", () => {
     "aborted",
     "rejected",
     "accepted",
-  ])("clears a wallet hold only on explicit refusal (%s)", async (state) => {
+    "cancelled",
+    "replaced",
+  ])("clears a wallet hold only after known failure (%s)", async (state) => {
     Object.assign(mockSender, { authMode: "wallet" });
     const hold = { record: vi.fn(), clear: vi.fn() };
     const error =
-      state === "aborted"
-        ? new DOMException("Lost response", "AbortError")
-        : Object.assign(new Error("Rejected"), { code: 4001 });
+      state === "cancelled" || state === "replaced"
+        ? new TransactionReplacementError(state)
+        : state === "aborted"
+          ? new DOMException("Lost response", "AbortError")
+          : Object.assign(new Error("Rejected"), { code: 4001 });
     try {
       mockSendContractCall.mockImplementationOnce(async (_call, options) => {
         await options.onBeforeBroadcast();
-        if (state === "accepted")
+        if (["accepted", "cancelled", "replaced"].includes(state))
           await options.onBroadcastReference({ kind: "transaction", hash: "0xhash" });
         throw error;
       });
       const { result } = renderSendToken();
       await expect(result.current.mutateAsync({ ...input, hold })).rejects.toBe(error);
       expect(hold.record).toHaveBeenCalled();
-      expect(hold.clear).toHaveBeenCalledTimes(state === "rejected" ? 1 : 0);
+      expect(hold.clear).toHaveBeenCalledTimes(
+        ["rejected", "cancelled", "replaced"].includes(state) ? 1 : 0
+      );
     } finally {
       Reflect.deleteProperty(mockSender, "authMode");
     }

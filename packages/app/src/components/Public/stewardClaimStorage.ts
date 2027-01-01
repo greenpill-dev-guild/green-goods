@@ -1,4 +1,4 @@
-import { createStore, del, get, set, update } from "idb-keyval";
+import { createStore, del, get, promisifyRequest, set, update } from "idb-keyval";
 import type { ClaimPayment } from "@green-goods/shared/hooks/cookie-jar/useCampaignCookieJar";
 import type {
   StewardReflection,
@@ -143,20 +143,30 @@ export function stewardClaimStorage(chain: number, jar: Address, account: Addres
       await update<Sealed>(
         paymentKey,
         (current) => {
-          if (current && current.id !== sealed.id) throw new Error("Payment already in progress");
+          // Only the initial, pre-wallet reservation can create a payment.
+          // Late receipts must never reopen a nonce another tab has delivered.
+          if (data.payment && current?.id !== sealed.id)
+            throw new Error("Payment no longer active");
+          if (!data.payment && current) throw new Error("Payment already in progress");
           return sealed;
         },
         store
       );
     },
     async clear(nonce: string, delivered: boolean) {
-      const current = await get<Sealed>(paymentKey, store);
-      if (current?.id !== nonce) return;
-      if (delivered) {
-        generation++;
-        await del(draftKey, store);
-      }
-      await del(paymentKey, store);
+      // Keep the ownership check and both deletes in one IndexedDB transaction.
+      await store("readwrite", (claims) => {
+        const request = claims.get(paymentKey);
+        request.onsuccess = () => {
+          if (request.result?.id !== nonce) return;
+          if (delivered) {
+            generation++;
+            claims.delete(draftKey);
+          }
+          claims.delete(paymentKey);
+        };
+        return promisifyRequest(claims.transaction);
+      });
     },
   };
 }

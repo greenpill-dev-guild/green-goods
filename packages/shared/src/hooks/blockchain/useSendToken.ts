@@ -33,6 +33,8 @@ import {
   asReceiptWaitLimit,
   type TxResult,
   type BroadcastReference,
+  TransactionReplacementError,
+  TransactionRevertedError,
   WalletAnswerAbandonedError,
 } from "../../modules/transactions/types";
 import type { Address } from "../../types/domain";
@@ -255,9 +257,11 @@ export function useSendToken() {
         );
       } catch (error) {
         if (
-          !accepted &&
-          !mayStillLand(error) &&
-          (asksWallet ? isExplicitWalletRejection(error) : refusedByBundler(error))
+          error instanceof TransactionReplacementError ||
+          error instanceof TransactionRevertedError ||
+          (!accepted &&
+            !mayStillLand(error) &&
+            (asksWallet ? isExplicitWalletRejection(error) : refusedByBundler(error)))
         )
           await params.hold?.clear();
         throw error;

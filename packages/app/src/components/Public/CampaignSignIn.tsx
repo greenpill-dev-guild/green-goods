@@ -1,3 +1,5 @@
+import { logger } from "@green-goods/shared/modules/app/logger";
+import { trackAuthError } from "@green-goods/shared/modules/app/error-categories";
 import { TextInput } from "@green-goods/shared/components/Form/ControlPrimitives";
 import { Button } from "@green-goods/shared/components/Button";
 import { useCodeSignIn } from "@green-goods/shared/hooks/auth/useCodeSignIn";
@@ -19,7 +21,12 @@ export function CampaignSignIn() {
     setFailed(false);
     try {
       await auth.loginWithPasskey(name);
-    } catch {
+    } catch (error) {
+      const source = "CampaignSignIn.passkey";
+      const failure = new Error("Campaign passkey sign-in failed");
+      if (error instanceof Error || error instanceof DOMException) failure.name = error.name;
+      logger.warn(failure.message, { source, errorType: failure.name });
+      trackAuthError(failure, { source });
       setFailed(true);
     }
   }

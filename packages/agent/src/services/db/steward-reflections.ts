@@ -1,9 +1,10 @@
+import type { Address } from "@green-goods/shared/types/domain";
 import type { Database } from "bun:sqlite";
 import type { StewardReflection } from "@green-goods/shared/public-contracts/steward-pilot";
 
 export type ReflectionRecord = StewardReflection & {
-  jar: string;
-  account: string;
+  jar: Address;
+  account: Address;
   txHash: string;
   claimedAt: number;
   purpose: string;
