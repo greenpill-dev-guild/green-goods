@@ -6,12 +6,108 @@ import {
   identityAddress,
   profile,
   type QaCase,
+  chooseQaGardenWhenAsked,
   signInApp,
   skipTermsWhenAsked,
   test,
 } from "./qa-test";
 
 test.use({ identity: "gardener" });
+
+// Home now scopes the sheet to the active garden. These are role-specific
+// previews, not a verdict on the catalog's cross-garden grouping.
+for (const role of ["gardener", "steward"] as const) {
+  test.describe("Promise drawer as " + role, () => {
+    test.use({ identity: role });
+    test(`QA-PREVIEW-PWA-102 Active garden promise tabs and filters (${role})`, async ({
+      qa,
+    }, info) => {
+      if (!profile.gardenName || !profile.gardenAddress) blocked("Needs a designated QA garden.");
+      const app = await qa.openApp();
+      await signInApp(app);
+      await chooseQaGardenWhenAsked(app);
+      await app.getByTestId("commitments-sheet-button").click();
+      const sheet = app.getByRole("dialog").filter({ has: app.getByTestId("tab-live") });
+      await expect(sheet).toContainText(profile.gardenName);
+      const confirm = sheet.getByTestId("tab-to-confirm");
+      const rows = sheet.locator('[data-component="CommitmentRow"]');
+      const timeout = { timeout: 30_000 };
+      if (role === "steward") {
+        await expect(confirm).toBeVisible(timeout);
+        await confirm.click();
+        const empty = sheet.getByText("Nothing waiting for the garden", { exact: true });
+        const waiting = sheet.locator(
+          '[data-component="ToConfirmGroup"] [data-component="CommitmentRow"]'
+        );
+        await expect(waiting.first().or(empty).first()).toBeVisible(timeout);
+        await info.attach("to-confirm", {
+          body: await sheet.screenshot(),
+          contentType: "image/png",
+        });
+        if (await empty.isVisible())
+          blocked("Needs a promise waiting on the garden's confirmation.");
+        const count = await waiting.count();
+        await expect(waiting.and(app.locator('[data-needs-you="true"]'))).toHaveCount(count);
+        await expect(confirm).toContainText(String(count));
+        return;
+      }
+      const live = sheet.getByTestId("tab-live");
+      const empty = sheet.getByText("Nothing moving right now", { exact: true });
+      await expect(rows.first().or(empty).first()).toBeVisible(timeout);
+      await expect(confirm).toHaveCount(0);
+      await info.attach("live", { body: await sheet.screenshot(), contentType: "image/png" });
+      if (await empty.isVisible()) blocked("Needs live promises for the gardener.");
+      const kinds = sheet.getByRole("group", { name: "Filter by kind" });
+      const needsYou = rows.and(app.locator('[data-needs-you="true"]'));
+      const due = await needsYou.count();
+      if (!due) blocked("Needs a live promise waiting on the gardener.");
+      await expect(live).toContainText(String(due));
+      const directions = await rows.evaluateAll((items) =>
+        items.map((row) => row.getAttribute("data-direction"))
+      );
+      for (const [label, direction] of [
+        ["Offers", "OFFER"],
+        ["Requests", "REQUEST"],
+      ]) {
+        const chip = kinds.getByRole("button", { name: label, exact: true });
+        await chip.click();
+        await expect(chip).toHaveAttribute("aria-pressed", "true");
+        const matching = directions.filter((value) => value === direction);
+        await expect(rows).toHaveCount(matching.length);
+        expect(
+          await rows.evaluateAll((items) => items.map((row) => row.getAttribute("data-direction")))
+        ).toEqual(matching);
+        if (!matching.length)
+          await expect(sheet.getByText("Nothing of this kind is live right now.")).toBeVisible();
+        await expect(live).toContainText(String(due));
+      }
+      await kinds.getByRole("button", { name: "All", exact: true }).click();
+      await sheet.getByTestId("tab-over-time").click();
+      const history = sheet
+        .locator('[data-component="FactRow"]')
+        .filter({ has: app.getByText(profile.gardenName, { exact: true }) });
+      const noHistory = sheet.getByText("Nothing settled yet", { exact: true });
+      await expect(history.or(noHistory).first()).toBeVisible(timeout);
+      await info.attach("history", { body: await sheet.screenshot(), contentType: "image/png" });
+      if (await noHistory.isVisible()) blocked("Needs settled promises in the selected garden.");
+      await expect(history.locator("dd")).toHaveText(/^\d+ kept · \d+ lapsed$/);
+      await live.click();
+      const single = needsYou.filter({ hasNot: app.locator(".gg-item-row-mark") }).first();
+      await expect(needsYou.first()).toBeVisible(timeout);
+      if (!(await single.count()))
+        blocked("Needs a single live promise outside a group of copies.");
+      await single.click();
+      await expect(sheet).toBeHidden();
+      await expect(app).toHaveURL(
+        (url) =>
+          url.pathname
+            .toLowerCase()
+            .startsWith("/home/" + profile.gardenAddress + "/commitments/") &&
+          /\/\d+$/.test(url.pathname)
+      );
+    });
+  });
+}
 
 interface Pool {
   garden: string;

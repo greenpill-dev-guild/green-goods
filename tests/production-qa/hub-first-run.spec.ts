@@ -72,6 +72,88 @@ async function expectNoAccess(hub: Page, path: string) {
   expect((await hub.getByTestId("main-sheet").innerText()).trim().length).toBeGreaterThan(40);
 }
 
+// Campaign jars use the Team Hat. Being able to deploy a garden is a separate permission.
+// Check the supplied identity only and never turn one role's evidence into a complete pass.
+test("QA-PREVIEW-ADM-105 Campaign jar links enforce protocol access and stay in the protocol garden", async ({
+  qa,
+}, info) => {
+  const address = identityAddress("steward");
+  if (profile.chainId !== 42161 || !address || !profile.gardenAddress)
+    blocked("Needs the Arbitrum QA steward and a designated garden.");
+  const account = getAddress(address);
+  const team = await rpc.readContract({
+    address: getAddress(deployment.hatsModule),
+    abi: parseAbi(["function isProtocolTeam(address) view returns (bool)"]),
+    functionName: "isProtocolTeam",
+    args: [account],
+  });
+  const deployer = await isDeployer(account);
+  const hub = await qa.openHub("/");
+  await skipTermsWhenAsked(hub);
+  await signInHub(hub);
+  const gate = hub.getByTestId("unauthorized");
+  const jars = hub.getByRole("region", { name: "Campaign Cookie Jars" });
+  const create = hub.getByRole("dialog", { name: "Create Cookie Jar" });
+  const root = deployment.rootGarden.address.toLowerCase();
+
+  for (const path of ["/cookies", "/cookies/deploy"]) {
+    await hub.goto(new URL(path, profile.hubOrigin).href);
+    if (!team) {
+      await expect(gate).toBeVisible({ timeout: 45_000 });
+      await expect(gate).toContainText("You don't have permission to access this area.");
+      await expect(hub.locator('[data-region="campaign-cookie-jars"]')).toHaveCount(0);
+      await expect(create).toHaveCount(0);
+    } else {
+      await expect(hub).toHaveURL(
+        (url) =>
+          url.pathname === "/community/payouts" &&
+          url.searchParams.get("gardenId")?.toLowerCase() === root,
+        { timeout: 45_000 }
+      );
+      if (path === "/cookies") {
+        await expect(jars).toBeInViewport();
+        await expect(jars.getByRole("button", { name: "Create Cookie Jar" })).toBeVisible();
+        await expect(create).toHaveCount(0);
+      } else {
+        await expect(create).toBeVisible();
+      }
+    }
+    await info.attach(path === "/cookies" ? "campaigns" : "campaign-creator", {
+      body: await hub.screenshot(),
+      contentType: "image/png",
+    });
+  }
+
+  if (!team) {
+    info.annotations.push({
+      type: "access branch",
+      description: deployer
+        ? "Garden deployer without Team saw both gates."
+        : "A non-team account saw both gates. Team access remains unverified.",
+    });
+    return;
+  }
+  if (profile.gardenAddress === root)
+    blocked("Needs a second, non-protocol garden for the negative check.");
+  const other = new URL("/community/payouts", profile.hubOrigin);
+  other.searchParams.set("gardenId", profile.gardenAddress);
+  await hub.goto(other.href);
+  await expect(hub.getByRole("tab", { name: "Payouts", exact: true })).toHaveAttribute(
+    "aria-selected",
+    "true"
+  );
+  await expect(hub).toHaveURL(
+    (url) => url.searchParams.get("gardenId")?.toLowerCase() === profile.gardenAddress
+  );
+  await expect(hub.locator('[data-region="campaign-cookie-jars"]')).toHaveCount(0);
+  await expect(create).toHaveCount(0);
+  info.annotations.push({
+    type: "access branch",
+    description:
+      "Team access and garden scoping verified. Non-team and unconfigured factory checks require separate fixtures.",
+  });
+});
+
 test.describe("First run in the Hub", () => {
   test.use({ identity: "gardener" });
 
