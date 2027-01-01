@@ -1,6 +1,10 @@
 // Lane A website cases (QA catalog tab "Green Goods Website"), signed out, read-only. Each title starts with
 // its catalog Test ID; the steps and expected results are the catalog's.
-import { blocked, expect, test } from "./qa-test";
+import { parseHeroTitle } from "../../packages/app/vite/boot-hero-copy";
+import en from "../../packages/shared/src/i18n/en.json";
+import es from "../../packages/shared/src/i18n/es.json";
+import pt from "../../packages/shared/src/i18n/pt.json";
+import { blocked, expect, profile, test } from "./qa-test";
 
 test.use({ identity: "visitor" });
 
@@ -76,6 +80,90 @@ test("PUB-002 Mobile public navigation opens Gardens and Fund and returns throug
     await expectPublicPage(path);
   }
 });
+
+for (const language of ["pt", "es"] as const) {
+  test(`PUB-031 The editorial site follows the browser's ${language} locale and a saved App preference`, async ({
+    qa,
+  }) => {
+    const page = await qa.browser.context.newPage();
+    await page.setViewportSize({ width: 1280, height: 800 });
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send("Network.setUserAgentOverride", {
+      userAgent: await page.evaluate(() => navigator.userAgent),
+      acceptLanguage: language,
+    });
+    const copy = { es, pt };
+    const main = page.getByRole("main");
+    async function checkPage(locale: keyof typeof copy, ...messages: (keyof typeof en)[]) {
+      const words = copy[locale];
+      await expect(page.locator("html")).toHaveAttribute("lang", locale);
+      const nav = page.getByRole("navigation", { name: "Main navigation" });
+      for (const path of ["gardens", "impact", "fund", "actions"] as const)
+        await expect(nav.locator(`a[href="/${path}"]`)).toHaveText(words[`public.nav.${path}`]);
+      await expect(page.locator("header").getByRole("combobox")).toHaveCount(0);
+      await expect(page.getByRole("button", { name: /language|idioma|língua/i })).toHaveCount(0);
+      const candidates = messages.map((key) => main.getByText(words[key], { exact: true }));
+      await expect(candidates.reduce((a, b) => a.or(b)).first()).toBeVisible({ timeout: 30_000 });
+      if (messages.includes("public.home.hero.lede")) {
+        const hero = main.locator('[aria-labelledby="public-home-hero-title"]');
+        await expect(hero.locator("#public-home-hero-title")).toHaveText(
+          parseHeroTitle(words["public.home.hero.title"])
+            .map((line) => line.map((run) => run.text).join(""))
+            .join(" ")
+        );
+        await expect(
+          hero.getByRole("link", { name: words["public.home.hero.exploreGardens"], exact: true })
+        ).toBeVisible();
+        await expect(
+          hero.getByRole("link", { name: words["public.home.hero.support"], exact: true })
+        ).toBeVisible();
+        const evidence = main.getByTestId("home-evidence");
+        await evidence.scrollIntoViewIfNeeded();
+        await expect(
+          evidence.getByText(words["public.home.proof.title"], { exact: true })
+        ).toBeVisible({ timeout: 30_000 });
+      }
+      // Compare editorial copy only. Community names and work records can be in any language.
+      const visible = (await main.innerText()).replace(/\s+/g, " ");
+      const fallback = Object.entries(en).filter(
+        ([key, text]) =>
+          key.startsWith("public.") &&
+          text.length >= 24 &&
+          !/[<{]/.test(text) &&
+          text !== words[key as keyof typeof en] &&
+          visible.includes(text)
+      );
+      expect(
+        fallback.map(([key]) => key),
+        "English editorial copy on " + page.url()
+      ).toEqual([]);
+    }
+    await page.goto(profile.appOrigin);
+    expect(await page.evaluate(() => navigator.languages[0])).toBe(language);
+    await checkPage(language, "public.home.hero.lede");
+    await page.goto(new URL("/gardens", profile.appOrigin).href);
+    await checkPage(language, "public.gardens.heroLede");
+    const garden = main.locator('a[href^="/gardens/"]').first();
+    await expect(garden).toBeVisible({ timeout: 30_000 });
+    await garden.click();
+    await checkPage(language, "public.gardenDetail.notes.heading");
+    const deepLink = page.url();
+    await page.goto(new URL("/fund", profile.appOrigin).href);
+    await checkPage(language, "public.fund.heroLede", "public.fund.heroDonationLede");
+    await page.goto(new URL("/impact", profile.appOrigin).href);
+    await checkPage(language, "public.impact.heroLede");
+    await page.reload();
+    await checkPage(language, "public.impact.heroLede");
+    await page.goto(deepLink);
+    await checkPage(language, "public.gardenDetail.notes.heading");
+    const saved = language === "pt" ? "es" : "pt";
+    await page.evaluate((value) => localStorage.setItem("gg-language", value), saved);
+    await page.reload();
+    await checkPage(saved, "public.gardenDetail.notes.heading");
+    await page.goto(profile.appOrigin);
+    await checkPage(saved, "public.home.hero.lede");
+  });
+}
 
 test("PUB-003 Gardens listing renders real data at volume with search", async ({ qa }) => {
   const page = await qa.openSite("/gardens");
