@@ -83,11 +83,15 @@ export async function reconcileWalletBroadcast(
       "event ExecutionSuccess(bytes32 txHash, uint256 payment)",
       "event ExecutionFailure(bytes32 txHash, uint256 payment)",
     ]);
+    const indexedAbi = parseAbi([
+      "event ExecutionSuccess(bytes32 indexed txHash, uint256 payment)",
+      "event ExecutionFailure(bytes32 indexed txHash, uint256 payment)",
+    ]);
     for (const log of safeLogs) {
-      if (!log.topics[0]) continue;
+      if (!log.topics[0] || log.topics.length > 2) continue;
       try {
         const event = decodeEventLog({
-          abi,
+          abi: log.topics.length === 2 ? indexedAbi : abi,
           topics: [log.topics[0], ...log.topics.slice(1)],
           data: log.data,
         });

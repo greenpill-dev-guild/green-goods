@@ -23,6 +23,28 @@ export function initSchema(db: Database): void {
   initVoucherAwardSchema(db);
   initServiceIssuerDeskSchema(db);
   initMemberEmailSchema(db);
+  // Earlier ten-point responses describe how a decision was made. Preserve
+  // those records separately so they never count as weekly priorities.
+  db.run("BEGIN IMMEDIATE");
+  try {
+    const legacy = db
+      .query("SELECT 1 FROM pragma_table_info('steward_reflections') WHERE name='observing'")
+      .get();
+    if (legacy) db.run("ALTER TABLE steward_reflections RENAME TO steward_reflections_legacy");
+    db.run(`CREATE TABLE IF NOT EXISTS steward_reflections (
+      jar TEXT NOT NULL, account TEXT NOT NULL, txHash TEXT NOT NULL,
+      claimedAt INTEGER NOT NULL, purpose TEXT NOT NULL UNIQUE,
+      story TEXT NOT NULL, audioMime TEXT, audioBytes BLOB,
+      communityNeeds INTEGER NOT NULL, existingPlans INTEGER NOT NULL,
+      unexpectedChallenges INTEGER NOT NULL, connecting INTEGER NOT NULL,
+      practical INTEGER NOT NULL, sharing INTEGER NOT NULL, progress INTEGER NOT NULL,
+      PRIMARY KEY (jar, account, txHash)
+    )`);
+    db.run("COMMIT");
+  } catch (error) {
+    db.run("ROLLBACK");
+    throw error;
+  }
   db.run(`
     CREATE TABLE IF NOT EXISTS commitment_metadata_backups (
       cid TEXT PRIMARY KEY NOT NULL,

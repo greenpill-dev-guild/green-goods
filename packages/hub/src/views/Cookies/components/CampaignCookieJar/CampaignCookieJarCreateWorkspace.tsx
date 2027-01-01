@@ -1,3 +1,4 @@
+import { WEEKLY_STEWARD_PILOT } from "@green-goods/shared/public-contracts/steward-pilot";
 import { useUser } from "@green-goods/shared/hooks/auth/useUser";
 import { useGardens } from "@green-goods/shared/hooks/blockchain/useBaseLists";
 import { useCurrentChain } from "@green-goods/shared/hooks/blockchain/useChainConfig";
@@ -48,7 +49,7 @@ import type {
   CampaignCookieJarCreateWorkspaceProps,
 } from "./CampaignCookieJarCreateWorkspace.types";
 import { CampaignCreateStepBody, campaignCreateSteps } from "./CampaignCookieJarCreateSteps";
-import { gardensForAggregation, parseAmountInput } from "./helpers";
+import { mergeGardenSelection, gardensForAggregation, parseAmountInput } from "./helpers";
 
 /**
  * Create Cookie Jar: a flow dialog like every other create (DL-046), opened
@@ -92,13 +93,17 @@ export function CampaignCookieJarCreateWorkspace({
   const [campaignDescription, setCampaignDescription] = useState("");
   const [campaignImage, setCampaignImage] = useState("");
   const [campaignImageFile, setCampaignImageFile] = useState<File | null>(null);
-  const [selectedAssetId, setSelectedAssetId] = useState<CampaignCookieJarPayoutAssetId | "custom">(
+  const [chosenAsset, setSelectedAssetId] = useState<CampaignCookieJarPayoutAssetId | "custom">(
     defaultPayoutAsset?.id ?? "usdc"
   );
   const [customTokenAddress, setCustomTokenAddress] = useState("");
-  const [claimAmount, setClaimAmount] = useState("");
+  const [chosenAmount, setClaimAmount] = useState("");
   const [claimSchedule, setClaimSchedule] = useState<CampaignCookieJarClaimSchedule>("one-time");
-  const [jarOwner, setJarOwner] = useState("");
+  const [chosenOwner, setJarOwner] = useState("");
+  const weekly = claimSchedule === "weekly";
+  const selectedAssetId = weekly ? "usdc" : chosenAsset;
+  const claimAmount = weekly ? WEEKLY_STEWARD_PILOT.amount : chosenAmount;
+  const jarOwner = weekly ? WEEKLY_STEWARD_PILOT.owner : chosenOwner;
   const [selectedGardenIds, setSelectedGardenIds] = useState<string[]>([]);
   const [gardenSearch, setGardenSearch] = useState("");
   const [extraAddresses, setExtraAddresses] = useState("");
@@ -182,27 +187,30 @@ export function CampaignCookieJarCreateWorkspace({
   const aggregation = useMemo(
     () =>
       aggregateCampaignCookieJarStewards({
+        operatorPolicy: weekly ? "weekly-stewards" : undefined,
         gardens: gardensForAggregation(gardens),
         selectedGardenIds,
         extraAddressesInput: extraAddresses,
       }),
-    [extraAddresses, gardens, selectedGardenIds]
+    [extraAddresses, gardens, selectedGardenIds, weekly]
   );
   const parsedClaimAmount = parseAmountInput(claimAmount, tokenDecimals);
   const normalizedJarOwner = normalizeCampaignAddress(jarOwner);
   const createdJarManualAddress = normalizeCampaignAddress(createdJarManualInput);
-  const canCreate = canCreateCampaignCookieJar({
-    factoryAddress,
-    tokenAddress,
-    tokenDecimalsConfirmed,
-    jarOwner: normalizedJarOwner,
-    campaignTitle,
-    hasValidClaimConfig: parsedClaimAmount !== null && parsedClaimAmount > 0n,
-    allowlistCount: aggregation.allowlist.length,
-    invalidAddressCount: aggregation.invalidAddresses.length,
-    metadataUrlsValid,
-    isProtocolTeam,
-  });
+  const canCreate =
+    (!weekly || chainId === WEEKLY_STEWARD_PILOT.chainId) &&
+    canCreateCampaignCookieJar({
+      factoryAddress,
+      tokenAddress,
+      tokenDecimalsConfirmed,
+      jarOwner: normalizedJarOwner,
+      campaignTitle,
+      hasValidClaimConfig: parsedClaimAmount !== null && parsedClaimAmount > 0n,
+      allowlistCount: aggregation.allowlist.length,
+      invalidAddressCount: aggregation.invalidAddresses.length,
+      metadataUrlsValid,
+      isProtocolTeam,
+    });
   const payoutLabel = parsedClaimAmount
     ? [formatTokenAmount(parsedClaimAmount, tokenDecimals, tokenDecimals), tokenSymbol]
         .filter(Boolean)
@@ -216,17 +224,7 @@ export function CampaignCookieJarCreateWorkspace({
     );
   };
   const selectGardens = (gardenIds: string[]) => {
-    setSelectedGardenIds((current) => {
-      const seen = new Set(current.map((id) => id.toLowerCase()));
-      const next = [...current];
-      for (const gardenId of gardenIds) {
-        const key = gardenId.toLowerCase();
-        if (seen.has(key)) continue;
-        seen.add(key);
-        next.push(gardenId);
-      }
-      return next;
-    });
+    setSelectedGardenIds((current) => mergeGardenSelection(current, gardenIds));
   };
   const applyCreatedJarAddress = (jarAddress: Address) => {
     setCreatedJarAddress(jarAddress);
@@ -372,6 +370,7 @@ export function CampaignCookieJarCreateWorkspace({
     publicCampaignUrl,
     claimAmount,
     setClaimAmount,
+    weeklyAvailable: chainId === WEEKLY_STEWARD_PILOT.chainId,
     claimSchedule,
     setClaimSchedule,
     tokenSymbol,

@@ -1,6 +1,7 @@
 import type { Address } from "./core";
 
 export const PUBLIC_AGENT_ROUTES = {
+  stewardReflection: "/public/steward-reflections",
   subscribe: "/public/subscribe",
   fundingIntents: "/public/funding-intents",
   fundingIntentProof: "/public/funding-intents/proof",

@@ -2,11 +2,13 @@ import { getAddress, isAddress } from "viem";
 import { derivePublicGardenSlug } from "../public-contracts/garden-slug";
 import type { Address } from "../types/domain";
 import type {
+  CampaignGardenStewardInput,
   CampaignCookieJarCampaign,
   IndexedCampaignCookieJar,
   CampaignCookieJarMetadata,
   CampaignCookieJarStewardAggregation,
   CampaignCookieJarStewardSource,
+  CampaignCookieJarStewardPolicy,
   CookieJarWithdrawalType,
 } from "../types/cookie-jar";
 
@@ -224,19 +226,15 @@ export function normalizeCampaignMetadataUrl(value: unknown): string | undefined
   }
 }
 
-export interface CampaignGardenStewardInput {
-  id: string;
-  name: string;
-  stewards?: readonly Address[];
-}
-
 export function aggregateCampaignCookieJarStewards({
   gardens,
   selectedGardenIds,
+  operatorPolicy,
   extraAddressesInput = "",
 }: {
   gardens: readonly CampaignGardenStewardInput[];
   selectedGardenIds: readonly string[];
+  operatorPolicy?: CampaignCookieJarStewardPolicy;
   extraAddressesInput?: string;
 }): CampaignCookieJarStewardAggregation {
   const selectedKeys = new Set(selectedGardenIds.map((id) => id.toLowerCase()));
@@ -255,9 +253,9 @@ export function aggregateCampaignCookieJarStewards({
       };
     });
 
-  const stewardAllowlist = sources
-    .map((source) => source.selectedSteward)
-    .filter((address): address is Address => Boolean(address));
+  const stewardAllowlist = sources.flatMap(({ stewards }) =>
+    operatorPolicy === "weekly-stewards" ? stewards : stewards.slice(0, 1)
+  );
   const allowlist = dedupeAddresses([...stewardAllowlist, ...extraAllowlist]);
 
   return {
@@ -278,6 +276,7 @@ export function buildCampaignCookieJarMetadata(params: {
   sourceGardens: readonly Address[];
   extraAllowlist: readonly Address[];
   chainId: number;
+  operatorPolicy?: CampaignCookieJarStewardPolicy;
   createdAt?: number;
 }): CampaignCookieJarMetadata {
   const description = params.description?.trim() || undefined;
@@ -295,7 +294,7 @@ export function buildCampaignCookieJarMetadata(params: {
     ...(image ? { image } : {}),
     ...(externalUrl ? { externalUrl } : {}),
     sourceGardens: dedupeAddresses(params.sourceGardens),
-    operatorPolicy: "one-operator-per-garden",
+    operatorPolicy: params.operatorPolicy ?? "one-operator-per-garden",
     extraAllowlist: dedupeAddresses(params.extraAllowlist),
     chainId: params.chainId,
     createdAt: params.createdAt ?? Math.floor(Date.now() / 1000),
@@ -378,7 +377,8 @@ export function parseCampaignCookieJarMetadata(
       ...(image ? { image } : {}),
       ...(externalUrl ? { externalUrl } : {}),
       sourceGardens: dedupeAddresses(parsed.sourceGardens ?? []),
-      operatorPolicy: "one-operator-per-garden",
+      operatorPolicy:
+        parsed.operatorPolicy === "weekly-stewards" ? "weekly-stewards" : "one-operator-per-garden",
       extraAllowlist: dedupeAddresses(parsed.extraAllowlist ?? []),
       chainId: Number(parsed.chainId ?? 0),
       createdAt: Number(parsed.createdAt ?? 0),

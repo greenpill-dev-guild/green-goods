@@ -1,6 +1,8 @@
+import { createStore, delMany } from "idb-keyval";
 import type { Meta, StoryObj } from "@storybook/react";
 import { createMemoryRouter, RouterProvider, type RouteObject } from "react-router-dom";
-import { expect, waitFor, within } from "storybook/test";
+import { WeeklyStewardClaim } from "../components/Public/WeeklyStewardClaim";
+import { expect, fn, screen, userEvent, waitFor, within } from "storybook/test";
 import { withClientAppRuntime } from "../../../shared/.storybook/decorators";
 import { CLIENT_ROUTE_IDS, appRoutes } from "../config/routes";
 import PublicShell from "../routes/PublicShell";
@@ -187,6 +189,48 @@ export const GardensRouteShell: Story = {
     const canvas = within(canvasElement);
     await expect(await canvas.findByRole("navigation", { name: "Main navigation" })).toBeVisible();
     expect(canvas.queryByTestId("authenticated-nav")).not.toBeInTheDocument();
+  },
+};
+
+const storyAccount = "0x1111111111111111111111111111111111111111";
+const storyJar = "0x2222222222222222222222222222222222222222";
+export const WeeklyStewardClaimForm: Story = {
+  beforeEach: async () => {
+    const scope = [42161, storyJar, storyAccount].join(":");
+    await delMany(
+      ["draft:" + scope, "payment:" + scope],
+      createStore("gg-weekly-claims-v3", "claims")
+    );
+  },
+  render: () => (
+    <div className="mx-auto max-w-md p-5">
+      <WeeklyStewardClaim
+        chainId={42161}
+        disabled={false}
+        account={storyAccount}
+        claim={{ mutate: fn(), isPending: false }}
+        jar={{
+          jarAddress: storyJar,
+          assetAddress: "0xaf88d065e77c8cC2239327C5EDb3A432268e5831",
+          fixedAmount: 24_000_000n,
+          withdrawalType: "fixed",
+          withdrawalInterval: 604800n,
+          oneTimeWithdrawal: false,
+          canClaimNow: true,
+          isEligible: true,
+        }}
+      />
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(await canvas.findByRole("button", { name: "Start claim" }));
+    const dialog = within(await screen.findByRole("dialog", { name: /Weekly claim/ }));
+    await waitFor(() =>
+      expect(dialog.getByRole("button", { name: "Record my story" })).toBeVisible()
+    );
+    await expect(dialog.getByRole("button", { name: "Next" })).toBeDisabled();
+    await expect(dialog.queryByRole("button", { name: "Claim 24 USDC" })).toBeNull();
   },
 };
 

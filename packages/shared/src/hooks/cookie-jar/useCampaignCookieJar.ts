@@ -1,22 +1,18 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useCallback, useMemo, useRef } from "react";
+import { useCallback, useMemo } from "react";
 import { useIntl } from "react-intl";
 import { parseEventLogs, type Hex, type TransactionReceipt } from "viem";
 import { useReadContract, useReadContracts } from "wagmi";
 import { recordedSendAct, type SendActContext } from "../../modules/app/sendActAnalytics";
 import { toastService } from "../../components/toast";
 import { getWagmiConfig } from "../../config/wallet-config";
-import { INDEXER_LAG_SCHEDULE_MS, STALE_TIME_MEDIUM } from "../../config/query-keys/constants";
+import { STALE_TIME_MEDIUM } from "../../config/query-keys/constants";
 import { queryInvalidation } from "../../config/query-keys/invalidation";
 import { cookieJarKeys } from "../../config/query-keys/vault";
 import { logger } from "../../modules/app/logger";
 import { waitForReceipt } from "../../modules/transactions/receipt-wait";
 import { TransactionRevertedError } from "../../modules/transactions/types";
-import type {
-  CampaignCookieJar,
-  CookieJarWithdrawParams,
-  CreateCampaignCookieJarParams,
-} from "../../types/cookie-jar";
+import type { CampaignCookieJar, CreateCampaignCookieJarParams } from "../../types/cookie-jar";
 import type { Address } from "../../types/domain";
 import {
   buildCampaignCookieJarMetadata,
@@ -31,7 +27,6 @@ import { createMutationErrorHandler } from "../../utils/errors/mutation-error-ha
 import { useUser } from "../auth/useUser";
 import { useCurrentChain } from "../blockchain/useChainConfig";
 import { useContractTxSender } from "../blockchain/useContractTxSender";
-import { useProgressiveInvalidation } from "../utils/useTimeout";
 import { useCookieJarDepositMutation } from "./useCookieJarDepositMutation";
 import { useCookieJarFactoryAddress } from "./useCookieJarFactoryAddress";
 
@@ -359,6 +354,7 @@ export function useCreateCampaignCookieJar(options: CookieJarMutationOptions = {
     mutationFn: recordedSendAct(act, async (params: CreateCampaignCookieJarParams) => {
       const metadata = JSON.stringify(
         buildCampaignCookieJarMetadata({
+          operatorPolicy: params.operatorPolicy,
           title: params.title,
           slug: params.slug,
           description: params.description,
@@ -455,78 +451,6 @@ export function useCampaignCookieJarDeposit(options: CookieJarMutationOptions = 
   });
 }
 
-export function useCampaignCookieJarWithdraw(options: CookieJarMutationOptions = {}) {
-  const { formatMessage } = useIntl();
-  const queryClient = useQueryClient();
-  const chainId = useCurrentChain();
-  const { authMode, primaryAddress } = useUser();
-  const sendContractTx = useContractTxSender();
-  const act: SendActContext = {
-    act: "cookie_jar_withdraw",
-    operation: "campaign",
-    authMode,
-    chainId,
-  };
-  const showErrorToast = shouldShowErrorToast(options.errorMode);
-  const lastParamsRef = useRef<{ jarAddress: string }>({ jarAddress: "" });
-  const handleError = createMutationErrorHandler({
-    source: "useCampaignCookieJarWithdraw",
-    toastContext: "campaign cookie jar withdraw",
-  });
-  const { start: scheduleFollowUp } = useProgressiveInvalidation(
-    useCallback(() => {
-      if (!lastParamsRef.current.jarAddress) return;
-      campaignInvalidationKeys(
-        lastParamsRef.current.jarAddress as Address,
-        primaryAddress ?? undefined,
-        chainId
-      ).forEach((queryKey) => queryClient.invalidateQueries({ queryKey }));
-    }, [chainId, primaryAddress, queryClient]),
-    INDEXER_LAG_SCHEDULE_MS
-  );
-
-  return useMutation({
-    mutationFn: recordedSendAct(act, async (params: CookieJarWithdrawParams) => {
-      if (!primaryAddress) {
-        throw new Error("Connected account required");
-      }
-
-      return sendContractTx({
-        address: params.jarAddress,
-        abi: COOKIE_JAR_ABI,
-        functionName: "withdraw",
-        args: [params.amount, params.purpose],
-      });
-    }),
-    onMutate: () => {
-      const toastId = toastService.loading({
-        title: formatMessage({ id: "app.cookieJar.withdraw" }),
-        message: formatMessage({ id: "app.cookieJar.withdrawing" }),
-      });
-      return { toastId };
-    },
-    onSuccess: (_txHash, params, context) => {
-      if (context?.toastId) toastService.dismiss(context.toastId);
-      toastService.success({
-        title: formatMessage({ id: "app.cookieJar.withdraw" }),
-        message: formatMessage({ id: "app.cookieJar.withdrawSuccess" }),
-      });
-      lastParamsRef.current = { jarAddress: params.jarAddress };
-      campaignInvalidationKeys(params.jarAddress, primaryAddress ?? undefined, chainId).forEach(
-        (queryKey) => queryClient.invalidateQueries({ queryKey })
-      );
-      scheduleFollowUp();
-    },
-    onError: (error, params, context) => {
-      if (context?.toastId) toastService.dismiss(context.toastId);
-      handleError(error, {
-        metadata: {
-          jarAddress: params?.jarAddress,
-        },
-        showToast: showErrorToast,
-      });
-    },
-  });
-}
+export { type ClaimPayment, useCampaignCookieJarWithdraw } from "./useCookieJarWithdraw";
 
 export { type CampaignJarSync, useCampaignCookieJarSync } from "./useCampaignCookieJarSync";

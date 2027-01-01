@@ -1,3 +1,30 @@
+import type {
+  CampaignCookieJar,
+  CampaignCookieJarMetadata,
+} from "@green-goods/shared/types/cookie-jar";
+
+// A direct link may have jar details before its policy. Never offer an ordinary
+// claim while a possible pilot jar is still waiting for identification.
+export function campaignClaimMode(
+  jar: CampaignCookieJar | null,
+  metadata: CampaignCookieJarMetadata | null,
+  metadataUnavailable: boolean
+) {
+  const pin = import.meta.env.VITE_STEWARD_PILOT_JAR?.trim().toLowerCase();
+  if (pin && jar?.jarAddress.toLowerCase() === pin) return "weekly";
+  if (metadata?.operatorPolicy === "weekly-stewards") return pin ? "unresolved" : "weekly";
+  if (
+    !pin &&
+    jar &&
+    !jar.metadata &&
+    jar.withdrawalType !== "variable" &&
+    !jar.oneTimeWithdrawal &&
+    (metadataUnavailable || jar.rawMetadata)
+  )
+    return "unresolved";
+  return "ordinary";
+}
+
 export type CookieJarStatus =
   | { kind: "for-you-claimable"; bucket: "for-you" }
   | { kind: "for-you-cooldown"; bucket: "for-you"; nextClaimAt: number }

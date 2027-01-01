@@ -71,6 +71,7 @@ vi.mock("react-intl", () => ({
   useIntl: () => ({ formatMessage: ({ id }: { id: string }) => id }),
 }));
 
+const { mayStillLand } = await import("../../../utils/errors/tx-error-classifier");
 const { useSendToken } = await import("../../../hooks/blockchain/useSendToken");
 const { toastService } = await import("../../../components/toast");
 const {
@@ -78,6 +79,7 @@ const {
   TransactionReplacementError,
   TransactionRevertedError,
   WalletAnswerAbandonedError,
+  WalletRequestCancelledError,
 } = await import("../../../modules/transactions/types");
 
 const TOKEN = {
@@ -530,6 +532,47 @@ describe("Celo send safety", () => {
     );
   });
 
+  it.each([
+    "aborted",
+    "before-request",
+    "rejected",
+    "accepted",
+    "cancelled",
+    "replaced",
+  ])("clears a wallet hold only after known failure (%s)", async (state) => {
+    Object.assign(mockSender, { authMode: "wallet" });
+    const hold = { record: vi.fn(), clear: vi.fn() };
+    const error =
+      state === "before-request"
+        ? new WalletRequestCancelledError()
+        : state === "cancelled" || state === "replaced"
+          ? new TransactionReplacementError(state)
+          : state === "aborted"
+            ? new DOMException("Lost response", "AbortError")
+            : Object.assign(new Error("Rejected"), { code: 4001 });
+    try {
+      mockSendContractCall.mockImplementationOnce(async (_call, options) => {
+        await options.onBeforeBroadcast();
+        if (["accepted", "cancelled", "replaced"].includes(state))
+          await options.onBroadcastReference({ kind: "transaction", hash: "0xhash" });
+        throw error;
+      });
+      const { result } = renderSendToken();
+      await expect(result.current.mutateAsync({ ...input, hold })).rejects.toBe(error);
+      if (state === "before-request") {
+        await waitFor(() => expect(result.current.error).toBe(error));
+        expect(result.current.notice).toBeNull();
+        expect(mayStillLand(error)).toBe(false);
+      }
+      expect(hold.record).toHaveBeenCalled();
+      expect(hold.clear).toHaveBeenCalledTimes(
+        ["before-request", "rejected", "cancelled", "replaced"].includes(state) ? 1 : 0
+      );
+    } finally {
+      Reflect.deleteProperty(mockSender, "authMode");
+    }
+  });
+
   it("allows an explicit retry after rejection and does not retry automatically", async () => {
     mockSendContractCall.mockRejectedValueOnce(new Error("User rejected"));
     const { result } = renderSendToken();
@@ -685,6 +728,16 @@ describe("Celo send safety", () => {
   });
 
   it.each([
+    [
+      "a wallet identifier without a receipt is still confirming",
+      () =>
+        mockSendContractCall.mockResolvedValueOnce({
+          hash: "0x1234",
+          sponsored: false,
+          confirmation: "pending",
+        }),
+      "still-confirming",
+    ],
     [
       "still confirming when its receipt outlasts the limit",
       () => mockSendContractCall.mockRejectedValueOnce(new ReceiptWaitLimitError(120_000)),
