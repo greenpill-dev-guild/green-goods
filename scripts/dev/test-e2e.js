@@ -11,7 +11,9 @@ const presets = {
   smoke: { env: testServers, args: ['test', 'tests/specs/app.smoke.spec.ts', 'tests/specs/hub.smoke.spec.ts', '--project=app-ci', '--project=hub-ci'] },
   ui: { args: ['test', '--ui'], env: { SKIP_WEBSERVER: 'true', SKIP_HEALTH_CHECK: 'true' } },
   fork: { args: ['test', '--project=anvil-fork'], env: { RUN_FORK_TESTS: 'true', SKIP_WEBSERVER: 'true', SKIP_HEALTH_CHECK: 'true', SKIP_INDEXER: 'true' } },
-  passkey: { env: testServers, args: ['test', '--project=passkey-mock'] },
+  // The virtual passkey suite intercepts Pimlico requests. The client still
+  // needs a nonempty placeholder to construct the URL in a clean worktree.
+  passkey: { env: { ...testServers, VITE_PIMLICO_API_KEY: 'test' }, args: ['test', '--project=passkey-mock'] },
   explore: { env: testServers, args: ['test', '--project=work-exploration'] },
   'pwa-preview': { env: { ...testServers, CI: 'true', PLAYWRIGHT_PWA_PREVIEW: 'true' }, args: ['test', '--project=pwa-preview'] },
 };
