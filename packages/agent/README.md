@@ -87,6 +87,16 @@ curl https://agent.greengoods.app/health
 - `/ready` is stricter and currently includes the optional voice transcription model. It can return HTTP 503 with `AI model is still loading` while the bot, webhook, and routine API are still usable.
 - Fly checks must use `/health`, not `/ready`, until voice processing is required for launch readiness.
 
+When reporting is enabled, use `GET /reporting/ops/health` with the operator bearer token.
+The `worker` field is `stopped` before the scheduler starts, `ready` while it runs and
+`draining` once shutdown stops new claims. Check `controls` separately for operator pauses.
+If HTTP has already closed, look for `Reporting worker draining` in the Agent log.
+
+A planned restart can interrupt intake on the single writer. On `SIGTERM`, the worker tries
+to finish its current unit within the shared 25-second shutdown budget. Fly allows 30 seconds.
+The next process resumes durable work. A crash after Telegram accepts a reply but before
+SQLite records the result can still cause a duplicate reply.
+
 **Prevent suspended or crashed state**
 
 The production config intentionally keeps one machine warm:

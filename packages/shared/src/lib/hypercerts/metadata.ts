@@ -1,3 +1,4 @@
+import designTokens from "../../styles/design-md.generated.json";
 import { formatHypercertData } from "@hypercerts-org/sdk";
 
 import { logger } from "../../modules/app/logger";
@@ -38,21 +39,21 @@ function buildFallbackImage(title: string, gardenName?: string): string {
 <svg width="1200" height="1200" viewBox="0 0 1200 1200" fill="none" xmlns="http://www.w3.org/2000/svg">
   <defs>
     <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#e5f8e5" />
-      <stop offset="100%" stop-color="#cde6ff" />
+      <stop offset="0%" stop-color="${designTokens.colors["certificate-start"]}" />
+      <stop offset="100%" stop-color="${designTokens.colors["certificate-end"]}" />
     </linearGradient>
   </defs>
   <rect width="1200" height="1200" fill="url(#bg)" />
-  <rect x="120" y="120" width="960" height="960" rx="48" fill="#ffffff" fill-opacity="0.92" />
-  <text x="600" y="520" text-anchor="middle" font-family="'Inter', sans-serif" font-size="56" fill="#1f2937">
+  <rect x="120" y="120" width="960" height="960" rx="48" fill="${designTokens.colors["on-tertiary-action"].toLowerCase()}" fill-opacity="0.92" />
+  <text x="600" y="520" text-anchor="middle" font-family="'Inter', sans-serif" font-size="56" fill="${designTokens.colors["certificate-title"]}">
     ${safeTitle}
   </text>
   ${
     safeGarden
-      ? `<text x="600" y="600" text-anchor="middle" font-family="'Inter', sans-serif" font-size="32" fill="#4b5563">${safeGarden}</text>`
+      ? `<text x="600" y="600" text-anchor="middle" font-family="'Inter', sans-serif" font-size="32" fill="${designTokens.colors["certificate-subtitle"]}">${safeGarden}</text>`
       : ""
   }
-  <text x="600" y="760" text-anchor="middle" font-family="'Inter', sans-serif" font-size="24" fill="#9ca3af">Green Goods Hypercert</text>
+  <text x="600" y="760" text-anchor="middle" font-family="'Inter', sans-serif" font-size="24" fill="${designTokens.colors["certificate-caption"]}">Green Goods Hypercert</text>
 </svg>`;
 
   return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;

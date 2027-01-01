@@ -20,6 +20,18 @@ colors:
   violet: "#5B2CC9"
   neutral: "#FAF8F5"
   neutral-dark: "#110C08"
+  # Static artwork and manifest colors, serialized outside the runtime theme.
+  staging-surface: "#111b13"
+  media-shadow: "#000000"
+  preview-panel: "#f7f0e4"
+  preview-title: "#221f18"
+  preview-accent: "#167947"
+  preview-lede: "#514a3d"
+  certificate-start: "#e5f8e5"
+  certificate-end: "#cde6ff"
+  certificate-title: "#1f2937"
+  certificate-subtitle: "#4b5563"
+  certificate-caption: "#9ca3af"
 typography:
   body-md:
     fontFamily: Plus Jakarta Sans

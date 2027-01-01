@@ -1,3 +1,4 @@
+import designTokens from "../src/styles/design-md.generated.json";
 import { create } from "storybook/theming/create";
 
 export default create({
@@ -9,28 +10,28 @@ export default create({
   brandTarget: "_self",
 
   // Warm Earth public-browser dialect
-  colorPrimary: "#1FC16B", // Accent green
-  colorSecondary: "#1A7544", // Contrast-safe action green
+  colorPrimary: designTokens.colors["tertiary"], // Accent green
+  colorSecondary: designTokens.colors["tertiary-action"], // Contrast-safe action green
 
-  appBg: "#FAF8F5",
-  appContentBg: "#FAF8F5",
-  appBorderColor: "#A8A29E",
+  appBg: designTokens.colors["neutral"],
+  appContentBg: designTokens.colors["neutral"],
+  appBorderColor: designTokens.colors["secondary-inverse"],
   appBorderRadius: 8,
 
   fontBase: '"Inter", -apple-system, BlinkMacSystemFont, sans-serif',
   fontCode: "monospace",
 
-  textColor: "#292524",
-  textInverseColor: "#F5F5F4",
-  textMutedColor: "#78716C",
+  textColor: designTokens.colors["primary"],
+  textInverseColor: designTokens.colors["primary-inverse"],
+  textMutedColor: designTokens.colors["secondary"],
 
-  barTextColor: "#78716C",
-  barSelectedColor: "#1A7544",
-  barHoverColor: "#16643B",
-  barBg: "#FAF8F5",
+  barTextColor: designTokens.colors["secondary"],
+  barSelectedColor: designTokens.colors["tertiary-action"],
+  barHoverColor: designTokens.colors["tertiary-action-hover"],
+  barBg: designTokens.colors["neutral"],
 
-  inputBg: "#F5F5F4",
-  inputBorder: "#A8A29E",
-  inputTextColor: "#292524",
+  inputBg: designTokens.colors["primary-inverse"],
+  inputBorder: designTokens.colors["secondary-inverse"],
+  inputTextColor: designTokens.colors["primary"],
   inputBorderRadius: 6,
 });

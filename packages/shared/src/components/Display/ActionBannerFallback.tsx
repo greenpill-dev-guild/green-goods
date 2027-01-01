@@ -5,18 +5,22 @@ import { cn } from "../../utils/styles/cn";
 
 const VARIANT_ANGLES = [120, 135, 150] as const;
 
-function buildDomainGradient(domain: Domain | null, variantIndex: number): string {
+function buildDomainGradient(domain: Domain | null, variantIndex: number) {
   const resolvedDomain = domain ?? Domain.AGRO;
   const slug = DOMAIN_TOKEN_SLUG[resolvedDomain];
   const angle = VARIANT_ANGLES[variantIndex % VARIANT_ANGLES.length];
-  return `linear-gradient(${angle}deg, rgb(var(--domain-${slug}-rgb)) 0%, rgb(var(--domain-${slug}-soft-rgb)) 100%)`;
+  return {
+    "--cover-angle": `${angle}deg`,
+    "--cover-start": `rgb(var(--domain-${slug}-rgb))`,
+    "--cover-end": `rgb(var(--domain-${slug}-soft-rgb))`,
+  } as React.CSSProperties;
 }
 
 /**
  * Subtle dot-grid pattern overlay for texture depth.
  * Shared with GardenBannerFallback for visual consistency.
  */
-const DOT_PATTERN = "radial-gradient(circle, rgba(255,255,255,0.12) 1px, transparent 1px)";
+const DOT_PATTERN = "var(--banner-dots)";
 const DOT_SIZE = "16px 16px";
 
 /** Simple string hash (djb2) for deterministic gradient variation */
@@ -62,7 +66,7 @@ export const ActionBannerFallback: React.FC<ActionBannerFallbackProps> = React.m
 
     return (
       <div className={cn("absolute inset-0", className)}>
-        <div className="absolute inset-0" style={{ background: gradient }} />
+        <div className="absolute inset-0 domain-cover-gradient" style={gradient} />
         <div
           className="absolute inset-0"
           style={{
@@ -71,7 +75,7 @@ export const ActionBannerFallback: React.FC<ActionBannerFallbackProps> = React.m
           }}
         />
         <div className="absolute inset-0 flex items-center justify-center">
-          <Icon className="w-10 h-10 text-white/30" />
+          <Icon className="w-10 h-10 text-static-white/30" />
         </div>
       </div>
     );

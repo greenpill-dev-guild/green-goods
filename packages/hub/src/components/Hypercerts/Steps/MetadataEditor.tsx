@@ -195,7 +195,7 @@ export function MetadataEditor({
             <p className="type-body font-semibold text-text-strong flex items-center gap-1.5">
               <RiCalendarLine className="h-4 w-4" />
               {formatMessage({ id: "app.hypercerts.metadata.workTimeframe" })}
-              <span className="text-error-base" aria-hidden="true">
+              <span className="text-error-dark" aria-hidden="true">
                 *
               </span>
             </p>

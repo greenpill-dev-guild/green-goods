@@ -12,7 +12,15 @@ export const COLOR_GROUPS = [
   },
   {label: "On green", keys: ["on-tertiary", "on-tertiary-action", "on-tertiary-dark"]},
   {label: "Signals", keys: ["amber", "sky"]},
-  {label: "Environment", keys: ["violet"]},
+  {label: "Environment", keys: ["violet", "staging-surface"]},
+  {
+    label: "Social previews",
+    keys: ["preview-panel", "preview-title", "preview-accent", "preview-lede", "media-shadow"],
+  },
+  {
+    label: "Hypercert artwork",
+    keys: ["certificate-start", "certificate-end", "certificate-title", "certificate-subtitle", "certificate-caption"],
+  },
 ] as const;
 
 export const PAIRINGS = [

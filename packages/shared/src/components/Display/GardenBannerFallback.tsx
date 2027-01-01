@@ -7,21 +7,21 @@ import { cn } from "../../utils/styles/cn";
  * giving every garden a unique but consistent visual identity.
  */
 const GARDEN_GRADIENTS = [
-  "linear-gradient(135deg, #065f46 0%, #0d9488 100%)", // Forest
-  "linear-gradient(135deg, #164e63 0%, #0891b2 100%)", // Ocean
-  "linear-gradient(135deg, #14532d 0%, #16a34a 100%)", // Meadow
-  "linear-gradient(135deg, #312e81 0%, #7c3aed 100%)", // Twilight
-  "linear-gradient(135deg, #78350f 0%, #d97706 100%)", // Autumn
-  "linear-gradient(135deg, #1e3a5f 0%, #2563eb 100%)", // Sky
-  "linear-gradient(135deg, #365314 0%, #65a30d 100%)", // Spring
-  "linear-gradient(135deg, #4c1d95 0%, #a78bfa 100%)", // Lavender
+  "var(--garden-banner-forest)",
+  "var(--garden-banner-ocean)",
+  "var(--garden-banner-meadow)",
+  "var(--garden-banner-twilight)",
+  "var(--garden-banner-autumn)",
+  "var(--garden-banner-sky)",
+  "var(--garden-banner-spring)",
+  "var(--garden-banner-lavender)",
 ] as const;
 
 /**
  * Subtle dot-grid pattern overlay for texture depth.
  * Uses radial-gradient to create a repeating dot pattern at low opacity.
  */
-const DOT_PATTERN = "radial-gradient(circle, rgba(255,255,255,0.12) 1px, transparent 1px)";
+const DOT_PATTERN = "var(--banner-dots)";
 const DOT_SIZE = "16px 16px";
 
 /** Simple string hash (djb2) for deterministic gradient selection */

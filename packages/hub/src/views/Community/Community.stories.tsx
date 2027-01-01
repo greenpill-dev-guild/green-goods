@@ -315,8 +315,8 @@ export const Endowment: Story = {
       ).toBeGreaterThan(0);
       await waitFor(() => expectAdminShellDarkPalette(canvasElement));
       await waitFor(() =>
-        expectAllVisibleSelectorContrast(canvasElement, ".text-primary-base", {
-          label: "Community primary action links",
+        expectAllVisibleSelectorContrast(canvasElement, '.gg-button[data-emphasis="primary"]', {
+          label: "Community primary actions",
         })
       );
       await waitFor(() =>
