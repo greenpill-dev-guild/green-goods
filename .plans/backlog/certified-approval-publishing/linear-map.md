@@ -1,7 +1,6 @@
 # Certified publishing Linear map
 
-Observed 2026-10-16 UTC. Project: [Impact Publishing and Sharing](https://linear.app/green-goods/project/impact-publishing-and-sharing-8f362015ebda),
-named Certified and Ma Earth Approval Publishing until the 21 December 2026 portfolio pass, which also moved the sharing and export issues here.
+Updated December 31, 2026 Pacific. Project: [Certified & AT Protocol Integration](https://linear.app/green-goods/project/certified-and-at-protocol-integration-8f362015ebda); sharing/export moved to Impact Sharing & Storytelling on December 23.
 Roadmap: [PRD-1240](https://linear.app/greenpill-dev-guild/issue/PRD-1240). Native milestones follow the phases in the execution plan;
 no dates or new assignees were invented. Product issues remain Backlog; research states retain
 independent ownership. This map does not claim runtime completion.
@@ -13,9 +12,9 @@ Checkpoint 1 is [RESR-69](https://linear.app/greenpill-dev-guild/issue/RESR-69);
 | Plan scope | Issue | Outcome | Native blockers |
 |---|---|---|---|
 | Checkpoint 2 | [PRD-1242](https://linear.app/greenpill-dev-guild/issue/PRD-1242) | Set authority and consent for approval publication | None |
-| Checkpoint 3 | [PRD-1243](https://linear.app/greenpill-dev-guild/issue/PRD-1243) | Link an existing Certified account | [PRD-1242](https://linear.app/greenpill-dev-guild/issue/PRD-1242), [RESR-69](https://linear.app/greenpill-dev-guild/issue/RESR-69) |
+| Checkpoint 3 | [PRD-1243](https://linear.app/greenpill-dev-guild/issue/PRD-1243) | Connect or create a Certified identity | [PRD-1242](https://linear.app/greenpill-dev-guild/issue/PRD-1242), [RESR-69](https://linear.app/greenpill-dev-guild/issue/RESR-69) |
 | Checkpoint 4 | [PRD-1244](https://linear.app/greenpill-dev-guild/issue/PRD-1244) | Persist scoped Certified grants safely | [PRD-1243](https://linear.app/greenpill-dev-guild/issue/PRD-1243) |
-| Checkpoint 5 | [PRD-1245](https://linear.app/greenpill-dev-guild/issue/PRD-1245) | Bind a Garden to an authorized external project | [PRD-1244](https://linear.app/greenpill-dev-guild/issue/PRD-1244) |
+| Checkpoint 5 | [PRD-1245](https://linear.app/greenpill-dev-guild/issue/PRD-1245) | Create or connect a Certified project for a Garden | [PRD-1244](https://linear.app/greenpill-dev-guild/issue/PRD-1244) |
 | Checkpoint 6 | [PRD-1246](https://linear.app/greenpill-dev-guild/issue/PRD-1246) | Discover current and historical Work approvals | [PRD-1242](https://linear.app/greenpill-dev-guild/issue/PRD-1242) |
 | Checkpoint 7 | [PRD-1247](https://linear.app/greenpill-dev-guild/issue/PRD-1247) | Preview and consent to public approval evidence | [PRD-1245](https://linear.app/greenpill-dev-guild/issue/PRD-1245), [PRD-1246](https://linear.app/greenpill-dev-guild/issue/PRD-1246) |
 | Checkpoint 8 | [PRD-1248](https://linear.app/greenpill-dev-guild/issue/PRD-1248) | Publish approval records in Certified native structure | [PRD-1247](https://linear.app/greenpill-dev-guild/issue/PRD-1247), [RESR-69](https://linear.app/greenpill-dev-guild/issue/RESR-69) |
@@ -24,6 +23,7 @@ Checkpoint 1 is [RESR-69](https://linear.app/greenpill-dev-guild/issue/RESR-69);
 | Checkpoint 11 | [PRD-1251](https://linear.app/greenpill-dev-guild/issue/PRD-1251) | Prove Ma Earth display and correction behavior | [PRD-1250](https://linear.app/greenpill-dev-guild/issue/PRD-1250) |
 | Checkpoint 12 | [PRD-1252](https://linear.app/greenpill-dev-guild/issue/PRD-1252) | Verify the publication journey and operational recovery | [PRD-1251](https://linear.app/greenpill-dev-guild/issue/PRD-1251) |
 | Checkpoint 13 | [PRD-1253](https://linear.app/greenpill-dev-guild/issue/PRD-1253) | Enable bounded opt-in approval publication | [PRD-1252](https://linear.app/greenpill-dev-guild/issue/PRD-1252) |
+| Assisted setup (separate later onboarding) | [PRD-1823](https://linear.app/green-goods/issue/PRD-1823) | Shared Community-Owned Server / Blockchain request form; no hosting or deployment by submission | Separate activation and provider/protocol gates |
 | Assessment A1 follow-on | [PRD-1254](https://linear.app/greenpill-dev-guild/issue/PRD-1254) | Adopt the accepted assessment projection into canonical sources | [RESR-69](https://linear.app/greenpill-dev-guild/issue/RESR-69), [RESR-49](https://linear.app/greenpill-dev-guild/issue/RESR-49) |
 
 ## Provider research frontiers
@@ -35,7 +35,7 @@ project or runtime activation is accepted for these providers.
 
 | Provider | Frontier | Current evidence/state | Gates |
 |---|---|---|---|
-| Certified | [RESR-69](https://linear.app/greenpill-dev-guild/issue/RESR-69) | In Progress; verify deployed contract and Ma Earth path | D1–D9 |
+| Certified | [RESR-69](https://linear.app/greenpill-dev-guild/issue/RESR-69) | Todo; verify deployed contract, native creation, recovery, Ma Earth same-project discovery/reuse | D1–D9 |
 | GainForest | [RESR-99](https://linear.app/greenpill-dev-guild/issue/RESR-99) | Backlog; follow-up to completed [RESR-98](https://linear.app/greenpill-dev-guild/issue/RESR-98) | G1–G5; M1 only for later shared transport |
 | Silvi | [RESR-100](https://linear.app/greenpill-dev-guild/issue/RESR-100) | Backlog; confirm AT/native/export mode; related [GROW-49](https://linear.app/greenpill-dev-guild/issue/GROW-49) | SI1–SI3 |
 | Bloom Network | [RESR-101](https://linear.app/greenpill-dev-guild/issue/RESR-101) | Backlog; confirm community report/API or manual export | B1–B3 |
