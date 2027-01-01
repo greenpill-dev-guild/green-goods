@@ -1,5 +1,6 @@
 import type { Locator, Page, Response, Route } from "@playwright/test";
 import { toFunctionSelector } from "viem";
+import rewardSafes from "../../packages/contracts/deployments/42161-reward-safes.json";
 import { openPoolDetails } from "./qa-hub-acts";
 import { deployedIndexer, query } from "./qa-indexer";
 import {
@@ -272,6 +273,35 @@ test("ADM-152 A season with live promises explains the count and withholds End S
     )
   );
   await expect(season.getByRole("button", { name: /^End Season/i })).toHaveCount(0);
+});
+
+// The cancellation that changes the count belongs to hub-season-last-promise.writes.ts.
+// This check exercises only the state the designated season is already in.
+test("QA-PREVIEW-ADM-137 Season cancellation agrees with the indexed live count", async ({
+  qa,
+}, info) => {
+  const { hub, season, record } = await openSeason(qa);
+  const cancel = season.getByRole("button", { name: /^Cancel Season(?:…|\.\.\.)$/ });
+  const live = BigInt(record.liveCommitmentCount);
+  if (live > 0n) {
+    await expect(season).toContainText(
+      new RegExp(`\\b${live} (?:promise|commitment)s? (?:is|are) still live`)
+    );
+    await expect(cancel).toHaveCount(0);
+  } else {
+    await cancel.click();
+    const reason = hub.getByRole("dialog", { name: "Cancel This Season", exact: true });
+    await expect(reason).toContainText("has no live promises");
+    await expect(reason.getByRole("button", { name: "Cancel Season", exact: true })).toBeDisabled();
+    await reason.getByRole("button", { name: "Keep It", exact: true }).click();
+    await expect(reason).toBeHidden();
+    await expect(cancel).toBeEnabled();
+  }
+  await info.attach(live > 0n ? "season-with-live-promises" : "season-without-live-promises", {
+    body: await season.screenshot(),
+    contentType: "image/png",
+  });
+  expect(qa.writes).toHaveLength(0);
 });
 
 test("ADM-176 A named running season offers a campaign alongside it", async ({ qa }) => {
@@ -771,6 +801,37 @@ test("ADM-142 Removing a tray promise keeps the other row and the current review
   expect(qa.writes).toHaveLength(0);
 });
 
+// The Hub removes tray rows only. Explicitly switch to the next promise before
+// removing the old one. This cannot prove the catalog's automatic handoff.
+test("QA-PREVIEW-ADM-143 Switching the review before removal preserves each remaining promise", async ({
+  qa,
+}, info) => {
+  const { hub, form, tray } = await threeSupportPromises(qa);
+  const review = form.getByTestId("seed-review");
+  for (const [removed, current, visits, create] of [
+    ["third", "second", "3", "Create 2 Promises"],
+    ["second", "first", "2", "Create Promise"],
+  ] as const) {
+    const outgoing = "QA " + removed + " tray promise";
+    const incoming = "QA " + current + " tray promise";
+    await tray.getByRole("button", { name: "Edit " + incoming, exact: true }).click();
+    await expect(form.getByRole("textbox", { name: /^title/i })).toHaveValue(incoming);
+    await reviewSeed(form);
+    await tray.getByRole("button", { name: "Remove " + outgoing, exact: true }).click();
+    await expect(review).not.toContainText(outgoing);
+    await expect(review.getByText(incoming, { exact: true })).toBeVisible();
+    await expect(review.getByText(visits + " visits", { exact: true })).toBeVisible();
+    await expect(form.getByRole("button", { name: create, exact: true })).toBeEnabled();
+    await info.attach("review-" + current, {
+      body: await form.screenshot(),
+      contentType: "image/png",
+    });
+  }
+  await expect(tray).toHaveCount(0);
+  await discard(hub, form);
+  expect(qa.writes).toHaveLength(0);
+});
+
 test("ADM-130 Editing a tray promise keeps the other two and their answers", async ({ qa }) => {
   const { hub, form, tray } = await threeSupportPromises(qa);
   const first = "QA first tray promise";
@@ -850,13 +911,11 @@ test("ADM-133 A full offer allowance blocks an offer while allowing a request", 
   await discard(hub, form);
 });
 
-test("ADM-216 Enter dollars per promise and review its estimated G$ reward before discarding", async ({
-  qa,
-}) => {
+async function openRewardStep(qa: QaCase, title: string) {
   const hub = await openPool(qa);
   const form = await openSeedComposer(hub);
   await form.getByRole("radio", { name: /the pool (?:asks|requests)/i }).click();
-  await form.getByRole("textbox", { name: /^title/i }).fill("QA dollar reward preview");
+  await form.getByRole("textbox", { name: /^title/i }).fill(title);
   const next = form.getByRole("button", { name: "Next", exact: true });
   await next.click();
   await form.getByLabel(/^unit/i).fill("visits");
@@ -865,6 +924,44 @@ test("ADM-216 Enter dollars per promise and review its estimated G$ reward befor
   await form.getByRole("radio", { name: /^open\b/i }).click();
 
   const reward = form.getByTestId("seed-reward");
+  return { hub, form, reward, next };
+}
+
+// The current wizard takes the token and payer from the garden configuration.
+// Free-form external token and payer entry are outside this preview.
+test("QA-PREVIEW-ADM-158 USDC rewards respect six decimals and show the configured paying Safe", async ({
+  qa,
+}, info) => {
+  const garden = profile.gardenAddress?.toLowerCase();
+  const payment = rewardSafes.safes.find((entry) => entry.garden.toLowerCase() === garden);
+  if (profile.chainId !== rewardSafes.chainId || !payment)
+    blocked("Needs a designated Arbitrum garden with a recorded USDC Safe.");
+  const { hub, form, reward, next } = await openRewardStep(qa, "QA USDC reward preview");
+  await reward.getByRole("radio", { name: /^USDC\b/ }).click();
+  const amount = reward.getByLabel("Amount for each (USDC)", { exact: true });
+  const error = reward.getByText(
+    "Enter a positive USDC amount with up to six decimal places, like 20.000001.",
+    { exact: true }
+  );
+  await amount.fill("2.5000001");
+  await expect(error).toBeVisible();
+  await amount.fill("2.500000");
+  await expect(error).toHaveCount(0);
+  await info.attach("usdc-field", { body: await reward.screenshot(), contentType: "image/png" });
+  await next.click();
+  const review = form.getByTestId("seed-review");
+  await expect(review.getByText("2.5 USDC", { exact: true })).toBeVisible();
+  await expect(review.getByText("Paying Safe", { exact: true })).toBeVisible();
+  await expect(review.getByText(new RegExp(payment.safe, "i"))).toBeVisible();
+  await info.attach("usdc-review", { body: await review.screenshot(), contentType: "image/png" });
+  await discard(hub, form);
+  expect(qa.writes).toHaveLength(0);
+});
+
+test("ADM-216 Enter dollars per promise and review its estimated G$ reward before discarding", async ({
+  qa,
+}) => {
+  const { hub, form, reward, next } = await openRewardStep(qa, "QA dollar reward preview");
   const yes = reward.getByRole("radio", { name: /^yes\b/i });
   await expect(yes).toBeVisible();
   try {

@@ -312,6 +312,69 @@ test("PUB-044 Every persona toggles by mouse, Enter and Space and tabs into its 
   }
 });
 
+// Exercise the website's Android branches without an installation, an external intent or a wallet.
+// A real phone still has to prove that the OS opens the installed App.
+test("QA-PREVIEW-PUB-050 Android shows manual steps, a Brave handoff and the installed launch link", async ({
+  qa,
+}, info) => {
+  for (const mode of ["manual", "brave", "installed"] as const) {
+    const page = await qa.browser.context.newPage();
+    const cdp = await page.context().newCDPSession(page);
+    try {
+      const viewport = { width: 375, height: 812 };
+      await page.setViewportSize(viewport);
+      await cdp.send("Emulation.setUserAgentOverride", {
+        userAgent:
+          "Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/132.0.0.0 Mobile Safari/537.36",
+        platform: "Linux armv8l",
+      });
+      await cdp.send("Emulation.setDeviceMetricsOverride", {
+        ...viewport,
+        mobile: true,
+        deviceScaleFactor: 1,
+      });
+      await cdp.send("Emulation.setTouchEmulationEnabled", { enabled: true });
+      await page.addInitScript((variant) => {
+        if (variant === "brave")
+          Object.defineProperty(navigator, "brave", { value: { isBrave: async () => true } });
+        Object.defineProperty(navigator, "getInstalledRelatedApps", {
+          value: async () => (variant === "installed" ? [{ platform: "webapp" }] : []),
+        });
+      }, mode);
+      await page.goto(new URL("/?presentation=website", profile.appOrigin).href);
+      const action = page.locator("main [data-install-action]:visible").first();
+      if (mode === "installed") {
+        await expect(action).toHaveText("Open App", loadTime);
+        await expect(action).toHaveAttribute("data-install-action", "open-app");
+        await expect(action).toHaveAttribute("href", /\/home\//);
+      } else {
+        await expect(action).toHaveText("Install App", loadTime);
+        await action.click();
+        const dialog = page.getByRole("dialog");
+        if (mode === "brave") {
+          const chrome = dialog.getByRole("link", { name: "Open in Chrome", exact: true });
+          await expect(chrome).toBeVisible();
+          await expect(chrome).toHaveAttribute(
+            "href",
+            /^intent:\/\/.+\/home\/#Intent;.*package=com\.android\.chrome;end$/
+          );
+        } else {
+          const steps = dialog.getByRole("listitem");
+          await expect(steps).toHaveCount(2);
+          await expect(steps.first()).toContainText(/menu button/i);
+          await expect(steps.last()).toContainText(/Add to Home Screen or Install App/);
+        }
+      }
+      await info.attach("phone-" + mode, {
+        body: await page.screenshot(),
+        contentType: "image/png",
+      });
+    } finally {
+      await page.close();
+    }
+  }
+});
+
 test("PUB-049 Desktop install shows the QR and steps, copies the app URL and returns focus", async ({
   qa,
 }) => {

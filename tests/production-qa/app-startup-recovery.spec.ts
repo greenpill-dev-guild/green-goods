@@ -1,5 +1,5 @@
 import type { Page, Route } from "@playwright/test";
-import { expect, signInApp, skipTermsWhenAsked, test } from "./qa-test";
+import { blocked, expect, signInApp, skipTermsWhenAsked, test } from "./qa-test";
 
 test.use({ identity: "gardener" });
 
@@ -155,4 +155,131 @@ test("PWA-106 App startup distinguishes offline and stale chunks and retries onl
     await app.unroute(shellRequest, replace);
     await cdp.detach();
   }
+});
+
+// A deployment operator switches the same QA origin from build A to B after
+// opening the App. Pin B's pwa-shell-assets.json digest to opt in. This check
+// never deploys, signs in, or substitutes an update message for a waiting worker.
+test.describe("Installed App update", () => {
+  test.use({ identity: "visitor" });
+  test("PWA-041 Dismiss and recover an update, then restart into the new shell", async ({
+    qa,
+  }, info) => {
+    const target = process.env.GREEN_GOODS_QA_NEXT_SHELL_DIGEST;
+    if (!target)
+      blocked("Needs two App builds on one origin and GREEN_GOODS_QA_NEXT_SHELL_DIGEST.");
+    expect(target).toMatch(/^[a-f0-9]{16}$/);
+    test.setTimeout(240_000);
+    await qa.browser.context.clock.install();
+    const app = await qa.openApp();
+    const login = app
+      .getByRole("button", { name: /^(other ways to sign in|sign in with a wallet)$/i })
+      .first();
+    await expect(login).toBeVisible({ timeout: 30_000 });
+    const shell = () =>
+      app.evaluate(async () => {
+        const reg = await navigator.serviceWorker.getRegistration("/home/");
+        const metadata = async (
+          name: "active" | "candidate"
+        ): Promise<{ digest: string; cacheName: string } | undefined> =>
+          (await caches.match("/__gg_pwa_shell_" + name + "__"))?.json();
+        const active = await metadata("active");
+        const staged = await metadata("candidate");
+        const entry = document.querySelector<HTMLScriptElement>('script[type="module"][src]')?.src;
+        return {
+          active: active?.digest,
+          activeCache: active?.cacheName,
+          candidate: staged?.digest,
+          controlled: !!reg?.active && reg.active === navigator.serviceWorker.controller,
+          waiting: !!reg?.waiting,
+          entry,
+        };
+      });
+    // On first install, the worker waits for another navigation to take control.
+    await expect
+      .poll(shell, { timeout: 30_000 })
+      .toMatchObject({ active: expect.stringMatching(/^[a-f0-9]{16}$/) });
+    if (!(await shell()).controlled) await app.reload();
+    await expect(login).toBeVisible({ timeout: 30_000 });
+    await expect.poll(shell).toMatchObject({ controlled: true });
+    const initial = await shell();
+    if (initial.active === target)
+      blocked("The target shell is already installed. Open the App before switching builds.");
+    expect(initial.entry).toBeTruthy();
+
+    // Only poll for the second build when the operator has named it.
+    // The old worker can still answer /home clients from its own cache.
+    const site = await qa.openSite("/pwa-shell-assets.json");
+    await expect
+      .poll(
+        () =>
+          site.evaluate(async () => {
+            const result = await fetch("/pwa-shell-assets.json", { cache: "no-store" });
+            return (await result.json()).digest;
+          }),
+        {
+          timeout: 90_000,
+          intervals: [3000],
+          message: "The QA origin switched to the pinned shell",
+        }
+      )
+      .toBe(target);
+    await site.close();
+    await app.bringToFront();
+    await app.evaluate(async () => {
+      await (await navigator.serviceWorker.ready).update();
+    });
+    const waiting = {
+      active: initial.active,
+      entry: initial.entry,
+      controlled: true,
+      waiting: true,
+      candidate: target,
+    };
+    await expect.poll(shell, { timeout: 45_000 }).toMatchObject(waiting);
+
+    // Advance the App's long-session prompt, leaving the worker's clock alone.
+    const banner = app.getByTestId("toast-content").filter({ hasText: "Ready to restart" });
+    const restart = banner.getByTestId("update-now-button");
+    const reveal = async () => {
+      await expect
+        .poll(
+          async () => {
+            await app.clock.fastForward("31:00");
+            return restart.isVisible();
+          },
+          { timeout: 12_000, intervals: [1000] }
+        )
+        .toBe(true);
+      await expect(restart).toHaveText(/restart to update/i);
+    };
+    await reveal();
+    await info.attach("update-banner", {
+      body: await banner.screenshot(),
+      contentType: "image/png",
+    });
+    await banner.getByRole("button", { name: "Dismiss notification" }).click();
+    await expect(banner).toBeHidden();
+    await expect.poll(shell).toMatchObject(waiting);
+    await app.evaluate(() => window.dispatchEvent(new Event("focus")));
+    await reveal();
+
+    await Promise.all([app.waitForEvent("domcontentloaded"), restart.click()]);
+    await expect(login).toBeVisible({ timeout: 30_000 });
+    await expect.poll(shell).toMatchObject({ active: target, controlled: true, waiting: false });
+    // A promoted worker with the previous page's JavaScript is a split state.
+    const current = await shell();
+    const expectedEntry = await app.evaluate(async (cacheName) => {
+      if (!cacheName) throw new Error("Missing active shell cache");
+      const cachedPage = await caches.match("/index.html", { cacheName });
+      if (!cachedPage) throw new Error("Missing installed shell document");
+      const cached = new DOMParser().parseFromString(await cachedPage.text(), "text/html");
+      const path = cached.querySelector('script[type="module"][src]')?.getAttribute("src");
+      if (!path) throw new Error("Missing installed shell entry script");
+      return new URL(path, location.href).href;
+    }, current.activeCache);
+    expect(current.entry).toBe(expectedEntry);
+    await expect(banner).toBeHidden();
+    expect(qa.broadcasts).toEqual([]);
+  });
 });

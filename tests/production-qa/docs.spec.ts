@@ -568,7 +568,7 @@ const PENDING_LABELS = [
   "To upload",
   "Checking",
   "Can't upload",
-  "Didn't upload",
+  "Didn't send",
   "In review",
 ];
 
@@ -675,10 +675,10 @@ async function walkUnsentWork(qa: QaCase, path: string, drift: string[]): Promis
     if (!label) off("step 1", `${item} carries none of the labels the guide lists`);
   }
   const failedText = (await row(FAILED_TITLE).innerText()).replace(/\s+/g, " ");
-  if (!failedText.includes("Didn't upload"))
+  if (!failedText.includes("Didn't send"))
     off(
       "step 1",
-      `a failed upload is not labeled "Didn't upload" (its row reads "${failedText.replace(FAILED_TITLE, "").trim()}")`
+      `a failed upload is not labeled "Didn't send" (its row reads "${failedText.replace(FAILED_TITLE, "").trim()}")`
     );
   // Upload all needs a connection and an item ready to send, so offline it is read, not required.
   const sendAll = sheet.getByTestId("upload-all").or(sheet.getByTestId("prepare-uploads"));
