@@ -1,5 +1,6 @@
 // Lane A website cases (QA catalog tab "Green Goods Website"), signed out, read-only. Each title starts with
 // its catalog Test ID; the steps and expected results are the catalog's.
+import { parseHeroTitle } from "../../packages/app/vite/boot-hero-copy";
 import en from "../../packages/shared/src/i18n/en.json";
 import es from "../../packages/shared/src/i18n/es.json";
 import pt from "../../packages/shared/src/i18n/pt.json";
@@ -106,7 +107,9 @@ for (const language of ["pt", "es"] as const) {
       if (messages.includes("public.home.hero.lede")) {
         const hero = main.locator('[aria-labelledby="public-home-hero-title"]');
         await expect(hero.locator("#public-home-hero-title")).toHaveText(
-          words["public.home.hero.title"].replace(/<[^>]+>/g, "")
+          parseHeroTitle(words["public.home.hero.title"])
+            .map((line) => line.map((run) => run.text).join(""))
+            .join(" ")
         );
         await expect(
           hero.getByRole("link", { name: words["public.home.hero.exploreGardens"], exact: true })

@@ -315,8 +315,8 @@ test("ADM-097 Search groups pages, gardens and permitted actions and restores fo
     await expect(action).toBeVisible({ timeout: 30_000 });
     const title = await action.innerText();
     await query.fill(title);
-    await expect(options("Pages")).toHaveCount(0);
-    await expect(options("Actions").first()).toContainText(title);
+    // A live action or garden can have the same name as a page.
+    await expect(options("Actions").getByText(title, { exact: true }).first()).toBeVisible();
     await query.fill("");
   } else {
     await expect(options("Actions")).toHaveCount(0);
@@ -327,7 +327,6 @@ test("ADM-097 Search groups pages, gardens and permitted actions and restores fo
   );
   const other = names.find((name) => name && name !== original.name);
   await query.fill(other ?? original.name);
-  await expect(options("Pages").getByText("Review", { exact: true })).toHaveCount(0);
   const destination = options("Gardens").getByText(other ?? original.name, { exact: true });
   await destination.click();
   await expect(palette).toBeHidden();
