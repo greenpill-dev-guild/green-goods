@@ -18,7 +18,7 @@ provider activation remains separately gated in [extensions.todo.md](./extension
 
 ## Users and behavior
 
-- Steward: prove account control, select a permitted project, consent to public reports and inspect outcomes.
+- Steward: prove account control, select or create a permitted project after conformance, consent to public reports and inspect outcomes.
 - Garden integration manager: authorize or revoke the destination/grant under the role selected in phase 0.
 - Gardener/reviewer: retain proper attribution and evidence/privacy boundaries.
 - Operator: recover uncertain deliveries, inspect sanitized errors and pause publishing.
@@ -28,6 +28,10 @@ approvals across direct, queued and batch paths, validate source authority, pers
 project only permitted fields, and deliver native activity/evaluation/evidence/project records.
 Readback receipts establish Certified publication; actual Ma Earth display establishes visibility.
 Conflicting later reviews and public corrections need explicit semantics before broad automation.
+
+## December 31 setup boundary
+
+The local garden does not need an external identity. With Certified is intended to be self-service: first-time or returning sign-in, organization/group account chosen or created with community-controlled recovery, then native Create or Connect Project. A project is an organization-published `org.hypercerts.collection` of type `project`; a new project can contain no Work yet and is not certified impact or a grant application. Preview public details and confirm, write once, read back, save URI/CID and handle interrupted creation without duplication. D1–D4/D8–D9 gate these operations. Ma Earth reuse/discovery is explicitly unknown; prove the same project is listed/reusable with the partner, not just queryable through ATProto. Redirect to the provider and reconnect if necessary. Community-Owned Server and Blockchain are assisted through one Hub form ([PRD-1823](https://linear.app/green-goods/issue/PRD-1823)), not part of the first local build or automatic deployment. Green Goods does not host a private Space.
 
 ## Evidence and assumptions
 
@@ -46,7 +50,7 @@ in the topology memo; this plan keeps the durable Agent recommendation pending c
 |---|---|---|
 | Integration-manager authority | Explicit authorized Garden management role, verified separately from review attribution | Needs product/domain acceptance |
 | Personal link topology | BFF OAuth plus exact Green Goods account proof | Needs D2 proof |
-| External destination | Existing CGS group repository and project collection | Needs D3/D4/D9 proof |
+| External destination | Create or connect a CGS group repository and project collection in the Hub; fallback provider redirect/reconnect | Needs D1–D4/D9 proof; group recovery ownership required |
 | Reviewer model | Verified consenting reviewer DID; explicit Green Goods relationship | Needs D5 acceptance |
 | Report consent | Per-report preview first, versioned standing policy later | Needs D8 policy acceptance |
 | Effective decisions | Preserve current latest-timestamp semantics and conflicting-decision uncertainty; retain each source reviewer | Needs D6 fixtures |

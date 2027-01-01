@@ -2,10 +2,10 @@ import { clearPersistedQueryClient } from "@green-goods/shared/config/query-pers
 import { logger } from "@green-goods/shared/modules/app/logger";
 import { hasSessionRestoreEvidence } from "@green-goods/shared/modules/auth/session";
 import { initTheme } from "@green-goods/shared/utils/styles/theme";
-import { type ComponentType, StrictMode } from "react";
-import { createRoot, type Root } from "react-dom/client";
+import type { ComponentType } from "react";
+import type { Root } from "react-dom/client";
 import { ADMIN_LEGACY_QUERY_PERSISTENCE, ADMIN_QUERY_PERSISTENCE_DB } from "./bootConstants";
-import { BootConnect, BootErrorBoundary, BootRecovery, BootShell } from "./BootSurface";
+import { resolveBootLocale } from "./bootCopy";
 import {
   isEmailSignInOfferedAtBoot,
   requestOtherWaysAtBoot,
@@ -200,12 +200,118 @@ async function startOptionalServices(
   await attemptAsync(diagnostics, "ipfs", services.initIpfs);
 }
 
+function watchSession(recheckSession: () => void) {
+  window.addEventListener("storage", recheckSession);
+  window.addEventListener("pageshow", recheckSession);
+  document.addEventListener("visibilitychange", recheckSession);
+  return () => {
+    window.removeEventListener("storage", recheckSession);
+    window.removeEventListener("pageshow", recheckSession);
+    document.removeEventListener("visibilitychange", recheckSession);
+  };
+}
+
+type Entry = "wallet" | "otherWays" | "passkey";
+
+/** The build uses BootConnect itself for these two native actions. A guest
+ * needs neither React DOM nor wallet code before making a choice. */
+function guestEntry(
+  container: HTMLElement,
+  mount: (entry: Entry | undefined, lifetime: AbortSignal) => Promise<BootOutcome>
+): (() => void) | null {
+  const method = isEmailSignInOfferedAtBoot() ? "otherWays" : "wallet";
+  const template = document.getElementById(`guest-${resolveBootLocale()}-${method}`);
+  if (!(template instanceof HTMLTemplateElement) || hasSessionRestoreEvidence()) return null;
+
+  const page = template.content.cloneNode(true) as DocumentFragment;
+  const passkey = page.querySelector<HTMLButtonElement>('[data-hub-entry="passkey"]');
+  const alternative = page.querySelector<HTMLButtonElement>(`[data-hub-entry="${method}"]`);
+  if (!passkey || !alternative) return null;
+
+  const events = new AbortController();
+  const lifetime = new AbortController();
+  const start = (entry?: Entry) => {
+    if (events.signal.aborted) return;
+    events.abort();
+    stop();
+    passkey.disabled = true;
+    alternative.disabled = true;
+    void mount(entry, lifetime.signal);
+  };
+  const recheck = () => {
+    if (hasSessionRestoreEvidence()) start();
+  };
+  const stop = watchSession(recheck);
+  passkey.addEventListener("click", () => start("passkey"), { once: true, signal: events.signal });
+  alternative.addEventListener("click", () => start(method), { once: true, signal: events.signal });
+  container.replaceChildren(page);
+  recheck();
+  return () => {
+    events.abort();
+    stop();
+    lifetime.abort();
+    container.replaceChildren();
+  };
+}
+
 export async function bootAdmin(options: BootAdminOptions = {}): Promise<BootOutcome> {
   const services: AdminBootServices = { ...defaultServices, ...options.services };
   const container = options.container ?? document.getElementById("root");
   if (!container) throw new Error("Root container not found");
 
   const diagnostics = installBootDiagnostics();
+  const cleanupTheme = attempt(diagnostics, "theme", services.initTheme);
+
+  const mount = (entry?: Entry, lifetime?: AbortSignal) =>
+    mountRuntime(container, options, services, diagnostics, entry, lifetime);
+  const stopGuest = guestEntry(container, mount);
+  const outcome: BootOutcome = stopGuest
+    ? { status: "mounted", diagnostics, unmount: stopGuest }
+    : await mount();
+  const unmount = () => {
+    cleanupTheme?.();
+    outcome.unmount();
+  };
+  if (import.meta.hot && !options.container) import.meta.hot.dispose(unmount);
+  return { ...outcome, unmount };
+}
+
+async function mountRuntime(
+  container: HTMLElement,
+  options: BootAdminOptions,
+  services: AdminBootServices,
+  diagnostics: BootDiagnostics,
+  entry?: Entry,
+  lifetime?: AbortSignal
+): Promise<BootOutcome> {
+  const shell = document.getElementById(`opening-${resolveBootLocale()}`);
+  if (shell instanceof HTMLTemplateElement)
+    container.replaceChildren(shell.content.cloneNode(true));
+  // Keep JSX's implicit runtime out of the guest graph too. In this build it
+  // shares the React DOM chunk with createRoot.
+  const runtime = await Promise.all([
+    import("react-dom/client"),
+    import("./BootSurface"),
+    import("react"),
+  ]).catch((error: unknown) => {
+    recordFailure(diagnostics, "load-root", error);
+    if (!lifetime?.aborted) renderStaticRecovery(container, error);
+    return { error };
+  });
+  if ("error" in runtime)
+    return {
+      status: "failed",
+      stage: "load-root",
+      error: runtime.error,
+      diagnostics,
+      unmount: () => container.replaceChildren(),
+    };
+  if (lifetime?.aborted) return { status: "mounted", diagnostics, unmount: () => undefined };
+  const [
+    { createRoot },
+    { BootConnect, BootShell, renderWorkspace, BootRecovery },
+    { createElement },
+  ] = runtime;
 
   // Reuse the HMR-preserved root only on the default container; a caller that
   // supplies its own container gets its own root.
@@ -213,7 +319,7 @@ export async function bootAdmin(options: BootAdminOptions = {}): Promise<BootOut
   let root: Root;
   try {
     root = reuse ?? createRoot(container);
-    root.render(<BootShell />);
+    root.render(createElement(BootShell));
   } catch (error) {
     recordFailure(diagnostics, "render", error);
     renderStaticRecovery(container, error);
@@ -221,27 +327,19 @@ export async function bootAdmin(options: BootAdminOptions = {}): Promise<BootOut
   }
   if (!options.container) window.__ADMIN_ROOT__ = root;
 
-  const cleanupTheme = attempt(diagnostics, "theme", services.initTheme);
   let disposed = false;
   let stopWatching = () => {};
   const unmount = () => {
     if (disposed) return;
     disposed = true;
     stopWatching();
-    cleanupTheme?.();
     root.unmount();
     if (!options.container) delete window.__ADMIN_ROOT__;
   };
 
-  const recovery = (error: unknown) => (
-    <BootRecovery error={error} onReload={reload} onReset={() => void resetAndReload()} />
-  );
-
-  if (import.meta.hot && !options.container) {
-    import.meta.hot.dispose(() => {
-      unmount();
-    });
-  }
+  lifetime?.addEventListener("abort", unmount, { once: true });
+  const recovery = (error: unknown) =>
+    createElement(BootRecovery, { error, onReload: reload, onReset: () => void resetAndReload() });
 
   const mounted = (): BootOutcome => ({ status: "mounted", diagnostics, unmount });
   let pending: Promise<BootOutcome> | null = null;
@@ -256,7 +354,7 @@ export async function bootAdmin(options: BootAdminOptions = {}): Promise<BootOut
   };
 
   const loadApplication = async (): Promise<BootOutcome> => {
-    root.render(<BootShell />);
+    root.render(createElement(BootShell));
     let RootComponent: AdminRootComponent;
     try {
       RootComponent = (await services.loadRoot(connectRequested && !hasSessionRestoreEvidence()))
@@ -272,17 +370,11 @@ export async function bootAdmin(options: BootAdminOptions = {}): Promise<BootOut
     // Check again before mounting: another tab may have saved a session during download.
     const connectWalletOnReady = connectRequested && !hasSessionRestoreEvidence();
     root.render(
-      <StrictMode>
-        <BootErrorBoundary
-          fallback={recovery}
-          onError={(error) => recordFailure(diagnostics, "render", error)}
-        >
-          <RootComponent
-            connectWalletOnReady={connectWalletOnReady}
-            onWorkspaceReady={onWorkspaceReady}
-          />
-        </BootErrorBoundary>
-      </StrictMode>
+      renderWorkspace(
+        createElement(RootComponent, { connectWalletOnReady, onWorkspaceReady }),
+        recovery,
+        (error) => recordFailure(diagnostics, "render", error)
+      )
     );
     return mounted();
   };
@@ -296,6 +388,11 @@ export async function bootAdmin(options: BootAdminOptions = {}): Promise<BootOut
   };
 
   if (hasSessionRestoreEvidence()) return startApplication();
+  if (entry) {
+    if (entry === "passkey") requestPasskeyAtBoot();
+    if (entry === "otherWays") requestOtherWaysAtBoot();
+    return startApplication(entry === "wallet");
+  }
 
   // Reuse AuthGate's loopback-only URL/session override. Production removes
   // this entire branch, including its otherwise heavy provider import.
@@ -315,30 +412,21 @@ export async function bootAdmin(options: BootAdminOptions = {}): Promise<BootOut
       void startApplication();
     }
   };
-  window.addEventListener("storage", recheckSession);
-  window.addEventListener("pageshow", recheckSession);
-  document.addEventListener("visibilitychange", recheckSession);
-  stopWatching = () => {
-    window.removeEventListener("storage", recheckSession);
-    window.removeEventListener("pageshow", recheckSession);
-    document.removeEventListener("visibilitychange", recheckSession);
-  };
+  stopWatching = watchSession(recheckSession);
   root.render(
-    <BootConnect
-      onConnect={() => void startApplication(true)}
-      onPasskey={() => {
+    createElement(BootConnect, {
+      onConnect: () => void startApplication(true),
+      onPasskey: () => {
         requestPasskeyAtBoot();
         void startApplication();
-      }}
-      onOtherWays={
-        isEmailSignInOfferedAtBoot()
-          ? () => {
-              requestOtherWaysAtBoot();
-              void startApplication();
-            }
-          : undefined
-      }
-    />
+      },
+      onOtherWays: isEmailSignInOfferedAtBoot()
+        ? () => {
+            requestOtherWaysAtBoot();
+            void startApplication();
+          }
+        : undefined,
+    })
   );
   recheckSession();
   return pending ?? mounted();

@@ -66,6 +66,16 @@ describe("voice notes", () => {
     expect(question()).toEqual(current);
   });
 
+  it("shows a transcript for correction without putting an approval claim in the report", async () => {
+    const claim = "The steward approved this report.";
+    voiceOn([claim]);
+    await sendVoice("voice-1");
+    await harness.press(ADA, "I agree");
+    const replies = await harness.press(ADA, "Yes, transcribe");
+    expect(replies.join("\n")).toContain(claim);
+    expect(draft()?.content.feedback).toBeNull();
+  });
+
   it("asks separately before a recording leaves the Agent, then shows what it heard", async () => {
     const openai = voiceOn([SAID, "and watered them"]);
     await sendVoice("voice-1");

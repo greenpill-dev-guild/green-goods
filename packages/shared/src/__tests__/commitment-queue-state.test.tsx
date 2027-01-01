@@ -5,6 +5,7 @@ import { act, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { commitmentPoolingKeys } from "../config/query-keys/commitment-pooling";
+import { DEFAULT_CHAIN_ID } from "../config/default-chain";
 import { useCommitmentQueueState } from "../hooks/commitment-pooling/useCommitmentQueueState";
 import { jobQueueEventBus } from "../modules/job-queue/event-bus";
 import type { Job } from "../types/job-queue";
@@ -39,7 +40,7 @@ function creation(overrides: Partial<Job> = {}): Job {
     kind: "commitment",
     payload: { poolId: 7n, direction: 0, metadata: { title: "Prune" } },
     meta: {},
-    chainId: 42161,
+    chainId: DEFAULT_CHAIN_ID,
     userAddress: VIEWER,
     createdAt: 1,
     attempts: 0,
@@ -327,7 +328,7 @@ describe("useCommitmentQueueState", () => {
 
     await waitFor(() => expect(result.current.failedLinkWorkIds.has("0xabcd")).toBe(true));
     expect(result.current.failedLinkWorkIds.has("client-1")).toBe(true);
-    expect(mocks.getWorkCompletion).toHaveBeenCalledWith(VIEWER, 42161, "client-1");
+    expect(mocks.getWorkCompletion).toHaveBeenCalledWith(VIEWER, DEFAULT_CHAIN_ID, "client-1");
   });
 
   it("names the act still on this phone for its commitment, with why it waits", async () => {
@@ -351,6 +352,47 @@ describe("useCommitmentQueueState", () => {
     });
     // A creation names no commitment yet, so it is a pending create, not an act.
     expect(result.current.pendingActs.size).toBe(1);
+  });
+
+  it("isolates matching commitment IDs while switching accounts offline", async () => {
+    const other = "0x2222222222222222222222222222222222222222" as Address;
+    const chainId = DEFAULT_CHAIN_ID === 42161 ? 11155111 : 42161;
+    const mine = { ...takeUp(9n), chainId: undefined };
+    const proof = creation({
+      id: "proof",
+      kind: "evidence",
+      userAddress: other,
+      payload: { commitmentId: 9n },
+    });
+    const stale = creation({
+      id: "old",
+      kind: "workLink",
+      chainId,
+      attempts: 5,
+      payload: { commitmentId: 9n, clientWorkId: "old" },
+    });
+    mocks.getJobs.mockImplementation(async ({ userAddress }) =>
+      userAddress === VIEWER ? [mine, stale, { ...proof, userAddress: VIEWER, chainId }] : [proof]
+    );
+    onlineManager.setOnline(false);
+    try {
+      const { result, rerender } = renderHookWithProviders(
+        (viewer: Address) => useCommitmentQueueState(viewer),
+        { initialProps: VIEWER }
+      );
+      await waitFor(() => expect(result.current.pendingActs.get("9")?.jobId).toBe(mine.id));
+      expect(result.current.failedCount).toBe(0);
+      expect(result.current.proofJobs).toEqual([]);
+      expect(mocks.getWorkCompletion).not.toHaveBeenCalled();
+      rerender(other);
+      expect(result.current.takeUpIds.size).toBe(0);
+      await waitFor(() => expect(result.current.proofJobs).toEqual([proof]));
+      rerender(VIEWER);
+      await waitFor(() => expect(result.current.takeUpIds.has("9")).toBe(true));
+      expect(result.current.proofJobs).toEqual([]);
+    } finally {
+      onlineManager.setOnline(true);
+    }
   });
 
   it("preserves submission and confirmation as distinct pending operations", async () => {

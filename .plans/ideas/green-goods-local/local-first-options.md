@@ -4,6 +4,33 @@
 
 **Research date:** 13 November 2026. **Accepted preference:** Yjs for optional co-editing; encrypted record exchange remains the baseline. Automerge + Keyhive is an experimental research alternative. No installation or runtime proof. **14 November:** co-editing is a later lane (D16 in [spec.md](spec.md#decision-log)), and the Keyhive comparison is backlog research that gates nothing (R11). [Community sharing](community-sharing.md) owns confidentiality; [the comparison](collaboration-passkey-spike.md) owns C0a/C5 and E24/E25.
 
+## Three-path replication comparison
+
+**Decision, 31 December 2026 (Pacific): D205; [PRD-1822](https://linear.app/green-goods/issue/PRD-1822).** The earlier preference for signed, encrypted record exchange stays. Reopen the choice of replication machinery before building the full link. This comparison is separate from optional co-editing (D16/R11/E25), and no package has been selected, installed or tested in Green Goods.
+
+| Path | What it may supply | Remaining work and risks | Role |
+|---|---|---|---|
+| A. Shared + Dexie | Existing IndexedDB transaction and query foundations; a bounded record inventory and outbox built in Shared | Implement reconciliation, checkpoints, transfer flow control and restart behavior; smallest storage-model change but most custom sync code | Control |
+| B. RxDB | Browser database replication, persisted checkpoints, retry/lifecycle status, document conflicts and WebRTC message chunking | Custom offline pairing connection handler; authorization at every send; sealed per-audience records; RxDB schema/storage migration, not reuse of the existing authoritative Dexie tables by default. Apache-2.0 core; confirm package and optional premium plugin terms. | Established replication candidate |
+| C. Subduction (Automerge Repo 3 backend) | Signed peer identity, hash-based commit graph reconciliation, opaque payload fragments, pluggable storage and reconnect logic | Custom WebRTC adapter, persistent signer, default-deny peer sync policy (upstream default syncs everything), mapping signed immutable records, storage/receipt atomicity, media transfer and file fallback. Upstream preview/API stability, WASM/browser policy and exact licenses require verification. Not a reason to adopt Automerge documents or Keyhive. | Newer protocol candidate |
+
+The [RxDB WebRTC docs](https://rxdb.info/replication-webrtc.html) explain custom connection handlers and the default signaling dependency; the [replication lifecycle](https://rxdb.info/rx-replication-state.html) describes checkpoint reuse and observable progress. Use the free core, not an assumed premium storage or encryption feature ([licensing](https://rxdb.info/premium/)). [Subduction's source](https://github.com/inkandswitch/subduction) describes an early preview; [network adapters](https://automerge.org/docs/reference/subduction/networking/) and [sync policy](https://automerge.org/docs/reference/subduction/sync-policy/) describe the current documented direction. Pin actual versions before any approved test, not a documentation version. None of these sources is Green Goods device proof.
+
+### Queue and ownership boundary
+
+| Function | Owner |
+|---|---|
+| Missing-record discovery, transfer checkpoints, retry and flow control | Selected replication engine where supported, otherwise its narrow adapter |
+| Durable source and separately approved pending share intent; current consent and recipients; cancellation and dependency order; idempotent inbox/outbox and signed recipient receipts | Shared domain modules, with atomic writes in the owning store |
+| Review, approval, scarce claims, Voucher and other domain consequences | Hub and signed domain rules (D65, D66, D78, D79); not a sync or merge status |
+| Resumable model investigation/structured draft phases | Pi Durable, following [durable execution](durable-execution.md); no transport or decision authority |
+
+The engine reports transport state, not an application acknowledgement. A retry must not revive a withdrawn share, duplicate a reward, or silently resolve a scarcity clash. Grove carries sealed bytes while the Hub is closed or locked; no implicit key access. A closed browser cannot relay. Private local records stay outside the public upload queue.
+
+### Comparison outcome
+
+Run [E47](eval.md#e47-three-path-record-replication) as a synthetic bounded comparison, after the existing E26 prerequisite and before the full Slice 4 link. Use the identical signed record corpus, transport/pairing fixtures and authority rules for all paths; run on the D97 QA computer/browser profiles and emulators, not live gardens. Measure implemented adapter code, storage/bundle/memory, bytes, latency, bounded queues, recovery, security/permission behavior, license and ongoing maintenance. Record Pass/Fail/Unproven cases and exact dependency versions; select one engine only, or record no-go. The new dependency requires the owner's installation approval. Neither selection nor passing this comparison replaces E19 or E26, recovery drills or rehearsals. Retain the canonical sealed file export and a migration/rollback path independent of the engine.
+
 ## Keep the jobs separate
 
 | Job | Current Grove direction | What it does not provide |

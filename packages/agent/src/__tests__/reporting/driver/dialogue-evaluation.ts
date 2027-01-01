@@ -15,6 +15,7 @@ import {
   deterministicReading,
   readingOf,
   requestFor,
+  scenarioProfile,
   type Sample,
   type System,
 } from "./dialogue-scoring";
@@ -139,11 +140,11 @@ export async function runDialogueEvaluation(
           reading: deterministicReading(scenario, locale, text),
         }));
         await measure(base("pipeline"), (meter, signal) =>
-          readPipeline(request, text, meter, signal)
+          readPipeline(request, text, meter, signal, scenarioProfile(scenario))
         );
         await measure(base("planner"), async (meter, signal) => {
           const proposal = await planWithOpenAI({ ...openai, fetch: call }, request, signal, meter);
-          const validated = validateProposal(proposal, request);
+          const validated = validateProposal(proposal, request, scenarioProfile(scenario));
           return validated
             ? { reading: readingOf(validated, text) }
             : { reading: null, failure: "wrong_snapshot" };
@@ -157,7 +158,8 @@ export async function runDialogueEvaluation(
     request: InterpretationRequest,
     text: string,
     meter: ModelMeter,
-    signal: AbortSignal
+    signal: AbortSignal,
+    profile: ReturnType<typeof scenarioProfile>
   ): Promise<Partial<Sample>> {
     const [routing, extraction] = await Promise.allSettled([
       routeWithJev(
@@ -183,7 +185,7 @@ export async function runDialogueEvaluation(
       extract: extracted ? async () => extracted : unavailable,
     });
     const proposal = await proposeWithDeadline(interpreter, request, 1_000);
-    const validated = proposal ? validateProposal(proposal, request) : null;
+    const validated = proposal ? validateProposal(proposal, request, profile) : null;
     const reasons = [routing, extraction]
       .filter((settled) => settled.status === "rejected")
       .map((settled) => failureOf((settled as PromiseRejectedResult).reason));

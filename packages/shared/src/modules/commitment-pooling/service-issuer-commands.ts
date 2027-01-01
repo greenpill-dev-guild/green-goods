@@ -14,6 +14,7 @@ import {
   type ServiceIssuerChain,
 } from "./service-issuer-chain";
 import {
+  issuerAllowanceAmount,
   issuerAsset,
   issuerExchangeAction,
   issuerPool,
@@ -97,30 +98,6 @@ export async function prepareIssuerCall(
         action.amount,
       ]);
       break;
-    case "approveReserve":
-    case "revokeReserve":
-    case "approveExchange":
-    case "revokeExchange": {
-      const pool = action.kind.includes("Exchange");
-      const amount = "amount" in action ? action.amount : 0n;
-      const previous = pool ? state.poolAllowance : state.reserveAllowance;
-      if ("amount" in action && !positive(amount))
-        throw new Error("Finite approval must be positive; review a revoke separately");
-      if (
-        amount !== 0n &&
-        (!positive(amount) ||
-          amount > state.balance ||
-          (!pool && amount > asset.adapterAllowance!) ||
-          previous !== 0n)
-      )
-        throw new Error("Finite approval needs a zero allowance and sufficient reviewed reserve");
-      expected.allowance = amount;
-      command = call(asset.token.address, TokenABI as Abi, "approve", [
-        pool ? selectedPool!.deployment.address : route.adapter.address,
-        amount,
-      ]);
-      break;
-    }
     case "configureReserve":
       if (
         action.enabled &&
@@ -216,8 +193,24 @@ export async function prepareIssuerCall(
       ]);
       break;
     }
-    default:
-      throw new Error("Unsupported issuer operation");
+    default: {
+      const amount = issuerAllowanceAmount(action);
+      if (amount === null) throw new Error("Unsupported issuer operation");
+      const previous = exchange ? state.poolAllowance : state.reserveAllowance;
+      if (
+        amount > 0n &&
+        (amount > state.balance ||
+          (!exchange && amount > asset.adapterAllowance!) ||
+          previous !== 0n)
+      )
+        throw new Error("Finite approval needs a zero allowance and sufficient reviewed reserve");
+      expected.allowance = amount;
+      command = call(asset.token.address, TokenABI as Abi, "approve", [
+        exchange ? selectedPool!.deployment.address : route.adapter.address,
+        amount,
+      ]);
+      break;
+    }
   }
   return { call: command, state: issuerDigest({ state, extra }), expected, timestamp };
 }
@@ -239,7 +232,7 @@ export async function issuerReadback(
       typeof expected.balance === "bigint" &&
       (state.minted !== expected.minted || state.balance !== expected.balance)) ||
     ("allowance" in expected &&
-      (action.kind.includes("Exchange") ? state.poolAllowance : state.reserveAllowance) !==
+      (issuerExchangeAction(action) ? state.poolAllowance : state.reserveAllowance) !==
         expected.allowance)
   )
     matchesReceipt = false;

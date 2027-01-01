@@ -1,3 +1,4 @@
+import { confirmationAction } from "../commitment-pooling/job-identity";
 import type {
   CommitmentCreationPayload,
   CommitmentJobKind,
@@ -76,8 +77,10 @@ export function buildCommitmentContractCall(
     }
     case "confirmation": {
       const value = payload as CommitmentJobPayloadMap["confirmation"];
+      const action = confirmationAction(value);
+      if (!action) throw new Error("Invalid confirmation action");
       return {
-        functionName: value.action === "submit" ? "submitForConfirmation" : "confirmFulfillment",
+        functionName: action === "submit" ? "submitForConfirmation" : "confirmFulfillment",
         args: [value.commitmentId] as const,
       };
     }

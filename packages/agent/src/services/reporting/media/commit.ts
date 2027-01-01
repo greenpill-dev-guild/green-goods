@@ -6,6 +6,7 @@ import {
 } from "@green-goods/shared/modules/agent-reporting";
 import {
   commitContentChange,
+  questionProfileOf,
   EDITABLE_STATES,
   lifecycleState,
   StaleDraftError,
@@ -18,6 +19,7 @@ import { createLogger } from "../../logger";
 import { inTransaction } from "../database";
 import { type DraftRecord, loadReadableDraft } from "../drafts";
 import { acknowledgeFiles, FILE_AWAITED } from "../media-intake";
+import { acceptsModelFact, claimsOutcome, proposedInputs } from "../model-fields";
 import { participantWriter } from "../notify";
 import { activeAccount } from "../participants";
 import { openPrompt } from "../prompts";
@@ -135,8 +137,29 @@ export function giveUpOnAsset(core: ReportingCore, asset: ProcessedAsset): void 
   );
 }
 
-function changesFrom(asset: ProcessedAsset, result: ProcessingResult): FieldChange[] {
-  return (result.extraction?.facts ?? []).map((fact) => ({
+function changesFrom(
+  core: ReportingCore,
+  asset: ProcessedAsset,
+  result: ProcessingResult,
+  draft: DraftRecord
+): FieldChange[] {
+  const profile = questionProfileOf(core, draft);
+  const extracted = result.extraction?.facts ?? [];
+  const inputs = proposedInputs(
+    draft.snapshot?.definition.inputs ?? [],
+    extracted,
+    profile,
+    draft.content.details
+  );
+  const facts = extracted.filter((fact) =>
+    // A computed total comes from verified cells, not the model's quotation of one row.
+    acceptsModelFact(
+      fact.kind === "computed" ? { ...fact, original: undefined } : fact,
+      inputs,
+      result.transcript?.text ?? null
+    )
+  );
+  return facts.map((fact) => ({
     field: fact.field,
     value: fact.value,
     provenance: {
@@ -274,8 +297,8 @@ function commitInTransaction(
   // A photo the report did not keep, a repeat or one past the limit, gives it nothing the model
   // read from it either.
   const keptOut = result.evidence !== null && !content.evidence.some((p) => p.assetId === asset.id);
-  let changes = keptOut ? [] : changesFrom(asset, result);
-  if (result.transcript && !content.feedback) {
+  let changes = keptOut ? [] : changesFrom(core, asset, result, draft);
+  if (result.transcript && !content.feedback && !claimsOutcome(result.transcript.text)) {
     // The recording's words become the description, marked transcribed rather than typed.
     changes = [
       {

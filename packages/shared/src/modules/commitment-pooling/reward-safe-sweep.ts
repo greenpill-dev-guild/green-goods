@@ -39,6 +39,7 @@ const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 
 /** Why a move wasn't asked for, read before any signature. */
 type RewardSafeSweepRefusal =
+  | "invalid-intent"
   /** The retired Safe holds none of the token. */
   | "nothing-to-move"
   /** The record names the retired Safe as the garden's current Safe too. */
@@ -193,12 +194,16 @@ export async function sendRewardSafeSweep(input: {
   account: Address;
   /** The amount the steward was shown; a different balance now asks them to read again. */
   expectedAmount: bigint;
+  expectedTransactionHash: Hex;
   /** Whether the steward pressed Approve or Move; if signers/threshold changed, refuse instead of silently switching. */
-  intent?: "approve" | "move";
+  intent: "approve" | "move";
   /** Told as the move goes. Report-only. */
   onStep?: (step: RewardSafeSweepStep) => void;
 }): Promise<RewardSafeSweepOutcome> {
-  const { sender, chain, chainId, retired, account } = input;
+  const { sender, chain, chainId, retired, account, intent } = input;
+  if (intent !== "approve" && intent !== "move") {
+    return { status: "refused-before-asking", refusal: "invalid-intent" };
+  }
   const step = (next: RewardSafeSweepStep) => {
     try {
       input.onStep?.(next);
@@ -227,6 +232,9 @@ export async function sendRewardSafeSweep(input: {
   if (rewardSafeSweepSeatedElsewhere(current, account)) {
     return { status: "refused-before-asking", refusal: "another-steward-seated" };
   }
+  if (current.transaction.hash !== input.expectedTransactionHash) {
+    return { status: "refused-before-asking", refusal: "approvals-changed" };
+  }
   if (rewardSafeSweepNeedsSync(current, account)) {
     step("updating-signers");
     const sync = await sendRewardSafeSync({
@@ -245,8 +253,14 @@ export async function sendRewardSafeSweep(input: {
     if (current.status === "refused") {
       return { status: "refused-before-asking", refusal: current.refusal };
     }
+    // Claiming a seat can outlast the steward's authority to use it.
+    if (!current.viewerWearsHat)
+      return { status: "refused-before-asking", refusal: "not-a-steward" };
     if (current.amount !== input.expectedAmount) {
       return { status: "refused-before-asking", refusal: "balance-changed" };
+    }
+    if (current.transaction.hash !== input.expectedTransactionHash) {
+      return { status: "refused-before-asking", refusal: "approvals-changed" };
     }
     if (rewardSafeSweepNeedsSync(current, account)) {
       return { status: "refused-before-asking", refusal: "needs-sync" };
@@ -256,7 +270,7 @@ export async function sendRewardSafeSweep(input: {
   const { transaction, threshold, amount } = current;
   const others = current.approvedBy.filter((owner) => !same(owner, account));
   const completes = others.length + 1 >= threshold;
-  if (input.intent && completes !== (input.intent === "move")) {
+  if (intent !== (completes ? "move" : "approve")) {
     return { status: "refused-before-asking", refusal: "approvals-changed" };
   }
   if (!completes) {

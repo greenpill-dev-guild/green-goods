@@ -172,6 +172,9 @@ export async function sendWithCheckpoint({
           broadcastPendingAt: at,
           ...(reference ? { broadcast: reference } : {}),
         }));
+        // A session may change during the chain read or a checkpoint write.
+        // Until this check passes, the sender has not been released to broadcast.
+        await assertOwnership?.();
         intentRecorded = true;
       },
       onBatchReference: async (reference: BatchReference) => {

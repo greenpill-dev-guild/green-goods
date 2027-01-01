@@ -29,7 +29,7 @@ import type { Job } from "../../types/job-queue";
 import { logger } from "../app/logger";
 import { getCommitmentActivity } from "../commitment-pooling/data-activity";
 import { queryProcessedBlocks } from "../commitment-pooling/data-pool-funding-indexed-queries";
-import { hashWorkLinkPayload } from "../commitment-pooling/job-identity";
+import { confirmationAction, hashWorkLinkPayload } from "../commitment-pooling/job-identity";
 import type { CommitmentEventRecord } from "../commitment-pooling/types";
 import { resolveDeferredWorkIdentity } from "../commitment-pooling/work-identity";
 import { greenGoodsIndexer } from "../data/graphql-client";
@@ -199,7 +199,7 @@ async function workLinkLanded(
     : { status: "unknown" };
 }
 
-function actMatch(job: Job, payload: Record<string, unknown>): RowMatch {
+function actMatch(job: Job, payload: Record<string, unknown>): RowMatch | null {
   const caller = job.userAddress;
   switch (job.kind) {
     case "evidence":
@@ -208,10 +208,13 @@ function actMatch(job: Job, payload: Record<string, unknown>): RowMatch {
         same(row.actor, caller) &&
         typeof payload.cid === "string" &&
         row.data === payload.cid;
-    case "confirmation":
-      return payload.action === "submit"
+    case "confirmation": {
+      const action = confirmationAction(payload);
+      if (!action) return null;
+      return action === "submit"
         ? (row) => row.eventType === "READY_FOR_CONFIRMATION"
         : (row) => row.eventType === "CONFIRMATION_RECORDED" && same(row.actor, caller);
+    }
     default:
       return () => false;
   }
@@ -291,6 +294,7 @@ export function createCommitmentLandedLookup(deps: LookupDependencies): Stranded
       job.kind === "claim" && intentBlock !== undefined && deps.transactionMadeClaim
         ? takeUpByReceipt(job, payload, intentBlock, deps.transactionMadeClaim)
         : actMatch(job, payload);
+    if (!matches) return { status: "unknown" };
     // Read before the log, so it covers every row the log read can miss.
     const indexed = await processedBlock(chainId);
     const log = await findInLog(
