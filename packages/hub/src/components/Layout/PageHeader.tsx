@@ -88,7 +88,7 @@ export function PageHeader({
           <AdminTooltip content={backLink.label ?? "Go back"}>
             <Link
               to={backLink.to}
-              className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-lg border border-stroke-soft text-text-soft transition hover:text-text-sub active:scale-95 sm:h-10 sm:w-10"
+              className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-lg border border-stroke-soft text-text-soft transition hover:text-text-sub active:bg-text-strong/[0.08] sm:h-10 sm:w-10"
               aria-label={backLink.label ?? "Go back"}
             >
               <RiArrowLeftLine className="h-5 w-5" />

@@ -280,7 +280,7 @@ export function AccountProfileAvatarEditor({ fallbackInitials }: AccountProfileA
             </div>
           ) : null}
           {displayedError ? (
-            <p role="alert" className="type-body text-error-base">
+            <p role="alert" className="type-body text-error-dark">
               {displayedError}
             </p>
           ) : null}

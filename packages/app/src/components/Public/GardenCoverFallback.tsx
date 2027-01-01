@@ -81,11 +81,18 @@ export function GardenCoverFallback({
   return (
     <div
       aria-hidden="true"
-      className={cn("flex h-full w-full items-center justify-center", className)}
-      style={{
-        backgroundImage: `linear-gradient(${angle}deg, ${palette.ink} 0%, ${palette.soft} 100%)`,
-        color: palette.fg,
-      }}
+      className={cn(
+        "domain-cover-gradient flex h-full w-full items-center justify-center",
+        className
+      )}
+      style={
+        {
+          "--cover-angle": `${angle}deg`,
+          "--cover-start": palette.ink,
+          "--cover-end": palette.soft,
+          color: palette.fg,
+        } as React.CSSProperties
+      }
     >
       <span
         data-component="GardenCoverFallbackInitial"
