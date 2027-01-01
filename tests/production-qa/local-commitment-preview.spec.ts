@@ -18,6 +18,9 @@ test("QA-LOCAL-FORM Exercise the named-confirmer form without a Campaign", async
 
 interface SeedSource {
   commitmentId: string;
+  cycleId: string | null;
+  createdAt: number;
+  dueDate: string | null;
   metadataCID: string;
   claimMode: string;
   contributorPolicy: string;
@@ -48,7 +51,7 @@ test("ADM-135 Seed Another Like This copies the recorded answers and uses fresh 
       commitmentType:{_eq:SUPPORT_SERVICE},direction:{_eq:REQUEST},
       considerationRail:{_eq:CELO_SETTLEMENT},considerationAmount:{_gt:0}},
       order_by:{commitmentId:desc},limit:100){
-        commitmentId metadataCID claimMode contributorPolicy unitLabel targetUnits confirmers
+        commitmentId cycleId createdAt dueDate metadataCID claimMode contributorPolicy unitLabel targetUnits confirmers
         confirmationThreshold protocolFallbackEnabled considerationAmount
       }
     CommitmentCycle(where:{chainId:{_eq:$chain},poolId:{_eq:$pool},cycleType:{_eq:SEASON},state:{_eq:OPEN}}){
@@ -57,32 +60,55 @@ test("ADM-135 Seed Another Like This copies the recorded answers and uses fresh 
   }`,
     { chain: profile.chainId, pool: String(poolId) }
   );
-  const source = requests.find(
-    (item) =>
-      item.metadataCID &&
-      item.unitLabel &&
-      item.confirmers.some((address) => address.toLowerCase() !== signer.toLowerCase())
-  );
-  if (!source)
-    blocked(
-      "Needs a support request with a recorded G$ reward and a named confirmer other than the seeding steward."
-    );
-  const words = parseCommitmentMetadata(await metadata(hub, source.metadataCID));
-  if (
-    !words?.note ||
-    !words.reward ||
-    words.reward.goodDollarWei !== source.considerationAmount ||
-    words.rewardLegs?.length
-  )
-    blocked(
-      "Needs a pinned note and an unchanged dollar-denominated reward without additional payment legs."
-    );
   const season = seasons.find(
     (row) =>
       row.cycleId === String(pool.openSeasonCycleId) &&
       (!Number(row.endTime) || Number(row.endTime) * 1000 >= Date.now())
   );
 
+  const defaultCycle = season?.cycleId ?? "0";
+  // A copied cycle or deadline must be distinguishable from a fresh one. Creation
+  // is timestamped on chain after the wallet sets the deadline, so round to days.
+  const candidates = requests
+    .filter((item) => {
+      const days = Math.round((Number(item.dueDate) - item.createdAt) / 86_400);
+      return (
+        (item.cycleId ?? "0") !== defaultCycle &&
+        days > 0 &&
+        days !== 14 &&
+        item.metadataCID &&
+        item.unitLabel &&
+        item.confirmers.some((address) => address.toLowerCase() !== signer.toLowerCase())
+      );
+    })
+    .slice(0, 5);
+  // Each gateway read has its own retry budget. Keep the sample bounded and
+  // try older documents even when a newer one lacks the original reward.
+  const reads = await Promise.allSettled(
+    candidates.map(async (source) => {
+      const words = parseCommitmentMetadata(await metadata(hub, source.metadataCID));
+      if (
+        !words?.note ||
+        !words.reward ||
+        words.reward.goodDollarWei !== source.considerationAmount ||
+        words.rewardLegs?.length ||
+        words.rewardLegsUnreadable
+      )
+        return null;
+      return { source, words, note: words.note, reward: words.reward };
+    })
+  );
+  const match = reads.flatMap((read) =>
+    read.status === "fulfilled" && read.value ? [read.value] : []
+  )[0];
+  if (!match) {
+    const failure = reads.find((read) => read.status === "rejected");
+    if (failure) throw failure.reason;
+    blocked(
+      "Needs a support request with a different cycle and due period, an eligible named confirmer, a pinned note and an unchanged dollar-denominated G$ reward among the five sampled candidates."
+    );
+  }
+  const { source, words, note, reward } = match;
   const { panel } = await openInspector(hub, garden, source.commitmentId);
   await panel.getByRole("button", { name: "Seed Another Like This", exact: true }).click();
   await expect(hub).toHaveURL(
@@ -94,10 +120,8 @@ test("ADM-135 Seed Another Like This copies the recorded answers and uses fresh 
   const form = hub.getByRole("dialog", { name: "Seed Promises", exact: true });
   const next = form.getByRole("button", { name: "Next", exact: true });
   await expect(form.getByLabel(/^title/i)).toHaveValue(words.title, { timeout: 45_000 });
-  await expect(form.getByLabel(/^note/i)).toHaveValue(words.note);
-  await expect(form.getByLabel(/^what does this promise tie to/i)).toHaveValue(
-    season?.cycleId ?? "0"
-  );
+  await expect(form.getByLabel(/^note/i)).toHaveValue(note);
+  await expect(form.getByLabel(/^what does this promise tie to/i)).toHaveValue(defaultCycle);
   await expect(form.getByRole("radio", { name: /^support/i })).toBeChecked();
   await expect(form.getByRole("radio", { name: /the pool (?:asks|requests)/i })).toBeChecked();
   await test
@@ -125,7 +149,7 @@ test("ADM-135 Seed Another Like This copies the recorded answers and uses fresh 
   await expect(
     form.getByRole("checkbox", { name: /let the green goods team confirm/i })
   ).toBeChecked({ checked: source.protocolFallbackEnabled });
-  const cents = BigInt(words.reward.usdCents);
+  const cents = BigInt(reward.usdCents);
   const dollars = String(cents / 100n) + "." + String(cents % 100n).padStart(2, "0");
   await expect(form.getByLabel("Amount for each (USD)", { exact: true })).toHaveValue(dollars);
   await next.click();

@@ -14,6 +14,10 @@ import {
 
 test.use({ identity: "gardener" });
 
+async function expectTabCount(tab: Locator, count: number) {
+  await expect(tab.locator(".gg-count-badge")).toHaveText(count > 99 ? "99+" : String(count));
+}
+
 // Home now scopes the sheet to the active garden. These are role-specific
 // previews, not a verdict on the catalog's cross-garden grouping.
 for (const role of ["gardener", "steward"] as const) {
@@ -48,12 +52,24 @@ for (const role of ["gardener", "steward"] as const) {
           blocked("Needs a promise waiting on the garden's confirmation.");
         const count = await waiting.count();
         await expect(waiting.and(app.locator('[data-needs-you="true"]'))).toHaveCount(count);
-        await expect(confirm).toContainText(String(count));
+        await expectTabCount(confirm, count);
         return;
       }
       const live = sheet.getByTestId("tab-live");
       const empty = sheet.getByText("Nothing moving right now", { exact: true });
-      await expect(rows.first().or(empty).first()).toBeVisible(timeout);
+      // A folded row can represent several individual acts. Do not infer its badge
+      // or an empty direction from the number of visible rows.
+      const folded = sheet.locator(
+        '[data-component="HeldCopiesRow"], [data-component="CommitmentRow"] .gg-item-row-mark'
+      );
+      const requireSingles = async () => {
+        if (await folded.count())
+          blocked(
+            "Needs individual live promises without folded copies to reconcile badge and direction counts."
+          );
+      };
+      await expect(rows.or(folded).or(empty).first()).toBeVisible(timeout);
+      await requireSingles();
       await expect(confirm).toHaveCount(0);
       await info.attach("live", { body: await sheet.screenshot(), contentType: "image/png" });
       if (await empty.isVisible()) blocked("Needs live promises for the gardener.");
@@ -61,7 +77,7 @@ for (const role of ["gardener", "steward"] as const) {
       const needsYou = rows.and(app.locator('[data-needs-you="true"]'));
       const due = await needsYou.count();
       if (!due) blocked("Needs a live promise waiting on the gardener.");
-      await expect(live).toContainText(String(due));
+      await expectTabCount(live, due);
       const directions = await rows.evaluateAll((items) =>
         items.map((row) => row.getAttribute("data-direction"))
       );
@@ -72,6 +88,7 @@ for (const role of ["gardener", "steward"] as const) {
         const chip = kinds.getByRole("button", { name: label, exact: true });
         await chip.click();
         await expect(chip).toHaveAttribute("aria-pressed", "true");
+        await requireSingles();
         const matching = directions.filter((value) => value === direction);
         await expect(rows).toHaveCount(matching.length);
         expect(
@@ -79,7 +96,7 @@ for (const role of ["gardener", "steward"] as const) {
         ).toEqual(matching);
         if (!matching.length)
           await expect(sheet.getByText("Nothing of this kind is live right now.")).toBeVisible();
-        await expect(live).toContainText(String(due));
+        await expectTabCount(live, due);
       }
       await kinds.getByRole("button", { name: "All", exact: true }).click();
       await sheet.getByTestId("tab-over-time").click();
@@ -92,11 +109,9 @@ for (const role of ["gardener", "steward"] as const) {
       if (await noHistory.isVisible()) blocked("Needs settled promises in the selected garden.");
       await expect(history.locator("dd")).toHaveText(/^\d+ kept · \d+ lapsed$/);
       await live.click();
-      const single = needsYou.filter({ hasNot: app.locator(".gg-item-row-mark") }).first();
-      await expect(needsYou.first()).toBeVisible(timeout);
-      if (!(await single.count()))
-        blocked("Needs a single live promise outside a group of copies.");
-      await single.click();
+      await expect(rows.or(folded).first()).toBeVisible(timeout);
+      await requireSingles();
+      await needsYou.first().click();
       await expect(sheet).toBeHidden();
       await expect(app).toHaveURL(
         (url) =>
