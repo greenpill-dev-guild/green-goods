@@ -106,13 +106,23 @@ for (const role of ["gardener", "steward"] as const) {
         .filter({ has: app.getByText(profile.gardenName, { exact: true }) });
       const noHistory = sheet.getByText("Nothing settled yet", { exact: true });
       await expect(history.or(noHistory).first()).toBeVisible(timeout);
-      await info.attach("history", { body: await sheet.screenshot(), contentType: "image/png" });
       if (await noHistory.isVisible()) blocked("Needs settled promises in the selected garden.");
       await expect(history.locator("dd")).toHaveText(/^\d+ kept · \d+ lapsed$/);
-      await expect(rows.first()).toBeVisible(timeout);
-      const dueInHistory = await needsYou.count();
-      if (dueInHistory) await expectTabCount(historyTab, dueInHistory);
-      else await expect(historyTab.locator(".gg-count-badge")).toHaveCount(0);
+      // Booking reads can finish after the settled rows render. Only a positive
+      // fixture can prove this badge here. An initial zero is inconclusive.
+      try {
+        await needsYou.first().waitFor({ state: "visible", ...timeout });
+      } catch (error) {
+        if (!(error instanceof Error) || error.name !== "TimeoutError") throw error;
+        blocked("Needs a settled promise with a booking action waiting on this gardener.");
+      }
+      await expect(async () => {
+        const dueInHistory = await needsYou.count();
+        expect(dueInHistory).toBeGreaterThan(0);
+        await expectTabCount(historyTab, dueInHistory);
+        expect(await needsYou.count()).toBe(dueInHistory);
+      }).toPass(timeout);
+      await info.attach("history", { body: await sheet.screenshot(), contentType: "image/png" });
       await live.click();
       await expect(rows.or(folded).first()).toBeVisible(timeout);
       await requireSingles();
