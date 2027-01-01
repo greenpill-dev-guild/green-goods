@@ -216,8 +216,9 @@ export class Harness {
   }
 
   /** Simulates a process restart: the database file survives, in-memory state does not. */
-  restart(): void {
+  restart(whileClosed?: (directory: string) => void): void {
     this.core.db.close();
+    whileClosed?.(this.dir);
     this.core = this.open();
   }
 
