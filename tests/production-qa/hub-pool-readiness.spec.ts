@@ -801,9 +801,7 @@ test("ADM-142 Removing a tray promise keeps the other row and the current review
   expect(qa.writes).toHaveLength(0);
 });
 
-// The Hub removes tray rows only. Explicitly switch to the next promise before
-// removing the old one. This cannot prove the catalog's automatic handoff.
-test("QA-PREVIEW-ADM-143 Switching the review before removal preserves each remaining promise", async ({
+test("ADM-219 Switching the review before removal preserves each remaining promise", async ({
   qa,
 }, info) => {
   const { hub, form, tray } = await threeSupportPromises(qa);
@@ -819,6 +817,12 @@ test("QA-PREVIEW-ADM-143 Switching the review before removal preserves each rema
     await reviewSeed(form);
     await tray.getByRole("button", { name: "Remove " + outgoing, exact: true }).click();
     await expect(review).not.toContainText(outgoing);
+    if (current === "second") {
+      const remaining = tray.getByRole("listitem");
+      await expect(remaining).toHaveCount(1);
+      await expect(remaining).toContainText("QA first tray promise");
+      await expect(remaining).toContainText("2 visits each");
+    }
     await expect(review.getByText(incoming, { exact: true })).toBeVisible();
     await expect(review.getByText(visits + " visits", { exact: true })).toBeVisible();
     await expect(form.getByRole("button", { name: create, exact: true })).toBeEnabled();
@@ -927,17 +931,29 @@ async function openRewardStep(qa: QaCase, title: string) {
   return { hub, form, reward, next };
 }
 
-// The current wizard takes the token and payer from the garden configuration.
-// Free-form external token and payer entry are outside this preview.
-test("QA-PREVIEW-ADM-158 USDC rewards respect six decimals and show the configured paying Safe", async ({
+// A run has one designated garden. Both configurations are needed for a full verdict.
+test("QA-PREVIEW-ADM-220 USDC reward choices follow the garden's paying Safe", async ({
   qa,
 }, info) => {
   const garden = profile.gardenAddress?.toLowerCase();
   const payment = rewardSafes.safes.find((entry) => entry.garden.toLowerCase() === garden);
-  if (profile.chainId !== rewardSafes.chainId || !payment)
-    blocked("Needs a designated Arbitrum garden with a recorded USDC Safe.");
+  if (profile.chainId !== rewardSafes.chainId || !garden)
+    blocked("Needs a designated Arbitrum garden.");
   const { hub, form, reward, next } = await openRewardStep(qa, "QA USDC reward preview");
-  await reward.getByRole("radio", { name: /^USDC\b/ }).click();
+  const usdc = reward.getByRole("radio", { name: /^USDC\b/ });
+  if (!payment) {
+    await expect(reward.getByRole("radio", { name: /^No\b/i })).toBeVisible();
+    await expect(usdc).toHaveCount(0);
+    await expect(reward.getByLabel("Amount for each (USDC)", { exact: true })).toHaveCount(0);
+    await info.attach("without-safe", {
+      body: await reward.screenshot(),
+      contentType: "image/png",
+    });
+    await discard(hub, form);
+    expect(qa.writes).toHaveLength(0);
+    return;
+  }
+  await usdc.click();
   const amount = reward.getByLabel("Amount for each (USDC)", { exact: true });
   const error = reward.getByText(
     "Enter a positive USDC amount with up to six decimal places, like 20.000001.",
@@ -945,6 +961,10 @@ test("QA-PREVIEW-ADM-158 USDC rewards respect six decimals and show the configur
   );
   await amount.fill("2.5000001");
   await expect(error).toBeVisible();
+  await info.attach("precision-error", {
+    body: await reward.screenshot(),
+    contentType: "image/png",
+  });
   await amount.fill("2.500000");
   await expect(error).toHaveCount(0);
   await info.attach("usdc-field", { body: await reward.screenshot(), contentType: "image/png" });

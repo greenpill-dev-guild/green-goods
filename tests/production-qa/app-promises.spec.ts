@@ -18,12 +18,12 @@ async function expectTabCount(tab: Locator, count: number) {
   await expect(tab.locator(".gg-count-badge")).toHaveText(count > 99 ? "99+" : String(count));
 }
 
-// Home now scopes the sheet to the active garden. These are role-specific
-// previews, not a verdict on the catalog's cross-garden grouping.
+// Each profile checks one role in one garden. Switching gardens and proving
+// which service bookings need action require the full multi-garden fixture.
 for (const role of ["gardener", "steward"] as const) {
   test.describe("Promise drawer as " + role, () => {
     test.use({ identity: role });
-    test(`QA-PREVIEW-PWA-102 Active garden promise tabs and filters (${role})`, async ({
+    test(`QA-PREVIEW-PWA-163 Active garden promise tabs and filters (${role})`, async ({
       qa,
     }, info) => {
       if (!profile.gardenName || !profile.gardenAddress) blocked("Needs a designated QA garden.");
@@ -99,7 +99,8 @@ for (const role of ["gardener", "steward"] as const) {
         await expectTabCount(live, due);
       }
       await kinds.getByRole("button", { name: "All", exact: true }).click();
-      await sheet.getByTestId("tab-over-time").click();
+      const historyTab = sheet.getByTestId("tab-over-time");
+      await historyTab.click();
       const history = sheet
         .locator('[data-component="FactRow"]')
         .filter({ has: app.getByText(profile.gardenName, { exact: true }) });
@@ -108,6 +109,10 @@ for (const role of ["gardener", "steward"] as const) {
       await info.attach("history", { body: await sheet.screenshot(), contentType: "image/png" });
       if (await noHistory.isVisible()) blocked("Needs settled promises in the selected garden.");
       await expect(history.locator("dd")).toHaveText(/^\d+ kept · \d+ lapsed$/);
+      await expect(rows.first()).toBeVisible(timeout);
+      const dueInHistory = await needsYou.count();
+      if (dueInHistory) await expectTabCount(historyTab, dueInHistory);
+      else await expect(historyTab.locator(".gg-count-badge")).toHaveCount(0);
       await live.click();
       await expect(rows.or(folded).first()).toBeVisible(timeout);
       await requireSingles();
