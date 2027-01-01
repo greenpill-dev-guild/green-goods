@@ -74,7 +74,7 @@ async function expectNoAccess(hub: Page, path: string) {
 
 // Campaign jars use the Team Hat. Being able to deploy a garden is a separate permission.
 // Check the supplied identity only and never turn one role's evidence into a complete pass.
-test("QA-PREVIEW-ADM-105 Campaign jar links enforce protocol access and stay in the protocol garden", async ({
+test("QA-PREVIEW-ADM-218 Campaign jar links enforce protocol access and stay in the protocol garden", async ({
   qa,
 }, info) => {
   const address = identityAddress("steward");

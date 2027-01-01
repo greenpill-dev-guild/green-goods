@@ -18,12 +18,12 @@ async function expectTabCount(tab: Locator, count: number) {
   await expect(tab.locator(".gg-count-badge")).toHaveText(count > 99 ? "99+" : String(count));
 }
 
-// Home now scopes the sheet to the active garden. These are role-specific
-// previews, not a verdict on the catalog's cross-garden grouping.
+// Each profile checks one role in one garden. Switching gardens and proving
+// which service bookings need action require the full multi-garden fixture.
 for (const role of ["gardener", "steward"] as const) {
   test.describe("Promise drawer as " + role, () => {
     test.use({ identity: role });
-    test(`QA-PREVIEW-PWA-102 Active garden promise tabs and filters (${role})`, async ({
+    test(`QA-PREVIEW-PWA-163 Active garden promise tabs and filters (${role})`, async ({
       qa,
     }, info) => {
       if (!profile.gardenName || !profile.gardenAddress) blocked("Needs a designated QA garden.");
@@ -99,15 +99,30 @@ for (const role of ["gardener", "steward"] as const) {
         await expectTabCount(live, due);
       }
       await kinds.getByRole("button", { name: "All", exact: true }).click();
-      await sheet.getByTestId("tab-over-time").click();
+      const historyTab = sheet.getByTestId("tab-over-time");
+      await historyTab.click();
       const history = sheet
         .locator('[data-component="FactRow"]')
         .filter({ has: app.getByText(profile.gardenName, { exact: true }) });
       const noHistory = sheet.getByText("Nothing settled yet", { exact: true });
       await expect(history.or(noHistory).first()).toBeVisible(timeout);
-      await info.attach("history", { body: await sheet.screenshot(), contentType: "image/png" });
       if (await noHistory.isVisible()) blocked("Needs settled promises in the selected garden.");
       await expect(history.locator("dd")).toHaveText(/^\d+ kept · \d+ lapsed$/);
+      // Booking reads can finish after the settled rows render. Only a positive
+      // fixture can prove this badge here. An initial zero is inconclusive.
+      try {
+        await needsYou.first().waitFor({ state: "visible", ...timeout });
+      } catch (error) {
+        if (!(error instanceof Error) || error.name !== "TimeoutError") throw error;
+        blocked("Needs a settled promise with a booking action waiting on this gardener.");
+      }
+      await expect(async () => {
+        const dueInHistory = await needsYou.count();
+        expect(dueInHistory).toBeGreaterThan(0);
+        await expectTabCount(historyTab, dueInHistory);
+        expect(await needsYou.count()).toBe(dueInHistory);
+      }).toPass(timeout);
+      await info.attach("history", { body: await sheet.screenshot(), contentType: "image/png" });
       await live.click();
       await expect(rows.or(folded).first()).toBeVisible(timeout);
       await requireSingles();
