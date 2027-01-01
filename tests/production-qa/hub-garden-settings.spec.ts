@@ -3,27 +3,27 @@ import {
   getVaultAssetDecimals,
   getVaultAssetSymbol,
 } from "../../packages/shared/src/utils/blockchain/vaults";
-import { go, observeReads, signedInReview } from "./hub-review";
+import { go, observeGardenRead, signedInReview } from "./hub-review";
 import { blocked, expect, profile, signInHub, skipTermsWhenAsked, test } from "./qa-test";
 
 test.use({ identity: "steward" });
 
 test("ADM-180 Health, Community and the vault show each held asset separately", async ({ qa }) => {
   if (!profile.gardenAddress || !profile.chainId) blocked("Needs a designated garden and chain.");
-  const hub = await signedInReview(qa);
-  const read = observeReads(hub);
-  await go(hub, "/garden/health");
-  const vaults = await read<{
+  const read = observeGardenRead<{
     id: string;
     garden: string;
     asset: string;
     totalDeposited: string;
     totalWithdrawn: string;
-  }>("GardenVaultsByGarden", "GardenVault");
+  }>(qa, "GardenVaultsByGarden", "GardenVault");
+  const hub = await signedInReview(qa);
+  await go(hub, "/garden/health");
+  const vaults = await read(profile.gardenAddress);
   // Reconcile the visible amounts with each vault's own deposits and withdrawals.
   const net = new Map<string, bigint>();
   for (const vault of vaults) {
-    if (vault.garden.toLowerCase() !== profile.gardenAddress) continue;
+    if (vault.garden.toLowerCase() !== profile.gardenAddress.toLowerCase()) continue;
     const asset = vault.asset.toLowerCase();
     const balance = BigInt(vault.totalDeposited) - BigInt(vault.totalWithdrawn);
     if (balance > 0n) net.set(asset, (net.get(asset) ?? 0n) + balance);

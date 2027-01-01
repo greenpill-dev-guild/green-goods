@@ -68,6 +68,52 @@ export function field(record: Attestation, name: string) {
   return fields.find((f) => f.name === name)?.value.value;
 }
 
+// Review can populate both lists during sign-in. Keep the selected garden's
+// response body before a later navigation restores it from the persisted cache.
+export function observeGardenRead<T>(
+  qa: QaCase,
+  operation: "GardenVaultsByGarden" | "GardenHypercerts",
+  key: "GardenVault" | "Hypercert"
+) {
+  const replies = new Map<string, Promise<{ rows?: T[] }>>();
+  qa.browser.context.on("response", (response) => {
+    const request = response.request();
+    if (request.method() !== "POST" || !request.postData()?.includes(operation)) return;
+    let payload;
+    try {
+      payload = request.postDataJSON();
+    } catch {
+      return;
+    }
+    if (/\bquery\s+(\w+)/.exec(payload?.query)?.[1] !== operation) return;
+    const garden = payload.variables?.gardenId ?? payload.variables?.garden;
+    if (typeof garden !== "string" || !isAddress(garden, { strict: false })) return;
+    replies.set(
+      garden.toLowerCase(),
+      response
+        .json()
+        .then((body) =>
+          response.ok() && !body.errors?.length && Array.isArray(body.data?.[key])
+            ? { rows: body.data[key] as T[] }
+            : {}
+        )
+        .catch(() => ({}))
+    );
+  });
+  return async (garden: string) => {
+    const id = garden.toLowerCase();
+    await expect
+      .poll(() => replies.has(id), {
+        message: "the Hub read " + operation + " for the selected garden",
+        timeout: 25_000,
+      })
+      .toBe(true);
+    const reply = await replies.get(id);
+    expect(reply?.rows, operation + " returned its rows").toBeDefined();
+    return reply!.rows!;
+  };
+}
+
 // Observe the Hub's own successful GraphQL reads. The cases compare the UI to its
 // underlying records without calling a second endpoint or exposing a wallet address.
 export function observeReads(hub: Page) {

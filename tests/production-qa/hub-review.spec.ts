@@ -8,6 +8,7 @@ import {
   field,
   go,
   observeReads,
+  observeGardenRead,
   results,
   rows,
   settledRows,
@@ -211,23 +212,22 @@ test("ADM-193 Assessments list the garden's records and open the attestation", a
 test("ADM-194 Hypercerts lists minted records in order and opens the selected record", async ({
   qa,
 }) => {
+  const read = observeGardenRead<{
+    id: string;
+    garden: string;
+    mintedAt: string;
+    attestationCount: number;
+  }>(qa, "GardenHypercerts", "Hypercert");
   const hub = await signedInReview(qa);
   await stage(hub, "/review/assess", "Assessments");
   if (!(await (await settledRows(hub, "No assessments yet")).count()))
     blocked("Needs an assessment in the QA garden to check it stays out of Hypercerts.");
-
-  const read = observeReads(hub);
   await stage(hub, "/review/certify", "Hypercerts");
   const cards = await settledRows(hub, "No hypercerts yet");
   const selected = new URL(hub.url()).searchParams.get("gardenId");
-  expect(selected).toBeTruthy();
-  const minted = (
-    await read<{ id: string; garden: string; mintedAt: string; attestationCount: number }>(
-      "GardenHypercerts",
-      "Hypercert"
-    )
-  )
-    .filter((row) => row.garden.toLowerCase() === selected?.toLowerCase())
+  if (!selected) blocked("Needs a selected garden to compare its minted records.");
+  const minted = (await read(selected))
+    .filter((row) => row.garden.toLowerCase() === selected.toLowerCase())
     .sort((a, b) => Number(b.mintedAt) - Number(a.mintedAt));
   if (!minted.length) {
     await expect(cards).toHaveCount(0);

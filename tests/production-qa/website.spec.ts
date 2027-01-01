@@ -103,6 +103,23 @@ for (const language of ["pt", "es"] as const) {
       await expect(page.getByRole("button", { name: /language|idioma|língua/i })).toHaveCount(0);
       const candidates = messages.map((key) => main.getByText(words[key], { exact: true }));
       await expect(candidates.reduce((a, b) => a.or(b)).first()).toBeVisible({ timeout: 30_000 });
+      if (messages.includes("public.home.hero.lede")) {
+        const hero = main.locator('[aria-labelledby="public-home-hero-title"]');
+        await expect(hero.locator("#public-home-hero-title")).toHaveText(
+          words["public.home.hero.title"].replace(/<[^>]+>/g, "")
+        );
+        await expect(
+          hero.getByRole("link", { name: words["public.home.hero.exploreGardens"], exact: true })
+        ).toBeVisible();
+        await expect(
+          hero.getByRole("link", { name: words["public.home.hero.support"], exact: true })
+        ).toBeVisible();
+        const evidence = main.getByTestId("home-evidence");
+        await evidence.scrollIntoViewIfNeeded();
+        await expect(
+          evidence.getByText(words["public.home.proof.title"], { exact: true })
+        ).toBeVisible({ timeout: 30_000 });
+      }
       // Compare editorial copy only. Community names and work records can be in any language.
       const visible = (await main.innerText()).replace(/\s+/g, " ");
       const fallback = Object.entries(en).filter(

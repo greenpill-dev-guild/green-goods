@@ -354,14 +354,22 @@ test("ADM-102 Create and Edit name a missing title and a dirty edit asks before 
   qa,
 }) => {
   const hub = await openHub(qa);
+  await hub.setViewportSize({ width: 1280, height: 900 });
   await visit(hub, "/actions");
   const gate = hub.getByTestId("unauthorized");
-  const create = hub.getByRole("button", { name: /^Create (?:Your First )?Action$/ });
-  await expect(gate.or(create).first()).toBeVisible({ timeout: 45_000 });
+  const workspace = hub.locator('[data-component="ActionsWorkspace"]');
+  await expect(gate.or(workspace).first()).toBeVisible({ timeout: 45_000 });
   if (await gate.isVisible()) {
     await expect(gate).toContainText("You don't have permission to access this area.");
     blocked("Needs the protocol team's Actions permission on the QA identity.");
   }
+  const first = workspace.locator('div[aria-label="Actions"] button').first();
+  const empty = workspace.getByText("No actions yet", { exact: true });
+  await expect(first.or(empty).first()).toBeVisible({ timeout: 30_000 });
+  if (await empty.isVisible()) blocked("Needs an existing action to open in the editor.");
+  const create = workspace.locator('[data-action-id="create-action"]');
+  if (!(await create.isVisible()))
+    blocked("Needs protocol-team management access, not just read access.");
 
   await create.click();
   const wizard = hub.getByRole("dialog", { name: "Create Action" });
@@ -373,11 +381,6 @@ test("ADM-102 Create and Edit name a missing title and a dirty edit asks before 
   await wizard.getByRole("button", { name: "Cancel", exact: true }).click();
   await expect(wizard).toBeHidden();
 
-  const first = hub
-    .locator('[data-component="ActionsWorkspace"] div[aria-label="Actions"] button')
-    .first();
-  if (await hub.getByRole("button", { name: "Create Your First Action" }).isVisible())
-    blocked("Needs an existing action to open in the editor.");
   await first.click();
   await hub.getByRole("button", { name: "Edit", exact: true }).click();
   const edit = hub.getByRole("dialog").filter({ has: hub.locator("#action-title") });
