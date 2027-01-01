@@ -335,18 +335,34 @@ test("QA-PREVIEW-PUB-050 Android shows manual steps, a Brave handoff and the ins
       });
       await cdp.send("Emulation.setTouchEmulationEnabled", { enabled: true });
       await page.addInitScript((variant) => {
+        // Keep the manual steps deterministic if Chrome considers the site installable.
+        window.addEventListener(
+          "beforeinstallprompt",
+          (event) => {
+            event.preventDefault();
+            event.stopImmediatePropagation();
+          },
+          { capture: true }
+        );
         if (variant === "brave")
           Object.defineProperty(navigator, "brave", { value: { isBrave: async () => true } });
         Object.defineProperty(navigator, "getInstalledRelatedApps", {
           value: async () => (variant === "installed" ? [{ platform: "webapp" }] : []),
         });
       }, mode);
-      await page.goto(new URL("/?presentation=website", profile.appOrigin).href);
+      const source = new URL("/?presentation=website", profile.appOrigin);
+      await page.goto(source.href);
+      const intent = `intent://${source.host}/home/#Intent;scheme=${source.protocol.slice(0, -1)};`;
       const action = page.locator("main [data-install-action]:visible").first();
       if (mode === "installed") {
         await expect(action).toHaveText("Open App", loadTime);
         await expect(action).toHaveAttribute("data-install-action", "open-app");
-        await expect(action).toHaveAttribute("href", /\/home\//);
+        const fallback = new URL(source);
+        fallback.searchParams.set("ggAppLaunch", "0,0");
+        await expect(action).toHaveAttribute(
+          "href",
+          `${intent}S.browser_fallback_url=${encodeURIComponent(fallback.href)};end`
+        );
       } else {
         await expect(action).toHaveText("Install App", loadTime);
         await action.click();
@@ -354,10 +370,7 @@ test("QA-PREVIEW-PUB-050 Android shows manual steps, a Brave handoff and the ins
         if (mode === "brave") {
           const chrome = dialog.getByRole("link", { name: "Open in Chrome", exact: true });
           await expect(chrome).toBeVisible();
-          await expect(chrome).toHaveAttribute(
-            "href",
-            /^intent:\/\/.+\/home\/#Intent;.*package=com\.android\.chrome;end$/
-          );
+          await expect(chrome).toHaveAttribute("href", `${intent}package=com.android.chrome;end`);
         } else {
           const steps = dialog.getByRole("listitem");
           await expect(steps).toHaveCount(2);
