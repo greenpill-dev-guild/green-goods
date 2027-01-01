@@ -52,8 +52,8 @@ export const AdminSelectableCard = React.forwardRef<HTMLButtonElement, AdminSele
         data-selected={selected ? "true" : "false"}
         className={cn(
           "relative flex h-full w-full items-start gap-3 rounded-[var(--m3-shape-md)] border px-3.5 py-3 text-left",
-          "transition-[background-color,border-color,box-shadow,color,transform] duration-[var(--spring-spatial-fast-duration)] ease-[var(--spring-spatial-fast-easing)]",
-          "active:scale-[0.99]",
+          "transition-[background-color,border-color,box-shadow,color] duration-[var(--spring-spatial-fast-duration)] ease-[var(--spring-spatial-fast-easing)]",
+          "active:bg-[rgb(var(--m3-on-surface)/0.08)]",
           "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[rgb(var(--tone-focus-ring,var(--m3-primary)))]",
           selected
             ? "border-[rgb(var(--tone-on-surface-accent,var(--m3-primary)))] bg-[rgb(var(--tone-action,var(--m3-primary))/0.1)] text-[rgb(var(--m3-on-surface))] shadow-[inset_0_0_0_1px_rgb(var(--tone-action,var(--m3-primary))/0.16)]"

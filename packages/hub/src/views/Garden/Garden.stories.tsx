@@ -139,8 +139,8 @@ export const Overview: Story = {
       ).toBeGreaterThan(0);
       await waitFor(() => expectAdminShellDarkPalette(canvasElement));
       await waitFor(() =>
-        expectAllVisibleSelectorContrast(canvasElement, ".text-primary-base", {
-          label: "Garden primary action links",
+        expectAllVisibleSelectorContrast(canvasElement, '.gg-button[data-emphasis="primary"]', {
+          label: "Garden primary actions",
         })
       );
     });

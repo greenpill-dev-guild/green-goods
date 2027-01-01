@@ -212,7 +212,7 @@ function ApprovalGateInner({ children }: { children: React.ReactNode }) {
             }
             variant="warning"
           />
-          {error && <p className="mt-3 type-meta text-error-base">{error.message}</p>}
+          {error && <p className="mt-3 type-meta text-error-dark">{error.message}</p>}
 
           <div className="mt-4 flex flex-wrap items-center gap-2">
             <Button
@@ -254,7 +254,7 @@ function ApprovalStep({
           approved ? "border-success-base bg-success-lighter" : "border-stroke-soft bg-bg-white"
         }`}
       >
-        {approved && <RiCheckLine className="h-3 w-3 text-success-base" aria-hidden />}
+        {approved && <RiCheckLine className="h-3 w-3 text-success-dark" aria-hidden />}
       </div>
       <div className="min-w-0">
         <span

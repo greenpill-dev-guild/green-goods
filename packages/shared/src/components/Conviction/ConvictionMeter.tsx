@@ -77,8 +77,7 @@ export function ConvictionMeter({
   const fillStyle: CSSProperties = {
     width: `${safeConviction}%`,
     background: "var(--g-action, rgb(var(--primary-action)))",
-    transition:
-      "width var(--spring-spatial-slow-duration, 600ms) var(--spring-spatial-slow-easing, cubic-bezier(0.16, 1, 0.3, 1))",
+    transition: "width var(--spring-spatial-slow-duration) var(--spring-spatial-slow-easing)",
   };
 
   const tickStyle: CSSProperties = {

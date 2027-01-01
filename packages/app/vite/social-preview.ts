@@ -1,3 +1,4 @@
+import designTokens from "@green-goods/shared/styles/design-md.generated.json";
 import { createRequire } from "node:module";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, isAbsolute, join, resolve } from "node:path";
@@ -54,10 +55,10 @@ const HERO_TITLE_LINE_HEIGHT = 62.4;
 const HERO_LEDE_Y = 424.8125;
 const HERO_LEDE_SIZE = 18;
 const HERO_LEDE_LINE_HEIGHT = 28.8;
-const HERO_CARD_FILL = "#f7f0e4";
-const HERO_CARD_TITLE_COLOR = "#221f18";
-const HERO_CARD_ACCENT_COLOR = "#167947";
-const HERO_CARD_LEDE_COLOR = "#514a3d";
+const HERO_CARD_FILL = designTokens.colors["preview-panel"];
+const HERO_CARD_TITLE_COLOR = designTokens.colors["preview-title"];
+const HERO_CARD_ACCENT_COLOR = designTokens.colors["preview-accent"];
+const HERO_CARD_LEDE_COLOR = designTokens.colors["preview-lede"];
 const SOCIAL_CARD_FONT_DIR = join(
   dirname(fileURLToPath(import.meta.url)),
   "assets/fonts/social"
@@ -401,12 +402,12 @@ function createSocialCardFrameSvg(preview: PublicSocialPreview, fonts: SocialCar
   return `<svg width="${SOCIAL_CARD_WIDTH}" height="${SOCIAL_CARD_HEIGHT}" viewBox="0 0 ${SOCIAL_CARD_WIDTH} ${SOCIAL_CARD_HEIGHT}" xmlns="http://www.w3.org/2000/svg">
   <defs>
     <linearGradient id="heroShade" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#000000" stop-opacity="0.55"/>
-      <stop offset="0.45" stop-color="#000000" stop-opacity="0.08"/>
-      <stop offset="1" stop-color="#000000" stop-opacity="0.55"/>
+      <stop offset="0" stop-color="${designTokens.colors["media-shadow"]}" stop-opacity="0.55"/>
+      <stop offset="0.45" stop-color="${designTokens.colors["media-shadow"]}" stop-opacity="0.08"/>
+      <stop offset="1" stop-color="${designTokens.colors["media-shadow"]}" stop-opacity="0.55"/>
     </linearGradient>
     <filter id="panelShadow" x="-20%" y="-20%" width="140%" height="150%">
-      <feDropShadow dx="0" dy="18" stdDeviation="18" flood-color="#000000" flood-opacity="0.22"/>
+      <feDropShadow dx="0" dy="18" stdDeviation="18" flood-color="${designTokens.colors["media-shadow"]}" flood-opacity="0.22"/>
     </filter>
   </defs>
   <rect width="${SOCIAL_CARD_WIDTH}" height="${SOCIAL_CARD_HEIGHT}" fill="url(#heroShade)"/>

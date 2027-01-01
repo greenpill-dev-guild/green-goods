@@ -325,12 +325,7 @@
     content: "";
     position: absolute;
     inset: 0;
-    background: linear-gradient(
-      90deg,
-      transparent,
-      rgb(var(--bg-sub-300) / 60%),
-      transparent
-    );
+    background: var(--loading-shimmer);
     background-size: 1000px 100%;
     animation: shimmer 2s infinite;
   }
@@ -898,7 +893,7 @@
   align-items: center;
   justify-content: space-between;
   padding: 1rem;
-  background: linear-gradient(to bottom, rgb(var(--static-black) / 0.5), transparent);
+  background: var(--media-scrim-top);
 }
 
 [data-component="ImagePreviewDialog"][data-variant="app"] [data-slot="frame"] {
@@ -911,7 +906,7 @@
   position: absolute;
   inset: auto 0 0 0;
   padding: 1rem;
-  background: linear-gradient(to top, rgb(var(--static-black) / 0.5), transparent);
+  background: var(--media-scrim-bottom);
 }
 
 /* Active thumbnails scale within this scroll owner. Insets keep the scaled

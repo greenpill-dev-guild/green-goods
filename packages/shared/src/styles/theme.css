@@ -5,6 +5,12 @@
 
 @import "./design-md.generated.css";
 
+@layer components {
+  .domain-cover-gradient {
+    background-image: linear-gradient(var(--cover-angle), var(--cover-start), var(--cover-end));
+  }
+}
+
 /* ============================================================================
  * CSS @property Definitions (Baseline July 2024)
  * Type-safe custom properties with syntax validation and animation support
@@ -388,6 +394,20 @@
 
   /* Static colors */
   --static-black: var(--neutral-950);
+
+  /* Media fallbacks and overlays */
+  --garden-banner-forest: linear-gradient(135deg, #065f46 0%, #0d9488 100%);
+  --garden-banner-ocean: linear-gradient(135deg, #164e63 0%, #0891b2 100%);
+  --garden-banner-meadow: linear-gradient(135deg, #14532d 0%, #16a34a 100%);
+  --garden-banner-twilight: linear-gradient(135deg, #312e81 0%, #7c3aed 100%);
+  --garden-banner-autumn: linear-gradient(135deg, #78350f 0%, #d97706 100%);
+  --garden-banner-sky: linear-gradient(135deg, #1e3a5f 0%, #2563eb 100%);
+  --garden-banner-spring: linear-gradient(135deg, #365314 0%, #65a30d 100%);
+  --garden-banner-lavender: linear-gradient(135deg, #4c1d95 0%, #a78bfa 100%);
+  --banner-dots: radial-gradient(circle, rgb(var(--static-white) / 12%) 1px, transparent 1px);
+  --loading-shimmer: linear-gradient(90deg, transparent, rgb(var(--bg-sub-300) / 60%), transparent);
+  --media-scrim-top: linear-gradient(to bottom, rgb(var(--static-black) / 0.5), transparent);
+  --media-scrim-bottom: linear-gradient(to top, rgb(var(--static-black) / 0.5), transparent);
   --static-white: var(--neutral-0);
 
   /* Semantic tokens - Light theme with depth */
