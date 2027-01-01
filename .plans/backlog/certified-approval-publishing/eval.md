@@ -2,6 +2,8 @@
 
 **Current state:** architecture/planning only. No runtime acceptance test below has run.
 The public architecture owns dependencies D1–D9; its linked action crosswalk owns G1–G5/A1–A4.
+
+**December 31 setup evidence (pending):** Authorized synthetic new/returning account and group creation/import; recovery owner and scoped authorization proof; create or connect project with exact URI/CID, explicit public preview, denied authority and interrupted creation without duplicate; actual project discovery and same-project reuse in Ma Earth, or documented redirect/reconnect fallback. Applications and fundraising transactions are outside test scope. A readable record is not proof of Ma Earth listing. PRD-1823 separately verifies assisted request submission, no provisioning or private-host service.
 The sync/provider architectures own S/M/H/SI/B/R gates. This file owns implementation proof
 expectations. AC17–AC22 and AC27–AC32 apply only when the relevant extension
 is accepted; they are not claims that every lifecycle trigger belongs in the first release.
