@@ -166,6 +166,82 @@ test("PUB-063 Action details show the record and close by Escape and scrim", asy
   await expect(dialog).toHaveCount(0);
 });
 
+test("QA-PREVIEW-PUB-042 Seasonal letter validates the email and distinguishes local success from a failed request", async ({
+  qa,
+}) => {
+  const page = await qa.openSite("/");
+  const form = page.locator("#contact form");
+  const email = form.getByLabel("Your email");
+  const submit = form.getByRole("button", { name: "Subscribe", exact: true });
+  const status = form.getByRole("status");
+  const alert = form.getByRole("alert");
+  const address = "seasonal-qa@example.invalid";
+  const attempts: unknown[] = [];
+  let release!: () => void;
+  const pending = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  // Nothing goes to the mailing list. Hold the first response to observe the busy
+  // state, then fail the retry locally. The original guard handles every other URL.
+  await page.route(
+    (url) => url.pathname === "/public/subscribe",
+    async (route) => {
+      const request = route.request();
+      if (request.method() !== "POST") return route.abort();
+      attempts.push(request.postDataJSON());
+      if (attempts.length > 1) return route.abort("failed");
+      await pending;
+      await route.fulfill({ json: { ok: true, status: "subscribed" } });
+    }
+  );
+
+  await email.fill("missing-at-sign");
+  await submit.click();
+  expect(
+    await email.evaluate(
+      (input: HTMLInputElement) => input.validity.typeMismatch && Boolean(input.validationMessage)
+    )
+  ).toBe(true);
+  await expect(email).toBeFocused();
+  expect(attempts).toHaveLength(0);
+  await email.fill(address);
+  try {
+    await submit.click();
+    const busy = form.getByRole("button", { name: "Subscribing…", exact: true });
+    await expect(busy).toBeVisible();
+    await expect(busy).toHaveAttribute("aria-busy", "true");
+    await expect(status).toHaveCount(0);
+  } finally {
+    release();
+  }
+  const payload = { email: address, consent: true, source: "homepage_get_in_touch" };
+  await expect(status).toHaveText("Thanks. You're on the list.");
+  expect(attempts).toEqual([payload]);
+  await test.info().attach("subscription-local-success", {
+    body: await form.screenshot(),
+    contentType: "image/png",
+  });
+  await expect(email).toHaveValue("");
+  await email.fill(address);
+  await submit.click();
+  await expect(alert).toHaveText("We couldn't reach the server. Please try again.");
+  await expect(status).toHaveCount(0);
+  await expect(email).toHaveValue(address);
+  await expect(submit).toBeEnabled();
+  expect(attempts).toEqual([payload, payload]);
+  const fallback = page.locator("#contact").getByRole("link", { name: /schedule a call/i });
+  await expect(fallback).toBeVisible();
+  await expect(fallback).toHaveAttribute("href", /^https:\/\//);
+  await test.info().attach("subscription-local-error", {
+    body: await page.locator("#contact").screenshot(),
+    contentType: "image/png",
+  });
+  test.info().annotations.push({
+    type: "controlled preview",
+    description: "Local responses only. No address was subscribed.",
+  });
+});
+
 test("PUB-043 Schedule a Call opens the booking page in a new tab", async ({ qa }) => {
   const page = await qa.openSite("/");
   const initial = page.url();
