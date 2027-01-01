@@ -83,6 +83,15 @@ export function WeeklyStewardClaim({
   const [pending, setPending] = useState<ClaimRecovery | null>(null);
   const [draft, setDraft] = useState<SurveyDraft | null>();
   const [storageError, setStorageError] = useState(false);
+  const [releaseError, setReleaseError] = useState(false);
+  const [releasing, setReleasing] = useState(false);
+  // An immediately stale "can claim" after success is not a new weekly window.
+  const sawCooldown = useRef(false);
+  useEffect(() => {
+    if (stage !== "saved") sawCooldown.current = false;
+    else if (!jar.canClaimNow) sawCooldown.current = true;
+    else if (sawCooldown.current && !open) setStage("draft");
+  }, [stage, jar.canClaimNow, open]);
   const storage = useMemo(
     () => stewardClaimStorage(chainId, jar.jarAddress, account),
     [chainId, jar.jarAddress, account]
@@ -153,7 +162,8 @@ export function WeeklyStewardClaim({
   }
 
   async function recover(manualHash?: string) {
-    if (!pending || stage === "saving") return;
+    if (!pending || stage === "saving" || releasing) return;
+    setReleaseError(false);
     setStage("saving");
     try {
       const { payment, file, reflection } = pending;
@@ -205,7 +215,28 @@ export function WeeklyStewardClaim({
     }
   }
 
-  const busy = claim.isPending || stage === "checking";
+  const busy = claim.isPending || stage === "checking" || releasing;
+
+  async function returnToDraft() {
+    if (!pending || pending.payment || !jar.canClaimNow || busy) return;
+    setReleasing(true);
+    setReleaseError(false);
+    try {
+      if (await storage.releaseUnpaid(pending.reflection.nonce)) {
+        setPending(null);
+        setStage("draft");
+        return;
+      }
+      const latest = await storage.readPayment();
+      if (latest) setPending(latest);
+      else setReleaseError(true);
+    } catch (error) {
+      reportClaimError("release", error);
+      setReleaseError(true);
+    } finally {
+      setReleasing(false);
+    }
+  }
   async function submit(answers: SurveyAnswers, file?: File) {
     if (busy || disabled || check.current || pending) return;
     const controller = new AbortController();
@@ -286,17 +317,8 @@ export function WeeklyStewardClaim({
         (jar.canClaimNow || open || pending) && (
           <StewardSurvey
             missingReference={Boolean(pending && !pending.payment)}
-            onUnsent={async () => {
-              if (!pending || pending.payment || !jar.canClaimNow) return;
-              const latest = await storage.readPayment();
-              if (latest?.payment) {
-                setPending(latest);
-                return;
-              }
-              await storage.clear(pending.reflection.nonce, false);
-              setPending(null);
-              setStage("draft");
-            }}
+            releaseError={releaseError}
+            onUnsent={returnToDraft}
             initial={draft}
             onDraft={persistDraft}
             open={open}

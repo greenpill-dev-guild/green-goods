@@ -206,6 +206,16 @@ vi.mock("@green-goods/shared/components/feedback/TransactionSuccessAffordance", 
 
 import CookiesPage from "../../views/Public/Cookies";
 
+// Another tab records the receipt after IndexedDB returned our older snapshot.
+function whileOpeningSnapshot(write: () => Promise<void>) {
+  const decrypt = crypto.subtle.decrypt.bind(crypto.subtle);
+  return vi.spyOn(crypto.subtle, "decrypt").mockImplementationOnce(async (...args) => {
+    const result = await decrypt(...args);
+    await write();
+    return result;
+  });
+}
+
 function renderPage(path = `/cookies?jar=${TEST_JAR}`) {
   return render(
     <MemoryRouter initialEntries={[path]}>
@@ -587,6 +597,32 @@ describe("CookiesPage", () => {
       reflection: { story: "Recovery" },
     });
     expect(screen.queryByRole("button", { name: "Claim 24 USDC" })).toBeNull();
+    const pending = await scope.readPayment();
+    const release = () => screen.getByRole("button", { name: /Return to draft/ });
+    const failure = vi
+      .spyOn(crypto.subtle, "decrypt")
+      .mockRejectedValueOnce(new Error("storage unavailable"));
+    try {
+      await user.click(release());
+      expect(await screen.findByRole("alert")).toHaveTextContent(/return to your draft/i);
+      expect(release()).toBeEnabled();
+      expect(await scope.readPayment()).toMatchObject({ payment: null });
+    } finally {
+      failure.mockRestore();
+    }
+    const race = whileOpeningSnapshot(async () => {
+      await scope.checkpoint({ ...pending!, payment: { hash: "0x123", sponsored: false } });
+    });
+    try {
+      await user.click(release());
+      await waitFor(() =>
+        expect(screen.queryByRole("button", { name: /Return to draft/ })).toBeNull()
+      );
+      expect((await scope.readPayment())?.payment?.hash).toBe("0x123");
+      expect(screen.queryByRole("button", { name: "Claim 24 USDC" })).toBeNull();
+    } finally {
+      race.mockRestore();
+    }
   });
   it("keeps the story private and retries only the reflection after a weekly payout", async () => {
     weeklyJar();
@@ -598,7 +634,7 @@ describe("CookiesPage", () => {
       .mockResolvedValueOnce(Response.json({ ok: true }));
     vi.stubGlobal("fetch", fetch);
     const user = userEvent.setup();
-    renderPage();
+    const page = renderPage();
     const next = () => screen.getByRole("button", { name: "Next" });
     await user.click(await screen.findByRole("button", { name: "Start claim" }));
     expect(screen.getByRole("dialog", { name: /Weekly claim/ })).toBeVisible();
@@ -665,6 +701,21 @@ describe("CookiesPage", () => {
       connecting: 10,
       sharing: 10,
     });
+    const state = mockUseCampaignCookieJar();
+    function refresh(canClaimNow: boolean) {
+      mockUseCampaignCookieJar.mockReturnValue({ ...state, jar: { ...state.jar, canClaimNow } });
+      page.rerender(
+        <MemoryRouter initialEntries={[`/cookies?jar=${TEST_JAR}`]}>
+          <CookiesPage />
+        </MemoryRouter>
+      );
+    }
+    expect(screen.queryByRole("button", { name: "Start claim" })).toBeNull();
+    refresh(false);
+    refresh(true);
+    await user.click(await screen.findByRole("button", { name: "Start claim" }));
+    expect(screen.getByRole("button", { name: "Record my story" })).toBeVisible();
+    expect(mockClaimMutate).toHaveBeenCalledTimes(1);
   });
 
   it("offers a typed story if the steward declines the microphone", async () => {
@@ -866,6 +917,20 @@ describe("CookiesPage", () => {
     expect(await screen.findByText(/haven’t confirmed/)).toBeVisible();
     expect(screen.queryByRole("button", { name: "Review" })).toBeNull();
     expect(transfer).toHaveBeenCalledTimes(1);
+    const race = whileOpeningSnapshot(() =>
+      request.hold.record({ kind: "transaction", hash: "0x123" })
+    );
+    reconcile.mockReset().mockResolvedValue({ status: "unresolved" });
+    try {
+      await user.click(screen.getByRole("button", { name: /I checked my wallet/ }));
+      expect(await screen.findByRole("button", { name: "Check transfer" })).toBeVisible();
+      await waitFor(() =>
+        expect(reconcile).toHaveBeenCalledWith(expect.objectContaining({ hash: "0x123" }))
+      );
+      expect(transfer).toHaveBeenCalledTimes(1);
+    } finally {
+      race.mockRestore();
+    }
   });
   it("requires a separate review before sending Arbitrum USDC outside Green Goods", async () => {
     weeklyJar();

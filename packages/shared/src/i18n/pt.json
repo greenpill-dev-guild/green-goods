@@ -6474,6 +6474,7 @@
   "public.cookies.weeklyClaim": "Receber {amount} USDC",
   "public.cookies.startClaim": "Iniciar recebimento",
   "public.cookies.recoverHash": "Se já recebeu, informe o hash da transação na Arbitrum para recuperar sua reflexão.",
+  "public.cookies.releaseError": "Não foi possível voltar ao seu rascunho. Tente novamente ou recarregue a página para verificar sua solicitação.",
   "public.cookies.unsent": "Não fiz a solicitação. Voltar ao rascunho",
   "public.cookies.confirmPayment": "Seu pagamento aguarda confirmação. Tente novamente para verificar o mesmo pagamento sem pedir outro.",
   "public.cookies.storageError": "Não foi possível abrir seu rascunho privado. Permita o armazenamento neste dispositivo e recarregue a página antes de receber.",

@@ -55,7 +55,29 @@ async function open<T>(scope: string) {
   );
   const end = new DataView(plain).getUint32(0) + 4;
   const data = JSON.parse(new TextDecoder().decode(plain.slice(4, end))) as T;
-  return { data, bytes: plain.slice(end) };
+  return { data, bytes: plain.slice(end), revision: entry.iv };
+}
+
+// Each write seals a fresh snapshot. Decryption and receipt checks can take
+// time, so compare its IV inside the delete transaction, never before it.
+async function releaseSnapshot(scope: string, id: string, revision: Sealed["iv"]) {
+  let removed = false;
+  await store("readwrite", (records) => {
+    const read = records.get(scope);
+    read.onsuccess = () => {
+      const current = read.result as Sealed | undefined;
+      if (
+        current?.id !== id ||
+        current.iv.length !== revision.length ||
+        !current.iv.every((v, i) => v === revision[i])
+      )
+        return;
+      records.delete(scope);
+      removed = true;
+    };
+    return promisifyRequest(records.transaction);
+  });
+  return removed;
 }
 
 export type TransferHold = {
@@ -71,7 +93,11 @@ export function stewardTransferStorage(chain: number, token: Address, account: A
   const scope = ["transfer", chain, token.toLowerCase(), account.toLowerCase()].join(":");
   return {
     async read() {
-      return (await open<TransferHold>(scope))?.data ?? null;
+      const snapshot = await open<TransferHold>(scope);
+      return snapshot ? { ...snapshot.data, revision: snapshot.revision } : null;
+    },
+    release(snapshot: TransferHold & { revision: Sealed["iv"] }) {
+      return releaseSnapshot(scope, snapshot.id, snapshot.revision);
     },
     async record(intent: TransferHold) {
       const sealed = await seal(scope, intent.id, intent);
@@ -160,6 +186,12 @@ export function stewardClaimStorage(chain: number, jar: Address, account: Addres
         },
         store
       );
+    },
+    async releaseUnpaid(nonce: string) {
+      const snapshot = await open<ClaimRecovery>(paymentKey);
+      if (!snapshot || snapshot.data.payment || snapshot.data.reflection.nonce !== nonce)
+        return false;
+      return releaseSnapshot(paymentKey, nonce, snapshot.revision);
     },
     async clear(nonce: string, delivered: boolean) {
       // Keep the ownership check and both deletes in one IndexedDB transaction.

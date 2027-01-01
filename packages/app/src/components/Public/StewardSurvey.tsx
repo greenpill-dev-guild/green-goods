@@ -44,6 +44,7 @@ const resultLabels = {
 
 export function StewardSurvey({
   missingReference,
+  releaseError,
   onUnsent,
   initial,
   onDraft,
@@ -66,6 +67,7 @@ export function StewardSurvey({
   claimError?: string;
   onRetry: (hash?: string) => void;
   missingReference: boolean;
+  releaseError: boolean;
   onUnsent: () => void;
   onClaim: (answers: SurveyAnswers, file?: File) => void;
 }) {
@@ -208,10 +210,12 @@ export function StewardSurvey({
                     placeholder="0x…"
                   />
                 </label>
+                {releaseError && <p role="alert">{t({ id: "public.cookies.releaseError" })}</p>}
                 {missingReference && !disabled && (
                   <Button
                     type="button"
                     emphasis="secondary"
+                    disabled={busy}
                     onClick={() => {
                       setManualHash("");
                       onUnsent();

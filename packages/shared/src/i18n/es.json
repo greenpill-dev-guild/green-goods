@@ -6474,6 +6474,7 @@
   "public.cookies.weeklyClaim": "Cobrar {amount} USDC",
   "public.cookies.startClaim": "Iniciar cobro",
   "public.cookies.recoverHash": "Si ya recibiste el pago, ingresa el hash de la transacción en Arbitrum para recuperar tu reflexión.",
+  "public.cookies.releaseError": "No pudimos volver a tu borrador. Inténtalo de nuevo o recarga la página para comprobar tu solicitud.",
   "public.cookies.unsent": "No solicité el cobro. Volver al borrador",
   "public.cookies.confirmPayment": "Tu cobro espera confirmación. Reintenta para comprobar el mismo pago sin volver a cobrar.",
   "public.cookies.storageError": "No pudimos abrir tu borrador privado. Permite el almacenamiento en este dispositivo y vuelve a cargar la página antes de cobrar.",

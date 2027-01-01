@@ -80,27 +80,32 @@ export function StewardTransfer({
     if (!held || !storage || checking) return;
     setChecking(true);
     try {
-      const latest = await storage.read();
-      if (!latest || latest.id !== held.id) {
+      // If a wallet answers during the check, verify that new reference once.
+      // Further changes leave the newest hold in place for the next check.
+      for (let attempt = 0; attempt < 2; attempt++) {
+        const latest = await storage.read();
         setHeld(latest);
+        if (!latest || latest.id !== held.id) return;
+        let sent = false;
+        if (latest.reference) {
+          const result = await reconcile?.({
+            hash: latest.reference.hash,
+            broadcastReference: latest.reference,
+            sponsored: latest.reference.kind === "user-operation",
+            confirmation: "pending",
+          });
+          if (!result || result.status === "unresolved") return;
+          sent = result.status === "confirmed";
+        } else if (held.reference) return;
+        if (!(await storage.release(latest))) continue;
+        setConfirmed(sent);
+        send.reset();
+        setReview(false);
+        setHeld(null);
+        void balance.refetch();
         return;
       }
-      setHeld(latest);
-      if (latest.reference) {
-        const result = await reconcile?.({
-          hash: latest.reference.hash,
-          broadcastReference: latest.reference,
-          sponsored: latest.reference.kind === "user-operation",
-          confirmation: "pending",
-        });
-        if (!result || result.status === "unresolved") return;
-        setConfirmed(result.status === "confirmed");
-      }
-      await storage.clear(held.id);
-      send.reset();
-      setReview(false);
-      setHeld(null);
-      void balance.refetch();
+      setHeld(await storage.read());
     } catch (error) {
       reportHoldError(error, "recover");
       setFailed(true);

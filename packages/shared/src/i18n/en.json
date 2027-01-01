@@ -6474,6 +6474,7 @@
   "public.cookies.weeklyClaim": "Claim {amount} USDC",
   "public.cookies.startClaim": "Start claim",
   "public.cookies.recoverHash": "If your wallet already paid, enter the Arbitrum transaction hash to recover your reflection.",
+  "public.cookies.releaseError": "We couldn’t return to your draft. Try again or reload to check your claim.",
   "public.cookies.unsent": "I didn’t send a claim. Return to draft",
   "public.cookies.confirmPayment": "Your claim is awaiting confirmation. Retry to check the same payment without claiming again.",
   "public.cookies.storageError": "We couldn’t open your private draft. Allow storage on this device and reload before claiming.",
