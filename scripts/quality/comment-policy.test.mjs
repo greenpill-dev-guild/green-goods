@@ -314,7 +314,7 @@ test("commented-out JSX is code, prose that parses as a label is not, and a .js 
 });
 
 test("governed test skips and plain licence notices are kept", () => {
-  const skip = "// SKIP: #312 the upstream RPC is down\n// Owner: protocol / Expiry: 2026-12-31\nit.skip(\"reads the chain\", () => {});\n";
+  const skip = readFileSync(new URL("./fixtures/governed-skip.txt", import.meta.url), "utf8");
   assert.deepEqual(kinds(skip), ["directive", "directive"]);
   assert.deepEqual(kinds("// Licensed under the Apache License, Version 2.0\nexport const icon = 1;\n"), ["licence"]);
   assert.deepEqual(kinds("/* MIT License */\nexport const icon = 1;\n"), ["licence"]);
