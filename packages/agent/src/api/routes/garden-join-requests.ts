@@ -4,6 +4,7 @@ import {
   decodeGardenJoinStewardAuthorization,
   GARDEN_JOIN_REQUEST_DEFAULT_PAGE_SIZE,
   GARDEN_JOIN_REQUEST_MAX_PAGE_SIZE,
+  GARDEN_JOIN_REQUEST_ROUTES,
   type GardenJoinRequestKind,
 } from "@green-goods/shared/public-contracts/join-requests";
 import type { Context, Hono } from "hono";
@@ -32,23 +33,24 @@ export function registerGardenJoinRequestRoutes(
   app: Hono,
   ctx: GardenJoinRequestRouteContext
 ): void {
-  const collection = "/public/gardens/:garden/join-requests";
-  const count = "/public/gardens/:garden/join-requests/count";
-  const mine = "/public/gardens/:garden/join-requests/me";
-  const resolve = "/public/gardens/:garden/join-requests/:requestId/resolve";
-  const stewardGrant = "/public/join-requests/steward-grant";
-  app.options(collection, (c) => publicBrowserCorsPreflight(c, ctx.deps));
-  app.options(count, (c) => publicBrowserCorsPreflight(c, ctx.deps));
-  app.options(mine, (c) => publicBrowserCorsPreflight(c, ctx.deps));
-  app.options(resolve, (c) => publicBrowserCorsPreflight(c, ctx.deps));
-  app.options(stewardGrant, (c) => publicBrowserCorsPreflight(c, ctx.deps));
-  app.post(stewardGrant, (c) => handleGardenJoinRequestStewardGrant(c, ctx));
-  app.post(collection, (c) => handleCreateGardenJoinRequest(c, ctx));
-  app.get(collection, (c) => handleList(c, ctx));
-  app.get(count, (c) => handleCount(c, ctx));
-  app.get(mine, (c) => handleMine(c, ctx));
-  app.delete(mine, (c) => handleWithdraw(c, ctx));
-  app.post(resolve, (c) => handleGardenJoinRequestResolution(c, ctx));
+  app.options(GARDEN_JOIN_REQUEST_ROUTES.collection, (c) =>
+    publicBrowserCorsPreflight(c, ctx.deps)
+  );
+  app.options(GARDEN_JOIN_REQUEST_ROUTES.count, (c) => publicBrowserCorsPreflight(c, ctx.deps));
+  app.options(GARDEN_JOIN_REQUEST_ROUTES.mine, (c) => publicBrowserCorsPreflight(c, ctx.deps));
+  app.options(GARDEN_JOIN_REQUEST_ROUTES.resolve, (c) => publicBrowserCorsPreflight(c, ctx.deps));
+  app.options(GARDEN_JOIN_REQUEST_ROUTES.stewardGrant, (c) =>
+    publicBrowserCorsPreflight(c, ctx.deps)
+  );
+  app.post(GARDEN_JOIN_REQUEST_ROUTES.stewardGrant, (c) =>
+    handleGardenJoinRequestStewardGrant(c, ctx)
+  );
+  app.post(GARDEN_JOIN_REQUEST_ROUTES.collection, (c) => handleCreateGardenJoinRequest(c, ctx));
+  app.get(GARDEN_JOIN_REQUEST_ROUTES.collection, (c) => handleList(c, ctx));
+  app.get(GARDEN_JOIN_REQUEST_ROUTES.count, (c) => handleCount(c, ctx));
+  app.get(GARDEN_JOIN_REQUEST_ROUTES.mine, (c) => handleMine(c, ctx));
+  app.delete(GARDEN_JOIN_REQUEST_ROUTES.mine, (c) => handleWithdraw(c, ctx));
+  app.post(GARDEN_JOIN_REQUEST_ROUTES.resolve, (c) => handleGardenJoinRequestResolution(c, ctx));
 }
 
 async function handleMine(c: Context, ctx: GardenJoinRequestRouteContext) {

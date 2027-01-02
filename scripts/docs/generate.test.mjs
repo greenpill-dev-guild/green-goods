@@ -336,7 +336,7 @@ test("API index lists every public path the Agent API and its route contracts wr
     const text = readFileSync(path.join(REPO_ROOT, source), "utf8");
     for (const [, routePath] of text.matchAll(/["'`](\/public\/[^"'`$\s]+)["'`]/g)) written.add(routePath);
   }
-  // The scan must reach a path that has no Shared constant, the case this test exists for.
+  // The scan must find the written paths, or the loop below proves nothing.
   assert.ok(written.has("/public/gardens/:garden/join-requests"), [...written].join(", "));
   for (const routePath of written) {
     assert.ok(rendered.includes(`| \`${routePath}\` |`), `${routePath} is missing from the API Index`);
@@ -351,6 +351,21 @@ test("API index lists every public path the Agent API and its route contracts wr
     rendered,
     /^\| `\/public\/saved-offers\/:savedOfferId` \| `DELETE`, `GET`, `OPTIONS`, `PUT` \| none \| `routes\/saved-offer-records\.ts` \|$/m,
   );
+  // Every join-request route is registered from the Shared contract the browser transport fills.
+  for (const [route, methods, constant, source] of [
+    ["features/garden-join-requests", ["GET", "OPTIONS"], "availability", "server"],
+    ["gardens/:garden/join-requests", ["GET", "OPTIONS", "POST"], "collection", "routes/garden-join-requests"],
+    ["gardens/:garden/join-requests/:requestId/resolve", ["OPTIONS", "POST"], "resolve", "routes/garden-join-requests"],
+    ["gardens/:garden/join-requests/count", ["GET", "OPTIONS"], "count", "routes/garden-join-requests"],
+    ["gardens/:garden/join-requests/me", ["DELETE", "GET", "OPTIONS"], "mine", "routes/garden-join-requests"],
+    ["join-requests/steward-grant", ["OPTIONS", "POST"], "stewardGrant", "routes/garden-join-requests"],
+  ]) {
+    const verbs = methods.map((method) => `\`${method}\``).join(", ");
+    assert.ok(
+      rendered.includes(`| \`/public/${route}\` | ${verbs} | \`GARDEN_JOIN_REQUEST_ROUTES.${constant}\` | \`${source}.ts\` |`),
+      `${route} does not name its Shared constant`,
+    );
+  }
   for (const [route, constant, source] of [
     ["service-issuer-desk", "SERVICE_ISSUER_DESK_ROUTE", "service-issuer-desk"],
     ["voucher-awards", "VOUCHER_AWARDS_ROUTE", "voucher-awards"],
