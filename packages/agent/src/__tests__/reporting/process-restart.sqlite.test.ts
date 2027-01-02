@@ -1,5 +1,6 @@
 import { Database } from "bun:sqlite";
-import { cpSync, mkdtempSync, rmSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { cpSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Update } from "telegraf/types";
@@ -37,6 +38,7 @@ afterEach(async () => {
   for (const agent of agents) agent.signal("SIGKILL");
   await Promise.all(agents.map((agent) => agent.exited));
   await api.stop();
+  vi.unstubAllEnvs();
   rmSync(dir, { recursive: true, force: true });
 });
 
@@ -112,6 +114,36 @@ const shown = (chat: number, words: string) =>
 
 const untilShown = (chat: number, words: string, times = 1) =>
   vi.waitFor(() => expect(shown(chat, words)).toHaveLength(times), { timeout: 10_000 });
+
+describe("the synthetic Agent's environment", { timeout: 40_000 }, () => {
+  it("takes nothing from its parent or from an env file where it runs", async () => {
+    // Made-up names and values, in the temporary directory; only names are ever read back.
+    const files = [".env", ".env.test", ".env.test.local"];
+    for (const [n, file] of files.entries())
+      writeFileSync(join(dir, file), `GG_CANARY_${n}=synthetic\n`);
+    vi.stubEnv("GG_CANARY_PARENT", "synthetic");
+    const canaries = (names: string[]) =>
+      names.filter((name) => name.startsWith("GG_CANARY_")).sort();
+
+    // Left to itself, Bun adds all three files to the environment it is given.
+    const printNames = "console.log(JSON.stringify(Object.keys(process.env)))";
+    const unguarded = spawnSync(process.execPath, ["-e", printNames], {
+      cwd: dir,
+      env: { NODE_ENV: "test" },
+      encoding: "utf8",
+    });
+    expect(canaries(JSON.parse(unguarded.stdout))).toEqual(files.map((_, n) => `GG_CANARY_${n}`));
+
+    const agent = await start();
+    const { body } = await agent.get("/environment");
+    const { directory, names } = body as { directory: string; names: string[] };
+    // It runs beside the files, so their absence is the spawn's doing.
+    expect(directory).toBe(realpathSync(dir));
+    expect(names).toContain("AGENT_PROCESS_SETTINGS");
+    expect(canaries(names)).toEqual([]);
+    await stop(agent);
+  });
+});
 
 describe("the reporting Agent killed part way", { timeout: 40_000 }, () => {
   it("leaves nothing of an update it was still storing, and takes the redelivery once", async () => {

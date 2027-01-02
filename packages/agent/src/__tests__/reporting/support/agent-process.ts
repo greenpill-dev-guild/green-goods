@@ -84,7 +84,10 @@ export class AgentProcess {
   static async start(options: AgentProcessOptions): Promise<AgentProcess> {
     const port = await freePort();
     const settings: Settings = { ...options, port };
-    const child = spawn(process.execPath, [fileURLToPath(import.meta.url)], {
+    const child = spawn(process.execPath, ["--no-env-file", fileURLToPath(import.meta.url)], {
+      // Bun adds the env files of its working directory to `env` unless told not to. It is told
+      // not to, and it runs where the only such files are ones a test wrote.
+      cwd: options.dir,
       // Only what the process needs: nothing from the developer's own environment reaches it.
       env: {
         PATH: process.env.PATH,
@@ -219,6 +222,10 @@ async function runAgent(settings: Settings): Promise<void> {
     isProduction: true,
     handleUpdate: (update) => bot.handleUpdate(update as Update),
   });
+  // Names only, so a failing test can never print a value from someone's environment.
+  server.get("/environment", (context) =>
+    context.json({ directory: process.cwd(), names: Object.keys(process.env) })
+  );
   await startServer(server, { port: settings.port, host: "127.0.0.1" });
 
   const shutdown = createShutdownHandler({
