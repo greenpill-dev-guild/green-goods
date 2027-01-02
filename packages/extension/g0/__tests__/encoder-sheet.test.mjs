@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { mergeEncoderRerun, phaseFailures } from "../encoder-sheet.mjs";
+import { browserAgreement, mergeEncoderRerun, phaseFailures } from "../encoder-sheet.mjs";
+import { syntheticVector } from "./fake-browser.mjs";
 
 const hostEnvironment = {
   brave: "Brave Browser Beta 1.2.3",
@@ -15,7 +16,10 @@ const hostEnvironment = {
   packages: { "@huggingface/transformers": "1.0.0", "onnxruntime-web": "1.0.0" },
 };
 const page = { userAgent: "Synthetic/1", hardwareConcurrency: 8, deviceMemory: 16, crossOriginIsolated: true, webgpu: null };
-const common = { pinned: { revision: "abc" }, fixture: { sha256: "f" } };
+const pinned = { revision: "abc", weights: { file: "model.onnx", sha256: "w" } };
+const common = { pinned, fixture: { sha256: "f" } };
+const verified = { status: "verified", revision: "abc", ...pinned.weights };
+const measured = (n) => ({ n, weights: verified });
 
 // A sheet as run-g0.mjs writes it: every phase failure is listed in the encoder's own record and in
 // the run's.
@@ -28,19 +32,19 @@ const fullRun = () =>
   sheetOf({
     hub: { sha: "abc" },
     backends: {
-      wasm: { environment: page, cold: { n: 1 }, warm: { n: 1, error: "warm timed out" }, constrained: { n: 1, error: "throttle: observed 1.01x" } },
+      wasm: { environment: page, cold: measured(1), warm: { n: 1, error: "warm timed out" }, constrained: { n: 1, error: "throttle: observed 1.01x" } },
       webgpu: { environment: page, error: "webgpu target closed" },
     },
   });
 const rerunOf = (backends, options) => sheetOf({ backends }, { startedAt: "2027-01-02T00:00:00Z", ...options });
-const constrainedRerun = (options) => rerunOf({ wasm: { environment: page, cacheBefore: { bytes: 1 }, constrained: { n: 2 } } }, options);
+const constrainedRerun = (options) => rerunOf({ wasm: { environment: page, cacheBefore: { bytes: 1 }, constrained: measured(2) } }, options);
 const merge = (previous, rerun, phases = ["constrained"]) => mergeEncoderRerun(previous, rerun, { phases: new Set(phases), sheetFile: "rerun.json" });
 
 describe("merging a partial encoder rerun", () => {
   it("moves a replaced phase's failure into its superseded record and leaves the others current", () => {
     const { sheet } = merge(fullRun(), constrainedRerun());
     const { wasm } = sheet.results.encoder.backends;
-    expect(wasm.constrained).toEqual({ n: 2 });
+    expect(wasm.constrained).toEqual(measured(2));
     expect(wasm.constrainedSuperseded).toEqual([
       {
         value: { n: 1, error: "throttle: observed 1.01x" },
@@ -54,7 +58,7 @@ describe("merging a partial encoder rerun", () => {
   });
 
   it("supersedes everything a rerun backend left, including the error that stopped it", () => {
-    const rerun = rerunOf({ webgpu: { environment: page, cold: { n: 2 }, warm: { n: 2 }, offline: { n: 2 } } });
+    const rerun = rerunOf({ webgpu: { environment: page, cold: measured(2), warm: measured(2), offline: measured(2) } });
     const { sheet } = merge(fullRun(), rerun, ["webgpu"]);
     const { webgpu } = sheet.results.encoder.backends;
     expect(webgpu.error).toBeUndefined();
@@ -87,7 +91,7 @@ describe("merging a partial encoder rerun", () => {
   });
 
   it("refuses a different page environment, model revision or fixture", () => {
-    const otherGpu = rerunOf({ wasm: { environment: { ...page, webgpu: { vendor: "other" } }, constrained: { n: 2 } } });
+    const otherGpu = rerunOf({ wasm: { environment: { ...page, webgpu: { vendor: "other" } }, constrained: measured(2) } });
     expect(merge(fullRun(), otherGpu).refusal).toContain("wasm page webgpu:");
     for (const [key, value, message] of [["pinned", { revision: "def" }, "pinned model:"], ["fixture", { sha256: "g" }, "fixture:"]]) {
       const rerun = constrainedRerun();
@@ -102,9 +106,47 @@ describe("merging a partial encoder rerun", () => {
     expect(merge(old, constrainedRerun()).refusal).toContain("brave: not recorded in the sheet");
   });
 
+  it.each([
+    ["never recorded", undefined],
+    ["unverified", { status: "unverified", reason: "the cache was empty" }],
+    ["of other bytes", { ...verified, sha256: "other" }],
+  ])("refuses a rerun, or a phase the sheet would keep, with weights %s", (_name, weights) => {
+    const rerun = constrainedRerun();
+    rerun.results.encoder.backends.wasm.constrained.weights = weights;
+    expect(merge(fullRun(), rerun).refusal).toContain("not comparable (wasm constrained: weights unverified");
+    const previous = fullRun();
+    previous.results.encoder.backends.wasm.cold.weights = weights;
+    expect(merge(previous, constrainedRerun()).refusal).toContain("not comparable (wasm cold: weights unverified");
+  });
+
+  it("refuses to keep a Node check with no verified weights", () => {
+    const previous = fullRun();
+    previous.results.encoder.node = { comparisons: {} };
+    expect(merge(previous, constrainedRerun()).refusal).toContain("node: weights unverified");
+  });
+
   it("refuses a failed rerun and a missing full run", () => {
     const failed = rerunOf({ wasm: { environment: page, constrained: { error: "throttle" } } });
     expect(merge(fullRun(), failed).refusal).toContain("failed or did not run");
     expect(merge(null, constrainedRerun()).refusal).toContain("no full encoder run");
+  });
+});
+
+describe("agreement between phases", () => {
+  const warm = (vector, weights = verified) => ({ warm: { run: { sanity: { queries: [{ id: "q", vector }], documents: [] } }, weights } });
+  const agreement = (wasm, webgpu) => browserAgreement({ wasm, webgpu }, pinned).wasmWarmVsWebgpuWarm;
+
+  it("compares two 768-wide vectors from verified phases", () => {
+    expect(agreement(warm(syntheticVector()), warm(syntheticVector()))).toEqual([{ id: "q", cosine: expect.closeTo(1) }]);
+  });
+
+  it.each([
+    ["a shorter second vector", warm(syntheticVector()), warm(syntheticVector(384)), "has 384 dimensions"],
+    ["a longer second vector", warm(syntheticVector()), warm(syntheticVector(1024)), "has 1024 dimensions"],
+    ["two equal vectors of another size", warm(syntheticVector(384)), warm(syntheticVector(384)), "has 384 dimensions"],
+    ["a zero vector", warm(syntheticVector()), warm(Array(768).fill(0)), "is all zeros"],
+    ["unverified weights", warm(syntheticVector()), warm(syntheticVector(), { status: "unverified", reason: "no reading" }), "weights unverified: no reading"],
+  ])("gives a reason and no cosine for %s", (_name, wasm, webgpu, reason) => {
+    expect(agreement(wasm, webgpu)).toEqual({ comparable: false, reason: expect.stringContaining(reason) });
   });
 });

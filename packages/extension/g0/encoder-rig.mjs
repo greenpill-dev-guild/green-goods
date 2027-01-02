@@ -1,6 +1,6 @@
 /* oxlint-disable no-console -- a CLI rig prints its own progress */
 // The encoder item of the G0 rig: nomic-embed-text-v1.5 (quantized) on WebAssembly and WebGPU, an
-// offline rerun with every network request blocked and recorded, a constrained WebAssembly pass and
+// offline rerun with the page's network cut and recorded, a constrained WebAssembly pass and
 // a Node sanity check over the same model files. Every text it embeds is synthetic.
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -8,8 +8,8 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node
 import { createRequire } from "node:module";
 import { loadavg } from "node:os";
 import { dirname, join } from "node:path";
-import { classifyRequest, evidenceError, runEvidence, unpinnedModelRequests } from "./encoder-evidence.mjs";
-import { browserAgreement, cosine, phaseFailures } from "./encoder-sheet.mjs";
+import { cacheGap, classifyRequest, comparisonGap, EMBEDDING_DIMENSIONS, evidenceError, offlineRequests, recordWeights, runEvidence, unpinnedModelRequests } from "./encoder-evidence.mjs";
+import { browserAgreement, compareWithPhase, phaseFailures } from "./encoder-sheet.mjs";
 import { startMemorySampler } from "./memory-sampler.mjs";
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -150,8 +150,9 @@ function startDutyCycle(pids, rate, periodMs = 40) {
   };
 }
 
-// Brave-wide interception on the browser session as a second meter: every paused request is
-// recorded, network schemes are failed, anything else continues.
+// Interception on the browser session as a second meter: every request it pauses is recorded, network
+// schemes are failed, anything else continues. Which of Brave's own requests reach it is not known,
+// so what it records counts against the phase and what it does not record proves nothing.
 async function interceptAll(cdp) {
   const paused = [];
   const off = cdp.on((message) => {
@@ -163,10 +164,12 @@ async function interceptAll(cdp) {
       : cdp.send("Fetch.continueRequest", { requestId });
     call.catch(() => undefined);
   });
-  const enabled = await cdp.send("Fetch.enable", { patterns: [{ urlPattern: "*" }] }).then(() => "browser-level Fetch.enable ok", (error) => `browser-level Fetch.enable failed: ${error.message}`);
+  const failure = await cdp.send("Fetch.enable", { patterns: [{ urlPattern: "*" }] }).then(() => null, (error) => error);
   return {
-    enabled,
+    enabled: failure === null,
+    detail: failure ? `browser-level Fetch.enable failed: ${failure.message}` : "browser-level Fetch.enable ok",
     paused,
+    egressCount: () => paused.filter((request) => classifyRequest(request.url) === "egress").length,
     async stop() {
       off();
       await cdp.send("Fetch.disable").catch(() => undefined);
@@ -205,7 +208,7 @@ async function encoderRun(browser, label, options, { fixture, pinned, goOffline 
   let run = null;
   let error = null;
   let calibration = null;
-  let probes = null;
+  let controls = null;
   let dutyCycle = null;
   const started = Date.now();
   try {
@@ -241,26 +244,12 @@ async function encoderRun(browser, label, options, { fixture, pinned, goOffline 
     }
     run = await call(browser, page, (opts) => globalThis.__encoder.run(opts), [options], RUN_TIMEOUT_MS);
     if (goOffline) {
-      const duringRun = meter.report();
-      const egressSeen = () => interception.paused.filter((request) => classifyRequest(request.url) === "egress").length;
-      const egressDuringRun = egressSeen();
-      const packageDuringRun = interception.paused.filter((request) => classifyRequest(request.url) === "package").length;
+      const runEnd = { page: meter.report().networkRequests.length, browserWide: interception.egressCount() };
       // Positive controls: a deliberate request from the worker and from the page must be seen and fail.
       const worker = await call(browser, page, (url) => globalThis.__encoder.probeWorkerFetch(url), [PROBE_URL]);
       const pageProbe = await call(browser, page, (url) => globalThis.__encoder.probePageFetch(url), [PROBE_URL]);
       await sleep(300);
-      const afterProbes = meter.report();
-      probes = {
-        duringRun: { networkRequests: duringRun.networkRequests.length, browserInterceptedEgress: egressDuringRun, browserInterceptedPackageFiles: packageDuringRun },
-        control: {
-          worker,
-          page: pageProbe,
-          networkRequestsSeenByMeter: afterProbes.networkRequests.length - duringRun.networkRequests.length,
-          browserInterceptedRequests: egressSeen() - egressDuringRun,
-        },
-        browserInterception: interception.enabled,
-        intercepted: interception.paused,
-      };
+      controls = { url: PROBE_URL, runEnd, worker, page: pageProbe };
     }
   } catch (caught) {
     error = String(caught.stack ?? caught.message ?? caught);
@@ -276,7 +265,8 @@ async function encoderRun(browser, label, options, { fixture, pinned, goOffline 
   }
   const unpinned = unpinnedModelRequests(network.networkRequests.map((request) => request.url), MODEL_ID, pinned?.revision);
   if (!error && unpinned.length > 0) error = `the phase asked for model files outside the pinned revision: ${unpinned.join(", ")}`;
-  const evidence = runEvidence({ run, passes: options.passes, fixture, network, probes });
+  const offline = interception ? offlineRequests({ network, interception, controls }) : null;
+  const evidence = runEvidence({ run, passes: options.passes, fixture, network, offline });
   error ??= evidenceError(evidence, { goOffline });
   meter.stop();
   if (interception) await interception.stop();
@@ -290,7 +280,7 @@ async function encoderRun(browser, label, options, { fixture, pinned, goOffline 
       `network requests ${network.networkRequests.length}; package files ${network.packageRequests.length}; ` +
       `peak extension renderer ${mib(memory.peaks["renderer-extension"])} resident, ${physical.available ? `${mib(physical.peaks["renderer-extension"])} physical footprint` : `physical footprint ${physical.reason}`}`,
   );
-  return { label, options, goOffline, cpuThrottleRate, loadAverage, wallMs, run, error, evidence, calibration, probes, network, memory, consoleTail };
+  return { label, options, goOffline, cpuThrottleRate, loadAverage, wallMs, run, error, evidence, calibration, offline, network, memory, consoleTail };
 }
 
 // Copies the cached model files out of the profile's Cache Storage into g0/out for the Node check,
@@ -344,8 +334,8 @@ export function installedVersion(name) {
 }
 
 // Embeds the five sanity texts in Node with onnxruntime-node over the exported files, with remote
-// loading switched off, and compares each vector with the browser's.
-async function nodeSanity(modelDir, fixture, browserRuns) {
+// loading switched off, and compares each vector with those of the browser's warm phases.
+async function nodeSanity(modelDir, fixture, warm, pinned) {
   const transformers = await import("@huggingface/transformers");
   const { env, pipeline, layer_norm } = transformers;
   env.allowRemoteModels = false;
@@ -363,29 +353,24 @@ async function nodeSanity(modelDir, fixture, browserRuns) {
   const vectors = [];
   for (const item of texts) {
     const pooled = await extractor(`${prefix[item.kind]}${item.text}`, { pooling: "mean" });
-    const vector = layer_norm(pooled, [pooled.dims[1]]).slice(null, [0, 768]).normalize(2, -1);
+    if (pooled.dims[1] !== EMBEDDING_DIMENSIONS) throw new Error(`the Node encoder returned ${pooled.dims[1]} dimensions, not ${EMBEDDING_DIMENSIONS}`);
+    const vector = layer_norm(pooled, [EMBEDDING_DIMENSIONS]).normalize(2, -1);
     vectors.push({ ...item, vector: Array.from(vector.data) });
   }
-  const comparisons = {};
-  for (const [label, run] of Object.entries(browserRuns)) {
-    if (!run?.sanity) continue;
-    const browserVectors = [...run.sanity.queries, ...run.sanity.documents];
-    comparisons[label] = vectors.map((item) => {
-      const other = browserVectors.find((candidate) => candidate.id === item.id);
-      return { id: item.id, kind: item.kind, cosine: other && other.vector.length ? cosine(item.vector, other.vector) : null };
-    });
-  }
+  const comparisons = Object.fromEntries(Object.entries(warm).map(([device, entry]) => [device, compareWithPhase(vectors, entry, pinned)]));
   return {
     runtime: `onnxruntime-node ${installedVersion("onnxruntime-node") ?? "unknown"}`,
     nodeVersion: process.version,
     loadMs,
+    // exportModelFiles hashed the bytes it wrote in this invocation and refuses any other digest.
+    weights: { status: "verified", revision: pinned.revision, ...pinned.weights },
     comparisons,
   };
 }
 
-// The revision segment of every cached model file's URL (`.../resolve/<revision>/<file>`), so the
-// check covers the weights, whose responses carry no x-repo-commit header.
-async function cachedRevisions(browser) {
+// Every cached model file with the digest of its bytes, and the revision segment of its URL
+// (`.../resolve/<revision>/<file>`).
+async function readModelCache(browser) {
   const page = await openEncoderPage(browser, browser.extensionId);
   try {
     await navigateAndWait(browser, page);
@@ -395,13 +380,6 @@ async function cachedRevisions(browser) {
   } finally {
     await browser.cdp.closeTarget(page.targetId).catch(() => undefined);
   }
-}
-
-function revisionError(cache, pinned) {
-  const { revisions, entries } = cache;
-  if (entries.length === 0) return "no cached model files";
-  if (revisions.length === 1 && revisions[0] === pinned) return null;
-  return `cached revision ${revisions.join(", ")} is not the pinned ${pinned}`;
 }
 
 export async function runEncoder({ launch, outDir, log, fixturePath, phases = null }) {
@@ -419,6 +397,13 @@ export async function runEncoder({ launch, outDir, log, fixturePath, phases = nu
     const browser = await launch(`encoder-${device}`, { freshProfile: want(device) });
     const runs = {};
     const phase = (label, options, settings = {}) => encoderRun(browser, label, { device, ...options }, { ...settings, fixture, pinned: result.pinned });
+    // One entry per reading of the cached weights; recordWeights needs one on each side of the phases.
+    const weightsGaps = [];
+    const checkCache = async () => {
+      const cache = await readModelCache(browser);
+      weightsGaps.push(cacheGap(cache, result.pinned));
+      return cache;
+    };
     const constrained = () => phase("wasm constrained (2 threads, 4x throttle)", { numThreads: 2, passes: 1 }, { cpuThrottleRate: 4, expectCached: true });
     try {
       const page = await openEncoderPage(browser, browser.extensionId);
@@ -430,32 +415,30 @@ export async function runEncoder({ launch, outDir, log, fixturePath, phases = nu
       await browser.cdp.closeTarget(page.targetId);
       if (want(device) && result.hub.error) throw new Error(`no model was loaded: ${result.hub.error}`);
       if (!want(device)) {
-        // The reused profile must already hold the pinned revision, or the throttled phase downloads.
-        runs.cacheBefore = await cachedRevisions(browser);
-        const wrongCache = revisionError(runs.cacheBefore, result.pinned?.revision);
+        // The reused profile must already hold the pinned weights, or the throttled phase downloads.
+        runs.cacheBefore = await checkCache();
         log("encoder wasm: constrained only (2 threads, 4x CPU throttling)");
-        runs.constrained = wrongCache ? { error: wrongCache } : await constrained();
-        result.backends[device] = runs;
-        continue;
-      }
-      log(`encoder ${device}: cold`);
-      runs.cold = await phase(`${device} cold (first download)`, { passes: 2 });
-      runs.cacheAfterCold = await cachedRevisions(browser);
-      // Both backends must have loaded the pinned revision, or their numbers are not comparable. A
-      // cold phase that failed is already a failure; its empty cache is not a second one.
-      if (!runs.cold.error) runs.revisionError = revisionError(runs.cacheAfterCold, result.pinned?.revision);
-      log(`encoder ${device}: warm`);
-      runs.warm = await phase(`${device} warm (browser cache)`, { passes: 3 }, { expectCached: true });
-      log(`encoder ${device}: offline`);
-      runs.offline = await phase(`${device} offline (network blocked)`, { passes: 1 }, { goOffline: true });
-      if (device === "wasm") {
-        log("encoder wasm: constrained (2 threads, 4x CPU throttling)");
-        runs.constrained = await constrained();
-      }
-      // The Node check reads only files this invocation exported, from the first backend that has them.
-      if (!exported && !runs.cold.error && !runs.revisionError) {
-        runs.exported = await exportModelFiles(browser, modelDir, result.pinned.weights);
-        exported = true;
+        runs.constrained = weightsGaps[0] ? { error: weightsGaps[0] } : await constrained();
+        runs.cacheAfter = await checkCache();
+      } else {
+        log(`encoder ${device}: cold`);
+        runs.cold = await phase(`${device} cold (first download)`, { passes: 2 });
+        // What the cold phase left is what it loaded, and what every later phase loads from.
+        runs.cacheAfterCold = await checkCache();
+        log(`encoder ${device}: warm`);
+        runs.warm = await phase(`${device} warm (browser cache)`, { passes: 3 }, { expectCached: true });
+        log(`encoder ${device}: offline`);
+        runs.offline = await phase(`${device} offline (network blocked)`, { passes: 1 }, { goOffline: true });
+        if (device === "wasm") {
+          log("encoder wasm: constrained (2 threads, 4x CPU throttling)");
+          runs.constrained = await constrained();
+        }
+        runs.cacheAfterLast = await checkCache();
+        // The Node check reads only files this invocation exported, from the first backend that has them.
+        if (!exported && weightsGaps.every((gap) => gap === null)) {
+          runs.exported = await exportModelFiles(browser, modelDir, result.pinned.weights);
+          exported = true;
+        }
       }
     } catch (error) {
       runs.error = String(error.stack ?? error);
@@ -463,31 +446,24 @@ export async function runEncoder({ launch, outDir, log, fixturePath, phases = nu
     } finally {
       await browser.kill().catch(() => undefined);
     }
+    recordWeights(runs, weightsGaps, result.pinned);
     result.backends[device] = runs;
   }
-  result.agreement = browserAgreement(result.backends);
+  result.agreement = browserAgreement(result.backends, result.pinned);
   if (want("node")) await runNodeSanity(result, exported ? modelDir : null, fixture, log);
   result.failures = phaseFailures(result);
   return result;
 }
 
 async function runNodeSanity(result, modelDir, fixture, log) {
-  if (!result.backends.wasm?.warm?.run && !result.backends.webgpu?.warm?.run) {
-    result.node = { error: "the Node check compares with warm browser runs made in the same invocation; include wasm or webgpu" };
-    log(`encoder node sanity FAILED: ${result.node.error}`);
-    return;
-  }
-  if (!modelDir) {
-    result.node = { error: "no backend exported the pinned model files in this invocation" };
-    log(`encoder node sanity FAILED: ${result.node.error}`);
-    return;
-  }
+  const warm = Object.fromEntries(Object.entries(result.backends).filter(([, runs]) => runs.warm?.run).map(([device, runs]) => [device, runs.warm]));
+  const gaps = Object.entries(warm).map(([device, entry]) => [device, comparisonGap(entry, result.pinned)]);
   try {
-    result.node = await nodeSanity(modelDir, fixture, {
-      wasm: result.backends.wasm?.warm?.run,
-      webgpu: result.backends.webgpu?.warm?.run,
-    });
-    log(`encoder node sanity: ${JSON.stringify(Object.fromEntries(Object.entries(result.node.comparisons).map(([k, v]) => [k, v.map((c) => c.cosine?.toFixed(5))])))}`);
+    if (gaps.length === 0) throw new Error("the Node check compares with warm browser runs made in the same invocation; include wasm or webgpu");
+    if (gaps.every(([, gap]) => gap)) throw new Error(`no warm browser run is comparable: ${gaps.map(([device, gap]) => `${device}: ${gap}`).join("; ")}`);
+    if (!modelDir) throw new Error("no backend exported the pinned model files in this invocation");
+    result.node = await nodeSanity(modelDir, fixture, warm, result.pinned);
+    log(`encoder node sanity: ${JSON.stringify(Object.fromEntries(Object.entries(result.node.comparisons).map(([device, found]) => [device, Array.isArray(found) ? found.map((item) => item.cosine.toFixed(5)) : found.reason])))}`);
   } catch (error) {
     result.node = { error: String(error.stack ?? error) };
     log(`encoder node sanity FAILED: ${result.node.error}`);

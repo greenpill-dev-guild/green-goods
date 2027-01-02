@@ -1,8 +1,9 @@
 // The encoder's observation sheet: its failures, the browser-to-browser agreement, and the merge of
 // a partial rerun into the sheet the last full run left.
 import { isDeepStrictEqual } from "node:util";
+import { comparisonGap, MEASURED_PHASES, vectorGap } from "./encoder-evidence.mjs";
 
-export const cosine = (a, b) => {
+function cosine(a, b) {
   let dot = 0;
   let na = 0;
   let nb = 0;
@@ -12,39 +13,55 @@ export const cosine = (a, b) => {
     nb += b[i] * b[i];
   }
   return dot / Math.sqrt(na * nb);
-};
+}
+
+const notComparable = (reason) => ({ comparable: false, reason });
+
+// One cosine per vector of `first`, or `{ comparable: false, reason }` when any pair is missing or
+// has the wrong shape. Nothing is computed over the dimensions two vectors happen to share.
+function compareVectors(first, second) {
+  if (first.length === 0) return notComparable("there are no vectors to compare");
+  const pairs = first.map((item) => [item, second.find((candidate) => candidate.id === item.id)]);
+  for (const [item, other] of pairs) {
+    const gap = other ? (vectorGap(item.vector) ?? vectorGap(other.vector)) : "is missing from one side";
+    if (gap) return notComparable(`vector ${item.id} ${gap}`);
+  }
+  return pairs.map(([item, other]) => ({ id: item.id, ...(item.kind ? { kind: item.kind } : {}), cosine: cosine(item.vector, other.vector) }));
+}
+
+const sanityVectors = (run) => [...(run?.sanity?.queries ?? []), ...(run?.sanity?.documents ?? [])];
+
+// A list of vectors, such as the Node check's, against one browser phase's.
+export function compareWithPhase(vectors, entry, pinned) {
+  const gap = comparisonGap(entry, pinned);
+  return gap ? notComparable(gap) : compareVectors(vectors, sanityVectors(entry.run));
+}
 
 // Cosines between the browser's own sanity vectors: the two backends' warm runs, and each backend's
-// cold run against its warm run.
-export function browserAgreement(backends) {
-  const vectors = (run) => (run?.sanity ? [...run.sanity.queries, ...run.sanity.documents] : null);
+// cold run against its warm run. Null when a phase did not run; not comparable unless both passed
+// on the pinned weights.
+export function browserAgreement(backends, pinned) {
   const compare = (first, second) => {
-    const a = vectors(first);
-    const b = vectors(second);
-    if (!a || !b) return null;
-    return a.map((item) => {
-      const other = b.find((candidate) => candidate.id === item.id);
-      return { id: item.id, cosine: other && other.vector.length ? cosine(item.vector, other.vector) : null };
-    });
+    if (!first?.run || !second?.run) return null;
+    const gap = comparisonGap(first, pinned);
+    return gap ? notComparable(gap) : compareWithPhase(sanityVectors(first.run), second, pinned);
   };
+  const { wasm, webgpu } = backends;
   return {
-    wasmWarmVsWebgpuWarm: compare(backends.wasm?.warm?.run, backends.webgpu?.warm?.run),
-    wasmColdVsWarm: compare(backends.wasm?.cold?.run, backends.wasm?.warm?.run),
-    webgpuColdVsWarm: compare(backends.webgpu?.cold?.run, backends.webgpu?.warm?.run),
+    wasmWarmVsWebgpuWarm: compare(wasm?.warm, webgpu?.warm),
+    wasmColdVsWarm: compare(wasm?.cold, wasm?.warm),
+    webgpuColdVsWarm: compare(webgpu?.cold, webgpu?.warm),
   };
 }
 
 // The name a failure is filed under for one key of a backend's record.
-function failureLabel(device, key) {
-  if (key === "error") return device;
-  return key === "revisionError" ? `${device} revision` : `${device} ${key}`;
-}
+const failureLabel = (device, key) => (key === "error" ? device : `${device} ${key}`);
 
 // Every phase error in the result, so the run's failure count includes them.
 export function phaseFailures(result) {
   const failures = [];
   for (const [device, runs] of Object.entries(result.backends)) {
-    for (const key of ["error", "revisionError"]) if (runs[key]) failures.push({ phase: failureLabel(device, key), error: runs[key] });
+    if (runs.error) failures.push({ phase: device, error: runs.error });
     for (const [key, entry] of Object.entries(runs)) if (entry?.error) failures.push({ phase: failureLabel(device, key), error: entry.error });
   }
   if (result.node?.error) failures.push({ phase: "node", error: result.node.error });
@@ -85,6 +102,16 @@ function environmentDifferences(previous, observations) {
   if (Object.keys(encoderAfter.backends).length > 0) compare("pinned model", encoderBefore.pinned, encoderAfter.pinned);
   compare("fixture", encoderBefore.fixture?.sha256, encoderAfter.fixture?.sha256);
   return differences;
+}
+
+// Every phase a sheet presents as a result without verified weights. A failed phase is not one: the
+// sheet already lists it as a failure.
+function unverifiedResults({ backends, node, pinned }) {
+  const phases = Object.entries(backends).flatMap(([device, runs]) => MEASURED_PHASES.map((name) => [failureLabel(device, name), runs[name]]));
+  return [...phases, ["node", node]].flatMap(([label, entry]) => {
+    const gap = entry && !entry.error ? comparisonGap(entry, pinned) : null;
+    return gap ? [`${label}: ${gap}`] : [];
+  });
 }
 
 // Merges a partial rerun (--encoder-phases) into the sheet of the last full run. The rerun replaces
@@ -128,7 +155,9 @@ export function mergeEncoderRerun(previous, observations, { phases, sheetFile })
     supersede(merged, key, key);
     merged[key] = rerun[key];
   }
-  merged.agreement = browserAgreement(merged.backends);
+  const unverified = unverifiedResults(merged);
+  if (unverified.length > 0) return { refusal: `the merged sheet would hold results that are not comparable (${unverified.join("; ")})` };
+  merged.agreement = browserAgreement(merged.backends, merged.pinned);
   const pages = Object.fromEntries(Object.entries(rerun.backends).map(([device, runs]) => [device, runs.environment]));
   merged.reruns = [...(merged.reruns ?? []), { phases: [...phases], startedAt: observations.startedAt, sheet: sheetFile, environment: { ...observations.environment, pages } }];
   return { sheet };

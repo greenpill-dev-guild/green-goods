@@ -4,6 +4,7 @@
 // The default runs the first four; `encoder` and `webrtc` run only when named. `--encoder-phases constrained`
 // reruns one encoder phase on the cached profile and merges it into observations.json. Its phases are
 // wasm, webgpu, constrained and node; an empty or unknown one stops the rig before it launches anything.
+// Exits 1 when any item failed, after writing the sheet that records the failures.
 // Build first: bun run build (output in .output/chrome-mv3). Never points at a real profile.
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -338,6 +339,7 @@ if (only.has("model") || only.has("pi")) {
     await step("model", async () => {
       const cold = await modelRun(main, main.extensionId, "cold (first load in this profile)");
       const warm = await modelRun(main, main.extensionId, "warm (page reloaded, model cached)");
+      for (const [name, { error }] of Object.entries({ cold, warm })) if (error) observations.failures.push({ step: `model ${name}`, error });
       return { cold, warm };
     });
     await step("pi", async () => pi(main, main.extensionId));
@@ -380,4 +382,5 @@ else {
     process.exitCode = 1;
   }
 }
+if (observations.failures.length > 0) process.exitCode = 1;
 log(`wrote ${stamped}; failures: ${observations.failures.length}`);

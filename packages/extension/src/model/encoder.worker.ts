@@ -63,7 +63,9 @@ async function embed(kind: keyof typeof TASK_PREFIX, texts: string[]): Promise<v
     const input = `${TASK_PREFIX[kind]}${text}`;
     const started = performance.now();
     const pooled = await extractor(input, { pooling: "mean" });
-    const vector = layer_norm(pooled, [pooled.dims[1] ?? ENCODER_DIMENSIONS])
+    // The slice below would hide a wider output, so the model's own shape is checked first.
+    if (pooled.dims[1] !== ENCODER_DIMENSIONS) throw new Error(`the encoder returned ${pooled.dims[1]} dimensions, not ${ENCODER_DIMENSIONS}`);
+    const vector = layer_norm(pooled, [ENCODER_DIMENSIONS])
       .slice(null, [0, ENCODER_DIMENSIONS])
       .normalize(2, -1);
     const data = Float32Array.from(vector.data as Float32Array);

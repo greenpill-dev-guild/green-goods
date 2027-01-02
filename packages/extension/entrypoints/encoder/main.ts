@@ -3,6 +3,7 @@ import { correctSectionIndexes, ENCODER_FIXTURE } from "../../src/model/encoder-
 import { ENCODER_DTYPE, ENCODER_MODEL_ID, ENCODER_REVISION, ENCODER_WEIGHTS, type EncoderDevice } from "../../src/model/encoder-model";
 import { readHubMetadata } from "../../src/model/hub-metadata";
 import { bm25Scores, cosineScores, fusedScores, percentile, type RankingSummary, summarize } from "../../src/model/ranking";
+import { sha256Hex } from "../../src/sync/sealed";
 
 // The encoder page the g0 rig drives over CDP. One page runs one load and its ranking passes, so
 // every load the rig reports starts from a fresh worker and a fresh ONNX session.
@@ -24,6 +25,8 @@ export interface EncoderPass {
   section: TimingStats;
   requirementTokens: TimingStats;
   sectionTokens: TimingStats;
+  /** Each distinct vector length the pass produced. */
+  dimensions: number[];
   keyword: RankingSummary;
   encoder: RankingSummary;
   combined: RankingSummary;
@@ -110,6 +113,7 @@ async function run({ device, numThreads, passes = 2 }: { device: EncoderDevice; 
       section: stats(documents.timingsMs),
       requirementTokens: stats(queries.tokenCounts),
       sectionTokens: stats(documents.tokenCounts),
+      dimensions: [...new Set([...queries.embeddings, ...documents.embeddings].map((vector) => vector.length))],
       keyword,
       encoder: encoderSummary,
       combined,
@@ -128,8 +132,9 @@ async function run({ device, numThreads, passes = 2 }: { device: EncoderDevice; 
   return { device, load, firstCall, passes: results, sanity, memory };
 }
 
+// Every cached file with the digest of the bytes the cache holds now, not of what a header claims.
 async function cacheEntries() {
-  const entries: Array<{ cache: string; url: string; bytes: number; headers: Record<string, string> }> = [];
+  const entries: Array<{ cache: string; url: string; bytes: number; sha256: string; headers: Record<string, string> }> = [];
   for (const name of await caches.keys()) {
     const cache = await caches.open(name);
     for (const request of await cache.keys()) {
@@ -140,7 +145,8 @@ async function cacheEntries() {
         const value = response.headers.get(key);
         if (value) headers[key] = value;
       }
-      entries.push({ cache: name, url: request.url, bytes: (await response.clone().arrayBuffer()).byteLength, headers });
+      const bytes = new Uint8Array(await response.arrayBuffer());
+      entries.push({ cache: name, url: request.url, bytes: bytes.byteLength, sha256: await sha256Hex(bytes), headers });
     }
   }
   return entries.sort((a, b) => a.url.localeCompare(b.url));

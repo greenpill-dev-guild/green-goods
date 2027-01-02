@@ -46,6 +46,7 @@ export function bm25Scores(queries: string[], documents: string[], k1 = 1.2, b =
 
 // Vectors arrive L2-normalized, so the dot product is the cosine.
 function cosine(a: ArrayLike<number>, b: ArrayLike<number>): number {
+  if (a.length !== b.length) throw new RangeError(`cannot compare vectors of ${a.length} and ${b.length} dimensions`);
   let dot = 0;
   let normA = 0;
   let normB = 0;
