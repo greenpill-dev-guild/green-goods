@@ -1,7 +1,7 @@
 {
   "version": "3",
   "name": "Grove",
-  "guideUrl": "/brand/v3/grove/README.md",
+  "guideUrl": "/brand/v3/grove/README.txt",
   "manifestUrl": "/brand/v3/grove/export-manifest.json",
   "canonicalColor": "dark-green",
   "colors": {
