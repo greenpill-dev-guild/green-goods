@@ -148,7 +148,9 @@ async function submitWork(qa: QaCase, mode: Mode) {
     await dialog.getByRole("button", { name: "No change needed", exact: true }).click();
   }
   await dialog.getByRole("textbox", { name: "Feedback" }).fill(MARKER);
-  for (const field of await dialog.locator("textarea:visible, input[type=text]:visible").all())
+  for (const field of await dialog
+    .locator("textarea:visible, input[type=text]:not([inputmode=decimal]):visible")
+    .all())
     if (!(await field.inputValue())) await field.fill(MARKER);
   await next();
   const reviewStep = dialog.getByRole("button", { name: "Edit Media" });

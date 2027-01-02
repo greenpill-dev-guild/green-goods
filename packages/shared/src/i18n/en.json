@@ -7877,6 +7877,7 @@
   "app.work.step.review": "Review",
   "app.work.form.error.belowZero": "Enter 0 or more",
   "app.work.form.error.required": "This field is required",
+  "app.work.form.error.unclearNumber": "Enter a number like 1.5 or 1500, with up to two decimals",
   "app.uploads.notUploadedTitle": "Not uploaded yet",
   "app.uploads.signInToUpload": "Sign in or connect your wallet to upload.",
   "app.uploads.connectionUnconfirmed": "Nothing was uploaded. Try again when the connection is steady.",

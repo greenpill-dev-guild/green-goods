@@ -43,7 +43,7 @@ test.describe("Work Submission CI Tests", () => {
       await expect(detailsButton).toBeEnabled({ timeout: 15000 });
       await detailsButton.click();
 
-      await expect(page.getByRole("spinbutton", { name: /^Seedlings Planted/ })).toBeVisible();
+      await expect(page.getByRole("textbox", { name: /^Seedlings Planted/ })).toBeVisible();
       const reviewButton = page.getByRole("button", { name: "Review Work" });
       await expect(reviewButton).toBeDisabled();
     });

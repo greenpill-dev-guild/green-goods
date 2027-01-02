@@ -19,29 +19,34 @@ import { roundWorkLocation } from "../../modules/work/work-attachments";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import type { WorkInput } from "../../types/domain";
-import { normalizeTimeSpentMinutes } from "../../utils/form/normalizers";
+import { normalizeTimeSpentMinutes, readTypedNumber } from "../../utils/form/normalizers";
 
 /**
- * What a details field can get wrong, as translation ids. The gardener app holds its Next button
- * instead of showing these; a view that does show a field's error renders the id in its own
- * language.
+ * What a details field can get wrong, as translation ids a view renders in its own language. The
+ * gardener app holds its Next button for a missing value and shows only what is wrong with a
+ * typed number.
  */
 export const WORK_FORM_ERROR_IDS = {
   required: "app.work.form.error.required",
   belowZero: "app.work.form.error.belowZero",
+  unclearNumber: "app.work.form.error.unclearNumber",
 } as const;
+
+const typedNumber = z
+  .number({
+    error: ({ input }) =>
+      input === undefined ? WORK_FORM_ERROR_IDS.required : WORK_FORM_ERROR_IDS.unclearNumber,
+  })
+  .min(0, WORK_FORM_ERROR_IDS.belowZero);
 
 /**
  * Builds a Zod validator for a single WorkInput field.
  */
 function buildFieldValidator(input: WorkInput): z.ZodTypeAny {
-  const { required, belowZero } = WORK_FORM_ERROR_IDS;
+  const { required } = WORK_FORM_ERROR_IDS;
   switch (input.type) {
-    case "number": {
-      // A field with no value arrives as undefined, which `Number` turns into NaN.
-      const base = z.preprocess(Number, z.number({ error: required }).min(0, belowZero));
-      return input.required ? base : base.optional();
-    }
+    case "number":
+      return z.preprocess(readTypedNumber, input.required ? typedNumber : typedNumber.optional());
     case "multi-select": {
       const base = z.array(z.string(), { error: required });
       return input.required ? base.min(1, required) : base.optional();
@@ -63,21 +68,6 @@ function buildFieldValidator(input: WorkInput): z.ZodTypeAny {
 }
 
 /**
- * The value a number detail holds, for the field's `setValueAs`. An empty field holds no value:
- * react-hook-form's own `valueAsNumber` stores NaN there, which the schema rejects even when the
- * field is optional.
- */
-export function normalizeNumberDetail(value: unknown): number | undefined {
-  if (value === "" || value === null || value === undefined) return undefined;
-  if (typeof value === "number") return value;
-  if (typeof value === "string") {
-    const parsed = Number(value);
-    return Number.isNaN(parsed) ? undefined : parsed;
-  }
-  return undefined;
-}
-
-/**
  * Builds a dynamic Zod schema from an action's WorkInput[] config.
  *
  * Fixed fields (always present):
@@ -94,7 +84,10 @@ export function buildWorkFormSchema(inputs: WorkInput[]) {
       .transform(roundWorkLocation)
       .optional(),
     feedback: z.string().optional().default(""),
-    timeSpentMinutes: z.preprocess(normalizeTimeSpentMinutes, z.number().nonnegative().optional()),
+    timeSpentMinutes: z.preprocess(
+      readTypedNumber,
+      typedNumber.optional().transform(normalizeTimeSpentMinutes)
+    ),
   };
 
   for (const input of inputs) {

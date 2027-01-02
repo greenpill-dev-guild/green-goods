@@ -914,6 +914,35 @@ describe("SubmitWorkPanel submit behavior", () => {
       expect(details.optional_number).toBeUndefined();
     });
 
+    it("submits a comma as a decimal and refuses a number it can't read one way", async () => {
+      const user = userEvent.setup();
+      const number = detailInput("number", true);
+      await openDetails(user, [number]);
+      const time = screen.getByLabelText("Time Spent (hours)");
+      const refusal = "Enter a number like 1.5 or 1500, with up to two decimals";
+
+      await user.type(field(number), "1,500");
+      await user.type(time, "1,500");
+      await clickNext(user);
+      await waitFor(() => expect(field(number)).toHaveAccessibleDescription(refusal));
+      expect(time).toHaveAccessibleDescription(refusal);
+      expect(screen.queryByRole("button", { name: "Submit Work" })).not.toBeInTheDocument();
+
+      for (const input of [field(number), time]) {
+        await user.clear(input);
+        await user.type(input, "1,5");
+      }
+      await clickNext(user);
+      expect(await screen.findByText("1.5 h")).toBeVisible();
+      await submitWork(user);
+
+      await waitFor(() => expect(mockMutate).toHaveBeenCalledTimes(1));
+      expect(mockMutate.mock.calls[0][0].draft).toMatchObject({
+        timeSpentMinutes: 90,
+        details: { required_number: 1.5 },
+      });
+    });
+
     it("opens clean again once the step has been left and reopened", async () => {
       const user = userEvent.setup();
       await openDetails(user, REQUIRED);

@@ -6,12 +6,13 @@ import {
   type SubmitWorkController,
 } from "@green-goods/shared/hooks/hub-ui/garden/useSubmitWorkController";
 import { DOMAIN_LABELS } from "@green-goods/shared/utils/domain";
+import { readTypedNumber } from "@green-goods/shared/utils/form/normalizers";
 import { useIntl } from "react-intl";
 import { AdminTabRail } from "@/components/AdminTabRail";
 import { AdminTextArea, AdminTextField } from "@/components/AdminTextField";
 import type { FlowSendStatus } from "@/components/Layout/FlowSendFooter";
 import { ActionChooserGrid } from "./ActionChooserGrid";
-import { SubmitWorkFields } from "./SubmitWorkFields";
+import { detailErrorText, SubmitWorkFields } from "./SubmitWorkFields";
 import { SubmitWorkPhotos } from "./SubmitWorkPhotos";
 import { SubmitWorkReview } from "./SubmitWorkReview";
 
@@ -149,12 +150,12 @@ export function SubmitWorkStepContent({
         <AdminTextField
           label={formatMessage({ id: "app.admin.work.submit.timeSpent" })}
           id="timeSpentMinutes"
-          type="number"
-          error={showValidation ? errors.timeSpentMinutes?.message : undefined}
+          // Optional, so its only errors are about a number already typed: no need to wait for Next.
+          error={detailErrorText(formatMessage, errors.timeSpentMinutes?.message)}
           helperText={formatMessage({ id: "app.admin.work.submit.timeSpentHint" })}
           placeholder={formatMessage({ id: "app.admin.work.submit.timeSpentPlaceholder" })}
-          inputProps={{ step: "0.25", min: 0 }}
-          {...register("timeSpentMinutes")}
+          inputProps={{ inputMode: "decimal", autoComplete: "off" }}
+          {...register("timeSpentMinutes", { setValueAs: readTypedNumber })}
         />
         <AdminTextArea
           label={formatMessage({ id: "app.admin.work.submit.feedback" })}

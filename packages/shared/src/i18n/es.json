@@ -7877,6 +7877,7 @@
   "app.work.step.review": "Revisar",
   "app.work.form.error.belowZero": "Ingresa 0 o más",
   "app.work.form.error.required": "Este campo es obligatorio",
+  "app.work.form.error.unclearNumber": "Ingresa un número como 1,5 o 1500, con hasta dos decimales",
   "app.uploads.notUploadedTitle": "Aún no se ha subido",
   "app.uploads.signInToUpload": "Inicia sesión o conecta tu billetera para subir.",
   "app.uploads.connectionUnconfirmed": "No se subió nada. Inténtalo de nuevo cuando la conexión sea estable.",

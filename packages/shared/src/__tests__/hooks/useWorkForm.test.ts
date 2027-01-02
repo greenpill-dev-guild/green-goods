@@ -11,7 +11,6 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
   buildWorkFormSchema,
-  normalizeNumberDetail,
   useWorkLocation,
   WORK_FORM_ERROR_IDS,
   type WorkFormData,
@@ -111,6 +110,25 @@ describe("hooks/work/useWorkForm", () => {
       for (const required of [true, false]) {
         expect(messages([detail("number", required)], -4)).toEqual([WORK_FORM_ERROR_IDS.belowZero]);
       }
+    });
+
+    it("refuses a number it can't read one way, required or not", () => {
+      for (const required of [true, false]) {
+        for (const typed of ["1,500", "1.500", "abc"]) {
+          expect(messages([detail("number", required)], typed)).toEqual([
+            WORK_FORM_ERROR_IDS.unclearNumber,
+          ]);
+        }
+      }
+    });
+
+    it.each([
+      ["1,500", WORK_FORM_ERROR_IDS.unclearNumber],
+      ["abc", WORK_FORM_ERROR_IDS.unclearNumber],
+      [-1, WORK_FORM_ERROR_IDS.belowZero],
+    ])("refuses time spent typed as %j instead of dropping it", (timeSpentMinutes, message) => {
+      const result = buildWorkFormSchema([]).safeParse({ feedback: "", timeSpentMinutes });
+      expect(result.error?.issues.map((issue) => issue.message)).toEqual([message]);
     });
 
     it("validates required number fields", () => {
@@ -417,21 +435,6 @@ describe("hooks/work/useWorkForm", () => {
     ).toEqual({ lat: 12.346, lng: -23.457 });
     expect(schema.parse({ location: undefined }).location).toBeUndefined();
     expect(schema.safeParse({ location: { lat: 91, lng: 0 } }).success).toBe(false);
-  });
-});
-
-describe("normalizeNumberDetail", () => {
-  it.each([
-    ["", undefined],
-    [undefined, undefined],
-    [null, undefined],
-    ["abc", undefined],
-    ["12", 12],
-    ["1.5", 1.5],
-    ["-4", -4],
-    [7, 7],
-  ])("reads %j as %j", (raw, value) => {
-    expect(normalizeNumberDetail(raw)).toBe(value);
   });
 });
 

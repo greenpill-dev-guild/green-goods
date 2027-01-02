@@ -6,7 +6,53 @@
  */
 
 import { describe, expect, it } from "vitest";
-import { formatTimeSpent, normalizeTimeSpentMinutes } from "../../utils/form/normalizers";
+import {
+  formatTimeSpent,
+  normalizeTimeSpentMinutes,
+  readTypedNumber,
+} from "../../utils/form/normalizers";
+
+describe("readTypedNumber", () => {
+  it.each([
+    ["1,5", 1.5],
+    ["1.5", 1.5],
+    [" 12 ", 12],
+    ["1500", 1500],
+    ["1,", 1],
+    [",5", 0.5],
+    ["0,125", 0.125],
+    ["1,2500", 1.25],
+    ["-4", -4],
+    [7, 7],
+    // A saved number is not typed text: it passes through whatever its decimals.
+    [12.345, 12.345],
+  ])("reads %j as %j", (typed, number) => {
+    expect(readTypedNumber(typed)).toBe(number);
+  });
+
+  it.each(["", "  ", null, undefined])("reads %j as no value", (empty) => {
+    expect(readTypedNumber(empty)).toBeUndefined();
+  });
+
+  it.each([
+    "1,500",
+    "1.500",
+    "12,345",
+    "1,500.5",
+    "1.500,5",
+    "2,5,1",
+    "1 500",
+    "1,5 kg",
+    "abc",
+    ",",
+    "1e3",
+    "0x10",
+    "Infinity",
+    "9007199254740993",
+  ])("hands %j back as typed instead of guessing", (typed) => {
+    expect(readTypedNumber(typed)).toBe(typed);
+  });
+});
 
 describe("normalizeTimeSpentMinutes", () => {
   it("converts whole hours to minutes", () => {
@@ -33,6 +79,7 @@ describe("normalizeTimeSpentMinutes", () => {
     expect(normalizeTimeSpentMinutes("2")).toBe(120);
     expect(normalizeTimeSpentMinutes("0.5")).toBe(30);
     expect(normalizeTimeSpentMinutes("1.5")).toBe(90);
+    expect(normalizeTimeSpentMinutes("1,5")).toBe(90);
   });
 
   it("returns undefined for empty/null/undefined", () => {
@@ -43,6 +90,7 @@ describe("normalizeTimeSpentMinutes", () => {
 
   it("returns undefined for non-numeric strings", () => {
     expect(normalizeTimeSpentMinutes("abc")).toBeUndefined();
+    expect(normalizeTimeSpentMinutes("1,500")).toBeUndefined();
     expect(normalizeTimeSpentMinutes("  ")).toBeUndefined();
   });
 
