@@ -47,6 +47,44 @@ Assign the final set before testing. Every mandatory case must pass; PWA-147, de
 4. **Candidate.** Require two sequential reviews, no outstanding high-impact failure, passing current-head CI, fresh release validation and dated authenticated Brave proof for the selected paths. Use `bun run check --plan -- --intent release`, then `node scripts/dev/ci-local.js --intent release` with the actual `--attest browser-proof` evidence from [the browser rules](../../../AGENTS.md#browser-evidence). Record the exact command, SHA, UTC, clean validated paths and summarized result. A plan-only command never proves the release.
 5. **Cut.** Follow [releases and hotfixes](../../../CONTRIBUTING.md#releases-and-hotfixes) for version checks, manual promotion, tagging and back-merge. Verify trusted source-map jobs after the main push. Confirm new and already-installed versions, production smoke, indexer agreement and the responder handoff. Use the last compatible proven build if recovery is required.
 
+## Telemetry build match
+
+Read-only check for [PRD-1711](https://linear.app/green-goods/issue/PRD-1711) on 2 January 2027, 09:00 UTC. It shows which builds can record each attempt. It does not show that production recorded one: no PostHog connector was available, so no count was read.
+
+| Surface | Live build | How it is known | PRD-1508 and PRD-1561 records | Sentry-free errors (#2078) |
+|---|---|---|---|---|
+| Production App | `dddcf3352` (v2.1.3) | Release string in the public bundle; GitHub deployment record | Yes | No, until the v2.2.0 cut |
+| Beta App | `2961ef298` | Release string in the public bundle | Yes | Yes |
+| Production Agent | `2961ef298` | Inferred: GitHub records the Fly deploy succeeding at 08:56:32 UTC and `/health` uptime puts the start at 08:56:11 UTC. `/health` names no commit | Yes | Yes |
+
+Recheck before use: beta and the Agent redeploy from `develop`, and an installed App can keep running an older build.
+
+**App cohorts.** In the PostHog App project, filter `app_surface = app` with `release = green-goods-client@dddcf3352e41` and `environment = production`, or the beta release and `environment = staging`. Never add the two together. The test account filter hides `staging`, so turn it off for the beta query only and exclude the test gardens in that query. Leave the workspace filter and other project settings as they are.
+
+**Agent cohort.** In the PostHog Agent project, filter `app_surface = agent` and `environment = production`. Agent `release` is `FLY_MACHINE_VERSION` when Fly sets it, and a commit SHA only as the fallback (`packages/agent/src/config.ts`). The exact live value stays unknown until an authorized aggregate read of `agent_runtime_started` returns it. Match that value to the deployment time; the commit in the table remains an inference.
+
+**Reporting site.** At `2961ef298`, the root `fly.toml` sets `AGENT_REPORTING_SITE = 'beta'`; with no value, the code uses the production site. That is source configuration. The setting on the running Agent was not read, and a Fly secret of the same name would override the file, so confirm it before choosing a cohort for signing pages.
+
+| Check | Events and filters | Commit | Limit |
+|---|---|---|---|
+| Batch items | `queued_upload_item_started` and `queued_upload_item_ended` by `job_kind`, `ending`; join to `queued_upload_started` and `queued_upload_finished` on `attempt_id` when present | #1921 `293406487` | The item's `attempt_id` is optional: count items without one apart and do not join them. Items carry no id of their own, so compare counts per tap. An embedded wallet's tap records no item events: the queue sends one item at a time and its `offline_job_*` events carry no tap id, so that flow cannot be joined |
+| Waiting for the indexer | `offline_job_awaiting_index` by `job_kind` | #1921 `293406487` | Commitment and series creation only, with no `attempt_id`: it cannot be joined to a tap. An item's `sent` means its receipt came, not that it is indexed |
+| Join and send | `garden_join_*` with `send_act_started` and `send_act_ended` where `act = garden_join`, on `attempt_id` | #1738 `2f7780b7a`, #1798 `746f077fe` | `garden_join_already_member` takes precedence over the same attempt's send act, which ends `failed` with `parsed_error_family = AlreadyGardener`: count it as already a member, not as a failed join. The production build's automatic root garden join (`operation = root_garden`) records only the send act, so read `AlreadyGardener` there the same way. Otherwise read the outcome from the send act. `confirming` is not a failure |
+| Controlled failure | `$exception` by the agreed `source`, `release` and `environment`, matched to `error_tracked` on `error_fingerprint` | #2078 `6d89f85d5` | `error_tracked` alone does not pass. The `$exception` must arrive, and its stack trace must resolve through the uploaded source map to the original file and line. The production App build sends handled errors to Sentry and only `error_tracked` to PostHog, so this check waits for the cut there |
+| Signing failure or stall | App: `agent_ceremony_failed`, `agent_ceremony_wait_stalled`. Agent: `upload_sign_ended` where `outcome = failed`, by `reason` | #1923 `478e05bd7`, #1738 `2f7780b7a`, #1922 `f187d5d29` | Signing pages record under the site that served them: `staging` if the running Agent uses beta, `production` otherwise. See **Reporting site** |
+| Report stages and stuck count | `report_stage_changed` by `stage`, `failure_code`; `reports_stuck_counted` by `stuck_total`, once per `count_slot` | #1924 `9ce14aaef` | The stuck count carries no `schema_version`; do not filter on it |
+| Card funding | `funding_intent_started` and `funding_intent_ended` where `payment_method = card`, on `attempt_id` | #1738 `2f7780b7a`, #1925 `803a0ce7c` | The latest ending may stand for an attempt's current status, since `funded_late` follows an `expired` ending. Also report the raw endings per attempt and how many attempts have more than one, split by `funding_status`. An attempt with two endings does not meet one ending per attempt, so the latest status must not hide it |
+
+Share release, window and counts only. Keep attempt, person, session and replay IDs private, and hold back any group under five people.
+
+**Still needs the release lead's approval**
+
+- [ ] A person with PostHog access reads the aggregates above for each cohort.
+- [ ] One controlled error on beta, then one on the production App after the cut, each with an agreed `source` label, a received `$exception` and a stack trace that names the original source.
+- [ ] A test account and garden for one join and one batch upload, which write to the live chain.
+- [ ] One signing page on the confirmed reporting site left to fail, and one held past two minutes.
+- [ ] Card funding: read existing attempts first. A real card payment needs its own approval.
+
 ## Production decision
 
 Stop on identity mismatch, lost work, duplicate send, incorrect payment, unreachable sign-in, a failed smoke check or loss of actionable monitoring. The release lead halts promotion or restores the affected compatible deployment, protects pending work and verifies recovery with the triggering walk. Never erase queue data or blindly retry uncertain writes. Follow the separate [contract procedure](spec.md#contract-admission-and-recovery).
