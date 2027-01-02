@@ -162,7 +162,8 @@ needs the maintainer's yes.
 
 ### Slices for local AI, with v3's AI work
 
-Step 6 writes this down for v3. Nothing here is built before then.
+[One page for v3](local-ai.md) says which concepts are ready, how big they are and how the ontology says
+"not covered". Nothing here is built before v3's AI work starts.
 
 - `getOntologySlice()` takes concept ids and a size limit, and returns definitions, relationships, rules,
   lifecycles and acts. It fails if the content does not fit, so nothing is dropped silently.
@@ -174,10 +175,8 @@ Step 6 writes this down for v3. Nothing here is built before then.
   [pack decision](../atproto-ontology-pack-mapping/spec.md#5-decision-log) (OP1) requires.
 - Slices are English and are for models only. People see translated product strings, never slice text.
 
-The whole pack is about 119 KB, or 88 KB without whitespace. Eight core concepts, with only their
-definitions and relationships, fit in about 4 KB. The v3 plan asks for a
-bounded packet with allowed ontology ids, and says no text model has run on any phone, so the size limit
-waits for the model v3 chooses.
+The whole pack is about 119 KB, far over what v3's own test advises giving its model at once. The page
+suggests starting at 600 characters a job. The real limit waits for the model v3 chooses.
 
 ### The coding brief (parked)
 

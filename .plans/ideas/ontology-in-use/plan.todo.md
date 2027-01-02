@@ -2,9 +2,9 @@
 
 **Feature Slug**: `ontology-in-use`
 **Stage**: `ideas`
-**Status**: `IDEA` (rethought after the test, steps 1 to 4 of 9 done)
+**Status**: `IDEA` (rethought after the test, steps 1 to 4 and 6 of 9 done)
 **Created**: `2026-12-25`
-**Last Updated**: `2027-01-01`
+**Last Updated**: `2027-01-02`
 
 The [spec](spec.md#1-decisions) owns the decisions (U1 to U14) and the design. The
 [evaluation](eval.md) owns the test results and the checks (AC-1 to AC-10). Each step is sized for one
@@ -30,14 +30,14 @@ maintainer's go-ahead.
 | 3 | **Done, 1 January 2027. Fix the three checked rules that are incomplete.** The maintainer approved new wording for `work-attester-role`, `approval-steward-only` and `assessment-author-role`, and a new rule, `garden-role-inclusion`. Each names its tests and the symbols that enforce it. Four contract tests were missing and landed first, in two pull requests of their own | 2 | AC-3 |
 | 4 | **Done, 1 January 2027. Check the other 14 live rules.** Six misled and eight were right but hard to read or incomplete. The maintainer approved new wording for all of them, and a new rule, `assessment-follow-up-baseline`. `voucher-two-pool-adoption` described one release, so `voucher-pool-live-deployment` replaces it. The [spec](spec.md#the-other-14-rules) lists what misled. Thirteen missing contract tests landed first, in their own pull request, and the review of the wording added one more | 2 | AC-3 |
 | 5 | **Check that warnings arrive.** Find out in a live session, for each harness, whether the existing critical-surface warnings reach the model. If they do not, the fix is a separate change | Nothing | AC-8 |
-| 6 | **Write the slice spec for v3.** One page: which concepts and checked rules the ontology can supply to a small model, how large they are, and how it says "not covered". The v3 plan then points to it. Nothing is built | U12 | AC-9 |
+| 6 | **Done, 2 January 2027. Write the slice spec for v3.** [One page](local-ai.md) says which concepts are ready for v3's planned AI jobs, how big they are, and how the ontology says "not covered". It advises sending meanings and no rules, since none of the 20 covers a Local garden. The v3 plan points to it. Nothing is built | U12 | AC-9 |
 | 7 | **Add the Engineering view.** Propose the tags in one batch, and confirm its core question. The definition of `lens` says there are five views, so it changes too. **The maintainer approves the new wording** and whether it widens the meaning, which is a major raise | U6 | AC-5 |
 | 8 | **Connect records to concepts.** Add the `about` kind to the ontology. **The maintainer first approves how it differs from `concerns`**, as the [spec](spec.md#how-about-differs-from-concerns) proposes. In the private tool, add an optional end date to links and show only current links by default. Tag existing tests, findings, feedback, decisions, stories and meetings in one batch the maintainer confirms | U9 | AC-6 |
 | 9 | **Ask one question per function.** Use the six in the [spec](spec.md#4-what-each-function-gets). Each answer cites its records or names the gap | 7, 8 | AC-7 |
 
 ```text
-1, 2, 3, 4    done
-5, 6          on their own, at any time
+1, 2, 3, 4, 6 done
+5             on its own, at any time
 7, 8 → 9      the teams
 ```
 

@@ -10,7 +10,7 @@
     "overall_status": "idea",
     "priority": "p2",
     "created_at": "2026-12-25T00:00:00.000Z",
-    "updated_at": "2027-01-02T06:31:41.000Z"
+    "updated_at": "2027-01-02T08:09:39.000Z"
   },
   "links": {
     "brief": "brief.md",
@@ -272,6 +272,14 @@
       "status": "step_4_done",
       "branch": null,
       "note": "Step 4 is done: the other 14 live rules were compared with the code. The maintainer approved new wording for all of them and one new rule, and each names its tests. Thirteen missing contract tests landed first. The other five steps wait for the maintainer's go-ahead."
+    },
+    {
+      "timestamp": "2027-01-02T08:09:39.000Z",
+      "actor": "claude",
+      "lane": "system",
+      "status": "step_6_done",
+      "branch": null,
+      "note": "Step 6 is done: one page tells v3 what the ontology can give its local AI, how big it is and how it says not covered. The v3 plan points to it. Nothing is built. The other four steps wait for the maintainer's go-ahead."
     }
   ]
 }
