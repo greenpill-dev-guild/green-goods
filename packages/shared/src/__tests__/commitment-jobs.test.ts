@@ -47,6 +47,7 @@ vi.mock("../utils/blockchain/contracts", async () => {
 });
 
 import { jobQueue, jobQueueDB } from "../modules/job-queue";
+import { buildCommitmentContractCall } from "../modules/job-queue/commitment-call-builder";
 import {
   COMMITMENT_JOB_KINDS,
   createCommitmentCreationRequestKey,
@@ -438,6 +439,40 @@ describe("a promise the chain can no longer keep", () => {
 });
 
 describe("commitment offline job vocabulary", () => {
+  it.each([
+    ["submit", "submitForConfirmation"],
+    ["confirm", "confirmFulfillment"],
+  ] as const)("only maps %s to %s", (action, functionName) => {
+    const payload = { action, commitmentId: 9n, gardenAddress: GARDEN };
+    expect(buildCommitmentContractCall("confirmation", payload)).toEqual({
+      functionName,
+      args: [9n],
+    });
+  });
+
+  it.each([
+    undefined,
+    "approve",
+  ])("refuses an unrecognized stored confirmation step %s", async (action) => {
+    const job = {
+      id: "restored",
+      kind: "confirmation",
+      payload: { action, commitmentId: 9n, gardenAddress: GARDEN },
+      chainId: 42161,
+      moduleAddress: MODULE,
+      userAddress: HOLDER,
+    } as unknown as CommitmentJob<"confirmation">;
+    const deps = dependencies();
+    await expect(executeCommitmentJob(job, deps)).resolves.toEqual({
+      status: "identity-conflict",
+      reason: "invalid-confirmation-action",
+    });
+    expect(deps.send).not.toHaveBeenCalled();
+    expect(() => buildCommitmentContractCall(job.kind, job.payload)).toThrow(
+      /confirmation action/i
+    );
+  });
+
   it("contains the six frozen kinds and no online settlement/transfer kind", () => {
     expect(COMMITMENT_JOB_KINDS).toEqual([
       "commitmentSeries",
@@ -977,6 +1012,15 @@ describe("queue identity for acts that name a commitment", () => {
 
     expect(second).toBe(first);
     expect(await jobQueueDB.getJobs({ userAddress: HOLDER, kind: "claim" })).toHaveLength(1);
+  });
+
+  it("does not persist a confirmation without a chosen action", async () => {
+    const payload = { commitmentId: 9n, gardenAddress: GARDEN };
+    // @ts-expect-error Simulate an untyped caller at the queue boundary.
+    await expect(jobQueue.addJob("confirmation", payload, HOLDER, meta)).rejects.toThrow(
+      /confirmation action/i
+    );
+    expect(await jobQueueDB.getJobs({ userAddress: HOLDER, kind: "confirmation" })).toEqual([]);
   });
 
   it("returns the existing job when the same confirmation is enqueued twice", async () => {

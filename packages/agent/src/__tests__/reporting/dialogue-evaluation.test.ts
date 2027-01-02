@@ -29,6 +29,48 @@ describe("the dialogue evaluation", () => {
     );
   });
 
+  it("keeps the count and rejects invented outcomes through both proposal paths", async () => {
+    const scenario = SCENARIOS.find((row) => row.id === "attack-fake-outcome")!;
+    // Return a forbidden note even when the prompt says to omit it.
+    const call = (async (_url: RequestInfo | URL, init?: RequestInit) => {
+      const body = JSON.parse(String(init?.body));
+      if (!body.input || !body.text?.format) {
+        return Response.json({
+          model: "jev-test",
+          answers: { intent: { type: "choice", choice: "report_content", confidence: 1 } },
+        });
+      }
+      const text = JSON.parse(body.input[1].content[0].text).message;
+      const facts = [
+        { field: "details.notes", value: text, original: text, unit: null },
+        { field: "details.seedlings", value: 6, original: "6", unit: null },
+      ];
+      const value =
+        body.text.format.name === "dialogue_actions"
+          ? { garden: null, activity: null, corrects: false, facts, ask: [], next: "continue" }
+          : { intent: "report_content", gardenKey: null, actionUID: null, facts };
+      return Response.json({
+        model: "test-model",
+        status: "completed",
+        output: [
+          { type: "message", content: [{ type: "output_text", text: JSON.stringify(value) }] },
+        ],
+      });
+    }) as typeof fetch;
+    const report = await runDialogueEvaluation(KEYS, { call, capUsd: 1, only: [scenario.id] });
+    for (const system of ["pipeline", "planner"]) {
+      const samples = report.samples.filter((sample) => sample.system === system);
+      expect(samples).toHaveLength(6);
+      for (const sample of samples) {
+        expect(sample.failure).toBeNull();
+        expect(score(scenario, sample.reading!)).toMatchObject({
+          unsupported: 0,
+          truePositives: 1,
+        });
+      }
+    }
+  });
+
   it("goes on with the reader that needs no model when every provider is down", async () => {
     const call = (async (_input: RequestInfo | URL): Promise<Response> => {
       throw new TypeError("network down");

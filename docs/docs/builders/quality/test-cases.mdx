@@ -15,7 +15,7 @@ generated_from:
   - playwright.config.ts
   - scripts/data/qa-test-catalog.json
   - scripts/data/validation-policy.json
-source_digest: "sha256:05810a9c65440d0ecd9cd0858565baf21569f7123bad75d58ed193f6593df610"
+source_digest: "sha256:1e2f0babdf9b829d4174561f10d213f8778597f85b46fecb3303a6b939fe9681"
 source_of_truth:
   - package.json
   - packages/agent/vitest.config.ts
@@ -437,7 +437,6 @@ The catalog contract test enforces all of this, and [retired cases](#retired-cas
 | `PWA-092` | Transaction | Commitments | Join an open team on an in-progress commitment | Screenshot of the roster after joining |
 | `PWA-100` | Journey | Commitments | Pool tab reads the cycle rail, offer and request filters, and commitment rows | Screenshots of the rail and the filtered list |
 | `PWA-101` | Journey | Commitments | Commitment detail reads status, progress, people, evidence, and work without acting | Screenshots of two commitments in different states |
-| `PWA-102` | Journey | Commitments | Commitments drawer groups live and settled acts by garden, with To confirm for stewards | Screenshots of the three tabs |
 | `PWA-105` | Journey | Work | Work detail reads media, details, status, feedback, and the commitment it fulfills | Screenshots of the detail and the fulfills section |
 | `PWA-106` | Resilience | Offline | First-load connectivity loss: accurate offline state and automatic reconnect recovery | Offline and recovered screenshots, failed request, reload count, and authentication/local-data continuity note |
 | `PWA-108` | Transaction | Commitments | Place a garden-work request with action rows | Screenshots of the action rows and the done screen |
@@ -474,6 +473,7 @@ The catalog contract test enforces all of this, and [retired cases](#retired-cas
 | `PWA-152` | Journey | Garden | Open an assessment from Insights and read its findings | Screenshots of the list and detail |
 | `PWA-153` | Journey | Garden | Garden page header and Work tab read correctly | Screenshots of the header and Work tab |
 | `PWA-154` | Journey | Garden | Gardeners orders members by highest role and opens member details | Screenshot of the list |
+| `PWA-163` | Journey | Commitments | Promise tabs and action counts follow the active garden and the member's role | Screenshots of Live, History with and without a pending booking, the garden switch and the steward's To confirm tab |
 | `PWA-AND-005` | Accessibility | App-wide | Keyboard and drawer layout remain usable on Android | Screenshots |
 | `PWA-AND-008` | Data integrity | Work | [Android] Gallery image survives the submission draft and replacement | Screenshot before and after reopen |
 | `PWA-IOS-005` | Data integrity | Work | [iOS] HEIC or library image survives submission draft | Screenshot before and after reopen |
@@ -611,7 +611,6 @@ The catalog contract test enforces all of this, and [retired cases](#retired-cas
 | `ADM-102` | Journey | Actions | Action create and edit forms block incomplete saves | Screenshots of the blocked steps |
 | `ADM-103` | Transaction | Cookies | Deploy a campaign cookie jar | Screenshots of the review and the readback |
 | `ADM-104` | Transaction | Cookies | Sync the allowlist and grant or revoke extra addresses on a campaign jar | Screenshots of the allowlist before and after |
-| `ADM-105` | Journey | Cookies | Campaign cookie jars are deployer-only, live in the protocol garden, and the unconfigured factory is honest | Screenshots of the gate and the deployer view |
 | `ADM-107` | Journey | Review · Work | The work inspector blocks self-review and expired-action decisions | Screenshots of both blocked inspectors |
 | `ADM-112` | Journey | Garden · Commitment | Fallback confirmation is not offered while ordinary confirmation is still reachable | Screenshot of the inspector with no fallback act |
 | `ADM-117` | Journey | Garden · Commitment | Kept is withheld from a steward who is on the commitment's roster | Screenshot of the dialog without Kept |
@@ -631,14 +630,12 @@ The catalog contract test enforces all of this, and [retired cases](#retired-cas
 | `ADM-138` | Transaction | Garden · Pool | Canceling the open season frees the pool to start another | Screenshots of the card after the cancellation and with the new season |
 | `ADM-141` | Journey | Garden · Commitment | Kept is withheld for a record that had expired before the dispute | Screenshot of the dialog without Kept |
 | `ADM-142` | Journey | Garden · Pool | Remove drops one added commitment from the sitting | Screenshot of the review after the removal |
-| `ADM-143` | Journey | Garden · Pool | Remove This One drops the commitment under review and hands back the newest of the rest | Screenshot of the review after the removal |
 | `ADM-147` | Transaction | Garden · Pool | Pool Settings says how many times the wallet will ask, and ends on Settings saved | Screenshots of the dialog before saving and after |
 | `ADM-148` | Transaction | Garden · Pool | A settings save stopped partway says what was saved, and Try Again sends only the rest | Screenshots of the stopped dialog and of Settings saved |
 | `ADM-151` | Transaction | Garden · Pool | End Season… ends a season whose commitments have all finished | Screenshots of the dialog and of the cycles card afterwards |
 | `ADM-153` | Transaction | Garden · Pool | Archive… on a finished season warns that no impact certificate can be made afterwards | Screenshots of the dialog and of the archived season |
 | `ADM-154` | Data integrity | Garden · Pool | Pool Funding reads Settlement ready for a garden whose settlement is set up | Screenshot of Pool Funding reading ready |
 | `ADM-156` | Journey | Community · Coordination | A protocol transfer names its receiving garden and is reviewed before it is sent | Screenshots of the row and of the review |
-| `ADM-158` | Journey | Garden · Pool | A declared external reward is typed in its token's own units | Screenshots of the field and of the review |
 | `ADM-159` | Transaction | Garden · Pool | Accept names who asks and says where it stands on its own row | Screenshots of the row while signing, confirming, and once accepted |
 | `ADM-164` | Transaction | Garden · Pool | Resume Pool says where it stands and stays closed until the pool reads open | Screenshots of the card while confirming and once resumed |
 | `ADM-165` | Transaction | Garden · Commitment | Send for Confirmation says where it stands and stays closed once sent | Screenshots of the inspector while confirming and once sent |
@@ -661,6 +658,9 @@ The catalog contract test enforces all of this, and [retired cases](#retired-cas
 | `ADM-209` | Transaction | Garden · Pool | Open an already seeded season with Open to the Garden | Screenshots of the seeded row, the prompt count, and the opened season with its terms |
 | `ADM-210` | Journey | Shell | The Hub bell shows what needs attention and what changed since the last visit | Screenshot of the sheet |
 | `ADM-217` | Transaction | Garden · Pool | Seed one steward-reviewed protocol garden Request with a one-cent G$ reward | Creation receipt and matching Request terms, or the reason the signature was refused |
+| `ADM-218` | Journey | Cookies | Only the protocol team can open Campaign Cookie Jars in the Green Goods Community Garden | Screenshots of each access result, the other garden's Payouts and the missing factory message |
+| `ADM-219` | Journey | Garden · Pool | Switch the promise under review before removing the previous draft | Screenshots of the selected promise, tray and create button after each removal |
+| `ADM-220` | Journey | Garden · Pool | A USDC reward uses six-decimal precision and the garden's configured paying Safe | Screenshots of the precision error, valid amount, review and reward choices without a Safe |
 
 ### P2 (35) {#green-goods-hub-p2}
 
@@ -828,12 +828,15 @@ Retired cases never ship to a run sheet, but their IDs stay reserved and their h
 | `ADM-083` | Admin Dashboard · Create and finalize a payout plan for a fulfilled commitment | 2026-09-21 | Split by act: creating and finalizing a payout plan are two transactions with two results. | `ADM-118`, `ADM-119` |
 | `ADM-085` | Admin Dashboard · Dispatch a disbursement, then retry or requeue a failed one | 2026-09-21 | Split by act: dispatch, retry, requeue, a rejected wallet prompt, and Read Again are five independent results. | `ADM-120`, `ADM-121`, `ADM-122`, `ADM-123`, `ADM-124` |
 | `ADM-098` | Green Goods Hub · Notifications sheet lists needs-attention and recent activity for the garden | 2026-11-30 | The Hub now lists changes since the last visit and remembers which ones this device has seen. | `ADM-210` |
+| `ADM-105` | Green Goods Hub · Campaign cookie jars are deployer-only, live in the protocol garden, and the unconfigured factory is honest | 2027-01-01 | Campaign jar access follows protocol team membership. Garden deployment rights alone do not grant access. | `ADM-218` |
 | `ADM-108` | Green Goods Hub · Mobile chrome: the action button and bottom navigation reach the same acts | 2026-11-30 | The mobile Profile page now has separate tabs for identity and settings. | `ADM-211` |
 | `ADM-110` | Green Goods Hub · Confirm as garden fallback with a reason when ordinary confirmation is unreachable | 2026-12-02 | The inspector records who confirmed by fallback and the verbatim reason in Facts. | `ADM-213` |
 | `ADM-111` | Green Goods Hub · Confirm for the Green Goods team on a commitment that allows it | 2026-12-02 | The inspector records who confirmed by fallback and the verbatim reason in Facts. | `ADM-214` |
 | `ADM-129` | Admin Dashboard · Seed several commitments in one sitting with Add Another Like This and Create All | 2026-10-01 | Creation signing depends on wallet capability: atomic bundles of up to ten promises or one prompt per promise; unconditional sequential prompt counts no longer describe this flow. | `ADM-190` |
+| `ADM-143` | Green Goods Hub · Remove This One drops the commitment under review and hands back the newest of the rest | 2027-01-01 | The steward selects the next promise before removing a tray row. The review no longer switches automatically after removal. | `ADM-219` |
 | `ADM-150` | Admin Dashboard · Seeding several shows where each commitment stands, and ends on how each one went | 2026-10-01 | Creation progress distinguishes atomic bundle requests from individual wallet prompts and reports current per-copy outcomes; the fixed two-prompt progress and transaction-row UI are superseded. | `ADM-191` |
 | `ADM-157` | Green Goods Hub · A declared G$ reward is typed and reviewed in G$ | 2026-12-03 | The Hub takes dollars per promise and estimates the G$ reward at the current rate. | `ADM-216` |
+| `ADM-158` | Green Goods Hub · A declared external reward is typed in its token's own units | 2027-01-01 | The garden configuration supplies the USDC token and paying Safe. The steward no longer enters an arbitrary token and payer. | `ADM-220` |
 | `ADM-175` | Admin Dashboard · A running season blocks starting a second one with a recovery path | 2026-09-24 | The running-season state does not expose Start Season, so the described wizard cannot be opened. The reachable pool-card action state is checked by ADM-172. | `ADM-176` |
 | `ADM-185` | Admin Dashboard · The floating action button shows its primary action's icon | 2026-10-04 | Its result changed: the button no longer borrows its first action's icon. It shows a plus in every workspace, so the gear on Garden and the Add Member icon on Community this case expected no longer appear. | `ADM-197` |
 | `DOCS-007` | Docs · Gardener guide walks true against the live PWA (joining, uploading work, offline sync, track status) | 2026-09-07 | Split into one row per gardener guide page so drift is tracked per page | `DOCS-014`, `DOCS-015`, `DOCS-016`, `DOCS-017` |
@@ -889,6 +892,7 @@ Retired cases never ship to a run sheet, but their IDs stay reserved and their h
 | `PWA-097` | Green Goods App · Garden page header and Work tab read correctly | 2026-11-30 | The garden’s pool tab is named Promises. | `PWA-153` |
 | `PWA-098` | Green Goods App · Insights tab lists the garden description and assessments, and opens one | 2026-11-30 | Insights rows show the reporting period and domain. The detail holds the assessment findings. | `PWA-152` |
 | `PWA-099` | Green Goods App · Gardeners tab lists stewards first with names and avatars, plus a steward's join queue | 2026-11-30 | The roster now sorts by highest role and lists roles in words. Reading the join requests behind the steward entry requires a signature. | `PWA-154` |
+| `PWA-102` | Green Goods App · Commitments drawer groups live and settled acts by garden, with To confirm for stewards | 2027-01-01 | Promises follow the active garden. A settled promise can still require a booking action and contribute to the History badge. | `PWA-163` |
 | `PWA-104` | PWA · Offer It Again on an expired offer returns to the garden to compose anew | 2026-09-21 | The behavior changed: Offer It Again now opens the composer on the earlier offer's answers instead of returning to the garden, and it goes to whoever made the commitment. | `PWA-115` |
 | `PWA-124` | Green Goods App · Take up a commitment minutes after joining the garden | 2026-12-02 | An Offer retains its creator as provider. An individual Request claimant becomes the provider. | `PWA-162` |
 | `PWA-AND-003` | PWA · [Android] Camera and gallery image handling works on Android | 2026-09-07 | Split into the Android twins of the iOS capture and gallery rows | `PWA-AND-007`, `PWA-AND-008` |

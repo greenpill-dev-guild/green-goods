@@ -22,12 +22,13 @@ import {
 } from "../../modules/work/upload-preparation";
 import type { UploadOutcome } from "../../modules/work/upload-queued-work";
 import {
-  isUploadJob,
+  isPendingUploadFor,
   type QueuedUploadStatus,
   queuedUploadStatus,
 } from "../../modules/work/upload-state";
 import { connectivityStore } from "../../stores/connectivity";
-import type { ApprovalJobPayload, Job } from "../../types/job-queue";
+import type { Address } from "../../types/domain";
+import type { ApprovalJobPayload, Job, WorkJobPayload } from "../../types/job-queue";
 import { wasAskedToReconnect } from "../../utils/errors/unsent-failures";
 import { useConnectivityStatus } from "../app/useOnlineStatus";
 import { usePrimaryAddress } from "../auth/usePrimaryAddress";
@@ -41,6 +42,12 @@ import { type PressAccount, pressAccount, pressedByCurrentAccount } from "./work
  * or it waits, for everyone, on Data Saver, a steady connection, or an app update.
  */
 export type ItemPreparation = "working" | "retrying" | "data-saver" | "connection" | "app-update";
+
+/** How many of a queued work's files have uploaded. */
+export interface UploadProgress {
+  uploaded: number;
+  total: number;
+}
 
 export interface WorkUploads {
   /** Items Upload all sends now. */
@@ -68,6 +75,8 @@ export interface WorkUploads {
     workUID: string
   ): { jobId: string; status: QueuedUploadStatus; savedAt: number } | undefined;
   statusOf(jobId: string): QueuedUploadStatus | undefined;
+  /** A work's uploaded files; undefined until its upload has recorded how many it expects. */
+  uploadProgressOf(jobId: string): UploadProgress | undefined;
   /** What preparation is doing for this item, read when its status is still preparing. */
   preparationOf(jobId: string): ItemPreparation;
   upload(): Promise<UploadOutcome | undefined>;
@@ -93,8 +102,22 @@ const tapOnItems = createAttemptLinker();
 /** Each tap's attempt and the account that tapped, for its upload. */
 const tapAttempts = new WeakMap<UploadTapRequest, PressAccount & { attemptId: string }>();
 
-function summarize(jobs: Job[], chainId: number, inScope?: GardenScopeFilter) {
+function uploadProgress(job: Job): UploadProgress | undefined {
+  const checkpoint = (job.payload as WorkJobPayload).uploadCheckpoint;
+  if (checkpoint?.expectedFiles === undefined) return undefined;
+  const total = checkpoint.expectedFiles;
+  // Files uploaded before the work was edited stay in the checkpoint.
+  return { uploaded: Math.min(Object.keys(checkpoint.files).length, total), total };
+}
+
+function summarize(
+  jobs: Job[],
+  userAddress: Address | null,
+  chainId: number,
+  inScope?: GardenScopeFilter
+) {
   const statuses = new Map<string, QueuedUploadStatus>();
+  const progressByJobId = new Map<string, UploadProgress>();
   const waitingDecisionWorkIds = new Set<string>();
   const waitingDecisionGardenIds = new Set<string>();
   const decisionsByWorkId = new Map<string, NonNullable<ReturnType<WorkUploads["decisionFor"]>>>();
@@ -103,9 +126,13 @@ function summarize(jobs: Job[], chainId: number, inScope?: GardenScopeFilter) {
   let preparingCount = 0;
   let attentionCount = 0;
   for (const job of jobs) {
-    if (!isUploadJob(job) || (job.chainId ?? chainId) !== chainId) continue;
+    if (!isPendingUploadFor(job, userAddress, chainId)) continue;
     const status = queuedUploadStatus(job, { takeUp: takeUpOf(job, jobs) });
     statuses.set(job.id, status);
+    if (job.kind === "work") {
+      const progress = uploadProgress(job);
+      if (progress) progressByJobId.set(job.id, progress);
+    }
     if (job.kind === "approval") {
       const { workUID, gardenAddress } = job.payload as ApprovalJobPayload;
       const workId = workUID.toLowerCase();
@@ -129,6 +156,7 @@ function summarize(jobs: Job[], chainId: number, inScope?: GardenScopeFilter) {
   }
   return {
     statuses,
+    progressByJobId,
     decisionsByWorkId,
     waitingDecisionWorkIds,
     waitingDecisionGardenIds: [...waitingDecisionGardenIds],
@@ -164,8 +192,8 @@ export function useWorkUploads(options: { inScope?: GardenScopeFilter } = {}): W
     uploadPreparationStore.getSnapshot
   );
   const summary = useMemo(
-    () => summarize(live.data ?? [], chainId, inScope),
-    [live.data, chainId, inScope]
+    () => summarize(live.data ?? [], userAddress, chainId, inScope),
+    [live.data, userAddress, chainId, inScope]
   );
   const connectivity = useConnectivityStatus();
 
@@ -299,6 +327,7 @@ export function useWorkUploads(options: { inScope?: GardenScopeFilter } = {}): W
     waitingDecisionGardenIds: summary.waitingDecisionGardenIds,
     decisionFor: (workUID) => summary.decisionsByWorkId.get(workUID.toLowerCase()),
     statusOf: (jobId) => summary.statuses.get(jobId),
+    uploadProgressOf: (jobId) => summary.progressByJobId.get(jobId),
     preparationOf: (jobId) => {
       // A try under way outranks the backoff it may end with.
       if (preparation.activeJobId === jobId) return "working";

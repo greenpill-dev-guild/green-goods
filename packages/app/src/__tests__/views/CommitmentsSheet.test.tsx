@@ -12,8 +12,9 @@
 import { commitmentFixture } from "@green-goods/shared/__tests__/test-utils/commitment-pooling-fixtures";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, useNavigate } from "react-router-dom";
-import { beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, renderWithProviders, screen, waitFor, within } from "../test-utils";
+import { useState } from "react";
+import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
+import { act, fireEvent, renderWithProviders, screen, waitFor, within } from "../test-utils";
 import { useUIStore } from "@green-goods/shared/stores/useUIStore";
 
 /** Rows navigate into a commitment, so the sheet needs a router around it. */
@@ -219,8 +220,31 @@ vi.mock("@green-goods/shared/hooks/garden/useActiveGarden", () => ({
   }),
 }));
 
+const delayedCount = vi.hoisted(() => vi.fn<() => void>());
+vi.mock("../../views/Home/DeferredSurfaces", async (load) => ({
+  ...(await load<typeof import("../../views/Home/DeferredSurfaces")>()),
+  CommitmentsSheetCount: ({ onCount }: { onCount: (n: number) => void }) => {
+    delayedCount();
+    return <CommitmentsSheetCount onCount={onCount} />;
+  },
+}));
+
 const { CommitmentsSheet } = await import("../../views/Home/CommitmentsSheet");
-const { CommitmentsSheetLauncher } = await import("../../views/Home/CommitmentsSheet/Launcher");
+const { CommitmentsSheetCount } = await import("../../views/Home/CommitmentsSheet/Launcher");
+const { CommitmentsSheetIcon, PromisesLauncher } = await import(
+  "../../views/Home/CommitmentsSheet/Icon"
+);
+
+// The badge tests exercise the real count synchronously, without waiting for Home to go idle.
+function CommitmentsSheetLauncher({ onClick }: { onClick: () => void }) {
+  const [count, setCount] = useState(0);
+  return (
+    <>
+      <CommitmentsSheetIcon onClick={onClick} actCount={count} />
+      <CommitmentsSheetCount onCount={setCount} />
+    </>
+  );
+}
 
 describe("CommitmentsSheet", () => {
   beforeEach(() => {
@@ -407,6 +431,35 @@ describe("CommitmentsSheet", () => {
     });
   });
 
+  const settledBooking = (state: "FULFILLED" | "CANCELLED") =>
+    commitmentFixture({
+      id: "42161-70",
+      commitmentId: 70n,
+      poolId: 7n,
+      creator: OTHER,
+      counterparty: VIEWER,
+      direction: "OFFER",
+      claimMode: "APPROVAL_GATED",
+      claimType: "INDIVIDUAL",
+      onchainState: state,
+      derivedState: state,
+      metadataCID: HUB_DAY_CID,
+    });
+
+  const gardenClaim = (overrides: Record<string, unknown> = {}) => ({
+    commitment: commitment({
+      creator: OTHER,
+      leadProvider: OTHER,
+      counterparty: GARDEN,
+      derivedState: "READY_FOR_CONFIRMATION",
+      onchainState: "READY_FOR_CONFIRMATION",
+      evidenceCount: 1,
+      ...overrides,
+    }),
+    seat: "confirmer" as const,
+    needsYou: true,
+  });
+
   describe("in the active garden", () => {
     const row = (commitmentId: bigint, cycleId: bigint, unitLabel: string) => ({
       commitment: commitment({
@@ -553,54 +606,83 @@ describe("CommitmentsSheet", () => {
       }
     });
 
-    it("counts on its launcher what the garden's tabs count, and nothing from elsewhere", () => {
-      const waiting = { commitment: commitment(), seat: "confirmer" as const, needsYou: true };
-      // One live row and one settled row wait on the reader, each counted on its own tab.
-      const settled = {
-        commitment: commitment({ id: "42161-12", commitmentId: 12n, derivedState: "FULFILLED" }),
-        seat: "confirmer" as const,
-        needsYou: true,
-      };
-      mockUseCommitmentsInbox.mockReturnValue(
-        inbox({ live: [waiting], settled: [settled], liveActCount: 1, settledActCount: 1 })
+    it("PWA-163 switches the rows, booking badges and steward tab with the active garden", async () => {
+      const { bookingStorySnapshot } = await import(
+        "../../../../shared/.storybook/voucherBookingFixtures"
       );
-      // The tab lists the garden's own confirmations; fallbacks and disputes are the Hub's.
-      mockUseCommitmentsToConfirm.mockReturnValue(
-        toConfirm({
-          count: 3,
-          groups: [{ garden: GARDEN, gardenName: "Rocinha Community Garden", rows: [waiting] }],
-          fallback: [{ commitment: commitment({ id: "42161-20", commitmentId: 20n }) }],
-          disputed: [{ commitment: commitment({ id: "42161-21", commitmentId: 21n }) }],
-        })
+      const user = userEvent.setup();
+      const waiting = { ...row(9n, 1n, "hours"), needsYou: true };
+      const kept = settledBooking("FULFILLED");
+      // The promise is settled. Only its failed return still needs the member.
+      mockUseOpenVoucherBookings.mockReturnValue(new Set(["70"]));
+      mockUseServiceAccessReads.mockImplementation((keys) =>
+        keys.map((key) => ({
+          data: { ...bookingStorySnapshot("hubDay", "returnFailed", { confirmed: true }), key },
+        }))
       );
-
-      render(<CommitmentsSheetLauncher onClick={vi.fn()} />);
-
+      mockUseCommitmentsInbox.mockImplementation(({ inScope }) =>
+        inScope([GARDEN])
+          ? inbox({
+              live: [waiting, row(10n, 1n, "rides")],
+              settled: [{ commitment: kept, seat: "confirmer", needsYou: false }],
+              liveActCount: 1,
+            })
+          : inbox()
+      );
+      // The tab lists the garden's own confirmations. Fallbacks and disputes are the Hub's.
+      mockUseCommitmentsToConfirm.mockImplementation(({ inScope }) =>
+        inScope([GARDEN])
+          ? toConfirm({
+              isSteward: true,
+              count: 3,
+              groups: [
+                {
+                  garden: GARDEN,
+                  gardenName: "Rocinha Community Garden",
+                  rows: [gardenClaim({ id: "42161-11", commitmentId: 11n, unitLabel: "trees" })],
+                },
+              ],
+              fallback: [{ commitment: commitment({ id: "42161-20", commitmentId: 20n }) }],
+              disputed: [{ commitment: commitment({ id: "42161-21", commitmentId: 21n }) }],
+            })
+          : toConfirm()
+      );
+      const home = () => (
+        <MemoryRouter initialEntries={["/home"]}>
+          <CommitmentsSheetLauncher onClick={vi.fn()} />
+          <CommitmentsSheet isOpen onClose={vi.fn()} />
+        </MemoryRouter>
+      );
+      const view = renderWithProviders(home());
       expect(screen.getByTestId("commitments-notification-badge")).toHaveTextContent("3");
-      expect(mockUseCommitmentsInbox).toHaveBeenCalledWith(
-        expect.objectContaining({ inScope: mockInScope })
+      expect(screen.getByTestId("tab-live")).toHaveTextContent("1");
+      expect(screen.getByTestId("tab-over-time")).toHaveTextContent("1");
+      expect(screen.getByTestId("tab-to-confirm")).toHaveTextContent("1");
+      await user.click(screen.getByTestId("tab-over-time"));
+      expect(screen.getByRole("button", { name: new RegExp(HUB_DAY) })).toHaveTextContent(
+        "Needs you"
       );
-      expect(mockUseCommitmentsToConfirm).toHaveBeenCalledWith(
-        expect.objectContaining({ inScope: mockInScope })
+      await user.click(screen.getByTestId("tab-to-confirm"));
+      expect(screen.getByText("3 trees")).toBeInTheDocument();
+
+      // The same account only gardens here. Its other garden's escrow is still open.
+      mockActiveGarden = { id: "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", name: "Awka" };
+      view.rerender(home());
+      expect(screen.getByRole("dialog", { name: "Your Promises" })).toHaveAccessibleDescription(
+        "In Awka"
       );
+      expect(screen.queryByTestId("commitments-notification-badge")).toBeNull();
+      expect(screen.queryByRole("tab", { name: /to confirm/i })).toBeNull();
+      expect(screen.getByTestId("tab-live")).not.toHaveTextContent(/\d/);
+      expect(screen.getByText("Nothing moving right now")).toBeInTheDocument();
+      expect(screen.getByTestId("tab-over-time")).not.toHaveTextContent(/\d/);
+      await user.click(screen.getByTestId("tab-over-time"));
+      expect(screen.getByText("Nothing settled yet")).toBeInTheDocument();
+      expect(screen.queryByText(HUB_DAY)).toBeNull();
     });
   });
 
   describe("the To confirm tab", () => {
-    const gardenClaim = (overrides: Record<string, unknown> = {}) => ({
-      commitment: commitment({
-        creator: "0x2222222222222222222222222222222222222222",
-        leadProvider: "0x2222222222222222222222222222222222222222",
-        counterparty: GARDEN,
-        derivedState: "READY_FOR_CONFIRMATION",
-        onchainState: "READY_FOR_CONFIRMATION",
-        evidenceCount: 1,
-        ...overrides,
-      }),
-      seat: "confirmer" as const,
-      needsYou: true,
-    });
-
     it("does not exist for a plain member", () => {
       render(<CommitmentsSheet isOpen onClose={vi.fn()} />);
 
@@ -953,19 +1035,7 @@ describe("CommitmentsSheet", () => {
       const { bookingStorySnapshot } = await import(
         "../../../../shared/.storybook/voucherBookingFixtures"
       );
-      const offer = commitmentFixture({
-        id: "42161-70",
-        commitmentId: 70n,
-        poolId: 7n,
-        creator: OTHER,
-        counterparty: VIEWER,
-        direction: "OFFER",
-        claimMode: "APPROVAL_GATED",
-        claimType: "INDIVIDUAL",
-        onchainState: state,
-        derivedState: state,
-        metadataCID: HUB_DAY_CID,
-      });
+      const offer = settledBooking(state);
       mockActiveGarden = { id: GARDEN, name: "Rocinha Community Garden" };
       mockUseCommitmentsInbox.mockReturnValue(
         inbox({ settled: [{ commitment: offer, seat: "confirmer", needsYou: false }] })
@@ -1454,5 +1524,85 @@ describe("CommitmentsSheet", () => {
     expect(
       screen.getByText("Lapsed shows only to you and your stewards.", { exact: false })
     ).toBeInTheDocument();
+  });
+
+  // PRD-1800. The count can finish loading after the drawer closes.
+  describe("focus on closing, as Home mounts the launcher", () => {
+    function HomeLaunch() {
+      const [open, setOpen] = useState(false);
+      return (
+        <>
+          <PromisesLauncher onClick={() => setOpen(true)} />
+          <CommitmentsSheet isOpen={open} onClose={() => setOpen(false)} />
+        </>
+      );
+    }
+
+    it.each([
+      {
+        way: "Escape",
+        close: (user: ReturnType<typeof userEvent.setup>) => user.keyboard("{Escape}"),
+      },
+      {
+        way: "the close button",
+        close: (user: ReturnType<typeof userEvent.setup>) =>
+          user.click(screen.getByTestId("app-sheet-close")),
+      },
+      {
+        way: "the backdrop",
+        close: async () => {
+          const overlay = screen.getByTestId("app-sheet-overlay");
+          fireEvent.pointerDown(overlay);
+          fireEvent.click(overlay);
+        },
+      },
+    ])("returns focus to the launcher after $way", async ({ close }) => {
+      const user = userEvent.setup();
+      // Home goes idle only when this case says so.
+      let idle: IdleRequestCallback | undefined;
+      vi.stubGlobal("requestIdleCallback", (callback: IdleRequestCallback) => {
+        idle = callback;
+        return 1;
+      });
+      vi.stubGlobal("cancelIdleCallback", () => {});
+      onTestFinished(() => {
+        vi.unstubAllGlobals();
+      });
+      let release!: () => void;
+      let pending = true;
+      const waiting = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      delayedCount.mockImplementation(() => {
+        if (pending) throw waiting;
+      });
+      onTestFinished(() => {
+        delayedCount.mockReset();
+      });
+      render(<HomeLaunch />);
+      const placeholder = screen.getByTestId("commitments-sheet-button");
+      await waitFor(() => expect(placeholder).toBeEnabled());
+      placeholder.focus();
+      await user.keyboard("{Enter}");
+      expect(await screen.findByRole("dialog", { name: /promises/i })).toBeInTheDocument();
+
+      act(() => idle?.({ didTimeout: false, timeRemaining: () => 50 }));
+      expect(delayedCount).toHaveBeenCalled();
+      expect(screen.getByTestId("commitments-sheet-button")).toBe(placeholder);
+
+      await close(user);
+
+      await waitFor(() =>
+        expect(screen.queryByRole("dialog", { name: /promises/i })).not.toBeInTheDocument()
+      );
+      expect(placeholder).toHaveFocus();
+      await act(async () => {
+        pending = false;
+        release();
+        await waiting;
+      });
+      expect(screen.getByTestId("commitments-sheet-button")).toBe(placeholder);
+      expect(screen.getByTestId("commitments-sheet-button")).toHaveFocus();
+    });
   });
 });

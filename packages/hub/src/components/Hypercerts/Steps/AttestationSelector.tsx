@@ -59,7 +59,7 @@ export function AttestationSelector({
   selectedAssessmentId,
   onAssessmentChange,
 }: AttestationSelectorProps) {
-  const { formatMessage } = useIntl();
+  const { formatMessage, locale } = useIntl();
   const [searchQuery, setSearchQuery] = useState("");
   const [domainFilter, setDomainFilter] = useState<DomainOption | "">("");
   const untitledWorkLabel = formatMessage({ id: "app.admin.work.untitledWork" });
@@ -269,7 +269,7 @@ export function AttestationSelector({
           const displayTitle = toWorkDisplayTitle(attestation.title, untitledWorkLabel);
           const approvedAt = attestation.approvedAt || attestation.createdAt;
           const formattedDate = approvedAt
-            ? formatDateTime(approvedAt * 1000, { dateStyle: "medium" })
+            ? formatDateTime(approvedAt * 1000, { locale, dateStyle: "medium" })
             : "";
           const bundledLabel = bundled?.title?.trim()
             ? bundled.title.trim()

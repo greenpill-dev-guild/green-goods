@@ -1,4 +1,9 @@
-import type { OperationView, ResourceView } from "@green-goods/shared/modules/agent-reporting";
+import type {
+  OperationView,
+  ResourceView,
+  SummaryAnswer,
+  SummaryField,
+} from "@green-goods/shared/modules/agent-reporting";
 import { SAFE_SIGNERS } from "./attempt-reasons";
 import { latestAttempt } from "./attempts";
 import { currentConfirmation } from "./confirmations";
@@ -10,7 +15,9 @@ import { loadReview, reviewState } from "./reviews";
 import type { ReportingCore } from "./runtime";
 import type { BrowserSession } from "./sessions";
 
-// The labels and values the signing and review pages show; the agent's copy test reads them here.
+// The English text of each summary line's label and fixed answer. The page translates both from the
+// codes sent with them, and shows this text only when it doesn't know the code. The agent's copy
+// test reads them here.
 const VIEW_COPY = {
   activity: "Activity",
   timeSpent: "Time spent",
@@ -18,15 +25,35 @@ const VIEW_COPY = {
   work: "Work",
   gardener: "Gardener",
   decision: "Decision",
-  approve: "Approve",
-  reject: "Reject",
   confidence: "Confidence",
-  confidenceLevels: ["", "Low", "Medium", "High"],
-  noConfidence: "None",
   feedback: "Feedback",
   method: "Method",
+  approve: "Approve",
+  reject: "Reject",
+  confidenceNone: "None",
+  confidenceLow: "Low",
+  confidenceMedium: "Medium",
+  confidenceHigh: "High",
   humanReview: "Human review",
-} as const;
+} as const satisfies Record<SummaryField | SummaryAnswer, string>;
+
+const CONFIDENCE_ANSWERS = [
+  "confidenceNone",
+  "confidenceLow",
+  "confidenceMedium",
+  "confidenceHigh",
+] as const satisfies readonly SummaryAnswer[];
+
+const textLine = (field: SummaryField, value: string) => ({
+  field,
+  label: VIEW_COPY[field],
+  value,
+});
+
+const answerLine = (field: SummaryField, answer: SummaryAnswer) => ({
+  ...textLine(field, VIEW_COPY[answer]),
+  answer,
+});
 
 /**
  * Read models for the browser ceremony, built from validated state rather than model wording.
@@ -70,12 +97,12 @@ export function draftView(core: ReportingCore, draftId: string): ResourceView | 
   if (!draft) return null;
   const { content, snapshot } = draft;
   const lines = [
-    { label: VIEW_COPY.activity, value: snapshot?.definition.title ?? "" },
-    {
-      label: VIEW_COPY.timeSpent,
-      value: content.timeSpentMinutes === null ? "" : formatMinutes(content.timeSpentMinutes),
-    },
-    { label: VIEW_COPY.description, value: content.feedback ?? "" },
+    textLine("activity", snapshot?.definition.title ?? ""),
+    textLine(
+      "timeSpent",
+      content.timeSpentMinutes === null ? "" : formatMinutes(content.timeSpentMinutes)
+    ),
+    textLine("description", content.feedback ?? ""),
     ...(snapshot?.definition.inputs ?? [])
       .filter((input) => content.details[input.key] !== undefined)
       .map((input) => {
@@ -120,8 +147,8 @@ export function reviewView(core: ReportingCore, reviewId: string): ResourceView 
   const { content } = review;
   const confidence =
     content.decision === "approve" && content.confidence
-      ? VIEW_COPY.confidenceLevels[content.confidence]
-      : VIEW_COPY.noConfidence;
+      ? CONFIDENCE_ANSWERS[content.confidence]
+      : "confidenceNone";
   const confirmation = currentConfirmation(core, { reviewIntentId: review.id });
   const operation = operationForSubject(core, { reviewIntentId: review.id });
   return {
@@ -133,15 +160,12 @@ export function reviewView(core: ReportingCore, reviewId: string): ResourceView 
     gardenLabel: gardenLabel(core.gardens, content.gardenAddress),
     title: review.workTitle,
     lines: [
-      { label: VIEW_COPY.work, value: content.workUID },
-      { label: VIEW_COPY.gardener, value: content.gardenerAddress },
-      {
-        label: VIEW_COPY.decision,
-        value: content.decision === "reject" ? VIEW_COPY.reject : VIEW_COPY.approve,
-      },
-      { label: VIEW_COPY.confidence, value: confidence ?? "" },
-      { label: VIEW_COPY.feedback, value: content.feedback ?? "" },
-      { label: VIEW_COPY.method, value: VIEW_COPY.humanReview },
+      textLine("work", content.workUID),
+      textLine("gardener", content.gardenerAddress),
+      answerLine("decision", content.decision === "reject" ? "reject" : "approve"),
+      answerLine("confidence", confidence),
+      textLine("feedback", content.feedback ?? ""),
+      answerLine("method", "humanReview"),
     ],
     evidence: [],
     summaryDigest: (confirmation?.summaryDigest as `0x${string}` | undefined) ?? null,

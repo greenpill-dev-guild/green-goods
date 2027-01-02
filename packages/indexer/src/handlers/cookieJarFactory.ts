@@ -83,7 +83,10 @@ function parseCampaignMetadata(rawMetadata: string): ParsedCampaignMetadata {
       normalizeMetadataUrl(parsed.externalUrl) ?? normalizeMetadataUrl(parsed.external_url);
     const sourceGardens = normalizeAddressList(parsed.sourceGardens);
     const operatorPolicy =
-      parsed.operatorPolicy === "one-operator-per-garden" ? "one-operator-per-garden" : undefined;
+      parsed.operatorPolicy === "one-operator-per-garden" ||
+      parsed.operatorPolicy === "weekly-stewards"
+        ? parsed.operatorPolicy
+        : undefined;
     const extraAllowlist = normalizeAddressList(parsed.extraAllowlist);
     const isValidCampaign =
       metadataKind === CAMPAIGN_METADATA_KIND &&

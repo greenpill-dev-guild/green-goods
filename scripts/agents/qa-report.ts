@@ -463,6 +463,11 @@ export function renderReport(model: ReportModel, catalog: Pick<Catalog, "kinds">
     model.build && !isPublic
       ? [model.build.client && `client \`${model.build.client}\``, model.build.admin && `admin \`${model.build.admin}\``].filter(Boolean)
       : [];
+  const recorded = !isPublic && model.run?.builds;
+  const runBuilds = recorded
+    ? [recorded.client && `App \`${recorded.client}\``, recorded.admin && `Hub \`${recorded.admin}\``, recorded.website && `Website \`${recorded.website}\``].filter(Boolean)
+    : [];
+  const catalogPin = !isPublic && model.run?.catalog;
   const header = [
     `QA session ${model.slug}`,
     // The run label is free text a tester typed; the public projection keeps
@@ -474,6 +479,8 @@ export function renderReport(model: ReportModel, catalog: Pick<Catalog, "kinds">
       : []),
     `Window: ${model.window.start} – ${model.window.end} (${model.window.source === "flag" ? "from --window" : "slug day, UTC"}) · pulled ${model.pulledAt}`,
     ...(model.windowNote ? [`Caveat: ${model.windowNote}`] : []),
+    ...(catalogPin ? [`Catalog at run open: \`${oneLine(catalogPin.revision).replaceAll("`", "")}\` (${catalogPin.activeCases} active cases)`] : []),
+    ...(runBuilds.length ? [`Builds at run open: ${runBuilds.join(" · ")}`] : []),
     ...(build.length ? [`Build under test: ${build.join(" · ")}`] : []),
     ...(model.skipped.ids.length
       ? [
@@ -527,6 +534,11 @@ export function renderReport(model: ReportModel, catalog: Pick<Catalog, "kinds">
     header,
     ["## Results by priority", ...Object.entries(model.byPriority).map(([priority, counts]) => resultsLine(priority, counts))],
     ["## Results by kind", ...kindOrder.map((id) => resultsLine(kindLabel(id), model.byKind[id]))],
+    ...(isPublic ? [] : [[
+      "## Results by surface",
+      ...Object.entries(model.byTab).map(([tab, counts]) => resultsLine(tab, counts)),
+      ...(model.byTab["Rollout Readiness"] ? ["", "Totals include rehearsals. Rollout checks do not establish shipped behavior."] : []),
+    ]]),
     [
       "## Issues",
       ...(model.issues.length

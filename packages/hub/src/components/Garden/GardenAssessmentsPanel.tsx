@@ -48,7 +48,7 @@ export const GardenAssessmentsPanel: React.FC<GardenAssessmentsPanelProps> = ({
   chainId,
   selectedItem,
 }) => {
-  const { formatMessage } = useIntl();
+  const { formatMessage, locale } = useIntl();
 
   return (
     <AdminCard density="none">
@@ -88,7 +88,7 @@ export const GardenAssessmentsPanel: React.FC<GardenAssessmentsPanelProps> = ({
           <ul className="flex flex-col gap-(--gg-list-gap)">
             {assessments.map((assessment) => {
               const open = assessment.id === selectedItem;
-              const date = formatDate(assessment.createdAt);
+              const date = formatDate(assessment.createdAt, { locale });
               const domainLabelId = domainOf(assessment.domain);
               return (
                 <li key={assessment.id}>

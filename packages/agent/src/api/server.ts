@@ -21,6 +21,7 @@ import { registerHealthRoutes } from "./routes/health";
 import { registerMessageRoutes } from "./routes/messages";
 import { registerSubscribeRoutes } from "./routes/subscribe";
 import { registerUploadSignRoutes } from "./routes/upload-sign";
+import { registerStewardReflectionRoute } from "./routes/steward-reflection";
 import { registerCommitmentMetadataBackupRoute } from "./routes/commitment-metadata-backup";
 import { registerProfileAvatarRoutes } from "./routes/profile-avatars";
 import { createSqliteProfileAvatarStore } from "../services/profile-avatars";
@@ -224,6 +225,7 @@ export function createServer(deps: ServerDeps): AgentServer {
   const routeContext: ApiRouteContext = { deps, auth: requireApiAuth(deps) };
   registerHealthRoutes(app, routeContext);
   registerUploadSignRoutes(app, routeContext);
+  registerStewardReflectionRoute(app, routeContext);
   registerCommitmentMetadataBackupRoute(app, routeContext);
   registerMessageRoutes(app, routeContext);
   registerSubscribeRoutes(app, routeContext);

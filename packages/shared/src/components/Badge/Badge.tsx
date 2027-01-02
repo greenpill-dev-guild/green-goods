@@ -17,7 +17,7 @@ const badgeVariants = tv({
       tertiary: "bg-tertiary text-tertiary-foreground",
       accent: "bg-accent text-accent-foreground",
       destructive: "bg-destructive text-destructive-foreground",
-      black: "bg-black text-white",
+      black: "bg-static-black text-static-white",
       muted: "bg-muted text-mute-foreground",
       none: "bg-transparent",
     },

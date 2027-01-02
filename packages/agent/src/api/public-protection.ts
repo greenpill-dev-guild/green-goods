@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { isIP } from "node:net";
 
 export type PublicRouteClass =
+  | "steward_reflection"
   | "subscribe"
   | "funding_create"
   | "funding_proof"
@@ -76,6 +77,8 @@ export const PUBLIC_RATE_LIMIT_POLICIES = {
   garden_impact_read: { limit: 120, windowMs: 10 * 60 * 1000 },
   commitment_impact_read: { limit: 120, windowMs: 10 * 60 * 1000 },
   upload_sign: { limit: 20, windowMs: 60 * 1000 },
+  // Ten pilot seats can share one connection. Allow readiness, upload and a retry per seat.
+  steward_reflection: { limit: 30, windowMs: 60 * 1000 },
   commitment_metadata_backup: { limit: 60, windowMs: 60 * 1000 },
   profile_avatar_read: { limit: 120, windowMs: 10 * 60 * 1000 },
   // Member lists fetch photos in batches; a separate budget keeps them from locking out the editor.

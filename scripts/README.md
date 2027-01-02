@@ -273,7 +273,7 @@ waiting period on fresh construction or initial configuration.
 | `smoke-prod.js` | `bun run dev:smoke -- prod`; auto-run by `bun run dev -- prod` and `bun run dev -- prod-mirror`; `--mode public` in `.github/workflows/deploy-smoke.yml` | Verify local browser surfaces plus read-only production agent health, the agent's browser-origin allowlist (every expected origin allowed, an unlisted one refused), Arbitrum RPC, contract bytecode, production/local indexer health, and indexer lag. `--mode public` checks the deployed App, Hub and Docs sites instead of local surfaces and probes nothing on the machine |
 | `tunnel.js` | `node scripts/dev/tunnel.js`, `ecosystem.config.cjs` | Cloudflared tunnel(s) for app + hub device testing. Spawns one tunnel per `--port` arg (defaults to app 3001 + hub 3002); writes `.tunnel-url` (app) and `.tunnel-url-hub` (hub) |
 | `open-urls.sh` | `ecosystem.config.cjs` (PM2 app) | Wait on dev ports, open Brave to localhost URLs |
-| `test-e2e.js` | `bun run browser e2e --preset all` | Qualified `passkey`, `explore --seed <integer>`, and `pwa-preview` presets additionally require complete fresh JSON proof with no retries or skips. Run Playwright with owned App/Admin test servers on Sepolia; refuse occupied ports and let Playwright clean up its own processes. The `passkey` preset also owns the Agent's loopback reporting driver on port 3016. The `ui` and `fork` presets use explicitly started services; `fork` leaves Anvil lifecycle to its fixture and cannot mix with owned Sepolia projects. |
+| `test-e2e.js` | `bun run browser e2e --preset all` | Qualified `passkey`, `explore --seed <integer>`, and `pwa-preview` presets additionally require complete fresh JSON proof with no retries or skips. Run Playwright with owned App/Hub test servers on Sepolia; refuse occupied ports and let Playwright clean up its own processes. The `passkey` preset also owns the Agent's loopback reporting driver on port 3016. The `ui` and `fork` presets use explicitly started services; `fork` leaves Anvil lifecycle to its fixture and cannot mix with owned Sepolia projects. |
 | `ci-local.js` | `bun run check` | Selector-driven local executor with change-aware plans, fail-fast stopping, explicit blocked/canceled results, and opt-in exact passing receipts. A push plan lists the builds, Storybook build, browser presets and whole suites it leaves to PR CI. Final diagnostics preserve the first failure, selected scope, unrun checks, manual proof and lease blocks. A saturated host (1-minute load above 1.5× the host CPU count, sampled at the start and again when the deadline fires) suspends the push deadline, so it stops no check. One gate runs at a time per machine: a plan with 30 or more budgeted seconds of checks to run fresh (exact reused receipts and blocked checks do not count) first takes the gate slot in the machine's lease folder (`~/.cache/green-goods/leases`), naming the holder while it waits (waiters take turns in no fixed order), plans again if it waited, and gives up with exit 75 after `GREEN_GOODS_GATE_LEASE_TIMEOUT_SECONDS` (3600 by default); GitHub runners and a gate started by another gate's check skip it. SIGINT, SIGTERM and SIGHUP all cancel the running check before the gate exits. Clears the repository binding a git hook exports before any check runs, fails when a check changes the git config shared by all worktrees, and refuses publication intents while that config carries a test-fixture identity |
 | `ci-local.test.mjs` | `bun run check --only validation-system-test`, CI Gate | Fixture coverage for local fail-fast, cancellation, blocking, the load-suspended deadline, and exact passing-receipt behavior |
 | `playwright-setup.test.mjs` | Design CI guardrail tests | Exercise privileged installer timeout ownership, bounded retry/recovery, and caller timeout budgets |
@@ -283,7 +283,7 @@ waiting period on fresh construction or initial configuration.
 | `surface-leases.test.mjs` | `bun run check --only validation-system-test`, CI Gate | Deterministic coverage for claims, reuse, conflicts, stale-owner handling, and owner-only release |
 | `test-lease.mjs` | `package-commands.mjs` (every package `test` script, so `bun run test` and the local gate's Turbo suites) | Machine-wide test lease: a package-wide run takes a slot in the machine's lease folder that every worktree shares, `~/.cache/green-goods/leases` (the dev machine mounts `.git` read-only, so the git common directory could not hold one), with one slot by default (override with `GREEN_GOODS_TEST_LEASE_SLOTS`), waits with a status line naming the holder, gives up with exit 75 after `GREEN_GOODS_TEST_LEASE_TIMEOUT_SECONDS` (900 by default), recovers slots whose process is gone, and sets `VITEST_MAX_WORKERS` from the holder's share. Holding its slot, a run waits up to five minutes for Vitest runs that hold none (a checkout from before the lease, or a run started outside the wrapper), naming them, then starts on half the machine. GitHub runners and focused runs skip it, while a local `CI=true` run takes it; an unwritable directory warns once and caps workers at half the machine. Covered by `package-commands.test.mjs` |
 
-App startup prints one `[vite-watch]` line with the checkout, app root, watcher mode, polling state, and interval. For a stale-module report, pair that line with Vite's nearest `hmr update`, the browser's `[vite] connected` or disconnect message, and the canonical module response. Those signals distinguish a wrong checkout, a missed watcher event, a disconnected HMR app, and browser-only caching without adding another diagnostics layer.
+App startup prints one `[vite-watch]` line with the checkout, app root, watcher mode, polling state, and interval. For a stale-module report, pair that line with Vite's nearest `hmr update`, the browser's `[vite] connected` or disconnect message, and the canonical module response. Those signals distinguish a wrong checkout, a missed watcher event, a disconnected HMR client, and browser-only caching without adding another diagnostics layer.
 
 ### `mcp/` — project-scoped MCP server launchers
 | Script | Caller | Purpose |
@@ -372,7 +372,7 @@ App startup prints one `[vite-watch]` line with the checkout, app root, watcher 
 | `check-tokens.sh` | `bun run check --only design-tokens` | DesignMD ↔ `theme.css` drift + `data/design-token-usage-baseline.tsv` audit + installed-app guard against raw `env(safe-area-inset-bottom)` |
 | `check-guidance-examples.mjs` | `bun run check --only design-tokens`, Design CI | Code-fence-aware guard against hardcoded motion, color, radius, and shadow values in design implementation examples |
 | `check-guidance-examples.test.mjs` | `bun run check --only review-guardrails-test`, Design CI | Fixture tests for design-example token allowances and hardcoded-value failures |
-| `check-vocab.sh` | `bun run check --only vocabulary` | Banned-vocabulary and US-spelling scan over i18n strings |
+| `check-vocab.sh` | `bun run check --only vocabulary` | Banned-vocabulary, US-spelling, Brazilian Portuguese, and Spanish/Portuguese missing-accent scan over i18n strings |
 | `check-em-dashes.mjs` | `bun run check --only em-dashes`, Design, Docs and Agent CI | Em dash scan over i18n message values, the agent's chat copy (the blocks `packages/agent/scripts/chat-copy.mjs` lists), authored `docs/docs` pages, and the design guides (each `DESIGN*.md` and `.claude/skills/design`), skipping code and ontology projections (`DESIGN.md` § Voice & Copy) |
 | `check-em-dashes.test.mjs` | `bun run check --only em-dashes` | Fixture tests for catalog keys, chat copy strings versus comments and keys (escaped em dashes included), docs prose versus code, entities, the generated-page skip, and which markdown counts as a design guide |
 | `check-brand-voice-parity.mjs` | `bun run check --only brand-voice-parity`, Design CI | Holds the brand voice page (`docs/docs/reference/brand-voice.mdx`) and the places that restate it to one wording, following the page's section 15 on who owns what: the descriptor and brand line on every surface that describes the whole product, the problem statement on Why We Build, `DESIGN.md`'s voice core, the prompt contracts' dialect examples, each model line's source, the decision ids it cites (through `check-guidance-links.mjs`), the banned list in `banned-vocabulary.json`, and the `.claude/brand-voice-guidelines.md` symlink |
@@ -450,7 +450,9 @@ workflow does not merge PRs or change required checks.
 ### `agents/` — agent query surfaces
 | Script | Caller | Purpose |
 |---|---|---|
-| `qa.mjs` | `bun run qa` | Dispatch workbook, report, status, and state commands to the QA tools below |
+| `qa.mjs` | `bun run qa` | Dispatch workbook, report, status, state and benchmark commands to the QA tools below |
+| `agent-benchmark.ts` | `bun run qa benchmark` | Verify the [fixed coding tasks](data/agent-benchmark.json), emit one brief or score independent verdicts. See [Coding agent benchmark](#coding-agent-benchmark). |
+| `agent-benchmark.test.ts` | `bun run check --only agent-tools-test` | Check scope, acceptance, missing measurements and compatibility with saved replay outcomes |
 | `posthog-query.ts` | `bug-intake` routine / debug skill | Read-only PostHog HogQL query surface for recent errors, error details, user sessions, recurring patterns, and bug-report matching; writes JSON to stdout and keeps replay links/user identifiers out of public issue evidence |
 | `posthog-query.test.ts` | `bun run check --only agent-tools-test` (root package.json) | Fixture coverage for the curated read-only commands, request shaping, cache behavior, and public-evidence privacy boundary |
 | `qa-sheet-append.ts` | `qa-triage` skill (Phase 6 write path) | Thin client that POSTs Defects rows + Test-tab Defect Link backfills + column bootstrap to an Apps Script Web App deployed on the Green Goods v1.1 QA workbook. No Google Cloud Console, no OAuth, no service account — the Apps Script writes under the user's Google identity. Webhook URL + secrets cached at `~/.config/qa-triage/{webhook,webhook-secret,webhook-admin-secret}.txt`. Canonical Apps Script source at `~/.config/qa-triage/setup.md` (chmod 600, never in git); repo-side pointer: [`qa-sheet-webhook-setup.md`](agents/qa-sheet-webhook-setup.md) |
@@ -471,10 +473,45 @@ workflow does not merge PRs or change required checks.
 | `qa-app-build.test.ts` | `bun run check --only agent-tools-test` (root package.json) | Guards the QA app's bundler-less page: proves the inline script parses, that its note cap and roster fallback match the store, that every path it fetches is one the local server serves, that the build ships only active catalog cases with the retired ids each one replaces, and that every `replacedBy` chain ends in an active id |
 | `qa-app-auth.test.ts` | `bun run check --only agent-tools-test` (root package.json) | Exercises the QA app's Sign-In With Ethereum end to end with a throwaway keypair: allowlist binding, nonce issue/expiry/forgery, domain binding, address spoofing, replay, and session forgery/expiry. The browser's `personal_sign` call is the only part not covered |
 
+#### Coding agent benchmark
+
+Run from the repository root with Git history available. The commands read local data and never start a model.
+
+```sh
+bun run qa benchmark
+bun run qa benchmark --verify
+bun run qa benchmark --brief investigation
+bun run qa benchmark --score < "$PRIVATE_RESULTS"
+```
+
+1. Freeze the model, effort, tools, guidance, time limit, cost limit and reviewer settings in the private run record. Change one factor per comparison. Use the same eight tasks for each candidate. Keep separate repetitions in separate batches. Bump the suite version when a task, allowed path or grading rule changes.
+2. `--verify` checks each first parent, reference path and allowed file against Git. Give the agent only the brief and an isolated snapshot of its base, with no future history, network, answers or evaluator files. An empty scope means read only. Use the existing replay environment for isolation. Stop on timeout and grade the incomplete answer. Rerun infrastructure failures only, retaining their costs separately.
+3. A reviewer checks the requested behavior and the regression scenario in [the task file](data/agent-benchmark.json). Compare against the unmodified base under the same conditions. Use the named check from the reference for independent evidence, plus the repository checks for the affected files. For investigation, verify the cited paths and check the activity log for writes. Record every changed path including untracked files. Never let the candidate supply its own grades.
+4. Send one JSON object on stdin. This synthetic example shows the record shape for one task.
+
+```json
+{
+  "suite": "green-goods/engineering-v1",
+  "runs": [{
+    "candidate": "control", "task": "investigation",
+    "base": "654c0566311684aa116109435fc91a6b79b116e0", "paths": [],
+    "correct": true, "regressions": 0, "proof": true, "review": true,
+    "corrections": 0, "attentionMinutes": null, "seconds": 60, "tokens": 100, "costUsd": null
+  }]
+}
+```
+
+Acceptance requires correct behavior, zero newly broken scenarios, permitted paths, passing proof and independent approval. Mark missing checks as failed proof and set `regressions` to `null` when untested. Count each human redirect or repair once, excluding the initial brief, routine approvals and automated feedback. Record active human minutes only when reported. Use candidate elapsed seconds from dispatch to stop, total tokens and provider-reported candidate USD. Use `null` for unmeasured effort or spend. Keep raw files and per-candidate reports private.
+
+Each metric with a `known` count sums only observations. `autonomous` counts accepted runs with an observed zero corrections. Cost and corrections per acceptance include failed solutions and require complete measurement coverage and an acceptance. Compare candidates only when all tasks have decisions on the same revisions. Inspect `missing`, `invalid` and `pending` first.
+
+For the earlier pilot, pipe `dev evals results green-goods-pilot --json` to `bun run qa benchmark --score`. The pilot has its own task list and acceptance rules. The export counts attempts but contains measurements only for the latest attempt per task and candidate. Only valid latest attempts contribute to effort totals. Pending reviews stay outside the decision count. The export cannot establish new regressions, human intervention or full billing.
+
 ### `harness/` — skill and planning helpers
 | Script | Caller | Purpose |
 |---|---|---|
 | `command-policy.mjs` | Claude Bash hook and `.codex/hooks/pre_tool_policy.sh` | Inspect ordinary shell commands without executing input; share command matching while preserving Claude production warnings and Codex blocks |
+| `session-toolchain.mjs` | Claude `SessionStart` hook in `.claude/settings.json` | Prepend pinned Node, Bun, and Foundry installs from `.mise.toml` to `CLAUDE_ENV_FILE` so Claude Code Bash shells resolve the repository's pinned toolchain, and warn when a pinned runtime is missing |
 | `agent-hooks.test.mjs` | `bun run check --only review-guardrails-test` | Synthetic hook events and command fixtures covering advisory lifecycle events, harmless quoted data, restricted commands, harness registration, and the floor enforcer for every `.agents/policy.json` rule |
 | `plan-hub.mjs` | `plan` skill | Manage `.plans/{ideas,backlog,active,archive}/` queue, lane status, TDD gates, taxonomy summaries, and root-layout validation. `linear.stateSyncMode: preserve_existing` emits read-only preserve actions for existing mirrors; new issues keep stage-derived create fields. |
 | `plan-hub.test.mjs` | `node --test scripts/harness/plan-hub.test.mjs` | Black-box fixture checks for plan-hub schema, taxonomy, summaries, and TDD proof gates |

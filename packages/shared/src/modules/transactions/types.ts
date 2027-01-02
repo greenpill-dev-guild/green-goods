@@ -109,8 +109,8 @@ export interface TransactionSendOptions {
    */
   receiptWaitLimitMs?: number;
   /**
-   * Lets the person stop waiting for the wallet's answer. Aborted before the
-   * wallet answers, the send rejects with `WalletAnswerAbandonedError`. The
+   * A cancellation before the request is issued can reject with `WalletRequestCancelledError`.
+   * Stopping an outstanding request instead rejects with `WalletAnswerAbandonedError`. The
    * wallet may still hold the request: an answer that comes later is still
    * reported to `onBroadcastReference` and `onBroadcast`, so a caller that keeps
    * a record of its sends keeps this one too. Only the wallet sender asks a
@@ -290,11 +290,15 @@ export function asReceiptWaitLimit(
     : error;
 }
 
-/**
- * The person stopped waiting for the wallet's answer (`TransactionSendOptions.signal`). Nothing
- * says whether the wallet still holds the request: it may yet be approved and sent, so this is
- * neither a refusal nor a failure. The name and message avoid the words a rejection is read by.
- */
+/** Only the sender knows that no approval request reached the wallet. */
+export class WalletRequestCancelledError extends Error {
+  constructor() {
+    super("User cancelled before requesting wallet approval.");
+    this.name = "WalletRequestCancelledError";
+  }
+}
+
+/** Once asked, the wallet can still answer after the person stops waiting. */
 export class WalletAnswerAbandonedError extends Error {
   constructor() {
     super("Stopped waiting for the wallet's answer. The wallet may still hold the request.");

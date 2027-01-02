@@ -171,14 +171,16 @@ function VaultAssetCard({
           id: "public.fund.vaults.aprUnavailable",
           defaultMessage: "APR unavailable",
         });
-  const readyToHarvestValue = isYieldLoading
-    ? formatMessage({ id: "public.fund.vaults.loading", defaultMessage: "Loading..." })
-    : asset.accruingYield !== undefined
-      ? formatVaultAssetAmount(asset.accruingYield, asset)
-      : formatMessage({
-          id: "public.fund.vaults.liveYieldUnavailable",
-          defaultMessage: "Live yield unavailable",
-        });
+  const liveAmount = (value: bigint | undefined, unavailable: string) =>
+    isYieldLoading
+      ? formatMessage({ id: "public.fund.vaults.loading", defaultMessage: "Loading..." })
+      : value === undefined
+        ? unavailable
+        : formatVaultAssetAmount(value, asset);
+  const yieldUnavailable = formatMessage({
+    id: "public.fund.vaults.liveYieldUnavailable",
+    defaultMessage: "Live yield unavailable",
+  });
   const routedValue =
     asset.allocatedYield !== undefined
       ? formatVaultAssetAmount(asset.allocatedYield, asset)
@@ -206,7 +208,13 @@ function VaultAssetCard({
           })}
         </p>
         <p className="mt-2 font-serif text-3xl font-normal leading-none tracking-[-0.018em] text-text-strong-950 md:text-4xl">
-          {formatVaultAssetAmount(asset.currentValue, asset)}
+          {liveAmount(
+            asset.currentValue,
+            formatMessage({
+              id: "public.fund.vaults.balanceUnavailable",
+              defaultMessage: "Balance unavailable",
+            })
+          )}
         </p>
       </div>
       <dl className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -217,14 +225,21 @@ function VaultAssetCard({
         <VaultMetric
           label={formatMessage({
             id: "public.fund.vaults.readyToHarvest",
-            defaultMessage: "Yield ready for gardens",
+            defaultMessage: "Yield awaiting harvest",
           })}
-          value={readyToHarvestValue}
+          value={liveAmount(asset.accruingYield, yieldUnavailable)}
+        />
+        <VaultMetric
+          label={formatMessage({
+            id: "public.fund.vaults.held",
+            defaultMessage: "Harvested yield held in vaults",
+          })}
+          value={liveAmount(asset.heldYield, yieldUnavailable)}
         />
         <VaultMetric
           label={formatMessage({
             id: "public.fund.vaults.routed",
-            defaultMessage: "Routed to gardens",
+            defaultMessage: "Yield allocated to date",
           })}
           value={routedValue}
         />
@@ -287,7 +302,14 @@ function getGardenVaultSummary(
 
 function FundPageContent() {
   const { formatMessage } = useIntl();
-  const { data: gardens = [], isLoading, isError, refetch } = usePublicGardens();
+  const {
+    data: gardens = [],
+    isLoading,
+    isError,
+    refetch,
+  } = usePublicGardens(undefined, {
+    includeEditorialListings: true,
+  });
   const vaultSummary = usePublicVaultCatalogSummary();
   // A cold Vault read that failed: rows say so rather than look like Gardens without Vaults.
   const vaultsUnavailable = vaultSummary.isError && !vaultSummary.hasVaults;
@@ -530,9 +552,8 @@ function FundPageContent() {
               <div className="mt-12 max-w-md">
                 <p className="font-serif text-xl italic text-text-soft-400">
                   {formatMessage({
-                    id: "public.fund.empty",
-                    defaultMessage:
-                      "Gardens will appear here after their first approved submission.",
+                    id: "public.gardens.empty",
+                    defaultMessage: "Gardens will appear here as they come online.",
                   })}
                 </p>
                 <div className="mt-6 flex flex-wrap gap-x-6 gap-y-3">
@@ -573,6 +594,7 @@ function FundPageContent() {
                       garden={garden}
                       vaultSummary={getGardenVaultSummary(vaultSummary, garden)}
                       vaultsUnavailable={vaultsUnavailable}
+                      isYieldLoading={vaultSummary.isYieldLoading}
                       onSupport={handleSupport}
                     />
                   </div>

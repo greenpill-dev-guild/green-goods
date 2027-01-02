@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import test from "node:test";
@@ -413,4 +413,74 @@ test("no .agents/policy.json command rule fires on harmless input", () => {
   for (const command of harmless) {
     for (const rule of policy.commands) assert.equal(policyMatches(rule, command), false, `${rule.id}: ${command}`);
   }
+});
+
+test("Claude SessionStart hook pins .mise.toml Node and Bun via CLAUDE_ENV_FILE", (t) => {
+  const sessionHooks = claude.hooks.SessionStart.flatMap((entry) => entry.hooks);
+  const toolchainHook = sessionHooks.find((hook) => hook.command.includes("scripts/harness/session-toolchain.mjs"));
+  assert.ok(toolchainHook, ".claude/settings.json must register scripts/harness/session-toolchain.mjs on SessionStart");
+
+  const dir = mkdtempSync(join(tmpdir(), "claude-session-toolchain-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const miseConfig = readFileSync(join(root, ".mise.toml"), "utf8");
+  const pinnedNode = miseConfig.match(/^node\s*=\s*"([^"]+)"/m)[1];
+  const pinnedBun = miseConfig.match(/^bun\s*=\s*"([^"]+)"/m)[1];
+
+  const writeBin = (file, output) => {
+    mkdirSync(dirname(file), { recursive: true });
+    writeFileSync(file, `#!/bin/sh\necho ${output}\n`);
+    chmodSync(file, 0o755);
+  };
+
+  // Simulate a Claude Code shell whose PATH puts Bun 1.4.2 and Node 24 ahead of mise.
+  const staleBin = join(dir, "stale-bin");
+  writeBin(join(staleBin, "bun"), "1.4.2");
+  writeBin(join(staleBin, "node"), "24.20.0");
+
+  const miseData = join(dir, "mise");
+  const pinnedBunDir = join(miseData, "installs/bun", pinnedBun, "bin");
+  const pinnedNodeDir = join(miseData, "installs/node", pinnedNode, "bin");
+  writeBin(join(pinnedBunDir, "bun"), pinnedBun);
+  writeBin(join(pinnedNodeDir, "node"), pinnedNode);
+
+  const envFile = join(dir, "claude-env.sh");
+  writeFileSync(envFile, "");
+
+  const result = invoke(
+    `"${process.execPath}" "${root}/scripts/harness/session-toolchain.mjs"`,
+    {},
+    {
+      CLAUDE_ENV_FILE: envFile,
+      MISE_DATA_DIR: miseData,
+      PATH: `${staleBin}${process.platform === "win32" ? ";" : ":"}${dirname(process.execPath)}:/usr/bin:/bin`,
+    },
+  );
+  assert.equal(result.code, 0, result.output);
+  assert.equal(result.output.trim(), "", "matched pinned toolchain produces no warning noise");
+
+  const exported = readFileSync(envFile, "utf8");
+  assert.match(exported, /^export PATH=/m);
+  // Sourcing CLAUDE_ENV_FILE makes subsequent shell commands resolve the pinned Bun and Node.
+  const verified = spawnSync("/bin/bash", ["-c", `. "${envFile}" && printf "%s|%s" "$(bun --version)" "$(node -p 1)"`], {
+    cwd: root,
+    encoding: "utf8",
+  });
+  assert.equal(verified.status, 0, verified.stderr);
+  assert.equal(verified.stdout, `${pinnedBun}|${pinnedNode}`);
+
+  // When pinned installs are absent, SessionStart exits 0 and warns with the exact .mise.toml versions.
+  const missingEnvFile = join(dir, "claude-env-missing.sh");
+  writeFileSync(missingEnvFile, "");
+  const warned = invoke(
+    `"${process.execPath}" "${root}/scripts/harness/session-toolchain.mjs"`,
+    {},
+    {
+      CLAUDE_ENV_FILE: missingEnvFile,
+      MISE_DATA_DIR: join(dir, "absent-mise"),
+      PATH: `${staleBin}:${dirname(process.execPath)}:/usr/bin:/bin`,
+    },
+  );
+  assert.equal(warned.code, 0, warned.output);
+  assert.match(warned.output, new RegExp(`\\.mise\\.toml pins ${pinnedNode.replaceAll(".", "\\.")}`));
+  assert.match(warned.output, new RegExp(`\\.mise\\.toml pins ${pinnedBun.replaceAll(".", "\\.")}`));
 });

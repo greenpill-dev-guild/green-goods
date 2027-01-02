@@ -402,6 +402,38 @@ describe("live service access", () => {
     expect(result.snapshot.voucherSetups[0]!.availableActions).toContain("revokeVoucherAllowance");
   });
 
+  it("PWA-143 refuses a reviewed deposit until service and balance reads recover", async () => {
+    const f = fixture();
+    const adapter = f.adapter();
+    const units = f.row.authorization.voucherUnits;
+    f.d.allowance = units;
+    const deposit = { ...f.action, action: "presentVoucherSetup" } as const;
+    const review = await adapter.read(key);
+    expect(review.voucherSetups[0]!.availableActions).toContain("presentVoucherSetup");
+
+    f.d.holderBalance = units - 1n;
+    await expect(adapter.execute(key, deposit)).rejects.toThrow("action-unavailable");
+    const read = f.chain.read;
+    f.chain.read = async (call) => {
+      if (call.functionName === "balanceOf") throw new Error("Balance unavailable");
+      return read(call);
+    };
+    await expect(adapter.execute(key, deposit)).rejects.toThrow("Balance unavailable");
+    f.chain.read = read;
+    f.s.capabilities.reasons = ["authoritative-read-failed"];
+    await expect(adapter.execute(key, deposit)).rejects.toThrow(
+      "Authoritative live service state unavailable"
+    );
+    expect(f.sender.sendContractCall).not.toHaveBeenCalled();
+    expect(f.storage.size).toBe(0);
+
+    f.s.capabilities.reasons = [];
+    f.d.holderBalance = units;
+    const recovered = (await adapter.read(key)).voucherSetups[0]!;
+    expect(recovered.destination?.holderBalance).toBe(units);
+    expect(recovered.availableActions).toContain("presentVoucherSetup");
+  });
+
   it("keeps a finite approval revocable after the service becomes paused or stale", async () => {
     const f = fixture();
     f.d.allowance = 100n;

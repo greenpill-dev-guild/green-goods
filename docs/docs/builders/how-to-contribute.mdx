@@ -140,16 +140,17 @@ mock auth on localhost, Storybook, CI Playwright, or a real signed-in browser.
 
 ## Open the pull request
 
-Open the PR into `develop` and say three things: what changed, why, and how you validated it.
-Then expect some robot company:
+Open your PR into `develop`. Say what changed, why you changed it and how you checked it.
 
-- **CI Gate** and **Merge Gate** are the required checks. CI Gate aggregates every workflow your
-  change triggered. Merge Gate waits for a maintainer's recorded review when your change touches
-  sensitive paths or comes from a fork. The PR merges only when both are green.
-- **CodeRabbit and Codex review every push.** Respond to what's right, explain what isn't, and
-  they re-review each time you push.
-- Merging to `develop` deploys to staging. Your change reaches production with the next
-  [monthly release](https://github.com/greenpill-dev-guild/green-goods/blob/develop/CONTRIBUTING.md#releases-and-hotfixes).
+- **CI Gate** checks the results of the workflows your change triggered. **Merge Gate** checks
+  the review evidence for the current commit. Sensitive changes need a fresh review. Critical
+  changes also need the full local gate. Both checks must pass.
+- Answer each review thread. After a fix, ask Codex to review the new commit and confirm
+  the checks pass again.
+- Merging into `develop` redeploys the production Agent. It also deploys the QA app to
+  production and the website, app and hub to staging when their builds are affected.
+  After staging checks pass, maintainers promote `develop` to `main` to release the website,
+  app and hub to production.
 
 ## Stay in touch {#stay-in-touch}
 

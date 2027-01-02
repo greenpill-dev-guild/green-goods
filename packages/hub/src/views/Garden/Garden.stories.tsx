@@ -18,6 +18,7 @@ import {
 } from "../../../../shared/.storybook/decorators";
 import {
   ADMIN_ROUTE_STORY_QUERY_OPTIONS,
+  createAdminRouteStoryLoader,
   StorybookAdminCanvasRoute,
 } from "../storybookCanvasHarness";
 import { POOL_STORY_SEEDS } from "./Pool/poolStoryFixtures";
@@ -39,6 +40,7 @@ const meta: Meta<typeof GardenCanvasStory> = {
   title: "Admin/Workspaces/Garden",
   component: GardenCanvasStory,
   tags: ["autodocs"],
+  loaders: [createAdminRouteStoryLoader("/garden/overview")],
   parameters: {
     layout: "fullscreen",
     docs: {
@@ -137,8 +139,8 @@ export const Overview: Story = {
       ).toBeGreaterThan(0);
       await waitFor(() => expectAdminShellDarkPalette(canvasElement));
       await waitFor(() =>
-        expectAllVisibleSelectorContrast(canvasElement, ".text-primary-base", {
-          label: "Garden primary action links",
+        expectAllVisibleSelectorContrast(canvasElement, '.gg-button[data-emphasis="primary"]', {
+          label: "Garden primary actions",
         })
       );
     });

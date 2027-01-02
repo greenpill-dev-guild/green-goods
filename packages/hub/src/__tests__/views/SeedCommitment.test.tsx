@@ -13,6 +13,8 @@
  * into G$ at the price read for that Create, and what holds Create back.
  */
 
+import type { Address } from "@green-goods/shared/types/domain";
+import rewardSafes from "../../../../contracts/deployments/42161-reward-safes.json";
 import type { PoolConsoleController } from "@green-goods/shared/hooks/hub-ui/pool/controller.types";
 import type {
   SeedCopyProgress,
@@ -199,7 +201,9 @@ vi.mock("@green-goods/shared/hooks/blockchain/useBaseLists", () => ({
   })) as unknown as ActionsModule["useActions"],
   // The flow names the pool it seeds into, and offers its people, from the gardens list.
   useGardens: (() => ({
-    data: [{ id: GARDEN, name: "Rocinha", stewards: [VIEWER], gardeners: [CONFIRMER] }],
+    data: [
+      { id: mocks.console!.garden, name: "Rocinha", stewards: [VIEWER], gardeners: [CONFIRMER] },
+    ],
   })) as unknown as ActionsModule["useGardens"],
 }));
 
@@ -310,15 +314,16 @@ const CAMPAIGN: Partial<CommitmentCycleRecord> = {
 
 function consoleFor(
   poolType: "GARDEN" | "PROTOCOL" = "GARDEN",
-  cycles: CommitmentCycleRecord[] = [cycle(), cycle(CAMPAIGN)]
+  cycles: CommitmentCycleRecord[] = [cycle(), cycle(CAMPAIGN)],
+  garden: Address = GARDEN
 ): PoolConsoleController {
   const pool = poolFixture({
     id: "42161-7",
     chainId: 42161,
     poolId: 7n,
     registrationSeen: true,
-    garden: GARDEN,
-    gardenId: GARDEN,
+    garden,
+    gardenId: garden,
     poolType,
     state: "OPEN",
     charterCID: "bafy-charter",
@@ -349,7 +354,7 @@ function consoleFor(
   });
   return poolConsoleControllerFixture({
     chainId: 42161,
-    garden: GARDEN,
+    garden,
     viewer: VIEWER,
     isOnline: true,
     pool,
@@ -381,13 +386,14 @@ function renderSeed(props: { fromCommitmentId?: bigint } = {}) {
   const onClose = vi.fn();
   const router = createMemoryRouter(
     [
+      { path: "/garden/pool", element: <div>Pool</div> },
       {
         path: "/garden/pool/seed",
         element: (
           <SeedCommitmentDialog
             open
             chainId={42161}
-            garden={GARDEN}
+            garden={mocks.console!.garden}
             onClose={onClose}
             fromCommitmentId={props.fromCommitmentId}
           />
@@ -397,7 +403,7 @@ function renderSeed(props: { fromCommitmentId?: bigint } = {}) {
     { initialEntries: ["/garden/pool/seed"] }
   );
   renderWithProviders(<RouterProvider router={router} />);
-  return { onClose };
+  return { onClose, router };
 }
 
 /**
@@ -624,6 +630,53 @@ describe("SeedCommitmentDialog", () => {
     expect(onClose).not.toHaveBeenCalled();
     fireEvent.click(within(dialog()).getByRole("button", { name: /^done$/i }));
     expect(onClose).toHaveBeenCalled();
+  });
+
+  describe("ADM-220 individual USDC requests", () => {
+    async function openReward(garden: Address) {
+      mocks.console = consoleFor("GARDEN", undefined, garden);
+      const { onClose, router } = renderSeed();
+      // Closing navigates back to the pool, which triggers the real dirty-route blocker.
+      onClose.mockImplementation(() => router.navigate("/garden/pool"));
+      fireEvent.click(within(dialog()).getByRole("radio", { name: /the pool asks/i }));
+      await toProof();
+      fireEvent.click(within(dialog()).getByRole("radio", { name: /^open\b/i }));
+      return within(screen.getByTestId("seed-reward"));
+    }
+
+    async function discard() {
+      fireEvent.keyDown(dialog(), { key: "Escape" });
+      fireEvent.click(await screen.findByRole("button", { name: "Discard" }));
+      expect(await screen.findByText("Pool")).toBeVisible();
+      expect(mocks.built).toEqual([]);
+    }
+
+    it("validates six decimals and reviews the garden's configured paying Safe", async () => {
+      const { garden, safe } = rewardSafes.safes[0]!;
+      const reward = await openReward(garden as Address);
+      fireEvent.click(reward.getByRole("radio", { name: /^USDC\b/ }));
+      const amount = reward.getByLabelText("Amount for each (USDC)");
+      expect(reward.getAllByRole("textbox")).toEqual([amount]);
+      const precisionError = /Enter a positive USDC amount with up to six decimal places/;
+      fireEvent.change(amount, { target: { value: "2.5000001" } });
+      expect(await reward.findByText(precisionError)).toBeVisible();
+      fireEvent.change(amount, { target: { value: "2.500000" } });
+      await waitFor(() => expect(reward.queryByText(precisionError)).not.toBeInTheDocument());
+      next();
+      const review = within(await screen.findByTestId("seed-review"));
+      expect(review.getByText("2.5 USDC")).toBeVisible();
+      expect(review.getByText("Paying Safe")).toBeVisible();
+      expect(review.getByText(safe)).toBeVisible();
+      await discard();
+    });
+
+    it("offers no USDC reward without a paying Safe", async () => {
+      const reward = await openReward(GARDEN);
+      expect(reward.getByRole("radio", { name: /^No\b/i })).toBeChecked();
+      expect(reward.queryByRole("radio", { name: /USDC/ })).not.toBeInTheDocument();
+      expect(reward.queryByLabelText("Amount for each (USDC)")).not.toBeInTheDocument();
+      await discard();
+    });
   });
 
   it("ADM-217 encodes exactly one cent in G$ for the protocol garden Request", async () => {

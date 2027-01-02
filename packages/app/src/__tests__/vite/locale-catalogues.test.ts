@@ -70,6 +70,28 @@ async function emit(plugin: ReturnType<typeof createLocaleCataloguesPlugin>, pat
 }
 
 describe("locale catalogue bundles", () => {
+  it("identifies only the two deferred installed catalogues in the built shell", async () => {
+    const root = resolve(import.meta.dirname, "../../..");
+    const plugin = await configure(root);
+    if (typeof plugin.transformIndexHtml !== "function") throw new Error("missing shell hook");
+    const bundle = Object.fromEntries(
+      ["pt", "es", "en"].map((locale) => [
+        locale,
+        {
+          type: "chunk",
+          moduleIds: [resolve(root, `../shared/src/i18n/${locale}.json`)],
+          fileName: `assets/chunk-${locale}.js`,
+        },
+      ])
+    );
+    expect(await plugin.transformIndexHtml.call({} as never, "", { bundle } as never)).toEqual(
+      ["pt", "es"].map((locale) => ({
+        tag: "meta",
+        attrs: { name: `pwa-locale-${locale}`, content: `assets/chunk-${locale}.js` },
+      }))
+    );
+  });
+
   it("preserves every message the installed app can show and shares keys to reduce the payload", async () => {
     const root = resolve(import.meta.dirname, "../../..");
     const plugin = await configure(root);

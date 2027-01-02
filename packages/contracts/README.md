@@ -91,11 +91,13 @@ allowlisted stages, transaction boundaries, receipts, and resume behavior remain
 ### Frozen Karma release artifact
 
 Run `bun run --cwd packages/contracts test --suite release-gas` to prepare the release lock
-artifacts and prove the settlement gas boundary. If the full production job produces different
-Karma bytecode, the runner rebuilds the reviewed compiler source set from Git into
-`.generated/foundry/out/karma-release`. The release lock accepts that artifact only when its
-creation code matches the frozen pin and its compiler settings and transitive sources match
-the current production build. CI restores both outputs under the same exact-input cache key.
+artifacts and prove the settlement gas boundary. That runner always compiles
+`src/modules/Karma.sol` in isolation (only Karma's transitive sources and the production
+compiler settings) into `.generated/foundry/out/karma-release`, so adding unrelated contracts
+or library imports under `src/` does not move Karma's pinned creation-code hash. The release
+lock reads that isolated artifact only when its creation code matches `config/karma-gap-module-pin.json`
+and its compiler settings and transitive sources match both the current production build and
+the files on disk. CI restores both outputs under the same exact-input cache key.
 Upgrade plans still require the expected CREATE bytes and the normal release authorization.
 
 ### GreenWill upgrade runbook

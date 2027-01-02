@@ -174,9 +174,14 @@ export function hasErrorName(error: unknown, names: ReadonlySet<string>, depth =
   return hasErrorName((error as Error & { cause?: unknown }).cause, names, depth + 1);
 }
 
-function isUserCancelled(error: unknown, normalizedMessage: string): boolean {
+/** Closing a prompt or aborting a connection is not proof the wallet refused to send. */
+export function isExplicitWalletRejection(error: unknown): boolean {
   const code = extractErrorCode(error);
-  if (code === USER_REJECTED_CODE || code === "ACTION_REJECTED") {
+  return code === USER_REJECTED_CODE || code === "ACTION_REJECTED";
+}
+
+function isUserCancelled(error: unknown, normalizedMessage: string): boolean {
+  if (isExplicitWalletRejection(error)) {
     return true;
   }
   if (hasErrorName(error, PASSKEY_PROMPT_CLOSED_NAMES)) {

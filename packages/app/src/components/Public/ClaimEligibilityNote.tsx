@@ -17,7 +17,7 @@ export function ClaimEligibilityNote({
         defaultMessage:
           "This jar is for garden stewards on the campaign allowlist. Your wallet is not on the list yet.",
       })
-    : jar.balance === 0n
+    : jar.balance === 0n || (jar.withdrawalType === "fixed" && jar.balance < jar.fixedAmount)
       ? formatMessage({
           id: "public.cookies.needsFunding",
           defaultMessage: "This jar needs funds before claims can go out.",

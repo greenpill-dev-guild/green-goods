@@ -9,16 +9,27 @@
 @layer theme {
   :root {
     --gg-design-amber: 217 119 6;
+    --gg-design-certificate-caption: 156 163 175;
+    --gg-design-certificate-end: 205 230 255;
+    --gg-design-certificate-start: 229 248 229;
+    --gg-design-certificate-subtitle: 75 85 99;
+    --gg-design-certificate-title: 31 41 55;
+    --gg-design-media-shadow: 0 0 0;
     --gg-design-neutral: 250 248 245;
     --gg-design-neutral-dark: 17 12 8;
     --gg-design-on-tertiary: 11 70 39;
     --gg-design-on-tertiary-action: 255 255 255;
     --gg-design-on-tertiary-dark: 12 10 9;
+    --gg-design-preview-accent: 22 121 71;
+    --gg-design-preview-lede: 81 74 61;
+    --gg-design-preview-panel: 247 240 228;
+    --gg-design-preview-title: 34 31 24;
     --gg-design-primary: 41 37 36;
     --gg-design-primary-inverse: 245 245 244;
     --gg-design-secondary: 120 113 108;
     --gg-design-secondary-inverse: 168 162 158;
     --gg-design-sky: 59 130 246;
+    --gg-design-staging-surface: 17 27 19;
     --gg-design-tertiary: 31 193 107;
     --gg-design-tertiary-action: 26 117 68;
     --gg-design-tertiary-action-hover: 22 100 59;

@@ -99,6 +99,15 @@ export const createActionSchema = z
     translations: actionTranslationsSchema.default({}),
   })
   .superRefine((data, ctx) => {
+    // Date inputs represent a calendar day at UTC midnight. Compare those days
+    // before applying the steward's time zone to the closing instant.
+    if (data.endTime.toISOString().slice(0, 10) < data.startTime.toISOString().slice(0, 10)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["endTime"],
+        message: "app.admin.actions.create.endDateOrder",
+      });
+    }
     const expectedPrefix = DOMAIN_SLUG_PREFIX[data.domain];
     if (!data.slug.startsWith(`${expectedPrefix}.`)) {
       ctx.addIssue({

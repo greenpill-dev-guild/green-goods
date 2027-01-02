@@ -24,6 +24,7 @@ export async function sendCheckpointedCall(
 ): Promise<TxResult> {
   let pending: TxResult | undefined;
   let beforeCheckpointFailed = false;
+  let accepted = false;
   const record = async (reference: BroadcastReference) => {
     pending = {
       hash: reference.hash,
@@ -51,6 +52,7 @@ export async function sendCheckpointedCall(
         }
       },
       onBroadcastReference: async (reference) => {
+        accepted = true;
         await record(reference);
         await options.onBroadcastReference?.(reference);
       },
@@ -60,6 +62,10 @@ export async function sendCheckpointedCall(
     if (!pending) throw error;
     if (
       beforeCheckpointFailed ||
+      (!accepted &&
+        pending.broadcastReference?.kind === "user-operation" &&
+        !(error instanceof TransactionConfirmationPendingError) &&
+        refusedByBundler(error)) ||
       error instanceof TransactionRevertedError ||
       error instanceof TransactionReplacementError
     ) {
@@ -86,7 +92,10 @@ export function isCanonicalTransactionHash(hash: string): hash is Hex {
 export async function reconcileTransaction(
   sender: TransactionSender,
   submission: TxResult,
-  readReceipt: (hash: Hex) => Promise<{ status: "success" | "reverted"; transactionHash: Hex }>
+  readReceipt: (
+    hash: Hex,
+    onReplaced: (replacement: { reason: "cancelled" | "replaced" | "repriced" }) => void
+  ) => Promise<{ status: "success" | "reverted"; transactionHash: Hex }>
 ): Promise<BroadcastConfirmation> {
   try {
     const reference =
@@ -99,7 +108,11 @@ export async function reconcileTransaction(
     if (outcome && outcome.status !== "unresolved") return outcome;
     if (reference.kind === "user-operation" || !isCanonicalTransactionHash(submission.hash))
       return { status: "unresolved" };
-    const receipt = await readReceipt(submission.hash);
+    let invalidReplacement = false;
+    const receipt = await readReceipt(submission.hash, ({ reason }) => {
+      if (reason !== "repriced") invalidReplacement = true;
+    });
+    if (invalidReplacement) return { status: "reverted" };
     return receipt.status === "success"
       ? { status: "confirmed", transactionHash: receipt.transactionHash }
       : { status: "reverted" };

@@ -71,7 +71,7 @@ import {
   type TransactionSender,
   type TransactionSendOptions,
   type TxResult,
-  WalletAnswerAbandonedError,
+  WalletRequestCancelledError,
 } from "./types";
 
 /** Injectable dependency for testability */
@@ -292,7 +292,7 @@ export class WalletSender implements TransactionSender {
     // Fall back to direct writeContractAsync if the wallet doesn't support it.
 
     // Stopped before it reached the sender: neither a network switch nor a send is asked for.
-    if (options.signal?.aborted) throw new WalletAnswerAbandonedError();
+    if (options.signal?.aborted) throw new WalletRequestCancelledError();
     const call = this.forSigner(named);
     // Cast to string to allow non-canonical hash detection (Safe wallets
     // can return identifiers that don't match `0x${string}` at runtime).
@@ -320,11 +320,10 @@ export class WalletSender implements TransactionSender {
         ? BigInt(quote.gas)
         : await walletGasLimit(call, call.account!, chainId, this.deps.estimateGas!);
     if (gas !== undefined) await this.assertSigner(call, options);
-    // Stopped before the wallet was asked: nothing was sent.
-    if (options.signal?.aborted) throw new WalletAnswerAbandonedError();
-    // The wallet approves and broadcasts in one step, so the intent is recorded
-    // before asking. A rejected prompt is recognised and clears it.
+    // Record the intent before asking the wallet. Cancellation during that write is still safe.
+    if (options.signal?.aborted) throw new WalletRequestCancelledError();
     await options.onBeforeBroadcast?.();
+    if (options.signal?.aborted) throw new WalletRequestCancelledError();
 
     // A wallet can change network between the guard and the write. viem then
     // refuses before the wallet is asked to sign, so every check runs again and

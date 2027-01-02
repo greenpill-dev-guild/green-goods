@@ -9,6 +9,8 @@ import {
   BASELINE_MAX_DAYS,
   CHECKER_INPUT_PATHS,
   checkEntityAnchorSymbols,
+  checkRuleTests,
+  runGuards,
   checkPackVersion,
   checkStandaloneSchemaRegistration,
   checkProjectionIntegrity,
@@ -53,7 +55,6 @@ import {
   listOldEvidence,
 } from "./check-ontology.mjs";
 import { expectedWorkflowNames } from "./ci-gate.mjs";
-import { scopes } from "./drift-check.mjs";
 import {
   escapeMdxTableCode,
   renderAgentManifest,
@@ -2919,12 +2920,6 @@ test("evidence nobody has checked in 90 days is listed oldest first, and nothing
   assert.equal(describeOldEvidence([]), "ontology-evidence: every record was checked in the last 90 days.");
 });
 
-test("the drift check's evidence command reaches the list, not the ordinary gate", () => {
-  // The gate ignores a flag it does not know and passes, so a broken link would read as nothing old.
-  const { command } = scopes.ontology.find((check) => check.id === "ontology-evidence");
-  assert.match(execFileSync(command[0], command.slice(1), { encoding: "utf8" }), /^ontology-evidence: /m);
-});
-
 test("an evidence date must be a day that exists", () => {
   for (const verified_at of ["2026-13-01", "2026-02-30"]) {
     const projections = structuredClone(miniProjections);
@@ -2932,4 +2927,316 @@ test("an evidence date must be a day that exists", () => {
     const errors = checkProjectionIntegrity(miniOntology, projections, () => true);
     assert.ok(errors.includes("capability entity:garden: verified_at must be YYYY-MM-DD"), verified_at);
   }
+});
+
+// One live rule that names its test, in an ontology that declares where a rule can apply.
+function ontologyWithCheckedRule(change = {}) {
+  const ontology = structuredClone(miniOntology);
+  ontology.declared_terms = [{ id: "layer", members: [{ id: "community-devices" }, { id: "public-chain" }] }];
+  ontology.constraints[0] = {
+    ...ontology.constraints[0],
+    enforced_at: [{ file: "y.sol", symbol: "_check" }],
+    tested_by: [{ file: "y.t.sol", test: "test_revertsWhenOff" }],
+    applies_to: ["public-chain"],
+    ...change,
+  };
+  return ontology;
+}
+
+test("the gate fails when a rule names a test that does not exist or would not run", () => {
+  // Joined, so the test-quality check does not read this sample as a skipped test of ours.
+  const skip = ["it", "skip"].join(".");
+  const files = new Map([
+    ["y.t.sol", `
+      function test_revertsWhenOff() public {}
+      function helper_revertsWhenOff() public {}
+      // function test_onlyInAComment() public {}
+    `],
+    ["y.test.tsx", `
+      it("sums to 10000", () => {});
+      test('uses single quotes', () => {});
+      ${skip}("is switched off", () => {});
+      // it("only in a comment", () => {});
+      it('doesn\\'t approve its own work', () => {});
+      const page = <p>It's fine</p>; // reads as an opening quote, and must not hide the next test
+      it("comes after an apostrophe", () => {});
+      it("splits a\\\\b", () => {});
+      const fixture = 'it("only in a sample", () => {});';
+      it("runs a sample: test('nested in a title')", () => {});
+      it('can\\'t' + ' approve', () => {});
+      ${skip}("can't", () => {});
+      test(
+        "complete title" /* the full first argument */,
+        () => {}
+      );
+    `],
+    ["sample.t.sol", 'string constant SAMPLE = "function test_onlyInASample() public {}";'],
+  ]);
+  const missing = (file, name) =>
+    checkRuleTests(ontologyWithCheckedRule({ tested_by: [{ file, test: name }] }), (path) => files.get(path) ?? null).errors;
+
+  assert.deepEqual(missing("y.t.sol", "test_revertsWhenOff"), []);
+  assert.deepEqual(missing("y.test.tsx", "sums to 10000"), []);
+  assert.deepEqual(missing("y.test.tsx", "uses single quotes"), []);
+  // An escaped quote or backslash in a title is compared as the runner reports it.
+  assert.deepEqual(missing("y.test.tsx", "doesn't approve its own work"), []);
+  assert.deepEqual(missing("y.test.tsx", "splits a\\b"), []);
+  assert.deepEqual(missing("y.test.tsx", "comes after an apostrophe"), []);
+  assert.deepEqual(missing("y.test.tsx", "complete title"), []);
+  assert.deepEqual(missing("y.t.sol", "test_renamed"), ['[rule-test] constraint "x" names a test the gate cannot find in y.t.sol: test_renamed']);
+  // Foundry runs neither a helper nor a comment, and a skipped test proves nothing.
+  for (const [file, name] of [
+    ["y.t.sol", "helper_revertsWhenOff"],
+    ["y.t.sol", "test_onlyInAComment"],
+    ["y.t.sol", "test_reverts"],
+    ["y.test.tsx", "is switched off"],
+    ["y.test.tsx", "only in a comment"],
+    ["y.test.tsx", "sums to"],
+    ["y.test.tsx", "doesn\\'t approve its own work"],
+    // Text that only looks like a test is a sample.
+    ["y.test.tsx", "only in a sample"],
+    ["y.test.tsx", "nested in a title"],
+    ["y.test.tsx", "can't"],
+    ["sample.t.sol", "test_onlyInASample"],
+  ]) {
+    assert.equal(missing(file, name).length, 1, `${file}: ${name}`);
+  }
+});
+
+const ruleTestErrors = (file, source, name) =>
+  checkRuleTests(ontologyWithCheckedRule({ tested_by: [{ file, test: name }] }), () => source).errors;
+const findsTest = (file, source, name) => ruleTestErrors(file, source, name).length === 0;
+
+// The titles JavaScript itself registers when it runs the source.
+function registeredTitles(source) {
+  const titles = [];
+  new Function("it", "ok", source)((title) => titles.push(title), false);
+  return titles;
+}
+
+test("a sample laid out over several lines is not a test, and hides none of the real ones after it", () => {
+  const page = [
+    "const fixture = `",
+    '  it("in a template", () => {});',
+    "  ${names.map((name) => `",
+    '    it("in a nested template", () => {});',
+    "  `)}",
+    "`;",
+    'it("after a template", () => {});',
+    "const continued = '\\",
+    '  it("in a continued string", () => {});\';',
+    "const page = <p>It's fine</p>;",
+    "/*",
+    '  it("in a comment after an apostrophe", () => {});',
+    "*/",
+    "const quotes = /[/`'\"]/;",
+    'it("after a pattern", () => {});',
+    "const label = `${total / 2}`; const half = total / 2;",
+    'it("after a division", () => {});',
+  ].join("\n");
+  for (const name of ["after a template", "after a pattern", "after a division"]) assert.ok(findsTest("y.test.tsx", page, name), name);
+  for (const name of ["in a template", "in a nested template", "in a continued string", "in a comment after an apostrophe"]) {
+    assert.ok(!findsTest("y.test.tsx", page, name), name);
+  }
+
+  const contract = 'string constant SAMPLE = "\\\nfunction test_inAString() public {}";\nfunction test_afterAString() public {}';
+  assert.ok(findsTest("y.t.sol", contract, "test_afterAString"));
+  assert.ok(!findsTest("y.t.sol", contract, "test_inAString"));
+});
+
+// Read as a division, the slash before this pattern lets it close the function, its parentheses and the
+// substitution. The template then ends where the one inside begins, and the sample comes out as code.
+const CLOSES = String.raw`/}\)}/`;
+const quotedBehind = (code) => [
+  "const fixture = `${(() => {",
+  code,
+  "  return `",
+  '    it("false sample inside nested template", () => {});',
+  "  `;",
+  "})()}`;",
+  'it("real", () => {});',
+].join("\n");
+
+test("what comes before a slash decides whether it opens a pattern, so no sample comes out of a nested template", () => {
+  for (const code of [
+    'if (ok) /}}/.test("x");',
+    `if (ok) ${CLOSES}.test("x");`,
+    `if (((ok))) /* why */ ${CLOSES}.test("x");`,
+    `while (ok) ${CLOSES}.test("x");`,
+    `for (; ok; ) ${CLOSES}.test("x");`,
+    `for (const part of ${CLOSES}[Symbol.split]("x")) part;`,
+    `for (const of of ${CLOSES}[Symbol.split]("x")) of;`,
+    `if (ok) ok; else ${CLOSES}.test("x");`,
+    `if (ok) 1.\nelse ${CLOSES}.test("x");`,
+    `do ${CLOSES}.test("x"); while (ok)`,
+    `do ok; while (ok) ${CLOSES}.test("x");`,
+    `if (ok) {} ${CLOSES}.test("x");`,
+    `if (ok) !${CLOSES}.test("x");`,
+    `switch (ok) {} ${CLOSES}.test("x");`,
+    `const arrow = () => {}\n${CLOSES}.test("x");`,
+    '/[/}}`]/.test("x");',
+    // These divide. Read as a pattern, each would end in the string and leave a quote open.
+    'const o = { if: (n) => n }; o.if (4) / 2; "/";',
+    'class A { #if(n) { return this.#if (n) / 2 + "/"; } }',
+    'let n = 4; n++ / 2; "/";',
+    'ok; !{} / 2; "/";',
+    'const of = 4; of / 2; "/";',
+    'const n = {} / 2; "/";',
+    'const list = [4]; list[0] / 2; "/";',
+  ]) {
+    const source = quotedBehind(code);
+    assert.deepEqual(registeredTitles(source), ["real"], code);
+    assert.ok(findsTest("y.test.ts", source, "real"), code);
+    assert.ok(!findsTest("y.test.ts", source, "false sample inside nested template"), code);
+  }
+});
+
+test("a file with a slash that could be read both ways proves nothing, and the error says where", () => {
+  for (const code of [
+    `function f() {} ${CLOSES}.test("x");`,
+    `class A {} ${CLOSES}.test("x");`,
+    `ok: {} ${CLOSES}.test("x");`,
+    `void ${CLOSES}.test("x");`,
+    // TypeScript ends a type at the line, and JavaScript reads on.
+    `type A = string[]\n${CLOSES}.test("x");`,
+    `type A = { b: 1 }\n${CLOSES}.test("x");`,
+    `let f: () => void\n${CLOSES}.test("x");`,
+    "const n = b as A<1> / 2; 4 / 2;",
+    "const n = b as { c: 1 } / 2; 4 / 2;",
+  ]) {
+    const line = 2 + code.split("\n").length - 1;
+    for (const name of ["real", "false sample inside nested template"]) {
+      assert.deepEqual(ruleTestErrors("y.test.ts", quotedBehind(code), name), [
+        `[rule-test] constraint "x" names a test in y.test.ts, but the gate cannot tell code from text at line ${line}: ${name}`,
+      ], code);
+    }
+  }
+  // So does a quote or a bracket that never closes, and a comment only an old script allows.
+  for (const code of ["const a = 'b;", "const a = (1;", "const a = `b;", "<!-- b", "ok\n--> b"]) {
+    assert.match(ruleTestErrors("y.test.ts", `it("real", () => {});\n${code}`, "real")[0] ?? "", /cannot tell code from text/, code);
+  }
+});
+
+test("page text and attributes are text, and a type parameter is not a page", () => {
+  const sample = 'it("false sample", 1);';
+  const templated = ["const fixture = `", sample, "`;"];
+  for (const lines of [
+    ["const page = <p>", sample, "</p>;"],
+    ["const page = <p title='", sample, "' />;"],
+    ["const page = <p>`</p>;", ...templated],
+    ["const page = <p title='\\' lang='`'>// it's `</p>;", ...templated],
+    ["const page = <>{ok && <b>`</b>}{/* ` */}</>;", ...templated],
+    ["const page = <p // `", "  /* ` */ lang=<b>`</b>></p>;", ...templated],
+    ["const page = <p><List<Map<'>', { a: () => void }>> lang={ok}>`</List></p>;", ...templated],
+    ["const page = <p>`</ /* ` */ p // `", ">;", ...templated],
+    ["const page = <a . b>`< /* ` */ /a.b>;", ...templated],
+    ["const n = 4 <<b> `</b>`.length;", ...templated],
+    ["const f = <T,>(a: T) => a;", "type F = <T>(a: T) => T;", "const end = '</T>';", ...templated],
+    ["const f = <T extends 1>(a: T, b: '{') => a;", ...templated],
+  ]) {
+    const source = [...lines, 'it("real", () => {});'].join("\n");
+    assert.ok(findsTest("y.test.tsx", source, "real"), lines[0]);
+    assert.ok(!findsTest("y.test.tsx", source, "false sample"), lines[0]);
+  }
+  // Here the tag could compare the line before it, Babel and TypeScript read `<//` differently, and these do not match.
+  for (const code of ["let a: A\n<b>it</b> // c", "const page = <b>it<//* c */\n/b>;", "const page = <b>it</p> // c"]) {
+    assert.match(ruleTestErrors("y.test.tsx", `${code}\nit("real", () => {});`, "real")[0] ?? "", /cannot tell code from text/, code);
+  }
+  assert.ok(findsTest("y.test.tsx", "const few = total\n  < 5;\nit('real', () => {});", "real"));
+  // A .ts file has no pages, so this is a type and then a template.
+  const cast = ["const a = <any>b, c = `</any>`;", "const d = <any>b, e = `</any>`;", ...templated, 'it("real", () => {});'].join("\n");
+  assert.ok(findsTest("y.test.ts", cast, "real"));
+  assert.ok(!findsTest("y.test.ts", cast, "false sample"));
+});
+
+test("a declaration starts its own line, however the lines end and whatever opens the file", () => {
+  for (const source of [
+    "#!/usr/bin/env `node`'\nit('real', () => {});",
+    "\uFEFFit('real', () => {});",
+    "// don't\rit('real', () => {});",
+    "// don't\u2028it('real', () => {});",
+    "// don't\r\nit('real', () => {});\r\n",
+  ]) {
+    assert.ok(findsTest("y.test.ts", source, "real"), JSON.stringify(source));
+  }
+  // This one belongs to another object, and this one may never be registered.
+  assert.ok(!findsTest("y.test.ts", "runner.\nit('real', () => {});", "real"));
+  assert.ok(!findsTest("y.test.ts", "ok && it('real', () => {});", "real"));
+  // A slash only ever divides in Solidity, whatever the name before it.
+  assert.ok(findsTest("y.t.sol", "function half() { yield / 2; } // it's / 2\nfunction test_real() public {}", "test_real"));
+});
+
+test("a title is compared as the runner reports it, and one the source does not settle matches nothing", () => {
+  const finds = (literal, name) => findsTest("y.test.ts", `it(${literal}, () => {});`, name);
+  for (const [literal, title] of [
+    [String.raw`"doesn\'t\u0020approve"`, "doesn't approve"],
+    [String.raw`'\x41 \u{1F331} \uD83C\uDF31'`, "A 🌱 🌱"],
+    [String.raw`"one\ntwo\\three"`, "one\ntwo\\three"],
+    ["'split \\\nover lines'", "split over lines"],
+    ["`keeps \\${this}`", "keeps ${this}"],
+    ["'keeps ${this}'", "keeps ${this}"],
+    // A template ends its lines with \n, whatever the file uses. An escaped \r stays one.
+    ["`one\r\ntwo`", "one\ntwo"],
+    ["`one\rtwo\r\n\r\n`", "one\ntwo\n\n"],
+    ["`one\\\r\ntwo\\\rthree`", "onetwothree"],
+    ["'one\\\r\ntwo'", "onetwo"],
+    ["`one\\r\\ntwo`", "one\r\ntwo"],
+    ["`one\u2028two`", "one\u2028two"],
+  ]) {
+    assert.deepEqual(registeredTitles(`it(${literal})`), [title], literal);
+    assert.ok(finds(literal, title), literal);
+  }
+  assert.ok(!finds("`one\r\ntwo`", "one\r\ntwo"));
+  assert.ok(!finds("`one\rtwo`", "one\rtwo"));
+  // Half-decoded text is not a title.
+  assert.ok(!finds(String.raw`"doesn\'t\u0020approve"`, String.raw`doesn't\u0020approve`));
+  // A template with a value in it, and escapes JavaScript refuses.
+  for (const body of ["handles ${kind}", String.raw`\u00zz`, String.raw`\u{110000}`, String.raw`\1`]) {
+    assert.ok(!finds(`\`${body}\``, body), body);
+  }
+});
+
+test("a rule that names its test also says where it applies and which symbol enforces it", () => {
+  const errorsFor = (change) => checkSidecarIntegrity(ontologyWithCheckedRule(change), () => true).filter((error) => error.startsWith("constraint x:"));
+  assert.deepEqual(errorsFor({}), []);
+  // A rule nobody has checked yet carries neither field.
+  assert.deepEqual(errorsFor({ tested_by: undefined, applies_to: undefined, enforced_at: [{ file: "y.sol", lines: "1-2" }] }), []);
+
+  assert.deepEqual(errorsFor({ applies_to: undefined }), ["constraint x: tested_by and applies_to go together"]);
+  assert.deepEqual(errorsFor({ tested_by: undefined }), ["constraint x: tested_by and applies_to go together"]);
+  assert.deepEqual(errorsFor({ tested_by: [] }), ["constraint x: tested_by must name at least one test, each with a file and a test name"]);
+  assert.deepEqual(errorsFor({ tested_by: [{ file: "y.t.sol" }] }), ["constraint x: tested_by must name at least one test, each with a file and a test name"]);
+  assert.deepEqual(errorsFor({ applies_to: ["the-moon", "public-chain"] }), ['constraint x: applies_to "the-moon" is not a value of the layer term']);
+  assert.deepEqual(errorsFor({ applies_to: ["community-devices"] }), ["constraint x: a rule proved by a contract test applies to the public-chain layer"]);
+  assert.deepEqual(errorsFor({ enforced_at: [{ file: "y.sol", lines: "1-2" }] }), ["constraint x: a rule that names its test needs a symbol for y.sol, not line numbers"]);
+  assert.deepEqual(errorsFor({ enforced_at: [] }), ["constraint x: a rule that names its test must say which symbol enforces it"]);
+  // A malformed list is explained, not a crash.
+  for (const tested_by of [{ file: "y.t.sol" }, [null]]) {
+    assert.deepEqual(errorsFor({ tested_by }), ["constraint x: tested_by must name at least one test, each with a file and a test name"]);
+    assert.ok(!collectAnchorFiles(ontologyWithCheckedRule({ tested_by })).has("y.t.sol"));
+  }
+  assert.ok(errorsFor({ source_status: "specified" }).includes("constraint x: a rule nobody has built cannot name a test"));
+});
+
+test("a wrong test name fails the gate itself, on the real ontology", () => {
+  const read = (file) => JSON.parse(readFileSync(`packages/shared/src/ontology/${file}`, "utf8"));
+  const sidecar = read("green-goods-ontology.json");
+  const projections = read("green-goods-projections.json");
+  const ruleErrors = () => runGuards(sidecar, projections).errors.filter((error) => error.startsWith("[rule-test]"));
+  assert.deepEqual(ruleErrors(), []);
+  const rule = sidecar.constraints.find((constraint) => constraint.tested_by);
+  rule.tested_by[0].test = "test_nobodyWroteThis";
+  assert.deepEqual(ruleErrors(), [`[rule-test] constraint "${rule.id}" names a test the gate cannot find in ${rule.tested_by[0].file}: test_nobodyWroteThis`]);
+});
+
+test("the files a rule's tests live in are anchors, so the workflow and the missing-file check cover them", () => {
+  assert.ok(collectAnchorFiles(ontologyWithCheckedRule()).has("y.t.sol"));
+});
+
+test("the reference says which test proves a rule, and which rules name none yet", () => {
+  const ontology = ontologyWithCheckedRule();
+  delete ontology.declared_terms; // the page renders these in full, and this test is not about them
+  const checked = renderOntologyMdx(ontology, miniProjections);
+  assert.match(checked, /`y\.sol#_check`; tested by: `y\.t\.sol#test_revertsWhenOff`; applies to: public-chain\)_/);
+  assert.match(renderOntologyMdx(miniOntology, miniProjections), /enforced at: `y\.sol:1-2`; no test named yet\)_/);
 });

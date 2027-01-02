@@ -27,6 +27,26 @@ describe("transaction confirmation", () => {
     expect(outcome.status).toBe(status === "success" ? "confirmed" : "reverted");
     expect(sender.sendContractCall).not.toHaveBeenCalled();
   });
+  it.each([
+    "cancelled",
+    "replaced",
+    "repriced",
+  ] as const)("checks the replacement reason before confirming a %s payment", async (reason) => {
+    const replacement = `0x${"cd".repeat(32)}` as const;
+    const outcome = await reconcileTransaction(
+      sender,
+      { hash, sponsored: false },
+      async (_hash, onReplaced) => {
+        onReplaced({ reason });
+        return { status: "success", transactionHash: replacement };
+      }
+    );
+    expect(outcome).toEqual(
+      reason === "repriced"
+        ? { status: "confirmed", transactionHash: replacement }
+        : { status: "reverted" }
+    );
+  });
   it("keeps unavailable evidence unresolved", async () => {
     const read = vi.fn().mockRejectedValue(new Error("RPC unavailable"));
     expect(await reconcileTransaction(sender, { hash, sponsored: false }, read)).toEqual({
@@ -55,6 +75,34 @@ const call = {
   chainId: 11155111,
 } as const;
 describe("broadcast checkpoint", () => {
+  it.each([
+    false,
+    true,
+  ])("distinguishes bundler refusal from a receipt RPC refusal (accepted=%s)", async (accepted) => {
+    const ref = { kind: "user-operation", hash } as const;
+    const clear = vi.fn();
+    const rejection = Object.assign(new Error("refused"), { code: -32500 });
+    const request = sendCheckpointedCall(
+      {
+        ...sender,
+        sendContractCall: async (_call, options) => {
+          await options?.onBeforeBroadcast?.(ref);
+          if (accepted) await options?.onBroadcastReference?.(ref);
+          throw rejection;
+        },
+      },
+      call,
+      vi.fn(),
+      clear
+    );
+    if (accepted) {
+      await expect(request).resolves.toMatchObject({ confirmation: "pending", hash });
+      expect(clear).not.toHaveBeenCalled();
+    } else {
+      await expect(request).rejects.toBe(rejection);
+      expect(clear).toHaveBeenCalledOnce();
+    }
+  });
   it("retains a lost broadcast response and restores its UserOperation reference", async () => {
     let persisted: TxResult | undefined;
     const reference = { kind: "user-operation", hash, chainId: call.chainId } as const;

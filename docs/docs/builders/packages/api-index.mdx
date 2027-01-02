@@ -20,6 +20,7 @@ generated_from:
   - packages/agent/src/api/routes/saved-offer-records.ts
   - packages/agent/src/api/routes/saved-offers.ts
   - packages/agent/src/api/routes/service-issuer-desk.ts
+  - packages/agent/src/api/routes/steward-reflection.ts
   - packages/agent/src/api/routes/subscribe.ts
   - packages/agent/src/api/routes/upload-sign.ts
   - packages/agent/src/api/routes/voucher-awards.ts
@@ -34,7 +35,7 @@ generated_from:
   - packages/shared/src/public-contracts/routes.ts
   - packages/shared/src/public-contracts/saved-offers/types.ts
   - packages/shared/src/public-contracts/voucher-awards.ts
-source_digest: "sha256:415e75141c4d8fa93bd6c6bd70d0f819b6fb77e1b100c3dbd901f54e6fe2b086"
+source_digest: "sha256:1c5a47c52e1fa2a1bdba04dd4ad4a2fde3e90f40636a356670629b7a43a393c8"
 source_of_truth:
   - packages/agent/package.json
   - packages/agent/src/api/funding/routes.ts
@@ -49,6 +50,7 @@ source_of_truth:
   - packages/agent/src/api/routes/saved-offer-records.ts
   - packages/agent/src/api/routes/saved-offers.ts
   - packages/agent/src/api/routes/service-issuer-desk.ts
+  - packages/agent/src/api/routes/steward-reflection.ts
   - packages/agent/src/api/routes/subscribe.ts
   - packages/agent/src/api/routes/upload-sign.ts
   - packages/agent/src/api/routes/voucher-awards.ts
@@ -103,6 +105,7 @@ Every route the agent registers under `/public/`, and every route a shared route
 | `/public/saved-offers/session` | `OPTIONS`, `POST` | `SAVED_OFFERS_ROUTES.session` | `routes/saved-offers.ts` |
 | `/public/saved-offers/session/challenge` | `OPTIONS`, `POST` | `SAVED_OFFERS_ROUTES.challenge` | `routes/saved-offers.ts` |
 | `/public/service-issuer-desk` | `OPTIONS`, `POST` | `SERVICE_ISSUER_DESK_ROUTE` | `routes/service-issuer-desk.ts` |
+| `/public/steward-reflections` | `OPTIONS`, `POST` | `PUBLIC_AGENT_ROUTES.stewardReflection` | `routes/steward-reflection.ts` |
 | `/public/subscribe` | `OPTIONS`, `POST` | `PUBLIC_AGENT_ROUTES.subscribe` | `routes/subscribe.ts` |
 | `/public/voucher-awards` | `OPTIONS`, `POST` | `VOUCHER_AWARDS_ROUTE` | `routes/voucher-awards.ts` |
 | `/webhooks/thirdweb` | `POST` | `PUBLIC_AGENT_ROUTES.thirdwebWebhook` | `funding/routes.ts` |
@@ -121,7 +124,7 @@ The route constants are exported by these Shared files:
 
 ## Package exports
 
-542 export specifiers across 2 packages. A specifier is the import path; the target is the file it resolves to.
+546 export specifiers across 2 packages. A specifier is the import path; the target is the file it resolves to.
 
 ### @green-goods/contracts
 
@@ -132,18 +135,18 @@ The route constants are exported by these Shared files:
 
 ### @green-goods/shared
 
-540 specifiers. Open a group to see its specifiers.
+544 specifiers. Open a group to see its specifiers.
 
 | Group | Specifiers |
 |---|---|
 | `./__tests__` | 5 |
 | `./components` | 72 |
 | `./config` | 17 |
-| `./hooks` | 267 |
+| `./hooks` | 270 |
 | `./i18n` | 8 |
 | `./modules` | 63 |
 | `./providers` | 8 |
-| `./public-contracts` | 9 |
+| `./public-contracts` | 10 |
 | `./stores` | 10 |
 | `./styles` | 4 |
 | `./types` | 10 |
@@ -341,7 +344,7 @@ The route constants are exported by these Shared files:
 </details>
 
 <details>
-<summary>`./hooks` (267)</summary>
+<summary>`./hooks` (270)</summary>
 
 **`./hooks`** (2)
 
@@ -424,11 +427,12 @@ The route constants are exported by these Shared files:
 | `./hooks/assessment/useAllAssessments` | `./src/hooks/assessment/useAllAssessments.ts` |
 | `./hooks/assessment/useGardenAssessmentRecords` | `./src/hooks/assessment/useGardenAssessmentRecords.ts` |
 
-**`./hooks/auth`** (4)
+**`./hooks/auth`** (5)
 
 | Specifier | Target |
 |---|---|
 | `./hooks/auth/useAuth` | `./src/hooks/auth/useAuth.ts` |
+| `./hooks/auth/useCodeSignIn` | `./src/hooks/auth/useCodeSignIn.ts` |
 | `./hooks/auth/usePrimaryAddress` | `./src/hooks/auth/usePrimaryAddress.ts` |
 | `./hooks/auth/useUser` | `./src/hooks/auth/useUser.ts` |
 | `./hooks/auth/useWalletModalOpen` | `./src/hooks/auth/useWalletModalOpen.ts` |
@@ -677,12 +681,13 @@ The route constants are exported by these Shared files:
 | `./hooks/ui/useMediaQuery` | `./src/hooks/ui/useMediaQuery.ts` |
 | `./hooks/ui/useSheetPresence` | `./src/hooks/ui/useSheetPresence.ts` |
 
-**`./hooks/utils`** (12)
+**`./hooks/utils`** (13)
 
 | Specifier | Target |
 |---|---|
 | `./hooks/utils/useAddressInput` | `./src/hooks/utils/useAddressInput.ts` |
 | `./hooks/utils/useAsyncEffect` | `./src/hooks/utils/useAsyncEffect.ts` |
+| `./hooks/utils/useAudioRecorder` | `./src/hooks/utils/useAudioRecorder.ts` |
 | `./hooks/utils/useBeforeUnloadWhilePending` | `./src/hooks/utils/useBeforeUnloadWhilePending.ts` |
 | `./hooks/utils/useCopyToClipboard` | `./src/hooks/utils/useCopyToClipboard.ts` |
 | `./hooks/utils/useDebouncedValue` | `./src/hooks/utils/useDebouncedValue.ts` |
@@ -719,7 +724,7 @@ The route constants are exported by these Shared files:
 | `./hooks/vault/useWrapEthToWeth` | `./src/hooks/vault/useWrapEthToWeth.ts` |
 | `./hooks/vault/vault-helpers` | `./src/hooks/vault/vault-helpers.ts` |
 
-**`./hooks/work`** (17)
+**`./hooks/work`** (18)
 
 | Specifier | Target |
 |---|---|
@@ -729,6 +734,7 @@ The route constants are exported by these Shared files:
 | `./hooks/work/useMyWorks` | `./src/hooks/work/useMyWorks.ts` |
 | `./hooks/work/useNeedsReview` | `./src/hooks/work/useNeedsReview.ts` |
 | `./hooks/work/useQueuedWorkActions` | `./src/hooks/work/useQueuedWorkActions.ts` |
+| `./hooks/work/useQueuedWorkMedia` | `./src/hooks/work/useQueuedWorkMedia.ts` |
 | `./hooks/work/useReviewerGardenIds` | `./src/hooks/work/useReviewerGardenIds.ts` |
 | `./hooks/work/useWorkApproval` | `./src/hooks/work/useWorkApproval.ts` |
 | `./hooks/work/useWorkApprovals` | `./src/hooks/work/useWorkApprovals.ts` |
@@ -928,7 +934,7 @@ The route constants are exported by these Shared files:
 </details>
 
 <details>
-<summary>`./public-contracts` (9)</summary>
+<summary>`./public-contracts` (10)</summary>
 
 | Specifier | Target |
 |---|---|
@@ -940,6 +946,7 @@ The route constants are exported by these Shared files:
 | `./public-contracts/public-impact` | `./src/public-contracts/public-impact.ts` |
 | `./public-contracts/routes` | `./src/public-contracts/routes.ts` |
 | `./public-contracts/service-issuer-desk` | `./src/public-contracts/service-issuer-desk.ts` |
+| `./public-contracts/steward-pilot` | `./src/public-contracts/steward-pilot.ts` |
 | `./public-contracts/voucher-awards` | `./src/public-contracts/voucher-awards.ts` |
 
 </details>

@@ -24,6 +24,7 @@ import { getPublicGardenDescription } from "@/content/publicGardenNarrative";
 export interface PublicGardenRowProps {
   garden: PublicGardenSummary;
   vaultSummary?: PublicGardenVaultSummary;
+  isYieldLoading?: boolean;
   /** The Vault catalog read failed, so the row cannot tell an endowment from none. */
   vaultsUnavailable?: boolean;
   onSupport: (garden: PublicGardenSummary, intent: PublicFundingIntentKind) => void;
@@ -53,6 +54,7 @@ export function PublicGardenRow({
   garden,
   vaultSummary,
   vaultsUnavailable = false,
+  isYieldLoading = false,
   onSupport,
 }: PublicGardenRowProps) {
   const { formatMessage } = useIntl();
@@ -122,7 +124,11 @@ export function PublicGardenRow({
               </p>
             ) : null}
             <PublicGardenMeta garden={garden} />
-            <GardenVaultMetrics summary={vaultSummary} unavailable={vaultsUnavailable} />
+            <GardenVaultMetrics
+              summary={vaultSummary}
+              unavailable={vaultsUnavailable}
+              loading={isYieldLoading}
+            />
           </div>
         </Link>
 
@@ -173,9 +179,11 @@ export function PublicGardenRow({
  */
 function GardenVaultMetrics({
   summary,
+  loading,
   unavailable,
 }: {
   summary?: PublicGardenVaultSummary;
+  loading: boolean;
   unavailable: boolean;
 }) {
   const { formatMessage } = useIntl();
@@ -183,20 +191,39 @@ function GardenVaultMetrics({
   // A Garden without Vaults leaves the line out; a failed read says so instead of vanishing.
   if (assets.length === 0 && !unavailable) return null;
 
-  const items = assets
-    .filter((asset) => asset.currentValue > 0n)
-    .map((asset) => ({ label: formatGardenVaultAmount(asset) }));
-  const accruedLabels = assets
-    .filter((asset) => (asset.accruedYield ?? 0n) > 0n)
-    .map((asset) => formatGardenVaultAmount(asset, asset.accruedYield ?? 0n));
-  if (accruedLabels.length > 0) {
+  const items = loading
+    ? [{ label: formatMessage({ id: "public.fund.vaults.loading", defaultMessage: "Loading..." }) }]
+    : assets.flatMap((asset) => {
+        if (asset.currentValue === undefined) {
+          return [
+            {
+              label: formatMessage(
+                {
+                  id: "public.fund.gardenBalanceUnavailable",
+                  defaultMessage: "{asset} balance unavailable",
+                },
+                { asset: asset.symbol }
+              ),
+            },
+          ];
+        }
+        return asset.currentValue > 0n
+          ? [{ label: formatGardenVaultAmount(asset, asset.currentValue) }]
+          : [];
+      });
+  const yields = assets.flatMap((asset) =>
+    asset.accruingYield !== undefined && asset.accruingYield > 0n
+      ? [formatGardenVaultAmount(asset, asset.accruingYield)]
+      : []
+  );
+  if (!loading && yields.length > 0) {
     items.push({
       label: formatMessage(
         {
           id: "public.fund.gardenAccruedYield",
-          defaultMessage: "Yield accrued {assets}",
+          defaultMessage: "Yield awaiting harvest {assets}",
         },
-        { assets: accruedLabels.join(" / ") }
+        { assets: yields.join(" / ") }
       ),
     });
   }
@@ -222,9 +249,6 @@ function GardenVaultMetrics({
   );
 }
 
-function formatGardenVaultAmount(
-  asset: PublicVaultSummaryAsset,
-  value = asset.currentValue
-): string {
+function formatGardenVaultAmount(asset: PublicVaultSummaryAsset, value: bigint): string {
   return `${formatTokenAmount(value, asset.decimals, 4, undefined, true)} ${asset.symbol}`;
 }

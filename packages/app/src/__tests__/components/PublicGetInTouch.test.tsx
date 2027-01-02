@@ -10,6 +10,7 @@
  * @vitest-environment happy-dom
  */
 
+import messages from "@green-goods/shared/i18n/en";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { createElement } from "react";
 import { IntlProvider } from "react-intl";
@@ -44,25 +45,6 @@ vi.mock("@/content/publicCuration", () => ({
 }));
 
 import { PublicGetInTouch } from "../../components/Public/PublicGetInTouch";
-
-const messages: Record<string, string> = {
-  "public.home.getInTouch.consent":
-    "By subscribing, you agree to receive seasonal Green Goods updates. Unsubscribe any time.",
-  "public.home.getInTouch.description":
-    "Quiet dispatches from the gardens: what's planted, what's tended, what's ready to be funded. No urgency. No tracking. One opt-in.",
-  "public.home.getInTouch.emailLabel": "Your email",
-  "public.home.getInTouch.emailPlaceholder": "you@example.com",
-  "public.home.getInTouch.help": "One signup, no hoops. Your email stays with us.",
-  "public.home.getInTouch.scheduleCall": "Schedule a Call",
-  "public.home.getInTouch.scheduleIntro":
-    "Want to talk through a garden, funding path, or partnership? Book a quiet half-hour with the team.",
-  "public.home.getInTouch.submit": "Subscribe",
-  "public.home.getInTouch.submitting": "Subscribing...",
-  "public.home.getInTouch.success.subscribed":
-    "Thanks for subscribing. A letter lands about once a season.",
-  "public.home.getInTouch.success.title": "We'll keep you posted",
-  "public.home.getInTouch.title": "A letter, once a season.",
-};
 
 let fetchMock: ReturnType<typeof vi.fn>;
 
@@ -136,6 +118,53 @@ describe("PublicGetInTouch", () => {
     expect(screen.queryByText("Prefer a conversation?")).toBeNull();
     const scheduleLink = screen.getByRole("link", { name: /schedule a call/i });
     expect(scheduleLink.closest(".rounded-3xl")).toBeNull();
+  });
+
+  it("PUB-042 validates the email and keeps a failed retry distinct from the earlier signup", async () => {
+    renderGetInTouch();
+    const email = screen.getByLabelText("Your email");
+    const submit = screen.getByRole("button", { name: "Subscribe" });
+    fireEvent.change(email, { target: { value: "missing-at-sign" } });
+    fireEvent.click(submit);
+    expect(email).toBeInvalid();
+    expect(fetchMock).not.toHaveBeenCalled();
+
+    let release!: () => void;
+    const pending = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    fetchMock.mockImplementationOnce(async () => {
+      await pending;
+      return Response.json({ ok: true, status: "subscribed" });
+    });
+    const address = "seasonal-qa@example.invalid";
+    fireEvent.change(email, { target: { value: address } });
+    fireEvent.click(submit);
+    try {
+      expect(submit).toHaveAttribute("aria-busy", "true");
+      expect(submit).toHaveTextContent("Subscribing");
+      expect(screen.queryByRole("status")).toBeNull();
+    } finally {
+      release();
+    }
+    expect(await screen.findByRole("status")).toHaveTextContent("Thanks. You're on the list.");
+    expect(email).toHaveValue("");
+
+    fetchMock.mockRejectedValueOnce(new TypeError("connection lost"));
+    fireEvent.change(email, { target: { value: address } });
+    fireEvent.click(submit);
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "We couldn't reach the server. Please try again."
+    );
+    expect(screen.queryByRole("status")).toBeNull();
+    expect(screen.getByRole("link", { name: /schedule a call/i })).toHaveAttribute(
+      "href",
+      "https://calendar.example/schedule"
+    );
+    expect(email).toHaveValue(address);
+    expect(submit).toBeEnabled();
+    expect(mockToastSuccess).toHaveBeenCalledTimes(1);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
   it("clears the email field after a successful subscribe", async () => {

@@ -9,7 +9,9 @@
  * @module modules/work/upload-state
  */
 
+import type { Address } from "../../types/domain";
 import type { Job } from "../../types/job-queue";
+import { compareAddresses } from "../../utils/blockchain/address";
 import {
   hasRecordedSend,
   hasRevertedWorkSend,
@@ -68,6 +70,19 @@ const UPLOAD_JOB_KINDS: ReadonlySet<string> = new Set(["work", "approval"]);
 /** Work and decisions go out through Upload all; commitment acts send on their own. */
 export function isUploadJob(job: Pick<Job, "kind">): boolean {
   return UPLOAD_JOB_KINDS.has(job.kind);
+}
+
+export function isPendingUploadFor(
+  job: Job,
+  userAddress: Address | null,
+  chainId: number
+): boolean {
+  return (
+    !job.synced &&
+    isUploadJob(job) &&
+    (job.chainId ?? chainId) === chainId &&
+    compareAddresses(job.userAddress, userAddress)
+  );
 }
 
 /** The preparation recorded on a job, when it has a shape this build understands. */

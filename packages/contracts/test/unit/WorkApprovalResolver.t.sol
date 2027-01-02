@@ -335,6 +335,15 @@ contract WorkApprovalResolverTest is Test {
         workApprovalResolver.attest(attestation);
     }
 
+    function testWorkApprovalResolver_revertsWhenRejectingAfterActionEnds() public {
+        // The end date closes both decisions, not only approval.
+        vm.warp(block.timestamp + 30 days + 1);
+
+        vm.prank(address(mockEAS));
+        vm.expectRevert(ActionExpired.selector);
+        workApprovalResolver.attest(_buildApprovalAttestation(operator, workUID, activeActionId, false));
+    }
+
     // =========================================================================
     // onAttest: Action Cross-Validation
     // =========================================================================

@@ -17,7 +17,7 @@ const log = createLogger("reporting");
  *
  * Once `stopping` is aborted, a pass finishes the turn, job or send in hand and claims nothing
  * else, so a shutdown waits for one unit instead of a whole pass. Work left unclaimed stays
- * pending and the next process takes it up; nothing is interrupted part way.
+ * pending for the next process. A unit that outlasts shutdown relies on crash recovery.
  */
 export type JobOutcome =
   | { status: "done" }

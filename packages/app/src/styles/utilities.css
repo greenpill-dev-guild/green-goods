@@ -76,6 +76,56 @@
   }
 }
 
+/* The shared full sheet owns mobile height. Only the middle region scrolls. */
+[data-slot="surface"].steward-claim-dialog {
+  border-radius: 0;
+}
+
+.steward-claim-dialog > [data-component="SheetActions"] {
+  border-top: 1px solid var(--color-stroke-soft-200);
+}
+
+/* A hollow thumb invites a tap or drag without preselecting a response. */
+.steward-progress {
+  appearance: none;
+  background: transparent;
+  --thumb-fill: var(--color-primary-action);
+}
+.steward-progress[data-unanswered] {
+  --thumb-fill: var(--color-material-solid);
+}
+.steward-progress::-webkit-slider-runnable-track {
+  height: 0.375rem;
+  border-radius: var(--radius-full);
+  background: var(--color-stroke-sub-300);
+}
+.steward-progress::-moz-range-track {
+  height: 0.375rem;
+  border-radius: var(--radius-full);
+  background: var(--color-stroke-sub-300);
+}
+.steward-progress::-webkit-slider-thumb {
+  appearance: none;
+  width: 1.5rem;
+  height: 1.5rem;
+  margin-top: -0.5625rem;
+  border: 2px solid var(--color-primary-action);
+  border-radius: 50%;
+  background: var(--thumb-fill);
+}
+.steward-progress::-moz-range-thumb {
+  box-sizing: border-box;
+  width: 1.5rem;
+  height: 1.5rem;
+  border: 2px solid var(--color-primary-action);
+  border-radius: 50%;
+  background: var(--thumb-fill);
+}
+
+[data-component="DialogShell"][data-slot="surface"].steward-claim-dialog {
+  height: min(44rem, 90dvh);
+}
+
 /* Vault checkout is a transaction workspace; keep its sheet square even though
    shared DialogShell defaults to rounded mobile/desktop surfaces. This must stay
    outside @layer utilities so it wins over shared's unlayered attribute rules. */

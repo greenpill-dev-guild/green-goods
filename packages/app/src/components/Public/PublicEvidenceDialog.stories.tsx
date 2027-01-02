@@ -2,6 +2,7 @@ import type { PublicGardenSummary } from "@green-goods/shared/hooks/public/usePu
 import type { PublicImpactEvidenceRecord } from "@green-goods/shared/public-contracts/public-impact";
 import type { Meta, StoryObj } from "@storybook/react";
 import { IntlProvider } from "react-intl";
+import { FIXTURE_IMAGE_BANNER, FIXTURE_IMAGE_WASTE } from "../../../../shared/.storybook/fixtures";
 import { PublicEvidenceDialog } from "./PublicEvidenceDialog";
 
 const messages: Record<string, string> = {
@@ -42,10 +43,7 @@ const ASSESSMENT_RECORD: PublicImpactEvidenceRecord = {
     "Twelve cores taken on a 14-day rotation across plot E. Bulk density and root depth photographed beside reference cards; submitted alongside a written transect note.",
   domain: 1,
   timeWindow: { start: 1_741_046_400, end: 1_742_256_000 },
-  media: [
-    "https://images.unsplash.com/photo-1530836369250-ef72a3f5cda8?auto=format&fit=crop&w=1200&q=80",
-    "https://images.unsplash.com/photo-1532153975070-2e9ab71f1b14?auto=format&fit=crop&w=1200&q=80",
-  ],
+  media: [FIXTURE_IMAGE_BANNER, FIXTURE_IMAGE_WASTE],
   easUid: "0xabcdef0123456789abcdef0123456789abcdef0123",
   sourceAvailable: true,
   createdAt: 1_742_256_000,

@@ -1,5 +1,6 @@
 import { concat, decodeFunctionData, getAddress, type Hex, pad } from "viem";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, expectTypeOf, it, vi } from "vitest";
+import type { useRewardSafeSweep } from "../../../hooks/commitment-pooling/useRewardSafeSweep";
 import { ERC20_TRANSFER_ABI } from "../../../utils/blockchain/abis/erc20";
 import type { RewardPayChain } from "../../../modules/commitment-pooling/reward-safe-chain";
 import { sendRewardSafeSweep } from "../../../modules/commitment-pooling/reward-safe-sweep";
@@ -72,25 +73,72 @@ function setup(
     }
   );
   const sender = { sendContractCall, supportsSponsorship: false } as unknown as TransactionSender;
-  const move = (account: Address = STEWARD, expectedAmount = HELD, intent?: "approve" | "move") =>
-    sendRewardSafeSweep({
-      sender,
-      chain,
-      chainId: 42161,
-      retired: { safe: OLD_SAFE, gate: OLD_GATE, signerHat: 7n },
-      destination: CURRENT_SAFE,
-      token: USDC,
-      account,
-      expectedAmount,
-      ...(intent ? { intent } : {}),
-    });
-  return { sendContractCall, move };
+  const input = {
+    sender,
+    chain,
+    chainId: 42161,
+    retired: { safe: OLD_SAFE, gate: OLD_GATE, signerHat: 7n },
+    destination: CURRENT_SAFE,
+    token: USDC,
+    account: STEWARD,
+    expectedAmount: HELD,
+    expectedTransactionHash: HASH,
+  };
+  const move = (intent: "approve" | "move", expectedAmount = HELD) =>
+    sendRewardSafeSweep({ ...input, intent, expectedAmount });
+  return { sendContractCall, input, move };
 }
 
 describe("moving a retired reward Safe's USDC to the garden's current Safe", () => {
+  it("requires a choice before updating signers or moving funds", async () => {
+    type Move = ReturnType<typeof useRewardSafeSweep>["move"];
+    expectTypeOf<Parameters<Move>>().toEqualTypeOf<["approve" | "move"]>();
+    const { input, sendContractCall } = setup({ owners: [OLD_GATE] });
+    // @ts-expect-error A caller without an explicit step must also be rejected at runtime.
+    const result = await sendRewardSafeSweep(input);
+    expect(result).toEqual({ status: "refused-before-asking", refusal: "invalid-intent" });
+    expect(sendContractCall).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    false,
+    true,
+  ])("refuses a changed Safe transaction with the same balance (after sync: %s)", async (afterSync) => {
+    const { input, move, sendContractCall } = setup({ owners: [afterSync ? OLD_GATE : STEWARD] });
+    input.chain.safeTransactionHash.mockImplementation(async () =>
+      afterSync && sendContractCall.mock.calls.length === 0 ? HASH : pad("0x02", { size: 32 })
+    );
+    await expect(move("move")).resolves.toEqual({
+      status: "refused-before-asking",
+      refusal: "approvals-changed",
+    });
+    expect(sendContractCall.mock.calls.map(([call]) => call.functionName)).toEqual(
+      afterSync ? ["claimSigner"] : []
+    );
+  });
+
+  it("stops if the fresh read revokes the steward role after a seat claim", async () => {
+    const { input, move, sendContractCall } = setup({ owners: [OLD_GATE] });
+    input.chain.wearsHat.mockImplementation(async () => sendContractCall.mock.calls.length === 0);
+
+    await expect(move("move")).resolves.toEqual({
+      status: "refused-before-asking",
+      refusal: "not-a-steward",
+    });
+    expect(sendContractCall.mock.calls.map(([call]) => call.functionName)).toEqual(["claimSigner"]);
+  });
+
+  it("never treats a payment action as approval to move funds", async () => {
+    const { input, sendContractCall } = setup({ owners: [STEWARD, CO_STEWARD], threshold: 2n });
+    // @ts-expect-error Pay belongs to the share payment API.
+    const result = await sendRewardSafeSweep({ ...input, intent: "pay" });
+    expect(result).toEqual({ status: "refused-before-asking", refusal: "invalid-intent" });
+    expect(sendContractCall).not.toHaveBeenCalled();
+  });
+
   it("a seated steward moves the whole balance in one Safe call of transfer, signing alone", async () => {
     const { sendContractCall, move } = setup();
-    await expect(move()).resolves.toEqual({
+    await expect(move("move")).resolves.toEqual({
       status: "moved",
       transactionHash: "0xabc",
       amount: HELD,
@@ -114,20 +162,20 @@ describe("moving a retired reward Safe's USDC to the garden's current Safe", () 
 
   it("seats a steward on the old Safe first, then moves; stops if the seat hasn't landed", async () => {
     const unseated = setup({ owners: [OLD_GATE] });
-    await expect(unseated.move()).resolves.toMatchObject({ status: "moved" });
+    await expect(unseated.move("move")).resolves.toMatchObject({ status: "moved" });
     expect(unseated.sendContractCall.mock.calls.map(([call]) => call.functionName)).toEqual([
       "claimSigner",
       "execTransaction",
     ]);
 
     const pending = setup({ owners: [OLD_GATE], claimPending: true });
-    await expect(pending.move()).resolves.toEqual({ status: "signers-pending" });
+    await expect(pending.move("move")).resolves.toEqual({ status: "signers-pending" });
     expect(pending.sendContractCall).toHaveBeenCalledOnce();
   });
 
   it("on the earlier two-seat rule, one steward approves and the other runs it with both approvals", async () => {
     const first = setup({ owners: [STEWARD, CO_STEWARD], threshold: 2n });
-    await expect(first.move()).resolves.toEqual({
+    await expect(first.move("approve")).resolves.toEqual({
       status: "approved",
       approvals: 1,
       threshold: 2,
@@ -143,7 +191,7 @@ describe("moving a retired reward Safe's USDC to the garden's current Safe", () 
       threshold: 2n,
       approvedBy: [CO_STEWARD],
     });
-    await expect(second.move()).resolves.toMatchObject({ status: "moved" });
+    await expect(second.move("move")).resolves.toMatchObject({ status: "moved" });
     const args = second.sendContractCall.mock.calls[0]![0].args as readonly unknown[];
     // Ascending owner order: the co-steward's address sorts first.
     expect(args[9]).toBe(concat([approvedBy(CO_STEWARD), approvedBy(STEWARD)]));
@@ -151,15 +199,44 @@ describe("moving a retired reward Safe's USDC to the garden's current Safe", () 
 
   it("asks for nothing when there is nothing to move, the balance changed, the account isn't a steward or another steward is seated", async () => {
     for (const [run, refusal] of [
-      [setup({ balance: 0n }).move(), "nothing-to-move"],
-      [setup().move(STEWARD, HELD - 1n), "balance-changed"],
-      [setup({ notWearing: [STEWARD] }).move(), "not-a-steward"],
-      [setup({ gateSafe: CURRENT_SAFE }).move(), "unreadable"],
+      [setup({ balance: 0n }).move("move"), "nothing-to-move"],
+      [setup().move("move", HELD - 1n), "balance-changed"],
+      [setup({ notWearing: [STEWARD] }).move("move"), "not-a-steward"],
+      [setup({ gateSafe: CURRENT_SAFE }).move("move"), "unreadable"],
       // A seat for this steward could make the earlier two-seat rule need both of them.
-      [setup({ owners: [CO_STEWARD] }).move(), "another-steward-seated"],
+      [setup({ owners: [CO_STEWARD] }).move("move"), "another-steward-seated"],
     ] as const) {
       await expect(run).resolves.toEqual({ status: "refused-before-asking", refusal });
     }
+  });
+
+  it("does not repeat the steward's approval while waiting for another owner", async () => {
+    const waiting = setup({
+      owners: [STEWARD, CO_STEWARD],
+      threshold: 2n,
+      approvedBy: [STEWARD],
+    });
+    await expect(waiting.move("approve")).resolves.toEqual({
+      status: "awaiting-owners",
+      approvals: 1,
+      threshold: 2,
+    });
+    expect(waiting.sendContractCall).not.toHaveBeenCalled();
+  });
+
+  it("distinguishes a reverted move from one still awaiting a receipt", async () => {
+    const reverted = setup();
+    reverted.sendContractCall.mockRejectedValueOnce(new Error("execution reverted: GS013"));
+    await expect(reverted.move("move")).resolves.toEqual({ status: "not-moved", miss: "refused" });
+
+    const pending = setup();
+    pending.sendContractCall.mockResolvedValueOnce({ hash: HASH, confirmation: "pending" });
+    await expect(pending.move("move")).resolves.toEqual({
+      status: "unconfirmed",
+      transactionHash: HASH,
+      amount: HELD,
+    });
+    expect(pending.sendContractCall).toHaveBeenCalledOnce();
   });
 
   it("stops at a declined signature without moving anything", async () => {
@@ -167,7 +244,18 @@ describe("moving a retired reward Safe's USDC to the garden's current Safe", () 
     declined.sendContractCall.mockRejectedValueOnce(
       Object.assign(new Error("User rejected the request."), { code: 4001 })
     );
-    await expect(declined.move()).resolves.toEqual({ status: "not-moved", miss: "declined" });
+    await expect(declined.move("move")).resolves.toEqual({ status: "not-moved", miss: "declined" });
+  });
+
+  it("refuses when the chosen step no longer matches the other steward's approval", async () => {
+    const twoSeats = { owners: [STEWARD, CO_STEWARD], threshold: 2n };
+    const ready = setup({ ...twoSeats, approvedBy: [CO_STEWARD] });
+    const waiting = setup(twoSeats);
+    const changed = { status: "refused-before-asking", refusal: "approvals-changed" };
+    await expect(ready.move("approve")).resolves.toEqual(changed);
+    await expect(waiting.move("move")).resolves.toEqual(changed);
+    expect(ready.sendContractCall).not.toHaveBeenCalled();
+    expect(waiting.sendContractCall).not.toHaveBeenCalled();
   });
 
   it("refuses with approvals-changed instead of executing when removing a stale signer drops the threshold to 1", async () => {
@@ -176,7 +264,7 @@ describe("moving a retired reward Safe's USDC to the garden's current Safe", () 
       threshold: 2n,
       stale: [CO_STEWARD],
     });
-    await expect(staleDrop.move(STEWARD, HELD, "approve")).resolves.toEqual({
+    await expect(staleDrop.move("approve")).resolves.toEqual({
       status: "refused-before-asking",
       refusal: "approvals-changed",
     });

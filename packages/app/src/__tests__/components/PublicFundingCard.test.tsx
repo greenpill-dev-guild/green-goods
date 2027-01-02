@@ -269,6 +269,22 @@ describe("PublicFundingCard", () => {
     expect(screen.queryByRole("button", { name: "Try Again" })).not.toBeInTheDocument();
   });
 
+  it("PUB-012 keeps the donation amount and cannot send when wallet login returns without a connection", async () => {
+    authState.primaryAddress = null;
+    const user = userEvent.setup();
+    renderCard("donate");
+    const amount = await screen.findByLabelText("Amount");
+    await user.type(amount, "10");
+    const connect = screen.getByRole("button", { name: "Connect Wallet" });
+    await user.click(connect);
+    expect(mockLoginWithWallet).toHaveBeenCalledTimes(1);
+    expect(amount).toHaveValue("10");
+    expect(connect).toBeEnabled();
+    expect(screen.queryByRole("button", { name: /^Donate \$/ })).toBeNull();
+    expect(mockCookieJarMutate).not.toHaveBeenCalled();
+    expect(mockVaultMutate).not.toHaveBeenCalled();
+  });
+
   it("connects via wallet auth (loginWithWallet), not the bare Openfort modal, when no wallet is connected (PRD-497)", async () => {
     authState.primaryAddress = null;
     const user = userEvent.setup();

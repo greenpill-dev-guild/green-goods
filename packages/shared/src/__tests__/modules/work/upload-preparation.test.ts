@@ -6,7 +6,7 @@ import type {
   UploadPreparationPorts,
 } from "../../../modules/work/upload-preparation";
 import type { Job } from "../../../types/job-queue";
-import { queuedWorkJob } from "../../test-utils/queued-jobs";
+import { QUEUED_JOB_USER, queuedWorkJob } from "../../test-utils/queued-jobs";
 
 type UploadPreparationModule = typeof import("../../../modules/work/upload-preparation");
 
@@ -35,7 +35,7 @@ function harness(jobs: Job[], overrides: Partial<UploadPreparationPorts> = {}) {
   const order: string[] = [];
   let clock = 1_000_000;
   const ports: UploadPreparationPorts = {
-    userAddress: "0xuser",
+    userAddress: QUEUED_JOB_USER,
     chainId: 42161,
     confirmOnline: vi.fn(async () => true),
     isVisible: () => true,
@@ -95,6 +95,22 @@ afterEach(() => {
 });
 
 describe("preparing queued items in the background", () => {
+  it("leaves a completed or foreign job alone even if it changed after listing", async () => {
+    const { ports, order, held } = harness([queued("done"), queued("foreign"), queued("mine")], {
+      getJob: async (id) =>
+        queuedWorkJob({
+          id,
+          synced: id === "done",
+          userAddress:
+            id === "foreign" ? "0x2222222222222222222222222222222222222222" : QUEUED_JOB_USER,
+        }),
+    });
+    preparation = createUploadPreparation(ports);
+    await settled(preparation);
+    expect(order).toEqual(["mine"]);
+    expect(held.size).toBe(0);
+  });
+
   it("prepares queued items one at a time, each under its own claim, after recovering once", async () => {
     const { ports, held, order } = harness([queued("a"), queued("b")]);
     preparation = createUploadPreparation(ports);

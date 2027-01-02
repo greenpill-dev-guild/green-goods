@@ -166,6 +166,82 @@ test("PUB-063 Action details show the record and close by Escape and scrim", asy
   await expect(dialog).toHaveCount(0);
 });
 
+test("QA-PREVIEW-PUB-042 Seasonal letter validates the email and distinguishes local success from a failed request", async ({
+  qa,
+}) => {
+  const page = await qa.openSite("/");
+  const form = page.locator("#contact form");
+  const email = form.getByLabel("Your email");
+  const submit = form.getByRole("button", { name: "Subscribe", exact: true });
+  const status = form.getByRole("status");
+  const alert = form.getByRole("alert");
+  const address = "seasonal-qa@example.invalid";
+  const attempts: unknown[] = [];
+  let release!: () => void;
+  const pending = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  // Nothing goes to the mailing list. Hold the first response to observe the busy
+  // state, then fail the retry locally. The original guard handles every other URL.
+  await page.route(
+    (url) => url.pathname === "/public/subscribe",
+    async (route) => {
+      const request = route.request();
+      if (request.method() !== "POST") return route.abort();
+      attempts.push(request.postDataJSON());
+      if (attempts.length > 1) return route.abort("failed");
+      await pending;
+      await route.fulfill({ json: { ok: true, status: "subscribed" } });
+    }
+  );
+
+  await email.fill("missing-at-sign");
+  await submit.click();
+  expect(
+    await email.evaluate(
+      (input: HTMLInputElement) => input.validity.typeMismatch && Boolean(input.validationMessage)
+    )
+  ).toBe(true);
+  await expect(email).toBeFocused();
+  expect(attempts).toHaveLength(0);
+  await email.fill(address);
+  try {
+    await submit.click();
+    const busy = form.getByRole("button", { name: "Subscribing…", exact: true });
+    await expect(busy).toBeVisible();
+    await expect(busy).toHaveAttribute("aria-busy", "true");
+    await expect(status).toHaveCount(0);
+  } finally {
+    release();
+  }
+  const payload = { email: address, consent: true, source: "homepage_get_in_touch" };
+  await expect(status).toHaveText("Thanks. You're on the list.");
+  expect(attempts).toEqual([payload]);
+  await test.info().attach("subscription-local-success", {
+    body: await form.screenshot(),
+    contentType: "image/png",
+  });
+  await expect(email).toHaveValue("");
+  await email.fill(address);
+  await submit.click();
+  await expect(alert).toHaveText("We couldn't reach the server. Please try again.");
+  await expect(status).toHaveCount(0);
+  await expect(email).toHaveValue(address);
+  await expect(submit).toBeEnabled();
+  expect(attempts).toEqual([payload, payload]);
+  const fallback = page.locator("#contact").getByRole("link", { name: /schedule a call/i });
+  await expect(fallback).toBeVisible();
+  await expect(fallback).toHaveAttribute("href", /^https:\/\//);
+  await test.info().attach("subscription-local-error", {
+    body: await page.locator("#contact").screenshot(),
+    contentType: "image/png",
+  });
+  test.info().annotations.push({
+    type: "controlled preview",
+    description: "Local responses only. No address was subscribed.",
+  });
+});
+
 test("PUB-043 Schedule a Call opens the booking page in a new tab", async ({ qa }) => {
   const page = await qa.openSite("/");
   const initial = page.url();
@@ -232,6 +308,82 @@ test("PUB-044 Every persona toggles by mouse, Enter and Space and tabs into its 
           page.locator(`#${id}`).evaluate((panel) => panel.getBoundingClientRect().height)
         )
         .toBe(0);
+    }
+  }
+});
+
+// Exercise the website's Android branches without an installation, an external intent or a wallet.
+// A real phone still has to prove that the OS opens the installed App.
+test("QA-PREVIEW-PUB-050 Android shows manual steps, a Brave handoff and the installed launch link", async ({
+  qa,
+}, info) => {
+  for (const mode of ["manual", "brave", "installed"] as const) {
+    const page = await qa.browser.context.newPage();
+    const cdp = await page.context().newCDPSession(page);
+    try {
+      const viewport = { width: 375, height: 812 };
+      await page.setViewportSize(viewport);
+      await cdp.send("Emulation.setUserAgentOverride", {
+        userAgent:
+          "Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/132.0.0.0 Mobile Safari/537.36",
+        platform: "Linux armv8l",
+      });
+      await cdp.send("Emulation.setDeviceMetricsOverride", {
+        ...viewport,
+        mobile: true,
+        deviceScaleFactor: 1,
+      });
+      await cdp.send("Emulation.setTouchEmulationEnabled", { enabled: true });
+      await page.addInitScript((variant) => {
+        // Keep the manual steps deterministic if Chrome considers the site installable.
+        window.addEventListener(
+          "beforeinstallprompt",
+          (event) => {
+            event.preventDefault();
+            event.stopImmediatePropagation();
+          },
+          { capture: true }
+        );
+        if (variant === "brave")
+          Object.defineProperty(navigator, "brave", { value: { isBrave: async () => true } });
+        Object.defineProperty(navigator, "getInstalledRelatedApps", {
+          value: async () => (variant === "installed" ? [{ platform: "webapp" }] : []),
+        });
+      }, mode);
+      const source = new URL("/?presentation=website", profile.appOrigin);
+      await page.goto(source.href);
+      const intent = `intent://${source.host}/home/#Intent;scheme=${source.protocol.slice(0, -1)};`;
+      const action = page.locator("main [data-install-action]:visible").first();
+      if (mode === "installed") {
+        await expect(action).toHaveText("Open App", loadTime);
+        await expect(action).toHaveAttribute("data-install-action", "open-app");
+        const fallback = new URL(source);
+        fallback.searchParams.set("ggAppLaunch", "0,0");
+        await expect(action).toHaveAttribute(
+          "href",
+          `${intent}S.browser_fallback_url=${encodeURIComponent(fallback.href)};end`
+        );
+      } else {
+        await expect(action).toHaveText("Install App", loadTime);
+        await action.click();
+        const dialog = page.getByRole("dialog");
+        if (mode === "brave") {
+          const chrome = dialog.getByRole("link", { name: "Open in Chrome", exact: true });
+          await expect(chrome).toBeVisible();
+          await expect(chrome).toHaveAttribute("href", `${intent}package=com.android.chrome;end`);
+        } else {
+          const steps = dialog.getByRole("listitem");
+          await expect(steps).toHaveCount(2);
+          await expect(steps.first()).toContainText(/menu button/i);
+          await expect(steps.last()).toContainText(/Add to Home Screen or Install App/);
+        }
+      }
+      await info.attach("phone-" + mode, {
+        body: await page.screenshot(),
+        contentType: "image/png",
+      });
+    } finally {
+      await page.close();
     }
   }
 });

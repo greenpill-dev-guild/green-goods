@@ -24,9 +24,9 @@ function formatUnits(units: bigint): string {
   return num.toString();
 }
 
-function formatTimestamp(timestamp: number): string {
+function formatTimestamp(timestamp: number, locale: string): string {
   if (!timestamp) return "\u2014";
-  return new Date(timestamp * 1000).toLocaleDateString("en-US", {
+  return new Date(timestamp * 1000).toLocaleDateString(locale, {
     month: "short",
     day: "numeric",
     year: "numeric",
@@ -121,7 +121,9 @@ export function TradeHistoryTable({
         <tbody className="divide-y divide-stroke-soft">
           {trades.map((trade, idx) => (
             <tr key={`${trade.txHash}-${idx}`} className="hover:bg-bg-soft/50 transition">
-              <td className="px-4 py-2.5 text-text-sub">{formatTimestamp(trade.timestamp)}</td>
+              <td className="px-4 py-2.5 text-text-sub">
+                {formatTimestamp(trade.timestamp, intl.locale)}
+              </td>
               <td className="px-4 py-2.5 font-medium text-text-strong">
                 {formatUnits(trade.units)}
               </td>

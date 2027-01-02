@@ -36,88 +36,93 @@ export function CampaignAdvancedSection(props: CampaignCookieJarCreateFormProps)
         </summary>
         {advancedOpen ? (
           <div className="mt-4 grid gap-4">
-            <div className="flex flex-wrap gap-2">
-              <AdminFilterChip
-                label={formatMessage({
-                  id: "hub.community.cookies.useCustomToken",
-                  defaultMessage: "Use custom token",
-                })}
-                selected={selectedAssetId === "custom"}
-                onToggle={() => setSelectedAssetId("custom")}
-              />
-              {selectedAssetId === "custom" && defaultPayoutAsset ? (
-                <Button
-                  type="button"
-                  emphasis="tertiary"
-                  size="compact"
-                  onClick={() => setSelectedAssetId(defaultPayoutAsset.id)}
-                >
-                  {formatMessage({
-                    id: "hub.community.cookies.useDefaultAssets",
-                    defaultMessage: "Use default assets",
+            {props.claimSchedule !== "weekly" && (
+              <>
+                {" "}
+                <div className="flex flex-wrap gap-2">
+                  <AdminFilterChip
+                    label={formatMessage({
+                      id: "hub.community.cookies.useCustomToken",
+                      defaultMessage: "Use custom token",
+                    })}
+                    selected={selectedAssetId === "custom"}
+                    onToggle={() => setSelectedAssetId("custom")}
+                  />
+                  {selectedAssetId === "custom" && defaultPayoutAsset ? (
+                    <Button
+                      type="button"
+                      emphasis="tertiary"
+                      size="compact"
+                      onClick={() => setSelectedAssetId(defaultPayoutAsset.id)}
+                    >
+                      {formatMessage({
+                        id: "hub.community.cookies.useDefaultAssets",
+                        defaultMessage: "Use default assets",
+                      })}
+                    </Button>
+                  ) : null}
+                </div>
+                {selectedAssetId === "custom" ? (
+                  <AdminTextField
+                    id="campaign-cookie-jar-custom-token"
+                    label={formatMessage({
+                      id: "hub.community.cookies.tokenAddress",
+                      defaultMessage: "ERC20 token address",
+                    })}
+                    value={customTokenAddress}
+                    onChange={(event) => setCustomTokenAddress(event.target.value)}
+                    helperText={
+                      tokenSymbol
+                        ? formatMessage(
+                            {
+                              id: "hub.community.cookies.tokenInfo",
+                              defaultMessage: "{symbol}, {decimals} decimals",
+                            },
+                            { symbol: tokenSymbol, decimals: tokenDecimals }
+                          )
+                        : customTokenLoading
+                          ? formatMessage({
+                              id: "hub.community.cookies.tokenInfoLoading",
+                              defaultMessage: "Reading token decimals...",
+                            })
+                          : undefined
+                    }
+                    error={
+                      customTokenAddress && !normalizedCustomTokenAddress
+                        ? formatMessage({
+                            id: "hub.community.cookies.invalidAddress",
+                            defaultMessage: "Enter a valid Ethereum address.",
+                          })
+                        : customTokenError
+                          ? formatMessage({
+                              id: "hub.community.cookies.tokenDecimalsRequired",
+                              defaultMessage:
+                                "Token decimals could not be read. Check the ERC20 address and try again.",
+                            })
+                          : undefined
+                    }
+                  />
+                ) : null}
+                <AdminTextField
+                  id="campaign-cookie-jar-owner"
+                  label={formatMessage({
+                    id: "hub.community.cookies.owner",
+                    defaultMessage: "Jar owner",
                   })}
-                </Button>
-              ) : null}
-            </div>
-            {selectedAssetId === "custom" ? (
-              <AdminTextField
-                id="campaign-cookie-jar-custom-token"
-                label={formatMessage({
-                  id: "hub.community.cookies.tokenAddress",
-                  defaultMessage: "ERC20 token address",
-                })}
-                value={customTokenAddress}
-                onChange={(event) => setCustomTokenAddress(event.target.value)}
-                helperText={
-                  tokenSymbol
-                    ? formatMessage(
-                        {
-                          id: "hub.community.cookies.tokenInfo",
-                          defaultMessage: "{symbol}, {decimals} decimals",
-                        },
-                        { symbol: tokenSymbol, decimals: tokenDecimals }
-                      )
-                    : customTokenLoading
+                  value={jarOwner}
+                  onChange={(event) => setJarOwner(event.target.value)}
+                  error={
+                    jarOwner && !normalizedJarOwner
                       ? formatMessage({
-                          id: "hub.community.cookies.tokenInfoLoading",
-                          defaultMessage: "Reading token decimals...",
+                          id: "hub.community.cookies.invalidAddress",
+                          defaultMessage: "Enter a valid Ethereum address.",
                         })
                       : undefined
-                }
-                error={
-                  customTokenAddress && !normalizedCustomTokenAddress
-                    ? formatMessage({
-                        id: "hub.community.cookies.invalidAddress",
-                        defaultMessage: "Enter a valid Ethereum address.",
-                      })
-                    : customTokenError
-                      ? formatMessage({
-                          id: "hub.community.cookies.tokenDecimalsRequired",
-                          defaultMessage:
-                            "Token decimals could not be read. Check the ERC20 address and try again.",
-                        })
-                      : undefined
-                }
-              />
-            ) : null}
-            <AdminTextField
-              id="campaign-cookie-jar-owner"
-              label={formatMessage({
-                id: "hub.community.cookies.owner",
-                defaultMessage: "Jar owner",
-              })}
-              value={jarOwner}
-              onChange={(event) => setJarOwner(event.target.value)}
-              error={
-                jarOwner && !normalizedJarOwner
-                  ? formatMessage({
-                      id: "hub.community.cookies.invalidAddress",
-                      defaultMessage: "Enter a valid Ethereum address.",
-                    })
-                  : undefined
-              }
-              reserveMessage
-            />
+                  }
+                  reserveMessage
+                />
+              </>
+            )}
             <AdminTextArea
               id="campaign-cookie-jar-extra-addresses"
               label={formatMessage({

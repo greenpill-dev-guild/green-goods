@@ -1,0 +1,85 @@
+---
+title: How to read the public metrics
+sidebar_label: Public Metrics
+slug: /community/public-metrics
+description: "How Green Goods counts garden participation, evidence, promises and funding, with an October and November 2026 comparison."
+audience: all
+owner: docs
+last_verified: "2026-12-29"
+feature_status: Live
+source_of_truth:
+  - packages/app/src/views/Public/Impact.tsx
+  - packages/app/src/views/Public/Fund.tsx
+  - packages/shared/src/hooks/public/usePublicStats.ts
+  - packages/shared/src/hooks/public/usePublicImpactEvidence.ts
+  - packages/shared/src/config/garden-visibility.ts
+  - packages/shared/src/config/public-record-visibility.ts
+  - packages/shared/src/modules/work/work-list.ts
+  - packages/shared/src/modules/commitment-pooling/data-public-impact.ts
+  - packages/shared/src/hooks/public/usePublicVaultCatalogSummary.ts
+  - packages/shared/src/modules/data/public-vault-yield.ts
+  - packages/indexer/schema.graphql
+---
+
+# How to read the public metrics
+
+Start on [Impact](https://greengoods.app/impact). Open a submission to see the evidence behind it, or visit [Fund](https://greengoods.app/fund) for endowment balances. Share this guide alongside the figures when you need a dated comparison.
+
+An approval records a steward's review. For example, a garden might document planting 40 trees. Finding out how many survived requires another observation.
+
+## What changed in November 2026?
+
+Gardens added two approved submissions in November. Community members kept four promises that month, including one confirmed through dispute resolution. The 36 additional member addresses tell us how membership changed. Two addresses contributed work approved during November.
+
+The table uses totals at the end of each UTC calendar month, except for active contributors. The source column explains how to reproduce each figure. The monthly comparison is a fixed historical example, separate from today's website numbers.
+
+| Measure | October | November | Source and counting rule |
+| --- | ---: | ---: | --- |
+| Participating gardens | 5 | 5 | Listed gardens in the Green Goods index with at least one approved submission by the cutoff. |
+| Garden members | 29 | 65 | Replay role grants and removals in those gardens. Count each gardener or steward address once across gardens. One person may use several addresses. |
+| Active contributors that month | 0 | 2 | Count distinct submitter addresses whose work first gained approval during the month and remained approved at the cutoff. |
+| Approved submissions | 25 | 27 | Count each public work record once if the latest decision by the cutoff approved it. Repeated approvals do not add work. |
+| Assessments | 2 | 2 | Count distinct public assessment records for qualifying gardens. A baseline describes starting conditions. |
+| Impact certificates | 0 | 0 | Count eligible certificates by network and token ID at issue time. A certificate can cover multiple submissions. |
+| Promises made | 77 | 86 | Count each offer or request created in a registered pool once. |
+| Promises kept | 1 | 5 | Count each promise once at fulfillment, including disputes settled as fulfilled. |
+| Confirmed garden funding | 7,200,001 G$ | 7,200,001 G$ | Sum confirmed GoodDollar transfers to gardens by confirmation date. Exclude payments to individuals, loan principal and refunds. |
+| Endowment balance | 16.833326 DAI and 3.071102 ETH | 16.851205 DAI and 2.573154 ETH | Estimate the value held across garden vaults at the closing block, separately for each asset. |
+| Yield awaiting harvest | 5.849969 DAI and 0.043514 ETH | 5.867849 DAI and 0.045565 ETH | Sum positive gains still awaiting recognition in each vault. These gains are already in the balance. |
+| Yield allocated to date | 0 DAI and 0 ETH | 0 DAI and 0 ETH | Sum recorded yield splits by asset. A harvest alone does not establish a distribution. |
+
+The funding totals include a 1 G$ transfer on August 27 whose purpose remains unconfirmed. The other 7,200,000 G$ arrived in October. No additional garden funding was confirmed in November. For grant reporting, identify that first transfer separately until the garden confirms its purpose.
+
+### Coverage and updates
+
+- **Participation and evidence.** The example uses the public listing and rehearsal exclusions checked on December 29, 2026. It reconstructs earlier decisions from the Ethereum Attestation Service on Arbitrum and membership from the event index. Older visibility settings and records later revoked may differ. The two assessments date from February and April. Their garden qualified on August 23.
+- **Promises and funding.** The index covers registered pools, including earlier seasons. Exclude rehearsals. The [public reporting API](/builders/packages/api-index) uses confirmed settlement records for funding. Pool activity began partway through September. October is the first full month with coverage across all twelve measures.
+- **Refresh.** The website can reuse participation, evidence and promise figures for five minutes, vault lists for five seconds, and vault valuations and allocations for 30 seconds before a refresh on a later visit. Network delays can extend those intervals. Monthly figures here stay fixed until a documented revision.
+- **Missing records.** Treat a failed read or an incomplete set of records as unavailable. Use zero only after a complete check. The recent evidence list covers at most 50 gardens and reads up to 50 certificates per garden. The example checks the full indexed period for certificate and allocation events. Neither occurred by November 30.
+
+## Endowments
+
+The balance covers all supported garden vaults on Arbitrum. ETH represents wrapped ETH in those vaults. A funder's own withdrawal depends on their shares.
+
+At one block, start with each vault's recorded assets. Subtract the amount the vault has already recorded for its strategies and add the current value of its holdings in those strategies. This includes gains and losses. If a required valuation fails or the recorded debts do not match, the balance is unavailable.
+
+A [July 16 harvest](https://arbiscan.io/tx/0xe97e7c065da45da83ec58dc64432365a83b5ad73f2fa2887b52410b938d38798) turned 10.783037 DAI of earnings into shares held for a garden. Those shares remained invested through November. Their value is part of recorded assets. Adding it again would count it twice. In November, 10.983356 DAI of recorded assets plus 5.867849 DAI awaiting harvest gave 16.851205 DAI. When shares are redeemed, the proceeds leave the vault and may wait for allocation.
+
+### Month-end vault history
+
+Each row uses the final Arbitrum block before midnight UTC on the first day of the following month. The first observation covers only part of February. Figures are rounded to six decimals. Yield columns show the portion awaiting harvest.
+
+| Date | Block | Vaults | DAI balance | DAI yield | ETH balance | ETH yield |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 2026-02-28 | [437025050](https://arbiscan.io/block/437025050) | 10 | 0.000000 | 0.000000 | 0.000799 | 0.000000 |
+| 2026-03-31 | [447736930](https://arbiscan.io/block/447736930) | 26 | 3022.262131 | 0.457412 | 7.455623 | 0.002793 |
+| 2026-04-30 | [458085623](https://arbiscan.io/block/458085623) | 36 | 2781.181838 | 9.377119 | 7.468827 | 0.015998 |
+| 2026-05-31 | [468748167](https://arbiscan.io/block/468748167) | 36 | 2786.937750 | 15.133032 | 7.477662 | 0.024832 |
+| 2026-06-30 | [479089705](https://arbiscan.io/block/479089705) | 36 | 688.280259 | 16.423815 | 6.562654 | 0.031325 |
+| 2026-07-31 | [489802913](https://arbiscan.io/block/489802913) | 36 | 16.561287 | 5.777931 | 4.612385 | 0.035797 |
+| 2026-08-31 | [500455224](https://arbiscan.io/block/500455224) | 36 | 16.589124 | 5.805768 | 3.066089 | 0.038501 |
+| 2026-09-30 | [510496863](https://arbiscan.io/block/510496863) | 36 | 16.813049 | 5.829693 | 3.068525 | 0.040936 |
+| 2026-10-31 | [520129273](https://arbiscan.io/block/520129273) | 36 | 16.833326 | 5.849969 | 3.071102 | 0.043514 |
+| 2026-11-30 | [528989331](https://arbiscan.io/block/528989331) | 38 | 16.851205 | 5.867849 | 2.573154 | 0.045565 |
+
+The reconstruction checked all 326 vault observations against deposits, withdrawals and harvest records. The closing blocks support month-end comparisons only. They cannot establish balances on every day between them.

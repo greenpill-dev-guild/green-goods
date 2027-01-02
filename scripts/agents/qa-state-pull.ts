@@ -77,6 +77,9 @@ export interface PulledRun {
 
 /** What `qa-state.json` records about the run it was pulled from. */
 export interface RunSummary {
+  /** Older snapshots predate these fields. Keep the values recorded at run open. */
+  catalog?: RunRecord["catalog"];
+  builds?: RunRecord["builds"];
   id: string;
   n: number;
   label: string;
@@ -92,6 +95,8 @@ export function runSummary(pulled: PulledRun): RunSummary {
   return {
     id: run.id,
     n: run.n,
+    catalog: run.catalog,
+    builds: run.builds,
     label: run.label,
     environment: run.environment,
     openedAt: run.openedAt,

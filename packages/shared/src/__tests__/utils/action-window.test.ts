@@ -1,3 +1,4 @@
+import { spawnSync } from "node:child_process";
 import { describe, expect, it } from "vitest";
 
 import { hasActionEnded, isActionOpen, msUntilActionWindowChange } from "../../utils/action/window";
@@ -28,5 +29,31 @@ describe("action windows", () => {
     ["caps a far change at the longest timer delay", [span(-5_000, 60 * DAY_MS)], 2_147_483_647],
   ])("%s", (_case, actions, delay) => {
     expect(msUntilActionWindowChange(actions, NOW)).toBe(delay);
+  });
+
+  // PRD-1797. A child runtime per zone: the test worker's own zone cannot be changed.
+  it.each([
+    ["Africa/Lagos", "+01:00"],
+    ["Africa/Johannesburg", "+02:00"],
+    ["America/Los_Angeles", "-07:00"],
+  ])("takes Work until the picked end date is over in %s", (timeZone, offset) => {
+    const windowUrl = new URL("../../utils/action/window.ts", import.meta.url).href;
+    const script = `
+      import { endOfPickedActionDate, hasActionEnded, isActionOpen } from ${JSON.stringify(windowUrl)};
+      const at = (local) => Date.parse(local + ${JSON.stringify(offset)});
+      if (new Date(2026, 5, 9).getTime() !== at("2026-06-09T00:00:00")) process.exit(2);
+      // What a native date input hands back for 9 June.
+      const picked = new Date("2026-06-09T00:00:00Z");
+      const action = { startTime: 0, endTime: endOfPickedActionDate(picked) * 1000 };
+      if (!isActionOpen(action, at("2026-06-09T12:00:00"))) process.exit(3);
+      if (!isActionOpen(action, at("2026-06-09T23:59:59"))) process.exit(4);
+      if (!hasActionEnded(action, at("2026-06-10T00:00:00"))) process.exit(5);
+    `;
+    const result = spawnSync(process.execPath, ["-e", script], {
+      env: { ...process.env, TZ: timeZone },
+      encoding: "utf8",
+    });
+
+    expect(result.status, result.stderr).toBe(0);
   });
 });

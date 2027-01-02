@@ -105,12 +105,13 @@ describe("CommunityPayoutsTab", () => {
     expect(screen.getByTestId("payout-panel")).toBeInTheDocument();
   });
 
-  it("holds the campaign cookie jars for a deployer in the protocol garden (DL-046)", async () => {
+  it("ADM-218 shows the protocol team campaign jars in the protocol garden", async () => {
     const user = userEvent.setup();
     access.isProtocolTeam = true;
     access.isProtocolGarden = true;
-    renderPayouts();
+    renderPayouts({ selectedItem: "campaigns" });
 
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     expect(screen.getByRole("region", { name: "Campaign Cookie Jars" })).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Create Cookie Jar" }));
     expect(screen.getByTestId("location")).toHaveTextContent("item=create-campaign-jar");
@@ -119,7 +120,7 @@ describe("CommunityPayoutsTab", () => {
   it.each([
     { isProtocolTeam: true, isProtocolGarden: false },
     { isProtocolTeam: false, isProtocolGarden: true },
-  ])("shows no campaign cookie jars elsewhere (%o)", (who) => {
+  ])("ADM-218 hides campaign jars and creation elsewhere (%o)", (who) => {
     Object.assign(access, who);
     renderPayouts({ selectedItem: "create-campaign-jar" });
 
@@ -127,7 +128,7 @@ describe("CommunityPayoutsTab", () => {
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 
-  it("opens Create Cookie Jar from its route item", () => {
+  it("ADM-218 opens Create Cookie Jar from its route item", () => {
     access.isProtocolTeam = true;
     access.isProtocolGarden = true;
     renderPayouts({ selectedItem: "create-campaign-jar" });

@@ -23,6 +23,29 @@ const EXTRA = "0x6666666666666666666666666666666666666666" as Address;
 const JAR = "0x7777777777777777777777777777777777777777" as Address;
 const CREATOR = "0x8888888888888888888888888888888888888888" as Address;
 
+it("retains the weekly roster policy on sync and counts each account once across gardens", () => {
+  const metadata = buildCampaignCookieJarMetadata({
+    title: "Pilot",
+    slug: "pilot",
+    sourceGardens: [GARDEN_A, GARDEN_B],
+    extraAllowlist: [OPERATOR_B],
+    chainId: 42161,
+    operatorPolicy: "weekly-stewards",
+  });
+  const saved = parseCampaignCookieJarMetadata(JSON.stringify(metadata));
+  expect(
+    aggregateCampaignCookieJarStewards({
+      operatorPolicy: saved?.operatorPolicy,
+      selectedGardenIds: metadata.sourceGardens,
+      gardens: [
+        { id: GARDEN_A, name: "A", stewards: [OPERATOR_A, OPERATOR_B] },
+        { id: GARDEN_B, name: "B", stewards: [OPERATOR_A] },
+      ],
+      extraAddressesInput: OPERATOR_A,
+    }).allowlist
+  ).toEqual([OPERATOR_A, OPERATOR_B]);
+});
+
 function indexedJar(overrides: Partial<IndexedCampaignCookieJar> = {}): IndexedCampaignCookieJar {
   return {
     id: `11155111-${JAR.toLowerCase()}`,

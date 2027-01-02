@@ -8,11 +8,7 @@ import type { PublicVaultYield } from "../../modules/data/public-vault-yield";
 import type { Address } from "../../types/domain";
 import type { YieldAllocation } from "../../types/gardens-community";
 import type { GardenVault } from "../../types/vaults";
-import {
-  getNetDeposited,
-  getVaultAssetDecimals,
-  getVaultAssetSymbol,
-} from "../../utils/blockchain/vaults";
+import { getVaultAssetDecimals, getVaultAssetSymbol } from "../../utils/blockchain/vaults";
 import { useGardenVaults } from "../vault/useGardenVaults";
 
 export type PublicVaultSummaryAssetSymbol = "DAI" | "ETH";
@@ -24,11 +20,10 @@ export interface PublicVaultSummaryAsset {
   decimals: number;
   vaultCount: number;
   depositorCount: number;
-  netDeposited: bigint;
+  heldYield: bigint | undefined;
   accruingYield: bigint | undefined;
-  currentValue: bigint;
+  currentValue: bigint | undefined;
   allocatedYield: bigint | undefined;
-  accruedYield: bigint | undefined;
   apr: number | undefined;
   apy: number | undefined;
   isAprLoading: boolean;
@@ -53,6 +48,7 @@ export interface PublicVaultSummary {
   gardensByAddress: Record<string, PublicGardenVaultSummary>;
 }
 
+const EMPTY_VAULTS: GardenVault[] = [];
 const ASSET_ORDER: PublicVaultSummaryAssetSymbol[] = ["DAI", "ETH"];
 
 interface CatalogAccumulator {
@@ -62,21 +58,22 @@ interface CatalogAccumulator {
   decimals: number;
   vaultCount: number;
   depositorCount: number;
-  netDeposited: bigint;
-  accruingYield: bigint;
-  liveYieldComplete: boolean;
+  heldYield: bigint | undefined;
+  accruingYield: bigint | undefined;
+  currentValue: bigint | undefined;
 }
 
 /**
  * Public, provider-free vault summary.
  *
- * Indexed balances render first; a lazy public-client read adds live yield and
+ * The index supplies vault addresses. One pinned chain read values balances, yield and
  * rates without booting Wagmi or a wallet UI.
  */
 export function usePublicVaultCatalogSummary(): PublicVaultSummary {
   const chainId = DEFAULT_CHAIN_ID;
   const vaultQuery = useGardenVaults(undefined, { chainId });
-  const vaults = vaultQuery.vaults;
+  // Never show totals from a stale catalog after an indexer failure.
+  const vaults = vaultQuery.isError ? EMPTY_VAULTS : vaultQuery.vaults;
   const liveVaults = useMemo(
     () => vaults.filter((vault) => getPublicVaultAssetSymbol(vault.asset, vault.chainId)),
     [vaults]
@@ -109,12 +106,11 @@ export function usePublicVaultCatalogSummary(): PublicVaultSummary {
     for (const vault of vaults) {
       const symbol = getPublicVaultAssetSymbol(vault.asset, vault.chainId);
       if (!symbol) continue;
-      const yieldValue = liveYield?.yieldByVault[vault.vaultAddress.toLowerCase()];
-      upsertCatalogAccumulator(network, vault, symbol, yieldValue);
+      upsertCatalogAccumulator(network, vault, symbol, liveYield);
 
       const gardenKey = vault.garden.toLowerCase();
       const gardenAssets = byGarden.get(gardenKey) ?? new Map();
-      upsertCatalogAccumulator(gardenAssets, vault, symbol, yieldValue);
+      upsertCatalogAccumulator(gardenAssets, vault, symbol, liveYield);
       byGarden.set(gardenKey, gardenAssets);
     }
 
@@ -158,7 +154,10 @@ export function usePublicVaultCatalogSummary(): PublicVaultSummary {
     isYieldLoading: liveQuery.isLoading,
     isYieldError:
       liveQuery.isError ||
-      Boolean(liveYield && assets.some((asset) => asset.accruingYield === undefined)),
+      Boolean(
+        liveYield &&
+          assets.some((asset) => asset.currentValue === undefined || asset.heldYield === undefined)
+      ),
     isAllocationLoading: allocationsQuery.isLoading,
     isAllocationError: allocationsQuery.isError,
     assets,
@@ -170,7 +169,7 @@ function upsertCatalogAccumulator(
   bySymbol: Map<PublicVaultSummaryAssetSymbol, CatalogAccumulator>,
   vault: GardenVault,
   symbol: PublicVaultSummaryAssetSymbol,
-  liveYield: bigint | undefined
+  liveYield: PublicVaultYield | undefined
 ) {
   const current = bySymbol.get(symbol) ?? {
     symbol,
@@ -179,16 +178,22 @@ function upsertCatalogAccumulator(
     decimals: getVaultAssetDecimals(vault.asset, vault.chainId),
     vaultCount: 0,
     depositorCount: 0,
-    netDeposited: 0n,
+    heldYield: 0n,
     accruingYield: 0n,
-    liveYieldComplete: true,
+    currentValue: 0n,
   };
   current.vaultCount += 1;
   current.depositorCount += vault.depositorCount;
-  current.netDeposited += getNetDeposited(vault.totalDeposited, vault.totalWithdrawn);
-  if (liveYield === undefined) current.liveYieldComplete = false;
-  else current.accruingYield += liveYield;
+  const key = vault.vaultAddress.toLowerCase();
+  current.currentValue = addKnown(current.currentValue, liveYield?.valueByVault[key]);
+  current.accruingYield = addKnown(current.accruingYield, liveYield?.yieldByVault[key]);
+  current.heldYield = addKnown(current.heldYield, liveYield?.heldByVault[key]);
   bySymbol.set(symbol, current);
+}
+
+// A missing vault makes that figure unknown for its garden and asset.
+function addKnown(total: bigint | undefined, value: bigint | undefined) {
+  return total === undefined || value === undefined ? undefined : total + value;
 }
 
 function finalizeCatalogAssets(
@@ -202,19 +207,11 @@ function finalizeCatalogAssets(
     const entry = bySymbol.get(symbol);
     if (!entry) return [];
     const allocatedYield = hasAllocationData ? (allocatedBySymbol?.get(symbol) ?? 0n) : undefined;
-    const accruingYield = entry.liveYieldComplete ? entry.accruingYield : undefined;
     const rate = liveYield?.ratesByAsset[entry.asset.toLowerCase()];
-    const { liveYieldComplete: _complete, ...asset } = entry;
     return [
       {
-        ...asset,
-        currentValue: entry.netDeposited + (accruingYield ?? 0n),
-        accruingYield,
+        ...entry,
         allocatedYield,
-        accruedYield:
-          allocatedYield !== undefined && accruingYield !== undefined
-            ? allocatedYield + accruingYield
-            : undefined,
         apr: rate?.apr,
         apy: rate?.apy,
         isAprLoading: isLoading,

@@ -1,7 +1,7 @@
 import type { Page } from "@playwright/test";
 import { activeInjection } from "../fixtures/qa-injection";
 import { INJECTED_RECEIPT } from "./qa-scenarios-funds";
-import { blocked, expect, profile, test } from "./qa-test";
+import { blocked, expect, profile, test, walletModal } from "./qa-test";
 
 test.use({ identity: "visitor" });
 const waitForData = { timeout: 45_000 };
@@ -19,6 +19,38 @@ async function cookieList(page: Page) {
   await expect(cards.first().or(empty)).toBeVisible(waitForData);
   return cards;
 }
+
+// Only the no-extension branch. Exercising a chain switch during a payment
+// needs a separate wallet fixture and must never continue to a send here.
+test("QA-PREVIEW-PUB-012 Fund offers wallet choices and preserves the donation after dismissal", async ({
+  qa,
+}, info) => {
+  const page = await qa.openSite("/fund");
+  const donate = fundGrid(page).getByRole("button", { name: "Donate", exact: true }).first();
+  await expect(donate).toBeVisible(waitForData);
+  await donate.click();
+  const form = page.getByRole("dialog", { name: /^Donate to/i });
+  const amount = form.locator("#public-fund-amount");
+  await expect(amount).toBeVisible(waitForData);
+  await amount.fill("10");
+  const connect = form.getByRole("button", { name: "Connect Wallet", exact: true });
+  await expect(connect).toBeEnabled();
+  await connect.click();
+  const chooser = walletModal(page);
+  await expect(
+    chooser.getByRole("button", { name: /walletconnect|rabby|metamask|rainbow|coinbase/i }).first()
+  ).toBeVisible(waitForData);
+  await info.attach("no-wallet-options", {
+    body: await page.screenshot(),
+    contentType: "image/png",
+  });
+  await page.getByTestId("w3m-header-close").click();
+  await expect(chooser).toBeHidden();
+  await expect(amount).toHaveValue("10");
+  await expect(connect).toBeEnabled(waitForData);
+  await expect(form.getByRole("button", { name: /^Donate \$/ })).toHaveCount(0);
+  expect(qa.broadcasts).toEqual([]);
+});
 
 test("PUB-008 Cookies loads and reports when the sample jar cannot be read", async ({ qa }) => {
   const page = await qa.openSite("/cookies");

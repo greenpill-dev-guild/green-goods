@@ -67,6 +67,11 @@ function definitionOf(name: ActivityName): ActionDefinition {
 
 const FIELD_TITLE: Record<string, string> = { timeSpentMinutes: "Time spent" };
 
+export function scenarioProfile(scenario: Scenario) {
+  const name = scenario.situation.activity;
+  return name ? questionProfileFor(snapshot(definitionOf(name)), QUESTION_PROFILES) : null;
+}
+
 /** The request a turn would send for this message: the bounded view, built here by hand. */
 export function requestFor(
   scenario: Scenario,

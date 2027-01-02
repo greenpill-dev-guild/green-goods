@@ -221,7 +221,8 @@ describe("GardenChip", () => {
     const avatar = avatarOf();
     expect(avatar?.querySelector("img")).toBeNull();
     expect(avatar?.querySelector("svg")).toBeNull();
-    expect(avatar?.innerHTML).toContain("linear-gradient");
+    expect(avatar?.querySelector('[style*="var(--garden-banner-"]')).toBeInTheDocument();
+    expect(avatar?.querySelector('[style*="var(--banner-dots)"]')).toBeInTheDocument();
   });
 
   it("keeps the seedling tile for a caller that passes no banner", () => {

@@ -1,15 +1,18 @@
+import { cpSync, mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import sharp from "sharp";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { setControl } from "../../services/reporting/controls";
+import { readControl, setControl } from "../../services/reporting/controls";
 import { loadDraft } from "../../services/reporting/drafts";
 import { JOB_KINDS, type JobKind } from "../../services/reporting/jobs";
-import type { PrivateMediaStore } from "../../services/reporting/media-store";
+import { type PrivateMediaStore, sha256Hex } from "../../services/reporting/media-store";
 import { modelSpend } from "../../services/reporting/model-spend";
 import { operationById } from "../../services/reporting/operations";
 import { purgePrivateContent } from "../../services/reporting/retention";
 import { drain, type ReportingWorkerDeps } from "../../services/reporting/worker";
 import { TestBrowser } from "./support/browser";
-import { adaAccount, latestLink } from "./support/flows";
+import { adaAccount, latestLink, openSigningPage, reserve } from "./support/flows";
 import { TAS } from "./support/fixtures";
 import { ADA, Harness, summaryToken } from "./support/harness";
 import { scriptedOpenAI } from "./support/media";
@@ -115,6 +118,21 @@ async function plantingWithPhoto(): Promise<void> {
   });
 }
 
+async function queuePublicationWithPhoto(): Promise<void> {
+  harness.chain.grantRole(TAS.address, adaAccount.address, { gardener: true });
+  await plantingWithPhoto();
+  await harness.say(ADA, "12");
+  await harness.say(ADA, "2");
+  const summary = await harness.say(ADA, "3 hours");
+  await harness.say(ADA, `CONFIRM ${summaryToken(summary)}`);
+  const linking = new TestBrowser(harness.app);
+  await linking.open(latestLink(harness));
+  const proof = await linking.prove(adaAccount);
+  const consent = await harness.say(ADA, `PAIR ${proof.body.pairingCode}`);
+  const token = /PUBLISH (\d{4})/.exec(consent.join("\n"))?.[1];
+  await harness.post(harness.message(ADA, { text: `PUBLISH ${token}` }));
+}
+
 function draft() {
   const { id } = one<{ id: string }>("SELECT id FROM work_drafts");
   return loadDraft(harness.core, id);
@@ -178,18 +196,7 @@ describe("rerun after a crash", () => {
   });
 
   it("uploads each piece of public evidence once, repeating only the upload a crash cut off", async () => {
-    harness.chain.grantRole(TAS.address, adaAccount.address, { gardener: true });
-    await plantingWithPhoto();
-    await harness.say(ADA, "12");
-    await harness.say(ADA, "2");
-    const summary = await harness.say(ADA, "3 hours");
-    await harness.say(ADA, `CONFIRM ${summaryToken(summary)}`);
-    const linking = new TestBrowser(harness.app);
-    await linking.open(latestLink(harness));
-    const proof = await linking.prove(adaAccount);
-    const consent = await harness.say(ADA, `PAIR ${proof.body.pairingCode}`);
-    const token = /PUBLISH (\d{4})/.exec(consent.join("\n"))?.[1];
-    await harness.post(harness.message(ADA, { text: `PUBLISH ${token}` }));
+    await queuePublicationWithPhoto();
 
     // The photo's upload is recorded; the process dies after uploading the metadata.
     await crash(dieAfter(harness.uploader, "upload", 2));
@@ -206,6 +213,76 @@ describe("rerun after a crash", () => {
     const envelope = operation?.envelope;
     expect(operation?.state).toBe("prepared");
     expect(envelope?.kind === "work" ? envelope.fields.metadata : null).toBe(metadata.at(-1)?.cid);
+  });
+
+  it("restores encrypted evidence and reconciles a lost callback before publication resumes", async () => {
+    await queuePublicationWithPhoto();
+    // The photo predates the key rotation. The operation and its signing attempt follow it.
+    const current = `k3:${Buffer.alloc(32, 3).toString("base64")}`;
+    harness.keys = `${current},${harness.keys}`;
+    harness.restart();
+    await harness.drain();
+    const { browser, view, envelope } = await openSigningPage(harness);
+    expect((await reserve(browser, view, envelope)).status).toBe(200);
+    const hash = harness.chain.submit({
+      attester: adaAccount.address,
+      to: envelope.call.to,
+      data: envelope.call.data,
+    });
+    expect(one("SELECT state FROM execution_attempts")).toEqual({ state: "wallet_pending" });
+    const receipts = () =>
+      harness.core.db
+        .query("SELECT event_id, received_at FROM inbox_events ORDER BY arrival_seq")
+        .all();
+    const accepted = receipts();
+    expect(accepted.length).toBeGreaterThan(0);
+    harness.mediaFiles.clear();
+
+    // Simulate a cold backup. Keys are kept separately from the reporting volume.
+    const savedKeys = harness.keys;
+    harness.keys = current;
+    const backup = mkdtempSync(join(tmpdir(), "gg-reporting-backup-"));
+    try {
+      harness.restart((directory) => {
+        cpSync(directory, backup, { recursive: true });
+        rmSync(directory, { recursive: true });
+        cpSync(backup, directory, { recursive: true });
+      });
+    } finally {
+      rmSync(backup, { recursive: true, force: true });
+    }
+
+    expect(receipts()).toEqual(accepted);
+    const asset = one<{ id: string; private_object_ciphertext: string; source_digest: string }>(
+      "SELECT id, private_object_ciphertext, source_digest FROM media_assets"
+    );
+    const context = `media_assets.private:${asset.id}`;
+    expect(() => harness.core.keyring.open(asset.private_object_ciphertext, context)).toThrow();
+
+    // Restore the full key list and hold new publication until the missing callback settles.
+    harness.keys = savedKeys;
+    harness.restart();
+    setControl(harness.core, "publication", false, { actor: "test", reason: "restore" });
+    const key = harness.core.keyring.open(asset.private_object_ciphertext, context);
+    const bytes = await harness.media().get(key, `private:${asset.id}`);
+    expect(sha256Hex(bytes)).toBe(asset.source_digest);
+
+    harness.clock.advance(harness.core.settings.walletResponseWindowMs);
+    await harness.drain();
+    expect(readControl(harness.core, "publication").enabled).toBe(false);
+    expect(one("SELECT state, transaction_hash FROM execution_attempts")).toEqual({
+      state: "confirmed",
+      transaction_hash: hash,
+    });
+    expect(one("SELECT state FROM execution_operations")).toEqual({ state: "published" });
+    setControl(harness.core, "publication", true, { actor: "test", reason: "reconciled" });
+    await harness.drain();
+    expect(receipts()).toEqual(accepted);
+    expect(
+      harness.transport.texts().filter((text) => text.startsWith("Your report is published"))
+    ).toHaveLength(1);
+    expect([...harness.chain.receipts.keys()]).toEqual([hash]);
+    expect(harness.chain.works.size).toBe(1);
   });
 
   it("finishes a purge that a crash cut off between deleting a file and recording it", async () => {

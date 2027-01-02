@@ -7,6 +7,8 @@ interface AudioRecorderOptions {
   onRecordingComplete: (file: File) => void;
   onError?: (error: string) => void;
   monitorAmplitude?: boolean;
+  /** Opt in only where the receiver accepts MP4 recordings from WebKit. */
+  allowMp4?: boolean;
   /** The immediate-save consumer also saves an active recording when it unmounts. */
   completeOnUnmount?: boolean;
 }
@@ -17,6 +19,7 @@ export function useAudioRecorder({
   onRecordingComplete,
   onError,
   monitorAmplitude = false,
+  allowMp4 = false,
   completeOnUnmount = false,
 }: AudioRecorderOptions) {
   const [isRecording, setIsRecording] = useState(false);
@@ -100,7 +103,11 @@ export function useAudioRecorder({
       streamRef.current = stream;
       const mimeType = MediaRecorder.isTypeSupported("audio/webm;codecs=opus")
         ? "audio/webm;codecs=opus"
-        : "audio/webm";
+        : allowMp4 &&
+            !MediaRecorder.isTypeSupported("audio/webm") &&
+            MediaRecorder.isTypeSupported("audio/mp4")
+          ? "audio/mp4"
+          : "audio/webm";
       const recorder = new MediaRecorder(stream, { mimeType });
       recorderRef.current = recorder;
       const chunks: Blob[] = [];
@@ -112,7 +119,10 @@ export function useAudioRecorder({
         releaseCapture();
         if (mountedRef.current) setIsRecording(false);
         if (mountedRef.current || callbacksRef.current.completeOnUnmount) {
-          const file = new File(chunks, `audio-note-${Date.now()}.webm`, { type: mimeType });
+          const extension = mimeType === "audio/mp4" ? "m4a" : "webm";
+          const file = new File(chunks, `audio-note-${Date.now()}.${extension}`, {
+            type: mimeType,
+          });
           callbacksRef.current.onRecordingComplete(file);
         }
       };
@@ -142,7 +152,7 @@ export function useAudioRecorder({
         if (mountedRef.current) setIsRequesting(false);
       }
     }
-  }, [maxDuration, monitorAmplitude, releaseCapture, startAmplitudeMonitor, stop]);
+  }, [allowMp4, maxDuration, monitorAmplitude, releaseCapture, startAmplitudeMonitor, stop]);
 
   useEffect(() => {
     mountedRef.current = true;

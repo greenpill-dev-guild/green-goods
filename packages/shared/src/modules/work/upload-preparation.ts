@@ -18,7 +18,7 @@ import { logger } from "../app/logger";
 import { appCodeRecovery } from "../app/cache-recovery";
 import type { WorkClaim } from "../job-queue/work-claims";
 import type { PreparationResult } from "./prepare-queued-work";
-import { isUploadJob, queuedUploadStatus, uploadPreparationOf } from "./upload-state";
+import { isPendingUploadFor, queuedUploadStatus, uploadPreparationOf } from "./upload-state";
 
 export type UploadPreparationPause =
   | "unconfirmed"
@@ -141,10 +141,6 @@ export interface UploadPreparation {
 const RETRY_BASE_MS = 30_000;
 const RETRY_MAX_MS = 10 * 60_000;
 
-function chainOf(job: Job, fallback: number) {
-  return job.chainId ?? fallback;
-}
-
 export function createUploadPreparation(ports: UploadPreparationPorts): UploadPreparation {
   let running = false;
   const idleWaiters = new Set<() => void>();
@@ -175,7 +171,7 @@ export function createUploadPreparation(ports: UploadPreparationPorts): UploadPr
   };
 
   const wantsPreparation = (job: Job): boolean => {
-    if (!isUploadJob(job) || chainOf(job, ports.chainId) !== ports.chainId) return false;
+    if (!isPendingUploadFor(job, ports.userAddress, ports.chainId)) return false;
     const retry = retries.get(job.id);
     if (retry && retry.at > ports.now()) return false;
     const { state } = queuedUploadStatus(job);

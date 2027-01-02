@@ -17,8 +17,7 @@ source_of_truth:
 # Certified and Ma Earth approval publishing
 
 **Proposed architecture, 2026-10-15. No integration is implemented by this document.**
-The first delivery connects a steward's existing Certified identity, binds an existing external
-project to a Green Goods Garden, and publishes confirmed work approvals with their approved public
+The first delivery connects or creates a steward's Certified identity and connects or creates an authorized external project for a Green Goods Garden (provider conformance gates native provisioning), and publishes confirmed work approvals with their approved public
 evidence. Certified repository publication and Ma Earth visibility are separate outcomes.
 
 This revision replaces the July browser-only proposal in [PR #640](https://github.com/greenpill-dev-guild/green-goods/pull/640).
@@ -36,7 +35,7 @@ this first slice; extension gates do not all block Certified account linking and
 
 ## 1. Product boundary and vocabulary
 
-The pilot experience is: **Connect Certified → choose a Garden's external project → approve
+The pilot experience is: **Connect Certified → create or connect a Garden's external project → approve
 work → preview and publish the public report → see its publication result.**
 An approval remains successful in Green Goods even when an external platform is unavailable.
 The first pilot requires a preview for each report. Standing automatic publishing follows only
@@ -47,7 +46,7 @@ after the correction and consent policy has been proven.
 | Green Goods account | Chain-scoped EVM identity used by existing wallet, passkey, or embedded auth |
 | Steward | Product role; the approval resolver enforces operator authorization |
 | Account link | Verified association between one Green Goods account and an external personal DID |
-| Garden destination | A chain/Garden binding to a repository DID and an existing project collection URI |
+| Garden destination | A chain/Garden binding to a repository DID and an authorized project collection URI |
 | Publishing grant | Revocable authority to write to that repository; separate from account linking |
 | Publication policy | Explicit consent to publish a bounded public projection, versioned independently of a grant |
 | Approval source | Canonically confirmed EAS WorkApproval, its referenced Work, and source-chain coordinates |
@@ -364,7 +363,7 @@ sequenceDiagram
   A->>E: Verify account proof including supported smart accounts
   A->>D: Consume nonce and persist verified account link
   A-->>B: Connected - publishing not enabled
-  S->>B: Select Garden and existing external project
+  S->>B: Select Garden and create or connect authorized external project
   B->>A: Request destination binding
   A->>E: Check Garden management authority
   A->>C: Check repository role and exact background capabilities
@@ -473,7 +472,7 @@ record schemas. A funding receipt, which this slice does not publish, may now om
 
 | Green Goods meaning | Proposed external shape | Rules |
 |---|---|---|
-| Existing Garden project | `org.hypercerts.collection`, `type: project` | Select an existing URI; preserve all unrelated fields/items; items use `itemIdentifier: {uri, cid}` |
+| Existing Garden project | `org.hypercerts.collection`, `type: project` | Select or create an authorized URI after conformance; preserve all unrelated fields/items; items use `itemIdentifier: {uri, cid}` |
 | Work snapshot | `org.hypercerts.claim.activity` | Required title, shortDescription, createdAt; preserve work dates separately; include only consented contributors and location |
 | Evidence snapshot | `org.hypercerts.context.attachment` | Required title/createdAt; set subjects to activity/evaluation strong references; content is an array of typed URI/blob values |
 | Steward decision (first evaluation trigger) | `org.hypercerts.context.evaluation` | Required evaluators/summary/createdAt; always set subject to activity URI **and CID**; state Green Goods review method and relationship |
@@ -720,19 +719,18 @@ No live third-party OAuth, background write, or Ma Earth display test has been c
 |---|---|---|---|
 | D1 | Certified schema and deployed API conformance / integration engineer + Certified | Exact approved package/tag and schema hashes; fixtures validate against deployed service; activity `any` vs other `tid` keys verified | Provider implementation and all writes |
 | D2 | Third-party OAuth and account proof / auth maintainer + Certified | Registered client/redirects, tested PKCE/DPoP/session lifecycle, wallet/passkey/embedded proof matrix, replay and account-switch rejection | Verified linking |
-| D3 | CGS background capabilities / Certified + backend maintainer | Existing group access, role/grant revocation, caller-supplied key behavior, read-after-write, conditional `putRecord`, scopes and imported-group behavior proven | Automatic publishing and safe retries |
-| D4 | Ma Earth project discovery and visibility / product lead + Ma Earth | Correct existing repository/project binding, accepted record types, indexing route, actual project display and attributable result URL | Claiming Ma Earth integration complete |
+| D3 | CGS background capabilities / Certified + backend maintainer | Existing group access and gated group registration/import, role/grant revocation, caller-supplied key behavior, read-after-write, conditional `putRecord`, scopes and imported-group behavior proven | Automatic publishing and safe retries |
+| D4 | Ma Earth project discovery and visibility / product lead + Ma Earth | Correct repository/project binding including native project creation; accepted record types, indexing route, actual display and same-URI reuse in Ma Earth profile/application; verified fallback | Claiming Ma Earth integration complete |
 | D5 | Evaluation authorship / product lead + Certified/Ma Earth | Acceptance of group-published Green Goods steward review; reviewer DID consent/proof and any required signature; clear affiliation label | Evaluation publication |
 | D6 | Corrections and multi-reviewer interpretation / domain maintainer + Ma Earth | Positive-to-negative, duplicate, reorg, and later-review fixtures with demonstrated downstream correction display | Automatic rollout beyond supervised pilot |
 | D7 | Runtime custody and operations / Agent maintainer | Durable DB on actual deployment, encrypted grant storage/rotation, backup/restore, worker singleton/leases, retention and deletion policy | Holding production grants and background writes |
 | D8 | Public evidence policy / product and Garden steward | Approved field/media allowlist, sensitive-location rules, reviewer consent, exact preview, disconnect language, reconsent rules | Any public report |
-| D9 | Existing group custody and recovery / Garden owner + Certified | Identify registered vs imported group, actual PDS controller, recovery process, grant owner and handoff expectations | Production destination activation |
+| D9 | Group custody and recovery / Garden owner + Certified | Identify registered vs imported group, actual PDS controller, recovery process, grant owner and handoff expectations | Production destination activation |
 
 CGS documents different custody for registered and imported accounts. A newly registered group
 may leave the main PDS credentials and recovery key with CGS; a CGS owner role is not equivalent
 to PDS custody. Full account-control transfer is not currently promised by the integration guide.
-The MVP therefore selects an existing configured group/project. New group provisioning, migration,
-and recovery transfers require a separate scope decision.
+December 31 direction: native Create or Connect Project in the Hub, with garden-controlled recovery email and group ownership, is preferred after D1–D4/D8–D9 conformance. An authorized organization publishes a project collection (`org.hypercerts.collection`, `type: project`); the initial record may have no activities. Preview approved project details and keep the same URI/CID, verify readback and reconcile interrupted creation without duplication. Do not assume Ma Earth discovers an external project or reuses it in applications. Prove that separately and fall back to provider creation and reconnect if needed. Migration/recovery transfers still need explicit scope. Offline Garden is independent; Community-Owned Server and Blockchain are assisted through one request, not automatic deployment. Green Goods does not host a private Space. See [Certified group service](https://docs.hypercerts.org/reference/services/certified-group-service), [collection schema](https://docs.hypercerts.org/lexicons/hypercerts-lexicons/collection), and [Ma Earth project profile](https://help.maearth.com/resources-for-land-stewards/project-profile).
 
 Recommended internal decisions for phase 0: use the existing Agent runtime; start with per-report
 preview; allow one active destination per Garden; use chain-specific finality and explicit backfill;
@@ -745,9 +743,9 @@ first release unless D4/D5 make them necessary.
 | Phase | Deliverable | Exit evidence |
 |---|---|---|
 | 0. Conformance and decisions | Resolve provider contract, authorship, custody, privacy, and runtime choices | D1–D9 evidence matrix with explicit pass/block results; test identities and projects agreed |
-| 1. Link and configure | Verified account link, read-only project discovery, Garden destination, disconnect | Correct account/DID displayed; unauthorized Garden denied; no publication enabled by linking alone |
+| 1. Link and configure | Verified account link, project discovery or gated creation, Garden destination, disconnect | Correct account/DID displayed; unauthorized Garden denied; no publication enabled by linking alone |
 | 2. Preview, history and publish | Durable source discovery, historical preview, explicit consent, native receipts and reconciliation controls | Current consent covers old work; direct/queued/batch approvals converge; partial sends, unknown outcomes and remote conflicts remain distinguishable |
-| 3. Supervised Ma Earth pilot | Real project visibility, attribution, correction and recovery exercises | Actual Ma Earth display verified; positive-to-negative correction, disconnect during send, and lost-response recovery demonstrated |
+| 3. Supervised Ma Earth pilot | Real project discovery/reuse, visibility, attribution, correction and recovery exercises | Actual Ma Earth display verified; positive-to-negative correction, disconnect during send, and lost-response recovery demonstrated |
 | 4. Standing automatic policy | Opt-in automation, monitoring, bounded retries, restore drills, staged rollout | D6–D8 satisfied; no silent loss or stale positive report; pause/revoke controls demonstrated |
 | 5. Evidence and other platforms | Separately scope a GainForest monitoring pilot, then selected Bloom, Silvi and Regen mappings | G1–G5 for GainForest; A1–A4 for broader source actions/provider mappings; each native contract verified before implementation |
 

@@ -78,6 +78,29 @@ describe("wallet proposal reconciliation", () => {
       status: "reverted",
     });
   });
+  it.each([
+    "ExecutionSuccess",
+    "ExecutionFailure",
+  ])("matches indexed Safe %s by proposal", async (event) => {
+    const reads = fixture();
+    const log = safeEvent(event);
+    log.topics.push(reference.hash);
+    log.data = encodeAbiParameters([{ type: "uint256" }], [0n]);
+    reads.executionReceipt.mockResolvedValue({
+      blockHash: block,
+      transactionHash: transaction,
+      status: "success",
+      logs: [log],
+    });
+    expect(await reconcileWalletBroadcast(config, reference, account, reads)).toEqual(
+      event === "ExecutionSuccess"
+        ? { status: "confirmed", transactionHash: transaction }
+        : { status: "reverted" }
+    );
+    expect(
+      await reconcileWalletBroadcast(config, { ...reference, hash: block }, account, reads)
+    ).toEqual({ status: "unresolved" });
+  });
   it("does not mistake another contract's failure for the signing Safe's failure", async () => {
     const reads = fixture();
     reads.executionReceipt.mockResolvedValue({

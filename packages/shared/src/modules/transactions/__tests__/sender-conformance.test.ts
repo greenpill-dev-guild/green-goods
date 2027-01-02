@@ -23,6 +23,7 @@ import {
   TransactionConfirmationPendingError,
   type TransactionSender,
   WalletAnswerAbandonedError,
+  WalletRequestCancelledError,
 } from "../types";
 import { WalletSender } from "../wallet-sender";
 
@@ -652,9 +653,21 @@ const laws: ConformanceLaw<SenderCase>[] = [
           signal: stopped.signal,
           onBeforeBroadcast,
         })
-      ).rejects.toBeInstanceOf(WalletAnswerAbandonedError);
+      ).rejects.toBeInstanceOf(WalletRequestCancelledError);
       expect(early.trace).toEqual([]);
       expect(onBeforeBroadcast).not.toHaveBeenCalled();
+
+      const preparing = make();
+      const during = new AbortController();
+      const request = preparing.sender.sendContractCall(createMockContractCall(), {
+        signal: during.signal,
+        onBeforeBroadcast: async () => {
+          await Promise.resolve();
+          during.abort();
+        },
+      });
+      await expect(request).rejects.toBeInstanceOf(WalletRequestCancelledError);
+      expect(preparing.trace).not.toContain("send");
     },
   },
   {

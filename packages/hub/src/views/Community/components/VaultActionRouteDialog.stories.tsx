@@ -14,6 +14,7 @@ import {
 } from "../../../../../shared/.storybook/decorators";
 import {
   ADMIN_ROUTE_STORY_QUERY_OPTIONS,
+  createAdminRouteStoryLoader,
   StorybookAdminCanvasRoute,
 } from "../../storybookCanvasHarness";
 
@@ -63,6 +64,7 @@ type Story = StoryObj<typeof RouteBackedVaultActionStory>;
 
 export const RouteBackedDeposit: Story = {
   args: { action: "deposit" },
+  loaders: [createAdminRouteStoryLoader("/community/endowment/vault/deposit")],
   play: async () => {
     const body = within(document.body);
     const dialog = await body.findByRole("dialog", undefined, ADMIN_ROUTE_STORY_QUERY_OPTIONS);
@@ -79,6 +81,7 @@ export const RouteBackedDeposit: Story = {
 
 export const RouteBackedWithdraw: Story = {
   args: { action: "withdraw" },
+  loaders: [createAdminRouteStoryLoader("/community/endowment/vault/withdraw")],
   play: async () => {
     const body = within(document.body);
     const dialog = await body.findByRole("dialog", undefined, ADMIN_ROUTE_STORY_QUERY_OPTIONS);

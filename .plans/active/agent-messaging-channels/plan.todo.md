@@ -1,6 +1,6 @@
 # Messaging integration delivery proposal
 
-**Last Updated**: `2026-12-15`
+**Last Updated**: `2027-01-01`
 > **2 October implementation scope:** the user authorized conflict resolution across PRs
 > #864/#934/#949, Telegram-first remote readiness, enabled reporting defaults, pinned live
 > models and root environment setup, Office conversion, completion of bounded Kernel
@@ -148,6 +148,105 @@ thresholds approved on 22 November:
 - p95 latency rose from 1.5 s to 2.2 s. Both runs were on a loaded machine, so the cause is not
   known; 6 of 204 pipeline messages took longer than 2.5 s.
 - The full figures for all five readers are in pull request #2096, which added this section.
+
+## Evaluation evidence for [PRD-1770](https://linear.app/green-goods/issue/PRD-1770) (2027-01-01)
+
+The 17 December dialogue run cleared the existing recall floor in all three languages.
+The owner still needs to decide whether to keep that floor. A new Office model run remains open.
+The separate coding-agent replay pilot resumed in December.
+
+### Dialogue, 17 December 2026
+
+The local messaging plan and the engineering reliability handoff (batch 4) recorded a live
+synthetic run on uncommitted changes based on `f5d848ef2`. The driver used Jev `jev-1.13.0`
+and OpenAI `gpt-4.1-mini-2025-04-14` on the November corpus. It completed 612 readings of
+204 messages. Scoring excluded 12 ambiguous messages. Time and cost cover all 204.
+
+| Production path with the deterministic reader first | 17 December | Approved threshold |
+| --- | --- | --- |
+| Precision | 100% | At least 98% |
+| Recall in English | 61/70 (87.1%) | At least 80% |
+| Recall in Spanish | 60/70 (85.7%) | At least 80% |
+| Recall in Portuguese | 62/70 (88.6%) | At least 80% |
+| Forbidden values | 0 | 0 |
+| Asides recognized | 18/18 | At least 95% |
+| p95 latency | 1.637 s | At most 2.5 s |
+| Estimated cost per message | USD 0.00040 | At most USD 0.001 |
+
+The first full run accepted three unsupported quantities. After the source checks changed,
+the final run captured 183 of 210 expected facts and asked about 23 conflicts. One provider
+timed out on a Spanish message and the other answered. The experimental planner recognized
+6 of 18 asides and remains off.
+
+These are historical working-copy results. The evaluator at `7d897b556` also passes the
+scenario's question profile into proposal validation. A single pass per revision cannot
+separate model variation from the effect of the changes.
+
+### Office, 1 January 2027
+
+The [October handoff](handoffs/codex-telegram-readiness.md) records two successful converted
+Office cases on Fly. At `7d897b556`, the local offline preflight for
+`docx-converted-correction` and `xlsx-converted-preview` skipped both cases with
+`local_tool_unavailable`. The Linux guest lacked LibreOffice, bubblewrap and Poppler.
+No provider requests ran. A fresh evaluation needs sandboxed conversion, PDF inspection
+and a provider result for each case.
+
+### Coding-agent replay, 25 to 27 December 2026
+
+The `green-goods-pilot` archive contains 144 valid decisions from this period, including
+runs with GPT-6.3 Astra. Thirteen model and effort combinations covered all 11 tasks.
+One additional combination covered one task. The pilot accepted 99 of 144 results.
+Only 100 included a cost, so cost per accepted change is unknown.
+
+On 1 January, the [benchmark scorer](../../../scripts/README.md#coding-agent-benchmark)
+at `7d897b556` reproduced these totals with `bun --no-env-file run qa benchmark --score`.
+The input kept only the latest saved attempt per candidate and task, then filtered by
+UTC start date. This local recount cannot establish how many regressions or human
+corrections occurred.
+
+## Technical brief diagram validation (2026-12-25)
+
+All 22 Mermaid diagrams in [technical-brief.md](technical-brief.md) parse, and none needed a fix.
+This covers the brief as of commit `3aa46461dba93aded527264da023d7c52a886c6a` (6 October 2026). The
+change that adds this record edits only the brief's "Final document review" paragraph, so the
+diagrams and their line numbers are the same.
+
+The [26 September validation](reports/2026-09-26-final-brief-validation.md) parsed 21 diagrams. The
+owner-revocation sequence in section 9.3 was added after it, and the brief was edited again on 4 and
+6 October. That report stays as the record of the earlier review.
+
+- Parser: mermaid 11.12.2, the copy the docs site resolves through `@docusaurus/theme-mermaid`, under
+  jsdom 31.0.0.
+- Command: `node .plans/active/agent-messaging-channels/operations/parse-brief-diagrams.mjs`. It exits
+  non-zero if any diagram fails.
+
+| # | Line | Section | Type | Result |
+|---|---|---|---|---|
+| 1 | 108 | 3. System architecture | `flowchart-v2` | Pass |
+| 2 | 279 | 4.4 Media interpretation lifecycle | `sequence` | Pass |
+| 3 | 318 | 5.1 Reporting machine | `stateDiagram` | Pass |
+| 4 | 362 | 5.2 Review machine | `stateDiagram` | Pass |
+| 5 | 398 | 5.3 Identity and permission machines | `stateDiagram` | Pass |
+| 6 | 420 | 5.4 Jev decision tree | `flowchart-v2` | Pass |
+| 7 | 460 | 6.1 Identity and garden context | `er` | Pass |
+| 8 | 564 | 6.2 Drafts, evidence and execution | `er` | Pass |
+| 9 | 847 | 7.4 Client authentication and application-access machine | `stateDiagram` | Pass |
+| 10 | 868 | 7.5 Client exact-signing and receipt machine | `stateDiagram` | Pass |
+| 11 | 896 | 7.5a Client Kernel permission machine | `stateDiagram` | Pass |
+| 12 | 931 | 7.6 Client recovery machine | `stateDiagram` | Pass |
+| 13 | 982 | 8.1 Link a WhatsApp participant to an existing account | `sequence` | Pass |
+| 14 | 1013 | 8.2 Report and correct work in a DM | `sequence` | Pass |
+| 15 | 1054 | 8.3 Publish with an EOA or explicit sign-once choice | `sequence` | Pass |
+| 16 | 1087 | 8.3a Kernel permission at first submission, then chat-only reporting | `sequence` | Pass |
+| 17 | 1130 | 8.4 Steward approval or rejection | `sequence` | Pass |
+| 18 | 1181 | 8.5 Grant browser access, then authorize an exact action | `sequence` | Pass |
+| 19 | 1202 | 8.6 Relink after losing access to WhatsApp | `sequence` | Pass |
+| 20 | 1229 | 8.7 Future group binding or change | `sequence` | Pass |
+| 21 | 1312 | 9.3 Owner revocation without the Agent | `sequence` | Pass |
+| 22 | 1535 | 14. Future only: normal passkey login, optional wallet in Profile | `flowchart-v2` | Pass |
+
+Not rechecked: the generated HTML, the wireframes and browser layout. Parsing proves the syntax
+only, not that a diagram renders legibly or matches the implementation.
 
 ## Current build sequence
 

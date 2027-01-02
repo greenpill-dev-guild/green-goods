@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { readFileSync, readdirSync } from "node:fs";
 import { arbitrum, celo, mainnet, sepolia } from "viem/chains";
 import { blocked, expect, test } from "./qa-test";
@@ -7,6 +8,7 @@ const docs = "https://docs.greengoods.app";
 const root = new URL("../../", import.meta.url);
 const catalogPath = "/builders/quality/test-cases";
 interface CaseRow {
+  tab: string;
   id: string;
   area: string;
   scenario: string;
@@ -32,6 +34,69 @@ async function publishedWorkflows(): Promise<Map<string, string>> {
       .map((entry) => [entry.name, entry.download_url])
   );
 }
+
+// This checks what a contributor can read without provisioning a connected stack.
+test("QA-PREVIEW-DOCS-011 Builder setup paths, local ports and promotion steps", async ({ qa }) => {
+  const page = await qa.browser.context.newPage();
+  await page.goto(docs + "/builders/getting-started");
+  const article = page.locator("article");
+  const commands = (await article.locator("pre").allInnerTexts())
+    .join("\n")
+    .split("\n")
+    .map((line) => line.trim());
+  for (const command of [
+    "npm run setup -- --profile isolated",
+    "bun run dev:health -- web",
+    "bun run dev -- web",
+    "bun run dev:smoke -- web",
+    "npm run setup -- --profile host",
+    "bun run env:check",
+    "bun run dev:health",
+    "bun run dev",
+    "bun run dev:smoke",
+  ])
+    expect(commands).toContain(command);
+  for (const [surface, url] of [
+    ["App", "https://localhost:3001"],
+    ["Hub", "https://localhost:3002"],
+    ["Docs", "http://localhost:3003"],
+    ["Storybook", "http://localhost:3004"],
+  ] as const) {
+    const row = article.getByRole("row").filter({ hasText: surface });
+    await expect(row.getByRole("link", { name: url, exact: true })).toHaveAttribute("href", url);
+  }
+  await expect(article.locator("#environment")).toBeVisible();
+  await page.goto(docs + "/builders/how-to-contribute");
+  await expect(article).toContainText(/CI Gate.+Merge Gate/s);
+  await expect(article).toContainText(/develop.{1,90}production Agent/s);
+  await expect(article).toContainText(/promote.{1,20}develop to main/i);
+});
+
+// The catalog is public. Viewing another tester's history is outside this preview.
+test("QA-PREVIEW-QA-004 The published catalog pins the intended revision and separates rollout cases", async ({
+  qa,
+}) => {
+  const source = readFileSync(new URL("scripts/data/qa-test-catalog.json", root), "utf8");
+  const local = JSON.parse(source) as { cases: CaseRow[]; tabs: string[] };
+  const page = await qa.browser.context.newPage();
+  await page.goto("https://qa.greengoods.app/");
+  const live = await page.evaluate(async () => {
+    const response = await fetch("/catalog.json", { cache: "no-store" });
+    if (!response.ok) throw new Error("The QA catalog is unavailable.");
+    return (await response.json()) as { revision: string; cases: CaseRow[]; tabs: string[] };
+  });
+  expect(live.revision).toBe(createHash("sha256").update(source).digest("hex").slice(0, 12));
+  expect(live.tabs).toEqual(local.tabs);
+  expect(live.tabs).toContain("Rollout Readiness");
+  const active = local.cases.filter((row) => row.status !== "retired");
+  const ids = (cases: CaseRow[]) => cases.map((row) => row.id).sort();
+  expect(ids(live.cases)).toEqual(ids(active));
+  for (const tab of local.tabs) {
+    const expected = active.filter((row) => row.tab === tab);
+    expect(expected.length, tab).toBeGreaterThan(0);
+    expect(ids(live.cases.filter((row) => row.tab === tab)), tab).toEqual(ids(expected));
+  }
+});
 
 test("DOCS-028 Quality docs describe QA runs and match the deployed QA catalog", async ({ qa }) => {
   const page = await qa.browser.context.newPage();

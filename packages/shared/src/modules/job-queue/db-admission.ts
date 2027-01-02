@@ -1,6 +1,11 @@
 import type { Job, WorkJobPayload } from "../../types/job-queue";
 import { retryOnceAfterQuotaCleanup } from "../../utils/storage/quota";
-import { createJobMediaRows, findExistingWorkJob, serializeJobPayload } from "./db-media";
+import {
+  createJobMediaRows,
+  describeAttachments,
+  findExistingWorkJob,
+  serializeJobPayload,
+} from "./db-media";
 import type { JobQueueDatabase } from "./db-schema";
 import { trackPrivateQueueEvent } from "./job-analytics";
 import { workCompletionScope } from "./work-completions";
@@ -76,6 +81,17 @@ export async function admitStoredJob<T = unknown>(
   }
   const imageRows = await createJobMediaRows(id, job as Pick<Job, "kind" | "payload">, timestamp);
   jobData.payload = serializeJobPayload(jobData) as T;
+  if (jobData.kind === "work") {
+    jobData.attachments = describeAttachments(imageRows);
+    const payload = jobData.payload as WorkJobPayload;
+    const checkpoint = payload.uploadCheckpoint;
+    if (checkpoint?.expectedFiles !== undefined && checkpoint.expectedFiles !== imageRows.length) {
+      // Edits can add or remove attachments. Reuse cached files, but wait for the next
+      // encoding pass to report a total for this submission.
+      const { expectedFiles: _previousTotal, ...retained } = checkpoint;
+      payload.uploadCheckpoint = retained;
+    }
+  }
 
   try {
     return await retryOnceAfterQuotaCleanup(() =>
