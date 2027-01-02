@@ -1,5 +1,7 @@
 import type { PendingProof } from "@green-goods/shared/hooks/app-ui/commitment/usePendingProof";
 import messages from "@green-goods/shared/i18n/en.json";
+import es from "@green-goods/shared/i18n/es.json";
+import pt from "@green-goods/shared/i18n/pt.json";
 import type { Work } from "@green-goods/shared/types/domain";
 import { createIntl } from "react-intl";
 import { describe, expect, it } from "vitest";
@@ -168,6 +170,68 @@ describe("Pending rows", () => {
       kind: "needs",
       discardable: false,
     });
+  });
+
+  it("says how far a work's upload is, and what it waits for when nothing is uploading", () => {
+    const row = (state: string, overrides: Partial<PendingRowContext> = {}) => {
+      const built = submissionRow(queuedWork(state), true, { ...context, ...overrides });
+      if (built.type !== "work") throw new Error("expected a work row");
+      return built.card;
+    };
+    const uploading: Partial<PendingRowContext> = {
+      preparationOf: () => "working",
+      uploadProgressOf: () => ({ uploaded: 2, total: 3 }),
+    };
+
+    // No count until the upload has one, and none for work with no files.
+    expect(row("preparing").status).toBe("Preparing to upload");
+    for (const uploadProgressOf of [() => undefined, () => ({ uploaded: 0, total: 0 })])
+      expect(row("preparing", { uploadProgressOf }).status).toBe("Preparing to upload");
+    expect(row("preparing", uploading).status).toBe("2 of 3 files uploaded");
+
+    // A stopped upload names what it waits for, never a count that looks under way.
+    const waits = {
+      retrying: "Couldn't get it ready",
+      connection: "Waiting for a steady connection",
+      "data-saver": "Paused for Data Saver",
+      "app-update": "Waiting for an app update",
+    } as const;
+    for (const [wait, status] of Object.entries(waits))
+      expect(
+        row("preparing", { ...uploading, preparationOf: () => wait as keyof typeof waits }).status
+      ).toBe(status);
+    expect(row("preparing", { ...uploading, isOnline: false }).status).toBe(
+      "Uploads when you're connected"
+    );
+
+    // Every file uploaded is still not sent: only the work's own state moves it on.
+    const allUploaded = { ...uploading, uploadProgressOf: () => ({ uploaded: 3, total: 3 }) };
+    expect(row("preparing", allUploaded)).toMatchObject({
+      pill: "To upload",
+      status: "3 of 3 files uploaded",
+    });
+    expect(row("ready", allUploaded)).toMatchObject({
+      pill: "To upload",
+      status: "Nothing sent yet",
+    });
+    expect(row("checking-submission", allUploaded).status).toBe("Checking whether it was sent");
+  });
+
+  it.each([
+    ["en", messages, "1 of 1 file uploaded", "2 of 3 files uploaded"],
+    ["es", es, "1 de 1 archivo subido", "2 de 3 archivos subidos"],
+    // "Enviado" also means sent in Portuguese, and uploaded files are not sent work.
+    ["pt", pt, "1 de 1 arquivo carregado", "2 de 3 arquivos carregados"],
+  ])("counts uploaded files in %s", (locale, words, one, some) => {
+    const status = (uploaded: number, total: number) => {
+      const row = submissionRow(queuedWork("preparing"), true, {
+        ...context,
+        intl: createIntl({ locale, messages: words }),
+        uploadProgressOf: () => ({ uploaded, total }),
+      });
+      return row.type === "work" && row.card.status;
+    };
+    expect([status(1, 1), status(2, 3)]).toEqual([one, some]);
   });
 
   it("lists sent work as in review, and a review still on its way as being checked", () => {

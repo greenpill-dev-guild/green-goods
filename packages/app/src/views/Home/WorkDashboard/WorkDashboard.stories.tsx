@@ -56,7 +56,14 @@ const PHONE_VIEWPORT = {
 const MESSAGES = { en, es, pt } as const;
 type Locale = keyof typeof MESSAGES;
 
-type Moment = "all" | "afterCancel" | "afterDiscard" | "empty" | "takeUp" | "sendGaveUp";
+type Moment =
+  | "all"
+  | "afterCancel"
+  | "afterDiscard"
+  | "empty"
+  | "takeUp"
+  | "sendGaveUp"
+  | "uploadProgress";
 
 const EMPTY: PendingWorkFixture = {
   submissions: [],
@@ -101,8 +108,8 @@ const TAKE_UP_STATES = new Map<string, NonNullable<ReturnType<WorkUploads["statu
   ["job-mulch", { state: "take-up-failed" }],
 ]);
 
-/** Work queued on this phone whose send gave up, in the state its metadata records. */
-function gaveUp(id: string, title: string, actionUID: number, state: object): Work {
+/** Work queued on this phone, in the state its metadata records. */
+function queuedAs(id: string, title: string, actionUID: number, state: object): Work {
   return {
     ...forPromise(id, title, actionUID, hoursAgo(1)),
     metadata: JSON.stringify({ clientWorkId: `client-${id}`, ...state }),
@@ -115,9 +122,9 @@ function gaveUp(id: string, title: string, actionUID: number, state: object): Wo
  */
 const SEND_GAVE_UP: PendingWorkFixture = {
   submissions: [
-    gaveUp("job-compost", "Compost Turn", 2, { submissionState: "retry-required" }),
-    gaveUp("job-mulch", "Mulching", 4, { submissionState: "reverted" }),
-    gaveUp("job-seedling", "Seedling Transplant", 5, {
+    queuedAs("job-compost", "Compost Turn", 2, { submissionState: "retry-required" }),
+    queuedAs("job-mulch", "Mulching", 4, { submissionState: "reverted" }),
+    queuedAs("job-seedling", "Seedling Transplant", 5, {
       submissionState: "blocked",
       blockedReason: "batch-reverted",
     }),
@@ -129,6 +136,29 @@ const SEND_GAVE_UP: PendingWorkFixture = {
   onPhone: 3,
 };
 
+/**
+ * Four works of three photos each, two of them identical, on their way to ready: not counted
+ * yet, two photos uploaded, stopped after two, and ready for Upload all.
+ */
+const UPLOAD_PROGRESS: PendingWorkFixture = {
+  submissions: [
+    queuedAs("job-compost", "Compost Turn", 2, { submissionState: "preparing" }),
+    queuedAs("job-mulch", "Mulching", 4, { submissionState: "preparing" }),
+    queuedAs("job-seedling", "Seedling Transplant", 5, { submissionState: "preparing" }),
+    queuedAs("job-edging", "Path Edging", 6, { submissionState: "ready" }),
+  ],
+  drafts: [],
+  proofs: [],
+  linkedWorkIds: new Set(),
+  linkedWorkUIDs: new Set(),
+  onPhone: 4,
+};
+const UPLOADED_FILES = new Map([
+  ["job-mulch", { uploaded: 2, total: 3 }],
+  ["job-seedling", { uploaded: 2, total: 3 }],
+  ["job-edging", { uploaded: 3, total: 3 }],
+]);
+
 const fixtureAt = (moment: Moment, documentationPhoto = false) =>
   moment === "empty"
     ? EMPTY
@@ -136,7 +166,9 @@ const fixtureAt = (moment: Moment, documentationPhoto = false) =>
       ? TAKE_UP_CHAIN
       : moment === "sendGaveUp"
         ? SEND_GAVE_UP
-        : pendingWorkFixture(moment, documentationPhoto);
+        : moment === "uploadProgress"
+          ? UPLOAD_PROGRESS
+          : pendingWorkFixture(moment, documentationPhoto);
 
 /** Work in a garden the steward reviews, and a review of theirs still on this phone. */
 function gardenWork(id: string, title: string, overrides: Partial<Work> = {}): Work {
@@ -251,6 +283,9 @@ function DashboardFrame({
           decisions={decisions}
           uploads={{
             pausedForDataSaver: uploads?.pausedForDataSaver ?? false,
+            preparationOf: (jobId) => (jobId === "job-seedling" ? "retrying" : "working"),
+            uploadProgressOf: (jobId) =>
+              moment === "uploadProgress" ? UPLOADED_FILES.get(jobId) : undefined,
             statusOf: (jobId) => (moment === "takeUp" ? TAKE_UP_STATES.get(jobId) : undefined),
             decisionFor: (workId) => {
               const decided = decisions.find((work) => work.id === workId);
@@ -650,6 +685,30 @@ export const PendingDidntSendSpanish: Story = {
 
 export const PendingDidntSendPortuguese: Story = {
   args: { moment: "sendGaveUp" },
+  parameters: { locale: "pt" },
+};
+
+/** A work's row says how many files uploaded, what a stopped upload waits for, and never sent. */
+export const PendingUploadProgress: Story = {
+  tags: ["storybook-ci"],
+  args: { moment: "uploadProgress", uploads: READY },
+  play: async ({ canvasElement }) => {
+    // The sheet draws in a portal, so its rows are found from the page body.
+    const body = within(canvasElement.ownerDocument.body);
+    await expect(await body.findByText("2 of 3 files uploaded")).toBeVisible();
+    await expect(body.getByText("Preparing to upload")).toBeVisible();
+    await expect(body.getByText("Couldn't get it ready")).toBeVisible();
+    await expect(body.getByText("Nothing sent yet")).toBeVisible();
+  },
+};
+
+export const PendingUploadProgressSpanish: Story = {
+  args: { moment: "uploadProgress", uploads: READY },
+  parameters: { locale: "es" },
+};
+
+export const PendingUploadProgressPortuguese: Story = {
+  args: { moment: "uploadProgress", uploads: READY },
   parameters: { locale: "pt" },
 };
 
