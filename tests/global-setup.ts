@@ -1,5 +1,6 @@
 import { chromium, type Page } from "@playwright/test";
 import { resolvePlaywrightApps, shouldUsePlaywrightIndexer } from "./fixtures/playwright-services";
+import { setupAuthenticatedClient } from "./helpers/test-utils";
 
 function envFlag(name: string): boolean {
   return process.env[name]?.toLowerCase() === "true";
@@ -17,6 +18,23 @@ async function warmClientBoot(page: Page, clientUrl: string): Promise<void> {
   await page.getByTestId("login-button").waitFor({ timeout: 120_000 });
   console.log(
     `  🔥 Client (port 3001) - PWA login booted in ${((Date.now() - startedAt) / 1000).toFixed(1)}s`
+  );
+
+  // The production preview has no dev mock auth, and its modules are already built.
+  if (envFlag("PLAYWRIGHT_PWA_PREVIEW")) return;
+
+  // Login leaves the signed-in shell uncompiled. On a CI runner that compile took up to 24 of a
+  // spec's 30 seconds, and a reconnect probe sent during it waited on the busy server.
+  const shellStartedAt = Date.now();
+  await setupAuthenticatedClient(page);
+  await page.goto(`${clientUrl}/home?presentation=pwa`, {
+    waitUntil: "domcontentloaded",
+    timeout: 120_000,
+  });
+  // The launcher enables once the sheets Home preloads have arrived.
+  await page.locator('[data-testid="work-dashboard-button"]:enabled').waitFor({ timeout: 120_000 });
+  console.log(
+    `  🔥 Client (port 3001) - signed-in shell booted in ${((Date.now() - shellStartedAt) / 1000).toFixed(1)}s`
   );
 }
 
@@ -121,7 +139,7 @@ async function globalSetup() {
       }
     }
 
-    if (selectedApps.client) {
+    if (selectedApps.app) {
       try {
         await warmClientBoot(page, `${protocol}://localhost:3001`);
       } catch (error) {
@@ -132,7 +150,7 @@ async function globalSetup() {
       }
     }
 
-    if (selectedApps.admin) {
+    if (selectedApps.hub) {
       try {
         await page.goto(`${protocol}://localhost:3002`, { timeout: 5000 });
         console.log("  ✅ Admin (port 3002) - available");

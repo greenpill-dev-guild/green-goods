@@ -1,4 +1,6 @@
+import { chromium } from "@playwright/test";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import globalSetup from "../global-setup";
 import {
   REPORTING_DRIVER_PORT,
   REPORTING_DRIVER_URL,
@@ -80,6 +82,53 @@ describe("Playwright service selection", () => {
       })
     ).toBe(false);
     expect(shouldUsePlaywrightIndexer({})).toBe(true);
+  });
+});
+
+// Global setup compiles each selected app before a spec's 30 seconds start. It reads the selection
+// by key, and nothing typechecks tests/, so a renamed key once skipped every warm-up in silence.
+describe("global setup warm-up", () => {
+  const originalArgv = process.argv;
+  afterEach(() => {
+    process.argv = originalArgv;
+    vi.unstubAllEnvs();
+    vi.restoreAllMocks();
+  });
+
+  it.each([
+    { project: "mobile-safari", preview: "false", paths: [":3001/home/login", ":3001/home"] },
+    { project: "pwa-preview", preview: "true", paths: [":3001/home/login"] },
+    { project: "hub-ci", preview: "false", paths: [":3002/", ":3002/review"] },
+  ])("boots what $project opens", async ({ project, preview, paths }) => {
+    process.argv = ["node", "playwright", "test", `--project=${project}`];
+    vi.stubEnv("CI", "true");
+    vi.stubEnv("SKIP_INDEXER", "true");
+    vi.stubEnv("SKIP_HEALTH_CHECK", "false");
+    vi.stubEnv("PLAYWRIGHT_PWA_PREVIEW", preview);
+    const visited: string[] = [];
+    const locator = { waitFor: async () => {}, count: async () => 0 };
+    const context = { newPage: async () => page, setStorageState: async () => {} };
+    const page = {
+      goto: async (url: string) => {
+        const { port, pathname } = new URL(url);
+        visited.push(`:${port}${pathname}`);
+      },
+      context: () => context,
+      getByTestId: () => locator,
+      locator: () => locator,
+      addInitScript: async () => {},
+      route: async () => {},
+      waitForFunction: async () => {},
+    };
+    vi.spyOn(chromium, "launch").mockResolvedValue({
+      newContext: async () => context,
+      close: async () => {},
+    } as never);
+    vi.spyOn(console, "log").mockImplementation(() => {});
+
+    await globalSetup();
+
+    expect(visited).toEqual(paths);
   });
 });
 
