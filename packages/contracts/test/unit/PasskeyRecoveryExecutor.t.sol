@@ -476,7 +476,94 @@ contract PasskeyRecoveryExecutorTest is Test {
         executor.requestRecovery(address(account), key, deadline, approval);
     }
 
+    function testReplay_aLaterRecoveryBackToTheSameKeyHasItsOwnSequence() public {
+        IPasskeyRecoveryExecutor.PasskeyKey memory first = _replacement();
+        IPasskeyRecoveryExecutor.PasskeyKey memory second =
+            IPasskeyRecoveryExecutor.PasskeyKey(GX, GY, keccak256("second replacement"));
+
+        // The third recovery installs the same key as the first. A directory holding the first
+        // receipt can only tell that it is stale by the sequence.
+        for (uint64 sequence = 1; sequence <= 3; sequence++) {
+            IPasskeyRecoveryExecutor.PasskeyKey memory key = sequence == 2 ? second : first;
+            vm.prank(guardian);
+            executor.requestRecovery(address(account), key, 0, "");
+            vm.warp(executor.pendingRecoveryOf(address(account)).executeAfter);
+            vm.expectEmit(true, true, true, true, address(executor));
+            emit PasskeyRecovered(address(account), sequence, guardian, key.pubKeyX, key.pubKeyY, key.authenticatorIdHash);
+            executor.executeRecovery(address(account), key);
+            assertEq(executor.recoveryCount(address(account)), sequence);
+            assertEq(_currentKeyX(), key.pubKeyX);
+        }
+    }
+
+    // ───────────── Events a member is alerted from ─────────────
+
+    function testEvents_aRequestNamesItsKeyAndWhenItCanRun() public {
+        IPasskeyRecoveryExecutor.PasskeyKey memory key = _replacement();
+        vm.expectEmit(true, true, true, true, address(executor));
+        emit IPasskeyRecoveryExecutor.RecoveryRequested(
+            address(account),
+            1,
+            keccak256(abi.encode(G2X, G2Y, key.authenticatorIdHash)),
+            uint48(block.timestamp) + DELAY,
+            G2X,
+            G2Y,
+            key.authenticatorIdHash
+        );
+        vm.prank(guardian);
+        executor.requestRecovery(address(account), key, 0, "");
+    }
+
+    /// @dev Only a cancel emits RecoveryCancelled. Changing or removing the guardian also ends a
+    /// pending request, and says so with the guardian's own event.
+    function testEvents_everyWayToStopARequestIsVisible() public {
+        IPasskeyRecoveryExecutor.PasskeyKey memory key = _replacement();
+
+        vm.startPrank(guardian);
+        executor.requestRecovery(address(account), key, 0, "");
+        vm.expectEmit(true, true, true, true, address(executor));
+        emit IPasskeyRecoveryExecutor.RecoveryCancelled(address(account), 1, guardian);
+        executor.cancelRecovery(address(account));
+
+        executor.requestRecovery(address(account), key, 0, "");
+        vm.stopPrank();
+        vm.expectEmit(true, true, true, true, address(executor));
+        emit IPasskeyRecoveryExecutor.RecoveryCancelled(address(account), 2, address(account));
+        vm.prank(address(account));
+        executor.cancelRecovery(address(account));
+
+        vm.prank(guardian);
+        executor.requestRecovery(address(account), key, 0, "");
+        uint256 deadline = block.timestamp + 1 hours;
+        bytes memory consent = _consent(address(account), guardian, DELAY, deadline, guardianKey);
+        vm.expectEmit(true, true, true, true, address(executor));
+        emit IPasskeyRecoveryExecutor.GuardianEnrolled(address(account), guardian, 4, DELAY);
+        vm.prank(address(account));
+        executor.setGuardian(guardian, DELAY, deadline, consent);
+        assertEq(executor.pendingRecoveryOf(address(account)).keyHash, bytes32(0));
+
+        vm.prank(guardian);
+        executor.requestRecovery(address(account), key, 0, "");
+        vm.expectEmit(true, true, true, true, address(executor));
+        emit IPasskeyRecoveryExecutor.GuardianRemoved(address(account), guardian, 5);
+        account.uninstall(address(executor));
+        assertEq(executor.pendingRecoveryOf(address(account)).keyHash, bytes32(0));
+    }
+
     // ───────────── Cancellation ─────────────
+
+    function testCancel_byTheAccountStillWorksOnceTheDelayHasPassed() public {
+        IPasskeyRecoveryExecutor.PasskeyKey memory key = _replacement();
+        vm.prank(guardian);
+        executor.requestRecovery(address(account), key, 0, "");
+
+        // The request can already run, but nobody has run it: the current passkey keeps its veto.
+        vm.warp(block.timestamp + DELAY + 1);
+        account.call(address(executor), abi.encodeCall(PasskeyRecoveryExecutor.cancelRecovery, (address(account))));
+        vm.expectRevert(IPasskeyRecoveryExecutor.NoPendingRecovery.selector);
+        executor.executeRecovery(address(account), key);
+        assertEq(_currentKeyX(), GX);
+    }
 
     function testCancel_byTheAccountHoldsAfterTheDelayAndKillsTheApproval() public {
         IPasskeyRecoveryExecutor.PasskeyKey memory key = _replacement();
