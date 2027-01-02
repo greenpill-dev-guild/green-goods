@@ -775,6 +775,60 @@ describe("useGardenCommitmentController", () => {
     expect(result.current.takeUpOpen).toBe(false);
   });
 
+  it("PWA-103 clears the steward's list and stays open to another gardener once the ask is declined", () => {
+    const requester = "0x3333333333333333333333333333333333333333" as Address;
+    const neighbour = "0x4444444444444444444444444444444444444444" as Address;
+    mocks.commitmentQuery.detail = commitmentDetailFixture({
+      commitment: commitmentFixture({
+        derivedState: "OFFERED",
+        onchainState: "OFFERED",
+        creator: MARIA,
+        leadProvider: MARIA,
+        claimMode: "APPROVAL_GATED",
+      }),
+      contributors: [],
+    });
+    mocks.pool = poolFixture({ poolType: "GARDEN", garden: DEMO_GARDEN });
+    mocks.gardens = [
+      {
+        id: DEMO_GARDEN,
+        name: "Host Garden",
+        gardeners: [requester, neighbour],
+        stewards: [TUNDE],
+      },
+    ];
+    const ask = (state: "PENDING" | "DECLINED") =>
+      claimFixture({ requestedBy: requester, claimant: requester, requestedAt: 1, state });
+    const read = (viewer: Address, role: "steward" | "gardener") => {
+      mocks.viewer = viewer;
+      mocks.roleAnswers = new Map([[`${DEMO_GARDEN.toLowerCase()}:${role}`, true]]);
+      return renderHook(() =>
+        useGardenCommitmentController({
+          chainId: DEMO_CHAIN_ID,
+          commitmentId: 1001n,
+          routeGarden: DEMO_GARDEN,
+        })
+      ).result.current;
+    };
+
+    mocks.claimRequests = [ask("PENDING")];
+    expect(read(TUNDE, "steward").pendingClaimRequests).toHaveLength(1);
+
+    mocks.claimRequests = [ask("DECLINED")];
+    const steward = read(TUNDE, "steward");
+    expect(steward.pendingClaimRequests).toEqual([]);
+    expect(steward.takeUpPending).toBe(false);
+    expect(read(requester, "gardener")).toMatchObject({
+      ownRequest: { state: "DECLINED" },
+      canAskAgain: true,
+    });
+    expect(read(neighbour, "gardener")).toMatchObject({
+      ownRequest: null,
+      takeUpOpen: true,
+      actKind: "askToTakeUp",
+    });
+  });
+
   it("offers Ask Again only while the reader may still take the commitment up", () => {
     // The claim panel offers Ask Again beside a declined request. Asking again
     // is a take-up too, so it needs the same membership.
