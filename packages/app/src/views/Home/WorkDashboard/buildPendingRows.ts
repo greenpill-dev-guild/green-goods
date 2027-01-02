@@ -1,6 +1,10 @@
 import type { PendingProof } from "@green-goods/shared/hooks/app-ui/commitment/usePendingProof";
 import type { DraftWithImages } from "@green-goods/shared/hooks/work/useDrafts";
-import type { WorkUploads } from "@green-goods/shared/hooks/work/useWorkUploads";
+import type {
+  ItemPreparation,
+  UploadProgress,
+  WorkUploads,
+} from "@green-goods/shared/hooks/work/useWorkUploads";
 import type { Work } from "@green-goods/shared/types/domain";
 import { SEND_STAGE_WORDS } from "@green-goods/shared/modules/transactions/send-stage";
 import { toWorkDisplayTitle } from "@green-goods/shared/utils/work/workTitles";
@@ -9,6 +13,7 @@ import { formatAgo, formatRowDay, formatSavedMeta } from "@/components/Cards/Wor
 import type { PendingCardKind, PendingCardProps } from "@/components/Cards/Work/PendingCard";
 import {
   blockedShortReasonMessage,
+  PREPARATION_WAIT_TITLES,
   type QueuedWorkState,
   readQueuedWorkState,
 } from "@/components/Cards/Work/queuedWorkCopy";
@@ -40,6 +45,10 @@ export interface PendingRowContext {
   intl: IntlShape;
   isOnline: boolean;
   pausedForDataSaver: boolean;
+  /** What preparation is doing for work not ready yet; absent, it reads as being prepared. */
+  preparationOf?: (work: Work) => ItemPreparation;
+  /** How many of the work's files have uploaded, once its upload has counted them. */
+  uploadProgressOf?: (work: Work) => UploadProgress | undefined;
   /**
    * The reader sends queued proof themselves (a wallet sign-in). Nothing sends
    * or checks it for them, so its row never says it will.
@@ -124,6 +133,27 @@ function didntSendCard(base: Pick<RowCard, "title" | "meta" | "marker">, intl: I
 const BATCH_REVERTED = "batch-reverted";
 
 /**
+ * Where work being prepared stands: what it waits for, or how many of its files have uploaded.
+ * Files uploaded are not work sent, so even a full count never says sent or ready.
+ */
+function preparingStatus(
+  work: Work,
+  { submissionState }: QueuedWorkState,
+  { intl, isOnline, preparationOf, uploadProgressOf }: PendingRowContext
+): string {
+  // A photo still converting says so either way; plain preparation needs the connection.
+  if (submissionState === "photo-pending") return message(intl, "app.uploads.state.photoPending");
+  if (!isOnline) return message(intl, "app.pending.status.uploadsWhenConnected");
+  const preparation = preparationOf?.(work) ?? "working";
+  if (preparation !== "working") return intl.formatMessage(PREPARATION_WAIT_TITLES[preparation]);
+  const progress = uploadProgressOf?.(work);
+  // Work with no files has nothing to count.
+  return progress?.total
+    ? message(intl, "app.pending.status.filesUploaded", { ...progress })
+    : message(intl, "app.uploads.state.preparing");
+}
+
+/**
  * Your own work: on this phone it says where its upload stands, the way its
  * page does; once on the record it waits for a review (O2).
  */
@@ -202,17 +232,7 @@ export function submissionRow(
           ? toUpload(message(intl, "app.pending.status.uploadingNow"), true)
           : checkingCard(saved, context, state);
       case "preparing":
-        // A photo still converting says so either way; plain preparation needs the connection.
-        return toUpload(
-          state.submissionState === "photo-pending"
-            ? message(intl, "app.uploads.state.photoPending")
-            : message(
-                intl,
-                context.isOnline
-                  ? "app.uploads.state.preparing"
-                  : "app.pending.status.uploadsWhenConnected"
-              )
-        );
+        return toUpload(preparingStatus(work, state, context));
       default:
         return toUpload(
           message(

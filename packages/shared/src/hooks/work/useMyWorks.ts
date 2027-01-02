@@ -29,6 +29,7 @@ import { jobQueueDB } from "../../modules/job-queue/db";
 import { retireWorkCompletionSnapshots } from "../../modules/job-queue/work-completions";
 import { logger } from "../../modules/app/logger";
 import { useLiveQuery } from "../utils/useLiveQuery";
+import { useQueuedWorkReread } from "./useQueuedWorkReread";
 import { useSendingWork } from "./useSendingWork";
 import { useWorkVisibility, workVisibilityQuery } from "./useWorkVisibility";
 
@@ -214,6 +215,8 @@ export function useMyWorks(options: UseMyWorksOptions = {}) {
       if (event === "job:completed") void queryClient.invalidateQueries({ queryKey });
     }
   );
+  // Preparation's answers raise no queue event, so the events above miss them.
+  useQueuedWorkReread(includeOffline ? activeAddress : null, localKey);
   // Own work opens offline from any garden list already downloaded, whether a
   // garden screen or background preparation fetched it; the personal dashboard
   // does not need to have been opened first.

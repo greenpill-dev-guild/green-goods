@@ -14,6 +14,7 @@ import { type MessageDescriptor, useIntl } from "react-intl";
 
 import {
   blockedReasonMessage,
+  PREPARATION_WAIT_TITLES,
   queuedWorkDetailMessage,
   readQueuedWorkState,
 } from "@/components/Cards/Work/queuedWorkCopy";
@@ -35,25 +36,25 @@ const PREPARATION_WAITS: Record<Exclude<ItemPreparation, "working">, NoticeCopy>
   retrying: {
     variant: "warning",
     icon: <RiErrorWarningLine className={ICON} aria-hidden="true" />,
-    title: { id: "app.work.notice.retrying.title" },
+    title: PREPARATION_WAIT_TITLES.retrying,
     body: { id: "app.work.notice.retrying.body" },
   },
   connection: {
     variant: "info",
     icon: <RiTimeLine className={ICON} aria-hidden="true" />,
-    title: { id: "app.work.notice.connection.title" },
+    title: PREPARATION_WAIT_TITLES.connection,
     body: { id: "app.work.notice.connection.body" },
   },
   "data-saver": {
     variant: "info",
     icon: <RiTimeLine className={ICON} aria-hidden="true" />,
-    title: { id: "app.work.notice.dataSaver.title" },
+    title: PREPARATION_WAIT_TITLES["data-saver"],
     body: { id: "app.work.notice.dataSaver.body" },
   },
   "app-update": {
     variant: "info",
     icon: <RiTimeLine className={ICON} aria-hidden="true" />,
-    title: { id: "app.work.notice.update.title" },
+    title: PREPARATION_WAIT_TITLES["app-update"],
     body: { id: "app.work.notice.update.body" },
   },
 };

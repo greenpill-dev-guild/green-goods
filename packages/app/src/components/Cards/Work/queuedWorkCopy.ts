@@ -2,6 +2,7 @@ import {
   type LiveSendStageReport,
   SEND_STAGE_WORDS,
 } from "@green-goods/shared/modules/transactions/send-stage";
+import type { ItemPreparation } from "@green-goods/shared/hooks/work/useWorkUploads";
 import type { MessageDescriptor } from "react-intl";
 
 /** Where a queued work stands, as its metadata records it. */
@@ -224,6 +225,14 @@ export function queuedWorkStatusMessage({
       return undefined;
   }
 }
+
+/** What a work waits on when preparation is not working on it, in its page's notice and its row. */
+export const PREPARATION_WAIT_TITLES = {
+  retrying: { id: "app.work.notice.retrying.title" },
+  connection: { id: "app.work.notice.connection.title" },
+  "data-saver": { id: "app.work.notice.dataSaver.title" },
+  "app-update": { id: "app.work.notice.update.title" },
+} satisfies Record<Exclude<ItemPreparation, "working">, MessageDescriptor>;
 
 /**
  * The line under a queued work that says what it waits for. A ready, sent, or
