@@ -5,6 +5,7 @@ import { resolve } from "node:path";
 import test from "node:test";
 
 import { expectedWorkflowNames, latestRunsByName, runGate } from "./ci-gate.mjs";
+import { readPinnedNodeVersion } from "../lib/dev-shared.js";
 import { loadPolicy, SHARED_CRITICAL_RULE_ID } from "./select-validation.mjs";
 
 const silentLogger = {
@@ -273,7 +274,7 @@ test("CI Gate pins Node and runs every standard-library validation fixture", () 
     ciGateWorkflow,
     /uses:\s*actions\/setup-node@[a-f0-9]{40}\b/,
   );
-  assert.equal(ciGateWorkflow.match(/node-version:\s*["']([^"']+)["']/)?.[1], loadPolicy().toolchain.node);
+  assert.equal(ciGateWorkflow.match(/node-version:\s*["']([^"']+)["']/)?.[1], readPinnedNodeVersion(resolve(import.meta.dirname, "../..")));
   assert.match(
     ciGateWorkflow,
     /node --test scripts\/quality\/select-validation\.test\.mjs scripts\/dev\/ci-local\.test\.mjs scripts\/dev\/surface-leases\.test\.mjs scripts\/quality\/ci-gate\.test\.mjs scripts\/quality\/check-react-patterns\.test\.mjs/,

@@ -38,7 +38,8 @@ guide explains the area you will edit.
 
 ## Manual setup
 
-Use **Node 22** and Git. Exact tool versions are pinned in [.mise.toml](.mise.toml).
+Use Git and the exact **Node 22** release pinned in [.mise.toml](.mise.toml). Setup stops
+on any other version.
 Use macOS or Linux; on Windows, use WSL2. Team full-stack development also needs
 OrbStack or Docker. Contract work requires the pinned Foundry version.
 

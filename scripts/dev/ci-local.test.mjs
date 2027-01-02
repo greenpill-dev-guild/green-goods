@@ -7,7 +7,15 @@ import test from "node:test";
 import * as ciLocal from "./ci-local.js";
 import { acquireTestLease } from "./test-lease.mjs";
 
-import { clearRepositoryLocalGitVariables, fixtureGitEnvironment } from "../lib/dev-shared.js";
+import {
+  clearRepositoryLocalGitVariables,
+  fixtureGitEnvironment,
+  inspectPinnedBun,
+  inspectPinnedNode,
+  readEnginesNodeFloor,
+  readPinnedBunVersion,
+  readPinnedNodeVersion,
+} from "../lib/dev-shared.js";
 import { FROZEN_ALLOWLIST } from "../quality/check-source-structure.js";
 import { resolveGitInputs, selectValidation } from "../quality/select-validation.mjs";
 import {
@@ -23,6 +31,7 @@ import {
   loadPassingReceiptStore,
   needsFocusReport,
   parseArguments,
+  pinnedCiNodeVersion,
   runCommandCheck,
   savePassingReceiptStore,
   validateAttestation,
@@ -64,7 +73,7 @@ test("ci-local re-entry is wired only inside the direct-run guard", () => {
   assert.match(guardedEntrypoint, /GREEN_GOODS_CI_LOCAL_NODE_REEXEC/);
   assert.match(guardedEntrypoint, /reexecUnderCompatibleNodeIfNeeded\(\{/);
   assert.match(guardedEntrypoint, /GREEN_GOODS_CI_LOCAL_COMPAT_REEXEC/);
-  // The compat re-exec must test the exact policy pin, not merely a runnable range: the
+  // The compat re-exec must test the exact .mise.toml pin, not merely a runnable range: the
   // selector compares the toolchain exactly, so a near-pin Node blocks every check.
   assert.match(guardedEntrypoint, /pinnedCiNodeVersion\(\)/);
   assert.match(guardedEntrypoint, /isSupported: \(version\) => isPinnedCiNodeVersion\(version, pinnedNode\)/);
@@ -742,6 +751,35 @@ test("the gate re-execs unless the running Node is the pinned version itself", (
   // Without a readable pin it falls back to the runnable range rather than refusing to run.
   assert.equal(isPinnedCiNodeVersion("22.22.0", null), true);
   assert.equal(isPinnedCiNodeVersion("21.0.0", null), false);
+});
+
+test("setup, the doctor and the local gate give every Node and Bun the same verdict", () => {
+  const root = join(import.meta.dirname, "../..");
+  const node = readPinnedNodeVersion(root);
+  const bun = readPinnedBunVersion(root);
+  const nextPatch = (version) => version.replace(/\d+$/, (patch) => String(Number(patch) + 1));
+  const gateBlockers = (toolchain) =>
+    selectValidation({
+      intent: "qa",
+      changedPaths: ["docs/docs/builders/getting-started.mdx"],
+      environment: { toolchain, capabilities: { dependencies: true } },
+    }).environmentBlockers.map((blocker) => blocker.capability);
+
+  assert.equal(pinnedCiNodeVersion(), node);
+  // The engines floor is the version setup and the doctor used to pass while the gate blocked it.
+  for (const version of [node, nextPatch(node), readEnginesNodeFloor(root), "99.0.0"]) {
+    const accepted = version === node;
+    const setup = inspectPinnedNode({ pinned: node, bunRuntime: "", interpreterNode: version, exists: () => false });
+    assert.equal(setup.state, accepted ? "matched" : "mismatched", version);
+    assert.equal(isPinnedCiNodeVersion(version, node), accepted, version);
+    assert.deepEqual(gateBlockers({ node: version, bun }), accepted ? [] : ["toolchain.node"], version);
+  }
+  for (const version of [bun, nextPatch(bun), "99.0.0"]) {
+    const accepted = version === bun;
+    const setup = inspectPinnedBun({ pinned: bun, env: { PATH: "/fixture" }, exists: () => true, probe: () => version });
+    assert.equal(setup.state, accepted ? "matched" : "mismatched", version);
+    assert.deepEqual(gateBlockers({ node, bun: version }), accepted ? [] : ["toolchain.bun"], version);
+  }
 });
 
 test("post-commit push receipt reuse is exact and invalidates on tree or policy drift", async () => {
