@@ -59,6 +59,7 @@ import { getGardens } from "../../modules/data/greengoods";
 import { cancellableReader, greenGoodsIndexer } from "../../modules/data/graphql-client";
 import { confirmLastApprovedWorks, fetchListedApprovedWorks } from "./listedApprovedWorks";
 import { PublicRefreshError, publicData, publicPlaceholder } from "./publicRefresh";
+import type { Address } from "../../types/domain";
 import { publicGardenHelpers } from "./usePublicGardens";
 
 /** `attestationCount` is `null` when it could not be established; see the file header. */
@@ -68,7 +69,7 @@ export interface PublicStats {
   fieldNoteCount: number;
   attestationCount: number | null;
   /** The assessments behind `attestationCount`, so a later read can check them again. */
-  assessments?: readonly { id: string; gardenAddress: string }[];
+  assessments?: readonly { id: string; gardenAddress: Address }[];
 
   // These remain `undefined` in v1; see file header for the data-source
   // requirements that would unlock each metric.

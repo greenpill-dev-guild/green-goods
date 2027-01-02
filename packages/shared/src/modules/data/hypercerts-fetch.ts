@@ -388,8 +388,7 @@ export async function getGardenHypercerts(
         claimedUnits: BigInt((record.claimedUnits as string | number | bigint | undefined) ?? 0),
         attestationCount: Number(record.attestationCount ?? 0),
         attestationUIDs: (record.attestationUIDs as string[] | null | undefined) ?? undefined,
-        commitmentEntityIds:
-          (record.commitmentEntityIds as string[] | null | undefined) ?? undefined,
+        commitmentEntityIds: (record.commitmentEntityIds ?? undefined) as string[] | undefined,
         status: recordStatus,
         // Note: Claims are fetched separately via getHypercertClaims() due to Envio schema constraints
         allowlistEntries: [],
@@ -470,22 +469,17 @@ export async function getHypercertById(
 
   const record = items[0] as Record<string, unknown>;
   const gardenId = (record.garden as string | undefined) ?? "";
-  const hypercertIdStr = String(record.id ?? "");
 
   // Claims have their own table (Envio doesn't support entity arrays), and the record keeps only
   // its attestations' UIDs, so both are read separately.
   const attestationUIDs = (record.attestationUIDs as string[] | null | undefined) ?? [];
   const [allowlistEntries, attestations] = await Promise.all([
-    readPart(
-      "allowlistEntries",
-      getHypercertClaims(hypercertIdStr, reader),
-      held?.allowlistEntries
-    ),
+    readPart("allowlistEntries", getHypercertClaims(hypercertId, reader), held?.allowlistEntries),
     readPart("attestations", getAttestationsByUIDs(attestationUIDs), held?.attestations),
   ]);
 
   return {
-    id: hypercertIdStr,
+    id: String(record.id ?? ""),
     tokenId: BigInt((record.tokenId as string | number | bigint | undefined) ?? 0),
     gardenId,
     metadataUri: String(record.metadataUri ?? ""),
