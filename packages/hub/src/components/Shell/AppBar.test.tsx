@@ -20,6 +20,16 @@ describe("Grove in the Hub header", () => {
     expect(screen.queryByRole("button", { name: /Grove/ })).toBeNull();
   });
 
+  it("keeps Manage Grove selected when the last item is cleared", () => {
+    const entry = { page: "manage", onOpen: vi.fn() } as const;
+    const { rerender } = render(bar({ ...entry, needsAttention: true }));
+    expect(screen.getByRole("button", { name: /items to check/ })).toBeTruthy();
+    rerender(bar({ ...entry, needsAttention: false }));
+    const current = screen.getByRole("button", { name: "Open Grove" });
+    expect(current.getAttribute("aria-current")).toBe("page");
+    expect(current.querySelector('[data-slot="grove-notice"]')).toBeNull();
+  });
+
   it.each([
     false,
     true,
