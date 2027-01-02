@@ -1,7 +1,7 @@
 {
   "$generated": "GENERATED FILE: do not edit. Run `node scripts/docs/generate.mjs` or `node scripts/docs/generate.mjs --scope design`.",
   "generator": "scripts/docs/generate.mjs",
-  "digest": "sha256:c9d3d9dd30628b1044eb29bd218cac76641634369c0f871c7e55f84a589555cc",
+  "digest": "sha256:0ac690ce267274e2070423bdb126cc8f12ca99081b58c8dd64f0261ae1a229b8",
   "source": "DESIGN.md",
   "name": "Green Goods Warm Earth Core",
   "colors": {

@@ -309,7 +309,7 @@ The Green Goods Website uses the same button and field system as the installed a
 ## Do's and Don'ts
 
 **Do:**
-- Test browser layouts at 1440px, 1024px, 768px, 375px, and 320px wide, and on a phone held sideways (844 × 390), in English, Spanish, and Portuguese. Root `DESIGN.md` § Viewport and Language Checks owns the sizes, the languages for each, and the header and hero collision checks.
+- Test browser layouts at 1440px, 1024px, 768px, 375px, and 320px wide, and on a phone held sideways (844 × 390), in the languages root `DESIGN.md` § Viewport and Language Checks names for each: English, Spanish, and Portuguese up to 768px and sideways, then English and the longer of the other two from 1024px. That section also owns the header and hero collision checks.
 - Check the header's links at 768px and 844px in every language: the full links start at 768px, so that is where longer labels have the least room.
 - Check the reporting ceremony pages at 568 × 320 too. On a screen 320px tall or less their bars stop sticking, so the page keeps room to read.
 - Let real garden imagery carry the first impression.
