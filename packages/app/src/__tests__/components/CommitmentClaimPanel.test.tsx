@@ -3,6 +3,7 @@ import {
   claimFixture,
   commitmentFixture,
 } from "@green-goods/shared/__tests__/test-utils/commitment-pooling-fixtures";
+import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { renderWithProviders, screen } from "../test-utils";
 
@@ -110,6 +111,33 @@ describe("CommitmentClaimPanel", () => {
       />
     );
   }
+
+  it("PWA-103 shows the requester the steward's reason and lets them ask again", async () => {
+    mocks.reasons = { "bafy-decline-reason": "Another gardener has the tools this week" };
+    mocks.loading = false;
+    const onAskAgain = vi.fn();
+    renderWithProviders(
+      <CommitmentClaimPanel
+        commitment={commitmentFixture({ claimMode: "APPROVAL_GATED" })}
+        request={claimFixture({
+          state: "DECLINED",
+          reasonCID: "bafy-decline-reason",
+          claimant: VIEWER,
+          requestedBy: VIEWER,
+        })}
+        viewer={VIEWER}
+        canAskAgain
+        isPending={false}
+        onAskAgain={onAskAgain}
+        onBackToBrowse={vi.fn()}
+      />
+    );
+
+    expect(screen.getByRole("heading", { name: "A steward declined this" })).toBeInTheDocument();
+    expect(screen.getByText("Another gardener has the tools this week")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Ask Again" }));
+    expect(onAskAgain).toHaveBeenCalledOnce();
+  });
 
   it("shows the reason the promise was withdrawn with", () => {
     mocks.reasons = { "bafy-cancel-reason": "Duplicate promise" };

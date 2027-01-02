@@ -252,14 +252,14 @@ bun --no-env-file run playwright test --config tests/production-qa/playwright.co
 
 Use `--grep ROLL-007` to select an individual case. The Agent cases use a loopback API and disposable SQLite data. Record these results as controlled evidence. Live results come from the corresponding environment's suite.
 
-For the controlled ROLL-005 through ROLL-007 checks, set `GREEN_GOODS_QA_COOKIE_JAR_CHECKOUT` to the cookie-jar checkout containing the revision in `jar-migration.controlled.ts`, with its Foundry dependencies installed. ROLL-007 also needs the reviewed `GARDEN_FLEET_PACKET` readable by Foundry and the matching Arbitrum archive endpoint in `TAS_HATS_RPC_URL`. Supply the reviewed role candidates in `GARDEN_HATS_ACTORS` to verify each garden’s administration and yield routing. The fleet rehearsal executes on an in-memory fork. A missing packet leaves the case Blocked after the pair rollback and retry check.
+For the controlled ROLL-005 through ROLL-007 checks, set `GREEN_GOODS_QA_COOKIE_JAR_CHECKOUT` to the cookie-jar checkout containing the revision in `jar-migration.controlled.ts`, with its Foundry dependencies installed. ROLL-007 also needs the reviewed `GARDEN_FLEET_PACKET` readable by Foundry and the matching Arbitrum archive endpoint in `TAS_HATS_RPC_URL`. Supply the reviewed role candidates in `GARDEN_HATS_ACTORS` to verify each garden’s administration and yield routing. The fleet rehearsal executes on an in-memory fork. A missing packet leaves the case Blocked after the pair rollback and retry check. ROLL-007 compiles the contracts package first, so run `git submodule update --init --recursive` in a fresh worktree. Without the submodules the case fails to compile instead of stopping Blocked.
 
 ### Read-only QA follow-up
 
-Run the twelve controlled checks for the remaining App, Hub, website, Docs and QA recorder cases:
+Run the fifteen controlled checks for the remaining App, Hub, website, Docs and QA recorder cases:
 
 ```sh
-bun --no-env-file run playwright test --config tests/production-qa/playwright.controlled.config.ts --grep '\b(ADM-218|ADM-220|PWA-163|PWA-026|PWA-143|PUB-012|PUB-042|PUB-050|QA-004|DOCS-011|DOCS-034|DOCS-035) '
+bun --no-env-file run playwright test --config tests/production-qa/playwright.controlled.config.ts --grep '\b(ADM-012|ADM-218|ADM-220|PWA-077|PWA-103|PWA-163|PWA-026|PWA-143|PUB-012|PUB-042|PUB-050|QA-004|DOCS-011|DOCS-034|DOCS-035) '
 ```
 
 The runner uses isolated component, API and tooling tests. A pass confirms those checks only.
@@ -267,6 +267,9 @@ Keep live verdicts separate. These cases still need the following evidence:
 
 | Cases | Remaining verification |
 | --- | --- |
+| ADM-012 | Approve or decline one pending work, then read the decision as the gardener after a reload. Check Approve and Reject are on screen without scrolling at 1084x637; no local check covers that. |
+| PWA-077 | Submit one work with a real photo and a recorded audio note. Find it pending in the garden's Work tab, in Your Work and in the Hub. The Lane B case attaches no media. |
+| PWA-103 | Decline a waiting ask with a reason, after seeing an empty reason refused. Read the reason as the requester, and as another gardener see the promise still open. The Lane B case checks none of these three. |
 | ADM-218, ADM-220 | Compare protocol and non-team accounts, missing factory behavior and gardens with and without a paying Safe. Discard drafts before creation. |
 | PWA-163 | Switch gardens in the installed App, compare member and steward tabs and check the outstanding booking against History. |
 | PWA-026, PWA-143 | Use a controlled wallet and test service with separate approvals for any write. Verify network refusal, reconnect, changed terms and recovery. |

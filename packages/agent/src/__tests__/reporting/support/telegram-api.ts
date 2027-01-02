@@ -33,6 +33,7 @@ export class FakeTelegramApi {
   private readonly delivered: Array<{ messageId: number; payload: Payload }> = [];
   url = "";
   private readonly replies: ApiReply[] = [];
+  private readonly holds = new Map<string, (answer: () => void) => void>();
   private nextMessageId = 100;
   private server: Server | null = null;
 
@@ -51,6 +52,14 @@ export class FakeTelegramApi {
   /** Scripts the answer to the next API call. */
   reply(reply: ApiReply): void {
     this.replies.push(reply);
+  }
+
+  /**
+   * Carries out the next call of this method but withholds its answer. Resolves once the call has
+   * arrived, to a function that lets the answer go.
+   */
+  holdNext(method: string): Promise<() => void> {
+    return new Promise((arrived) => this.holds.set(method, arrived));
   }
 
   /** The payloads of every sendMessage call so far. */
@@ -89,6 +98,9 @@ export class FakeTelegramApi {
     const payload = (body ? JSON.parse(body) : {}) as Payload;
     this.calls.push({ method, payload });
     const reply = this.replies.shift() ?? this.defaultReply(method, payload);
+    const arrived = this.holds.get(method);
+    this.holds.delete(method);
+    if (arrived) await new Promise<void>((answer) => arrived(answer));
     response.writeHead(reply.ok ? 200 : reply.error_code, { "content-type": "application/json" });
     response.end(JSON.stringify(reply));
   }

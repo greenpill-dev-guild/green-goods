@@ -10,7 +10,12 @@ import {
 import deployment from "../../packages/contracts/deployments/11155111-latest.json" with {
   type: "json",
 };
-import { MOCK_CLIENT_GARDEN, type MockAttestation } from "../helpers/mock-backend";
+import {
+  MOCK_CLIENT_GARDEN,
+  type MockAttestation,
+  mockWorkEvidence,
+  mockWorkWithEvidence,
+} from "../helpers/mock-backend";
 import { setupAuthenticatedClient, TEST_URLS } from "../helpers/test-utils";
 
 const STEWARD = "0x04D60647836bcA09c37B379550038BdaaFD82503";
@@ -201,6 +206,103 @@ test.describe("Work approval CI", () => {
     ).toBeEnabled({ timeout: 15000 });
     await expect(page.getByText("Three trees planted")).toBeVisible();
     helper.backend.setUnavailable("eas: WorkListPage", false);
+    helper.backend.assertSatisfied();
+  });
+
+  // PWA-077 and ADM-012, the parts either case's live walk leaves to the other person's screen.
+  test("a gardener's one pending work, with its photo and voice note, shows a steward's decision after a reload", async ({
+    page,
+  }) => {
+    test.setTimeout(90_000);
+    const attestations = [mockWorkWithEvidence(WORK_UID, garden.id)];
+    const helper = await setupAuthenticatedClient(page, "user", {
+      garden,
+      attestations,
+      required: ["indexer: Gardens", "indexer: Actions", "eas: WorkListPage"],
+    });
+    await mockWorkEvidence(page);
+    // Your Work reads a garden's approvals without naming a chain, so it asks Arbitrum here too.
+    await page.route("https://arbitrum.easscan.org/graphql", (route) =>
+      route.fulfill({
+        headers: { "access-control-allow-origin": "*", "access-control-allow-headers": "*" },
+        json: {
+          data: {
+            attestations: attestations.filter(
+              ({ schemaId }) => schemaId === deployment.schemas.workApprovalSchemaUID
+            ),
+          },
+        },
+      })
+    );
+
+    // Your Work and the garden's Work tab each list the one record, waiting.
+    await page.goto("/home?presentation=pwa");
+    const yourWork = page.getByTestId("work-dashboard-button");
+    await expect(yourWork).toBeEnabled({ timeout: 30000 });
+    await yourWork.click();
+    const dialog = page.getByRole("dialog", { name: "Your Work" });
+    const mine = dialog.getByRole("listitem").filter({ hasText: "CI planting evidence" });
+    await expect(mine).toHaveCount(1, { timeout: 15000 });
+    await expect(mine).toContainText("In review");
+
+    await page.goto(`/home/${garden.id}?presentation=pwa`);
+    const listed = page.getByRole("listitem").filter({ hasText: "Plant Trees" });
+    await expect(listed).toHaveCount(1, { timeout: 30000 });
+    await expect(listed).toContainText("Pending");
+
+    await page.goto(workPath);
+    // The placeholder for a broken photo has the same name, so ask whether the photo decoded.
+    await expect
+      .poll(
+        () =>
+          page
+            .locator('img[alt="Work media 1"]')
+            .evaluateAll((photos) =>
+              photos.map((photo) => (photo as HTMLImageElement).naturalWidth)
+            ),
+        { timeout: 30000 }
+      )
+      .toEqual([1]);
+    await expect(page.getByRole("heading", { name: "Audio notes" })).toBeVisible();
+    await expect(page.getByText("Three trees planted")).toBeVisible();
+    await expect(page.getByText("Evidence reviewed in the field")).toHaveCount(0);
+    await test
+      .info()
+      .attach("pending-work", { body: await page.screenshot(), contentType: "image/png" });
+
+    attestations.push({
+      id: `0x${"43".repeat(32)}`,
+      schemaId: deployment.schemas.workApprovalSchemaUID,
+      attester: STEWARD,
+      recipient: garden.id,
+      timeCreated: Math.floor(Date.now() / 1000),
+      decodedDataJson: JSON.stringify(
+        Object.entries({
+          actionUID: 1,
+          workUID: WORK_UID,
+          approved: true,
+          feedback: "Evidence reviewed in the field",
+          confidence: 2,
+          verificationMethod: 1,
+          reviewNotesCID: "",
+        }).map(([name, value]) => ({ name, value: { value } }))
+      ),
+    });
+    await page.reload();
+    await expect(page.getByText("Evidence reviewed in the field")).toBeVisible({ timeout: 30000 });
+    await test
+      .info()
+      .attach("decided-work", { body: await page.screenshot(), contentType: "image/png" });
+
+    await page.goto("/home?presentation=pwa");
+    await expect(yourWork).toBeEnabled({ timeout: 30000 });
+    await yourWork.click();
+    // The list keeps its last read for half a minute, so ask for a new one.
+    await dialog.getByRole("button", { name: "Refresh" }).click();
+    await expect(mine).toHaveCount(0);
+    await dialog.getByTestId("tab-completed").click();
+    await expect(mine).toHaveCount(1, { timeout: 15000 });
+    await expect(mine).toContainText("Approved");
     helper.backend.assertSatisfied();
   });
 });
