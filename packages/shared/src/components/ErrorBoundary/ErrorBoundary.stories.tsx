@@ -111,7 +111,7 @@ export const WithCustomFallbackFunction: Story = {
         <button
           type="button"
           onClick={reset}
-          className="mt-3 rounded-full bg-error-base px-4 py-1.5 text-sm font-medium text-white hover:bg-error-dark transition"
+          className="mt-3 rounded-full bg-error-base px-4 py-1.5 text-sm font-medium text-static-white hover:bg-error-dark transition"
         >
           Reset
         </button>
