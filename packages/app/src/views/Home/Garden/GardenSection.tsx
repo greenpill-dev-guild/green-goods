@@ -45,7 +45,7 @@ export function GardenSection({
   const chainId = DEFAULT_CHAIN_ID;
   // Read only once the reader opens Insights: an EAS read, then two IPFS files
   // per assessment, is too much to spend on a tab most visits never open.
-  const { records: assessmentRecords, status: assessmentStatus } = useGardenAssessmentRecords(
+  const assessments = useGardenAssessmentRecords(
     tab === GardenTab.Insights ? garden.id : undefined,
     chainId
   );
@@ -105,8 +105,11 @@ export function GardenSection({
       return (
         <GardenAssessments
           gardenId={garden.id}
-          assessmentFetchStatus={assessmentStatus}
-          records={assessmentRecords}
+          assessmentFetchStatus={assessments.status}
+          records={assessments.records}
+          refreshFailed={assessments.refreshFailed}
+          isRefreshing={assessments.isFetching}
+          onRetry={() => void assessments.refetch()}
           description={garden.description}
         />
       );

@@ -64,6 +64,8 @@ function toDetailStates(results: UseQueryResult<AssessmentDetail>[]): Assessment
  * assessments from an earlier read the status stays `success` and
  * `refreshFailed` is set: they are worth showing, but one missing from them may
  * have been attested since, so a caller looking for it cannot call it absent.
+ * Either way `refetch` reads the list again, and `isFetching` says a read is
+ * already under way.
  */
 export function useGardenAssessmentRecords(gardenAddress?: string, chainId?: number) {
   const list = useGardenAssessments(gardenAddress, chainId);
@@ -101,5 +103,11 @@ export function useGardenAssessmentRecords(gardenAddress?: string, chainId?: num
         ? "success"
         : "pending";
 
-  return { records, status, refreshFailed: hasAssessments && list.isError };
+  return {
+    records,
+    status,
+    refreshFailed: hasAssessments && list.isError,
+    isFetching: list.isFetching,
+    refetch: list.refetch,
+  };
 }

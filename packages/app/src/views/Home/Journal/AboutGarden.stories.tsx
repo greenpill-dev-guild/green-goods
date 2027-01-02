@@ -116,6 +116,9 @@ const withRole = (role: Role) => () => {
   mocked(useGardenAssessmentRecords).mockReturnValue({
     records: [],
     status: "success",
+    refreshFailed: false,
+    isFetching: false,
+    refetch: fn(),
   } as unknown as ReturnType<typeof useGardenAssessmentRecords>);
   mocked(useWorks).mockReturnValue({
     works: [],
