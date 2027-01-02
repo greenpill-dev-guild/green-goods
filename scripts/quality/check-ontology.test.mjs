@@ -3003,6 +3003,59 @@ test("the gate fails when a rule names a test that does not exist or would not r
   }
 });
 
+const findsTest = (file, source, name) =>
+  checkRuleTests(ontologyWithCheckedRule({ tested_by: [{ file, test: name }] }), () => source).errors.length === 0;
+
+test("a sample laid out over several lines is not a test, and hides none of the real ones after it", () => {
+  const page = [
+    "const fixture = `",
+    '  it("in a template", () => {});',
+    "  ${names.map((name) => `",
+    '    it("in a nested template", () => {});',
+    "  `)}",
+    "`;",
+    'it("after a template", () => {});',
+    "const continued = '\\",
+    '  it("in a continued string", () => {});\';',
+    "const page = <p>It's fine</p>;",
+    "/*",
+    '  it("in a comment after an apostrophe", () => {});',
+    "*/",
+    "const quotes = /[/`'\"]/;",
+    'it("after a pattern", () => {});',
+    "const label = `${total / 2}`; const half = total / 2;",
+    'it("after a division", () => {});',
+  ].join("\n");
+  for (const name of ["after a template", "after a pattern", "after a division"]) assert.ok(findsTest("y.test.tsx", page, name), name);
+  for (const name of ["in a template", "in a nested template", "in a continued string", "in a comment after an apostrophe"]) {
+    assert.ok(!findsTest("y.test.tsx", page, name), name);
+  }
+
+  const contract = 'string constant SAMPLE = "\\\nfunction test_inAString() public {}";\nfunction test_afterAString() public {}';
+  assert.ok(findsTest("y.t.sol", contract, "test_afterAString"));
+  assert.ok(!findsTest("y.t.sol", contract, "test_inAString"));
+});
+
+test("a title is compared as the runner reports it, and one the source does not settle matches nothing", () => {
+  const finds = (literal, name) => findsTest("y.test.ts", `it(${literal}, () => {});`, name);
+  for (const [literal, title] of [
+    [String.raw`"doesn\'t\u0020approve"`, "doesn't approve"],
+    [String.raw`'\x41 \u{1F331} \uD83C\uDF31'`, "A 🌱 🌱"],
+    [String.raw`"one\ntwo\\three"`, "one\ntwo\\three"],
+    ["'split \\\nover lines'", "split over lines"],
+    ["`keeps \\${this}`", "keeps ${this}"],
+    ["'keeps ${this}'", "keeps ${this}"],
+  ]) {
+    assert.ok(finds(literal, title), literal);
+  }
+  // Half-decoded text is not a title.
+  assert.ok(!finds(String.raw`"doesn\'t\u0020approve"`, String.raw`doesn't\u0020approve`));
+  // A template with a value in it, and escapes JavaScript refuses.
+  for (const body of ["handles ${kind}", String.raw`\u00zz`, String.raw`\u{110000}`, String.raw`\1`]) {
+    assert.ok(!finds(`\`${body}\``, body), body);
+  }
+});
+
 test("a rule that names its test also says where it applies and which symbol enforces it", () => {
   const errorsFor = (change) => checkSidecarIntegrity(ontologyWithCheckedRule(change), () => true).filter((error) => error.startsWith("constraint x:"));
   assert.deepEqual(errorsFor({}), []);

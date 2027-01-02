@@ -146,48 +146,110 @@ export function sourceContainsSymbol(source, symbol) {
 // exact title. `it.skip` does not match, because a skipped test proves nothing. A test skipped another way,
 // or run only with a flag or an RPC, still matches: the source alone does not show that.
 //
-// A real test starts its own line, so a sample quoted inside other code does not count. One laid out over
-// several lines still does. Blanking strings first would catch that too, but an apostrophe in JSX text or a
-// regex reads as an opening quote, and that hid hundreds of real tests.
+// The declaration has to be code that starts its own line, so a sample in a string or a comment does not count.
 function hasTest(file, source, name) {
-  const code = stripCode(source);
+  const code = maskNonCode(source);
   if (file.endsWith(".sol")) {
     return /^(?:test|invariant)/.test(name) && new RegExp(`^[ \\t]*function\\s+${escapeRegExp(name)}\\s*\\(`, "m").test(code);
   }
+  // Masking keeps every offset, so the title is where its call says, in the source that still has strings.
+  const readable = stripCode(source);
   // The literal must be the whole first argument. A prefix in a concatenation is not the title.
-  const titles = code.matchAll(/^[ \t]*(?:it|test)\(\s*(["'`])((?:\\.|(?!\1)[^\\])*)\1\s*,/gm);
-  return [...titles].some(([, , title]) => title.replace(/\\(["'`\\])/g, "$1") === name);
+  const title = /\s*(["'`])((?:\\[^]|(?!\1)[^\\])*)\1\s*,/y;
+  return [...code.matchAll(/^[ \t]*(?:it|test)\(/gm)].some((call) => {
+    title.lastIndex = call.index + call[0].length;
+    const match = title.exec(readable);
+    return match !== null && decodeLiteral(match[1], match[2]) === name;
+  });
+}
+
+const CONTROL_ESCAPES = { n: "\n", t: "\t", r: "\r", b: "\b", f: "\f", v: "\v", 0: "\0" };
+
+// The text a JavaScript literal stands for, or null when the source does not settle it: a template with a
+// substitution, or an escape the language refuses.
+function decodeLiteral(quote, body) {
+  let settled = true;
+  const text = body.replace(
+    /\\(?:u\{([\da-fA-F]+)\}|u([\da-fA-F]{4})|x([\da-fA-F]{2})|(0(?!\d)|\r\n|[^\dux]))|\\[^]|\$\{/g,
+    (match, braced, unicode, hex, other) => {
+      // A backslash before a line break continues the line and adds nothing.
+      if (other !== undefined) return /[\r\n\u2028\u2029]/.test(other) ? "" : (CONTROL_ESCAPES[other] ?? other);
+      const codePoint = Number.parseInt(braced ?? unicode ?? hex, 16);
+      if (codePoint <= 0x10ffff) return String.fromCodePoint(codePoint);
+      if (match !== "${" || quote === "`") settled = false;
+      return match;
+    },
+  );
+  return settled ? text : null;
 }
 
 function maskNonCode(source, { lineComment = "//", preserveStrings = false } = {}) {
   const masked = source.split("");
-  for (let index = 0; index < source.length; index += 1) {
-    let end = index;
-    let literal = false;
-    if (source.startsWith(lineComment, index)) {
-      end = source.indexOf("\n", index);
-      if (end === -1) end = source.length;
-    } else if (source.startsWith("/*", index)) {
-      end = source.indexOf("*/", index + 2);
-      end = end === -1 ? source.length : end + 2;
-    } else if (source.startsWith('"""', index)) {
-      literal = true;
-      end = source.indexOf('"""', index + 3);
-      while (end !== -1 && source[end - 1] === "\\") end = source.indexOf('"""', end + 3);
-      end = end === -1 ? source.length : end + 3;
-    } else if ('"\'`'.includes(source[index])) {
-      literal = true;
-      end = skipQuoted(source, index) + 1;
+  for (const { kind, start, end } of scanSource(source, lineComment)) {
+    if (kind === "code" || (kind === "literal" && preserveStrings)) continue;
+    for (let cursor = start; cursor < end; cursor += 1) {
+      if (masked[cursor] !== "\n") masked[cursor] = " ";
     }
-    if (end === index) continue;
-    if (!literal || !preserveStrings) {
-      for (let cursor = index; cursor < Math.min(end, source.length); cursor += 1) {
-        if (masked[cursor] !== "\n") masked[cursor] = " ";
-      }
-    }
-    index = end - 1;
   }
   return masked.join("");
+}
+
+// Yields each comment, each literal and each single character of code, in order.
+function* scanSource(source, lineComment, from = 0) {
+  let previous = from - 1; // the last character that was neither a space nor in a comment
+  let start = from;
+  while (start < source.length) {
+    const { kind, end } = nonCodeAt(source, start, previous, lineComment) ?? { kind: "code", end: start + 1 };
+    yield { kind, start, end };
+    if (kind === "literal" || (kind === "code" && /\S/.test(source[start]))) previous = end - 1;
+    start = end;
+  }
+}
+
+// Both must close on their own line. An apostrophe in page text or a slash that divides closes nowhere, and
+// reading on to the next one would hide the code between them.
+const QUOTED = /(["'])(?:\\(?:\r\n|[^])|(?!\1)[^\\\n])*\1/y;
+const PATTERN = /\/(?:\\.|\[(?:\\.|[^\]\\\n])*\]|[^/\\[\n])+\//y;
+// A slash after one of these, or at the very start, opens a pattern. After a value it divides.
+const BEFORE_PATTERN = /(?:^|[(,=:[!&|?{;+\-*%~^>]|(?<![\w$.])(?:return|typeof|case|throw|await|yield|else|in|of))$/;
+
+function nonCodeAt(source, start, previous, lineComment) {
+  const through = (found, length) => (found === -1 ? source.length : found + length);
+  if (source.startsWith(lineComment, start)) return { kind: "comment", end: through(source.indexOf("\n", start), 0) };
+  if (source.startsWith("/*", start)) return { kind: "comment", end: through(source.indexOf("*/", start + 2), 2) };
+  if (source.startsWith('"""', start)) {
+    let end = source.indexOf('"""', start + 3);
+    while (end !== -1 && source[end - 1] === "\\") end = source.indexOf('"""', end + 3);
+    return { kind: "literal", end: through(end, 3) };
+  }
+  if (source[start] === "`") return { kind: "literal", end: templateEnd(source, start, lineComment) };
+  let literal = null;
+  if (source[start] === '"' || source[start] === "'") literal = QUOTED;
+  else if (source[start] === "/" && BEFORE_PATTERN.test(source.slice(Math.max(0, previous - 10), previous + 1))) literal = PATTERN;
+  if (literal === null) return null;
+  literal.lastIndex = start;
+  return literal.test(source) ? { kind: "literal", end: literal.lastIndex } : null;
+}
+
+// A template can hold code, and that code can hold another template.
+function templateEnd(source, start, lineComment) {
+  let index = start + 1;
+  while (index < source.length && source[index] !== "`") {
+    if (source[index] === "\\") index += 2;
+    else if (source.startsWith("${", index)) index = substitutionEnd(source, index + 2, lineComment);
+    else index += 1;
+  }
+  return Math.min(index + 1, source.length);
+}
+
+function substitutionEnd(source, from, lineComment) {
+  let depth = 1;
+  for (const { kind, start, end } of scanSource(source, lineComment, from)) {
+    if (kind !== "code") continue;
+    if (source[start] === "{") depth += 1;
+    else if (source[start] === "}" && --depth === 0) return end;
+  }
+  return source.length;
 }
 
 export function checkEntityAnchorSymbols(ontology, sourceOf) {
