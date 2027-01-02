@@ -557,7 +557,7 @@ function decodeUrlPart(value) {
  * reference and HTML links, to the same page, a relative path or a path from the repository root.
  * A fragment must match in case too. URLs with a scheme, files other than Markdown, line anchors
  * behind `?plain=1`, and `#` or `#top`, which every browser takes to the top, are left alone.
- * `anchorsOf` returns a repository path's anchors, or undefined when no such file exists.
+ * `anchorsOf` returns a repository path's anchors, or undefined when it has no such file to read.
  */
 export function findDeadFragments(tree, relativePath, anchorsOf) {
   const failures = [];
@@ -583,6 +583,40 @@ export function findDeadFragments(tree, relativePath, anchorsOf) {
     }
   }
   return failures;
+}
+
+/** Whether a relative path stays under its starting folder; a name such as `..notes.md` does. */
+function staysInside(relativePath) {
+  return !path.isAbsolute(relativePath) && relativePath.split(path.sep)[0] !== "..";
+}
+
+/**
+ * The `anchorsOf` that findDeadFragments takes, for the repository at `root`. A link is text anyone
+ * can write, so nothing is read until its target is known to be a regular Markdown file inside the
+ * repository: the path may not climb out of it, even to come back in, and neither may the file that
+ * symlinks lead to. A target that fails this, or cannot be resolved or read, has no anchors.
+ */
+export function repositoryAnchors(root, parseMarkdown) {
+  const canonicalRoot = fs.realpathSync(root);
+  const readMarkdown = (relativePath) => {
+    if (!staysInside(path.normalize(relativePath))) return undefined;
+    try {
+      const file = fs.realpathSync(path.join(canonicalRoot, relativePath));
+      if (!staysInside(path.relative(canonicalRoot, file))) return undefined;
+      if (!/\.mdx?$/.test(file) || !fs.lstatSync(file).isFile()) return undefined;
+      return fs.readFileSync(file, "utf8");
+    } catch {
+      return undefined;
+    }
+  };
+  const anchorsByPath = new Map();
+  return (relativePath) => {
+    if (!anchorsByPath.has(relativePath)) {
+      const text = readMarkdown(relativePath);
+      anchorsByPath.set(relativePath, text === undefined ? undefined : collectGitHubAnchors(parseMarkdown(text)));
+    }
+    return anchorsByPath.get(relativePath);
+  };
 }
 
 function walkMarkdown(dir, out = []) {
@@ -1005,16 +1039,7 @@ async function main() {
   const { parseSync } = await import("vite");
   const knownCodeNames = collectCodeNames(parseSync);
   const parseMarkdown = await loadMarkdownParser();
-  const anchorsByPath = new Map();
-  const anchorsOf = (relativePath) => {
-    if (!anchorsByPath.has(relativePath)) {
-      const absolute = path.join(repoRoot, relativePath);
-      anchorsByPath.set(relativePath, fs.existsSync(absolute)
-        ? collectGitHubAnchors(parseMarkdown(fs.readFileSync(absolute, "utf8")))
-        : undefined);
-    }
-    return anchorsByPath.get(relativePath);
-  };
+  const anchorsOf = repositoryAnchors(repoRoot, parseMarkdown);
   const instructions = Object.fromEntries(["AGENTS.md", "CLAUDE.md"].map((name) => [
     name, fs.existsSync(path.join(repoRoot, name)) ? fs.readFileSync(path.join(repoRoot, name), "utf8") : "",
   ]));
@@ -1029,7 +1054,8 @@ async function main() {
       const resolved = path.normalize(path.join(path.dirname(file), target));
       if (!fs.existsSync(resolved)) failures.push(`${relativePath}: broken link -> ${target}`);
     }
-    // The pattern above already reported a missing file, except where it cannot read the link.
+    // The pattern above already reported a missing file, except where it cannot read the link. It
+    // passes a file outside the repository, which has no anchors here and so is a broken link.
     failures.push(...findDeadFragments(parseMarkdown(text), relativePath, anchorsOf)
       .filter((failure) => !failures.includes(failure)));
     failures.push(

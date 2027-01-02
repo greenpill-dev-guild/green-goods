@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import fs, { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import test from "node:test";
@@ -21,6 +21,7 @@ import {
   findUntaggedFenceOpenings,
   loadMarkdownParser,
   parseNameStatus,
+  repositoryAnchors,
   scanDeletedSurfaceReferences,
   scanPersistentRetiredReferences,
 } from "./check-guidance-links.mjs";
@@ -665,4 +666,78 @@ test("finds a dead fragment in every kind of link, and leaves live and unreadabl
     "docs/page.md:5: dead fragment -> /AGENTS.md#gone",
     "docs/page.md:7: dead fragment -> ../AGENTS.md#here",
   ]);
+});
+
+test("a link's target is read only when it is a regular Markdown file inside the repository", async (t) => {
+  const parse = await loadMarkdownParser();
+  const base = realpathSync(mkdtempSync(path.join(tmpdir(), "gg-guidance-boundary-")));
+  try {
+    const write = (file, text = "# Live\n") => {
+      mkdirSync(path.dirname(path.join(base, file)), { recursive: true });
+      writeFileSync(path.join(base, file), text);
+    };
+    for (const file of ["repo/AGENTS.md", "repo/docs/page.md", "repo/docs/guide.mdx", "repo/..notes.md",
+      "repo/docs/plain.txt", "repo/docs/folder.md/inner.md", "outside/fake.md", "repo-sibling/fake.md"]) write(file);
+    for (const [link, target] of [
+      ["repo/docs/alias.md", "../AGENTS.md"],
+      ["repo/linked", "docs"],
+      ["repo/docs/escape.md", "../../outside/fake.md"],
+      ["repo/docs/absolute.md", path.join(base, "outside/fake.md")],
+      ["repo/docs/sibling.md", "../../repo-sibling/fake.md"],
+      ["repo/docs/chained.md", "escape.md"],
+      ["repo/escape", "../outside"],
+      ["repo/docs/renamed.md", "plain.txt"],
+      ["repo/docs/dangling.md", "gone.md"],
+      ["repo/docs/loop.md", "loop.md"],
+      ["checkout", "repo"],
+    ]) symlinkSync(target, path.join(base, link));
+
+    const reads = [];
+    for (const method of ["readFileSync", "openSync"]) {
+      const original = fs[method];
+      t.mock.method(fs, method, (file, ...rest) => {
+        reads.push(path.relative(base, String(file)));
+        return original(file, ...rest);
+      });
+    }
+    const check = (root, target) => {
+      reads.length = 0;
+      const failures = findDeadFragments(parse(`[link](${target}#live)`), "docs/page.md", repositoryAnchors(path.join(base, root), parse));
+      return { failures, reads: [...reads] };
+    };
+
+    // A checkout that is itself reached through a symlink is the same repository.
+    for (const root of ["repo", "checkout"]) {
+      for (const [target, read] of [
+        ["", "repo/docs/page.md"],
+        ["guide.mdx", "repo/docs/guide.mdx"],
+        ["../AGENTS.md", "repo/AGENTS.md"],
+        ["/AGENTS.md", "repo/AGENTS.md"],
+        ["../..notes.md", "repo/..notes.md"],
+        ["alias.md", "repo/AGENTS.md"],
+        ["../linked/guide.mdx", "repo/docs/guide.mdx"],
+      ]) assert.deepEqual(check(root, target), { failures: [], reads: [read] }, `${root}: ${target}`);
+    }
+    for (const target of [
+      "../../outside/fake.md",
+      "%2e%2e/%2e%2e/outside/fake.md",
+      "..%2F..%2Foutside%2Ffake.md",
+      "/../outside/fake.md",
+      "../../repo-sibling/fake.md",
+      "../../repo/AGENTS.md", // Back in only by the name this checkout's folder happens to have.
+      "escape.md",
+      "absolute.md",
+      "sibling.md",
+      "chained.md",
+      "../escape/fake.md",
+      "renamed.md",
+      "folder.md",
+      "dangling.md",
+      "loop.md",
+      "nul%00.md",
+      "missing.md",
+    ]) assert.deepEqual(check("repo", target), { failures: [`docs/page.md: broken link -> ${target}`], reads: [] }, target);
+  } finally {
+    rmSync(base, { recursive: true, force: true });
+  }
 });
