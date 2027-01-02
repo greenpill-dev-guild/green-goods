@@ -2,7 +2,7 @@
 
 **Feature Slug**: `ontology-in-use`
 **Stage**: `ideas`
-**Status**: `IDEA` (rethought after the test, steps 1 to 3 of 9 done)
+**Status**: `IDEA` (rethought after the test, steps 1 to 4 of 9 done)
 **Created**: `2026-12-25`
 **Last Updated**: `2027-01-01`
 
@@ -28,7 +28,7 @@ maintainer's go-ahead.
 | 1 | **Done, 27 December 2026. Re-check old evidence.** Of the 20 items last checked in August, 15 held and five changed. The maintainer approved the new wording. `node scripts/quality/drift-check.mjs --scope ontology` now lists evidence older than 90 days, the audit skill says to run it weekly, and every page that shows a claim's status shows when it was checked | U7 | AC-2 |
 | 2 | **Done, 27 December 2026. Let a rule name its test.** Rules can carry `tested_by` and `applies_to`. The gate fails when it can't find a named test, or finds it only as `it.skip`, and a rule that names a test must give the symbol that enforces it. `approval-no-self-attestation`, whose wording was already right, is the first to use it. The other 17 live rules show "no test named yet" | U11 | AC-4 |
 | 3 | **Done, 1 January 2027. Fix the three checked rules that are incomplete.** The maintainer approved new wording for `work-attester-role`, `approval-steward-only` and `assessment-author-role`, and a new rule, `garden-role-inclusion`. Each names its tests and the symbols that enforce it. Four contract tests were missing and landed first, in two pull requests of their own | 2 | AC-3 |
-| 4 | **Check the other 14 live rules** against the contracts, the same way. A missing contract test again gets its own pull request first. Add the rule that a follow-up assessment must name an earlier assessment from the same garden, which no rule says | 2 | AC-3 |
+| 4 | **Done, 1 January 2027. Check the other 14 live rules.** Six misled and eight were right but hard to read or incomplete. The maintainer approved new wording for all of them, and a new rule, `assessment-follow-up-baseline`. `voucher-two-pool-adoption` described one release, so `voucher-pool-live-deployment` replaces it. The [spec](spec.md#the-other-14-rules) lists what misled. Thirteen missing contract tests landed first, in their own pull request, and the review of the wording added one more | 2 | AC-3 |
 | 5 | **Check that warnings arrive.** Find out in a live session, for each harness, whether the existing critical-surface warnings reach the model. If they do not, the fix is a separate change | Nothing | AC-8 |
 | 6 | **Write the slice spec for v3.** One page: which concepts and checked rules the ontology can supply to a small model, how large they are, and how it says "not covered". The v3 plan then points to it. Nothing is built | U12 | AC-9 |
 | 7 | **Add the Engineering view.** Propose the tags in one batch, and confirm its core question. The definition of `lens` says there are five views, so it changes too. **The maintainer approves the new wording** and whether it widens the meaning, which is a major raise | U6 | AC-5 |
@@ -36,8 +36,7 @@ maintainer's go-ahead.
 | 9 | **Ask one question per function.** Use the six in the [spec](spec.md#4-what-each-function-gets). Each answer cites its records or names the gap | 7, 8 | AC-7 |
 
 ```text
-1, 2, 3       done
-4             the rest of today's rules
+1, 2, 3, 4    done
 5, 6          on their own, at any time
 7, 8 → 9      the teams
 ```
