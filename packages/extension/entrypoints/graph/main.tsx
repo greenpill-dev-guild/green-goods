@@ -50,7 +50,10 @@ function App() {
   return (
     <>
       <header>
-        <h1>Grove G0 graph</h1>
+        <h1>
+          <img src="/grove/symbol.svg" alt="" width={32} height={32} />
+          Grove G0 graph
+        </h1>
         <code>extension {browser.runtime.id}</code>
         {stats ? <code>{stats.nodeCount} nodes, {stats.edgeCount} edges, mount {stats.mountMs} ms</code> : <code>rendering…</code>}
       </header>

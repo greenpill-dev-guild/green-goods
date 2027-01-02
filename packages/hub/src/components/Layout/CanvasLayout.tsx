@@ -8,6 +8,7 @@ import { useIntl } from "react-intl";
 import { AdminSideSheet } from "@/components/AdminSideSheet";
 import { AdminLoadingScreen } from "@/components/AdminLoadingScreen";
 import { AppBar, MainSheet } from "@/components/Shell";
+import type { GroveEntry } from "@/components/Shell/Grove";
 import { releaseStuckDialogArtifacts } from "./dialogCloseSafetyNet";
 import { LeftSheetProvider } from "./leftSheetChannel";
 import { AccountProfilePanelContainer } from "./AccountProfilePanel";
@@ -74,7 +75,7 @@ export function AdminAccessHomeShell({
  *
  * Paradigm: Command Surface — thick material, controls visible and ready.
  */
-export function CanvasLayout() {
+export function CanvasLayout({ grove }: { grove?: GroveEntry }) {
   const intl = useIntl();
   const renderAccountProfile = useCallback(() => <AccountProfilePanelContainer />, []);
   const renderAccountSettings = useCallback(() => <AccountSettingsPanel />, []);
@@ -166,6 +167,7 @@ export function CanvasLayout() {
 
             <div data-region="canvas-area-top" className="canvas-area-top">
               <StableAppBar
+                grove={grove}
                 gardenChip={gardenChipNode}
                 onOpenSearch={handleOpenSearch}
                 onOpenSettings={isDesktop ? openSettings : undefined}

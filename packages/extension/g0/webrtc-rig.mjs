@@ -244,7 +244,7 @@ async function removedMember(a, b, c, members) {
 
 // Serves the built extension's files over HTTP, so its sync page runs as an ordinary web page.
 function serveDirectory(root) {
-  const types = { ".html": "text/html", ".js": "text/javascript", ".mjs": "text/javascript", ".css": "text/css", ".json": "application/json", ".wasm": "application/wasm" };
+  const types = { ".html": "text/html", ".js": "text/javascript", ".mjs": "text/javascript", ".css": "text/css", ".json": "application/json", ".wasm": "application/wasm", ".svg": "image/svg+xml", ".png": "image/png" };
   return createServer((request, response) => {
     const file = path.join(root, decodeURIComponent(new URL(request.url, "http://localhost").pathname));
     if (!file.startsWith(root + path.sep)) {

@@ -12,6 +12,14 @@ function onnxRuntimeDist(): string {
   return dirname(runtimeEntry);
 }
 
+const groveIcons = {
+  16: "grove/16.png",
+  24: "grove/24.png",
+  32: "grove/32.png",
+  48: "grove/48.png",
+  128: "grove/128.png",
+};
+
 export default defineConfig({
   modules: ["@wxt-dev/module-react"],
   outDir: ".output",
@@ -20,7 +28,8 @@ export default defineConfig({
     description: "Disposable spike: a graph tab, a Gemma worker, a Pi Durable task and a WebMCP content script.",
     permissions: ["storage"],
     host_permissions: ["https://huggingface.co/*", "https://*.huggingface.co/*", "https://*.hf.co/*"],
-    action: { default_title: "Open the Grove G0 graph" },
+    icons: groveIcons,
+    action: { default_title: "Open the Grove G0 graph", default_icon: groveIcons },
     content_security_policy: {
       extension_pages: "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'; worker-src 'self';",
     },

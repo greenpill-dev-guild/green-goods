@@ -2,7 +2,7 @@ import { GardenChip } from "@green-goods/shared/components/Canvas/GardenChip";
 import type { ToolbarSlot } from "@green-goods/shared/components/Canvas/NavigationBar";
 import { RiAppsLine, RiHammerLine, RiSeedlingLine, RiTeamLine } from "@remixicon/react";
 import type { Meta, StoryObj } from "@storybook/react";
-import { useMemo, useState } from "react";
+import { type ComponentProps, useMemo, useState } from "react";
 import { Route, Routes } from "react-router-dom";
 import { expect, fn, userEvent, waitFor, within } from "storybook/test";
 import { AdminDialog } from "@/components/AdminDialog";
@@ -29,12 +29,12 @@ const gardens = [
   { id: "garden-2", name: "Jardim Botafogo" },
 ];
 
-interface MockCanvasLayoutProps {
+interface MockCanvasLayoutProps extends ComponentProps<typeof CanvasLayout> {
   empty?: boolean;
   activePath: string;
 }
 
-function CanvasLayoutVisualHarness({ empty = false, activePath }: MockCanvasLayoutProps) {
+function CanvasLayoutVisualHarness({ empty = false, activePath, grove }: MockCanvasLayoutProps) {
   const [selectedGarden, setSelectedGarden] = useState(gardens[0]);
   const [settingsOpen, setSettingsOpen] = useState(false);
 
@@ -90,6 +90,7 @@ function CanvasLayoutVisualHarness({ empty = false, activePath }: MockCanvasLayo
       <div className="canvas-area-top">
         <AppBar
           gardenChip={gardenChip}
+          grove={grove}
           onOpenSearch={fn()}
           onOpenSettings={() => setSettingsOpen(true)}
           onOpenProfile={fn()}
@@ -155,10 +156,10 @@ function StorybookRouteContent({ title }: { title: string }) {
   );
 }
 
-function RealCanvasLayoutStory() {
+function RealCanvasLayoutStory({ grove }: ComponentProps<typeof CanvasLayout>) {
   return (
     <Routes>
-      <Route element={<CanvasLayout />}>
+      <Route element={<CanvasLayout grove={grove} />}>
         <Route path="/review/*" element={<StorybookRouteContent title="Review workbench" />} />
         <Route path="/garden/*" element={<StorybookRouteContent title="Garden overview" />} />
         <Route
@@ -242,7 +243,7 @@ type Story = StoryObj<CanvasLayoutStoryArgs>;
 
 export const RealProviderShell: Story = {
   tags: ["storybook-ci"],
-  render: () => <RealCanvasLayoutStory />,
+  render: ({ grove }) => <RealCanvasLayoutStory grove={grove} />,
   decorators: [
     withAdminIdentity,
     withSeededQueryClient(STORYBOOK_ADMIN_SHELL_SEEDS),
@@ -301,7 +302,7 @@ export const RealProviderShell: Story = {
 
 export const DarkRouteToneContract: Story = {
   tags: ["storybook-ci"],
-  render: () => <RealCanvasLayoutStory />,
+  render: ({ grove }) => <RealCanvasLayoutStory grove={grove} />,
   decorators: [
     withAdminIdentityRole("deployer"),
     withSeededQueryClient(STORYBOOK_ADMIN_DEPLOYER_SEEDS),
