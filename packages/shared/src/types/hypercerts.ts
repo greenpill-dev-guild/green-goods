@@ -239,6 +239,8 @@ export interface HypercertRecord {
   attestations?: HypercertAttestation[];
   /** EAS attestation UIDs bundled into this hypercert (from Envio) */
   attestationUIDs?: string[];
+  /** Commitments bundled into this hypercert, in a garden's list read from Envio */
+  commitmentEntityIds?: string[];
   title?: string | null;
   description?: string | null;
   workScopes?: string[] | null;

@@ -1,5 +1,6 @@
 import { DEFAULT_CHAIN_ID } from "@green-goods/shared/config/default-chain";
 import { queryKeys } from "@green-goods/shared/config/query-keys/registry";
+import { PublicRefreshError } from "@green-goods/shared/hooks/public/usePublicGardenDetail";
 import type { Address } from "@green-goods/shared/types/domain";
 import { PUBLIC_HISTORY_PAGE_SIZE } from "@green-goods/shared/commitment-pooling/public";
 import type { Decorator, Meta, StoryObj } from "@storybook/react";
@@ -63,15 +64,18 @@ function seeded(description: string, location = "Austin", name = "Community Gard
   ]);
 }
 
-/** The garden's record is held, and the last read after it failed. */
+/** The garden's record is held, the last read after it failed, and all of it is still public. */
 function FailedRefresh({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient();
-  useState(() =>
-    queryClient
+  useState(() => {
+    const query = queryClient
       .getQueryCache()
-      .find({ queryKey: queryKeys.public.gardenDetail(gardenId, DEFAULT_CHAIN_ID) })
-      ?.setState({ status: "error", error: new Error("The read timed out") })
-  );
+      .find({ queryKey: queryKeys.public.gardenDetail(gardenId, DEFAULT_CHAIN_ID) });
+    query?.setState({
+      status: "error",
+      error: new PublicRefreshError(query.state.data, new Error("The read timed out")),
+    });
+  });
   return children;
 }
 

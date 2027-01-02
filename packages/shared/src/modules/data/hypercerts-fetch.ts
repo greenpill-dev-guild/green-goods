@@ -171,6 +171,7 @@ const GARDEN_HYPERCERTS_QUERY = /* GraphQL */ `
       claimedUnits
       attestationCount
       attestationUIDs
+      commitmentEntityIds
       status
       garden
     }
@@ -387,6 +388,8 @@ export async function getGardenHypercerts(
         claimedUnits: BigInt((record.claimedUnits as string | number | bigint | undefined) ?? 0),
         attestationCount: Number(record.attestationCount ?? 0),
         attestationUIDs: (record.attestationUIDs as string[] | null | undefined) ?? undefined,
+        commitmentEntityIds:
+          (record.commitmentEntityIds as string[] | null | undefined) ?? undefined,
         status: recordStatus,
         // Note: Claims are fetched separately via getHypercertClaims() due to Envio schema constraints
         allowlistEntries: [],

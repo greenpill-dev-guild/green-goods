@@ -16,6 +16,7 @@ import { queryClient } from "../../config/react-query";
 import { useGardenAssessmentRecords } from "../../hooks/assessment/useGardenAssessmentRecords";
 import { useHypercerts } from "../../hooks/hypercerts/useHypercerts";
 import { usePublicGardenDetail } from "../../hooks/public/usePublicGardenDetail";
+import { usePublicGardenHypercerts } from "../../hooks/public/usePublicGardenHypercerts";
 import { usePublicGardens } from "../../hooks/public/usePublicGardens";
 import { usePublicImpactEvidence } from "../../hooks/public/usePublicImpactEvidence";
 import { usePublicStats } from "../../hooks/public/usePublicStats";
@@ -31,12 +32,37 @@ const SLOW_MS = 10_000;
 /** A read that never answers fails for good after two timeouts and the second between them. */
 const GAVE_UP_MS = 2 * GRAPHQL_TIMEOUT_MS + 1_000;
 
-const mocks = vi.hoisted(() => ({ getGardens: vi.fn() }));
+const mocks = vi.hoisted(() => ({
+  getGardens: vi.fn(),
+  /** Gardens the curated lists hide: from everything, and from the public lists only. */
+  hidden: new Set<string>(),
+  unlisted: new Set<string>(),
+}));
 
 vi.mock("../../modules/data/greengoods", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   getGardens: mocks.getGardens,
   getActions: async () => [],
+}));
+
+vi.mock("../../config/garden-visibility", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../../config/garden-visibility")>();
+  type Garden = Parameters<typeof actual.isGardenPubliclyReachable>[0];
+  const reachable = (garden: Garden) =>
+    !mocks.hidden.has(garden.id) && actual.isGardenPubliclyReachable(garden);
+  return {
+    ...actual,
+    isGardenPubliclyReachable: reachable,
+    isGardenUnlisted: (garden: Garden) => mocks.unlisted.has(garden.id),
+    isGardenPubliclyVisible: (garden: Garden) =>
+      reachable(garden) && !mocks.unlisted.has(garden.id),
+  };
+});
+
+// Production keeps its rehearsals on Arbitrum. One here makes each read ask what is excluded.
+vi.mock("../../config/public-record-visibility", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  publicRehearsalCycles: () => [{ chainId: 11155111, poolId: 1n, cycleId: 1n }],
 }));
 
 type Source =
@@ -59,6 +85,11 @@ let assessments: Record<string, number>;
 /** The certificate in the indexer, and the same one in the public hypercerts registry. */
 let certificate: Record<string, unknown> | undefined;
 let registered: Record<string, unknown>[];
+/** The certificates a garden lists in the evidence ledger. */
+let certificates: Record<string, Record<string, unknown>[]>;
+/** The records a rehearsal is linked to, which the website leaves out, and the works turned down. */
+let excluded: { works: string[]; assessments: string[] };
+let rejected: string[];
 let requests: Source[];
 
 const CERTIFICATE = `${DEFAULT_CHAIN_ID}-340282366920938463463374607431768211456`;
@@ -110,6 +141,7 @@ function rows(garden: string, count: number, fields: (index: number) => unknown[
 interface RequestBody {
   query: string;
   variables: {
+    gardenId?: string;
     where: {
       schemaId: { equals?: string };
       id?: { in: string[] };
@@ -122,7 +154,19 @@ interface RequestBody {
 function readRequest({ query, variables }: RequestBody): { source: Source; data: object } {
   // The records the website leaves out, read before any work or assessment is published.
   if (query.includes("PublicCommitmentExclusions")) {
-    return { source: "rehearsals", data: { Commitment: [] } };
+    const linked = [
+      { id: "rehearsal-1", workUIDs: excluded.works, assessmentUID: null },
+      ...excluded.assessments.map((assessmentUID, index) => ({
+        id: `rehearsal-${index + 2}`,
+        workUIDs: [],
+        assessmentUID,
+      })),
+    ];
+    const any = excluded.works.length + excluded.assessments.length > 0;
+    return { source: "rehearsals", data: { Commitment: any ? linked : [] } };
+  }
+  if (query.includes("PublicRehearsalWorkHistory")) {
+    return { source: "rehearsals", data: { CommitmentEvent: [] } };
   }
   if (query.includes("HypercertDetail")) {
     return { source: "certificate", data: { Hypercert: certificate ? [certificate] : [] } };
@@ -134,7 +178,10 @@ function readRequest({ query, variables }: RequestBody): { source: Source; data:
     return { source: "registry", data: { hypercerts: { data: registered } } };
   }
   if (query.includes("GardenHypercerts")) {
-    return { source: "certificates", data: { Hypercert: [] } };
+    return {
+      source: "certificates",
+      data: { Hypercert: certificates[variables.gardenId ?? ""] ?? [] },
+    };
   }
   const { where } = variables;
   const gardens = where.recipient?.in ?? [where.recipient?.equals ?? ""];
@@ -160,7 +207,10 @@ function readRequest({ query, variables }: RequestBody): { source: Source; data:
     source: "decisions",
     data: {
       attestations: (where.OR ?? []).map(({ decodedDataJson: { contains } }, index) => ({
-        ...rows(GARDEN, 1, () => [field("workUID", contains), field("approved", true)])[0],
+        ...rows(GARDEN, 1, () => [
+          field("workUID", contains),
+          field("approved", !rejected.includes(contains)),
+        ])[0],
         id: uid(PERSON, index + 1),
       })),
     },
@@ -203,6 +253,26 @@ const refresh = (queryKey: readonly unknown[]) =>
 /** Lets everything the page read go stale, so the next read goes to the network. */
 const leaveForAWhile = () => vi.setSystemTime(Date.now() + 10 * 60_000);
 
+/** The same certificate, as a garden lists it. */
+const certified = {
+  ...indexedCertificate,
+  metadataUri: "ipfs://certificate",
+  commitmentEntityIds: [] as string[] | undefined,
+};
+const BUNDLED_WORK = indexedCertificate.attestationUIDs[0]!;
+const certificateCases: [string, string, string[], Partial<typeof certified>, number][] = [
+  ["keeps", "only other work was excluded", [uid(OTHER_GARDEN, 9)], {}, 1],
+  ["takes off", "work it bundles was excluded", [BUNDLED_WORK], {}, 0],
+  [
+    "takes off",
+    "a promise it bundles was excluded",
+    [uid(OTHER_GARDEN, 9)],
+    { commitmentEntityIds: ["rehearsal-1"] },
+    0,
+  ],
+  ["takes off", "it does not say what it bundles", [], { commitmentEntityIds: undefined }, 0],
+];
+
 describe("reads on a slow network", () => {
   beforeEach(() => {
     vi.useFakeTimers();
@@ -226,6 +296,11 @@ describe("reads on a slow network", () => {
     registered = [registeredCertificate];
     works = { [GARDEN]: 3, [OTHER_GARDEN]: 1 };
     assessments = { [GARDEN]: 2, [OTHER_GARDEN]: 1 };
+    certificates = {};
+    excluded = { works: [], assessments: [] };
+    rejected = [];
+    mocks.hidden.clear();
+    mocks.unlisted.clear();
     requests = [];
     vi.mocked(fetch).mockImplementation(answerFetch as typeof fetch);
   });
@@ -260,7 +335,6 @@ describe("reads on a slow network", () => {
 
     it.each([
       "works",
-      "decisions",
       "assessments",
     ] as const)("keeps what it holds when a refresh cannot read %s, and recovers on the next read", async (source) => {
       const { result } = open(() => usePublicGardenDetail(GARDEN));
@@ -270,14 +344,21 @@ describe("reads on a slow network", () => {
 
       works[GARDEN] = 4;
       assessments[GARDEN] = 5;
+      // The source that did not answer keeps what it held; the one that did is shown as it is now.
+      const kept = {
+        ...(source === "works"
+          ? { fieldNotes: held?.fieldNotes, totalFieldNotes: 3, assessmentCount: 5 }
+          : { totalFieldNotes: 4, assessmentCount: 2 }),
+        partialData: false,
+      };
       answers[source] = "never";
       requests = [];
       await refresh(detailKey);
       await wait(GRAPHQL_TIMEOUT_MS + 500);
-      expect(result.current.data).toBe(held);
+      expect(result.current.data).toMatchObject(kept);
 
       await wait(60_000);
-      expect(result.current.data).toBe(held);
+      expect(result.current.data).toMatchObject(kept);
       expect(result.current.isError).toBe(true);
       // Bounded: one read and its retries, then nothing more on its own.
       const spent = sent(source);
@@ -289,7 +370,7 @@ describe("reads on a slow network", () => {
       answers[source] = "slow";
       await act(async () => void result.current.refetch());
       await wait(SLOW_MS - 100);
-      expect(result.current.data).toBe(held);
+      expect(result.current.data).toMatchObject(kept);
       await wait(200);
       expect(result.current.isError).toBe(false);
       expect(result.current.data).toMatchObject({
@@ -297,6 +378,90 @@ describe("reads on a slow network", () => {
         assessmentCount: 5,
         partialData: false,
       });
+    });
+
+    /** Opens the page, changes the world, and refreshes until the read has given up. */
+    const refreshAfter = async (change: () => void) => {
+      const page = open(() => usePublicGardenDetail(GARDEN));
+      await wait(50);
+      expect(page.result.current.data).toMatchObject({ totalFieldNotes: 3, assessmentCount: 2 });
+      change();
+      await refresh(detailKey);
+      await wait(2 * 60_000);
+      return page.result;
+    };
+    const noteIds = (result: { current: ReturnType<typeof usePublicGardenDetail> }) =>
+      result.current.data?.fieldNotes.map((note) => note.id).sort();
+
+    it.each([
+      "works",
+      "assessments",
+    ] as const)("takes off what was excluded or turned down since, when a refresh cannot read %s", async (source) => {
+      const result = await refreshAfter(() => {
+        answers[source] = "refused";
+        excluded = { works: [uid(GARDEN, 1)], assessments: [uid(GARDEN, 2)] };
+        rejected = [uid(GARDEN, 2)];
+      });
+
+      expect(noteIds(result)).toEqual([uid(GARDEN, 3)]);
+      expect(result.current.data).toMatchObject({
+        totalFieldNotes: 1,
+        assessmentCount: 1,
+        partialData: false,
+        unavailableSources: { works: false, assessments: false },
+      });
+      expect(result.current.isError).toBe(true);
+    });
+
+    it("holds back entries whose approval cannot be read, and keeps the rest", async () => {
+      const result = await refreshAfter(() => {
+        answers.decisions = "never";
+      });
+
+      expect(result.current.data).toMatchObject({
+        garden: { id: GARDEN },
+        fieldNotes: [],
+        assessmentCount: 2,
+        partialData: true,
+        unavailableSources: { works: true, assessments: false },
+      });
+      expect(result.current.isError).toBe(true);
+    });
+
+    it("holds back every record when what is excluded cannot be read, and brings them back", async () => {
+      const result = await refreshAfter(() => {
+        answers.rehearsals = "refused";
+      });
+
+      expect(result.current.data).toMatchObject({
+        garden: { id: GARDEN },
+        fieldNotes: [],
+        assessmentCount: 0,
+        unavailableSources: { works: true, assessments: true },
+      });
+
+      answers.rehearsals = "fast";
+      await act(async () => void result.current.refetch());
+      await wait(50);
+      expect(result.current.isError).toBe(false);
+      expect(result.current.data).toMatchObject({ totalFieldNotes: 3, assessmentCount: 2 });
+    });
+
+    it("says a garden has left the public lists, even when its refresh fails", async () => {
+      const result = await refreshAfter(() => {
+        mocks.unlisted.add(GARDEN);
+        answers.assessments = "refused";
+      });
+      expect(result.current.data).toMatchObject({ unlisted: true, totalFieldNotes: 3 });
+    });
+
+    it("has no page for a garden hidden since, whatever else fails", async () => {
+      const result = await refreshAfter(() => {
+        mocks.hidden.add(GARDEN);
+        answers.works = "refused";
+        answers.assessments = "refused";
+      });
+      expect(result.current.data).toMatchObject({ garden: null, fieldNotes: [] });
     });
 
     it("shows what it could read with the rest unavailable, then reads once more by itself", async () => {
@@ -328,7 +493,7 @@ describe("reads on a slow network", () => {
       });
     });
 
-    it("stops when that one more read fails too, and keeps what it could read", async () => {
+    it("stops when the garden list cannot be read, and shows nothing it cannot confirm", async () => {
       answers.assessments = "never";
       const { result } = open(() => usePublicGardenDetail(GARDEN));
       await wait(GRAPHQL_TIMEOUT_MS + 100);
@@ -338,7 +503,13 @@ describe("reads on a slow network", () => {
       // One read and its two retries.
       expect(mocks.getGardens).toHaveBeenCalledTimes(3);
       expect(result.current.isError).toBe(true);
-      expect(result.current.data).toMatchObject({ totalFieldNotes: 3, partialData: true });
+      expect(result.current.data).toBeUndefined();
+
+      mocks.getGardens.mockResolvedValue([listed(GARDEN, "Ridge")]);
+      answers.assessments = "fast";
+      await act(async () => void result.current.refetch());
+      await wait(50);
+      expect(result.current.data).toMatchObject({ totalFieldNotes: 3, assessmentCount: 2 });
     });
 
     it("never keeps one garden's record under a name that now belongs to another", async () => {
@@ -357,6 +528,46 @@ describe("reads on a slow network", () => {
         assessmentCount: 1,
         unavailableSources: { works: true, assessments: false },
       });
+    });
+  });
+
+  describe("a garden's certificates on its page", () => {
+    const openCertificates = async () => {
+      const { result } = open(() =>
+        usePublicGardenHypercerts({ gardenId: GARDEN, chainId: DEFAULT_CHAIN_ID })
+      );
+      await wait(50);
+      expect(result.current.hypercerts).toHaveLength(1);
+      return result;
+    };
+
+    it.each(
+      certificateCases
+    )("%s a certificate it cannot read again when %s", async (_result, _case, excludedWorks, bundled, count) => {
+      certificates = { [GARDEN]: [{ ...certified, ...bundled }] };
+      const result = await openCertificates();
+      excluded = { works: excludedWorks, assessments: [] };
+      answers.certificates = "refused";
+      await act(async () => void result.current.refetch());
+      await wait(60_000);
+      expect(result.current.hypercerts).toHaveLength(count);
+      expect(result.current.hasError).toBe(true);
+    });
+
+    it("keeps none when what is excluded cannot be read, and brings them back", async () => {
+      certificates = { [GARDEN]: [certified] };
+      const result = await openCertificates();
+      answers.rehearsals = "refused";
+      await act(async () => void result.current.refetch());
+      await wait(60_000);
+      expect(result.current.hypercerts).toEqual([]);
+      expect(result.current.hasError).toBe(true);
+
+      answers.rehearsals = "fast";
+      await act(async () => void result.current.refetch());
+      await wait(50);
+      expect(result.current.hypercerts).toHaveLength(1);
+      expect(result.current.hasError).toBe(false);
     });
   });
 
@@ -402,7 +613,7 @@ describe("reads on a slow network", () => {
     ] as const)("keeps the totals it holds when a refresh cannot read %s, and recovers", async (source) => {
       const { result } = open(() => usePublicStats());
       await wait(50);
-      expect(result.current.data).toEqual(totals);
+      expect(result.current.data).toMatchObject(totals);
 
       leaveForAWhile();
       works[GARDEN] = 5;
@@ -410,14 +621,64 @@ describe("reads on a slow network", () => {
       requests = [];
       await refresh(statsKey);
       await wait(60_000);
-      expect(result.current.data).toEqual(totals);
+      // Each source that answered counts as it answered: two more works, when they could be read.
+      expect(result.current.data).toMatchObject({
+        ...totals,
+        fieldNoteCount: source === "works" ? 4 : 6,
+      });
+      expect(result.current.isError).toBe(true);
       expect(sent(source)).toBe(2);
 
       answers[source] = "slow";
       await act(async () => void result.current.refetch());
       await wait(SLOW_MS + 100);
-      expect(result.current.data).toEqual({ ...totals, fieldNoteCount: 6 });
+      expect(result.current.data).toMatchObject({ ...totals, fieldNoteCount: 6 });
       expect(result.current.isError).toBe(false);
+    });
+
+    /** Opens the totals, changes the world, and refreshes until the read has given up. */
+    const refreshAfter = async (change: () => void) => {
+      const { result } = open(() => usePublicStats());
+      await wait(50);
+      expect(result.current.data).toMatchObject(totals);
+      leaveForAWhile();
+      change();
+      await refresh(statsKey);
+      await wait(2 * 60_000);
+      expect(result.current.isError).toBe(true);
+      return result.current.data;
+    };
+
+    it.each([
+      "works",
+      "assessments",
+    ] as const)("stops counting a garden hidden since, when a refresh cannot read %s", async (source) => {
+      const data = await refreshAfter(() => {
+        mocks.unlisted.add(OTHER_GARDEN);
+        answers[source] = "refused";
+      });
+      expect(data).toMatchObject({ gardenCount: 1, fieldNoteCount: 3, attestationCount: 2 });
+    });
+
+    it.each([
+      "works",
+      "assessments",
+    ] as const)("stops counting what was excluded or turned down since, when a refresh cannot read %s", async (source) => {
+      const data = await refreshAfter(() => {
+        excluded = { works: [uid(GARDEN, 1)], assessments: [uid(GARDEN, 1)] };
+        rejected = [uid(OTHER_GARDEN, 1)];
+        answers[source] = "refused";
+      });
+      // The other garden's only work was turned down, so the garden is no longer listed either.
+      expect(data).toMatchObject({ gardenCount: 1, fieldNoteCount: 2, attestationCount: 1 });
+    });
+
+    it.each([
+      ["the garden list", () => mocks.getGardens.mockRejectedValue(new TypeError("offline"))],
+      ["an approval", () => void (answers.decisions = "refused")],
+      ["what is excluded", () => void (answers.rehearsals = "refused")],
+    ])("gives no total when a refresh cannot read %s", async (_read, change) => {
+      expect(await refreshAfter(change)).toBeUndefined();
     });
 
     it("gives no total, and no zero, when nothing could be read", async () => {
@@ -451,13 +712,97 @@ describe("reads on a slow network", () => {
       answers[source] = "never";
       await refresh(evidenceKey);
       await wait(60_000);
-      expect(result.current.data).toBe(held);
+      expect(result.current.data).toEqual(held);
       expect(result.current.isError).toBe(true);
 
       answers[source] = "slow";
       await act(async () => void result.current.refetch());
       await wait(2 * SLOW_MS + 100);
       expect(result.current.data).toMatchObject({ status: "ready", totalFetchedRecords: 9 });
+    });
+
+    /** Opens the ledger, changes the world, and refreshes until the read has given up. */
+    const refreshAfter = async (change: () => void) => {
+      const { result } = openLedger();
+      await wait(50);
+      expect(result.current.data?.status).toBe("ready");
+      leaveForAWhile();
+      change();
+      await refresh(evidenceKey);
+      await wait(2 * 60_000);
+      expect(result.current.isError).toBe(true);
+      return result.current.data;
+    };
+    const ids = (data: Awaited<ReturnType<typeof refreshAfter>>) =>
+      data?.records.map((record) => record.id).sort();
+    it.each([
+      "works",
+      "assessments",
+      "certificates",
+    ] as const)("takes a garden's records off once it is hidden, when a refresh cannot read %s", async (source) => {
+      certificates = { [GARDEN]: [certified], [OTHER_GARDEN]: [{ ...certified, id: "other" }] };
+      const data = await refreshAfter(() => {
+        mocks.unlisted.add(OTHER_GARDEN);
+        answers[source] = "refused";
+      });
+
+      expect(new Set(data?.records.map((record) => record.gardenId))).toEqual(new Set([GARDEN]));
+      expect(data).toMatchObject({ totalFetchedRecords: 6, certificateCount: 1 });
+    });
+
+    it.each([
+      "works",
+      "assessments",
+      "certificates",
+    ] as const)("takes off what was excluded or turned down since, when a refresh cannot read %s", async (source) => {
+      const data = await refreshAfter(() => {
+        excluded = { works: [uid(GARDEN, 1)], assessments: [uid(GARDEN, 2)] };
+        rejected = [uid(GARDEN, 2), uid(OTHER_GARDEN, 1)];
+        answers[source] = "refused";
+      });
+      // The other garden's only work was turned down, so nothing else of that garden is public.
+      expect(ids(data)).toEqual([`assessment:${uid(GARDEN, 1)}`, `work:${uid(GARDEN, 3)}`]);
+    });
+
+    it.each(
+      certificateCases
+    )("%s a certificate it cannot read again when %s", async (_result, _case, excludedWorks, bundled, count) => {
+      certificates = { [GARDEN]: [{ ...certified, ...bundled }] };
+      const data = await refreshAfter(() => {
+        excluded = { works: excludedWorks, assessments: [] };
+        answers.certificates = "refused";
+      });
+      expect(data?.records.filter((record) => record.kind === "certificate")).toHaveLength(count);
+      expect(data?.records.filter((record) => record.kind === "work")).toHaveLength(4);
+    });
+
+    it.each([
+      ["the garden list", () => mocks.getGardens.mockRejectedValue(new TypeError("offline"))],
+      ["an approval", () => void (answers.decisions = "refused")],
+      ["what is excluded", () => void (answers.rehearsals = "refused")],
+    ])("keeps no record when a refresh cannot read %s", async (_read, change) => {
+      expect(await refreshAfter(change)).toBeUndefined();
+    });
+
+    it("does not bring a hidden garden back while another page of the ledger loads", async () => {
+      const { result, rerender } = renderHookWithQueryClient(
+        ({ page }: { page: number }) => ({ ...usePublicImpactEvidence({ page, pageSize: 50 }) }),
+        { queryClient, initialProps: { page: 1 } }
+      );
+      await wait(50);
+      leaveForAWhile();
+      mocks.unlisted.add(OTHER_GARDEN);
+      answers.assessments = "refused";
+      await refresh(evidenceKey);
+      await wait(60_000);
+
+      answers.works = "slow";
+      leaveForAWhile();
+      rerender({ page: 2 });
+      expect(result.current.isPlaceholderData).toBe(true);
+      expect(new Set(result.current.data?.records.map((record) => record.gardenId))).toEqual(
+        new Set([GARDEN])
+      );
     });
 
     it("is a failed ledger, not an empty one, when no work could be read", async () => {

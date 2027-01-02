@@ -35,6 +35,10 @@ export interface ListedApprovedWorks extends ApprovedWorks {
  * or each of the caller's attempts would be several. Work with an unread
  * decision is kept for a few seconds only, enough for the page's other
  * aggregates and their retries to share it.
+ *
+ * What is excluded is never taken from that cache: a caller that brings its own
+ * `reporting` read has the shared work checked against it, and work that cannot
+ * be checked counts as unread.
  */
 export async function fetchListedApprovedWorks(
   queryClient: QueryClient,
@@ -43,7 +47,7 @@ export async function fetchListedApprovedWorks(
   reporting?: PublicReportingRead
 ): Promise<ListedApprovedWorks> {
   try {
-    return await queryClient.fetchQuery({
+    const approved = await queryClient.fetchQuery({
       queryKey: publicKeys.approvedWorks(chainId, gardenIds),
       queryFn: async (): Promise<ApprovedWorks> => {
         if (gardenIds.length === 0) return { works: [], partial: false };
@@ -52,8 +56,44 @@ export async function fetchListedApprovedWorks(
       retry: false,
       staleTime: ({ state }) => (state.data?.partial ? STALE_TIME_FAST : STALE_TIME_RARE),
     });
+    if (!reporting || approved.works.length === 0) return approved;
+    const { workUIDs } = await reporting.links();
+    return {
+      ...approved,
+      works: approved.works.filter((work) => !workUIDs.has(work.id.toLowerCase())),
+    };
   } catch (error) {
-    logger.warn("[fetchListedApprovedWorks] EAS works fetch failed", { error });
+    logger.warn("[fetchListedApprovedWorks] Approved work could not be read", { error });
     return { works: [], partial: true, error };
   }
+}
+
+/**
+ * The approved work last read, as far as it is still public: of a garden in `gardenIds`, not
+ * excluded, and still approved. For a refresh whose own works read failed. Work whose approval
+ * cannot be read is left out, and `partial` says so; without the exclusions this rejects. The
+ * contracts never let a work be revoked, so the works themselves need no second read.
+ */
+export async function confirmLastApprovedWorks(
+  queryClient: QueryClient,
+  gardenIds: string[],
+  chainId: number,
+  reporting: PublicReportingRead
+): Promise<ApprovedWorks> {
+  // Any garden set of this chain: a garden hidden since changes the set, and so the key.
+  const [last] = queryClient
+    .getQueriesData<ApprovedWorks>({ queryKey: publicKeys.approvedWorks(chainId, []).slice(0, -1) })
+    .flatMap(([queryKey, data]) =>
+      data ? [{ data, readAt: queryClient.getQueryState(queryKey)?.dataUpdatedAt ?? 0 }] : []
+    )
+    .sort((left, right) => right.readAt - left.readAt);
+  if (!last) return { works: [], partial: true };
+
+  const listed = new Set(gardenIds.map((id) => id.toLowerCase()));
+  const confirmed = await readPublicApprovedWorks(
+    last.data.works.filter((work) => listed.has(work.gardenAddress.toLowerCase())),
+    chainId,
+    reporting
+  );
+  return { works: confirmed.works, partial: confirmed.partial || last.data.partial };
 }
