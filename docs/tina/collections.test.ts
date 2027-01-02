@@ -15,6 +15,8 @@ import { parseFile, stringifyFile, transformDocument, transformDocumentIntoPaylo
 import { TinaSchema } from "@tinacms/schema-tools";
 const docsRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const schema = new TinaSchema({ collections: communityCollections });
+const { schema: cloudSchema } = JSON.parse(readFileSync(join(docsRoot, "tina/tina-lock.json"), "utf8"));
+const cloud = new TinaSchema(cloudSchema);
 function pages(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
     const path = join(dir, entry.name);
@@ -32,8 +34,6 @@ const transform = (source: string) => {
 
 describe("Community editor", () => {
   test("cloud image URLs preserve every authored image path on save", async () => {
-    const { schema: cloudSchema } = JSON.parse(readFileSync(join(docsRoot, "tina/tina-lock.json"), "utf8"));
-    const cloud = new TinaSchema(cloudSchema);
     const origin = "https://assets.tina.io/community-editor-test";
     const mediaRoot = `/${cloudSchema.config.media.tina.mediaRoot}`;
     for (const file of authored) {
@@ -50,9 +50,65 @@ describe("Community editor", () => {
   test("covers every Community landing page, nested guide and authored sidebar reference", () => {
     for (const file of authored) assert.ok(schema.getCollectionByFullPath(relative(docsRoot, file)));
   });
-  test("excludes generated references and builder content", () => {
-    for (const file of ["docs/reference/glossary.generated.mdx", "docs/community/example.generated.mdx", "docs/builders/getting-started.mdx"])
-      assert.ok(!communityCollections.some((collection) => schema.matchFiles({collection, files: [file]}).length));
+  test("DOCS-034 reopens edited prose, heading, link and caption with metadata and anchors intact", async () => {
+    const path = "docs/community/example.mdx";
+    const source = `---
+title: Garden guide
+owner: docs
+sidebar_position: 3
+last_verified: "2026-12-11"
+---
+<AnchoredHeading text="Before planting" id="planting" level="3" />
+
+Read [the guide](/guide).
+
+<GuideImage src="/img/garden.webp" alt="Garden bed" width="640" height="480" loading="lazy">
+  Before planting.
+</GuideImage>`;
+    const original = parse(source);
+    const { $_body: originalBody, ...originalMetadata } = original;
+    const payload = await transformDocumentIntoPayload(path, transformDocument(path, original, cloud), cloud, {
+      useRelativeMedia: true,
+    }, true);
+    const values = payload._values as Record<string, unknown>;
+    const [heading, paragraph, image] = (values.body as ReturnType<typeof parseMDX>).children;
+    heading.props.text = "Planting day";
+    paragraph.children[0].text = "Follow ";
+    paragraph.children[1].url = "/planting";
+    image.props.children.children[0].children[0].text = "After planting.";
+
+    // GraphQL sends only defined fields across the wire.
+    const mutation = cloud.transformPayload("community", prepareCommunityValues(values));
+    const { body, ...metadata } = JSON.parse(JSON.stringify(mutation.community));
+    const saved = serializeMDX(body, communityBody, (url: string) => url);
+    const { $_body: reopened, ...reopenedMetadata } = parse(stringifyFile({ ...metadata, $_body: saved }, ".mdx", false));
+    assert.deepEqual(reopenedMetadata, originalMetadata);
+    const expected = originalBody
+      .replace("Before planting", "Planting day")
+      .replace("Read [the guide](/guide)", "Follow [the guide](/planting)")
+      .replace("Before planting.", "After planting.");
+    const readBody = (mdx: string) => parseMDX(mdx, communityBody, (url: string) => url);
+    assert.deepEqual(readBody(reopened), readBody(expected));
+    assert.deepEqual(transform(reopened).children[0], {
+      type: "heading", depth: 3, data: { hProperties: { id: "planting" } },
+      children: [{ type: "text", value: "Planting day" }],
+    });
+  });
+  test("DOCS-035 excludes generated and builder pages and disables creation and deletion", () => {
+    const protectedPages = [
+      "docs/reference/glossary.generated.mdx",
+      "docs/reference/ontology.generated.mdx",
+      "docs/community/example.generated.mdx",
+      "docs/builders/quality/test-cases.mdx",
+      "docs/builders/getting-started.mdx",
+    ];
+    for (const editor of [schema, cloud]) {
+      for (const collection of editor.getCollections()) {
+        assert.deepEqual(editor.matchFiles({ collection, files: protectedPages }), [], collection.name);
+        assert.equal(collection.ui?.allowedActions?.create, false, collection.name);
+        assert.equal(collection.ui?.allowedActions?.delete, false, collection.name);
+      }
+    }
   });
   test("models every existing metadata key so editing does not drop frontmatter", () => {
     const keys = new Set(communityFields.map((field) => field.name));
